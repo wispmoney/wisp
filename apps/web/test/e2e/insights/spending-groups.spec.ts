@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import type {MerchantRanking} from '@wisp/contracts';
+import type {ScopedMerchantRanking} from '@wisp/contracts';
 
 import {HOME_NOW, cashFlowBankData, paid} from '../../data/home-bank-data.data';
 import {
@@ -99,8 +99,8 @@ async function withLogoColors(page: Page) {
   await page.route('**/merchant-logos/**', (route) => route.fulfill({status: 404}));
   // eslint-disable-next-line wisp-playwright/mock-helper -- as above
   await page.route('**/merchants/ranking?**', async (route) => {
-    const ranking = (await (await route.fetch()).json()) as MerchantRanking;
-    return fulfillJson<MerchantRanking>(route, {
+    const ranking = (await (await route.fetch()).json()) as ScopedMerchantRanking;
+    return fulfillJson<ScopedMerchantRanking>(route, {
       ...ranking,
       merchants: ranking.merchants.map((merchant, index) =>
         index < LOGO_COLORS.length

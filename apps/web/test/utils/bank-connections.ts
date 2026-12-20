@@ -2,7 +2,6 @@ import {type Locator, type Page, expect} from '@playwright/test';
 import type {
   Account,
   BankAccountJoinCandidate,
-  BankBalanceTrend,
   BankConnectionAspsp,
   BankSyncRun,
   BankTransactionReviewCounts,
@@ -13,12 +12,14 @@ import type {
   LatestDataExportResponse,
   NotificationSettings,
   ReportingCurrency,
+  ScopedBankBalanceTrend,
   Session,
   SupportBanner,
 } from '@wisp/contracts';
 
 import {createAccount} from '../data/account.data';
 import {REFRESH_RESULT} from '../data/bank-connection.data';
+import {reportScope} from '../data/report-scope.data';
 import {API_URL} from '../fixtures';
 import {
   EMPTY_REVIEW_COUNTS,
@@ -61,10 +62,11 @@ export async function routeMockedBankApp(page: Page, baseURL: string | undefined
     if (url.origin === API_URL && url.pathname === '/bank-connections/join-candidates')
       return fulfillJson<BankAccountJoinCandidate[]>(route, []);
     if (url.origin === API_URL && url.pathname === '/bank-transactions/balance-trend')
-      return fulfillJson<BankBalanceTrend>(route, {
+      return fulfillJson<ScopedBankBalanceTrend>(route, {
         baseCurrency: 'EUR',
         interval: 'month',
         periods: [],
+        scope: reportScope(url.searchParams.get('from'), null),
       });
     if (url.origin === API_URL && url.pathname === '/bank-connections/coverage')
       return fulfillJson<DataCoverage>(route, {

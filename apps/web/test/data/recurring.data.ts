@@ -5,12 +5,13 @@ import type {
   RecurringPaidPayment,
   RecurringSeries,
   RecurringSeriesList,
-  RecurringSeriesLists,
+  ScopedRecurringSeriesLists,
 } from '@wisp/contracts';
 
 import {fulfillJson, mockApi, mockBankConnections} from '../utils/api-mocks';
 import {createAccount} from './account.data';
 import {createBankTransaction} from './bank-transaction.data';
+import {reportScope} from './report-scope.data';
 
 export function recurringSeries(
   overrides: Partial<RecurringSeries> & Pick<RecurringSeries, 'key' | 'name'>,
@@ -88,13 +89,17 @@ export function recurringLists(
   expenses: RecurringSeries[],
   income: RecurringSeries[] = [],
   month = '2026-10',
-): RecurringSeriesLists {
-  return {expenses: recurringList(expenses, month), income: recurringList(income, month)};
+): ScopedRecurringSeriesLists {
+  return {
+    expenses: recurringList(expenses, month),
+    income: recurringList(income, month),
+    scope: reportScope(`${month}-01`, null),
+  };
 }
 
 const key = (index: number) => index.toString(16).padStart(32, 'a');
 
-export function worstCaseRecurring(): RecurringSeriesLists {
+export function worstCaseRecurring(): ScopedRecurringSeriesLists {
   const onTheFirst = Array.from({length: 8}, (_, index) =>
     recurringSeries({
       key: key(100 + index),
@@ -293,7 +298,7 @@ export function worstCaseRecurring(): RecurringSeriesLists {
   );
 }
 
-export async function mockRecurringPage(page: Page, lists: RecurringSeriesLists) {
+export async function mockRecurringPage(page: Page, lists: ScopedRecurringSeriesLists) {
   await mockApi<Account>(
     page,
     '**/accounts/me',
@@ -337,6 +342,6 @@ export async function mockRecurringPage(page: Page, lists: RecurringSeriesLists)
     });
   });
   await page.route('**/recurring-series?**', (route) =>
-    fulfillJson<RecurringSeriesLists>(route, lists),
+    fulfillJson<ScopedRecurringSeriesLists>(route, lists),
   );
 }

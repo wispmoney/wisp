@@ -1,9 +1,9 @@
 import type {Request as ApiRequest, Page, Route} from '@playwright/test';
 import type {
   MerchantGroupsResponse,
-  MerchantRanking,
-  RecurringSeriesLists,
   ReportingCurrency,
+  ScopedMerchantRanking,
+  ScopedRecurringSeriesLists,
   TestBankDataRequest,
 } from '@wisp/contracts';
 
@@ -312,10 +312,11 @@ test.describe('Home and Insights figures while the main currency changes', () =>
         return fulfillJson<Body>(route, {...body, baseCurrency: null});
       };
     await worstCaseReply(page, '**/merchants?**', whileConverting<MerchantGroupsResponse>());
-    await worstCaseReply(page, '**/merchants/ranking?**', whileConverting<MerchantRanking>());
+    await worstCaseReply(page, '**/merchants/ranking?**', whileConverting<ScopedMerchantRanking>());
     await worstCaseReply(page, '**/recurring-series?**', async (route) => {
-      const lists = (await (await route.fetch()).json()) as RecurringSeriesLists;
-      return fulfillJson<RecurringSeriesLists>(route, {
+      const lists = (await (await route.fetch()).json()) as ScopedRecurringSeriesLists;
+      return fulfillJson<ScopedRecurringSeriesLists>(route, {
+        ...lists,
         expenses: {...lists.expenses, baseCurrency: null},
         income: {...lists.income, baseCurrency: null},
       });

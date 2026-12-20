@@ -1,5 +1,10 @@
 import type {Locator, Page} from '@playwright/test';
-import type {Account, StandsOut, TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
+import type {
+  Account,
+  ScopedStandsOut,
+  TestBankDataRequest,
+  TestBankDataResponse,
+} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
 import {HOME_NOW, homeBankData, standingOutHome} from '../../data/home-bank-data.data';
@@ -12,6 +17,7 @@ import {
 import {mockWorstHome, worstCase, worstConnections} from '../../data/home-worst-case.data';
 import {expect, home, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
+import {merchantIdOf} from '../../utils/insights';
 import {
   atLargeText,
   boxOf,
@@ -141,7 +147,7 @@ test.describe('with worst-case data', () => {
           waitingLast: '2027-11-30',
         },
       });
-      await mockApi<StandsOut>(page, '**/bank-transactions/stands-out?**', homeStandsOut());
+      await mockApi<ScopedStandsOut>(page, '**/bank-transactions/stands-out?**', homeStandsOut());
       await mockWorstHome(page);
       await page.goto('/');
       await expectHomeFits(page, 'worst-case', width, theme);
@@ -218,14 +224,6 @@ test.describe('with worst-case data', () => {
     await expect(home(page).paceLine).not.toBeInViewport();
   });
 });
-
-async function merchantIdOf(page: Page, name: string) {
-  await page.goto('/insights?period=2026-10&by=merchant');
-  const link = page
-    .getByRole('region', {name: 'By merchant'})
-    .getByRole('link', {name: new RegExp(`^${name} `)});
-  return new URL((await link.getAttribute('href'))!, page.url()).searchParams.get('merchant')!;
-}
 
 async function seriesPathOf(page: Page, name: string) {
   await page.goto('/recurring');

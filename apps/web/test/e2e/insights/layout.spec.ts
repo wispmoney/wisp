@@ -3,10 +3,10 @@ import type {
   BankTransactionsResponse,
   MerchantGroup,
   MerchantGroupsResponse,
-  MerchantRanking,
   RecurringChange,
   ScopedMerchantGroupPeriods,
-  TagSpending,
+  ScopedMerchantRanking,
+  ScopedTagSpending,
   TagWithCount,
 } from '@wisp/contracts';
 
@@ -33,9 +33,11 @@ import {
   worstRanking,
   worstTags,
 } from '../../data/home-worst-case.data';
+import {reportScope} from '../../data/report-scope.data';
 import {withRows} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {fulfillJson, mockApi, worstCaseReply} from '../../utils/api-mocks';
+import {merchantIdOf} from '../../utils/insights';
 import {
   animationsSettled,
   atLargeText,
@@ -90,12 +92,12 @@ test.describe('with worst-case data', () => {
       await mockSyntheticHome(page, {history: worstInsights()});
       await mockApi<TagWithCount[]>(page, '**/tags', worstTags);
       await worstCaseReply(page, '**/merchants/ranking?**', (route) =>
-        fulfillJson<MerchantRanking>(
+        fulfillJson<ScopedMerchantRanking>(
           route,
           rankingPage(worstRanking, new URL(route.request().url()).searchParams),
         ),
       );
-      await mockApi<TagSpending>(page, '**/tags/spending?**', {
+      await mockApi<ScopedTagSpending>(page, '**/tags/spending?**', {
         baseCurrency: 'EUR',
         interval: 'month',
         start: '2026-10-01',
@@ -106,6 +108,8 @@ test.describe('with worst-case data', () => {
           ...{id, name, color, ...HUGE_CHANGE},
           spending: (9_876_543.21 - index * 1000).toFixed(2),
         })),
+        unspentTags: [],
+        scope: reportScope('2026-10-01', '2026-10-31'),
       });
       for (const by of ['merchant', 'tag'] as const) {
         const section = await openGrouped(page, by, theme);
@@ -175,16 +179,6 @@ const WORST_PURCHASES = FREE_TEXT.map((name, index) =>
   }),
 );
 
-const NO_SCOPE: ScopedMerchantGroupPeriods['scope'] = {
-  bankAccountIds: [],
-  from: null,
-  through: null,
-  heldBackBy: [],
-  outOfDate: [],
-  newAccounts: [],
-  missingDays: [],
-};
-
 async function mockWorstInsights(page: Page) {
   await mockSyntheticHome(page, {history: worstInsights()});
   await mockPeriodLists(page, {purchases: () => WORST_PURCHASES, changes: () => WORST_CHANGES});
@@ -215,7 +209,7 @@ async function mockWorstInsights(page: Page) {
       baseCurrency: 'EUR',
       interval: 'month',
       periods: [],
-      scope: NO_SCOPE,
+      scope: reportScope(null, null),
     }),
   );
   await mockApi<BankTransactionsResponse>(page, '**/bank-transactions?**', {
@@ -419,14 +413,6 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
     await expectCategoryDetailsPlaced(page, spending, width);
   }
   expect(errors).toEqual([]);
-}
-
-async function merchantIdOf(page: Page, name: string) {
-  await page.goto('/insights?period=2026-10&by=merchant');
-  const link = page
-    .getByRole('region', {name: 'By merchant'})
-    .getByRole('link', {name: new RegExp(`^${name} `)});
-  return new URL((await link.getAttribute('href'))!, page.url()).searchParams.get('merchant')!;
 }
 
 const INSIGHTS_LAYOUTS = [

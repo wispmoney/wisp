@@ -5,8 +5,8 @@ import {
   type BankImportList,
   type BankTransactionsResponse,
   type ImportReminderList,
-  type RecurringSeriesLists,
-  type StandsOut,
+  type ScopedRecurringSeriesLists,
+  type ScopedStandsOut,
   type StandsOutItem,
   TAG_COLORS,
   TAG_NAME_MAX_LENGTH,
@@ -135,10 +135,10 @@ export async function mockWorstHome(page: Page) {
     }),
   );
   await page.route('**/recurring-series?**', (route) =>
-    fulfillJson<RecurringSeriesLists>(route, recurring),
+    fulfillJson<ScopedRecurringSeriesLists>(route, recurring),
   );
   const standsOut = homeStandsOut();
-  await mockApi<StandsOut>(page, '**/bank-transactions/stands-out?**', {
+  await mockApi<ScopedStandsOut>(page, '**/bank-transactions/stands-out?**', {
     ...standsOut,
     items: standsOut.items.map((item): StandsOutItem => {
       if ('category' in item)

@@ -317,19 +317,56 @@ ruleTester.run('spec size', builtinRules.get('max-lines')!, {
 });
 
 const typedErrors = [{messageId: 'type'}];
+const contractErrors = [{messageId: 'contract'}];
+const CONTRACT_IMPORT =
+  "import type {Account, BankSyncRun, CodedErrorResponse} from '@wisp/contracts';";
 
 ruleTester.run('typed-mock', playwright.rules['typed-mock'], {
   valid: [
     {
       name: 'a mock that names its response type',
-      code: inTest(`await mockApi<Account>(page, '**/accounts/me', account);`),
+      code: `${CONTRACT_IMPORT}\n${inTest(`await mockApi<Account>(page, '**/accounts/me', account);`)}`,
     },
     {
       name: 'a route answer that names its response type',
-      code: inTest(`await bankSync(page, url, (route) => fulfillJson<BankSyncRun>(route, run));`),
+      code: `${CONTRACT_IMPORT}\n${inTest(`await bankSync(page, url, (route) => fulfillJson<BankSyncRun>(route, run));`)}`,
+    },
+    {
+      name: 'a list, a union, a coded error or null from the contracts',
+      code: `${CONTRACT_IMPORT}\n${inTest(
+        `await mockApi<Account[]>(page, a, []); await mockApi<Account | null>(page, b, null); await mockApi<CodedErrorResponse<typeof CODE>>(page, c, body);`,
+      )}`,
+    },
+    {
+      name: 'a local alias of contract types',
+      code: `${CONTRACT_IMPORT}\ntype Body = Account | BankSyncRun[];\n${inTest(`await mockApi<Body>(page, url, body);`)}`,
+    },
+    {
+      name: "a helper's own type parameter",
+      code: `function reply<Body>(route, body: Body) { return fulfillJson<Body>(route, body); }`,
     },
   ],
   invalid: [
+    {
+      name: 'a ReturnType of a test builder',
+      code: `${CONTRACT_IMPORT}\n${inTest(`await mockApi<ReturnType<typeof build>>(page, url, build());`)}`,
+      errors: contractErrors,
+    },
+    {
+      name: 'a shape written in the test',
+      code: inTest(`await mockApi<{message: string}>(page, url, {message: 'Example'});`),
+      errors: contractErrors,
+    },
+    {
+      name: 'a type imported from test data',
+      code: `import type {HomePace} from '../data/home.data';\n${inTest(`await mockApi<HomePace>(page, url, pace);`)}`,
+      errors: contractErrors,
+    },
+    {
+      name: 'a local alias of a local shape',
+      code: `${CONTRACT_IMPORT}\ntype Body = Account | {extra: true};\n${inTest(`await mockApi<Body>(page, url, body);`)}`,
+      errors: contractErrors,
+    },
     {
       name: 'a mock without a response type',
       code: inTest(`await mockApi(page, '**/accounts/me', account);`),

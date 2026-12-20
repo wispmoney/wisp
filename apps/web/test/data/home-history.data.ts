@@ -2,36 +2,41 @@ import type {Page, Route} from '@playwright/test';
 import type {
   Account,
   BankAccountJoinCandidate,
-  BankBalanceTrend,
   BankConnection,
   BankTransaction,
-  BankTransactionBreakdown,
   BankTransactionBreakdownPart,
-  BankTransactionBreakdownPeriod,
-  BankTransactionCashFlow,
   BankTransactionReviewCounts,
   BankTransactionTotals,
   BankTransactionsResponse,
+  ComparedPace,
   DataCoverage,
   MerchantGroupsResponse,
-  MerchantRanking,
   MerchantRankingItem,
-  OneOffPurchases,
   PeriodCoverage,
-  PeriodSpending,
   RecurringChange,
   RecurringChanges,
   RecurringSeries,
   RecurringSeriesLine,
-  RecurringSeriesLists,
+  ScopedBankBalanceTrend,
+  ScopedBankTransactionBreakdown,
+  ScopedBankTransactionBreakdownPeriod,
+  ScopedBankTransactionCashFlow,
+  ScopedMerchantRanking,
+  ScopedOneOffPurchases,
+  ScopedPeriodSpending,
+  ScopedRecurringSeriesLists,
   ScopedSpendingPace,
-  SpendingPace,
-  StandsOut,
+  ScopedStandsOut,
   TagWithCount,
 } from '@wisp/contracts';
 
 import {fulfillJson, mockApi, mockBankConnections} from '../utils/api-mocks';
 import {createAccount} from './account.data';
+import {reportScope} from './report-scope.data';
+
+const HOME_ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1';
+const homeScope = (from: string, through: string | null) =>
+  reportScope(from, through, [HOME_ACCOUNT_ID]);
 
 export const HOME_CONNECTION: BankConnection = {
   id: '00000000-0000-4000-8000-0000000000c1',
@@ -49,7 +54,7 @@ export const HOME_CONNECTION: BankConnection = {
   baseCurrency: 'EUR',
   bankAccounts: [
     {
-      id: '00000000-0000-4000-8000-0000000000a1',
+      id: HOME_ACCOUNT_ID,
       name: 'Example Account Holder',
       alias: null,
       details: null,
@@ -179,35 +184,38 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     (month) => (balance += sum(incomeOf(month)) - sum(spendingOf(month))),
   );
 
-  const trend: BankBalanceTrend = {
+  const trendPeriods: ScopedBankBalanceTrend['periods'] = allMonths.flatMap((month, index) =>
+    options.balanceTrendThrough && month > options.balanceTrendThrough.slice(0, 7)
+      ? []
+      : [
+          {
+            start: `${month}-01`,
+            end: options.balanceTrendThrough?.startsWith(month)
+              ? options.balanceTrendThrough
+              : monthEnd(month),
+            complete: month !== RUNNING && !options.balanceTrendThrough?.startsWith(month),
+            total: money(balances[index]),
+            unknownBalances: 0,
+            accounts: [
+              {
+                id: HOME_ACCOUNT_ID,
+                balance: money(balances[index]),
+                ownBalance: money(balances[index]),
+              },
+            ],
+          },
+        ],
+  );
+  const trend: ScopedBankBalanceTrend = {
     baseCurrency: 'EUR',
     interval: 'month',
-    periods: allMonths.flatMap((month, index) =>
-      options.balanceTrendThrough && month > options.balanceTrendThrough.slice(0, 7)
-        ? []
-        : [
-            {
-              start: `${month}-01`,
-              end: options.balanceTrendThrough?.startsWith(month)
-                ? options.balanceTrendThrough
-                : monthEnd(month),
-              complete: month !== RUNNING && !options.balanceTrendThrough?.startsWith(month),
-              total: money(balances[index]),
-              unknownBalances: 0,
-              accounts: [
-                {
-                  id: '00000000-0000-4000-8000-0000000000a1',
-                  balance: money(balances[index]),
-                  ownBalance: money(balances[index]),
-                },
-              ],
-            },
-          ],
-    ),
+    periods: trendPeriods,
+    scope: homeScope(`${firstMonth}-01`, trendPeriods[trendPeriods.length - 1]?.end ?? null),
   };
-  const flow: BankTransactionCashFlow = {
+  const flow: ScopedBankTransactionCashFlow = {
     baseCurrency: 'EUR',
     interval: 'month',
+    scope: homeScope(`${firstMonth}-01`, HOME_TODAY),
     periods: allMonths.map((month) => {
       const income = sum(incomeOf(month));
       const spending = sum(spendingOf(month));
@@ -219,6 +227,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
         income: money(income),
         spending: money(spending),
         net: money(income - spending),
+        excluded: {missingBaseAmount: 0},
       };
     }),
   };
@@ -231,11 +240,12 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     labelOf: (key: string) => string,
     looks: (key: string) => Partial<BankTransactionBreakdownPart> = () => ({}),
     countOf: (key: string) => number = () => 1,
-  ): BankTransactionBreakdownPeriod => ({
+  ): ScopedBankTransactionBreakdownPeriod => ({
     start,
     end,
     complete,
     total: money(sum(amounts)),
+    excluded: {missingBaseAmount: 0},
     parts: Object.entries(amounts)
       .filter(([, amount]) => amount !== 0)
       .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
@@ -304,9 +314,10 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     }
     return all.filter((day) => day >= `${firstMonth}-01`);
   };
-  const dayEnds = (from: string, to: string, asOf: string): BankBalanceTrend => ({
+  const dayEnds = (from: string, to: string, asOf: string): ScopedBankBalanceTrend => ({
     baseCurrency: 'EUR',
     interval: 'day',
+    scope: homeScope(from, to),
     periods: days(from, to).map((day) => {
       const total = money(
         bookings.filter((booking) => booking.date <= day).reduce((a, b) => a + b.amount, 0),
@@ -317,7 +328,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
         complete: day < asOf,
         total,
         unknownBalances: 0,
-        accounts: [{id: '00000000-0000-4000-8000-0000000000a1', balance: total, ownBalance: total}],
+        accounts: [{id: HOME_ACCOUNT_ID, balance: total, ownBalance: total}],
       };
     }),
   });
@@ -354,10 +365,10 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
       {} as Record<string, number>,
     );
   const periodSpendingOf = (
-    interval: PeriodSpending['interval'],
+    interval: ScopedPeriodSpending['interval'],
     period: string,
     asOf: string,
-  ): PeriodSpending => {
+  ): ScopedPeriodSpending => {
     const at = period.slice(0, interval === 'month' ? 7 : 4);
     const startOf = (key: string) => (interval === 'month' ? `${key}-01` : `${key}-01-01`);
     const endOf = (key: string) =>
@@ -414,7 +425,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
             Number(a === 'REFUND') - Number(b === 'REFUND') || y - x || a.localeCompare(b),
         )
         .map(([category, amount]) => ({
-          category: category as PeriodSpending['categories'][number]['category'],
+          category: category as ScopedPeriodSpending['categories'][number]['category'],
           count: 1,
           isNew: !before[category] && !/^(UNCATEGORIZED|REFUND)$/.test(category),
           spending: money(amount),
@@ -425,10 +436,12 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
       unspentCategories: Object.keys(before)
         .filter((category) => !spending[category] && !/^(UNCATEGORIZED|REFUND)$/.test(category))
         .map((category) => ({
-          category: category as PeriodSpending['categories'][number]['category'],
+          category: category as ScopedPeriodSpending['categories'][number]['category'],
           spending: '0.00',
           ...against((key) => sameDay(key)[category] ?? 0),
         })),
+      excluded: {missingBaseAmount: 0},
+      scope: homeScope(startOf(at), through),
     };
   };
 
@@ -439,14 +452,29 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     return Array.from({length: throughDay}, (_, index) => rent + (index + 1 >= 15 ? rest : 0));
   };
 
-  const paceOf = (
-    asOf: string,
-  ): Omit<SpendingPace, 'spending' | 'income'> &
-    Pick<ScopedSpendingPace, 'spending' | 'income'> => {
+  const comparedPace = (of: string, days: number, throughDay: number): ComparedPace | null => {
+    if (of < firstMonth) return null;
+    const whole = cumulativeOf(of, daysIn(of));
+    const at = (day: number) => money(whole[Math.min(day, whole.length) - 1]);
+    return {
+      start: `${of}-01`,
+      end: `${of}-${pad(daysIn(of))}`,
+      daily: Array.from({length: days}, (_, index) => ({
+        day: index + 1,
+        cumulative: at(index + 1),
+      })),
+      byThrough: at(throughDay),
+      total: at(whole.length),
+    };
+  };
+
+  const paceOf = (asOf: string): ScopedSpendingPace => {
     const month = asOf.slice(0, 7);
     const throughDay = Number(asOf.slice(8));
     const days = daysIn(month);
-    const usualMonths = monthsBetween(firstMonth, month).slice(-7, -1);
+    const earlierMonths = monthsBetween(firstMonth, month).slice(0, -1);
+    const usualMonths = earlierMonths.slice(-6);
+    const yearBefore = `${Number(month.slice(0, 4)) - 1}${month.slice(4)}`;
     const spent = cumulativeOf(month, throughDay);
     const usualDaily = Array.from({length: days}, (_, index) => {
       const day = index + 1;
@@ -461,6 +489,9 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     return {
       baseCurrency: 'EUR',
       month,
+      interval: 'month',
+      start: `${month}-01`,
+      end: `${month}-${pad(days)}`,
       daysInMonth: days,
       lastCoveredDay: asOf,
       daily: spent.map((cumulative, index) => ({
@@ -471,15 +502,24 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
       uncovered: [],
       spending: money(spent[throughDay - 1] ?? 0),
       income: money(month === RUNNING ? 0 : sum(incomeOf(month))),
+      excluded: {missingBaseAmount: 0},
       usual:
         usualMonths.length < 2
           ? null
           : {
               months: usualMonths,
+              periods: usualMonths.map((of) => `${of}-01`),
               daily: usualDaily,
               byLastCoveredDay: usualDaily[throughDay - 1].average,
               month: usualDaily[days - 1].average,
             },
+      comparisons: {
+        previous: earlierMonths.length
+          ? comparedPace(earlierMonths[earlierMonths.length - 1], days, throughDay)
+          : null,
+        lastYear: comparedPace(yearBefore, days, throughDay),
+      },
+      scope: homeScope(`${month}-01`, asOf),
     };
   };
 
@@ -493,7 +533,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
       lastCoveredDay: asOf,
       accounts: [
         {
-          bankAccountId: '00000000-0000-4000-8000-0000000000a1',
+          bankAccountId: HOME_ACCOUNT_ID,
           source: 'sync',
           coveredThrough: asOf,
           ranges: [{from: start, to: asOf}],
@@ -590,7 +630,7 @@ export function homeRecurring() {
       nextMonth: {paid: [], due: [{date: '2026-12-14', amount: '15.00', late: false}]},
     }),
   ];
-  const lists: RecurringSeriesLists = {
+  const lists: ScopedRecurringSeriesLists = {
     expenses: {
       series: expenses,
       monthlyTotal: '1250.00',
@@ -607,6 +647,7 @@ export function homeRecurring() {
       nextMonth: {month: '2026-12', remaining: '0.00'},
       baseCurrency: 'EUR',
     },
+    scope: homeScope(NOVEMBER.start, HOME_TODAY),
   };
   return lists;
 }
@@ -622,7 +663,19 @@ export const HOME_REVIEW_COUNTS: BankTransactionReviewCounts = {
   waitingLast: null,
 };
 
-export const NO_STANDS_OUT: StandsOut = {baseCurrency: 'EUR', month: '2026-11', items: []};
+const NOVEMBER = {
+  month: '2026-11',
+  interval: 'month',
+  start: '2026-11-01',
+  end: '2026-11-30',
+} as const;
+
+export const NO_STANDS_OUT: ScopedStandsOut = {
+  baseCurrency: 'EUR',
+  ...NOVEMBER,
+  items: [],
+  scope: homeScope(NOVEMBER.start, HOME_TODAY),
+};
 export const GYM_KEY = 'e5'.repeat(16);
 
 export const seriesLine = (key: string, name: string, amount: string): RecurringSeriesLine => ({
@@ -649,16 +702,17 @@ export async function mockPeriodLists(
     purchases = () => [],
     changes = () => [],
   }: {
-    purchases?: (interval: OneOffPurchases['interval'], period: string) => BankTransaction[];
+    purchases?: (interval: ScopedOneOffPurchases['interval'], period: string) => BankTransaction[];
     changes?: (month: string) => RecurringChange[];
   },
 ) {
   await page.route('**/bank-transactions/one-off-purchases?**', (route) => {
-    const interval = params(route).get('interval') as OneOffPurchases['interval'];
+    const interval = params(route).get('interval') as ScopedOneOffPurchases['interval'];
     const start = params(route).get('period')!;
-    return fulfillJson<OneOffPurchases>(route, {
+    return fulfillJson<ScopedOneOffPurchases>(route, {
       ...{baseCurrency: 'EUR', interval, start, end: start, through: start},
       purchases: purchases(interval, start),
+      scope: homeScope(start, start),
     });
   });
   await page.route('**/recurring-series/changes?**', (route) => {
@@ -667,10 +721,9 @@ export async function mockPeriodLists(
   });
 }
 
-export function homeStandsOut(): StandsOut {
+export function homeStandsOut(): ScopedStandsOut {
   return {
-    baseCurrency: 'EUR',
-    month: '2026-11',
+    ...NO_STANDS_OUT,
     items: [
       {
         kind: 'CATEGORY_ABOVE',
@@ -731,18 +784,20 @@ export const rankedMerchant = (
 export function rankingPage(
   merchants: MerchantRankingItem[],
   query: URLSearchParams,
-): MerchantRanking {
+): ScopedMerchantRanking {
   const period = query.get('period') ?? '';
   return {
     baseCurrency: 'EUR',
-    interval: (query.get('interval') ?? 'month') as MerchantRanking['interval'],
+    interval: (query.get('interval') ?? 'month') as ScopedMerchantRanking['interval'],
     start: period,
     end: period,
     through: period,
     comparedPeriods: NOT_COMPARED,
     spending: money(merchants.reduce((total, {spending}) => total + Number(spending), 0)),
     merchants: merchants.slice(0, Number(query.get('limit') ?? 50)),
+    unspentMerchants: [],
     total: merchants.length,
+    scope: homeScope(period, period),
   };
 }
 
@@ -813,7 +868,7 @@ export function monthTransactions(
       bankCountry: 'NL',
       bankAccountName: 'Main account',
       bankAccountAlias: null,
-      bankAccountId: '00000000-0000-4000-8000-0000000000a1',
+      bankAccountId: HOME_ACCOUNT_ID,
     } as unknown as BankTransaction;
   });
   return {
@@ -829,7 +884,7 @@ const params = (route: Route) => new URL(route.request().url()).searchParams;
 export async function mockHistoryEndpoints(page: Page, history: HomeHistory = homeHistory()) {
   await page.route('**/bank-transactions/balance-trend?**', (route) => {
     const query = params(route);
-    return fulfillJson<BankBalanceTrend>(
+    return fulfillJson<ScopedBankBalanceTrend>(
       route,
       query.get('interval') === 'day'
         ? history.dayEnds(query.get('from')!, query.get('to')!, query.get('asOf')!)
@@ -844,23 +899,20 @@ export async function mockHistoryEndpoints(page: Page, history: HomeHistory = ho
     );
   });
   await page.route('**/bank-transactions/cash-flow?**', (route) =>
-    fulfillJson<BankTransactionCashFlow>(route, history.flow),
+    fulfillJson<ScopedBankTransactionCashFlow>(route, history.flow),
   );
   await page.route('**/bank-transactions/period-spending?**', (route) =>
-    fulfillJson<PeriodSpending>(
+    fulfillJson<ScopedPeriodSpending>(
       route,
       history.periodSpendingOf(
-        params(route).get('interval') as PeriodSpending['interval'],
+        params(route).get('interval') as ScopedPeriodSpending['interval'],
         params(route).get('period')!,
         params(route).get('asOf')!,
       ),
     ),
   );
   await page.route('**/bank-transactions/spending-pace?**', (route) =>
-    fulfillJson<ReturnType<HomeHistory['paceOf']>>(
-      route,
-      history.paceOf(params(route).get('asOf')!),
-    ),
+    fulfillJson<ScopedSpendingPace>(route, history.paceOf(params(route).get('asOf')!)),
   );
   await page.route('**/bank-connections/coverage?**', (route) =>
     fulfillJson<DataCoverage>(route, history.coverageOf(params(route).get('asOf')!)),
@@ -868,11 +920,13 @@ export async function mockHistoryEndpoints(page: Page, history: HomeHistory = ho
   await page.route('**/bank-transactions/breakdown?**', (route) => {
     const interval = params(route).get('interval') as 'year' | 'month';
     const by = params(route).get('by') as 'category' | 'source';
-    return fulfillJson<BankTransactionBreakdown>(route, {
+    const periods = history.breakdown[interval][by];
+    return fulfillJson<ScopedBankTransactionBreakdown>(route, {
       baseCurrency: 'EUR',
       interval,
       by,
-      periods: history.breakdown[interval][by],
+      periods,
+      scope: homeScope(periods[0].start, periods[periods.length - 1].end),
     });
   });
 }
@@ -883,13 +937,13 @@ export async function mockHomeHistory(
   {transactionsPerMonth = 15}: {transactionsPerMonth?: number} = {},
 ) {
   await mockHistoryEndpoints(page, history);
-  await mockApi<StandsOut>(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
+  await mockApi<ScopedStandsOut>(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
   const recurring = homeRecurring();
   await page.route('**/recurring-series?**', (route) =>
-    fulfillJson<RecurringSeriesLists>(route, recurring),
+    fulfillJson<ScopedRecurringSeriesLists>(route, recurring),
   );
   await page.route('**/merchants/ranking?**', (route) =>
-    fulfillJson<MerchantRanking>(route, homeRanking(params(route))),
+    fulfillJson<ScopedMerchantRanking>(route, homeRanking(params(route))),
   );
   await page.route('**/merchants?**', (route) =>
     fulfillJson<MerchantGroupsResponse>(route, {

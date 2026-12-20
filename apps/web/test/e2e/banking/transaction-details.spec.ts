@@ -19,7 +19,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {holdRequests, mockApi} from '../../utils/api-mocks';
+import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
@@ -437,12 +437,9 @@ test('a transaction that fails to load shows a retryable error in its details', 
   bankData,
 }) => {
   const coffeeId = await createDailySpending(bankData);
-  await mockApi<{message: string}>(
-    page,
-    `**/bank-transactions/${coffeeId}`,
-    {message: 'Synthetic detail failure'},
-    500,
-  );
+  await errorReply(page, `**/bank-transactions/${coffeeId}`, {
+    body: {statusCode: 500, message: 'Internal server error'},
+  });
   await page.goto('/transactions');
   await transactionRow(page, COFFEE).open.click();
   const details = transactionDetails(page);

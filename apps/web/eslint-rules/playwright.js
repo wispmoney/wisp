@@ -192,18 +192,69 @@ const toastHelper = {
   },
 };
 
+const CONTRACTS = '@wisp/contracts';
+
+function contractNames(program) {
+  return new Set(
+    program.body
+      .filter((node) => node.type === 'ImportDeclaration' && node.source.value === CONTRACTS)
+      .flatMap(({specifiers}) => specifiers.map(({local}) => local.name)),
+  );
+}
+
+function localAliases(program) {
+  return new Map(
+    program.body
+      .map((node) => (node.type === 'ExportNamedDeclaration' ? node.declaration : node))
+      .filter((node) => node?.type === 'TSTypeAliasDeclaration')
+      .map((node) => [node.id.name, node.typeAnnotation]),
+  );
+}
+
+const typeParameterOf = (node, name) =>
+  ancestor(node, (at) => at.typeParameters?.params.some((param) => param.name.name === name));
+
+function namesContractType(type, call, known, seen = new Set()) {
+  switch (type.type) {
+    case 'TSNullKeyword':
+      return true;
+    case 'TSArrayType':
+      return namesContractType(type.elementType, call, known, seen);
+    case 'TSUnionType':
+      return type.types.every((member) => namesContractType(member, call, known, seen));
+    case 'TSTypeReference': {
+      if (type.typeName.type !== 'Identifier') return false;
+      const {name} = type.typeName;
+      if (known.contracts.has(name) || typeParameterOf(call, name)) return true;
+      const alias = known.aliases.get(name);
+      if (!alias || seen.has(name)) return false;
+      return namesContractType(alias, call, known, new Set([...seen, name]));
+    }
+    default:
+      return false;
+  }
+}
+
 const typedMock = {
   meta: {
     type: 'suggestion',
     schema: [],
     messages: {
       type: 'Name the response type from @wisp/contracts, as in mockApi<Account>(page, url, body) or fulfillJson<Account>(route, body), so the mock answers what the API answers.',
+      contract:
+        'Name the type the endpoint returns, imported from @wisp/contracts: a local shape or ReturnType<...> is checked against the test, not against what the API sends.',
     },
   },
   create(context) {
+    let known;
     return {
+      Program(program) {
+        known = {contracts: contractNames(program), aliases: localAliases(program)};
+      },
       'CallExpression[callee.name=/^(mockApi|fulfillJson)$/]'(node) {
         if (!node.typeArguments) context.report({node, messageId: 'type'});
+        else if (!namesContractType(node.typeArguments.params[0], node, known))
+          context.report({node: node.typeArguments, messageId: 'contract'});
       },
     };
   },

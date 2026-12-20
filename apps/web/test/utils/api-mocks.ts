@@ -2,12 +2,10 @@ import {type BrowserContext, Locator, Page, type Request, Route, expect} from '@
 import {
   type BankAccountJoinCandidate,
   type BankAccountJoinUndoError,
-  type BankBalanceTrend,
   type BankConnection,
   type BankImportError,
   type BankSyncRun,
   type BankTransactionBreakdown,
-  type BankTransactionCashFlow,
   type BankTransactionDayTotals,
   type BankTransactionReviewCounts,
   type BankTransactionTotals,
@@ -16,20 +14,24 @@ import {
   type CodedErrorResponse,
   type DataCoverage,
   type ErrorResponse,
-  type MerchantRanking,
-  type OneOffPurchases,
-  type PeriodSpending,
   REPORTING_CURRENCIES,
   type RecurringChanges,
-  type RecurringSeriesLists,
   type ReportingCurrency,
-  type SpendingPace,
-  type StandsOut,
-  type TagSpending,
+  type ScopedBankBalanceTrend,
+  type ScopedBankTransactionBreakdown,
+  type ScopedBankTransactionCashFlow,
+  type ScopedMerchantRanking,
+  type ScopedOneOffPurchases,
+  type ScopedPeriodSpending,
+  type ScopedRecurringSeriesLists,
+  type ScopedSpendingPace,
+  type ScopedStandsOut,
+  type ScopedTagSpending,
   bankNameSpelling,
 } from '@wisp/contracts';
 
 import {successfulBankRefresh} from '../data/bank-sync-run.data';
+import {reportScope} from '../data/report-scope.data';
 import {countAfterToasts, toasts} from './toasts';
 
 export type MockScope = Page | BrowserContext;
@@ -301,32 +303,29 @@ export const SETTLED_REPORTING_CURRENCY: ReportingCurrency = {
 export async function mockEmptyHome(page: Page) {
   await mockApi<ReportingCurrency>(page, '**/reporting-currency', SETTLED_REPORTING_CURRENCY);
   await mockApi<null>(page, '**/bank-transactions/*/recurring?**', null);
-  const interval = (route: Route) =>
-    new URL(route.request().url()).searchParams.get(
-      'interval',
-    ) as BankTransactionCashFlow['interval'];
-  await page.route('**/bank-transactions/cash-flow?**', (route) =>
-    fulfillJson<BankTransactionCashFlow>(route, {
+  const chart = (route: Route) => {
+    const params = new URL(route.request().url()).searchParams;
+    return {
       baseCurrency: null,
-      interval: interval(route),
+      interval: params.get('interval') as ScopedBankTransactionCashFlow['interval'],
       periods: [],
-    }),
+      scope: reportScope(params.get('from'), null),
+    };
+  };
+  await page.route('**/bank-transactions/cash-flow?**', (route) =>
+    fulfillJson<ScopedBankTransactionCashFlow>(route, chart(route)),
   );
   await page.route('**/bank-transactions/balance-trend?**', (route) =>
-    fulfillJson<BankBalanceTrend>(route, {
-      baseCurrency: null,
-      interval: interval(route),
-      periods: [],
-    }),
+    fulfillJson<ScopedBankBalanceTrend>(route, chart(route)),
   );
   await page.route('**/bank-transactions/breakdown?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
-    return fulfillJson<BankTransactionBreakdown>(route, {
-      baseCurrency: null,
-      interval: params.get('interval') as BankTransactionBreakdown['interval'],
-      by: params.get('by') as BankTransactionBreakdown['by'],
-      periods: [],
-    });
+    const by = params.get('by') as BankTransactionBreakdown['by'];
+    const {scope, ...breakdown} = {...chart(route), by};
+    return fulfillJson<BankTransactionBreakdown | ScopedBankTransactionBreakdown>(
+      route,
+      by === 'allCategories' ? breakdown : {...breakdown, scope},
+    );
   });
   await mockApi<BankTransactionReviewCounts>(
     page,
@@ -336,14 +335,16 @@ export async function mockEmptyHome(page: Page) {
   await page.route('**/tags/spending?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
     const start = params.get('period') ?? '';
-    return fulfillJson<TagSpending>(route, {
+    return fulfillJson<ScopedTagSpending>(route, {
       baseCurrency: 'EUR',
-      interval: params.get('interval') as TagSpending['interval'],
+      interval: params.get('interval') as ScopedTagSpending['interval'],
       start,
       end: start,
       through: null,
       tagged: '0.00',
       tags: [],
+      unspentTags: [],
+      scope: reportScope(start, null),
     });
   });
   await mockApi<BankTransactionTotals>(page, '**/bank-transactions/totals?**', {
@@ -361,9 +362,9 @@ export async function mockEmptyHome(page: Page) {
   await page.route('**/bank-transactions/period-spending?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
     const start = params.get('period') ?? '';
-    return fulfillJson<PeriodSpending>(route, {
+    return fulfillJson<ScopedPeriodSpending>(route, {
       baseCurrency: null,
-      interval: params.get('interval') as PeriodSpending['interval'],
+      interval: params.get('interval') as ScopedPeriodSpending['interval'],
       start,
       end: start,
       through: null,
@@ -373,18 +374,21 @@ export async function mockEmptyHome(page: Page) {
       total: {spending: '0.00', usual: null, previous: null, lastYear: null},
       categories: [],
       unspentCategories: [],
+      excluded: {missingBaseAmount: 0},
+      scope: reportScope(start, null),
     });
   });
   await page.route('**/bank-transactions/one-off-purchases?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
     const start = params.get('period') ?? '';
-    return fulfillJson<OneOffPurchases>(route, {
+    return fulfillJson<ScopedOneOffPurchases>(route, {
       baseCurrency: 'EUR',
-      interval: params.get('interval') as OneOffPurchases['interval'],
+      interval: params.get('interval') as ScopedOneOffPurchases['interval'],
       start,
       end: start,
       through: start,
       purchases: [],
+      scope: reportScope(start, start),
     });
   });
   await page.route('**/recurring-series/changes?**', (route) =>
@@ -393,26 +397,42 @@ export async function mockEmptyHome(page: Page) {
       changes: [],
     }),
   );
+  const monthOf = (route: Route) => {
+    const month = (new URL(route.request().url()).searchParams.get('asOf') ?? '').slice(0, 7);
+    const days = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0));
+    const start = `${month}-01`;
+    return {month, days: days.getUTCDate(), start, end: days.toISOString().slice(0, 10)};
+  };
   await page.route('**/bank-transactions/spending-pace?**', (route) => {
-    const asOf = new URL(route.request().url()).searchParams.get('asOf') ?? '';
-    return fulfillJson<SpendingPace>(route, {
+    const {month, days, start, end} = monthOf(route);
+    return fulfillJson<ScopedSpendingPace>(route, {
       baseCurrency: null,
-      month: asOf.slice(0, 7),
-      daysInMonth: 30,
+      month,
+      interval: 'month',
+      start,
+      end,
+      daysInMonth: days,
       lastCoveredDay: null,
       daily: [],
       uncovered: [],
       spending: '0.00',
       income: '0.00',
+      excluded: {missingBaseAmount: 0},
       usual: null,
+      comparisons: {previous: null, lastYear: null},
+      scope: reportScope(start, null),
     });
   });
   await page.route('**/bank-transactions/stands-out?**', (route) => {
-    const asOf = new URL(route.request().url()).searchParams.get('asOf') ?? '';
-    return fulfillJson<StandsOut>(route, {
+    const {month, start, end} = monthOf(route);
+    return fulfillJson<ScopedStandsOut>(route, {
       baseCurrency: null,
-      month: asOf.slice(0, 7),
+      month,
+      interval: 'month',
+      start,
+      end,
       items: [],
+      scope: reportScope(start, null),
     });
   });
   await page.route('**/bank-connections/coverage?**', (route) => {
@@ -442,25 +462,29 @@ export function mockEmptyRecurringLists(page: Page) {
     nextMonth: {month: '', remaining: '0.00'},
     baseCurrency: null,
   };
-  return mockApi<RecurringSeriesLists>(page, '**/recurring-series?**', {
+  return mockApi<ScopedRecurringSeriesLists>(page, '**/recurring-series?**', {
     expenses: empty,
     income: empty,
+    scope: reportScope(null, null),
   });
 }
 
 export function mockMerchantRanking(page: Page) {
   return page.route('**/merchants/ranking?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
-    return fulfillJson<MerchantRanking>(route, {
+    const period = params.get('period') ?? '';
+    return fulfillJson<ScopedMerchantRanking>(route, {
       baseCurrency: null,
-      interval: params.get('interval') as MerchantRanking['interval'],
-      start: params.get('period') ?? '',
-      end: params.get('period') ?? '',
-      through: params.get('period') ?? '',
+      interval: params.get('interval') as ScopedMerchantRanking['interval'],
+      start: period,
+      end: period,
+      through: period,
       comparedPeriods: {usual: null, previous: null, lastYear: null},
       spending: '0.00',
       merchants: [],
+      unspentMerchants: [],
       total: 0,
+      scope: reportScope(period, period),
     });
   });
 }

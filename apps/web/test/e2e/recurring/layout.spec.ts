@@ -1,5 +1,9 @@
 import type {Locator, Page} from '@playwright/test';
-import type {RecurringSeries, RecurringSeriesLists} from '@wisp/contracts';
+import type {
+  RecurringSeries,
+  RecurringSeriesLists,
+  ScopedRecurringSeriesLists,
+} from '@wisp/contracts';
 
 import {everydayRecurring, variableBill, yearlyBillOnly} from '../../data/recurring-bank-data.data';
 import {mockRecurringPage, worstCaseRecurring} from '../../data/recurring.data';
@@ -371,7 +375,7 @@ test.describe('on a touch screen with worst-case data', () => {
         one.category === 'ENTERTAINMENT' ? {...one, monthlyEquivalent: '1.00'} : one,
       );
       await worstCaseReply(page, '**/recurring-series?**', (route) =>
-        fulfillJson<RecurringSeriesLists>(route, cheaper),
+        fulfillJson<ScopedRecurringSeriesLists>(route, cheaper),
       );
       await page.context().setOffline(true);
       await page.context().setOffline(false);
