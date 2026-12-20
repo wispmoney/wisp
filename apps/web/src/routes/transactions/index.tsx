@@ -72,7 +72,7 @@ import {
   bankTransactionSearchParamsSchema,
 } from '@/features/banking/types/bank-transaction';
 import {
-  dismissWaitingNote,
+  useDismissWaitingNote,
   useWaitingNoteDismissed,
 } from '@/features/banking/use-waiting-note-dismissed';
 import {isFilterSet} from '@/features/banking/utils/drill-filters';
@@ -145,6 +145,7 @@ function TransactionsPage() {
   const {reviewCounts} = useGetBankTransactionReviewCounts();
   const uncategorized = reviewCounts?.uncategorized ?? 0;
   const waitingClosed = useWaitingNoteDismissed(reviewCounts);
+  const dismissWaitingNote = useDismissWaitingNote();
 
   const selection = useRowSelection(
     transactions.map(({id}) => id),

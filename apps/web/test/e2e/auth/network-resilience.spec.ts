@@ -2,13 +2,23 @@ import type {Page, Request, Route} from '@playwright/test';
 import type {BankConnection} from '@wisp/contracts';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
+import {
+  HOME_CONNECTION,
+  HOME_NOW,
+  USUAL_SPENDING,
+  homeHistory,
+  mockHomeHistory,
+} from '../../data/home-history.data';
 import {API_URL, createVerifiedAccount, expect, test} from '../../fixtures';
 import {HomePage} from '../../pages/home.page';
 import {LoginPage} from '../../pages/login.page';
 import {SecuritySettingsPage} from '../../pages/security-settings.page';
 import {SignupPage} from '../../pages/signup.page';
 import {
+  SETTLED_REPORTING_CURRENCY,
   fulfillJson,
+  mockBankConnections,
+  mockJson,
   routeBankConnectionsApi,
   transformBankConnections,
 } from '../../utils/api-mocks';
@@ -314,18 +324,33 @@ test.describe('saved app', () => {
     });
   });
 
-  test('removes saved data from a tab left offline past the saved-data limit', async ({
+  test('removes saved data from a tab left offline past the saved-data limit, and an online tab stays signed in', async ({
     page,
     context,
   }) => {
-    await page.clock.install();
+    test.setTimeout(25000);
+    await context.clock.install();
     await saveTransactions(page);
-    await context.setOffline(true);
+    const online = await context.newPage();
+    const onlineHome = new HomePage(online);
+    await online.goto('/');
+    await expect(onlineHome.sidebar).toBeVisible();
+    await page.route(`${API_URL}/**`, (route) => route.abort('internetdisconnected'));
+    await refocus(page);
     await expect(savedStatus(page)).toBeVisible();
-    await page.clock.fastForward('25:00:00');
+    const savedAt = Date.now();
+
+    await context.clock.fastForward('25:00:00');
     await expect(unreachableHeading(page)).toBeVisible();
     await expect(page.getByText('Coffee shop')).not.toBeVisible();
-    await expect.poll(() => readCache(page)).toBe(null);
+    await flushPersistence(online);
+    const cache = await readCache(page);
+    expect(
+      cache?.clientState.queries.filter((query) => query.state.dataUpdatedAt <= savedAt) ?? [],
+    ).toEqual([]);
+    await expect(online).not.toHaveURL(/\/login$/);
+    await expect(onlineHome.sidebar).toBeVisible();
+    await expect(savedStatus(online)).not.toBeVisible();
   });
 
   test('rejects expired account data even if the cache was saved recently', async ({
@@ -449,12 +474,14 @@ test('asks for a secure connection where the browser has no Web Locks', async ({
   expect(errors).toEqual([]);
 });
 
-test('a signed-out tab does not sign out a tab that logs in', async ({
+test('a failed login in another tab leaves a signed-in tab as it is, and another person logging in there signs it out', async ({
   page,
   context,
+  request,
   freshAccount,
   homePage,
 }) => {
+  const next = await createVerifiedAccount(request);
   await context.clock.install();
   await context.clearCookies();
   const other = await context.newPage();
@@ -472,6 +499,16 @@ test('a signed-out tab does not sign out a tab that logs in', async ({
   await flushPersistence(other);
   expect(await readCache(page)).not.toBe(null);
   await expect(homePage.accountName).toHaveText(freshAccount.name);
+
+  await otherLogin.emailInput.fill(next.email);
+  await otherLogin.passwordInput.fill(next.password);
+  await otherLogin.submitButton.click();
+  const otherHome = new HomePage(other);
+  await otherHome.openProfile();
+  await expect(otherHome.accountEmail).toHaveText(next.email);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(homePage.sidebar).toBeHidden();
+  await expect(page.getByText(freshAccount.name)).not.toBeVisible();
 });
 
 test('a logout that could not reach Wisp is completed once it is reachable again', async ({
@@ -866,6 +903,45 @@ test('confirms a saved session before routing on an online reload', async ({
   freshAccount: _account,
   homePage,
 }) => {
+  await page.clock.install({time: HOME_NOW});
+  await page.route(`${API_URL}/bank-connections/*/refresh`, (route) =>
+    route.fulfill({status: 204}),
+  );
+  await mockBankConnections(page, [HOME_CONNECTION]);
+  await mockHomeHistory(page);
+  await mockJson(page, '**/reporting-currency', SETTLED_REPORTING_CURRENCY);
+  await page.goto('/');
+  await expect(homePage.paceFigure).toHaveText('€1,200');
+  await expect
+    .poll(async () =>
+      (await readCache(page))?.clientState.queries.some(
+        (query) => query.queryKey[1] === 'spending-pace',
+      ),
+    )
+    .toBe(true);
+  const raised = homeHistory({
+    spending: () => ({...USUAL_SPENDING, HOUSING_AND_UTILITIES: 1300}),
+  });
+  let releasePace!: () => void;
+  const paceReleased = new Promise<void>((resolve) => (releasePace = resolve));
+  let paceHeld = false;
+  await page.route('**/bank-transactions/spending-pace?**', async (route) => {
+    paceHeld = true;
+    await paceReleased;
+    await fulfillJson(
+      route,
+      raised.paceOf(new URL(route.request().url()).searchParams.get('asOf')!),
+    );
+  });
+  try {
+    await page.reload();
+    await expect(homePage.paceFigure).toHaveText('€1,200');
+    await expect.poll(() => paceHeld).toBe(true);
+  } finally {
+    releasePace();
+  }
+  await expect(homePage.paceFigure).toHaveText('€1,300');
+
   await page.goto('/settings/appearance');
   await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
@@ -934,7 +1010,7 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
   });
 }
 
-test('a session revoked on the server clears saved data and is not reopened offline', async ({
+test('a session revoked on the server clears saved data, signs out other tabs and is not reopened offline', async ({
   page,
   context,
   freshAccount: _account,
@@ -943,11 +1019,20 @@ test('a session revoked on the server clears saved data and is not reopened offl
   await page.goto('/');
   await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
+  const other = await context.newPage();
+  await mockBankConnections(other, [HOME_CONNECTION]);
+  await other.goto('/accounts');
+  const otherTotal = other.getByTestId('accounts-total');
+  await expect(otherTotal).toContainText('24,300.00');
   const revoked = await logOutOnServer(page);
   expect(revoked.status()).toBe(200);
   await page.reload();
   await expect(page).toHaveURL(/\/login$/);
   await expect.poll(() => readCache(page)).toBe(null);
+  await expect(other).toHaveURL(/\/login$/);
+  await expect(otherTotal).toBeHidden();
+  await expect(new HomePage(other).sidebar).toBeHidden();
+  await other.close();
   await waitForOfflineShell(page);
   await context.setOffline(true);
   await page.reload();

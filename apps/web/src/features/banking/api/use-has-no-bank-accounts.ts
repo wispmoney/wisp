@@ -1,6 +1,6 @@
 import {useQuery} from '@tanstack/react-query';
 
-import {PAGE_LOADED_AT} from '@/hooks/use-current-account';
+import {loadedThisPage} from '@/utils/saved-data';
 
 import {bankConnectionsQueryOptions} from './use-get-all-bank-connections';
 
@@ -11,7 +11,7 @@ export function useHasNoBankAccounts() {
   });
   return (
     data !== undefined &&
-    dataUpdatedAt >= PAGE_LOADED_AT &&
+    loadedThisPage(dataUpdatedAt) &&
     !isStale &&
     data.every((connection) => connection.bankAccounts.length === 0)
   );
