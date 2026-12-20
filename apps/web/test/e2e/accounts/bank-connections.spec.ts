@@ -250,11 +250,15 @@ test('reconnects an expired bank from its problem line after a failed start, and
   const authorizations: unknown[] = [];
   await bankProvider(page, `${API_URL}/bank-connections/authorize`, async (route) => {
     authorizations.push(route.request().postDataJSON());
-    await fulfillJson(route, {authorizationUrl: `${PROVIDER}/consent`}, 201);
+    await fulfillJson<BankConnectionAuthorizationResponse>(
+      route,
+      {authorizationUrl: `${PROVIDER}/consent`},
+      201,
+    );
   });
   await errorReply(page, `${API_URL}/bank-connections/authorize`, {
     times: 1,
-    body: {message: 'Internal server error'},
+    body: {statusCode: 500, message: 'Internal server error'},
   });
   // Enable Banking: its callback sends the owner straight back once it has the consent.
   await bankProvider(page, `${PROVIDER}/consent`, async (route) => {
@@ -358,11 +362,15 @@ for (const {width, theme} of [
           currentBalanceAmount: '1000.00',
         })),
       });
-      await fulfillJson(route, REFRESH_RESULT satisfies BankSyncRun);
+      await fulfillJson<BankSyncRun>(route, REFRESH_RESULT);
     });
     await bankProvider(page, `${API_URL}/bank-connections/authorize`, async (route) => {
       authorizationRequest = route.request().postDataJSON();
-      await fulfillJson(route, {authorizationUrl: `${PROVIDER}/consent`}, 201);
+      await fulfillJson<BankConnectionAuthorizationResponse>(
+        route,
+        {authorizationUrl: `${PROVIDER}/consent`},
+        201,
+      );
     });
     await bankProvider(page, `${PROVIDER}/consent`, (route) =>
       route.fulfill({

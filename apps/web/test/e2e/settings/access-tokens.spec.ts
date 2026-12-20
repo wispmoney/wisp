@@ -487,13 +487,13 @@ test('a failed creation preserves the name for retry and clears the error when d
 }) => {
   let fail: 'rate-limit' | 'refused' | null = 'rate-limit';
   await rateLimited(page, `${API_URL}/personal-access-tokens`, {
-    body: {message: 'Synthetic rate limit'},
+    body: {statusCode: 429, message: 'Synthetic rate limit'},
     method: 'POST',
     when: () => fail === 'rate-limit',
   });
   await errorReply(page, `${API_URL}/personal-access-tokens`, {
     status: 400,
-    body: {message: 'Synthetic failure'},
+    body: {statusCode: 400, message: 'Synthetic failure'},
     method: 'POST',
     when: () => fail === 'refused',
   });
@@ -583,7 +583,7 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
     // eslint-disable-next-line wisp-playwright/mock-helper -- tokens used and expiring at times the API's clock can't be set to
     await page.route(`${API_URL}/personal-access-tokens`, (route) => route.fulfill({json: tokens}));
     await rateLimited(page, `${API_URL}/personal-access-tokens`, {
-      body: {message: 'Synthetic rate limit'},
+      body: {statusCode: 429, message: 'Synthetic rate limit'},
       when: () => loadFails,
     });
     // eslint-disable-next-line wisp-playwright/mock-helper -- revokes the listed tokens, which the API never created
@@ -592,12 +592,12 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
       return route.fulfill({status: 204});
     });
     await rateLimited(page, `${API_URL}/personal-access-tokens/*`, {
-      body: {message: 'Synthetic rate limit'},
+      body: {statusCode: 429, message: 'Synthetic rate limit'},
       when: () => revokeFails === 'rate-limit',
     });
     await errorReply(page, `${API_URL}/personal-access-tokens/*`, {
       status: 409,
-      body: {message: 'Synthetic conflict'},
+      body: {statusCode: 409, message: 'Synthetic conflict'},
       when: () => revokeFails === 'conflict',
     });
     await page.setViewportSize({width: 320, height: 900});

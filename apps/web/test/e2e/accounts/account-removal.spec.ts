@@ -1,5 +1,10 @@
 import type {Page, Request, Route} from '@playwright/test';
-import type {BankConnection, TestBankAccountInput, UpdateBankAccountRequest} from '@wisp/contracts';
+import type {
+  BankConnection,
+  ErrorResponse,
+  TestBankAccountInput,
+  UpdateBankAccountRequest,
+} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
 import {
@@ -156,7 +161,8 @@ test.describe('removing a bank connection', () => {
     const heldThenFailed = {
       method: 'DELETE',
       times: 1,
-      then: (route: Route) => fulfillJson(route, {message: 'Internal server error'}, 500),
+      then: (route: Route) =>
+        fulfillJson<ErrorResponse>(route, {statusCode: 500, message: 'Internal server error'}, 500),
     };
     const releaseFourth = await holdRequests(page, connectionUrl, heldThenFailed);
     const releaseThird = await holdRequests(page, connectionUrl, heldThenFailed);
@@ -164,7 +170,7 @@ test.describe('removing a bank connection', () => {
     await errorReply(page, connectionUrl, {
       method: 'DELETE',
       times: 1,
-      body: {message: 'Internal server error'},
+      body: {statusCode: 500, message: 'Internal server error'},
     });
 
     await page.goto('/accounts');

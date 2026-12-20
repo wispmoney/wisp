@@ -197,12 +197,12 @@ const typedMock = {
     type: 'suggestion',
     schema: [],
     messages: {
-      type: 'Name the response type from @wisp/contracts, as in mockApi<Account>(page, url, body), so the mock answers what the API answers.',
+      type: 'Name the response type from @wisp/contracts, as in mockApi<Account>(page, url, body) or fulfillJson<Account>(route, body), so the mock answers what the API answers.',
     },
   },
   create(context) {
     return {
-      "CallExpression[callee.name='mockApi']"(node) {
+      'CallExpression[callee.name=/^(mockApi|fulfillJson)$/]'(node) {
         if (!node.typeArguments) context.report({node, messageId: 'type'});
       },
     };

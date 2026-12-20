@@ -3,7 +3,9 @@ import {
   type Account,
   type BankConnection,
   type BankImportList,
+  type BankTransactionsResponse,
   type ImportReminderList,
+  type RecurringSeriesLists,
   type StandsOut,
   type StandsOutItem,
   TAG_COLORS,
@@ -132,7 +134,9 @@ export async function mockWorstHome(page: Page) {
       },
     }),
   );
-  await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring));
+  await page.route('**/recurring-series?**', (route) =>
+    fulfillJson<RecurringSeriesLists>(route, recurring),
+  );
   const standsOut = homeStandsOut();
   await mockApi<StandsOut>(page, '**/bank-transactions/stands-out?**', {
     ...standsOut,
@@ -175,7 +179,7 @@ export async function mockWorstHome(page: Page) {
     if (new URL(route.request().url()).searchParams.has('filter[date][from]'))
       return route.fallback();
     const newest = monthTransactions('2026-11', 20);
-    return fulfillJson(route, {
+    return fulfillJson<BankTransactionsResponse>(route, {
       ...newest,
       total: 48_210,
       transactions: newest.transactions.map((transaction) => ({

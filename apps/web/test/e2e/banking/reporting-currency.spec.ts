@@ -202,7 +202,7 @@ test.describe('choosing the main currency', () => {
           suggestion: null,
         };
       }
-      return fulfillJson(route, state);
+      return fulfillJson<ReportingCurrency>(route, state);
     });
     await page.goto('/accounts');
 
@@ -371,7 +371,7 @@ test.describe('choosing the main currency', () => {
     await page.goto('/settings/profile');
     await errorReply(page, `${API_URL}/reporting-currency`, {
       method: 'PUT',
-      body: {message: 'Internal server error'},
+      body: {statusCode: 500, message: 'Internal server error'},
     });
 
     await mainCurrency(page).click();

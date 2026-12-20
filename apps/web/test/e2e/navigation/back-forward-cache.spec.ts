@@ -221,7 +221,11 @@ for (const {failure, retryWithin, failLogouts} of [
     failure: 'answering with an error',
     retryWithin: 5_000,
     failLogouts: (context: BrowserContext, when: () => boolean) =>
-      errorReply(context, isLogout, {status: 503, body: {message: 'Unavailable'}, when}),
+      errorReply(context, isLogout, {
+        status: 503,
+        body: {statusCode: 503, message: 'Unavailable'},
+        when,
+      }),
   },
 ] as const) {
   test(`a restored page finishes a logout the browser could not save, sent while Wisp was ${failure}`, async ({

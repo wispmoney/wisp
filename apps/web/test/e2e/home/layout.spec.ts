@@ -1,20 +1,17 @@
 import type {Locator, Page} from '@playwright/test';
-import type {Account, BankTransaction, StandsOut} from '@wisp/contracts';
+import type {Account, StandsOut, TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
+import {HOME_NOW, homeBankData, standingOutHome} from '../../data/home-bank-data.data';
 import {
   HOME_CONNECTION,
   HOME_REVIEW_COUNTS,
-  MARKET_ID,
-  RENT_KEY,
-  homeHistory,
   homeStandsOut,
   mockSyntheticHome,
-  monthTransactions,
 } from '../../data/home-history.data';
 import {mockWorstHome, worstCase, worstConnections} from '../../data/home-worst-case.data';
 import {expect, home, test} from '../../fixtures';
-import {fulfillJson, mockApi, worstCaseReply} from '../../utils/api-mocks';
+import {mockApi} from '../../utils/api-mocks';
 import {
   atLargeText,
   boxOf,
@@ -31,8 +28,11 @@ import {
   storeTheme,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
+import {openSeries} from '../../utils/recurring';
 
-test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
+test.use({timezoneId: 'Europe/Amsterdam'});
+
+const worstCaseData = () => test.use({storageState: {cookies: [], origins: []}});
 
 const layouts = [
   {width: 1440, theme: 'light'},
@@ -112,10 +112,10 @@ const oneOffOf = (page: Page) =>
     .getByRole('link', {name: /^One-off purchase/});
 
 for (const {width, theme} of layouts) {
-  test(`Home fits demo data at ${width}px in ${theme}`, async ({page}) => {
+  test(`Home fits demo data at ${width}px in ${theme}`, async ({page, bankData}) => {
     const errors = await openHome(page, width, theme);
-    await mockSyntheticHome(page, {history: homeHistory(), connections: [HOME_CONNECTION]});
-    await mockApi<StandsOut>(page, '**/bank-transactions/stands-out?**', homeStandsOut());
+    await bankData(standingOutHome());
+    await page.clock.setFixedTime(HOME_NOW);
     await page.goto('/');
     await expectHomeFits(page, 'demo', width, theme);
     await expectOneOffRow(page, width);
@@ -124,100 +124,125 @@ for (const {width, theme} of layouts) {
   });
 }
 
-for (const {width, theme} of layouts) {
-  test(`Home fits worst-case data at ${width}px in ${theme}`, async ({page}) => {
-    const errors = await openHome(page, width, theme);
-    await mockSyntheticHome(page, {
-      history: worstCase(),
-      connections: worstConnections(),
-      reviewCounts: {
-        ...HOME_REVIEW_COUNTS,
-        uncategorized: 1284,
-        waiting: 52840,
-        waitingUntil: '2027-10-28',
-        waitingLast: '2027-11-30',
-      },
+test.describe('with worst-case data', () => {
+  worstCaseData();
+
+  for (const {width, theme} of layouts) {
+    test(`Home fits worst-case data at ${width}px in ${theme}`, async ({page}) => {
+      const errors = await openHome(page, width, theme);
+      await mockSyntheticHome(page, {
+        history: worstCase(),
+        connections: worstConnections(),
+        reviewCounts: {
+          ...HOME_REVIEW_COUNTS,
+          uncategorized: 1284,
+          waiting: 52840,
+          waitingUntil: '2027-10-28',
+          waitingLast: '2027-11-30',
+        },
+      });
+      await mockApi<StandsOut>(page, '**/bank-transactions/stands-out?**', homeStandsOut());
+      await mockWorstHome(page);
+      await page.goto('/');
+      await expectHomeFits(page, 'worst-case', width, theme);
+      await expectFitsAtLargeText(page, width, theme);
+      await expect(home(page).section('Needs you').getByRole('listitem')).toContainText([
+        'Reconnect Example Cooperative Savings and Loan Association of the Netherlands',
+        'Reconnect Example Cooperative Savings and Loan Association of Luxembourg',
+        'Import your Example Joint Household Account With A Very Long Name Number 1 statement',
+        'Import your Example Joint Household Account With A Very Long Name Number 2 statement',
+        '1,284 uncategorized transactions',
+        '52,840 transactions will be categorized from 28 Oct 2027',
+        'Set an import reminder',
+      ]);
+      await expect(home(page).section('Coming up').getByRole('listitem')).toHaveCount(6);
+      await expect(home(page).section('Stands out this month').getByRole('listitem')).toHaveCount(
+        4,
+      );
+      await expect(home(page).monthBand.getByTestId('pace-run')).toHaveCount(2);
+      await home(page).paceLine.focus();
+      for (const key of ['Home', 'End']) {
+        await home(page).paceLine.press(key);
+        await expect(paceReading(page)).toBeVisible();
+        await expectNoHorizontalOverflow(page);
+        const reading = await boxOf(paceReading(page));
+        expect.soft(reading.x).toBeGreaterThanOrEqual(0);
+        expect.soft(reading.y).toBeGreaterThanOrEqual(0);
+        expect.soft(reading.x + reading.width).toBeLessThanOrEqual(width);
+      }
+      await expectPhoneTargets(page, width);
+      expect(errors).toEqual([]);
     });
-    await mockApi<StandsOut>(page, '**/bank-transactions/stands-out?**', homeStandsOut());
+  }
+
+  async function scrollWorstHome(page: Page, height: number) {
+    await page.setViewportSize({width: 1280, height});
+    await mockSyntheticHome(page, {history: worstCase(), connections: worstConnections()});
     await mockWorstHome(page);
     await page.goto('/');
-    await expectHomeFits(page, 'worst-case', width, theme);
-    await expectFitsAtLargeText(page, width, theme);
-    await expect(home(page).section('Needs you').getByRole('listitem')).toContainText([
-      'Reconnect Example Cooperative Savings and Loan Association of the Netherlands',
-      'Reconnect Example Cooperative Savings and Loan Association of Luxembourg',
-      'Import your Example Joint Household Account With A Very Long Name Number 1 statement',
-      'Import your Example Joint Household Account With A Very Long Name Number 2 statement',
-      '1,284 uncategorized transactions',
-      '52,840 transactions will be categorized from 28 Oct 2027',
-      'Set an import reminder',
-    ]);
-    await expect(home(page).section('Coming up').getByRole('listitem')).toHaveCount(6);
-    await expect(home(page).section('Stands out this month').getByRole('listitem')).toHaveCount(4);
-    await expect(home(page).monthBand.getByTestId('pace-run')).toHaveCount(2);
-    await home(page).paceLine.focus();
-    for (const key of ['Home', 'End']) {
-      await home(page).paceLine.press(key);
-      await expect(paceReading(page)).toBeVisible();
-      await expectNoHorizontalOverflow(page);
-      const reading = await boxOf(paceReading(page));
-      expect.soft(reading.x).toBeGreaterThanOrEqual(0);
-      expect.soft(reading.y).toBeGreaterThanOrEqual(0);
-      expect.soft(reading.x + reading.width).toBeLessThanOrEqual(width);
-    }
-    await expectPhoneTargets(page, width);
-    expect(errors).toEqual([]);
+    await expect(home(page).paceLine).toBeVisible();
+    await expectLoaded(page);
+    const needs = home(page).section('Needs you');
+    const before = await boxOf(needs);
+    await home(page).section('Latest transactions').getByRole('link').last().focus();
+    await expect.poll(async () => (await boxOf(needs)).y).toBeLessThan(before.y - 200);
+    await expect(page.getByRole('heading', {level: 1})).toBeInViewport({ratio: 1});
+    return {
+      titleRow: page.locator('main [data-pinned-header]'),
+      line: await themeColour(page, 'border'),
+      none: 'rgba(0, 0, 0, 0)',
+    };
+  }
+
+  test('in a desktop window 800px tall the title and the month stay on screen while Home scrolls', async ({
+    page,
+  }) => {
+    const {titleRow, line, none} = await scrollWorstHome(page, 800);
+    await expect(titleRow).toHaveCSS('border-bottom-color', none);
+    await expect(home(page).monthBand).toHaveCSS('border-bottom-color', line);
+    await expect(home(page).paceLine).toBeInViewport({ratio: 1});
+    const action = home(page).section('Needs you').getByRole('button', {name: 'Reconnect'}).first();
+    await action.focus();
+    const band = await boxOf(home(page).monthBand);
+    await expect
+      .poll(async () => (await boxOf(action)).y)
+      .toBeGreaterThanOrEqual(band.y + band.height);
   });
-}
 
-async function scrollWorstHome(page: Page, height: number) {
-  await page.setViewportSize({width: 1280, height});
-  await mockSyntheticHome(page, {history: worstCase(), connections: worstConnections()});
-  await mockWorstHome(page);
-  await page.goto('/');
-  await expect(home(page).paceLine).toBeVisible();
-  await expectLoaded(page);
-  const needs = home(page).section('Needs you');
-  const before = await boxOf(needs);
-  await home(page).section('Latest transactions').getByRole('link').last().focus();
-  await expect.poll(async () => (await boxOf(needs)).y).toBeLessThan(before.y - 200);
-  await expect(page.getByRole('heading', {level: 1})).toBeInViewport({ratio: 1});
-  return {
-    titleRow: page.locator('main [data-pinned-header]'),
-    line: await themeColour(page, 'border'),
-    none: 'rgba(0, 0, 0, 0)',
-  };
-}
-
-test('in a desktop window 800px tall the title and the month stay on screen while Home scrolls', async ({
-  page,
-}) => {
-  const {titleRow, line, none} = await scrollWorstHome(page, 800);
-  await expect(titleRow).toHaveCSS('border-bottom-color', none);
-  await expect(home(page).monthBand).toHaveCSS('border-bottom-color', line);
-  await expect(home(page).paceLine).toBeInViewport({ratio: 1});
-  const action = home(page).section('Needs you').getByRole('button', {name: 'Reconnect'}).first();
-  await action.focus();
-  const band = await boxOf(home(page).monthBand);
-  await expect
-    .poll(async () => (await boxOf(action)).y)
-    .toBeGreaterThanOrEqual(band.y + band.height);
+  test('in a desktop window 600px tall the title alone stays on screen while Home scrolls', async ({
+    page,
+  }) => {
+    const {titleRow, line, none} = await scrollWorstHome(page, 600);
+    await expect(titleRow).toHaveCSS('border-bottom-color', line);
+    await expect(home(page).monthBand).toHaveCSS('border-bottom-color', none);
+    await expect(home(page).paceLine).not.toBeInViewport();
+  });
 });
 
-test('in a desktop window 600px tall the title alone stays on screen while Home scrolls', async ({
-  page,
-}) => {
-  const {titleRow, line, none} = await scrollWorstHome(page, 600);
-  await expect(titleRow).toHaveCSS('border-bottom-color', line);
-  await expect(home(page).monthBand).toHaveCSS('border-bottom-color', none);
-  await expect(home(page).paceLine).not.toBeInViewport();
-});
+async function merchantIdOf(page: Page, name: string) {
+  await page.goto('/insights?period=2026-10&by=merchant');
+  const link = page
+    .getByRole('region', {name: 'By merchant'})
+    .getByRole('link', {name: new RegExp(`^${name} `)});
+  return new URL((await link.getAttribute('href'))!, page.url()).searchParams.get('merchant')!;
+}
+
+async function seriesPathOf(page: Page, name: string) {
+  await page.goto('/recurring');
+  await openSeries(page, name);
+  const {pathname, search} = new URL(page.url());
+  return `${pathname}${search}`;
+}
 
 test('text actions and Load more buttons share one style on a category, a merchant and Recurring, as do their transaction lists’ headings', async ({
   page,
+  bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
-  await mockSyntheticHome(page, {transactionsPerMonth: 45});
+  await bankData(homeBankData());
+  await page.clock.setFixedTime(HOME_NOW);
+  const market = await merchantIdOf(page, 'Example Market');
+  const housing = await seriesPathOf(page, 'Example Housing');
 
   const style = (action: Locator) =>
     action.evaluate((element: HTMLElement) => {
@@ -236,50 +261,22 @@ test('text actions and Load more buttons share one style on a category, a mercha
       return `${css.fontSize}/${css.lineHeight} ${css.fontWeight} ${css.color}`;
     });
   const styles = [];
-  await page.goto('/insights/categories/SHOPPING?period=2026-03');
+  await page.goto('/insights/categories/SHOPPING?period=all');
   const transactions = page.getByRole('region', {name: 'Transactions'});
   styles.push(await style(transactions.getByRole('link', {name: 'Open in Transactions'})));
   const headings = [await heading(transactions.getByRole('heading', {name: 'Transactions'}))];
   const loadMores = [await style(transactions.getByRole('button', {name: 'Load more'}))];
 
-  await worstCaseReply(page, `**/merchants/${MARKET_ID}`, (route) =>
-    fulfillJson(route, {
-      id: MARKET_ID,
-      name: 'Example Market',
-      kind: 'MERCHANT',
-      logoUrl: null,
-      spent: '500.00',
-      received: '0.00',
-      count: 45,
-      lastDate: '2026-10-28',
-      baseCurrency: 'EUR',
-      paid: '500.00',
-      refunded: '0.00',
-      paymentCount: 45,
-      averagePayment: '11.11',
-      firstDate: '2025-01-02',
-      firstPaymentDate: '2025-01-02',
-      lastPaymentDate: '2026-10-28',
-      excluded: {missingBaseAmount: 0},
-      variants: [],
-    }),
-  );
-  await worstCaseReply(page, `**/merchants/${MARKET_ID}/periods?**`, (route) =>
-    fulfillJson(route, {baseCurrency: 'EUR', interval: 'month', periods: []}),
-  );
-  await worstCaseReply(page, '**/bank-transactions?**', (route) =>
-    fulfillJson(route, {...monthTransactions('2026-10', 20), total: 45}),
-  );
-  await page.goto(`/insights?merchant=${MARKET_ID}`);
+  await page.goto(`/insights?merchant=${market}`);
   const merchant = page.getByRole('complementary', {name: 'Merchant'});
   styles.push(await style(merchant.getByRole('link', {name: 'Open in Transactions'})));
   loadMores.push(await style(merchant.getByRole('button', {name: 'Load more'})));
-  headings.push(await heading(merchant.getByRole('heading', {name: '45 transactions'})));
-  await page.goto(`/recurring?series=${RENT_KEY}`);
+  headings.push(await heading(merchant.getByRole('heading', {name: '69 transactions'})));
+  await page.goto(housing);
   const recurring = page.getByRole('region', {name: 'Recurring payment details'});
   styles.push(
     await style(
-      recurring.getByRole('region', {name: 'Payments'}).getByRole('link', {name: 'All 45'}),
+      recurring.getByRole('region', {name: 'Payments'}).getByRole('link', {name: 'All 24'}),
     ),
   );
   headings.push(
@@ -295,50 +292,40 @@ test('text actions and Load more buttons share one style on a category, a mercha
 });
 
 const shellData = {
-  demo: {
-    name: 'demo',
-    badge: '3',
-    tabsWithBadge: [/^Transactions, /],
-    account: createAccount({email: 'owner@example.com'}),
-    uncategorized: 3,
-    connections: [HOME_CONNECTION],
-    bankProblem: false,
-  },
+  demo: {name: 'demo', badge: '3', tabsWithBadge: [/^Transactions, /], bankProblem: false},
   'worst-case': {
     name: 'worst-case',
     badge: '99+',
     tabsWithBadge: [/^Transactions, /, /^Accounts, /],
-    account: createAccount({
-      name: 'Aleksandra Wiśniewska-Kowalczyk von Hohenberg-Ostrowska',
-      email: 'bartholomew.fitzgerald@northwind-industries-holdings.example.com',
-    }),
-    uncategorized: 1284,
     bankProblem: true,
+  },
+};
+type ShellData = (typeof shellData)[keyof typeof shellData];
+
+const WORST_ACCOUNT = createAccount({
+  name: 'Aleksandra Wiśniewska-Kowalczyk von Hohenberg-Ostrowska',
+  email: 'bartholomew.fitzgerald@northwind-industries-holdings.example.com',
+});
+
+async function mockWorstShell(page: Page) {
+  await mockSyntheticHome(page, {
     connections: [
-      {...HOME_CONNECTION, status: 'EXPIRED' as const, syncStatus: 'EXPIRED' as const},
+      {...HOME_CONNECTION, status: 'EXPIRED', syncStatus: 'EXPIRED'},
       {
         ...HOME_CONNECTION,
         id: '00000000-0000-4000-8000-0000000000e2',
-        status: 'EXPIRED' as const,
-        syncStatus: 'EXPIRED' as const,
+        status: 'EXPIRED',
+        syncStatus: 'EXPIRED',
       },
     ],
-  },
-};
+    reviewCounts: {...HOME_REVIEW_COUNTS, uncategorized: 1284},
+  });
+  await mockApi<Account>(page, '**/accounts/me', WORST_ACCOUNT);
+}
 
-async function openShell(
-  page: Page,
-  data: (typeof shellData)[keyof typeof shellData],
-  width: number,
-  theme: 'light' | 'dark',
-) {
+async function openShell(page: Page, data: ShellData, width: number, theme: 'light' | 'dark') {
   await page.setViewportSize({width, height: 900});
   await storeTheme(page, theme);
-  await mockSyntheticHome(page, {
-    connections: data.connections,
-    reviewCounts: {...HOME_REVIEW_COUNTS, uncategorized: data.uncategorized},
-  });
-  await mockApi<Account>(page, '**/accounts/me', data.account);
   await page.goto('/insights');
   await expectTheme(page, theme);
   await expect(page.getByRole('heading', {name: 'Insights', level: 1})).toBeVisible();
@@ -349,72 +336,111 @@ async function openShell(
   return boxOf(page.getByRole('heading', {level: 1}));
 }
 
-for (const data of Object.values(shellData)) {
-  for (const theme of ['light', 'dark'] as const) {
-    test(`the shell fits ${data.name} data at 1440px in ${theme}`, async ({page}) => {
-      const title = await openShell(page, data, 1440, theme);
-      const sidebar = page.locator('[data-sidebar="sidebar"]');
-      const edge = await boxOf(sidebar.locator('xpath=..'));
-      expect({x: edge.x, height: edge.height}).toEqual({x: 0, height: 900});
-      const card = await boxOf(contentCard(page));
-      expect(card.x).toBe(edge.x + edge.width);
-      expect(title.x).toBe(card.x + 1 + 24);
-      expect.soft(await outside(sidebar, 'a, button, span')).toEqual([]);
-      await expect(sidebar.getByText(data.account.email)).toHaveCount(0);
-      const settings = await boxOf(sidebar.getByRole('link', {name: 'Settings'}));
-      expect(settings).toMatchObject({x: edge.x + 10, height: 32});
-      expect(settings.y + settings.height).toBe(900 - 12);
-      const transactions = sidebar.getByRole('link', {name: /^Transactions, /});
-      const badge = await boxOf(transactions.getByText(data.badge, {exact: true}));
-      const row = await boxOf(transactions);
-      expect.soft(badge.x + badge.width).toBeLessThanOrEqual(row.x + row.width);
-      await expect(sidebar.getByRole('link', {name: /^Accounts, /}).locator('i')).toHaveCount(
-        Number(data.bankProblem),
-      );
-    });
-
-    for (const width of [390, 320]) {
-      test(`the shell fits ${data.name} data at ${width}px in ${theme}`, async ({page}) => {
-        const title = await openShell(page, data, width, theme);
-        const header = page.getByRole('heading', {level: 1}).locator('xpath=ancestor::header');
-        const tabs = page.getByRole('navigation', {name: 'Primary'});
-        const [headerBox, bar] = [await boxOf(header), await boxOf(tabs)];
-        expect({x: headerBox.x, width: headerBox.width}).toEqual({x: 0, width});
-        expect({x: bar.x, width: bar.width}).toEqual({x: 0, width});
-        expect(title.x).toBe(16);
-        expect.soft(await smallTargets(header)).toEqual([]);
-        expect.soft(await smallTargets(tabs)).toEqual([]);
-        for (const label of data.tabsWithBadge) {
-          const tab = tabs.getByRole('link', {name: label});
-          expect.soft(await outside(tab, 'span, i'), String(label)).toEqual([]);
-        }
-        expect.soft((await boxOf(tabs.getByText(data.badge, {exact: true}))).height).toBe(18);
-      });
-    }
-  }
-}
-
-const FIRST_TRANSACTION = monthTransactions('2026-10', 1).transactions[0];
-
-async function openPanels(page: Page, width: number) {
-  await page.setViewportSize({width, height: 900});
-  await mockSyntheticHome(page, {transactionsPerMonth: 45});
-  await worstCaseReply(page, `**/bank-transactions/${FIRST_TRANSACTION.id}`, (route) =>
-    fulfillJson(route, FIRST_TRANSACTION satisfies BankTransaction),
+async function expectDesktopShell(
+  page: Page,
+  data: ShellData,
+  email: string,
+  theme: 'light' | 'dark',
+) {
+  const title = await openShell(page, data, 1440, theme);
+  const sidebar = page.locator('[data-sidebar="sidebar"]');
+  const edge = await boxOf(sidebar.locator('xpath=..'));
+  expect({x: edge.x, height: edge.height}).toEqual({x: 0, height: 900});
+  const card = await boxOf(contentCard(page));
+  expect(card.x).toBe(edge.x + edge.width);
+  expect(title.x).toBe(card.x + 1 + 24);
+  expect.soft(await outside(sidebar, 'a, button, span')).toEqual([]);
+  await expect(sidebar.getByText(email)).toHaveCount(0);
+  const settings = await boxOf(sidebar.getByRole('link', {name: 'Settings'}));
+  expect(settings).toMatchObject({x: edge.x + 10, height: 32});
+  expect(settings.y + settings.height).toBe(900 - 12);
+  const transactions = sidebar.getByRole('link', {name: /^Transactions, /});
+  const badge = await boxOf(transactions.getByText(data.badge, {exact: true}));
+  const row = await boxOf(transactions);
+  expect.soft(badge.x + badge.width).toBeLessThanOrEqual(row.x + row.width);
+  await expect(sidebar.getByRole('link', {name: /^Accounts, /}).locator('i')).toHaveCount(
+    Number(data.bankProblem),
   );
 }
 
-const PANELS = [
-  {path: `/transactions?transactionId=${FIRST_TRANSACTION.id}`, rail: 'Transaction details'},
-  {path: `/recurring?series=${RENT_KEY}`, rail: 'Recurring payment'},
-];
+async function expectPhoneShell(
+  page: Page,
+  data: ShellData,
+  width: number,
+  theme: 'light' | 'dark',
+) {
+  const title = await openShell(page, data, width, theme);
+  const header = page.getByRole('heading', {level: 1}).locator('xpath=ancestor::header');
+  const tabs = page.getByRole('navigation', {name: 'Primary'});
+  const [headerBox, bar] = [await boxOf(header), await boxOf(tabs)];
+  expect({x: headerBox.x, width: headerBox.width}).toEqual({x: 0, width});
+  expect({x: bar.x, width: bar.width}).toEqual({x: 0, width});
+  expect(title.x).toBe(16);
+  expect.soft(await smallTargets(header)).toEqual([]);
+  expect.soft(await smallTargets(tabs)).toEqual([]);
+  for (const label of data.tabsWithBadge) {
+    const tab = tabs.getByRole('link', {name: label});
+    expect.soft(await outside(tab, 'span, i'), String(label)).toEqual([]);
+  }
+  expect.soft((await boxOf(tabs.getByText(data.badge, {exact: true}))).height).toBe(18);
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the shell fits demo data at 1440px in ${theme}`, async ({page, freshAccount, bankData}) => {
+    await bankData(homeBankData());
+    await page.clock.setFixedTime(HOME_NOW);
+    await expectDesktopShell(page, shellData.demo, freshAccount.email, theme);
+  });
+
+  for (const width of [390, 320]) {
+    test(`the shell fits demo data at ${width}px in ${theme}`, async ({page, bankData}) => {
+      await bankData(homeBankData());
+      await page.clock.setFixedTime(HOME_NOW);
+      await expectPhoneShell(page, shellData.demo, width, theme);
+    });
+  }
+}
+
+test.describe('with a worst-case account', () => {
+  worstCaseData();
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`the shell fits worst-case data at 1440px in ${theme}`, async ({page}) => {
+      await mockWorstShell(page);
+      await expectDesktopShell(page, shellData['worst-case'], WORST_ACCOUNT.email, theme);
+    });
+
+    for (const width of [390, 320]) {
+      test(`the shell fits worst-case data at ${width}px in ${theme}`, async ({page}) => {
+        await mockWorstShell(page);
+        await expectPhoneShell(page, shellData['worst-case'], width, theme);
+      });
+    }
+  }
+});
+
+async function openPanels(
+  page: Page,
+  width: number,
+  bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+) {
+  await page.setViewportSize({width, height: 900});
+  const {
+    bankAccounts: [{transactionIds}],
+  } = await bankData(homeBankData());
+  await page.clock.setFixedTime(HOME_NOW);
+  return [
+    {path: `/transactions?transactionId=${transactionIds[0]}`, rail: 'Transaction details'},
+    {path: await seriesPathOf(page, 'Example Housing'), rail: 'Recurring payment'},
+  ];
+}
 
 for (const width of [1440, 1024]) {
   test(`an open details panel sits beside the content card, which keeps its scrollbar in reach, at ${width}px`, async ({
     page,
+    bankData,
   }) => {
-    await openPanels(page, width);
-    for (const {path, rail} of PANELS) {
+    for (const {path, rail} of await openPanels(page, width, bankData)) {
       await page.goto(path);
       await expectPanelBesideCard(page, page.getByRole('complementary', {name: rail}), path);
       await expectNoHorizontalOverflow(page);
@@ -423,9 +449,8 @@ for (const width of [1440, 1024]) {
 }
 
 for (const width of [390, 320]) {
-  test(`an open details panel opens as a sheet at ${width}px`, async ({page}) => {
-    await openPanels(page, width);
-    for (const {path} of PANELS) {
+  test(`an open details panel opens as a sheet at ${width}px`, async ({page, bankData}) => {
+    for (const {path} of await openPanels(page, width, bankData)) {
       await page.goto(path);
       await expect(page.getByRole('dialog')).toBeVisible();
       await expectNoHorizontalOverflow(page);

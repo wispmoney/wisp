@@ -225,7 +225,7 @@ test.describe('Account Settings: Email change', () => {
       freshAccount,
     }) => {
       await errorReply(page, '**/auth/change-email/request', {
-        body: {message: 'Internal server error'},
+        body: {statusCode: 500, message: 'Internal server error'},
       });
       const email = 'server-error@example.com';
 

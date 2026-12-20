@@ -1,6 +1,7 @@
 import type {
   CodedErrorResponse,
   NotCountedRequest,
+  NotCountedResult,
   OperatorChange,
   OperatorChanges,
   OperatorControlSettings,
@@ -176,15 +177,15 @@ test('the operator sets the support banner and sees it on Help, with the change 
         at: '2026-10-15T09:30:00.000Z',
       });
     }
-    return fulfillJson(route, settings);
+    return fulfillJson<OperatorControlSettings>(route, settings);
   });
   await stackSetting(page, '**/operator/changes', (route) =>
-    fulfillJson(route, {changes} satisfies OperatorChanges),
+    fulfillJson<OperatorChanges>(route, {changes}),
   );
   await stackSetting(page, '**/support-banner', (route) =>
-    fulfillJson(route, {
+    fulfillJson<SupportBanner>(route, {
       text: settings.supportBanner === '' ? null : settings.supportBanner,
-    } satisfies SupportBanner),
+    }),
   );
   const banner = 'Imports are slow today. Your data is safe.';
 
@@ -210,7 +211,7 @@ test('the not-counted control says only whether the email matched an account', a
   await stackSetting(page, '**/operator/not-counted', (route) => {
     const body = route.request().postDataJSON() as NotCountedRequest;
     requests.push(body);
-    return fulfillJson(route, {matched: body.email === 'test@example.com'});
+    return fulfillJson<NotCountedResult>(route, {matched: body.email === 'test@example.com'});
   });
 
   await page.goto('/stats');

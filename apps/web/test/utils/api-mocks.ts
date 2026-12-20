@@ -1,14 +1,21 @@
 import {type BrowserContext, Locator, Page, type Request, Route, expect} from '@playwright/test';
 import {
+  type BankAccountJoinCandidate,
+  type BankAccountJoinUndoError,
   type BankBalanceTrend,
   type BankConnection,
+  type BankImportError,
   type BankSyncRun,
   type BankTransactionBreakdown,
   type BankTransactionCashFlow,
   type BankTransactionDayTotals,
   type BankTransactionReviewCounts,
   type BankTransactionTotals,
+  type BankTransactionUndoError,
+  type BankTransactionsResponse,
+  type CodedErrorResponse,
   type DataCoverage,
+  type ErrorResponse,
   type MerchantRanking,
   type OneOffPurchases,
   type PeriodSpending,
@@ -26,6 +33,19 @@ import {successfulBankRefresh} from '../data/bank-sync-run.data';
 import {countAfterToasts, toasts} from './toasts';
 
 export type MockScope = Page | BrowserContext;
+type ErrorBody =
+  | ErrorResponse
+  | CodedErrorResponse<string>
+  | BankImportError
+  | BankAccountJoinUndoError
+  | BankTransactionUndoError;
+
+export const TOO_MANY_REQUESTS: ErrorResponse = {
+  statusCode: 429,
+  error: 'Too Many Requests',
+  message: 'Too Many Requests',
+  retryAfterSeconds: 30,
+};
 export type MockUrl = Parameters<Page['route']>[0];
 export type MockMatch = {method?: string; when?: (request: Request) => boolean; times?: number};
 
@@ -48,10 +68,10 @@ function routeMatching(
 export function errorReply(
   scope: MockScope,
   url: MockUrl,
-  {status = 500, body, ...match}: MockMatch & {status?: number; body?: unknown} = {},
+  {status = 500, body, ...match}: MockMatch & {status?: number; body?: ErrorBody} = {},
 ) {
   return routeMatching(scope, url, match, (route) =>
-    body === undefined ? route.fulfill({status}) : fulfillJson(route, body, status),
+    body === undefined ? route.fulfill({status}) : fulfillJson<ErrorBody>(route, body, status),
   );
 }
 
@@ -59,10 +79,10 @@ export function rateLimited(
   scope: MockScope,
   url: MockUrl,
   {
-    body = {retryAfterSeconds: 30},
+    body = TOO_MANY_REQUESTS,
     headers,
     ...match
-  }: MockMatch & {body?: unknown; headers?: Record<string, string>} = {},
+  }: MockMatch & {body?: ErrorResponse; headers?: Record<string, string>} = {},
 ) {
   return routeMatching(scope, url, match, (route) =>
     route.fulfill({
@@ -138,14 +158,14 @@ export const worstCaseReply: StateRoute = stateRoute;
 export const stackSetting: StateRoute = stateRoute;
 export const outsideService: StateRoute = stateRoute;
 
-export function fulfillJson(route: Route, body: unknown, status = 200) {
+export function fulfillJson<Body>(route: Route, body: NoInfer<Body>, status = 200) {
   return route.fulfill({status, contentType: 'application/json', body: JSON.stringify(body)});
 }
 
 export function mockApi<Body>(page: Page, url: string, body: NoInfer<Body>, status = 200) {
   return page.route(url, (route) =>
     ['fetch', 'xhr'].includes(route.request().resourceType())
-      ? fulfillJson(route, body, status)
+      ? fulfillJson<Body>(route, body, status)
       : route.fallback(),
   );
 }
@@ -171,7 +191,7 @@ export async function failLaterPages(
       : null;
     if (later === null) return route.fallback();
     state.pages.push(later);
-    if (state.failing) return fulfillJson(route, {retryAfterSeconds: 30}, 429);
+    if (state.failing) return fulfillJson<ErrorResponse>(route, TOO_MANY_REQUESTS, 429);
     return route.fallback();
   });
   return state;
@@ -199,10 +219,10 @@ export async function expectFailedPageRetried(
   expect(new Set(later.pages).size).toBe(1);
 }
 
-export const FILE_IMPORT_OFF = {statusCode: 404, message: 'Not Found'};
+export const FILE_IMPORT_OFF: ErrorResponse = {statusCode: 404, message: 'Not Found'};
 
 export function mockFileImportOff(page: Page, apiUrl: string) {
-  return mockApi<typeof FILE_IMPORT_OFF>(page, `${apiUrl}/bank-imports`, FILE_IMPORT_OFF, 404);
+  return mockApi<ErrorResponse>(page, `${apiUrl}/bank-imports`, FILE_IMPORT_OFF, 404);
 }
 
 export function mockBankRefresh(page: Page) {
@@ -223,9 +243,11 @@ export async function mockBankConnections(
   page: Page,
   connections: BankConnection[] | (() => BankConnection[]),
 ) {
-  await page.route('**/bank-connections/join-candidates', (route) => fulfillJson(route, []));
+  await page.route('**/bank-connections/join-candidates', (route) =>
+    fulfillJson<BankAccountJoinCandidate[]>(route, []),
+  );
   return routeBankConnectionsApi(page, (route) =>
-    fulfillJson(
+    fulfillJson<BankConnection[]>(
       route,
       (typeof connections === 'function' ? connections() : connections).map(withSyncedBankNames),
     ),
@@ -284,27 +306,27 @@ export async function mockEmptyHome(page: Page) {
       'interval',
     ) as BankTransactionCashFlow['interval'];
   await page.route('**/bank-transactions/cash-flow?**', (route) =>
-    fulfillJson(route, {
+    fulfillJson<BankTransactionCashFlow>(route, {
       baseCurrency: null,
       interval: interval(route),
       periods: [],
-    } satisfies BankTransactionCashFlow),
+    }),
   );
   await page.route('**/bank-transactions/balance-trend?**', (route) =>
-    fulfillJson(route, {
+    fulfillJson<BankBalanceTrend>(route, {
       baseCurrency: null,
       interval: interval(route),
       periods: [],
-    } satisfies BankBalanceTrend),
+    }),
   );
   await page.route('**/bank-transactions/breakdown?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
-    return fulfillJson(route, {
+    return fulfillJson<BankTransactionBreakdown>(route, {
       baseCurrency: null,
       interval: params.get('interval') as BankTransactionBreakdown['interval'],
       by: params.get('by') as BankTransactionBreakdown['by'],
       periods: [],
-    } satisfies BankTransactionBreakdown);
+    });
   });
   await mockApi<BankTransactionReviewCounts>(
     page,
@@ -314,7 +336,7 @@ export async function mockEmptyHome(page: Page) {
   await page.route('**/tags/spending?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
     const start = params.get('period') ?? '';
-    return fulfillJson(route, {
+    return fulfillJson<TagSpending>(route, {
       baseCurrency: 'EUR',
       interval: params.get('interval') as TagSpending['interval'],
       start,
@@ -322,7 +344,7 @@ export async function mockEmptyHome(page: Page) {
       through: null,
       tagged: '0.00',
       tags: [],
-    } satisfies TagSpending);
+    });
   });
   await mockApi<BankTransactionTotals>(page, '**/bank-transactions/totals?**', {
     baseCurrency: null,
@@ -339,7 +361,7 @@ export async function mockEmptyHome(page: Page) {
   await page.route('**/bank-transactions/period-spending?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
     const start = params.get('period') ?? '';
-    return fulfillJson(route, {
+    return fulfillJson<PeriodSpending>(route, {
       baseCurrency: null,
       interval: params.get('interval') as PeriodSpending['interval'],
       start,
@@ -351,29 +373,29 @@ export async function mockEmptyHome(page: Page) {
       total: {spending: '0.00', usual: null, previous: null, lastYear: null},
       categories: [],
       unspentCategories: [],
-    } satisfies PeriodSpending);
+    });
   });
   await page.route('**/bank-transactions/one-off-purchases?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
     const start = params.get('period') ?? '';
-    return fulfillJson(route, {
+    return fulfillJson<OneOffPurchases>(route, {
       baseCurrency: 'EUR',
       interval: params.get('interval') as OneOffPurchases['interval'],
       start,
       end: start,
       through: start,
       purchases: [],
-    } satisfies OneOffPurchases);
+    });
   });
   await page.route('**/recurring-series/changes?**', (route) =>
-    fulfillJson(route, {
+    fulfillJson<RecurringChanges>(route, {
       month: new URL(route.request().url()).searchParams.get('month') ?? '',
       changes: [],
-    } satisfies RecurringChanges),
+    }),
   );
   await page.route('**/bank-transactions/spending-pace?**', (route) => {
     const asOf = new URL(route.request().url()).searchParams.get('asOf') ?? '';
-    return fulfillJson(route, {
+    return fulfillJson<SpendingPace>(route, {
       baseCurrency: null,
       month: asOf.slice(0, 7),
       daysInMonth: 30,
@@ -383,29 +405,29 @@ export async function mockEmptyHome(page: Page) {
       spending: '0.00',
       income: '0.00',
       usual: null,
-    } satisfies SpendingPace);
+    });
   });
   await page.route('**/bank-transactions/stands-out?**', (route) => {
     const asOf = new URL(route.request().url()).searchParams.get('asOf') ?? '';
-    return fulfillJson(route, {
+    return fulfillJson<StandsOut>(route, {
       baseCurrency: null,
       month: asOf.slice(0, 7),
       items: [],
-    } satisfies StandsOut);
+    });
   });
   await page.route('**/bank-connections/coverage?**', (route) => {
     const asOf = new URL(route.request().url()).searchParams.get('asOf') ?? '';
-    return fulfillJson(route, {
+    return fulfillJson<DataCoverage>(route, {
       from: asOf,
       to: asOf,
       lastCoveredDay: null,
       accounts: [],
-    } satisfies DataCoverage);
+    });
   });
   await mockEmptyRecurringLists(page);
   await page.route('**/bank-transactions?**', (route) =>
     ['fetch', 'xhr'].includes(route.request().resourceType())
-      ? fulfillJson(route, {transactions: [], total: 0})
+      ? fulfillJson<BankTransactionsResponse>(route, {transactions: [], total: 0})
       : route.continue(),
   );
   await mockMerchantRanking(page);
@@ -429,7 +451,7 @@ export function mockEmptyRecurringLists(page: Page) {
 export function mockMerchantRanking(page: Page) {
   return page.route('**/merchants/ranking?**', (route) => {
     const params = new URL(route.request().url()).searchParams;
-    return fulfillJson(route, {
+    return fulfillJson<MerchantRanking>(route, {
       baseCurrency: null,
       interval: params.get('interval') as MerchantRanking['interval'],
       start: params.get('period') ?? '',
@@ -439,6 +461,6 @@ export function mockMerchantRanking(page: Page) {
       spending: '0.00',
       merchants: [],
       total: 0,
-    } satisfies MerchantRanking);
+    });
   });
 }

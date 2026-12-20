@@ -24,7 +24,7 @@ test('a merchant that fails to load says so once and goes back to the transactio
   bankData,
 }) => {
   const {bankAccounts} = await bankData(fetchedToday(burgerYear()));
-  await errorReply(page, MERCHANT, {body: {message: 'Internal server error'}});
+  await errorReply(page, MERCHANT, {body: {statusCode: 500, message: 'Internal server error'}});
   await page.setViewportSize({width: 390, height: 844});
   await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
   const details = transactionDetails(page);

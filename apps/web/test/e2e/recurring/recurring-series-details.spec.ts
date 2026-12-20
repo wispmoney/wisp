@@ -1,4 +1,5 @@
 import type {Page} from '@playwright/test';
+import type {ErrorResponse} from '@wisp/contracts';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test} from '../../fixtures';
@@ -432,7 +433,11 @@ test('shows a series hidden at once, then shown again when hiding could not be s
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   const release = await holdRequests(page, '**/recurring-series/*/hidden', {
     then: (route) =>
-      fulfillJson(route, {statusCode: 404, message: 'Recurring payment not found.'}, 404),
+      fulfillJson<ErrorResponse>(
+        route,
+        {statusCode: 404, message: 'Recurring payment not found.'},
+        404,
+      ),
   });
   await page.goto('/recurring');
   await openSeries(page, 'Example Gym');

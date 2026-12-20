@@ -1,5 +1,9 @@
 import type {Locator, Page, Request, Route} from '@playwright/test';
-import {type BankImportDoubtfulRow, type BankImportNeverSentRow} from '@wisp/contracts';
+import {
+  type BankImportDoubtfulRow,
+  type BankImportNeverSentRow,
+  type ErrorResponse,
+} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {API_URL, accountsPage, expect, sidebar, statementImport, test} from '../../fixtures';
@@ -244,7 +248,7 @@ test.describe('statement file uploads on Accounts', () => {
     });
     const sent = await watchImportPosts(page);
     const {release, uploads} = await holdUploads(page, (route) =>
-      fulfillJson(route, {statusCode: 500, message: 'Internal server error'}, 500),
+      fulfillJson<ErrorResponse>(route, {statusCode: 500, message: 'Internal server error'}, 500),
     );
     await page.goto('/accounts');
     const files = statementImport(page);

@@ -105,7 +105,7 @@ test('a month that can’t be read ahead says nothing and loads once it is opene
     if (limited && readsAugust(request)) refused++;
   });
   await rateLimited(page, '**/bank-transactions/period-spending?**', {
-    body: {retryAfterSeconds: 60},
+    body: {statusCode: 429, message: 'Too Many Requests', retryAfterSeconds: 60},
     when: (request) => limited && readsAugust(request),
   });
   await page.goto('/insights?period=2026-09');
@@ -129,7 +129,9 @@ test('a rate-limited read is reported once, in its place, with the wait, and not
   page.on('request', (request) => {
     if (request.url().includes('/bank-transactions/spending-pace?')) reads++;
   });
-  await rateLimited(page, PACE, {body: {retryAfterSeconds: 60}});
+  await rateLimited(page, PACE, {
+    body: {statusCode: 429, message: 'Too Many Requests', retryAfterSeconds: 60},
+  });
   await page.goto('/');
   await expect(home(page).monthBand.getByRole('alert')).toContainText(
     "Couldn't load this month's spendingToo many requests for now. Try again in about 1 minute.",

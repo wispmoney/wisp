@@ -111,7 +111,10 @@ for (const {name, read} of [
     await bankData(periodListsBankData());
     await page.clock.setFixedTime(HOME_NOW);
     let failing = true;
-    await rateLimited(page, read, {body: {message: 'Too Many Requests'}, when: () => failing});
+    await rateLimited(page, read, {
+      body: {statusCode: 429, message: 'Too Many Requests'},
+      when: () => failing,
+    });
     await page.goto('/insights?period=2026-03');
     const alert = page.getByRole('alert');
     await expect(alert).toContainText(`Couldn't load ${name}`);

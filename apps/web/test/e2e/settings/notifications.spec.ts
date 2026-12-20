@@ -140,7 +140,7 @@ test.describe('Notification settings', () => {
     await withPushKey(page);
     const saves = recordPreferenceSaves(page);
     await errorReply(page, `${API_URL}/notifications/preferences`, {
-      body: {message: 'Internal server error'},
+      body: {statusCode: 500, message: 'Internal server error'},
       times: 1,
     });
     const requests = await recordSubscriptionRequests(page);
@@ -218,12 +218,19 @@ test.describe('Notification settings', () => {
     {
       failure: 'the session has ended',
       failNext: (page: Page) =>
-        errorReply(page, subscriptions, {status: 401, body: {message: 'Unauthorized'}, times: 1}),
+        errorReply(page, subscriptions, {
+          status: 401,
+          body: {statusCode: 401, message: 'Unauthorized'},
+          times: 1,
+        }),
     },
     {
       failure: 'Wisp is rate limited',
       failNext: (page: Page) =>
-        rateLimited(page, subscriptions, {body: {message: 'Too many requests'}, times: 1}),
+        rateLimited(page, subscriptions, {
+          body: {statusCode: 429, message: 'Too many requests'},
+          times: 1,
+        }),
     },
   ]) {
     test(`when ${failure} while registering this device, nothing is shown and the device stays off`, async ({
@@ -361,7 +368,7 @@ test.describe('Notification settings', () => {
     let fail = true;
     await stackSetting(page, `${API_URL}/notifications`, serveWithPushKey);
     await errorReply(page, `${API_URL}/notifications`, {
-      body: {message: 'Internal server error'},
+      body: {statusCode: 500, message: 'Internal server error'},
       when: () => fail,
     });
 
@@ -602,7 +609,9 @@ test.describe('Notification settings', () => {
       page.on('request', (request) => {
         if (request.url() === `${API_URL}/notifications`) reads.count++;
       });
-      await rateLimited(page, `${API_URL}/notifications`, {body: {message: 'Too many requests'}});
+      await rateLimited(page, `${API_URL}/notifications`, {
+        body: {statusCode: 429, message: 'Too many requests'},
+      });
       const refused = page.waitForResponse(`${API_URL}/notifications`);
 
       await page.goto('/settings/appearance');

@@ -69,7 +69,7 @@ test('when the reminders fail to load, Home lists the rest of what needs you and
   await statementFiles(bankData);
   let failing = true;
   await rateLimited(page, `${API_URL}/import-reminders`, {
-    body: {message: 'Too Many Requests'},
+    body: {statusCode: 429, message: 'Too Many Requests'},
     when: () => failing,
   });
   await page.goto('/');
@@ -184,7 +184,7 @@ test('a new day that saves for only some accounts is reported once, and the day 
 
   const release = await holdRequests(page, REMINDER, {method: 'PUT'});
   await errorReply(page, `${API_URL}/import-reminders/${ids[0]}`, {
-    body: {message: 'Example failure'},
+    body: {statusCode: 500, message: 'Example failure'},
   });
   const failed = page.waitForResponse(`${API_URL}/import-reminders/${ids[0]}`);
   try {

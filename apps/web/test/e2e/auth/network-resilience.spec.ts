@@ -1,5 +1,5 @@
 import type {Page, Request, Route} from '@playwright/test';
-import type {BankConnection, TestBankDataRequest} from '@wisp/contracts';
+import type {BankConnection, ErrorResponse, TestBankDataRequest} from '@wisp/contracts';
 
 import {API_URL, expect, filterPanel, securitySettings, sidebar, test} from '../../fixtures';
 import {
@@ -60,7 +60,9 @@ async function syncingThenFailing(page: Page, fail: (route: Route) => Promise<vo
 
 async function bankConnectionsFailWhen(page: Page, failing: () => boolean) {
   await routeBankConnectionsApi(page, (route) =>
-    failing() ? fulfillJson(route, {message: 'Unavailable'}, 503) : route.fallback(),
+    failing()
+      ? fulfillJson<ErrorResponse>(route, {statusCode: 503, message: 'Unavailable'}, 503)
+      : route.fallback(),
   );
 }
 
@@ -159,7 +161,7 @@ test.describe('saved app', () => {
   test('reports a failed refresh when Wisp answers with an error', async ({page, bankData}) => {
     await bankData(COFFEE);
     const requests = await syncingThenFailing(page, (route) =>
-      fulfillJson(route, {message: 'Unavailable'}, 503),
+      fulfillJson<ErrorResponse>(route, {statusCode: 503, message: 'Unavailable'}, 503),
     );
     await page.goto('/accounts');
     await expect(page.getByRole('region', {name: 'ABN AMRO'})).toBeVisible();

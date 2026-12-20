@@ -130,6 +130,18 @@ export type PasswordResetVerifyRequest = {
 /** Why `POST /auth/reset-password/verify` answered 400: the link is unknown, used or replaced, or the password is the current one. */
 export type PasswordResetErrorCode = 'invalid_token' | 'password_unchanged';
 
+/**
+ * The body of a refused request that names no cause, as the API's framework writes it. A 429 from bank sync's cooldown
+ * also says whose limit it hit and when to try again.
+ */
+export type ErrorResponse = {
+	statusCode: number;
+	error?: string;
+	message: string;
+	rateLimitSource?: 'enable-banking';
+	retryAfterSeconds?: number;
+};
+
 /** An error body that names its cause; clients branch on `code`, never on `message`. */
 export type CodedErrorResponse<Code extends string> = {
 	statusCode: number;

@@ -99,7 +99,9 @@ test.describe('a password change that fails', () => {
     page,
     freshAccount,
   }) => {
-    await errorReply(page, '**/auth/change-password', {body: {message: 'Internal server error'}});
+    await errorReply(page, '**/auth/change-password', {
+      body: {statusCode: 500, message: 'Internal server error'},
+    });
     const message = "Couldn't change your password. Try again.";
     await page.goto('/settings/security');
     await securitySettings(page).changePasswordTo(

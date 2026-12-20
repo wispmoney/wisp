@@ -1,5 +1,9 @@
 import type {Locator, Page} from '@playwright/test';
-import type {BankConnectionAspsp, TestBankDataRequest} from '@wisp/contracts';
+import type {
+  BankConnectionAspsp,
+  BankConnectionAuthorizationResponse,
+  TestBankDataRequest,
+} from '@wisp/contracts';
 
 import {API_URL, accountsPage, addDataSheet, expect, sidebar, test} from '../../fixtures';
 import {
@@ -26,7 +30,11 @@ async function mockConnect(
   const authorizations: unknown[] = [];
   await bankProvider(page, `${API_URL}/bank-connections/authorize`, (route) => {
     authorizations.push(route.request().postDataJSON());
-    return fulfillJson(route, {authorizationUrl: AUTHORIZATION_URL}, 201);
+    return fulfillJson<BankConnectionAuthorizationResponse>(
+      route,
+      {authorizationUrl: AUTHORIZATION_URL},
+      201,
+    );
   });
   await bankProvider(page, AUTHORIZATION_URL, async (route) => {
     const answer = result();
@@ -121,7 +129,7 @@ test.describe('Connect a bank from Add data', () => {
 
     await errorReply(page, `${API_URL}/bank-connections/authorize`, {
       times: 1,
-      body: {message: 'Internal server error'},
+      body: {statusCode: 500, message: 'Internal server error'},
     });
     await sheet.getByRole('button', {name: 'Try again'}).click();
     const startFailed = "Couldn't add the bank connection. Try again in a moment.";
@@ -177,7 +185,7 @@ test.describe('Connect a bank from Add data', () => {
     await page.setViewportSize({width: 1440, height: 900});
     await mockConnect(page, baseURL, () => 'connected', bankData);
     await errorReply(page, `${API_URL}/bank-connections/authorize`, {
-      body: {message: 'Internal server error'},
+      body: {statusCode: 500, message: 'Internal server error'},
     });
     await page.clock.install();
     await page.goto('/help');
@@ -188,7 +196,9 @@ test.describe('Connect a bank from Add data', () => {
     await sheet.getByRole('button', {name: 'Example Bank', exact: true}).click();
     await expect(sheet.getByRole('heading', {name: 'Connect Example Bank'})).toBeVisible();
 
-    await errorReply(page, '**/bank-connections/aspsps', {body: {message: 'Unavailable'}});
+    await errorReply(page, '**/bank-connections/aspsps', {
+      body: {statusCode: 500, message: 'Unavailable'},
+    });
     await page.clock.fastForward('01:01:00');
     const refresh = page.waitForResponse('**/bank-connections/aspsps');
     await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));

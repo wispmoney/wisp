@@ -28,7 +28,7 @@ test.describe('Email Verification', () => {
       if (request.method() === 'POST' && request.url().endsWith('/auth/signup/verify')) attempts++;
     });
     await errorReply(page, '**/auth/signup/verify', {
-      body: {message: 'Verification service unavailable'},
+      body: {statusCode: 500, message: 'Verification service unavailable'},
     });
 
     await page.goto(verifyEmailUrl({email: 'retry@example.com', code: '123456'}));
@@ -76,7 +76,9 @@ test.describe('Email Verification', () => {
       await signupForm(page).signUp();
       await expect(page).toHaveURL(/\/verify-email/);
       await expect(verifyEmailForm(page).heading).toBeVisible();
-      await errorReply(page, '**/auth/signup/resend', {body: {message: 'Internal server error'}});
+      await errorReply(page, '**/auth/signup/resend', {
+        body: {statusCode: 500, message: 'Internal server error'},
+      });
 
       await verifyEmailForm(page).resend.click();
 

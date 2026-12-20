@@ -69,7 +69,7 @@ async function offerRecheck(page: Page) {
       (candidate) =>
         candidate.id !== id && candidate.displayDescription === corrected.displayDescription,
     );
-    return fulfillJson(route, {
+    return fulfillJson<BankTransactionCategoryImpact>(route, {
       action: 'RECHECK',
       category: null,
       total: others.length,
@@ -84,7 +84,7 @@ async function offerRecheck(page: Page) {
         categoryStatus: other.categoryStatus,
         categorySource: other.categorySource,
       })),
-    } satisfies BankTransactionCategoryImpact);
+    });
   });
 }
 
@@ -414,7 +414,7 @@ test('on a phone, a failed save from the other-payments step is toasted once, an
   const ids = idsOf(await bankData({accounts: [{transactions: sameMerchantHistory()}]}));
   const writes = recordSavedCategoryWrites(page);
   await errorReply(page, /\/bank-transactions\/[\da-f-]{36}\/category$/, {
-    body: {message: 'Internal server error'},
+    body: {statusCode: 500, message: 'Internal server error'},
     times: 1,
   });
   const walk = await openWalkOnPhone(page);
@@ -471,7 +471,7 @@ test('Categorize goes on past the first hundred uncategorized rows until none is
     if (uncategorized(request)) uncategorizedLoads++;
   });
   await rateLimited(page, /\/bank-transactions\?/, {
-    body: {message: 'Synthetic rate limit'},
+    body: {statusCode: 429, message: 'Synthetic rate limit'},
     when: uncategorized,
     times: 1,
   });

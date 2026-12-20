@@ -1,4 +1,5 @@
 import type {Page} from '@playwright/test';
+import type {ErrorResponse} from '@wisp/contracts';
 
 import {
   HOME_NOW,
@@ -9,7 +10,13 @@ import {
 } from '../../data/home-bank-data.data';
 import {withRows, withTripInMarch} from '../../data/spending-bank-data.data';
 import {expect, test} from '../../fixtures';
-import {errorReply, fulfillJson, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {
+  TOO_MANY_REQUESTS,
+  errorReply,
+  fulfillJson,
+  holdRequests,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {
   byCategory,
   byMerchant,
@@ -199,7 +206,7 @@ test('a category’s page shows no total while the days its period counts are un
   await page.clock.setFixedTime(HOME_NOW);
   let failing = true;
   await rateLimited(page, '**/bank-transactions/period-spending?**', {
-    body: {message: 'Too Many Requests'},
+    body: {statusCode: 429, message: 'Too Many Requests'},
     when: () => failing,
   });
   await page.goto('/insights/categories/GROCERIES?period=2026-10');
@@ -444,7 +451,7 @@ test('spending that fails to load leaves the controls, merchants and tags, and T
   await page.clock.setFixedTime(HOME_NOW);
   let failing = true;
   await rateLimited(page, '**/bank-transactions/period-spending?**', {
-    body: {message: 'Too Many Requests'},
+    body: {statusCode: 429, message: 'Too Many Requests'},
     when: () => failing,
   });
   await page.goto('/insights?period=2026-10');
@@ -471,14 +478,14 @@ test('a category whose spending is rate-limited while its history fails says how
   await page.clock.setFixedTime(HOME_NOW);
   let serverErrors = 0;
   const releaseBreakdown = await holdRequests(page, '**/bank-transactions/breakdown?**', {
-    then: (route) => fulfillJson(route, {retryAfterSeconds: 30}, 429),
+    then: (route) => fulfillJson<ErrorResponse>(route, TOO_MANY_REQUESTS, 429),
   });
   page.on('request', (request) => {
     if (request.url().includes('/bank-transactions/cash-flow?') && ++serverErrors === 4)
       releaseBreakdown();
   });
   await errorReply(page, '**/bank-transactions/cash-flow?**', {
-    body: {message: 'Synthetic server error'},
+    body: {statusCode: 500, message: 'Synthetic server error'},
   });
   await page.goto('/insights/categories/GROCERIES');
   await expect(page.getByRole('main').getByRole('alert')).toContainText(
@@ -501,7 +508,7 @@ test('an address that groups by tag opens categories for an owner without tags',
 test('Tag is offered while the tags can’t be read', async ({page, bankData}) => {
   await bankData(cashFlowBankData());
   await page.clock.setFixedTime(HOME_NOW);
-  await rateLimited(page, '**/tags', {body: {message: 'Too Many Requests'}});
+  await rateLimited(page, '**/tags', {body: {statusCode: 429, message: 'Too Many Requests'}});
   await page.goto('/insights');
   await expect(groupBy(page, 'Tag')).toBeVisible();
 });

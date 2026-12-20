@@ -71,7 +71,7 @@ test('grouping by merchant stays in the address, lists every merchant in place a
   await expect(page).toHaveURL('/insights?period=2026-10&by=merchant');
 
   await rateLimited(page, /\/merchants\/(?!ranking)[^/?]+(\?|$)/, {
-    body: {message: 'Too Many Requests'},
+    body: {statusCode: 429, message: 'Too Many Requests'},
   });
   await list.nth(1).getByRole('link').click();
   await expect(page).toHaveURL(/^[^?]+\?period=2026-10&by=merchant&merchant=[^&]+$/);
@@ -100,7 +100,7 @@ async function withLogoColors(page: Page) {
   // eslint-disable-next-line wisp-playwright/mock-helper -- as above
   await page.route('**/merchants/ranking?**', async (route) => {
     const ranking = (await (await route.fetch()).json()) as MerchantRanking;
-    return fulfillJson(route, {
+    return fulfillJson<MerchantRanking>(route, {
       ...ranking,
       merchants: ranking.merchants.map((merchant, index) =>
         index < LOGO_COLORS.length
@@ -111,7 +111,7 @@ async function withLogoColors(page: Page) {
             }
           : merchant,
       ),
-    } satisfies MerchantRanking);
+    });
   });
 }
 
@@ -246,7 +246,7 @@ test('when the period’s spending can’t be read, the tags show their amounts 
   await bankData(tagSpendingBankData());
   await page.clock.setFixedTime(HOME_NOW);
   await rateLimited(page, '**/bank-transactions/period-spending?**', {
-    body: {message: 'Too Many Requests'},
+    body: {statusCode: 429, message: 'Too Many Requests'},
   });
   await page.goto('/insights?by=tag');
   await expect(byTag(page).getByRole('listitem')).toHaveText(['Lisbon trip€240']);
@@ -304,7 +304,10 @@ for (const {by, read, section, shows} of [
     await bankData(withTripInMarch());
     await page.clock.setFixedTime(HOME_NOW);
     let failing = true;
-    await rateLimited(page, read, {body: {message: 'Too Many Requests'}, when: () => failing});
+    await rateLimited(page, read, {
+      body: {statusCode: 429, message: 'Too Many Requests'},
+      when: () => failing,
+    });
     await page.goto(`/insights?period=2026-10&by=${by}`);
     await expect(section(page).getByRole('alert')).toContainText(`Couldn't load your ${by}s`);
     expect(await countAfterToasts(page, page.getByText(`Couldn't load your ${by}s`))).toBe(1);

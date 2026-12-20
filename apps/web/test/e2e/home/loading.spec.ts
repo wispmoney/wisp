@@ -248,7 +248,10 @@ for (const {read, url, section, failed, stays, loaded} of [
 
   test(`when ${read} fails, the rest of Home stays and Try again fills it in`, async ({page}) => {
     let failing = true;
-    await rateLimited(page, url, {body: {message: 'Too Many Requests'}, when: () => failing});
+    await rateLimited(page, url, {
+      body: {statusCode: 429, message: 'Too Many Requests'},
+      when: () => failing,
+    });
     await page.goto('/');
 
     const failedSection = home(page).section(section);

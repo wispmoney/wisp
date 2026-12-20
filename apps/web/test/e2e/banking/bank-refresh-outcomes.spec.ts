@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import type {BankSyncRun, TestBankDataResponse} from '@wisp/contracts';
+import type {BankSyncRun, ErrorResponse, TestBankDataResponse} from '@wisp/contracts';
 
 import {REFRESH_RESULT} from '../../data/bank-connection.data';
 import {API_URL, accountsPage, expect, test} from '../../fixtures';
@@ -57,7 +57,7 @@ test.describe('refreshing a bank on opening', () => {
       await bankSync(page, refreshOf(connection), (route) => {
         requests++;
         readsAtRefresh = connections.reads;
-        return fulfillJson(route, {message}, status);
+        return fulfillJson<ErrorResponse>(route, {statusCode: status, message}, status);
       });
       await page.goto('/accounts');
       await expect.poll(() => connections.reads > readsAtRefresh).toBe(true);
@@ -161,13 +161,13 @@ test.describe('refreshing a bank on opening', () => {
         connections.change = () => ({status: 'EXPIRED', syncStatus: 'EXPIRED'});
         const errorMessage = "Wisp's access to this bank has ended. Reconnect the bank.";
         return outcome === 'conflict'
-          ? fulfillJson(route, {message: errorMessage}, 409)
-          : fulfillJson(route, {
+          ? fulfillJson<ErrorResponse>(route, {statusCode: 409, message: errorMessage}, 409)
+          : fulfillJson<BankSyncRun>(route, {
               ...REFRESH_RESULT,
               status: outcome,
               errorMessage,
               transactionsAdded: outcome === 'PARTIAL' ? 1 : 0,
-            } satisfies BankSyncRun);
+            });
       });
       await page.goto('/accounts');
       const accounts = accountsPage(page);
@@ -189,14 +189,14 @@ test.describe('refreshing a bank on opening', () => {
       await bankSync(page, refreshOf(connection), (route) => {
         requests++;
         readsAtRefresh = connections.reads;
-        return fulfillJson(route, {
+        return fulfillJson<BankSyncRun>(route, {
           ...REFRESH_RESULT,
           status,
           transactionsAdded: status === 'PARTIAL' ? 1 : 0,
           rateLimitSource: 'enable-banking',
           retryAfterSeconds: 120,
           errorMessage: 'Example bank request limit reached.',
-        } satisfies BankSyncRun);
+        });
       });
       await page.goto('/accounts');
       await expect.poll(() => connections.reads > readsAtRefresh).toBe(true);
@@ -233,12 +233,12 @@ test.describe('refreshing a bank on opening', () => {
           balanceSource: 'bank',
         })),
       });
-      await fulfillJson(route, {
+      await fulfillJson<BankSyncRun>(route, {
         ...REFRESH_RESULT,
         status: 'PARTIAL',
         transactionsAdded: 1,
         errorMessage: 'Example account is unavailable.',
-      } satisfies BankSyncRun);
+      });
     });
     await page.goto('/accounts');
     await expect(accountsPage(page).total).toContainText('2,000.00');

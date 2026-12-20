@@ -1,10 +1,8 @@
 import type {Route} from '@playwright/test';
-import {type BankImportLayoutProposal} from '@wisp/contracts';
+import type {BankImportError, BankImportLayoutProposal} from '@wisp/contracts';
 
-import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {API_URL, expect, test} from '../../fixtures';
-import {fulfillJson, holdRequests, mockBankConnections} from '../../utils/api-mocks';
-import {routeMockedBankApp} from '../../utils/bank-connections';
+import {fulfillJson, holdRequests} from '../../utils/api-mocks';
 import {
   KNOWN_BANKS,
   LAYOUT_ID,
@@ -80,20 +78,17 @@ function layoutProposal(fields: Partial<BankImportLayoutProposal> = {}): BankImp
 const proposed =
   (proposal: BankImportLayoutProposal, hold?: Promise<void>) => async (route: Route) => {
     await hold;
-    await fulfillJson(route, proposal, 201);
+    await fulfillJson<BankImportLayoutProposal>(route, proposal, 201);
   };
 
 test.describe('working out the columns of an unknown file, against a mocked column mapper', () => {
   test.use({
-    storageState: {cookies: [], origins: []},
     serviceWorkers: 'block',
     timezoneId: 'Europe/Amsterdam',
   });
 
-  test.beforeEach(async ({page, baseURL}) => {
+  test.beforeEach(async ({page, freshAccount: _account}) => {
     await page.clock.setFixedTime(TODAY);
-    await routeMockedBankApp(page, baseURL);
-    await mockBankConnections(page, [MOCK_CONNECTION]);
   });
 
   test("works out an unknown file's columns, previews the owner's rows and imports the same drop once they look right", async ({
@@ -447,25 +442,25 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       ],
       proposals: [
         (route) =>
-          fulfillJson(
+          fulfillJson<BankImportError>(
             route,
             {statusCode: 503, message: '', code: 'mapper_unavailable', file: 1},
             503,
           ),
         (route) =>
-          fulfillJson(
+          fulfillJson<BankImportError>(
             route,
             {statusCode: 422, message: '', code: 'layout_not_mappable', file: 1},
             422,
           ),
         (route) =>
-          fulfillJson(
+          fulfillJson<BankImportError>(
             route,
             {statusCode: 422, message: '', code: 'several_accounts', file: 1},
             422,
           ),
         (route) =>
-          fulfillJson(
+          fulfillJson<BankImportError>(
             route,
             {
               statusCode: 422,

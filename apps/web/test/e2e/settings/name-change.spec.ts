@@ -66,7 +66,7 @@ test.describe('Account Settings: Name change', () => {
   }) => {
     await errorReply(page, '**/accounts/me', {
       method: 'PATCH',
-      body: {message: 'Internal server error'},
+      body: {statusCode: 500, message: 'Internal server error'},
     });
     await profileSettings(page).rename('Example Name');
 

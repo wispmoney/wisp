@@ -1,4 +1,4 @@
-import type {TestBankTransactionInput} from '@wisp/contracts';
+import type {ErrorResponse, TestBankTransactionInput} from '@wisp/contracts';
 
 import {
   expect,
@@ -9,7 +9,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {fulfillJson, routeBankConnectionsApi} from '../../utils/api-mocks';
+import {TOO_MANY_REQUESTS, fulfillJson, routeBankConnectionsApi} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
@@ -145,7 +145,7 @@ test('says in the filters when bank accounts cannot be loaded and how long to wa
   let available = false;
   await routeBankConnectionsApi(page, async (route) => {
     if (available) return route.fallback();
-    await fulfillJson(route, {retryAfterSeconds: 30}, 429);
+    await fulfillJson<ErrorResponse>(route, TOO_MANY_REQUESTS, 429);
   });
 
   await page.goto('/transactions');

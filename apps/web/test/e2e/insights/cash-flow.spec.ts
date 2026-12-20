@@ -303,7 +303,7 @@ test('when the banks can’t be read, Cash flow and Spending still show', async 
   await bankData(cashFlowBankData());
   await page.clock.setFixedTime(HOME_NOW);
   await rateLimited(page, '**/bank-connections', {
-    body: {message: 'Too Many Requests'},
+    body: {statusCode: 429, message: 'Too Many Requests'},
     when: (request) => request.resourceType() !== 'document',
   });
   await page.goto('/insights?tab=cash&period=2026-03');
@@ -583,7 +583,7 @@ for (const {part, path, says, other} of [
     await page.clock.setFixedTime(HOME_NOW);
     let failing = true;
     await rateLimited(page, `**/bank-transactions/${path}?**`, {
-      body: {message: 'Too Many Requests'},
+      body: {statusCode: 429, message: 'Too Many Requests'},
       when: () => failing,
     });
     await page.goto('/insights?tab=cash&period=2026-03');

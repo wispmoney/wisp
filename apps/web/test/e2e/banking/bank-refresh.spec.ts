@@ -3,6 +3,7 @@ import {type QueryClient, QueryObserver} from '@tanstack/react-query';
 import type {
   BankConnection,
   BankSyncRun,
+  ErrorResponse,
   TestBankDataRequest,
   TestBankDataResponse,
 } from '@wisp/contracts';
@@ -82,7 +83,7 @@ test.describe('refreshing banks while the app is used', () => {
       const id = refreshedConnection(route);
       requests.push(id);
       if (id === later?.connectionId) await refreshHeld;
-      await fulfillJson(route, REFRESH_RESULT satisfies BankSyncRun);
+      await fulfillJson<BankSyncRun>(route, REFRESH_RESULT);
     });
     const removalUrl = `${API_URL}/bank-connections/${removing.connectionId}`;
     page.on('request', (request) => {
@@ -100,7 +101,8 @@ test.describe('refreshing banks while the app is used', () => {
     const releaseRemoval = await holdRequests(page, removalUrl, {
       method: 'DELETE',
       times: 1,
-      then: (route) => fulfillJson(route, {statusCode: 503, message: 'Service unavailable'}, 503),
+      then: (route) =>
+        fulfillJson<ErrorResponse>(route, {statusCode: 503, message: 'Service unavailable'}, 503),
     });
     await page.goto('/accounts');
     await expect.poll(() => requests).toEqual([removing.connectionId]);
@@ -206,7 +208,7 @@ test.describe('refreshing banks while the app is used', () => {
       };
     });
     await rateLimited(page, `${API_URL}/bank-connections/${connection.connectionId}/refresh`, {
-      body: {retryAfterSeconds: 90},
+      body: {statusCode: 429, message: 'Too Many Requests', retryAfterSeconds: 90},
     });
     const releaseLogout = await holdRequests(page, `${API_URL}/auth/logout`);
     await page.goto('/accounts');
@@ -238,7 +240,7 @@ test.describe('refreshing banks while the app is used', () => {
       `${API_URL}/bank-connections/${connection.connectionId}/refresh`,
       (route) => {
         requests++;
-        return fulfillJson(route, REFRESH_RESULT satisfies BankSyncRun);
+        return fulfillJson<BankSyncRun>(route, REFRESH_RESULT);
       },
     );
     await page.goto('/accounts');
@@ -301,7 +303,7 @@ test.describe('refreshing banks while the app is used', () => {
       const id = refreshedConnection(route);
       requests.push(id);
       if (id === first.connectionId) await held;
-      await fulfillJson(route, REFRESH_RESULT satisfies BankSyncRun);
+      await fulfillJson<BankSyncRun>(route, REFRESH_RESULT);
     });
     await page.goto('/accounts');
     await expect.poll(() => requests).toEqual([first.connectionId]);
@@ -354,7 +356,7 @@ test.describe('refreshing banks while the app is used', () => {
         requests.push(id);
         await held.get(id);
         syncedAt.set(id, syncedAfter);
-        await fulfillJson(route, {...REFRESH_RESULT, status} satisfies BankSyncRun);
+        await fulfillJson<BankSyncRun>(route, {...REFRESH_RESULT, status});
       });
       await page.goto('/');
       const [firstId, secondId] = ids;
@@ -395,7 +397,7 @@ test.describe('refreshing banks while the app is used', () => {
       const id = refreshedConnection(route);
       requests.push(id);
       if (id === running.connectionId) await held;
-      await fulfillJson(route, REFRESH_RESULT satisfies BankSyncRun);
+      await fulfillJson<BankSyncRun>(route, REFRESH_RESULT);
     });
     await page.goto('/accounts');
     await expect.poll(() => requests).toEqual([running.connectionId]);
@@ -447,16 +449,16 @@ test.describe('refreshing banks while the app is used', () => {
       (route) => {
         requests++;
         readsAtRefresh = connections.reads;
-        return fulfillJson(
+        return fulfillJson<BankSyncRun>(
           route,
-          (requests === 1
+          requests === 1
             ? {
                 ...REFRESH_RESULT,
                 status: 'FAILED',
                 transactionsAdded: 0,
                 errorMessage: 'Example bank is unavailable.',
               }
-            : REFRESH_RESULT) satisfies BankSyncRun,
+            : REFRESH_RESULT,
         );
       },
     );

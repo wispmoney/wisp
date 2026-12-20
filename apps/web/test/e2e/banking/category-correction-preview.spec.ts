@@ -60,12 +60,12 @@ async function impactRow(page: Page, id: string): Promise<ImpactRow> {
 // apps/web/docs/env-boundaries.md, "E2E stack": AI categorization is off.
 async function offerRecheck(page: Page, id: string, rows: ImpactRow[], total = rows.length) {
   await aiReply(page, `**/bank-transactions/${id}/category-impact?**`, (route) =>
-    fulfillJson(route, {
+    fulfillJson<BankTransactionCategoryImpact>(route, {
       action: 'RECHECK',
       category: null,
       total,
       transactions: rows,
-    } satisfies BankTransactionCategoryImpact),
+    }),
   );
 }
 
@@ -447,7 +447,9 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       bankData,
     }) => {
       const {id, writes} = await openCorrection(page, bankData);
-      await rateLimited(page, `**/bank-transactions/${id}/category-impact?**`, {body: {}});
+      await rateLimited(page, `**/bank-transactions/${id}/category-impact?**`, {
+        body: {statusCode: 429, message: 'Too Many Requests'},
+      });
       await pickTransactionCategory(page, 'Travel');
       await expect(toasts(page)).toContainText(
         `${PREVIEW_FAILED}Too many requests for now. Try again in a moment.`,
@@ -464,7 +466,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       const {id, writes} = await openCorrection(page, bankData);
       await errorReply(page, `**/bank-transactions/${id}/category-impact?**`, {
         status: 401,
-        body: {},
+        body: {statusCode: 401, message: 'Unauthorized'},
       });
       await pickTransactionCategory(page, 'Travel');
       await expect(page.getByText('Your session has expired')).toBeVisible();
@@ -545,7 +547,10 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         bankData,
       }) => {
         const {id, others, writes} = await openCorrection(page, bankData);
-        await failSave(page, `**/bank-transactions/${id}/category`, {body: {}, times: 1});
+        await failSave(page, `**/bank-transactions/${id}/category`, {
+          body: {statusCode: 500, message: 'Internal server error'},
+          times: 1,
+        });
         await pickTransactionCategory(page, 'Travel');
         const step = impactStep(page);
         const food = step.getByRole('checkbox', {name: 'Eating out to Travel', exact: true});

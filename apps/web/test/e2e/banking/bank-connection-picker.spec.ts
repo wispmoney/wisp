@@ -1,7 +1,9 @@
 import type {Locator, Page} from '@playwright/test';
 import type {
   BankConnectionAspsp,
+  BankConnectionAuthorizationResponse,
   BankLogo,
+  ErrorResponse,
   TestBankDataRequest,
   TestBankDataResponse,
 } from '@wisp/contracts';
@@ -117,7 +119,11 @@ async function mockPickerPage(page: Page, {banks = BANKS}: {banks?: BankConnecti
   const authorizations: unknown[] = [];
   await bankProvider(page, '**/bank-connections/authorize', async (route) => {
     authorizations.push(route.request().postDataJSON());
-    await fulfillJson(route, {authorizationUrl: AUTHORIZATION_URL}, 201);
+    await fulfillJson<BankConnectionAuthorizationResponse>(
+      route,
+      {authorizationUrl: AUTHORIZATION_URL},
+      201,
+    );
   });
   await bankProvider(page, AUTHORIZATION_URL, (route) =>
     route.fulfill({status: 200, contentType: 'text/html', body: '<p>Example bank consent</p>'}),
@@ -436,7 +442,7 @@ test.describe('Connect a bank', () => {
     await expect(picker.getByRole('heading', {name: 'Connect Demo Pankki'})).toBeVisible();
 
     await routeBankConnectionsApi(page, (route) =>
-      fulfillJson(route, {statusCode: 500, message: 'Internal server error'}, 500),
+      fulfillJson<ErrorResponse>(route, {statusCode: 500, message: 'Internal server error'}, 500),
     );
     const refreshed = page.waitForResponse(
       (response) => response.url().endsWith('/bank-connections') && response.status() === 500,

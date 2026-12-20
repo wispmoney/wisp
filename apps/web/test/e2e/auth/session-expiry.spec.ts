@@ -1,5 +1,5 @@
 import type {Page, Request} from '@playwright/test';
-import type {Account} from '@wisp/contracts';
+import type {Account, CodedErrorResponse, EMAIL_NOT_VERIFIED_CODE} from '@wisp/contracts';
 
 import {
   API_URL,
@@ -77,11 +77,15 @@ test.describe('auth errors during a session', () => {
     await stackSetting(page, '**/bank-transactions?*', async (route) => {
       const refusal = await unverified.get(route.request().url());
       expect(refusal.status()).toBe(403);
-      await fulfillJson(route, await refusal.json(), 403);
+      await fulfillJson<CodedErrorResponse<typeof EMAIL_NOT_VERIFIED_CODE>>(
+        route,
+        (await refusal.json()) as CodedErrorResponse<typeof EMAIL_NOT_VERIFIED_CODE>,
+        403,
+      );
     });
     await stackSetting(page, `${API_URL}/accounts/me`, async (route) => {
       const current = (await (await route.fetch()).json()) as Account;
-      await fulfillJson(route, {...current, isEmailVerified: false});
+      await fulfillJson<Account>(route, {...current, isEmailVerified: false});
     });
     await page.getByRole('searchbox', {name: 'Search transactions'}).fill('coffee');
 

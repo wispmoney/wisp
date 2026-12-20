@@ -324,11 +324,22 @@ ruleTester.run('typed-mock', playwright.rules['typed-mock'], {
       name: 'a mock that names its response type',
       code: inTest(`await mockApi<Account>(page, '**/accounts/me', account);`),
     },
+    {
+      name: 'a route answer that names its response type',
+      code: inTest(`await bankSync(page, url, (route) => fulfillJson<BankSyncRun>(route, run));`),
+    },
   ],
   invalid: [
     {
       name: 'a mock without a response type',
       code: inTest(`await mockApi(page, '**/accounts/me', account);`),
+      errors: typedErrors,
+    },
+    {
+      name: 'a route answer without a response type',
+      code: inTest(
+        `await bankSync(page, url, (route) => fulfillJson(route, {status: 'SUCCEEDED'}));`,
+      ),
       errors: typedErrors,
     },
   ],

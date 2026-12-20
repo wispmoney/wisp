@@ -150,11 +150,6 @@ const RUNNING = HOME_TODAY.slice(0, 7);
 
 export const EMPLOYER = `k_${'e1'.repeat(16)}`;
 export const BONUS_SOURCE = `k_${'b1'.repeat(16)}`;
-export const PAYEE_LOGO = `/merchant-logos/00000000-0000-4000-8000-0000000000e1/${'e'.repeat(64)}`;
-const LOGO_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-  'base64',
-);
 
 const defaultSpending = (month: string): Record<string, number> => {
   if (month === RUNNING) return {HOUSING_AND_UTILITIES: 1200};
@@ -661,14 +656,14 @@ export async function mockPeriodLists(
   await page.route('**/bank-transactions/one-off-purchases?**', (route) => {
     const interval = params(route).get('interval') as OneOffPurchases['interval'];
     const start = params(route).get('period')!;
-    return fulfillJson(route, {
+    return fulfillJson<OneOffPurchases>(route, {
       ...{baseCurrency: 'EUR', interval, start, end: start, through: start},
       purchases: purchases(interval, start),
-    } satisfies OneOffPurchases);
+    });
   });
   await page.route('**/recurring-series/changes?**', (route) => {
     const month = params(route).get('month')!;
-    return fulfillJson(route, {month, changes: changes(month)} satisfies RecurringChanges);
+    return fulfillJson<RecurringChanges>(route, {month, changes: changes(month)});
   });
 }
 
@@ -834,7 +829,7 @@ const params = (route: Route) => new URL(route.request().url()).searchParams;
 export async function mockHistoryEndpoints(page: Page, history: HomeHistory = homeHistory()) {
   await page.route('**/bank-transactions/balance-trend?**', (route) => {
     const query = params(route);
-    return fulfillJson(
+    return fulfillJson<BankBalanceTrend>(
       route,
       query.get('interval') === 'day'
         ? history.dayEnds(query.get('from')!, query.get('to')!, query.get('asOf')!)
@@ -843,16 +838,16 @@ export async function mockHistoryEndpoints(page: Page, history: HomeHistory = ho
   });
   await page.route('**/bank-transactions/totals?**', (route) => {
     const query = params(route);
-    return fulfillJson(
+    return fulfillJson<BankTransactionTotals>(
       route,
       history.totalsBetween(query.get('filter[date][from]')!, query.get('filter[date][to]')!),
     );
   });
   await page.route('**/bank-transactions/cash-flow?**', (route) =>
-    fulfillJson(route, history.flow),
+    fulfillJson<BankTransactionCashFlow>(route, history.flow),
   );
   await page.route('**/bank-transactions/period-spending?**', (route) =>
-    fulfillJson(
+    fulfillJson<PeriodSpending>(
       route,
       history.periodSpendingOf(
         params(route).get('interval') as PeriodSpending['interval'],
@@ -862,20 +857,23 @@ export async function mockHistoryEndpoints(page: Page, history: HomeHistory = ho
     ),
   );
   await page.route('**/bank-transactions/spending-pace?**', (route) =>
-    fulfillJson(route, history.paceOf(params(route).get('asOf')!)),
+    fulfillJson<ReturnType<HomeHistory['paceOf']>>(
+      route,
+      history.paceOf(params(route).get('asOf')!),
+    ),
   );
   await page.route('**/bank-connections/coverage?**', (route) =>
-    fulfillJson(route, history.coverageOf(params(route).get('asOf')!)),
+    fulfillJson<DataCoverage>(route, history.coverageOf(params(route).get('asOf')!)),
   );
   await page.route('**/bank-transactions/breakdown?**', (route) => {
     const interval = params(route).get('interval') as 'year' | 'month';
     const by = params(route).get('by') as 'category' | 'source';
-    return fulfillJson(route, {
+    return fulfillJson<BankTransactionBreakdown>(route, {
       baseCurrency: 'EUR',
       interval,
       by,
       periods: history.breakdown[interval][by],
-    } satisfies BankTransactionBreakdown);
+    });
   });
 }
 
@@ -887,16 +885,18 @@ export async function mockHomeHistory(
   await mockHistoryEndpoints(page, history);
   await mockApi<StandsOut>(page, '**/bank-transactions/stands-out?**', NO_STANDS_OUT);
   const recurring = homeRecurring();
-  await page.route('**/recurring-series?**', (route) => fulfillJson(route, recurring));
+  await page.route('**/recurring-series?**', (route) =>
+    fulfillJson<RecurringSeriesLists>(route, recurring),
+  );
   await page.route('**/merchants/ranking?**', (route) =>
-    fulfillJson(route, homeRanking(params(route))),
+    fulfillJson<MerchantRanking>(route, homeRanking(params(route))),
   );
   await page.route('**/merchants?**', (route) =>
-    fulfillJson(route, {
+    fulfillJson<MerchantGroupsResponse>(route, {
       baseCurrency: 'EUR',
       merchants: [],
       total: 0,
-    } satisfies MerchantGroupsResponse),
+    }),
   );
   await page.route('**/bank-transactions?**', (route) => {
     if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.continue();
@@ -905,7 +905,7 @@ export async function mockHomeHistory(
       index: Number(params(route).get('pagination[pageIndex]') ?? 0),
       size: Number(params(route).get('pagination[pageSize]') ?? transactionsPerMonth),
     };
-    return fulfillJson(
+    return fulfillJson<BankTransactionsResponse>(
       route,
       monthTransactions(
         from ? from.slice(0, 7) : HOME_MONTHS[HOME_MONTHS.length - 2],
@@ -914,10 +914,4 @@ export async function mockHomeHistory(
       ),
     );
   });
-}
-
-export async function mockPayeeLogo(page: Page) {
-  await page.route(`**${PAYEE_LOGO}/mask-v3`, (route) =>
-    route.fulfill({status: 200, contentType: 'image/png', body: LOGO_PNG}),
-  );
 }

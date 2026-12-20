@@ -1,4 +1,5 @@
 import type {Page} from '@playwright/test';
+import type {ErrorResponse} from '@wisp/contracts';
 
 import {expect, securitySettings, settingsDialog, sidebar, test} from '../../fixtures';
 import {fulfillJson, holdRequests, rateLimited} from '../../utils/api-mocks';
@@ -15,7 +16,8 @@ const othersConfirmation = (page: Page) =>
 function holdFailure(page: Page, url: string, method: string) {
   return holdRequests(page, url, {
     method,
-    then: (route) => fulfillJson(route, {message: 'Synthetic failure'}, 500),
+    then: (route) =>
+      fulfillJson<ErrorResponse>(route, {statusCode: 500, message: 'Synthetic failure'}, 500),
   });
 }
 

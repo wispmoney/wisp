@@ -23,7 +23,7 @@ export async function signInAsOperator(page: Page) {
     const response = await route.fetch();
     if (!response.ok()) return route.fulfill({response});
     const account = (await response.json()) as Account;
-    return fulfillJson(route, {...account, isOperator: true, twoFactorEnabled: true});
+    return fulfillJson<Account>(route, {...account, isOperator: true, twoFactorEnabled: true});
   });
   await mockApi<OperatorAiSpend>(page, '**/operator/ai-spend', createOperatorAiSpend());
   await mockApi<OperatorBanks>(page, '**/operator/banks', createOperatorBanks());
