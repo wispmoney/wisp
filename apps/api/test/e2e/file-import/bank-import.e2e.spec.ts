@@ -27,6 +27,7 @@ import {Account} from '@modules/account/account.entity';
 import {BankConnectionAlertService} from '@modules/banking/alerts/bank-connection-alert.service';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
+import {bicBankIdentity} from '@modules/banking/bank-identity';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
 import {
 	createBankTransactionStableIdentityGroupKey,
@@ -2268,6 +2269,33 @@ describe('Bank imports', () => {
 			expect.arrayContaining([
 				{bankAccountId: gbp.id, bankName: 'Revolut Business', counterpartBank: null},
 				{bankAccountId: renamedAway.id, bankName: 'Revolut', counterpartBank: null},
+			]),
+		);
+
+		const [unrecorded, bicOnly] = await fixtures.createBankAccounts(files, [
+			{providerAccountId: 'file-bank:Revolut:SEK', identificationHash: 'file:unrecorded', currency: 'SEK'},
+			{
+				providerAccountId: 'file-bank:Revolut:CHF',
+				identificationHash: 'file:bic-only',
+				currency: 'CHF',
+				bankIdentity: bicBankIdentity('EXMPDEFF'),
+			},
+		]);
+		const intoUnrecorded = await drop(agent, [revolutStatement([['2026-10-20', '-5.00', 'SEK']])]).expect(201);
+		expect(intoUnrecorded.body).toMatchObject({rowsAdded: 1, accounts: [{id: unrecorded.id, created: false}]});
+		const chfStatement = revolutStatement([['2026-10-22', '-7.00', 'CHF']]);
+		const intoBicOnly = await drop(agent, [chfStatement]).expect(201);
+		expect(intoBicOnly.body).toMatchObject({rowsAdded: 1, accounts: [{id: bicOnly.id, created: false}]});
+		expect((await drop(agent, [chfStatement]).expect(201)).body).toMatchObject({
+			rowsAdded: 0,
+			rowsAlreadyPresent: 1,
+			accounts: [{id: bicOnly.id, created: false}],
+		});
+		expect(await accountReply(agent, bicOnly.id)).toMatchObject({bankName: 'Revolut'});
+		expect(await listedBanks()).toEqual(
+			expect.arrayContaining([
+				{bankAccountId: unrecorded.id, bankName: 'Revolut', counterpartBank: null},
+				{bankAccountId: bicOnly.id, bankName: 'Revolut', counterpartBank: null},
 			]),
 		);
 

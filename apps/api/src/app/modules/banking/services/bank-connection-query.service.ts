@@ -247,7 +247,7 @@ export class BankConnectionQueryService {
 			balanceSourceDate: balanceSource?.date ?? null,
 			isActive: account.isActive,
 			isHidden: account.isHidden,
-			bankName: accountBank(account, connection),
+			bankName: accountBank({...account, bankConnection: connection}),
 			latestBalances: latestBalances.map((balance) => ({
 				name: balance.name,
 				balanceType: balance.balanceType,

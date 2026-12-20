@@ -51,14 +51,34 @@ export function differentBanks(left: BankIdentity | null, right: BankIdentity | 
 	return isNameIdentity(left) === isNameIdentity(right);
 }
 
+const FILE_BANK_ACCOUNT_PREFIX = 'file-bank:';
+
+export function fileBankAccountId(bank: string, currency: string): string {
+	return `${FILE_BANK_ACCOUNT_PREFIX}${bank}:${currency}`;
+}
+
+export function fileAccountBank({
+	providerAccountId,
+	currency,
+}: Pick<BankAccount, 'providerAccountId' | 'currency'>): string | null {
+	const suffix = `:${currency}`;
+	return providerAccountId.startsWith(FILE_BANK_ACCOUNT_PREFIX) && providerAccountId.endsWith(suffix)
+		? providerAccountId.slice(FILE_BANK_ACCOUNT_PREFIX.length, -suffix.length)
+		: null;
+}
+
 export function accountBank(
-	account: Pick<BankAccount, 'bankIdentity' | 'bankName'>,
-	connection: Pick<BankConnection, 'provider' | 'aspspName'>,
+	account: Pick<BankAccount, 'bankName' | 'providerAccountId' | 'currency'> & {
+		bankConnection: Pick<BankConnection, 'provider' | 'aspspName'>;
+	},
 ): string | null {
-	if (connection.provider !== BANK_CONNECTION_PROVIDERS.FILE) return bankNameSpelling(connection.aspspName);
-	return identityBankName(account.bankIdentity) === null ? null : account.bankName;
+	if (account.bankConnection.provider !== BANK_CONNECTION_PROVIDERS.FILE) {
+		return bankNameSpelling(account.bankConnection.aspspName);
+	}
+	const createdUnder = fileAccountBank(account);
+	return account.bankName ?? (createdUnder === null ? null : bankNameSpelling(createdUnder));
 }
 
 export function transactionBank({bankAccount}: Pick<BankTransaction, 'bankAccount'>): string | null {
-	return bankAccount?.bankConnection ? accountBank(bankAccount, bankAccount.bankConnection) : null;
+	return bankAccount?.bankConnection ? accountBank(bankAccount) : null;
 }

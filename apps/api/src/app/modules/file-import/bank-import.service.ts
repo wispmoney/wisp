@@ -30,6 +30,8 @@ import {
 	accountBank,
 	bicBankIdentity,
 	differentBanks,
+	fileAccountBank,
+	fileBankAccountId,
 	namedBank,
 	strongerBankIdentity,
 	transactionBank,
@@ -757,7 +759,7 @@ export class BankImportService {
 										ownerId,
 										transactionId,
 										row.ownerEdits,
-										accountBank(account, account.bankConnection),
+										accountBank(account),
 									);
 								}
 								await manager.query(
@@ -1720,7 +1722,7 @@ class FileAccounts {
 	private constructor(accounts: readonly BankAccount[]) {
 		for (const account of accounts) this.register(accountKey(account.currency, account.providerAccountId), account);
 		for (const account of accounts) {
-			const bank = account.iban ? null : accountBank(account, account.bankConnection);
+			const bank = account.iban ? null : accountBank(account);
 			if (bank !== null) this.register(bankKey(account.currency, bank), account);
 		}
 	}
@@ -1958,7 +1960,7 @@ function importNumbering({format, layout}: BankImport): string | null {
 function fileAccountIdentity({identifier, iban, bank, currency}: AccountRows): FileAccountIdentity {
 	if (bank) {
 		return {
-			providerAccountId: `${FILE_BANK_ACCOUNT_PREFIX}${bank}:${currency}`,
+			providerAccountId: fileBankAccountId(bank, currency),
 			hashSeed: `bank:${bank}:${currency}`,
 			name: `${bank} ${currency}`,
 		};
@@ -1972,17 +1974,8 @@ function fileAccountIdentity({identifier, iban, bank, currency}: AccountRows): F
 
 type FileAccountIdentity = {providerAccountId: string; hashSeed: string; name: string};
 
-const FILE_BANK_ACCOUNT_PREFIX = 'file-bank:';
-
-function fileAccountBank(providerAccountId: string, currency: string): string | null {
-	const suffix = `:${currency}`;
-	return providerAccountId.startsWith(FILE_BANK_ACCOUNT_PREFIX) && providerAccountId.endsWith(suffix)
-		? providerAccountId.slice(FILE_BANK_ACCOUNT_PREFIX.length, -suffix.length)
-		: null;
-}
-
-function fileBankAccountOf(providerAccountId: string, bank: string, currency: string): boolean {
-	const ofBank = fileAccountBank(providerAccountId, currency);
+function fileBankAccountOf(account: BankAccount, bank: string): boolean {
+	const ofBank = fileAccountBank(account);
 	return ofBank !== null && bankNameKey(ofBank) === bankNameKey(bank);
 }
 
@@ -2062,7 +2055,7 @@ function placedEvidence(rows: AccountRows, account: BankAccount, headerlessLayou
 	if (
 		!rows.bank ||
 		!rows.byFormat.every((part) => headerlessPart(part, headerlessLayouts)) ||
-		fileBankAccountOf(account.providerAccountId, rows.bank, rows.currency)
+		fileBankAccountOf(account, rows.bank)
 	) {
 		return rows;
 	}
@@ -2087,7 +2080,7 @@ function accountChoiceKey(bank: string, currency: string): string {
 
 function byBankThenName(accounts: readonly BankAccount[], bank: string): BankAccount[] {
 	const bankRank = (account: BankAccount) => {
-		const ofAccount = accountBank(account, account.bankConnection);
+		const ofAccount = accountBank(account);
 		return Number(ofAccount === null || bankNameKey(ofAccount) !== bankNameKey(bank));
 	};
 	const shownName = ({alias, details, name}: BankAccount) => alias || details || name || '';
@@ -2110,7 +2103,7 @@ function toAccountCandidate(account: BankAccount): BankImportAccountCandidate {
 		cashAccountType: account.cashAccountType,
 		maskedIdentifier: account.maskedIdentifier,
 		currency: account.currency,
-		bankName: accountBank(account, account.bankConnection) ?? UNKNOWN_BANK,
+		bankName: accountBank(account) ?? UNKNOWN_BANK,
 		imported: account.bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE,
 	};
 }

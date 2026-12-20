@@ -214,7 +214,7 @@ export class AccountHistoryWriterService {
 					ownerId,
 					account,
 					rows,
-					accountBank(account, connection),
+					accountBank({...account, bankConnection: connection}),
 					{importId, statementNumbering},
 				);
 				await copySameCurrencyAmounts(manager, ownerId, account.id, insertedTransactionIds);
