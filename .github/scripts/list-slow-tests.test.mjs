@@ -90,7 +90,7 @@ test('the summary tables each slow test with its duration and limit', () => {
   assert.equal(summary([]), 'No slow tests.\n');
 });
 
-test('each slow test becomes one warning annotation', () => {
+test('up to ten slow tests, each becomes one warning annotation', () => {
   const rows = [
     {
       spec: 'e2e/example.spec.ts:3',
