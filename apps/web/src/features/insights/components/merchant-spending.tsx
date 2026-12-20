@@ -1,5 +1,5 @@
 import {linkOptions} from '@tanstack/react-router';
-import type {PeriodSpending, SpendingComparison} from '@wisp/contracts';
+import type {ScopedPeriodSpending, SpendingComparison} from '@wisp/contracts';
 import {useEffect, useState} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
@@ -27,7 +27,7 @@ export function MerchantSpending({
   today,
   search,
 }: {
-  spending: PeriodSpending | undefined;
+  spending: ScopedPeriodSpending | undefined;
   waiting: boolean;
   period: SpendingPeriod;
   comparison: SpendingComparison;
@@ -63,6 +63,10 @@ export function MerchantSpending({
         things='merchants'
         label='Loading spending by merchant'
       />
+    );
+  if (ranking.spending === null)
+    return (
+      <p className='pt-3 text-body-small text-muted-foreground'>No data for {period.label} yet.</p>
     );
   if (count === 0)
     return (

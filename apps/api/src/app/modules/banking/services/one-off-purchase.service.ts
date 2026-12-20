@@ -3,7 +3,6 @@ import {InjectRepository} from '@nestjs/typeorm';
 import {
 	type BankTransaction as BankTransactionResponse,
 	ONE_OFF_PURCHASES_DEFAULT_LIMIT,
-	type OneOffPurchases,
 	type OneOffPurchasesQuery,
 	type PeriodScopable,
 	type ScopedOneOffPurchases,
@@ -59,16 +58,8 @@ export class OneOffPurchaseService {
 
 	async getOneOffPurchases(
 		owner: ReportingOwner & ReportOwner,
-		query: OneOffPurchasesQuery & {scope?: undefined},
-	): Promise<OneOffPurchases>;
-	async getOneOffPurchases(
-		owner: ReportingOwner & ReportOwner,
-		query: PeriodScopable<OneOffPurchasesQuery, PeriodKeys>,
-	): Promise<OneOffPurchases | ScopedOneOffPurchases>;
-	async getOneOffPurchases(
-		owner: ReportingOwner & ReportOwner,
 		{limit = ONE_OFF_PURCHASES_DEFAULT_LIMIT, scope, ...own}: PeriodScopable<OneOffPurchasesQuery, PeriodKeys>,
-	): Promise<OneOffPurchases | ScopedOneOffPurchases> {
+	): Promise<ScopedOneOffPurchases> {
 		const query = askedPeriod(own, scope);
 		const {interval, period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
@@ -85,11 +76,6 @@ export class OneOffPurchaseService {
 						limit,
 						bankAccountIds,
 					});
-		if (!scope) {
-			const through = end < asOf ? end : asOf;
-			return {baseCurrency, interval, start, end, through, purchases: await find(through)};
-		}
-
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {through} = report.count({start, end});
 		return {

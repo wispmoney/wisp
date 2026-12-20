@@ -1,5 +1,5 @@
 import {Link} from '@tanstack/react-router';
-import type {CashFlowInterval, MerchantGroup, MerchantGroupPeriod} from '@wisp/contracts';
+import type {CashFlowInterval, MerchantGroup, ScopedMerchantGroupPeriods} from '@wisp/contracts';
 import {format} from 'date-fns';
 import {Store} from 'lucide-react';
 import {useState} from 'react';
@@ -224,6 +224,8 @@ export function MerchantPanelButtons({
   );
 }
 
+type MerchantGroupPeriod = ScopedMerchantGroupPeriods['periods'][number];
+
 function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: boolean) {
   const [interval, setInterval] = useState<CashFlowInterval>('month');
   const [inspected, setInspected] = useState<number | null>(null);
@@ -249,14 +251,16 @@ function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: b
   const money = (value: string | number) =>
     interval === 'year' ? formatWholeMoney(value, currency) : formatMoney(value, currency);
   const showsReceived = (period: MerchantGroupPeriod) =>
-    incomeOnly || (toCents(period.spent) <= 0 && toCents(period.received) > 0);
-  const figure = (period: MerchantGroupPeriod) =>
-    showsReceived(period) ? `+${money(period.received)}` : money(period.spent);
+    incomeOnly || (toCents(period.spent ?? '0') <= 0 && toCents(period.received ?? '0') > 0);
+  const figure = (period: MerchantGroupPeriod) => {
+    if (period.spent === null || period.received === null) return '—';
+    return showsReceived(period) ? `+${money(period.received)}` : money(period.spent);
+  };
   const period = inspected === null ? undefined : shown[inspected];
   const note = (period: MerchantGroupPeriod): PanelChartNote => {
     const when = `${periodLabel(period, interval)}${period.complete ? '' : ' so far'}`;
     if (showsReceived(period)) return {when};
-    return toCents(period.received) > 0
+    return period.received !== null && toCents(period.received) > 0
       ? {when, amount: `+${money(period.received)} received`}
       : {when};
   };
@@ -342,6 +346,7 @@ function PeriodsChart({
   money: (value: string | number) => string;
   onInspect: (index: number | null) => void;
 }) {
+  const amount = (value: string | null) => (value === null ? '—' : money(value));
   const tickLabel = (start: string) =>
     interval === 'year'
       ? start.slice(0, 4)
@@ -384,8 +389,8 @@ function PeriodsChart({
             {periods.map((period) => (
               <tr key={period.start}>
                 <td className='text-left'>{periodLabel(period, interval)}</td>
-                <td>{money(period.spent)}</td>
-                {showReceived && <td>{money(period.received)}</td>}
+                <td>{amount(period.spent)}</td>
+                {showReceived && <td>{amount(period.received)}</td>}
                 <td>{period.count}</td>
               </tr>
             ))}

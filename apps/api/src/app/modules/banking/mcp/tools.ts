@@ -8,15 +8,11 @@ import {
 	BANK_TRANSACTION_UNCATEGORIZED_DEFINITION,
 	BREAKDOWN_DIMENSIONS,
 	BREAKDOWN_INTERVALS,
-	type BankBalanceTrend,
 	type BankConnection,
 	type BankTransaction,
-	type BankTransactionBreakdown,
 	type BankTransactionBreakdownQuery,
-	type BankTransactionCashFlow,
 	type BankTransactionCashFlowQuery,
 	type BankTransactionReviewCounts,
-	type BankTransactionSummary,
 	type BankTransactionSummaryQuery,
 	type BankTransactionTotals,
 	type BankTransactionsResponse,
@@ -27,14 +23,18 @@ import {
 	MERCHANT_LIST_MAX_LIMIT,
 	MERCHANT_SEARCH_MAX_LENGTH,
 	type MerchantGroup,
-	type MerchantGroupPeriods,
 	type MerchantGroupsQuery,
 	type MerchantGroupsResponse,
-	type MerchantRanking,
 	type MerchantRankingQuery,
 	type RecurringSeriesLists,
 	type RecurringSeriesQuery,
 	type RecurringSummary,
+	type ScopedBankBalanceTrend,
+	type ScopedBankTransactionBreakdown,
+	type ScopedBankTransactionCashFlow,
+	type ScopedBankTransactionSummary,
+	type ScopedMerchantGroupPeriods,
+	type ScopedMerchantRanking,
 } from '@wisp/contracts';
 import {z} from 'zod';
 
@@ -53,9 +53,9 @@ export interface ToolReader {
 	listAccounts(): Promise<BankConnection[]>;
 	listRecurring(input: RecurringSeriesQuery): Promise<RecurringSeriesLists>;
 	recurringSummary(input: RecurringSeriesQuery): Promise<RecurringSummary>;
-	monthSummary(input: BankTransactionSummaryQuery): Promise<BankTransactionSummary>;
-	cashFlow(input: BankTransactionCashFlowQuery): Promise<BankTransactionCashFlow>;
-	balanceTrend(input: BankTransactionCashFlowQuery): Promise<BankBalanceTrend>;
+	monthSummary(input: BankTransactionSummaryQuery): Promise<ScopedBankTransactionSummary>;
+	cashFlow(input: BankTransactionCashFlowQuery): Promise<ScopedBankTransactionCashFlow>;
+	balanceTrend(input: BankTransactionCashFlowQuery): Promise<ScopedBankBalanceTrend>;
 	searchTransactions(input: {
 		filters?: TransactionFilters;
 		sort?: TransactionSort;
@@ -65,11 +65,11 @@ export interface ToolReader {
 	transactionTotals(input: {filters?: TransactionFilters}): Promise<BankTransactionTotals>;
 	getTransaction(id: string): Promise<BankTransaction>;
 	reviewCounts(): Promise<BankTransactionReviewCounts>;
-	spendingBreakdown(input: BankTransactionBreakdownQuery): Promise<BankTransactionBreakdown>;
+	spendingBreakdown(input: BankTransactionBreakdownQuery): Promise<ScopedBankTransactionBreakdown>;
 	listMerchants(input: MerchantGroupsQuery): Promise<MerchantGroupsResponse>;
-	merchantRanking(input: MerchantRankingQuery): Promise<MerchantRanking>;
+	merchantRanking(input: MerchantRankingQuery): Promise<ScopedMerchantRanking>;
 	getMerchant(id: string): Promise<MerchantGroup>;
-	merchantPeriods(id: string, input: BankTransactionCashFlowQuery): Promise<MerchantGroupPeriods>;
+	merchantPeriods(id: string, input: BankTransactionCashFlowQuery): Promise<ScopedMerchantGroupPeriods>;
 }
 
 const logger = new Logger('McpTools');
@@ -80,6 +80,9 @@ const rangeLimits = (intervals: readonly (keyof typeof MAX_RANGE_PERIODS)[]) => 
 	const last = limits.pop();
 	return `A range covers at most ${limits.join(', ')} or ${last}, and to must be on or before asOf.`;
 };
+
+const COUNTED_DAYS =
+	"Every figure counts the shown accounts up to the last day they all cover, so a bank that updates late doesn't look like days without spending. scope names the accounts counted and the ones that end the count early. A period no data has come in for has null totals, because they are unknown.";
 
 const SPENDING_RULES =
 	'Spending and income leave out own transfers, currency exchanges, and transactions left out of totals or on hidden accounts. Refunds reduce spending.';
@@ -134,7 +137,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	);
 	dataTool(
 		'month_summary',
-		`Read one month's spending and income, counted up to through, which is the last day the owner's data covers or the month's end. It is compared with the owner's usual, which is the average of up to six complete months before it. Until the month has ended and its data is complete, those months count up to the same day. The usual is empty with fewer than two complete months. When through is null, no data has come in for the month, so its zeros do not mean nothing was spent. ${asOfDefault}`,
+		`Read one month's spending and income, counted up to through, which is the month's end or the last day the shown accounts all cover. It is compared with the owner's usual, which is the average of up to six complete months before it. Until the month has ended and its data is complete, those months count up to the same day. The usual is empty with fewer than two complete months. When through is null, no data has come in for the month. ${COUNTED_DAYS} ${asOfDefault}`,
 		z.strictObject({month: z.string().regex(/^(19|20)\d{2}-(0[1-9]|1[0-2])$/), asOf: asOfInput}),
 		({month, asOf}) => reader.monthSummary({month, asOf: asOf ?? today()}),
 	);
@@ -142,12 +145,12 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 		[
 			'cash_flow',
 			'cashFlow',
-			"Read spending, income and what was left over per week, month, quarter or year. covered is whole, part or none, after how much of each period the owner's data covers. With none, zeros do not mean nothing was spent.",
+			`Read spending, income and what was left over per week, month, quarter or year. Each period ends on its last day or the last day counted, and complete means it is counted through its last day. covered is whole, part or none, after how much of each period the owner's data covers. ${COUNTED_DAYS}`,
 		],
 		[
 			'balance_trend',
 			'balanceTrend',
-			"Read the combined balance of the shown accounts, and each account's balance, at the end of each week, month, quarter or year. A period still running ends on to and is marked incomplete.",
+			"Read the combined balance of the shown accounts, and each account's balance, at the end of each week, month, quarter or year. A period ends on its last day, or on the last day the shown accounts all cover when that is earlier, and is marked incomplete until it is counted through its last day. No period starts after that day.",
 		],
 	] as const)
 		dataTool(
@@ -208,7 +211,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	);
 	dataTool(
 		'spending_breakdown',
-		`With by: category, read spending per category, net of refunds. With by: source, read income per source. Both work per week, month, quarter or year, and each period's total equals cash_flow's. With by: allCategories, count every transaction by its category in either direction. ${asOfDefault} ${rangeLimits(BREAKDOWN_INTERVALS)}`,
+		`With by: category, read spending per category, net of refunds. With by: source, read income per source. Both work per week, month, quarter or year, and each period's total equals cash_flow's. With by: allCategories, count every transaction by its category in either direction. ${COUNTED_DAYS} ${asOfDefault} ${rangeLimits(BREAKDOWN_INTERVALS)}`,
 		z.strictObject({
 			interval: z.enum(BREAKDOWN_INTERVALS),
 			by: z.enum(BREAKDOWN_DIMENSIONS),
@@ -230,7 +233,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	);
 	dataTool(
 		'merchant_ranking',
-		`Read the top merchants by net spending in the week, month, quarter or year that contains period, counted up to through, which is the last day the owner's data covers or the period's end. Each is compared with its usual, which averages up to six complete weeks, six complete months, four complete quarters or three complete years before it. Each is also compared with the period just before and, for a month or quarter, with the same one a year earlier. Until the period has ended and its data is complete, the earlier ones count as many days, or for a year up to the same date. usual is null with fewer than two complete periods, and the others when that period isn't complete. mainCategory is the category most of the merchant's spending in the period went to. isNew means nothing was paid to it before the period. When through is null, no data has come in for the period, so an empty list does not mean nothing was spent. ${SPENDING_RULES} ${asOfDefault}`,
+		`Read the top merchants by net spending in the week, month, quarter or year that contains period, counted up to through, which is the period's end or the last day the shown accounts all cover. Each is compared with its usual, which averages up to six complete weeks, six complete months, four complete quarters or three complete years before it. Each is also compared with the period just before and, for a month or quarter, with the same one a year earlier. Until the period has ended and its data is complete, the earlier ones count as many days, or for a year up to the same date. usual is null with fewer than two complete periods, and the others when that period isn't complete. mainCategory is the category most of the merchant's spending in the period went to. isNew means nothing was paid to it before the period. When through is null, no data has come in for the period, so an empty list does not mean nothing was spent. ${COUNTED_DAYS} ${SPENDING_RULES} ${asOfDefault}`,
 		z.strictObject({
 			interval: z.enum(CASH_FLOW_INTERVALS),
 			period: z.iso.date(),
@@ -247,7 +250,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	);
 	dataTool(
 		'merchant_periods',
-		`Read how much the owner spent at and received from one merchant per week, month, quarter or year. The id comes from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${SPENDING_RULES} ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)}`,
+		`Read how much the owner spent at and received from one merchant per week, month, quarter or year. The id comes from list_merchants, merchant_ranking or a transaction's merchantGroupId. ${COUNTED_DAYS} ${SPENDING_RULES} ${asOfDefault} ${rangeLimits(CASH_FLOW_INTERVALS)}`,
 		z.strictObject({id: merchantId, ...periodInput}),
 		({id, interval, from, to, asOf}) => reader.merchantPeriods(id, {interval, from, to, asOf: asOf ?? today()}),
 	);

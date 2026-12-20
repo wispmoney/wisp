@@ -19,7 +19,7 @@ export type OneOffPurchasesQuery = {
 };
 
 /**
- * `GET /bank-transactions/one-off-purchases`: a period's one-off purchases, biggest first. One is in no
+ * The part of `ScopedOneOffPurchases` without its scope: a period's one-off purchases, biggest first. One is in no
  * recurring series and is among the biggest 5% of the owner's own purchases over the 12 months up to `through`; while
  * those months hold too few purchases to tell, the period's biggest are listed.
  */
@@ -29,7 +29,7 @@ export type OneOffPurchases = {
 	interval: PeriodInterval;
 	start: string;
 	end: string;
-	/** The last day counted: `end`, or `asOf` while the period is running. */
+	/** The last day counted (`ReportScope.through`). */
 	through: string;
 	purchases: BankTransaction[];
 };
@@ -67,8 +67,8 @@ export type StandsOut = {
 };
 
 /**
- * `GET /bank-transactions/one-off-purchases` with a scope: the purchases of its accounts through its last counted day,
- * none when the period is unknown.
+ * `GET /bank-transactions/one-off-purchases`: the purchases of the accounts counted through the last counted day, none
+ * when the period is unknown.
  */
 export type ScopedOneOffPurchases = Omit<OneOffPurchases, 'through'> & {
 	/** Null when the period is unknown. */

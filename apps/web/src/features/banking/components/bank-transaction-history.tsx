@@ -4,7 +4,7 @@ import type {
   BankTransaction,
   BankTransactionRecurring,
   MerchantGroup,
-  MerchantGroupPeriod,
+  ScopedMerchantGroupPeriods,
 } from '@wisp/contracts';
 import {ChevronRight, History, type LucideIcon, Repeat, Store} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
@@ -37,6 +37,8 @@ import {type NearbyScope, useGetNearbyTransactions} from '../api/use-get-nearby-
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
 import {formatBankTransactionDate} from '../utils/formatters';
 import {MerchantLogoTile} from './merchant-logo-tile';
+
+type MerchantGroupPeriod = ScopedMerchantGroupPeriods['periods'][number];
 
 const MIN_MONTHS_FOR_BARS = 3;
 
@@ -527,6 +529,7 @@ function MonthChart({
     currency ? Number(incoming ? period.received : period.spent) : period.count;
   const amountText = (period: MerchantGroupPeriod) => {
     if (!currency) return countLabel(period.count, 'payment');
+    if (period.spent === null) return '—';
     const net = netOf(period);
     const money = formatCurrency(Math.abs(net), currency);
     if (net >= 0) return `${incoming ? '+' : ''}${money}`;

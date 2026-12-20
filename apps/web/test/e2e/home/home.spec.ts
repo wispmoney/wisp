@@ -366,7 +366,7 @@ test.describe('Home sections', () => {
     await expect(reading).toHaveCount(0);
   });
 
-  test('a month without data yet says how far the data runs, dates the balance and gives the free rows to the latest transactions', async ({
+  test('a month without data yet shows no spent figure, says how far the data runs, dates the balance and gives the free rows to the latest transactions', async ({
     page,
     homePage,
   }) => {
@@ -375,7 +375,8 @@ test.describe('Home sections', () => {
     history.paceOf = (asOf) => ({
       ...paceOf(asOf),
       daily: [],
-      spending: '0.00',
+      spending: null,
+      income: null,
       lastCoveredDay: '2026-10-28',
     });
     await mockSyntheticHome(page, {
@@ -389,6 +390,7 @@ test.describe('Home sections', () => {
     );
     await page.goto('/');
 
+    await expect(homePage.paceFigure).toHaveText('—');
     await expect(homePage.paceNote).toHaveText('Your data ends on 28 Oct');
     await expect(page.getByTestId('pace-line')).toHaveCount(0);
     await expect(homePage.balance).toContainText('Balance on 28 Oct');

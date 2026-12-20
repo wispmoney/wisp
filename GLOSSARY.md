@@ -37,11 +37,11 @@ An account's permission to connect banks and have them **synced**. Accounts made
 _Avoid_: live sync tier, banking enabled, integration
 
 **Common covered day**:
-The earliest of the last covered days of the accounts a scoped report counts; its totals stop there, so a late bank's missing days never look like days without spending. An **out-of-date account** takes no part, unless all of them are out of date: then it is the newest of their covered days. A period after it has unknown totals, not zero, and so does one with neither a covered day nor a transaction of any kind. Reports without a **report scope** stop at the last covered day instead.
+The earliest of the last covered days of the accounts a report counts: every shown account, or those its **report scope** chooses. Every report stops there, on the web, in AI tools and through access tokens, so a late bank's missing days never look like days without spending. An **out-of-date account** takes no part, unless all of them are out of date: then it is the newest of their covered days. A period after it has unknown totals, not zero, and so does one with neither a covered day nor a transaction of any kind.
 _Avoid_: cut-off date, sync date
 
 **Data coverage**:
-The days an owner's data has come in for, per shown account (a hidden one covers nothing): from its first transaction (or the earlier day its **sync** recorded covering) through its own last covered day, the newest day its sync fetched transactions for or its newest imported statement runs to. Only gaps something recorded are left out: missing entries between two imported statements (until the bank's sync covers those days), and the days before a **reconnect's** sync took over. A gap nothing records counts as covered. The newest covered day across accounts is the **last covered day**; a day after it is not in yet, which is not the same as a day with no spending.
+The days an owner's data has come in for, per shown account (a hidden one covers nothing): from its first transaction (or the earlier day its **sync** recorded covering) through its own last covered day, the newest day its sync fetched transactions for or its newest imported statement runs to. Only gaps something recorded are left out: missing entries between two imported statements (until the bank's sync covers those days), and the days before a **reconnect's** sync took over. A gap nothing records counts as covered. The newest covered day across accounts is the **last covered day**; a day after it is not in yet, which is not the same as a day with no spending. Reports count only through the **common covered day**, which a late account can hold before it.
 _Avoid_: freshness, sync range, data gap
 
 **Derived-data refresh**:
@@ -101,7 +101,7 @@ Anyone an owner pays or is paid by, income included. The names it goes by on sta
 _Avoid_: payment history, payee, counterparty
 
 **Missing days**:
-In a scoped report, the days inside its period that an account's **data coverage** leaves out, between the account's first and last covered days. Spending on both sides of them counts, the period is compared with nothing, and no later period is compared with it. Days before an account's first covered day or after an **out-of-date account's** last are not missing days, even when no account covers them.
+In a report, the days inside its period that an account's **data coverage** leaves out, between the account's first and last covered days. Spending on both sides of them counts, the period is compared with nothing, and no later period is compared with it. Days before an account's first covered day or after an **out-of-date account's** last are not missing days, even when no account covers them.
 _Avoid_: gap, hole
 
 **Month start day**:
@@ -109,7 +109,7 @@ The day of the month an owner's months start on, 1 to 31, and 1 until they chang
 _Avoid_: billing cycle, financial month, pay period
 
 **New account**:
-In a scoped report, an account whose first covered day is inside the report's period, or after the start of the oldest period it is compared with. It counts from that day, and the **usual pace** stays.
+In a report, an account whose first covered day is inside the report's period, or after the start of the oldest period it is compared with. It counts from that day, and the **usual pace** stays.
 _Avoid_: recent account
 
 **Not counted**:
@@ -129,7 +129,7 @@ The account that runs Wisp, set by ops and never through the app. It opens the s
 _Avoid_: admin, superuser
 
 **Out-of-date account**:
-In a scoped report, an account whose last covered day is too long before the report's date (`MAX_DAYS_BEHIND`), or that has no data. Its transactions count, but it doesn't hold the **common covered day** back, and the days after its last covered day are not **missing days**.
+In a report, an account whose last covered day is too long before the report's date (`MAX_DAYS_BEHIND`), or that has no data. Its transactions count, but it doesn't hold the **common covered day** back, and the days after its last covered day are not **missing days**.
 _Avoid_: stale account, inactive account, late account
 
 **Own transfer**:
@@ -157,7 +157,7 @@ A series of payments to or from one **merchant** that Wisp finds repeating on a 
 _Avoid_: subscription, standing order
 
 **Report scope**:
-What a request limits a report to: the owner's shown accounts it counts, counting through the **common covered day**, the owner's **month start day**, and the report's period. A scoped report's period is a week (from Monday), a month, a quarter, a year or a custom range; a custom range is compared only with the range as long just before it. When the scope carries the period, every report given that scope counts those days, so a total, its chart, breakdown and transactions can't disagree; a chart's first and last periods are cut to them. The reports over spending, income, balances and **recurring payments** take one, as do a **merchant's** history and the transaction list; a merchant's details, the changes in recurring bills and the list's totals don't. Recurring payments keep calendar months, since bills fall due by calendar date, and leave the period aside. The answer names the days and accounts it counted. A recurring payment belongs to the account its latest payment came from, with its whole history. Merchant and **tag** comparisons also name the ones with spending in a compared period and none in this one.
+What a request limits a report to: the owner's shown accounts it counts, the owner's **month start day**, and the report's period. Without one, a report counts every shown account in calendar months; either way it counts through the **common covered day** and names the days and accounts it counted. A scoped report's period is a week (from Monday), a month, a quarter, a year or a custom range; a custom range is compared only with the range as long just before it. When the scope carries the period, every report given that scope counts those days, so a total, its chart, breakdown and transactions can't disagree; a chart's first and last periods are cut to them. The reports over spending, income, balances and **recurring payments** take one, as do a **merchant's** history and the transaction list; a merchant's details, the changes in recurring bills and the list's totals don't. Recurring payments keep calendar months, since bills fall due by calendar date, and leave the period aside. A recurring payment belongs to the account its latest payment came from, with its whole history. Merchant and **tag** comparisons also name the ones with spending in a compared period and none in this one.
 _Avoid_: view, account filter
 
 **Returning account**:
@@ -205,7 +205,7 @@ An owner's transactions that wait for them to pick a category: those the AI coul
 _Avoid_: to check, to review, needs review, needs attention, not categorized
 
 **Usual pace**:
-How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from its first to its last. In a report with a **report scope**, only **missing days** inside one account's own data break a month after the first covered day, and a month with neither a covered day nor a transaction stays out. This month's spending is compared with it up to the last covered day. An earlier month is compared with the six complete months before it, a week with six weeks, a quarter with four quarters and a year with three years, each the newest complete ones before it and shown once two exist; a month and a quarter also with the same one a year earlier. The summary and spending pace compare a custom range with the range as long just before it, and a year with the same dates of earlier years. With a report scope they also compare a period, day by day, with the one before it and a month or quarter with the same one a year earlier, each only when complete.
+How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from its first to its last: after the first covered day, only **missing days** inside one account's own data break a month, and a month with neither a covered day nor a transaction stays out. This month's spending is compared with it up to the last covered day. An earlier month is compared with the six complete months before it, a week with six weeks, a quarter with four quarters and a year with three years, each the newest complete ones before it and shown once two exist; a month and a quarter also with the same one a year earlier. The summary and spending pace compare a custom range with the range as long just before it, and a year with the same dates of earlier years. They also compare a period, day by day, with the one before it and a month or quarter with the same one a year earlier, each only when complete.
 _Avoid_: baseline, typical spending, average month
 
 **Verified bank**:

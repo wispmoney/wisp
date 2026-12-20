@@ -2,9 +2,7 @@ import {Controller, Get, Param, Query, UseInterceptors} from '@nestjs/common';
 import {Throttle} from '@nestjs/throttler';
 import type {
 	MerchantGroup,
-	MerchantGroupPeriods,
 	MerchantGroupsResponse,
-	MerchantRanking,
 	ScopedMerchantGroupPeriods,
 	ScopedMerchantRanking,
 } from '@wisp/contracts';
@@ -39,7 +37,7 @@ export class MerchantController {
 	getRanking(
 		@CurrentAccount() account: Account,
 		@Query() query: ScopableMerchantRankingQueryDto,
-	): Promise<MerchantRanking | ScopedMerchantRanking> {
+	): Promise<ScopedMerchantRanking> {
 		return this.merchantSpendingService.getRanking(account, query);
 	}
 
@@ -57,7 +55,7 @@ export class MerchantController {
 		@CurrentAccount() account: Account,
 		@Param('id', MerchantGroupIdPipe) id: string,
 		@Query() query: ScopableMerchantPeriodsQueryDto,
-	): Promise<MerchantGroupPeriods | ScopedMerchantGroupPeriods> {
+	): Promise<ScopedMerchantGroupPeriods> {
 		return this.merchantSpendingService.getPeriods(account, id, query);
 	}
 }

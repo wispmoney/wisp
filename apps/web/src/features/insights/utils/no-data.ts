@@ -1,9 +1,9 @@
-import type {PeriodSpending} from '@wisp/contracts';
+import type {ScopedPeriodSpending} from '@wisp/contracts';
 
 import {type SpendingPeriod, formatDay} from './spending-period';
 
 export function noData(
-  {firstDate, lastCoveredDay, through}: PeriodSpending,
+  {firstDate, lastCoveredDay, through}: ScopedPeriodSpending,
   {label, end}: SpendingPeriod,
 ) {
   if (firstDate !== null && end < firstDate)

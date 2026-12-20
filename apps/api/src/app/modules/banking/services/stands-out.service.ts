@@ -71,7 +71,7 @@ export class StandsOutService {
 		if (!scope) {
 			const [covered, report] = await Promise.all([
 				this.dataCoverageService.findCovered(owner, asOf),
-				this.reportScopeService.ownerWide(owner, asOf),
+				this.reportScopeService.allShown(owner, asOf),
 			]);
 			const grid = calendarGrid('month');
 			const start = monthStart(asOf.slice(0, 7), CALENDAR_MONTHS);

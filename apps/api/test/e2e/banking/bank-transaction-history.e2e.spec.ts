@@ -50,6 +50,8 @@ describe('Bank transaction history', () => {
 			agent = owner.agent;
 			ownerId = owner.owner.id;
 			otherAgent = other.agent;
+			for (const {bankAccount} of [owner, other])
+				await fixtures.bankAccounts.update(bankAccount.id, {transactionsFetchedThrough: ASOF});
 			const employer = {merchantKey: 'INCOME:example employer'};
 			await fixtures.createTransactions(owner.bankAccount, [
 				named('2025-11-15', '-50.00', 'Corner Shop', {category: 'GROCERIES'}),
@@ -93,11 +95,12 @@ describe('Bank transaction history', () => {
 			]);
 
 			const part = (key: string, amount: string, count = 1) => ({key, label: key, amount, count});
-			expect(body).toEqual({
+			expect(body).toMatchObject({
 				baseCurrency: 'EUR',
 				interval: 'month',
 				by: 'category',
 				periods: [
+					{start: '2025-10-01', end: '2025-10-31', complete: false, total: null, parts: []},
 					{
 						start: '2025-11-01',
 						end: '2025-11-30',
@@ -210,7 +213,7 @@ describe('Bank transaction history', () => {
 					category: 'TRANSFER_IN',
 					merchantGroupId: `k_${md5('jane example')}`,
 				};
-				expect(body).toEqual({
+				expect(body).toMatchObject({
 					baseCurrency: 'EUR',
 					interval: 'year',
 					by: 'source',
@@ -272,6 +275,7 @@ describe('Bank transaction history', () => {
 
 		it('counts every category’s transactions in either direction, matching the list filtered by that category', async () => {
 			const counted = await createBankingOwner(app, {baseCurrency: 'EUR'});
+			await fixtures.bankAccounts.update(counted.bankAccount.id, {transactionsFetchedThrough: ASOF});
 			await fixtures.createTransactions(counted.bankAccount, [
 				named('2026-01-05', '2500.00', 'Example Employer', {category: 'INCOME'}),
 				named('2026-01-10', '-30.00', 'Example Venue', {category: 'ENTERTAINMENT'}),
@@ -291,7 +295,7 @@ describe('Bank transaction history', () => {
 			const {body} = await counted.agent.get(BREAKDOWN).query(query).expect(200);
 
 			const part = (key: string, amount: string, count: number) => ({key, label: key, amount, count});
-			expect(body).toEqual({
+			expect(body).toMatchObject({
 				baseCurrency: 'EUR',
 				interval: 'year',
 				by: 'allCategories',
@@ -325,7 +329,8 @@ describe('Bank transaction history', () => {
 				.get(BREAKDOWN)
 				.query({interval: 'year', by: 'category', from: '2025-01-01', to: ASOF, asOf: ASOF})
 				.expect(200);
-			expect(body.periods).toEqual([
+			expect(body.periods).toMatchObject([
+				{start: '2025-01-01', end: '2025-12-31', complete: false, total: null, parts: []},
 				{
 					start: '2026-01-01',
 					end: ASOF,

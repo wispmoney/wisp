@@ -43,7 +43,7 @@ import {
 import {formatCents} from '../summary/bank-transaction-summary';
 import {periodGrid} from '../summary/calendar';
 import {type Report, compareReportPeriod} from '../summary/report-scope';
-import {type ComparedPeriod, addUpSpending, comparePeriod, compareSpending} from '../summary/spending-comparison';
+import {type ComparedPeriod, addUpSpending, compareSpending} from '../summary/spending-comparison';
 import {Tag} from './tag.entity';
 
 @Injectable()
@@ -62,16 +62,11 @@ export class TagService {
 	async getSpending(
 		owner: ReportingOwner & ReportOwner,
 		{scope, ...own}: PeriodScopable<PeriodSpendingQuery, PeriodKeys>,
-	): Promise<TagSpending | ScopedTagSpending> {
+	): Promise<ScopedTagSpending> {
 		const query = askedPeriod(own, scope);
 		const {period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
 		if (grid.startOf(period) > asOf) throw new BadRequestException(PERIOD_SPENDING_FUTURE_PERIOD);
-		if (!scope) {
-			const report = await this.reportScopeService.ownerWide(owner, asOf);
-			return (await this.addUp(owner, comparePeriod({grid, period, asOf}, report))).spending;
-		}
-
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {known, ...compared} = await compareReportPeriod(report, {grid, period, asOf}, (periods) =>
 			this.reportScopeService.findStoredPeriods(owner.id, report, periods),

@@ -1,6 +1,6 @@
 import {
-  type BankTransactionCashFlowPeriod,
-  type PeriodSpending,
+  type ScopedBankTransactionCashFlowPeriod,
+  type ScopedPeriodSpending,
   type SpendingComparison,
   USUAL_PACE_MONTHS,
 } from '@wisp/contracts';
@@ -26,17 +26,21 @@ export type CashFlowMonth = {
 export type CashFlowHistory = ReadonlyMap<string, CashFlowMonth>;
 
 export function cashFlowHistory(
-  periods: readonly BankTransactionCashFlowPeriod[],
+  periods: readonly Pick<
+    ScopedBankTransactionCashFlowPeriod,
+    'start' | 'covered' | 'income' | 'spending'
+  >[],
   today: string,
 ): CashFlowHistory {
   const running = today.slice(0, 7);
   return new Map(
     periods.map((period) => {
       const month = period.start.slice(0, 7);
-      const income = toCents(period.income);
-      const spending = toCents(period.spending);
+      const known = period.income !== null && period.spending !== null;
+      const income = toCents(period.income ?? '0');
+      const spending = toCents(period.spending ?? '0');
       const state = () => {
-        if (period.covered === 'none' && income === 0 && spending === 0) return 'empty';
+        if (!known || (period.covered === 'none' && income === 0 && spending === 0)) return 'empty';
         if (month === running) return 'running';
         return period.covered === 'none' ? 'part' : period.covered;
       };
@@ -73,7 +77,7 @@ export const leftOverIn = (history: CashFlowHistory, at: string) =>
 
 export function comparedLeftOver(
   history: CashFlowHistory,
-  {interval, comparisons}: PeriodSpending,
+  {interval, comparisons}: Pick<ScopedPeriodSpending, 'interval' | 'comparisons'>,
   comparison: SpendingComparison,
 ) {
   const starts = comparisons[comparison]?.periods;

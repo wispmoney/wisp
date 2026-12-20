@@ -1,6 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {MerchantRanking, PeriodSpending} from '@wisp/contracts';
+import type {ScopedMerchantRanking, ScopedPeriodSpending} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
@@ -55,6 +55,7 @@ describe('Merchant spending', () => {
 		({owner: otherOwner, agent: otherAgent} = otherSetup);
 		const ownerBankAccount = ownerSetup.bankAccount;
 		const otherBankAccount = otherSetup.bankAccount;
+		await fixtures.bankAccounts.update(ownerBankAccount.id, {transactionsFetchedThrough: '2026-10-18'});
 
 		await merchants.save([
 			{accountId: owner.id, key: 'example burger nl', status: 'IDENTIFIED', brand: 'Example Burger'},
@@ -400,15 +401,16 @@ describe('Merchant spending', () => {
 		await ownerAgent.get('/bank-transactions').query({'filter[merchantGroup]': 'x_1'}).expect(400);
 	});
 
-	it('totals a group per period from the owner’s first booking', async () => {
+	it('totals a group in every period asked for, unknown before the owner’s data starts', async () => {
 		const {body} = await ownerAgent
 			.get(`/merchants/${BURGER}/periods`)
 			.query({interval: 'month', from: '2026-07-01', to: '2026-10-18', asOf: '2026-10-18'})
 			.expect(200);
-		expect(body).toEqual({
+		expect(body).toMatchObject({
 			baseCurrency: 'EUR',
 			interval: 'month',
 			periods: [
+				{start: '2026-07-01', end: '2026-07-31', complete: false, spent: null, received: null, count: 0},
 				{start: '2026-08-01', end: '2026-08-31', complete: false, spent: '0.00', received: '0.00', count: 0},
 				{start: '2026-09-01', end: '2026-09-30', complete: true, spent: '10.00', received: '0.00', count: 1},
 				{start: '2026-10-01', end: '2026-10-18', complete: false, spent: '16.00', received: '0.00', count: 3},
@@ -432,7 +434,7 @@ describe('Merchant spending', () => {
 			await fixtures.createTransactions(bankAccount, rows);
 			const get = async <T>(path: string, query: Record<string, string>) =>
 				(await agent.get(path).query(query).expect(200)).body as T;
-			const rank = (query: Record<string, string>) => get<MerchantRanking>('/merchants/ranking', query);
+			const rank = (query: Record<string, string>) => get<ScopedMerchantRanking>('/merchants/ranking', query);
 			return {agent, get, rank};
 		}
 
@@ -461,6 +463,8 @@ describe('Merchant spending', () => {
 			]);
 
 			expect(await rank(OCTOBER)).toEqual({
+				unspentMerchants: [],
+				scope: expect.objectContaining({from: '2026-10-01', through: AS_OF}),
 				baseCurrency: 'EUR',
 				interval: 'month',
 				start: '2026-10-01',
@@ -517,8 +521,8 @@ describe('Merchant spending', () => {
 						lastYear: '0.00',
 					},
 				],
-			} satisfies MerchantRanking);
-			expect((await get<PeriodSpending>('/bank-transactions/period-spending', OCTOBER)).total).toEqual({
+			});
+			expect((await get<ScopedPeriodSpending>('/bank-transactions/period-spending', OCTOBER)).total).toEqual({
 				spending: '73.00',
 				usual: '40.00',
 				previous: '90.00',
@@ -545,7 +549,7 @@ describe('Merchant spending', () => {
 			expect(await partial.rank(OCTOBER)).toMatchObject({
 				through: null,
 				comparedPeriods: {usual: null, previous: null, lastYear: null},
-				spending: '0.00',
+				spending: null,
 				merchants: [],
 				total: 0,
 			});

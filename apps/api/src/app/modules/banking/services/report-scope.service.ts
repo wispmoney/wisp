@@ -23,7 +23,6 @@ import {
 	type ScopedReport,
 	commonDayReport,
 	comparedPeriodStarts,
-	ownerWideReport,
 	usualPeriodStarts,
 } from '../summary/report-scope';
 import {type CoverageOwner, DataCoverageService} from './data-coverage.service';
@@ -79,10 +78,6 @@ export class ReportScopeService {
 		private readonly dataCoverageService: DataCoverageService,
 	) {}
 
-	async ownerWide(owner: CoverageOwner, asOf: string): Promise<Report> {
-		return ownerWideReport(await this.dataCoverageService.findCoveredDays(owner, asOf), asOf);
-	}
-
 	async allShown(owner: CoverageOwner, asOf: string): Promise<ScopedReport> {
 		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf);
 		return commonDayReport(
@@ -93,14 +88,14 @@ export class ReportScopeService {
 
 	async scoped(
 		owner: ReportOwner,
-		scope: ReportScopeQuery,
+		scope: ReportScopeQuery | undefined,
 		asOf: string,
 		manager: EntityManager = this.dataSource.manager,
 	): Promise<ScopedReport> {
 		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf, manager);
 		const shown = [...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges}));
 		const calendar = reportCalendar(owner, scope);
-		if (!scope.bankAccountIds) return commonDayReport(shown, asOf, calendar);
+		if (!scope?.bankAccountIds) return commonDayReport(shown, asOf, calendar);
 
 		// PostgreSQL: writes a UUID in lower case.
 		const chosen = new Set(scope.bankAccountIds.map((id) => id.toLowerCase()));

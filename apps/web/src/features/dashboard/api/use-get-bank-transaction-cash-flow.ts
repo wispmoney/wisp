@@ -1,5 +1,5 @@
 import {useQuery} from '@tanstack/react-query';
-import type {BankTransactionCashFlow, CashFlowInterval} from '@wisp/contracts';
+import type {CashFlowInterval, ScopedBankTransactionCashFlow} from '@wisp/contracts';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {api} from '@/utils/api';
@@ -13,11 +13,11 @@ export const useGetBankTransactionCashFlow = (
   asOf: string,
 ) => {
   const {data, isPending, isPlaceholderData, isError, error, refetch} =
-    useQuery<BankTransactionCashFlow>({
+    useQuery<ScopedBankTransactionCashFlow>({
       queryKey: dashboardQueryKeys.cashFlow(interval, from, to, asOf),
       queryFn: () => {
         const params = new URLSearchParams({interval, from, to, asOf});
-        return api.get<BankTransactionCashFlow>(
+        return api.get<ScopedBankTransactionCashFlow>(
           `/bank-transactions/cash-flow?${params.toString()}`,
         );
       },

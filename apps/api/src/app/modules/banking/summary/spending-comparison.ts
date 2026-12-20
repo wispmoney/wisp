@@ -25,7 +25,6 @@ import {
 	monthsBetween,
 	periodEndIn,
 } from './calendar';
-import type {Report} from './report-scope';
 
 export type ComparisonPeriods = Record<SpendingComparison, string[] | null>;
 
@@ -83,17 +82,6 @@ export function completePeriodsBefore(
 	return complete;
 }
 
-function comparisonPeriods(start: string, grid: PeriodGrid, coveredDays: readonly DateRange[]): ComparisonPeriods {
-	const usual = completePeriodsBefore(start, grid, coveredDays, usualPeriods(grid.interval));
-	const whole = (earlier: string | null) =>
-		earlier !== null && coversWholePeriod(grid, earlier, coveredDays) ? [earlier] : null;
-	return {
-		usual: usual.length < MIN_USUAL_PERIODS ? null : usual,
-		previous: whole(previousPeriodStart(start, grid)),
-		lastYear: whole(lastYearStart(start, grid)),
-	};
-}
-
 function sameDayIn(earlier: string, grid: PeriodGrid, through: string): string {
 	return grid.interval === 'year'
 		? sameMonthAndDayIn(earlier, grid, through)
@@ -124,19 +112,6 @@ export type ComparedPeriod = {
 	periods: ComparisonPeriods;
 	from: string;
 };
-
-export function comparePeriod(
-	{grid, period, asOf}: {grid: PeriodGrid; period: string; asOf: string},
-	report: Pick<Report, 'count'>,
-): ComparedPeriod {
-	const start = grid.startOf(period);
-	const end = periodEndIn(grid, start);
-	const {through, comparableDays} = report.count({start, end});
-	const ended = through === end && end < asOf;
-	const periods =
-		through && comparableDays.length > 0 ? comparisonPeriods(start, grid, comparableDays) : NO_COMPARISONS;
-	return {interval: grid.interval, grid, start, end, through, ended, periods, from: earliestStart(start, periods)};
-}
 
 export function earliestStart(start: string, periods: ComparisonPeriods): string {
 	return [...comparedStarts(periods)].reduce((earliest, day) => (day < earliest ? day : earliest), start);

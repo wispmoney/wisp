@@ -53,16 +53,16 @@ export type TagSpendingItem = Tag & {
 } & ComparedSpending;
 
 /**
- * `GET /tags/spending` (`PeriodSpendingQuery`): a period's spending by tag, against the same earlier
- * periods as `GET /bank-transactions/period-spending`. A transaction with two tags counts toward each, so the tags
- * don't add up to the period's total.
+ * The part of `ScopedTagSpending` without its scope: a period's spending by tag, against the same earlier periods as
+ * `GET /bank-transactions/period-spending`. A transaction with two tags counts toward each, so the tags don't add up to
+ * the period's total.
  */
 export type TagSpending = {
 	baseCurrency: string | null;
 	interval: PeriodInterval;
 	start: string;
 	end: string;
-	/** The last day counted: the period's last covered day up to `asOf`. Null with none in the period. */
+	/** The last day counted (`ReportScope.through`); null when the period is unknown. */
 	through: string | null;
 	/** Spending with any tag, each transaction counted once however many tags it has. */
 	tagged: string;
@@ -70,7 +70,7 @@ export type TagSpending = {
 	tags: TagSpendingItem[];
 };
 
-/** `GET /tags/spending` with a scope: the tagged spending of its accounts through its last counted day. */
+/** `GET /tags/spending` (`PeriodSpendingQuery`): the tagged spending of the accounts counted through the last counted day. */
 export type ScopedTagSpending = Omit<TagSpending, 'tagged'> & {
 	/** Null when the period is unknown. */
 	tagged: string | null;

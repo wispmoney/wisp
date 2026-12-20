@@ -16,7 +16,7 @@ export type CategoryBar = {
 };
 
 export function categoryBars(
-  periods: BankTransactionBreakdownPeriod[],
+  periods: Pick<BankTransactionBreakdownPeriod, 'start' | 'complete' | 'parts'>[],
   category: string,
   from: string,
   to: string,

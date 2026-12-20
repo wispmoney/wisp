@@ -22,6 +22,7 @@ import type {
   RecurringSeries,
   RecurringSeriesLine,
   RecurringSeriesLists,
+  ScopedSpendingPace,
   SpendingPace,
   StandsOut,
   TagWithCount,
@@ -428,7 +429,10 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     return Array.from({length: throughDay}, (_, index) => rent + (index + 1 >= 15 ? rest : 0));
   };
 
-  const paceOf = (asOf: string): SpendingPace => {
+  const paceOf = (
+    asOf: string,
+  ): Omit<SpendingPace, 'spending' | 'income'> &
+    Pick<ScopedSpendingPace, 'spending' | 'income'> => {
     const month = asOf.slice(0, 7);
     const throughDay = Number(asOf.slice(8));
     const days = daysIn(month);

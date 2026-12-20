@@ -1,5 +1,5 @@
 import {queryOptions, useQuery} from '@tanstack/react-query';
-import type {DataCoverage, HomeReadQuery, SpendingPace, StandsOut} from '@wisp/contracts';
+import type {DataCoverage, HomeReadQuery, ScopedSpendingPace, StandsOut} from '@wisp/contracts';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {useTransactionPages} from '@/features/banking/api/use-transaction-pages';
@@ -13,10 +13,10 @@ const FRESHNESS = {
 } as const;
 
 export function useSpendingPace(asOf: string) {
-  const {data, isPending, isError, error, fetchStatus, refetch} = useQuery<SpendingPace>({
+  const {data, isPending, isError, error, fetchStatus, refetch} = useQuery<ScopedSpendingPace>({
     queryKey: dashboardQueryKeys.spendingPace(asOf),
     queryFn: () =>
-      api.get<SpendingPace>(
+      api.get<ScopedSpendingPace>(
         `/bank-transactions/spending-pace?${new URLSearchParams({asOf} satisfies HomeReadQuery)}`,
       ),
     ...FRESHNESS,

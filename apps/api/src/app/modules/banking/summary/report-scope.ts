@@ -188,31 +188,10 @@ export function monthPeriod(month: string, calendar: Calendar = CALENDAR_MONTHS)
 	return {start, end: periodEnd(start, 'month', calendar)};
 }
 
-function countedThrough(start: string, end: string, coveredDays: readonly DateRange[]): string | null {
-	const last = coveredDays.findLast((range) => range.from <= end && start <= range.to);
-	if (!last) return null;
-	return last.to < end ? last.to : end;
-}
-
 function lastCoveredDayIn({start, end}: {start: string; end: string}, lastCoveredDay: string | null): string | null {
 	if (!lastCoveredDay) return null;
 	const through = lastCoveredDay < end ? lastCoveredDay : end;
 	return through < start ? null : through;
-}
-
-export function ownerWideReport(coveredDays: readonly DateRange[], asOf: string): Report {
-	return {
-		bankAccountIds: undefined,
-		calendar: CALENDAR_MONTHS,
-		lastCoveredDay: coveredDays.at(-1)?.to ?? null,
-		coveredDays,
-		count({start, end}) {
-			const from = start ?? coveredDays.at(0)?.from ?? end;
-			const through = countedThrough(from, end, coveredDays);
-			const gap = through !== null && end < asOf && periodCoverage(from, through, coveredDays) !== 'whole';
-			return {through, covered: through !== null, comparableDays: gap ? [] : coveredDays};
-		},
-	};
 }
 
 const BEFORE_EVERY_DATE = '';

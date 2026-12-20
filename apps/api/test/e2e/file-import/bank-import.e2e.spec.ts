@@ -707,7 +707,7 @@ describe('Bank imports', () => {
 		await agent.delete(`/bank-imports/${overlapping.body.id}`).set('Origin', ORIGIN).expect(404);
 	});
 
-	it("gives an imported-files account the last closing balance its statements state, which the balance trend's history follows", async () => {
+	it("gives an imported-files account the last closing balance its statements state, which the balance trend's history follows through the last day they cover", async () => {
 		const {agent} = await createOwner();
 
 		const first = await drop(agent, [ARCHIVE]).expect(201);
@@ -726,13 +726,11 @@ describe('Bank imports', () => {
 			latestBalances: [],
 		});
 		const archiveDays = await marchBalances(agent);
-		expect(archiveDays.slice(0, 4)).toEqual([
+		expect(archiveDays).toEqual([
 			['2026-03-02', '2637.50'],
 			['2026-03-03', '2637.50'],
 			['2026-03-04', '2570.56'],
-			['2026-03-05', '2570.56'],
 		]);
-		expect(archiveDays.at(-1)).toEqual(['2026-03-31', '2570.56']);
 
 		const later = await drop(agent, [CAMT_FILES[3]]).expect(201);
 
@@ -742,8 +740,7 @@ describe('Bank imports', () => {
 			balanceUpdatedAt: new Date('2026-03-05T00:00:00.000Z'),
 		});
 		const laterDays = await marchBalances(agent);
-		expect(laterDays.slice(0, 4)).toEqual([...archiveDays.slice(0, 3), ['2026-03-05', '2545.61']]);
-		expect(laterDays.at(-1)).toEqual(['2026-03-31', '2545.61']);
+		expect(laterDays).toEqual([...archiveDays, ['2026-03-05', '2545.61']]);
 
 		await removeImport(agent, later.body.id);
 
