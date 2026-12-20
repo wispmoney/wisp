@@ -1,7 +1,10 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {BankTransactionCashFlow, PeriodSpending} from '@wisp/contracts';
 
-import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
+import {
+  MISSING_MONTH_USER_AUTH_FILE,
+  VERIFIED_USER_AUTH_FILE,
+} from '../../constants/auth.constants';
 import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
 import {API_URL, expect, test} from '../../fixtures';
 import {shownPeriod} from '../../utils/insights';
@@ -142,4 +145,40 @@ test.describe('Insights over the seeded history', () => {
       await expect(panel).toHaveCount(0);
       await expect(page).toHaveURL('/insights?period=2026');
     });
+});
+
+test.describe('Insights over a seeded history with a month no account covers', () => {
+  test.use({storageState: MISSING_MONTH_USER_AUTH_FILE, timezoneId: 'Europe/Amsterdam'});
+
+  test.beforeEach(async ({page}) => {
+    await page.clock.setFixedTime(SEEDED_TRANSACTION_YEAR_NOW);
+  });
+
+  test('the month says the data doesn’t cover it, and the merchant’s months mark it blank', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 1000});
+    await page.goto('/insights?period=2026-07');
+    await expect(page.getByRole('region', {name: 'No data for July 2026'})).toContainText(
+      "Your data doesn't cover these days.",
+    );
+
+    await page.goto('/transactions');
+    await page
+      .getByTestId(/^bank-transaction-row-/)
+      .first()
+      .getByRole('button')
+      .click();
+    const july = (scope: Locator, name: RegExp) =>
+      scope.getByRole('row').filter({hasText: name}).locator('th, td');
+    const history = page.getByTestId('transaction-history');
+    await expect(july(history.getByTestId('merchant-months'), /^July 2026/)).toHaveText([
+      /^July 2026/,
+      '—',
+      '0 payments',
+    ]);
+    await page.getByTestId('merchant-link').click();
+    const overTime = page.getByRole('region', {name: 'Spending over time'});
+    await expect(july(overTime, /^Jul 2026/)).toHaveText(['Jul 2026', '—', '0']);
+  });
 });

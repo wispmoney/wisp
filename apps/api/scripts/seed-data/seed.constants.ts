@@ -38,3 +38,6 @@ export const RECURRING_ACCOUNT_PASSWORD = 'recurring';
 export const HOME_ACCOUNT_NAME = 'Alex Example';
 export const HOME_ACCOUNT_EMAIL = 'home@test.com';
 export const HOME_ACCOUNT_PASSWORD = 'home-owner';
+export const MISSING_MONTH_ACCOUNT_NAME = 'Missing Month Account';
+export const MISSING_MONTH_ACCOUNT_EMAIL = 'missing-month@test.com';
+export const MISSING_MONTH_ACCOUNT_PASSWORD = 'missing-month';

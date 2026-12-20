@@ -9,3 +9,4 @@ export const BULK_CATEGORY_USER_AUTH_FILE = `${AUTH_DIR}/bulk-category-user.json
 export const LEFT_OUT_USER_AUTH_FILE = `${AUTH_DIR}/left-out-user.json`;
 export const RECURRING_USER_AUTH_FILE = `${AUTH_DIR}/recurring-user.json`;
 export const HOME_USER_AUTH_FILE = `${AUTH_DIR}/home-user.json`;
+export const MISSING_MONTH_USER_AUTH_FILE = `${AUTH_DIR}/missing-month-user.json`;
