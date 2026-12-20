@@ -1,10 +1,5 @@
 {
   "test/auth.setup.ts": ["playwright/expect-expect", "playwright/no-conditional-in-test"],
-  "test/e2e/accounts/layout.spec.ts": [
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id"
-  ],
   "test/e2e/banking/own-transfers.spec.ts": ["wisp-playwright/test-id"],
   "test/e2e/merchants/merchants.spec.ts": [
     "max-lines",

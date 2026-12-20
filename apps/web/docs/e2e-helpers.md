@@ -10,7 +10,7 @@ How a Playwright spec under `test/e2e` is written, and the shared helpers it use
 - Each test creates its own data through the real API. `freshAccount` signs up a new account (signup, emailed code, verify) and signs the page in without the log-in screen; `unverifiedAccount` does the same for an account whose email is not confirmed yet; `bankData` adds a bank connection with its accounts and transactions. Only the sign-up and log-in specs use those screens; for an address without a signed-in page, call `createVerifiedAccount` or `createUnverifiedAccount`.
 - A part helper (`test/parts/`) takes a page or locator and returns locators and actions for one significant part of a screen, such as `transactionRow`, `filterPanel`, `addDataSheet` or `sidebar`. It never asserts. A helper only one spec uses stays in that spec.
 - Find elements by role, label or text. A test id is allowed only for a reason `TEST_ID_REASONS` in `eslint.config.js` lists, such as a chart mark or a hidden file input.
-- Mock only what a test can't make on its own account: server errors, offline, slow replies, bank-provider screens, stack-wide settings, the operator flag, an error tracker, emailed codes. Use `mockApi<Type>(page, url, body)` (`test/utils/api-mocks.ts`) with the response type from `@wisp/contracts`.
+- Mock only what a test can't make on its own account: server errors, offline, slow replies, bank-provider screens, counts too large to create, stack-wide settings, the operator flag, an error tracker, emailed codes. Use `mockApi<Type>(page, url, body)` (`test/utils/api-mocks.ts`) with the response type from `@wisp/contracts`.
 - Find toasts with `toasts(page)` (`test/utils/toasts.ts`).
 - Keep a spec under 800 lines; split a longer one along its flows.
 

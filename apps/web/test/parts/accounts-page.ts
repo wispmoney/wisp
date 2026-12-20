@@ -29,7 +29,8 @@ export function accountsPage(page: Page) {
       .filter({hasText: /\d/})
       .filter({hasNotText: BALANCE_NOTE}),
     balanceNote: (scope: Locator) => scope.getByRole('paragraph').filter({hasText: BALANCE_NOTE}),
-    balanceLine: (scope: Locator) => scope.getByRole('img', {name: /^(Total balance|Balance) at each /}),
+    balanceLine: (scope: Locator) =>
+      scope.getByRole('img', {name: /^(Total balance|Balance) at each /}),
     balanceRange: (scope: Locator) => scope.getByRole('radiogroup', {name: 'Balance range'}),
     panel,
     panelBalance: panel.locator('header').getByRole('paragraph').nth(1),
