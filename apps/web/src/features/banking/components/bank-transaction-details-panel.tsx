@@ -11,7 +11,7 @@ import {ScrollArea} from '@/components/ui/scroll-area';
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {MerchantPanel} from '@/features/merchants/components/merchant-panel';
 import {useIsOnline} from '@/hooks/use-connection';
-import {useCurrentAccount} from '@/hooks/use-current-account';
+import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
@@ -57,7 +57,7 @@ export function BankTransactionDetailsPanel({
     transactionId,
     true,
   );
-  const accountId = useCurrentAccount({skipFetch: true}).currentAccount?.id;
+  const accountId = useCurrentAccountId();
   const [draft, setDraft] = useState<CategoryDraft | null>(null);
   const [historyMerchantId, setHistoryMerchantId] = useState<string | null>(null);
   const [shown, setShown] = useState({transactionId, accountId});

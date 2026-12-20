@@ -17,7 +17,7 @@ import {Progress} from '@/components/ui/progress';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {Sheet, SheetContent, SheetDescription, SheetTitle} from '@/components/ui/sheet';
 import {Skeleton} from '@/components/ui/skeleton';
-import {useCurrentAccount} from '@/hooks/use-current-account';
+import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {NativeScrollContext} from '@/hooks/use-native-scroll';
 import {api, wasToasted} from '@/utils/api';
@@ -63,7 +63,7 @@ type Trail = {ids: string[]; doneBefore: number[]; at: number | null};
 type CategorizeOneByOneProps = {list: CategorizeList; onClose: () => void};
 
 export function CategorizeOneByOne(props: CategorizeOneByOneProps) {
-  const accountId = useCurrentAccount({skipFetch: true}).currentAccount?.id;
+  const accountId = useCurrentAccountId();
   return <OneByOneWalk key={accountId} {...props} />;
 }
 

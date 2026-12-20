@@ -1,7 +1,7 @@
 import type {BankTransactionReviewCounts} from '@wisp/contracts';
 import {useEffect, useSyncExternalStore} from 'react';
 
-import {useCurrentAccount} from '@/hooks/use-current-account';
+import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {writeStorage} from '@/utils/storage';
 
 const DISMISSED_KEY_PREFIX = 'wisp-waiting-note-dismissed:';
@@ -43,17 +43,15 @@ function writeClosedThrough(accountId: string, value: string | null) {
   listeners.forEach((listener) => listener());
 }
 
-const useAccountId = () => useCurrentAccount({skipFetch: true}).currentAccount?.id;
-
 export function useDismissWaitingNote() {
-  const accountId = useAccountId();
+  const accountId = useCurrentAccountId();
   return (waitingLast: string) => {
     if (accountId) writeClosedThrough(accountId, waitingLast);
   };
 }
 
 export function useWaitingNoteDismissed(counts: WaitingCounts | undefined) {
-  const accountId = useAccountId();
+  const accountId = useCurrentAccountId();
   const closedThrough = useSyncExternalStore(subscribe, () => readClosedThrough(accountId));
   const dismissed =
     closedThrough !== null && counts?.waitingUntil != null && counts.waitingUntil <= closedThrough;

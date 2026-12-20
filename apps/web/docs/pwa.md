@@ -20,11 +20,9 @@ Routes set their tab title with `pageHead` (`src/utils/page-title.ts`); one with
 
 `config/offline-shell.ts` emits `sw.js` at build time only and names what it caches. A new file in `public/` fails the build until it is cached (`config/app-icons.ts`, or `PAGE_SCRIPTS` in `config/offline-shell.ts`) or listed in that file's `NOT_OFFLINE`. The bank picker's country flags stay out: the browser fetches only the flags shown, and connecting a bank needs the network.
 
-`src/utils/register-offline-shell.ts` registers it only when `import.meta.env.PROD`, in a secure context. On activation the worker claims every open page. A page whose request started before activation but which opened after that claim is missed by it, so once a worker is active, a page it does not control sends it `claim` and the worker claims it. A build with `NODE_ENV=test` does not register it (`docs/env-boundaries.md`).
+`src/utils/register-offline-shell.ts` registers it only when `import.meta.env.PROD`, in a secure context. On activation the worker claims every open page. A page requested before activation but opened after that claim is missed, so once a worker is active, a page it does not control sends it `claim`. A build with `NODE_ENV=test` does not register it, and the offline specs wait for `navigator.serviceWorker.controller` (`docs/env-boundaries.md`).
 
-`src/utils/offline-storage.ts` saves query data for offline use. Home shows saved figures only once it knows the reporting currency, so that root is `kept`. A save throttled from before a logout is skipped. Only a logout or refused session (`signOut`) signs out other tabs. Raise `buster` whenever saved responses lack a field the app reads without a fallback, so an older build's data is dropped.
-
-`src/utils/saved-data.ts` alone says whether data is from this page load or within the 24-hour offline limit. An online reload refetches restored queries on first use.
+`src/utils/offline-storage.ts` saves query data for offline use. Home shows saved figures only once it knows the reporting currency, so that root is `kept`. A save throttled before a logout is skipped without clearing storage: another tab may still be signed in. Other tabs sign out on logout, a refused saved session or another person's login (`announceAccountChange`). Raise `buster` whenever saved responses lack a field the app reads without a fallback, so older builds' data is dropped. An online reload refetches restored queries on first use. Saved data's age and owner: `docs/frontend-conventions.md`, "Query caches".
 
 ## Installing
 

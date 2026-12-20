@@ -39,6 +39,8 @@ export const useTwoFactorEnabled = () =>
 export const useIsOperator = () =>
   useCurrentAccount({skipFetch: true}).currentAccount?.isOperator === true;
 
+export const useCurrentAccountId = () => useCurrentAccount({skipFetch: true}).currentAccount?.id;
+
 export const useCurrentAccount = ({skipFetch = false} = {}) => {
   // apps/web/docs/frontend-conventions.md, "Query caches": read no field that changes when a refetch merely starts.
   const {data, isPending, error, refetch, dataUpdatedAt} = useQuery<Account, HttpError>({
