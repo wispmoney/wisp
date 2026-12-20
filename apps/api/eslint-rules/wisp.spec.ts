@@ -169,3 +169,75 @@ ruleTester.run('wisp/account-bank', wisp.rules['account-bank'], {
 		{code: 'const bank = ({bankConnection: {aspspName}}) => aspspName;', errors: 1},
 	],
 });
+
+ruleTester.run('wisp/raw-sql', wisp.rules['raw-sql'], {
+	valid: [
+		'const rows = await repository.find({where: {accountId}});',
+		"const rows = await manager.createQueryBuilder(Tag, 'tag').where('tag.accountId = :accountId', {accountId}).getMany();",
+		'const request = {query: filter};',
+	],
+	invalid: [
+		{
+			code: 'const rows = await manager.query(\'SELECT "id" FROM "tags" WHERE "accountId" = $1\', [accountId]);',
+			errors: 1,
+		},
+		{code: 'const [{count}] = await this.dataSource.query<[{count: number}]>(sql, [accountId]);', errors: 1},
+		{code: 'const {affected} = await rawQuery(manager, \'DELETE FROM "tags" WHERE "id" = $1\', [id]);', errors: 1},
+	],
+});
+
+ruleTester.run('wisp/owner-join', wisp.rules['owner-join'], {
+	valid: [
+		'const rows = `SELECT t."id" FROM "bank_transactions" t WHERE ${ownedTransactionSql(\'$1\', \'t."id"\')}`;',
+		'const owners = `SELECT c."accountId" FROM "bank_connections" c GROUP BY c."accountId"`;',
+		"repository.createQueryBuilder('connection').leftJoinAndSelect('connection.accounts', 'account').where('connection.accountId = :accountId', {accountId}).getMany();",
+		"repository.createQueryBuilder('connection').where(':accountId = connection.accountId', {accountId}).getMany();",
+		"repository.createQueryBuilder(BankConnection, 'connection').where('connection.accountId = :accountId', {accountId}).getMany();",
+		"manager.createQueryBuilder(BankConnection, 'connection', queryRunner).where('connection.accountId = :accountId', {accountId}).getMany();",
+		"repository.createQueryBuilder('connection', queryRunner).where('connection.accountId = :accountId', {accountId}).getMany();",
+		'const tags = `FROM "bank_connections" c JOIN "tags" tc ON tc."accountId" = $1`;',
+	],
+	invalid: [
+		{
+			code: 'const rows = `SELECT a."id" FROM "bank_accounts" a JOIN "bank_connections" c ON c."id" = a."bankConnectionId" WHERE c."accountId" = $1`;',
+			errors: 1,
+		},
+		{code: 'const owned = `WHERE connection."accountId" = ${placeholder} AND account."isActive"`;', errors: 1},
+		{code: 'const owned = \'"connection"."accountId" = ANY($1::uuid[])\';', errors: 1},
+		{code: 'const owned = `connection."accountId" IN (${owners})`;', errors: 1},
+		{code: "query.where('connection.accountId = :accountId', {accountId});", errors: 1},
+		{
+			code: "repository.createQueryBuilder('transaction').innerJoin('transaction.bankAccount', 'bankAccount').innerJoin('bankAccount.bankConnection', 'connection').where('connection.accountId = :accountId', {accountId});",
+			errors: 1,
+		},
+		{
+			code: "repository.createQueryBuilder('run').innerJoin('run.bankConnection', 'bankConnection').andWhere('bankConnection.accountId = :accountId', {accountId});",
+			errors: 1,
+		},
+		{
+			code: "repository.createQueryBuilder('transaction').where('connection.\"accountId\" = :accountId', {accountId});",
+			errors: 1,
+		},
+		{code: 'const owned = `WHERE "bank_connections"."accountId" = $1`;', errors: 1},
+		{
+			code: 'const sameOwner = `JOIN "bank_connections" connection ON connection."accountId" = hide."accountId"`;',
+			errors: 1,
+		},
+		{code: 'const owner = `FROM "bank_connections" c JOIN "accounts" o ON o."id" = c."accountId"`;', errors: 1},
+		{code: 'const owned = `WHERE $1 = connection."accountId"`;', errors: 1},
+		{code: 'const owned = `FROM bank_connections bc WHERE bc."accountId" = $1`;', errors: 1},
+		{
+			code: 'const owned = `JOIN "bank_connections" AS conn ON conn."id" = a."bankConnectionId" WHERE conn."accountId" = ANY($1::uuid[])`;',
+			errors: 1,
+		},
+		{
+			code: 'const owned = `FROM "bank_connections" owner_row ${joins} WHERE owner_row."accountId" = ${ownerId}`;',
+			errors: 1,
+		},
+		{code: 'const owned = `WHERE owned_connection."accountId" = ${ownerIdPlaceholder}`;', errors: 1},
+		{
+			code: 'const owned = `"bankConnectionId" IN (SELECT "id" FROM "bank_connections" WHERE "accountId" = $2 AND "provider" = $3)`;',
+			errors: 1,
+		},
+	],
+});
