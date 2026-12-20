@@ -49,7 +49,12 @@ test('the total balance line spans the picked range on a fitted scale, and point
   await bankData({
     bankName: BANK,
     accounts: [
-      {name: 'Example Checking', balance: '12110.00', transactions: monthStarts(21, '10.00')},
+      {
+        name: 'Example Checking',
+        balance: '12110.00',
+        transactionsFetchedThrough: iso(new Date()),
+        transactions: monthStarts(21, '10.00'),
+      },
     ],
   });
   const replies = trendReplies(page);
@@ -66,6 +71,7 @@ test('the total balance line spans the picked range on a fitted scale, and point
 
   await expect(range.getByRole('radio', {name: '1 year'})).toBeChecked();
   await expect(rows).toHaveCount(13);
+  await expect.poll(() => replies.length).toBeGreaterThan(0);
   expect(latest().interval).toBe('month');
   const {periods} = latest().trend;
   await expect(note).toHaveText(`+€110 since ${shortLabel(periods[0].end, now)}`);
@@ -97,7 +103,7 @@ test('the total balance line spans the picked range on a fitted scale, and point
   await range.getByRole('radio', {name: 'All time'}).click();
   await expect(page).toHaveURL(/\/accounts\?range=all$/);
   await expect(rows).toHaveCount(22);
-  expect(latest().interval).toBe('month');
+  await expect.poll(() => latest().interval).toBe('month');
   await expect(note).toHaveText(`+€200 since ${shortLabel(latest().trend.periods[0].end, now)}`);
 
   await range.getByRole('radio', {name: '1 year'}).click();
@@ -119,6 +125,7 @@ test.describe('in a fixed time zone', () => {
         {
           name: 'Example Checking',
           balance: '5200.00',
+          transactionsFetchedThrough: '2026-12-13',
           transactions: [
             {amount: '5000.00', bookingDate: '2026-01-15'},
             {amount: '200.00', bookingDate: '2026-12-01'},
@@ -133,6 +140,7 @@ test.describe('in a fixed time zone', () => {
           {
             name: 'Example Savings',
             balance: '10000.00',
+            transactionsFetchedThrough: '2026-12-13',
             transactions: [{amount: opening, bookingDate: '2026-09-15'}],
           },
         ],
@@ -171,6 +179,7 @@ test.describe('in a fixed time zone', () => {
         {
           name: 'Example Pocket',
           balance: '100.00',
+          transactionsFetchedThrough: '2026-12-13',
           transactions: [{amount: '50.00', bookingDate: '2026-12-13'}],
         },
       ],
@@ -193,6 +202,7 @@ test.describe('in a fixed time zone', () => {
           name: 'Example Pound Account',
           currency: 'GBP',
           balance: '2550.00',
+          transactionsFetchedThrough: iso(new Date()),
           transactions: monthStarts(12, '50.00'),
         },
       ],
@@ -253,6 +263,17 @@ test.describe('on a touch phone', () => {
   }) => {
     const now = new Date();
     const coveredDay = iso(subDays(now, 70));
+    await bankData({
+      bankName: BANK,
+      accounts: [
+        {
+          name: 'Example Checking',
+          balance: '100.00',
+          transactionsFetchedThrough: iso(now),
+          transactions: [{amount: '100.00', bookingDate: iso(subMonths(now, 12))}],
+        },
+      ],
+    });
     const {bankAccounts} = await bankData({
       statementFiles: true,
       accounts: [

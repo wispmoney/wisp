@@ -643,7 +643,14 @@ for (const width of [375, 1280]) {
     await page.setViewportSize({width, height: 900});
     await bankData({
       bankName: 'Example Bank',
-      accounts: [{name: 'Example Checking', balance: '13517.00', transactions: monthStarts(40)}],
+      accounts: [
+        {
+          name: 'Example Checking',
+          balance: '13517.00',
+          transactionsFetchedThrough: format(new Date(), 'yyyy-MM-dd'),
+          transactions: monthStarts(40),
+        },
+      ],
     });
     await page.goto('/accounts');
     const {total, balanceRange} = accountsPage(page);
@@ -661,7 +668,14 @@ for (const width of [375, 1280]) {
     await removeAllBanks(page);
     await bankData({
       bankName: 'Example Bank',
-      accounts: [{name: 'Example Checking', balance: '518.00', transactions: monthStarts(13)}],
+      accounts: [
+        {
+          name: 'Example Checking',
+          balance: '518.00',
+          transactionsFetchedThrough: format(new Date(), 'yyyy-MM-dd'),
+          transactions: monthStarts(13),
+        },
+      ],
     });
     await page.reload();
     const now = new Date();

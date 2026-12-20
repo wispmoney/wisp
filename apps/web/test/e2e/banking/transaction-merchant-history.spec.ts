@@ -50,7 +50,9 @@ test('a merchant’s history that fails to load says so once in History, keeps t
   page,
   bankData,
 }) => {
-  await bankData({accounts: [{transactions: studioPayments()}]});
+  await bankData({
+    accounts: [{transactionsFetchedThrough: '2026-11-10', transactions: studioPayments()}],
+  });
   let failing = true;
   let monthsFailed = 0;
   page.on('request', (request) => {
@@ -75,7 +77,9 @@ test('a merchant’s months that fail to load say so once under its totals, and 
   page,
   bankData,
 }) => {
-  await bankData({accounts: [{transactions: studioPayments()}]});
+  await bankData({
+    accounts: [{transactionsFetchedThrough: '2026-11-10', transactions: studioPayments()}],
+  });
   let failing = true;
   await rateLimited(page, MONTHS, {body: TOO_MANY_REQUESTS, when: () => failing});
   const {history, months, merchant, paymentsAround} = await openStudioPayment(page);
@@ -127,7 +131,12 @@ test('past midnight into a new month, a merchant’s months in History wait for 
   bankData,
 }) => {
   await bankData({
-    accounts: [{transactions: [...studioPayments(), studioPayment('2026-12-01', '-45.00')]}],
+    accounts: [
+      {
+        transactionsFetchedThrough: '2026-12-01',
+        transactions: [...studioPayments(), studioPayment('2026-12-01', '-45.00')],
+      },
+    ],
   });
   await page.clock.install({time: new Date('2026-11-30T23:59:30+01:00')});
   await page.setViewportSize({width: 1440, height: 900});

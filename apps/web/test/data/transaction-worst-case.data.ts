@@ -117,8 +117,13 @@ export function worstCaseBank({
   Record<'current' | 'savings' | 'closed', TestBankTransactionInput[]>
 > = {}): TestBankDataRequest {
   const accounts: TestBankAccountInput[] = [
-    {alias: WORST_ALIAS, transactions: current},
-    {name: SAVINGS_NAME, iban: SAVINGS_IBAN, transactions: savings},
+    {alias: WORST_ALIAS, transactionsFetchedThrough: '2026-11-10', transactions: current},
+    {
+      name: SAVINGS_NAME,
+      iban: SAVINGS_IBAN,
+      transactionsFetchedThrough: '2026-11-10',
+      transactions: savings,
+    },
     {name: CLOSED_NAME, isActive: false, transactions: closed},
   ];
   return {bankName: WORST_BANK, accounts};

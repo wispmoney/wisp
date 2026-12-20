@@ -1,7 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 import type {TestBankTransactionInput} from '@wisp/contracts';
 
-import {expect, test, transactionDetails} from '../../fixtures';
+import {test as base, expect, transactionDetails} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
@@ -28,16 +28,20 @@ const SERIES = [
   payment('2026-06-29', '-9.99'),
 ];
 
+const test = base.extend<{fetchedThrough: string}>({
+  fetchedThrough: ['2026-11-01', {option: true}],
+});
+
 let ids: {october: string; september: string; august: string; july: string};
 
-test.beforeEach(async ({bankData}) => {
+test.beforeEach(async ({bankData, fetchedThrough}) => {
   const {bankAccounts} = await bankData({
     bankName: 'Example Bank',
     bankCountry: 'NL',
     accounts: [
       {
         name: 'Everyday',
-        transactionsFetchedThrough: '2026-11-01',
+        transactionsFetchedThrough: fetchedThrough,
         transactions: [...SERIES, payment('2026-08-15', '-54.00')],
       },
     ],
@@ -174,14 +178,18 @@ for (const width of [320, 390, 1440]) {
       await expect(details.merchant).toBeVisible();
     });
 
-    test('shows an ended series with its last payments', async ({page}) => {
-      await page.clock.install({time: new Date('2027-03-15T12:00:00+01:00')});
-      await page.goto(`/transactions?transactionId=${ids.october}`);
-      await expect(transactionDetails(page).series).toHaveText('Recurring paymentMonthlyEnded');
-      const rows = paymentRows(page);
-      await expect(rows).toHaveCount(3);
-      await expect(rows.first()).toContainText('This payment');
-      await expect(rows.nth(1)).toContainText('29 Sep 2026');
+    test.describe('once the bank has fetched months past the last payment', () => {
+      test.use({fetchedThrough: '2027-03-15'});
+
+      test('shows an ended series with its last payments', async ({page}) => {
+        await page.clock.install({time: new Date('2027-03-15T12:00:00+01:00')});
+        await page.goto(`/transactions?transactionId=${ids.october}`);
+        await expect(transactionDetails(page).series).toHaveText('Recurring paymentMonthlyEnded');
+        const rows = paymentRows(page);
+        await expect(rows).toHaveCount(3);
+        await expect(rows.first()).toContainText('This payment');
+        await expect(rows.nth(1)).toContainText('29 Sep 2026');
+      });
     });
 
     test('retries unavailable recurring context while preserving payment details', async ({
