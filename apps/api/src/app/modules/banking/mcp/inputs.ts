@@ -4,11 +4,7 @@ import {
 	SORT_ORDERS,
 	bankTransactionFilterSchema,
 } from '@wisp/contracts';
-import validator from 'validator';
 import {z} from 'zod';
-
-export const searchText = (max: number) =>
-	z.string().refine((value) => validator.isLength(value, {max}), `Search must contain at most ${max} characters.`);
 
 export const filtersSchema = bankTransactionFilterSchema
 	.pick({

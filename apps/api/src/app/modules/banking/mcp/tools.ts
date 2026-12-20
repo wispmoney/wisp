@@ -36,6 +36,7 @@ import {
 	type ScopedBankTransactionSummary,
 	type ScopedMerchantGroupPeriods,
 	type ScopedMerchantRanking,
+	searchText,
 } from '@wisp/contracts';
 import {z} from 'zod';
 
@@ -45,7 +46,7 @@ import {dateInTimeZone} from '@core/time/app-time-zone';
 import {safeErrorStack} from '../bank-sync-failure';
 import {BANK_DATA_NOTICE, wrapBankData} from './bank-data';
 import {ToolReadError} from './errors';
-import {filtersSchema, searchText, sortSchema} from './inputs';
+import {filtersSchema, sortSchema} from './inputs';
 
 type TransactionFilters = z.infer<typeof filtersSchema>;
 type TransactionSort = z.infer<typeof sortSchema>;

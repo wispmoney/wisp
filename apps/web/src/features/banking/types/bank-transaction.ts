@@ -6,18 +6,18 @@ import {
   BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
   BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES,
   BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES,
-  BANK_TRANSACTION_INTERNAL_CASH_FLOWS,
+  BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS,
   BANK_TRANSACTION_SEARCH_MAX_LENGTH,
   type BankTransaction,
   type BankTransactionCategory,
   type BankTransactionCategoryFilterValue,
   type BankTransactionFinancialEventFilterValue,
   type BankTransactionFinancialEventType,
-  type BankTransactionInternalCashFlow,
+  type BankTransactionInternalMovementKind,
   type BankTransactionSortField,
   MERCHANT_GROUP_ID_PATTERN,
-  RECURRING_SERIES_KEY_PATTERN,
   SORT_ORDERS,
+  bankTransactionFilterSchema,
 } from '@wisp/contracts';
 import {z} from 'zod';
 
@@ -68,8 +68,10 @@ export const BANK_TRANSACTION_CATEGORY_LABELS: Record<BankTransactionCategory, s
 
 export const BANK_TRANSACTION_UNCATEGORIZED_LABEL = 'Uncategorized';
 
-export const isInternalMovementKind = (value: string): value is BankTransactionInternalCashFlow =>
-  (BANK_TRANSACTION_INTERNAL_CASH_FLOWS as readonly string[]).includes(value);
+export const isInternalMovementKind = (
+  value: string,
+): value is BankTransactionInternalMovementKind =>
+  (BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS as readonly string[]).includes(value);
 // https://tc39.es/ecma262/#sec-date-time-string-format: `new Date('yyyy-MM-dd')` reads a bare date as UTC midnight.
 const toDate = (value: unknown) => {
   if (typeof value !== 'string') return value;
@@ -77,7 +79,8 @@ const toDate = (value: unknown) => {
   return new Date(value);
 };
 
-export const recurringSeriesKeySchema = z.string().regex(new RegExp(RECURRING_SERIES_KEY_PATTERN));
+export const recurringSeriesKeySchema =
+  bankTransactionFilterSchema.shape.recurringSeriesKey.unwrap();
 
 export function isBankTransactionCategoryFilterValue(
   value: string,
@@ -121,7 +124,7 @@ export const bankTransactionSearchParamsSchema = z
       .transform((values) => {
         const allInternal =
           values.includes('INTERNAL') ||
-          BANK_TRANSACTION_INTERNAL_CASH_FLOWS.every((kind) => values.includes(kind));
+          BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS.every((kind) => values.includes(kind));
         return BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES.filter((value) => {
           if (value === 'INTERNAL') return allInternal;
           if (isInternalMovementKind(value)) return !allInternal && values.includes(value);

@@ -218,22 +218,23 @@ export type BankTransactionsResponse = {
 export const BANK_TRANSACTION_AMOUNT_FILTER_PATTERN = '^\\d{1,12}(\\.\\d{1,2})?$';
 
 /** The kinds of internal movement: a filter of `INTERNAL` lists the rows of each. */
-export const BANK_TRANSACTION_INTERNAL_CASH_FLOWS = [
+export const BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS = [
 	'CURRENCY_EXCHANGE',
 	BANK_TRANSACTION_OWN_TRANSFER_FILTER,
 ] as const satisfies readonly BankTransactionCashFlowFilterValue[];
-export type BankTransactionInternalCashFlow = (typeof BANK_TRANSACTION_INTERNAL_CASH_FLOWS)[number];
+export type BankTransactionInternalMovementKind = (typeof BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS)[number];
 
 const DATE_SORT_FIELD_OLDER_CLIENTS_SEND = 'bookingDate';
 const VARIATION_SELECTORS = /[\uFE0E\uFE0F]/g;
 
-const text = (max: number) =>
-	z
-		.string()
-		.refine(
-			(value) => [...value.replace(VARIATION_SELECTORS, '')].length <= max,
-			`Too big: expected string to have <=${max} characters`,
-		);
+const characterCount = (value: string) => [...value.replace(VARIATION_SELECTORS, '')].length;
+
+/** Text of at most `max` characters, named `name` in the refusal; a character written with two UTF-16 units, or with a variation selector, counts once. */
+export const limitedText = (name: string, max: number) =>
+	z.string().refine((value) => characterCount(value) <= max, `${name} must contain at most ${max} characters.`);
+
+/** Search text of at most `max` characters, counted as {@link limitedText} counts them. */
+export const searchText = (max: number) => limitedText('Search', max);
 const FIRST_CALENDAR_DATE = '0100-01-01';
 const calendarDate = z.iso.date().refine((date) => date >= FIRST_CALENDAR_DATE, 'Invalid ISO date');
 const dateRange = z.object({from: calendarDate.optional(), to: calendarDate.optional()});
@@ -246,7 +247,7 @@ export const bankTransactionFilterSchema = z.object({
 	/** Older clients' name for `date`. */
 	bookingDate: dateRange.optional(),
 	bankAccountIds: z.array(z.uuidv4()).optional(),
-	search: text(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
+	search: searchText(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
 	categories: z.array(z.enum(BANK_TRANSACTION_CATEGORY_FILTER_VALUES)).optional(),
 	categorySources: z.array(z.enum(BANK_TRANSACTION_CATEGORIZATION_SOURCES)).optional(),
 	/** Older links' name for the activity part of `cashFlows`. */
@@ -271,7 +272,7 @@ export const bankTransactionFilterSchema = z.object({
 	/** Only the rows of one merchant group (see `MERCHANT_GROUP_ID_PATTERN`). */
 	merchantGroup: z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN)).optional(),
 	/** Only the rows of one income source, by its breakdown part's `key`. */
-	incomeSource: text(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
+	incomeSource: limitedText('Income source', BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
 	/** Only the rows review counts count as `uncategorized`. */
 	uncategorized: z.literal(true).optional(),
 	/** Older links' name for `uncategorized`. */

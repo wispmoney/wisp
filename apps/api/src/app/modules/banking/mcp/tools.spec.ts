@@ -294,7 +294,7 @@ describe('MCP tool registration', () => {
 		[
 			'search_transactions',
 			{filters: {search: '€'.repeat(1001)}},
-			'Too big: expected string to have <=1000 characters at filters.search',
+			'Search must contain at most 1000 characters. at filters.search',
 		],
 	])('refuses a %s search longer than its limit before reading, naming the limit: %j', async (name, args, rule) => {
 		const result = await call(name, args);

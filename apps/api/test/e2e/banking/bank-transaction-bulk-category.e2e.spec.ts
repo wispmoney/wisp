@@ -333,6 +333,19 @@ describe('Bulk category', () => {
 	});
 
 	it.each([
+		[
+			'a top-level field',
+			{search: 'Example Cafe', date: {from: '2026-09-08'}, categories: null, uncategorized: null},
+		],
+		['a date bound', {search: 'Example Cafe', date: {from: '2026-09-08', to: null}}],
+		['an amount bound', {search: 'Example Cafe', date: {from: '2026-09-08'}, amount: {min: null}}],
+	])('reads a null in %s of the filter as absent', async (_, filter) => {
+		const {agent} = await seed();
+		const preview = await agent.post(PREVIEW_PATH).send({filter, category: 'SHOPPING'}).expect(200);
+		expect(preview.body).toMatchObject({selected: 3, total: 1});
+	});
+
+	it.each([
 		['an empty selection', {transactionIds: [], category: 'EATING_OUT', scope: 'ALL'}, /transactionIds/],
 		[
 			'ids that are not ids',

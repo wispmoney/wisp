@@ -1,7 +1,7 @@
 import {
-  BANK_TRANSACTION_INTERNAL_CASH_FLOWS,
+  BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS,
   type BankTransactionCashFlowFilterValue,
-  type BankTransactionInternalCashFlow,
+  type BankTransactionInternalMovementKind,
 } from '@wisp/contracts';
 
 import {
@@ -14,8 +14,8 @@ import {useBankTransactionArrayFilter} from './use-bank-transaction-array-filter
 export function useBankTransactionCashFlowFilter(filters: BankTransactionFilterParams) {
   const {selectedValues, setSelectedValues} = useBankTransactionArrayFilter(filters, 'cashFlows');
   const internalKinds = selectedValues.includes('INTERNAL')
-    ? [...BANK_TRANSACTION_INTERNAL_CASH_FLOWS]
-    : BANK_TRANSACTION_INTERNAL_CASH_FLOWS.filter((kind) => selectedValues.includes(kind));
+    ? [...BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS]
+    : BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS.filter((kind) => selectedValues.includes(kind));
   const getSelection = (value: BankTransactionCashFlowFilterValue): boolean | 'mixed' => {
     if (value === 'INTERNAL') {
       if (internalKinds.length === 2) return true;
@@ -26,11 +26,11 @@ export function useBankTransactionCashFlowFilter(filters: BankTransactionFilterP
     return selectedValues.includes(value);
   };
   const nextInternalKinds = (
-    value: 'INTERNAL' | BankTransactionInternalCashFlow,
-  ): BankTransactionInternalCashFlow[] => {
+    value: 'INTERNAL' | BankTransactionInternalMovementKind,
+  ): BankTransactionInternalMovementKind[] => {
     if (value === 'INTERNAL') {
       if (internalKinds.length === 2) return [];
-      return [...BANK_TRANSACTION_INTERNAL_CASH_FLOWS];
+      return [...BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS];
     }
     if (internalKinds.includes(value)) return internalKinds.filter((kind) => kind !== value);
     return [...internalKinds, value];
