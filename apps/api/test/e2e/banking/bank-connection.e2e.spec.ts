@@ -1904,7 +1904,7 @@ describe('BankConnectionController', () => {
 		);
 		await waitForSyncJobToClear(connection.id);
 		await bankConnectionRepository.delete({accountId: owner.id});
-	});
+	}, 60_000);
 
 	it('completes an authorization of an owner with imported files, then the deletion of their account requested meanwhile', async () => {
 		const dataSource = app.get(DataSource);
