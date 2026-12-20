@@ -1,5 +1,10 @@
 import type {Page} from '@playwright/test';
-import type {BankImportDoubtfulRow, ResolveBankImportDoubtfulRowRequest} from '@wisp/contracts';
+import type {
+  BankImportDoubtfulRow,
+  ResolveBankImportDoubtfulRowRequest,
+  TestBankDataRequest,
+  TestBankDataResponse,
+} from '@wisp/contracts';
 import {addDays, format} from 'date-fns';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
@@ -65,64 +70,106 @@ async function openReview(page: Page, count: number) {
   };
 }
 
+async function importOverSyncedRows(
+  page: Page,
+  bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+) {
+  const [{transactionIds}] = (
+    await bankData({
+      bankName: 'Example Bank',
+      accounts: [
+        {
+          name: 'Example Holder',
+          iban: EXAMPLE_IBAN,
+          cashAccountType: 'CACC',
+          transactions: [
+            {
+              amount: '-23.40',
+              bookingDate: '2026-10-01',
+              description: 'Example Grocer',
+              entryReference: 'BANK-1',
+            },
+            {
+              amount: '-23.40',
+              bookingDate: '2026-10-03',
+              description: 'Example Grocer Outlet',
+              entryReference: 'BANK-2',
+            },
+            {
+              amount: '12.00',
+              bookingDate: '2026-10-02',
+              description: 'Example Refund',
+              entryReference: 'BANK-3',
+            },
+          ],
+        },
+      ],
+    })
+  ).bankAccounts;
+  await importStatements(page.request, [
+    statementFile(
+      'statement.xml',
+      camt053({
+        entries: [
+          {amount: '-23.40', day: '2026-10-01', info: 'Example Grocer', reference: 'FILE-1'},
+          {amount: '12.00', day: '2026-10-02', info: 'Example Refund', reference: 'FILE-2'},
+        ],
+      }),
+    ),
+  ]);
+  await storeTheme(page, 'light');
+  await page.goto('/settings/data');
+  await expectTheme(page, 'light');
+  return transactionIds;
+}
+
+async function laterImportOverRemovedRows(page: Page) {
+  await importStatements(page.request, [
+    otherAccountStatement('earlier.xml', [
+      {amount: '-23.40', day: '2026-10-01', info: 'Example Grocer', reference: 'EARLIER-1'},
+      {amount: '-3.10', day: '2026-10-03', info: 'Example Bakery', reference: 'EARLIER-3'},
+      {amount: '-18.00', day: '2026-10-04', info: 'Example Florist', reference: 'EARLIER-4'},
+    ]),
+  ]);
+  const refundImport = await importStatements(page.request, [
+    otherAccountStatement('refund.xml', [
+      {amount: '12.00', day: '2026-10-02', info: 'Example Refund', reference: 'EARLIER-2'},
+    ]),
+  ]);
+  const later = await importStatements(page.request, [
+    otherAccountStatement('later.xml', [
+      {amount: '-23.40', day: '2026-10-01', info: 'Example Grocer', reference: 'LATER-1'},
+      {amount: '12.00', day: '2026-10-02', info: 'Example Refund', reference: 'LATER-2'},
+      {amount: '-3.10', day: '2026-10-03', info: 'Example Bakery', reference: 'LATER-3'},
+      {amount: '-18.00', day: '2026-10-04', info: 'Example Florist', reference: 'LATER-4'},
+    ]),
+  ]);
+  expect(
+    (
+      await page.request.delete(`${API_URL}/bank-imports/${refundImport.id}`, {
+        headers: APP_ORIGIN_HEADERS,
+      })
+    ).status(),
+  ).toBe(204);
+  const questions = (await (
+    await page.request.get(`${API_URL}/bank-imports/${later.id}/doubtful-rows`)
+  ).json()) as BankImportDoubtfulRow[];
+  const [grocerRow, refundRow] = questions;
+  return {grocerRow, refundRow};
+}
+
 test.describe('possible duplicates and balances', () => {
   test.use({timezoneId: 'Europe/Amsterdam'});
 
-  test('reviews doubtful rows in place, changes a choice, saves every answer and returns to the summary', async ({
+  test('reviews doubtful rows in place, each with the transactions it may match and none chosen yet', async ({
     page,
     bankData,
   }) => {
-    const [{transactionIds}] = (
-      await bankData({
-        bankName: 'Example Bank',
-        accounts: [
-          {
-            name: 'Example Holder',
-            iban: EXAMPLE_IBAN,
-            cashAccountType: 'CACC',
-            transactions: [
-              {
-                amount: '-23.40',
-                bookingDate: '2026-10-01',
-                description: 'Example Grocer',
-                entryReference: 'BANK-1',
-              },
-              {
-                amount: '-23.40',
-                bookingDate: '2026-10-03',
-                description: 'Example Grocer Outlet',
-                entryReference: 'BANK-2',
-              },
-              {
-                amount: '12.00',
-                bookingDate: '2026-10-02',
-                description: 'Example Refund',
-                entryReference: 'BANK-3',
-              },
-            ],
-          },
-        ],
-      })
-    ).bankAccounts;
-    await importStatements(page.request, [
-      statementFile(
-        'statement.xml',
-        camt053({
-          entries: [
-            {amount: '-23.40', day: '2026-10-01', info: 'Example Grocer', reference: 'FILE-1'},
-            {amount: '12.00', day: '2026-10-02', info: 'Example Refund', reference: 'FILE-2'},
-          ],
-        }),
-      ),
-    ]);
-    const resolves = watchResolves(page);
-    await storeTheme(page, 'light');
-    await page.goto('/settings/data');
-    await expectTheme(page, 'light');
+    await importOverSyncedRows(page, bankData);
     const {dialog, blocks} = await openReview(page, 2);
 
     await expect(blocks).toHaveCount(2);
-    const [first, second] = [blocks.nth(0), blocks.nth(1)];
+    const first = blocks.nth(0);
     await animationsSettled(dialog);
     await expectOnCard(dialog);
     await expect(dialog.getByText(SYNCED_LINE)).toBeVisible();
@@ -136,8 +183,29 @@ test.describe('possible duplicates and balances', () => {
     await expect(firstChoices).toHaveCount(3);
     for (const choice of await firstChoices.all()) await expect(choice).not.toBeChecked();
     await expect(firstChoices.nth(2)).toHaveAccessibleName("No, it's a new transaction");
+    await expect(dialog.getByRole('button', {name: /^Save/})).toBeDisabled();
+
+    const amounts = first.locator('.numeric');
+    await expect(amounts).toHaveCount(3);
+    const rights = await Promise.all(
+      (await amounts.all()).map(async (amount) => {
+        const box = await boxOf(amount);
+        return Math.round(box.x + box.width);
+      }),
+    );
+    expect(new Set(rights).size).toBe(1);
+  });
+
+  test('changes a choice, saves every answer and returns to the summary', async ({
+    page,
+    bankData,
+  }) => {
+    const transactionIds = await importOverSyncedRows(page, bankData);
+    const resolves = watchResolves(page);
+    const {dialog, blocks} = await openReview(page, 2);
+    const [first, second] = [blocks.nth(0), blocks.nth(1)];
+    const firstChoices = first.getByRole('radio');
     const save = dialog.getByRole('button', {name: /^Save/});
-    await expect(save).toBeDisabled();
 
     await first.getByText("It's a new transaction").click();
     await expect(firstChoices.nth(2)).toBeChecked();
@@ -152,16 +220,6 @@ test.describe('possible duplicates and balances', () => {
     await second.getByText("It's a new transaction").click();
     await expect(save).toHaveText('Save 2 answers');
     expect(resolves).toEqual([]);
-
-    const amounts = first.locator('.numeric');
-    await expect(amounts).toHaveCount(3);
-    const rights = await Promise.all(
-      (await amounts.all()).map(async (amount) => {
-        const box = await boxOf(amount);
-        return Math.round(box.x + box.width);
-      }),
-    );
-    expect(new Set(rights).size).toBe(1);
 
     const releaseList = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'GET'});
     try {
@@ -181,48 +239,12 @@ test.describe('possible duplicates and balances', () => {
     ]);
   });
 
-  test('keeps a doubtful row whose answer failed open with its choice, and saves only the rows with one', async ({
+  test('a save that is rate limited keeps the unsaved answers chosen, including a row nothing matches any more', async ({
     page,
     freshAccount: _account,
   }) => {
-    await importStatements(page.request, [
-      otherAccountStatement('earlier.xml', [
-        {amount: '-23.40', day: '2026-10-01', info: 'Example Grocer', reference: 'EARLIER-1'},
-        {amount: '-3.10', day: '2026-10-03', info: 'Example Bakery', reference: 'EARLIER-3'},
-        {amount: '-18.00', day: '2026-10-04', info: 'Example Florist', reference: 'EARLIER-4'},
-      ]),
-    ]);
-    const refundImport = await importStatements(page.request, [
-      otherAccountStatement('refund.xml', [
-        {amount: '12.00', day: '2026-10-02', info: 'Example Refund', reference: 'EARLIER-2'},
-      ]),
-    ]);
-    const later = await importStatements(page.request, [
-      otherAccountStatement('later.xml', [
-        {amount: '-23.40', day: '2026-10-01', info: 'Example Grocer', reference: 'LATER-1'},
-        {amount: '12.00', day: '2026-10-02', info: 'Example Refund', reference: 'LATER-2'},
-        {amount: '-3.10', day: '2026-10-03', info: 'Example Bakery', reference: 'LATER-3'},
-        {amount: '-18.00', day: '2026-10-04', info: 'Example Florist', reference: 'LATER-4'},
-      ]),
-    ]);
-    expect(
-      (
-        await page.request.delete(`${API_URL}/bank-imports/${refundImport.id}`, {
-          headers: APP_ORIGIN_HEADERS,
-        })
-      ).status(),
-    ).toBe(204);
-    const questions = (await (
-      await page.request.get(`${API_URL}/bank-imports/${later.id}/doubtful-rows`)
-    ).json()) as BankImportDoubtfulRow[];
-    const [grocerRow, refundRow] = questions;
-    const resolves = watchResolves(page);
-    const refundResolve = `${API_URL}/bank-imports/*/doubtful-rows/${refundRow.id}/resolve`;
-    await errorReply(page, refundResolve, {
-      times: 1,
-      body: {statusCode: 500, message: 'Synthetic failure'},
-    });
-    await rateLimited(page, refundResolve, {
+    const {refundRow} = await laterImportOverRemovedRows(page);
+    await rateLimited(page, `${API_URL}/bank-imports/*/doubtful-rows/${refundRow.id}/resolve`, {
       times: 1,
       body: {statusCode: 429, message: 'Synthetic failure'},
     });
@@ -230,7 +252,7 @@ test.describe('possible duplicates and balances', () => {
     await page.goto('/settings/data');
     await expectTheme(page, 'dark');
     const {dialog, blocks} = await openReview(page, 4);
-    const [grocer, refund, bakery, florist] = [0, 1, 2, 3].map((index) => blocks.nth(index));
+    const [grocer, refund, bakery] = [0, 1, 2].map((index) => blocks.nth(index));
     await expect(blocks).toHaveCount(4);
     await animationsSettled(dialog);
     await expectOnCard(dialog);
@@ -252,8 +274,30 @@ test.describe('possible duplicates and balances', () => {
     await expect(dialog.getByRole('button', {name: 'Save 2 answers'})).toBeEnabled();
     await expect(refund.getByRole('alert')).toHaveCount(0);
     await expect(bakery.getByRole('radio', {name: "It's a new transaction"})).toBeChecked();
+  });
 
-    await dialog.getByRole('button', {name: 'Save 2 answers'}).click();
+  test('keeps a doubtful row whose answer failed open with its choice, saves only the rows with one, and saves it on the next try', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const {grocerRow, refundRow} = await laterImportOverRemovedRows(page);
+    const resolves = watchResolves(page);
+    await errorReply(page, `${API_URL}/bank-imports/*/doubtful-rows/${refundRow.id}/resolve`, {
+      times: 1,
+      body: {statusCode: 500, message: 'Synthetic failure'},
+    });
+    await page.goto('/settings/data');
+    const {dialog, blocks} = await openReview(page, 4);
+    const [grocer, refund, bakery, florist] = [0, 1, 2, 3].map((index) => blocks.nth(index));
+
+    await grocer.getByText('Example Grocer', {exact: true}).last().click();
+    await refund.getByText("It's a new transaction").click();
+    await bakery.getByText("It's a new transaction").click();
+    await dialog.getByRole('button', {name: 'Save 3 answers'}).click();
+
+    await expect(grocer.getByRole('status')).toHaveText(
+      'Marked as the same as Example Grocer on 1 Oct',
+    );
     await expect(bakery.getByRole('status')).toHaveText('Kept as new');
     await expect(refund.getByRole('alert')).toHaveText(
       "Couldn't save this answer. Save to try again.",

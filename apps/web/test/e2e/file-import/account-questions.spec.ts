@@ -174,57 +174,67 @@ test.describe('which account a statement is', () => {
     }
   });
 
-  test('a new account answers the question too, Cancel goes back to choosing files, and a file no question can settle is refused', async ({
-    page,
-    bankData,
-  }) => {
-    await bankData({
-      bankName: 'Rabobank',
-      bankCountry: 'NL',
-      accounts: [
-        holder({iban: EXAMPLE_IBAN}),
-        {name: 'Everyday', iban: EXAMPLE_IBAN, cashAccountType: 'CACC'},
-      ],
-    });
-    const sent = await watchImportPosts(page);
-    await page.goto('/accounts');
-    const files = statementImport(page);
-    await files.open();
-    await files.fileInput.setInputFiles([CARD_EXPORT]);
-    await expect(
-      files.sheet.getByText('You have more than one account this could be.'),
-    ).toBeVisible();
-    await files.sheet.getByRole('button', {name: 'Cancel'}).click();
-    await expect(files.sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
-
-    await files.fileInput.setInputFiles([CARD_EXPORT]);
-    const question = files.sheet.getByRole('group', {name: 'Rabobank · EUR'});
-    const tiles = question.getByTestId('bank-import-account-tile');
-    await expect(tiles).toHaveCount(3);
-    await expect(tiles.last().locator('svg.lucide-plus')).toBeVisible();
-    const [accountTile, newTile] = await Promise.all([boxOf(tiles.first()), boxOf(tiles.last())]);
-    expect(newTile.x).toBe(accountTile.x);
-    expect(newTile.width).toBe(accountTile.width);
-    await question.getByText('A new account').click();
-    await files.sheet.getByRole('button', {name: 'Continue'}).click();
-    await files.confirm();
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
-    expect(JSON.parse(sentForm(sent.uploads[0]).fields.accountChoices)).toEqual({
-      'Rabobank:EUR': 'new',
+  test.describe('with two accounts under one account number', () => {
+    test.beforeEach(async ({bankData}) => {
+      await bankData({
+        bankName: 'Rabobank',
+        bankCountry: 'NL',
+        accounts: [
+          holder({iban: EXAMPLE_IBAN}),
+          {name: 'Everyday', iban: EXAMPLE_IBAN, cashAccountType: 'CACC'},
+        ],
+      });
     });
 
-    await files.done.click();
-    await files.open();
-    await files.fileInput.setInputFiles([
-      statementFile(
-        'statement.xml',
-        camt053({entries: [{amount: '-12.50', day: '2026-04-02', info: 'Example Shop'}]}),
-      ),
-    ]);
-    await expect(files.alert).toContainText(
-      'This file fits more than one account' +
-        'More than one of your accounts has the account number this file names. Nothing was imported.',
-    );
+    test('Cancel on the account question goes back to choosing files', async ({page}) => {
+      await page.goto('/accounts');
+      const files = statementImport(page);
+      await files.open();
+      await files.fileInput.setInputFiles([CARD_EXPORT]);
+      await expect(
+        files.sheet.getByText('You have more than one account this could be.'),
+      ).toBeVisible();
+      await files.sheet.getByRole('button', {name: 'Cancel'}).click();
+      await expect(files.sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
+    });
+
+    test('a new account answers the account question too', async ({page}) => {
+      const sent = await watchImportPosts(page);
+      await page.goto('/accounts');
+      const files = statementImport(page);
+      await files.open();
+      await files.fileInput.setInputFiles([CARD_EXPORT]);
+      const question = files.sheet.getByRole('group', {name: 'Rabobank · EUR'});
+      const tiles = question.getByTestId('bank-import-account-tile');
+      await expect(tiles).toHaveCount(3);
+      await expect(tiles.last().locator('svg.lucide-plus')).toBeVisible();
+      const [accountTile, newTile] = await Promise.all([boxOf(tiles.first()), boxOf(tiles.last())]);
+      expect(newTile.x).toBe(accountTile.x);
+      expect(newTile.width).toBe(accountTile.width);
+      await question.getByText('A new account').click();
+      await files.sheet.getByRole('button', {name: 'Continue'}).click();
+      await files.confirm();
+      await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+      expect(JSON.parse(sentForm(sent.uploads[0]).fields.accountChoices)).toEqual({
+        'Rabobank:EUR': 'new',
+      });
+    });
+
+    test('a statement whose account number both accounts have is refused', async ({page}) => {
+      await page.goto('/accounts');
+      const files = statementImport(page);
+      await files.open();
+      await files.fileInput.setInputFiles([
+        statementFile(
+          'statement.xml',
+          camt053({entries: [{amount: '-12.50', day: '2026-04-02', info: 'Example Shop'}]}),
+        ),
+      ]);
+      await expect(files.alert).toContainText(
+        'This file fits more than one account' +
+          'More than one of your accounts has the account number this file names. Nothing was imported.',
+      );
+    });
   });
 });
 

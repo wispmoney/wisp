@@ -1,7 +1,15 @@
 import type {Page} from '@playwright/test';
-import type {ErrorResponse} from '@wisp/contracts';
+import type {ErrorResponse, TestBankDataRequest, UpdateBankAccountRequest} from '@wisp/contracts';
 
-import {API_URL, accountsPage, expect, sidebar, statementImport, test} from '../../fixtures';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  accountsPage,
+  expect,
+  sidebar,
+  statementImport,
+  test,
+} from '../../fixtures';
 import {
   FILE_IMPORT_OFF,
   errorReply,
@@ -13,7 +21,13 @@ import {
 import {nextFrames} from '../../utils/bank-refresh';
 import {sentForm} from '../../utils/file-import';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
-import {EXAMPLE_IBAN, camt053, importStatements, statementFile} from '../../utils/statement-files';
+import {
+  EXAMPLE_IBAN,
+  camt053,
+  importStatements,
+  statementFile,
+  watchImportPosts,
+} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const RANGE = '4 May – 20 Jul 2026';
@@ -48,6 +62,26 @@ const JULY = statementFile(
     entries: [{amount: '-12.50', day: '2026-07-20', info: 'Example Cafe'}],
   }),
 );
+
+const SYNCED_HOLDER: TestBankDataRequest = {
+  bankName: 'Example Bank',
+  accounts: [
+    {
+      name: 'Example Holder',
+      iban: EXAMPLE_IBAN,
+      cashAccountType: 'CACC',
+      transactions: [
+        {amount: '-35.50', bookingDate: '2026-05-20', description: 'Example Market'},
+        {
+          amount: '-20.00',
+          bookingDate: '2026-06-10',
+          description: 'Example Shop',
+          entryReference: 'BANK-REF-1',
+        },
+      ],
+    },
+  ],
+};
 
 test.describe('importing statement files', () => {
   // Playwright: page.route misses requests a service worker answers.
@@ -157,38 +191,12 @@ test.describe('importing statement files', () => {
     await expect(page.getByRole('region', {name: 'Imports'})).toHaveCount(0);
   });
 
-  test('reads chosen files, lists the account they go to for renaming, then imports them and shows what they added, where they went and when', async ({
+  test('reads chosen files and lists the account they go to for renaming, before importing anything', async ({
     page,
     bankData,
   }) => {
-    await bankData({
-      bankName: 'Example Bank',
-      accounts: [
-        {
-          name: 'Example Holder',
-          iban: EXAMPLE_IBAN,
-          cashAccountType: 'CACC',
-          transactions: [
-            {amount: '-35.50', bookingDate: '2026-05-20', description: 'Example Market'},
-            {
-              amount: '-20.00',
-              bookingDate: '2026-06-10',
-              description: 'Example Shop',
-              entryReference: 'BANK-REF-1',
-            },
-          ],
-        },
-      ],
-    });
-    const previews: string[][] = [];
-    const uploads: ReturnType<typeof sentForm>[] = [];
-    page.on('request', (request) => {
-      if (request.url() === `${API_URL}/bank-imports/preview`)
-        previews.push(sentForm(request).files);
-      if (request.url() === `${API_URL}/bank-imports` && request.method() === 'POST')
-        uploads.push(sentForm(request));
-    });
-    const release = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'POST'});
+    await bankData(SYNCED_HOLDER);
+    const sent = await watchImportPosts(page);
 
     await page.goto('/accounts');
     const files = statementImport(page);
@@ -221,12 +229,33 @@ test.describe('importing statement files', () => {
     await expect(found).toContainText(
       `Example Bank · Current account · EUR · 5 transactions · ${RANGE}`,
     );
-    const name = found.getByRole('textbox', {name: 'Name of account 1'});
-    await expect(name).toHaveValue('Example Holder');
+    await expect(found.getByRole('textbox', {name: 'Name of account 1'})).toHaveValue(
+      'Example Holder',
+    );
     await expect(dialog).toContainText('You can remove this import from Accounts.');
-    expect(previews).toEqual([['statement-may.xml', 'statement-june.xml', 'statement-july.xml']]);
-    expect(uploads).toHaveLength(0);
-    await name.fill('Example everyday account');
+    expect(sent.previews.map((request) => sentForm(request).files)).toEqual([
+      ['statement-may.xml', 'statement-june.xml', 'statement-july.xml'],
+    ]);
+    expect(sent.uploads).toHaveLength(0);
+  });
+
+  test('imports chosen files under the name typed for their account and shows what they added, where they went and when', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(SYNCED_HOLDER);
+    const sent = await watchImportPosts(page);
+    const release = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'POST'});
+
+    await page.goto('/accounts');
+    const files = statementImport(page);
+    const dialog = files.sheet;
+    await files.open();
+    await files.fileInput.setInputFiles([MAY, JUNE, JULY]);
+    await files.foundAccounts
+      .first()
+      .getByRole('textbox', {name: 'Name of account 1'})
+      .fill('Example everyday account');
     try {
       await dialog.getByRole('button', {name: 'Import 5 transactions'}).click();
 
@@ -254,7 +283,7 @@ test.describe('importing statement files', () => {
     await expect(dialog.getByRole('button', {name: 'Remove import'})).toBeVisible();
     await expect(dialog.getByRole('region', {name: 'Balances'})).toHaveCount(0);
     await expect(dialog.getByText(/^Balance of/)).toHaveCount(0);
-    expect(uploads).toEqual([
+    expect(sent.uploads.map(sentForm)).toEqual([
       {
         files: ['statement-may.xml', 'statement-june.xml', 'statement-july.xml'],
         fields: {bankId: 'other'},
@@ -264,15 +293,33 @@ test.describe('importing statement files', () => {
     await files.done.click();
     await expect(dialog).toBeHidden();
     await expect(sidebar(page).addData).toBeFocused();
+  });
+
+  test('once files are imported, Settings › Data lists the import and Add data leaves out the AI notice', async ({
+    page,
+    bankData,
+  }) => {
+    const {connectionId, bankAccounts} = await bankData(SYNCED_HOLDER);
+    await importStatements(page.request, [MAY, JUNE, JULY]);
+    const renamed = await page.request.patch(
+      `${API_URL}/bank-connections/${connectionId}/accounts/${bankAccounts[0].id}`,
+      {
+        data: {alias: 'Example everyday account'} satisfies UpdateBankAccountRequest,
+        headers: APP_ORIGIN_HEADERS,
+      },
+    );
+    expect(renamed.ok()).toBe(true);
+
     await page.goto('/settings/data');
     const row = page.getByRole('region', {name: 'Imports'}).getByRole('button').first();
     await expect(row).toContainText('3 files · 3 new');
     await expect(row).toContainText('Today · Example everyday account · 1 possible duplicate');
 
     await page.keyboard.press('Escape');
+    const files = statementImport(page);
     await files.open();
-    await expect(dialog.getByText('Drop statement files here')).toBeVisible();
-    await expect(aiNotice).toHaveCount(0);
+    await expect(files.sheet.getByText('Drop statement files here')).toBeVisible();
+    await expect(files.sheet.getByRole('note', {name: 'What Wisp sends to the AI'})).toHaveCount(0);
   });
 
   test('says when everything in the files was already there', async ({

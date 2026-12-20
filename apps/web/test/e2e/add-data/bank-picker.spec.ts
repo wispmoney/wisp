@@ -24,6 +24,7 @@ import {
   daysAgo,
   reportMapperOn,
   statementFile,
+  watchImportPosts,
 } from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -51,7 +52,7 @@ test.describe('the bank picker in Add data', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam', locale: 'en-NL'});
 
-  test("lists the likely country's banks, then the banks of several countries, then Another bank, and imports with the picked bank's id", async ({
+  test("lists the likely country's banks, then the banks of several countries, then Another bank", async ({
     page,
     freshAccount: _account,
   }) => {
@@ -81,6 +82,17 @@ test.describe('the bank picker in Add data', () => {
     await expect(logo('Revolut')).toHaveAttribute('src', LOGO);
     await expect(logo('Knab')).toHaveCount(0);
     await expect(logo('Another bank')).toHaveCount(0);
+  });
+
+  test("lists another country's banks, finds banks in every country, and keeps the country when an untested bank is changed", async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const sheet = await openPicker(page);
+    const search = sheet.getByRole('searchbox', {name: 'Search banks in every country'});
+    const country = sheet.getByRole('button', {name: /Change$/});
+    const rows = sheet.getByRole('list').getByRole('button');
 
     await country.click();
     await expect(sheet.getByRole('heading', {name: 'Choose a country'})).toBeVisible();
@@ -102,7 +114,15 @@ test.describe('the bank picker in Add data', () => {
     await sheet.getByRole('button', {name: 'Change bank'}).click();
     await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
     await expect(country).toContainText('France');
-    await search.fill('rabo');
+  });
+
+  test("shows a tested bank's export steps and imports its file with the bank's id", async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    const sheet = await openPicker(page);
+    await sheet.getByRole('searchbox', {name: 'Search banks in every country'}).fill('rabo');
     await sheet.getByRole('button', {name: RABOBANK.name}).click();
     await expect(
       sheet
@@ -112,10 +132,7 @@ test.describe('the bank picker in Add data', () => {
     await expect(sheet.getByText(UNTESTED)).toHaveCount(0);
 
     const files = statementImport(page);
-    const preview = page.waitForRequest(`${API_URL}/bank-imports/preview`);
-    const upload = page.waitForRequest(
-      (request) => request.url() === `${API_URL}/bank-imports` && request.method() === 'POST',
-    );
+    const sent = await watchImportPosts(page);
     await files.fileInput.setInputFiles([
       statementFile(
         'rabobank.xml',
@@ -125,8 +142,8 @@ test.describe('the bank picker in Add data', () => {
     await expect(files.checkHeading).toBeVisible();
     await files.confirm();
     await expect(sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
-    for (const request of [await preview, await upload])
-      expect(sentForm(request)).toEqual({files: ['rabobank.xml'], fields: {bankId: RABOBANK.id}});
+    const form = {files: ['rabobank.xml'], fields: {bankId: RABOBANK.id}};
+    expect([...sent.previews, ...sent.uploads].map(sentForm)).toEqual([form, form]);
   });
 
   test('a file whose columns cannot be worked out leads to Tell us your bank, which sends no file', async ({
