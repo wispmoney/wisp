@@ -7,3 +7,5 @@ Banks update at different times, and an imported statement stops on the day it w
 The cost is that one late account holds every total back until it updates. An account more than `MAX_DAYS_BEHIND` days behind takes no part, so a forgotten account can't hold reports back for good. When every account is that far behind, reports count through the newest of their days, so an owner who only imports old statements still sees them.
 
 A response without a scope has the scoped shape: totals that can be null, and a scope that names the accounts counted and the ones ending the count early. AI tools and token clients have to read null as unknown, not as zero; the tool descriptions say so.
+
+Counting transactions by category without a scope (`allCategories` in the breakdown) is not a report. It matches the transaction list's category filter, so it counts every account, hidden ones too, through the day asked for.
