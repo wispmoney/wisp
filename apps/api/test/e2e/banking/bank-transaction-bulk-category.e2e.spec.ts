@@ -167,19 +167,19 @@ describe('Bulk category', () => {
 
 	it('changes all rows from the selected payees that the preview lists, in one write under the sync lease of each bank', async () => {
 		const {owner, agent, rows, selection, reload, snapshot} = await seed();
-		const savingsBank = await fixtures.createConnection(owner);
+		const savingsConnection = await fixtures.createConnection(owner);
 		await fixtures.transactions.update(rows.cafeOther.id, {
-			bankAccountId: (await fixtures.createBankAccount(savingsBank)).id,
+			bankAccountId: (await fixtures.createBankAccount(savingsConnection)).id,
 		});
 		const before = await snapshot();
 		const dataSource = app.get(DataSource);
 		const leases = app.get(BankingConnectionLockService);
-		const savingsSync = await leases.acquire(savingsBank.id);
+		const savingsSync = await leases.acquire(savingsConnection.id);
 		const acquire = leases.acquire.bind(leases);
 		let savingsLeaseRequested!: () => void;
 		const savingsLeaseAsked = new Promise<'waits'>((resolve) => (savingsLeaseRequested = () => resolve('waits')));
 		const acquireSpy = jest.spyOn(leases, 'acquire').mockImplementation(async (connectionId, options) => {
-			if (connectionId === savingsBank.id) savingsLeaseRequested();
+			if (connectionId === savingsConnection.id) savingsLeaseRequested();
 			return acquire(connectionId, options);
 		});
 		const followUpLock = dataSource.createQueryRunner();
@@ -200,7 +200,7 @@ describe('Bulk category', () => {
 				() => lockWaits(dataSource),
 				(waiting) => waiting === 1,
 			);
-			expect(await leases.isHeld(savingsBank.id)).toBe(true);
+			expect(await leases.isHeld(savingsConnection.id)).toBe(true);
 			await followUpLock.commitTransaction();
 
 			const response = await update;
