@@ -1,8 +1,10 @@
+import {Logger} from '@nestjs/common';
 import {createHash} from 'node:crypto';
 
 import {BANKING_INTEGRATION_OFF} from '../api/constants/banking-messages.constants';
 import {BankConnection} from '../bank-connection.entity';
 import {BankAuthorizationService} from './bank-authorization.service';
+import {EnableBankingClientError} from './enable-banking.client';
 
 function hashState(state: string): string {
 	return createHash('sha256').update(state).digest('hex');
@@ -190,6 +192,54 @@ describe('BankAuthorizationService authorization state lifecycle', () => {
 			{status: 'FAILED', authorizationStateHash: null},
 		);
 	});
+
+	it.each([
+		['ASPSP_ERROR', 'ASPSP_ERROR'],
+		['invalid_provider_response', 'invalid_provider_response'],
+		['Invalid account for user@example.com', 'provider_failed'],
+	])(
+		'marks the connection failed when the bank refuses the session and logs provider code %j as %j',
+		async (code, logged) => {
+			const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+			const callbackState = 'refused-state';
+			const state = {
+				accountId: 'account-id',
+				connectionId: 'connection-id',
+				aspspName: 'ABN AMRO',
+				aspspCountry: 'NL',
+				replacesConnectionId: null,
+				expiresAt: Date.now() + 60_000,
+			};
+			const pendingConnectionCriteria = {
+				id: state.connectionId,
+				accountId: state.accountId,
+				status: 'PENDING_AUTHORIZATION',
+				authorizationStateHash: hashState(callbackState),
+			};
+			const bankConnectionRepository = {
+				findOne: jest.fn().mockResolvedValue({id: state.connectionId, status: 'PENDING_AUTHORIZATION'}),
+				update: jest.fn().mockResolvedValue({affected: 1}),
+			};
+			const service = createBankAuthorizationService({
+				bankConnectionRepository,
+				enableBankingClient: {
+					createSession: jest.fn().mockRejectedValue(new EnableBankingClientError(code, 400)),
+				},
+				authorizationStateService: {
+					consumeWithStatus: jest.fn().mockResolvedValue({status: 'consumed', state}),
+				},
+			});
+
+			await expect(service.handleCallback({state: callbackState, code: 'provider-code'})).resolves.toBe('error');
+
+			expect(bankConnectionRepository.update).toHaveBeenCalledWith(pendingConnectionCriteria, {
+				status: 'FAILED',
+				authorizationStateHash: null,
+			});
+			expect(warn).toHaveBeenCalledWith(`Enable Banking authorization failed: ${logged}`);
+			warn.mockRestore();
+		},
+	);
 
 	it('queues the first automatic synchronization only after authorization commits', async () => {
 		const callbackState = 'successful-state';
