@@ -197,7 +197,6 @@ test('totals known balances in their one currency, or else the main currency, wi
     const connections = (await response.json()) as BankConnection[];
     await route.fulfill({
       response,
-      // ECB: E2E has no exchange rates, so the converted balance stands in for one.
       json: connections.map((connection) => ({
         ...connection,
         bankAccounts: connection.bankAccounts.map((account) =>

@@ -279,7 +279,7 @@ test.describe('Notification settings', () => {
     await page.goto('/settings/notifications');
     await expect.poll(async () => (await pushState(page)).subscribeCalls).toBe(1);
     await expect(deviceSwitch(page)).toBeVisible();
-    // Playwright: answers mocked routes while the context is offline, so a reply on its way would report Wisp reachable.
+    // Playwright: answers mocked routes while the context is offline.
     await loseConnection(page, `${API_URL}/**`, {
       error: 'internetdisconnected',
       when: (request) => !request.url().endsWith('/notifications/subscriptions'),
@@ -388,7 +388,7 @@ test.describe('Notification settings', () => {
         page.evaluate(() => (window as unknown as {installPrompts: string[]}).installPrompts),
       )
       .toEqual(['prompt']);
-    // Chrome: its install prompt opens once per event, so the row goes with it.
+    // Chrome: its install prompt opens once per event.
     await expect(install).toHaveCount(0);
   });
 
@@ -519,7 +519,7 @@ test.describe('Notification settings', () => {
     page,
     freshAccount,
   }) => {
-    // apps/web/docs/env-boundaries.md, "E2E stack": AI categorization is off, so no row waits for the owner.
+    // apps/web/docs/env-boundaries.md, "E2E stack": AI categorization is off.
     await mockApi<BankTransactionReviewCounts>(page, `${API_URL}/bank-transactions/review-counts`, {
       ...EMPTY_REVIEW_COUNTS,
       needsReview: 2,

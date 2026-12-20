@@ -8,7 +8,6 @@ import {expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/l
 
 const BANNER = 'Imports are slow today. Your data is safe, and replies may take an extra day.';
 
-// apps/web/docs/e2e-helpers.md, "Writing a spec": the support banner is one setting for every account.
 function mockBanner(page: Page, text: string) {
   return mockApi<SupportBanner>(page, '**/support-banner', {text});
 }

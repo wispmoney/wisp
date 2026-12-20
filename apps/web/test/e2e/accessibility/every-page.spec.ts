@@ -198,7 +198,6 @@ const PAGES: PageScan[] = [
   {
     route: '/reminder-off',
     visit: async (page) => {
-      // apps/web/docs/e2e-helpers.md, "Writing a spec": the code arrives only in a reminder email.
       // eslint-disable-next-line wisp-playwright/mock-helper -- the code arrives only in a reminder email
       await page.route(`${API_URL}/import-reminders/unsubscribe`, (route) =>
         route.fulfill({status: 204}),

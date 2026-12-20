@@ -57,7 +57,7 @@ async function impactRow(page: Page, id: string): Promise<ImpactRow> {
   };
 }
 
-// apps/web/docs/env-boundaries.md, "E2E stack": AI categorization is off, so the API never offers an AI re-check.
+// apps/web/docs/env-boundaries.md, "E2E stack": AI categorization is off.
 async function offerRecheck(page: Page, id: string, rows: ImpactRow[], total = rows.length) {
   await aiReply(page, `**/bank-transactions/${id}/category-impact?**`, (route) =>
     fulfillJson(route, {

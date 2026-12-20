@@ -34,7 +34,7 @@ const WAITING: TestBankTransactionInput[] = ['2026-12-03', '2027-01-15'].map(
 
 test.describe('Login', () => {
   test.describe('Opening Wisp signed out', () => {
-    // Playwright: page.route never sees what a service worker serves, and every script must pass through it.
+    // Playwright: page.route never sees what a service worker serves.
     test.use({serviceWorkers: 'block'});
 
     test('the login page is titled Wisp, with its heading and form at full opacity from the first frame', async ({

@@ -246,7 +246,6 @@ async function worstCase(page: Page, bankData: BankData) {
       ],
     }),
   ];
-  // apps/web/docs/e2e-helpers.md, "Writing a spec": import counts in the millions are too large to create.
   await mockApi<BankImportList>(page, `${API_URL}/bank-imports`, {imports, mapper: false});
   return {open: current, fromFile: shared, accounts: 9, imports: imports.length};
 }

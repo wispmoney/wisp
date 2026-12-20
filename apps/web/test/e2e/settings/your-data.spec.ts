@@ -115,7 +115,7 @@ test.describe('Your data', () => {
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 393, height: 852});
-    // apps/web/docs/env-boundaries.md, "E2E stack": AI categorization is off, so no row waits for its allowance.
+    // apps/web/docs/env-boundaries.md, "E2E stack": AI categorization is off.
     await mockApi<BankTransactionReviewCounts>(page, '**/bank-transactions/review-counts', {
       ...HOME_REVIEW_COUNTS,
       waiting: 2000,

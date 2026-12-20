@@ -312,7 +312,7 @@ test.describe('Settings navigation', () => {
     const dialog = settingsDialog(page).root;
     await expect(profileSettings(page).changeName).toBeVisible();
     await animationsSettled(dialog);
-    // Radix: Settings hides the page from the accessibility tree, so the page's heading is found by tag.
+    // Radix: Settings hides the page from the accessibility tree.
     await expect(page.locator('main h1')).toHaveCount(0);
 
     await dialog.getByRole('button', {name: 'Close Settings'}).click();
