@@ -43,7 +43,7 @@ export async function expectSubPageHeader(page: Page, title: string) {
     return {centre: (rect.left + rect.right) / 2, screen: document.documentElement.clientWidth / 2};
   });
   expect(Math.abs(text.centre - text.screen)).toBeLessThanOrEqual(1);
-  await expect(header.getByRole('link', {name: /^Back to /})).toBeVisible();
+  await expect(header.getByTestId('sub-page-back')).toBeVisible();
 }
 
 export async function expectLoaded(scope: Page | Locator) {
@@ -240,12 +240,11 @@ export const expectTheme = (page: Page, theme: 'light' | 'dark') =>
 export const brokenAmounts = (scope: Page | Locator) =>
   ('mainFrame' in scope ? scope.locator('body') : scope).evaluate(
     (root, wholePage) =>
-      [
-        ...(root.matches('.numeric') ? [root as HTMLElement] : []),
-        ...root.querySelectorAll<HTMLElement>(
+      Array.from(
+        root.querySelectorAll<HTMLElement>(
           wholePage ? 'main .numeric, [role="dialog"] .numeric' : '.numeric',
         ),
-      ]
+      )
         .filter((element) => element.offsetParent !== null && element.children.length === 0)
         .filter((element) => !element.closest('svg'))
         // Browsers: a field's value scrolls inside it rather than wrapping.
@@ -332,9 +331,9 @@ export async function recordAuthPageEntrances(page: Page) {
           if (!(node instanceof Element)) continue;
           const heading = node.id === 'auth-title' ? node : node.querySelector('#auth-title');
           if (heading) record(heading.textContent ?? '', heading);
-          const card = node.matches('section[aria-labelledby="auth-title"]')
+          const card = node.matches('[data-testid="auth-content"]')
             ? node
-            : node.querySelector('section[aria-labelledby="auth-title"]');
+            : node.querySelector('[data-testid="auth-content"]');
           if (card) record('form card', card);
         }
     }).observe(document, {childList: true, subtree: true});
