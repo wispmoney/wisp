@@ -26,7 +26,8 @@ export function useBalanceOverYear(month: string, today: string, known: string |
     (balanceTrend.periods.length === 0 || accepted(balanceTrend.baseCurrency));
   const latest =
     shown && balanceTrend.periods.filter(({start}) => start.slice(0, 7) <= month).pop();
-  const until = known !== null && known < today ? known : today;
+  const knownUntil = known !== null && known < today ? known : today;
+  const until = latest && latest.end < knownUntil ? latest.end : knownUntil;
   const last = until < `${month}-01` ? until.slice(0, 7) : month;
   const ended = monthDates(last).to <= until;
   const before = shiftMonth(last, ended ? -12 : -13);
@@ -45,7 +46,7 @@ export function useBalanceOverYear(month: string, today: string, known: string |
         latest: latest
           ? {end: latest.end, cents: latest.total === null ? null : toCents(latest.total)}
           : null,
-        until: latest && latest.end < until ? latest.end : until,
+        until,
         yearBefore: points.find((point) => point.month === before) ?? null,
         points,
       }
