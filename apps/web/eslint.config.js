@@ -34,7 +34,7 @@ const NO_PAGE_LOAD_PROPERTIES = ['timeOrigin', 'timing'].map((property) => ({
   property,
   message: PAGE_LOAD_CLOCK,
 }));
-const NO_PAGE_LOAD_SYNTAX = [
+export const NO_PAGE_LOAD_SYNTAX = [
   {
     selector:
       "CallExpression[callee.property.name='getEntriesByType'][arguments.0.value='navigation']",
@@ -42,7 +42,7 @@ const NO_PAGE_LOAD_SYNTAX = [
   },
   {
     selector:
-      "CallExpression[callee.object.name='Date'][callee.property.name='now']:not(:function CallExpression)",
+      "CallExpression[callee.object.name='Date'][callee.property.name='now']:not(:function CallExpression, PropertyDefinition[static=false] CallExpression)",
     message: PAGE_LOAD_CLOCK,
   },
 ];

@@ -56,7 +56,7 @@ function worstCase() {
     {
       ...MOCK_CONNECTION,
       id: '00000000-0000-4000-8000-0000000000a1',
-      aspspName: LONG_BANK,
+      aspspName: `  ${LONG_BANK} `,
       consentValidUntil: new Date(Date.now() + 3 * DAY).toISOString(),
       lastSuccessfulSyncAt: ago(0.04),
       bankAccounts: [
@@ -387,18 +387,28 @@ test.describe('accounts layout', () => {
         }
         for (const figure of await panel.locator('.numeric').all())
           expect(await figure.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(true);
+        const caption = panel.locator('header > p').filter({hasText: LONG_BANK});
+        if (name === 'worst case') {
+          const bankRow = panel
+            .locator('dl > div')
+            .filter({has: page.getByText('Bank', {exact: true})});
+          expect(await bankRow.locator('dd').evaluate((el) => el.textContent)).toBe(LONG_BANK);
+          expect(await caption.evaluate((el) => el.textContent)).toMatch(
+            new RegExp(`^${LONG_BANK}\u00a0· \\S`),
+          );
+        }
         if (name === 'worst case' && (width === 320 || width === 1440))
           await atLargeText(page, async () => {
-            await expect(panel.getByText(LONG_BANK, {exact: true}).first()).toBeAttached();
-            const caption = panel.locator('header > p').filter({hasText: LONG_BANK});
-            expect(
-              await caption.evaluate(
-                (el) =>
-                  el.scrollWidth <= el.clientWidth ||
-                  getComputedStyle(el).textOverflow === 'ellipsis',
-              ),
-              `${width}px caption fits or truncates`,
-            ).toBe(true);
+            const [whole, bank, detail] = await caption.evaluate((el) =>
+              [
+                el,
+                el.querySelector('span > span:first-child'),
+                el.querySelector('span > span:last-child'),
+              ].map((part) => part !== null && part.scrollWidth <= part.clientWidth),
+            );
+            expect(whole, `${width}px caption inside the panel`).toBe(true);
+            expect(bank, `${width}px bank cut short`).toBe(false);
+            expect(detail, `${width}px account type whole`).toBe(true);
             const largeBox = await boxOf(panel);
             for (const part of await panel.locator('dl > div, dd').all()) {
               const box = await boxOf(part);

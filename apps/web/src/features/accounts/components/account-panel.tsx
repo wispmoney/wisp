@@ -160,7 +160,14 @@ function AccountProperties({
           </span>
         }
         title={renderTitle(<PropertyTitle>{accountName(account)}</PropertyTitle>)}
-        caption={[bank, accountDetail(account)].join(' · ')}
+        caption={
+          <span className='flex flex-wrap'>
+            <span className='max-w-full truncate' title={bank}>
+              {bank}
+            </span>
+            <span>{`\u00a0· ${accountDetail(account)}`}</span>
+          </span>
+        }
       />
       {imported && importOn && <BalanceSource account={account} />}
       {canReconnect && (

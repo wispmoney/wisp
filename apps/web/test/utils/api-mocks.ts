@@ -18,6 +18,7 @@ import {
   type SpendingPace,
   type StandsOut,
   type TagSpending,
+  bankNameSpelling,
 } from '@wisp/contracts';
 
 import {successfulBankRefresh} from '../data/bank-sync-run.data';
@@ -130,7 +131,7 @@ function withSyncedBankNames(connection: BankConnection): BankConnection {
     ...connection,
     bankAccounts: connection.bankAccounts.map((account) => ({
       ...account,
-      bankName: connection.aspspName,
+      bankName: bankNameSpelling(connection.aspspName),
     })),
   };
 }

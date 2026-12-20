@@ -4122,10 +4122,8 @@ test('with every filter in force, the filter menu fits each filter on its row at
   const {search, chips} = await everyFilterInForce(page);
   const longBank = 'Raiffeisenlandesbankgenossenschaftsverbandexample';
   await mockBankConnections(page, [
-    {
-      ...connection('several'),
-      bankAccounts: [CURRENT_ACCOUNT, {...SAVINGS_ACCOUNT, bankName: longBank}, CLOSED_ACCOUNT],
-    },
+    {...connection('several'), bankAccounts: [CURRENT_ACCOUNT, CLOSED_ACCOUNT]},
+    {...IMPORTED_FILES, bankAccounts: [{...SAVINGS_ACCOUNT, bankName: longBank}]},
   ]);
   await storeTheme(page, 'light');
   for (const width of [1440, 1024, 390, 320]) {
