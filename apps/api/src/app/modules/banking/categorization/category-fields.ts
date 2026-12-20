@@ -26,7 +26,7 @@ export type CategoryFieldsUpdate = {
 	categoryRerunAt?: Date | null;
 };
 
-export type CategoryEligibilityRow = Partial<
+type CategoryEligibilityRow = Partial<
 	Pick<BankTransaction, 'categorySource' | 'financialEventType' | 'ownTransferEvidence'>
 >;
 
@@ -79,8 +79,10 @@ const CLEARED_CATEGORY_FIELDS = {
 	categoryRerunAt: null,
 } as const satisfies CategoryFieldsUpdate;
 
+const CLEARED_CATEGORY_FIELD_NAMES = Object.keys(CLEARED_CATEGORY_FIELDS) as (keyof typeof CLEARED_CATEGORY_FIELDS)[];
+
 const STORED_CATEGORY_FIELDS = [
-	...(Object.keys(CLEARED_CATEGORY_FIELDS) as (keyof typeof CLEARED_CATEGORY_FIELDS)[]),
+	...CLEARED_CATEGORY_FIELD_NAMES,
 	'categoryStatus',
 	'categoryInputHash',
 	'categoryUpdatedAt',
@@ -104,7 +106,7 @@ export function restoredCategorySql({
 	const was = (name: keyof StoredCategoryFields) => sqlColumn(earlier, name);
 	const waits = `(${was('categoryStatus')} = 'PROCESSING' OR (${inputChanged} AND ${modelCategorizableSql(earlier)}))`;
 	return [
-		...Object.keys(CLEARED_CATEGORY_FIELDS).map((field) => `"${field}" = ${sqlColumn(earlier, field)}`),
+		...CLEARED_CATEGORY_FIELD_NAMES.map((field) => `"${field}" = ${sqlColumn(earlier, field)}`),
 		`"categoryStatus" = CASE WHEN ${waits} THEN 'PENDING' ELSE ${was('categoryStatus')} END`,
 		`"categoryUpdatedAt" = CASE WHEN ${waits} THEN now() ELSE ${was('categoryUpdatedAt')} END`,
 		`"categoryInputHash" = CASE WHEN ${inputChanged} THEN ${sqlColumn(current, 'categoryInputHash')} ELSE ${was('categoryInputHash')} END`,
@@ -114,7 +116,7 @@ export function restoredCategorySql({
 type ResetStatus = Extract<BankTransactionCategorizationStatus, 'PENDING' | 'NOT_APPLICABLE'>;
 
 export function categoryResetSql(categoryStatus: ResetStatus): string {
-	const cleared = Object.keys(CLEARED_CATEGORY_FIELDS).map((field) => `"${field}" = NULL`);
+	const cleared = CLEARED_CATEGORY_FIELD_NAMES.map((field) => `"${field}" = NULL`);
 	return [...cleared, `"categoryStatus" = '${categoryStatus}'`, `"categoryUpdatedAt" = now()`].join(', ');
 }
 
