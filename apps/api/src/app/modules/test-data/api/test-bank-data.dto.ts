@@ -20,6 +20,7 @@ import {
 	type TestBankDataRequest,
 	type TestBankTransactionInput,
 	type TestMerchantInput,
+	type TestTagInput,
 } from '@wisp/contracts';
 import {Type} from 'class-transformer';
 import {
@@ -44,7 +45,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const CURRENCY = /^[A-Z]{3}$/;
 const RATE = /^\d{1,12}(\.\d{1,18})?$/;
 
-class TestTagDto {
+class TestTagDto implements TestTagInput {
 	@IsString()
 	@MaxLength(TAG_NAME_MAX_LENGTH)
 	name: string;
