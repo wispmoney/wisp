@@ -25,6 +25,7 @@ import {
 	monthsBetween,
 	periodEndIn,
 } from './calendar';
+import type {Report} from './report-scope';
 
 export type ComparisonPeriods = Record<SpendingComparison, string[] | null>;
 
@@ -35,21 +36,6 @@ export const NO_BASELINE_CATEGORIES = new Set<BankTransactionCategoryFilterValue
 	BANK_TRANSACTION_UNCATEGORIZED,
 ]);
 
-export function countedThrough(start: string, end: string, coveredDays: readonly DateRange[]): string | null {
-	const last = coveredDays.findLast((range) => range.from <= end && start <= range.to);
-	if (!last) return null;
-	return last.to < end ? last.to : end;
-}
-
-export function lastCoveredDayIn(
-	{start, end}: {start: string; end: string},
-	lastCoveredDay: string | null,
-): string | null {
-	if (!lastCoveredDay) return null;
-	const through = lastCoveredDay < end ? lastCoveredDay : end;
-	return through < start ? null : through;
-}
-
 export function periodCoverage(start: string, end: string, coveredDays: readonly DateRange[]): PeriodCoverage {
 	if (coveredDays.some((range) => range.from <= start && end <= range.to)) return 'whole';
 	return coveredDays.some((range) => range.from <= end && start <= range.to) ? 'part' : 'none';
@@ -57,13 +43,6 @@ export function periodCoverage(start: string, end: string, coveredDays: readonly
 
 export function coversWholePeriod(grid: PeriodGrid, start: string, coveredDays: readonly DateRange[]): boolean {
 	return periodCoverage(start, periodEndIn(grid, start), coveredDays) === 'whole';
-}
-
-export function hasGap(
-	{start, end, through, asOf}: {start: string; end: string; through: string; asOf: string},
-	coveredDays: readonly DateRange[],
-): boolean {
-	return end < asOf && periodCoverage(start, through, coveredDays) !== 'whole';
 }
 
 export const previousPeriodStart = (start: string, grid: PeriodGrid) => grid.startOf(addDays(start, -1));
@@ -148,16 +127,14 @@ export type ComparedPeriod = {
 
 export function comparePeriod(
 	{grid, period, asOf}: {grid: PeriodGrid; period: string; asOf: string},
-	coveredDays: readonly DateRange[],
+	report: Pick<Report, 'count'>,
 ): ComparedPeriod {
 	const start = grid.startOf(period);
 	const end = periodEndIn(grid, start);
-	const through = countedThrough(start, end, coveredDays);
+	const {through, comparableDays} = report.count({start, end});
 	const ended = through === end && end < asOf;
 	const periods =
-		through && !hasGap({start, end, through, asOf}, coveredDays)
-			? comparisonPeriods(start, grid, coveredDays)
-			: NO_COMPARISONS;
+		through && comparableDays.length > 0 ? comparisonPeriods(start, grid, comparableDays) : NO_COMPARISONS;
 	return {interval: grid.interval, grid, start, end, through, ended, periods, from: earliestStart(start, periods)};
 }
 

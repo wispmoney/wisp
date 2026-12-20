@@ -21,7 +21,7 @@ import {
 	periodLength,
 } from './calendar';
 import type {ComparedStarts} from './report-scope';
-import {baselineCounts, completePeriodsBefore, lastCoveredDayIn, usualPeriods} from './spending-comparison';
+import {baselineCounts, completePeriodsBefore, usualPeriods} from './spending-comparison';
 
 export type DailyCents = ReadonlyMap<number, bigint>;
 
@@ -68,7 +68,7 @@ export type HomePaceInput = {
 	grid: PeriodGrid;
 	start: string;
 	asOf: string;
-	lastCoveredDay: string | null;
+	through: string | null;
 	coveredDays: readonly DateRange[];
 	usualStarts?: readonly PeriodStart[];
 	spending: ReadonlyMap<PeriodStart, DailyCents>;
@@ -78,7 +78,7 @@ export function buildHomePace({
 	grid,
 	start,
 	asOf,
-	lastCoveredDay,
+	through,
 	coveredDays,
 	usualStarts = completePeriodsBefore(start, grid, coveredDays, usualPeriods(grid.interval)),
 	spending,
@@ -88,7 +88,6 @@ export function buildHomePace({
 	usual: (UsualPace & {periods: string[]}) | null;
 } {
 	const length = periodLength(grid, start);
-	const through = lastCoveredDayIn({start, end: periodEndIn(grid, start)}, lastCoveredDay);
 	const throughDay = through ? dayOfPeriod(start, through) : 0;
 	const pace = buildSpendingPace({
 		daysInMonth: length,

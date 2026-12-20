@@ -90,7 +90,6 @@ import {
 	compareSpending,
 	comparedStarts,
 	isCompared,
-	lastCoveredDayIn,
 	periodCoverage,
 } from '../summary/spending-comparison';
 import {buildHomePace, buildSpendingPace, comparedPaces, summarizeBaseline} from '../summary/spending-pace';
@@ -201,7 +200,7 @@ export class BankTransactionSummaryService {
 		oldest: string;
 	}> {
 		const {lastCoveredDay, coveredDays} = report;
-		const through = lastCoveredDayIn({start, end: periodEndIn(grid, start)}, lastCoveredDay);
+		const {through} = report.count({start, end: periodEndIn(grid, start)});
 		const to = through ?? addDays(start, -1);
 		const {rows, usual, compared, stored} = await this.readPeriods(owner.id, report, {grid, start, to, compare});
 
@@ -220,7 +219,7 @@ export class BankTransactionSummaryService {
 			const byDay = spending.get(rowStart) ?? new Map<number, bigint>();
 			spending.set(rowStart, addTo(byDay, comparedDay(grid, start, row.date), -cents));
 		}
-		const pace = buildHomePace({grid, start, asOf, lastCoveredDay, coveredDays, usualStarts: usual, spending});
+		const pace = buildHomePace({grid, start, asOf, through, coveredDays, usualStarts: usual, spending});
 		const throughDay = through ? dayOfPeriod(start, through) : 0;
 		return {
 			pace: {
@@ -263,7 +262,7 @@ export class BankTransactionSummaryService {
 				this.reportScopeService.ownerWide(owner, asOf),
 				this.findSpendingHistory(owner.id, start),
 			]);
-			const compared = comparePeriod({grid, period, asOf}, report.coveredDays);
+			const compared = comparePeriod({grid, period, asOf}, report);
 			const {from, through} = compared;
 			const rows = through ? await this.findDayRows(owner.id, from, through, undefined) : [];
 			return this.buildPeriodSpending(owner, compared, rows, report.lastCoveredDay, history);
