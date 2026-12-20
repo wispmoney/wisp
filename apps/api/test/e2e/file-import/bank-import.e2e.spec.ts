@@ -1521,7 +1521,7 @@ describe('Bank imports', () => {
 			statusCode: 409,
 			code: 'account_limit_reached',
 			message:
-				"Couldn't add more than 100 imported accounts, the most Wisp keeps. Remove accounts you no longer need first. Nothing was imported.",
+				"Couldn't add more than 100 imported accounts. That's the most Wisp keeps. Remove accounts you no longer need on Accounts, then import again. Nothing was imported.",
 			file: null,
 		});
 		expect(await held()).toBe(99);
@@ -4563,6 +4563,8 @@ describe('Bank imports', () => {
 			files: () => [ARCHIVE, Buffer.from('Example notes\nmore notes\n')],
 			status: 415,
 			code: 'unsupported_format',
+			message:
+				"Wisp can't read this file. It isn't a statement format Wisp knows yet. Supported files lists the formats it reads. Nothing was imported.",
 			file: 2,
 		},
 		{
@@ -4570,6 +4572,8 @@ describe('Bank imports', () => {
 			files: () => [ARCHIVE, Buffer.from('Date,Amount\n2026-03-02,1.00\n')],
 			status: 422,
 			code: 'layout_unknown',
+			message:
+				"Wisp doesn't know this file's layout yet. Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.",
 			file: 2,
 		},
 		{
@@ -4577,24 +4581,26 @@ describe('Bank imports', () => {
 			files: () => [Buffer.concat([Buffer.from('d0cf11e0a1b11ae1', 'hex'), Buffer.alloc(504)])],
 			status: 415,
 			code: 'legacy_xls_not_supported',
-			file: 1,
 			message:
-				"Wisp can't read old Office files such as .xls and .doc. Download the statement again as CAMT.053, MT940, CSV or an Excel .xlsx file.",
+				"Old Excel files aren't supported. Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead. Nothing was imported.",
+			file: 1,
 		},
 		{
 			name: 'a PDF statement',
 			files: () => [ARCHIVE, Buffer.from('%PDF-1.7\nDate,Amount\n2026-03-02,1.00\n%%EOF\n')],
 			status: 415,
 			code: 'pdf_not_supported',
-			file: 2,
 			message:
-				"Wisp can't read PDF files yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file.",
+				"PDF statements can't be read yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file instead. Nothing was imported.",
+			file: 2,
 		},
 		{
 			name: "a file with a bank's CSV header whose dates are written another way",
 			files: () => [ARCHIVE, Buffer.from(ING_CSV.toString('utf8').replace('"20260305"', '"05-03-2026"'))],
 			status: 422,
 			code: 'layout_not_recognized',
+			message:
+				"This file doesn't look the way your bank's exports usually do. Try exporting it again, or use CAMT.053 or MT940 if your bank offers them. Nothing was imported.",
 			file: 2,
 			layout: 'ing-nl',
 		},
@@ -4610,6 +4616,8 @@ describe('Bank imports', () => {
 			],
 			status: 422,
 			code: 'parse_failed',
+			message:
+				"This file couldn't be read. Something in it doesn't add up. Download it again from your bank and retry. Nothing was imported.",
 			file: 1,
 		},
 		{
@@ -4626,6 +4634,7 @@ describe('Bank imports', () => {
 			],
 			status: 413,
 			code: 'archive_too_large',
+			message: 'This file is too large. Export shorter periods and import them together. Nothing was imported.',
 			file: 1,
 		},
 		{
@@ -4633,6 +4642,8 @@ describe('Bank imports', () => {
 			files: () => [ARCHIVE, Buffer.alloc(10 * 1024 * 1024 + 1, 0x20)],
 			status: 413,
 			code: 'file_too_large',
+			message:
+				'This file is too large. A file can be at most 10 MB. Export shorter periods and import them together. Nothing was imported.',
 			beforeReading: true,
 			file: 2,
 		},
@@ -4641,6 +4652,8 @@ describe('Bank imports', () => {
 			files: () => Array.from({length: 3}, () => Buffer.alloc(9 * 1024 * 1024, 0x20)),
 			status: 413,
 			code: 'drop_too_large',
+			message:
+				'These files are too large together. One import can be at most 25 MB. Import them in smaller batches. Nothing was imported.',
 			beforeReading: true,
 			file: null,
 		},
@@ -4649,6 +4662,8 @@ describe('Bank imports', () => {
 			files: () => Array.from({length: 21}, () => ARCHIVE),
 			status: 422,
 			code: 'too_many_files',
+			message:
+				'Too many files at once. One import can hold 20 files. Import them in smaller batches. Nothing was imported.',
 			beforeReading: true,
 			file: null,
 		},
@@ -4657,7 +4672,7 @@ describe('Bank imports', () => {
 
 		const response = await drop(agent, files(), {bankId: 'ing-nl'}).expect(status);
 
-		expect(response.body).toMatchObject({code, file, ...(message ? {message} : {})});
+		expect(response.body).toMatchObject({code, file, message});
 		expect(response.body.layout).toBe(layout);
 		expect(await fileConnection(owner)).toBeNull();
 		expect(await imports.countBy({accountId: owner.id})).toBe(0);

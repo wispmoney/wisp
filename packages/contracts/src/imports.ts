@@ -117,6 +117,7 @@ export type BankImportAccountQuestion = {
 /** The body of a refused `POST /bank-imports`. */
 export type BankImportError = {
 	statusCode: number;
+	/** The words the app shows for this refusal (`bankImportRefusalMessage`). */
 	message: string;
 	code: BankImportErrorCode;
 	/** The refused file's 1-based position in the request; null when the refusal is about the whole drop. */
@@ -564,4 +565,150 @@ export function bankNameSpelling(name: string): string {
 /** How bank names compare wherever an owner names or picks a bank: ignoring case and spacing. */
 export function bankNameKey(name: string): string {
 	return bankNameSpelling(name).toLowerCase();
+}
+
+/** What a refusal says: a title without a full stop, then the cause and what the owner can do. */
+export type BankImportRefusalCopy = {title: string; description: string};
+
+export const BANK_IMPORT_NOTHING_IMPORTED = 'Nothing was imported.';
+
+const {MAX_FILE_BYTES, MAX_FILES_PER_DROP, MAX_DROP_BYTES, MAX_ARCHIVE_ENTRIES, MAX_ROWS_PER_DROP} =
+	BANK_IMPORT_DROP_LIMITS;
+
+const megabytes = (bytes: number) => `${bytes / (1024 * 1024)} MB`;
+
+const REFUSAL_COPY: Record<
+	Exclude<BankImportErrorCode, 'layout_not_recognized' | 'too_many_files'>,
+	BankImportRefusalCopy
+> = {
+	unsupported_format: {
+		title: "Wisp can't read this file",
+		description: "It isn't a statement format Wisp knows yet. Supported files lists the formats it reads.",
+	},
+	layout_unknown: {
+		title: "Wisp doesn't know this file's layout yet",
+		description: 'Try another export format from your bank, such as CAMT.053 or MT940.',
+	},
+	mapper_unavailable: {
+		title: "Wisp can't work out columns right now",
+		description: `Try again later. Each try counts towards the ${BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY} allowed in 24 hours.`,
+	},
+	mapper_limit_reached: {
+		title: `You've reached the limit of ${BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY} tries in 24 hours`,
+		description: 'Every try at working out columns counts, even one that failed or was cancelled.',
+	},
+	layout_not_mappable: {
+		title: "Wisp couldn't work out this file's columns",
+		description: 'Try another export format from your bank, such as CAMT.053 or MT940.',
+	},
+	several_accounts: {
+		title: 'This file holds several accounts',
+		description: 'Export one account at a time and import each file on its own.',
+	},
+	layout_proposal_expired: {
+		title: 'This preview has expired',
+		description: 'Work out the columns again to import this file.',
+	},
+	layout_limit_reached: {
+		title: 'You have 50 saved layouts',
+		description: 'Remove one under Supported files before saving another.',
+	},
+	account_limit_reached: {
+		title: `Couldn't add more than ${BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} imported accounts`,
+		description: "That's the most Wisp keeps. Remove accounts you no longer need on Accounts, then import again.",
+	},
+	legacy_xls_not_supported: {
+		title: "Old Excel files aren't supported",
+		description: 'Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead.',
+	},
+	pdf_not_supported: {
+		title: "PDF statements can't be read yet",
+		description:
+			'Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file instead.',
+	},
+	file_too_large: {
+		title: 'This file is too large',
+		description: `A file can be at most ${megabytes(MAX_FILE_BYTES)}. Export shorter periods and import them together.`,
+	},
+	drop_too_large: {
+		title: 'These files are too large together',
+		description: `One import can be at most ${megabytes(MAX_DROP_BYTES)}. Import them in smaller batches.`,
+	},
+	archive_too_large: {
+		title: 'This file is too large',
+		description: 'Export shorter periods and import them together.',
+	},
+	too_many_rows: {
+		title: 'Too many transactions at once',
+		description: `One import can hold ${MAX_ROWS_PER_DROP.toLocaleString('en')} transactions. Export shorter periods and import them one after another.`,
+	},
+	parse_failed: {
+		title: "This file couldn't be read",
+		description: "Something in it doesn't add up. Download it again from your bank and retry.",
+	},
+	parse_timeout: {
+		title: 'Reading this file took too long',
+		description: 'Export a shorter period and try again.',
+	},
+	account_busy: {
+		title: 'This bank is syncing right now',
+		description: 'Try again in a moment.',
+	},
+	target_account_mismatch: {
+		title: 'This file belongs to a different account',
+		description: "Its account or currency doesn't match the one chosen.",
+	},
+	account_bank_conflict: {
+		title: "This account number belongs to another bank's statements",
+		description:
+			"Another bank's statements already use this account number, so the two accounts can't be told apart.",
+	},
+	multiple_bank_connections: {
+		title: 'These files belong to more than one bank',
+		description: "Import each bank's files separately.",
+	},
+	import_busy: {
+		title: 'Wisp is busy right now',
+		description: 'Try again in a moment.',
+	},
+	ambiguous_target_account: {
+		title: 'This file fits more than one account',
+		description: 'More than one of your accounts has the account number this file names.',
+	},
+	target_account_unconfirmed: {
+		title: "This file's account couldn't be confirmed",
+		description: 'Few of its transactions match the account it would go to.',
+	},
+};
+
+/**
+ * The wording of a refusal, the same in the app and in `BankImportError.message`. `bank` names the bank whose export
+ * a `layout_not_recognized` file looked like, when one is known.
+ */
+export function bankImportRefusalCopy(
+	refusal: Pick<BankImportError, 'code' | 'file'>,
+	bank: string | null = null,
+): BankImportRefusalCopy {
+	if (refusal.code === 'layout_not_recognized')
+		return {
+			title: `This file doesn't look the way ${bank ? `${bank}'s` : "your bank's"} exports usually do`,
+			description: 'Try exporting it again, or use CAMT.053 or MT940 if your bank offers them.',
+		};
+	if (refusal.code === 'too_many_files')
+		return refusal.file === null
+			? {
+					title: 'Too many files at once',
+					description: `One import can hold ${MAX_FILES_PER_DROP} files. Import them in smaller batches.`,
+				}
+			: {
+					title: 'This archive holds too many statements',
+					description: `One archive can hold ${MAX_ARCHIVE_ENTRIES} statements. Split it into smaller archives.`,
+				};
+	return REFUSAL_COPY[refusal.code];
+}
+
+/** `BankImportError.message`: the refusal's title and description as one text. */
+export function bankImportRefusalMessage(refusal: Pick<BankImportError, 'code' | 'file'>): string {
+	const {title, description} = bankImportRefusalCopy(refusal);
+	return `${title}. ${description} ${BANK_IMPORT_NOTHING_IMPORTED}`;
 }

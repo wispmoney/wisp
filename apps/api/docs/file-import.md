@@ -52,7 +52,7 @@ Removing an import (`DELETE /bank-imports/:id`) deletes the rows it inserted (ne
 
 Formats, readers and built-in CSV layouts: `file-import-formats.md`.
 
-Real exports of the verified banks are checked locally, outside CI: `real-file-corpus.md`.
+Real exports of the verified banks are checked in CI: `real-file-corpus.md`.
 
 ## Balances
 
@@ -81,7 +81,7 @@ Proposals and saved layouts are limited per user. Proposals store the header and
 
 ## Refusals
 
-Every refusal is a typed code (`src/app/modules/file-import/bank-import-refusal.exception.ts`, mirrored in `@wisp/contracts`) and the web has copy for each (`apps/web/src/features/file-import/utils/refusal-copy.ts`). The parse child can only reach the codes in `PARSE_REFUSAL_CODES`. `mapper_limit_reached` answers 422, not 429, because the web reads every 429 as the API's general rate limit.
+Every refusal is a typed code of `@wisp/contracts`, worded once in `packages/contracts/src/imports.ts` for the API's `message` and the web's copy. The parse child reaches only `PARSE_REFUSAL_CODES`. `mapper_limit_reached` answers 422, not 429, because the web reads every 429 as the API's general rate limit.
 
 ## Running time
 

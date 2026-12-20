@@ -1,177 +1,38 @@
 import {
   BANK_IMPORT_DROP_LIMITS,
   BANK_IMPORT_ERROR_CODES,
-  BANK_IMPORT_MAX_IMPORTED_ACCOUNTS,
-  BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY,
+  BANK_IMPORT_NOTHING_IMPORTED,
   type BankImportAccountQuestion,
   type BankImportError,
   type BankImportErrorCode,
+  type BankImportRefusalCopy,
+  bankImportRefusalCopy,
 } from '@wisp/contracts';
 
 import {layoutBank} from './supported-files';
 
-const {MAX_FILE_BYTES, MAX_FILES_PER_DROP, MAX_DROP_BYTES, MAX_ARCHIVE_ENTRIES, MAX_ROWS_PER_DROP} =
-  BANK_IMPORT_DROP_LIMITS;
-
-export const NOTHING_IMPORTED = 'Nothing was imported.';
-
-type RefusalCopy = {title: string; description: string};
-
-const REFUSAL_COPY: Record<
-  Exclude<BankImportErrorCode, 'layout_not_recognized' | 'mapper_limit_reached' | 'too_many_files'>,
-  RefusalCopy
-> = {
-  unsupported_format: {
-    title: "Wisp can't read this file",
-    description:
-      "It isn't a statement format Wisp knows yet. Supported files lists the formats it reads.",
-  },
-  layout_unknown: {
-    title: "Wisp doesn't know this file's layout yet",
-    description: 'Try another export format from your bank, such as CAMT.053 or MT940.',
-  },
-  mapper_unavailable: {
-    title: "Working out the columns didn't work this time",
-    description: `Try again later. Each try counts towards the ${BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY} allowed in 24 hours.`,
-  },
-  layout_not_mappable: {
-    title: "Wisp couldn't work out this file's columns",
-    description:
-      'Nothing was imported. Try another export format from your bank, such as CAMT.053 or MT940.',
-  },
-  several_accounts: {
-    title: 'This file holds several accounts',
-    description: 'Export one account at a time and import each file on its own.',
-  },
-  layout_proposal_expired: {
-    title: 'This preview has expired',
-    description: 'Work out the columns again to import this file.',
-  },
-  layout_limit_reached: {
-    title: 'You have 50 saved layouts',
-    description: 'Remove one under Supported files before saving another.',
-  },
-  account_limit_reached: {
-    title: `Couldn't add more than ${BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} imported accounts`,
-    description:
-      "That's the most Wisp keeps. Remove accounts you no longer need on Accounts, then import again.",
-  },
-  legacy_xls_not_supported: {
-    title: "Old Excel files aren't supported",
-    description: 'Download the statement as CAMT.053, MT940, CSV or Excel (.xlsx) instead.',
-  },
-  pdf_not_supported: {
-    title: "PDF statements can't be read yet",
-    description:
-      'Download the statement from your bank as CSV, CAMT.053, MT940, OFX or Excel (.xlsx) instead.',
-  },
-  file_too_large: {
-    title: 'This file is too large',
-    description: 'Export shorter periods and import them together.',
-  },
-  drop_too_large: {
-    title: 'These files are too large together',
-    description: 'Import them in smaller batches.',
-  },
-  archive_too_large: {
-    title: 'This file is too large',
-    description: 'Export shorter periods and import them together.',
-  },
-  too_many_rows: {
-    title: 'Too many transactions at once',
-    description: `One import can hold ${MAX_ROWS_PER_DROP.toLocaleString('en')} transactions. Export shorter periods and import them one after another.`,
-  },
-  parse_failed: {
-    title: "This file couldn't be read",
-    description: "Something in it doesn't add up. Download it again from your bank and retry.",
-  },
-  parse_timeout: {
-    title: 'Reading this file took too long',
-    description: 'Export a shorter period and try again.',
-  },
-  account_busy: {
-    title: 'This bank is syncing right now',
-    description: 'Try again in a moment.',
-  },
-  target_account_mismatch: {
-    title: 'This file belongs to a different account',
-    description: "Its account or currency doesn't match the one chosen.",
-  },
-  account_bank_conflict: {
-    title: "This account number belongs to another bank's statements",
-    description:
-      "Another bank's statements already use this account number, so the two accounts can't be told apart.",
-  },
-  multiple_bank_connections: {
-    title: 'These files belong to more than one bank',
-    description: "Import each bank's files separately.",
-  },
-  import_busy: {
-    title: 'Wisp is busy right now',
-    description: 'Try again in a moment.',
-  },
-  ambiguous_target_account: {
-    title: 'This file fits more than one account',
-    description: 'More than one of your accounts has the account number this file names.',
-  },
-  target_account_unconfirmed: {
-    title: "This file's account couldn't be confirmed",
-    description: 'Few of its transactions match the account it would go to.',
-  },
-};
+const {MAX_FILE_BYTES, MAX_FILES_PER_DROP, MAX_DROP_BYTES} = BANK_IMPORT_DROP_LIMITS;
 
 const MAPPER_SENDS = 'It sends the column names and a masked sample of rows to the AI.';
 
-function layoutRefusalCopy(
-  layout: string | undefined,
-  {mappable}: {mappable: boolean},
-): RefusalCopy {
-  const bank = layoutBank(layout);
-  const advice = 'Try exporting it again, or use CAMT.053 or MT940 if your bank offers them.';
-  return {
-    title: `This file doesn't look the way ${bank ? `${bank}'s` : "your bank's"} exports usually do`,
-    description: mappable
-      ? `${advice} Wisp can also work out which column is which. ${MAPPER_SENDS}`
-      : `Wisp didn't import anything from it. ${advice}`,
-  };
-}
-
-export const MAPPER_COPY: RefusalCopy = {
+export const MAPPER_COPY: BankImportRefusalCopy = {
   title: "Wisp doesn't know this file's layout yet",
   description: `Wisp can work out which column is which. ${MAPPER_SENDS}`,
 };
 
-function tooManyFilesCopy(file: number | null): RefusalCopy {
-  return file === null
-    ? {
-        title: 'Too many files at once',
-        description: `One import can hold ${MAX_FILES_PER_DROP} files. Import them in smaller batches.`,
-      }
-    : {
-        title: 'This archive holds too many statements',
-        description: `One archive can hold ${MAX_ARCHIVE_ENTRIES} statements. Split it into smaller archives.`,
-      };
-}
-
-export const LAYOUT_DISCARDED_COPY: RefusalCopy = {
+export const LAYOUT_DISCARDED_COPY: BankImportRefusalCopy = {
   title: "Wisp didn't import anything",
   description: "This layout isn't supported yet.",
 };
 
 const timeFormat = new Intl.DateTimeFormat(undefined, {hour: 'numeric', minute: '2-digit'});
 
-function limitCopy(retryAt: string | undefined, now = new Date()): RefusalCopy {
+function retryWhen(retryAt: string | undefined, now = new Date()) {
   const at = retryAt ? new Date(retryAt) : null;
-  const when = !at
+  return !at
     ? 'tomorrow'
     : `${at.toDateString() === now.toDateString() ? 'today' : 'tomorrow'} at ${timeFormat.format(at)}`;
-  return {
-    title: `You've reached the limit of ${BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY} tries in 24 hours`,
-    description: `Every try at working out columns counts, even one that failed or was cancelled. You can try again ${when}.`,
-  };
 }
-
-const SAYS_NOTHING_IMPORTED: readonly BankImportErrorCode[] = ['layout_not_mappable'];
 
 const RETRYABLE_CODES: readonly BankImportErrorCode[] = ['account_busy', 'import_busy'];
 
@@ -214,13 +75,20 @@ export function refuseBySize(files: readonly Pick<File, 'size'>[]): BankImportEr
   return total > MAX_DROP_BYTES ? refusal('drop_too_large', null) : null;
 }
 
-function refusalCopy(refusal: BankImportError, mappable: boolean) {
-  if (refusal.code === 'layout_not_recognized')
-    return layoutRefusalCopy(refusal.layout, {mappable});
+function refusalCopy(refusal: BankImportError, mappable: boolean): BankImportRefusalCopy {
   if (mappable && refusal.code === 'layout_unknown') return MAPPER_COPY;
-  if (refusal.code === 'mapper_limit_reached') return limitCopy(refusal.retryAt);
-  if (refusal.code === 'too_many_files') return tooManyFilesCopy(refusal.file);
-  return REFUSAL_COPY[refusal.code];
+  const copy = bankImportRefusalCopy(refusal, layoutBank(refusal.layout));
+  if (mappable && refusal.code === 'layout_not_recognized')
+    return {
+      ...copy,
+      description: `${copy.description} Wisp can also work out which column is which. ${MAPPER_SENDS}`,
+    };
+  if (refusal.code === 'mapper_limit_reached')
+    return {
+      ...copy,
+      description: `${copy.description} You can try again ${retryWhen(refusal.retryAt)}.`,
+    };
+  return copy;
 }
 
 export function describeRefusal(
@@ -245,16 +113,11 @@ export function describeRefusal(
   const copy = refusalCopy(refusal, mappable);
   const fileName =
     refusal.file !== null && fileNames.length > 1 ? fileNames[refusal.file - 1] : undefined;
-  const nothingImported =
-    (refusal.code === 'layout_not_recognized' && !mappable && !fileName) ||
-    SAYS_NOTHING_IMPORTED.includes(refusal.code)
-      ? ''
-      : ` ${NOTHING_IMPORTED}`;
   return {
     kind: 'refused',
     code: refusal.code,
     title: copy.title,
-    description: `${fileName ? `${fileName}: ` : ''}${copy.description}${nothingImported}`,
+    description: `${fileName ? `${fileName}: ` : ''}${copy.description} ${BANK_IMPORT_NOTHING_IMPORTED}`,
     retry: RETRYABLE_CODES.includes(refusal.code),
     mapFile: mappable ? refusal.file : null,
   };
