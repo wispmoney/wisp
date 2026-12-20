@@ -1,7 +1,7 @@
 import {jest} from '@jest/globals';
 import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication, Logger} from '@nestjs/common';
-import type {BankConnectionStatus} from '@wisp/contracts';
+import {type BankConnectionStatus, TOO_MANY_REQUESTS_CODE, type TooManyRequestsError} from '@wisp/contracts';
 import {Job, Queue} from 'bullmq';
 import Redis from 'ioredis';
 import {generateKeyPairSync, randomUUID} from 'node:crypto';
@@ -517,10 +517,13 @@ describe('BankConnectionController', () => {
 				.expect(429);
 			expect(Number(cooldown.headers['retry-after'])).toBeGreaterThan(0);
 			expect(Number(cooldown.headers['retry-after'])).toBeLessThanOrEqual(1_800);
-			expect(cooldown.body).toMatchObject({
+			expect(cooldown.body).toEqual({
+				statusCode: 429,
+				code: TOO_MANY_REQUESTS_CODE,
+				message: 'Too many requests. Try again in about 30 minutes.',
 				rateLimitSource: 'enable-banking',
 				retryAfterSeconds: Number(cooldown.headers['retry-after']),
-			});
+			} satisfies TooManyRequestsError);
 			expect(getAspsps).not.toHaveBeenCalled();
 			expect(getSessionAccounts).not.toHaveBeenCalled();
 			expect(await bankSyncRunRepository.countBy({bankConnection: {id: connection.id}})).toBe(1);

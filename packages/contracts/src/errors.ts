@@ -1,8 +1,8 @@
 /**
  * The body of every refused request. `ErrorResponse<Code>` is a refusal that names its cause in `code`: clients branch
  * on the code, never on `message`, and its named details, such as `fields` or `retryAt`, sit beside these fields. A bare
- * `ErrorResponse` may lack a code: it then has the framework's `error`, and a 429 says when to try again and, from bank
- * sync's cooldown, whose limit it hit.
+ * `ErrorResponse` may lack a code: it then has the framework's `error`. A 429 is a `TooManyRequestsError`; from bank
+ * sync's cooldown, `rateLimitSource` says whose limit it hit.
  */
 export type ErrorResponse<Code extends string = never> = {
 	statusCode: number;

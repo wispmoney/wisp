@@ -11,7 +11,13 @@ import type {
 	BankTransactionsResponse,
 	Tag,
 } from '@wisp/contracts';
-import {BANK_REQUEST_MAX_PER_DAY, INVALID_REQUEST_MESSAGE, OTHER_BANK_ID} from '@wisp/contracts';
+import {
+	BANK_REQUEST_MAX_PER_DAY,
+	INVALID_REQUEST_MESSAGE,
+	OTHER_BANK_ID,
+	TOO_MANY_REQUESTS_CODE,
+	type TooManyRequestsError,
+} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {type Server as HttpServer, request as httpRequest} from 'node:http';
@@ -4856,7 +4862,14 @@ describe('Bank imports', () => {
 		for (let sentToday = 1; sentToday < BANK_REQUEST_MAX_PER_DAY; sentToday++)
 			await ask({bankName: 'Example Bank', country: 'NL', fileTypes: ['other']}).expect(204);
 		const refused = await ask({bankName: 'Example Bank', country: 'NL', fileTypes: ['other']}).expect(429);
-		expect(refused.body).toMatchObject({retryAt: expect.any(String)});
+		expect(refused.body).toEqual({
+			statusCode: 429,
+			code: TOO_MANY_REQUESTS_CODE,
+			message: 'Too many requests. Try again in about 24 hours.',
+			retryAfterSeconds: Number(refused.headers['retry-after']),
+		} satisfies TooManyRequestsError);
+		expect(refused.body.retryAfterSeconds).toBeGreaterThan(24 * 60 * 60 - 60);
+		expect(refused.body.retryAfterSeconds).toBeLessThanOrEqual(24 * 60 * 60);
 		expect(await bankRequests.countBy({accountId: owner.id})).toBe(BANK_REQUEST_MAX_PER_DAY);
 		const other = await createOwner();
 		await other.agent

@@ -24,8 +24,9 @@ export class WispError extends Error {
 			new WispError(status, code, messages[code], details);
 	}
 
-	static tooManyRequests(retryAfterSeconds: number) {
+	static tooManyRequests(retryAfterSeconds: number, details: object = {}) {
 		return new WispError(429, TOO_MANY_REQUESTS_CODE, tooManyRequestsMessage(retryAfterSeconds), {
+			...details,
 			retryAfterSeconds,
 		});
 	}

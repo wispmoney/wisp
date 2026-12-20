@@ -16,7 +16,13 @@ export class WispExceptionFilter implements ExceptionFilter {
 
 	catch(exception: unknown, host: ArgumentsHost) {
 		this.report(exception, host);
-		if (exception instanceof WispError) return this.reply(host, exception.body(), exception.status);
+		if (exception instanceof WispError) {
+			const body = exception.body();
+			const response = host.switchToHttp().getResponse<Response>();
+			if (body.retryAfterSeconds !== undefined && !response.headersSent)
+				response.setHeader('Retry-After', String(body.retryAfterSeconds));
+			return this.reply(host, body, exception.status);
+		}
 		return new BaseExceptionFilter(this.adapterHost.httpAdapter).catch(exception, host);
 	}
 

@@ -1,4 +1,4 @@
-import {TOO_MANY_REQUESTS_CODE} from '@wisp/contracts';
+import {TOO_MANY_REQUESTS_CODE, type TooManyRequestsError} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 import {DataSource} from 'typeorm';
@@ -428,7 +428,7 @@ describe('AuthController - Signup', () => {
 						code: TOO_MANY_REQUESTS_CODE,
 						message: 'Too many requests. Try again in about 1 minute.',
 						retryAfterSeconds: 60,
-					}),
+					} satisfies TooManyRequestsError),
 				);
 
 				for (let send = 2; send <= 5; send++) {

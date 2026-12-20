@@ -1,6 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {Throttle, seconds} from '@nestjs/throttler';
-import {TOO_MANY_REQUESTS_CODE} from '@wisp/contracts';
+import {TOO_MANY_REQUESTS_CODE, type TooManyRequestsError} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 
@@ -60,7 +60,7 @@ describe('Request limits (e2e)', () => {
 				code: TOO_MANY_REQUESTS_CODE,
 				message: 'Too many requests. Try again in about 30 seconds.',
 				retryAfterSeconds: 30,
-			});
+			} satisfies TooManyRequestsError);
 			expect(throttled.headers['retry-after']).toBe('30');
 
 			await getHealth().expect(429);
