@@ -9,6 +9,7 @@ import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
+import {namedBank} from '@modules/banking/bank-identity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankImportLayoutMiss} from '@modules/file-import/bank-import-layout-miss.entity';
 import {BankImportLayoutProposal} from '@modules/file-import/bank-import-layout-proposal.entity';
@@ -1304,6 +1305,7 @@ describe('Bank import column mapper', () => {
 		const earlier = await fixtures.createBankAccount(files, {
 			providerAccountId: 'file-bank:example  BANK:EUR',
 			currency: 'EUR',
+			...namedBank('example  BANK'),
 		});
 
 		const imported = await drop(agent, BALANCE_CSV).expect(201);

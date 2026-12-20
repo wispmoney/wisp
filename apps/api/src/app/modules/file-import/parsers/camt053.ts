@@ -7,6 +7,7 @@ import {checkedDate} from './dates';
 import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, StatementBalance, institutionBic} from './parse-result';
 import {latin1HeadWithoutBom} from './sniff';
+import {balancesAfter} from './statement-balance';
 import {child, children, parseXml} from './xml';
 
 /**
@@ -235,17 +236,19 @@ function reconcileBalances(
 	};
 	if (!opening || !closing) return result;
 
-	const total = rows.reduce((sum, row) => sum + row.units, opening.units);
-	if (total !== closing.units) throw new ParseRefusal('parse_failed');
-	if (rows.length > 1 && !order) return result;
 	const bookingOrder = rows.map((_row, index) => index);
 	if (order === 'newest_first') bookingOrder.reverse();
-	let running = opening.units;
+	const running = balancesAfter(
+		opening.units,
+		bookingOrder.map((index) => rows[index].units),
+		closing.units,
+	);
+	if (!running) throw new ParseRefusal('parse_failed');
+	if (rows.length > 1 && !order) return result;
 	const after: string[] = [];
-	for (const index of bookingOrder) {
-		running += rows[index].units;
-		after[index] = formatUnits(running, scale);
-	}
+	bookingOrder.forEach((index, position) => {
+		after[index] = formatUnits(running[position], scale);
+	});
 	return {...result, balanceAfter: after};
 }
 

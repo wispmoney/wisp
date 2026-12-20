@@ -129,8 +129,10 @@ function ownerEditsOf(row: BankTransaction, tagIds: ReadonlyMap<string, string[]
 	};
 }
 
-function categoryInputHashOf(row: BankTransaction, aspspName: string | undefined): string {
-	return createBankTransactionCategorizationInputHash(toBankTransactionCategorizationInput({...row, aspspName}));
+function categoryInputHashOf(row: BankTransaction, bankName: string | null): string {
+	return createBankTransactionCategorizationInputHash(
+		toBankTransactionCategorizationInput({...row, aspspName: bankName}),
+	);
 }
 
 function isWithinSyncCoverage(day: string | null | undefined, coverage: SyncCoverage | null): boolean {
@@ -296,11 +298,11 @@ export class BankTransactionPersistenceService {
 		ownerId: Account['id'],
 		bankAccount: BankAccount,
 		transactions: readonly BankTransactionInput[],
-		aspspName: string,
+		bankName: string,
 		syncCoverage: SyncCoverage | null,
 	): Promise<PersistTransactionsResult> {
 		const unassignedTransactionValues = transactions.map((transaction) =>
-			this.toBankTransactionValues(bankAccount, transaction, aspspName),
+			this.toBankTransactionValues(bankAccount, transaction, bankName),
 		);
 		const stableIdentityGroupKeys = [
 			...new Set(unassignedTransactionValues.map(({stableIdentityGroupKey}) => stableIdentityGroupKey)),
@@ -437,7 +439,7 @@ export class BankTransactionPersistenceService {
 			if (
 				!currentValue ||
 				(existingTransaction.categoryInputHash !== null &&
-					categoryInputHashOf(existingTransaction, aspspName) === currentValue.categoryInputHash)
+					categoryInputHashOf(existingTransaction, bankName) === currentValue.categoryInputHash)
 			) {
 				continue;
 			}
@@ -477,11 +479,11 @@ export class BankTransactionPersistenceService {
 		ownerId: Account['id'],
 		bankAccount: BankAccount,
 		transactions: readonly BankTransactionInput[],
-		aspspName: string,
+		bankName: string | null,
 		{importId, statementNumbering}: ImportedTransactionsTarget,
 	): Promise<{insertedTransactionIds: string[]}> {
 		const unassignedTransactionValues = transactions.map((transaction) =>
-			this.toBankTransactionValues(bankAccount, transaction, aspspName),
+			this.toBankTransactionValues(bankAccount, transaction, bankName),
 		);
 		const newRowsByGroup = new Map<string, number>();
 		for (const {stableIdentityGroupKey} of unassignedTransactionValues) {
@@ -649,7 +651,7 @@ export class BankTransactionPersistenceService {
 		ownerId: Account['id'],
 		bankAccount: BankAccount,
 		finalDays: FinalSyncDays,
-		aspspName: string,
+		bankName: string,
 		takenOverIds: readonly string[],
 	): Promise<SweepImportedRowsResult> {
 		const records = this.importedRowRecords.records;
@@ -732,7 +734,7 @@ export class BankTransactionPersistenceService {
 		for (const row of withEdits) {
 			const target = targets.get(row.id);
 			if (!target) continue;
-			const applied = await this.applyOwnerEdits(repository, ownerId, target, editsOf(row)!, aspspName);
+			const applied = await this.applyOwnerEdits(repository, ownerId, target, editsOf(row)!, bankName);
 			if (Object.values(applied).some(Boolean)) moved += 1;
 			if (applied.ownTransferOverride) recomputeIds.push(target);
 		}
@@ -773,7 +775,7 @@ export class BankTransactionPersistenceService {
 		ownerId: Account['id'],
 		imported: BankAccount,
 		synced: BankAccount,
-		aspspName: string,
+		bankName: string,
 		syncCoverage: SyncCoverage | null,
 	): Promise<void> {
 		const rows = await repository.find({
@@ -809,7 +811,7 @@ export class BankTransactionPersistenceService {
 			const row = rows.find(({id}) => id === outcome.existingId)!;
 			const edits = ownerEditsOf(row, tagIds);
 			if (hasOwnerEdits(edits))
-				await this.applyOwnerEdits(repository, ownerId, bankRows[index].id, edits, aspspName);
+				await this.applyOwnerEdits(repository, ownerId, bankRows[index].id, edits, bankName);
 			replaced.set(row.id, bankRows[index].id);
 		}
 		if (replaced.size > 0) {
@@ -891,7 +893,7 @@ export class BankTransactionPersistenceService {
 		ownerId: Account['id'],
 		transactionId: string,
 		edits: OwnerEdits,
-		aspspName: string | undefined,
+		bankName: string | null,
 	): Promise<AppliedOwnerEdits> {
 		const applied = {category: false, ownTransferOverride: false, leftOutOfTotals: false, note: false, tags: false};
 		if (edits.category) {
@@ -906,7 +908,7 @@ export class BankTransactionPersistenceService {
 					transactionId,
 					manualCategoryValues(
 						edits.category as BankTransactionCategory,
-						categoryInputHashOf(target, aspspName),
+						categoryInputHashOf(target, bankName),
 					),
 					`"categorySource" IS DISTINCT FROM 'MANUAL'`,
 				);
@@ -1002,7 +1004,11 @@ export class BankTransactionPersistenceService {
 		);
 	}
 
-	private toBankTransactionValues(bankAccount: BankAccount, transaction: BankTransactionInput, aspspName: string) {
+	private toBankTransactionValues(
+		bankAccount: BankAccount,
+		transaction: BankTransactionInput,
+		bankName: string | null,
+	) {
 		const creditDebitIndicator = transaction.creditDebitIndicator;
 		const amount = this.toSignedAmount(transaction.amount, creditDebitIndicator);
 		const currency = normalizeBankCode(transaction.currency);
@@ -1029,7 +1035,7 @@ export class BankTransactionPersistenceService {
 		const transactionType = normalizeBankTransactionType({
 			code: bankTransactionCode ?? undefined,
 			subCode: bankTransactionSubCode ?? undefined,
-			aspspName,
+			aspspName: bankName,
 		});
 		const merchantCategoryCode = truncate(transaction.merchantCategoryCode, 16);
 		const hasBalanceAfter = Boolean(transaction.balanceAfterAmount && transaction.balanceAfterCurrency);
@@ -1084,7 +1090,7 @@ export class BankTransactionPersistenceService {
 				creditDebitIndicator,
 				bankTransactionCode,
 				bankTransactionSubCode,
-				aspspName,
+				aspspName: bankName,
 				description,
 				counterpartyName,
 				bankTransactionDescription,
