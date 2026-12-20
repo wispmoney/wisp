@@ -17,7 +17,7 @@ type Configuration = Pick<ConfigurationService, 'get'>;
 
 type AccountRedisKey = {
 	key(config: Configuration, accountId: Account['id']): string;
-	keysItNames?(redis: Redis, key: string, config: Configuration): Promise<string[]>;
+	dependentKeys?(redis: Redis, key: string, config: Configuration): Promise<string[]>;
 };
 
 const ACCOUNT_REDIS_KEYS = {
@@ -28,7 +28,7 @@ const ACCOUNT_REDIS_KEYS = {
 	},
 	passwordReset: {
 		key: (config, accountId) => passwordResetAccountKey(config.get('PASSWORD_RESET_REDIS_KEY'), accountId),
-		keysItNames: async (redis, key, config) => {
+		dependentKeys: async (redis, key, config) => {
 			const tokenHash = await redis.get(key);
 			return tokenHash ? [passwordResetTokenKey(config.get('PASSWORD_RESET_REDIS_KEY'), tokenHash)] : [];
 		},
@@ -36,7 +36,7 @@ const ACCOUNT_REDIS_KEYS = {
 	sessionGeneration: {key: (config, accountId) => sessionGenerationKey(config.get('SESSION_REDIS_KEY'), accountId)},
 	bankAuthorizations: {
 		key: (_config, accountId) => bankAuthorizationAccountIndexKey(accountId),
-		keysItNames: (redis, key) => redis.smembers(key),
+		dependentKeys: (redis, key) => redis.smembers(key),
 	},
 } satisfies Record<string, AccountRedisKey>;
 
@@ -53,8 +53,10 @@ export function accountRedisKeys(config: Configuration, accountId: Account['id']
 export async function removeAccountRedisKeys(redis: Redis, config: Configuration, accountId: Account['id']) {
 	const entries: AccountRedisKey[] = Object.values(ACCOUNT_REDIS_KEYS);
 	const keys = entries.map((entry) => entry.key(config, accountId));
-	const named = await Promise.all(
-		entries.map((entry, index) => entry.keysItNames?.(redis, keys[index], config) ?? Promise.resolve([])),
+	const dependents = await Promise.allSettled(
+		entries.map((entry, index) => entry.dependentKeys?.(redis, keys[index], config) ?? Promise.resolve([])),
 	);
-	await redis.del(...keys, ...named.flat());
+	await redis.del(...keys, ...dependents.flatMap((found) => (found.status === 'fulfilled' ? found.value : [])));
+	const failed = dependents.find((found) => found.status === 'rejected');
+	if (failed) throw failed.reason;
 }

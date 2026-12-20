@@ -10,6 +10,7 @@ import {REDIS} from '@core/redis/redis.constants';
 import {ACCOUNT_DELETED_EMAIL_SUBJECT, ACCOUNT_DELETED_MESSAGE} from '@modules/account/account-deletion.service';
 import {accountRedisKeys} from '@modules/account/account-redis-keys';
 import {Account} from '@modules/account/account.entity';
+import {signupCodeKey} from '@modules/account/auth-secret-keys';
 import {INVALID_PASSWORD, PASSWORD_RESET_INVALID_TOKEN} from '@modules/auth/api/constants/api-messages.constants';
 import {BankAccountBalance} from '@modules/banking/bank-account-balance.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
@@ -295,8 +296,11 @@ describe('AccountController - DELETE /accounts/me', () => {
 		const resetToken = EmailUtils.extractToken(resetEmail?.Text);
 		await agent.post('/auth/two-factor/setup').send({password}).expect(201);
 		const accountKeys = accountRedisKeys(app.get(ConfigurationService), accountId);
+		const signupCode = signupCodeKey(app.get(ConfigurationService).get('EMAIL_VERIFICATION_REDIS_KEY'), accountId);
+		await redis.set(signupCode, 'pending', 'EX', 600);
 		expect(await redisKeysHoldingAccount(redis, accountId)).toEqual(
 			expect.arrayContaining([
+				signupCode,
 				accountKeys.emailChange,
 				accountKeys.twoFactorSetup,
 				accountKeys.passwordReset,
