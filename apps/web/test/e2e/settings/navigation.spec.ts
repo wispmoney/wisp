@@ -156,14 +156,14 @@ test.describe('Settings navigation', () => {
     await expect(gear).toBeFocused();
   });
 
-  test('on desktop, each Settings section opens in place of the last, so going back closes Settings', async ({
+  test('on desktop, each Settings section shows under its own title, marked in the menu, with its first line at one height', async ({
     page,
   }) => {
-    const {helpHeading, gear} = await openHelpScrolled(page);
-
-    await gear.click();
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto('/settings/profile');
     const dialog = settingsDialog(page).root;
     const nav = dialog.getByRole('navigation', {name: 'Settings sections'});
+    await expect(profileSettings(page).changeName).toBeVisible();
 
     const firstLines: number[] = [];
     for (const section of [...SECTIONS].reverse()) {
@@ -177,6 +177,23 @@ test.describe('Settings navigation', () => {
       firstLines.push(await firstLineTop(dialog));
     }
     expect(Math.max(...firstLines) - Math.min(...firstLines)).toBeLessThan(1);
+  });
+
+  test('on desktop, a Settings section opens in place of the last, so going back closes Settings', async ({
+    page,
+  }) => {
+    const {helpHeading, gear} = await openHelpScrolled(page);
+
+    await gear.click();
+    const dialog = settingsDialog(page).root;
+    const nav = dialog.getByRole('navigation', {name: 'Settings sections'});
+    for (const section of SECTIONS.filter(
+      ({path}) => path === 'integrations' || path === 'security',
+    )) {
+      await nav.getByRole('link', {name: section.label, exact: true}).click();
+      await expect(page).toHaveURL(new RegExp(`/settings/${section.path}$`));
+      await expect(section.shows(page)).toBeVisible();
+    }
 
     await page.goBack();
     await expectClosedOver(page, /\/help$/, helpHeading);

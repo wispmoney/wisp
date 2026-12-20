@@ -2,11 +2,12 @@ import {accountDeletion, expect, loginForm, sidebar, test} from '../../fixtures'
 import {countAfterToasts} from '../../utils/toasts';
 
 test.describe('Account Settings: Delete account', () => {
-  test('should delete the account after password confirmation', async ({
+  test.use({viewport: {width: 393, height: 852}});
+
+  test('asks for the password before deleting, and Cancel clears what was typed', async ({
     page,
-    freshAccount: {email, password},
+    freshAccount: _account,
   }) => {
-    await page.setViewportSize({width: 393, height: 852});
     await page.goto('/settings/data');
 
     await accountDeletion(page).open.click();
@@ -32,14 +33,25 @@ test.describe('Account Settings: Delete account', () => {
     await accountDeletion(page).open.click();
     await expect(accountDeletion(page).password).toHaveValue('');
     await expect(page.getByText('Please enter your password.')).toBeHidden();
+  });
 
+  test('says once that a wrong password is wrong', async ({page, freshAccount: _account}) => {
+    await page.goto('/settings/data');
+    await accountDeletion(page).open.click();
     await accountDeletion(page).password.fill('wrong-password');
     await accountDeletion(page).confirm.click();
     await expect(page.getByText('That password is wrong. Try again.')).toBeVisible();
     expect(await countAfterToasts(page, page.getByText('That password is wrong. Try again.'))).toBe(
       1,
     );
+  });
 
+  test('deletes the account after password confirmation, and it can no longer log in', async ({
+    page,
+    freshAccount: {email, password},
+  }) => {
+    await page.goto('/settings/data');
+    await accountDeletion(page).open.click();
     await accountDeletion(page).password.fill(password);
     await accountDeletion(page).confirm.click();
 
