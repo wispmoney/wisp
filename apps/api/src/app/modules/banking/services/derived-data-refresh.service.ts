@@ -76,8 +76,7 @@ function ownTransferScope(
 	ownTransferIds: RefreshPlan['ownTransferIds'],
 	reclassifiedIds: readonly string[] | null,
 ): OwnTransferRecomputeScope | undefined | 'skip' {
-	if (ownTransferIds === null) return undefined;
-	if (reclassifiedIds === null) return undefined;
+	if (ownTransferIds === null || reclassifiedIds === null) return undefined;
 	if (ownTransferIds === 'if-reclassified') return reclassifiedIds.length > 0 ? undefined : 'skip';
 	return {transactionIds: [...new Set([...ownTransferIds, ...reclassifiedIds])]};
 }
