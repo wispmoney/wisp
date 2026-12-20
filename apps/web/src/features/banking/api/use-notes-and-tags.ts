@@ -81,6 +81,9 @@ function refreshTagged(queryClient: QueryClient) {
   ]);
 }
 
+export const NOTE_UPDATE_KEY = ['bank-transaction-note'] as const;
+export const TAGS_UPDATE_KEY = ['bank-transaction-tags'] as const;
+
 export const useUpdateNote = () => {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation<
@@ -88,13 +91,14 @@ export const useUpdateNote = () => {
     HttpError,
     BankTransactionNoteUpdate & {id: BankTransaction['id']}
   >({
+    mutationKey: NOTE_UPDATE_KEY,
     mutationFn: ({id, note}) =>
       api.patch<BankTransaction>(`/bank-transactions/${id}/note`, {
         note,
       } satisfies BankTransactionNoteUpdate),
-    onSuccess: async (updated) => {
+    onSuccess: (updated) => {
       showSavedTransaction(queryClient, updated);
-      await refreshFiltered(queryClient, searches);
+      void refreshFiltered(queryClient, searches);
     },
   });
   return {updateNote: mutateAsync, isPending};
@@ -107,17 +111,16 @@ export const useUpdateTransactionTags = () => {
     HttpError,
     BankTransactionTagsUpdate & {id: BankTransaction['id']}
   >({
+    mutationKey: TAGS_UPDATE_KEY,
     mutationFn: ({id, tagIds}) =>
       api.put<BankTransaction>(`/bank-transactions/${id}/tags`, {
         tagIds,
       } satisfies BankTransactionTagsUpdate),
-    onSuccess: async (updated) => {
+    onSuccess: (updated) => {
       showSavedTransaction(queryClient, updated);
-      await Promise.all([
-        queryClient.invalidateQueries({queryKey: tagQueryKeys.all}),
-        queryClient.invalidateQueries({queryKey: dashboardQueryKeys.root, predicate: tagTotals}),
-        refreshFiltered(queryClient, filtersByTag),
-      ]);
+      void queryClient.invalidateQueries({queryKey: tagQueryKeys.all});
+      void queryClient.invalidateQueries({queryKey: dashboardQueryKeys.root, predicate: tagTotals});
+      void refreshFiltered(queryClient, filtersByTag);
     },
   });
   return {updateTransactionTags: mutateAsync, isPending};

@@ -18,11 +18,13 @@ import {
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
+import {useIsOnline} from '@/hooks/use-connection';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
 import {
+  canUndo,
   correctionAnnouncement,
   correctionFlash,
   inTotalsLabel,
@@ -31,6 +33,7 @@ import {
 } from '../../utils/details';
 import {categoryOf, signedAmount} from '../../utils/lines';
 import {CategoryMark} from '../transaction-row';
+import {OfflineNote} from './offline-note';
 import type {Step} from './transaction-details';
 
 const NAV_ROW =
@@ -128,6 +131,7 @@ export function DetailsStep({
   const notice = undoMessage(correction.undo);
   const announced = correctionAnnouncement(correction.undo);
   const flash = useFlash(correctionFlash(correction.undo));
+  const online = useIsOnline();
   return (
     <>
       <p role='status' className='sr-only'>
@@ -138,13 +142,21 @@ export function DetailsStep({
           {notice}
         </p>
       )}
-      {correction.refresh === 'failed' && (
+      {(correction.refresh === 'failed' || correction.refresh === 'retrying') && (
         <p role='alert' className='flex flex-wrap items-center gap-x-3 text-detail text-ink-soft'>
           {"Saved. Couldn't refresh the rest of your transactions."}
-          <Button variant='text' className='mx-0' onClick={() => void correction.retryRefresh()}>
+          <Button
+            variant='text'
+            className='mx-0'
+            busy={correction.refresh === 'retrying'}
+            onClick={() => void correction.retryRefresh()}
+          >
             Try again
           </Button>
         </p>
+      )}
+      {!online && canUndo(correction.undo) && (
+        <OfflineNote>{"You're offline. Connect to the internet to undo this change."}</OfflineNote>
       )}
       <div className='flex flex-col items-center pt-2 text-center'>
         <IdentityMark transaction={transaction} />

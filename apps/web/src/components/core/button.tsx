@@ -36,7 +36,7 @@ const VARIANTS = {
   text: cn(TEXT_LOOK, 'enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet'),
   header: cn(
     'min-h-control gap-link-gap rounded-focus px-2.5 text-link text-action underline-offset-3 [&_svg]:size-4',
-    'wide:min-h-layer-button wide:text-control enabled:not-aria-disabled:hover:underline',
+    'wide:min-h-layer-button wide:text-control enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet',
   ),
 } as const;
 

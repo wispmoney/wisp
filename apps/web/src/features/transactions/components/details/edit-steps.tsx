@@ -1,3 +1,4 @@
+import {useIsMutating} from '@tanstack/react-query';
 import {BANK_TRANSACTION_NOTE_MAX_LENGTH, type BankTransaction} from '@wisp/contracts';
 import {Plus} from 'lucide-react';
 import {useState} from 'react';
@@ -7,6 +8,8 @@ import {SearchList} from '@/components/core/search-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {useUpdateLeftOutOfTotals} from '@/features/banking/api/use-left-out-of-totals';
 import {
+  NOTE_UPDATE_KEY,
+  TAGS_UPDATE_KEY,
   tagSaveFailure,
   useCreateTag,
   useGetTags,
@@ -19,6 +22,7 @@ import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/forma
 import {useIsOnline} from '@/hooks/use-connection';
 import {wasToasted} from '@/utils/api';
 
+import {OfflineNote} from './offline-note';
 import type {Draft, DraftChange} from './transaction-details';
 
 type StepProps = {
@@ -30,6 +34,16 @@ type StepProps = {
 const QUESTION = 'font-display text-target text-ink';
 const HINT = 'text-detail text-ink-quiet';
 const FAILURE = 'text-detail text-negative';
+const OFFLINE = "You're offline. Connect to the internet to save this change.";
+
+function useSavingElsewhere(mutationKey: readonly string[], id: BankTransaction['id']) {
+  return (
+    useIsMutating({
+      mutationKey: [...mutationKey],
+      predicate: (mutation) => (mutation.state.variables as {id?: string} | undefined)?.id === id,
+    }) > 0
+  );
+}
 
 export function NoteStep({transaction, draft, onChange}: StepProps) {
   return (
@@ -59,32 +73,37 @@ export function SaveNote({
   onSaved: (saved: Draft) => void;
 }) {
   const {updateNote, isPending} = useUpdateNote();
+  const saving = useSavingElsewhere(NOTE_UPDATE_KEY, transaction.id) || isPending;
   const online = useIsOnline();
-  const [failed, setFailed] = useState(false);
+  const [failures, setFailures] = useState(0);
   const save = async () => {
-    setFailed(false);
     try {
       await updateNote({id: transaction.id, note: (draft.note ?? '').trim() || null});
+      setFailures(0);
       onSaved(draft);
     } catch (error) {
-      setFailed(!wasToasted(error));
+      if (!wasToasted(error)) setFailures((count) => count + 1);
     }
   };
   return (
     <div className='flex w-full flex-col gap-2'>
       <Button
         className='w-full'
-        busy={isPending}
+        busy={saving}
         busyLabel='Saving…'
         disabled={draft.note === null || !online}
         onClick={() => void save()}
       >
-        {failed ? 'Try again' : 'Save note'}
+        {failures > 0 ? 'Try again' : 'Save note'}
       </Button>
-      {failed && (
-        <p role='alert' className={FAILURE}>
-          {"Couldn't save the note."}
-        </p>
+      {!online && !saving ? (
+        <OfflineNote>{OFFLINE}</OfflineNote>
+      ) : (
+        failures > 0 && (
+          <p key={failures} role='alert' className={FAILURE}>
+            {"Couldn't save the note."}
+          </p>
+        )
       )}
     </div>
   );
@@ -164,32 +183,37 @@ export function SaveTags({
   onSaved: (saved: Draft) => void;
 }) {
   const {updateTransactionTags, isPending} = useUpdateTransactionTags();
+  const saving = useSavingElsewhere(TAGS_UPDATE_KEY, transaction.id) || isPending;
   const online = useIsOnline();
-  const [failed, setFailed] = useState(false);
+  const [failures, setFailures] = useState(0);
   const save = async () => {
-    setFailed(false);
     try {
       await updateTransactionTags({id: transaction.id, tagIds: draft.tags ?? []});
+      setFailures(0);
       onSaved(draft);
     } catch (error) {
-      setFailed(!wasToasted(error));
+      if (!wasToasted(error)) setFailures((count) => count + 1);
     }
   };
   return (
     <div className='flex w-full flex-col gap-2'>
       <Button
         className='w-full'
-        busy={isPending}
+        busy={saving}
         busyLabel='Saving…'
         disabled={draft.tags === null || !online}
         onClick={() => void save()}
       >
-        {failed ? 'Try again' : 'Save tags'}
+        {failures > 0 ? 'Try again' : 'Save tags'}
       </Button>
-      {failed && (
-        <p role='alert' className={FAILURE}>
-          {"Couldn't save the tags."}
-        </p>
+      {!online && !saving ? (
+        <OfflineNote>{OFFLINE}</OfflineNote>
+      ) : (
+        failures > 0 && (
+          <p key={failures} role='alert' className={FAILURE}>
+            {"Couldn't save the tags."}
+          </p>
+        )
       )}
     </div>
   );
@@ -229,6 +253,7 @@ export function TotalsStep({
       >
         {leaveOut ? 'Leave out of totals' : 'Count in totals'}
       </Button>
+      {!online && <OfflineNote>{OFFLINE}</OfflineNote>}
     </div>
   );
 }
@@ -274,6 +299,7 @@ export function TransferStep({
       >
         {marked ? 'Unmark own transfer' : 'Mark as own transfer'}
       </Button>
+      {!online && <OfflineNote>{OFFLINE}</OfflineNote>}
     </div>
   );
 }

@@ -206,9 +206,9 @@ function DetailsSession({
       case 'tags':
         return <TagsStep transaction={transaction} draft={draft} onChange={change} />;
       case 'totals':
-        return <TotalsStep transaction={transaction} onDone={() => goTo('details')} />;
+        return <TotalsStep transaction={transaction} onDone={() => finish(visit, draft)} />;
       case 'transfer':
-        return <TransferStep transaction={transaction} onDone={() => goTo('details')} />;
+        return <TransferStep transaction={transaction} onDone={() => finish(visit, draft)} />;
       case 'history':
         return <HistoryStep transaction={transaction} onOpen={onOpenTransaction} />;
     }

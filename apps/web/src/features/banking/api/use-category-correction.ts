@@ -9,7 +9,7 @@ import {
   type BankTransactionCategoryUpdateResult,
   type BankTransactionUndoResult,
 } from '@wisp/contracts';
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 
 import {HttpError, NetworkError, api, errorCode, isAuthError, wasToasted} from '@/utils/api';
 
@@ -41,7 +41,7 @@ export const useCategoryImpact = (
   });
 
 export type CorrectionPhase = 'idle' | 'saving' | 'checking' | 'failed' | 'unreachable';
-export type RefreshState = 'idle' | 'refreshing' | 'failed';
+export type RefreshState = 'idle' | 'refreshing' | 'retrying' | 'failed';
 export type UndoState =
   | {kind: 'none'}
   | {kind: 'ready'; undoId: string; changed: number}
@@ -60,6 +60,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
   const [phase, setPhase] = useState<CorrectionPhase>('idle');
   const [refresh, setRefresh] = useState<RefreshState>('idle');
   const [undo, setUndo] = useState<UndoState>({kind: 'none'});
+  const saves = useRef(0);
   const mutationKey = [...bankQueryKeys.transaction(transactionId), 'correction'];
   const writing = useIsMutating({mutationKey}) > 0;
   const patch = useMutation({
@@ -87,8 +88,8 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
     );
   };
 
-  const refreshAfter = async (includingOpen = false) => {
-    setRefresh('refreshing');
+  const refreshAfter = async (includingOpen = false, retry = false) => {
+    setRefresh(retry ? 'retrying' : 'refreshing');
     try {
       await invalidateBankDerivedData(queryClient, {
         exceptTransactionId: includingOpen ? undefined : transactionId,
@@ -122,6 +123,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
   };
 
   const save = async ({category, applyToTransactionIds}: Correction) => {
+    saves.current += 1;
     setPhase('saving');
     setRefresh('idle');
     try {
@@ -142,6 +144,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
   const takeBack = async () => {
     if (undo.kind !== 'ready' && undo.kind !== 'failed') return;
     const {undoId} = undo;
+    const startedAfter = saves.current;
     setUndo({kind: 'undoing', undoId});
     try {
       const result = await restore.mutateAsync(undoId);
@@ -155,6 +158,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
     }
     try {
       const stored = await api.get<BankTransaction>(`/bank-transactions/${transactionId}`);
+      if (saves.current !== startedAfter) return;
       await show(stored);
     } catch {
       void refreshAfter(true);
@@ -177,7 +181,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
     save,
     check,
     takeBack,
-    retryRefresh: () => refreshAfter(true),
+    retryRefresh: () => refreshAfter(true, true),
     settle: () => setPhase('idle'),
     reset,
   };

@@ -24,6 +24,7 @@ import {formatCurrency} from '@/utils/format-currency';
 
 import {shortDate, signedAmount} from '../../utils/lines';
 import {CategoryChoiceMark} from './category-step';
+import {OfflineNote} from './offline-note';
 import type {useMonthSpending} from './use-month-spending';
 
 type Impact = UseQueryResult<BankTransactionCategoryImpact, Error>;
@@ -130,7 +131,13 @@ const PHASE_NOTES: Record<CorrectionPhase, string | null> = {
 function PhaseNote({phase}: {phase: CorrectionPhase}) {
   const busy = phase === 'saving' || phase === 'checking';
   const [settled, setSettled] = useState(phase);
+  const [wasBusy, setWasBusy] = useState(busy);
+  const [attempt, setAttempt] = useState(0);
   if (!busy && settled !== phase) setSettled(phase);
+  if (busy !== wasBusy) {
+    setWasBusy(busy);
+    if (!busy) setAttempt(attempt + 1);
+  }
   return (
     <>
       <p role='status' className='sr-only'>
@@ -138,18 +145,10 @@ function PhaseNote({phase}: {phase: CorrectionPhase}) {
           ? 'Lost the connection. Checking whether the change was saved…'
           : null}
       </p>
-      <p role='alert' className='text-detail text-negative empty:hidden'>
+      <p key={attempt} role='alert' className='text-detail text-negative empty:hidden'>
         {PHASE_NOTES[busy ? settled : phase]}
       </p>
     </>
-  );
-}
-
-function Offline() {
-  return (
-    <p role='status' className='text-detail text-ink-quiet'>
-      {"You're offline. Connect to the internet to save this change."}
-    </p>
   );
 }
 
@@ -184,7 +183,7 @@ export function UpdateButton({
         </Button>
       )}
       {!online && phase !== 'saving' && phase !== 'checking' ? (
-        <Offline />
+        <OfflineNote>{"You're offline. Connect to the internet to save this change."}</OfflineNote>
       ) : (
         <PhaseNote phase={phase} />
       )}
