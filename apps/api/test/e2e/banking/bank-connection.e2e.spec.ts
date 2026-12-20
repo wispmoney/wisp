@@ -1797,6 +1797,11 @@ describe('BankConnectionController', () => {
 	});
 
 	it('refreshes the newest of two expired connections to the bank on re-authorization, leaving the older one and any added after it started unchanged', async () => {
+		await bankConnectionRepository
+			.createQueryBuilder()
+			.delete()
+			.where('accountId = :accountId', {accountId: account.id})
+			.execute();
 		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		const createExpiredConnection = async (providerSessionId: string, createdAt: Date) => {
 			const {connection} = await createAuthorizedConnectionFixture(
