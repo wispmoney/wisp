@@ -71,11 +71,6 @@ const RAW_SQL_FILES = {
 		`${BANKING}/reporting-currency.ts`,
 		`${BANKING}/tags/tag.service.ts`,
 	],
-	'moves in WISP-501': [
-		`${FILE_IMPORT}/bank-coverage-digest.service.ts`,
-		`${FILE_IMPORT}/bank-import.service.ts`,
-		`${FILE_IMPORT}/imported-row-records.service.ts`,
-	],
 	'moves in WISP-502': [
 		`${SERVICES}/account-history-writer.service.ts`,
 		`${SERVICES}/bank-account-join.service.ts`,
@@ -102,7 +97,9 @@ const RAW_SQL_FILES = {
 		`${SERVICES}/bank-transaction-summary.service.ts`,
 		`${SERVICES}/file-connection.ts`,
 		`${SERVICES}/fx-rate.service.ts`,
+		`${FILE_IMPORT}/bank-import.service.ts`,
 		`${FILE_IMPORT}/daily-limit.ts`,
+		`${FILE_IMPORT}/imported-row-records.service.ts`,
 		`${MODULES}/operator/operator-stats.service.ts`,
 		`${MODULES}/web-vitals/web-vitals.service.ts`,
 	],
@@ -124,7 +121,6 @@ const OWNER_JOIN_EXCEPTIONS = {
 		`${BANKING}/own-transfer/own-transfer-recompute.ts`,
 		`${BANKING}/tags/tag.service.ts`,
 	],
-	'moves in WISP-501': [`${FILE_IMPORT}/bank-import.service.ts`, `${FILE_IMPORT}/imported-row-records.service.ts`],
 	'moves in WISP-502': [
 		`${BANKING}/categorization/categorization-context-loader.service.ts`,
 		`${BANKING}/categorization/categorization-scheduler.service.ts`,
