@@ -43,7 +43,7 @@ const REPLACE_STATE_SCRIPT = [
 	'return 1',
 ].join('\n');
 
-export type BankingAuthorizationState = {
+type BankingAuthorizationState = {
 	accountId: string;
 	connectionId: string;
 	aspspName: string;
@@ -52,7 +52,7 @@ export type BankingAuthorizationState = {
 	authorizationId?: string;
 };
 
-export type BankingAuthorizationStateConsumption =
+type BankingAuthorizationStateConsumption =
 	{status: 'consumed'; state: BankingAuthorizationState} | {status: 'already_consumed'} | {status: 'invalid'};
 
 @Injectable()
