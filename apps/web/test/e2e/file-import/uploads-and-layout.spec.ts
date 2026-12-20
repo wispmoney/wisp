@@ -2,6 +2,8 @@ import type {Locator, Page, Request, Route} from '@playwright/test';
 import {type BankImportDoubtfulRow, type BankImportNeverSentRow} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
+import {candidate} from '../../data/bank-import-doubtful-row.data';
+import {fileRow} from '../../data/bank-import-file-row.data';
 import {API_URL, accountsPage, expect, sidebar, statementImport, test} from '../../fixtures';
 import {
   errorReply,
@@ -24,16 +26,11 @@ import {
   importSummary,
   mockFileImport,
   openImport,
+  sentForm,
   statement,
 } from '../../utils/file-import';
 import {boxOf, expectNoHorizontalOverflow, wheelIntoView} from '../../utils/layout';
-import {
-  EXAMPLE_IBAN,
-  camt053,
-  sentForm,
-  statementFile,
-  watchImportPosts,
-} from '../../utils/statement-files';
+import {EXAMPLE_IBAN, camt053, statementFile, watchImportPosts} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const statementOf = (day: string) =>
@@ -373,20 +370,24 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
       ],
       accountsWithoutBalance: [{id: FILE_ACCOUNT_ID, name: null, currency: 'EUR'}],
     });
-    const rows = Array.from({length: 40}, (_, index) =>
-      doubtfulRow(
-        `00000000-0000-4000-8000-0000000008${String(index).padStart(2, '0')}`,
-        `${LONG_ACCOUNT} payment ${index}`,
-        '-1234567.89',
-        [
-          candidate(
-            `00000000-0000-4000-8000-0000000009${String(index).padStart(2, '0')}`,
-            LONG_ACCOUNT,
-            '-1234567.89',
-          ),
-        ],
-      ),
-    );
+    const rows = Array.from({length: 40}, (_, index): BankImportDoubtfulRow => ({
+      id: `00000000-0000-4000-8000-0000000008${String(index).padStart(2, '0')}`,
+      bankAccountId: CHECKING.id,
+      row: fileRow({
+        date: '2026-10-01',
+        amount: '-1234567.89',
+        description: `${LONG_ACCOUNT} payment ${index}`,
+      }),
+      candidates: [
+        candidate({
+          id: `00000000-0000-4000-8000-0000000009${String(index).padStart(2, '0')}`,
+          date: '2026-10-01',
+          amount: '-1234567.89',
+          description: LONG_ACCOUNT,
+        }),
+      ],
+      importedTransactionId: null,
+    }));
     await mockBankConnections(page, [
       {
         ...MOCK_CONNECTION,
@@ -411,10 +412,12 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
       kind: 'not_in_bank',
       bankAccountId: CHECKING.id,
       row: {
-        ...doubtfulRow('', '', '', []).row,
-        amount: '-1234567.89',
+        ...fileRow({
+          date: '2026-10-01',
+          amount: '-1234567.89',
+          description: `${LONG_ACCOUNT} ${index}`,
+        }),
         counterpartyName: index < 5 ? LONG_ACCOUNT : null,
-        description: `${LONG_ACCOUNT} ${index}`,
       },
     }));
     await mockFileImport(page, {
@@ -554,45 +557,6 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     await expectNoHorizontalOverflow(page);
   });
 });
-
-function doubtfulRow(
-  id: string,
-  description: string,
-  amount: string,
-  candidates: BankImportDoubtfulRow['candidates'],
-  importedTransactionId: string | null = null,
-): BankImportDoubtfulRow {
-  return {
-    id,
-    bankAccountId: CHECKING.id,
-    importedTransactionId,
-    row: {
-      bookingDate: '2026-10-01',
-      valueDate: '2026-10-01',
-      amount,
-      currency: 'EUR',
-      balanceAfter: null,
-      bankReference: null,
-      counterpartyName: null,
-      description,
-      remittanceInformation: null,
-    },
-    candidates,
-  };
-}
-
-function candidate(id: string, description: string, amount: string, date = '2026-10-01') {
-  return {
-    id,
-    transactionDate: date,
-    bookingDate: date,
-    valueDate: date,
-    amount,
-    currency: 'EUR',
-    displayDescription: description,
-    counterpartyName: null,
-  };
-}
 
 async function expectWrappedInFull(locator: Locator) {
   const {lines, cut} = await locator.evaluate((element) => {

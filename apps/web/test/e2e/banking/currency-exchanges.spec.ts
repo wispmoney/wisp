@@ -64,7 +64,7 @@ test('links the other side of an exchange both ways', async ({page, bankData}) =
   await expect(exchange.getByRole('heading', {name: 'One currency to another'})).toBeVisible();
   await expect(exchange).toContainText('Excluded from income and spending');
   await expect(details.leaveOut).toHaveCount(0);
-  await expect(details.root.getByRole('switch', {name: 'Own transfer'})).toHaveCount(0);
+  await expect(details.ownTransfer).toHaveCount(0);
 
   await expect(details.otherSide).toHaveAccessibleName('Open the other side: Example Bank, $92.00');
   await expect(details.otherSide.getByText('Example Bank', {exact: true})).toBeVisible();

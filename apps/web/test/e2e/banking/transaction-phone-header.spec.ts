@@ -9,9 +9,6 @@ import {uncategorizedChip} from '../../utils/transaction-filters';
 
 test.use({timezoneId: 'Europe/Amsterdam', viewport: {width: 390, height: 844}, hasTouch: true});
 
-const phoneHeader = (page: Page) =>
-  transactionList(page).header.locator('xpath=ancestor::header[1]');
-
 async function openHistory(
   page: Page,
   bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
@@ -29,7 +26,7 @@ test('the search box shows its whole focus outline, and turning the phone keeps 
   bankData,
 }) => {
   await openHistory(page, bankData);
-  const header = phoneHeader(page);
+  const header = transactionList(page).phoneHeader;
   await transactionList(page).header.getByRole('button', {name: 'Search', exact: true}).click();
   const search = transactionList(page).search;
   await expect(search).toBeFocused();

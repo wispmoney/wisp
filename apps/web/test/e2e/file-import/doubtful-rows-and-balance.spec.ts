@@ -3,6 +3,8 @@ import type {BankImportDoubtfulRow, ResolveBankImportDoubtfulRowRequest} from '@
 import {addDays, format} from 'date-fns';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
+import {candidate} from '../../data/bank-import-doubtful-row.data';
+import {fileRow} from '../../data/bank-import-file-row.data';
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
@@ -13,13 +15,7 @@ import {
 } from '../../fixtures';
 import {errorReply, holdRequests, mockBankConnections, rateLimited} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
-import {
-  CHECKING,
-  TODAY,
-  expectCurrencyInside,
-  importSummary,
-  mockFileImport,
-} from '../../utils/file-import';
+import {TODAY, expectCurrencyInside, importSummary, mockFileImport} from '../../utils/file-import';
 import {animationsSettled, boxOf, expectOnCard, expectTheme, storeTheme} from '../../utils/layout';
 import {overSettings} from '../../utils/settings';
 import {
@@ -486,14 +482,21 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
   });
 
   test('says the row is in Wisp twice until the answer is saved', async ({page}) => {
-    const rows = [
-      doubtfulRow(
-        '00000000-0000-4000-8000-000000000603',
-        'Example Bakery',
-        '-3.10',
-        [candidate('00000000-0000-4000-8000-000000000704', 'Example Bakery Amsterdam', '-3.10')],
-        '00000000-0000-4000-8000-000000000801',
-      ),
+    const rows: BankImportDoubtfulRow[] = [
+      {
+        id: '00000000-0000-4000-8000-000000000603',
+        bankAccountId: MOCK_CONNECTION.bankAccounts[0].id,
+        row: fileRow({date: '2026-10-01', amount: '-3.10', description: 'Example Bakery'}),
+        candidates: [
+          candidate({
+            id: '00000000-0000-4000-8000-000000000704',
+            date: '2026-10-01',
+            amount: '-3.10',
+            description: 'Example Bakery Amsterdam',
+          }),
+        ],
+        importedTransactionId: '00000000-0000-4000-8000-000000000801',
+      },
     ];
     const api = await mockFileImport(page, {
       imports: [importSummary({rowsDoubtful: 1})],
@@ -521,42 +524,3 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
     ]);
   });
 });
-
-function doubtfulRow(
-  id: string,
-  description: string,
-  amount: string,
-  candidates: BankImportDoubtfulRow['candidates'],
-  importedTransactionId: string | null = null,
-): BankImportDoubtfulRow {
-  return {
-    id,
-    bankAccountId: CHECKING.id,
-    importedTransactionId,
-    row: {
-      bookingDate: '2026-10-01',
-      valueDate: '2026-10-01',
-      amount,
-      currency: 'EUR',
-      balanceAfter: null,
-      bankReference: null,
-      counterpartyName: null,
-      description,
-      remittanceInformation: null,
-    },
-    candidates,
-  };
-}
-
-function candidate(id: string, description: string, amount: string, date = '2026-10-01') {
-  return {
-    id,
-    transactionDate: date,
-    bookingDate: date,
-    valueDate: date,
-    amount,
-    currency: 'EUR',
-    displayDescription: description,
-    counterpartyName: null,
-  };
-}

@@ -15,7 +15,7 @@ import {
   mockSyntheticHome,
 } from '../../data/home-history.data';
 import {mockWorstHome, worstCase, worstConnections} from '../../data/home-worst-case.data';
-import {expect, home, test} from '../../fixtures';
+import {expect, home, sidebar, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
 import {merchantIdOf} from '../../utils/insights';
 import {
@@ -341,22 +341,22 @@ async function expectDesktopShell(
   theme: 'light' | 'dark',
 ) {
   const title = await openShell(page, data, 1440, theme);
-  const sidebar = page.locator('[data-sidebar="sidebar"]');
-  const edge = await boxOf(sidebar.locator('xpath=..'));
+  const panel = sidebar(page).panel;
+  const edge = await boxOf(panel.locator('xpath=..'));
   expect({x: edge.x, height: edge.height}).toEqual({x: 0, height: 900});
   const card = await boxOf(contentCard(page));
   expect(card.x).toBe(edge.x + edge.width);
   expect(title.x).toBe(card.x + 1 + 24);
-  expect.soft(await outside(sidebar, 'a, button, span')).toEqual([]);
-  await expect(sidebar.getByText(email)).toHaveCount(0);
-  const settings = await boxOf(sidebar.getByRole('link', {name: 'Settings'}));
+  expect.soft(await outside(panel, 'a, button, span')).toEqual([]);
+  await expect(panel.getByText(email)).toHaveCount(0);
+  const settings = await boxOf(panel.getByRole('link', {name: 'Settings'}));
   expect(settings).toMatchObject({x: edge.x + 10, height: 32});
   expect(settings.y + settings.height).toBe(900 - 12);
-  const transactions = sidebar.getByRole('link', {name: /^Transactions, /});
+  const transactions = panel.getByRole('link', {name: /^Transactions, /});
   const badge = await boxOf(transactions.getByText(data.badge, {exact: true}));
   const row = await boxOf(transactions);
   expect.soft(badge.x + badge.width).toBeLessThanOrEqual(row.x + row.width);
-  await expect(sidebar.getByRole('link', {name: /^Accounts, /}).locator('i')).toHaveCount(
+  await expect(panel.getByRole('link', {name: /^Accounts, /}).locator('i')).toHaveCount(
     Number(data.bankProblem),
   );
 }

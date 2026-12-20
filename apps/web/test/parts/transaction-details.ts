@@ -13,6 +13,8 @@ export function transactionDetails(page: Page) {
     .getByRole('definition')
     .filter({has: page.getByRole('combobox', {name: 'Transaction category'})});
   const history = root.getByRole('region', {name: 'History', exact: true});
+  const leaveOut = root.getByRole('switch', {name: 'Leave out of totals'});
+  const ownTransfer = root.getByRole('switch', {name: 'Own transfer'});
   return {
     root,
     heading: (name: string) => root.getByRole('heading', {name, exact: true}),
@@ -21,6 +23,7 @@ export function transactionDetails(page: Page) {
     amount: root.locator('header').getByRole('paragraph').nth(1),
     category,
     categoryControl,
+    categoryRow: categoryControl.locator('xpath=..'),
     categoryStatus: categoryControl.getByRole('status'),
     property: (label: string) =>
       root
@@ -31,7 +34,10 @@ export function transactionDetails(page: Page) {
     addTag: root.getByRole('button', {name: 'Add tag'}),
     tags: root.getByRole('list', {name: 'Tags'}),
     bankDetails: root.getByRole('button', {name: 'Bank details', exact: true}),
-    leaveOut: root.getByRole('switch', {name: 'Leave out of totals'}),
+    leaveOut,
+    leftOutSetting: leaveOut.locator('xpath=..'),
+    ownTransfer,
+    ownTransferSetting: ownTransfer.locator('xpath=..'),
     merchant: root.getByRole('button', {name: /^Merchant /}),
     series: root.getByRole('link', {name: /^Recurring payment /}),
     otherSide: root.getByRole('link', {name: /^Open the other side: /}),

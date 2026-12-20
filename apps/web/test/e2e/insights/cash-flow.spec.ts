@@ -12,14 +12,18 @@ import {
 } from '../../data/home-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
-import {choosePeriod, pickComparison, shownPeriod} from '../../utils/insights';
+import {
+  choosePeriod,
+  leftOverFigure,
+  pickComparison,
+  shownPeriod,
+  spentFigure,
+} from '../../utils/insights';
 import {boxOf} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
-const leftOver = (page: Page) => page.getByRole('region', {name: /^Left over in /});
-const spent = (page: Page) => page.getByRole('region', {name: /^Spent in /});
 const balanceRegion = (page: Page) => page.getByRole('region', {name: 'Balance', exact: true});
 const balance = (page: Page) => balanceRegion(page).getByRole('paragraph');
 const chart = (page: Page) => page.getByRole('region', {name: 'Left over each month'});
@@ -55,7 +59,7 @@ test('a running month shows what it spent so far and the last complete month’s
   await page.setViewportSize({width: 1440, height: 1000});
   await open(page, bankData);
 
-  await expect(spent(page)).toHaveText('Spent so far, to 5 Nov€1,200About the same as usual');
+  await expect(spentFigure(page)).toHaveText('Spent so far, to 5 Nov€1,200About the same as usual');
   await expect(balance(page)).toHaveText(['Balance', '€24,300', '+€9,300 since 31 Oct 2025']);
 
   await expect(months(page)).toHaveCount(12);
@@ -131,7 +135,7 @@ test('a month opened from the chart becomes the period, compared as chosen, and 
     .getByRole('link', {name: /^March 2026/})
     .click();
   await expect(page).toHaveURL('/insights?tab=cash&period=2026-03');
-  await expect(leftOver(page)).toHaveText('Left over−€500€1,500 less than usual');
+  await expect(leftOverFigure(page)).toHaveText('Left over−€500€1,500 less than usual');
   await expect(balance(page)).toHaveText([
     'Balance on 31 Mar 2026',
     '€18,500',
@@ -146,16 +150,16 @@ test('a month opened from the chart becomes the period, compared as chosen, and 
 
   await pickComparison(page, 'Same month last year');
   await expect(page).toHaveURL('/insights?tab=cash&period=2026-03&compare=lastYear');
-  await expect(leftOver(page)).toContainText('€1,500 less than March 2025');
+  await expect(leftOverFigure(page)).toContainText('€1,500 less than March 2025');
 
   await choosePeriod(page, 'March 2026', 'All of 2026');
   await expect(page).toHaveURL('/insights?tab=cash&period=2026&compare=lastYear');
-  await expect(spent(page)).toContainText('Spent so far, to 5 Nov');
+  await expect(spentFigure(page)).toContainText('Spent so far, to 5 Nov');
   await expect(moneyFlow(page).getByRole('heading')).toHaveText('Where your money went · 2025');
   await expect(moneyFlow(page)).toContainText('2026 appears once it ends');
   await expect(months(page).last()).toContainText('Nov');
   await page.getByRole('button', {name: 'Previous year'}).click();
-  await expect(leftOver(page)).toHaveText(
+  await expect(leftOverFigure(page)).toHaveText(
     'Left over+€16,000Not enough history to compare with usual',
   );
   await expect(months(page).last()).toContainText('Dec');
@@ -293,7 +297,7 @@ test('a period before the cash flow history says how far it goes back', async ({
   await expect(page.getByRole('main')).toContainText(
     'No cash flow for December 2006Cash flow starts in 2007.',
   );
-  await expect(leftOver(page)).toHaveCount(0);
+  await expect(leftOverFigure(page)).toHaveCount(0);
 });
 
 test('when the banks can’t be read, Cash flow and Spending still show', async ({
@@ -307,9 +311,9 @@ test('when the banks can’t be read, Cash flow and Spending still show', async 
     when: (request) => request.resourceType() !== 'document',
   });
   await page.goto('/insights?tab=cash&period=2026-03');
-  await expect(leftOver(page)).toContainText('−€500');
+  await expect(leftOverFigure(page)).toContainText('−€500');
   await page.getByRole('radio', {name: 'Spending'}).click();
-  await expect(spent(page)).toContainText('€3,500');
+  await expect(spentFigure(page)).toContainText('€3,500');
   await expect(page.getByRole('region', {name: 'By category'})).toContainText('Groceries');
 });
 
@@ -550,7 +554,7 @@ for (const width of [1440, 390])
     );
     try {
       await page.reload();
-      await expect(leftOver(page)).toHaveAttribute('aria-busy', 'true');
+      await expect(leftOverFigure(page)).toHaveAttribute('aria-busy', 'true');
       await expect(moneyFlow(page).locator('[aria-busy="true"]')).toBeVisible();
       expect(await places()).toEqual(loaded);
     } finally {
@@ -594,7 +598,7 @@ for (const {part, path, says, other} of [
     failing = false;
     await alerts.last().getByRole('button', {name: 'Try again'}).click();
     await expect(alerts).toHaveCount(0);
-    await expect(leftOver(page)).toContainText('−€500');
+    await expect(leftOverFigure(page)).toContainText('−€500');
     await expect(balance(page).nth(1)).toHaveText('€18,500');
     await expect(wentOut(page)).toHaveCount(6);
   });

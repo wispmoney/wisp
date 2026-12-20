@@ -187,9 +187,6 @@ async function everyFilterInForce(page: Page, bankData: BankData, {uncategorized
   };
 }
 
-const phoneHeader = (page: Page) =>
-  transactionList(page).header.locator('xpath=ancestor::header[1]');
-
 test.describe('on a touch tablet with a keyboard', () => {
   test.use({viewport: {width: 1024, height: 768}, hasTouch: true});
 
@@ -289,7 +286,7 @@ test('with a larger default font, the phone header stays in reach over the scrol
   await page.goto(`/transactions?${search}`);
   await expect(chips).toHaveCount(10);
   await atLargeDefaultFont(page, async () => {
-    const header = phoneHeader(page);
+    const header = transactionList(page).phoneHeader;
     await expect(header).toBeVisible();
     await pageScroller(page).evaluate(
       (scroller, by) => scroller.scrollBy(0, by),
@@ -414,7 +411,7 @@ for (const width of [390, 320]) {
     await expect(chips).toHaveCount(10);
     await expect.poll(() => visibleText(list.totals)).toMatch(/ 114 transactions /);
     const [header, tabBar] = await Promise.all([
-      boxOf(phoneHeader(page)),
+      boxOf(transactionList(page).phoneHeader),
       boxOf(sidebar(page).navigation),
     ]);
     await expectPinned(header.y + header.height, tabBar.y);

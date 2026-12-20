@@ -83,7 +83,7 @@ for (const width of [320, 390, 1440]) {
       await seriesUrl(details.series);
       expect(asOf).toEqual(['2026-11-02']);
       await expect(details.categoryStatus).toHaveText('Suggested by AI');
-      const category = details.categoryControl.locator('xpath=..');
+      const category = details.categoryRow;
       await animationsSettled(page.locator('body'));
       const before = await boxOf(category);
       const hint = category.locator('[data-text]').first();
@@ -100,8 +100,7 @@ for (const width of [320, 390, 1440]) {
         (await boxOf(category.locator('xpath=following-sibling::div[1]'))).height,
       );
       const bank = details.bankDetails;
-      const ownTransfer = details.root.getByRole('switch', {name: 'Own transfer'});
-      const ownTransferRow = ownTransfer.locator('xpath=..');
+      const ownTransferRow = details.ownTransferSetting;
       const [bankBox, chevron, field, transfer] = await Promise.all([
         boxOf(bank),
         boxOf(bank.locator('svg').first()),
@@ -113,7 +112,7 @@ for (const width of [320, 390, 1440]) {
       expect(chevron.x).toBeCloseTo(field.x, 0);
       await bank.click({position: {x: bankBox.width - 24, y: bankBox.height / 2}});
       await expect(bank).toHaveAttribute('aria-expanded', 'true');
-      await expect(ownTransfer).not.toBeChecked();
+      await expect(details.ownTransfer).not.toBeChecked();
       await expect(ownTransferRow).toHaveText('Own transfer');
       const lastBankDetail = details.root
         .locator(`#${await bank.getAttribute('aria-controls')}`)
@@ -274,7 +273,7 @@ test.describe('a series payment among one-off payments to the same payee', () =>
     );
     await expect(details.series).toHaveText('Recurring paymentMonthlyNext expected 29 Nov 2026');
     const [setting, merchantRow, seriesRow, history] = await Promise.all([
-      boxOf(details.root.getByRole('switch', {name: 'Own transfer'}).locator('xpath=..')),
+      boxOf(details.ownTransferSetting),
       boxOf(details.merchant),
       boxOf(details.series),
       boxOf(details.heading('History')),

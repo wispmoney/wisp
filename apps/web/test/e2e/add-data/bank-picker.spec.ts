@@ -16,13 +16,13 @@ import {
   test,
 } from '../../fixtures';
 import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
+import {sentForm} from '../../utils/file-import';
 import {animationsSettled, boxOf} from '../../utils/layout';
 import {
   UNKNOWN_TABLE,
   camt053,
   daysAgo,
   reportMapperOn,
-  sentForm,
   statementFile,
 } from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';

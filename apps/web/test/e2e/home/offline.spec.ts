@@ -18,6 +18,7 @@ import {
   transactionList,
 } from '../../fixtures';
 import {fulfillJson, mockApi, worstCaseReply} from '../../utils/api-mocks';
+import {spentFigure} from '../../utils/insights';
 import {boxOf} from '../../utils/layout';
 
 const CACHE_KEY = 'wisp-offline-cache';
@@ -37,8 +38,6 @@ const offlineStatus = (page: Page) => page.getByRole('status').filter({hasText: 
 const paceFigure = (page: Page) => home(page).pace.getByText('€1,200', {exact: true});
 const reviewBadge = (page: Page, count: number) =>
   page.getByRole('link', {name: `Transactions, ${count} uncategorized`}).first();
-const spent = (page: Page, period: string) =>
-  page.getByRole('region', {name: `Spent in ${period}`});
 const purchases = (page: Page) =>
   page.getByRole('region', {name: 'One-off purchases'}).getByRole('listitem');
 const phoneHeader = (page: Page) => page.locator('header').filter({visible: true});
@@ -143,10 +142,10 @@ test.describe('saved Home', () => {
     await expect(purchases(page)).toContainText('Example Sofa');
     await page.getByRole('button', {name: 'Previous month'}).click();
     await expect(page).toHaveURL('/insights?period=2026-08');
-    await expect(spent(page, 'August 2026')).toHaveText('Spent');
+    await expect(spentFigure(page, 'August 2026')).toHaveText('Spent');
     await expect(page.getByText('Example Sofa')).toHaveCount(0);
     await page.getByRole('button', {name: 'Next month'}).click();
-    await expect(spent(page, 'September 2026')).toContainText('Spent€3,305');
+    await expect(spentFigure(page, 'September 2026')).toContainText('Spent€3,305');
     await expect(purchases(page)).toContainText('Example Sofa');
     await page.goto('/insights/categories/HOUSING_AND_UTILITIES');
     const viewport = page.viewportSize()!;
@@ -285,5 +284,5 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
   await context.setOffline(true);
   await page.goto('/insights?period=2026-09');
   await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
-  await expect(spent(page, 'September 2026')).toHaveCount(0);
+  await expect(spentFigure(page, 'September 2026')).toHaveCount(0);
 });

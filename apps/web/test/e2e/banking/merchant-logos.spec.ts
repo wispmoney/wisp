@@ -310,9 +310,7 @@ for (const {width, listSize} of [
         const details = transactionDetails(page);
         const transactionTrigger = marketRow.open;
         await transactionTrigger.click();
-        await expect(details.categoryControl.locator('xpath=..').getByRole('term')).toHaveText(
-          'Category',
-        );
+        await expect(details.categoryRow.getByRole('term')).toHaveText('Category');
         await expect(details.categoryStatus).toHaveText('Suggested by AI');
         await expectLogo(headerTile(page), theme, LOGO);
         await animationsSettled(details.root);
