@@ -144,7 +144,9 @@ export const PERIOD_INTERVALS = [...CASH_FLOW_INTERVALS, 'custom'] as const;
 export type PeriodInterval = (typeof PERIOD_INTERVALS)[number];
 /**
  * `category`: spending (net of refunds) by category; `source`: income by merchant, or by name without one; `allCategories`: every transaction
- * by its category in either direction, as the list's category filter matches them.
+ * by its category in either direction, as the list's category filter matches them. Without a scope, `allCategories`
+ * counts like the list instead of by `ReportScope`'s day rule: every account, hidden ones too, through `to`, answered
+ * as a `BankTransactionBreakdown`.
  */
 export const BREAKDOWN_DIMENSIONS = ['category', 'source', 'allCategories'] as const;
 export type BreakdownDimension = (typeof BREAKDOWN_DIMENSIONS)[number];
@@ -196,7 +198,10 @@ export type BankTransactionBreakdownPeriod = {
 	parts: BankTransactionBreakdownPart[];
 };
 
-/** The part of `ScopedBankTransactionBreakdown` without its scope: spending by category or income by source per period, oldest first. */
+/**
+ * The part of `ScopedBankTransactionBreakdown` without its scope: spending by category or income by source per period,
+ * oldest first. Also the whole answer for `allCategories` without a scope, from the first period with a transaction.
+ */
 export type BankTransactionBreakdown = {
 	baseCurrency: string | null;
 	interval: BreakdownInterval;

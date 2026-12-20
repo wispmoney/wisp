@@ -273,10 +273,24 @@ describe('Bank transaction history', () => {
 			}
 		});
 
-		it('counts every category’s transactions in either direction, matching the list filtered by that category', async () => {
+		it('counts every category’s transactions in either direction on every account through the last day asked for, matching the list filtered by that category', async () => {
 			const counted = await createBankingOwner(app, {baseCurrency: 'EUR'});
 			await fixtures.bankAccounts.update(counted.bankAccount.id, {transactionsFetchedThrough: ASOF});
+			const late = await fixtures.createBankAccount(counted.connection, {
+				transactionsFetchedThrough: '2026-03-01',
+			});
+			const hidden = await fixtures.createBankAccount(counted.connection, {
+				transactionsFetchedThrough: ASOF,
+				isHidden: true,
+			});
+			await fixtures.createTransactions(late, [
+				named('2026-02-20', '-5.00', 'Example Bakery', {category: 'GROCERIES'}),
+			]);
+			await fixtures.createTransactions(hidden, [
+				named('2026-02-10', '-25.00', 'Example Pharmacy', {category: 'HEALTH'}),
+			]);
 			await fixtures.createTransactions(counted.bankAccount, [
+				named('2026-03-05', '-15.00', 'Example Market', {category: 'GROCERIES'}),
 				named('2026-01-05', '2500.00', 'Example Employer', {category: 'INCOME'}),
 				named('2026-01-10', '-30.00', 'Example Venue', {category: 'ENTERTAINMENT'}),
 				named('2026-01-12', '30.00', 'Example Venue', {category: 'ENTERTAINMENT'}),
@@ -304,12 +318,14 @@ describe('Bank transaction history', () => {
 						start: '2026-01-01',
 						end: ASOF,
 						complete: false,
-						total: '1980.00',
+						total: '1935.00',
 						parts: [
 							part('INCOME', '2500.00', 1),
 							part('ENTERTAINMENT', '0.00', 2),
 							part('SHOPPING', '0.00', 1),
+							part('GROCERIES', '-20.00', 2),
 							part('UNCATEGORIZED', '-20.00', 2),
+							part('HEALTH', '-25.00', 1),
 							part('TRANSFER_OUT', '-500.00', 1),
 						],
 					},

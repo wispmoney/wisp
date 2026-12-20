@@ -10,6 +10,7 @@ import {
 	BREAKDOWN_INTERVALS,
 	type BankConnection,
 	type BankTransaction,
+	type BankTransactionBreakdown,
 	type BankTransactionBreakdownQuery,
 	type BankTransactionCashFlowQuery,
 	type BankTransactionReviewCounts,
@@ -65,7 +66,9 @@ export interface ToolReader {
 	transactionTotals(input: {filters?: TransactionFilters}): Promise<BankTransactionTotals>;
 	getTransaction(id: string): Promise<BankTransaction>;
 	reviewCounts(): Promise<BankTransactionReviewCounts>;
-	spendingBreakdown(input: BankTransactionBreakdownQuery): Promise<ScopedBankTransactionBreakdown>;
+	spendingBreakdown(
+		input: BankTransactionBreakdownQuery,
+	): Promise<BankTransactionBreakdown | ScopedBankTransactionBreakdown>;
 	listMerchants(input: MerchantGroupsQuery): Promise<MerchantGroupsResponse>;
 	merchantRanking(input: MerchantRankingQuery): Promise<ScopedMerchantRanking>;
 	getMerchant(id: string): Promise<MerchantGroup>;
@@ -211,7 +214,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	);
 	dataTool(
 		'spending_breakdown',
-		`With by: category, read spending per category, net of refunds. With by: source, read income per source. Both work per week, month, quarter or year, and each period's total equals cash_flow's. With by: allCategories, count every transaction by its category in either direction. ${COUNTED_DAYS} ${asOfDefault} ${rangeLimits(BREAKDOWN_INTERVALS)}`,
+		`With by: category, read spending per category, net of refunds. With by: source, read income per source. Both work per week, month, quarter or year, and each period's total equals cash_flow's. ${COUNTED_DAYS} With by: allCategories, count every transaction by its category in either direction, as the transaction list's category filter does. That count takes every account, hidden ones too, up to to, and has no scope. ${asOfDefault} ${rangeLimits(BREAKDOWN_INTERVALS)}`,
 		z.strictObject({
 			interval: z.enum(BREAKDOWN_INTERVALS),
 			by: z.enum(BREAKDOWN_DIMENSIONS),

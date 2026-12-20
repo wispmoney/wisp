@@ -2,6 +2,7 @@ import {Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, Res, Us
 import {Throttle, minutes} from '@nestjs/throttler';
 import type {
 	BankTransaction,
+	BankTransactionBreakdown,
 	BankTransactionBulkCategoryPreview,
 	BankTransactionBulkCategoryResult,
 	BankTransactionBulkLeftOutOfTotalsResult,
@@ -209,7 +210,7 @@ export class BankTransactionController {
 	getBreakdown(
 		@CurrentAccount() account: Account,
 		@Query() query: ScopableBreakdownQueryDto,
-	): Promise<ScopedBankTransactionBreakdown> {
+	): Promise<BankTransactionBreakdown | ScopedBankTransactionBreakdown> {
 		return this.bankTransactionHistoryService.getBreakdown(account, query);
 	}
 
