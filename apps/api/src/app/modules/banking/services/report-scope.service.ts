@@ -18,6 +18,7 @@ import {
 	periodGrid,
 } from '../summary/calendar';
 import {
+	type AccountCoverage,
 	type ComparedStarts,
 	type Report,
 	type ScopedReport,
@@ -26,7 +27,7 @@ import {
 	ownerWideReport,
 	usualPeriodStarts,
 } from '../summary/report-scope';
-import {type CoverageOwner, DataCoverageService} from './data-coverage.service';
+import {type CoverageOwner, type CoveredDays, DataCoverageService} from './data-coverage.service';
 
 export type ReportOwner = CoverageOwner & Pick<Account, 'monthStartDay'>;
 
@@ -85,10 +86,7 @@ export class ReportScopeService {
 
 	async commonCoveredDay(owner: CoverageOwner, asOf: string): Promise<string | null> {
 		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf);
-		return commonDayReport(
-			[...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges})),
-			asOf,
-		).lastCoveredDay;
+		return commonDayReport(coverageList(accounts), asOf).lastCoveredDay;
 	}
 
 	async scoped(
@@ -98,7 +96,7 @@ export class ReportScopeService {
 		manager: EntityManager = this.dataSource.manager,
 	): Promise<ScopedReport> {
 		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf, manager);
-		const shown = [...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges}));
+		const shown = coverageList(accounts);
 		const calendar = reportCalendar(owner, scope);
 		if (!scope.bankAccountIds) return commonDayReport(shown, asOf, calendar);
 
@@ -156,4 +154,8 @@ export class ReportScopeService {
 		);
 		return count;
 	}
+}
+
+function coverageList(accounts: CoveredDays['accounts']): AccountCoverage[] {
+	return [...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges}));
 }

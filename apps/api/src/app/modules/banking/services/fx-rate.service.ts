@@ -4,16 +4,13 @@ import {Repository} from 'typeorm';
 
 import {BankTransactionFxRate} from '../bank-transaction-fx-rate.entity';
 import {addDays, safeErrorName} from '../banking.utils';
-import {
-	FX_RATE_MAX_AGE_DAYS,
-	MAX_ECB_PUBLICATION_GAP_DAYS,
-	normalizeCurrency,
-	toWeekday,
-} from './bank-transaction-amount-conversion.utils';
+import {FX_RATE_MAX_AGE_DAYS, normalizeCurrency, toWeekday} from './bank-transaction-amount-conversion.utils';
 
 const ECB_DATA_API_URL = 'https://data-api.ecb.europa.eu/service/data/EXR';
 const ECB_PROVIDER = 'ECB';
 const REQUEST_TIMEOUT_MS = 15_000;
+// ECB: at most 5 days pass between publications (Easter, or Christmas next to a weekend).
+const MAX_ECB_PUBLICATION_GAP_DAYS = 5;
 
 class EcbResponseError extends Error {
 	constructor(message: string) {
@@ -22,12 +19,7 @@ class EcbResponseError extends Error {
 	}
 }
 
-type FxRateRow = {
-	currency: string;
-	rateDate: string;
-	rateToEur: string;
-	provider: string;
-};
+type FxRateRow = Pick<BankTransactionFxRate, 'currency' | 'rateDate' | 'rateToEur' | 'provider'>;
 
 @Injectable()
 export class FxRateService {

@@ -83,17 +83,14 @@ export class BankTransactionAmountConversionQueueService implements OnModuleInit
 
 	private async enqueueBackfill(): Promise<void> {
 		const existingBackfill = await this.queue.getJob(BACKFILL_JOB_ID);
-		let shouldEnqueueBackfill = !existingBackfill;
-		if (existingBackfill && (await existingBackfill.getState()) === 'failed') {
+		if (existingBackfill) {
+			if ((await existingBackfill.getState()) !== 'failed') return;
 			await existingBackfill.remove();
-			shouldEnqueueBackfill = true;
 		}
-		if (shouldEnqueueBackfill) {
-			await this.queue.add(
-				BACKFILL_BANK_TRANSACTION_AMOUNTS_JOB,
-				{},
-				{jobId: BACKFILL_JOB_ID, attempts: 3, removeOnComplete: false, removeOnFail: {age: 86_400, count: 10}},
-			);
-		}
+		await this.queue.add(
+			BACKFILL_BANK_TRANSACTION_AMOUNTS_JOB,
+			{},
+			{jobId: BACKFILL_JOB_ID, attempts: 3, removeOnComplete: false, removeOnFail: {age: 86_400, count: 10}},
+		);
 	}
 }
