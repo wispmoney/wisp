@@ -117,7 +117,6 @@ export type BankImportAccountQuestion = {
 /** The body of a refused `POST /bank-imports`. */
 export type BankImportError = {
 	statusCode: number;
-	/** The words the app shows for this refusal (`bankImportRefusalMessage`). */
 	message: string;
 	code: BankImportErrorCode;
 	/** The refused file's 1-based position in the request; null when the refusal is about the whole drop. */
@@ -681,10 +680,7 @@ const REFUSAL_COPY: Record<
 	},
 };
 
-/**
- * The wording of a refusal, the same in the app and in `BankImportError.message`. `bank` names the bank whose export
- * a `layout_not_recognized` file looked like, when one is known.
- */
+/** `bank` names the bank whose export a `layout_not_recognized` file looked like, when one is known. */
 export function bankImportRefusalCopy(
 	refusal: Pick<BankImportError, 'code' | 'file'>,
 	bank: string | null = null,
