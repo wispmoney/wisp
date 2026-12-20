@@ -1,7 +1,7 @@
 import {INestApplication} from '@nestjs/common';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
-import {DeepPartial} from 'typeorm';
+import {DataSource, DeepPartial} from 'typeorm';
 
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankingConnectionLockService} from '@modules/banking/services/banking-connection-lock.service';
@@ -10,6 +10,7 @@ import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fix
 import {getApp} from '../../setup/e2e.setup';
 import {expectValidationMessage} from '../../utils/auth-utils';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 const EXAMPLE_CAFE = {description: 'Example Cafe', counterpartyName: 'Example Cafe'};
 const EXAMPLE_BAKERY = {description: 'Example Bakery', counterpartyName: 'Example Bakery'};
@@ -164,15 +165,53 @@ describe('Bulk category', () => {
 		expect(impact.body).toMatchObject({action: null, total: 0});
 	});
 
-	it('changes all rows from the selected payees that the preview lists, in the same write', async () => {
-		const {agent, selection, reload, snapshot} = await seed();
+	it('changes all rows from the selected payees that the preview lists, in one write under the sync lease of each bank', async () => {
+		const {owner, agent, rows, selection, reload, snapshot} = await seed();
+		const savingsBank = await fixtures.createConnection(owner);
+		await fixtures.transactions.update(rows.cafeOther.id, {
+			bankAccountId: (await fixtures.createBankAccount(savingsBank)).id,
+		});
 		const before = await snapshot();
-
-		const response = await agent
+		const dataSource = app.get(DataSource);
+		const leases = app.get(BankingConnectionLockService);
+		const savingsSync = await leases.acquire(savingsBank.id);
+		const acquire = leases.acquire.bind(leases);
+		let savingsLeaseRequested!: () => void;
+		const waitsForSavingsLease = new Promise<'waits'>(
+			(resolve) => (savingsLeaseRequested = () => resolve('waits')),
+		);
+		const acquireSpy = jest.spyOn(leases, 'acquire').mockImplementation(async (connectionId, options) => {
+			if (connectionId === savingsBank.id) savingsLeaseRequested();
+			return acquire(connectionId, options);
+		});
+		const followUpLock = dataSource.createQueryRunner();
+		await followUpLock.startTransaction();
+		await followUpLock.query(`SELECT 1 FROM "bank_transactions" WHERE "id" = $1 FOR UPDATE`, [rows.cafeOther.id]);
+		const update = agent
 			.patch(UPDATE_PATH)
 			.send({transactionIds: selection, category: 'EATING_OUT', scope: 'ALL'})
-			.expect(200);
+			.then((response) => response);
+		try {
+			await expect(Promise.race([waitsForSavingsLease, update.then(() => 'answers')])).resolves.toBe('waits');
+			expect(await snapshot()).toEqual(before);
+			savingsSync.stop();
+			await savingsSync.release();
+			await waitFor(
+				() => lockWaits(dataSource),
+				(waiting) => waiting === 1,
+			);
+			expect(await leases.isHeld(savingsBank.id)).toBe(true);
+			await followUpLock.commitTransaction();
+		} finally {
+			if (followUpLock.isTransactionActive) await followUpLock.rollbackTransaction();
+			await followUpLock.release();
+			savingsSync.stop();
+			await savingsSync.release();
+			acquireSpy.mockRestore();
+		}
 
+		const response = await update;
+		expect(response.status).toBe(200);
 		expect(response.body).toEqual({updated: 6, undoId: expect.any(String)});
 		for (const name of ['cafeA', 'cafeB', 'bakery', 'shop'] as const) {
 			expect({name, ...(await reload(name))}).toMatchObject({
@@ -269,39 +308,6 @@ describe('Bulk category', () => {
 			});
 		}
 		expect(await snapshot()).toEqual(before);
-	});
-
-	it('waits for the sync lease of a bank whose rows the change of all follows up', async () => {
-		const {owner, agent, rows, reload} = await seed();
-		const savingsBank = await fixtures.createConnection(owner);
-		await fixtures.transactions.update(rows.cafeOther.id, {
-			bankAccountId: (await fixtures.createBankAccount(savingsBank)).id,
-		});
-		const before = pickCategory(await reload('cafeOther'));
-		const leases = app.get(BankingConnectionLockService);
-		const sync = await leases.acquire(savingsBank.id);
-		const acquire = leases.acquire.bind(leases);
-		let asked!: (value: 'waits') => void;
-		const asksForSavings = new Promise<'waits'>((resolve) => (asked = resolve));
-		const lease = jest.spyOn(leases, 'acquire').mockImplementation(async (connectionId, options) => {
-			if (connectionId === savingsBank.id) asked('waits');
-			return acquire(connectionId, options);
-		});
-		const update = agent
-			.patch(UPDATE_PATH)
-			.send({transactionIds: [rows.cafeA.id], category: 'TRAVEL', scope: 'ALL'})
-			.then((response) => response);
-		try {
-			await expect(Promise.race([asksForSavings, update.then(() => 'answers')])).resolves.toBe('waits');
-			expect(pickCategory(await reload('cafeOther'))).toEqual(before);
-		} finally {
-			sync.stop();
-			await sync.release();
-			lease.mockRestore();
-		}
-
-		expect((await update).body).toEqual({updated: 4, undoId: expect.any(String)});
-		expect(await reload('cafeOther')).toMatchObject({category: 'TRAVEL', categorySource: 'HISTORY'});
 	});
 
 	it('refuses a selection holding another owner’s transaction or an unknown id, and writes nothing', async () => {
