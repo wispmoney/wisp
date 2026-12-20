@@ -22,6 +22,11 @@ export const categoryFigures = (page: Page) =>
 export const byCategory = (page: Page) => page.getByRole('region', {name: 'By category'});
 export const categoryRows = (page: Page) => byCategory(page).getByRole('listitem');
 export const byMerchant = (page: Page) => page.getByRole('region', {name: 'By merchant'});
+export async function merchantIdOf(page: Page, name: string) {
+  await page.goto('/insights?period=2026-10&by=merchant');
+  const link = byMerchant(page).getByRole('link', {name: new RegExp(`^${name} `)});
+  return new URL((await link.getAttribute('href'))!, page.url()).searchParams.get('merchant')!;
+}
 export const byTag = (page: Page) => page.getByRole('region', {name: 'By tag'});
 export const groupBy = (page: Page, name: string) =>
   page.getByRole('radiogroup', {name: 'Group by'}).getByRole('radio', {name});

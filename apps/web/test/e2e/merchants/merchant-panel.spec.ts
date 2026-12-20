@@ -15,7 +15,7 @@ import {
   fulfillJson,
   holdRequests,
 } from '../../utils/api-mocks';
-import {byMerchant} from '../../utils/insights';
+import {merchantIdOf} from '../../utils/insights';
 import {
   animationsSettled,
   boxOf,
@@ -32,15 +32,6 @@ const MERCHANT = /\/merchants\/(?!ranking)[^/?]+$/;
 
 const transactionIdsOf = (links: Element[]) =>
   links.map((link) => new URL((link as HTMLAnchorElement).href).searchParams.get('transactionId'));
-
-async function merchantIdOf(page: Page, name: string) {
-  await page.goto('/insights?period=2026-10&by=merchant');
-  const link = byMerchant(page)
-    .getByRole('listitem')
-    .getByRole('link', {name: new RegExp(`^${name} `)});
-  const href = await link.getAttribute('href');
-  return new URL(href!, page.url()).searchParams.get('merchant')!;
-}
 
 test.beforeEach(async ({page}) => {
   await page.clock.setFixedTime(MERCHANTS_NOW);
