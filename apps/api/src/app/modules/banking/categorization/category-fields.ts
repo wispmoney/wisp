@@ -213,9 +213,10 @@ export function modelCompletionValues(
 }
 
 export function aiCategorizationOffSql({forAccount = false}: {forAccount?: boolean} = {}): string {
-	return `EXISTS (SELECT 1 FROM "accounts" o
-		WHERE o."aiCategorizationEnabled" = false${forAccount ? ' AND o."id" = :accountId' : ''}
-			AND ${ownedBankAccountSql('o."id"')})`;
+	return ownedBankAccountSql(
+		`ANY (SELECT o."id" FROM "accounts" o
+			WHERE o."aiCategorizationEnabled" = false${forAccount ? ' AND o."id" = :accountId' : ''})`,
+	);
 }
 
 export function skippedValues(): CategoryFieldsUpdate {

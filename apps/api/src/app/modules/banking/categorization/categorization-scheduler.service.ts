@@ -211,9 +211,10 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 				.where(modelCategorizableSql('transaction'))
 				.andWhere(due, {...claimable.parameters, today: dateInAppTimeZone(this.clock.now())})
 				.andWhere(
-					`(transaction.categoryStatus <> 'SKIPPED' OR EXISTS (SELECT 1 FROM "accounts" owner
-						WHERE owner."aiCategorizationEnabled" = true
-							AND ${ownedBankAccountSql('owner."id"', 'transaction."bankAccountId"')}))`,
+					`(transaction.categoryStatus <> 'SKIPPED' OR ${ownedBankAccountSql(
+						'ANY (SELECT owner."id" FROM "accounts" owner WHERE owner."aiCategorizationEnabled" = true)',
+						'transaction."bankAccountId"',
+					)})`,
 				)
 				.getRawMany<{id: string}>();
 
