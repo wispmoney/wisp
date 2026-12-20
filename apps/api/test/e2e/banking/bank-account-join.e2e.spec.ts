@@ -619,6 +619,13 @@ describe('Joining imported accounts into synced ones', () => {
 			bookedRow('2026-03-25', '-40.00', {description: 'Example Rent', counterpartyName: 'Example Rent'}),
 		]);
 		const otherBank = await fixtures.createBankAccount(await fixtures.createConnection(owner), {currency: 'EUR'});
+		const [elsewhere] = await fixtures.createTransactions(otherBank, [
+			bookedRow('2026-03-18', '-30.00', {description: 'Example Garden', counterpartyName: 'Example Garden'}),
+		]);
+		await agent
+			.put(`/bank-transactions/${elsewhere.id}/tags`)
+			.send({tagIds: [tag.id]})
+			.expect(200);
 		await keptApart.insert({
 			accountId: owner.id,
 			importedBankAccountId: importedId,
@@ -865,6 +872,11 @@ describe('Joining imported accounts into synced ones', () => {
 		const minutesLater = (minutes: number) => new Date(Date.now() + minutes * 60_000);
 		const now = jest.spyOn(app.get(Clock), 'now');
 		try {
+			const kept = await keptOf(joinUndo.undoId);
+			now.mockReturnValue(minutesLater(59));
+			await app.get(BankAccountJoinUndoService).deleteOld();
+			expect(await keptOf(joinUndo.undoId)).toEqual(kept);
+
 			now.mockReturnValue(minutesLater(61));
 			const late = await agent.post(undoPath(joinUndo.undoId)).set('Origin', ORIGIN).expect(410);
 			expect(late.body).toEqual({

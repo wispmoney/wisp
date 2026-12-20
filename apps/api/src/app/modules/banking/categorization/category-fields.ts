@@ -116,9 +116,8 @@ export function restoredCategorySql({
 
 type ResetStatus = Extract<BankTransactionCategorizationStatus, 'PENDING' | 'NOT_APPLICABLE'>;
 
-export function categoryResetSql(categoryStatus: ResetStatus): string {
-	const cleared = CLEARED_CATEGORY_FIELD_NAMES.map((field) => `"${field}" = NULL`);
-	return [...cleared, `"categoryStatus" = '${categoryStatus}'`, `"categoryUpdatedAt" = now()`].join(', ');
+export function categoryResetValues(categoryStatus: ResetStatus) {
+	return {...CLEARED_CATEGORY_FIELDS, categoryStatus, categoryUpdatedAt: () => 'now()'};
 }
 
 export function manualCategoryValues(
@@ -154,20 +153,25 @@ export function historyCategoryValues(
 	};
 }
 
-export function ruleCategorySql({
-	category,
+export function ruleCategoryValues({
+	categorySql,
 	provider,
 	ruleVersion,
 }: {
-	category: string;
+	categorySql: string;
 	provider: string;
 	ruleVersion: string;
-}): string {
-	return `"category" = ${category}, "categoryStatus" = 'COMPLETED', "categorySource" = NULL,
-		"categoryConfidence" = '1', "categoryProvider" = ${provider}, "categoryModel" = NULL,
-		"categoryPromptVersion" = ${ruleVersion}, "categorySearchTrace" = NULL, "categorySuggestions" = NULL, "categoryLastError" = NULL,
-		"categoryAppliedInputHash" = "categoryInputHash", "categoryWaitingUntil" = NULL, "categoryRerunAt" = NULL,
-		"categoryUpdatedAt" = now()`;
+}) {
+	return {
+		...CLEARED_CATEGORY_FIELDS,
+		category: () => categorySql,
+		categoryStatus: 'COMPLETED' as const,
+		categoryConfidence: '1',
+		categoryProvider: provider,
+		categoryPromptVersion: ruleVersion,
+		categoryAppliedInputHash: () => '"categoryInputHash"',
+		categoryUpdatedAt: () => 'now()',
+	};
 }
 
 export function syncRecheckValues(): CategoryFieldsUpdate {

@@ -1,21 +1,15 @@
+import {type EntityManager, IsNull} from 'typeorm';
+
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {rawQuery} from '@core/database/raw-query';
+
+import {BankAccount} from '../bank-account.entity';
+import {BankConnection} from '../bank-connection.entity';
 import {bankGroupOf} from '../bank-group';
+import {BankTransaction} from '../bank-transaction.entity';
 import {BATCH_WRITE_CHUNK_SIZE, buildPostgresValuesList, chunkArray, sortInLockOrder} from '../banking.utils';
 import {verifyIbanAgainstIdentificationHash} from './iban';
 import {OwnTransferAccount, OwnTransferTransaction, detectOwnTransfers} from './own-transfer-detection';
-
-export type OwnTransferSqlExecutor = {
-	query(sql: string, parameters?: unknown[]): Promise<unknown>;
-};
-
-export const OWNER_ACCOUNTS_SQL = `SELECT account."id" FROM "bank_accounts" account
-	JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
-	WHERE connection."accountId" = $1`;
-
-export function returnedIds(result: unknown): string[] {
-	const rows = result as [Array<{id: string}>, number] | Array<{id: string}>;
-	const returned = (Array.isArray(rows[0]) ? rows[0] : rows) as Array<{id: string}>;
-	return returned.map(({id}) => id);
-}
 
 export type OwnTransferRecomputeResult = {
 	accountIbansAdded: number;
@@ -62,35 +56,33 @@ const SCOPED_TRANSACTIONS_SQL = `WITH "changed" AS (
 		AND transaction."amount" IN ("amounts"."magnitude", -"amounts"."magnitude")
 		AND upper(transaction."currency") = "amounts"."currency"`;
 
-export async function lockOwnTransfers(executor: OwnTransferSqlExecutor, ownerId: string): Promise<void> {
-	await executor.query(`SELECT pg_advisory_xact_lock(hashtext('own-transfer:' || $1))`, [ownerId]);
+export async function lockOwnTransfers(manager: EntityManager, ownerId: string): Promise<void> {
+	await rawQuery(manager, `SELECT pg_advisory_xact_lock(hashtext('own-transfer:' || $1))`, [ownerId]);
 }
 
 export async function recomputeOwnTransfers(
-	executor: OwnTransferSqlExecutor,
+	manager: EntityManager,
 	ownerId: string,
 	scope?: OwnTransferRecomputeScope,
 	{bankIdentityColumnExists = true}: {bankIdentityColumnExists?: boolean} = {},
 ): Promise<OwnTransferRecomputeResult> {
 	if (scope?.transactionIds.length === 0) return {accountIbansAdded: 0, transactionsChanged: 0, changedIds: []};
-	await lockOwnTransfers(executor, ownerId);
+	await lockOwnTransfers(manager, ownerId);
 
-	const accounts = await loadAccounts(executor, ownerId, bankIdentityColumnExists);
+	const accounts = await loadAccounts(manager, ownerId, bankIdentityColumnExists);
 	if (accounts.length === 0) return {accountIbansAdded: 0, transactionsChanged: 0, changedIds: []};
 
 	const accountIds = accounts.map(({id}) => id);
-	const transactions = (
-		scope
-			? await executor.query(SCOPED_TRANSACTIONS_SQL, [accountIds, scope.transactionIds])
-			: await executor.query(
-					`SELECT ${TRANSACTION_COLUMNS_SQL}
-					FROM "bank_transactions" transaction
-					WHERE transaction."bankAccountId" = ANY($1::uuid[])`,
-					[accountIds],
-				)
-	) as TransactionRow[];
+	const transactions = scope
+		? (await rawQuery<TransactionRow>(manager, SCOPED_TRANSACTIONS_SQL, [accountIds, scope.transactionIds])).rows
+		: await manager
+				.getRepository(BankTransaction)
+				.createQueryBuilder('transaction')
+				.select(TRANSACTION_COLUMNS_SQL)
+				.where('transaction."bankAccountId" = ANY(:accountIds::uuid[])', {accountIds})
+				.getRawMany<TransactionRow>();
 
-	const accountIbansAdded = await addVerifiedAccountIbans(executor, accounts, transactions);
+	const accountIbansAdded = await addVerifiedAccountIbans(manager, accounts, transactions);
 	const results = detectForAccounts(accounts, transactions);
 
 	const changes = transactions.flatMap((transaction) => {
@@ -109,7 +101,8 @@ export async function recomputeOwnTransfers(
 			batch.map(({id, evidence, counterpartId}) => [id, evidence, counterpartId]),
 			['uuid', 'varchar', 'uuid'],
 		);
-		await executor.query(
+		await rawQuery(
+			manager,
 			`UPDATE "bank_transactions" AS transaction
 			SET "ownTransferEvidence" = change."evidence", "ownTransferCounterpartId" = change."counterpartId"
 			FROM (VALUES ${values.sql}) AS change("id", "evidence", "counterpartId")
@@ -122,16 +115,16 @@ export async function recomputeOwnTransfers(
 }
 
 export async function recognizesOwnTransfer(
-	executor: OwnTransferSqlExecutor,
+	manager: EntityManager,
 	ownerId: string,
 	transactionId: string,
 ): Promise<boolean | null> {
-	const accounts = await loadAccounts(executor, ownerId, true);
+	const accounts = await loadAccounts(manager, ownerId, true);
 	if (accounts.length === 0) return null;
-	const transactions = (await executor.query(SCOPED_TRANSACTIONS_SQL, [
+	const {rows: transactions} = await rawQuery<TransactionRow>(manager, SCOPED_TRANSACTIONS_SQL, [
 		accounts.map(({id}) => id),
 		[transactionId],
-	])) as TransactionRow[];
+	]);
 	// PostgreSQL: answers a uuid in lowercase, whatever case it was asked in.
 	const id = transactionId.toLowerCase();
 	if (!transactions.some((transaction) => transaction.id === id)) return null;
@@ -149,23 +142,28 @@ function detectForAccounts(accounts: AccountRow[], transactions: OwnTransferTran
 }
 
 async function loadAccounts(
-	executor: OwnTransferSqlExecutor,
+	manager: EntityManager,
 	ownerId: string,
 	bankIdentityColumnExists: boolean,
 ): Promise<AccountRow[]> {
-	return (await executor.query(
-		`SELECT account."id", account."currency", account."iban", account."name" AS "holderName",
-			account."identificationHash", account."bankConnectionId" AS "connectionId", connection."provider",
-			${bankIdentityColumnExists ? 'account."bankIdentity"' : 'NULL::varchar AS "bankIdentity"'}
-		FROM "bank_accounts" account
-		JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
-		WHERE connection."accountId" = $1`,
-		[ownerId],
-	)) as AccountRow[];
+	return manager
+		.getRepository(BankConnection)
+		.createQueryBuilder('connection')
+		.innerJoin(BankAccount, 'account', 'account."bankConnectionId" = connection.id')
+		.select('account.id', 'id')
+		.addSelect('account.currency', 'currency')
+		.addSelect('account.iban', 'iban')
+		.addSelect('account.name', 'holderName')
+		.addSelect('account.identificationHash', 'identificationHash')
+		.addSelect('account."bankConnectionId"', 'connectionId')
+		.addSelect('connection.provider', 'provider')
+		.addSelect(bankIdentityColumnExists ? 'account."bankIdentity"' : 'NULL::varchar', 'bankIdentity')
+		.where('connection.accountId = :ownerId', {ownerId})
+		.getRawMany<AccountRow>();
 }
 
 async function addVerifiedAccountIbans(
-	executor: OwnTransferSqlExecutor,
+	manager: EntityManager,
 	accounts: AccountRow[],
 	transactions: TransactionRow[],
 ): Promise<number> {
@@ -182,10 +180,7 @@ async function addVerifiedAccountIbans(
 		);
 		if (!iban) continue;
 
-		await executor.query(`UPDATE "bank_accounts" SET "iban" = $1 WHERE "id" = $2 AND "iban" IS NULL`, [
-			iban,
-			account.id,
-		]);
+		await manager.getRepository(BankAccount).update({id: account.id, iban: IsNull()}, {...KEEP_UPDATED_AT, iban});
 		account.iban = iban;
 		added += 1;
 	}

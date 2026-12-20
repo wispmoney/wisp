@@ -203,10 +203,12 @@ describe('Undo a correction', () => {
 			addedAgainSince: modelRow('2026-09-06', '-14.00'),
 		});
 		const {body: tag} = await agent.post('/tags').send({name: 'Example trip'}).expect(201);
+		const {body: other} = await agent.post('/tags').send({name: 'Example work'}).expect(201);
 		const setTags = (id: string, tagIds: string[]) =>
 			agent.put(`/bank-transactions/${id}/tags`).send({tagIds}).expect(200);
 		const tagsOf = async (id: string) => (await agent.get(`/bank-transactions/${id}`).expect(200)).body.tags;
 		await setTags(ids.carriedAlready, [tag.id]);
+		await setTags(ids.tagged, [other.id]);
 
 		const saved = await agent
 			.patch('/bank-transactions/bulk-tag')
@@ -215,12 +217,13 @@ describe('Undo a correction', () => {
 		await setTags(ids.takenOffSince, []);
 		await setTags(ids.addedAgainSince, []);
 		await setTags(ids.addedAgainSince, [tag.id]);
-		await setTags(ids.tagged, [tag.id]);
+		await setTags(ids.tagged, [other.id, tag.id]);
 		await fixtures.transactions.delete(ids.deletedSince);
+		expect(await recorded(saved.body.undoId)).toMatchObject({rows: 1});
 
 		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 3});
 
-		expect(await tagsOf(ids.tagged)).toEqual([]);
+		expect(await tagsOf(ids.tagged)).toEqual([expect.objectContaining({id: other.id})]);
 		expect(await tagsOf(ids.addedAgainSince)).toEqual([expect.objectContaining({id: tag.id})]);
 		expect(await tagsOf(ids.takenOffSince)).toEqual([]);
 		expect(await tagsOf(ids.carriedAlready)).toEqual([expect.objectContaining({id: tag.id})]);
@@ -897,6 +900,13 @@ describe('Undo a correction', () => {
 	});
 
 	it('undoes only the newest of two corrections; one that changed nothing takes no place', async () => {
+		const another = await seed({shop: modelRow('2026-09-10', '-10.00')});
+		const anotherUndo = (
+			await another.agent
+				.patch(`/bank-transactions/${another.ids.shop}/category`)
+				.send({category: 'TRAVEL'})
+				.expect(200)
+		).body.undoId;
 		const {agent, ids, read} = await seed({shop: modelRow('2026-09-10', '-10.00')});
 		const correct = async (category: string) =>
 			(await agent.patch(`/bank-transactions/${ids.shop}/category`).send({category}).expect(200)).body.undoId;
@@ -916,6 +926,7 @@ describe('Undo a correction', () => {
 		await agent.post(undoPath(second)).expect(200, {restored: 1, skipped: 0});
 		expect(await read('shop')).toMatchObject({category: 'TRAVEL', categorySource: 'MANUAL'});
 		expect(await recorded(second)).toEqual({rows: 0, correction: null});
+		expect(await recorded(anotherUndo)).toEqual({rows: 1, correction: {kind: 'CATEGORY'}});
 		await correct('HEALTH');
 		await correct('TRAVEL');
 		await agent.post(undoPath(first)).expect(410);
@@ -949,6 +960,7 @@ describe('Undo a correction', () => {
 			const inTime = await correct('TRAVEL');
 			now.mockReturnValue(minutesLater(59));
 			await app.get(CorrectionUndoService).deleteOld();
+			expect(await recorded(inTime)).toEqual({rows: 1, correction: {kind: 'CATEGORY'}});
 			await agent.post(undoPath(inTime)).expect(200, {restored: 1, skipped: 0});
 
 			const late = await correct('TRAVEL');
