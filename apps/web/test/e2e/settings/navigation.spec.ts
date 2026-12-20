@@ -110,19 +110,23 @@ async function expectClosedOver(page: Page, address: RegExp, underneath: Locator
 const enterAnimation = (dialog: Locator) =>
   dialog.evaluate((element) => getComputedStyle(element).animationName);
 
+async function openHelpScrolled(page: Page) {
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/privacy');
+  await page.goto('/help');
+  const helpHeading = page.getByRole('heading', {level: 1, name: 'Help'});
+  await expect(helpHeading).toBeVisible();
+  const scroller = pageScroller(page);
+  await scroller.evaluate((element) => (element.scrollTop = 600));
+  const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
+  return {helpHeading, gear: sidebar(page).settings, scrollTop};
+}
+
 test.describe('Settings navigation', () => {
-  test('on desktop, Settings opens over the page it is opened from, lists every section in its group, and closes back to that page', async ({
+  test('on desktop, Settings opens over the page it is opened from and lists every section in its group, and going back closes it over that page', async ({
     page,
   }) => {
-    await page.setViewportSize({width: 1440, height: 900});
-    await page.goto('/privacy');
-    await page.goto('/help');
-    const helpHeading = page.getByRole('heading', {level: 1, name: 'Help'});
-    await expect(helpHeading).toBeVisible();
-    const scroller = pageScroller(page);
-    await scroller.evaluate((element) => (element.scrollTop = 600));
-    const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
-    const gear = sidebar(page).settings;
+    const {helpHeading, gear, scrollTop} = await openHelpScrolled(page);
 
     await gear.click();
     const dialog = settingsDialog(page).root;
@@ -146,6 +150,21 @@ test.describe('Settings navigation', () => {
     const dialogBox = await boxOf(dialog);
     expect(dialogBox.y + dialogBox.height - (logOutBox.y + logOutBox.height)).toBeLessThan(24);
 
+    await page.goBack();
+    await expectClosedOver(page, /\/help$/, helpHeading);
+    expect(await scrollTop()).toBe(600);
+    await expect(gear).toBeFocused();
+  });
+
+  test('on desktop, each Settings section opens in place of the last, so going back closes Settings', async ({
+    page,
+  }) => {
+    const {helpHeading, gear} = await openHelpScrolled(page);
+
+    await gear.click();
+    const dialog = settingsDialog(page).root;
+    const nav = dialog.getByRole('navigation', {name: 'Settings sections'});
+
     const firstLines: number[] = [];
     for (const section of [...SECTIONS].reverse()) {
       await nav.getByRole('link', {name: section.label, exact: true}).click();
@@ -161,8 +180,13 @@ test.describe('Settings navigation', () => {
 
     await page.goBack();
     await expectClosedOver(page, /\/help$/, helpHeading);
-    expect(await scrollTop()).toBe(600);
-    await expect(gear).toBeFocused();
+  });
+
+  test('on desktop, Settings closes back to the page it is opened from by its close button, Escape or a click outside, and a link on that page opens it at its section', async ({
+    page,
+  }) => {
+    const {helpHeading, gear, scrollTop} = await openHelpScrolled(page);
+    const dialog = settingsDialog(page).root;
 
     await gear.click();
     await dialog.getByRole('button', {name: 'Close Settings'}).click();
