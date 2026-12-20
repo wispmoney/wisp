@@ -100,6 +100,9 @@ jobs:
             - name: Test the docs and repository checks
               run: node --test .github/scripts/check-docs.test.mjs .github/scripts/check-repo.test.mjs
 
+            - name: Test the slow-test list
+              run: node --test .github/scripts/list-slow-tests.test.mjs
+
             - name: Check living docs
               run: node .github/scripts/check-docs.mjs
 
@@ -755,6 +758,10 @@ jobs:
               run: |
                   set -euo pipefail
                   node scripts/list-flaky-tests.mjs merged-report.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+            - name: List slow tests
+              continue-on-error: true
+              run: node ../../.github/scripts/list-slow-tests.mjs merged-report.json "$GITHUB_STEP_SUMMARY"
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
               with:
