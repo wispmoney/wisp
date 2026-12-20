@@ -11,12 +11,11 @@ const RECURRING_TABLES = '\\brecurring_(series_hides|snapshots|continuation_unli
 
 const BANKING = 'src/app/modules/banking';
 const FILE_IMPORT = 'src/app/modules/file-import';
-const DATA_EXPORT = 'src/app/modules/data-export/data-export-contents.ts';
 const ROW_RULE_EXCEPTIONS = {
 	'the financial event types': [`${BANKING}/bank-transaction-financial-event.ts`],
 	'the exchange writer': [`${BANKING}/currency-exchange/currency-exchange-recompute.ts`],
 	'the hide write': [`${BANKING}/services/bank-account-settings.service.ts`],
-	'the data export columns': [DATA_EXPORT],
+	'the data export columns': ['src/app/modules/data-export/data-export-contents.ts'],
 };
 const ACCOUNT_BANK_EXCEPTIONS = {
 	'provider calls': [
@@ -37,7 +36,6 @@ const ACCOUNT_BANK_EXCEPTIONS = {
 		`${BANKING}/services/account-history-writer.service.ts`,
 	],
 	'CSV and sort': [`${BANKING}/export/transactions-csv.ts`, `${BANKING}/services/bank-transaction.service.ts`],
-	"accountBank's input in the data export": [DATA_EXPORT],
 	'layouts, bank requests and synced accounts in file import': [
 		`${FILE_IMPORT}/api/create-bank-request.dto.ts`,
 		`${FILE_IMPORT}/bank-coverage-digest.service.ts`,

@@ -86,9 +86,10 @@ const CASH_FLOW_SQL: Record<BankTransactionCashFlowFilterValue, string> = {
 };
 
 export const SQL_CATEGORIZATION_FAILED = `("transaction"."categoryStatus" = '${FAILED}' AND "transaction"."category" IS NULL)`;
-export const SQL_NO_USABLE_CATEGORY = `("transaction"."category" = 'NEEDS_REVIEW' OR ("transaction"."category" IS NULL AND NOT ${sqlFinancialEvent('"transaction"')}))`;
+const SQL_NO_CATEGORY_AND_NO_EVENT = `("transaction"."category" IS NULL AND NOT ${sqlFinancialEvent('"transaction"')})`;
+export const SQL_NO_USABLE_CATEGORY = `("transaction"."category" = 'NEEDS_REVIEW' OR ${SQL_NO_CATEGORY_AND_NO_EVENT})`;
 export const SQL_CATEGORY_KEY = `COALESCE(NULLIF("transaction"."category", 'NEEDS_REVIEW'), '${BANK_TRANSACTION_UNCATEGORIZED}')`;
-export const SQL_CATEGORIZING = `("transaction"."categoryStatus" IN ('${PENDING}', '${PROCESSING}') AND "transaction"."category" IS NULL AND NOT ${sqlFinancialEvent('"transaction"')})`;
+export const SQL_CATEGORIZING = `("transaction"."categoryStatus" IN ('${PENDING}', '${PROCESSING}') AND ${SQL_NO_CATEGORY_AND_NO_EVENT})`;
 
 export const SQL_WAITING = `("transaction"."categoryWaitingUntil" IS NOT NULL AND "transaction"."category" IS NULL)`;
 

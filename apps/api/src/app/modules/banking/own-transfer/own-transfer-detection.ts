@@ -2,7 +2,7 @@ import type {OwnTransferEvidence, OwnTransferOverride} from '@wisp/contracts';
 
 import type {BankGroup} from '../bank-group';
 import {extractStructuredCounterpartyName, normalizeBankTransactionText} from '../bank-transaction-display';
-import {isPendingStatus} from '../bank-transaction-row-rules';
+import {isFinancialEvent, isPendingStatus} from '../bank-transaction-row-rules';
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
 
 export type {OwnTransferEvidence, OwnTransferOverride};
@@ -195,7 +195,7 @@ export function resolveOwnTransferCounterpartyName({
 }
 
 function isEligible(transaction: OwnTransferTransaction): boolean {
-	return !transaction.financialEventType && transaction.override !== OWN_TRANSFER_OVERRIDES.UNMARKED;
+	return !isFinancialEvent(transaction) && transaction.override !== OWN_TRANSFER_OVERRIDES.UNMARKED;
 }
 
 function getEvidence(

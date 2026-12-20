@@ -127,9 +127,12 @@ ruleTester.run('wisp/row-rules', wisp.rules['row-rules'], {
 		'const ownTransfers = \'("transaction"."ownTransferEvidence" IS NOT NULL)\';',
 		'const response = {isHidden: account.isHidden};',
 		"type Settings = Pick<BankAccount, 'isHidden'>;",
+		'repository.update({id}, {financialEventType: null});',
+		'repository.find({select: {financialEventType: true}, where: {...noFinancialEventCriteria()}});',
 	],
 	invalid: [
 		{code: "const pending = status === 'PDNG';", errors: 1},
+		{code: "const pending = status.toLowerCase() === 'pdng';", errors: 1},
 		{code: 'const booked = `"transactionStatus" <> \'PDNG\'`;', errors: 1},
 		{code: 'const shown = `NOT a."isHidden"`;', errors: 1},
 		{code: 'const shown = accounts.filter((account) => !account.isHidden);', errors: 1},
@@ -139,6 +142,12 @@ ruleTester.run('wisp/row-rules', wisp.rules['row-rules'], {
 		{code: 'const exchange = `"financialEventType" = \'CURRENCY_EXCHANGE\'`;', errors: 1},
 		{code: "const exchange = row.financialEventType === 'CURRENCY_EXCHANGE';", errors: 1},
 		{code: 'repository.find({where: {financialEventType: IsNull()}});', errors: 1},
+		{code: 'const pending = `UPPER("transactionStatus") = \'pdng\'`;', errors: 1},
+		{code: 'const counted = `"transaction"."financialEventType"\n\t\t\tIS NOT NULL`;', errors: 1},
+		{code: 'repository.update({id, financialEventType: IsNull()}, {categoryInputHash});', errors: 1},
+		{code: 'repository.findBy({bankAccount: {isHidden: false}});', errors: 1},
+		{code: "repository.countBy({transactionStatus: Not('PDNG'.toLowerCase())});", errors: 2},
+		{code: 'repository.find({where: [{ownTransferEvidence: IsNull()}]});', errors: 1},
 	],
 });
 
