@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {rawQuery} from '@core/database/raw-query';
 import {authError} from '@core/errors/wisp-error';
 import {OperatorAlertService} from '@core/operator-alert/operator-alert.service';
 import {OperatorSettingsService} from '@core/operator-settings/operator-settings.service';
@@ -13,6 +14,7 @@ import {Account} from '@modules/account/account.entity';
 
 import {SIGN_UP_PAUSED_ALERT_SUBJECT} from '../api/constants/api-messages.constants';
 import {isDisposableEmail} from './disposable-email';
+import {SignUpDay} from './sign-up-day.entity';
 
 export const SIGN_UP_IP_KEY_PREFIX = 'sign-up:ip:';
 
@@ -50,17 +52,20 @@ export class SignUpLimitsService {
 	async ensureNotPaused(): Promise<void> {
 		const {signUpDailyLimit} = await this.operatorSettingsService.get();
 		if (signUpDailyLimit <= 0) throw signUpPaused();
-		const [today] = await this.dataSource.query<{count: number}[]>(
-			'SELECT count FROM sign_up_days WHERE day = $1',
-			[dateInAppTimeZone(new Date(Date.now()))],
-		);
+		const today = await this.dataSource
+			.getRepository(SignUpDay)
+			.findOne({select: {count: true}, where: {day: dateInAppTimeZone(new Date(Date.now()))}});
 		if (today && today.count >= signUpDailyLimit) throw signUpPaused();
 	}
 
 	async returnDailySlot(): Promise<void> {
-		await this.dataSource.query('UPDATE sign_up_days SET count = count - 1 WHERE day = $1 AND count > 0', [
-			dateInAppTimeZone(new Date(Date.now())),
-		]);
+		await this.dataSource
+			.createQueryBuilder()
+			.update(SignUpDay)
+			.set({count: () => 'count - 1'})
+			.where('day = :day', {day: dateInAppTimeZone(new Date(Date.now()))})
+			.andWhere('count > 0')
+			.execute();
 	}
 
 	async takeDailySlot(): Promise<void> {
@@ -68,7 +73,8 @@ export class SignUpLimitsService {
 		if (signUpDailyLimit <= 0) throw signUpPaused();
 
 		const now = new Date(Date.now());
-		const taken = await this.dataSource.query<{count: number}[]>(
+		const {rows: taken} = await rawQuery<{count: number}>(
+			this.dataSource.manager,
 			`INSERT INTO sign_up_days (day, count) VALUES ($1, 1)
 			ON CONFLICT (day) DO UPDATE SET count = sign_up_days.count + 1 WHERE sign_up_days.count < $2
 			RETURNING count`,

@@ -4,6 +4,7 @@ import Redis from 'ioredis';
 import {DataSource, IsNull, Not, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {rawQuery} from '@core/database/raw-query';
 import {EmailService} from '@core/email/email.service';
 import {REDIS} from '@core/redis/redis.constants';
 import {SessionService} from '@core/session/session.service';
@@ -64,7 +65,7 @@ export class AccountDeletionService {
 		const unconfirmed = await this.consentRevocationService.revokeSessions(withSession);
 
 		const savedSince = await this.dataSource.transaction(async (manager) => {
-			await manager.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
+			await rawQuery(manager, 'SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
 			const tried = new Set(withSession.map(({providerSessionId}) => providerSessionId));
 			const current = await connectionsWithSession(manager.getRepository(BankConnection), accountId);
 			const named = new Set(current.map(({providerSessionId}) => providerSessionId));

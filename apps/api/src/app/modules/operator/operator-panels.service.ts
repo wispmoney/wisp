@@ -20,7 +20,7 @@ import {Clock} from '@core/time/clock';
 
 const LISTED_BANKS = new Map(BANK_LIST.map((bank) => [bank.id, bank]));
 
-const COUNTED_JOIN = `JOIN accounts a ON a."id" = t."accountId" AND NOT a."notCounted"`;
+const COUNTED_OWNER = 'a."id" = t."accountId" AND NOT a."notCounted"';
 
 @Injectable()
 export class OperatorPanelsService {
@@ -32,16 +32,16 @@ export class OperatorPanelsService {
 
 	async aiSpend(): Promise<OperatorAiSpend> {
 		const {periodStart, periodEnd} = aiCreditPeriod(dateInAppTimeZone(this.clock.now()));
-		const rows = await this.dataSource.query<
-			{kind: AiCallKind; calls: number; costUsd: string; unpriced: number}[]
-		>(
-			`SELECT "kind", count(*)::int AS "calls", COALESCE(sum("costUsd"), 0) AS "costUsd",
-				(count(*) FILTER (WHERE "costUsd" IS NULL))::int AS "unpriced"
-			FROM ai_usage_records
-			WHERE ${aiUsageInPeriodSql('"createdAt"', '$1', '$2')}
-			GROUP BY "kind"`,
-			[periodStart, periodEnd],
-		);
+		const rows = await this.dataSource
+			.createQueryBuilder()
+			.select('t."kind"', 'kind')
+			.addSelect('count(*)::int', 'calls')
+			.addSelect('COALESCE(sum(t."costUsd"), 0)', 'costUsd')
+			.addSelect('(count(*) FILTER (WHERE t."costUsd" IS NULL))::int', 'unpriced')
+			.from('ai_usage_records', 't')
+			.where(aiUsageInPeriodSql('t."createdAt"', ':periodStart', ':periodEnd'), {periodStart, periodEnd})
+			.groupBy('t."kind"')
+			.getRawMany<{kind: AiCallKind; calls: number; costUsd: string; unpriced: number}>();
 		const kinds = rows
 			.map(({kind, calls, costUsd}) => ({kind, calls, costUsd: Number(costUsd)}))
 			.sort((a, b) => b.costUsd - a.costUsd || a.kind.localeCompare(b.kind));
@@ -61,9 +61,10 @@ export class OperatorPanelsService {
 	}
 
 	private async requests(): Promise<OperatorBankRequests[]> {
-		const rows = await this.dataSource.query<{bankName: string; country: string; accountId: string}[]>(
-			`SELECT t."bankName", t."country", t."accountId" FROM bank_requests t ${COUNTED_JOIN} ORDER BY t."createdAt"`,
-		);
+		const rows = await this.counted('bank_requests')
+			.select(['t."bankName"', 't."country"', 't."accountId"'])
+			.orderBy('t."createdAt"')
+			.getRawMany<{bankName: string; country: string; accountId: string}>();
 		const banks = new Map<
 			string,
 			{bank: string; countries: Set<string>; requests: number; accounts: Set<string>}
@@ -92,9 +93,10 @@ export class OperatorPanelsService {
 	}
 
 	private async layouts(): Promise<OperatorBankLayouts[]> {
-		const rows = await this.dataSource.query<{bankId: string | null; bankName: string; accountId: string}[]>(
-			`SELECT t."bankId", t."bankName", t."accountId" FROM bank_import_layouts t ${COUNTED_JOIN} ORDER BY t."createdAt"`,
-		);
+		const rows = await this.counted('bank_import_layouts')
+			.select(['t."bankId"', 't."bankName"', 't."accountId"'])
+			.orderBy('t."createdAt"')
+			.getRawMany<{bankId: string | null; bankName: string; accountId: string}>();
 		const banks = new Map<string, {bank: string; layouts: number; accounts: Set<string>}>();
 		for (const row of rows) {
 			const label = (row.bankId && LISTED_BANKS.get(row.bankId)?.name) || bankNameSpelling(row.bankName);
@@ -110,13 +112,19 @@ export class OperatorPanelsService {
 	}
 
 	private async misses(): Promise<OperatorLayoutMisses[]> {
-		const rows = await this.dataSource.query<{bankId: string; misses: number; accounts: number; lastOn: string}[]>(
-			`SELECT t."bankId", count(*)::int AS "misses", count(DISTINCT t."accountId")::int AS "accounts",
-				to_char(max(t."createdAt" AT TIME ZONE '${APP_TIME_ZONE}'), 'YYYY-MM-DD') AS "lastOn"
-			FROM bank_import_layout_misses t ${COUNTED_JOIN}
-			GROUP BY t."bankId"
-			ORDER BY "misses" DESC, t."bankId"`,
-		);
+		const rows = await this.counted('bank_import_layout_misses')
+			.select('t."bankId"', 'bankId')
+			.addSelect('count(*)::int', 'misses')
+			.addSelect('count(DISTINCT t."accountId")::int', 'accounts')
+			.addSelect(`to_char(max(t."createdAt" AT TIME ZONE '${APP_TIME_ZONE}'), 'YYYY-MM-DD')`, 'lastOn')
+			.groupBy('t."bankId"')
+			.orderBy('"misses"', 'DESC')
+			.addOrderBy('t."bankId"')
+			.getRawMany<{bankId: string; misses: number; accounts: number; lastOn: string}>();
 		return rows.map((row) => ({...row, bank: LISTED_BANKS.get(row.bankId)?.name ?? row.bankId}));
+	}
+
+	private counted(table: string) {
+		return this.dataSource.createQueryBuilder().from(table, 't').innerJoin('accounts', 'a', COUNTED_OWNER);
 	}
 }
