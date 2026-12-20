@@ -1,5 +1,6 @@
 import {normalizeIdentityAmount} from './bank-transaction-identity';
 import {MATCH_WINDOW_DAYS, matchDay} from './bank-transaction-matcher';
+import {normalizeBankCode} from './banking.utils';
 
 export type CarryRow = {
 	id: string;
@@ -51,7 +52,7 @@ export function pickCarryTargets(
 }
 
 function amountKey({amount, currency}: CarryRow): string {
-	return `${normalizeIdentityAmount(amount)}|${currency.trim().toUpperCase()}`;
+	return `${normalizeIdentityAmount(amount)}|${normalizeBankCode(currency)}`;
 }
 
 function daysApart(left: string, right: string): number {

@@ -15,6 +15,7 @@ import {Clock} from '@core/time/clock';
 
 import {safeErrorName} from '../banking.utils';
 import {PendingProviderDelete, ProviderDeleteKind} from '../pending-provider-delete.entity';
+import {isBankingIntegrationEnabled} from './bank-connection.utils';
 import {BankingConsentRevocationService, CONSENT_REVOCATION_TIMEOUT_MS} from './banking-consent-revocation.service';
 
 export const BANK_DISCONNECT_ATTEMPTS = 12;
@@ -38,7 +39,7 @@ export class PendingProviderDeleteService implements OnModuleInit {
 	) {}
 
 	isEnabled(): boolean {
-		return this.configurationService.get('BANKING_INTEGRATION_ENABLED') !== false;
+		return isBankingIntegrationEnabled(this.configurationService);
 	}
 
 	async onModuleInit(): Promise<void> {
@@ -77,12 +78,12 @@ export class PendingProviderDeleteService implements OnModuleInit {
 		);
 	}
 
-	async forget(ids: readonly PendingProviderDelete['id'][]): Promise<void> {
+	private async forget(ids: readonly PendingProviderDelete['id'][]): Promise<void> {
 		if (ids.length === 0) return;
 		await this.dataSource.getRepository(PendingProviderDelete).delete(ids as PendingProviderDelete['id'][]);
 	}
 
-	async forgetConfirmed(
+	private async forgetConfirmed(
 		idByReference: ReadonlyMap<string, PendingProviderDelete['id']>,
 		unconfirmed: readonly string[],
 	): Promise<void> {

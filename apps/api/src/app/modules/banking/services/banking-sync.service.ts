@@ -76,6 +76,7 @@ import {
 } from '../sync-run-outcome';
 import {AccountHistoryWriterService, RecordedBankFetch} from './account-history-writer.service';
 import {AspspCatalogService} from './aspsp-catalog.service';
+import {isBankingIntegrationEnabled} from './bank-connection.utils';
 import {BankTransactionPersistenceService} from './bank-transaction-persistence.service';
 import {BankingConnectionLock, BankingConnectionLockService} from './banking-connection-lock.service';
 import {BankingEncryptionService} from './banking-encryption.service';
@@ -135,7 +136,7 @@ export class BankingSyncService {
 		private readonly derivedDataRefresh: DerivedDataRefreshService,
 		private readonly accountHistoryWriter: AccountHistoryWriterService,
 	) {
-		this.bankingIntegrationEnabled = configurationService.get('BANKING_INTEGRATION_ENABLED') !== false;
+		this.bankingIntegrationEnabled = isBankingIntegrationEnabled(configurationService);
 	}
 
 	async synchronizeAutomatically(connectionId: BankConnection['id']): Promise<BankSyncRunResponse | null> {
@@ -471,6 +472,7 @@ export class BankingSyncService {
 		// apps/api/docs/banking-invariants.md, "Background and foreground sync": banks allow few unattended calls per account per day, so a failed run is retried narrowly.
 		const wanted = (kind: BankSyncRetryCall['kind'], bankAccountId: string | null) =>
 			!retryCalls || retryCalls.some((call) => call.kind === kind && call.bankAccountId === bankAccountId);
+		const psuArgs = psu ? [psu] : [];
 		const recordFailure = (call: SyncCall & {error: unknown}) => {
 			lockLease.assertHealthy();
 			calls.push(call);
@@ -491,7 +493,7 @@ export class BankingSyncService {
 				const sessionAccounts = await this.enableBankingClient.getSessionAccounts(
 					providerSessionId,
 					lockLease.signal,
-					...(psu ? [psu] : []),
+					...psuArgs,
 				);
 				lockLease.assertHealthy();
 
@@ -527,7 +529,7 @@ export class BankingSyncService {
 					balances = await this.enableBankingClient.getAccountBalances(
 						bankAccount.providerAccountId,
 						lockLease.signal,
-						...(psu ? [psu] : []),
+						...psuArgs,
 					);
 					lockLease.assertHealthy();
 					balancesSucceeded = true;
@@ -543,7 +545,7 @@ export class BankingSyncService {
 						bankAccount.providerAccountId,
 						fetchOptions,
 						lockLease.signal,
-						...(psu ? [psu] : []),
+						...psuArgs,
 					);
 					lockLease.assertHealthy();
 					transactions = fetched.transactions;
