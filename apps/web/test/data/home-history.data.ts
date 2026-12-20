@@ -180,20 +180,26 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
   const trend: BankBalanceTrend = {
     baseCurrency: 'EUR',
     interval: 'month',
-    periods: allMonths.map((month, index) => ({
-      start: `${month}-01`,
-      end: monthEnd(month),
-      complete: month !== RUNNING,
-      total: money(balances[index]),
-      unknownBalances: 0,
-      accounts: [
-        {
-          id: '00000000-0000-4000-8000-0000000000a1',
-          balance: money(balances[index]),
-          ownBalance: money(balances[index]),
-        },
-      ],
-    })),
+    periods: allMonths.flatMap((month, index) =>
+      options.covered?.(month) === 'none'
+        ? []
+        : [
+            {
+              start: `${month}-01`,
+              end: monthEnd(month),
+              complete: month !== RUNNING,
+              total: money(balances[index]),
+              unknownBalances: 0,
+              accounts: [
+                {
+                  id: '00000000-0000-4000-8000-0000000000a1',
+                  balance: money(balances[index]),
+                  ownBalance: money(balances[index]),
+                },
+              ],
+            },
+          ],
+    ),
   };
   const flow: BankTransactionCashFlow = {
     baseCurrency: 'EUR',
