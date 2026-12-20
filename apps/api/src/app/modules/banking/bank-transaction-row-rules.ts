@@ -19,8 +19,12 @@ export function isInternalMovement({financialEventType, ownTransferEvidence}: In
 }
 
 // PostgreSQL: `NOT (NULL OR FALSE)` is NULL, and a NULL condition drops the row.
+export function sqlFinancialEvent(alias?: string): string {
+	return `((${sqlColumn(alias, 'financialEventType')} IN (${INTERNAL_EVENT_TYPES_SQL})) IS TRUE)`;
+}
+
 export function sqlInternalMovement(alias?: string): string {
-	return `((${sqlColumn(alias, 'financialEventType')} IN (${INTERNAL_EVENT_TYPES_SQL})) IS TRUE OR ${sqlColumn(alias, 'ownTransferEvidence')} IS NOT NULL)`;
+	return `(${sqlFinancialEvent(alias)} OR ${sqlColumn(alias, 'ownTransferEvidence')} IS NOT NULL)`;
 }
 
 export function getBankTransactionCashFlowTreatment(
