@@ -85,7 +85,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
-  test('Home and Insights ask before they add anything up, then wait while totals are recalculated', async ({
+  test('Insights asks for a currency before it adds anything up, and a saved one shows totals being recalculated', async ({
     page,
     bankData,
   }) => {
@@ -107,10 +107,24 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     expect(api.saved).toEqual(['GBP']);
     await expect(home(page).monthBand).toBeHidden();
     await expect(month).toBeHidden();
+  });
+
+  test('Insights and Home show totals in the new currency once they are recalculated', async ({
+    page,
+    bankData,
+  }) => {
+    await page.clock.setFixedTime(HOME_NOW);
+    await inEuroAndPound(bankData);
+    expect((await chooseElsewhere(page, 'GBP')).status()).toBe(200);
+    await page.goto('/insights?period=2026-10');
+    const month = spentFigure(page);
+    const recalculating = page.getByRole('heading', {name: 'Recalculating totals in GBP'});
+    await expect(recalculating).toBeVisible();
+    await expect(month).toBeHidden();
 
     await laterSync(bankData);
     await expect(month).toBeVisible({timeout: 10_000});
-    await expect(page.getByRole('heading', {name: 'Recalculating totals in GBP'})).toBeHidden();
+    await expect(recalculating).toBeHidden();
     await expect(month).toContainText('£');
     await page
       .getByRole('navigation', {name: 'Primary'})
@@ -281,7 +295,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
 
     const changed = await chooseElsewhere(page, 'USD');
     expect(((await changed.json()) as ReportingCurrency).recalculating).toBe(true);
-    await page.clock.runFor(5 * 60_000 + 1_000);
+    await page.clock.fastForward(5 * 60_000 + 1_000);
 
     await expect(page.getByRole('heading', {name: 'Recalculating totals in USD'})).toBeVisible();
     await expect(home(page).monthBand).toBeHidden();
