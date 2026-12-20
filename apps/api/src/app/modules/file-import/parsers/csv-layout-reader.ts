@@ -97,12 +97,43 @@ class SeveralAccounts extends Error {}
 type ReadRow = NormalizedRow & {iban: string | null; otherId: string | null; units: bigint; balance: Decimal | null};
 type Attempt = {read: CsvLayoutRead} | {nearMiss: string} | {skipsRows: true} | {severalAccounts: true} | null;
 
+type ReadPolicy = {
+	refusal: 'atOnce' | 'afterEveryLayout';
+	headerlessSeveralAccounts: 'unclaimed' | 'refused';
+	skippedRows: 'unclaimedWithoutHeader' | 'refused';
+	namedBalanceRows: boolean;
+	plausibleOn: string | null;
+	dateCheck: boolean;
+};
+
+const BUILT_IN_POLICY: ReadPolicy = {
+	refusal: 'atOnce',
+	headerlessSeveralAccounts: 'unclaimed',
+	skippedRows: 'unclaimedWithoutHeader',
+	namedBalanceRows: false,
+	plausibleOn: null,
+	dateCheck: false,
+};
+
+function readPolicy({owned, today}: CsvLayoutReadOptions): ReadPolicy {
+	if (!owned) return BUILT_IN_POLICY;
+	return {
+		refusal: 'afterEveryLayout',
+		headerlessSeveralAccounts: 'refused',
+		skippedRows: 'refused',
+		namedBalanceRows: true,
+		plausibleOn: today ?? new Date().toISOString().slice(0, 10),
+		dateCheck: true,
+	};
+}
+
 export function readCsvLayout(
 	file: Uint8Array | TableSource,
 	layouts: readonly CsvLayout[] = CSV_LAYOUTS,
 	options: CsvLayoutReadOptions = {},
 ): CsvLayoutRead | null {
 	const source = file instanceof TableSource ? file : new TableSource(file);
+	const policy = readPolicy(options);
 	const ordered = [
 		...layouts.filter(({recognize}) => 'header' in recognize),
 		...layouts.filter(({recognize}) => !('header' in recognize)),
@@ -111,7 +142,7 @@ export function readCsvLayout(
 	let skipsRows = false;
 	let severalAccounts = false;
 	for (const layout of ordered) {
-		const attempt = attemptLayout(source, layout, options);
+		const attempt = attemptLayout(source, layout, policy);
 		if (!attempt) continue;
 		if ('read' in attempt) return attempt.read;
 		if ('skipsRows' in attempt) {
@@ -119,11 +150,11 @@ export function readCsvLayout(
 			continue;
 		}
 		if ('severalAccounts' in attempt) {
-			if (!options.owned) throw new ParseRefusal('several_accounts');
+			if (policy.refusal === 'atOnce') throw new ParseRefusal('several_accounts');
 			severalAccounts = true;
 			continue;
 		}
-		if (!options.owned) throw new ParseRefusal('layout_not_recognized', attempt.nearMiss);
+		if (policy.refusal === 'atOnce') throw new ParseRefusal('layout_not_recognized', attempt.nearMiss);
 		nearMiss ??= attempt.nearMiss;
 	}
 	if (skipsRows) throw new ParseRefusal('layout_not_mappable');
@@ -132,7 +163,7 @@ export function readCsvLayout(
 	return null;
 }
 
-function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayoutReadOptions): Attempt {
+function attemptLayout(source: TableSource, layout: CsvLayout, policy: ReadPolicy): Attempt {
 	const {recognize} = layout;
 	const skipBefore = layout.skipBefore ?? 0;
 	const workbook = layout.source === 'xlsx';
@@ -165,8 +196,8 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 		if (!head || !expected.every((row, index) => sameCells(head[skipBefore + index], row, workbook))) return null;
 		const start = skipBefore + expected.length;
 		const records = workbook ? head : withSpilledText(source.records(layout), start, layout);
-		if (options.owned && records && skipped(records, start)) return {skipsRows: true};
-		const read = records && readTable(records, start, layout, options);
+		if (policy.skippedRows === 'refused' && records && skipped(records, start)) return {skipsRows: true};
+		const read = records && readTable(records, start, layout, policy);
 		if (read === 'severalAccounts') return {severalAccounts: true};
 		return read ? {read} : {nearMiss: layout.id};
 	}
@@ -177,9 +208,10 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 	if (workbook ? width > recognize.columnCount : width !== recognize.columnCount) return null;
 	const records = workbook ? source.workbookRows() : source.records(layout);
 	if (!records) return null;
-	if (skipped(records, skipBefore)) return options.owned ? {skipsRows: true} : null;
-	const read = readTable(records, skipBefore, layout, options);
-	if (read === 'severalAccounts') return options.owned ? {severalAccounts: true} : null;
+	if (skipped(records, skipBefore)) return policy.skippedRows === 'refused' ? {skipsRows: true} : null;
+	const read = readTable(records, skipBefore, layout, policy);
+	if (read === 'severalAccounts')
+		return policy.headerlessSeveralAccounts === 'refused' ? {severalAccounts: true} : null;
 	return read ? {read} : null;
 }
 
@@ -338,7 +370,7 @@ function readTable(
 	records: readonly TableCell[][],
 	start: number,
 	layout: CsvLayout,
-	options: CsvLayoutReadOptions,
+	policy: ReadPolicy,
 ): CsvLayoutRead | 'severalAccounts' | null {
 	const end = records.length - (layout.skipAfter ?? 0);
 	if (end < start) return null;
@@ -350,18 +382,18 @@ function readTable(
 		);
 	const width = rowWidthOf(groups.map(([row]) => row));
 	const entries = groups.filter((lines) => !lines.some(pending) || !fitsRow(lines[0], layout, width));
-	const named = options.owned ? entries.filter(([row]) => namedBalance(row, layout)) : [];
+	const named = policy.namedBalanceRows ? entries.filter(([row]) => namedBalance(row, layout)) : [];
 	const body = entries.filter((lines) => !named.includes(lines));
 	const balances = balancesAround(groups, named, layout);
 	if (!balances) return null;
 	const statements = readRows(body, balances, records.slice(0, layout.skipBefore ?? 0), layout, width);
 	if (!statements || statements === 'severalAccounts') return statements;
-	if (options.owned && !plausible(statements, options.today ?? new Date().toISOString().slice(0, 10))) return null;
+	if (policy.plausibleOn !== null && !plausible(statements, policy.plausibleOn)) return null;
 	if (statements.length > 0) statements[0].entriesSkipped = groups.length - entries.length;
 	return {
 		layout,
 		statements,
-		dateCheck: options.owned
+		dateCheck: policy.dateCheck
 			? dateCheck(
 					body.map(([row]) => row),
 					layout,
