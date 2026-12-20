@@ -117,6 +117,33 @@ const forwardRef = {
 	},
 };
 
+const ROW_RULES = 'apps/api/docs/banking-invariants.md, "Totals and financial events"';
+const PENDING = `A pending row is defined once: isPendingStatus or sqlPending (bank-transaction-row-rules.ts; ${ROW_RULES}).`;
+const HIDDEN = `A hidden account is defined once: sqlHiddenAccount (bank-transaction-row-rules.ts; ${ROW_RULES}).`;
+const INTERNAL = `An internal movement is defined once: isInternalMovement, sqlInternalMovement or sqlFinancialEvent (bank-transaction-row-rules.ts; ${ROW_RULES}).`;
+const INTERNAL_SQL = `"?financialEventType"? IS (NOT )?NULL|"?ownTransferEvidence"? IS NULL|'CURRENCY_EXCHANGE'`;
+const WHERE_KEY = (pattern) => `Property[key.name='where'] Property[key.name=${pattern}]`;
+const rowRules = restrictedSyntax('Report row rules are read from their owner.', {
+	'Literal[value=/\\bPDNG\\b/]': PENDING,
+	'TemplateElement[value.raw=/\\bPDNG\\b/]': PENDING,
+	':not(TSLiteralType) > Literal[value=/\\bisHidden\\b/]': HIDDEN,
+	'TemplateElement[value.raw=/\\bisHidden\\b/]': HIDDEN,
+	":not(Property) > MemberExpression[property.name='isHidden']": HIDDEN,
+	[WHERE_KEY("'isHidden'")]: HIDDEN,
+	[`Literal[value=/${INTERNAL_SQL}/i]`]: INTERNAL,
+	[`TemplateElement[value.raw=/${INTERNAL_SQL}/i]`]: INTERNAL,
+	"Literal[value='CURRENCY_EXCHANGE']": INTERNAL,
+	[WHERE_KEY('/^(financialEventType|ownTransferEvidence)$/')]: INTERNAL,
+});
+
+const ACCOUNT_BANK = `An account's bank comes from accountBank (bank-identity.ts; apps/api/docs/banking-invariants.md, "An account's bank"): an imported account's connection is "Imported files".`;
+const accountBank = restrictedSyntax("An account's bank is read from its owner.", {
+	"MemberExpression[property.name='aspspName']": ACCOUNT_BANK,
+	':not(TSLiteralType) > Literal[value=/\\baspspName\\b/]': ACCOUNT_BANK,
+	'TemplateElement[value.raw=/\\baspspName\\b/]': ACCOUNT_BANK,
+	"CallExpression[callee.name='bankNameSpelling']": ACCOUNT_BANK,
+});
+
 const TEST_FUNCTION = /^(it|test|describe)$/;
 const TEST_CALL = `:matches(${[
 	`CallExpression[callee.name=${TEST_FUNCTION}]`,
@@ -138,5 +165,7 @@ module.exports = {
 		'positional-doubles': positionalDoubles,
 		'forward-ref': forwardRef,
 		'test-titles': testTitles,
+		'row-rules': rowRules,
+		'account-bank': accountBank,
 	},
 };
