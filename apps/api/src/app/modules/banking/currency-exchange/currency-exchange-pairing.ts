@@ -1,11 +1,9 @@
 import type {BankGroup} from '../bank-group';
 import {compareIds} from '../own-transfer/own-transfer-detection';
 
-export type CurrencyExchangeGroup = BankGroup;
-
 export type CurrencyExchangeLeg = {
 	id: string;
-	exchangeGroup: CurrencyExchangeGroup;
+	exchangeGroup: BankGroup;
 	date: string | null;
 	indicator: string | null;
 	amount: string;
@@ -16,7 +14,7 @@ export type CurrencyExchangeLeg = {
 
 export type CurrencyExchangeCandidate = {
 	id: string;
-	exchangeGroup: CurrencyExchangeGroup;
+	exchangeGroup: BankGroup;
 	bankAccountId: string;
 	date: string | null;
 	indicator: 'DBIT' | 'CRDT';
@@ -55,9 +53,9 @@ export function confirmCurrencyExchanges(candidates: readonly CurrencyExchangeCa
 	return confirmed;
 }
 
-export const CURRENCY_EXCHANGE_MAX_GROUP_SIZE = 6;
+const CURRENCY_EXCHANGE_MAX_GROUP_SIZE = 6;
 
-export const CURRENCY_EXCHANGE_MIN_MARGIN = 0.03;
+const CURRENCY_EXCHANGE_MIN_MARGIN = 0.03;
 
 type Assignment = {cost: number; creditIndexes: number[]};
 

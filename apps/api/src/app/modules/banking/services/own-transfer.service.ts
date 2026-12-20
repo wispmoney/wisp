@@ -7,7 +7,7 @@ import {safeErrorName} from '../banking.utils';
 import {CategorizationScheduler} from '../categorization/categorization-scheduler.service';
 import {leaveEditedRowsOutOfUndo, lockOwnerCorrections} from '../corrections/correction-records';
 import {recomputeOwnTransfersAndCategories} from '../own-transfer/own-transfer-category';
-import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
+import {OWN_TRANSFER_OVERRIDES, type OwnTransferOverride} from '../own-transfer/own-transfer-detection';
 import {lockOwnTransfers, recognizesOwnTransfer} from '../own-transfer/own-transfer-recompute';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 
@@ -32,7 +32,8 @@ export class OwnTransferService {
 			if (!(await findOwnedRow(manager, ownerId, transactionId))) return null;
 			const stored =
 				override !== null &&
-				(await recognizesOwnTransfer(manager, ownerId, transactionId)) !== (override === 'MARKED')
+				(await recognizesOwnTransfer(manager, ownerId, transactionId)) !==
+					(override === OWN_TRANSFER_OVERRIDES.MARKED)
 					? override
 					: null;
 			const [updated] = await manager.query<[Array<{id: string}>, number]>(
