@@ -17,6 +17,7 @@ import {CURRENCY_CODE} from './currency-codes';
 import {type DateSystem, isCalendarDate, serialDate} from './dates';
 import {Decimal, amountScale, formatUnits, parseDecimal, parseWorkbookNumber} from './decimal';
 import {MAX_ACCOUNT_OTHER_ID_LENGTH, NormalizedRow, NormalizedStatement, ParseRefusal} from './parse-result';
+import {balancesAfter, runningBalanceHolds} from './statement-balance';
 import {joinSpilled, looksLikeRow, onlyFilledColumn, rowsOfTable, withoutEmptyLines} from './table-sample';
 import {type XlsxSheet, isXlsx, readFirstSheet} from './xlsx';
 import {isZip} from './zip-reader';
@@ -503,8 +504,14 @@ function readRows(
 		rows = body.map(read);
 		if (stated.length > 0) {
 			const [opening, closing] = stated.map((line) => read([line]));
-			const total = rows.reduce((sum, {units}) => sum + units, opening.units);
-			if (total !== closing.units || new Set([opening, closing, ...rows].map(accountKey)).size > 1) {
+			if (
+				!balancesAfter(
+					opening.units,
+					rows.map(({units}) => units),
+					closing.units,
+				) ||
+				new Set([opening, closing, ...rows].map(accountKey)).size > 1
+			) {
 				throw new RowProblem();
 			}
 		}
@@ -575,7 +582,7 @@ function ibanOnLine(line: readonly TableCell[] | undefined): string {
 
 function balanceOrder(groups: readonly ReadRow[][]): 'file' | 'reversed' | null {
 	const follows = (group: readonly ReadRow[]) =>
-		group.every((row, index) => index === 0 || row.balance!.units === group[index - 1].balance!.units + row.units);
+		runningBalanceHolds(group.map(({units, balance}) => ({units, balance: balance!.units})));
 	if (groups.every(follows)) return 'file';
 	if (groups.every((group) => follows([...group].reverse()))) return 'reversed';
 	return null;
