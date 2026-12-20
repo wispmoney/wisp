@@ -242,6 +242,7 @@ describe('Export all data', () => {
 	}, 60_000);
 	it('exports the rows a Transactions filter matches as the same CSV, oldest first, with no booking date for a pending row', async () => {
 		const {agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const gymMonths = ['06', '07', '08', '09'];
 		await importFile(
 			agent,
 			Buffer.from(
@@ -249,6 +250,12 @@ describe('Export all data', () => {
 					{
 						iban: 'NL91ABNA0417164300',
 						entries: [
+							...gymMonths.map((month) => ({
+								amount: '20.00',
+								indicator: 'DBIT' as const,
+								bookingDate: `2026-${month}-12`,
+								info: 'Example Gym',
+							})),
 							{amount: '12.40', indicator: 'DBIT', bookingDate: '2026-10-05', info: 'Example Bakery'},
 							{amount: '30.00', indicator: 'DBIT', bookingDate: '2026-10-06', info: 'Example Garage'},
 							{amount: '8.10', indicator: 'DBIT', bookingDate: '2026-10-08', info: 'Example Bakery'},
@@ -293,5 +300,22 @@ describe('Export all data', () => {
 			['2026-10-05', '-12.40', 'booked', ''],
 			['', '-8.10', 'pending', '"Uncategorized"'],
 		]);
+
+		const gym = (await transactionsOf(agent)).find(({displayDescription}) => displayDescription === 'Example Gym')!;
+		const {body: series} = await agent
+			.get(`/bank-transactions/${gym.id}/recurring`)
+			.query({asOf: '2026-09-20'})
+			.expect(200);
+		const seriesExport = await agent
+			.get('/bank-transactions/export')
+			.query({filter: {recurringSeriesKey: series.key}})
+			.expect(200);
+		expect(
+			seriesExport.text
+				.trim()
+				.split('\r\n')
+				.slice(1)
+				.map((line) => [0, 6, 10].map((column) => line.split(',')[column])),
+		).toEqual(gymMonths.map((month) => [`2026-${month}-12`, '-20.00', '"Example Gym"']));
 	});
 });

@@ -91,9 +91,12 @@ describe('resolveOwnTransferCounterpartyName', () => {
 });
 
 describe('detectOwnTransfers', () => {
-	it('pairs an IBAN-anchored leg with an evidence-less leg in the target account', () => {
-		const outgoing = tx({bankAccountId: BANK_EUR, amount: '-250.00', counterpartyIban: WALLET_IBAN});
-		const incoming = tx({bankAccountId: WALLET_EUR, amount: '250.00000000', date: '2026-01-13'});
+	it.each([
+		{anchored: 'outgoing', outgoing: {counterpartyIban: WALLET_IBAN}, incoming: {}},
+		{anchored: 'incoming', outgoing: {}, incoming: {counterpartyIban: BANK_IBAN}},
+	])('pairs an IBAN-anchored $anchored leg with an evidence-less leg in the target account', (legs) => {
+		const outgoing = tx({bankAccountId: BANK_EUR, amount: '-250.00', ...legs.outgoing});
+		const incoming = tx({bankAccountId: WALLET_EUR, amount: '250.00000000', date: '2026-01-13', ...legs.incoming});
 
 		expect(detect([outgoing, incoming])).toEqual({
 			[outgoing.id]: {evidence: OWN_TRANSFER_EVIDENCE.IBAN, counterpartId: incoming.id},
