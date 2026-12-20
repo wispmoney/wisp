@@ -26,7 +26,7 @@ const secret = 'wisp_pat_example_synthetic_secret_not_a_real_token';
 
 const tokensSection = (page: Page) =>
   page.getByRole('region', {name: 'Access tokens', exact: true});
-// Radix: a dialog over Settings hides these rows from assistive tech, so hidden rows are included.
+// Radix: a dialog over Settings hides these rows from assistive tech.
 const tokenRows = (page: Page) =>
   page
     .getByRole('region', {name: 'Access tokens', exact: true, includeHidden: true})

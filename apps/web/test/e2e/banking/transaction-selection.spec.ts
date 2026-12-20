@@ -116,7 +116,7 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   await dock.root.getByRole('button', {name: 'Select 50 shown'}).click();
   await expect(dock.summary).toHaveText('50 selected');
   await expect(box(49)).toBeChecked();
-  // Chromium: centres a row it has to scroll to, so a row out of view proves nothing.
+  // Chromium: centres a row it has to scroll to.
   const reached = rowParts(list.rows.nth(49)).open;
   await pageScroller(page).evaluate(
     (scroller, bottom) => scroller.scrollBy(0, bottom),
@@ -244,8 +244,7 @@ test.describe('on a phone', () => {
     bankData,
   }) => {
     await openList(page, history(), bankData);
-    // Playwright: no test browser shows an on-screen keyboard, so this shrinks the visual viewport from below, which
-    // is how a phone reports one.
+    // Playwright: no test browser shows an on-screen keyboard.
     const keyboard = (height: number) =>
       page.evaluate((shown) => {
         const viewport = window.visualViewport!;

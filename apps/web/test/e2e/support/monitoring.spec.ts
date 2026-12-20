@@ -55,7 +55,6 @@ test('an error goes to the tracker named by the server, with route templates and
   freshAccount,
   bankData,
 }) => {
-  // apps/web/docs/e2e-helpers.md, "Writing a spec": the E2E stack runs without an error tracker.
   await mockApi<ErrorTrackingConfig>(page, '**/error-tracking', {
     dsn: `https://e2e0web0key@errors.example.test/2`,
   });
@@ -137,7 +136,7 @@ test("a signed-in page load's speed samples go to the API under the route it ope
   const reports = speedReports(page);
 
   const started = page.waitForRequest('**/error-tracking');
-  // Browsers: input ends largest-paint tracking, so the page has drawn its rows first.
+  // Browsers: input ends largest-paint tracking.
   await openShopOnAccount(page, bankData);
   await started;
   // web-vitals: settles LCP on the first trusted key or click and each metric on its own schedule.

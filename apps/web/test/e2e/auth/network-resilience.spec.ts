@@ -46,7 +46,7 @@ async function saveTransactions(page: Page) {
     .toBe(true);
 }
 
-// Enable Banking: only the provider can put a sync in progress, so the first reply marks the connections syncing.
+// Enable Banking: only the provider can put a sync in progress.
 async function syncingThenFailing(page: Page, fail: (route: Route) => Promise<void>) {
   let requests = 0;
   await routeBankConnectionsApi(page, async (route) => {
