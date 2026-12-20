@@ -15,6 +15,7 @@ import {namedBank} from '../bank-identity';
 import {AccountHistoryWriterService} from './account-history-writer.service';
 import {BANK_CONNECTION_PROVIDERS} from './banking-sync.constants';
 import {DerivedDataRefreshService} from './derived-data-refresh.service';
+import {findOwnedFileAccount} from './file-account-balance.service';
 import {ImportedRowRecordsRegistry} from './imported-row-records';
 
 @Injectable()
@@ -40,14 +41,13 @@ export class BankAccountSettingsService {
 			return;
 		}
 
-		const owned = await this.dataSource.getRepository(BankAccount).findOne({
-			where: {id: bankAccountId, bankConnection: {id: connectionId, accountId: ownerId}},
-			relations: {bankConnection: true},
-		});
-		if (!owned) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
-		if (owned.bankConnection.provider !== BANK_CONNECTION_PROVIDERS.FILE) {
-			throw new ConflictException(BANKING_ACCOUNT_BANK_FROM_CONNECTION);
-		}
+		await findOwnedFileAccount(
+			this.dataSource.manager,
+			ownerId,
+			connectionId,
+			bankAccountId,
+			() => new ConflictException(BANKING_ACCOUNT_BANK_FROM_CONNECTION),
+		);
 		Object.assign(values, namedBank(bankName));
 		await this.historyWriter.write(ownerId, {fileConnection: 'existing'}, async ({manager, fileConnection}) => {
 			if (fileConnection?.id !== connectionId) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
@@ -61,14 +61,13 @@ export class BankAccountSettingsService {
 		connectionId: BankConnection['id'],
 		bankAccountId: BankAccount['id'],
 	): Promise<void> {
-		const owned = await this.dataSource.getRepository(BankAccount).findOne({
-			where: {id: bankAccountId, bankConnection: {id: connectionId, accountId: ownerId}},
-			relations: {bankConnection: true},
-		});
-		if (!owned) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
-		if (owned.bankConnection.provider !== BANK_CONNECTION_PROVIDERS.FILE) {
-			throw new ConflictException(BANKING_ACCOUNT_REMOVED_WITH_CONNECTION);
-		}
+		await findOwnedFileAccount(
+			this.dataSource.manager,
+			ownerId,
+			connectionId,
+			bankAccountId,
+			() => new ConflictException(BANKING_ACCOUNT_REMOVED_WITH_CONNECTION),
+		);
 
 		await this.historyWriter.write(ownerId, {fileConnection: 'existing'}, async ({manager, fileConnection}) => {
 			const locked: Array<{id: string}> =

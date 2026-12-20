@@ -52,7 +52,7 @@ import {AccountHistoryWriterService} from './account-history-writer.service';
 import {
 	SQL_MERCHANT_GROUP,
 	applyBankTransactionFilters,
-	createOwnerScopedQuery as createLedgerQuery,
+	createOwnerScopedQuery,
 	filterDates,
 	limitToReportAccounts,
 } from './bank-transaction-filters';
@@ -117,7 +117,7 @@ export class BankTransactionService {
 	): Promise<BankTransactionsResponse> {
 		const pageIndex = queryParams.pagination?.pageIndex ?? DEFAULT_BANK_TRANSACTION_PAGE_INDEX;
 		const pageSize = queryParams.pagination?.pageSize ?? DEFAULT_BANK_TRANSACTION_PAGE_SIZE;
-		const query = this.createOwnerScopedQuery(accountId);
+		const query = this.createResponseQuery(accountId);
 
 		const seriesKey = queryParams.filter?.recurringSeriesKey;
 		const recurringIds = seriesKey
@@ -163,7 +163,7 @@ export class BankTransactionService {
 	): Promise<BankConnectionTransactionsResponse> {
 		await findOwnedConnection(this.bankConnectionRepository, accountId, connectionId);
 
-		const query = createLedgerQuery(this.bankTransactionRepository, accountId)
+		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId)
 			.andWhere('connection.id = :connectionId', {connectionId})
 			.orderBy('transaction.date', 'DESC', 'NULLS LAST')
 			.addOrderBy('transaction.bookingDate', 'DESC', 'NULLS LAST')
@@ -190,7 +190,7 @@ export class BankTransactionService {
 
 	async findByIds(accountId: Account['id'], ids: readonly string[]): Promise<BankTransactionResponse[]> {
 		if (ids.length === 0) return [];
-		const transactions = await this.createOwnerScopedQuery(accountId)
+		const transactions = await this.createResponseQuery(accountId)
 			.andWhere('transaction.id IN (:...ids)', {ids})
 			.getMany();
 		const order = new Map(ids.map((id, index) => [id, index]));
@@ -360,14 +360,14 @@ export class BankTransactionService {
 	}
 
 	private async findOwnedTransaction(accountId: Account['id'], id: BankTransaction['id']) {
-		const transaction = await this.createOwnerScopedQuery(accountId)
+		const transaction = await this.createResponseQuery(accountId)
 			.andWhere('transaction.id = :transactionId', {transactionId: id})
 			.getOne();
 		if (!transaction) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
 		return transaction;
 	}
 
-	private createOwnerScopedQuery(accountId: Account['id']) {
+	private createResponseQuery(accountId: Account['id']) {
 		return this.bankTransactionRepository
 			.createQueryBuilder('transaction')
 			.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
@@ -406,7 +406,7 @@ export class BankTransactionService {
 	): Promise<Map<string, string>> {
 		const ids = transactions.filter((transaction) => transaction.merchantKey).map(({id}) => id);
 		if (ids.length === 0) return new Map();
-		const rows = await createLedgerQuery(this.bankTransactionRepository, accountId)
+		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
 			.select('"transaction"."id"', 'id')
 			.addSelect(SQL_MERCHANT_GROUP, 'groupId')
 			.andWhere('"transaction"."id" IN (:...ids)', {ids})

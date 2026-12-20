@@ -20,9 +20,27 @@ import {
 import {BANK_CONNECTION_PROVIDERS} from './banking-sync.constants';
 import {ImportedRowRecordsRegistry} from './imported-row-records';
 
-export const FILE_ACCOUNT_BALANCE_TYPE = 'CLBD';
+const FILE_ACCOUNT_BALANCE_TYPE = 'CLBD';
 
 export type FileAccountBalance = Pick<BankAccount, 'currentBalanceAmount' | 'currentBalanceType' | 'balanceUpdatedAt'>;
+
+type BalanceSource = {source: BankAccountBalanceSource; date: string | null};
+
+export async function findOwnedFileAccount(
+	manager: EntityManager,
+	ownerId: Account['id'],
+	connectionId: BankConnection['id'],
+	bankAccountId: BankAccount['id'],
+	refusal: () => Error,
+): Promise<BankAccount> {
+	const owned = await manager.getRepository(BankAccount).findOne({
+		where: {id: bankAccountId, bankConnection: {id: connectionId, accountId: ownerId}},
+		relations: {bankConnection: true},
+	});
+	if (!owned) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+	if (owned.bankConnection.provider !== BANK_CONNECTION_PROVIDERS.FILE) throw refusal();
+	return owned;
+}
 
 @Injectable()
 export class FileAccountBalanceService {
@@ -37,12 +55,13 @@ export class FileAccountBalanceService {
 		bankAccountId: BankAccount['id'],
 		amount: string,
 	): Promise<void> {
-		const owned = await this.dataSource.getRepository(BankAccount).findOne({
-			where: {id: bankAccountId, bankConnection: {id: connectionId, accountId: owner.id}},
-			relations: {bankConnection: true},
-		});
-		if (!owned) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
-		if (owned.bankConnection.provider !== BANK_CONNECTION_PROVIDERS.FILE) throw new BalanceFromBankException();
+		const owned = await findOwnedFileAccount(
+			this.dataSource.manager,
+			owner.id,
+			connectionId,
+			bankAccountId,
+			() => new BalanceFromBankException(),
+		);
 		await this.dataSource.transaction(async (manager) => {
 			const connection = await manager.getRepository(BankConnection).findOne({
 				where: {id: connectionId, accountId: owner.id, provider: BANK_CONNECTION_PROVIDERS.FILE},
@@ -110,8 +129,8 @@ export class FileAccountBalanceService {
 			BankAccount,
 			'id' | 'currentBalanceAmount' | 'statedBalanceAmount' | 'statedBalanceDate'
 		> & {provider: string})[],
-	): Promise<Map<BankAccount['id'], {source: BankAccountBalanceSource; date: string | null} | null>> {
-		const sources = new Map<BankAccount['id'], {source: BankAccountBalanceSource; date: string | null} | null>();
+	): Promise<Map<BankAccount['id'], BalanceSource | null>> {
+		const sources = new Map<BankAccount['id'], BalanceSource | null>();
 		for (const account of accounts) {
 			if (account.currentBalanceAmount === null) sources.set(account.id, null);
 			else if (account.provider !== BANK_CONNECTION_PROVIDERS.FILE)
