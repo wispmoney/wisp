@@ -550,7 +550,7 @@ describe('Test-mode bank data', () => {
 		});
 	});
 
-	it('holds accounts from statement files, each imported with its rows, closing balance and last day when the test says', async () => {
+	it('holds accounts from statement files, each imported with its rows, closing balance, last day and the bank the owner picked when the test says', async () => {
 		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const lastImported = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString();
 		const data = (
@@ -560,7 +560,7 @@ describe('Test-mode bank data', () => {
 					statementFiles: true,
 					accounts: [
 						{name: 'Example Card', importedAt: lastImported},
-						{name: 'Example Savings'},
+						{name: 'Example Savings', bankName: 'Example Bank'},
 						{
 							name: 'Example Pocket',
 							balance: '40.00',
@@ -598,6 +598,7 @@ describe('Test-mode bank data', () => {
 				lastImportedAt: '2026-12-01T09:00:00.000Z',
 			}),
 		]);
+		expect(connection.bankAccounts[1]).toMatchObject({bankName: 'Example Bank'});
 		expect(connection.bankAccounts[2]).toMatchObject({
 			currentBalanceAmount: '40.00000000',
 			balanceSource: 'file',

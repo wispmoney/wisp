@@ -117,6 +117,40 @@ const forwardRef = {
 	},
 };
 
+const ROW_RULES = 'apps/api/docs/banking-invariants.md, "Totals and financial events"';
+const OWNER = 'bank-transaction-row-rules.ts';
+const PENDING = `A pending row is defined once: isPendingStatus, sqlPending or notPendingCriteria (${OWNER}; ${ROW_RULES}).`;
+const HIDDEN = `A hidden account is defined once: sqlHiddenAccount (${OWNER}; ${ROW_RULES}).`;
+const INTERNAL = `An internal movement is defined once: isInternalMovement, isFinancialEvent, sqlInternalMovement, sqlFinancialEvent or noFinancialEventCriteria (${OWNER}; ${ROW_RULES}).`;
+const INTERNAL_SQL = `"?financialEventType"?\\s+IS\\s+(NOT\\s+)?NULL|"?ownTransferEvidence"?\\s+IS\\s+NULL|'CURRENCY_EXCHANGE'`;
+const CRITERIA_CALL =
+	'CallExpression[callee.property.name=/^(update|delete|softDelete|restore|findBy|findOneBy|findOneByOrFail|findAndCountBy|countBy|existsBy)$/]';
+const QUERY_WHERE = 'CallExpression[callee.property.name=/^(where|andWhere|orWhere)$/] > *.arguments';
+const criteriaKey = (pattern) =>
+	`:matches(Property[key.name='where'], ${CRITERIA_CALL} > :matches(ObjectExpression, ArrayExpression).arguments:first-child, ${QUERY_WHERE}) Property[key.name=${pattern}]`;
+const rowRules = restrictedSyntax('Report row rules are read from their owner.', {
+	'Literal[value=/\\bPDNG\\b/i]': PENDING,
+	'TemplateElement[value.raw=/\\bPDNG\\b/i]': PENDING,
+	[criteriaKey("'transactionStatus'")]: PENDING,
+	':not(TSLiteralType) > Literal[value=/\\bisHidden\\b/]': HIDDEN,
+	'TemplateElement[value.raw=/\\bisHidden\\b/]': HIDDEN,
+	":not(Property) > MemberExpression[property.name='isHidden']": HIDDEN,
+	[criteriaKey("'isHidden'")]: HIDDEN,
+	[`Literal[value=/${INTERNAL_SQL}/i]`]: INTERNAL,
+	[`TemplateElement[value.raw=/${INTERNAL_SQL}/i]`]: INTERNAL,
+	"Literal[value='CURRENCY_EXCHANGE']": INTERNAL,
+	[criteriaKey('/^(financialEventType|ownTransferEvidence)$/')]: INTERNAL,
+});
+
+const ACCOUNT_BANK = `An account's bank comes from accountBank or sqlAccountBankColumns (bank-identity.ts; apps/api/docs/banking-invariants.md, "An account's bank"): an imported account's connection is "Imported files".`;
+const accountBank = restrictedSyntax("An account's bank is read from its owner.", {
+	"MemberExpression[property.name='aspspName']": ACCOUNT_BANK,
+	"ObjectPattern > Property[key.name='aspspName']": ACCOUNT_BANK,
+	':not(TSLiteralType) > Literal[value=/\\baspspName\\b/]': ACCOUNT_BANK,
+	'TemplateElement[value.raw=/\\baspspName\\b/]': ACCOUNT_BANK,
+	"CallExpression[callee.name='bankNameSpelling']": ACCOUNT_BANK,
+});
+
 const TEST_FUNCTION = /^(it|test|describe)$/;
 const TEST_CALL = `:matches(${[
 	`CallExpression[callee.name=${TEST_FUNCTION}]`,
@@ -138,5 +172,7 @@ module.exports = {
 		'positional-doubles': positionalDoubles,
 		'forward-ref': forwardRef,
 		'test-titles': testTitles,
+		'row-rules': rowRules,
+		'account-bank': accountBank,
 	},
 };

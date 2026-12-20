@@ -3,6 +3,7 @@ import {InjectRepository} from '@nestjs/typeorm';
 import {In, IsNull, Repository, UpdateResult} from 'typeorm';
 
 import {transactionBank} from '../bank-identity';
+import {noFinancialEventCriteria} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {chunkArray} from '../banking.utils';
 import {
@@ -138,7 +139,7 @@ export class CategorizationRowStore {
 			{
 				id: transaction.id,
 				categoryInputHash: previousHash == null ? IsNull() : previousHash,
-				financialEventType: IsNull(),
+				...noFinancialEventCriteria(),
 				categoryStatus: transaction.categoryStatus ?? IsNull(),
 			},
 			{categoryInputHash: inputHash},

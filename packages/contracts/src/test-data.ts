@@ -92,6 +92,8 @@ export type TestBankAccountInput = {
 	transactionsFetchedThrough?: string;
 	/** The owner's own name for the account. */
 	alias?: string;
+	/** The bank the owner picked for a statement-file account; only with `statementFiles`. */
+	bankName?: string;
 	iban?: string;
 	/** The account number as the bank shows it with most digits hidden, such as `NL** **** **** 4300`. */
 	maskedIdentifier?: string;
@@ -117,7 +119,7 @@ export type TestBankAccountInput = {
  * bank connection, authorized and synced just now unless the request says otherwise, and stores these accounts and
  * transactions for the signed-in caller as one bank fetch or statement-file import would, then refreshes the labels a
  * bank sync would (own transfers, currency exchanges, the reporting currency) and converts amounts. Owner choices (a
- * manual category, note, left out of totals, tags, account name, hidden) go through the app's own services.
+ * manual category, note, left out of totals, tags, account name, a statement-file account's bank, hidden) go through the app's own services.
  *
  * It writes directly only what a provider or a job sets and the route can't run on demand: the connection and its
  * last successful sync (authorization and sync need a provider session), each account's bank details (the provider's

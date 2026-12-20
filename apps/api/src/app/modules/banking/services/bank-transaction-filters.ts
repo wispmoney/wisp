@@ -11,7 +11,7 @@ import {Brackets, type ObjectLiteral, type Repository, SelectQueryBuilder} from 
 
 import type {BankTransactionFilterQueryDto} from '../api/dtos/bank-transaction-query.dto';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '../bank-transaction-financial-event';
-import {sqlHiddenAccount, sqlInternalMovement, sqlPending} from '../bank-transaction-row-rules';
+import {sqlFinancialEvent, sqlHiddenAccount, sqlInternalMovement, sqlPending} from '../bank-transaction-row-rules';
 import type {BankTransaction} from '../bank-transaction.entity';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
 import {ONE_OFF_JUMP} from '../recurring/recurring-series-detection';
@@ -86,9 +86,10 @@ const CASH_FLOW_SQL: Record<BankTransactionCashFlowFilterValue, string> = {
 };
 
 export const SQL_CATEGORIZATION_FAILED = `("transaction"."categoryStatus" = '${FAILED}' AND "transaction"."category" IS NULL)`;
-export const SQL_NO_USABLE_CATEGORY = `("transaction"."category" = 'NEEDS_REVIEW' OR ("transaction"."category" IS NULL AND "transaction"."financialEventType" IS NULL))`;
+const SQL_NO_CATEGORY_AND_NO_EVENT = `("transaction"."category" IS NULL AND NOT ${sqlFinancialEvent('"transaction"')})`;
+export const SQL_NO_USABLE_CATEGORY = `("transaction"."category" = 'NEEDS_REVIEW' OR ${SQL_NO_CATEGORY_AND_NO_EVENT})`;
 export const SQL_CATEGORY_KEY = `COALESCE(NULLIF("transaction"."category", 'NEEDS_REVIEW'), '${BANK_TRANSACTION_UNCATEGORIZED}')`;
-export const SQL_CATEGORIZING = `("transaction"."categoryStatus" IN ('${PENDING}', '${PROCESSING}') AND "transaction"."category" IS NULL AND "transaction"."financialEventType" IS NULL)`;
+export const SQL_CATEGORIZING = `("transaction"."categoryStatus" IN ('${PENDING}', '${PROCESSING}') AND ${SQL_NO_CATEGORY_AND_NO_EVENT})`;
 
 export const SQL_WAITING = `("transaction"."categoryWaitingUntil" IS NOT NULL AND "transaction"."category" IS NULL)`;
 

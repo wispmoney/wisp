@@ -1,11 +1,10 @@
 import {Link} from '@tanstack/react-router';
-import type {BankImportSummary} from '@wisp/contracts';
+import {type BankImportSummary, UNKNOWN_BANK} from '@wisp/contracts';
 import {ChevronRight, FileWarning} from 'lucide-react';
 import {useState} from 'react';
 
 import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
-import {UNKNOWN_BANK} from '@/features/accounts/utils/account-labels';
 import {type BankLogos, bankLogoKey, useBankLogos} from '@/features/banking/api/use-bank-logos';
 import {
   ACCOUNT_TILE,

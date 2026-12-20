@@ -224,7 +224,7 @@ test('the menu’s layout holds as its panels open: one search line, title inset
   await expect(pane.getByRole('columnheader').first()).toHaveText('Mo');
 });
 
-test('with more than eight bank accounts, their panel narrows them from a search box', async ({
+test('with more than eight bank accounts, their panel narrows them from a search box, by name or bank', async ({
   page,
   bankData,
 }) => {
@@ -234,11 +234,18 @@ test('with more than eight bank accounts, their panel narrows them from a search
       transactions: index === 0 ? history() : [],
     })),
   });
+  await bankData({
+    statementFiles: true,
+    accounts: [{name: 'Example Card', bankName: 'Example Bank'}],
+  });
   await openHistory(page);
   const panel = await filterPanel(page).open('Bank accounts');
-  await expect(panel.getByRole('option')).toHaveCount(9);
-  await panel.getByPlaceholder('Search bank accounts…').fill('account 7');
+  await expect(panel.getByRole('option')).toHaveCount(10);
+  const search = panel.getByPlaceholder('Search bank accounts…');
+  await search.fill('account 7');
   await expect(panel.getByRole('option')).toHaveText(['Example account 7ABN AMRO·EUR']);
+  await search.fill('Example Bank');
+  await expect(panel.getByRole('option')).toHaveText(['Example CardExample Bank·EUR']);
 });
 
 test('a merchant chosen in the menu is named on its row and its chip before its own lookup answers, and one set by a link once it has', async ({

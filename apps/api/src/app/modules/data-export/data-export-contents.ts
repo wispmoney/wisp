@@ -1,10 +1,14 @@
 import {DataSource} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
+import {type AccountBankColumns, columnsAccountBank, sqlAccountBankColumns} from '@modules/banking/bank-identity';
+import {sqlHiddenAccount} from '@modules/banking/bank-transaction-row-rules';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {findExportedTransactions, toTransactionsCsv} from '@modules/banking/export/transactions-csv';
 
 import {ZipEntry} from './zip-writer';
+
+type ExportedBankAccount = AccountBankColumns & Record<string, unknown>;
 
 const DATA_EXPORT_CSV_NAME = 'wisp-transactions.csv';
 const DATA_EXPORT_JSON_NAME = 'wisp-data.json';
@@ -14,7 +18,7 @@ export async function buildDataExport(
 	accountId: Account['id'],
 	now: Date,
 ): Promise<ZipEntry[]> {
-	const one = (sql: string) => dataSource.query<Record<string, unknown>[]>(sql, [accountId]);
+	const one = <Row = Record<string, unknown>>(sql: string) => dataSource.query<Row[]>(sql, [accountId]);
 	const [[account], transactions, bankAccounts, tags, hidden, unlinked, fileLayouts, imports, pushPreferences] =
 		await Promise.all([
 			one(
@@ -22,10 +26,9 @@ export async function buildDataExport(
 					"monthStartDay", "createdAt" FROM "accounts" WHERE "id" = $1`,
 			),
 			findExportedTransactions(dataSource.getRepository(BankTransaction), accountId),
-			one(
-				`SELECT a."id", c."aspspName" AS "bank", c."aspspCountry" AS "country", a."name", a."alias", a."iban",
-					a."currency", a."currentBalanceAmount" AS "balance", a."balanceUpdatedAt", a."isHidden" AS "hidden",
-					c."provider" = 'file' AS "fromFiles", a."importReminderDay", a."createdAt"
+			one<ExportedBankAccount>(
+				`SELECT a."id", ${sqlAccountBankColumns('a', 'c')}, c."aspspCountry" AS "country", a."name", a."alias", a."iban", a."currency", a."currentBalanceAmount" AS "balance", a."balanceUpdatedAt",
+					${sqlHiddenAccount('a')} AS "hidden", c."provider" = 'file' AS "fromFiles", a."importReminderDay", a."createdAt"
 				FROM "bank_accounts" a JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
 				WHERE c."accountId" = $1 ORDER BY a."createdAt", a."id"`,
 			),
@@ -52,7 +55,18 @@ export async function buildDataExport(
 	const contents = {
 		exportedAt: now.toISOString(),
 		account,
-		bankAccounts,
+		bankAccounts: bankAccounts.map((row) => {
+			const {
+				id,
+				bankProvider,
+				bankConnectionName,
+				storedBankName,
+				bankProviderAccountId,
+				bankCurrency,
+				...bankAccount
+			} = row;
+			return {id, bank: columnsAccountBank(row), ...bankAccount};
+		}),
 		transactions: transactions.map(({id, bankAccountId, pending, ...transaction}) => ({
 			id,
 			bankAccountId,

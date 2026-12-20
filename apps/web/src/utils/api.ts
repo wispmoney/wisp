@@ -4,7 +4,7 @@ import {toast} from 'sonner';
 
 import {formatRetryAfter, parseRetryAfter} from './retry-after';
 import {saveFile} from './save-file';
-import {writeStorage} from './storage';
+import {readStorage, writeStorage} from './storage';
 
 export class HttpError extends Error {
   constructor(
@@ -111,11 +111,7 @@ export function keepRestoredPageForLogout() {
 }
 
 function hasPendingLogout() {
-  try {
-    return unpersistedLogout || localStorage.getItem(PENDING_LOGOUT_KEY) === 'true';
-  } catch {
-    return unpersistedLogout;
-  }
+  return unpersistedLogout || readStorage('local', PENDING_LOGOUT_KEY) === 'true';
 }
 
 export async function completePendingLogout() {
@@ -150,9 +146,7 @@ export async function completePendingLogout() {
 export function beginLogout() {
   changeSession();
   sessionController.abort();
-  try {
-    localStorage.setItem(PENDING_LOGOUT_KEY, 'true');
-  } catch {
+  if (!writeStorage('local', PENDING_LOGOUT_KEY, 'true')) {
     unpersistedLogout = true;
     toast.warning('Keep Wisp open until logout is confirmed', {
       description: "This browser didn't let Wisp save the unfinished logout.",

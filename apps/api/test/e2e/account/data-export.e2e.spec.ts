@@ -1,5 +1,5 @@
 import {INestApplication} from '@nestjs/common';
-import {type BankTransaction, DATA_EXPORT_VALID_HOURS, type DataExport} from '@wisp/contracts';
+import {type BankConnection, type BankTransaction, DATA_EXPORT_VALID_HOURS, type DataExport} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
@@ -146,6 +146,11 @@ describe('Export all data', () => {
 		expect(imported).toHaveLength(5);
 		expect(Object.keys(byAccount(imported))).toHaveLength(3);
 		await owner.agent.put(`/import-reminders/${bankAccountId}`).send({day: 5}).expect(200);
+		const [fileConnection] = (await owner.agent.get('/bank-connections').expect(200)).body as BankConnection[];
+		await owner.agent
+			.patch(`/bank-connections/${fileConnection.id}/accounts/${bankAccountId}`)
+			.send({bankName: 'Example Bank'})
+			.expect(200);
 		const garage = imported.find(({amount}) => Number(amount) === -30)!;
 		await owner.agent
 			.patch(`/bank-transactions/${garage.id}/note`)
@@ -212,6 +217,14 @@ describe('Export all data', () => {
 				expect.objectContaining({iban: 'NL91ABNA0417164300', currency: 'EUR', importReminderDay: 5}),
 			]),
 		);
+		const banks = Object.fromEntries(data.bankAccounts.map(({id, bank}: {id: string; bank: string}) => [id, bank]));
+		expect(banks[bankAccountId]).toBe('Example Bank');
+		const connections = (await owner.agent.get('/bank-connections').expect(200)).body as BankConnection[];
+		expect(banks).toEqual(
+			Object.fromEntries(
+				connections.flatMap(({bankAccounts}) => bankAccounts.map(({id, bankName}) => [id, bankName])),
+			),
+		);
 		expect(data.tags).toEqual([expect.objectContaining({id: tag.id, name: 'Example car', color: 'blue'})]);
 		expect(data.transactions).toHaveLength(5);
 		expect(data.transactions.find(({id}: {id: string}) => id === garage.id)).toMatchObject({
@@ -242,6 +255,7 @@ describe('Export all data', () => {
 	}, 60_000);
 	it('exports the rows a Transactions filter matches as the same CSV, oldest first, with no booking date for a pending row', async () => {
 		const {agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const gymMonths = ['06', '07', '08', '09'];
 		await importFile(
 			agent,
 			Buffer.from(
@@ -249,6 +263,12 @@ describe('Export all data', () => {
 					{
 						iban: 'NL91ABNA0417164300',
 						entries: [
+							...gymMonths.map((month) => ({
+								amount: '20.00',
+								indicator: 'DBIT' as const,
+								bookingDate: `2026-${month}-12`,
+								info: 'Example Gym',
+							})),
 							{amount: '12.40', indicator: 'DBIT', bookingDate: '2026-10-05', info: 'Example Bakery'},
 							{amount: '30.00', indicator: 'DBIT', bookingDate: '2026-10-06', info: 'Example Garage'},
 							{amount: '8.10', indicator: 'DBIT', bookingDate: '2026-10-08', info: 'Example Bakery'},
@@ -293,5 +313,22 @@ describe('Export all data', () => {
 			['2026-10-05', '-12.40', 'booked', ''],
 			['', '-8.10', 'pending', '"Uncategorized"'],
 		]);
+
+		const gym = (await transactionsOf(agent)).find(({displayDescription}) => displayDescription === 'Example Gym')!;
+		const {body: series} = await agent
+			.get(`/bank-transactions/${gym.id}/recurring`)
+			.query({asOf: '2026-09-20'})
+			.expect(200);
+		const seriesExport = await agent
+			.get('/bank-transactions/export')
+			.query({filter: {recurringSeriesKey: series.key}})
+			.expect(200);
+		expect(
+			seriesExport.text
+				.trim()
+				.split('\r\n')
+				.slice(1)
+				.map((line) => [0, 6, 10].map((column) => line.split(',')[column])),
+		).toEqual(gymMonths.map((month) => [`2026-${month}-12`, '-20.00', '"Example Gym"']));
 	});
 });

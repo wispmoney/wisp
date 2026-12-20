@@ -31,7 +31,7 @@ type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 const day = (daysAgo: number) => format(subDays(new Date(), daysAgo), 'yyyy-MM-dd');
 const ago = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
-const LONG_BANK = 'Coöperatieve Voorbeeldbank Noord-Holland Zuid en Omstreken Particulieren';
+const LONG_BANK = 'CoöperatieveVoorbeeldbankNoordHollandZuidEnOmstrekenParticulieren';
 const HUGE_TOTAL = '€1,975,308,643.96';
 
 const CASES = [
@@ -110,7 +110,7 @@ async function demo(page: Page, bankData: BankData) {
 
 async function worstCase(page: Page, bankData: BankData) {
   const long = await bankData({
-    bankName: LONG_BANK,
+    bankName: `  ${LONG_BANK} `,
     syncedAt: ago(0.04),
     consentValidUntil: ago(-3),
     accounts: [
@@ -327,6 +327,36 @@ async function expectPanelWhole(page: Page, width: number, what: string) {
     expect(await figure.evaluate((el) => el.scrollWidth <= el.clientWidth), what).toBe(true);
 }
 
+async function expectBankWhereItFits(page: Page, width: number) {
+  const {panel} = accountsPage(page);
+  const bankRow = panel.locator('dl > div').filter({has: page.getByText('Bank', {exact: true})});
+  expect(await bankRow.locator('dd').evaluate((el) => el.textContent)).toBe(LONG_BANK);
+  const caption = panel.locator('header > p').filter({hasText: LONG_BANK});
+  expect(await caption.evaluate((el) => el.textContent)).toMatch(
+    new RegExp(`^${LONG_BANK}\u00a0· \\S`),
+  );
+  if (width !== 320 && width !== 1440) return;
+  await atLargeText(page, async () => {
+    const [whole, bank, detail] = await caption.evaluate((el) =>
+      [
+        el,
+        el.querySelector('span > span:first-child'),
+        el.querySelector('span > span:last-child'),
+      ].map((part) => part !== null && part.scrollWidth <= part.clientWidth),
+    );
+    expect(whole, `${width}px caption inside the panel`).toBe(true);
+    expect(bank, `${width}px bank cut short`).toBe(false);
+    expect(detail, `${width}px account type whole`).toBe(true);
+    const largeBox = await boxOf(panel);
+    for (const part of await panel.locator('dl > div, dd').all()) {
+      const box = await boxOf(part);
+      const what = `150% text: ${await part.evaluate((el) => el.textContent?.slice(0, 40))}`;
+      expect(box.x + box.width, what).toBeLessThanOrEqual(largeBox.x + largeBox.width + 1);
+    }
+    await expectNoHorizontalOverflow(page);
+  });
+}
+
 async function expectFieldsLinedUp(page: Page, fromFile: string) {
   const {panel} = accountsPage(page);
   const linedUp = async (label: 'Name' | 'Bank', role: 'textbox' | 'combobox') => {
@@ -519,6 +549,7 @@ for (const {width, theme} of CASES) {
       panel.getByRole('region', {name: 'Transactions'}).getByRole('listitem').first(),
     ).toBeVisible();
     await expectPanelWhole(page, width, 'worst case');
+    await expectBankWhereItFits(page, width);
     await expectNoHorizontalOverflow(page);
     await shoot(page, testInfo, `account-worst-case-${width}-${theme}.png`, width);
     await expectClearUntilUsed(page, panel.getByRole('textbox', {name: 'Name'}), width);

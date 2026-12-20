@@ -13,6 +13,7 @@ import {DataSource} from 'typeorm';
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
+import {PENDING_STATUS} from '@modules/banking/bank-transaction-row-rules';
 import {BANK_TRANSACTION_TYPES} from '@modules/banking/bank-transaction-type';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {getMerchantKeyName} from '@modules/banking/categorization/bank-transaction-merchant-key';
@@ -275,9 +276,9 @@ export class TestDataService {
 		connection: BankConnection,
 		{bankAccount, input, transactionIds}: CreatedAccount,
 	): Promise<void> {
-		if (input.alias !== undefined || input.hidden !== undefined)
+		if (input.alias !== undefined || input.hidden !== undefined || input.bankName !== undefined)
 			await this.accountSettings.update(ownerId, connection.id, bankAccount.id, {
-				...definedValues({alias: input.alias, isHidden: input.hidden}),
+				...definedValues({alias: input.alias, isHidden: input.hidden, bankName: input.bankName}),
 			});
 		const tagIds = new Map((await this.tags.findAll(ownerId)).map(({id, name}) => [name, id]));
 		for (const [index, row] of (input.transactions ?? []).entries()) {
@@ -369,7 +370,7 @@ function fetchedTransaction(row: TestBankTransactionInput, accountCurrency: stri
 		amount: amount.replace(/^-/, ''),
 		currency: currency ?? accountCurrency,
 		creditDebitIndicator: amount.startsWith('-') ? 'DBIT' : 'CRDT',
-		status: pending ? 'PDNG' : 'BOOK',
+		status: pending ? PENDING_STATUS : 'BOOK',
 		...fillMissingDates({
 			transactionDate,
 			bookingDate: bookingDate ?? undefined,

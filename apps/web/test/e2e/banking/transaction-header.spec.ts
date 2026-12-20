@@ -18,6 +18,7 @@ import {worstCaseReply} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeDefaultFont,
+  atLargeText,
   boxOf,
   brokenAmounts,
   contentBox,
@@ -440,6 +441,40 @@ async function expectFilterRowsFit(page: Page, width: number, {minHeight = 0} = 
   }
   return root;
 }
+
+const LONG_BANK = 'Raiffeisenlandesbankgenossenschaftsverbandexample';
+
+async function expectBankOptionsFitAtLargeText(page: Page, width: number) {
+  const panel = await filterPanel(page).open('Bank accounts');
+  await atLargeText(page, async () => {
+    const options = panel.getByRole('option');
+    await expect(options.filter({hasText: LONG_BANK})).toHaveCount(1);
+    const paneBox = await boxOf(panel);
+    for (const option of await options.all()) {
+      const box = await boxOf(option);
+      expect(box.x + box.width, `${width}px bank account option`).toBeLessThanOrEqual(
+        paneBox.x + paneBox.width,
+      );
+      expect(await option.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+        true,
+      );
+    }
+  });
+}
+
+test('a long bank name fits on its option in the bank accounts panel at 150% text, at 1440 and 320px', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: history()}]});
+  await bankData({statementFiles: true, accounts: [{name: 'Example Card', bankName: LONG_BANK}]});
+  await page.clock.setFixedTime(TODAY);
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({width, height: 900});
+    await page.goto('/transactions');
+    await expectBankOptionsFitAtLargeText(page, width);
+  }
+});
 
 for (const width of [1440, 1024]) {
   test(`with every filter in force, the filter menu fits each filter on its row at ${width}px`, async ({

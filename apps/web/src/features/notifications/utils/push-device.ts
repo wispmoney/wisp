@@ -1,7 +1,7 @@
 import type {PushSubscriptionRegistration} from '@wisp/contracts';
 
 import {iosVersion, isStandalone} from '@/utils/installed-app';
-import {writeStorage} from '@/utils/storage';
+import {readStorage, writeStorage} from '@/utils/storage';
 
 // iOS: delivers web push only to apps added to the Home Screen, from iOS 16.4.
 export type PushSupport =
@@ -89,14 +89,10 @@ export async function unsubscribeDevice(): Promise<string | null> {
 }
 
 const TURNED_OFF_KEY = 'wisp-device-alerts-off';
-const UNREADABLE_CHOICE_STAYS_OFF = true;
+const UNREADABLE_CHOICE_STAYS_OFF = 'true';
 
 export function isDeviceTurnedOff() {
-  try {
-    return localStorage.getItem(TURNED_OFF_KEY) === 'true';
-  } catch {
-    return UNREADABLE_CHOICE_STAYS_OFF;
-  }
+  return readStorage('local', TURNED_OFF_KEY, UNREADABLE_CHOICE_STAYS_OFF) === 'true';
 }
 
 export function setDeviceTurnedOff(turnedOff: boolean) {

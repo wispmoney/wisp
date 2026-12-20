@@ -1,4 +1,4 @@
-import type {BankAccountJoinCandidate, BankConnection} from '@wisp/contracts';
+import {type BankAccountJoinCandidate, type BankConnection, UNKNOWN_BANK} from '@wisp/contracts';
 import {CircleAlert, Clock, EyeOff, FileUp, Landmark, RefreshCw} from 'lucide-react';
 import {type MouseEvent, type ReactNode, type Ref, useId, useState} from 'react';
 
@@ -34,7 +34,7 @@ import {
   accountBalance,
   groupAccounts,
 } from '../utils/account-groups';
-import {UNKNOWN_BANK, accountDetail} from '../utils/account-labels';
+import {accountDetail} from '../utils/account-labels';
 import type {BalanceRange} from '../utils/balance-range';
 import {TotalSection} from './account-charts';
 import {JoinReviewLine} from './account-join-dialog';

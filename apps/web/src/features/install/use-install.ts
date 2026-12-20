@@ -7,7 +7,7 @@ import {
   isStandalone,
   subscribeInstallPrompt,
 } from '@/utils/installed-app';
-import {writeStorage} from '@/utils/storage';
+import {readStorage, writeStorage} from '@/utils/storage';
 
 export type InstallWay = 'installed' | 'steps' | 'prompt' | 'none';
 
@@ -22,11 +22,7 @@ export function useInstallWay(): InstallWay {
 const DISMISSED_KEY = 'wisp-install-card-dismissed';
 
 function readDismissed() {
-  try {
-    return localStorage.getItem(DISMISSED_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return readStorage('local', DISMISSED_KEY) === '1';
 }
 
 let dismissedHere = false;

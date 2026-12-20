@@ -1,12 +1,14 @@
 import {useSyncExternalStore} from 'react';
 
+import {readStorage, writeStorage} from '@/utils/storage';
+
 export type MerchantLogoStyle = 'category' | 'brand';
 
 const STORAGE_KEY = 'merchant-logo-style';
 const listeners = new Set<() => void>();
 
 function readStyle(): MerchantLogoStyle {
-  return localStorage.getItem(STORAGE_KEY) === 'brand' ? 'brand' : 'category';
+  return readStorage('local', STORAGE_KEY) === 'brand' ? 'brand' : 'category';
 }
 
 function subscribe(listener: () => void) {
@@ -21,7 +23,7 @@ function subscribe(listener: () => void) {
 export function useMerchantLogoStyle() {
   const style = useSyncExternalStore(subscribe, readStyle);
   const setStyle = (next: MerchantLogoStyle) => {
-    localStorage.setItem(STORAGE_KEY, next);
+    writeStorage('local', STORAGE_KEY, next);
     listeners.forEach((listener) => listener());
   };
   return [style, setStyle] as const;
