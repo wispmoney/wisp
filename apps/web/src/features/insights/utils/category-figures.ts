@@ -1,4 +1,4 @@
-import type {BankTransactionBreakdownPeriod} from '@wisp/contracts';
+import type {ScopedBankTransactionBreakdownPeriod} from '@wisp/contracts';
 
 import {toCents} from '@/features/dashboard/utils/money';
 import {formatMonth} from '@/features/dashboard/utils/month';
@@ -11,12 +11,13 @@ export type CategoryBar = {
   tick: string;
   name: string;
   cents: number;
+  known: boolean;
   complete: boolean;
   href: string;
 };
 
 export function categoryBars(
-  periods: Pick<BankTransactionBreakdownPeriod, 'start' | 'complete' | 'parts'>[],
+  periods: Pick<ScopedBankTransactionBreakdownPeriod, 'start' | 'complete' | 'total' | 'parts'>[],
   category: string,
   from: string,
   to: string,
@@ -26,6 +27,7 @@ export function categoryBars(
     .filter((period) => period.start.slice(0, 7) >= from && period.start.slice(0, 7) <= to)
     .map((period) => ({
       month: period.start.slice(0, 7),
+      known: period.total !== null,
       complete: period.complete,
       cents: toCents(period.parts.find((part) => part.key === category)?.amount ?? '0'),
     }));
@@ -46,6 +48,7 @@ export function categoryBars(
         tick: formatMonth(point.month, 'MMM'),
         name: formatMonth(point.month),
         cents: point.cents,
+        known: point.known,
         complete: point.complete,
         href: links.monthHref(point.month),
       })),
@@ -68,6 +71,7 @@ export function categoryBars(
       tick: year,
       name: year,
       cents: row.cents,
+      known: row.months.some((point) => point.known),
       complete: row.months.length === 12 && row.months.every((point) => point.complete),
       href: links.yearHref(year),
     })),
