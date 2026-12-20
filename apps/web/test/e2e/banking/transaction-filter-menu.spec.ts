@@ -297,7 +297,7 @@ test('a merchant set by a link is listed once and ticked in its panel, also when
           paying('Example Bookshop', '-400.00'),
           ...Array.from({length: 48}, (_, index) =>
             paying(
-              `Example Store ${String.fromCharCode(65 + Math.floor(index / 26), 65 + (index % 26))}`,
+              `Example Store ${String.fromCharCode(65 + Math.floor(index / 26), 65 + (index % 26))} Market`,
               '-1.00',
             ),
           ),
