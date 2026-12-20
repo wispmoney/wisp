@@ -8,6 +8,7 @@ import type {
 	BankImportList,
 	BankImportNeverSentRow,
 	BankImportSummary,
+	BankTransactionsResponse,
 	Tag,
 } from '@wisp/contracts';
 import {BANK_REQUEST_MAX_PER_DAY, OTHER_BANK_ID} from '@wisp/contracts';
@@ -1612,6 +1613,15 @@ describe('Bank imports', () => {
 			accounts: [{id: deAccount.id, created: false}],
 		});
 		expect(await fileConnection(owner)).toBeNull();
+		const unnamed = await drop(agent, [
+			localAccountStatement(null, [debit('1.00', '2026-09-01', 'Example Shop')]),
+		]).expect(201);
+		const [importedFr] = (unnamed.body as BankImportSummary).accounts;
+		await agent
+			.patch(`/bank-connections/${(await fileConnection(owner))!.id}/accounts/${importedFr.id}`)
+			.set('Origin', ORIGIN)
+			.send({bankName: 'Example Bank FR'})
+			.expect(200);
 
 		const refused = await drop(agent, [BANK_CODE_OTHER_ROWS_OFX]).expect(409);
 		expect(refused.body).toMatchObject({
@@ -1620,12 +1630,16 @@ describe('Bank imports', () => {
 				{
 					bank: 'Example Bank FR',
 					currency: 'EUR',
-					candidates: [frAccount, frSavings, beAccount, deAccount, namelessSavings].map(({id}) => ({
-						bankAccountId: id,
-					})),
+					candidates: [frAccount, importedFr, frSavings, beAccount, deAccount, namelessSavings].map(
+						({id}) => ({bankAccountId: id}),
+					),
 					newAccount: true,
 				},
 			],
+		});
+		expect(refused.body.accountQuestions[0].candidates[1]).toMatchObject({
+			bankName: 'Example Bank FR',
+			imported: true,
 		});
 		const apart = await drop(agent, [BANK_CODE_OTHER_ROWS_OFX])
 			.field('accountChoices', JSON.stringify({'Example Bank FR:EUR': 'new'}))
@@ -2207,6 +2221,20 @@ describe('Bank imports', () => {
 		expect(await accountReply(agent, eur.id)).toMatchObject({bankName: null});
 		const leg = await transactions.findOneByOrFail({bankAccountId: eur.id});
 		expect(leg).toMatchObject({financialEventType: null});
+		const listedBanks = async () => {
+			const page = (await agent.get('/bank-transactions').expect(200)).body as BankTransactionsResponse;
+			return page.transactions.map(({bankAccountId, bankName, currencyExchangeCounterpart}) => ({
+				bankAccountId,
+				bankName,
+				counterpartBank: currencyExchangeCounterpart?.bankName ?? null,
+			}));
+		};
+		expect(await listedBanks()).toEqual(
+			expect.arrayContaining([
+				{bankAccountId: eur.id, bankName: 'Unknown bank', counterpartBank: null},
+				{bankAccountId: gbp.id, bankName: 'Revolut', counterpartBank: null},
+			]),
+		);
 
 		const files = (await fileConnection(owner))!;
 		const setBank = (bankAccountId: string, bankName: unknown, connectionId = files.id) =>
@@ -2224,6 +2252,24 @@ describe('Bank imports', () => {
 		});
 		const later = await drop(agent, [revolutStatement([['2026-10-29', '-2.00', 'EUR']])]).expect(201);
 		expect(later.body).toMatchObject({rowsAdded: 1, accounts: [{id: eur.id, created: false}]});
+		expect(await listedBanks()).toEqual(
+			expect.arrayContaining([
+				{bankAccountId: eur.id, bankName: 'revolut', counterpartBank: 'Revolut'},
+				{bankAccountId: usd.id, bankName: 'Revolut', counterpartBank: 'revolut'},
+			]),
+		);
+
+		await setBank(gbp.id, 'Revolut Business').expect(200);
+		const afterRename = await drop(agent, [revolutStatement([['2026-10-30', '-4.00', 'GBP']])]).expect(201);
+		const [renamedAway] = (afterRename.body as BankImportSummary).accounts;
+		expect(renamedAway).toMatchObject({created: true});
+		expect(renamedAway.id).not.toBe(gbp.id);
+		expect(await listedBanks()).toEqual(
+			expect.arrayContaining([
+				{bankAccountId: gbp.id, bankName: 'Revolut Business', counterpartBank: null},
+				{bankAccountId: renamedAway.id, bankName: 'Revolut', counterpartBank: null},
+			]),
+		);
 
 		await setBank(eur.id, '   ').expect(400);
 		await setBank(eur.id, 'x'.repeat(101)).expect(400);
@@ -2433,7 +2479,7 @@ describe('Bank imports', () => {
 							cashAccountType: null,
 							maskedIdentifier: null,
 							currency: 'EUR',
-							bankName: 'Imported files',
+							bankName: 'Unknown bank',
 							imported: true,
 						},
 					],
@@ -2622,7 +2668,7 @@ describe('Bank imports', () => {
 		const fileCandidate = (account: BankAccount) => ({
 			bankAccountId: account.id,
 			name: account.name,
-			bankName: 'Imported files',
+			bankName: 'Revolut',
 			imported: true,
 		});
 		const euroStatement = revolutStatement([['2026-03-02', '-5.00', 'EUR']]);

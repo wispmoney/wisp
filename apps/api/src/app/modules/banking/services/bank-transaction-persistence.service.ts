@@ -419,7 +419,7 @@ export class BankTransactionPersistenceService {
 		ownerId: Account['id'],
 		bankAccount: BankAccount,
 		transactions: readonly BankTransactionInput[],
-		aspspName: string,
+		aspspName: string | null,
 		{importId, statementNumbering}: ImportedTransactionsTarget,
 	): Promise<{insertedTransactionIds: string[]}> {
 		const unassignedTransactionValues = transactions.map((transaction) =>
@@ -877,7 +877,7 @@ export class BankTransactionPersistenceService {
 		ownerId: Account['id'],
 		transactionId: string,
 		edits: OwnerEdits,
-		aspspName: string | undefined,
+		aspspName: string | null,
 	): Promise<AppliedOwnerEdits> {
 		const applied = {category: false, ownTransferOverride: false, leftOutOfTotals: false, note: false, tags: false};
 		if (edits.category) {
@@ -996,7 +996,11 @@ export class BankTransactionPersistenceService {
 		);
 	}
 
-	private toBankTransactionValues(bankAccount: BankAccount, transaction: BankTransactionInput, aspspName: string) {
+	private toBankTransactionValues(
+		bankAccount: BankAccount,
+		transaction: BankTransactionInput,
+		aspspName: string | null,
+	) {
 		const creditDebitIndicator = transaction.creditDebitIndicator;
 		const amount = this.toSignedAmount(transaction.amount, creditDebitIndicator);
 		const currency = normalizeBankCode(transaction.currency);

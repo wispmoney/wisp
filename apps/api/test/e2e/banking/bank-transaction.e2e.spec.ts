@@ -10,6 +10,7 @@ import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
+import {namedBank} from '@modules/banking/bank-identity';
 import {BANK_TRANSACTION_CASH_FLOW_TREATMENTS} from '@modules/banking/bank-transaction-financial-event';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
@@ -147,56 +148,83 @@ describe('BankTransactionController', () => {
 	});
 
 	it('lists owner-scoped transactions with safe source metadata', async () => {
-		const response = await verifiedAgent.get('/bank-transactions').expect(200);
-
-		expect(response.body.total).toBe(4);
-		expect(categorizeSpy).not.toHaveBeenCalled();
-		expect(response.body.transactions.map(({description}: BankTransactionResponse) => description)).toEqual([
-			'Groceries',
-			'Coffee shop',
-			'Salary',
-			'Transfer',
-		]);
-		const coffee = response.body.transactions[1];
-		expect(coffee).toMatchObject({
-			id: fixtureTransaction.id,
-			date: '2026-08-24',
-			transactionDate: '2026-08-24',
-			bookingDate: '2026-08-26',
-			amount: '-4.50000000',
-			direction: 'EXPENSE',
-			transactionType: 'CARD_PAYMENT',
-			providerTransactionDescription: 'Card payment',
-			category: null,
-			categoryStatus: 'PENDING',
-			categorySource: null,
-			categoryConfidence: null,
-			balanceAfterAmount: '100.50000000',
-			balanceAfterCurrency: 'EUR',
-			instructedAmount: '4.50000000',
-			instructedCurrency: 'USD',
-			exchangeRate: '0.923400000000000000',
-			exchangeRateUnitCurrency: 'USD',
-			exchangeRateType: 'SPOT',
-			referenceNumber: 'reference-coffee',
-			referenceNumberScheme: 'RF',
-			bankAccountId: fixtureBankAccount.id,
-			bankName: 'ABN AMRO',
-			bankCountry: 'NL',
-			bankAccountName: 'Main account',
-			bankAccountAlias: 'Daily spending',
+		const files = await fixtures.createConnection(account, {
+			provider: 'file',
+			aspspName: 'Imported files',
+			aspspCountry: 'ZZ',
 		});
-		expect(
-			response.body.transactions.find((row: BankTransactionResponse) => row.description === 'Transfer'),
-		).toMatchObject({bankAccountId: secondBankAccount.id, bankAccountName: 'Savings account'});
-		const serializedResponse = JSON.stringify(response.body);
-		expect(serializedResponse).not.toContain('provider-transaction-coffee');
-		expect(serializedResponse).not.toContain('provider-entry-coffee');
-		expect(serializedResponse).not.toContain('identification-hash-must-not-leak');
-		expect(serializedResponse).not.toContain('provider-account-must-not-leak');
-		expect(coffee).not.toHaveProperty('stableIdentityKey');
-		expect(coffee).not.toHaveProperty('bankTransactionCode');
-		expect(coffee).not.toHaveProperty('bankTransactionSubCode');
+		const importedAccount = await fixtures.createBankAccount(files, {
+			name: 'Example imported',
+			...namedBank(' Example  Bank '),
+		});
+		await fixtures.createTransaction(importedAccount, {
+			bookingDate: '2026-08-01',
+			valueDate: '2026-08-01',
+			amount: '-2.00',
+			amountInBaseCurrency: '-2.00',
+			description: 'Example Shop',
+		});
+
+		try {
+			const response = await verifiedAgent.get('/bank-transactions').expect(200);
+
+			expect(response.body.total).toBe(5);
+			expect(categorizeSpy).not.toHaveBeenCalled();
+			expect(response.body.transactions.map(({description}: BankTransactionResponse) => description)).toEqual([
+				'Groceries',
+				'Coffee shop',
+				'Salary',
+				'Transfer',
+				'Example Shop',
+			]);
+			const coffee = response.body.transactions[1];
+			expect(coffee).toMatchObject({
+				id: fixtureTransaction.id,
+				date: '2026-08-24',
+				transactionDate: '2026-08-24',
+				bookingDate: '2026-08-26',
+				amount: '-4.50000000',
+				direction: 'EXPENSE',
+				transactionType: 'CARD_PAYMENT',
+				providerTransactionDescription: 'Card payment',
+				category: null,
+				categoryStatus: 'PENDING',
+				categorySource: null,
+				categoryConfidence: null,
+				balanceAfterAmount: '100.50000000',
+				balanceAfterCurrency: 'EUR',
+				instructedAmount: '4.50000000',
+				instructedCurrency: 'USD',
+				exchangeRate: '0.923400000000000000',
+				exchangeRateUnitCurrency: 'USD',
+				exchangeRateType: 'SPOT',
+				referenceNumber: 'reference-coffee',
+				referenceNumberScheme: 'RF',
+				bankAccountId: fixtureBankAccount.id,
+				bankName: 'ABN AMRO',
+				bankCountry: 'NL',
+				bankAccountName: 'Main account',
+				bankAccountAlias: 'Daily spending',
+			});
+			expect(
+				response.body.transactions.find((row: BankTransactionResponse) => row.description === 'Transfer'),
+			).toMatchObject({bankAccountId: secondBankAccount.id, bankAccountName: 'Savings account'});
+			expect(response.body.transactions.at(-1)).toMatchObject({
+				bankAccountId: importedAccount.id,
+				bankName: 'Example Bank',
+				bankAccountName: 'Example imported',
+			});
+			const serializedResponse = JSON.stringify(response.body);
+			expect(serializedResponse).not.toContain('provider-transaction-coffee');
+			expect(serializedResponse).not.toContain('provider-entry-coffee');
+			expect(serializedResponse).not.toContain('identification-hash-must-not-leak');
+			expect(serializedResponse).not.toContain('provider-account-must-not-leak');
+			expect(coffee).not.toHaveProperty('stableIdentityKey');
+			expect(coffee).not.toHaveProperty('bankTransactionCode');
+			expect(coffee).not.toHaveProperty('bankTransactionSubCode');
+		} finally {
+			await bankConnectionRepository.delete(files.id);
+		}
 	});
 
 	it('uses default pagination and preserves the full total across pages', async () => {

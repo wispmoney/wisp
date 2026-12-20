@@ -6,6 +6,7 @@ import {Account} from '@modules/account/account.entity';
 import {BANKING_ACCOUNT_NOT_FOUND} from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
+import {accountBank} from '../bank-identity';
 import {BankTransaction} from '../bank-transaction.entity';
 import {safeErrorName} from '../banking.utils';
 import {clearStaleConvertedAmounts, copySameCurrencyAmounts} from '../converted-amounts';
@@ -213,7 +214,7 @@ export class AccountHistoryWriterService {
 					ownerId,
 					account,
 					rows,
-					connection.aspspName,
+					accountBank(account, connection),
 					{importId, statementNumbering},
 				);
 				await copySameCurrencyAmounts(manager, ownerId, account.id, insertedTransactionIds);

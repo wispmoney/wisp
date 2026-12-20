@@ -1,6 +1,11 @@
 import {bankNameKey, bankNameSpelling} from '@wisp/contracts';
 import {FindOperator, Like} from 'typeorm';
 
+import type {BankAccount} from './bank-account.entity';
+import type {BankConnection} from './bank-connection.entity';
+import type {BankTransaction} from './bank-transaction.entity';
+import {BANK_CONNECTION_PROVIDERS} from './services/banking-sync.constants';
+
 export type BankIdentity = string & {readonly __brand: 'BankIdentity'};
 
 const NAME_PREFIX = 'name:';
@@ -44,4 +49,16 @@ export function strongerBankIdentity(left: BankIdentity | null, right: BankIdent
 export function differentBanks(left: BankIdentity | null, right: BankIdentity | null): boolean {
 	if (left === null || right === null || left === right) return false;
 	return isNameIdentity(left) === isNameIdentity(right);
+}
+
+export function accountBank(
+	account: Pick<BankAccount, 'bankIdentity' | 'bankName'>,
+	connection: Pick<BankConnection, 'provider' | 'aspspName'>,
+): string | null {
+	if (connection.provider !== BANK_CONNECTION_PROVIDERS.FILE) return bankNameSpelling(connection.aspspName);
+	return identityBankName(account.bankIdentity) === null ? null : account.bankName;
+}
+
+export function transactionBank({bankAccount}: Pick<BankTransaction, 'bankAccount'>): string | null {
+	return bankAccount?.bankConnection ? accountBank(bankAccount, bankAccount.bankConnection) : null;
 }
