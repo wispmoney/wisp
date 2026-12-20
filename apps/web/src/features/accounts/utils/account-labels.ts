@@ -10,6 +10,10 @@ export function connectionName(connection: BankConnection) {
   return isFileConnection(connection) ? 'Imported files' : connection.aspspName;
 }
 
+export function accountBankName(account: Pick<BankAccount, 'bankName'>) {
+  return account.bankName ?? UNKNOWN_BANK;
+}
+
 export function accountDetail(account: BankAccount) {
   return accountSubline(account) || account.currency;
 }

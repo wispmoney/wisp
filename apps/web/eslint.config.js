@@ -42,7 +42,7 @@ const NO_PAGE_LOAD_SYNTAX = [
   },
   {
     selector:
-      ":matches(Program > VariableDeclaration, Program > ExportNamedDeclaration > VariableDeclaration) CallExpression[callee.object.name='Date'][callee.property.name='now']:not(:function CallExpression)",
+      "CallExpression[callee.object.name='Date'][callee.property.name='now']:not(:function CallExpression)",
     message: PAGE_LOAD_CLOCK,
   },
 ];
