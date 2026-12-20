@@ -158,6 +158,7 @@ const HTTP_EXCEPTION_FILES = {
 		`${FILE_IMPORT}/imported-row-records.service.ts`,
 		`${FILE_IMPORT}/layout-correction.ts`,
 		`${MODULES}/import-reminders/import-reminder.service.ts`,
+		`${MODULES}/test-data/test-data.service.ts`,
 	],
 };
 const OWNER_JOIN_EXCEPTIONS = {
