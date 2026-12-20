@@ -22,7 +22,7 @@ type RankedRow = {id: string; accountId: string; rerun: boolean};
 
 type FreePool = {spentUsd: number; resetOn: string};
 
-export type AdmittedRows = {first: string[]; later: string[]};
+type AdmittedRows = {first: string[]; later: string[]};
 
 // apps/api/docs/ai-limits.md, "AI allowance": a row reaches the model only within its account's allowance and the free pool.
 @Injectable()

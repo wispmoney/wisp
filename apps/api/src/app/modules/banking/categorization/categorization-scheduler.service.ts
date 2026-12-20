@@ -95,7 +95,7 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		if (!this.isEnabled()) return;
 
 		const uniqueIds = [...new Set(transactionIds.filter((id) => id.length > 0))].sort();
-		const transactions: BankTransaction[] = [];
+		const inputHashes = new Map<string, string | null>();
 		const excludedIds = new Set<string>();
 		for (const chunk of chunkArray(uniqueIds, ENQUEUE_LOOKUP_CHUNK_SIZE)) {
 			const found = await this.repository.find({
@@ -108,7 +108,7 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 				},
 				where: {id: In(chunk)},
 			});
-			transactions.push(...found);
+			for (const {id, categoryInputHash} of found) inputHashes.set(id, categoryInputHash);
 			for (const id of await this.leaveForOwner(chunk)) excludedIds.add(id);
 			for (const {id} of found.filter((transaction) => !isModelCategorizable(transaction))) excludedIds.add(id);
 		}
@@ -116,7 +116,6 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		if (categorizationIds.length === 0) return;
 		const {first, later} = await this.limits.admit(categorizationIds);
 		if (first.length === 0 && later.length === 0) return;
-		const inputHashes = new Map(transactions.map(({id, categoryInputHash}) => [id, categoryInputHash]));
 		const jobs = (ids: string[], priority: number) =>
 			chunkArray(ids, BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE).map((batch) => ({
 				name: CATEGORIZE_BANK_TRANSACTIONS_JOB,

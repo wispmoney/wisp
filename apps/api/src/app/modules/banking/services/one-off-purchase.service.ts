@@ -85,18 +85,16 @@ export class OneOffPurchaseService {
 						limit,
 						bankAccountIds,
 					});
+		const periodFields = {baseCurrency, interval, start, end};
 		if (!scope) {
 			const through = end < asOf ? end : asOf;
-			return {baseCurrency, interval, start, end, through, purchases: await find(through)};
+			return {...periodFields, through, purchases: await find(through)};
 		}
 
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {through} = report.count({start, end});
 		return {
-			baseCurrency,
-			interval,
-			start,
-			end,
+			...periodFields,
 			through,
 			purchases: await find(through, report.bankAccountIds),
 			scope: report.describe({start, end}),

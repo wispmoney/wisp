@@ -42,6 +42,7 @@ import {type ReportOwner, ReportScopeService, reportPeriod} from './report-scope
 
 type Counted = Pick<CategoryComparison, 'grid' | 'start' | 'lastCoveredDay' | 'usualStarts' | 'accounts'> & {
 	bankAccountIds?: Report['bankAccountIds'];
+	through: string | null;
 };
 
 @Injectable()
@@ -58,14 +59,6 @@ export class StandsOutService {
 
 	async getStandsOut(
 		owner: ReportingOwner & ReportOwner,
-		query: HomeReadQuery & {scope?: undefined},
-	): Promise<StandsOut>;
-	async getStandsOut(
-		owner: ReportingOwner & ReportOwner,
-		query: Scopable<HomeReadQuery>,
-	): Promise<StandsOut | ScopedStandsOut>;
-	async getStandsOut(
-		owner: ReportingOwner & ReportOwner,
 		{asOf, scope}: Scopable<HomeReadQuery>,
 	): Promise<StandsOut | ScopedStandsOut> {
 		if (!scope) {
@@ -78,6 +71,7 @@ export class StandsOutService {
 					monthStart(month, CALENDAR_MONTHS),
 				),
 				accounts: covered.accounts,
+				through: asOf,
 			});
 		}
 
@@ -103,13 +97,13 @@ export class StandsOutService {
 		owner: ReportingOwner,
 		asOf: string,
 		covered: CoveredDays,
-		counted: Counted & {through?: string | null},
+		counted: Counted,
 	): Promise<StandsOut> {
 		const {start} = counted;
 		const month = start.slice(0, 7);
 		const baseCurrency = totalsCurrency(owner);
 		if (baseCurrency === null) return {baseCurrency, month, items: []};
-		const {bankAccountIds, through = asOf} = counted;
+		const {bankAccountIds, through} = counted;
 		const bills = await this.recurringSeriesService.findBills(owner.id, asOf);
 		const active = through ? await this.activeThrough(owner.id, bills, bankAccountIds, through) : [];
 
