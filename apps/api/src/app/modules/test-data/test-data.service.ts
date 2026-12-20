@@ -20,6 +20,7 @@ import {CategoryFieldsUpdate} from '@modules/banking/categorization/category-fie
 import type {EnableBankingTransaction} from '@modules/banking/enable-banking.types';
 import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
+import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
 import {
 	AccountHistoryWrite,
 	AccountHistoryWriterService,
@@ -59,7 +60,10 @@ export class TestDataService {
 
 		for (const {input, transactionIds} of accounts) {
 			const rows = input.transactions ?? [];
-			await this.storeCategorizationResults(rows.map((row, index) => ({id: transactionIds[index], row})));
+			await this.storeCategorizationResults(
+				ownerId,
+				rows.map((row, index) => ({id: transactionIds[index], row})),
+			);
 			await this.storeMerchantIdentification(ownerId, transactionIds, rows);
 		}
 		await this.derivedDataRefresh.refresh(ownerId, change);
@@ -118,7 +122,7 @@ export class TestDataService {
 					created.push({
 						bankAccount,
 						input,
-						transactionIds: await listedOrder(write, recorded.change.writtenIds, rows.length),
+						transactionIds: await listedOrder(write, ownerId, recorded.change.writtenIds, rows.length),
 					});
 				}
 				return created;
@@ -171,7 +175,10 @@ export class TestDataService {
 		return {connection, accounts, change};
 	}
 
-	private async storeCategorizationResults(rows: Array<{id: string; row: TestBankTransactionInput}>): Promise<void> {
+	private async storeCategorizationResults(
+		ownerId: Account['id'],
+		rows: Array<{id: string; row: TestBankTransactionInput}>,
+	): Promise<void> {
 		const groups = new Map<string, {values: CategoryFieldsUpdate; ids: string[]}>();
 		for (const {id, row} of rows) {
 			if (row.categorySource === 'MANUAL') continue;
@@ -199,6 +206,7 @@ export class TestDataService {
 						: {}),
 				})
 				.whereInIds(ids)
+				.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
 				.execute();
 		}
 	}
@@ -212,10 +220,13 @@ export class TestDataService {
 		if (named.length === 0) return;
 		const keys = new Map(
 			(
-				await this.dataSource.getRepository(BankTransaction).find({
-					select: {id: true, merchantKey: true},
-					where: named.map(({id}) => ({id})),
-				})
+				await this.dataSource
+					.getRepository(BankTransaction)
+					.createQueryBuilder('row')
+					.select(['row.id', 'row.merchantKey'])
+					.whereInIds(named.map(({id}) => id))
+					.andWhere(ownedBankAccountSql(':ownerId', '"row"."bankAccountId"'), {ownerId})
+					.getMany()
 			).map(({id, merchantKey}) => [id, getMerchantKeyName(merchantKey)]),
 		);
 		for (const {merchant, id} of named) {
@@ -437,14 +448,16 @@ async function recordStatementImport(
 
 async function listedOrder(
 	{manager}: AccountHistoryWrite,
+	ownerId: Account['id'],
 	writtenIds: readonly string[],
 	expected: number,
 ): Promise<string[]> {
 	if (writtenIds.length !== expected)
 		throw new BadRequestException('Bank sync stored a different number of rows than the bank sent.');
 	const rows: Array<{id: string}> = await manager.query(
-		`SELECT "id" FROM "bank_transactions" WHERE "id" = ANY($1::uuid[]) ORDER BY "createdAt" DESC`,
-		[writtenIds],
+		`SELECT "id" FROM "bank_transactions" WHERE "id" = ANY($1::uuid[]) AND ${ownedBankAccountSql('$2')}
+		ORDER BY "createdAt" DESC`,
+		[writtenIds, ownerId],
 	);
 	return rows.map(({id}) => id);
 }
