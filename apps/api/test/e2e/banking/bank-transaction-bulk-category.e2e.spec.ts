@@ -192,20 +192,16 @@ describe('Bulk category', () => {
 				.patch(UPDATE_PATH)
 				.send({transactionIds: selection, category: 'EATING_OUT', scope: 'ALL'})
 				.then((response) => response);
-			const writesWithoutSavingsLease = waitFor(
+			const answered = update.then(() => 'answers');
+			const blocksOnFollowUpRow = waitFor(
 				() => lockWaits(dataSource),
 				(waiting) => waiting === 1,
-			).then(() => 'writes');
-			await expect(
-				Promise.race([savingsLeaseAsked, writesWithoutSavingsLease, update.then(() => 'answers')]),
-			).resolves.toBe('waits');
+			).then(() => 'blocks');
+			await expect(Promise.race([savingsLeaseAsked, blocksOnFollowUpRow, answered])).resolves.toBe('waits');
 			expect(await snapshot()).toEqual(before);
 			heldSavingsLease.stop();
 			await heldSavingsLease.release();
-			await waitFor(
-				() => lockWaits(dataSource),
-				(waiting) => waiting === 1,
-			);
+			await expect(Promise.race([blocksOnFollowUpRow, answered])).resolves.toBe('blocks');
 			expect(await leases.isHeld(savingsConnection.id)).toBe(true);
 			await followUpLock.commitTransaction();
 
