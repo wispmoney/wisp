@@ -43,7 +43,7 @@ export async function expectSubPageHeader(page: Page, title: string) {
     return {centre: (rect.left + rect.right) / 2, screen: document.documentElement.clientWidth / 2};
   });
   expect(Math.abs(text.centre - text.screen)).toBeLessThanOrEqual(1);
-  await expect(header.getByTestId('sub-page-back')).toBeVisible();
+  await expect(header.getByRole('link', {name: /^Back to /})).toBeVisible();
 }
 
 export async function expectLoaded(scope: Page | Locator) {
@@ -331,9 +331,9 @@ export async function recordAuthPageEntrances(page: Page) {
           if (!(node instanceof Element)) continue;
           const heading = node.id === 'auth-title' ? node : node.querySelector('#auth-title');
           if (heading) record(heading.textContent ?? '', heading);
-          const card = node.matches('[data-testid="auth-content"]')
+          const card = node.matches('section[aria-labelledby="auth-title"]')
             ? node
-            : node.querySelector('[data-testid="auth-content"]');
+            : node.querySelector('section[aria-labelledby="auth-title"]');
           if (card) record('form card', card);
         }
     }).observe(document, {childList: true, subtree: true});
