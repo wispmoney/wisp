@@ -151,6 +151,19 @@ const accountBank = restrictedSyntax("An account's bank is read from its owner."
 	"CallExpression[callee.name='bankNameSpelling']": ACCOUNT_BANK,
 });
 
+const RAW_SQL = `Plain reads and writes go through a repository or the query builder. Raw SQL is only for a Postgres feature, in a file eslint.config.js allows, read through rawQuery (src/app/core/database/raw-query.ts; apps/api/AGENTS.md, "Code rules").`;
+const rawSql = restrictedSyntax('Raw SQL stays in the files that need a Postgres feature.', {
+	"CallExpression[callee.property.name='query']": RAW_SQL,
+	"CallExpression[callee.name='rawQuery']": RAW_SQL,
+});
+
+const OWNER_JOIN = `An account-owned query checks its owner through createOwnerScopedQuery, ownedBankAccountSql or ownedTransactionSql (apps/api/docs/banking-invariants.md, "Ownership").`;
+const OWNER_JOIN_SQL = `\\b(c|\\w*connection)"?\\."accountId"\\s*(=|IN\\b)|bank_connections"?\\s+WHERE\\b[^)]*"accountId"\\s*=`;
+const ownerJoin = restrictedSyntax('Owner checks go through the owner helpers.', {
+	[`Literal[value=/${OWNER_JOIN_SQL}/]`]: OWNER_JOIN,
+	[`TemplateElement[value.raw=/${OWNER_JOIN_SQL}/]`]: OWNER_JOIN,
+});
+
 const TEST_FUNCTION = /^(it|test|describe)$/;
 const TEST_CALL = `:matches(${[
 	`CallExpression[callee.name=${TEST_FUNCTION}]`,
@@ -174,5 +187,7 @@ module.exports = {
 		'test-titles': testTitles,
 		'row-rules': rowRules,
 		'account-bank': accountBank,
+		'raw-sql': rawSql,
+		'owner-join': ownerJoin,
 	},
 };

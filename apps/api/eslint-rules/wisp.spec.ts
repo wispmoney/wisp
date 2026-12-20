@@ -169,3 +169,43 @@ ruleTester.run('wisp/account-bank', wisp.rules['account-bank'], {
 		{code: 'const bank = ({bankConnection: {aspspName}}) => aspspName;', errors: 1},
 	],
 });
+
+ruleTester.run('wisp/raw-sql', wisp.rules['raw-sql'], {
+	valid: [
+		'const rows = await repository.find({where: {accountId}});',
+		"const rows = await manager.createQueryBuilder(Tag, 'tag').where('tag.accountId = :accountId', {accountId}).getMany();",
+		'const request = {query: filter};',
+	],
+	invalid: [
+		{
+			code: 'const rows = await manager.query(\'SELECT "id" FROM "tags" WHERE "accountId" = $1\', [accountId]);',
+			errors: 1,
+		},
+		{code: 'const [{count}] = await this.dataSource.query<[{count: number}]>(sql, [accountId]);', errors: 1},
+		{code: 'const {affected} = await rawQuery(manager, \'DELETE FROM "tags" WHERE "id" = $1\', [id]);', errors: 1},
+	],
+});
+
+ruleTester.run('wisp/owner-join', wisp.rules['owner-join'], {
+	valid: [
+		'const rows = `SELECT t."id" FROM "bank_transactions" t WHERE ${ownedTransactionSql(\'$1\', \'t."id"\')}`;',
+		'const owners = `SELECT c."accountId" FROM "bank_connections" c GROUP BY c."accountId"`;',
+		'const owner = `JOIN "accounts" o ON o."id" = c."accountId"`;',
+		"query.where('connection.accountId = :accountId', {accountId});",
+		'const synced = `WHERE sync."accountId" = $1`;',
+	],
+	invalid: [
+		{
+			code: 'const rows = `SELECT a."id" FROM "bank_accounts" a JOIN "bank_connections" c ON c."id" = a."bankConnectionId" WHERE c."accountId" = $1`;',
+			errors: 1,
+		},
+		{code: 'const owned = `WHERE connection."accountId" = ${placeholder} AND account."isActive"`;', errors: 1},
+		{code: 'const owned = \'"connection"."accountId" = ANY($1::uuid[])\';', errors: 1},
+		{code: 'const owned = `connection."accountId" IN (${owners})`;', errors: 1},
+		{code: 'const owned = `WHERE owned_connection."accountId" = ${ownerIdPlaceholder}`;', errors: 1},
+		{
+			code: 'const owned = `"bankConnectionId" IN (SELECT "id" FROM "bank_connections" WHERE "accountId" = $2 AND "provider" = $3)`;',
+			errors: 1,
+		},
+	],
+});
