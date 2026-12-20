@@ -16,7 +16,7 @@ const {MAX_FILE_BYTES, MAX_FILES_PER_DROP, MAX_DROP_BYTES} = BANK_IMPORT_DROP_LI
 const MAPPER_SENDS = 'It sends the column names and a masked sample of rows to the AI.';
 
 export const MAPPER_COPY: BankImportRefusalCopy = {
-  title: "Wisp doesn't know this file's layout yet",
+  title: bankImportRefusalCopy({code: 'layout_unknown', file: null}).title,
   description: `Wisp can work out which column is which. ${MAPPER_SENDS}`,
 };
 
