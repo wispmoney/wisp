@@ -75,7 +75,7 @@ const phoneFrame = async (page: Page) => {
 test.describe('on a touch phone', () => {
   test.use({hasTouch: true, isMobile: true});
 
-  test("the phone tabs reach every page, marking the open one, with Settings and Add data in Home's title row", async ({
+  test('the phone tabs name every page and mark the open one, and a pressed tab shrinks its icon', async ({
     page,
     bankData,
   }) => {
@@ -112,6 +112,18 @@ test.describe('on a touch phone', () => {
       )
       .toBe('matrix(0.92, 0, 0, 0.92, 0, 0)');
     await page.mouse.up();
+  });
+
+  test('each phone tab opens its page and marks it, with arrival motions that end within 300ms', async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await addHistory(page, bankData);
+    await recordTabMotion(page);
+    await page.goto('/');
+    const tabBar = sidebar(page).phoneTabs;
+    await expect(tabBar.getByRole('link', {name: 'Home'})).toHaveAttribute('aria-current', 'page');
 
     for (const {label, url} of [
       {label: 'Transactions', url: /\/transactions(?:\?|$)/},
@@ -137,7 +149,16 @@ test.describe('on a touch phone', () => {
       ]),
     );
     expect(motion.filter(({end}) => end >= 300)).toEqual([]);
+  });
 
+  test("Home's title row opens Add data over Home, and Settings with no tab marked", async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await addHistory(page, bankData);
+    await page.goto('/');
+    const tabBar = sidebar(page).phoneTabs;
     const header = page.getByTestId('app-phone-header');
     await header.getByRole('button', {name: 'Add data'}).click();
     const sheet = addDataSheet(page).root;

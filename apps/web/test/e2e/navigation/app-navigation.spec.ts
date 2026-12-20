@@ -50,12 +50,8 @@ test.describe('the Transactions count away from Home', () => {
     });
   }
 
-  test('refreshes every five minutes, and right after a review on that page', async ({
-    page,
-    bankData,
-  }) => {
-    const {bankAccounts} = await bankData({accounts: [{transactions: uncategorizedRows(3)}]});
-    const [transactionId] = bankAccounts[0].transactionIds;
+  test('refreshes every five minutes', async ({page, bankData}) => {
+    await bankData({accounts: [{transactions: uncategorizedRows(3)}]});
     await page.clock.install({time: new Date('2026-11-05T12:00:00Z')});
     let reads = 0;
     page.on('request', (request) => {
@@ -70,8 +66,15 @@ test.describe('the Transactions count away from Home', () => {
     expect(reads).toBe(1);
     await page.clock.runFor(61_000);
     await expect.poll(() => reads).toBe(2);
+  });
+
+  test('refreshes right after a review on the Transactions page', async ({page, bankData}) => {
+    const {bankAccounts} = await bankData({accounts: [{transactions: uncategorizedRows(3)}]});
+    const [transactionId] = bankAccounts[0].transactionIds;
 
     await page.goto(`/transactions?transactionId=${transactionId}`);
+    const nav = page.getByRole('navigation', {name: 'Primary'}).first();
+    await expect(nav.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
     await page.getByRole('combobox', {name: 'Transaction category'}).click();
     await page.getByRole('option', {name: 'Travel', exact: true}).click();
     await expect(page.getByRole('combobox', {name: 'Transaction category'})).toHaveText('Travel');
