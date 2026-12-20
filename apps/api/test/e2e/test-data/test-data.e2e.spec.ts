@@ -613,6 +613,48 @@ describe('Test-mode bank data', () => {
 		);
 	});
 
+	it.each<[string, TestBankDataRequest]>([
+		['sync coverage with one end', {accounts: [{syncCoveredFrom: '2026-01-01'}]}],
+		[
+			'sync coverage ending before the last fetched day',
+			{
+				accounts: [
+					{
+						syncCoveredFrom: '2026-01-01',
+						syncCoveredThrough: '2026-06-30',
+						transactionsFetchedThrough: '2026-07-31',
+					},
+				],
+			},
+		],
+		[
+			'a pending row in a statement file',
+			{
+				statementFiles: true,
+				accounts: [{transactions: [{amount: '-1.00', bookingDate: '2026-11-01', pending: true}]}],
+			},
+		],
+		[
+			"a statement row after the statement's last day",
+			{
+				statementFiles: true,
+				accounts: [
+					{
+						transactionsFetchedThrough: '2026-10-31',
+						transactions: [{amount: '-1.00', bookingDate: '2026-11-01'}],
+					},
+				],
+			},
+		],
+		['an import on a bank connection', {accounts: [{importedAt: '2026-11-01T00:00:00.000Z'}]}],
+	])('refuses %s, which no bank fetch or import produces, and stores nothing', async (_, body) => {
+		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+
+		await caller.agent.post('/test-data/bank-connections').send(body).expect(400);
+
+		expect((await caller.agent.get('/bank-connections').expect(200)).body).toEqual([]);
+	});
+
 	it("names a row's merchant and stores its brand's logo, which the caller's rows of that brand show until a later image replaces it", async () => {
 		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const logo = async (background: string) =>

@@ -260,7 +260,9 @@ test.describe('on a touch phone', () => {
           name: 'Example Pocket',
           balance: '-600.00',
           transactionsFetchedThrough: coveredDay,
-          transactions: monthStarts(12, '400.00'),
+          transactions: monthStarts(12, '400.00').filter(
+            ({bookingDate}) => bookingDate! <= coveredDay,
+          ),
         },
       ],
     });

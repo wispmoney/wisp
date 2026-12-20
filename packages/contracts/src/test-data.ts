@@ -125,7 +125,7 @@ export type TestBankAccountInput = {
  * parse), categories from the categorization job (off in test mode), and merchant identification with the brand's
  * logo (the identification job and the logo download). A balance of a connection that never synced belongs to a
  * failed sync. It refuses what no fetch or import produces: sync coverage without both ends or ending on another day
- * than the last fetched one, sync coverage or pending rows on statement-file accounts, and `importedAt` on a bank
+ * than the last fetched one, sync coverage, pending rows or rows after the last day on statement-file accounts, and `importedAt` on a bank
  * connection.
  */
 export type TestBankDataRequest = {

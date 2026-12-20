@@ -334,6 +334,9 @@ function refuseStatesNoFetchProduces({statementFiles, accounts}: TestBankDataReq
 			throw new BadRequestException('Bank sync covers no days of statement-file accounts.');
 		if (statementFiles && account.transactions?.some(({pending}) => pending))
 			throw new BadRequestException('Statement files hold booked rows only.');
+		const lastDay = account.transactionsFetchedThrough;
+		if (statementFiles && lastDay && account.transactions?.some(({bookingDate}) => bookingDate! > lastDay))
+			throw new BadRequestException('A statement holds no rows after its last day.');
 		if (!statementFiles && account.importedAt !== undefined)
 			throw new BadRequestException('Only statement-file accounts are imported.');
 	}
