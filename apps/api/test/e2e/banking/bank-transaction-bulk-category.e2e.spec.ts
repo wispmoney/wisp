@@ -177,22 +177,22 @@ describe('Bulk category', () => {
 		const savingsSync = await leases.acquire(savingsBank.id);
 		const acquire = leases.acquire.bind(leases);
 		let savingsLeaseRequested!: () => void;
-		const waitsForSavingsLease = new Promise<'waits'>(
-			(resolve) => (savingsLeaseRequested = () => resolve('waits')),
-		);
+		const savingsLeaseAsked = new Promise<'waits'>((resolve) => (savingsLeaseRequested = () => resolve('waits')));
 		const acquireSpy = jest.spyOn(leases, 'acquire').mockImplementation(async (connectionId, options) => {
 			if (connectionId === savingsBank.id) savingsLeaseRequested();
 			return acquire(connectionId, options);
 		});
 		const followUpLock = dataSource.createQueryRunner();
-		await followUpLock.startTransaction();
-		await followUpLock.query(`SELECT 1 FROM "bank_transactions" WHERE "id" = $1 FOR UPDATE`, [rows.cafeOther.id]);
-		const update = agent
-			.patch(UPDATE_PATH)
-			.send({transactionIds: selection, category: 'EATING_OUT', scope: 'ALL'})
-			.then((response) => response);
 		try {
-			await expect(Promise.race([waitsForSavingsLease, update.then(() => 'answers')])).resolves.toBe('waits');
+			await followUpLock.startTransaction();
+			await followUpLock.query(`SELECT 1 FROM "bank_transactions" WHERE "id" = $1 FOR UPDATE`, [
+				rows.cafeOther.id,
+			]);
+			const update = agent
+				.patch(UPDATE_PATH)
+				.send({transactionIds: selection, category: 'EATING_OUT', scope: 'ALL'})
+				.then((response) => response);
+			await expect(Promise.race([savingsLeaseAsked, update.then(() => 'answers')])).resolves.toBe('waits');
 			expect(await snapshot()).toEqual(before);
 			savingsSync.stop();
 			await savingsSync.release();
@@ -202,6 +202,10 @@ describe('Bulk category', () => {
 			);
 			expect(await leases.isHeld(savingsBank.id)).toBe(true);
 			await followUpLock.commitTransaction();
+
+			const response = await update;
+			expect(response.status).toBe(200);
+			expect(response.body).toEqual({updated: 6, undoId: expect.any(String)});
 		} finally {
 			if (followUpLock.isTransactionActive) await followUpLock.rollbackTransaction();
 			await followUpLock.release();
@@ -209,10 +213,6 @@ describe('Bulk category', () => {
 			await savingsSync.release();
 			acquireSpy.mockRestore();
 		}
-
-		const response = await update;
-		expect(response.status).toBe(200);
-		expect(response.body).toEqual({updated: 6, undoId: expect.any(String)});
 		for (const name of ['cafeA', 'cafeB', 'bakery', 'shop'] as const) {
 			expect({name, ...(await reload(name))}).toMatchObject({
 				name,
@@ -237,7 +237,7 @@ describe('Bulk category', () => {
 	});
 
 	it('changes every row of the owner’s that the filter matches, and the rows its preview lists', async () => {
-		const {agent, rows, reload, snapshot} = await seed();
+		const {bankAccount, agent, rows, reload, snapshot} = await seed();
 		const before = await snapshot();
 		const filter = {search: 'Example Cafe', date: {from: '2026-09-08'}};
 
@@ -275,10 +275,7 @@ describe('Bulk category', () => {
 		] as const) {
 			expect({name, ...after[name]}).toEqual({name, ...before[name]});
 		}
-	});
 
-	it('changes just the payments of the recurring series the filter names', async () => {
-		const {bankAccount, agent, snapshot} = await seed();
 		const gym = await fixtures.createTransactions(
 			bankAccount,
 			['05', '06', '07', '08'].map((month) =>
@@ -293,21 +290,20 @@ describe('Bulk category', () => {
 			.get(`/bank-transactions/${gym[0].id}/recurring`)
 			.query({asOf: '2026-08-20'})
 			.expect(200);
-		const before = await snapshot();
 
-		const response = await agent
+		const seriesChange = await agent
 			.patch(UPDATE_PATH)
 			.send({filter: {recurringSeriesKey: series.key}, category: 'HEALTH', scope: 'SELECTED'})
 			.expect(200);
 
-		expect(response.body).toEqual({updated: 4, undoId: expect.any(String)});
+		expect(seriesChange.body).toEqual({updated: 4, undoId: expect.any(String)});
 		for (const {id} of gym) {
 			expect(await fixtures.transactions.findOneByOrFail({id})).toMatchObject({
 				category: 'HEALTH',
 				categorySource: 'MANUAL',
 			});
 		}
-		expect(await snapshot()).toEqual(before);
+		expect(await snapshot()).toEqual(after);
 	});
 
 	it('refuses a selection holding another owner’s transaction or an unknown id, and writes nothing', async () => {
