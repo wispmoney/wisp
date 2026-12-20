@@ -1857,8 +1857,6 @@ describe('BankConnectionController', () => {
 
 	it('joins a first connection finished meanwhile in another tab, waiting for that connection’s sync to let go', async () => {
 		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		getAccountBalances.mockResolvedValue([]);
-		getAccountTransactions.mockResolvedValue(fetchedTransactions([]));
 		const firstTabState = await authorize(owner.agent);
 		const secondTabState = await authorize(owner.agent);
 		const bankSession = (sessionId: string): EnableBankingSession => ({
@@ -1902,12 +1900,11 @@ describe('BankConnectionController', () => {
 		expect(app.get(BankingEncryptionService).decrypt(connections[0].providerSessionId!)).toBe(
 			'provider-session-first-tab',
 		);
+		const queue = app.get<Queue>(getQueueToken(BANK_CONNECTION_SYNC_QUEUE));
 		await waitFor(
-			() => bankSyncRunRepository.findBy({bankConnection: {id: connection.id}}),
-			(runs) => runs.length === 2 && runs.every(({finishedAt}) => finishedAt !== null),
+			() => queue.getJob(`bank-connection-sync-${connection.id}`),
+			(job) => !job,
 		);
-		getAccountBalances.mockReset();
-		getAccountTransactions.mockReset();
 	});
 
 	it('completes an authorization of an owner with imported files, then the deletion of their account requested meanwhile', async () => {
@@ -3736,7 +3733,7 @@ describe('BankConnectionController', () => {
 		}
 	});
 
-	it('marks a run partial when one call fails, even with HTTP 403, keeping the connection and successful account data, then retries only that call once, for balances and for transactions alike', async () => {
+	it('marks a run partial when one call fails, even with HTTP 403, keeping the connection and successful account data, then retries only the failed calls once, each kind on its own account', async () => {
 		const connection = await createAuthorizedConnectionWithAccounts('partial-session', [
 			'partial-success-account',
 			'partial-balances-failed-account',
@@ -3770,8 +3767,8 @@ describe('BankConnectionController', () => {
 				.find((message) => message.startsWith(`Bank synchronization run ${runId} `));
 
 		try {
-			const response = await app.get(BankingSyncService).synchronizeAutomatically(connection.id);
-			expect(response).toMatchObject({
+			const balancesFailedRun = await app.get(BankingSyncService).synchronizeAutomatically(connection.id);
+			expect(balancesFailedRun).toMatchObject({
 				status: 'PARTIAL',
 				errorMessage: "Wisp couldn't sync some of this bank's data.",
 			});
@@ -3784,11 +3781,11 @@ describe('BankConnectionController', () => {
 			const transactionsFailedBankAccount = await findBankAccount('partial-transactions-failed-account');
 			expect(await bankTransactionRepository.count({where: {bankAccountId: successfulBankAccount.id}})).toBe(5);
 			expect(successfulBankAccount).toMatchObject({
-				transactionsFetchedThrough: response!.requestedTo,
+				transactionsFetchedThrough: balancesFailedRun!.requestedTo,
 				syncCoveredFrom: null,
 				syncCoveredThrough: null,
 			});
-			expect(JSON.stringify(response)).not.toContain('ASPSP_ACCOUNT_NOT_ACCESSIBLE');
+			expect(JSON.stringify(balancesFailedRun)).not.toContain('ASPSP_ACCOUNT_NOT_ACCESSIBLE');
 			const failures = [
 				{
 					kind: 'transactions',
@@ -3806,10 +3803,10 @@ describe('BankConnectionController', () => {
 					retryAfter: false,
 				},
 			];
-			const storedFailures = (await bankSyncRunRepository.findOneByOrFail({id: response!.id})).failures;
+			const storedFailures = (await bankSyncRunRepository.findOneByOrFail({id: balancesFailedRun!.id})).failures;
 			expect(storedFailures).toHaveLength(failures.length);
 			expect(storedFailures).toEqual(expect.arrayContaining(failures));
-			const summary = runSummary(response!.id);
+			const summary = runSummary(balancesFailedRun!.id);
 			expect(summary).toContain(`for connection ${connection.id} finished PARTIAL: `);
 			for (const part of [
 				`transactions[${successfulBankAccount.id}] unparseable_transactions dropped 2`,
@@ -3820,7 +3817,7 @@ describe('BankConnectionController', () => {
 			expect(connectionsResponse.body.find(({id}: {id: string}) => id === connection.id)).toMatchObject({
 				status: 'AUTHORIZED',
 				syncStatus: 'PARTIAL',
-				lastSyncedAt: response?.finishedAt,
+				lastSyncedAt: balancesFailedRun?.finishedAt,
 				lastSuccessfulSyncAt: null,
 			});
 
@@ -3828,7 +3825,9 @@ describe('BankConnectionController', () => {
 			expect(afterPartial.syncRetryCalls).toEqual([
 				{kind: 'balances', bankAccountId: balancesFailedBankAccount.id},
 			]);
-			expect(afterPartial.nextSyncAt!.getTime() - new Date(response!.finishedAt!).getTime()).toBe(15 * 60 * 1000);
+			expect(afterPartial.nextSyncAt!.getTime() - new Date(balancesFailedRun!.finishedAt!).getTime()).toBe(
+				15 * 60 * 1000,
+			);
 			clearProviderCalls();
 			getAccountBalances.mockResolvedValue([]);
 			const balancesRetry = await synchronizeDue(connection.id);
@@ -3849,54 +3848,70 @@ describe('BankConnectionController', () => {
 				syncRetryCalls: null,
 			});
 
-			getAccountBalances.mockResolvedValue(makeBalances());
+			const providerError = (retryAfterSeconds?: number) =>
+				new EnableBankingClientError('ASPSP_ERROR', 503, retryAfterSeconds);
+			getAccountBalances.mockImplementation(async (accountId) => {
+				if (accountId === 'partial-success-account') throw providerError();
+				return makeBalances();
+			});
 			getAccountTransactions.mockImplementation(async (accountId) => {
-				if (accountId === 'partial-transactions-failed-account') {
-					throw new EnableBankingClientError('ASPSP_ERROR', 503, 60);
-				}
+				if (accountId === 'partial-transactions-failed-account') throw providerError(60);
 				return fetchedTransactions([]);
 			});
-			const transactionsFailed = await synchronizeDue(connection.id);
-			expect(transactionsFailed).toMatchObject({status: 'PARTIAL'});
-			expect((await bankSyncRunRepository.findOneByOrFail({id: transactionsFailed!.id})).failures).toEqual([
-				{
-					kind: 'transactions',
-					bankAccountId: transactionsFailedBankAccount.id,
-					code: 'ASPSP_ERROR',
-					httpStatus: 503,
-					retryAfter: true,
-				},
-			]);
-			expect(runSummary(transactionsFailed!.id)).toContain(
+			const bothKindsFailedRun = await synchronizeDue(connection.id);
+			expect(bothKindsFailedRun).toMatchObject({status: 'PARTIAL'});
+			expect((await bankSyncRunRepository.findOneByOrFail({id: bothKindsFailedRun!.id})).failures).toEqual(
+				expect.arrayContaining([
+					{
+						kind: 'balances',
+						bankAccountId: successfulBankAccount.id,
+						code: 'ASPSP_ERROR',
+						httpStatus: 503,
+						retryAfter: false,
+					},
+					{
+						kind: 'transactions',
+						bankAccountId: transactionsFailedBankAccount.id,
+						code: 'ASPSP_ERROR',
+						httpStatus: 503,
+						retryAfter: true,
+					},
+				]),
+			);
+			expect(runSummary(bothKindsFailedRun!.id)).toContain(
 				`transactions[${transactionsFailedBankAccount.id}] ASPSP_ERROR HTTP 503 Retry-After`,
 			);
-			expect((await bankConnectionRepository.findOneByOrFail({id: connection.id})).syncRetryCalls).toEqual([
-				{kind: 'transactions', bankAccountId: transactionsFailedBankAccount.id},
-			]);
+			const retryCalls = (await bankConnectionRepository.findOneByOrFail({id: connection.id})).syncRetryCalls;
+			expect(retryCalls).toHaveLength(2);
+			expect(retryCalls).toEqual(
+				expect.arrayContaining([
+					{kind: 'balances', bankAccountId: successfulBankAccount.id},
+					{kind: 'transactions', bankAccountId: transactionsFailedBankAccount.id},
+				]),
+			);
 			clearProviderCalls();
+			getAccountBalances.mockResolvedValue(makeBalances());
 			getAccountTransactions.mockImplementation(async (accountId) => {
-				if (accountId === 'partial-transactions-failed-account') {
-					throw new EnableBankingClientError('ASPSP_ERROR', 503);
-				}
+				if (accountId === 'partial-transactions-failed-account') throw providerError();
 				return fetchedTransactions([]);
 			});
 			const accountBeforeRetry = await findBankAccount('partial-transactions-failed-account');
-			const transactionsRetry = await synchronizeDue(connection.id);
+			const bothKindsRetry = await synchronizeDue(connection.id);
 
 			expect(providerCalls()).toEqual({
 				session: 0,
-				balances: [],
+				balances: ['partial-success-account'],
 				transactions: [
 					[
 						'partial-transactions-failed-account',
-						{strategy: 'default', dateFrom: addDays(response!.requestedTo!, -7)},
+						{strategy: 'default', dateFrom: addDays(balancesFailedRun!.requestedTo!, -7)},
 					],
 				],
 			});
-			expect(transactionsRetry).toMatchObject({status: 'FAILED', accountsFetched: 0, balancesFetched: 0});
+			expect(bothKindsRetry).toMatchObject({status: 'PARTIAL', accountsFetched: 1, balancesFetched: 2});
 			const afterRetry = await bankConnectionRepository.findOneByOrFail({id: connection.id});
-			expect(afterRetry).toMatchObject({syncStatus: 'FAILED', syncRetryCalls: null, syncFailureCount: 2});
-			expect(afterRetry.nextSyncAt!.getTime() - new Date(transactionsRetry!.finishedAt!).getTime()).toBe(
+			expect(afterRetry).toMatchObject({syncStatus: 'PARTIAL', syncRetryCalls: null, syncFailureCount: 2});
+			expect(afterRetry.nextSyncAt!.getTime() - new Date(bothKindsRetry!.finishedAt!).getTime()).toBe(
 				6 * 60 * 60 * 1000,
 			);
 			expect(await findBankAccount('partial-transactions-failed-account')).toEqual(accountBeforeRetry);
