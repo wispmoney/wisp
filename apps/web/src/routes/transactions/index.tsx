@@ -5,7 +5,6 @@ import {
   useNavigate,
   useRouter,
 } from '@tanstack/react-router';
-import {zodValidator} from '@tanstack/zod-adapter';
 import {
   BANK_TRANSACTION_BULK_MAX_IDS,
   BANK_TRANSACTION_SEARCH_MAX_LENGTH,
@@ -108,7 +107,7 @@ declare module '@tanstack/react-router' {
 export const Route = createFileRoute('/transactions/')({
   head: pageHead('Transactions'),
   component: TransactionsPage,
-  validateSearch: zodValidator(bankTransactionSearchParamsSchema),
+  validateSearch: bankTransactionSearchParamsSchema,
   search: {
     middlewares: [stripSearchParams(['pageIndex', 'pageSize', 'needsAttention'] as never)],
   },

@@ -124,7 +124,7 @@ Every iPhone browser is WebKit, so `playwright.config.ts` runs the specs a secon
 
 To change the transaction search cap (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`, see `docs/frontend-conventions.md`):
 
-1. The cap is enforced by the input, the route schema and the API DTO. Raising one alone leaves the router error or turns it into an API rejection; change the API validator in `apps/api` in the same PR.
+1. The cap is enforced by the input, the route schema and the contract's `bankTransactionFilterSchema`, which the API checks with. Raising one alone leaves the router error or turns it into an API rejection; change them in the same PR.
 2. Percent-encoded three-byte characters cost nine request-line bytes each. `nginx/wisp.conf` sizes `large_client_header_buffers` for the current cap, and `scripts/wisp-web-security-headers-test.sh` sends 1000 `€` through both the SPA route and the API proxy. Update both with the cap.
 3. In the existing search journey, type exactly the maximum, check it survives request, URL and reload, and that one more character is refused.
 

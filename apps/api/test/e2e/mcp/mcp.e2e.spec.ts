@@ -671,6 +671,21 @@ describe('Hosted MCP', () => {
 				});
 				const strict = await client.callTool({name: 'list_accounts', arguments: {accountId: otherOwner.id}});
 				expect(strict.isError).toBe(true);
+				for (const name of ['search_transactions', 'transaction_totals']) {
+					const malformed = await client.callTool({
+						name,
+						arguments: {filters: {date: {from: '2026-02-30'}, bankAccountIds: ['not-a-uuid'], amount: {}}},
+					});
+					expect(malformed).toEqual({
+						isError: true,
+						content: [
+							{
+								type: 'text',
+								text: `MCP error -32602: Input validation error: Invalid arguments for tool ${name}: Invalid UUID at filters.bankAccountIds[0]\nInvalid ISO date at filters.date.from\nUnrecognized key: "amount" at filters`,
+							},
+						],
+					});
+				}
 				const log = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 				const failure = jest
 					.spyOn(getApp().get(BankConnectionQueryService), 'findAll')

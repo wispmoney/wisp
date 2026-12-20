@@ -10,6 +10,7 @@ export * from './merchants.js';
 export * from './monitoring.js';
 export * from './notifications.js';
 export * from './operator.js';
+export * from './query.js';
 export * from './recurring.js';
 export * from './reporting-currency.js';
 export * from './stands-out.js';

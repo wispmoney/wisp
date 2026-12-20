@@ -13,6 +13,7 @@ import {
 	type BankTransactionSummaryCategory,
 	type BankTransactionSummaryQuery,
 	type BankTransactionTotals,
+	type BankTransactionTotalsQuery,
 	type CashFlowInterval,
 	type DateRange,
 	type HomeReadQuery,
@@ -41,7 +42,6 @@ import {
 	BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH,
 	PERIOD_SPENDING_FUTURE_PERIOD,
 } from '../api/constants/banking-messages.constants';
-import type {BankTransactionTotalsQueryDto} from '../api/dtos/bank-transaction-query.dto';
 import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
@@ -666,7 +666,7 @@ export class BankTransactionSummaryService {
 		return {baseCurrency, interval, periods};
 	}
 
-	async getTotals(owner: ReportingOwner, {filter}: BankTransactionTotalsQueryDto): Promise<BankTransactionTotals> {
+	async getTotals(owner: ReportingOwner, {filter}: BankTransactionTotalsQuery): Promise<BankTransactionTotals> {
 		const row = await (
 			await this.createTotalsQuery(owner.id, filter)
 		)
@@ -681,10 +681,7 @@ export class BankTransactionSummaryService {
 		};
 	}
 
-	async getDayTotals(
-		owner: ReportingOwner,
-		{filter}: BankTransactionTotalsQueryDto,
-	): Promise<BankTransactionDayTotals> {
+	async getDayTotals(owner: ReportingOwner, {filter}: BankTransactionTotalsQuery): Promise<BankTransactionDayTotals> {
 		const rows = await (
 			await this.createTotalsQuery(owner.id, filter)
 		)
@@ -696,7 +693,7 @@ export class BankTransactionSummaryService {
 		return {baseCurrency: totalsCurrency(owner), days: rows.map((row) => ({date: row.date, ...toTotals(row)}))};
 	}
 
-	private async createTotalsQuery(accountId: Account['id'], filter: BankTransactionTotalsQueryDto['filter']) {
+	private async createTotalsQuery(accountId: Account['id'], filter: BankTransactionTotalsQuery['filter']) {
 		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId);
 		const recurringIds = filter?.recurringSeriesKey
 			? await this.recurringSeriesService.findTransactionIds(accountId, filter.recurringSeriesKey)

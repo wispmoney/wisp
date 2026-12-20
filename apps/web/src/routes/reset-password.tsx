@@ -1,5 +1,4 @@
 import {createFileRoute} from '@tanstack/react-router';
-import {zodValidator} from '@tanstack/zod-adapter';
 
 import {ResetPasswordRequest} from '@/features/auth/components/reset-password/reset-password-request';
 import {ResetPasswordVerify} from '@/features/auth/components/reset-password/reset-password-verify';
@@ -8,7 +7,7 @@ import {handleUnauthenticatedRedirect} from '@/utils/handle-redirect';
 
 export const Route = createFileRoute('/reset-password')({
   component: ResetPasswordIndex,
-  validateSearch: zodValidator(tokenSearchParamsSchema),
+  validateSearch: tokenSearchParamsSchema,
   beforeLoad: ({context}) => {
     handleUnauthenticatedRedirect(context);
   },

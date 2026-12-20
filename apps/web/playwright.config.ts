@@ -54,6 +54,7 @@ export default defineConfig({
   },
   testDir: './test',
   testMatch: 'e2e/**/*.spec.ts',
+  tsconfig: './tsconfig.app.json',
   timeout: 10000,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

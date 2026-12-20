@@ -1,33 +1,38 @@
 import {Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, Res, UseInterceptors} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
-import type {
-	BankTransaction,
+import {
+	type BankTransaction,
 	BankTransactionBreakdown,
 	BankTransactionBulkCategoryPreview,
 	BankTransactionBulkCategoryResult,
 	BankTransactionBulkLeftOutOfTotalsResult,
 	BankTransactionBulkTagResult,
-	BankTransactionCategoryImpact,
-	BankTransactionCategoryUpdateResult,
-	BankTransactionCounts,
-	BankTransactionDayTotals,
-	BankTransactionRecurring,
-	BankTransactionReviewCounts,
-	BankTransactionTotals,
-	BankTransactionUndoResult,
-	BankTransactionsResponse,
-	ScopedBankBalanceTrend,
-	ScopedBankTransactionBreakdown,
-	ScopedBankTransactionCashFlow,
-	ScopedBankTransactionSummary,
-	ScopedBankTransactionsResponse,
-	ScopedOneOffPurchases,
-	ScopedPeriodSpending,
-	ScopedSpendingPace,
-	ScopedStandsOut,
+	type BankTransactionCategoryImpact,
+	type BankTransactionCategoryUpdateResult,
+	type BankTransactionCounts,
+	type BankTransactionDayTotals,
+	type BankTransactionRecurring,
+	type BankTransactionReviewCounts,
+	type BankTransactionTotals,
+	type BankTransactionTotalsQuery,
+	type BankTransactionUndoResult,
+	type BankTransactionsQuery,
+	type BankTransactionsResponse,
+	type ScopedBankBalanceTrend,
+	type ScopedBankTransactionBreakdown,
+	type ScopedBankTransactionCashFlow,
+	type ScopedBankTransactionSummary,
+	type ScopedBankTransactionsResponse,
+	type ScopedOneOffPurchases,
+	type ScopedPeriodSpending,
+	type ScopedSpendingPace,
+	type ScopedStandsOut,
+	bankTransactionTotalsQuerySchema,
+	bankTransactionsQuerySchema,
 } from '@wisp/contracts';
 import {Response} from 'express';
 
+import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
@@ -52,7 +57,6 @@ import {
 	BankTransactionLeftOutOfTotalsUpdateDto,
 } from './dtos/bank-transaction-left-out-of-totals.dto';
 import {BankTransactionOwnTransferUpdateDto} from './dtos/bank-transaction-own-transfer-update.dto';
-import {BankTransactionTotalsQueryDto} from './dtos/bank-transaction-query.dto';
 import {
 	BankTransactionBulkTagUpdateDto,
 	BankTransactionNoteUpdateDto,
@@ -68,10 +72,13 @@ import {
 	ScopableSpendingPaceQueryDto,
 	ScopableStandsOutQueryDto,
 	ScopableSummaryQueryDto,
-	ScopableTransactionsQueryDto,
+	TransactionsScopeQueryDto,
 } from './dtos/report-scope-query.dto';
 import {UUID_PIPE} from './pipes/uuid.pipe';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
+
+const TRANSACTIONS_QUERY = new ZodValidationPipe(bankTransactionsQuerySchema);
+const TOTALS_QUERY = new ZodValidationPipe(bankTransactionTotalsQuerySchema);
 
 @UseInterceptors(TotalsCurrencyInterceptor)
 @Controller('bank-transactions')
@@ -91,7 +98,8 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	findAll(
 		@CurrentAccount() account: Account,
-		@Query() {scope, asOf, ...query}: ScopableTransactionsQueryDto,
+		@Query(TRANSACTIONS_QUERY) query: BankTransactionsQuery,
+		@Query() {scope, asOf}: TransactionsScopeQueryDto,
 	): Promise<BankTransactionsResponse | ScopedBankTransactionsResponse> {
 		if (scope && asOf) return this.bankTransactionService.findScoped(account, query, scope, asOf);
 		return this.bankTransactionService.findAll(account.id, query);
@@ -103,7 +111,7 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getTotals(
 		@CurrentAccount() account: Account,
-		@Query() query: BankTransactionTotalsQueryDto,
+		@Query(TOTALS_QUERY) query: BankTransactionTotalsQuery,
 	): Promise<BankTransactionTotals> {
 		return this.bankTransactionSummaryService.getTotals(account, query);
 	}
@@ -112,7 +120,7 @@ export class BankTransactionController {
 	@Throttle({default: {limit: 10, ttl: minutes(1)}})
 	async exportCsv(
 		@CurrentAccount() account: Account,
-		@Query() query: BankTransactionTotalsQueryDto,
+		@Query(TOTALS_QUERY) query: BankTransactionTotalsQuery,
 		@Res() response: Response,
 	): Promise<void> {
 		const csv = await this.bankTransactionService.exportCsv(account.id, query.filter);
@@ -128,7 +136,7 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getDayTotals(
 		@CurrentAccount() account: Account,
-		@Query() query: BankTransactionTotalsQueryDto,
+		@Query(TOTALS_QUERY) query: BankTransactionTotalsQuery,
 	): Promise<BankTransactionDayTotals> {
 		return this.bankTransactionSummaryService.getDayTotals(account, query);
 	}

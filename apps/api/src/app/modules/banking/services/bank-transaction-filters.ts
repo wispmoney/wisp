@@ -5,11 +5,11 @@ import {
 	type BankTransactionCategorizationStatus,
 	type BankTransactionCategory,
 	type BankTransactionCategoryStatusFilterValue,
+	type BankTransactionFilter,
 	type CashFlowInterval,
 } from '@wisp/contracts';
 import {Brackets, type ObjectLiteral, type Repository, SelectQueryBuilder} from 'typeorm';
 
-import type {BankTransactionFilterQueryDto} from '../api/dtos/bank-transaction-query.dto';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '../bank-transaction-financial-event';
 import {sqlFinancialEvent, sqlHiddenAccount, sqlInternalMovement, sqlPending} from '../bank-transaction-row-rules';
 import type {BankTransaction} from '../bank-transaction.entity';
@@ -137,13 +137,13 @@ export async function findFirstTransactionDate(
 	return row?.first ?? null;
 }
 
-export function filterDates(filter: BankTransactionFilterQueryDto | undefined) {
+export function filterDates(filter: BankTransactionFilter | undefined) {
 	return filter?.date ?? filter?.bookingDate;
 }
 
 export function applyBankTransactionFilters(
 	query: SelectQueryBuilder<BankTransaction>,
-	filter: BankTransactionFilterQueryDto | undefined,
+	filter: BankTransactionFilter | undefined,
 	recurringTransactionIds?: readonly string[],
 ): void {
 	if (recurringTransactionIds) query.andWhereInIds(recurringTransactionIds);

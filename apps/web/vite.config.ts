@@ -55,6 +55,6 @@ export default defineConfig(({mode}) => {
     ],
     // apps/web/docs/env-boundaries.md, "Production image": source maps stay out of the served files.
     build: {target: browserTargets(), sourcemap: 'hidden'},
-    resolve: {alias: SOURCE_ALIASES},
+    resolve: {alias: SOURCE_ALIASES, dedupe: ['zod']},
   };
 });

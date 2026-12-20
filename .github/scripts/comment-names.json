@@ -1,6 +1,5 @@
 [
   "@nest-lab/throttler-storage-redis",
-  "@tanstack/zod-adapter",
   "ABN AMRO",
   "AbortSignal",
   "actionlint",
