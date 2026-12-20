@@ -6,7 +6,7 @@ import {useTransactionPages} from '@/features/banking/api/use-transaction-pages'
 import {HOME_REFRESH_INTERVAL_MS} from '@/features/dashboard/api/refresh-interval';
 import {api} from '@/utils/api';
 
-const FRESHNESS = {
+const POLLING = {
   refetchInterval: HOME_REFRESH_INTERVAL_MS,
   staleTime: HOME_REFRESH_INTERVAL_MS,
   refetchOnReconnect: 'always',
@@ -19,7 +19,7 @@ export function useSpendingPace(asOf: string) {
       api.get<SpendingPace>(
         `/bank-transactions/spending-pace?${new URLSearchParams({asOf} satisfies HomeReadQuery)}`,
       ),
-    ...FRESHNESS,
+    ...POLLING,
   });
   return {data, isPending, isError, error, fetchStatus, refetch};
 }
@@ -32,7 +32,7 @@ export function useStandsOut(asOf: string, {enabled}: {enabled: boolean}) {
         `/bank-transactions/stands-out?${new URLSearchParams({asOf} satisfies HomeReadQuery)}`,
       ),
     enabled,
-    ...FRESHNESS,
+    ...POLLING,
   });
   return {data, isError, error, refetch};
 }

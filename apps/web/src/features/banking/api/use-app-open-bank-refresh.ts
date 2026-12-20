@@ -2,10 +2,11 @@ import {onlineManager, useQueryClient} from '@tanstack/react-query';
 import type {Account} from '@wisp/contracts';
 import {useEffect} from 'react';
 
-import {CURRENT_ACCOUNT_KEY, PAGE_LOADED_AT} from '@/hooks/use-current-account';
+import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {anySignal} from '@/utils/any-signal';
 import {getSessionSignal} from '@/utils/api';
 import {isAccountQuery} from '@/utils/offline-storage';
+import {loadedThisPage} from '@/utils/saved-data';
 
 import {
   isFileConnection,
@@ -31,7 +32,7 @@ export function useAppOpenBankRefresh() {
     let previousAccountId = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY)?.id;
     const liveAccount = () => {
       const state = queryClient.getQueryState<Account | null>(CURRENT_ACCOUNT_KEY);
-      return state?.data?.isEmailVerified && !state.error && state.dataUpdatedAt >= PAGE_LOADED_AT
+      return state?.data?.isEmailVerified && !state.error && loadedThisPage(state.dataUpdatedAt)
         ? state.data
         : undefined;
     };
