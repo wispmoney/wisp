@@ -173,7 +173,12 @@ for (const width of [320, 390, 1440]) {
       await expect(details.categoryStatus).toHaveText('Manual');
       await expect.poll(() => asOf.length).toBeGreaterThan(1);
       await expect(details.series).toHaveCount(0);
-      await expect(fold).toHaveCount(0);
+      await expect(rows).toHaveText([
+        '29 Oct 2026This payment-€12.99',
+        '29 Sep 2026-€11.49',
+        '29 Aug 2026-€12.99',
+      ]);
+      await expect(details.history.getByRole('button', {name: 'All 6 payments'})).toBeVisible();
       await expect(details.merchant).toBeVisible();
     });
 
