@@ -1,8 +1,9 @@
 import type {Locator, Page, Request, Route} from '@playwright/test';
-import {type BankImportNeverSentRow} from '@wisp/contracts';
+import {type BankImportDoubtfulRow, type BankImportNeverSentRow} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {candidate, doubtfulRow, fileRow} from '../../data/bank-import-doubtful-row.data';
+import {candidate} from '../../data/bank-import-doubtful-row.data';
+import {fileRow} from '../../data/bank-import-file-row.data';
 import {API_URL, accountsPage, expect, sidebar, statementImport, test} from '../../fixtures';
 import {
   errorReply,
@@ -369,25 +370,24 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
       ],
       accountsWithoutBalance: [{id: FILE_ACCOUNT_ID, name: null, currency: 'EUR'}],
     });
-    const rows = Array.from({length: 40}, (_, index) =>
-      doubtfulRow({
-        id: `00000000-0000-4000-8000-0000000008${String(index).padStart(2, '0')}`,
-        bankAccountId: CHECKING.id,
-        row: fileRow({
+    const rows = Array.from({length: 40}, (_, index): BankImportDoubtfulRow => ({
+      id: `00000000-0000-4000-8000-0000000008${String(index).padStart(2, '0')}`,
+      bankAccountId: CHECKING.id,
+      row: fileRow({
+        date: '2026-10-01',
+        amount: '-1234567.89',
+        description: `${LONG_ACCOUNT} payment ${index}`,
+      }),
+      candidates: [
+        candidate({
+          id: `00000000-0000-4000-8000-0000000009${String(index).padStart(2, '0')}`,
           date: '2026-10-01',
           amount: '-1234567.89',
-          description: `${LONG_ACCOUNT} payment ${index}`,
+          description: LONG_ACCOUNT,
         }),
-        candidates: [
-          candidate({
-            id: `00000000-0000-4000-8000-0000000009${String(index).padStart(2, '0')}`,
-            date: '2026-10-01',
-            amount: '-1234567.89',
-            description: LONG_ACCOUNT,
-          }),
-        ],
-      }),
-    );
+      ],
+      importedTransactionId: null,
+    }));
     await mockBankConnections(page, [
       {
         ...MOCK_CONNECTION,

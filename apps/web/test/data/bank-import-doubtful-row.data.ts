@@ -1,39 +1,4 @@
-import type {
-  BankImportDoubtfulCandidate,
-  BankImportDoubtfulRow,
-  BankImportFileRow,
-} from '@wisp/contracts';
-
-export function fileRow({
-  date,
-  amount,
-  description,
-}: {
-  date: string;
-  amount: string;
-  description: string;
-}): BankImportFileRow {
-  return {
-    bookingDate: date,
-    valueDate: date,
-    amount,
-    currency: 'EUR',
-    balanceAfter: null,
-    bankReference: null,
-    counterpartyName: null,
-    description,
-    remittanceInformation: null,
-  };
-}
-
-export function doubtfulRow({
-  importedTransactionId = null,
-  ...row
-}: Omit<BankImportDoubtfulRow, 'importedTransactionId'> & {
-  importedTransactionId?: string | null;
-}): BankImportDoubtfulRow {
-  return {...row, importedTransactionId};
-}
+import type {BankImportDoubtfulCandidate} from '@wisp/contracts';
 
 export function candidate({
   id,
