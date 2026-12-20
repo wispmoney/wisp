@@ -1,5 +1,5 @@
 import {Link} from '@tanstack/react-router';
-import type {CashFlowInterval, MerchantGroup, ScopedMerchantGroupPeriods} from '@wisp/contracts';
+import type {CashFlowInterval, MerchantGroup, ScopedMerchantGroupPeriod} from '@wisp/contracts';
 import {format} from 'date-fns';
 import {Store} from 'lucide-react';
 import {useState} from 'react';
@@ -224,8 +224,6 @@ export function MerchantPanelButtons({
   );
 }
 
-type MerchantGroupPeriod = ScopedMerchantGroupPeriods['periods'][number];
-
 function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: boolean) {
   const [interval, setInterval] = useState<CashFlowInterval>('month');
   const [inspected, setInspected] = useState<number | null>(null);
@@ -250,14 +248,14 @@ function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: b
   const currency = loaded?.baseCurrency ?? merchant.baseCurrency;
   const money = (value: string | number) =>
     interval === 'year' ? formatWholeMoney(value, currency) : formatMoney(value, currency);
-  const showsReceived = (period: MerchantGroupPeriod) =>
+  const showsReceived = (period: ScopedMerchantGroupPeriod) =>
     incomeOnly || (toCents(period.spent ?? '0') <= 0 && toCents(period.received ?? '0') > 0);
-  const figure = (period: MerchantGroupPeriod) => {
+  const figure = (period: ScopedMerchantGroupPeriod) => {
     if (period.spent === null || period.received === null) return '—';
     return showsReceived(period) ? `+${money(period.received)}` : money(period.spent);
   };
   const period = inspected === null ? undefined : shown[inspected];
-  const note = (period: MerchantGroupPeriod): PanelChartNote => {
+  const note = (period: ScopedMerchantGroupPeriod): PanelChartNote => {
     const when = `${periodLabel(period, interval)}${period.complete ? '' : ' so far'}`;
     if (showsReceived(period)) return {when};
     return period.received !== null && toCents(period.received) > 0
@@ -324,7 +322,7 @@ function usePeriodsChart(merchant: MerchantGroup, hasIncome: boolean, enabled: b
   };
 }
 
-function periodLabel(period: MerchantGroupPeriod, interval: CashFlowInterval) {
+function periodLabel(period: ScopedMerchantGroupPeriod, interval: CashFlowInterval) {
   const start = parseCalendarDate(period.start);
   if (interval === 'year') return period.start.slice(0, 4);
   if (interval === 'month') return format(start, 'MMM yyyy');
@@ -339,7 +337,7 @@ function PeriodsChart({
   money,
   onInspect,
 }: {
-  periods: MerchantGroupPeriod[];
+  periods: ScopedMerchantGroupPeriod[];
   interval: CashFlowInterval;
   currency: string | null;
   showReceived: boolean;

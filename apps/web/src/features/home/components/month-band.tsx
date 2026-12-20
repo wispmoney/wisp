@@ -101,7 +101,7 @@ function Spent({
         label={`Spent in ${formatMonth(month, 'MMMM')}`}
         figure={
           pace &&
-          (pace.spending === null ? '—' : wholeCents(toCents(pace.spending), pace.baseCurrency))
+          wholeCents(pace.spending === null ? null : toCents(pace.spending), pace.baseCurrency)
         }
         note={pace && spentNote(pace, now)}
       />

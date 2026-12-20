@@ -130,11 +130,12 @@ export type MerchantGroupPeriods = {
  * period's `spent` equals the ranking's `spending` for the group over the same days.
  */
 export type ScopedMerchantGroupPeriods = Omit<MerchantGroupPeriods, 'periods'> & {
-	periods: Array<
-		Omit<MerchantGroupPeriod, 'spent' | 'received'> & Unknown<Pick<MerchantGroupPeriod, 'spent' | 'received'>>
-	>;
+	periods: ScopedMerchantGroupPeriod[];
 	scope: ReportScope;
 };
+
+export type ScopedMerchantGroupPeriod = Omit<MerchantGroupPeriod, 'spent' | 'received'> &
+	Unknown<Pick<MerchantGroupPeriod, 'spent' | 'received'>>;
 
 /** `GET /merchants/ranking` query. */
 export type MerchantRankingQuery = {

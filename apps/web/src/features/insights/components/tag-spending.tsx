@@ -11,6 +11,7 @@ import {toCents} from '@/features/dashboard/utils/money';
 import {cn} from '@/utils/cn';
 
 import {useTagSpending} from '../api/use-tag-spending';
+import {noDataYet} from '../utils/no-data';
 import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
 import {rowChange} from '../utils/spending-changes';
 import type {SpendingPeriod} from '../utils/spending-period';
@@ -58,9 +59,7 @@ export function TagSpending({
     );
   const {tags, tagged, start, end, through, baseCurrency} = byTag.spending;
   if (tagged === null)
-    return (
-      <p className='pt-3 text-body-small text-muted-foreground'>No data for {period.label} yet.</p>
-    );
+    return <p className='pt-3 text-body-small text-muted-foreground'>{noDataYet(period.label)}.</p>;
   if (count === 0 && toCents(tagged) === 0)
     return (
       <p className='pt-3 text-body-small text-muted-foreground'>

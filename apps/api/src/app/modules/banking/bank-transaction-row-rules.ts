@@ -10,7 +10,7 @@ const PENDING_STATUS = 'PDNG';
 const INTERNAL_EVENT_TYPES: readonly string[] = Object.values(BANK_TRANSACTION_FINANCIAL_EVENT_TYPES);
 const INTERNAL_EVENT_TYPES_SQL = INTERNAL_EVENT_TYPES.map((type) => `'${type}'`).join(', ');
 
-const column = (alias: string | undefined, name: string) => (alias ? `${alias}."${name}"` : `"${name}"`);
+export const sqlColumn = (alias: string | undefined, name: string) => (alias ? `${alias}."${name}"` : `"${name}"`);
 
 export type InternalMovementEvidence = Partial<Pick<BankTransaction, 'financialEventType' | 'ownTransferEvidence'>>;
 
@@ -20,7 +20,7 @@ export function isInternalMovement({financialEventType, ownTransferEvidence}: In
 
 // PostgreSQL: `NOT (NULL OR FALSE)` is NULL, and a NULL condition drops the row.
 export function sqlInternalMovement(alias?: string): string {
-	return `((${column(alias, 'financialEventType')} IN (${INTERNAL_EVENT_TYPES_SQL})) IS TRUE OR ${column(alias, 'ownTransferEvidence')} IS NOT NULL)`;
+	return `((${sqlColumn(alias, 'financialEventType')} IN (${INTERNAL_EVENT_TYPES_SQL})) IS TRUE OR ${sqlColumn(alias, 'ownTransferEvidence')} IS NOT NULL)`;
 }
 
 export function getBankTransactionCashFlowTreatment(
@@ -39,9 +39,9 @@ export function sqlPendingStatus(status: string): string {
 }
 
 export function sqlPending(alias?: string): string {
-	return sqlPendingStatus(column(alias, 'transactionStatus'));
+	return sqlPendingStatus(sqlColumn(alias, 'transactionStatus'));
 }
 
 export function sqlHiddenAccount(bankAccountAlias: string): string {
-	return `(${column(bankAccountAlias, 'isHidden')})`;
+	return `(${sqlColumn(bankAccountAlias, 'isHidden')})`;
 }

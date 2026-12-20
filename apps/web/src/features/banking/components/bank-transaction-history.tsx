@@ -4,7 +4,7 @@ import type {
   BankTransaction,
   BankTransactionRecurring,
   MerchantGroup,
-  ScopedMerchantGroupPeriods,
+  ScopedMerchantGroupPeriod,
 } from '@wisp/contracts';
 import {ChevronRight, History, type LucideIcon, Repeat, Store} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
@@ -37,8 +37,6 @@ import {type NearbyScope, useGetNearbyTransactions} from '../api/use-get-nearby-
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
 import {formatBankTransactionDate} from '../utils/formatters';
 import {MerchantLogoTile} from './merchant-logo-tile';
-
-type MerchantGroupPeriod = ScopedMerchantGroupPeriods['periods'][number];
 
 const MIN_MONTHS_FOR_BARS = 3;
 
@@ -525,9 +523,9 @@ function MonthChart({
   if (shown.filter((period) => period.count > 0).length < MIN_MONTHS_FOR_BARS) return null;
   const incoming = receivesOnly(merchant);
   const currency = figuresCurrency(periods.baseCurrency);
-  const netOf = (period: MerchantGroupPeriod) =>
+  const netOf = (period: ScopedMerchantGroupPeriod) =>
     currency ? Number(incoming ? period.received : period.spent) : period.count;
-  const amountText = (period: MerchantGroupPeriod) => {
+  const amountText = (period: ScopedMerchantGroupPeriod) => {
     if (!currency) return countLabel(period.count, 'payment');
     if (period.spent === null) return '—';
     const net = netOf(period);
@@ -535,12 +533,12 @@ function MonthChart({
     if (net >= 0) return `${incoming ? '+' : ''}${money}`;
     return incoming ? `${money} paid back` : `+${money} back`;
   };
-  const label = (period: MerchantGroupPeriod, name: string) =>
+  const label = (period: ScopedMerchantGroupPeriod, name: string) =>
     period.complete ? name : `${name} so far`;
-  const holds = (period: MerchantGroupPeriod) =>
+  const holds = (period: ScopedMerchantGroupPeriod) =>
     date !== null && period.start <= date && date <= period.end;
   const selected = shown.findIndex(holds);
-  const monthName = (period: MerchantGroupPeriod, pattern: string) =>
+  const monthName = (period: ScopedMerchantGroupPeriod, pattern: string) =>
     formatMonth(period.start.slice(0, 7), pattern);
   const back = shown.some((period) => netOf(period) < 0);
   const moneyMeasure = incoming ? 'Received' : 'Paid';

@@ -4,7 +4,7 @@ import type {
 	BankTransactionCategory,
 } from '@wisp/contracts';
 
-import {isInternalMovement, sqlInternalMovement} from '../bank-transaction-row-rules';
+import {isInternalMovement, sqlColumn, sqlInternalMovement} from '../bank-transaction-row-rules';
 import type {BankTransaction} from '../bank-transaction.entity';
 import type {BankTransactionCategorizationSearchTrace} from './bank-transaction-categorization.types';
 import {CLAIMABLE_CATEGORIZATION_STATUSES, isManualCategorySource} from './bank-transaction-categorization.types';
@@ -30,8 +30,6 @@ export type CategoryEligibilityRow = Partial<
 	Pick<BankTransaction, 'categorySource' | 'financialEventType' | 'ownTransferEvidence'>
 >;
 
-const column = (alias: string | undefined, name: string) => (alias ? `${alias}."${name}"` : `"${name}"`);
-
 export function isCounterpartyPayment(row: CategoryEligibilityRow): boolean {
 	return !isInternalMovement(row);
 }
@@ -45,7 +43,7 @@ export function isModelCategorizable(row: CategoryEligibilityRow): boolean {
 }
 
 export function modelCategorizableSql(alias?: string): string {
-	return `(${column(alias, 'categorySource')} IS DISTINCT FROM 'MANUAL' AND ${counterpartyPaymentSql(alias)})`;
+	return `(${sqlColumn(alias, 'categorySource')} IS DISTINCT FROM 'MANUAL' AND ${counterpartyPaymentSql(alias)})`;
 }
 
 const PROCESSING_CLAIM_OUTLASTS_ONE_ROW_GROUP_MS = 15 * 60 * 1000;
@@ -54,8 +52,8 @@ export function claimableCondition(
 	alias?: string,
 	statuses: readonly string[] = CLAIMABLE_CATEGORIZATION_STATUSES,
 ): {sql: string; parameters: Record<string, unknown>} {
-	const status = column(alias, 'categoryStatus');
-	const updatedAt = column(alias, 'categoryUpdatedAt');
+	const status = sqlColumn(alias, 'categoryStatus');
+	const updatedAt = sqlColumn(alias, 'categoryUpdatedAt');
 	return {
 		sql: `(${status} IN (:...claimableStatuses) OR (${status} = :processingStatus AND (${updatedAt} IS NULL OR ${updatedAt} < :staleBefore)))`,
 		parameters: {
@@ -103,13 +101,13 @@ export function restoredCategorySql({
 	earlier: string;
 	inputChanged: string;
 }): string {
-	const was = (name: keyof StoredCategoryFields) => column(earlier, name);
+	const was = (name: keyof StoredCategoryFields) => sqlColumn(earlier, name);
 	const waits = `(${was('categoryStatus')} = 'PROCESSING' OR (${inputChanged} AND ${modelCategorizableSql(earlier)}))`;
 	return [
-		...Object.keys(CLEARED_CATEGORY_FIELDS).map((field) => `"${field}" = ${column(earlier, field)}`),
+		...Object.keys(CLEARED_CATEGORY_FIELDS).map((field) => `"${field}" = ${sqlColumn(earlier, field)}`),
 		`"categoryStatus" = CASE WHEN ${waits} THEN 'PENDING' ELSE ${was('categoryStatus')} END`,
 		`"categoryUpdatedAt" = CASE WHEN ${waits} THEN now() ELSE ${was('categoryUpdatedAt')} END`,
-		`"categoryInputHash" = CASE WHEN ${inputChanged} THEN ${column(current, 'categoryInputHash')} ELSE ${was('categoryInputHash')} END`,
+		`"categoryInputHash" = CASE WHEN ${inputChanged} THEN ${sqlColumn(current, 'categoryInputHash')} ELSE ${was('categoryInputHash')} END`,
 	].join(', ');
 }
 

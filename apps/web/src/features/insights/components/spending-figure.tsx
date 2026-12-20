@@ -28,9 +28,10 @@ export function SpendingFigure({
       testId='spending-figure'
       figure={
         spending &&
-        (spending.total.spending === null
-          ? '—'
-          : wholeCents(toCents(spending.total.spending), spending.baseCurrency))
+        wholeCents(
+          spending.total.spending === null ? null : toCents(spending.total.spending),
+          spending.baseCurrency,
+        )
       }
       note={
         spending && (
