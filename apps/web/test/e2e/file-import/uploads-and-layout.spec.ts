@@ -2,7 +2,7 @@ import type {Locator, Page, Request, Route} from '@playwright/test';
 import {type BankImportNeverSentRow} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {candidate, doubtfulRow} from '../../data/bank-import.data';
+import {candidate, doubtfulRow, fileRow} from '../../data/bank-import-doubtful-row.data';
 import {API_URL, accountsPage, expect, sidebar, statementImport, test} from '../../fixtures';
 import {
   errorReply,
@@ -370,18 +370,23 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
       accountsWithoutBalance: [{id: FILE_ACCOUNT_ID, name: null, currency: 'EUR'}],
     });
     const rows = Array.from({length: 40}, (_, index) =>
-      doubtfulRow(
-        `00000000-0000-4000-8000-0000000008${String(index).padStart(2, '0')}`,
-        `${LONG_ACCOUNT} payment ${index}`,
-        '-1234567.89',
-        [
-          candidate(
-            `00000000-0000-4000-8000-0000000009${String(index).padStart(2, '0')}`,
-            LONG_ACCOUNT,
-            '-1234567.89',
-          ),
+      doubtfulRow({
+        id: `00000000-0000-4000-8000-0000000008${String(index).padStart(2, '0')}`,
+        bankAccountId: CHECKING.id,
+        row: fileRow({
+          date: '2026-10-01',
+          amount: '-1234567.89',
+          description: `${LONG_ACCOUNT} payment ${index}`,
+        }),
+        candidates: [
+          candidate({
+            id: `00000000-0000-4000-8000-0000000009${String(index).padStart(2, '0')}`,
+            date: '2026-10-01',
+            amount: '-1234567.89',
+            description: LONG_ACCOUNT,
+          }),
         ],
-      ),
+      }),
     );
     await mockBankConnections(page, [
       {
@@ -407,10 +412,12 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
       kind: 'not_in_bank',
       bankAccountId: CHECKING.id,
       row: {
-        ...doubtfulRow('', '', '', []).row,
-        amount: '-1234567.89',
+        ...fileRow({
+          date: '2026-10-01',
+          amount: '-1234567.89',
+          description: `${LONG_ACCOUNT} ${index}`,
+        }),
         counterpartyName: index < 5 ? LONG_ACCOUNT : null,
-        description: `${LONG_ACCOUNT} ${index}`,
       },
     }));
     await mockFileImport(page, {

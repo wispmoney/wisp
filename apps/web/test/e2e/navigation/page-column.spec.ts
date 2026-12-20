@@ -21,8 +21,8 @@ const scrolls = (page: Page) =>
 
 // Radix: an open menu or dialog hides the page from the accessibility tree.
 const column = async (page: Page) => {
-  const sidebar = await page.locator('[data-sidebar="sidebar"]').boundingBox();
-  const shellX = sidebar ? sidebar.x + sidebar.width : 0;
+  const panel = await sidebar(page).panel.boundingBox();
+  const shellX = panel ? panel.x + panel.width : 0;
   const content = await boxOf(
     page
       .getByTestId('page-content')

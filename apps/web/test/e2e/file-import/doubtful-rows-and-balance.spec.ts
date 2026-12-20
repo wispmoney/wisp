@@ -3,7 +3,7 @@ import type {BankImportDoubtfulRow, ResolveBankImportDoubtfulRowRequest} from '@
 import {addDays, format} from 'date-fns';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {candidate, doubtfulRow} from '../../data/bank-import.data';
+import {candidate, doubtfulRow, fileRow} from '../../data/bank-import-doubtful-row.data';
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
@@ -482,13 +482,20 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
 
   test('says the row is in Wisp twice until the answer is saved', async ({page}) => {
     const rows = [
-      doubtfulRow(
-        '00000000-0000-4000-8000-000000000603',
-        'Example Bakery',
-        '-3.10',
-        [candidate('00000000-0000-4000-8000-000000000704', 'Example Bakery Amsterdam', '-3.10')],
-        '00000000-0000-4000-8000-000000000801',
-      ),
+      doubtfulRow({
+        id: '00000000-0000-4000-8000-000000000603',
+        bankAccountId: MOCK_CONNECTION.bankAccounts[0].id,
+        row: fileRow({date: '2026-10-01', amount: '-3.10', description: 'Example Bakery'}),
+        candidates: [
+          candidate({
+            id: '00000000-0000-4000-8000-000000000704',
+            date: '2026-10-01',
+            amount: '-3.10',
+            description: 'Example Bakery Amsterdam',
+          }),
+        ],
+        importedTransactionId: '00000000-0000-4000-8000-000000000801',
+      }),
     ];
     const api = await mockFileImport(page, {
       imports: [importSummary({rowsDoubtful: 1})],

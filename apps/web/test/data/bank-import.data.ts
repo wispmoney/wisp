@@ -1,4 +1,4 @@
-import type {BankConnection, BankImportDoubtfulRow, BankImportSummary} from '@wisp/contracts';
+import type {BankConnection, BankImportSummary} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from './bank-connection.data';
 
@@ -49,44 +49,5 @@ export function importedFiles(bankAccounts: BankConnection['bankAccounts']): Ban
     nextSyncAt: null,
     syncStatus: 'IDLE',
     bankAccounts,
-  };
-}
-
-export function doubtfulRow(
-  id: string,
-  description: string,
-  amount: string,
-  candidates: BankImportDoubtfulRow['candidates'],
-  importedTransactionId: string | null = null,
-): BankImportDoubtfulRow {
-  return {
-    id,
-    bankAccountId: MOCK_CONNECTION.bankAccounts[0].id,
-    importedTransactionId,
-    row: {
-      bookingDate: '2026-10-01',
-      valueDate: '2026-10-01',
-      amount,
-      currency: 'EUR',
-      balanceAfter: null,
-      bankReference: null,
-      counterpartyName: null,
-      description,
-      remittanceInformation: null,
-    },
-    candidates,
-  };
-}
-
-export function candidate(id: string, description: string, amount: string, date = '2026-10-01') {
-  return {
-    id,
-    transactionDate: date,
-    bookingDate: date,
-    valueDate: date,
-    amount,
-    currency: 'EUR',
-    displayDescription: description,
-    counterpartyName: null,
   };
 }
