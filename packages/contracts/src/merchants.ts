@@ -1,12 +1,25 @@
-import type {BankTransactionCategory, BankTransactionCategoryFilterValue} from './categories.js';
-import type {
-	CashFlowInterval,
-	ComparedSpending,
-	PeriodInterval,
-	ReportScope,
-	SpendingComparison,
-	Unknown,
+import {z} from 'zod';
+
+import {
+	BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
+	type BankTransactionCategory,
+	type BankTransactionCategoryFilterValue,
+} from './categories.js';
+import {
+	type CashFlowInterval,
+	type ComparedSpending,
+	type PeriodInterval,
+	type PeriodScopable,
+	type ReportPeriodQuery,
+	type ReportScope,
+	type SpendingComparison,
+	type Unknown,
+	periodScopableReportQuery,
+	reportPeriodQueryObject,
+	withCustomPeriodEnd,
 } from './dashboard.js';
+import {queryNumber} from './query.js';
+import {calendarDate, characterText} from './request-fields.js';
 
 /**
  * A merchant group's id: `b_` for a `BRAND` group, `k_` for a `MERCHANT` group. Stable for as long as the company,
@@ -191,3 +204,22 @@ export type ScopedMerchantRanking = Omit<MerchantRanking, 'spending'> & {
 	unspentMerchants: Array<Pick<MerchantRankingItem, 'id' | 'name' | 'kind' | 'logoUrl'> & ComparedSpending>;
 	scope: ReportScope;
 };
+
+export const merchantGroupsQuerySchema = z.object({
+	search: characterText(0, MERCHANT_SEARCH_MAX_LENGTH).optional(),
+	from: calendarDate().optional(),
+	to: calendarDate().optional(),
+	category: z.enum(BANK_TRANSACTION_CATEGORY_FILTER_VALUES).optional(),
+	offset: queryNumber(z.int().min(0)).optional(),
+	limit: queryNumber(z.int().min(1).max(MERCHANT_LIST_MAX_LIMIT)).optional(),
+}) satisfies z.ZodType<MerchantGroupsQuery>;
+
+const merchantRankingQueryObject = reportPeriodQueryObject.extend({
+	limit: queryNumber(z.int().min(1).max(MERCHANT_RANKING_MAX_LIMIT)).optional(),
+});
+export const merchantRankingQuerySchema = withCustomPeriodEnd(
+	merchantRankingQueryObject,
+) satisfies z.ZodType<MerchantRankingQuery>;
+export const scopableMerchantRankingQuerySchema = periodScopableReportQuery<MerchantRankingQuery>(
+	merchantRankingQueryObject,
+) satisfies z.ZodType<PeriodScopable<MerchantRankingQuery, keyof ReportPeriodQuery>>;

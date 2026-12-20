@@ -1,6 +1,6 @@
 import {Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import {BANK_TRANSACTION_CATEGORIES, type BankTransactionCategory} from '@wisp/contracts';
+import {BANK_TRANSACTION_CATEGORIES, type BankTransactionCategory, REUSABLE_MANUAL_CATEGORIES} from '@wisp/contracts';
 import {EntityManager, Repository, SelectQueryBuilder} from 'typeorm';
 
 import {CreditDebitIndicator, toBankTransactionDirection} from '../bank-transaction-direction';
@@ -33,7 +33,7 @@ import {
 } from './bank-transaction-merchant-key';
 import type {ClaimedTransaction} from './categorization-row-store.service';
 import {counterpartyPaymentSql} from './category-fields';
-import {ManualCategoryCounts, REUSABLE_MANUAL_CATEGORIES} from './manual-category-follow-up';
+import {ManualCategoryCounts} from './manual-category-follow-up';
 
 type ManualCategoryExample = PreviousManualCategory['recentExamples'][number];
 

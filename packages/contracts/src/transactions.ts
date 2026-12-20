@@ -1,11 +1,15 @@
 import {z} from 'zod';
 
-import {BANK_TRANSACTION_CATEGORY_FILTER_VALUES, type BankTransactionCategory} from './categories.js';
-import type {ReportScope, ReportScopeQuery} from './dashboard.js';
+import {
+	BANK_TRANSACTION_CATEGORIES,
+	BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
+	type BankTransactionCategory,
+} from './categories.js';
+import {type ReportScope, type ReportScopeQuery, reportScopeQuerySchema} from './dashboard.js';
 import type {ErrorResponse} from './errors.js';
 import {MERCHANT_GROUP_ID_PATTERN} from './merchants.js';
 import {queryDecoded, queryNumber} from './query.js';
-import {calendarDate, characterCount} from './request-fields.js';
+import {calendarDate, characterCount, characterText, nullAsMissing} from './request-fields.js';
 import {RECURRING_SERIES_KEY_PATTERN, type RecurringCadence, type RecurringSeriesStatus} from './recurring.js';
 import type {Tag} from './tags.js';
 
@@ -471,3 +475,73 @@ export type BankTransactionBulkTagUpdate = BankTransactionBulkSelection & {tagId
 
 /** `PATCH /bank-transactions/bulk-tag`: how many selected rows the write tagged; rows carrying the tag already are not. */
 export type BankTransactionBulkTagResult = {updated: number} & BankTransactionUndoReference;
+
+/** `GET /bank-transactions` reads `scope` and `asOf` beside {@link bankTransactionsQuerySchema}; `asOf` only with a scope. */
+export const transactionsScopeQuerySchema = z
+	.object({scope: reportScopeQuerySchema.optional(), asOf: z.unknown().optional()})
+	.transform(({scope, asOf}, context): Pick<ScopableBankTransactionsQuery, 'scope' | 'asOf'> => {
+		if (scope === undefined) return {};
+		const day = calendarDate().safeParse(asOf);
+		if (day.success) return {scope, asOf: day.data};
+		for (const {message} of day.error.issues) context.addIssue({code: 'custom', path: ['asOf'], message});
+		return z.NEVER;
+	});
+
+export const bankTransactionCategoryImpactQuerySchema = z.object({
+	category: z.enum(BANK_TRANSACTION_CATEGORIES),
+}) satisfies z.ZodType<BankTransactionCategoryImpactQuery>;
+
+/** Most rows a category correction's follow-ups list and change. */
+export const MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS = 500;
+
+/** The categories an owner's correction can pass on to other rows: every category but `NEEDS_REVIEW`. */
+export const REUSABLE_MANUAL_CATEGORIES = BANK_TRANSACTION_CATEGORIES.filter(
+	(category): category is Exclude<BankTransactionCategory, 'NEEDS_REVIEW'> => category !== 'NEEDS_REVIEW',
+);
+
+export const bankTransactionCategoryUpdateSchema = z.object({
+	category: z.enum(BANK_TRANSACTION_CATEGORIES),
+	applyToTransactionIds: nullAsMissing(z.array(z.uuidv4()).max(MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS)),
+}) satisfies z.ZodType<BankTransactionCategoryUpdate>;
+
+export const bankTransactionBulkSelectionSchema = z.object({
+	transactionIds: nullAsMissing(z.array(z.uuidv4()).min(1).max(BANK_TRANSACTION_BULK_MAX_IDS)),
+	filter: nullAsMissing(bankTransactionFilterQuerySchema),
+}) satisfies z.ZodType<BankTransactionBulkSelection>;
+
+export const bankTransactionBulkCategoryPreviewRequestSchema = bankTransactionBulkSelectionSchema.extend({
+	category: z.enum(REUSABLE_MANUAL_CATEGORIES),
+}) satisfies z.ZodType<BankTransactionBulkCategoryPreviewRequest>;
+
+export const bankTransactionBulkCategoryUpdateSchema = bankTransactionBulkCategoryPreviewRequestSchema.extend({
+	scope: z.enum(BANK_TRANSACTION_BULK_CATEGORY_SCOPES),
+}) satisfies z.ZodType<BankTransactionBulkCategoryUpdate>;
+
+export const bankTransactionOwnTransferUpdateSchema = z.object({
+	override: z.enum(OWN_TRANSFER_OVERRIDES).nullable(),
+}) satisfies z.ZodType<BankTransactionOwnTransferUpdate>;
+
+export const bankTransactionLeftOutOfTotalsUpdateSchema = z.object({
+	leftOutOfTotals: z.boolean(),
+}) satisfies z.ZodType<BankTransactionLeftOutOfTotalsUpdate>;
+
+export const bankTransactionBulkLeftOutOfTotalsUpdateSchema = bankTransactionBulkSelectionSchema.extend(
+	bankTransactionLeftOutOfTotalsUpdateSchema.shape,
+) satisfies z.ZodType<BankTransactionBulkLeftOutOfTotalsUpdate>;
+
+export const bankTransactionNoteUpdateSchema = z.object({
+	note: z
+		.string()
+		.trim()
+		.pipe(characterText(0, BANK_TRANSACTION_NOTE_MAX_LENGTH))
+		.transform((note) => note || null)
+		.nullable(),
+}) satisfies z.ZodType<BankTransactionNoteUpdate>;
+
+export const bankTransactionTagsUpdateSchema = z.object({
+	tagIds: z.array(z.uuidv4()).max(BANK_TRANSACTION_MAX_TAGS),
+}) satisfies z.ZodType<BankTransactionTagsUpdate>;
+
+export const bankTransactionBulkTagUpdateSchema = bankTransactionBulkSelectionSchema.extend({
+	tagId: z.uuidv4(),
+}) satisfies z.ZodType<BankTransactionBulkTagUpdate>;

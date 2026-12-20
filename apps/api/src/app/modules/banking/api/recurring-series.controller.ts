@@ -1,23 +1,29 @@
 import {Body, Controller, Get, HttpCode, Param, Patch, Query, UseInterceptors} from '@nestjs/common';
-import type {
-	RecurringChanges,
-	ScopedRecurringExpectedPayments,
-	ScopedRecurringSeriesLists,
-	ScopedRecurringSummary,
+import {
+	type RecurringChanges,
+	type RecurringChangesQuery,
+	type RecurringContinuationUpdate,
+	type RecurringExpectedQuery,
+	type RecurringSeriesHiddenUpdate,
+	type RecurringSeriesQuery,
+	type Scopable,
+	type ScopedRecurringExpectedPayments,
+	type ScopedRecurringSeriesLists,
+	type ScopedRecurringSummary,
+	recurringChangesQuerySchema,
+	recurringContinuationUpdateSchema,
+	recurringSeriesHiddenUpdateSchema,
+	scopableRecurringExpectedQuerySchema,
+	scopableRecurringSeriesQuerySchema,
 } from '@wisp/contracts';
 
+import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
 import {RecurringChangesService} from '../recurring/recurring-changes.service';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
-import {
-	RecurringChangesQueryDto,
-	RecurringContinuationUpdateDto,
-	RecurringSeriesHiddenUpdateDto,
-} from './dtos/recurring-series.dto';
-import {ScopableRecurringExpectedQueryDto, ScopableRecurringSeriesQueryDto} from './dtos/report-scope-query.dto';
 import {SeriesKeyPipe} from './pipes/series-key.pipe';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
@@ -33,7 +39,7 @@ export class RecurringSeriesController {
 	@TokenReadable()
 	findAll(
 		@CurrentAccount() account: Account,
-		@Query() {asOf, scope}: ScopableRecurringSeriesQueryDto,
+		@Query(new ZodValidationPipe(scopableRecurringSeriesQuerySchema)) {asOf, scope}: Scopable<RecurringSeriesQuery>,
 	): Promise<ScopedRecurringSeriesLists> {
 		return this.recurringSeriesService.list(account, asOf, scope);
 	}
@@ -42,7 +48,7 @@ export class RecurringSeriesController {
 	@TokenReadable()
 	summary(
 		@CurrentAccount() account: Account,
-		@Query() {asOf, scope}: ScopableRecurringSeriesQueryDto,
+		@Query(new ZodValidationPipe(scopableRecurringSeriesQuerySchema)) {asOf, scope}: Scopable<RecurringSeriesQuery>,
 	): Promise<ScopedRecurringSummary> {
 		return this.recurringSeriesService.summary(account, asOf, scope);
 	}
@@ -51,7 +57,8 @@ export class RecurringSeriesController {
 	@TokenReadable()
 	expected(
 		@CurrentAccount() account: Account,
-		@Query() {scope, ...query}: ScopableRecurringExpectedQueryDto,
+		@Query(new ZodValidationPipe(scopableRecurringExpectedQuerySchema))
+		{scope, ...query}: Scopable<RecurringExpectedQuery>,
 	): Promise<ScopedRecurringExpectedPayments> {
 		return this.recurringSeriesService.expected(account, query, scope);
 	}
@@ -60,7 +67,7 @@ export class RecurringSeriesController {
 	@TokenReadable()
 	getChanges(
 		@CurrentAccount() account: Account,
-		@Query() query: RecurringChangesQueryDto,
+		@Query(new ZodValidationPipe(recurringChangesQuerySchema)) query: RecurringChangesQuery,
 	): Promise<RecurringChanges> {
 		return this.recurringChangesService.getChanges(account, query);
 	}
@@ -70,7 +77,7 @@ export class RecurringSeriesController {
 	async updateHidden(
 		@CurrentAccount() account: Account,
 		@Param('key', SeriesKeyPipe) key: string,
-		@Body() dto: RecurringSeriesHiddenUpdateDto,
+		@Body(new ZodValidationPipe(recurringSeriesHiddenUpdateSchema)) dto: RecurringSeriesHiddenUpdate,
 	): Promise<void> {
 		await this.recurringSeriesService.updateHidden(account.id, key, dto.hidden);
 	}
@@ -80,7 +87,7 @@ export class RecurringSeriesController {
 	async updateContinuation(
 		@CurrentAccount() account: Account,
 		@Param('key', SeriesKeyPipe) key: string,
-		@Body() dto: RecurringContinuationUpdateDto,
+		@Body(new ZodValidationPipe(recurringContinuationUpdateSchema)) dto: RecurringContinuationUpdate,
 	): Promise<void> {
 		await this.recurringSeriesService.updateContinuation(account.id, key, dto.linked);
 	}

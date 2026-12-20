@@ -1,13 +1,26 @@
 import {Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UseInterceptors} from '@nestjs/common';
-import type {ScopedTagSpending, Tag, TagWithCount} from '@wisp/contracts';
+import {
+	type PeriodScopable,
+	type PeriodSpendingQuery,
+	type ReportPeriodQuery,
+	type ScopedTagSpending,
+	type Tag,
+	type TagMergeRequest,
+	type TagSaveRequest,
+	type TagUpdateRequest,
+	type TagWithCount,
+	scopablePeriodSpendingQuerySchema,
+	tagMergeRequestSchema,
+	tagSaveRequestSchema,
+	tagUpdateRequestSchema,
+} from '@wisp/contracts';
 
+import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
 import {TagService} from '../tags/tag.service';
-import {TagMergeDto, TagSaveDto, TagUpdateDto} from './dtos/notes-and-tags.dto';
-import {ScopablePeriodSpendingQueryDto} from './dtos/report-scope-query.dto';
 import {UUID_PIPE} from './pipes/uuid.pipe';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
@@ -26,13 +39,17 @@ export class TagController {
 	@UseInterceptors(TotalsCurrencyInterceptor)
 	getSpending(
 		@CurrentAccount() account: Account,
-		@Query() query: ScopablePeriodSpendingQueryDto,
+		@Query(new ZodValidationPipe(scopablePeriodSpendingQuerySchema))
+		query: PeriodScopable<PeriodSpendingQuery, keyof ReportPeriodQuery>,
 	): Promise<ScopedTagSpending> {
 		return this.tagService.getSpending(account, query);
 	}
 
 	@Post()
-	create(@CurrentAccount() account: Account, @Body() dto: TagSaveDto): Promise<Tag> {
+	create(
+		@CurrentAccount() account: Account,
+		@Body(new ZodValidationPipe(tagSaveRequestSchema)) dto: TagSaveRequest,
+	): Promise<Tag> {
 		return this.tagService.create(account.id, {name: dto.name, color: dto.color});
 	}
 
@@ -40,7 +57,7 @@ export class TagController {
 	update(
 		@CurrentAccount() account: Account,
 		@Param('id', UUID_PIPE) id: string,
-		@Body() dto: TagUpdateDto,
+		@Body(new ZodValidationPipe(tagUpdateRequestSchema)) dto: TagUpdateRequest,
 	): Promise<Tag> {
 		return this.tagService.update(account.id, id, {name: dto.name, color: dto.color});
 	}
@@ -50,7 +67,7 @@ export class TagController {
 	merge(
 		@CurrentAccount() account: Account,
 		@Param('id', UUID_PIPE) id: string,
-		@Body() dto: TagMergeDto,
+		@Body(new ZodValidationPipe(tagMergeRequestSchema)) dto: TagMergeRequest,
 	): Promise<TagWithCount> {
 		return this.tagService.merge(account.id, id, dto.intoTagId);
 	}

@@ -1,18 +1,22 @@
 import {HttpException, Injectable, Logger} from '@nestjs/common';
-import {bankTransactionTotalsQuerySchema, bankTransactionsQuerySchema} from '@wisp/contracts';
+import {
+	bankTransactionBreakdownQuerySchema,
+	bankTransactionCashFlowQuerySchema,
+	bankTransactionSummaryQuerySchema,
+	bankTransactionTotalsQuerySchema,
+	bankTransactionsQuerySchema,
+	merchantGroupsQuerySchema,
+	merchantRankingQuerySchema,
+	recurringSeriesQuerySchema,
+} from '@wisp/contracts';
 import {instanceToPlain} from 'class-transformer';
 import {DataSource} from 'typeorm';
+import type {z} from 'zod';
 
 import {WispError} from '@core/errors/wisp-error';
-import {createValidationPipe} from '@core/validation/validation-pipe';
 import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 
-import {BankTransactionBreakdownQueryDto} from '../api/dtos/bank-transaction-breakdown-query.dto';
-import {BankTransactionCashFlowQueryDto} from '../api/dtos/bank-transaction-cash-flow-query.dto';
-import {BankTransactionSummaryQueryDto} from '../api/dtos/bank-transaction-summary-query.dto';
-import {MerchantGroupsQueryDto, MerchantRankingQueryDto} from '../api/dtos/merchant-query.dto';
-import {RecurringSeriesQueryDto} from '../api/dtos/recurring-series.dto';
 import {MerchantGroupIdPipe} from '../api/pipes/merchant-group-id.pipe';
 import {safeErrorStack} from '../bank-sync-failure';
 import {ToolReadError} from '../mcp/errors';
@@ -30,7 +34,6 @@ const MERCHANT_ID = {type: 'param', data: 'id'} as const;
 @Injectable()
 export class McpReaderService {
 	private readonly logger = new Logger(McpReaderService.name);
-	private readonly validation = createValidationPipe();
 	private readonly transactionsQuery = new ZodValidationPipe(bankTransactionsQuerySchema);
 	private readonly totalsQuery = new ZodValidationPipe(bankTransactionTotalsQuerySchema);
 	private readonly merchantId = new MerchantGroupIdPipe();
@@ -46,8 +49,8 @@ export class McpReaderService {
 	) {}
 
 	forAccount(account: Account): ToolReader {
-		const query = <T>(value: unknown, metatype: new () => T): Promise<T> =>
-			this.validation.transform(value, {type: 'query', metatype});
+		const query = <T extends z.ZodType>(value: unknown, schema: T): z.output<T> =>
+			new ZodValidationPipe(schema).transform(value);
 		const read = async <T>(operation: () => Promise<T>): Promise<T> => {
 			try {
 				return (await settleTotalsCurrency(
@@ -65,20 +68,16 @@ export class McpReaderService {
 		return {
 			listAccounts: () => read(() => this.connections.findAll(account)),
 			listRecurring: (input) =>
-				read(async () => this.recurring.list(account, (await query(input, RecurringSeriesQueryDto)).asOf)),
+				read(async () => this.recurring.list(account, query(input, recurringSeriesQuerySchema).asOf)),
 			recurringSummary: (input) =>
-				read(async () => this.recurring.summary(account, (await query(input, RecurringSeriesQueryDto)).asOf)),
+				read(async () => this.recurring.summary(account, query(input, recurringSeriesQuerySchema).asOf)),
 			monthSummary: (input) =>
-				read(async () =>
-					this.summaries.getSummary(account, await query(input, BankTransactionSummaryQueryDto)),
-				),
+				read(async () => this.summaries.getSummary(account, query(input, bankTransactionSummaryQuerySchema))),
 			cashFlow: (input) =>
-				read(async () =>
-					this.summaries.getCashFlow(account, await query(input, BankTransactionCashFlowQueryDto)),
-				),
+				read(async () => this.summaries.getCashFlow(account, query(input, bankTransactionCashFlowQuerySchema))),
 			balanceTrend: (input) =>
 				read(async () =>
-					this.summaries.getBalanceTrend(account, await query(input, BankTransactionCashFlowQueryDto)),
+					this.summaries.getBalanceTrend(account, query(input, bankTransactionCashFlowQuerySchema)),
 				),
 			searchTransactions: ({filters, sort, page, pageSize}) =>
 				read(async () =>
@@ -96,20 +95,18 @@ export class McpReaderService {
 			getTransaction: (id) => read(() => this.transactions.findById(account.id, id)),
 			reviewCounts: () => read(() => this.summaries.getReviewCounts(account.id)),
 			spendingBreakdown: (input) =>
-				read(async () =>
-					this.history.getBreakdown(account, await query(input, BankTransactionBreakdownQueryDto)),
-				),
+				read(async () => this.history.getBreakdown(account, query(input, bankTransactionBreakdownQuerySchema))),
 			listMerchants: (input) =>
-				read(async () => this.merchants.list(account, await query(input, MerchantGroupsQueryDto))),
+				read(async () => this.merchants.list(account, query(input, merchantGroupsQuerySchema))),
 			merchantRanking: (input) =>
-				read(async () => this.merchants.getRanking(account, await query(input, MerchantRankingQueryDto))),
+				read(async () => this.merchants.getRanking(account, query(input, merchantRankingQuerySchema))),
 			getMerchant: (id) => read(() => this.merchants.get(account, this.merchantId.transform(id, MERCHANT_ID))),
 			merchantPeriods: (id, input) =>
 				read(async () =>
 					this.merchants.getPeriods(
 						account,
 						this.merchantId.transform(id, MERCHANT_ID),
-						await query(input, BankTransactionCashFlowQueryDto),
+						query(input, bankTransactionCashFlowQuerySchema),
 					),
 				),
 		};
