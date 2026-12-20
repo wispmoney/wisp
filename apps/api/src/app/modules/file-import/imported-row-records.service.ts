@@ -1,12 +1,15 @@
 import {Injectable, NotFoundException} from '@nestjs/common';
 import {type EntityManager, Raw} from 'typeorm';
 
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {rawQuery} from '@core/database/raw-query';
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BATCH_WRITE_CHUNK_SIZE, chunkArray} from '@modules/banking/banking.utils';
 import {restoreRows, whileTransactionExistsSql} from '@modules/banking/join-undo/restore-rows';
+import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
 import {
 	AccountImportCoverage,
@@ -18,9 +21,13 @@ import {
 	StatementClosingBalance,
 } from '@modules/banking/services/imported-row-records';
 
+import {BankImportDoubtfulRow} from './bank-import-doubtful-row.entity';
 import {BankImport} from './bank-import.entity';
 import {BANK_IMPORT_NOT_FOUND} from './bank-import.service';
+import {ownedImportSql} from './owned-import-sql';
 import type {NormalizedRow} from './parsers/parse-result';
+
+type ImportOfRow = Pick<BankImportDoubtfulRow, 'importId'>;
 
 @Injectable()
 export class ImportedRowRecordsService implements ImportedRowRecords {
@@ -36,13 +43,15 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		transactionIds: readonly string[],
 	): Promise<Set<string>> {
 		if (transactionIds.length === 0) return new Set();
-		const kept: Array<{id: string}> = await manager.query(
-			`SELECT DISTINCT answered."resolvedTransactionId" AS "id" FROM "bank_import_doubtful_rows" answered
-			INNER JOIN "bank_imports" bank_import ON bank_import."id" = answered."importId"
-			WHERE answered."resolvedTransactionId" = ANY($1::uuid[]) AND answered."resolution" = 'new'
-				AND bank_import."accountId" = $2`,
-			[transactionIds, ownerId],
-		);
+		const kept = await manager
+			.getRepository(BankImportDoubtfulRow)
+			.createQueryBuilder('answered')
+			.innerJoin('answered.bankImport', 'bank_import')
+			.select('DISTINCT answered.resolvedTransactionId', 'id')
+			.where('answered.resolvedTransactionId = ANY(:transactionIds::uuid[])', {transactionIds})
+			.andWhere("answered.resolution = 'new'")
+			.andWhere('bank_import.accountId = :ownerId', {ownerId})
+			.getRawMany<{id: string}>();
 		return new Set(kept.map(({id}) => id));
 	}
 
@@ -53,16 +62,18 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		transactionIds: readonly string[],
 	): Promise<void> {
 		if (transactionIds.length === 0) return;
-		const [removed]: [Array<{importId: string}>, number] = await manager.query(
-			`DELETE FROM "bank_import_doubtful_rows" doubtful
-			USING "bank_imports" bank_import
-			WHERE doubtful."importedTransactionId" = ANY($1::uuid[]) AND doubtful."bankAccountId" = $2
-				AND doubtful."resolution" IS NULL
-				AND bank_import."id" = doubtful."importId" AND bank_import."accountId" = $3
-			RETURNING doubtful."importId"`,
-			[transactionIds, bankAccountId, ownerId],
-		);
-		for (const {importId} of removed) await this.changeDoubtfulCount(manager, ownerId, importId, -1);
+		const removed = await manager
+			.createQueryBuilder()
+			.delete()
+			.from(BankImportDoubtfulRow)
+			.where('"importedTransactionId" = ANY(:transactionIds::uuid[])', {transactionIds})
+			.andWhere('"bankAccountId" = :bankAccountId', {bankAccountId})
+			.andWhere('"resolution" IS NULL')
+			.andWhere(ownedImportSql(':ownerId'), {ownerId})
+			.returning('"importId"')
+			.execute();
+		for (const {importId} of removed.raw as ImportOfRow[])
+			await this.changeDoubtfulCount(manager, ownerId, importId, -1);
 	}
 
 	async askAbout(
@@ -73,7 +84,8 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 	): Promise<number> {
 		let asked = 0;
 		for (const {imported, candidateIds} of questions) {
-			const [updated]: [unknown[], number] = await manager.query(
+			const {rows: updated} = await rawQuery(
+				manager,
 				`UPDATE "bank_import_doubtful_rows" doubtful
 				SET "candidateTransactionIds" = ARRAY(SELECT DISTINCT unnest(doubtful."candidateTransactionIds" || $2::uuid[])), "updatedAt" = now()
 				FROM "bank_imports" bank_import
@@ -83,7 +95,8 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				[imported.id, candidateIds, ownerId],
 			);
 			if (updated.length > 0) continue;
-			const inserted: unknown[] = await manager.query(
+			const {rows: inserted} = await rawQuery(
+				manager,
 				`INSERT INTO "bank_import_doubtful_rows"
 					("importId", "bankAccountId", "row", "candidateTransactionIds", "importedTransactionId")
 				SELECT bank_import."id", $2, $3::jsonb, $4::uuid[], $5
@@ -111,7 +124,8 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		importIds: readonly string[],
 	): Promise<Set<string>> {
 		if (importIds.length === 0) return new Set();
-		const locked: Array<{id: string}> = await manager.query(
+		const {rows: locked} = await rawQuery<{id: string}>(
+			manager,
 			`SELECT "id" FROM "bank_imports" WHERE "id" = ANY($1::uuid[]) AND "accountId" = $2 ORDER BY "id" FOR UPDATE`,
 			[importIds, ownerId],
 		);
@@ -126,7 +140,8 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 	): Promise<void> {
 		if (removed.length === 0) return;
 		for (const chunk of chunkArray(removed, BATCH_WRITE_CHUNK_SIZE)) {
-			await manager.query(
+			await rawQuery(
+				manager,
 				`INSERT INTO "bank_import_doubtful_rows"
 					("importId", "bankAccountId", "kind", "row", "candidateTransactionIds", "ownerEdits")
 				SELECT snapshot."importId", $1, 'removed_by_sync', snapshot."row", '{}', snapshot."ownerEdits"
@@ -148,21 +163,22 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		}
 
 		const ids = removed.map(({row}) => row.id);
-		const [closed]: [Array<{importId: string}>, number] = await manager.query(
-			`DELETE FROM "bank_import_doubtful_rows" doubtful
-			USING "bank_imports" bank_import
-			WHERE doubtful."importedTransactionId" = ANY($1::uuid[]) AND doubtful."resolution" IS NULL
-				AND bank_import."id" = doubtful."importId" AND bank_import."accountId" = $2
-			RETURNING doubtful."importId"`,
-			[ids, ownerId],
-		);
-		await manager.query(
-			`UPDATE "bank_import_doubtful_rows" doubtful SET "importedTransactionId" = NULL, "updatedAt" = now()
-			FROM "bank_imports" bank_import
-			WHERE doubtful."importedTransactionId" = ANY($1::uuid[])
-				AND bank_import."id" = doubtful."importId" AND bank_import."accountId" = $2`,
-			[ids, ownerId],
-		);
+		const closed = await manager
+			.createQueryBuilder()
+			.delete()
+			.from(BankImportDoubtfulRow)
+			.where('"importedTransactionId" = ANY(:ids::uuid[])', {ids})
+			.andWhere('"resolution" IS NULL')
+			.andWhere(ownedImportSql(':ownerId'), {ownerId})
+			.returning('"importId"')
+			.execute();
+		await manager
+			.createQueryBuilder()
+			.update(BankImportDoubtfulRow)
+			.set({importedTransactionId: null})
+			.where('"importedTransactionId" = ANY(:ids::uuid[])', {ids})
+			.andWhere(ownedImportSql(':ownerId'), {ownerId})
+			.execute();
 		const perImport = new Map<string, {removed: number; closed: number}>();
 		const tally = (importId: string, field: 'removed' | 'closed') => {
 			const counts = perImport.get(importId) ?? {removed: 0, closed: 0};
@@ -170,15 +186,19 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 			perImport.set(importId, counts);
 		};
 		for (const {row} of removed) tally(row.importId!, 'removed');
-		for (const {importId} of closed) tally(importId, 'closed');
+		for (const {importId} of closed.raw as ImportOfRow[]) tally(importId, 'closed');
 		for (const [importId, counts] of perImport) {
-			await manager.query(
-				`UPDATE "bank_imports"
-				SET "rowsRemovedBySync" = "rowsRemovedBySync" + $2, "rowsAdded" = "rowsAdded" - $2,
-					"rowsDoubtful" = "rowsDoubtful" - $3
-				WHERE "id" = $1 AND "accountId" = $4`,
-				[importId, counts.removed, counts.closed, ownerId],
-			);
+			await manager
+				.createQueryBuilder()
+				.update(BankImport)
+				.set({
+					rowsRemovedBySync: () => '"rowsRemovedBySync" + :removed',
+					rowsAdded: () => '"rowsAdded" - :removed',
+					rowsDoubtful: () => '"rowsDoubtful" - :closed',
+				})
+				.where('"id" = :importId AND "accountId" = :ownerId', {importId, ownerId})
+				.setParameters({removed: counts.removed, closed: counts.closed})
+				.execute();
 		}
 	}
 
@@ -187,13 +207,15 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
 	): Promise<StatementClosingBalance | null> {
-		const [statement]: StatementClosingBalance[] = await manager.query(
+		const {
+			rows: [statement],
+		} = await rawQuery<StatementClosingBalance>(
+			manager,
 			`SELECT closing->>'date' AS "date", closing->>'amount' AS "amount"
-			FROM "bank_accounts" bank_account
-			JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-			JOIN "bank_imports" bank_import ON bank_import."accountId" = connection."accountId"
+			FROM "bank_imports" bank_import
 			CROSS JOIN LATERAL jsonb_array_elements(bank_import."closingBalances") closing
-			WHERE bank_account."id" = $1 AND connection."accountId" = $2 AND closing->>'bankAccountId' = $1::text
+			WHERE bank_import."accountId" = $2 AND ${ownedBankAccountSql('$2', '$1::uuid')}
+				AND closing->>'bankAccountId' = $1::text
 			ORDER BY closing->>'date' DESC, bank_import."createdAt" DESC
 			LIMIT 1`,
 			[bankAccountId, ownerId],
@@ -204,7 +226,8 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 	// apps/api/docs/file-import.md, "Final days and writing": an import covers each account through its day in
 	// `accountLastDays`.
 	async findImportCoverage(manager: EntityManager, ownerId: Account['id']): Promise<AccountImportCoverage[]> {
-		return manager.query(
+		const {rows} = await rawQuery<AccountImportCoverage>(
+			manager,
 			`SELECT bank_account."id" AS "bankAccountId",
 				to_char(
 					MAX(CASE WHEN bank_import."accountLastDays" = '[]'::jsonb THEN bank_import."dateTo" ELSE last_day."date"::date END),
@@ -217,8 +240,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 			FROM "bank_imports" bank_import
 			CROSS JOIN LATERAL unnest(bank_import."bankAccountIds") written("id")
 			JOIN "bank_accounts" bank_account ON bank_account."id" = written."id"
-			JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-				AND connection."accountId" = $1
+				AND ${ownedBankAccountSql('$1', 'bank_account."id"')}
 			LEFT JOIN LATERAL jsonb_array_elements(bank_import."statementGaps") gap
 				ON gap->>'bankAccountId' = written."id"::text
 			LEFT JOIN LATERAL (
@@ -229,6 +251,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 			GROUP BY bank_account."id"`,
 			[ownerId],
 		);
+		return rows;
 	}
 
 	async findAccountsWithClosingBalances(
@@ -236,7 +259,8 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		ownerId: Account['id'],
 		connectionId: BankConnection['id'],
 	): Promise<BankAccount['id'][]> {
-		const rows: Array<{bankAccountId: string}> = await manager.query(
+		const {rows} = await rawQuery<{bankAccountId: string}>(
+			manager,
 			`SELECT DISTINCT closing->>'bankAccountId' AS "bankAccountId"
 			FROM "bank_imports" bank_import
 			CROSS JOIN LATERAL jsonb_array_elements(bank_import."closingBalances") closing
@@ -247,11 +271,8 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 	}
 
 	async refuseUnownedImport(manager: EntityManager, ownerId: Account['id'], importId: string): Promise<void> {
-		const owned: Array<{id: string}> = await manager.query(
-			`SELECT "id" FROM "bank_imports" WHERE "id" = $1 AND "accountId" = $2`,
-			[importId, ownerId],
-		);
-		if (owned.length === 0) throw new NotFoundException(BANK_IMPORT_NOT_FOUND);
+		const owned = await manager.getRepository(BankImport).existsBy({id: importId, accountId: ownerId});
+		if (!owned) throw new NotFoundException(BANK_IMPORT_NOT_FOUND);
 	}
 
 	async forgetAccount(
@@ -259,7 +280,8 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
 	): Promise<void> {
-		await manager.query(
+		await rawQuery(
+			manager,
 			`DELETE FROM "bank_imports" bank_import
 			WHERE bank_import."accountId" = $2 AND $1 = ANY(bank_import."bankAccountIds")
 				AND NOT EXISTS (
@@ -269,7 +291,8 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				)`,
 			[bankAccountId, ownerId],
 		);
-		await manager.query(
+		await rawQuery(
+			manager,
 			`UPDATE "bank_imports" bank_import SET
 				"rowsDoubtful" = GREATEST(0, bank_import."rowsDoubtful" - open."doubtful"),
 				"rowsNotInBank" = GREATEST(0, bank_import."rowsNotInBank" - open."notInBank"),
@@ -286,7 +309,8 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 			WHERE bank_import."id" = open."importId" AND bank_import."accountId" = $2`,
 			[bankAccountId, ownerId],
 		);
-		await manager.query(
+		await rawQuery(
+			manager,
 			`UPDATE "bank_imports" bank_import SET
 				"bankAccountIds" = array_remove(bank_import."bankAccountIds", $1::uuid),
 				"createdBankAccountIds" = array_remove(bank_import."createdBankAccountIds", $1::uuid),
@@ -309,10 +333,9 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		from: BankConnection['id'],
 		to: BankConnection['id'],
 	): Promise<void> {
-		await manager.query(
-			`UPDATE "bank_imports" SET "bankConnectionId" = $1 WHERE "bankConnectionId" = $2 AND "accountId" = $3`,
-			[to, from, ownerId],
-		);
+		await manager
+			.getRepository(BankImport)
+			.update({bankConnectionId: from, accountId: ownerId}, {bankConnectionId: to});
 	}
 
 	async findImportsOfAccount(
@@ -320,18 +343,20 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		ownerId: Account['id'],
 		bankAccountId: BankAccount['id'],
 	): Promise<string[]> {
-		const rows: Array<{id: string}> = await manager.query(
-			`SELECT bank_import."id" FROM "bank_imports" bank_import
-			WHERE bank_import."accountId" = $2 AND (
-				$1 = ANY(bank_import."bankAccountIds")
-				OR EXISTS (
+		const rows = await manager
+			.getRepository(BankImport)
+			.createQueryBuilder('bank_import')
+			.select('bank_import.id', 'id')
+			.where('bank_import.accountId = :ownerId', {ownerId})
+			.andWhere(
+				`(:bankAccountId = ANY(bank_import."bankAccountIds") OR EXISTS (
 					SELECT 1 FROM "bank_transactions" row
-					WHERE row."importId" = bank_import."id" AND row."bankAccountId" = $1
-				)
+					WHERE row."importId" = bank_import."id" AND row."bankAccountId" = :bankAccountId
+				))`,
+				{bankAccountId},
 			)
-			ORDER BY bank_import."id"`,
-			[bankAccountId, ownerId],
-		);
+			.orderBy('bank_import.id')
+			.getRawMany<{id: string}>();
 		return rows.map(({id}) => id);
 	}
 
@@ -341,12 +366,13 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		from: BankAccount['id'],
 		to: {bankAccountId: BankAccount['id']; connectionId: BankConnection['id']},
 	): Promise<void> {
-		await manager.query(
-			`UPDATE "bank_import_doubtful_rows" doubtful SET "bankAccountId" = $2
-			FROM "bank_imports" bank_import
-			WHERE doubtful."bankAccountId" = $1 AND bank_import."id" = doubtful."importId" AND bank_import."accountId" = $3`,
-			[from, to.bankAccountId, ownerId],
-		);
+		await manager
+			.createQueryBuilder()
+			.update(BankImportDoubtfulRow)
+			.set({...KEEP_UPDATED_AT, bankAccountId: to.bankAccountId})
+			.where('"bankAccountId" = :from', {from})
+			.andWhere(ownedImportSql(':ownerId'), {ownerId})
+			.execute();
 		const records = await manager.getRepository(BankImport).find({
 			where: {accountId: ownerId, bankAccountIds: Raw((column) => `:from = ANY(${column})`, {from})},
 			relations: {bankConnection: true},
@@ -393,7 +419,10 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				(await Promise.all(bankAccountIds.map((id) => this.findImportsOfAccount(manager, ownerId, id)))).flat(),
 			),
 		].sort();
-		const [{imports, rows}] = await manager.query<Array<{imports: unknown[]; rows: unknown[]}>>(
+		const {
+			rows: [{imports, rows}],
+		} = await rawQuery<{imports: unknown[]; rows: unknown[]}>(
+			manager,
 			`SELECT COALESCE((
 				SELECT jsonb_agg(to_jsonb(bank_import) ORDER BY bank_import."id") FROM "bank_imports" bank_import
 				WHERE bank_import."id" = ANY($1::uuid[]) AND bank_import."accountId" = $3
@@ -412,7 +441,10 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		ownerId: Account['id'],
 		{bankAccountIds, importIds}: AccountRecordsCopy,
 	): Promise<string> {
-		const [{fingerprint}] = await manager.query<Array<{fingerprint: string}>>(
+		const {
+			rows: [{fingerprint}],
+		} = await rawQuery<{fingerprint: string}>(
+			manager,
 			`SELECT md5(COALESCE((
 				SELECT string_agg(to_jsonb(bank_import)::text, '|' ORDER BY bank_import."id") FROM "bank_imports" bank_import
 				WHERE bank_import."id" = ANY($1::uuid[]) AND bank_import."accountId" = $3
@@ -443,12 +475,13 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 			onConflict: 'replace',
 			params: [JSON.stringify(imports), fileConnection.from, fileConnection.to, ownerId],
 		});
-		await manager.query(
-			`DELETE FROM "bank_import_doubtful_rows" kept USING "bank_imports" bank_import
-			WHERE kept."bankAccountId" = ANY($1::uuid[]) AND bank_import."id" = kept."importId"
-				AND bank_import."accountId" = $2`,
-			[bankAccountIds, ownerId],
-		);
+		await manager
+			.createQueryBuilder()
+			.delete()
+			.from(BankImportDoubtfulRow)
+			.where('"bankAccountId" = ANY(:bankAccountIds::uuid[])', {bankAccountIds})
+			.andWhere(ownedImportSql(':ownerId'), {ownerId})
+			.execute();
 		await restoreRows(manager, {
 			table: 'bank_import_doubtful_rows',
 			rowsAsEarlier: `jsonb_populate_recordset(NULL::"bank_import_doubtful_rows", $1::jsonb) earlier`,
@@ -462,7 +495,8 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 	}
 
 	async replaceSavedTag(manager: EntityManager, ownerId: Account['id'], from: string, into: string): Promise<void> {
-		await manager.query(
+		await rawQuery(
+			manager,
 			`UPDATE "bank_import_doubtful_rows" saved
 			SET "ownerEdits" = jsonb_set(saved."ownerEdits", '{tagIds}', (
 				SELECT jsonb_agg(DISTINCT CASE WHEN tag_id = $2 THEN $3 ELSE tag_id END)
@@ -481,10 +515,13 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		importId: string,
 		change: 1 | -1,
 	): Promise<void> {
-		await manager.query(
-			`UPDATE "bank_imports" SET "rowsDoubtful" = "rowsDoubtful" + $2 WHERE "id" = $1 AND "accountId" = $3`,
-			[importId, change, ownerId],
-		);
+		await manager
+			.createQueryBuilder()
+			.update(BankImport)
+			.set({rowsDoubtful: () => '"rowsDoubtful" + :change'})
+			.where('"id" = :importId AND "accountId" = :ownerId', {importId, ownerId})
+			.setParameter('change', change)
+			.execute();
 	}
 }
 
@@ -516,13 +553,18 @@ async function findImportsWithOtherFileAccounts(
 	except: BankAccount['id'],
 ): Promise<Set<string>> {
 	if (importIds.length === 0) return new Set();
-	const rows: Array<{id: string}> = await manager.query(
-		`SELECT bank_import."id" FROM "bank_imports" bank_import
-		WHERE bank_import."id" = ANY($1::uuid[]) AND bank_import."accountId" = $2
-			AND EXISTS (
+	const rows = await manager
+		.getRepository(BankImport)
+		.createQueryBuilder('bank_import')
+		.select('bank_import.id', 'id')
+		.where('bank_import.id = ANY(:importIds::uuid[])', {importIds})
+		.andWhere('bank_import.accountId = :ownerId', {ownerId})
+		.andWhere(
+			`EXISTS (
 				SELECT 1 FROM "bank_accounts" bank_account
 				JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-				WHERE connection."accountId" = $2 AND connection."provider" = $4 AND bank_account."id" <> $3
+				WHERE ${ownedBankAccountSql(':ownerId', 'bank_account."id"')}
+					AND connection."provider" = :provider AND bank_account."id" <> :except
 					AND (
 						bank_account."id" = ANY(bank_import."bankAccountIds")
 						OR EXISTS (
@@ -531,7 +573,8 @@ async function findImportsWithOtherFileAccounts(
 						)
 					)
 			)`,
-		[importIds, ownerId, except, BANK_CONNECTION_PROVIDERS.FILE],
-	);
+			{provider: BANK_CONNECTION_PROVIDERS.FILE, except},
+		)
+		.getRawMany<{id: string}>();
 	return new Set(rows.map(({id}) => id));
 }
