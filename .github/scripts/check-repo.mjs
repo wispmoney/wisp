@@ -35,6 +35,8 @@ const WORKFLOW = /^\.github\/workflows\/[^/]+\.ya?ml$/;
 const USES = /^\s*(-\s+)?["']?uses["']?\s*:\s*(\S+)/;
 const PINNED = /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/;
 
+const majorOf = (range) => range?.match(/^\D*(\d+)\./)?.[1];
+
 // Jest: ignore patterns are regexes over the absolute path.
 function jestMatcher({file, key}, read) {
   const parsed = JSON.parse(read(file));
@@ -77,13 +79,13 @@ export function checkRepo({tracked, read}) {
       message: 'the contracts package depends only on zod, as a peer: each app supplies its own copy',
     });
   }
-  const zod = contracts.peerDependencies?.zod;
+  const zodMajor = majorOf(contracts.peerDependencies?.zod);
   for (const file of APP_PACKAGES) {
-    if (JSON.parse(read(file)).dependencies?.zod !== zod) {
+    if (majorOf(JSON.parse(read(file)).dependencies?.zod) !== zodMajor) {
       problems.push({
         file,
         line: 0,
-        message: `zod is ${zod} in the contracts package, the API and the web app, so a schema and the code that runs it share one zod`,
+        message: `zod ${zodMajor} is the contracts package's peer, so the API and the web app use zod ${zodMajor} too`,
       });
     }
   }

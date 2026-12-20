@@ -50,7 +50,6 @@ updates:
       tanstack-router:
         patterns:
           - '@tanstack/*router*'
-          - '@tanstack/zod-adapter'
       # Radix: packages share internals (layers, focus scope), so mixed versions load two copies.
       radix:
         patterns:
@@ -74,9 +73,6 @@ updates:
       # TanStack Table: v9 rewrites the table API.
       - dependency-name: '@tanstack/react-table'
         versions: ['9.x.x']
-      # @tanstack/zod-adapter: supports Zod 3 only.
-      - dependency-name: zod
-        versions: ['4.x.x']
       # Playwright: 1.66's WebKit freezes on a long list of rows.
       - dependency-name: '@playwright/test'
         versions: ['1.66.x']

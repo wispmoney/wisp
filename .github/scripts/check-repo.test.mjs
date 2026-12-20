@@ -120,9 +120,9 @@ test('reports a contracts dependency other than zod as a peer', () => {
   }
 });
 
-test('reports a zod version that differs between contracts and either app', () => {
+test('reports a zod major version that differs between contracts and either app', () => {
   const problem = (file) =>
-    `${file}:0: zod is ^4.6.7 in the contracts package, the API and the web app, so a schema and the code that runs it share one zod`;
+    `${file}:0: zod 4 is the contracts package's peer, so the API and the web app use zod 4 too`;
   assert.deepEqual(
     run({'apps/web/package.json': JSON.stringify({dependencies: {zod: '^3.25.76'}})}),
     [problem('apps/web/package.json')],
@@ -130,12 +130,13 @@ test('reports a zod version that differs between contracts and either app', () =
   assert.deepEqual(
     run({
       'apps/api/package.json': JSON.stringify({
-        dependencies: {zod: '^4.7.0'},
+        dependencies: {zod: '^5.0.0'},
         jest: {rootDir: '.', testMatch: ['<rootDir>/src/**/*.spec.ts']},
       }),
     }),
     [problem('apps/api/package.json')],
   );
+  assert.deepEqual(run({'apps/web/package.json': JSON.stringify({dependencies: {zod: '^4.7.1'}})}), []);
 });
 
 test('accepts actions pinned to a commit SHA and local actions', () => {
