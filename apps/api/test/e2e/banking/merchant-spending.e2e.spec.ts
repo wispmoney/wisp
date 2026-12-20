@@ -455,13 +455,13 @@ describe('Merchant spending', () => {
 		const depot = {...at('example depot'), category: 'SHOPPING'} as const;
 
 		async function ownerWith(rows: ReturnType<typeof bookedRow>[], fetchedThrough = AS_OF) {
-			const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+			const {agent, bankAccount, connection} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 			await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: fetchedThrough});
 			await fixtures.createTransactions(bankAccount, rows);
 			const get = async <T>(path: string, query: Record<string, string>) =>
 				(await agent.get(path).query(query).expect(200)).body as T;
 			const rank = (query: Record<string, string>) => get<ScopedMerchantRanking>('/merchants/ranking', query);
-			return {agent, get, rank};
+			return {agent, connection, get, rank};
 		}
 
 		const HISTORY = [
@@ -476,8 +476,8 @@ describe('Merchant spending', () => {
 			bookedRow('2026-09-19', '-600.00', depot),
 		];
 
-		it('compares a running month’s merchants as its total, and names the category most of their spending went to', async () => {
-			const {get, rank} = await ownerWith([
+		it('compares a running month’s merchants as its total from shown accounts, and names the category most of their spending went to', async () => {
+			const {connection, get, rank} = await ownerWith([
 				...HISTORY,
 				bookedRow('2026-10-02', '-20.00', market),
 				bookedRow('2026-10-03', '-32.00', {...market, category: 'GIFTS_AND_DONATIONS'}),
@@ -486,6 +486,14 @@ describe('Merchant spending', () => {
 				bookedRow('2026-10-06', '-12.00', {...at('example cafe'), category: 'EATING_OUT'}),
 				bookedRow('2026-10-07', '-3.00', {...at('example cafe'), category: null}),
 				bookedRow('2026-10-19', '-1000.00', {...at('example cafe'), category: 'EATING_OUT'}),
+			]);
+			const hidden = await fixtures.createBankAccount(connection, {
+				isHidden: true,
+				transactionsFetchedThrough: AS_OF,
+			});
+			await fixtures.createTransactions(hidden, [
+				bookedRow('2026-10-08', '-99.00', market),
+				bookedRow('2026-10-09', '-1.00', depot),
 			]);
 
 			expect(await rank(OCTOBER)).toEqual({

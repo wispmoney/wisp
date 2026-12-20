@@ -45,7 +45,7 @@ import {
 	windowsFrom,
 } from '../summary/bank-transaction-summary';
 import {CALENDAR_MONTHS, periodGrid} from '../summary/calendar';
-import {type Report, compareReportPeriod, countWindow} from '../summary/report-scope';
+import {type Report, type ScopedReport, compareReportPeriod, countWindow} from '../summary/report-scope';
 import {type ComparedPeriod, addUpSpending, compareSpending} from '../summary/spending-comparison';
 import {
 	SQL_BASE_AMOUNT_CENTS,
@@ -251,20 +251,16 @@ export class MerchantSpendingService {
 	private async rank(
 		owner: ReportingOwner,
 		compared: ComparedPeriod,
-		limit = MERCHANT_RANKING_DEFAULT_LIMIT,
-		bankAccountIds?: Report['bankAccountIds'],
+		limit: number | undefined,
+		bankAccountIds: ScopedReport['bankAccountIds'],
 	) {
 		const {id: accountId} = owner;
 		const {interval, start, end, through, periods} = compared;
 		const rows = through ? await this.findSpending(accountId, compared.from, through, bankAccountIds) : [];
 		const {current, earlier} = addUpSpending(compared, rows);
-		const unspent =
-			bankAccountIds === undefined
-				? []
-				: [...earlier].filter(
-						([groupId, byPeriod]) =>
-							!current.get(groupId) && [...byPeriod.values()].some((cents) => cents > 0n),
-					);
+		const unspent = [...earlier].filter(
+			([groupId, byPeriod]) => !current.get(groupId) && [...byPeriod.values()].some((cents) => cents > 0n),
+		);
 
 		const ranked = [...current.entries()]
 			.filter(([, cents]) => cents > 0n)
@@ -272,7 +268,7 @@ export class MerchantSpendingService {
 				if (left !== right) return left > right ? -1 : 1;
 				return leftId < rightId ? -1 : 1;
 			});
-		const shown = ranked.slice(0, limit);
+		const shown = ranked.slice(0, limit ?? MERCHANT_RANKING_DEFAULT_LIMIT);
 		const shownIds = shown.map(([groupId]) => groupId);
 		const [groups, counts] = await Promise.all([
 			this.findGroups(accountId, [...shownIds, ...unspent.map(([groupId]) => groupId)], {bankAccountIds}).then(
