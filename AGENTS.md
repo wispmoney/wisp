@@ -28,6 +28,16 @@ This repository and everything attached to it (commits, PRs, comments, CI logs, 
 
 Comment only (1) behaviour forced by something outside Wisp, opening with its name from `.github/scripts/comment-names.json`: `// Safari: resets the scroll of a hidden element.`; (2) doc comments on exported `packages/contracts` shapes; (3) a link to a doc heading for a rule the code can't express, followed by that rule in one line: `// apps/api/docs/file-import.md, "Thresholds": <the rule>`. Say an invariant of Wisp's own code (lock order, why a step runs first, a money rule) with a name, type, helper or test; where none can, write it in the area's doc (`apps/api/docs/banking-invariants.md` for banking) and link that heading. Never describe what the code does or its history. When unsure, leave it out. `node .github/scripts/check-comments.mjs` checks these forms.
 
+## Lint rules
+
+A custom lint rule guards a rule that one file owns, after code broke it. Before adding one:
+
+- Prefer a type or a helper that makes the mistake impossible; lint is for what neither can stop.
+- The rule never flags correct code. List each exception once, in the rule's config, with its reason.
+- The message names the helper to use and the doc heading that holds the rule.
+- Catch the forms the code uses, not every form that could be written.
+- Rule tests show one real violation failing and each exception passing.
+
 ## Docs
 
 - Living docs (`README.md`, `AGENTS.md`, `docs/`, `ops/README.md`, each app's docs) state current durable facts: no dates, decision history or rename narration. Format Markdown from the repo root with `apps/web/node_modules/.bin/prettier --write --no-config --embedded-language-formatting=off <files>`; `Docs check` checks it.
