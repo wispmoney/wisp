@@ -11,7 +11,12 @@ import {Repository} from 'typeorm';
 import {Account} from '@modules/account/account.entity';
 
 import {getApp, webOrigin} from '../../setup/e2e.setup';
-import {clearSignUpCounts, createAccountCredentials, createVerifiedAccount} from '../../utils/auth-utils';
+import {
+	clearSignUpCounts,
+	createAccountCredentials,
+	createVerifiedAccount,
+	expectInvalidField,
+} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {signedInOperator} from '../../utils/operator-utils';
 
@@ -92,13 +97,13 @@ describe('Operator controls', () => {
 		for (const change of changes) expect(Date.parse(change.at)).toBeGreaterThanOrEqual(before - 1000);
 	});
 
-	it('refuses a banner over 500 characters and a daily limit that is not a whole number from 0, changing nothing', async () => {
-		await operator
-			.patch('/operator/settings')
-			.send({supportBanner: 'x'.repeat(501)})
-			.expect(400);
-		await operator.patch('/operator/settings').send({signUpDailyLimit: -1}).expect(400);
-		await operator.patch('/operator/settings').send({signUpDailyLimit: 2.5}).expect(400);
+	it.each([
+		['a banner over 500 characters', {supportBanner: 'x'.repeat(501)}, 'supportBanner'],
+		['a negative daily limit', {signUpDailyLimit: -1}, 'signUpDailyLimit'],
+		['a daily limit that is not whole', {signUpDailyLimit: 2.5}, 'signUpDailyLimit'],
+		['a daily limit of null', {signUpDailyLimit: null}, 'signUpDailyLimit'],
+	])('refuses %s, changing nothing', async (_, body, field) => {
+		expectInvalidField(await operator.patch('/operator/settings').send(body).expect(400), field);
 		await operator.get('/operator/settings').expect(200, {supportBanner: '', signUpDailyLimit: 100});
 	});
 
