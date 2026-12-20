@@ -1,21 +1,19 @@
 import {categoryResetSql, modelCategorizableSql, ruleCategorySql} from '../categorization/category-fields';
 import {
+	OWNER_ACCOUNTS_SQL,
 	OwnTransferRecomputeResult,
 	OwnTransferRecomputeScope,
 	OwnTransferSqlExecutor,
 	recomputeOwnTransfers,
+	returnedIds,
 } from './own-transfer-recompute';
 
-export const OWN_TRANSFER_CATEGORY_PROVIDER = 'own-transfer';
-export const OWN_TRANSFER_CATEGORY_RULE_VERSION = 'own-transfer-category-v1';
+const OWN_TRANSFER_CATEGORY_PROVIDER = 'own-transfer';
+const OWN_TRANSFER_CATEGORY_RULE_VERSION = 'own-transfer-category-v1';
 
 const TRANSFER_CATEGORY_SQL = `CASE upper("creditDebitIndicator") WHEN 'CRDT' THEN 'TRANSFER_IN' ELSE 'TRANSFER_OUT' END`;
 
-const OWNER_ACCOUNTS_SQL = `SELECT account."id" FROM "bank_accounts" account
-	JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
-	WHERE connection."accountId" = $1`;
-
-export async function applyOwnTransferCategories(
+async function applyOwnTransferCategories(
 	executor: OwnTransferSqlExecutor,
 	ownerId: string,
 	transactionIds?: readonly string[],
@@ -41,7 +39,7 @@ export async function applyOwnTransferCategories(
 		[ownerId, OWN_TRANSFER_CATEGORY_PROVIDER, OWN_TRANSFER_CATEGORY_RULE_VERSION, ids],
 	);
 
-	const requeued = (await executor.query(
+	const requeued = await executor.query(
 		`UPDATE "bank_transactions"
 		SET ${categoryResetSql('PENDING')}
 		WHERE "bankAccountId" IN (${OWNER_ACCOUNTS_SQL})
@@ -50,9 +48,8 @@ export async function applyOwnTransferCategories(
 			AND ${modelCategorizableSql()}
 		RETURNING "id"`,
 		[ownerId, OWN_TRANSFER_CATEGORY_PROVIDER, ids],
-	)) as [Array<{id: string}>, number] | Array<{id: string}>;
-	const rows = Array.isArray(requeued[0]) ? (requeued[0] as Array<{id: string}>) : (requeued as Array<{id: string}>);
-	return rows.map(({id}) => id);
+	);
+	return returnedIds(requeued);
 }
 
 export async function recomputeOwnTransfersAndCategories(

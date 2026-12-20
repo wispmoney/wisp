@@ -9,7 +9,12 @@ import type {Account} from '@modules/account/account.entity';
 import {JOIN_UNDO_NOT_FOUND} from '../api/constants/banking-messages.constants';
 import type {BankAccount} from '../bank-account.entity';
 import {safeErrorName} from '../banking.utils';
-import {REFERENCE_KEPT_MS, UNDO_WINDOW_MS, lockOwnerCorrections} from '../corrections/correction-records';
+import {
+	REFERENCE_KEPT_MS,
+	UNDO_WINDOW_MS,
+	lockOwnerCorrections,
+	undoWindowEnded,
+} from '../corrections/correction-records';
 import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
 import {changedSeriesHides, copySeriesHides, restoreSeriesHides} from '../recurring/recurring-series-hides';
 import {AccountHistoryWrite, AccountHistoryWriterService} from '../services/account-history-writer.service';
@@ -147,7 +152,8 @@ export class BankAccountJoinUndoService {
 					throw new JoinUndoRefusedException('undo_changed');
 				const before = undo.before!;
 				const {importIds} = before.importRecords;
-				const locked = await this.importedRowRecords.records.lockImports(manager, ownerId, importIds);
+				const records = this.importedRowRecords.records;
+				const locked = await records.lockImports(manager, ownerId, importIds);
 				await manager.query(
 					`SELECT transaction."id" FROM "bank_transactions" transaction
 					WHERE transaction."bankAccountId" = $1 AND ${ownedBankAccountSql('$2', 'transaction."bankAccountId"')}
@@ -158,7 +164,7 @@ export class BankAccountJoinUndoService {
 					locked.size !== importIds.length ||
 					(await joinedAccountFingerprint(
 						manager,
-						this.importedRowRecords.records,
+						records,
 						ownerId,
 						undo.syncedBankAccountId,
 						before.importRecords,
@@ -166,7 +172,7 @@ export class BankAccountJoinUndoService {
 				)
 					throw new JoinUndoRefusedException('undo_changed');
 
-				await restore(manager, this.importedRowRecords.records, ownerId, undo, fileConnection.id);
+				await restore(manager, records, ownerId, undo.id, before, fileConnection.id);
 				await manager.query(
 					`INSERT INTO "bank_account_kept_apart" ("accountId", "importedBankAccountId", "syncedBankAccountId")
 					VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
@@ -246,8 +252,7 @@ export class BankAccountJoinUndoService {
 
 	private undoneOrRefuseExpired({undoneAt, before, createdAt}: BankAccountJoinUndo): boolean {
 		if (undoneAt) return true;
-		if (!before || createdAt.getTime() + UNDO_WINDOW_MS <= this.clock.now().getTime())
-			throw new JoinUndoRefusedException('undo_expired');
+		if (!before || undoWindowEnded(createdAt, this.clock.now())) throw new JoinUndoRefusedException('undo_expired');
 		return false;
 	}
 
@@ -306,10 +311,10 @@ async function restore(
 	manager: EntityManager,
 	records: ImportedRowRecords,
 	ownerId: Account['id'],
-	{id: undoId, before}: BankAccountJoinUndo,
+	undoId: BankAccountJoinUndo['id'],
+	{account, importRecords, keptApart, seriesHides, correctionRows}: JoinedRowsBefore,
 	fileConnectionId: string,
 ): Promise<void> {
-	const {account, importRecords, keptApart, seriesHides, correctionRows} = before as JoinedRowsBefore;
 	await restoreRows(manager, {
 		table: 'bank_accounts',
 		rowsAsEarlier: `jsonb_populate_record(NULL::"bank_accounts", $1::jsonb) earlier`,

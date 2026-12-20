@@ -7,7 +7,7 @@ import {
 } from '../bank-transaction-financial-event';
 import {BATCH_WRITE_CHUNK_SIZE, buildPostgresValuesList, chunkArray, sortInLockOrder} from '../banking.utils';
 import {categoryResetSql} from '../categorization/category-fields';
-import {type OwnTransferSqlExecutor} from '../own-transfer/own-transfer-recompute';
+import {OWNER_ACCOUNTS_SQL, type OwnTransferSqlExecutor, returnedIds} from '../own-transfer/own-transfer-recompute';
 import {
 	CurrencyExchangeCandidate,
 	CurrencyExchangeLeg,
@@ -43,10 +43,6 @@ export type CurrencyExchangeRecomputeResult = {
 };
 
 const CURRENCY_EXCHANGE = BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE;
-
-const OWNER_ACCOUNTS_SQL = `SELECT account."id" FROM "bank_accounts" account
-	JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
-	WHERE connection."accountId" = $1`;
 
 export async function recomputeCurrencyExchanges(
 	executor: OwnTransferSqlExecutor,
@@ -161,16 +157,15 @@ export async function recomputeCurrencyExchanges(
 	}
 	const requeuedIds: string[] = [];
 	for (const ids of chunkArray(leftExchange, BATCH_WRITE_CHUNK_SIZE)) {
-		const result = (await executor.query(
+		const updated = await executor.query(
 			`UPDATE "bank_transactions" SET ${categoryResetSql('PENDING')}
 			WHERE "id" = ANY($2::uuid[]) AND "bankAccountId" IN (${OWNER_ACCOUNTS_SQL})
 				AND "financialEventType" IS NULL AND "categoryStatus" = 'NOT_APPLICABLE'
 				AND "categorySource" IS DISTINCT FROM 'MANUAL'
 			RETURNING "id"`,
 			[ownerId, ids],
-		)) as [Array<{id: string}>, number] | Array<{id: string}>;
-		const updated = Array.isArray(result[0]) ? (result[0] as Array<{id: string}>) : (result as Array<{id: string}>);
-		requeuedIds.push(...updated.map(({id}) => id));
+		);
+		requeuedIds.push(...returnedIds(updated));
 	}
 
 	const changedIds = new Set([...classificationChanges, ...counterpartChanges].map(({id}) => id));
