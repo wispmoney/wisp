@@ -28,7 +28,6 @@ import {
 	BANKING_REFRESH_CONTEXT_UNAVAILABLE,
 	BANKING_SELECTED_BANK_UNAVAILABLE,
 } from '../api/constants/banking-messages.constants';
-import {BankAccountBalance} from '../bank-account-balance.entity';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {
@@ -41,14 +40,7 @@ import {
 } from '../bank-sync-failure';
 import {BankSyncRun} from '../bank-sync-run.entity';
 import {BankTransaction} from '../bank-transaction.entity';
-import {
-	addDays,
-	normalizeBankCode,
-	safeErrorName,
-	selectPreferredBalance,
-	toDateOnly,
-	truncate,
-} from '../banking.utils';
+import {addDays, safeErrorName} from '../banking.utils';
 import {
 	EnableBankingBalance,
 	EnableBankingPsuContext,
@@ -601,7 +593,6 @@ export class BankingSyncService {
 			const {manager} = write;
 			const connectionRepository = manager.getRepository(BankConnection);
 			const runRepository = manager.getRepository(BankSyncRun);
-			const balanceRepository = manager.getRepository(BankAccountBalance);
 			const bankAccountRepository = manager.getRepository(BankAccount);
 			const ownershipCriteria = {
 				id: connection.id,
@@ -626,14 +617,6 @@ export class BankingSyncService {
 			}
 
 			for (const accountResult of fetchResult.accounts) {
-				if (accountResult.balancesSucceeded && accountResult.balances.length > 0) {
-					await balanceRepository.insert(
-						accountResult.balances.map((balance) =>
-							this.toBalanceValues(accountResult.bankAccount, run, balance, observedAt),
-						),
-					);
-				}
-
 				const recorded = await this.accountHistoryWriter.recordBankFetch(write, {
 					bankAccount: accountResult.bankAccount,
 					connection,
@@ -647,18 +630,13 @@ export class BankingSyncService {
 				persistedTransactionIds.push(...recorded.change.writtenIds);
 				formerCounterpartIds.push(...recorded.change.formerCounterpartIds);
 
-				if (accountResult.balancesSucceeded && accountResult.balances.length > 0) {
-					const preferredBalance = selectPreferredBalance(accountResult.balances);
-					if (preferredBalance) {
-						await bankAccountRepository.update(
-							{id: accountResult.bankAccount.id},
-							{
-								currentBalanceAmount: preferredBalance.amount,
-								currentBalanceType: truncate(preferredBalance.balanceType, 32),
-								balanceUpdatedAt: this.toDateTime(preferredBalance.lastChangeDateTime) ?? observedAt,
-							},
-						);
-					}
+				if (accountResult.balancesSucceeded) {
+					await this.accountHistoryWriter.recordBalances(write, {
+						bankAccount: accountResult.bankAccount,
+						runId: run.id,
+						balances: accountResult.balances,
+						observedAt,
+					});
 				}
 			}
 
@@ -789,26 +767,6 @@ export class BankingSyncService {
 		);
 	}
 
-	private toBalanceValues(
-		bankAccount: BankAccount,
-		run: BankSyncRun,
-		balance: EnableBankingBalance,
-		observedAt: Date,
-	) {
-		return {
-			bankAccountId: bankAccount.id,
-			bankSyncRunId: run.id,
-			name: truncate(balance.name, 255),
-			balanceType: truncate(balance.balanceType, 32) ?? 'UNKNOWN',
-			amount: balance.amount,
-			currency: normalizeBankCode(balance.currency),
-			lastChangeDateTime: this.toDateTime(balance.lastChangeDateTime),
-			referenceDate: toDateOnly(balance.referenceDate),
-			lastCommittedTransaction: truncate(balance.lastCommittedTransaction, 255),
-			observedAt,
-		};
-	}
-
 	private toSyncRunResponse(
 		run: BankSyncRun,
 		transactionsAdded: number,
@@ -829,11 +787,5 @@ export class BankingSyncService {
 			rateLimitSource: rateLimit?.source ?? null,
 			retryAfterSeconds: rateLimit?.retryAfterSeconds ?? null,
 		};
-	}
-
-	private toDateTime(value: string | undefined): Date | null {
-		if (!value) return null;
-		const date = new Date(value);
-		return Number.isNaN(date.getTime()) ? null : date;
 	}
 }

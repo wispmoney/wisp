@@ -51,38 +51,55 @@ export class BankTransactionAmountConversionService {
 			if (!baseCurrency) continue;
 			await this.ensureHistoricalRates(owner.currencies, baseCurrency, latestExpectedDate);
 
-			const count = await this.dataSource.transaction(async (manager) => {
-				await lockReportingCurrencyForAmountWrites(manager, accountId);
-				const [current] = await manager.query<Array<Pick<Account, 'baseCurrency' | 'baseCurrencyRevision'>>>(
-					`SELECT "baseCurrency", "baseCurrencyRevision" FROM "accounts" WHERE "id" = $1`,
-					[accountId],
-				);
-				if (
-					current?.baseCurrency !== baseCurrency ||
-					current.baseCurrencyRevision !== owner.baseCurrencyRevision
-				)
-					return null;
-				return convertOwnerAmounts(manager, accountId, baseCurrency);
-			});
+			const count = await this.convertStoredAmounts(accountId, owner);
 			if (count === null) continue;
 			scanned += owner.currencies.reduce((total, row) => total + row.count, 0);
 			converted += count;
-			const changed = owner.baseCurrencyRevision !== owner.baseAmountsRevision;
-			await this.derivedDataRefreshService.refresh(accountId, {
-				kind: 'converted-amounts',
-				amountsConverted: count > 0,
-				reportingCurrencyChanged: changed,
-			});
-			if (changed) {
-				await this.dataSource.query(
-					`UPDATE "accounts" SET "baseAmountsRevision" = $2 WHERE "id" = $1 AND "baseCurrencyRevision" = $2`,
-					[accountId, owner.baseCurrencyRevision],
-				);
-			}
 		}
 
 		this.logger.debug(`Converted ${converted} of ${scanned} bank transaction amounts.`);
 		return {scanned, converted};
+	}
+
+	async convertOwner(ownerId: Account['id']): Promise<void> {
+		const [owner] = await this.dataSource.query<
+			Array<Pick<Account, 'baseCurrency' | 'baseCurrencyRevision' | 'baseAmountsRevision'>>
+		>(`SELECT "baseCurrency", "baseCurrencyRevision", "baseAmountsRevision" FROM "accounts" WHERE "id" = $1`, [
+			ownerId,
+		]);
+		await this.convertStoredAmounts(ownerId, owner);
+	}
+
+	private async convertStoredAmounts(
+		accountId: Account['id'],
+		owner: Pick<Account, 'baseCurrency' | 'baseCurrencyRevision' | 'baseAmountsRevision'>,
+	): Promise<number | null> {
+		const {baseCurrency} = owner;
+		if (!baseCurrency) return null;
+		const count = await this.dataSource.transaction(async (manager) => {
+			await lockReportingCurrencyForAmountWrites(manager, accountId);
+			const [current] = await manager.query<Array<Pick<Account, 'baseCurrency' | 'baseCurrencyRevision'>>>(
+				`SELECT "baseCurrency", "baseCurrencyRevision" FROM "accounts" WHERE "id" = $1`,
+				[accountId],
+			);
+			if (current?.baseCurrency !== baseCurrency || current.baseCurrencyRevision !== owner.baseCurrencyRevision)
+				return null;
+			return convertOwnerAmounts(manager, accountId, baseCurrency);
+		});
+		if (count === null) return null;
+		const changed = owner.baseCurrencyRevision !== owner.baseAmountsRevision;
+		await this.derivedDataRefreshService.refresh(accountId, {
+			kind: 'converted-amounts',
+			amountsConverted: count > 0,
+			reportingCurrencyChanged: changed,
+		});
+		if (changed) {
+			await this.dataSource.query(
+				`UPDATE "accounts" SET "baseAmountsRevision" = $2 WHERE "id" = $1 AND "baseCurrencyRevision" = $2`,
+				[accountId, owner.baseCurrencyRevision],
+			);
+		}
+		return count;
 	}
 
 	private async refreshAccountCurrencyRates(latestExpectedDate: string): Promise<void> {

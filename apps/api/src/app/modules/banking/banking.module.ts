@@ -158,12 +158,16 @@ import {TagService} from './tags/tag.service';
 		TagService,
 	],
 	exports: [
+		BankAccountSettingsService,
 		BankSyncCapabilityService,
+		BankTransactionAmountConversionService,
+		BankTransactionService,
 		ReportingCurrencyService,
 		DerivedDataRefreshService,
 		AccountHistoryModule,
 		BankTransactionCategorizationModule,
 		MerchantLogoModule,
+		TagService,
 	],
 	controllers: [
 		BankConnectionController,
