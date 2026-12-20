@@ -110,9 +110,10 @@ for (const {name, viewport, pickTwelfth} of [
   },
 ])
   test.describe(`on a ${name}`, () => {
-    test.use({viewport});
+    // Playwright: page.route misses requests a service worker answers.
+    test.use({viewport, serviceWorkers: 'block'});
 
-    test('Home lists each out-of-date account to import, Import opens Add data and Set opens the reminder emails', async ({
+    test('Home lists each out-of-date account to import, and Import opens Add data', async ({
       page,
       bankData,
     }) => {
@@ -135,7 +136,11 @@ for (const {name, viewport, pickTwelfth} of [
       ).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(sheet).toBeHidden();
+    });
 
+    test('Set on Home opens the reminder emails, one per account', async ({page, bankData}) => {
+      await statementFiles(bankData);
+      await page.goto('/');
       await needs(page).last().getByRole('link', {name: 'Set'}).click();
       await expect(page).toHaveURL(/\/settings\/notifications$/);
       await expect(page.getByRole('region', {name: 'Emails'}).getByRole('switch')).toHaveCount(3);
@@ -182,16 +187,18 @@ for (const {name, viewport, pickTwelfth} of [
     });
   });
 
-test('once a reminder is on, Home lists the accounts to import and asks for no reminder', async ({
+test('once reminders are on, Home lists the accounts to import and asks for no reminder', async ({
   page,
   bankData,
 }) => {
   const ids = await statementFiles(bankData);
-  const saved = await page.request.put(`${API_URL}/import-reminders/${ids[1]}`, {
-    data: {day: 12} satisfies ImportReminderUpdate,
-    headers: APP_ORIGIN_HEADERS,
-  });
-  expect(saved.ok()).toBe(true);
+  for (const id of [ids[1], ids[0]]) {
+    const saved = await page.request.put(`${API_URL}/import-reminders/${id}`, {
+      data: {day: 12} satisfies ImportReminderUpdate,
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(saved.ok()).toBe(true);
+  }
   await page.goto('/');
   await expect(needs(page)).toHaveText([
     /^Import your Example Card/,
