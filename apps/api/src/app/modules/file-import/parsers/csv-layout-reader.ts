@@ -7,11 +7,10 @@ import {
 	CsvDateFormat,
 	CsvLayout,
 	CsvTextEncoding,
-	PENDING_SUFFIXES,
 	balanceLineOf,
 	csvLayoutColumnCount,
 	decodeTable,
-	isPendingWord,
+	isNotBooked,
 } from './csv-layout';
 import {CSV_LAYOUTS} from './csv-layouts';
 import {CURRENCY_CODE} from './currency-codes';
@@ -345,15 +344,9 @@ function readTable(
 	if (end < start) return null;
 	const groups = withContinuations(records.slice(start, end), layout);
 	const pending = (cells: readonly TableCell[]) =>
-		[layout.pendingColumn, layout.yearlessSettlementDate].some(
-			(column) => column !== undefined && isPendingWord(cells[column]?.text ?? ''),
-		) ||
-		(layout.pendingSuffix !== undefined &&
-			(cells[layout.pendingSuffix.column]?.text ?? '').endsWith(layout.pendingSuffix.text)) ||
-		(layout.bookedWords !== undefined &&
-			!layout.bookedWords.words.includes(cells[layout.bookedWords.column]?.text ?? '')) ||
-		layout.description.some((column) =>
-			PENDING_SUFFIXES.some((suffix) => (cells[column]?.text ?? '').trim().toLowerCase().endsWith(suffix)),
+		isNotBooked(
+			cells.map(({text}) => text),
+			layout,
 		);
 	const width = rowWidthOf(groups.map(([row]) => row));
 	const entries = groups.filter((lines) => !lines.some(pending) || !fitsRow(lines[0], layout, width));

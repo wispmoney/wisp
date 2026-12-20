@@ -36,7 +36,6 @@ type CsvLayoutColumns = {
 	counterpartyIban?: number | CsvByDirection;
 	pendingColumn?: number;
 	yearlessSettlementDate?: number;
-	pendingSuffix?: {column: number; text: string};
 	bookedWords?: {column: number; words: string[]};
 	description: number[];
 	continuationColumn?: number;
@@ -63,7 +62,7 @@ export const PENDING_WORDS: ReadonlySet<string> = new Set([
 	'pendiente',
 ]);
 
-export const PENDING_SUFFIXES: readonly string[] = ['transakcja nierozliczona'];
+const PENDING_SUFFIXES: readonly string[] = ['transakcja nierozliczona'];
 
 const BALANCE_LINE_TEXTS = {
 	opening: ['saldo iniziale', 'saldo inicial', 'solde initial', 'opening balance', 'anfangssaldo', 'beginsaldo'],
@@ -83,6 +82,20 @@ export function balanceLineOf(value: string): BalanceLine | null {
 
 export function isPendingWord(value: string): boolean {
 	return PENDING_WORDS.has(value.trim().toLowerCase());
+}
+
+export function isNotBooked(cells: readonly string[], layout: CsvLayout): boolean {
+	const cell = (column: number) => cells[column] ?? '';
+	const {bookedWords} = layout;
+	return (
+		[layout.pendingColumn, layout.yearlessSettlementDate].some(
+			(column) => column !== undefined && isPendingWord(cell(column)),
+		) ||
+		(bookedWords !== undefined && !bookedWords.words.includes(cell(bookedWords.column))) ||
+		layout.description.some((column) =>
+			PENDING_SUFFIXES.some((suffix) => cell(column).trim().toLowerCase().endsWith(suffix)),
+		)
+	);
 }
 
 export const CSV_TEXT_ENCODINGS = ['utf-8', 'windows-1252', 'windows-1250', 'utf-16le'] as const;
@@ -235,7 +248,6 @@ function layoutOf(value: unknown): CsvLayout {
 			'counterpartyIban',
 			'pendingColumn',
 			'yearlessSettlementDate',
-			'pendingSuffix',
 			'bookedWords',
 			'continuationColumn',
 			'textSpills',
@@ -377,7 +389,6 @@ function layoutOf(value: unknown): CsvLayout {
 		...defined('counterpartyIban', byDirection(layout.counterpartyIban, 'counterpartyIban')),
 		...defined('pendingColumn', optionalColumn(layout.pendingColumn, 'pendingColumn')),
 		...defined('yearlessSettlementDate', optionalColumn(layout.yearlessSettlementDate, 'yearlessSettlementDate')),
-		...(layout.pendingSuffix === undefined ? {} : {pendingSuffix: pendingSuffixOf(layout.pendingSuffix, column)}),
 		...(layout.bookedWords === undefined ? {} : {bookedWords: bookedWordsOf(layout.bookedWords, column)}),
 		description: layout.description.map((value: unknown) => column(value, 'description')),
 		...defined('continuationColumn', continuationColumn),
@@ -488,11 +499,6 @@ function record(
 		}
 	}
 	return value;
-}
-
-function pendingSuffixOf(value: unknown, column: (value: unknown, name: string) => number) {
-	const suffix = record(value, 'pendingSuffix', {required: ['column', 'text'], optional: []});
-	return {column: column(suffix.column, 'pendingSuffix.column'), text: text(suffix.text, 'pendingSuffix.text')};
 }
 
 function bookedWordsOf(value: unknown, column: (value: unknown, name: string) => number) {
