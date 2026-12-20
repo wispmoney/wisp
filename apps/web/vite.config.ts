@@ -60,6 +60,7 @@ export default defineConfig(({mode}) => {
         '@': path.resolve(import.meta.dirname, './src'),
         '@wisp/contracts': path.resolve(import.meta.dirname, '../../packages/contracts/src'),
       },
+      dedupe: ['zod'],
     },
   };
 });

@@ -1,9 +1,11 @@
-import type {BankTransactionCashFlowFilterValue} from '@wisp/contracts';
-
 import {
   BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS,
-  type BankTransactionFilterParams,
+  type BankTransactionCashFlowFilterValue,
   type BankTransactionInternalMovementKind,
+} from '@wisp/contracts';
+
+import {
+  type BankTransactionFilterParams,
   isInternalMovementKind,
 } from '@/features/banking/types/bank-transaction';
 

@@ -1,12 +1,13 @@
 import {HttpException, Injectable, Logger, ValidationPipe} from '@nestjs/common';
+import {bankTransactionTotalsQuerySchema, bankTransactionsQuerySchema} from '@wisp/contracts';
 import {instanceToPlain} from 'class-transformer';
 import {DataSource} from 'typeorm';
 
+import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 
 import {BankTransactionBreakdownQueryDto} from '../api/dtos/bank-transaction-breakdown-query.dto';
 import {BankTransactionCashFlowQueryDto} from '../api/dtos/bank-transaction-cash-flow-query.dto';
-import {BankTransactionQueryDto, BankTransactionTotalsQueryDto} from '../api/dtos/bank-transaction-query.dto';
 import {BankTransactionSummaryQueryDto} from '../api/dtos/bank-transaction-summary-query.dto';
 import {MerchantGroupsQueryDto, MerchantRankingQueryDto} from '../api/dtos/merchant-query.dto';
 import {RecurringSeriesQueryDto} from '../api/dtos/recurring-series.dto';
@@ -26,6 +27,8 @@ import {MerchantSpendingService} from './merchant-spending.service';
 export class McpReaderService {
 	private readonly logger = new Logger(McpReaderService.name);
 	private readonly validation = new ValidationPipe({whitelist: true, transform: true});
+	private readonly transactionsQuery = new ZodValidationPipe(bankTransactionsQuerySchema);
+	private readonly totalsQuery = new ZodValidationPipe(bankTransactionTotalsQuerySchema);
 	private readonly merchantId = new MerchantGroupIdPipe();
 
 	constructor(
@@ -76,16 +79,15 @@ export class McpReaderService {
 				read(async () =>
 					this.transactions.findAll(
 						account.id,
-						await query(
-							{filter: filters, sort, pagination: {pageIndex: page, pageSize}},
-							BankTransactionQueryDto,
-						),
+						this.transactionsQuery.transform({
+							filter: filters,
+							sort,
+							pagination: {pageIndex: page, pageSize},
+						}),
 					),
 				),
 			transactionTotals: ({filters}) =>
-				read(async () =>
-					this.summaries.getTotals(account, await query({filter: filters}, BankTransactionTotalsQueryDto)),
-				),
+				read(async () => this.summaries.getTotals(account, this.totalsQuery.transform({filter: filters}))),
 			getTransaction: (id) => read(() => this.transactions.findById(account.id, id)),
 			reviewCounts: () => read(() => this.summaries.getReviewCounts(account.id)),
 			spendingBreakdown: (input) =>

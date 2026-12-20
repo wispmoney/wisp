@@ -15,6 +15,7 @@ import type {
 	BankTransactionRecurring,
 	BankTransaction as BankTransactionResponse,
 	BankTransactionSortField,
+	BankTransactionsQuery,
 	BankTransactionsResponse,
 	ReportScopeQuery,
 	ScopedBankTransactionsResponse,
@@ -22,15 +23,11 @@ import type {
 import {UNKNOWN_BANK} from '@wisp/contracts';
 import {EntityManager, Repository} from 'typeorm';
 
+import {DEFAULT_PAGE_INDEX, DEFAULT_PAGE_SIZE} from '@core/pagination/pagination.constants';
 import {Account} from '@modules/account/account.entity';
 
 import {BANKING_TRANSACTION_NOT_FOUND} from '../api/constants/banking-messages.constants';
 import type {BulkSelection} from '../api/dtos/bank-transaction-bulk-selection.dto';
-import {
-	BankTransactionQueryDto,
-	DEFAULT_BANK_TRANSACTION_PAGE_INDEX,
-	DEFAULT_BANK_TRANSACTION_PAGE_SIZE,
-} from '../api/dtos/bank-transaction-query.dto';
 import {BankConnection} from '../bank-connection.entity';
 import {transactionBank} from '../bank-identity';
 import {toBankTransactionDirection} from '../bank-transaction-direction';
@@ -88,7 +85,7 @@ export class BankTransactionService {
 
 	async findScoped(
 		owner: ReportOwner,
-		{filter, ...query}: BankTransactionQueryDto,
+		{filter, ...query}: BankTransactionsQuery,
 		scope: ReportScopeQuery,
 		asOf: string,
 	): Promise<ScopedBankTransactionsResponse> {
@@ -114,11 +111,11 @@ export class BankTransactionService {
 
 	async findAll(
 		accountId: Account['id'],
-		queryParams: BankTransactionQueryDto,
+		queryParams: BankTransactionsQuery,
 		bankAccountIds?: Report['bankAccountIds'],
 	): Promise<BankTransactionsResponse> {
-		const pageIndex = queryParams.pagination?.pageIndex ?? DEFAULT_BANK_TRANSACTION_PAGE_INDEX;
-		const pageSize = queryParams.pagination?.pageSize ?? DEFAULT_BANK_TRANSACTION_PAGE_SIZE;
+		const pageIndex = queryParams.pagination?.pageIndex ?? DEFAULT_PAGE_INDEX;
+		const pageSize = queryParams.pagination?.pageSize ?? DEFAULT_PAGE_SIZE;
 		const query = this.createResponseQuery(accountId);
 
 		const seriesKey = queryParams.filter?.recurringSeriesKey;
@@ -148,7 +145,7 @@ export class BankTransactionService {
 		return {transactions: await this.toResponses(accountId, transactions), total};
 	}
 
-	async exportCsv(accountId: Account['id'], filter: BankTransactionQueryDto['filter']): Promise<string> {
+	async exportCsv(accountId: Account['id'], filter: BankTransactionsQuery['filter']): Promise<string> {
 		const seriesKey = filter?.recurringSeriesKey;
 		const recurringIds = seriesKey
 			? await this.recurringSeriesService.findTransactionIds(accountId, seriesKey)

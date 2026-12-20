@@ -519,7 +519,7 @@ describe('BankTransactionController', () => {
 		}
 	});
 
-	it('applies one or multiple category filters', async () => {
+	it('applies one or multiple category filters, a plain value as a list of one', async () => {
 		await bankTransactionRepository.update({id: fixtureTransaction.id}, {category: 'GROCERIES'});
 		await bankTransactionRepository.update({id: fixtureGroceriesTransaction.id}, {category: 'SHOPPING'});
 
@@ -531,6 +531,11 @@ describe('BankTransactionController', () => {
 
 			expect(singleCategoryResponse.body.total).toBe(1);
 			expect(singleCategoryResponse.body.transactions[0].description).toBe('Coffee shop');
+			const plainValueResponse = await verifiedAgent
+				.get('/bank-transactions')
+				.query({'filter[categories]': 'GROCERIES'})
+				.expect(200);
+			expect(plainValueResponse.body).toEqual(singleCategoryResponse.body);
 
 			const multipleCategoriesResponse = await verifiedAgent
 				.get('/bank-transactions')
@@ -1052,25 +1057,24 @@ describe('BankTransactionController', () => {
 	});
 
 	it.each([
-		['a positive page index', 'pagination[pageIndex]', '1', 200],
-		['the dashboard page size', 'pagination[pageSize]', '5', 200],
-		['an existing allowed page size', 'pagination[pageSize]', '50', 200],
-		['the maximum page size', 'pagination[pageSize]', '100', 200],
-		['a suffix in the page index', 'pagination[pageIndex]', '1oops', 400],
-		['a space before the page index', 'pagination[pageIndex]', ' 1', 400],
-		['a negative page index', 'pagination[pageIndex]', '-1', 400],
-		['zero page size', 'pagination[pageSize]', '0', 400],
-		['a page size not in the allowed options', 'pagination[pageSize]', '11', 400],
-	])('validates pagination input for %s', async (_case, field, value, expectedStatus) => {
-		await verifiedAgent
-			.get('/bank-transactions')
-			.query({[field]: value})
-			.expect(expectedStatus);
+		['a positive page index', {'pagination[pageIndex]': '1'}, 200],
+		['the dashboard page size', {'pagination[pageSize]': '5'}, 200],
+		['an existing allowed page size', {'pagination[pageSize]': '50'}, 200],
+		['the maximum page size', {'pagination[pageSize]': '100'}, 200],
+		['a suffix in the page index', {'pagination[pageIndex]': '1oops'}, 400],
+		['a space before the page index', {'pagination[pageIndex]': ' 1'}, 400],
+		['a negative page index', {'pagination[pageIndex]': '-1'}, 400],
+		['zero page size', {'pagination[pageSize]': '0'}, 400],
+		['a page size not in the allowed options', {'pagination[pageSize]': '11'}, 400],
+		['the older name of the date sort', {'sort[by]': 'bookingDate', 'sort[order]': 'ASC'}, 200],
+		['an unsupported sort field', {'sort[by]': 'postedDate'}, 400],
+		['an unsupported sort order', {'sort[order]': 'DOWN'}, 400],
+		['a search of 1000 characters written with two UTF-16 units each', {'filter[search]': '😀'.repeat(1000)}, 200],
+	])('validates list input for %s', async (_case, query, expectedStatus) => {
+		await verifiedAgent.get('/bank-transactions').query(query).expect(expectedStatus);
 	});
 
 	it.each([
-		['an unsupported sort field', {'sort[by]': 'postedDate'}],
-		['an unsupported sort order', {'sort[order]': 'DOWN'}],
 		['a search longer than 1000 characters', {'filter[search]': 'x'.repeat(1001)}],
 		['an invalid date', {'filter[date][from]': '2026-99-99'}],
 		['a malformed bank account ID', {'filter[bankAccountIds][]': 'not-a-uuid'}],
@@ -1083,8 +1087,17 @@ describe('BankTransactionController', () => {
 		['a negative amount', {'filter[amount][min]': '-1'}],
 		['an amount that is not a number', {'filter[amount][max]': 'ten'}],
 		['a lowest amount above the highest', {'filter[amount][min]': '100', 'filter[amount][max]': '10'}],
+		['an invalid date in the older date name', {'filter[bookingDate][to]': '2026-02-30'}],
+		['a date before the year 100', {'filter[date][from]': '0099-12-31'}],
+		['a malformed recurring series key', {'filter[recurringSeriesKey]': 'F'.repeat(32)}],
+		['a malformed merchant group', {'filter[merchantGroup]': 'x_1'}],
+		['a malformed tag ID', {'filter[tagIds][]': 'not-a-uuid'}],
+		['a flag set to anything but true', {'filter[uncategorized]': 'false'}],
+		['a search sent twice', {'filter[search]': ['coffee', 'tea']}],
+		['an income source longer than 1000 characters', {'filter[incomeSource]': 'x'.repeat(1001)}],
 	])('rejects %s', async (_case, query) => {
 		await verifiedAgent.get('/bank-transactions').query(query).expect(400);
+		await verifiedAgent.get('/bank-transactions/totals').query(query).expect(400);
 	});
 
 	it('does not expose another account’s transactions or details', async () => {

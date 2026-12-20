@@ -1,6 +1,9 @@
 import type {BankTransactionCategory} from './categories.js';
 import type {ReportScope} from './dashboard.js';
 
+/** A recurring series' `key`: 32 lowercase hex digits. */
+export const RECURRING_SERIES_KEY_PATTERN = '^[0-9a-f]{32}$';
+
 export const RECURRING_CADENCES = ['WEEKLY', 'FOUR_WEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY'] as const;
 export type RecurringCadence = (typeof RECURRING_CADENCES)[number];
 

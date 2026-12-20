@@ -6,15 +6,18 @@ import {
   BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
   BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES,
   BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES,
+  BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS,
   BANK_TRANSACTION_SEARCH_MAX_LENGTH,
   type BankTransaction,
   type BankTransactionCategory,
   type BankTransactionCategoryFilterValue,
   type BankTransactionFinancialEventFilterValue,
   type BankTransactionFinancialEventType,
+  type BankTransactionInternalMovementKind,
   type BankTransactionSortField,
   MERCHANT_GROUP_ID_PATTERN,
   SORT_ORDERS,
+  bankTransactionFilterSchema,
 } from '@wisp/contracts';
 import {z} from 'zod';
 
@@ -65,13 +68,6 @@ export const BANK_TRANSACTION_CATEGORY_LABELS: Record<BankTransactionCategory, s
 
 export const BANK_TRANSACTION_UNCATEGORIZED_LABEL = 'Uncategorized';
 
-export const BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS = [
-  'CURRENCY_EXCHANGE',
-  'OWN_TRANSFER',
-] as const;
-export type BankTransactionInternalMovementKind =
-  (typeof BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS)[number];
-
 export const isInternalMovementKind = (
   value: string,
 ): value is BankTransactionInternalMovementKind =>
@@ -83,7 +79,8 @@ const toDate = (value: unknown) => {
   return new Date(value);
 };
 
-export const recurringSeriesKeySchema = z.string().regex(/^[0-9a-f]{32}$/);
+export const recurringSeriesKeySchema =
+  bankTransactionFilterSchema.shape.recurringSeriesKey.unwrap();
 
 export function isBankTransactionCategoryFilterValue(
   value: string,
@@ -102,15 +99,14 @@ const amountBound = z
 
 const lenientListParam = <T extends z.ZodTypeAny>(item: T) => {
   const value = item.optional().catch(undefined);
-  return z
-    .custom<z.input<T>[]>()
-    .pipe(
-      z
-        .union([z.array(value), value.transform((single) => [single])])
-        .transform((values) =>
-          values.filter((accepted): accepted is z.output<T> => accepted !== undefined),
-        ),
-    );
+  return z.preprocess(
+    (values: z.input<T>[]) => values,
+    z
+      .union([z.array(value), value.transform((single) => [single])])
+      .transform((values) =>
+        values.filter((accepted): accepted is z.output<T> => accepted !== undefined),
+      ),
+  );
 };
 
 export const bankTransactionSearchParamsSchema = z

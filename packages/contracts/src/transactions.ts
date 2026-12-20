@@ -1,6 +1,10 @@
-import type {BankTransactionCategory, BankTransactionCategoryFilterValue} from './categories.js';
+import {z} from 'zod';
+
+import {BANK_TRANSACTION_CATEGORY_FILTER_VALUES, type BankTransactionCategory} from './categories.js';
 import type {ReportScope, ReportScopeQuery} from './dashboard.js';
-import type {RecurringCadence, RecurringSeriesStatus} from './recurring.js';
+import {MERCHANT_GROUP_ID_PATTERN} from './merchants.js';
+import {queryDecoded, queryNumber} from './query.js';
+import {RECURRING_SERIES_KEY_PATTERN, type RecurringCadence, type RecurringSeriesStatus} from './recurring.js';
 import type {Tag} from './tags.js';
 
 /** `GET /bank-transactions/:id/recurring`; null when the payment has no visible detected series. */
@@ -213,51 +217,100 @@ export type BankTransactionsResponse = {
 /** A bound of the list's amount filter: a non-negative decimal with at most two places. */
 export const BANK_TRANSACTION_AMOUNT_FILTER_PATTERN = '^\\d{1,12}(\\.\\d{1,2})?$';
 
-/** The list's filters, sent as `filter[...]` query parameters. */
-export type BankTransactionFilter = {
+/** The kinds of internal movement: a filter of `INTERNAL` lists the rows of each. */
+export const BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS = [
+	'CURRENCY_EXCHANGE',
+	BANK_TRANSACTION_OWN_TRANSFER_FILTER,
+] as const satisfies readonly BankTransactionCashFlowFilterValue[];
+export type BankTransactionInternalMovementKind = (typeof BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS)[number];
+
+const DATE_SORT_FIELD_OLDER_CLIENTS_SEND = 'bookingDate';
+const VARIATION_SELECTORS = /[\uFE0E\uFE0F]/g;
+
+const characterCount = (value: string) => [...value.replace(VARIATION_SELECTORS, '')].length;
+
+/** Text of at most `max` characters, named `name` in the refusal; a character written with two UTF-16 units, or with a variation selector, counts once. */
+export const limitedText = (name: string, max: number) =>
+	z.string().refine((value) => characterCount(value) <= max, `${name} must contain at most ${max} characters.`);
+
+/** Search text of at most `max` characters, counted as {@link limitedText} counts them. */
+export const searchText = (max: number) => limitedText('Search', max);
+const FIRST_CALENDAR_DATE = '0100-01-01';
+const calendarDate = z.iso.date().refine((date) => date >= FIRST_CALENDAR_DATE, 'Invalid ISO date');
+const dateRange = z.object({from: calendarDate.optional(), to: calendarDate.optional()});
+const amountBound = z.string().regex(new RegExp(BANK_TRANSACTION_AMOUNT_FILTER_PATTERN));
+
+/** The list's filters as JSON. Sent as `filter[...]` query parameters, they are read by {@link bankTransactionFilterQuerySchema}. */
+export const bankTransactionFilterSchema = z.object({
 	/** By `date`, both ends included. */
-	date?: {from?: string; to?: string};
+	date: dateRange.optional(),
 	/** Older clients' name for `date`. */
-	bookingDate?: {from?: string; to?: string};
-	bankAccountIds?: string[];
-	search?: string;
-	categories?: BankTransactionCategoryFilterValue[];
-	categorySources?: BankTransactionCategorizationSource[];
+	bookingDate: dateRange.optional(),
+	bankAccountIds: z.array(z.uuidv4()).optional(),
+	search: searchText(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
+	categories: z.array(z.enum(BANK_TRANSACTION_CATEGORY_FILTER_VALUES)).optional(),
+	categorySources: z.array(z.enum(BANK_TRANSACTION_CATEGORIZATION_SOURCES)).optional(),
 	/** Older links' name for the activity part of `cashFlows`. */
-	financialEventTypes?: BankTransactionFinancialEventFilterValue[];
-	cashFlows?: BankTransactionCashFlowFilterValue[];
-	baseAmount?: BankTransactionBaseAmountFilterValue;
+	financialEventTypes: z.array(z.enum(BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES)).optional(),
+	cashFlows: z.array(z.enum(BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES)).optional(),
+	baseAmount: z.enum(BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES).optional(),
 	/**
 	 * By the size of the amount in the owner's reporting currency, whichever way the money went, both ends included.
 	 * Decimal strings with at most two places (`BANK_TRANSACTION_AMOUNT_FILTER_PATTERN`). A row with no amount in that
 	 * currency never matches.
 	 */
-	amount?: {min?: string; max?: string};
-	categoryStatuses?: BankTransactionCategoryStatusFilterValue[];
+	amount: z
+		.object({min: amountBound.optional(), max: amountBound.optional()})
+		.refine(({min, max}) => min === undefined || max === undefined || Number(min) <= Number(max), {
+			message: 'max must not be below min',
+			path: ['max'],
+		})
+		.optional(),
+	categoryStatuses: z.array(z.enum(BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES)).optional(),
 	/** Only the payments of one detected recurring series. */
-	recurringSeriesKey?: string;
+	recurringSeriesKey: z.string().regex(new RegExp(RECURRING_SERIES_KEY_PATTERN)).optional(),
 	/** Only the rows of one merchant group (see `MERCHANT_GROUP_ID_PATTERN`). */
-	merchantGroup?: string;
+	merchantGroup: z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN)).optional(),
 	/** Only the rows of one income source, by its breakdown part's `key`. */
-	incomeSource?: string;
+	incomeSource: limitedText('Income source', BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
 	/** Only the rows review counts count as `uncategorized`. */
-	uncategorized?: true;
+	uncategorized: z.literal(true).optional(),
 	/** Older links' name for `uncategorized`. */
-	needsAttention?: true;
+	needsAttention: z.literal(true).optional(),
 	/** Only the rows review counts count as `waiting`. */
-	waiting?: true;
+	waiting: z.literal(true).optional(),
 	/** Only the rows carrying any of these tags. */
-	tagIds?: string[];
-};
+	tagIds: z.array(z.uuidv4()).optional(),
+});
+export type BankTransactionFilter = z.output<typeof bankTransactionFilterSchema>;
+
+/** The list's filters as `filter[...]` query parameters send them. */
+export const bankTransactionFilterQuerySchema = queryDecoded(bankTransactionFilterSchema);
 
 /** `GET /bank-transactions/totals` query: the list's filters without sort or pagination. */
-export type BankTransactionTotalsQuery = {filter?: BankTransactionFilter};
+export const bankTransactionTotalsQuerySchema = z.object({filter: bankTransactionFilterQuerySchema.optional()});
+export type BankTransactionTotalsQuery = z.output<typeof bankTransactionTotalsQuerySchema>;
 
 /** `GET /bank-transactions` query, sent as bracketed parameters (`pagination[pageIndex]`, `sort[by]`, ...). */
-export type BankTransactionsQuery = BankTransactionTotalsQuery & {
-	pagination?: {pageIndex?: number; pageSize?: number};
-	sort?: {by: BankTransactionSortField; order: SortOrder};
-};
+export const bankTransactionsQuerySchema = bankTransactionTotalsQuerySchema.extend({
+	pagination: z
+		.object({
+			pageIndex: queryNumber(z.int().min(0)).optional(),
+			pageSize: queryNumber(z.literal(BANK_TRANSACTION_PAGE_SIZE_OPTIONS)).optional(),
+		})
+		.optional(),
+	sort: z
+		.object({
+			/** Older clients send `bookingDate` for `date`. */
+			by: z.preprocess(
+				(by) => (by === DATE_SORT_FIELD_OLDER_CLIENTS_SEND ? 'date' : by),
+				z.enum(BANK_TRANSACTION_SORT_FIELDS),
+			),
+			order: z.enum(SORT_ORDERS),
+		})
+		.optional(),
+});
+export type BankTransactionsQuery = z.output<typeof bankTransactionsQuerySchema>;
 
 /**
  * `GET /bank-transactions` query with a scope: the filtered rows of the scope's accounts through its last counted day,

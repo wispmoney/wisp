@@ -31,7 +31,6 @@ import {daysBetween} from '../../summary/calendar';
 import {REPORT_CUSTOM_PERIOD_LENGTH} from '../constants/banking-messages.constants';
 import {BankTransactionBreakdownQueryDto} from './bank-transaction-breakdown-query.dto';
 import {BankBalanceTrendQueryDto, BankTransactionCashFlowQueryDto} from './bank-transaction-cash-flow-query.dto';
-import {BankTransactionQueryDto} from './bank-transaction-query.dto';
 import {BankTransactionSummaryQueryDto} from './bank-transaction-summary-query.dto';
 import {HomeReadQueryDto} from './home-read-query.dto';
 import {MerchantRankingQueryDto} from './merchant-query.dto';
@@ -173,11 +172,11 @@ export class ScopableRecurringExpectedQueryDto
 	scope?: ReportScopeQueryDto;
 }
 
-export class ScopableTransactionsQueryDto extends BankTransactionQueryDto implements ScopableBankTransactionsQuery {
+export class TransactionsScopeQueryDto implements Pick<ScopableBankTransactionsQuery, 'scope' | 'asOf'> {
 	@IsReportScope()
 	scope?: ReportScopeQueryDto;
 
-	@ValidateIf(({scope}: ScopableTransactionsQueryDto) => scope !== undefined)
+	@ValidateIf(({scope}: TransactionsScopeQueryDto) => scope !== undefined)
 	@IsCalendarDate()
 	asOf?: string;
 }
