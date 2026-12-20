@@ -177,7 +177,7 @@ test.describe('offline retention', () => {
     await expect(saveFailedToast(page)).toBeVisible();
     const other = await context.newPage();
     await other.goto('/login');
-    await other.evaluate((key) => localStorage.removeItem(key), CACHE_KEY);
+    await other.evaluate(() => localStorage.setItem('wisp-logout-signal', crypto.randomUUID()));
     await expect(page).toHaveURL(/\/login$/);
     await expect(saveFailedToast(page)).toBeHidden();
   });

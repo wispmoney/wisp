@@ -1,12 +1,13 @@
 import type {Page, Route} from '@playwright/test';
 import type {BankConnection, TestBankDataRequest} from '@wisp/contracts';
 
-import {API_URL, expect, filterPanel, securitySettings, test} from '../../fixtures';
+import {API_URL, expect, filterPanel, securitySettings, sidebar, test} from '../../fixtures';
 import {fulfillJson, routeBankConnectionsApi} from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {
   SAVED_DATA_KEY,
   type SavedData,
+  flushPersistence,
   offlineStatus,
   readSavedData,
   refocus,
@@ -269,20 +270,34 @@ test.describe('saved app', () => {
     });
   });
 
-  test('removes saved data from a tab left offline past the saved-data limit', async ({
+  test('removes saved data from a tab left offline past the saved-data limit, and an online tab stays signed in', async ({
     page,
     context,
     bankData,
   }) => {
+    test.setTimeout(25000);
     await bankData(COFFEE);
-    await page.clock.install();
+    await context.clock.install();
     await saveTransactions(page);
-    await context.setOffline(true);
+    const online = await context.newPage();
+    await online.goto('/');
+    await expect(sidebar(online).navigation).toBeVisible();
+    await page.route(`${API_URL}/**`, (route) => route.abort('internetdisconnected'));
+    await refocus(page);
     await expect(offlineStatus(page)).toBeVisible();
-    await page.clock.fastForward('25:00:00');
+    const savedAt = Date.now();
+
+    await context.clock.fastForward('25:00:00');
     await expect(unreachableHeading(page)).toBeVisible();
     await expect(page.getByText('Coffee shop')).toBeHidden();
-    await expect.poll(() => readSavedData(page)).toBe(null);
+    await flushPersistence(online);
+    const saved = await readSavedData(page);
+    expect(
+      saved?.clientState.queries.filter((query) => query.state.dataUpdatedAt <= savedAt) ?? [],
+    ).toEqual([]);
+    await expect(online).not.toHaveURL(/\/login$/);
+    await expect(sidebar(online).navigation).toBeVisible();
+    await expect(offlineStatus(online)).toBeHidden();
   });
 
   test('rejects expired account data even if the cache was saved recently', async ({

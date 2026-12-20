@@ -1,9 +1,12 @@
 import type {BrowserContext, Page, Request, Route} from '@playwright/test';
 
+import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
 import {
   API_URL,
+  accountsPage,
   createVerifiedAccount,
   expect,
+  home,
   loginForm,
   profileSettings,
   settingsDialog,
@@ -100,11 +103,13 @@ test('asks for a secure connection where the browser has no Web Locks', async ({
   expect(errors).toEqual([]);
 });
 
-test('a signed-out tab does not sign out a tab that logs in', async ({
+test('a failed login in another tab leaves a signed-in tab as it is, and another person logging in there signs it out', async ({
   page,
   context,
+  request,
   freshAccount,
 }) => {
+  const next = await createVerifiedAccount(request);
   await context.clock.install();
   await context.clearCookies();
   const other = await context.newPage();
@@ -122,6 +127,15 @@ test('a signed-out tab does not sign out a tab that logs in', async ({
   await flushPersistence(other);
   expect(await readSavedData(page)).not.toBe(null);
   await expect(profileSettings(page).name).toContainText(freshAccount.name);
+
+  await otherLogin.email.fill(next.email);
+  await otherLogin.password.fill(next.password);
+  await otherLogin.submit.click();
+  await sidebar(other).settings.click();
+  await expect(profileSettings(other).email).toHaveText(next.email);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(sidebar(page).navigation).toBeHidden();
+  await expect(page.getByText(freshAccount.name)).toBeHidden();
 });
 
 test('a logout that could not reach Wisp is completed once it is reachable again', async ({
@@ -472,10 +486,41 @@ test('a session check started before a real 401 cannot restore saved data', asyn
   await expect(loginForm(page).submit).toBeVisible();
 });
 
-test('confirms a saved session before routing on an online reload', async ({
-  page,
-  freshAccount: _account,
-}) => {
+test('confirms a saved session before routing on an online reload', async ({page, bankData}) => {
+  await page.clock.install({time: HOME_NOW});
+  await bankData(homeBankData());
+  await page.goto('/');
+  const pace = home(page).pace;
+  await expect(pace).toContainText('€1,200');
+  await expect
+    .poll(async () =>
+      (await readSavedData(page))?.clientState.queries.some(
+        (query) => query.queryKey[1] === 'spending-pace',
+      ),
+    )
+    .toBe(true);
+  await bankData({
+    accounts: [
+      {transactions: [paid('2026-11-02', '-100.00', 'Example Energy', 'HOUSING_AND_UTILITIES')]},
+    ],
+  });
+  let releasePace!: () => void;
+  const paceReleased = new Promise<void>((resolve) => (releasePace = resolve));
+  let paceHeld = false;
+  await page.route('**/bank-transactions/spending-pace?**', async (route) => {
+    paceHeld = true;
+    await paceReleased;
+    await route.fallback();
+  });
+  try {
+    await page.reload();
+    await expect(pace).toContainText('€1,200');
+    await expect.poll(() => paceHeld).toBe(true);
+  } finally {
+    releasePace();
+  }
+  await expect(pace).toContainText('€1,300');
+
   await page.goto('/settings/appearance');
   await expect(settingsDialog(page).root).toBeVisible();
   await expect.poll(() => readSavedData(page)).not.toBe(null);
@@ -554,19 +599,28 @@ for (const outage of OUTAGES) {
   });
 }
 
-test('a session revoked on the server clears saved data and is not reopened offline', async ({
+test('a session revoked on the server clears saved data, signs out other tabs and is not reopened offline', async ({
   page,
   context,
-  freshAccount: _account,
+  bankData,
 }) => {
+  await bankData({accounts: [{balance: '1234.56'}]});
   await page.goto('/');
   await expect(sidebar(page).navigation).toBeVisible();
   await expect.poll(() => readSavedData(page)).not.toBe(null);
+  const other = await context.newPage();
+  await other.goto('/accounts');
+  const otherTotal = accountsPage(other).total;
+  await expect(otherTotal).toContainText('1,234.56');
   const revoked = await logOutOnServer(page);
   expect(revoked.status()).toBe(200);
   await page.reload();
   await expect(page).toHaveURL(/\/login$/);
   await expect.poll(() => readSavedData(page)).toBe(null);
+  await expect(other).toHaveURL(/\/login$/);
+  await expect(otherTotal).toBeHidden();
+  await expect(sidebar(other).navigation).toBeHidden();
+  await other.close();
   await waitForOfflineShell(page);
   await context.setOffline(true);
   await page.reload();

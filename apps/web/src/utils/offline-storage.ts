@@ -11,23 +11,26 @@ import {toast} from 'sonner';
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {hasLeftPage} from '@/utils/api';
+import {hasLeftPage, onAccountChangeElsewhere} from '@/utils/api';
 import {clearKnownSizes} from '@/utils/known-sizes';
+import {OFFLINE_LIMIT_MS, withinOfflineLimit} from '@/utils/saved-data';
 import {writeStorage} from '@/utils/storage';
 
 const CACHE_KEY = 'wisp-offline-cache';
-export const OFFLINE_MAX_AGE = 24 * 60 * 60 * 1000;
 // apps/web/docs/pwa.md, "Offline shell": query data is saved for offline use.
 const RECENT_DATA_BUDGET = 2 * 1024 * 1024;
-const savedQueryRoots = new Map<unknown, 'kept' | 'recent'>([
-  [CURRENT_ACCOUNT_KEY[0], 'kept'],
+const savedBankDataRoots = new Map<unknown, 'kept' | 'recent'>([
   [bankQueryKeys.connections[0], 'kept'],
   [bankQueryKeys.reportingCurrency[0], 'kept'],
-  [bankQueryKeys.connectedBankLogos[0], 'kept'],
-  ['bank-logo', 'recent'],
   [bankQueryKeys.transactionsRoot[0], 'recent'],
   [bankQueryKeys.transactionRoot[0], 'recent'],
   [dashboardQueryKeys.root[0], 'recent'],
+]);
+const savedQueryRoots = new Map<unknown, 'kept' | 'recent'>([
+  [CURRENT_ACCOUNT_KEY[0], 'kept'],
+  [bankQueryKeys.connectedBankLogos[0], 'kept'],
+  ['bank-logo', 'recent'],
+  ...savedBankDataRoots,
 ]);
 const SAVE_FAILED_TOAST = 'offline-save-failed';
 let saveFailed = false;
@@ -50,6 +53,9 @@ function savedSize(query: SavedQuery) {
 
 export const isAccountQuery = ({queryKey}: {queryKey: QueryKey}) =>
   queryKey[0] === CURRENT_ACCOUNT_KEY[0];
+
+export const isSavedBankData = ({queryKey}: {queryKey: QueryKey}) =>
+  savedBankDataRoots.has(queryKey[0]);
 
 function clearOfflineCache() {
   if (hasLeftPage()) return;
@@ -124,17 +130,18 @@ export function createOfflinePersistence(
     };
   };
 
-  window.addEventListener('storage', (event) => {
-    if (event.key !== CACHE_KEY || event.newValue !== null) return;
-    if (queryClient.getQueryData(CURRENT_ACCOUNT_KEY)) signOut();
-    else if (queryClient.isFetching({queryKey: CURRENT_ACCOUNT_KEY}))
+  onAccountChangeElsewhere((signedInAccountId) => {
+    const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
+    if (account) {
+      if (account.id !== signedInAccountId) signOut();
+    } else if (queryClient.isFetching({queryKey: CURRENT_ACCOUNT_KEY}))
       void queryClient
         .cancelQueries({queryKey: CURRENT_ACCOUNT_KEY})
         .then(() => queryClient.refetchQueries({queryKey: CURRENT_ACCOUNT_KEY}));
   });
   window.setInterval(() => {
     const account = queryClient.getQueryState(CURRENT_ACCOUNT_KEY);
-    if (account?.data && Date.now() - account.dataUpdatedAt >= OFFLINE_MAX_AGE) {
+    if (account?.data && !withinOfflineLimit(account.dataUpdatedAt)) {
       if (onlineManager.isOnline())
         void queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
       else dropSavedData(queryClient);
@@ -148,9 +155,12 @@ export function createOfflinePersistence(
     retry,
     deserialize: (value) => {
       const saved = JSON.parse(value) as PersistedClient;
-      saved.clientState.queries = saved.clientState.queries.filter(
-        (query) => Date.now() - query.state.dataUpdatedAt < OFFLINE_MAX_AGE,
-      );
+      const isOnline = onlineManager.isOnline();
+      saved.clientState.queries = saved.clientState.queries
+        .filter((query) => withinOfflineLimit(query.state.dataUpdatedAt))
+        .map((query) =>
+          isOnline ? {...query, state: {...query.state, isInvalidated: true}} : query,
+        );
       if (!saved.clientState.queries.some(isAccountQuery)) {
         clearOfflineCache();
         saved.clientState.queries = [];
@@ -187,7 +197,7 @@ export function createOfflinePersistence(
   });
   return {
     persister,
-    maxAge: OFFLINE_MAX_AGE,
+    maxAge: OFFLINE_LIMIT_MS,
     buster: 'wisp-offline-v9',
     dehydrateOptions: {
       shouldDehydrateMutation: () => false,
@@ -195,7 +205,7 @@ export function createOfflinePersistence(
         savedQueryRoots.has(query.queryKey[0]) &&
         !(query.meta?.background && savedQueryRoots.get(query.queryKey[0]) === 'recent') &&
         query.state.data != null &&
-        Date.now() - query.state.dataUpdatedAt < OFFLINE_MAX_AGE,
+        withinOfflineLimit(query.state.dataUpdatedAt),
     },
   };
 }
