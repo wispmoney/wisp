@@ -104,7 +104,7 @@ describe('Bank import preview', () => {
 		expect(refused.body).toMatchObject({
 			code: 'account_limit_reached',
 			message:
-				"Couldn't add more than 100 imported accounts, the most Wisp keeps. Remove accounts you no longer need first. Nothing was imported.",
+				"Couldn't add more than 100 imported accounts. That's the most Wisp keeps. Remove accounts you no longer need on Accounts, then import again. Nothing was imported.",
 		});
 		expect(await written(owner)).toEqual(before);
 
@@ -179,7 +179,7 @@ describe('Bank import preview', () => {
 				`/bank-connections/${(await fixtures.connections.findOneByOrFail({accountId: owner.id})).id}/accounts/${account.id}`,
 			)
 			.set('Origin', ORIGIN)
-			.send({alias: 'Example current account'})
+			.send({alias: 'Example current account', bankName: 'Example Bank'})
 			.expect(200);
 
 		const after = await written(owner);
@@ -201,7 +201,7 @@ describe('Bank import preview', () => {
 					cashAccountType: null,
 					maskedIdentifier: null,
 					currency: 'EUR',
-					bankName: null,
+					bankName: 'Example Bank',
 					imported: true,
 					rowCount: 7,
 					rowsAdded: 0,

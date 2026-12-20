@@ -897,7 +897,7 @@ test.describe('statement file import on Accounts', () => {
       code: 'legacy_xls_not_supported',
       file: 'statement.xls',
       title: "Old Excel files aren't supported",
-      description: 'Download the statement as CAMT.053, MT940, CSV or Excel (.xlsx) instead.',
+      description: 'Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead.',
     },
     {
       name: 'a PDF statement',
@@ -905,7 +905,7 @@ test.describe('statement file import on Accounts', () => {
       file: 'statement.pdf',
       title: "PDF statements can't be read yet",
       description:
-        'Download the statement from your bank as CSV, CAMT.053, MT940, OFX or Excel (.xlsx) instead.',
+        'Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file instead.',
     },
   ] as const) {
     test(`${name} is refused with the formats to download instead`, async ({page}) => {
@@ -965,7 +965,7 @@ test.describe('statement file import on Accounts', () => {
       alert.getByText("This file doesn't look the way Rabobank's exports usually do"),
     ).toBeVisible();
     await expect(alert).toHaveText(
-      /Wisp didn't import anything from it\. Try exporting it again, or use CAMT\.053 or MT940 if your bank offers them\.$/,
+      /Try exporting it again, or use CAMT\.053 or MT940 if your bank offers them\. Nothing was imported\.$/,
     );
     await expect(dialog.getByRole('button', {name: 'Choose files'})).toBeVisible();
   });
@@ -1383,7 +1383,7 @@ test.describe('statement file import on Accounts', () => {
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
     const alert = dialog.getByRole('alert');
-    await expect(alert.getByText("Working out the columns didn't work this time")).toBeVisible();
+    await expect(alert.getByText("Wisp can't work out columns right now")).toBeVisible();
     await expect(alert).toContainText(
       'Try again later. Each try counts towards the 5 allowed in 24 hours. Nothing was imported.',
     );
@@ -1394,7 +1394,7 @@ test.describe('statement file import on Accounts', () => {
 
     await expect(alert.getByText("Wisp couldn't work out this file's columns")).toBeVisible();
     await expect(alert).toContainText(
-      'Nothing was imported. Try another export format from your bank, such as CAMT.053 or MT940.',
+      'Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.',
     );
     await expect(dialog.getByRole('button', {name: 'Work out the columns'})).toHaveCount(0);
 

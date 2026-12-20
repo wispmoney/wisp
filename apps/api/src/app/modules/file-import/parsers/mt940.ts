@@ -5,6 +5,7 @@ import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
 import {InformationFields, informationFields} from './mt940-information';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, institutionBic} from './parse-result';
 import {latin1HeadWithoutBom} from './sniff';
+import {balancesAfter} from './statement-balance';
 
 const TAG = /^:(\d{2}[A-Z]?):(.*)$/;
 const BALANCE = /^([CD])(\d{6})([A-Z]{3})(\d{1,15},\d*)$/;
@@ -136,12 +137,12 @@ function parseStatement(statement: RawStatement): NormalizedStatement {
 
 	const rows = entries.map((entry) => parseEntry(entry, opening.currency, closing.date, abnAmro));
 	const scale = amountScale(opening.amount, closing.amount, ...rows.map(({decimal}) => decimal));
-	let running = opening.amount.units;
-	const balances = rows.map(({decimal}) => {
-		running += decimal.units;
-		return formatUnits(running, scale);
-	});
-	if (running !== closing.amount.units) throw new ParseRefusal('parse_failed');
+	const balances = balancesAfter(
+		opening.amount.units,
+		rows.map(({decimal}) => decimal.units),
+		closing.amount.units,
+	);
+	if (!balances) throw new ParseRefusal('parse_failed');
 
 	const {iban, otherId} = accountOf(account, abnAmro);
 	return {
@@ -156,7 +157,7 @@ function parseStatement(statement: RawStatement): NormalizedStatement {
 		entriesSkipped: 0,
 		openingBalance: {date: opening.date, amount: formatUnits(opening.amount.units, scale)},
 		closingBalance: {date: closing.date, amount: formatUnits(closing.amount.units, scale)},
-		rows: rows.map(({row}, index) => ({...row, balanceAfter: balances[index]})),
+		rows: rows.map(({row}, index) => ({...row, balanceAfter: formatUnits(balances[index], scale)})),
 	};
 }
 

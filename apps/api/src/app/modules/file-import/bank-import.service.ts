@@ -15,7 +15,7 @@ import type {
 	BankImportSummary,
 	ResolveBankImportDoubtfulRowRequest,
 } from '@wisp/contracts';
-import {BANK_IMPORT_MAX_IMPORTED_ACCOUNTS, bankNameKey} from '@wisp/contracts';
+import {BANK_IMPORT_MAX_IMPORTED_ACCOUNTS, UNKNOWN_BANK, bankNameKey} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {Between, DataSource, EntityManager, FindOperator, FindOptionsSelect, In, IsNull, Not} from 'typeorm';
 
@@ -27,11 +27,14 @@ import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {
 	BankIdentity,
+	accountBank,
 	bicBankIdentity,
 	differentBanks,
-	identityBankName,
+	fileAccountBank,
+	fileBankAccountId,
 	namedBank,
 	strongerBankIdentity,
+	transactionBank,
 } from '@modules/banking/bank-identity';
 import {
 	MATCH_WINDOW_DAYS,
@@ -383,11 +386,7 @@ export class BankImportService {
 		>();
 		for (const entry of found) {
 			const {account, rows, target} = entry;
-			const key =
-				account?.id ??
-				(entry.placed.bank
-					? `new-bank:${bankNameKey(entry.placed.bank)}:${rows.currency}`
-					: `new:${entry.identity!.providerAccountId}`);
+			const key = account?.id ?? fileAccountKey(entry.placed);
 			const days = rows.byFormat.flatMap((part) => part.rows.flatMap((row) => matchDay(row) ?? [])).sort();
 			const known = byAccount.get(key);
 			if (known) {
@@ -410,7 +409,7 @@ export class BankImportService {
 				cashAccountType: account?.cashAccountType ?? null,
 				maskedIdentifier: account?.maskedIdentifier ?? null,
 				currency: rows.currency,
-				bankName: synced ? account.bankConnection.aspspName.trim() : fileBankName(rows, learnedBanks),
+				bankName: account ? accountBank(account) : fileBankName(rows, learnedBanks),
 				imported: !synced,
 				rowCount: 0,
 				rowsAdded: 0,
@@ -760,7 +759,7 @@ export class BankImportService {
 										ownerId,
 										transactionId,
 										row.ownerEdits,
-										account.bankConnection.aspspName,
+										accountBank(account),
 									);
 								}
 								await manager.query(
@@ -1179,7 +1178,7 @@ export class BankImportService {
 				isActive: true,
 			}),
 		);
-		fileAccounts.add(account);
+		fileAccounts.add(account, rows);
 		return {account, connection, created: true};
 	}
 
@@ -1261,7 +1260,7 @@ export class BankImportService {
 					note: imported.note,
 					tagIds: (await findTagIds(manager, [imported.id])).get(imported.id) ?? [],
 				},
-				candidate.bankAccount?.bankConnection?.aspspName,
+				transactionBank(candidate),
 			);
 			resolvedTransactionId = candidate.id;
 			record.rowsAdded -= 1;
@@ -1719,14 +1718,12 @@ async function importedAccountRoom(manager: EntityManager, ownerId: Account['id'
 
 class FileAccounts {
 	private readonly byKey = new Map<string, BankAccount>();
-	private readonly byBank = new Map<string, BankAccount>();
 
 	private constructor(accounts: readonly BankAccount[]) {
-		for (const account of accounts) this.add(account);
+		for (const account of accounts) this.register(accountKey(account.currency, account.providerAccountId), account);
 		for (const account of accounts) {
-			const bank = account.iban ? null : identityBankName(account.bankIdentity);
-			const ofBank = bank === null ? null : bankKey(account.currency, bank);
-			if (ofBank && !this.byBank.has(ofBank)) this.byBank.set(ofBank, account);
+			const bank = account.iban ? null : accountBank(account);
+			if (bank !== null) this.register(bankKey(account.currency, bank), account);
 		}
 	}
 
@@ -1753,27 +1750,30 @@ class FileAccounts {
 	}
 
 	find(rows: AccountRows): {account: BankAccount | null; identity: FileAccountIdentity} {
-		const identity = fileAccountIdentity(rows);
-		const exact = this.byKey.get(accountKey(rows.currency, identity.providerAccountId));
-		const ofBank = rows.bank ? this.byBank.get(bankKey(rows.currency, rows.bank)) : undefined;
-		return {account: exact ?? ofBank ?? null, identity};
+		return {account: this.byKey.get(fileAccountKey(rows)) ?? null, identity: fileAccountIdentity(rows)};
 	}
 
-	add(account: BankAccount): void {
-		const key = accountKey(account.currency, account.providerAccountId);
-		if (!this.byKey.has(key)) this.byKey.set(key, account);
-		const bank = fileAccountBank(account.providerAccountId, account.currency);
-		const ofBank = bank === null ? null : bankKey(account.currency, bank);
-		if (ofBank && !this.byBank.has(ofBank)) this.byBank.set(ofBank, account);
+	add(account: BankAccount, rows: AccountRows): void {
+		this.register(fileAccountKey(rows), account);
 	}
+
+	private register(key: string, account: BankAccount): void {
+		if (!this.byKey.has(key)) this.byKey.set(key, account);
+	}
+}
+
+function fileAccountKey(rows: AccountRows): string {
+	return rows.bank
+		? bankKey(rows.currency, rows.bank)
+		: accountKey(rows.currency, fileAccountIdentity(rows).providerAccountId);
 }
 
 function accountKey(currency: string, providerAccountId: string): string {
-	return `${currency}:${providerAccountId}`;
+	return `account:${currency}:${providerAccountId}`;
 }
 
 function bankKey(currency: string, bank: string): string {
-	return `${currency}:${bankNameKey(bank)}`;
+	return `bank:${currency}:${bankNameKey(bank)}`;
 }
 
 function statementBankEvidence(
@@ -1960,7 +1960,7 @@ function importNumbering({format, layout}: BankImport): string | null {
 function fileAccountIdentity({identifier, iban, bank, currency}: AccountRows): FileAccountIdentity {
 	if (bank) {
 		return {
-			providerAccountId: `${FILE_BANK_ACCOUNT_PREFIX}${bank}:${currency}`,
+			providerAccountId: fileBankAccountId(bank, currency),
 			hashSeed: `bank:${bank}:${currency}`,
 			name: `${bank} ${currency}`,
 		};
@@ -1974,17 +1974,8 @@ function fileAccountIdentity({identifier, iban, bank, currency}: AccountRows): F
 
 type FileAccountIdentity = {providerAccountId: string; hashSeed: string; name: string};
 
-const FILE_BANK_ACCOUNT_PREFIX = 'file-bank:';
-
-function fileAccountBank(providerAccountId: string, currency: string): string | null {
-	const suffix = `:${currency}`;
-	return providerAccountId.startsWith(FILE_BANK_ACCOUNT_PREFIX) && providerAccountId.endsWith(suffix)
-		? providerAccountId.slice(FILE_BANK_ACCOUNT_PREFIX.length, -suffix.length)
-		: null;
-}
-
-function fileBankAccountOf(providerAccountId: string, bank: string, currency: string): boolean {
-	const ofBank = fileAccountBank(providerAccountId, currency);
+function fileBankAccountOf(account: BankAccount, bank: string): boolean {
+	const ofBank = fileAccountBank(account);
 	return ofBank !== null && bankNameKey(ofBank) === bankNameKey(bank);
 }
 
@@ -2064,7 +2055,7 @@ function placedEvidence(rows: AccountRows, account: BankAccount, headerlessLayou
 	if (
 		!rows.bank ||
 		!rows.byFormat.every((part) => headerlessPart(part, headerlessLayouts)) ||
-		fileBankAccountOf(account.providerAccountId, rows.bank, rows.currency)
+		fileBankAccountOf(account, rows.bank)
 	) {
 		return rows;
 	}
@@ -2088,11 +2079,10 @@ function accountChoiceKey(bank: string, currency: string): string {
 }
 
 function byBankThenName(accounts: readonly BankAccount[], bank: string): BankAccount[] {
-	const bankRank = ({bankConnection}: BankAccount) =>
-		Number(
-			bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE ||
-				bankNameKey(bankConnection.aspspName) !== bankNameKey(bank),
-		);
+	const bankRank = (account: BankAccount) => {
+		const ofAccount = accountBank(account);
+		return Number(ofAccount === null || bankNameKey(ofAccount) !== bankNameKey(bank));
+	};
 	const shownName = ({alias, details, name}: BankAccount) => alias || details || name || '';
 	return [...accounts].sort(
 		(left, right) =>
@@ -2113,7 +2103,7 @@ function toAccountCandidate(account: BankAccount): BankImportAccountCandidate {
 		cashAccountType: account.cashAccountType,
 		maskedIdentifier: account.maskedIdentifier,
 		currency: account.currency,
-		bankName: account.bankConnection.aspspName.trim(),
+		bankName: accountBank(account) ?? UNKNOWN_BANK,
 		imported: account.bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE,
 	};
 }
