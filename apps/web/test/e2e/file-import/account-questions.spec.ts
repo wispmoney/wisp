@@ -208,6 +208,7 @@ test.describe('which account a statement is', () => {
       const tiles = question.getByTestId('bank-import-account-tile');
       await expect(tiles).toHaveCount(3);
       await expect(tiles.last().locator('svg.lucide-plus')).toBeVisible();
+      await animationsSettled(files.sheet);
       const [accountTile, newTile] = await Promise.all([boxOf(tiles.first()), boxOf(tiles.last())]);
       expect(newTile.x).toBe(accountTile.x);
       expect(newTile.width).toBe(accountTile.width);

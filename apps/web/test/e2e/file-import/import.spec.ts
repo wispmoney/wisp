@@ -1,5 +1,10 @@
 import type {Page} from '@playwright/test';
-import type {ErrorResponse, TestBankDataRequest, UpdateBankAccountRequest} from '@wisp/contracts';
+import type {
+  BankConnection,
+  ErrorResponse,
+  TestBankDataRequest,
+  UpdateBankAccountRequest,
+} from '@wisp/contracts';
 
 import {
   API_URL,
@@ -293,9 +298,15 @@ test.describe('importing statement files', () => {
     await files.done.click();
     await expect(dialog).toBeHidden();
     await expect(sidebar(page).addData).toBeFocused();
+    const stored = (await (
+      await page.request.get(`${API_URL}/bank-connections`)
+    ).json()) as BankConnection[];
+    expect(stored.flatMap(({bankAccounts}) => bankAccounts.map(({alias}) => alias))).toEqual([
+      'Example everyday account',
+    ]);
   });
 
-  test('once files are imported, Settings › Data lists the import and Add data leaves out the AI notice', async ({
+  test("Settings › Data lists an import with its account's name, the day and its possible duplicates", async ({
     page,
     bankData,
   }) => {
@@ -314,8 +325,14 @@ test.describe('importing statement files', () => {
     const row = page.getByRole('region', {name: 'Imports'}).getByRole('button').first();
     await expect(row).toContainText('3 files · 3 new');
     await expect(row).toContainText('Today · Example everyday account · 1 possible duplicate');
+  });
 
-    await page.keyboard.press('Escape');
+  test('once a file is imported, Add data leaves out the AI notice', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await importStatements(page.request, [MAY]);
+    await page.goto('/accounts');
     const files = statementImport(page);
     await files.open();
     await expect(files.sheet.getByText('Drop statement files here')).toBeVisible();

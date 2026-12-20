@@ -123,7 +123,7 @@ async function importOverSyncedRows(
   return transactionIds;
 }
 
-async function laterImportOverRemovedRows(page: Page) {
+async function importOverRemovedMatch(page: Page) {
   await importStatements(page.request, [
     otherAccountStatement('earlier.xml', [
       {amount: '-23.40', day: '2026-10-01', info: 'Example Grocer', reference: 'EARLIER-1'},
@@ -239,11 +239,12 @@ test.describe('possible duplicates and balances', () => {
     ]);
   });
 
-  test('a save that is rate limited keeps the unsaved answers chosen, including a row nothing matches any more', async ({
+  test('a save that is rate limited keeps the unsaved answers chosen, including a row nothing matches any more, and saves them on the next try', async ({
     page,
     freshAccount: _account,
   }) => {
-    const {refundRow} = await laterImportOverRemovedRows(page);
+    const {grocerRow, refundRow} = await importOverRemovedMatch(page);
+    const resolves = watchResolves(page);
     await rateLimited(page, `${API_URL}/bank-imports/*/doubtful-rows/${refundRow.id}/resolve`, {
       times: 1,
       body: {statusCode: 429, message: 'Synthetic failure'},
@@ -274,13 +275,22 @@ test.describe('possible duplicates and balances', () => {
     await expect(dialog.getByRole('button', {name: 'Save 2 answers'})).toBeEnabled();
     await expect(refund.getByRole('alert')).toHaveCount(0);
     await expect(bakery.getByRole('radio', {name: "It's a new transaction"})).toBeChecked();
+
+    await dialog.getByRole('button', {name: 'Save 2 answers'}).click();
+    await expect(refund.getByRole('status')).toHaveText('Kept as new');
+    await expect(bakery.getByRole('status')).toHaveText('Kept as new');
+    expect(resolves).toEqual([
+      {decision: 'duplicate', transactionId: grocerRow.candidates[0].id},
+      {decision: 'new'},
+      {decision: 'new'},
+    ]);
   });
 
   test('keeps a doubtful row whose answer failed open with its choice, saves only the rows with one, and saves it on the next try', async ({
     page,
     freshAccount: _account,
   }) => {
-    const {grocerRow, refundRow} = await laterImportOverRemovedRows(page);
+    const {grocerRow, refundRow} = await importOverRemovedMatch(page);
     const resolves = watchResolves(page);
     await errorReply(page, `${API_URL}/bank-imports/*/doubtful-rows/${refundRow.id}/resolve`, {
       times: 1,

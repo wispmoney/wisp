@@ -71,7 +71,7 @@ test.describe('Add data', () => {
     await expect(sheet).toBeHidden();
   });
 
-  test('an imported statement shows its account on Accounts and its import in Settings › Data', async ({
+  test("an imported statement's account shows on Accounts as imported up to its last day", async ({
     page,
     freshAccount: _account,
   }) => {
@@ -83,6 +83,13 @@ test.describe('Add data', () => {
     await expect(accounts.accounts).toHaveCount(1);
     await expect(accounts.main.getByText('Imported · up to 10 Mar')).toBeVisible();
     await expect(accounts.main.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
+  });
+
+  test("an imported statement's import shows in Settings › Data with what it added", async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await importStatements(page.request, [statementFile('example-statement.xml', STATEMENT)]);
     await page.goto('/settings/data');
     await expect(
       page.getByRole('region', {name: 'Imports'}).getByRole('button', {name: /3 new/}),
