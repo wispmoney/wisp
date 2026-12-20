@@ -4,10 +4,7 @@ Recipes and traps for the web tests. Rendering tests are Playwright specs in `te
 
 ## Which specs need the stack
 
-Playwright specs come in two kinds:
-
-- **Stack specs** create their accounts and data through the real API (`freshAccount`, `bankData`). They need the E2E stack.
-- **Fully mocked specs** answer every API call through the mock helpers and declare `test.use({storageState: {cookies: [], origins: []}})`. List them with `git grep -l "storageState: {cookies: \[\], origins: \[\]}" test`. They run without Docker:
+Tests create their accounts and data through the real API (`freshAccount`, `bankData`) and need the E2E stack. Only states the API can't produce on demand are mocked (`docs/e2e-helpers.md`); a describe that mocks every call, such as the worst-case data of a layout spec, declares `test.use({storageState: {cookies: [], origins: []}})`. Those tests run without Docker:
 
 ```bash
 npm run test:e2e:specs -- <spec> --project=chromium
@@ -23,7 +20,9 @@ Each test signs up its own account, so tests run in parallel (`workers` in `play
 
 ## Choosing what to run locally
 
-- Home specs build on `mockSyntheticHome` (`test/data/home-history.data.ts`). `test/e2e/home/layout.spec.ts` checks every width for overflow and cut amounts; `test/e2e/home/loading.spec.ts` fails a section that shifts the page as it fills in. When Home gains a query, add its mock there, its delay to that spec's `STAGGER` and its empty answer to `mockEmptyHome` in `test/utils/api-mocks.ts`; when a row layout changes, grep `test/e2e` for `boxOf(` on the surface you changed and run those specs too.
+- When Home gains a query, add its mock to the worst-case `mockSyntheticHome` (`test/data/home-history.data.ts`), its delay to `STAGGER` in `test/e2e/home/loading.spec.ts` and its empty answer to `mockEmptyHome` (`test/utils/api-mocks.ts`). After a row layout change, run the specs that grep finds for `boxOf(` on it.
+- Test mode never queues currency conversion: after a reporting-currency change, "recalculating" holds until the next `bankData` call converts.
+- The stack has no push keys: Notifications tests use `withPushKey`. A spec mocking reads on a real-data page sets `serviceWorkers: 'block'`, or the offline shell answers some reads before `page.route`.
 - Run the full suite locally only for cross-cutting changes (`src/utils/api.ts`, `src/query-client.ts`, routing, auth, providers, shared layout or `src/components/ui`) or to reproduce a CI failure the logs do not explain.
 
 ## Local runs and shared servers
@@ -89,7 +88,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 
 ## Merchant logo rendering
 
-Run `test/e2e/banking/merchant-logos.spec.ts` locally with localhost for both the web and API URLs, or its image server's cookie and same-site origin do not match. It mocks the API, so verify logo authorization against the API itself.
+Run `test/e2e/banking/merchant-logos.spec.ts` locally with localhost for both the web and API URLs, or its image server's cookie and same-site origin do not match.
 
 ## Main flows: axe and Firefox
 
