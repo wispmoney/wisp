@@ -15,11 +15,8 @@ import {
 	NO_COMPARISONS,
 	baselineCounts,
 	completePeriodsBefore,
-	countedThrough,
 	coversWholePeriod,
 	earliestStart,
-	hasGap,
-	lastCoveredDayIn,
 	lastYearStart,
 	periodCoverage,
 	previousPeriodStart,
@@ -44,6 +41,7 @@ export type Report = {
 
 export type ScopedReport = Report & {
 	bankAccountIds: readonly string[];
+	allOutOfDate: boolean;
 	completeDays: readonly DateRange[];
 	describe(period: ReportPeriod, oldestStart?: string): ReportScope;
 };
@@ -190,6 +188,18 @@ export function monthPeriod(month: string, calendar: Calendar = CALENDAR_MONTHS)
 	return {start, end: periodEnd(start, 'month', calendar)};
 }
 
+function countedThrough(start: string, end: string, coveredDays: readonly DateRange[]): string | null {
+	const last = coveredDays.findLast((range) => range.from <= end && start <= range.to);
+	if (!last) return null;
+	return last.to < end ? last.to : end;
+}
+
+function lastCoveredDayIn({start, end}: {start: string; end: string}, lastCoveredDay: string | null): string | null {
+	if (!lastCoveredDay) return null;
+	const through = lastCoveredDay < end ? lastCoveredDay : end;
+	return through < start ? null : through;
+}
+
 export function ownerWideReport(coveredDays: readonly DateRange[], asOf: string): Report {
 	return {
 		bankAccountIds: undefined,
@@ -199,7 +209,7 @@ export function ownerWideReport(coveredDays: readonly DateRange[], asOf: string)
 		count({start, end}) {
 			const from = start ?? coveredDays.at(0)?.from ?? end;
 			const through = countedThrough(from, end, coveredDays);
-			const gap = through !== null && hasGap({start: from, end, through, asOf}, coveredDays);
+			const gap = through !== null && end < asOf && periodCoverage(from, through, coveredDays) !== 'whole';
 			return {through, covered: through !== null, comparableDays: gap ? [] : coveredDays};
 		},
 	};
@@ -262,6 +272,7 @@ export function commonDayReport(
 		bankAccountIds,
 		calendar,
 		lastCoveredDay,
+		allOutOfDate: inDate.length === 0,
 		coveredDays,
 		completeDays,
 		count,

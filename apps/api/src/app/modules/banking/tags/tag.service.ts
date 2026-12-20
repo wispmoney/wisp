@@ -32,7 +32,6 @@ import {
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
 } from '../services/bank-transaction-filters';
-import {DataCoverageService} from '../services/data-coverage.service';
 import {ImportedRowRecordsRegistry} from '../services/imported-row-records';
 import {
 	type PeriodKeys,
@@ -53,7 +52,6 @@ export class TagService {
 		@InjectRepository(Tag) private readonly tagRepository: Repository<Tag>,
 		@InjectRepository(BankTransaction) private readonly bankTransactionRepository: Repository<BankTransaction>,
 		private readonly importedRowRecords: ImportedRowRecordsRegistry,
-		private readonly dataCoverageService: DataCoverageService,
 		private readonly reportScopeService: ReportScopeService,
 	) {}
 
@@ -70,8 +68,8 @@ export class TagService {
 		const grid = periodGrid(query, reportCalendar(owner, scope));
 		if (grid.startOf(period) > asOf) throw new BadRequestException(PERIOD_SPENDING_FUTURE_PERIOD);
 		if (!scope) {
-			const coveredDays = await this.dataCoverageService.findCoveredDays(owner, asOf);
-			return (await this.addUp(owner, comparePeriod({grid, period, asOf}, coveredDays))).spending;
+			const report = await this.reportScopeService.ownerWide(owner, asOf);
+			return (await this.addUp(owner, comparePeriod({grid, period, asOf}, report))).spending;
 		}
 
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);

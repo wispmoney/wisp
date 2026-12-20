@@ -13,8 +13,8 @@ import {addDays} from '../banking.utils';
 import type {PriceChangeWithin} from '../recurring/recurring-changes';
 import type {PriceRun} from '../recurring/recurring-series-detection';
 import {averageCents, formatCents, parseCents, sumCents} from './bank-transaction-summary';
-import {type PeriodGrid, type PeriodStart, dayOfPeriod, periodEndIn, periodLength} from './calendar';
-import {NO_BASELINE_CATEGORIES, lastCoveredDayIn} from './spending-comparison';
+import {type PeriodGrid, type PeriodStart, dayOfPeriod, periodLength} from './calendar';
+import {NO_BASELINE_CATEGORIES} from './spending-comparison';
 
 const MIN_COMPARED_PERIODS = 3;
 const MAX_ABOVE = 2;
@@ -42,7 +42,7 @@ export type CategoryDaySpending = {
 export type CategoryComparison = {
 	grid: PeriodGrid;
 	start: string;
-	lastCoveredDay: string | null;
+	through: string | null;
 	usualStarts: readonly PeriodStart[];
 	accounts: ReadonlyMap<string, readonly DateRange[]>;
 	spending: readonly CategoryDaySpending[];
@@ -51,13 +51,12 @@ export type CategoryComparison = {
 export function findCategoriesStandingOut({
 	grid,
 	start,
-	lastCoveredDay,
+	through,
 	usualStarts,
 	accounts,
 	spending,
 }: CategoryComparison): CategoryStandsOut[] {
 	const length = periodLength(grid, start);
-	const through = lastCoveredDayIn({start, end: periodEndIn(grid, start)}, lastCoveredDay);
 	const throughDay = through ? dayOfPeriod(start, through) : 0;
 	if (usualStarts.length < MIN_COMPARED_PERIODS || throughDay === 0) return [];
 	const belowFromDay =

@@ -3,7 +3,6 @@ import {InjectRepository} from '@nestjs/typeorm';
 import {
 	type BankTransactionCategory,
 	type BankTransactionRecurring,
-	MAX_DAYS_BEHIND,
 	RECURRING_EXPECTED_MAX_DAYS,
 	type RecurringContinuation,
 	type RecurringExpectedPayment,
@@ -193,15 +192,14 @@ export class RecurringSeriesService {
 	private async countMonth(owner: ReportOwner, asOf: string, scope: ReportScopeQuery) {
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const month = monthPeriod(asOf.slice(0, 7));
-		const {through} = report.count(month);
 		const lastMonthEnd = addDays(month.start, -1);
-		const {lastCoveredDay} = report;
 		return {
 			counted: {
 				bankAccountIds: report.bankAccountIds,
 				through:
-					through ??
-					(lastCoveredDay !== null && lastCoveredDay < lastMonthEnd ? lastCoveredDay : lastMonthEnd),
+					report.count(month).through ??
+					report.count({start: null, end: lastMonthEnd}).through ??
+					lastMonthEnd,
 			},
 			described: report.describe(month),
 		};
@@ -284,9 +282,9 @@ export class RecurringSeriesService {
 	}
 
 	private async lastCoveredThrough(owner: ReportingOwner, asOf: string): Promise<string> {
-		const lastCoveredDay = await this.reportScopeService.commonCoveredDay(owner, asOf);
-		const inDate = lastCoveredDay !== null && lastCoveredDay >= addDays(asOf, -MAX_DAYS_BEHIND);
-		return inDate && lastCoveredDay < asOf ? lastCoveredDay : asOf;
+		const report = await this.reportScopeService.allShown(owner, asOf);
+		const through = report.allOutOfDate ? null : report.count({start: null, end: asOf}).through;
+		return through ?? asOf;
 	}
 
 	private async readLists(

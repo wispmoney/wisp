@@ -40,7 +40,7 @@ import {type CoveredDays, DataCoverageService} from './data-coverage.service';
 import {OneOffPurchaseService} from './one-off-purchase.service';
 import {type ReportOwner, ReportScopeService, reportPeriod} from './report-scope.service';
 
-type Counted = Pick<CategoryComparison, 'grid' | 'start' | 'lastCoveredDay' | 'usualStarts' | 'accounts'> & {
+type Counted = Pick<CategoryComparison, 'grid' | 'start' | 'through' | 'usualStarts' | 'accounts'> & {
 	bankAccountIds?: Report['bankAccountIds'];
 };
 
@@ -69,11 +69,16 @@ export class StandsOutService {
 		{asOf, scope}: Scopable<HomeReadQuery>,
 	): Promise<StandsOut | ScopedStandsOut> {
 		if (!scope) {
-			const covered = await this.dataCoverageService.findCovered(owner, asOf);
+			const [covered, report] = await Promise.all([
+				this.dataCoverageService.findCovered(owner, asOf),
+				this.reportScopeService.ownerWide(owner, asOf),
+			]);
+			const grid = calendarGrid('month');
+			const start = monthStart(asOf.slice(0, 7), CALENDAR_MONTHS);
 			return this.pick(owner, asOf, covered, {
-				grid: calendarGrid('month'),
-				start: monthStart(asOf.slice(0, 7), CALENDAR_MONTHS),
-				lastCoveredDay: covered.days.at(-1)?.to ?? null,
+				grid,
+				start,
+				through: report.count({start, end: periodEndIn(grid, start)}).through,
 				usualStarts: usualPaceMonths(asOf.slice(0, 7), covered.days).map((month) =>
 					monthStart(month, CALENDAR_MONTHS),
 				),
@@ -87,14 +92,15 @@ export class StandsOutService {
 		const {accounts} = covered;
 		const usualStarts = await this.reportScopeService.findUsualPeriods(owner.id, report, grid, start);
 		const period = {start, end};
+		const {through} = report.count(period);
 		const items = await this.pick(owner, asOf, covered, {
 			grid,
 			start,
-			lastCoveredDay: report.lastCoveredDay,
+			through,
 			usualStarts,
 			accounts: new Map(report.bankAccountIds.map((id) => [id, accounts.get(id) ?? []])),
 			bankAccountIds: report.bankAccountIds,
-			through: report.count(period).through,
+			judgedAt: through,
 		});
 		return {...items, interval: grid.interval, ...period, scope: report.describe(period, usualStarts[0] ?? start)};
 	}
@@ -103,18 +109,18 @@ export class StandsOutService {
 		owner: ReportingOwner,
 		asOf: string,
 		covered: CoveredDays,
-		counted: Counted & {through?: string | null},
+		counted: Counted & {judgedAt?: string | null},
 	): Promise<StandsOut> {
 		const {start} = counted;
 		const month = start.slice(0, 7);
 		const baseCurrency = totalsCurrency(owner);
 		if (baseCurrency === null) return {baseCurrency, month, items: []};
-		const {bankAccountIds, through = asOf} = counted;
+		const {bankAccountIds, judgedAt = asOf} = counted;
 		const bills = await this.recurringSeriesService.findBills(owner.id, asOf);
-		const active = through ? await this.activeThrough(owner.id, bills, bankAccountIds, through) : [];
+		const active = judgedAt ? await this.activeThrough(owner.id, bills, bankAccountIds, judgedAt) : [];
 
 		const priceRises = active.flatMap((entry) => {
-			const rise = through && recentPriceRise(entry.priceHistory ?? [], through);
+			const rise = judgedAt && recentPriceRise(entry.priceHistory ?? [], judgedAt);
 			return rise ? [{entry, ...rise}] : [];
 		});
 		const risen = new Set(priceRises.map(({entry}) => entry));
@@ -123,14 +129,14 @@ export class StandsOutService {
 			this.recurringChangesService.findNew(
 				owner.id,
 				active.filter(
-					(entry) => !risen.has(entry) && !!through && isFirstPaidRecently(entry.firstDate, through),
+					(entry) => !risen.has(entry) && !!judgedAt && isFirstPaidRecently(entry.firstDate, judgedAt),
 				),
 				covered,
 			),
-			through
+			judgedAt
 				? this.oneOffPurchaseService.findBiggest(owner.id, bills, {
 						from: start,
-						through,
+						through: judgedAt,
 						limit: 1,
 						categorizedOnly: true,
 						bankAccountIds,
@@ -170,16 +176,15 @@ export class StandsOutService {
 
 	private async findCategories(
 		accountId: Account['id'],
-		{grid, start, lastCoveredDay, usualStarts, accounts, bankAccountIds}: Counted,
+		{grid, start, through, usualStarts, accounts, bankAccountIds}: Counted,
 		bills: RecurringBills,
 	) {
-		if (usualStarts.length === 0 || !lastCoveredDay) return [];
-		const end = periodEndIn(grid, start);
-		const days = {from: usualStarts[0], to: lastCoveredDay < end ? lastCoveredDay : end};
+		if (usualStarts.length === 0 || !through) return [];
+		const days = {from: usualStarts[0], to: through};
 		return findCategoriesStandingOut({
 			grid,
 			start,
-			lastCoveredDay,
+			through,
 			usualStarts,
 			accounts,
 			spending: await this.findSpending(accountId, days, {grid, start}, bills, bankAccountIds),

@@ -67,7 +67,6 @@ import {
 	sqlMerchantGroupId,
 	sqlMerchantGroupName,
 } from './bank-transaction-filters';
-import {DataCoverageService} from './data-coverage.service';
 import {
 	type PeriodKeys,
 	type ReportOwner,
@@ -106,7 +105,6 @@ export class MerchantSpendingService {
 		@InjectRepository(BankTransaction)
 		private readonly bankTransactionRepository: Repository<BankTransaction>,
 		private readonly merchantLogoService: MerchantLogoService,
-		private readonly dataCoverageService: DataCoverageService,
 		private readonly reportScopeService: ReportScopeService,
 	) {}
 
@@ -267,8 +265,8 @@ export class MerchantSpendingService {
 		const grid = periodGrid(query, reportCalendar(owner, scope));
 		if (grid.startOf(period) > asOf) throw new BadRequestException(MERCHANT_RANKING_FUTURE_PERIOD);
 		if (!scope) {
-			const coveredDays = await this.dataCoverageService.findCoveredDays(owner, asOf);
-			return (await this.rank(owner, comparePeriod({grid, period, asOf}, coveredDays), query.limit)).ranking;
+			const report = await this.reportScopeService.ownerWide(owner, asOf);
+			return (await this.rank(owner, comparePeriod({grid, period, asOf}, report), query.limit)).ranking;
 		}
 
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
