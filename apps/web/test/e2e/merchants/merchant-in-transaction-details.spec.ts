@@ -237,9 +237,11 @@ for (const scenario of scenarios) {
     await expect(merchant.name(UNBROKEN)).toBeVisible();
     await expect(merchant.kind).toBeVisible();
     await expect(region).toBeFocused();
-    expect(
-      Math.abs((await cornerLine(inspector, region, merchant.kind, true)) - transactionLine),
-    ).toBeLessThanOrEqual(0.5);
+    await expect
+      .poll(async () =>
+        Math.abs((await cornerLine(inspector, region, merchant.kind, true)) - transactionLine),
+      )
+      .toBeLessThanOrEqual(0.5);
     expect(new URL(page.url()).search).toBe(listView);
     await expect(kind).toBeHidden();
     await merchant.name(UNBROKEN).hover();
