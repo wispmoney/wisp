@@ -230,11 +230,18 @@ test.describe('a bank sync that is fine for now', () => {
     test(`keeps ${syncStatus} automatic sync silent while polling`, async ({page, bankData}) => {
       await bankData(bank({syncStatus, syncedAt: ago(HOUR)}));
       const reads = countConnectionReads(page);
+      await page.clock.install();
       await page.goto('/accounts');
       const accounts = accountsPage(page);
       await expect(accounts.totalFigure).toHaveText('€1,335.00');
       await expect(accounts.bank(BANK).getByText('Synced 1h ago')).toBeVisible();
-      await expect.poll(() => reads.count, {timeout: 12_000}).toBeGreaterThan(1);
+      const readsBeforePoll = reads.count;
+      const polled = page.waitForResponse(
+        (response) => response.url() === `${API_URL}/bank-connections`,
+      );
+      await page.clock.runFor(5_000);
+      expect((await polled).ok()).toBe(true);
+      expect(reads.count).toBeGreaterThan(readsBeforePoll);
       await expect(accounts.attention).toHaveCount(0);
       await expect(accounts.main.getByText(/^(Sync failed|Automatic sync is)/)).toHaveCount(0);
     });
