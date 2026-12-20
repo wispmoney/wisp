@@ -13,10 +13,10 @@ import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {hasLeftPage} from '@/utils/api';
 import {clearKnownSizes} from '@/utils/known-sizes';
+import {OFFLINE_LIMIT_MS, withinOfflineLimit} from '@/utils/saved-data';
 import {writeStorage} from '@/utils/storage';
 
 const CACHE_KEY = 'wisp-offline-cache';
-export const OFFLINE_MAX_AGE = 24 * 60 * 60 * 1000;
 // apps/web/docs/pwa.md, "Offline shell": query data is saved for offline use.
 const RECENT_DATA_BUDGET = 2 * 1024 * 1024;
 const savedQueryRoots = new Map<unknown, 'kept' | 'recent'>([
@@ -134,7 +134,7 @@ export function createOfflinePersistence(
   });
   window.setInterval(() => {
     const account = queryClient.getQueryState(CURRENT_ACCOUNT_KEY);
-    if (account?.data && Date.now() - account.dataUpdatedAt >= OFFLINE_MAX_AGE) {
+    if (account?.data && !withinOfflineLimit(account.dataUpdatedAt)) {
       if (onlineManager.isOnline())
         void queryClient.invalidateQueries({queryKey: CURRENT_ACCOUNT_KEY});
       else dropSavedData(queryClient);
@@ -148,9 +148,12 @@ export function createOfflinePersistence(
     retry,
     deserialize: (value) => {
       const saved = JSON.parse(value) as PersistedClient;
-      saved.clientState.queries = saved.clientState.queries.filter(
-        (query) => Date.now() - query.state.dataUpdatedAt < OFFLINE_MAX_AGE,
-      );
+      const isOnline = onlineManager.isOnline();
+      saved.clientState.queries = saved.clientState.queries
+        .filter((query) => withinOfflineLimit(query.state.dataUpdatedAt))
+        .map((query) =>
+          isOnline ? {...query, state: {...query.state, isInvalidated: true}} : query,
+        );
       if (!saved.clientState.queries.some(isAccountQuery)) {
         clearOfflineCache();
         saved.clientState.queries = [];
@@ -187,7 +190,7 @@ export function createOfflinePersistence(
   });
   return {
     persister,
-    maxAge: OFFLINE_MAX_AGE,
+    maxAge: OFFLINE_LIMIT_MS,
     buster: 'wisp-offline-v9',
     dehydrateOptions: {
       shouldDehydrateMutation: () => false,
@@ -195,7 +198,7 @@ export function createOfflinePersistence(
         savedQueryRoots.has(query.queryKey[0]) &&
         !(query.meta?.background && savedQueryRoots.get(query.queryKey[0]) === 'recent') &&
         query.state.data != null &&
-        Date.now() - query.state.dataUpdatedAt < OFFLINE_MAX_AGE,
+        withinOfflineLimit(query.state.dataUpdatedAt),
     },
   };
 }

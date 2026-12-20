@@ -2,13 +2,23 @@ import type {Page, Request, Route} from '@playwright/test';
 import type {BankConnection} from '@wisp/contracts';
 
 import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
+import {
+  HOME_CONNECTION,
+  HOME_NOW,
+  USUAL_SPENDING,
+  homeHistory,
+  mockHomeHistory,
+} from '../../data/home-history.data';
 import {API_URL, createVerifiedAccount, expect, test} from '../../fixtures';
 import {HomePage} from '../../pages/home.page';
 import {LoginPage} from '../../pages/login.page';
 import {SecuritySettingsPage} from '../../pages/security-settings.page';
 import {SignupPage} from '../../pages/signup.page';
 import {
+  SETTLED_REPORTING_CURRENCY,
   fulfillJson,
+  mockBankConnections,
+  mockJson,
   routeBankConnectionsApi,
   transformBankConnections,
 } from '../../utils/api-mocks';
@@ -866,6 +876,45 @@ test('confirms a saved session before routing on an online reload', async ({
   freshAccount: _account,
   homePage,
 }) => {
+  await page.clock.install({time: HOME_NOW});
+  await page.route(`${API_URL}/bank-connections/*/refresh`, (route) =>
+    route.fulfill({status: 204}),
+  );
+  await mockBankConnections(page, [HOME_CONNECTION]);
+  await mockHomeHistory(page);
+  await mockJson(page, '**/reporting-currency', SETTLED_REPORTING_CURRENCY);
+  await page.goto('/');
+  await expect(homePage.paceFigure).toHaveText('€1,200');
+  await expect
+    .poll(async () =>
+      (await readCache(page))?.clientState.queries.some(
+        (query) => query.queryKey[1] === 'spending-pace',
+      ),
+    )
+    .toBe(true);
+  const raised = homeHistory({
+    spending: () => ({...USUAL_SPENDING, HOUSING_AND_UTILITIES: 1300}),
+  });
+  let releasePace!: () => void;
+  const paceReleased = new Promise<void>((resolve) => (releasePace = resolve));
+  let paceHeld = false;
+  await page.route('**/bank-transactions/spending-pace?**', async (route) => {
+    paceHeld = true;
+    await paceReleased;
+    await fulfillJson(
+      route,
+      raised.paceOf(new URL(route.request().url()).searchParams.get('asOf')!),
+    );
+  });
+  try {
+    await page.reload();
+    await expect(homePage.paceFigure).toHaveText('€1,200');
+    await expect.poll(() => paceHeld).toBe(true);
+  } finally {
+    releasePace();
+  }
+  await expect(homePage.paceFigure).toHaveText('€1,300');
+
   await page.goto('/settings/appearance');
   await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
