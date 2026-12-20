@@ -1,5 +1,5 @@
 import type {BrowserContext, Page, Route} from '@playwright/test';
-import type {Account, ErrorResponse} from '@wisp/contracts';
+import type {Account} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
 import {
@@ -15,7 +15,7 @@ import {
   signupForm,
   test,
 } from '../../fixtures';
-import {fulfillJson, holdRequests, loseConnection} from '../../utils/api-mocks';
+import {fulfillError, fulfillJson, holdRequests, loseConnection} from '../../utils/api-mocks';
 import {
   SAVED_DATA_KEY,
   flushPersistence,
@@ -261,9 +261,7 @@ test('a save finishing after logout and a new login does not sign out the new ac
   await page.goto('/settings/profile');
   await profileSettings(page).changeName.click();
   await expect(profileSettings(page).nameInput).toHaveValue(freshAccount.name);
-  const save = await holdNameSaves(page, (route) =>
-    fulfillJson<ErrorResponse>(route, {statusCode: 401, message: 'Unauthorized'}, 401),
-  );
+  const save = await holdNameSaves(page, (route) => fulfillError(route, 401, 'Unauthorized'));
   try {
     await profileSettings(page).nameInput.fill('Late example');
     await profileSettings(page).saveName.click();
@@ -440,8 +438,7 @@ test('a session check started before a real 401 cannot restore saved data', asyn
   await expect(offlineStatus(page)).toBeVisible();
   const releaseAccount = await holdRequests(page, '**/accounts/me', {serverFirst: true});
   const releaseRefusals = await holdRequests(page, `${API_URL}/bank-transactions?**`, {
-    then: (route) =>
-      fulfillJson<ErrorResponse>(route, {statusCode: 401, message: 'Unauthorized'}, 401),
+    then: (route) => fulfillError(route, 401, 'Unauthorized'),
   });
   try {
     await context.setOffline(false);

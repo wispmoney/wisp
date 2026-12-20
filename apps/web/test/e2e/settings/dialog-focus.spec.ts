@@ -1,6 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
 import {
-  type ErrorResponse,
   type PersonalAccessTokenCreateRequest,
   TAG_COLORS,
   type TagSaveRequest,
@@ -17,7 +16,7 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
-import {fulfillJson, holdRequests} from '../../utils/api-mocks';
+import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectOnCard, expectTheme, storeTheme} from '../../utils/layout';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -361,8 +360,7 @@ test('an export that fails to start after Back closed Settings says so in a toas
   freshAccount,
 }) => {
   const release = await holdRequests(page, `${API_URL}/data-exports`, {
-    then: (route) =>
-      fulfillJson<ErrorResponse>(route, {statusCode: 500, message: 'Internal server error'}, 500),
+    then: (route) => fulfillError(route, 500),
   });
   const dialog = page.getByRole('dialog', {name: 'Export all data'});
   try {

@@ -1,5 +1,4 @@
 import type {Locator, Page} from '@playwright/test';
-import type {ErrorResponse} from '@wisp/contracts';
 
 import {
   BURGER,
@@ -12,7 +11,7 @@ import {expect, merchantDetails, merchantPanel, test, transactionDetails} from '
 import {
   expectFailedPageRetried,
   failLaterPages,
-  fulfillJson,
+  fulfillError,
   holdRequests,
 } from '../../utils/api-mocks';
 import {merchantIdOf} from '../../utils/insights';
@@ -224,8 +223,7 @@ test('a merchant can be closed while it loads, and one that fails offers to try 
 }) => {
   await page.setViewportSize({width: 900, height: 768});
   const release = await holdRequests(page, MERCHANT, {
-    then: (route) =>
-      fulfillJson<ErrorResponse>(route, {statusCode: 500, message: 'Internal server error'}, 500),
+    then: (route) => fulfillError(route, 500),
   });
   await page.goto(`/insights?merchant=${UNKNOWN_MERCHANT}`);
   const panel = merchantPanel(page).root;

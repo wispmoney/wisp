@@ -2,7 +2,6 @@ import type {Page, Request} from '@playwright/test';
 import type {
   Account,
   BankTransactionReviewCounts,
-  ErrorResponse,
   NotificationPreferencesUpdate,
   NotificationSettings,
 } from '@wisp/contracts';
@@ -11,6 +10,7 @@ import {API_URL, APP_ORIGIN_HEADERS, expect, loginForm, settingsDialog, test} fr
 import {
   EMPTY_REVIEW_COUNTS,
   errorReply,
+  fulfillError,
   fulfillJson,
   holdRequests,
   loseConnection,
@@ -624,12 +624,7 @@ test.describe('Notification settings', () => {
       await stubPush(page, {permission: 'granted'});
       const reads = await countSettingsReads(page);
       const release = await holdRequests(page, `${API_URL}/notifications/subscriptions`, {
-        then: (route) =>
-          fulfillJson<ErrorResponse>(
-            route,
-            {statusCode: 500, message: 'Internal server error'},
-            500,
-          ),
+        then: (route) => fulfillError(route, 500),
       });
 
       let readsAtRegistration = 0;

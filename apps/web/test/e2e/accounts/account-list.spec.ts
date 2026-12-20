@@ -3,7 +3,6 @@ import type {
   BankConnection,
   BankConnectionAspsp,
   BankLogo,
-  ErrorResponse,
   ReportingCurrencyUpdateRequest,
   TestBankAccountInput,
   UpdateBankAccountRequest,
@@ -22,6 +21,7 @@ import {
 import {expectAccessible} from '../../utils/accessibility';
 import {
   bankProvider,
+  fulfillError,
   fulfillJson,
   holdRequests,
   loseConnection,
@@ -479,11 +479,7 @@ test.describe('when accounts or Wisp cannot load', () => {
     await routeBankConnectionsApi(page, async (route) => {
       connectionRequests += 1;
       if (connectionRequests > 1) await retryHeld;
-      await fulfillJson<ErrorResponse>(
-        route,
-        {statusCode: 503, message: 'Service unavailable'},
-        503,
-      );
+      await fulfillError(route, 503, 'Service unavailable');
     });
     await page.goto('/accounts');
 
@@ -511,11 +507,7 @@ test.describe('when accounts or Wisp cannot load', () => {
     let connectionRequests = 0;
     await routeBankConnectionsApi(page, async (route) => {
       connectionRequests += 1;
-      await fulfillJson<ErrorResponse>(
-        route,
-        {statusCode: 503, message: 'Service unavailable'},
-        503,
-      );
+      await fulfillError(route, 503, 'Service unavailable');
     });
     await loseConnection(page, '**/accounts/me', {times: 1});
     await page.goto('/accounts');

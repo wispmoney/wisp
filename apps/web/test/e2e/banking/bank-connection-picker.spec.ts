@@ -3,7 +3,6 @@ import type {
   BankConnectionAspsp,
   BankConnectionAuthorizationResponse,
   BankLogo,
-  ErrorResponse,
   TestBankDataRequest,
   TestBankDataResponse,
 } from '@wisp/contracts';
@@ -12,6 +11,7 @@ import {addDataSheet, expect, sidebar, test} from '../../fixtures';
 import {
   bankProvider,
   failChunkLoad,
+  fulfillError,
   fulfillJson,
   holdRequests,
   mockApi,
@@ -441,9 +441,7 @@ test.describe('Connect a bank', () => {
     await picker.getByRole('button', {name: 'Demo Pankki', exact: true}).click();
     await expect(picker.getByRole('heading', {name: 'Connect Demo Pankki'})).toBeVisible();
 
-    await routeBankConnectionsApi(page, (route) =>
-      fulfillJson<ErrorResponse>(route, {statusCode: 500, message: 'Internal server error'}, 500),
-    );
+    await routeBankConnectionsApi(page, (route) => fulfillError(route, 500));
     const refreshed = page.waitForResponse(
       (response) => response.url().endsWith('/bank-connections') && response.status() === 500,
     );

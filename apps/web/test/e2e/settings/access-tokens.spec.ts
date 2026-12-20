@@ -2,13 +2,18 @@ import type {Locator, Page} from '@playwright/test';
 import type {
   CodedErrorResponse,
   CreatedPersonalAccessToken,
-  ErrorResponse,
   PersonalAccessToken,
   PersonalAccessTokenCreateRequest,
 } from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
-import {errorReply, fulfillJson, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {
+  errorReply,
+  fulfillError,
+  fulfillJson,
+  holdRequests,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
 import {createHookHarness} from '../../utils/hook-harness';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
@@ -682,8 +687,7 @@ test('reports a revocation that fails after its confirmation was closed', async 
 }) => {
   await createToken(page, tokenMetadata.name, freshAccount.password);
   const release = await holdRequests(page, `${API_URL}/personal-access-tokens/*`, {
-    then: (route) =>
-      fulfillJson<ErrorResponse>(route, {statusCode: 409, message: 'Synthetic failure'}, 409),
+    then: (route) => fulfillError(route, 409, 'Synthetic failure'),
   });
   await page.goto('/settings/integrations');
   const row = tokenRows(page);

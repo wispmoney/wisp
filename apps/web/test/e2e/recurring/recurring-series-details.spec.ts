@@ -1,9 +1,8 @@
 import type {Page} from '@playwright/test';
-import type {ErrorResponse} from '@wisp/contracts';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson, holdRequests} from '../../utils/api-mocks';
+import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {
   barFills,
@@ -432,12 +431,7 @@ test('shows a series hidden at once, then shown again when hiding could not be s
   await bankData(gym());
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   const release = await holdRequests(page, '**/recurring-series/*/hidden', {
-    then: (route) =>
-      fulfillJson<ErrorResponse>(
-        route,
-        {statusCode: 404, message: 'Recurring payment not found.'},
-        404,
-      ),
+    then: (route) => fulfillError(route, 404, 'Recurring payment not found.'),
   });
   await page.goto('/recurring');
   await openSeries(page, 'Example Gym');

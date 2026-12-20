@@ -1,7 +1,6 @@
 import type {Page} from '@playwright/test';
 import type {
   BankTransactionCategory,
-  ErrorResponse,
   TestBankDataRequest,
   TestBankDataResponse,
   TestBankTransactionInput,
@@ -16,7 +15,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {fulfillJson, holdRequests} from '../../utils/api-mocks';
+import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
@@ -278,8 +277,7 @@ test('on a phone, a bulk change that fails after its drawer was swiped away toas
   test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
   const release = await holdRequests(page, `${API_URL}/bank-transactions/bulk-category`, {
     method: 'PATCH',
-    then: (route) =>
-      fulfillJson<ErrorResponse>(route, {statusCode: 500, message: 'Internal server error'}, 500),
+    then: (route) => fulfillError(route, 500),
   });
   await page.setViewportSize({width: 390, height: 844});
   await storeTheme(page, 'light');

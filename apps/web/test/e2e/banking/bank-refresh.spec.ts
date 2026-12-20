@@ -3,7 +3,6 @@ import {type QueryClient, QueryObserver} from '@tanstack/react-query';
 import type {
   BankConnection,
   BankSyncRun,
-  ErrorResponse,
   TestBankDataRequest,
   TestBankDataResponse,
 } from '@wisp/contracts';
@@ -25,7 +24,13 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
-import {bankSync, fulfillJson, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {
+  bankSync,
+  fulfillError,
+  fulfillJson,
+  holdRequests,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {chooseDeleteEverything} from '../../utils/bank-connections';
 import {
   nextFrames,
@@ -101,8 +106,7 @@ test.describe('refreshing banks while the app is used', () => {
     const releaseRemoval = await holdRequests(page, removalUrl, {
       method: 'DELETE',
       times: 1,
-      then: (route) =>
-        fulfillJson<ErrorResponse>(route, {statusCode: 503, message: 'Service unavailable'}, 503),
+      then: (route) => fulfillError(route, 503, 'Service unavailable'),
     });
     await page.goto('/accounts');
     await expect.poll(() => requests).toEqual([removing.connectionId]);

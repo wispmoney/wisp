@@ -21,7 +21,7 @@ import {MOCK_CONNECTION} from '../data/bank-connection.data';
 import {API_URL} from '../fixtures';
 import {addDataSheet} from '../parts/add-data-sheet';
 import {sidebar} from '../parts/sidebar';
-import {fulfillJson} from './api-mocks';
+import {fulfillError, fulfillJson} from './api-mocks';
 import {boxOf} from './layout';
 
 export const TODAY = new Date('2026-11-12T10:00:00+01:00');
@@ -304,15 +304,10 @@ export async function mockFileImport(
   await page.route(`${API_URL}/bank-imports/layout-proposals/*/banks`, (route) => {
     if (route.request().resourceType() === 'document') return route.continue();
     api.banksReads += 1;
-    if (confirmed.has(proposalOf(route)))
-      return fulfillJson<ErrorResponse>(route, {statusCode: 409, message: 'Conflict'}, 409);
+    if (confirmed.has(proposalOf(route))) return fulfillError(route, 409, 'Conflict');
     if (banksFailed < banksFailures) {
       banksFailed += 1;
-      return fulfillJson<ErrorResponse>(
-        route,
-        {statusCode: 429, message: 'Too Many Requests'},
-        429,
-      );
+      return fulfillError(route, 429, 'Too Many Requests');
     }
     return fulfillJson<BankImportBanks>(route, {banks});
   });

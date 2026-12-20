@@ -179,6 +179,10 @@ export function fulfillJson<Body>(
   );
 }
 
+export function fulfillError(route: Route, statusCode: number, message = 'Internal server error') {
+  return fulfillJson<ErrorResponse>(route, {statusCode, message}, statusCode);
+}
+
 export function mockApi<Body>(page: Page, url: string, body: NoInfer<Body>, status = 200) {
   return page.route(url, (route) =>
     ['fetch', 'xhr'].includes(route.request().resourceType())
