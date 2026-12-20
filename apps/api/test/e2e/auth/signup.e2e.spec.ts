@@ -1,3 +1,4 @@
+import type {SignUpRequest} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 import {DataSource} from 'typeorm';
@@ -8,7 +9,6 @@ import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 import {UnconfirmedAccountCleanupService} from '@modules/account/unconfirmed-account-cleanup.service';
 import {EMAIL_INVALID_TOKEN, EMAIL_VERIFICATION_SENT} from '@modules/auth/api/constants/api-messages.constants';
-import {SignUpDto} from '@modules/auth/api/dtos/signup.dto';
 import {SIGNUP_CODE_MAX_ATTEMPTS, SIGN_UP_ATTEMPT_SUBJECT} from '@modules/auth/services/email-verifier.service';
 
 import {
@@ -199,11 +199,11 @@ describe('AuthController - Signup', () => {
 			expect((await storedAccount(signUpDto.email)).email).toBe(signUpDto.email.toLowerCase());
 		});
 
-		it.each<[string, Partial<SignUpDto>, RegExp]>([
-			['password is too short', {password: '123'}, /password must be longer than or equal to 8 characters/i],
-			['email is missing', {email: undefined}, /email should not be empty/i],
-			['email is empty', {email: ''}, /email should not be empty/i],
-			['email is not a valid email format', {email: 'not-a-valid-email'}, /email must be an email/i],
+		it.each<[string, Partial<SignUpRequest>, RegExp]>([
+			['password is too short', {password: '123'}, /password: Must contain 8 to 255 characters/],
+			['email is missing', {email: undefined}, /email: Invalid input: expected string, received undefined/],
+			['email is empty', {email: ''}, /email: Must be an email address/],
+			['email is not a valid email format', {email: 'not-a-valid-email'}, /email: Must be an email address/],
 		])('should fail with 400 Bad Request if %s', async (_case, overrides, message) => {
 			const response = await request(httpServer)
 				.post('/auth/signup')
@@ -248,7 +248,7 @@ describe('AuthController - Signup', () => {
 
 	describe('POST /auth/signup/verify', () => {
 		let verificationCode: string;
-		let accountCredentials: SignUpDto;
+		let accountCredentials: SignUpRequest;
 
 		beforeEach(async () => {
 			accountCredentials = createAccountCredentials();
@@ -318,7 +318,7 @@ describe('AuthController - Signup', () => {
 
 	describe('Repeated sign-ups and codes', () => {
 		let clockOffsetMs = 0;
-		let credentials: SignUpDto;
+		let credentials: SignUpRequest;
 
 		beforeEach(async () => {
 			clockOffsetMs = 0;
@@ -457,11 +457,11 @@ describe('AuthController - Signup', () => {
 
 	describe('POST /auth/signup/verify validation', () => {
 		it.each([
-			['malformed code (too short)', {code: '12345'}, /Verification code must be 6 digits/i],
-			['malformed code (non-digit)', {code: 'abcdef'}, /Verification code must be 6 digits/i],
-			['missing code', {}, /code should not be empty/i],
-			['missing email', {code: '123456'}, /email should not be empty/i],
-			['invalid email format', {code: '123456', email: 'not-an-email'}, /email must be an email/i],
+			['malformed code (too short)', {code: '12345'}, /code: Verification code must be 6 digits/],
+			['malformed code (non-digit)', {code: 'abcdef'}, /code: Verification code must be 6 digits/],
+			['missing code', {}, /code: Invalid input: expected string, received undefined/],
+			['missing email', {code: '123456'}, /email: Invalid input: expected string, received undefined/],
+			['invalid email format', {code: '123456', email: 'not-an-email'}, /email: Must be an email address/],
 		])('should fail with 400 Bad Request for %s', async (_case, body, message) => {
 			const response = await request(httpServer)
 				.post('/auth/signup/verify')

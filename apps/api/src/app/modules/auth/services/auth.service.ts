@@ -1,4 +1,5 @@
 import {BadRequestException, Injectable, Logger} from '@nestjs/common';
+import type {EmailVerifyRequest, PasswordChangeRequest, SignUpRequest} from '@wisp/contracts';
 import {Request} from 'express';
 
 import {SessionService} from '@core/session/session.service';
@@ -15,9 +16,6 @@ import {
 	LOGOUT_SUCCESS,
 	PASSWORD_CHANGE_SUCCESS,
 } from '../api/constants/api-messages.constants';
-import {EmailVerifyDto} from '../api/dtos/email-verify.dto';
-import {PasswordChangeDto} from '../api/dtos/password-change.dto';
-import {SignUpDto} from '../api/dtos/signup.dto';
 import {SignUpLimitsService} from '../sign-up/sign-up-limits.service';
 import {sourceTag} from '../sign-up/source-tag';
 import {EmailVerifierService} from './email-verifier.service';
@@ -38,7 +36,7 @@ export class AuthService {
 		private readonly signUpLimitsService: SignUpLimitsService,
 	) {}
 
-	async signUp({email, password, timeZone, ref, referrer}: SignUpDto, ip: string | undefined) {
+	async signUp({email, password, timeZone, ref, referrer}: SignUpRequest, ip: string | undefined) {
 		await this.signUpLimitsService.countAttempt(ip);
 		this.signUpLimitsService.ensureNotDisposable(email);
 
@@ -80,7 +78,7 @@ export class AuthService {
 		return {message: EMAIL_VERIFICATION_SENT};
 	}
 
-	async confirmSignUp({code, email, password}: EmailVerifyDto, request: Request) {
+	async confirmSignUp({code, email, password}: EmailVerifyRequest, request: Request) {
 		const {account, generation} = await this.checkCredentials(
 			email,
 			() => this.emailVerifierService.verifySignup(code, email, password),
@@ -123,7 +121,7 @@ export class AuthService {
 		await this.sessionService.startSession(request, generation);
 	}
 
-	async changePassword(account: Account, dto: PasswordChangeDto, currentSession: Request['session']) {
+	async changePassword(account: Account, dto: PasswordChangeRequest, currentSession: Request['session']) {
 		await this.twoFactorService.confirmIdentity(account, dto.currentPassword, dto.twoFactorCode);
 
 		const hash = await this.accountService.hashPassword(dto.newPassword);

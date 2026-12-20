@@ -1,10 +1,34 @@
 import {Body, Controller, Delete, Get, HttpCode, Param, Post, Req, Res, UseGuards} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
-import type {Account as AccountResponse, MessageResponse, PendingEmailChange, Session} from '@wisp/contracts';
+import {
+	type Account as AccountResponse,
+	type EmailChangeRequest,
+	type EmailChangeVerifyRequest,
+	type EmailVerifyRequest,
+	type MessageResponse,
+	type PasswordChangeRequest,
+	type PasswordResetRequest,
+	type PasswordResetVerifyRequest,
+	type PendingEmailChange,
+	type Session,
+	type SessionRevokeParams,
+	type SignUpRequest,
+	type SignUpResendRequest,
+	emailChangeRequestSchema,
+	emailChangeVerifyRequestSchema,
+	emailVerifyRequestSchema,
+	passwordChangeRequestSchema,
+	passwordResetRequestSchema,
+	passwordResetVerifyRequestSchema,
+	sessionRevokeParamsSchema,
+	signUpRequestSchema,
+	signUpResendRequestSchema,
+} from '@wisp/contracts';
 import {Request, Response} from 'express';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {SessionService} from '@core/session/session.service';
+import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {toAccountResponse} from '@modules/account/api/account-response';
 
@@ -15,16 +39,6 @@ import {LocalLogInGuard} from '../guards/local-login.guard';
 import {AuthService} from '../services/auth.service';
 import {EmailVerifierService} from '../services/email-verifier.service';
 import {PasswordResetService} from '../services/password-reset.service';
-import {EmailChangeVerifyDto} from './dtos/email-change-verify.dto';
-import {EmailChangeRequestDto} from './dtos/email-change.dto';
-import {EmailVerifyDto} from './dtos/email-verify.dto';
-import {LogInDto} from './dtos/login.dto';
-import {PasswordChangeDto} from './dtos/password-change.dto';
-import {PasswordResetRequestDto} from './dtos/password-reset-request.dto';
-import {PasswordResetVerifyDto} from './dtos/password-reset-verify.dto';
-import {SessionRevokeDto} from './dtos/session-revoke.dto';
-import {SignUpResendDto} from './dtos/signup-resend.dto';
-import {SignUpDto} from './dtos/signup.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -40,7 +54,10 @@ export class AuthController {
 	@Post('signup')
 	@HttpCode(202)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
-	async signUp(@Body() dto: SignUpDto, @Req() request: Request): Promise<MessageResponse> {
+	async signUp(
+		@Body(new ZodValidationPipe(signUpRequestSchema)) dto: SignUpRequest,
+		@Req() request: Request,
+	): Promise<MessageResponse> {
 		return await this.authService.signUp(dto, request.ip);
 	}
 
@@ -49,7 +66,7 @@ export class AuthController {
 	@HttpCode(200)
 	@UseGuards(LocalLogInGuard)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
-	logIn(@Body() _dto: LogInDto, @CurrentAccount() account: Account): AccountResponse {
+	logIn(@CurrentAccount() account: Account): AccountResponse {
 		return toAccountResponse(account);
 	}
 
@@ -68,7 +85,9 @@ export class AuthController {
 	@Post('signup/resend')
 	@HttpCode(200)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
-	async resendWelcomeEmail(@Body() dto: SignUpResendDto): Promise<MessageResponse> {
+	async resendWelcomeEmail(
+		@Body(new ZodValidationPipe(signUpResendRequestSchema)) dto: SignUpResendRequest,
+	): Promise<MessageResponse> {
 		return await this.emailVerifierService.resendWelcomeEmail(dto.email);
 	}
 
@@ -76,7 +95,10 @@ export class AuthController {
 	@Post('signup/verify')
 	@HttpCode(200)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
-	async verifyEmail(@Body() dto: EmailVerifyDto, @Req() request: Request): Promise<AccountResponse> {
+	async verifyEmail(
+		@Body(new ZodValidationPipe(emailVerifyRequestSchema)) dto: EmailVerifyRequest,
+		@Req() request: Request,
+	): Promise<AccountResponse> {
 		return toAccountResponse(await this.authService.confirmSignUp(dto, request));
 	}
 
@@ -85,7 +107,7 @@ export class AuthController {
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
 	async requestEmailChange(
 		@CurrentAccount() account: Account,
-		@Body() dto: EmailChangeRequestDto,
+		@Body(new ZodValidationPipe(emailChangeRequestSchema)) dto: EmailChangeRequest,
 	): Promise<MessageResponse> {
 		return await this.emailVerifierService.requestEmailChange(
 			account,
@@ -112,7 +134,7 @@ export class AuthController {
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
 	async verifyEmailChange(
 		@CurrentAccount() account: Account,
-		@Body() dto: EmailChangeVerifyDto,
+		@Body(new ZodValidationPipe(emailChangeVerifyRequestSchema)) dto: EmailChangeVerifyRequest,
 	): Promise<MessageResponse> {
 		return await this.emailVerifierService.verifyEmailChange(account, dto.token, dto.email);
 	}
@@ -122,7 +144,7 @@ export class AuthController {
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
 	async changePassword(
 		@CurrentAccount() account: Account,
-		@Body() dto: PasswordChangeDto,
+		@Body(new ZodValidationPipe(passwordChangeRequestSchema)) dto: PasswordChangeRequest,
 		@Req() request: Request,
 	): Promise<MessageResponse> {
 		return await this.authService.changePassword(account, dto, request.session);
@@ -132,7 +154,9 @@ export class AuthController {
 	@Post('reset-password/request')
 	@HttpCode(200)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
-	async requestPasswordReset(@Body() dto: PasswordResetRequestDto): Promise<MessageResponse> {
+	async requestPasswordReset(
+		@Body(new ZodValidationPipe(passwordResetRequestSchema)) dto: PasswordResetRequest,
+	): Promise<MessageResponse> {
 		return this.passwordResetService.requestPasswordReset(dto.email);
 	}
 
@@ -140,7 +164,9 @@ export class AuthController {
 	@Post('reset-password/verify')
 	@HttpCode(200)
 	@Throttle({default: {limit: 5, ttl: minutes(1)}})
-	async resetPassword(@Body() dto: PasswordResetVerifyDto): Promise<MessageResponse> {
+	async resetPassword(
+		@Body(new ZodValidationPipe(passwordResetVerifyRequestSchema)) dto: PasswordResetVerifyRequest,
+	): Promise<MessageResponse> {
 		return this.passwordResetService.resetPassword(dto.newPassword, dto.token);
 	}
 
@@ -155,9 +181,9 @@ export class AuthController {
 	async revokeSession(
 		@CurrentAccount() account: Account,
 		@Req() request: Request,
-		@Param() dto: SessionRevokeDto,
+		@Param(new ZodValidationPipe(sessionRevokeParamsSchema)) {sessionId}: SessionRevokeParams,
 	): Promise<MessageResponse> {
-		return await this.sessionService.revokeSession(account.id, request.session.id, dto.sessionId);
+		return await this.sessionService.revokeSession(account.id, request.session.id, sessionId);
 	}
 
 	@Delete('sessions')

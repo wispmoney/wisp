@@ -22,6 +22,13 @@ export const trimmedText = (min: number, max: number) => z.string().trim().pipe(
 /** A password as sign-up and every password change accept it. */
 export const passwordText = () => characterText(8, 255);
 
+/** An optional field that reads null as left out. */
+export const nullAsMissing = <T extends z.ZodType>(schema: T) =>
+	schema
+		.nullish()
+		.transform((value) => value ?? undefined)
+		.optional();
+
 const FIRST_CALENDAR_DATE = '0100-01-01';
 
 /** `YYYY-MM-DD`, a day that exists, from year 100 on. */

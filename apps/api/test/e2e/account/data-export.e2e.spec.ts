@@ -19,7 +19,7 @@ import {readZipEntries} from '@modules/file-import/parsers/zip-reader';
 
 import {camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectInvalidField} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {waitFor} from '../../utils/wait-utils';
 
@@ -167,8 +167,11 @@ describe('Export all data', () => {
 			.send({tagIds: [tag.id]})
 			.expect(200);
 
-		await owner.agent.post('/data-exports').send({}).expect(400);
-		const refused = await owner.agent.post('/data-exports').send({password: 'example-wrong-password'}).expect(401);
+		expectInvalidField(await owner.agent.post('/data-exports').send({}).expect(400), 'password');
+		const refused = await owner.agent
+			.post('/data-exports')
+			.send({password: 'example-wrong-password', twoFactorCode: null})
+			.expect(401);
 		expect(refused.body).toMatchObject({code: 'invalid_password', message: AUTH_ERROR_MESSAGES.invalid_password});
 		expect((await owner.agent.get('/data-exports/latest').expect(200)).body).toEqual({export: null});
 

@@ -1,4 +1,7 @@
+import {z} from 'zod';
+
 import type {PasswordReauthRequest} from './auth.js';
+import {characterText} from './request-fields.js';
 
 /** `GET /accounts/me`, also returned by signup, login and `PATCH /accounts/me`. */
 export type Account = {
@@ -56,21 +59,49 @@ export const CURRENT_TIME_ZONE_NAMES: ReadonlyMap<string, string> = new Map([
 	['Pacific/Truk', 'Pacific/Chuuk'],
 ]);
 
+type IntlWithZoneList = typeof Intl & {supportedValuesOf(key: 'timeZone'): string[]};
+
+let supportedTimeZones: ReadonlySet<string> | undefined;
+
+/**
+ * The current IANA name of a time zone this runtime knows, or `UTC`, given its name or one of its old names; null for
+ * anything else.
+ */
+export function supportedTimeZone(value: unknown): string | null {
+	if (typeof value !== 'string' || value.length === 0 || value.length > 64) return null;
+	let resolved: string;
+	try {
+		resolved = new Intl.DateTimeFormat('en-US', {timeZone: value}).resolvedOptions().timeZone;
+	} catch {
+		return null;
+	}
+	supportedTimeZones ??= new Set([...(Intl as IntlWithZoneList).supportedValuesOf('timeZone'), 'UTC']);
+	if (!supportedTimeZones.has(resolved)) return null;
+	return CURRENT_TIME_ZONE_NAMES.get(resolved) ?? resolved;
+}
+
+/** A time zone {@link supportedTimeZone} knows, read as its current name. */
+export const timeZoneName = () =>
+	z.string().transform((value, context) => {
+		const zone = supportedTimeZone(value);
+		if (zone !== null && supportedTimeZone(zone) === zone) return zone;
+		context.addIssue({code: 'custom', message: 'Must be a supported IANA time zone.'});
+		return z.NEVER;
+	});
+
 export const ACCOUNT_NAME_MAX_LENGTH = 100;
-
-/** `PATCH /accounts/me`: the fields to change. */
-export type AccountUpdateRequest = {
-	/** 1 to `ACCOUNT_NAME_MAX_LENGTH` characters. */
-	name?: string;
-	/** An IANA name the API supports, or `UTC`; anything else is a 400. */
-	timeZone?: string;
-	aiCategorizationEnabled?: boolean;
-	/** A whole number from `MONTH_START_DAY_MIN` to `MONTH_START_DAY_MAX`. */
-	monthStartDay?: number;
-};
-
 export const MONTH_START_DAY_MIN = 1;
 export const MONTH_START_DAY_MAX = 31;
+
+/** `PATCH /accounts/me`: the fields to change. */
+export const accountUpdateRequestSchema = z.object({
+	name: characterText(1, ACCOUNT_NAME_MAX_LENGTH).optional(),
+	/** An IANA name the API supports, or `UTC`, stored as its current name; anything else is a 400. */
+	timeZone: timeZoneName().optional(),
+	aiCategorizationEnabled: z.boolean().optional(),
+	monthStartDay: z.int().min(MONTH_START_DAY_MIN).max(MONTH_START_DAY_MAX).optional(),
+});
+export type AccountUpdateRequest = z.output<typeof accountUpdateRequestSchema>;
 
 /** `GET /accounts/me/ai-allowance`: how many transactions the AI may still categorize for the account. */
 export type AiAllowance = {
