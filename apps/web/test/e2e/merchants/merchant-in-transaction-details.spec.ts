@@ -100,14 +100,17 @@ async function activate(target: Locator, scenario: Scenario) {
 }
 
 async function cornerLine(inspector: Locator, panel: Locator, kind: Locator, back: boolean) {
-  const panelTop = (await boxOf(inspector)).y;
-  const centreOf = async (part: Locator) => {
-    const box = await boxOf(part);
-    return box.y + box.height / 2 - panelTop;
-  };
-  const parts = [kind, panel.getByRole('button', {name: /^Close/})];
-  if (back) parts.push(panel.getByRole('button', {name: /^Back to/}));
-  const centres = await Promise.all(parts.map(centreOf));
+  await animationsSettled(inspector);
+  let icons = kind.locator('svg').or(panel.getByRole('button', {name: /^Close/}).locator('svg'));
+  if (back) icons = icons.or(panel.getByRole('button', {name: /^Back to/}).locator('svg'));
+  await expect(icons).toHaveCount(back ? 3 : 2);
+  const [panelBox, ...iconBoxes] = await inspector.or(icons).evaluateAll((elements) =>
+    elements.map((element) => {
+      const {top, height} = element.getBoundingClientRect();
+      return {top, height};
+    }),
+  );
+  const centres = iconBoxes.map(({top, height}) => top + height / 2 - panelBox.top);
   for (const centre of centres) expect(Math.abs(centre - centres[0])).toBeLessThanOrEqual(0.5);
   return centres[0];
 }
@@ -237,11 +240,9 @@ for (const scenario of scenarios) {
     await expect(merchant.name(UNBROKEN)).toBeVisible();
     await expect(merchant.kind).toBeVisible();
     await expect(region).toBeFocused();
-    await expect
-      .poll(async () =>
-        Math.abs((await cornerLine(inspector, region, merchant.kind, true)) - transactionLine),
-      )
-      .toBeLessThanOrEqual(0.5);
+    expect(
+      Math.abs((await cornerLine(inspector, region, merchant.kind, true)) - transactionLine),
+    ).toBeLessThanOrEqual(0.5);
     expect(new URL(page.url()).search).toBe(listView);
     await expect(kind).toBeHidden();
     await merchant.name(UNBROKEN).hover();
