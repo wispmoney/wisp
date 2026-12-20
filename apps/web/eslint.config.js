@@ -3,13 +3,13 @@ import js from '@eslint/js';
 import playwrightRecommended from 'eslint-plugin-playwright';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import * as espree from 'espree';
+import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import copy from './eslint-rules/copy.js';
 import design from './eslint-rules/design.js';
-import playwright, {SPEC_LINES} from './eslint-rules/playwright.js';
-import exemptions from './eslint-rules/test-exemptions.json' with {type: 'json'};
+import playwright, {SEED_IMPORTS, SPEC_LINES} from './eslint-rules/playwright.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const compat = new FlatCompat({
@@ -77,10 +77,12 @@ const TEST_ID_REASONS = {
     'join-pairs-scroll',
   ],
 };
-const EXEMPTIONS = Object.entries(exemptions).map(([file, rules]) => ({
-  files: [file],
-  rules: Object.fromEntries(rules.map((rule) => [rule, 'off'])),
-}));
+const SEEDED_EMAILS = [
+  ...readFileSync(
+    path.join(__dirname, '../api/scripts/seed-data/seed.constants.ts'),
+    'utf8',
+  ).matchAll(/_EMAIL = '([^']+)'/g),
+].map(([, email]) => email);
 
 export default [
   ...compat.config({
@@ -210,6 +212,9 @@ export default [
       'wisp-playwright/test-id': ['error', {reasons: TEST_ID_REASONS}],
       'wisp-playwright/toast-helper': 'error',
       'wisp-playwright/typed-mock': 'error',
+      'wisp-playwright/mock-helper': 'error',
+      'wisp-playwright/seeded-account': ['error', {emails: SEEDED_EMAILS}],
+      '@typescript-eslint/no-restricted-imports': ['error', SEED_IMPORTS],
     },
   },
   {
@@ -239,6 +244,7 @@ export default [
                 'Import test and expect from test/fixtures.ts, which sets up the app fixtures.',
             },
           ],
+          ...SEED_IMPORTS,
         },
       ],
     },
@@ -261,5 +267,4 @@ export default [
       'react-refresh/only-export-components': 'off',
     },
   },
-  ...EXEMPTIONS,
 ];

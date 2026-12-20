@@ -15,6 +15,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
@@ -274,12 +275,9 @@ test('on a phone, a bulk change that fails after its drawer was swiped away toas
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(`${API_URL}/bank-transactions/bulk-category`, async (route) => {
-    if (route.request().method() !== 'PATCH') return route.fallback();
-    await held;
-    await route.fulfill({status: 500, json: {message: 'Internal server error'}});
+  const release = await holdRequests(page, `${API_URL}/bank-transactions/bulk-category`, {
+    method: 'PATCH',
+    then: (route) => route.fulfill({status: 500, json: {message: 'Internal server error'}}),
   });
   await page.setViewportSize({width: 390, height: 844});
   await storeTheme(page, 'light');

@@ -1,10 +1,10 @@
-import type {Locator, Page, Request} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {Account} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
 import {API_URL, addDataSheet, expect, home, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {transformBankConnections} from '../../utils/api-mocks';
+import {holdRequests, stackSetting, transformBankConnections} from '../../utils/api-mocks';
 import {sentForm} from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 
@@ -58,27 +58,7 @@ async function dropOn(page: Page, area: Locator) {
   await area.dispatchEvent('drop', {dataTransfer: transfer});
 }
 
-async function holdImports(page: Page, {hold = true} = {}) {
-  const imports: Request[] = [];
-  let release!: () => void;
-  const held = hold ? new Promise<void>((resolve) => (release = resolve)) : undefined;
-  await page.route(`${API_URL}/bank-imports`, async (route) => {
-    if (route.request().method() === 'POST') {
-      imports.push(route.request());
-      await held;
-    }
-    await route.fallback();
-  });
-  return {imports, release};
-}
-
-async function withAccount(page: Page, changes: Partial<Account>) {
-  await page.route(`${API_URL}/accounts/me`, async (route) => {
-    const response = await route.fetch();
-    const account = (await response.json()) as Account;
-    await route.fulfill({response, json: {...account, ...changes}});
-  });
-}
+const IMPORTS = `${API_URL}/bank-imports`;
 
 const dropHint = 'Already have the file? Drop it anywhere on this page.';
 const dropArea = (sheet: Locator) => sheet.getByRole('group', {name: 'Drop statement files here'});
@@ -132,7 +112,7 @@ test.describe('First run', () => {
     freshAccount,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
-    const {imports, release} = await holdImports(page);
+    const release = await holdRequests(page, IMPORTS, {method: 'POST'});
     await openHome(page);
 
     await expect(page.getByRole('heading', {level: 1})).toHaveText(
@@ -175,8 +155,8 @@ test.describe('First run', () => {
     await expect(sheet).toBeHidden();
     await expectFilledHome(page);
     await expectAccessible(page);
-    expect(imports).toHaveLength(1);
-    expect(sentForm(imports[0])).toEqual({files: [FILE.name], fields: {bankId: 'abn-amro'}});
+    expect(release.held).toHaveLength(1);
+    expect(sentForm(release.held[0])).toEqual({files: [FILE.name], fields: {bankId: 'abn-amro'}});
 
     await page.reload();
     await expectImportedRows(page);
@@ -191,7 +171,8 @@ test.describe('First run on an iPhone', () => {
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
-    const {imports} = await holdImports(page, {hold: false});
+    const sent = await holdRequests(page, IMPORTS, {method: 'POST'});
+    sent();
     await openHome(page);
     await expect(home(page).emptyStateTitle).toBeVisible();
     await expect(page.getByText(dropHint)).toHaveCount(0);
@@ -212,7 +193,7 @@ test.describe('First run on an iPhone', () => {
     await checkAndImport(sheet);
     await expect(sheet).toBeHidden();
     await expectFilledHome(page);
-    expect(sentForm(imports[0]).fields).toEqual({bankId: 'abn-amro'});
+    expect(sentForm(sent.held[0]).fields).toEqual({bankId: 'abn-amro'});
     await expect(
       page
         .getByRole('main')
@@ -231,7 +212,11 @@ test.describe('First run without bank sync', () => {
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 320, height: 700});
-    await withAccount(page, {bankSyncEnabled: false});
+    await stackSetting(page, `${API_URL}/accounts/me`, async (route) => {
+      const response = await route.fetch();
+      const account = (await response.json()) as Account;
+      await route.fulfill({response, json: {...account, bankSyncEnabled: false}});
+    });
     await page.goto('/');
 
     await expect(home(page).emptyStateTitle).toBeVisible();
@@ -257,7 +242,7 @@ test.describe('First run without bank sync', () => {
 });
 
 test.describe('Home while a new bank fetches', () => {
-  test.use({timezoneId: 'Europe/Amsterdam'});
+  test.use({timezoneId: 'Europe/Amsterdam', named: false});
 
   test('waits for the first fetch over still rows, then shows its figures', async ({
     page,
@@ -275,7 +260,6 @@ test.describe('Home while a new bank fetches', () => {
             syncStatus: 'RATE_LIMITED',
           })),
     );
-    await withAccount(page, {name: ''});
     await page.clock.install({time: HOME_NOW});
     await page.goto('/');
 

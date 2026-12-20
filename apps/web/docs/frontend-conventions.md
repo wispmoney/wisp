@@ -1,6 +1,6 @@
 # Frontend conventions
 
-UI rules that the code follows but does not state. Anything visual (colours, type, sizes, components, patterns) is in `DESIGN.md`; read it before any UI change. Formatting, lint and type settings live in `.prettierrc`, `eslint.config.js` and `tsconfig.app.json`; read those instead of copying them here.
+UI rules that the code follows but does not state. Anything visual (colours, type, sizes, components, patterns) is in `DESIGN.md`; read it before any UI change. Formatting, lint and type settings live in `.prettierrc`, `eslint.config.js` and `tsconfig.app.json`; don't copy them here.
 
 ## Feedback: one message per event
 
@@ -17,7 +17,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 - A toast Undo is a shortcut only. Every reversible choice (hide, unlink, dismiss) also needs a persistent way back on the affected row (for a hidden account, its page).
 - Toasts must stay clickable over modals: `src/components/ui/sonner.tsx` and `src/utils/keep-open-for-toasts.ts` each hold half of that; keep both.
 - Stepped sheets use `StepFrame` (`src/components/shared/step-frame.tsx`). The Add data sheet loads on first use, then stays mounted.
-- When a hook changes which `sonner` methods it calls, update the `sonner` stub in hook-harness specs (see `docs/e2e-helpers.md`).
+- When a hook changes which `sonner` methods it calls, update the `sonner` stub in hook-harness specs (`docs/e2e-helpers.md`).
 
 ## Merchant logo tiles
 
@@ -28,7 +28,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 
 ## Phone layouts
 
-- On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so the phone reports the strip under its gesture bar as `env(safe-area-inset-bottom)` instead of painting it light. Held sideways it does not, since an installed app drawn edge to edge would also run under the camera cutout on the screen's side. Anything fixed to the bottom of a phone screen pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
+- On an upright Android phone, Wisp draws edge to edge (`src/utils/edge-to-edge.ts`), so the phone reports the strip under its gesture bar as `env(safe-area-inset-bottom)` instead of painting it light. Held sideways it does not: an installed app would then also run under the side camera cutout. Anything fixed to the bottom of a phone screen pads with that inset. iPhones keep the default and fill the home-indicator strip with the page background.
 - Touch targets inside composite controls still need 44px on phones (`max-sm:h-12` on the token field).
 - Phones cannot hover: no information only in a `title` tooltip.
 - Calendar days fill their seven-column cells on narrow phones; do not force seven 44px columns into a 320px viewport.
@@ -86,11 +86,12 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 - `invalidateBankDerivedData` (`src/features/banking/api/invalidate-bank-derived-data.ts`) lists every cache derived from bank transactions; a new derived query goes under one of its roots.
 - A finished sync marks that data stale only when a connection leaves its in-progress status or its `lastSyncedAt` advances (`hasSyncAdvanced` in `src/features/banking/api/use-get-all-bank-connections.ts`), never on a first read or an unchanged poll. Ingestion finishing does not mean categorization, conversion or matching has.
 - Home's figures poll on `HOME_REFRESH_INTERVAL_MS`, since categorization and currency conversion finish with no signal the browser can watch.
+- `src/utils/saved-data.ts` alone says whether data is from this page load or within the offline limit; the current account says whose it is; `useCurrentAccountId` keys per-person browser state (the waiting note, unfinished corrections).
 - A changed reporting currency, from any tab or device, or its amounts becoming ready drops every cached money figure (`resetMoneyFigures`): an old figure kept while new ones load would be added to new ones under the new currency's name. A money response naming another currency, or none, reads the settings again; one that lands during that read is checked once the read is in, since the read may have begun before the change. A read can cache the new currency before a choice's answer arrives, so the chooser checks both the noted and the cached currency.
 - Aggregates have their own key root (`src/features/banking/api/aggregate-query-keys.ts`). `getQueriesData` on the transaction-list root reads every entry as a page list; grep it and `setQueriesData` before caching another shape under an existing root.
 - A mutation that changes a server-filtered field can patch cached lists for an immediate result, then invalidates the derived data, since the server decides membership and totals (`src/features/banking/api/use-update-bank-transaction-category.ts`).
-- `useCurrentAccount` reads only query fields that change with the account. TanStack Query re-renders a component only for the result fields it reads, so a field that changes when a refetch merely starts (`isFetching`) would push the stale account into the router context while a caller navigates.
-- `keepPreviousData` is set per query. Where a period label or a total is shown, gate on `isPlaceholderData`, as the Transactions page does (`src/routes/transactions/index.tsx`), so old figures never stand under a new label.
+- `useCurrentAccount` reads only query fields that change with the account: TanStack Query re-renders per field read, so `isFetching` would push the stale account into the router context while navigating.
+- `keepPreviousData` is set per query. Where a period label or a total is shown, gate on `isPlaceholderData` (`src/routes/transactions/index.tsx`), so old figures never stand under a new label.
 - A Transactions filter that reaches the API is an entry in `BANK_TRANSACTION_FILTER_KEYS` (`src/features/banking/types/bank-transaction.ts`); a param outside misses the request, Clear filters and chips. The menu counts only `TRANSACTION_FILTERS`.
 
 ## Library traps

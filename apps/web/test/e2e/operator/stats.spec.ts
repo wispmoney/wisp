@@ -12,7 +12,7 @@ import type {
 
 import {createOperatorSettings, createOperatorStats} from '../../data/operator.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson, mockApi} from '../../utils/api-mocks';
+import {fulfillJson, mockApi, stackSetting} from '../../utils/api-mocks';
 import {
   atLargeText,
   brokenAmounts,
@@ -165,7 +165,7 @@ test('the operator sets the support banner and sees it on Help, with the change 
   await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
   let settings: OperatorControlSettings = createOperatorSettings();
   const changes: OperatorChange[] = [];
-  await page.route('**/operator/settings', async (route) => {
+  await stackSetting(page, '**/operator/settings', async (route) => {
     if (route.request().method() === 'PATCH') {
       const update = route.request().postDataJSON() as OperatorControlSettingsUpdate;
       settings = {...settings, ...update};
@@ -178,10 +178,10 @@ test('the operator sets the support banner and sees it on Help, with the change 
     }
     return fulfillJson(route, settings);
   });
-  await page.route('**/operator/changes', (route) =>
+  await stackSetting(page, '**/operator/changes', (route) =>
     fulfillJson(route, {changes} satisfies OperatorChanges),
   );
-  await page.route('**/support-banner', (route) =>
+  await stackSetting(page, '**/support-banner', (route) =>
     fulfillJson(route, {
       text: settings.supportBanner === '' ? null : settings.supportBanner,
     } satisfies SupportBanner),
@@ -207,7 +207,7 @@ test('the not-counted control says only whether the email matched an account', a
   await signInAsOperator(page);
   await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
   const requests: NotCountedRequest[] = [];
-  await page.route('**/operator/not-counted', (route) => {
+  await stackSetting(page, '**/operator/not-counted', (route) => {
     const body = route.request().postDataJSON() as NotCountedRequest;
     requests.push(body);
     return fulfillJson(route, {matched: body.email === 'test@example.com'});

@@ -3,7 +3,7 @@ import {type BankImportLayoutProposal} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {API_URL, expect, test} from '../../fixtures';
-import {fulfillJson, mockBankConnections} from '../../utils/api-mocks';
+import {fulfillJson, holdRequests, mockBankConnections} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
   KNOWN_BANKS,
@@ -330,12 +330,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(preview.getByLabel('Bank', {exact: true})).toHaveCount(0);
     await expect(dialog.getByRole('button', {name: 'Looks right'})).toBeDisabled();
 
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route(`${API_URL}/bank-imports/layout-proposals/*/banks`, async (route) => {
-      await held;
-      await route.fallback();
-    });
+    const release = await holdRequests(page, `${API_URL}/bank-imports/layout-proposals/*/banks`);
     const bank = preview.getByLabel('Bank', {exact: true});
     try {
       await failed.getByRole('button', {name: 'Try again'}).click();

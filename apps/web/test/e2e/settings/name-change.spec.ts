@@ -2,6 +2,7 @@ import {faker} from '@faker-js/faker';
 import type {Page} from '@playwright/test';
 
 import {expect, profileSettings, settingsDialog, test} from '../../fixtures';
+import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const nameForm = (page: Page) => profileSettings(page).nameForm;
@@ -51,11 +52,7 @@ test.describe('Account Settings: Name change', () => {
   });
 
   test('reports a rate-limited save once and keeps the form open', async ({page}) => {
-    await page.route('**/accounts/me', (route) =>
-      route.request().method() === 'PATCH'
-        ? route.fulfill({status: 429, json: {retryAfterSeconds: 30}})
-        : route.fallback(),
-    );
+    await rateLimited(page, '**/accounts/me', {method: 'PATCH'});
     await profileSettings(page).rename('Example Name');
 
     await expect(page.getByText('Too many requests', {exact: true})).toBeVisible();
@@ -67,12 +64,9 @@ test.describe('Account Settings: Name change', () => {
   test('reports a failed save once: inside the open form, keeping the edit, or as a toast once it has closed', async ({
     page,
   }) => {
-    let hold: Promise<void> | null = null;
-    let release!: () => void;
-    await page.route('**/accounts/me', async (route) => {
-      if (route.request().method() !== 'PATCH') return route.fallback();
-      await hold;
-      return route.fulfill({status: 500, json: {message: 'Internal server error'}});
+    await errorReply(page, '**/accounts/me', {
+      method: 'PATCH',
+      body: {message: 'Internal server error'},
     });
     await profileSettings(page).rename('Example Name');
 
@@ -83,7 +77,7 @@ test.describe('Account Settings: Name change', () => {
     ).toBe(1);
     await expect(profileSettings(page).nameInput).toHaveValue('Example Name');
 
-    hold = new Promise<void>((resolve) => (release = resolve));
+    const release = await holdRequests(page, '**/accounts/me', {method: 'PATCH'});
     try {
       await profileSettings(page).saveName.click();
       await expect(form.getByRole('alert')).toHaveCount(0);

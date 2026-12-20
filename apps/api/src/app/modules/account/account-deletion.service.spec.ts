@@ -8,7 +8,6 @@ import {SessionService} from '@core/session/session.service';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
-import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
 import {BankingConsentRevocationService} from '@modules/banking/services/banking-consent-revocation.service';
 import {PendingProviderDeleteService} from '@modules/banking/services/pending-provider-delete.service';
 
@@ -35,10 +34,6 @@ function buildService() {
 	};
 	const sessionService = {
 		revokeAllCredentials: jest.fn().mockResolvedValue({message: ''}),
-		forgetGeneration: jest.fn().mockResolvedValue(undefined),
-	};
-	const authorizationStateService = {
-		removeForAccount: jest.fn().mockResolvedValue(0),
 	};
 	const dataSource = {
 		transaction: jest.fn(async (callback: (manager: unknown) => Promise<void>) =>
@@ -55,7 +50,8 @@ function buildService() {
 	};
 	const redis = {
 		del: jest.fn().mockResolvedValue(1),
-		getdel: jest.fn().mockResolvedValue(null),
+		get: jest.fn().mockResolvedValue(null),
+		smembers: jest.fn().mockResolvedValue([]),
 	};
 	const configService = {
 		get: jest.fn().mockReturnValue('test-key-prefix'),
@@ -70,7 +66,6 @@ function buildService() {
 	const service = new AccountDeletionService(
 		accountService as unknown as AccountService,
 		sessionService as unknown as SessionService,
-		authorizationStateService as unknown as BankingAuthorizationStateService,
 		dataSource as unknown as DataSource,
 		emailService as unknown as EmailService,
 		redis as unknown as Redis,
@@ -90,7 +85,6 @@ function buildService() {
 		account,
 		accountService,
 		sessionService,
-		authorizationStateService,
 		dataSource,
 		emailService,
 		redis,
@@ -121,9 +115,8 @@ describe('AccountDeletionService', () => {
 	});
 
 	it('succeeds even when post-deletion cleanup fails', async () => {
-		const {service, account, redis, authorizationStateService, emailService} = buildService();
+		const {service, account, redis, emailService} = buildService();
 		redis.del.mockRejectedValue(new Error('redis down'));
-		authorizationStateService.removeForAccount.mockRejectedValue(new Error('redis down'));
 		emailService.send.mockRejectedValue(new Error('queue down'));
 
 		await expect(service.deleteAccount(account.id, 'correct-password', undefined)).resolves.toEqual({

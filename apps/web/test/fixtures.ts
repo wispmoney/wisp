@@ -63,6 +63,7 @@ export async function logIn(request: APIRequestContext, account: TestAccount) {
 }
 
 type Fixtures = {
+  named: boolean;
   defaultApi: void;
   freshAccount: TestAccount;
   unverifiedAccount: TestAccount;
@@ -108,9 +109,11 @@ export const test = base.extend<Fixtures>({
     },
     {auto: true},
   ],
-  freshAccount: async ({page}, provide) => {
+  named: [true, {option: true}],
+  freshAccount: async ({page, named: isNamed}, provide) => {
     const account = await createVerifiedAccount(page.request);
     await logIn(page.request, account);
+    if (!isNamed) return provide(account);
     const name = faker.person.fullName();
     const named = await page.request.patch(`${API_URL}/accounts/me`, {
       data: {name},

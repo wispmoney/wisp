@@ -7,7 +7,15 @@ import type {
 } from '@wisp/contracts';
 
 import {addDataSheet, expect, sidebar, test} from '../../fixtures';
-import {fulfillJson, mockApi, routeBankConnectionsApi} from '../../utils/api-mocks';
+import {
+  bankProvider,
+  failChunkLoad,
+  fulfillJson,
+  holdRequests,
+  mockApi,
+  rateLimited,
+  routeBankConnectionsApi,
+} from '../../utils/api-mocks';
 import {expectBankConnectionLine} from '../../utils/bank-connections';
 import {
   boxOf,
@@ -103,15 +111,15 @@ async function mockPickerPage(page: Page, {banks = BANKS}: {banks?: BankConnecti
   await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/NL/example', {
     url: '/example-bank-light.svg',
   });
-  await page.route('**/example-bank-light.svg', (route) =>
+  await bankProvider(page, '**/example-bank-light.svg', (route) =>
     route.fulfill({status: 200, contentType: 'image/svg+xml', body: NARROW_LOGO}),
   );
   const authorizations: unknown[] = [];
-  await page.route('**/bank-connections/authorize', async (route) => {
+  await bankProvider(page, '**/bank-connections/authorize', async (route) => {
     authorizations.push(route.request().postDataJSON());
     await fulfillJson(route, {authorizationUrl: AUTHORIZATION_URL}, 201);
   });
-  await page.route(AUTHORIZATION_URL, (route) =>
+  await bankProvider(page, AUTHORIZATION_URL, (route) =>
     route.fulfill({status: 200, contentType: 'text/html', body: '<p>Example bank consent</p>'}),
   );
   return authorizations;
@@ -175,24 +183,16 @@ test.describe('Connect a bank', () => {
       await connectedIn(bankData, ['NL']);
       const authorizations = await mockPickerPage(page);
       const metadataRequests: string[] = [];
-      await page.route('**/bank-connections/aspsps/logos/NL/region-*', async (route) => {
-        metadataRequests.push(route.request().url());
-        await route.fallback();
+      page.on('request', (request) => {
+        if (
+          /\/bank-connections\/aspsps\/logos\/NL\/region-[^/]*$/.test(
+            new URL(request.url()).pathname,
+          )
+        )
+          metadataRequests.push(request.url());
       });
-      let bankRequests = 0;
-      let releaseBanks!: () => void;
-      const banksHeld = new Promise<void>((resolve) => (releaseBanks = resolve));
-      await page.route('**/bank-connections/aspsps', async (route) => {
-        bankRequests += 1;
-        await banksHeld;
-        await route.fallback();
-      });
-      let releaseAuthorization!: () => void;
-      const authorizationHeld = new Promise<void>((resolve) => (releaseAuthorization = resolve));
-      await page.route('**/bank-connections/authorize', async (route) => {
-        await authorizationHeld;
-        await route.fallback();
-      });
+      const releaseBanks = await holdRequests(page, '**/bank-connections/aspsps');
+      const releaseAuthorization = await holdRequests(page, '**/bank-connections/authorize');
 
       let picker!: Locator;
       let skeletonBoxes!: Awaited<ReturnType<typeof boxOf>>[];
@@ -200,7 +200,7 @@ test.describe('Connect a bank', () => {
       try {
         await page.goto('/accounts');
         picker = await addDataSheet(page).openConnect();
-        await expect.poll(() => bankRequests).toBe(1);
+        await expect.poll(() => releaseBanks.held.length).toBe(1);
         expect(await picker.getByRole('status').ariaSnapshot()).toBe('- status: Loading banks…');
         const skeleton = picker.getByTestId('bank-step-skeleton');
         await expect(skeleton.locator('li')).not.toHaveCount(0);
@@ -227,7 +227,7 @@ test.describe('Connect a bank', () => {
       expect(await boxOf(picker.getByRole('list').getByRole('button').first())).toEqual(
         skeletonRow,
       );
-      expect(bankRequests).toBe(1);
+      expect(releaseBanks.held).toHaveLength(1);
       await expect(picker.getByTestId('bank-wordmark').first()).toBeVisible();
       expect(await boxOf(picker.getByTestId('bank-wordmark').first())).toMatchObject({
         width: 112,
@@ -461,10 +461,7 @@ test.describe('Connect a bank', () => {
     await connectedIn(bankData, ['NL']);
     await mockPickerPage(page);
     let available = false;
-    await page.route('**/bank-connections/aspsps', async (route) => {
-      if (available) return route.fallback();
-      await fulfillJson(route, {retryAfterSeconds: 30}, 429);
-    });
+    await rateLimited(page, '**/bank-connections/aspsps', {when: () => !available});
     await page.goto('/accounts');
     const picker = await addDataSheet(page).openConnect();
     const alert = picker.getByRole('alert');
@@ -551,8 +548,8 @@ test.describe('Connect a bank', () => {
       await page.setViewportSize({width, height: 844});
       await storeTheme(page, theme);
       await mockPickerPage(page, {banks: WORST_CASE_BANKS});
-      await page.route(BROKEN_LOGO_URL, (route) => route.fulfill({status: 404, body: ''}));
-      await page.route('**/assets/nl-*.svg', (route) => route.fulfill({status: 404, body: ''}));
+      await bankProvider(page, BROKEN_LOGO_URL, (route) => route.fulfill({status: 404, body: ''}));
+      await failChunkLoad(page, '**/assets/nl-*.svg');
       await page.goto('/accounts');
       await expectTheme(page, theme);
       const picker = await addDataSheet(page).openConnect();

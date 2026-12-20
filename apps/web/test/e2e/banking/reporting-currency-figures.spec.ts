@@ -14,7 +14,7 @@ import {
   mockSyntheticHome,
 } from '../../data/home-history.data';
 import {expect, home, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {nextFrames} from '../../utils/bank-refresh';
 
@@ -44,7 +44,7 @@ async function mockReportingCurrency(
   {recalculates = true}: {recalculates?: boolean} = {},
 ) {
   const api = {state: initial, saved: [] as string[], reads: 0, failSaves: 0};
-  await page.route('**/reporting-currency', async (route) => {
+  await worstCaseReply(page, '**/reporting-currency', async (route) => {
     if (route.request().method() === 'PUT' && api.failSaves > 0) {
       api.failSaves -= 1;
       return fulfillJson(route, {message: 'Internal server error'}, 500);
@@ -80,21 +80,21 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     const api = await mockReportingCurrency(page, {...ASKING, suggestion: null});
     const history = homeHistory();
     let currency: string | null = null;
-    await page.route('**/bank-transactions/balance-trend?**', (route) =>
+    await worstCaseReply(page, '**/bank-transactions/balance-trend?**', (route) =>
       new URL(route.request().url()).searchParams.get('interval') === 'month'
         ? fulfillJson(route, {...history.trend, baseCurrency: currency})
         : route.fallback(),
     );
-    await page.route('**/bank-transactions/cash-flow?**', (route) =>
+    await worstCaseReply(page, '**/bank-transactions/cash-flow?**', (route) =>
       fulfillJson(route, {...history.flow, baseCurrency: currency}),
     );
-    await page.route('**/bank-transactions/spending-pace?**', (route) =>
+    await worstCaseReply(page, '**/bank-transactions/spending-pace?**', (route) =>
       fulfillJson(route, {
         ...history.paceOf(new URL(route.request().url()).searchParams.get('asOf')!),
         baseCurrency: currency,
       }),
     );
-    await page.route('**/bank-transactions/period-spending?**', (route) =>
+    await worstCaseReply(page, '**/bank-transactions/period-spending?**', (route) =>
       fulfillJson(route, {
         ...history.periodSpendingOf('month', '2026-10-01', HOME_TODAY),
         baseCurrency: currency,
@@ -134,18 +134,11 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     await page.clock.setFixedTime(HOME_NOW);
     await mockSyntheticHome(page);
     await mockReportingCurrency(page, {...ASKING, suggestion: null});
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    let asked = false;
-    await page.route('**/reporting-currency', async (route) => {
-      asked = true;
-      await held;
-      return route.fallback();
-    });
+    const release = await holdRequests(page, '**/reporting-currency');
     try {
       await page.goto('/insights?period=2026-10');
       const main = page.getByRole('main');
-      await expect.poll(() => asked).toBe(true);
+      await expect.poll(() => release.held.length > 0).toBe(true);
       await expect(main.getByRole('region', {name: 'By category'})).toBeVisible();
       await nextFrames(page);
       await expect(home(page).monthBand).toHaveCount(0);
@@ -169,12 +162,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     await page.goto('/');
     await expect(home(page).pace).toContainText('€');
 
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route('**/bank-transactions/spending-pace?**', async (route) => {
-      await held;
-      return route.fallback();
-    });
+    const release = await holdRequests(page, '**/bank-transactions/spending-pace?**');
     const setup = page.getByRole('region', {name: QUESTION});
     await currencyPicker(setup).click();
     await page.getByRole('dialog').getByRole('button', {name: 'GBP British Pound'}).click();
@@ -201,7 +189,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     let racing = false;
     const answer = (route: Route, body: object) =>
       fulfillJson(route, {...body, baseCurrency: api.saved.length > 0 ? 'GBP' : 'EUR'});
-    await page.route('**/bank-transactions/balance-trend?**', async (route) => {
+    await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
       if (new URL(route.request().url()).searchParams.get('interval') !== 'month')
         return route.fallback();
       if (racing) {
@@ -209,8 +197,10 @@ test.describe('Home and Insights figures while the main currency changes', () =>
       }
       return answer(route, history.trend);
     });
-    await page.route('**/bank-transactions/cash-flow?**', (route) => answer(route, history.flow));
-    await page.route('**/bank-transactions/spending-pace?**', async (route) => {
+    await worstCaseReply(page, '**/bank-transactions/cash-flow?**', (route) =>
+      answer(route, history.flow),
+    );
+    await worstCaseReply(page, '**/bank-transactions/spending-pace?**', async (route) => {
       if (racing) {
         return stall();
       }
@@ -280,16 +270,16 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     const history = homeHistory();
     let currency = 'EUR';
     let held: Promise<void> = Promise.resolve();
-    await page.route('**/bank-transactions/balance-trend?**', async (route) => {
+    await worstCaseReply(page, '**/bank-transactions/balance-trend?**', async (route) => {
       if (new URL(route.request().url()).searchParams.get('interval') !== 'month')
         return route.fallback();
       await held;
       return fulfillJson(route, {...history.trend, baseCurrency: currency});
     });
-    await page.route('**/bank-transactions/cash-flow?**', (route) =>
+    await worstCaseReply(page, '**/bank-transactions/cash-flow?**', (route) =>
       fulfillJson(route, {...history.flow, baseCurrency: currency}),
     );
-    await page.route('**/bank-transactions/spending-pace?**', async (route) => {
+    await worstCaseReply(page, '**/bank-transactions/spending-pace?**', async (route) => {
       await held;
       return fulfillJson(route, {
         ...history.paceOf(new URL(route.request().url()).searchParams.get('asOf')!),
@@ -320,7 +310,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     }
     await expect(home(page).pace).toContainText('$');
 
-    await page.route('**/bank-transactions/period-spending?**', (route) =>
+    await worstCaseReply(page, '**/bank-transactions/period-spending?**', (route) =>
       fulfillJson(route, {
         ...history.periodSpendingOf('month', '2026-10-01', HOME_TODAY),
         baseCurrency: currency,
@@ -350,21 +340,21 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     });
     const history = homeHistory();
     let currency: string | null = 'EUR';
-    await page.route('**/bank-transactions/balance-trend?**', (route) =>
+    await worstCaseReply(page, '**/bank-transactions/balance-trend?**', (route) =>
       new URL(route.request().url()).searchParams.get('interval') === 'month'
         ? fulfillJson(route, {...history.trend, baseCurrency: currency})
         : route.fallback(),
     );
-    await page.route('**/bank-transactions/cash-flow?**', (route) =>
+    await worstCaseReply(page, '**/bank-transactions/cash-flow?**', (route) =>
       fulfillJson(route, {...history.flow, baseCurrency: currency}),
     );
-    await page.route('**/bank-transactions/spending-pace?**', (route) =>
+    await worstCaseReply(page, '**/bank-transactions/spending-pace?**', (route) =>
       fulfillJson(route, {
         ...history.paceOf(new URL(route.request().url()).searchParams.get('asOf')!),
         baseCurrency: currency,
       }),
     );
-    await page.route('**/bank-transactions/stands-out?**', (route) =>
+    await worstCaseReply(page, '**/bank-transactions/stands-out?**', (route) =>
       fulfillJson(route, currency ? homeStandsOut() : {...NO_STANDS_OUT, baseCurrency: null}),
     );
     await page.goto('/');
@@ -399,26 +389,26 @@ test.describe('Home and Insights figures while the main currency changes', () =>
       connectedCurrencies: ['EUR'],
     });
     let reads = 0;
-    await page.route('**/reporting-currency', async (route) => {
+    await worstCaseReply(page, '**/reporting-currency', async (route) => {
       reads += 1;
       if (reads === 1) return route.fallback();
       return stall();
     });
     const recurring = homeRecurring();
-    await page.route('**/recurring-series?**', (route) =>
+    await worstCaseReply(page, '**/recurring-series?**', (route) =>
       fulfillJson(route, {
         expenses: {...recurring.expenses, baseCurrency: null},
         income: {...recurring.income, baseCurrency: null},
       }),
     );
-    await page.route('**/merchants/ranking?**', (route) =>
+    await worstCaseReply(page, '**/merchants/ranking?**', (route) =>
       fulfillJson(route, {
         ...homeRanking(new URL(route.request().url()).searchParams),
         baseCurrency: null,
       }),
     );
     await mockPeriodLists(page, {});
-    await page.route('**/merchants?**', (route) =>
+    await worstCaseReply(page, '**/merchants?**', (route) =>
       fulfillJson(route, {
         baseCurrency: null,
         merchants: [

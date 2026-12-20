@@ -1,6 +1,7 @@
 import type {Page} from '@playwright/test';
 
 import {accountsPage, addDataSheet, expect, sidebar, statementImport, test} from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
 
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
@@ -41,13 +42,8 @@ test.describe('Add data', () => {
     await page.setViewportSize({width: 1440, height: 900});
     await openWithImportOn(page, '/transactions');
     await expect(page.getByRole('heading', {name: 'Transactions', level: 1})).toBeVisible();
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    let sheetAsked = false;
-    await page.route('**/assets/add-data-sheet-*.js', async (route) => {
-      sheetAsked = true;
-      await held;
-      await route.continue();
+    const release = await holdRequests(page, '**/assets/add-data-sheet-*.js', {
+      then: (route) => route.continue(),
     });
 
     const files = statementImport(page);
@@ -56,7 +52,7 @@ test.describe('Add data', () => {
       await files.drop(page.getByRole('main'), [
         {name: 'example-statement.xml', content: STATEMENT},
       ]);
-      await expect.poll(() => sheetAsked).toBe(true);
+      await expect.poll(() => release.held.length).toBeGreaterThan(0);
       await expect(sheet).toHaveCount(0);
       await sidebar(page).addData.click();
     } finally {

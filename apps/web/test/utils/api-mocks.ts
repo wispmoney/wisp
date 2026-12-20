@@ -1,4 +1,4 @@
-import {Locator, Page, Route, expect} from '@playwright/test';
+import {type BrowserContext, Locator, Page, type Request, Route, expect} from '@playwright/test';
 import {
   type BankBalanceTrend,
   type BankConnection,
@@ -22,7 +22,120 @@ import {
 } from '@wisp/contracts';
 
 import {successfulBankRefresh} from '../data/bank-sync-run.data';
-import {countAfterToasts} from './toasts';
+import {countAfterToasts, toasts} from './toasts';
+
+export type MockScope = Page | BrowserContext;
+export type MockUrl = Parameters<Page['route']>[0];
+export type MockMatch = {method?: string; when?: (request: Request) => boolean; times?: number};
+
+function routeMatching(
+  scope: MockScope,
+  url: MockUrl,
+  {method, when, times = Infinity}: MockMatch,
+  handler: (route: Route) => unknown,
+) {
+  let left = times;
+  return scope.route(url, async (route) => {
+    const request = route.request();
+    if ((method && request.method() !== method) || (when && !when(request)) || left <= 0)
+      return route.fallback();
+    left--;
+    await handler(route);
+  });
+}
+
+export function errorReply(
+  scope: MockScope,
+  url: MockUrl,
+  {status = 500, body, ...match}: MockMatch & {status?: number; body?: unknown} = {},
+) {
+  return routeMatching(scope, url, match, (route) =>
+    body === undefined ? route.fulfill({status}) : fulfillJson(route, body, status),
+  );
+}
+
+export function rateLimited(
+  scope: MockScope,
+  url: MockUrl,
+  {
+    body = {retryAfterSeconds: 30},
+    headers,
+    ...match
+  }: MockMatch & {body?: unknown; headers?: Record<string, string>} = {},
+) {
+  return routeMatching(scope, url, match, (route) =>
+    route.fulfill({
+      status: 429,
+      headers,
+      contentType: 'application/json',
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+export function loseConnection(
+  scope: MockScope,
+  url: MockUrl,
+  {error = 'failed', ...match}: MockMatch & {error?: 'failed' | 'internetdisconnected'} = {},
+) {
+  return routeMatching(scope, url, match, (route) => route.abort(error));
+}
+
+export function failChunkLoad(
+  scope: MockScope,
+  url: MockUrl,
+  {status = 404, ...match}: MockMatch & {status?: number} = {},
+) {
+  return routeMatching(scope, url, match, (route) => route.fulfill({status, body: ''}));
+}
+
+export function slowReplies(scope: MockScope, url: MockUrl, ms: number, match: MockMatch = {}) {
+  return routeMatching(scope, url, match, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    await route.fallback();
+  });
+}
+
+export async function holdRequests(
+  scope: MockScope,
+  url: MockUrl,
+  {
+    serverFirst = false,
+    then,
+    ...match
+  }: MockMatch & {serverFirst?: boolean; then?: (route: Route) => unknown} = {},
+) {
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  const held: Request[] = [];
+  await routeMatching(scope, url, match, async (route) => {
+    const response = serverFirst ? await route.fetch() : null;
+    held.push(route.request());
+    await released;
+    if (then) await then(route);
+    else if (response) await route.fulfill({response});
+    else await route.fallback();
+  });
+  return Object.assign(() => release(), {held});
+}
+
+type StateRoute = (
+  scope: MockScope,
+  url: MockUrl,
+  handler: (route: Route) => unknown,
+  match?: MockMatch,
+) => ReturnType<Page['route']>;
+
+const stateRoute: StateRoute = (scope, url, handler, match = {}) =>
+  routeMatching(scope, url, match, handler);
+
+export const bankProvider: StateRoute = stateRoute;
+export const bankSync: StateRoute = stateRoute;
+export const removedByLaterSync: StateRoute = stateRoute;
+export const aiReply: StateRoute = stateRoute;
+export const worstCaseReply: StateRoute = stateRoute;
+export const stackSetting: StateRoute = stateRoute;
+export const outsideService: StateRoute = stateRoute;
 
 export function fulfillJson(route: Route, body: unknown, status = 200) {
   return route.fulfill({status, contentType: 'application/json', body: JSON.stringify(body)});
@@ -71,10 +184,7 @@ export async function expectFailedPageRetried(
 ) {
   await expect(rows).toHaveCount(loaded);
   await scope.getByRole('button', {name: 'Load more'}).click();
-  const toast = scope
-    .page()
-    .locator('[data-sonner-toast]')
-    .filter({hasText: "Couldn't load more."});
+  const toast = toasts(scope.page()).filter({hasText: "Couldn't load more."});
   await expect(toast).toContainText('Too many requests for now. Try again in about 30 seconds.');
   expect(await countAfterToasts(scope.page(), scope.page().getByText(/Too many requests/))).toBe(1);
   await expect(rows).toHaveCount(loaded);

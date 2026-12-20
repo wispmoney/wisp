@@ -1,9 +1,12 @@
-import type {BrowserContext, Page, Request, Route} from '@playwright/test';
+import type {BrowserContext, Page, Route} from '@playwright/test';
 
+import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
 import {
   API_URL,
+  accountsPage,
   createVerifiedAccount,
   expect,
+  home,
   loginForm,
   profileSettings,
   settingsDialog,
@@ -11,7 +14,7 @@ import {
   signupForm,
   test,
 } from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {fulfillJson, holdRequests, loseConnection} from '../../utils/api-mocks';
 import {
   SAVED_DATA_KEY,
   flushPersistence,
@@ -40,16 +43,8 @@ async function expectSignedInAs(page: Page, account: {name: string}) {
 }
 
 async function holdNameSaves(page: Page, answer: (route: Route) => Promise<void>) {
-  let release!: () => void;
-  const released = new Promise<void>((resolve) => (release = resolve));
-  let held = false;
-  await page.route('**/accounts/me', async (route) => {
-    if (route.request().method() !== 'PATCH') return route.fallback();
-    held = true;
-    await released;
-    await answer(route);
-  });
-  return {release, held: () => held};
+  const release = await holdRequests(page, '**/accounts/me', {method: 'PATCH', then: answer});
+  return {release, held: () => release.held.length > 0};
 }
 
 test('logging out while Wisp is unreachable clears saved data', async ({
@@ -100,11 +95,13 @@ test('asks for a secure connection where the browser has no Web Locks', async ({
   expect(errors).toEqual([]);
 });
 
-test('a signed-out tab does not sign out a tab that logs in', async ({
+test('a failed login in another tab leaves a signed-in tab as it is, and another person logging in there signs it out', async ({
   page,
   context,
+  request,
   freshAccount,
 }) => {
+  const next = await createVerifiedAccount(request);
   await context.clock.install();
   await context.clearCookies();
   const other = await context.newPage();
@@ -122,6 +119,15 @@ test('a signed-out tab does not sign out a tab that logs in', async ({
   await flushPersistence(other);
   expect(await readSavedData(page)).not.toBe(null);
   await expect(profileSettings(page).name).toContainText(freshAccount.name);
+
+  await otherLogin.email.fill(next.email);
+  await otherLogin.password.fill(next.password);
+  await otherLogin.submit.click();
+  await sidebar(other).settings.click();
+  await expect(profileSettings(other).email).toContainText(next.email);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(sidebar(page).navigation).toBeHidden();
+  await expect(page.getByText(freshAccount.name)).toBeHidden();
 });
 
 test('a logout that could not reach Wisp is completed once it is reachable again', async ({
@@ -194,24 +200,16 @@ test('two reconnecting tabs finish a pending logout only once', async ({
   await expect(offlineStatus(page)).toBeVisible();
   await settingsDialog(page).logOut();
   await expect.poll(() => readSavedData(page)).toBe(null);
-  let requests = 0;
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await context.route('**/auth/logout', async (route) => {
-    requests++;
-    const response = await route.fetch();
-    await held;
-    await route.fulfill({response});
-  });
+  const release = await holdRequests(context, '**/auth/logout', {serverFirst: true});
   try {
     await context.setOffline(false);
     await expect.poll(() => logoutLocks(page)).toEqual({held: 1, pending: 1});
-    await expect.poll(() => requests).toBe(1);
+    await expect.poll(() => release.held).toHaveLength(1);
   } finally {
     release();
   }
   await expect.poll(() => logoutLocks(page)).toEqual({held: 0, pending: 0});
-  expect(requests).toBe(1);
+  expect(release.held).toHaveLength(1);
   for (const tab of [page, other])
     expect(await tab.evaluate(() => localStorage.getItem('wisp-pending-logout'))).toBe(null);
   expect(await serverSessionStatus(page)).toBe(401);
@@ -362,21 +360,19 @@ test('a session check answered after a logout in another tab does not sign that 
 }) => {
   await context.clock.install();
   const other = await context.newPage();
-  let releaseCheck!: () => void;
-  const checkReleased = new Promise<void>((resolve) => (releaseCheck = resolve));
-  let heldCheck: Request | undefined;
   let checks = 0;
-  await other.route('**/accounts/me', async (route) => {
-    checks++;
-    if (route.request().method() !== 'GET' || checks > 1) return route.fallback();
-    const response = await route.fetch();
-    heldCheck = route.request();
-    await checkReleased;
-    await route.fulfill({response});
+  other.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('/accounts/me')) checks++;
+  });
+  const releaseCheck = await holdRequests(other, '**/accounts/me', {
+    method: 'GET',
+    times: 1,
+    serverFirst: true,
   });
   try {
     void other.goto('/');
-    await expect.poll(() => !!heldCheck).toBe(true);
+    await expect.poll(() => releaseCheck.held.length).toBe(1);
+    const [heldCheck] = releaseCheck.held;
 
     await page.goto('/');
     await expect(sidebar(page).navigation).toBeVisible();
@@ -441,29 +437,22 @@ test('a session check started before a real 401 cannot restore saved data', asyn
   await expect.poll(() => readSavedData(page)).not.toBe(null);
   await context.setOffline(true);
   await expect(offlineStatus(page)).toBeVisible();
-  let releaseAccount!: () => void;
-  const accountReleased = new Promise<void>((resolve) => (releaseAccount = resolve));
-  let markAccountHeld!: (request: Request) => void;
-  const accountHeld = new Promise<Request>((resolve) => (markAccountHeld = resolve));
-  await page.route('**/accounts/me', async (route) => {
-    const response = await route.fetch();
-    markAccountHeld(route.request());
-    await accountReleased;
-    await route.fulfill({response});
+  const releaseAccount = await holdRequests(page, '**/accounts/me', {serverFirst: true});
+  const releaseRefusals = await holdRequests(page, `${API_URL}/bank-transactions?**`, {
+    then: (route) => fulfillJson(route, {message: 'Unauthorized'}, 401),
   });
   try {
-    await page.route(`${API_URL}/bank-transactions?**`, async (route) => {
-      await accountHeld;
-      await fulfillJson(route, {message: 'Unauthorized'}, 401);
-    });
     await context.setOffline(false);
+    await expect.poll(() => releaseAccount.held.length).toBeGreaterThan(0);
+    releaseRefusals();
     await expect(page).toHaveURL(/\/login$/);
     await expect.poll(() => readSavedData(page)).toBe(null);
-    const heldCheck = await accountHeld;
+    const [heldCheck] = releaseAccount.held;
     const checkFinished = page.waitForEvent('requestfinished', (r) => r === heldCheck);
     releaseAccount();
     await checkFinished;
   } finally {
+    releaseRefusals();
     releaseAccount();
   }
   await flushPersistence(page);
@@ -472,27 +461,43 @@ test('a session check started before a real 401 cannot restore saved data', asyn
   await expect(loginForm(page).submit).toBeVisible();
 });
 
-test('confirms a saved session before routing on an online reload', async ({
-  page,
-  freshAccount: _account,
-}) => {
+test('confirms a saved session before routing on an online reload', async ({page, bankData}) => {
+  await page.clock.install({time: HOME_NOW});
+  await bankData(homeBankData());
+  await page.goto('/');
+  const pace = home(page).pace;
+  await expect(pace).toContainText('€1,200');
+  await expect
+    .poll(async () =>
+      (await readSavedData(page))?.clientState.queries.some(
+        (query) => query.queryKey[1] === 'spending-pace',
+      ),
+    )
+    .toBe(true);
+  await bankData({
+    accounts: [
+      {transactions: [paid('2026-11-02', '-100.00', 'Example Energy', 'HOUSING_AND_UTILITIES')]},
+    ],
+  });
+  const releasePace = await holdRequests(page, '**/bank-transactions/spending-pace?**');
+  try {
+    await page.reload();
+    await expect(pace).toContainText('€1,200');
+    await expect.poll(() => releasePace.held.length > 0).toBe(true);
+  } finally {
+    releasePace();
+  }
+  await expect(pace).toContainText('€1,300');
+
   await page.goto('/settings/appearance');
   await expect(settingsDialog(page).root).toBeVisible();
   await expect.poll(() => readSavedData(page)).not.toBe(null);
   expect((await logOutOnServer(page)).status()).toBe(200);
 
-  let releaseCheck!: () => void;
-  const checkReleased = new Promise<void>((resolve) => (releaseCheck = resolve));
-  let checkHeld = false;
-  await page.route(`${API_URL}/accounts/me`, async (route) => {
-    const response = await route.fetch();
-    checkHeld = true;
-    await checkReleased;
-    await route.fulfill({response});
-  });
+  const releaseCheck = await holdRequests(page, `${API_URL}/accounts/me`, {serverFirst: true});
   try {
     await page.reload();
-    await expect.poll(() => checkHeld).toBe(true);
+    await expect.poll(() => releaseCheck.held.length > 0).toBe(true);
     await expect(
       settingsDialog(page).root.getByRole('radiogroup', {name: 'Theme', exact: true}),
     ).toHaveCount(0);
@@ -515,7 +520,7 @@ const OUTAGES = [
   {
     name: 'Wisp unreachable',
     online: true,
-    lose: (page: Page) => page.route(`${API_URL}/**`, (route) => route.abort('failed')),
+    lose: (page: Page) => loseConnection(page, `${API_URL}/**`),
     restore: async (page: Page) => {
       await page.unroute(`${API_URL}/**`);
       await page.evaluate(() => window.dispatchEvent(new Event('focus')));
@@ -554,19 +559,28 @@ for (const outage of OUTAGES) {
   });
 }
 
-test('a session revoked on the server clears saved data and is not reopened offline', async ({
+test('a session revoked on the server clears saved data, signs out other tabs and is not reopened offline', async ({
   page,
   context,
-  freshAccount: _account,
+  bankData,
 }) => {
+  await bankData({accounts: [{balance: '1234.56'}]});
   await page.goto('/');
   await expect(sidebar(page).navigation).toBeVisible();
   await expect.poll(() => readSavedData(page)).not.toBe(null);
+  const other = await context.newPage();
+  await other.goto('/accounts');
+  const otherTotal = accountsPage(other).total;
+  await expect(otherTotal).toContainText('1,234.56');
   const revoked = await logOutOnServer(page);
   expect(revoked.status()).toBe(200);
   await page.reload();
   await expect(page).toHaveURL(/\/login$/);
   await expect.poll(() => readSavedData(page)).toBe(null);
+  await expect(other).toHaveURL(/\/login$/);
+  await expect(otherTotal).toBeHidden();
+  await expect(sidebar(other).navigation).toBeHidden();
+  await other.close();
   await waitForOfflineShell(page);
   await context.setOffline(true);
   await page.reload();

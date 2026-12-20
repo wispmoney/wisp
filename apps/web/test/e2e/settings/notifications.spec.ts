@@ -1,4 +1,4 @@
-import type {Page, Request, Route} from '@playwright/test';
+import type {Page, Request} from '@playwright/test';
 import type {
   Account,
   BankTransactionReviewCounts,
@@ -7,7 +7,15 @@ import type {
 } from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, loginForm, settingsDialog, test} from '../../fixtures';
-import {EMPTY_REVIEW_COUNTS, mockApi} from '../../utils/api-mocks';
+import {
+  EMPTY_REVIEW_COUNTS,
+  errorReply,
+  holdRequests,
+  loseConnection,
+  mockApi,
+  rateLimited,
+  stackSetting,
+} from '../../utils/api-mocks';
 import {
   ENDPOINT,
   KEYS,
@@ -131,11 +139,9 @@ test.describe('Notification settings', () => {
     await stubPush(page, {permission: 'granted'});
     await withPushKey(page);
     const saves = recordPreferenceSaves(page);
-    let failedSave = false;
-    await page.route(`${API_URL}/notifications/preferences`, (route) => {
-      if (failedSave) return route.fallback();
-      failedSave = true;
-      return route.fulfill({status: 500, json: {message: 'Internal server error'}});
+    await errorReply(page, `${API_URL}/notifications/preferences`, {
+      body: {message: 'Internal server error'},
+      times: 1,
     });
     const requests = await recordSubscriptionRequests(page);
     const put = {method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}};
@@ -202,18 +208,22 @@ test.describe('Notification settings', () => {
     expect(requests).toEqual([{method: 'PUT', body: {endpoint: ENDPOINT, keys: KEYS}}]);
   });
 
-  for (const {failure, fail} of [
+  const subscriptions = `${API_URL}/notifications/subscriptions`;
+  for (const {failure, failNext} of [
     {
       failure: 'the connection drops',
-      fail: (route: Route) => route.abort('internetdisconnected'),
+      failNext: (page: Page) =>
+        loseConnection(page, subscriptions, {error: 'internetdisconnected', times: 1}),
     },
     {
       failure: 'the session has ended',
-      fail: (route: Route) => route.fulfill({status: 401, json: {message: 'Unauthorized'}}),
+      failNext: (page: Page) =>
+        errorReply(page, subscriptions, {status: 401, body: {message: 'Unauthorized'}, times: 1}),
     },
     {
       failure: 'Wisp is rate limited',
-      fail: (route: Route) => route.fulfill({status: 429, json: {message: 'Too many requests'}}),
+      failNext: (page: Page) =>
+        rateLimited(page, subscriptions, {body: {message: 'Too many requests'}, times: 1}),
     },
   ]) {
     test(`when ${failure} while registering this device, nothing is shown and the device stays off`, async ({
@@ -223,11 +233,10 @@ test.describe('Notification settings', () => {
       await withPushKey(page);
       const requests = await recordSubscriptionRequests(page);
       let failed = false;
-      await page.route(`${API_URL}/notifications/subscriptions`, (route) => {
-        if (failed) return route.fallback();
-        failed = true;
-        return fail(route);
+      page.on('request', (request) => {
+        if (request.url() === subscriptions) failed = true;
       });
+      await failNext(page);
 
       await page.goto('/settings/notifications');
       await expect.poll(() => failed).toBe(true);
@@ -238,6 +247,7 @@ test.describe('Notification settings', () => {
 
       await setPushOnLoad(page, {subscribed: true});
       failed = false;
+      await failNext(page);
       const isRegistration = (request: Request) =>
         request.url().endsWith('/notifications/subscriptions');
       const failedRegistration = Promise.race([
@@ -270,11 +280,10 @@ test.describe('Notification settings', () => {
     await expect.poll(async () => (await pushState(page)).subscribeCalls).toBe(1);
     await expect(deviceSwitch(page)).toBeVisible();
     // Playwright: answers mocked routes while the context is offline, so a reply on its way would report Wisp reachable.
-    await page.route(`${API_URL}/**`, (route) =>
-      route.request().url().endsWith('/notifications/subscriptions')
-        ? route.fallback()
-        : route.abort('internetdisconnected'),
-    );
+    await loseConnection(page, `${API_URL}/**`, {
+      error: 'internetdisconnected',
+      when: (request) => !request.url().endsWith('/notifications/subscriptions'),
+    });
     await context.setOffline(true);
     await expect(offlineStatus(page)).toBeVisible();
     await page.evaluate(() => (window as unknown as {__release: () => void}).__release());
@@ -293,43 +302,32 @@ test.describe('Notification settings', () => {
       page,
     }) => {
       await stubPush(page, {permission: 'granted'});
-      const held: (() => void)[] = [];
-      const holdUntilReleased = () => new Promise<void>((release) => held.push(release));
-      let firstRead = true;
-      await page.route(`${API_URL}/notifications`, async (route) => {
-        if (firstRead) {
-          firstRead = false;
-          await holdUntilReleased();
-        }
-        return serveWithPushKey(route);
-      });
+      await stackSetting(page, `${API_URL}/notifications`, serveWithPushKey);
+      const releaseRead = await holdRequests(page, `${API_URL}/notifications`, {times: 1});
       const requests = await recordSubscriptionRequests(page);
-      await page.route(`${API_URL}/auth/logout`, async (route) => {
-        await holdUntilReleased();
-        return route.continue();
-      });
+      const releaseLogout = await holdRequests(page, `${API_URL}/auth/logout`);
 
       try {
         await page.goto('/settings/notifications');
-        await expect.poll(() => held.length).toBe(1);
+        await expect.poll(() => releaseRead.held.length).toBe(1);
         await expect(
           settingsDialog(page).root.getByRole('heading', {name: 'Notifications', exact: true}),
         ).toBeVisible();
         await page.evaluate((hold) => {
           (window as unknown as {__push: PushStub}).__push[hold] = true;
         }, hold);
-        held.shift()!();
+        releaseRead();
         await expect.poll(async () => (await pushState(page)).held).toBe(1);
 
         await settingsDialog(page).logOutButton.click();
-        await expect.poll(() => held.length).toBe(1);
+        await expect.poll(() => releaseLogout.held.length).toBe(1);
         await page.evaluate((hold) => {
           const push = window as unknown as {__push: PushStub; __release: () => void};
           push.__push[hold] = false;
           push.__release();
         }, hold);
         await expect.poll(async () => (await pushState(page)).held).toBe(0);
-        held.shift()?.();
+        releaseLogout();
         await expect(page).toHaveURL(/\/login/);
 
         const state = await pushState(page);
@@ -337,7 +335,8 @@ test.describe('Notification settings', () => {
         expect(state.subscribed).toBe(false);
         expect(requests).toEqual([]);
       } finally {
-        for (const release of held) release();
+        releaseRead();
+        releaseLogout();
       }
     });
   }
@@ -360,11 +359,11 @@ test.describe('Notification settings', () => {
   test('reports settings that cannot load, and Try again loads them', async ({page}) => {
     await stubPush(page);
     let fail = true;
-    await page.route(`${API_URL}/notifications`, (route) =>
-      fail
-        ? route.fulfill({status: 500, json: {message: 'Internal server error'}})
-        : serveWithPushKey(route),
-    );
+    await stackSetting(page, `${API_URL}/notifications`, serveWithPushKey);
+    await errorReply(page, `${API_URL}/notifications`, {
+      body: {message: 'Internal server error'},
+      when: () => fail,
+    });
 
     test.setTimeout(30000);
     await page.goto('/settings/notifications');
@@ -406,12 +405,19 @@ test.describe('Notification settings', () => {
     page,
   }) => {
     await stubPush(page);
-    await page.route(`${API_URL}/accounts/me`, async (route) => {
-      if (route.request().method() !== 'GET') return route.fallback();
-      const response = await route.fetch();
-      const account = (await response.json()) as Account;
-      await route.fulfill({response, json: {...account, bankSyncEnabled: false} satisfies Account});
-    });
+    await stackSetting(
+      page,
+      `${API_URL}/accounts/me`,
+      async (route) => {
+        const response = await route.fetch();
+        const account = (await response.json()) as Account;
+        await route.fulfill({
+          response,
+          json: {...account, bankSyncEnabled: false} satisfies Account,
+        });
+      },
+      {method: 'GET'},
+    );
     await withPushKey(page);
 
     await page.goto('/settings/notifications');
@@ -567,7 +573,7 @@ test.describe('Notification settings', () => {
       .poll(() => page.evaluate(() => localStorage.getItem('wisp-offline-cache')))
       .not.toBeNull();
 
-    await page.route(`${API_URL}/**`, (route) => route.abort('internetdisconnected'));
+    await loseConnection(page, `${API_URL}/**`, {error: 'internetdisconnected'});
     const attempts: string[] = [];
     page.on('request', (request) => {
       if (request.url().endsWith('/notifications/subscriptions')) attempts.push(request.method());
@@ -581,20 +587,22 @@ test.describe('Notification settings', () => {
   });
 
   test.describe('on a screen without the notification settings', () => {
-    async function countSettingsReads(page: Page, answer: (route: Route) => Promise<void>) {
+    async function countSettingsReads(page: Page) {
       const reads = {count: 0};
-      await page.route(`${API_URL}/notifications`, (route) => {
+      await stackSetting(page, `${API_URL}/notifications`, (route) => {
         reads.count++;
-        return answer(route);
+        return serveWithPushKey(route);
       });
       return reads;
     }
 
     test('a refused settings read restores nothing and shows nothing', async ({page}) => {
       await stubPush(page, {permission: 'granted'});
-      const reads = await countSettingsReads(page, (route) =>
-        route.fulfill({status: 429, json: {message: 'Too many requests'}}),
-      );
+      const reads = {count: 0};
+      page.on('request', (request) => {
+        if (request.url() === `${API_URL}/notifications`) reads.count++;
+      });
+      await rateLimited(page, `${API_URL}/notifications`, {body: {message: 'Too many requests'}});
       const refused = page.waitForResponse(`${API_URL}/notifications`);
 
       await page.goto('/settings/appearance');
@@ -606,31 +614,34 @@ test.describe('Notification settings', () => {
 
     test('a failed registration does not read the settings again', async ({page}) => {
       await stubPush(page, {permission: 'granted'});
-      const reads = await countSettingsReads(page, (route) => serveWithPushKey(route));
-      let registrations = 0;
-      let readsAtRegistration = 0;
-      await page.route(`${API_URL}/notifications/subscriptions`, async (route) => {
-        registrations++;
-        readsAtRegistration = (await pushState(page)).subscriptionReads;
-        return route.fulfill({status: 500, json: {message: 'Internal server error'}});
+      const reads = await countSettingsReads(page);
+      const release = await holdRequests(page, `${API_URL}/notifications/subscriptions`, {
+        then: (route) => route.fulfill({status: 500, json: {message: 'Internal server error'}}),
       });
 
-      await page.goto('/settings/appearance');
-      await expect.poll(() => registrations).toBe(1);
+      let readsAtRegistration = 0;
+      try {
+        await page.goto('/settings/appearance');
+        await expect.poll(() => release.held.length).toBe(1);
+        readsAtRegistration = (await pushState(page)).subscriptionReads;
+      } finally {
+        release();
+      }
+      await expect.poll(() => release.held.length).toBe(1);
       await expect.poll(async () => (await pushState(page)).subscribed).toBe(false);
       const readsToRemoveThenShowOff = 2;
       await expect
         .poll(async () => (await pushState(page)).subscriptionReads)
         .toBeGreaterThanOrEqual(readsAtRegistration + readsToRemoveThenShowOff);
       expect(reads.count).toBe(1);
-      expect(registrations).toBe(1);
+      expect(release.held).toHaveLength(1);
     });
 
     test('after opening while Wisp is unreachable, reads the settings only once Wisp confirms the session', async ({
       page,
     }) => {
       await stubPush(page, {permission: 'granted'});
-      const reads = await countSettingsReads(page, (route) => serveWithPushKey(route));
+      const reads = await countSettingsReads(page);
       await recordSubscriptionRequests(page);
       await page.goto('/settings/appearance');
       await expect
@@ -638,19 +649,14 @@ test.describe('Notification settings', () => {
         .not.toBeNull();
       await expect.poll(() => reads.count).toBe(1);
 
-      let confirm = () => {};
-      const confirmation = new Promise<void>((resolve) => (confirm = resolve));
-      let sessionCheckHeld = false;
-      await page.route(`${API_URL}/accounts/me`, async (route) => {
-        const response = await route.fetch();
-        sessionCheckHeld = true;
-        await confirmation;
-        return route.fulfill({response});
+      const releaseSessionCheck = await holdRequests(page, `${API_URL}/accounts/me`, {
+        serverFirst: true,
       });
       let unreachable = true;
-      await page.route(`${API_URL}/**`, (route) =>
-        unreachable ? route.abort('internetdisconnected') : route.fallback(),
-      );
+      await loseConnection(page, `${API_URL}/**`, {
+        error: 'internetdisconnected',
+        when: () => unreachable,
+      });
       await setPushOnLoad(page, {subscribed: false});
       reads.count = 0;
       await page.reload();
@@ -660,10 +666,10 @@ test.describe('Notification settings', () => {
         unreachable = false;
         await page.evaluate(() => window.dispatchEvent(new Event('focus')));
         await expect(offlineStatus(page)).toBeHidden();
-        await expect.poll(() => sessionCheckHeld).toBe(true);
+        await expect.poll(() => releaseSessionCheck.held.length).toBeGreaterThan(0);
         expect(reads.count).toBe(0);
       } finally {
-        confirm();
+        releaseSessionCheck();
       }
       await expect.poll(() => reads.count).toBe(1);
     });

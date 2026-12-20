@@ -10,6 +10,7 @@ import {
   test,
   verifyEmailForm,
 } from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled, layoutShifts} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
@@ -164,12 +165,9 @@ test.describe('Account Settings: Time zone', () => {
     test('a saving zone reads Saving… in its field without moving the row, keeps its list shut, and a failed save is reported once as a toast', async ({
       page,
     }) => {
-      let release!: () => void;
-      const held = new Promise<void>((resolve) => (release = resolve));
-      await page.route('**/accounts/me', async (route) => {
-        if (route.request().method() !== 'PATCH') return route.fallback();
-        await held;
-        return route.fulfill({status: 500, json: {message: 'Internal server error'}});
+      const release = await holdRequests(page, '**/accounts/me', {
+        method: 'PATCH',
+        then: (route) => route.fulfill({status: 500, json: {message: 'Internal server error'}}),
       });
 
       const row = settingsDialog(page).root.locator('#setting-time-zone');

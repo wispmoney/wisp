@@ -1,15 +1,25 @@
 import type {Page} from '@playwright/test';
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
-import {expect, filterPanel, test} from '../../fixtures';
+import {
+  expect,
+  filterPanel,
+  test,
+  transactionDetails,
+  transactionList,
+  transactionRow,
+} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
 
 const HOLDER = 'Jane Example';
 const TRAVEL_IBAN = 'GB82WEST12345698765432';
 
+const IBAN_PAIR_OUTGOING = 'Online banking transfer to Travel';
+const COINCIDENCE_OUTGOING = 'Sam Friend';
+
 async function openBankDetails(page: Page) {
-  const inspector = page.getByTestId('bank-transaction-inspector');
-  const disclosure = inspector.getByRole('button', {name: 'Bank details', exact: true});
+  const inspector = transactionDetails(page).root;
+  const disclosure = transactionDetails(page).bankDetails;
   await expect(disclosure).toBeVisible();
   if ((await disclosure.getAttribute('aria-expanded')) === 'false') await disclosure.click();
   await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
@@ -17,7 +27,10 @@ async function openBankDetails(page: Page) {
 }
 
 const ownTransferSetting = (page: Page) =>
-  page.getByTestId('bank-transaction-inspector').getByTestId('own-transfer-setting');
+  transactionDetails(page)
+    .root.locator('div')
+    .filter({has: page.getByRole('switch', {name: 'Own transfer'})})
+    .last();
 
 async function createOwnTransfers(
   bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
@@ -79,32 +92,28 @@ test.describe('own transfers', () => {
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
 
-    const ibanRow = page.getByTestId(`bank-transaction-row-${ids.ibanPairOutgoing}`);
-    const ibanCategory = ibanRow.getByTestId('ledger-row-category');
+    const ibanCategory = transactionRow(page, IBAN_PAIR_OUTGOING).line;
     await expect(ibanCategory).toHaveText('Own transfer');
     const activityTile = ibanCategory.locator('svg.lucide-refresh-cw').locator('..');
     expect(await boxOf(activityTile)).toMatchObject({width: 16, height: 16});
-    const coincidenceRow = page.getByTestId(`bank-transaction-row-${ids.coincidenceOutgoing}`);
-    await expect(coincidenceRow.getByTestId('ledger-row-category')).not.toContainText(
-      'Own transfer',
-    );
+    await expect(transactionRow(page, COINCIDENCE_OUTGOING).line).not.toContainText('Own transfer');
 
     await page.goto(`/transactions?transactionId=${ids.ibanPairOutgoing}`);
-    const inspector = page.getByTestId('bank-transaction-inspector');
+    const inspector = transactionDetails(page).root;
     const movement = inspector.getByRole('region', {name: 'Internal movement'});
     await expect(movement.getByRole('heading', {name: 'Own transfer'})).toBeVisible();
     await expect(movement).toContainText('Excluded from income and spending');
     await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toHaveCount(0);
     await expect(await openBankDetails(page)).toContainText('Matched by IBAN');
 
-    const counterpartCard = movement.getByTestId('movement-counterpart');
+    const counterpartCard = transactionDetails(page).otherSide;
     await expect(counterpartCard).toHaveAccessibleName(/€200\.00/);
     await expect
       .poll(() => counterpartCard.evaluate((element) => element.scrollWidth <= element.clientWidth))
       .toBe(true);
     await counterpartCard.click();
     await expect(page).toHaveURL(new RegExp(`transactionId=${ids.ibanPairIncoming}`));
-    await expect(inspector.getByTestId('bank-transaction-detail-amount')).toContainText('200');
+    await expect(transactionDetails(page).amount).toContainText('200');
     await expect(await openBankDetails(page)).toContainText('Matched by IBAN');
 
     await page.goto(`/transactions?transactionId=${ids.oneSided}`);
@@ -113,7 +122,7 @@ test.describe('own transfers', () => {
 
     await filterPanel(page).open('Cash flow');
     await page.getByRole('option', {name: 'Own transfer', exact: true}).click();
-    await expect(page.getByTestId(/^bank-transaction-row-/)).toHaveCount(5);
+    await expect(transactionList(page).rows).toHaveCount(5);
     await expect(page).toHaveURL(/OWN_TRANSFER/);
   });
 
@@ -121,21 +130,23 @@ test.describe('own transfers', () => {
     test.slow();
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto(`/transactions?transactionId=${ids.coincidenceOutgoing}`);
-    const inspector = page.getByTestId('bank-transaction-inspector');
+    const details = transactionDetails(page);
+    const inspector = details.root;
     const setting = ownTransferSetting(page);
     const toggle = setting.getByRole('switch', {name: 'Own transfer'});
     const leaveOut = inspector.getByRole('switch', {name: 'Leave out of totals'});
-    const rowCategory = page
-      .getByTestId(`bank-transaction-row-${ids.coincidenceOutgoing}`)
-      .getByTestId('ledger-row-category');
+    const rowCategory = transactionRow(page, COINCIDENCE_OUTGOING).line;
     const movement = inspector.getByRole('region', {name: 'Internal movement'});
     const category = inspector.getByRole('combobox', {name: 'Transaction category'});
 
-    const amount = inspector.getByTestId('bank-transaction-detail-amount');
+    const amount = details.amount;
     const heading = inspector.getByRole('heading', {level: 2});
     await expect(amount).toBeVisible();
     expect((await boxOf(amount)).y).toBeLessThan((await boxOf(heading)).y);
-    const properties = inspector.getByTestId('transaction-properties');
+    const properties = inspector
+      .locator('dl')
+      .filter({has: page.getByRole('term').getByText('Date', {exact: true})})
+      .locator('xpath=..');
     await expect(properties.getByRole('term')).toContainText([
       'Category',
       'Paid from',
@@ -210,10 +221,6 @@ test.describe('own transfers', () => {
       .toBe(true);
     expect((await boxOf(movement)).width).toBeLessThanOrEqual(393);
     await page.keyboard.press('Escape');
-    await expect(
-      page
-        .getByTestId(`bank-transaction-row-${ids.ibanPairOutgoing}`)
-        .getByTestId('ledger-row-meta'),
-    ).toContainText('Own transfer');
+    await expect(transactionRow(page, IBAN_PAIR_OUTGOING).line).toContainText('Own transfer');
   });
 });

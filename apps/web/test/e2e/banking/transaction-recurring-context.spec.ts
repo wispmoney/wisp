@@ -2,7 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {expect, test, transactionDetails} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {rateLimited} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
@@ -188,10 +188,7 @@ for (const width of [320, 390, 1440]) {
       page,
     }) => {
       await page.clock.install({time: NOW});
-      let reads = 0;
-      await page.route(`**/bank-transactions/${ids.october}/recurring?**`, (route) =>
-        ++reads === 1 ? fulfillJson(route, {retryAfterSeconds: 30}, 429) : route.continue(),
-      );
+      await rateLimited(page, `**/bank-transactions/${ids.october}/recurring?**`, {times: 1});
       await page.goto(`/transactions?transactionId=${ids.october}`);
       const details = transactionDetails(page);
       const alert = details.root.getByRole('alert');

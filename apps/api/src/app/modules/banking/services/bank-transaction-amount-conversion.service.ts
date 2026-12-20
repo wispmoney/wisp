@@ -1,14 +1,11 @@
 import {Injectable, Logger} from '@nestjs/common';
-import {InjectRepository} from '@nestjs/typeorm';
-import {DataSource, Repository} from 'typeorm';
+import {DataSource} from 'typeorm';
 
 import type {Account} from '@modules/account/account.entity';
 
-import {BankAccount} from '../bank-account.entity';
-import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
 import {CONVERSION_RATE_DATE_SQL, convertOwnerAmounts, needsConversionRatesSql} from '../converted-amounts';
-import {lockReportingCurrencyForAmountWrites} from '../reporting-currency';
+import {type ReportingOwner, lockReportingCurrencyForAmountWrites} from '../reporting-currency';
 import {FX_RATE_MAX_AGE_DAYS, latestExpectedEcbRateDate} from './bank-transaction-amount-conversion.utils';
 import {DerivedDataRefreshService} from './derived-data-refresh.service';
 import {FxRateService} from './fx-rate.service';
@@ -20,9 +17,9 @@ type PendingCurrency = {
 	count: number;
 };
 
-type OwnerToConvert = Pick<Account, 'baseCurrency' | 'baseCurrencyRevision' | 'baseAmountsRevision'> & {
-	currencies: PendingCurrency[];
-};
+type OwnerWithCurrency = ReportingOwner & {baseCurrency: string};
+
+type OwnerToConvert = Omit<OwnerWithCurrency, 'id'> & {currencies: PendingCurrency[]};
 
 const CURRENCY_SQL = 't."currency"';
 
@@ -32,10 +29,6 @@ export class BankTransactionAmountConversionService {
 
 	constructor(
 		private readonly dataSource: DataSource,
-		@InjectRepository(BankAccount)
-		private readonly bankAccountRepository: Repository<BankAccount>,
-		@InjectRepository(BankTransaction)
-		private readonly bankTransactionRepository: Repository<BankTransaction>,
 		private readonly fxRateService: FxRateService,
 		private readonly derivedDataRefreshService: DerivedDataRefreshService,
 	) {}
@@ -48,7 +41,6 @@ export class BankTransactionAmountConversionService {
 		let converted = 0;
 		for (const [accountId, owner] of await this.findOwnersToConvert()) {
 			const {baseCurrency} = owner;
-			if (!baseCurrency) continue;
 			await this.ensureHistoricalRates(owner.currencies, baseCurrency, latestExpectedDate);
 
 			const count = await this.convertStoredAmounts(accountId, owner);
@@ -103,7 +95,7 @@ export class BankTransactionAmountConversionService {
 	}
 
 	private async refreshAccountCurrencyRates(latestExpectedDate: string): Promise<void> {
-		const rows = await this.bankAccountRepository.query<Array<{currency: string}>>(
+		const rows = await this.dataSource.query<Array<{currency: string}>>(
 			`SELECT "currency" FROM "bank_accounts" WHERE "isActive" = TRUE
 			UNION
 			SELECT "baseCurrency" FROM "accounts" WHERE "baseCurrency" IS NOT NULL`,
@@ -115,7 +107,7 @@ export class BankTransactionAmountConversionService {
 	}
 
 	private async findOwnersToConvert(): Promise<Map<string, OwnerToConvert>> {
-		const rows = await this.bankTransactionRepository.query<Array<PendingCurrency & {accountId: string}>>(
+		const rows = await this.dataSource.query<Array<PendingCurrency & {accountId: string}>>(
 			`SELECT
 				connection."accountId",
 				${CURRENCY_SQL} AS "currency",
@@ -130,9 +122,7 @@ export class BankTransactionAmountConversionService {
 			GROUP BY connection."accountId", ${CURRENCY_SQL}
 			ORDER BY connection."accountId", ${CURRENCY_SQL}`,
 		);
-		const owners = await this.dataSource.query<
-			Array<Pick<Account, 'id' | 'baseCurrency' | 'baseCurrencyRevision' | 'baseAmountsRevision'>>
-		>(
+		const owners = await this.dataSource.query<OwnerWithCurrency[]>(
 			`SELECT "id", "baseCurrency", "baseCurrencyRevision", "baseAmountsRevision" FROM "accounts"
 			WHERE "baseCurrency" IS NOT NULL
 				AND ("baseCurrencyRevision" <> "baseAmountsRevision" OR "id" = ANY($1::uuid[]))

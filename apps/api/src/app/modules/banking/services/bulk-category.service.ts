@@ -35,14 +35,7 @@ export class BulkCategoryService {
 		selection: BulkSelection,
 		category: BankTransactionCategory,
 	): Promise<BankTransactionBulkCategoryPreview> {
-		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
-		const selected = await findSelectedTransactions(this.repository.manager, accountId, resolved);
-		const followUps = await this.manualCategoryService.planBulkCategory(
-			this.repository.manager,
-			accountId,
-			selected,
-			category,
-		);
+		const {selected, followUps} = await this.plan(accountId, selection, category);
 		const {transactions, total} = await this.manualCategoryService.findBulkCategoryFollowUps(
 			accountId,
 			followUps,
@@ -68,14 +61,7 @@ export class BulkCategoryService {
 		category: BankTransactionCategory,
 		scope: BankTransactionBulkCategoryScope,
 	): Promise<BankTransactionBulkCategoryResult> {
-		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
-		const selected = await findSelectedTransactions(this.repository.manager, accountId, resolved);
-		const followUps = await this.manualCategoryService.planBulkCategory(
-			this.repository.manager,
-			accountId,
-			selected,
-			category,
-		);
+		const {resolved, selected, followUps} = await this.plan(accountId, selection, category);
 		const followUpRows =
 			scope === 'ALL'
 				? (
@@ -94,7 +80,7 @@ export class BulkCategoryService {
 		const {updated, recheckIds, undoId} = await this.accountHistoryWriter.write(
 			accountId,
 			{syncedConnectionIds},
-			async ({manager}) =>
+			({manager}) =>
 				this.writeSelection(
 					manager,
 					accountId,
@@ -105,6 +91,18 @@ export class BulkCategoryService {
 		);
 		await this.manualCategoryService.enqueueRechecked(recheckIds);
 		return {updated, undoId};
+	}
+
+	private async plan(accountId: Account['id'], selection: BulkSelection, category: BankTransactionCategory) {
+		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
+		const selected = await findSelectedTransactions(this.repository.manager, accountId, resolved);
+		const followUps = await this.manualCategoryService.planBulkCategory(
+			this.repository.manager,
+			accountId,
+			selected,
+			category,
+		);
+		return {resolved, selected, followUps};
 	}
 
 	private async writeSelection(

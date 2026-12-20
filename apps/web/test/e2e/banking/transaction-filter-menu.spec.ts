@@ -3,6 +3,7 @@ import type {MerchantGroupsResponse, TestBankTransactionInput} from '@wisp/contr
 
 import {TODAY, history, shopRow} from '../../data/test-bank-data.data';
 import {API_URL, expect, filterPanel, test} from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
 import {
   SEARCH_LINE,
   animationsSettled,
@@ -256,31 +257,31 @@ test('a merchant chosen in the menu is named on its row and its chip before its 
     ],
   });
   const bookshop = await merchantId(page, 'Example Bookshop');
-  const lookups: Array<() => void> = [];
-  await page.route(/\/merchants\/[^/?]+$/, async (route) => {
-    await new Promise<void>((resolve) => lookups.push(resolve));
-    await route.fallback();
-  });
+  const lookup = /\/merchants\/[^/?]+$/;
+  const releaseBakery = await holdRequests(page, lookup);
+  let releaseBookshop: Awaited<ReturnType<typeof holdRequests>> | undefined;
   await openHistory(page);
   const chips = chipsOf(page);
   try {
     const panel = await filterPanel(page).open('Merchant');
     await panel.getByRole('option', {name: 'Example Bakery', exact: true}).click();
-    await expect.poll(() => lookups.length).toBe(1);
+    await expect.poll(() => releaseBakery.held.length).toBe(1);
     await expect(chips).toHaveText(['Example Bakery']);
     await expect(panel.getByRole('button', {name: /^Merchant/})).toHaveText(
       'MerchantExample Bakery',
     );
-    lookups.shift()!();
+    releaseBakery();
     await page.keyboard.press('Escape');
 
+    releaseBookshop = await holdRequests(page, lookup);
     await page.goto(`/transactions?merchantGroup=${bookshop}`);
-    await expect.poll(() => lookups.length).toBe(1);
+    await expect.poll(() => releaseBookshop?.held.length).toBe(1);
     await expect(chips).toHaveText(['One merchant']);
-    lookups.shift()!();
+    releaseBookshop();
     await expect(chips).toHaveText(['Example Bookshop']);
   } finally {
-    for (const release of lookups) release();
+    releaseBakery();
+    releaseBookshop?.();
   }
 });
 
@@ -310,12 +311,7 @@ test('a merchant set by a link is listed once and ticked in its panel, also when
     await merchantId(page, 'Example Payer'),
     await merchantId(page, 'Example Bookshop'),
   ];
-  let answer!: () => void;
-  const held = new Promise<void>((resolve) => (answer = resolve));
-  await page.route(`**/merchants/${payer}`, async (route) => {
-    await held;
-    await route.fallback();
-  });
+  const release = await holdRequests(page, `**/merchants/${payer}`);
   await page.setViewportSize({width: 1440, height: 900});
   await page.clock.setFixedTime(TODAY);
   await page.goto(`/transactions?merchantGroup=${payer}`);
@@ -325,7 +321,7 @@ test('a merchant set by a link is listed once and ticked in its panel, also when
   try {
     await expect(panel.getByText('Loading merchants…')).toBeVisible();
   } finally {
-    answer();
+    release();
   }
   await expect(options).toHaveCount(51);
   await expect(options.first()).toHaveText('Example Payer');

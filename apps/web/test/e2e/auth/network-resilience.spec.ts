@@ -1,12 +1,18 @@
-import type {Page, Route} from '@playwright/test';
+import type {Page, Request, Route} from '@playwright/test';
 import type {BankConnection, TestBankDataRequest} from '@wisp/contracts';
 
-import {API_URL, expect, filterPanel, securitySettings, test} from '../../fixtures';
-import {fulfillJson, routeBankConnectionsApi} from '../../utils/api-mocks';
+import {API_URL, expect, filterPanel, securitySettings, sidebar, test} from '../../fixtures';
+import {
+  fulfillJson,
+  holdRequests,
+  loseConnection,
+  routeBankConnectionsApi,
+} from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {
   SAVED_DATA_KEY,
   type SavedData,
+  flushPersistence,
   offlineStatus,
   readSavedData,
   refocus,
@@ -59,7 +65,7 @@ async function bankConnectionsFailWhen(page: Page, failing: () => boolean) {
 }
 
 test('does not send an unreachable session check to login', async ({page}) => {
-  await page.route('**/accounts/me', (route) => route.abort('failed'));
+  await loseConnection(page, '**/accounts/me');
   await page.goto('/transactions');
   await expect(unreachableHeading(page)).toBeVisible();
   await expect(page).toHaveURL(/\/transactions(?:\?|$)/);
@@ -70,17 +76,8 @@ test('the offline shell takes over a tab whose page arrives while the shell acti
   page,
   context,
 }) => {
-  await context.route(`${API_URL}/accounts/me`, (route) =>
-    fulfillJson(route, {message: 'Unauthorized'}, 401),
-  );
-  let releaseInstall!: () => void;
-  const installHeld = new Promise<void>((resolve) => (releaseInstall = resolve));
-  await context.route('**/index.html', async (route) => {
-    await installHeld;
-    await route.fallback();
-  });
-  let releasePage!: () => void;
-  const pageHeld = new Promise<void>((resolve) => (releasePage = resolve));
+  const releaseInstall = await holdRequests(context, '**/index.html');
+  let releasePage = () => {};
   try {
     await page.goto('/login');
     await expect
@@ -89,15 +86,10 @@ test('the offline shell takes over a tab whose page arrives while the shell acti
       )
       .toBe(true);
     const other = await context.newPage();
-    let markPageRequested!: () => void;
-    const pageRequested = new Promise<void>((resolve) => (markPageRequested = resolve));
-    await other.route('**/login', async (route) => {
-      markPageRequested();
-      await pageHeld;
-      await route.fallback();
-    });
+    const holdLogin = await holdRequests(other, '**/login');
+    releasePage = holdLogin;
     const opening = other.goto('/login');
-    await pageRequested;
+    await expect.poll(() => holdLogin.held.length).toBeGreaterThan(0);
     releaseInstall();
     await waitForOfflineShell(page);
     releasePage();
@@ -141,9 +133,7 @@ test.describe('saved app', () => {
     await saveTransactions(page);
     let unavailable = true;
     for (const endpoint of ['accounts/me', 'health']) {
-      await page.route(`**/${endpoint}`, (route) =>
-        unavailable ? route.abort('failed') : route.continue(),
-      );
+      await loseConnection(page, `**/${endpoint}`, {when: () => unavailable});
     }
     await page.reload();
     await expect(offlineStatus(page)).toBeVisible();
@@ -181,16 +171,20 @@ test.describe('saved app', () => {
   test.describe('when Wisp stops answering', () => {
     let failedRequests: string[] = [];
     const apiRequests = `${API_URL}/**`;
-    const failRequest = (route: Route) => {
-      failedRequests.push(new URL(route.request().url()).pathname);
-      return route.abort('failed');
+    const recordFailure = (request: Request) => {
+      if (request.url().startsWith(`${API_URL}/`))
+        failedRequests.push(new URL(request.url()).pathname);
     };
-    const loseConnection = async (page: Page) => {
+    const stopAnswering = async (page: Page) => {
       failedRequests = [];
-      await page.route(apiRequests, failRequest);
+      page.on('requestfailed', recordFailure);
+      await loseConnection(page, apiRequests);
       await refocus(page);
     };
-    const restoreConnection = (page: Page) => page.unroute(apiRequests, failRequest);
+    const restoreConnection = async (page: Page) => {
+      page.off('requestfailed', recordFailure);
+      await page.unroute(apiRequests);
+    };
 
     test('keeps the loaded bank account filter usable and refreshes it on reconnect', async ({
       page,
@@ -212,7 +206,7 @@ test.describe('saved app', () => {
       await expect(filters).toBeHidden();
       const loadedRequests = connectionRequests;
 
-      await loseConnection(page);
+      await stopAnswering(page);
       await expect.poll(() => failedRequests).toContain('/bank-connections');
       await expect(offlineStatus(page)).toBeVisible();
       await filterPanel(page).open('Bank accounts');
@@ -237,7 +231,7 @@ test.describe('saved app', () => {
       await routeBankConnectionsApi(page, (route) => route.abort('failed'));
       await page.goto('/transactions');
       await expect(page.getByText('Coffee shop')).toBeVisible();
-      await loseConnection(page);
+      await stopAnswering(page);
       await expect(offlineStatus(page)).toBeVisible();
       const filters = await filterPanel(page).open('Bank accounts');
       await expect(filters.getByRole('alert').getByRole('heading')).toHaveText(
@@ -269,20 +263,34 @@ test.describe('saved app', () => {
     });
   });
 
-  test('removes saved data from a tab left offline past the saved-data limit', async ({
+  test('removes saved data from a tab left offline past the saved-data limit, and an online tab stays signed in', async ({
     page,
     context,
     bankData,
   }) => {
+    test.setTimeout(25000);
     await bankData(COFFEE);
-    await page.clock.install();
+    await context.clock.install();
     await saveTransactions(page);
-    await context.setOffline(true);
+    const online = await context.newPage();
+    await online.goto('/');
+    await expect(sidebar(online).navigation).toBeVisible();
+    await loseConnection(page, `${API_URL}/**`, {error: 'internetdisconnected'});
+    await refocus(page);
     await expect(offlineStatus(page)).toBeVisible();
-    await page.clock.fastForward('25:00:00');
+    const savedAt = Date.now();
+
+    await context.clock.fastForward('25:00:00');
     await expect(unreachableHeading(page)).toBeVisible();
     await expect(page.getByText('Coffee shop')).toBeHidden();
-    await expect.poll(() => readSavedData(page)).toBe(null);
+    await flushPersistence(online);
+    const saved = await readSavedData(page);
+    expect(
+      saved?.clientState.queries.filter((query) => query.state.dataUpdatedAt <= savedAt) ?? [],
+    ).toEqual([]);
+    await expect(online).not.toHaveURL(/\/login$/);
+    await expect(sidebar(online).navigation).toBeVisible();
+    await expect(offlineStatus(online)).toBeHidden();
   });
 
   test('rejects expired account data even if the cache was saved recently', async ({
@@ -312,10 +320,8 @@ test.describe('saved app', () => {
     await bankData(COFFEE);
     await saveTransactions(page);
     let sessionsLoadedAt = Infinity;
-    await page.route('**/auth/sessions', async (route) => {
-      const response = await route.fetch();
-      sessionsLoadedAt = Date.now();
-      await route.fulfill({response});
+    page.on('response', (response) => {
+      if (response.url().endsWith('/auth/sessions')) sessionsLoadedAt = Date.now();
     });
     await page.goto('/settings/security');
     await expect(securitySettings(page).thisDevice).toBeVisible();

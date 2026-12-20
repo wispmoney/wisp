@@ -8,7 +8,7 @@ import type {
 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {fulfillJson, mockBankRefresh} from '../../utils/api-mocks';
+import {errorReply, mockBankRefresh} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
@@ -106,12 +106,13 @@ for (const width of [1440, 390]) {
       {name: 'Example Pot', transactions: rows(8, '2025-01-02', '2025-10-31')},
     ]);
     const answers: unknown[] = [];
-    let failJoin = true;
-    await page.route(`${API_URL}/bank-connections/join`, async (route) => {
-      answers.push(route.request().postDataJSON());
-      if (!failJoin) return route.fallback();
-      failJoin = false;
-      return fulfillJson(route, {statusCode: 500, message: 'Internal server error'}, 500);
+    page.on('request', (request) => {
+      if (request.url() === `${API_URL}/bank-connections/join`)
+        answers.push(request.postDataJSON());
+    });
+    await errorReply(page, `${API_URL}/bank-connections/join`, {
+      times: 1,
+      body: {statusCode: 500, message: 'Internal server error'},
     });
 
     await page.goto('/accounts?result=connected');

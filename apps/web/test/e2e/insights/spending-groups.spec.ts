@@ -13,7 +13,7 @@ import {
   withTripInMarch,
 } from '../../data/spending-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {fulfillJson, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {
   byMerchant,
   byTag,
@@ -70,9 +70,9 @@ test('grouping by merchant stays in the address, lists every merchant in place a
   await expect(all).toHaveCount(0);
   await expect(page).toHaveURL('/insights?period=2026-10&by=merchant');
 
-  await page.route(/\/merchants\/(?!ranking)[^/?]+(\?|$)/, (route) =>
-    fulfillJson(route, {message: 'Too Many Requests'}, 429),
-  );
+  await rateLimited(page, /\/merchants\/(?!ranking)[^/?]+(\?|$)/, {
+    body: {message: 'Too Many Requests'},
+  });
   await list.nth(1).getByRole('link').click();
   await expect(page).toHaveURL(/^[^?]+\?period=2026-10&by=merchant&merchant=[^&]+$/);
   const details = page.getByRole('complementary', {name: 'Merchant'});
@@ -95,7 +95,9 @@ const LIGHTNESS = {light: 0.56, dark: 0.765};
 const LOGO_COLORS = ['#cc3322', '#dd2c20', '#ffdd00', '#102a83', '#a08a78', null];
 
 async function withLogoColors(page: Page) {
+  // eslint-disable-next-line wisp-playwright/mock-helper -- logo colours come from the logo download job, which test data doesn't run
   await page.route('**/merchant-logos/**', (route) => route.fulfill({status: 404}));
+  // eslint-disable-next-line wisp-playwright/mock-helper -- as above
   await page.route('**/merchants/ranking?**', async (route) => {
     const ranking = (await (await route.fetch()).json()) as MerchantRanking;
     return fulfillJson(route, {
@@ -243,9 +245,9 @@ test('when the period’s spending can’t be read, the tags show their amounts 
 }) => {
   await bankData(tagSpendingBankData());
   await page.clock.setFixedTime(HOME_NOW);
-  await page.route('**/bank-transactions/period-spending?**', (route) =>
-    fulfillJson(route, {message: 'Too Many Requests'}, 429),
-  );
+  await rateLimited(page, '**/bank-transactions/period-spending?**', {
+    body: {message: 'Too Many Requests'},
+  });
   await page.goto('/insights?by=tag');
   await expect(byTag(page).getByRole('listitem')).toHaveText(['Lisbon trip€240']);
   const centre = centreOf(byTag(page));
@@ -273,12 +275,7 @@ test('the tags wait for the period’s spending, which their shares are measured
 }) => {
   await bankData(tagSpendingBankData());
   await page.clock.setFixedTime(HOME_NOW);
-  let release = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route('**/bank-transactions/period-spending?**', async (route) => {
-    await held;
-    await route.fallback();
-  });
+  const release = await holdRequests(page, '**/bank-transactions/period-spending?**');
   const tags = page.waitForResponse('**/tags/spending?**');
   try {
     await page.goto('/insights?by=tag');
@@ -307,9 +304,7 @@ for (const {by, read, section, shows} of [
     await bankData(withTripInMarch());
     await page.clock.setFixedTime(HOME_NOW);
     let failing = true;
-    await page.route(read, (route) =>
-      failing ? fulfillJson(route, {message: 'Too Many Requests'}, 429) : route.fallback(),
-    );
+    await rateLimited(page, read, {body: {message: 'Too Many Requests'}, when: () => failing});
     await page.goto(`/insights?period=2026-10&by=${by}`);
     await expect(section(page).getByRole('alert')).toContainText(`Couldn't load your ${by}s`);
     expect(await countAfterToasts(page, page.getByText(`Couldn't load your ${by}s`))).toBe(1);

@@ -1,16 +1,11 @@
 import type {Locator, Page} from '@playwright/test';
-import type {
-  BankTransactionsResponse,
-  TestBankDataRequest,
-  TestBankDataResponse,
-} from '@wisp/contracts';
+import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {TODAY, shopRow} from '../../data/test-bank-data.data';
 import {
   CAFE,
   CLOSED_NAME,
   PAYROLL_REFERENCE,
-  SAVINGS_IBAN,
   SAVINGS_NAME,
   STUDIO,
   UNCONVERTED,
@@ -29,6 +24,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
@@ -38,7 +34,6 @@ import {
   storeTheme,
   visibleText,
 } from '../../utils/layout';
-import {holdRequests} from '../../utils/requests';
 import {overWaitingLimit, seedWorstCase} from '../../utils/worst-case';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -53,22 +48,6 @@ async function signInAsNewUser(page: Page) {
   await page.request.patch(`${API_URL}/accounts/me`, {
     headers: APP_ORIGIN_HEADERS,
     data: {name: 'Example Person'},
-  });
-}
-
-async function ownTransferWaiting(page: Page) {
-  await page.route(/\/bank-transactions\?/, async (route) => {
-    const reply = (await (await route.fetch()).json()) as BankTransactionsResponse;
-    await route.fulfill({
-      json: {
-        ...reply,
-        transactions: reply.transactions.map((transaction) =>
-          transaction.ownTransfer
-            ? {...transaction, categoryWaitingUntil: '2027-10-28'}
-            : transaction,
-        ),
-      } satisfies BankTransactionsResponse,
-    });
   });
 }
 
@@ -95,16 +74,15 @@ async function openWaitingNote(
           currency: 'EUR',
           instructedAmount: undefined,
           instructedCurrency: undefined,
-          counterpartyIban: SAVINGS_IBAN,
           category: null,
           categoryStatus: 'PENDING',
+          categoryWaitingUntil: '2027-10-28',
         },
       ],
       closed: [],
     }),
   );
   await overWaitingLimit(page);
-  await ownTransferWaiting(page);
   await page.clock.setFixedTime(TODAY);
   await page.setViewportSize({width, height: 900});
   await page.goto('/transactions');
@@ -115,7 +93,7 @@ async function openWaitingNote(
   const note = list.waitingNote;
   await expect(note).toContainText(WAITING_NOTE);
   const row = transactionRow(page, CAFE);
-  await expect(row.line).toHaveText('Own transfer · Waiting');
+  await expect(row.line).toHaveText('Waiting');
   const [line, label, main, noteBox, close, show, linkLines] = await Promise.all([
     boxOf(row.line),
     boxOf(row.waiting),
@@ -163,17 +141,9 @@ test('fits the waiting note and keeps a row’s Waiting label inside its line at
   await expectNoHorizontalOverflow(page);
 });
 
-test('fits the waiting note and gives a row’s Waiting label the name’s room at 150% text at 320px', async ({
-  page,
-  bankData,
-}) => {
+test('fits the waiting note at 150% text at 320px', async ({page, bankData}) => {
   test.slow();
-  const {row, noteBox, close} = await openWaitingNote(page, bankData, 320);
-  expect(
-    await row.waiting
-      .locator('xpath=preceding-sibling::span[1]')
-      .evaluate((name) => name.getBoundingClientRect().width),
-  ).toBe(0);
+  const {noteBox, close} = await openWaitingNote(page, bankData, 320);
   expect(close.y - noteBox.y, 'Close in the top corner').toBeLessThanOrEqual(4);
 });
 

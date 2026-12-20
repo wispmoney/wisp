@@ -24,7 +24,7 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {bankSync, fulfillJson, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {chooseDeleteEverything} from '../../utils/bank-connections';
 import {
   nextFrames,
@@ -72,33 +72,35 @@ test.describe('refreshing banks while the app is used', () => {
     const removing = await connect(bankData);
     const requests: string[] = [];
     let removalAttempts = 0;
-    let releaseRemoval!: () => void;
-    const held = new Promise<void>((resolve) => (releaseRemoval = resolve));
     let releaseRefresh!: () => void;
     const refreshHeld = new Promise<void>((resolve) => (releaseRefresh = resolve));
-    let releaseSecondRemoval!: () => void;
-    const secondRemovalHeld = new Promise<void>((resolve) => (releaseSecondRemoval = resolve));
     let later: TestBankDataResponse | null = null;
     let removed = false;
     await page.emulateMedia({reducedMotion: 'reduce'});
     const connections = await watchConnections(page);
-    await page.route('**/bank-connections/*/refresh', async (route) => {
+    await bankSync(page, '**/bank-connections/*/refresh', async (route) => {
       const id = refreshedConnection(route);
       requests.push(id);
       if (id === later?.connectionId) await refreshHeld;
       await fulfillJson(route, REFRESH_RESULT satisfies BankSyncRun);
     });
-    await page.route(`${API_URL}/bank-connections/${removing.connectionId}`, async (route) => {
-      expect(route.request().method()).toBe('DELETE');
+    const removalUrl = `${API_URL}/bank-connections/${removing.connectionId}`;
+    page.on('request', (request) => {
+      if (request.url() !== removalUrl) return;
+      expect(request.method()).toBe('DELETE');
       removalAttempts++;
-      if (removalAttempts === 1) {
-        await held;
-        await fulfillJson(route, {statusCode: 503, message: 'Service unavailable'}, 503);
-      } else {
-        await secondRemovalHeld;
+    });
+    const releaseSecondRemoval = await holdRequests(page, removalUrl, {
+      method: 'DELETE',
+      then: async (route) => {
         await route.fallback();
         removed = true;
-      }
+      },
+    });
+    const releaseRemoval = await holdRequests(page, removalUrl, {
+      method: 'DELETE',
+      times: 1,
+      then: (route) => fulfillJson(route, {statusCode: 503, message: 'Service unavailable'}, 503),
     });
     await page.goto('/accounts');
     await expect.poll(() => requests).toEqual([removing.connectionId]);
@@ -203,15 +205,10 @@ test.describe('refreshing banks while the app is used', () => {
         return response;
       };
     });
-    await page.route(`${API_URL}/bank-connections/${connection.connectionId}/refresh`, (route) =>
-      fulfillJson(route, {retryAfterSeconds: 90}, 429),
-    );
-    let releaseLogout!: () => void;
-    const logoutHeld = new Promise<void>((resolve) => (releaseLogout = resolve));
-    await page.route(`${API_URL}/auth/logout`, async (route) => {
-      await logoutHeld;
-      await route.fallback();
+    await rateLimited(page, `${API_URL}/bank-connections/${connection.connectionId}/refresh`, {
+      body: {retryAfterSeconds: 90},
     });
+    const releaseLogout = await holdRequests(page, `${API_URL}/auth/logout`);
     await page.goto('/accounts');
     try {
       await expect(page.locator('html')).toHaveAttribute('data-refresh-body', 'pending');
@@ -236,10 +233,14 @@ test.describe('refreshing banks while the app is used', () => {
     const connection = await connect(bankData);
     let requests = 0;
     await page.clock.install();
-    await page.route(`${API_URL}/bank-connections/${connection.connectionId}/refresh`, (route) => {
-      requests++;
-      return fulfillJson(route, REFRESH_RESULT satisfies BankSyncRun);
-    });
+    await bankSync(
+      page,
+      `${API_URL}/bank-connections/${connection.connectionId}/refresh`,
+      (route) => {
+        requests++;
+        return fulfillJson(route, REFRESH_RESULT satisfies BankSyncRun);
+      },
+    );
     await page.goto('/accounts');
     const card = accountsPage(page).account(ACCOUNT);
     await expect.poll(() => requests).toBe(1);
@@ -251,14 +252,7 @@ test.describe('refreshing banks while the app is used', () => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'onLine', {value: false, configurable: true});
     });
-    let checkHeld = false;
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route(`${API_URL}/accounts/me`, async (route) => {
-      checkHeld = true;
-      await held;
-      await route.fallback();
-    });
+    const release = await holdRequests(page, `${API_URL}/accounts/me`);
     await page.reload();
     await expect(card).toBeVisible();
     await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
@@ -268,7 +262,7 @@ test.describe('refreshing banks while the app is used', () => {
       window.dispatchEvent(new Event('online'));
     });
     try {
-      await expect.poll(() => checkHeld).toBe(true);
+      await expect.poll(() => release.held.length > 0).toBe(true);
       expect(requests).toBe(1);
       await expect(card).toBeVisible();
     } finally {
@@ -303,7 +297,7 @@ test.describe('refreshing banks while the app is used', () => {
     const requests: string[] = [];
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route('**/bank-connections/*/refresh', async (route) => {
+    await bankSync(page, '**/bank-connections/*/refresh', async (route) => {
       const id = refreshedConnection(route);
       requests.push(id);
       if (id === first.connectionId) await held;
@@ -347,16 +341,15 @@ test.describe('refreshing banks while the app is used', () => {
       const connections = await watchConnections(page);
       connections.change = (connection) => ({lastSyncedAt: syncedAt.get(connection.id)!});
       let reviewCountReads = 0;
-      await page.route(`${API_URL}/bank-transactions/review-counts`, (route) => {
-        reviewCountReads++;
-        return route.fallback();
+      page.on('request', (request) => {
+        if (request.url() === `${API_URL}/bank-transactions/review-counts`) reviewCountReads++;
       });
       const requests: string[] = [];
       const releases = new Map<string, () => void>();
       const held = new Map(
         ids.map((id) => [id, new Promise<void>((resolve) => releases.set(id, resolve))]),
       );
-      await page.route('**/bank-connections/*/refresh', async (route) => {
+      await bankSync(page, '**/bank-connections/*/refresh', async (route) => {
         const id = refreshedConnection(route);
         requests.push(id);
         await held.get(id);
@@ -398,7 +391,7 @@ test.describe('refreshing banks while the app is used', () => {
     const requests: string[] = [];
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route('**/bank-connections/*/refresh', async (route) => {
+    await bankSync(page, '**/bank-connections/*/refresh', async (route) => {
       const id = refreshedConnection(route);
       requests.push(id);
       if (id === running.connectionId) await held;
@@ -448,21 +441,25 @@ test.describe('refreshing banks while the app is used', () => {
     let requests = 0;
     let readsAtRefresh = Number.POSITIVE_INFINITY;
     const connections = await watchConnections(page);
-    await page.route(`${API_URL}/bank-connections/${connection.connectionId}/refresh`, (route) => {
-      requests++;
-      readsAtRefresh = connections.reads;
-      return fulfillJson(
-        route,
-        (requests === 1
-          ? {
-              ...REFRESH_RESULT,
-              status: 'FAILED',
-              transactionsAdded: 0,
-              errorMessage: 'Example bank is unavailable.',
-            }
-          : REFRESH_RESULT) satisfies BankSyncRun,
-      );
-    });
+    await bankSync(
+      page,
+      `${API_URL}/bank-connections/${connection.connectionId}/refresh`,
+      (route) => {
+        requests++;
+        readsAtRefresh = connections.reads;
+        return fulfillJson(
+          route,
+          (requests === 1
+            ? {
+                ...REFRESH_RESULT,
+                status: 'FAILED',
+                transactionsAdded: 0,
+                errorMessage: 'Example bank is unavailable.',
+              }
+            : REFRESH_RESULT) satisfies BankSyncRun,
+        );
+      },
+    );
     await page.goto('/accounts');
     const card = accountsPage(page).account(ACCOUNT);
     await expect.poll(() => connections.reads > readsAtRefresh).toBe(true);

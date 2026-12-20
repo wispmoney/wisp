@@ -20,9 +20,13 @@ import {
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {
+  bankProvider,
   fulfillJson,
+  holdRequests,
+  loseConnection,
   mockApi,
   mockBankRefresh,
+  rateLimited,
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
 import {
@@ -57,7 +61,7 @@ const savings: TestBankAccountInput = {
 
 async function mockBankLogos(page: Page, banks: BankConnectionAspsp[]) {
   await mockApi<BankConnectionAspsp[]>(page, `${API_URL}/bank-connections/aspsps`, banks);
-  await page.route('https://enablebanking.com/brands/NL/**', (route) =>
+  await bankProvider(page, 'https://enablebanking.com/brands/NL/**', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'image/svg+xml',
@@ -453,7 +457,7 @@ test.describe('when accounts or Wisp cannot load', () => {
   test('says Wisp is not answering, without mentioning sessions, when the first check fails', async ({
     page,
   }) => {
-    await page.route(`${API_URL}/accounts/me`, (route) => route.abort('failed'));
+    await loseConnection(page, `${API_URL}/accounts/me`);
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
     await expect(page.locator('body')).toContainText(
@@ -502,10 +506,7 @@ test.describe('when accounts or Wisp cannot load', () => {
       connectionRequests += 1;
       await fulfillJson(route, {message: 'Service unavailable'}, 503);
     });
-    let sessionChecks = 0;
-    await page.route('**/accounts/me', (route) =>
-      sessionChecks++ === 0 ? route.abort('failed') : route.fallback(),
-    );
+    await loseConnection(page, '**/accounts/me', {times: 1});
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
     await expect(
@@ -520,7 +521,7 @@ test.describe('when accounts or Wisp cannot load', () => {
     page,
     freshAccount: _account,
   }) => {
-    await page.route('**/accounts/me', (route) => fulfillJson(route, {retryAfterSeconds: 30}, 429));
+    await rateLimited(page, '**/accounts/me');
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {level: 1})).toHaveText("Couldn't open Wisp");
     await expect(
@@ -560,7 +561,6 @@ for (const {width, text, overflowChecks, label} of [
       return {open, opened};
     };
     const connections = gate();
-    const trend = gate();
     let listAnswered = false;
     let trendBeforeList = false;
     await routeBankConnectionsApi(page, async (route) => {
@@ -568,11 +568,11 @@ for (const {width, text, overflowChecks, label} of [
       listAnswered = true;
       await route.fallback();
     });
-    await page.route(`${API_URL}/bank-transactions/balance-trend?**`, async (route) => {
-      trendBeforeList ||= !listAnswered;
-      await trend.opened;
-      await route.fallback();
+    page.on('request', (request) => {
+      if (request.url().startsWith(`${API_URL}/bank-transactions/balance-trend?`))
+        trendBeforeList ||= !listAnswered;
     });
+    const releaseTrend = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
     await page.goto('/accounts');
     const accounts = accountsPage(page);
     try {
@@ -615,7 +615,7 @@ for (const {width, text, overflowChecks, label} of [
       expect(await boxOf(firstRow)).toEqual(placeholderRow);
       await expect(accounts.total.locator('[data-slot="plot-placeholder"]')).toBeVisible();
 
-      trend.open();
+      releaseTrend();
       await expect(accounts.balanceNote(accounts.total)).toBeVisible();
       expect(trendBeforeList).toBe(false);
       await expect(accounts.balanceLine(accounts.total)).toBeVisible();
@@ -624,7 +624,7 @@ for (const {width, text, overflowChecks, label} of [
       expect(await boxOf(firstRow)).toEqual(placeholderRow);
     } finally {
       connections.open();
-      trend.open();
+      releaseTrend();
     }
   });
 }

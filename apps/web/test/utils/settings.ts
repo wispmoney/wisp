@@ -1,7 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 
 export const overSettings = (page: Page) =>
-  page.getByRole('dialog').and(page.locator(':not([data-testid="settings-dialog"])'));
+  page.getByRole('dialog').filter({hasNot: page.getByRole('button', {name: 'Close Settings'})});
 
 export async function clickSwitchRowCorner(row: Locator) {
   const box = (await row.boundingBox())!;

@@ -58,7 +58,7 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: 1,
+  workers: process.env.CI ? 2 : 1,
   reporter: [['list'], ['html', {open: 'never'}]],
   use: {
     baseURL: appUrl.href,
@@ -66,15 +66,10 @@ export default defineConfig({
   },
   projects: [
     {
-      name: 'setup',
-      testMatch: 'auth.setup.ts',
-    },
-    {
       name: 'chromium',
       // Chromium: the headless shell never restores pages from the back-forward cache.
       testIgnore: backForwardCacheSpec,
       use: {...devices['Desktop Chrome']},
-      dependencies: ['setup'],
     },
     {
       name: 'chrome',
@@ -91,7 +86,6 @@ export default defineConfig({
       // Playwright: its Firefox build keeps every page out of the back-forward cache.
       testMatch: [backForwardCacheSpec, ...mainFlowSpecs],
       use: {...devices['Desktop Firefox']},
-      dependencies: ['setup'],
     },
     {
       // iOS: every browser runs on WebKit.
@@ -109,7 +103,6 @@ export default defineConfig({
         // Playwright: in WebKit, `page.route` does not see service-worker requests.
         serviceWorkers: 'block',
       },
-      dependencies: ['setup'],
     },
   ],
 });

@@ -13,6 +13,7 @@ import {
 } from '../../data/home-bank-data.data';
 import {expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
+import {bankProvider} from '../../utils/api-mocks';
 
 const sectionNames = (page: Parameters<typeof home>[0]) =>
   page
@@ -225,11 +226,11 @@ test('Needs you lists a bank that stopped, then one whose access ends soon, and 
     accounts: [{balance: '100.00'}],
   });
   const bank = 'https://bank.example.com/authorize';
-  await page.route(bank, (route) =>
+  await bankProvider(page, bank, (route) =>
     route.fulfill({contentType: 'text/html', body: '<h1>Example Bank</h1>'}),
   );
   const started: unknown[] = [];
-  await page.route('**/bank-connections/authorize', (route) => {
+  await bankProvider(page, '**/bank-connections/authorize', (route) => {
     started.push(route.request().postDataJSON());
     return route.fulfill({status: 201, json: {authorizationUrl: bank}});
   });

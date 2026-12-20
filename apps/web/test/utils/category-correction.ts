@@ -12,7 +12,7 @@ import {recordSavedCategoryWrites} from './transaction-category';
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 export const SHOP = 'Example Shop';
-const CORRECTED: TestBankTransactionInput = {
+export const CORRECTED: TestBankTransactionInput = {
   amount: '-10.00',
   bookingDate: '2026-09-11',
   transactionDate: '2026-09-10',

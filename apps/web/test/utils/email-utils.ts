@@ -8,17 +8,13 @@ type Message = {
 export class EmailUtils {
   static readonly EMAIL_UI_URL = loadEnv('development', process.cwd(), '').VITE_EMAIL_UI_URL;
 
-  static async clearEmails() {
-    await fetch(`${this.EMAIL_UI_URL}/api/v1/messages`, {method: 'DELETE'});
-  }
-
   static async findEmailByRecipient(
     recipientEmail: string,
     retries: number = 10,
     delayMs: number = 200,
   ) {
     while (retries > 0) {
-      const messages = await this._fetchMessages();
+      const messages = await this._fetchMessages(recipientEmail);
       const email = messages.find((msg) => this._hasRecipient(msg, recipientEmail));
 
       if (email) {
@@ -40,7 +36,7 @@ export class EmailUtils {
   ) {
     let lastKnownCount = 0;
     for (let i = 0; i < retries; i++) {
-      const messages = await this._fetchMessages();
+      const messages = await this._fetchMessages(recipientEmail);
       const currentCount = messages.filter((msg) => this._hasRecipient(msg, recipientEmail)).length;
 
       lastKnownCount = currentCount;
@@ -97,8 +93,9 @@ export class EmailUtils {
     return match ? match[1] : '';
   }
 
-  private static async _fetchMessages() {
-    const res = await fetch(`${this.EMAIL_UI_URL}/api/v1/messages`);
+  private static async _fetchMessages(recipientEmail: string) {
+    const query = new URLSearchParams({query: `to:"${recipientEmail}"`});
+    const res = await fetch(`${this.EMAIL_UI_URL}/api/v1/search?${query}`);
     const data = (await res.json()) as {messages: Message[]};
     return data.messages;
   }

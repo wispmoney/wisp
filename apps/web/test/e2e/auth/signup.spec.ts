@@ -13,12 +13,11 @@ import {
   verifyEmailForm,
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {fulfillJson} from '../../utils/api-mocks';
+import {errorReply} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 
 test.describe('Signup', () => {
   test.beforeEach(async ({page}) => {
-    await EmailUtils.clearEmails();
     await page.goto('/signup');
   });
 
@@ -114,18 +113,15 @@ test.describe('Signup', () => {
   });
 
   test('says sign-ups are paused for today and keeps the form', async ({page}) => {
-    await page.route('**/auth/signup', async (route) => {
-      if (route.request().method() !== 'POST') return route.fallback();
-      await fulfillJson(
-        route,
-        {
-          statusCode: 503,
-          error: 'Service Unavailable',
-          message: 'Sign-ups are paused for today. Try again tomorrow.',
-          code: 'sign_up_paused',
-        } satisfies CodedErrorResponse<SignUpErrorCode>,
-        503,
-      );
+    await errorReply(page, '**/auth/signup', {
+      method: 'POST',
+      status: 503,
+      body: {
+        statusCode: 503,
+        error: 'Service Unavailable',
+        message: 'Sign-ups are paused for today. Try again tomorrow.',
+        code: 'sign_up_paused',
+      } satisfies CodedErrorResponse<SignUpErrorCode>,
     });
 
     const email = await signupForm(page).signUp();

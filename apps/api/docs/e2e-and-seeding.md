@@ -30,9 +30,9 @@
 ## Seeded data
 
 - API E2E setup boots the application and runs `seedAccounts` for each spec file. It empties every queue before seeding and after each test, so leftover jobs never reach later mocks. It does not load the full banking dataset: create the rows a spec depends on with `BankingFixtures`.
-- `scripts/seed-data/seed.constants.ts` holds the synthetic accounts. Tests that change account data use the account dedicated to that flow, not the shared `VERIFIED` one; scenarios that need their own banking totals use an isolated user.
-- `npm run db:seed` and API-backed web E2E run the full seed (`scripts/seed.ts`). It lifts the daily sign-up limit.
-- `seedBankingData` is a full synthetic dataset with fixed row IDs, not a per-user fixture factory: do not make feature assertions depend on its exact contents.
+- `scripts/seed-data/seed.constants.ts` holds the synthetic accounts. A test that changes account data uses its flow's account, not the shared `VERIFIED` one; one needing its own banking totals uses an isolated user.
+- `npm run db:seed`, web E2E and Lighthouse run the full seed (`scripts/seed.ts`): API E2E accounts, development data, Lighthouse's owners (`apps/web/lighthouse/sign-in.cjs`) and web E2E's lifted sign-up limit.
+- `seedBankingData` is a full synthetic dataset with fixed row IDs, not a fixture factory: assert nothing on its exact contents.
 - Data a test counts as a whole goes under its own user (as in `scripts/seed-data/seed-recurring-data.ts`), so default pagination fixtures keep their counts.
 
 ## Reusing test setup

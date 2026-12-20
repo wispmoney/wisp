@@ -16,6 +16,8 @@ import type {
 
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 import {API_URL} from '../fixtures';
+import {addDataSheet} from '../parts/add-data-sheet';
+import {sidebar} from '../parts/sidebar';
 import {fulfillJson} from './api-mocks';
 import {boxOf} from './layout';
 
@@ -404,27 +406,24 @@ export async function pickAnotherBank(sheet: Locator) {
 }
 
 export async function openImportFromAddData(page: Page) {
-  await page.getByTestId('app-sidebar').getByRole('button', {name: 'Add data'}).click();
-  const sheet = page.getByTestId('add-data-sheet');
+  await sidebar(page).addData.click();
+  const sheet = addDataSheet(page).root;
   await sheet.getByRole('button', {name: /^Import a statement file/}).click();
   await pickAnotherBank(sheet);
   return sheet;
 }
 
-const addDataButton = (page: Page) =>
-  page.getByRole('button', {name: 'Add data'}).filter({visible: true}).first();
-
 export async function openImport(page: Page) {
-  await addDataButton(page).click();
-  const sheet = page.getByTestId('add-data-sheet');
+  await sidebar(page).addData.click();
+  const sheet = addDataSheet(page).root;
   await sheet.getByRole('button', {name: /^Import a statement file/}).click();
   await pickAnotherBank(sheet);
   return sheet;
 }
 
 export async function reopenImport(page: Page) {
-  await addDataButton(page).click();
-  return page.getByTestId('add-data-sheet');
+  await sidebar(page).addData.click();
+  return addDataSheet(page).root;
 }
 
 export async function expectInsideViewport(page: Page, locator: ReturnType<Page['locator']>) {

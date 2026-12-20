@@ -1,7 +1,7 @@
 import type {Page} from '@playwright/test';
 
 import {expect, securitySettings, settingsDialog, sidebar, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {fulfillJson, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -12,15 +12,11 @@ const logOutDevice = (page: Page) =>
 const othersConfirmation = (page: Page) =>
   page.getByRole('dialog', {name: 'Log out other devices'});
 
-async function holdFailure(page: Page, url: string, method: string) {
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(url, async (route) => {
-    if (route.request().method() !== method) return route.fallback();
-    await held;
-    await fulfillJson(route, {message: 'Synthetic failure'}, 500);
+function holdFailure(page: Page, url: string, method: string) {
+  return holdRequests(page, url, {
+    method,
+    then: (route) => fulfillJson(route, {message: 'Synthetic failure'}, 500),
   });
-  return release;
 }
 
 test.beforeEach(async ({playwright, freshAccount}) => {
@@ -162,11 +158,7 @@ test('a rate-limited device list says how long to wait, loads on Try again, and 
   page,
 }) => {
   let limited = true;
-  await page.route('**/auth/sessions', (route) =>
-    limited && route.request().method() === 'GET'
-      ? fulfillJson(route, {retryAfterSeconds: 30}, 429)
-      : route.fallback(),
-  );
+  await rateLimited(page, '**/auth/sessions', {method: 'GET', when: () => limited});
   await page.goto('/settings/security');
 
   const sessions = settingsDialog(page).root.getByRole('region', {name: 'Logged-in devices'});

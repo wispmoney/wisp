@@ -1,17 +1,36 @@
+import type {TestBankTransactionInput} from '@wisp/contracts';
+
 import {
   createUnverifiedAccount,
   createVerifiedAccount,
   expect,
   home,
+  logIn,
   loginForm,
   profileSettings,
   settingsDialog,
   sidebar,
   test,
   transactionDetails,
+  transactionList,
   verifyEmailForm,
 } from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
+import {CORRECTED, OTHERS, SHOP, impactStep} from '../../utils/category-correction';
 import {recordAuthPageEntrances} from '../../utils/layout';
+import {pickTransactionCategory} from '../../utils/transaction-category';
+
+const WAITING: TestBankTransactionInput[] = ['2026-12-03', '2027-01-15'].map(
+  (categoryWaitingUntil, index) => ({
+    amount: '-4.00',
+    bookingDate: `2026-09-0${index + 1}`,
+    description: 'Example Waiting',
+    category: null,
+    categoryStatus: 'PENDING',
+    categorySource: null,
+    categoryWaitingUntil,
+  }),
+);
 
 test.describe('Login', () => {
   test.describe('Opening Wisp signed out', () => {
@@ -76,9 +95,7 @@ test.describe('Login', () => {
       await loginTab.goto('/login');
       await expect(loginForm(loginTab).email).toBeVisible();
       await loginTab.close();
-      await page.route('**/*.js', async (route) => {
-        if (loginScripts.has(route.request().url())) await route.continue();
-      });
+      await holdRequests(page, '**/*.js', {when: (request) => !loginScripts.has(request.url())});
 
       await page.goto('/');
 
@@ -101,37 +118,63 @@ test.describe('Login', () => {
       await expect(profileSettings(page).email).toBeVisible();
     });
 
-    test('should isolate transaction cache when switching accounts', async ({
+    test('switching accounts keeps transactions, the waiting note and an unfinished correction with their person', async ({
       page,
+      context,
       request,
+      freshAccount: account,
       bankData,
     }) => {
+      test.setTimeout(30000);
       const otherAccount = await createVerifiedAccount(request);
       const {bankAccounts} = await bankData({
-        accounts: [
-          {
-            transactions: [
-              {amount: '-3.40', bookingDate: '2026-08-24', description: 'Coffee shop'},
-            ],
-          },
-        ],
+        accounts: [{transactions: [CORRECTED, ...OTHERS, ...WAITING]}],
       });
       const transactionUrl = `/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`;
+      const details = transactionDetails(page);
+      const note = transactionList(page).waitingNote;
+      const correction = impactStep(page);
+      const showsProfileOf = async (email: string) => {
+        await sidebar(page).settings.click();
+        await expect(profileSettings(page).email).toContainText(email);
+      };
 
       await page.goto(transactionUrl);
-      const details = transactionDetails(page);
-      await expect(details.heading('Coffee shop')).toBeVisible();
-      await details.close.click();
-      await expect(details.root).toBeHidden();
+      await expect(details.heading(SHOP)).toBeVisible();
+      await note.getByRole('button', {name: 'Close'}).click();
+      await expect(note).toBeHidden();
+      await pickTransactionCategory(page, 'Travel');
+      await expect(correction).toBeVisible();
+
+      const signedIn = page.waitForResponse(
+        (response) => new URL(response.url()).pathname === '/accounts/me' && response.ok(),
+      );
+      await logIn(page.request, otherAccount);
+      await bankData({accounts: [{transactions: WAITING}]});
+      await context.setOffline(true);
+      await context.setOffline(false);
+      await signedIn;
+      await expect(page.getByRole('heading', {name: 'Transaction not found'})).toBeVisible();
+      await expect(correction).toBeHidden();
+      await expect(note).toBeVisible();
+      await showsProfileOf(otherAccount.email);
 
       await settingsDialog(page).logOut();
-      await expect(page).toHaveURL('/login');
+      await expect(loginForm(page).email).toBeVisible();
+      await loginForm(page).logIn(account.email, account.password);
+      await home(page).arrived();
+      await page.goto(transactionUrl);
+      await expect(details.heading(SHOP)).toBeVisible();
+      await expect(correction).toBeHidden();
+      await expect(note).toBeHidden();
+
+      await settingsDialog(page).logOut();
       await expect(loginForm(page).email).toBeVisible();
       await loginForm(page).logIn(otherAccount.email, otherAccount.password);
       await home(page).arrived();
-
       await page.goto(transactionUrl);
       await expect(page.getByRole('heading', {name: 'Transaction not found'})).toBeVisible();
+      await expect(note).toBeVisible();
     });
 
     test('should redirect to home page if a logged in user navigates to /login', async ({

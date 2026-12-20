@@ -1,4 +1,4 @@
-import type {Page, Route} from '@playwright/test';
+import type {Page} from '@playwright/test';
 import {
   type AddBankImportNeverSentRowsRequest,
   BANK_IMPORT_MAX_ROWS_PER_ADD,
@@ -10,7 +10,7 @@ import {
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, statementImport, test} from '../../fixtures';
-import {fulfillJson, mockBankConnections} from '../../utils/api-mocks';
+import {errorReply, holdRequests, mockBankConnections, rateLimited} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
   CHECKING,
@@ -70,20 +70,19 @@ test.describe('rows a bank never sent', () => {
       ],
     });
     let neverSentReads = 0;
-    await page.route(`${API_URL}/bank-imports/*/never-sent-rows`, (route) => {
-      if (route.request().method() === 'GET') neverSentReads++;
-      return route.fallback();
-    });
-    let release!: () => void;
-    let held = new Promise<void>((resolve) => (release = resolve));
     const adds: number[] = [];
-    await page.route(`${API_URL}/bank-imports/*/never-sent-rows/add`, async (route) => {
-      adds.push(
-        (route.request().postDataJSON() as AddBankImportNeverSentRowsRequest).rowIds.length,
-      );
-      await held;
-      await route.fallback();
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (url.origin !== API_URL) return;
+      if (
+        /^\/bank-imports\/[^/]+\/never-sent-rows$/.test(url.pathname) &&
+        request.method() === 'GET'
+      )
+        neverSentReads++;
+      if (/^\/bank-imports\/[^/]+\/never-sent-rows\/add$/.test(url.pathname))
+        adds.push((request.postDataJSON() as AddBankImportNeverSentRowsRequest).rowIds.length);
     });
+    const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows/add`);
     await page.goto('/accounts');
     const files = statementImport(page);
     await files.open();
@@ -115,15 +114,7 @@ test.describe('rows a bank never sent', () => {
     await expect(pocketRows.nth(0)).toContainText('Round-up');
     await expect(pocketRows.nth(2)).toContainText('Top-up');
 
-    let releaseList!: () => void;
-    const listHeld = new Promise<void>((resolve) => (releaseList = resolve));
-    let listReads = 0;
-    await page.route(`${API_URL}/bank-imports`, async (route) => {
-      if (route.request().method() !== 'GET') return route.fallback();
-      listReads++;
-      await listHeld;
-      await route.fallback();
-    });
+    const releaseList = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'GET'});
     const addFee = groups.nth(1).getByRole('button', {name: 'Add Example Fee on 3 Jun'});
     try {
       await addFee.click();
@@ -138,12 +129,11 @@ test.describe('rows a bank never sent', () => {
       await expect(groups.nth(1).getByRole('status')).toHaveText('Added');
       await expect(files.sheet.getByRole('button', {name: '3 rows not added'})).toBeVisible();
       await expect(files.fact('New transactions')).toContainText('1');
-      await expect.poll(() => listReads).toBeGreaterThan(0);
+      await expect.poll(() => releaseList.held.length).toBeGreaterThan(0);
     } finally {
       releaseList();
     }
 
-    held = Promise.resolve();
     await groups.nth(0).getByRole('button', {name: 'Add 3 from Example Pocket'}).click();
     await expect(pocketRows.getByRole('status')).toHaveText(['Added', 'Added', 'Added']);
     await expect(files.sheet.getByRole('button', {name: 'Added every row'})).toBeVisible();
@@ -159,7 +149,7 @@ test.describe('rows a bank never sent', () => {
     page: Page,
     bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
     before: (importId: string, feeId: string) => Promise<void>,
-    reread: (route: Route) => Promise<void> = (route) => route.fallback(),
+    reread?: (page: Page, url: string) => Promise<unknown>,
   ) {
     await bankData({
       bankName: 'Example Bank',
@@ -173,14 +163,12 @@ test.describe('rows a bank never sent', () => {
       ],
     });
     let reads = 0;
-    await page.route(`${API_URL}/bank-imports/*/never-sent-rows`, (route) => {
-      reads += 1;
-      return reads === 2 ? reread(route) : route.fallback();
-    });
     let adds = 0;
-    await page.route(`${API_URL}/bank-imports/*/never-sent-rows/add`, (route) => {
-      adds += 1;
-      return route.fallback();
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (url.origin !== API_URL) return;
+      if (/^\/bank-imports\/[^/]+\/never-sent-rows$/.test(url.pathname)) reads += 1;
+      if (/^\/bank-imports\/[^/]+\/never-sent-rows\/add$/.test(url.pathname)) adds += 1;
     });
     await page.goto('/accounts');
     const files = statementImport(page);
@@ -198,6 +186,7 @@ test.describe('rows a bank never sent', () => {
     ).json()) as BankImportNeverSentRow[];
     const fee = rows.find(({row}) => row.description === 'Example Fee')!;
     await before(imports[0].id, fee.id);
+    await reread?.(page, `${API_URL}/bank-imports/*/never-sent-rows`);
     await list.getByRole('button', {name: 'Add Example Fee on 3 Jun'}).click();
     return {list, reads: () => reads, adds: () => adds};
   }
@@ -218,7 +207,8 @@ test.describe('rows a bank never sent', () => {
       page,
       bankData,
       addElsewhere(page),
-      (route) => fulfillJson(route, {statusCode: 429, message: 'Too Many Requests'}, 429),
+      (scoped, url) =>
+        rateLimited(scoped, url, {times: 1, body: {statusCode: 429, message: 'Too Many Requests'}}),
     );
 
     const shown = toasts(page);
@@ -255,8 +245,12 @@ test.describe('rows a bank never sent', () => {
     page,
     bankData,
   }) => {
-    await refuseAddThenReread(page, bankData, addElsewhere(page), (route) =>
-      fulfillJson(route, {statusCode: 401, message: 'Unauthorized'}, 401),
+    await refuseAddThenReread(page, bankData, addElsewhere(page), (scoped, url) =>
+      errorReply(scoped, url, {
+        status: 401,
+        times: 1,
+        body: {statusCode: 401, message: 'Unauthorized'},
+      }),
     );
 
     await expect(page).toHaveURL(/\/login$/);
@@ -279,8 +273,6 @@ test.describe('rows a bank never sent, against a mocked API', () => {
   test('a group too large for one request refused partway shows every row the API has added as added, here or in another tab', async ({
     page,
   }) => {
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
     const pocket = Array.from(
       {length: BANK_IMPORT_MAX_ROWS_PER_ADD + 1},
       (_, index): BankImportNeverSentRow => ({
@@ -327,10 +319,9 @@ test.describe('rows a bank never sent, against a mocked API', () => {
       failAdds: {2: 409},
     });
     const last = pocket[BANK_IMPORT_MAX_ROWS_PER_ADD].id;
-    await page.route(`${API_URL}/bank-imports/*/never-sent-rows/add`, async (route) => {
-      const request = route.request().postDataJSON() as AddBankImportNeverSentRowsRequest;
-      if (request.rowIds.includes(last)) await held;
-      await route.fallback();
+    const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows/add`, {
+      when: (request) =>
+        (request.postDataJSON() as AddBankImportNeverSentRowsRequest).rowIds.includes(last),
     });
     await page.goto('/accounts');
     const dialog = await openImport(page);

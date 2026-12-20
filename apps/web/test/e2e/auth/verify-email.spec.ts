@@ -14,7 +14,7 @@ import {
   test,
   verifyEmailForm,
 } from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {errorReply} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {withSearchParams} from '../../utils/url';
@@ -24,9 +24,11 @@ const verifyEmailUrl = (params: object) => withSearchParams('/verify-email', par
 test.describe('Email Verification', () => {
   test('shows an error and keeps the form when confirming fails', async ({page}) => {
     let attempts = 0;
-    await page.route('**/auth/signup/verify', async (route) => {
-      attempts++;
-      await fulfillJson(route, {message: 'Verification service unavailable'}, 500);
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().endsWith('/auth/signup/verify')) attempts++;
+    });
+    await errorReply(page, '**/auth/signup/verify', {
+      body: {message: 'Verification service unavailable'},
     });
 
     await page.goto(verifyEmailUrl({email: 'retry@example.com', code: '123456'}));
@@ -43,7 +45,6 @@ test.describe('Email Verification', () => {
 
   test.describe('Signup Flow', () => {
     test('should show error for invalid verification code', async ({page}) => {
-      await EmailUtils.clearEmails();
       await page.goto('/signup');
       const email = await signupForm(page).signUp();
       const code = await EmailUtils.getVerificationCode(email);
@@ -63,12 +64,11 @@ test.describe('Email Verification', () => {
       await expect(page).toHaveURL(/\/verify-email/);
       await expect(verifyEmailForm(page).heading).toBeVisible();
       await EmailUtils.getVerificationCode(email);
-      await EmailUtils.clearEmails();
 
       await verifyEmailForm(page).resend.click();
 
       await expect(page.getByText('New verification email sent')).toBeVisible();
-      expect(await EmailUtils.countEmailsByRecipient(email, 1)).toBe(1);
+      expect(await EmailUtils.countEmailsByRecipient(email, 2)).toBe(2);
     });
 
     test('shows one error when a new code cannot be sent', async ({page}) => {
@@ -76,9 +76,7 @@ test.describe('Email Verification', () => {
       await signupForm(page).signUp();
       await expect(page).toHaveURL(/\/verify-email/);
       await expect(verifyEmailForm(page).heading).toBeVisible();
-      await page.route('**/auth/signup/resend', (route) =>
-        fulfillJson(route, {message: 'Internal server error'}, 500),
-      );
+      await errorReply(page, '**/auth/signup/resend', {body: {message: 'Internal server error'}});
 
       await verifyEmailForm(page).resend.click();
 

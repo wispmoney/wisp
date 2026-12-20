@@ -8,7 +8,7 @@ import type {
 import {formatBankTransactionCompactDate} from '../../../src/features/banking/utils/formatters';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
-import {expectFailedPageRetried, failLaterPages} from '../../utils/api-mocks';
+import {expectFailedPageRetried, failLaterPages, holdRequests} from '../../utils/api-mocks';
 import {animationsSettled, boxOf} from '../../utils/layout';
 import {
   closeDetails,
@@ -230,12 +230,7 @@ test('pages a long history of payments, opens one and comes back to it', async (
 
   const last = listed.last();
   const lastId = newest(10)[9];
-  let answer = () => {};
-  const answered = new Promise<void>((resolve) => (answer = resolve));
-  await page.route(`**/bank-transactions/${lastId}`, async (route) => {
-    await answered;
-    await route.fallback();
-  });
+  const release = await holdRequests(page, `**/bank-transactions/${lastId}`);
   const lastLink = last.getByRole('link');
   const payment = page
     .getByRole('complementary', {name: 'Recurring payment'})
@@ -246,7 +241,7 @@ test('pages a long history of payments, opens one and comes back to it', async (
   try {
     await expect(payment).toContainText('-€11.00');
   } finally {
-    answer();
+    release();
   }
   await page.getByRole('button', {name: 'Back to recurring payment'}).click();
   await expect(page).not.toHaveURL(/[?&]payment=/);
@@ -307,12 +302,8 @@ test('a later page of a recurring payment’s payments that fails keeps the list
   );
   const newest = (count: number) => [...ids].reverse().slice(0, count);
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
-  let answerLast = () => {};
-  const lastAnswered = new Promise<void>((resolve) => (answerLast = resolve));
-  await page.route('**/bank-transactions?**', async (route) => {
-    const params = new URL(route.request().url()).searchParams;
-    await (params.get('pagination[pageIndex]') === '2' ? lastAnswered : null);
-    return route.fallback();
+  const releaseLast = await holdRequests(page, '**/bank-transactions?**', {
+    when: (request) => new URL(request.url()).searchParams.get('pagination[pageIndex]') === '2',
   });
   const later = await failLaterPages(page, '**/bank-transactions?**', (params) => {
     const index = params.get('pagination[pageIndex]');
@@ -336,7 +327,7 @@ test('a later page of a recurring payment’s payments that fails keeps the list
     await expect(loadMore).toHaveAttribute('aria-busy', 'true');
     await expect(listed).toHaveCount(40);
   } finally {
-    answerLast();
+    releaseLast();
   }
   await expect(listed).toHaveCount(45);
   expect(await listedIds(page, name)).toEqual(newest(45));

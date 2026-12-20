@@ -9,6 +9,7 @@ import {
 } from '../../data/home-bank-data.data';
 import {API_URL, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
+import {holdRequests} from '../../utils/api-mocks';
 import {expectLoaded, expectNoHorizontalOverflow} from '../../utils/layout';
 
 test('Home ignores connections that never finished authorizing', async ({page, bankData}) => {
@@ -118,13 +119,10 @@ test.describe('Home', () => {
     await expect(page).toHaveURL(/\/transactions/);
     await page.goto('about:blank');
 
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route(`${API_URL}/**`, async (route) => {
-      const {pathname} = new URL(route.request().url());
-      if (['fetch', 'xhr'].includes(route.request().resourceType()) && pathname !== '/accounts/me')
-        await held;
-      await route.fallback();
+    const release = await holdRequests(page, `${API_URL}/**`, {
+      when: (request) =>
+        ['fetch', 'xhr'].includes(request.resourceType()) &&
+        new URL(request.url()).pathname !== '/accounts/me',
     });
     try {
       await page.goto('/');

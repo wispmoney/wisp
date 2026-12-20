@@ -8,7 +8,12 @@ import {
   fetchedToday,
 } from '../../data/merchant-bank-data.data';
 import {expect, merchantDetails, merchantPanel, test, transactionDetails} from '../../fixtures';
-import {expectFailedPageRetried, failLaterPages, fulfillJson} from '../../utils/api-mocks';
+import {
+  expectFailedPageRetried,
+  failLaterPages,
+  fulfillJson,
+  holdRequests,
+} from '../../utils/api-mocks';
 import {byMerchant} from '../../utils/insights';
 import {
   animationsSettled,
@@ -60,6 +65,31 @@ test('a later page of a merchant’s transactions that fails keeps the listed on
   const {transactions, transactionCount, items, rows} = merchantPanel(page);
   await expect(transactionCount).toHaveText('25 transactions');
   await expectFailedPageRetried(transactions, items, later, {loaded: 10, after: 20});
+  expect(await rows.evaluateAll(transactionIdsOf)).toEqual(
+    bankAccounts[0].transactionIds.slice(0, 20),
+  );
+});
+
+test('a transaction that moves onto the next page while paging is listed once', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData(
+    fetchedToday(
+      Array.from({length: 25}, (_, index) =>
+        burgerPayment(`2026-10-${String(25 - index).padStart(2, '0')}`, '-8.00'),
+      ),
+    ),
+  );
+  const merchant = await merchantIdOf(page, BURGER);
+  await page.goto(`/insights?merchant=${merchant}`);
+  const {transactions, transactionCount, items, rows} = merchantPanel(page);
+  await expect(transactionCount).toHaveText('25 transactions');
+  await expect(items).toHaveCount(10);
+
+  await bankData(fetchedToday([burgerPayment('2026-10-26', '-8.00')]));
+  await transactions.getByRole('button', {name: 'Load more'}).click();
+  await expect(items).toHaveCount(20);
   expect(await rows.evaluateAll(transactionIdsOf)).toEqual(
     bankAccounts[0].transactionIds.slice(0, 20),
   );
@@ -201,11 +231,8 @@ test('a merchant can be closed while it loads, and one that fails offers to try 
   freshAccount: _account,
 }) => {
   await page.setViewportSize({width: 900, height: 768});
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(MERCHANT, async (route) => {
-    await held;
-    await fulfillJson(route, {message: 'Internal server error'}, 500);
+  const release = await holdRequests(page, MERCHANT, {
+    then: (route) => fulfillJson(route, {message: 'Internal server error'}, 500),
   });
   await page.goto(`/insights?merchant=${UNKNOWN_MERCHANT}`);
   const panel = merchantPanel(page).root;

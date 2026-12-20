@@ -8,7 +8,7 @@ import {
   worstCaseRecurring,
 } from '../../data/recurring.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeDefaultFont,
@@ -333,7 +333,7 @@ test.describe('on a touch screen', () => {
       cheaper.expenses.series = cheaper.expenses.series.map((one) =>
         one.category === 'ENTERTAINMENT' ? {...one, monthlyEquivalent: '1.00'} : one,
       );
-      await page.route('**/recurring-series?**', (route) => fulfillJson(route, cheaper));
+      await worstCaseReply(page, '**/recurring-series?**', (route) => fulfillJson(route, cheaper));
       await page.context().setOffline(true);
       await page.context().setOffline(false);
       await expect(reading).not.toContainText('€107,576.64');
@@ -359,12 +359,7 @@ for (const {width, text} of [
     await page.setViewportSize({width, height: 900});
     await page.clock.setFixedTime(new Date('2026-10-15T10:00:00Z'));
     await mockRecurringPage(page, demoRecurring());
-    let answer = () => {};
-    const answered = new Promise<void>((resolve) => (answer = resolve));
-    await page.route('**/recurring-series?**', async (route) => {
-      await answered;
-      await route.fallback();
-    });
+    const release = await holdRequests(page, '**/recurring-series?**');
 
     const parts = () =>
       page.locator('main').evaluate((main) => {
@@ -410,7 +405,7 @@ for (const {width, text} of [
       expect(lastRow).toBeGreaterThan(0);
       before = await parts();
     } finally {
-      answer();
+      release();
     }
     await expect(figureOf(page)).toBeVisible();
     await expectLoaded(page);
@@ -427,12 +422,8 @@ for (const width of [1440, 390]) {
     const lists = worstCaseRecurring();
     const variable = lists.expenses.series.find((series) => series.amountKind === 'VARIABLE')!;
     await mockRecurringPage(page, lists);
-    let answer = () => {};
-    const answered = new Promise<void>((resolve) => (answer = resolve));
-    await page.route('**/bank-transactions?**', async (route) => {
-      if (new URL(route.request().url()).searchParams.has('filter[recurringSeriesKey]'))
-        await answered;
-      await route.fallback();
+    const release = await holdRequests(page, '**/bank-transactions?**', {
+      when: (request) => new URL(request.url()).searchParams.has('filter[recurringSeriesKey]'),
     });
     const details = page.getByRole('region', {name: 'Recurring payment details'});
     const parts = () =>
@@ -464,7 +455,7 @@ for (const width of [1440, 390]) {
       await animationsSettled(details);
       before = await parts();
     } finally {
-      answer();
+      release();
     }
     await expect(details.getByRole('heading', {name: /^Last \d+ payments$/})).toBeVisible();
     expect(layoutShifts(before, await parts())).toEqual([]);

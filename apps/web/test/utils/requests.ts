@@ -13,13 +13,3 @@ export function recordQueries(page: Page, path: RegExp) {
     clear: () => queries.splice(0),
   };
 }
-
-export const holdRequests = async (page: Page, url: string | RegExp) => {
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(url, async (route) => {
-    await held;
-    await route.fallback();
-  });
-  return release;
-};

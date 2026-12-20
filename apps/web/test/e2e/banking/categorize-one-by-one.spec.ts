@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Locator, Page, Request} from '@playwright/test';
 import {
   BANK_TRANSACTION_CATEGORIES,
   type BankTransaction,
@@ -18,7 +18,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {aiReply, errorReply, fulfillJson, rateLimited} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
@@ -41,6 +41,8 @@ import {
 test.use({timezoneId: 'Europe/Amsterdam'});
 
 const api = (path: string) => `${API_URL}${path}`;
+const uncategorized = (request: Request) =>
+  /\/bank-transactions\?/.test(request.url()) && request.url().includes('uncategorized');
 
 async function allRows(page: Page) {
   const rows: BankTransaction[] = [];
@@ -59,7 +61,7 @@ async function allRows(page: Page) {
 }
 
 async function offerRecheck(page: Page) {
-  await page.route(/\/bank-transactions\/[\da-f-]{36}\/category-impact\?/, async (route) => {
+  await aiReply(page, /\/bank-transactions\/[\da-f-]{36}\/category-impact\?/, async (route) => {
     const id = /\/bank-transactions\/([\da-f-]{36})\//.exec(route.request().url())?.[1];
     const rows = await allRows(page);
     const corrected = rows.find((candidate) => candidate.id === id)!;
@@ -394,9 +396,7 @@ test('in Categorize, a rate-limited category preview is toasted once with the wa
   bankData,
 }) => {
   await bankData({accounts: [{transactions: history()}]});
-  await page.route(/\/bank-transactions\/[\da-f-]{36}\/category-impact\?/, (route) =>
-    fulfillJson(route, {retryAfterSeconds: 30}, 429),
-  );
+  await rateLimited(page, /\/bank-transactions\/[\da-f-]{36}\/category-impact\?/);
   const walk = await openWalkOnPhone(page);
   await walk.categories.getByRole('button', {name: 'Groceries'}).click();
 
@@ -413,11 +413,9 @@ test('on a phone, a failed save from the other-payments step is toasted once, an
 }) => {
   const ids = idsOf(await bankData({accounts: [{transactions: sameMerchantHistory()}]}));
   const writes = recordSavedCategoryWrites(page);
-  let failNext = true;
-  await page.route(/\/bank-transactions\/[\da-f-]{36}\/category$/, async (route) => {
-    if (!failNext) return route.fallback();
-    failNext = false;
-    await fulfillJson(route, {message: 'Internal server error'}, 500);
+  await errorReply(page, /\/bank-transactions\/[\da-f-]{36}\/category$/, {
+    body: {message: 'Internal server error'},
+    times: 1,
   });
   const walk = await openWalkOnPhone(page);
   await walk.categories.getByRole('button', {name: 'Groceries'}).click();
@@ -468,18 +466,19 @@ test('Categorize goes on past the first hundred uncategorized rows until none is
   await walk.root.getByRole('button', {name: 'Move all 98 to Groceries'}).click();
   await expect(walk.progress).toHaveText('100 of 150');
   await expect(walk.card.getByRole('heading', {name: 'Example Single'})).toBeVisible();
-  const failed = {count: 0, failing: true};
-  await page.route(/\/bank-transactions\?/, (route) => {
-    if (!failed.failing || !route.request().url().includes('uncategorized'))
-      return route.fallback();
-    failed.count++;
-    return fulfillJson(route, {message: 'Synthetic rate limit'}, 429);
+  let uncategorizedLoads = 0;
+  page.on('request', (request) => {
+    if (uncategorized(request)) uncategorizedLoads++;
+  });
+  await rateLimited(page, /\/bank-transactions\?/, {
+    body: {message: 'Synthetic rate limit'},
+    when: uncategorized,
+    times: 1,
   });
   await walk.skip.click();
   await expect(walk.root.getByText("Couldn't load the transactions to categorize")).toBeVisible();
   await expect(walk.root.getByRole('button', {name: 'Try again'})).toBeVisible();
-  expect(failed.count).toBe(1);
-  failed.failing = false;
+  expect(uncategorizedLoads).toBe(1);
   await walk.root.getByRole('button', {name: 'Try again'}).click();
 
   await expect(walk.progress).toHaveText('101 of 150');

@@ -17,7 +17,13 @@ import {
   settingsDialog,
   test,
 } from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {
+  errorReply,
+  fulfillJson,
+  holdRequests,
+  outsideService,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {chooseDeleteEverything} from '../../utils/bank-connections';
 import {watchConnections} from '../../utils/bank-refresh';
 import {boxOf, expectNoHorizontalOverflow, layoutShifts} from '../../utils/layout';
@@ -87,9 +93,7 @@ test.describe('choosing the main currency', () => {
     page,
     freshAccount: _account,
   }) => {
-    await page.route(`${API_URL}/reporting-currency`, (route) =>
-      fulfillJson(route, {retryAfterSeconds: 30}, 429),
-    );
+    await rateLimited(page, `${API_URL}/reporting-currency`);
     await page.goto('/help');
     await page.getByRole('link', {name: 'Settings', exact: true}).click();
 
@@ -107,17 +111,17 @@ test.describe('choosing the main currency', () => {
     const connections = await watchConnections(page);
     connections.change = () => ({syncStatus: 'RUNNING'});
     const saved: string[] = [];
-    let failSaves = 1;
     let reads = 0;
-    await page.route(`${API_URL}/reporting-currency`, async (route) => {
-      if (route.request().method() !== 'PUT') {
-        reads++;
-        return route.fallback();
-      }
-      if (failSaves-- > 0)
-        return fulfillJson(route, {statusCode: 500, message: 'Internal server error'}, 500);
-      saved.push((route.request().postDataJSON() as {currency: string}).currency);
-      return route.fallback();
+    page.on('response', (response) => {
+      const request = response.request();
+      if (request.url() !== `${API_URL}/reporting-currency`) return;
+      if (request.method() !== 'PUT') reads++;
+      else if (response.ok()) saved.push((request.postDataJSON() as {currency: string}).currency);
+    });
+    await errorReply(page, `${API_URL}/reporting-currency`, {
+      method: 'PUT',
+      times: 1,
+      body: {statusCode: 500, message: 'Internal server error'},
     });
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/accounts');
@@ -185,7 +189,7 @@ test.describe('choosing the main currency', () => {
       options: [...REPORTING_CURRENCIES],
       recalculating: false,
     };
-    await page.route(`${API_URL}/reporting-currency`, async (route) => {
+    await outsideService(page, `${API_URL}/reporting-currency`, async (route) => {
       if (route.request().method() === 'PUT') {
         const {currency} = route.request().postDataJSON() as {currency: string};
         saved.push(currency);
@@ -320,13 +324,7 @@ test.describe('choosing the main currency', () => {
     await page.reload();
     await expect(value).toHaveText('Not chosen yet');
 
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route(`${API_URL}/reporting-currency`, async (route) => {
-      if (route.request().method() !== 'PUT') return route.fallback();
-      await held;
-      await route.fallback();
-    });
+    const release = await holdRequests(page, `${API_URL}/reporting-currency`, {method: 'PUT'});
     await edit.click();
     await searchCurrencies(list).fill('pound');
     await list.getByRole('button', {name: 'GBP British Pound'}).click();
@@ -371,9 +369,9 @@ test.describe('choosing the main currency', () => {
   }) => {
     const failure = "Couldn't save the currency. Try again.";
     await page.goto('/settings/profile');
-    await page.route(`${API_URL}/reporting-currency`, (route) => {
-      if (route.request().method() !== 'PUT') return route.fallback();
-      return fulfillJson(route, {message: 'Internal server error'}, 500);
+    await errorReply(page, `${API_URL}/reporting-currency`, {
+      method: 'PUT',
+      body: {message: 'Internal server error'},
     });
 
     await mainCurrency(page).click();

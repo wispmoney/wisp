@@ -19,7 +19,17 @@ import {
   expect,
   test,
 } from '../../fixtures';
-import {fulfillJson, fulfillRedirect, mockApi, mockBankRefresh} from '../../utils/api-mocks';
+import {
+  bankProvider,
+  bankSync,
+  errorReply,
+  fulfillJson,
+  fulfillRedirect,
+  holdRequests,
+  mockApi,
+  mockBankRefresh,
+  stackSetting,
+} from '../../utils/api-mocks';
 import {connectThroughPicker} from '../../utils/bank-picker';
 import {watchConnections} from '../../utils/bank-refresh';
 import {boxOf, expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
@@ -68,12 +78,16 @@ function countConnectionReads(page: Page) {
 }
 
 async function withoutBankSync(page: Page) {
-  await page.route(`${API_URL}/accounts/me`, async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    const response = await route.fetch();
-    const account = (await response.json()) as Account;
-    await route.fulfill({response, json: {...account, bankSyncEnabled: false} satisfies Account});
-  });
+  await stackSetting(
+    page,
+    `${API_URL}/accounts/me`,
+    async (route) => {
+      const response = await route.fetch();
+      const account = (await response.json()) as Account;
+      await route.fulfill({response, json: {...account, bankSyncEnabled: false} satisfies Account});
+    },
+    {method: 'GET'},
+  );
 }
 
 function trackBankRequests(page: Page) {
@@ -233,18 +247,17 @@ test('reconnects an expired bank from its problem line after a failed start, and
 }) => {
   await mockBankRefresh(page);
   const expired = await bankData(bank({status: 'EXPIRED'}));
-  let startFails = true;
   const authorizations: unknown[] = [];
-  await page.route(`${API_URL}/bank-connections/authorize`, async (route) => {
-    if (startFails) {
-      startFails = false;
-      return fulfillJson(route, {message: 'Internal server error'}, 500);
-    }
+  await bankProvider(page, `${API_URL}/bank-connections/authorize`, async (route) => {
     authorizations.push(route.request().postDataJSON());
     await fulfillJson(route, {authorizationUrl: `${PROVIDER}/consent`}, 201);
   });
+  await errorReply(page, `${API_URL}/bank-connections/authorize`, {
+    times: 1,
+    body: {message: 'Internal server error'},
+  });
   // Enable Banking: its callback sends the owner straight back once it has the consent.
-  await page.route(`${PROVIDER}/consent`, async (route) => {
+  await bankProvider(page, `${PROVIDER}/consent`, async (route) => {
     await removeConnection(page, expired.connectionId);
     await bankData(bank());
     await fulfillRedirect(route, new URL('/accounts?result=connected', page.url()).toString());
@@ -286,7 +299,9 @@ test('returns to the installed app after bank authorization', async ({
     {authorizationUrl},
     201,
   );
-  await context.route('**/mock-bank-authorization', (route) => fulfillRedirect(route, callbackUrl));
+  await bankProvider(context, '**/mock-bank-authorization', (route) =>
+    fulfillRedirect(route, callbackUrl),
+  );
   let popupOpened = false;
   page.on('popup', () => {
     popupOpened = true;
@@ -320,7 +335,7 @@ for (const {width, theme} of [
     await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/**', {
       url: '/example-neutral.svg',
     });
-    await page.route('**/example-neutral.svg', (route) =>
+    await bankProvider(page, '**/example-neutral.svg', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'image/svg+xml',
@@ -334,7 +349,7 @@ for (const {width, theme} of [
     let releaseRefresh!: () => void;
     const refreshHeld = new Promise<void>((resolve) => (releaseRefresh = resolve));
     const connections = await watchConnections(page);
-    await page.route('**/bank-connections/*/refresh', async (route) => {
+    await bankSync(page, '**/bank-connections/*/refresh', async (route) => {
       refreshRequests++;
       await refreshHeld;
       connections.change = (connection: BankConnection) => ({
@@ -345,11 +360,11 @@ for (const {width, theme} of [
       });
       await fulfillJson(route, REFRESH_RESULT satisfies BankSyncRun);
     });
-    await page.route(`${API_URL}/bank-connections/authorize`, async (route) => {
+    await bankProvider(page, `${API_URL}/bank-connections/authorize`, async (route) => {
       authorizationRequest = route.request().postDataJSON();
       await fulfillJson(route, {authorizationUrl: `${PROVIDER}/consent`}, 201);
     });
-    await page.route(`${PROVIDER}/consent`, (route) =>
+    await bankProvider(page, `${PROVIDER}/consent`, (route) =>
       route.fulfill({
         status: 200,
         contentType: 'text/html',
@@ -357,7 +372,7 @@ for (const {width, theme} of [
 <a href="${PROVIDER}/accounts">Continue with authentication</a></body></html>`,
       }),
     );
-    await page.route(`${PROVIDER}/accounts`, (route) => {
+    await bankProvider(page, `${PROVIDER}/accounts`, (route) => {
       const callback = new URL('/bank-connections/callback', baseURL);
       callback.searchParams.set('state', 'example-authorization-state');
       callback.searchParams.set('code', 'example-provider-code');
@@ -370,7 +385,7 @@ for (const {width, theme} of [
       });
     });
     // Enable Banking: the callback exchanges the code for the consent the bank gave.
-    await page.route('**/bank-connections/callback**', async (route) => {
+    await bankProvider(page, '**/bank-connections/callback**', async (route) => {
       callbackRequest = new URL(route.request().url());
       connectionId = (await bankData(bank({syncedAt: null}))).connectionId;
       await fulfillRedirect(route, new URL('/accounts?result=connected', baseURL).toString());
@@ -455,12 +470,7 @@ test.describe('an account without bank sync', () => {
   }) => {
     const bankRequests = trackBankRequests(page);
     await page.setViewportSize({width: 320, height: 700});
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route(`${API_URL}/bank-imports`, async (route) => {
-      await held;
-      await route.fallback();
-    });
+    const release = await holdRequests(page, `${API_URL}/bank-imports`);
 
     const sheet = addDataSheet(page).root;
     const whichBank = sheet.getByRole('heading', {name: 'Which bank is the file from?'});

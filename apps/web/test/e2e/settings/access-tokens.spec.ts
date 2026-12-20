@@ -7,6 +7,7 @@ import type {
 } from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
+import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
 import {createHookHarness} from '../../utils/hook-harness';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
@@ -422,19 +423,9 @@ test('validates names, keeps creation open while pending, and offers manual copy
   page,
   freshAccount,
 }) => {
-  let creates = 0;
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  let releaseRefresh!: () => void;
-  const refreshing = new Promise<void>((resolve) => (releaseRefresh = resolve));
-  await page.route(`${API_URL}/personal-access-tokens`, async (route) => {
-    if (route.request().method() !== 'POST') {
-      if (creates > 0) await refreshing;
-      return route.continue();
-    }
-    creates++;
-    await held;
-    return route.continue();
+  const release = await holdRequests(page, `${API_URL}/personal-access-tokens`, {method: 'POST'});
+  const releaseRefresh = await holdRequests(page, `${API_URL}/personal-access-tokens`, {
+    when: (request) => request.method() !== 'POST' && release.held.length > 0,
   });
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', {
@@ -456,7 +447,7 @@ test('validates names, keeps creation open while pending, and offers manual copy
   await name.fill('x'.repeat(101));
   await submit.click();
   await expect(dialog.getByText('Use 100 characters or fewer.', {exact: true})).toBeVisible();
-  expect(creates).toBe(0);
+  expect(release.held).toHaveLength(0);
   await name.fill('x'.repeat(100));
   const createdResponse = page.waitForResponse(
     (response) =>
@@ -487,7 +478,7 @@ test('validates names, keeps creation open while pending, and offers manual copy
   await expect(name).toHaveValue('');
   await expect(dialog.getByLabel('Access token', {exact: true})).toHaveCount(0);
   await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
-  expect(creates).toBe(1);
+  expect(release.held).toHaveLength(1);
 });
 
 test('a failed creation preserves the name for retry and clears the error when dismissed', async ({
@@ -495,11 +486,16 @@ test('a failed creation preserves the name for retry and clears the error when d
   freshAccount,
 }) => {
   let fail: 'rate-limit' | 'refused' | null = 'rate-limit';
-  await page.route(`${API_URL}/personal-access-tokens`, (route) => {
-    if (route.request().method() !== 'POST' || fail === null) return route.fallback();
-    return fail === 'rate-limit'
-      ? route.fulfill({status: 429, json: {message: 'Synthetic rate limit'}})
-      : route.fulfill({status: 400, json: {message: 'Synthetic failure'}});
+  await rateLimited(page, `${API_URL}/personal-access-tokens`, {
+    body: {message: 'Synthetic rate limit'},
+    method: 'POST',
+    when: () => fail === 'rate-limit',
+  });
+  await errorReply(page, `${API_URL}/personal-access-tokens`, {
+    status: 400,
+    body: {message: 'Synthetic failure'},
+    method: 'POST',
+    when: () => fail === 'refused',
   });
   await page.goto('/settings/integrations');
   const trigger = page.getByRole('button', {name: 'New token', exact: true});
@@ -584,17 +580,25 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
         expiresAt: '2026-06-30T09:00:00.000Z',
       },
     ];
-    await page.route(`${API_URL}/personal-access-tokens`, (route) =>
-      loadFails
-        ? route.fulfill({status: 429, json: {message: 'Synthetic rate limit'}})
-        : route.fulfill({json: tokens}),
-    );
+    // eslint-disable-next-line wisp-playwright/mock-helper -- tokens used and expiring at times the API's clock can't be set to
+    await page.route(`${API_URL}/personal-access-tokens`, (route) => route.fulfill({json: tokens}));
+    await rateLimited(page, `${API_URL}/personal-access-tokens`, {
+      body: {message: 'Synthetic rate limit'},
+      when: () => loadFails,
+    });
+    // eslint-disable-next-line wisp-playwright/mock-helper -- revokes the listed tokens, which the API never created
     await page.route(`${API_URL}/personal-access-tokens/*`, (route) => {
-      if (revokeFails === 'rate-limit')
-        return route.fulfill({status: 429, json: {message: 'Synthetic rate limit'}});
-      if (revokeFails) return route.fulfill({status: 409, json: {message: 'Synthetic conflict'}});
       tokens = tokens.slice(1);
       return route.fulfill({status: 204});
+    });
+    await rateLimited(page, `${API_URL}/personal-access-tokens/*`, {
+      body: {message: 'Synthetic rate limit'},
+      when: () => revokeFails === 'rate-limit',
+    });
+    await errorReply(page, `${API_URL}/personal-access-tokens/*`, {
+      status: 409,
+      body: {message: 'Synthetic conflict'},
+      when: () => revokeFails === 'conflict',
     });
     await page.setViewportSize({width: 320, height: 900});
     await page.goto('/settings/integrations');
@@ -674,11 +678,8 @@ test('reports a revocation that fails after its confirmation was closed', async 
   freshAccount,
 }) => {
   await createToken(page, tokenMetadata.name, freshAccount.password);
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(`${API_URL}/personal-access-tokens/*`, async (route) => {
-    await held;
-    await route.fulfill({status: 409, json: {message: 'Synthetic failure'}});
+  const release = await holdRequests(page, `${API_URL}/personal-access-tokens/*`, {
+    then: (route) => route.fulfill({status: 409, json: {message: 'Synthetic failure'}}),
   });
   await page.goto('/settings/integrations');
   const row = tokenRows(page);

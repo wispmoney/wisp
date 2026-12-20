@@ -1,6 +1,7 @@
-import type {Page, Route} from '@playwright/test';
+import type {Page} from '@playwright/test';
 
 import {API_URL, accountsPage, expect, sidebar, statementImport, test} from '../../fixtures';
+import {errorReply, holdRequests, outsideService, stackSetting} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {
@@ -64,7 +65,7 @@ test.describe('importing statement files', () => {
       let release!: () => void;
       const released = new Promise<void>((resolve) => (release = resolve));
       let probes = 0;
-      await page.route(`${API_URL}/bank-imports`, async (route) => {
+      await stackSetting(page, `${API_URL}/bank-imports`, async (route) => {
         probes += 1;
         await released;
         await route.fulfill({status: 404, contentType: 'application/json', body: '{}'});
@@ -99,11 +100,10 @@ test.describe('importing statement files', () => {
       expect(probes).toBe(1);
     });
 
-  async function answerImportsWith(page: Page, answer: (route: Route) => Promise<void>) {
+  function importRetries(page: Page) {
     let answered = 0;
-    await page.route(`${API_URL}/bank-imports`, async (route) => {
-      await answer(route);
-      answered += 1;
+    page.on('response', (response) => {
+      if (response.url() === `${API_URL}/bank-imports`) answered += 1;
     });
     return async () => {
       for (let retry = 1; retry <= 3; retry += 1) {
@@ -121,13 +121,10 @@ test.describe('importing statement files', () => {
     freshAccount: _account,
   }) => {
     await page.clock.install();
-    const waitOutRetries = await answerImportsWith(page, (route) =>
-      route.fulfill({
-        status: 500,
-        contentType: 'application/json',
-        body: JSON.stringify({statusCode: 500, message: 'Internal server error'}),
-      }),
-    );
+    await errorReply(page, `${API_URL}/bank-imports`, {
+      body: {statusCode: 500, message: 'Internal server error'},
+    });
+    const waitOutRetries = importRetries(page);
 
     await page.goto('/settings/data');
     await waitOutRetries();
@@ -142,9 +139,10 @@ test.describe('importing statement files', () => {
     freshAccount: _account,
   }) => {
     await page.clock.install();
-    const waitOutRetries = await answerImportsWith(page, (route) =>
+    await outsideService(page, `${API_URL}/bank-imports`, (route) =>
       route.fulfill({status: 502, contentType: 'text/html', body: '<h1>502 Bad Gateway</h1>'}),
     );
+    const waitOutRetries = importRetries(page);
 
     await page.goto('/settings/data');
     const answered = await waitOutRetries();
@@ -179,20 +177,15 @@ test.describe('importing statement files', () => {
         },
       ],
     });
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
     const previews: string[][] = [];
     const uploads: ReturnType<typeof sentForm>[] = [];
-    await page.route(`${API_URL}/bank-imports/preview`, (route) => {
-      previews.push(sentForm(route.request()).files);
-      return route.fallback();
+    page.on('request', (request) => {
+      if (request.url() === `${API_URL}/bank-imports/preview`)
+        previews.push(sentForm(request).files);
+      if (request.url() === `${API_URL}/bank-imports` && request.method() === 'POST')
+        uploads.push(sentForm(request));
     });
-    await page.route(`${API_URL}/bank-imports`, async (route) => {
-      if (route.request().method() !== 'POST') return route.fallback();
-      uploads.push(sentForm(route.request()));
-      await held;
-      await route.fallback();
-    });
+    const release = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'POST'});
 
     await page.goto('/accounts');
     const files = statementImport(page);

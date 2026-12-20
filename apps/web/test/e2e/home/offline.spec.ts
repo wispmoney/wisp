@@ -12,7 +12,7 @@ import {
   test,
   transactionList,
 } from '../../fixtures';
-import {mockApi} from '../../utils/api-mocks';
+import {mockApi, worstCaseReply} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
 
 const CACHE_KEY = 'wisp-offline-cache';
@@ -112,9 +112,25 @@ test.describe('saved Home', () => {
       .poll(async () => (await savedQueries()).some((query) => query.queryKey[0] === 'bank-logo'))
       .toBe(true);
     expect(JSON.stringify(await savedQueries())).not.toContain('Other Bank');
+    await page
+      .getByRole('navigation', {name: 'Primary'})
+      .getByRole('link', {name: 'Accounts', exact: true})
+      .click();
+    await page.clock.fastForward('02:00:00');
+    await reviewBadge(page, 3).click();
+    await expect(page).toHaveURL(/\/transactions/);
+    await expect
+      .poll(async () =>
+        (await savedQueries()).some(
+          (query) =>
+            query.queryKey[0] === 'bank-transactions' &&
+            query.state.dataUpdatedAt >= HOME_NOW.getTime() + 2 * 60 * 60_000,
+        ),
+      )
+      .toBe(true);
     await context.setOffline(true);
-    await page.reload();
-    await expect(offlineStatus(page)).toBeVisible();
+    await page.goto('/');
+    await expect(offlineStatus(page)).toContainText('updated 13:00');
     await expect(paceFigure(page)).toBeVisible();
     await expect(reviewBadge(page, 3)).toBeVisible();
 
@@ -184,7 +200,7 @@ test.describe('saved Home', () => {
       `${API_URL}/bank-transactions?**`,
       '**/bank-transactions/one-off-purchases?**',
     ])
-      await page.route(url, async (route) => {
+      await worstCaseReply(page, url, async (route) => {
         const response = await route.fetch();
         await route.fulfill({
           response,

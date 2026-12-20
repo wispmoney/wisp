@@ -2,7 +2,7 @@ import type {Page} from '@playwright/test';
 import {type PersonalAccessToken, TAG_COLORS, type Tag, type TagSaveRequest} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, logIn, settingsDialog, test} from '../../fixtures';
-import {mockApi} from '../../utils/api-mocks';
+import {holdRequests, mockApi} from '../../utils/api-mocks';
 import {animationsSettled, boxOf} from '../../utils/layout';
 
 const tagName = (index: number) => `Example tag ${String(index).padStart(2, '0')}`;
@@ -106,21 +106,12 @@ test('a loading list holds one line where it never loaded, then the rows it last
   freshAccount,
 }) => {
   let created = await createTags(page, 3);
-  const held: (() => void)[] = [];
-  let hold = true;
-  await page.route(`${API_URL}/tags`, async (route) => {
-    if (hold) await new Promise<void>((release) => held.push(release));
-    await route.fallback();
-  });
+  let release = await holdRequests(page, `${API_URL}/tags`);
   const loading = settingsDialog(page).root.getByRole('status').filter({hasText: 'Loading tags'});
-  const release = () => {
-    hold = false;
-    for (const go of held.splice(0)) go();
-  };
   const loadThenHoldNext = async () => {
     release();
     await expect(loading).toHaveCount(0);
-    hold = true;
+    release = await holdRequests(page, `${API_URL}/tags`);
   };
   const open = async () => {
     await page.goto('/settings/tags');

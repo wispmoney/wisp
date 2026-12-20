@@ -1,6 +1,7 @@
 import {format} from 'date-fns';
 
 import {expect, home, loginForm, securitySettings, settingsDialog, test} from '../../fixtures';
+import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 test.describe('Account Settings: Password change', () => {
@@ -32,12 +33,7 @@ test.describe('Account Settings: Password change', () => {
     await settings.getByRole('button', {name: 'Back to Security'}).click();
     await expect(form).toBeHidden();
     await expect(changePasswordButton).toBeFocused();
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route('**/auth/change-password', async (route) => {
-      await held;
-      return route.fallback();
-    });
+    const release = await holdRequests(page, '**/auth/change-password');
     await security.changePasswordTo(freshAccount.password, newPassword);
     try {
       await settings.getByRole('button', {name: 'Back to Security'}).click();
@@ -103,11 +99,7 @@ test.describe('a password change that fails', () => {
     page,
     freshAccount,
   }) => {
-    let held: Promise<void> | null = null;
-    await page.route('**/auth/change-password', async (route) => {
-      await held;
-      return route.fulfill({status: 500, json: {message: 'Internal server error'}});
-    });
+    await errorReply(page, '**/auth/change-password', {body: {message: 'Internal server error'}});
     const message = "Couldn't change your password. Try again.";
     await page.goto('/settings/security');
     await securitySettings(page).changePasswordTo(
@@ -118,8 +110,7 @@ test.describe('a password change that fails', () => {
     await expect(form.getByRole('alert')).toHaveText(message);
     expect(await countAfterToasts(page, page.getByText(message))).toBe(1);
 
-    let release!: () => void;
-    held = new Promise((resolve) => (release = resolve));
+    const release = await holdRequests(page, '**/auth/change-password');
     try {
       await securitySettings(page).confirmPassword.click();
       await settingsDialog(page).root.getByRole('button', {name: 'Back to Security'}).click();

@@ -18,10 +18,10 @@ import {
 	MIN_SAME_AMOUNT_PAYMENTS,
 } from './bank-transaction-categorization-input.schema';
 import {
+	BankTransactionCategorizationInput,
 	CounterpartyHistoryEntry,
 	PreviousManualCategory,
 	RelatedMerchant,
-	SameAmountPayment,
 } from './bank-transaction-categorization.types';
 import {
 	getLeadingMerchantKeys,
@@ -37,10 +37,7 @@ type ManualCategoryExample = PreviousManualCategory['recentExamples'][number];
 
 const MIN_COLLECTION_ACCOUNT_MERCHANTS = 2;
 
-export type PaymentHistory = {
-	sameAmountPayments?: SameAmountPayment[];
-	counterpartyHistory?: CounterpartyHistoryEntry[];
-};
+type PaymentHistory = Pick<BankTransactionCategorizationInput, 'sameAmountPayments' | 'counterpartyHistory'>;
 
 type SameAmountRow = {
 	id: string;

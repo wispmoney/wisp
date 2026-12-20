@@ -14,6 +14,7 @@ import {
   transactionDetails,
   transactionList,
 } from '../../fixtures';
+import {worstCaseReply} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeDefaultFont,
@@ -38,7 +39,8 @@ const LEDGER = /\/bank-transactions(\/totals|\/day-totals)?$/;
 const KEPT_FILTERS = /^filter\[(date|uncategorized)\]/;
 
 async function matchEveryRowInDateRange(page: Page) {
-  await page.route(
+  await worstCaseReply(
+    page,
     (url) => LEDGER.test(url.pathname),
     (route) => {
       const url = new URL(route.request().url());
@@ -50,7 +52,7 @@ async function matchEveryRowInDateRange(page: Page) {
 }
 
 async function overUncategorized(page: Page, uncategorized: number) {
-  await page.route('**/bank-transactions/review-counts', async (route) => {
+  await worstCaseReply(page, '**/bank-transactions/review-counts', async (route) => {
     const counts = (await (await route.fetch()).json()) as BankTransactionReviewCounts;
     await route.fulfill({json: {...counts, uncategorized} satisfies BankTransactionReviewCounts});
   });

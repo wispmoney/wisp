@@ -18,7 +18,7 @@ import {TextAction} from '@/components/shared/text-action';
 import {Button} from '@/components/ui/button';
 import {useConnectBank} from '@/features/accounts/api/use-connect-bank';
 import {useAddData} from '@/features/add-data/use-add-data';
-import {dismissWaitingNote} from '@/features/banking/use-waiting-note-dismissed';
+import {useDismissWaitingNote} from '@/features/banking/use-waiting-note-dismissed';
 import {WAITING_MEANWHILE, formatWaitingTransactions} from '@/features/banking/utils/formatters';
 import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallCardDismissed, useInstallWay} from '@/features/install/use-install';
@@ -119,21 +119,7 @@ function NeedRow({need}: {need: Need}) {
         />
       );
     case 'waiting':
-      return (
-        <Row
-          icon={Clock}
-          title={formatWaitingTransactions(need.count, need.until)}
-          detail={WAITING_MEANWHILE}
-          action={
-            <TextAction asChild>
-              <Link to='/transactions' search={{waiting: true}}>
-                Show
-              </Link>
-            </TextAction>
-          }
-          onClose={() => dismissWaitingNote(need.last)}
-        />
-      );
+      return <WaitingRow need={need} />;
     case 'reminder':
       return (
         <Row
@@ -150,6 +136,25 @@ function NeedRow({need}: {need: Need}) {
     case 'install':
       return <InstallRow />;
   }
+}
+
+function WaitingRow({need}: {need: Extract<Need, {kind: 'waiting'}>}) {
+  const dismiss = useDismissWaitingNote();
+  return (
+    <Row
+      icon={Clock}
+      title={formatWaitingTransactions(need.count, need.until)}
+      detail={WAITING_MEANWHILE}
+      action={
+        <TextAction asChild>
+          <Link to='/transactions' search={{waiting: true}}>
+            Show
+          </Link>
+        </TextAction>
+      }
+      onClose={() => dismiss(need.last)}
+    />
+  );
 }
 
 function Reconnect({connection}: {connection: BankConnection}) {

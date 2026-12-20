@@ -23,7 +23,13 @@ import {join} from 'node:path';
 import {createAccount} from '../../data/account.data';
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
 import {API_URL, expect, profileSettings, settingsDialog, test} from '../../fixtures';
-import {fulfillJson, mockApi, mockBankConnections} from '../../utils/api-mocks';
+import {
+  fulfillJson,
+  holdRequests,
+  mockApi,
+  mockBankConnections,
+  worstCaseReply,
+} from '../../utils/api-mocks';
 import {IMPORTED_FILES, importSummary} from '../../utils/file-import';
 import {
   animationsSettled,
@@ -261,7 +267,7 @@ for (const [
         ...HOME_REVIEW_COUNTS,
         ...waiting,
       });
-      await page.route('**/bank-transactions/breakdown?**', (route) => {
+      await worstCaseReply(page, '**/bank-transactions/breakdown?**', (route) => {
         const today = new URL(route.request().url()).searchParams.get('to')!;
         return fulfillJson(route, breakdown(years, today));
       });
@@ -659,11 +665,8 @@ test('a ready export keeps its line height while Download is pending on a phone'
       expiresAt: '2026-12-01T08:00:00.000Z',
     },
   });
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route('**/data-exports/*/file', async (route) => {
-    await held;
-    await route.fulfill({status: 500});
+  const release = await holdRequests(page, '**/data-exports/*/file', {
+    then: (route) => route.fulfill({status: 500}),
   });
   const settings = settingsDialog(page).root;
   await page.goto('/settings/data');

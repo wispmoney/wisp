@@ -6,18 +6,20 @@ Recipes and traps for the web tests. Rendering tests are Playwright specs in `te
 
 Playwright specs come in two kinds:
 
-- **Seeded specs** log in as seeded users through the `setup` project (`test/auth.setup.ts`) or create accounts through the real API (`freshAccount`). They need the E2E stack.
-- **Fully mocked specs** answer every API call with `page.route` and declare `test.use({storageState: {cookies: [], origins: []}})`. List them with `git grep -l "storageState: {cookies: \[\], origins: \[\]}" test`. They run without Docker:
+- **Stack specs** create their accounts and data through the real API (`freshAccount`, `bankData`). They need the E2E stack.
+- **Fully mocked specs** answer every API call through the mock helpers and declare `test.use({storageState: {cookies: [], origins: []}})`. List them with `git grep -l "storageState: {cookies: \[\], origins: \[\]}" test`. They run without Docker:
 
 ```bash
-npm run test:e2e:specs -- <spec> --project=chromium --no-deps
+npm run test:e2e:specs -- <spec> --project=chromium
 ```
 
 `test:e2e:specs` runs against the stack already up; it neither resets nor seeds it.
 
-A seeded spec needs the `setup` project and the seeded API: with `--no-deps` it fails at once with ENOENT on `playwright/.auth/*.json`.
+A mocked spec is a UI integration test, not full-stack coverage: report it separately from stack runs, and prove backend behaviour in the stack suite or in `apps/api`.
 
-A mocked spec is a UI integration test, not full-stack coverage: report it separately from seeded runs, and prove backend behaviour in the seeded suite or in `apps/api`.
+## Parallel workers
+
+Each test signs up its own account, so tests run in parallel (`workers` in `playwright.config.ts`). They still share Mailpit, which `EmailUtils` reads by recipient and never empties, and the API's per-address throttle. A test must not change stack-wide state (operator settings, the sign-up limit); mock it instead.
 
 ## Choosing what to run locally
 
@@ -49,13 +51,12 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 - Neither runner typechecks: a fixture field the client type lacks (`satisfies <Type>`) fails only `tsc -b`. Add the type field first.
 - `test/` is compiled with `tsconfig.app.json` (`lib: ES2020`). Test code must fit that `lib`, not just the installed Node.
 - Prove RED in a separate worktree checked out at origin/main, with only the new or changed spec copied in; a spec that passes there is not testing the change. Order assertions so the one specific to the change fails first.
-- A RED run of a seeded spec leaves state behind (extra sessions, changed data). Reset the stack before the GREEN run.
 
 ## Route mocks
 
 - Mock only the API request, never the document navigation to the same path. `routeBankConnectionsApi` in `test/utils/api-mocks.ts` shows the pattern. A JSON body replacing the SPA is a harness error.
 - The query client retries non-final errors (`src/query-client.ts`), so a mocked 500 can keep a query retrying past the 10 s test timeout. Mock 429 for a generic error state (401 is also final but signs out), unless the hook sets `retry: false`. A 429 on a write, or on a read an action waits on, shows the shared rate-limit toast, though, so a test of a mutation's own failure toast mocks a 500 (mutations never retry).
-- Later `page.route` handlers run first. To hold a request on top of a stateful mock, register a second route for the same URL that awaits a release promise, then calls `route.fallback()`. Release in `finally` so a failed assertion does not leave the request hanging. For several held writes, queue the resolvers and poll the queue length before each release; a single `let release` races.
+- Later routes run first. To hold a request on top of a stateful mock, call `holdRequests` after the mock; release in `finally` so a failed assertion does not leave the request hanging. For several held writes, queue the resolvers and poll the queue length before each release; a single `let release` races.
 - `route.fetch()` goes straight to the network; other `page.route` handlers do not intercept it.
 - Chromium loads a `route.fulfill` image even when the real response would be blocked by `Cross-Origin-Resource-Policy`. For cross-origin image behaviour (bank logos load with `crossOrigin = 'anonymous'`), serve the image from a test-owned loopback HTTP server with the API's headers instead.
 

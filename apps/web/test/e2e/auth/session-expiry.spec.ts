@@ -14,7 +14,7 @@ import {
   test,
   verifyEmailForm,
 } from '../../fixtures';
-import {fulfillJson} from '../../utils/api-mocks';
+import {fulfillJson, stackSetting} from '../../utils/api-mocks';
 import {countAfterToasts} from '../../utils/toasts';
 
 function bankRefreshSettled(page: Page) {
@@ -69,12 +69,12 @@ test.describe('auth errors during a session', () => {
       headers: APP_ORIGIN_HEADERS,
     });
     expect(login.status()).toBe(200);
-    await page.route('**/bank-transactions?*', async (route) => {
+    await stackSetting(page, '**/bank-transactions?*', async (route) => {
       const refusal = await unverified.get(route.request().url());
       expect(refusal.status()).toBe(403);
       await fulfillJson(route, await refusal.json(), 403);
     });
-    await page.route(`${API_URL}/accounts/me`, async (route) => {
+    await stackSetting(page, `${API_URL}/accounts/me`, async (route) => {
       const current = (await (await route.fetch()).json()) as Account;
       await fulfillJson(route, {...current, isEmailVerified: false});
     });

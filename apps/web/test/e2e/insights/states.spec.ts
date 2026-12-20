@@ -2,7 +2,7 @@ import type {Account, ReportingCurrency, TestBankDataRequest} from '@wisp/contra
 
 import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
 import {addDataSheet, expect, test} from '../../fixtures';
-import {transformBankConnections} from '../../utils/api-mocks';
+import {holdRequests, stackSetting, transformBankConnections} from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
@@ -12,7 +12,7 @@ test('Insights asks for a statement file before there is any data, at 320px', as
   freshAccount: _account,
 }) => {
   await page.setViewportSize({width: 320, height: 700});
-  await page.route('**/accounts/me', async (route) => {
+  await stackSetting(page, '**/accounts/me', async (route) => {
     const response = await route.fetch();
     const account = (await response.json()) as Account;
     await route.fulfill({response, json: {...account, bankSyncEnabled: false}});
@@ -93,15 +93,14 @@ for (const {state, data, answer, says} of [
 }[])
   test(`while ${state}, Insights says so and shows no figure`, async ({page, bankData}) => {
     await bankData(data);
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route('**/reporting-currency', async (route) => {
-      await held;
-      const response = await route.fetch();
-      await route.fulfill({
-        response,
-        json: answer((await response.json()) as ReportingCurrency),
-      });
+    const release = await holdRequests(page, '**/reporting-currency', {
+      then: async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+          response,
+          json: answer((await response.json()) as ReportingCurrency),
+        });
+      },
     });
     await page.clock.setFixedTime(HOME_NOW);
     try {

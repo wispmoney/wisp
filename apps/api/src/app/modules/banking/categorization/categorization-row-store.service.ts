@@ -1,7 +1,6 @@
 import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import type {BankTransactionCategorizationSource} from '@wisp/contracts';
-import {In, IsNull, Repository} from 'typeorm';
+import {In, IsNull, Repository, UpdateResult} from 'typeorm';
 
 import {transactionBank} from '../bank-identity';
 import {BankTransaction} from '../bank-transaction.entity';
@@ -34,7 +33,7 @@ export type ClaimedTransaction = {
 	inputHash: string;
 };
 
-export type CompletionValues = Parameters<typeof modelCompletionValues>[0];
+type CompletionValues = Parameters<typeof modelCompletionValues>[0];
 
 const REFRESH_CONCURRENCY = 5;
 const MAX_ERROR_LENGTH = 500;
@@ -73,7 +72,7 @@ export class CategorizationRowStore {
 			.andWhere(condition.sql, condition.parameters)
 			.returning('id')
 			.execute();
-		const claimedIds = new Set(((result.raw ?? []) as {id: string}[]).map(({id}) => id));
+		const claimedIds = returnedIds(result);
 		const claimed = prepared.filter(({transaction}) => claimedIds.has(transaction.id));
 		for (const {transaction} of claimed) Object.assign(transaction, claimValues);
 		return claimed;
@@ -83,7 +82,7 @@ export class CategorizationRowStore {
 		if (batch.length === 0) return new Set();
 		const renewal = modelClaimRenewalValues();
 		const result = await this.heldUpdate(renewal, batch).returning('id').execute();
-		const heldIds = new Set(((result.raw ?? []) as {id: string}[]).map(({id}) => id));
+		const heldIds = returnedIds(result);
 		for (const {transaction} of batch) if (heldIds.has(transaction.id)) Object.assign(transaction, renewal);
 		return heldIds;
 	}
@@ -94,7 +93,7 @@ export class CategorizationRowStore {
 			.andWhere(aiCategorizationOffSql({forAccount: true}), {accountId})
 			.returning('id')
 			.execute();
-		return new Set(((result.raw ?? []) as {id: string}[]).map(({id}) => id));
+		return returnedIds(result);
 	}
 
 	async handBack(batch: readonly ClaimedTransaction[]): Promise<void> {
@@ -102,12 +101,8 @@ export class CategorizationRowStore {
 		await this.heldUpdate({categoryStatus: 'PENDING', categoryUpdatedAt: new Date()}, batch).execute();
 	}
 
-	async complete(
-		claimed: ClaimedTransaction,
-		values: CompletionValues,
-		source: BankTransactionCategorizationSource | null = 'AI',
-	): Promise<boolean> {
-		const completionValues = modelCompletionValues(values, source, claimed.inputHash);
+	async complete(claimed: ClaimedTransaction, values: CompletionValues): Promise<boolean> {
+		const completionValues = modelCompletionValues(values, 'AI', claimed.inputHash);
 		const applied = await this.updateHeld(claimed, completionValues);
 		if (applied) Object.assign(claimed.transaction, completionValues);
 		return applied;
@@ -178,6 +173,10 @@ export class CategorizationRowStore {
 		const result = await this.heldUpdate(values, [claimed]).execute();
 		return (result.affected ?? 0) > 0;
 	}
+}
+
+function returnedIds(result: UpdateResult): Set<string> {
+	return new Set(((result.raw ?? []) as {id: string}[]).map(({id}) => id));
 }
 
 function claimedInputs(batch: readonly ClaimedTransaction[]): {sql: string; parameters: Record<string, unknown>} {

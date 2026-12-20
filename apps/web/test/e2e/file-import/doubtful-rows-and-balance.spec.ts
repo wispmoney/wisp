@@ -11,7 +11,7 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
-import {fulfillJson, mockBankConnections} from '../../utils/api-mocks';
+import {errorReply, holdRequests, mockBankConnections, rateLimited} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
 import {
   CHECKING,
@@ -39,11 +39,16 @@ const SYNCED_LINE =
 const otherAccountStatement = (name: string, entries: Parameters<typeof camt053>[0]['entries']) =>
   statementFile(name, camt053({iban: OTHER_IBAN, bic: 'COBADEFF', entries}));
 
-async function watchResolves(page: Page) {
+function watchResolves(page: Page) {
   const resolves: ResolveBankImportDoubtfulRowRequest[] = [];
-  await page.route(`${API_URL}/bank-imports/*/doubtful-rows/*/resolve`, async (route) => {
-    resolves.push(route.request().postDataJSON() as ResolveBankImportDoubtfulRowRequest);
-    await route.fallback();
+  page.on('response', (response) => {
+    const url = new URL(response.url());
+    if (
+      response.ok() &&
+      url.origin === API_URL &&
+      /^\/bank-imports\/[^/]+\/doubtful-rows\/[^/]+\/resolve$/.test(url.pathname)
+    )
+      resolves.push(response.request().postDataJSON() as ResolveBankImportDoubtfulRowRequest);
   });
   return resolves;
 }
@@ -114,7 +119,7 @@ test.describe('possible duplicates and balances', () => {
         }),
       ),
     ]);
-    const resolves = await watchResolves(page);
+    const resolves = watchResolves(page);
     await storeTheme(page, 'light');
     await page.goto('/settings/data');
     await expectTheme(page, 'light');
@@ -162,15 +167,7 @@ test.describe('possible duplicates and balances', () => {
     );
     expect(new Set(rights).size).toBe(1);
 
-    let releaseList!: () => void;
-    const listHeld = new Promise<void>((resolve) => (releaseList = resolve));
-    let listReads = 0;
-    await page.route(`${API_URL}/bank-imports`, async (route) => {
-      if (route.request().method() !== 'GET') return route.fallback();
-      listReads++;
-      await listHeld;
-      await route.fallback();
-    });
+    const releaseList = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'GET'});
     try {
       await save.click();
       await expect(dialog.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
@@ -178,7 +175,7 @@ test.describe('possible duplicates and balances', () => {
       await expect(dialog.getByText('New transactions', {exact: true}).locator('..')).toContainText(
         '1',
       );
-      await expect.poll(() => listReads).toBeGreaterThan(0);
+      await expect.poll(() => releaseList.held.length).toBeGreaterThan(0);
     } finally {
       releaseList();
     }
@@ -223,12 +220,15 @@ test.describe('possible duplicates and balances', () => {
       await page.request.get(`${API_URL}/bank-imports/${later.id}/doubtful-rows`)
     ).json()) as BankImportDoubtfulRow[];
     const [grocerRow, refundRow] = questions;
-    const resolves = await watchResolves(page);
-    const refundFailures = [429, 500];
-    await page.route(`${API_URL}/bank-imports/*/doubtful-rows/${refundRow.id}/resolve`, (route) => {
-      const status = refundFailures.shift();
-      if (!status) return route.fallback();
-      return fulfillJson(route, {statusCode: status, message: 'Synthetic failure'}, status);
+    const resolves = watchResolves(page);
+    const refundResolve = `${API_URL}/bank-imports/*/doubtful-rows/${refundRow.id}/resolve`;
+    await errorReply(page, refundResolve, {
+      times: 1,
+      body: {statusCode: 500, message: 'Synthetic failure'},
+    });
+    await rateLimited(page, refundResolve, {
+      times: 1,
+      body: {statusCode: 429, message: 'Synthetic failure'},
     });
     await storeTheme(page, 'dark');
     await page.goto('/settings/data');
@@ -316,7 +316,7 @@ test.describe('possible duplicates and balances', () => {
     const questions = (await (
       await page.request.get(`${API_URL}/bank-imports/${later.id}/doubtful-rows`)
     ).json()) as BankImportDoubtfulRow[];
-    const resolves = await watchResolves(page);
+    const resolves = watchResolves(page);
     await page.goto('/settings/data');
     const {dialog, blocks} = await openReview(page, 120);
 
@@ -376,14 +376,16 @@ test.describe('possible duplicates and balances', () => {
     page,
     freshAccount: _account,
   }) => {
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
     const amounts: string[] = [];
-    await page.route(`${API_URL}/bank-connections/*/accounts/*/balance`, async (route) => {
-      amounts.push((route.request().postDataJSON() as {amount: string}).amount);
-      await held;
-      await route.fallback();
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (
+        url.origin === API_URL &&
+        /^\/bank-connections\/[^/]+\/accounts\/[^/]+\/balance$/.test(url.pathname)
+      )
+        amounts.push((request.postDataJSON() as {amount: string}).amount);
     });
+    const release = await holdRequests(page, `${API_URL}/bank-connections/*/accounts/*/balance`);
     await page.goto('/accounts');
     const files = statementImport(page);
     await files.open();
@@ -445,9 +447,10 @@ test.describe('possible duplicates and balances', () => {
     page,
     freshAccount: _account,
   }) => {
-    await page.route(`${API_URL}/bank-connections/*/accounts/*/balance`, (route) =>
-      fulfillJson(route, {statusCode: 409, message: 'Refused.', code: 'balance_from_bank'}, 409),
-    );
+    await errorReply(page, `${API_URL}/bank-connections/*/accounts/*/balance`, {
+      status: 409,
+      body: {statusCode: 409, message: 'Refused.', code: 'balance_from_bank'},
+    });
     await page.goto('/accounts');
     const files = statementImport(page);
     await files.open();
