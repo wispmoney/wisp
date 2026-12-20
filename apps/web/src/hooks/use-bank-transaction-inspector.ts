@@ -24,7 +24,7 @@ const listedIds = () =>
   [...document.querySelectorAll<HTMLElement>(ROWS)].map((row) => row.dataset.testid!);
 
 const rowButton = (testId: string) =>
-  document.querySelector<HTMLElement>(`main [data-testid="${testId}"] button`);
+  document.querySelector<HTMLElement>(`main [data-testid="${CSS.escape(testId)}"] button`);
 
 const viewOf = (search: Record<string, unknown>) =>
   hashKey([{...search, transactionId: undefined}]);

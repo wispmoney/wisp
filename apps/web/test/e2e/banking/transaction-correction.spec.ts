@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import type {BankTransaction} from '@wisp/contracts';
+import type {BankTransaction, BankTransactionCategoryImpact} from '@wisp/contracts';
 
 import {expect, test} from '../../fixtures';
 import {importStatement, importedTransactions} from '../../utils/statement';
@@ -62,8 +62,15 @@ for (const viewport of [
     for (const box of await similar.getByRole('checkbox').all())
       await expect(box).not.toBeChecked();
     await expect(details.getByRole('button', {name: 'Update 1 transaction'})).toBeVisible();
+    const effect = details.getByRole('region', {name: 'December 2026 · All visible accounts'});
+    await expect(effect).toContainText(
+      'Uncategorized€74.80 → becomes €62.40Groceries€0.00 → becomes €12.40',
+    );
 
     await similar.getByRole('checkbox', {name: /-€8\.10/}).click();
+    await expect(effect).toContainText(
+      'Uncategorized€74.80 → becomes €54.30Groceries€0.00 → becomes €20.50',
+    );
     expect(writes).toEqual([]);
     await details.getByRole('button', {name: 'Update 2 transactions'}).click();
 
@@ -82,7 +89,7 @@ for (const viewport of [
 
     await undo.click();
     await expect(details.getByRole('status')).toHaveText('Change undone');
-    await expect(details.getByTestId('transaction-category')).toContainText('Restored');
+    await expect(details.getByTestId('transaction-category')).toContainText('Undone');
     await expect(undo).toBeHidden();
     await expect(details.getByTestId('transaction-category')).not.toContainText('Groceries');
     expect(await categories(page, first, second, third)).toEqual(before);
@@ -191,7 +198,7 @@ test('a correction the server refuses keeps the draft, says nothing changed, and
 }) => {
   const {details, first, second} = await reviewWithSecondTicked(page);
   await page.route(correctionUrl(first.id), (route) =>
-    route.fulfill({status: 500, json: {message: 'Internal server error'}}),
+    route.fulfill({status: 422, json: {message: 'Unprocessable entity'}}),
   );
 
   await details.getByRole('button', {name: 'Update 2 transactions'}).click();
@@ -277,6 +284,38 @@ test('a saved correction shows as saved even when refreshing the list fails, the
 
 const impactUrl = (id: string) => `**/bank-transactions/${id}/category-impact?*`;
 
+test('a ticked similar transaction that is left out of totals moves no spending in the preview', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  const {first} = await importBakery(page);
+  await page.route(impactUrl(first.id), async (route) => {
+    const response = await route.fetch();
+    const impact = (await response.json()) as BankTransactionCategoryImpact;
+    await route.fulfill({
+      response,
+      json: {
+        ...impact,
+        transactions: impact.transactions.map((row) => ({
+          ...row,
+          leftOutOfTotals: Number(row.amount) === -8.1,
+        })),
+      },
+    });
+  });
+  await page.setViewportSize({width: 1280, height: 900});
+  await page.goto('/transactions');
+  const details = transactionDetails(page);
+  await transactionRow(page, first.id).click();
+  await chooseCategory(details, 'Groceries');
+  await details.getByRole('checkbox', {name: /-€8\.10/}).click();
+
+  await expect(details.getByRole('button', {name: 'Update 2 transactions'})).toBeVisible();
+  await expect(
+    details.getByRole('region', {name: 'December 2026 · All visible accounts'}),
+  ).toContainText('Uncategorized€74.80 → becomes €62.40Groceries€0.00 → becomes €12.40');
+});
+
 test('until the similar transactions load, the correction offers Try again and saves nothing', async ({
   page,
   freshAccount: _account,
@@ -323,6 +362,7 @@ test('a correction that sends similar transactions back to automatic categorizat
     category: 'GROCERIES',
     categoryStatus: 'COMPLETED',
     categorySource: 'HISTORY',
+    leftOutOfTotals: false,
   }));
   await page.route(impactUrl(first.id), (route) =>
     route.fulfill({json: {action: 'RECHECK', category: null, transactions: listed, total: 640}}),
@@ -364,6 +404,7 @@ test('merchant history lists every transaction at the merchant, loads more on sc
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, 3000);
   await expect(listed).toHaveCount(14);
+  await expect(details.getByText('All 14 transactions')).toBeVisible();
   const amounts = await listed.allTextContents();
   expect(new Set(amounts).size).toBe(14);
 

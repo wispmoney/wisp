@@ -61,7 +61,8 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
   const [refresh, setRefresh] = useState<RefreshState>('idle');
   const [undo, setUndo] = useState<UndoState>({kind: 'none'});
 
-  const show = (updated: BankTransaction) => {
+  const show = async (updated: BankTransaction) => {
+    await queryClient.cancelQueries({queryKey: bankQueryKeys.transaction(updated.id), exact: true});
     queryClient.setQueryData(bankQueryKeys.transaction(updated.id), updated);
     replaceListedTransaction(queryClient, updated, (filters) =>
       matchesBankTransactionFilters(updated, filters),
@@ -81,9 +82,9 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
     }
   };
 
-  const accept = (updated: BankTransactionCategoryUpdateResult, changed: number) => {
+  const accept = async (updated: BankTransactionCategoryUpdateResult, changed: number) => {
     const {undoId, ...transaction} = updated;
-    show(transaction);
+    await show(transaction);
     setUndo(undoId ? {kind: 'ready', undoId, changed} : {kind: 'none'});
     setPhase('idle');
     void refreshAfter();
@@ -116,7 +117,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
         1 + applyToTransactionIds.length,
       );
     } catch (error) {
-      if (error instanceof NetworkError || !(error instanceof HttpError))
+      if (error instanceof NetworkError || !(error instanceof HttpError) || error.status >= 500)
         return check({category, applyToTransactionIds});
       setPhase(wasToasted(error) ? 'idle' : 'failed');
       return false;
@@ -143,7 +144,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
     }
     try {
       const stored = await api.get<BankTransaction>(`/bank-transactions/${transactionId}`);
-      show(stored);
+      await show(stored);
     } catch {
       void refreshAfter(true);
       return;

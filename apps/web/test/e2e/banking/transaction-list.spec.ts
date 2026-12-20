@@ -279,6 +279,7 @@ async function mockLedger(
         category: other.category,
         categorySource: other.categorySource,
         categoryStatus: other.categoryStatus,
+        leftOutOfTotals: other.leftOutOfTotals,
       })),
     } satisfies BankTransactionCategoryImpact);
   });
@@ -294,6 +295,7 @@ async function mockLedger(
         category: other.category,
         categorySource: other.categorySource,
         categoryStatus: other.categoryStatus,
+        leftOutOfTotals: other.leftOutOfTotals,
         action: other.category === 'TRANSFER_OUT' ? 'RECHECK' : 'APPLY',
         appliedCategory: other.category === 'TRANSFER_OUT' ? null : 'HOUSING_AND_UTILITIES',
       })),

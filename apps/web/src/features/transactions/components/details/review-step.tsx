@@ -18,6 +18,7 @@ import {
   resolveBankTransactionDisplayTitle,
   toBankTransactionCategory,
 } from '@/features/banking/utils/formatters';
+import {useIsOnline} from '@/hooks/use-connection';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {shortDate, signedAmount} from '../../utils/lines';
@@ -64,7 +65,6 @@ export function ReviewStep({
           </span>
         </span>
       </div>
-      <PhaseNote phase={phase} />
       <EffectPreview
         transaction={transaction}
         category={category}
@@ -136,6 +136,14 @@ function PhaseNote({phase}: {phase: CorrectionPhase}) {
   );
 }
 
+function Offline() {
+  return (
+    <p role='status' className='text-detail text-ink-quiet'>
+      {"You're offline. Connect to the internet to save this change."}
+    </p>
+  );
+}
+
 export function UpdateButton({
   count,
   phase,
@@ -147,22 +155,27 @@ export function UpdateButton({
   onUpdate: () => void;
   onCheck: () => void;
 }) {
+  const online = useIsOnline();
   const label = `Update ${count} ${count === 1 ? 'transaction' : 'transactions'}`;
-  if (phase === 'unreachable')
-    return (
-      <Button className='w-full' onClick={onCheck}>
-        Check again
-      </Button>
-    );
   return (
-    <Button
-      className='w-full'
-      busy={phase === 'saving' || phase === 'checking'}
-      busyLabel={phase === 'checking' ? 'Checking…' : 'Saving…'}
-      onClick={onUpdate}
-    >
-      {phase === 'failed' ? 'Try again' : label}
-    </Button>
+    <div className='flex w-full flex-col gap-2'>
+      {phase === 'unreachable' ? (
+        <Button className='w-full' disabled={!online} onClick={onCheck}>
+          Check again
+        </Button>
+      ) : (
+        <Button
+          className='w-full'
+          disabled={!online && phase === 'idle'}
+          busy={phase === 'saving' || phase === 'checking'}
+          busyLabel={phase === 'checking' ? 'Checking…' : 'Saving…'}
+          onClick={onUpdate}
+        >
+          {phase === 'failed' ? 'Try again' : label}
+        </Button>
+      )}
+      {!online && phase === 'idle' ? <Offline /> : <PhaseNote phase={phase} />}
+    </div>
   );
 }
 
@@ -197,26 +210,38 @@ function EffectPreview({
   spending: Spending;
   others: BankTransactionCategoryImpact['transactions'];
 }) {
-  const {breakdown, isPending, isError, month, from, end} = spending;
-  const own = move(Number(transaction.amountInBaseCurrency), transaction.category, category);
-  if (!counted(transaction) || own.from === own.to) return null;
+  const {breakdown, isPending, isError, refetch, month, from, end} = spending;
+  const own = counted(transaction)
+    ? [move(Number(transaction.amountInBaseCurrency), transaction.category, category)]
+    : [];
+  if (own.every((row) => row.from === row.to) && others.length === 0) return null;
   if (isPending) return <RowBones count={2} />;
   if (isError || !breakdown?.baseCurrency)
     return (
-      <p className='border-t border-rule pt-4 text-detail text-ink-quiet'>
+      <p className='flex flex-wrap items-center gap-x-3 border-t border-rule pt-4 text-detail text-ink-quiet'>
         {"Couldn't load this month's spending, so its effect isn't shown."}
+        <Button variant='text' className='mx-0' onClick={() => void refetch()}>
+          Try again
+        </Button>
       </p>
     );
   const currency = breakdown.baseCurrency;
   const moves = [
-    own,
+    ...own,
     ...others
       .filter((row) => {
         const date = row.transactionDate ?? row.bookingDate;
-        return row.currency === currency && date !== null && date >= from && date <= end;
+        return (
+          !row.leftOutOfTotals &&
+          row.currency === currency &&
+          date !== null &&
+          date >= from &&
+          date <= end
+        );
       })
       .map((row) => move(Number(row.amount), row.category, category)),
   ].filter((row) => row.from !== row.to);
+  if (moves.length === 0) return null;
 
   const period = breakdown.periods.find((candidate) => candidate.start === from);
   const before = new Map(period?.parts.map((part) => [part.key, Number(part.amount)]));

@@ -109,6 +109,7 @@ describe('Bulk category', () => {
 					category: 'TRAVEL',
 					categoryStatus: 'COMPLETED',
 					categorySource: 'HISTORY',
+					leftOutOfTotals: false,
 					action: 'APPLY',
 					appliedCategory: 'EATING_OUT',
 				},

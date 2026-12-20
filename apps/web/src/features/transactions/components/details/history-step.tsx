@@ -14,7 +14,7 @@ import {useGetMerchantTransactions} from '@/features/merchants/api/use-get-merch
 import {formatCurrency} from '@/utils/format-currency';
 
 import {shortDate, signedAmount} from '../../utils/lines';
-import {CategoryMark} from '../transaction-row';
+import {Leading} from '../transaction-row';
 import {IdentityMark} from './details-step';
 
 const PAGE_SIZE = 10;
@@ -64,7 +64,7 @@ export function HistoryStep({
           <li key={row.id}>
             <Row
               selected={row.id === transaction.id}
-              leading={<CategoryMark transaction={row} size='row' />}
+              leading={<Leading transaction={row} size='row' />}
               title={shortDate(row.date, true)}
               detail={[formatBankTransactionCategory(row.category), row.bankName].join(' · ')}
               value={signedAmount(Number(row.amount), row.currency)}

@@ -181,7 +181,7 @@ export function DetailsStep({
                 {categoryValue(transaction)}
               </>
             }
-            onClick={() => onStep('category')}
+            onClick={correction.undo.kind === 'undoing' ? undefined : () => onStep('category')}
           />
         )}
         <Field
@@ -221,7 +221,7 @@ export function DetailsStep({
         <ChevronRight
           aria-hidden
           className={cn(
-            'size-4 icon-stroke text-ink-quiet transition-transform motion-reduce:transition-none',
+            'size-4 icon-stroke text-ink-quiet transition-transform duration-change ease-settle motion-reduce:transition-none',
             bankDetails && 'rotate-90',
           )}
         />

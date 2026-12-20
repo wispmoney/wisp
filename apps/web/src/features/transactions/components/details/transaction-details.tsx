@@ -77,10 +77,12 @@ function DetailsSession({
   const [step, setStep] = useState<Step>('details');
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [wasOpen, setWasOpen] = useState(open);
+  const [visit, setVisit] = useState(0);
   const correction = useCategoryCorrection(transactionId);
+  const saving = correction.phase === 'saving' || correction.phase === 'checking';
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) {
+    if (open && !saving) {
       setStep('details');
       setDraft(EMPTY_DRAFT);
       correction.reset();
@@ -89,7 +91,6 @@ function DetailsSession({
   const {transaction, isError, error, refetch} = useGetBankTransaction(transactionId);
   const impact = useCategoryImpact(transactionId, step === 'review' ? draft.category : null);
   const spending = useMonthSpending(transaction, step === 'review');
-  const saving = correction.phase === 'saving' || correction.phase === 'checking';
   const change = (next: DraftChange) =>
     setDraft((current) => ({...current, ...(typeof next === 'function' ? next(current) : next)}));
   const back = (to: Step) => {
@@ -98,14 +99,15 @@ function DetailsSession({
   };
   const goTo = (next: Step) => {
     if (next === 'details') setDraft(EMPTY_DRAFT);
+    setVisit((current) => current + 1);
     setStep(next);
   };
-  const stepRef = useRef(step);
+  const visitRef = useRef(visit);
   useEffect(() => {
-    stepRef.current = step;
-  }, [step]);
-  const finish = (from: Step) => {
-    if (stepRef.current === from) goTo('details');
+    visitRef.current = visit;
+  }, [visit]);
+  const finish = (from: number) => {
+    if (visitRef.current === from) goTo('details');
   };
 
   const update = async (current: BankTransaction) => {
@@ -146,9 +148,9 @@ function DetailsSession({
         />
       );
     if (step === 'note')
-      return <SaveNote transaction={transaction} draft={draft} onSaved={() => finish('note')} />;
+      return <SaveNote transaction={transaction} draft={draft} onSaved={() => finish(visit)} />;
     if (step === 'tags')
-      return <SaveTags transaction={transaction} draft={draft} onSaved={() => finish('tags')} />;
+      return <SaveTags transaction={transaction} draft={draft} onSaved={() => finish(visit)} />;
     return undefined;
   })();
 

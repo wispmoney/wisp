@@ -289,6 +289,7 @@ export type BankTransactionCategoryImpactTransaction = Pick<
 	| 'category'
 	| 'categoryStatus'
 	| 'categorySource'
+	| 'leftOutOfTotals'
 >;
 
 export const MANUAL_CATEGORY_FOLLOW_UP_ACTIONS = ['APPLY', 'RECHECK'] as const;
