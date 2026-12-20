@@ -24,6 +24,7 @@ import {
 	storedMatchCandidate,
 	storedMatchRow,
 } from '../bank-transaction-matcher';
+import {isPendingStatus, sqlPending, sqlPendingStatus} from '../bank-transaction-row-rules';
 import {deriveBankTransactionTextColumns} from '../bank-transaction-text-columns';
 import {normalizeBankTransactionType} from '../bank-transaction-type';
 import {BankTransaction} from '../bank-transaction.entity';
@@ -121,7 +122,7 @@ export type SweepImportedRowsResult = {
 	recomputeIds: string[];
 };
 
-const PENDING_ROW_SQL = `UPPER(BTRIM("transactionStatus")) = 'PDNG'`;
+const PENDING_ROW_SQL = sqlPending();
 const PENDING_ROW_START_SQL = 'LEAST("transactionDate", "bookingDate", "valueDate")';
 
 const OWNED_BANK_ACCOUNT_SQL = ownedBankAccountSql(':ownerId');
@@ -659,7 +660,7 @@ export class BankTransactionPersistenceService {
 						bankAccountId: bankAccount.id,
 						importId: IsNull(),
 						...(takenOverIds.length ? {id: Not(In([...takenOverIds]))} : {}),
-						transactionStatus: Raw((column) => `UPPER(BTRIM(COALESCE(${column}, ''))) <> 'PDNG'`),
+						transactionStatus: Raw((column) => `NOT ${sqlPendingStatus(column)}`),
 						bookingDate: Raw(
 							(column) =>
 								`COALESCE(${column}, "valueDate") BETWEEN (:from)::date - ${MATCH_WINDOW_DAYS} AND (:to)::date + ${MATCH_WINDOW_DAYS}`,
@@ -766,7 +767,7 @@ export class BankTransactionPersistenceService {
 							ownerId,
 						}),
 						importId: IsNull(),
-						transactionStatus: Raw((column) => `UPPER(BTRIM(COALESCE(${column}, ''))) <> 'PDNG'`),
+						transactionStatus: Raw((column) => `NOT ${sqlPendingStatus(column)}`),
 						bookingDate: Raw(
 							(column) =>
 								`COALESCE(${column}, "valueDate") BETWEEN (:from)::date - ${MATCH_WINDOW_DAYS} AND (:to)::date + ${MATCH_WINDOW_DAYS}`,
@@ -1149,7 +1150,3 @@ export class BankTransactionPersistenceService {
 }
 
 type ImportQuestion = {imported: BankTransaction; candidateKeys: string[]; candidateIds: string[]};
-
-function isPendingStatus(status: string | null | undefined): boolean {
-	return status?.trim().toUpperCase() === 'PDNG';
-}

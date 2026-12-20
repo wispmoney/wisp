@@ -32,7 +32,7 @@ import {
 } from '../api/dtos/bank-transaction-query.dto';
 import {BankConnection} from '../bank-connection.entity';
 import {toBankTransactionDirection} from '../bank-transaction-direction';
-import {getBankTransactionCashFlowTreatment} from '../bank-transaction-financial-event';
+import {getBankTransactionCashFlowTreatment} from '../bank-transaction-row-rules';
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
 import {BankTransaction} from '../bank-transaction.entity';
 import {ManualCategoryService} from '../categorization/manual-category.service';
@@ -493,11 +493,7 @@ export class BankTransactionService {
 			financialEventType: transaction.financialEventType,
 			financialEventSource: transaction.financialEventSource,
 			financialEventRuleVersion: transaction.financialEventRuleVersion,
-			cashFlowTreatment: getBankTransactionCashFlowTreatment(
-				transaction.financialEventType,
-				direction,
-				transaction.ownTransferEvidence,
-			),
+			cashFlowTreatment: getBankTransactionCashFlowTreatment(transaction, direction),
 			categoryConfidence: transaction.categoryConfidence,
 			categorySuggestions: transaction.categorySuggestions ?? [],
 			merchantCategoryCode: transaction.merchantCategoryCode,

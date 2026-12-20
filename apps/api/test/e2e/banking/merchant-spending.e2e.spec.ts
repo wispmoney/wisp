@@ -178,7 +178,7 @@ describe('Merchant spending', () => {
 		await removeData();
 	});
 
-	it('lists every merchant group of the owner, most spent first, and searches names and variants', async () => {
+	it('lists every merchant group of the owner’s shown accounts, most spent first, and searches names and variants', async () => {
 		const {body} = await ownerAgent.get('/merchants').expect(200);
 		expect(body).toEqual({
 			baseCurrency: 'EUR',
@@ -238,6 +238,32 @@ describe('Merchant spending', () => {
 			expect.objectContaining({id: FITNESS, name: 'Example Fitness by Design B.V.', count: 3}),
 			expect.objectContaining({id: SHOP, name: 'Example Shop B.V.', count: 3}),
 		]);
+
+		const withHidden = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const hidden = await fixtures.createBankAccount(withHidden.connection, {isHidden: true});
+		const bakery = {merchantKey: 'EXPENSE:example bakery', description: 'Example Bakery'};
+		await fixtures.createTransactions(withHidden.bankAccount, [bookedRow('2026-10-02', '-3.00', bakery)]);
+		await fixtures.createTransactions(hidden, [
+			bookedRow('2026-10-03', '-8.00', {...bakery, counterpartyName: 'EXAMPLE BAKERY'}),
+			bookedRow('2026-10-04', '-20.00', {merchantKey: 'EXPENSE:example florist', description: 'Example Florist'}),
+		]);
+		const shownOnly = await withHidden.agent.get('/merchants').expect(200);
+		expect(shownOnly.body).toEqual({
+			baseCurrency: 'EUR',
+			total: 1,
+			merchants: [
+				{
+					id: `k_${md5('example bakery')}`,
+					name: 'Example Bakery',
+					kind: 'MERCHANT',
+					logoUrl: null,
+					spent: '3.00',
+					received: '0.00',
+					count: 1,
+					lastDate: '2026-10-02',
+				},
+			],
+		});
 	});
 
 	it('totals each merchant group over a date range, leaving out groups without rows in it', async () => {

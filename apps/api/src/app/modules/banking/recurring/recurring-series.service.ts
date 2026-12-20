@@ -32,6 +32,7 @@ import {
 	BANKING_RECURRING_SERIES_NOT_FOUND,
 	RECURRING_EXPECTED_RANGE,
 } from '../api/constants/banking-messages.constants';
+import {sqlHiddenAccount, sqlPending} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays, safeErrorName} from '../banking.utils';
 import type {MerchantKind} from '../categorization/bank-transaction-categorization.types';
@@ -67,11 +68,11 @@ import {RecurringSnapshot} from './recurring-snapshot.entity';
 
 const REFUND = 'REFUND' satisfies BankTransactionCategory;
 // apps/api/docs/banking-invariants.md, "Concurrency patterns used here": any change to detection output or `toPayload` raises this version.
-export const RECURRING_DETECTION_RULES_VERSION = '18';
+export const RECURRING_DETECTION_RULES_VERSION = '19';
 const UPCOMING_COUNT = 3;
 const CHANGE_NOTES_FOLDED_AFTER = 32;
 const HISTORY_VERSION_SQL = `md5(concat_ws('|',
-	(SELECT string_agg(bank_account."id"::text || CASE WHEN bank_account."isHidden" THEN ':hidden' ELSE '' END, ',' ORDER BY bank_account."id") FROM "bank_accounts" bank_account
+	(SELECT string_agg(bank_account."id"::text || CASE WHEN ${sqlHiddenAccount('bank_account')} THEN ':hidden' ELSE '' END, ',' ORDER BY bank_account."id") FROM "bank_accounts" bank_account
 		JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
 		WHERE connection."accountId" = account."id"),
 	(SELECT COALESCE(SUM(change."weight"), 0) FROM "bank_history_changes" change WHERE change."accountId" = account."id")))`;
@@ -241,7 +242,7 @@ export class RecurringSeriesService {
 	): Promise<RecurringExpectedPayments> {
 		const {detected, hidesBySeries, through} = await this.readCounted(owner, asOf, counted);
 		const series = detected
-			.filter((entry) => !isHidden(entry, hidesBySeries))
+			.filter((entry) => !isHiddenSeries(entry, hidesBySeries))
 			.map((entry) => atDate(entry, through))
 			.filter(({status}) => status === 'ACTIVE');
 		const logos = await this.latestPaymentLogos(owner.id, series);
@@ -372,7 +373,7 @@ export class RecurringSeriesService {
 		const bills = detected.filter(({direction}) => direction === 'EXPENSE');
 		const dated = bills.map((entry) => atDate(entry, asOf));
 		const shown = dated
-			.filter((entry) => !isHidden(entry, hidesBySeries))
+			.filter((entry) => !isHiddenSeries(entry, hidesBySeries))
 			.sort((a, b) => compareDescending(a.monthlyEquivalent, b.monthlyEquivalent) || a.key.localeCompare(b.key));
 		return {
 			transactionIds: bills.flatMap(({transactionIds}) => transactionIds),
@@ -517,7 +518,7 @@ export class RecurringSeriesService {
 	): Promise<BankTransactionRecurring | null> {
 		const {detected, hidesBySeries} = await this.readState(accountId);
 		const series = detected.find((entry) => entry.transactionIds.includes(transactionId));
-		if (!series || isHidden(series, hidesBySeries)) return null;
+		if (!series || isHiddenSeries(series, hidesBySeries)) return null;
 		const {key, cadence, status, nextExpectedDate} = atDate(series, asOf);
 		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
 			.select([
@@ -683,7 +684,7 @@ export class RecurringSeriesService {
 		return createOwnerScopedQuery(repository, accountId)
 			.andWhere('transaction.merchantKey IS NOT NULL')
 			.andWhere('transaction.bookingDate IS NOT NULL')
-			.andWhere("UPPER(transaction.transactionStatus) IS DISTINCT FROM 'PDNG'")
+			.andWhere(`NOT ${sqlPending('"transaction"')}`)
 			.andWhere("transaction.creditDebitIndicator IN ('DBIT', 'CRDT')")
 			.andWhere('transaction.category IS DISTINCT FROM :refund', {refund: REFUND})
 			.andWhere(SQL_COUNTED_IN_TOTALS)
@@ -734,7 +735,7 @@ function listFor(
 		.filter((entry) => entry.direction === direction)
 		.map((entry) => ({
 			entry: atDate(entry, through),
-			hidden: isHidden(entry, hidesBySeries),
+			hidden: isHiddenSeries(entry, hidesBySeries),
 			continuation: shownContinuation(entry, continuationBySeries.get(entry.key)),
 		}))
 		.sort(
@@ -824,7 +825,7 @@ function toSeriesMonth({paid, due}: SeriesMonth): RecurringSeriesThisMonth {
 	};
 }
 
-function isHidden(
+function isHiddenSeries(
 	entry: UndatedRecurringSeries,
 	hidesBySeries: ReadonlyMap<string, readonly RecurringSeriesHide[]>,
 ): boolean {

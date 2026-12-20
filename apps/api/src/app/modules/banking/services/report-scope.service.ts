@@ -9,6 +9,7 @@ import {
 	PERIOD_SPENDING_FUTURE_PERIOD,
 	REPORT_HIDDEN_ACCOUNT,
 } from '../api/constants/banking-messages.constants';
+import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {
 	CALENDAR_MONTHS,
 	type Calendar,
@@ -151,7 +152,7 @@ export class ReportScopeService {
 		const [{count}] = await manager.query<[{count: number}]>(
 			`SELECT COUNT(*)::int AS "count" FROM "bank_accounts" bank_account
 			JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-			WHERE connection."accountId" = $1 AND bank_account."id" = ANY($2::uuid[]) AND bank_account."isHidden"`,
+			WHERE connection."accountId" = $1 AND bank_account."id" = ANY($2::uuid[]) AND ${sqlHiddenAccount('bank_account')}`,
 			[owner.id, bankAccountIds],
 		);
 		return count;

@@ -98,6 +98,14 @@ describe('BankTransactionSummary', () => {
 			bookedRow('2026-10-19', '-1000.00', {category: 'GROCERIES'}),
 			bookedRow(null, '-20.00', {transactionStatus: 'PDNG'}),
 		]);
+		const ownerHiddenAccount = await fixtures.createBankAccount(await fixtures.createConnection(owner), {
+			isHidden: true,
+		});
+		await fixtures.createTransactions(ownerHiddenAccount, [
+			bookedRow('2026-10-03', '-500.00', {category: 'GROCERIES'}),
+			bookedRow('2026-10-08', '700.00', {category: 'INCOME'}),
+			bookedRow('2026-10-09', '-300.00', {category: null, ownTransferEvidence: 'IBAN'}),
+		]);
 		await fixtures.createTransactions(ownerGbpAccount, [
 			bookedRow('2026-10-02', '-10.00', {
 				currency: 'GBP',
@@ -116,7 +124,7 @@ describe('BankTransactionSummary', () => {
 		await removeConnections();
 	});
 
-	it('summarizes spending, income and pace for a month against the complete months before it', async () => {
+	it('summarizes spending, income and pace for a month against the complete months before it, leaving out hidden accounts and internal movements', async () => {
 		const response = await ownerAgent.get(SUMMARY).query(OCTOBER).expect(200);
 		const body = response.body;
 
@@ -197,7 +205,7 @@ describe('BankTransactionSummary', () => {
 		}
 	}
 
-	it('reconciles totals and categories with the filtered transaction list', async () => {
+	it('reconciles totals and categories with the filtered transaction list, counting none of its hidden accounts’ rows', async () => {
 		for (const filter of [
 			{},
 			{'filter[date][from]': '2026-10-01', 'filter[date][to]': '2026-10-18'},
@@ -219,6 +227,7 @@ describe('BankTransactionSummary', () => {
 			const {body: totals} = await ownerAgent.get('/bank-transactions/totals').query(filter).expect(200);
 			const rows: Array<{
 				amountInBaseCurrency: string | null;
+				bankAccountHidden: boolean;
 				cashFlowTreatment: string;
 				creditDebitIndicator: string | null;
 				category: string | null;
@@ -233,24 +242,22 @@ describe('BankTransactionSummary', () => {
 				total = page.total;
 				if (rows.length >= total) break;
 			}
+			const counted = rows.filter((row) => row.cashFlowTreatment !== 'INTERNAL' && !row.bankAccountHidden);
 			const sum = (flow: string) =>
-				rows
-					.filter(
-						(row) =>
-							row.cashFlowTreatment !== 'INTERNAL' &&
-							(flow === 'SPENDING'
-								? row.creditDebitIndicator === 'DBIT' ||
-									(row.creditDebitIndicator === 'CRDT' && row.category === 'REFUND')
-								: row.creditDebitIndicator === 'CRDT' && row.category !== 'REFUND'),
+				counted
+					.filter((row) =>
+						flow === 'SPENDING'
+							? row.creditDebitIndicator === 'DBIT' ||
+								(row.creditDebitIndicator === 'CRDT' && row.category === 'REFUND')
+							: row.creditDebitIndicator === 'CRDT' && row.category !== 'REFUND',
 					)
 					.reduce(
 						(sum, row) =>
 							sum + (row.amountInBaseCurrency === null ? 0n : parseCents(row.amountInBaseCurrency)),
 						0n,
 					);
-			const nonInternal = rows.filter((row) => row.cashFlowTreatment !== 'INTERNAL');
 			expect(totals.excluded).toEqual({
-				missingBaseAmount: nonInternal.filter((row) => row.amountInBaseCurrency === null).length,
+				missingBaseAmount: counted.filter((row) => row.amountInBaseCurrency === null).length,
 			});
 			const spending = -sum('SPENDING');
 			const income = sum('INCOME');

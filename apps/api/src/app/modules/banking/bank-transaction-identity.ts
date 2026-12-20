@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 
+import {isPendingStatus} from './bank-transaction-row-rules';
 import type {BankTransaction} from './bank-transaction.entity';
 
 export type BankTransactionIdentityInput = Pick<
@@ -261,7 +262,7 @@ function canBookPendingRow(existing: BankTransactionIdentityInput, incoming: Ban
 		normalizeIdentityDate(existing[field]) === normalizeIdentityDate(incoming[field]);
 	return (
 		incoming.transactionStatus === 'BOOK' &&
-		existing.transactionStatus === 'PDNG' &&
+		isPendingStatus(existing.transactionStatus) &&
 		normalizeReference(incoming.entryReference).length > 0 &&
 		normalizeIdentityDate(incoming.valueDate) !== '' &&
 		keepsDate('bookingDate', existing.bookingDateFilled) &&
@@ -280,7 +281,7 @@ function pairEditedRows(
 		return incomingRows.flatMap((incoming) => {
 			const incomingReference = normalizeReference(incoming.transaction.entryReference);
 			if (
-				(existing.transactionStatus === 'BOOK' && incoming.transaction.transactionStatus === 'PDNG') ||
+				(existing.transactionStatus === 'BOOK' && isPendingStatus(incoming.transaction.transactionStatus)) ||
 				(existingReference &&
 					incomingReference &&
 					existingReference !== incomingReference &&
