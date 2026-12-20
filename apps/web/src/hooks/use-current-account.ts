@@ -2,10 +2,9 @@ import {type QueryClient, useQuery} from '@tanstack/react-query';
 import type {Account} from '@wisp/contracts';
 
 import {HttpError, api} from '@/utils/api';
+import {loadedThisPage} from '@/utils/saved-data';
 
 export const CURRENT_ACCOUNT_KEY = ['currentAccount'];
-
-export const PAGE_LOADED_AT = Date.now();
 
 let savedSessionShown = false;
 export const markSavedSessionShown = () => {
@@ -51,8 +50,8 @@ export const useCurrentAccount = ({skipFetch = false} = {}) => {
   const isAuthenticated = !!data && error?.status !== 401;
   const isUnavailable = !data && !!error && error.status !== 401;
   const isEmailVerified = isAuthenticated && data?.isEmailVerified;
-  const isSavedSessionUnconfirmed = !!data && dataUpdatedAt < PAGE_LOADED_AT && !error;
-  const isConfirmed = !!data && dataUpdatedAt >= PAGE_LOADED_AT && !error;
+  const isSavedSessionUnconfirmed = !!data && !loadedThisPage(dataUpdatedAt) && !error;
+  const isConfirmed = !!data && loadedThisPage(dataUpdatedAt) && !error;
 
   return {
     currentAccount: data,
