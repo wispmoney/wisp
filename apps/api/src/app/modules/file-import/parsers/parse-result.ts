@@ -1,4 +1,4 @@
-import type {CreditDebitIndicator} from '@wisp/contracts';
+import type {BankImportErrorCode, CreditDebitIndicator} from '@wisp/contracts';
 
 export const PARSE_REFUSAL_CODES = [
 	'unsupported_format',
@@ -13,7 +13,7 @@ export const PARSE_REFUSAL_CODES = [
 	'layout_unknown',
 	'layout_not_mappable',
 	'several_accounts',
-] as const;
+] as const satisfies readonly BankImportErrorCode[];
 export type ParseRefusalCode = (typeof PARSE_REFUSAL_CODES)[number];
 
 export class ParseRefusal extends Error {

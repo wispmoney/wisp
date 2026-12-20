@@ -8,6 +8,7 @@ import type {
 	BankImportList,
 	BankImportNeverSentRow,
 	BankImportSummary,
+	BankTransactionsResponse,
 	Tag,
 } from '@wisp/contracts';
 import {BANK_REQUEST_MAX_PER_DAY, OTHER_BANK_ID} from '@wisp/contracts';
@@ -26,6 +27,7 @@ import {Account} from '@modules/account/account.entity';
 import {BankConnectionAlertService} from '@modules/banking/alerts/bank-connection-alert.service';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
+import {bicBankIdentity} from '@modules/banking/bank-identity';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
 import {
 	createBankTransactionStableIdentityGroupKey,
@@ -1517,7 +1519,7 @@ describe('Bank imports', () => {
 			statusCode: 409,
 			code: 'account_limit_reached',
 			message:
-				"Couldn't add more than 100 imported accounts, the most Wisp keeps. Remove accounts you no longer need first. Nothing was imported.",
+				"Couldn't add more than 100 imported accounts. That's the most Wisp keeps. Remove accounts you no longer need on Accounts, then import again. Nothing was imported.",
 			file: null,
 		});
 		expect(await held()).toBe(99);
@@ -1609,6 +1611,15 @@ describe('Bank imports', () => {
 			accounts: [{id: deAccount.id, created: false}],
 		});
 		expect(await fileConnection(owner)).toBeNull();
+		const unnamed = await drop(agent, [
+			localAccountStatement(null, [debit('1.00', '2026-09-01', 'Example Shop')]),
+		]).expect(201);
+		const [importedFr] = (unnamed.body as BankImportSummary).accounts;
+		await agent
+			.patch(`/bank-connections/${(await fileConnection(owner))!.id}/accounts/${importedFr.id}`)
+			.set('Origin', ORIGIN)
+			.send({bankName: 'Example Bank FR'})
+			.expect(200);
 
 		const refused = await drop(agent, [BANK_CODE_OTHER_ROWS_OFX]).expect(409);
 		expect(refused.body).toMatchObject({
@@ -1617,12 +1628,16 @@ describe('Bank imports', () => {
 				{
 					bank: 'Example Bank FR',
 					currency: 'EUR',
-					candidates: [frAccount, frSavings, beAccount, deAccount, namelessSavings].map(({id}) => ({
-						bankAccountId: id,
-					})),
+					candidates: [frAccount, importedFr, frSavings, beAccount, deAccount, namelessSavings].map(
+						({id}) => ({bankAccountId: id}),
+					),
 					newAccount: true,
 				},
 			],
+		});
+		expect(refused.body.accountQuestions[0].candidates[1]).toMatchObject({
+			bankName: 'Example Bank FR',
+			imported: true,
 		});
 		const apart = await drop(agent, [BANK_CODE_OTHER_ROWS_OFX])
 			.field('accountChoices', JSON.stringify({'Example Bank FR:EUR': 'new'}))
@@ -2204,6 +2219,20 @@ describe('Bank imports', () => {
 		expect(await accountReply(agent, eur.id)).toMatchObject({bankName: null});
 		const leg = await transactions.findOneByOrFail({bankAccountId: eur.id});
 		expect(leg).toMatchObject({financialEventType: null});
+		const listedBanks = async () => {
+			const page = (await agent.get('/bank-transactions').expect(200)).body as BankTransactionsResponse;
+			return page.transactions.map(({bankAccountId, bankName, currencyExchangeCounterpart}) => ({
+				bankAccountId,
+				bankName,
+				counterpartBank: currencyExchangeCounterpart?.bankName ?? null,
+			}));
+		};
+		expect(await listedBanks()).toEqual(
+			expect.arrayContaining([
+				{bankAccountId: eur.id, bankName: 'Unknown bank', counterpartBank: null},
+				{bankAccountId: gbp.id, bankName: 'Revolut', counterpartBank: null},
+			]),
+		);
 
 		const files = (await fileConnection(owner))!;
 		const setBank = (bankAccountId: string, bankName: unknown, connectionId = files.id) =>
@@ -2221,6 +2250,51 @@ describe('Bank imports', () => {
 		});
 		const later = await drop(agent, [revolutStatement([['2026-10-29', '-2.00', 'EUR']])]).expect(201);
 		expect(later.body).toMatchObject({rowsAdded: 1, accounts: [{id: eur.id, created: false}]});
+		expect(await listedBanks()).toEqual(
+			expect.arrayContaining([
+				{bankAccountId: eur.id, bankName: 'revolut', counterpartBank: 'Revolut'},
+				{bankAccountId: usd.id, bankName: 'Revolut', counterpartBank: 'revolut'},
+			]),
+		);
+
+		await setBank(gbp.id, 'Revolut Business').expect(200);
+		const afterRename = await drop(agent, [revolutStatement([['2026-10-30', '-4.00', 'GBP']])]).expect(201);
+		const [renamedAway] = (afterRename.body as BankImportSummary).accounts;
+		expect(renamedAway).toMatchObject({created: true});
+		expect(renamedAway.id).not.toBe(gbp.id);
+		expect(await listedBanks()).toEqual(
+			expect.arrayContaining([
+				{bankAccountId: gbp.id, bankName: 'Revolut Business', counterpartBank: null},
+				{bankAccountId: renamedAway.id, bankName: 'Revolut', counterpartBank: null},
+			]),
+		);
+
+		const [unrecorded, bicOnly] = await fixtures.createBankAccounts(files, [
+			{providerAccountId: 'file-bank:Revolut:SEK', identificationHash: 'file:unrecorded', currency: 'SEK'},
+			{
+				providerAccountId: 'file-bank:Revolut:CHF',
+				identificationHash: 'file:bic-only',
+				currency: 'CHF',
+				bankIdentity: bicBankIdentity('EXMPDEFF'),
+			},
+		]);
+		const intoUnrecorded = await drop(agent, [revolutStatement([['2026-10-20', '-5.00', 'SEK']])]).expect(201);
+		expect(intoUnrecorded.body).toMatchObject({rowsAdded: 1, accounts: [{id: unrecorded.id, created: false}]});
+		const chfStatement = revolutStatement([['2026-10-22', '-7.00', 'CHF']]);
+		const intoBicOnly = await drop(agent, [chfStatement]).expect(201);
+		expect(intoBicOnly.body).toMatchObject({rowsAdded: 1, accounts: [{id: bicOnly.id, created: false}]});
+		expect((await drop(agent, [chfStatement]).expect(201)).body).toMatchObject({
+			rowsAdded: 0,
+			rowsAlreadyPresent: 1,
+			accounts: [{id: bicOnly.id, created: false}],
+		});
+		expect(await accountReply(agent, bicOnly.id)).toMatchObject({bankName: 'Revolut'});
+		expect(await listedBanks()).toEqual(
+			expect.arrayContaining([
+				{bankAccountId: unrecorded.id, bankName: 'Revolut', counterpartBank: null},
+				{bankAccountId: bicOnly.id, bankName: 'Revolut', counterpartBank: null},
+			]),
+		);
 
 		await setBank(eur.id, '   ').expect(400);
 		await setBank(eur.id, 'x'.repeat(101)).expect(400);
@@ -2430,7 +2504,7 @@ describe('Bank imports', () => {
 							cashAccountType: null,
 							maskedIdentifier: null,
 							currency: 'EUR',
-							bankName: 'Imported files',
+							bankName: 'Unknown bank',
 							imported: true,
 						},
 					],
@@ -2619,7 +2693,7 @@ describe('Bank imports', () => {
 		const fileCandidate = (account: BankAccount) => ({
 			bankAccountId: account.id,
 			name: account.name,
-			bankName: 'Imported files',
+			bankName: 'Revolut',
 			imported: true,
 		});
 		const euroStatement = revolutStatement([['2026-03-02', '-5.00', 'EUR']]);
@@ -4514,6 +4588,8 @@ describe('Bank imports', () => {
 			files: () => [ARCHIVE, Buffer.from('Example notes\nmore notes\n')],
 			status: 415,
 			code: 'unsupported_format',
+			message:
+				"Wisp can't read this file. It isn't a statement format Wisp knows yet. Supported files lists the formats it reads. Nothing was imported.",
 			file: 2,
 		},
 		{
@@ -4521,6 +4597,8 @@ describe('Bank imports', () => {
 			files: () => [ARCHIVE, Buffer.from('Date,Amount\n2026-03-02,1.00\n')],
 			status: 422,
 			code: 'layout_unknown',
+			message:
+				"Wisp doesn't know this file's layout yet. Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.",
 			file: 2,
 		},
 		{
@@ -4528,24 +4606,26 @@ describe('Bank imports', () => {
 			files: () => [Buffer.concat([Buffer.from('d0cf11e0a1b11ae1', 'hex'), Buffer.alloc(504)])],
 			status: 415,
 			code: 'legacy_xls_not_supported',
-			file: 1,
 			message:
-				"Wisp can't read old Office files such as .xls and .doc. Download the statement again as CAMT.053, MT940, CSV or an Excel .xlsx file.",
+				"Old Excel files aren't supported. Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead. Nothing was imported.",
+			file: 1,
 		},
 		{
 			name: 'a PDF statement',
 			files: () => [ARCHIVE, Buffer.from('%PDF-1.7\nDate,Amount\n2026-03-02,1.00\n%%EOF\n')],
 			status: 415,
 			code: 'pdf_not_supported',
-			file: 2,
 			message:
-				"Wisp can't read PDF files yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file.",
+				"PDF statements can't be read yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file instead. Nothing was imported.",
+			file: 2,
 		},
 		{
 			name: "a file with a bank's CSV header whose dates are written another way",
 			files: () => [ARCHIVE, Buffer.from(ING_CSV.toString('utf8').replace('"20260305"', '"05-03-2026"'))],
 			status: 422,
 			code: 'layout_not_recognized',
+			message:
+				"This file doesn't look the way your bank's exports usually do. Try exporting it again, or use CAMT.053 or MT940 if your bank offers them. Nothing was imported.",
 			file: 2,
 			layout: 'ing-nl',
 		},
@@ -4561,6 +4641,8 @@ describe('Bank imports', () => {
 			],
 			status: 422,
 			code: 'parse_failed',
+			message:
+				"This file couldn't be read. Something in it doesn't add up. Download it again from your bank and retry. Nothing was imported.",
 			file: 1,
 		},
 		{
@@ -4577,6 +4659,7 @@ describe('Bank imports', () => {
 			],
 			status: 413,
 			code: 'archive_too_large',
+			message: 'This file is too large. Export shorter periods and import them together. Nothing was imported.',
 			file: 1,
 		},
 		{
@@ -4584,6 +4667,8 @@ describe('Bank imports', () => {
 			files: () => [ARCHIVE, Buffer.alloc(10 * 1024 * 1024 + 1, 0x20)],
 			status: 413,
 			code: 'file_too_large',
+			message:
+				'This file is too large. A file can be at most 10 MB. Export shorter periods and import them together. Nothing was imported.',
 			beforeReading: true,
 			file: 2,
 		},
@@ -4592,6 +4677,8 @@ describe('Bank imports', () => {
 			files: () => Array.from({length: 3}, () => Buffer.alloc(9 * 1024 * 1024, 0x20)),
 			status: 413,
 			code: 'drop_too_large',
+			message:
+				'These files are too large together. One import can be at most 25 MB. Import them in smaller batches. Nothing was imported.',
 			beforeReading: true,
 			file: null,
 		},
@@ -4600,6 +4687,8 @@ describe('Bank imports', () => {
 			files: () => Array.from({length: 21}, () => ARCHIVE),
 			status: 422,
 			code: 'too_many_files',
+			message:
+				'Too many files at once. One import can hold 20 files. Import them in smaller batches. Nothing was imported.',
 			beforeReading: true,
 			file: null,
 		},
@@ -4608,7 +4697,7 @@ describe('Bank imports', () => {
 
 		const response = await drop(agent, files(), {bankId: 'ing-nl'}).expect(status);
 
-		expect(response.body).toMatchObject({code, file, ...(message ? {message} : {})});
+		expect(response.body).toMatchObject({code, file, message});
 		expect(response.body.layout).toBe(layout);
 		expect(await fileConnection(owner)).toBeNull();
 		expect(await imports.countBy({accountId: owner.id})).toBe(0);

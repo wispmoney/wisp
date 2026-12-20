@@ -19,6 +19,10 @@ const LOCK_RENEW_SCRIPT =
 const LOCK_RELEASE_SCRIPT =
 	"if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
 
+function lockKey(connectionId: string): string {
+	return `${LOCK_PREFIX}${connectionId}`;
+}
+
 export type BankingConnectionLock = {
 	signal: AbortSignal;
 	assertHealthy: () => void;
@@ -26,7 +30,7 @@ export type BankingConnectionLock = {
 	release: () => Promise<void>;
 };
 
-export type BankingConnectionLockOptions = {
+type BankingConnectionLockOptions = {
 	waitForMs?: number;
 };
 
@@ -37,7 +41,7 @@ export class BankingConnectionLockService {
 	constructor(@Inject(REDIS) private readonly redis: Redis) {}
 
 	async isHeld(connectionId: string): Promise<boolean> {
-		return (await this.redis.exists(`${LOCK_PREFIX}${connectionId}`)) === 1;
+		return (await this.redis.exists(lockKey(connectionId))) === 1;
 	}
 
 	async acquire(connectionId: string, options: BankingConnectionLockOptions = {}): Promise<BankingConnectionLock> {
@@ -54,14 +58,14 @@ export class BankingConnectionLockService {
 
 		return {
 			...lockLease,
-			release: async () => this.releaseLock(connectionId, lockToken),
+			release: () => this.releaseLock(connectionId, lockToken),
 		};
 	}
 
 	private async tryAcquireLock(connectionId: string, token: string): Promise<boolean> {
 		let result: string | null;
 		try {
-			result = await this.redis.set(`${LOCK_PREFIX}${connectionId}`, token, 'EX', LOCK_TTL_SECONDS, 'NX');
+			result = await this.redis.set(lockKey(connectionId), token, 'EX', LOCK_TTL_SECONDS, 'NX');
 		} catch {
 			throw new ServiceUnavailableException(BANKING_SERVICE_UNAVAILABLE);
 		}
@@ -111,7 +115,7 @@ export class BankingConnectionLockService {
 		let timeout: ReturnType<typeof setTimeout> | undefined;
 		try {
 			const result = await Promise.race([
-				this.redis.eval(LOCK_RENEW_SCRIPT, 1, `${LOCK_PREFIX}${connectionId}`, token, LOCK_TTL_SECONDS),
+				this.redis.eval(LOCK_RENEW_SCRIPT, 1, lockKey(connectionId), token, LOCK_TTL_SECONDS),
 				new Promise<never>((_, reject) => {
 					timeout = setTimeout(
 						() => reject(new Error('Bank connection mutation lock renewal timed out.')),
@@ -128,6 +132,6 @@ export class BankingConnectionLockService {
 	}
 
 	private async releaseLock(connectionId: string, token: string): Promise<void> {
-		await this.redis.eval(LOCK_RELEASE_SCRIPT, 1, `${LOCK_PREFIX}${connectionId}`, token);
+		await this.redis.eval(LOCK_RELEASE_SCRIPT, 1, lockKey(connectionId), token);
 	}
 }
