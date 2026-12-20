@@ -119,6 +119,7 @@ export type HomeHistoryOptions = {
   sourceLabels?: Record<string, string>;
   firstMonth?: string;
   covered?: (month: string) => PeriodCoverage | undefined;
+  dataThrough?: string;
 };
 
 const pad = (value: number) => String(value).padStart(2, '0');
@@ -181,13 +182,13 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     baseCurrency: 'EUR',
     interval: 'month',
     periods: allMonths.flatMap((month, index) =>
-      options.covered?.(month) === 'none'
+      options.dataThrough && month > options.dataThrough.slice(0, 7)
         ? []
         : [
             {
               start: `${month}-01`,
-              end: monthEnd(month),
-              complete: month !== RUNNING,
+              end: options.dataThrough?.startsWith(month) ? options.dataThrough : monthEnd(month),
+              complete: month !== RUNNING && !options.dataThrough?.startsWith(month),
               total: money(balances[index]),
               unknownBalances: 0,
               accounts: [
