@@ -3,10 +3,11 @@ import {Injectable, Logger, NotFoundException, OnModuleInit} from '@nestjs/commo
 import {IMPORT_REMINDERS_UNANSWERED_LIMIT, type ImportReminder, STATEMENT_OUT_OF_DATE_DAYS} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import {randomBytes} from 'node:crypto';
-import {DataSource, EntityManager} from 'typeorm';
+import {DataSource, EntityManager, In, Not} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {EmailService} from '@core/email/email.service';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
 import {
@@ -17,6 +18,7 @@ import {
 import {dateInTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
+import {BankAccount} from '@modules/banking/bank-account.entity';
 import {sqlHiddenAccount} from '@modules/banking/bank-transaction-row-rules';
 import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
@@ -59,11 +61,12 @@ const quietUntil = (lastImportedAt: Date | null) => (lastImportedAt?.getTime() ?
 
 export async function answerImportReminders(manager: EntityManager, bankAccountIds: readonly string[]): Promise<void> {
 	if (bankAccountIds.length === 0) return;
-	await manager.query(
-		`UPDATE "bank_accounts" SET "importRemindersUnanswered" = 0
-		WHERE "id" = ANY($1) AND "importRemindersUnanswered" <> 0`,
-		[bankAccountIds],
-	);
+	await manager
+		.getRepository(BankAccount)
+		.update(
+			{id: In([...bankAccountIds]), importRemindersUnanswered: Not(0)},
+			{...KEEP_UPDATED_AT, importRemindersUnanswered: 0},
+		);
 }
 
 function accountName(row: DueRow): string {
@@ -140,60 +143,82 @@ export class ImportReminderService implements OnModuleInit {
 	async update(accountId: Account['id'], bankAccountId: string, day: number | null): Promise<ImportReminder> {
 		const [row] = await this.read(accountId, bankAccountId);
 		if (!row) throw new NotFoundException(IMPORT_REMINDER_NOT_FOUND);
-		const [[saved]] = await this.dataSource.query<
-			[Array<Pick<ReminderRow, 'day' | 'unanswered' | 'sentAt'>>, number]
-		>(
-			`UPDATE "bank_accounts" SET "importReminderDay" = $2::smallint,
-				"importRemindersUnanswered" =
-					CASE WHEN "importReminderDay" IS NULL OR $2::smallint IS NULL THEN 0 ELSE "importRemindersUnanswered" END,
-				"importReminderToken" = COALESCE("importReminderToken", $3)
-			WHERE "id" = $1 AND ${ownedBankAccountSql('$4', '"id"')}
-			RETURNING "importReminderDay" AS "day", "importRemindersUnanswered" AS "unanswered",
-				"importReminderSentAt" AS "sentAt"`,
-			[bankAccountId, day, randomBytes(32).toString('base64url'), accountId],
-		);
+		const updated = await this.dataSource
+			.createQueryBuilder()
+			.update(BankAccount)
+			.set({
+				...KEEP_UPDATED_AT,
+				importReminderDay: () => ':day::smallint',
+				importRemindersUnanswered: () =>
+					'CASE WHEN "importReminderDay" IS NULL OR :day::smallint IS NULL THEN 0 ELSE "importRemindersUnanswered" END',
+				importReminderToken: () => 'COALESCE("importReminderToken", :token)',
+			})
+			.where('"id" = :bankAccountId', {bankAccountId})
+			.andWhere(ownedBankAccountSql(':accountId', '"id"'), {accountId})
+			.setParameters({day, token: randomBytes(32).toString('base64url')})
+			.returning(
+				'"importReminderDay" AS "day", "importRemindersUnanswered" AS "unanswered", "importReminderSentAt" AS "sentAt"',
+			)
+			.execute();
+		const [saved] = updated.raw as Array<Pick<ReminderRow, 'day' | 'unanswered' | 'sentAt'>>;
 		return this.toReminder({...row, ...(saved ?? {day})});
 	}
 
 	async unsubscribe(token: string): Promise<void> {
-		const [, updated] = await this.dataSource.query<[unknown, number]>(
-			`UPDATE "bank_accounts" SET "importReminderDay" = NULL WHERE "importReminderToken" = $1`,
-			[token],
-		);
-		if (updated === 0) throw new NotFoundException(IMPORT_REMINDER_NOT_FOUND);
+		const {affected} = await this.dataSource
+			.getRepository(BankAccount)
+			.update({importReminderToken: token}, {...KEEP_UPDATED_AT, importReminderDay: null});
+		if (affected === 0) throw new NotFoundException(IMPORT_REMINDER_NOT_FOUND);
 	}
 
 	async sendDue(): Promise<number> {
 		const now = this.clock.now();
-		const due = await this.dataSource.query<DueRow[]>(
-			`SELECT a."id", a."alias", a."details", a."name", a."maskedIdentifier", a."iban",
+		const due = await this.dataSource
+			.createQueryBuilder()
+			.select(
+				`a."id", a."alias", a."details", a."name", a."maskedIdentifier", a."iban",
 				${lastImportedAtSql('o."id"')},
 				a."importReminderDay" AS "day",
 				a."importReminderSentAt" AS "sentAt", a."importReminderToken" AS "token",
-				o."id" AS "accountId", o."email", o."timeZone"
-			FROM "bank_accounts" a
-			JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
-			JOIN "accounts" o ON o."id" = c."accountId"
-			WHERE c."provider" = $1 AND a."importReminderDay" IS NOT NULL AND NOT ${sqlHiddenAccount('a')}
-				AND a."importRemindersUnanswered" < $2 AND o."isEmailVerified"
-				AND EXTRACT(DAY FROM $3::timestamptz AT TIME ZONE o."timeZone") = a."importReminderDay"
-				AND EXTRACT(HOUR FROM $3::timestamptz AT TIME ZONE o."timeZone") >= $4
-				AND (a."importReminderSentAt" IS NULL
-					OR (a."importReminderSentAt" AT TIME ZONE o."timeZone")::date <> ($3::timestamptz AT TIME ZONE o."timeZone")::date)`,
-			[BANK_CONNECTION_PROVIDERS.FILE, IMPORT_REMINDERS_UNANSWERED_LIMIT, now, SEND_FROM_HOUR],
-		);
+				o."id" AS "accountId", o."email", o."timeZone"`,
+			)
+			.from('bank_accounts', 'a')
+			.innerJoin('bank_connections', 'c', 'c."id" = a."bankConnectionId"')
+			.innerJoin('accounts', 'o', ownedBankAccountSql('o."id"', 'a."id"'))
+			.where('c."provider" = :provider', {provider: BANK_CONNECTION_PROVIDERS.FILE})
+			.andWhere(`a."importReminderDay" IS NOT NULL AND NOT ${sqlHiddenAccount('a')}`)
+			.andWhere('a."importRemindersUnanswered" < :limit AND o."isEmailVerified"', {
+				limit: IMPORT_REMINDERS_UNANSWERED_LIMIT,
+			})
+			.andWhere('EXTRACT(DAY FROM :now::timestamptz AT TIME ZONE o."timeZone") = a."importReminderDay"', {now})
+			.andWhere('EXTRACT(HOUR FROM :now::timestamptz AT TIME ZONE o."timeZone") >= :fromHour', {
+				fromHour: SEND_FROM_HOUR,
+			})
+			.andWhere(
+				`(a."importReminderSentAt" IS NULL
+					OR (a."importReminderSentAt" AT TIME ZONE o."timeZone")::date <> (:now::timestamptz AT TIME ZONE o."timeZone")::date)`,
+			)
+			.getRawMany<DueRow>();
 		let sent = 0;
 		for (const row of due) {
 			const today = dateInTimeZone(now, row.timeZone);
 			if (now.getTime() < quietUntil(row.lastImportedAt)) continue;
-			const [, claimed] = await this.dataSource.query<[unknown, number]>(
-				`UPDATE "bank_accounts"
-				SET "importReminderSentAt" = $2, "importRemindersUnanswered" = "importRemindersUnanswered" + 1
-				WHERE "id" = $1 AND "importReminderDay" = $3 AND "importRemindersUnanswered" < $4
-					AND "importReminderSentAt" IS NOT DISTINCT FROM $5`,
-				[row.id, now, row.day, IMPORT_REMINDERS_UNANSWERED_LIMIT, row.sentAt],
-			);
-			if (claimed === 0) continue;
+			const {affected} = await this.dataSource
+				.createQueryBuilder()
+				.update(BankAccount)
+				.set({
+					...KEEP_UPDATED_AT,
+					importReminderSentAt: now,
+					importRemindersUnanswered: () => '"importRemindersUnanswered" + 1',
+				})
+				.where('"id" = :id AND "importReminderDay" = :day AND "importRemindersUnanswered" < :limit', {
+					id: row.id,
+					day: row.day,
+					limit: IMPORT_REMINDERS_UNANSWERED_LIMIT,
+				})
+				.andWhere('"importReminderSentAt" IS NOT DISTINCT FROM :sentAt', {sentAt: row.sentAt})
+				.execute();
+			if (affected === 0) continue;
 			try {
 				await this.emailService.send(
 					{to: row.email, subject: IMPORT_REMINDER_SUBJECT, text: this.reminderText(row)},
@@ -210,17 +235,23 @@ export class ImportReminderService implements OnModuleInit {
 	}
 
 	private read(accountId: Account['id'], bankAccountId?: string): Promise<ReminderRow[]> {
-		return this.dataSource.query<ReminderRow[]>(
-			`SELECT a."id", a."importReminderDay" AS "day", a."importRemindersUnanswered" AS "unanswered",
-				${lastImportedAtSql('$1')},
-				a."importReminderSentAt" AS "sentAt", o."timeZone"
-			FROM "bank_accounts" a
-			JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
-			JOIN "accounts" o ON o."id" = c."accountId"
-			WHERE c."accountId" = $1 AND c."provider" = $2 AND NOT ${sqlHiddenAccount('a')} AND ($3::uuid IS NULL OR a."id" = $3)
-			ORDER BY a."createdAt", a."id"`,
-			[accountId, BANK_CONNECTION_PROVIDERS.FILE, bankAccountId ?? null],
-		);
+		const query = this.dataSource
+			.createQueryBuilder()
+			.select(
+				`a."id", a."importReminderDay" AS "day", a."importRemindersUnanswered" AS "unanswered",
+				${lastImportedAtSql(':accountId')},
+				a."importReminderSentAt" AS "sentAt", o."timeZone"`,
+			)
+			.from('bank_accounts', 'a')
+			.innerJoin('bank_connections', 'c', 'c."id" = a."bankConnectionId"')
+			.innerJoin('accounts', 'o', 'o."id" = :accountId')
+			.where(ownedBankAccountSql(':accountId', 'a."id"'), {accountId})
+			.andWhere('c."provider" = :provider', {provider: BANK_CONNECTION_PROVIDERS.FILE})
+			.andWhere(`NOT ${sqlHiddenAccount('a')}`)
+			.orderBy('a."createdAt"')
+			.addOrderBy('a."id"');
+		if (bankAccountId) query.andWhere('a."id" = :bankAccountId', {bankAccountId});
+		return query.getRawMany<ReminderRow>();
 	}
 
 	private toReminder(row: ReminderRow): ImportReminder {
