@@ -75,7 +75,7 @@ const cardState = (page: Page) =>
     };
   });
 
-test('the desktop sidebar reaches every page under its own tab title beside the content card, collapses for good and opens Settings', async ({
+test('the desktop sidebar reaches every page under its own tab title beside the content card and collapses for good', async ({
   page,
   bankData,
 }) => {
@@ -199,14 +199,6 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   await nav.getByRole('link', {name: 'Insights'}).click();
   await expect(page).toHaveURL(/\/insights(?:\?|$)/);
 
-  await sidebar.getByRole('link', {name: 'Settings'}).click();
-  await expect(page).toHaveURL(/\/settings\/profile$/);
-  await expect(page).toHaveTitle('Settings · Wisp');
-  await expect(settingsDialog(page).root).toBeVisible();
-  await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
-  await settingsDialog(page).root.getByRole('button', {name: 'Close Settings'}).click();
-  await expect(page).toHaveURL(/\/insights(?:\?|$)/);
-
   const [logo, expandIcon] = [expand.locator('svg').first(), expand.locator('svg').nth(1)];
   await expect(expandIcon).toBeHidden();
   await expand.hover();
@@ -217,6 +209,29 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   await expect(homeLink).toBeVisible();
   await page.reload();
   await expect(sidebar.getByRole('button', {name: 'Collapse sidebar'})).toBeVisible();
+});
+
+test('the collapsed sidebar opens Settings over the page, and closing Settings returns to that page', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 560});
+  await page.addInitScript(() => localStorage.setItem('wisp-sidebar-collapsed', 'true'));
+  await addHistory(page, bankData);
+  await page.goto('/insights');
+  const sidebar = sidebarBox(page);
+  const nav = sidebar.getByRole('navigation', {name: 'Primary'});
+  await expect(sidebar.getByRole('button', {name: 'Expand sidebar'})).toBeVisible();
+  await expect(nav.locator('[aria-current="page"]')).toHaveAccessibleName(/^Insights/);
+
+  await sidebar.getByRole('link', {name: 'Settings'}).click();
+  await expect(page).toHaveURL(/\/settings\/profile$/);
+  await expect(page).toHaveTitle('Settings · Wisp');
+  await expect(settingsDialog(page).root).toBeVisible();
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
+  await settingsDialog(page).root.getByRole('button', {name: 'Close Settings'}).click();
+  await expect(page).toHaveURL(/\/insights(?:\?|$)/);
+  await expect(settingsDialog(page).root).toHaveCount(0);
 });
 
 test('collapsed, the sidebar names its items beside them, over everything in the card, the Transactions totals included', async ({

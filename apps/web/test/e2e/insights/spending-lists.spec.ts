@@ -2,7 +2,7 @@ import type {Page} from '@playwright/test';
 
 import {HOME_NOW, cashFlowBankData} from '../../data/home-bank-data.data';
 import {GYM, periodListsBankData} from '../../data/spending-bank-data.data';
-import {expect, test} from '../../fixtures';
+import {expect, test, transactionDetails} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
 import {
   byCategory,
@@ -52,9 +52,7 @@ test('a month lists its biggest one-off purchases and what changed in its bills,
     .getByRole('link', {name: /^Example Desk/})
     .click();
   await expect(page).toHaveURL(/\/transactions\?transactionId=/);
-  await expect(
-    page.getByRole('complementary').getByRole('heading', {name: 'Example Desk'}),
-  ).toBeVisible();
+  await expect(transactionDetails(page).heading('Example Desk')).toBeVisible();
   await page.goBack();
   await changes(page)
     .getByRole('link', {name: new RegExp(GYM)})

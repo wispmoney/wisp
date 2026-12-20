@@ -67,12 +67,8 @@ async function openHome(page: Page, width: number, theme: 'light' | 'dark') {
 async function expectHomeFits(page: Page, name: string, width: number, theme: string) {
   await expectTheme(page, theme as 'light' | 'dark');
   await expect(home(page).pace).toBeVisible();
-  await expectLoaded(page);
-  await page.evaluate(() => document.fonts.ready);
-  await capturePolish(page, `home-${name}-${theme}-${width}.png`, width >= 640);
-  await expectNoHorizontalOverflow(page);
-  expect
-    .soft(await homeSections(page))
+  await expect
+    .poll(() => homeSections(page))
     .toEqual([
       'This month',
       'Needs you',
@@ -80,6 +76,10 @@ async function expectHomeFits(page: Page, name: string, width: number, theme: st
       'Coming up',
       'Latest transactions',
     ]);
+  await expectLoaded(page);
+  await page.evaluate(() => document.fonts.ready);
+  await capturePolish(page, `home-${name}-${theme}-${width}.png`, width >= 640);
+  await expectNoHorizontalOverflow(page);
   expect.soft(await brokenOnHome(page)).toEqual({amounts: [], outside: []});
   const latest = home(page).section('Latest transactions').getByRole('link').nth(1);
   expect.soft((await boxOf(latest)).height).toBe(60);
