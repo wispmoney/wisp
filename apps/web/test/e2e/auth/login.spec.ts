@@ -1,13 +1,39 @@
+import type {BankTransactionCategoryImpact, BankTransactionReviewCounts} from '@wisp/contracts';
+
 import {
+  OWN_TRANSFER_ACCOUNT_EMAIL,
+  OWN_TRANSFER_ACCOUNT_PASSWORD,
   UNVERIFIED_ACCOUNT_EMAIL,
   UNVERIFIED_ACCOUNT_PASSWORD,
   VERIFIED_ACCOUNT_EMAIL,
   VERIFIED_ACCOUNT_PASSWORD,
 } from '../../constants/seed.constants';
-import {createVerifiedAccount, expect, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {LoginPage} from '../../pages/login.page';
-import {fulfillJson, mockApi} from '../../utils/api-mocks';
+import {fulfillJson, mockApi, mockJson} from '../../utils/api-mocks';
 import {recordAuthPageEntrances} from '../../utils/layout';
+import {pickTransactionCategory} from '../../utils/transaction-category';
+
+const TRANSACTION_ID = '00000000-0000-4000-8000-000000000011';
+const WAITING = {waiting: 2, waitingUntil: '2026-12-03', waitingLast: '2027-01-15'};
+const IMPACT: BankTransactionCategoryImpact = {
+  action: 'APPLY',
+  category: 'TRAVEL',
+  total: 1,
+  transactions: [
+    {
+      id: '00000000-0000-4000-8000-0000000000f1',
+      displayDescription: 'Coffee shop',
+      transactionDate: '2026-09-01',
+      bookingDate: null,
+      amount: '-3.50',
+      currency: 'EUR',
+      category: 'EATING_OUT',
+      categorySource: 'AI',
+      categoryStatus: 'COMPLETED',
+    },
+  ],
+};
 
 test.describe('Login', () => {
   test.describe('Opening Wisp signed out', () => {
@@ -104,32 +130,74 @@ test.describe('Login', () => {
       await homePage.expectUserLoggedIn();
     });
 
-    test('should isolate transaction cache when switching accounts', async ({
+    test('switching accounts keeps transactions, the waiting note and an unfinished correction with their person', async ({
       page,
-      request,
+      context,
       loginPage,
       homePage,
     }) => {
-      const otherAccount = await createVerifiedAccount(request);
-      const transactionUrl = '/transactions?transactionId=00000000-0000-4000-8000-000000000011';
+      test.setTimeout(30000);
+      const otherAccount = {
+        email: OWN_TRANSFER_ACCOUNT_EMAIL,
+        password: OWN_TRANSFER_ACCOUNT_PASSWORD,
+      };
+      const transactionUrl = `/transactions?transactionId=${TRANSACTION_ID}`;
+      await page.route('**/bank-transactions/review-counts', async (route) => {
+        const response = await route.fetch();
+        const counts = (await response.json()) as BankTransactionReviewCounts;
+        await route.fulfill({response, json: {...counts, ...WAITING}});
+      });
+      await mockJson(page, `**/bank-transactions/${TRANSACTION_ID}/category-impact?**`, IMPACT);
+      const inspector = page.getByTestId('bank-transaction-inspector');
+      const coffeeShop = inspector.getByRole('heading', {name: 'Coffee shop', exact: true});
+      const note = page.getByTestId('waiting-note');
+      const correction = page.getByTestId('category-impact-step');
 
       await loginPage.login(VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
       await homePage.expectToBeOnPage();
       await page.goto(transactionUrl);
-      const inspector = page.getByTestId('bank-transaction-inspector');
-      await expect(
-        inspector.getByRole('heading', {name: 'Coffee shop', exact: true}),
-      ).toBeVisible();
-      await inspector.getByRole('button', {name: 'Close transaction details'}).click();
-      await expect(inspector).toBeHidden();
+      await expect(coffeeShop).toBeVisible();
+      await note.getByRole('button', {name: 'Close'}).click();
+      await expect(note).toBeHidden();
+      await pickTransactionCategory(page, 'Travel');
+      await expect(correction).toBeVisible();
+
+      const signedIn = page.waitForResponse(
+        (response) => new URL(response.url()).pathname === '/accounts/me' && response.ok(),
+      );
+      expect(
+        (
+          await page.request.post(`${API_URL}/auth/login`, {
+            data: {email: otherAccount.email, password: otherAccount.password},
+            headers: APP_ORIGIN_HEADERS,
+          })
+        ).status(),
+      ).toBe(200);
+      await context.setOffline(true);
+      await context.setOffline(false);
+      await signedIn;
+      await expect(page.getByRole('heading', {name: 'Transaction not found'})).toBeVisible();
+      await expect(correction).toBeHidden();
+      await expect(note).toBeVisible();
+      await homePage.openProfile();
+      await expect(homePage.accountEmail).toHaveText(otherAccount.email);
+
+      await homePage.logOut();
+      await loginPage.expectToBeOnPage();
+      await loginPage.login(VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
+      await homePage.expectToBeOnPage();
+      await page.goto(transactionUrl);
+      await expect(coffeeShop).toBeVisible();
+      await expect(correction).toBeHidden();
+      await expect(note).toBeHidden();
 
       await homePage.logOut();
       await loginPage.expectToBeOnPage();
       await loginPage.login(otherAccount.email, otherAccount.password);
       await homePage.expectToBeOnPage();
-
       await page.goto(transactionUrl);
       await expect(page.getByRole('heading', {name: 'Transaction not found'})).toBeVisible();
+      await expect(note).toBeVisible();
     });
 
     test('should redirect to home page if a logged in user navigates to /login', async ({
