@@ -28,7 +28,7 @@
 		"db:seed": "ts-node -r tsconfig-paths/register ./scripts/seed.ts",
 		"db:schema": "ts-node -r tsconfig-paths/register ./scripts/schema.ts",
 		"contract:input": "ts-node -r tsconfig-paths/register ./scripts/contract-input.ts",
-		"contracts:build": "tsc -p ../../packages/contracts",
+		"contracts:build": "tsc -p ../../packages/contracts && node scripts/mark-contracts-commonjs.mjs",
 		"disposable-domains:refresh": "node scripts/refresh-disposable-email-domains.mjs",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"pretypecheck": "npm run contracts:build",

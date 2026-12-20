@@ -17,7 +17,7 @@ The API's request and response shapes, the zod schemas that check its requests, 
 ## How each consumer loads it
 
 - zod: a peer dependency. Node resolves it from this folder, so each app points that lookup at its own copy, below.
-- API: a `file:../../packages/contracts` dependency. `npm ci` links this package's `node_modules` to the API's (`apps/api/scripts/link-contracts-peers.mjs`). `npm --prefix apps/api run contracts:build` compiles `dist/` to CommonJS, so the API and this package load one zod; the API's build, start, lint, typecheck and E2E hooks run it first. Jest and ts-jest (`apps/api/tsconfig.jest.json`) map the import to `src/`, so unit tests need no build. Rebuild after editing it so a running API sees the change.
+- API: a `file:../../packages/contracts` dependency. `npm ci` links this package's `node_modules` to the API's (`apps/api/scripts/link-contracts-peers.mjs`). `npm --prefix apps/api run contracts:build` compiles `dist/` to CommonJS (`apps/api/scripts/mark-contracts-commonjs.mjs`) so the API loads one zod; `src/` stays ESM for the web; the API's build, start, lint, typecheck and E2E hooks run it first. Jest and ts-jest (`apps/api/tsconfig.jest.json`) map the import to `src/`, so unit tests need no build.
 - Web: an alias to `src/` in `apps/web/vite.config.ts` and `apps/web/tsconfig.app.json`; nothing to build. Both point `zod` at the web's copy, and `apps/web/playwright.config.ts` runs tests under that tsconfig.
 - Docker: both images build from the repository root, with this package two levels above the app, as in the checkout. The API image keeps the link; its smoke check loads zod through it.
 
