@@ -2,7 +2,9 @@ import {INestApplication} from '@nestjs/common';
 import {DiscoveryModule, DiscoveryService} from '@nestjs/core';
 import {NestExpressApplication} from '@nestjs/platform-express';
 import {Test} from '@nestjs/testing';
+import {getOptionsToken} from '@nestjs/throttler';
 import {Queue} from 'bullmq';
+import Redis from 'ioredis';
 import {Server} from 'node:net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
@@ -10,6 +12,8 @@ import webPush from 'web-push';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {mcpOriginMiddleware} from '@core/personal-access-token/mcp-origin.middleware';
+import {throttlerOptions} from '@core/rate-limit/rate-limit.module';
+import {REDIS} from '@core/redis/redis.constants';
 import {createValidationPipe} from '@core/validation/validation-pipe';
 
 import {ErrorTrackingReceiver, startErrorTrackingReceiver} from '../utils/error-tracking-receiver';
@@ -30,7 +34,7 @@ let fileImportMapperEnabled = false;
 let bankSyncDefault = true;
 let operatorAlertsEnabled = false;
 let emailSenderConfigured = false;
-let productionSignUpLimits = false;
+let requestLimits = false;
 let errorTrackingEnabled = false;
 let errorTrackingReceiver: ErrorTrackingReceiver | undefined;
 let aiAllowances: AiAllowancesE2e | undefined;
@@ -82,8 +86,21 @@ export function configureEmailSenderE2e(): void {
 	emailSenderConfigured = true;
 }
 
-export function limitSignUpsPerIpE2e(): void {
-	productionSignUpLimits = true;
+export async function withRequestLimitsE2e(run: () => Promise<void>): Promise<void> {
+	await endRequestWindowsE2e();
+	requestLimits = true;
+	try {
+		await run();
+	} finally {
+		requestLimits = false;
+	}
+}
+
+export async function endRequestWindowsE2e(...windows: string[]): Promise<void> {
+	const redis = app.get(REDIS);
+	const patterns = windows.length ? windows.map((window) => `{*:${window}}:*`) : ['{*}:hits', '{*}:blocked'];
+	const keys = (await Promise.all(patterns.map((pattern) => redis.keys(pattern)))).flat();
+	if (keys.length > 0) await redis.del(...keys);
 }
 
 export function enableWebPushE2e(): void {
@@ -119,14 +136,6 @@ beforeAll(async () => {
 	process.env.FILE_IMPORT_ENABLED = String(fileImportEnabled);
 	process.env.FILE_IMPORT_MAPPER_ENABLED = String(fileImportMapperEnabled);
 	process.env.BANK_SYNC_DEFAULT = String(bankSyncDefault);
-
-	if (productionSignUpLimits) {
-		delete process.env.SIGN_UP_LIMIT_PER_IP_HOUR;
-		delete process.env.SIGN_UP_LIMIT_PER_IP_DAY;
-	} else {
-		process.env.SIGN_UP_LIMIT_PER_IP_HOUR = '100000';
-		process.env.SIGN_UP_LIMIT_PER_IP_DAY = '100000';
-	}
 
 	const aiLimitEnv = {
 		AI_ALLOWANCE_FREE_MAX: aiAllowances?.free.max,
@@ -190,7 +199,16 @@ beforeAll(async () => {
 		import('../../scripts/seed-data/seed-accounts'),
 		import('../../src/app.module'),
 	]);
-	const moduleFixture = await Test.createTestingModule({imports: [AppModule, DiscoveryModule]}).compile();
+	const moduleFixture = await Test.createTestingModule({imports: [AppModule, DiscoveryModule]})
+		.overrideProvider(getOptionsToken())
+		.useFactory({
+			factory: (config: ConfigurationService, redis: Redis) => ({
+				...throttlerOptions(config, redis),
+				skipIf: () => !requestLimits,
+			}),
+			inject: [ConfigurationService, REDIS],
+		})
+		.compile();
 	app = moduleFixture.createNestApplication({forceCloseConnections: true, bodyParser: false});
 	(app as NestExpressApplication).useBodyParser('json');
 	(app as NestExpressApplication).set('query parser', 'extended');

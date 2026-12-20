@@ -48,7 +48,7 @@ WISP_E2E_MAIL_PORT=8026
 - The API runs with `NODE_ENV=test`, which drops and recreates the schema on boot. Seed only after the API is healthy: `docker:test:up` waits (`--wait`), then `db:seed:e2e` seeds inside the `api` container. A seed run before the API started is wiped, so logins report a wrong email or password.
 - The API accepts only the origin `WEB_BASE_URL` names in `docker-compose.e2e.yml`. Serve the app on exactly that origin for specs that reach the API: `127.0.0.1` or another port fails every sign-up.
 - Banking provider calls point at `https://api.example.invalid` and AI categorization is off. Specs that need provider responses mock them with `bankProvider` or `bankSync` (`test/utils/api-mocks.ts`).
-- Every browser test signs up from one address, so per-address sign-up limits sit far above any run. New accounts get bank sync, so the banking specs can connect banks. File import is on with the mapper off: a file in no known layout is refused, not sent to a model. Merchant logos show only what test data stores.
+- The API runs with `NODE_ENV=test`, which counts no request against a request limit, so every browser test can sign up from one address. New accounts get bank sync, so the banking specs can connect banks. File import is on with the mapper off: a file in no known layout is refused, not sent to a model. Merchant logos show only what test data stores.
 - Web specs never sign in as a seeded account (the `seeded-account` rule and the seed-import ban in `eslint.config.js`); the seed is for the API's own tests and Lighthouse (`apps/api/docs/e2e-and-seeding.md`, "Seeded data"). A run needs the seed only for its lifted daily sign-up limit, so a stack is reused across runs without reseeding.
 
 ## API image

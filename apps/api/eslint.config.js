@@ -91,7 +91,6 @@ const RAW_SQL_FILES = {
 const HTTP_EXCEPTION_FILES = {
 	'moves in WISP-508': [
 		'src/app/core/personal-access-token/personal-access-token.service.ts',
-		'src/app/core/rate-limit/sliding-window-limiter.ts',
 		'src/app/core/session/session.service.ts',
 		`${MODULES}/account/account.service.ts`,
 		`${MODULES}/account/two-factor.service.ts`,
@@ -140,6 +139,12 @@ const HTTP_EXCEPTION_FILES = {
 		`${FILE_IMPORT}/layout-correction.ts`,
 		`${MODULES}/import-reminders/import-reminder.service.ts`,
 		`${MODULES}/test-data/test-data.service.ts`,
+	],
+};
+const SILENT_LIMIT_FILES = {
+	'the "address already has an account" notice': [
+		`${MODULES}/auth/auth.module.ts`,
+		`${MODULES}/auth/services/email-verifier.service.ts`,
 	],
 };
 const OWNER_JOIN_EXCEPTIONS = {
@@ -293,6 +298,11 @@ module.exports = [
 			...Object.values(HTTP_EXCEPTION_FILES).flat(),
 		],
 		rules: {'wisp/http-exceptions': 'error'},
+	},
+	{
+		files: ['src/app/**/*.ts'],
+		ignores: ['**/*.spec.ts', ...Object.values(SILENT_LIMIT_FILES).flat()],
+		rules: {'wisp/request-limits': 'error'},
 	},
 	{
 		files: ['src/app/**/*.ts'],

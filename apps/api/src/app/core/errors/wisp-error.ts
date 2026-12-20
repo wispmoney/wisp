@@ -4,6 +4,8 @@ import {
 	INVALID_REQUEST_CODE,
 	INVALID_REQUEST_MESSAGE,
 	type InvalidField,
+	TOO_MANY_REQUESTS_CODE,
+	tooManyRequestsMessage,
 } from '@wisp/contracts';
 
 export class WispError extends Error {
@@ -20,6 +22,12 @@ export class WispError extends Error {
 	static family<Code extends string>(messages: Readonly<Record<Code, string>>) {
 		return (status: number, code: Code, details: object = {}) =>
 			new WispError(status, code, messages[code], details);
+	}
+
+	static tooManyRequests(retryAfterSeconds: number) {
+		return new WispError(429, TOO_MANY_REQUESTS_CODE, tooManyRequestsMessage(retryAfterSeconds), {
+			retryAfterSeconds,
+		});
 	}
 
 	body(): ErrorResponse<string> {

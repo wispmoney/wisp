@@ -24,6 +24,15 @@ export type InvalidRequestError = ErrorResponse<typeof INVALID_REQUEST_CODE> & {
 export const INVALID_REQUEST_MESSAGE =
 	"Wisp can't accept this request. Each entry in fields names a field and the rule it breaks.";
 
+/** Why a request answered 429: it went over a request limit. Every 429 carries `retryAfterSeconds`. */
+export const TOO_MANY_REQUESTS_CODE = 'too_many_requests';
+
+export type TooManyRequestsError = ErrorResponse<typeof TOO_MANY_REQUESTS_CODE> & {retryAfterSeconds: number};
+
+export function tooManyRequestsMessage(retryAfterSeconds: number): string {
+	return `Too many requests. ${formatRetryAfter(retryAfterSeconds)}`;
+}
+
 export function formatRetryAfter(seconds: number | null | undefined): string {
 	if (seconds === null || seconds === undefined) return 'Try again later.';
 
