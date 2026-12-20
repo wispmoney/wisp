@@ -160,14 +160,13 @@ const rawSql = restrictedSyntax('Raw SQL stays in the files that need a Postgres
 const OWNER_JOIN = `An account-owned query checks its owner through createOwnerScopedQuery, ownedBankAccountSql or ownedTransactionSql (apps/api/AGENTS.md, "Code rules").`;
 const CONNECTION_QUALIFIERS = ['\\w*[cC]onnection', 'bank_connections'];
 const CONNECTION_ALIAS = /"?bank_connections"?\s+(?:AS\s+)?"?([A-Za-z_]\w*)"?/gi;
-const PARAMETER = String.raw`(?:\$+\d+|:\.{0,3}\w+|ANY\s*\(\s*(?:\$+\d+|:\.{0,3}\w+))`;
 const UNALIASED_OWNER = /bank_connections"?\s+WHERE\b[^)]*"accountId"\s*=/;
 const INTERPOLATION = '$0';
 
 function ownerColumns(text) {
 	const aliases = [...text.matchAll(CONNECTION_ALIAS)].map(([, alias]) => alias);
 	const qualifier = `(?<!\\w)"?(${[...CONNECTION_QUALIFIERS, ...aliases].join('|')})"?\\."?accountId"?`;
-	const comparison = new RegExp(`${qualifier}\\s*(?:=\\s*${PARAMETER}|IN\\b)|${PARAMETER}\\s*=\\s*${qualifier}`, 'g');
+	const comparison = new RegExp(`${qualifier}\\s*(?:=|IN\\b)|=\\s*${qualifier}`, 'g');
 	return [...text.matchAll(comparison)].map((match) => match[1] ?? match[2]);
 }
 
@@ -178,8 +177,8 @@ function builderRootAlias(node) {
 	while (link?.type === 'MemberExpression' && link.object.type === 'CallExpression') {
 		const inner = link.object;
 		if (inner.callee.type === 'MemberExpression' && inner.callee.property.name === 'createQueryBuilder') {
-			const alias = inner.arguments.at(-1);
-			return alias?.type === 'Literal' && typeof alias.value === 'string' ? alias.value : null;
+			const alias = inner.arguments.find((argument) => argument.type === 'Literal');
+			return alias?.value ?? null;
 		}
 		link = inner.callee;
 	}
