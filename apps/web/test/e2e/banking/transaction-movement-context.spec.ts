@@ -254,8 +254,8 @@ test.describe('the Own transfer switch', () => {
     await setOverride(page, marked, 'MARKED');
     await setOverride(page, unmarked, 'UNMARKED');
     const details = transactionDetails(page);
-    const toggle = details.root.getByRole('switch', {name: 'Own transfer'});
-    const setting = toggle.locator('xpath=..');
+    const toggle = details.ownTransfer;
+    const setting = details.ownTransferSetting;
     for (const {id, ownTransfer, leaveOut} of [
       {id: marked, ownTransfer: true, leaveOut: 0},
       {id: unmarked, ownTransfer: false, leaveOut: 1},
@@ -267,7 +267,7 @@ test.describe('the Own transfer switch', () => {
       await expect(setting).toHaveText('Own transfer');
       await expect(details.leaveOut).toHaveCount(leaveOut);
     }
-    await expect(details.leaveOut.locator('xpath=..')).toHaveText('Leave out of totals');
+    await expect(details.leftOutSetting).toHaveText('Leave out of totals');
 
     const saves = recordSaves(page);
     await setting.click({position: {x: 8, y: 8}});
@@ -282,7 +282,7 @@ test.describe('the Own transfer switch', () => {
     await expect(toggle).not.toBeChecked();
     expect(saves).toEqual([{override: 'MARKED'}, {override: 'UNMARKED'}]);
     await expect(details.category).toBeVisible();
-    await expect(details.leaveOut.locator('xpath=..')).toHaveText('Leave out of totals');
+    await expect(details.leftOutSetting).toHaveText('Leave out of totals');
 
     const leftOut = await createOwnTransfer(
       bankData,
@@ -292,7 +292,7 @@ test.describe('the Own transfer switch', () => {
     await page.goto(`/transactions?transactionId=${leftOut.out}`);
     await expect(details.otherSide).toBeVisible();
     await expect(details.leaveOut).toBeChecked();
-    await expect(details.leaveOut.locator('xpath=..')).toHaveText('Leave out of totals');
+    await expect(details.leftOutSetting).toHaveText('Leave out of totals');
     await details.leaveOut.click();
     await expect(details.leaveOut).toHaveCount(0);
     expect(saves).toEqual([{override: 'MARKED'}, {override: 'UNMARKED'}, {leftOutOfTotals: false}]);

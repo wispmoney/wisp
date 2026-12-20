@@ -1,8 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
-import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
-import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
-import {addDataSheet, expect, test, transactionList} from '../../fixtures';
+import {addDataSheet, expect, sidebar, test, transactionList} from '../../fixtures';
+import {addHistory} from '../../utils/app-shell';
 import {
   animationsSettled,
   boxOf,
@@ -15,19 +14,6 @@ import {
 import {themeColour} from '../../utils/panel-chart';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
-
-async function addHistory(page: Page, bankData: BankData) {
-  await page.clock.setFixedTime(HOME_NOW);
-  await bankData(homeBankData());
-}
-
-const sidebarBox = (page: Page) => page.locator('[data-sidebar="sidebar"]');
-const phoneTabs = (page: Page) =>
-  page
-    .getByRole('navigation', {name: 'Primary'})
-    .filter({hasNot: page.getByRole('link', {name: 'Recurring'})});
-
-type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
 
@@ -77,7 +63,7 @@ const phoneFrame = async (page: Page) => {
   const [header, scroller, tabBar] = await Promise.all([
     boxOf(page.getByTestId('app-phone-header')),
     boxOf(pageScroller(page)),
-    boxOf(phoneTabs(page)),
+    boxOf(sidebar(page).phoneTabs),
   ]);
   return {
     top: header.y,
@@ -98,8 +84,8 @@ test.describe('on a touch phone', () => {
     await recordTabMotion(page);
     await page.goto('/');
 
-    const tabBar = phoneTabs(page);
-    await expect(sidebarBox(page)).toBeHidden();
+    const tabBar = sidebar(page).phoneTabs;
+    await expect(sidebar(page).panel).toBeHidden();
     const tabs = tabBar.getByRole('link');
     await expect(tabs).toHaveCount(4);
     for (const [index, name] of [
@@ -176,7 +162,7 @@ test.describe('on a touch phone', () => {
     const header = page.getByTestId('app-phone-header');
     const title = header.getByRole('heading', {name: 'Transactions', level: 1});
     const totals = transactionList(page).totals;
-    const tabBar = phoneTabs(page);
+    const tabBar = sidebar(page).phoneTabs;
     const scroller = pageScroller(page);
     const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
     await expect(transactionList(page).dayHeadings.first()).toBeVisible();
@@ -263,7 +249,7 @@ test.describe('on a touch screen that widens past the tab bar', () => {
     await addHistory(page, bankData);
     await recordTabMotion(page);
     await page.goto('/');
-    const tabBar = phoneTabs(page);
+    const tabBar = sidebar(page).phoneTabs;
     await tabBar.getByRole('link', {name: 'Insights'}).click();
     await expect(page).toHaveURL(/\/insights(?:\?|$)/);
     await expect.poll(async () => (await tabMotion(page)).length).toBeGreaterThan(0);
@@ -273,8 +259,8 @@ test.describe('on a touch screen that widens past the tab bar', () => {
     });
     await page.setViewportSize({width: 1024, height: 844});
     await expect(tabBar).toBeHidden();
-    await sidebarBox(page)
-      .getByRole('navigation', {name: 'Primary'})
+    await sidebar(page)
+      .panel.getByRole('navigation', {name: 'Primary'})
       .getByRole('link', {name: /^Accounts/})
       .click();
     await expect(page).toHaveURL(/\/accounts(?:\?|$)/);
@@ -300,7 +286,7 @@ test('with reduced motion, a phone tab marks the open page without moving', asyn
   await addHistory(page, bankData);
   await recordTabMotion(page);
   await page.goto('/');
-  const insights = phoneTabs(page).getByRole('link', {name: 'Insights'});
+  const insights = sidebar(page).phoneTabs.getByRole('link', {name: 'Insights'});
   await insights.click();
   await expect(insights).toHaveAttribute('aria-current', 'page');
   expect(await tabLook(insights, 'Insights')).toMatchObject({weight: '600', pill: {centred: true}});
@@ -313,13 +299,13 @@ const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const EDGE_TO_EDGE = /(?:^|,)\s*viewport-fit=cover\s*(?:,|$)/;
 
-async function openDarkPhoneHome(page: Page, bankData: BankData) {
+async function openDarkPhoneHome(page: Page, bankData: Parameters<typeof addHistory>[1]) {
   await page.setViewportSize({width: 390, height: 844});
   await storeTheme(page, 'dark');
   await addHistory(page, bankData);
   await page.goto('/');
   await expectTheme(page, 'dark');
-  await expect(phoneTabs(page)).toBeVisible();
+  await expect(sidebar(page).phoneTabs).toBeVisible();
 }
 
 test.describe('on an Android phone', () => {
@@ -361,7 +347,7 @@ test.describe('on an Android phone', () => {
     const inset = 34;
     await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {bottom: inset}});
 
-    const tabBar = phoneTabs(page);
+    const tabBar = sidebar(page).phoneTabs;
     const home = tabBar.getByRole('link', {name: 'Home'});
     await expect
       .poll(async () => {
@@ -408,19 +394,19 @@ test("a phone's status bar takes the colour of the page under it, signed in and 
   await page.setViewportSize({width: 390, height: 844});
   await addHistory(page, bankData);
   await page.goto('/');
-  await expect(phoneTabs(page)).toBeVisible();
+  await expect(sidebar(page).phoneTabs).toBeVisible();
   for (const colorScheme of ['light', 'dark'] as const) {
     // eslint-disable-next-line no-restricted-syntax -- the status bar follows the system scheme, which this test sets.
     await page.emulateMedia({colorScheme});
     await page.reload();
-    await expect(phoneTabs(page)).toBeVisible();
+    await expect(sidebar(page).phoneTabs).toBeVisible();
     const {status, shown} = await statusBar(page);
     expect(status, colorScheme).toBe(shown);
   }
   const signedIn = await statusBar(page);
   await page.context().clearCookies();
   await page.goto('/login');
-  await expect(phoneTabs(page)).toHaveCount(0);
+  await expect(sidebar(page).phoneTabs).toHaveCount(0);
   for (const colorScheme of ['light', 'dark'] as const) {
     // eslint-disable-next-line no-restricted-syntax -- the status bar follows the system scheme, which this test sets.
     await page.emulateMedia({colorScheme});

@@ -1,6 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
 
-import {TODAY} from '../../data/test-bank-data.data';
 import {
   BANK_NAME_LINE,
   CAFE,
@@ -8,8 +7,6 @@ import {
   STUDIO,
   UNCONVERTED,
   WORST_ALIAS,
-  WORST_DAYS,
-  worstCaseWithHistory,
 } from '../../data/transaction-worst-case.data';
 import {expect, test, transactionDetails, transactionRow} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
@@ -19,9 +16,7 @@ import {
   boxOf,
   brokenAmounts,
   expectNoHorizontalOverflow,
-  expectTheme,
   fieldTextStart,
-  storeTheme,
   wheelIntoView,
 } from '../../utils/layout';
 import {
@@ -31,7 +26,7 @@ import {
   panelChart,
   themeColour,
 } from '../../utils/panel-chart';
-import {seedWorstCase} from '../../utils/worst-case';
+import {openWorstDays} from '../../utils/worst-case';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -39,21 +34,6 @@ const MONTHS = /\/merchants\/[^/?]+\/periods\?/;
 const CLEAR = 'rgba(0, 0, 0, 0)';
 
 type Details = ReturnType<typeof transactionDetails>;
-
-async function openWorstDays(
-  page: Page,
-  bankData: Parameters<typeof seedWorstCase>[1],
-  width: number,
-  theme: 'light' | 'dark',
-) {
-  await storeTheme(page, theme);
-  await seedWorstCase(page, bankData, worstCaseWithHistory());
-  await page.clock.setFixedTime(TODAY);
-  await page.setViewportSize({width, height: 900});
-  await page.goto(WORST_DAYS);
-  await expectTheme(page, theme);
-  await expect(transactionRow(page, CAFE).root).toBeVisible();
-}
 
 const warningColour = (field: Locator) =>
   field.evaluate((element) => {
@@ -112,7 +92,7 @@ async function closeRow(page: Page, details: Details, figure: string, width: num
       .map((node) => node.textContent?.slice(0, 40));
   });
   expect(spill, `${figure} at ${width}px`).toEqual([]);
-  const leftOut = details.leaveOut.locator('xpath=..');
+  const leftOut = details.leftOutSetting;
   await expect(leftOut).toHaveText('Leave out of totals');
   const height = Math.round((await boxOf(leftOut)).height);
   await expectNoHorizontalOverflow(page);

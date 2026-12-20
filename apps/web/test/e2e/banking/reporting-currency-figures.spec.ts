@@ -16,13 +16,12 @@ import {
 import {API_URL, APP_ORIGIN_HEADERS, expect, home, test} from '../../fixtures';
 import {fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
+import {leftOverFigure, spentFigure} from '../../utils/insights';
 
 const QUESTION = 'Which currency should Wisp use for totals?';
 
 const stall = () => new Promise<void>(() => {});
 
-const spent = (page: Page) => page.getByRole('region', {name: /^Spent in /});
-const leftOver = (page: Page) => page.getByRole('region', {name: /^Left over in /});
 const currencyPicker = (setup: ReturnType<Page['getByRole']>) =>
   setup.getByRole('button', {name: /^(Choose a currency|[A-Z]{3} · )/});
 
@@ -96,7 +95,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     await page.goto('/insights?period=2026-10');
 
     const setup = page.getByRole('region', {name: QUESTION});
-    const month = spent(page);
+    const month = spentFigure(page);
     await expect(setup.getByText('Choose a currency before saving.')).toBeVisible();
     await expect(home(page).monthBand).toBeHidden();
     await expect(month).toBeHidden();
@@ -140,7 +139,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     }
     await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
     await expect(home(page).monthBand).toBeHidden();
-    await expect(spent(page)).toBeHidden();
+    await expect(spentFigure(page)).toBeHidden();
   });
 
   test('Home drops figures in the old currency as soon as another is chosen', async ({
@@ -263,7 +262,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     await expect(home(page).pace).toContainText('$');
 
     await page.goto('/insights?tab=cash&period=2026-10');
-    await expect(leftOver(page)).toContainText('$');
+    await expect(leftOverFigure(page)).toContainText('$');
     const went = page.getByRole('region', {name: /^Where your money went/});
     await expect(went).toBeVisible();
     expect(await went.innerText()).not.toContain('$');

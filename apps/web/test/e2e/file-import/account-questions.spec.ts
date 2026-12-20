@@ -12,6 +12,7 @@ import {
   mockFileImport,
   openImport,
   refused,
+  sentForm,
   statement,
 } from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
@@ -21,7 +22,6 @@ import {
   camt053,
   importStatements,
   rabobankCardExport,
-  sentForm,
   statementFile,
   watchImportPosts,
 } from '../../utils/statement-files';

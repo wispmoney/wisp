@@ -53,7 +53,7 @@ test('leaves a row out from its details and two from the bulk bar, marks them, d
 
   await cafe.open.click();
   const details = transactionDetails(page);
-  const setting = details.leaveOut.locator('xpath=..');
+  const setting = details.leftOutSetting;
   await expect(details.leaveOut).not.toBeChecked();
   await expect(setting).toHaveText('Leave out of totals');
   const heightBefore = (await boxOf(setting)).height;

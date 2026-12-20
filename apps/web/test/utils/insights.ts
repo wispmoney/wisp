@@ -16,7 +16,9 @@ export async function openInsights(
   await page.goto(address);
 }
 
-export const spentFigure = (page: Page) => page.getByRole('region', {name: /^Spent in /});
+export const spentFigure = (page: Page, period?: string) =>
+  page.getByRole('region', {name: period ? `Spent in ${period}` : /^Spent in /});
+export const leftOverFigure = (page: Page) => page.getByRole('region', {name: /^Left over in /});
 export const categoryFigures = (page: Page) =>
   page.getByRole('region', {name: 'Spending'}).getByRole('term').locator('..');
 export const byCategory = (page: Page) => page.getByRole('region', {name: 'By category'});

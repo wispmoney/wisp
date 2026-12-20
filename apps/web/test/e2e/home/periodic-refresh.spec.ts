@@ -3,7 +3,7 @@ import type {Page, Request} from '@playwright/test';
 import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
-import {shownPeriod} from '../../utils/insights';
+import {shownPeriod, spentFigure} from '../../utils/insights';
 import {countAfterToasts} from '../../utils/toasts';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -29,9 +29,6 @@ async function countReads(page: Page) {
 const readsAugust = (request: Request) =>
   request.url().includes('/bank-transactions/period-spending?') &&
   new URL(request.url()).searchParams.get('period')!.startsWith('2026-08');
-
-const spent = (page: Page, period: string) =>
-  page.getByRole('region', {name: `Spent in ${period}`});
 
 test('Home refreshes its figures and the review badge every 30 seconds while visible', async ({
   page,
@@ -78,7 +75,7 @@ test('a month is read once, ahead of being opened, and opens again from cache wi
   });
   const readsOf = (month: string) => reads.filter((read) => read === month).length;
   await page.goto('/insights?period=2026-09');
-  await expect(spent(page, 'September 2026')).toContainText('€2,005');
+  await expect(spentFigure(page, 'September 2026')).toContainText('€2,005');
   await expect.poll(() => reads).toEqual(['2026-09', '2026-09', '2026-09']);
 
   const previous = page.getByRole('button', {name: 'Previous month'});
@@ -86,12 +83,12 @@ test('a month is read once, ahead of being opened, and opens again from cache wi
   await expect.poll(() => readsOf('2026-08')).toBe(3);
   await previous.click();
   await expect(shownPeriod(page, 'August 2026')).toBeVisible();
-  await expect(spent(page, 'August 2026')).toContainText('€1,965');
+  await expect(spentFigure(page, 'August 2026')).toContainText('€1,965');
   await expect.poll(() => readsOf('2026-07')).toBe(3);
 
   await page.getByRole('button', {name: 'Next month'}).click();
   await expect(shownPeriod(page, 'September 2026')).toBeVisible();
-  await expect(spent(page, 'September 2026')).toContainText('€2,005');
+  await expect(spentFigure(page, 'September 2026')).toContainText('€2,005');
   expect([readsOf('2026-08'), readsOf('2026-09')]).toEqual([3, 3]);
 });
 
@@ -109,7 +106,7 @@ test('a month that can’t be read ahead says nothing and loads once it is opene
     when: (request) => limited && readsAugust(request),
   });
   await page.goto('/insights?period=2026-09');
-  await expect(spent(page, 'September 2026')).toContainText('€2,005');
+  await expect(spentFigure(page, 'September 2026')).toContainText('€2,005');
   const previous = page.getByRole('button', {name: 'Previous month'});
   await previous.hover();
   await expect.poll(() => refused).toBe(1);
@@ -118,7 +115,7 @@ test('a month that can’t be read ahead says nothing and loads once it is opene
   limited = false;
   await previous.click();
   await expect(shownPeriod(page, 'August 2026')).toBeVisible();
-  await expect(spent(page, 'August 2026')).toContainText('€1,965');
+  await expect(spentFigure(page, 'August 2026')).toContainText('€1,965');
 });
 
 test('a rate-limited read is reported once, in its place, with the wait, and not retried before the next refresh', async ({

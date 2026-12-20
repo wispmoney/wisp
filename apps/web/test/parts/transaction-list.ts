@@ -5,9 +5,11 @@ export function transactionList(page: Page) {
   const title = main.getByRole('heading', {level: 1, name: 'Transactions', exact: true});
   const day = (label: string) => main.getByRole('region', {name: label, exact: true});
   const totals = page.getByRole('group', {name: 'Totals', exact: true});
+  const header = title.locator('xpath=..');
   return {
     title,
-    header: title.locator('xpath=..'),
+    header,
+    phoneHeader: header.locator('xpath=ancestor::header[1]'),
     rows: main.getByRole('listitem').filter({has: page.getByRole('checkbox', {name: /^Select /})}),
     day,
     dayHeadings: main.getByRole('region').getByRole('heading', {level: 2}),

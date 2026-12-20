@@ -11,14 +11,9 @@ import {
   stackSetting,
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
+import {sentForm} from '../../utils/file-import';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
-import {
-  EXAMPLE_IBAN,
-  camt053,
-  importStatements,
-  sentForm,
-  statementFile,
-} from '../../utils/statement-files';
+import {EXAMPLE_IBAN, camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const RANGE = '4 May – 20 Jul 2026';

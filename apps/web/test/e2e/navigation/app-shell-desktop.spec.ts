@@ -1,24 +1,17 @@
 import type {Locator, Page} from '@playwright/test';
-import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
-import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
-import {addDataSheet, expect, settingsDialog, test, transactionList} from '../../fixtures';
+import {
+  addDataSheet,
+  expect,
+  settingsDialog,
+  sidebar as sidebarParts,
+  test,
+  transactionList,
+} from '../../fixtures';
+import {addHistory} from '../../utils/app-shell';
 import {boxOf, contentCard, effectiveOpacity, pageScroller} from '../../utils/layout';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
-
-async function addHistory(page: Page, bankData: BankData) {
-  await page.clock.setFixedTime(HOME_NOW);
-  await bankData(homeBankData());
-}
-
-const sidebarBox = (page: Page) => page.locator('[data-sidebar="sidebar"]');
-const phoneTabs = (page: Page) =>
-  page
-    .getByRole('navigation', {name: 'Primary'})
-    .filter({hasNot: page.getByRole('link', {name: 'Recurring'})});
-
-type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
 async function expectHeading(page: Page, name: string) {
@@ -83,9 +76,9 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   await addHistory(page, bankData);
   await page.goto('/');
 
-  const sidebar = sidebarBox(page);
+  const sidebar = sidebarParts(page).panel;
   const nav = sidebar.getByRole('navigation', {name: 'Primary'});
-  await expect(phoneTabs(page)).toBeHidden();
+  await expect(sidebarParts(page).phoneTabs).toBeHidden();
   const homeLink = sidebar.getByRole('link', {name: 'Wisp home'});
   const symbol = homeLink.locator('svg').first();
   const wordmark = homeLink.locator('svg').nth(1);
@@ -105,7 +98,7 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   await expect(footer.getByRole('button')).toHaveCount(0);
   await expect(sidebar.getByText('owner@example.com')).toHaveCount(0);
 
-  const wide = (await boxOf(sidebarBox(page))).width;
+  const wide = (await boxOf(sidebarParts(page).panel)).width;
   const card = await cardState(page);
   expect(card).toMatchObject({
     box: {x: wide, y: 8, width: 1440 - wide - 8, height: 560 - 16},
@@ -187,10 +180,12 @@ test('the desktop sidebar reaches every page under its own tab title beside the 
   await expect
     .poll(async () => (await boxOf(footer.getByRole('link', {name: 'Settings'}))).width)
     .toBe(36);
-  await expect.poll(async () => (await boxOf(sidebarBox(page))).width).toBeLessThan(wide / 3);
+  await expect
+    .poll(async () => (await boxOf(sidebarParts(page).panel)).width)
+    .toBeLessThan(wide / 3);
   await expect
     .poll(async () => {
-      const [narrow, {box}] = await Promise.all([boxOf(sidebarBox(page)), cardState(page)]);
+      const [narrow, {box}] = await Promise.all([boxOf(sidebarParts(page).panel), cardState(page)]);
       return {...box, x: box.x - narrow.width, width: box.width + narrow.width};
     })
     .toEqual({x: 0, y: 8, width: 1440 - 8, height: 560 - 16});
@@ -219,7 +214,7 @@ test('the collapsed sidebar opens Settings over the page, and closing Settings r
   await page.addInitScript(() => localStorage.setItem('wisp-sidebar-collapsed', 'true'));
   await addHistory(page, bankData);
   await page.goto('/insights');
-  const sidebar = sidebarBox(page);
+  const sidebar = sidebarParts(page).panel;
   const nav = sidebar.getByRole('navigation', {name: 'Primary'});
   await expect(sidebar.getByRole('button', {name: 'Expand sidebar'})).toBeVisible();
   await expect(nav.locator('[aria-current="page"]')).toHaveAccessibleName(/^Insights/);
@@ -242,7 +237,7 @@ test('collapsed, the sidebar names its items beside them, over everything in the
   await page.addInitScript(() => localStorage.setItem('wisp-sidebar-collapsed', 'true'));
   await addHistory(page, bankData);
   await page.goto('/transactions');
-  const sidebar = sidebarBox(page);
+  const sidebar = sidebarParts(page).panel;
   const footer = sidebar.locator('[data-sidebar="footer"]');
   await expect(sidebar.getByRole('button', {name: 'Expand sidebar'})).toBeVisible();
   const totals = transactionList(page).totals;
@@ -274,7 +269,7 @@ test("with a mouse, another page opens at its top and Back returns the content c
   await viewport.hover();
   await page.mouse.wheel(0, 300);
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
-  await sidebarBox(page).getByRole('link', {name: 'Accounts'}).click();
+  await sidebarParts(page).panel.getByRole('link', {name: 'Accounts'}).click();
   await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
   expect(await viewport.evaluate((element) => element.scrollTop)).toBe(0);
   await page.goBack();
@@ -367,7 +362,7 @@ test.describe('on a tablet', () => {
   }) => {
     await addHistory(page, bankData);
     await page.goto('/');
-    await expect(sidebarBox(page)).toBeVisible();
+    await expect(sidebarParts(page).panel).toBeVisible();
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     const viewport = page.locator('[data-page-scroller]');
     expect(await viewport.evaluate((element) => getComputedStyle(element).scrollbarWidth)).toBe(
@@ -378,7 +373,7 @@ test.describe('on a tablet', () => {
     await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-    const sidebar = sidebarBox(page);
+    const sidebar = sidebarParts(page).panel;
     const symbol = sidebar.getByRole('link', {name: 'Wisp home'}).locator('svg').first();
     const [symbolOpen, controlsOpen] = await Promise.all([boxOf(symbol), sidebarControls(sidebar)]);
     await sidebar.getByRole('button', {name: 'Collapse sidebar'}).click();

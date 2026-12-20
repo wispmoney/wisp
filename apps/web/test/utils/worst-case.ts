@@ -6,9 +6,16 @@ import {
   type UpdateBankAccountRequest,
 } from '@wisp/contracts';
 
-import {worstCaseBank} from '../data/transaction-worst-case.data';
-import {API_URL, expect, APP_ORIGIN_HEADERS as headers} from '../fixtures';
+import {TODAY} from '../data/test-bank-data.data';
+import {
+  CAFE,
+  WORST_DAYS,
+  worstCaseBank,
+  worstCaseWithHistory,
+} from '../data/transaction-worst-case.data';
+import {API_URL, expect, APP_ORIGIN_HEADERS as headers, transactionRow} from '../fixtures';
 import {fulfillJson} from './api-mocks';
+import {expectTheme, storeTheme} from './layout';
 
 export async function seedWorstCase(
   page: Page,
@@ -25,6 +32,21 @@ export async function seedWorstCase(
     expect(hide.status()).toBe(200);
   }
   return data;
+}
+
+export async function openWorstDays(
+  page: Page,
+  bankData: Parameters<typeof seedWorstCase>[1],
+  width: number,
+  theme: 'light' | 'dark',
+) {
+  await storeTheme(page, theme);
+  await seedWorstCase(page, bankData, worstCaseWithHistory());
+  await page.clock.setFixedTime(TODAY);
+  await page.setViewportSize({width, height: 900});
+  await page.goto(WORST_DAYS);
+  await expectTheme(page, theme);
+  await expect(transactionRow(page, CAFE).root).toBeVisible();
 }
 
 export async function overWaitingLimit(page: Page) {

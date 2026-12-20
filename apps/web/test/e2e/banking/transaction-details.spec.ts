@@ -155,7 +155,7 @@ test('lists, searches, and opens a transaction in its details', async ({page, ba
     'Tags',
   ]);
   await expect(details.leaveOut).toBeVisible();
-  await expect(details.root.getByRole('switch', {name: 'Own transfer'})).toBeVisible();
+  await expect(details.ownTransfer).toBeVisible();
   await expect(details.property('Paid from')).toContainText(/^Paid from.*Daily spending/);
   await expect(details.root.getByText('Card Payment', {exact: true})).toBeVisible();
   await expect(details.bankDetails).toHaveAttribute('aria-expanded', 'false');
@@ -376,7 +376,7 @@ for (const {viewport, dialogs, closeMoves, close} of [
       .poll(async () => (await boxOf(details.amount)).y)
       .toBeLessThan(amountBeforeScroll.y);
     expect((await boxOf(details.close)).y < closeBeforeScroll.y - 0.5).toBe(closeMoves);
-    await expect(details.root.getByRole('switch', {name: 'Own transfer'})).toBeVisible();
+    await expect(details.ownTransfer).toBeVisible();
 
     await close(page);
     await expect(details.root).toBeHidden();

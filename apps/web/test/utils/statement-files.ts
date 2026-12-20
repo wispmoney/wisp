@@ -92,15 +92,6 @@ export async function importStatements(
   return (await response.json()) as BankImportSummary;
 }
 
-export function sentForm(request: Request) {
-  const body = request.postDataBuffer()?.toString('latin1') ?? '';
-  const files = [...body.matchAll(/name="files"; filename="([^"]*)"/g)].map((match) => match[1]);
-  const fields = Object.fromEntries(
-    [...body.matchAll(/name="(\w+)"\r\n\r\n([^\r]*)\r\n/g)].map((match) => [match[1], match[2]]),
-  );
-  return {files, fields};
-}
-
 export const UNKNOWN_TABLE =
   'Day;Sum;What\n02.03.2026;-12,50;Example Shop\n03.03.2026;2500,00;Example Employer\n';
 

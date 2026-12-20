@@ -3,6 +3,7 @@ import type {BankImportDoubtfulRow, ResolveBankImportDoubtfulRowRequest} from '@
 import {addDays, format} from 'date-fns';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
+import {candidate, doubtfulRow} from '../../data/bank-import.data';
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
@@ -13,13 +14,7 @@ import {
 } from '../../fixtures';
 import {errorReply, holdRequests, mockBankConnections, rateLimited} from '../../utils/api-mocks';
 import {routeMockedBankApp} from '../../utils/bank-connections';
-import {
-  CHECKING,
-  TODAY,
-  expectCurrencyInside,
-  importSummary,
-  mockFileImport,
-} from '../../utils/file-import';
+import {TODAY, expectCurrencyInside, importSummary, mockFileImport} from '../../utils/file-import';
 import {animationsSettled, boxOf, expectOnCard, expectTheme, storeTheme} from '../../utils/layout';
 import {overSettings} from '../../utils/settings';
 import {
@@ -521,42 +516,3 @@ test.describe('a row a later bank sync sent too, against a mocked API', () => {
     ]);
   });
 });
-
-function doubtfulRow(
-  id: string,
-  description: string,
-  amount: string,
-  candidates: BankImportDoubtfulRow['candidates'],
-  importedTransactionId: string | null = null,
-): BankImportDoubtfulRow {
-  return {
-    id,
-    bankAccountId: CHECKING.id,
-    importedTransactionId,
-    row: {
-      bookingDate: '2026-10-01',
-      valueDate: '2026-10-01',
-      amount,
-      currency: 'EUR',
-      balanceAfter: null,
-      bankReference: null,
-      counterpartyName: null,
-      description,
-      remittanceInformation: null,
-    },
-    candidates,
-  };
-}
-
-function candidate(id: string, description: string, amount: string, date = '2026-10-01') {
-  return {
-    id,
-    transactionDate: date,
-    bookingDate: date,
-    valueDate: date,
-    amount,
-    currency: 'EUR',
-    displayDescription: description,
-    counterpartyName: null,
-  };
-}
