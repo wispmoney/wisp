@@ -379,6 +379,10 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(dialog).toBeHidden();
     await expect(createInSection).toBeFocused();
+    await page.reload();
+    await expect(row).toContainText(tokenMetadata.name);
+    await expect(page.locator('body')).not.toContainText(created.token);
+    await expect(page.getByLabel('Access token', {exact: true})).toHaveCount(0);
     expect(requests.filter((method) => method === 'POST')).toHaveLength(1);
   });
 

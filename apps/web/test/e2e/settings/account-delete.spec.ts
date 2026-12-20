@@ -35,7 +35,10 @@ test.describe('Account Settings: Delete account', () => {
     await expect(page.getByText('Please enter your password.')).toBeHidden();
   });
 
-  test('says once that a wrong password is wrong', async ({page, freshAccount: _account}) => {
+  test('says once that a wrong password is wrong, then deletes the account with the right one, which can no longer log in', async ({
+    page,
+    freshAccount: {email, password},
+  }) => {
     await page.goto('/settings/data');
     await accountDeletion(page).open.click();
     await accountDeletion(page).password.fill('wrong-password');
@@ -44,14 +47,7 @@ test.describe('Account Settings: Delete account', () => {
     expect(await countAfterToasts(page, page.getByText('That password is wrong. Try again.'))).toBe(
       1,
     );
-  });
 
-  test('deletes the account after password confirmation, and it can no longer log in', async ({
-    page,
-    freshAccount: {email, password},
-  }) => {
-    await page.goto('/settings/data');
-    await accountDeletion(page).open.click();
     await accountDeletion(page).password.fill(password);
     await accountDeletion(page).confirm.click();
 
