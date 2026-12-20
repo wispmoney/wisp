@@ -852,6 +852,9 @@ describe('BankTransactionController', () => {
 			expect(freed.body.ownTransfer).toEqual({evidence: 'NAME', counterpart: null});
 			const remarked = await verifiedAgent.patch(overridePath).send({override: 'MARKED'}).expect(200);
 			expect(remarked.body).toEqual(pairOf(outgoing.id, incoming.id));
+			await verifiedAgent.patch(overridePath).send({override: 'UNMARKED'}).expect(200);
+			const cleared = await verifiedAgent.patch(overridePath).send({override: null}).expect(200);
+			expect(cleared.body).toEqual(pairOf(outgoing.id, incoming.id));
 
 			const giftPath = `/bank-transactions/${gift.id}/own-transfer`;
 			const giftUnmarked = await verifiedAgent.patch(giftPath).send({override: 'UNMARKED'}).expect(200);
@@ -862,6 +865,12 @@ describe('BankTransactionController', () => {
 				ownTransferOverride: 'MARKED',
 				cashFlowTreatment: 'INTERNAL',
 				category: 'TRANSFER_IN',
+			});
+			const giftCleared = await verifiedAgent.patch(giftPath).send({override: null}).expect(200);
+			expect(giftCleared.body).toMatchObject({
+				ownTransfer: null,
+				ownTransferOverride: null,
+				cashFlowTreatment: 'INCOME',
 			});
 
 			const savingsAccount = await fixtures.createBankAccount(revolutConnection, {

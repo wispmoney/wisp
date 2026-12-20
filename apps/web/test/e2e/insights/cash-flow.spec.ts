@@ -294,6 +294,7 @@ test('when the data stops, later months are empty, the last whole month is drawn
   const options: HomeHistoryOptions = {
     spending: (month) => (month > '2026-09' ? {} : {...USUAL_SPENDING}),
     income: (month) => (month >= '2026-09' ? {} : {[EMPLOYER]: 3000}),
+    balanceTrendThrough: '2026-09-20',
     covered: (month) => {
       if (month > '2026-09') return 'none';
       return month === '2026-09' ? 'part' : undefined;
@@ -325,7 +326,7 @@ test('when the data stops, later months are empty, the last whole month is drawn
       .getByRole('table', {name: 'Balance at the end of each month'})
       .getByRole('row')
       .last(),
-  ).toContainText('30 Sep 2026');
+  ).toContainText('20 Sep 2026');
   expect(
     await months(page).evaluateAll((all) =>
       all.slice(-4).map((item) => item.getAttribute('data-state')),
@@ -334,6 +335,14 @@ test('when the data stops, later months are empty, the last whole month is drawn
   await expect(moneyFlow(page).getByRole('heading')).toHaveText(
     'Where your money went · August 2026',
   );
+});
+
+test('when the accounts cover up to different days, the balance is the one on the day they all cover and its change runs from the month end a year before', async ({
+  page,
+}) => {
+  await mockSyntheticHome(page, {history: homeHistory({balanceTrendThrough: '2026-10-02'})});
+  await page.goto('/insights?tab=cash');
+  await expect(balance(page)).toHaveText('Balance on 2 Oct 2026€25,500+€11,500 since 30 Sep 2025');
 });
 
 test('beside an account imported long ago, the balance is dated by that one and its change names the 12 months to today', async ({

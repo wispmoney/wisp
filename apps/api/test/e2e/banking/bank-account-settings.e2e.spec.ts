@@ -9,6 +9,7 @@ import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
 
 import {Account} from '@modules/account/account.entity';
+import {BANKING_ACCOUNT_REMOVED_WITH_CONNECTION} from '@modules/banking/api/constants/banking-messages.constants';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {McpReaderService} from '@modules/banking/services/mcp-reader.service';
 
@@ -277,10 +278,11 @@ describe('Bank account settings', () => {
 			await owner.agent.patch(path).send({isHidden: true}).expect(404);
 			await owner.agent.delete(path).send({confirmation: 'DELETE'}).expect(404);
 		}
-		await owner.agent
+		const refused = await owner.agent
 			.delete(`/bank-connections/${owner.connection.id}/accounts/${card.id}`)
 			.send({confirmation: 'DELETE'})
 			.expect(409);
+		expect(refused.body.message).toBe(BANKING_ACCOUNT_REMOVED_WITH_CONNECTION);
 		await owner.agent.delete(`/bank-connections/${owner.connection.id}/accounts/${card.id}`).send({}).expect(400);
 		for (const isHidden of ['yes', null]) {
 			await owner.agent
