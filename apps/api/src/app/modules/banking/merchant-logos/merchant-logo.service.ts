@@ -226,12 +226,13 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 					},
 				);
 				if (affected && merchant.kind !== result.kind)
-					await rawQuery(
-						manager,
-						`INSERT INTO "bank_history_changes" ("accountId", "transactionId") VALUES ($1, txid_current())
-						ON CONFLICT DO NOTHING`,
-						[merchant.accountId],
-					);
+					await manager
+						.createQueryBuilder()
+						.insert()
+						.into('bank_history_changes', ['accountId', 'transactionId'])
+						.values({accountId: merchant.accountId, transactionId: () => 'txid_current()'})
+						.orIgnore()
+						.execute();
 			});
 			if (logo?.status === PENDING) await this.enqueueLogo(logo.id);
 		}
