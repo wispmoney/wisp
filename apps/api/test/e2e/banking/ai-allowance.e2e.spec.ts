@@ -153,6 +153,14 @@ describe('AI allowance', () => {
 		return body.transactions.map(({description}) => description ?? '');
 	}
 
+	async function waitForCategorizationQueueToClear(): Promise<void> {
+		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
+		await waitFor(
+			() => queue.getJobCounts('active', 'waiting', 'prioritized', 'delayed'),
+			(counts) => Object.values(counts).every((count) => count === 0),
+		);
+	}
+
 	it('categorizes the newest rows of an import within the allowance and lets the rest wait for the daily refill, newest first', async () => {
 		const {agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const days = ['2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07'];
@@ -272,11 +280,7 @@ describe('AI allowance', () => {
 			(found) => found.every(({categoryStatus}) => categoryStatus === 'FAILED'),
 		);
 		expect(await allowance(agent)).toEqual({left: 2, max: 3, dailyRefill: 2});
-		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
-		await waitFor(
-			() => queue.getJobCounts('active', 'waiting', 'prioritized', 'delayed'),
-			(counts) => Object.values(counts).every((count) => count === 0),
-		);
+		await waitForCategorizationQueueToClear();
 		await app.get(CategorizationScheduler).reconcilePendingTransactions();
 		await waitFor(
 			() => rows(agent),
@@ -342,6 +346,7 @@ describe('AI allowance', () => {
 		const ids = [...(await rowIds(agent)).values()];
 		categorize.mockClear();
 
+		await waitForCategorizationQueueToClear();
 		await app.get(DataSource).query(
 			`UPDATE "bank_transactions" SET "categoryStatus" = 'PENDING', "categoryRerunAt" = now()
 			WHERE "id" = ANY($1::uuid[]) AND "categoryStatus" = 'COMPLETED' AND "categorySource" = 'AI'`,
