@@ -3858,9 +3858,12 @@ describe('BankConnectionController', () => {
 				return fetchedTransactions([]);
 			});
 			const earlierCursor = addDays(balancesFailedRun!.requestedTo!, -3);
-			await bankAccountRepository.update(transactionsFailedBankAccount.id, {
+			const earlierCoverage = {
 				transactionsFetchedThrough: earlierCursor,
-			});
+				syncCoveredFrom: addDays(earlierCursor, -30),
+				syncCoveredThrough: earlierCursor,
+			};
+			await bankAccountRepository.update(transactionsFailedBankAccount.id, earlierCoverage);
 			const bothKindsFailedRun = await synchronizeDue(connection.id);
 			expect(bothKindsFailedRun).toMatchObject({status: 'PARTIAL'});
 			expect((await bankSyncRunRepository.findOneByOrFail({id: bothKindsFailedRun!.id})).failures).toEqual(
@@ -3906,7 +3909,6 @@ describe('BankConnectionController', () => {
 				if (accountId === 'partial-transactions-failed-account') throw providerError();
 				return fetchedTransactions([]);
 			});
-			const accountBeforeRetry = await findBankAccount('partial-transactions-failed-account');
 			const bothKindsRetry = await synchronizeDue(connection.id);
 
 			expect(providerCalls()).toEqual({
@@ -3925,12 +3927,7 @@ describe('BankConnectionController', () => {
 			expect(afterRetry.nextSyncAt!.getTime() - new Date(bothKindsRetry!.finishedAt!).getTime()).toBe(
 				6 * 60 * 60 * 1000,
 			);
-			const {syncCoveredFrom, syncCoveredThrough} = accountBeforeRetry;
-			expect(await findBankAccount('partial-transactions-failed-account')).toMatchObject({
-				transactionsFetchedThrough: earlierCursor,
-				syncCoveredFrom,
-				syncCoveredThrough,
-			});
+			expect(await findBankAccount('partial-transactions-failed-account')).toMatchObject(earlierCoverage);
 		} finally {
 			warn.mockRestore();
 			getAccountBalances.mockReset();
