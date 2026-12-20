@@ -5,7 +5,6 @@ import type {BankTransactionDirection} from '../bank-transaction-direction';
 export type {
 	BankTransactionCategorizationInput,
 	CounterpartyHistoryEntry,
-	OwnerBank,
 	PreviousManualCategory,
 	RelatedMerchant,
 	SameAmountPayment,
@@ -24,7 +23,7 @@ export const BANK_TRANSACTION_CATEGORIZATION_SEARCH_EVIDENCE_TYPES = [
 	'INSUFFICIENT',
 	'CONFLICTING',
 ] as const;
-export type BankTransactionCategorizationSearchEvidenceType =
+type BankTransactionCategorizationSearchEvidenceType =
 	(typeof BANK_TRANSACTION_CATEGORIZATION_SEARCH_EVIDENCE_TYPES)[number];
 
 export type BankTransactionCategorizationSearchTrace = {

@@ -11,14 +11,13 @@ import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
-import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
 import {BankingConsentRevocationService} from '@modules/banking/services/banking-consent-revocation.service';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
 import {PendingProviderDeleteService} from '@modules/banking/services/pending-provider-delete.service';
 
 import {writeAccountTally} from './account-counts';
+import {removeAccountRedisKeys} from './account-redis-keys';
 import {AccountService} from './account.service';
-import {accountCodeKeys, revokePasswordResetToken} from './auth-secret-keys';
 import {TwoFactorService} from './two-factor.service';
 
 export const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';
@@ -38,7 +37,6 @@ export class AccountDeletionService {
 	constructor(
 		private readonly accountService: AccountService,
 		private readonly sessionService: SessionService,
-		private readonly authorizationStateService: BankingAuthorizationStateService,
 		private readonly dataSource: DataSource,
 		private readonly emailService: EmailService,
 		@Inject(REDIS) private readonly redis: Redis,
@@ -82,16 +80,10 @@ export class AccountDeletionService {
 			);
 		});
 		void this.pendingProviderDeletes.closeRecorded(savedSince);
-		await this.removeOutstandingTokens(accountId);
 		try {
-			await this.sessionService.forgetGeneration(accountId);
+			await removeAccountRedisKeys(this.redis, this.configService, accountId);
 		} catch {
-			this.logger.warn('Failed to remove the session generation during account deletion.');
-		}
-		try {
-			await this.authorizationStateService.removeForAccount(accountId);
-		} catch {
-			this.logger.warn('Failed to remove pending bank authorization states during account deletion.');
+			this.logger.warn("Failed to remove the account's Redis keys during account deletion.");
 		}
 		try {
 			await this.emailService.cancelPendingForAccount(accountId);
@@ -100,16 +92,6 @@ export class AccountDeletionService {
 		}
 
 		if (farewell) await this.sendFarewellEmail(account);
-	}
-
-	private async removeOutstandingTokens(accountId: Account['id']): Promise<void> {
-		const emailPrefix = this.configService.get('EMAIL_VERIFICATION_REDIS_KEY');
-		try {
-			await this.redis.del(...accountCodeKeys(emailPrefix, accountId));
-			await revokePasswordResetToken(this.redis, this.configService.get('PASSWORD_RESET_REDIS_KEY'), accountId);
-		} catch {
-			this.logger.warn('Failed to remove outstanding codes and links during account deletion.');
-		}
 	}
 
 	private async sendFarewellEmail(account: Account): Promise<void> {
