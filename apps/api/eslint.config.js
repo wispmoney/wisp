@@ -112,8 +112,6 @@ const OWNER_JOIN_EXCEPTIONS = {
 		`${MODULES}/account/account.service.ts`,
 		`${BANKING}/categorization/limits/ai-limits.service.ts`,
 		`${BANKING}/merchant-logos/merchant-logo.service.ts`,
-		`${BANKING}/recurring/recurring-series-hides.ts`,
-		`${BANKING}/recurring/recurring-series.service.ts`,
 		`${MODULES}/data-export/data-export-contents.ts`,
 		`${MODULES}/import-reminders/import-reminder.service.ts`,
 	],

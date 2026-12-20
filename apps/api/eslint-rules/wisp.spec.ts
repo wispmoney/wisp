@@ -192,7 +192,10 @@ ruleTester.run('wisp/owner-join', wisp.rules['owner-join'], {
 		'const owners = `SELECT c."accountId" FROM "bank_connections" c GROUP BY c."accountId"`;',
 		'const owner = `JOIN "accounts" o ON o."id" = c."accountId"`;',
 		"repository.createQueryBuilder('connection').leftJoinAndSelect('connection.accounts', 'account').where('connection.accountId = :accountId', {accountId}).getMany();",
-		'const synced = `WHERE sync."accountId" = $1`;',
+		"repository.createQueryBuilder('connection').where(':accountId = connection.accountId', {accountId}).getMany();",
+		"repository.createQueryBuilder(BankConnection, 'connection').where('connection.accountId = :accountId', {accountId}).getMany();",
+		'const sameOwner = `WHERE connection."accountId" = hide."accountId"`;',
+		'const tags = `FROM "bank_connections" c JOIN "tags" tc ON tc."accountId" = $1`;',
 	],
 	invalid: [
 		{
@@ -213,6 +216,17 @@ ruleTester.run('wisp/owner-join', wisp.rules['owner-join'], {
 		},
 		{
 			code: "repository.createQueryBuilder('transaction').where('connection.\"accountId\" = :accountId', {accountId});",
+			errors: 1,
+		},
+		{code: 'const owned = `WHERE "bank_connections"."accountId" = $1`;', errors: 1},
+		{code: 'const owned = `WHERE $1 = connection."accountId"`;', errors: 1},
+		{code: 'const owned = `FROM bank_connections bc WHERE bc."accountId" = $1`;', errors: 1},
+		{
+			code: 'const owned = `JOIN "bank_connections" AS conn ON conn."id" = a."bankConnectionId" WHERE conn."accountId" = ANY($1::uuid[])`;',
+			errors: 1,
+		},
+		{
+			code: 'const owned = `FROM "bank_connections" owner_row ${joins} WHERE owner_row."accountId" = ${ownerId}`;',
 			errors: 1,
 		},
 		{code: 'const owned = `WHERE owned_connection."accountId" = ${ownerIdPlaceholder}`;', errors: 1},

@@ -157,19 +157,29 @@ const rawSql = restrictedSyntax('Raw SQL stays in the files that need a Postgres
 	"CallExpression[callee.name='rawQuery']": RAW_SQL,
 });
 
-const OWNER_JOIN = `An account-owned query checks its owner through createOwnerScopedQuery, ownedBankAccountSql or ownedTransactionSql (apps/api/docs/banking-invariants.md, "Ownership").`;
-const OWNER_COLUMN = /\b(c|\w*[cC]onnection)"?\."?accountId"?\s*(?:=|IN\b)/;
+const OWNER_JOIN = `An account-owned query checks its owner through createOwnerScopedQuery, ownedBankAccountSql or ownedTransactionSql (apps/api/AGENTS.md, "Code rules").`;
+const CONNECTION_QUALIFIERS = ['\\w*[cC]onnection', 'bank_connections'];
+const CONNECTION_ALIAS = /"?bank_connections"?\s+(?:AS\s+)?"?([A-Za-z_]\w*)"?/gi;
+const PARAMETER = String.raw`(?:\$+\d+|:\.{0,3}\w+|ANY\s*\(\s*(?:\$+\d+|:\.{0,3}\w+))`;
 const UNALIASED_OWNER = /bank_connections"?\s+WHERE\b[^)]*"accountId"\s*=/;
+const INTERPOLATION = '$0';
 
-function builderRootAlias(literal) {
-	const call = literal.parent;
-	if (call?.type !== 'CallExpression' || !call.arguments.includes(literal)) return null;
+function ownerColumns(text) {
+	const aliases = [...text.matchAll(CONNECTION_ALIAS)].map(([, alias]) => alias);
+	const qualifier = `(?<!\\w)"?(${[...CONNECTION_QUALIFIERS, ...aliases].join('|')})"?\\."?accountId"?`;
+	const comparison = new RegExp(`${qualifier}\\s*(?:=\\s*${PARAMETER}|IN\\b)|${PARAMETER}\\s*=\\s*${qualifier}`, 'g');
+	return [...text.matchAll(comparison)].map((match) => match[1] ?? match[2]);
+}
+
+function builderRootAlias(node) {
+	const call = node.parent;
+	if (call?.type !== 'CallExpression' || !call.arguments.includes(node)) return null;
 	let link = call.callee;
 	while (link?.type === 'MemberExpression' && link.object.type === 'CallExpression') {
 		const inner = link.object;
 		if (inner.callee.type === 'MemberExpression' && inner.callee.property.name === 'createQueryBuilder') {
-			const alias = inner.arguments[0];
-			return alias?.type === 'Literal' ? alias.value : null;
+			const alias = inner.arguments.at(-1);
+			return alias?.type === 'Literal' && typeof alias.value === 'string' ? alias.value : null;
 		}
 		link = inner.callee;
 	}
@@ -185,16 +195,16 @@ const ownerJoin = {
 	},
 	create(context) {
 		function check(node, text) {
-			const column = OWNER_COLUMN.exec(text);
-			if (column && column[1] !== builderRootAlias(node)) context.report({node, messageId: 'ownerJoin'});
-			else if (!column && UNALIASED_OWNER.test(text)) context.report({node, messageId: 'ownerJoin'});
+			const root = builderRootAlias(node);
+			const handWritten = ownerColumns(text).some((qualifier) => qualifier !== root);
+			if (handWritten || UNALIASED_OWNER.test(text)) context.report({node, messageId: 'ownerJoin'});
 		}
 		return {
 			Literal(node) {
 				if (typeof node.value === 'string') check(node, node.value);
 			},
-			TemplateElement(node) {
-				check(node, node.value.raw);
+			TemplateLiteral(node) {
+				check(node, node.quasis.map((quasi) => quasi.value.raw).join(INTERPOLATION));
 			},
 		};
 	},
