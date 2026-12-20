@@ -15,7 +15,6 @@ import {Repository} from 'typeorm';
 import {Account} from '@modules/account/account.entity';
 
 import {BANKING_TRANSACTION_BREAKDOWN_RANGE} from '../api/constants/banking-messages.constants';
-import type {BankTransactionBreakdownQueryDto} from '../api/dtos/bank-transaction-breakdown-query.dto';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
@@ -48,7 +47,7 @@ type SourceDetails = Pick<BankTransactionBreakdownPart, 'label' | 'merchantLogoU
 
 const SQL_SOURCE_KEY = `COALESCE(${SQL_MERCHANT_GROUP}, ${SQL_INCOME_SOURCE})`;
 
-const COUNTED_SQL: Record<BankTransactionBreakdownQueryDto['by'], string> = {
+const COUNTED_SQL: Record<BankTransactionBreakdownQuery['by'], string> = {
 	category: SQL_SPENDING,
 	source: SQL_INCOME,
 	allCategories: `("transaction"."category" IS NOT NULL OR "transaction"."financialEventType" IS NULL)`,
