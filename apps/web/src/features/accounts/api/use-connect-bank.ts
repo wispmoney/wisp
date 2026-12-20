@@ -4,14 +4,14 @@ import {toast} from 'sonner';
 import {useStartBankConnection} from '@/features/banking/api/use-start-bank-connection';
 import type {ConnectingBank as Bank} from '@/features/banking/components/connect-bank-steps';
 import {wasToasted} from '@/utils/api';
-import {writeStorage} from '@/utils/storage';
+import {readStorage, writeStorage} from '@/utils/storage';
 
 const CONNECTING_KEY = 'wisp-connecting-bank';
 
 export function takeConnectingBank(): Bank | null {
+  const saved = readStorage('session', CONNECTING_KEY);
+  if (!writeStorage('session', CONNECTING_KEY, null)) return null;
   try {
-    const saved = sessionStorage.getItem(CONNECTING_KEY);
-    sessionStorage.removeItem(CONNECTING_KEY);
     const bank: unknown = saved && JSON.parse(saved);
     return bank &&
       typeof bank === 'object' &&

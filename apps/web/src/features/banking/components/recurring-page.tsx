@@ -27,6 +27,7 @@ import {useHasRail} from '@/hooks/use-has-rail';
 import {cn} from '@/utils/cn';
 import {keepInPlace, keepRowInView} from '@/utils/page-scroller';
 import {savedDataStatus} from '@/utils/query-status';
+import {readStorage, writeStorage} from '@/utils/storage';
 
 import {useGetRecurringSeries} from '../api/use-get-recurring-series';
 import type {RecurringSearch} from '../types/recurring-search';
@@ -76,10 +77,10 @@ function scrollToSection(id: string) {
 
 function useView() {
   const [view, setView] = useState<View>(() =>
-    sessionStorage.getItem(VIEW_KEY) === 'all' ? 'all' : 'month',
+    readStorage('session', VIEW_KEY) === 'all' ? 'all' : 'month',
   );
   const pick = (next: View) => {
-    sessionStorage.setItem(VIEW_KEY, next);
+    writeStorage('session', VIEW_KEY, next);
     setView(next);
   };
   return [view, pick] as const;

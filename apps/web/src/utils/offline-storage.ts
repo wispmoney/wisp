@@ -14,7 +14,7 @@ import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
 import {hasLeftPage, onAccountChangeElsewhere} from '@/utils/api';
 import {clearKnownSizes} from '@/utils/known-sizes';
 import {OFFLINE_LIMIT_MS, withinOfflineLimit} from '@/utils/saved-data';
-import {writeStorage} from '@/utils/storage';
+import {readStorage, writeStorage} from '@/utils/storage';
 
 const CACHE_KEY = 'wisp-offline-cache';
 // apps/web/docs/pwa.md, "Offline shell": query data is saved for offline use.
@@ -65,11 +65,7 @@ function clearOfflineCache() {
 }
 
 export function hasSavedAccount() {
-  try {
-    return localStorage.getItem(CACHE_KEY) !== null;
-  } catch {
-    return false;
-  }
+  return readStorage('local', CACHE_KEY) !== null;
 }
 
 export function dropSavedData(queryClient: QueryClient) {
@@ -168,13 +164,7 @@ export function createOfflinePersistence(
       return saved;
     },
     storage: {
-      getItem: (key) => {
-        try {
-          return localStorage.getItem(key);
-        } catch {
-          return null;
-        }
-      },
+      getItem: (key) => readStorage('local', key),
       removeItem: clearOfflineCache,
       setItem: (key, value) => {
         const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);

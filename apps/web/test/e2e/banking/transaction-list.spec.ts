@@ -28,6 +28,7 @@ import {
   mockBankRefresh,
   mockJson,
 } from '../../utils/api-mocks';
+import {IMPORTED_FILES} from '../../utils/file-import';
 import {
   animationsSettled,
   atLargeText,
@@ -1437,7 +1438,7 @@ test('the menu’s layout holds as its panels open: one search line, title inset
   await expect(pane.getByRole('columnheader').first()).toHaveText('Mo');
 });
 
-test('with more than eight bank accounts, their panel narrows them from a search box', async ({
+test('with more than eight bank accounts, their panel narrows them from a search box, by name or bank', async ({
   page,
 }) => {
   await mockLedger(page, history());
@@ -1451,13 +1452,20 @@ test('with more than eight bank accounts, their panel narrows them from a search
         details: `Example account ${index + 1}`,
       })),
     },
+    {
+      ...IMPORTED_FILES,
+      bankAccounts: [{...IMPORTED_FILES.bankAccounts[0], bankName: 'Example Bank'}],
+    },
   ]);
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
   const panel = await openTransactionFilter(page, 'Bank accounts');
-  await expect(panel.getByRole('option')).toHaveCount(9);
-  await panel.getByPlaceholder('Search bank accounts…').fill('account 7');
+  await expect(panel.getByRole('option')).toHaveCount(10);
+  const search = panel.getByPlaceholder('Search bank accounts…');
+  await search.fill('account 7');
   await expect(panel.getByRole('option')).toHaveText(['Example account 7Mock ASPSP·EUR']);
+  await search.fill('Example Bank');
+  await expect(panel.getByRole('option')).toHaveText(['Example Card · EURExample Bank·EUR']);
 });
 
 const merchantGroup = (letter: string, name: string): MerchantGroup => ({
@@ -4107,11 +4115,16 @@ test('keeps the header to one line, pinned beside the sidebar, and the totals pi
   }
 });
 
-test('with every filter in force, the filter menu fits each filter on its row at 1440, 1024, 390 and 320px', async ({
+test('with every filter in force, the filter menu fits each filter on its row at 1440, 1024, 390 and 320px, and a long bank name in the bank accounts at 150% text', async ({
   page,
 }) => {
   test.slow();
   const {search, chips} = await everyFilterInForce(page);
+  const longBank = 'Raiffeisenlandesbankgenossenschaftsverbandexample';
+  await mockBankConnections(page, [
+    {...connection('several'), bankAccounts: [CURRENT_ACCOUNT, CLOSED_ACCOUNT]},
+    {...IMPORTED_FILES, bankAccounts: [{...SAVINGS_ACCOUNT, bankName: longBank}]},
+  ]);
   await storeTheme(page, 'light');
   for (const width of [1440, 1024, 390, 320]) {
     await page.setViewportSize({width, height: 900});
@@ -4154,6 +4167,26 @@ test('with every filter in force, the filter menu fits each filter on its row at
       await expect(
         panel.locator('[data-radix-scroll-area-viewport]').getByPlaceholder('Search categories…'),
       ).toHaveCount(0);
+    }
+    if (width === 1440 || width === 320) {
+      await openTransactionFilter(page, 'Bank accounts');
+      await atLargeText(page, async () => {
+        const options = panel.getByRole('option');
+        await expect(options.filter({hasText: longBank})).toHaveCount(1);
+        const paneBox = await boxOf(panel);
+        for (const option of await options.all()) {
+          const box = await boxOf(option);
+          expect(box.x + box.width, `${width}px bank account option`).toBeLessThanOrEqual(
+            paneBox.x + paneBox.width,
+          );
+          expect(
+            await option.evaluate((element) => element.scrollWidth <= element.clientWidth),
+          ).toBe(true);
+        }
+        expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+          true,
+        );
+      });
     }
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();

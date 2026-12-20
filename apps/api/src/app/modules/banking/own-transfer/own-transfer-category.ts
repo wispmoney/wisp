@@ -1,3 +1,4 @@
+import {sqlFinancialEvent} from '../bank-transaction-row-rules';
 import {categoryResetSql, modelCategorizableSql, ruleCategorySql} from '../categorization/category-fields';
 import {
 	OWNER_ACCOUNTS_SQL,
@@ -29,7 +30,7 @@ async function applyOwnTransferCategories(
 			AND "ownTransferEvidence" IS NOT NULL
 			AND upper("creditDebitIndicator") IN ('CRDT', 'DBIT')
 			AND "categorySource" IS DISTINCT FROM 'MANUAL'
-			AND "financialEventType" IS NULL
+			AND NOT ${sqlFinancialEvent()}
 			AND (
 				"category" IS DISTINCT FROM ${TRANSFER_CATEGORY_SQL}
 				OR "categoryStatus" IS DISTINCT FROM 'COMPLETED'

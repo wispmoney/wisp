@@ -18,6 +18,7 @@ import {
   type SpendingPace,
   type StandsOut,
   type TagSpending,
+  bankNameSpelling,
 } from '@wisp/contracts';
 
 import {successfulBankRefresh} from '../data/bank-sync-run.data';
@@ -117,8 +118,22 @@ export async function mockBankConnections(
 ) {
   await page.route('**/bank-connections/join-candidates', (route) => fulfillJson(route, []));
   return routeBankConnectionsApi(page, (route) =>
-    fulfillJson(route, typeof connections === 'function' ? connections() : connections),
+    fulfillJson(
+      route,
+      (typeof connections === 'function' ? connections() : connections).map(withSyncedBankNames),
+    ),
   );
+}
+
+function withSyncedBankNames(connection: BankConnection): BankConnection {
+  if (connection.provider === 'file') return connection;
+  return {
+    ...connection,
+    bankAccounts: connection.bankAccounts.map((account) => ({
+      ...account,
+      bankName: bankNameSpelling(connection.aspspName),
+    })),
+  };
 }
 
 export function transformBankConnections(

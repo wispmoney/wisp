@@ -1,5 +1,5 @@
 import {INestApplication} from '@nestjs/common';
-import {type BankTransaction, DATA_EXPORT_VALID_HOURS, type DataExport} from '@wisp/contracts';
+import {type BankConnection, type BankTransaction, DATA_EXPORT_VALID_HOURS, type DataExport} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
@@ -146,6 +146,11 @@ describe('Export all data', () => {
 		expect(imported).toHaveLength(5);
 		expect(Object.keys(byAccount(imported))).toHaveLength(3);
 		await owner.agent.put(`/import-reminders/${bankAccountId}`).send({day: 5}).expect(200);
+		const [fileConnection] = (await owner.agent.get('/bank-connections').expect(200)).body as BankConnection[];
+		await owner.agent
+			.patch(`/bank-connections/${fileConnection.id}/accounts/${bankAccountId}`)
+			.send({bankName: 'Example Bank'})
+			.expect(200);
 		const garage = imported.find(({amount}) => Number(amount) === -30)!;
 		await owner.agent
 			.patch(`/bank-transactions/${garage.id}/note`)
@@ -211,6 +216,14 @@ describe('Export all data', () => {
 			expect.arrayContaining([
 				expect.objectContaining({iban: 'NL91ABNA0417164300', currency: 'EUR', importReminderDay: 5}),
 			]),
+		);
+		const banks = Object.fromEntries(data.bankAccounts.map(({id, bank}: {id: string; bank: string}) => [id, bank]));
+		expect(banks[bankAccountId]).toBe('Example Bank');
+		const connections = (await owner.agent.get('/bank-connections').expect(200)).body as BankConnection[];
+		expect(banks).toEqual(
+			Object.fromEntries(
+				connections.flatMap(({bankAccounts}) => bankAccounts.map(({id, bankName}) => [id, bankName])),
+			),
 		);
 		expect(data.tags).toEqual([expect.objectContaining({id: tag.id, name: 'Example car', color: 'blue'})]);
 		expect(data.transactions).toHaveLength(5);

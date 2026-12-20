@@ -27,6 +27,45 @@ const NO_ACTIVE_ELEMENT = {
   message:
     'Take the focus-return target from event.currentTarget: Safari on iPhone does not focus a tapped button.',
 };
+const PAGE_LOAD_CLOCK =
+  'Only src/utils/saved-data.ts keeps the page-load time; use loadedThisPage or withinOfflineLimit (apps/web/docs/frontend-conventions.md, "Query caches").';
+const NO_PAGE_LOAD_PROPERTIES = ['timeOrigin', 'timing'].map((property) => ({
+  object: 'performance',
+  property,
+  message: PAGE_LOAD_CLOCK,
+}));
+export const NO_PAGE_LOAD_SYNTAX = [
+  {
+    selector:
+      "CallExpression[callee.property.name='getEntriesByType'][arguments.0.value='navigation']",
+    message: PAGE_LOAD_CLOCK,
+  },
+  {
+    selector:
+      "CallExpression[callee.object.name='Date'][callee.property.name='now']:not(:function CallExpression, PropertyDefinition[static=false] CallExpression)",
+    message: PAGE_LOAD_CLOCK,
+  },
+];
+const BROWSER_STORAGE =
+  'Use readStorage and writeStorage (src/utils/storage.ts; apps/web/docs/frontend-conventions.md, "Query caches"): reading or writing browser storage may throw.';
+const STORAGE_AREAS = ['localStorage', 'sessionStorage'];
+const NO_STORAGE_GLOBALS = STORAGE_AREAS.map((name) => ({name, message: BROWSER_STORAGE}));
+const NO_STORAGE_PROPERTIES = ['window', 'globalThis', 'self'].flatMap((object) =>
+  STORAGE_AREAS.map((property) => ({object, property, message: BROWSER_STORAGE})),
+);
+const SOURCE_SYNTAX = [
+  {
+    selector: "JSXAttribute[name.name='shouldScaleBackground']",
+    message:
+      'Drawers never scale the background: it moves the fixed tab bar and blackens the body during close.',
+  },
+  {
+    selector:
+      "CallExpression[callee.name='useMutation'] > ObjectExpression > Property[key.name=/^(retry|networkMode)$/]",
+    message:
+      'Mutations never retry or queue for replay: keep the defaults in `src/query-client.ts`.',
+  },
+];
 const TEST_CALL = /^(test|it|describe)$/;
 const NO_STILL_TEST_NAME = {
   selector: `:matches(CallExpression[callee.name=${TEST_CALL}], CallExpression[callee.object.name=${TEST_CALL}], CallExpression[callee.object.object.name=${TEST_CALL}]) > :matches(Literal.arguments:first-child[value=/^still\\s/i], TemplateLiteral.arguments:first-child[quasis.0.value.raw=/^still\\s/i])`,
@@ -105,27 +144,50 @@ export default [
     rules: {
       'design/tokens': 'error',
       'design/bans': 'error',
-      'no-restricted-properties': ['error', NO_TOAST_PROMISE, NO_ACTIVE_ELEMENT],
-      'no-restricted-syntax': [
+      'no-restricted-globals': ['error', ...NO_STORAGE_GLOBALS],
+      'no-restricted-properties': [
         'error',
-        {
-          selector: "JSXAttribute[name.name='shouldScaleBackground']",
-          message:
-            'Drawers never scale the background: it moves the fixed tab bar and blackens the body during close.',
-        },
-        {
-          selector:
-            "CallExpression[callee.name='useMutation'] > ObjectExpression > Property[key.name=/^(retry|networkMode)$/]",
-          message:
-            'Mutations never retry or queue for replay: keep the defaults in `src/query-client.ts`.',
-        },
+        NO_TOAST_PROMISE,
+        NO_ACTIVE_ELEMENT,
+        ...NO_PAGE_LOAD_PROPERTIES,
+        ...NO_STORAGE_PROPERTIES,
       ],
+      'no-restricted-syntax': ['error', ...SOURCE_SYNTAX, ...NO_PAGE_LOAD_SYNTAX],
     },
   },
   {
     files: ['src/utils/toast-request.ts'],
     rules: {
-      'no-restricted-properties': ['error', NO_ACTIVE_ELEMENT],
+      'no-restricted-properties': [
+        'error',
+        NO_ACTIVE_ELEMENT,
+        ...NO_PAGE_LOAD_PROPERTIES,
+        ...NO_STORAGE_PROPERTIES,
+      ],
+    },
+  },
+  {
+    files: ['src/utils/saved-data.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        NO_TOAST_PROMISE,
+        NO_ACTIVE_ELEMENT,
+        ...NO_STORAGE_PROPERTIES,
+      ],
+      'no-restricted-syntax': ['error', ...SOURCE_SYNTAX],
+    },
+  },
+  {
+    files: ['src/utils/storage.ts', 'src/utils/offline-storage.ts'],
+    rules: {
+      'no-restricted-globals': 'off',
+      'no-restricted-properties': [
+        'error',
+        NO_TOAST_PROMISE,
+        NO_ACTIVE_ELEMENT,
+        ...NO_PAGE_LOAD_PROPERTIES,
+      ],
     },
   },
   {

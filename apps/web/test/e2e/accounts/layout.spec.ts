@@ -48,13 +48,15 @@ function demo() {
   };
 }
 
+const LONG_BANK = 'CoöperatieveVoorbeeldbankNoordHollandZuidEnOmstrekenParticulieren';
+
 function worstCase() {
   const longAlias = 'Gezamenlijke huishoudrekening voor vaste lasten, boodschappen en vakanties';
   const connections: BankConnection[] = [
     {
       ...MOCK_CONNECTION,
       id: '00000000-0000-4000-8000-0000000000a1',
-      aspspName: 'Coöperatieve Voorbeeldbank Noord-Holland Zuid en Omstreken Particulieren',
+      aspspName: `  ${LONG_BANK} `,
       consentValidUntil: new Date(Date.now() + 3 * DAY).toISOString(),
       lastSuccessfulSyncAt: ago(0.04),
       bankAccounts: [
@@ -62,11 +64,13 @@ function worstCase() {
           ...account,
           id: '00000000-0000-4000-8000-0000000000b1',
           alias: longAlias,
+          bankName: LONG_BANK,
           currentBalanceAmount: '-1234567890.12',
         },
         {
           ...account,
           id: '00000000-0000-4000-8000-0000000000b2',
+          bankName: LONG_BANK,
           details: 'Spaarrekening',
           cashAccountType: 'SVGS',
           currency: 'CHF',
@@ -77,6 +81,7 @@ function worstCase() {
         {
           ...account,
           id: '00000000-0000-4000-8000-0000000000b3',
+          bankName: LONG_BANK,
           details: null,
           name: 'NL91ABNA0417164300NL91ABNA0417164300GB82WEST12345698765432',
           cashAccountType: 'CARD',
@@ -147,7 +152,7 @@ function worstCase() {
         details: 'Gedeelde rekening',
         currentBalanceAmount: '12.00',
         balanceSource: 'file',
-        bankName: 'Coöperatieve Voorbeeldbank Noord-Holland Zuid en Omstreken Particulieren',
+        bankName: LONG_BANK,
       },
     ]),
   ];
@@ -382,6 +387,36 @@ test.describe('accounts layout', () => {
         }
         for (const figure of await panel.locator('.numeric').all())
           expect(await figure.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(true);
+        const caption = panel.locator('header > p').filter({hasText: LONG_BANK});
+        if (name === 'worst case') {
+          const bankRow = panel
+            .locator('dl > div')
+            .filter({has: page.getByText('Bank', {exact: true})});
+          expect(await bankRow.locator('dd').evaluate((el) => el.textContent)).toBe(LONG_BANK);
+          expect(await caption.evaluate((el) => el.textContent)).toMatch(
+            new RegExp(`^${LONG_BANK}\u00a0· \\S`),
+          );
+        }
+        if (name === 'worst case' && (width === 320 || width === 1440))
+          await atLargeText(page, async () => {
+            const [whole, bank, detail] = await caption.evaluate((el) =>
+              [
+                el,
+                el.querySelector('span > span:first-child'),
+                el.querySelector('span > span:last-child'),
+              ].map((part) => part !== null && part.scrollWidth <= part.clientWidth),
+            );
+            expect(whole, `${width}px caption inside the panel`).toBe(true);
+            expect(bank, `${width}px bank cut short`).toBe(false);
+            expect(detail, `${width}px account type whole`).toBe(true);
+            const largeBox = await boxOf(panel);
+            for (const part of await panel.locator('dl > div, dd').all()) {
+              const box = await boxOf(part);
+              const what = `150% text: ${await part.evaluate((el) => el.textContent?.slice(0, 40))}`;
+              expect(box.x + box.width, what).toBeLessThanOrEqual(largeBox.x + largeBox.width + 1);
+            }
+            await expectNoHorizontalOverflow(page);
+          });
         if (name === 'demo') {
           const rangeBox = await boxOf(panel.getByRole('radiogroup', {name: 'Balance range'}));
           const noteBox = await boxOf(panel.getByTestId('balance-change'));

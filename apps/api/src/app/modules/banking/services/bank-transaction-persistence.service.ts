@@ -34,7 +34,7 @@ import {
 	storedMatchCandidate,
 	storedMatchRow,
 } from '../bank-transaction-matcher';
-import {isPendingStatus, sqlPending, sqlPendingStatus} from '../bank-transaction-row-rules';
+import {isPendingStatus, notPendingCriteria, sqlPending} from '../bank-transaction-row-rules';
 import {deriveBankTransactionTextColumns} from '../bank-transaction-text-columns';
 import {normalizeBankTransactionType} from '../bank-transaction-type';
 import {BankTransaction} from '../bank-transaction.entity';
@@ -150,10 +150,6 @@ function bookedWithinMatchWindow(days: readonly string[]) {
 			`COALESCE(${column}, "valueDate") BETWEEN (:from)::date - ${MATCH_WINDOW_DAYS} AND (:to)::date + ${MATCH_WINDOW_DAYS}`,
 		{from: days[0], to: days.at(-1)},
 	);
-}
-
-function notPendingStatus() {
-	return Raw((column) => `NOT ${sqlPendingStatus(column)}`);
 }
 
 async function updateOwnedTransaction(
@@ -704,7 +700,7 @@ export class BankTransactionPersistenceService {
 						bankAccountId: bankAccount.id,
 						importId: IsNull(),
 						...(takenOverIds.length ? {id: Not(In([...takenOverIds]))} : {}),
-						transactionStatus: notPendingStatus(),
+						...notPendingCriteria(),
 						bookingDate: bookedWithinMatchWindow(days),
 					},
 				})
@@ -795,7 +791,7 @@ export class BankTransactionPersistenceService {
 					where: {
 						bankAccountId: ownedBankAccountIs(synced.id, ownerId),
 						importId: IsNull(),
-						transactionStatus: notPendingStatus(),
+						...notPendingCriteria(),
 						bookingDate: bookedWithinMatchWindow(days),
 					},
 				})

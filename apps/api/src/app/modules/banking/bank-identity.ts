@@ -79,6 +79,27 @@ export function accountBank(
 	return account.bankName ?? (createdUnder === null ? null : bankNameSpelling(createdUnder));
 }
 
+export type AccountBankColumns = {
+	bankProvider: BankConnection['provider'];
+	bankConnectionName: BankConnection['aspspName'];
+	storedBankName: BankAccount['bankName'];
+	bankProviderAccountId: BankAccount['providerAccountId'];
+	bankCurrency: BankAccount['currency'];
+};
+
+export function sqlAccountBankColumns(account: string, connection: string): string {
+	return `${connection}."provider" AS "bankProvider", ${connection}."aspspName" AS "bankConnectionName", ${account}."bankName" AS "storedBankName", ${account}."providerAccountId" AS "bankProviderAccountId", ${account}."currency" AS "bankCurrency"`;
+}
+
+export function columnsAccountBank(columns: AccountBankColumns): string | null {
+	return accountBank({
+		bankName: columns.storedBankName,
+		providerAccountId: columns.bankProviderAccountId,
+		currency: columns.bankCurrency,
+		bankConnection: {provider: columns.bankProvider, aspspName: columns.bankConnectionName},
+	});
+}
+
 export function transactionBank({bankAccount}: Pick<BankTransaction, 'bankAccount'>): string | null {
 	return bankAccount?.bankConnection ? accountBank(bankAccount) : null;
 }

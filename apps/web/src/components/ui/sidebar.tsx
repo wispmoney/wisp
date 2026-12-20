@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/tooltip';
 import {cn} from '@/utils/cn';
 import {PAGE_END_INSET} from '@/utils/page-scroller';
-import {writeStorage} from '@/utils/storage';
+import {readStorage, writeStorage} from '@/utils/storage';
 
 const SIDEBAR_STORAGE_KEY = 'wisp-sidebar-collapsed';
 const SIDEBAR_WIDTH = '13.5rem';
@@ -50,11 +50,7 @@ const subscribeWide = (onChange: () => void) => {
 const isWide = () => matchMedia(SIDEBAR_WIDE_QUERY).matches;
 
 function readOpen() {
-  try {
-    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) !== 'true';
-  } catch {
-    return true;
-  }
+  return readStorage('local', SIDEBAR_STORAGE_KEY) !== 'true';
 }
 
 function saveOpen(open: boolean) {
