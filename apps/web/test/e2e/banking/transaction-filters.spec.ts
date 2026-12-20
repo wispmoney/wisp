@@ -1,3 +1,4 @@
+import type {Page} from '@playwright/test';
 import type {ErrorResponse, TestBankTransactionInput} from '@wisp/contracts';
 
 import {
@@ -205,74 +206,114 @@ test('filters by bank account and by a booking day picked in the calendar', asyn
   await expect(transactionRow(page, 'Provider purchase').root).toBeHidden();
 });
 
-test('picks a ready-made date range from the list, and days from the calendar under Custom', async ({
-  page,
-  bankData,
-}) => {
-  await bankData({accounts: [{transactions: [coffee()]}]});
-  await page.setViewportSize({width: 1280, height: 720});
-  await page.goto('/transactions');
+test.describe('the date range filter', () => {
+  test.use({viewport: {width: 1280, height: 720}});
 
-  const panel = await filterPanel(page).open('Date');
-  const ranges = panel.getByRole('radiogroup', {name: 'Date range'});
-  const range = (name: string) => ranges.getByRole('radio', {name, exact: true});
-  const calendar = panel.getByRole('grid');
-  await expect(ranges.getByRole('radio')).toHaveText([
-    'This week',
-    'Last week',
-    'This month',
-    'Last month',
-    'Last 30 days',
-    'This year',
-    'Last year',
-    'Last 365 days',
-    'Custom',
-  ]);
-  await expect(ranges.getByRole('radio', {checked: true})).toHaveCount(0);
-  await expect(calendar).toHaveCount(0);
-
-  await range('Last year').click();
   const lastYear = new Date().getFullYear() - 1;
-  await expect(page).toHaveURL(/[?&]date=/);
-  await expect(filterChip(page, 'Last year')).toBeVisible();
-  await expect(ranges.getByRole('radio', {checked: true})).toHaveText(['Last year']);
-  await expect(calendar).toHaveCount(0);
-
-  await range('Custom').click();
-  await expect(ranges.getByRole('radio', {checked: true})).toHaveText(['Custom']);
-  await expect(calendar).toBeVisible();
-  await expect(filterChip(page, 'Last year')).toBeVisible();
-  const year = page.getByRole('combobox', {name: 'Year', exact: true});
-  await expect(year).toHaveText(String(lastYear));
-
   const targetYear = lastYear - 2;
-  await year.click();
-  const pickedYear = page.getByRole('option', {name: String(lastYear), exact: true});
-  await expect(pickedYear).toHaveAttribute('data-state', 'checked');
-  await expect.poll(() => rowTint(pickedYear)).toBe('selection-hover');
-  await page.getByRole('option', {name: String(targetYear), exact: true}).click();
-  await page.getByRole('combobox', {name: 'Month', exact: true}).click();
-  await page.getByRole('option', {name: 'March', exact: true}).click();
-  await expect(page.getByText(`March ${targetYear}`, {exact: true})).toBeAttached();
-  await page.getByRole('gridcell', {name: '10', exact: true}).click();
-  await page.getByRole('gridcell', {name: '20', exact: true}).click();
-  const dayCell = (day: string) =>
-    page.getByRole('gridcell', {name: day, exact: true}).locator('..');
-  await expect.poll(() => rowTint(dayCell('15'))).toBe('selection');
-  expect(await rowTint(dayCell('25'))).toBe('none');
-  await expect(filterChip(page, `10 Mar ${targetYear} – 20 Mar ${targetYear}`)).toBeVisible();
+  const march = `${targetYear}-03`;
+  const dateParam = (from: string, to: string) => encodeURIComponent(JSON.stringify({from, to}));
+  const dateRanges = async (page: Page) => {
+    const panel = await filterPanel(page).open('Date');
+    const ranges = panel.getByRole('radiogroup', {name: 'Date range'});
+    return {
+      ranges,
+      range: (name: string) => ranges.getByRole('radio', {name, exact: true}),
+      checked: ranges.getByRole('radio', {checked: true}),
+      calendar: panel.getByRole('grid'),
+    };
+  };
 
-  await page.keyboard.press('Escape');
-  await filterPanel(page).open('Date');
-  await expect(ranges.getByRole('radio', {checked: true})).toHaveText(['Custom']);
-  await expect(calendar).toBeVisible();
-  await page.getByRole('gridcell', {name: '10', exact: true}).click();
-  await expect(page).not.toHaveURL(/date=/);
-  await expect(calendar).toBeVisible();
-  await expect(ranges.getByRole('radio', {checked: true})).toHaveText(['Custom']);
-  await range('This month').click();
-  await expect(ranges.getByRole('radio', {checked: true})).toHaveText(['This month']);
-  await expect(calendar).toHaveCount(0);
+  test.beforeEach(async ({bankData}) => {
+    await bankData({accounts: [{transactions: [coffee()]}]});
+  });
+
+  test('picks a ready-made date range from the list', async ({page}) => {
+    await page.goto('/transactions');
+    const {ranges, range, checked, calendar} = await dateRanges(page);
+    await expect(ranges.getByRole('radio')).toHaveText([
+      'This week',
+      'Last week',
+      'This month',
+      'Last month',
+      'Last 30 days',
+      'This year',
+      'Last year',
+      'Last 365 days',
+      'Custom',
+    ]);
+    await expect(checked).toHaveCount(0);
+    await expect(calendar).toHaveCount(0);
+
+    await range('Last year').click();
+    await expect(page).toHaveURL(/[?&]date=/);
+    await expect(filterChip(page, 'Last year')).toBeVisible();
+    await expect(checked).toHaveText(['Last year']);
+    await expect(calendar).toHaveCount(0);
+  });
+
+  test('under Custom, opens the calendar on the range picked before, with its year chosen in the year list', async ({
+    page,
+  }) => {
+    await page.goto(`/transactions?date=${dateParam(`${lastYear}-01-01`, `${lastYear}-12-31`)}`);
+    const {range, checked, calendar} = await dateRanges(page);
+    await expect(checked).toHaveText(['Last year']);
+
+    await range('Custom').click();
+    await expect(checked).toHaveText(['Custom']);
+    await expect(calendar).toBeVisible();
+    await expect(filterChip(page, 'Last year')).toBeVisible();
+    const year = page.getByRole('combobox', {name: 'Year', exact: true});
+    await expect(year).toHaveText(String(lastYear));
+    await year.click();
+    const pickedYear = page.getByRole('option', {name: String(lastYear), exact: true});
+    await expect(pickedYear).toHaveAttribute('data-state', 'checked');
+    await expect.poll(() => rowTint(pickedYear)).toBe('selection-hover');
+  });
+
+  test('under Custom, moves the calendar to another year and month from their lists', async ({
+    page,
+  }) => {
+    await page.goto(`/transactions?date=${dateParam(`${lastYear}-01-10`, `${lastYear}-01-20`)}`);
+    await dateRanges(page);
+    await page.getByRole('combobox', {name: 'Year', exact: true}).click();
+    await page.getByRole('option', {name: String(targetYear), exact: true}).click();
+    await page.getByRole('combobox', {name: 'Month', exact: true}).click();
+    await page.getByRole('option', {name: 'March', exact: true}).click();
+    await expect(page.getByText(`March ${targetYear}`, {exact: true})).toBeAttached();
+  });
+
+  test('under Custom, picks the first and last day of a range from the calendar', async ({
+    page,
+  }) => {
+    await page.goto(`/transactions?date=${dateParam(`${march}-25`, `${march}-28`)}`);
+    await dateRanges(page);
+    await page.getByRole('gridcell', {name: '10', exact: true}).click();
+    await page.getByRole('gridcell', {name: '20', exact: true}).click();
+    const dayCell = (day: string) =>
+      page.getByRole('gridcell', {name: day, exact: true}).locator('..');
+    await expect.poll(() => rowTint(dayCell('15'))).toBe('selection');
+    expect(await rowTint(dayCell('25'))).toBe('none');
+    await expect(filterChip(page, `10 Mar ${targetYear} – 20 Mar ${targetYear}`)).toBeVisible();
+  });
+
+  test('opens a custom range under Custom, clears it from the calendar, and leaves Custom for a ready-made range', async ({
+    page,
+  }) => {
+    await page.goto(`/transactions?date=${dateParam(`${march}-10`, `${march}-20`)}`);
+    const {range, checked, calendar} = await dateRanges(page);
+    await expect(checked).toHaveText(['Custom']);
+    await expect(calendar).toBeVisible();
+
+    await page.getByRole('gridcell', {name: '10', exact: true}).click();
+    await expect(page).not.toHaveURL(/date=/);
+    await expect(calendar).toBeVisible();
+    await expect(checked).toHaveText(['Custom']);
+
+    await range('This month').click();
+    await expect(checked).toHaveText(['This month']);
+    await expect(calendar).toHaveCount(0);
+  });
 });
 
 test('filters by one or several categories and by where a category came from', async ({
