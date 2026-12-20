@@ -455,11 +455,14 @@ async function listedOrder(
 ): Promise<string[]> {
 	if (writtenIds.length !== expected)
 		throw new BadRequestException('Bank sync stored a different number of rows than the bank sent.');
-	const rows: Array<{id: string}> = await manager.query(
-		`SELECT "id" FROM "bank_transactions" WHERE "id" = ANY($1::uuid[]) AND ${ownedBankAccountSql('$2')}
-		ORDER BY "createdAt" DESC`,
-		[writtenIds, ownerId],
-	);
+	const rows = await manager
+		.getRepository(BankTransaction)
+		.createQueryBuilder('row')
+		.select(['row.id'])
+		.whereInIds([...writtenIds])
+		.andWhere(ownedBankAccountSql(':ownerId', '"row"."bankAccountId"'), {ownerId})
+		.orderBy('row.createdAt', 'DESC')
+		.getMany();
 	return rows.map(({id}) => id);
 }
 
