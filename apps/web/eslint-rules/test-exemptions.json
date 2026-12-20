@@ -1,13 +1,6 @@
 {
   "test/auth.setup.ts": ["playwright/expect-expect", "playwright/no-conditional-in-test"],
   "test/e2e/banking/own-transfers.spec.ts": ["wisp-playwright/test-id"],
-  "test/e2e/merchants/merchants.spec.ts": [
-    "max-lines",
-    "playwright/no-conditional-expect",
-    "playwright/no-conditional-in-test",
-    "wisp-playwright/test-id",
-    "wisp-playwright/typed-mock"
-  ],
   "test/utils/api-mocks.ts": ["wisp-playwright/toast-helper"],
   "test/utils/bank-connections.ts": ["wisp-playwright/test-id"],
   "test/utils/bank-picker.ts": ["wisp-playwright/test-id"],

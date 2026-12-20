@@ -271,7 +271,6 @@ function MerchantRow({
   return (
     <button
       type='button'
-      data-testid='merchant-link'
       onClick={(event) => onPaymentHistory(merchantGroupId, event.currentTarget)}
       className={NAV_ROW}
     >
@@ -384,19 +383,13 @@ function AllPaymentsRow({
   );
   if ('seriesKey' in scope)
     return (
-      <Link
-        to='/recurring'
-        search={{series: scope.seriesKey}}
-        data-testid='history-all-payments'
-        className={ALL_ROW}
-      >
+      <Link to='/recurring' search={{series: scope.seriesKey}} className={ALL_ROW}>
         {label}
       </Link>
     );
   return (
     <button
       type='button'
-      data-testid='history-all-payments'
       onClick={(event) => onPaymentHistory(scope.merchantGroupId, event.currentTarget)}
       className={ALL_ROW}
     >
@@ -445,20 +438,11 @@ function PaymentRows({
         return (
           <li key={payment.id}>
             {current ? (
-              <div
-                data-testid='history-payment'
-                aria-current='true'
-                className={`${rowClassName} wash-selection`}
-              >
+              <div aria-current='true' className={`${rowClassName} wash-selection`}>
                 {content}
               </div>
             ) : (
-              <Link
-                to='.'
-                {...besideList(payment.id)}
-                data-testid='history-payment'
-                className={`${rowClassName} ${ROW_LINK}`}
-              >
+              <Link to='.' {...besideList(payment.id)} className={`${rowClassName} ${ROW_LINK}`}>
                 {content}
               </Link>
             )}
@@ -543,7 +527,7 @@ function MonthChart({
   const moneyMeasure = incoming ? 'Received' : 'Paid';
   const measure = currency ? moneyMeasure : 'Payments';
   return (
-    <div data-testid='merchant-months' className='px-4 pb-2'>
+    <div className='px-4 pb-2'>
       <PanelBarChart
         rows={shown.map((period) => ({
           amount: Math.max(0, netOf(period)),

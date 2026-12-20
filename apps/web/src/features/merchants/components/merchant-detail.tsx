@@ -114,7 +114,6 @@ export function MerchantDetail({
         underBack={Boolean(onBack)}
         amount={shown?.figure ?? total}
         longAmount={widest > 12}
-        amountTestId='merchant-total'
         amountClassName={cn((shown ? shown.received : incomeOnly) && 'text-success')}
         tile={<MerchantTile merchant={merchant} className='size-7' />}
         title={<PropertyTitle>{merchant.name}</PropertyTitle>}
@@ -128,7 +127,7 @@ export function MerchantDetail({
 
       <PropertyList>
         {facts.map((fact) => (
-          <PropertyRow key={fact.label} label={fact.label} data-testid='merchant-fact'>
+          <PropertyRow key={fact.label} label={fact.label}>
             <span className={fact.className}>{fact.value}</span>
           </PropertyRow>
         ))}
@@ -167,7 +166,6 @@ function StatementNames({merchant}: {merchant: MerchantGroup}) {
             return (
               <li
                 key={name.key}
-                data-testid='merchant-statement-name'
                 className='grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b border-border/60 py-1.5'
               >
                 <span className='grid min-w-0'>

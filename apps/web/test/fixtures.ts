@@ -144,6 +144,7 @@ export {categorizeWalk} from './parts/categorize-walk';
 export {filterPanel} from './parts/filter-panel';
 export {home} from './parts/home';
 export {loginForm} from './parts/login-form';
+export {merchantDetails, merchantPanel} from './parts/merchant-details';
 export {profileSettings} from './parts/profile-settings';
 export {securitySettings} from './parts/security-settings';
 export {selectionDock} from './parts/selection-dock';

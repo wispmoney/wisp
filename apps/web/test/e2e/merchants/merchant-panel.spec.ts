@@ -1,0 +1,282 @@
+import type {Locator, Page} from '@playwright/test';
+
+import {
+  BURGER,
+  MERCHANTS_NOW,
+  burgerPayment,
+  burgerYear,
+  fetchedToday,
+} from '../../data/merchant-bank-data.data';
+import {expect, merchantDetails, merchantPanel, test, transactionDetails} from '../../fixtures';
+import {expectFailedPageRetried, failLaterPages, fulfillJson} from '../../utils/api-mocks';
+import {byMerchant} from '../../utils/insights';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  isInScroller,
+} from '../../utils/layout';
+import {barFills, chartBars, inspectBar, panelChart, themeColour} from '../../utils/panel-chart';
+import {countAfterToasts} from '../../utils/toasts';
+
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
+
+const UNKNOWN_MERCHANT = `k_${'2'.repeat(32)}`;
+const MERCHANT = /\/merchants\/(?!ranking)[^/?]+$/;
+
+const transactionIdsOf = (links: Element[]) =>
+  links.map((link) => new URL((link as HTMLAnchorElement).href).searchParams.get('transactionId'));
+
+async function merchantIdOf(page: Page, name: string) {
+  await page.goto('/insights?period=2026-10&by=merchant');
+  const link = byMerchant(page)
+    .getByRole('listitem')
+    .getByRole('link', {name: new RegExp(`^${name} `)});
+  const href = await link.getAttribute('href');
+  return new URL(href!, page.url()).searchParams.get('merchant')!;
+}
+
+test.beforeEach(async ({page}) => {
+  await page.clock.setFixedTime(MERCHANTS_NOW);
+});
+
+test('a later page of a merchant’s transactions that fails keeps the listed ones and tries that page again', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData(
+    fetchedToday(
+      Array.from({length: 25}, (_, index) =>
+        burgerPayment(`2026-10-${String(25 - index).padStart(2, '0')}`, '-8.00'),
+      ),
+    ),
+  );
+  const merchant = await merchantIdOf(page, BURGER);
+  const later = await failLaterPages(page, '**/bank-transactions?**', (params) => {
+    const index = params.get('pagination[pageIndex]');
+    return params.has('filter[merchantGroup]') && index && index !== '0' ? index : null;
+  });
+  await page.goto(`/insights?merchant=${merchant}`);
+  const {transactions, transactionCount, items, rows} = merchantPanel(page);
+  await expect(transactionCount).toHaveText('25 transactions');
+  await expectFailedPageRetried(transactions, items, later, {loaded: 10, after: 20});
+  expect(await rows.evaluateAll(transactionIdsOf)).toEqual(
+    bankAccounts[0].transactionIds.slice(0, 20),
+  );
+});
+
+test('merchant details lead with the total, then facts, folded statement names, periods and transactions', async ({
+  page,
+  bankData,
+}) => {
+  test.slow();
+  await bankData(fetchedToday(burgerYear()));
+  await page.setViewportSize({width: 375, height: 812});
+  const merchant = await merchantIdOf(page, BURGER);
+  const periods: URLSearchParams[] = [];
+  const listed: URLSearchParams[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.endsWith(`/merchants/${merchant}/periods`)) periods.push(url.searchParams);
+    if (url.pathname.endsWith('/bank-transactions')) listed.push(url.searchParams);
+  });
+  await page.goto(`/insights?merchant=${merchant}`);
+
+  const details = merchantPanel(page);
+  const name = details.name(BURGER);
+  await expect(name).toBeVisible();
+  await expect(details.total).toHaveText('€90.40');
+  await expect(details.caption).toHaveText('Spent across 9 payments since Oct 2025');
+  await expect(details.factLabels).toHaveText([
+    'Average',
+    'How often',
+    'First payment',
+    'Latest payment',
+    'Refunded',
+    'Not in totals',
+  ]);
+  await expect(details.factValues).toHaveText([
+    '€11.16',
+    'About monthly',
+    '20 Oct 2025',
+    '14 Oct 2026',
+    '€10.00',
+    '2 transactions without a converted amount',
+  ]);
+  await animationsSettled(details.root);
+  const tops = await Promise.all(
+    [
+      details.total,
+      name,
+      details.caption,
+      details.factLabels.first(),
+      details.statementNames,
+      details.overTime,
+      details.transactions,
+    ].map(async (part) => (await boxOf(part)).y),
+  );
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
+
+  const {overTime, readout, interval} = details;
+  const surface = panelChart(overTime).locator('svg.recharts-surface');
+  await expect(chartBars(overTime)).toHaveCount(2);
+  const billFill = await themeColour(page, 'chart-primary');
+  await expect.poll(() => barFills(overTime)).toEqual([billFill]);
+  const chartTop = (await boxOf(surface)).y;
+  await inspectBar(page, chartBars(overTime).first());
+  await expect(details.total).toHaveText('€40.00');
+  await expect(readout).toHaveText('Aug 2026');
+  await expect(interval).toBeHidden();
+  expect((await boxOf(surface)).y).toBe(chartTop);
+  await expect(details.caption).toBeVisible();
+  await inspectBar(page, chartBars(overTime).last());
+  await expect(details.total).toHaveText('€30.40');
+  await expect(readout).toHaveText('Oct 2026 so far');
+  await name.hover();
+  await expect(details.total).toHaveText('€90.40');
+  await expect(readout).toHaveText('');
+  await expect(interval).toBeVisible();
+  await expect(
+    overTime.getByRole('table', {name: 'Spending per month'}).getByRole('row'),
+  ).toHaveCount(13);
+  await interval.getByRole('radio', {name: 'Year'}).click();
+  await expect(overTime.getByRole('table', {name: 'Spending per year'})).toContainText('2026€70');
+  expect(
+    periods.some(
+      (params) => params.get('interval') === 'year' && params.get('to') === '2026-10-18',
+    ),
+  ).toBe(true);
+
+  await expect(details.names).toHaveCount(0);
+  await details.foldNames.click();
+  await expect(details.foldNames).toHaveText('2 names on your statements');
+  await expect(details.foldNames).toHaveAttribute('aria-expanded', 'true');
+  await expect(details.names).toHaveCount(2);
+  await expect(details.names.first()).toContainText(/^.+7 payments · last .+€72\.40$/);
+
+  await expect(details.transactionCount).toHaveText('12 transactions');
+  const {rows} = details;
+  await expect(rows.first()).toContainText('14 Oct · Pending');
+  await expect(rows.nth(1)).toContainText('12 Oct');
+  await expect(rows.nth(1)).not.toContainText('Pending');
+  expect(listed.some((params) => params.get('filter[merchantGroup]') === merchant)).toBe(true);
+  await expectNoHorizontalOverflow(page);
+  await animationsSettled(details.root);
+  const rowAndTile = async () => {
+    const [row, tile] = await Promise.all([
+      boxOf(rows.first()),
+      boxOf(rows.first().getByTestId('merchant-logo-tile')),
+    ]);
+    return {row: row.height, tile: [tile.width, tile.height]};
+  };
+  expect(await rowAndTile()).toEqual({row: 60, tile: [36, 36]});
+  const lastInDrawer = () => rows.last().evaluate(isInScroller);
+  expect(await lastInDrawer()).toBe(false);
+  await name.hover();
+  await expect(async () => {
+    if (!(await lastInDrawer())) await page.mouse.wheel(0, 360);
+    expect(await lastInDrawer()).toBe(true);
+  }).toPass();
+  await page.setViewportSize({width: 1440, height: 900});
+  await expect(page.getByRole('complementary', {name: 'Merchant'})).toBeVisible();
+  expect(await rowAndTile()).toEqual({row: 60, tile: [36, 36]});
+
+  await details.openInTransactions.click();
+  await expect(page).toHaveURL(new RegExp(`/transactions\\?merchantGroup=${merchant}`));
+  await expect(page.getByRole('button', {name: `Remove filter: ${BURGER}`})).toBeVisible();
+});
+
+test('a merchant without transactions shows not found', async ({page, bankData}) => {
+  await bankData(fetchedToday(burgerYear()));
+  await page.goto(`/insights?merchant=${UNKNOWN_MERCHANT}`);
+  const panel = merchantPanel(page).root;
+  await expect(panel.getByRole('heading', {name: 'Merchant not found'})).toBeVisible();
+  await panel.getByRole('button', {name: 'Close', exact: true}).click();
+  await expect(page).toHaveURL('/insights');
+  await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
+});
+
+test('a merchant can be closed while it loads, and one that fails offers to try again or close, in the side sheet below 1024px', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await page.setViewportSize({width: 900, height: 768});
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(MERCHANT, async (route) => {
+    await held;
+    await fulfillJson(route, {message: 'Internal server error'}, 500);
+  });
+  await page.goto(`/insights?merchant=${UNKNOWN_MERCHANT}`);
+  const panel = merchantPanel(page).root;
+  try {
+    await expect(panel.getByRole('img', {name: 'Loading merchant'})).toBeVisible();
+    await expect(panel.getByRole('button', {name: 'Close merchant'})).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(panel.getByRole('heading', {name: "Couldn't load this merchant"})).toBeVisible();
+  expect(await countAfterToasts(page, page.getByText("Couldn't load this merchant"))).toBe(1);
+  await expect(panel.getByRole('button', {name: 'Try again'})).toBeVisible();
+  await expect(panel).toHaveRole('dialog');
+  await panel.getByRole('button', {name: 'Close', exact: true}).click();
+  await expect(page).toHaveURL('/insights');
+});
+
+test('an invalid merchant id in the link opens Insights without it', async ({page, bankData}) => {
+  await bankData(fetchedToday(burgerYear()));
+  await page.goto('/insights?merchant=not-a-merchant');
+  await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
+  await expect(merchantPanel(page).root).toHaveCount(0);
+});
+
+async function expectFingerScrollsToLast(page: Page, sheet: Locator) {
+  const {transactionCount, rows} = merchantDetails(sheet);
+  await expect(transactionCount).toHaveText('12 transactions');
+  await animationsSettled(sheet);
+  const box = await boxOf(sheet);
+  const lastInSheet = () => rows.last().evaluate(isInScroller);
+
+  const cdp = await page.context().newCDPSession(page);
+  const x = box.x + box.width / 2;
+  const [from, to] = [box.y + box.height - 40, box.y + 120];
+  const swipeUp = async () => {
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y: from}]});
+    for (let step = 1; step <= 10; step++) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{x, y: from + ((to - from) * step) / 10}],
+      });
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+    }
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  };
+
+  expect(await lastInSheet()).toBe(false);
+  await expect(async () => {
+    if (!(await lastInSheet())) await swipeUp();
+    expect(await lastInSheet()).toBe(true);
+  }).toPass();
+  expect((await boxOf(sheet)).y).toBe(box.y);
+}
+
+test.describe('on a touch phone', () => {
+  test.use({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+  test.skip(
+    ({browserName}) => browserName !== 'chromium',
+    'Touch gestures are sent with Chromium DevTools.',
+  );
+
+  test('a finger scrolls a merchant opened from Insights', async ({page, bankData}) => {
+    await bankData(fetchedToday(burgerYear()));
+    await page.goto(`/insights?merchant=${await merchantIdOf(page, BURGER)}`);
+    await expectFingerScrollsToLast(page, merchantPanel(page).root);
+  });
+
+  test('a finger scrolls a merchant opened from transaction details', async ({page, bankData}) => {
+    const {bankAccounts} = await bankData(fetchedToday(burgerYear()));
+    await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+    await transactionDetails(page).merchant.click();
+    await expectFingerScrollsToLast(page, transactionDetails(page).root);
+  });
+});
