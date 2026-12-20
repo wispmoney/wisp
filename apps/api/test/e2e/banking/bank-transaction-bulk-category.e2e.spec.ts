@@ -4,6 +4,7 @@ import {Server} from 'node:net';
 import {DeepPartial} from 'typeorm';
 
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
+import {BankingConnectionLockService} from '@modules/banking/services/banking-connection-lock.service';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
@@ -83,7 +84,16 @@ describe('Bulk category', () => {
 					),
 				),
 			);
-		return {agent: owner.agent, otherAgent: other.agent, rows, selection, reload, snapshot};
+		return {
+			owner: owner.owner,
+			bankAccount: owner.bankAccount,
+			agent: owner.agent,
+			otherAgent: other.agent,
+			rows,
+			selection,
+			reload,
+			snapshot,
+		};
 	}
 
 	it('previews the other rows from the selected payees that changing all would move, without saving anything', async () => {
@@ -226,6 +236,72 @@ describe('Bulk category', () => {
 		] as const) {
 			expect({name, ...after[name]}).toEqual({name, ...before[name]});
 		}
+	});
+
+	it('changes just the payments of the recurring series the filter names', async () => {
+		const {bankAccount, agent, snapshot} = await seed();
+		const gym = await fixtures.createTransactions(
+			bankAccount,
+			['05', '06', '07', '08'].map((month) =>
+				categorizedRow(`2026-${month}-12`, '-20.00', {
+					description: 'Example Gym',
+					counterpartyName: 'Example Gym',
+					category: 'SERVICES',
+				}),
+			),
+		);
+		const {body: series} = await agent
+			.get(`/bank-transactions/${gym[0].id}/recurring`)
+			.query({asOf: '2026-08-20'})
+			.expect(200);
+		const before = await snapshot();
+
+		const response = await agent
+			.patch(UPDATE_PATH)
+			.send({filter: {recurringSeriesKey: series.key}, category: 'HEALTH', scope: 'SELECTED'})
+			.expect(200);
+
+		expect(response.body).toEqual({updated: 4, undoId: expect.any(String)});
+		for (const {id} of gym) {
+			expect(await fixtures.transactions.findOneByOrFail({id})).toMatchObject({
+				category: 'HEALTH',
+				categorySource: 'MANUAL',
+			});
+		}
+		expect(await snapshot()).toEqual(before);
+	});
+
+	it('waits for the sync lease of a bank whose rows the change of all follows up', async () => {
+		const {owner, agent, rows, reload} = await seed();
+		const savingsBank = await fixtures.createConnection(owner);
+		await fixtures.transactions.update(rows.cafeOther.id, {
+			bankAccountId: (await fixtures.createBankAccount(savingsBank)).id,
+		});
+		const before = pickCategory(await reload('cafeOther'));
+		const leases = app.get(BankingConnectionLockService);
+		const sync = await leases.acquire(savingsBank.id);
+		const acquire = leases.acquire.bind(leases);
+		let asked!: (value: 'waits') => void;
+		const asksForSavings = new Promise<'waits'>((resolve) => (asked = resolve));
+		const lease = jest.spyOn(leases, 'acquire').mockImplementation(async (connectionId, options) => {
+			if (connectionId === savingsBank.id) asked('waits');
+			return acquire(connectionId, options);
+		});
+		const update = agent
+			.patch(UPDATE_PATH)
+			.send({transactionIds: [rows.cafeA.id], category: 'TRAVEL', scope: 'ALL'})
+			.then((response) => response);
+		try {
+			await expect(Promise.race([asksForSavings, update.then(() => 'answers')])).resolves.toBe('waits');
+			expect(pickCategory(await reload('cafeOther'))).toEqual(before);
+		} finally {
+			sync.stop();
+			await sync.release();
+			lease.mockRestore();
+		}
+
+		expect((await update).body).toEqual({updated: 4, undoId: expect.any(String)});
+		expect(await reload('cafeOther')).toMatchObject({category: 'TRAVEL', categorySource: 'HISTORY'});
 	});
 
 	it('refuses a selection holding another owner’s transaction or an unknown id, and writes nothing', async () => {
