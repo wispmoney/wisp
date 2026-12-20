@@ -39,9 +39,9 @@ import {
 } from '@wisp/contracts';
 import {z} from 'zod';
 
+import {DEFAULT_PAGE_SIZE} from '@core/pagination/pagination.constants';
 import {dateInTimeZone} from '@core/time/app-time-zone';
 
-import {DEFAULT_BANK_TRANSACTION_PAGE_SIZE} from '../api/dtos/bank-transaction-query.dto';
 import {safeErrorStack} from '../bank-sync-failure';
 import {BANK_DATA_NOTICE, wrapBankData} from './bank-data';
 import {ToolReadError} from './errors';
@@ -190,7 +190,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 			page: z.int().min(0).default(0),
 			pageSize: z
 				.union(BANK_TRANSACTION_PAGE_SIZE_OPTIONS.map((size) => z.literal(size)))
-				.default(DEFAULT_BANK_TRANSACTION_PAGE_SIZE),
+				.default(DEFAULT_PAGE_SIZE),
 		}),
 		({filters, sort, page, pageSize}) => reader.searchTransactions({filters, sort, page, pageSize}),
 	);

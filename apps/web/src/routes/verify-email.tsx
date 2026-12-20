@@ -1,6 +1,5 @@
 import {useIsMutating, useQuery} from '@tanstack/react-query';
 import {Link, createFileRoute, redirect, useNavigate} from '@tanstack/react-router';
-import {zodValidator} from '@tanstack/zod-adapter';
 import type {Account} from '@wisp/contracts';
 import {useEffect, useRef} from 'react';
 import {toast} from 'sonner';
@@ -22,7 +21,7 @@ const VERIFIED_CHECK_INTERVAL_MS = 5000;
 
 export const Route = createFileRoute('/verify-email')({
   component: VerifyEmailIndex,
-  validateSearch: zodValidator(searchParamsSchema),
+  validateSearch: searchParamsSchema,
   beforeLoad: ({context, search}) => {
     if (context.isAuthenticated && context.isEmailVerified) {
       toast.info('Your email has already been verified.', {id: 'email-already-verified'});

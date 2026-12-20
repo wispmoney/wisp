@@ -1,7 +1,7 @@
+import {bankTransactionFilterSchema} from '@wisp/contracts';
 import {IsOptional, validateSync} from 'class-validator';
 import 'reflect-metadata';
 
-import {BankTransactionDateFilterDto} from '@modules/banking/api/dtos/bank-transaction-query.dto';
 import {BankTransactionSummaryQueryDto} from '@modules/banking/api/dtos/bank-transaction-summary-query.dto';
 
 import {IsCalendarDate} from './is-calendar-date';
@@ -65,18 +65,13 @@ describe('calendar-date validation', () => {
 	});
 
 	it.each([...validDates, ...invalidDates])('keeps the date filter and summary validation aligned for %p', (date) => {
-		const dateFilter = validateSync(Object.assign(new BankTransactionDateFilterDto(), {from: date, to: date}));
+		const dateFilter = bankTransactionFilterSchema.safeParse({date: {from: date, to: date}});
 		const summary = validateSync(
 			Object.assign(new BankTransactionSummaryQueryDto(), {month: '2026-10', asOf: date}),
 		);
 		const requiredConstraints = Object.keys(constraints(date));
-		const optionalConstraints = date == null ? [] : requiredConstraints;
 
-		for (const property of ['from', 'to']) {
-			expect(Object.keys(dateFilter.find((error) => error.property === property)?.constraints ?? {})).toEqual(
-				optionalConstraints,
-			);
-		}
+		expect(dateFilter.success).toBe(date === undefined || requiredConstraints.length === 0);
 		expect(Object.keys(summary.find((error) => error.property === 'asOf')?.constraints ?? {})).toEqual(
 			requiredConstraints,
 		);

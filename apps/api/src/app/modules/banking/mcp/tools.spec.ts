@@ -290,12 +290,16 @@ describe('MCP tool registration', () => {
 	});
 
 	it.each([
-		['list_merchants', {search: '€'.repeat(201)}, 200],
-		['search_transactions', {filters: {search: '€'.repeat(1001)}}, 1000],
-	])('refuses a %s search longer than its limit before reading, naming the limit: %j', async (name, args, max) => {
+		['list_merchants', {search: '€'.repeat(201)}, 'Search must contain at most 200 characters. at search'],
+		[
+			'search_transactions',
+			{filters: {search: '€'.repeat(1001)}},
+			'Too big: expected string to have <=1000 characters at filters.search',
+		],
+	])('refuses a %s search longer than its limit before reading, naming the limit: %j', async (name, args, rule) => {
 		const result = await call(name, args);
 		expect(result.isError).toBe(true);
-		expect(JSON.stringify(result.content)).toContain(`Search must contain at most ${max} characters.`);
+		expect(JSON.stringify(result.content)).toContain(rule);
 		expect(calls).toEqual([]);
 	});
 

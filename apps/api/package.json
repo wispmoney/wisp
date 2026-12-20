@@ -42,7 +42,8 @@
 		"pretest:e2e": "node scripts/check-installed.mjs && npm run contracts:build",
 		"pretest:e2e:cov": "node scripts/check-installed.mjs && npm run contracts:build",
 		"prelint": "npm run contracts:build",
-		"prelint:check": "npm run contracts:build"
+		"prelint:check": "npm run contracts:build",
+		"prepare": "node scripts/link-contracts-peers.mjs"
 	},
 	"dependencies": {
 		"@anthropic-ai/sdk": "1.20.0",

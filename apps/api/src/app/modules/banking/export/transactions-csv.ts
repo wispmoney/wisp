@@ -1,9 +1,8 @@
-import {BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS} from '@wisp/contracts';
+import {BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS, type BankTransactionFilter} from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
-import type {BankTransactionFilterQueryDto} from '../api/dtos/bank-transaction-query.dto';
 import {isPendingStatus} from '../bank-transaction-row-rules';
 import type {BankTransaction} from '../bank-transaction.entity';
 import {normalizeIban} from '../own-transfer/iban';
@@ -43,7 +42,7 @@ type ExportRaw = Omit<ExportedTransaction, 'account' | 'pending' | 'description'
 export async function findExportedTransactions(
 	repository: Repository<BankTransaction>,
 	accountId: Account['id'],
-	filter?: BankTransactionFilterQueryDto,
+	filter?: BankTransactionFilter,
 	recurringTransactionIds?: readonly string[],
 ): Promise<ExportedTransaction[]> {
 	const query = createOwnerScopedQuery(repository, accountId);

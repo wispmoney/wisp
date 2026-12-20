@@ -1,5 +1,4 @@
 import {Link, createFileRoute} from '@tanstack/react-router';
-import {zodValidator} from '@tanstack/zod-adapter';
 import {z} from 'zod';
 
 import {Button} from '@/components/ui/button';
@@ -20,7 +19,7 @@ const searchParamsSchema = z.object({
 
 export const Route = createFileRoute('/login')({
   component: LogIn,
-  validateSearch: zodValidator(searchParamsSchema),
+  validateSearch: searchParamsSchema,
   beforeLoad: ({context}) => {
     handleUnauthenticatedRedirect(context);
   },
