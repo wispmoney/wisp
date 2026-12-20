@@ -125,7 +125,7 @@ const INTERNAL = `An internal movement is defined once: isInternalMovement, isFi
 const INTERNAL_SQL = `"?financialEventType"?\\s+IS\\s+(NOT\\s+)?NULL|"?ownTransferEvidence"?\\s+IS\\s+NULL|'CURRENCY_EXCHANGE'`;
 const CRITERIA_CALL =
 	'CallExpression[callee.property.name=/^(update|delete|softDelete|restore|findBy|findOneBy|findOneByOrFail|findAndCountBy|countBy|existsBy)$/]';
-const QUERY_WHERE = 'CallExpression[callee.property.name=/^(where|andWhere|orWhere)$/] > ObjectExpression';
+const QUERY_WHERE = 'CallExpression[callee.property.name=/^(where|andWhere|orWhere)$/] > *.arguments';
 const criteriaKey = (pattern) =>
 	`:matches(Property[key.name='where'], ${CRITERIA_CALL} > :matches(ObjectExpression, ArrayExpression).arguments:first-child, ${QUERY_WHERE}) Property[key.name=${pattern}]`;
 const rowRules = restrictedSyntax('Report row rules are read from their owner.', {

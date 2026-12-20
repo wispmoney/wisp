@@ -151,6 +151,7 @@ ruleTester.run('wisp/row-rules', wisp.rules['row-rules'], {
 		{code: 'repository.findBy([{bankAccountId}, {financialEventType: IsNull()}]);', errors: 1},
 		{code: "query.andWhere({transactionStatus: Not('BOOK')});", errors: 1},
 		{code: 'query.orWhere({bankAccount: {isHidden: false}});', errors: 1},
+		{code: 'query.orWhere([{financialEventType: IsNull()}, {id}]);', errors: 1},
 	],
 });
 
