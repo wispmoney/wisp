@@ -5,6 +5,7 @@ import type {ReportScope, ReportScopeQuery} from './dashboard.js';
 import type {ErrorResponse} from './errors.js';
 import {MERCHANT_GROUP_ID_PATTERN} from './merchants.js';
 import {queryDecoded, queryNumber} from './query.js';
+import {calendarDate, characterCount} from './request-fields.js';
 import {RECURRING_SERIES_KEY_PATTERN, type RecurringCadence, type RecurringSeriesStatus} from './recurring.js';
 import type {Tag} from './tags.js';
 
@@ -226,19 +227,13 @@ export const BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS = [
 export type BankTransactionInternalMovementKind = (typeof BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS)[number];
 
 const DATE_SORT_FIELD_OLDER_CLIENTS_SEND = 'bookingDate';
-const VARIATION_SELECTORS = /[\uFE0E\uFE0F]/g;
-
-const characterCount = (value: string) => [...value.replace(VARIATION_SELECTORS, '')].length;
-
 /** Text of at most `max` characters, named `name` in the refusal; a character written with two UTF-16 units, or with a variation selector, counts once. */
 export const limitedText = (name: string, max: number) =>
 	z.string().refine((value) => characterCount(value) <= max, `${name} must contain at most ${max} characters.`);
 
 /** Search text of at most `max` characters, counted as {@link limitedText} counts them. */
 export const searchText = (max: number) => limitedText('Search', max);
-const FIRST_CALENDAR_DATE = '0100-01-01';
-const calendarDate = z.iso.date().refine((date) => date >= FIRST_CALENDAR_DATE, 'Invalid ISO date');
-const dateRange = z.object({from: calendarDate.optional(), to: calendarDate.optional()});
+const dateRange = z.object({from: calendarDate().optional(), to: calendarDate().optional()});
 const amountBound = z.string().regex(new RegExp(BANK_TRANSACTION_AMOUNT_FILTER_PATTERN));
 
 /** The list's filters as JSON. Sent as `filter[...]` query parameters, they are read by {@link bankTransactionFilterQuerySchema}. */

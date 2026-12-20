@@ -53,6 +53,15 @@ export function expectValidationMessage(response: Response, pattern: RegExp): vo
 	);
 }
 
+export function expectInvalidField(response: Response, field: string): void {
+	expect(response.body).toEqual({
+		statusCode: 400,
+		code: INVALID_REQUEST_CODE,
+		message: INVALID_REQUEST_MESSAGE,
+		fields: expect.arrayContaining([{field, rule: expect.any(String)}]),
+	});
+}
+
 export async function createVerifiedAccount(
 	httpServer: Server,
 	mailpitApiUrl: string,
