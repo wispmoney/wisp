@@ -17,6 +17,7 @@ import {Progress} from '@/components/ui/progress';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {Sheet, SheetContent, SheetDescription, SheetTitle} from '@/components/ui/sheet';
 import {Skeleton} from '@/components/ui/skeleton';
+import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {useHasRail} from '@/hooks/use-has-rail';
 import {NativeScrollContext} from '@/hooks/use-native-scroll';
 import {api, wasToasted} from '@/utils/api';
@@ -59,7 +60,14 @@ export type CategorizeList = 'uncategorized' | 'waiting';
 
 type Trail = {ids: string[]; doneBefore: number[]; at: number | null};
 
-export function CategorizeOneByOne({list, onClose}: {list: CategorizeList; onClose: () => void}) {
+type CategorizeOneByOneProps = {list: CategorizeList; onClose: () => void};
+
+export function CategorizeOneByOne(props: CategorizeOneByOneProps) {
+  const accountId = useCurrentAccountId();
+  return <OneByOneWalk key={accountId} {...props} />;
+}
+
+function OneByOneWalk({list, onClose}: CategorizeOneByOneProps) {
   const [sorted, setSorted] = useState<string[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [trail, setTrail] = useState<Trail>({ids: [], doneBefore: [], at: null});

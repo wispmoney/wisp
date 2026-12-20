@@ -2,6 +2,7 @@ import {QueryClient, useQuery, useQueryClient} from '@tanstack/react-query';
 import {BankTransaction} from '@wisp/contracts';
 
 import {api} from '@/utils/api';
+import {loadedThisPage} from '@/utils/saved-data';
 
 import {type CachedTransactionList, listedPages} from './listed-transactions';
 import {bankQueryKeys} from './query-keys';
@@ -38,7 +39,7 @@ export const useGetBankTransaction = (id: BankTransaction['id'], enabled = true)
     ...bankTransactionQueryOptions(id),
     enabled: enabled && Boolean(id),
     placeholderData: () => findListedBankTransaction(queryClient, id),
-    staleTime: (query) => (query.state.dataUpdatedAt < performance.timeOrigin ? 0 : 30_000),
+    staleTime: (query) => (loadedThisPage(query.state.dataUpdatedAt) ? 30_000 : 0),
     retry: false,
   });
 
