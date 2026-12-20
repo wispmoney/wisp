@@ -33,6 +33,7 @@ import {
 } from '../../utils/layout';
 import {overSettings} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
+import {filterChip} from '../../utils/transaction-filters';
 
 const PAYMENTS = [
   {name: 'Example Bakery', amount: '12.00', day: '2026-09-20'},
@@ -74,8 +75,6 @@ async function tagId(page: Page, name: string) {
 }
 
 const rowButton = (page: Page, name: string) => transactionRow(page, name).open;
-const removeFilter = (page: Page, value: string) =>
-  page.getByRole('button', {name: `Remove filter: ${value}`, exact: true});
 const propertyRow = (scope: Locator, label: string) =>
   scope
     .locator('div')
@@ -156,7 +155,7 @@ test.describe('notes and tags', () => {
       expect((await savedTags(page)).find((tag) => tag.name === 'Italy')?.color).toBe('orange');
     });
 
-    test('tags a row from its details with a tag it already has', async ({page, bankData}) => {
+    test('tags a row from its details with a tag another row has', async ({page, bankData}) => {
       await addPayments(bankData, {'Example Museum': [ITALY]});
       await page.goto('/transactions');
       const details = transactionDetails(page).root;
@@ -184,14 +183,14 @@ test.describe('notes and tags', () => {
       const panel = await filterPanel(page).open('Tags');
       await panel.getByRole('option', {name: /Rome trip/}).click();
       await page.keyboard.press('Escape');
-      await expect(removeFilter(page, 'Rome trip')).toBeVisible();
+      await expect(filterChip(page, 'Rome trip')).toBeVisible();
       const totals = transactionList(page).totals;
       await expect.poll(() => visibleText(totals)).toContain('Spent €300.50');
       await expect(rowButton(page, 'Example Museum')).toBeHidden();
       await expectAccessible(page);
 
       await page.reload();
-      await expect(removeFilter(page, 'Rome trip')).toBeVisible();
+      await expect(filterChip(page, 'Rome trip')).toBeVisible();
       await expect.poll(() => visibleText(totals)).toContain('Spent €300.50');
       await expect(rowButton(page, 'Example Hotel')).toBeVisible();
       await expect(rowButton(page, 'Example Railways')).toBeVisible();
@@ -223,7 +222,7 @@ test.describe('notes and tags', () => {
       expect(sent.getAll('filter[tagIds][]')).toEqual([italy]);
       expect(sent.get('filter[date][from]')).toBe('2026-10-01');
       expect(sent.get('filter[date][to]')).toBe('2026-10-12');
-      await expect(removeFilter(page, 'Italy')).toBeVisible();
+      await expect(filterChip(page, 'Italy')).toBeVisible();
       await expect.poll(() => visibleText(transactionList(page).totals)).toContain('Spent €318.50');
       const payments = page.getByRole('button', {name: /^Example .*tagged Italy/});
       await expect(payments).toHaveCount(3);
@@ -335,7 +334,7 @@ test.describe('notes and tags', () => {
         expect(response.ok()).toBe(true);
       };
       await page.goto(`/transactions?tagIds=${encodeURIComponent(JSON.stringify([id]))}`);
-      await expect(removeFilter(page, 'Rome trip')).toBeVisible();
+      await expect(filterChip(page, 'Rome trip')).toBeVisible();
       await renameElsewhere('Rome 2026');
 
       const {settings, edit, colour} = await tagSettings(page);
@@ -353,7 +352,7 @@ test.describe('notes and tags', () => {
       await renameElsewhere('Rome 2026');
 
       await page.goBack();
-      await expect(removeFilter(page, 'Rome 2026')).toBeVisible();
+      await expect(filterChip(page, 'Rome 2026')).toBeVisible();
       await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/tagged Rome 2026/);
     });
 
@@ -387,15 +386,20 @@ test.describe('notes and tags', () => {
         });
       });
 
-      test('asks for a tag to merge into, and offers to count the result again when counting fails', async ({
+      test('asks for a tag to merge into, and offers every tag but the one merged', async ({
         page,
       }) => {
-        const {dialog, confirm, result} = await openMerge(page);
+        const {dialog, confirm} = await openMerge(page);
         await confirm.click();
         await expect(dialog.getByRole('alert')).toHaveText('Choose a tag.');
         await dialog.getByRole('combobox', {name: 'Merge into'}).click();
         await expect(page.getByRole('option', {name: 'Italy'})).toBeVisible();
         await expect(page.getByRole('option', {name: 'Rome 2026'})).toBeHidden();
+      });
+
+      test('offers to count the result again when counting it fails', async ({page}) => {
+        const {dialog, confirm, result} = await openMerge(page);
+        await dialog.getByRole('combobox', {name: 'Merge into'}).click();
         await errorReply(page, '**/bank-transactions/totals*');
         await page.clock.install();
         await page.getByRole('option', {name: 'Italy'}).click();
@@ -451,10 +455,15 @@ test.describe('notes and tags', () => {
       });
     });
 
-    test('the only tag offers no merge, and a failed delete says so once and keeps the tag open', async ({
-      page,
-      bankData,
-    }) => {
+    test('the only tag offers no merge', async ({page, bankData}) => {
+      await addPayments(bankData, {'Example Museum': [ITALY]});
+      const {settings, edit} = await tagSettings(page);
+      await settings.getByRole('button', {name: /^Italy/}).click();
+      await expect(edit.getByRole('button', {name: 'Delete tag'})).toBeVisible();
+      await expect(edit.getByRole('button', {name: 'Merge into another tag'})).toHaveCount(0);
+    });
+
+    test('a failed delete says so once and keeps the tag open', async ({page, bankData}) => {
       await addPayments(bankData, {
         'Example Bakery': [ITALY],
         'Example Hotel': [ITALY],
@@ -463,7 +472,6 @@ test.describe('notes and tags', () => {
       });
       const {settings, edit} = await tagSettings(page);
       await settings.getByRole('button', {name: /^Italy/}).click();
-      await expect(edit.getByRole('button', {name: 'Merge into another tag'})).toHaveCount(0);
       await edit.getByRole('button', {name: 'Delete tag'}).click();
       const confirmation = overSettings(page);
       await expect(confirmation.getByRole('heading', {name: 'Delete tag'})).toBeVisible();

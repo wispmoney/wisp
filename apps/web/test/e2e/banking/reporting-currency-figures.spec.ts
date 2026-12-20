@@ -2,6 +2,7 @@ import type {Request as ApiRequest, Page, Route} from '@playwright/test';
 import type {
   MerchantGroupsResponse,
   ReportingCurrency,
+  ReportingCurrencyUpdateRequest,
   ScopedMerchantRanking,
   ScopedRecurringSeriesLists,
   TestBankDataRequest,
@@ -61,7 +62,7 @@ const laterSync = (bankData: BankData) =>
 
 function chooseElsewhere(page: Page, currency: string) {
   return page.request.put(`${API_URL}/reporting-currency`, {
-    data: {currency},
+    data: {currency} satisfies ReportingCurrencyUpdateRequest,
     headers: APP_ORIGIN_HEADERS,
   });
 }

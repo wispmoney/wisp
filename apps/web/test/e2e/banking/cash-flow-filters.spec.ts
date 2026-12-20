@@ -283,7 +283,7 @@ test.describe('filters set from a panel and from the search box', () => {
     await expect(rows).toHaveCount(tenToTwenty.total);
   });
 
-  test('a filter found in the search box shows as a chip that changes and removes it, and Clear drops every filter', async ({
+  test('a filter found in the search box shows as a chip that changes and removes it', async ({
     page,
   }) => {
     await page.goto(`${SPENDING_URL}&amount=${searchParam({min: 10, max: 20})}`);
@@ -320,9 +320,17 @@ test.describe('filters set from a panel and from the search box', () => {
     await expect(page).not.toHaveURL(/categorySources/);
     await expect(chips).toHaveText(['€10 – €20', 'Spending']);
     await expect(rows).toHaveCount(3);
+  });
+
+  test('Clear drops every filter', async ({page}) => {
+    await page.goto(
+      `${SPENDING_URL}&amount=${searchParam({min: 10, max: 20})}&categorySources=${searchParam(['MANUAL'])}`,
+    );
+    const chips = transactionList(page).chips;
+    await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual']);
     await page.getByRole('button', {name: 'Clear', exact: true}).click();
     await expect(chips).toHaveCount(0);
-    await expect(page).not.toHaveURL(/cashFlows|amount/);
+    await expect(page).not.toHaveURL(/cashFlows|amount|categorySources/);
   });
 });
 
@@ -386,11 +394,11 @@ test.describe('the filter search box', () => {
     // Playwright: page.route misses requests a service worker answers.
     test.use({serviceWorkers: 'block'});
 
-    test('says it is searching merchants until they answer, then finds none or the merchant', async ({
+    test('says it is searching merchants until they answer, then that none match', async ({
       page,
     }) => {
       await page.goto('/transactions');
-      const {menu, filterSearch, found} = await searchFilters(page);
+      const {menu, filterSearch} = await searchFilters(page);
       const releaseMerchants = await holdRequests(page, /\/merchants\?search=/);
       const searchStatus = menu.getByRole('status');
       try {
@@ -403,6 +411,11 @@ test.describe('the filter search box', () => {
         releaseMerchants();
       }
       await expect(searchStatus).toHaveText('No filters found');
+    });
+
+    test('finds a merchant by name', async ({page}) => {
+      await page.goto('/transactions');
+      const {filterSearch, found} = await searchFilters(page);
       await filterSearch.fill('Example Store');
       await expect(found.filter({hasText: 'Example Store'}).first()).toContainText('Merchant');
     });

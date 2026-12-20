@@ -26,7 +26,7 @@ import {
   rateLimited,
 } from '../../utils/api-mocks';
 import {chooseDeleteEverything} from '../../utils/bank-connections';
-import {reopenTab, watchConnections} from '../../utils/bank-refresh';
+import {nextFrames, reopenTab, watchConnections} from '../../utils/bank-refresh';
 import {boxOf, expectNoHorizontalOverflow, layoutShifts} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -107,7 +107,7 @@ test.describe('choosing the main currency', () => {
   test.describe('the question on Accounts', () => {
     test.use({viewport: {width: 1440, height: 900}});
 
-    const ask = async (page: Page, bankData: BankData) => {
+    const askOnAccounts = async (page: Page, bankData: BankData) => {
       await bankData({bankName: 'Example Bank', accounts: [accountIn('EUR'), accountIn('GBP', 3)]});
       await page.goto('/accounts');
       const setup = page.getByRole('region', {name: QUESTION});
@@ -123,7 +123,7 @@ test.describe('choosing the main currency', () => {
       page,
       bankData,
     }) => {
-      const {setup, picker, save, suggested} = await ask(page, bankData);
+      const {setup, picker, save, suggested} = await askOnAccounts(page, bankData);
       await expect(setup).toContainText('Your accounts are in EUR and GBP.');
       const title = await boxOf(page.getByRole('heading', {name: 'Accounts', level: 1}));
       const box = await boxOf(setup);
@@ -140,13 +140,7 @@ test.describe('choosing the main currency', () => {
       bankData,
     }) => {
       const connections = await watchConnections(page);
-      let reads = 0;
-      page.on('response', (response) => {
-        const request = response.request();
-        if (request.url() === `${API_URL}/reporting-currency` && request.method() !== 'PUT')
-          reads++;
-      });
-      const {picker, save, suggested} = await ask(page, bankData);
+      const {picker, save, suggested} = await askOnAccounts(page, bankData);
       await expect(picker).toHaveText('GBP · British Pound');
 
       await picker.click();
@@ -173,10 +167,11 @@ test.describe('choosing the main currency', () => {
       const syncing = Promise.all([answered('/bank-connections'), answered('/reporting-currency')]);
       await reopenTab(page);
       await syncing;
-      const readsBefore = reads;
       connections.change = null;
+      const reread = answered('/reporting-currency');
       await page.clock.fastForward(5_000);
-      await expect.poll(() => reads).toBeGreaterThan(readsBefore);
+      await (await reread).finished();
+      await nextFrames(page);
       await expect(picker).toHaveText('EUR · Euro');
     });
 
@@ -188,14 +183,15 @@ test.describe('choosing the main currency', () => {
       page.on('response', (response) => {
         const request = response.request();
         if (request.url() === `${API_URL}/reporting-currency` && request.method() === 'PUT')
-          if (response.ok()) saved.push((request.postDataJSON() as {currency: string}).currency);
+          if (response.ok())
+            saved.push((request.postDataJSON() as ReportingCurrencyUpdateRequest).currency);
       });
       await errorReply(page, `${API_URL}/reporting-currency`, {
         method: 'PUT',
         times: 1,
         body: {statusCode: 500, message: 'Internal server error'},
       });
-      const {setup, picker, save} = await ask(page, bankData);
+      const {setup, picker, save} = await askOnAccounts(page, bankData);
       await picker.click();
       await page
         .getByRole('dialog', {name: 'Main currency'})
