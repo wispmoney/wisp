@@ -151,6 +151,64 @@ const accountBank = restrictedSyntax("An account's bank is read from its owner."
 	"CallExpression[callee.name='bankNameSpelling']": ACCOUNT_BANK,
 });
 
+const RAW_SQL = `Plain reads and writes go through a repository or the query builder. Raw SQL is only for a Postgres feature, in a file eslint.config.js allows, read through rawQuery (src/app/core/database/raw-query.ts; apps/api/AGENTS.md, "Code rules").`;
+const rawSql = restrictedSyntax('Raw SQL stays in the files that need a Postgres feature.', {
+	"CallExpression[callee.property.name='query']": RAW_SQL,
+	"CallExpression[callee.name='rawQuery']": RAW_SQL,
+});
+
+const OWNER_JOIN = `An account-owned query checks its owner through createOwnerScopedQuery, ownedBankAccountSql or ownedTransactionSql (apps/api/AGENTS.md, "Code rules").`;
+const CONNECTION_QUALIFIERS = ['\\w*[cC]onnection', 'bank_connections'];
+const CONNECTION_ALIAS = /"?bank_connections"?\s+(?:AS\s+)?"?([A-Za-z_]\w*)"?/gi;
+const UNALIASED_OWNER = /bank_connections"?\s+WHERE\b[^)]*"accountId"\s*=/;
+const INTERPOLATION = '$0';
+
+function ownerColumns(text) {
+	const aliases = [...text.matchAll(CONNECTION_ALIAS)].map(([, alias]) => alias);
+	const qualifier = `(?<!\\w)"?(${[...CONNECTION_QUALIFIERS, ...aliases].join('|')})"?\\."?accountId"?`;
+	const comparison = new RegExp(`${qualifier}\\s*(?:=|IN\\b)|=\\s*${qualifier}`, 'g');
+	return [...text.matchAll(comparison)].map((match) => match[1] ?? match[2]);
+}
+
+function builderRootAlias(node) {
+	const call = node.parent;
+	if (call?.type !== 'CallExpression' || !call.arguments.includes(node)) return null;
+	let link = call.callee;
+	while (link?.type === 'MemberExpression' && link.object.type === 'CallExpression') {
+		const inner = link.object;
+		if (inner.callee.type === 'MemberExpression' && inner.callee.property.name === 'createQueryBuilder') {
+			const alias = inner.arguments.find((argument) => argument.type === 'Literal');
+			return alias?.value ?? null;
+		}
+		link = inner.callee;
+	}
+	return null;
+}
+
+const ownerJoin = {
+	meta: {
+		type: 'problem',
+		docs: {description: 'Owner checks go through the owner helpers.'},
+		schema: [],
+		messages: {ownerJoin: OWNER_JOIN},
+	},
+	create(context) {
+		function check(node, text) {
+			const root = builderRootAlias(node);
+			const handWritten = ownerColumns(text).some((qualifier) => qualifier !== root);
+			if (handWritten || UNALIASED_OWNER.test(text)) context.report({node, messageId: 'ownerJoin'});
+		}
+		return {
+			Literal(node) {
+				if (typeof node.value === 'string') check(node, node.value);
+			},
+			TemplateLiteral(node) {
+				check(node, node.quasis.map((quasi) => quasi.value.raw).join(INTERPOLATION));
+			},
+		};
+	},
+};
+
 const TEST_FUNCTION = /^(it|test|describe)$/;
 const TEST_CALL = `:matches(${[
 	`CallExpression[callee.name=${TEST_FUNCTION}]`,
@@ -174,5 +232,7 @@ module.exports = {
 		'test-titles': testTitles,
 		'row-rules': rowRules,
 		'account-bank': accountBank,
+		'raw-sql': rawSql,
+		'owner-join': ownerJoin,
 	},
 };
