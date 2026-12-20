@@ -262,13 +262,20 @@ describe('AI allowance', () => {
 	});
 
 	it('takes no units for a failed model call, and one for each row when its retry lands', async () => {
-		const {agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		await useAllowance(id, 2, today());
 		categorize.mockRejectedValueOnce(new BankTransactionCategorizationProviderError('Synthetic failure', false));
 
-		await importRows(agent, 'NL91ABNA0417164300', ['2026-06-01', '2026-06-02', '2026-06-03']);
+		await importRows(agent, 'NL91ABNA0417164300', ['2026-06-01', '2026-06-02']);
 		await waitFor(
 			() => rows(agent),
 			(found) => found.every(({categoryStatus}) => categoryStatus === 'FAILED'),
+		);
+		expect(await allowance(agent)).toEqual({left: 2, max: 3, dailyRefill: 2});
+		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
+		await waitFor(
+			() => queue.getJobCounts('active', 'waiting', 'prioritized', 'delayed'),
+			(counts) => Object.values(counts).every((count) => count === 0),
 		);
 		await app.get(CategorizationScheduler).reconcilePendingTransactions();
 		await waitFor(
