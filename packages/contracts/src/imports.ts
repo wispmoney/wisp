@@ -1,4 +1,5 @@
 import {ECB_CURRENCIES} from './ecb-currencies.js';
+import type {ErrorResponse} from './errors.js';
 
 /**
  * The format of a drop's files; `mixed` when the drop held files of more than one format, or bank CSV exports of
@@ -115,10 +116,7 @@ export type BankImportAccountQuestion = {
 };
 
 /** The body of a refused `POST /bank-imports`. */
-export type BankImportError = {
-	statusCode: number;
-	message: string;
-	code: BankImportErrorCode;
+export type BankImportError = ErrorResponse<BankImportErrorCode> & {
 	/** The refused file's 1-based position in the request; null when the refusal is about the whole drop. */
 	file: number | null;
 	/**

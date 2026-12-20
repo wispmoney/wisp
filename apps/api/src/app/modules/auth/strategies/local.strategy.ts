@@ -1,4 +1,4 @@
-import {BadRequestException, Injectable, UnauthorizedException} from '@nestjs/common';
+import {Injectable, UnauthorizedException} from '@nestjs/common';
 import {PassportStrategy} from '@nestjs/passport';
 import {plainToClass} from 'class-transformer';
 import {validate} from 'class-validator';
@@ -6,6 +6,8 @@ import {Request} from 'express';
 import {randomBytes} from 'node:crypto';
 import {Strategy} from 'passport-local';
 
+import {invalidRequest} from '@core/errors/wisp-error';
+import {invalidFields} from '@core/validation/validation-pipe';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 import {TwoFactorService} from '@modules/account/two-factor.service';
@@ -30,10 +32,7 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
 		const credentials = plainToClass(LogInDto, {email, password, twoFactorCode});
 		const errors = await validate(credentials);
 
-		if (errors.length > 0) {
-			const formattedErrors = errors.flatMap((err) => Object.values(err.constraints || {}));
-			throw new BadRequestException(formattedErrors);
-		}
+		if (errors.length > 0) throw invalidRequest(invalidFields(errors));
 
 		const account = await this.accountService.findByEmail(credentials.email);
 		const hash = account?.password ?? (await this.dummyPasswordHash);

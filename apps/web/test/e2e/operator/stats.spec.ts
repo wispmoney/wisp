@@ -1,5 +1,5 @@
 import type {
-  CodedErrorResponse,
+  ErrorResponse,
   NotCountedRequest,
   NotCountedResult,
   OperatorChange,
@@ -136,12 +136,11 @@ test('tells an operator without two-factor authentication to turn it on', async 
   freshAccount: _account,
 }) => {
   await signInAsOperator(page);
-  await mockApi<CodedErrorResponse<OperatorErrorCode>>(
+  await mockApi<ErrorResponse<OperatorErrorCode>>(
     page,
     '**/operator/stats',
     {
       statusCode: 403,
-      error: 'Forbidden',
       message: 'Turn on two-factor authentication in Settings › Security to open the stats page.',
       code: 'operator_two_factor_off',
     },

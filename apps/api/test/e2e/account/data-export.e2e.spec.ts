@@ -1,12 +1,17 @@
 import {INestApplication} from '@nestjs/common';
-import {type BankConnection, type BankTransaction, DATA_EXPORT_VALID_HOURS, type DataExport} from '@wisp/contracts';
+import {
+	AUTH_ERROR_MESSAGES,
+	type BankConnection,
+	type BankTransaction,
+	DATA_EXPORT_VALID_HOURS,
+	type DataExport,
+} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
 import {Clock} from '@core/time/clock';
-import {INVALID_PASSWORD} from '@modules/auth/api/constants/api-messages.constants';
 import {BankTransaction as BankTransactionRow} from '@modules/banking/bank-transaction.entity';
 import {DATA_EXPORT_READY_SUBJECT, DataExportService} from '@modules/data-export/data-export.service';
 import {END_OF_CENTRAL_DIRECTORY, LOCAL_FILE_HEADER} from '@modules/file-import/parsers/zip-format';
@@ -164,7 +169,7 @@ describe('Export all data', () => {
 
 		await owner.agent.post('/data-exports').send({}).expect(400);
 		const refused = await owner.agent.post('/data-exports').send({password: 'example-wrong-password'}).expect(401);
-		expect(refused.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
+		expect(refused.body).toMatchObject({code: 'invalid_password', message: AUTH_ERROR_MESSAGES.invalid_password});
 		expect((await owner.agent.get('/data-exports/latest').expect(200)).body).toEqual({export: null});
 
 		const started = await owner.agent

@@ -1,7 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 import type {
-  CodedErrorResponse,
   CreatedPersonalAccessToken,
+  ErrorResponse,
   PersonalAccessToken,
   PersonalAccessTokenCreateRequest,
 } from '@wisp/contracts';
@@ -520,9 +520,7 @@ test('a failed creation preserves the name for retry and clears the error when d
       response.request().method() === 'POST' && response.url().endsWith('/personal-access-tokens'),
   );
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
-  expect(((await (await refusal).json()) as CodedErrorResponse<string>).code).toBe(
-    'invalid_password',
-  );
+  expect(((await (await refusal).json()) as ErrorResponse).code).toBe('invalid_password');
   const wrongPassword = 'That password is wrong. Try again.';
   await expect(dialog.getByText(wrongPassword, {exact: true})).toBeVisible();
   expect(await countAfterToasts(page, page.getByText(wrongPassword, {exact: true}))).toBe(1);

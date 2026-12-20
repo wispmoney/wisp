@@ -6,7 +6,6 @@ import {
 	Get,
 	HttpCode,
 	Param,
-	ParseUUIDPipe,
 	Post,
 	UploadedFiles,
 	UseGuards,
@@ -28,6 +27,7 @@ import type {
 import {isPickableBankId} from '@wisp/contracts';
 import {isUUID} from 'class-validator';
 
+import {UuidPipe} from '@core/validation/uuid.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 
@@ -55,7 +55,7 @@ const INVALID_ACCOUNT_ID = 'bankAccountId must be a UUID.';
 const ACCOUNT_FIELDS_COMBINED = 'Send bankAccountId or accountChoices, not both.';
 const ONE_FILE = 'Send exactly one file.';
 const INVALID_BANK_ID = 'bankId must name a bank of the list, or other.';
-const UUID_PIPE = new ParseUUIDPipe({version: '4'});
+const UUID_PIPE = new UuidPipe('4');
 
 @Controller('bank-imports')
 @UseGuards(FileImportEnabledGuard)

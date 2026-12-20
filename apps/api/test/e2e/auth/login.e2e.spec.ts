@@ -2,7 +2,6 @@ import {Server} from 'node:net';
 import request from 'supertest';
 
 import {Account} from '@modules/account/account.entity';
-import {INVALID_CREDENTIALS} from '@modules/auth/api/constants/api-messages.constants';
 
 import {
 	VERIFIED_ACCOUNT_EMAIL,
@@ -10,7 +9,6 @@ import {
 	VERIFIED_ACCOUNT_PASSWORD,
 } from '../../../scripts/seed-data/seed.constants';
 import {getApp, getSessionCookie, loginAgent, webOrigin} from '../../setup/e2e.setup';
-import {expectValidationMessage} from '../../utils/auth-utils';
 
 describe('AuthController - Login', () => {
 	let httpServer: Server;
@@ -55,7 +53,7 @@ describe('AuthController - Login', () => {
 				.set('Origin', webOrigin())
 				.send(credentials)
 				.expect(401);
-			expect(response.body.message).toBe(INVALID_CREDENTIALS);
+			expect(response.body.message).toBe('The email or password is wrong.');
 			expect(response.headers['set-cookie']).toBeUndefined();
 		});
 
@@ -72,25 +70,33 @@ describe('AuthController - Login', () => {
 			[
 				'email is not a valid email format',
 				{email: 'not-a-valid-email', password: 'password123'},
-				/email must be an email/i,
+				'email',
+				'email must be an email',
 			],
 			[
 				'email holds a character the database refuses',
 				{email: 'user\u0000@example.test', password: 'password123'},
-				/email must be an email/i,
+				'email',
+				'email must be an email',
 			],
 			[
 				'password is too short',
 				{email: VERIFIED_ACCOUNT_EMAIL, password: '123'},
-				/password must be longer than or equal to 8 characters/i,
+				'password',
+				'password must be longer than or equal to 8 characters',
 			],
-		])('should fail with 400 Bad Request if %s', async (_case, body, message) => {
+		])('should fail with 400 Bad Request if %s', async (_case, body, field, rule) => {
 			const response = await request(httpServer)
 				.post('/auth/login')
 				.set('Origin', webOrigin())
 				.send(body)
 				.expect(400);
-			expectValidationMessage(response, message);
+			expect(response.body).toEqual({
+				statusCode: 400,
+				code: 'invalid_request',
+				message: "Wisp can't accept this request. Each entry in fields names a field and the rule it breaks.",
+				fields: [{field, rule}],
+			});
 		});
 	});
 });

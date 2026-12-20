@@ -7,6 +7,7 @@ import type {
 	CreditDebitIndicator,
 } from './transactions.js';
 import type {BankTransactionCategory} from './categories.js';
+import type {ErrorResponse} from './errors.js';
 
 export const BANK_CONNECTION_STATUSES = [
 	'AUTHORIZED',
@@ -42,6 +43,12 @@ export type BankSyncStatus = (typeof BANK_SYNC_STATUSES)[number];
  * (`balance_from_bank`), and an account without `Account.bankSyncEnabled` imports files only (`bank_sync_not_enabled`).
  */
 export type BankConnectionErrorCode = 'file_connection_not_syncable' | 'balance_from_bank' | 'bank_sync_not_enabled';
+
+export const BANK_CONNECTION_ERROR_MESSAGES: Record<BankConnectionErrorCode, string> = {
+	file_connection_not_syncable: 'Imported files are not synced with a bank.',
+	balance_from_bank: "This account's balance comes from its bank.",
+	bank_sync_not_enabled: "This account doesn't have bank sync. Import a statement file instead.",
+};
 
 export type BankLogoReference = {metadataUrl: string};
 /** `GET /bank-connections/aspsps/logos/:country/:name`. */
@@ -144,7 +151,12 @@ export type BankAccountJoinUndo = {undoId: string; importedAccountId: string; un
  */
 export const BANK_ACCOUNT_JOIN_UNDO_ERROR_CODES = ['undo_expired', 'undo_changed'] as const;
 export type BankAccountJoinUndoErrorCode = (typeof BANK_ACCOUNT_JOIN_UNDO_ERROR_CODES)[number];
-export type BankAccountJoinUndoError = {statusCode: number; message: string; code: BankAccountJoinUndoErrorCode};
+export type BankAccountJoinUndoError = ErrorResponse<BankAccountJoinUndoErrorCode>;
+
+export const BANK_ACCOUNT_JOIN_UNDO_ERROR_MESSAGES: Record<BankAccountJoinUndoErrorCode, string> = {
+	undo_expired: 'A join can be undone for one hour. That hour has passed.',
+	undo_changed: "This account or its imports changed since the join, so it can't be undone.",
+};
 
 /**
  * `PUT /bank-connections/:connectionId/accounts/:accountId/balance`: the balance of an imported-files account today,

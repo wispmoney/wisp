@@ -2,6 +2,12 @@
 export const OPERATOR_ERROR_CODES = ['not_operator', 'operator_two_factor_off', 'operator_two_factor_session'] as const;
 export type OperatorErrorCode = (typeof OPERATOR_ERROR_CODES)[number];
 
+export const OPERATOR_ERROR_MESSAGES: Record<OperatorErrorCode, string> = {
+	not_operator: 'Only the operator can open this page.',
+	operator_two_factor_off: 'Turn on two-factor authentication in Settings › Security to open the stats page.',
+	operator_two_factor_session: 'Log in again with your authenticator code to open the stats page.',
+};
+
 /** Sign-ups and activations in one week, Monday to Sunday in Amsterdam time. */
 export type OperatorWeekCounts = {
 	/** The week's Monday, `YYYY-MM-DD`. */

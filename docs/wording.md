@@ -33,6 +33,7 @@ Wisp says the fact, then what you can do. It is friendly because it is clear, no
 - Hedge only with a reason: "about" for an estimate ("about €63"), "may" once for an outcome Wisp can't know. Leave out "simply", "easily" and "manually".
 - No dashes or parentheses as punctuation, and no colon joining two sentences.
 - Sentence case everywhere. Straight quotes. "…" is one character.
+- No technical words in text a person reads: no status numbers, error codes, field or key names, ids, and no words such as invalid, error or server.
 
 By kind of text:
 
@@ -59,6 +60,11 @@ By kind of text:
 - No "Please" before "try again".
 - No setup snippets that need a local checkout path.
 
+## API errors: two audiences
+
+- An error about the person's situation, such as a wrong password, a limit or a refused file, has one plain wording plus a code. People and AI agents read the same wording, and clients branch on the code. Both live in `packages/contracts`.
+- An error about a malformed call, such as a missing field, a wrong type or a broken rule, is for whoever wrote the call. It names the field and the rule exactly and may use technical words.
+
 ## Checking
 
-Both apps' lint and CI's email check run `.github/scripts/copy-lint.mjs`, which checks part of this guide. A newly settled name goes into its `TERMS` and into this file or `GLOSSARY.md`. The lint covers only `apps/web/src`: tests quote the text they look for, old wording included. The rest is checked in review, so read new text against this file before opening a PR.
+Both apps' lint and CI's email check run `.github/scripts/copy-lint.mjs`, which checks part of this guide. A newly settled name goes into its `TERMS` and into this file or `GLOSSARY.md`. The lint covers `apps/web/src`, the API files `apps/api/eslint.config.js` lists and `packages/contracts/src`, never tests: they quote the text they look for, old wording included. The rest is checked in review, so read new text against this file before opening a PR.

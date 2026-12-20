@@ -1,5 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
+import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import type {OperatorChanges, OperatorStats} from '@wisp/contracts';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
@@ -8,7 +9,6 @@ import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
-import {SIGN_UP_PAUSED} from '@modules/auth/api/constants/api-messages.constants';
 
 import {getApp, webOrigin} from '../../setup/e2e.setup';
 import {clearSignUpCounts, createAccountCredentials, createVerifiedAccount} from '../../utils/auth-utils';
@@ -106,13 +106,16 @@ describe('Operator controls', () => {
 		await operator.patch('/operator/settings').send({signUpDailyLimit: 1}).expect(200);
 		await signUp().expect(202);
 		const paused = await signUp().expect(503);
-		expect(paused.body).toMatchObject({code: 'sign_up_paused', message: SIGN_UP_PAUSED});
+		expect(paused.body).toMatchObject({code: 'sign_up_paused', message: AUTH_ERROR_MESSAGES.sign_up_paused});
 
 		await operator.patch('/operator/settings').send({signUpDailyLimit: 100}).expect(200);
 		await signUp().expect(202);
 
 		await operator.patch('/operator/settings').send({signUpDailyLimit: 0}).expect(200);
-		expect((await signUp().expect(503)).body).toMatchObject({code: 'sign_up_paused', message: SIGN_UP_PAUSED});
+		expect((await signUp().expect(503)).body).toMatchObject({
+			code: 'sign_up_paused',
+			message: AUTH_ERROR_MESSAGES.sign_up_paused,
+		});
 
 		await operator.patch('/operator/settings').send({signUpDailyLimit: 100}).expect(200);
 		expect((await latestChanges(4)).map(({control, value}) => ({control, value}))).toEqual([

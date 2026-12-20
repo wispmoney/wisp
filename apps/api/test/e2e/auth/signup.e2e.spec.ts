@@ -3,7 +3,6 @@ import request from 'supertest';
 import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {TOO_MANY_REQUESTS} from '@core/rate-limit/api-messages.constants';
 import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
@@ -416,7 +415,7 @@ describe('AuthController - Signup', () => {
 			await resend(credentials.email).expect(200);
 
 			const tooSoon = await resend(credentials.email).expect(429);
-			expect(tooSoon.body).toMatchObject({message: TOO_MANY_REQUESTS});
+			expect(tooSoon.body.message).toMatch(/^Too many requests\. Try again in about (\d+ seconds|1 minute)\.$/);
 			expect(tooSoon.body.retryAfterSeconds).toBeGreaterThan(50);
 			expect(tooSoon.body.retryAfterSeconds).toBeLessThanOrEqual(60);
 			const stranger = uniqueEmail();

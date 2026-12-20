@@ -1,3 +1,4 @@
+import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import type {PendingEmailChange} from '@wisp/contracts';
 import ms from 'ms';
 import {randomUUID} from 'node:crypto';
@@ -13,8 +14,6 @@ import {
 	EMAIL_CHANGE_SUCCESS,
 	EMAIL_INVALID_TOKEN,
 	EMAIL_VERIFICATION_SENT,
-	INVALID_PASSWORD,
-	PASSWORD_RESET_INVALID_TOKEN,
 } from '@modules/auth/api/constants/api-messages.constants';
 import {
 	EMAIL_CHANGED_SUBJECT,
@@ -188,7 +187,10 @@ describe('AuthController - Change email', () => {
 			const response = await requestChange(verifiedAgent, {newEmail, currentPassword: 'wrong-password'}).expect(
 				401,
 			);
-			expect(response.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
+			expect(response.body).toMatchObject({
+				code: 'invalid_password',
+				message: AUTH_ERROR_MESSAGES.invalid_password,
+			});
 
 			expect(await EmailUtils.findEmailByRecipient(newEmail, mailpitApiUrl)).toBeUndefined();
 			await verifiedAgent.get('/accounts/me').expect(200);
@@ -267,7 +269,7 @@ describe('AuthController - Change email', () => {
 				.set('Origin', webOrigin)
 				.send({token: resetToken, newPassword: uniquePassword()})
 				.expect(400);
-			expect(resetResponse.body.message).toBe(PASSWORD_RESET_INVALID_TOKEN);
+			expect(resetResponse.body.message).toBe(AUTH_ERROR_MESSAGES.invalid_token);
 
 			const notice = await EmailUtils.findEmailByRecipient(previousEmail, mailpitApiUrl, EMAIL_CHANGED_SUBJECT);
 			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(

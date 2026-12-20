@@ -19,7 +19,6 @@ import {
   type BankTransactionTotals,
   type BankTransactionUndoError,
   type BankTransactionsResponse,
-  type CodedErrorResponse,
   type DataCoverage,
   type ErrorResponse,
   REPORTING_CURRENCIES,
@@ -44,11 +43,7 @@ import {countAfterToasts, toasts} from './toasts';
 
 export type MockScope = Page | BrowserContext;
 type ErrorBody =
-  | ErrorResponse
-  | CodedErrorResponse<string>
-  | BankImportError
-  | BankAccountJoinUndoError
-  | BankTransactionUndoError;
+  ErrorResponse | BankImportError | BankAccountJoinUndoError | BankTransactionUndoError;
 
 export const TOO_MANY_REQUESTS: ErrorResponse = {
   statusCode: 429,

@@ -5,6 +5,7 @@ export * from './categories.js';
 export * from './connections.js';
 export * from './dashboard.js';
 export * from './data-export.js';
+export * from './errors.js';
 export * from './imports.js';
 export * from './merchants.js';
 export * from './monitoring.js';

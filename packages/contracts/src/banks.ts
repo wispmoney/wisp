@@ -185,7 +185,7 @@ export const BANK_LIST: readonly Bank[] = [
 		exportSteps: {
 			steps: [
 				'In the Revolut app, tap "Home" and choose the currency account.',
-				'Tap "More (...)", then "Statement".',
+				'Tap "More (…)", then "Statement".',
 				'Choose the timeframe and Excel, then tap "Generate".',
 			],
 			file: 'Excel',

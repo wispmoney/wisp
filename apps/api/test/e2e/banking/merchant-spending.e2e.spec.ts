@@ -416,7 +416,10 @@ describe('Merchant spending', () => {
 
 	it('refuses malformed ids, other owners’ groups and malformed filters', async () => {
 		const malformed = await ownerAgent.get('/merchants/not-a-group').expect(400);
-		expect(malformed.body.message).toBe(MERCHANT_GROUP_ID_INVALID);
+		expect(malformed.body).toMatchObject({
+			code: 'invalid_request',
+			fields: [{field: 'id', rule: MERCHANT_GROUP_ID_INVALID}],
+		});
 		const unknown = await ownerAgent.get(`/merchants/k_${md5('example unknown')}`).expect(404);
 		expect(unknown.body.message).toBe(MERCHANT_NOT_FOUND);
 		await otherAgent.get(`/merchants/${CORNER}`).expect(404);

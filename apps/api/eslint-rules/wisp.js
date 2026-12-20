@@ -83,8 +83,32 @@ const moduleBoundaries = {
 
 const serviceErrors = restrictedSyntax('A service throws typed errors.', {
 	"ThrowStatement > :matches(NewExpression, CallExpression)[callee.name='Error']":
-		'A service throws a typed error (`errors/`) or an HTTP exception, never a bare `Error`.',
+		'A service throws a typed error (`errors/`) or a `WispError`, never a bare `Error`.',
 });
+
+const HTTP_EXCEPTION = `A service throws a WispError with a contract error code, and the global exception filter turns it into the one error body. HTTP exceptions belong only in controllers, guards and pipes (src/app/core/errors/wisp-error.ts; apps/api/AGENTS.md, "Code rules").`;
+const httpExceptions = {
+	meta: {
+		type: 'problem',
+		docs: {description: 'Services throw Wisp errors, not HTTP exceptions.'},
+		schema: [],
+		messages: {httpException: HTTP_EXCEPTION},
+	},
+	create(context) {
+		const exceptions = new Set();
+		function check(node, name) {
+			if (name?.type === 'Identifier' && exceptions.has(name.name))
+				context.report({node, messageId: 'httpException'});
+		}
+		return {
+			"ImportDeclaration[source.value='@nestjs/common'] ImportSpecifier[imported.name=/Exception$/]"(node) {
+				exceptions.add(node.local.name);
+			},
+			NewExpression: (node) => check(node, node.callee),
+			'ClassDeclaration, ClassExpression': (node) => check(node, node.superClass),
+		};
+	},
+};
 
 const positionalDoubles = restrictedSyntax('Test doubles are passed by name.', {
 	":matches(NewExpression, CallExpression) > TSAsExpression[expression.type='ObjectExpression'][expression.properties.length=0][typeAnnotation.type='TSNeverKeyword']":
@@ -227,6 +251,7 @@ module.exports = {
 		'disable-reason': disableReason,
 		'module-boundaries': moduleBoundaries,
 		'service-errors': serviceErrors,
+		'http-exceptions': httpExceptions,
 		'positional-doubles': positionalDoubles,
 		'forward-ref': forwardRef,
 		'test-titles': testTitles,

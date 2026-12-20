@@ -1,8 +1,9 @@
-import {Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post} from '@nestjs/common';
+import {Body, Controller, Delete, Get, HttpCode, Param, Post} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
 import type {CreatedPersonalAccessToken, PersonalAccessToken} from '@wisp/contracts';
 
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
+import {UuidPipe} from '@core/validation/uuid.pipe';
 import {Account} from '@modules/account/account.entity';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
@@ -33,10 +34,7 @@ export class PersonalAccessTokenController {
 
 	@Delete(':id')
 	@HttpCode(204)
-	async revoke(
-		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
-	): Promise<void> {
+	async revoke(@CurrentAccount() account: Account, @Param('id', new UuidPipe('4')) id: string): Promise<void> {
 		await this.tokens.revoke(account.id, id);
 	}
 }

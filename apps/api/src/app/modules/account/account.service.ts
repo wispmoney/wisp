@@ -1,12 +1,11 @@
 import {Injectable, NotFoundException} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import {INVALID_PASSWORD_CODE} from '@wisp/contracts';
+import {AUTH_ERROR_MESSAGES, INVALID_PASSWORD_CODE} from '@wisp/contracts';
 import argon2 from 'argon2';
 import {QueryFailedError, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {codedException} from '@core/errors/coded-exception';
-import {INVALID_PASSWORD} from '@modules/auth/api/constants/api-messages.constants';
+import {WispError} from '@core/errors/wisp-error';
 
 import {Account} from './account.entity';
 
@@ -78,7 +77,7 @@ export class AccountService {
 
 	async verifyPassword(hash: Account['password'], password: Account['password']) {
 		if (!(await this.isPasswordValid(hash, password))) {
-			throw codedException(401, INVALID_PASSWORD_CODE, INVALID_PASSWORD);
+			throw new WispError(401, INVALID_PASSWORD_CODE, AUTH_ERROR_MESSAGES.invalid_password);
 		}
 	}
 

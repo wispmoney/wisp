@@ -7,17 +7,16 @@ import {
 	UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import {Reflector} from '@nestjs/core';
-import {EMAIL_NOT_VERIFIED_CODE} from '@wisp/contracts';
+import {AUTH_ERROR_MESSAGES, EMAIL_NOT_VERIFIED_CODE} from '@wisp/contracts';
 import {Request, Response} from 'express';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {codedException} from '@core/errors/coded-exception';
+import {WispError} from '@core/errors/wisp-error';
 import {isMcpOriginAllowed} from '@core/personal-access-token/mcp-origin.middleware';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
 import {isTokenRequest} from '@core/personal-access-token/token-request';
 import {Account} from '@modules/account/account.entity';
 
-import {EMAIL_NOT_VERIFIED} from '../api/constants/api-messages.constants';
 import {MCP_TOKEN_ONLY_KEY} from '../decorators/mcp-token-only.decorator';
 import {IS_PUBLIC_KEY} from '../decorators/public.decorator';
 import {SKIP_EMAIL_VERIFICATION_KEY} from '../decorators/skip-email-verification.decorator';
@@ -25,6 +24,8 @@ import {TOKEN_READABLE_KEY} from '../decorators/token-readable.decorator';
 import {isWebOriginRequest} from './web-origin';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+const emailNotVerified = () => new WispError(403, EMAIL_NOT_VERIFIED_CODE, AUTH_ERROR_MESSAGES.email_not_verified);
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -41,7 +42,7 @@ export class AuthGuard implements CanActivate {
 			const token = mcpTokenOnly
 				? await this.authenticateMcp(context, request)
 				: await this.authenticateReader(context, request);
-			if (!token.account.isEmailVerified) throw codedException(403, EMAIL_NOT_VERIFIED_CODE, EMAIL_NOT_VERIFIED);
+			if (!token.account.isEmailVerified) throw emailNotVerified();
 			request.user = token.account;
 			await this.tokens.recordUse(token.id);
 			return true;
@@ -65,7 +66,7 @@ export class AuthGuard implements CanActivate {
 
 		const isSkipEmailVerification = this.flag(context, SKIP_EMAIL_VERIFICATION_KEY);
 		if (!isSkipEmailVerification && user && !user.isEmailVerified) {
-			throw codedException(403, EMAIL_NOT_VERIFIED_CODE, EMAIL_NOT_VERIFIED);
+			throw emailNotVerified();
 		}
 
 		// apps/api/docs/auth-and-sessions.md, "Origin checks": session writes need the web origin.
