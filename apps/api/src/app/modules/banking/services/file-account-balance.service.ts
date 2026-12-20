@@ -8,6 +8,7 @@ import {Account} from '@modules/account/account.entity';
 import {BANKING_ACCOUNT_NOT_FOUND} from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
+import {BankTransaction} from '../bank-transaction.entity';
 import {BalanceFromBankException} from '../errors/balance-from-bank.exception';
 import {
 	BalanceAnchor,
@@ -172,18 +173,28 @@ export class FileAccountBalanceService {
 	}
 
 	private async findRowAnchor(manager: EntityManager, bankAccountId: BankAccount['id']): Promise<FileAnchor | null> {
-		const rows: StatedBalanceRow[] = await manager.query(
-			`SELECT to_char(t."bookingDate", 'YYYY-MM-DD') AS "bookingDate", t."amount"::text AS "amount",
-				t."balanceAfterAmount"::text AS "balanceAfter"
-			FROM "bank_transactions" t
-			WHERE t."bankAccountId" = $1 AND t."balanceAfterAmount" IS NOT NULL AND t."bookingDate" IN (
-				SELECT DISTINCT d."bookingDate" FROM "bank_transactions" d
-				WHERE d."bankAccountId" = $1 AND d."balanceAfterAmount" IS NOT NULL AND d."bookingDate" IS NOT NULL
-				ORDER BY d."bookingDate" DESC
-				LIMIT $2
-			)`,
-			[bankAccountId, FILE_ANCHOR_MAX_DAYS],
-		);
+		const rows = await manager
+			.getRepository(BankTransaction)
+			.createQueryBuilder('t')
+			.select(`to_char(t.bookingDate, 'YYYY-MM-DD')`, 'bookingDate')
+			.addSelect('t."amount"::text', 'amount')
+			.addSelect('t."balanceAfterAmount"::text', 'balanceAfter')
+			.where('t.bankAccountId = :bankAccountId', {bankAccountId})
+			.andWhere('t.balanceAfterAmount IS NOT NULL')
+			.andWhere(
+				(query) =>
+					`t.bookingDate IN ${query
+						.subQuery()
+						.select('DISTINCT d.bookingDate')
+						.from(BankTransaction, 'd')
+						.where('d.bankAccountId = :bankAccountId')
+						.andWhere('d.balanceAfterAmount IS NOT NULL')
+						.andWhere('d.bookingDate IS NOT NULL')
+						.orderBy('d.bookingDate', 'DESC')
+						.limit(FILE_ANCHOR_MAX_DAYS)
+						.getQuery()}`,
+			)
+			.getRawMany<StatedBalanceRow>();
 		return findFileAnchor(rows);
 	}
 
@@ -192,13 +203,17 @@ export class FileAccountBalanceService {
 		bankAccountId: BankAccount['id'],
 		anchor: FileAnchor,
 	): Promise<FileAccountBalance> {
-		const [{amount, reported}]: Array<{amount: string; reported: string}> = await manager.query(
-			`SELECT ($3::numeric + COALESCE(SUM(t."amount") FILTER (WHERE t."bookingDate" > $2::date), 0))::text AS "amount",
-				to_char(GREATEST($2::date, MAX(t."bookingDate")), 'YYYY-MM-DD') AS "reported"
-			FROM "bank_transactions" t
-			WHERE t."bankAccountId" = $1`,
-			[bankAccountId, anchor.date, anchor.amount],
-		);
+		const {amount, reported} = (await manager
+			.getRepository(BankTransaction)
+			.createQueryBuilder('t')
+			.select(
+				'((:anchorAmount)::numeric + COALESCE(SUM(t.amount) FILTER (WHERE t.bookingDate > (:anchorDate)::date), 0))::text',
+				'amount',
+			)
+			.addSelect(`to_char(GREATEST((:anchorDate)::date, MAX(t.bookingDate)), 'YYYY-MM-DD')`, 'reported')
+			.where('t.bankAccountId = :bankAccountId', {bankAccountId})
+			.setParameters({anchorAmount: anchor.amount, anchorDate: anchor.date})
+			.getRawOne<{amount: string; reported: string}>())!;
 		return {
 			currentBalanceAmount: amount,
 			currentBalanceType: FILE_ACCOUNT_BALANCE_TYPE,

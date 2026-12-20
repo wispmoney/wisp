@@ -10,7 +10,14 @@ describe('FxRateService', () => {
 
 	it('fetches and persists ECB daily rates for uncovered ranges', async () => {
 		const repository = {
-			query: jest.fn().mockResolvedValue([{minimumDate: null, maximumDate: null, hasGap: false}]),
+			manager: {
+				queryRunner: {
+					query: jest.fn().mockResolvedValue({
+						records: [{minimumDate: null, maximumDate: null, hasGap: false}],
+						affected: 0,
+					}),
+				},
+			},
 			upsert: jest.fn().mockResolvedValue(undefined),
 		} as unknown as Repository<BankTransactionFxRate>;
 		const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue({

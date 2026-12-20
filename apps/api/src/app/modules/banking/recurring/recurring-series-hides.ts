@@ -3,6 +3,7 @@ import type {EntityManager} from 'typeorm';
 import type {Account} from '@modules/account/account.entity';
 
 import type {BankAccount} from '../bank-account.entity';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 
 export async function replaceHiddenSeriesPayments(
 	manager: EntityManager,
@@ -13,9 +14,7 @@ export async function replaceHiddenSeriesPayments(
 	if (replacement.size === 0) return;
 	const hides: Array<{id: string; transactionIds: string[]}> = await manager.query(
 		`SELECT hide."id", hide."transactionIds" FROM "recurring_series_hides" hide
-		INNER JOIN "bank_connections" connection ON connection."accountId" = hide."accountId"
-		INNER JOIN "bank_accounts" bank_account ON bank_account."bankConnectionId" = connection."id"
-		WHERE bank_account."id" = $1 AND hide."accountId" = $3 AND hide."transactionIds" && $2::uuid[]
+		WHERE hide."accountId" = $3 AND ${ownedBankAccountSql('$3', '$1::uuid')} AND hide."transactionIds" && $2::uuid[]
 		FOR UPDATE OF hide`,
 		[bankAccountId, [...replacement.keys()], ownerId],
 	);
