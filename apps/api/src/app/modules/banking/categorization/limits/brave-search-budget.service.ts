@@ -2,6 +2,7 @@ import {Injectable} from '@nestjs/common';
 import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {rawQuery} from '@core/database/raw-query';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
@@ -23,7 +24,8 @@ export class BraveSearchBudget {
 			.findOne({select: {id: true, bankSyncEnabled: true}, where: {id: accountId}});
 		if (!owner) return false;
 		const plan = aiPlanOf(owner);
-		const taken = await this.dataSource.query<{count: number}[]>(
+		const {rows: taken} = await rawQuery<{count: number}>(
+			this.dataSource.manager,
 			`INSERT INTO brave_search_months (month, plan, count) SELECT $1, $2, 1 WHERE $3 > 0
 			ON CONFLICT (month, plan) DO UPDATE SET count = brave_search_months.count + 1
 			WHERE brave_search_months.count < $3

@@ -47,19 +47,6 @@ const ACCOUNT_BANK_EXCEPTIONS = {
 const MODULES = 'src/app/modules';
 const SERVICES = `${BANKING}/services`;
 const RAW_SQL_FILES = {
-	'moves in WISP-499': [
-		`${MODULES}/account/account-counts.ts`,
-		`${MODULES}/account/account.service.ts`,
-		`${MODULES}/account/inactive-account.service.ts`,
-		`${MODULES}/auth/sign-up/sign-up-limits.service.ts`,
-		`${BANKING}/categorization/limits/ai-limits.service.ts`,
-		`${BANKING}/merchant-logos/merchant-logo.service.ts`,
-		`${BANKING}/recurring/recurring-series-hides.ts`,
-		`${BANKING}/recurring/recurring-series.service.ts`,
-		`${MODULES}/data-export/data-export-contents.ts`,
-		`${MODULES}/import-reminders/import-reminder.service.ts`,
-		`${MODULES}/operator/operator-panels.service.ts`,
-	],
 	'moves in WISP-500': [
 		`${BANKING}/converted-amounts.ts`,
 		`${BANKING}/corrections/correction-records.ts`,
@@ -73,8 +60,14 @@ const RAW_SQL_FILES = {
 	],
 	'a Postgres feature': [
 		`${MODULES}/account/account-deletion.service.ts`,
+		`${MODULES}/account/inactive-account.service.ts`,
+		`${MODULES}/auth/sign-up/sign-up-limits.service.ts`,
+		`${BANKING}/categorization/limits/ai-limits.service.ts`,
 		`${BANKING}/categorization/limits/brave-search-budget.service.ts`,
 		`${BANKING}/join-undo/restore-rows.ts`,
+		`${BANKING}/merchant-logos/merchant-logo.service.ts`,
+		`${BANKING}/recurring/recurring-series-hides.ts`,
+		`${BANKING}/recurring/recurring-series.service.ts`,
 		`${SERVICES}/account-history-writer.service.ts`,
 		`${SERVICES}/bank-account-settings.service.ts`,
 		`${SERVICES}/bank-authorization.service.ts`,
@@ -93,13 +86,6 @@ const RAW_SQL_FILES = {
 	],
 };
 const OWNER_JOIN_EXCEPTIONS = {
-	'moves in WISP-499': [
-		`${MODULES}/account/account.service.ts`,
-		`${BANKING}/categorization/limits/ai-limits.service.ts`,
-		`${BANKING}/merchant-logos/merchant-logo.service.ts`,
-		`${MODULES}/data-export/data-export-contents.ts`,
-		`${MODULES}/import-reminders/import-reminder.service.ts`,
-	],
 	'moves in WISP-500': [
 		`${BANKING}/converted-amounts.ts`,
 		`${BANKING}/corrections/correction-records.ts`,
