@@ -1,6 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 import {
   TAG_NAME_MAX_LENGTH,
+  type TagSaveRequest,
   type TagUpdateRequest,
   type TagWithCount,
   type TestBankDataRequest,
@@ -20,7 +21,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {errorReply, fulfillError, holdRequests, slowReplies} from '../../utils/api-mocks';
+import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   expectNoHorizontalOverflow,
@@ -554,16 +555,15 @@ test.describe('notes and tags', () => {
     }) => {
       await addPayments(bankData);
       const longest = 'W'.repeat(TAG_NAME_MAX_LENGTH);
-      const created = await page.request.post(`${API_URL}/tags`, {
-        data: {name: longest},
-        headers: APP_ORIGIN_HEADERS,
-      });
-      expect(created.status()).toBe(201);
-      const trip = await page.request.post(`${API_URL}/tags`, {
-        data: {name: 'Example trip'},
-        headers: APP_ORIGIN_HEADERS,
-      });
-      expect(trip.status()).toBe(201);
+      const created = await Promise.all(
+        [longest, 'Example trip'].map((name) =>
+          page.request.post(`${API_URL}/tags`, {
+            data: {name} satisfies TagSaveRequest,
+            headers: APP_ORIGIN_HEADERS,
+          }),
+        ),
+      );
+      expect(created.map((response) => response.status())).toEqual([201, 201]);
       await storeTheme(page, colorScheme);
       await page.setViewportSize({width: 320, height: 640});
       await page.goto('/transactions');
@@ -603,9 +603,13 @@ test.describe('notes and tags', () => {
       await expectNoHorizontalOverflow(page);
       await expectAccessible(page);
 
-      await slowReplies(page, '**/bank-transactions/*/tags', 800, {times: 1});
-      await longestOption.click();
-      await picker.getByRole('option', {name: 'Example trip', exact: true}).click();
+      const releaseFirstSave = await holdRequests(page, '**/bank-transactions/*/tags', {times: 1});
+      try {
+        await longestOption.click();
+        await picker.getByRole('option', {name: 'Example trip', exact: true}).click();
+      } finally {
+        releaseFirstSave();
+      }
       await picker.getByRole('button', {name: 'Done'}).click();
       await expect(picker).toBeHidden();
       await expect(addTag).toBeFocused();
