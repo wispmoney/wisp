@@ -69,7 +69,7 @@ export async function findExportedTransactions(
 		.addSelect('transaction.note', 'note')
 		.addSelect(
 			`ARRAY(SELECT tag."name" FROM "bank_transaction_tags" tagged JOIN "tags" tag ON tag."id" = tagged."tagId"
-				WHERE tagged."transactionId" = "transaction"."id" AND tag."accountId" = connection."accountId"
+				WHERE tagged."transactionId" = "transaction"."id" AND tag."accountId" = :accountId
 				ORDER BY lower(tag."name"))`,
 			'tags',
 		)

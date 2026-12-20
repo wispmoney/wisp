@@ -2,6 +2,7 @@ import {BadRequestException, Injectable, NotFoundException} from '@nestjs/common
 import type {DateRange, ReportPeriodQuery, ReportScopeQuery} from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
 
+import {rawQuery} from '@core/database/raw-query';
 import type {Account} from '@modules/account/account.entity';
 
 import {
@@ -9,7 +10,9 @@ import {
 	PERIOD_SPENDING_FUTURE_PERIOD,
 	REPORT_HIDDEN_ACCOUNT,
 } from '../api/constants/banking-messages.constants';
+import {BankAccount} from '../bank-account.entity';
 import {sqlHiddenAccount} from '../bank-transaction-row-rules';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {
 	CALENDAR_MONTHS,
 	type Calendar,
@@ -135,13 +138,13 @@ export class ReportScopeService {
 		periods: readonly DateRange[],
 		manager: EntityManager = this.dataSource.manager,
 	): Promise<Set<string>> {
-		const rows = await manager.query<Array<{from: string}>>(
+		const {rows} = await rawQuery<{from: string}>(
+			manager,
 			`SELECT to_char(period."from", 'YYYY-MM-DD') AS "from" FROM unnest($3::date[], $4::date[]) period("from", "to")
 			WHERE EXISTS (
 				SELECT 1 FROM "bank_transactions" "transaction"
-				JOIN "bank_accounts" bank_account ON bank_account."id" = "transaction"."bankAccountId"
-				JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-				WHERE connection."accountId" = $1 AND bank_account."id" = ANY($2::uuid[])
+				WHERE ${ownedBankAccountSql('$1', '"transaction"."bankAccountId"')}
+					AND "transaction"."bankAccountId" = ANY($2::uuid[])
 					AND "transaction"."date" BETWEEN period."from" AND period."to"
 			)`,
 			[accountId, report.bankAccountIds, periods.map(({from}) => from), periods.map(({to}) => to)],
@@ -150,13 +153,13 @@ export class ReportScopeService {
 	}
 
 	private async countHidden(owner: CoverageOwner, bankAccountIds: string[], manager: EntityManager): Promise<number> {
-		const [{count}] = await manager.query<[{count: number}]>(
-			`SELECT COUNT(*)::int AS "count" FROM "bank_accounts" bank_account
-			JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-			WHERE connection."accountId" = $1 AND bank_account."id" = ANY($2::uuid[]) AND ${sqlHiddenAccount('bank_account')}`,
-			[owner.id, bankAccountIds],
-		);
-		return count;
+		return manager
+			.getRepository(BankAccount)
+			.createQueryBuilder('bank_account')
+			.where(ownedBankAccountSql(':ownerId', 'bank_account."id"'), {ownerId: owner.id})
+			.andWhere('bank_account.id = ANY(:bankAccountIds::uuid[])', {bankAccountIds})
+			.andWhere(sqlHiddenAccount('bank_account'))
+			.getCount();
 	}
 }
 

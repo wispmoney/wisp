@@ -13,6 +13,8 @@ import {createHash} from 'node:crypto';
 import {DataSource, EntityManager, In, Like, Not, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {rawQuery} from '@core/database/raw-query';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 
@@ -32,6 +34,7 @@ import {EnableBankingAccount, EnableBankingSession} from '../enable-banking.type
 import {BankSyncNotEnabledException} from '../errors/bank-sync-not-enabled.exception';
 import {BankingAuthorizationStateError} from '../errors/banking-authorization-state.error';
 import {FileConnectionNotSyncableException} from '../errors/file-connection-not-syncable.exception';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {AspspCatalogService} from './aspsp-catalog.service';
 import {
 	ensureBankingIntegrationEnabled,
@@ -288,7 +291,10 @@ export class BankAuthorizationService {
 				assertLocksHealthy();
 				const connectionRepository = manager.getRepository(BankConnection);
 				// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": lock the owner's account row, then the imported-files connection, then the bank's connections.
-				const [owner] = await manager.query<Array<Pick<Account, 'bankSyncEnabled'>>>(
+				const {
+					rows: [owner],
+				} = await rawQuery<Pick<Account, 'bankSyncEnabled'>>(
+					manager,
 					'SELECT "bankSyncEnabled" FROM "accounts" WHERE "id" = $1 FOR UPDATE',
 					[accountId],
 				);
@@ -556,13 +562,16 @@ async function moveImportedBalanceDayToOwnersStartOfDay(
 	ownerId: Account['id'],
 	bankAccountId: BankAccount['id'],
 ): Promise<void> {
-	await manager.query(
-		`UPDATE "bank_accounts" a
-		SET "balanceUpdatedAt" = ((a."balanceUpdatedAt" AT TIME ZONE 'UTC')::date::timestamp AT TIME ZONE o."timeZone")
-		FROM "bank_connections" c
-		JOIN "accounts" o ON o."id" = c."accountId"
-		WHERE a."id" = $1 AND c."id" = a."bankConnectionId" AND c."accountId" = $2
-			AND a."balanceUpdatedAt" IS NOT NULL`,
-		[bankAccountId, ownerId],
-	);
+	await manager
+		.createQueryBuilder()
+		.update(BankAccount)
+		.set({
+			...KEEP_UPDATED_AT,
+			balanceUpdatedAt: () =>
+				`(("balanceUpdatedAt" AT TIME ZONE 'UTC')::date::timestamp AT TIME ZONE (SELECT owner."timeZone" FROM "accounts" owner WHERE owner."id" = :ownerId))`,
+		})
+		.where('"id" = :id', {id: bankAccountId})
+		.andWhere(ownedBankAccountSql(':ownerId', '"id"'), {ownerId})
+		.andWhere('"balanceUpdatedAt" IS NOT NULL')
+		.execute();
 }

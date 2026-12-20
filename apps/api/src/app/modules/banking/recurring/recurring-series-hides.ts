@@ -4,6 +4,7 @@ import {rawQuery} from '@core/database/raw-query';
 import type {Account} from '@modules/account/account.entity';
 
 import type {BankAccount} from '../bank-account.entity';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {RecurringSeriesHide} from './recurring-series-hide.entity';
 
 export async function replaceHiddenSeriesPayments(
@@ -16,9 +17,7 @@ export async function replaceHiddenSeriesPayments(
 	const {rows: hides} = await rawQuery<{id: string; transactionIds: string[]}>(
 		manager,
 		`SELECT hide."id", hide."transactionIds" FROM "recurring_series_hides" hide
-		INNER JOIN "bank_connections" connection ON connection."accountId" = hide."accountId"
-		INNER JOIN "bank_accounts" bank_account ON bank_account."bankConnectionId" = connection."id"
-		WHERE bank_account."id" = $1 AND hide."accountId" = $3 AND hide."transactionIds" && $2::uuid[]
+		WHERE hide."accountId" = $3 AND ${ownedBankAccountSql('$3', '$1::uuid')} AND hide."transactionIds" && $2::uuid[]
 		FOR UPDATE OF hide`,
 		[bankAccountId, [...replacement.keys()], ownerId],
 	);

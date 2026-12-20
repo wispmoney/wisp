@@ -37,6 +37,7 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {addDays, safeErrorName} from '../banking.utils';
 import type {MerchantKind} from '../categorization/bank-transaction-categorization.types';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {
 	SQL_COUNTED_IN_TOTALS,
@@ -74,8 +75,7 @@ const UPCOMING_COUNT = 3;
 const CHANGE_NOTES_FOLDED_AFTER = 32;
 const HISTORY_VERSION_SQL = `md5(concat_ws('|',
 	(SELECT string_agg(bank_account."id"::text || CASE WHEN ${sqlHiddenAccount('bank_account')} THEN ':hidden' ELSE '' END, ',' ORDER BY bank_account."id") FROM "bank_accounts" bank_account
-		JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-		WHERE connection."accountId" = account."id"),
+		WHERE ${ownedBankAccountSql('account."id"', 'bank_account."id"')}),
 	(SELECT COALESCE(SUM(change."weight"), 0) FROM "bank_history_changes" change WHERE change."accountId" = account."id")))`;
 const HISTORY_CHANGE_NOTES_SQL = `(SELECT COUNT(*)::int FROM "bank_history_changes" change WHERE change."accountId" = account."id")`;
 const CANDIDATE_COLUMNS: readonly [sql: string, alias: keyof CandidateRow][] = [
@@ -93,7 +93,7 @@ const CANDIDATE_COLUMNS: readonly [sql: string, alias: keyof CandidateRow][] = [
 	['"transaction"."counterpartyIban"', 'counterpartyIban'],
 	['"transaction"."transactionType"', 'transactionType'],
 	[
-		`(SELECT merchant."kind" FROM "merchants" merchant WHERE merchant."accountId" = "connection"."accountId"
+		`(SELECT merchant."kind" FROM "merchants" merchant WHERE merchant."accountId" = :accountId
 			AND merchant."key" = ${SQL_MERCHANT_KEY_NAME})`,
 		'merchantKind',
 	],

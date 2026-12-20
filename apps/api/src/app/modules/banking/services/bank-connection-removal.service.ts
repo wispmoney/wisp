@@ -3,6 +3,7 @@ import {InjectRepository} from '@nestjs/typeorm';
 import type {BankConnectionRemoveRequest} from '@wisp/contracts';
 import {DataSource, EntityManager, In, Repository} from 'typeorm';
 
+import {rawQuery} from '@core/database/raw-query';
 import {dateInTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 
@@ -14,6 +15,7 @@ import {
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {namedBank} from '../bank-identity';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {releaseLockSafely, safeErrorCode} from './bank-connection.utils';
 import {BankingAuthorizationStateService} from './banking-authorization-state.service';
 import {BankingConnectionLockService} from './banking-connection-lock.service';
@@ -87,7 +89,7 @@ export class BankConnectionRemovalService {
 				const bankAccountRepository = manager.getRepository(BankAccount);
 				const candidateConnection = await findOwnedConnection(connectionRepository, accountId, connectionId);
 
-				await manager.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
+				await rawQuery(manager, 'SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
 				const movesAccounts =
 					keepsAccounts(candidateConnection, removal) &&
 					(await bankAccountRepository.count({
@@ -203,10 +205,8 @@ export class BankConnectionRemovalService {
 					statedBalanceDate: reported ? dateInTimeZone(account.balanceUpdatedAt!, owner.timeZone) : null,
 				})
 				.where('"id" = :id', {id: account.id})
-				.andWhere(
-					'"bankConnectionId" IN (SELECT "id" FROM "bank_connections" WHERE "id" = :connectionId AND "accountId" = :ownerId)',
-					{connectionId: connection.id, ownerId},
-				)
+				.andWhere('"bankConnectionId" = :connectionId', {connectionId: connection.id})
+				.andWhere(ownedBankAccountSql(':ownerId', '"id"'), {ownerId})
 				.execute();
 		}
 		const ids = accounts.map(({id}) => id);

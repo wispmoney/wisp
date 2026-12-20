@@ -11,9 +11,11 @@ import {EntityManager, Repository} from 'typeorm';
 import {Account} from '@modules/account/account.entity';
 
 import type {BulkSelection} from '../api/dtos/bank-transaction-bulk-selection.dto';
+import {BankAccount} from '../bank-account.entity';
 import {BankTransaction} from '../bank-transaction.entity';
 import {ManualCategoryService} from '../categorization/manual-category.service';
 import {lockOwnedTransactions, lockOwnerCorrections} from '../corrections/correction-records';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import {AccountHistoryWriterService} from './account-history-writer.service';
 import {toCategoryImpactTransaction} from './bank-transaction.service';
@@ -128,11 +130,14 @@ async function findSyncedConnectionIds(
 	accountId: Account['id'],
 	bankAccountIds: readonly string[],
 ): Promise<string[]> {
-	const rows: {id: string}[] = await manager.query(
-		`SELECT DISTINCT connection."id" FROM "bank_accounts" bank_account
-		INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-		WHERE bank_account."id" = ANY($1::uuid[]) AND connection."accountId" = $2 AND connection."provider" <> $3`,
-		[[...new Set(bankAccountIds)], accountId, BANK_CONNECTION_PROVIDERS.FILE],
-	);
+	const rows = await manager
+		.getRepository(BankAccount)
+		.createQueryBuilder('bankAccount')
+		.innerJoin('bankAccount.bankConnection', 'connection')
+		.select('DISTINCT connection.id', 'id')
+		.where('bankAccount.id = ANY(:bankAccountIds::uuid[])', {bankAccountIds: [...new Set(bankAccountIds)]})
+		.andWhere(ownedBankAccountSql(':accountId', '"bankAccount"."id"'), {accountId})
+		.andWhere('connection.provider <> :fileProvider', {fileProvider: BANK_CONNECTION_PROVIDERS.FILE})
+		.getRawMany<{id: string}>();
 	return rows.map(({id}) => id);
 }

@@ -7,6 +7,7 @@ import {CreditDebitIndicator, toBankTransactionDirection} from '../bank-transact
 import {isPendingStatus} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {safeErrorName} from '../banking.utils';
+import {createOwnerScopedQuery} from '../services/bank-transaction-filters';
 import {toHistoryNote} from './bank-transaction-categorization-input';
 import {
 	COUNTERPARTY_HISTORY_MONTHS,
@@ -410,12 +411,9 @@ export class CategorizationContextLoader {
 	}
 
 	private ownerHistoryQuery(accountId: string, manager?: EntityManager): SelectQueryBuilder<BankTransaction> {
-		return (manager?.getRepository(BankTransaction) ?? this.repository)
-			.createQueryBuilder('transaction')
-			.innerJoin('transaction.bankAccount', 'bankAccount')
-			.innerJoin('bankAccount.bankConnection', 'connection')
-			.where('connection."accountId" = :accountId', {accountId})
-			.andWhere(counterpartyPaymentSql('transaction'));
+		return createOwnerScopedQuery(manager?.getRepository(BankTransaction) ?? this.repository, accountId).andWhere(
+			counterpartyPaymentSql('transaction'),
+		);
 	}
 
 	private async loadCollectionAccountIbans(accountId: string, ibans: readonly string[]): Promise<Set<string>> {
