@@ -39,7 +39,8 @@ function buildService() {
 		transaction: jest.fn(async (callback: (manager: unknown) => Promise<void>) =>
 			callback({
 				delete: jest.fn().mockResolvedValue({affected: 1}),
-				query: jest.fn().mockResolvedValue([]),
+				queryRunner: {query: jest.fn().mockResolvedValue({records: [], affected: 0})},
+				createQueryBuilder: jest.fn(emptyQueryBuilder),
 				getRepository: jest.fn(() => ({find: jest.fn().mockResolvedValue([])})),
 			}),
 		),
@@ -124,3 +125,9 @@ describe('AccountDeletionService', () => {
 		});
 	});
 });
+
+function emptyQueryBuilder(): unknown {
+	const results: Record<string, () => Promise<unknown>> = {getRawOne: async () => undefined};
+	const builder: object = new Proxy({}, {get: (_target, name: string) => results[name] ?? (() => builder)});
+	return builder;
+}

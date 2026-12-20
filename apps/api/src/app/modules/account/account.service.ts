@@ -5,8 +5,11 @@ import argon2 from 'argon2';
 import {QueryFailedError, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {codedException} from '@core/errors/coded-exception';
 import {INVALID_PASSWORD} from '@modules/auth/api/constants/api-messages.constants';
+import {BankTransaction} from '@modules/banking/bank-transaction.entity';
+import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
 
 import {Account} from './account.entity';
 
@@ -96,12 +99,13 @@ export class AccountService {
 		return this.withLockedAccount(id, async (account, repository) => {
 			await repository.update({id}, updates);
 			if (updates.aiCategorizationEnabled === false)
-				await repository.manager.query(
-					`UPDATE "bank_transactions" t SET "categoryWaitingUntil" = NULL
-					FROM "bank_accounts" a JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
-					WHERE a."id" = t."bankAccountId" AND c."accountId" = $1 AND t."categoryWaitingUntil" IS NOT NULL`,
-					[id],
-				);
+				await repository.manager
+					.createQueryBuilder()
+					.update(BankTransaction)
+					.set({...KEEP_UPDATED_AT, categoryWaitingUntil: null})
+					.where(ownedBankAccountSql(':id'), {id})
+					.andWhere('"categoryWaitingUntil" IS NOT NULL')
+					.execute();
 			return {
 				account: await repository.findOneByOrFail({id}),
 				turnedOnAiCategorization: !account.aiCategorizationEnabled && updates.aiCategorizationEnabled === true,

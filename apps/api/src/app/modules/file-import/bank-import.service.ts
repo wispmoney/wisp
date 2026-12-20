@@ -19,6 +19,8 @@ import {BANK_IMPORT_MAX_IMPORTED_ACCOUNTS, UNKNOWN_BANK, bankNameKey} from '@wis
 import {createHash} from 'node:crypto';
 import {Between, DataSource, EntityManager, FindOperator, FindOptionsSelect, In, IsNull, Not} from 'typeorm';
 
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {rawQuery} from '@core/database/raw-query';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {recordFirstImport} from '@modules/account/account-counts';
@@ -49,11 +51,13 @@ import {BATCH_WRITE_CHUNK_SIZE, addDays, chunkArray} from '@modules/banking/bank
 import {isManualCategorySource} from '@modules/banking/categorization/bank-transaction-categorization.types';
 import {AccountHistoryWriteBusyError} from '@modules/banking/errors/account-history-write-busy.error';
 import {isIbanIdentificationHash, verifyIbanAgainstIdentificationHash} from '@modules/banking/own-transfer/iban';
+import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
 import {
 	AccountHistoryWrite,
 	AccountHistoryWriteLocks,
 	AccountHistoryWriterService,
 } from '@modules/banking/services/account-history-writer.service';
+import {createOwnerScopedQuery} from '@modules/banking/services/bank-transaction-filters';
 import {
 	BankTransactionInput,
 	BankTransactionPersistenceService,
@@ -72,6 +76,7 @@ import {BankImportRefusalException} from './bank-import-refusal.exception';
 import {BankImport} from './bank-import.entity';
 import {readerMisses, recordLayoutMisses} from './layout-misses';
 import {ImportOutcome, decideOnFinalDays} from './never-sent-rows';
+import {ownedImportSql} from './owned-import-sql';
 import type {CsvLayout} from './parsers/csv-layout';
 import {CSV_LAYOUTS} from './parsers/csv-layouts';
 import {MAX_ROWS_PER_DROP} from './parsers/parse-limits';
@@ -498,32 +503,34 @@ export class BankImportService {
 			const fileConnection = lockedFileConnection?.id === fileConnectionId ? lockedFileConnection : null;
 			const record = await this.lockConnectionThenImport(write, ownerId, owned, recordedUnderFiles);
 			await refuseAccountsMovedSinceRead(manager, ownerId, ownedAccounts);
-			await manager.query(
-				`DELETE FROM "bank_transactions" bank_transaction
-					USING "bank_accounts" bank_account, "bank_connections" connection
-					WHERE bank_transaction."importId" = $1
-						AND bank_account."id" = bank_transaction."bankAccountId"
-						AND connection."id" = bank_account."bankConnectionId"
-						AND connection."accountId" = $2`,
-				[record.id, ownerId],
-			);
+			await manager
+				.createQueryBuilder()
+				.delete()
+				.from(BankTransaction)
+				.where('"importId" = :importId', {importId: record.id})
+				.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
+				.execute();
 			await manager.getRepository(BankImport).delete({id: record.id, accountId: ownerId});
 			if (fileConnection) {
-				await manager.query(
-					`DELETE FROM "bank_accounts" bank_account
-						USING "bank_connections" connection
-						WHERE bank_account."bankConnectionId" = $1
-							AND connection."id" = bank_account."bankConnectionId"
-							AND connection."accountId" = $2
-							AND NOT EXISTS (
-								SELECT 1 FROM "bank_transactions" bank_transaction WHERE bank_transaction."bankAccountId" = bank_account."id"
-							)
-							AND NOT EXISTS (
-								SELECT 1 FROM "bank_import_doubtful_rows" doubtful
-								WHERE doubtful."bankAccountId" = bank_account."id" AND doubtful."resolution" IS NULL
-							)`,
-					[fileConnection.id, ownerId],
-				);
+				await manager
+					.createQueryBuilder()
+					.delete()
+					.from(BankAccount)
+					.where('"bankConnectionId" = :connectionId', {connectionId: fileConnection.id})
+					.andWhere(ownedBankAccountSql(':ownerId', '"id"'), {ownerId})
+					.andWhere(
+						`NOT EXISTS (
+							SELECT 1 FROM "bank_transactions" bank_transaction
+							WHERE bank_transaction."bankAccountId" = "bank_accounts"."id"
+						)`,
+					)
+					.andWhere(
+						`NOT EXISTS (
+							SELECT 1 FROM "bank_import_doubtful_rows" doubtful
+							WHERE doubtful."bankAccountId" = "bank_accounts"."id" AND doubtful."resolution" IS NULL
+						)`,
+					)
+					.execute();
 				for (const account of ownedAccounts) {
 					if (account.bankConnection.id !== fileConnection.id) continue;
 					await this.fileAccountBalanceService.recompute(manager, ownerId, account.id);
@@ -762,14 +769,13 @@ export class BankImportService {
 										accountBank(account),
 									);
 								}
-								await manager.query(
-									`UPDATE "bank_import_doubtful_rows" doubtful
-									SET "resolution" = 'new', "resolvedTransactionId" = $2, "updatedAt" = now()
-									FROM "bank_imports" bank_import
-									WHERE doubtful."id" = $1
-										AND bank_import."id" = doubtful."importId" AND bank_import."accountId" = $3`,
-									[row.id, transactionId, ownerId],
-								);
+								await manager
+									.createQueryBuilder()
+									.update(BankImportDoubtfulRow)
+									.set({resolution: 'new', resolvedTransactionId: transactionId})
+									.where('"id" = :id', {id: row.id})
+									.andWhere(ownedImportSql(':ownerId'), {ownerId})
+									.execute();
 							}
 						},
 						{onFinalDays: 'add'},
@@ -1028,11 +1034,7 @@ export class BankImportService {
 	}
 
 	private async isTargetConfirmed(ownerId: Account['id'], account: BankAccount, rows: AccountRows): Promise<boolean> {
-		const range = (await this.dataSource
-			.getRepository(BankTransaction)
-			.createQueryBuilder('transaction')
-			.innerJoin('transaction.bankAccount', 'bankAccount')
-			.innerJoin('bankAccount.bankConnection', 'connection')
+		const range = (await createOwnerScopedQuery(this.dataSource.getRepository(BankTransaction), ownerId)
 			.select(
 				`to_char(MIN(COALESCE("transaction"."bookingDate", "transaction"."valueDate")), 'YYYY-MM-DD')`,
 				'from',
@@ -1041,8 +1043,7 @@ export class BankImportService {
 				`to_char(MAX(COALESCE("transaction"."bookingDate", "transaction"."valueDate")), 'YYYY-MM-DD')`,
 				'to',
 			)
-			.where('transaction.bankAccountId = :bankAccountId', {bankAccountId: account.id})
-			.andWhere('connection.accountId = :ownerId', {ownerId})
+			.andWhere('transaction.bankAccountId = :bankAccountId', {bankAccountId: account.id})
 			.getRawOne<{from: string | null; to: string | null}>()) ?? {from: null, to: null};
 		if (!range.from || !range.to) return true;
 		const {from, to} = range;
@@ -1350,7 +1351,8 @@ async function findAddedSince(
 ): Promise<Map<BankImportDoubtfulRow['id'], string[]>> {
 	const heldOut = doubtfulRows.filter(({importedTransactionId}) => !importedTransactionId);
 	if (!heldOut.length) return new Map();
-	const found: Array<{doubtfulId: string; transactionId: string}> = await manager.query(
+	const {rows: found} = await rawQuery<{doubtfulId: string; transactionId: string}>(
+		manager,
 		`SELECT doubtful."id" AS "doubtfulId", bank_transaction."id" AS "transactionId"
 		FROM "bank_import_doubtful_rows" doubtful
 		JOIN "bank_transactions" bank_transaction
@@ -1361,10 +1363,7 @@ async function findAddedSince(
 			AND bank_transaction."amount" = (doubtful."row"->>'amount')::numeric
 			AND bank_transaction."currency" = doubtful."row"->>'currency'
 			AND bank_transaction."bookingDate" = COALESCE(doubtful."row"->>'bookingDate', doubtful."row"->>'valueDate')::date
-		JOIN "bank_accounts" bank_account ON bank_account."id" = bank_transaction."bankAccountId"
-		JOIN "bank_connections" connection
-			ON connection."id" = bank_account."bankConnectionId" AND connection."accountId" = $2
-		WHERE doubtful."id" = ANY($1::uuid[])
+		WHERE doubtful."id" = ANY($1::uuid[]) AND ${ownedBankAccountSql('$2', 'bank_transaction."bankAccountId"')}
 		ORDER BY bank_transaction."createdAt", bank_transaction."id"`,
 		[heldOut.map(({id}) => id), ownerId],
 	);
@@ -1577,14 +1576,16 @@ async function findRemovedWithImports(
 	importIds: readonly BankImport['id'][],
 ): Promise<Set<string>> {
 	if (importIds.length === 0) return new Set();
-	const rows: Array<{importId: string; bankAccountId: string}> = await manager.query(
+	const {rows} = await rawQuery<{importId: string; bankAccountId: string}>(
+		manager,
 		`SELECT DISTINCT bank_import."id" AS "importId", bank_account."id" AS "bankAccountId"
 		FROM "bank_imports" bank_import
 		CROSS JOIN LATERAL unnest(bank_import."bankAccountIds") named("id")
 		JOIN "bank_accounts" bank_account ON bank_account."id" = named."id"
 		JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-			AND connection."accountId" = $1 AND connection."provider" = $3
+			AND connection."provider" = $3
 		WHERE bank_import."accountId" = $1 AND bank_import."id" = ANY($2::uuid[])
+			AND ${ownedBankAccountSql('$1', 'bank_account."id"')}
 			AND NOT EXISTS (
 				SELECT 1 FROM "bank_transactions" row
 				WHERE row."bankAccountId" = bank_account."id" AND row."importId" IS DISTINCT FROM bank_import."id"
@@ -1696,12 +1697,16 @@ async function recordBankIdentities(
 		}
 	}
 	for (const [accountId, identity] of evidence) {
-		await manager.query(
-			`UPDATE "bank_accounts" SET "bankIdentity" = $3, "bankName" = $5
-			WHERE "id" = $1
-				AND "bankConnectionId" IN (SELECT "id" FROM "bank_connections" WHERE "accountId" = $2 AND "provider" = $4)`,
-			[accountId, ownerId, identity, BANK_CONNECTION_PROVIDERS.FILE, names.get(identity) ?? null],
-		);
+		await manager
+			.createQueryBuilder()
+			.update(BankAccount)
+			.set({...KEEP_UPDATED_AT, bankIdentity: identity, bankName: names.get(identity) ?? null})
+			.where('"id" = :accountId', {accountId})
+			.andWhere(ownedBankAccountSql(':ownerId', '"id"'), {ownerId})
+			.andWhere('"bankConnectionId" IN (SELECT "id" FROM "bank_connections" WHERE "provider" = :provider)', {
+				provider: BANK_CONNECTION_PROVIDERS.FILE,
+			})
+			.execute();
 	}
 	for (const {account} of statementsByAccount) {
 		account.bankIdentity = evidence.get(account.id) ?? account.bankIdentity;

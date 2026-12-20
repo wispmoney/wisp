@@ -21,6 +21,7 @@ import type {EnableBankingTransaction} from '@modules/banking/enable-banking.typ
 import {BankAccountJoinUndoService} from '@modules/banking/join-undo/bank-account-join-undo.service';
 import {AccountHistoryWriterService} from '@modules/banking/services/account-history-writer.service';
 import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
+import {BankImportDoubtfulRow} from '@modules/file-import/bank-import-doubtful-row.entity';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
@@ -56,6 +57,7 @@ describe('Joining imported accounts into synced ones', () => {
 	let fixtures: BankingFixtures;
 	let accounts: Repository<Account>;
 	let imports: Repository<BankImport>;
+	let doubtfulRows: Repository<BankImportDoubtfulRow>;
 	let keptApart: Repository<BankAccountKeptApart>;
 
 	beforeAll(() => {
@@ -63,6 +65,7 @@ describe('Joining imported accounts into synced ones', () => {
 		fixtures = new BankingFixtures(app);
 		accounts = app.get(getRepositoryToken(Account));
 		imports = app.get(getRepositoryToken(BankImport));
+		doubtfulRows = app.get(getRepositoryToken(BankImportDoubtfulRow));
 		keptApart = app.get(getRepositoryToken(BankAccountKeptApart));
 	});
 
@@ -91,6 +94,32 @@ describe('Joining imported accounts into synced ones', () => {
 
 	async function candidatesOf(agent: TestAgent) {
 		return (await agent.get(CANDIDATES).expect(200)).body as BankAccountJoinCandidate[];
+	}
+
+	function keepNeverSent(importId: string, bankAccountId: string, bookingDate: string, amount: string) {
+		return doubtfulRows.save({
+			importId,
+			bankAccountId,
+			kind: 'not_in_bank',
+			candidateTransactionIds: [],
+			row: {
+				bookingDate,
+				valueDate: bookingDate,
+				transactionDate: null,
+				amount,
+				creditDebitIndicator: 'DBIT',
+				currency: 'EUR',
+				balanceAfter: null,
+				bankReference: null,
+				counterpartyName: 'Example Shop',
+				counterpartyIban: null,
+				remittanceInformation: null,
+				description: null,
+				bankTransactionCode: null,
+				bankTransactionSubCode: null,
+				referenceNumber: null,
+			},
+		});
 	}
 
 	const rowsOf = (bankAccountId: string) =>
@@ -131,6 +160,8 @@ describe('Joining imported accounts into synced ones', () => {
 		const revolutImport = (await drop(agent, revolutStatement([['2026-03-05', '-5.00']])))
 			.body as BankImportSummary;
 		const revolutImportedId = revolutImport.accounts[0].id;
+		await keepNeverSent(statement.id, importedId, '2026-02-20', '-12.00');
+		await keepNeverSent(statement.id, leftId, '2026-03-13', '-16.00');
 		const market = await fixtures.transactions.findOneByOrFail({
 			bankAccountId: importedId,
 			bookingDate: '2026-03-15',
@@ -219,6 +250,8 @@ describe('Joining imported accounts into synced ones', () => {
 		const removed = (await agent.get(`/bank-imports/${statement.id}/never-sent-rows`).expect(200))
 			.body as BankImportNeverSentRow[];
 		expect(removed.map(({kind, bankAccountId, row}) => [kind, bankAccountId, row.amount])).toEqual([
+			['not_in_bank', synced.id, '-12.00'],
+			['not_in_bank', leftId, '-16.00'],
 			['removed_by_sync', synced.id, '-30.00'],
 		]);
 		const listed = ((await agent.get('/bank-imports').expect(200)).body as BankImportList).imports;
@@ -568,9 +601,14 @@ describe('Joining imported accounts into synced ones', () => {
 				),
 			)
 		).body as BankImportSummary;
-		const importedId = (await fixtures.bankAccounts.findBy({id: In(statement.accounts.map(({id}) => id))})).find(
-			({iban}) => iban === EXAMPLE_IBAN,
-		)!.id;
+		const statementAccounts = await fixtures.bankAccounts.findBy({id: In(statement.accounts.map(({id}) => id))});
+		const importedId = statementAccounts.find(({iban}) => iban === EXAMPLE_IBAN)!.id;
+		await keepNeverSent(
+			statement.id,
+			statementAccounts.find(({iban}) => iban === OTHER_EXAMPLE_IBAN)!.id,
+			'2026-03-13',
+			'-16.00',
+		);
 		const bakery = await fixtures.transactions.findOneByOrFail({
 			bankAccountId: importedId,
 			bookingDate: '2026-02-10',
