@@ -363,11 +363,36 @@ test('when the data stops, later months are empty, the last whole month is drawn
   );
   await expect(balance(page).first()).toHaveText('Balance on 20 Sep 2026');
   await expect(balance(page).last()).toContainText('since 31 Aug 2025');
-  await expect(balanceDays(page).getByRole('row').last()).toContainText('30 Sep 2026');
+  await expect(balanceDays(page).getByRole('row').last()).toContainText('20 Sep 2026');
   expect((await states(page)).slice(-4)).toEqual(['whole', 'part', 'empty', 'empty']);
   await expect(moneyFlow(page).getByRole('heading')).toHaveText(
     'Where your money went · August 2026',
   );
+});
+
+test('when the accounts cover up to different days, the balance is the one on the day they all cover and its change runs from the month end a year before', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(cashFlowBankData());
+  await bankData({
+    bankName: 'Example Savings Bank',
+    syncedAt: '2026-10-02T11:00:00.000Z',
+    accounts: [
+      {
+        balance: '1000.00',
+        transactionsFetchedThrough: '2026-10-02',
+        transactions: [paid('2025-01-10', '1000.00', 'Example Employer', 'INCOME')],
+      },
+    ],
+  });
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/insights?tab=cash');
+  await expect(balance(page)).toHaveText([
+    'Balance on 2 Oct 2026',
+    '€24,300',
+    '+€9,300 since 30 Sep 2025',
+  ]);
 });
 
 test('beside an account imported long ago, the balance is dated by that one and its change names the 12 months to today', async ({
