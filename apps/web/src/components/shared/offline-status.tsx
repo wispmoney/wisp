@@ -1,21 +1,33 @@
-import {useQueryClient} from '@tanstack/react-query';
+import {type QueryCache, notifyManager, useQueryClient} from '@tanstack/react-query';
 import {format, isToday} from 'date-fns';
 import {CloudOff} from 'lucide-react';
+import {useCallback, useSyncExternalStore} from 'react';
 
 import {useIsOnline} from '@/hooks/use-connection';
+import {isSavedBankData} from '@/utils/offline-storage';
+
+const oldestShownUpdate = (cache: QueryCache) => {
+  const shown = cache
+    .getAll()
+    .filter(
+      (query) =>
+        isSavedBankData(query) && query.getObserversCount() > 0 && query.state.data !== undefined,
+    )
+    .map((query) => query.state.dataUpdatedAt);
+  return shown.length ? Math.min(...shown) : 0;
+};
 
 export function OfflineStatus() {
   const isOnline = useIsOnline();
-  const queryClient = useQueryClient();
-  if (isOnline) return null;
-
-  const updatedAt = Math.max(
-    0,
-    ...queryClient
-      .getQueryCache()
-      .getAll()
-      .map((query) => query.state.dataUpdatedAt),
+  const cache = useQueryClient().getQueryCache();
+  const subscribe = useCallback(
+    (listener: () => void) => cache.subscribe(notifyManager.batchCalls(listener)),
+    [cache],
   );
+  const updatedAt = useSyncExternalStore(subscribe, () =>
+    isOnline ? 0 : oldestShownUpdate(cache),
+  );
+  if (isOnline) return null;
 
   return (
     <p

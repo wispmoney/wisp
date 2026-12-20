@@ -12,7 +12,7 @@ import {ThemeProvider} from '@/providers/theme.provider';
 
 import {App} from './app';
 import './index.css';
-import {queryClient, signOut} from './query-client';
+import {queryClient, signOutHere} from './query-client';
 import {router} from './router';
 import {HttpError, completePendingLogout, keepRestoredPageForLogout, leavePage} from './utils/api';
 import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
@@ -72,7 +72,7 @@ if (!('locks' in navigator)) {
     </ThemeProvider>,
   );
 } else {
-  const persistOptions = createOfflinePersistence(queryClient, signOut);
+  const persistOptions = createOfflinePersistence(queryClient, signOutHere);
   registerOfflineShell();
   keepInstallPrompt();
   void import('./utils/monitoring').then(({startMonitoring}) => startMonitoring());

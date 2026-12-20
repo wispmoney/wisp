@@ -9,22 +9,20 @@ import {
 } from '@tanstack/react-query';
 import type {Account} from '@wisp/contracts';
 
-import {
-  CURRENT_ACCOUNT_KEY,
-  PAGE_LOADED_AT,
-  wasSavedSessionShown,
-} from '@/hooks/use-current-account';
+import {CURRENT_ACCOUNT_KEY, wasSavedSessionShown} from '@/hooks/use-current-account';
 import {
   EmailNotVerifiedError,
   HttpError,
   SessionChangedError,
   SessionExpiredError,
+  announceAccountChange,
   changeSession,
   isAuthError,
   isSignedOut,
   reportRateLimit,
 } from '@/utils/api';
-import {OFFLINE_MAX_AGE, dropSavedData, isAccountQuery} from '@/utils/offline-storage';
+import {dropSavedData, isAccountQuery} from '@/utils/offline-storage';
+import {OFFLINE_LIMIT_MS, loadedThisPage} from '@/utils/saved-data';
 
 import {router} from './router';
 
@@ -40,11 +38,17 @@ function changeAccount(account: Account | null) {
 
 export function signIn(account: Account) {
   changeAccount(account);
+  announceAccountChange(account.id);
+}
+
+export function signOutHere() {
+  changeAccount(null);
+  void router.navigate({to: '/login'});
 }
 
 export function signOut() {
-  changeAccount(null);
-  void router.navigate({to: '/login'});
+  signOutHere();
+  announceAccountChange(null);
 }
 
 // TanStack Router: a thrown redirect takes effect only from a route's beforeLoad or loader.
@@ -73,9 +77,10 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
     isAccountQuery(query) &&
     query.state.data
   ) {
-    if (query.state.dataUpdatedAt < PAGE_LOADED_AT && !wasSavedSessionShown())
+    if (!loadedThisPage(query.state.dataUpdatedAt) && !wasSavedSessionShown()) {
       dropSavedData(queryClient);
-    else signOut();
+      announceAccountChange(null);
+    } else signOut();
     return;
   }
   handleAuthError(error);
@@ -113,7 +118,7 @@ export const queryClient = new WispQueryClient({
   mutationCache: new MutationCache({onError: handleAuthError}),
   defaultOptions: {
     queries: {
-      gcTime: OFFLINE_MAX_AGE,
+      gcTime: OFFLINE_LIMIT_MS,
       retry: (failureCount, error) => !isFinalError(error) && failureCount < 3,
     },
     mutations: {networkMode: 'always', retry: false},

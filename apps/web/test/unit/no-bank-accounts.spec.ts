@@ -4,13 +4,11 @@ import {bankQueryKeys} from '../../src/features/banking/api/query-keys';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 import {createHookHarness} from '../utils/hook-harness';
 
-const PAGE_LOADED_AT = Date.parse('2026-11-10T12:00:00Z');
-
 test('an owner has no bank account only by connections read since the page loaded and not changed since', async () => {
-  const {client, renderHook} = createHookHarness({
+  const {client, load, renderHook} = createHookHarness({
     '@/utils/api': {api: {get: () => new Promise(() => undefined)}},
-    '@/hooks/use-current-account': {PAGE_LOADED_AT},
   });
+  const {PAGE_LOADED_AT} = load('src/utils/saved-data.ts') as {PAGE_LOADED_AT: number};
   const hasNoBankAccounts = () =>
     renderHook<boolean>(
       'src/features/banking/api/use-has-no-bank-accounts.ts',
