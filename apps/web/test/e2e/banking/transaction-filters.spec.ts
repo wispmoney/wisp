@@ -305,6 +305,7 @@ test.describe('the date range filter', () => {
     await expect(reopened.calendar).toBeVisible();
     await expect.poll(() => rowTint(dayCell('15'))).toBe('selection');
     expect(await rowTint(dayCell('25'))).toBe('none');
+    await expect(filterChip(page, `10 Mar ${targetYear} – 20 Mar ${targetYear}`)).toBeVisible();
   });
 
   test('opens a custom range under Custom, clears it from the calendar, and leaves Custom for a ready-made range', async ({
