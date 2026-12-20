@@ -15,7 +15,6 @@ const ROW_RULE_EXCEPTIONS = {
 	'the financial event types': [`${BANKING}/bank-transaction-financial-event.ts`],
 	'the exchange writer': [`${BANKING}/currency-exchange/currency-exchange-recompute.ts`],
 	'the hide write': [`${BANKING}/services/bank-account-settings.service.ts`],
-	'the data export columns': ['src/app/modules/data-export/data-export-contents.ts'],
 };
 const ACCOUNT_BANK_EXCEPTIONS = {
 	'provider calls': [
@@ -24,6 +23,7 @@ const ACCOUNT_BANK_EXCEPTIONS = {
 		`${BANKING}/services/banking-authorization-state.service.ts`,
 		`${BANKING}/services/banking-sync.service.ts`,
 	],
+	"a bank's own transaction codes": [`${BANKING}/bank-transaction-type.ts`],
 	'a connection and its logo': [`${BANKING}/services/bank-connection-query.service.ts`],
 	'stored names and identities': [
 		`${BANKING}/services/bank-account-join.service.ts`,

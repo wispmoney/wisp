@@ -148,6 +148,9 @@ ruleTester.run('wisp/row-rules', wisp.rules['row-rules'], {
 		{code: 'repository.findBy({bankAccount: {isHidden: false}});', errors: 1},
 		{code: "repository.countBy({transactionStatus: Not('PDNG'.toLowerCase())});", errors: 2},
 		{code: 'repository.find({where: [{ownTransferEvidence: IsNull()}]});', errors: 1},
+		{code: 'repository.findBy([{bankAccountId}, {financialEventType: IsNull()}]);', errors: 1},
+		{code: "query.andWhere({transactionStatus: Not('BOOK')});", errors: 1},
+		{code: 'query.orWhere({bankAccount: {isHidden: false}});', errors: 1},
 	],
 });
 
@@ -162,5 +165,6 @@ ruleTester.run('wisp/account-bank', wisp.rules['account-bank'], {
 		{code: 'const rows = `SELECT c."aspspName" AS "bank" FROM "bank_connections" c`;', errors: 1},
 		{code: "query.addSelect('connection.aspspName', 'bankName');", errors: 1},
 		{code: 'const bank = bankNameSpelling(name);', errors: 1},
+		{code: 'const bank = ({bankConnection: {aspspName}}) => aspspName;', errors: 1},
 	],
 });

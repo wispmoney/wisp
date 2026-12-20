@@ -82,18 +82,18 @@ export function accountBank(
 export type AccountBankColumns = {
 	bankProvider: BankConnection['provider'];
 	bankConnectionName: BankConnection['aspspName'];
-	bankNameSet: BankAccount['bankName'];
+	storedBankName: BankAccount['bankName'];
 	bankProviderAccountId: BankAccount['providerAccountId'];
 	bankCurrency: BankAccount['currency'];
 };
 
 export function sqlAccountBankColumns(account: string, connection: string): string {
-	return `${connection}."provider" AS "bankProvider", ${connection}."aspspName" AS "bankConnectionName", ${account}."bankName" AS "bankNameSet", ${account}."providerAccountId" AS "bankProviderAccountId", ${account}."currency" AS "bankCurrency"`;
+	return `${connection}."provider" AS "bankProvider", ${connection}."aspspName" AS "bankConnectionName", ${account}."bankName" AS "storedBankName", ${account}."providerAccountId" AS "bankProviderAccountId", ${account}."currency" AS "bankCurrency"`;
 }
 
 export function columnsAccountBank(columns: AccountBankColumns): string | null {
 	return accountBank({
-		bankName: columns.bankNameSet,
+		bankName: columns.storedBankName,
 		providerAccountId: columns.bankProviderAccountId,
 		currency: columns.bankCurrency,
 		bankConnection: {provider: columns.bankProvider, aspspName: columns.bankConnectionName},

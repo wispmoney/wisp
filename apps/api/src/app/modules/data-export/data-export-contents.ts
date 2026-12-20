@@ -2,6 +2,7 @@ import {DataSource} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 import {type AccountBankColumns, columnsAccountBank, sqlAccountBankColumns} from '@modules/banking/bank-identity';
+import {sqlHiddenAccount} from '@modules/banking/bank-transaction-row-rules';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {findExportedTransactions, toTransactionsCsv} from '@modules/banking/export/transactions-csv';
 
@@ -27,7 +28,7 @@ export async function buildDataExport(
 			findExportedTransactions(dataSource.getRepository(BankTransaction), accountId),
 			one<ExportedBankAccount>(
 				`SELECT a."id", ${sqlAccountBankColumns('a', 'c')}, c."aspspCountry" AS "country", a."name", a."alias", a."iban", a."currency", a."currentBalanceAmount" AS "balance", a."balanceUpdatedAt",
-					a."isHidden" AS "hidden", c."provider" = 'file' AS "fromFiles", a."importReminderDay", a."createdAt"
+					${sqlHiddenAccount('a')} AS "hidden", c."provider" = 'file' AS "fromFiles", a."importReminderDay", a."createdAt"
 				FROM "bank_accounts" a JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
 				WHERE c."accountId" = $1 ORDER BY a."createdAt", a."id"`,
 			),
@@ -54,27 +55,18 @@ export async function buildDataExport(
 	const contents = {
 		exportedAt: now.toISOString(),
 		account,
-		bankAccounts: bankAccounts.map(
-			({
+		bankAccounts: bankAccounts.map((row) => {
+			const {
 				id,
 				bankProvider,
 				bankConnectionName,
-				bankNameSet,
+				storedBankName,
 				bankProviderAccountId,
 				bankCurrency,
 				...bankAccount
-			}) => ({
-				id,
-				bank: columnsAccountBank({
-					bankProvider,
-					bankConnectionName,
-					bankNameSet,
-					bankProviderAccountId,
-					bankCurrency,
-				}),
-				...bankAccount,
-			}),
-		),
+			} = row;
+			return {id, bank: columnsAccountBank(row), ...bankAccount};
+		}),
 		transactions: transactions.map(({id, bankAccountId, pending, ...transaction}) => ({
 			id,
 			bankAccountId,
