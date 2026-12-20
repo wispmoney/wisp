@@ -32,6 +32,7 @@ import {
 	differentBanks,
 	namedBank,
 	strongerBankIdentity,
+	transactionBank,
 } from '@modules/banking/bank-identity';
 import {
 	MATCH_WINDOW_DAYS,
@@ -756,7 +757,7 @@ export class BankImportService {
 										ownerId,
 										transactionId,
 										row.ownerEdits,
-										account.bankConnection.aspspName,
+										accountBank(account, account.bankConnection),
 									);
 								}
 								await manager.query(
@@ -1257,7 +1258,7 @@ export class BankImportService {
 					note: imported.note,
 					tagIds: (await findTagIds(manager, [imported.id])).get(imported.id) ?? [],
 				},
-				candidate.bankAccount?.bankConnection?.aspspName,
+				transactionBank(candidate),
 			);
 			resolvedTransactionId = candidate.id;
 			record.rowsAdded -= 1;

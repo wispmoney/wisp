@@ -32,7 +32,7 @@ import {
 	DEFAULT_BANK_TRANSACTION_PAGE_SIZE,
 } from '../api/dtos/bank-transaction-query.dto';
 import {BankConnection} from '../bank-connection.entity';
-import {accountBank} from '../bank-identity';
+import {transactionBank} from '../bank-identity';
 import {toBankTransactionDirection} from '../bank-transaction-direction';
 import {getBankTransactionCashFlowTreatment} from '../bank-transaction-financial-event';
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
@@ -443,7 +443,7 @@ export class BankTransactionService {
 			referenceNumber: transaction.referenceNumber,
 			referenceNumberScheme: transaction.referenceNumberScheme,
 			bankAccountId: transaction.bankAccount.id,
-			bankName: transactionBank(transaction),
+			bankName: transactionBank(transaction) ?? UNKNOWN_BANK,
 			bankCountry: transaction.bankAccount.bankConnection.aspspCountry,
 			bankAccountName: transaction.bankAccount.name,
 			bankAccountAlias: transaction.bankAccount.alias,
@@ -468,7 +468,7 @@ export class BankTransactionService {
 		if (!counterpart) return null;
 		return {
 			id: counterpart.id,
-			bankName: transactionBank(counterpart),
+			bankName: transactionBank(counterpart) ?? UNKNOWN_BANK,
 			bankAccountName: counterpart.bankAccount.name,
 			bankAccountAlias: counterpart.bankAccount.alias,
 			amount: counterpart.amount,
@@ -554,8 +554,4 @@ function later(day: string | undefined, other: string | null): string | null {
 
 function earlier(day: string | undefined, other: string): string {
 	return day !== undefined && day < other ? day : other;
-}
-
-function transactionBank({bankAccount}: BankTransaction): string {
-	return accountBank(bankAccount, bankAccount.bankConnection) ?? UNKNOWN_BANK;
 }

@@ -1613,6 +1613,15 @@ describe('Bank imports', () => {
 			accounts: [{id: deAccount.id, created: false}],
 		});
 		expect(await fileConnection(owner)).toBeNull();
+		const unnamed = await drop(agent, [
+			localAccountStatement(null, [debit('1.00', '2026-09-01', 'Example Shop')]),
+		]).expect(201);
+		const [importedFr] = (unnamed.body as BankImportSummary).accounts;
+		await agent
+			.patch(`/bank-connections/${(await fileConnection(owner))!.id}/accounts/${importedFr.id}`)
+			.set('Origin', ORIGIN)
+			.send({bankName: 'Example Bank FR'})
+			.expect(200);
 
 		const refused = await drop(agent, [BANK_CODE_OTHER_ROWS_OFX]).expect(409);
 		expect(refused.body).toMatchObject({
@@ -1621,12 +1630,16 @@ describe('Bank imports', () => {
 				{
 					bank: 'Example Bank FR',
 					currency: 'EUR',
-					candidates: [frAccount, frSavings, beAccount, deAccount, namelessSavings].map(({id}) => ({
-						bankAccountId: id,
-					})),
+					candidates: [frAccount, importedFr, frSavings, beAccount, deAccount, namelessSavings].map(
+						({id}) => ({bankAccountId: id}),
+					),
 					newAccount: true,
 				},
 			],
+		});
+		expect(refused.body.accountQuestions[0].candidates[1]).toMatchObject({
+			bankName: 'Example Bank FR',
+			imported: true,
 		});
 		const apart = await drop(agent, [BANK_CODE_OTHER_ROWS_OFX])
 			.field('accountChoices', JSON.stringify({'Example Bank FR:EUR': 'new'}))
@@ -2466,7 +2479,7 @@ describe('Bank imports', () => {
 							cashAccountType: null,
 							maskedIdentifier: null,
 							currency: 'EUR',
-							bankName: 'Imported files',
+							bankName: 'Unknown bank',
 							imported: true,
 						},
 					],
@@ -2655,7 +2668,7 @@ describe('Bank imports', () => {
 		const fileCandidate = (account: BankAccount) => ({
 			bankAccountId: account.id,
 			name: account.name,
-			bankName: 'Imported files',
+			bankName: 'Revolut',
 			imported: true,
 		});
 		const euroStatement = revolutStatement([['2026-03-02', '-5.00', 'EUR']]);

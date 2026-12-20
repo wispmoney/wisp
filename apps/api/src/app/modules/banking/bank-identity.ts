@@ -3,6 +3,7 @@ import {FindOperator, Like} from 'typeorm';
 
 import type {BankAccount} from './bank-account.entity';
 import type {BankConnection} from './bank-connection.entity';
+import type {BankTransaction} from './bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS} from './services/banking-sync.constants';
 
 export type BankIdentity = string & {readonly __brand: 'BankIdentity'};
@@ -56,4 +57,8 @@ export function accountBank(
 ): string | null {
 	if (connection.provider !== BANK_CONNECTION_PROVIDERS.FILE) return bankNameSpelling(connection.aspspName);
 	return identityBankName(account.bankIdentity) === null ? null : account.bankName;
+}
+
+export function transactionBank({bankAccount}: Pick<BankTransaction, 'bankAccount'>): string | null {
+	return bankAccount?.bankConnection ? accountBank(bankAccount, bankAccount.bankConnection) : null;
 }
