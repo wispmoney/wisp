@@ -77,7 +77,7 @@ test.describe('Home', () => {
     await halfYearAtTwoBanks(bankData);
   });
 
-  test('shows the month against the usual up to the last synced day, the dated balance, and what to categorize', async ({
+  test('shows the month against the usual up to the last day every account covers, the dated balance, and what to categorize', async ({
     page,
     freshAccount,
   }) => {
@@ -87,9 +87,9 @@ test.describe('Home', () => {
       `Good afternoon, ${freshAccount.name.split(' ')[0]}`,
     );
 
-    await expect(home(page).pace.getByText('€1,119', {exact: true})).toBeVisible();
+    await expect(home(page).pace.getByText('€965', {exact: true})).toBeVisible();
     await expect(
-      home(page).pace.getByText('€25 more than usual by 14 Oct', {exact: true}),
+      home(page).pace.getByText('€15 more than usual by 2 Oct', {exact: true}),
     ).toBeVisible();
     await expect(home(page).balance).toContainText('Balance on 2 Oct');
     await expect(home(page).balance.getByText('€7,585', {exact: true})).toBeVisible();
@@ -101,13 +101,23 @@ test.describe('Home', () => {
     await expect(page).toHaveURL(/\/transactions\?uncategorized=true$/);
   });
 
+  test('a month the data has not reached shows no spent figure and says where the data ends', async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date('2026-11-05T12:00:00.000Z'));
+    await page.goto('/');
+
+    await expect(home(page).pace.getByText('—', {exact: true})).toBeVisible();
+    await expect(home(page).pace.getByText('Your data ends on 2 Oct', {exact: true})).toBeVisible();
+  });
+
   test('reopening the app lands on Home with its saved figures while they refresh', async ({
     page,
     freshAccount,
   }) => {
     await page.clock.install({time: new Date('2026-10-20T12:00:00.000Z')});
     await page.goto('/');
-    await expect(home(page).pace.getByText('€1,119', {exact: true})).toBeVisible();
+    await expect(home(page).pace.getByText('€965', {exact: true})).toBeVisible();
     await expect
       .poll(() =>
         page.evaluate(() => localStorage.getItem('wisp-offline-cache')?.includes('spending-pace')),
@@ -130,7 +140,7 @@ test.describe('Home', () => {
       await expect(page.getByRole('heading', {level: 1})).toHaveText(
         `Good afternoon, ${freshAccount.name.split(' ')[0]}`,
       );
-      await expect(home(page).pace.getByText('€1,119', {exact: true})).toBeVisible();
+      await expect(home(page).pace.getByText('€965', {exact: true})).toBeVisible();
       await expect(home(page).balance.getByText('€7,585', {exact: true})).toBeVisible();
     } finally {
       release();

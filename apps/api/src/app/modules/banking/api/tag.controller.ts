@@ -1,5 +1,5 @@
 import {Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UseInterceptors} from '@nestjs/common';
-import type {ScopedTagSpending, Tag, TagSpending, TagWithCount} from '@wisp/contracts';
+import type {ScopedTagSpending, Tag, TagWithCount} from '@wisp/contracts';
 
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
@@ -27,7 +27,7 @@ export class TagController {
 	getSpending(
 		@CurrentAccount() account: Account,
 		@Query() query: ScopablePeriodSpendingQueryDto,
-	): Promise<TagSpending | ScopedTagSpending> {
+	): Promise<ScopedTagSpending> {
 		return this.tagService.getSpending(account, query);
 	}
 

@@ -54,9 +54,11 @@ describe('Reporting currency', () => {
 		return Array.from({length: count}, () => ({bookingDate: addDays(today, -daysAgo), ...overrides}));
 	}
 
-	it('asks an owner with accounts in several currencies to choose once their history is in, and saves the choice', async () => {
-		const {owner, agent, bankAccounts} = await ownerWithAccounts('EUR', 'GBP');
+	it('asks an owner with accounts in several currencies to choose once their history is in, suggesting the one most recent payments on shown accounts use, and saves the choice', async () => {
+		const {owner, agent, connection, bankAccounts} = await ownerWithAccounts('EUR', 'GBP');
 		const [eurAccount, gbpAccount] = bankAccounts;
+		const hiddenEurAccount = await fixtures.createBankAccount(connection, {currency: 'EUR', isHidden: true});
+		await fixtures.createTransactions(hiddenEurAccount, booked(1, 4));
 		await fixtures.createTransactions(gbpAccount, [
 			...booked(3, 3, {currency: 'GBP'}),
 			...booked(91, 4, {currency: 'GBP'}),

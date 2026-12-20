@@ -198,14 +198,9 @@ describe('Bank account settings', () => {
 		expect(
 			(after.summary as {categories: Array<{category: string}>}).categories.map(({category}) => category),
 		).toEqual(['GROCERIES']);
-		expect((after.cashFlow as {periods: Array<{spending: string}>}).periods.map(({spending}) => spending)).toEqual([
-			'0.00',
-			'0.00',
-			'0.00',
-			'0.00',
-			'0.00',
-			'20.00',
-		]);
+		expect(
+			(after.cashFlow as {periods: Array<{spending: string | null}>}).periods.map(({spending}) => spending),
+		).toEqual([null, null, null, null, null, '20.00']);
 		const parts = (after.breakdown as {periods: Array<{total: string; parts: Array<{key: string}>}>}).periods[0];
 		expect(parts).toMatchObject({total: '20.00'});
 		expect(parts.parts.map(({key}) => key)).toEqual(['GROCERIES']);

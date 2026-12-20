@@ -10,8 +10,6 @@ import {
 	type MerchantGroup,
 	type MerchantGroupKind,
 	type MerchantGroupListItem,
-	type MerchantGroupPeriod,
-	type MerchantGroupPeriods,
 	type MerchantGroupPeriodsQuery,
 	type MerchantGroupVariant,
 	type MerchantGroupsQuery,
@@ -47,12 +45,13 @@ import {
 	windowsFrom,
 } from '../summary/bank-transaction-summary';
 import {CALENDAR_MONTHS, periodGrid} from '../summary/calendar';
-import {type Report, compareReportPeriod, countWindow} from '../summary/report-scope';
-import {type ComparedPeriod, addUpSpending, comparePeriod, compareSpending} from '../summary/spending-comparison';
+import {type Report, type ScopedReport, compareReportPeriod, countWindow} from '../summary/report-scope';
+import {type ComparedPeriod, addUpSpending, compareSpending} from '../summary/spending-comparison';
 import {
 	SQL_BASE_AMOUNT_CENTS,
 	SQL_CATEGORY_KEY,
 	SQL_HAS_BASE_AMOUNT,
+	SQL_HIDDEN_ACCOUNT,
 	SQL_INCOME,
 	SQL_INTERNAL,
 	SQL_MERCHANT_GROUP,
@@ -61,13 +60,11 @@ import {
 	SQL_SPENDING,
 	applyBankTransactionFilters,
 	createOwnerScopedQuery,
-	findFirstTransactionDate,
 	selectPeriodStart,
 	sqlBrandGroupId,
 	sqlMerchantGroupId,
 	sqlMerchantGroupName,
 } from './bank-transaction-filters';
-import {DataCoverageService} from './data-coverage.service';
 import {
 	type PeriodKeys,
 	type ReportOwner,
@@ -106,7 +103,6 @@ export class MerchantSpendingService {
 		@InjectRepository(BankTransaction)
 		private readonly bankTransactionRepository: Repository<BankTransaction>,
 		private readonly merchantLogoService: MerchantLogoService,
-		private readonly dataCoverageService: DataCoverageService,
 		private readonly reportScopeService: ReportScopeService,
 	) {}
 
@@ -117,7 +113,9 @@ export class MerchantSpendingService {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
 		const needle = search?.trim().toLocaleLowerCase();
-		const groups = (await this.findGroups(accountId, undefined, {range: {from, to}, category}))
+		const groups = (
+			await this.findGroups(accountId, undefined, {range: {from, to}, category, shownAccountsOnly: true})
+		)
 			.filter(
 				(group) =>
 					!needle ||
@@ -150,18 +148,8 @@ export class MerchantSpendingService {
 	async getPeriods(
 		owner: ReportingOwner & ReportOwner,
 		groupId: string,
-		query: MerchantGroupPeriodsQuery & {scope?: undefined},
-	): Promise<MerchantGroupPeriods>;
-	async getPeriods(
-		owner: ReportingOwner & ReportOwner,
-		groupId: string,
-		query: PeriodScopable<MerchantGroupPeriodsQuery, 'from' | 'to'>,
-	): Promise<MerchantGroupPeriods | ScopedMerchantGroupPeriods>;
-	async getPeriods(
-		owner: ReportingOwner & ReportOwner,
-		groupId: string,
 		{scope, ...query}: PeriodScopable<MerchantGroupPeriodsQuery, 'from' | 'to'>,
-	): Promise<MerchantGroupPeriods | ScopedMerchantGroupPeriods> {
+	): Promise<ScopedMerchantGroupPeriods> {
 		const {id: accountId} = owner;
 		const {interval, asOf} = query;
 		const baseCurrency = totalsCurrency(owner);
@@ -188,22 +176,6 @@ export class MerchantSpendingService {
 			spent: formatCents(BigInt(row?.spent ?? '0')),
 			received: formatCents(BigInt(row?.received ?? '0')),
 		});
-
-		if (!scope) {
-			const [exists, firstTransactionDate, totals] = await Promise.all([
-				this.groupExists(accountId, groupId),
-				findFirstTransactionDate(this.bankTransactionRepository, accountId),
-				findTotals({from: starts[0], to}),
-			]);
-			if (!exists) throw new NotFoundException(MERCHANT_NOT_FOUND);
-			const periods = periodWindows(interval, starts, to, asOf, firstTransactionDate).map(
-				(window): MerchantGroupPeriod => {
-					const row = totals.get(window.start);
-					return {...window, ...amounts(row), count: row?.count ?? 0};
-				},
-			);
-			return {baseCurrency, interval, periods};
-		}
 
 		const firstDay = first ?? starts[0];
 		const {report, description, windows, totals, stored} = await this.bankTransactionRepository.manager.transaction(
@@ -252,25 +224,12 @@ export class MerchantSpendingService {
 
 	async getRanking(
 		owner: ReportingOwner & ReportOwner,
-		query: MerchantRankingQuery & {scope?: undefined},
-	): Promise<MerchantRanking>;
-	async getRanking(
-		owner: ReportingOwner & ReportOwner,
-		query: PeriodScopable<MerchantRankingQuery, PeriodKeys>,
-	): Promise<MerchantRanking | ScopedMerchantRanking>;
-	async getRanking(
-		owner: ReportingOwner & ReportOwner,
 		{scope, ...own}: PeriodScopable<MerchantRankingQuery, PeriodKeys>,
-	): Promise<MerchantRanking | ScopedMerchantRanking> {
+	): Promise<ScopedMerchantRanking> {
 		const query = askedPeriod(own, scope);
 		const {period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
 		if (grid.startOf(period) > asOf) throw new BadRequestException(MERCHANT_RANKING_FUTURE_PERIOD);
-		if (!scope) {
-			const coveredDays = await this.dataCoverageService.findCoveredDays(owner, asOf);
-			return (await this.rank(owner, comparePeriod({grid, period, asOf}, coveredDays), query.limit)).ranking;
-		}
-
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {known, ...compared} = await compareReportPeriod(report, {grid, period, asOf}, (periods) =>
 			this.reportScopeService.findStoredPeriods(owner.id, report, periods),
@@ -292,20 +251,16 @@ export class MerchantSpendingService {
 	private async rank(
 		owner: ReportingOwner,
 		compared: ComparedPeriod,
-		limit = MERCHANT_RANKING_DEFAULT_LIMIT,
-		bankAccountIds?: Report['bankAccountIds'],
+		limit: number | undefined,
+		bankAccountIds: ScopedReport['bankAccountIds'],
 	) {
 		const {id: accountId} = owner;
 		const {interval, start, end, through, periods} = compared;
 		const rows = through ? await this.findSpending(accountId, compared.from, through, bankAccountIds) : [];
 		const {current, earlier} = addUpSpending(compared, rows);
-		const unspent =
-			bankAccountIds === undefined
-				? []
-				: [...earlier].filter(
-						([groupId, byPeriod]) =>
-							!current.get(groupId) && [...byPeriod.values()].some((cents) => cents > 0n),
-					);
+		const unspent = [...earlier].filter(
+			([groupId, byPeriod]) => !current.get(groupId) && [...byPeriod.values()].some((cents) => cents > 0n),
+		);
 
 		const ranked = [...current.entries()]
 			.filter(([, cents]) => cents > 0n)
@@ -313,7 +268,7 @@ export class MerchantSpendingService {
 				if (left !== right) return left > right ? -1 : 1;
 				return leftId < rightId ? -1 : 1;
 			});
-		const shown = ranked.slice(0, limit);
+		const shown = ranked.slice(0, limit ?? MERCHANT_RANKING_DEFAULT_LIMIT);
 		const shownIds = shown.map(([groupId]) => groupId);
 		const [groups, counts] = await Promise.all([
 			this.findGroups(accountId, [...shownIds, ...unspent.map(([groupId]) => groupId)], {bankAccountIds}).then(
@@ -390,10 +345,12 @@ export class MerchantSpendingService {
 			range,
 			category,
 			bankAccountIds,
+			shownAccountsOnly = false,
 		}: {
 			range?: {from?: string; to?: string};
 			category?: BankTransactionCategoryFilterValue;
 			bankAccountIds?: Report['bankAccountIds'];
+			shownAccountsOnly?: boolean;
 		} = {},
 	): Promise<Group[]> {
 		if (groupIds?.length === 0) return [];
@@ -433,6 +390,7 @@ export class MerchantSpendingService {
 			.groupBy('1');
 		const filters = {date: range, categories: category ? [category] : undefined};
 		applyBankTransactionFilters(variants, filters);
+		if (shownAccountsOnly) variants.andWhere(`NOT ${SQL_HIDDEN_ACCOUNT}`);
 		// apps/api/docs/banking-invariants.md, "Totals and financial events": a display name that isn't the whole description is a payee the bank put in the text.
 		const displayName = `NULLIF("transaction"."displayDescription", btrim(regexp_replace(COALESCE("transaction"."description", ''), '${JS_WHITESPACE}+', ' ', 'g')))`;
 		const payees = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
@@ -452,6 +410,7 @@ export class MerchantSpendingService {
 			.addGroupBy('2')
 			.addGroupBy('3');
 		applyBankTransactionFilters(payees, filters);
+		if (shownAccountsOnly) payees.andWhere(`NOT ${SQL_HIDDEN_ACCOUNT}`);
 		const [variantSql, parameters]: [string, unknown[]] = variants.getQueryAndParameters();
 		// PostgreSQL: a key compared in the default collation can use the merchants key index.
 		const groupId = `CASE WHEN variant."key" = '' THEN NULL ELSE ${sqlMerchantGroupId('variant."key" COLLATE "default"', `$${parameters.length + 1}`)} END`;

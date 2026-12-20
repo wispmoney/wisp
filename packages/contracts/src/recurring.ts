@@ -19,8 +19,8 @@ export type RecurringSeriesDirection = (typeof RECURRING_SERIES_DIRECTIONS)[numb
 /** `GET /recurring-series` and `GET /recurring-series/summary` query. */
 export type RecurringSeriesQuery = {
 	/**
-	 * The client's local date (`YYYY-MM-DD`). Late and ended are judged against it, or against the owner's common covered
-	 * day when that is earlier but no more than `MAX_DAYS_BEHIND` days before it.
+	 * The client's local date (`YYYY-MM-DD`). Payments count, and late and ended are judged, through the common covered
+	 * day of the accounts counted (`commonCoveredDay`), or through this date while none of them has data.
 	 */
 	asOf: string;
 };
@@ -173,7 +173,7 @@ export type RecurringSeriesList = {
 	baseCurrency: string | null;
 };
 
-/** `GET /recurring-series`: bills and income, from one read. */
+/** The part of `ScopedRecurringSeriesLists` without its scope: bills and income, from one read. */
 export type RecurringSeriesLists = {
 	expenses: RecurringSeriesList;
 	income: RecurringSeriesList;
@@ -197,7 +197,7 @@ export type RecurringSeriesLine = Pick<
 export type RecurringChangesQuery = {
 	/** `YYYY-MM`. */
 	month: string;
-	/** The client's local date; a running month counts through this day. */
+	/** The client's local date; a running month counts through the same day as `RecurringSeriesQuery`'s `asOf`. */
 	asOf: string;
 };
 
@@ -229,7 +229,7 @@ export type RecurringSeriesBrief = Pick<
 	| 'flags'
 >;
 
-/** `GET /recurring-series/summary`. */
+/** The part of `ScopedRecurringSummary` without its scope. */
 export type RecurringSummary = {
 	/** The bills and income lists' monthly totals. */
 	expenseMonthlyTotal: string;
@@ -248,13 +248,14 @@ export type RecurringSummary = {
 };
 
 /**
- * `GET /recurring-series` with a scope: the series whose latest payment came from one of its accounts, each with its
- * whole history. The scope describes the calendar month of `asOf`; each series and this and next month's figures count
- * payments through its last counted day, so a payment after that day is still expected and due.
+ * `GET /recurring-series`: the series whose latest payment came from one of the scope's accounts (without a scope, every
+ * shown account), each with its whole history. The scope describes the calendar month of `asOf`; each series and this
+ * and next month's figures count payments through the day `asOf` counts through, so a payment after that day is still
+ * expected and due.
  */
 export type ScopedRecurringSeriesLists = RecurringSeriesLists & {scope: ReportScope};
 
-/** `GET /recurring-series/summary` with a scope, over the same series as the scoped lists. */
+/** `GET /recurring-series/summary`, over the same series as the lists. */
 export type ScopedRecurringSummary = RecurringSummary & {scope: ReportScope};
 
 /** The most days `GET /recurring-series/expected` answers for at once. */
@@ -276,9 +277,10 @@ export type RecurringExpectedPayment = {
 };
 
 /**
- * `GET /recurring-series/expected`: every payment the counted series (shown and active on `asOf`) are expected to make
- * from `from` through `to`, oldest first. A series' expected days start at its next payment, so a late payment dated
- * before `from` is not among them, and a payment made early for a later month is not expected again.
+ * The part of `ScopedRecurringExpectedPayments` without its scope: every payment the counted series (shown, and active
+ * on the day `asOf` counts through) are expected to make from `from` through `to`, oldest first. A series' expected
+ * days start at its next payment, so a late payment dated before `from` is not among them, and a payment made early for
+ * a later month is not expected again.
  */
 export type RecurringExpectedPayments = {
 	from: string;
@@ -290,5 +292,5 @@ export type RecurringExpectedPayments = {
 	baseCurrency: string | null;
 };
 
-/** `GET /recurring-series/expected` with a scope, over the same series as the scoped lists. */
+/** `GET /recurring-series/expected`, over the same series as the lists; the scope describes every day through `asOf`. */
 export type ScopedRecurringExpectedPayments = RecurringExpectedPayments & {scope: ReportScope};

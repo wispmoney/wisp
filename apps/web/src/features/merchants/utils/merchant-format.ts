@@ -1,8 +1,11 @@
-import type {MerchantGroup} from '@wisp/contracts';
+import type {MerchantGroup, ScopedMerchantGroupPeriod} from '@wisp/contracts';
 
 import {toCents} from '@/features/dashboard/utils/money';
 
 const DAY_MS = 86_400_000;
+
+export const countedSoFar = (period: Pick<ScopedMerchantGroupPeriod, 'complete' | 'spent'>) =>
+  !period.complete && period.spent !== null;
 
 export function formatFrequency(
   merchant: Pick<MerchantGroup, 'paymentCount' | 'firstPaymentDate' | 'lastPaymentDate'>,

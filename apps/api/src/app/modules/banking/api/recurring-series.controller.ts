@@ -1,9 +1,6 @@
 import {Body, Controller, Get, HttpCode, Param, Patch, Query, UseInterceptors} from '@nestjs/common';
 import type {
 	RecurringChanges,
-	RecurringExpectedPayments,
-	RecurringSeriesLists,
-	RecurringSummary,
 	ScopedRecurringExpectedPayments,
 	ScopedRecurringSeriesLists,
 	ScopedRecurringSummary,
@@ -37,7 +34,7 @@ export class RecurringSeriesController {
 	findAll(
 		@CurrentAccount() account: Account,
 		@Query() {asOf, scope}: ScopableRecurringSeriesQueryDto,
-	): Promise<RecurringSeriesLists | ScopedRecurringSeriesLists> {
+	): Promise<ScopedRecurringSeriesLists> {
 		return this.recurringSeriesService.list(account, asOf, scope);
 	}
 
@@ -46,7 +43,7 @@ export class RecurringSeriesController {
 	summary(
 		@CurrentAccount() account: Account,
 		@Query() {asOf, scope}: ScopableRecurringSeriesQueryDto,
-	): Promise<RecurringSummary | ScopedRecurringSummary> {
+	): Promise<ScopedRecurringSummary> {
 		return this.recurringSeriesService.summary(account, asOf, scope);
 	}
 
@@ -55,7 +52,7 @@ export class RecurringSeriesController {
 	expected(
 		@CurrentAccount() account: Account,
 		@Query() {scope, ...query}: ScopableRecurringExpectedQueryDto,
-	): Promise<RecurringExpectedPayments | ScopedRecurringExpectedPayments> {
+	): Promise<ScopedRecurringExpectedPayments> {
 		return this.recurringSeriesService.expected(account, query, scope);
 	}
 

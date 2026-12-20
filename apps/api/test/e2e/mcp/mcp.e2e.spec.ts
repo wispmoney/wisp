@@ -514,6 +514,7 @@ describe('Hosted MCP', () => {
 					expenseUnconvertedCount: 0,
 					incomeUnconvertedCount: 0,
 					baseCurrency: 'EUR',
+					scope: recurring.scope,
 					upcoming: recurring.expenses.series
 						.toSorted((a: {nextExpectedDate: string}, b: {nextExpectedDate: string}) =>
 							a.nextExpectedDate.localeCompare(b.nextExpectedDate),

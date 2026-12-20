@@ -117,7 +117,7 @@ export type MerchantGroupPeriod = {
 	count: number;
 };
 
-/** `GET /merchants/:id/periods`: every period from the owner's first booked transaction (or `from`), oldest first. */
+/** The part of `ScopedMerchantGroupPeriods` without its scope, oldest first. */
 export type MerchantGroupPeriods = {
 	baseCurrency: string | null;
 	interval: CashFlowInterval;
@@ -125,17 +125,17 @@ export type MerchantGroupPeriods = {
 };
 
 /**
- * `GET /merchants/:id/periods` with a scope: the group's rows on its accounts, in the owner's months, like the scoped
- * cash flow. It has every period asked for, each ending at its last day counted, and `spent` and `received` are null
- * when the period is unknown. Each period's `spent` equals the scoped ranking's `spending` for the group over the same
- * days.
+ * `GET /merchants/:id/periods`: the group's rows on the accounts counted, like the cash flow. It has every period asked
+ * for, each ending at its last day counted, and `spent` and `received` are null when the period is unknown. Each
+ * period's `spent` equals the ranking's `spending` for the group over the same days.
  */
 export type ScopedMerchantGroupPeriods = Omit<MerchantGroupPeriods, 'periods'> & {
-	periods: Array<
-		Omit<MerchantGroupPeriod, 'spent' | 'received'> & Unknown<Pick<MerchantGroupPeriod, 'spent' | 'received'>>
-	>;
+	periods: ScopedMerchantGroupPeriod[];
 	scope: ReportScope;
 };
+
+export type ScopedMerchantGroupPeriod = Omit<MerchantGroupPeriod, 'spent' | 'received'> &
+	Unknown<Pick<MerchantGroupPeriod, 'spent' | 'received'>>;
 
 /** `GET /merchants/ranking` query. */
 export type MerchantRankingQuery = {
@@ -162,15 +162,15 @@ export type MerchantRankingItem = Pick<MerchantGroupListItem, 'id' | 'name' | 'k
 } & ComparedSpending;
 
 /**
- * `GET /merchants/ranking`: groups with net spending in the period, most spent first, against the same earlier periods
- * as `GET /bank-transactions/period-spending`.
+ * The part of `ScopedMerchantRanking` without its scope: groups with net spending in the period, most spent first,
+ * against the same earlier periods as `GET /bank-transactions/period-spending`.
  */
 export type MerchantRanking = {
 	baseCurrency: string | null;
 	interval: PeriodInterval;
 	start: string;
 	end: string;
-	/** The last day counted: the period's last covered day up to `asOf`. Null with none in the period. */
+	/** The last day counted (`ReportScope.through`); null when the period is unknown. */
 	through: string | null;
 	/** The first days of the periods each comparison averages, oldest first; null without that comparison. */
 	comparedPeriods: Record<SpendingComparison, string[] | null>;
@@ -182,8 +182,8 @@ export type MerchantRanking = {
 };
 
 /**
- * `GET /merchants/ranking` with a scope: the groups paid from its accounts through its last counted day. `spending` is
- * null when the period is unknown.
+ * `GET /merchants/ranking`: the groups paid from the accounts counted through the last counted day. `spending` is null
+ * when the period is unknown.
  */
 export type ScopedMerchantRanking = Omit<MerchantRanking, 'spending'> & {
 	spending: string | null;

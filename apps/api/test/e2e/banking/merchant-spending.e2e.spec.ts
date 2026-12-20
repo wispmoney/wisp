@@ -1,6 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {MerchantRanking, PeriodSpending} from '@wisp/contracts';
+import type {ScopedMerchantRanking, ScopedPeriodSpending} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
@@ -55,6 +55,7 @@ describe('Merchant spending', () => {
 		({owner: otherOwner, agent: otherAgent} = otherSetup);
 		const ownerBankAccount = ownerSetup.bankAccount;
 		const otherBankAccount = otherSetup.bankAccount;
+		await fixtures.bankAccounts.update(ownerBankAccount.id, {transactionsFetchedThrough: '2026-10-18'});
 
 		await merchants.save([
 			{accountId: owner.id, key: 'example burger nl', status: 'IDENTIFIED', brand: 'Example Burger'},
@@ -178,7 +179,7 @@ describe('Merchant spending', () => {
 		await removeData();
 	});
 
-	it('lists every merchant group of the owner, most spent first, and searches names and variants', async () => {
+	it('lists every merchant group of the owner’s shown accounts, most spent first, and searches names and variants', async () => {
 		const {body} = await ownerAgent.get('/merchants').expect(200);
 		expect(body).toEqual({
 			baseCurrency: 'EUR',
@@ -238,6 +239,32 @@ describe('Merchant spending', () => {
 			expect.objectContaining({id: FITNESS, name: 'Example Fitness by Design B.V.', count: 3}),
 			expect.objectContaining({id: SHOP, name: 'Example Shop B.V.', count: 3}),
 		]);
+
+		const withHidden = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const hidden = await fixtures.createBankAccount(withHidden.connection, {isHidden: true});
+		const bakery = {merchantKey: 'EXPENSE:example bakery', description: 'Example Bakery'};
+		await fixtures.createTransactions(withHidden.bankAccount, [bookedRow('2026-10-02', '-3.00', bakery)]);
+		await fixtures.createTransactions(hidden, [
+			bookedRow('2026-10-03', '-8.00', {...bakery, counterpartyName: 'EXAMPLE BAKERY'}),
+			bookedRow('2026-10-04', '-20.00', {merchantKey: 'EXPENSE:example florist', description: 'Example Florist'}),
+		]);
+		const shownOnly = await withHidden.agent.get('/merchants').expect(200);
+		expect(shownOnly.body).toEqual({
+			baseCurrency: 'EUR',
+			total: 1,
+			merchants: [
+				{
+					id: `k_${md5('example bakery')}`,
+					name: 'Example Bakery',
+					kind: 'MERCHANT',
+					logoUrl: null,
+					spent: '3.00',
+					received: '0.00',
+					count: 1,
+					lastDate: '2026-10-02',
+				},
+			],
+		});
 	});
 
 	it('totals each merchant group over a date range, leaving out groups without rows in it', async () => {
@@ -400,15 +427,16 @@ describe('Merchant spending', () => {
 		await ownerAgent.get('/bank-transactions').query({'filter[merchantGroup]': 'x_1'}).expect(400);
 	});
 
-	it('totals a group per period from the owner’s first booking', async () => {
+	it('totals a group in every period asked for, unknown before the owner’s data starts', async () => {
 		const {body} = await ownerAgent
 			.get(`/merchants/${BURGER}/periods`)
 			.query({interval: 'month', from: '2026-07-01', to: '2026-10-18', asOf: '2026-10-18'})
 			.expect(200);
-		expect(body).toEqual({
+		expect(body).toMatchObject({
 			baseCurrency: 'EUR',
 			interval: 'month',
 			periods: [
+				{start: '2026-07-01', end: '2026-07-31', complete: false, spent: null, received: null, count: 0},
 				{start: '2026-08-01', end: '2026-08-31', complete: false, spent: '0.00', received: '0.00', count: 0},
 				{start: '2026-09-01', end: '2026-09-30', complete: true, spent: '10.00', received: '0.00', count: 1},
 				{start: '2026-10-01', end: '2026-10-18', complete: false, spent: '16.00', received: '0.00', count: 3},
@@ -427,13 +455,13 @@ describe('Merchant spending', () => {
 		const depot = {...at('example depot'), category: 'SHOPPING'} as const;
 
 		async function ownerWith(rows: ReturnType<typeof bookedRow>[], fetchedThrough = AS_OF) {
-			const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+			const {agent, bankAccount, connection} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 			await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: fetchedThrough});
 			await fixtures.createTransactions(bankAccount, rows);
 			const get = async <T>(path: string, query: Record<string, string>) =>
 				(await agent.get(path).query(query).expect(200)).body as T;
-			const rank = (query: Record<string, string>) => get<MerchantRanking>('/merchants/ranking', query);
-			return {agent, get, rank};
+			const rank = (query: Record<string, string>) => get<ScopedMerchantRanking>('/merchants/ranking', query);
+			return {agent, connection, get, rank};
 		}
 
 		const HISTORY = [
@@ -448,8 +476,8 @@ describe('Merchant spending', () => {
 			bookedRow('2026-09-19', '-600.00', depot),
 		];
 
-		it('compares a running month’s merchants as its total, and names the category most of their spending went to', async () => {
-			const {get, rank} = await ownerWith([
+		it('compares a running month’s merchants as its total from shown accounts, and names the category most of their spending went to', async () => {
+			const {connection, get, rank} = await ownerWith([
 				...HISTORY,
 				bookedRow('2026-10-02', '-20.00', market),
 				bookedRow('2026-10-03', '-32.00', {...market, category: 'GIFTS_AND_DONATIONS'}),
@@ -459,8 +487,18 @@ describe('Merchant spending', () => {
 				bookedRow('2026-10-07', '-3.00', {...at('example cafe'), category: null}),
 				bookedRow('2026-10-19', '-1000.00', {...at('example cafe'), category: 'EATING_OUT'}),
 			]);
+			const hidden = await fixtures.createBankAccount(connection, {
+				isHidden: true,
+				transactionsFetchedThrough: AS_OF,
+			});
+			await fixtures.createTransactions(hidden, [
+				bookedRow('2026-10-08', '-99.00', market),
+				bookedRow('2026-10-09', '-1.00', depot),
+			]);
 
 			expect(await rank(OCTOBER)).toEqual({
+				unspentMerchants: [],
+				scope: expect.objectContaining({from: '2026-10-01', through: AS_OF}),
 				baseCurrency: 'EUR',
 				interval: 'month',
 				start: '2026-10-01',
@@ -517,8 +555,8 @@ describe('Merchant spending', () => {
 						lastYear: '0.00',
 					},
 				],
-			} satisfies MerchantRanking);
-			expect((await get<PeriodSpending>('/bank-transactions/period-spending', OCTOBER)).total).toEqual({
+			});
+			expect((await get<ScopedPeriodSpending>('/bank-transactions/period-spending', OCTOBER)).total).toEqual({
 				spending: '73.00',
 				usual: '40.00',
 				previous: '90.00',
@@ -545,7 +583,7 @@ describe('Merchant spending', () => {
 			expect(await partial.rank(OCTOBER)).toMatchObject({
 				through: null,
 				comparedPeriods: {usual: null, previous: null, lastYear: null},
-				spending: '0.00',
+				spending: null,
 				merchants: [],
 				total: 0,
 			});

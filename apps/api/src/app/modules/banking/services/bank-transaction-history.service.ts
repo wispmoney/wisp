@@ -19,7 +19,6 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {formatCents, parseCents, periodStarts, periodWindows, windowsFrom} from '../summary/bank-transaction-summary';
-import {CALENDAR_MONTHS} from '../summary/calendar';
 import {type Report, countWindow} from '../summary/report-scope';
 import {
 	SQL_BASE_AMOUNT,
@@ -65,14 +64,6 @@ export class BankTransactionHistoryService {
 
 	async getBreakdown(
 		owner: ReportingOwner & ReportOwner,
-		query: BankTransactionBreakdownQuery & {scope?: undefined},
-	): Promise<BankTransactionBreakdown>;
-	async getBreakdown(
-		owner: ReportingOwner & ReportOwner,
-		query: PeriodScopable<BankTransactionBreakdownQuery, 'from' | 'to'>,
-	): Promise<BankTransactionBreakdown | ScopedBankTransactionBreakdown>;
-	async getBreakdown(
-		owner: ReportingOwner & ReportOwner,
 		{scope, ...query}: PeriodScopable<BankTransactionBreakdownQuery, 'from' | 'to'>,
 	): Promise<BankTransactionBreakdown | ScopedBankTransactionBreakdown> {
 		const {interval, by, asOf} = query;
@@ -81,13 +72,17 @@ export class BankTransactionHistoryService {
 		const starts = periodStarts(interval, from, to, asOf, calendar);
 		if (!starts) throw new BadRequestException(BANKING_TRANSACTION_BREAKDOWN_RANGE);
 		const range = {interval, by, to, asOf};
-		if (!scope) return (await this.buildBreakdown(owner, range, starts, {from: starts[0], to})).breakdown;
-
+		if (!scope && by === 'allCategories') {
+			const firstDate = await findFirstTransactionDate(this.bankTransactionRepository, owner.id);
+			const everyAccount = {bankAccountIds: undefined, calendar};
+			return (await this.buildBreakdown(owner, range, starts, {from: starts[0], to}, everyAccount, firstDate))
+				.breakdown;
+		}
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const firstDay = first ?? starts[0];
 		const description = report.describe({start: firstDay, end: to});
 		const days = {from: firstDay, to: description.through ?? addDays(firstDay, -1)};
-		const {breakdown, storedPeriods} = await this.buildBreakdown(owner, range, starts, days, report);
+		const {breakdown, storedPeriods} = await this.buildBreakdown(owner, range, starts, days, report, starts[0]);
 		return {
 			...breakdown,
 			periods: windowsFrom(breakdown.periods, firstDay).map(({from: periodFrom, ...period}) => {
@@ -109,10 +104,8 @@ export class BankTransactionHistoryService {
 		{interval, by, to, asOf}: Omit<BankTransactionBreakdownQuery, 'from'>,
 		starts: readonly string[],
 		days: DateRange,
-		{bankAccountIds, calendar}: Pick<Report, 'bankAccountIds' | 'calendar'> = {
-			bankAccountIds: undefined,
-			calendar: CALENDAR_MONTHS,
-		},
+		{bankAccountIds, calendar}: Pick<Report, 'bankAccountIds' | 'calendar'>,
+		firstDate: string | null,
 	): Promise<{breakdown: BankTransactionBreakdown; storedPeriods: ReadonlyMap<string, {missingBaseAmount: number}>}> {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
@@ -126,9 +119,8 @@ export class BankTransactionHistoryService {
 		};
 		const partsQuery = () => storedQuery().andWhere(inParts);
 
-		const [historyStart, rows, sources] = await Promise.all([
-			bankAccountIds ? starts[0] : findFirstTransactionDate(this.bankTransactionRepository, accountId),
-			selectPeriodStart(bankAccountIds ? storedQuery() : partsQuery(), interval, calendar)
+		const [rows, sources] = await Promise.all([
+			selectPeriodStart(storedQuery(), interval, calendar)
 				.addSelect(`CASE WHEN ${inParts} THEN ${key} END`, 'key')
 				.addSelect(`ROUND(COALESCE(SUM(${SQL_BASE_AMOUNT}), 0), 2)::text`, 'amount')
 				.addSelect('COUNT(*)::int', 'count')
@@ -165,7 +157,7 @@ export class BankTransactionHistoryService {
 			totalByStart.set(row.start, (totalByStart.get(row.start) ?? 0n) + sign * parseCents(row.amount));
 		}
 
-		const periods = periodWindows(interval, starts, to, asOf, historyStart, calendar).map(
+		const periods = periodWindows(interval, starts, to, asOf, firstDate, calendar).map(
 			(window): BankTransactionBreakdownPeriod => {
 				const periodParts = (partsByStart.get(window.start) ?? [])
 					.map((row) => ({key: row.key, cents: sign * parseCents(row.amount), count: row.count}))

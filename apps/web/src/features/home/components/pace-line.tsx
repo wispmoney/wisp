@@ -1,4 +1,4 @@
-import type {SpendingPace} from '@wisp/contracts';
+import type {ScopedSpendingPace} from '@wisp/contracts';
 import {useState} from 'react';
 
 import {ChartSlider} from '@/features/dashboard/components/chart-slider';
@@ -9,7 +9,7 @@ import {formatMonth} from '@/features/dashboard/utils/month';
 
 import {LINE_HEIGHT, LINE_WIDTH, paceLine} from '../utils/pace-line';
 
-export function PaceLine({pace}: {pace: SpendingPace}) {
+export function PaceLine({pace}: {pace: ScopedSpendingPace}) {
   const [picked, setPicked] = useState<number | null>(null);
   const line = paceLine(pace);
   if (!line) return null;

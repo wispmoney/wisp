@@ -5,23 +5,14 @@ import {
 	type DateRange,
 	type PeriodComparisons,
 	type SpendingPaceDay,
-	USUAL_PACE_MONTHS,
 	type UsualPace,
 } from '@wisp/contracts';
 
 import {addDays} from '../banking.utils';
 import {averageCents, formatCents, sumCents} from './bank-transaction-summary';
-import {
-	type PeriodGrid,
-	type PeriodStart,
-	calendarGrid,
-	comparedLength,
-	dayOfPeriod,
-	periodEndIn,
-	periodLength,
-} from './calendar';
+import {type PeriodGrid, type PeriodStart, comparedLength, dayOfPeriod, periodEndIn, periodLength} from './calendar';
 import type {ComparedStarts} from './report-scope';
-import {baselineCounts, completePeriodsBefore, lastCoveredDayIn, usualPeriods} from './spending-comparison';
+import {baselineCounts, completePeriodsBefore, usualPeriods} from './spending-comparison';
 
 export type DailyCents = ReadonlyMap<number, bigint>;
 
@@ -58,17 +49,11 @@ export function summarizeBaseline(totals: readonly bigint[]): BaselineTotal {
 	};
 }
 
-export function usualPaceMonths(month: string, coveredDays: readonly DateRange[]): string[] {
-	return completePeriodsBefore(`${month}-01`, calendarGrid('month'), coveredDays, USUAL_PACE_MONTHS).map((start) =>
-		start.slice(0, 7),
-	);
-}
-
 export type HomePaceInput = {
 	grid: PeriodGrid;
 	start: string;
 	asOf: string;
-	lastCoveredDay: string | null;
+	through: string | null;
 	coveredDays: readonly DateRange[];
 	usualStarts?: readonly PeriodStart[];
 	spending: ReadonlyMap<PeriodStart, DailyCents>;
@@ -78,7 +63,7 @@ export function buildHomePace({
 	grid,
 	start,
 	asOf,
-	lastCoveredDay,
+	through,
 	coveredDays,
 	usualStarts = completePeriodsBefore(start, grid, coveredDays, usualPeriods(grid.interval)),
 	spending,
@@ -88,7 +73,6 @@ export function buildHomePace({
 	usual: (UsualPace & {periods: string[]}) | null;
 } {
 	const length = periodLength(grid, start);
-	const through = lastCoveredDayIn({start, end: periodEndIn(grid, start)}, lastCoveredDay);
 	const throughDay = through ? dayOfPeriod(start, through) : 0;
 	const pace = buildSpendingPace({
 		daysInMonth: length,

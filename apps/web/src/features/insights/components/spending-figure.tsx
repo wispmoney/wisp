@@ -1,4 +1,4 @@
-import type {PeriodSpending, SpendingComparison} from '@wisp/contracts';
+import type {ScopedPeriodSpending, SpendingComparison} from '@wisp/contracts';
 
 import {wholeCents} from '@/features/dashboard/utils/format';
 import {toCents} from '@/features/dashboard/utils/money';
@@ -15,7 +15,7 @@ export function SpendingFigure({
   onCompare,
 }: {
   period: SpendingPeriod;
-  spending: PeriodSpending | undefined;
+  spending: ScopedPeriodSpending | undefined;
   comparison: SpendingComparison;
   onCompare: (comparison: SpendingComparison) => void;
 }) {
@@ -25,7 +25,13 @@ export function SpendingFigure({
       name={`Spent in ${period.label}`}
       label='Spent'
       counted={counted}
-      figure={spending && wholeCents(toCents(spending.total.spending), spending.baseCurrency)}
+      figure={
+        spending &&
+        wholeCents(
+          spending.total.spending === null ? null : toCents(spending.total.spending),
+          spending.baseCurrency,
+        )
+      }
       note={
         spending && (
           <FigureComparison

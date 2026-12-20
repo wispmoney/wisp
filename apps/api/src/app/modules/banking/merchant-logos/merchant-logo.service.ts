@@ -17,6 +17,7 @@ import {
 } from '@core/queue/queue.constants';
 
 import {MERCHANT_LOGO_NOT_FOUND} from '../api/constants/banking-messages.constants';
+import {isInternalMovement, sqlInternalMovement} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {chunkArray, safeErrorName} from '../banking.utils';
 import {
@@ -328,9 +329,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 	): Promise<Map<string, {url: string; color: string | null}>> {
 		const shown = new Map<string, {url: string; color: string | null}>();
 		if (!this.isEnabled()) return shown;
-		const merchantRows = transactions.filter(
-			({ownTransferEvidence, financialEventType}) => !ownTransferEvidence && !financialEventType,
-		);
+		const merchantRows = transactions.filter((transaction) => !isInternalMovement(transaction));
 		const keys = [...new Set(merchantRows.map(({merchantKey}) => getMerchantKeyName(merchantKey)))].filter(
 			(key): key is string => key !== null,
 		);
@@ -396,7 +395,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			JOIN bank_connections c ON c.id = a."bankConnectionId"
 			CROSS JOIN LATERAL (SELECT substring(t."merchantKey" from position(':' in t."merchantKey") + 1) AS name) merchant
 			WHERE c."accountId" = $1 AND ($2::uuid[] IS NULL OR t.id = ANY($2::uuid[]))
-				AND t."ownTransferEvidence" IS NULL AND t."financialEventType" IS NULL
+				AND NOT ${sqlInternalMovement('t')}
 				AND merchant.name <> ''
 			ON CONFLICT ("accountId", key) DO NOTHING`,
 			[accountId, transactionIds ?? null],
@@ -535,7 +534,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			.andWhere('transaction."merchantKey" IN (:...keys)', {
 				keys: merchants.flatMap(({key}) => getMerchantKeysForName(key)),
 			})
-			.andWhere('transaction."ownTransferEvidence" IS NULL AND transaction."financialEventType" IS NULL')
+			.andWhere(`NOT ${sqlInternalMovement('transaction')}`)
 			.orderBy('transaction.bookingDate', 'DESC', 'NULLS LAST')
 			.addOrderBy('transaction.createdAt', 'DESC')
 			.getMany();

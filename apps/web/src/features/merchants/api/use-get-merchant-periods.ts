@@ -1,8 +1,8 @@
 import {useQuery} from '@tanstack/react-query';
 import type {
   CashFlowInterval,
-  MerchantGroupPeriods,
   MerchantGroupPeriodsQuery,
+  ScopedMerchantGroupPeriods,
 } from '@wisp/contracts';
 
 import {api} from '@/utils/api';
@@ -18,11 +18,11 @@ export const useGetMerchantPeriods = (
   enabled = true,
 ) => {
   const {data, isPending, isPlaceholderData, isError, error, refetch} =
-    useQuery<MerchantGroupPeriods>({
+    useQuery<ScopedMerchantGroupPeriods>({
       queryKey: merchantQueryKeys.periods(id, interval, from, to, asOf),
       enabled,
       queryFn: () =>
-        api.get<MerchantGroupPeriods>(
+        api.get<ScopedMerchantGroupPeriods>(
           `/merchants/${encodeURIComponent(id)}/periods?${new URLSearchParams({
             interval,
             from,
@@ -30,6 +30,10 @@ export const useGetMerchantPeriods = (
             asOf,
           } satisfies MerchantGroupPeriodsQuery)}`,
         ),
+      select: (data) => {
+        const first = data.periods.findIndex((period) => period.spent !== null);
+        return {...data, periods: first < 0 ? [] : data.periods.slice(first)};
+      },
       placeholderData: (previous) => (previous?.interval === interval ? previous : undefined),
       refetchOnReconnect: 'always',
     });

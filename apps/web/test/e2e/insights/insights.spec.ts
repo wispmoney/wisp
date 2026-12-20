@@ -121,7 +121,7 @@ test('a year’s spending adds up its transactions, and a category’s page open
 
   await page.getByRole('radio', {name: '12 months'}).click();
   const perMonth = page.getByRole('list', {name: /^Spent per month, .+ to October 2026$/});
-  await expect(perMonth.getByRole('link', {name: /^August 2026:/})).toBeVisible();
+  await expect(perMonth.getByRole('link', {name: 'August 2026 so far: €120'})).toBeVisible();
   const caption = await boxOf(perMonth.getByText('Aug', {exact: true}));
   await page.mouse.click(caption.x + caption.width / 2, caption.y + caption.height / 2);
   await expect(page).toHaveURL('/insights?period=2026-08');

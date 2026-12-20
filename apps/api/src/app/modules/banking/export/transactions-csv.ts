@@ -4,6 +4,7 @@ import {Repository} from 'typeorm';
 import {Account} from '@modules/account/account.entity';
 
 import type {BankTransactionFilterQueryDto} from '../api/dtos/bank-transaction-query.dto';
+import {isPendingStatus} from '../bank-transaction-row-rules';
 import type {BankTransaction} from '../bank-transaction.entity';
 import {normalizeIban} from '../own-transfer/iban';
 import {applyBankTransactionFilters, createOwnerScopedQuery} from '../services/bank-transaction-filters';
@@ -89,7 +90,7 @@ export async function findExportedTransactions(
 		accountIban: normalizeIban(row.accountIban),
 		currency: row.currency,
 		amount: plainAmount(row.amount),
-		pending: row.transactionStatus === 'PDNG',
+		pending: isPendingStatus(row.transactionStatus),
 		counterpartyName: row.counterpartyName,
 		counterpartyIban: normalizeIban(row.counterpartyIban),
 		description: row.displayDescription,

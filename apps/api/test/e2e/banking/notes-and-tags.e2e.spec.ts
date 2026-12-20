@@ -3,7 +3,7 @@ import type {
 	BankTransaction,
 	BankTransactionCounts,
 	BankTransactionsResponse,
-	TagSpending,
+	ScopedTagSpending,
 	TagWithCount,
 } from '@wisp/contracts';
 import {Server} from 'node:net';
@@ -326,7 +326,7 @@ describe('Notes and tags', () => {
 				.send({tagIds: tags.map(({id}) => id)})
 				.expect(200);
 		const read = async (query: Record<string, string>) =>
-			(await agent.get('/tags/spending').query(query).expect(200)).body as TagSpending;
+			(await agent.get('/tags/spending').query(query).expect(200)).body as ScopedTagSpending;
 
 		const october = await read({interval: 'month', period: '2026-10-07', asOf});
 		expect(october).toEqual({
@@ -335,6 +335,8 @@ describe('Notes and tags', () => {
 			start: '2026-10-01',
 			end: '2026-10-31',
 			through: asOf,
+			unspentTags: [],
+			scope: expect.objectContaining({from: '2026-10-01', through: asOf}),
 			tagged: '260.50',
 			tags: [
 				{
@@ -358,7 +360,7 @@ describe('Notes and tags', () => {
 					lastYear: '70.00',
 				},
 			],
-		} satisfies TagSpending);
+		});
 		for (const tag of october.tags) {
 			const list = await agent
 				.get('/bank-transactions/totals')

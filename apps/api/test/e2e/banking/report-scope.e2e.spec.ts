@@ -3,7 +3,6 @@ import {getRepositoryToken} from '@nestjs/typeorm';
 import type {
 	BankTransaction,
 	BankTransactionTotals,
-	ReportScope,
 	ScopedBankBalanceTrend,
 	ScopedBankTransactionBreakdown,
 	ScopedBankTransactionCashFlow,
@@ -589,7 +588,7 @@ describe('Report scope', () => {
 		});
 	});
 
-	it('expects no payments for chosen accounts without a covered day', async () => {
+	it('expects the payments of chosen accounts without a covered day through the given day', async () => {
 		const {person, connection, paid, scoped} = await recurringOwner();
 		const unsynced = await fixtures.createBankAccount(connection);
 		await fixtures.createTransactions(unsynced, paid('Example Lessons', '20', Array<string>(6).fill('-25.00')));
@@ -600,8 +599,11 @@ describe('Report scope', () => {
 			person,
 		);
 		expect(answer).toMatchObject({
-			payments: [],
-			expenseTotal: '0.00',
+			payments: [
+				{date: '2026-10-20', series: {name: 'Example Lessons'}},
+				{date: '2026-11-20', series: {name: 'Example Lessons'}},
+			],
+			expenseTotal: '50.00',
 			scope: {bankAccountIds: [unsynced.id], through: null},
 		});
 	});
@@ -1228,109 +1230,55 @@ describe('Report scope', () => {
 		await agent.get(LIST).query(scopeOf()).expect(400);
 	});
 
-	it('answers without a scope through the newest day any account covers', async () => {
-		const summary = await get<ScopedBankTransactionSummary & {scope?: ReportScope}>(SUMMARY, {
-			month: '2026-10',
-			asOf: AS_OF,
-		});
-		const pace = await get<object>(PACE, {asOf: AS_OF});
-		const breakdown = await get<ScopedBankTransactionBreakdown>(BREAKDOWN, {
-			interval: 'month',
-			by: 'category',
-			from: '2026-10-01',
-			to: AS_OF,
-			asOf: AS_OF,
-		});
-		const list = await get<object>(LIST, {asOf: AS_OF, pagination: {pageSize: 5}});
-
-		expect(summary).toMatchObject({
-			through: AS_OF,
-			totals: {spending: '127.00', income: '2000.00', net: '1873.00', ownTransfers: '0.00'},
-			excluded: {missingBaseAmount: 2},
-			baseline: {months: USUAL_MONTHS, spendingByThrough: '110.00'},
-		});
-		expect(Object.keys(summary).sort()).toEqual(
-			[
-				'baseCurrency',
-				'baseline',
-				'categories',
-				'daily',
-				'daysInMonth',
-				'excluded',
-				'month',
-				'through',
-				'totals',
-			].sort(),
-		);
-		expect(Object.keys(pace).sort()).toEqual(
-			[
-				'baseCurrency',
-				'daily',
-				'daysInMonth',
-				'income',
-				'lastCoveredDay',
-				'month',
-				'spending',
-				'uncovered',
-				'usual',
-			].sort(),
-		);
-		expect(pace).toMatchObject({lastCoveredDay: AS_OF, spending: '127.00', uncovered: []});
-		expect(breakdown).toEqual({
-			baseCurrency: 'EUR',
-			interval: 'month',
-			by: 'category',
-			periods: [
-				{
-					start: '2026-10-01',
-					end: AS_OF,
-					complete: false,
-					total: '127.00',
-					parts: [
-						{key: 'SHOPPING', label: 'SHOPPING', amount: '115.00', count: 6},
-						{key: 'GROCERIES', label: 'GROCERIES', amount: '12.00', count: 1},
-					],
-				},
-			],
-		});
-		expect(Object.keys(list).sort()).toEqual(['total', 'transactions']);
-		expect(list).toMatchObject({total: 28});
-
-		const october = {interval: 'month', from: '2026-10-01', to: AS_OF, asOf: AS_OF};
+	it('answers without a scope as for every shown account, through the last day they all cover', async () => {
+		const chart = {interval: 'month', from: '2026-08-01', to: AS_OF, asOf: AS_OF};
 		const period = {interval: 'month', period: '2026-10-01', asOf: AS_OF};
-		const cashFlow = await get<{periods: object[]}>(CASH_FLOW, october);
-		expect(cashFlow.periods).toEqual([
-			{
-				start: '2026-10-01',
-				end: AS_OF,
-				complete: false,
-				covered: 'part',
-				spending: '127.00',
-				income: '2000.00',
-				net: '1873.00',
-			},
-		]);
-		expect(await get<object>(PERIOD_SPENDING, period)).toMatchObject({
-			through: AS_OF,
-			total: {spending: '127.00', usual: '110.00'},
-		});
-		const answers = await Promise.all(
-			[
-				[BALANCE_TREND, october],
-				[PERIOD_SPENDING, period],
-				[RANKING, period],
-				[TAG_SPENDING, period],
-				[STANDS_OUT, {asOf: AS_OF}],
-				[ONE_OFFS, period],
-				[RECURRING, {asOf: AS_OF}],
-				[`${RECURRING}/summary`, {asOf: AS_OF}],
-				[`${RECURRING}/expected`, {asOf: AS_OF, from: AS_OF, to: '2026-11-30'}],
-			].map(([path, query]) => get<object>(path as string, query as object)),
-		);
-		for (const answer of answers) {
-			expect(Object.keys(answer)).not.toEqual(
-				expect.arrayContaining([expect.stringMatching(/^(scope|excluded|unspentMerchants|unspentTags)$/)]),
-			);
+		const ranking = await get<ScopedMerchantRanking>(RANKING, period);
+		const reads: Array<[string, object]> = [
+			[SUMMARY, {month: '2026-10', asOf: AS_OF}],
+			[PACE, {asOf: AS_OF}],
+			[BREAKDOWN, {...chart, by: 'category'}],
+			[CASH_FLOW, chart],
+			[BALANCE_TREND, chart],
+			[PERIOD_SPENDING, period],
+			[RANKING, period],
+			[TAG_SPENDING, period],
+			[ONE_OFFS, period],
+			[`/merchants/${ranking.merchants[0].id}/periods`, chart],
+			[STANDS_OUT, {asOf: AS_OF}],
+			[RECURRING, {asOf: AS_OF}],
+			[`${RECURRING}/summary`, {asOf: AS_OF}],
+			[`${RECURRING}/expected`, {asOf: AS_OF, from: AS_OF, to: '2026-11-30'}],
+		];
+		for (const [path, query] of reads) {
+			expect([path, await get<object>(path, query)]).toEqual([
+				path,
+				await get<object>(path, {...query, ...scopeOf()}),
+			]);
 		}
+
+		const heldBackBy = [{bankAccountId: ids.late, coveredThrough: '2026-10-14'}];
+		const summary = await get<ScopedBankTransactionSummary>(SUMMARY, {month: '2026-10', asOf: AS_OF});
+		expect(summary).toMatchObject({
+			through: '2026-10-14',
+			totals: {spending: '107.00', income: '2000.00'},
+			scope: {from: '2026-10-01', through: '2026-10-14', heldBackBy},
+		});
+		expect(summary.scope.bankAccountIds).not.toContain(ids.hidden);
+		expect(ranking.scope).toMatchObject({through: '2026-10-14', heldBackBy});
+
+		const asOf = '2026-11-03';
+		const november = await get<ScopedBankTransactionSummary>(SUMMARY, {month: '2026-11', asOf});
+		const cashFlow = await get<ScopedBankTransactionCashFlow>(CASH_FLOW, {
+			...chart,
+			from: '2026-10-01',
+			to: asOf,
+			asOf,
+		});
+		expect(november).toMatchObject({through: null, totals: NO_TOTALS, scope: {through: null, heldBackBy}});
+		expect(cashFlow.periods).toMatchObject([
+			{start: '2026-10-01', end: '2026-10-14', complete: false, spending: '107.00'},
+			{start: '2026-11-01', end: asOf, complete: false, spending: null, income: null, net: null},
+		]);
 	});
 });

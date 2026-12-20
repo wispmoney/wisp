@@ -1,6 +1,5 @@
 import type {
 	BankTransactionCashFlowTreatment,
-	BankTransactionDirection,
 	BankTransactionFinancialEventSource,
 	BankTransactionFinancialEventType,
 } from '@wisp/contracts';
@@ -94,15 +93,4 @@ function hasForeignExchangeSpotCode(code: string | null | undefined, subCode: st
 	);
 	const family = segments[0] === FOREIGN_EXCHANGE_DOMAIN ? segments[1] : segments[0];
 	return family === FOREIGN_EXCHANGE_SPOT_FAMILY;
-}
-
-export function getBankTransactionCashFlowTreatment(
-	financialEventType: string | null | undefined,
-	direction: BankTransactionDirection,
-	ownTransferEvidence?: string | null,
-): BankTransactionCashFlowTreatment {
-	if (financialEventType === BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE || ownTransferEvidence) {
-		return BANK_TRANSACTION_CASH_FLOW_TREATMENTS.INTERNAL;
-	}
-	return direction;
 }

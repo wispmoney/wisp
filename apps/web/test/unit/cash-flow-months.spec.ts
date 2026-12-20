@@ -1,4 +1,3 @@
-import type {PeriodSpending} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
 import {
@@ -30,7 +29,7 @@ test('a compared period older than the cash flow history gives no comparison', (
           previous: {periods: [previous], wholePeriod: '0.00'},
           lastYear: null,
         },
-      } as PeriodSpending,
+      },
       'previous',
     );
   expect(compared('2007-01-01')).toBe(10_000);

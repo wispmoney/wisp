@@ -96,6 +96,7 @@ test('lists accounts by bank with the total and how current each is, and opens a
         alias: 'Daily spending',
         cashAccountType: 'CACC',
         balance: '123.45',
+        transactionsFetchedThrough: day(35),
         transactions: [40, 70, 100].map((daysAgo) => ({
           amount: '-12.50',
           bookingDate: day(daysAgo),
@@ -138,13 +139,14 @@ test('lists accounts by bank with the total and how current each is, and opens a
     await expect(bankLogo).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
   }
 
+  await page.getByRole('radio', {name: '3 months'}).click();
   await page.setViewportSize({width: 1100, height: 400});
   await expect(row).not.toBeInViewport();
   await pageScroller(page).evaluate((element) => element.scrollTo(0, element.scrollHeight));
   await expect(row).toBeInViewport();
   const rowTop = (await boxOf(row)).y;
   await row.click();
-  await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${bankAccounts[0].id}$`));
+  await expect(page).toHaveURL(new RegExp(`/accounts\\?(?:.+&)?accountId=${bankAccounts[0].id}$`));
   await animationsSettled(row);
   expect((await boxOf(row)).y).toBeCloseTo(rowTop, 0);
   const {panel} = accounts;
@@ -546,6 +548,7 @@ for (const {width, text, overflowChecks, label} of [
     const monthly = (balance: string): TestBankAccountInput => ({
       ...checking,
       balance,
+      transactionsFetchedThrough: format(new Date(), 'yyyy-MM-dd'),
       transactions: [1, 2, 3, 4, 5, 6].map((months) => ({
         amount: '40.00',
         bookingDate: format(subMonths(new Date(), months), 'yyyy-MM-dd'),

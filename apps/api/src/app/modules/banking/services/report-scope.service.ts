@@ -9,6 +9,7 @@ import {
 	PERIOD_SPENDING_FUTURE_PERIOD,
 	REPORT_HIDDEN_ACCOUNT,
 } from '../api/constants/banking-messages.constants';
+import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {
 	CALENDAR_MONTHS,
 	type Calendar,
@@ -24,7 +25,6 @@ import {
 	type ScopedReport,
 	commonDayReport,
 	comparedPeriodStarts,
-	ownerWideReport,
 	usualPeriodStarts,
 } from '../summary/report-scope';
 import {type CoverageOwner, type CoveredDays, DataCoverageService} from './data-coverage.service';
@@ -80,29 +80,28 @@ export class ReportScopeService {
 		private readonly dataCoverageService: DataCoverageService,
 	) {}
 
-	async ownerWide(owner: CoverageOwner, asOf: string): Promise<Report> {
-		return ownerWideReport(await this.dataCoverageService.findCoveredDays(owner, asOf), asOf);
-	}
-
-	async commonCoveredDay(owner: CoverageOwner, asOf: string): Promise<string | null> {
-		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf);
-		return commonDayReport(coverageList(accounts), asOf).lastCoveredDay;
+	async allShown(
+		owner: CoverageOwner,
+		asOf: string,
+		manager: EntityManager = this.dataSource.manager,
+	): Promise<ScopedReport> {
+		return commonDayReport(await this.shownAccounts(owner, asOf, manager), asOf, CALENDAR_MONTHS);
 	}
 
 	async scoped(
 		owner: ReportOwner,
-		scope: ReportScopeQuery,
+		scope: ReportScopeQuery | undefined,
 		asOf: string,
 		manager: EntityManager = this.dataSource.manager,
 	): Promise<ScopedReport> {
-		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf, manager);
-		const shown = coverageList(accounts);
+		if (!scope) return this.allShown(owner, asOf, manager);
+		const shown = await this.shownAccounts(owner, asOf, manager);
 		const calendar = reportCalendar(owner, scope);
 		if (!scope.bankAccountIds) return commonDayReport(shown, asOf, calendar);
 
 		// PostgreSQL: writes a UUID in lower case.
 		const chosen = new Set(scope.bankAccountIds.map((id) => id.toLowerCase()));
-		const unknown = [...chosen].filter((id) => !accounts.has(id));
+		const unknown = [...chosen].filter((id) => !shown.some(({bankAccountId}) => bankAccountId === id));
 		if (unknown.length > 0) {
 			const hidden = await this.countHidden(owner, unknown, manager);
 			if (hidden < unknown.length) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
@@ -113,6 +112,11 @@ export class ReportScopeService {
 			asOf,
 			calendar,
 		);
+	}
+
+	private async shownAccounts(owner: CoverageOwner, asOf: string, manager: EntityManager) {
+		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf, manager);
+		return coverageList(accounts);
 	}
 
 	findUsualPeriods(accountId: string, report: Report, grid: PeriodGrid, start: string): Promise<string[]> {
@@ -149,7 +153,7 @@ export class ReportScopeService {
 		const [{count}] = await manager.query<[{count: number}]>(
 			`SELECT COUNT(*)::int AS "count" FROM "bank_accounts" bank_account
 			JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-			WHERE connection."accountId" = $1 AND bank_account."id" = ANY($2::uuid[]) AND bank_account."isHidden"`,
+			WHERE connection."accountId" = $1 AND bank_account."id" = ANY($2::uuid[]) AND ${sqlHiddenAccount('bank_account')}`,
 			[owner.id, bankAccountIds],
 		);
 		return count;

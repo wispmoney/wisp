@@ -4,6 +4,7 @@ import type {
   BankTransactionBreakdownQuery,
   BreakdownDimension,
   BreakdownInterval,
+  ScopedBankTransactionBreakdown,
 } from '@wisp/contracts';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
@@ -11,14 +12,18 @@ import {api} from '@/utils/api';
 
 import {HOME_REFRESH_INTERVAL_MS} from './refresh-interval';
 
-export const useGetBankTransactionBreakdown = (
+type Breakdown<By extends BreakdownDimension> = By extends 'allCategories'
+  ? BankTransactionBreakdown
+  : ScopedBankTransactionBreakdown;
+
+export const useGetBankTransactionBreakdown = <By extends BreakdownDimension>(
   interval: BreakdownInterval,
-  by: BreakdownDimension,
+  by: By,
   from: string,
   to: string,
   asOf: string,
 ) => {
-  const {data, isPending, isError, error, refetch} = useQuery<BankTransactionBreakdown>({
+  const {data, isPending, isError, error, refetch} = useQuery<Breakdown<By>>({
     queryKey: dashboardQueryKeys.breakdown(interval, by, from, to, asOf),
     queryFn: () => {
       const params = new URLSearchParams({
@@ -28,7 +33,7 @@ export const useGetBankTransactionBreakdown = (
         to,
         asOf,
       } satisfies BankTransactionBreakdownQuery);
-      return api.get<BankTransactionBreakdown>(`/bank-transactions/breakdown?${params.toString()}`);
+      return api.get<Breakdown<By>>(`/bank-transactions/breakdown?${params.toString()}`);
     },
     refetchInterval: HOME_REFRESH_INTERVAL_MS,
     staleTime: HOME_REFRESH_INTERVAL_MS,

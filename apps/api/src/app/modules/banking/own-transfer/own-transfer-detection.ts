@@ -2,6 +2,7 @@ import type {OwnTransferEvidence, OwnTransferOverride} from '@wisp/contracts';
 
 import type {BankGroup} from '../bank-group';
 import {extractStructuredCounterpartyName, normalizeBankTransactionText} from '../bank-transaction-display';
+import {isPendingStatus} from '../bank-transaction-row-rules';
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
 
 export type {OwnTransferEvidence, OwnTransferOverride};
@@ -112,7 +113,7 @@ export function detectOwnTransfers({
 				: [],
 		);
 		const evidence = getEvidence(transaction, ibanTargets, holderKeys);
-		if (!evidence && isPending(transaction)) continue;
+		if (!evidence && isPendingStatus(transaction.transactionStatus)) continue;
 		legs.push({
 			transaction,
 			day: day ?? Number.NaN,
@@ -195,10 +196,6 @@ export function resolveOwnTransferCounterpartyName({
 
 function isEligible(transaction: OwnTransferTransaction): boolean {
 	return !transaction.financialEventType && transaction.override !== OWN_TRANSFER_OVERRIDES.UNMARKED;
-}
-
-function isPending(transaction: OwnTransferTransaction): boolean {
-	return transaction.transactionStatus?.trim().toUpperCase() === 'PDNG';
 }
 
 function getEvidence(

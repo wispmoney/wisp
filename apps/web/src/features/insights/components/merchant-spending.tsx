@@ -1,5 +1,5 @@
 import {linkOptions} from '@tanstack/react-router';
-import type {PeriodSpending, SpendingComparison} from '@wisp/contracts';
+import type {ScopedPeriodSpending, SpendingComparison} from '@wisp/contracts';
 import {useEffect, useState} from 'react';
 
 import {LoadErrorState} from '@/components/shared/state-message';
@@ -10,6 +10,7 @@ import {useMerchantLogoStyle} from '@/hooks/use-merchant-logo-style';
 import {useMerchantSpending} from '../api/use-merchant-spending';
 import type {InsightsSearch} from '../types/insights-search';
 import {logoSliceColor} from '../utils/logo-slice-color';
+import {noDataYet} from '../utils/no-data';
 import {insightsRows, rememberInsightsRows} from '../utils/remembered-rows';
 import {biggestChange, rowChange} from '../utils/spending-changes';
 import type {SpendingPeriod} from '../utils/spending-period';
@@ -27,7 +28,7 @@ export function MerchantSpending({
   today,
   search,
 }: {
-  spending: PeriodSpending | undefined;
+  spending: ScopedPeriodSpending | undefined;
   waiting: boolean;
   period: SpendingPeriod;
   comparison: SpendingComparison;
@@ -64,6 +65,8 @@ export function MerchantSpending({
         label='Loading spending by merchant'
       />
     );
+  if (ranking.spending === null)
+    return <p className='pt-3 text-body-small text-muted-foreground'>{noDataYet(period.label)}.</p>;
   if (count === 0)
     return (
       <p className='pt-3 text-body-small text-muted-foreground'>No spending in this period.</p>

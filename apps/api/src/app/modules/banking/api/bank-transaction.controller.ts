@@ -1,26 +1,21 @@
 import {Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, Res, UseInterceptors} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
 import type {
-	BankBalanceTrend,
 	BankTransaction,
 	BankTransactionBreakdown,
 	BankTransactionBulkCategoryPreview,
 	BankTransactionBulkCategoryResult,
 	BankTransactionBulkLeftOutOfTotalsResult,
 	BankTransactionBulkTagResult,
-	BankTransactionCashFlow,
 	BankTransactionCategoryImpact,
 	BankTransactionCategoryUpdateResult,
 	BankTransactionCounts,
 	BankTransactionDayTotals,
 	BankTransactionRecurring,
 	BankTransactionReviewCounts,
-	BankTransactionSummary,
 	BankTransactionTotals,
 	BankTransactionUndoResult,
 	BankTransactionsResponse,
-	OneOffPurchases,
-	PeriodSpending,
 	ScopedBankBalanceTrend,
 	ScopedBankTransactionBreakdown,
 	ScopedBankTransactionCashFlow,
@@ -30,8 +25,6 @@ import type {
 	ScopedPeriodSpending,
 	ScopedSpendingPace,
 	ScopedStandsOut,
-	SpendingPace,
-	StandsOut,
 } from '@wisp/contracts';
 import {Response} from 'express';
 
@@ -146,7 +139,7 @@ export class BankTransactionController {
 	getSummary(
 		@CurrentAccount() account: Account,
 		@Query() query: ScopableSummaryQueryDto,
-	): Promise<BankTransactionSummary | ScopedBankTransactionSummary> {
+	): Promise<ScopedBankTransactionSummary> {
 		return this.bankTransactionSummaryService.getSummary(account, query);
 	}
 
@@ -156,7 +149,7 @@ export class BankTransactionController {
 	getPeriodSpending(
 		@CurrentAccount() account: Account,
 		@Query() query: ScopablePeriodSpendingQueryDto,
-	): Promise<PeriodSpending | ScopedPeriodSpending> {
+	): Promise<ScopedPeriodSpending> {
 		return this.bankTransactionSummaryService.getPeriodSpending(account, query);
 	}
 
@@ -166,7 +159,7 @@ export class BankTransactionController {
 	getSpendingPace(
 		@CurrentAccount() account: Account,
 		@Query() query: ScopableSpendingPaceQueryDto,
-	): Promise<SpendingPace | ScopedSpendingPace> {
+	): Promise<ScopedSpendingPace> {
 		return this.bankTransactionSummaryService.getSpendingPace(account, query);
 	}
 
@@ -176,7 +169,7 @@ export class BankTransactionController {
 	getStandsOut(
 		@CurrentAccount() account: Account,
 		@Query() query: ScopableStandsOutQueryDto,
-	): Promise<StandsOut | ScopedStandsOut> {
+	): Promise<ScopedStandsOut> {
 		return this.standsOutService.getStandsOut(account, query);
 	}
 
@@ -186,7 +179,7 @@ export class BankTransactionController {
 	getOneOffPurchases(
 		@CurrentAccount() account: Account,
 		@Query() query: ScopableOneOffPurchasesQueryDto,
-	): Promise<OneOffPurchases | ScopedOneOffPurchases> {
+	): Promise<ScopedOneOffPurchases> {
 		return this.oneOffPurchaseService.getOneOffPurchases(account, query);
 	}
 
@@ -196,7 +189,7 @@ export class BankTransactionController {
 	getCashFlow(
 		@CurrentAccount() account: Account,
 		@Query() query: ScopableCashFlowQueryDto,
-	): Promise<BankTransactionCashFlow | ScopedBankTransactionCashFlow> {
+	): Promise<ScopedBankTransactionCashFlow> {
 		return this.bankTransactionSummaryService.getCashFlow(account, query);
 	}
 
@@ -206,7 +199,7 @@ export class BankTransactionController {
 	getBalanceTrend(
 		@CurrentAccount() account: Account,
 		@Query() query: ScopableBalanceTrendQueryDto,
-	): Promise<BankBalanceTrend | ScopedBankBalanceTrend> {
+	): Promise<ScopedBankBalanceTrend> {
 		return this.bankTransactionSummaryService.getBalanceTrend(account, query);
 	}
 

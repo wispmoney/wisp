@@ -4,6 +4,7 @@ import {BANK_TRANSACTION_CATEGORIES, type BankTransactionCategory} from '@wisp/c
 import {EntityManager, Repository, SelectQueryBuilder} from 'typeorm';
 
 import {CreditDebitIndicator, toBankTransactionDirection} from '../bank-transaction-direction';
+import {isPendingStatus} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {safeErrorName} from '../banking.utils';
 import {toHistoryNote} from './bank-transaction-categorization-input';
@@ -74,7 +75,7 @@ const MIN_AI_RELATED_PAYMENTS = 2;
 function isRelatedEvidence({category, description, transactionStatus}: RelatedMerchantRow): boolean {
 	if (category === 'TRANSFER_IN' || category === 'TRANSFER_OUT' || isTransferDescription(description)) return false;
 	// Enable Banking: a card hold (PDNG) can stay beside its booked payment.
-	return transactionStatus?.trim().toUpperCase() !== 'PDNG';
+	return !isPendingStatus(transactionStatus);
 }
 
 export function transactionDateSql(alias = 'transaction'): string {

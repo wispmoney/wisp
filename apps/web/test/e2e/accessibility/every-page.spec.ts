@@ -107,7 +107,7 @@ const PAGES: PageScan[] = [
       const {bankAccountId} = await signUpWithHistory(page);
       return {
         url: `/accounts/${bankAccountId}`,
-        ready: [accountsPage(page).panel.getByRole('table', {name: /^Balance at each month end/})],
+        ready: [accountsPage(page).panel.getByRole('radiogroup', {name: 'Balance range'})],
       };
     },
   },
