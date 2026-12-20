@@ -235,6 +235,16 @@ function namesContractType(type, call, known, seen = new Set()) {
   }
 }
 
+const MOCK_HELPERS = 'test/utils/api-mocks.ts';
+
+const sendsJson = (options) =>
+  options?.type === 'ObjectExpression' &&
+  options.properties.some(
+    ({type, key, value}) =>
+      type === 'Property' &&
+      (key.name === 'json' || (key.name === 'contentType' && /json/i.test(textOf(value) ?? ''))),
+  );
+
 const typedMock = {
   meta: {
     type: 'suggestion',
@@ -243,10 +253,13 @@ const typedMock = {
       type: 'Name the response type from @wisp/contracts, as in mockApi<Account>(page, url, body) or fulfillJson<Account>(route, body), so the mock answers what the API answers.',
       contract:
         'Name the type the endpoint returns, imported from @wisp/contracts: a local shape or ReturnType<...> is checked against the test, not against what the API sends.',
+      fulfill:
+        'Send a JSON body through fulfillJson<Type>(route, body), or fulfillJson<Type>(route, body, response) to change a fetched reply (test/utils/api-mocks.ts), so its type comes from @wisp/contracts.',
     },
   },
   create(context) {
     let known;
+    const helpers = context.filename.endsWith(MOCK_HELPERS);
     return {
       Program(program) {
         known = {contracts: contractNames(program), aliases: localAliases(program)};
@@ -255,6 +268,9 @@ const typedMock = {
         if (!node.typeArguments) context.report({node, messageId: 'type'});
         else if (!namesContractType(node.typeArguments.params[0], node, known))
           context.report({node: node.typeArguments, messageId: 'contract'});
+      },
+      "CallExpression[callee.property.name='fulfill']"(node) {
+        if (!helpers && sendsJson(node.arguments[0])) context.report({node, messageId: 'fulfill'});
       },
     };
   },

@@ -1,5 +1,10 @@
 import type {Page} from '@playwright/test';
-import type {BankConnectionAspsp, BankLogo} from '@wisp/contracts';
+import type {
+  BankConnectionAspsp,
+  BankLogo,
+  BankTransactionsResponse,
+  ScopedOneOffPurchases,
+} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
 import {
@@ -12,11 +17,11 @@ import {
   test,
   transactionList,
 } from '../../fixtures';
-import {mockApi, worstCaseReply} from '../../utils/api-mocks';
+import {fulfillJson, mockApi, worstCaseReply} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
 
 const CACHE_KEY = 'wisp-offline-cache';
-const OVER_BUDGET = 700_000;
+const PADDING = {padding: 'x'.repeat(700_000)};
 const EXAMPLE_BANK_LOGO = `/bank-connections/aspsps/logos/NL/${Buffer.from('Example Bank').toString('base64url')}`;
 type SavedCache = {
   timestamp: number;
@@ -202,10 +207,12 @@ test.describe('saved Home', () => {
     ])
       await worstCaseReply(page, url, async (route) => {
         const response = await route.fetch();
-        await route.fulfill({
+        const body = (await response.json()) as BankTransactionsResponse | ScopedOneOffPurchases;
+        await fulfillJson<BankTransactionsResponse | ScopedOneOffPurchases>(
+          route,
+          {...body, ...PADDING},
           response,
-          json: {...((await response.json()) as object), padding: 'x'.repeat(OVER_BUDGET)},
-        });
+        );
       });
     await page.goto('/insights?period=2026-07');
     await expect(purchases(page)).toContainText('Example Furniture');

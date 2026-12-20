@@ -1,5 +1,9 @@
 import type {Page} from '@playwright/test';
-import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
+import type {
+  BankTransactionsResponse,
+  TestBankDataRequest,
+  TestBankDataResponse,
+} from '@wisp/contracts';
 
 import {
   API_URL,
@@ -10,10 +14,10 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {worstCaseReply} from '../../utils/api-mocks';
+import {fulfillJson, worstCaseReply} from '../../utils/api-mocks';
 
 const CACHE_KEY = 'wisp-offline-cache';
-const PAGE_PADDING = 700_000;
+const PADDING = {padding: 'x'.repeat(700_000)};
 type SavedCache = {timestamp: number; clientState: {queries: {queryKey: unknown[]}[]}};
 
 const savedSearches = (page: Page) =>
@@ -43,8 +47,8 @@ const saveFailedToast = (page: Page) => page.getByText("Wisp can't save data for
 async function padTransactionPages(page: Page) {
   await worstCaseReply(page, isTransactionsRequest, async (route) => {
     const response = await route.fetch();
-    const body = (await response.json()) as object;
-    await route.fulfill({response, json: {...body, padding: 'x'.repeat(PAGE_PADDING)}});
+    const body = (await response.json()) as BankTransactionsResponse;
+    await fulfillJson<BankTransactionsResponse>(route, {...body, ...PADDING}, response);
   });
 }
 

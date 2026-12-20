@@ -4,7 +4,12 @@ import type {Account} from '@wisp/contracts';
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
 import {API_URL, addDataSheet, expect, home, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {holdRequests, stackSetting, transformBankConnections} from '../../utils/api-mocks';
+import {
+  fulfillJson,
+  holdRequests,
+  stackSetting,
+  transformBankConnections,
+} from '../../utils/api-mocks';
 import {sentForm} from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 
@@ -215,7 +220,7 @@ test.describe('First run without bank sync', () => {
     await stackSetting(page, `${API_URL}/accounts/me`, async (route) => {
       const response = await route.fetch();
       const account = (await response.json()) as Account;
-      await route.fulfill({response, json: {...account, bankSyncEnabled: false}});
+      await fulfillJson<Account>(route, {...account, bankSyncEnabled: false}, response);
     });
     await page.goto('/');
 

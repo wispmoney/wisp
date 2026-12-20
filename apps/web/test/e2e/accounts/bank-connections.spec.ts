@@ -84,7 +84,7 @@ async function withoutBankSync(page: Page) {
     async (route) => {
       const response = await route.fetch();
       const account = (await response.json()) as Account;
-      await route.fulfill({response, json: {...account, bankSyncEnabled: false} satisfies Account});
+      await fulfillJson<Account>(route, {...account, bankSyncEnabled: false}, response);
     },
     {method: 'GET'},
   );

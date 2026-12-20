@@ -1,7 +1,7 @@
 import type {Page, Route} from '@playwright/test';
 import type {BankConnection} from '@wisp/contracts';
 
-import {routeBankConnectionsApi} from './api-mocks';
+import {fulfillJson, routeBankConnectionsApi} from './api-mocks';
 
 type ConnectionChange = (connection: BankConnection) => Partial<BankConnection>;
 
@@ -13,10 +13,11 @@ export async function watchConnections(page: Page) {
     if (!change) return route.fallback();
     const response = await route.fetch();
     const connections = (await response.json()) as BankConnection[];
-    await route.fulfill({
+    await fulfillJson<BankConnection[]>(
+      route,
+      connections.map((connection) => ({...connection, ...change(connection)})),
       response,
-      json: connections.map((connection) => ({...connection, ...change(connection)})),
-    });
+    );
   });
   return watch;
 }

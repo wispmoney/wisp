@@ -1,3 +1,5 @@
+import type {BankConnection} from '@wisp/contracts';
+
 import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
 import {transformBankConnections} from '../../utils/api-mocks';
@@ -9,7 +11,10 @@ test('Home refreshes its figures and the review badge when a polled sync complet
   bankData,
 }) => {
   await bankData(homeBankData());
-  let sync = {syncStatus: 'QUEUED', lastSyncedAt: '2026-11-05T11:00:00.000Z'};
+  let sync: Pick<BankConnection, 'syncStatus' | 'lastSyncedAt'> = {
+    syncStatus: 'QUEUED',
+    lastSyncedAt: '2026-11-05T11:00:00.000Z',
+  };
   let connectionReads = 0;
   await transformBankConnections(page, (connections) => {
     connectionReads++;

@@ -1,9 +1,9 @@
 import type {Page} from '@playwright/test';
-import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
+import type {ErrorResponse, TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {cashFlowBankData} from '../../data/home-bank-data.data';
 import {expect, filterPanel, settingsDialog, test, verifyEmailForm} from '../../fixtures';
-import {holdRequests} from '../../utils/api-mocks';
+import {fulfillJson, holdRequests} from '../../utils/api-mocks';
 import {openInsights, shownPeriod} from '../../utils/insights';
 import {
   animationsSettled,
@@ -442,7 +442,12 @@ test('pending touch token creation keeps its expiration locked and quiet', async
 }) => {
   const release = await holdRequests(page, '**/personal-access-tokens', {
     method: 'POST',
-    then: (route) => route.fulfill({status: 500, json: {message: 'Example creation failure'}}),
+    then: (route) =>
+      fulfillJson<ErrorResponse>(
+        route,
+        {statusCode: 500, message: 'Example creation failure'},
+        500,
+      ),
   });
   await page.goto('/settings/integrations');
   await page.getByRole('button', {name: 'New token', exact: true}).tap();

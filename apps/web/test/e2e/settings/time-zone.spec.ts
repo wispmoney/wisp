@@ -1,4 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
+import type {ErrorResponse} from '@wisp/contracts';
 
 import {
   expect,
@@ -10,7 +11,7 @@ import {
   test,
   verifyEmailForm,
 } from '../../fixtures';
-import {holdRequests} from '../../utils/api-mocks';
+import {fulfillJson, holdRequests} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled, layoutShifts} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
@@ -167,7 +168,12 @@ test.describe('Account Settings: Time zone', () => {
     }) => {
       const release = await holdRequests(page, '**/accounts/me', {
         method: 'PATCH',
-        then: (route) => route.fulfill({status: 500, json: {message: 'Internal server error'}}),
+        then: (route) =>
+          fulfillJson<ErrorResponse>(
+            route,
+            {statusCode: 500, message: 'Internal server error'},
+            500,
+          ),
       });
 
       const row = settingsDialog(page).root.locator('#setting-time-zone');

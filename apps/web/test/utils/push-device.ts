@@ -2,6 +2,7 @@ import type {Page, Route} from '@playwright/test';
 import type {NotificationSettings} from '@wisp/contracts';
 
 import {API_URL} from '../fixtures';
+import {fulfillJson} from './api-mocks';
 
 const PUBLIC_KEY =
   'BE9REd2wuwnXNoYqo5snAjISJAwtTxv9Y3vH7d8WU9xUcmm7iivjJ6eypA8yRl59qfLWC9mWQIg-cgrpoaiq2zA';
@@ -124,10 +125,7 @@ export const pushState = (page: Page) =>
 export async function serveWithPushKey(route: Route) {
   const response = await route.fetch();
   const settings = (await response.json()) as NotificationSettings;
-  await route.fulfill({
-    response,
-    json: {...settings, publicKey: PUBLIC_KEY} satisfies NotificationSettings,
-  });
+  await fulfillJson<NotificationSettings>(route, {...settings, publicKey: PUBLIC_KEY}, response);
 }
 
 export async function withPushKey(page: Page) {

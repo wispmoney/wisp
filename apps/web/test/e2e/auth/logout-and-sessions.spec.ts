@@ -1,5 +1,5 @@
 import type {BrowserContext, Page, Route} from '@playwright/test';
-import type {ErrorResponse} from '@wisp/contracts';
+import type {Account, ErrorResponse} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
 import {
@@ -229,8 +229,8 @@ test('an account save finishing after logout in another tab does not restore sav
   await expect(profileSettings(page).nameInput).toHaveValue(freshAccount.name);
   await expect.poll(() => readSavedData(page)).not.toBe(null);
   const save = await holdNameSaves(page, async (route) => {
-    const current = (await (await route.fetch({method: 'GET'})).json()) as object;
-    await route.fulfill({json: {...current, name: 'Late example'}});
+    const current = (await (await route.fetch({method: 'GET'})).json()) as Account;
+    await fulfillJson<Account>(route, {...current, name: 'Late example'});
   });
   try {
     await profileSettings(page).nameInput.fill('Late example');

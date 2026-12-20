@@ -145,6 +145,7 @@ test.describe('refreshing a bank on opening', () => {
   ]) {
     test(`${name} for a rate-limited refresh`, async ({page}) => {
       await bankSync(page, refreshOf(connection), (route) =>
+        // eslint-disable-next-line wisp-playwright/typed-mock -- bodies off the contract on purpose: malformed JSON and retry timings no type can hold
         route.fulfill({status: 429, headers, contentType: 'application/json', body}),
       );
       await page.goto('/accounts');

@@ -1,4 +1,5 @@
 import type {
+  BankConnectionAuthorizationResponse,
   BankTransactionCategory,
   TestBankDataRequest,
   TestBankTransactionInput,
@@ -13,7 +14,7 @@ import {
 } from '../../data/home-bank-data.data';
 import {expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {bankProvider} from '../../utils/api-mocks';
+import {bankProvider, fulfillJson} from '../../utils/api-mocks';
 
 const sectionNames = (page: Parameters<typeof home>[0]) =>
   page
@@ -232,7 +233,7 @@ test('Needs you lists a bank that stopped, then one whose access ends soon, and 
   const started: unknown[] = [];
   await bankProvider(page, '**/bank-connections/authorize', (route) => {
     started.push(route.request().postDataJSON());
-    return route.fulfill({status: 201, json: {authorizationUrl: bank}});
+    return fulfillJson<BankConnectionAuthorizationResponse>(route, {authorizationUrl: bank}, 201);
   });
   await page.clock.setFixedTime(HOME_NOW);
   await page.goto('/');

@@ -14,7 +14,7 @@ import {
   transactionDetails,
   transactionList,
 } from '../../fixtures';
-import {worstCaseReply} from '../../utils/api-mocks';
+import {fulfillJson, worstCaseReply} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeDefaultFont,
@@ -54,8 +54,9 @@ async function matchEveryRowInDateRange(page: Page) {
 
 async function overUncategorized(page: Page, uncategorized: number) {
   await worstCaseReply(page, '**/bank-transactions/review-counts', async (route) => {
-    const counts = (await (await route.fetch()).json()) as BankTransactionReviewCounts;
-    await route.fulfill({json: {...counts, uncategorized} satisfies BankTransactionReviewCounts});
+    const response = await route.fetch();
+    const counts = (await response.json()) as BankTransactionReviewCounts;
+    await fulfillJson<BankTransactionReviewCounts>(route, {...counts, uncategorized}, response);
   });
 }
 

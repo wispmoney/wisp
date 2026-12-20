@@ -1,7 +1,15 @@
 import type {Page} from '@playwright/test';
+import type {ErrorResponse} from '@wisp/contracts';
 
 import {API_URL, accountsPage, expect, sidebar, statementImport, test} from '../../fixtures';
-import {errorReply, holdRequests, outsideService, stackSetting} from '../../utils/api-mocks';
+import {
+  FILE_IMPORT_OFF,
+  errorReply,
+  fulfillJson,
+  holdRequests,
+  outsideService,
+  stackSetting,
+} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {
@@ -68,7 +76,7 @@ test.describe('importing statement files', () => {
       await stackSetting(page, `${API_URL}/bank-imports`, async (route) => {
         probes += 1;
         await released;
-        await route.fulfill({status: 404, contentType: 'application/json', body: '{}'});
+        await fulfillJson<ErrorResponse>(route, FILE_IMPORT_OFF, 404);
       });
 
       const accounts = accountsPage(page);

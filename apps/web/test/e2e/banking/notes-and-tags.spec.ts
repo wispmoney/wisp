@@ -1,5 +1,6 @@
 import type {Locator, Page} from '@playwright/test';
 import {
+  type ErrorResponse,
   TAG_NAME_MAX_LENGTH,
   type TagWithCount,
   type TestBankDataRequest,
@@ -18,7 +19,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {errorReply, holdRequests, slowReplies} from '../../utils/api-mocks';
+import {errorReply, fulfillJson, holdRequests, slowReplies} from '../../utils/api-mocks';
 import {
   animationsSettled,
   expectNoHorizontalOverflow,
@@ -336,7 +337,8 @@ test.describe('notes and tags', () => {
     await form.getByRole('radio', {name: 'Teal'}).click();
     const release = await holdRequests(page, `${API_URL}/tags`, {
       method: 'POST',
-      then: (route) => route.fulfill({status: 500, json: {message: 'Example failure'}}),
+      then: (route) =>
+        fulfillJson<ErrorResponse>(route, {statusCode: 500, message: 'Example failure'}, 500),
     });
     await create.click();
     try {

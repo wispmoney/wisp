@@ -2,12 +2,13 @@ import type {Locator, Page} from '@playwright/test';
 import type {
   CodedErrorResponse,
   CreatedPersonalAccessToken,
+  ErrorResponse,
   PersonalAccessToken,
   PersonalAccessTokenCreateRequest,
 } from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
-import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {errorReply, fulfillJson, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
 import {createHookHarness} from '../../utils/hook-harness';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
@@ -581,7 +582,9 @@ test.describe('tokens used, expired and expiring at a fixed time', () => {
       },
     ];
     // eslint-disable-next-line wisp-playwright/mock-helper -- tokens used and expiring at times the API's clock can't be set to
-    await page.route(`${API_URL}/personal-access-tokens`, (route) => route.fulfill({json: tokens}));
+    await page.route(`${API_URL}/personal-access-tokens`, (route) =>
+      fulfillJson<PersonalAccessToken[]>(route, tokens),
+    );
     await rateLimited(page, `${API_URL}/personal-access-tokens`, {
       body: {statusCode: 429, message: 'Synthetic rate limit'},
       when: () => loadFails,
@@ -679,7 +682,8 @@ test('reports a revocation that fails after its confirmation was closed', async 
 }) => {
   await createToken(page, tokenMetadata.name, freshAccount.password);
   const release = await holdRequests(page, `${API_URL}/personal-access-tokens/*`, {
-    then: (route) => route.fulfill({status: 409, json: {message: 'Synthetic failure'}}),
+    then: (route) =>
+      fulfillJson<ErrorResponse>(route, {statusCode: 409, message: 'Synthetic failure'}, 409),
   });
   await page.goto('/settings/integrations');
   const row = tokenRows(page);

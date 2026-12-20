@@ -8,6 +8,7 @@ import {
 
 import {worstCaseBank} from '../data/transaction-worst-case.data';
 import {API_URL, expect, APP_ORIGIN_HEADERS as headers} from '../fixtures';
+import {fulfillJson} from './api-mocks';
 
 export async function seedWorstCase(
   page: Page,
@@ -28,13 +29,12 @@ export async function seedWorstCase(
 
 export async function overWaitingLimit(page: Page) {
   await page.route('**/bank-transactions/review-counts', async (route) => {
-    const counts = (await (await route.fetch()).json()) as BankTransactionReviewCounts;
-    await route.fulfill({
-      json: {
-        ...counts,
-        waiting: 52840,
-        waitingUntil: '2027-10-28',
-      } satisfies BankTransactionReviewCounts,
-    });
+    const response = await route.fetch();
+    const counts = (await response.json()) as BankTransactionReviewCounts;
+    await fulfillJson<BankTransactionReviewCounts>(
+      route,
+      {...counts, waiting: 52840, waitingUntil: '2027-10-28'},
+      response,
+    );
   });
 }

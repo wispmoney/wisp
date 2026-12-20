@@ -1,4 +1,12 @@
-import {type BrowserContext, Locator, Page, type Request, Route, expect} from '@playwright/test';
+import {
+  type APIResponse,
+  type BrowserContext,
+  Locator,
+  Page,
+  type Request,
+  Route,
+  expect,
+} from '@playwright/test';
 import {
   type BankAccountJoinCandidate,
   type BankAccountJoinUndoError,
@@ -160,8 +168,15 @@ export const worstCaseReply: StateRoute = stateRoute;
 export const stackSetting: StateRoute = stateRoute;
 export const outsideService: StateRoute = stateRoute;
 
-export function fulfillJson<Body>(route: Route, body: NoInfer<Body>, status = 200) {
-  return route.fulfill({status, contentType: 'application/json', body: JSON.stringify(body)});
+export function fulfillJson<Body>(
+  route: Route,
+  body: NoInfer<Body>,
+  reply: number | APIResponse = 200,
+) {
+  const json = {contentType: 'application/json', body: JSON.stringify(body)};
+  return route.fulfill(
+    typeof reply === 'number' ? {status: reply, ...json} : {response: reply, ...json},
+  );
 }
 
 export function mockApi<Body>(page: Page, url: string, body: NoInfer<Body>, status = 200) {
@@ -269,12 +284,12 @@ function withSyncedBankNames(connection: BankConnection): BankConnection {
 
 export function transformBankConnections(
   page: Page,
-  transform: (connections: BankConnection[]) => unknown,
+  transform: (connections: BankConnection[]) => BankConnection[],
 ) {
   return routeBankConnectionsApi(page, async (route) => {
     const response = await route.fetch();
     const connections = (await response.json()) as BankConnection[];
-    await route.fulfill({response, json: transform(connections)});
+    await fulfillJson<BankConnection[]>(route, transform(connections), response);
   });
 }
 

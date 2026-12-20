@@ -196,9 +196,9 @@ test('totals known balances in their one currency, or else the main currency, wi
   await routeBankConnectionsApi(page, async (route) => {
     const response = await route.fetch();
     const connections = (await response.json()) as BankConnection[];
-    await route.fulfill({
-      response,
-      json: connections.map((connection) => ({
+    await fulfillJson<BankConnection[]>(
+      route,
+      connections.map((connection) => ({
         ...connection,
         bankAccounts: connection.bankAccounts.map((account) =>
           converted.has(account.name ?? '')
@@ -206,7 +206,8 @@ test('totals known balances in their one currency, or else the main currency, wi
             : account,
         ),
       })),
-    });
+      response,
+    );
   });
   const show = async (accountsShown: TestBankAccountInput[]) => {
     for (const id of shownConnections.splice(0)) {

@@ -3,6 +3,7 @@ import type {BankImportList, BankImportSummary} from '@wisp/contracts';
 import {addDays, format} from 'date-fns';
 
 import {API_URL, APP_ORIGIN_HEADERS} from '../fixtures';
+import {fulfillJson} from './api-mocks';
 
 export const EXAMPLE_IBAN = 'NL91ABNA0417164300';
 export const OTHER_IBAN = 'DE89370400440532013000';
@@ -107,10 +108,8 @@ export async function reportMapperOn(page: Page) {
   await page.route(`${API_URL}/bank-imports`, async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     const response = await route.fetch();
-    await route.fulfill({
-      response,
-      json: {...((await response.json()) as BankImportList), mapper: true},
-    });
+    const list = (await response.json()) as BankImportList;
+    await fulfillJson<BankImportList>(route, {...list, mapper: true}, response);
   });
 }
 

@@ -12,7 +12,14 @@ import type {
 import {toCategorize} from '../../data/home-bank-data.data';
 import {API_URL, APP_ORIGIN_HEADERS, addDataSheet, expect, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {errorReply, holdRequests, mockApi, rateLimited, stackSetting} from '../../utils/api-mocks';
+import {
+  errorReply,
+  fulfillJson,
+  holdRequests,
+  mockApi,
+  rateLimited,
+  stackSetting,
+} from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -210,7 +217,7 @@ test('an account made before the reminder step lists out-of-date accounts but is
   await stackSetting(page, `${API_URL}/accounts/me`, async (route) => {
     const response = await route.fetch();
     const account = (await response.json()) as Account;
-    await route.fulfill({response, json: {...account, importReminderStep: false}});
+    await fulfillJson<Account>(route, {...account, importReminderStep: false}, response);
   });
   await page.goto('/');
 

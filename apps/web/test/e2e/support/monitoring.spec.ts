@@ -61,7 +61,7 @@ test('an error goes to the tracker named by the server, with route templates and
   const sent: Request[] = [];
   await outsideService(page, `${TRACKER}/**`, async (route) => {
     sent.push(route.request());
-    await route.fulfill({status: 200, contentType: 'application/json', body: '{}'});
+    await route.fulfill({status: 200});
   });
   await page
     .context()

@@ -316,8 +316,11 @@ ruleTester.run('spec size', builtinRules.get('max-lines')!, {
   ],
 });
 
+const SPEC = 'test/e2e/banking/example.spec.ts';
+const HELPER = 'test/utils/api-mocks.ts';
 const typedErrors = [{messageId: 'type'}];
 const contractErrors = [{messageId: 'contract'}];
+const fulfillErrors = [{messageId: 'fulfill'}];
 const CONTRACT_IMPORT =
   "import type {Account, BankSyncRun, CodedErrorResponse} from '@wisp/contracts';";
 
@@ -344,6 +347,18 @@ ruleTester.run('typed-mock', playwright.rules['typed-mock'], {
     {
       name: "a helper's own type parameter",
       code: `function reply<Body>(route, body: Body) { return fulfillJson<Body>(route, body); }`,
+    },
+    {
+      name: 'a reply with no JSON body: a status, a page, an image or a fetched reply as it came',
+      filename: SPEC,
+      code: inTest(
+        `await bankSync(page, a, (route) => route.fulfill({status: 204})); await bankProvider(page, b, (route) => route.fulfill({contentType: 'text/html', body: '<h1>Example Bank</h1>'})); await bankProvider(page, c, (route) => route.fulfill({status: 200, contentType: 'image/svg+xml', body: LOGO})); await holdRequests(page, d, {then: (route) => route.fulfill({response})});`,
+      ),
+    },
+    {
+      name: 'the mock helpers sending JSON',
+      filename: HELPER,
+      code: `export const rateLimited = (route, body) => route.fulfill({status: 429, contentType: 'application/json', body: JSON.stringify(body)});`,
     },
   ],
   invalid: [
@@ -379,11 +394,31 @@ ruleTester.run('typed-mock', playwright.rules['typed-mock'], {
       ),
       errors: typedErrors,
     },
+    {
+      name: 'a JSON body sent with fulfill',
+      filename: SPEC,
+      code: inTest(
+        `await holdRequests(page, url, {then: (route) => route.fulfill({status: 500, json: {message: 'Example'}})});`,
+      ),
+      errors: fulfillErrors,
+    },
+    {
+      name: 'a fetched reply changed with fulfill',
+      filename: 'test/utils/bank-refresh.ts',
+      code: `export const watch = (page) => routeBankConnectionsApi(page, async (route) => { const response = await route.fetch(); await route.fulfill({response, json: []}); });`,
+      errors: fulfillErrors,
+    },
+    {
+      name: 'a JSON string sent with fulfill',
+      filename: SPEC,
+      code: inTest(
+        `await outsideService(page, url, (route) => route.fulfill({status: 404, contentType: 'application/json', body: '{}'}));`,
+      ),
+      errors: fulfillErrors,
+    },
   ],
 });
 
-const SPEC = 'test/e2e/banking/example.spec.ts';
-const HELPER = 'test/utils/api-mocks.ts';
 const helperErrors = [{messageId: 'helper'}];
 
 ruleTester.run('mock-helper', playwright.rules['mock-helper'], {

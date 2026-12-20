@@ -2,7 +2,7 @@ import type {Page} from '@playwright/test';
 import type {Account, BankConnectionAspsp, TestBankDataRequest} from '@wisp/contracts';
 
 import {expect, home, test} from '../../fixtures';
-import {mockApi, stackSetting} from '../../utils/api-mocks';
+import {fulfillJson, mockApi, stackSetting} from '../../utils/api-mocks';
 
 const NOW = new Date('2026-11-05T12:00:00.000Z');
 const SYNCED = '2026-11-05T11:00:00.000Z';
@@ -72,7 +72,7 @@ test('without bank sync, banks left from before flag nothing, ask for nothing an
   await stackSetting(page, '**/accounts/me', async (route) => {
     const response = await route.fetch();
     const account = (await response.json()) as Account;
-    await route.fulfill({response, json: {...account, bankSyncEnabled: false}});
+    await fulfillJson<Account>(route, {...account, bankSyncEnabled: false}, response);
   });
   await page.goto('/');
 

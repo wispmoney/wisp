@@ -52,8 +52,13 @@ async function syncingThenFailing(page: Page, fail: (route: Route) => Promise<vo
   await routeBankConnectionsApi(page, async (route) => {
     requests++;
     if (requests > 1) return fail(route);
-    const connections = (await (await route.fetch()).json()) as BankConnection[];
-    await route.fulfill({json: connections.map((c) => ({...c, syncStatus: 'QUEUED'}))});
+    const response = await route.fetch();
+    const connections = (await response.json()) as BankConnection[];
+    await fulfillJson<BankConnection[]>(
+      route,
+      connections.map((c) => ({...c, syncStatus: 'QUEUED'})),
+      response,
+    );
   });
   return () => requests;
 }
