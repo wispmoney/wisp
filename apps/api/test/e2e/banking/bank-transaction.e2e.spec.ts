@@ -861,6 +861,12 @@ describe('BankTransactionController', () => {
 				cashFlowTreatment: 'INTERNAL',
 				category: 'TRANSFER_IN',
 			});
+			const giftCleared = await verifiedAgent.patch(giftPath).send({override: null}).expect(200);
+			expect(giftCleared.body).toMatchObject({
+				ownTransfer: null,
+				ownTransferOverride: null,
+				cashFlowTreatment: 'INCOME',
+			});
 
 			const savingsAccount = await fixtures.createBankAccount(revolutConnection, {
 				name: 'Example Savings',

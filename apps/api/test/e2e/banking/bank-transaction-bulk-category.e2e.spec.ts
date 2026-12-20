@@ -174,7 +174,7 @@ describe('Bulk category', () => {
 		const before = await snapshot();
 		const dataSource = app.get(DataSource);
 		const leases = app.get(BankingConnectionLockService);
-		const savingsSync = await leases.acquire(savingsConnection.id);
+		const heldSavingsLease = await leases.acquire(savingsConnection.id);
 		const acquire = leases.acquire.bind(leases);
 		let savingsLeaseRequested!: () => void;
 		const savingsLeaseAsked = new Promise<'waits'>((resolve) => (savingsLeaseRequested = () => resolve('waits')));
@@ -192,10 +192,16 @@ describe('Bulk category', () => {
 				.patch(UPDATE_PATH)
 				.send({transactionIds: selection, category: 'EATING_OUT', scope: 'ALL'})
 				.then((response) => response);
-			await expect(Promise.race([savingsLeaseAsked, update.then(() => 'answers')])).resolves.toBe('waits');
+			const writesWithoutSavingsLease = waitFor(
+				() => lockWaits(dataSource),
+				(waiting) => waiting === 1,
+			).then(() => 'writes');
+			await expect(
+				Promise.race([savingsLeaseAsked, writesWithoutSavingsLease, update.then(() => 'answers')]),
+			).resolves.toBe('waits');
 			expect(await snapshot()).toEqual(before);
-			savingsSync.stop();
-			await savingsSync.release();
+			heldSavingsLease.stop();
+			await heldSavingsLease.release();
 			await waitFor(
 				() => lockWaits(dataSource),
 				(waiting) => waiting === 1,
@@ -209,8 +215,8 @@ describe('Bulk category', () => {
 		} finally {
 			if (followUpLock.isTransactionActive) await followUpLock.rollbackTransaction();
 			await followUpLock.release();
-			savingsSync.stop();
-			await savingsSync.release();
+			heldSavingsLease.stop();
+			await heldSavingsLease.release();
 			acquireSpy.mockRestore();
 		}
 		for (const name of ['cafeA', 'cafeB', 'bakery', 'shop'] as const) {
