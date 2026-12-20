@@ -63,14 +63,19 @@ test.describe('imports in Settings and on Accounts', () => {
     bankData,
   }) => {
     await bankData({accounts: [{iban: EXAMPLE_IBAN, alias: 'Example Current'}]});
+    await bankData({
+      statementFiles: true,
+      accounts: Array.from({length: 18}, (_, index) => {
+        const day = `2026-09-${String(index + 2).padStart(2, '0')}`;
+        return {
+          name: `Example Older ${index + 1}`,
+          importedAt: `${day}T08:00:00.000Z`,
+          transactions: [{amount: '-12.50', bookingDate: day, description: `Example Shop ${day}`}],
+        };
+      }),
+    });
     const first = statement('first.xml', {entries: [shopping('2026-09-01')]});
     await importStatements(page.request, [first]);
-    for (let day = 2; day <= 19; day++)
-      await importStatements(page.request, [
-        statement(`older-${day}.xml`, {
-          entries: [shopping(`2026-09-${String(day).padStart(2, '0')}`)],
-        }),
-      ]);
     await importStatements(page.request, [first]);
     await importStatements(page.request, [
       statement('current.xml', {entries: [shopping('2026-10-01'), shopping('2026-10-02')]}),
