@@ -1142,6 +1142,8 @@ describe('BankConnectionController', () => {
 				importId: (dropped.body as {id: string}).id,
 			});
 			expect(await exchangeLabels()).toEqual(await paired());
+			const dollarBalanceDay = new Date('2026-09-01T00:00:00.000Z');
+			await bankAccountRepository.update(dollarAccount.id, {balanceUpdatedAt: dollarBalanceDay});
 
 			let releaseSync = () => {};
 			const syncReleased = new Promise<void>((resolve) => (releaseSync = resolve));
@@ -1161,6 +1163,9 @@ describe('BankConnectionController', () => {
 				expect(await exchangeLabels()).toEqual([unpaired, unpaired]);
 				const {balanceUpdatedAt} = await bankAccountRepository.findOneByOrFail({id: synced.id});
 				expect(dateInTimeZone(balanceUpdatedAt!, timeZone)).toBe(keptBalanceDay);
+				expect(await bankAccountRepository.findOneByOrFail({id: dollarAccount.id})).toMatchObject({
+					balanceUpdatedAt: dollarBalanceDay,
+				});
 			} finally {
 				releaseSync();
 			}

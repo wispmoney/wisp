@@ -138,7 +138,9 @@ describe('BankAuthorizationService authorization state lifecycle', () => {
 		const dataSource = {
 			transaction: jest.fn(async (callback: (manager: unknown) => Promise<void>) =>
 				callback({
-					query: jest.fn().mockResolvedValue([{bankSyncEnabled: true}]),
+					queryRunner: {
+						query: jest.fn().mockResolvedValue({records: [{bankSyncEnabled: true}], affected: 0}),
+					},
 					getRepository: jest.fn((entity: unknown) =>
 						entity === BankConnection ? transactionConnectionRepository : {},
 					),
@@ -274,7 +276,9 @@ describe('BankAuthorizationService authorization state lifecycle', () => {
 		const dataSource = {
 			transaction: jest.fn(async (callback: (manager: unknown) => Promise<void>) => {
 				const result = await callback({
-					query: jest.fn().mockResolvedValue([{bankSyncEnabled: true}]),
+					queryRunner: {
+						query: jest.fn().mockResolvedValue({records: [{bankSyncEnabled: true}], affected: 0}),
+					},
 					getRepository: jest.fn((entity: unknown) =>
 						entity === BankConnection
 							? transactionConnectionRepository

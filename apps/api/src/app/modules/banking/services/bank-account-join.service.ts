@@ -18,10 +18,12 @@ import {BankAccountKeptApart} from '../bank-account-kept-apart.entity';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {nameBankIdentity} from '../bank-identity';
+import {BankTransaction} from '../bank-transaction.entity';
 import {safeErrorName} from '../banking.utils';
 import {BankAccountJoinUndoService} from '../join-undo/bank-account-join-undo.service';
 import {normalizeIban} from '../own-transfer/iban';
 import {AccountHistoryWriterService} from './account-history-writer.service';
+import {createOwnerScopedQuery} from './bank-transaction-filters';
 import {BANK_CONNECTION_PROVIDERS, DESTRUCTIVE_CONNECTION_STATUSES} from './banking-sync.constants';
 import {DerivedDataRefreshService} from './derived-data-refresh.service';
 
@@ -41,18 +43,16 @@ export class BankAccountJoinService {
 	async findCandidates(ownerId: Account['id']): Promise<BankAccountJoinCandidate[]> {
 		const pairs = await findJoinablePairs(this.dataSource.manager, ownerId);
 		if (pairs.length === 0) return [];
-		const rows: Array<{bankAccountId: string; count: number; from: string | null; through: string | null}> =
-			await this.dataSource.query(
-				`SELECT row."bankAccountId", COUNT(*)::int AS "count",
-					to_char(MIN(row."bookingDate"), 'YYYY-MM-DD') AS "from",
-					to_char(MAX(row."bookingDate"), 'YYYY-MM-DD') AS "through"
-				FROM "bank_transactions" row
-				JOIN "bank_accounts" bank_account ON bank_account."id" = row."bankAccountId"
-				JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-				WHERE row."bankAccountId" = ANY($1::uuid[]) AND connection."accountId" = $2
-				GROUP BY row."bankAccountId"`,
-				[[...new Set(pairs.map(({importedAccountId}) => importedAccountId))], ownerId],
-			);
+		const rows = await createOwnerScopedQuery(this.dataSource.getRepository(BankTransaction), ownerId)
+			.select('transaction.bankAccountId', 'bankAccountId')
+			.addSelect('COUNT(*)::int', 'count')
+			.addSelect(`to_char(MIN(transaction.bookingDate), 'YYYY-MM-DD')`, 'from')
+			.addSelect(`to_char(MAX(transaction.bookingDate), 'YYYY-MM-DD')`, 'through')
+			.andWhere('transaction.bankAccountId IN (:...importedAccountIds)', {
+				importedAccountIds: [...new Set(pairs.map(({importedAccountId}) => importedAccountId))],
+			})
+			.groupBy('transaction.bankAccountId')
+			.getRawMany<{bankAccountId: string; count: number; from: string | null; through: string | null}>();
 		const byAccount = new Map(rows.map((row) => [row.bankAccountId, row]));
 		return pairs.map((pair) => {
 			const stats = byAccount.get(pair.importedAccountId);
