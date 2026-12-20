@@ -1853,6 +1853,8 @@ describe('BankConnectionController', () => {
 			expect(await bankConnectionRepository.findOneByOrFail({id: untouched.id})).toEqual(untouched);
 		}
 		expect(await untouchedBankAccounts()).toEqual(bankAccountsBefore);
+		await waitForSyncJobToClear(newestConnection.id);
+		await bankConnectionRepository.delete({accountId: owner.id});
 	});
 
 	it('joins a first connection finished meanwhile in another tab, waiting for that connection’s sync to let go', async () => {
@@ -1900,11 +1902,7 @@ describe('BankConnectionController', () => {
 		expect(app.get(BankingEncryptionService).decrypt(connections[0].providerSessionId!)).toBe(
 			'provider-session-first-tab',
 		);
-		const queue = app.get<Queue>(getQueueToken(BANK_CONNECTION_SYNC_QUEUE));
-		await waitFor(
-			() => queue.getJob(`bank-connection-sync-${connection.id}`),
-			(job) => !job,
-		);
+		await waitForSyncJobToClear(connection.id);
 		await bankConnectionRepository.delete({accountId: owner.id});
 	});
 
@@ -3859,6 +3857,10 @@ describe('BankConnectionController', () => {
 				if (accountId === 'partial-transactions-failed-account') throw providerError(60);
 				return fetchedTransactions([]);
 			});
+			const earlierCursor = addDays(balancesFailedRun!.requestedTo!, -3);
+			await bankAccountRepository.update(transactionsFailedBankAccount.id, {
+				transactionsFetchedThrough: earlierCursor,
+			});
 			const bothKindsFailedRun = await synchronizeDue(connection.id);
 			expect(bothKindsFailedRun).toMatchObject({status: 'PARTIAL'});
 			expect((await bankSyncRunRepository.findOneByOrFail({id: bothKindsFailedRun!.id})).failures).toEqual(
@@ -3913,7 +3915,7 @@ describe('BankConnectionController', () => {
 				transactions: [
 					[
 						'partial-transactions-failed-account',
-						{strategy: 'default', dateFrom: addDays(balancesFailedRun!.requestedTo!, -7)},
+						{strategy: 'default', dateFrom: addDays(earlierCursor, -7)},
 					],
 				],
 			});
@@ -3923,9 +3925,9 @@ describe('BankConnectionController', () => {
 			expect(afterRetry.nextSyncAt!.getTime() - new Date(bothKindsRetry!.finishedAt!).getTime()).toBe(
 				6 * 60 * 60 * 1000,
 			);
-			const {transactionsFetchedThrough, syncCoveredFrom, syncCoveredThrough} = accountBeforeRetry;
+			const {syncCoveredFrom, syncCoveredThrough} = accountBeforeRetry;
 			expect(await findBankAccount('partial-transactions-failed-account')).toMatchObject({
-				transactionsFetchedThrough,
+				transactionsFetchedThrough: earlierCursor,
 				syncCoveredFrom,
 				syncCoveredThrough,
 			});
@@ -4251,6 +4253,14 @@ describe('BankConnectionController', () => {
 			syncStatus: 'QUEUED',
 		});
 		return app.get(BankingSyncService).synchronizeAutomatically(connectionId);
+	}
+
+	async function waitForSyncJobToClear(connectionId: string) {
+		const queue = app.get<Queue>(getQueueToken(BANK_CONNECTION_SYNC_QUEUE));
+		await waitFor(
+			() => queue.getJob(`bank-connection-sync-${connectionId}`),
+			(job) => !job,
+		);
 	}
 
 	function scheduledRun(): Job {
