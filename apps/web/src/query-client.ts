@@ -15,7 +15,7 @@ import {
   HttpError,
   SessionChangedError,
   SessionExpiredError,
-  announceSignOut,
+  announceAccountChange,
   changeSession,
   isAuthError,
   isSignedOut,
@@ -38,6 +38,7 @@ function changeAccount(account: Account | null) {
 
 export function signIn(account: Account) {
   changeAccount(account);
+  announceAccountChange(account.id);
 }
 
 export function signOutHere() {
@@ -47,7 +48,7 @@ export function signOutHere() {
 
 export function signOut() {
   signOutHere();
-  announceSignOut();
+  announceAccountChange(null);
 }
 
 // TanStack Router: a thrown redirect takes effect only from a route's beforeLoad or loader.
@@ -76,9 +77,10 @@ const handleQueryError = (error: Error, query: Query<unknown, unknown, unknown, 
     isAccountQuery(query) &&
     query.state.data
   ) {
-    if (!loadedThisPage(query.state.dataUpdatedAt) && !wasSavedSessionShown())
+    if (!loadedThisPage(query.state.dataUpdatedAt) && !wasSavedSessionShown()) {
       dropSavedData(queryClient);
-    else signOut();
+      announceAccountChange(null);
+    } else signOut();
     return;
   }
   handleAuthError(error);

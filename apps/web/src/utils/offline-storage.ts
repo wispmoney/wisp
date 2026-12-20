@@ -11,7 +11,7 @@ import {toast} from 'sonner';
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {hasLeftPage, onSignOutElsewhere} from '@/utils/api';
+import {hasLeftPage, onAccountChangeElsewhere} from '@/utils/api';
 import {clearKnownSizes} from '@/utils/known-sizes';
 import {OFFLINE_LIMIT_MS, withinOfflineLimit} from '@/utils/saved-data';
 import {writeStorage} from '@/utils/storage';
@@ -19,15 +19,18 @@ import {writeStorage} from '@/utils/storage';
 const CACHE_KEY = 'wisp-offline-cache';
 // apps/web/docs/pwa.md, "Offline shell": query data is saved for offline use.
 const RECENT_DATA_BUDGET = 2 * 1024 * 1024;
-const savedQueryRoots = new Map<unknown, 'kept' | 'recent'>([
-  [CURRENT_ACCOUNT_KEY[0], 'kept'],
+const savedBankDataRoots = new Map<unknown, 'kept' | 'recent'>([
   [bankQueryKeys.connections[0], 'kept'],
   [bankQueryKeys.reportingCurrency[0], 'kept'],
-  [bankQueryKeys.connectedBankLogos[0], 'kept'],
-  ['bank-logo', 'recent'],
   [bankQueryKeys.transactionsRoot[0], 'recent'],
   [bankQueryKeys.transactionRoot[0], 'recent'],
   [dashboardQueryKeys.root[0], 'recent'],
+]);
+const savedQueryRoots = new Map<unknown, 'kept' | 'recent'>([
+  [CURRENT_ACCOUNT_KEY[0], 'kept'],
+  [bankQueryKeys.connectedBankLogos[0], 'kept'],
+  ['bank-logo', 'recent'],
+  ...savedBankDataRoots,
 ]);
 const SAVE_FAILED_TOAST = 'offline-save-failed';
 let saveFailed = false;
@@ -50,6 +53,9 @@ function savedSize(query: SavedQuery) {
 
 export const isAccountQuery = ({queryKey}: {queryKey: QueryKey}) =>
   queryKey[0] === CURRENT_ACCOUNT_KEY[0];
+
+export const isSavedBankData = ({queryKey}: {queryKey: QueryKey}) =>
+  savedBankDataRoots.has(queryKey[0]);
 
 function clearOfflineCache() {
   if (hasLeftPage()) return;
@@ -124,9 +130,11 @@ export function createOfflinePersistence(
     };
   };
 
-  onSignOutElsewhere(() => {
-    if (queryClient.getQueryData(CURRENT_ACCOUNT_KEY)) signOut();
-    else if (queryClient.isFetching({queryKey: CURRENT_ACCOUNT_KEY}))
+  onAccountChangeElsewhere((signedInAccountId) => {
+    const account = queryClient.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
+    if (account) {
+      if (account.id !== signedInAccountId) signOut();
+    } else if (queryClient.isFetching({queryKey: CURRENT_ACCOUNT_KEY}))
       void queryClient
         .cancelQueries({queryKey: CURRENT_ACCOUNT_KEY})
         .then(() => queryClient.refetchQueries({queryKey: CURRENT_ACCOUNT_KEY}));

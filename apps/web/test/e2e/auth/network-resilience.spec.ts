@@ -474,12 +474,14 @@ test('asks for a secure connection where the browser has no Web Locks', async ({
   expect(errors).toEqual([]);
 });
 
-test('a signed-out tab does not sign out a tab that logs in', async ({
+test('a failed login in another tab leaves a signed-in tab as it is, and another person logging in there signs it out', async ({
   page,
   context,
+  request,
   freshAccount,
   homePage,
 }) => {
+  const next = await createVerifiedAccount(request);
   await context.clock.install();
   await context.clearCookies();
   const other = await context.newPage();
@@ -497,6 +499,16 @@ test('a signed-out tab does not sign out a tab that logs in', async ({
   await flushPersistence(other);
   expect(await readCache(page)).not.toBe(null);
   await expect(homePage.accountName).toHaveText(freshAccount.name);
+
+  await otherLogin.emailInput.fill(next.email);
+  await otherLogin.passwordInput.fill(next.password);
+  await otherLogin.submitButton.click();
+  const otherHome = new HomePage(other);
+  await otherHome.openProfile();
+  await expect(otherHome.accountEmail).toHaveText(next.email);
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(homePage.sidebar).toBeHidden();
+  await expect(page.getByText(freshAccount.name)).not.toBeVisible();
 });
 
 test('a logout that could not reach Wisp is completed once it is reachable again', async ({
@@ -998,7 +1010,7 @@ for (const outage of ['browser offline', 'Wisp unreachable'] as const) {
   });
 }
 
-test('a session revoked on the server clears saved data and is not reopened offline', async ({
+test('a session revoked on the server clears saved data, signs out other tabs and is not reopened offline', async ({
   page,
   context,
   freshAccount: _account,
@@ -1007,11 +1019,20 @@ test('a session revoked on the server clears saved data and is not reopened offl
   await page.goto('/');
   await expect(homePage.sidebar).toBeVisible();
   await expect.poll(() => readCache(page)).not.toBe(null);
+  const other = await context.newPage();
+  await mockBankConnections(other, [HOME_CONNECTION]);
+  await other.goto('/accounts');
+  const otherTotal = other.getByTestId('accounts-total');
+  await expect(otherTotal).toContainText('24,300.00');
   const revoked = await logOutOnServer(page);
   expect(revoked.status()).toBe(200);
   await page.reload();
   await expect(page).toHaveURL(/\/login$/);
   await expect.poll(() => readCache(page)).toBe(null);
+  await expect(other).toHaveURL(/\/login$/);
+  await expect(otherTotal).toBeHidden();
+  await expect(new HomePage(other).sidebar).toBeHidden();
+  await other.close();
   await waitForOfflineShell(page);
   await context.setOffline(true);
   await page.reload();
