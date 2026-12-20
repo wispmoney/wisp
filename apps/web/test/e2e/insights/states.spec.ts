@@ -1,19 +1,27 @@
-import {createAccount} from '../../data/account.data';
-import {HOME_CONNECTION, homeHistory, mockSyntheticHome} from '../../data/home-history.data';
-import {API_URL, expect, test} from '../../fixtures';
-import {SETTLED_REPORTING_CURRENCY, fulfillJson, mockJson} from '../../utils/api-mocks';
+import type {Account, ReportingCurrency, TestBankDataRequest} from '@wisp/contracts';
+
+import {HOME_NOW, homeBankData, paid} from '../../data/home-bank-data.data';
+import {addDataSheet, expect, test} from '../../fixtures';
+import {
+  fulfillJson,
+  holdRequests,
+  stackSetting,
+  transformBankConnections,
+} from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 
-test.use({
-  storageState: {cookies: [], origins: []},
-  serviceWorkers: 'block',
-  timezoneId: 'Europe/Amsterdam',
-});
+test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
-test('Insights asks for a statement file before there is any data, at 320px', async ({page}) => {
+test('Insights asks for a statement file before there is any data, at 320px', async ({
+  page,
+  freshAccount: _account,
+}) => {
   await page.setViewportSize({width: 320, height: 700});
-  await mockJson(page, '**/accounts/me', createAccount({bankSyncEnabled: false}));
-  await mockJson(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
+  await stackSetting(page, '**/accounts/me', async (route) => {
+    const response = await route.fetch();
+    const account = (await response.json()) as Account;
+    await fulfillJson<Account>(route, {...account, bankSyncEnabled: false}, response);
+  });
   await page.goto('/insights');
 
   await expect(
@@ -26,65 +34,78 @@ test('Insights asks for a statement file before there is any data, at 320px', as
   await expectNoHorizontalOverflow(page);
   await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
   await expect(
-    page.getByTestId('add-data-sheet').getByRole('heading', {name: 'Which bank is the file from?'}),
+    addDataSheet(page).root.getByRole('heading', {name: 'Which bank is the file from?'}),
   ).toBeVisible();
 });
 
 test('a bank’s first fetch shows a message over still rows until its transactions arrive', async ({
   page,
+  bankData,
 }) => {
+  await bankData({bankName: 'Example Bank', accounts: [{}]});
   let fetched = false;
-  const {flow, trend} = homeHistory();
-  await mockSyntheticHome(page, {
-    connections: () => [
-      fetched ? HOME_CONNECTION : {...HOME_CONNECTION, lastSyncedAt: null, syncStatus: 'RUNNING'},
-    ],
-  });
-  for (const [path, answer] of [
-    ['balance-trend', trend],
-    ['cash-flow', flow],
-  ] as const)
-    await page.route(`**/bank-transactions/${path}?**`, (route) =>
-      fetched ? route.fallback() : fulfillJson(route, {...answer, baseCurrency: null, periods: []}),
-    );
+  await transformBankConnections(page, (connections) =>
+    fetched
+      ? connections
+      : connections.map((connection) => ({
+          ...connection,
+          lastSyncedAt: null,
+          lastSuccessfulSyncAt: null,
+          syncStatus: 'RUNNING',
+        })),
+  );
+  await page.clock.setFixedTime(HOME_NOW);
   await page.goto('/insights');
   await expect(page.getByRole('region', {name: 'Your data is on its way'})).toContainText(
     'Example Bank is sending your transactions.',
   );
   await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
-  await expect(page.getByTestId('spending-figure')).toHaveCount(0);
+  await expect(page.getByRole('region', {name: 'Spent in November 2026'})).toHaveCount(0);
 
+  await bankData(homeBankData());
   fetched = true;
   await page.reload();
-  await expect(page.getByTestId('spending-figure')).toContainText('€1,200');
+  await expect(page.getByRole('region', {name: 'Spent in November 2026'})).toContainText('€1,200');
 });
 
-for (const {state, settings, says} of [
+for (const {state, data, answer, says} of [
   {
     state: 'a main currency has to be chosen',
-    settings: {currency: null, setupRequired: true, connectedCurrencies: ['EUR', 'USD']},
+    data: {
+      accounts: [
+        {
+          transactions: [
+            paid('2026-11-02', '-1200.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
+          ],
+        },
+        {currency: 'USD', transactions: [paid('2026-11-03', '-20.00', 'Example Shop', 'SHOPPING')]},
+      ],
+    },
+    answer: (settings: ReportingCurrency) => settings,
     says: 'Which currency should Wisp use for totals?',
   },
   {
     state: 'amounts are being converted',
-    settings: {currency: 'EUR', recalculating: true},
+    data: homeBankData(),
+    answer: (settings: ReportingCurrency) => ({...settings, recalculating: true}),
     says: 'Recalculating totals in EUR',
   },
-])
-  test(`while ${state}, Insights says so and shows no figure`, async ({page}) => {
-    await mockSyntheticHome(page);
-    await page.route('**/bank-transactions/period-spending?**', (route) =>
-      fulfillJson(route, {
-        ...homeHistory().periodSpendingOf('month', '2026-11-01', '2026-11-05'),
-        baseCurrency: null,
-      }),
-    );
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route('**/reporting-currency', async (route) => {
-      await held;
-      return fulfillJson(route, {...SETTLED_REPORTING_CURRENCY, ...settings});
+] satisfies {
+  state: string;
+  data: TestBankDataRequest;
+  answer: (settings: ReportingCurrency) => ReportingCurrency;
+  says: string;
+}[])
+  test(`while ${state}, Insights says so and shows no figure`, async ({page, bankData}) => {
+    await bankData(data);
+    const release = await holdRequests(page, '**/reporting-currency', {
+      then: async (route) => {
+        const response = await route.fetch();
+        const settings = (await response.json()) as ReportingCurrency;
+        await fulfillJson<ReportingCurrency>(route, answer(settings), response);
+      },
     });
+    await page.clock.setFixedTime(HOME_NOW);
     try {
       const answered = page.waitForResponse('**/bank-transactions/period-spending?**');
       await page.goto('/insights');

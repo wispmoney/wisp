@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test';
+import {expect, test} from 'vitest';
 
 import {chartMonth} from '../../src/features/banking/utils/recurring-format';
 

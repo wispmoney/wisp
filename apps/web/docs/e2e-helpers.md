@@ -1,10 +1,24 @@
 # E2E test helpers
 
-The shared helpers of the Playwright suite under `test/`, and the rules for reusing them. Running specs, mocks and traps are in `docs/browser-and-e2e-testing.md`.
+How a Playwright spec under `test/e2e` is written, and the shared helpers it uses. Running specs, mocks and traps are in `docs/browser-and-e2e-testing.md`.
+
+## Writing a spec
+
+`test/e2e/banking/income-filter.spec.ts` shows the pattern.
+
+- Import `test`, `expect` and the part helpers from `test/fixtures.ts`.
+- Each test creates its own data through the real API. `freshAccount` signs up a new account, names it unless `test.use({named: false})`, and signs the page in; `unverifiedAccount` does the same for an account whose email is not confirmed yet; `bankData` adds a bank connection with its accounts and transactions. For an address without a signed-in page, call `createVerifiedAccount` or `createUnverifiedAccount`.
+- A part helper (`test/parts/`) takes a page or locator and returns locators and actions for one significant part of a screen such as `transactionRow`. It never asserts. A helper only one spec uses stays in that spec.
+- Find elements by role, label or text. A test id is allowed only for a reason `TEST_ID_REASONS` in `eslint.config.js` lists, such as a chart mark or a hidden file input.
+- Mock only what a test can't make on its own account, through the helper in `test/utils/api-mocks.ts` named for that state: `errorReply`, `rateLimited`, `holdRequests`, `slowReplies`, `loseConnection`, `failChunkLoad`, `bankProvider`, `bankSync`, `removedByLaterSync`, `aiReply`, `worstCaseReply`, `stackSetting`, `outsideService`. A body goes through `mockApi<Type>(page, url, body)` or, in a handler, `fulfillJson<Type>(route, body)`, typed from `@wisp/contracts` (errors: `ErrorResponse`, `CodedErrorResponse`, or `fulfillError(route, status)`); `fulfillJson<Type>(route, body, response)` keeps a fetched reply's headers. To watch requests unchanged, use `page.on('request')` or `recordQueries` (`test/utils/requests.ts`).
+- Find toasts with `toasts(page)` (`test/utils/toasts.ts`).
+- Keep a spec under 800 lines; split a longer one along its flows.
+
+ESLint checks these rules, with Playwright's recommended set. Its `mock-helper` rule refuses a route in a spec; its `seeded-account` rule and the seed-import ban refuse an account the API seeds, which belongs to the API tests and Lighthouse.
 
 ## Helpers
 
-Look in `test/fixtures.ts`, `test/data/` (typed HTTP response fixtures, one module per contract) and `test/utils/` before writing a local helper. Fully mocked specs already get the defaults `test/fixtures.ts` registers; mock only what the scenario changes.
+Look in `test/fixtures.ts`, `test/parts/`, `test/data/` (typed HTTP response fixtures, one module per contract) and `test/utils/` before writing a local helper. Fully mocked specs already get the defaults `test/fixtures.ts` registers; mock only what the scenario changes.
 
 - Home and Insights show placeholders of the loaded size while sections load, so measure only after `expectLoaded` (`test/utils/layout.ts`) or a loaded value.
 - Compare before-and-after positions with `layoutShifts` (`test/utils/layout.ts`): WebKit and drawer transforms shift boxes by fractions of a pixel.
@@ -12,7 +26,7 @@ Look in `test/fixtures.ts`, `test/data/` (typed HTTP response fixtures, one modu
 
 ## Reusing fixtures
 
-- Tests that change account data or depend on an account having no bank data use `freshAccount`, so they do not depend on test order and stay safe to retry. Do not change seeded data another test reads. A flow that needs stored bank data the API cannot create signs in as an owner seeded for it alone and puts back what it changes, also at the start of a retry (`test/e2e/recurring/recurring-month.spec.ts`).
+- Tests that change account data or depend on an account having no bank data use `freshAccount`, so they do not depend on test order and stay safe to retry. A flow that needs stored bank data creates it for its `freshAccount` with `bankData`, which calls the API's test-mode data route (`test/e2e/banking/own-transfers.spec.ts`).
 - Password changes and session revocation must not invalidate an identity another test or browser project reuses. Request `freshAccount` in the setup hook before navigating.
 - Keep meaningful dates, amounts, category states, conversion evidence and linked identities explicit in the spec, not in fixture defaults.
 - Do not cast incomplete responses to a contract type or share a mutable fixture between tests. Do not build HTTP mocks from API entity factories or database seeds: they represent different boundaries.

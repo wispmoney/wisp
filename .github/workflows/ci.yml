@@ -491,6 +491,9 @@ jobs:
             - name: Run format check
               run: npm run format:check
 
+            - name: Run unit tests
+              run: npm run test:unit
+
     web-build:
         name: Web build
         runs-on: ubuntu-latest

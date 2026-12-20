@@ -1,17 +1,19 @@
 import type {
+  CodedErrorResponse,
   NotCountedRequest,
+  NotCountedResult,
   OperatorChange,
   OperatorChanges,
   OperatorControlSettings,
   OperatorControlSettingsUpdate,
+  OperatorErrorCode,
   OperatorStats,
   SupportBanner,
 } from '@wisp/contracts';
 
-import {createAccount} from '../../data/account.data';
 import {createOperatorSettings, createOperatorStats} from '../../data/operator.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson, mockApi} from '../../utils/api-mocks';
+import {fulfillJson, mockApi, stackSetting} from '../../utils/api-mocks';
 import {
   atLargeText,
   brokenAmounts,
@@ -21,16 +23,19 @@ import {
 } from '../../utils/layout';
 import {signInAsOperator} from '../../utils/operator';
 
-test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
+test.use({timezoneId: 'Europe/Amsterdam'});
 
 for (const width of [1440, 1280, 390, 320]) {
   for (const theme of ['light', 'dark'] as const) {
     test.describe(`at ${width}px in ${theme}`, () => {
       test.use({viewport: {width, height: 900}});
 
-      test('shows the operator both charts and the counts by source', async ({page}) => {
+      test('shows the operator both charts and the counts by source', async ({
+        page,
+        freshAccount: _account,
+      }) => {
         await signInAsOperator(page);
-        await mockApi(page, '**/operator/stats', createOperatorStats());
+        await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
         await storeTheme(page, theme);
         await page.goto('/stats');
         await expectTheme(page, theme);
@@ -86,24 +91,39 @@ for (const width of [1440, 1280, 390, 320]) {
         await expect(page.getByRole('spinbutton', {name: 'Sign-ups a day'})).toHaveValue('100');
         await expect(page.getByText('No changes yet.')).toBeVisible();
         await expectNoHorizontalOverflow(page);
-        if (width === 1440 || width === 320)
-          await atLargeText(page, async () => {
-            expect.soft(await brokenAmounts(page), '150% text').toEqual([]);
-            await expectNoHorizontalOverflow(page);
-          });
       });
     });
   }
 }
 
-test('shows the Returning chart with a scale before any account has returned', async ({page}) => {
+for (const width of [1440, 320]) {
+  test(`at ${width}px with 150% text, the stats keep their amounts whole and fit the screen`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await signInAsOperator(page);
+    await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
+    await page.goto('/stats');
+    await expect(page.getByRole('table', {name: 'Counts by source'})).toBeVisible();
+    await atLargeText(page, async () => {
+      expect(await brokenAmounts(page), '150% text').toEqual([]);
+      await expectNoHorizontalOverflow(page);
+    });
+  });
+}
+
+test('shows the Returning chart with a scale before any account has returned', async ({
+  page,
+  freshAccount: _account,
+}) => {
   await signInAsOperator(page);
   const stats = createOperatorStats();
-  await mockApi(page, '**/operator/stats', {
+  await mockApi<OperatorStats>(page, '**/operator/stats', {
     ...stats,
     total: {...stats.total, returning: 0},
     sources: stats.sources.map((source) => ({...source, returning: 0})),
-  } satisfies OperatorStats);
+  });
   await page.goto('/stats');
 
   const returning = page.getByRole('img', {name: /^Returning per source/});
@@ -111,9 +131,12 @@ test('shows the Returning chart with a scale before any account has returned', a
   await expect(returning).toContainText('4');
 });
 
-test('tells an operator without two-factor authentication to turn it on', async ({page}) => {
+test('tells an operator without two-factor authentication to turn it on', async ({
+  page,
+  freshAccount: _account,
+}) => {
   await signInAsOperator(page);
-  await mockApi(
+  await mockApi<CodedErrorResponse<OperatorErrorCode>>(
     page,
     '**/operator/stats',
     {
@@ -137,12 +160,13 @@ test('tells an operator without two-factor authentication to turn it on', async 
 
 test('the operator sets the support banner and sees it on Help, with the change logged', async ({
   page,
+  freshAccount: _account,
 }) => {
   await signInAsOperator(page);
-  await mockApi(page, '**/operator/stats', createOperatorStats());
+  await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
   let settings: OperatorControlSettings = createOperatorSettings();
   const changes: OperatorChange[] = [];
-  await page.route('**/operator/settings', async (route) => {
+  await stackSetting(page, '**/operator/settings', async (route) => {
     if (route.request().method() === 'PATCH') {
       const update = route.request().postDataJSON() as OperatorControlSettingsUpdate;
       settings = {...settings, ...update};
@@ -153,15 +177,15 @@ test('the operator sets the support banner and sees it on Help, with the change 
         at: '2026-10-15T09:30:00.000Z',
       });
     }
-    return fulfillJson(route, settings);
+    return fulfillJson<OperatorControlSettings>(route, settings);
   });
-  await page.route('**/operator/changes', (route) =>
-    fulfillJson(route, {changes} satisfies OperatorChanges),
+  await stackSetting(page, '**/operator/changes', (route) =>
+    fulfillJson<OperatorChanges>(route, {changes}),
   );
-  await page.route('**/support-banner', (route) =>
-    fulfillJson(route, {
+  await stackSetting(page, '**/support-banner', (route) =>
+    fulfillJson<SupportBanner>(route, {
       text: settings.supportBanner === '' ? null : settings.supportBanner,
-    } satisfies SupportBanner),
+    }),
   );
   const banner = 'Imports are slow today. Your data is safe.';
 
@@ -177,14 +201,17 @@ test('the operator sets the support banner and sees it on Help, with the change 
   await expect(page.getByRole('main').getByRole('status')).toHaveText(banner);
 });
 
-test('the not-counted control says only whether the email matched an account', async ({page}) => {
+test('the not-counted control says only whether the email matched an account', async ({
+  page,
+  freshAccount: _account,
+}) => {
   await signInAsOperator(page);
-  await mockApi(page, '**/operator/stats', createOperatorStats());
+  await mockApi<OperatorStats>(page, '**/operator/stats', createOperatorStats());
   const requests: NotCountedRequest[] = [];
-  await page.route('**/operator/not-counted', (route) => {
+  await stackSetting(page, '**/operator/not-counted', (route) => {
     const body = route.request().postDataJSON() as NotCountedRequest;
     requests.push(body);
-    return fulfillJson(route, {matched: body.email === 'test@example.com'});
+    return fulfillJson<NotCountedResult>(route, {matched: body.email === 'test@example.com'});
   });
 
   await page.goto('/stats');
@@ -205,7 +232,10 @@ test('the not-counted control says only whether the email matched an account', a
   ]);
 });
 
-test('Settings links the stats page for the operator only', async ({page}) => {
+test('Settings links the stats page for the operator only', async ({
+  page,
+  freshAccount: _account,
+}) => {
   await signInAsOperator(page);
   await page.goto('/settings');
   const nav = page.getByRole('navigation', {name: 'Settings sections'});
@@ -213,7 +243,7 @@ test('Settings links the stats page for the operator only', async ({page}) => {
     nav.getByRole('list', {name: 'Operator'}).getByRole('link', {name: 'Stats'}),
   ).toHaveAttribute('href', '/stats');
 
-  await mockApi(page, '**/accounts/me', createAccount());
+  await page.unroute('**/accounts/me');
   await page.reload();
   await expect(nav.getByRole('link', {name: /^Profile/})).toBeVisible();
   await expect(nav.getByRole('link', {name: 'Stats'})).toHaveCount(0);

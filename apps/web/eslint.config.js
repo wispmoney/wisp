@@ -1,13 +1,15 @@
 import {FlatCompat} from '@eslint/eslintrc';
 import js from '@eslint/js';
+import playwrightRecommended from 'eslint-plugin-playwright';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import * as espree from 'espree';
+import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import copy from './eslint-rules/copy.js';
 import design from './eslint-rules/design.js';
-import playwright from './eslint-rules/playwright.js';
+import playwright, {SEED_IMPORTS, SPEC_LINES} from './eslint-rules/playwright.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const compat = new FlatCompat({
@@ -79,11 +81,47 @@ const REAL_SCROLL = {
 const TEST_RULES = [NO_STILL_TEST_NAME, REAL_SCROLL];
 const THEME_HELPERS =
   'Set the theme with storeTheme and assert it with expectTheme (test/utils/layout.ts).';
-const THEME_MECHANISM_FILES = [
-  'test/utils/layout.ts',
-  'test/pages/appearance-settings.page.ts',
-  'test/e2e/settings/theme.spec.ts',
-];
+const THEME_MECHANISM_FILES = ['test/utils/layout.ts', 'test/e2e/settings/theme.spec.ts'];
+
+const TEST_ID_REASONS = {
+  'a chart mark, which has no role or name': [
+    'balance-line',
+    'left-over-bar',
+    'money-flow-band',
+    'pace-run',
+    'recurring-bar-segment',
+    'usual-line',
+  ],
+  'a hidden file input, which has no role': ['bank-import-file-input'],
+  'a decorative part a layout check measures': [
+    'bank-import-account-tile',
+    'bank-logo',
+    'bank-step-skeleton',
+    'bank-wordmark',
+    'category-icon',
+    'account-bank-logo',
+    'accounts-header-total',
+    'merchant-logo-tile',
+    'wisp-symbol',
+    'wisp-wordmark',
+  ],
+  'a layout box a layout check measures, which has no role': [
+    'app-phone-header',
+    'page-content',
+    'page-title-row',
+  ],
+  'a scroll container a layout check scrolls, which has no role': [
+    'category-impact-body',
+    'category-impact-step',
+    'join-pairs-scroll',
+  ],
+};
+const SEEDED_EMAILS = [
+  ...readFileSync(
+    path.join(__dirname, '../api/scripts/seed-data/seed.constants.ts'),
+    'utf8',
+  ).matchAll(/_EMAIL = '([^']+)'/g),
+].map(([, email]) => email);
 
 export default [
   ...compat.config({
@@ -222,6 +260,34 @@ export default [
     },
   },
   {
+    ...playwrightRecommended.configs['flat/recommended'],
+    files: ['test/**/*.ts'],
+    ignores: ['test/unit/**'],
+  },
+  {
+    files: ['test/**/*.ts'],
+    ignores: ['test/unit/**'],
+    plugins: {'wisp-playwright': playwright},
+    rules: {
+      'playwright/expect-expect': ['warn', {assertFunctionPatterns: ['^expect[A-Z]']}],
+      'playwright/no-skipped-test': ['warn', {allowConditional: true}],
+      'wisp-playwright/test-id': ['error', {reasons: TEST_ID_REASONS}],
+      'wisp-playwright/toast-helper': 'error',
+      'wisp-playwright/typed-mock': 'error',
+      'wisp-playwright/mock-helper': 'error',
+      'wisp-playwright/seeded-account': ['error', {emails: SEEDED_EMAILS}],
+      '@typescript-eslint/no-restricted-imports': ['error', SEED_IMPORTS],
+    },
+  },
+  {
+    files: ['test/utils/toasts.ts'],
+    rules: {'wisp-playwright/toast-helper': 'off'},
+  },
+  {
+    files: ['test/**/*.spec.ts'],
+    rules: {'max-lines': ['error', SPEC_LINES]},
+  },
+  {
     files: THEME_MECHANISM_FILES,
     rules: {'no-restricted-syntax': ['error', ...TEST_RULES]},
   },
@@ -240,6 +306,7 @@ export default [
                 'Import test and expect from test/fixtures.ts, which sets up the app fixtures.',
             },
           ],
+          ...SEED_IMPORTS,
         },
       ],
     },

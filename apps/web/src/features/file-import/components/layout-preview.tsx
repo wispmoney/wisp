@@ -58,7 +58,7 @@ export function LayoutPreview({
   else if (!bankChoice) bankShown = 'Choose a bank';
 
   return (
-    <div className='grid grid-cols-1 gap-5' data-testid='bank-import-layout-preview'>
+    <div role='group' aria-label='Preview' className='grid grid-cols-1 gap-5'>
       <section aria-labelledby='bank-import-layout-columns' className='grid grid-cols-1 gap-1.5'>
         <h3 id='bank-import-layout-columns' className='text-label text-muted-foreground'>
           How Wisp reads it
@@ -67,7 +67,7 @@ export function LayoutPreview({
       </section>
 
       {dateCheck && (
-        <Alert variant='warning' data-testid='bank-import-date-check'>
+        <Alert variant='warning' role='note' aria-label='Date check'>
           <CalendarCheck aria-hidden='true' />
           <AlertDescription>
             {dateCheckCopy(dateCheck)}. Check this matches your bank&apos;s statement before you
@@ -186,7 +186,7 @@ export function PreviewRows({
           <PreviewRow key={`last-${index}`} row={row} currency={rowCurrency(row)} />
         ))}
       </ol>
-      <dl className='grid grid-cols-1 gap-1 text-body' data-testid='bank-import-layout-totals'>
+      <dl role='group' aria-label='Totals' className='grid grid-cols-1 gap-1 text-body'>
         {totals.flatMap((total) => {
           const formatter = getCurrencyFormatter(total.currency);
           const format = (value: string) => formatter.format(Number(value));
@@ -214,7 +214,7 @@ export function PreviewRows({
 function PreviewRow({row, currency}: {row: BankImportLayoutPreviewRow; currency: string}) {
   const amount = Number(row.amount);
   return (
-    <li className={ROW} data-testid='bank-import-layout-row'>
+    <li className={ROW}>
       <span aria-hidden='true' className={IMPORT_TILE}>
         <FileText strokeWidth={2} />
       </span>

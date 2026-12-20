@@ -80,7 +80,6 @@ function NeedRow({need}: {need: Need}) {
     case 'ending':
       return (
         <Row
-          kind={need.kind}
           icon={CircleAlert}
           urgent
           title={`Reconnect ${need.connection.aspspName}`}
@@ -96,7 +95,6 @@ function NeedRow({need}: {need: Need}) {
     case 'import':
       return (
         <Row
-          kind={need.kind}
           icon={FileUp}
           urgent
           title={`Import your ${need.name} statement`}
@@ -108,7 +106,6 @@ function NeedRow({need}: {need: Need}) {
     case 'uncategorized':
       return (
         <Row
-          kind={need.kind}
           icon={ListChecks}
           title={countLabel(need.count, 'uncategorized transaction')}
           detail='Choose their categories'
@@ -126,7 +123,6 @@ function NeedRow({need}: {need: Need}) {
     case 'reminder':
       return (
         <Row
-          kind={need.kind}
           icon={Bell}
           title='Set an import reminder'
           detail='Get an email when a new statement is due'
@@ -146,7 +142,6 @@ function WaitingRow({need}: {need: Extract<Need, {kind: 'waiting'}>}) {
   const dismiss = useDismissWaitingNote();
   return (
     <Row
-      kind={need.kind}
       icon={Clock}
       title={formatWaitingTransactions(need.count, need.until)}
       detail={WAITING_MEANWHILE}
@@ -190,7 +185,6 @@ function InstallRow() {
   const {dismiss} = useInstallCardDismissed();
   return (
     <Row
-      kind='install'
       icon={Smartphone}
       title='Add Wisp to your Home Screen'
       detail='Opens from its own icon, without the address bar'
@@ -201,7 +195,6 @@ function InstallRow() {
 }
 
 function Row({
-  kind,
   icon: Icon,
   urgent = false,
   title,
@@ -209,9 +202,9 @@ function Row({
   action,
   filled = false,
   onClose,
-}: RowView & {kind: Need['kind']}) {
+}: RowView) {
   return (
-    <li data-testid={`need-${kind}`} className='flex min-h-15 items-center gap-3 py-2'>
+    <li className='flex min-h-15 items-center gap-3 py-2'>
       <span
         aria-hidden='true'
         className={cn(
@@ -223,12 +216,8 @@ function Row({
       </span>
       <span className='flex min-w-0 flex-1 flex-wrap items-center gap-x-3'>
         <span className='min-w-0 flex-[1_1_9rem] break-words'>
-          <span data-testid='need-title' className='block text-body'>
-            {title}
-          </span>
-          <span data-testid='need-detail' className='block text-body-small text-muted-foreground'>
-            {detail}
-          </span>
+          <span className='block text-body'>{title}</span>
+          <span className='block text-body-small text-muted-foreground'>{detail}</span>
         </span>
         <span className={cn('ml-auto flex items-center', !filled && '-mr-2')}>
           {action}

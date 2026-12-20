@@ -116,10 +116,18 @@ function PaneSurface({
   testId?: string;
   className?: string;
 }) {
+  const titleId = React.useId();
   return (
-    <PopoverSurface className={cn(PANEL, paneWidth(item), className)} data-testid={testId}>
+    <PopoverSurface
+      role='group'
+      aria-labelledby={titleId}
+      className={cn(PANEL, paneWidth(item), className)}
+      data-testid={testId}
+    >
       <div className='flex shrink-0 items-start justify-between px-4 pt-3.5 pb-0.5'>
-        <h2 className='text-label text-muted-foreground'>{item.title ?? item.label}</h2>
+        <h2 id={titleId} className='text-label text-muted-foreground'>
+          {item.title ?? item.label}
+        </h2>
         <PaneReset item={item} className='-my-2 -mr-2' />
       </div>
       <div className='flex min-h-0 flex-auto flex-col'>{item.pane}</div>
@@ -268,7 +276,7 @@ export function FilterMenu({
         </p>
       );
     return (
-      <ul className={cn(CHOICE_LIST, 'grid-cols-1 p-2')} data-testid={`${testId}-matches`}>
+      <ul className={cn(CHOICE_LIST, 'grid-cols-1 p-2')} aria-label='Matching filters'>
         {named.map(row)}
         {search.matches.map((match) => (
           <li key={match.id}>
@@ -346,7 +354,12 @@ export function FilterMenu({
       }
       surfaces={
         <>
-          <PopoverSurface className={cn(PANEL, PANEL_CAP, 'w-84')} data-testid={`${testId}-list`}>
+          <PopoverSurface
+            role='group'
+            aria-label={label}
+            className={cn(PANEL, PANEL_CAP, 'w-84')}
+            data-testid={`${testId}-list`}
+          >
             {list}
           </PopoverSurface>
           {/* Floating UI: places a pop-up that grows again, a fraction of a pixel off on a scaled display. */}

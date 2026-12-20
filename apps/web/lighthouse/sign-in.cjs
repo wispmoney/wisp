@@ -1,10 +1,20 @@
 // Lighthouse CI: runs this before collecting each URL, in the browser Lighthouse then measures with. Lighthouse's
 // storage reset between runs clears the HTTP cache but keeps cookies.
 const SIGNED_OUT_PATHS = new Set(['/login', '/signup']);
+const SEED = require('node:fs').readFileSync(
+  require('node:path').join(__dirname, '../../api/scripts/seed-data/seed.constants.ts'),
+  'utf8',
+);
+const seeded = (name) => {
+  const value = (key) => SEED.match(new RegExp(`${name}_ACCOUNT_${key} = '([^']+)'`))?.[1];
+  const account = {email: value('EMAIL'), password: value('PASSWORD')};
+  if (!account.email || !account.password) throw new Error(`No ${name} account in the API seed`);
+  return account;
+};
+const HOME = seeded('HOME');
+const RECURRING = seeded('RECURRING');
 // docs/ci-and-images.md, "What each job covers": the seeded data is dated October 2026, so each page's URL and
 // text show data whatever today's date is.
-const HOME = {email: 'home@test.com', password: 'home-owner'};
-const RECURRING = {email: 'recurring@test.com', password: 'recurring'};
 const SIGNED_IN_PAGES = {
   '/': {account: HOME, text: 'Example Bookshop'},
   '/transactions': {account: HOME, text: 'Example Bookshop'},

@@ -77,7 +77,6 @@ export function SummaryStrip({
     <div
       key={shown.key}
       className='flex min-w-0 flex-1 animate-in flex-wrap items-baseline gap-x-6 gap-y-1 duration-200 fade-in motion-reduce:animate-none'
-      data-testid='bank-transactions-summary-strip'
       aria-live='polite'
     >
       <dl className='flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-body-small'>

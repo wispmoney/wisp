@@ -496,7 +496,7 @@ function TransactionsPage() {
           aria-busy={pages.isPlaceholderData || undefined}
         >
           {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
-            <Alert data-testid='waiting-note' className='mt-2'>
+            <Alert role='note' data-testid='waiting-note' className='mt-2'>
               <Clock aria-hidden='true' />
               <AlertTitle>
                 {formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.
@@ -562,6 +562,8 @@ function TransactionsPage() {
           showTotals && (
             <div
               ref={footerClearance}
+              role='group'
+              aria-label='Totals'
               className={cn(
                 LIST_FOOTER,
                 '@container flex min-h-11 items-center border-t bg-background px-(--page-inset) py-2.5',

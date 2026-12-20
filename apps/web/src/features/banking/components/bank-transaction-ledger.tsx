@@ -373,7 +373,7 @@ function LedgerRow({
       activity={Boolean(activity)}
       uncategorized={uncategorized}
       className='size-4'
-      data-testid='ledger-row-category-mark'
+      data-testid='category-icon'
     />
   );
   const lineLead = [showDate ? date : null, pending ? 'Pending' : null].filter(Boolean).join(' · ');

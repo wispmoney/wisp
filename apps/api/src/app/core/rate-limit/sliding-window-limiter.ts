@@ -1,4 +1,5 @@
 import {HttpException, HttpStatus, Inject, Injectable} from '@nestjs/common';
+import type {ErrorResponse} from '@wisp/contracts';
 import Redis from 'ioredis';
 import {randomUUID} from 'node:crypto';
 
@@ -32,7 +33,11 @@ return 0
 class SlidingWindowLimitException extends HttpException {
 	constructor(retryAfterSeconds: number) {
 		super(
-			{statusCode: HttpStatus.TOO_MANY_REQUESTS, message: TOO_MANY_REQUESTS, retryAfterSeconds},
+			{
+				statusCode: HttpStatus.TOO_MANY_REQUESTS,
+				message: TOO_MANY_REQUESTS,
+				retryAfterSeconds,
+			} satisfies ErrorResponse,
 			HttpStatus.TOO_MANY_REQUESTS,
 		);
 	}

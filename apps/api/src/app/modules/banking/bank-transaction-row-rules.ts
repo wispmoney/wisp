@@ -7,7 +7,7 @@ import {
 } from './bank-transaction-financial-event';
 import type {BankTransaction} from './bank-transaction.entity';
 
-const PENDING_STATUS = 'PDNG';
+export const PENDING_STATUS = 'PDNG';
 const INTERNAL_EVENT_TYPES: readonly string[] = Object.values(BANK_TRANSACTION_FINANCIAL_EVENT_TYPES);
 const INTERNAL_EVENT_TYPES_SQL = INTERNAL_EVENT_TYPES.map((type) => `'${type}'`).join(', ');
 

@@ -4,13 +4,19 @@ import {DataSource, EntityManager} from 'typeorm';
 import {Account} from '@modules/account/account.entity';
 
 import {BANKING_ACCOUNT_NOT_FOUND} from '../api/constants/banking-messages.constants';
+import {BankAccountBalance} from '../bank-account-balance.entity';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {accountBank} from '../bank-identity';
+import {BankSyncRun} from '../bank-sync-run.entity';
 import {BankTransaction} from '../bank-transaction.entity';
-import {safeErrorName} from '../banking.utils';
+import {normalizeBankCode, safeErrorName, selectPreferredBalance, toDateOnly, truncate} from '../banking.utils';
 import {clearStaleConvertedAmounts, copySameCurrencyAmounts} from '../converted-amounts';
-import type {EnableBankingTransaction, EnableBankingTransactionFetchOptions} from '../enable-banking.types';
+import type {
+	EnableBankingBalance,
+	EnableBankingTransaction,
+	EnableBankingTransactionFetchOptions,
+} from '../enable-banking.types';
 import {AccountHistoryWriteBusyError} from '../errors/account-history-write-busy.error';
 import {lockReportingCurrencyForAmountWrites} from '../reporting-currency';
 import {FinalSyncDays, extendSyncCoverage, finalSyncDays, isFinalSyncDay, recordsSyncCoverage} from '../sync-coverage';
@@ -48,6 +54,13 @@ type BankFetch = {
 	succeeded: boolean;
 	complete: boolean;
 	fetchedThrough: string;
+};
+
+export type BalancesFetch = {
+	bankAccount: Pick<BankAccount, 'id'>;
+	runId: BankSyncRun['id'];
+	balances: readonly EnableBankingBalance[];
+	observedAt: Date;
 };
 
 export type RecordedBankFetch = {
@@ -192,6 +205,35 @@ export class AccountHistoryWriterService {
 		};
 	}
 
+	async recordBalances({ownerId, manager}: AccountHistoryWrite, fetch: BalancesFetch): Promise<void> {
+		const {bankAccount, runId, balances, observedAt} = fetch;
+		const preferred = selectPreferredBalance([...balances]);
+		if (!preferred) return;
+		await lockOwnedAccount(manager, ownerId, bankAccount.id);
+		await manager.getRepository(BankAccountBalance).insert(
+			balances.map((balance) => ({
+				bankAccountId: bankAccount.id,
+				bankSyncRunId: runId,
+				name: truncate(balance.name, 255),
+				balanceType: truncate(balance.balanceType, 32) ?? 'UNKNOWN',
+				amount: balance.amount,
+				currency: normalizeBankCode(balance.currency),
+				lastChangeDateTime: toDateTime(balance.lastChangeDateTime),
+				referenceDate: toDateOnly(balance.referenceDate),
+				lastCommittedTransaction: truncate(balance.lastCommittedTransaction, 255),
+				observedAt,
+			})),
+		);
+		await manager.getRepository(BankAccount).update(
+			{id: bankAccount.id},
+			{
+				currentBalanceAmount: preferred.amount,
+				currentBalanceType: truncate(preferred.balanceType, 32),
+				balanceUpdatedAt: toDateTime(preferred.lastChangeDateTime) ?? observedAt,
+			},
+		);
+	}
+
 	async addFileRows<T>(
 		{ownerId, manager}: AccountHistoryWrite,
 		{account, connection, importId}: FileRowsTarget,
@@ -331,6 +373,12 @@ export class AccountHistoryWriterService {
 			}
 		}
 	}
+}
+
+function toDateTime(value: string | undefined): Date | null {
+	if (!value) return null;
+	const date = new Date(value);
+	return Number.isNaN(date.getTime()) ? null : date;
 }
 
 function fileRowDay(row: BankTransactionInput): string | null {

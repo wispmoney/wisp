@@ -1,22 +1,31 @@
-import type {Page, Route} from '@playwright/test';
-import {BANK_LIST, type CreateBankRequest, OTHER_BANK_EXPORT_TEXT} from '@wisp/contracts';
-
-import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {API_URL, expect, test} from '../../fixtures';
-import {mockBankConnections, mockJson} from '../../utils/api-mocks';
-import {routeMockedBankApp} from '../../utils/bank-connections';
+import type {Page} from '@playwright/test';
 import {
-  TODAY,
-  created,
-  importFound,
-  importSummary,
-  mockFileImport,
-  refused,
-  sentForm,
-  statement,
-} from '../../utils/file-import';
+  BANK_LIST,
+  type BankConnectionAspsp,
+  type CreateBankRequest,
+  OTHER_BANK_EXPORT_TEXT,
+} from '@wisp/contracts';
+
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  addDataSheet,
+  expect,
+  sidebar,
+  statementImport,
+  test,
+} from '../../fixtures';
+import {errorReply, holdRequests, mockApi} from '../../utils/api-mocks';
 import {animationsSettled, boxOf} from '../../utils/layout';
-import {countAfterToasts} from '../../utils/toasts';
+import {
+  UNKNOWN_TABLE,
+  camt053,
+  daysAgo,
+  reportMapperOn,
+  sentForm,
+  statementFile,
+} from '../../utils/statement-files';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const RABOBANK = BANK_LIST.find((bank) => bank.id === 'rabobank')!;
 const BOURSOBANK = BANK_LIST.find((bank) => bank.id === 'boursobank')!;
@@ -30,8 +39,8 @@ const LOGO =
 
 async function openPicker(page: Page) {
   await page.goto('/accounts');
-  await page.getByRole('button', {name: 'Add data'}).click();
-  const sheet = page.getByTestId('add-data-sheet');
+  await sidebar(page).addData.click();
+  const sheet = addDataSheet(page).root;
   await sheet.getByRole('button', {name: /^Import a statement file/}).click();
   await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
   await animationsSettled(sheet);
@@ -39,37 +48,25 @@ async function openPicker(page: Page) {
 }
 
 test.describe('the bank picker in Add data', () => {
-  test.use({
-    storageState: {cookies: [], origins: []},
-    serviceWorkers: 'block',
-    timezoneId: 'Europe/Amsterdam',
-    locale: 'en-NL',
-  });
-
-  test.beforeEach(async ({page, baseURL}) => {
-    await page.clock.setFixedTime(TODAY);
-    await routeMockedBankApp(page, baseURL);
-    await mockBankConnections(page, [MOCK_CONNECTION]);
-  });
+  // Playwright: page.route misses requests a service worker answers.
+  test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam', locale: 'en-NL'});
 
   test("lists the likely country's banks, then the banks of several countries, then Another bank, and imports with the picked bank's id", async ({
     page,
+    freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
-    await mockJson(page, '**/bank-connections/aspsps', [
+    await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
       {name: 'RABOBANK', country: 'NL', logoUrl: LOGO},
       {name: 'Revolut', country: 'LT', logoUrl: LOGO},
       {name: 'Knab', country: 'DE', logoUrl: LOGO},
     ]);
-    const api = await mockFileImport(page, {
-      uploads: [created(importSummary({bankId: RABOBANK.id}))],
-    });
     const sheet = await openPicker(page);
 
     const search = sheet.getByRole('searchbox', {name: 'Search banks in every country'});
     await expect(search).not.toBeFocused();
 
-    const country = sheet.getByTestId('bank-import-country');
+    const country = sheet.getByRole('button', {name: /Change$/});
     await expect(country).toContainText('Netherlands');
     const rows = sheet.getByRole('list').getByRole('button');
     await expect(rows).toHaveCount(DUTCH.length + SEVERAL_COUNTRIES.length + 1);
@@ -114,49 +111,66 @@ test.describe('the bank picker in Add data', () => {
     ).toHaveText([...RABOBANK.exportSteps.steps]);
     await expect(sheet.getByText(UNTESTED)).toHaveCount(0);
 
-    await sheet.getByTestId('bank-import-file-input').setInputFiles([statement('rabobank.csv')]);
-    await importFound(sheet);
-    await expect(sheet.getByRole('heading', {name: /^Imported/})).toBeVisible();
-    for (const request of [api.previews[0], api.uploads[0]])
-      expect(sentForm(request)).toEqual({
-        files: ['rabobank.csv'],
-        fields: {bankId: RABOBANK.id},
-      });
+    const files = statementImport(page);
+    const preview = page.waitForRequest(`${API_URL}/bank-imports/preview`);
+    const upload = page.waitForRequest(
+      (request) => request.url() === `${API_URL}/bank-imports` && request.method() === 'POST',
+    );
+    await files.fileInput.setInputFiles([
+      statementFile(
+        'rabobank.xml',
+        camt053({entries: [{amount: '-12.50', day: daysAgo(3), info: 'Example Shop'}]}),
+      ),
+    ]);
+    await expect(files.checkHeading).toBeVisible();
+    await files.confirm();
+    await expect(sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    for (const request of [await preview, await upload])
+      expect(sentForm(request)).toEqual({files: ['rabobank.xml'], fields: {bankId: RABOBANK.id}});
   });
 
   test('a file whose columns cannot be worked out leads to Tell us your bank, which sends no file', async ({
     page,
+    freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
-    const api = await mockFileImport(page, {
-      mapper: true,
-      uploads: [refused({code: 'layout_unknown', file: 1})],
-      proposals: [refused({code: 'layout_not_mappable', file: 1})],
+    await reportMapperOn(page);
+    const proposals: string[] = [];
+    page.on('request', (request) => {
+      if (request.url() === `${API_URL}/bank-imports/layout-proposals`)
+        proposals.push(sentForm(request).fields.bankId);
+    });
+    await errorReply(page, `${API_URL}/bank-imports/layout-proposals`, {
+      status: 422,
+      body: {statusCode: 422, message: 'Refused.', code: 'layout_not_mappable', file: 1},
     });
     const requests: {contentType: string | null; body: unknown}[] = [];
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route(`${API_URL}/bank-imports/bank-requests`, async (route: Route) => {
+    page.on('request', async (request) => {
+      if (request.url() !== `${API_URL}/bank-imports/bank-requests`) return;
       requests.push({
-        contentType: await route.request().headerValue('content-type'),
-        body: route.request().postDataJSON(),
+        contentType: await request.headerValue('content-type'),
+        body: request.postDataJSON(),
       });
-      if (requests.length === 1)
-        return route.fulfill({status: 500, json: {statusCode: 500, message: 'Server error'}});
-      await held;
-      await route.fulfill({status: 204});
+    });
+    const release = await holdRequests(page, `${API_URL}/bank-imports/bank-requests`);
+    await errorReply(page, `${API_URL}/bank-imports/bank-requests`, {
+      times: 1,
+      body: {statusCode: 500, message: 'Server error'},
     });
     const sheet = await openPicker(page);
 
     await sheet.getByRole('button', {name: /^Another bank/}).click();
     await expect(sheet.getByText(OTHER_BANK_EXPORT_TEXT)).toBeVisible();
-    await sheet.getByTestId('bank-import-file-input').setInputFiles([statement('export.csv')]);
+    const preview = page.waitForRequest(`${API_URL}/bank-imports/preview`);
+    await statementImport(page).fileInput.setInputFiles([
+      statementFile('export.csv', UNKNOWN_TABLE),
+    ]);
     await sheet.getByRole('button', {name: 'Work out the columns'}).click();
     await expect(sheet.getByRole('alert')).toContainText(
       "Wisp couldn't work out this file's columns",
     );
-    expect(sentForm(api.previews[0]).fields).toEqual({bankId: 'other'});
-    expect(sentForm(api.proposals[0]).fields).toEqual({bankId: 'other'});
+    expect(sentForm(await preview).fields).toEqual({bankId: 'other'});
+    expect(proposals).toEqual(['other']);
 
     await sheet.getByRole('button', {name: 'Tell us your bank'}).click();
     await expect(sheet.getByRole('heading', {name: 'Tell us your bank'})).toBeVisible();
@@ -182,7 +196,7 @@ test.describe('the bank picker in Add data', () => {
 
     await send.click();
     await expect(sheet.getByRole('alert')).toContainText("Couldn't send this");
-    expect(await countAfterToasts(page, page.locator('[data-sonner-toast]'))).toBe(0);
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(sheet.getByLabel('Bank name')).toHaveValue('Example Regional Bank');
 
     await send.click();
@@ -210,21 +224,21 @@ test.describe('the bank picker in Add data', () => {
 });
 
 test.describe('the bank picker for a browser whose region it does not list', () => {
-  test.use({
-    storageState: {cookies: [], origins: []},
-    serviceWorkers: 'block',
-    timezoneId: 'America/New_York',
-    locale: 'en-US',
-  });
+  // Playwright: page.route misses requests a service worker answers.
+  test.use({serviceWorkers: 'block', timezoneId: 'America/New_York', locale: 'en-US'});
 
-  test("opens at the country of the account's time zone", async ({page, baseURL}) => {
-    await page.clock.setFixedTime(TODAY);
-    await routeMockedBankApp(page, baseURL);
-    await mockBankConnections(page, [MOCK_CONNECTION]);
-    await mockFileImport(page);
+  test("opens at the country of the account's time zone", async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const zoned = await page.request.patch(`${API_URL}/accounts/me`, {
+      data: {timeZone: 'Europe/Amsterdam'},
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(zoned.ok()).toBe(true);
     const sheet = await openPicker(page);
 
-    await expect(sheet.getByTestId('bank-import-country')).toContainText('Netherlands');
+    await expect(sheet.getByRole('button', {name: /Change$/})).toContainText('Netherlands');
     await expect(sheet.getByRole('list').getByRole('button').first()).toContainText(DUTCH[0].name);
   });
 });

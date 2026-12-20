@@ -1,5 +1,5 @@
-import {expect, test} from '@playwright/test';
 import {BANK_IMPORT_ERROR_CODES, type BankImportError} from '@wisp/contracts';
+import {expect, test} from 'vitest';
 
 import {isApiServerError} from '../../src/features/file-import/utils/import-availability';
 import {

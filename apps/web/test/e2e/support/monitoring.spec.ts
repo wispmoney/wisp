@@ -1,20 +1,46 @@
 import type {Page, Request} from '@playwright/test';
-import type {ErrorTrackingConfig, WebVitalsReport} from '@wisp/contracts';
+import type {
+  Account,
+  ErrorTrackingConfig,
+  TestBankDataRequest,
+  TestBankDataResponse,
+  WebVitalsReport,
+} from '@wisp/contracts';
 
-import {createAccount} from '../../data/account.data';
-import {expect, test} from '../../fixtures';
-import {mockApi} from '../../utils/api-mocks';
+import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
+import {mockApi, outsideService} from '../../utils/api-mocks';
 
-test.use({storageState: {cookies: [], origins: []}, viewport: {width: 1280, height: 900}});
+test.use({viewport: {width: 1280, height: 900}});
 
-const ACCOUNT_ID = '0b6f3c1e-8d2a-4f5b-9c7e-1a2b3c4d5e6f';
-const ACCOUNT_PAGE = `/accounts?accountId=${ACCOUNT_ID}&search=Example%20Shop`;
 const TRACKER = 'https://errors.example.test';
 const MARKER = 'Example failure thrown by the monitoring spec';
 
-async function signIn(page: Page) {
-  await mockApi(page, '**/health', {status: 'ok'});
-  await mockApi(page, '**/accounts/me', createAccount({id: ACCOUNT_ID}));
+async function openShopOnAccount(
+  page: Page,
+  bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+) {
+  const {bankAccounts} = await bankData({
+    accounts: [
+      {
+        transactions: [{amount: '-12.50', bookingDate: '2026-10-05', description: 'Example Shop'}],
+      },
+    ],
+  });
+  const bankAccountId = bankAccounts[0].id;
+  await page.goto(`/accounts?accountId=${bankAccountId}&search=Example%20Shop`);
+  await expect(
+    page.getByRole('region', {name: 'Transactions'}).getByRole('link', {name: /^Example Shop /}),
+  ).toBeVisible();
+  return bankAccountId;
+}
+
+function speedReports(page: Page) {
+  const reports: WebVitalsReport[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/web-vitals')
+      reports.push(request.postDataJSON() as WebVitalsReport);
+  });
+  return reports;
 }
 
 async function hidePage(page: Page) {
@@ -26,20 +52,21 @@ async function hidePage(page: Page) {
 
 test('an error goes to the tracker named by the server, with route templates and nothing from the address, cookies or account', async ({
   page,
+  freshAccount,
+  bankData,
 }) => {
-  await signIn(page);
-  await mockApi(page, '**/error-tracking', {
+  await mockApi<ErrorTrackingConfig>(page, '**/error-tracking', {
     dsn: `https://e2e0web0key@errors.example.test/2`,
-  } satisfies ErrorTrackingConfig);
+  });
   const sent: Request[] = [];
-  await page.route(`${TRACKER}/**`, async (route) => {
+  await outsideService(page, `${TRACKER}/**`, async (route) => {
     sent.push(route.request());
-    await route.fulfill({status: 200, contentType: 'application/json', body: '{}'});
+    await route.fulfill({status: 200});
   });
   await page
     .context()
     .addCookies([
-      {name: 'example_cookie', value: 'cookie-secret-value', url: 'http://localhost:5173'},
+      {name: 'example_cookie', value: 'cookie-secret-value', url: APP_ORIGIN_HEADERS.Origin},
     ]);
 
   async function throwUntilSent(message: string) {
@@ -61,7 +88,8 @@ test('an error goes to the tracker named by the server, with route templates and
     return {envelope, event: JSON.parse(envelope.split('\n')[2]) as Record<string, unknown>};
   }
 
-  await page.goto(ACCOUNT_PAGE);
+  const account = (await (await page.request.get(`${API_URL}/accounts/me`)).json()) as Account;
+  const bankAccountId = await openShopOnAccount(page, bankData);
   const first = await throwUntilSent(`${MARKER} on the account page`);
   expect(first.event).toMatchObject({transaction: '/accounts'});
   await page
@@ -89,11 +117,13 @@ test('an error goes to the tracker named by the server, with route templates and
   const userAgent = await page.evaluate(() => navigator.userAgent);
   expect(
     [
-      ACCOUNT_ID,
+      account.id,
+      bankAccountId,
       'Example Shop',
       'Example%20Shop',
       'cookie-secret-value',
-      'user@example.com',
+      freshAccount.email,
+      freshAccount.name,
       userAgent,
     ].filter((value) => stored.includes(value)),
   ).toEqual([]);
@@ -101,20 +131,14 @@ test('an error goes to the tracker named by the server, with route templates and
 
 test("a signed-in page load's speed samples go to the API under the route it opened on", async ({
   page,
+  bankData,
 }) => {
-  await signIn(page);
-  const reports: WebVitalsReport[] = [];
-  await page.route('**/web-vitals', async (route) => {
-    reports.push(route.request().postDataJSON() as WebVitalsReport);
-    await route.fulfill({status: 204});
-  });
+  const reports = speedReports(page);
 
   const started = page.waitForRequest('**/error-tracking');
-  await page.goto(ACCOUNT_PAGE);
-  await expect(page.getByRole('navigation', {name: 'Primary'})).toBeVisible();
-  await started;
   // Browsers: input ends largest-paint tracking.
-  await page.waitForLoadState('networkidle');
+  await openShopOnAccount(page, bankData);
+  await started;
   // web-vitals: settles LCP on the first trusted key or click and each metric on its own schedule.
   const metrics = () => reports.flatMap(({samples}) => samples.map(({metric}) => metric));
   await expect
@@ -132,13 +156,8 @@ test("a signed-in page load's speed samples go to the API under the route it ope
 });
 
 test('a signed-out page load sends no speed samples', async ({page}) => {
-  let reports = 0;
-  await page.route('**/web-vitals', async (route) => {
-    reports += 1;
-    await route.fulfill({status: 204});
-  });
+  const reports = speedReports(page);
 
-  await mockApi(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
   const started = page.waitForRequest('**/error-tracking');
   await page.goto('/login');
   await expect(page.getByRole('textbox').first()).toBeVisible();
@@ -147,5 +166,5 @@ test('a signed-out page load sends no speed samples', async ({page}) => {
   await hidePage(page);
 
   await page.evaluate(() => fetch('/manifest.webmanifest'));
-  expect(reports).toBe(0);
+  expect(reports).toEqual([]);
 });

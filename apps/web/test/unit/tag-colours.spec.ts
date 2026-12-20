@@ -1,5 +1,5 @@
-import {expect, test} from '@playwright/test';
 import {BANK_TRANSACTION_CATEGORIES, TAG_COLORS, type TagColor} from '@wisp/contracts';
+import {expect, test} from 'vitest';
 
 import {BANK_TRANSACTION_CATEGORY_META} from '../../src/features/banking/utils/bank-transaction-category-meta';
 import {TAG_COLOR_META} from '../../src/features/banking/utils/tag-color-meta';

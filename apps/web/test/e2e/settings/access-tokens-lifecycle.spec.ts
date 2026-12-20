@@ -1,22 +1,17 @@
 import type {CreatedPersonalAccessToken} from '@wisp/contracts';
 
-import {API_URL, expect, test} from '../../fixtures';
-import {overSettings, settingsDialog} from '../../utils/settings';
-
-test.use({storageState: {cookies: [], origins: []}});
+import {API_URL, expect, settingsDialog, test} from '../../fixtures';
+import {recordCopies} from '../../utils/clipboard';
 
 test('a signed-in account creates a one-time token and revokes its read-only access', async ({
   page,
   freshAccount,
-  browserName,
 }) => {
-  // Playwright: only Chromium lets a test read the clipboard back; WebKit still runs the copy itself.
-  const canReadClipboard = browserName === 'chromium';
-  if (canReadClipboard)
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const copies = await recordCopies(page);
   await page.goto('/settings/integrations');
-  await expect(page.getByTestId('app-sidebar')).toBeVisible();
-  const settings = settingsDialog(page);
+  const settings = settingsDialog(page).root;
+  await expect(settings).toBeVisible();
+  const tokens = settings.getByRole('region', {name: 'Access tokens', exact: true});
   await expect(settings.getByText('No access tokens yet.')).toBeVisible();
   await settings.getByRole('button', {name: 'New token', exact: true}).click();
   const dialog = settings.getByRole('region', {name: 'New access token'});
@@ -36,20 +31,18 @@ test('a signed-in account creates a one-time token and revokes its read-only acc
   await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(secret);
   await dialog.getByRole('button', {name: 'Copy token', exact: true}).click();
   await expect(dialog.getByRole('button', {name: 'Copied', exact: true})).toBeVisible();
-  if (canReadClipboard) {
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(secret);
-  }
+  expect(await copies()).toEqual([secret]);
   const bearerHeaders = {Authorization: `Bearer ${secret}`};
   expect(
     (await page.request.get(`${API_URL}/bank-connections`, {headers: bearerHeaders})).status(),
   ).toBe(200);
   await dialog.getByRole('button', {name: 'Done', exact: true}).click();
   await expect(dialog).toBeHidden();
-  const row = page.getByTestId('access-token-row');
+  const row = tokens.getByRole('listitem');
   await expect(row).toContainText('Example API integration');
   const revoke = row.getByRole('button', {name: 'Revoke Example API integration'});
   await revoke.click();
-  const confirmation = overSettings(page);
+  const confirmation = page.getByRole('dialog', {name: 'Revoke Example API integration?'});
   await expect(confirmation).toContainText(metadata.prefix);
   await expect(confirmation).not.toContainText(secret);
   await page.keyboard.press('Escape');

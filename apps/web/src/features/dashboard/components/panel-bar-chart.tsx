@@ -97,7 +97,6 @@ export function PanelChartTitle({
         )}
         <p
           ref={readout}
-          data-testid='chart-readout'
           aria-hidden={!note || undefined}
           className='col-start-1 row-start-1 flex max-w-full min-w-0 items-center self-center text-body-small whitespace-nowrap text-muted-foreground'
         >

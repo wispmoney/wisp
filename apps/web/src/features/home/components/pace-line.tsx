@@ -36,7 +36,6 @@ export function PaceLine({pace}: {pace: ScopedSpendingPace}) {
         valueText={[day, ...Object.values(facts)].filter(Boolean).join(', ')}
         indexAt={(share) => Math.round(share * (days - 1))}
         onActive={(index) => setPicked(index === null ? null : index + 1)}
-        data-testid='pace-line'
         className='h-28'
       >
         <svg
@@ -96,7 +95,6 @@ export function PaceLine({pace}: {pace: ScopedSpendingPace}) {
           <div aria-hidden='true' className='pointer-events-none'>
             <span className='absolute inset-y-0 w-px bg-border' style={{left: line.left(at)}} />
             <div
-              data-testid='pace-reading'
               className='absolute bottom-full z-10 mb-2 whitespace-nowrap @xl:top-full @xl:bottom-auto @xl:mt-2 @xl:mb-0'
               style={{left: line.left(at), translate: `-${line.left(at)}`}}
             >

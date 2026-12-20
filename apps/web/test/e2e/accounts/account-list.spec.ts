@@ -1,0 +1,634 @@
+import type {Locator, Page} from '@playwright/test';
+import type {
+  BankConnection,
+  BankConnectionAspsp,
+  BankLogo,
+  ReportingCurrencyUpdateRequest,
+  TestBankAccountInput,
+  UpdateBankAccountRequest,
+} from '@wisp/contracts';
+import {format, subDays, subMonths} from 'date-fns';
+
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  accountsPage,
+  addDataSheet,
+  expect,
+  test,
+  transactionList,
+} from '../../fixtures';
+import {expectAccessible} from '../../utils/accessibility';
+import {
+  bankProvider,
+  fulfillError,
+  fulfillJson,
+  holdRequests,
+  loseConnection,
+  mockApi,
+  mockBankRefresh,
+  rateLimited,
+  routeBankConnectionsApi,
+} from '../../utils/api-mocks';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  pageScroller,
+  wheelPage,
+} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
+
+const BANK = 'Example Bank';
+const LOGO_URL = 'https://enablebanking.com/brands/NL/Example-Bank/';
+const ING_LOGO_URL = 'https://enablebanking.com/brands/NL/ING/';
+const MONOCHROME_LOGO_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 40"><rect x="8" y="8" width="144" height="24" fill="#000"/></svg>';
+const DAY = 24 * 60 * 60_000;
+const day = (daysAgo: number) => format(subDays(new Date(), daysAgo), 'yyyy-MM-dd');
+
+const checking: TestBankAccountInput = {
+  name: 'Example Checking',
+  cashAccountType: 'CACC',
+  maskedIdentifier: 'NL** **** **** 1234',
+  balance: '1234.56',
+};
+const savings: TestBankAccountInput = {
+  name: 'Example Savings',
+  cashAccountType: 'SVGS',
+  maskedIdentifier: 'NL** **** **** 5678',
+  balance: '100.44',
+};
+
+async function mockBankLogos(page: Page, banks: BankConnectionAspsp[]) {
+  await mockApi<BankConnectionAspsp[]>(page, `${API_URL}/bank-connections/aspsps`, banks);
+  await bankProvider(page, 'https://enablebanking.com/brands/NL/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      headers: {'Access-Control-Allow-Origin': '*'},
+      body: MONOCHROME_LOGO_SVG,
+    }),
+  );
+}
+
+async function patchAccount(page: Page, connectionId: string, accountId: string, body: object) {
+  const response = await page.request.patch(
+    `${API_URL}/bank-connections/${connectionId}/accounts/${accountId}`,
+    {data: body satisfies UpdateBankAccountRequest, headers: APP_ORIGIN_HEADERS},
+  );
+  expect(response.ok()).toBe(true);
+}
+
+test.use({serviceWorkers: 'block'});
+
+test('lists accounts by bank with the total and how current each is, and opens an account in the panel', async ({
+  page,
+  bankData,
+}) => {
+  await mockBankRefresh(page);
+  await mockBankLogos(page, [{name: BANK, country: 'NL', logoUrl: LOGO_URL}]);
+  await mockApi<BankLogo>(page, `${API_URL}/bank-connections/aspsps/logos/**`, {url: LOGO_URL});
+  const {bankAccounts} = await bankData({
+    bankName: BANK,
+    syncedAt: new Date(Date.now() - 35 * DAY).toISOString(),
+    accounts: [
+      {
+        alias: 'Daily spending',
+        cashAccountType: 'CACC',
+        balance: '123.45',
+        transactionsFetchedThrough: day(35),
+        transactions: [40, 70, 100].map((daysAgo) => ({
+          amount: '-12.50',
+          bookingDate: day(daysAgo),
+          description: 'Provider purchase',
+        })),
+      },
+    ],
+  });
+
+  await page.goto('/accounts?result=connected');
+  const accounts = accountsPage(page);
+  await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
+  await expect(page.getByText('Bank connection added')).toBeVisible();
+  await expect(page).toHaveURL(/\/accounts$/);
+  await expect(accounts.totalFigure).toHaveText('€123.45');
+  const region = accounts.bank(BANK);
+  const row = region.getByRole('button', {name: /^Daily spending/});
+  await expect(row).toContainText('Current account');
+  await expect(row).toContainText('€123.45');
+  const freshness = region.getByText('Synced 35 days ago');
+  await expect(freshness).toBeVisible();
+  await expect(freshness).toHaveAttribute('data-tone', 'warning');
+
+  const bankLogo = region.getByTestId('account-bank-logo');
+  await page.evaluate(() => document.documentElement.classList.remove('dark'));
+  await expect(bankLogo.locator('img:visible')).toHaveAttribute('src', LOGO_URL);
+  await expect(bankLogo).toHaveCSS('width', '28px');
+  await expect(bankLogo).toHaveCSS('height', '28px');
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(
+      (value) => document.documentElement.classList.toggle('dark', value === 'dark'),
+      theme,
+    );
+    await expect(bankLogo.locator('img')).toHaveAttribute('src', LOGO_URL);
+    await expect(bankLogo).toHaveCSS(
+      'background-color',
+      theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(239, 239, 241)',
+    );
+    await expect(bankLogo).toHaveCSS('border-top-width', '1px');
+    await expect(bankLogo).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
+  }
+
+  await page.getByRole('radio', {name: '3 months'}).click();
+  await page.setViewportSize({width: 1100, height: 400});
+  await expect(row).not.toBeInViewport();
+  await pageScroller(page).evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  await expect(row).toBeInViewport();
+  const rowTop = (await boxOf(row)).y;
+  await row.click();
+  await expect(page).toHaveURL(new RegExp(`/accounts\\?(?:.+&)?accountId=${bankAccounts[0].id}$`));
+  await animationsSettled(row);
+  expect((await boxOf(row)).y).toBeCloseTo(rowTop, 0);
+  const {panel} = accounts;
+  await expect(panel.getByRole('heading', {name: 'Daily spending'})).toBeVisible();
+  await expect(accounts.panelBalance).toHaveText('€123.45');
+  for (const [label, value] of [
+    ['Status', 'Synced 35 days ago'],
+    ['Access until', '1 Jan 2030'],
+    ['Bank', BANK],
+  ])
+    await expect(accounts.property(label)).toContainText(value);
+  await expect(accounts.removeBank(BANK)).toBeVisible();
+  const transactions = panel.getByRole('region', {name: 'Transactions'});
+  await expect(transactions.getByRole('listitem').first()).toBeVisible();
+
+  const scroller = pageScroller(page);
+  await wheelPage(row, (await boxOf(row)).y - page.viewportSize()!.height + 1);
+  const closedAt = await scroller.evaluate((element) => element.scrollTop);
+  expect(closedAt).toBeGreaterThan(0);
+  await expect(row).not.toBeInViewport();
+  await accounts.closePanel.click();
+  await expect(panel).toBeHidden();
+  await expect(row).toBeFocused();
+  await animationsSettled(row);
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBe(closedAt);
+  await row.click();
+  await transactions.getByRole('link', {name: 'All'}).click();
+  await expect(page).toHaveURL(/\/transactions\?/);
+  expect(new URL(page.url()).searchParams.get('bankAccountIds')).toBe(
+    JSON.stringify([bankAccounts[0].id]),
+  );
+  await expect(transactionList(page).rows.filter({hasText: 'Provider purchase'})).toHaveCount(3);
+});
+
+test('totals known balances in their one currency, or else the main currency, without phone overflow', async ({
+  page,
+  bankData,
+}) => {
+  test.setTimeout(60_000);
+  await mockBankRefresh(page);
+  await page.setViewportSize({width: 320, height: 852});
+  const accounts = accountsPage(page);
+  const usd = accounts.account('Example Dollars');
+  const shownConnections: string[] = [];
+  const converted = new Map<string, string | null>();
+  await routeBankConnectionsApi(page, async (route) => {
+    const response = await route.fetch();
+    const connections = (await response.json()) as BankConnection[];
+    await fulfillJson<BankConnection[]>(
+      route,
+      connections.map((connection) => ({
+        ...connection,
+        bankAccounts: connection.bankAccounts.map((account) =>
+          converted.has(account.name ?? '')
+            ? {...account, currentBalanceInBaseCurrency: converted.get(account.name ?? '')!}
+            : account,
+        ),
+      })),
+      response,
+    );
+  });
+  const show = async (accountsShown: TestBankAccountInput[]) => {
+    for (const id of shownConnections.splice(0)) {
+      const removed = await page.request.delete(`${API_URL}/bank-connections/${id}`, {
+        data: {confirmation: 'DELETE'},
+        headers: APP_ORIGIN_HEADERS,
+      });
+      expect(removed.ok()).toBe(true);
+    }
+    shownConnections.push((await bankData({bankName: BANK, accounts: accountsShown})).connectionId);
+    await page.goto('/accounts');
+    await expect(accounts.accounts).toHaveCount(accountsShown.length);
+  };
+  const dollars = (balance: string, inEuros: string | null) => {
+    converted.set('Example Dollars', inEuros);
+    return {name: 'Example Dollars', currency: 'USD', cashAccountType: 'CACC', balance};
+  };
+
+  await show([checking, savings]);
+  await expect(accounts.totalFigure).toHaveText('€1,335.00');
+  await show([
+    {...checking, currency: 'USD'},
+    {...savings, currency: 'USD'},
+  ]);
+  await expect(accounts.totalFigure).toHaveText('$1,335.00');
+  await show([checking, {...savings, currency: 'USD'}]);
+  await expect(accounts.totalFigure).toHaveCount(0);
+
+  await show([
+    {...checking, balance: '0.00'},
+    {...savings, balance: '0.00'},
+  ]);
+  await expect(page.getByText('€0.00', {exact: true})).toHaveCount(4);
+  await show([
+    {...checking, balance: '-25.00'},
+    {...savings, balance: '25.00'},
+  ]);
+  await expect(accounts.account('Example Checking')).toContainText('-€25.00');
+  await expect(accounts.totalFigure).toHaveText('€0.00');
+  await show([
+    {...checking, balance: undefined},
+    {...savings, balance: undefined},
+  ]);
+  await expect(accounts.totalFigure).toHaveCount(0);
+
+  const chosen = await page.request.put(`${API_URL}/reporting-currency`, {
+    data: {currency: 'EUR'} satisfies ReportingCurrencyUpdateRequest,
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(chosen.ok()).toBe(true);
+  await show([checking, savings, dollars('50.00', '46.00')]);
+  await expect(usd).toContainText('$50.00');
+  await expect(usd).toContainText('≈ €46.00');
+  await expect(accounts.totalFigure).toHaveText('€1,381.00');
+  for (const amount of ['0', '0.00', '-0.00']) {
+    await show([checking, savings, dollars(amount, '0.00')]);
+    await expect(usd).toContainText('$0.00');
+    await expect(usd.getByText(/≈/)).toHaveCount(0);
+    await expect(accounts.totalFigure).toHaveText('€1,335.00');
+  }
+  await show([checking, savings, dollars('-0.00', null)]);
+  await expect(accounts.totalFigure).toHaveText('€1,335.00');
+  await show([checking, savings, dollars('-50.00', '-46.00')]);
+  await expect(usd).toContainText('≈ -€46.00');
+  await expect(accounts.totalFigure).toHaveText('€1,289.00');
+  await show([checking, savings, dollars('0.01', '0.00')]);
+  await expect(usd).toContainText('≈ €0.00');
+  const [cardBox, totalBox] = await Promise.all([
+    boxOf(accounts.total),
+    boxOf(accounts.totalFigure),
+  ]);
+  expect(totalBox.x + totalBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+  await expectNoHorizontalOverflow(page);
+});
+
+test('keeps the account list usable at phone widths and with enlarged text', async ({
+  page,
+  bankData,
+}) => {
+  await mockBankRefresh(page);
+  await bankData({bankName: BANK, accounts: [{...checking, balance: '123.45'}]});
+  await page.setViewportSize({width: 393, height: 852});
+  await page.goto('/accounts');
+  const accounts = accountsPage(page);
+  const heading = page.getByRole('heading', {name: 'Accounts', level: 1});
+  const group = accounts.bank(BANK);
+  const row = accounts.account('Example Checking');
+  await expect(row).toBeVisible();
+  await expect(accounts.main.getByRole('button', {name: 'Connect a bank'})).toHaveCount(0);
+  const [headingBox, groupBox, rowBox] = await Promise.all([
+    boxOf(heading),
+    boxOf(group),
+    boxOf(row),
+  ]);
+  expect(headingBox.height).toBe(26);
+  expect(groupBox.x).toBe(0);
+  expect(groupBox.x + groupBox.width).toBe(393);
+  expect(rowBox.height).toBeGreaterThanOrEqual(60);
+  await expectNoHorizontalOverflow(page);
+
+  await page.setViewportSize({width: 320, height: 852});
+  const activeTab = page
+    .getByRole('navigation', {name: 'Primary'})
+    .getByRole('link', {name: 'Accounts'});
+  await expect(activeTab).toHaveAttribute('aria-current', 'page');
+  const [narrowGroup, tabBox] = await Promise.all([boxOf(group), boxOf(activeTab)]);
+  expect(narrowGroup.x + narrowGroup.width).toBeLessThanOrEqual(320);
+  expect(tabBox.height).toBeGreaterThanOrEqual(44);
+  await expectNoHorizontalOverflow(page);
+
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  await expect(row).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});
+
+test('lists imported accounts under their bank or Unknown bank, offers a newer file for a stale one, and changes an account’s bank', async ({
+  page,
+  bankData,
+}) => {
+  await mockBankRefresh(page);
+  await mockBankLogos(page, [
+    {name: 'ING', country: 'NL', logoUrl: ING_LOGO_URL},
+    {name: BANK, country: 'NL', logoUrl: LOGO_URL},
+  ]);
+  await mockApi<BankLogo>(page, `${API_URL}/bank-connections/aspsps/logos/**`, {url: LOGO_URL});
+  await bankData({
+    bankName: BANK,
+    syncedAt: new Date(Date.now() - 150 * 60_000).toISOString(),
+    accounts: [checking],
+  });
+  const imported = (name: string, coveredDaysAgo: number): TestBankAccountInput => ({
+    name,
+    transactionsFetchedThrough: day(coveredDaysAgo),
+    transactions: [{amount: '-5.00', bookingDate: day(coveredDaysAgo + 20)}],
+  });
+  const files = await bankData({
+    statementFiles: true,
+    accounts: [
+      imported('Example Card', 400),
+      imported('Example Wallet', 40),
+      imported('Example Pocket', 5),
+    ],
+  });
+  const [card, wallet] = files.bankAccounts;
+  await patchAccount(page, files.connectionId, card.id, {bankName: 'example bank'});
+  await patchAccount(page, files.connectionId, wallet.id, {bankName: 'ING'});
+  await page.goto('/accounts');
+
+  const accounts = accountsPage(page);
+  const example = accounts.bank(BANK);
+  await expect(example.getByText('Synced 2h ago')).toBeVisible();
+  await expect(example.getByRole('listitem')).toHaveCount(2);
+  const oldImport = accounts
+    .account('Example Card')
+    .getByText(/^Imported · up to/)
+    .filter({
+      visible: true,
+    });
+  await expect(oldImport).toHaveAttribute('data-tone', 'quiet');
+  await expect(example.getByRole('button', {name: 'Import a newer file'})).toHaveCount(0);
+  const ing = accounts.bank('ING');
+  await expect(ing.getByTestId('account-bank-logo').locator('img:visible')).toHaveAttribute(
+    'src',
+    ING_LOGO_URL,
+  );
+  const staleLine = ing.getByText(/^Imported · up to .+ · 40 days ago$/);
+  await expect(staleLine).toBeVisible();
+  const unknownBank = accounts.bank('Unknown bank');
+  await expect(unknownBank.getByText(/^Imported · up to/)).toBeVisible();
+  await expect(accounts.main.getByRole('region').last()).toHaveAccessibleName('Unknown bank');
+  await expect(accounts.attention).toHaveCount(0);
+
+  await ing.getByRole('button', {name: 'Import a newer file'}).click();
+  await expect(addDataSheet(page).root).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(addDataSheet(page).root).toBeHidden();
+
+  await accounts.account('Example Pocket').click();
+  await expect(accounts.panel).toContainText('Unknown bank');
+  const picker = accounts.panel.getByRole('combobox', {name: 'Bank'});
+  await expect(picker).toHaveText('Choose a bank');
+  await picker.click();
+  const choices = page.getByRole('listbox');
+  await expect(choices.getByRole('option')).toHaveCount(2);
+  await expect(choices.getByRole('option', {name: BANK, exact: true})).toBeVisible();
+  await expect(choices.getByRole('option', {name: 'ING', exact: true})).toBeVisible();
+  const corners = await ing
+    .getByTestId('account-bank-logo')
+    .evaluate((logo) => getComputedStyle(logo).borderRadius);
+  for (const logo of await choices.getByTestId('bank-logo').all())
+    await expect(logo).toHaveCSS('border-radius', corners);
+  await expect(
+    choices.getByRole('option', {name: BANK, exact: true}).locator('img:visible'),
+  ).toHaveAttribute('src', LOGO_URL);
+  await expect(
+    choices.getByRole('option', {name: 'ING', exact: true}).locator('img:visible'),
+  ).toHaveAttribute('src', ING_LOGO_URL);
+  await expect(
+    page.getByText('Files you import into this account later need to come from this bank.'),
+  ).toBeVisible();
+  await page.getByRole('combobox', {name: 'Search banks'}).fill('Example Savings Bank');
+  await choices.getByRole('option', {name: 'Use "Example Savings Bank"'}).click();
+  await expect(picker).toHaveText('ESExample Savings Bank');
+  await expect(picker.getByTestId('bank-logo')).toHaveCSS('border-radius', corners);
+  await expect(
+    accounts.bank('Example Savings Bank').getByRole('button', {name: /^Example Pocket/}),
+  ).toBeVisible();
+  await expect(accounts.bank('Unknown bank')).toHaveCount(0);
+
+  await picker.click();
+  await choices.getByRole('option', {name: 'ING', exact: true}).click();
+  await expect(ing.getByRole('button', {name: /^Example Pocket/})).toBeVisible();
+  await expect(staleLine).toBeVisible();
+  await expect(ing.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
+  const rowFreshness = (name: string) =>
+    accounts
+      .account(name)
+      .getByText(/^Imported · up to/)
+      .filter({visible: true});
+  await expect(rowFreshness('Example Wallet')).toHaveAttribute('data-tone', 'warning');
+  await expect(rowFreshness('Example Pocket')).toHaveAttribute('data-tone', 'ok');
+  await expectAccessible(page);
+});
+
+test('says an account that is not among the owner’s is not found, and closes back to the list', async ({
+  page,
+  bankData,
+}) => {
+  await mockBankRefresh(page);
+  await bankData({bankName: BANK, accounts: [checking, savings]});
+  await page.goto('/accounts/00000000-0000-4000-8000-0000000000ff');
+  const accounts = accountsPage(page);
+  await expect(accounts.panel.getByRole('heading', {name: 'Account not found'})).toBeVisible();
+  await expect(accounts.accounts).toHaveCount(2);
+  await accounts.panel.getByRole('button', {name: 'Close', exact: true}).click();
+  await expect(page).toHaveURL(/\/accounts$/);
+  await expect(accounts.panel).toHaveCount(0);
+});
+
+test('shows the ways to add data without accounts', async ({page, freshAccount: _account}) => {
+  await page.goto('/accounts');
+  await expect(page.getByRole('navigation', {name: 'Primary'})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Connect a bank'}).first()).toBeVisible();
+});
+
+test.describe('when accounts or Wisp cannot load', () => {
+  test('says Wisp is not answering, without mentioning sessions, when the first check fails', async ({
+    page,
+  }) => {
+    await loseConnection(page, `${API_URL}/accounts/me`);
+    await page.goto('/accounts');
+    await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
+    await expect(page.locator('body')).toContainText(
+      "Wisp isn't answering right now. Try again in a moment.",
+    );
+    await expect(page.locator('body')).not.toContainText(/session/i);
+  });
+
+  test('shows a retryable error when accounts cannot load', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    let connectionRequests = 0;
+    let answerRetry!: () => void;
+    const retryHeld = new Promise<void>((resolve) => (answerRetry = resolve));
+    await routeBankConnectionsApi(page, async (route) => {
+      connectionRequests += 1;
+      if (connectionRequests > 1) await retryHeld;
+      await fulfillError(route, 503, 'Service unavailable');
+    });
+    await page.goto('/accounts');
+
+    await expect(page.getByRole('heading', {name: 'Accounts', exact: true})).toBeVisible();
+    const alert = page.getByRole('alert');
+    await expect(alert.getByRole('heading', {name: "Couldn't load accounts"})).toBeVisible();
+    await expect(alert).toContainText('The server had an error.');
+    await expect(alert).toContainText(/503 · \d{2}:\d{2}/);
+    expect(connectionRequests).toBe(1);
+    try {
+      await alert.getByRole('button', {name: 'Try again'}).click();
+      await expect(page.getByRole('status', {name: 'Loading accounts'})).toBeVisible();
+      await expect.poll(() => connectionRequests).toBe(2);
+    } finally {
+      answerRetry();
+    }
+    await expect(alert.getByRole('button', {name: 'Try again'})).toBeEnabled();
+    await expect(alert).toContainText(/503 · \d{2}:\d{2}/);
+  });
+
+  test('loads accounts once when Wisp answers after an unanswered first session check', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    let connectionRequests = 0;
+    await routeBankConnectionsApi(page, async (route) => {
+      connectionRequests += 1;
+      await fulfillError(route, 503, 'Service unavailable');
+    });
+    await loseConnection(page, '**/accounts/me', {times: 1});
+    await page.goto('/accounts');
+    await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
+    await expect(
+      page.getByText("Wisp isn't answering right now. Try again in a moment."),
+    ).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(page.getByRole('heading', {name: "Couldn't load accounts"})).toBeVisible();
+    expect(connectionRequests).toBe(1);
+  });
+
+  test('says how long to wait when the first check is rate-limited', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await rateLimited(page, '**/accounts/me');
+    await page.goto('/accounts');
+    await expect(page.getByRole('heading', {level: 1})).toHaveText("Couldn't open Wisp");
+    await expect(
+      page.getByText('Too many requests for now. Try again in about 30 seconds.'),
+    ).toBeVisible();
+    expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
+  });
+});
+
+for (const {width, text, overflowChecks, label} of [
+  {width: 1280, text: 1, overflowChecks: [], label: ''},
+  {width: 390, text: 1, overflowChecks: [], label: ''},
+  {width: 340, text: 1, overflowChecks: [], label: ''},
+  {width: 320, text: 1.5, overflowChecks: ['200%'], label: ' with large text'},
+]) {
+  test(`while the list and then the balance line load at ${width}px${label}, their placeholders are as wide and tall as what replaces them`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await mockBankRefresh(page);
+    const monthly = (balance: string): TestBankAccountInput => ({
+      ...checking,
+      balance,
+      transactionsFetchedThrough: format(new Date(), 'yyyy-MM-dd'),
+      transactions: [1, 2, 3, 4, 5, 6].map((months) => ({
+        amount: '40.00',
+        bookingDate: format(subMonths(new Date(), months), 'yyyy-MM-dd'),
+      })),
+    });
+    await bankData({
+      bankName: BANK,
+      accounts: [monthly('1440.00'), {...monthly('2440.00'), name: 'Example Savings'}],
+    });
+    const gate = () => {
+      let open = () => {};
+      const opened = new Promise<void>((resolve) => (open = resolve));
+      return {open, opened};
+    };
+    const connections = gate();
+    let listAnswered = false;
+    let trendBeforeList = false;
+    await routeBankConnectionsApi(page, async (route) => {
+      await connections.opened;
+      listAnswered = true;
+      await route.fallback();
+    });
+    page.on('request', (request) => {
+      if (request.url().startsWith(`${API_URL}/bank-transactions/balance-trend?`))
+        trendBeforeList ||= !listAnswered;
+    });
+    const releaseTrend = await holdRequests(page, `${API_URL}/bank-transactions/balance-trend?**`);
+    await page.goto('/accounts');
+    const accounts = accountsPage(page);
+    try {
+      await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
+      const placeholder = page.getByRole('status', {name: 'Loading accounts'});
+      await expect(placeholder).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      for (const size of overflowChecks) {
+        const larger = await page.addStyleTag({content: `html { font-size: ${size}; }`});
+        await expectNoHorizontalOverflow(page);
+        await larger.evaluate((style) => (style as Element).remove());
+      }
+      const [first, second, placeholderRow, shown] = await Promise.all([
+        boxOf(accounts.total),
+        boxOf(placeholder),
+        boxOf(placeholder.locator('li').first()),
+        boxOf(pageScroller(page)),
+      ]);
+      const inset = first.x - shown.x;
+      expect({x: second.x, width: second.width}).toEqual({
+        x: shown.x,
+        width: first.width + 2 * inset,
+      });
+      const amountEnd = async (row: Locator) => {
+        const box = await boxOf(row.locator('div, button').first().locator(':scope > *').last());
+        return box.x + box.width;
+      };
+      const placeholderAmountEnd = await amountEnd(placeholder.locator('li').first());
+      const range = accounts.total.getByRole('radio', {name: '1 year'});
+      await range.focus();
+
+      connections.open();
+      const group = accounts.bank(BANK);
+      await expect(group).toBeVisible();
+      const firstRow = group.getByRole('listitem').first();
+      await expect(range).toBeFocused();
+      expect(await amountEnd(firstRow)).toBe(placeholderAmountEnd);
+      expect(await boxOf(accounts.total)).toEqual(first);
+      expect(await boxOf(group)).toEqual(second);
+      expect(await boxOf(firstRow)).toEqual(placeholderRow);
+      await expect(accounts.total.locator('[data-slot="plot-placeholder"]')).toBeVisible();
+
+      releaseTrend();
+      await expect(accounts.balanceNote(accounts.total)).toBeVisible();
+      expect(trendBeforeList).toBe(false);
+      await expect(accounts.balanceLine(accounts.total)).toBeVisible();
+      expect(await boxOf(accounts.total)).toEqual(first);
+      expect(await boxOf(group)).toEqual(second);
+      expect(await boxOf(firstRow)).toEqual(placeholderRow);
+    } finally {
+      connections.open();
+      releaseTrend();
+    }
+  });
+}

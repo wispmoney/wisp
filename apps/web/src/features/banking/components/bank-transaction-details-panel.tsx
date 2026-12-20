@@ -199,7 +199,6 @@ export function BankTransactionDetailsPanel({
         <ScrollArea
           key={transactionId}
           type='auto'
-          data-testid='bank-transaction-inspector-body'
           hidden={historyMerchantId !== null}
           className={SCROLL_AREA}
           aria-busy={isPending || isFetching}

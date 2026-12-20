@@ -1,41 +1,33 @@
 import type {Locator, Page} from '@playwright/test';
 
-import {AI_ALLOWANCE, createAccount} from '../../data/account.data';
-import {expect, test} from '../../fixtures';
-import {mockBankConnections, mockBankRefresh, mockEmptyHome} from '../../utils/api-mocks';
+import {
+  accountDeletion,
+  expect,
+  home,
+  profileSettings,
+  securitySettings,
+  settingsDialog,
+  sidebar,
+  test,
+} from '../../fixtures';
+import {slowReplies} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, effectiveOpacity, pageScroller} from '../../utils/layout';
-import {settingsDialog} from '../../utils/settings';
 
-// Playwright: page.route misses requests a service worker answers.
-test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
+test.use({serviceWorkers: 'block'});
 
-test.beforeEach(async ({page}) => {
-  await page.route('**/accounts/me', (route) =>
-    route.fulfill({
-      json: createAccount({
-        id: '00000000-0000-4000-8000-000000000001',
-        name: 'Alex Example',
-        email: 'alex@example.com',
-      }),
-    }),
-  );
-  await page.route('**/accounts/me/ai-allowance', (route) => route.fulfill({json: AI_ALLOWANCE}));
-  await page.route('**/auth/sessions', (route) => route.fulfill({json: []}));
-  await page.route('**/personal-access-tokens', (route) => route.fulfill({json: []}));
-  await page.route('**/data-exports/latest', (route) => route.fulfill({json: {export: null}}));
-});
+test.beforeEach(async ({freshAccount: _account}) => {});
 
 const SECTIONS = [
-  {path: 'profile', label: 'Profile', shows: (page: Page) => page.getByTestId('edit-name-button')},
+  {path: 'profile', label: 'Profile', shows: (page: Page) => profileSettings(page).changeName},
   {
     path: 'security',
     label: 'Security',
-    shows: (page: Page) => page.getByTestId('change-password-button'),
+    shows: (page: Page) => securitySettings(page).changePassword,
   },
   {
     path: 'data',
     label: 'Your data',
-    shows: (page: Page) => page.getByTestId('delete-account-button'),
+    shows: (page: Page) => accountDeletion(page).open,
   },
   {
     path: 'appearance',
@@ -65,10 +57,7 @@ const SECTIONS = [
 ] as const;
 
 async function delayRouteCode(page: Page) {
-  await page.route(/\/assets\/.+\.js$/, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 750));
-    await route.continue();
-  });
+  await slowReplies(page, /\/assets\/.+\.js$/, 750);
 }
 
 function currentLabels(nav: Locator) {
@@ -113,7 +102,7 @@ const firstLineTop = (dialog: Locator) =>
 const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
 
 async function expectClosedOver(page: Page, address: RegExp, underneath: Locator) {
-  await expect(settingsDialog(page)).toBeHidden();
+  await expect(settingsDialog(page).root).toBeHidden();
   await expect(page).toHaveURL(address);
   await expect(underneath).toBeVisible();
 }
@@ -121,30 +110,36 @@ async function expectClosedOver(page: Page, address: RegExp, underneath: Locator
 const enterAnimation = (dialog: Locator) =>
   dialog.evaluate((element) => getComputedStyle(element).animationName);
 
+async function openHelpScrolled(page: Page) {
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/privacy');
+  await page.goto('/help');
+  const helpHeading = page.getByRole('heading', {level: 1, name: 'Help'});
+  await expect(helpHeading).toBeVisible();
+  const scroller = pageScroller(page);
+  await scroller.evaluate((element) => (element.scrollTop = 600));
+  const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
+  return {helpHeading, gear: sidebar(page).settings, scrollTop};
+}
+
 test.describe('Settings navigation', () => {
-  test('on desktop, Settings opens over the page it is opened from, lists every section in its group, and closes back to that page', async ({
+  test('on desktop, Settings opens over the page it is opened from and lists every section in its group, and going back closes it over that page', async ({
     page,
   }) => {
-    await page.setViewportSize({width: 1440, height: 900});
-    await page.goto('/privacy');
-    await page.goto('/help');
-    const helpHeading = page.getByRole('heading', {level: 1, name: 'Help'});
-    await expect(helpHeading).toBeVisible();
-    const scroller = pageScroller(page);
-    await scroller.evaluate((element) => (element.scrollTop = 600));
-    const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
-    const gear = page.getByTestId('app-sidebar').getByRole('link', {name: 'Settings'});
+    const {helpHeading, gear, scrollTop} = await openHelpScrolled(page);
 
     await gear.click();
-    const dialog = settingsDialog(page);
+    const dialog = settingsDialog(page).root;
     expect(await enterAnimation(dialog)).not.toBe('none');
     await animationsSettled(dialog);
     await expect(page).toHaveURL(/\/settings\/profile$/);
     await expect(dialog.getByRole('heading', {level: 1})).toHaveText('Settings');
     await expect(dialog.getByRole('heading', {level: 2, name: 'Profile'})).toBeVisible();
-    await expect(page.getByTestId('app-sidebar').locator('a[aria-current="page"]')).toHaveText(
-      'Settings',
-    );
+    await expect(
+      page
+        .getByRole('link', {name: 'Settings', exact: true, includeHidden: true})
+        .filter({visible: true}),
+    ).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('h1', {hasText: 'Help'})).toBeAttached();
     expect(await scrollTop()).toBe(600);
 
@@ -154,6 +149,21 @@ test.describe('Settings navigation', () => {
     const logOutBox = await boxOf(nav.getByRole('button', {name: 'Log out'}));
     const dialogBox = await boxOf(dialog);
     expect(dialogBox.y + dialogBox.height - (logOutBox.y + logOutBox.height)).toBeLessThan(24);
+
+    await page.goBack();
+    await expectClosedOver(page, /\/help$/, helpHeading);
+    expect(await scrollTop()).toBe(600);
+    await expect(gear).toBeFocused();
+  });
+
+  test('on desktop, each Settings section opens in place of the last, so going back closes Settings', async ({
+    page,
+  }) => {
+    const {helpHeading, gear} = await openHelpScrolled(page);
+
+    await gear.click();
+    const dialog = settingsDialog(page).root;
+    const nav = dialog.getByRole('navigation', {name: 'Settings sections'});
 
     const firstLines: number[] = [];
     for (const section of [...SECTIONS].reverse()) {
@@ -170,8 +180,13 @@ test.describe('Settings navigation', () => {
 
     await page.goBack();
     await expectClosedOver(page, /\/help$/, helpHeading);
-    expect(await scrollTop()).toBe(600);
-    await expect(gear).toBeFocused();
+  });
+
+  test('on desktop, Settings closes back to the page it is opened from by its close button, Escape or a click outside, and a link on that page opens it at its section', async ({
+    page,
+  }) => {
+    const {helpHeading, gear, scrollTop} = await openHelpScrolled(page);
+    const dialog = settingsDialog(page).root;
 
     await gear.click();
     await dialog.getByRole('button', {name: 'Close Settings'}).click();
@@ -202,55 +217,55 @@ test.describe('Settings navigation', () => {
   test('a Settings address opened afresh, or from the privacy notice, opens Settings over Home', async ({
     page,
   }) => {
-    await mockEmptyHome(page);
-    await mockBankRefresh(page);
-    await mockBankConnections(page, []);
     await page.setViewportSize({width: 1440, height: 900});
-    const home = page.getByTestId('app-sidebar').getByRole('link', {name: 'Home', exact: true});
+    const home = sidebar(page).link('Home');
 
     await page.goto('/settings');
     await expect(page).toHaveURL(/\/settings\/profile$/);
-    await expect(page.getByTestId('edit-name-button')).toBeVisible();
+    await expect(profileSettings(page).changeName).toBeVisible();
     await page.goto('/settings/account');
     await expect(page).toHaveURL(/\/settings\/profile$/);
 
     await page.goto('/settings/security');
-    const dialog = settingsDialog(page);
+    const dialog = settingsDialog(page).root;
     await expect(dialog.getByRole('heading', {level: 2, name: 'Security'})).toBeVisible();
     expect(await enterAnimation(dialog)).toBe('none');
-    await expect(page.getByTestId('change-password-button')).toBeVisible();
+    await expect(securitySettings(page).changePassword).toBeVisible();
     await dialog.getByRole('button', {name: 'Close Settings'}).click();
     await expectClosedOver(page, HOME, home);
     await expect(home).toHaveAttribute('aria-current', 'page');
 
     await page.goto('/privacy');
-    await page.locator('main a[href="/settings/data"]').first().click();
+    await page
+      .getByRole('article')
+      .getByRole('link', {name: 'Your data', exact: true})
+      .first()
+      .click();
     await expect(page).toHaveURL(/\/settings\/data$/);
-    await expect(page.getByTestId('delete-account-button')).toBeVisible();
+    await expect(accountDeletion(page).open).toBeVisible();
     await page.keyboard.press('Escape');
     await expectClosedOver(page, HOME, home);
 
     await page.goto('/terms');
-    await page.locator('main a[href^="/settings/"]').first().click();
-    await expect(page).toHaveURL(/\/settings\/\w+$/);
-    await expect(settingsDialog(page)).toBeVisible();
+    await page
+      .getByRole('article')
+      .getByRole('link', {name: 'Your data', exact: true})
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/settings\/data$/);
+    await expect(settingsDialog(page).root).toBeVisible();
     await page.keyboard.press('Escape');
     await expectClosedOver(page, HOME, home);
   });
 
   test('on a phone, Settings covers the screen over the page its gear is on and drills into each section', async ({
     page,
-    homePage,
   }) => {
-    await mockEmptyHome(page);
-    await mockBankRefresh(page);
-    await mockBankConnections(page, []);
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/');
-    const header = page.getByTestId('app-phone-header');
-    await header.getByRole('link', {name: 'Settings', exact: true}).click();
+    await sidebar(page).settings.click();
     await expect(page).toHaveURL(/\/settings$/);
-    const dialog = settingsDialog(page);
+    const dialog = settingsDialog(page).root;
     await animationsSettled(dialog);
     expect(await boxOf(dialog)).toEqual({x: 0, y: 0, width: 390, height: 844});
     const title = dialog.getByRole('heading', {name: 'Settings', level: 1});
@@ -286,37 +301,30 @@ test.describe('Settings navigation', () => {
     await dialog.getByRole('button', {name: 'Close Settings'}).click();
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(HOME);
-    await expect(homePage.title).toBeVisible();
+    await expect(home(page).title).toBeVisible();
   });
 
   test('on a phone, a Settings address opened afresh covers the screen and renders Home once Settings closes', async ({
     page,
-    homePage,
   }) => {
-    await mockEmptyHome(page);
-    await mockBankRefresh(page);
-    await mockBankConnections(page, []);
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/settings/profile');
-    const dialog = settingsDialog(page);
-    await expect(page.getByTestId('edit-name-button')).toBeVisible();
+    const dialog = settingsDialog(page).root;
+    await expect(profileSettings(page).changeName).toBeVisible();
     await animationsSettled(dialog);
-    // Radix: an open dialog hides the page from the accessibility tree.
+    // Radix: Settings hides the page from the accessibility tree.
     await expect(page.locator('main h1')).toHaveCount(0);
 
     await dialog.getByRole('button', {name: 'Close Settings'}).click();
     await expect(dialog).toBeHidden();
     await expect(page).toHaveURL(HOME);
-    await expect(homePage.title).toBeVisible();
+    await expect(home(page).title).toBeVisible();
   });
 
   test('moves the phone tab bar marker as soon as another page opens', async ({page}) => {
-    await mockEmptyHome(page);
-    await mockBankRefresh(page);
-    await mockBankConnections(page, []);
     await page.setViewportSize({width: 320, height: 700});
     await page.goto('/accounts');
-    const tabBar = page.getByTestId('app-tab-bar');
+    const tabBar = sidebar(page).navigation;
     await expect.poll(() => currentLabels(tabBar)).toEqual(['Accounts']);
 
     await delayRouteCode(page);

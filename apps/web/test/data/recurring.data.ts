@@ -1,14 +1,17 @@
 import type {Page} from '@playwright/test';
 import type {
+  Account,
+  BankTransactionsResponse,
   RecurringPaidPayment,
   RecurringSeries,
   RecurringSeriesList,
-  RecurringSeriesLists,
+  ScopedRecurringSeriesLists,
 } from '@wisp/contracts';
 
-import {fulfillJson, mockBankConnections, mockJson} from '../utils/api-mocks';
+import {fulfillJson, mockApi, mockBankConnections} from '../utils/api-mocks';
 import {createAccount} from './account.data';
 import {createBankTransaction} from './bank-transaction.data';
+import {reportScope} from './report-scope.data';
 
 export function recurringSeries(
   overrides: Partial<RecurringSeries> & Pick<RecurringSeries, 'key' | 'name'>,
@@ -86,82 +89,17 @@ export function recurringLists(
   expenses: RecurringSeries[],
   income: RecurringSeries[] = [],
   month = '2026-10',
-): RecurringSeriesLists {
-  return {expenses: recurringList(expenses, month), income: recurringList(income, month)};
+): ScopedRecurringSeriesLists {
+  return {
+    expenses: recurringList(expenses, month),
+    income: recurringList(income, month),
+    scope: reportScope(`${month}-01`, null),
+  };
 }
 
 const key = (index: number) => index.toString(16).padStart(32, 'a');
 
-export function demoRecurring(): RecurringSeriesLists {
-  return recurringLists(
-    [
-      recurringSeries({
-        key: key(1),
-        name: 'Example Landlord',
-        typicalAmount: '1150.00',
-        latestAmount: '1150.00',
-        monthlyEquivalent: '1150.00',
-        category: 'HOUSING_AND_UTILITIES',
-        lastDate: '2026-10-01',
-        nextExpectedDate: '2026-11-01',
-        anchorDay: 1,
-        thisMonth: {paid: [{date: '2026-10-01', amount: '1150.00'}], due: []},
-        nextMonth: {paid: [], due: [{date: '2026-11-01', amount: '1150.00', late: false}]},
-      }),
-      recurringSeries({
-        key: key(2),
-        name: 'Example Gym',
-        typicalAmount: '34.95',
-        latestAmount: '34.95',
-        monthlyEquivalent: '34.95',
-        nextExpectedDate: '2026-10-12',
-        anchorDay: 12,
-        flags: ['LATE'],
-        thisMonth: {paid: [], due: [{date: '2026-10-12', amount: '34.95', late: true}]},
-        nextMonth: {paid: [], due: [{date: '2026-11-12', amount: '34.95', late: false}]},
-      }),
-      recurringSeries({
-        key: key(3),
-        name: 'Example Mobile',
-        typicalAmount: '24.00',
-        latestAmount: '24.00',
-        monthlyEquivalent: '24.00',
-        nextExpectedDate: '2026-10-23',
-        anchorDay: 23,
-        thisMonth: {paid: [], due: [{date: '2026-10-23', amount: '24.00', late: false}]},
-        nextMonth: {paid: [], due: [{date: '2026-11-23', amount: '24.00', late: false}]},
-      }),
-      recurringSeries({
-        key: key(4),
-        name: 'Example Water',
-        cadence: 'QUARTERLY',
-        typicalAmount: '61.20',
-        latestAmount: '61.20',
-        monthlyEquivalent: '20.40',
-        nextExpectedDate: '2026-12-31',
-        anchorDay: 31,
-      }),
-    ],
-    [
-      recurringSeries({
-        key: key(5),
-        name: 'Example Employer',
-        direction: 'INCOME',
-        typicalAmount: '3150.00',
-        latestAmount: '3150.00',
-        monthlyEquivalent: '3150.00',
-        category: 'INCOME',
-        lastDate: '2026-10-04',
-        nextExpectedDate: '2026-11-04',
-        anchorDay: 4,
-        thisMonth: {paid: [{date: '2026-10-04', amount: '3150.00'}], due: []},
-        nextMonth: {paid: [], due: [{date: '2026-11-04', amount: '3150.00', late: false}]},
-      }),
-    ],
-  );
-}
-
-export function worstCaseRecurring(): RecurringSeriesLists {
+export function worstCaseRecurring(): ScopedRecurringSeriesLists {
   const onTheFirst = Array.from({length: 8}, (_, index) =>
     recurringSeries({
       key: key(100 + index),
@@ -360,25 +298,8 @@ export function worstCaseRecurring(): RecurringSeriesLists {
   );
 }
 
-export function emptyMonthRecurring(): RecurringSeriesLists {
-  return recurringLists([
-    recurringSeries({
-      key: key(30),
-      name: 'Example Car Insurance',
-      cadence: 'YEARLY',
-      typicalAmount: '480.00',
-      latestAmount: '480.00',
-      monthlyEquivalent: '40.00',
-      category: 'INSURANCE',
-      lastDate: '2026-03-02',
-      nextExpectedDate: '2027-03-02',
-      anchorDay: 2,
-    }),
-  ]);
-}
-
-export async function mockRecurringPage(page: Page, lists: RecurringSeriesLists) {
-  await mockJson(
+export async function mockRecurringPage(page: Page, lists: ScopedRecurringSeriesLists) {
+  await mockApi<Account>(
     page,
     '**/accounts/me',
     createAccount({
@@ -415,7 +336,12 @@ export async function mockRecurringPage(page: Page, lists: RecurringSeriesLists)
           }),
         )
       : [];
-    return fulfillJson(route, {transactions, total: transactions.length});
+    return fulfillJson<BankTransactionsResponse>(route, {
+      transactions,
+      total: transactions.length,
+    });
   });
-  await page.route('**/recurring-series?**', (route) => fulfillJson(route, lists));
+  await page.route('**/recurring-series?**', (route) =>
+    fulfillJson<ScopedRecurringSeriesLists>(route, lists),
+  );
 }

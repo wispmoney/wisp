@@ -63,7 +63,6 @@ export function NameChangeForm() {
               <FormControl>
                 <Input
                   {...field}
-                  id='name'
                   type='text'
                   autoComplete='name'
                   autoFocus

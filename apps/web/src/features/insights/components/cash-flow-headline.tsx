@@ -51,7 +51,6 @@ export function CashFlowHeadline({
         name={name}
         label={`Left over${counted ? ' so far' : ''}`}
         counted={undefined}
-        testId='left-over-figure'
         figure={undefined}
         note={null}
       />
@@ -71,7 +70,6 @@ export function CashFlowHeadline({
       name={name}
       label={`Left over${counted ? ' so far' : ''}`}
       counted={undefined}
-      testId='left-over-figure'
       figure={signed(leftOver, currency)}
       note={
         counted ? (

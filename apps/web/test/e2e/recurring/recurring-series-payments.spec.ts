@@ -1,0 +1,383 @@
+import type {Page} from '@playwright/test';
+import type {
+  TestBankDataRequest,
+  TestBankDataResponse,
+  TestBankTransactionInput,
+} from '@wisp/contracts';
+
+import {formatBankTransactionCompactDate} from '../../../src/features/banking/utils/formatters';
+import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
+import {expect, test, transactionList} from '../../fixtures';
+import {expectFailedPageRetried, failLaterPages, holdRequests} from '../../utils/api-mocks';
+import {animationsSettled, boxOf} from '../../utils/layout';
+import {
+  closeDetails,
+  detail,
+  monthLabels,
+  openSeries,
+  properties,
+  row,
+  showView,
+} from '../../utils/recurring';
+
+const AS_OF = '2026-10-15';
+
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
+
+const monthsFrom = (year: number, month: number, day: number, count: number) =>
+  Array.from({length: count}, (_, index) =>
+    new Date(Date.UTC(year, month - 1 + index, day)).toISOString().slice(0, 10),
+  );
+const alternating = (dates: string[], amounts: string[]): Array<[string, string]> =>
+  dates.map((date, index) => [date, amounts[index % amounts.length]]);
+
+const otherActivity = [
+  ...payments(
+    'Example Streaming',
+    'ENTERTAINMENT',
+    onDay(['2026-07', '2026-08', '2026-09', '2026-10'], 3).map((date) => [date, '-14.99']),
+  ),
+  ...payments('Example Shop', 'SHOPPING', [['2026-10-09', '-23.40']]),
+];
+
+async function addSeries(
+  bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+  rows: TestBankTransactionInput[],
+) {
+  const created = await bankData(fetchedThrough(AS_OF, [...rows, ...otherActivity]));
+  return created.bankAccounts[0].transactionIds.slice(0, rows.length);
+}
+
+const listedPayments = (page: Page, name: string) =>
+  detail(page)
+    .getByRole('list', {name: `Payments to ${name}`})
+    .getByRole('listitem');
+const listedIds = (page: Page, name: string) =>
+  listedPayments(page, name).evaluateAll((rows) =>
+    rows.map((row) => (row as HTMLElement).dataset.transactionId),
+  );
+
+async function expectMonthLabelsApart(page: Page) {
+  await animationsSettled(detail(page));
+  const labels = await Promise.all((await monthLabels(page).all()).map(boxOf));
+  const chart = await boxOf(detail(page).locator('svg.recharts-surface'));
+  for (const [at, box] of labels.slice(1).entries())
+    expect(box.x).toBeGreaterThan(labels[at].x + labels[at].width);
+  expect(labels[0].x).toBeGreaterThanOrEqual(chart.x);
+  expect(labels[labels.length - 1].x + labels[labels.length - 1].width).toBeLessThanOrEqual(
+    chart.x + chart.width,
+  );
+}
+
+const histories = [
+  {
+    kind: 'a month-end bill paid on the 1st',
+    name: 'Example Cloud',
+    rows: payments(
+      'Example Cloud',
+      'SERVICES',
+      alternating(
+        ['2026-04-30', '2026-06-01', '2026-06-30', '2026-07-31', '2026-08-31', '2026-09-30'],
+        ['-20.00', '-28.00'],
+      ),
+    ),
+    year: '€288',
+    months: ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'],
+    more: false,
+  },
+  {
+    kind: 'a bill paid a few days late into the next month',
+    name: 'Example Parking',
+    rows: payments('Example Parking', 'TRANSPORTATION', [
+      ['2026-06-28', '-4.50'],
+      ['2026-07-28', '-8.00'],
+      ['2026-08-28', '-5.50'],
+      ['2026-10-02', '-9.00'],
+    ]),
+    year: '€108',
+    months: ['Jun', 'Jul', 'Aug', 'Sep'],
+    more: false,
+  },
+  {
+    kind: 'a four-weekly bill',
+    name: 'Example Gym',
+    rows: payments(
+      'Example Gym',
+      'HEALTH',
+      alternating(
+        [
+          '2026-04-17',
+          '2026-05-15',
+          '2026-06-12',
+          '2026-07-10',
+          '2026-08-07',
+          '2026-09-04',
+          '2026-10-02',
+        ],
+        ['-20.00', '-28.00'],
+      ),
+    ),
+    year: '€312',
+    months: ['Apr', 'Jun', 'Aug', 'Oct'],
+    more: false,
+  },
+  {
+    kind: 'a bill with months missing over more than a year',
+    name: 'Example Video',
+    rows: payments(
+      'Example Video',
+      'ENTERTAINMENT',
+      alternating(
+        onDay(
+          [
+            '2025-07',
+            '2025-08',
+            '2025-10',
+            '2026-01',
+            '2026-02',
+            '2026-03',
+            '2026-04',
+            '2026-05',
+            '2026-06',
+            '2026-07',
+            '2026-08',
+            '2026-09',
+          ],
+          10,
+        ),
+        ['-7.99', '-13.99'],
+      ),
+    ),
+    year: '€132',
+    months: ['Oct 25', 'Mar 26', 'Jun 26', 'Sep 26'],
+    more: true,
+  },
+  {
+    kind: 'a yearly bill paid early once',
+    name: 'Example Domain',
+    rows: payments('Example Domain', 'SERVICES', [
+      ['2024-01-10', '-10.00'],
+      ['2024-12-30', '-18.00'],
+      ['2026-01-10', '-13.00'],
+    ]),
+    year: '€13',
+    months: ['Jan 24', 'Jan 25', 'Jan 26'],
+    more: false,
+  },
+];
+
+for (const {kind, name, rows, year, months, more} of histories) {
+  test(`drills ${kind} through to exactly its payments`, async ({page, bankData}) => {
+    const ids = await addSeries(bankData, rows);
+    await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+    await page.goto('/recurring');
+    await showView(page, 'All');
+
+    await openSeries(page, name);
+    await expect(properties(page).filter({hasText: 'Per year'})).toHaveText(
+      `Per yearabout ${year}`,
+    );
+    await expect(
+      detail(page).getByRole('img', {name: new RegExp(`^${rows.length} payments from`)}),
+    ).toBeVisible();
+    await expect(monthLabels(page)).toHaveText(months);
+    await expectMonthLabelsApart(page);
+    const newest = [...ids].reverse().slice(0, 10);
+    await expect(listedPayments(page, name)).toHaveCount(newest.length);
+    expect(await listedIds(page, name)).toEqual(newest);
+    await expect(listedPayments(page, name).first()).toContainText(
+      formatBankTransactionCompactDate(rows[rows.length - 1].bookingDate),
+    );
+    await expect(detail(page).getByRole('button', {name: 'Load more'})).toBeVisible({
+      visible: more,
+    });
+
+    await detail(page)
+      .getByRole('link', {name: `All ${rows.length}`, exact: true})
+      .click();
+    await expect(page).toHaveURL(/[?&]recurringSeriesKey=[0-9a-f]{32}/);
+    await expect(transactionList(page).rows).toHaveCount(rows.length);
+    await expect(transactionList(page).rows.filter({hasText: name})).toHaveCount(rows.length);
+    await page.goBack();
+    await expect(detail(page)).toContainText(name);
+    await closeDetails(page);
+  });
+}
+
+test('pages a long history of payments, opens one and comes back to it', async ({
+  page,
+  bankData,
+}) => {
+  test.slow();
+  const name = 'Example Insurance';
+  const rows = payments(
+    name,
+    'INSURANCE',
+    alternating(monthsFrom(2023, 12, 3, 35), ['-8.00', '-11.00']),
+  );
+  const ids = await addSeries(bankData, rows);
+  const newest = (count: number) => [...ids].reverse().slice(0, count);
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  await page.goto('/recurring');
+  await openSeries(page, name);
+  await expect(properties(page).filter({hasText: 'Per year'})).toHaveText('Per yearabout €96');
+  await expect(detail(page).getByRole('img', {name: /^12 payments from/})).toBeVisible();
+  await expect(monthLabels(page)).toHaveText(['Dec', 'Feb', 'Apr', 'Jun', 'Aug', 'Oct']);
+  await expectMonthLabelsApart(page);
+  const listed = listedPayments(page, name);
+  await expect(listed).toHaveCount(10);
+  expect(await listedIds(page, name)).toEqual(newest(10));
+
+  const last = listed.last();
+  const lastId = newest(10)[9];
+  const release = await holdRequests(page, `**/bank-transactions/${lastId}`);
+  const lastLink = last.getByRole('link');
+  const payment = page
+    .getByRole('complementary', {name: 'Recurring payment'})
+    .filter({has: page.getByRole('button', {name: 'Close transaction details'})});
+  await lastLink.click();
+  await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
+  await expect(page).toHaveURL(new RegExp(`[?&]payment=${lastId}`));
+  try {
+    await expect(payment).toContainText('-€11.00');
+  } finally {
+    release();
+  }
+  await page.getByRole('button', {name: 'Back to recurring payment'}).click();
+  await expect(page).not.toHaveURL(/[?&]payment=/);
+  await expect(detail(page)).toBeVisible();
+  await expect(lastLink).toBeFocused();
+  await lastLink.click();
+  await page.reload();
+  await expect(payment).toContainText('-€11.00');
+  await page.getByRole('button', {name: 'Back to recurring payment'}).click();
+  await expect(detail(page)).toBeVisible();
+  const series = new URL(page.url()).searchParams.get('series')!;
+  await page.goto(`/recurring?series=${series}&payment=totals`);
+  await expect(detail(page)).toBeVisible();
+  await expect(page).not.toHaveURL(/[?&]payment=/);
+
+  const loadMore = detail(page).getByRole('button', {name: 'Load more'});
+  for (const count of [20, 30, 35]) {
+    await loadMore.click();
+    await expect(listed).toHaveCount(count);
+    expect(await listedIds(page, name)).toEqual(newest(count));
+  }
+  await expect(loadMore).toBeHidden();
+  await detail(page).getByRole('link', {name: 'All 35', exact: true}).click();
+  await expect(transactionList(page).rows.filter({hasText: name})).toHaveCount(35);
+  await page.goBack();
+  await expect(detail(page)).toContainText(name);
+
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(monthLabels(page)).toHaveText(['Dec', 'Feb', 'Apr', 'Jun', 'Aug', 'Oct']);
+  const sheet = page.getByRole('dialog');
+  await expect(listed).toHaveCount(10);
+  const oldest = listed.last();
+  await expect
+    .poll(async () => {
+      const {y, height} = await boxOf(sheet);
+      return Math.round(y + height);
+    })
+    .toBeLessThanOrEqual(844 + 1);
+  await expect(oldest).not.toBeInViewport();
+  const box = await boxOf(sheet);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  for (let step = 0; step < 10; step++) await page.mouse.wheel(0, 600);
+  await expect(oldest).toBeInViewport();
+});
+
+test('a later page of a recurring payment’s payments that fails keeps the listed ones and tries that page again', async ({
+  page,
+  bankData,
+}) => {
+  const name = 'Example Insurance';
+  const ids = await addSeries(
+    bankData,
+    payments(
+      name,
+      'INSURANCE',
+      monthsFrom(2023, 2, 3, 45).map((date) => [date, '-9.00']),
+    ),
+  );
+  const newest = (count: number) => [...ids].reverse().slice(0, count);
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  const releaseLast = await holdRequests(page, '**/bank-transactions?**', {
+    when: (request) => new URL(request.url()).searchParams.get('pagination[pageIndex]') === '2',
+  });
+  const later = await failLaterPages(page, '**/bank-transactions?**', (params) => {
+    const index = params.get('pagination[pageIndex]');
+    return index === '0' ? null : index;
+  });
+  await page.goto('/recurring');
+  await openSeries(page, name);
+  const listed = listedPayments(page, name);
+  await expect(listed).toHaveCount(10);
+  await expect(detail(page).getByRole('link', {name: 'All 45', exact: true})).toBeVisible();
+  await detail(page).getByRole('button', {name: 'Load more'}).click();
+  await expect(listed).toHaveCount(20);
+  expect(await listedIds(page, name)).toEqual(newest(20));
+  await expectFailedPageRetried(detail(page), listed, later, {loaded: 20, after: 30});
+  expect(await listedIds(page, name)).toEqual(newest(30));
+  const loadMore = detail(page).getByRole('button', {name: 'Load more'});
+  await loadMore.click();
+  await expect(listed).toHaveCount(40);
+  try {
+    await loadMore.click();
+    await expect(loadMore).toHaveAttribute('aria-busy', 'true');
+    await expect(listed).toHaveCount(40);
+  } finally {
+    releaseLast();
+  }
+  await expect(listed).toHaveCount(45);
+  expect(await listedIds(page, name)).toEqual(newest(45));
+  await expect(loadMore).toBeHidden();
+});
+
+test('opens a series as a removable filter on the transactions list', async ({page, bankData}) => {
+  const name = 'Example Weekly Bill';
+  await addSeries(
+    bankData,
+    payments(name, 'SERVICES', [
+      ['2026-09-24', '-12.00'],
+      ['2026-10-01', '-12.00'],
+      ['2026-10-08', '-12.00'],
+    ]),
+  );
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  await page.goto('/recurring');
+  await showView(page, 'All');
+  await expect(row(page, name)).toContainText('Weekly');
+  await expect(row(page, name)).toContainText('€52.00€12.00 each');
+
+  await openSeries(page, name);
+  await detail(page).getByRole('link', {name: 'All 3', exact: true}).click();
+  await expect(page).toHaveURL(/[?&]recurringSeriesKey=[0-9a-f]{32}/);
+  const list = transactionList(page);
+  await expect(list.rows).toHaveCount(3);
+  await expect(list.rows.filter({hasText: name})).toHaveCount(3);
+
+  await expect(page.getByRole('button', {name: 'Filter and sort', exact: true})).toBeVisible();
+  await page.getByRole('button', {name: 'Remove filter: One recurring payment'}).click();
+  await expect(page).not.toHaveURL(/recurringSeriesKey/);
+  await expect(list.rows).toHaveCount(3 + otherActivity.length);
+});
+
+test('lets a drill be cleared when its series is no longer found', async ({page, bankData}) => {
+  await bankData(fetchedThrough(AS_OF, otherActivity));
+  await page.clock.install({time: new Date(`${AS_OF}T10:00:00Z`)});
+  await page.goto(`/transactions?recurringSeriesKey=${'a'.repeat(32)}`);
+  await expect(page.getByText('Loading transactions')).toBeVisible();
+  const failed = page.getByText("Couldn't load transactions");
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(2_000);
+      return failed.isVisible();
+    })
+    .toBe(true);
+
+  await page.getByRole('button', {name: 'Clear filters'}).click();
+  await expect(page).not.toHaveURL(/recurringSeriesKey/);
+  await expect(page.getByText("Couldn't load transactions")).toBeHidden();
+  await expect(transactionList(page).rows).toHaveCount(otherActivity.length);
+});

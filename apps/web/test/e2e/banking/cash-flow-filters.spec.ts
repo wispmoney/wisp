@@ -1,65 +1,135 @@
-import {type BankTransaction} from '@wisp/contracts';
+import type {Page} from '@playwright/test';
+import type {
+  BankTransactionCategorizationSource,
+  BankTransactionCategory,
+  BankTransactionsResponse,
+  ReportingCurrencyUpdateRequest,
+  TestBankDataRequest,
+  TestBankDataResponse,
+  TestBankTransactionInput,
+} from '@wisp/contracts';
 
-import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
-import {API_URL, expect, test} from '../../fixtures';
-import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {
-  closeTransactionFilters,
-  filterChip,
-  openTransactionFilter,
-} from '../../utils/transaction-filters';
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  expect,
+  filterPanel,
+  test,
+  transactionList,
+  transactionRow,
+} from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
+import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {filterChip} from '../../utils/transaction-filters';
 
-test.use({storageState: VERIFIED_USER_AUTH_FILE});
+const HOLDER = 'Jane Example';
+const SAVINGS_IBAN = 'NL91ABNA0417164300';
 
-for (const [value, label] of [
-  ['SPENDING', 'Spending'],
-  ['INCOME', 'Income'],
-  ['INTERNAL', 'Internal movements'],
-  ['CURRENCY_EXCHANGE', 'Currency exchange'],
-  ['OWN_TRANSFER', 'Own transfer'],
-]) {
-  test(`cash flow ${label} is selectable and renders real filtered results`, async ({page}) => {
-    await page.goto('/transactions');
-    await openTransactionFilter(page, 'Cash flow');
-    const responsePromise = page.waitForResponse(
-      (response) =>
-        response.url().includes(`filter%5BcashFlows%5D%5B%5D=${value}`) &&
-        !response.url().includes('/totals'),
+const payment = (
+  amount: string,
+  bookingDate: string,
+  name: string,
+  category: BankTransactionCategory,
+  categorySource: BankTransactionCategorizationSource = 'AI',
+): TestBankTransactionInput => ({
+  amount,
+  bookingDate,
+  description: name,
+  counterpartyName: name,
+  category,
+  categoryStatus: 'COMPLETED',
+  categorySource,
+});
+
+const SPENDING = [
+  'Example Shop',
+  'Example Cafe',
+  'Example Market',
+  'Example Store',
+  'Example Bakery',
+  'Example Refund',
+];
+const OWN_TRANSFER = ['Online banking transfer to Savings', `Payment from ${HOLDER}`];
+const EXCHANGE = ['Exchanged to USD', 'Exchanged to USD'];
+
+async function addMonth(
+  page: Page,
+  bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+) {
+  const chosen = await page.request.put(`${API_URL}/reporting-currency`, {
+    data: {currency: 'EUR'} satisfies ReportingCurrencyUpdateRequest,
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(chosen.status()).toBe(200);
+  await bankData({
+    accounts: [
+      {
+        name: HOLDER,
+        transactionsFetchedThrough: '2026-08-31',
+        transactions: [
+          payment('-12.50', '2026-08-24', 'Example Shop', 'GROCERIES'),
+          payment('-4.50', '2026-08-23', 'Example Cafe', 'EATING_OUT'),
+          payment('-15.00', '2026-08-22', 'Example Market', 'GROCERIES', 'MANUAL'),
+          payment('-60.00', '2026-08-21', 'Example Store', 'SHOPPING'),
+          payment('-3.00', '2026-08-20', 'Example Bakery', 'EATING_OUT'),
+          payment('15.00', '2026-08-19', 'Example Refund', 'REFUND'),
+          payment('2000.00', '2026-08-18', 'Example Employer', 'INCOME'),
+          {
+            amount: '-200.00',
+            bookingDate: '2026-08-17',
+            description: OWN_TRANSFER[0],
+            counterpartyIban: SAVINGS_IBAN,
+          },
+          {amount: '-80.00', bookingDate: '2026-08-16', description: EXCHANGE[0]},
+        ],
+      },
+      {
+        name: HOLDER,
+        iban: SAVINGS_IBAN,
+        transactions: [{amount: '200.00', bookingDate: '2026-08-17', description: OWN_TRANSFER[1]}],
+      },
+      {
+        name: HOLDER,
+        currency: 'USD',
+        transactions: [
+          {amount: '92.00', bookingDate: '2026-08-16', currency: 'USD', description: EXCHANGE[1]},
+        ],
+      },
+    ],
+  });
+}
+
+async function expectRows(page: Page, titles: string[]) {
+  await expect(transactionList(page).rows).toHaveCount(titles.length);
+  for (const title of new Set(titles))
+    await expect(transactionRow(page, title).root).toHaveCount(
+      titles.filter((each) => each === title).length,
     );
+}
+
+const cashFlows = (page: Page) =>
+  JSON.parse(new URL(page.url()).searchParams.get('cashFlows')!) as string[];
+const chipPanel = (page: Page) =>
+  page.getByRole('dialog').filter({hasNot: page.getByRole('searchbox', {name: 'Search filters'})});
+
+test.beforeEach(async ({page, bankData}) => addMonth(page, bankData));
+
+for (const [value, label, titles] of [
+  ['SPENDING', 'Spending', SPENDING],
+  ['INCOME', 'Income', ['Example Employer']],
+  ['INTERNAL', 'Internal movements', [...OWN_TRANSFER, ...EXCHANGE]],
+  ['CURRENCY_EXCHANGE', 'Currency exchange', EXCHANGE],
+  ['OWN_TRANSFER', 'Own transfer', OWN_TRANSFER],
+] as const) {
+  test(`cash flow ${label} is selectable and lists the rows it covers`, async ({page}) => {
+    await page.goto('/transactions');
+    await expect(transactionList(page).rows).toHaveCount(11);
+    await filterPanel(page).open('Cash flow');
     await page.getByRole('option', {name: label, exact: true}).click();
-    const response = await responsePromise;
-    expect(response.ok()).toBe(true);
-    const list = (await response.json()) as {total: number; transactions: BankTransaction[]};
-    expect(JSON.parse(new URL(page.url()).searchParams.get('cashFlows')!) as string[]).toEqual([
-      value,
-    ]);
+    await expect.poll(() => cashFlows(page)).toEqual([value]);
     await page.keyboard.press('Escape');
-    await expect(
-      page.getByRole('button', {name: `Remove filter: ${label}`, exact: true}),
-    ).toBeVisible();
-    if (list.total === 0) {
-      await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
-    } else {
-      for (const row of list.transactions) {
-        await expect(page.getByTestId(`bank-transaction-row-${row.id}`)).toBeVisible();
-        if (value === 'SPENDING' || value === 'INCOME') {
-          expect(row.financialEventType).not.toBe('CURRENCY_EXCHANGE');
-          expect(row.ownTransfer).toBeNull();
-        }
-        if (value === 'SPENDING') {
-          expect(
-            row.direction === 'EXPENSE' ||
-              (row.direction === 'INCOME' && row.category === 'REFUND'),
-          ).toBe(true);
-        }
-        if (value === 'CURRENCY_EXCHANGE') expect(row.financialEventType).toBe('CURRENCY_EXCHANGE');
-        if (value === 'OWN_TRANSFER') expect(row.ownTransfer).not.toBeNull();
-        if (value === 'INCOME') {
-          expect(row.direction).toBe('INCOME');
-          expect(row.category).not.toBe('REFUND');
-        }
-      }
-    }
+    await expect(filterChip(page, label)).toBeVisible();
+    await expectRows(page, [...titles]);
   });
 }
 
@@ -76,20 +146,17 @@ test('mobile pickers share combined drills, preserve category status and clear a
   await expect(
     page.getByRole('button', {name: 'Remove filter: Categorization failed'}),
   ).toBeVisible();
-  const drawer = await openTransactionFilter(page, 'Cash flow');
+  const drawer = await filterPanel(page).open('Cash flow');
   for (const label of ['Spending', 'Income']) {
-    await expect(drawer.getByRole('option', {name: label, exact: true})).toHaveAttribute(
-      'data-filter-selected',
-      'true',
-    );
+    await expect(
+      drawer.getByRole('option', {name: label, exact: true}),
+    ).toHaveAccessibleDescription('Selected');
   }
   await drawer.getByRole('option', {name: 'Internal movements', exact: true}).click();
-  await expect
-    .poll(() => JSON.parse(new URL(page.url()).searchParams.get('cashFlows')!) as string[])
-    .toEqual(['SPENDING', 'INCOME', 'INTERNAL']);
+  await expect.poll(() => cashFlows(page)).toEqual(['SPENDING', 'INCOME', 'INTERNAL']);
   expect(new URL(page.url()).searchParams.get('baseAmount')).toBe('MISSING');
   expect(JSON.parse(new URL(page.url()).searchParams.get('categoryStatuses')!)).toEqual(['FAILED']);
-  await closeTransactionFilters(page);
+  await filterPanel(page).close();
   await page.getByRole('button', {name: 'Clear', exact: true}).click();
   await expect.poll(() => new URL(page.url()).searchParams.has('cashFlows')).toBe(false);
   expect(new URL(page.url()).searchParams.has('baseAmount')).toBe(false);
@@ -132,7 +199,7 @@ test('filters set from a panel and from the search box narrow the real list, sho
   expect(first.ok()).toBe(true);
   expect(first.url()).not.toContain('filter');
   await expect(page).not.toHaveURL(/pageIndex|pageSize/);
-  await openTransactionFilter(page, 'Cash flow');
+  await filterPanel(page).open('Cash flow');
   const responsePromise = page.waitForResponse(
     (response) =>
       response.url().includes('filter%5BcashFlows%5D%5B%5D=SPENDING') &&
@@ -150,17 +217,16 @@ test('filters set from a panel and from the search box narrow the real list, sho
   await expect(page).toHaveURL(/cashFlows/);
   const search = new URL(page.url()).searchParams;
   expect(JSON.parse(search.get('cashFlows')!)).toEqual(['SPENDING']);
-  await expect(page.getByRole('option', {name: 'Spending', exact: true})).toHaveAttribute(
-    'data-filter-selected',
-    'true',
-  );
+  await expect(
+    page.getByRole('option', {name: 'Spending', exact: true}),
+  ).toHaveAccessibleDescription('Selected');
   await page.getByRole('button', {name: 'Reset Cash flow', exact: true}).click();
   await expect(page).not.toHaveURL(/cashFlows/);
   await page.getByRole('option', {name: 'Spending', exact: true}).click();
-  const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
+  const chips = transactionList(page).chips;
   await expect(chips).toHaveText(['Spending']);
 
-  type Listed = {total: number; transactions: BankTransaction[]};
+  type Listed = BankTransactionsResponse;
   const listed = (params: Record<string, string>) =>
     page.waitForResponse((response) => {
       const url = new URL(response.url());
@@ -171,51 +237,50 @@ test('filters set from a panel and from the search box narrow the real list, sho
     });
   const sizes = (list: Listed) =>
     list.transactions.map((row) => Math.abs(Number(row.amountInBaseCurrency)));
-  const rows = page.getByTestId(/^bank-transaction-row-/);
+  const rows = transactionList(page).rows;
 
-  const amountPanel = await openTransactionFilter(page, 'Amount');
+  const amountPanel = await filterPanel(page).open('Amount');
   const fromTen = listed({'filter[amount][min]': '10', 'filter[cashFlows][]': 'SPENDING'});
   await amountPanel.getByRole('textbox', {name: 'At least'}).fill('10');
   const atLeastTen = (await (await fromTen).json()) as Listed;
-  expect(atLeastTen.total).toBeGreaterThan(0);
-  expect(atLeastTen.total).toBeLessThan((list as Listed).total);
+  expect((list as Listed).total).toBe(SPENDING.length);
+  expect(atLeastTen.total).toBe(4);
   expect(sizes(atLeastTen).every((size) => size >= 10)).toBe(true);
-  await closeTransactionFilters(page);
+  await filterPanel(page).close();
   await expect(chips).toHaveText(['At least €10', 'Spending']);
   await expect(rows).toHaveCount(atLeastTen.total);
 
   await page.getByRole('button', {name: 'Change filter: At least €10', exact: true}).click();
-  const chipPanel = page.getByTestId('bank-transaction-filter-panel');
+  const changePanel = chipPanel(page);
   const toTwenty = listed({'filter[amount][min]': '10', 'filter[amount][max]': '20'});
-  await chipPanel.getByRole('textbox', {name: 'At most'}).fill('20');
+  await changePanel.getByRole('textbox', {name: 'At most'}).fill('20');
   const tenToTwenty = (await (await toTwenty).json()) as Listed;
-  expect(tenToTwenty.total).toBeGreaterThan(0);
-  expect(tenToTwenty.total).toBeLessThan(atLeastTen.total);
+  expect(tenToTwenty.total).toBe(3);
   expect(sizes(tenToTwenty).every((size) => size >= 10 && size <= 20)).toBe(true);
   await page.keyboard.press('Escape');
-  await expect(chipPanel).toBeHidden();
+  await expect(changePanel).toBeHidden();
   await expect(chips).toHaveText(['€10 – €20', 'Spending']);
   await expect(rows).toHaveCount(tenToTwenty.total);
 
-  await page.getByTestId('bank-transaction-filters-trigger').click();
-  const menu = page.getByTestId('bank-transaction-filters');
+  await filterPanel(page).trigger.click();
+  const menu = filterPanel(page).root;
   await menu.getByRole('searchbox', {name: 'Search filters'}).fill('manu');
-  const found = menu.getByTestId('bank-transaction-filters-matches').getByRole('button');
+  const found = menu.getByRole('list', {name: 'Matching filters'}).getByRole('button');
   await expect(found).toHaveText(['ManualCategory source']);
   const manual = listed({'filter[categorySources][]': 'MANUAL', 'filter[amount][max]': '20'});
   await found.click();
   expect((await manual).ok()).toBe(true);
   await expect(found).toHaveAttribute('aria-pressed', 'true');
-  await closeTransactionFilters(page);
+  await filterPanel(page).close();
   await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual']);
   await page.getByRole('button', {name: 'Change filter: Manual', exact: true}).click();
-  await chipPanel.getByRole('option', {name: 'From your history', exact: true}).click();
+  await changePanel.getByRole('option', {name: 'From your history', exact: true}).click();
   await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual +1']);
-  await expect(chipPanel).toBeVisible();
-  await chipPanel.getByRole('option', {name: 'From your history', exact: true}).click();
+  await expect(changePanel).toBeVisible();
+  await changePanel.getByRole('option', {name: 'From your history', exact: true}).click();
   await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual']);
   await page.keyboard.press('Escape');
-  await expect(chipPanel).toBeHidden();
+  await expect(changePanel).toBeHidden();
 
   await filterChip(page, 'Manual').click();
   await expect(page).not.toHaveURL(/categorySources/);
@@ -230,10 +295,10 @@ test('the filter search box finds filters, quick ranges and merchants, and the A
   page,
 }) => {
   await page.goto('/transactions');
-  const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
-  const chipPanel = page.getByTestId('bank-transaction-filter-panel');
-  const menu = page.getByTestId('bank-transaction-filters');
-  const found = menu.getByTestId('bank-transaction-filters-matches').getByRole('button');
+  const chips = transactionList(page).chips;
+  const changePanel = chipPanel(page);
+  const menu = filterPanel(page).root;
+  const found = menu.getByRole('list', {name: 'Matching filters'}).getByRole('button');
   const listed = (params: Record<string, string>) =>
     page.waitForResponse((response) => {
       const url = new URL(response.url());
@@ -243,7 +308,7 @@ test('the filter search box finds filters, quick ranges and merchants, and the A
       );
     });
 
-  await page.getByTestId('bank-transaction-filters-trigger').click();
+  await filterPanel(page).trigger.click();
   const filterSearch = menu.getByRole('searchbox', {name: 'Search filters'});
   for (const [typed, filter] of [
     ['dat', 'Date'],
@@ -262,13 +327,13 @@ test('the filter search box finds filters, quick ranges and merchants, and the A
   await expect(menu).toBeHidden();
   await expect(chips).toHaveText(['At most €50']);
   await page.getByRole('button', {name: 'Change filter: At most €50', exact: true}).click();
-  const atMost = chipPanel.getByRole('textbox', {name: 'At most'});
+  const atMost = changePanel.getByRole('textbox', {name: 'At most'});
   await atMost.fill('25.50');
   await expect(chips).toHaveText(['At most €25.50']);
   await expect(atMost).toHaveValue('25.50');
-  const atLeast = chipPanel.getByRole('textbox', {name: 'At least'});
+  const atLeast = changePanel.getByRole('textbox', {name: 'At least'});
   await atMost.fill('40');
-  await chipPanel.getByRole('radio', {name: 'Over €100'}).dispatchEvent('click');
+  await changePanel.getByRole('radio', {name: 'Over €100'}).dispatchEvent('click');
   await expect(atMost).toHaveValue('');
   await expect(atLeast).toHaveValue('100.01');
   await expect(chips).toHaveText(['Over €100']);
@@ -280,12 +345,12 @@ test('the filter search box finds filters, quick ranges and merchants, and the A
   await expect(chips).toHaveText(['At most €30']);
   await atMost.fill('');
   await expect(page).not.toHaveURL(/amount/);
-  await expect(chipPanel).toBeVisible();
+  await expect(changePanel).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(chipPanel).toBeHidden();
+  await expect(changePanel).toBeHidden();
   await expect(chips).toHaveCount(0);
 
-  await page.getByTestId('bank-transaction-filters-trigger').click();
+  await filterPanel(page).trigger.click();
   await filterSearch.fill('under');
   await expect(found).toHaveText(['Under €10Amount']);
   const underTen = listed({'filter[amount][max]': '9.99'});
@@ -298,15 +363,7 @@ test('the filter search box finds filters, quick ranges and merchants, and the A
   await expect(page).toHaveURL(/[?&]date=/);
   await expect(found).toHaveAttribute('aria-pressed', 'true');
 
-  const merchants = (await (await page.request.get(`${API_URL}/merchants`)).json()) as {
-    merchants: {name: string}[];
-  };
-  let releaseMerchants!: () => void;
-  const merchantsHeld = new Promise<void>((resolve) => (releaseMerchants = resolve));
-  await page.route(/\/merchants\?search=/, async (route) => {
-    await merchantsHeld;
-    await route.continue();
-  });
+  const releaseMerchants = await holdRequests(page, /\/merchants\?search=/);
   const searchStatus = menu.getByRole('status');
   try {
     const asked = page.waitForRequest(/\/merchants\?search=zzqx/);
@@ -318,20 +375,18 @@ test('the filter search box finds filters, quick ranges and merchants, and the A
     releaseMerchants();
   }
   await expect(searchStatus).toHaveText('No filters found');
-  await filterSearch.fill(merchants.merchants[0].name);
-  await expect(found.filter({hasText: merchants.merchants[0].name}).first()).toContainText(
-    'Merchant',
-  );
+  await filterSearch.fill('Example Store');
+  await expect(found.filter({hasText: 'Example Store'}).first()).toContainText('Merchant');
   await filterSearch.fill('');
-  await closeTransactionFilters(page);
+  await filterPanel(page).close();
   await expect(chips).toHaveText(['This month', 'Under €10']);
 });
 
-for (const mobile of [false, true]) {
-  test(`connected internal movements remain editable after opening a category’s transactions (${mobile ? 'mobile' : 'desktop'})`, async ({
+for (const width of [1440, 390]) {
+  test(`connected internal movements remain editable after opening a category’s transactions at ${width} px`, async ({
     page,
   }) => {
-    await page.setViewportSize({width: mobile ? 390 : 1440, height: 900});
+    await page.setViewportSize({width, height: 900});
     await page.goto('/insights?period=2026-08');
     await page
       .getByRole('region', {name: 'By category'})
@@ -342,100 +397,91 @@ for (const mobile of [false, true]) {
     await page.getByRole('link', {name: 'Open in Transactions'}).click();
     await expect(page).toHaveURL(/transactions/);
     const dateParam = new URL(page.url()).searchParams.get('date');
-    await openTransactionFilter(page, 'Cash flow');
+    await filterPanel(page).open('Cash flow');
     const parent = page.getByRole('option', {name: 'Internal movements', exact: true});
     const exchange = page.getByRole('option', {name: 'Currency exchange', exact: true});
     const transfer = page.getByRole('option', {name: 'Own transfer', exact: true});
     await parent.click();
-    await expect(exchange).toHaveAttribute('data-filter-selected', 'true');
-    await expect(transfer).toHaveAttribute('data-filter-selected', 'true');
-    await expect(parent).toHaveAttribute('data-filter-selected', 'true');
-    await expect
-      .poll(() => JSON.parse(new URL(page.url()).searchParams.get('cashFlows')!) as string[])
-      .toEqual(['SPENDING', 'INTERNAL']);
+    await expect(exchange).toHaveAccessibleDescription('Selected');
+    await expect(transfer).toHaveAccessibleDescription('Selected');
+    await expect(parent).toHaveAccessibleDescription('Selected');
+    await expect.poll(() => cashFlows(page)).toEqual(['SPENDING', 'INTERNAL']);
     await exchange.click();
-    await expect(parent).toHaveAttribute('data-filter-selected', 'mixed');
     await expect(parent).toHaveAccessibleDescription('Partially selected');
-    await expect
-      .poll(() => JSON.parse(new URL(page.url()).searchParams.get('cashFlows')!) as string[])
-      .toEqual(['SPENDING', 'OWN_TRANSFER']);
+    await expect.poll(() => cashFlows(page)).toEqual(['SPENDING', 'OWN_TRANSFER']);
     await exchange.click();
-    await expect(parent).toHaveAttribute('data-filter-selected', 'true');
-    await expect
-      .poll(() => JSON.parse(new URL(page.url()).searchParams.get('cashFlows')!) as string[])
-      .toEqual(['SPENDING', 'INTERNAL']);
-    if (!mobile)
-      await expect(
-        page.getByRole('button', {name: 'Remove filter: Spending, Internal movements'}),
-      ).toBeVisible();
+    await expect(parent).toHaveAccessibleDescription('Selected');
+    await expect.poll(() => cashFlows(page)).toEqual(['SPENDING', 'INTERNAL']);
+    await filterPanel(page).close();
+    await expect(filterChip(page, 'Spending, Internal movements')).toBeVisible();
+    await filterPanel(page).open('Cash flow');
     await parent.click();
-    await expect(exchange).toHaveAttribute('data-filter-selected', 'false');
-    await expect(transfer).toHaveAttribute('data-filter-selected', 'false');
+    await expect(exchange).toHaveAccessibleDescription('Not selected');
+    await expect(transfer).toHaveAccessibleDescription('Not selected');
     expect(new URL(page.url()).searchParams.get('date')).toBe(dateParam);
-    await expect
-      .poll(() => JSON.parse(new URL(page.url()).searchParams.get('cashFlows')!) as string[])
-      .toEqual(['SPENDING']);
+    await expect.poll(() => cashFlows(page)).toEqual(['SPENDING']);
   });
 }
 
-function internalFilterLabel(values: string[]) {
-  if (values.includes('INTERNAL') || values.length === 2) return 'Internal movements';
-  if (values[0] === 'OWN_TRANSFER') return 'Own transfer';
-  return 'Currency exchange';
-}
-
-for (const mobile of [false, true]) {
-  for (const [key, values, remaining] of [
-    ['cashFlows', ['INTERNAL'], 'OWN_TRANSFER'],
-    ['cashFlows', ['CURRENCY_EXCHANGE', 'OWN_TRANSFER'], 'OWN_TRANSFER'],
-    ['cashFlows', ['INTERNAL', 'CURRENCY_EXCHANGE'], 'OWN_TRANSFER'],
-    ['cashFlows', ['CURRENCY_EXCHANGE'], 'OWN_TRANSFER'],
-  ] as [string, string[], string][]) {
-    test(`internal URL ${key} ${values.join('+')} can be narrowed and cleared (${mobile ? 'mobile' : 'desktop'})`, async ({
+for (const width of [1440, 390]) {
+  for (const {values, chip, shown, start, clicks} of [
+    {
+      values: ['INTERNAL'],
+      chip: 'Internal movements',
+      shown: ['INTERNAL'],
+      start: 'Selected',
+      clicks: [['Currency exchange', 'Partially selected']],
+    },
+    {
+      values: ['CURRENCY_EXCHANGE', 'OWN_TRANSFER'],
+      chip: 'Internal movements',
+      shown: ['INTERNAL'],
+      start: 'Selected',
+      clicks: [['Currency exchange', 'Partially selected']],
+    },
+    {
+      values: ['INTERNAL', 'CURRENCY_EXCHANGE'],
+      chip: 'Internal movements',
+      shown: ['INTERNAL'],
+      start: 'Selected',
+      clicks: [['Currency exchange', 'Partially selected']],
+    },
+    {
+      values: ['CURRENCY_EXCHANGE'],
+      chip: 'Currency exchange',
+      shown: ['CURRENCY_EXCHANGE'],
+      start: 'Partially selected',
+      clicks: [
+        ['Internal movements', 'Selected'],
+        ['Currency exchange', 'Partially selected'],
+      ],
+    },
+  ]) {
+    test(`internal URL cashFlows ${values.join('+')} can be narrowed to own transfers and cleared at ${width} px`, async ({
       page,
     }) => {
-      await page.setViewportSize({width: mobile ? 390 : 1440, height: 900});
+      await page.setViewportSize({width, height: 900});
       const params = new URLSearchParams({
-        [key]: JSON.stringify(values),
+        cashFlows: JSON.stringify(values),
         baseAmount: 'PRESENT',
         categoryStatuses: JSON.stringify(['FAILED']),
       });
       await page.goto(`/transactions?${params}`);
-      await expect(
-        page.getByRole('button', {
-          name: `Remove filter: ${internalFilterLabel(values)}`,
-          exact: true,
-        }),
-      ).toBeVisible();
-      await openTransactionFilter(page, 'Cash flow');
+      await expect(filterChip(page, chip)).toBeVisible();
+      await filterPanel(page).open('Cash flow');
       const parent = page.getByRole('option', {name: 'Internal movements', exact: true});
-      const both = values.includes('INTERNAL') || values.length === 2;
-      await expect(parent).toHaveAttribute('data-filter-selected', both ? 'true' : 'mixed');
-      await expect
-        .poll(() => JSON.parse(new URL(page.url()).searchParams.get('cashFlows')!) as string[])
-        .toEqual(both ? ['INTERNAL'] : values);
-      if (both) {
-        await page.getByRole('option', {name: 'Currency exchange', exact: true}).click();
-      } else {
-        await parent.click();
-        await expect(parent).toHaveAttribute('data-filter-selected', 'true');
-        const removedLabel = remaining === 'OWN_TRANSFER' ? 'Currency exchange' : 'Own transfer';
-        await page.getByRole('option', {name: removedLabel, exact: true}).click();
+      await expect(parent).toHaveAccessibleDescription(start);
+      await expect.poll(() => cashFlows(page)).toEqual(shown);
+      for (const [option, parentState] of clicks) {
+        await page.getByRole('option', {name: option, exact: true}).click();
+        await expect(parent).toHaveAccessibleDescription(parentState);
       }
-      await expect(parent).toHaveAttribute('data-filter-selected', 'mixed');
-      await expect
-        .poll(() => JSON.parse(new URL(page.url()).searchParams.get('cashFlows')!) as string[])
-        .toEqual([remaining]);
+      await expect.poll(() => cashFlows(page)).toEqual(['OWN_TRANSFER']);
       const search = new URL(page.url()).searchParams;
       expect(search.get('baseAmount')).toBe('PRESENT');
       expect(JSON.parse(search.get('categoryStatuses')!)).toEqual(['FAILED']);
-      await page
-        .getByRole('option', {
-          name: remaining === 'OWN_TRANSFER' ? 'Own transfer' : 'Currency exchange',
-          exact: true,
-        })
-        .click();
-      await expect(parent).toHaveAttribute('data-filter-selected', 'false');
+      await page.getByRole('option', {name: 'Own transfer', exact: true}).click();
+      await expect(parent).toHaveAccessibleDescription('Not selected');
       await expect.poll(() => new URL(page.url()).searchParams.has('cashFlows')).toBe(false);
     });
   }
@@ -445,8 +491,8 @@ test('a bound that Back drops from the address leaves its field, and stays dropp
   page,
 }) => {
   await page.goto('/transactions');
-  const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
-  const panel = await openTransactionFilter(page, 'Amount');
+  const chips = transactionList(page).chips;
+  const panel = await filterPanel(page).open('Amount');
   const atLeast = panel.getByRole('textbox', {name: 'At least'});
 
   await atLeast.fill('50');
@@ -454,7 +500,7 @@ test('a bound that Back drops from the address leaves its field, and stays dropp
   await page.goBack();
   await expect(page).not.toHaveURL(/amount/);
   await expect(atLeast).toHaveValue('');
-  await closeTransactionFilters(page);
+  await filterPanel(page).close();
   await expect(chips).toHaveCount(0);
   await expect(page).not.toHaveURL(/amount/);
 });
@@ -463,8 +509,8 @@ test('the Amount panel shows no error for a number on its way to an amount, one 
   page,
 }) => {
   await page.goto('/transactions');
-  const chips = page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
-  const panel = await openTransactionFilter(page, 'Amount');
+  const chips = transactionList(page).chips;
+  const panel = await filterPanel(page).open('Amount');
   const atLeast = panel.getByRole('textbox', {name: 'At least'});
   const atMost = panel.getByRole('textbox', {name: 'At most'});
   const error = panel.getByRole('alert');
@@ -485,7 +531,7 @@ test('the Amount panel shows no error for a number on its way to an amount, one 
   expect(await page.evaluate(() => Reflect.get(window, 'amountErrors') as number)).toBe(0);
 
   await atMost.fill('300.123');
-  expect(await error.count()).toBe(1);
+  await expect(error).toHaveCount(1, {timeout: 100});
   await expect(error).toHaveText('Enter an amount, such as 25 or 25.50.');
   await atMost.fill('.');
   await expect(error).toHaveText('Enter an amount, such as 25 or 25.50.');

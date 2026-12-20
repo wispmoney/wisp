@@ -1,62 +1,41 @@
 import type {Page} from '@playwright/test';
 
-import {createAccount} from '../../data/account.data';
-import {expect, test} from '../../fixtures';
-import {overSettings, settingsDialog} from '../../utils/settings';
-import {countAfterToasts} from '../../utils/toasts';
+import {expect, securitySettings, settingsDialog, sidebar, test} from '../../fixtures';
+import {fulfillError, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {OTHER_DEVICE, logInOnOtherDevice} from '../../utils/other-device';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
-const account = createAccount({
-  id: '00000000-0000-4000-8000-000000000001',
-  name: 'Alex Example',
-  email: 'alex@example.com',
-});
+const deviceConfirmation = (page: Page) =>
+  page.getByRole('dialog', {name: `Log out ${OTHER_DEVICE}?`});
+const logOutDevice = (page: Page) =>
+  deviceConfirmation(page).getByRole('button', {name: 'Log out', exact: true});
+const othersConfirmation = (page: Page) =>
+  page.getByRole('dialog', {name: 'Log out other devices'});
 
-const session = (id: string, isCurrent: boolean) => ({
-  id,
-  name: isCurrent ? 'Safari on a phone' : 'Firefox on a laptop',
-  ip: '192.0.2.1',
-  location: 'Example City',
-  deviceType: isCurrent ? 'mobile' : 'desktop',
-  browserType: isCurrent ? 'Safari' : 'Firefox',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  lastSeenAt: '2026-01-01T00:00:00.000Z',
-  isCurrent,
-});
+function holdFailure(page: Page, url: string, method: string) {
+  return holdRequests(page, url, {
+    method,
+    then: (route) => fulfillError(route, 500, 'Synthetic failure'),
+  });
+}
 
-const logOutOther = (page: Page) =>
-  page
-    .getByTestId('session-card')
-    .and(page.locator('[data-current-session="false"]'))
-    .getByRole('button', {name: 'Log out Firefox on a laptop', exact: true});
-
-test.use({storageState: {cookies: [], origins: []}});
-
-test.beforeEach(async ({page}) => {
-  await page.route('**/accounts/me', (route) => route.fulfill({json: account}));
-  await page.route('**/auth/sessions', (route) =>
-    route.request().method() === 'GET'
-      ? route.fulfill({json: [session('current', true), session('other', false)]})
-      : route.fulfill({status: 500, json: {message: 'Synthetic failure'}}),
-  );
+test.beforeEach(async ({playwright, freshAccount}) => {
+  await logInOnOtherDevice(playwright, freshAccount);
 });
 
 test('a failed device logout is reported in its confirmation, which stays open to try again', async ({
   page,
 }) => {
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route('**/auth/sessions/other', async (route) => {
-    await held;
-    await route.fulfill({status: 500, json: {message: 'Synthetic failure'}});
-  });
+  const release = await holdFailure(page, '**/auth/sessions/*', 'DELETE');
   await page.goto('/settings/security');
-  await logOutOther(page).click();
-  const confirmation = overSettings(page);
-  const logOut = confirmation.getByTestId('revoke-session-button');
+  await securitySettings(page)
+    .otherDevices.getByRole('button', {name: /^Log out /})
+    .click();
+  const confirmation = deviceConfirmation(page);
+  const logOut = logOutDevice(page);
   await logOut.click();
   try {
-    await expect(logOut).toHaveText('Logging out…');
-    await expect(logOut).toBeDisabled();
+    await expect(confirmation.getByRole('button', {name: 'Logging out…'})).toBeDisabled();
   } finally {
     release();
   }
@@ -65,49 +44,41 @@ test('a failed device logout is reported in its confirmation, which stays open t
   );
   expect(await countAfterToasts(page, page.getByText(/Couldn't log out the device/))).toBe(1);
   await expect(confirmation).toBeVisible();
-  await expect(logOut).toHaveText('Log out');
   await expect(logOut).toBeEnabled();
 });
 
 test('a device logout that fails after its confirmation closed toasts once', async ({page}) => {
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route('**/auth/sessions/other', async (route) => {
-    await held;
-    await route.fulfill({status: 500, json: {message: 'Synthetic failure'}});
-  });
+  const release = await holdFailure(page, '**/auth/sessions/*', 'DELETE');
   await page.goto('/settings/security');
-  await logOutOther(page).click();
-  const confirmation = overSettings(page);
-  await confirmation.getByTestId('revoke-session-button').click();
+  await securitySettings(page)
+    .otherDevices.getByRole('button', {name: /^Log out /})
+    .click();
+  await logOutDevice(page).click();
   try {
     await page.keyboard.press('Escape');
   } finally {
     release();
   }
-  await expect(confirmation).toBeHidden();
+  await expect(deviceConfirmation(page)).toBeHidden();
   const failure = page.getByText("Couldn't log out the device. Try again.");
   await expect(failure).toBeVisible();
   expect(await countAfterToasts(page, failure)).toBe(1);
 });
 
 test('a device logout that fails after leaving Security toasts once', async ({page}) => {
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route('**/auth/sessions/other', async (route) => {
-    await held;
-    await route.fulfill({status: 500, json: {message: 'Synthetic failure'}});
-  });
+  const release = await holdFailure(page, '**/auth/sessions/*', 'DELETE');
   await page.goto('/help');
-  await page.getByRole('link', {name: 'Settings', exact: true}).click();
-  await settingsDialog(page).getByRole('link', {name: 'Security'}).click();
+  await sidebar(page).settings.click();
+  await settingsDialog(page).section('Security').click();
   await expect(page).toHaveURL(/\/settings\/security$/);
-  await logOutOther(page).click();
-  await overSettings(page).getByTestId('revoke-session-button').click();
+  await securitySettings(page)
+    .otherDevices.getByRole('button', {name: /^Log out /})
+    .click();
+  await logOutDevice(page).click();
   try {
     await page.goBack();
     await expect(page).toHaveURL(/\/help$/);
-    await expect(settingsDialog(page)).toHaveCount(0);
+    await expect(settingsDialog(page).root).toHaveCount(0);
   } finally {
     release();
   }
@@ -119,24 +90,18 @@ test('a device logout that fails after leaving Security toasts once', async ({pa
 test('a confirmation reopened while a device logs out shows it running, then its failure', async ({
   page,
 }) => {
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route('**/auth/sessions/other', async (route) => {
-    await held;
-    await route.fulfill({status: 500, json: {message: 'Synthetic failure'}});
-  });
+  const release = await holdFailure(page, '**/auth/sessions/*', 'DELETE');
   await page.goto('/settings/security');
-  const otherSession = logOutOther(page);
+  const otherSession = securitySettings(page).otherDevices.getByRole('button', {name: /^Log out /});
   await otherSession.click();
-  const confirmation = overSettings(page);
-  const logOut = confirmation.getByTestId('revoke-session-button');
-  await logOut.click();
+  const confirmation = deviceConfirmation(page);
+  await logOutDevice(page).click();
+  const pending = confirmation.getByRole('button', {name: 'Logging out…'});
   try {
     await page.keyboard.press('Escape');
     await expect(confirmation).toBeHidden();
     await otherSession.click();
-    await expect(logOut).toHaveText('Logging out…');
-    await expect(logOut).toBeDisabled();
+    await expect(pending).toBeDisabled();
   } finally {
     release();
   }
@@ -145,32 +110,24 @@ test('a confirmation reopened while a device logs out shows it running, then its
     "Couldn't log out the device. Try again.",
   );
   expect(await countAfterToasts(page, failure)).toBe(1);
-  await expect(logOut).toBeEnabled();
+  await expect(logOutDevice(page)).toBeEnabled();
 });
 
 test('logging out all other devices that fails after its confirmation closed toasts once', async ({
   page,
 }) => {
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route('**/auth/sessions', async (route) => {
-    if (route.request().method() !== 'DELETE') return route.fallback();
-    await held;
-    await route.fallback();
-  });
+  const release = await holdFailure(page, '**/auth/sessions', 'DELETE');
   await page.goto('/settings/security');
-  await page.getByTestId('revoke-all-sessions-button').click();
-  const dialog = overSettings(page);
-  await page.getByTestId('revoke-all-sessions-button-confirm').click();
+  await securitySettings(page).logOutOthers.click();
+  const dialog = othersConfirmation(page);
+  await securitySettings(page).confirmLogOutOthers.click();
   try {
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(dialog).toBeHidden();
   } finally {
     release();
   }
-  await expect(page.locator('[data-sonner-toast]')).toHaveText(
-    "Couldn't log out the other devices. Try again.",
-  );
+  await expect(toasts(page)).toHaveText("Couldn't log out the other devices. Try again.");
   expect(await countAfterToasts(page, page.getByText(/Couldn't log out the other devices/))).toBe(
     1,
   );
@@ -179,28 +136,19 @@ test('logging out all other devices that fails after its confirmation closed toa
 test('logging out all other devices that fails after Back closed Settings toasts once', async ({
   page,
 }) => {
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route('**/auth/sessions', async (route) => {
-    if (route.request().method() !== 'DELETE') return route.fallback();
-    await held;
-    await route.fallback();
-  });
+  const release = await holdFailure(page, '**/auth/sessions', 'DELETE');
   await page.goto('/accounts');
-  await page.getByTestId('app-sidebar').getByRole('link', {name: 'Settings'}).click();
-  const settings = settingsDialog(page);
-  await settings.getByRole('link', {name: /^Security/}).click();
-  await page.getByTestId('revoke-all-sessions-button').click();
-  await page.getByTestId('revoke-all-sessions-button-confirm').click();
+  await sidebar(page).settings.click();
+  await settingsDialog(page).section('Security').click();
+  await securitySettings(page).logOutOthers.click();
+  await securitySettings(page).confirmLogOutOthers.click();
   try {
     await page.goBack();
-    await expect(settings).toBeHidden();
+    await expect(settingsDialog(page).root).toBeHidden();
   } finally {
     release();
   }
-  await expect(page.locator('[data-sonner-toast]')).toHaveText(
-    "Couldn't log out the other devices. Try again.",
-  );
+  await expect(toasts(page)).toHaveText("Couldn't log out the other devices. Try again.");
   expect(await countAfterToasts(page, page.getByText(/Couldn't log out the other devices/))).toBe(
     1,
   );
@@ -210,14 +158,10 @@ test('a rate-limited device list says how long to wait, loads on Try again, and 
   page,
 }) => {
   let limited = true;
-  await page.route('**/auth/sessions', (route) =>
-    limited && route.request().method() === 'GET'
-      ? route.fulfill({status: 429, json: {retryAfterSeconds: 30}})
-      : route.fallback(),
-  );
+  await rateLimited(page, '**/auth/sessions', {method: 'GET', when: () => limited});
   await page.goto('/settings/security');
 
-  const sessions = page.getByRole('region', {name: 'Logged-in devices'});
+  const sessions = settingsDialog(page).root.getByRole('region', {name: 'Logged-in devices'});
   const failure = sessions.getByRole('alert');
   await expect(failure.getByRole('heading')).toHaveText("Couldn't load devices");
   await expect(failure).toContainText('Too many requests for now. Try again in about 30 seconds.');
@@ -226,7 +170,7 @@ test('a rate-limited device list says how long to wait, loads on Try again, and 
 
   limited = false;
   await failure.getByRole('button', {name: 'Try again'}).click();
-  await expect(page.getByTestId('session-card')).toHaveCount(2);
+  await expect(securitySettings(page).devices).toHaveCount(2);
 
   limited = true;
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
@@ -234,5 +178,5 @@ test('a rate-limited device list says how long to wait, loads on Try again, and 
     "Couldn't refresh devicesShowing the last loaded list. Too many requests for now. Try again in about 30 seconds.",
   );
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
-  await expect(page.getByTestId('session-card')).toHaveCount(2);
+  await expect(securitySettings(page).devices).toHaveCount(2);
 });

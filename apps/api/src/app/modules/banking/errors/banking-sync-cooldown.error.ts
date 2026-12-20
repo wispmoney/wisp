@@ -1,4 +1,5 @@
 import {HttpException, HttpStatus} from '@nestjs/common';
+import type {ErrorResponse} from '@wisp/contracts';
 
 import {BANKING_RATE_LIMITED_SYNC_ERROR} from '../api/constants/banking-messages.constants';
 
@@ -11,7 +12,7 @@ export class BankingSyncCooldownError extends HttpException {
 				error: 'Too Many Requests',
 				rateLimitSource: 'enable-banking',
 				retryAfterSeconds,
-			},
+			} satisfies ErrorResponse,
 			HttpStatus.TOO_MANY_REQUESTS,
 		);
 	}

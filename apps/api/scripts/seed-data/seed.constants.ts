@@ -22,22 +22,9 @@ export const SESSION_TEST_ACCOUNT_NAME = 'Session Test Account';
 export const SESSION_TEST_ACCOUNT_EMAIL = 'session-test@test.com';
 export const SESSION_TEST_ACCOUNT_PASSWORD = 'session-test';
 
-export const OWN_TRANSFER_ACCOUNT_NAME = 'Own Transfer Account';
-export const OWN_TRANSFER_ACCOUNT_EMAIL = 'own-transfers@test.com';
-export const OWN_TRANSFER_ACCOUNT_PASSWORD = 'own-transfers';
-
-export const BULK_CATEGORY_ACCOUNT_NAME = 'Bulk Category Account';
-export const BULK_CATEGORY_ACCOUNT_EMAIL = 'bulk-category@test.com';
-export const BULK_CATEGORY_ACCOUNT_PASSWORD = 'bulk-category';
-export const LEFT_OUT_ACCOUNT_NAME = 'Left Out Account';
-export const LEFT_OUT_ACCOUNT_EMAIL = 'left-out@test.com';
-export const LEFT_OUT_ACCOUNT_PASSWORD = 'left-out';
 export const RECURRING_ACCOUNT_NAME = 'Recurring Account';
 export const RECURRING_ACCOUNT_EMAIL = 'recurring@test.com';
 export const RECURRING_ACCOUNT_PASSWORD = 'recurring';
 export const HOME_ACCOUNT_NAME = 'Alex Example';
 export const HOME_ACCOUNT_EMAIL = 'home@test.com';
 export const HOME_ACCOUNT_PASSWORD = 'home-owner';
-export const MISSING_MONTH_ACCOUNT_NAME = 'Missing Month Account';
-export const MISSING_MONTH_ACCOUNT_EMAIL = 'missing-month@test.com';
-export const MISSING_MONTH_ACCOUNT_PASSWORD = 'missing-month';
