@@ -179,7 +179,7 @@ describe('Bank import preview', () => {
 				`/bank-connections/${(await fixtures.connections.findOneByOrFail({accountId: owner.id})).id}/accounts/${account.id}`,
 			)
 			.set('Origin', ORIGIN)
-			.send({alias: 'Example current account'})
+			.send({alias: 'Example current account', bankName: 'Example Bank'})
 			.expect(200);
 
 		const after = await written(owner);
@@ -201,7 +201,7 @@ describe('Bank import preview', () => {
 					cashAccountType: null,
 					maskedIdentifier: null,
 					currency: 'EUR',
-					bankName: null,
+					bankName: 'Example Bank',
 					imported: true,
 					rowCount: 7,
 					rowsAdded: 0,

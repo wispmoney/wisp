@@ -409,7 +409,7 @@ export class BankImportService {
 				cashAccountType: account?.cashAccountType ?? null,
 				maskedIdentifier: account?.maskedIdentifier ?? null,
 				currency: rows.currency,
-				bankName: synced ? account.bankConnection.aspspName.trim() : fileBankName(rows, learnedBanks),
+				bankName: account ? accountBank(account) : fileBankName(rows, learnedBanks),
 				imported: !synced,
 				rowCount: 0,
 				rowsAdded: 0,
