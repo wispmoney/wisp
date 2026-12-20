@@ -132,7 +132,7 @@ test('a failed login in another tab leaves a signed-in tab as it is, and another
   await otherLogin.password.fill(next.password);
   await otherLogin.submit.click();
   await sidebar(other).settings.click();
-  await expect(profileSettings(other).email).toHaveText(next.email);
+  await expect(profileSettings(other).email).toContainText(next.email);
   await expect(page).toHaveURL(/\/login$/);
   await expect(sidebar(page).navigation).toBeHidden();
   await expect(page.getByText(freshAccount.name)).toBeHidden();

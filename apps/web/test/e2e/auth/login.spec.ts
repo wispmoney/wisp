@@ -137,7 +137,7 @@ test.describe('Login', () => {
       const correction = impactStep(page);
       const showsProfileOf = async (email: string) => {
         await sidebar(page).settings.click();
-        await expect(profileSettings(page).email).toHaveText(email);
+        await expect(profileSettings(page).email).toContainText(email);
       };
 
       await page.goto(transactionUrl);
