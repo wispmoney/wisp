@@ -70,7 +70,7 @@ export class OneOffPurchaseService {
 		const find = async (through: string | null, bankAccountIds?: Report['bankAccountIds']) =>
 			baseCurrency === null || through === null
 				? []
-				: this.findBiggest(owner.id, await this.recurringSeriesService.findBills(owner.id, asOf), {
+				: this.findBiggest(owner.id, await this.recurringSeriesService.findBills(owner.id, through), {
 						from: start,
 						through,
 						limit,

@@ -42,6 +42,7 @@ import {
 	PERIOD_SPENDING_FUTURE_PERIOD,
 } from '../api/constants/banking-messages.constants';
 import type {BankTransactionTotalsQueryDto} from '../api/dtos/bank-transaction-query.dto';
+import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
@@ -594,7 +595,7 @@ export class BankTransactionSummaryService {
 		}> = await this.bankTransactionRepository.manager.query(
 			`
 			WITH accounts AS (
-				SELECT a."id", a."currency", a."isHidden" AS "hidden", a."currentBalanceAmount" AS "current",
+				SELECT a."id", a."currency", ${sqlHiddenAccount('a')} AS "hidden", a."currentBalanceAmount" AS "current",
 					-- A bank reports an instant, taken on the owner's day; an imported balance stores its day at midnight UTC.
 					(a."balanceUpdatedAt" AT TIME ZONE CASE WHEN c."provider" = $6 THEN 'UTC' ELSE o."timeZone" END)::date
 						AS "reported",

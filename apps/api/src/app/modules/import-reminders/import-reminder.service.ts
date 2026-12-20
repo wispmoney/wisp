@@ -17,6 +17,7 @@ import {
 import {dateInTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
+import {sqlHiddenAccount} from '@modules/banking/bank-transaction-row-rules';
 import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
 
@@ -173,7 +174,7 @@ export class ImportReminderService implements OnModuleInit {
 			FROM "bank_accounts" a
 			JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
 			JOIN "accounts" o ON o."id" = c."accountId"
-			WHERE c."provider" = $1 AND a."importReminderDay" IS NOT NULL AND NOT a."isHidden"
+			WHERE c."provider" = $1 AND a."importReminderDay" IS NOT NULL AND NOT ${sqlHiddenAccount('a')}
 				AND a."importRemindersUnanswered" < $2 AND o."isEmailVerified"
 				AND EXTRACT(DAY FROM $3::timestamptz AT TIME ZONE o."timeZone") = a."importReminderDay"
 				AND EXTRACT(HOUR FROM $3::timestamptz AT TIME ZONE o."timeZone") >= $4
@@ -216,7 +217,7 @@ export class ImportReminderService implements OnModuleInit {
 			FROM "bank_accounts" a
 			JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
 			JOIN "accounts" o ON o."id" = c."accountId"
-			WHERE c."accountId" = $1 AND c."provider" = $2 AND NOT a."isHidden" AND ($3::uuid IS NULL OR a."id" = $3)
+			WHERE c."accountId" = $1 AND c."provider" = $2 AND NOT ${sqlHiddenAccount('a')} AND ($3::uuid IS NULL OR a."id" = $3)
 			ORDER BY a."createdAt", a."id"`,
 			[accountId, BANK_CONNECTION_PROVIDERS.FILE, bankAccountId ?? null],
 		);

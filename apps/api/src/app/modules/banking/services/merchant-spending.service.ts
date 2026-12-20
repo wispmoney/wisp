@@ -51,6 +51,7 @@ import {
 	SQL_BASE_AMOUNT_CENTS,
 	SQL_CATEGORY_KEY,
 	SQL_HAS_BASE_AMOUNT,
+	SQL_HIDDEN_ACCOUNT,
 	SQL_INCOME,
 	SQL_INTERNAL,
 	SQL_MERCHANT_GROUP,
@@ -112,7 +113,9 @@ export class MerchantSpendingService {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
 		const needle = search?.trim().toLocaleLowerCase();
-		const groups = (await this.findGroups(accountId, undefined, {range: {from, to}, category}))
+		const groups = (
+			await this.findGroups(accountId, undefined, {range: {from, to}, category, shownAccountsOnly: true})
+		)
 			.filter(
 				(group) =>
 					!needle ||
@@ -346,10 +349,12 @@ export class MerchantSpendingService {
 			range,
 			category,
 			bankAccountIds,
+			shownAccountsOnly = false,
 		}: {
 			range?: {from?: string; to?: string};
 			category?: BankTransactionCategoryFilterValue;
 			bankAccountIds?: Report['bankAccountIds'];
+			shownAccountsOnly?: boolean;
 		} = {},
 	): Promise<Group[]> {
 		if (groupIds?.length === 0) return [];
@@ -389,6 +394,7 @@ export class MerchantSpendingService {
 			.groupBy('1');
 		const filters = {date: range, categories: category ? [category] : undefined};
 		applyBankTransactionFilters(variants, filters);
+		if (shownAccountsOnly) variants.andWhere(`NOT ${SQL_HIDDEN_ACCOUNT}`);
 		// apps/api/docs/banking-invariants.md, "Totals and financial events": a display name that isn't the whole description is a payee the bank put in the text.
 		const displayName = `NULLIF("transaction"."displayDescription", btrim(regexp_replace(COALESCE("transaction"."description", ''), '${JS_WHITESPACE}+', ' ', 'g')))`;
 		const payees = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
@@ -408,6 +414,7 @@ export class MerchantSpendingService {
 			.addGroupBy('2')
 			.addGroupBy('3');
 		applyBankTransactionFilters(payees, filters);
+		if (shownAccountsOnly) payees.andWhere(`NOT ${SQL_HIDDEN_ACCOUNT}`);
 		const [variantSql, parameters]: [string, unknown[]] = variants.getQueryAndParameters();
 		// PostgreSQL: a key compared in the default collation can use the merchants key index.
 		const groupId = `CASE WHEN variant."key" = '' THEN NULL ELSE ${sqlMerchantGroupId('variant."key" COLLATE "default"', `$${parameters.length + 1}`)} END`;

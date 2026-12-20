@@ -11,6 +11,7 @@ import {Brackets, type ObjectLiteral, type Repository, SelectQueryBuilder} from 
 
 import type {BankTransactionFilterQueryDto} from '../api/dtos/bank-transaction-query.dto';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '../bank-transaction-financial-event';
+import {sqlHiddenAccount, sqlInternalMovement, sqlPending} from '../bank-transaction-row-rules';
 import type {BankTransaction} from '../bank-transaction.entity';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
 import {ONE_OFF_JUMP} from '../recurring/recurring-series-detection';
@@ -42,17 +43,16 @@ export function selectPeriodStart<T extends ObjectLiteral>(
 }
 
 const INDICATOR_SQL = '"transaction"."creditDebitIndicator"';
-// PostgreSQL: `NOT (NULL OR FALSE)` is NULL, and a NULL condition drops the row.
-export const SQL_INTERNAL = `("transaction"."financialEventType" IS NOT DISTINCT FROM '${BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE}' OR "transaction"."ownTransferEvidence" IS NOT NULL)`;
+export const SQL_INTERNAL = sqlInternalMovement('"transaction"');
 const SQL_LEFT_OUT = `("transaction"."leftOutOfTotals")`;
-export const SQL_HIDDEN_ACCOUNT = `("bankAccount"."isHidden")`;
+export const SQL_HIDDEN_ACCOUNT = sqlHiddenAccount('"bankAccount"');
 export const SQL_COUNTED_IN_TOTALS = `(NOT ${SQL_INTERNAL} AND NOT ${SQL_LEFT_OUT} AND NOT ${SQL_HIDDEN_ACCOUNT})`;
 export const SQL_SPENDING = `(${SQL_COUNTED_IN_TOTALS} AND (${INDICATOR_SQL} = 'DBIT' OR (${INDICATOR_SQL} = 'CRDT' AND "transaction"."category" = '${REFUND}')))`;
 export const SQL_INCOME = `(${SQL_COUNTED_IN_TOTALS} AND ${INDICATOR_SQL} = 'CRDT' AND "transaction"."category" IS DISTINCT FROM '${REFUND}')`;
 export const SQL_OWN_TRANSFER_DEBIT = `("transaction"."ownTransferEvidence" IS NOT NULL AND ${INDICATOR_SQL} = 'DBIT' AND NOT ${SQL_LEFT_OUT} AND NOT ${SQL_HIDDEN_ACCOUNT})`;
 export const SQL_MISSING_BASE_AMOUNT = `(${SQL_COUNTED_IN_TOTALS} AND ${SQL_BASE_AMOUNT} IS NULL)`;
 
-export const SQL_RECURRING_BILL = `("transaction"."id" = ANY(:billPaymentIds::uuid[]) OR (UPPER(BTRIM(COALESCE("transaction"."transactionStatus", ''))) = 'PDNG' AND EXISTS (SELECT 1 FROM unnest(:latestBillPaymentIds::uuid[], :billsDueFrom::date[]) bill("paymentId", "dueFrom") JOIN "bank_transactions" latest ON latest."id" = bill."paymentId" WHERE "transaction"."date" >= bill."dueFrom" AND latest."merchantKey" = "transaction"."merchantKey" AND latest."currency" = "transaction"."currency" AND ABS(latest."amount" - "transaction"."amount") <= ABS(latest."amount") * ${ONE_OFF_JUMP.percent} / 100)))`;
+export const SQL_RECURRING_BILL = `("transaction"."id" = ANY(:billPaymentIds::uuid[]) OR (${sqlPending('"transaction"')} AND EXISTS (SELECT 1 FROM unnest(:latestBillPaymentIds::uuid[], :billsDueFrom::date[]) bill("paymentId", "dueFrom") JOIN "bank_transactions" latest ON latest."id" = bill."paymentId" WHERE "transaction"."date" >= bill."dueFrom" AND latest."merchantKey" = "transaction"."merchantKey" AND latest."currency" = "transaction"."currency" AND ABS(latest."amount" - "transaction"."amount") <= ABS(latest."amount") * ${ONE_OFF_JUMP.percent} / 100)))`;
 export const recurringBillParameters = (bills: {
 	transactionIds: readonly string[];
 	due: ReadonlyArray<{latestTransactionId: string; from: string}>;

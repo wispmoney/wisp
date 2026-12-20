@@ -19,8 +19,8 @@ export type RecurringSeriesDirection = (typeof RECURRING_SERIES_DIRECTIONS)[numb
 /** `GET /recurring-series` and `GET /recurring-series/summary` query. */
 export type RecurringSeriesQuery = {
 	/**
-	 * The client's local date (`YYYY-MM-DD`). Late and ended are judged against it, or against the owner's common covered
-	 * day when that is earlier but no more than `MAX_DAYS_BEHIND` days before it.
+	 * The client's local date (`YYYY-MM-DD`). Payments count, and late and ended are judged, through the common covered
+	 * day of the owner's shown accounts (`commonCoveredDay`), or through this date while no account has data.
 	 */
 	asOf: string;
 };
@@ -197,7 +197,7 @@ export type RecurringSeriesLine = Pick<
 export type RecurringChangesQuery = {
 	/** `YYYY-MM`. */
 	month: string;
-	/** The client's local date; a running month counts through this day. */
+	/** The client's local date; a running month counts through the same day as `RecurringSeriesQuery`'s `asOf`. */
 	asOf: string;
 };
 
@@ -276,9 +276,10 @@ export type RecurringExpectedPayment = {
 };
 
 /**
- * `GET /recurring-series/expected`: every payment the counted series (shown and active on `asOf`) are expected to make
- * from `from` through `to`, oldest first. A series' expected days start at its next payment, so a late payment dated
- * before `from` is not among them, and a payment made early for a later month is not expected again.
+ * `GET /recurring-series/expected`: every payment the counted series (shown, and active on the day `asOf` counts
+ * through) are expected to make from `from` through `to`, oldest first. A series' expected days start at its next
+ * payment, so a late payment dated before `from` is not among them, and a payment made early for a later month is not
+ * expected again.
  */
 export type RecurringExpectedPayments = {
 	from: string;

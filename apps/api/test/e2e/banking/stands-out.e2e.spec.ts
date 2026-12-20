@@ -322,6 +322,26 @@ describe('Stands out this month', () => {
 		expect(await series('2026-10-26')).toEqual([]);
 	});
 
+	it('names the price rise of a bill whose next payment is due after the day the data counts through', async () => {
+		const {agent} = await household(
+			[
+				START,
+				...RENT,
+				...MONTHS.map((month) =>
+					bookedRow(`${month}-12`, month < '2026-09' ? '-10.00' : '-11.50', {
+						...named('Example Streaming'),
+						category: 'INSURANCE',
+					}),
+				),
+			],
+			'2026-10-10',
+		);
+
+		expect((await lines(agent)).filter((text) => !text.startsWith('ONE'))).toEqual([
+			'PRICE_RISE Example Streaming',
+		]);
+	});
+
 	it('names a new recurring payment that already went up once, as a price rise', async () => {
 		const {agent} = await household(
 			[

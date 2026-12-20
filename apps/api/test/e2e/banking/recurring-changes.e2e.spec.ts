@@ -86,13 +86,16 @@ describe('Recurring changes of a month', () => {
 		]);
 	});
 
-	it('counts a running month through the given date', async () => {
-		const {agent} = await household(
+	it('counts a running month through the given date, or the day the data counts through when that is earlier', async () => {
+		const {agent, bankAccount} = await household(
 			monthly('Example Streaming', (month) => (month < '2026-09' ? '-10.00' : '-11.50')),
 		);
 
 		expect(await lines(agent, '2026-09', '2026-09-07')).toEqual([]);
 		expect(await lines(agent, '2026-09', '2026-09-08')).toEqual(['price Example Streaming 2026-09-08 1.50 11.50']);
+
+		await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: '2026-09-07'});
+		expect(await lines(agent, '2026-09', '2026-09-20')).toEqual([]);
 	});
 
 	it('calls no bill new whose account’s data starts too late to tell', async () => {

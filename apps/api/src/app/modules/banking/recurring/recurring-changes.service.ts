@@ -25,11 +25,12 @@ export class RecurringChangesService {
 	async getChanges({id: accountId}: Pick<Account, 'id'>, query: RecurringChangesQuery): Promise<RecurringChanges> {
 		const {month, asOf} = query;
 		if (`${month}-01` > asOf) throw new BadRequestException(RECURRING_CHANGES_FUTURE_MONTH);
-		const [{shown}, covered] = await Promise.all([
-			this.recurringSeriesService.findBills(accountId, asOf),
+		const [judgedAt, covered] = await Promise.all([
+			this.recurringSeriesService.countedDay({id: accountId}, asOf),
 			this.dataCoverageService.findCovered({id: accountId}, asOf),
 		]);
-		const inMonth = (date: string) => date.startsWith(month) && date <= asOf;
+		const {shown} = await this.recurringSeriesService.findBills(accountId, judgedAt);
+		const inMonth = (date: string) => date.startsWith(month);
 		const changed = shown.flatMap((entry) => {
 			const change = priceChangeIn(entry.priceHistory ?? [], inMonth);
 			return change ? [{entry, ...change}] : [];

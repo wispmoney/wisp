@@ -4,6 +4,7 @@ import type {
 	BankTransactionCategory,
 } from '@wisp/contracts';
 
+import {isInternalMovement, sqlInternalMovement} from '../bank-transaction-row-rules';
 import type {BankTransaction} from '../bank-transaction.entity';
 import type {BankTransactionCategorizationSearchTrace} from './bank-transaction-categorization.types';
 import {CLAIMABLE_CATEGORIZATION_STATUSES, isManualCategorySource} from './bank-transaction-categorization.types';
@@ -32,11 +33,11 @@ export type CategoryEligibilityRow = Partial<
 const column = (alias: string | undefined, name: string) => (alias ? `${alias}."${name}"` : `"${name}"`);
 
 export function isCounterpartyPayment(row: CategoryEligibilityRow): boolean {
-	return row.ownTransferEvidence == null && row.financialEventType == null;
+	return !isInternalMovement(row);
 }
 
 export function counterpartyPaymentSql(alias?: string): string {
-	return `(${column(alias, 'ownTransferEvidence')} IS NULL AND ${column(alias, 'financialEventType')} IS NULL)`;
+	return `(NOT ${sqlInternalMovement(alias)})`;
 }
 
 export function isModelCategorizable(row: CategoryEligibilityRow): boolean {
