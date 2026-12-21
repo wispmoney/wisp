@@ -1,6 +1,6 @@
-import {faker} from '@faker-js/faker';
 import type {ErrorResponse, SignUpErrorCode} from '@wisp/contracts';
 
+import {PASSWORD} from '../../data/auth.data';
 import {
   createVerifiedAccount,
   expect,
@@ -77,8 +77,7 @@ test.describe('Signup', () => {
     test('confirms from the emailed link with the sign-up password and lands on home', async ({
       page,
     }) => {
-      const password = faker.internet.password({length: 12});
-      const email = await signupForm(page).signUp({password});
+      const email = await signupForm(page).signUp();
 
       await expect(page).toHaveURL(/\/verify-email/);
 
@@ -89,7 +88,7 @@ test.describe('Signup', () => {
       await expect(page).toHaveURL(/\/verify-email/);
       await expect(verifyEmailForm(page).heading).toBeVisible();
       await expectAccessible(page);
-      await verifyEmailForm(page).enterPassword(password);
+      await verifyEmailForm(page).enterPassword(PASSWORD);
 
       await home(page).arrived();
       await expect(page.getByText('Welcome to Wisp!')).toBeVisible();
@@ -189,7 +188,7 @@ test.describe('Signup', () => {
       {
         name: 'password too long',
         field: 'password',
-        value: faker.string.alphanumeric(256),
+        value: 'a'.repeat(256),
         error: 'Use 255 characters or fewer.',
       },
       {

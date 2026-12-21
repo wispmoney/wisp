@@ -1,6 +1,6 @@
-import {faker} from '@faker-js/faker';
 import type {Page} from '@playwright/test';
 
+import {OTHER_PASSWORD, UNKNOWN_TOKEN} from '../../data/auth.data';
 import {invalidResetPasswordSearchParams} from '../../data/reset-password-params.data';
 import {
   createVerifiedAccount,
@@ -80,14 +80,13 @@ test.describe('Password Reset', () => {
       ).toBeVisible();
       await expectVerifyForm(page);
 
-      const newPassword = faker.internet.password();
-      await resetPassword(page).setNewPassword(newPassword);
+      await resetPassword(page).setNewPassword(OTHER_PASSWORD);
       await expect(page.getByText('Password reset successful')).toBeVisible();
 
       await page.getByRole('link', {name: 'Go to log in'}).click();
       await expect(page).toHaveURL('/login');
       await expect(loginForm(page).email).toBeVisible();
-      await loginForm(page).logIn(account.email, newPassword);
+      await loginForm(page).logIn(account.email, OTHER_PASSWORD);
       await home(page).arrived();
       await sidebar(page).settings.click();
       await expect(page).toHaveURL(/\/settings\/profile$/);
@@ -173,12 +172,12 @@ test.describe('Password Reset', () => {
       await page.goto(
         withSearchParams('/reset-password', {
           email: EmailUtils.uniqueAddress(),
-          token: faker.string.uuid(),
+          token: UNKNOWN_TOKEN,
         }),
       );
       await expectVerifyForm(page);
 
-      await resetPassword(page).setNewPassword(faker.internet.password());
+      await resetPassword(page).setNewPassword(OTHER_PASSWORD);
       await expect(page.getByText('Invalid or expired link')).toBeVisible();
       await page.getByRole('link', {name: 'Request a new link'}).click();
       await expectRequestForm(page);
