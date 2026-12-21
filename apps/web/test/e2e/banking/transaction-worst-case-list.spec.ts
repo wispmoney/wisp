@@ -398,7 +398,7 @@ for (const theme of ['light', 'dark'] as const) {
       test.slow();
       const list = await openWorstCase(page, bankData, {width, theme});
       await expect(list.waitingNote).toContainText(
-        '1 transaction is over the AI limit and will be categorized from 28 Oct 2027. You can choose their categories yourself now. AI allowance',
+        '1 transaction is over the AI limit and will be categorized from 28 Oct 2027. You can choose its category yourself now. AI allowance',
       );
       await expect(list.dayTotals).toHaveText(['Day total -€12,345,678.90 · +€98,765,432.10']);
       await expect.poll(() => visibleText(list.totals)).toContain(summary);

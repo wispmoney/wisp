@@ -9,7 +9,7 @@ import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
 import {Input} from '@/components/ui/input';
 import {PasswordInputField} from '@/components/ui/password-input-field';
-import {reauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
+import {reauthFailure, refuseField, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useLogIn} from '../api/use-login';
 import {LogInDto, logInDtoSchema} from '../types/login.dto';
@@ -55,18 +55,14 @@ export function LogInForm({redirectTo, defaultEmail}: LogInFormProps) {
           const twoFactorFailure = reauthFailure(error);
           if (twoFactorFailure?.field === 'twoFactorCode') {
             if (asksForCode) {
-              form.setError(
-                'twoFactorCode',
-                {message: twoFactorFailure.message},
-                {shouldFocus: true},
-              );
+              refuseField(form, 'twoFactorCode', twoFactorFailure.message);
             }
             setAsksForCode(true);
             return;
           }
           if (error.status === 401) {
             form.setError('email', {message: ''});
-            form.setError('password', {message: 'The email or password is wrong.'});
+            refuseField(form, 'password', 'The email or password is wrong.');
             setHasUnauthorizedError(true);
           }
         },
@@ -135,15 +131,13 @@ export function LogInForm({redirectTo, defaultEmail}: LogInFormProps) {
                         </Link>
                       </Button>
                     </div>
-                    <FormControl>
-                      <PasswordInputField<LogInDto, 'password'>
-                        field={field}
-                        fieldState={fieldState}
-                        id='password'
-                        autoComplete='current-password'
-                        disabled={isPending}
-                      />
-                    </FormControl>
+                    <PasswordInputField<LogInDto, 'password'>
+                      field={field}
+                      fieldState={fieldState}
+                      id='password'
+                      autoComplete='current-password'
+                      disabled={isPending}
+                    />
                   </FormItem>
                 )}
               />

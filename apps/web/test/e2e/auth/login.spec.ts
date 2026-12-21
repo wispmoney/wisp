@@ -18,6 +18,7 @@ import {
 import {holdRequests} from '../../utils/api-mocks';
 import {CORRECTED, OTHERS, SHOP, impactStep} from '../../utils/category-correction';
 import {recordAuthPageEntrances} from '../../utils/layout';
+import {expectAskedAgain} from '../../utils/settings';
 import {pickTransactionCategory} from '../../utils/transaction-category';
 
 const WAITING: TestBankTransactionInput[] = ['2026-12-03', '2027-01-15'].map(
@@ -250,10 +251,14 @@ test.describe('Login', () => {
       });
     }
 
-    test('should show error for incorrect password', async ({page, request}) => {
+    test('an incorrect password shows its error and is asked for again', async ({
+      page,
+      request,
+    }) => {
       const account = await createVerifiedAccount(request);
-      await loginForm(page).logIn(account.email, 'wrongpassword');
-      await expect(page.getByText('The email or password is wrong.')).toBeVisible();
+      const form = loginForm(page);
+      await form.logIn(account.email, 'wrongpassword');
+      await expectAskedAgain(form.password, 'The email or password is wrong.');
     });
   });
 });

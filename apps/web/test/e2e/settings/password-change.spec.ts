@@ -2,6 +2,7 @@ import {format} from 'date-fns';
 
 import {expect, home, loginForm, securitySettings, settingsDialog, test} from '../../fixtures';
 import {errorReply, holdRequests} from '../../utils/api-mocks';
+import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 test.describe('Account Settings: Password change', () => {
@@ -58,14 +59,24 @@ test.describe('Account Settings: Password change', () => {
     await home(page).arrived();
   });
 
+  test('a wrong current password is reported once and asked for again, and the right one changes it', async ({
+    page,
+    freshAccount,
+  }) => {
+    const security = securitySettings(page);
+    const wrong = 'That password is wrong. Try again.';
+    await security.changePasswordTo('example-wrong-password', 'newSecurePassword123');
+    await expect(page.getByText(wrong)).toBeVisible();
+    expect(await countAfterToasts(page, page.getByText(wrong))).toBe(1);
+    await expectAskedAgain(security.currentPassword, wrong);
+
+    await security.currentPassword.fill(freshAccount.password);
+    await security.confirmPassword.click();
+    await expect(page.getByText('Password changed.')).toBeVisible();
+  });
+
   test.describe('Validation errors', () => {
     for (const {name, current, next, error} of [
-      {
-        name: 'incorrect current password',
-        current: 'wrongpassword',
-        next: 'newSecurePassword123',
-        error: 'That password is wrong. Try again.',
-      },
       {
         name: 'empty current password',
         current: '',

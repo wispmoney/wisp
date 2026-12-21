@@ -338,7 +338,8 @@ export function BankTransactionCategoryImpactStep({
   const word = rows.every((row) => Number(row.amount) < 0) ? 'payment' : 'transaction';
   const noun = (count: number) => (count === 1 ? word : `${word}s`);
   const shown = rows.length;
-  const capped = impact.total > shown;
+  const older = impact.total - shown;
+  const capped = older > 0;
   const others = capped ? `the newest ${shown} of ${impact.total}` : `${shown}`;
   const count = selected.size;
   const all = count === shown;
@@ -456,7 +457,8 @@ export function BankTransactionCategoryImpactStep({
                       HAIRLINE,
                     )}
                   >
-                    The {impact.total - shown} older {noun(impact.total - shown)} stay as they are.
+                    The {older} older {noun(older)}{' '}
+                    {older === 1 ? 'stays as it is' : 'stay as they are'}.
                   </p>
                 )}
               </div>

@@ -107,3 +107,34 @@ test('a refund’s details open its merchant, whose total is what was paid less 
     await merchant.root.evaluate((element) => element.scrollWidth <= element.clientWidth),
   ).toBe(true);
 });
+
+test('a payment on a hidden account counts its merchant’s payments without a total, and one on a shown account totals only the shown ones', async ({
+  page,
+  bankData,
+}) => {
+  const outfitter = {counterpartyName: OUTFITTER, description: OUTFITTER, merchant: undefined};
+  const {bankAccounts} = await bankData({
+    syncedAt: '2026-10-18T09:00:00.000Z',
+    accounts: [
+      {
+        hidden: true,
+        transactionsFetchedThrough: '2026-10-18',
+        transactions: [
+          burgerPayment('2026-10-12', '-20.00', BURGER_NL, outfitter),
+          burgerPayment('2026-09-14', '-15.00', BURGER_NL, outfitter),
+          burgerPayment('2026-10-09', '-12.40'),
+        ],
+      },
+      {
+        transactionsFetchedThrough: '2026-10-18',
+        transactions: [burgerPayment('2026-10-05', '-8.00')],
+      },
+    ],
+  });
+  const [hidden, shown] = bankAccounts.map(({transactionIds}) => transactionIds[0]);
+  const {merchant} = transactionDetails(page);
+  await page.goto(`/transactions?transactionId=${hidden}`);
+  await expect(merchant).toHaveText(`Merchant${OUTFITTER}2 payments since Sep 2026`);
+  await page.goto(`/transactions?transactionId=${shown}`);
+  await expect(merchant).toHaveText(`Merchant${BURGER}1 payment · €8.00 since Oct 2026`);
+});

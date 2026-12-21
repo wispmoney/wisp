@@ -14,9 +14,10 @@ import {AuthenticatorCodeInput} from '@/components/shared/two-factor-code-field'
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
+import {useFocusRefusedField} from '@/hooks/use-focus-refused-field';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {errorCode, wasToasted} from '@/utils/api';
-import {TWO_FACTOR_INVALID_MESSAGE} from '@/utils/reauth';
+import {TWO_FACTOR_INVALID_MESSAGE, refuseField} from '@/utils/reauth';
 import {saveFile} from '@/utils/save-file';
 
 import {useEnableTwoFactor, useStartTwoFactorSetup} from '../../api/use-two-factor';
@@ -51,7 +52,7 @@ export function TwoFactorSetupForm() {
       await enable.mutateAsync({code});
     } catch (error) {
       if (isInvalidCode(error)) {
-        form.setError('code', {message: TWO_FACTOR_INVALID_MESSAGE}, {shouldFocus: true});
+        refuseField(form, 'code', TWO_FACTOR_INVALID_MESSAGE);
       }
     } finally {
       hold(false);
@@ -144,6 +145,7 @@ function AuthenticatorStep({
   onCancel: () => void;
 }) {
   const first = useFocusOnMount<HTMLHeadingElement>();
+  useFocusRefusedField(form, 'code', enable.isPending);
   const isPhone = useIsMobile();
   const [qrShown, setQrShown] = useState(false);
   // ISO/IEC 18004: a QR code needs a light quiet zone 4 modules wide.

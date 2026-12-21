@@ -12,6 +12,7 @@ import {
 import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled, boxOf} from '../../utils/layout';
+import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const emailForm = (page: Page) =>
@@ -203,12 +204,6 @@ test.describe('Account Settings: Email change', () => {
         error: 'Please enter a valid email address.',
       },
       {
-        name: 'the current password is wrong',
-        email: () => 'wrong-password@example.com',
-        password: () => 'not-the-password',
-        error: 'That password is wrong. Try again.',
-      },
-      {
         name: 'the current password is missing',
         email: () => 'missing-password@example.com',
         password: () => '',
@@ -224,6 +219,24 @@ test.describe('Account Settings: Email change', () => {
         await expect(profileSettings(page).emailSent).toBeHidden();
       });
     }
+
+    test('a wrong current password is reported once and asked for again, and the right one sends the link', async ({
+      page,
+      freshAccount,
+    }) => {
+      const profile = profileSettings(page);
+      const wrong = 'That password is wrong. Try again.';
+      const newEmail = EmailUtils.uniqueAddress().toLowerCase();
+      await profile.requestEmailChange(newEmail, 'example-wrong-password');
+      await expect(page.getByText(wrong)).toBeVisible();
+      expect(await countAfterToasts(page, page.getByText(wrong))).toBe(1);
+      await expectAskedAgain(profile.currentPassword, wrong);
+      await expect(profile.newEmail).toHaveValue(newEmail);
+
+      await profile.currentPassword.fill(freshAccount.password);
+      await profile.sendLink.click();
+      await expect(profile.emailSent).toBeVisible();
+    });
 
     test('shows one error and keeps the form when sending the link fails', async ({
       page,

@@ -207,4 +207,33 @@ test.describe('Home on a phone', () => {
     await expect(home(page).section('Needs you')).toBeVisible();
     await expect(waiting).toHaveCount(0);
   });
+
+  test('Needs you offers to choose the category of the one transaction that waits', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({
+      syncedAt: '2026-11-05T11:00:00.000Z',
+      accounts: [
+        {
+          transactions: [
+            {
+              amount: '-1.00',
+              bookingDate: '2026-11-04',
+              counterpartyName: 'Example Shop',
+              categoryStatus: 'PENDING',
+              categoryWaitingUntil: '2026-12-03',
+            },
+          ],
+        },
+      ],
+    });
+    await page.goto('/');
+    const waiting = home(page)
+      .section('Needs you')
+      .getByRole('listitem')
+      .filter({hasText: 'will be categorized'});
+    await expect(waiting).toContainText('1 transaction will be categorized from 3 Dec');
+    await expect(waiting).toContainText('You can choose its category yourself now');
+  });
 });

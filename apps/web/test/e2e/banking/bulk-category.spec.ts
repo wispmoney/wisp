@@ -197,6 +197,23 @@ test('selects every row the filters match, past the loaded ones, and changes the
     await expect(rowParts(bookshop).line).toHaveText('Entertainment');
 });
 
+test('a change that more than 500 others could follow says the oldest one stays as it is', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await openList(page, bankData, {path: '/transactions?search=Example%20Bookshop', bookshops: 502});
+  const first = rowParts(transactionList(page).rows.first());
+  await first.root.hover();
+  await first.select.click();
+  await selectionDock(page).category.click();
+  await page.getByRole('option', {name: 'Entertainment'}).click();
+  const step = changeStep(page);
+  await expect(step).toContainText('501 more from Example Bookshop can change too:');
+  await expect(step).toContainText('The 1 older one stays as it is.');
+  await expect(step.getByRole('button', {name: 'Just this one'})).toBeVisible();
+});
+
 test('on a phone, Select picks rows by a tap and the category comes from a drawer', async ({
   page,
   bankData,
@@ -329,7 +346,7 @@ test('on a phone, a bulk change that fails after its drawer was swiped away toas
   await expectOnCard(sheet);
   await sheet.getByRole('button', {name: 'Eating out'}).click();
   const step = changeStep(page);
-  await step.getByRole('button', {name: /^Just these|^Change 1$/}).click();
+  await step.getByRole('button', {name: 'Just this one'}).click();
   try {
     await swipeDrawerDown(page, page.getByRole('dialog'));
     await expect(step).toBeHidden();

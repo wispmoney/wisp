@@ -32,6 +32,14 @@ export function reauthFailure(
   };
 }
 
+export const REFUSED = 'refused';
+
+export const refuseField = <T extends FieldValues>(
+  form: {setError: UseFormSetError<T>},
+  field: Path<T>,
+  message: string,
+) => form.setError(field, {type: REFUSED, message});
+
 export function showReauthFailure<T extends FieldValues>(
   form: {setError: UseFormSetError<T>},
   error: unknown,
@@ -40,6 +48,6 @@ export function showReauthFailure<T extends FieldValues>(
   const failure = error instanceof HttpError ? reauthFailure(error) : null;
   if (!failure) return false;
   const field = failure.field === 'twoFactorCode' ? ('twoFactorCode' as Path<T>) : passwordField;
-  form.setError(field, {message: failure.message}, {shouldFocus: true});
+  refuseField(form, field, failure.message);
   return true;
 }

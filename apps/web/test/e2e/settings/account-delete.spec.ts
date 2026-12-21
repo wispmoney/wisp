@@ -1,4 +1,5 @@
 import {accountDeletion, expect, loginForm, sidebar, test} from '../../fixtures';
+import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
 test.describe('Account Settings: Delete account', () => {
@@ -47,6 +48,8 @@ test.describe('Account Settings: Delete account', () => {
     expect(await countAfterToasts(page, page.getByText('That password is wrong. Try again.'))).toBe(
       1,
     );
+
+    await expectAskedAgain(accountDeletion(page).password, 'That password is wrong. Try again.');
 
     await accountDeletion(page).password.fill(password);
     await accountDeletion(page).confirm.click();

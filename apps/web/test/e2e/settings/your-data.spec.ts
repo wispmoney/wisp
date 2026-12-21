@@ -5,6 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
 import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
+import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
 
@@ -95,6 +96,11 @@ test.describe('Your data', () => {
     await expect(dialog.getByText('That password is wrong. Try again.')).toBeVisible();
     expect(await countAfterToasts(page, page.getByText('That password is wrong. Try again.'))).toBe(
       1,
+    );
+
+    await expectAskedAgain(
+      dialog.getByLabel('Current password'),
+      'That password is wrong. Try again.',
     );
 
     await dialog.getByLabel('Current password').fill(password);

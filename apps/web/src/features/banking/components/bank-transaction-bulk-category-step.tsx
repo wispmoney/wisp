@@ -142,7 +142,7 @@ export function BulkCategoryStep({
             </ul>
             {older > 0 && (
               <p className='mt-3 text-body-small text-muted-foreground'>
-                The {older} older ones stay as they are.
+                The {older} older {older === 1 ? 'one stays as it is' : 'ones stay as they are'}.
               </p>
             )}
           </div>
@@ -161,7 +161,13 @@ export function BulkCategoryStep({
             <Button variant='outline' disabled={isPending} onClick={() => void apply('SELECTED')}>
               {busy('SELECTED') ?? (
                 <span>
-                  Just these <span className='numeric'>{selected}</span>
+                  {selected === 1 ? (
+                    'Just this one'
+                  ) : (
+                    <>
+                      Just these <span className='numeric'>{selected}</span>
+                    </>
+                  )}
                 </span>
               )}
             </Button>
