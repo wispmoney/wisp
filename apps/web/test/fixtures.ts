@@ -1,4 +1,3 @@
-import {faker} from '@faker-js/faker';
 import {APIRequestContext, type Page, test as base, expect} from '@playwright/test';
 import type {
   EmailVerifyRequest,
@@ -13,6 +12,7 @@ import type {
 } from '@wisp/contracts';
 import {loadEnv} from 'vite';
 
+import {PASSWORD} from './data/auth.data';
 import {mockApi, mockBankConnections, mockEmptyHome, mockFileImportOff} from './utils/api-mocks';
 import {EmailUtils} from './utils/email-utils';
 
@@ -29,7 +29,7 @@ export async function createUnverifiedAccount(
   const account = {
     name: '',
     email,
-    password: faker.internet.password({length: 12}),
+    password: PASSWORD,
   };
   const signup = await request.post(`${API_URL}/auth/signup`, {
     data: {email: account.email, password: account.password} satisfies SignUpRequest,
@@ -115,7 +115,7 @@ export const test = base.extend<Fixtures>({
     const account = await createVerifiedAccount(page.request);
     await logIn(page.request, account);
     if (!isNamed) return provide(account);
-    const name = faker.person.fullName();
+    const name = 'Robin Sample';
     const named = await page.request.patch(`${API_URL}/accounts/me`, {
       data: {name},
       headers: APP_ORIGIN_HEADERS,
