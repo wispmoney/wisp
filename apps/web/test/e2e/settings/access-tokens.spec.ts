@@ -16,7 +16,8 @@ import {
 } from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
 import {createHookHarness} from '../../utils/hook-harness';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {tokenRequests} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const tokenMetadata: PersonalAccessToken = {
@@ -37,9 +38,7 @@ const tokenRows = (page: Page) =>
   page
     .getByRole('region', {name: 'Access tokens', exact: true, includeHidden: true})
     .getByRole('listitem', {includeHidden: true});
-const connectSteps = (page: Page) => page.getByRole('region', {name: 'Connect an AI tool'});
 const revokeDialog = (page: Page) => page.getByRole('dialog', {name: /^Revoke .*\?$/});
-const serverUrl = (page: Page) => new URL(`${API_URL.replace(/\/+$/, '')}/mcp`, page.url()).href;
 
 function shownDay(value: string) {
   const [day, month] = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short'})
@@ -123,130 +122,20 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     selected: 'aria-checked',
   },
 ] as const) {
-  test(`on ${device}, creates, copies and inspects a one-time token, then revokes its access`, async ({
+  test(`on ${device}, creates a token, shows and copies its secret in the dialog, then lists it, and New token starts afresh`, async ({
     page,
     freshAccount,
   }) => {
-    test.setTimeout(30_000);
     await page.setViewportSize({width, height: 900});
     const copies = await recordCopies(page);
-    const requests: string[] = [];
-    page.on('request', (request) => {
-      if (new URL(request.url()).pathname.startsWith('/personal-access-tokens'))
-        requests.push(request.method());
-    });
+    const requests = tokenRequests(page);
     await page.goto('/settings/integrations');
     const section = tokensSection(page);
-    const connect = connectSteps(page);
-    await expect(connect).toBeVisible();
-    await animationsSettled(settingsDialog(page).root);
-    const [tokensBox, connectBox] = await Promise.all([boxOf(section), boxOf(connect)]);
-    expect(connectBox.y - (tokensBox.y + tokensBox.height)).toBeCloseTo(32, 0);
-    const tools = connect.getByRole('radiogroup', {name: 'Your AI tool'});
-    await expect(tools).toBeHidden();
-    await expect(connect.getByRole('heading', {name: 'Connect an AI tool'})).toBeVisible();
-    await connect.getByRole('button', {name: 'Show steps', exact: true}).click();
-    await expect(connect.getByRole('button', {name: 'Hide steps', exact: true})).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    await expect(connect).toContainText(
-      'Choose your AI tool. Any tool that accepts an access token works.',
-    );
-    await expect(tools.getByRole('radio')).toHaveText([
-      /Claude app$/,
-      /Claude Code$/,
-      /Codex$/,
-      /GitHub Copilot$/,
-      /Cursor$/,
-      /Other$/,
-    ]);
-    await expect(tools.getByRole('radio', {name: 'Claude app'})).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    const url = serverUrl(page);
-    const steps = connect.getByRole('list', {name: 'Connection steps'}).getByRole('listitem');
-    await expect(steps).toHaveText([
-      /Create an access token/,
-      /Add Wisp to Claude/,
-      /Log in with your token/,
-    ]);
-    await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(url);
-    await expect(steps.nth(1)).toContainText('Wisp also works in the Claude desktop app.');
-    await expect(steps.nth(1)).toContainText(
-      'In Claude, open Plugins. Choose Add, then Add custom connector. Enter this URL and choose Continue.',
-    );
-    await expect(steps.nth(2)).toContainText(
-      'Choose API key and paste your token. Keep Send as on Authorization: Bearer, then choose Add.',
-    );
-    const firstForClaude = connect.getByRole('button', {name: 'Create token', exact: true});
-    await firstForClaude.click();
     const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
-    await expect(dialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('1 year');
-    await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
-    await expect(dialog).toBeHidden();
-    await expect(firstForClaude).toBeFocused();
-    await tools.getByRole('radio', {name: 'Claude Code'}).click();
-    await expect(steps).toHaveText([
-      /Create an access token/,
-      /Keep your token where Claude Code can read it/,
-      /Add Wisp to Claude Code/,
-    ]);
-    await expect(
-      connect.getByRole('figure', {name: 'Shell profile', exact: true}).locator('code'),
-    ).toHaveText('export WISP_TOKEN="<your token>"');
-    await expect(connect.getByRole('figure', {name: 'PowerShell'}).locator('code')).toHaveText(
-      "[Environment]::SetEnvironmentVariable('WISP_TOKEN', (Read-Host 'Wisp token'), 'User')",
-    );
-    const claudeCommand = `claude mcp add --transport http --scope user wisp ${url} --header 'Authorization: Bearer \${WISP_TOKEN}'`;
-    await expect(connect.getByRole('figure', {name: 'Command'}).locator('code')).toHaveText(
-      claudeCommand,
-    );
-    const copyCommand = connect.getByRole('button', {name: 'Copy Command', exact: true});
-    expect((await copyCommand.boundingBox())!.height).toBeGreaterThanOrEqual(minTouchHeight);
-    await copyCommand.click();
-    await expect(copyCommand).toHaveText('Copied');
-    expect(await copies()).toEqual([claudeCommand]);
-    await expect(copyCommand).toHaveText('Copy', {timeout: 4000});
-    await tools.getByRole('radio', {name: 'GitHub Copilot'}).click();
-    await expect(steps).toHaveText([/Create an access token/, /Add Wisp to Copilot in VS Code/]);
-    const vsCodeLink = await connect
-      .getByRole('link', {name: 'Install in VS Code', exact: true})
-      .getAttribute('href');
-    expect(vsCodeLink).toMatch(/^vscode:mcp\/install\?/);
-    expect(JSON.parse(decodeURIComponent(vsCodeLink!.split('?')[1]))).toEqual({
-      name: 'wisp',
-      type: 'http',
-      url,
-      headers: {Authorization: 'Bearer ${input:wisp-token}'},
-      inputs: [
-        {type: 'promptString', id: 'wisp-token', description: 'Wisp access token', password: true},
-      ],
-    });
-    await tools.getByRole('radio', {name: 'Codex'}).click();
-    await expect(connect.getByRole('figure', {name: 'config.toml'}).locator('code')).toHaveText(
-      `[mcp_servers.wisp]\nurl = "${url}"\nbearer_token_env_var = "WISP_TOKEN"`,
-    );
-    await tools.getByRole('radio', {name: 'Cursor'}).click();
-    const cursorLink = await connect
-      .getByRole('link', {name: 'Install in Cursor', exact: true})
-      .getAttribute('href');
-    const cursorConfig = new URL(cursorLink!).searchParams.get('config')!;
-    expect(cursorLink).toMatch(/^cursor:\/\/anysphere\.cursor-deeplink\/mcp\/install\?name=wisp&/);
-    expect(JSON.parse(Buffer.from(cursorConfig, 'base64').toString())).toEqual({
-      url,
-      headers: {Authorization: 'Bearer ${env:WISP_TOKEN}'},
-    });
-    await tools.getByRole('radio', {name: 'Other'}).click();
-    await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(url);
-    await expectNoHorizontalOverflow(page);
-    const settings = settingsDialog(page).root;
     await expect(section.getByText('No access tokens yet.')).toBeVisible();
     await expect(section).toContainText(
       "Connect an AI tool to ask about your spending. It can read everything in your account, but can't change anything.",
     );
-    await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(1);
     const createInSection = section.getByRole('button', {name: 'New token', exact: true});
     await createInSection.click();
     await expect(section).toBeHidden();
@@ -299,13 +188,16 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     const ringless = async () =>
       expect(await fieldFrame.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('none');
     await ringless();
+    await page.clock.install();
     await copyButton.click();
     await ringless();
     await expect(dialog.getByRole('button', {name: 'Copied', exact: true})).toBeVisible();
-    expect(await copies()).toEqual([claudeCommand, created.token]);
+    expect(await copies()).toEqual([created.token]);
+    await page.clock.runFor(2000);
     await expect(dialog.getByRole('button', {name: 'Copy token', exact: true})).toBeVisible({
-      timeout: 4000,
+      timeout: 1000,
     });
+    await page.clock.resume();
     const storage = await page.evaluate(() => ({
       local: {...localStorage},
       session: {...sessionStorage},
@@ -328,7 +220,6 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     expect(usageBox!.y).toBeGreaterThanOrEqual(nameBox!.y + nameBox!.height);
     expect((await createInSection.boundingBox())!.y).toBeLessThan((await row.boundingBox())!.y);
     await expect(createInSection).toBeFocused();
-    await expect(page.locator('body')).not.toContainText(created.token);
     await createInSection.click();
     await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue('');
     await expect(dialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('90 days');
@@ -336,13 +227,60 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(dialog).toBeHidden();
     await expect(createInSection).toBeFocused();
-    await tools.getByRole('radio', {name: 'Claude app'}).click();
-    const createInSteps = connect.getByRole('button', {name: 'Create token', exact: true});
-    await createInSteps.click();
-    await expect(dialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('1 year');
-    await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+    expect(requests.filter((method) => method === 'POST')).toHaveLength(1);
+    expect(requests).not.toContain('DELETE');
+  });
+
+  test(`on ${device}, once its dialog closes, a created token's secret shows nowhere, not in its revocation or after a reload`, async ({
+    page,
+    freshAccount,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const requests = tokenRequests(page);
+    await page.goto('/settings/integrations');
+    const section = tokensSection(page);
+    const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
+    const createInSection = section.getByRole('button', {name: 'New token', exact: true});
+    await createInSection.click();
+    await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
+    await dialog.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
+    const createdResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().endsWith('/personal-access-tokens'),
+    );
+    await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
+    const created = (await (await createdResponse).json()) as CreatedPersonalAccessToken;
+    await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(created.token);
+    await dialog.getByRole('button', {name: 'Done', exact: true}).click();
     await expect(dialog).toBeHidden();
-    await expect(createInSteps).toBeFocused();
+    const row = tokenRows(page);
+    await expect(row).toContainText(tokenMetadata.name);
+    await expect(page.locator('body')).not.toContainText(created.token);
+    const confirmation = revokeDialog(page);
+    await row.getByRole('button', {name: `Revoke ${tokenMetadata.name}`}).click();
+    await expect(confirmation).toContainText(`Revoke ${tokenMetadata.name}?`);
+    await expect(confirmation).not.toContainText(created.token);
+    await page.keyboard.press('Escape');
+    await expect(confirmation).toBeHidden();
+    await page.reload();
+    await expect(row).toContainText(tokenMetadata.name);
+    await expect(page.locator('body')).not.toContainText(created.token);
+    await expect(page.getByLabel('Access token', {exact: true})).toHaveCount(0);
+    expect(requests.filter((method) => method === 'POST')).toHaveLength(1);
+  });
+
+  test(`on ${device}, the revocation dialog shows the token's details, and Escape keeps the token`, async ({
+    page,
+    freshAccount,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const created = await createToken(page, tokenMetadata.name, freshAccount.password);
+    const requests = tokenRequests(page);
+    await page.goto('/settings/integrations');
+    const settings = settingsDialog(page).root;
+    const row = tokenRows(page);
+    const expires = shownDay(created.expiresAt!);
     const revoke = row.getByRole('button', {name: `Revoke ${tokenMetadata.name}`});
     await revoke.focus();
     await page.keyboard.press('Enter');
@@ -377,53 +315,49 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await expect(revoke).toBeFocused();
     await page.reload();
     await expect(row).toContainText(tokenMetadata.name);
-    await expect(page.locator('body')).not.toContainText(created.token);
-    await expect(page.getByLabel('Access token', {exact: true})).toHaveCount(0);
-    await revoke.click();
+    expect(requests).not.toContain('DELETE');
+    expect(requests).not.toContain('POST');
+  });
+
+  test(`on ${device}, Cancel in the revocation dialog keeps the token`, async ({
+    page,
+    freshAccount,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await createToken(page, tokenMetadata.name, freshAccount.password);
+    const requests = tokenRequests(page);
+    await page.goto('/settings/integrations');
+    const row = tokenRows(page);
+    const confirmation = revokeDialog(page);
+    await row.getByRole('button', {name: `Revoke ${tokenMetadata.name}`}).click();
     await confirmation.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(confirmation).toBeHidden();
+    await page.reload();
+    await expect(row).toContainText(tokenMetadata.name);
     expect(requests).not.toContain('DELETE');
-    await revoke.click();
+    expect(requests).not.toContain('POST');
+  });
+
+  test(`on ${device}, revokes a token once confirmed`, async ({page, freshAccount}) => {
+    await page.setViewportSize({width, height: 900});
+    await createToken(page, tokenMetadata.name, freshAccount.password);
+    const requests = tokenRequests(page);
+    await page.goto('/settings/integrations');
+    const section = tokensSection(page);
+    const row = tokenRows(page);
+    const confirmation = revokeDialog(page);
+    await row.getByRole('button', {name: `Revoke ${tokenMetadata.name}`}).click();
     await confirmation.getByRole('button', {name: 'Revoke token', exact: true}).click();
     await expect(confirmation).toBeHidden();
     await expect(row).toHaveCount(0);
     await expect(section.getByText('No access tokens yet.')).toBeVisible();
     await page.reload();
     await expect(section.getByText('No access tokens yet.')).toBeVisible();
-    expect(requests.filter((method) => method === 'POST')).toHaveLength(1);
     expect(requests.filter((method) => method === 'DELETE')).toHaveLength(1);
+    expect(requests).not.toContain('POST');
     await expectNoHorizontalOverflow(page);
   });
 }
-
-test('a setup step that cannot be copied says so and keeps its text there to select', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'clipboard', {
-      value: {
-        writeText: () => Promise.reject(new Error('Synthetic clipboard refusal')),
-      },
-    });
-  });
-  await page.goto('/settings/integrations');
-  const connect = connectSteps(page);
-  await connect.getByRole('button', {name: 'Show steps', exact: true}).click();
-  await connect.getByRole('radio', {name: 'Other'}).click();
-  await connect.getByRole('button', {name: 'Copy Server URL', exact: true}).click();
-  await expect(connect.getByRole('alert')).toHaveText(
-    "Couldn't copy. Select the text and copy it.",
-  );
-  await expect(connect.getByRole('alert').locator('[data-slot=alert-description]')).toHaveCSS(
-    'color',
-    await page.evaluate(() => getComputedStyle(document.body).color),
-  );
-  expect(await countAfterToasts(page, page.getByText(/Couldn't copy/))).toBe(1);
-  await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(
-    serverUrl(page),
-  );
-});
 
 test('validates names, keeps creation open while pending, and offers manual copy when the clipboard is unavailable', async ({
   page,

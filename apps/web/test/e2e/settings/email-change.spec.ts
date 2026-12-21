@@ -19,7 +19,7 @@ const emailForm = (page: Page) =>
   settingsDialog(page).root.getByRole('region', {name: 'Change email'});
 
 test.describe('Account Settings: Email change', () => {
-  test('Change email opens inside Settings, Back leaves the email as it was, and the change completes through the emailed link', async ({
+  test('Change email opens inside Settings, and Back leaves the email as it was', async ({
     page,
     freshAccount,
   }) => {
@@ -38,11 +38,17 @@ test.describe('Account Settings: Email change', () => {
     await expect(form).toBeHidden();
     await expect(profileSettings(page).changeEmail).toBeFocused();
     await expect(profileSettings(page).email).toContainText(freshAccount.email);
+  });
 
+  test('a change of email keeps the old one until the emailed link completes it', async ({
+    page,
+    freshAccount,
+  }) => {
+    const newEmail = faker.internet.email().toLowerCase();
     await profileSettings(page).requestEmailChange(newEmail, freshAccount.password);
     await expect(profileSettings(page).emailForm.getByText(newEmail, {exact: true})).toBeVisible();
     await profileSettings(page).emailForm.getByRole('button', {name: 'Done'}).click();
-    await expect(form).toBeHidden();
+    await expect(emailForm(page)).toBeHidden();
     await expect(profileSettings(page).email).toContainText(freshAccount.email);
 
     const message = await EmailUtils.findEmailByRecipient(newEmail);
