@@ -391,18 +391,22 @@ for (const viewport of [
       await expectNoHorizontalOverflow(page);
 
       await include(page).click();
-      await expect(page.getByText('Unlinked from Example Motion Ltd.')).toBeVisible();
+      await expect(
+        toasts(page).filter({hasText: 'Unlinked from Example Motion Ltd.'}),
+      ).toBeVisible();
       await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
       await expect(page).not.toHaveURL(new RegExp(`[?&]series=${joined}`));
       await expect(include(page)).not.toBeChecked();
       await expect(count(page)).toHaveText('Payments4 since Jul 2026');
       await expect(include(page)).toBeFocused();
+      await expect(detail(page)).not.toHaveAttribute('aria-busy');
       await expect(row(page, 'Example Motion Exampletown')).toBeVisible();
       await page.getByRole('button', {name: 'Undo'}).click();
       await expect(page).toHaveURL(new RegExp(`[?&]series=${joined}`));
       await expect(include(page)).toBeChecked();
       await expect(count(page)).toHaveText('Payments7 since Jan 2026');
       await expect(row(page, 'Example Motion Exampletown')).toBeVisible();
+      await expect(detail(page)).not.toHaveAttribute('aria-busy');
     });
 
     test('links an unlinked merchant again from its switch, and keeps the joined series after a reload', async ({
@@ -413,10 +417,13 @@ for (const viewport of [
       await expect(page).not.toHaveURL(new RegExp(`[?&]series=${joined}`));
       await expect(include(page)).not.toBeChecked();
       await include(page).click();
-      await expect(page.getByText('Linked with Example Motion Ltd again.')).toBeVisible();
+      await expect(
+        toasts(page).filter({hasText: 'Linked with Example Motion Ltd again.'}),
+      ).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`[?&]series=${joined}`));
       await expect(include(page)).toBeChecked();
       await expect(include(page)).toBeFocused();
+      await expect(detail(page)).not.toHaveAttribute('aria-busy');
 
       await page.reload();
       await expect(include(page)).toBeChecked();
