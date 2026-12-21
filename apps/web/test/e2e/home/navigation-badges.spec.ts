@@ -50,9 +50,9 @@ test('Transactions counts what is uncategorized and Accounts flags a bank to rec
 
   const primary = page.getByRole('navigation', {name: 'Primary'}).first();
   const transactions = primary.getByRole('link', {name: 'Transactions, 3 uncategorized'});
-  await expect(transactions.getByText('3', {exact: true})).toBeVisible();
+  await expect(transactions.getByText('3', {exact: true}).filter({visible: true})).toBeVisible();
   await expect(accountsLink(page, 'Accounts, a bank needs attention')).toBeVisible();
-  await expect(home(page).balance.getByText('€48,600', {exact: true})).toBeVisible();
+  await expect(home(page).balance).toContainText('€48,600.00');
 
   await transactions.click();
   await expect(page).toHaveURL(/\/transactions/);
@@ -82,8 +82,7 @@ test('without bank sync, banks left from before flag nothing, ask for nothing an
   await expect(home(page).section('Needs you').getByRole('listitem')).toHaveText([
     /^3 uncategorized/,
   ]);
-  await expect(home(page).balance).toContainText('Balance on 14 Oct 2025');
-  await expect(home(page).balance.getByText('€24,300', {exact: true})).toBeVisible();
+  await expect(home(page).balance).toContainText('€24,300.00Updated 14 Oct 2025');
 });
 
 test('Accounts flags a bank whose consent ends within a week, and its row asks to reconnect', async ({
@@ -178,6 +177,7 @@ test('without anything to categorize or reconnect, the tabs carry no badge and N
     accounts: [
       {
         balance: '24300.00',
+        transactionsFetchedThrough: '2026-11-05',
         transactions: [
           {amount: '-20.00', bookingDate: '2026-11-02', counterpartyName: 'Example Shop'},
           {
@@ -194,7 +194,7 @@ test('without anything to categorize or reconnect, the tabs carry no badge and N
   });
   await page.goto('/');
   const primary = page.getByRole('navigation', {name: 'Primary'}).first();
-  await expect(home(page).pace).toBeVisible();
+  await expect(home(page).figure).toBeVisible();
   await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(2);
   await expect(home(page).section('Needs you')).toHaveCount(0);
   await expect(primary.getByRole('link', {name: 'Transactions', exact: true})).toHaveText(
@@ -203,7 +203,10 @@ test('without anything to categorize or reconnect, the tabs carry no badge and N
   await expect(accountsLink(page, 'Accounts')).toBeVisible();
 });
 
-test('the phone tab bar carries the same badges', async ({page, bankData}) => {
+test("on a phone, the dock counts what is uncategorized and Home's balance flags a bank to reconnect and opens Accounts", async ({
+  page,
+  bankData,
+}) => {
   await page.setViewportSize({width: 390, height: 844});
   await bankData({
     syncedAt: SYNCED,
@@ -212,7 +215,13 @@ test('the phone tab bar carries the same badges', async ({page, bankData}) => {
     accounts: [{balance: '24300.00', transactions: toCategorize(3)}],
   });
   await page.goto('/');
-  const tabs = page.getByRole('navigation', {name: 'Primary'}).last();
-  await expect(tabs.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
-  await expect(tabs.getByRole('link', {name: 'Accounts, a bank needs attention'})).toBeVisible();
+  const dock = page.getByRole('navigation', {name: 'Primary'});
+  await expect(dock.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
+  const accounts = home(page).phoneBalance;
+  await expect(accounts).toHaveAccessibleName(
+    /^1 account · 5 Nov €24,300 ?, a bank needs attention$/,
+  );
+  await expect(accounts.locator('i')).toBeVisible();
+  await accounts.click();
+  await expect(page).toHaveURL(/\/accounts/);
 });

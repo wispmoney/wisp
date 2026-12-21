@@ -2,7 +2,7 @@ import type {Page} from '@playwright/test';
 import type {BankConnectionAspsp} from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData} from '../../data/home-bank-data.data';
-import {expect, test} from '../../fixtures';
+import {expect, home, sidebar, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
 
 const IPHONE_SAFARI =
@@ -15,7 +15,6 @@ const needRows = (page: Page) =>
     .getByRole('main')
     .getByRole('region', {name: 'Needs you', exact: true})
     .getByRole('listitem');
-const tabBar = (page: Page) => page.getByRole('navigation', {name: 'Primary'}).last();
 
 test.beforeEach(async ({page, bankData}) => {
   await bankData(homeBankData());
@@ -68,10 +67,10 @@ test.describe('Installing Wisp on an iPhone', () => {
     await expect(needRows(page).nth(1)).toContainText('Add Wisp to your Home Screen');
 
     await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', []);
-    await tabBar(page).getByRole('link', {name: 'Accounts'}).click();
+    await home(page).phoneBalance.click();
     await expect(page).toHaveURL(/\/accounts$/);
     await page.evaluate(() => localStorage.setItem('wisp-install-card-dismissed', '1'));
-    await tabBar(page).getByRole('link', {name: 'Home'}).click();
+    await sidebar(page).link('Home').click();
     await expect(needRows(page).first()).toContainText('3 uncategorized');
     await expect(page.getByText('Add Wisp to your Home Screen')).toHaveCount(0);
     await page.evaluate(() => localStorage.removeItem('wisp-install-card-dismissed'));

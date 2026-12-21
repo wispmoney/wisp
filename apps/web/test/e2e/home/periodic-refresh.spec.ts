@@ -36,7 +36,7 @@ test('Home refreshes its figures and the review badge every 30 seconds while vis
 }) => {
   const reads = await countReads(page);
   await page.goto('/');
-  await expect(home(page).pace.getByText('€1,200', {exact: true})).toBeVisible();
+  await expect(home(page).figure).toHaveText('€1,200.00');
   await expect(
     page.getByRole('link', {name: 'Transactions, 3 uncategorized'}).first(),
   ).toBeVisible();
@@ -55,12 +55,12 @@ test('Home refreshes its figures and the review badge every 30 seconds while vis
   await page.clock.runFor(29_000);
   expect(reads).toEqual({pace: 1, recurring: 1, review: 1});
   await page.clock.runFor(1_500);
-  await expect(home(page).pace.getByText('€1,606', {exact: true})).toBeVisible();
+  await expect(home(page).figure).toHaveText('€1,606.00');
   await expect(
     page.getByRole('link', {name: 'Transactions, 4 uncategorized'}).first(),
   ).toBeVisible();
   await expect.poll(() => reads).toEqual({pace: 2, recurring: 2, review: 2});
-  await expect(home(page).balance.getByText('€24,300', {exact: true})).toBeVisible();
+  await expect(home(page).balance).toContainText('€24,300.00');
 });
 
 test('a month is read once, ahead of being opened, and opens again from cache within 30 seconds', async ({
@@ -74,7 +74,7 @@ test('a month is read once, ahead of being opened, and opens again from cache wi
       reads.push((searchParams.get('period') ?? searchParams.get('month')!).slice(0, 7));
   });
   const readsOf = (month: string) => reads.filter((read) => read === month).length;
-  await page.goto('/insights?period=2026-09');
+  await page.goto('/trends?period=2026-09');
   await expect(spentFigure(page, 'September 2026')).toContainText('€2,005');
   await expect.poll(() => reads).toEqual(['2026-09', '2026-09', '2026-09']);
 
@@ -105,7 +105,7 @@ test('a month that can’t be read ahead says nothing and loads once it is opene
     body: {statusCode: 429, message: 'Too Many Requests', retryAfterSeconds: 60},
     when: (request) => limited && readsAugust(request),
   });
-  await page.goto('/insights?period=2026-09');
+  await page.goto('/trends?period=2026-09');
   await expect(spentFigure(page, 'September 2026')).toContainText('€2,005');
   const previous = page.getByRole('button', {name: 'Previous month'});
   await previous.hover();
@@ -130,7 +130,7 @@ test('a rate-limited read is reported once, in its place, with the wait, and not
     body: {statusCode: 429, message: 'Too Many Requests', retryAfterSeconds: 60},
   });
   await page.goto('/');
-  await expect(home(page).monthBand.getByRole('alert')).toContainText(
+  await expect(home(page).spending.getByRole('alert')).toContainText(
     "Couldn't load this month's spendingToo many requests for now. Try again in about 1 minute.",
   );
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
@@ -142,7 +142,7 @@ test('a rate-limited read is reported once, in its place, with the wait, and not
 test('Home does not refresh while the tab is hidden', async ({page}) => {
   const reads = await countReads(page);
   await page.goto('/');
-  await expect(home(page).pace.getByText('€1,200', {exact: true})).toBeVisible();
+  await expect(home(page).figure).toHaveText('€1,200.00');
   await expect.poll(() => reads).toEqual({pace: 1, recurring: 1, review: 1});
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => 'hidden'});

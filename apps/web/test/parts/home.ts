@@ -7,7 +7,8 @@ export function home(page: Page) {
   const spending = section('Spending');
   const chart = spending.getByRole('slider', {name: 'Spending through day'});
   const line = (text: RegExp) => spending.getByRole('paragraph').filter({hasText: text});
-  const showAll = spending.getByRole('link', {name: 'Show all accounts'});
+  const showAll = page.getByRole('link', {name: 'Show all accounts'});
+  const reset = spending.getByRole('button', {name: 'Reset'});
   const phoneBalance = page
     .getByTestId('app-phone-header')
     .getByRole('link', {name: /^\d+ accounts?\b/});
@@ -18,7 +19,8 @@ export function home(page: Page) {
     figure: spending.getByRole('link', {name: /^Spending through /}),
     delta: line(/\busual\b|^No data for /),
     monthButton: spending.getByRole('button', {name: /^Month, /}),
-    reset: spending.getByRole('button', {name: 'Reset'}),
+    reset,
+    pickedReading: reset.locator('xpath=..'),
     chart,
     spendingLines: chart.locator('g > path[stroke]'),
     usualLine: chart.getByTestId('usual-line'),

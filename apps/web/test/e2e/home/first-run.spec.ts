@@ -114,15 +114,12 @@ test.describe('First run', () => {
 
   test.use({viewport: {width: 1440, height: 900}});
 
-  test("a new account's empty Home greets it by name, says what fills in and offers a dropped file", async ({
+  test("a new account's empty Home says what fills in and offers a dropped file", async ({
     page,
-    freshAccount,
+    freshAccount: _account,
   }) => {
     await openHome(page);
 
-    await expect(page.getByRole('heading', {level: 1})).toHaveText(
-      new RegExp(`^Good (morning|afternoon|evening), ${freshAccount.name.split(' ')[0]}$`),
-    );
     await expect(home(page).emptyStateTitle).toBeVisible();
     await expect(page.getByText(dropHint)).toBeVisible();
     await expect(
@@ -289,7 +286,7 @@ test.describe('Home while a new bank fetches', () => {
     await expect(page.getByRole('main')).toContainText(
       'Example Bank is sending your transactions.',
     );
-    await expect(home(page).monthBand).toHaveCount(0);
+    await expect(home(page).spending).toHaveCount(0);
     await expect(page.getByRole('heading', {level: 1})).toHaveText('Home');
     await expect(home(page).section('Latest transactions')).toBeVisible();
     await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(0);
@@ -297,7 +294,7 @@ test.describe('Home while a new bank fetches', () => {
     await bankData(homeBankData());
     fetched = true;
     await page.clock.runFor(5_000);
-    await expect(home(page).pace.getByText('€1,200', {exact: true})).toBeVisible();
+    await expect(home(page).figure).toHaveText('€1,200.00');
     await expect(page.getByRole('heading', {name: 'Your data is on its way'})).toHaveCount(0);
   });
 });
