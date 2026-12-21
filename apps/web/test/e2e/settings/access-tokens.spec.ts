@@ -228,6 +228,7 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await expect(dialog).toBeHidden();
     await expect(createInSection).toBeFocused();
     expect(requests.filter((method) => method === 'POST')).toHaveLength(1);
+    expect(requests).not.toContain('DELETE');
   });
 
   test(`on ${device}, once its dialog closes, a created token's secret shows nowhere, not in its revocation or after a reload`, async ({
@@ -260,7 +261,7 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await row.getByRole('button', {name: `Revoke ${tokenMetadata.name}`}).click();
     await expect(confirmation).toContainText(`Revoke ${tokenMetadata.name}?`);
     await expect(confirmation).not.toContainText(created.token);
-    await confirmation.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await page.keyboard.press('Escape');
     await expect(confirmation).toBeHidden();
     await page.reload();
     await expect(row).toContainText(tokenMetadata.name);
