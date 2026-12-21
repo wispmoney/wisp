@@ -79,7 +79,7 @@ async function wheelUntilInView(page: Page, over: Locator, locator: Locator, by 
   await expect(async () => {
     if (!(await locator.evaluate(isInView))) await page.mouse.wheel(0, by);
     expect(await locator.evaluate(isInView)).toBe(true);
-  }).toPass();
+  }).toPass({intervals: [100]});
 }
 
 const enlarge = (root: Locator, scale: number) =>
