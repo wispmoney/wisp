@@ -422,7 +422,7 @@ for (const {width, theme} of [
     await expectNoHorizontalOverflow(page);
   });
 
-  test(`refreshes a bank on the return from connecting it, holds its removal until the refresh ends, then removes it at ${width}px in ${theme}`, async ({
+  test(`refreshes a bank on the return from connecting it, and holds its removal until the refresh ends at ${width}px in ${theme}`, async ({
     page,
     bankData,
   }) => {
@@ -442,7 +442,7 @@ for (const {width, theme} of [
       });
       await fulfillJson<BankSyncRun>(route, REFRESH_RESULT);
     });
-    const {connectionId} = await bankData(bank({syncedAt: null}));
+    await bankData(bank({syncedAt: null}));
     await page.goto('/accounts?result=connected');
     const accounts = accountsPage(page);
     const row = accounts.account('Example Checking');
@@ -468,6 +468,17 @@ for (const {width, theme} of [
     ).toBeVisible();
     await expectNoHorizontalOverflow(page);
     expect(refreshRequests).toBe(1);
+  });
+
+  test(`removes a bank from an account's panel, which leaves Accounts empty at ${width}px in ${theme}`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankWithLogo(page, width, theme);
+    await mockBankRefresh(page);
+    const {connectionId, bankAccounts} = await bankData(bank());
+    await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
+    const accounts = accountsPage(page);
     await accounts.removeBank(BANK).click();
     await accounts.removal.getByText('Delete everything', {exact: true}).click();
     await accounts.confirmRemoval.click();
