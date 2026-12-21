@@ -904,7 +904,7 @@ export function isPickableBankId(id: string): boolean {
 export const BANK_REQUEST_FILE_TYPES = ['csv', 'excel', 'camt', 'mt940', 'ofx', 'qif', 'pdf', 'other'] as const;
 export type BankRequestFileType = (typeof BANK_REQUEST_FILE_TYPES)[number];
 
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- control characters are what this pattern finds
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]+/g;
 
 /** The longest bank name a request may carry. */
