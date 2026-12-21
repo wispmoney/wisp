@@ -144,9 +144,9 @@ for (const viewport of [
     }) => {
       const listReads: string[] = [];
       page.on('request', (request) => listReads.push(request.url()));
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
 
-      await expect(page.getByRole('heading', {name: 'Recurring', level: 1})).toBeVisible();
+      await expect(page.getByRole('heading', {name: 'Upcoming', level: 1})).toBeVisible();
       await expect(figureOf(page)).toHaveText(
         'Left to pay in October€117.19Bills this month€38.99 paid of €156.18 · +€4,700.00 income to come',
       );
@@ -191,7 +191,7 @@ for (const viewport of [
     });
 
     test('a late bill opens its details at its address', async ({page}) => {
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await row(section(page, 'Late'), 'Example Energy').getByRole('button').click();
       await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
       await expect(page.getByRole('dialog')).toHaveCount(wide ? 0 : 1);
@@ -201,7 +201,7 @@ for (const viewport of [
     test('a late bill charts its last payments, and inspecting a bar shows that payment', async ({
       page,
     }) => {
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await row(section(page, 'Late'), 'Example Energy').getByRole('button').click();
       const header = detail(page).locator('header');
       await expect(header).toHaveText(
@@ -264,7 +264,7 @@ for (const viewport of [
     test('a late bill with changing amounts states when it was due, what it usually costs and that its latest payment was higher', async ({
       page,
     }) => {
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await openSeries(page, 'Example Energy');
       await expect(properties(page)).toHaveText([
         'ExpectedSat 10 Oct · 5 days late',
@@ -279,7 +279,7 @@ for (const viewport of [
     });
 
     test('a salary that rose states its amount and lists its amount history', async ({page}) => {
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await openSeries(page, 'Example Employer');
       await expect(properties(page).filter({hasText: /^(Amount|Price)/})).toHaveText(
         'Amount€2,500.00',
@@ -291,7 +291,7 @@ for (const viewport of [
     test('a subscription whose price changed lists each price with its change, a rise marked as a warning', async ({
       page,
     }) => {
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await page.getByRole('button', {name: /^Paid in October/}).click();
       await openSeries(page, 'Example Streaming');
       await expect(properties(page)).toHaveText([
@@ -318,7 +318,7 @@ for (const viewport of [
     test('income charts its payments in the income colour, and inspecting one puts it in the headline', async ({
       page,
     }) => {
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await showView(page, 'All');
       await openSeries(page, 'Example Rentals');
       await expect(detail(page).locator('header')).toContainText('about +€2,200');
@@ -338,7 +338,7 @@ for (const viewport of [
     test('All hints at a price change, a higher latest payment and an amount that differs from the usual one', async ({
       page,
     }) => {
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await showView(page, 'All');
       await expect(row(page, 'Example Streaming')).toContainText('+€2.00 since Aug');
       await expect(row(page, 'Example Energy')).toContainText('Higher than usual');
@@ -347,7 +347,7 @@ for (const viewport of [
     });
 
     test('All folds the ended series, whose details say it ended', async ({page}) => {
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await showView(page, 'All');
       await expect(row(page, 'Example Old Plan')).toBeHidden();
       await page.getByRole('button', {name: 'Show 1 ended'}).click();
@@ -366,7 +366,7 @@ for (const viewport of [
     test('a bill with one price states what it costs a year and lists no price history', async ({
       page,
     }) => {
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await showView(page, 'All');
       await openSeries(page, 'Example Gym');
       await expect(properties(page).filter({hasText: 'Per year'})).toHaveText('Per year€312');
@@ -374,7 +374,7 @@ for (const viewport of [
     });
 
     test('hiding a bill moves it under Hidden and out of the total', async ({page}) => {
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await showView(page, 'All');
       await page.getByRole('button', {name: 'Show 1 ended'}).click();
       await openSeries(page, 'Example Gym');
@@ -391,7 +391,7 @@ for (const viewport of [
     });
 
     const hideGymAndReload = async (page: Page) => {
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await showView(page, 'All');
       await openSeries(page, 'Example Gym');
       await hideSwitch(page).click();
@@ -454,7 +454,7 @@ for (const viewport of [
     const count = (page: Page) => properties(page).filter({hasText: /^Payments/});
 
     const openMotion = async (page: Page) => {
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await showView(page, 'All');
       await expect(row(page, 'Example Motion')).toHaveCount(1);
       await openSeries(page, 'Example Motion Exampletown');
@@ -557,7 +557,7 @@ test('shows a series hidden at once, then shown again when hiding could not be s
   const release = await holdRequests(page, '**/recurring-series/*/hidden', {
     then: (route) => fulfillError(route, 404, 'Recurring payment not found.'),
   });
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await openSeries(page, 'Example Gym');
   const hide = hideSwitch(page);
   await hide.click();
@@ -584,7 +584,7 @@ test('hiding a series keeps its loaded payments without reading them again', asy
   page.on('request', (request) => paymentReads.push(request.url()));
   const seriesReads = () =>
     paymentReads.filter((url) => url.includes('filter%5BrecurringSeriesKey%5D'));
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await openSeries(page, 'Example Gym');
   await expect.poll(() => seriesReads().length).toBe(1);
   await hideSwitch(page).click();
@@ -615,7 +615,7 @@ for (const locale of ['en-GB', 'de-DE']) {
       );
       await page.setViewportSize({width: 375, height: 700});
       await page.clock.setFixedTime(new Date('2026-09-28T10:00:00Z'));
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await openSeries(page, 'Example Insurance');
       await expect(properties(page).first()).toHaveText('ExpectedWed 23 Sep · 5 days late');
       await expectPropertiesOnOneLine(page);

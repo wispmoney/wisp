@@ -116,7 +116,7 @@ async function readBar(page: Page) {
   expect
     .soft((await brokenAmounts(page)).filter((amount) => shown.includes(amount ?? '')))
     .toEqual([]);
-  await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
+  await page.getByRole('heading', {name: 'Upcoming', level: 1}).hover();
 }
 
 const seriesRows = (page: Page) => page.locator('main [data-series-key]');
@@ -340,11 +340,11 @@ for (const {name, data, scrolls} of realData) {
   for (const layout of layouts) {
     const open = (page: Page) => async () => {
       const lists = seriesLists(page);
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       return lists;
     };
 
-    test(`Recurring's list fits ${name} data at ${layout.width}px in ${layout.theme}`, async ({
+    test(`Upcoming's list fits ${name} data at ${layout.width}px in ${layout.theme}`, async ({
       page,
       browserName,
       bankData,
@@ -371,11 +371,11 @@ test.describe('with worst-case data', () => {
     const open = (page: Page) => async () => {
       const lists = worstCaseRecurring();
       await mockRecurringPage(page, lists);
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       return lists;
     };
 
-    test(`Recurring's list fits worst-case data at ${layout.width}px in ${layout.theme}`, async ({
+    test(`Upcoming's list fits worst-case data at ${layout.width}px in ${layout.theme}`, async ({
       page,
       browserName,
     }) => {
@@ -402,7 +402,7 @@ test.describe('on a touch screen with worst-case data', () => {
     await page.setViewportSize({width: 320, height: 900});
     await page.clock.setFixedTime(NOW);
     await mockRecurringPage(page, worstCaseRecurring());
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
     await page.getByRole('radio', {name: 'All', exact: true}).click();
     const chart = barChart(page);
     const reading = readout(chart);
@@ -448,7 +448,7 @@ for (const {width, text} of [
   {width: 390, text: 1},
   {width: 320, text: 1.5},
 ]) {
-  test(`while Recurring loads at ${width}px${text > 1 ? ' with large text' : ''}, its placeholders sit where the summary, first heading and first row land, and run past the screen like the list`, async ({
+  test(`while Upcoming loads at ${width}px${text > 1 ? ' with large text' : ''}, its placeholders sit where the summary, first heading and first row land, and run past the screen like the list`, async ({
     page,
     bankData,
   }) => {
@@ -488,7 +488,7 @@ for (const {width, text} of [
       });
     let before;
     try {
-      await page.goto('/recurring');
+      await page.goto('/upcoming');
       await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
       await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
       await expect(page.getByRole('radio', {name: 'All'})).toBeDisabled();
@@ -518,7 +518,7 @@ for (const width of [1440, 390]) {
     await page.clock.setFixedTime(NOW);
     await bankData(variableBill());
     const lists = seriesLists(page);
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
     const [variable] = (await lists).expenses.series;
     expect(variable.amountKind).toBe('VARIABLE');
     const release = await holdRequests(page, '**/bank-transactions?**', {
@@ -548,7 +548,7 @@ for (const width of [1440, 390]) {
       });
     let before;
     try {
-      await page.goto(`/recurring?series=${variable.key}`);
+      await page.goto(`/upcoming?series=${variable.key}`);
       await expect(details.getByRole('img', {name: 'Loading payments chart'})).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       await animationsSettled(details);

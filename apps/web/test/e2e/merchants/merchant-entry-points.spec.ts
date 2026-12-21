@@ -37,7 +37,7 @@ test('a merchant that fails to load says so once and goes back to the transactio
   await expect(details.amount).toHaveText('-€8.00');
 });
 
-test('a payment opened from Recurring opens payments from its merchant in place', async ({
+test('a payment opened from Upcoming opens payments from its merchant in place', async ({
   page,
   bankData,
 }) => {
@@ -51,10 +51,10 @@ test('a payment opened from Recurring opens payments from its merchant in place'
     ]),
   );
   const [refund, latest] = bankAccounts[0].transactionIds;
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await openSeries(page, BURGER);
   const key = new URL(page.url()).searchParams.get('series')!;
-  const address = `/recurring?series=${key}&payment=${latest}`;
+  const address = `/upcoming?series=${key}&payment=${latest}`;
   await page.goto(address);
   const payment = page.getByRole('complementary', {name: 'Recurring payment'});
   const merchantRow = payment.getByRole('button', {name: /^Merchant /});
@@ -69,10 +69,10 @@ test('a payment opened from Recurring opens payments from its merchant in place'
   await merchantRow.click();
   await merchant.rows.filter({hasText: '+€10.00'}).click();
   await expect(merchant.root).toHaveCount(0);
-  await expect(page).toHaveURL(new RegExp(`^[^?]*/recurring\\?series=${key}&payment=${refund}$`));
+  await expect(page).toHaveURL(new RegExp(`^[^?]*/upcoming\\?series=${key}&payment=${refund}$`));
   await expect(payment.locator('header').getByRole('paragraph').nth(1)).toHaveText('+€10.00');
   await page.getByRole('button', {name: 'Back to recurring payment'}).click();
-  await expect(page).toHaveURL(new RegExp(`^[^?]*/recurring\\?series=${key}$`));
+  await expect(page).toHaveURL(new RegExp(`^[^?]*/upcoming\\?series=${key}$`));
 });
 
 test('a refund’s details open its merchant, whose total is what was paid less the refund', async ({

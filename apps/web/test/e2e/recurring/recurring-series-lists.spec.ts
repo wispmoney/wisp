@@ -42,7 +42,7 @@ test('lists the quarterly and yearly bills due within a year under Coming up, so
     ]),
   );
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await showView(page, 'All');
 
   const comingUp = section(page, 'Coming up').getByRole('listitem');
@@ -104,7 +104,7 @@ test('shows a payment with no converted amount at its own price and leaves it ou
     ]),
   );
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await expect(figureOf(page)).toHaveText(
     'Left to pay in October€0.00Bills this month€30.00 paid of €30.00 · +€100.00 income to come4 more are left out of the figures until their payments are converted.',
   );
@@ -146,7 +146,7 @@ for (const width of [1280, 390]) {
     );
     await page.setViewportSize({width, height: 844});
     await page.clock.setFixedTime(new Date('2026-10-02T10:00:00Z'));
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
 
     await expect(figureOf(page)).toContainText('€60.00Bills this month€650.00 paid of €710.00');
     await expect(barChart(page).getByRole('img')).toHaveAccessibleName(
@@ -197,7 +197,7 @@ for (const {when, crossMidnight} of [
       dates.push(...new URL(request.url()).searchParams.getAll('asOf')),
     );
     const lastAsOf = () => dates[dates.length - 1];
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
     await expect(row(section(page, 'Late'), 'Example Gym')).toContainText(
       'Expected 13 Jun · 5 days late',
     );
@@ -218,7 +218,7 @@ test('says so when nothing recurring is found and when loading fails', async ({p
   );
   await page.setViewportSize({width: 390, height: 844});
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await expect(page.getByText('No recurring payments found yet')).toBeVisible();
   await expect(
     page.getByText('A yearly payment of the same amount counts after two', {exact: false}),

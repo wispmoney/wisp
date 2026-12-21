@@ -23,6 +23,7 @@ import {
 } from '../../utils/layout';
 import {barFills, chartBars, inspectBar, panelChart, themeColour} from '../../utils/panel-chart';
 import {countAfterToasts} from '../../utils/toasts';
+import {filterChip} from '../../utils/transaction-filters';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
@@ -52,7 +53,7 @@ test('a later page of a merchant’s transactions that fails keeps the listed on
     const index = params.get('pagination[pageIndex]');
     return params.has('filter[merchantGroup]') && index && index !== '0' ? index : null;
   });
-  await page.goto(`/insights?merchant=${merchant}`);
+  await page.goto(`/trends?merchant=${merchant}`);
   const {transactions, transactionCount, items, rows} = merchantPanel(page);
   await expect(transactionCount).toHaveText('25 transactions');
   await expectFailedPageRetried(transactions, items, later, {loaded: 10, after: 20});
@@ -73,7 +74,7 @@ test('a transaction that moves onto the next page while paging is listed once', 
     ),
   );
   const merchant = await merchantIdOf(page, BURGER);
-  await page.goto(`/insights?merchant=${merchant}`);
+  await page.goto(`/trends?merchant=${merchant}`);
   const {transactions, transactionCount, items, rows} = merchantPanel(page);
   await expect(transactionCount).toHaveText('25 transactions');
   await expect(items).toHaveCount(10);
@@ -95,11 +96,11 @@ async function openBurger(page: Page) {
     if (url.pathname.endsWith(`/merchants/${merchant}/periods`)) periods.push(url.searchParams);
     if (url.pathname.endsWith('/bank-transactions')) listed.push(url.searchParams);
   });
-  await page.goto(`/insights?merchant=${merchant}`);
+  await page.goto(`/trends?merchant=${merchant}`);
   return {merchant, periods, listed, details: merchantPanel(page)};
 }
 
-test.describe('a merchant opened from Insights on a phone', () => {
+test.describe('a merchant opened from Trends on a phone', () => {
   test.use({viewport: {width: 375, height: 812}});
 
   test.beforeEach(async ({bankData}) => {
@@ -235,7 +236,7 @@ test.describe('a merchant opened from Insights on a phone', () => {
     const {details, merchant} = await openBurger(page);
     await details.openInTransactions.click();
     await expect(page).toHaveURL(new RegExp(`/transactions\\?merchantGroup=${merchant}`));
-    await expect(page.getByRole('button', {name: `Remove filter: ${BURGER}`})).toBeVisible();
+    await expect(filterChip(page, BURGER)).toBeVisible();
   });
 });
 
@@ -249,11 +250,11 @@ async function rowAndTile(rows: Locator) {
 
 test('a merchant without transactions shows not found', async ({page, bankData}) => {
   await bankData(fetchedToday(burgerYear()));
-  await page.goto(`/insights?merchant=${UNKNOWN_MERCHANT}`);
+  await page.goto(`/trends?merchant=${UNKNOWN_MERCHANT}`);
   const panel = merchantPanel(page).root;
   await expect(panel.getByRole('heading', {name: 'Merchant not found'})).toBeVisible();
   await panel.getByRole('button', {name: 'Close', exact: true}).click();
-  await expect(page).toHaveURL('/insights');
+  await expect(page).toHaveURL('/trends');
   await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
 });
 
@@ -265,7 +266,7 @@ test('a merchant can be closed while it loads, and one that fails offers to try 
   const release = await holdRequests(page, MERCHANT, {
     then: (route) => fulfillError(route, 500),
   });
-  await page.goto(`/insights?merchant=${UNKNOWN_MERCHANT}`);
+  await page.goto(`/trends?merchant=${UNKNOWN_MERCHANT}`);
   const panel = merchantPanel(page).root;
   try {
     await expect(panel.getByRole('img', {name: 'Loading merchant'})).toBeVisible();
@@ -278,12 +279,12 @@ test('a merchant can be closed while it loads, and one that fails offers to try 
   await expect(panel.getByRole('button', {name: 'Try again'})).toBeVisible();
   await expect(panel).toHaveRole('dialog');
   await panel.getByRole('button', {name: 'Close', exact: true}).click();
-  await expect(page).toHaveURL('/insights');
+  await expect(page).toHaveURL('/trends');
 });
 
-test('an invalid merchant id in the link opens Insights without it', async ({page, bankData}) => {
+test('an invalid merchant id in the link opens Trends without it', async ({page, bankData}) => {
   await bankData(fetchedToday(burgerYear()));
-  await page.goto('/insights?merchant=not-a-merchant');
+  await page.goto('/trends?merchant=not-a-merchant');
   await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
   await expect(merchantPanel(page).root).toHaveCount(0);
 });
@@ -325,9 +326,9 @@ test.describe('on a touch phone', () => {
     'Touch gestures are sent with Chromium DevTools.',
   );
 
-  test('a finger scrolls a merchant opened from Insights', async ({page, bankData}) => {
+  test('a finger scrolls a merchant opened from Trends', async ({page, bankData}) => {
     await bankData(fetchedToday(burgerYear()));
-    await page.goto(`/insights?merchant=${await merchantIdOf(page, BURGER)}`);
+    await page.goto(`/trends?merchant=${await merchantIdOf(page, BURGER)}`);
     await expectFingerScrollsToLast(page, merchantPanel(page).root);
   });
 

@@ -78,7 +78,7 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
 
     await expect(page.getByRole('radio', {name: 'This month'})).toBeChecked();
     await expect(figureOf(page)).toHaveText(
@@ -118,7 +118,7 @@ for (const viewport of [
         [8, '0.4'],
         [12, '1'],
       ]);
-    await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
+    await page.getByRole('heading', {name: 'Upcoming', level: 1}).hover();
     await expect(reading).toHaveCount(0);
   });
 
@@ -126,7 +126,7 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
 
     await expect
       .poll(() => sectionNames(page))
@@ -155,7 +155,7 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
 
     await row(section(page, 'Late'), ENERGY).getByRole('button').click();
     await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
@@ -175,7 +175,7 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
     await row(section(page, 'Late'), ENERGY).getByRole('button').click();
     await detail(page).getByRole('switch', {name: 'Hide from recurring bills and totals'}).click();
     await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
@@ -193,7 +193,7 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
     const summary = await boxOf(figureOf(page));
     const listTop = async (first: string) =>
       (await boxOf(section(page, first).getByRole('heading', {level: 2}))).y;
@@ -213,7 +213,7 @@ for (const viewport of [
     await expect(readout(chart)).toHaveText('Insurance · €30.00 a month');
     await expect(readout(chart).locator('svg')).toHaveCount(1);
     expect(await listTop('Coming up')).toBe(monthTop);
-    await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
+    await page.getByRole('heading', {name: 'Upcoming', level: 1}).hover();
     await expect(readout(chart)).toHaveCount(0);
     await expect
       .poll(() => sectionNames(page))
@@ -250,7 +250,7 @@ test('Undo brings a hidden bill back while Settings is open, and leaves Settings
   page,
 }) => {
   await page.setViewportSize({width: 1280, height: 800});
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await row(section(page, 'Late'), ENERGY).getByRole('button').click();
   await detail(page).getByRole('switch', {name: 'Hide from recurring bills and totals'}).click();
   await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
@@ -271,7 +271,7 @@ test.describe('on a touch screen', () => {
 
   test('a tap on a part of the bar names it until Escape or a tap elsewhere', async ({page}) => {
     await page.setViewportSize({width: 390, height: 844});
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
     const chart = barChart(page);
     const reading = readout(chart);
     const segments = chart.getByTestId('recurring-bar-segment');
@@ -281,7 +281,7 @@ test.describe('on a touch screen', () => {
     await expect(reading).toHaveCount(0);
     await segments.nth(1).tap();
     await expect(reading).toHaveText('Late · €77.00');
-    await page.getByRole('heading', {name: 'Recurring', level: 1}).tap();
+    await page.getByRole('heading', {name: 'Upcoming', level: 1}).tap();
     await expect(reading).toHaveCount(0);
   });
 });

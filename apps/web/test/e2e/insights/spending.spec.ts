@@ -399,7 +399,7 @@ for (const {address, shows} of [
   {address: '?period=2025', shows: '2025'},
 ])
   test(`the address ${address} opens ${shows}`, async ({page, bankData}) => {
-    await openInsights(page, bankData, cashFlowBankData(), `/insights${address}`);
+    await openInsights(page, bankData, cashFlowBankData(), `/trends${address}`);
     await expect(shownPeriod(page, shows)).toBeVisible();
     await expect(page.getByRole('region', {name: `Spent in ${shows}`})).toContainText('€');
     await expect(rows(page).first()).toContainText('Housing and utilities');

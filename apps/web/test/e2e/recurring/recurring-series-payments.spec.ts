@@ -19,6 +19,7 @@ import {
   row,
   showView,
 } from '../../utils/recurring';
+import {filterChip} from '../../utils/transaction-filters';
 
 const AS_OF = '2026-10-15';
 
@@ -170,7 +171,7 @@ for (const {kind, name, rows, year, months, more} of histories) {
   test(`drills ${kind} through to exactly its payments`, async ({page, bankData}) => {
     const ids = await addSeries(bankData, rows);
     await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
-    await page.goto('/recurring');
+    await page.goto('/upcoming');
     await showView(page, 'All');
 
     await openSeries(page, name);
@@ -222,7 +223,7 @@ async function openLongHistory(
   );
   const ids = await addSeries(bankData, rows);
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await openSeries(page, longHistory);
   return (count: number) => [...ids].reverse().slice(0, count);
 }
@@ -319,7 +320,7 @@ test('a link to a payment that is not a transaction opens the recurring payment 
 }) => {
   await openLongHistory(page, bankData);
   const series = new URL(page.url()).searchParams.get('series')!;
-  await page.goto(`/recurring?series=${series}&payment=totals`);
+  await page.goto(`/upcoming?series=${series}&payment=totals`);
   await expect(detail(page)).toBeVisible();
   await expect(page).not.toHaveURL(/[?&]payment=/);
 });
@@ -371,7 +372,7 @@ test('a later page of a recurring payment’s payments that fails keeps the list
     const index = params.get('pagination[pageIndex]');
     return index === '0' ? null : index;
   });
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await openSeries(page, name);
   const listed = listedPayments(page, name);
   await expect(listed).toHaveCount(10);
@@ -407,7 +408,7 @@ test('opens a series as a removable filter on the transactions list', async ({pa
     ]),
   );
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await showView(page, 'All');
   await expect(row(page, name)).toContainText('Weekly');
   await expect(row(page, name)).toContainText('€52.00€12.00 each');
@@ -419,13 +420,16 @@ test('opens a series as a removable filter on the transactions list', async ({pa
   await expect(list.rows).toHaveCount(3);
   await expect(list.rows.filter({hasText: name})).toHaveCount(3);
 
-  await expect(page.getByRole('button', {name: 'Filter and sort', exact: true})).toBeVisible();
-  await page.getByRole('button', {name: 'Remove filter: One recurring payment'}).click();
+  await expect(list.filters).toBeVisible();
+  await filterChip(page, 'One recurring payment').click();
   await expect(page).not.toHaveURL(/recurringSeriesKey/);
   await expect(list.rows).toHaveCount(3 + otherActivity.length);
 });
 
-test('lets a drill be cleared when its series is no longer found', async ({page, bankData}) => {
+test('keeps the search line and the drill chip when its series is no longer found, and lets it be cleared', async ({
+  page,
+  bankData,
+}) => {
   await bankData(fetchedThrough(AS_OF, otherActivity));
   await page.clock.install({time: new Date(`${AS_OF}T10:00:00Z`)});
   await page.goto(`/transactions?recurringSeriesKey=${'a'.repeat(32)}`);
@@ -437,6 +441,8 @@ test('lets a drill be cleared when its series is no longer found', async ({page,
       return failed.isVisible();
     })
     .toBe(true);
+  await expect(transactionList(page).search).toBeVisible();
+  await expect(filterChip(page, 'One recurring payment')).toBeVisible();
 
   await page.getByRole('button', {name: 'Clear filters'}).click();
   await expect(page).not.toHaveURL(/recurringSeriesKey/);
