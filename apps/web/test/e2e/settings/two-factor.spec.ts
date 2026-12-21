@@ -247,6 +247,7 @@ test.describe('Settings: two-factor authentication', () => {
   }) => {
     const secret = await turnOnThroughApi(page, freshAccount.password);
     await page.setViewportSize({width: 1280, height: 800});
+    await storeTheme(page, 'dark');
     await page.goto('/');
     await home(page).arrived();
     await settingsDialog(page).logOut();
@@ -258,6 +259,7 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(twoFactorCode).toBeFocused();
     await expect(twoFactorCode).toHaveAttribute('inputmode', 'numeric');
     await expect(twoFactorCode).toHaveAttribute('autocomplete', 'one-time-code');
+    await expectTheme(page, 'dark');
     await expectAccessible(page);
     await expectNoHorizontalOverflow(page);
     await twoFactorCode.fill('000000');
