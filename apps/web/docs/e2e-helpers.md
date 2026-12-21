@@ -16,6 +16,14 @@ How a Playwright spec under `test/e2e` is written, and the shared helpers it use
 
 ESLint checks these rules, with Playwright's recommended set. Its `mock-helper` rule refuses a route in a spec; its `seeded-account` rule and the seed-import ban refuse an account the API seeds, which belongs to the API tests and Lighthouse.
 
+## Test length
+
+A test's time limit (10 s in `playwright.config.ts`, unless it sets its own) includes signing up its `freshAccount` and creating its `bankData`, so a test that walks through several flows times out on a slow CI runner. ESLint's `max-checks` rule refuses a test with more than 20 checks.
+
+- Split a test that reaches the cap, or takes more than 60% of its time limit on CI, into one test per flow (AGENTS.md, "Writing tests"). Cut between flows, never at an arbitrary check, and keep every check.
+- Each later flow starts from its own state, not by replaying earlier steps: the address (the date range tests in `test/e2e/banking/transaction-filters.spec.ts` open with `?date=`) or its own `bankData`.
+- Many checks of one state, such as one per row, become one list or count assertion that still checks every value.
+
 ## Helpers
 
 Look in `test/fixtures.ts`, `test/parts/`, `test/data/` (typed HTTP response fixtures, one module per contract) and `test/utils/` before writing a local helper. Fully mocked specs already get the defaults `test/fixtures.ts` registers; mock only what the scenario changes.

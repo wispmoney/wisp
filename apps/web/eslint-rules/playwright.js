@@ -1,3 +1,5 @@
+import playwrightPlugin from 'eslint-plugin-playwright';
+
 const FUNCTIONS = new Set(['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration']);
 const CONDITIONS = new Set(['IfStatement', 'ConditionalExpression', 'LogicalExpression']);
 const CALLED_ALONE = new Set([
@@ -322,6 +324,33 @@ const seededAccount = {
   },
 };
 
+const maxExpects = playwrightPlugin.rules['max-expects'];
+
+const maxChecks = {
+  meta: {
+    type: 'suggestion',
+    schema: [
+      {
+        type: 'object',
+        properties: {max: {type: 'integer', minimum: 1}},
+        required: ['max'],
+        additionalProperties: false,
+      },
+    ],
+    messages: {
+      tooMany:
+        'This test makes more than {{max}} checks. Split it by flow: apps/web/docs/e2e-helpers.md, "Test length".',
+    },
+  },
+  create(context) {
+    const {max} = context.options[0];
+    const report = ({node, data}) => {
+      if (Number(data.count) === max + 1) context.report({node, messageId: 'tooMany', data: {max}});
+    };
+    return maxExpects.create(Object.create(context, {report: {value: report}}));
+  },
+};
+
 export const SEED_IMPORTS = {
   patterns: [
     {
@@ -343,5 +372,6 @@ export default {
     'typed-mock': typedMock,
     'mock-helper': mockHelper,
     'seeded-account': seededAccount,
+    'max-checks': maxChecks,
   },
 };
