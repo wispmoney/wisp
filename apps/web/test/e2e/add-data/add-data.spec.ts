@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 
 import {accountsPage, addDataSheet, expect, sidebar, statementImport, test} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
+import {importStatements, statementFile} from '../../utils/statement-files';
 
 const STATEMENT = [
   '<?xml version="1.0" encoding="UTF-8"?>',
@@ -35,7 +36,7 @@ test.describe('Add data', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
-  test('a statement dropped on Transactions imports in the Add data sheet and its account shows on Accounts', async ({
+  test('a statement dropped on Transactions while the sheet loads imports in the Add data sheet, which stays on Transactions', async ({
     page,
     freshAccount: _account,
   }) => {
@@ -61,6 +62,7 @@ test.describe('Add data', () => {
     await expect(files.checkHeading).toBeVisible();
     await files.confirm();
     await expect(sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(files.fact('New transactions')).toContainText('3');
     const box = (await sheet.boundingBox())!;
     expect(box.x).toBeGreaterThan(720);
     expect(Math.round(box.y)).toBe(8);
@@ -68,12 +70,27 @@ test.describe('Add data', () => {
     await expect(page).toHaveURL(/\/transactions$/);
     await sheet.getByRole('button', {name: 'Done'}).click();
     await expect(sheet).toBeHidden();
+  });
 
+  test("an imported statement's account shows on Accounts as imported up to its last day", async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await importStatements(page.request, [statementFile('example-statement.xml', STATEMENT)]);
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto('/transactions');
     await sidebar(page).link('Accounts').click();
     const accounts = accountsPage(page);
     await expect(accounts.accounts).toHaveCount(1);
     await expect(accounts.main.getByText('Imported · up to 10 Mar')).toBeVisible();
     await expect(accounts.main.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
+  });
+
+  test("an imported statement's import shows in Settings › Data with what it added", async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await importStatements(page.request, [statementFile('example-statement.xml', STATEMENT)]);
     await page.goto('/settings/data');
     await expect(
       page.getByRole('region', {name: 'Imports'}).getByRole('button', {name: /3 new/}),

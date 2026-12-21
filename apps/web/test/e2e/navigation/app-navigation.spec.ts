@@ -1,6 +1,6 @@
-import type {TestBankTransactionInput} from '@wisp/contracts';
+import type {BankTransactionCategoryUpdate, TestBankTransactionInput} from '@wisp/contracts';
 
-import {expect, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -50,10 +50,7 @@ test.describe('the Transactions count away from Home', () => {
     });
   }
 
-  test('refreshes every five minutes, and right after a review on that page', async ({
-    page,
-    bankData,
-  }) => {
+  test('refreshes every five minutes', async ({page, bankData}) => {
     const {bankAccounts} = await bankData({accounts: [{transactions: uncategorizedRows(3)}]});
     const [transactionId] = bankAccounts[0].transactionIds;
     await page.clock.install({time: new Date('2026-11-05T12:00:00Z')});
@@ -66,12 +63,31 @@ test.describe('the Transactions count away from Home', () => {
     const nav = page.getByRole('navigation', {name: 'Primary'}).first();
     await expect(nav.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
     await expect.poll(() => reads).toBe(1);
+    const categorized = await page.request.patch(
+      `${API_URL}/bank-transactions/${transactionId}/category`,
+      {
+        data: {category: 'GROCERIES'} satisfies BankTransactionCategoryUpdate,
+        headers: APP_ORIGIN_HEADERS,
+      },
+    );
+    expect(categorized.status()).toBe(200);
     await page.clock.runFor(4 * 60_000);
     expect(reads).toBe(1);
+    await expect(nav.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
     await page.clock.runFor(61_000);
-    await expect.poll(() => reads).toBe(2);
+    await page.clock.resume();
+    const refreshed = nav.getByRole('link', {name: 'Transactions, 2 uncategorized'});
+    await expect(refreshed.getByText('2', {exact: true})).toBeVisible();
+    expect(reads).toBe(2);
+  });
+
+  test('refreshes right after a review on the Transactions page', async ({page, bankData}) => {
+    const {bankAccounts} = await bankData({accounts: [{transactions: uncategorizedRows(3)}]});
+    const [transactionId] = bankAccounts[0].transactionIds;
 
     await page.goto(`/transactions?transactionId=${transactionId}`);
+    const nav = page.getByRole('navigation', {name: 'Primary'}).first();
+    await expect(nav.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
     await page.getByRole('combobox', {name: 'Transaction category'}).click();
     await page.getByRole('option', {name: 'Travel', exact: true}).click();
     await expect(page.getByRole('combobox', {name: 'Transaction category'})).toHaveText('Travel');

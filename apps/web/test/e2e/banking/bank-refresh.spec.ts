@@ -71,23 +71,17 @@ test.describe('refreshing banks while the app is used', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block'});
 
-  test('handles pending and completed connection removal during foreground refresh', async ({
+  test('a removal still pending when the tab reopens keeps its bank from refreshing again and its dialog waiting', async ({
     page,
     bankData,
   }) => {
     const removing = await connect(bankData);
     const requests: string[] = [];
     let removalAttempts = 0;
-    let releaseRefresh!: () => void;
-    const refreshHeld = new Promise<void>((resolve) => (releaseRefresh = resolve));
-    let later: TestBankDataResponse | null = null;
-    let removed = false;
     await page.emulateMedia({reducedMotion: 'reduce'});
     const connections = await watchConnections(page);
     await bankSync(page, '**/bank-connections/*/refresh', async (route) => {
-      const id = refreshedConnection(route);
-      requests.push(id);
-      if (id === later?.connectionId) await refreshHeld;
+      requests.push(refreshedConnection(route));
       await fulfillJson<BankSyncRun>(route, REFRESH_RESULT);
     });
     const removalUrl = `${API_URL}/bank-connections/${removing.connectionId}`;
@@ -95,13 +89,6 @@ test.describe('refreshing banks while the app is used', () => {
       if (request.url() !== removalUrl) return;
       expect(request.method()).toBe('DELETE');
       removalAttempts++;
-    });
-    const releaseSecondRemoval = await holdRequests(page, removalUrl, {
-      method: 'DELETE',
-      then: async (route) => {
-        await route.fallback();
-        removed = true;
-      },
     });
     const releaseRemoval = await holdRequests(page, removalUrl, {
       method: 'DELETE',
@@ -114,17 +101,10 @@ test.describe('refreshing banks while the app is used', () => {
     const accounts = accountsPage(page);
     const dialog = page.getByRole('dialog').filter({hasText: 'Delete everything'});
     const removal = dialog.getByRole('button', {name: 'Removing…'});
-    const remove = async () => {
-      await chooseDeleteEverything(dialog);
-      await dialog.getByRole('button', {name: 'Delete permanently', exact: true}).click();
-    };
-    const reopenRemoval = async () => {
-      await accounts.removeBank(BANK).focus();
-      await page.keyboard.press('Enter');
-    };
     await accounts.account(ACCOUNT).click();
     await accounts.removeBank(BANK).click();
-    await remove();
+    await chooseDeleteEverything(dialog);
+    await dialog.getByRole('button', {name: 'Delete permanently', exact: true}).click();
     try {
       await expect(removal).toBeDisabled();
       await page.keyboard.press('Escape');
@@ -132,7 +112,8 @@ test.describe('refreshing banks while the app is used', () => {
       const before = connections.reads;
       await reopenTab(page);
       await expect.poll(() => connections.reads).toBeGreaterThan(before);
-      await reopenRemoval();
+      await accounts.removeBank(BANK).focus();
+      await page.keyboard.press('Enter');
       await expect(removal).toBeDisabled();
       expect(requests).toEqual([removing.connectionId]);
       await page.keyboard.press('Escape');
@@ -140,38 +121,82 @@ test.describe('refreshing banks while the app is used', () => {
       releaseRemoval();
     }
     expect(removalAttempts).toBe(1);
+  });
 
-    later = await connect(bankData, 'Example Second Bank', 'Example Savings');
+  test("a removal that completes during another bank's refresh keeps the account in view, then reads the connections once the refresh settles", async ({
+    page,
+    bankData,
+  }) => {
+    const removing = await connect(bankData);
+    const requests: string[] = [];
+    let releaseRefresh!: () => void;
+    const refreshHeld = new Promise<void>((resolve) => (releaseRefresh = resolve));
+    let removed = false;
+    let secondBank: TestBankDataResponse | null = null;
+    let releaseFirstRefresh!: () => void;
+    const firstRefreshHeld = new Promise<void>((resolve) => (releaseFirstRefresh = resolve));
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    const connections = await watchConnections(page);
+    await bankSync(page, '**/bank-connections/*/refresh', async (route) => {
+      const id = refreshedConnection(route);
+      requests.push(id);
+      if (id === removing.connectionId) await firstRefreshHeld;
+      if (id === secondBank?.connectionId) await refreshHeld;
+      await fulfillJson<BankSyncRun>(route, REFRESH_RESULT);
+    });
+    const removalUrl = `${API_URL}/bank-connections/${removing.connectionId}`;
+    const releaseRemoval = await holdRequests(page, removalUrl, {
+      method: 'DELETE',
+      then: async (route) => {
+        await route.fallback();
+        removed = true;
+      },
+    });
+
+    const accounts = accountsPage(page);
+    const dialog = page.getByRole('dialog').filter({hasText: 'Delete everything'});
+    const removal = dialog.getByRole('button', {name: 'Removing…'});
+    await page.goto('/accounts');
+    let added: TestBankDataResponse;
+    try {
+      await expect.poll(() => requests).toEqual([removing.connectionId]);
+      added = await connect(bankData, 'Example Second Bank', 'Example Savings');
+      secondBank = added;
+    } finally {
+      releaseFirstRefresh();
+    }
     await reopenTab(page);
     let readsBeforeSettle = Number.POSITIVE_INFINITY;
     try {
-      await expect.poll(() => requests).toEqual([removing.connectionId, later.connectionId]);
-      await reopenRemoval();
-      await remove();
+      await expect.poll(() => requests).toEqual([removing.connectionId, added.connectionId]);
+      await accounts.account(ACCOUNT).click();
+      await accounts.removeBank(BANK).click();
+      await chooseDeleteEverything(dialog);
+      await dialog.getByRole('button', {name: 'Delete permanently', exact: true}).click();
       await expect(removal).toBeDisabled();
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
       await sidebar(page).link('Accounts').click();
       await accounts.account('Example Savings').click();
       await expect(page).toHaveURL(
-        new RegExp(`/accounts\\?accountId=${later.bankAccounts[0].id}$`),
+        new RegExp(`/accounts\\?accountId=${added.bankAccounts[0].id}$`),
       );
-      releaseSecondRemoval();
+      releaseRemoval();
       await expect(page.getByText('Bank connection removed', {exact: true})).toBeVisible();
       await expect.poll(() => removed).toBe(true);
       await nextFrames(page);
       await expect(page).toHaveURL(
-        new RegExp(`/accounts\\?accountId=${later.bankAccounts[0].id}$`),
+        new RegExp(`/accounts\\?accountId=${added.bankAccounts[0].id}$`),
       );
       readsBeforeSettle = connections.reads;
     } finally {
-      releaseSecondRemoval();
+      releaseRemoval();
       releaseRefresh();
     }
     await expect.poll(() => connections.reads).toBeGreaterThan(readsBeforeSettle);
     await expect(accounts.panel).toContainText('Example Second Bank');
     await nextFrames(page);
-    expect(requests).toEqual([removing.connectionId, later.connectionId]);
+    expect(requests).toEqual([removing.connectionId, added.connectionId]);
   });
 
   test('cancels foreground refresh at logout intent and discards its late response body', async ({

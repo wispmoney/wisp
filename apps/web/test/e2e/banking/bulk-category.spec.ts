@@ -6,15 +6,7 @@ import type {
   TestBankTransactionInput,
 } from '@wisp/contracts';
 
-import {
-  API_URL,
-  expect,
-  rowParts,
-  selectionDock,
-  test,
-  transactionList,
-  transactionRow,
-} from '../../fixtures';
+import {API_URL, expect, rowParts, selectionDock, test, transactionList} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
@@ -49,7 +41,11 @@ const row = (
   categorySource: 'AI',
 });
 
-async function openList(page: Page, bankData: BankData, path = '/transactions') {
+async function openList(
+  page: Page,
+  bankData: BankData,
+  {path = '/transactions', bookshops = BOOKSHOP_COUNT}: {path?: string; bookshops?: number} = {},
+) {
   await bankData({
     accounts: [
       {
@@ -61,7 +57,7 @@ async function openList(page: Page, bankData: BankData, path = '/transactions') 
           row('2026-09-15', '-23.40', 'Example Market', 'GROCERIES'),
           row('2026-09-12', '-6.00', 'Example Cafe', 'SHOPPING'),
           row('2026-09-08', '-4.00', 'Example Cafe', 'SHOPPING'),
-          ...Array.from({length: BOOKSHOP_COUNT}, (_, index) =>
+          ...Array.from({length: bookshops}, (_, index) =>
             row(
               new Date(Date.UTC(2026, 7, 31 - index)).toISOString().slice(0, 10),
               '-12.00',
@@ -77,7 +73,7 @@ async function openList(page: Page, bankData: BankData, path = '/transactions') 
   });
   await page.goto(path);
   const rows = transactionList(page).rows;
-  await expect(rows).toHaveCount(50);
+  await expect(rows).toHaveCount(Math.min(50, 9 + bookshops));
   return {
     cafeToCheck: [0, 1, 2].map((index) => rowParts(rows.nth(index))),
     cafeShopping: [5, 6].map((index) => rowParts(rows.nth(index))),
@@ -87,13 +83,12 @@ async function openList(page: Page, bankData: BankData, path = '/transactions') 
 const changeStep = (page: Page) => page.getByRole('region', {name: /^Change \d+ to /});
 const categorySheet = (page: Page) => page.getByRole('dialog', {name: /^Category for \d+$/});
 
-test('selects a range on desktop, asks once which rows change, and updates the rows and the uncategorized count', async ({
+test('selects a range on desktop with Shift, then the 50 shown, offers every row, and Clear ends the selection', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
-  const {cafeToCheck, cafeShopping} = await openList(page, bankData);
-  await expect(transactionsUncategorized(page, 4)).toBeVisible();
+  const {cafeToCheck} = await openList(page, bankData);
   const dock = selectionDock(page);
   await expect(dock.root).toHaveCount(0);
   await expect(cafeToCheck[0].open).toHaveAccessibleName(/^Example Cafe /);
@@ -108,6 +103,16 @@ test('selects a range on desktop, asks once which rows change, and updates the r
   await expect(dock.root.getByRole('button', {name: /^Select all [\d,]+$/})).toBeVisible();
   await dock.clear.click();
   await expect(dock.root).toHaveCount(0);
+});
+
+test('on desktop, a row that leaves the selection closes the question which rows change', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const {cafeToCheck} = await openList(page, bankData, {bookshops: 0});
+  const dock = selectionDock(page);
+  await cafeToCheck[0].root.hover();
   await cafeToCheck[0].select.click();
   await cafeToCheck[2].select.click({modifiers: ['Shift']});
   await expect(dock.summary).toContainText('3 selected');
@@ -117,7 +122,20 @@ test('selects a range on desktop, asks once which rows change, and updates the r
   await cafeToCheck[2].select.click();
   await expect(changeStep(page)).toBeHidden();
   await expect(dock.summary).toContainText('2 selected');
-  await cafeToCheck[2].select.click();
+});
+
+test('on desktop, a category for selected rows asks once which rows change, and updates the rows and the uncategorized count', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const {cafeToCheck, cafeShopping} = await openList(page, bankData, {bookshops: 0});
+  await expect(transactionsUncategorized(page, 4)).toBeVisible();
+  const dock = selectionDock(page);
+  await cafeToCheck[0].root.hover();
+  await cafeToCheck[0].select.click();
+  await cafeToCheck[2].select.click({modifiers: ['Shift']});
+  await expect(dock.summary).toContainText('3 selected');
   await dock.category.click();
   await page.getByRole('option', {name: 'Eating out'}).click();
 
@@ -145,7 +163,7 @@ test('selects every row the filters match, past the loaded ones, and changes the
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 900});
-  await openList(page, bankData, '/transactions?search=Example%20Bookshop');
+  await openList(page, bankData, {path: '/transactions?search=Example%20Bookshop'});
   const dock = selectionDock(page);
   const list = transactionList(page);
   const first = rowParts(list.rows.first());
@@ -157,9 +175,11 @@ test('selects every row the filters match, past the loaded ones, and changes the
   await dock.root.getByRole('button', {name: `Select all ${BOOKSHOP_COUNT}`}).click();
   await expect(dock.summary).toHaveText(`All ${BOOKSHOP_COUNT} selected`);
   await list.loadMore.click();
-  const bookshops = transactionRow(page, 'Example Bookshop');
-  await expect(bookshops.select).toHaveCount(BOOKSHOP_COUNT);
-  for (const checkbox of await bookshops.select.all()) await expect(checkbox).toBeChecked();
+  const bookshops = page.getByRole('checkbox', {name: 'Select Example Bookshop', exact: true});
+  await expect(bookshops).toHaveCount(BOOKSHOP_COUNT);
+  await expect(bookshops.and(page.getByRole('checkbox', {checked: true}))).toHaveCount(
+    BOOKSHOP_COUNT,
+  );
 
   await dock.category.click();
   await page.getByRole('option', {name: 'Entertainment'}).click();
@@ -183,7 +203,7 @@ test('on a phone, Select picks rows by a tap and the category comes from a drawe
 }) => {
   await page.setViewportSize({width: 390, height: 844});
   await storeTheme(page, 'dark');
-  const {cafeToCheck} = await openList(page, bankData);
+  const {cafeToCheck} = await openList(page, bankData, {bookshops: 0});
   await expectTheme(page, 'dark');
   await expect(transactionsUncategorized(page, 4)).toBeVisible();
 
@@ -196,17 +216,8 @@ test('on a phone, Select picks rows by a tap and the category comes from a drawe
   await expect(dock.category).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
-  const scrollTop = () => pageScroller(page).evaluate((scroller) => scroller.scrollTop);
-  await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 300));
-  await expect.poll(scrollTop).toBeGreaterThan(0);
-  const pageScroll = await scrollTop();
   await dock.category.click();
   const sheet = categorySheet(page);
-  await swipeDrawerDown(page, sheet);
-  await expect(sheet).toBeHidden();
-  expect(await scrollTop()).toBe(pageScroll);
-  await expect(dock.summary).toContainText('3 selected');
-  await dock.category.click();
   await expect(sheet).toHaveAccessibleName('Category for 3');
   await animationsSettled(sheet);
   await expectOnCard(sheet);
@@ -224,6 +235,32 @@ test('on a phone, Select picks rows by a tap and the category comes from a drawe
   await expect(cafeToCheck[1].root).toContainText('Eating out');
   await expect(dock.root).toHaveCount(0);
   await expect(transactionList(page).title).toBeVisible();
+});
+
+test('on a phone, a dismissed category drawer keeps the page scroll and the selection', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const {cafeToCheck} = await openList(page, bankData);
+  await page.getByRole('button', {name: 'More', exact: true}).click();
+  await page.getByRole('menuitem', {name: 'Select'}).click();
+  const dock = selectionDock(page);
+  for (const cafe of cafeToCheck) await cafe.open.click();
+  await expect(dock.summary).toContainText('3 selected');
+
+  const scrollTop = () => pageScroller(page).evaluate((scroller) => scroller.scrollTop);
+  await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 300));
+  await expect.poll(scrollTop).toBeGreaterThan(0);
+  const pageScroll = await scrollTop();
+  await dock.category.click();
+  const sheet = categorySheet(page);
+  await swipeDrawerDown(page, sheet);
+  await expect(sheet).toBeHidden();
+  expect(await scrollTop()).toBe(pageScroll);
+  await expect(dock.summary).toContainText('3 selected');
+  await dock.category.click();
+  await expect(sheet).toHaveAccessibleName('Category for 3');
 });
 
 test('on a phone, a drag on the scrolled category drawer scrolls its list and keeps it open', async ({
