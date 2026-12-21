@@ -101,13 +101,14 @@ describe('Notes and tags', () => {
 			{id: work.id, name: 'Work', color: 'orange'},
 		]);
 		await agent
-			.put(`/bank-transactions/${museum.id}/tags`)
-			.send({tagIds: [holiday.id]})
-			.expect(200);
-		await agent
 			.put(`/bank-transactions/${salary.id}/tags`)
 			.send({tagIds: [work.id]})
 			.expect(200);
+		const retagged = await agent
+			.put(`/bank-transactions/${museum.id}/tags`)
+			.send({tagIds: [holiday.id]})
+			.expect(200);
+		expect((retagged.body as BankTransaction).tags).toEqual([{id: holiday.id, name: 'Holiday', color: 'blue'}]);
 
 		const byHoliday = {'filter[tagIds][]': holiday.id};
 		const tagged = await listed(agent, byHoliday);

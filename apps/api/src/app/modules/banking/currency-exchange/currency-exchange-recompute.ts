@@ -1,3 +1,8 @@
+import type {EntityManager} from 'typeorm';
+
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {rawQuery} from '@core/database/raw-query';
+
 import {bankGroupOf} from '../bank-group';
 import {
 	BANK_TRANSACTION_FINANCIAL_EVENT_RULE_VERSION,
@@ -5,9 +10,11 @@ import {
 	BANK_TRANSACTION_FINANCIAL_EVENT_TYPES,
 	detectCurrencyExchangeMarker,
 } from '../bank-transaction-financial-event';
+import {BankTransaction} from '../bank-transaction.entity';
 import {BATCH_WRITE_CHUNK_SIZE, buildPostgresValuesList, chunkArray, sortInLockOrder} from '../banking.utils';
-import {categoryResetSql} from '../categorization/category-fields';
-import {OWNER_ACCOUNTS_SQL, type OwnTransferSqlExecutor, returnedIds} from '../own-transfer/own-transfer-recompute';
+import {categoryResetValues} from '../categorization/category-fields';
+import {ownedBankAccountSql} from '../owned-rows-sql';
+import {createOwnerScopedQuery} from '../services/bank-transaction-filters';
 import {
 	CurrencyExchangeCandidate,
 	CurrencyExchangeLeg,
@@ -45,32 +52,31 @@ export type CurrencyExchangeRecomputeResult = {
 const CURRENCY_EXCHANGE = BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE;
 
 export async function recomputeCurrencyExchanges(
-	executor: OwnTransferSqlExecutor,
+	manager: EntityManager,
 	ownerId: string,
 	{bankIdentityColumnExists = true}: {bankIdentityColumnExists?: boolean} = {},
 ): Promise<CurrencyExchangeRecomputeResult> {
-	await executor.query(`SELECT pg_advisory_xact_lock(hashtext('currency-exchange:' || $1))`, [ownerId]);
+	await rawQuery(manager, `SELECT pg_advisory_xact_lock(hashtext('currency-exchange:' || $1))`, [ownerId]);
 
-	const rows = (await executor.query(
-		`SELECT transaction."id", account."bankConnectionId" AS "connectionId", connection."provider",
-			${bankIdentityColumnExists ? 'account."bankIdentity"' : 'NULL::varchar AS "bankIdentity"'}, transaction."bankAccountId",
-			to_char(COALESCE(transaction."bookingDate", transaction."transactionDate"), 'YYYY-MM-DD') AS "date",
-			transaction."creditDebitIndicator" AS "indicator", transaction."amount"::text AS "amount",
-			transaction."currency", account."currency" AS "accountCurrency", transaction."description",
-			transaction."bankTransactionCode", transaction."bankTransactionSubCode", transaction."bankTransactionDescription",
-			transaction."amountInBaseCurrency"::text AS "baseAmount", transaction."financialEventType",
-			transaction."financialEventRuleVersion", transaction."currencyExchangeCounterpartId"
-		FROM "bank_transactions" transaction
-		JOIN "bank_accounts" account ON account."id" = transaction."bankAccountId"
-		JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
-		WHERE connection."accountId" = $1
-			AND (transaction."financialEventType" IS NOT NULL
-				OR transaction."currencyExchangeCounterpartId" IS NOT NULL
-				OR transaction."description" ~* 'exchange'
-				OR concat_ws(' ', transaction."bankTransactionCode", transaction."bankTransactionSubCode",
-					transaction."bankTransactionDescription") ~* 'spot|exchange')`,
-		[ownerId],
-	)) as LegRow[];
+	const rows = await createOwnerScopedQuery(manager.getRepository(BankTransaction), ownerId)
+		.select(
+			`"transaction"."id", "bankAccount"."bankConnectionId" AS "connectionId", connection."provider",
+			${bankIdentityColumnExists ? '"bankAccount"."bankIdentity"' : 'NULL::varchar AS "bankIdentity"'}, "transaction"."bankAccountId",
+			to_char(COALESCE("transaction"."bookingDate", "transaction"."transactionDate"), 'YYYY-MM-DD') AS "date",
+			"transaction"."creditDebitIndicator" AS "indicator", "transaction"."amount"::text AS "amount",
+			"transaction"."currency", "bankAccount"."currency" AS "accountCurrency", "transaction"."description",
+			"transaction"."bankTransactionCode", "transaction"."bankTransactionSubCode", "transaction"."bankTransactionDescription",
+			"transaction"."amountInBaseCurrency"::text AS "baseAmount", "transaction"."financialEventType",
+			"transaction"."financialEventRuleVersion", "transaction"."currencyExchangeCounterpartId"`,
+		)
+		.andWhere(
+			`("transaction"."financialEventType" IS NOT NULL
+				OR "transaction"."currencyExchangeCounterpartId" IS NOT NULL
+				OR "transaction"."description" ~* 'exchange'
+				OR concat_ws(' ', "transaction"."bankTransactionCode", "transaction"."bankTransactionSubCode",
+					"transaction"."bankTransactionDescription") ~* 'spot|exchange')`,
+		)
+		.getRawMany<LegRow>();
 	sortInLockOrder(rows);
 
 	const candidates = rows.flatMap((row): Array<CurrencyExchangeCandidate & LegRow> => {
@@ -123,7 +129,8 @@ export async function recomputeCurrencyExchanges(
 			),
 			['uuid', 'varchar', 'varchar', 'varchar'],
 		);
-		await executor.query(
+		await rawQuery(
+			manager,
 			`UPDATE "bank_transactions" AS transaction
 			SET "financialEventType" = change."type", "financialEventSource" = change."source",
 				"financialEventRuleVersion" = change."ruleVersion"
@@ -137,7 +144,8 @@ export async function recomputeCurrencyExchanges(
 			batch.map(({id, counterpartId}) => [id, counterpartId]),
 			['uuid', 'uuid'],
 		);
-		await executor.query(
+		await rawQuery(
+			manager,
 			`UPDATE "bank_transactions" AS transaction
 			SET "currencyExchangeCounterpartId" = change."counterpartId"
 			FROM (VALUES ${values.sql}) AS change("id", "counterpartId")
@@ -147,25 +155,27 @@ export async function recomputeCurrencyExchanges(
 	}
 
 	// apps/api/docs/derived-data-writes.md, "Writes": every guard stays on the target row, so PostgreSQL re-checks it after a concurrent write.
+	const resetOwnedRows = (status: Parameters<typeof categoryResetValues>[0], ids: string[]) =>
+		manager
+			.createQueryBuilder()
+			.update(BankTransaction)
+			.set({...KEEP_UPDATED_AT, ...categoryResetValues(status)})
+			.where('"id" = ANY(:ids::uuid[])', {ids})
+			.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
+			.andWhere(`"categorySource" IS DISTINCT FROM 'MANUAL'`);
 	for (const ids of chunkArray(becameExchange, BATCH_WRITE_CHUNK_SIZE)) {
-		await executor.query(
-			`UPDATE "bank_transactions" SET ${categoryResetSql('NOT_APPLICABLE')}
-			WHERE "id" = ANY($2::uuid[]) AND "bankAccountId" IN (${OWNER_ACCOUNTS_SQL})
-				AND "financialEventType" = $3 AND "categorySource" IS DISTINCT FROM 'MANUAL'`,
-			[ownerId, ids, CURRENCY_EXCHANGE],
-		);
+		await resetOwnedRows('NOT_APPLICABLE', ids)
+			.andWhere('"financialEventType" = :exchange', {exchange: CURRENCY_EXCHANGE})
+			.execute();
 	}
 	const requeuedIds: string[] = [];
 	for (const ids of chunkArray(leftExchange, BATCH_WRITE_CHUNK_SIZE)) {
-		const updated = await executor.query(
-			`UPDATE "bank_transactions" SET ${categoryResetSql('PENDING')}
-			WHERE "id" = ANY($2::uuid[]) AND "bankAccountId" IN (${OWNER_ACCOUNTS_SQL})
-				AND "financialEventType" IS NULL AND "categoryStatus" = 'NOT_APPLICABLE'
-				AND "categorySource" IS DISTINCT FROM 'MANUAL'
-			RETURNING "id"`,
-			[ownerId, ids],
-		);
-		requeuedIds.push(...returnedIds(updated));
+		const updated = await resetOwnedRows('PENDING', ids)
+			.andWhere('"financialEventType" IS NULL')
+			.andWhere(`"categoryStatus" = 'NOT_APPLICABLE'`)
+			.returning('"id"')
+			.execute();
+		requeuedIds.push(...(updated.raw as Array<Pick<BankTransaction, 'id'>>).map(({id}) => id));
 	}
 
 	const changedIds = new Set([...classificationChanges, ...counterpartChanges].map(({id}) => id));

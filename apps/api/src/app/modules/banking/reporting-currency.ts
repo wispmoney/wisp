@@ -1,6 +1,7 @@
 import type {EntityManager} from 'typeorm';
 
-import type {Account} from '@modules/account/account.entity';
+import {rawQuery} from '@core/database/raw-query';
+import {Account} from '@modules/account/account.entity';
 
 export type ReportingOwner = Pick<Account, 'id' | 'baseCurrency' | 'baseCurrencyRevision' | 'baseAmountsRevision'>;
 
@@ -15,10 +16,10 @@ export async function settleTotalsCurrency<T>(
 ): Promise<T> {
 	if (totalsCurrency(owner) === null || !namesCurrency(responseFromAmountsAlreadyRead))
 		return responseFromAmountsAlreadyRead;
-	const [current] = await manager.query<Array<Pick<ReportingOwner, 'baseCurrency' | 'baseCurrencyRevision'>>>(
-		`SELECT "baseCurrency", "baseCurrencyRevision" FROM "accounts" WHERE "id" = $1`,
-		[owner.id],
-	);
+	const current = await manager.getRepository(Account).findOne({
+		select: {baseCurrency: true, baseCurrencyRevision: true},
+		where: {id: owner.id},
+	});
 	const unchanged =
 		current?.baseCurrency === owner.baseCurrency && current.baseCurrencyRevision === owner.baseCurrencyRevision;
 	return unchanged ? responseFromAmountsAlreadyRead : (withoutCurrency(responseFromAmountsAlreadyRead) as T);
@@ -47,9 +48,9 @@ const LOCK_KEY = `hashtext('reporting-currency:' || $1)`;
 
 // apps/api/docs/reporting-currency.md, "Amount writes": taken first, before any transaction row lock.
 export async function lockReportingCurrencyForAmountWrites(manager: EntityManager, ownerId: string): Promise<void> {
-	await manager.query(`SELECT pg_advisory_xact_lock_shared(${LOCK_KEY})`, [ownerId]);
+	await rawQuery(manager, `SELECT pg_advisory_xact_lock_shared(${LOCK_KEY})`, [ownerId]);
 }
 
 export async function lockReportingCurrencyForChange(manager: EntityManager, ownerId: string): Promise<void> {
-	await manager.query(`SELECT pg_advisory_xact_lock(${LOCK_KEY})`, [ownerId]);
+	await rawQuery(manager, `SELECT pg_advisory_xact_lock(${LOCK_KEY})`, [ownerId]);
 }
