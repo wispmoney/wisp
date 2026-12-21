@@ -122,7 +122,11 @@ test.describe('the bank picker in Add data', () => {
   }) => {
     await page.setViewportSize({width: 390, height: 844});
     const sheet = await openPicker(page);
-    await sheet.getByRole('searchbox', {name: 'Search banks in every country'}).fill('rabo');
+    const search = sheet.getByRole('searchbox', {name: 'Search banks in every country'});
+    await search.fill('bourso');
+    await sheet.getByRole('button', {name: BOURSOBANK.name}).click();
+    await sheet.getByRole('button', {name: 'Change bank'}).click();
+    await search.fill('rabo');
     await sheet.getByRole('button', {name: RABOBANK.name}).click();
     await expect(
       sheet
@@ -143,7 +147,8 @@ test.describe('the bank picker in Add data', () => {
     await files.confirm();
     await expect(sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
     const form = {files: ['rabobank.xml'], fields: {bankId: RABOBANK.id}};
-    expect([...sent.previews, ...sent.uploads].map(sentForm)).toEqual([form, form]);
+    expect(sent.previews.map(sentForm)).toEqual([form]);
+    expect(sent.uploads.map(sentForm)).toEqual([form]);
   });
 
   test('a file whose columns cannot be worked out leads to Tell us your bank, which sends no file', async ({
