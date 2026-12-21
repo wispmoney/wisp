@@ -169,7 +169,10 @@ test.describe('choosing the main currency', () => {
       await syncing;
       connections.change = null;
       let reread: Response | undefined;
-      void answered('/reporting-currency').then((response) => (reread = response));
+      void answered('/reporting-currency').then(
+        (response) => (reread = response),
+        () => undefined,
+      );
       await expect
         .poll(async () => {
           await page.clock.fastForward(1_000);

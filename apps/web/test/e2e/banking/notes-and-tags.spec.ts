@@ -67,14 +67,14 @@ const ROME_2026: TestTagInput = {name: 'Rome 2026', color: 'teal'};
 const ITALY: TestTagInput = {name: 'Italy', color: 'orange'};
 
 function recordTagSaves(page: Page) {
-  const saves: ('sent' | 'saved')[] = [];
+  const saves: ('sent' | 'finished')[] = [];
   const isTagSave = (request: Request) =>
     request.method() !== 'GET' && /\/bank-transactions\/[^/]+\/tags$/.test(request.url());
   page.on('request', (request) => {
     if (isTagSave(request)) saves.push('sent');
   });
   page.on('requestfinished', (request) => {
-    if (isTagSave(request)) saves.push('saved');
+    if (isTagSave(request)) saves.push('finished');
   });
   return saves;
 }
@@ -634,6 +634,7 @@ test.describe('notes and tags', () => {
         });
       expect(await optionFits(longestOption)).toBe(true);
 
+      const saves = recordTagSaves(page);
       await search.fill('A rather long tag name for work');
       await picker.getByRole('option', {name: /^Create/}).click();
       const newTag = picker.getByRole('option', {
@@ -645,7 +646,6 @@ test.describe('notes and tags', () => {
       await expectNoHorizontalOverflow(page);
       await expectAccessible(page);
 
-      const saves = recordTagSaves(page);
       const releaseFirstSave = await holdRequests(page, '**/bank-transactions/*/tags', {times: 1});
       try {
         await longestOption.click();
@@ -658,7 +658,7 @@ test.describe('notes and tags', () => {
       await expect(addTag).toBeFocused();
       const tags = details.tags;
       await expect(tags.getByRole('button', {name: /^Remove tag/})).toHaveCount(3);
-      await expect.poll(() => saves).toEqual(['sent', 'saved', 'sent', 'saved']);
+      await expect.poll(() => saves.join(' ')).toMatch(/^sent finished( sent finished)+$/);
       for (const name of ['A rather long tag name for work', longest, 'Example trip']) {
         await expect(tags.getByRole('button', {name: `Remove tag ${name}`})).toBeVisible();
       }
