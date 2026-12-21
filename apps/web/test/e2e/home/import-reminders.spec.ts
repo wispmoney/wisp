@@ -109,68 +109,101 @@ for (const {name, viewport, pickTwelfth} of [
     pickTwelfth: (page: Page) => page.getByRole('option', {name: '12th', exact: true}).click(),
   },
 ])
-  test(`on a ${name}, Home lists each out-of-date account to import, and reminders share one day, the first leaving nothing to set`, async ({
-    page,
-    bankData,
-  }) => {
-    await page.setViewportSize(viewport);
-    const ids = await statementFiles(bankData);
-    await mockApi<BankConnectionAspsp[]>(page, `${API_URL}/bank-connections/aspsps`, []);
-    const saves = recordSaves(page);
-    await page.goto('/');
+  test.describe(`on a ${name}`, () => {
+    // Playwright: page.route misses requests a service worker answers.
+    test.use({viewport, serviceWorkers: 'block'});
 
-    await expect(needs(page)).toHaveText([
-      /^Import your Example Card statementLast imported 40 days agoImport$/,
-      /^Import your Example Savings statementLast imported 36 days agoImport$/,
-      /^Set an import reminderGet an email when a new statement is dueSet$/,
-    ]);
-    await expectNoHorizontalOverflow(page);
-    await expectAccessible(page);
+    test('Home lists each out-of-date account to import, and Import opens Add data', async ({
+      page,
+      bankData,
+    }) => {
+      await statementFiles(bankData);
+      await mockApi<BankConnectionAspsp[]>(page, `${API_URL}/bank-connections/aspsps`, []);
+      await page.goto('/');
 
-    await needs(page).first().getByRole('button', {name: 'Import'}).click();
-    const sheet = addDataSheet(page).root;
-    await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(sheet).toBeHidden();
+      await expect(needs(page)).toHaveText([
+        /^Import your Example Card statementLast imported 40 days agoImport$/,
+        /^Import your Example Savings statementLast imported 36 days agoImport$/,
+        /^Set an import reminderGet an email when a new statement is dueSet$/,
+      ]);
+      await expectNoHorizontalOverflow(page);
+      await expectAccessible(page);
 
-    await needs(page).last().getByRole('link', {name: 'Set'}).click();
-    await expect(page).toHaveURL(/\/settings\/notifications$/);
-    await expect(page.getByRole('region', {name: 'Emails'}).getByRole('switch')).toHaveCount(3);
-    await expect(reminderSwitch(page, 'Example Savings')).toHaveAccessibleDescription(
-      'Last imported 36 days ago',
-    );
-    const day = page.getByRole('combobox', {name: 'Send on'});
-    await expect(day).toHaveText('Send on the 1st');
-    await expect(day).toBeDisabled();
+      await needs(page).first().getByRole('button', {name: 'Import'}).click();
+      const sheet = addDataSheet(page).root;
+      await expect(
+        sheet.getByRole('heading', {name: 'Which bank is the file from?'}),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+    });
 
-    await reminderSwitch(page, 'Example Savings').click();
-    await expect(day).toBeEnabled();
-    const release = await holdRequests(page, REMINDER, {method: 'PUT'});
-    try {
-      await day.click();
-      await pickTwelfth(page);
-      await expect(day).toHaveText('Saving…');
-    } finally {
-      release();
-    }
-    await expect(day).toHaveText('Send on the 12th');
-    await reminderSwitch(page, 'Example Card').click();
-    await expect(reminderSwitch(page, 'Example Card')).toBeEnabled();
-    expect(saves).toEqual([
-      {id: ids[1], day: 1},
-      {id: ids[1], day: 12},
-      {id: ids[0], day: 12},
-    ]);
-    await expectNoHorizontalOverflow(page);
-    await expectAccessible(page);
+    test('Set on Home opens the reminder emails, one per account', async ({page, bankData}) => {
+      await statementFiles(bankData);
+      await page.goto('/');
+      await needs(page).last().getByRole('link', {name: 'Set'}).click();
+      await expect(page).toHaveURL(/\/settings\/notifications$/);
+      await expect(page.getByRole('region', {name: 'Emails'}).getByRole('switch')).toHaveCount(3);
+    });
 
-    await page.reload();
-    await expect(day).toHaveText('Send on the 12th');
-    await page.goto('/');
-    await expect(needs(page)).toHaveText([
-      /^Import your Example Card/,
-      /^Import your Example Savings/,
-    ]);
+    test('reminders share one day, which the first one turned on saves and a reload keeps', async ({
+      page,
+      bankData,
+    }) => {
+      const ids = await statementFiles(bankData);
+      const saves = recordSaves(page);
+      await page.goto('/settings/notifications');
+
+      await expect(reminderSwitch(page, 'Example Savings')).toHaveAccessibleDescription(
+        'Last imported 36 days ago',
+      );
+      const day = page.getByRole('combobox', {name: 'Send on'});
+      await expect(day).toHaveText('Send on the 1st');
+      await expect(day).toBeDisabled();
+
+      await reminderSwitch(page, 'Example Savings').click();
+      await expect(day).toBeEnabled();
+      const release = await holdRequests(page, REMINDER, {method: 'PUT'});
+      try {
+        await day.click();
+        await pickTwelfth(page);
+        await expect(day).toHaveText('Saving…');
+      } finally {
+        release();
+      }
+      await expect(day).toHaveText('Send on the 12th');
+      await reminderSwitch(page, 'Example Card').click();
+      await expect(reminderSwitch(page, 'Example Card')).toBeEnabled();
+      expect(saves).toEqual([
+        {id: ids[1], day: 1},
+        {id: ids[1], day: 12},
+        {id: ids[0], day: 12},
+      ]);
+      await expectNoHorizontalOverflow(page);
+      await expectAccessible(page);
+
+      await page.reload();
+      await expect(day).toHaveText('Send on the 12th');
+    });
+
+    test('once reminders are on, Home lists the accounts to import and asks for no reminder', async ({
+      page,
+      bankData,
+    }) => {
+      const ids = await statementFiles(bankData);
+      for (const id of [ids[1], ids[0]]) {
+        const saved = await page.request.put(`${API_URL}/import-reminders/${id}`, {
+          data: {day: 12} satisfies ImportReminderUpdate,
+          headers: APP_ORIGIN_HEADERS,
+        });
+        expect(saved.ok()).toBe(true);
+      }
+      await page.goto('/');
+      await expect(needs(page)).toHaveText([
+        /^Import your Example Card/,
+        /^Import your Example Savings/,
+      ]);
+    });
   });
 
 test('a new day that saves for only some accounts is reported once, and the day field says the days differ', async ({

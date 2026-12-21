@@ -207,23 +207,37 @@ async function loadAllPayments(
   await large(() => expectNoHorizontalOverflow(page));
 }
 
-async function expectRecurringFits(
+type Layout = {width: number; theme: 'light' | 'dark'; browserName: string};
+
+async function openRecurring(
   page: Page,
-  {width, theme, browserName}: {width: number; theme: 'light' | 'dark'; browserName: string},
-  scrolls: boolean,
+  {width, theme}: Layout,
   open: () => Promise<RecurringSeriesLists>,
 ) {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
   await page.setViewportSize({width, height: 1000});
   await page.clock.setFixedTime(NOW);
   await storeTheme(page, theme);
   const data = await open();
-  const all = [...data.expenses.series, ...data.income.series];
   await expectTheme(page, theme);
   await expect(figureOf(page)).toBeVisible();
   await expectLoaded(page);
   await page.evaluate(() => document.fonts.ready);
+  return data;
+}
+
+function pageErrors(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  return errors;
+}
+
+async function expectListFits(
+  page: Page,
+  layout: Layout,
+  open: () => Promise<RecurringSeriesLists>,
+) {
+  const errors = pageErrors(page);
+  await openRecurring(page, layout, open);
 
   await expectNoHorizontalOverflow(page);
   expect.soft(await brokenAmounts(page)).toEqual([]);
@@ -258,6 +272,23 @@ async function expectRecurringFits(
     expect.soft(await brokenBar(page)).toEqual([]);
     await readBar(page);
   });
+
+  expect(errors).toEqual([]);
+}
+
+async function expectDetailsFit(
+  page: Page,
+  layout: Layout,
+  scrolls: boolean,
+  open: () => Promise<RecurringSeriesLists>,
+) {
+  const {width, browserName} = layout;
+  const errors = pageErrors(page);
+  await page.addInitScript(() => sessionStorage.setItem('wisp-recurring-view', 'all'));
+  const data = await openRecurring(page, layout, open);
+  const all = [...data.expenses.series, ...data.income.series];
+  await expect(page.getByRole('radio', {name: 'All', exact: true})).toBeChecked();
+  await openAllFold(page);
   const withDetailsAtLargeText = detailsAtLargeText(page, width, browserName);
 
   const lastRow = seriesRows(page).last();
@@ -307,17 +338,28 @@ const realData = [
 
 for (const {name, data, scrolls} of realData) {
   for (const layout of layouts) {
-    test(`Recurring fits ${name} data at ${layout.width}px in ${layout.theme}`, async ({
+    const open = (page: Page) => async () => {
+      const lists = seriesLists(page);
+      await page.goto('/recurring');
+      return lists;
+    };
+
+    test(`Recurring's list fits ${name} data at ${layout.width}px in ${layout.theme}`, async ({
       page,
       browserName,
       bankData,
     }) => {
       await bankData(data());
-      await expectRecurringFits(page, {...layout, browserName}, scrolls, async () => {
-        const lists = seriesLists(page);
-        await page.goto('/recurring');
-        return lists;
-      });
+      await expectListFits(page, {...layout, browserName}, open(page));
+    });
+
+    test(`a recurring payment's details fit ${name} data at ${layout.width}px in ${layout.theme}`, async ({
+      page,
+      browserName,
+      bankData,
+    }) => {
+      await bankData(data());
+      await expectDetailsFit(page, {...layout, browserName}, scrolls, open(page));
     });
   }
 }
@@ -326,17 +368,27 @@ test.describe('with worst-case data', () => {
   test.use(MOCKED);
 
   for (const layout of layouts) {
-    test(`Recurring fits worst-case data at ${layout.width}px in ${layout.theme}`, async ({
+    const open = (page: Page) => async () => {
+      const lists = worstCaseRecurring();
+      await mockRecurringPage(page, lists);
+      await page.goto('/recurring');
+      return lists;
+    };
+
+    test(`Recurring's list fits worst-case data at ${layout.width}px in ${layout.theme}`, async ({
       page,
       browserName,
     }) => {
       test.slow();
-      await expectRecurringFits(page, {...layout, browserName}, true, async () => {
-        const lists = worstCaseRecurring();
-        await mockRecurringPage(page, lists);
-        await page.goto('/recurring');
-        return lists;
-      });
+      await expectListFits(page, {...layout, browserName}, open(page));
+    });
+
+    test(`a recurring payment's details fit worst-case data at ${layout.width}px in ${layout.theme}`, async ({
+      page,
+      browserName,
+    }) => {
+      test.slow();
+      await expectDetailsFit(page, {...layout, browserName}, true, open(page));
     });
   }
 });

@@ -8,6 +8,7 @@ import type {
   BankSyncRun,
   TestBankAccountInput,
   TestBankDataRequest,
+  UpdateBankAccountRequest,
 } from '@wisp/contracts';
 
 import {REFRESH_RESULT} from '../../data/bank-connection.data';
@@ -66,15 +67,6 @@ async function removeConnection(page: Page, connectionId: string) {
     headers: APP_ORIGIN_HEADERS,
   });
   expect(removed.ok()).toBe(true);
-}
-
-function countConnectionReads(page: Page) {
-  const reads = {count: 0};
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (url.origin === API_URL && url.pathname === '/bank-connections') reads.count++;
-  });
-  return reads;
 }
 
 async function withoutBankSync(page: Page) {
@@ -228,13 +220,23 @@ test.describe('a bank sync that is fine for now', () => {
 
   for (const syncStatus of ['QUEUED', 'RUNNING'] as const) {
     test(`keeps ${syncStatus} automatic sync silent while polling`, async ({page, bankData}) => {
-      await bankData(bank({syncStatus, syncedAt: ago(HOUR)}));
-      const reads = countConnectionReads(page);
+      const {connectionId, bankAccounts} = await bankData(bank({syncStatus, syncedAt: ago(HOUR)}));
+      await page.clock.install();
       await page.goto('/accounts');
       const accounts = accountsPage(page);
       await expect(accounts.totalFigure).toHaveText('€1,335.00');
       await expect(accounts.bank(BANK).getByText('Synced 1h ago')).toBeVisible();
-      await expect.poll(() => reads.count, {timeout: 12_000}).toBeGreaterThan(1);
+      const renamed = await page.request.patch(
+        `${API_URL}/bank-connections/${connectionId}/accounts/${bankAccounts[0].id}`,
+        {
+          data: {alias: 'Example Renamed'} satisfies UpdateBankAccountRequest,
+          headers: APP_ORIGIN_HEADERS,
+        },
+      );
+      expect(renamed.ok()).toBe(true);
+      await page.clock.runFor(5_000);
+      await page.clock.resume();
+      await expect(accounts.account('Example Renamed')).toBeVisible();
       await expect(accounts.attention).toHaveCount(0);
       await expect(accounts.main.getByText(/^(Sync failed|Automatic sync is)/)).toHaveCount(0);
     });

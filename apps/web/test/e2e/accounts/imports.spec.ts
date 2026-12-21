@@ -58,19 +58,68 @@ const balanceSource = (panel: Locator) =>
 test.describe('imports in Settings and on Accounts', () => {
   test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
-  test('Settings › Data lists imports newest first, opens one, and removes one after confirming, naming the account it takes, also on a second try', async ({
+  test('Settings › Data lists every import newest first and opens one, naming the accounts it went to', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({accounts: [{iban: EXAMPLE_IBAN, alias: 'Example Current'}]});
+    await bankData({
+      statementFiles: true,
+      accounts: Array.from({length: 18}, (_, index) => {
+        const day = `2026-09-${String(index + 2).padStart(2, '0')}`;
+        return {
+          name: `Example Older ${index + 1}`,
+          importedAt: `${day}T08:00:00.000Z`,
+          transactions: [{amount: '-12.50', bookingDate: day, description: `Example Shop ${day}`}],
+        };
+      }),
+    });
+    const first = statement('first.xml', {entries: [shopping('2026-09-01')]});
+    await importStatements(page.request, [first]);
+    await importStatements(page.request, [first]);
+    await importStatements(page.request, [
+      statement('current.xml', {entries: [shopping('2026-10-01'), shopping('2026-10-02')]}),
+      statement('card.xml', {
+        iban: OTHER_IBAN,
+        entries: [shopping('2026-10-03'), shopping('2026-10-04'), shopping('2026-10-05')],
+      }),
+    ]);
+    await page.goto('/settings/data');
+
+    const rows = importRows(page);
+    await expect(rows).toHaveCount(21);
+    await expect(rows.nth(1)).toContainText('1 file · nothing new');
+    await expect(rows.nth(1)).toContainText('Today');
+    await expect(rows).toContainText([
+      '2 files · 5 newToday',
+      '1 file · nothing newToday',
+      '1 file · 1 newToday',
+      ...Array.from(
+        {length: 18},
+        (_, index) => new RegExp(`${19 - index} Sep( 2026)? · Example Older ${18 - index}`),
+      ),
+    ]);
+
+    await rows.first().click();
+    const summary = page.getByRole('dialog', {name: 'Imported 2 files'});
+    const wentTo = summary.getByRole('list', {name: 'Went to'}).getByRole('listitem');
+    await expect(wentTo).toHaveCount(2);
+    await expect(wentTo.nth(0).getByTestId('bank-logo')).toBeVisible();
+    await expect(wentTo.nth(0)).toContainText('Example Current');
+    await expect(wentTo.nth(1)).toContainText('New account · EUR · Unknown bank');
+    await expect(wentTo.nth(1).getByTestId('bank-logo')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await page.keyboard.press('Escape');
+    await expect(summary).toBeHidden();
+  });
+
+  test('Settings › Data removes an import after confirming, naming what it takes, also on a second try', async ({
     page,
     bankData,
   }) => {
     await bankData({accounts: [{iban: EXAMPLE_IBAN, alias: 'Example Current'}]});
     const first = statement('first.xml', {entries: [shopping('2026-09-01')]});
     await importStatements(page.request, [first]);
-    for (let day = 2; day <= 19; day++)
-      await importStatements(page.request, [
-        statement(`older-${day}.xml`, {
-          entries: [shopping(`2026-09-${String(day).padStart(2, '0')}`)],
-        }),
-      ]);
     await importStatements(page.request, [first]);
     const newest = await importStatements(page.request, [
       statement('current.xml', {entries: [shopping('2026-10-01'), shopping('2026-10-02')]}),
@@ -87,23 +136,9 @@ test.describe('imports in Settings and on Accounts', () => {
     await page.goto('/settings/data');
 
     const rows = importRows(page);
-    await expect(rows).toHaveCount(21);
-    await expect(rows.nth(1)).toContainText('1 file · nothing new');
-    await expect(rows.nth(1)).toContainText('Today');
-
+    await expect(rows).toHaveCount(3);
     await rows.first().click();
     const summary = page.getByRole('dialog', {name: 'Imported 2 files'});
-    const wentTo = summary.getByRole('list', {name: 'Went to'}).getByRole('listitem');
-    await expect(wentTo).toHaveCount(2);
-    await expect(wentTo.nth(0).getByTestId('bank-logo')).toBeVisible();
-    await expect(wentTo.nth(0)).toContainText('Example Current');
-    await expect(wentTo.nth(1)).toContainText('New account · EUR · Unknown bank');
-    await expect(wentTo.nth(1).getByTestId('bank-logo')).toHaveCount(0);
-    await expectNoHorizontalOverflow(page);
-    await page.keyboard.press('Escape');
-    await expect(summary).toBeHidden();
-
-    await rows.first().click();
     await summary.getByRole('button', {name: 'Remove import'}).click();
     const confirm = page.getByRole('dialog', {name: 'Remove this import?'});
     await expect(confirm).toBeVisible();
@@ -116,7 +151,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await confirm.getByRole('button', {name: 'Remove import'}).click();
     await expect(page.getByText('Import removed')).toBeVisible();
     await expect(confirm).toBeHidden();
-    await expect(rows).toHaveCount(20);
+    await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText('1 file · nothing new');
     await expect(rows.filter({hasText: '2 files · 5 new'})).toHaveCount(0);
   });
