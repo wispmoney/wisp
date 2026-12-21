@@ -332,11 +332,8 @@ test.describe('importing statement files', () => {
     freshAccount: _account,
   }) => {
     await importStatements(page.request, [MAY]);
-    const importList = page.waitForResponse(
-      (response) => response.url() === `${API_URL}/bank-imports` && response.ok(),
-    );
     await page.goto('/accounts');
-    await importList;
+    await expect(page.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
     const files = statementImport(page);
     await files.open();
     await expect(files.sheet.getByText('Drop statement files here')).toBeVisible();
