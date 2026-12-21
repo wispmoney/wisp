@@ -278,11 +278,13 @@ test('the link in a reminder email turns it off without logging in, and says so 
   expect(sent).toEqual(['example-code']);
   expect(page.url()).not.toContain('?');
 
-  await page.goto('about:blank');
-  await page.goto('/reminder-off#other-code');
-  await expect(page.getByRole('status')).toHaveText(
-    "This link doesn't work. Log in and turn the reminder off in Settings › Notifications.Open Notifications",
-  );
+  for (const brokenCode of ['A'.repeat(43), 'cut-off-code']) {
+    await page.goto('about:blank');
+    await page.goto(`/reminder-off#${brokenCode}`);
+    await expect(page.getByRole('status')).toHaveText(
+      "This link doesn't work. Log in and turn the reminder off in Settings › Notifications.Open Notifications",
+    );
+  }
   await expect(page.getByRole('link', {name: 'Open Notifications'})).toHaveAttribute(
     'href',
     '/settings/notifications',
