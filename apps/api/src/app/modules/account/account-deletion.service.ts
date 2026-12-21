@@ -22,7 +22,6 @@ import {AccountService} from './account.service';
 import {TwoFactorService} from './two-factor.service';
 
 export const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';
-export const ACCOUNT_DELETED_MESSAGE = 'Account deleted.';
 
 function connectionsWithSession(repository: Repository<BankConnection>, accountId: Account['id']) {
 	return repository.find({
@@ -54,7 +53,6 @@ export class AccountDeletionService {
 		const account = await this.accountService.findById(accountId);
 		await this.twoFactorService.confirmIdentity(account, password, twoFactorCode);
 		await this.remove(account, {farewell: true});
-		return {message: ACCOUNT_DELETED_MESSAGE};
 	}
 
 	async remove(account: Account, {farewell}: {farewell: boolean}): Promise<void> {

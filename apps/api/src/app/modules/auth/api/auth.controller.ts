@@ -5,7 +5,6 @@ import {
 	type EmailChangeRequest,
 	type EmailChangeVerifyRequest,
 	type EmailVerifyRequest,
-	type MessageResponse,
 	type PasswordChangeRequest,
 	type PasswordResetRequest,
 	type PasswordResetVerifyRequest,
@@ -59,10 +58,10 @@ export class AuthController {
 
 	@Public()
 	@Post('signup')
-	@HttpCode(202)
+	@HttpCode(204)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}, [SIGN_UP_HOUR_WINDOW]: {}, [SIGN_UP_DAY_WINDOW]: {}})
-	async signUp(@Body(new ZodValidationPipe(signUpRequestSchema)) dto: SignUpRequest): Promise<MessageResponse> {
-		return await this.authService.signUp(dto);
+	async signUp(@Body(new ZodValidationPipe(signUpRequestSchema)) dto: SignUpRequest): Promise<void> {
+		await this.authService.signUp(dto);
 	}
 
 	@Public()
@@ -75,19 +74,19 @@ export class AuthController {
 	}
 
 	@Post('logout')
-	@HttpCode(200)
+	@HttpCode(204)
 	@SkipEmailVerification()
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
-	async logOut(@Req() request: Request, @Res({passthrough: true}) res: Response): Promise<MessageResponse> {
+	async logOut(@Req() request: Request, @Res({passthrough: true}) res: Response): Promise<void> {
 		res.clearCookie(this.configurationService.get('SESSION_COOKIE_NAME'), {
 			path: this.configurationService.get('SESSION_COOKIE_PATH'),
 		});
-		return await this.authService.logOut(request);
+		await this.authService.logOut(request);
 	}
 
 	@Public()
 	@Post('signup/resend')
-	@HttpCode(200)
+	@HttpCode(204)
 	@Throttle({
 		default: {limit: 6, ttl: minutes(1)},
 		[CODE_RESEND_MINUTE_WINDOW]: {getTracker: bodyEmail},
@@ -95,8 +94,8 @@ export class AuthController {
 	})
 	async resendWelcomeEmail(
 		@Body(new ZodValidationPipe(signUpResendRequestSchema)) dto: SignUpResendRequest,
-	): Promise<MessageResponse> {
-		return await this.emailVerifierService.resendWelcomeEmail(dto.email);
+	): Promise<void> {
+		await this.emailVerifierService.resendWelcomeEmail(dto.email);
 	}
 
 	@Public()
@@ -111,13 +110,13 @@ export class AuthController {
 	}
 
 	@Post('change-email/request')
-	@HttpCode(200)
+	@HttpCode(204)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
 	async requestEmailChange(
 		@CurrentAccount() account: Account,
 		@Body(new ZodValidationPipe(emailChangeRequestSchema)) dto: EmailChangeRequest,
-	): Promise<MessageResponse> {
-		return await this.emailVerifierService.requestEmailChange(
+	): Promise<void> {
+		await this.emailVerifierService.requestEmailChange(
 			account,
 			dto.newEmail,
 			dto.currentPassword,
@@ -138,44 +137,44 @@ export class AuthController {
 	}
 
 	@Post('change-email/verify')
-	@HttpCode(200)
+	@HttpCode(204)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
 	async verifyEmailChange(
 		@CurrentAccount() account: Account,
 		@Body(new ZodValidationPipe(emailChangeVerifyRequestSchema)) dto: EmailChangeVerifyRequest,
-	): Promise<MessageResponse> {
-		return await this.emailVerifierService.verifyEmailChange(account, dto.token, dto.email);
+	): Promise<void> {
+		await this.emailVerifierService.verifyEmailChange(account, dto.token, dto.email);
 	}
 
 	@Post('change-password')
-	@HttpCode(200)
+	@HttpCode(204)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
 	async changePassword(
 		@CurrentAccount() account: Account,
 		@Body(new ZodValidationPipe(passwordChangeRequestSchema)) dto: PasswordChangeRequest,
 		@Req() request: Request,
-	): Promise<MessageResponse> {
-		return await this.authService.changePassword(account, dto, request.session);
+	): Promise<void> {
+		await this.authService.changePassword(account, dto, request.session);
 	}
 
 	@Public()
 	@Post('reset-password/request')
-	@HttpCode(200)
+	@HttpCode(204)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
 	async requestPasswordReset(
 		@Body(new ZodValidationPipe(passwordResetRequestSchema)) dto: PasswordResetRequest,
-	): Promise<MessageResponse> {
-		return this.passwordResetService.requestPasswordReset(dto.email);
+	): Promise<void> {
+		await this.passwordResetService.requestPasswordReset(dto.email);
 	}
 
 	@Public()
 	@Post('reset-password/verify')
-	@HttpCode(200)
+	@HttpCode(204)
 	@Throttle({default: {limit: 5, ttl: minutes(1)}})
 	async resetPassword(
 		@Body(new ZodValidationPipe(passwordResetVerifyRequestSchema)) dto: PasswordResetVerifyRequest,
-	): Promise<MessageResponse> {
-		return this.passwordResetService.resetPassword(dto.newPassword, dto.token);
+	): Promise<void> {
+		await this.passwordResetService.resetPassword(dto.newPassword, dto.token);
 	}
 
 	@Get('sessions')
@@ -185,22 +184,19 @@ export class AuthController {
 	}
 
 	@Delete('sessions/:sessionId')
-	@HttpCode(200)
+	@HttpCode(204)
 	async revokeSession(
 		@CurrentAccount() account: Account,
 		@Req() request: Request,
 		@Param(new ZodValidationPipe(sessionRevokeParamsSchema)) {sessionId}: SessionRevokeParams,
-	): Promise<MessageResponse> {
-		return await this.sessionService.revokeSession(account.id, request.session.id, sessionId);
+	): Promise<void> {
+		await this.sessionService.revokeSession(account.id, request.session.id, sessionId);
 	}
 
 	@Delete('sessions')
-	@HttpCode(200)
+	@HttpCode(204)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
-	async revokeAllOtherSessions(
-		@CurrentAccount() account: Account,
-		@Req() request: Request,
-	): Promise<MessageResponse> {
-		return await this.sessionService.revokeAllOtherSessions(account.id, request.session);
+	async revokeAllOtherSessions(@CurrentAccount() account: Account, @Req() request: Request): Promise<void> {
+		await this.sessionService.revokeAllOtherSessions(account.id, request.session);
 	}
 }

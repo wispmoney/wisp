@@ -1,7 +1,6 @@
 import {Body, Controller, HttpCode, Post, Req} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
 import {
-	type MessageResponse,
 	type TwoFactorDisableRequest,
 	type TwoFactorEnableRequest,
 	type TwoFactorEnabled,
@@ -19,7 +18,6 @@ import {Account} from '@modules/account/account.entity';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
 import {CurrentAccount} from '../decorators/current-user.decorator';
-import {TWO_FACTOR_DISABLED} from './constants/api-messages.constants';
 
 @Controller('auth/two-factor')
 export class TwoFactorController {
@@ -49,13 +47,12 @@ export class TwoFactorController {
 	}
 
 	@Post('disable')
-	@HttpCode(200)
+	@HttpCode(204)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
 	async disable(
 		@CurrentAccount() account: Account,
 		@Body(new ZodValidationPipe(passwordReauthRequestSchema)) dto: TwoFactorDisableRequest,
-	): Promise<MessageResponse> {
+	): Promise<void> {
 		await this.twoFactorService.disable(account, dto.password, dto.twoFactorCode);
-		return {message: TWO_FACTOR_DISABLED};
 	}
 }

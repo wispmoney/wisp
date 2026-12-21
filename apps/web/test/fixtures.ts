@@ -35,7 +35,7 @@ export async function createUnverifiedAccount(
     data: {email: account.email, password: account.password} satisfies SignUpRequest,
     headers: APP_ORIGIN_HEADERS,
   });
-  expect(signup.status()).toBe(202);
+  expect(signup.status()).toBe(204);
   return account;
 }
 

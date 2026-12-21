@@ -9,9 +9,10 @@ import {OperatorSettingsService} from '@core/operator-settings/operator-settings
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 
-import {SIGN_UP_PAUSED_ALERT_SUBJECT} from '../api/constants/api-messages.constants';
 import {isDisposableEmail} from './disposable-email';
 import {SignUpDay} from './sign-up-day.entity';
+
+export const SIGN_UP_PAUSED_ALERT_SUBJECT = 'Wisp: sign-ups paused for today';
 
 const signUpPaused = () => authError(503, 'sign_up_paused');
 

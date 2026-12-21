@@ -7,7 +7,6 @@ import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
-import {ALL_OTHER_SESSIONS_REVOKED, SESSION_REVOKE_SUCCESS} from '@core/session/api-messages.constants';
 import {SessionResponseDto} from '@core/session/session-response.dto';
 import {LAST_SEEN_UPDATE_INTERVAL_MS, SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
@@ -117,7 +116,7 @@ describe('AuthController - Sessions', () => {
 			await redis.set(key, JSON.stringify(savedBeforeGenerations), 'KEEPTTL');
 
 			await agent.get('/accounts/me').expect(200);
-			await caller.delete('/auth/sessions').expect(200);
+			await caller.delete('/auth/sessions').expect(204);
 			await redis.set(key, JSON.stringify(savedBeforeGenerations), 'EX', 60);
 			await agent.get('/accounts/me').expect(401);
 			expect(await redis.exists(key)).toBe(0);
@@ -191,12 +190,7 @@ describe('AuthController - Sessions', () => {
 			const initialSessions: SessionResponseDto[] = initialResponse.body;
 			expect(initialSessions.length).toBeGreaterThanOrEqual(3);
 
-			await verifiedAgent1
-				.delete('/auth/sessions')
-				.expect(200)
-				.expect((res) => {
-					expect(res.body.message).toBe(ALL_OTHER_SESSIONS_REVOKED);
-				});
+			await verifiedAgent1.delete('/auth/sessions').expect(204);
 
 			const finalResponse = await verifiedAgent1.get('/auth/sessions').expect(200);
 			const finalSessions: SessionResponseDto[] = finalResponse.body;
@@ -215,7 +209,7 @@ describe('AuthController - Sessions', () => {
 			await verifiedAgent1.get('/accounts/me').expect(200);
 		});
 
-		it('should return success message and not change session count when only the current session exists', async () => {
+		it('keeps the current session when it is the only one', async () => {
 			const agent = await loginAgent(httpServer, SESSION_TEST_ACCOUNT_EMAIL, SESSION_TEST_ACCOUNT_PASSWORD);
 
 			const initialResponse = await agent.get('/auth/sessions').expect(200);
@@ -223,12 +217,7 @@ describe('AuthController - Sessions', () => {
 			expect(initialResponse.body[0].isCurrent).toBe(true);
 			const currentId = initialResponse.body[0].id;
 
-			await agent
-				.delete('/auth/sessions')
-				.expect(200)
-				.expect((res) => {
-					expect(res.body.message).toBe(ALL_OTHER_SESSIONS_REVOKED);
-				});
+			await agent.delete('/auth/sessions').expect(204);
 
 			const finalResponse = await agent.get('/auth/sessions').expect(200);
 			expect(finalResponse.body).toHaveLength(1);
@@ -267,12 +256,7 @@ describe('AuthController - Sessions', () => {
 				.send({name: 'Example single-session client', password: VERIFIED_ACCOUNT_PASSWORD})
 				.expect(201);
 
-			await verifiedAgent1
-				.delete(`/auth/sessions/${sessionToRevokeId}`)
-				.expect(200)
-				.expect((res) => {
-					expect(res.body.message).toEqual(SESSION_REVOKE_SUCCESS);
-				});
+			await verifiedAgent1.delete(`/auth/sessions/${sessionToRevokeId}`).expect(204);
 
 			const responseAfter = await verifiedAgent1.get('/auth/sessions').expect(200);
 			const sessionsAfter: SessionResponseDto[] = responseAfter.body;
@@ -302,7 +286,7 @@ describe('AuthController - Sessions', () => {
 			try {
 				const inFlight = victim.get('/auth/sessions').then((response) => response);
 				await inHandler;
-				await verifiedAgent1.delete(`/auth/sessions/${victimId}`).expect(200);
+				await verifiedAgent1.delete(`/auth/sessions/${victimId}`).expect(204);
 				release();
 				await inFlight;
 			} finally {

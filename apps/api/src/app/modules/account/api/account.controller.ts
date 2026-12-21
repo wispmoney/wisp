@@ -5,7 +5,6 @@ import {
 	type Account as AccountResponse,
 	type AccountUpdateRequest,
 	type AiAllowance,
-	type MessageResponse,
 	accountUpdateRequestSchema,
 	passwordReauthRequestSchema,
 } from '@wisp/contracts';
@@ -61,12 +60,12 @@ export class AccountController {
 	}
 
 	@Delete('me')
-	@HttpCode(200)
+	@HttpCode(204)
 	@Throttle({default: {limit: 3, ttl: minutes(1)}})
-	deleteMe(
+	async deleteMe(
 		@Body(new ZodValidationPipe(passwordReauthRequestSchema)) dto: AccountDeleteRequest,
 		@CurrentAccount() account: Account,
-	): Promise<MessageResponse> {
-		return this.accountDeletionService.deleteAccount(account.id, dto.password, dto.twoFactorCode);
+	): Promise<void> {
+		await this.accountDeletionService.deleteAccount(account.id, dto.password, dto.twoFactorCode);
 	}
 }

@@ -15,7 +15,6 @@ import {AccountService, isUniqueViolation} from '@modules/account/account.servic
 import {addressInUseNoticesKey, emailChangeKey, hashSecret, signupCodeKey} from '@modules/account/auth-secret-keys';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
-import {EMAIL_CHANGE_SUCCESS, EMAIL_VERIFICATION_SENT} from '../api/constants/api-messages.constants';
 import {PasswordResetService} from './password-reset.service';
 
 type PendingEmailChange = {tokenHash: string; email: Account['email']};
@@ -96,10 +95,9 @@ export class EmailVerifierService {
 		return await this.accountService.findById(account.id);
 	}
 
-	async resendWelcomeEmail(email: Account['email']) {
+	async resendWelcomeEmail(email: Account['email']): Promise<void> {
 		const account = await this.accountService.findByEmail(email);
 		if (account && !account.isEmailVerified) await this.sendWelcomeEmail(account);
-		return {message: EMAIL_VERIFICATION_SENT};
 	}
 
 	async sendWelcomeEmail(account: Account): Promise<void> {
@@ -147,12 +145,12 @@ export class EmailVerifierService {
 		newEmail: Account['email'],
 		currentPassword: Account['password'],
 		twoFactorCode: string | undefined,
-	) {
+	): Promise<void> {
 		await this.twoFactorService.confirmIdentity(account, currentPassword, twoFactorCode);
 		const owner = await this.accountService.findByEmail(newEmail);
 		if (owner) {
 			if (owner.id !== account.id) await this.sendAddressInUseNotice(owner, 'email-change');
-			return {message: EMAIL_VERIFICATION_SENT};
+			return;
 		}
 
 		const token = await this.accountService.withLockedAccount(account.id, () =>
@@ -169,10 +167,9 @@ export class EmailVerifierService {
 			},
 			account.id,
 		);
-		return {message: EMAIL_VERIFICATION_SENT};
 	}
 
-	async verifyEmailChange(account: Account, token: string, newEmail: Account['email']) {
+	async verifyEmailChange(account: Account, token: string, newEmail: Account['email']): Promise<void> {
 		const previousAccount = await this.accountService.withLockedAccount(account.id, async (current, repository) => {
 			const key = emailChangeKey(this.REDIS_KEY, account.id);
 			const pending = await this._getPendingEmailChange(key);
@@ -208,7 +205,6 @@ export class EmailVerifierService {
 		} catch {
 			this.logger.warn('Email changed, but the old-address notification could not be queued.');
 		}
-		return {message: EMAIL_CHANGE_SUCCESS};
 	}
 	async findPendingEmailChange(accountId: Account['id']): Promise<PendingEmailChangeResponse> {
 		const key = emailChangeKey(this.REDIS_KEY, accountId);
