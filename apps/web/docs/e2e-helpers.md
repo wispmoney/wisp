@@ -18,7 +18,7 @@ ESLint checks these rules, with Playwright's recommended set. Its `mock-helper` 
 
 ## Test length
 
-A test's time limit (`timeout` in `playwright.config.ts`, unless it sets its own) includes signing up its `freshAccount` and creating its `bankData`, so a test that walks through several flows times out on a slow CI runner. ESLint's `max-checks` rule refuses a test with more checks than its cap in `eslint.config.js`.
+A test's time limit (`timeout` in `playwright.config.ts`, unless it sets its own) includes signing up its `freshAccount` and creating its `bankData`, so a test that walks through several flows times out on a slow CI runner. ESLint's `max-checks` rule refuses a test that writes more `expect` checks, in its own body and its steps, than its cap in `eslint.config.js`.
 
 - Split a test that reaches the cap, or takes more than 60% of its time limit on CI, into one test per flow (AGENTS.md, "Writing tests"). Cut between flows, never at an arbitrary check, and keep every check.
 - Each later flow starts from its own state, not by replaying earlier steps: the address (the date range tests in `test/e2e/banking/transaction-filters.spec.ts` open with `?date=`) or its own `bankData`.

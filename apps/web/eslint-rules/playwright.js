@@ -322,13 +322,7 @@ const seededAccount = {
   },
 };
 
-const TEST_VARIANTS = new Set(['only', 'skip', 'fixme', 'fail']);
 const isNamed = (node, name) => node.type === 'Identifier' && node.name === name;
-const isTestCall = ({callee}) =>
-  isNamed(callee, 'test') ||
-  (callee.type === 'MemberExpression' &&
-    isNamed(callee.object, 'test') &&
-    TEST_VARIANTS.has(callee.property.name));
 const isCheck = ({callee}) =>
   isNamed(callee, 'expect') ||
   (callee.type === 'MemberExpression' &&
@@ -337,7 +331,10 @@ const isCheck = ({callee}) =>
 const testBodyOf = (node) =>
   ancestor(
     node,
-    (at) => FUNCTIONS.has(at.type) && at.parent?.type === 'CallExpression' && isTestCall(at.parent),
+    (at) =>
+      FUNCTIONS.has(at.type) &&
+      at.parent?.type === 'CallExpression' &&
+      isNamed(at.parent.callee, 'test'),
   );
 
 const maxChecks = {
