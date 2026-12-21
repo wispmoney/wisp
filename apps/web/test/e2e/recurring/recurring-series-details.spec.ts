@@ -373,9 +373,7 @@ for (const viewport of [
       await expect(detail(page).getByRole('heading', {name: 'Price history'})).toBeHidden();
     });
 
-    test('hiding a bill moves it under Hidden and out of the total, keeps it hidden after a reload, and showing it counts it again', async ({
-      page,
-    }) => {
+    test('hiding a bill moves it under Hidden and out of the total', async ({page}) => {
       await page.goto('/recurring');
       await showView(page, 'All');
       await page.getByRole('button', {name: 'Show 1 ended'}).click();
@@ -390,10 +388,26 @@ for (const viewport of [
       );
       await expect(row(page, 'Example Gym')).toHaveCount(1);
       await expect(row(section(page, 'Hidden'), 'Example Gym')).toBeVisible();
+    });
+
+    const hideGymAndReload = async (page: Page) => {
+      await page.goto('/recurring');
+      await showView(page, 'All');
+      await openSeries(page, 'Example Gym');
+      await hideSwitch(page).click();
+      await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
       await page.reload();
+    };
+
+    test('a hidden bill stays under Hidden after a reload', async ({page}) => {
+      await hideGymAndReload(page);
+      await closeDetails(page);
       await page.getByRole('button', {name: 'Show 1 ended · 1 hidden'}).click();
       await expect(row(section(page, 'Hidden'), 'Example Gym')).toBeVisible();
-      await openSeries(page, 'Example Gym');
+    });
+
+    test('showing a hidden bill counts it in the total again', async ({page}) => {
+      await hideGymAndReload(page);
       await expect(hideSwitch(page)).toBeChecked();
       await hideSwitch(page).click();
       await expect(hideSwitch(page)).not.toBeChecked();

@@ -227,15 +227,22 @@ async function openLongHistory(
   return (count: number) => [...ids].reverse().slice(0, count);
 }
 
-test('a long history charts its last 12 payments, lists 10 and loads the rest page by page', async ({
+test('a long history states its yearly cost and charts its last 12 payments', async ({
   page,
   bankData,
 }) => {
-  const newest = await openLongHistory(page, bankData);
+  await openLongHistory(page, bankData);
   await expect(properties(page).filter({hasText: 'Per year'})).toHaveText('Per yearabout €96');
   await expect(detail(page).getByRole('img', {name: /^12 payments from/})).toBeVisible();
   await expect(monthLabels(page)).toHaveText(['Dec', 'Feb', 'Apr', 'Jun', 'Aug', 'Oct']);
   await expectMonthLabelsApart(page);
+});
+
+test('a long history lists its newest ten payments and loads the rest page by page', async ({
+  page,
+  bankData,
+}) => {
+  const newest = await openLongHistory(page, bankData);
   const listed = listedPayments(page, longHistory);
   await expect(listed).toHaveCount(10);
   expect(await listedIds(page, longHistory)).toEqual(newest(10));
