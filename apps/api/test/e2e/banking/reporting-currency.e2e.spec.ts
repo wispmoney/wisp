@@ -219,19 +219,28 @@ describe('Reporting currency', () => {
 		const [account] = await fixtures.bankAccounts.find({where: {bankConnection: {id: connection.id}}});
 		const [row] = await fixtures.createTransactions(account, booked(1, 1, {amount: '-4.20'}));
 		await service.reconcileSafely(owner.id, {historySettled: false});
+		const another = await ownerWithAccounts('EUR');
+		const [anotherRow] = await fixtures.createTransactions(
+			another.bankAccounts[0],
+			booked(1, 1, {amount: '-4.20'}),
+		);
+		await service.reconcileSafely(another.owner.id, {historySettled: false});
+		const sameCurrency = {amountInBaseCurrency: '-4.20', baseAmountMethod: 'SAME'};
 
 		await agent.put(ROUTE).send({currency: 'GBP'}).expect(200);
 		expect(await read(agent)).toMatchObject({currency: 'GBP', recalculating: true});
+		expect(await fixtures.transactions.findOneByOrFail({id: row.id})).toMatchObject({
+			amountInBaseCurrency: null,
+			baseAmountMethod: null,
+		});
+		expect(await fixtures.transactions.findOneByOrFail({id: anotherRow.id})).toMatchObject(sameCurrency);
 
 		expect((await agent.put(ROUTE).send({currency: 'EUR'}).expect(200)).body).toMatchObject({
 			currency: 'EUR',
 			confirmed: true,
 			recalculating: false,
 		});
-		expect(await fixtures.transactions.findOneByOrFail({id: row.id})).toMatchObject({
-			amountInBaseCurrency: '-4.20',
-			baseAmountMethod: 'SAME',
-		});
+		expect(await fixtures.transactions.findOneByOrFail({id: row.id})).toMatchObject(sameCurrency);
 	});
 
 	it('names no currency for amounts read across a change of it', async () => {

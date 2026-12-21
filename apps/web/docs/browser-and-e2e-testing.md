@@ -16,7 +16,7 @@ A mocked spec is a UI integration test, not full-stack coverage: report it separ
 
 ## Parallel workers
 
-Each test signs up its own account, so tests run in parallel (`workers` in `playwright.config.ts`). They still share Mailpit, which `EmailUtils` reads by recipient and never empties, and the API's per-address throttle. A test must not change stack-wide state (operator settings, the sign-up limit); mock it instead.
+Tests sign up their own accounts and can run in parallel. CI runs one worker per shard, as two slowed tests without saving time. Tests share Mailpit, which `EmailUtils` reads by recipient and never empties, and the per-address API throttle. A test must not change stack-wide state (operator settings, the sign-up limit); mock it instead.
 
 ## Choosing what to run locally
 

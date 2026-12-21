@@ -3247,6 +3247,15 @@ describe('Bank imports', () => {
 			.expect(404);
 		const addedOne = await add(final.body.id, [notSentNext.id]).expect(200);
 		expect(addedOne.body).toMatchObject({rowsAdded: 1, rowsAlreadyPresent: 23, rowsDoubtful: 0, rowsNotInBank: 1});
+		const addedNext = await transactions.findOneByOrFail({importId: final.body.id, entryReference: 'FILE-NEXT'});
+		expect(await doubtfulRows.findOneByOrFail({id: notSentNext.id})).toMatchObject({
+			resolution: 'new',
+			resolvedTransactionId: addedNext.id,
+		});
+		expect(await doubtfulRows.findOneByOrFail({id: notSentNew.id})).toMatchObject({
+			resolution: null,
+			resolvedTransactionId: null,
+		});
 		await add(final.body.id, [notSentNew.id, notSentNext.id]).expect(409);
 		let commitChange!: () => void;
 		const changeHolds = new Promise<void>((resolve) => (commitChange = resolve));

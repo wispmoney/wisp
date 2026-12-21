@@ -43,5 +43,5 @@ Paths are relative to `apps/api` unless they start at the repository root.
 - Services throw typed Wisp errors with a contract error code, and the global exception filter turns them into the one error body. HTTP exceptions belong only in controllers, guards and pipes.
 - Use Nest's own mechanism before writing one. A request limit is a named `@Throttle` window. `sliding-window-limiter.ts` is only for a limit that must stay silent inside a flow.
 - Data access goes through a repository or the query builder. Raw SQL appears only where a Postgres feature needs it, in the files `eslint.config.js` allows, read through the typed query helper.
-- Every account-owned query includes the user's account id, through the owner helpers (`createOwnerScopedQuery`, `ownedBankAccountSql`, `ownedTransactionSql`).
+- Every account-owned query includes the user's account id, through the owner helpers (`createOwnerScopedQuery`, `ownedBankAccountSql`, `ownedTransactionSql`, and `ownedImportSql` for rows owned through their import).
 - Queue changes touch the `src/app/core/queue/` constants/module and the feature processor/service together. Jobs carry ids, never financial payloads.

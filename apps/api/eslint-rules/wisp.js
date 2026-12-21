@@ -186,7 +186,7 @@ const rawSql = restrictedSyntax('Raw SQL stays in the files that need a Postgres
 	"CallExpression[callee.name='rawQuery']": RAW_SQL,
 });
 
-const OWNER_JOIN = `An account-owned query checks its owner through createOwnerScopedQuery, ownedBankAccountSql or ownedTransactionSql (apps/api/AGENTS.md, "Code rules").`;
+const OWNER_JOIN = `An account-owned query checks its owner through createOwnerScopedQuery, ownedBankAccountSql, ownedTransactionSql or ownedImportSql (apps/api/AGENTS.md, "Code rules").`;
 const CONNECTION_QUALIFIERS = ['\\w*[cC]onnection', 'bank_connections'];
 const CONNECTION_ALIAS = /"?bank_connections"?\s+(?:AS\s+)?"?([A-Za-z_]\w*)"?/gi;
 const UNALIASED_OWNER = /bank_connections"?\s+WHERE\b[^)]*"accountId"\s*=/;
