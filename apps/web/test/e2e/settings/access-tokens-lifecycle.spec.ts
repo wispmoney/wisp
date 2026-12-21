@@ -1,3 +1,4 @@
+import type {Page} from '@playwright/test';
 import type {CreatedPersonalAccessToken, PersonalAccessTokenCreateRequest} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
@@ -59,21 +60,14 @@ test('a signed-in account creates a one-time token with read-only access that is
   expect(await listed.text()).not.toContain(secret);
 });
 
-test('revoking a token asks first, keeps it on Escape, and ends its access once confirmed', async ({
-  page,
-  freshAccount,
-}) => {
+async function openRevocation(page: Page, password: string) {
   const createdResponse = await page.request.post(`${API_URL}/personal-access-tokens`, {
-    data: {
-      name: 'Example API integration',
-      password: freshAccount.password,
-    } satisfies PersonalAccessTokenCreateRequest,
+    data: {name: 'Example API integration', password} satisfies PersonalAccessTokenCreateRequest,
     headers: APP_ORIGIN_HEADERS,
   });
   expect(createdResponse.status()).toBe(201);
   const metadata = (await createdResponse.json()) as CreatedPersonalAccessToken;
-  const secret = metadata.token;
-  const bearerHeaders = {Authorization: `Bearer ${secret}`};
+  const bearerHeaders = {Authorization: `Bearer ${metadata.token}`};
   expect(
     (await page.request.get(`${API_URL}/bank-connections`, {headers: bearerHeaders})).status(),
   ).toBe(200);
@@ -82,17 +76,33 @@ test('revoking a token asks first, keeps it on Escape, and ends its access once 
   const row = settings
     .getByRole('region', {name: 'Access tokens', exact: true})
     .getByRole('listitem');
-  const revoke = row.getByRole('button', {name: 'Revoke Example API integration'});
-  await revoke.click();
+  await row.getByRole('button', {name: 'Revoke Example API integration'}).click();
   const confirmation = page.getByRole('dialog', {name: 'Revoke Example API integration?'});
   await expect(confirmation).toContainText(metadata.prefix);
-  await expect(confirmation).not.toContainText(secret);
+  await expect(confirmation).not.toContainText(metadata.token);
+  return {metadata, bearerHeaders, settings, row, confirmation};
+}
+
+test('revoking a token asks first, and Escape keeps the token', async ({page, freshAccount}) => {
+  const {metadata, bearerHeaders, settings, row, confirmation} = await openRevocation(
+    page,
+    freshAccount.password,
+  );
   await page.keyboard.press('Escape');
   await expect(confirmation).toBeHidden();
   await expect(settings).toBeVisible();
   await expect(row).toContainText('Example API integration');
-  await expect(page.locator('body')).not.toContainText(secret);
-  await revoke.click();
+  await expect(page.locator('body')).not.toContainText(metadata.token);
+  expect(
+    (await page.request.get(`${API_URL}/bank-connections`, {headers: bearerHeaders})).status(),
+  ).toBe(200);
+});
+
+test("a confirmed revocation ends the token's access", async ({page, freshAccount}) => {
+  const {metadata, bearerHeaders, settings, row, confirmation} = await openRevocation(
+    page,
+    freshAccount.password,
+  );
   const revokedResponse = page.waitForResponse(
     (response) =>
       response.url() === `${API_URL}/personal-access-tokens/${metadata.id}` &&

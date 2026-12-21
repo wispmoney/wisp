@@ -274,6 +274,18 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(url);
     await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(1);
     await expectNoHorizontalOverflow(page);
+    const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
+    await tokensSection(page).getByRole('button', {name: 'New token', exact: true}).click();
+    await expect(dialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('90 days');
+    await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await expect(dialog).toBeHidden();
+    await tools.getByRole('radio', {name: 'Claude app'}).click();
+    const createInSteps = connect.getByRole('button', {name: 'Create token', exact: true});
+    await createInSteps.click();
+    await expect(dialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('1 year');
+    await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await expect(dialog).toBeHidden();
+    await expect(createInSteps).toBeFocused();
   });
 
   test(`on ${device}, creates a token, shows and copies its secret only in the dialog, then lists it`, async ({
@@ -386,7 +398,7 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     expect(requests.filter((method) => method === 'POST')).toHaveLength(1);
   });
 
-  test(`on ${device}, revokes a token once confirmed, and keeps it on Escape or Cancel`, async ({
+  test(`on ${device}, the revocation dialog shows the token's details, and Escape or Cancel keeps the token`, async ({
     page,
     freshAccount,
   }) => {
@@ -395,7 +407,6 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     const requests = tokenRequests(page);
     await page.goto('/settings/integrations');
     const settings = settingsDialog(page).root;
-    const section = tokensSection(page);
     const row = tokenRows(page);
     const expires = shownDay(created.expiresAt!);
     const revoke = row.getByRole('button', {name: `Revoke ${tokenMetadata.name}`});
@@ -438,7 +449,18 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await confirmation.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(confirmation).toBeHidden();
     expect(requests).not.toContain('DELETE');
-    await revoke.click();
+    await expect(row).toContainText(tokenMetadata.name);
+  });
+
+  test(`on ${device}, revokes a token once confirmed`, async ({page, freshAccount}) => {
+    await page.setViewportSize({width, height: 900});
+    await createToken(page, tokenMetadata.name, freshAccount.password);
+    const requests = tokenRequests(page);
+    await page.goto('/settings/integrations');
+    const section = tokensSection(page);
+    const row = tokenRows(page);
+    const confirmation = revokeDialog(page);
+    await row.getByRole('button', {name: `Revoke ${tokenMetadata.name}`}).click();
     await confirmation.getByRole('button', {name: 'Revoke token', exact: true}).click();
     await expect(confirmation).toBeHidden();
     await expect(row).toHaveCount(0);
