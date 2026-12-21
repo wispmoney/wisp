@@ -365,7 +365,7 @@ describe('Push notifications', () => {
 			expect(morning.getTime() - instant.getTime()).toBeLessThan(12 * HOUR);
 		});
 
-		it('drops an alert that no longer applies when it is delivered', async () => {
+		it('drops an alert whose problem is resolved before it is delivered', async () => {
 			const owner = await subscribedOwner('recovered');
 			const connection = await createBrokenConnection(owner.id);
 			await bankAlerts.scan(nextNight());
