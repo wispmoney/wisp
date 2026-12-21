@@ -196,6 +196,7 @@ test.describe('the desktop sidebar', () => {
     const homeLink = sidebar.getByRole('link', {name: 'Wisp home'});
     const footer = sidebar.locator('[data-sidebar="footer"]');
     await expect(sidebar.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
+    await expectLoaded(page);
     const [symbolOpen, controlsOpen, {width: wide}] = await Promise.all([
       boxOf(homeLink.locator('svg').first()),
       sidebarControls(sidebar),
