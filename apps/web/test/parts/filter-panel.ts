@@ -4,9 +4,9 @@ const FOLDED = ['Category source', 'Sort by'];
 
 export function filterPanel(page: Page) {
   const trigger = page.getByRole('button', {name: /^Filters/});
-  const showButton = page.getByRole('button', {name: /^Show ([\d,]+ )?transactions?$/});
-  const root = page.getByRole('dialog').filter({has: showButton});
-  const show = root.getByRole('button', {name: /^Show ([\d,]+ )?transactions?$/});
+  const showButton = {name: /^Show ([\d,]+ )?transactions?$/};
+  const root = page.getByRole('dialog').filter({has: page.getByRole('button', showButton)});
+  const show = root.getByRole('button', showButton);
   const back = root.getByRole('button', {name: 'Back', exact: true});
   const more = root.getByRole('button', {name: 'More filters and sorting'});
   const heading = (title: string) =>
@@ -25,7 +25,7 @@ export function filterPanel(page: Page) {
     facet,
     choice: (name: string) => root.getByRole('button', {name, exact: true}),
     option: (name: string) => root.getByRole('option', {name, exact: true}),
-    async open(title: string) {
+    open: async (title: string) => {
       if (!(await root.isVisible())) await trigger.click();
       await root.waitFor();
       if (await back.isVisible()) await back.click();
@@ -35,7 +35,7 @@ export function filterPanel(page: Page) {
       await heading(title).waitFor();
       return root;
     },
-    async close() {
+    close: async () => {
       await show.click();
       await root.waitFor({state: 'hidden'});
     },

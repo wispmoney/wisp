@@ -6,8 +6,9 @@ import {
   transactionDetails,
   transactionRow,
 } from '../../fixtures';
+import {filterChip} from '../../utils/transaction-filters';
 
-test('the Income filter keeps money in and opens a kept row in its details', async ({
+test('the Income type keeps money in and opens a kept row in its details', async ({
   page,
   bankData,
 }) => {
@@ -30,12 +31,14 @@ test('the Income filter keeps money in and opens a kept row in its details', asy
   await expect(shop.root).toBeVisible();
   await expect(salary.root).toBeVisible();
 
-  await filterPanel(page).open('Cash flow');
-  await filterPanel(page).root.getByRole('option', {name: 'Income', exact: true}).click();
-  await filterPanel(page).close();
+  const filters = filterPanel(page);
+  await filters.open('Type');
+  await filters.choice('Income').click();
+  await expect(filters.show).toHaveText('Show 1 transaction');
+  await filters.close();
   await expect(page).toHaveURL(/INCOME/);
   await expect(shop.root).toBeHidden();
-  await expect(page.getByRole('button', {name: 'Remove filter: Income'})).toBeVisible();
+  await expect(filterChip(page, 'Income')).toBeVisible();
 
   await salary.open.click();
   const details = transactionDetails(page);

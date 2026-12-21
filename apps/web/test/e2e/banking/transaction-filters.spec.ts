@@ -12,9 +12,8 @@ import {
 } from '../../fixtures';
 import {TOO_MANY_REQUESTS, fulfillJson, routeBankConnectionsApi} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
-import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
-import {filterChip} from '../../utils/transaction-filters';
+import {datesButton, filterChip} from '../../utils/transaction-filters';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block'});
@@ -93,32 +92,28 @@ test('shows a currency exchange as internal activity, not a category, and filter
   await expect(movement.getByText('Exchange rate unavailable', {exact: true})).toBeVisible();
   await details.close.click();
 
-  const filters = await filterPanel(page).open('Cash flow');
-  const activityOption = filters.getByRole('option', {name: 'Currency exchange', exact: true});
-  await expect(activityOption).toHaveAccessibleDescription('Not selected');
-  await activityOption.click();
-  await expect(activityOption).toHaveAccessibleDescription('Selected');
+  const filters = filterPanel(page);
+  const activity = filters.choice('Currency exchange');
+  await filters.open('Type');
+  await expect(activity).toHaveAttribute('aria-pressed', 'false');
+  await activity.click();
+  await expect(activity).toHaveAttribute('aria-pressed', 'true');
+  await filters.close();
   await expect(list.rows).toHaveCount(2);
   await expect(exchange.root).toBeVisible();
   await expect(filterChip(page, 'Currency exchange')).toBeVisible();
-  await page.keyboard.press('Escape');
 
-  await page.goto('/transactions');
-  await filterPanel(page).open('Cash flow');
-  await page.getByRole('option', {name: 'Currency exchange', exact: true}).click();
-  await expect(list.rows).toHaveCount(2);
-  await page.keyboard.press('Escape');
   await page.goBack();
-  await expect(filterPanel(page).trigger).toBeVisible();
+  await expect(list.chips).toHaveCount(0);
   await expect(transactionRow(page, COFFEE).root).toBeVisible();
 
   await page.setViewportSize({width: 393, height: 852});
   await page.goto('/transactions');
-  const sheet = await filterPanel(page).open('Cash flow');
-  await sheet.getByRole('option', {name: 'Currency exchange', exact: true}).click();
-  await filterPanel(page).close();
+  await filters.open('Type');
+  await activity.click();
+  await filters.close();
   await expect(list.rows).toHaveCount(2);
-  await expect(exchange.line).toHaveText('Currency exchange');
+  await expect(exchange.line).toHaveText(/^Currency exchange/);
 });
 
 for (const {accounts, kind} of [
@@ -128,13 +123,13 @@ for (const {accounts, kind} of [
     accounts: [{transactions: [coffee()]}, {isActive: false, transactions: [coffee()]}],
   },
 ]) {
-  test(`with ${kind}, the filters offer no bank account filter`, async ({page, bankData}) => {
+  test(`with ${kind}, the filters offer no Account filter`, async ({page, bankData}) => {
     await bankData({accounts});
     await page.goto('/transactions');
-    await filterPanel(page).trigger.click();
-    const {root} = filterPanel(page);
-    await expect(root.getByRole('button', {name: /^Cash flow/})).toBeVisible();
-    await expect(root.getByRole('button', {name: /^Bank accounts/})).toHaveCount(0);
+    const {trigger, facet} = filterPanel(page);
+    await trigger.click();
+    await expect(facet('Type')).toBeVisible();
+    await expect(facet('Account')).toHaveCount(0);
   });
 }
 
@@ -142,7 +137,12 @@ test('says in the filters when bank accounts cannot be loaded and how long to wa
   page,
   bankData,
 }) => {
-  await bankData({accounts: [{transactions: [coffee()]}]});
+  await bankData({
+    accounts: [
+      {alias: 'Daily spending', transactions: [coffee()]},
+      {alias: 'Secondary spending', transactions: []},
+    ],
+  });
   let available = false;
   await routeBankConnectionsApi(page, async (route) => {
     if (available) return route.fallback();
@@ -150,7 +150,7 @@ test('says in the filters when bank accounts cannot be loaded and how long to wa
   });
 
   await page.goto('/transactions');
-  const filters = await filterPanel(page).open('Bank accounts');
+  const filters = await filterPanel(page).open('Account');
   const alert = filters.getByRole('alert');
   await expect(alert.getByRole('heading')).toHaveText("Couldn't load bank accounts");
   await expect(alert).toContainText('Too many requests for now. Try again in about 30 seconds.');
@@ -159,11 +159,10 @@ test('says in the filters when bank accounts cannot be loaded and how long to wa
 
   available = true;
   await alert.getByRole('button', {name: 'Try again'}).click();
-  await expect(filters.getByRole('button', {name: /^Cash flow/})).toBeVisible();
-  await expect(filters.getByRole('button', {name: /^Bank accounts/})).toHaveCount(0);
+  await expect(filters.getByRole('button', {name: /Daily spending/})).toBeVisible();
 });
 
-test('filters by bank account and by a booking day picked in the calendar', async ({
+test('filters by bank account and by a booking day typed as its first and last date', async ({
   page,
   bankData,
 }) => {
@@ -184,23 +183,21 @@ test('filters by bank account and by a booking day picked in the calendar', asyn
   });
   await page.goto('/transactions');
 
-  await filterPanel(page).open('Bank accounts');
-  await page.getByRole('option', {name: /Daily spending/}).click();
+  await filterPanel(page).open('Account');
+  const daily = filterPanel(page).root.getByRole('button', {name: /Daily spending/});
+  await daily.click();
+  await expect(daily).toHaveAttribute('aria-pressed', 'true');
+  await filterPanel(page).close();
   await expect(page).toHaveURL(/bankAccountIds/);
   await expect(transactionRow(page, COFFEE).root).toBeVisible();
   await expect(transactionRow(page, 'Other purchase').root).toBeHidden();
-  await page.keyboard.press('Escape');
-  await expect(filterPanel(page).root).toBeHidden();
 
-  await filterPanel(page).open('Date');
-  await page.getByRole('radio', {name: 'Custom', exact: true}).click();
-  const today = new Date();
-  const monthsBack = (today.getFullYear() - 2026) * 12 + today.getMonth() - 7;
-  for (let month = 0; month < monthsBack; month++)
-    await page.getByRole('button', {name: 'Go to previous month'}).click();
-  await expect(page.getByText('August 2026', {exact: true})).toBeVisible();
-  await page.getByRole('dialog').getByRole('gridcell', {name: '24'}).last().click();
+  const layer = await filterPanel(page).open('Dates');
+  await layer.getByLabel('From').fill('2026-08-24');
+  await layer.getByLabel('To').fill('2026-08-24');
+  await filterPanel(page).close();
 
+  await expect(datesButton(page, '24 Aug 2026')).toBeVisible();
   await expect(page).toHaveURL(/[?&]date=/);
   await expect(transactionRow(page, COFFEE).root).toBeVisible();
   await expect(transactionRow(page, 'Provider purchase').root).toBeHidden();
@@ -210,30 +207,40 @@ test.describe('the date range filter', () => {
   test.use({viewport: {width: 1280, height: 720}, timezoneId: 'Europe/Amsterdam'});
 
   const TODAY = new Date('2026-11-18T12:00:00+01:00');
-  const lastYear = TODAY.getFullYear() - 1;
-  const targetYear = lastYear - 2;
-  const march = `${targetYear}-03`;
   const dateParam = (from: string, to: string) => encodeURIComponent(JSON.stringify({from, to}));
-  const dateRanges = async (page: Page) => {
-    const panel = await filterPanel(page).open('Date');
-    const ranges = panel.getByRole('radiogroup', {name: 'Date range'});
+  const openDates = async (page: Page, scope: string) => {
+    await datesButton(page, scope).click();
+    const layer = filterPanel(page);
+    await layer.heading('Dates').waitFor();
     return {
-      ranges,
-      range: (name: string) => ranges.getByRole('radio', {name, exact: true}),
-      checked: ranges.getByRole('radio', {checked: true}),
-      calendar: panel.getByRole('grid'),
+      ...layer,
+      ranges: layer.root.locator('[aria-pressed]'),
+      picked: layer.root.getByRole('button', {pressed: true}),
+      from: layer.root.getByLabel('From'),
+      to: layer.root.getByLabel('To'),
     };
   };
 
   test.beforeEach(async ({page, bankData}) => {
     await page.clock.setFixedTime(TODAY);
-    await bankData({accounts: [{transactions: [coffee()]}]});
+    await bankData({
+      accounts: [
+        {
+          transactions: [
+            coffee(),
+            {amount: '-12.50', bookingDate: '2026-08-17', description: 'Provider purchase'},
+          ],
+        },
+      ],
+    });
   });
 
-  test('picks a ready-made date range from the list', async ({page}) => {
+  test('picks a ready-made date range from the date in the header', async ({page}) => {
     await page.goto('/transactions');
-    const {ranges, range, checked, calendar} = await dateRanges(page);
-    await expect(ranges.getByRole('radio')).toHaveText([
+    const dates = await openDates(page, 'All time');
+    await expect(dates.back).toHaveCount(0);
+    await expect(dates.ranges).toHaveText([
+      'All time',
       'This week',
       'Last week',
       'This month',
@@ -242,92 +249,97 @@ test.describe('the date range filter', () => {
       'This year',
       'Last year',
       'Last 365 days',
-      'Custom',
     ]);
-    await expect(checked).toHaveCount(0);
-    await expect(calendar).toHaveCount(0);
+    await expect(dates.picked).toHaveText(['All time']);
+    await expect(dates.from).toHaveValue('');
 
-    await range('Last year').click();
+    await dates.choice('Last year').click();
+    await expect(dates.picked).toHaveText(['Last year']);
+    await expect(dates.from).toHaveValue('2025-01-01');
+    await expect(dates.to).toHaveValue('2025-12-31');
+    await expect(page).not.toHaveURL(/[?&]date=/);
+    await dates.close();
     await expect(page).toHaveURL(/[?&]date=/);
-    await expect(filterChip(page, 'Last year')).toBeVisible();
-    await expect(checked).toHaveText(['Last year']);
-    await expect(calendar).toHaveCount(0);
+    await expect(datesButton(page, 'Last year')).toBeVisible();
   });
 
-  test('under Custom, opens the calendar on the range picked before, with its year chosen in the year list', async ({
+  test('opens on the ready-made range in force, and typing a date leaves it for a range of its own', async ({
     page,
   }) => {
-    await page.goto(`/transactions?date=${dateParam(`${lastYear}-01-01`, `${lastYear}-12-31`)}`);
-    const {range, checked, calendar} = await dateRanges(page);
-    await expect(checked).toHaveText(['Last year']);
+    await page.goto(`/transactions?date=${dateParam('2025-01-01', '2025-12-31')}`);
+    const dates = await openDates(page, 'Last year');
+    await expect(dates.picked).toHaveText(['Last year']);
 
-    await range('Custom').click();
-    await expect(checked).toHaveText(['Custom']);
-    await expect(calendar).toBeVisible();
-    await expect(filterChip(page, 'Last year')).toBeVisible();
-    const year = page.getByRole('combobox', {name: 'Year', exact: true});
-    await expect(year).toHaveText(String(lastYear));
-    await year.click();
-    const pickedYear = page.getByRole('option', {name: String(lastYear), exact: true});
-    await expect(pickedYear).toHaveAttribute('data-state', 'checked');
-    await expect.poll(() => rowTint(pickedYear)).toBe('selection-hover');
+    await dates.from.fill('2025-03-10');
+    await expect(dates.picked).toHaveCount(0);
+    await expect(dates.to).toHaveValue('2025-12-31');
+    await dates.close();
+    await expect(datesButton(page, '10 Mar 2025 – 31 Dec 2025')).toBeVisible();
   });
 
-  test('under Custom, moves the calendar to another year and month from their lists', async ({
+  test('a first date after the last says so and holds Show until the range is whole again', async ({
     page,
   }) => {
-    await page.goto(`/transactions?date=${dateParam(`${lastYear}-01-10`, `${lastYear}-01-20`)}`);
-    await dateRanges(page);
-    await page.getByRole('combobox', {name: 'Year', exact: true}).click();
-    await page.getByRole('option', {name: String(targetYear), exact: true}).click();
-    await page.getByRole('combobox', {name: 'Month', exact: true}).click();
-    await page.getByRole('option', {name: 'March', exact: true}).click();
-    await expect(page.getByText(`March ${targetYear}`, {exact: true})).toBeAttached();
+    await page.goto(`/transactions?date=${dateParam('2025-01-01', '2025-12-31')}`);
+    const dates = await openDates(page, 'Last year');
+    const error = 'The start date is after the end date.';
+    await dates.from.fill('2026-08-20');
+    await expect(dates.to).toHaveAccessibleDescription(error);
+    await expect(dates.show).toBeDisabled();
+    await dates.to.fill('2026-08-24');
+    await expect(dates.root.getByText(error)).toHaveCount(0);
+    await dates.close();
+    await expect(datesButton(page, '20 Aug 2026 – 24 Aug 2026')).toBeVisible();
+    await expect(transactionRow(page, COFFEE).root).toBeVisible();
+    await expect(transactionRow(page, 'Provider purchase').root).toBeHidden();
   });
 
-  test('under Custom, picks the first and last day of a range from the calendar, and keeps it when the panel closes and opens again', async ({
+  test('types the first and last day of a range, and keeps it when the pop-up closes and opens again', async ({
     page,
   }) => {
-    await page.goto(`/transactions?date=${dateParam(`${march}-25`, `${march}-28`)}`);
-    await dateRanges(page);
-    await page.getByRole('gridcell', {name: '10', exact: true}).click();
-    await page.getByRole('gridcell', {name: '20', exact: true}).click();
-    const dayCell = (day: string) =>
-      page.getByRole('gridcell', {name: day, exact: true}).locator('..');
-    await expect.poll(() => rowTint(dayCell('15'))).toBe('selection');
-    expect(await rowTint(dayCell('25'))).toBe('none');
-    await expect(filterChip(page, `10 Mar ${targetYear} – 20 Mar ${targetYear}`)).toBeVisible();
+    await page.goto(`/transactions?date=${dateParam('2026-03-25', '2026-03-28')}`);
+    const dates = await openDates(page, '25 Mar 2026 – 28 Mar 2026');
+    await expect(dates.from).toHaveValue('2026-03-25');
+    await expect(dates.to).toHaveValue('2026-03-28');
+    await dates.from.fill('2026-03-10');
+    await dates.to.fill('2026-03-20');
+    await dates.close();
 
-    await page.keyboard.press('Escape');
-    await expect(filterPanel(page).root).toHaveCount(0);
-    const reopened = await dateRanges(page);
-    await expect(reopened.checked).toHaveText(['Custom']);
-    await expect(reopened.calendar).toBeVisible();
-    await expect.poll(() => rowTint(dayCell('15'))).toBe('selection');
-    expect(await rowTint(dayCell('25'))).toBe('none');
-    await expect(filterChip(page, `10 Mar ${targetYear} – 20 Mar ${targetYear}`)).toBeVisible();
+    const reopened = await openDates(page, '10 Mar 2026 – 20 Mar 2026');
+    await expect(reopened.picked).toHaveCount(0);
+    await expect(reopened.from).toHaveValue('2026-03-10');
+    await expect(reopened.to).toHaveValue('2026-03-20');
   });
 
-  test('opens a custom range under Custom, clears it from the calendar, and leaves Custom for a ready-made range', async ({
+  test('Reset clears a typed range, and All time or a ready-made range replaces it', async ({
     page,
   }) => {
-    await page.goto(`/transactions?date=${dateParam(`${march}-10`, `${march}-20`)}`);
-    const {range, checked, calendar} = await dateRanges(page);
-    await expect(checked).toHaveText(['Custom']);
-    await expect(calendar).toBeVisible();
-
-    await page.getByRole('gridcell', {name: '10', exact: true}).click();
+    await page.goto(`/transactions?date=${dateParam('2026-03-10', '2026-03-20')}`);
+    const dates = await openDates(page, '10 Mar 2026 – 20 Mar 2026');
+    await dates.choice('This month').click();
+    await expect(dates.picked).toHaveText(['This month']);
+    await expect(dates.from).toHaveValue('2026-11-01');
+    await dates.choice('All time').click();
+    await expect(dates.from).toHaveValue('');
+    await expect(dates.to).toHaveValue('');
+    await dates.close();
     await expect(page).not.toHaveURL(/date=/);
-    await expect(calendar).toBeVisible();
-    await expect(checked).toHaveText(['Custom']);
 
-    await range('This month').click();
-    await expect(checked).toHaveText(['This month']);
-    await expect(calendar).toHaveCount(0);
+    await page.goBack();
+    await openDates(page, '10 Mar 2026 – 20 Mar 2026');
+    await dates.reset.click();
+    await dates.close();
+    await expect(page).not.toHaveURL(/date=/);
+    await expect(datesButton(page, 'All time')).toBeVisible();
   });
 });
 
-test('filters by one category, then several, each kept in the address with the picked ones tinted', async ({
+const categoriesIn = (page: Page) =>
+  JSON.parse(new URL(page.url()).searchParams.get('categories')!) as string[];
+const sourcesIn = (page: Page) =>
+  JSON.parse(new URL(page.url()).searchParams.get('categorySources')!) as string[];
+
+test('filters by several categories found by search, then by one, each kept in the address', async ({
   page,
   bankData,
 }) => {
@@ -336,30 +348,43 @@ test('filters by one category, then several, each kept in the address with the p
   const shop = transactionRow(page, COFFEE);
   const salary = transactionRow(page, 'Salary');
 
-  const filters = await filterPanel(page).open('Categories');
-  await expect(filters.getByRole('option')).toHaveCount(22);
-  await page.getByRole('option', {name: 'Eating out', exact: true}).click();
-  expect(JSON.parse(new URL(page.url()).searchParams.get('categories')!)).toEqual(['EATING_OUT']);
-  await expect(shop.root).toBeVisible();
-  await expect(salary.root).toBeHidden();
-
-  const shoppingOption = page.getByRole('option', {name: 'Shopping', exact: true});
-  await expect(shoppingOption).toHaveAttribute('aria-selected', 'false');
-  await shoppingOption.click();
-  expect(JSON.parse(new URL(page.url()).searchParams.get('categories')!)).toEqual([
-    'EATING_OUT',
-    'SHOPPING',
+  const layer = filterPanel(page);
+  await layer.open('Category');
+  const options = layer.root.getByRole('option');
+  const find = layer.root.getByRole('combobox', {name: 'Find category'});
+  await expect(options).toHaveCount(22);
+  await find.fill('eat');
+  await expect(options).toHaveText(['Eating out']);
+  await options.click();
+  await find.fill('');
+  await expect(layer.option('Shopping')).toHaveAttribute('aria-selected', 'false');
+  await layer.option('Shopping').click();
+  await expect(layer.root.getByRole('option', {selected: true})).toHaveText([
+    'Eating out',
+    'Shopping',
   ]);
-  await expect
-    .poll(() => rowTint(page.getByRole('option', {name: 'Eating out', exact: true})))
-    .toBe('selection');
-  expect(await rowTint(page.getByRole('option', {name: 'Groceries', exact: true}))).toBe('none');
+  await expect(page).not.toHaveURL(/categories=/);
+  await layer.close();
+  expect(categoriesIn(page)).toEqual(['EATING_OUT', 'SHOPPING']);
+  await expect(transactionList(page).rows).toHaveCount(2);
   await expect(shop.root).toBeVisible();
   await expect(salary.root).toBeVisible();
-  await expect(transactionList(page).rows).toHaveCount(2);
+
+  await page.getByRole('button', {name: 'Edit category, Eating out, Shopping'}).click();
+  await layer.option('Shopping').click();
+  await layer.close();
+  expect(categoriesIn(page)).toEqual(['EATING_OUT']);
+  await expect(shop.root).toBeVisible();
+  await expect(salary.root).toBeHidden();
 });
 
-test('Reset Categories sits outside the scrolling options and clears the picked categories', async ({
+const inScroller = (button: Element) => {
+  for (let node = button.parentElement; node; node = node.parentElement)
+    if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) return true;
+  return false;
+};
+
+test('Reset sits outside the scrolling options and clears the picked categories', async ({
   page,
   bankData,
 }) => {
@@ -367,19 +392,18 @@ test('Reset Categories sits outside the scrolling options and clears the picked 
   await page.goto(
     `/transactions?categories=${encodeURIComponent(JSON.stringify(['EATING_OUT', 'SHOPPING']))}`,
   );
-  const filters = await filterPanel(page).open('Categories');
   await expect(filterChip(page, 'Eating out, Shopping')).toBeVisible();
-  const resetCategories = filters.getByRole('button', {name: 'Reset Categories', exact: true});
-  await expect(resetCategories).toBeInViewport();
-  expect(
-    await resetCategories.evaluate((button) =>
-      Boolean(button.closest('[data-radix-scroll-area-viewport]')),
-    ),
-  ).toBe(false);
-  await expect(filters.getByRole('option', {name: 'Reset'})).toHaveCount(0);
-  await resetCategories.click();
+  const {open, reset, root, close} = filterPanel(page);
+  await open('Category');
+  await expect(reset).toBeInViewport();
+  expect(await reset.evaluate(inScroller)).toBe(false);
+  await expect(root.getByRole('option', {name: 'Reset'})).toHaveCount(0);
+  await expect(root.getByRole('option', {selected: true})).toHaveCount(2);
+  await reset.click();
+  await expect(root.getByRole('option', {selected: true})).toHaveCount(0);
+  await close();
   await expect(page).not.toHaveURL(/categories=/);
-  await expect(resetCategories).toHaveCount(0);
+  await expect(transactionList(page).chips).toHaveCount(0);
 });
 
 test('filters by where a category came from, one source at a time, and its chip clears it', async ({
@@ -388,96 +412,95 @@ test('filters by where a category came from, one source at a time, and its chip 
 }) => {
   await bankData({accounts: [{transactions: CATEGORIZED}]});
   await page.goto('/transactions');
+  const list = transactionList(page);
   const shop = transactionRow(page, COFFEE);
   const salary = transactionRow(page, 'Salary');
-  const filters = await filterPanel(page).open('Category source');
-  await expect(filters.getByRole('option')).toHaveCount(3);
-  await page.getByRole('option', {name: 'Manual', exact: true}).click();
-  expect(JSON.parse(new URL(page.url()).searchParams.get('categorySources')!)).toEqual(['MANUAL']);
-  await expect(transactionList(page).rows).toHaveCount(1);
+  const {open, choice, root, close} = filterPanel(page);
+  await open('Category source');
+  await expect(root.locator('[aria-pressed]')).toHaveText([
+    'Suggested by AI',
+    'From your history',
+    'Manual',
+  ]);
+  await choice('Manual').click();
+  await close();
+  expect(sourcesIn(page)).toEqual(['MANUAL']);
+  await expect(list.rows).toHaveCount(1);
   await expect(shop.root).toBeVisible();
   await expect(salary.root).toBeHidden();
 
-  await page.getByRole('option', {name: 'Manual', exact: true}).click();
-  await page.getByRole('option', {name: 'From your history', exact: true}).click();
-  expect(JSON.parse(new URL(page.url()).searchParams.get('categorySources')!)).toEqual(['HISTORY']);
-  await expect(transactionList(page).rows).toHaveCount(1);
+  await page.getByRole('button', {name: 'Edit category source, Manual'}).click();
+  await choice('Manual').click();
+  await choice('From your history').click();
+  await close();
+  expect(sourcesIn(page)).toEqual(['HISTORY']);
+  await expect(list.rows).toHaveCount(1);
   await expect(salary.root).toBeVisible();
   await expect(shop.root).toBeHidden();
 
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', {name: 'Clear', exact: true})).toHaveCount(0);
+  await expect(list.clearAll).toHaveCount(0);
   await filterChip(page, 'From your history').click();
   await expect(page).not.toHaveURL(/categorySources=/);
   expect(new URL(page.url()).searchParams.has('categories')).toBe(false);
   await expect(salary.root).toBeVisible();
-  await expect(transactionList(page).rows).toHaveCount(4);
+  await expect(list.rows).toHaveCount(4);
 });
 
 test.describe('on a phone', () => {
   test.use({viewport: {width: 393, height: 852}});
 
-  test('the sheet lists the filters with touch-sized rows, and Show counts the transactions as Cash flow is picked and reset', async ({
+  test('the sheet lists the filters with touch-sized rows, and Show counts the transactions as Type is picked and reset', async ({
     page,
     bankData,
   }) => {
     await bankData({accounts: [{transactions: CATEGORIZED}]});
     await page.goto('/transactions');
-    await filterPanel(page).trigger.click();
-    const sheet = filterPanel(page).root;
-    await expect(sheet.getByRole('heading', {name: 'Filter and sort', exact: true})).toBeVisible();
-    await animationsSettled(sheet);
-    const facets = sheet.getByRole('list').getByRole('button');
-    await expect(facets).toHaveText([
-      'Date',
-      'Categories',
-      'Merchant',
-      'Amount',
-      'Cash flow',
-      'Tags',
-      'Category source',
-      'Newest first',
+    const sheet = filterPanel(page);
+    await sheet.trigger.click();
+    await expect(sheet.heading('Filters')).toBeVisible();
+    await animationsSettled(sheet.root);
+    await expect(sheet.facets).toHaveText([
+      'DatesAll time',
+      'MerchantAny',
+      'CategoryAny',
+      'AmountAny',
+      'TypeAll',
+      'TagsAny',
     ]);
-    const show = sheet.getByRole('button', {name: /^Show \d+ transactions?$/});
-    await expect(show).toHaveText('Show 4 transactions');
-    await filterPanel(page).open('Cash flow');
-    await sheet.getByRole('option', {name: 'Income', exact: true}).click();
-    await expect(show).toHaveText('Show 1 transaction');
-    await sheet.getByRole('button', {name: 'Reset Cash flow', exact: true}).click();
-    await expect(show).toHaveText('Show 4 transactions');
-    await sheet.getByRole('button', {name: 'Back to filters'}).click();
-    for (const facet of await facets.all())
+    for (const facet of await sheet.facets.all())
       expect((await boxOf(facet)).height).toBeGreaterThanOrEqual(44);
+    await expect(sheet.show).toHaveText('Show 4 transactions');
+    await sheet.open('Type');
+    await sheet.choice('Income').click();
+    await expect(sheet.show).toHaveText('Show 1 transaction');
+    await sheet.reset.click();
+    await expect(sheet.show).toHaveText('Show 4 transactions');
+    await expect(sheet.choice('Income')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('Categories in the sheet fits within 85% of the screen and picks several, named on its row', async ({
+  test('Category in the sheet fits the screen and picks several, named on its row', async ({
     page,
     bankData,
   }) => {
     await bankData({accounts: [{transactions: CATEGORIZED}]});
     await page.goto('/transactions');
-    await filterPanel(page).trigger.click();
-    const sheet = filterPanel(page).root;
-    await animationsSettled(sheet);
-    const facets = sheet.getByRole('list').getByRole('button');
-    await facets.filter({hasText: 'Categories'}).click();
-    await expect(sheet.getByRole('heading', {name: 'Categories', exact: true})).toBeVisible();
-    await animationsSettled(sheet);
-    expect((await boxOf(sheet)).height).toBeLessThanOrEqual(852 * 0.85 + 1);
-    const groceries = sheet.getByRole('option', {name: 'Groceries', exact: true});
-    expect((await boxOf(groceries)).height).toBeGreaterThanOrEqual(44);
-    await groceries.click();
-    expect(JSON.parse(new URL(page.url()).searchParams.get('categories')!)).toEqual(['GROCERIES']);
-    await sheet.getByRole('option', {name: 'Shopping', exact: true}).click();
-    expect(JSON.parse(new URL(page.url()).searchParams.get('categories')!)).toEqual([
-      'GROCERIES',
-      'SHOPPING',
-    ]);
-    await sheet.getByRole('button', {name: 'Back to filters'}).click();
-    await expect(facets.filter({hasText: 'Categories'})).toContainText('Groceries +1');
+    const sheet = filterPanel(page);
+    await sheet.open('Category');
+    await animationsSettled(sheet.root);
+    const box = await boxOf(sheet.root);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(852);
+    expect((await boxOf(sheet.option('Groceries'))).height).toBeGreaterThanOrEqual(44);
+    await sheet.option('Groceries').click();
+    await sheet.option('Shopping').click();
+    await sheet.back.click();
+    await expect(sheet.facet('Category')).toHaveText('CategoryGroceries +1');
+    await sheet.close();
+    expect(categoriesIn(page)).toEqual(['GROCERIES', 'SHOPPING']);
+    await expectNoHorizontalOverflow(page);
   });
 
-  test('Category source in the sheet shows Reset only once picked, outside the scrolling options, and Reset clears it and keeps the picked categories', async ({
+  test('Reset in Category source, outside the scrolling options, clears it and keeps the picked categories', async ({
     page,
     bankData,
   }) => {
@@ -485,72 +508,78 @@ test.describe('on a phone', () => {
     await page.goto(
       `/transactions?categories=${encodeURIComponent(JSON.stringify(['GROCERIES', 'SHOPPING']))}`,
     );
-    await filterPanel(page).trigger.click();
-    const sheet = filterPanel(page).root;
-    await animationsSettled(sheet);
-    await expect(sheet.getByRole('button', {name: /^Reset /})).toHaveCount(0);
-    await filterPanel(page).open('Category source');
-    const resetSource = sheet.getByRole('button', {name: 'Reset Category source', exact: true});
-    await expect(resetSource).toHaveCount(0);
-    await sheet.getByRole('option', {name: 'Manual', exact: true}).click();
-    expect(JSON.parse(new URL(page.url()).searchParams.get('categorySources')!)).toEqual([
-      'MANUAL',
-    ]);
-    await expect(resetSource).toBeInViewport();
-    expect(
-      await resetSource.evaluate((button) =>
-        Boolean(button.closest('[data-radix-scroll-area-viewport]')),
-      ),
-    ).toBe(false);
-    await resetSource.click();
-    await expect(page).not.toHaveURL(/categorySources=/);
-    expect(JSON.parse(new URL(page.url()).searchParams.get('categories')!)).toEqual([
-      'GROCERIES',
-      'SHOPPING',
-    ]);
-    await expect(resetSource).toHaveCount(0);
-    await sheet.getByRole('option', {name: 'Manual', exact: true}).click();
-    await expect(page).toHaveURL(/categorySources=/);
+    const sheet = filterPanel(page);
+    await sheet.open('Category source');
+    await sheet.choice('Manual').click();
+    await expect(sheet.choice('Manual')).toHaveAttribute('aria-pressed', 'true');
+    await animationsSettled(sheet.root);
+    await expect(sheet.reset).toBeInViewport();
+    expect(await sheet.reset.evaluate(inScroller)).toBe(false);
+    await sheet.reset.click();
+    await expect(sheet.choice('Manual')).toHaveAttribute('aria-pressed', 'false');
+    await sheet.back.click();
+    await expect(sheet.facet('Category source')).toHaveText('Category sourceAny');
+    await expect(sheet.facet('Category')).toHaveText('CategoryGroceries +1');
+    await sheet.open('Category source');
+    await sheet.choice('Manual').click();
+    await sheet.close();
+    expect(sourcesIn(page)).toEqual(['MANUAL']);
+    expect(categoriesIn(page)).toEqual(['GROCERIES', 'SHOPPING']);
   });
 
   const CATEGORY_FILTERS = `/transactions?categories=${encodeURIComponent(JSON.stringify(['GROCERIES', 'SHOPPING']))}&categorySources=${encodeURIComponent(JSON.stringify(['MANUAL']))}`;
 
-  test('Reset Date clears a picked date and keeps the other filters in force', async ({
+  test('Reset in Dates clears a picked date and keeps the other filters in force', async ({
     page,
     bankData,
   }) => {
     await bankData({accounts: [{transactions: CATEGORIZED}]});
     await page.goto(CATEGORY_FILTERS);
-    const sheet = filterPanel(page).root;
-    await filterPanel(page).open('Date');
-    await sheet.getByRole('radio', {name: 'This month', exact: true}).click();
+    const sheet = filterPanel(page);
+    await sheet.open('Dates');
+    await sheet.choice('This month').click();
+    await sheet.close();
     await expect(page).toHaveURL(/[?&]date=/);
-    await sheet.getByRole('button', {name: 'Reset Date', exact: true}).click();
+    await sheet.open('Dates');
+    await sheet.reset.click();
+    await sheet.close();
     await expect(page).not.toHaveURL(/[?&]date=/);
-    await filterPanel(page).close();
-    await expect(
-      page
-        .getByRole('list', {name: 'Filters in force'})
-        .getByRole('button', {name: /^Remove filter/}),
-    ).toHaveCount(2);
+    await expect(transactionList(page).chips).toHaveText(['Groceries +1', 'Manual']);
   });
 
-  test('Clear removes every filter in force', async ({page, bankData}) => {
+  test('Reset on the list of filters clears every pick, and only what is picked after it applies', async ({
+    page,
+    bankData,
+  }) => {
     await bankData({accounts: [{transactions: CATEGORIZED}]});
     await page.goto(CATEGORY_FILTERS);
-    await expect(
-      page
-        .getByRole('list', {name: 'Filters in force'})
-        .getByRole('button', {name: /^Remove filter/}),
-    ).toHaveCount(2);
-    await page.getByRole('button', {name: 'Clear', exact: true}).click();
+    const sheet = filterPanel(page);
+    await sheet.trigger.click();
+    await expect(sheet.facet('Category')).toHaveText('CategoryGroceries +1');
+    await sheet.reset.click();
+    await expect(sheet.show).toHaveText('Show 4 transactions');
+    await expect(sheet.facet('Category')).toHaveText('CategoryAny');
+    await sheet.open('Type');
+    await sheet.choice('Spending').click();
+    await sheet.close();
+    await expect(page).toHaveURL(/cashFlows=/);
+    await expect(page).not.toHaveURL(/categories=|categorySources=/);
+    await expect(transactionList(page).chips).toHaveText(['Spending']);
+  });
+
+  test('Clear all removes every filter in force', async ({page, bankData}) => {
+    await bankData({accounts: [{transactions: CATEGORIZED}]});
+    await page.goto(CATEGORY_FILTERS);
+    const {chips, clearAll} = transactionList(page);
+    await expect(chips).toHaveCount(2);
+    await clearAll.click();
     await expect(page).not.toHaveURL(/categorySources=/);
     expect(new URL(page.url()).searchParams.has('categories')).toBe(false);
     await expect(transactionRow(page, 'Salary').root).toBeVisible();
   });
 });
 
-test('at 320px, a booking date range picked in the calendar stays within the screen', async ({
+test('at 320px, a booking date range typed in Dates stays within the screen', async ({
   page,
   bankData,
 }) => {
@@ -558,19 +587,16 @@ test('at 320px, a booking date range picked in the calendar stays within the scr
   await page.setViewportSize({width: 320, height: 852});
   await page.goto('/transactions');
 
-  const sheet = await filterPanel(page).open('Date');
-  await sheet.getByRole('radio', {name: 'Custom', exact: true}).click();
-  await sheet.getByRole('button', {name: 'Go to previous month'}).click();
-  await sheet.getByRole('gridcell', {name: '10', exact: true}).click();
-  await sheet.getByRole('gridcell', {name: '11', exact: true}).click();
-
-  const calendar = sheet.getByRole('grid');
-  expect(await calendar.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
-    true,
-  );
-  const box = await boxOf(calendar);
-  expect(box.x + box.width).toBeLessThanOrEqual(320);
-  await sheet.getByRole('button', {name: 'Back to filters'}).click();
-  await expect(sheet.getByRole('button', {name: /^Date/})).not.toHaveText('Date');
+  const {open, root, back, facet} = filterPanel(page);
+  await open('Dates');
+  await root.getByLabel('From').fill('2026-08-01');
+  await root.getByLabel('To').fill('2026-08-31');
   await expectNoHorizontalOverflow(page);
+  for (const name of ['From', 'To']) {
+    const box = await boxOf(root.getByLabel(name));
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+  }
+  await back.click();
+  await expect(facet('Dates')).toHaveText('Dates1 Aug 2026 – 31 Aug 2026');
 });

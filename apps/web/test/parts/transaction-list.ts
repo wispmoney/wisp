@@ -41,7 +41,7 @@ export function transactionList(page: Page) {
     noMatches: main.getByRole('heading', {name: 'No matches', exact: true}).locator('xpath=..'),
     chips: page.getByRole('group', {name: 'Filters in force'}).locator('[data-filter-chip]'),
     clearAll: main.getByRole('button', {name: 'Clear all', exact: true}),
-    async loadRows(count: number) {
+    loadRows: async (count: number) => {
       for (let shown = 50; shown < count; shown += 50) {
         await rowParts(rows.nth(shown - 1)).open.focus();
         await rows.nth(shown).waitFor({state: 'attached'});

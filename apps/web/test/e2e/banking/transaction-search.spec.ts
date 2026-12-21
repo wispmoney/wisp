@@ -5,6 +5,13 @@ import {expect, test, transactionList} from '../../fixtures';
 import {boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 
+const PAYMENTS = [
+  {name: 'Example Bakery', amount: '-12.40', day: '2026-10-02'},
+  {name: 'Example Hardware', amount: '-48.00', day: '2026-10-05', note: 'Shelves for the hallway'},
+  {name: 'Example Florist', amount: '-48.10', day: '2026-10-06'},
+  {name: 'Example Employer', amount: '2400.00', day: '2026-10-25'},
+];
+
 const searchParam = (page: {url: () => string}) => new URL(page.url()).searchParams;
 
 test('searches with a long description and restores it from the URL', async ({
@@ -13,11 +20,11 @@ test('searches with a long description and restores it from the URL', async ({
 }) => {
   const description = '€'.repeat(1000);
   const searches = recordQueries(page, /\/bank-transactions$/);
-  const {search} = transactionList(page);
+  const {search, noMatches} = transactionList(page);
   await page.goto('/transactions?search=initial&pageIndex=2');
   await search.fill(description);
   await expect.poll(() => searches.last()?.get('filter[search]')).toBe(description);
-  await expect(page.getByText(`Nothing matches "${description.slice(0, 40)}…".`)).toBeVisible();
+  await expect(noMatches).toContainText('Try a merchant, note or exact amount.');
   await expectNoHorizontalOverflow(page);
   expect(searchParam(page).get('search')).toBe(description);
   expect(searchParam(page).has('pageIndex')).toBe(false);
@@ -32,25 +39,30 @@ test('searches with a long description and restores it from the URL', async ({
       /\/bank-transactions\?/.test(response.url()) &&
       !new URL(response.url()).searchParams.has('filter[search]'),
   );
-  await page.getByRole('button', {name: 'Clear filters'}).first().click();
+  await page.getByRole('button', {name: 'Clear search and filters'}).click();
   expect(((await (await unfiltered).json()) as BankTransactionsResponse).total).toBe(0);
   await expect(
     page.getByRole('main').getByRole('heading', {name: 'No transactions yet'}),
   ).toBeVisible();
   expect(searchParam(page).has('search')).toBe(false);
+});
 
+test('emptying the search box, or Escape in it, takes the search out of the address and keeps the other filters', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  const {search} = transactionList(page);
   await page.goto('/transactions?uncategorized=true&search=bakery');
-  const clear = page.getByRole('button', {name: 'Clear search'});
-  await clear.click();
-  await expect(search).toHaveValue('');
+  await expect(search).toHaveValue('bakery');
+  await search.fill('');
   await expect(search).toBeFocused();
-  await expect(clear).toBeHidden();
   await expect.poll(() => searchParam(page).has('search')).toBe(false);
   await search.fill('bakery');
   await expect.poll(() => searchParam(page).get('search')).toBe('bakery');
   await search.press('Escape');
   await expect(search).toHaveValue('');
   await expect.poll(() => searchParam(page).has('search')).toBe(false);
+  expect(searchParam(page).get('uncategorized')).toBe('true');
 });
 
 test('a search within dates that matches nothing widens to all dates', async ({page, bankData}) => {
@@ -68,15 +80,63 @@ test('a search within dates that matches nothing widens to all dates', async ({p
   const october = encodeURIComponent(JSON.stringify({from: '2026-10-01', to: '2026-10-31'}));
   await page.goto(`/transactions?search=bakery&date=${october}`);
 
-  await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
-  await expect(page.getByText('Nothing matches "bakery" with these filters.')).toBeVisible();
+  await expect(list.noMatches).toContainText('Try a merchant, note or exact amount.');
   await page.getByRole('button', {name: 'Search all dates'}).click();
 
   await expect(page).not.toHaveURL(/[?&]date=/);
   expect(searchParam(page).get('search')).toBe('bakery');
-  await expect(page.getByText('Nothing matches "bakery".')).toBeVisible();
+  await expect(list.noMatches).toBeVisible();
   await expect(page.getByRole('button', {name: 'Search all dates'})).toHaveCount(0);
-  await expect(page.getByRole('button', {name: 'Clear filters'})).toBeVisible();
-  const [titleRow, card] = await Promise.all([boxOf(list.header), boxOf(list.noMatches)]);
-  expect(card.y - (titleRow.y + titleRow.height)).toBeCloseTo(16, 1);
+  await expect(page.getByRole('button', {name: 'Clear search and filters'})).toBeVisible();
+  const [searchLine, note] = await Promise.all([boxOf(list.toolbar), boxOf(list.noMatches)]);
+  expect(note.y).toBeGreaterThanOrEqual(searchLine.y + searchLine.height);
 });
+
+for (const viewport of [
+  {width: 390, height: 844},
+  {width: 1280, height: 900},
+]) {
+  test(`at ${viewport.width}px, search finds a transaction by its name, its note or its exact amount, and keeps the search in the address`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({
+      accounts: [
+        {
+          transactions: PAYMENTS.map(({name, amount, day, note}) => ({
+            description: name,
+            amount,
+            bookingDate: day,
+            note,
+          })),
+        },
+      ],
+    });
+    await page.setViewportSize(viewport);
+    await page.goto('/transactions');
+    const {search, rows} = transactionList(page);
+    const expectListed = (names: string[]) =>
+      expect(rows).toHaveText(names.map((name) => new RegExp(name)));
+
+    await search.fill('bakery');
+    await expectListed(['Example Bakery']);
+    await expect(page).toHaveURL(/[?&]search=bakery/);
+
+    await search.fill('hallway');
+    await expectListed(['Example Hardware']);
+
+    await search.fill('48,00');
+    await expectListed(['Example Hardware']);
+    await search.fill('€2400');
+    await expectListed(['Example Employer']);
+
+    await page.reload();
+    await expect(search).toHaveValue('€2400');
+    await expectListed(['Example Employer']);
+
+    await search.press('Escape');
+    await expect(search).toHaveValue('');
+    await expect(page).not.toHaveURL(/[?&]search=/);
+    await expectListed([...PAYMENTS].reverse().map(({name}) => name));
+  });
+}
