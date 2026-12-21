@@ -185,26 +185,26 @@ for (const {name, viewport, pickTwelfth} of [
       await page.reload();
       await expect(day).toHaveText('Send on the 12th');
     });
-  });
 
-test('once reminders are on, Home lists the accounts to import and asks for no reminder', async ({
-  page,
-  bankData,
-}) => {
-  const ids = await statementFiles(bankData);
-  for (const id of [ids[1], ids[0]]) {
-    const saved = await page.request.put(`${API_URL}/import-reminders/${id}`, {
-      data: {day: 12} satisfies ImportReminderUpdate,
-      headers: APP_ORIGIN_HEADERS,
+    test('once reminders are on, Home lists the accounts to import and asks for no reminder', async ({
+      page,
+      bankData,
+    }) => {
+      const ids = await statementFiles(bankData);
+      for (const id of [ids[1], ids[0]]) {
+        const saved = await page.request.put(`${API_URL}/import-reminders/${id}`, {
+          data: {day: 12} satisfies ImportReminderUpdate,
+          headers: APP_ORIGIN_HEADERS,
+        });
+        expect(saved.ok()).toBe(true);
+      }
+      await page.goto('/');
+      await expect(needs(page)).toHaveText([
+        /^Import your Example Card/,
+        /^Import your Example Savings/,
+      ]);
     });
-    expect(saved.ok()).toBe(true);
-  }
-  await page.goto('/');
-  await expect(needs(page)).toHaveText([
-    /^Import your Example Card/,
-    /^Import your Example Savings/,
-  ]);
-});
+  });
 
 test('a new day that saves for only some accounts is reported once, and the day field says the days differ', async ({
   page,
