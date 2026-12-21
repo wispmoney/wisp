@@ -15,6 +15,7 @@ import {
   layoutShifts,
   storeTheme,
 } from '../../utils/layout';
+import {filterChip} from '../../utils/transaction-filters';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -30,11 +31,8 @@ const BLANK =
 const SAVINGS_IBAN = 'NL91ABNA0417164300';
 
 const PALETTES = {
-  light: {
-    ink: [82, 82, 91],
-    category: [3, 137, 86],
-  },
-  dark: {ink: [169, 169, 177], category: [101, 198, 146]},
+  light: {category: [3, 137, 86]},
+  dark: {category: [101, 198, 146]},
 };
 type Theme = keyof typeof PALETTES;
 
@@ -112,7 +110,7 @@ async function expectLogo(tile: Locator, theme: Theme, src: string) {
   await expectCategoryTint(tile, theme);
 }
 
-async function expectTintedPixels(tile: Locator, theme: Theme) {
+async function expectTintedPixels(tile: Locator, theme: Theme, border = 1) {
   const columns = [8, 22, 43, 64, 85, 106];
   const alpha = await tile.locator('img').evaluate(async (image: HTMLImageElement, columns) => {
     const mask = await createImageBitmap(
@@ -126,7 +124,7 @@ async function expectTintedPixels(tile: Locator, theme: Theme) {
   expect(alpha.some((a) => a > 0 && a < 255)).toBe(true);
   const screenshot = await tile.screenshot({scale: 'css', animations: 'disabled'});
   const pixels = await tile.page().evaluate(
-    async ({base64, columns}) => {
+    async ({base64, columns, border}) => {
       const image = new Image();
       image.src = `data:image/png;base64,${base64}`;
       await image.decode();
@@ -136,11 +134,11 @@ async function expectTintedPixels(tile: Locator, theme: Theme) {
       const context = canvas.getContext('2d')!;
       context.drawImage(image, 0, 0);
       return columns.map((sourceX) => {
-        const x = 1 + Math.floor((sourceX * (image.width - 2)) / 128);
+        const x = border + Math.floor((sourceX * (image.width - 2 * border)) / 128);
         return Array.from(context.getImageData(x, Math.floor(image.height / 2), 1, 1).data);
       });
     },
-    {base64: screenshot.toString('base64'), columns},
+    {base64: screenshot.toString('base64'), columns, border},
   );
   const ink = PALETTES[theme].category;
   const field = pixels[0].slice(0, 3);
@@ -148,9 +146,12 @@ async function expectTintedPixels(tile: Locator, theme: Theme) {
     ...ink.map((channel, i) => Math.round((channel * a) / 255 + field[i] * (1 - a / 255))),
     255,
   ]);
+  const {x, y} = await boxOf(tile);
+  // Browsers: a tile drawn at a fractional position is resampled, which moves a channel by up to 2.
+  const tolerance = Number.isInteger(x) && Number.isInteger(y) ? 1 : 2;
   for (let i = 0; i < pixels.length; i++) {
     for (let channel = 0; channel < 4; channel++) {
-      expect(Math.abs(pixels[i][channel] - expected[i][channel])).toBeLessThanOrEqual(1);
+      expect(Math.abs(pixels[i][channel] - expected[i][channel])).toBeLessThanOrEqual(tolerance);
     }
   }
   await test.info().attach(`tinted-tile-${theme}`, {body: screenshot, contentType: 'image/png'});
@@ -161,12 +162,8 @@ async function expectTintedPixels(tile: Locator, theme: Theme) {
 }
 
 /** Chromium: reports the mixes in oklab. */
-async function expectCategoryTint(
-  tile: Locator,
-  theme: Theme,
-  colour: 'category' | 'ink' = 'category',
-) {
-  await expect(tile).toHaveCSS('color', `rgb(${PALETTES[theme][colour].join(', ')})`);
+async function expectCategoryTint(tile: Locator, theme: Theme) {
+  await expect(tile).toHaveCSS('color', `rgb(${PALETTES[theme].category.join(', ')})`);
   await expect(tile).toHaveCSS('background-color', /[/,] 0\.1\)$/);
   await expect(tile).toHaveCSS('border-color', /[/,] 0\.3\)$/);
 }
@@ -176,11 +173,50 @@ async function expectIcon(tile: Locator) {
   await expect(tile.locator('img')).toHaveCount(0);
 }
 
+type MarkColours = {color: string; backgroundColor: string};
+
+async function expectMark(mark: Locator, colours: MarkColours) {
+  await expectIcon(mark);
+  await expect
+    .poll(() =>
+      mark.evaluate((element, colours) => {
+        const probe = document.createElement('span');
+        Object.assign(probe.style, colours);
+        element.after(probe);
+        const [shown, expected] = [element, probe].map((node) => {
+          const {color, backgroundColor} = getComputedStyle(node);
+          return `${color} on ${backgroundColor}`;
+        });
+        probe.remove();
+        return shown === expected ? 'as expected' : `${shown}, expected ${expected}`;
+      }, colours),
+    )
+    .toBe('as expected');
+}
+
+const GROCERIES_MARK = {
+  color: 'color-mix(in srgb, var(--color-category-groceries) 70%, var(--color-ink))',
+  backgroundColor: 'color-mix(in srgb, var(--color-category-groceries) 12%, var(--color-paper))',
+};
+const TRANSFER_MARK = {color: 'var(--color-ink-soft)', backgroundColor: 'var(--color-surface)'};
+
 async function expectGroceryTiles(tileOf: (title: string) => Locator, theme: Theme, logo: string) {
   await expectLogo(tileOf('Example Market'), theme, logo);
   await expectTintedPixels(tileOf('Example Market'), theme);
   await expectIcon(tileOf('Example Bakery'));
   await expectCategoryTint(tileOf('Example Bakery'), theme);
+  await expectIcon(tileOf('Example Cafe'));
+  await expectCategoryTint(tileOf('Example Cafe'), theme);
+}
+
+async function expectGroceryRowTiles(
+  tileOf: (title: string) => Locator,
+  theme: Theme,
+  logo: string,
+) {
+  await expectLogo(tileOf('Example Market'), theme, logo);
+  await expectTintedPixels(tileOf('Example Market'), theme, 0);
+  await expectMark(tileOf('Example Bakery'), GROCERIES_MARK);
   await expectIcon(tileOf('Example Cafe'));
   await expectCategoryTint(tileOf('Example Cafe'), theme);
 }
@@ -251,9 +287,19 @@ const headerTile = (page: Page) =>
 
 test.beforeEach(async ({bankData}) => addPayments(bankData));
 
-for (const {width, listSize} of [
-  {width: 1440, listSize: {row: 44, tile: 24}},
-  {width: 390, listSize: {row: 60, tile: 36}},
+for (const {width, listSize, dayRowSize, expectCategoryCell} of [
+  {
+    width: 1440,
+    listSize: {row: 51, tile: 32},
+    dayRowSize: {row: 51, tile: 32},
+    expectCategoryCell: (mark: Locator) => expectMark(mark, GROCERIES_MARK),
+  },
+  {
+    width: 390,
+    listSize: {row: 64, tile: 32},
+    dayRowSize: {row: 64, tile: 39},
+    expectCategoryCell: (mark: Locator) => expect(mark).toBeHidden(),
+  },
 ]) {
   for (const [theme, otherTheme] of [
     ['light', 'dark'],
@@ -266,7 +312,7 @@ for (const {width, listSize} of [
         await storeTheme(page, theme);
         await page.clock.install({time: new Date('2026-10-01T12:00:00Z')});
         const images = watchLogoImages(page);
-        await page.goto('/insights/categories/GROCERIES?period=2026-09');
+        await page.goto('/trends/categories/GROCERIES?period=2026-09');
         await expectTheme(page, theme);
         const categoryUrl = page.url();
         await page
@@ -286,15 +332,15 @@ for (const {width, listSize} of [
         const images = await openListFromCategory(page);
         const {logoRequests} = images;
         const listTile = (title: string) => transactionRow(page, title).tile;
-        await expectGroceryTiles(listTile, theme, LOGO);
+        await expectGroceryRowTiles(listTile, theme, LOGO);
         const maskRequests = logoRequests.length;
         await listTile('Example Market')
           .locator('img')
           .evaluate((el) => el.setAttribute('data-loaded-mask', 'same'));
         await setTheme(page, otherTheme);
         await expectCategoryTint(listTile('Example Market'), otherTheme);
-        await expectTintedPixels(listTile('Example Market'), otherTheme);
-        await expectCategoryTint(listTile('Example Bakery'), otherTheme);
+        await expectTintedPixels(listTile('Example Market'), otherTheme, 0);
+        await expectMark(listTile('Example Bakery'), GROCERIES_MARK);
         await setTheme(page, theme);
         await expectLogo(listTile('Example Market'), theme, LOGO);
         await expect(listTile('Example Market').locator('img')).toHaveAttribute(
@@ -303,20 +349,16 @@ for (const {width, listSize} of [
         );
         const marketRow = transactionRow(page, 'Example Market');
         await expect(marketRow.line).toContainText('Groceries');
-        await expect(marketRow.line.locator('svg')).toHaveCount(1);
         await expect(marketRow.line.locator('img')).toHaveCount(0);
-        await expect(marketRow.line.locator('svg')).toHaveCSS(
-          'color',
-          `rgb(${PALETTES[theme].category.join(', ')})`,
-        );
+        await expectCategoryCell(marketRow.categoryMark);
         await expectTileBeforeTitle(
           marketRow.tile,
-          marketRow.root.getByText('Example Market', {exact: true}),
+          marketRow.open.getByText(/^Example Market/).first(),
         );
         await expectTransactionRowSize(marketRow.root, marketRow.tile, listSize);
         const rowHeights = await page
           .getByRole('listitem')
-          .filter({has: page.getByRole('checkbox', {name: /^Select /})})
+          .filter({has: page.getByRole('checkbox', {name: /^Select /, includeHidden: true})})
           .evaluateAll((rows) => rows.map((row) => Math.round(row.getBoundingClientRect().height)));
         expect([...new Set(rowHeights)]).toEqual([listSize.row]);
         await expectNoHorizontalOverflow(page);
@@ -417,25 +459,19 @@ for (const {width, listSize} of [
 
       const openAllTransactions = async (page: Page) => {
         const images = await openListFromCategory(page);
-        for (const chip of ['Groceries', 'Spending'])
-          await page.getByRole('button', {name: `Remove filter: ${chip}`, exact: true}).click();
+        for (const chip of ['Groceries', 'Spending']) await filterChip(page, chip).click();
         await expect(page).not.toHaveURL(/categories|cashFlows/);
         return {images, allUrl: page.url(), transfer: transactionRow(page, 'Example Savings')};
       };
 
-      test('with the filters removed, a transfer shows an ink icon and the other rows their masked logos', async ({
+      test('with the filters removed, a transfer shows a plain mark and the other rows their masked logos', async ({
         page,
       }) => {
         const LOGO = await logoUrl(page, 'Example Market');
         const BROKEN_LOGO = await logoUrl(page, 'Example Cafe');
         const {images, transfer} = await openAllTransactions(page);
-        await expectIcon(transfer.tile);
-        await expectCategoryTint(transfer.tile, theme, 'ink');
-        await expect(transfer.tile.locator('svg')).toHaveCSS(
-          'color',
-          `rgb(${PALETTES[theme].ink.join(', ')})`,
-        );
-        await expectTransactionRowSize(transfer.root, transfer.tile, listSize);
+        await expectMark(transfer.tile, TRANSFER_MARK);
+        await expectTransactionRowSize(transfer.root, transfer.tile, dayRowSize);
         await expect(
           transactionRow(page, 'Example Stream').tile.first().locator('img'),
         ).toBeVisible();
@@ -491,11 +527,11 @@ for (const {width, listSize} of [
         await expect(page).toHaveURL(allUrl);
       });
 
-      const openInsightsCategory = async (page: Page) => {
+      const openTrendsCategory = async (page: Page) => {
         await storeTheme(page, theme);
         await page.clock.install({time: new Date('2026-10-01T12:00:00Z')});
         const images = watchLogoImages(page);
-        await page.goto('/insights/categories/GROCERIES?period=2026-09');
+        await page.goto('/trends/categories/GROCERIES?period=2026-09');
         await expectTheme(page, theme);
         const recent = page.getByRole('region', {name: 'Transactions'});
         const recentRow = (title: string) =>
@@ -503,9 +539,9 @@ for (const {width, listSize} of [
         return {images, categoryUrl: page.url(), recent, recentRow};
       };
 
-      test("the Insights category's rows show the same tiles", async ({page}) => {
+      test("the Trends category's rows show the same tiles", async ({page}) => {
         const LOGO = await logoUrl(page, 'Example Market');
-        const {recentRow} = await openInsightsCategory(page);
+        const {recentRow} = await openTrendsCategory(page);
         await expectGroceryTiles((title) => recentRow(title).tile, theme, LOGO);
         await expectTileBeforeTitle(
           recentRow('Example Market').tile,
@@ -518,11 +554,11 @@ for (const {width, listSize} of [
         await expectNoHorizontalOverflow(page);
       });
 
-      test('a payment in the Insights category opens its details, and Back leaves them', async ({
+      test('a payment in the Trends category opens its details, and Back leaves them', async ({
         page,
       }) => {
         const LOGO = await logoUrl(page, 'Example Market');
-        const {images, categoryUrl, recent, recentRow} = await openInsightsCategory(page);
+        const {images, categoryUrl, recent, recentRow} = await openTrendsCategory(page);
         const details = transactionDetails(page);
         await expectLogo(recentRow('Example Market').tile, theme, LOGO);
         await recentRow('Example Market').root.getByRole('link').click();
@@ -533,13 +569,13 @@ for (const {width, listSize} of [
         expectMaskLogos(images, LOGO, await logoUrl(page, 'Example Cafe'));
       });
 
-      test("a merchant's replaced logo loads in place in the Insights category's rows", async ({
+      test("a merchant's replaced logo loads in place in the Trends category's rows", async ({
         page,
         bankData,
       }) => {
         const LOGO = await logoUrl(page, 'Example Market');
         const BROKEN_LOGO = await logoUrl(page, 'Example Cafe');
-        const {images, recentRow} = await openInsightsCategory(page);
+        const {images, recentRow} = await openTrendsCategory(page);
         const cafe = recentRow('Example Cafe');
         await expectIcon(cafe.tile);
         await cafe.root.evaluate((el) => el.setAttribute('data-mounted-row', 'same'));
@@ -632,8 +668,7 @@ test.describe('merchant logo style', () => {
     await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(128);
     await expect(image).toHaveCSS('filter', 'none');
     await expect(tileOf('Example Market')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    await expectIcon(tileOf('Example Bakery'));
-    await expectCategoryTint(tileOf('Example Bakery'), 'light');
+    await expectMark(tileOf('Example Bakery'), GROCERIES_MARK);
 
     await page.reload();
     await expect(image).toHaveAttribute('src', `${API_URL}${LOGO}`);
