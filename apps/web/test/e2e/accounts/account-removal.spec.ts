@@ -358,12 +358,15 @@ test('hides an account from its panel with the total dropping, and shows it agai
   page,
   bankData,
 }) => {
-  const {bankAccounts} = await bankData({bankName: BANK, accounts: [checking, savings]});
+  const {bankAccounts} = await bankData({
+    bankName: BANK,
+    accounts: [checking, {...savings, alias: 'Holiday savings'}],
+  });
   const updates = sent(page, 'PATCH', /^\/bank-connections\/[^/]+\/accounts\/[^/]+$/);
   await page.goto(`/accounts?accountId=${bankAccounts[1].id}`);
   const accounts = accountsPage(page);
   const {panel} = accounts;
-  await expect(panel.getByRole('heading', {name: 'Example Savings'})).toBeVisible();
+  await expect(panel.getByRole('heading', {name: 'Holiday savings'})).toBeVisible();
   await expect(accounts.totalFigure).toHaveText('€1,335.00');
 
   await expect(accounts.hideSwitch).not.toBeChecked();
@@ -371,13 +374,13 @@ test('hides an account from its panel with the total dropping, and shows it agai
   await expect(accounts.hideSwitch).toBeChecked();
   expect(updates).toEqual([{isHidden: true}] satisfies UpdateBankAccountRequest[]);
   await expect(accounts.totalFigure).toHaveText('€1,234.56');
-  await expect(accounts.account('Example Savings')).toHaveCount(0);
+  await expect(accounts.account('Holiday savings')).toHaveCount(0);
 
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
   await accounts.showHidden.click();
-  const hiddenRow = accounts.account('Example Savings');
-  await expect(hiddenRow).toContainText('Example SavingsHidden');
+  const hiddenRow = accounts.account('Holiday savings');
+  await expect(hiddenRow).toContainText('Holiday savingsHidden');
   await hiddenRow.click();
   await expect(page).toHaveURL(/\/accounts\?accountId=/);
   await accounts.hideSwitch.click();

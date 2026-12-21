@@ -384,12 +384,12 @@ test.describe('imports in Settings and on Accounts', () => {
     };
   }
 
-  test("an imported account's panel says where its balance comes from, and Cancel leaves an entered balance as it was", async ({
+  test("imported accounts show the balance they have, and a statement's panel says it comes from that statement", async ({
     page,
     freshAccount: _account,
   }) => {
     await importWallet(page);
-    const savings = await importSavingsWithBalance(page);
+    await importSavingsWithBalance(page);
     await importAs(
       page,
       'Example Statement',
@@ -400,7 +400,7 @@ test.describe('imports in Settings and on Accounts', () => {
         entries: [shopping('2026-10-30')],
       }),
     );
-    const {accounts, saved, balance, source, dialog} = balancePanel(page);
+    const {accounts, balance, source} = balancePanel(page);
     await page.goto('/accounts');
     await expect(accounts.account('Example Wallet')).not.toContainText('€');
     await expect(accounts.account('Example Savings')).toContainText('-€42.10');
@@ -409,7 +409,14 @@ test.describe('imports in Settings and on Accounts', () => {
     await accounts.account('Example Statement').click();
     await expect(balance).toContainText('€310.00');
     await expect(source).toHaveText('From your statement of 30 OctEdit');
+  });
 
+  test('an entered balance says when it was entered, and Cancel in its Edit dialog leaves it as it was', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const savings = await importSavingsWithBalance(page);
+    const {saved, balance, source, dialog} = balancePanel(page);
     await page.goto(`/accounts/${savings.accountId}`);
     await expect(balance).toContainText('-€42.10');
     await expect(source).toContainText(/^Entered \d{1,2} [A-Z][a-z]{2}/);

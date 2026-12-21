@@ -422,7 +422,7 @@ for (const {width, theme} of [
     await expectNoHorizontalOverflow(page);
   });
 
-  test(`refreshes a bank on opening, holds its removal until the refresh ends, then removes it at ${width}px in ${theme}`, async ({
+  test(`refreshes a bank on the return from connecting it, holds its removal until the refresh ends, then removes it at ${width}px in ${theme}`, async ({
     page,
     bankData,
   }) => {
@@ -443,7 +443,7 @@ for (const {width, theme} of [
       await fulfillJson<BankSyncRun>(route, REFRESH_RESULT);
     });
     const {connectionId} = await bankData(bank({syncedAt: null}));
-    await page.goto('/accounts');
+    await page.goto('/accounts?result=connected');
     const accounts = accountsPage(page);
     const row = accounts.account('Example Checking');
     await row.click();
