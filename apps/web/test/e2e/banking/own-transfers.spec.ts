@@ -199,7 +199,7 @@ test.describe('own transfers', () => {
     await expect(coincidenceRow).not.toContainText('Own transfer');
   });
 
-  test('unmarking one side of a recognized transfer says the other side still is one, and marking it again matches both by IBAN', async ({
+  test('unmarking one side of a recognized transfer says the other side still is one', async ({
     page,
   }) => {
     const {inspector, setting, toggle} = await openOwnTransferSwitch(page, ids.ibanPairOutgoing);
@@ -218,8 +218,21 @@ test.describe('own transfers', () => {
     await expect(inspector.getByRole('region', {name: 'Internal movement'})).toContainText(
       'Account not connected',
     );
+  });
 
+  test('marking an unmarked side of a recognized transfer again matches both sides by IBAN', async ({
+    page,
+  }) => {
+    const {toggle} = await openOwnTransferSwitch(page, ids.ibanPairOutgoing);
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await expect(
+      page.getByText(
+        'Unmarked. The other side is still an own transfer. Unmark it too if neither is.',
+      ),
+    ).toBeVisible();
     await page.goto(`/transactions?transactionId=${ids.ibanPairOutgoing}`);
+    await expect(toggle).not.toBeChecked();
     await toggle.click();
     await expect(toggle).toBeChecked();
     await expect(await openBankDetails(page)).toContainText('Matched by IBAN');

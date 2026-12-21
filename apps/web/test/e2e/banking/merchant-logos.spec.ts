@@ -415,16 +415,16 @@ for (const {width, listSize} of [
         await expect(page).toHaveURL(listUrl);
       });
 
-      test("a transfer shows an ink icon, and its other side's details open and close through history and a reload", async ({
-        page,
-      }) => {
+      const openAllTransactions = async (page: Page) => {
         await openListFromCategory(page);
-        const details = transactionDetails(page);
         for (const chip of ['Groceries', 'Spending'])
           await page.getByRole('button', {name: `Remove filter: ${chip}`, exact: true}).click();
         await expect(page).not.toHaveURL(/categories|cashFlows/);
-        const allUrl = page.url();
-        const transfer = transactionRow(page, 'Example Savings');
+        return {allUrl: page.url(), transfer: transactionRow(page, 'Example Savings')};
+      };
+
+      test('a transfer shows an ink icon', async ({page}) => {
+        const {transfer} = await openAllTransactions(page);
         await expectIcon(transfer.tile);
         await expectCategoryTint(transfer.tile, theme, 'ink');
         await expect(transfer.tile.locator('svg')).toHaveCSS(
@@ -432,6 +432,13 @@ for (const {width, listSize} of [
           `rgb(${PALETTES[theme].ink.join(', ')})`,
         );
         await expectTransactionRowSize(transfer.root, transfer.tile, listSize);
+      });
+
+      test("a transfer's other side opens in its details, through Back and Forward too, and closing it returns to the list", async ({
+        page,
+      }) => {
+        const {allUrl, transfer} = await openAllTransactions(page);
+        const details = transactionDetails(page);
         await transfer.open.click();
         await details.otherSide.click();
         await expect(details.heading('Example Savings top-up')).toBeVisible();
@@ -443,6 +450,15 @@ for (const {width, listSize} of [
         await expect(details.root).toBeHidden();
         await expect(page).toHaveURL(allUrl);
         await expect(transfer.open).toBeFocused();
+      });
+
+      test("a transfer's other side reopened through Forward closes to the list, also after a reload", async ({
+        page,
+      }) => {
+        const {allUrl, transfer} = await openAllTransactions(page);
+        const details = transactionDetails(page);
+        await transfer.open.click();
+        await details.otherSide.click();
         const reopenTopUp = async () => {
           await page.goForward();
           await page.goForward();
@@ -453,6 +469,8 @@ for (const {width, listSize} of [
           await expect(details.root).toBeHidden();
           await expect(page).toHaveURL(allUrl);
         };
+        await expect(details.heading('Example Savings top-up')).toBeVisible();
+        await closeToList();
         await reopenTopUp();
         await closeToList();
         await reopenTopUp();
@@ -476,12 +494,9 @@ for (const {width, listSize} of [
         return {images, categoryUrl: page.url(), recent, recentRow};
       };
 
-      test("the Insights category's rows show the same tiles and open a payment that Back leaves", async ({
-        page,
-      }) => {
+      test("the Insights category's rows show the same tiles", async ({page}) => {
         const LOGO = await logoUrl(page, 'Example Market');
-        const {categoryUrl, recent, recentRow} = await openInsightsCategory(page);
-        const details = transactionDetails(page);
+        const {recentRow} = await openInsightsCategory(page);
         await expectGroceryTiles((title) => recentRow(title).tile, theme, LOGO);
         await expectTileBeforeTitle(
           recentRow('Example Market').tile,
@@ -492,12 +507,20 @@ for (const {width, listSize} of [
           recentRow('Example Market').tile,
         );
         await expectNoHorizontalOverflow(page);
+      });
 
+      test('a payment in the Insights category opens its details with its logo, and Back leaves them', async ({
+        page,
+      }) => {
+        const LOGO = await logoUrl(page, 'Example Market');
+        const {images, categoryUrl, recent, recentRow} = await openInsightsCategory(page);
+        const details = transactionDetails(page);
         await recentRow('Example Market').root.getByRole('link').click();
         await expect(details.heading('Example Market')).toBeVisible();
         await page.goBack();
         await expect(page).toHaveURL(categoryUrl);
         await expect(recent).toBeVisible();
+        expectMaskLogos(images, LOGO, await logoUrl(page, 'Example Cafe'));
       });
 
       test("a merchant's replaced logo loads in place in the Insights category's rows", async ({

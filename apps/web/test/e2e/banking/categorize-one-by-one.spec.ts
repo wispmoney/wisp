@@ -130,7 +130,7 @@ async function openWalkOnDesktop(
   return {ids, writes, list, walk: categorizeWalk(page)};
 }
 
-test('on a desktop, Categorize is a narrow dialog in both themes, suggestions first, and the arrow keys step through the payments', async ({
+test('on a desktop, Categorize is a narrow dialog in both themes, suggestions first', async ({
   page,
   bankData,
 }) => {
@@ -168,6 +168,17 @@ test('on a desktop, Categorize is a narrow dialog in both themes, suggestions fi
   await page.mouse.wheel(0, 200);
   await expect.poll(() => categoriesBox.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
   expect((await boxOf(walk.card)).y).toBe(cardBox.y);
+});
+
+test('on a desktop, the arrow keys step through the payments to categorize', async ({
+  page,
+  bankData,
+}) => {
+  const {list, walk} = await openWalkOnDesktop(page, bankData);
+  await page.goto('/transactions?uncategorized=true');
+  await expect(list.rows).toHaveCount(3);
+  await list.categorize.click();
+  await expect(walk.progress).toHaveText('1 of 3');
   await page.keyboard.press('ArrowRight');
   await expect(walk.progress).toHaveText('2 of 3');
   await page.keyboard.press('ArrowLeft');
@@ -175,7 +186,7 @@ test('on a desktop, Categorize is a narrow dialog in both themes, suggestions fi
   await expect(walk.close).not.toBeFocused();
 });
 
-test('on a desktop, a number key picks a category only outside the search, and Escape on the question about the other payments saves nothing', async ({
+test('on a desktop, a number key picks a category only outside the search', async ({
   page,
   bankData,
 }) => {
@@ -196,10 +207,27 @@ test('on a desktop, a number key picks a category only outside the search, and E
   const asking = walk.question('Move other Example Shop 2 payments to Eating out too?');
   await expect(asking).toBeVisible();
   await expect(walk.card).toBeVisible();
+});
+
+test('on a desktop, Escape on the question about the other payments saves nothing, and the number key asks again', async ({
+  page,
+  bankData,
+}) => {
+  const {writes, list, walk} = await openWalkOnDesktop(page, bankData);
+  await page.goto('/transactions?uncategorized=true');
+  await expect(list.rows).toHaveCount(3);
+  await list.categorize.click();
+  await expect(walk.progress).toHaveText('1 of 3');
+  await walk.card.click();
+  await page.keyboard.press('2');
+  const asking = walk.question('Move other Example Shop 2 payments to Eating out too?');
+  await expect(asking).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(asking).toHaveCount(0);
   await expect(walk.root).toBeVisible();
   expect(writes).toEqual([]);
+  await page.keyboard.press('2');
+  await expect(asking).toBeVisible();
 });
 
 test('on a desktop, Categorize moves only the ticked other payments, and closes to the rows left', async ({
@@ -338,7 +366,7 @@ test('on a phone, Categorize lists every category but Uncategorized, a search na
 const otherPaymentQuestion = (walk: ReturnType<typeof categorizeWalk>, category: string) =>
   walk.question(`Move the other Example Shop 2 payment to ${category} too?`);
 
-test('on a phone, Cancel or Escape on the question about the other payment leaves the category unpicked and saves nothing', async ({
+test('on a phone, Cancel on the question about the other payment leaves the category unpicked and saves nothing', async ({
   page,
   bankData,
 }) => {
@@ -349,18 +377,31 @@ test('on a phone, Cancel or Escape on the question about the other payment leave
   await expect(walk.progress).toHaveText('2 of 3');
 
   const groceries = walk.categories.getByRole('button', {name: 'Groceries'});
-  const question = (category: string) => otherPaymentQuestion(walk, category);
+  const question = otherPaymentQuestion(walk, 'Groceries');
   await groceries.click();
-  await expect(question('Groceries')).toBeVisible();
+  await expect(question).toBeVisible();
   await expect(walk.card).toBeVisible();
   await expect(walk.categories).toHaveCount(0);
-  await question('Groceries').getByRole('button', {name: 'Cancel'}).click();
-  await expect(question('Groceries')).toHaveCount(0);
+  await question.getByRole('button', {name: 'Cancel'}).click();
+  await expect(question).toHaveCount(0);
   await expect(groceries).not.toHaveAttribute('aria-current', 'true');
+  expect(writes).toEqual([]);
+});
+
+test('on a phone, Escape on the question about the other payment closes only the question and saves nothing', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: sameMerchantHistory()}]});
+  const writes = recordSavedCategoryWrites(page);
+  const walk = await openWalkOnPhone(page);
+  await walk.skip.click();
+  await expect(walk.progress).toHaveText('2 of 3');
+  const question = otherPaymentQuestion(walk, 'Eating out');
   await walk.categories.getByRole('button', {name: 'Eating out'}).click();
-  await expect(question('Eating out')).toBeVisible();
+  await expect(question).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(question('Eating out')).toHaveCount(0);
+  await expect(question).toHaveCount(0);
   await expect(walk.root).toBeVisible();
   expect(writes).toEqual([]);
 });

@@ -599,6 +599,7 @@ test.describe('notes and tags', () => {
     const openTagPicker = async (
       page: Page,
       bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+      note?: string,
     ) => {
       await addPayments(bankData);
       const longest = 'W'.repeat(TAG_NAME_MAX_LENGTH);
@@ -618,9 +619,7 @@ test.describe('notes and tags', () => {
 
       await rowButton(page, 'Example Railways').click();
       const details = transactionDetails(page);
-      await details.note.fill(
-        'Return ticket for the Example Conference, second class, booked with a long reference',
-      );
+      if (note) await details.note.fill(note);
       const addTag = details.addTag;
       await addTag.click();
       const picker = page.getByRole('dialog', {name: 'Tags'});
@@ -658,7 +657,11 @@ test.describe('notes and tags', () => {
       page,
       bankData,
     }) => {
-      const {statuses, longest, details, addTag, picker} = await openTagPicker(page, bankData);
+      const {statuses, longest, details, addTag, picker} = await openTagPicker(
+        page,
+        bankData,
+        'Return ticket for the Example Conference, second class, booked with a long reference',
+      );
       expect(statuses).toEqual([201, 201]);
       const sheet = details.root;
       const saves = recordTagSaves(page);
