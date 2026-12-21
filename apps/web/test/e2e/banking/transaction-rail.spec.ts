@@ -123,7 +123,20 @@ test('opens a row in the rail beside the narrowed list, keeps it open over a rel
   await expect.poll(async () => (await boxOf(list.day('Today'))).width).toBe(fullList.width);
 });
 
-test('the uncategorized count by the title lists the uncategorized rows, also from an older needsAttention link, and the Uncategorized chip turns them off and on', async ({
+test('an older needsAttention link lists the uncategorized rows at their current address, and the Uncategorized chip removes the filter', async ({
+  page,
+  bankData,
+}) => {
+  const {list} = await uncategorizedHistory(page, bankData);
+  await openList(page, '/transactions?needsAttention=true');
+  await expect(page).toHaveURL(/[?&]uncategorized=true/);
+  await expect(page).not.toHaveURL(/needsAttention/);
+  await expect(list.rows).toHaveCount(3);
+  await filterChip(page, 'Uncategorized').click();
+  await expect(page).not.toHaveURL(/uncategorized/);
+});
+
+test('the uncategorized count by the title lists the uncategorized rows', async ({
   page,
   bankData,
 }) => {
@@ -132,12 +145,6 @@ test('the uncategorized count by the title lists the uncategorized rows, also fr
   await expect(transactionsUncategorized(page, 3)).toBeVisible();
   await expect(uncategorizedChip(page)).toHaveText('3 uncategorized');
   await expect(list.header.getByRole('button')).toContainText(['3 uncategorized']);
-  await page.goto('/transactions?needsAttention=true');
-  await expect(page).toHaveURL(/[?&]uncategorized=true/);
-  await expect(page).not.toHaveURL(/needsAttention/);
-  await expect(list.rows).toHaveCount(3);
-  await filterChip(page, 'Uncategorized').click();
-  await expect(page).not.toHaveURL(/uncategorized/);
   await showUncategorized(page);
   await expect(page).toHaveURL(/uncategorized=true/);
   await expect(filterChip(page, 'Uncategorized')).toBeVisible();

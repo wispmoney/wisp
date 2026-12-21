@@ -215,11 +215,14 @@ test('a row from a later page opens its details', async ({page, bankData}) => {
   }
 });
 
-test('Largest in first sorts the rows without day headings, fifty at a time', async ({
+test('Largest in first sorts a fully loaded list without day headings, from its first fifty rows', async ({
   page,
   bankData,
 }) => {
   const {list} = await groupedHistory(page, bankData);
+  await list.loadMore.click();
+  await list.loadMore.click();
+  await expect(list.rows).toHaveCount(120);
   await filterPanel(page).open('Newest first', 'Sort by');
   await page.getByRole('radio', {name: 'Largest in first'}).click();
   await filterPanel(page).close();
