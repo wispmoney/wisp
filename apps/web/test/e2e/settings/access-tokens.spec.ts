@@ -56,6 +56,26 @@ async function createToken(page: Page, name: string, password: string) {
   return (await response.json()) as CreatedPersonalAccessToken;
 }
 
+async function createInDialog(page: Page, password: string) {
+  await page.goto('/settings/integrations');
+  const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
+  await tokensSection(page).getByRole('button', {name: 'New token', exact: true}).click();
+  await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
+  await dialog.getByLabel('Current password', {exact: true}).fill(password);
+  await dialog.getByRole('combobox', {name: 'Expiration'}).click();
+  await page
+    .getByRole('listbox')
+    .or(page.getByRole('dialog', {name: 'Expiration'}))
+    .getByText('1 year', {exact: true})
+    .click();
+  const createdResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' && response.url().endsWith('/personal-access-tokens'),
+  );
+  await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
+  return {dialog, created: (await (await createdResponse).json()) as CreatedPersonalAccessToken};
+}
+
 async function minimumButtonHeight(root: Locator) {
   const heights = await root
     .getByRole('button')
@@ -122,13 +142,11 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     selected: 'aria-checked',
   },
 ] as const) {
-  test(`on ${device}, creates a token, shows and copies its secret in the dialog, then lists it, and New token starts afresh`, async ({
+  test(`on ${device}, creates a token with a picked expiration, and its dialog shows the secret once`, async ({
     page,
     freshAccount,
   }) => {
     await page.setViewportSize({width, height: 900});
-    const copies = await recordCopies(page);
-    const requests = tokenRequests(page);
     await page.goto('/settings/integrations');
     const section = tokensSection(page);
     const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
@@ -173,6 +191,17 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await expect(field).toHaveValue(created.token);
     expect(await minimumButtonHeight(dialog)).toBeGreaterThanOrEqual(minTouchHeight);
     await expect(dialog).toContainText("You won't see it again.");
+  });
+
+  test(`on ${device}, a created token's secret is a monospace field with Copy inside it, selected on focus, copied without a focus ring, and stored nowhere`, async ({
+    page,
+    freshAccount,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const copies = await recordCopies(page);
+    const {dialog, created} = await createInDialog(page, freshAccount.password);
+    const field = dialog.getByLabel('Access token', {exact: true});
+    await expect(field).toHaveValue(created.token);
     const copyButton = dialog.getByRole('button', {name: 'Copy token', exact: true});
     expect(await field.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/mono/i);
     const [fieldBox, copyBox] = await Promise.all([field.boundingBox(), copyButton.boundingBox()]);
@@ -205,6 +234,19 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     }));
     expect(JSON.stringify(storage)).not.toContain(created.token);
     await expectNoHorizontalOverflow(page);
+  });
+
+  test(`on ${device}, Done lists a created token below New token with when it expires, and New token starts afresh`, async ({
+    page,
+    freshAccount,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const requests = tokenRequests(page);
+    const {dialog, created} = await createInDialog(page, freshAccount.password);
+    const createInSection = tokensSection(page).getByRole('button', {
+      name: 'New token',
+      exact: true,
+    });
     await dialog.getByRole('button', {name: 'Done', exact: true}).click();
     await expect(dialog).toBeHidden();
     const row = tokenRows(page);
