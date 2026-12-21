@@ -524,6 +524,10 @@ describe('AccountHistoryWriterService', () => {
 
 		it('gives a fetched row in the reporting currency its own amount, leaves another currency to the conversion, and clears a converted amount whose inputs changed', async () => {
 			const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+			const otherAccount = await fixtures.createBankAccount(connection, {currency: 'EUR'});
+			const [otherRow] = await fixtures.createTransactions(otherAccount, [
+				{bookingDate: day(3), amount: '-5.00'},
+			]);
 			const onDay = (fields: Partial<EnableBankingTransaction>) =>
 				booked({bookingDate: day(3), valueDate: day(3), ...fields});
 			await recordFetch(owner, connection, bankAccount.id, {
@@ -554,6 +558,7 @@ describe('AccountHistoryWriterService', () => {
 				'USD-1': unconverted,
 				'USD-2': unconverted,
 			});
+			expect(await fixtures.transactions.findOneByOrFail({id: otherRow.id})).toMatchObject(unconverted);
 
 			for (const [entryReference, amount] of [
 				['USD-1', '-18.00'],
