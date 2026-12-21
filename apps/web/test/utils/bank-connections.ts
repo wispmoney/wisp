@@ -28,6 +28,7 @@ import {
   fulfillJson,
   mockEmptyHome,
 } from './api-mocks';
+import {themeColour} from './panel-chart';
 
 export const BANK_CONNECTION_LINE =
   "Bank connection by Enable Banking Oy, an account information service provider registered with the Finnish Financial Supervisory Authority. Wisp can only read your accounts. It can't move money.";
@@ -38,6 +39,31 @@ export async function expectBankConnectionLine(scope: Locator) {
     'href',
     /^https:\/\/euclid\.eba\.europa\.eu\/register\/pir\//,
   );
+}
+
+export async function expectLogoPlate(plates: Locator) {
+  const page = plates.page();
+  const plate = {
+    background: await themeColour(page, 'bank-logo-plate'),
+    borderWidth: '1px',
+    border: await themeColour(page, 'bank-logo-plate-border'),
+  };
+  const shown = await plates.count();
+  expect(shown).toBeGreaterThan(0);
+  await expect
+    .poll(() =>
+      plates.evaluateAll((elements) =>
+        elements.map((element) => {
+          const style = getComputedStyle(element);
+          return {
+            background: style.backgroundColor,
+            borderWidth: style.borderTopWidth,
+            border: style.borderTopColor,
+          };
+        }),
+      ),
+    )
+    .toEqual(Array.from({length: shown}, () => plate));
 }
 
 export const panelRow = (panel: Locator, label: string) =>

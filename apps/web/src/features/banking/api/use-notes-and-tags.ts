@@ -62,8 +62,10 @@ const tagTotals = ({queryKey}: {queryKey: readonly unknown[]}) => queryKey[1] ==
 const searches = (filters: BankTransactionFilterParams) => !!filters.search?.trim();
 const filtersByTag = (filters: BankTransactionFilterParams) => !!filters.tagIds?.length;
 
-function showSavedTransaction(queryClient: QueryClient, updated: BankTransaction) {
-  queryClient.setQueryData(bankQueryKeys.transaction(updated.id), updated);
+async function showSavedTransaction(queryClient: QueryClient, updated: BankTransaction) {
+  const queryKey = bankQueryKeys.transaction(updated.id);
+  await queryClient.cancelQueries({queryKey});
+  queryClient.setQueryData(queryKey, updated);
   replaceListedTransaction(queryClient, updated);
 }
 
@@ -94,7 +96,7 @@ export const useUpdateNote = () => {
         note,
       } satisfies BankTransactionNoteUpdate),
     onSuccess: async (updated) => {
-      showSavedTransaction(queryClient, updated);
+      await showSavedTransaction(queryClient, updated);
       await refreshFiltered(queryClient, searches);
     },
   });
@@ -113,7 +115,7 @@ export const useUpdateTransactionTags = () => {
         tagIds,
       } satisfies BankTransactionTagsUpdate),
     onSuccess: async (updated) => {
-      showSavedTransaction(queryClient, updated);
+      await showSavedTransaction(queryClient, updated);
       await Promise.all([
         queryClient.invalidateQueries({queryKey: tagQueryKeys.all}),
         queryClient.invalidateQueries({queryKey: dashboardQueryKeys.root, predicate: tagTotals}),

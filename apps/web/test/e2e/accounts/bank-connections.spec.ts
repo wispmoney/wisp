@@ -31,6 +31,7 @@ import {
   mockBankRefresh,
   stackSetting,
 } from '../../utils/api-mocks';
+import {expectLogoPlate} from '../../utils/bank-connections';
 import {connectThroughPicker} from '../../utils/bank-picker';
 import {watchConnections} from '../../utils/bank-refresh';
 import {boxOf, expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
@@ -409,12 +410,7 @@ for (const {width, theme} of [
     const row = accounts.account('Example Checking');
     await expect(row).toContainText('Current account · ••1234');
     const plate = accounts.bank(BANK).getByTestId('account-bank-logo');
-    await expect(plate).toHaveCSS(
-      'background-color',
-      theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(239, 239, 241)',
-    );
-    await expect(plate).toHaveCSS('border-top-width', '1px');
-    await expect(plate).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
+    await expectLogoPlate(plate);
     const image = plate.locator('img:visible');
     await expect(image).toHaveAttribute('src', /example-neutral\.svg$/);
     await expect(image).toHaveJSProperty('naturalWidth', 160);
