@@ -201,6 +201,7 @@ test('with 3 months picked, an account’s panel lists all its transactions on T
   const accountId = await dailySpending(page, bankData);
   await page.goto(`/accounts?range=3m&accountId=${accountId}`);
   const transactions = accountsPage(page).panel.getByRole('region', {name: 'Transactions'});
+  await expect(transactions.getByRole('listitem').first()).toBeVisible();
   await transactions.getByRole('link', {name: 'All'}).click();
   await expect(page).toHaveURL(/\/transactions\?/);
   expect(new URL(page.url()).searchParams.get('bankAccountIds')).toBe(JSON.stringify([accountId]));

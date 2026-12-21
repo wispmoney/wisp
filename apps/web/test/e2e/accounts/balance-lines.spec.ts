@@ -113,8 +113,9 @@ test('a picked range goes in the address and draws the line by day for 3 months 
   page,
   bankData,
 }) => {
-  const {note, rows, range, latest, now} = await totalBalanceLine(page, bankData);
+  const {note, rows, range, replies, latest, now} = await totalBalanceLine(page, bankData);
   await expect(rows).toHaveCount(13);
+  await expect.poll(() => replies.length).toBeGreaterThan(0);
 
   await range.getByRole('radio', {name: '3 months'}).click();
   await expect(page).toHaveURL(/\/accounts\?range=3m$/);
