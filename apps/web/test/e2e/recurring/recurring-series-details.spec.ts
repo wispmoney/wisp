@@ -1,7 +1,8 @@
 import type {Page} from '@playwright/test';
+import type {RecurringContinuationUpdate, ScopedRecurringSeriesLists} from '@wisp/contracts';
 
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
-import {expect, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {fulfillError, holdRequests} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {
@@ -338,80 +339,119 @@ for (const viewport of [
   });
 }
 
+const joinedHistory = () =>
+  fetchedThrough(AS_OF, [
+    ...payments(
+      'Example Motion Ltd',
+      'HEALTH',
+      onDay(['2026-01', '2026-02', '2026-03'], 11).map((date) => [date, '-24.00']),
+    ),
+    ...payments(
+      'Example Motion Exampletown',
+      'HEALTH',
+      onDay(['2026-07', '2026-08', '2026-09', '2026-10'], 12).map((date) => [date, '-25.00']),
+    ),
+    ...payments(
+      'Example Streaming',
+      'ENTERTAINMENT',
+      onDay(['2026-07', '2026-08', '2026-09', '2026-10'], 3).map((date) => [date, '-14.99']),
+    ),
+  ]);
+
 for (const viewport of [
   {width: 1280, height: 800},
   {width: 390, height: 844},
 ]) {
-  test(`shows a joined history and unlinks it with undo at ${viewport.width}px`, async ({
-    page,
-    bankData,
-  }) => {
-    await bankData(
-      fetchedThrough(AS_OF, [
-        ...payments(
-          'Example Motion Ltd',
-          'HEALTH',
-          onDay(['2026-01', '2026-02', '2026-03'], 11).map((date) => [date, '-24.00']),
-        ),
-        ...payments(
-          'Example Motion Exampletown',
-          'HEALTH',
-          onDay(['2026-07', '2026-08', '2026-09', '2026-10'], 12).map((date) => [date, '-25.00']),
-        ),
-        ...payments(
-          'Example Streaming',
-          'ENTERTAINMENT',
-          onDay(['2026-07', '2026-08', '2026-09', '2026-10'], 3).map((date) => [date, '-14.99']),
-        ),
-      ]),
-    );
-    await page.setViewportSize(viewport);
-    await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
-    await page.goto('/recurring');
-    await showView(page, 'All');
+  test.describe(`a joined history at ${viewport.width}px`, () => {
+    test.use({viewport});
 
-    await expect(row(page, 'Example Motion')).toHaveCount(1);
-    await openSeries(page, 'Example Motion Exampletown');
-    const joined = new URL(page.url()).searchParams.get('series')!;
-    const include = detail(page).getByRole('switch', {
-      name: 'Count Example Motion Ltd as the same payment',
+    const include = (page: Page) =>
+      detail(page).getByRole('switch', {name: 'Count Example Motion Ltd as the same payment'});
+    const count = (page: Page) => properties(page).filter({hasText: /^Payments/});
+
+    const openMotion = async (page: Page) => {
+      await page.goto('/recurring');
+      await showView(page, 'All');
+      await expect(row(page, 'Example Motion')).toHaveCount(1);
+      await openSeries(page, 'Example Motion Exampletown');
+    };
+
+    test.beforeEach(async ({page, bankData}) => {
+      await bankData(joinedHistory());
+      await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
     });
-    const count = properties(page).filter({hasText: /^Payments/});
-    await expect(include).toBeChecked();
-    await expect(count).toHaveText('Payments7 since Jan 2026');
-    await expectNoHorizontalOverflow(page);
 
-    await include.click();
-    await expect(page.getByText('Unlinked from Example Motion Ltd.')).toBeVisible();
-    await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
-    await expect(page).not.toHaveURL(new RegExp(`[?&]series=${joined}`));
-    await expect(include).not.toBeChecked();
-    await expect(count).toHaveText('Payments4 since Jul 2026');
-    await expect(include).toBeFocused();
-    await expect(row(page, 'Example Motion Exampletown')).toBeVisible();
-    await page.getByRole('button', {name: 'Undo'}).click();
-    await expect(page).toHaveURL(new RegExp(`[?&]series=${joined}`));
-    await expect(include).toBeChecked();
-    await expect(count).toHaveText('Payments7 since Jan 2026');
-    await expect(row(page, 'Example Motion Exampletown')).toBeVisible();
+    test('shows the payments of both merchants as one series, unlinks them, and Undo joins them again', async ({
+      page,
+    }) => {
+      await openMotion(page);
+      const joined = new URL(page.url()).searchParams.get('series')!;
+      await expect(include(page)).toBeChecked();
+      await expect(count(page)).toHaveText('Payments7 since Jan 2026');
+      await expectNoHorizontalOverflow(page);
 
-    await expect(detail(page)).not.toHaveAttribute('aria-busy');
-    await include.click();
-    await expect(include).not.toBeChecked();
-    await expect(page).not.toHaveURL(new RegExp(`[?&]series=${joined}`));
-    await expect(detail(page)).not.toHaveAttribute('aria-busy');
-    await include.click();
-    await expect(page.getByText('Linked with Example Motion Ltd again.').last()).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`[?&]series=${joined}`));
-    await expect(include).toBeChecked();
-    await expect(include).toBeFocused();
+      await include(page).click();
+      await expect(
+        toasts(page).filter({hasText: 'Unlinked from Example Motion Ltd.'}),
+      ).toBeVisible();
+      await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
+      await expect(page).not.toHaveURL(new RegExp(`[?&]series=${joined}`));
+      await expect(include(page)).not.toBeChecked();
+      await expect(count(page)).toHaveText('Payments4 since Jul 2026');
+      await expect(include(page)).toBeFocused();
+      await expect(detail(page)).not.toHaveAttribute('aria-busy');
+      await expect(row(page, 'Example Motion Exampletown')).toBeVisible();
+      await page.getByRole('button', {name: 'Undo'}).click();
+      await expect(page).toHaveURL(new RegExp(`[?&]series=${joined}`));
+      await expect(include(page)).toBeChecked();
+      await expect(count(page)).toHaveText('Payments7 since Jan 2026');
+      await expect(row(page, 'Example Motion Exampletown')).toBeVisible();
+      await expect(detail(page)).not.toHaveAttribute('aria-busy');
+    });
 
-    await page.reload();
-    await expect(include).toBeChecked();
-    await expect(count).toHaveText('Payments7 since Jan 2026');
-    await hideSwitch(page).click();
-    await expect(hideSwitch(page)).toBeChecked();
+    test('links an unlinked merchant again from its switch, and keeps the joined series after a reload', async ({
+      page,
+    }) => {
+      const joined = await unlinkContinuation(page);
+      await openMotion(page);
+      await expect(page).not.toHaveURL(new RegExp(`[?&]series=${joined}`));
+      await expect(include(page)).not.toBeChecked();
+      await include(page).click();
+      await expect(
+        toasts(page).filter({hasText: 'Linked with Example Motion Ltd again.'}),
+      ).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`[?&]series=${joined}`));
+      await expect(include(page)).toBeChecked();
+      await expect(include(page)).toBeFocused();
+      await expect(detail(page)).not.toHaveAttribute('aria-busy');
+
+      await page.reload();
+      await expect(include(page)).toBeChecked();
+      await expect(count(page)).toHaveText('Payments7 since Jan 2026');
+    });
+
+    test('hides a joined series', async ({page}) => {
+      await openMotion(page);
+      await expect(include(page)).toBeChecked();
+      await hideSwitch(page).click();
+      await expect(hideSwitch(page)).toBeChecked();
+    });
   });
+}
+
+async function unlinkContinuation(page: Page) {
+  const lists = await page.request.get(`${API_URL}/recurring-series?asOf=${AS_OF}`, {
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(lists.status()).toBe(200);
+  const {expenses} = (await lists.json()) as ScopedRecurringSeriesLists;
+  const {key} = expenses.series.find(({continuation}) => continuation?.linked)!;
+  const unlinked = await page.request.patch(`${API_URL}/recurring-series/${key}/continuation`, {
+    data: {linked: false} satisfies RecurringContinuationUpdate,
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(unlinked.ok()).toBe(true);
+  return key;
 }
 
 const gym = () =>

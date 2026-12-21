@@ -2,6 +2,8 @@ import type {Locator, Page} from '@playwright/test';
 import type {
   BankAccountJoinRequest,
   TestBankAccountInput,
+  TestBankDataRequest,
+  TestBankDataResponse,
   TestBankTransactionInput,
   UpdateBankAccountRequest,
 } from '@wisp/contracts';
@@ -71,58 +73,76 @@ test.beforeEach(async ({page}) => {
   await mockBankRefresh(page);
 });
 
+async function bankWithImportedAccounts(
+  page: Page,
+  bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+) {
+  const synced = await bankData({
+    bankName: BANK,
+    accounts: [
+      {name: 'K. Example', cashAccountType: 'CACC', maskedIdentifier: 'NL** **** **** 1234'},
+      {name: 'K. Example', cashAccountType: 'SVGS', maskedIdentifier: 'NL** **** **** 5678'},
+      {
+        name: 'K. Example',
+        cashAccountType: 'CARD',
+        iban: EXAMPLE_IBAN,
+        maskedIdentifier: 'NL** **** **** 9012',
+      },
+    ],
+  });
+  const [syncedChecking, syncedSavings, syncedCard] = synced.bankAccounts.map(({id}) => id);
+  const [importedCurrent, importedWallet, importedPot] = await importedAtBank(page, bankData, [
+    {
+      name: 'Example Current',
+      iban: EXAMPLE_IBAN,
+      transactionsFetchedThrough: '2025-10-31',
+      transactions: rows(21, '2025-01-03', '2025-10-31'),
+    },
+    {
+      name: 'Example Wallet',
+      cashAccountType: 'SVGS',
+      transactions: rows(1, '2025-06-01', '2025-06-01'),
+    },
+    {name: 'Example Pot', transactions: rows(8, '2025-01-02', '2025-10-31')},
+  ]);
+  return {syncedChecking, syncedSavings, syncedCard, importedCurrent, importedWallet, importedPot};
+}
+
+function recordJoinAnswers(page: Page) {
+  const answers: unknown[] = [];
+  page.on('request', (request) => {
+    if (request.url() === `${API_URL}/bank-connections/join`) answers.push(request.postDataJSON());
+  });
+  return answers;
+}
+
+const joinDialog = (page: Page) => {
+  const dialog = page.getByRole('dialog', {name: QUESTION});
+  const into = dialog.getByRole('group', {name: 'Join Example Pot into'});
+  return {
+    dialog,
+    entries: dialog.getByRole('list').locator(':scope > li'),
+    into,
+    option: (text: string) => into.locator('label').filter({hasText: text}),
+  };
+};
+
 for (const width of [1440, 390]) {
-  test(`asks once after a bank's approval which imported account joins which of its accounts, then keeps a Review line until answered, at ${width}px`, async ({
+  test(`after a bank's approval, asks which imported account joins which of its accounts, and Not now joins none and leaves a Review line, at ${width}px`, async ({
     page,
     bankData,
   }) => {
     await page.setViewportSize({width, height: 900});
-    const synced = await bankData({
-      bankName: BANK,
-      accounts: [
-        {name: 'K. Example', cashAccountType: 'CACC', maskedIdentifier: 'NL** **** **** 1234'},
-        {name: 'K. Example', cashAccountType: 'SVGS', maskedIdentifier: 'NL** **** **** 5678'},
-        {
-          name: 'K. Example',
-          cashAccountType: 'CARD',
-          iban: EXAMPLE_IBAN,
-          maskedIdentifier: 'NL** **** **** 9012',
-        },
-      ],
-    });
-    const [checking, savings, cardAccount] = synced.bankAccounts.map(({id}) => id);
-    const [card, wallet, pot] = await importedAtBank(page, bankData, [
-      {
-        name: 'Example Current',
-        iban: EXAMPLE_IBAN,
-        transactionsFetchedThrough: '2025-10-31',
-        transactions: rows(21, '2025-01-03', '2025-10-31'),
-      },
-      {
-        name: 'Example Wallet',
-        cashAccountType: 'SVGS',
-        transactions: rows(1, '2025-06-01', '2025-06-01'),
-      },
-      {name: 'Example Pot', transactions: rows(8, '2025-01-02', '2025-10-31')},
-    ]);
-    const answers: unknown[] = [];
-    page.on('request', (request) => {
-      if (request.url() === `${API_URL}/bank-connections/join`)
-        answers.push(request.postDataJSON());
-    });
-    await errorReply(page, `${API_URL}/bank-connections/join`, {
-      times: 1,
-      body: {statusCode: 500, message: 'Internal server error'},
-    });
+    await bankWithImportedAccounts(page, bankData);
+    const answers = recordJoinAnswers(page);
 
     await page.goto('/accounts?result=connected');
-    let dialog = page.getByRole('dialog', {name: QUESTION});
+    const {dialog, entries, into} = joinDialog(page);
     await expect(dialog).toContainText(
       `Joining turns the two into one account. Your imported transactions stay, and new ones come from ${BANK}. ` +
         `For days that are in both, Wisp keeps ${BANK}'s transactions, with your categories, notes and tags.`,
     );
     expect(await countAfterToasts(page, page.getByText('Bank connection added'))).toBe(0);
-    const entries = dialog.getByRole('list').locator(':scope > li');
     await expect(entries).toHaveCount(3);
     await expectListCentred(dialog);
     await expect(entries.nth(0)).toContainText(
@@ -137,9 +157,7 @@ for (const width of [1440, 390]) {
     await expect(entries.nth(1)).toContainText('••5678Synced');
     await expect(entries.nth(1)).toContainText('Same bank and currency');
     await expect(entries.nth(1).getByRole('checkbox')).not.toBeChecked();
-    const into = dialog.getByRole('group', {name: 'Join Example Pot into'});
     await expect(into.getByRole('radio')).toHaveCount(3);
-    const option = (text: string) => into.locator('label').filter({hasText: text});
     await expect(into.getByRole('radio', {name: 'Keep apart'})).toBeChecked();
     await expect(dialog).toContainText(
       "Joining can't be undone. Accounts you leave unticked stay apart, and Wisp won't ask about them again.",
@@ -147,25 +165,61 @@ for (const width of [1440, 390]) {
     await expectNoHorizontalOverflow(page);
     await dialog.getByRole('button', {name: 'Not now'}).click();
     await expect(dialog).toBeHidden();
+    await expect(
+      accountsPage(page).bank(BANK).getByText('You may already import 3 of these accounts'),
+    ).toBeVisible();
     expect(answers).toEqual([]);
+  });
 
+  test(`after another bank's approval, keeps a Review line for the accounts not answered instead of asking, at ${width}px`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await bankWithImportedAccounts(page, bankData);
     await bankData({bankName: 'Example Second Bank', accounts: [{name: 'Example Second'}]});
+
     await page.goto('/accounts?result=connected');
     await expect(page.getByText('Bank connection added')).toBeVisible();
     const accounts = accountsPage(page);
     await expect(accounts.bank('Example Second Bank')).toBeVisible();
-    await expect(dialog).toHaveCount(0);
-
-    const review = accounts.bank(BANK).getByText('You may already import 3 of these accounts');
-    await expect(review).toBeVisible();
+    await expect(joinDialog(page).dialog).toHaveCount(0);
+    await expect(
+      accounts.bank(BANK).getByText('You may already import 3 of these accounts'),
+    ).toBeVisible();
     await expect(
       accounts
         .account('Example Current')
         .getByText(/^Imported · up to/)
         .filter({visible: true}),
     ).toHaveAttribute('data-tone', 'quiet');
+  });
+
+  test(`Review joins the ticked accounts after a failed try, keeps the rest apart and drops the Review line, at ${width}px`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const {
+      syncedChecking,
+      syncedSavings,
+      syncedCard,
+      importedCurrent,
+      importedWallet,
+      importedPot,
+    } = await bankWithImportedAccounts(page, bankData);
+    const answers = recordJoinAnswers(page);
+    await errorReply(page, `${API_URL}/bank-connections/join`, {
+      times: 1,
+      body: {statusCode: 500, message: 'Internal server error'},
+    });
+
+    await page.goto('/accounts');
+    const accounts = accountsPage(page);
+    const review = accounts.bank(BANK).getByText('You may already import 3 of these accounts');
+    await expect(review).toBeVisible();
     await accounts.bank(BANK).getByRole('button', {name: 'Review'}).click();
-    dialog = page.getByRole('dialog', {name: QUESTION});
+    const {dialog, entries, into, option} = joinDialog(page);
     const confirm = dialog.getByRole('button', {name: /^Join|^Keep all apart/});
     await expect(confirm).toHaveText('Join 1 account');
     await entries.nth(1).getByRole('checkbox').click();
@@ -191,8 +245,8 @@ for (const width of [1440, 390]) {
       syncedAccountId,
     });
     const answer: BankAccountJoinRequest = {
-      join: [pair(card, cardAccount), pair(pot, checking)],
-      keepApart: [pair(wallet, savings), pair(pot, savings)],
+      join: [pair(importedCurrent, syncedCard), pair(importedPot, syncedChecking)],
+      keepApart: [pair(importedWallet, syncedSavings), pair(importedPot, syncedSavings)],
     };
     expect(answers).toEqual([answer, answer]);
     await expect(review).toHaveCount(0);
