@@ -5,7 +5,7 @@ import TestAgent from 'supertest/lib/agent';
 
 import {Account} from '@modules/account/account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {McpReaderService} from '@modules/banking/services/mcp-reader.service';
+import {McpReaderService} from '@modules/banking/mcp/mcp-reader.service';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';

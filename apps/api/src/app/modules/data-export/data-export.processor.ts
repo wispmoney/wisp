@@ -2,8 +2,7 @@ import {OnWorkerEvent, Processor, WorkerHost} from '@nestjs/bullmq';
 import {Logger} from '@nestjs/common';
 import {Job} from 'bullmq';
 
-import {BUILD_DATA_EXPORT_JOB, DATA_EXPORT_QUEUE, REMOVE_EXPIRED_DATA_EXPORTS_JOB} from '@core/queue/queue.constants';
-
+import {BUILD_DATA_EXPORT_JOB, DATA_EXPORT_QUEUE, REMOVE_EXPIRED_DATA_EXPORTS_JOB} from './data-export-queue.constants';
 import {DataExportJobData, DataExportService} from './data-export.service';
 
 @Processor(DATA_EXPORT_QUEUE)

@@ -5,14 +5,14 @@ import type {
 } from '@wisp/contracts';
 import {correctBankImportLayoutProposalRequestSchema} from '@wisp/contracts';
 
-import {invalidRequest} from '@core/errors/wisp-error';
+import {invalidRequest} from '@core/errors/wisp.error';
 import {invalidSchemaRequest} from '@core/validation/zod-validation.pipe';
 
-import {BankImportLayoutRefusalException} from './bank-import-layout-refusal.exception';
+import {BankImportLayoutRefusalError} from './bank-import-layout-refusal.error';
 import {CSV_DATE_FORMATS, CsvAmount, CsvByDirection, CsvLayout, csvLayoutColumnCount} from './parsers/csv-layout';
 
 const refuse = (code: BankImportLayoutErrorCode, details: {column?: number} = {}) =>
-	new BankImportLayoutRefusalException(400, code, details);
+	new BankImportLayoutRefusalError(400, code, details);
 const AMOUNT_COLUMNS_MISSING: Record<CsvAmount['kind'], BankImportLayoutErrorCode> = {
 	signed: 'amount_column_missing',
 	positiveOut: 'amount_column_missing',

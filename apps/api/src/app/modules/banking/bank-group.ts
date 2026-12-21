@@ -1,4 +1,4 @@
-import {BANK_CONNECTION_PROVIDERS} from './services/banking-sync.constants';
+import {BANK_CONNECTION_PROVIDERS} from './banking-sync.constants';
 
 export type BankGroup = string | null;
 

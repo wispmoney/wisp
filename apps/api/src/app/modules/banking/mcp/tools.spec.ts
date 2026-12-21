@@ -4,8 +4,8 @@ import type {CallToolResult} from '@modelcontextprotocol/sdk/types.js';
 import {Logger} from '@nestjs/common';
 import {BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS} from '@wisp/contracts';
 
-import {ToolReadError} from './errors';
 import {filtersSchema} from './inputs';
+import {ToolReadError} from './tool-read.error';
 import {ToolReader, createToolServer} from './tools';
 
 const ID = '00000000-0000-4000-8000-000000000001';

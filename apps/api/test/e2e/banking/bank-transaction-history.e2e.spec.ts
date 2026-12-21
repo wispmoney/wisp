@@ -14,11 +14,10 @@ import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 import {BankingFixtures, CURRENCY_EXCHANGE_EVENT, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {md5} from '../../utils/md5';
 
 const BREAKDOWN = '/bank-transactions/breakdown';
 const CASH_FLOW = '/bank-transactions/cash-flow';
-
-const md5 = (value: string) => createHash('md5').update(value).digest('hex');
 
 const named = (date: string, amount: string, name: string, overrides: DeepPartial<BankTransaction> = {}) =>
 	bookedRow(date, amount, {

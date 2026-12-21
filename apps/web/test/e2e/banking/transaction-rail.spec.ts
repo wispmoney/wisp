@@ -532,32 +532,38 @@ test('a closed waiting note stays closed over reloads while the rows it counted 
   );
 });
 
-test('on a phone, a waiting row categorized from the selection dock leaves the list', async ({
-  page,
-  bankData,
-}) => {
-  const {ids, writes, list, row, categorize, addWaiting} = await waitingHistory(page, bankData);
-  for (const id of [ids[2], ids[3]]) expect((await categorize(id)).status()).toBe(200);
-  const last = await addWaiting('Example Waiting Last', '2027-03-01');
-  await openList(page, '/transactions?waiting=true');
-  await page.setViewportSize({width: 390, height: 844});
-  await expect(row('Example Waiting Last').line).toHaveText('Waiting');
-  await expectNoHorizontalOverflow(page);
-  await row('Example Waiting Last').select.click();
-  const dock = selectionDock(page);
-  await dock.category.click();
-  await page
-    .getByRole('dialog', {name: /^Category for/})
-    .getByRole('button', {name: 'Groceries'})
-    .click();
-  await page
-    .getByRole('region', {name: /^Change 1 to Groceries/})
-    .getByRole('button', {name: 'Change 1'})
-    .click();
-  await expect(list.rows).toHaveCount(0);
-  expect(writes.filter(({id}) => id === 'bulk-category').map(({body}) => body)).toEqual([
-    {transactionIds: [last], category: 'GROCERIES', scope: 'SELECTED'},
-  ]);
+test.describe('on a touch phone', () => {
+  test.use({hasTouch: true});
+
+  test('a waiting row categorized from the selection dock leaves the list', async ({
+    page,
+    bankData,
+  }) => {
+    const {ids, writes, list, row, categorize, addWaiting} = await waitingHistory(page, bankData);
+    for (const id of [ids[2], ids[3]]) expect((await categorize(id)).status()).toBe(200);
+    const last = await addWaiting('Example Waiting Last', '2027-03-01');
+    await openList(page, '/transactions?waiting=true');
+    await page.setViewportSize({width: 390, height: 844});
+    await expect(row('Example Waiting Last').line).toHaveText('Waiting');
+    await expectNoHorizontalOverflow(page);
+    await page.getByRole('button', {name: 'More', exact: true}).tap();
+    await page.getByRole('menuitem', {name: 'Select'}).tap();
+    await row('Example Waiting Last').open.tap();
+    const dock = selectionDock(page);
+    await dock.category.tap();
+    await page
+      .getByRole('dialog', {name: /^Category for/})
+      .getByRole('button', {name: 'Groceries'})
+      .tap();
+    await page
+      .getByRole('region', {name: /^Change 1 to Groceries/})
+      .getByRole('button', {name: 'Change 1'})
+      .tap();
+    await expect(list.rows).toHaveCount(0);
+    expect(writes.filter(({id}) => id === 'bulk-category').map(({body}) => body)).toEqual([
+      {transactionIds: [last], category: 'GROCERIES', scope: 'SELECTED'},
+    ]);
+  });
 });
 
 test('the Waiting chip clears the filter', async ({page, bankData}) => {

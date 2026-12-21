@@ -14,7 +14,7 @@ import {
 	TOO_MANY_REQUESTS_CODE,
 } from '@wisp/contracts';
 import Redis from 'ioredis';
-import {createHash, randomUUID} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 import {AddressInfo, createConnection} from 'node:net';
 import request from 'supertest';
 import {DataSource} from 'typeorm';
@@ -25,7 +25,7 @@ import {REDIS} from '@core/redis/redis.constants';
 import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
 import {McpController} from '@modules/banking/api/mcp.controller';
-import {BankConnectionQueryService} from '@modules/banking/services/bank-connection-query.service';
+import {BankConnectionQueryService} from '@modules/banking/connections/bank-connection-query.service';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
@@ -33,8 +33,9 @@ import {getApp, getSessionCookie, webOrigin, withRequestLimitsE2e} from '../../s
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {createBankingOwner} from '../../utils/banking-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {md5} from '../../utils/md5';
+import {ORIGIN} from '../../utils/origin';
 
-const ORIGIN = 'http://localhost:5173';
 const INITIALIZE = {
 	jsonrpc: '2.0',
 	id: 1,
@@ -69,7 +70,7 @@ const bankData = (text: string) => {
 };
 const refusalText = (statusCode: number, {fields, ...body}: {code: string; message: string; fields?: object[]}) =>
 	`Wisp API HTTP ${statusCode}: ${JSON.stringify({...(fields && {fields}), statusCode, ...body})}`;
-const merchantGroupId = (key: string) => `k_${createHash('md5').update(key).digest('hex')}`;
+const merchantGroupId = (key: string) => `k_${md5(key)}`;
 
 describe('Hosted MCP', () => {
 	let url: URL;

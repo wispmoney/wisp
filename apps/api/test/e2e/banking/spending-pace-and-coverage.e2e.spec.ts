@@ -17,6 +17,7 @@ import {
 } from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {importFile} from '../../utils/import-utils';
 
 enableFileImportE2e();
 
@@ -198,10 +199,6 @@ describe('Spending pace and data coverage', () => {
 
 		const debit = (bookingDate: string): CamtEntry => ({amount: '5.00', bookingDate, info: 'Example Shop'});
 		const statement = (days: string[]) => Buffer.from(camt053([{entries: days.map(debit)}]));
-
-		function importFile(agent: TestAgent, file: Buffer) {
-			return agent.post('/bank-imports').attach('files', file, 'upload-0.bin').expect(201);
-		}
 
 		it('lists each account’s covered days in the last 30, from its first row through its last fetch or import', async () => {
 			const {agent, connection, bankAccount: synced} = await syncedOwner('2026-10-15');

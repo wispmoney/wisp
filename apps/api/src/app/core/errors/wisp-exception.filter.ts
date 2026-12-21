@@ -4,7 +4,7 @@ import {Request, Response} from 'express';
 
 import {ErrorTrackingService} from '@core/error-tracking/error-tracking.service';
 
-import {WispError} from './wisp-error';
+import {WispError} from './wisp.error';
 
 // NestJS: runs only one exception filter per exception.
 @Catch()

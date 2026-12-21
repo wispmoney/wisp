@@ -17,12 +17,12 @@ import {DataSource, In, Repository} from 'typeorm';
 import {Clock} from '@core/time/clock';
 import {AccountDeletionService} from '@modules/account/account-deletion.service';
 import {Account} from '@modules/account/account.entity';
-import {BankAccountKeptApart} from '@modules/banking/bank-account-kept-apart.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
-import type {EnableBankingTransaction} from '@modules/banking/enable-banking.types';
+import {BankAccountKeptApart} from '@modules/banking/connections/bank-account-kept-apart.entity';
+import {DerivedDataRefreshService} from '@modules/banking/derived-data-refresh.service';
 import {BankAccountJoinUndoService} from '@modules/banking/join-undo/bank-account-join-undo.service';
-import {AccountHistoryWriterService} from '@modules/banking/services/account-history-writer.service';
-import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
+import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
+import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
 import {BankImportDoubtfulRow} from '@modules/file-import/bank-import-doubtful-row.entity';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
@@ -31,11 +31,12 @@ import {type CamtEntry, EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../f
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {importFile} from '../../utils/import-utils';
+import {ORIGIN} from '../../utils/origin';
 import {refusal} from '../../utils/refusal';
 
 enableFileImportE2e();
 
-const ORIGIN = 'http://localhost:5173';
 const CANDIDATES = '/bank-connections/join-candidates';
 const JOIN = '/bank-connections/join';
 const undoPath = (undoId: string) => `/bank-connections/join/undo/${undoId}`;
@@ -76,10 +77,6 @@ describe('Joining imported accounts into synced ones', () => {
 		const fresh = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		await accounts.update({id: fresh.id}, {baseCurrency: 'EUR', baseCurrencyState: 'CONFIRMED'});
 		return {owner: await accounts.findOneByOrFail({id: fresh.id}), agent: fresh.agent};
-	}
-
-	function drop(agent: TestAgent, file: Buffer) {
-		return agent.post('/bank-imports').set('Origin', ORIGIN).attach('files', file, 'upload-0.bin').expect(201);
 	}
 
 	function debit(amount: string, bookingDate: string, info: string, reference: string): CamtEntry {
@@ -131,7 +128,7 @@ describe('Joining imported accounts into synced ones', () => {
 	it('offers an imported account with the IBAN and currency of a newly synced one, joins it with the bank’s rows winning, the owner’s edits kept and nothing asked about look-alikes on days sync covers, keeps their shared import with the account left behind, and never offers a pair kept apart again', async () => {
 		const {owner, agent} = await createOwner();
 		const statement = (
-			await drop(
+			await importFile(
 				agent,
 				Buffer.from(
 					camt053([
@@ -160,7 +157,7 @@ describe('Joining imported accounts into synced ones', () => {
 		const statementAccounts = await fixtures.bankAccounts.findBy({id: In(statement.accounts.map(({id}) => id))});
 		const importedId = statementAccounts.find(({iban}) => iban === EXAMPLE_IBAN)!.id;
 		const leftId = statementAccounts.find(({iban}) => iban === OTHER_EXAMPLE_IBAN)!.id;
-		const revolutImport = (await drop(agent, revolutStatement([['2026-03-05', '-5.00']])))
+		const revolutImport = (await importFile(agent, revolutStatement([['2026-03-05', '-5.00']])))
 			.body as BankImportSummary;
 		const revolutImportedId = revolutImport.accounts[0].id;
 		await keepNeverSent(statement.id, importedId, '2026-02-20', '-12.00');
@@ -294,7 +291,7 @@ describe('Joining imported accounts into synced ones', () => {
 		async function revolutOwner(more: Array<{name: string; cashAccountType: string}> = []) {
 			const {owner, agent} = await createOwner();
 			const imported = (
-				await drop(
+				await importFile(
 					agent,
 					revolutStatement([
 						['2026-03-05', '-5.00'],
@@ -337,7 +334,7 @@ describe('Joining imported accounts into synced ones', () => {
 
 		const matched = await revolutOwner();
 		const statement = (
-			await drop(
+			await importFile(
 				matched.agent,
 				Buffer.from(
 					camt053([
@@ -429,10 +426,10 @@ describe('Joining imported accounts into synced ones', () => {
 
 	it('keeps the joins before a pair a concurrent change made unavailable, refuses with 409 even when the refresh after them fails, and stores no pair kept apart', async () => {
 		const {owner, agent} = await createOwner();
-		const revolutImported = (await drop(agent, revolutStatement([['2026-03-05', '-5.00']])))
+		const revolutImported = (await importFile(agent, revolutStatement([['2026-03-05', '-5.00']])))
 			.body as BankImportSummary;
 		const statements = (
-			await drop(
+			await importFile(
 				agent,
 				Buffer.from(
 					camt053([
@@ -504,7 +501,8 @@ describe('Joining imported accounts into synced ones', () => {
 
 	it('refuses a pair that is not offered, or an account that is not the owner’s, and changes nothing', async () => {
 		const {owner, agent} = await createOwner();
-		const imported = (await drop(agent, revolutStatement([['2026-03-05', '-5.00']]))).body as BankImportSummary;
+		const imported = (await importFile(agent, revolutStatement([['2026-03-05', '-5.00']])))
+			.body as BankImportSummary;
 		const importedId = imported.accounts[0].id;
 		const bank = await fixtures.createConnection(owner);
 		const otherBank = await fixtures.createBankAccount(bank, {currency: 'EUR'});
@@ -609,7 +607,7 @@ describe('Joining imported accounts into synced ones', () => {
 	async function joinedOwner() {
 		const {owner, agent} = await createOwner();
 		const statement = (
-			await drop(
+			await importFile(
 				agent,
 				Buffer.from(
 					camt053([
@@ -761,7 +759,7 @@ describe('Joining imported accounts into synced ones', () => {
 	it('undoes a join after its imported-files connection was removed, filing the account and its import under a new one', async () => {
 		const {owner, agent} = await createOwner();
 		const statement = (
-			await drop(
+			await importFile(
 				agent,
 				Buffer.from(
 					camt053([
@@ -845,7 +843,7 @@ describe('Joining imported accounts into synced ones', () => {
 		[
 			'an import of the account’s statement',
 			({agent}) =>
-				drop(
+				importFile(
 					agent,
 					Buffer.from(
 						camt053([
@@ -876,7 +874,7 @@ describe('Joining imported accounts into synced ones', () => {
 	it('undoes joins of accounts from one statement newest first, refusing the older one while the newer stands', async () => {
 		const {owner, agent} = await createOwner();
 		const statements = (
-			await drop(
+			await importFile(
 				agent,
 				Buffer.from(
 					camt053([

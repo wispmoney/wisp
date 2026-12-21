@@ -1,8 +1,9 @@
 import type {TagWithCount} from '@wisp/contracts';
-import {DataSource, QueryRunner} from 'typeorm';
+import {DataSource} from 'typeorm';
 
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {countWrites} from '../../utils/migration-utils';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddTagColors20261207100000';
@@ -59,7 +60,7 @@ describe('AddTagColors migration', () => {
 			expect((await colors())[older]).toBe('blue');
 			await runner.query(`DELETE FROM "tags" WHERE "id" = $1`, [older]);
 
-			expect(await countWrites(runner, () => migration!.up(runner))).toBe(0);
+			expect(await countWrites(runner, ['tags'], () => migration!.up(runner))).toBe(0);
 			expect(await colors()).toEqual(migrated);
 
 			await migration!.down(runner);
@@ -72,20 +73,3 @@ describe('AddTagColors migration', () => {
 		}
 	});
 });
-
-async function countWrites(runner: QueryRunner, work: () => Promise<void>): Promise<number> {
-	await runner.query(`CREATE TABLE "migration_test_writes" ("id" uuid)`);
-	await runner.query(
-		`CREATE FUNCTION "migration_test_count_write"() RETURNS trigger LANGUAGE plpgsql AS $$
-		BEGIN INSERT INTO "migration_test_writes" VALUES (NEW."id"); RETURN NEW; END $$`,
-	);
-	await runner.query(
-		`CREATE TRIGGER "migration_test_count_write" BEFORE UPDATE ON "tags"
-		FOR EACH ROW EXECUTE FUNCTION "migration_test_count_write"()`,
-	);
-	await work();
-	const [{count}] = (await runner.query(`SELECT count(*)::int AS "count" FROM "migration_test_writes"`)) as Array<{
-		count: number;
-	}>;
-	return count;
-}

@@ -38,6 +38,23 @@ import {
 	strongerBankIdentity,
 	transactionBank,
 } from '@modules/banking/bank-identity';
+import {BankTransaction} from '@modules/banking/bank-transaction.entity';
+import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
+import {BATCH_WRITE_CHUNK_SIZE, addDays, chunkArray} from '@modules/banking/banking.utils';
+import {isManualCategorySource} from '@modules/banking/categorization/bank-transaction-categorization.types';
+import {FileAccountBalanceService} from '@modules/banking/connections/file-account-balance.service';
+import {fileAccountProviderId} from '@modules/banking/connections/file-connection';
+import {DerivedDataRefreshService} from '@modules/banking/derived-data-refresh.service';
+import {AccountHistoryWriteBusyError} from '@modules/banking/errors/account-history-write-busy.error';
+import {isIbanIdentificationHash, verifyIbanAgainstIdentificationHash} from '@modules/banking/own-transfer/iban';
+import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
+import type {FinalSyncDays} from '@modules/banking/sync/sync-coverage';
+import {
+	AccountHistoryWrite,
+	AccountHistoryWriteLocks,
+	AccountHistoryWriterService,
+} from '@modules/banking/transactions/account-history-writer.service';
+import {createOwnerScopedQuery} from '@modules/banking/transactions/bank-transaction-filters';
 import {
 	MATCH_WINDOW_DAYS,
 	MatchExistingRow,
@@ -45,35 +62,18 @@ import {
 	matchDay,
 	matchFor,
 	storedMatchCandidate,
-} from '@modules/banking/bank-transaction-matcher';
-import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {BATCH_WRITE_CHUNK_SIZE, addDays, chunkArray} from '@modules/banking/banking.utils';
-import {isManualCategorySource} from '@modules/banking/categorization/bank-transaction-categorization.types';
-import {AccountHistoryWriteBusyError} from '@modules/banking/errors/account-history-write-busy.error';
-import {isIbanIdentificationHash, verifyIbanAgainstIdentificationHash} from '@modules/banking/own-transfer/iban';
-import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
-import {
-	AccountHistoryWrite,
-	AccountHistoryWriteLocks,
-	AccountHistoryWriterService,
-} from '@modules/banking/services/account-history-writer.service';
-import {createOwnerScopedQuery} from '@modules/banking/services/bank-transaction-filters';
+} from '@modules/banking/transactions/bank-transaction-matcher';
 import {
 	BankTransactionInput,
 	BankTransactionPersistenceService,
 	findTagIds,
-} from '@modules/banking/services/bank-transaction-persistence.service';
-import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
-import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
-import {FileAccountBalanceService} from '@modules/banking/services/file-account-balance.service';
-import {fileAccountProviderId} from '@modules/banking/services/file-connection';
-import type {FinalSyncDays} from '@modules/banking/sync-coverage';
+} from '@modules/banking/transactions/bank-transaction-persistence.service';
 import {answerImportReminders} from '@modules/import-reminders/import-reminder.service';
 
 import {BANK_IMPORT_NEVER_SENT_ROW_KINDS, BankImportDoubtfulRow} from './bank-import-doubtful-row.entity';
 import {BankImportLayoutService, previewOfRows, previewRow} from './bank-import-layout.service';
-import {BankImportRefusalException} from './bank-import-refusal.exception';
-import {importRequestError} from './bank-import-request-error';
+import {BankImportRefusalError} from './bank-import-refusal.error';
+import {importRequestError} from './bank-import-request.error';
 import {BankImport} from './bank-import.entity';
 import {readerMisses, recordLayoutMisses} from './layout-misses';
 import {ImportOutcome, decideOnFinalDays} from './never-sent-rows';
@@ -423,7 +423,7 @@ export class BankImportService {
 		}
 		const created = [...byAccount.values()].filter(({found}) => !found).length;
 		if (created > 0 && created > (await importedAccountRoom(this.dataSource.manager, ownerId)))
-			throw new BankImportRefusalException('account_limit_reached');
+			throw new BankImportRefusalError('account_limit_reached');
 		for (const {account, found: stored, statements: reaching} of byAccount.values()) {
 			account.rowCount = (await previewCounts(reaching, null, () => [])).rowsAdded;
 			const finalDays = stored
@@ -467,7 +467,7 @@ export class BankImportService {
 				targets.flatMap((target) => (target.kind === 'synced' ? [target.account.bankConnection.id] : [])),
 			),
 		];
-		if (syncedConnectionIds.length > 1) throw new BankImportRefusalException('multiple_bank_connections');
+		if (syncedConnectionIds.length > 1) throw new BankImportRefusalError('multiple_bank_connections');
 		return {...parsed, accountRows, targets, syncedConnectionIds};
 	}
 
@@ -823,7 +823,7 @@ export class BankImportService {
 				await recordLayoutMisses(this.dataSource.manager, ownerId, bankId, [
 					{outcome: 'refused', refusalCode: outcome.code},
 				]);
-				throw new BankImportRefusalException(outcome.code, index + 1, undefined, outcome.layout);
+				throw new BankImportRefusalError(outcome.code, index + 1, undefined, outcome.layout);
 			}
 			const {formats, layouts} = outcome.result;
 			for (const format of formats.filter((format) => format !== 'csv'))
@@ -849,7 +849,7 @@ export class BankImportService {
 				seen.set(key, [...copies, statement]);
 				evidenceFiles.set(statement, index + 1);
 				rows += statement.rows.length;
-				if (rows > MAX_ROWS_PER_DROP) throw new BankImportRefusalException('too_many_rows', index + 1);
+				if (rows > MAX_ROWS_PER_DROP) throw new BankImportRefusalError('too_many_rows', index + 1);
 				statements.push(statement);
 			}
 		}
@@ -880,7 +880,7 @@ export class BankImportService {
 			banks[index] ? accountChoiceKey(banks[index], currency) : null,
 		);
 		for (const key of accountChoices.keys()) {
-			if (!keys.includes(key)) throw new BankImportRefusalException('target_account_mismatch');
+			if (!keys.includes(key)) throw new BankImportRefusalError('target_account_mismatch');
 		}
 		let loadedFileAccounts: Promise<FileAccounts> | undefined;
 		const fileAccountsOnce = () =>
@@ -992,7 +992,7 @@ export class BankImportService {
 			}));
 		const known = await fileAccountsOnce();
 		const newAccounts = asked.map(({rows, bank}) => known.find(newAccountRows(rows, bank)).account);
-		throw new BankImportRefusalException(
+		throw new BankImportRefusalError(
 			ambiguous.length > 0 ? 'ambiguous_target_account' : 'target_account_unconfirmed',
 			null,
 			asked.map(({rows, bank, first, others, layoutPreview}, askedIndex) => {
@@ -1021,7 +1021,7 @@ export class BankImportService {
 		if (choice === ACCOUNT_CHOICE_NEW) return rows.iban ? {kind: 'file', bank} : {kind: 'file'};
 		const [account] = await this.findOwnedAccounts(ownerId, [choice]);
 		if (!account?.bankConnection || account.currency !== rows.currency) {
-			throw new BankImportRefusalException('target_account_mismatch');
+			throw new BankImportRefusalError('target_account_mismatch');
 		}
 		return account.bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE
 			? {kind: 'file', account}
@@ -1070,7 +1070,7 @@ export class BankImportService {
 	): Promise<Target> {
 		const [account] = await this.findOwnedAccounts(ownerId, [bankAccountId]);
 		if (!account?.bankConnection || accountRows.length !== 1 || accountRows[0].currency !== account.currency) {
-			throw new BankImportRefusalException('target_account_mismatch');
+			throw new BankImportRefusalError('target_account_mismatch');
 		}
 		const {iban, bank, currency} = accountRows[0];
 		if (account.bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE) {
@@ -1078,12 +1078,12 @@ export class BankImportService {
 				!bank &&
 				(await this.loadFileAccounts(ownerId, [currency])).find(accountRows[0]).account?.id !== account.id
 			) {
-				throw new BankImportRefusalException('target_account_mismatch');
+				throw new BankImportRefusalError('target_account_mismatch');
 			}
 			return {kind: 'file', account};
 		}
 		if (iban && contradictsAccount(account, iban, currency)) {
-			throw new BankImportRefusalException('target_account_mismatch');
+			throw new BankImportRefusalError('target_account_mismatch');
 		}
 		return {kind: 'synced', account, confirmed: true};
 	}
@@ -1096,7 +1096,7 @@ export class BankImportService {
 		try {
 			return await this.accountHistoryWriter.write(ownerId, locks, work);
 		} catch (error) {
-			if (error instanceof AccountHistoryWriteBusyError) throw new BankImportRefusalException('account_busy');
+			if (error instanceof AccountHistoryWriteBusyError) throw new BankImportRefusalError('account_busy');
 			throw error;
 		}
 	}
@@ -1131,7 +1131,7 @@ export class BankImportService {
 				const rows = target.bank ? withoutAccount(accountRows[index], target.bank) : accountRows[index];
 				if (!fileAccounts.find(rows).account) {
 					room ??= await importedAccountRoom(manager, ownerId);
-					if (room <= 0) throw new BankImportRefusalException('account_limit_reached');
+					if (room <= 0) throw new BankImportRefusalError('account_limit_reached');
 					room -= 1;
 				}
 				accounts.push(await this.findOrCreateFileAccount(manager, fileConnection!, fileAccounts, rows));
@@ -1411,7 +1411,7 @@ async function refuseAccountsMovedSinceRead(
 			bankConnection: {id: Not(bankConnection.id), accountId: ownerId},
 		})),
 	});
-	if (moved > 0) throw new BankImportRefusalException('account_busy');
+	if (moved > 0) throw new BankImportRefusalError('account_busy');
 }
 
 function accountIdentifier(statement: NormalizedStatement): [kind: 'iban' | 'other' | 'bank', identifier: string] {
@@ -1662,7 +1662,7 @@ function refuseBankConflicts(
 	for (const {bankIdentity, fromFiles, rows} of local) {
 		if (!fromFiles) continue;
 		const conflict = rows.bankEvidence.find(({identity}) => differentBanks(bankIdentity, identity));
-		if (conflict) throw new BankImportRefusalException('account_bank_conflict', conflict.file);
+		if (conflict) throw new BankImportRefusalError('account_bank_conflict', conflict.file);
 	}
 	const evidenceByAccount = new Map<BankAccount['id'] | number, AccountRows['bankEvidence']>();
 	for (const [index, {accountId, rows}] of local.entries()) {
@@ -1673,7 +1673,7 @@ function refuseBankConflicts(
 		const conflict = evidence.find(({identity}, index) =>
 			evidence.slice(0, index).some((known) => differentBanks(known.identity, identity)),
 		);
-		if (conflict) throw new BankImportRefusalException('account_bank_conflict', conflict.file);
+		if (conflict) throw new BankImportRefusalError('account_bank_conflict', conflict.file);
 	}
 }
 

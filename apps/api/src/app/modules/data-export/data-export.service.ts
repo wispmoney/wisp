@@ -11,20 +11,20 @@ import {DataSource, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
-import {WispError} from '@core/errors/wisp-error';
+import {WispError} from '@core/errors/wisp.error';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
-import {
-	BUILD_DATA_EXPORT_JOB,
-	DATA_EXPORT_CLEANUP_SCHEDULER_ID,
-	DATA_EXPORT_QUEUE,
-	REMOVE_EXPIRED_DATA_EXPORTS_JOB,
-} from '@core/queue/queue.constants';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
 import {buildDataExport} from './data-export-contents';
+import {
+	BUILD_DATA_EXPORT_JOB,
+	DATA_EXPORT_CLEANUP_SCHEDULER_ID,
+	DATA_EXPORT_QUEUE,
+	REMOVE_EXPIRED_DATA_EXPORTS_JOB,
+} from './data-export-queue.constants';
 import {DataExport} from './data-export.entity';
 import {writeZip} from './zip-writer';
 

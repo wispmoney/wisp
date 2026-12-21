@@ -449,9 +449,9 @@ for (const viewport of [
   test.describe(`a joined history at ${viewport.width}px`, () => {
     test.use({viewport});
 
-    const include = (page: Page) =>
+    const joinedSwitch = (page: Page) =>
       detail(page).getByRole('switch', {name: 'Count Example Motion Ltd as the same payment'});
-    const count = (page: Page) => properties(page).filter({hasText: /^Payments/});
+    const paymentsProperty = (page: Page) => properties(page).filter({hasText: /^Payments/});
 
     const openMotion = async (page: Page) => {
       await page.goto('/recurring');
@@ -470,25 +470,25 @@ for (const viewport of [
     }) => {
       await openMotion(page);
       const joined = new URL(page.url()).searchParams.get('series')!;
-      await expect(include(page)).toBeChecked();
-      await expect(count(page)).toHaveText('Payments7 since Jan 2026');
+      await expect(joinedSwitch(page)).toBeChecked();
+      await expect(paymentsProperty(page)).toHaveText('Payments7 since Jan 2026');
       await expectNoHorizontalOverflow(page);
 
-      await include(page).click();
+      await joinedSwitch(page).click();
       await expect(
         toasts(page).filter({hasText: 'Unlinked from Example Motion Ltd.'}),
       ).toBeVisible();
       await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
       await expect(page).not.toHaveURL(new RegExp(`[?&]series=${joined}`));
-      await expect(include(page)).not.toBeChecked();
-      await expect(count(page)).toHaveText('Payments4 since Jul 2026');
-      await expect(include(page)).toBeFocused();
+      await expect(joinedSwitch(page)).not.toBeChecked();
+      await expect(paymentsProperty(page)).toHaveText('Payments4 since Jul 2026');
+      await expect(joinedSwitch(page)).toBeFocused();
       await expect(detail(page)).not.toHaveAttribute('aria-busy');
       await expect(row(page, 'Example Motion Exampletown')).toBeVisible();
       await page.getByRole('button', {name: 'Undo'}).click();
       await expect(page).toHaveURL(new RegExp(`[?&]series=${joined}`));
-      await expect(include(page)).toBeChecked();
-      await expect(count(page)).toHaveText('Payments7 since Jan 2026');
+      await expect(joinedSwitch(page)).toBeChecked();
+      await expect(paymentsProperty(page)).toHaveText('Payments7 since Jan 2026');
       await expect(row(page, 'Example Motion Exampletown')).toBeVisible();
       await expect(detail(page)).not.toHaveAttribute('aria-busy');
     });
@@ -499,24 +499,24 @@ for (const viewport of [
       const joined = await unlinkContinuation(page);
       await openMotion(page);
       await expect(page).not.toHaveURL(new RegExp(`[?&]series=${joined}`));
-      await expect(include(page)).not.toBeChecked();
-      await include(page).click();
+      await expect(joinedSwitch(page)).not.toBeChecked();
+      await joinedSwitch(page).click();
       await expect(
         toasts(page).filter({hasText: 'Linked with Example Motion Ltd again.'}),
       ).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`[?&]series=${joined}`));
-      await expect(include(page)).toBeChecked();
-      await expect(include(page)).toBeFocused();
+      await expect(joinedSwitch(page)).toBeChecked();
+      await expect(joinedSwitch(page)).toBeFocused();
       await expect(detail(page)).not.toHaveAttribute('aria-busy');
 
       await page.reload();
-      await expect(include(page)).toBeChecked();
-      await expect(count(page)).toHaveText('Payments7 since Jan 2026');
+      await expect(joinedSwitch(page)).toBeChecked();
+      await expect(paymentsProperty(page)).toHaveText('Payments7 since Jan 2026');
     });
 
     test('hides a joined series', async ({page}) => {
       await openMotion(page);
-      await expect(include(page)).toBeChecked();
+      await expect(joinedSwitch(page)).toBeChecked();
       await hideSwitch(page).click();
       await expect(hideSwitch(page)).toBeChecked();
     });

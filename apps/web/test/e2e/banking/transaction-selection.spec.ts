@@ -394,12 +394,12 @@ test.describe('on a phone', () => {
       {
         open: async () => {
           await rowParts(transactionList(page).rows.nth(0)).select.tap();
-          await dock.tag.click();
+          await dock.tag.tap();
         },
         search: bulkTagSheet(page).getByRole('combobox'),
       },
       {
-        open: () => dock.category.click(),
+        open: () => dock.category.tap(),
         search: page.getByRole('searchbox', {name: 'Search categories'}),
       },
     ];

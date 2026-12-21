@@ -83,6 +83,16 @@ const THEME_HELPERS =
   'Set the theme with storeTheme and assert it with expectTheme (test/utils/layout.ts).';
 const THEME_MECHANISM_FILES = ['test/utils/layout.ts', 'test/e2e/settings/theme.spec.ts'];
 
+export const THEME_SYNTAX = [
+  {selector: "ObjectExpression > Property[key.name='colorScheme']", message: THEME_HELPERS},
+  {selector: "Literal[value='vite-ui-theme']", message: THEME_HELPERS},
+  {
+    selector:
+      "CallExpression[callee.object.property.name='classList'][callee.object.object.property.name='documentElement'][callee.property.name=/^(add|remove|replace|toggle)$/]",
+    message: THEME_HELPERS,
+  },
+];
+
 const TEST_ID_REASONS = {
   'a chart mark, which has no role or name': [
     'balance-line',
@@ -248,15 +258,7 @@ export default [
     rules: {
       'wisp-playwright/release-in-finally': 'error',
       'wisp-playwright/count-after-toasts': 'error',
-      'no-restricted-syntax': [
-        'error',
-        ...TEST_RULES,
-        {
-          selector: "ObjectExpression > Property[key.name='colorScheme']",
-          message: THEME_HELPERS,
-        },
-        {selector: "Literal[value='vite-ui-theme']", message: THEME_HELPERS},
-      ],
+      'no-restricted-syntax': ['error', ...TEST_RULES, ...THEME_SYNTAX],
     },
   },
   {

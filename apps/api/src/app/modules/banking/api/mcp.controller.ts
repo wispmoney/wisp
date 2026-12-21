@@ -7,8 +7,8 @@ import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {McpTokenOnly} from '@modules/auth/decorators/mcp-token-only.decorator';
 
+import {McpReaderService} from '../mcp/mcp-reader.service';
 import {createToolServer} from '../mcp/tools';
-import {McpReaderService} from '../services/mcp-reader.service';
 
 @Controller('mcp')
 @McpTokenOnly()
