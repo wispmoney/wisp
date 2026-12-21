@@ -1,5 +1,11 @@
 import {INestApplication} from '@nestjs/common';
-import type {BankTransactionCategory, OneOffPurchases, ScopedStandsOut, StandsOutItem} from '@wisp/contracts';
+import type {
+	BankTransactionCategory,
+	OneOffPurchases,
+	ScopedRecurringSeriesLists,
+	ScopedStandsOut,
+	StandsOutItem,
+} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
 import type {BankTransaction} from '@modules/banking/bank-transaction.entity';
@@ -418,38 +424,64 @@ describe('Stands out this month', () => {
 		expect(rises[0]).toMatchObject({priceChange: {amount: '5.00', since: '2026-10-09'}, amount: '15.00'});
 	});
 
-	it('names a past month’s price rise under the account that paid the bill then', async () => {
-		const paid = (date: string, amount: string) =>
+	it('names a past month’s price rises and new recurring payments under the account each was last paid from, as the Recurring list does, and keeps every bill out of the other lines', async () => {
+		const streaming = (date: string, amount: string) =>
 			bookedRow(date, amount, {counterpartyName: 'Example Streaming', description: null, category: 'SERVICES'});
+		const lessons = (dates: string[]) =>
+			dates.map((date) =>
+				bookedRow(date, '-150.00', {
+					counterpartyName: 'Example Lessons',
+					description: null,
+					category: 'EDUCATION',
+				}),
+			);
 		const {agent, bankAccount, connection} = await household([
 			START,
 			...RENT,
-			...['03', '04', '05', '06'].map((month) => paid(`2026-${month}-28`, '-10.00')),
-			paid('2026-07-28', '-11.50'),
+			...['03', '04', '05', '06'].map((month) => streaming(`2026-${month}-28`, '-10.00')),
+			streaming('2026-07-28', '-11.50'),
+			...lessons(['2026-07-02', '2026-07-09', '2026-07-16', '2026-07-23', '2026-07-30']),
+			bookedRow('2026-07-12', '-5.00', {...named('Example Kettle'), category: 'SHOPPING'}),
 		]);
 		const moved = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: AS_OF});
 		await fixtures.createTransactions(moved, [
 			START,
-			...['08', '09', '10'].map((month) => paid(`2026-${month}-08`, '-11.50')),
+			...['08', '09', '10'].map((month) => streaming(`2026-${month}-08`, '-11.50')),
+			...lessons(['2026-08-06', '2026-08-13', '2026-08-20', '2026-08-27']),
 		]);
+		const scoped = (account: {id: string}) => ({
+			'scope[countThrough]': 'commonCoveredDay',
+			'scope[bankAccountIds][]': account.id,
+		});
 		const july = async (account: {id: string}) =>
 			(
 				await agent
 					.get(STANDS_OUT)
 					.query({
+						...scoped(account),
 						asOf: AS_OF,
-						'scope[countThrough]': 'commonCoveredDay',
-						'scope[bankAccountIds][]': account.id,
 						'scope[interval]': 'month',
 						'scope[period]': '2026-07-01',
 					})
 					.expect(200)
 			).body as ScopedStandsOut;
+		const listed = async (account: {id: string}) =>
+			(
+				(
+					await agent
+						.get('/recurring-series')
+						.query({...scoped(account), asOf: '2026-07-31'})
+						.expect(200)
+				).body as ScopedRecurringSeriesLists
+			).expenses.series.map(({name}) => name);
 
-		expect((await july(bankAccount)).items).toContainEqual(
-			expect.objectContaining({kind: 'PRICE_RISE', priceChange: expect.objectContaining({since: '2026-07-28'})}),
-		);
-		expect((await july(moved)).items.map(line)).not.toContain('PRICE_RISE Example Streaming');
+		expect(await listed(bankAccount)).toEqual(['Example Housing']);
+		expect((await july(bankAccount)).items.map(line)).toEqual(['ONE_OFF Example Kettle']);
+
+		expect(await listed(moved)).toEqual(['Example Lessons', 'Example Streaming']);
+		const {items} = await july(moved);
+		expect(items.map(line)).toEqual(['PRICE_RISE Example Streaming', 'NEW_SERIES Example Lessons']);
+		expect(items[0]).toMatchObject({priceChange: {since: '2026-07-28'}});
 	});
 
 	it('names nothing while there is no main currency', async () => {
