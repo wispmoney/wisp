@@ -31,11 +31,11 @@ import {type CamtEntry, EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../f
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {ORIGIN} from '../../utils/origin';
 import {refusal} from '../../utils/refusal';
 
 enableFileImportE2e();
 
-const ORIGIN = 'http://localhost:5173';
 const CANDIDATES = '/bank-connections/join-candidates';
 const JOIN = '/bank-connections/join';
 const undoPath = (undoId: string) => `/bank-connections/join/undo/${undoId}`;

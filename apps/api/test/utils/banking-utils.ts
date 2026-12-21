@@ -1,8 +1,6 @@
 import {jest} from '@jest/globals';
-import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import {Queue} from 'bullmq';
 import {DataSource, Repository} from 'typeorm';
 
 import {PENDING_PROVIDER_DELETE_QUEUE, RETRY_PENDING_PROVIDER_DELETES_JOB} from '@core/queue/queue.constants';
@@ -14,15 +12,14 @@ import {CONSENT_REVOCATION_TIMEOUT_MS} from '@modules/banking/services/banking-c
 import {BankingEncryptionService} from '@modules/banking/services/banking-encryption.service';
 
 import {BankingFixtures} from '../../scripts/seed-data/banking-fixtures';
-import {createVerifiedAccount} from './auth-utils';
-import {MAILPIT_API_URL} from './email-utils';
-import {waitFor} from './wait-utils';
+import {runJob} from './job-utils';
+import {createOwner} from './owner';
 
 export async function createBankingOwner(
 	app: INestApplication,
 	{baseCurrency}: {baseCurrency: Account['baseCurrency']},
 ) {
-	const fresh = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+	const fresh = await createOwner();
 	const accounts = app.get<Repository<Account>>(getRepositoryToken(Account));
 	await accounts.update({id: fresh.id}, {baseCurrency, baseCurrencyState: baseCurrency ? 'CONFIRMED' : null});
 	const owner = await accounts.findOneByOrFail({id: fresh.id});
@@ -60,15 +57,7 @@ export async function sweepPendingProviderDeletes(
 	const sweptAt = new Date(Date.now() + ahead);
 	const now = jest.spyOn(app.get(Clock), 'now').mockReturnValue(sweptAt);
 	try {
-		const job = await app
-			.get<Queue>(getQueueToken(PENDING_PROVIDER_DELETE_QUEUE))
-			.add(RETRY_PENDING_PROVIDER_DELETES_JOB, {}, {removeOnComplete: 100, removeOnFail: 100});
-		const state = await waitFor(
-			() => job.getState(),
-			(current) => current === 'completed' || current === 'failed',
-			20_000,
-		);
-		if (state !== 'completed') throw new Error(`The pending provider delete sweep ended ${state}.`);
+		await runJob({queue: PENDING_PROVIDER_DELETE_QUEUE, job: RETRY_PENDING_PROVIDER_DELETES_JOB});
 		return sweptAt;
 	} finally {
 		now.mockRestore();

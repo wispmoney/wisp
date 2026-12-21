@@ -21,7 +21,6 @@ import type {
 	ScopedTagSpending,
 	Tag,
 } from '@wisp/contracts';
-import {createHash} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource, Repository} from 'typeorm';
 
@@ -33,6 +32,7 @@ import {BankImport} from '@modules/file-import/bank-import.entity';
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {md5} from '../../utils/md5';
 
 const LIST = '/bank-transactions';
 const SUMMARY = `${LIST}/summary`;
@@ -54,7 +54,6 @@ const NO_TOTALS = {spending: null, income: null, net: null, ownTransfers: null};
 
 type AccountName = 'current' | 'late' | 'stale' | 'new' | 'gapped' | 'hidden';
 
-const md5 = (value: string) => createHash('md5').update(value).digest('hex');
 const merchant = (name: string) => ({description: name, merchantKey: `EXPENSE:${name.toLowerCase()}`});
 const cents = (amount: string) => Math.round(Number(amount) * 100);
 const euros = (value: number) => (value / 100).toFixed(2);

@@ -1,10 +1,11 @@
-import {DataSource, QueryRunner} from 'typeorm';
+import {DataSource} from 'typeorm';
 
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {countWrites} from '../../utils/migration-utils';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddBankAccountBankIdentity20261121090000';
@@ -70,7 +71,7 @@ describe('AddBankAccountBankIdentity migration', () => {
 			await migration!.up(runner);
 			expect(await identities()).toEqual(migrated);
 
-			const writes = await countWrites(runner, () => migration!.up(runner));
+			const writes = await countWrites(runner, ['bank_accounts'], () => migration!.up(runner));
 			expect(writes).toBe(0);
 			expect(await identities()).toEqual(migrated);
 		} finally {
@@ -139,20 +140,3 @@ describe('AddBankAccountBankIdentity migration', () => {
 		}
 	});
 });
-
-async function countWrites(runner: QueryRunner, work: () => Promise<void>): Promise<number> {
-	await runner.query(`CREATE TABLE "migration_test_writes" ("id" uuid)`);
-	await runner.query(
-		`CREATE FUNCTION "migration_test_count_write"() RETURNS trigger LANGUAGE plpgsql AS $$
-		BEGIN INSERT INTO "migration_test_writes" VALUES (NEW."id"); RETURN NEW; END $$`,
-	);
-	await runner.query(
-		`CREATE TRIGGER "migration_test_count_write" BEFORE UPDATE ON "bank_accounts"
-		FOR EACH ROW EXECUTE FUNCTION "migration_test_count_write"()`,
-	);
-	await work();
-	const [{count}] = (await runner.query(`SELECT count(*)::int AS "count" FROM "migration_test_writes"`)) as Array<{
-		count: number;
-	}>;
-	return count;
-}

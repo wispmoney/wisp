@@ -1,4 +1,5 @@
 import {INestApplication} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
 import {DiscoveryModule, DiscoveryService} from '@nestjs/core';
 import {NestExpressApplication} from '@nestjs/platform-express';
 import {Test} from '@nestjs/testing';
@@ -35,6 +36,7 @@ let operatorAlertsEnabled = false;
 let emailSenderConfigured = false;
 let requestLimits = false;
 let errorTrackingEnabled = false;
+let queuedJobsEnabled = false;
 let errorTrackingReceiver: ErrorTrackingReceiver | undefined;
 let aiAllowances: AiAllowancesE2e | undefined;
 let aiFreePool: AiFreePoolE2e | undefined;
@@ -108,6 +110,10 @@ export function enableWebPushE2e(): void {
 
 export function enableErrorTrackingE2e(): void {
 	errorTrackingEnabled = true;
+}
+
+export function enableQueuedJobsE2e(): void {
+	queuedJobsEnabled = true;
 }
 
 export function limitAiAllowancesE2e(allowances: AiAllowancesE2e): void {
@@ -218,6 +224,7 @@ beforeAll(async () => {
 
 	await clearQueues();
 	await seedAccounts(app);
+	if (queuedJobsEnabled) app.get(ConfigService).set('NODE_ENV', 'development');
 	// Jest: a hook times out after 5 s by default.
 }, 60_000);
 

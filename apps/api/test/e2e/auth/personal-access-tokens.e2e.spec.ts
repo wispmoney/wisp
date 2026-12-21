@@ -18,9 +18,9 @@ import {
 } from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {expectInvalidField} from '../../utils/auth-utils';
+import {ORIGIN} from '../../utils/origin';
 
 const PATH = '/personal-access-tokens';
-const ORIGIN = 'http://localhost:5173';
 
 describe('Personal access tokens', () => {
 	it('installs an additive idempotent migration with a cascading owner foreign key', async () => {
