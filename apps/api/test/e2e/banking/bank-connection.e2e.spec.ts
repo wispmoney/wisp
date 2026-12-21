@@ -2099,11 +2099,13 @@ describe('BankConnectionController', () => {
 		const pendingAi = {
 			...pending,
 			entry_reference: 'pending-booked-ai-entry',
+			transaction_date: '2026-08-23',
 			remittance_information: ['Example Bakery card payment'],
 		};
 		const pendingSkipped = {
 			...pending,
 			entry_reference: 'pending-booked-skipped-entry',
+			transaction_date: '2026-08-22',
 			remittance_information: ['Example Kiosk card payment'],
 		};
 		expect(await synchronizeProviderRows(connection.id, [pending, pendingAi, pendingSkipped])).toMatchObject({
@@ -2137,6 +2139,16 @@ describe('BankConnectionController', () => {
 			bookingDate: null,
 			valueDate: null,
 		});
+		const connectionDates = async () =>
+			(
+				(await verifiedAgent.get(`/bank-connections/${connection.id}/transactions`).expect(200)).body
+					.transactions as BankTransactionResponse[]
+			).map(({id, bookingDate, valueDate}) => ({id, bookingDate, valueDate}));
+		expect(await connectionDates()).toEqual([
+			{id: stored.id, bookingDate: null, valueDate: null},
+			{id: storedAi.id, bookingDate: null, valueDate: null},
+			{id: storedSkipped.id, bookingDate: null, valueDate: null},
+		]);
 		await bankTransactionRepository.update(stored.id, {
 			category: 'GROCERIES',
 			categorySource: 'MANUAL',
@@ -2150,8 +2162,8 @@ describe('BankConnectionController', () => {
 		});
 		await bankTransactionRepository.update(storedSkipped.id, {category: null, categoryStatus: 'SKIPPED'});
 		const booked = {...pending, status: 'BOOK', booking_date: '2026-08-26', value_date: '2026-08-27'};
-		const bookedAi = {...pendingAi, status: 'BOOK', booking_date: '2026-08-26', value_date: '2026-08-27'};
-		const bookedSkipped = {...pendingSkipped, status: 'BOOK', booking_date: '2026-08-26', value_date: '2026-08-27'};
+		const bookedAi = {...pendingAi, status: 'BOOK', booking_date: '2026-08-28'};
+		const bookedSkipped = {...pendingSkipped, status: 'BOOK', value_date: '2026-08-27'};
 		expect(await synchronizeProviderRows(connection.id, [booked, bookedAi, bookedSkipped])).toMatchObject({
 			status: 'SUCCEEDED',
 			transactionsAdded: 0,
@@ -2182,19 +2194,23 @@ describe('BankConnectionController', () => {
 			valueDate: '2026-08-27',
 		});
 		expect(byId.get(storedAi.id)).toMatchObject({
-			bookingDate: '2026-08-26',
+			bookingDate: '2026-08-28',
 			category: 'GROCERIES',
 			categorySource: 'AI',
 			categoryStatus: 'COMPLETED',
 			categoryInputHash: storedAi.categoryInputHash,
 		});
 		expect(byId.get(storedSkipped.id)).toMatchObject({category: null, categoryStatus: 'SKIPPED'});
-		const response = await verifiedAgent.get(`/bank-connections/${connection.id}/transactions`).expect(200);
-		expect(response.body.transactions.map(({id}: {id: string}) => id).sort()).toEqual(
-			[stored.id, storedAi.id, storedSkipped.id].sort(),
-		);
+		expect(await connectionDates()).toEqual([
+			{id: stored.id, bookingDate: '2026-08-26', valueDate: '2026-08-27'},
+			{id: storedAi.id, bookingDate: '2026-08-28', valueDate: null},
+			{id: storedSkipped.id, bookingDate: null, valueDate: '2026-08-27'},
+		]);
 
-		const described = (row: typeof booked) => ({...row, remittance_information: ['Example Pharmacy card payment']});
+		const described = (row: typeof pending) => ({
+			...row,
+			remittance_information: ['Example Pharmacy card payment'],
+		});
 		await synchronizeProviderRows(connection.id, [
 			described(booked),
 			described(bookedAi),

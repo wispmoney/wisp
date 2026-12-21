@@ -282,7 +282,7 @@ describe('Export all data', () => {
 		expect((await owner.agent.get('/data-exports/latest').expect(200)).body).toEqual({export: null});
 		expect(await app.get(DataExportService).removeExpired()).toBe(1);
 	}, 60_000);
-	it('exports the rows a Transactions filter matches as the same CSV, oldest first, with no booking date for a pending row', async () => {
+	it('exports the rows a Transactions filter matches as the same CSV, oldest first, with a pending row’s booking date only when one is stored', async () => {
 		const {agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		const gymMonths = ['06', '07', '08', '09'];
 		await importFile(
@@ -301,6 +301,8 @@ describe('Export all data', () => {
 							{amount: '12.40', indicator: 'DBIT', bookingDate: '2026-10-05', info: 'Example Bakery'},
 							{amount: '30.00', indicator: 'DBIT', bookingDate: '2026-10-06', info: 'Example Garage'},
 							{amount: '8.10', indicator: 'DBIT', bookingDate: '2026-10-08', info: 'Example Bakery'},
+							{amount: '9.20', indicator: 'DBIT', bookingDate: '2026-10-10', info: 'Example Bakery'},
+							{amount: '10.30', indicator: 'DBIT', bookingDate: '2026-10-12', info: 'Example Bakery'},
 						],
 					},
 				]),
@@ -312,6 +314,20 @@ describe('Export all data', () => {
 		await rows.update(
 			{bookingDate: '2026-10-08'},
 			{category: 'NEEDS_REVIEW', transactionStatus: 'PDNG', bookingDate: null, valueDate: '2026-10-08'},
+		);
+		await rows.update(
+			{bookingDate: '2026-10-10'},
+			{transactionDate: '2026-10-09', valueDate: '2026-10-09', valueDateFilled: true},
+		);
+		await rows.update(
+			{bookingDate: '2026-10-12'},
+			{
+				transactionDate: '2026-10-12',
+				transactionStatus: 'PDNG',
+				bookingDateFilled: true,
+				valueDate: '2026-10-12',
+				valueDateFilled: true,
+			},
 		);
 
 		const response = await agent
@@ -338,9 +354,11 @@ describe('Export all data', () => {
 			'Note',
 			'Tags',
 		]);
-		expect(lines.map((line) => [0, 6, 7, 11].map((column) => line.split(',')[column]))).toEqual([
-			['2026-10-05', '-12.40', 'booked', ''],
-			['', '-8.10', 'pending', '"Uncategorized"'],
+		expect(lines.map((line) => [0, 1, 2, 6, 7, 11].map((column) => line.split(',')[column]))).toEqual([
+			['2026-10-05', '2026-10-05', '', '-12.40', 'booked', ''],
+			['', '2026-10-08', '', '-8.10', 'pending', '"Uncategorized"'],
+			['2026-10-10', '2026-10-09', '2026-10-09', '-9.20', 'booked', ''],
+			['2026-10-12', '2026-10-12', '2026-10-12', '-10.30', 'pending', ''],
 		]);
 
 		const gym = (await transactionsOf(agent)).find(({displayDescription}) => displayDescription === 'Example Gym')!;
