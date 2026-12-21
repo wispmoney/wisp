@@ -74,7 +74,7 @@ for (const viewport of [
 ]) {
   const wide = viewport.width >= 1024;
 
-  test(`shows what is left to pay this month in a bar and by day, then next month, opens a bill at its address and hides it with undo at ${viewport.width}px`, async ({
+  test(`the month's bar splits what is paid, late and still due, and names each part on hover without moving the list at ${viewport.width}px`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
@@ -120,6 +120,13 @@ for (const viewport of [
       ]);
     await page.getByRole('heading', {name: 'Recurring', level: 1}).hover();
     await expect(reading).toHaveCount(0);
+  });
+
+  test(`the month lists late bills first, then the rest by day, folds the paid ones and ends with next month at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/recurring');
 
     await expect
       .poll(() => sectionNames(page))
@@ -142,6 +149,13 @@ for (const viewport of [
     await paidFold.click();
     await expect(paidFold).toHaveAttribute('aria-expanded', 'true');
     await expect(row(section(page, 'Paid in October'), GYM)).toContainText('Paid 3 Oct');
+  });
+
+  test(`a late bill opens at its address, stays open after a reload, and hides with undo at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/recurring');
 
     await row(section(page, 'Late'), ENERGY).getByRole('button').click();
     await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
