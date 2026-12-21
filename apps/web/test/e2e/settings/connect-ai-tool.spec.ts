@@ -120,7 +120,7 @@ for (const {device, width, minTouchHeight} of [
     expect(requests).not.toContain('POST');
   });
 
-  test(`on ${device}, the steps for Copilot, Codex, Cursor and Other show each tool's own link or settings`, async ({
+  test(`on ${device}, GitHub Copilot's steps link to an install in VS Code that asks for the token`, async ({
     page,
     freshAccount: _account,
   }) => {
@@ -141,10 +141,28 @@ for (const {device, width, minTouchHeight} of [
         {type: 'promptString', id: 'wisp-token', description: 'Wisp access token', password: true},
       ],
     });
+    expect(requests).not.toContain('POST');
+  });
+
+  test(`on ${device}, Codex's steps show its config.toml entry`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const requests = tokenRequests(page);
+    const {connect, tools, url} = await openSteps(page);
     await tools.getByRole('radio', {name: 'Codex'}).click();
     await expect(connect.getByRole('figure', {name: 'config.toml'}).locator('code')).toHaveText(
       `[mcp_servers.wisp]\nurl = "${url}"\nbearer_token_env_var = "WISP_TOKEN"`,
     );
+    expect(requests).not.toContain('POST');
+  });
+
+  test(`on ${device}, Cursor's steps link to an install that reads the token from the environment`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const requests = tokenRequests(page);
+    const {connect, tools, url} = await openSteps(page);
     await tools.getByRole('radio', {name: 'Cursor'}).click();
     const cursorLink = await connect
       .getByRole('link', {name: 'Install in Cursor', exact: true})
@@ -155,6 +173,15 @@ for (const {device, width, minTouchHeight} of [
       url,
       headers: {Authorization: 'Bearer ${env:WISP_TOKEN}'},
     });
+    expect(requests).not.toContain('POST');
+  });
+
+  test(`on ${device}, the steps for another tool show the server URL and one Create token`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const requests = tokenRequests(page);
+    const {connect, tools, url} = await openSteps(page);
     await tools.getByRole('radio', {name: 'Other'}).click();
     await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(url);
     await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(1);
