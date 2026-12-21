@@ -28,6 +28,16 @@ ruleTester.run('api-error-text/from-contracts', apiErrorText.rules['from-contrac
     {name: 'a message', code: `const a = 'You already have a tag with this name.';`, errors},
     {name: 'a title', code: `const a = <Panel title="Couldn't find this transaction" />;`, errors},
     {
+      name: 'a description',
+      code: `const a = 'There are no transactions with this merchant, or its name changed.';`,
+      errors,
+    },
+    {
+      name: 'a title and description joined',
+      code: `const a = "Couldn't find that device. It may already be logged out.";`,
+      errors,
+    },
+    {
       name: 'a message in JSX text over two lines',
       code: `const a = <p>\n  The email or password\n  is wrong.\n</p>;`,
       errors,

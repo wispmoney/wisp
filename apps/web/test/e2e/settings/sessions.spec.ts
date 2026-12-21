@@ -11,7 +11,7 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
-import {countAfterToasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const confirmation = (page: Page) => page.getByRole('dialog', {name: /^Log out /});
 
@@ -67,8 +67,9 @@ test.describe('Account Settings: Sessions', () => {
 
     await securitySettings(page).logOutDevice(securitySettings(page).otherDevices.first());
 
-    await expect(page.getByText("Couldn't find that device")).toBeVisible();
-    await expect(page.getByText('It may already be logged out.')).toBeVisible();
+    const notFound = toasts(page).filter({hasText: "Couldn't find that device"});
+    await expect(notFound).toContainText('It may already be logged out.');
+    expect(await countAfterToasts(page, notFound)).toBe(1);
     await expect(securitySettings(page).devices).toHaveCount(1);
   });
 

@@ -181,7 +181,7 @@ export function verificationCodeInvalidMessage({asksPassword}: {asksPassword: bo
 export const AUTH_ERROR_COPY = {
 	email_not_verified: {
 		title: "Your email isn't verified yet",
-		description: 'Verify it to keep using Wisp.',
+		description: 'Verify it to continue.',
 	},
 	invalid_token: {
 		title: "This link doesn't work or has expired",
@@ -189,7 +189,7 @@ export const AUTH_ERROR_COPY = {
 	},
 	session_expired: {
 		title: 'Your session has expired',
-		description: 'Log in again to keep using Wisp.',
+		description: 'Log in again to continue.',
 	},
 	email_change_link_invalid: {
 		title: "This verification link doesn't work or has expired",

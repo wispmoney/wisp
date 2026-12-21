@@ -26,6 +26,7 @@ import {
   importStatements,
   statementFile,
 } from '../../utils/statement-files';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const CARD_IBAN = 'GB82WEST12345698765432';
 
@@ -176,8 +177,9 @@ test.describe('imports in Settings and on Accounts', () => {
     const confirm = page.getByRole('dialog', {name: 'Remove this import?'});
     await confirm.getByRole('button', {name: 'Remove import'}).click();
 
-    await expect(page.getByText("Couldn't find this import")).toBeVisible();
-    await expect(page.getByText('It may already have been removed.')).toBeVisible();
+    const notFound = toasts(page).filter({hasText: "Couldn't find this import"});
+    await expect(notFound).toContainText('It may already have been removed.');
+    expect(await countAfterToasts(page, notFound)).toBe(1);
     await expect(confirm).toBeHidden();
     await expect(importRows(page)).toHaveCount(0);
   });

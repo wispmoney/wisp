@@ -63,7 +63,7 @@ By kind of text:
 ## API errors: two audiences
 
 - An error about the person's situation, such as a wrong password, a limit or a refused file, has one plain wording plus a code. People and AI agents read the same wording, and clients branch on the code. Both live in `packages/contracts`.
-- A text that needs a next step has a title and a description (`ErrorCopy` in `packages/contracts/src/errors.ts`). `message` is the two joined. Word both so they fit a screen, an API client and an AI tool. The web app chooses the text by code and words only lost connections and general fallbacks itself.
+- A text a screen shows in two parts has a title and a description (`ErrorCopy` in `packages/contracts/src/errors.ts`). `message` is the two joined. Word both so they fit a screen, an API client and an AI tool. The web app chooses the text by code and words only lost connections and general fallbacks itself.
 - An error about a malformed call, such as a missing field, a wrong type or a broken rule, is for whoever wrote the call. It names the field and the rule exactly and may use technical words.
 
 ## Checking

@@ -10,7 +10,7 @@ export type OperatorErrorCode = (typeof OPERATOR_ERROR_CODES)[number];
 export const OPERATOR_ERROR_COPY: Record<OperatorErrorCode, ErrorCopy> = {
 	not_operator: {
 		title: 'Only the operator can open this page',
-		description: "Your account isn't an operator account.",
+		description: 'Log in with an operator account to open it.',
 	},
 	operator_two_factor_off: {
 		title: 'Two-factor authentication is off',
