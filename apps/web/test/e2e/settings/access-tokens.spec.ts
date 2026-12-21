@@ -62,6 +62,12 @@ async function createInDialog(page: Page, password: string) {
   await tokensSection(page).getByRole('button', {name: 'New token', exact: true}).click();
   await dialog.getByLabel('Name', {exact: true}).fill(tokenMetadata.name);
   await dialog.getByLabel('Current password', {exact: true}).fill(password);
+  await dialog.getByRole('combobox', {name: 'Expiration'}).click();
+  await page
+    .getByRole('listbox')
+    .or(page.getByRole('dialog', {name: 'Expiration'}))
+    .getByText('1 year', {exact: true})
+    .click();
   const createdResponse = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' && response.url().endsWith('/personal-access-tokens'),

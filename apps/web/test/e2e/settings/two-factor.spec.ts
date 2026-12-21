@@ -1,10 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
-import type {
-  TwoFactorEnableRequest,
-  TwoFactorEnabled,
-  TwoFactorSetup,
-  TwoFactorSetupRequest,
-} from '@wisp/contracts';
+import type {TwoFactorEnableRequest, TwoFactorSetup, TwoFactorSetupRequest} from '@wisp/contracts';
 import {readFile} from 'node:fs/promises';
 
 import {
@@ -68,8 +63,8 @@ async function turnOnThroughApi(page: Page, password: string) {
     data: {code: authenticatorCode(secret)} satisfies TwoFactorEnableRequest,
     headers: APP_ORIGIN_HEADERS,
   });
-  const {backupCodes} = (await enabled.json()) as TwoFactorEnabled;
-  return {secret, backupCodes};
+  expect(enabled.ok()).toBe(true);
+  return secret;
 }
 
 function securityParts(page: Page) {
@@ -250,7 +245,7 @@ test.describe('Settings: two-factor authentication', () => {
     page,
     freshAccount,
   }) => {
-    const {secret} = await turnOnThroughApi(page, freshAccount.password);
+    const secret = await turnOnThroughApi(page, freshAccount.password);
     await page.setViewportSize({width: 1280, height: 800});
     await page.goto('/');
     await home(page).arrived();
@@ -274,15 +269,21 @@ test.describe('Settings: two-factor authentication', () => {
     await home(page).arrived();
   });
 
-  test('turning it off takes a backup code in place of the app, refuses a wrong password, and shows it off', async ({
+  test('turning it off takes a backup code saved during setup in place of the app, refuses a wrong password, and shows it off', async ({
     page,
     freshAccount,
   }) => {
-    const {backupCodes} = await turnOnThroughApi(page, freshAccount.password);
+    const {settings, setup, state, turnOn, turnOffButton, secret} = await startSetup(
+      page,
+      freshAccount.password,
+    );
+    await setup.getByLabel('6-digit code', {exact: true}).fill(authenticatorCode(secret));
+    await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
+    const codes = setup.getByRole('list', {name: 'Backup codes'}).getByRole('listitem');
+    await expect(codes).toHaveCount(10);
+    const savedCode = await codes.first().innerText();
+    await setup.getByRole('button', {name: 'Done', exact: true}).click();
     await page.setViewportSize({width: 390, height: 800});
-    await storeTheme(page, 'dark');
-    const {settings, state, turnOn, turnOffButton} = securityParts(page);
-    await page.goto('/settings/security');
     await turnOffButton.click();
     const turnOff = page.getByRole('dialog', {name: 'Turn off two-factor authentication'});
     await turnOff.getByLabel('Current password', {exact: true}).fill(freshAccount.password);
@@ -298,7 +299,7 @@ test.describe('Settings: two-factor authentication', () => {
     expect(switchAfter.y).toBeCloseTo(switchBefore.y, 0);
     await expectNoHorizontalOverflow(page);
     expect(await scrollsSideways(turnOff)).toBe(false);
-    await backupCode.fill(backupCodes[0]);
+    await backupCode.fill(savedCode);
     const turnOffPassword = turnOff.getByLabel('Current password', {exact: true});
     await turnOffPassword.fill('example-wrong-password');
     await turnOff.getByRole('button', {name: 'Turn off', exact: true}).click();
