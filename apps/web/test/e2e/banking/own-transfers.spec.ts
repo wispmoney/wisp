@@ -99,10 +99,11 @@ test.describe('own transfers', () => {
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
 
-    const ibanCategory = transactionRow(page, IBAN_PAIR_OUTGOING).line;
-    await expect(ibanCategory).toHaveText('Own transfer');
-    const activityTile = ibanCategory.locator('svg.lucide-refresh-cw').locator('..');
-    expect(await boxOf(activityTile)).toMatchObject({width: 16, height: 16});
+    const ibanRow = transactionRow(page, IBAN_PAIR_OUTGOING);
+    await expect(ibanRow.line).toHaveText('Own transfer');
+    await expect(ibanRow.tile.locator('svg.lucide-arrow-left-right')).toBeVisible();
+    await expect(ibanRow.categoryMark.locator('svg.lucide-arrow-left-right')).toBeVisible();
+    expect(await boxOf(ibanRow.categoryMark)).toMatchObject({width: 23, height: 23});
     await expect(transactionRow(page, COINCIDENCE_OUTGOING).line).not.toContainText('Own transfer');
 
     await page.goto(`/transactions?transactionId=${ids.ibanPairOutgoing}`);
@@ -127,8 +128,9 @@ test.describe('own transfers', () => {
     await expect(movement).toContainText('Account not connected');
     await inspector.getByRole('button', {name: 'Close transaction details'}).click();
 
-    await filterPanel(page).open('Cash flow');
-    await page.getByRole('option', {name: 'Own transfer', exact: true}).click();
+    await filterPanel(page).open('Type');
+    await filterPanel(page).choice('Own transfer').click();
+    await filterPanel(page).close();
     await expect(transactionList(page).rows).toHaveCount(5);
     await expect(page).toHaveURL(/OWN_TRANSFER/);
   });

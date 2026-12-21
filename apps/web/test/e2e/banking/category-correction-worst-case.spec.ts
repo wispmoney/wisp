@@ -22,7 +22,7 @@ const withinItsRow = (element: HTMLElement) => {
   return box.left >= row.left && box.right <= row.right;
 };
 
-async function openWorstCasePreview(page: Page, bankData: BankData, largeTextActionHeight: number) {
+async function openWorstCasePreview(page: Page, bankData: BankData) {
   const rows = Array.from({length: 100}, (_, index) => {
     const day = new Date(Date.UTC(2026, 8, 9) - index * 86_400_000).toISOString().slice(0, 10);
     if (index === 2) return otherPayment(day, 'SHOPPING', {description: LONG_NAME});
@@ -54,7 +54,7 @@ async function openWorstCasePreview(page: Page, bankData: BankData, largeTextAct
         async (button) => (await boxOf(button)).height,
       ),
     );
-  await expect.poll(actionHeights).toEqual([largeTextActionHeight, largeTextActionHeight]);
+  await expect.poll(actionHeights).toEqual([72, 72]);
   const longRow = step.getByRole('checkbox', {
     name: `${LONG_NAME}, 7 Sep 2026, -€12.00`,
     exact: true,
@@ -112,11 +112,7 @@ test('on a desktop, a long worst-case preview names its category in full, scroll
 }) => {
   test.slow();
   await page.setViewportSize({width: 1440, height: 900});
-  const {id, others, writes, step, move, headingTop} = await openWorstCasePreview(
-    page,
-    bankData,
-    48,
-  );
+  const {id, others, writes, step, move, headingTop} = await openWorstCasePreview(page, bankData);
   const list = step.getByTestId('category-impact-body');
   const listViewport = list.locator('> [data-radix-scroll-area-viewport]');
   await wheelDown(page, await boxOf(listViewport));
@@ -125,7 +121,7 @@ test('on a desktop, a long worst-case preview names its category in full, scroll
     .toBeGreaterThan(100);
   expect((await boxOf(step.getByRole('heading', {level: 2}))).y).toBe(headingTop);
 
-  await page.setViewportSize({width: 1440, height: 320});
+  await page.setViewportSize({width: 1440, height: 395});
   const outer = step.getByTestId('category-impact-step');
   const whole = outer.locator('> [data-radix-scroll-area-viewport]');
   await expect(outer.locator('> [data-orientation="vertical"]')).toBeVisible();
@@ -152,11 +148,7 @@ test('on a phone, a long worst-case preview names its category in full, scrolls 
 }) => {
   test.slow();
   await page.setViewportSize({width: 320, height: 640});
-  const {id, others, writes, step, move, headingTop} = await openWorstCasePreview(
-    page,
-    bankData,
-    72,
-  );
+  const {id, others, writes, step, move, headingTop} = await openWorstCasePreview(page, bankData);
   const list = step.getByTestId('category-impact-body');
   await scrollUnderFinger(page, await boxOf(list), browserName);
   await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);

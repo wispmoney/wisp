@@ -314,9 +314,12 @@ for (const theme of ['light', 'dark'] as const) {
       expect(close.y - studio.panel.y, 'pinned Close').toBeLessThanOrEqual(16);
       await expect(studio.details.close).toHaveCSS(
         'background-color',
-        await studio.details.root.evaluate(
-          (element) => getComputedStyle(element.closest('aside')!).backgroundColor,
-        ),
+        await studio.details.root.evaluate((element) => {
+          let behind = element;
+          while (getComputedStyle(behind).backgroundColor === 'rgba(0, 0, 0, 0)')
+            behind = behind.parentElement!;
+          return getComputedStyle(behind).backgroundColor;
+        }),
       );
       expect(
         await studio.details.close.evaluate((element) =>

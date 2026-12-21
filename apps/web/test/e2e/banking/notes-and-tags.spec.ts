@@ -147,8 +147,6 @@ test.describe('notes and tags', () => {
       await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/tagged Rome trip/);
       await expect(rowButton(page, 'Example Railways')).toHaveAccessibleName(/tagged Rome trip/);
       await expect(rowButton(page, 'Example Museum')).not.toHaveAccessibleName(/tagged/);
-      await rowButton(page, 'Example Hotel').getByText('Rome trip', {exact: true}).hover();
-      await expect(page.getByRole('tooltip')).toHaveText('Rome trip');
       expect((await savedTags(page)).map(({name, color}) => ({name, color}))).toEqual([
         {name: 'Rome trip', color: 'blue'},
       ]);
@@ -208,11 +206,12 @@ test.describe('notes and tags', () => {
         );
       });
       await panel.getByRole('option', {name: /Rome trip/}).click();
+      await expect(filterChip(page, 'Rome trip')).toBeHidden();
+      await filterPanel(page).close();
       expect((await filtered).ok()).toBe(true);
-      await page.keyboard.press('Escape');
       await expect(filterChip(page, 'Rome trip')).toBeVisible();
       const totals = transactionList(page).totals;
-      await expect.poll(() => visibleText(totals)).toContain('Spent €300.50');
+      await expect.poll(() => visibleText(totals)).toContain('Spending €300.50');
       const rows = transactionList(page).rows.getByRole('checkbox');
       await expect(rows).toHaveCount(2);
       await expect(rows.nth(0)).toHaveAccessibleName('Select Example Railways');
@@ -221,13 +220,13 @@ test.describe('notes and tags', () => {
 
       await page.reload();
       await expect(filterChip(page, 'Rome trip')).toBeVisible();
-      await expect.poll(() => visibleText(totals)).toContain('Spent €300.50');
+      await expect.poll(() => visibleText(totals)).toContain('Spending €300.50');
       await expect(rowButton(page, 'Example Hotel')).toBeVisible();
       await expect(rowButton(page, 'Example Railways')).toBeVisible();
       await expect(rowButton(page, 'Example Museum')).toBeHidden();
     });
 
-    test('opens a tag total from Insights as the rows with that tag in Transactions', async ({
+    test('opens a tag total from Trends as the rows with that tag in Transactions', async ({
       page,
       bankData,
     }) => {
@@ -237,7 +236,7 @@ test.describe('notes and tags', () => {
         'Example Railways': [ITALY],
         'Example Museum': [ITALY],
       });
-      await page.goto('/insights?period=2026-10&by=tag');
+      await page.goto('/trends?period=2026-10&by=tag');
       const tagged = page.getByRole('region', {name: 'By tag'}).getByRole('listitem');
       await expect(tagged).toHaveCount(1);
       await expect(tagged).toContainText(/^Italy100%€319/);
@@ -253,7 +252,9 @@ test.describe('notes and tags', () => {
       expect(sent.get('filter[date][from]')).toBe('2026-10-01');
       expect(sent.get('filter[date][to]')).toBe('2026-10-12');
       await expect(filterChip(page, 'Italy')).toBeVisible();
-      await expect.poll(() => visibleText(transactionList(page).totals)).toContain('Spent €318.50');
+      await expect
+        .poll(() => visibleText(transactionList(page).totals))
+        .toContain('Spending €318.50');
       const payments = page.getByRole('button', {name: /^Example .*tagged Italy/});
       await expect(payments).toHaveCount(3);
       expect(
@@ -706,11 +707,9 @@ test.describe('notes and tags', () => {
       await expect(rowButton(page, 'Example Railways')).toHaveAccessibleName(
         /with a note, tagged A rather long tag name for work/,
       );
-      await expect(
-        rowButton(page, 'Example Railways').getByText('A rather long tag name for work', {
-          exact: true,
-        }),
-      ).toBeVisible();
+      const row = transactionRow(page, 'Example Railways');
+      await expect(row.line).toContainText('A rather long tag name for work');
+      await expect(row.line.locator('svg')).toBeVisible();
       await expect(
         transactionList(page).rows.filter({
           has: page.getByRole('button', {name: /, (with a note|tagged)/}),

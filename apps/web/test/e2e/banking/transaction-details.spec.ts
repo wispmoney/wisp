@@ -113,22 +113,22 @@ test.describe('the transaction list and its details', () => {
     await page.clock.setFixedTime(NOW);
   });
 
-  test('lists transactions by day under their count, with a row still being categorized', async ({
+  test('lists transactions by day beside their count, with a row still being categorized', async ({
     page,
   }) => {
     await page.goto('/transactions');
     const list = transactionList(page);
     const coffee = transactionRow(page, COFFEE);
     await expect(coffee.root).toBeVisible();
-    await expect(list.totalsFigures.first()).toHaveText('12 transactions');
+    await expect(list.totalsCount).toHaveText('12 transactions');
     const day = list.day('Monday 24 August');
-    await expect(day.getByRole('heading', {name: 'Monday 24 August'})).toBeVisible();
+    await expect(day.getByRole('heading', {name: 'Mon 24 Aug', exact: true})).toBeVisible();
     await expect(day.getByRole('listitem')).toContainText([COFFEE]);
     await expect(coffee.line).toHaveText('Categorizing…');
-    await expect(coffee.open.getByRole('paragraph')).toHaveCount(2);
+    await expect(coffee.account).toHaveCount(0);
   });
 
-  test('a search that matches nothing says so, and Clear filters lists every transaction again', async ({
+  test('a search that matches nothing says so, and Clear search and filters lists every transaction again', async ({
     page,
   }) => {
     await page.goto('/transactions');
@@ -136,11 +136,11 @@ test.describe('the transaction list and its details', () => {
     const coffee = transactionRow(page, COFFEE);
     await expect(coffee.root).toBeVisible();
     await list.search.fill('does not exist');
-    await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
-    await expect(page.getByText('Nothing matches "does not exist".')).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'No matches', exact: true})).toBeVisible();
+    await expect(page.getByText('Try a merchant, note or exact amount.')).toBeVisible();
     await expect(list.totals).toHaveCount(0);
 
-    await page.getByRole('button', {name: 'Clear filters'}).click();
+    await page.getByRole('button', {name: 'Clear search and filters'}).click();
     await expect(coffee.root).toBeVisible();
   });
 
@@ -574,7 +574,7 @@ test('categorizes a transaction from its details, and the list shows the new cat
   await details.close.click();
   await expect(details.root).toBeHidden();
   await expect(row.line).toHaveText('Services');
-  await expect(row.line.locator('svg').locator('..')).toHaveAttribute('style', colour);
+  await expect(row.categoryMark).toHaveAttribute('style', colour);
   await row.open.click();
   await expect(details.root).toBeVisible();
   await expect(details.category).toHaveText('Services');

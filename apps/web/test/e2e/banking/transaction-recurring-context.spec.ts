@@ -55,7 +55,7 @@ const paymentRows = (page: Page) =>
 
 async function seriesUrl(series: Locator) {
   const href = await series.getAttribute('href');
-  expect(href).toMatch(/^\/recurring\?series=[\da-f]{32}$/);
+  expect(href).toMatch(/^\/upcoming\?series=[\da-f]{32}$/);
   return href!;
 }
 
