@@ -2505,10 +2505,12 @@ describe('RecurringSeries', () => {
 			const {freshOwner, connection, read, link} = await renamedPlan();
 			try {
 				const [joined] = byName((await read()).series, 'Example Motion Exampletown');
-				const statuses = (await Promise.all([link(joined.key, false), link(joined.key, false)])).map(
-					({status}) => status,
+				const replies = await Promise.all([link(joined.key, false), link(joined.key, false)]);
+				const [done, refused] = replies.sort((a, b) => a.status - b.status);
+				expect(done.status).toBe(204);
+				expect([refusal(409, 'recurring_changed'), refusal(404, 'recurring_not_found')]).toContainEqual(
+					refused.body,
 				);
-				expect(statuses.sort((a, b) => a - b)).toEqual([204, statuses.includes(409) ? 409 : 404]);
 				const unlinks: Repository<RecurringContinuationUnlink> = app.get(
 					getRepositoryToken(RecurringContinuationUnlink),
 				);

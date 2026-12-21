@@ -489,9 +489,7 @@ describe('Joining imported accounts into synced ones', () => {
 				.set('Origin', ORIGIN)
 				.send({join: [first, second], keepApart: [third]})
 				.expect(409);
-			expect(refused.body).toMatchObject({
-				message: 'These accounts can no longer be joined. Reload and try again.',
-			});
+			expect(refused.body).toEqual(refusal(409, 'join_unavailable'));
 			expect(refresh).toHaveBeenCalledWith(owner.id, {kind: 'removal'});
 		} finally {
 			spy.mockRestore();

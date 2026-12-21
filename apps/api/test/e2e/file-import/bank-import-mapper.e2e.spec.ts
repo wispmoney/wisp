@@ -571,6 +571,15 @@ describe('Bank import column mapper', () => {
 			{code: 'direction_words_missing'},
 		],
 		[
+			'uses one word for both directions',
+			{
+				...columns(['date', 1], ['direction', 2], ['amount', 4]),
+				amount: 'direction',
+				direction: {moneyOut: 'Out', moneyIn: ' Out '},
+			},
+			malformed('.direction.moneyIn', 'Must differ from moneyOut.'),
+		],
+		[
 			"leaves out the balance's side",
 			columns(['date', 1], ['balance', 3], ['amount', 4]),
 			{code: 'balance_side_missing'},
@@ -670,6 +679,16 @@ describe('Bank import column mapper', () => {
 			{code: 'invalid_request', fields: [{field: 'bankName', rule: 'Must contain 1 to 60 characters.'}]},
 		],
 		[
+			'under a name longer than Wisp stores',
+			{bankName: '\u2708\ufe0f'.repeat(31), currency: 'EUR'},
+			{code: 'invalid_request', fields: [{field: 'bankName', rule: 'Must contain 1 to 60 characters.'}]},
+		],
+		[
+			'in a currency that does not exist',
+			{bankName: 'Example Card', currency: 'ZZZ'},
+			{code: 'invalid_request', fields: [{field: 'currency', rule: expect.any(String)}]},
+		],
+		[
 			'without the currency the file lacks',
 			{bankName: 'Example Card'},
 			refusal('currency_needed', 'Choose the currency of this file.'),
@@ -692,6 +711,7 @@ describe('Bank import column mapper', () => {
 		await agent.post(`/bank-imports/layout-proposals/${rejected.body.id}/reject`).set('Origin', ORIGIN).expect(204);
 
 		expect(await proposals.findOneByOrFail({id: rejected.body.id})).toMatchObject({status: 'rejected'});
+		await correct(agent, rejected.body.id, CARD_CSV, {...CARD_MAPPING, dateFormat: 'YYYY'}).expect(400);
 		const closed = await confirm(agent, rejected.body.id, {bankName: 'Example Bank', currency: 'GBP'}).expect(409);
 		expect(closed.body).toEqual(layoutRefusal(409, 'preview_closed'));
 		const stillClosed = await correct(
@@ -1377,7 +1397,10 @@ describe('Bank import column mapper', () => {
 			dateCheck: {written: '02/03/2026', date: '2026-03-02'},
 			preview: {accounts: [], totals: [{currency: 'EUR', moneyIn: '1800.00', moneyOut: '677.60'}]},
 		});
-		await confirm(agent, proposed.body.id, {bankName: 'Example Bank'}).expect(400);
+		await confirm(agent, proposed.body.id, {bankName: 'Example Bank'}).expect(
+			400,
+			layoutRefusal(400, 'currency_needed'),
+		);
 		expectInvalidField(
 			await confirm(agent, proposed.body.id, {bankName: '', currency: 'HRK'}).expect(400),
 			'bankName',

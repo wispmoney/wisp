@@ -764,7 +764,10 @@ describe('BankConnectionController', () => {
 		try {
 			deleteSession.mockClear();
 			await redis.set(lockKey, 'active-sync', 'EX', 60);
-			await verifiedAgent.delete(`/bank-connections/${connection.id}`).send({confirmation: 'DELETE'}).expect(409);
+			await verifiedAgent
+				.delete(`/bank-connections/${connection.id}`)
+				.send({confirmation: 'DELETE'})
+				.expect(409, refusal(409, 'sync_running'));
 			expect(await bankConnectionRepository.findOneBy({id: connection.id})).not.toBeNull();
 			expect(deleteSession).not.toHaveBeenCalled();
 		} finally {

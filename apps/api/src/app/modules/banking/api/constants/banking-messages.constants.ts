@@ -16,7 +16,7 @@ const RANGE_UNITS: Record<BalanceTrendInterval, string> = {
 export const RANGE_BACKWARDS = "The end date can't be before the start date.";
 export const RANGE_AFTER_AS_OF = "The end date can't be after the given date.";
 export const rangeTooLong = (interval: BalanceTrendInterval) =>
-	`A report by ${interval} can cover at most ${MAX_RANGE_PERIODS[interval]} ${RANGE_UNITS[interval]}.`;
+	`A report by ${interval} can cover at most ${MAX_RANGE_PERIODS[interval]} ${RANGE_UNITS[interval]}, counting partial ones.`;
 
 export const BANKING_CONSENT_EXPIRED = BANK_CONNECTION_ERROR_MESSAGES.bank_access_ended;
 

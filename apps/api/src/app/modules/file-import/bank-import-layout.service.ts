@@ -314,9 +314,11 @@ export class BankImportLayoutService {
 			if (reservedForLayout)
 				throw new BankImportLayoutRefusalException(400, 'bank_name_reserved', {bank: reservedForLayout});
 			if (proposal.currencyNeeded) {
-				if (typeof request.currency !== 'string' || !IMPORT_CURRENCY_CODES.has(request.currency)) {
-					throw new BankImportLayoutRefusalException(400, 'currency_needed');
-				}
+				if (request.currency === undefined) throw new BankImportLayoutRefusalException(400, 'currency_needed');
+				if (!IMPORT_CURRENCY_CODES.has(request.currency))
+					throw invalidRequest([
+						{field: 'currency', rule: 'Must be a currency in use, or one the ECB has rates for.'},
+					]);
 			} else if (request.currency !== undefined) {
 				throw invalidRequest([{field: 'currency', rule: 'Leave out the currency: this file states it.'}]);
 			}

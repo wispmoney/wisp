@@ -47,6 +47,8 @@ export function parseLayoutCorrection(value: unknown): CorrectBankImportLayoutPr
 	}
 	const correction = correctBankImportLayoutProposalRequestSchema.safeParse(parsed);
 	if (!correction.success) throw invalidSchemaRequest(correction.error, [BANK_IMPORT_MAPPING_FIELD]);
+	if (!CSV_DATE_FORMATS.some((format) => format === correction.data.dateFormat))
+		throw refuseMapping('dateFormat', `Must be one of ${CSV_DATE_FORMATS.join(', ')}.`);
 	return correction.data;
 }
 
@@ -60,8 +62,6 @@ export function correctLayout(
 	const byColumn = new Map<number, BankImportLayoutField[]>();
 	type Entry = CorrectBankImportLayoutProposalRequest['columns'][number] & {index: number};
 	const byField = new Map<BankImportLayoutField, Entry[]>();
-	if (!CSV_DATE_FORMATS.some((format) => format === correction.dateFormat))
-		throw refuseMapping('dateFormat', `Must be one of ${CSV_DATE_FORMATS.join(', ')}.`);
 	for (const [index, entry] of correction.columns.entries()) {
 		if (entry.column > columnCount) throw refuse('column_not_in_file', {column: entry.column});
 		if (entry.onlyFor && !BY_DIRECTION_FIELDS.has(entry.field)) {
@@ -118,7 +118,8 @@ export function correctLayout(
 	} else if (kind === 'direction') {
 		const moneyOut = correction.direction?.moneyOut.trim();
 		const moneyIn = correction.direction?.moneyIn.trim();
-		if (!moneyOut || !moneyIn || moneyOut === moneyIn) throw refuse('direction_words_missing');
+		if (!moneyOut || !moneyIn) throw refuse('direction_words_missing');
+		if (moneyOut === moneyIn) throw refuseMapping('direction.moneyIn', 'Must differ from moneyOut.');
 		amount = {kind, column: one('amount')!, directionColumn: one('direction')!, debit: moneyOut, credit: moneyIn};
 	} else {
 		amount = {kind, column: one('amount')!};

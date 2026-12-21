@@ -548,7 +548,9 @@ export type BankImportCorrectedLayoutProposal = Omit<BankImportLayoutProposal, '
 /** `POST /bank-imports/layout-proposals/:proposalId/confirm`, answered with the saved `BankImportLayout` (201). */
 export const confirmBankImportLayoutProposalRequestSchema = z.object({
 	/** 1 to 60 characters as sent, and still at least one once control characters are spaces and spacing is cut and collapsed. */
-	bankName: characterText(1, 60).pipe(bankNameText(60)),
+	bankName: characterText(1, 60)
+		.pipe(bankNameText(60))
+		.refine((name) => name.length <= 60, 'Must contain 1 to 60 characters.'),
 	/** Required when the proposal's `currencyNeeded`; otherwise left out. */
 	currency: z
 		.string()

@@ -769,7 +769,7 @@ describe('Undo a correction', () => {
 				if (!fault) await fixtures.transactions.update(ids.corrected, {bankAccountId: otherAccount.id});
 				await corrections.commitTransaction();
 
-				expect((await undo).status).toBe(409);
+				expect((await undo).body).toEqual(refusal(409, 'sync_running'));
 				expect(await read('corrected')).toMatchObject({category: 'TRAVEL', categorySource: 'MANUAL'});
 				if (fault) expect(await readFollower()).toMatchObject({category: 'TRAVEL', categorySource: 'HISTORY'});
 			} finally {
