@@ -8,13 +8,11 @@ export const characterCount = (value: string) =>
 	value.length - (value.match(PRESENTATION_SEQUENCE)?.length ?? 0) - (value.match(SURROGATE_PAIR)?.length ?? 0);
 
 /** Text of `min` to `max` characters, counted by {@link characterCount}. */
-export const characterText = (min: number, max: number) =>
-	z
-		.string()
-		.refine(
-			(value) => characterCount(value) >= min && characterCount(value) <= max,
-			min === 0 ? `Must contain at most ${max} characters.` : `Must contain ${min} to ${max} characters.`,
-		);
+export const characterText = (
+	min: number,
+	max: number,
+	rule = min === 0 ? `Must contain at most ${max} characters.` : `Must contain ${min} to ${max} characters.`,
+) => z.string().refine((value) => characterCount(value) >= min && characterCount(value) <= max, rule);
 
 /** Text cut of surrounding spaces, then {@link characterText}. */
 export const trimmedText = (min: number, max: number) => z.string().trim().pipe(characterText(min, max));
@@ -84,7 +82,7 @@ function isEmailAddress(value: string): boolean {
 export const emailAddress = () => z.string().trim().toLowerCase().refine(isEmailAddress, 'Must be an email address.');
 
 /** ISO 3166-1 alpha-2 codes, upper case. */
-export const COUNTRY_CODES: ReadonlySet<string> = new Set([
+const COUNTRY_CODES: ReadonlySet<string> = new Set([
 	'AD',
 	'AE',
 	'AF',

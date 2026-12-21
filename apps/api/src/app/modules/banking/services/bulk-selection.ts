@@ -2,7 +2,6 @@ import {NotFoundException} from '@nestjs/common';
 import type {BankTransactionBulkSelection, BankTransactionFilter} from '@wisp/contracts';
 import {EntityManager} from 'typeorm';
 
-import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
 import {BANKING_TRANSACTION_NOT_FOUND} from '../api/constants/banking-messages.constants';
@@ -12,11 +11,8 @@ import {applyBankTransactionFilters, createOwnerScopedQuery} from './bank-transa
 
 export type BulkSelection = {transactionIds: readonly string[]} | {filter: BankTransactionFilter};
 
-export function toBulkSelection({transactionIds, filter}: BankTransactionBulkSelection): BulkSelection {
-	if (transactionIds && !filter) return {transactionIds};
-	if (filter && !transactionIds) return {filter};
-	throw invalidRequest([{field: 'transactionIds', rule: 'Send either transactionIds or filter'}]);
-}
+export const toBulkSelection = ({transactionIds, filter}: BankTransactionBulkSelection): BulkSelection =>
+	transactionIds ? {transactionIds} : {filter: filter!};
 
 export type ResolvedBulkSelection =
 	{transactionIds: readonly string[]} | {filter: BankTransactionFilter; recurringIds: readonly string[] | undefined};

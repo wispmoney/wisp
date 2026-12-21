@@ -3459,6 +3459,7 @@ describe('Bank imports', () => {
 			[oldAccount.id, [STATEMENT_FILES[2], OTHER_STATEMENT]],
 			[dollarAccount.id, [STATEMENT_FILES[2]]],
 			[otherIbanAccount.id, [STATEMENT_FILES[2]]],
+			['FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF', [STATEMENT_FILES[2]]],
 		] as const) {
 			const refused = await drop(agent, [...files])
 				.field('bankAccountId', bankAccountId)

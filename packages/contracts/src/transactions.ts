@@ -9,7 +9,7 @@ import {type ReportScope, type ReportScopeQuery, reportScopeQuerySchema} from '.
 import type {ErrorResponse} from './errors.js';
 import {MERCHANT_GROUP_ID_PATTERN} from './merchants.js';
 import {queryDecoded, queryNumber} from './query.js';
-import {calendarDate, characterCount, characterText, nullAsMissing} from './request-fields.js';
+import {calendarDate, characterText, nullAsMissing} from './request-fields.js';
 import {RECURRING_SERIES_KEY_PATTERN, type RecurringCadence, type RecurringSeriesStatus} from './recurring.js';
 import type {Tag} from './tags.js';
 
@@ -233,7 +233,7 @@ export type BankTransactionInternalMovementKind = (typeof BANK_TRANSACTION_INTER
 const DATE_SORT_FIELD_OLDER_CLIENTS_SEND = 'bookingDate';
 /** Text of at most `max` characters, named `name` in the refusal; a character written with two UTF-16 units, or with a variation selector, counts once. */
 export const limitedText = (name: string, max: number) =>
-	z.string().refine((value) => characterCount(value) <= max, `${name} must contain at most ${max} characters.`);
+	characterText(0, max, `${name} must contain at most ${max} characters.`);
 
 /** Search text of at most `max` characters, counted as {@link limitedText} counts them. */
 export const searchText = (max: number) => limitedText('Search', max);
@@ -504,18 +504,34 @@ export const bankTransactionCategoryUpdateSchema = z.object({
 	applyToTransactionIds: nullAsMissing(z.array(z.uuidv4()).max(MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS)),
 }) satisfies z.ZodType<BankTransactionCategoryUpdate>;
 
-export const bankTransactionBulkSelectionSchema = z.object({
+const bulkSelectionFields = z.object({
 	transactionIds: nullAsMissing(z.array(z.uuidv4()).min(1).max(BANK_TRANSACTION_BULK_MAX_IDS)),
 	filter: nullAsMissing(bankTransactionFilterQuerySchema),
-}) satisfies z.ZodType<BankTransactionBulkSelection>;
+});
 
-export const bankTransactionBulkCategoryPreviewRequestSchema = bankTransactionBulkSelectionSchema.extend({
-	category: z.enum(REUSABLE_MANUAL_CATEGORIES),
-}) satisfies z.ZodType<BankTransactionBulkCategoryPreviewRequest>;
+const withOneSelection = <T extends z.ZodType<BankTransactionBulkSelection>>(request: T) =>
+	request.superRefine(({transactionIds, filter}, context) => {
+		if ((transactionIds === undefined) === (filter === undefined))
+			context.addIssue({
+				code: 'custom',
+				path: ['transactionIds'],
+				message: 'Send either transactionIds or filter',
+			});
+	});
 
-export const bankTransactionBulkCategoryUpdateSchema = bankTransactionBulkCategoryPreviewRequestSchema.extend({
-	scope: z.enum(BANK_TRANSACTION_BULK_CATEGORY_SCOPES),
-}) satisfies z.ZodType<BankTransactionBulkCategoryUpdate>;
+export const bankTransactionBulkSelectionSchema = withOneSelection(
+	bulkSelectionFields,
+) satisfies z.ZodType<BankTransactionBulkSelection>;
+
+const bulkCategoryFields = bulkSelectionFields.extend({category: z.enum(REUSABLE_MANUAL_CATEGORIES)});
+
+export const bankTransactionBulkCategoryPreviewRequestSchema = withOneSelection(
+	bulkCategoryFields,
+) satisfies z.ZodType<BankTransactionBulkCategoryPreviewRequest>;
+
+export const bankTransactionBulkCategoryUpdateSchema = withOneSelection(
+	bulkCategoryFields.extend({scope: z.enum(BANK_TRANSACTION_BULK_CATEGORY_SCOPES)}),
+) satisfies z.ZodType<BankTransactionBulkCategoryUpdate>;
 
 export const bankTransactionOwnTransferUpdateSchema = z.object({
 	override: z.enum(OWN_TRANSFER_OVERRIDES).nullable(),
@@ -525,8 +541,8 @@ export const bankTransactionLeftOutOfTotalsUpdateSchema = z.object({
 	leftOutOfTotals: z.boolean(),
 }) satisfies z.ZodType<BankTransactionLeftOutOfTotalsUpdate>;
 
-export const bankTransactionBulkLeftOutOfTotalsUpdateSchema = bankTransactionBulkSelectionSchema.extend(
-	bankTransactionLeftOutOfTotalsUpdateSchema.shape,
+export const bankTransactionBulkLeftOutOfTotalsUpdateSchema = withOneSelection(
+	bulkSelectionFields.extend(bankTransactionLeftOutOfTotalsUpdateSchema.shape),
 ) satisfies z.ZodType<BankTransactionBulkLeftOutOfTotalsUpdate>;
 
 export const bankTransactionNoteUpdateSchema = z.object({
@@ -542,6 +558,6 @@ export const bankTransactionTagsUpdateSchema = z.object({
 	tagIds: z.array(z.uuidv4()).max(BANK_TRANSACTION_MAX_TAGS),
 }) satisfies z.ZodType<BankTransactionTagsUpdate>;
 
-export const bankTransactionBulkTagUpdateSchema = bankTransactionBulkSelectionSchema.extend({
-	tagId: z.uuidv4(),
-}) satisfies z.ZodType<BankTransactionBulkTagUpdate>;
+export const bankTransactionBulkTagUpdateSchema = withOneSelection(
+	bulkSelectionFields.extend({tagId: z.uuidv4()}),
+) satisfies z.ZodType<BankTransactionBulkTagUpdate>;

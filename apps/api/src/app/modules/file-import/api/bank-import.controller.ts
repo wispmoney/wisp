@@ -63,7 +63,8 @@ const ONE_FILE = 'Send exactly one file.';
 const INVALID_BANK_ID = 'bankId must name a bank of the list, or other.';
 const UUID_PIPE = new UuidPipe('4');
 const ANY_UUID = z.uuid();
-const isUuid = (value: unknown): value is string => ANY_UUID.safeParse(value).success;
+const isUuid = (value: unknown): value is string =>
+	typeof value === 'string' && ANY_UUID.safeParse(value.toLowerCase()).success;
 
 @Controller('bank-imports')
 @UseGuards(FileImportEnabledGuard)
