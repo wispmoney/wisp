@@ -1,6 +1,5 @@
 import {hashKey, keepPreviousData, queryOptions, useQuery} from '@tanstack/react-query';
 import type {BankTransactionDayTotals, BankTransactionTotals} from '@wisp/contracts';
-import {parseISO} from 'date-fns';
 import {useMemo} from 'react';
 
 import {api} from '@/utils/api';
@@ -60,7 +59,7 @@ export function useBankTransactionLedger(searchParams: BankTransactionSearchPara
       api.get<BankTransactionDayTotals>(
         `/bank-transactions/day-totals?${appendBankTransactionFilterParams(new URLSearchParams(), {
           ...filters,
-          date: {from: parseISO(span!.from), to: parseISO(span!.to)},
+          date: span!,
         })}`,
       ),
     placeholderData: (previous, previousQuery) =>

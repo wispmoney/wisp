@@ -1,13 +1,8 @@
 import {
   BANK_TRANSACTION_AMOUNT_FILTER_PATTERN,
-  BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES,
-  BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES,
-  BANK_TRANSACTION_CATEGORIZATION_SOURCES,
   BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
-  BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES,
   BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES,
   BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS,
-  BANK_TRANSACTION_SEARCH_MAX_LENGTH,
   type BankTransaction,
   type BankTransactionCategory,
   type BankTransactionCategoryFilterValue,
@@ -15,13 +10,10 @@ import {
   type BankTransactionFinancialEventType,
   type BankTransactionInternalMovementKind,
   type BankTransactionSortField,
-  MERCHANT_GROUP_ID_PATTERN,
   SORT_ORDERS,
   bankTransactionFilterSchema,
 } from '@wisp/contracts';
 import {z} from 'zod';
-
-import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 
 export const BANK_TRANSACTION_ACTIVITY_FILTER_VALUES =
   BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES;
@@ -72,12 +64,6 @@ export const isInternalMovementKind = (
   value: string,
 ): value is BankTransactionInternalMovementKind =>
   (BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS as readonly string[]).includes(value);
-// https://tc39.es/ecma262/#sec-date-time-string-format: `new Date('yyyy-MM-dd')` reads a bare date as UTC midnight.
-const toDate = (value: unknown) => {
-  if (typeof value !== 'string') return value;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return parseCalendarDate(value);
-  return new Date(value);
-};
 
 export const recurringSeriesKeySchema =
   bankTransactionFilterSchema.shape.recurringSeriesKey.unwrap();
@@ -92,102 +78,29 @@ const AMOUNT_BOUND = new RegExp(BANK_TRANSACTION_AMOUNT_FILTER_PATTERN);
 
 export const isAmountBound = (text: string) => AMOUNT_BOUND.test(text);
 
-const amountBound = z
-  .number()
-  .transform((value) => Math.round(value * 100) / 100)
-  .refine((value) => isAmountBound(String(value)));
+export const bankTransactionLinkFilterSchema = bankTransactionFilterSchema.omit({
+  bookingDate: true,
+  financialEventTypes: true,
+});
 
-const lenientListParam = <T extends z.ZodTypeAny>(item: T) => {
-  const value = item.optional().catch(undefined);
-  return z.preprocess(
-    (values: z.input<T>[]) => values,
-    z
-      .union([z.array(value), value.transform((single) => [single])])
-      .transform((values) =>
-        values.filter((accepted): accepted is z.output<T> => accepted !== undefined),
-      ),
-  );
-};
+const listFilterSchema = bankTransactionLinkFilterSchema.omit({needsAttention: true});
+export type BankTransactionFilterParams = z.output<typeof listFilterSchema>;
+export const BANK_TRANSACTION_FILTER_KEYS = listFilterSchema.keyof().options;
 
-export const bankTransactionSearchParamsSchema = z
-  .object({
-    date: z
-      .object({
-        from: z.preprocess(toDate, z.date()).optional(),
-        to: z.preprocess(toDate, z.date()).optional(),
-      })
-      .optional(),
-    bankAccountIds: lenientListParam(z.string().uuid()).optional(),
-    categories: lenientListParam(z.enum(BANK_TRANSACTION_CATEGORY_FILTER_VALUES)).optional(),
-    categorySources: lenientListParam(z.enum(BANK_TRANSACTION_CATEGORIZATION_SOURCES)).optional(),
-    cashFlows: lenientListParam(z.enum(BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES))
-      .transform((values) => {
-        const allInternal =
-          values.includes('INTERNAL') ||
-          BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS.every((kind) => values.includes(kind));
-        return BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES.filter((value) => {
-          if (value === 'INTERNAL') return allInternal;
-          if (isInternalMovementKind(value)) return !allInternal && values.includes(value);
-          return values.includes(value);
-        });
-      })
-      .optional(),
-    baseAmount: z.enum(BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES).optional(),
-    amount: z
-      .object({min: amountBound.optional(), max: amountBound.optional()})
-      .refine(({min, max}) => min === undefined || max === undefined || min <= max)
-      .optional()
-      .catch(undefined),
-    categoryStatuses: lenientListParam(
-      z.enum(BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES),
-    ).optional(),
-    search: z.string().max(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
-    recurringSeriesKey: recurringSeriesKeySchema.optional(),
-    merchantGroup: z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN)).optional(),
-    incomeSource: z.string().max(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
-    uncategorized: z.literal(true).optional(),
-    waiting: z.literal(true).optional(),
-    tagIds: lenientListParam(z.string().uuid()).optional(),
-    transactionId: z.string().optional(),
-    oneByOne: z.literal(true).optional(),
-    sort: z
-      .object({
-        by: z.enum(['date', 'amount'] as const satisfies readonly BankTransactionSortField[]),
-        order: z.enum(SORT_ORDERS),
-      })
-      .optional()
-      .catch(undefined),
-    needsAttention: z.literal(true).optional(),
-  })
-  .transform(({needsAttention, ...search}) => ({
-    ...search,
-    ...(needsAttention && {uncategorized: true as const}),
-  }));
+export const bankTransactionPageSearchSchema = z.object({
+  transactionId: z.string().optional().catch(undefined),
+  oneByOne: z.literal(true).optional().catch(undefined),
+  sort: z
+    .object({
+      by: z.enum(['date', 'amount'] as const satisfies readonly BankTransactionSortField[]),
+      order: z.enum(SORT_ORDERS),
+    })
+    .optional()
+    .catch(undefined),
+});
 
-export type BankTransactionSearchParams = z.infer<typeof bankTransactionSearchParamsSchema>;
-
-export const BANK_TRANSACTION_FILTER_KEYS = [
-  'date',
-  'bankAccountIds',
-  'categories',
-  'categorySources',
-  'cashFlows',
-  'baseAmount',
-  'amount',
-  'categoryStatuses',
-  'recurringSeriesKey',
-  'merchantGroup',
-  'incomeSource',
-  'tagIds',
-  'uncategorized',
-  'waiting',
-  'search',
-] as const satisfies readonly (keyof BankTransactionSearchParams)[];
-
-export type BankTransactionFilterParams = Pick<
-  BankTransactionSearchParams,
-  (typeof BANK_TRANSACTION_FILTER_KEYS)[number]
->;
+export type BankTransactionSearchParams = BankTransactionFilterParams &
+  z.output<typeof bankTransactionPageSearchSchema>;
 
 export type BankTransactionSortParams = BankTransactionSearchParams['sort'];
 

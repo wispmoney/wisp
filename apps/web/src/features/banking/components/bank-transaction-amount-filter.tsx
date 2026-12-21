@@ -14,6 +14,7 @@ import {
   AMOUNT_FILTER_PRESETS,
   type AmountRange,
   formatAmountBound,
+  sameAmountRange,
   toAmountBound,
 } from '../utils/amount-filter';
 
@@ -22,10 +23,7 @@ const BOUNDS = [
   {side: 'max', label: 'At most'},
 ] as const;
 
-const toText = ({min, max}: AmountRange) => ({
-  min: min === undefined ? '' : String(min),
-  max: max === undefined ? '' : String(max),
-});
+const toText = ({min = '', max = ''}: AmountRange) => ({min, max});
 
 const canBecomeBound = (text: string) =>
   toAmountBound(text) !== null || isAmountBound(`0${text.trim().replace(',', '.')}0`);
@@ -41,12 +39,10 @@ function readFields(text: Fields): Read {
       error: 'Enter an amount, such as 25 or 25.50.',
       halfTyped: canBecomeBound(text.min) && canBecomeBound(text.max),
     };
-  if (min !== undefined && max !== undefined && min > max)
+  if (min !== undefined && max !== undefined && Number(min) > Number(max))
     return {error: 'The lowest amount is above the highest.', halfTyped: true};
   return {range: {min, max}};
 }
-
-const sameRange = (a: AmountRange, b: AmountRange) => a.min === b.min && a.max === b.max;
 
 export function BankTransactionAmountFilter({filters}: {filters: BankTransactionFilterParams}) {
   const {range, preset: activePreset, apply} = useBankTransactionAmountFilter(filters);
@@ -59,15 +55,15 @@ export function BankTransactionAmountFilter({filters}: {filters: BankTransaction
   const [typing, setTyping] = useState(false);
   const typed = readFields(text);
   const [shownRange, setShownRange] = useState(range);
-  if (!sameRange(range, shownRange)) {
+  if (!sameAmountRange(range, shownRange)) {
     setShownRange(range);
-    const readsRange = 'range' in typed && sameRange(typed.range, range);
+    const readsRange = 'range' in typed && sameAmountRange(typed.range, range);
     if (!typing || (!unsettled && !readsRange)) setText(toText(range));
   }
 
   const applyText = useEffectEvent((fields: Fields) => {
     const read = readFields(fields);
-    if ('range' in read && !sameRange(read.range, range)) apply(read.range);
+    if ('range' in read && !sameAmountRange(read.range, range)) apply(read.range);
   });
   useEffect(() => applyText(settledText), [settledText]);
   const applyTyped = useEffectEvent(() => applyText(text));
@@ -76,7 +72,7 @@ export function BankTransactionAmountFilter({filters}: {filters: BankTransaction
   const waiting = 'error' in typed && typed.halfTyped && typing && unsettled;
   const message = 'error' in typed && !waiting ? typed.error : null;
 
-  const money = (value: number) => formatAmountBound(value, currency);
+  const money = (bound: string) => formatAmountBound(bound, currency);
 
   return (
     <FilterPaneScroll>
