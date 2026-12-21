@@ -1,4 +1,3 @@
-import {faker} from '@faker-js/faker';
 import type {Page} from '@playwright/test';
 
 import {
@@ -23,7 +22,7 @@ test.describe('Account Settings: Email change', () => {
     page,
     freshAccount,
   }) => {
-    const newEmail = faker.internet.email().toLowerCase();
+    const newEmail = EmailUtils.uniqueAddress().toLowerCase();
     const form = emailForm(page);
 
     await page.goto('/settings/profile');
@@ -44,7 +43,7 @@ test.describe('Account Settings: Email change', () => {
     page,
     freshAccount,
   }) => {
-    const newEmail = faker.internet.email().toLowerCase();
+    const newEmail = EmailUtils.uniqueAddress().toLowerCase();
     await profileSettings(page).requestEmailChange(newEmail, freshAccount.password);
     await expect(profileSettings(page).emailForm.getByText(newEmail, {exact: true})).toBeVisible();
     await profileSettings(page).emailForm.getByRole('button', {name: 'Done'}).click();
@@ -63,7 +62,7 @@ test.describe('Account Settings: Email change', () => {
     page,
     freshAccount,
   }) => {
-    const newEmail = faker.internet.email().toLowerCase();
+    const newEmail = EmailUtils.uniqueAddress().toLowerCase();
     await profileSettings(page).requestEmailChange(newEmail, freshAccount.password);
     await expect(profileSettings(page).emailForm.getByText(newEmail, {exact: true})).toBeVisible();
 
@@ -83,7 +82,7 @@ test.describe('Account Settings: Email change', () => {
   });
 
   test('should go back to the form with "Use a different email"', async ({page, freshAccount}) => {
-    const newEmail = faker.internet.email().toLowerCase();
+    const newEmail = EmailUtils.uniqueAddress().toLowerCase();
     await page.goto('/settings/profile');
     await profileSettings(page).changeEmail.click();
     await profileSettings(page).newEmail.fill(newEmail);
