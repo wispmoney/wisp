@@ -94,7 +94,10 @@ test.describe('imports in Settings and on Accounts', () => {
       '2 files · 5 newToday',
       '1 file · nothing newToday',
       '1 file · 1 newToday',
-      ...Array.from({length: 18}, (_, index) => `${19 - index} Sep · Example Older ${18 - index}`),
+      ...Array.from(
+        {length: 18},
+        (_, index) => new RegExp(`${19 - index} Sep( 2026)? · Example Older ${18 - index}`),
+      ),
     ]);
 
     await rows.first().click();

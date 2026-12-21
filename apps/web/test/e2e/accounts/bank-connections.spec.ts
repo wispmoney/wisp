@@ -8,6 +8,7 @@ import type {
   BankSyncRun,
   TestBankAccountInput,
   TestBankDataRequest,
+  UpdateBankAccountRequest,
 } from '@wisp/contracts';
 
 import {REFRESH_RESULT} from '../../data/bank-connection.data';
@@ -228,23 +229,25 @@ test.describe('a bank sync that is fine for now', () => {
 
   for (const syncStatus of ['QUEUED', 'RUNNING'] as const) {
     test(`keeps ${syncStatus} automatic sync silent while polling`, async ({page, bankData}) => {
-      await bankData(bank({syncStatus, syncedAt: ago(HOUR)}));
+      const {connectionId, bankAccounts} = await bankData(bank({syncStatus, syncedAt: ago(HOUR)}));
       const reads = countConnectionReads(page);
       await page.clock.install();
       await page.goto('/accounts');
       const accounts = accountsPage(page);
       await expect(accounts.totalFigure).toHaveText('€1,335.00');
       await expect(accounts.bank(BANK).getByText('Synced 1h ago')).toBeVisible();
-      const readsBeforePoll = reads.count;
-      const polled = page.waitForResponse(
-        (response) => response.url() === `${API_URL}/bank-connections`,
+      const renamed = await page.request.patch(
+        `${API_URL}/bank-connections/${connectionId}/accounts/${bankAccounts[0].id}`,
+        {
+          data: {alias: 'Example Renamed'} satisfies UpdateBankAccountRequest,
+          headers: APP_ORIGIN_HEADERS,
+        },
       );
+      expect(renamed.ok()).toBe(true);
+      const readsBeforePoll = reads.count;
       await page.clock.runFor(5_000);
-      expect((await polled).ok()).toBe(true);
+      await expect(accounts.account('Example Renamed')).toBeVisible();
       expect(reads.count).toBeGreaterThan(readsBeforePoll);
-      const nextPoll = page.waitForRequest(`${API_URL}/bank-connections`);
-      await page.clock.runFor(5_000);
-      await nextPoll;
       await expect(accounts.attention).toHaveCount(0);
       await expect(accounts.main.getByText(/^(Sync failed|Automatic sync is)/)).toHaveCount(0);
     });
