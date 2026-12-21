@@ -252,6 +252,7 @@ for (const viewport of [
         'Recurring paymentabout €79Example EnergyMonthly · Housing and utilities',
       );
       await expect(note).toHaveText('');
+      await closeDetails(page);
     });
 
     test('a late bill with changing amounts states when it was due, what it usually costs and that its latest payment was higher', async ({
@@ -284,6 +285,7 @@ for (const viewport of [
       page,
     }) => {
       await page.goto('/recurring');
+      await page.getByRole('button', {name: /^Paid in October/}).click();
       await openSeries(page, 'Example Streaming');
       await expect(properties(page)).toHaveText([
         'Next paymentTue 3 Nov · in 19 days',
@@ -309,6 +311,7 @@ for (const viewport of [
       page,
     }) => {
       await page.goto('/recurring');
+      await showView(page, 'All');
       await openSeries(page, 'Example Rentals');
       await expect(detail(page).locator('header')).toContainText('about +€2,200');
       await expect(chartBars(detail(page))).toHaveCount(3);
@@ -321,9 +324,10 @@ for (const viewport of [
       await expect(paymentReadout(page)).toHaveText('On 20 Aug');
       await detail(page).locator('header').hover();
       await expect(detail(page).locator('header')).toContainText('about +€2,200');
+      await closeDetails(page);
     });
 
-    test('All hints at price changes and folds the ended series, whose details say it ended', async ({
+    test('All hints at a price change, a higher latest payment and an amount that differs from the usual one', async ({
       page,
     }) => {
       await page.goto('/recurring');
@@ -332,6 +336,11 @@ for (const viewport of [
       await expect(row(page, 'Example Energy')).toContainText('Higher than usual');
       await expect(row(page, 'Example Gym')).toContainText('€26.00');
       await expect(row(page, 'Example Gym')).toContainText('€24.00 each');
+    });
+
+    test('All folds the ended series, whose details say it ended', async ({page}) => {
+      await page.goto('/recurring');
+      await showView(page, 'All');
       await expect(row(page, 'Example Old Plan')).toBeHidden();
       await page.getByRole('button', {name: 'Show 1 ended'}).click();
       await expect(row(section(page, 'Ended'), 'Example Old Plan')).toContainText(
@@ -346,6 +355,16 @@ for (const viewport of [
       await closeDetails(page);
     });
 
+    test('a bill with one price states what it costs a year and lists no price history', async ({
+      page,
+    }) => {
+      await page.goto('/recurring');
+      await showView(page, 'All');
+      await openSeries(page, 'Example Gym');
+      await expect(properties(page).filter({hasText: 'Per year'})).toHaveText('Per year€312');
+      await expect(detail(page).getByRole('heading', {name: 'Price history'})).toBeHidden();
+    });
+
     test('hiding a bill moves it under Hidden and out of the total, keeps it hidden after a reload, and showing it counts it again', async ({
       page,
     }) => {
@@ -353,8 +372,6 @@ for (const viewport of [
       await showView(page, 'All');
       await page.getByRole('button', {name: 'Show 1 ended'}).click();
       await openSeries(page, 'Example Gym');
-      await expect(properties(page).filter({hasText: 'Per year'})).toHaveText('Per year€312');
-      await expect(detail(page).getByRole('heading', {name: 'Price history'})).toBeHidden();
       await expect(hideSwitch(page)).not.toBeChecked();
       await hideSwitch(page).click();
       await expect(hideSwitch(page)).toBeChecked();
