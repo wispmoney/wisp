@@ -2,10 +2,10 @@ import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {TODAY, history} from '../../data/test-bank-data.data';
-import {expect, rowParts, selectionDock, test, transactionList} from '../../fixtures';
+import {expect, filterPanel, rowParts, selectionDock, test, transactionList} from '../../fixtures';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
-import {uncategorizedChip} from '../../utils/transaction-filters';
+import {datesButton, uncategorizedChip} from '../../utils/transaction-filters';
 
 test.use({timezoneId: 'Europe/Amsterdam', viewport: {width: 390, height: 844}, hasTouch: true});
 
@@ -26,36 +26,36 @@ test('the search box shows its whole focus outline, and turning the phone keeps 
   bankData,
 }) => {
   await openHistory(page, bankData);
-  const header = transactionList(page).phoneHeader;
-  await transactionList(page).header.getByRole('button', {name: 'Search', exact: true}).click();
-  const search = transactionList(page).search;
+  const {search, title} = transactionList(page);
+  await search.tap();
   await expect(search).toBeFocused();
-  await expect(search).toHaveCSS('outline-style', 'solid');
-  expect(
-    await search.evaluate((field) => {
-      const {outlineWidth, outlineOffset} = getComputedStyle(field);
-      return (
-        field.getBoundingClientRect().top - parseFloat(outlineWidth) - parseFloat(outlineOffset)
-      );
-    }),
-  ).toBeGreaterThanOrEqual(0);
+  const outline = await search.locator('xpath=ancestor::label').evaluate((field) => {
+    const {outlineWidth, outlineOffset, outlineStyle} = getComputedStyle(field);
+    const reach = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+    const box = field.getBoundingClientRect();
+    const page = field.closest('[data-page-scroller]')!.getBoundingClientRect();
+    return {
+      style: outlineStyle,
+      above: box.top - reach - page.top,
+      left: box.left - reach - page.left,
+    };
+  });
+  expect(outline.style).toBe('solid');
+  expect(outline.above).toBeGreaterThanOrEqual(0);
+  expect(outline.left).toBeGreaterThanOrEqual(0);
   await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000));
   await search.pressSequentially('rai');
   await page.setViewportSize({width: 844, height: 390});
-  await expect(header).toBeHidden();
   await expect(search).toHaveValue('rai');
   await expect(search).toBeFocused();
   await page.clock.resume();
-  await search.blur();
-  await search.click();
   await page.setViewportSize({width: 390, height: 844});
-  await expect(header).toBeVisible();
-  await expect(search).toBeVisible();
+  await expect(title).toBeVisible();
   await expect(search).toBeFocused();
   await expect(search).toHaveValue('rai');
 });
 
-test('a row held while the search box is open starts picking, and Done brings the header back with the search in force', async ({
+test('a row held while the search box has focus starts picking, and Done brings the search line back with the search in force', async ({
   page,
   bankData,
   browserName,
@@ -63,8 +63,7 @@ test('a row held while the search box is open starts picking, and Done brings th
   test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
   const lists = await openHistory(page, bankData);
   const list = transactionList(page);
-  const toolbar = list.header;
-  await toolbar.getByRole('button', {name: 'Search', exact: true}).click();
+  await list.search.tap();
   await page.keyboard.type('Shop');
   await expect.poll(() => lists.last()?.get('filter[search]')).toBe('Shop');
   await expect(list.search).toBeFocused();
@@ -80,95 +79,89 @@ test('a row held while the search box is open starts picking, and Done brings th
   await expect(rowParts(list.rows.nth(1)).select).toBeChecked();
   await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
   await expect(selectionDock(page).summary).toHaveText('1 selected · -€10.00');
+  await expect(list.search).toBeHidden();
 
   await selectionDock(page).done.click();
-  await expect(toolbar.getByRole('button', {name: 'Search: Shop'})).toBeVisible();
-  await expect(toolbar.getByRole('button', {name: 'More', exact: true})).toBeVisible();
-  await expect(list.search).toBeHidden();
+  await expect(list.search).toHaveValue('Shop');
+  await expect(list.filters).toBeVisible();
   await expect(page).toHaveURL(/search=Shop/);
   expect(lists.last()?.get('filter[search]')).toBe('Shop');
 });
 
-test('the header holds the search, Filter and sort, and More as 44px buttons in line with the title, with the uncategorized chip between', async ({
+test('the header holds the title, the dates and More on one line, with the search and Filters on the line under it, all in reach of a thumb', async ({
   page,
   bankData,
 }) => {
   await openHistory(page, bankData);
   const list = transactionList(page);
-  const toolbar = list.header;
-  const field = list.search;
-  const buttons = ['Search', 'Filter and sort', 'More'].map((name) =>
-    toolbar.getByRole('button', {name, exact: true}),
+  const [titleBox, dates, more, search, filters, count] = await Promise.all(
+    [
+      list.title,
+      datesButton(page, 'All time'),
+      list.more,
+      list.search.locator('xpath=ancestor::label'),
+      list.filters,
+      uncategorizedChip(page),
+    ].map(boxOf),
   );
-  const [titleBox, ...boxes] = await Promise.all([boxOf(list.title), ...buttons.map(boxOf)]);
-  for (const button of boxes) {
-    expect(button.width, 'a touch target').toBeGreaterThanOrEqual(44);
-    expect(button.height).toBeGreaterThanOrEqual(44);
-    expect(Math.abs(button.y + button.height / 2 - titleBox.y - titleBox.height / 2)).toBeLessThan(
-      1,
+  for (const target of [dates, more, search, filters])
+    expect(target.height, 'a touch target').toBeGreaterThanOrEqual(44);
+  expect(dates.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+  expect(more.x).toBeGreaterThanOrEqual(dates.x + dates.width);
+  for (const target of [dates, more])
+    expect(Math.abs(target.y + target.height / 2 - titleBox.y - titleBox.height / 2)).toBeLessThan(
+      titleBox.height / 2,
     );
-  }
-  for (const [before, after] of [boxes.slice(0, 2), boxes.slice(1, 3)])
-    expect(after.x).toBeGreaterThanOrEqual(before.x + before.width);
-  await expect(field).toBeHidden();
+  expect(more.x + more.width).toBeLessThanOrEqual(390);
+  expect(search.y).toBeGreaterThanOrEqual(
+    Math.max(dates.y + dates.height, more.y + more.height) - 1,
+  );
+  expect(Math.abs(search.y + search.height / 2 - filters.y - filters.height / 2)).toBeLessThan(1);
+  expect(filters.x).toBeGreaterThanOrEqual(search.x + search.width);
+  expect(filters.x + filters.width).toBeLessThanOrEqual(390);
   expect(await list.title.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
     true,
   );
-  const chip = await boxOf(uncategorizedChip(page));
-  expect(Math.abs(chip.y + chip.height / 2 - titleBox.y - titleBox.height / 2)).toBeLessThan(1);
-  expect(chip.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
-  expect(chip.x + chip.width).toBeLessThanOrEqual(boxes[0].x);
-  expect(chip.height).toBeGreaterThanOrEqual(44);
+  expect(count.y).toBeGreaterThanOrEqual(search.y + search.height);
 });
 
-test('the search takes the header line while it is typed in, stays in force on a filled Search button, and Close search clears it', async ({
+test('a typed search stays in force and in its box once the box loses focus, and emptying the box clears it', async ({
   page,
   bankData,
 }) => {
   const lists = await openHistory(page, bankData);
-  const list = transactionList(page);
-  const toolbar = list.header;
-  const field = list.search;
-  const buttons = ['Search', 'Filter and sort', 'More'].map((name) =>
-    toolbar.getByRole('button', {name, exact: true}),
-  );
-  await buttons[0].click();
-  await expect(field).toBeFocused();
-  await expect(buttons[2]).toBeHidden();
+  const {search, title, more, rows} = transactionList(page);
+  await search.tap();
+  await expect(search).toBeFocused();
+  await expect(title).toBeVisible();
+  await expect(more).toBeVisible();
   await page.keyboard.type('Shop 12');
   await expect.poll(() => lists.last()?.get('filter[search]')).toBe('Shop 12');
-  await field.blur();
-  await expect(field).toBeHidden();
-  const active = toolbar.getByRole('button', {name: 'Search: Shop 12'});
-  await expect(active).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(buttons[2]).toBeVisible();
-  await active.click();
-  await expect(field).toHaveValue('Shop 12');
-  await toolbar.getByRole('button', {name: 'Close search'}).click();
-  await expect(field).toBeHidden();
+  await search.blur();
+  await expect(search).toHaveValue('Shop 12');
+  await expect(rows).toHaveCount(2);
+  await search.fill('');
   await expect(page).not.toHaveURL(/search=/);
-  await expect(buttons[0]).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(rows).toHaveCount(50);
 });
 
-test('a search closed before it is sent is empty when the search opens again', async ({
+test('Escape before a search is sent empties the box and leaves the address without it', async ({
   page,
   bankData,
 }) => {
-  await openHistory(page, bankData);
-  const list = transactionList(page);
-  const toolbar = list.header;
-  const field = list.search;
-  const buttons = ['Search', 'Filter and sort', 'More'].map((name) =>
-    toolbar.getByRole('button', {name, exact: true}),
-  );
-  await buttons[0].click();
+  const lists = await openHistory(page, bankData);
+  const {search, rows} = transactionList(page);
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000));
+  await search.tap();
   await page.keyboard.type('Shop 3');
-  await toolbar.getByRole('button', {name: 'Close search'}).click();
-  await buttons[0].click();
-  await expect(field).toHaveValue('');
-  await field.blur();
-  await expect(buttons[0]).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveValue('');
+  await page.clock.resume();
+  await search.blur();
+  await expect(search).toHaveValue('');
+  await expect(rows).toHaveCount(50);
   await expect(page).not.toHaveURL(/search=/);
+  expect(lists.all.some((params) => params.has('filter[search]'))).toBe(false);
 });
 
 // Safari: leaves focus in the field when a button is tapped, so the field blurs to nothing before the click lands.
@@ -182,47 +175,48 @@ async function tapLeavingFocus(button: Locator) {
   await button.dispatchEvent('click');
 }
 
-test('on a touch phone, Clear search empties the open search even when the tap leaves focus in the field', async ({
+test('on a touch phone, Clear search and filters empties the search even when the tap leaves focus in the field', async ({
   page,
   bankData,
 }) => {
   await openHistory(page, bankData);
-  const {header: toolbar, search: field} = transactionList(page);
-  await toolbar.getByRole('button', {name: 'Search', exact: true}).click();
-  await page.keyboard.type('Shop 12');
-  await expect(page).toHaveURL(/search=Shop/);
-  await tapLeavingFocus(toolbar.getByRole('button', {name: 'Clear search'}));
-  await expect(field).toHaveValue('');
+  const {search, noMatches, rows} = transactionList(page);
+  await search.tap();
+  await page.keyboard.type('bakery');
+  await expect(page).toHaveURL(/search=bakery/);
+  await tapLeavingFocus(noMatches.getByRole('button', {name: 'Clear search and filters'}));
+  await expect(search).toHaveValue('');
   await expect(page).not.toHaveURL(/search=/);
+  await expect(rows).toHaveCount(50);
 });
 
-test('on a touch phone, Close search clears and hides the search even when the tap leaves focus in the field', async ({
+test('on a touch phone, Filters opens over a typed search even when the tap leaves focus in the field, and keeps the search', async ({
   page,
   bankData,
 }) => {
   await openHistory(page, bankData);
-  const {header: toolbar, search: field} = transactionList(page);
-  const search = toolbar.getByRole('button', {name: 'Search', exact: true});
-  await search.click();
-  await field.fill('Shop 12');
+  const {search, filters} = transactionList(page);
+  await search.fill('Shop 12');
   await expect(page).toHaveURL(/search=Shop/);
-  await tapLeavingFocus(toolbar.getByRole('button', {name: 'Close search'}));
-  await expect(field).toBeHidden();
-  await expect(page).not.toHaveURL(/search=/);
-  await expect(search).toBeVisible();
+  await tapLeavingFocus(filters);
+  const sheet = filterPanel(page);
+  await expect(sheet.show).toHaveText('Show 2 transactions');
+  await sheet.close();
+  await expect(search).toHaveValue('Shop 12');
+  await expect(page).toHaveURL(/search=Shop/);
 });
 
 test('More lists Select and Export this view as 44px items', async ({page, bankData}) => {
   await openHistory(page, bankData);
-  const list = transactionList(page);
-  const toolbar = list.header;
-  const buttons = ['Search', 'Filter and sort', 'More'].map((name) =>
-    toolbar.getByRole('button', {name, exact: true}),
-  );
-  await buttons[2].click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Select', 'Export this view']);
-  await animationsSettled(page.getByRole('menu'));
-  for (const item of await page.getByRole('menuitem').all())
+  await transactionList(page).more.tap();
+  const menu = page.getByRole('dialog', {name: 'Transactions'});
+  const items = menu.getByRole('button', {name: /^(Select|Export this view)$/});
+  await expect(items).toHaveText(['Select', 'Export this view']);
+  await animationsSettled(menu);
+  for (const item of await items.all())
     expect((await boxOf(item)).height).toBeGreaterThanOrEqual(44);
   await expectNoHorizontalOverflow(page);
+  await items.first().tap();
+  await expect(menu).toBeHidden();
+  await expect(selectionDock(page).summary).toHaveText('Select transactions');
 });

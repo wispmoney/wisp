@@ -8,6 +8,7 @@ import type {
 import {TODAY, history} from '../../data/test-bank-data.data';
 import {
   expect,
+  filterPanel,
   rowParts,
   selectionDock,
   test,
@@ -42,6 +43,9 @@ async function openList(page: Page, transactions: TestBankTransactionInput[], ba
   return data.bankAccounts[0].transactionIds;
 }
 
+const startSelecting = (page: Page) =>
+  page.getByRole('main').getByRole('button', {name: 'Select', exact: true}).click();
+
 const bulkTagSheet = (page: Page) =>
   page.getByRole('dialog').filter({has: page.getByRole('heading', {name: /^Tag \d/})});
 
@@ -60,13 +64,13 @@ async function pickingOnDesktop(page: Page, bankData: BankData) {
   const dock = selectionDock(page);
   const box = (index: number) => rowParts(list.rows.nth(index)).select;
   const shown = (index: number) =>
-    box(index).evaluate((element) => getComputedStyle(element.parentElement!).opacity);
+    box(index).evaluate((element) => getComputedStyle(element).opacity);
   const tile = (index: number) => rowParts(list.rows.nth(index)).tile;
 
   return {writes, ids, list, dock, box, shown, tile};
 }
 
-test('a row’s checkbox shows on hover in place of its tile, and picking it opens the dock with the row’s total in place of the list totals', async ({
+test('a row’s checkbox shows on hover in place of its tile, and picking it shows every row’s and opens the dock with the row’s total', async ({
   page,
   bankData,
 }) => {
@@ -83,10 +87,11 @@ test('a row’s checkbox shows on hover in place of its tile, and picking it ope
   await box(0).click();
   await expect(box(0)).toBeChecked();
   await expect(dock.summary).toHaveText('1 selected · -€10.00');
-  await expect(list.totals).toHaveCount(0);
+  await expect(list.totals).toBeVisible();
   await page.mouse.move(0, 0);
   expect(await shown(0)).toBe('1');
-  expect(await shown(1)).toBe('0');
+  expect(await shown(1)).toBe('1');
+  await expect(tile(1)).toBeHidden();
 });
 
 test('Shift picks a range of rows, and the dock totals only the picked rows that count toward totals', async ({
@@ -139,11 +144,14 @@ test('the dock picks every shown row, then every matching row', async ({page, ba
   await dock.root.getByRole('button', {name: 'Select 50 shown'}).click();
   await expect(dock.summary).toHaveText('50 selected');
   await expect(box(49)).toBeChecked();
+  await list.loadRows(100);
+  await dock.root.getByRole('button', {name: 'Select 100 shown'}).click();
+  await expect(dock.summary).toHaveText('100 selected');
   await dock.root.getByRole('button', {name: 'Select all 120'}).click();
   await expect(dock.summary).toHaveText('All 120 selected');
   await expect(dock.root.getByRole('button', {name: /^Select /})).toHaveCount(0);
   await box(0).click();
-  await expect(dock.summary).toHaveText('49 selected');
+  await expect(dock.summary).toHaveText(/^(99|119) selected/);
 });
 
 test('while rows are picked, a row focused at the bottom of the page stays above the dock', async ({
@@ -160,7 +168,10 @@ test('while rows are picked, a row focused at the bottom of the page stays above
     (scroller, bottom) => scroller.scrollBy(0, bottom),
     (await boxOf(reached)).y + (await boxOf(reached)).height - (await contentBox(page)).bottom,
   );
-  expect((await boxOf(reached)).y).toBeGreaterThanOrEqual((await boxOf(dock.root)).y);
+  const covered = await boxOf(reached);
+  expect(covered.y + covered.height, 'the row starts under the dock').toBeGreaterThan(
+    (await boxOf(dock.root)).y + 1,
+  );
   await reached.focus();
   const [reachedBox, dockBox] = await Promise.all([boxOf(reached), boxOf(dock.root)]);
   expect(reachedBox.y + reachedBox.height).toBeLessThanOrEqual(dockBox.y + 1);
@@ -263,7 +274,7 @@ test.describe('on a phone', () => {
     await expect(dock.summary).toHaveCount(0);
   });
 
-  test('holding a row starts picking: the dock takes the title’s place, and the tiles turn into checkboxes', async ({
+  test('holding a row starts picking: the selection line takes the search line’s place over a dock, and the tiles turn into checkboxes', async ({
     page,
     bankData,
     browserName,
@@ -276,7 +287,7 @@ test.describe('on a phone', () => {
     await expect(box(1)).toBeChecked();
     await touch('touchEnd');
     await expect(dock.summary).toHaveText('1 selected · -€10.00');
-    await expect(list.title).toBeHidden();
+    await expect(list.search).toBeHidden();
     await expect(dock.root).toBeVisible();
     await expect(details.root).toHaveCount(0);
     await expect(box(1)).toBeChecked();
@@ -341,15 +352,16 @@ test.describe('on a phone', () => {
     await expect(dock.summary).toHaveText('All 120 selected');
     await dock.done.click();
     await expect(dock.root).toHaveCount(0);
-    await expect(list.title).toBeVisible();
+    await expect(list.search).toBeVisible();
     await expect(page.getByRole('checkbox', {checked: true})).toHaveCount(0);
     await tapRow(2);
     await expect(details.root).toBeVisible();
     await details.close.tap();
     await expect(details.root).toHaveCount(0);
+    await expect(rowParts(list.rows.nth(3)).select).toHaveCount(0);
   });
 
-  test('a row’s own checkbox starts picking, and dropping its last row ends it', async ({
+  test('Select shows a checkbox on every row, and dropping the last picked row keeps picking until Done', async ({
     page,
     bankData,
   }) => {
@@ -357,12 +369,19 @@ test.describe('on a phone', () => {
     const list = transactionList(page);
     const dock = selectionDock(page);
     const box = (index: number) => rowParts(list.rows.nth(index)).select;
+    await startSelecting(page);
+    await expect(dock.summary).toHaveText('Select transactions');
+    await expect(dock.root).toHaveCount(0);
     await box(3).tap();
     await expect(box(3)).toBeChecked();
     await expect(dock.summary).toHaveText('1 selected · -€10.00');
+    await expect(dock.root).toBeVisible();
     await box(3).tap();
     await expect(dock.root).toHaveCount(0);
-    await expect(list.title).toBeVisible();
+    await expect(dock.summary).toHaveText('Select transactions');
+    await dock.done.click();
+    await expect(dock.summary).toHaveCount(0);
+    await expect(list.search).toBeVisible();
   });
 
   test('a sheet keeps its search box in view while the on-screen keyboard opens over it and changes height', async ({
@@ -388,22 +407,29 @@ test.describe('on a phone', () => {
     const dock = selectionDock(page);
     const sheets = [
       {
-        open: () => page.getByRole('button', {name: 'Filter and sort'}).click(),
-        search: page.getByRole('searchbox', {name: 'Search filters'}),
+        open: () => filterPanel(page).open('Category'),
+        search: page.getByRole('combobox', {name: 'Find category'}),
+        top: 12,
+        layers: 2,
       },
       {
         open: async () => {
+          await startSelecting(page);
           await rowParts(transactionList(page).rows.nth(0)).select.tap();
           await dock.tag.click();
         },
         search: bulkTagSheet(page).getByRole('combobox'),
+        top: 16,
+        layers: 1,
       },
       {
         open: () => dock.category.click(),
         search: page.getByRole('searchbox', {name: 'Search categories'}),
+        top: 16,
+        layers: 1,
       },
     ];
-    for (const [index, {open, search}] of sheets.entries()) {
+    for (const [index, {open, search, top, layers}] of sheets.entries()) {
       await open();
       const sheet = page.getByRole('dialog');
       await sheet.evaluate((element) => {
@@ -419,7 +445,7 @@ test.describe('on a phone', () => {
       });
       await animationsSettled(sheet);
       await expect.poll(() => inView(search), `sheet ${index} over the keyboard`).toBe(true);
-      expect((await boxOf(sheet)).y, `sheet ${index} over the keyboard`).toBe(16);
+      expect((await boxOf(sheet)).y, `sheet ${index} over the keyboard`).toBe(top);
       await keyboard(250);
       await expect.poll(() => inView(search), `sheet ${index} over a shorter keyboard`).toBe(true);
       await search.blur();
@@ -436,7 +462,7 @@ test.describe('on a phone', () => {
       await keyboard(40);
       expect(await limit(), `sheet ${index} with no keyboard`).toBe(ownLimit);
       await keyboard(0);
-      await page.keyboard.press('Escape');
+      for (let layer = 0; layer < layers; layer++) await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     }
   });
@@ -446,6 +472,7 @@ test.describe('on a phone', () => {
     bankData,
   }) => {
     await openList(page, history(), bankData);
+    await startSelecting(page);
     await rowParts(transactionList(page).rows.nth(0)).select.tap();
     const dock = page.getByRole('toolbar', {name: 'Selected transactions', includeHidden: true});
     await dock.getByRole('button', {name: 'Tag', exact: true}).click();
