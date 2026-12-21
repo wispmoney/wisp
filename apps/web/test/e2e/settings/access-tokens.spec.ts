@@ -498,8 +498,6 @@ test('a failed creation preserves the name for retry and clears the error when d
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
   expect(((await (await refusal).json()) as ErrorResponse).code).toBe('invalid_password');
   const wrongPassword = 'That password is wrong. Try again.';
-  await expect(dialog.getByText(wrongPassword, {exact: true})).toBeVisible();
-  expect(await countAfterToasts(page, page.getByText(wrongPassword, {exact: true}))).toBe(1);
   await expectAskedAgain(password, wrongPassword);
   fail = 'refused';
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();

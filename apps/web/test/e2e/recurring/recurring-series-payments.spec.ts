@@ -20,6 +20,7 @@ import {
   showView,
 } from '../../utils/recurring';
 import {recordQueries} from '../../utils/requests';
+import {countAfterToasts} from '../../utils/toasts';
 
 const AS_OF = '2026-10-15';
 
@@ -434,7 +435,9 @@ test('a series that no longer exists fails at once, and its filter can be cleare
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   const lists = recordQueries(page, /\/bank-transactions$/);
   await page.goto(`/transactions?recurringSeriesKey=${'a'.repeat(32)}`);
-  await expect(page.getByText("Couldn't load transactions")).toBeVisible();
+  const failure = page.getByText("Couldn't load transactions");
+  await expect(failure).toBeVisible();
+  expect(await countAfterToasts(page, failure)).toBe(1);
   expect(lists.all, 'a missing series is asked for once').toHaveLength(1);
 
   await page.getByRole('button', {name: 'Clear filters'}).click();

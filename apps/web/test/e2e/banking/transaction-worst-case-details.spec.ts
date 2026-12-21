@@ -261,6 +261,11 @@ async function expectUnconvertedLinedUp(details: Details, width: number) {
     ['Add tag', (await boxOf(plus.first())).x],
   ] as const)
     expect(Math.abs(x - value), `${what} text at ${width}px`).toBeLessThan(1);
+  for (const part of [details.merchant, details.merchant.getByText(/since Sep 2026$/)])
+    expect(
+      await part.evaluate((element) => element.scrollWidth <= element.clientWidth),
+      `merchant row at ${width}px`,
+    ).toBe(true);
 }
 
 async function expectUncategorizedField(details: Details, width: number) {

@@ -66,8 +66,6 @@ test.describe('Account Settings: Password change', () => {
     const security = securitySettings(page);
     const wrong = 'That password is wrong. Try again.';
     await security.changePasswordTo('example-wrong-password', 'newSecurePassword123');
-    await expect(page.getByText(wrong)).toBeVisible();
-    expect(await countAfterToasts(page, page.getByText(wrong))).toBe(1);
     await expectAskedAgain(security.currentPassword, wrong);
 
     await security.currentPassword.fill(freshAccount.password);

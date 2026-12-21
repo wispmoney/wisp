@@ -228,8 +228,6 @@ test.describe('Account Settings: Email change', () => {
       const wrong = 'That password is wrong. Try again.';
       const newEmail = EmailUtils.uniqueAddress().toLowerCase();
       await profile.requestEmailChange(newEmail, 'example-wrong-password');
-      await expect(page.getByText(wrong)).toBeVisible();
-      expect(await countAfterToasts(page, page.getByText(wrong))).toBe(1);
       await expectAskedAgain(profile.currentPassword, wrong);
       await expect(profile.newEmail).toHaveValue(newEmail);
 

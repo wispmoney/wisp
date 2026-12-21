@@ -1,6 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 
 import {expect} from '../fixtures';
+import {countAfterToasts} from './toasts';
 
 export const overSettings = (page: Page) =>
   page.getByRole('dialog').filter({hasNot: page.getByRole('button', {name: 'Close Settings'})});
@@ -23,6 +24,8 @@ export async function expectAskedAgain(field: Locator, message: string) {
   await expect(field).toBeFocused();
   await expect(field).toHaveAttribute('aria-invalid', 'true');
   await expect(field).toHaveAccessibleDescription(message);
+  const page = field.page();
+  expect(await countAfterToasts(page, page.getByText(message, {exact: true}))).toBe(1);
   const {selected, value} = await field.evaluate((input: HTMLInputElement) => ({
     selected: input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0),
     value: input.value,

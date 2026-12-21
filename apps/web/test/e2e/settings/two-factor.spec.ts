@@ -21,9 +21,6 @@ import {authenticatorCode} from '../../utils/two-factor';
 
 async function expectWrongPasswordOnce(form: Locator) {
   const message = 'That password is wrong. Try again.';
-  const page = form.page();
-  await expect(form.getByText(message, {exact: true})).toBeVisible();
-  expect(await countAfterToasts(page, page.getByText(message, {exact: true}))).toBe(1);
   await expectAskedAgain(form.getByLabel('Current password', {exact: true}), message);
 }
 
