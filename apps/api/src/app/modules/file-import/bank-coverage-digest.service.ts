@@ -17,6 +17,10 @@ import {
 import {REDIS} from '@core/redis/redis.constants';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 
+import {BankImportLayoutMiss} from './bank-import-layout-miss.entity';
+import {BankImportLayout} from './bank-import-layout.entity';
+import {BankRequest} from './bank-request.entity';
+
 const REPORTED_KEY = 'file-import:bank-coverage-digest:reported';
 const LAST_SENT_KEY = 'file-import:bank-coverage-digest:last-sent-at';
 const LISTED_BANKS = new Map(BANK_LIST.map((bank) => [bank.id, bank]));
@@ -30,6 +34,7 @@ type BankEvent = {
 	country: string | null;
 	accountId: string;
 	fromLayout: boolean;
+	createdAt: Date;
 };
 type NewBank = {key: string; label: string; countries: string[]; accounts: number; hasLayout: boolean};
 type MissedBank = {bankId: string; misses: number; accounts: number};
@@ -86,14 +91,30 @@ export class BankCoverageDigestService implements OnModuleInit {
 	}
 
 	private async banks(): Promise<NewBank[]> {
-		const events = await this.dataSource.query<BankEvent[]>(
-			`SELECT NULL AS "bankId", "bankName", country, "accountId", false AS "fromLayout", "createdAt"
-			FROM bank_requests
-			UNION ALL
-			SELECT "bankId", "bankName", NULL, "accountId", true, "createdAt"
-			FROM bank_import_layouts
-			ORDER BY "createdAt"`,
-		);
+		const requests = await this.dataSource.getRepository(BankRequest).find({
+			select: {bankName: true, country: true, accountId: true, createdAt: true},
+		});
+		const layouts = await this.dataSource.getRepository(BankImportLayout).find({
+			select: {bankId: true, bankName: true, accountId: true, createdAt: true},
+		});
+		const events: BankEvent[] = [
+			...requests.map(({bankName, country, accountId, createdAt}) => ({
+				bankId: null,
+				bankName,
+				country,
+				accountId,
+				fromLayout: false,
+				createdAt,
+			})),
+			...layouts.map(({bankId, bankName, accountId, createdAt}) => ({
+				bankId,
+				bankName,
+				country: null,
+				accountId,
+				fromLayout: true,
+				createdAt,
+			})),
+		].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 		const banks = new Map<
 			string,
 			{label: string; countries: Set<string>; accounts: Set<string>; hasLayout: boolean}
@@ -123,14 +144,16 @@ export class BankCoverageDigestService implements OnModuleInit {
 	}
 
 	private async missedBanks(since: Date, until: Date): Promise<MissedBank[]> {
-		const rows = await this.dataSource.query<{bankId: string; misses: string; accounts: string}[]>(
-			`SELECT "bankId", count(*) AS misses, count(DISTINCT "accountId") AS accounts
-			FROM bank_import_layout_misses
-			WHERE "createdAt" > $1 AND "createdAt" <= $2
-			GROUP BY "bankId"
-			ORDER BY "bankId"`,
-			[since, until],
-		);
+		const rows = await this.dataSource
+			.getRepository(BankImportLayoutMiss)
+			.createQueryBuilder('miss')
+			.select('miss.bankId', 'bankId')
+			.addSelect('count(*)', 'misses')
+			.addSelect('count(DISTINCT miss.accountId)', 'accounts')
+			.where('miss.createdAt > :since AND miss.createdAt <= :until', {since, until})
+			.groupBy('miss.bankId')
+			.orderBy('miss.bankId')
+			.getRawMany<{bankId: string; misses: string; accounts: string}>();
 		return rows.map((row) => ({bankId: row.bankId, misses: Number(row.misses), accounts: Number(row.accounts)}));
 	}
 }

@@ -12,8 +12,9 @@ import {
 	type TagWithCount,
 	nextTagColor,
 } from '@wisp/contracts';
-import {EntityManager, Repository} from 'typeorm';
+import {EntityManager, In, Repository, SelectQueryBuilder} from 'typeorm';
 
+import {rawQuery} from '@core/database/raw-query';
 import {Account} from '@modules/account/account.entity';
 
 import {
@@ -208,23 +209,28 @@ export class TagService {
 		return this.tagRepository.manager.transaction(async (manager) => {
 			await assertOwnedTags(manager, accountId, [id, intoId]);
 			await lockOwnerCorrections(manager, accountId);
-			const lockRowsWithTag = () =>
-				manager.query<Array<{id: string}>>(
-					`SELECT "id" FROM "bank_transactions" WHERE "id" IN (
+			const lockRowsWithTag = async () =>
+				(
+					await rawQuery<{id: string}>(
+						manager,
+						`SELECT "id" FROM "bank_transactions" WHERE "id" IN (
 						SELECT tagged."transactionId" FROM "bank_transaction_tags" tagged
 						JOIN "tags" tag ON tag."id" = tagged."tagId"
 						WHERE tagged."tagId" = $2 AND tag."accountId" = $1
 					) AND ${ownedBankAccountSql('$1')} ORDER BY "id" FOR UPDATE`,
-					[accountId, id],
-				);
+						[accountId, id],
+					)
+				).rows;
 			await lockRowsWithTag();
-			const owned: unknown[] = await manager.query(
+			const {rows: owned} = await rawQuery(
+				manager,
 				`SELECT 1 FROM "tags" WHERE "accountId" = $1 AND "id" IN ($2, $3) ORDER BY "id" FOR UPDATE`,
 				[accountId, id, intoId],
 			);
 			if (owned.length !== 2) throw new NotFoundException(TAG_NOT_FOUND);
 			const tagged = await lockRowsWithTag();
-			await manager.query(
+			await rawQuery(
+				manager,
 				`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId")
 				SELECT tagged."transactionId", $3 FROM "bank_transaction_tags" tagged
 				JOIN "tags" tag ON tag."id" = tagged."tagId"
@@ -249,11 +255,13 @@ export class TagService {
 		await assertOwnedTags(this.tagRepository.manager, accountId, [id]);
 		await this.tagRepository.manager.transaction(async (manager) => {
 			await lockOwnerCorrections(manager, accountId);
-			const tagged = await manager.query<Array<{transactionId: string}>>(
-				`SELECT tagged."transactionId" FROM "bank_transaction_tags" tagged
-				WHERE tagged."tagId" = $2 AND ${ownedTransactionSql('$1', 'tagged."transactionId"')}`,
-				[accountId, id],
-			);
+			const tagged = await manager
+				.createQueryBuilder()
+				.select('tagged."transactionId"', 'transactionId')
+				.from('bank_transaction_tags', 'tagged')
+				.where('tagged."tagId" = :id', {id})
+				.andWhere(ownedTransactionSql(':accountId', 'tagged."transactionId"'), {accountId})
+				.getRawMany<{transactionId: string}>();
 			const result = await manager.getRepository(Tag).delete({id, accountId});
 			if (!result.affected) throw new NotFoundException(TAG_NOT_FOUND);
 			await leaveEditedRowsOutOfUndo(
@@ -270,14 +278,17 @@ export class TagService {
 	): Promise<Map<string, TagResponse[]>> {
 		const tags = new Map<string, TagResponse[]>(transactionIds.map((id) => [id, []]));
 		if (transactionIds.length === 0) return tags;
-		const rows: Array<TagResponse & {transactionId: string}> = await this.tagRepository.query(
-			`SELECT tagged."transactionId", tag."id", tag."name", tag."color"
-			FROM "bank_transaction_tags" tagged
-			JOIN "tags" tag ON tag."id" = tagged."tagId"
-			WHERE tag."accountId" = $1 AND tagged."transactionId" = ANY($2::uuid[])
-			ORDER BY ${SQL_TAG_NAME_ORDER}`,
-			[accountId, transactionIds],
-		);
+		const rows = await orderByTagName(
+			this.tagRepository
+				.createQueryBuilder('tag')
+				.innerJoin('bank_transaction_tags', 'tagged', 'tagged."tagId" = tag.id')
+				.select('tagged."transactionId"', 'transactionId')
+				.addSelect('tag.id', 'id')
+				.addSelect('tag.name', 'name')
+				.addSelect('tag.color', 'color')
+				.where('tag.accountId = :accountId', {accountId})
+				.andWhere('tagged."transactionId" = ANY(:transactionIds::uuid[])', {transactionIds}),
+		).getRawMany<TagResponse & {transactionId: string}>();
 		for (const {transactionId, ...tag} of rows) tags.get(transactionId)?.push(tag);
 		return tags;
 	}
@@ -294,24 +305,28 @@ export class TagService {
 	): Promise<void> {
 		const ids = [...new Set(tagIds)];
 		await lockOwnerCorrections(manager, accountId);
-		await manager.query(
+		await rawQuery(
+			manager,
 			`SELECT 1 FROM "bank_transactions" transaction
-			JOIN "bank_accounts" account ON account."id" = transaction."bankAccountId"
-			JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
-			WHERE transaction."id" = $1 AND connection."accountId" = $2
+			WHERE transaction."id" = $1 AND ${ownedBankAccountSql('$2', 'transaction."bankAccountId"')}
 			FOR UPDATE OF transaction`,
 			[transactionId, accountId],
 		);
 		await assertOwnedTags(manager, accountId, ids);
-		const [removed] = await manager.query<[unknown[], number]>(
-			`DELETE FROM "bank_transaction_tags" tagged USING "tags" tag
-			WHERE tag."id" = tagged."tagId" AND tag."accountId" = $3
-				AND tagged."transactionId" = $1 AND NOT (tagged."tagId" = ANY($2::uuid[]))
-				AND ${ownedTransactionSql('$3', 'tagged."transactionId"')}
-			RETURNING tagged."tagId"`,
-			[transactionId, ids, accountId],
-		);
-		const added = await manager.query<unknown[]>(
+		const {affected: removed} = await manager
+			.createQueryBuilder()
+			.delete()
+			.from('bank_transaction_tags')
+			.where(
+				'"tagId" IN (SELECT owned_tag."id" FROM "tags" owned_tag WHERE owned_tag."accountId" = :accountId)',
+				{accountId},
+			)
+			.andWhere('"transactionId" = :transactionId', {transactionId})
+			.andWhere('NOT ("tagId" = ANY(:ids::uuid[]))', {ids})
+			.andWhere(ownedTransactionSql(':accountId', '"transactionId"'))
+			.execute();
+		const {rows: added} = await rawQuery(
+			manager,
 			`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId")
 			SELECT $1, tag."id" FROM "tags" tag
 			WHERE tag."accountId" = $3 AND tag."id" = ANY($2::uuid[]) AND ${ownedTransactionSql('$3', '$1::uuid')}
@@ -319,7 +334,7 @@ export class TagService {
 			RETURNING "tagId"`,
 			[transactionId, ids, accountId],
 		);
-		if (removed.length + added.length > 0) await leaveEditedRowsOutOfUndo(manager, accountId, [transactionId]);
+		if ((removed ?? 0) + added.length > 0) await leaveEditedRowsOutOfUndo(manager, accountId, [transactionId]);
 	}
 
 	async tagTransactions(
@@ -330,12 +345,11 @@ export class TagService {
 	): Promise<string[]> {
 		await assertOwnedTags(manager, accountId, [tagId]);
 		// PostgreSQL: INSERT … RETURNING answers with the inserted rows alone.
-		const rows = await manager.query<Array<{transactionId: string}>>(
+		const {rows} = await rawQuery<{transactionId: string}>(
+			manager,
 			`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId")
 			SELECT transaction."id", $2 FROM "bank_transactions" transaction
-			JOIN "bank_accounts" account ON account."id" = transaction."bankAccountId"
-			JOIN "bank_connections" connection ON connection."id" = account."bankConnectionId"
-			WHERE transaction."id" = ANY($1::uuid[]) AND connection."accountId" = $3
+			WHERE transaction."id" = ANY($1::uuid[]) AND ${ownedBankAccountSql('$3', 'transaction."bankAccountId"')}
 			ON CONFLICT DO NOTHING
 			RETURNING "transactionId"`,
 			[transactionIds, tagId, accountId],
@@ -345,7 +359,9 @@ export class TagService {
 }
 
 const SQL_SPENT_CENTS = `COALESCE(SUM(-${SQL_BASE_AMOUNT_CENTS}), 0)::text`;
-const SQL_TAG_NAME_ORDER = 'LOWER(tag."name"), tag."name", tag."id"';
+function orderByTagName<Row extends object>(query: SelectQueryBuilder<Row>): SelectQueryBuilder<Row> {
+	return query.orderBy('LOWER(tag.name)').addOrderBy('tag.name').addOrderBy('tag.id');
+}
 
 const toResponse = ({id, name, color}: Pick<Tag, 'id' | 'name' | 'color'>): TagResponse => ({id, name, color});
 
@@ -354,15 +370,18 @@ async function findTagsWithCount(
 	accountId: Account['id'],
 	id?: Tag['id'],
 ): Promise<TagWithCount[]> {
-	return manager.query(
-		`SELECT tag."id", tag."name", tag."color", COUNT(tagged."transactionId")::int AS "transactionCount"
-		FROM "tags" tag
-		LEFT JOIN "bank_transaction_tags" tagged ON tagged."tagId" = tag."id"
-		WHERE tag."accountId" = $1 AND ($2::uuid IS NULL OR tag."id" = $2)
-		GROUP BY tag."id"
-		ORDER BY ${SQL_TAG_NAME_ORDER}`,
-		[accountId, id ?? null],
-	);
+	const query = manager
+		.getRepository(Tag)
+		.createQueryBuilder('tag')
+		.leftJoin('bank_transaction_tags', 'tagged', 'tagged."tagId" = tag.id')
+		.select('tag.id', 'id')
+		.addSelect('tag.name', 'name')
+		.addSelect('tag.color', 'color')
+		.addSelect('COUNT(tagged."transactionId")::int', 'transactionCount')
+		.where('tag.accountId = :accountId', {accountId})
+		.groupBy('tag.id');
+	if (id) query.andWhere('tag.id = :id', {id});
+	return orderByTagName(query).getRawMany<TagWithCount>();
 }
 
 async function nextColor(manager: EntityManager, accountId: Account['id']): Promise<TagColor> {
@@ -378,10 +397,7 @@ async function findOwnedTag(manager: EntityManager, accountId: Account['id'], id
 
 async function assertOwnedTags(manager: EntityManager, accountId: Account['id'], ids: readonly string[]) {
 	if (ids.length === 0) return;
-	const [{count}]: Array<{count: number}> = await manager.query(
-		`SELECT COUNT(*)::int AS "count" FROM "tags" WHERE "accountId" = $1 AND "id" = ANY($2::uuid[])`,
-		[accountId, ids],
-	);
+	const count = await manager.getRepository(Tag).countBy({accountId, id: In([...ids])});
 	if (count !== new Set(ids).size) throw new NotFoundException(TAG_NOT_FOUND);
 }
 
@@ -391,7 +407,7 @@ async function assertNameFree(
 	name: string,
 	exceptId: Tag['id'] | null,
 ) {
-	await manager.query(`SELECT pg_advisory_xact_lock(hashtext('tag-names:' || $1))`, [accountId]);
+	await rawQuery(manager, `SELECT pg_advisory_xact_lock(hashtext('tag-names:' || $1))`, [accountId]);
 	const taken = await manager
 		.getRepository(Tag)
 		.createQueryBuilder('tag')
