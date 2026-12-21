@@ -1,5 +1,3 @@
-import playwrightPlugin from 'eslint-plugin-playwright';
-
 const FUNCTIONS = new Set(['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration']);
 const CONDITIONS = new Set(['IfStatement', 'ConditionalExpression', 'LogicalExpression']);
 const CALLED_ALONE = new Set([
@@ -324,7 +322,23 @@ const seededAccount = {
   },
 };
 
-const maxExpects = playwrightPlugin.rules['max-expects'];
+const TEST_VARIANTS = new Set(['only', 'skip', 'fixme', 'fail']);
+const isNamed = (node, name) => node.type === 'Identifier' && node.name === name;
+const isTestCall = ({callee}) =>
+  isNamed(callee, 'test') ||
+  (callee.type === 'MemberExpression' &&
+    isNamed(callee.object, 'test') &&
+    TEST_VARIANTS.has(callee.property.name));
+const isCheck = ({callee}) =>
+  isNamed(callee, 'expect') ||
+  (callee.type === 'MemberExpression' &&
+    isNamed(callee.object, 'expect') &&
+    ['soft', 'poll'].includes(callee.property.name));
+const testBodyOf = (node) =>
+  ancestor(
+    node,
+    (at) => FUNCTIONS.has(at.type) && at.parent?.type === 'CallExpression' && isTestCall(at.parent),
+  );
 
 const maxChecks = {
   meta: {
@@ -348,10 +362,16 @@ const maxChecks = {
   },
   create(context) {
     const {max} = context.options[0];
-    const report = ({node, data}) => {
-      if (Number(data.count) === max + 1) context.report({node, messageId: 'tooMany', data: {max}});
+    const counts = new Map();
+    return {
+      CallExpression(node) {
+        const body = isCheck(node) && testBodyOf(node);
+        if (!body) return;
+        const count = (counts.get(body) ?? 0) + 1;
+        counts.set(body, count);
+        if (count === max + 1) context.report({node, messageId: 'tooMany', data: {max}});
+      },
     };
-    return maxExpects.create(Object.create(context, {report: {value: report}}));
   },
 };
 

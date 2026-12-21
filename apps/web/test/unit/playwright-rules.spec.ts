@@ -498,11 +498,24 @@ ruleTester.run('max-checks', playwright.rules['max-checks'], {
   valid: [
     {name: 'a test with 20 checks', code: checks(20), options: cap},
     {name: 'two tests with 20 checks each', code: `${checks(20)} ${checks(20)}`, options: cap},
+    {
+      name: 'a helper declared outside the tests, with 21 checks',
+      code: `async function opens() {${'\nawait expect(page).toHaveURL("/");'.repeat(21)}\n} ${checks(20)}`,
+      options: cap,
+    },
   ],
   invalid: [
     {
       name: 'a test with 25 checks, reported once at its 21st',
       code: checks(25),
+      options: cap,
+      errors: [{messageId: 'tooMany', line: 22}],
+    },
+    {
+      name: 'checks in a step and in a callback count toward their test',
+      code: inTest(
+        `await test.step('opens', async () => {${'\nawait expect(page).toHaveURL("/");'.repeat(20)}\n}); const later = () => expect.soft(page).toHaveURL("/");`,
+      ),
       options: cap,
       errors: [{messageId: 'tooMany', line: 22}],
     },
