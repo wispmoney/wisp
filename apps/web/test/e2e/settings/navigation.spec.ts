@@ -164,6 +164,8 @@ test.describe('Settings navigation', () => {
     const dialog = settingsDialog(page).root;
     const nav = dialog.getByRole('navigation', {name: 'Settings sections'});
     await expect(profileSettings(page).changeName).toBeVisible();
+    const historyLength = () => page.evaluate(() => history.length);
+    const entries = await historyLength();
 
     const firstLines: number[] = [];
     for (const section of [...SECTIONS].reverse()) {
@@ -177,6 +179,7 @@ test.describe('Settings navigation', () => {
       firstLines.push(await firstLineTop(dialog));
     }
     expect(Math.max(...firstLines) - Math.min(...firstLines)).toBeLessThan(1);
+    expect(await historyLength()).toBe(entries);
   });
 
   test('on desktop, a Settings section opens in place of the last, so going back closes Settings', async ({

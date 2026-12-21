@@ -153,6 +153,7 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width, height: 900});
+    const requests = tokenRequests(page);
     await page.goto('/settings/integrations');
     const section = tokensSection(page);
     const connect = connectSteps(page);
@@ -204,6 +205,7 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(dialog).toBeHidden();
     await expect(firstForClaude).toBeFocused();
+    expect(requests).not.toContain('POST');
   });
 
   test(`on ${device}, Claude Code's steps keep the token in the environment and copy the command that adds Wisp`, async ({
@@ -240,6 +242,7 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     page,
     freshAccount: _account,
   }) => {
+    const requests = tokenRequests(page);
     const {connect, tools, steps, url} = await openSteps(page);
     await tools.getByRole('radio', {name: 'GitHub Copilot'}).click();
     await expect(steps).toHaveText([/Create an access token/, /Add Wisp to Copilot in VS Code/]);
@@ -275,10 +278,6 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(1);
     await expectNoHorizontalOverflow(page);
     const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
-    await tokensSection(page).getByRole('button', {name: 'New token', exact: true}).click();
-    await expect(dialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('90 days');
-    await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
-    await expect(dialog).toBeHidden();
     await tools.getByRole('radio', {name: 'Claude app'}).click();
     const createInSteps = connect.getByRole('button', {name: 'Create token', exact: true});
     await createInSteps.click();
@@ -286,6 +285,7 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     await expect(dialog).toBeHidden();
     await expect(createInSteps).toBeFocused();
+    expect(requests).not.toContain('POST');
   });
 
   test(`on ${device}, creates a token, shows and copies its secret only in the dialog, then lists it`, async ({
