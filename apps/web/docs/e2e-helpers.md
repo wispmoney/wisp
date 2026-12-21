@@ -1,6 +1,6 @@
 # E2E test helpers
 
-How a Playwright spec under `test/e2e` is written, and the shared helpers it uses. Running specs, mocks and traps are in `docs/browser-and-e2e-testing.md`.
+How a Playwright spec under `test/e2e` is written, and its shared helpers. Running specs, mocks and traps are in `docs/browser-and-e2e-testing.md`.
 
 ## Writing a spec
 
