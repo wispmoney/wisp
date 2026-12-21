@@ -22,7 +22,15 @@ ruleTester.run('api-error-text/from-contracts', apiErrorText.rules['from-contrac
     {name: 'a general fallback', code: `const a = "Couldn't save the balance. Try again.";`},
     {name: 'an error code', code: `const a = errorCode(error, ['tag_name_taken']);`},
     {name: 'words an error text is built from', code: `const a = "your bank's";`},
-    {name: 'a short wait', code: `const a = 'Try again in a moment.';`},
+    {
+      name: 'a text the config allows',
+      code: `const a = 'Try again in a moment.';`,
+      options: [{reasons: {'any failure says it': ['Try again in a moment.']}}],
+    },
+    {
+      name: 'a longer sentence that starts like an error text',
+      code: `const a = "Couldn't find this account's logo.";`,
+    },
   ],
   invalid: [
     {name: 'a message', code: `const a = 'You already have a tag with this name.';`, errors},

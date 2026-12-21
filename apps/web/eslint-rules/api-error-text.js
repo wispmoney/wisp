@@ -4,7 +4,6 @@ import {readFileSync, readdirSync} from 'node:fs';
 const CONTRACTS = new URL('../../../packages/contracts/src/', import.meta.url);
 const ERROR_TEXT_SOURCE = /(?:ERROR_COPY|ERROR_MESSAGES|REFUSAL_COPY|Message|Copy)$/;
 const WHOLE_TEXT = /\S\s\S+\s\S/;
-const SHORT_WAIT = /^Try again\b/;
 
 const comparable = (text) => text.replace(/\s+/g, ' ').trim().replace(/\.$/, '');
 
@@ -14,12 +13,7 @@ function* textsIn(node) {
     for (const child of node) yield* textsIn(child);
     return;
   }
-  if (
-    node.type === 'Literal' &&
-    typeof node.value === 'string' &&
-    WHOLE_TEXT.test(node.value) &&
-    !SHORT_WAIT.test(node.value)
-  )
+  if (node.type === 'Literal' && typeof node.value === 'string' && WHOLE_TEXT.test(node.value))
     yield comparable(node.value);
   for (const [key, child] of Object.entries(node)) if (key !== 'parent') yield* textsIn(child);
 }
@@ -45,7 +39,13 @@ const fromContracts = {
   meta: {
     type: 'problem',
     docs: {description: "An API error's text comes from @wisp/contracts, by its code."},
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: {reasons: {type: 'object', additionalProperties: {type: 'array'}}},
+        additionalProperties: false,
+      },
+    ],
     messages: {
       copied:
         '"{{text}}" is an API error\'s text: take it from @wisp/contracts by the error\'s code (docs/wording.md, "API errors: two audiences").',
@@ -53,9 +53,13 @@ const fromContracts = {
   },
   create(context) {
     known ??= apiErrorTexts();
+    const allowed = Object.values(context.options[0]?.reasons ?? {})
+      .flat()
+      .map(comparable);
+    const refused = known.filter((errorText) => !allowed.includes(errorText));
     const check = (node, value) => {
       const written = comparable(value);
-      const text = known.find((errorText) => written.includes(errorText));
+      const text = refused.find((errorText) => `${written}.`.includes(`${errorText}.`));
       if (text) context.report({node, messageId: 'copied', data: {text}});
     };
     return {

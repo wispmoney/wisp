@@ -84,6 +84,9 @@ const THEME_HELPERS =
   'Set the theme with storeTheme and assert it with expectTheme (test/utils/layout.ts).';
 const THEME_MECHANISM_FILES = ['test/utils/layout.ts', 'test/e2e/settings/theme.spec.ts'];
 
+const SHARED_WITH_API_ERRORS = {
+  'the short wait any failure may name (docs/wording.md)': ['Try again in a moment.'],
+};
 const TEST_ID_REASONS = {
   'a chart mark, which has no role or name': [
     'balance-line',
@@ -241,7 +244,10 @@ export default [
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/routeTree.gen.ts'],
     plugins: {copy, 'api-error-text': apiErrorText},
-    rules: {'copy/text': 'error', 'api-error-text/from-contracts': 'error'},
+    rules: {
+      'copy/text': 'error',
+      'api-error-text/from-contracts': ['error', {reasons: SHARED_WITH_API_ERRORS}],
+    },
   },
   {
     files: ['test/**/*.{ts,tsx}'],
