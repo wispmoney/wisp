@@ -273,6 +273,7 @@ for (const scenario of scenarios) {
       ).toBeLessThanOrEqual(0.5);
       expect(new URL(page.url()).search).toBe(listView);
       await expect(kind).toBeHidden();
+      await expectDefaultTextLayout(merchant, scenario.scale);
     });
 
     test('the merchant’s chart by week puts an inspected week in the total, and leaving the chart restores it', async ({
@@ -404,7 +405,6 @@ for (const scenario of scenarios) {
       await expect(current).toHaveAttribute('aria-current', 'page');
       await expect(current).toContainText(scenario.opened.listed);
       await expect(merchant.rows.first()).not.toHaveAttribute('aria-current');
-      await expectDefaultTextLayout(merchant, scenario.scale);
     });
 
     test('Back from the end of the merchant’s list returns focus to the merchant line, in view', async ({
