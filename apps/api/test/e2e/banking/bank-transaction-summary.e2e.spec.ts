@@ -7,7 +7,7 @@ import {DataSource, Repository} from 'typeorm';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 import {BankAccount} from '@modules/banking/bank-account.entity';
-import {formatCents, parseCents} from '@modules/banking/summary/bank-transaction-summary';
+import {formatCents, parseCents} from '@modules/banking/reports/bank-transaction-summary';
 
 import {BankingFixtures, CURRENCY_EXCHANGE_EVENT, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {

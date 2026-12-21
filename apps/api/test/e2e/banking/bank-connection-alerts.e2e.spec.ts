@@ -15,9 +15,9 @@ import {EMAIL_QUEUE} from '@core/queue/queue.constants';
 import {Account} from '@modules/account/account.entity';
 import {BankConnectionAlertService} from '@modules/banking/alerts/bank-connection-alert.service';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
-import {BankingEncryptionService} from '@modules/banking/services/banking-encryption.service';
-import {BankingSyncService} from '@modules/banking/services/banking-sync.service';
-import {EnableBankingClient, EnableBankingClientError} from '@modules/banking/services/enable-banking.client';
+import {BankingEncryptionService} from '@modules/banking/connections/banking-encryption.service';
+import {BankingSyncService} from '@modules/banking/sync/banking-sync.service';
+import {EnableBankingClient, EnableBankingClientError} from '@modules/banking/sync/enable-banking.client';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp, loginAgent} from '../../setup/e2e.setup';

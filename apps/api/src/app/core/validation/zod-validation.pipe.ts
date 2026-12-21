@@ -1,7 +1,7 @@
 import {type PipeTransform} from '@nestjs/common';
 import type {z} from 'zod';
 
-import {invalidRequest} from '@core/errors/wisp-error';
+import {invalidRequest} from '@core/errors/wisp.error';
 
 export const invalidSchemaRequest = ({issues}: z.ZodError, parent: string[] = []) =>
 	invalidRequest(

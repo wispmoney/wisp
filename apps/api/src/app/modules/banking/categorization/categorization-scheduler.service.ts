@@ -7,6 +7,14 @@ import {In, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {Clock} from '@core/time/clock';
+
+import {BankTransaction} from '../bank-transaction.entity';
+import {chunkArray, safeErrorName} from '../banking.utils';
+import {ownedBankAccountSql} from '../owned-rows-sql';
+import {BankTransactionCategorizationUnavailableError} from './bank-transaction-categorization.provider';
+import {CLAIMABLE_CATEGORIZATION_STATUSES} from './bank-transaction-categorization.types';
 import {
 	APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB,
 	BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE,
@@ -16,15 +24,7 @@ import {
 	CATEGORIZE_HISTORY_PRIORITY,
 	CATEGORIZE_NEWEST_ROWS_PRIORITY,
 	RECONCILE_BANK_TRANSACTION_CATEGORIZATION_JOB,
-} from '@core/queue/queue.constants';
-import {dateInAppTimeZone} from '@core/time/app-time-zone';
-import {Clock} from '@core/time/clock';
-
-import {BankTransaction} from '../bank-transaction.entity';
-import {chunkArray, safeErrorName} from '../banking.utils';
-import {ownedBankAccountSql} from '../owned-rows-sql';
-import {BankTransactionCategorizationUnavailableError} from './bank-transaction-categorization.provider';
-import {CLAIMABLE_CATEGORIZATION_STATUSES} from './bank-transaction-categorization.types';
+} from './categorization-queue.constants';
 import {
 	aiCategorizationOffSql,
 	claimableCondition,

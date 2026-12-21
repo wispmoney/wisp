@@ -7,7 +7,7 @@ import ms from 'ms';
 import {IResult, UAParser} from 'ua-parser-js';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {authError} from '@core/errors/wisp-error';
+import {authError} from '@core/errors/wisp.error';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
 import {REDIS} from '@core/redis/redis.constants';
 import {Account} from '@modules/account/account.entity';

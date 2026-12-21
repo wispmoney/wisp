@@ -7,8 +7,7 @@ import {
 	IDENTIFY_MERCHANTS_JOB,
 	MERCHANT_LOGO_QUEUE,
 	RECONCILE_MERCHANT_LOGOS_JOB,
-} from '@core/queue/queue.constants';
-
+} from './merchant-logo-queue.constants';
 import {
 	FetchMerchantLogoJobData,
 	IdentifyMerchantsJobData,

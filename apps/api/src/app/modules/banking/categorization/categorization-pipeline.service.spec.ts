@@ -1,8 +1,3 @@
-import {
-	BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE,
-	CATEGORIZE_BANK_TRANSACTIONS_JOB,
-} from '@core/queue/queue.constants';
-
 import {createBankTransaction} from '../../../../../test/fixtures/bank-transaction.fixture';
 import {
 	CATEGORIZATION_OWNER_ID,
@@ -22,6 +17,10 @@ import {
 	BankTransactionCategorizationUnavailableError,
 } from './bank-transaction-categorization.provider';
 import {BankTransactionCategorizationInput} from './bank-transaction-categorization.types';
+import {
+	BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE,
+	CATEGORIZE_BANK_TRANSACTIONS_JOB,
+} from './categorization-queue.constants';
 import {categorizationRetryDelay} from './categorization-scheduler.service';
 
 const ORDINARY_ATTEMPTS = 3;

@@ -6,9 +6,12 @@ import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
-import {BANK_TRANSACTION_CATEGORIZATION_QUEUE, CATEGORIZE_BANK_TRANSACTIONS_JOB} from '@core/queue/queue.constants';
 import {BankTransactionCategorizationUnavailableError} from '@modules/banking/categorization/bank-transaction-categorization.provider';
 import type {BankTransactionCategorizationResult} from '@modules/banking/categorization/bank-transaction-categorization.types';
+import {
+	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
+	CATEGORIZE_BANK_TRANSACTIONS_JOB,
+} from '@modules/banking/categorization/categorization-queue.constants';
 import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 

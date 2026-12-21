@@ -4,9 +4,9 @@ import type {
 	BankTransactionFinancialEventType,
 } from '@wisp/contracts';
 
+import {normalizeCurrency} from './amount-conversion/bank-transaction-amount-conversion.utils';
 import {type CreditDebitIndicator, isCreditDebitIndicator} from './bank-transaction-direction';
 import {normalizeBankTransactionText} from './bank-transaction-display';
-import {normalizeCurrency} from './services/bank-transaction-amount-conversion.utils';
 
 export type {BankTransactionFinancialEventSource, BankTransactionFinancialEventType};
 

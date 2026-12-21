@@ -1,7 +1,5 @@
-import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import {Queue} from 'bullmq';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
 import sharp from 'sharp';
@@ -10,7 +8,6 @@ import TestAgent from 'supertest/lib/agent';
 import {DataSource, Repository} from 'typeorm';
 
 import {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
-import * as queues from '@core/queue/queue.constants';
 import {Account} from '@modules/account/account.entity';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 import {LogoDevClient} from '@modules/banking/merchant-logos/logo-dev.client';
@@ -18,7 +15,7 @@ import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity
 import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site-fetcher';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 import {RecurringContinuationUnlink} from '@modules/banking/recurring/recurring-continuation-unlink.entity';
-import {EnableBankingClient} from '@modules/banking/services/enable-banking.client';
+import {EnableBankingClient} from '@modules/banking/sync/enable-banking.client';
 import {BankImportDoubtfulRow} from '@modules/file-import/bank-import-doubtful-row.entity';
 import {BankImportLayoutMiss} from '@modules/file-import/bank-import-layout-miss.entity';
 import {LayoutMapper} from '@modules/file-import/mapper/layout-mapper';
@@ -33,6 +30,7 @@ import {
 	enableWebPushE2e,
 	getApp,
 	loginAgent,
+	registeredQueues,
 } from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
@@ -408,16 +406,13 @@ describe('Cross-account access', () => {
 	}
 
 	async function settle() {
-		const names = Object.entries(queues)
-			.filter(([name]) => name.endsWith('_QUEUE'))
-			.map(([, value]) => value as string);
-		for (const name of names) {
-			const queue = app.get<Queue>(getQueueToken(name));
+		for (const queue of registeredQueues()) {
 			const deadline = Date.now() + 20_000;
 			for (;;) {
 				const counts = await queue.getJobCounts('active', 'waiting', 'prioritized');
 				if (Object.values(counts).every((count) => count === 0)) break;
-				if (Date.now() > deadline) throw new Error(`Queue ${name} did not settle: ${JSON.stringify(counts)}`);
+				if (Date.now() > deadline)
+					throw new Error(`Queue ${queue.name} did not settle: ${JSON.stringify(counts)}`);
 				await new Promise((resolve) => setTimeout(resolve, 100));
 			}
 		}

@@ -11,11 +11,11 @@ import {Queue} from 'bullmq';
 import {In, Repository} from 'typeorm';
 import {WebPushError} from 'web-push';
 
-import {DELIVER_PUSH_ALERT_JOB, PUSH_NOTIFICATION_QUEUE} from '@core/queue/queue.constants';
 import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
 
 import {pushAlertDeliveryTime} from './push-alert-hours';
+import {DELIVER_PUSH_ALERT_JOB, PUSH_NOTIFICATION_QUEUE} from './push-notification-queue.constants';
 import {PushPreferences} from './push-preferences.entity';
 import {PushSubscription} from './push-subscription.entity';
 import {WebPushSender} from './web-push.sender';
