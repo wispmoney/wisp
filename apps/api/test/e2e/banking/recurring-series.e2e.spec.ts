@@ -1369,6 +1369,28 @@ describe('RecurringSeries', () => {
 			});
 			expect(january('Example Garden')).toMatchObject({cadence: 'QUARTERLY', nextMonth: {paid: [], due: []}});
 			expect(december.nextMonth).toEqual({month: '2027-01', remaining: '155.00'});
+
+			await fixtures.createTransactions(
+				yearEnd.bankAccount,
+				['2026-08-31', '2026-09-30', '2026-10-31', '2026-11-30', '2026-12-31', '2027-01-31'].map((date) =>
+					bookedRow(date, '-35.00', {counterpartyName: 'Example Power', description: 'Example Power'}),
+				),
+			);
+			const {expenses: february} = await lists(yearEnd.agent, '2027-02-01');
+			expect(byName(february.series, 'Example Power')[0]).toMatchObject({
+				thisMonth: {paid: [], due: [{date: '2027-02-28', amount: '35.00', late: false}]},
+				nextMonth: {paid: [], due: [{date: '2027-03-31', amount: '35.00', late: false}]},
+			});
+			const {payments} = (
+				await yearEnd.agent
+					.get('/recurring-series/expected')
+					.query({asOf: '2027-02-01', from: '2027-02-01', to: '2027-03-31'})
+					.expect(200)
+			).body as RecurringExpectedPayments;
+			expect(payments.filter(({series}) => series.name === 'Example Power').map(({date}) => date)).toEqual([
+				'2027-02-28',
+				'2027-03-31',
+			]);
 		} finally {
 			await fixtures.connections.delete(yearEnd.connection.id);
 		}
