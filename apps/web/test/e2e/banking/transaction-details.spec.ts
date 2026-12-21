@@ -28,6 +28,7 @@ import {
   swipeDrawerDown,
   wheelPage,
 } from '../../utils/layout';
+import {recordQueries} from '../../utils/requests';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block'});
@@ -135,7 +136,9 @@ test.describe('the transaction list and its details', () => {
     const list = transactionList(page);
     const coffee = transactionRow(page, COFFEE);
     await expect(coffee.root).toBeVisible();
+    const searches = recordQueries(page, /\/bank-transactions$/);
     await list.search.fill('does not exist');
+    await expect.poll(() => searches.last()?.get('filter[search]')).toBe('does not exist');
     await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
     await expect(page.getByText('Nothing matches "does not exist".')).toBeVisible();
     await expect(list.totals).toHaveCount(0);

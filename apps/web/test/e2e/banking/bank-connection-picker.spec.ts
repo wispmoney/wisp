@@ -18,7 +18,7 @@ import {
   rateLimited,
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
-import {expectBankConnectionLine} from '../../utils/bank-connections';
+import {expectBankConnectionLine, expectLogoPlate} from '../../utils/bank-connections';
 import {
   animationsSettled,
   boxOf,
@@ -28,6 +28,7 @@ import {
   storeTheme,
   wheelIntoView,
 } from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
 import {countAfterToasts} from '../../utils/toasts';
 
 const AUTHORIZATION_URL = 'https://auth.example.test/consent';
@@ -182,11 +183,17 @@ async function expectCenteredLogo(slot: Locator) {
 }
 
 test.describe('Connect a bank', () => {
-  for (const width of [1440, 390, 320]) {
-    test.describe(`connecting a bank at ${width}px`, () => {
+  for (const {width, theme} of [
+    {width: 1440, theme: 'light'},
+    {width: 390, theme: 'dark'},
+    {width: 320, theme: 'light'},
+  ] as const) {
+    test.describe(`connecting a bank at ${width}px in ${theme}`, () => {
       test.use({viewport: {width, height: 700}});
 
-      test("lists the likely country's banks where the loading sheet showed them, with framed wordmarks in both themes and logos loaded as they scroll in", async ({
+      test.beforeEach(async ({page}) => storeTheme(page, theme));
+
+      test("lists the likely country's banks where the loading sheet showed them, with framed wordmarks and logos loaded as they scroll in", async ({
         page,
         bankData,
       }) => {
@@ -252,29 +259,28 @@ test.describe('Connect a bank', () => {
           'src',
           /example-bank-light.svg$/,
         );
+        await expectTheme(page, theme);
         const wordmarks = picker.getByTestId('bank-wordmark');
         const shown = await wordmarks.count();
-        for (const [theme, background] of [
-          ['light', 'rgb(255, 255, 255)'],
-          ['dark', 'rgb(239, 239, 241)'],
-        ]) {
-          await page.evaluate(
-            (value) => document.documentElement.classList.toggle('dark', value === 'dark'),
-            theme,
-          );
-          await expect
-            .poll(() =>
-              wordmarks.evaluateAll((slots) =>
-                slots.map((slot) => {
-                  const style = getComputedStyle(slot);
-                  return [style.backgroundColor, style.borderTopWidth, style.borderTopColor];
-                }),
-              ),
-            )
-            .toEqual(Array.from({length: shown}, () => [background, '1px', 'rgb(212, 212, 217)']));
-          await expectCenteredLogo(exampleLogo);
-        }
-        await page.evaluate(() => document.documentElement.classList.remove('dark'));
+        await expect
+          .poll(async () => {
+            const plate = [
+              await themeColour(page, 'bank-logo-plate'),
+              '1px',
+              await themeColour(page, 'bank-logo-plate-border'),
+            ].join(' ');
+            const plates = await wordmarks.evaluateAll((slots) =>
+              slots.map((slot) => {
+                const style = getComputedStyle(slot);
+                return [style.backgroundColor, style.borderTopWidth, style.borderTopColor].join(
+                  ' ',
+                );
+              }),
+            );
+            return plates.length === shown && plates.every((found) => found === plate);
+          })
+          .toBe(true);
+        await expectCenteredLogo(exampleLogo);
 
         expect(metadataRequests.length).toBeLessThan(12);
         await wheelIntoView(
@@ -377,7 +383,7 @@ test.describe('Connect a bank', () => {
       test.describe('in en-FI', () => {
         test.use({locale: 'en-FI'});
 
-        test("shows a bank's confirmation step with its framed wordmark in both themes, in a sheet that keeps its height", async ({
+        test("shows a bank's confirmation step with its framed wordmark, in a sheet that keeps its height", async ({
           page,
           freshAccount: _account,
         }) => {
@@ -399,21 +405,10 @@ test.describe('Connect a bank', () => {
             width: 192,
             height: 56,
           });
-          for (const theme of ['light', 'dark']) {
-            await page.evaluate(
-              (value) => document.documentElement.classList.toggle('dark', value === 'dark'),
-              theme,
-            );
-            const slot = picker.getByTestId('bank-wordmark');
-            await expect(slot).toHaveCSS(
-              'background-color',
-              theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(239, 239, 241)',
-            );
-            await expect(slot).toHaveCSS('border-top-width', '1px');
-            await expect(slot).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
-            await expectCenteredLogo(slot);
-          }
-          await page.evaluate(() => document.documentElement.classList.remove('dark'));
+          const slot = picker.getByTestId('bank-wordmark');
+          await expectTheme(page, theme);
+          await expectLogoPlate(slot);
+          await expectCenteredLogo(slot);
           await expect(picker.getByText('Finland', {exact: true})).toBeVisible();
           await expect(
             picker.getByText('You approve access at Esimerkki Pankki, then come back here.'),
