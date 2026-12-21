@@ -1,5 +1,5 @@
 import {BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
-import {format, isSameDay, parseISO} from 'date-fns';
+import {format, parseISO} from 'date-fns';
 
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {useGetTags} from '@/features/banking/api/use-notes-and-tags';
@@ -45,15 +45,13 @@ function several(
   };
 }
 
-export function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>, today: Date) {
+export function dateLabel(range: NonNullable<BankTransactionFilterParams['date']>, today: string) {
   const preset = findDateFilterPreset(range, today);
   if (preset) return preset.label;
-  const day = (date: Date) => format(date, 'd MMM yyyy');
+  const day = (date: string) => format(parseISO(date), 'd MMM yyyy');
   if (!range.from) return range.to ? `Until ${day(range.to)}` : 'Any date';
   if (!range.to) return `From ${day(range.from)}`;
-  return isSameDay(range.from, range.to)
-    ? day(range.from)
-    : `${day(range.from)} – ${day(range.to)}`;
+  return range.from === range.to ? day(range.from) : `${day(range.from)} – ${day(range.to)}`;
 }
 
 export function useBankTransactionFilterLabels(
@@ -69,7 +67,7 @@ export function useBankTransactionFilterLabels(
   if (filters.uncategorized) chips.push(one('uncategorized', 'Uncategorized'));
   if (filters.waiting) chips.push(one('waiting', 'Waiting'));
   if (filters.date?.from || filters.date?.to)
-    chips.push(one('date', dateLabel(filters.date, parseISO(today))));
+    chips.push(one('date', dateLabel(filters.date, today)));
   if (filters.amount && isFilterSet(filters.amount))
     chips.push(one('amount', amountFilterLabel(filters.amount, reportingCurrency)));
   if (filters.categories?.length)

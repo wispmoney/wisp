@@ -12,7 +12,6 @@ import {
   BankTransactionCategory,
   type Tag,
 } from '@wisp/contracts';
-import {parseISO} from 'date-fns';
 import {ChevronLeft, CircleAlert, CircleCheck, Clock, Layers, Search} from 'lucide-react';
 import {useEffect, useEffectEvent, useRef, useState} from 'react';
 import {toast} from 'sonner';
@@ -66,16 +65,14 @@ import {
 import {BankTransactionMoreMenu} from '@/features/banking/components/bank-transaction-more-menu';
 import {SummaryStrip} from '@/features/banking/components/bank-transaction-view-totals';
 import {CategorizeOneByOne} from '@/features/banking/components/categorize-one-by-one';
-import {
-  BANK_TRANSACTION_FILTER_KEYS,
-  bankTransactionSearchParamsSchema,
-} from '@/features/banking/types/bank-transaction';
+import {BANK_TRANSACTION_FILTER_KEYS} from '@/features/banking/types/bank-transaction';
 import {
   useDismissWaitingNote,
   useWaitingNoteDismissed,
 } from '@/features/banking/use-waiting-note-dismissed';
 import {isFilterSet} from '@/features/banking/utils/drill-filters';
 import {WAITING_MEANWHILE, formatWaitingNote} from '@/features/banking/utils/formatters';
+import {readBankTransactionSearch} from '@/features/banking/utils/transaction-address';
 import {useSettingsView} from '@/features/settings/utils/settings-address';
 import {TEXT_LINK} from '@/features/support/constants';
 import {useBankTransactionFilterItems} from '@/hooks/use-bank-transaction-filter-items';
@@ -107,7 +104,7 @@ declare module '@tanstack/react-router' {
 export const Route = createFileRoute('/transactions/')({
   head: pageHead('Transactions'),
   component: TransactionsPage,
-  validateSearch: bankTransactionSearchParamsSchema,
+  validateSearch: readBankTransactionSearch,
   search: {
     middlewares: [stripSearchParams(['pageIndex', 'pageSize', 'needsAttention'] as never)],
   },
@@ -291,10 +288,7 @@ function TransactionsPage() {
     totals,
     settled: !pages.isPlaceholderData && !totalsPlaceholder,
     missingLinked: filters.baseAmount !== 'MISSING',
-    scope:
-      filters.date?.from || filters.date?.to
-        ? dateLabel(filters.date, parseISO(today))
-        : 'All dates',
+    scope: filters.date?.from || filters.date?.to ? dateLabel(filters.date, today) : 'All dates',
   };
   const listSettledEmpty = !isPending && !pages.isPlaceholderData && transactions.length === 0;
   const showTotals = !filters.uncategorized && !listSettledEmpty && !totalsFailed;

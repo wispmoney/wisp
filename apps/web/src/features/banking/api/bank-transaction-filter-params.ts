@@ -1,15 +1,11 @@
 import type {BankTransactionFilter} from '@wisp/contracts';
-import {format} from 'date-fns';
 
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
-
-const formatDay = (date: Date | undefined) => date && format(date, 'yyyy-MM-dd');
 
 export function toBankTransactionFilter(
   filters: BankTransactionFilterParams,
 ): BankTransactionFilter {
-  const from = formatDay(filters.date?.from);
-  const to = formatDay(filters.date?.to);
+  const {from, to} = filters.date ?? {};
   const search = filters.search?.trim();
   const {min, max} = filters.amount ?? {};
   return {
@@ -21,8 +17,8 @@ export function toBankTransactionFilter(
     ...(filters.baseAmount && {baseAmount: filters.baseAmount}),
     ...((min !== undefined || max !== undefined) && {
       amount: {
-        ...(min !== undefined && {min: String(min)}),
-        ...(max !== undefined && {max: String(max)}),
+        ...(min !== undefined && {min}),
+        ...(max !== undefined && {max}),
       },
     }),
     ...(filters.categoryStatuses?.length && {categoryStatuses: filters.categoryStatuses}),

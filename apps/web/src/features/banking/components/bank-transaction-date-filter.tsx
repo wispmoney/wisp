@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import {DateRange, type DropdownProps} from 'react-day-picker';
+import type {DropdownProps} from 'react-day-picker';
 
 import {FilterPaneScroll} from '@/components/shared/filter-menu';
 import {PickOneList, type PickOneOption} from '@/components/shared/pick-one-list';
@@ -22,6 +22,7 @@ import {
   DATE_FILTER_HISTORY_YEARS,
   DATE_FILTER_PRESETS,
   findDateFilterPreset,
+  toDay,
 } from '../utils/date-filter-presets';
 
 function CalendarSelect({value, onChange, children, 'aria-label': label}: DropdownProps) {
@@ -56,33 +57,29 @@ function CalendarSelect({value, onChange, children, 'aria-label': label}: Dropdo
 
 export function BankTransactionDateFilter({
   filters,
-  today: day,
+  today,
 }: {
   filters: BankTransactionFilterParams;
   today: string;
 }) {
   const isMobile = useIsMobile();
   const navigate = useNavigate({from: '/transactions/'});
-  const today = parseISO(day);
-  const [month, setMonth] = useState(() => filters.date?.from ?? today);
+  const todayDate = parseISO(today);
+  const {from, to} = filters.date ?? {};
+  const [month, setMonth] = useState(() => parseISO(from ?? today));
   const [customChosen, setCustomChosen] = useState(
-    () =>
-      Boolean(filters.date?.from ?? filters.date?.to) && !findDateFilterPreset(filters.date, today),
+    () => Boolean(from ?? to) && !findDateFilterPreset(filters.date, today),
   );
   const calendarRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (customChosen) calendarRef.current?.scrollIntoView({block: 'nearest'});
   }, [customChosen]);
 
-  const handleSelect = async (range: DateRange | undefined) => {
-    const date = range?.from ? {from: range.from, to: range.to} : undefined;
-    await navigate({
-      search: (prev) => ({...prev, date}),
-    });
-  };
+  const pick = (date: BankTransactionFilterParams['date']) =>
+    void navigate({search: (prev) => ({...prev, date})});
 
   const preset = customChosen ? undefined : findDateFilterPreset(filters.date, today);
-  const isCustom = customChosen || (!preset && Boolean(filters.date?.from ?? filters.date?.to));
+  const isCustom = customChosen || (!preset && Boolean(from ?? to));
   const options: PickOneOption[] = [
     ...DATE_FILTER_PRESETS.map(({label, getRange}) => ({
       key: label,
@@ -91,8 +88,8 @@ export function BankTransactionDateFilter({
       onChoose: () => {
         const range = getRange(today);
         setCustomChosen(false);
-        setMonth(range.from);
-        void handleSelect(range);
+        setMonth(parseISO(range.from));
+        pick(range);
       },
     })),
     {key: 'custom', label: 'Custom', isChosen: isCustom, onChoose: () => setCustomChosen(true)},
@@ -113,14 +110,21 @@ export function BankTransactionDateFilter({
             mode='range'
             captionLayout='dropdown-buttons'
             weekStartsOn={1}
-            fromDate={startOfYear(subYears(today, DATE_FILTER_HISTORY_YEARS))}
-            toDate={today}
-            today={today}
+            fromDate={startOfYear(subYears(todayDate, DATE_FILTER_HISTORY_YEARS))}
+            toDate={todayDate}
+            today={todayDate}
             month={month}
             onMonthChange={setMonth}
-            selected={filters.date as DateRange | undefined}
-            onSelect={handleSelect}
-            disabled={{after: today}}
+            selected={
+              filters.date && {
+                from: from ? parseISO(from) : undefined,
+                to: to ? parseISO(to) : undefined,
+              }
+            }
+            onSelect={(range) =>
+              pick(range?.from && {from: toDay(range.from), to: range.to && toDay(range.to)})
+            }
+            disabled={{after: todayDate}}
             components={isMobile ? undefined : {Dropdown: CalendarSelect}}
           />
         </div>
