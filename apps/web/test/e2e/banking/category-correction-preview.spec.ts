@@ -154,13 +154,11 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
   test.describe(`category correction at ${viewport.width}px`, () => {
     test.use({viewport});
 
-    test('previews before saving, groups the other payments by the category they move from, and applies only ticked rows', async ({
+    test('previews before saving and groups the other payments by the category they move from', async ({
       page,
       bankData,
     }, testInfo) => {
-      test.slow();
-      const {id, others, writes} = await openCorrection(page, bankData);
-      const details = transactionDetails(page);
+      const {writes} = await openCorrection(page, bankData);
       await pickTransactionCategory(page, 'Travel');
       const step = impactStep(page);
       await expect(step).toBeVisible();
@@ -199,14 +197,8 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       expect(actions.map((box) => box.height)).toEqual(Array(3).fill(actionHeight));
       expect(actions[0].y).toBeLessThan(actions[1].y);
       expect((await boxOf(shoppingRows)).height).toBeGreaterThanOrEqual(44);
-      await step.getByText('Shopping', {exact: true}).click();
-      await expect(shopping).not.toBeChecked();
-      await expect(shoppingRows).toHaveText('0 of 2 payments');
-      await step.getByText('Shopping', {exact: true}).click();
-      await expect(shopping).toBeChecked();
       const firstRow = await boxOf(first.locator('xpath=ancestor::label[1]'));
-      expect(firstRow.height).toBe(60);
-      expect(firstRow.width).toBe((await boxOf(step)).width);
+      expect([firstRow.height, firstRow.width]).toEqual([60, (await boxOf(step)).width]);
       const tile = await boxOf(step.getByTestId('merchant-logo-tile').first());
       expect([tile.width, tile.height]).toEqual([36, 36]);
       await expectNoHorizontalOverflow(page);
@@ -214,7 +206,29 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
-      await third.uncheck();
+    });
+
+    test('applies only the ticked rows, and Escape while saving waits for the save', async ({
+      page,
+      bankData,
+    }) => {
+      const {id, others, writes} = await openCorrection(page, bankData);
+      const details = transactionDetails(page);
+      await pickTransactionCategory(page, 'Travel');
+      const step = impactStep(page);
+      const shopping = step.getByRole('checkbox', {name: 'Shopping to Travel', exact: true});
+      const food = step.getByRole('checkbox', {name: 'Eating out to Travel', exact: true});
+      const shoppingRows = step.getByRole('button', {name: '2 Shopping payments', exact: true});
+      await shoppingRows.click();
+      await expect(shoppingRows).toHaveAttribute('aria-expanded', 'true');
+      await step.getByText('Shopping', {exact: true}).click();
+      await expect(shopping).not.toBeChecked();
+      await expect(shoppingRows).toHaveText('0 of 2 payments');
+      await step.getByText('Shopping', {exact: true}).click();
+      await expect(shopping).toBeChecked();
+      await step
+        .getByRole('checkbox', {name: `${SHOP}, 7 Sep 2026, -€12.00`, exact: true})
+        .uncheck();
       await expect(shopping).toHaveAttribute('aria-checked', 'mixed');
       await expect(shoppingRows).toHaveText('1 of 2 payments');
       await food.uncheck();

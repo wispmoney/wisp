@@ -126,20 +126,26 @@ test.describe('own transfers', () => {
     await expect(page).toHaveURL(/OWN_TRANSFER/);
   });
 
-  test('a one-line switch in the details marks and unmarks an own transfer', async ({page}) => {
-    test.slow();
+  const openOwnTransferSwitch = async (page: Page, id: string) => {
     await page.setViewportSize({width: 1440, height: 900});
-    await page.goto(`/transactions?transactionId=${ids.coincidenceOutgoing}`);
-    const details = transactionDetails(page);
-    const inspector = details.root;
+    await page.goto(`/transactions?transactionId=${id}`);
+    const inspector = transactionDetails(page).root;
     const setting = ownTransferSetting(page);
-    const toggle = setting.getByRole('switch', {name: 'Own transfer'});
-    const leaveOut = inspector.getByRole('switch', {name: 'Leave out of totals'});
-    const rowCategory = transactionRow(page, COINCIDENCE_OUTGOING).line;
-    const movement = inspector.getByRole('region', {name: 'Internal movement'});
-    const category = inspector.getByRole('combobox', {name: 'Transaction category'});
+    return {
+      inspector,
+      setting,
+      toggle: setting.getByRole('switch', {name: 'Own transfer'}),
+      leaveOut: inspector.getByRole('switch', {name: 'Leave out of totals'}),
+      coincidenceRow: transactionRow(page, COINCIDENCE_OUTGOING).line,
+      movement: inspector.getByRole('region', {name: 'Internal movement'}),
+      category: inspector.getByRole('combobox', {name: 'Transaction category'}),
+    };
+  };
 
-    const amount = details.amount;
+  test('a one-line switch in the details marks a payment as an own transfer', async ({page}) => {
+    const {inspector, setting, toggle, leaveOut, coincidenceRow, movement, category} =
+      await openOwnTransferSwitch(page, ids.coincidenceOutgoing);
+    const amount = transactionDetails(page).amount;
     const heading = inspector.getByRole('heading', {level: 2});
     await expect(amount).toBeVisible();
     expect((await boxOf(amount)).y).toBeLessThan((await boxOf(heading)).y);
@@ -158,7 +164,7 @@ test.describe('own transfers', () => {
     await expect(leaveOut).toBeVisible();
     await expect(toggle).not.toBeChecked();
     await expect(setting).toHaveText('Own transfer');
-    await expect(rowCategory).not.toContainText('Own transfer');
+    await expect(coincidenceRow).not.toContainText('Own transfer');
 
     await setting.click({position: {x: 8, y: 8}});
     await expect(toggle).toBeChecked();
@@ -171,7 +177,16 @@ test.describe('own transfers', () => {
     await expect(category).toHaveCount(0);
     await expect(properties.getByRole('term')).toContainText(['Date', 'Type', 'Note', 'Tags']);
     await expect(leaveOut).toHaveCount(0);
-    await expect(rowCategory).toHaveText('Own transfer');
+    await expect(coincidenceRow).toHaveText('Own transfer');
+  });
+
+  test('the switch unmarks a payment marked by hand, which counts toward income or spending again', async ({
+    page,
+  }) => {
+    const {setting, toggle, leaveOut, coincidenceRow, movement, category} =
+      await openOwnTransferSwitch(page, ids.coincidenceOutgoing);
+    await setting.click({position: {x: 8, y: 8}});
+    await expect(coincidenceRow).toHaveText('Own transfer');
 
     await toggle.click();
     await expect(toggle).not.toBeChecked();
@@ -181,9 +196,13 @@ test.describe('own transfers', () => {
     await expect(category).toBeVisible();
     await expect(movement).toHaveCount(0);
     await expect(leaveOut).toBeVisible();
-    await expect(rowCategory).not.toContainText('Own transfer');
+    await expect(coincidenceRow).not.toContainText('Own transfer');
+  });
 
-    await page.goto(`/transactions?transactionId=${ids.ibanPairOutgoing}`);
+  test('unmarking one side of a recognized transfer says the other side still is one, and marking it again matches both by IBAN', async ({
+    page,
+  }) => {
+    const {inspector, setting, toggle} = await openOwnTransferSwitch(page, ids.ibanPairOutgoing);
     await expect(toggle).toBeChecked();
     await expect(setting).toHaveText('Own transfer');
     await toggle.click();

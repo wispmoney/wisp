@@ -67,7 +67,7 @@ for (const width of [320, 390, 1440]) {
       timezoneId: 'Europe/Amsterdam',
     });
 
-    test('opens a series payment with its recurring payment, bank details and the payments around it, all in one column', async ({
+    test('opens a series payment with its recurring payment and its bank details in one column', async ({
       page,
     }) => {
       await page.clock.install({time: NOW});
@@ -114,6 +114,21 @@ for (const width of [320, 390, 1440]) {
       await expect(bank).toHaveAttribute('aria-expanded', 'true');
       await expect(details.ownTransfer).not.toBeChecked();
       await expect(ownTransferRow).toHaveText('Own transfer');
+    });
+
+    test('lists the payments around a series payment in line with its details, and scrolls to its last bank detail', async ({
+      page,
+    }) => {
+      await page.clock.install({time: NOW});
+      await page.goto(`/transactions?transactionId=${ids.october}`);
+      const details = transactionDetails(page);
+      const category = details.categoryRow;
+      const bank = details.bankDetails;
+      await expect(details.series).toBeVisible();
+      await animationsSettled(page.locator('body'));
+      const before = await boxOf(category);
+      await bank.click();
+      await expect(bank).toHaveAttribute('aria-expanded', 'true');
       const lastBankDetail = details.root
         .locator(`#${await bank.getAttribute('aria-controls')}`)
         .locator('dl > div')
