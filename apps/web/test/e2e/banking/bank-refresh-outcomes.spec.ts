@@ -160,13 +160,18 @@ test.describe('refreshing a bank on opening', () => {
       const connections = await watchConnections(page);
       await bankSync(page, refreshOf(connection), (route) => {
         connections.change = () => ({status: 'EXPIRED', syncStatus: 'EXPIRED'});
-        const errorMessage = "Wisp's access to this bank has ended. Reconnect the bank.";
         return outcome === 'conflict'
-          ? fulfillJson<ErrorResponse>(route, {statusCode: 409, message: errorMessage}, 409)
+          ? fulfillJson<ErrorResponse>(
+              route,
+              {
+                statusCode: 409,
+                message: "Wisp's access to this bank has ended. Reconnect the bank.",
+              },
+              409,
+            )
           : fulfillJson<BankSyncRun>(route, {
               ...REFRESH_RESULT,
               status: outcome,
-              errorMessage,
               transactionsAdded: outcome === 'PARTIAL' ? 1 : 0,
             });
       });
@@ -196,7 +201,6 @@ test.describe('refreshing a bank on opening', () => {
           transactionsAdded: status === 'PARTIAL' ? 1 : 0,
           rateLimitSource: 'enable-banking',
           retryAfterSeconds: 120,
-          errorMessage: 'Example bank request limit reached.',
         });
       });
       await page.goto('/accounts');
@@ -238,7 +242,6 @@ test.describe('refreshing a bank on opening', () => {
         ...REFRESH_RESULT,
         status: 'PARTIAL',
         transactionsAdded: 1,
-        errorMessage: 'Example account is unavailable.',
       });
     });
     await page.goto('/accounts');

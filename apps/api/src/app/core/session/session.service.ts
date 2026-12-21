@@ -12,7 +12,6 @@ import {PersonalAccessTokenService} from '@core/personal-access-token/personal-a
 import {REDIS} from '@core/redis/redis.constants';
 import {Account} from '@modules/account/account.entity';
 
-import {ALL_OTHER_SESSIONS_REVOKED, SESSION_REVOKE_SUCCESS} from './api-messages.constants';
 import {AuthenticatedSession} from './authenticated-session.interface';
 import {PRIVATE_NETWORK, isNonPublicIp} from './non-public-ip';
 import {SessionResponseDto, UNKNOWN} from './session-response.dto';
@@ -69,7 +68,7 @@ export class SessionService {
 		);
 	}
 
-	async revokeSession(accountId: Account['id'], currentSessionId: string, sessionIdToRevoke: string) {
+	async revokeSession(accountId: Account['id'], currentSessionId: string, sessionIdToRevoke: string): Promise<void> {
 		if (sessionIdToRevoke === currentSessionId) {
 			throw authError(409, 'current_session');
 		}
@@ -86,27 +85,26 @@ export class SessionService {
 		}
 
 		await this.redisClient.del(sessionKey);
-		return {message: SESSION_REVOKE_SUCCESS};
 	}
 
-	async revokeAllCredentials(accountId: Account['id'], currentSession: StoredSession | null) {
+	async revokeAllCredentials(accountId: Account['id'], currentSession: StoredSession | null): Promise<void> {
 		await this.tokens.revokeAll(accountId);
 		await this.endAllSessions(accountId, currentSession);
-		return await this._deleteEndedSessions(accountId);
+		await this._deleteEndedSessions(accountId);
 	}
 
-	async revokeAllOtherSessions(accountId: Account['id'], currentSession: StoredSession) {
+	async revokeAllOtherSessions(accountId: Account['id'], currentSession: StoredSession): Promise<void> {
 		await this.endAllSessions(accountId, currentSession);
-		return await this._deleteEndedSessions(accountId);
+		await this._deleteEndedSessions(accountId);
 	}
 
-	async revokeEndedCredentials(accountId: Account['id']) {
+	async revokeEndedCredentials(accountId: Account['id']): Promise<void> {
 		await this.tokens.revokeAll(accountId);
-		return await this._deleteEndedSessions(accountId);
+		await this._deleteEndedSessions(accountId);
 	}
 
 	// apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": ending all sessions spares only the caller's session and later logins.
-	async endAllSessions(accountId: Account['id'], currentSession: StoredSession | null) {
+	async endAllSessions(accountId: Account['id'], currentSession: StoredSession | null): Promise<void> {
 		await this.redisClient.eval(
 			ADVANCE_GENERATION_SCRIPT,
 			1,
@@ -174,22 +172,18 @@ export class SessionService {
 		session.metadata.lastSeenAt = new Date(now).toISOString();
 	}
 
-	private async _deleteEndedSessions(accountId: Account['id']) {
+	private async _deleteEndedSessions(accountId: Account['id']): Promise<void> {
 		const {generation, keeper} = await this._readGenerationState(accountId);
 		const ended = (await this._findStoredSessions(accountId)).filter(
 			({id, data}) => id !== keeper && (data.generation ?? 0) < generation,
 		);
-		if (ended.length === 0) {
-			return {message: ALL_OTHER_SESSIONS_REVOKED};
-		}
+		if (ended.length === 0) return;
 
 		const pipeline = this.redisClient.pipeline();
 		for (const {id} of ended) {
 			pipeline.del(this._sessionKey(id));
 		}
 		await pipeline.exec();
-
-		return {message: ALL_OTHER_SESSIONS_REVOKED};
 	}
 
 	private async _findStoredSessions(accountId: Account['id']) {

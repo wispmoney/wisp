@@ -8,7 +8,7 @@ import {DataSource, EntityManager, IsNull} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
-import {ACCOUNT_DELETED_EMAIL_SUBJECT, ACCOUNT_DELETED_MESSAGE} from '@modules/account/account-deletion.service';
+import {ACCOUNT_DELETED_EMAIL_SUBJECT} from '@modules/account/account-deletion.service';
 import {accountRedisKeys} from '@modules/account/account-redis-keys';
 import {Account} from '@modules/account/account.entity';
 import {signupCodeKey} from '@modules/account/auth-secret-keys';
@@ -286,12 +286,12 @@ describe('AccountController - DELETE /accounts/me', () => {
 			.post('/auth/change-email/request')
 			.set('Origin', new URL(app.get(ConfigurationService).get('WEB_BASE_URL')).origin)
 			.send({newEmail: `pending-${accountId}@example.test`, currentPassword: password})
-			.expect(200);
+			.expect(204);
 		await request(httpServer)
 			.post('/auth/reset-password/request')
 			.set('Origin', webOrigin())
 			.send({email})
-			.expect(200);
+			.expect(204);
 		const resetEmail = await EmailUtils.findEmailByRecipient(email, mailpitApiUrl, 'Reset your Wisp password');
 		const resetToken = EmailUtils.extractToken(resetEmail?.Text);
 		await agent.post('/auth/two-factor/setup').send({password}).expect(201);
@@ -318,8 +318,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 		expect(deleteSession).not.toHaveBeenCalled();
 		expect(await redis.get(ownedStateKey)).not.toBeNull();
 
-		const deleteResponse = await agent.delete('/accounts/me').send({password}).expect(200);
-		expect(deleteResponse.body.message).toEqual(ACCOUNT_DELETED_MESSAGE);
+		await agent.delete('/accounts/me').send({password}).expect(204);
 		expect(connectionsAtRevocation).toEqual([3, 3]);
 		expect(deleteSession.mock.calls.map(([sessionId]) => sessionId).sort()).toEqual([
 			'account-delete-session-one',
@@ -392,7 +391,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 			if (sessionId === 'account-delete-lasting-failure') throw new EnableBankingClientError('ASPSP_ERROR', 503);
 		});
 
-		await agent.delete('/accounts/me').send({password}).expect(200);
+		await agent.delete('/accounts/me').send({password}).expect(204);
 
 		const closes = () =>
 			deleteSession.mock.calls.filter(([sessionId]) => sessionId === 'account-delete-lasting-failure');
@@ -463,7 +462,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 				(waiting) => waiting === 1,
 			);
 			await callback.commitTransaction();
-			expect(await deletion).toBe(200);
+			expect(await deletion).toBe(204);
 		} finally {
 			if (callback.isTransactionActive) await callback.rollbackTransaction();
 			await callback.release();
@@ -565,7 +564,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 			await started;
 			expect(await redis.exists(`banking:sync:${connection.id}`)).toBe(1);
 
-			await agent.delete('/accounts/me').send({password}).expect(200);
+			await agent.delete('/accounts/me').send({password}).expect(204);
 			expect(deleteSession).toHaveBeenCalledWith('account-delete-sync-session', expect.any(AbortSignal));
 			releaseFetch();
 
@@ -639,7 +638,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 			releaseWrite();
 
 			expect(await syncOutcome).toBeInstanceOf(BankingSyncOwnershipLostError);
-			expect((await deletion).status).toBe(200);
+			expect((await deletion).status).toBe(204);
 			expect(
 				refresh.mock.calls.filter(([ownerId]) => ownerId === accountId).map(([, change]) => change.kind),
 			).toEqual(['sync-write']);
@@ -716,7 +715,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 			);
 			releaseDeletion();
 
-			expect((await deletion).status).toBe(200);
+			expect((await deletion).status).toBe(204);
 			expect(await syncOutcome).toBeInstanceOf(BankingSyncOwnershipLostError);
 			expect(await bankAccountRepository.countBy({id: bankAccount.id})).toBe(0);
 			expect(await transactionRepository.countBy({bankAccountId: bankAccount.id})).toBe(0);

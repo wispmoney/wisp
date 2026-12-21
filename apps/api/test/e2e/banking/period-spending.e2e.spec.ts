@@ -1,8 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import type {ScopedPeriodSpending} from '@wisp/contracts';
 
-import {PERIOD_SPENDING_FUTURE_PERIOD} from '@modules/banking/api/constants/banking-messages.constants';
-
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
@@ -264,7 +262,7 @@ describe('Period spending', () => {
 			.expect(400);
 		expect(body).toMatchObject({
 			code: 'invalid_request',
-			fields: [{field: 'period', rule: PERIOD_SPENDING_FUTURE_PERIOD}],
+			fields: [{field: 'period', rule: "The period can't start after the given date."}],
 		});
 	});
 });

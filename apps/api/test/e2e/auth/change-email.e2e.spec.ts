@@ -10,7 +10,6 @@ import {DataSource} from 'typeorm';
 import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
 import {AccountService} from '@modules/account/account.service';
-import {EMAIL_CHANGE_SUCCESS, EMAIL_VERIFICATION_SENT} from '@modules/auth/api/constants/api-messages.constants';
 import {
 	EMAIL_CHANGED_SUBJECT,
 	EMAIL_CHANGE_ATTEMPT_SUBJECT,
@@ -132,8 +131,7 @@ describe('AuthController - Change email', () => {
 		it('should send a verification email to the new email address for a verified account', async () => {
 			const newEmail = uniqueEmail();
 
-			const response = await requestVerifiedChange({newEmail}).expect(200);
-			expect(response.body.message).toBe(EMAIL_VERIFICATION_SENT);
+			await requestVerifiedChange({newEmail}).expect(204);
 
 			const verificationEmail = await EmailUtils.findEmailByRecipient(newEmail, mailpitApiUrl);
 			const body = EmailUtils.normalizeEmailText(verificationEmail?.Text);
@@ -162,19 +160,18 @@ describe('AuthController - Change email', () => {
 		it('should send the verification link to the normalized new email', async () => {
 			const newEmail = uniqueEmail();
 
-			await requestVerifiedChange({newEmail: ` ${newEmail.toUpperCase()} `}).expect(200);
+			await requestVerifiedChange({newEmail: ` ${newEmail.toUpperCase()} `}).expect(204);
 
 			const verificationEmail = await EmailUtils.findEmailByRecipient(newEmail, mailpitApiUrl);
 			expect(verificationEmail?.To[0].Address).toBe(newEmail);
 		});
 
 		it('answers a taken address like a free one, tells its owner, and sends no link', async () => {
-			const free = await requestVerifiedChange({newEmail: uniqueEmail()}).expect(200);
+			await requestVerifiedChange({newEmail: uniqueEmail()}).expect(204);
 			await EmailUtils.clearEmails(mailpitApiUrl);
 
-			const taken = await requestVerifiedChange({newEmail: existingEmail.toUpperCase()}).expect(200);
+			await requestVerifiedChange({newEmail: existingEmail.toUpperCase()}).expect(204);
 
-			expect(taken.body).toEqual(free.body);
 			const emails = await EmailUtils.findEmailsByRecipient(existingEmail, mailpitApiUrl);
 			expect(emails.map((email) => email.Subject)).toEqual([EMAIL_CHANGE_ATTEMPT_SUBJECT]);
 			const notice = await EmailUtils.findEmailByRecipient(existingEmail, mailpitApiUrl);
@@ -233,7 +230,7 @@ describe('AuthController - Change email', () => {
 			await requestChange(agent, {
 				newEmail: newEmailAddress,
 				currentPassword: EMAIL_CHANGE_ACCOUNT_PASSWORD,
-			}).expect(200);
+			}).expect(204);
 			token = await EmailUtils.getToken(newEmailAddress, mailpitApiUrl);
 
 			await EmailUtils.clearEmails(mailpitApiUrl);
@@ -254,7 +251,7 @@ describe('AuthController - Change email', () => {
 				.post('/auth/reset-password/request')
 				.set('Origin', webOrigin)
 				.send({email: previousEmail})
-				.expect(200);
+				.expect(204);
 			const resetToken = await EmailUtils.getToken(previousEmail, mailpitApiUrl);
 			await EmailUtils.clearEmails(mailpitApiUrl);
 
@@ -264,8 +261,7 @@ describe('AuthController - Change email', () => {
 			expect(expiresIn).toBeGreaterThan(0);
 			expect(expiresIn).toBeLessThanOrEqual(ms(emailVerificationExpiration as ms.StringValue));
 
-			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(200);
-			expect(response.body.message).toBe(EMAIL_CHANGE_SUCCESS);
+			await verifyChange(agent, {token, email: newEmailAddress}).expect(204);
 
 			await expectAccountEmail(newEmailAddress);
 			accountEmail = newEmailAddress;
@@ -316,7 +312,7 @@ describe('AuthController - Change email', () => {
 				await Promise.all([confirming, requesting]);
 				accountEmail = newEmailAddress;
 				const newerToken = await EmailUtils.getToken(newerEmail, mailpitApiUrl);
-				await verifyChange(agent, {token: newerToken, email: newerEmail}).expect(200);
+				await verifyChange(agent, {token: newerToken, email: newerEmail}).expect(204);
 				await expectAccountEmail(newerEmail);
 				accountEmail = newerEmail;
 			} finally {
@@ -329,7 +325,7 @@ describe('AuthController - Change email', () => {
 				verifyChange(agent, {token, email: newEmailAddress}),
 				verifyChange(agent, {token, email: newEmailAddress}),
 			]);
-			expect(responses.map((response) => response.status).sort()).toEqual([200, 400]);
+			expect(responses.map((response) => response.status).sort()).toEqual([204, 400]);
 			await expectAccountEmail(newEmailAddress);
 			accountEmail = newEmailAddress;
 		});
@@ -339,7 +335,7 @@ describe('AuthController - Change email', () => {
 				.spyOn(getApp().get(EmailService), 'send')
 				.mockRejectedValueOnce(new Error('Queue unavailable'));
 			try {
-				await verifyChange(agent, {token, email: newEmailAddress}).expect(200);
+				await verifyChange(agent, {token, email: newEmailAddress}).expect(204);
 				await expectAccountEmail(newEmailAddress);
 				accountEmail = newEmailAddress;
 			} finally {
@@ -364,7 +360,7 @@ describe('AuthController - Change email', () => {
 				}).expect(403);
 				await expectAccountEmail(accountEmail);
 
-				await verifyChange(agent, {token, email: newEmailAddress}).expect(200);
+				await verifyChange(agent, {token, email: newEmailAddress}).expect(204);
 				await expectAccountEmail(newEmailAddress);
 				accountEmail = newEmailAddress;
 			},
@@ -406,7 +402,7 @@ describe('AuthController - Change email', () => {
 				);
 				check.release();
 
-				expect(await confirming).toBe(200);
+				expect(await confirming).toBe(204);
 				expect(await cancelling).toEqual({status: 204, changed: true});
 				accountEmail = newEmailAddress;
 				expect(await pendingChange(agent)).toBeNull();
@@ -425,7 +421,7 @@ describe('AuthController - Change email', () => {
 				await cancel.expect(403);
 
 				expect(await pendingChange(agent)).toMatchObject({email: newEmailAddress});
-				await verifyChange(agent, {token, email: newEmailAddress}).expect(200);
+				await verifyChange(agent, {token, email: newEmailAddress}).expect(204);
 				accountEmail = newEmailAddress;
 			},
 		);
@@ -437,7 +433,7 @@ describe('AuthController - Change email', () => {
 
 		it('should fail with 400 Bad Request if the token has already been used', async () => {
 			const dto = {token, email: newEmailAddress};
-			await verifyChange(agent, dto).expect(200);
+			await verifyChange(agent, dto).expect(204);
 			accountEmail = newEmailAddress;
 
 			const agentWithNewEmail = await loginAgent(httpServer, newEmailAddress, EMAIL_CHANGE_ACCOUNT_PASSWORD);
@@ -456,7 +452,7 @@ describe('AuthController - Change email', () => {
 		it('should reject an older link once a newer change has been requested', async () => {
 			const newerEmail = uniqueEmail();
 			await requestChange(agent, {newEmail: newerEmail, currentPassword: EMAIL_CHANGE_ACCOUNT_PASSWORD}).expect(
-				200,
+				204,
 			);
 			const newerToken = await EmailUtils.getToken(newerEmail, mailpitApiUrl);
 
@@ -464,7 +460,7 @@ describe('AuthController - Change email', () => {
 			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
 			await expectAccountEmail(accountEmail);
 
-			await verifyChange(agent, {token: newerToken, email: newerEmail}).expect(200);
+			await verifyChange(agent, {token: newerToken, email: newerEmail}).expect(204);
 			await expectAccountEmail(newerEmail);
 			accountEmail = newerEmail;
 		});
@@ -477,7 +473,7 @@ describe('AuthController - Change email', () => {
 			const otherMe = await otherAccount.agent.get('/accounts/me').expect(200);
 			expect(otherMe.body.email).toBe(otherAccount.credentials.email);
 
-			await verifyChange(agent, {token, email: newEmailAddress}).expect(200);
+			await verifyChange(agent, {token, email: newEmailAddress}).expect(204);
 			await expectAccountEmail(newEmailAddress);
 			accountEmail = newEmailAddress;
 		});
@@ -496,7 +492,7 @@ describe('AuthController - Change email', () => {
 			await requestChange(otherAccount.agent, {
 				newEmail: newEmailAddress,
 				currentPassword: otherAccount.credentials.password,
-			}).expect(200);
+			}).expect(204);
 			const otherToken = await EmailUtils.getToken(newEmailAddress, mailpitApiUrl);
 
 			const responses = await Promise.all([
@@ -504,10 +500,10 @@ describe('AuthController - Change email', () => {
 				verifyChange(otherAccount.agent, {token: otherToken, email: newEmailAddress}),
 			]);
 
-			expect(responses.map((response) => response.status).sort()).toEqual([200, 400]);
+			expect(responses.map((response) => response.status).sort()).toEqual([204, 400]);
 			const refused = responses.find((response) => response.status === 400);
 			expect(refused?.body).toEqual(VERIFICATION_CODE_INVALID);
-			if (responses[0].status === 200) accountEmail = newEmailAddress;
+			if (responses[0].status === 204) accountEmail = newEmailAddress;
 		});
 
 		it('refuses a link whose address another account has taken since', async () => {
@@ -515,10 +511,10 @@ describe('AuthController - Change email', () => {
 			await requestChange(otherAccount.agent, {
 				newEmail: newEmailAddress,
 				currentPassword: otherAccount.credentials.password,
-			}).expect(200);
+			}).expect(204);
 			const otherToken = await EmailUtils.getToken(newEmailAddress, mailpitApiUrl);
 			expect(otherToken).not.toEqual(token);
-			await verifyChange(otherAccount.agent, {token: otherToken, email: newEmailAddress}).expect(200);
+			await verifyChange(otherAccount.agent, {token: otherToken, email: newEmailAddress}).expect(204);
 
 			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(400);
 			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);

@@ -5,8 +5,8 @@ import {characterText, emailAddress, nullAsMissing, passwordText} from './reques
 const droppedUnlessText = () => z.string().optional().catch(undefined);
 
 /**
- * `POST /auth/signup`: answered with 202 and the same message whether the address is new, unconfirmed or already has
- * an account, and never signs in. Confirming the emailed code signs in.
+ * `POST /auth/signup`: answered with 204 whether the address is new, unconfirmed or already has an account, and never
+ * signs in. Confirming the emailed code signs in.
  */
 export const signUpRequestSchema = z.object({
 	email: emailAddress(),

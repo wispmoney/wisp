@@ -491,7 +491,7 @@ test('confirms a saved session before routing on an online reload', async ({page
   await page.goto('/settings/appearance');
   await expect(settingsDialog(page).root).toBeVisible();
   await expect.poll(() => readSavedData(page)).not.toBe(null);
-  expect((await logOutOnServer(page)).status()).toBe(200);
+  expect((await logOutOnServer(page)).status()).toBe(204);
 
   const releaseCheck = await holdRequests(page, `${API_URL}/accounts/me`, {serverFirst: true});
   try {
@@ -544,7 +544,7 @@ for (const outage of OUTAGES) {
     await expect(offlineStatus(page)).toBeVisible();
     await expect(page.getByRole('heading', {level: 1, name: 'Help'})).toBeVisible();
     expect(await page.evaluate(() => navigator.onLine)).toBe(outage.online);
-    expect((await logOutOnServer(page)).status()).toBe(200);
+    expect((await logOutOnServer(page)).status()).toBe(204);
 
     const rejectedCheck = page.waitForResponse(
       (response) => response.url() === `${API_URL}/accounts/me` && response.status() === 401,
@@ -572,7 +572,7 @@ test('a session revoked on the server clears saved data, signs out other tabs an
   const otherTotal = accountsPage(other).total;
   await expect(otherTotal).toContainText('1,234.56');
   const revoked = await logOutOnServer(page);
-  expect(revoked.status()).toBe(200);
+  expect(revoked.status()).toBe(204);
   await page.reload();
   await expect(page).toHaveURL(/\/login$/);
   await expect.poll(() => readSavedData(page)).toBe(null);

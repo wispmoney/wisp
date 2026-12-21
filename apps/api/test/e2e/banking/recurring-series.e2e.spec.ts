@@ -14,7 +14,6 @@ import {ArrayContains, DataSource, In, type QueryDeepPartialEntity, Repository, 
 import {RECOMPUTE_OWN_TRANSFERS_JOB} from '@core/queue/queue.constants';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
-import {RANGE_BACKWARDS, RECURRING_EXPECTED_TOO_LONG} from '@modules/banking/api/constants/banking-messages.constants';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
@@ -1592,8 +1591,12 @@ describe('RecurringSeries', () => {
 	});
 
 	it.each([
-		['an end before the start', {from: '2027-02-01', to: '2027-01-31'}, RANGE_BACKWARDS],
-		['more than 366 days', {from: '2027-02-01', to: '2028-02-02'}, RECURRING_EXPECTED_TOO_LONG],
+		[
+			'an end before the start',
+			{from: '2027-02-01', to: '2027-01-31'},
+			"The end date can't be before the start date.",
+		],
+		['more than 366 days', {from: '2027-02-01', to: '2028-02-02'}, 'The range can cover at most 366 days.'],
 	])('refuses expected payments for a range with %s', async (_case, range, rule) => {
 		const {body} = await ownerAgent
 			.get('/recurring-series/expected')

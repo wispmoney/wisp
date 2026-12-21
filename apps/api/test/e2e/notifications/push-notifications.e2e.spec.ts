@@ -254,7 +254,7 @@ describe('Push notifications', () => {
 			const phone = await loginAgent(httpServer, owner.credentials.email, owner.credentials.password);
 			await subscribe(phone, 'phone');
 
-			await owner.agent.post('/auth/logout').expect(200);
+			await owner.agent.post('/auth/logout').expect(204);
 
 			expect((await subscriptions.findBy({accountId: owner.id})).map((row) => row.endpoint)).toEqual([
 				endpoint('phone'),
@@ -265,7 +265,7 @@ describe('Push notifications', () => {
 			const owner = await subscribedOwner('deleted');
 			await owner.agent.patch('/notifications/preferences').set('Origin', ORIGIN).send({bankConnections: false});
 
-			await owner.agent.delete('/accounts/me').send({password: owner.credentials.password}).expect(200);
+			await owner.agent.delete('/accounts/me').send({password: owner.credentials.password}).expect(204);
 
 			expect(await subscriptions.countBy({accountId: owner.id})).toBe(0);
 			const [{count}] = await accounts.query(
@@ -396,7 +396,7 @@ describe('Push notifications', () => {
 			const third = await loginAgent(httpServer, owner.credentials.email, owner.credentials.password);
 			await subscribe(third, 'kept');
 			const {sessionId} = await subscriptions.findOneByOrFail({endpoint: endpoint('signed-out')});
-			await third.delete(`/auth/sessions/${sessionId}`).expect(200);
+			await third.delete(`/auth/sessions/${sessionId}`).expect(204);
 			send.mockImplementation(async ({endpoint: target}) => {
 				if (target === endpoint('gone')) throw new WebPushError('Gone', 410, {}, '', target);
 			});

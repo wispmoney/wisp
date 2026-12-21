@@ -4,7 +4,6 @@ import request from 'supertest';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {PASSWORD_CHANGED_SUBJECT} from '@modules/account/security-email.service';
-import {PASSWORD_CHANGE_SUCCESS} from '@modules/auth/api/constants/api-messages.constants';
 
 import {
 	PW_CHANGE_ACCOUNT_EMAIL,
@@ -41,7 +40,7 @@ describe('AuthController - Change password', () => {
 				.post('/auth/reset-password/request')
 				.set('Origin', webOrigin())
 				.send({email: PW_CHANGE_ACCOUNT_EMAIL})
-				.expect(200);
+				.expect(204);
 			const resetToken = await EmailUtils.getToken(PW_CHANGE_ACCOUNT_EMAIL, mailpitApiUrl);
 			const agent = await loginAgent(httpServer, PW_CHANGE_ACCOUNT_EMAIL, PW_CHANGE_ACCOUNT_PASSWORD);
 			const otherAgent = await loginAgent(httpServer, PW_CHANGE_ACCOUNT_EMAIL, PW_CHANGE_ACCOUNT_PASSWORD);
@@ -63,13 +62,7 @@ describe('AuthController - Change password', () => {
 			};
 			const changedFrom = Date.now();
 
-			await agent
-				.post('/auth/change-password')
-				.send(changePasswordDto)
-				.expect(200)
-				.expect((res) => {
-					expect(res.body.message).toEqual(PASSWORD_CHANGE_SUCCESS);
-				});
+			await agent.post('/auth/change-password').send(changePasswordDto).expect(204);
 
 			await request(httpServer).get('/bank-transactions').auth(pat.token, {type: 'bearer'}).expect(401);
 			const notice = await EmailUtils.findEmailByRecipient(
@@ -94,7 +87,7 @@ describe('AuthController - Change password', () => {
 			expect(Date.parse(me.passwordChangedAt)).toBeGreaterThanOrEqual(changedFrom);
 			await otherAgent.get('/accounts/me').expect(401);
 			await lateLogin.agent.get('/accounts/me').expect(401);
-			await agent.post('/auth/logout').expect(200);
+			await agent.post('/auth/logout').expect(204);
 
 			await request(httpServer)
 				.post('/auth/login')

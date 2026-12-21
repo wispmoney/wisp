@@ -10,7 +10,6 @@ import {DataSource, EntityManager} from 'typeorm';
 import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
-import {JOIN_REPEATED, KEEP_APART_JOINED} from '../api/constants/banking-messages.constants';
 import {BankAccountKeptApart} from '../bank-account-kept-apart.entity';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
@@ -66,9 +65,10 @@ export class BankAccountJoinService {
 	async join(ownerId: Account['id'], {join, keepApart}: BankAccountJoinRequest): Promise<void> {
 		const pairs = [...join, ...keepApart];
 		const joinedIds = new Set(join.map(({importedAccountId}) => importedAccountId));
-		if (joinedIds.size !== join.length) throw invalidRequest([{field: 'join', rule: JOIN_REPEATED}]);
+		if (joinedIds.size !== join.length)
+			throw invalidRequest([{field: 'join', rule: 'Each imported account can be joined into one account only.'}]);
 		if (keepApart.some((pair) => findPair(join, pair)))
-			throw invalidRequest([{field: 'keepApart', rule: KEEP_APART_JOINED}]);
+			throw invalidRequest([{field: 'keepApart', rule: "A pair can't be both joined and kept apart."}]);
 		const ids = [
 			...new Set(pairs.flatMap(({importedAccountId, syncedAccountId}) => [importedAccountId, syncedAccountId])),
 		];

@@ -38,9 +38,6 @@ export class BankSyncRun {
 	@Column({type: 'integer', default: 0})
 	transactionsFetched: number;
 
-	@Column({type: 'text', nullable: true})
-	errorMessage: string | null;
-
 	@Column({type: 'jsonb', nullable: true})
 	failures: BankSyncFailure[] | null;
 }
