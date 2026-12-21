@@ -150,6 +150,7 @@ test.describe('a merchant opened from Insights on a phone', () => {
     await expect(details.foldNames).toHaveAttribute('aria-expanded', 'true');
     await expect(details.names).toHaveCount(2);
     await expect(details.names.first()).toContainText(/^.+7 payments · last .+€72\.40$/);
+    await expectNoHorizontalOverflow(page);
   });
 
   test('its chart puts an inspected month in the total, then shows spending per year', async ({
@@ -182,6 +183,7 @@ test.describe('a merchant opened from Insights on a phone', () => {
     ).toHaveCount(13);
     await interval.getByRole('radio', {name: 'Year'}).click();
     await expect(overTime.getByRole('table', {name: 'Spending per year'})).toContainText('2026€70');
+    await expectNoHorizontalOverflow(page);
     expect(
       periods.some(
         (params) => params.get('interval') === 'year' && params.get('to') === '2026-10-18',
@@ -189,7 +191,7 @@ test.describe('a merchant opened from Insights on a phone', () => {
     ).toBe(true);
   });
 
-  test('lists its transactions newest first, scrolls the drawer to the last one, and opens them all in Transactions', async ({
+  test('lists its transactions newest first, and scrolls the drawer to the last one', async ({
     page,
   }) => {
     const {details, listed, merchant} = await openBurger(page);
@@ -202,14 +204,7 @@ test.describe('a merchant opened from Insights on a phone', () => {
     expect(listed.some((params) => params.get('filter[merchantGroup]') === merchant)).toBe(true);
     await expectNoHorizontalOverflow(page);
     await animationsSettled(details.root);
-    const rowAndTile = async () => {
-      const [row, tile] = await Promise.all([
-        boxOf(rows.first()),
-        boxOf(rows.first().getByTestId('merchant-logo-tile')),
-      ]);
-      return {row: row.height, tile: [tile.width, tile.height]};
-    };
-    expect(await rowAndTile()).toEqual({row: 60, tile: [36, 36]});
+    expect(await rowAndTile(rows)).toEqual({row: 60, tile: [36, 36]});
     const lastInDrawer = () => rows.last().evaluate(isInScroller);
     expect(await lastInDrawer()).toBe(false);
     await name.hover();
@@ -217,15 +212,34 @@ test.describe('a merchant opened from Insights on a phone', () => {
       if (!(await lastInDrawer())) await page.mouse.wheel(0, 360);
       expect(await lastInDrawer()).toBe(true);
     }).toPass();
+  });
+
+  test('the drawer becomes a side panel on a wide screen, with rows of the same size', async ({
+    page,
+  }) => {
+    const {details} = await openBurger(page);
+    await expect(details.rows.first()).toContainText('14 Oct · Pending');
     await page.setViewportSize({width: 1440, height: 900});
     await expect(page.getByRole('complementary', {name: 'Merchant'})).toBeVisible();
-    expect(await rowAndTile()).toEqual({row: 60, tile: [36, 36]});
+    await animationsSettled(details.root);
+    expect(await rowAndTile(details.rows)).toEqual({row: 60, tile: [36, 36]});
+  });
 
+  test('opens all its transactions in Transactions under a filter chip', async ({page}) => {
+    const {details, merchant} = await openBurger(page);
     await details.openInTransactions.click();
     await expect(page).toHaveURL(new RegExp(`/transactions\\?merchantGroup=${merchant}`));
     await expect(page.getByRole('button', {name: `Remove filter: ${BURGER}`})).toBeVisible();
   });
 });
+
+async function rowAndTile(rows: Locator) {
+  const [row, tile] = await Promise.all([
+    boxOf(rows.first()),
+    boxOf(rows.first().getByTestId('merchant-logo-tile')),
+  ]);
+  return {row: row.height, tile: [tile.width, tile.height]};
+}
 
 test('a merchant without transactions shows not found', async ({page, bankData}) => {
   await bankData(fetchedToday(burgerYear()));

@@ -246,7 +246,7 @@ for (const scenario of scenarios) {
       await expectNoHorizontalOverflow(page);
     });
 
-    test('the merchant opens in place on the same corner line and address, and its chart puts an inspected week in the total', async ({
+    test('the merchant opens in place on the same corner line and address', async ({
       page,
       bankData,
     }) => {
@@ -264,6 +264,15 @@ for (const scenario of scenarios) {
       ).toBeLessThanOrEqual(0.5);
       expect(new URL(page.url()).search).toBe(listView);
       await expect(kind).toBeHidden();
+    });
+
+    test('the merchant’s chart by week puts an inspected week in the total, and leaving the chart restores it', async ({
+      page,
+      bankData,
+    }) => {
+      const {details} = await openTransaction(page, bankData, scenario);
+      const {root: inspector} = details;
+      const {region, merchant} = await openMerchant(details, scenario);
       await merchant.name(UNBROKEN).hover();
       await expect(merchant.total).toHaveText('€2,716,067.16');
       const {overTime, readout} = merchant;
@@ -296,19 +305,9 @@ for (const scenario of scenarios) {
       await expect(readout).toHaveText('');
     });
 
-    test('the merchant lists its facts, loads the next page of transactions, folds its names, marks this payment, and Back returns to it', async ({
-      page,
-      bankData,
-    }) => {
-      const releaseSecond = await holdRequests(page, '**/bank-transactions?**', {
-        when: (request) => {
-          const params = new URL(request.url()).searchParams;
-          return params.has('filter[merchantGroup]') && params.get('pagination[pageIndex]') === '1';
-        },
-      });
-      const {ids, details} = await openTransaction(page, bankData, scenario);
-      const {root: inspector, merchant: history} = details;
-      const {region, merchant} = await openMerchant(details, scenario);
+    test('the merchant lists its facts', async ({page, bankData}) => {
+      const {details} = await openTransaction(page, bankData, scenario);
+      const {merchant} = await openMerchant(details, scenario);
       await expect(merchant.factLabels).toHaveText([
         'Average',
         'How often',
@@ -328,6 +327,20 @@ for (const scenario of scenarios) {
         '1 transaction without a converted amount',
       ]);
       await expectNoHorizontalOverflow(page);
+    });
+
+    test('the merchant loads the next page of its transactions, keeping the first page while it loads', async ({
+      page,
+      bankData,
+    }) => {
+      const releaseSecond = await holdRequests(page, '**/bank-transactions?**', {
+        when: (request) => {
+          const params = new URL(request.url()).searchParams;
+          return params.has('filter[merchantGroup]') && params.get('pagination[pageIndex]') === '1';
+        },
+      });
+      const {ids, details} = await openTransaction(page, bankData, scenario);
+      const {merchant} = await openMerchant(details, scenario);
       await expect(merchant.items).toHaveCount(10);
       try {
         await merchant.loadMore.click();
@@ -338,6 +351,15 @@ for (const scenario of scenarios) {
       }
       await expect(merchant.items).toHaveCount(20);
       expect(await merchant.rows.evaluateAll(transactionIdsOf)).toEqual(ids.slice(0, 20));
+    });
+
+    test('the merchant unfolds the names on your statements, each on one line inside the panel', async ({
+      page,
+      bankData,
+    }) => {
+      const {details} = await openTransaction(page, bankData, scenario);
+      const {root: inspector} = details;
+      const {region, merchant} = await openMerchant(details, scenario);
       await merchant.foldNames.click();
       await expect(merchant.foldNames).toHaveText('3 names on your statements');
       await enlarge(region, scenario.scale);
@@ -359,6 +381,19 @@ for (const scenario of scenarios) {
         expect(await item.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
           true,
         );
+    });
+
+    test('the merchant marks this payment in its list, scrolls to its last one, and Back returns focus to the merchant line', async ({
+      page,
+      bankData,
+    }) => {
+      const {details} = await openTransaction(page, bankData, scenario);
+      const {root: inspector, merchant: history} = details;
+      const {region, merchant} = await openMerchant(details, scenario);
+      await merchant.loadMore.click();
+      await expect(merchant.items).toHaveCount(20);
+      await enlarge(region, scenario.scale);
+      await animationsSettled(inspector);
       const current = merchant.rows.nth(scenario.opened.index);
       await expect(current).toHaveAttribute('aria-current', 'page');
       await expect(current).toContainText(scenario.opened.listed);
@@ -374,11 +409,11 @@ for (const scenario of scenarios) {
       await expect(history).toBeInViewport();
     });
 
-    test('a payment picked in the merchant opens in place: this one returns to it, another replaces it, Escape closes it and Back leaves', async ({
+    test('this payment picked in the merchant returns to its details in place, at the same address', async ({
       page,
       bankData,
     }) => {
-      const {ids, details} = await openTransaction(page, bankData, scenario);
+      const {details} = await openTransaction(page, bankData, scenario);
       const {root: inspector, merchant: history, amount} = details;
       const listView = new URL(page.url()).search;
       await enlarge(inspector, scenario.scale);
@@ -393,8 +428,19 @@ for (const scenario of scenarios) {
       await expect(history).toBeFocused();
       expect(new URL(page.url()).search).toBe(listView);
       expect(await page.evaluate(() => (window as {samePage?: boolean}).samePage)).toBe(true);
+    });
 
+    test('another payment picked in the merchant replaces the details in place, Escape closes them and Back leaves', async ({
+      page,
+      bankData,
+    }) => {
+      const {ids, details} = await openTransaction(page, bankData, scenario);
+      const {root: inspector, merchant: history, amount} = details;
+      const listView = new URL(page.url()).search;
+      await enlarge(inspector, scenario.scale);
       await history.click();
+      const region = inspector.getByRole('region', {name: 'Merchant', exact: true});
+      const merchant = merchantDetails(region);
       const listTop = await scrollListToEnd(page, scenario);
       await merchant.rows.filter({hasText: '+€10.00'}).click();
       await expect(region).toHaveCount(0);
