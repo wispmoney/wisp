@@ -1,4 +1,4 @@
-import {type Page, expect, test} from '@playwright/test';
+import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
 import {
@@ -40,6 +40,32 @@ async function expectPressableAcross44px(page: Page) {
       }),
     );
   expect(missed, 'controls that miss a press within 44 px').toEqual([]);
+}
+
+const widest: Record<string, number> = {phone: PHONE.width, wide: 1440};
+
+async function expectPanelFitsAtLargeText(page: Page, width: number) {
+  if (width < 1000) return;
+  await page.locator('[data-sample="panel-row-long"]').click();
+  await expect(layer(page)).toHaveAttribute('data-layer', 'panel');
+  await atLargeText(page, async () => {
+    const box = await boxOf(layer(page));
+    expect(box.x + box.width, 'the panel stays on screen').toBeLessThanOrEqual(width);
+    const sideways = await layer(page).evaluate((element) =>
+      [...element.querySelectorAll('*')].some(
+        (part) =>
+          ['auto', 'scroll'].includes(getComputedStyle(part).overflowX) &&
+          part.scrollWidth > part.clientWidth,
+      ),
+    );
+    expect(sideways, 'nothing in the panel scrolls sideways').toBe(false);
+  });
+  await page.keyboard.press('Escape');
+}
+
+async function swipeUntilNearTop(page: Page, last: Locator, from: {x: number; y: number}) {
+  for (let i = 0; i < 6 && !((await last.isVisible()) && (await boxOf(last)).y < 700); i++)
+    await dragFingerDown(page, from, -400);
 }
 
 for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
@@ -228,26 +254,10 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
     });
 
     test('open layers fit at 150% text without scrolling sideways', async ({page}) => {
-      for (const width of [320, name === 'wide' ? 1440 : viewport.width]) {
+      for (const width of [320, widest[name]]) {
         await page.setViewportSize({width, height: viewport.height});
         await openCatalogue(page);
-        if (width >= 1000) {
-          await page.locator('[data-sample="panel-row-long"]').click();
-          await expect(layer(page)).toHaveAttribute('data-layer', 'panel');
-          await atLargeText(page, async () => {
-            const box = await boxOf(layer(page));
-            expect(box.x + box.width, 'the panel stays on screen').toBeLessThanOrEqual(width);
-            const sideways = await layer(page).evaluate((element) =>
-              [...element.querySelectorAll('*')].some(
-                (part) =>
-                  ['auto', 'scroll'].includes(getComputedStyle(part).overflowX) &&
-                  part.scrollWidth > part.clientWidth,
-              ),
-            );
-            expect(sideways, 'nothing in the panel scrolls sideways').toBe(false);
-          });
-          await page.keyboard.press('Escape');
-        }
+        await expectPanelFitsAtLargeText(page, width);
         await page.locator('[data-sample="filters-open"]').click();
         await layer(page).locator('[data-sample="filters-category"]').click();
         await atLargeText(page, async () => {
@@ -435,8 +445,7 @@ test.describe('on a touch phone', () => {
     const list = layer(page).getByRole('listbox', {name: 'Find category'});
     const last = list.getByRole('option').last();
     const listBox = await boxOf(list);
-    for (let i = 0; i < 6 && !((await last.isVisible()) && (await boxOf(last)).y < 700); i++)
-      await dragFingerDown(page, {x: listBox.x + listBox.width / 2, y: 650}, -400);
+    await swipeUntilNearTop(page, last, {x: listBox.x + listBox.width / 2, y: 650});
     await expect(last).toBeInViewport({ratio: 1});
     expect(await page.evaluate(() => scrollY), 'the page behind stays put').toBe(pageScroll);
     await expectPressableAcross44px(page);

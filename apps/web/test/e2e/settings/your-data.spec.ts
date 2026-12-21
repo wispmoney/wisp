@@ -44,6 +44,19 @@ async function importPayments(page: Page) {
 const pageScrollsSideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 
+async function exportThisView(page: Page, width: number) {
+  if (width >= 1000)
+    return page
+      .getByRole('region', {name: 'In this view'})
+      .getByRole('button', {name: 'Export this view'})
+      .click();
+  await page.getByRole('button', {name: 'More', exact: true}).click();
+  await page
+    .getByRole('dialog', {name: 'Transactions'})
+    .getByRole('button', {name: 'Export this view'})
+    .click();
+}
+
 test.describe('Your data', () => {
   test('Export this view downloads a CSV of the rows the filtered list shows, at phone and desktop widths', async ({
     page,
@@ -62,17 +75,7 @@ test.describe('Your data', () => {
       expect(await pageScrollsSideways(page)).toBe(false);
 
       const download = page.waitForEvent('download');
-      if (viewport.width < 1000) {
-        await page.getByRole('button', {name: 'More', exact: true}).click();
-        await page
-          .getByRole('dialog', {name: 'Transactions'})
-          .getByRole('button', {name: 'Export this view'})
-          .click();
-      } else
-        await page
-          .getByRole('region', {name: 'In this view'})
-          .getByRole('button', {name: 'Export this view'})
-          .click();
+      await exportThisView(page, viewport.width);
       const file = await download;
       expect(file.suggestedFilename()).toMatch(/^wisp-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
       const lines = (await readFile(await file.path(), 'utf8')).trim().split(/\r\n/);

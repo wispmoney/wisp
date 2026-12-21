@@ -93,6 +93,25 @@ async function paintedArea(page: Page, sample: string, kind: 'fill' | 'ring') {
   }, kind);
 }
 
+const colourAt = (value: (typeof COLOURS)[string], width: Width, theme: Theme) =>
+  width === 'wide' ? value[`${theme}Wide`] : value[theme];
+
+async function openSample(page: Page, expected: Expectation) {
+  if (!expected.opener) return;
+  const opener = page.locator(located(expected.opener));
+  if (expected.opensOnHover) return opener.hover();
+  await opener.click();
+  await page.locator(located(expected.sample)).hover();
+}
+
+async function closeSample(page: Page, expected: Expectation) {
+  if (!expected.opener) return;
+  const close = page.locator(located(expected.sample)).getByRole('button', {name: 'Close'});
+  if (await close.count()) await close.click();
+  else await page.keyboard.press('Escape');
+  await expect(page.locator(located(expected.sample))).toHaveCount(0);
+}
+
 async function expectDrawn(page: Page, expected: Expectation, width: Width, theme: Theme) {
   const measured: Measured = {...expected.both, ...(width === 'wide' ? expected.wide : {})};
   const themeKey = (width === 'wide' ? `${theme}Wide` : theme) as keyof Expectation;
@@ -129,7 +148,7 @@ for (const theme of THEMES) {
 
       test('every colour value', async ({page}) => {
         for (const [name, value] of Object.entries(COLOURS)) {
-          const colour = width === 'wide' ? value[`${theme}Wide`] : value[theme];
+          const colour = colourAt(value, width, theme);
           await expectDrawn(
             page,
             {sample: `colour-${name}`, [theme]: {backgroundColor: colour}},
@@ -146,23 +165,9 @@ for (const theme of THEMES) {
       for (const [component, expectations] of Object.entries(COMPONENTS)) {
         test(component, async ({page}) => {
           for (const expected of expectations) {
-            if (expected.opener) {
-              const opener = page.locator(located(expected.opener));
-              if (expected.opensOnHover) await opener.hover();
-              else {
-                await opener.click();
-                await page.locator(located(expected.sample)).hover();
-              }
-            }
+            await openSample(page, expected);
             await expectDrawn(page, expected, width, theme);
-            if (expected.opener) {
-              const close = page
-                .locator(located(expected.sample))
-                .getByRole('button', {name: 'Close'});
-              if (await close.count()) await close.click();
-              else await page.keyboard.press('Escape');
-              await expect(page.locator(located(expected.sample))).toHaveCount(0);
-            }
+            await closeSample(page, expected);
           }
         });
       }

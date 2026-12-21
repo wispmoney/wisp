@@ -6,8 +6,8 @@ import {
   animationsSettled,
   boxOf,
   brokenAmounts,
-  pageColumn,
   expectNoHorizontalOverflow,
+  pageColumn,
   searchLine,
 } from '../../utils/layout';
 import {openWorstDays} from '../../utils/worst-case';

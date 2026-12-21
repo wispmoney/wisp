@@ -166,7 +166,7 @@ export async function expectPanelBesidePage(page: Page, panel: Locator, what: st
   const {width, height} = page.viewportSize()!;
   await expect(panel).toBeVisible();
   await animationsSettled(panel);
-  const top = await boxOf(page.getByTestId('app-top-bar'));
+  const top = await boxOf(page.getByRole('banner'));
   const columnEdge = () =>
     pageColumn(page).evaluate((element) => {
       const box = element.getBoundingClientRect();

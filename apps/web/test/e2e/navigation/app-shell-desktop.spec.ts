@@ -9,7 +9,7 @@ import {
   transactionList,
 } from '../../fixtures';
 import {addHistory} from '../../utils/app-shell';
-import {boxOf, pageColumn, effectiveOpacity, expectLoaded, pageScroller} from '../../utils/layout';
+import {boxOf, effectiveOpacity, expectLoaded, pageColumn, pageScroller} from '../../utils/layout';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
