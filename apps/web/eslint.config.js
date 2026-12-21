@@ -88,7 +88,6 @@ const TEST_ID_REASONS = {
     'balance-line',
     'left-over-bar',
     'money-flow-band',
-    'pace-run',
     'recurring-bar-segment',
     'usual-line',
   ],
@@ -103,7 +102,6 @@ const TEST_ID_REASONS = {
     'accounts-header-total',
     'merchant-logo-tile',
     'wisp-symbol',
-    'wisp-wordmark',
   ],
   'a layout box a layout check measures, which has no role': [
     'app-phone-header',

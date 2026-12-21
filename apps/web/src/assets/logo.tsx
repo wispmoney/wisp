@@ -96,7 +96,6 @@ export const Wordmark = ({symbolSize, style, ...props}: WordmarkProps) => {
       overflow='visible'
       role='img'
       aria-hidden='true'
-      data-testid='wisp-wordmark'
       style={{
         width: `${LOCKUP.wordmark * scale}rem`,
         height: `${symbolSize}rem`,
