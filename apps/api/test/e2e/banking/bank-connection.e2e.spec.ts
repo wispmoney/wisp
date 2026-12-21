@@ -2441,7 +2441,7 @@ describe('BankConnectionController', () => {
 		);
 	});
 
-	it('removes pending rows a complete fetch no longer returns and keeps pending own transfers out of totals, so totals count each payment once', async () => {
+	it('removes pending rows missing from a complete fetch and keeps pending own transfers out of totals, so totals count each payment once', async () => {
 		const {connection, bankAccount} = await createAuthorizedConnection('pending-lifecycle-session');
 		const firstDay = addDays(dateInAppTimeZone(new Date()), -30);
 		const day = (offset: number) => addDays(firstDay, offset);
@@ -3713,7 +3713,7 @@ describe('BankConnectionController', () => {
 		}
 	});
 
-	it('expires the connection when the provider reports its session no longer authorized', async () => {
+	it('expires the connection when the provider reports its session revoked', async () => {
 		const {connection} = await createAuthorizedConnection('session-revoked-status');
 		getSessionAccounts.mockResolvedValueOnce({status: 'REVOKED', accountIds: []});
 		getAccountBalances.mockClear();

@@ -2,6 +2,8 @@ import {faker} from '@faker-js/faker';
 
 import {EmailVerifySearchParams} from '@/features/auth/types/email-verify.dto';
 
+import {EmailUtils} from '../utils/email-utils';
+
 type Params = {
   name: string;
   params: EmailVerifySearchParams | Record<string, string>;
@@ -22,7 +24,7 @@ export const invalidEmailVerifySearchParams: Array<Params> = [
   {
     name: 'only email param',
     hasEmail: true,
-    params: {email: faker.internet.email()},
+    params: {email: EmailUtils.uniqueAddress()},
   },
   {
     name: 'email and code but invalid email format',
@@ -32,12 +34,12 @@ export const invalidEmailVerifySearchParams: Array<Params> = [
   {
     name: 'email and code but invalid code format (non-numeric)',
     hasEmail: true,
-    params: {email: faker.internet.email(), code: 'abcdef'},
+    params: {email: EmailUtils.uniqueAddress(), code: 'abcdef'},
   },
   {
     name: 'email and code but invalid code format (wrong length)',
     hasEmail: true,
-    params: {email: faker.internet.email(), code: '123'},
+    params: {email: EmailUtils.uniqueAddress(), code: '123'},
   },
   {
     name: 'unexpected param and missing required ones',
@@ -52,6 +54,6 @@ export const invalidEmailVerifySearchParams: Array<Params> = [
   {
     name: 'param with no value (code)',
     hasEmail: true,
-    params: {email: faker.internet.email(), code: ''},
+    params: {email: EmailUtils.uniqueAddress(), code: ''},
   },
 ];

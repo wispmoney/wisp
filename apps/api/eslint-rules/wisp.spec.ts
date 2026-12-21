@@ -139,6 +139,8 @@ ruleTester.run('wisp/test-titles', wisp.rules['test-titles'], {
 		"describe('images', () => {});",
 		"it('keeps still images', () => {});",
 		"it.each(['EUR'])('reports balances in %s', check);",
+		"it('refuses a currency the ECB stopped publishing', () => {});",
+		"expect(message).toBe('This link no longer works.');",
 	],
 	invalid: [
 		{code: "it('still finds a monthly transfer to a person', () => {});", errors: 1},
@@ -149,6 +151,49 @@ ruleTester.run('wisp/test-titles', wisp.rules['test-titles'], {
 		{code: "describe.each([1])('still handles %s', () => {});", errors: 1},
 		{code: "describe('still sends one email', () => {});", errors: 1},
 		{code: "it.each`a\n${1}`('still handles $a', check);", errors: 1},
+		{code: "it('sends an alert that no longer applies', () => {});", errors: 1},
+		{code: "describe('No longer synced accounts', () => {});", errors: 1},
+		{code: "it('reads the code instead of the description', () => {});", errors: 1},
+		{code: 'it(`shows ${name} instead of its id`, () => {});', errors: 1},
+		{code: "it.each([1])('drops %s when it no longer matches', check);", errors: 1},
+	],
+});
+
+const typedRuleTester = new RuleTester({
+	languageOptions: {
+		parser: tsParser,
+		parserOptions: {
+			projectService: {allowDefaultProject: ['*.ts']},
+			tsconfigRootDir: path.join(API, 'eslint-rules'),
+		},
+	},
+});
+const spied = (code: string) => ({
+	filename: inApi('eslint-rules/spied.ts'),
+	options: [{allow: ['Clock', 'Fetcher', 'globalThis.fetch', 'DateConstructor']}],
+	code: `class Clock { now() {} }
+class Fetcher { fetch() {} }
+class SyncService { clock = new Clock(); run() {} }
+declare const app: {get<T>(type: new () => T): T};
+declare const service: SyncService;
+${code}`,
+});
+
+typedRuleTester.run('wisp/spy-seams', wisp.rules['spy-seams'], {
+	valid: [
+		spied("jest.spyOn(app.get(Clock), 'now');"),
+		spied("jest.spyOn(service.clock, 'now');"),
+		spied("jest.spyOn(Fetcher.prototype, 'fetch').mockResolvedValue(undefined);"),
+		spied("jest.spyOn(globalThis, 'fetch');"),
+		spied("jest.spyOn(Date, 'now');"),
+	],
+	invalid: [
+		{...spied("jest.spyOn(service, 'run');"), errors: [{messageId: 'seam', data: {target: 'SyncService.run'}}]},
+		{...spied("jest.spyOn(app.get(SyncService), 'run');"), errors: 1},
+		{...spied("jest.spyOn(SyncService.prototype, 'run');"), errors: 1},
+		{...spied("jest.spyOn(service as unknown as {fetchAccounts(): void}, 'fetchAccounts');"), errors: 1},
+		{...spied("jest.spyOn(service as any, 'run');"), errors: 1},
+		{...spied("jest.spyOn(globalThis, 'setTimeout');"), errors: 1},
 	],
 });
 

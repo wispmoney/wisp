@@ -9,6 +9,7 @@ import {
   test,
   verifyEmailForm,
 } from '../../fixtures';
+import {EmailUtils} from '../../utils/email-utils';
 import {withSearchParams} from '../../utils/url';
 
 const verifyEmailChangeUrl = (params: object) => withSearchParams('/verify-email-change', params);
@@ -21,7 +22,7 @@ test.describe('Email Change Verification', () => {
         freshAccount: _account,
       }) => {
         await page.goto(
-          verifyEmailChangeUrl({email: faker.internet.email(), token: faker.string.uuid()}),
+          verifyEmailChangeUrl({email: EmailUtils.uniqueAddress(), token: faker.string.uuid()}),
         );
 
         await expect(
@@ -57,7 +58,10 @@ test.describe('Email Change Verification', () => {
 
     test.describe('Unauthenticated', () => {
       test('should ask to log in and keep the link to resume afterwards', async ({page}) => {
-        const params = {email: faker.internet.email().toLowerCase(), token: faker.string.uuid()};
+        const params = {
+          email: EmailUtils.uniqueAddress().toLowerCase(),
+          token: faker.string.uuid(),
+        };
         await page.goto(verifyEmailChangeUrl(params));
 
         await expect(page.getByText('Log in to finish changing your email.')).toBeVisible();

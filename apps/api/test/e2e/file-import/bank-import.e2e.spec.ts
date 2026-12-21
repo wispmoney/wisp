@@ -2591,7 +2591,7 @@ describe('Bank imports', () => {
 		expect(await transactions.countBy({bankAccountId: othersAccount.id})).toBe(0);
 	});
 
-	it('refuses a statement that names no account when only a coincidental few of its rows within the dates the synced account holds are stored there, also when bank sync no longer reports that account', async () => {
+	it('refuses a statement that names no account when only a coincidental few of its rows within the dates the synced account holds are stored there, also when bank sync has stopped reporting that account', async () => {
 		const {owner, agent} = await createOwner();
 		const {account: synced} = await createSyncedRevolutAccount(owner);
 		await bankAccounts.update({id: synced.id}, {isActive: false});

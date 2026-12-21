@@ -31,7 +31,7 @@ describe('BankingConsentRevocationService', () => {
 		jest.restoreAllMocks();
 	});
 
-	it('treats a session the provider no longer has as revoked, logs other failures by code only and returns them', async () => {
+	it('treats a session missing, closed or expired at the provider as revoked, logs other failures by code only and returns them', async () => {
 		const failures: Record<string, Error> = {
 			missing: new EnableBankingClientError('provider_request_failed', 404),
 			closed: new EnableBankingClientError('CLOSED_SESSION', 422),

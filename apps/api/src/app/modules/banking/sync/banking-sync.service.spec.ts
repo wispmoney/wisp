@@ -453,12 +453,12 @@ describe('BankingSyncService synchronization lock', () => {
 
 		await jest.advanceTimersByTimeAsync(15 * 60 * 1000 + 1);
 		const secondSync = service.synchronizeAutomatically('connection-id');
-		const secondSyncResult = expect(secondSync).rejects.toThrow('A bank sync is already running.');
+		const secondSyncRefusal = secondSync.catch((error: unknown) => error);
 		await jest.advanceTimersByTimeAsync(0);
 
 		transactionGate.resolve(NO_TRANSACTIONS);
 
-		await secondSyncResult;
+		expect(await secondSyncRefusal).toMatchObject({message: 'A bank sync is already running.'});
 		await expect(firstSync).resolves.toEqual(
 			expect.objectContaining({
 				id: 'run-id',
@@ -541,7 +541,7 @@ describe('BankingSyncService synchronization lock', () => {
 
 	it('cancels the synchronization when renewal loses lock ownership', async () => {
 		const firstSync = service.synchronizeAutomatically('connection-id');
-		const firstSyncResult = expect(firstSync).rejects.toMatchObject({status: 503, code: 'wisp_busy'});
+		const firstSyncRefusal = firstSync.catch((error: unknown) => error);
 		await jest.advanceTimersByTimeAsync(0);
 
 		const requestSignal = enableBankingClient.getAccountTransactions.mock.calls[0][2] as AbortSignal;
@@ -551,7 +551,7 @@ describe('BankingSyncService synchronization lock', () => {
 		lockOwner = {token: 'new-owner', expiresAt: Date.now() + 15 * 60 * 1000};
 		transactionGate.resolve(NO_TRANSACTIONS);
 
-		await firstSyncResult;
+		expect(await firstSyncRefusal).toMatchObject({status: 503, code: 'wisp_busy'});
 		expect(lockOwner.token).toBe('new-owner');
 		const failureUpdate = bankConnectionRepository.update.mock.calls.find(
 			([, values]) => values?.syncStatus === 'FAILED',

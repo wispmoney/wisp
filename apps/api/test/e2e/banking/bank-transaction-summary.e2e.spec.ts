@@ -853,7 +853,7 @@ describe('BankTransactionSummary', () => {
 
 		it.each([
 			['an unknown interval', {interval: 'day', from: '2026-10-01', to: '2026-10-18', asOf: '2026-10-18'}],
-			['a month instead of a day', {interval: 'month', from: '2026-01', to: '2026-10-18', asOf: '2026-10-18'}],
+			['a month where a day belongs', {interval: 'month', from: '2026-01', to: '2026-10-18', asOf: '2026-10-18'}],
 			['a missing end', {interval: 'month', from: '2026-01-01'}],
 			['a missing date', {interval: 'month', from: '2026-01-01', to: '2026-10-18'}],
 			['an impossible day', {interval: 'month', from: '2026-01-01', to: '2026-02-30', asOf: '2026-02-30'}],
