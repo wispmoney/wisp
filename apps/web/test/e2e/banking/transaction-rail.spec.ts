@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import type {TestBankDataResponse} from '@wisp/contracts';
+import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {
   HISTORY_TOTALS,
@@ -40,6 +40,8 @@ const SAVINGS_IBAN = 'NL91ABNA0417164300';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
+type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
+
 function recordWrites(page: Page) {
   const writes: Array<{id: string; body: unknown}> = [];
   page.on('request', (request) => {
@@ -66,18 +68,26 @@ async function openList(page: Page, path = '/transactions') {
   await page.goto(path);
 }
 
-test('opens a row in the rail beside the list, lists the uncategorized rows from the count by the title and settles them by picking a category, and keeps chips in the address', async ({
-  page,
-  bankData,
-}) => {
-  test.slow();
+async function uncategorizedHistory(page: Page, bankData: BankData) {
   const rows = history();
   rows[4] = {...rows[4], description: rows[1].description};
   const ids = idsOf(await bankData({accounts: [{transactions: rows}]}));
-  const list = transactionList(page);
-  const lists = recordQueries(page, /\/bank-transactions$/);
-  const dayTotals = recordQueries(page, /\/bank-transactions\/day-totals$/);
-  const writes = recordWrites(page);
+  return {
+    ids,
+    list: transactionList(page),
+    lists: recordQueries(page, /\/bank-transactions$/),
+    dayTotals: recordQueries(page, /\/bank-transactions\/day-totals$/),
+    writes: recordWrites(page),
+    rail: page.getByRole('complementary', {name: 'Transaction details'}),
+    details: transactionDetails(page),
+  };
+}
+
+test('opens a row in the rail beside the narrowed list, keeps it open over a reload, opens another, and Close gives the list back its width', async ({
+  page,
+  bankData,
+}) => {
+  const {ids, list, rail, details} = await uncategorizedHistory(page, bankData);
   await openList(page);
   await expect(list.rows).toHaveCount(50);
   await expect.poll(() => visibleText(list.totals)).toBe(HISTORY_TOTALS);
@@ -86,8 +96,6 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
   const opened = transactionRow(page, 'Example Shop 3').open;
   await opened.click();
   await expect(page).toHaveURL(new RegExp(`transactionId=${ids[2]}`));
-  const rail = page.getByRole('complementary', {name: 'Transaction details'});
-  const details = transactionDetails(page);
   await expect(details.heading('Example Shop 3')).toBeVisible();
   await expect(opened).toHaveAttribute('aria-current', 'true');
   await expect
@@ -113,7 +121,14 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
   await expect(page).not.toHaveURL(/transactionId/);
   await expect(rail).toHaveCount(0);
   await expect.poll(async () => (await boxOf(list.day('Today'))).width).toBe(fullList.width);
+});
 
+test('the uncategorized count by the title lists the uncategorized rows, also from an older needsAttention link, and the Uncategorized chip turns them off and on', async ({
+  page,
+  bankData,
+}) => {
+  const {list, lists} = await uncategorizedHistory(page, bankData);
+  await openList(page);
   await expect(transactionsUncategorized(page, 3)).toBeVisible();
   await expect(uncategorizedChip(page)).toHaveText('3 uncategorized');
   await expect(list.header.getByRole('button')).toContainText(['3 uncategorized']);
@@ -136,8 +151,14 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
     transactionRow(page, 'Example Shop 6').root,
   ])
     await expect(row.getByRole('paragraph').nth(1)).toHaveText('Uncategorized');
+});
 
-  await transactionRow(page, 'Example Shop 2').root.first().getByRole('button').click();
+test('picking a category for an uncategorized row in the rail moves its other payment too, and the row leaves the list once the list is read again', async ({
+  page,
+  bankData,
+}) => {
+  const {ids, list, writes, rail, details} = await uncategorizedHistory(page, bankData);
+  await openList(page, `/transactions?uncategorized=true&transactionId=${ids[1]}`);
   const category = details.category;
   await expect(category).toHaveText('Choose a category');
   await expect(categoryStatus(page)).toHaveText('Uncategorized');
@@ -171,8 +192,14 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
   await expect(transactionsUncategorized(page, 1)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).not.toHaveURL(/transactionId/);
+});
 
-  await transactionRow(page, 'Example Shop 6').open.click();
+test('a row open in the rail stays open over the full list when the Uncategorized chip is removed, and closing it leaves the count by the title', async ({
+  page,
+  bankData,
+}) => {
+  const {ids, list, details} = await uncategorizedHistory(page, bankData);
+  await openList(page, `/transactions?uncategorized=true&transactionId=${ids[5]}`);
   await expect(details.heading('Example Shop 6')).toBeVisible();
   await filterChip(page, 'Uncategorized').click();
   await expect(page).not.toHaveURL(/uncategorized/);
@@ -181,9 +208,16 @@ test('opens a row in the rail beside the list, lists the uncategorized rows from
   await details.close.click();
   await expect(page).not.toHaveURL(/transactionId/);
   await expect(filterChip(page, 'Uncategorized')).toHaveCount(0);
-  await expect(uncategorizedChip(page)).toHaveText('1 uncategorized');
+  await expect(uncategorizedChip(page)).toHaveText('3 uncategorized');
   await expect.poll(() => visibleText(list.totals)).toBe(HISTORY_TOTALS);
+});
 
+test('the Categories filter offers no Uncategorized, and a picked category stays in the address over a reload until its chip is removed', async ({
+  page,
+  bankData,
+}) => {
+  const {list, dayTotals} = await uncategorizedHistory(page, bankData);
+  await openList(page);
   const menu = await filterPanel(page).open('Categories');
   await expect(menu.getByRole('option', {name: 'Uncategorized'})).toHaveCount(0);
   await page.getByRole('option', {name: 'Shopping', exact: true}).click();
@@ -329,11 +363,7 @@ test('a row that keeps its category says when its re-check failed; a row skipped
   await expect(details.root).not.toContainText('Categorization failed');
 });
 
-test('rows past the AI allowance say Waiting under a note with their count and date, which can be closed, list from its Show button, and can be categorized one at a time until each gets a category', async ({
-  page,
-  bankData,
-}) => {
-  test.slow();
+async function waitingHistory(page: Page, bankData: BankData) {
   const rows = history();
   const waiting = (index: number, categoryWaitingUntil: string) => ({
     ...rows[index],
@@ -376,6 +406,14 @@ test('rows past the AI allowance say Waiting under a note with their count and d
       }),
     )[0];
 
+  return {ids, lists, writes, list, note, waitingChip, row, categorize, addWaiting};
+}
+
+test('rows past the AI allowance say Waiting under a note with their count, the first date and a link to the allowance', async ({
+  page,
+  bankData,
+}) => {
+  const {list, note, row} = await waitingHistory(page, bankData);
   await openList(page);
   await expect(note).toContainText(
     '2 transactions are over the AI limit and will be categorized from 3 Dec. You can choose their categories yourself now. AI allowance',
@@ -390,7 +428,14 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await expect(row('Example Shop 4').line).toHaveText('Waiting');
   await expect(row('Example Shop 7').line).toHaveText('Categorizing…');
   await expect(transactionsUncategorized(page, 3)).toBeVisible();
+});
 
+test('the waiting note’s Show lists the waiting rows under a Waiting chip and keeps the note', async ({
+  page,
+  bankData,
+}) => {
+  const {lists, list, note, waitingChip} = await waitingHistory(page, bankData);
+  await openList(page);
   await note.getByRole('button', {name: 'Show'}).click();
   await expect(page).toHaveURL(/waiting=true/);
   await expect(waitingChip).toBeVisible();
@@ -398,7 +443,14 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await expect(list.rows).toHaveCount(2);
   expect(lists.all.some((params) => params.get('filter[waiting]') === 'true')).toBe(true);
   await expect(note).toBeVisible();
+});
 
+test('Categorize on the waiting rows steps through them without suggestions, and skipping both leaves them waiting', async ({
+  page,
+  bankData,
+}) => {
+  const {lists, list} = await waitingHistory(page, bankData);
+  await openList(page, '/transactions?waiting=true');
   await list.categorize.click();
   const walk = categorizeWalk(page);
   await expect(walk.progress).toHaveText('1 of 2');
@@ -411,8 +463,14 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await walk.root.getByRole('button', {name: 'Back to Transactions'}).click();
   await expect(walk.root).toBeHidden();
   await expect(list.rows).toHaveCount(2);
+});
 
-  await row('Example Shop 3').open.click();
+test('a waiting row given a category in the rail leaves the waiting list, and the note moves to the next date', async ({
+  page,
+  bankData,
+}) => {
+  const {ids, list, note} = await waitingHistory(page, bankData);
+  await openList(page, `/transactions?waiting=true&transactionId=${ids[2]}`);
   const details = transactionDetails(page);
   await expect(categoryStatus(page)).toHaveText('Waiting until 3 Dec');
   await details.category.click();
@@ -421,8 +479,15 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await expect(note).toContainText(
     '1 transaction is over the AI limit and will be categorized from 15 Jan 2027. You can choose their categories yourself now. AI allowance',
   );
-  await details.close.click();
+});
 
+test('a closed waiting note stays closed over reloads while the rows it counted are categorized, and shows again for a row that waits later', async ({
+  page,
+  bankData,
+}) => {
+  const {ids, list, note, categorize, addWaiting} = await waitingHistory(page, bankData);
+  expect((await categorize(ids[2])).status()).toBe(200);
+  await openList(page, '/transactions?waiting=true');
   await note.getByRole('button', {name: 'Close'}).click();
   await expect(note).toHaveCount(0);
   await page.reload();
@@ -438,12 +503,24 @@ test('rows past the AI allowance say Waiting under a note with their count and d
   await expect(list.rows).toHaveCount(1);
   await expect(note).toHaveCount(0);
   expect((await categorize(later)).status()).toBe(200);
-  const last = await addWaiting('Example Waiting Last', '2027-03-01');
+  await addWaiting('Example Waiting Last', '2027-03-01');
   await page.reload();
   await expect(note).toContainText(
     '1 transaction is over the AI limit and will be categorized from 1 Mar 2027. You can choose their categories yourself now. AI allowance',
   );
+});
 
+test('on a phone, a waiting row categorized from the selection dock leaves the list, and the Waiting chip clears the filter', async ({
+  page,
+  bankData,
+}) => {
+  const {ids, writes, list, waitingChip, row, categorize, addWaiting} = await waitingHistory(
+    page,
+    bankData,
+  );
+  for (const id of [ids[2], ids[3]]) expect((await categorize(id)).status()).toBe(200);
+  const last = await addWaiting('Example Waiting Last', '2027-03-01');
+  await openList(page, '/transactions?waiting=true');
   await page.setViewportSize({width: 390, height: 844});
   await expect(row('Example Waiting Last').line).toHaveText('Waiting');
   await expectNoHorizontalOverflow(page);

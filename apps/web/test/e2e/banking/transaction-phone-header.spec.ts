@@ -89,12 +89,11 @@ test('a row held while the search box is open starts picking, and Done brings th
   expect(lists.last()?.get('filter[search]')).toBe('Shop');
 });
 
-test('the header holds the search, Filter and sort, and More as buttons, and the search takes the line while it is used', async ({
+test('the header holds the search, Filter and sort, and More as 44px buttons in line with the title, with the uncategorized chip between', async ({
   page,
   bankData,
 }) => {
-  test.slow();
-  const lists = await openHistory(page, bankData);
+  await openHistory(page, bankData);
   const list = transactionList(page);
   const toolbar = list.header;
   const field = list.search;
@@ -120,7 +119,19 @@ test('the header holds the search, Filter and sort, and More as buttons, and the
   expect(chip.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
   expect(chip.x + chip.width).toBeLessThanOrEqual(boxes[0].x);
   expect(chip.height).toBeGreaterThanOrEqual(44);
+});
 
+test('the search takes the header line while it is typed in, stays in force on a filled Search button, and Close search clears it', async ({
+  page,
+  bankData,
+}) => {
+  const lists = await openHistory(page, bankData);
+  const list = transactionList(page);
+  const toolbar = list.header;
+  const field = list.search;
+  const buttons = ['Search', 'Filter and sort', 'More'].map((name) =>
+    toolbar.getByRole('button', {name, exact: true}),
+  );
   await buttons[0].click();
   await expect(field).toBeFocused();
   await expect(buttons[2]).toBeHidden();
@@ -137,6 +148,19 @@ test('the header holds the search, Filter and sort, and More as buttons, and the
   await expect(field).toBeHidden();
   await expect(page).not.toHaveURL(/search=/);
   await expect(buttons[0]).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});
+
+test('a search closed before it is sent is empty when the search opens again', async ({
+  page,
+  bankData,
+}) => {
+  await openHistory(page, bankData);
+  const list = transactionList(page);
+  const toolbar = list.header;
+  const field = list.search;
+  const buttons = ['Search', 'Filter and sort', 'More'].map((name) =>
+    toolbar.getByRole('button', {name, exact: true}),
+  );
   await buttons[0].click();
   await page.keyboard.type('Shop 3');
   await toolbar.getByRole('button', {name: 'Close search'}).click();
@@ -145,6 +169,19 @@ test('the header holds the search, Filter and sort, and More as buttons, and the
   await field.blur();
   await expect(buttons[0]).toBeVisible();
   await expect(page).not.toHaveURL(/search=/);
+});
+
+test('on a touch phone, Clear search and Close search clear the search even when the tap leaves focus in the field', async ({
+  page,
+  bankData,
+}) => {
+  await openHistory(page, bankData);
+  const list = transactionList(page);
+  const toolbar = list.header;
+  const field = list.search;
+  const buttons = ['Search', 'Filter and sort', 'More'].map((name) =>
+    toolbar.getByRole('button', {name, exact: true}),
+  );
   // Safari: leaves focus in the field when a button is tapped, so the field blurs to nothing before the click lands.
   const tapLeavingFocus = async (button: Locator) => {
     await button.evaluate((element) => {
@@ -167,7 +204,15 @@ test('the header holds the search, Filter and sort, and More as buttons, and the
   await expect(field).toBeHidden();
   await expect(page).not.toHaveURL(/search=/);
   await expect(buttons[0]).toHaveAccessibleName('Search');
+});
 
+test('More lists Select and Export this view as 44px items', async ({page, bankData}) => {
+  await openHistory(page, bankData);
+  const list = transactionList(page);
+  const toolbar = list.header;
+  const buttons = ['Search', 'Filter and sort', 'More'].map((name) =>
+    toolbar.getByRole('button', {name, exact: true}),
+  );
   await buttons[2].click();
   await expect(page.getByRole('menuitem')).toHaveText(['Select', 'Export this view']);
   await animationsSettled(page.getByRole('menu'));

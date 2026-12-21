@@ -327,7 +327,7 @@ test.describe('the date range filter', () => {
   });
 });
 
-test('filters by one or several categories and by where a category came from', async ({
+test('filters by one category, then several, each kept in the address with the picked ones tinted', async ({
   page,
   bankData,
 }) => {
@@ -357,7 +357,17 @@ test('filters by one or several categories and by where a category came from', a
   await expect(shop.root).toBeVisible();
   await expect(salary.root).toBeVisible();
   await expect(transactionList(page).rows).toHaveCount(2);
+});
 
+test('Reset Categories sits outside the scrolling options and clears the picked categories', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: CATEGORIZED}]});
+  await page.goto(
+    `/transactions?categories=${encodeURIComponent(JSON.stringify(['EATING_OUT', 'SHOPPING']))}`,
+  );
+  const filters = await filterPanel(page).open('Categories');
   await expect(filterChip(page, 'Eating out, Shopping')).toBeVisible();
   const resetCategories = filters.getByRole('button', {name: 'Reset Categories', exact: true});
   await expect(resetCategories).toBeInViewport();
@@ -370,7 +380,17 @@ test('filters by one or several categories and by where a category came from', a
   await resetCategories.click();
   await expect(page).not.toHaveURL(/categories=/);
   await expect(resetCategories).toHaveCount(0);
-  await filterPanel(page).open('Category source');
+});
+
+test('filters by where a category came from, one source at a time, and its chip clears it', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: CATEGORIZED}]});
+  await page.goto('/transactions');
+  const shop = transactionRow(page, COFFEE);
+  const salary = transactionRow(page, 'Salary');
+  const filters = await filterPanel(page).open('Category source');
   await expect(filters.getByRole('option')).toHaveCount(3);
   await page.getByRole('option', {name: 'Manual', exact: true}).click();
   expect(JSON.parse(new URL(page.url()).searchParams.get('categorySources')!)).toEqual(['MANUAL']);
@@ -397,13 +417,12 @@ test('filters by one or several categories and by where a category came from', a
 test.describe('on a phone', () => {
   test.use({viewport: {width: 393, height: 852}});
 
-  test('filters from the sheet one filter at a time and clears all values', async ({
+  test('the sheet lists the filters with touch-sized rows, and Show counts the transactions as Cash flow is picked and reset', async ({
     page,
     bankData,
   }) => {
     await bankData({accounts: [{transactions: CATEGORIZED}]});
     await page.goto('/transactions');
-
     await filterPanel(page).trigger.click();
     const sheet = filterPanel(page).root;
     await expect(sheet.getByRole('heading', {name: 'Filter and sort', exact: true})).toBeVisible();
@@ -429,7 +448,18 @@ test.describe('on a phone', () => {
     await sheet.getByRole('button', {name: 'Back to filters'}).click();
     for (const facet of await facets.all())
       expect((await boxOf(facet)).height).toBeGreaterThanOrEqual(44);
+  });
 
+  test('Categories in the sheet fits within 85% of the screen and picks several, named on its row', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({accounts: [{transactions: CATEGORIZED}]});
+    await page.goto('/transactions');
+    await filterPanel(page).trigger.click();
+    const sheet = filterPanel(page).root;
+    await animationsSettled(sheet);
+    const facets = sheet.getByRole('list').getByRole('button');
     await facets.filter({hasText: 'Categories'}).click();
     await expect(sheet.getByRole('heading', {name: 'Categories', exact: true})).toBeVisible();
     await animationsSettled(sheet);
@@ -445,7 +475,17 @@ test.describe('on a phone', () => {
     ]);
     await sheet.getByRole('button', {name: 'Back to filters'}).click();
     await expect(facets.filter({hasText: 'Categories'})).toContainText('Groceries +1');
+  });
 
+  test('Category source in the sheet shows Reset only once picked, outside the scrolling options, and Reset clears it', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({accounts: [{transactions: CATEGORIZED}]});
+    await page.goto('/transactions');
+    await filterPanel(page).trigger.click();
+    const sheet = filterPanel(page).root;
+    await animationsSettled(sheet);
     await expect(sheet.getByRole('button', {name: /^Reset /})).toHaveCount(0);
     await filterPanel(page).open('Category source');
     const resetSource = sheet.getByRole('button', {name: 'Reset Category source', exact: true});
@@ -465,7 +505,17 @@ test.describe('on a phone', () => {
     await expect(resetSource).toHaveCount(0);
     await sheet.getByRole('option', {name: 'Manual', exact: true}).click();
     await expect(page).toHaveURL(/categorySources=/);
+  });
 
+  test('Reset Date clears a picked date, and Clear removes every filter in force', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({accounts: [{transactions: CATEGORIZED}]});
+    await page.goto(
+      `/transactions?categories=${encodeURIComponent(JSON.stringify(['GROCERIES', 'SHOPPING']))}&categorySources=${encodeURIComponent(JSON.stringify(['MANUAL']))}`,
+    );
+    const sheet = filterPanel(page).root;
     await filterPanel(page).open('Date');
     await sheet.getByRole('radio', {name: 'This month', exact: true}).click();
     await expect(page).toHaveURL(/[?&]date=/);
