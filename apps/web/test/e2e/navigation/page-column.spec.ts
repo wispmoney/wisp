@@ -219,7 +219,6 @@ test('keeps the title row of Recurring and Accounts at the top while the page sc
     ['/accounts', 'Accounts'],
   ] as const) {
     await page.goto(path);
-    await expectLoaded(page);
     const heading = page.getByRole('heading', {name, exact: true, level: 1});
     const header = page.getByTestId('page-title-row').filter({has: heading});
     await expect(header).not.toHaveAttribute('data-stuck');
@@ -229,6 +228,7 @@ test('keeps the title row of Recurring and Accounts at the top while the page sc
         message: `${path} renders all its rows`,
       })
       .toBeGreaterThan(300);
+    await expectLoaded(page);
     await scroller.evaluate((element) => element.scrollBy(0, 300));
     await expect(header, path).toHaveAttribute('data-stuck', 'true');
     expect(await scroller.evaluate((element) => element.scrollTop), path).toBeGreaterThan(100);
