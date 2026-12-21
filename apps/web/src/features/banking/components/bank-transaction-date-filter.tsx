@@ -15,6 +15,7 @@ import {FilterPaneScroll} from '@/components/shared/filter-menu';
 import {PickOneList, type PickOneOption} from '@/components/shared/pick-one-list';
 import {Calendar} from '@/components/ui/calendar';
 import {Select, SelectContent, SelectItem, SelectTrigger} from '@/components/ui/select';
+import {localDate} from '@/features/dashboard/utils/month';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 
 import {BankTransactionFilterParams} from '../types/bank-transaction';
@@ -22,7 +23,6 @@ import {
   DATE_FILTER_HISTORY_YEARS,
   DATE_FILTER_PRESETS,
   findDateFilterPreset,
-  toDay,
 } from '../utils/date-filter-presets';
 
 function CalendarSelect({value, onChange, children, 'aria-label': label}: DropdownProps) {
@@ -122,7 +122,9 @@ export function BankTransactionDateFilter({
               }
             }
             onSelect={(range) =>
-              pick(range?.from && {from: toDay(range.from), to: range.to && toDay(range.to)})
+              pick(
+                range?.from && {from: localDate(range.from), to: range.to && localDate(range.to)},
+              )
             }
             disabled={{after: todayDate}}
             components={isMobile ? undefined : {Dropdown: CalendarSelect}}

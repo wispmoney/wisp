@@ -4,8 +4,9 @@ import {
   type BankTransactionCashFlowFilterValue,
   queryDecoded,
 } from '@wisp/contracts';
-import {format} from 'date-fns';
 import {z} from 'zod';
+
+import {localDate} from '@/features/dashboard/utils/month';
 
 import {
   type BankTransactionSearchParams,
@@ -24,7 +25,7 @@ const numberAsText = (value: unknown) => (typeof value === 'number' ? String(val
 
 const momentAsLocalDay = (value: unknown) => {
   const read = moment.safeParse(value);
-  return read.success ? format(read.data, 'yyyy-MM-dd') : value;
+  return read.success ? localDate(new Date(read.data)) : value;
 };
 
 const asWrittenNow = (value: unknown) =>

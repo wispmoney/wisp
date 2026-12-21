@@ -2,7 +2,6 @@ import {
   endOfMonth,
   endOfWeek,
   endOfYear,
-  format,
   parseISO,
   startOfMonth,
   startOfWeek,
@@ -13,6 +12,8 @@ import {
   subYears,
 } from 'date-fns';
 
+import {localDate} from '@/features/dashboard/utils/month';
+
 type DateFilterRange = {from: string; to: string};
 
 export type DateFilterPreset = {
@@ -22,8 +23,6 @@ export type DateFilterPreset = {
 
 const MONDAY = {weekStartsOn: 1} as const;
 
-export const toDay = (date: Date) => format(date, 'yyyy-MM-dd');
-
 const preset = (
   label: string,
   range: (today: Date) => {from: Date; to: Date},
@@ -31,7 +30,7 @@ const preset = (
   label,
   getRange: (today) => {
     const {from, to} = range(parseISO(today));
-    return {from: toDay(from), to: toDay(to)};
+    return {from: localDate(from), to: localDate(to)};
   },
 });
 
