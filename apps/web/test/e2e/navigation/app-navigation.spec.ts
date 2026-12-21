@@ -76,7 +76,8 @@ test.describe('the Transactions count away from Home', () => {
     await expect(nav.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
     await page.clock.runFor(61_000);
     await page.clock.resume();
-    await expect(nav.getByRole('link', {name: 'Transactions, 2 uncategorized'})).toBeVisible();
+    const refreshed = nav.getByRole('link', {name: 'Transactions, 2 uncategorized'});
+    await expect(refreshed.getByText('2', {exact: true})).toBeVisible();
     expect(reads).toBe(2);
   });
 

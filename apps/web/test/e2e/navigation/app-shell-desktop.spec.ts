@@ -230,6 +230,7 @@ test.describe('the desktop sidebar', () => {
     await expect(expand).toBeVisible();
     await nav.getByRole('link', {name: 'Insights'}).click();
     await expect(page).toHaveURL(/\/insights(?:\?|$)/);
+    await expect(page.getByRole('heading', {name: 'Insights', level: 1})).toBeVisible();
     await expect(expand).toBeVisible();
   });
 
