@@ -2,6 +2,8 @@ import {faker} from '@faker-js/faker';
 
 import {TokenSearchParams} from '@/features/auth/types/token.dto';
 
+import {EmailUtils} from '../utils/email-utils';
+
 type Params = {
   name: string;
   params: TokenSearchParams & {
@@ -12,7 +14,7 @@ type Params = {
 export const invalidResetPasswordSearchParams: Array<Params> = [
   {
     name: 'token is missing from URL',
-    params: {email: faker.internet.email()},
+    params: {email: EmailUtils.uniqueAddress()},
   },
   {
     name: 'email is missing from URL',
@@ -20,7 +22,7 @@ export const invalidResetPasswordSearchParams: Array<Params> = [
   },
   {
     name: 'token is not a valid UUID in URL',
-    params: {token: 'not-a-valid-uuid', email: faker.internet.email()},
+    params: {token: 'not-a-valid-uuid', email: EmailUtils.uniqueAddress()},
   },
   {
     name: 'email format is invalid in URL',
@@ -28,7 +30,7 @@ export const invalidResetPasswordSearchParams: Array<Params> = [
   },
   {
     name: 'token is empty in URL',
-    params: {token: '', email: faker.internet.email()},
+    params: {token: '', email: EmailUtils.uniqueAddress()},
   },
   {
     name: 'email is empty in URL',

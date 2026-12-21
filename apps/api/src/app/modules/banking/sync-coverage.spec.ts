@@ -97,7 +97,7 @@ describe('extendSyncCoverage', () => {
 			{from: '2026-05-03', through: TODAY},
 		],
 		[
-			'a longest fetch after a gap the bank no longer serves restarts the range after its earliest row',
+			'a longest fetch after a gap the bank does not serve restarts the range after its earliest row',
 			{from: '2026-03-01', through: '2026-05-01'},
 			{strategy: 'longest', dateFrom: '2026-04-24'},
 			rows({bookingDate: '2026-08-16'}),

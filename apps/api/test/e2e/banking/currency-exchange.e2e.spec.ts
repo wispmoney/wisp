@@ -123,7 +123,7 @@ describe('Currency exchange recompute', () => {
 		}
 	});
 
-	it('recognizes legs that carry the ISO 20022 foreign exchange spot code instead of a description', async () => {
+	it('recognizes legs whose only marker is the ISO 20022 foreign exchange spot code', async () => {
 		const [debit, credit] = await createLegs(
 			owner,
 			{description: 'Conversion', bankTransactionCode: 'SPOT'},

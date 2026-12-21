@@ -162,7 +162,7 @@ test.describe('Email Verification', () => {
         page,
         freshAccount: _account,
       }) => {
-        await page.goto(verifyEmailUrl({email: faker.internet.email(), code: '000000'}));
+        await page.goto(verifyEmailUrl({email: EmailUtils.uniqueAddress(), code: '000000'}));
 
         await expect(page.getByText('Your email has already been verified')).toBeVisible();
         await home(page).arrived();

@@ -14,8 +14,9 @@ import {
 const dir = corpusDir();
 
 if (!dir) {
-	describe('the real-file import corpus', () => {
-		it(`is skipped: ${CORPUS_ENV} is not set`, () => {
+	describe('the real-file import corpus without a folder', () => {
+		it(`checks nothing when ${CORPUS_ENV} is unset`, () => {
+			expect(process.env[CORPUS_ENV]).toBeFalsy();
 			process.stdout.write(`Real-file corpus check skipped: set ${CORPUS_ENV} to the corpus folder.\n`);
 		});
 	});

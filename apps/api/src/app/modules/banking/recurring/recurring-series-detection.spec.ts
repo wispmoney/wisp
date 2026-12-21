@@ -1396,7 +1396,7 @@ describe('detectRecurringSeries', () => {
 		]);
 	});
 
-	it('assigns an isolated payment by its empty cycle instead of a sibling with the same amount', () => {
+	it('assigns an isolated payment to the series with an empty cycle, not to a sibling with the same amount', () => {
 		const older = monthly(11, ['2039-01', '2039-02', '2039-03'], '34.00');
 		const newer = monthly(11, ['2039-04', '2039-05', '2039-06', '2039-07'], '81.00');
 		const concurrent = monthly(
@@ -2051,7 +2051,7 @@ describe('detectRecurringSeries', () => {
 	});
 
 	it.each(['predecessors', 'successors'] as const)(
-		'keeps ambiguous successive-price %s separate instead of choosing by input order',
+		'keeps ambiguous successive-price %s separate in either input order',
 		(alternatives) => {
 			const earlierMonths = ['2029-04', '2029-05', '2029-06'];
 			const laterMonths = ['2029-07', '2029-08', '2029-09'];
@@ -2100,7 +2100,7 @@ describe('detectRecurringSeries', () => {
 		]);
 	});
 
-	it('retains valid histories when a longer price chain no longer matches the cadence', () => {
+	it('retains valid histories when a longer price chain breaks the cadence', () => {
 		const older = ['2032-01-01', '2032-01-26', '2032-03-01'].map((date) => payment(date, '27.00'));
 		const middle = ['2032-03-28', '2032-04-22', '2032-05-22', '2032-06-26'].map((date) => payment(date, '64.00'));
 		const newer = ['2032-07-23', '2032-08-17', '2032-09-21'].map((date) => payment(date, '103.00'));
