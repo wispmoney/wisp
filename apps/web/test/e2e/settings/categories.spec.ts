@@ -7,7 +7,7 @@ import {
 } from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
-import {boxOf} from '../../utils/layout';
+import {animationsSettled, boxOf} from '../../utils/layout';
 
 test.use({deviceScaleFactor: 1.25});
 
@@ -84,6 +84,7 @@ test('Categories lists every category under its group with the transactions the 
     name: 'Categories',
     exact: true,
   });
+  await animationsSettled(settingsDialog(page).root);
   const [from, to] = await Promise.all([boxOf(title), boxOf(heading)]);
   const still = () =>
     page.screenshot({
