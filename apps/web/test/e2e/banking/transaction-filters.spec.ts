@@ -249,6 +249,10 @@ test.describe('the date range filter', () => {
 
     await range('Last year').click();
     await expect(page).toHaveURL(/[?&]date=/);
+    expect(JSON.parse(new URL(page.url()).searchParams.get('date')!)).toEqual({
+      from: `${lastYear}-01-01`,
+      to: `${lastYear}-12-31`,
+    });
     await expect(filterChip(page, 'Last year')).toBeVisible();
     await expect(checked).toHaveText(['Last year']);
     await expect(calendar).toHaveCount(0);
@@ -357,6 +361,24 @@ test('filters by one category, then several, each kept in the address with the p
   await expect(shop.root).toBeVisible();
   await expect(salary.root).toBeVisible();
   await expect(transactionList(page).rows).toHaveCount(2);
+});
+
+test('a typed address with a garbled date and a good category opens the list filtered by the category', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: CATEGORIZED}]});
+  await page.goto(
+    `/transactions?date=yesterday&categories=${encodeURIComponent(JSON.stringify(['SHOPPING']))}`,
+  );
+  await expect(transactionRow(page, 'Salary').root).toBeVisible();
+  await expect(transactionList(page).rows).toHaveCount(1);
+  await expect(filterChip(page, 'Shopping')).toBeVisible();
+  await expect(
+    page
+      .getByRole('list', {name: 'Filters in force'})
+      .getByRole('button', {name: /^Remove filter/}),
+  ).toHaveCount(1);
 });
 
 test('Reset Categories sits outside the scrolling options and clears the picked categories', async ({
