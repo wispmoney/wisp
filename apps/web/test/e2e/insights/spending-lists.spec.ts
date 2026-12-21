@@ -24,7 +24,7 @@ test('a month lists its biggest one-off purchases and what changed in its bills,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
-  await openInsights(page, bankData, periodListsBankData(), '/insights?period=2026-03');
+  await openInsights(page, bankData, periodListsBankData(), '/trends?period=2026-03');
 
   await expect(oneOffs(page).getByRole('listitem')).toHaveText([
     'Example Desk20 Mar · Shopping€240.40',
@@ -58,7 +58,7 @@ test('a month lists its biggest one-off purchases and what changed in its bills,
     .getByRole('link', {name: new RegExp(GYM)})
     .click();
   await expect(page.getByRole('complementary').getByRole('heading', {name: GYM})).toBeVisible();
-  await expect(page).toHaveURL(/\/recurring\?series=/);
+  await expect(page).toHaveURL(/\/upcoming\?series=/);
   await page.goBack();
   await expect(oneOffs(page).getByRole('listitem')).toHaveCount(3);
   const month = page.getByRole('link', {name: 'Every transaction in March'});
@@ -66,7 +66,7 @@ test('a month lists its biggest one-off purchases and what changed in its bills,
   await page.goBack();
 
   await choosePeriod(page, 'March 2026', 'All of 2026');
-  await expect(page).toHaveURL('/insights?period=2026');
+  await expect(page).toHaveURL('/trends?period=2026');
   await expect(oneOffs(page).getByRole('listitem')).toHaveText([
     'Example Airline12 Jun · Travel€1,500.00',
     'Example Desk20 Mar · Shopping€240.40',
@@ -90,7 +90,7 @@ test('a month with no one-off purchase and no change in its bills shows neither 
     page,
     bankData,
     cashFlowBankData({spending: () => ({HOUSING_AND_UTILITIES: 1200})}),
-    '/insights?period=2026-10',
+    '/trends?period=2026-10',
   );
   await answered;
   await expect(figure(page)).toContainText('€1,200');
@@ -115,7 +115,7 @@ for (const {name, read} of [
       body: {statusCode: 429, message: 'Too Many Requests'},
       when: () => failing,
     });
-    await page.goto('/insights?period=2026-03');
+    await page.goto('/trends?period=2026-03');
     const alert = page.getByRole('alert');
     await expect(alert).toContainText(`Couldn't load ${name}`);
     expect(await countAfterToasts(page, page.getByText(`Couldn't load ${name}`))).toBe(1);
@@ -142,7 +142,7 @@ for (const {width, by, count} of [
     await page.setViewportSize({width, height: 900});
     const grouped = page.getByRole('region', {name: `By ${by}`});
     const list = grouped.getByRole('listitem');
-    await openInsights(page, bankData, periodListsBankData(), `/insights?period=2026-03&by=${by}`);
+    await openInsights(page, bankData, periodListsBankData(), `/trends?period=2026-03&by=${by}`);
     await expect(list).toHaveCount(count);
     await expect(changes(page).getByRole('listitem')).toHaveCount(3);
     const places = async () => {

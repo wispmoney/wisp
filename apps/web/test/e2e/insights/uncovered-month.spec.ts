@@ -43,7 +43,7 @@ test('a month no account covers says the data doesn’t cover it, and the mercha
   });
   await page.clock.setFixedTime(new Date('2026-10-01T12:00:00.000Z'));
 
-  await page.goto('/insights?period=2026-07');
+  await page.goto('/trends?period=2026-07');
   await expect(page.getByRole('region', {name: 'No data for July 2026'})).toContainText(
     "Your data doesn't cover these days.",
   );

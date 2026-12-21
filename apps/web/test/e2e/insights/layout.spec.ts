@@ -58,7 +58,7 @@ test.use({timezoneId: 'Europe/Amsterdam'});
 const MOCKED = {storageState: {cookies: [], origins: []}};
 
 async function openGrouped(page: Page, by: 'merchant' | 'tag', theme: 'light' | 'dark') {
-  await page.goto(`/insights?period=2026-10&by=${by}`);
+  await page.goto(`/trends?period=2026-10&by=${by}`);
   await expectTheme(page, theme);
   const section = page.getByRole('region', {name: `By ${by}`});
   await expect(section.getByRole('listitem')).toHaveCount(10);
@@ -221,11 +221,11 @@ async function mockWorstInsights(page: Page) {
 const SPENDING_VIEWS = [
   {
     view: 'month',
-    address: '/insights',
+    address: '/trends',
     period: /^Nov(ember)? 2026$/,
     lists: ['One-off purchases', 'Recurring changes'],
   },
-  {view: 'year', address: '/insights?period=2026', period: '2026', lists: ['One-off purchases']},
+  {view: 'year', address: '/trends?period=2026', period: '2026', lists: ['One-off purchases']},
 ] as const;
 
 const CASH_FLOW_VIEWS = [
@@ -235,7 +235,7 @@ const CASH_FLOW_VIEWS = [
 
 async function expectPhoneHeading(page: Page, width: number) {
   if (width >= 640) return;
-  const title = await boxOf(page.getByRole('heading', {name: 'Insights', exact: true}));
+  const title = await boxOf(page.getByRole('heading', {name: 'Trends', exact: true}));
   const month = await boxOf(page.getByRole('button', {name: /^Previous (month|year)$/}));
   const tabs = page.getByLabel('Show', {exact: true}).getByRole('radio');
   const [spending, cash] = [await boxOf(tabs.first()), await boxOf(tabs.last())];
@@ -341,7 +341,7 @@ async function expectCashFlowTabFits(
 ) {
   const {width, theme, extreme} = layout;
   const {errors, capture} = await openLayout(page, layout);
-  await page.goto(`/insights?tab=cash${address}`);
+  await page.goto(`/trends?tab=cash${address}`);
   const flow = page.getByRole('region', {name: /^Where your money went/});
   const months = page.getByRole('region', {name: 'Left over each month'});
   await expect(flow.getByRole('list', {name: 'Went out'})).toBeVisible();
@@ -367,7 +367,7 @@ async function expectCashFlowTabFits(
 async function expectMerchantFits(page: Page, layout: Layout, id: string, merchant: string) {
   const {width, theme} = layout;
   const {errors, capture} = await openLayout(page, layout);
-  await page.goto(`/insights?merchant=${id}`);
+  await page.goto(`/trends?merchant=${id}`);
   const details = merchantDetails(page, width);
   await expect(details.getByRole('heading', {name: merchant})).toBeVisible();
   await expectLoaded(details);
@@ -385,8 +385,8 @@ async function expectCategoryPageFits(page: Page, layout: Layout) {
   const {width} = layout;
   const {errors, capture} = await openLayout(page, layout);
   for (const address of [
-    '/insights/categories/HOUSING_AND_UTILITIES',
-    '/insights/categories/HOUSING_AND_UTILITIES?period=all',
+    '/trends/categories/HOUSING_AND_UTILITIES',
+    '/trends/categories/HOUSING_AND_UTILITIES?period=all',
   ]) {
     await page.goto(address);
     const spending = page.getByRole('region', {name: 'Spending'});
@@ -441,7 +441,7 @@ const demoInsights = () =>
   );
 
 for (const {width, theme} of INSIGHTS_LAYOUTS) {
-  test.describe(`Insights fits demo data at ${width}px in ${theme}`, () => {
+  test.describe(`Trends fits demo data at ${width}px in ${theme}`, () => {
     const layout: Layout = {name: 'demo', extreme: 'year', width, theme};
 
     test.beforeEach(async ({page, bankData}) => {
@@ -465,7 +465,7 @@ for (const {width, theme} of INSIGHTS_LAYOUTS) {
     test('on a category’s page', ({page}) => expectCategoryPageFits(page, layout));
   });
 
-  test.describe(`Insights fits worst-case data at ${width}px in ${theme}`, () => {
+  test.describe(`Trends fits worst-case data at ${width}px in ${theme}`, () => {
     test.use(MOCKED);
     const layout: Layout = {name: 'worst-case', extreme: 'month', width, theme};
 
@@ -487,7 +487,7 @@ for (const {width, theme} of INSIGHTS_LAYOUTS) {
 }
 
 for (const width of [1440, 320]) {
-  test(`Insights fits one category and no comparison at ${width}px`, async ({page, bankData}) => {
+  test(`Trends fits one category and no comparison at ${width}px`, async ({page, bankData}) => {
     await page.setViewportSize({width, height: 1000});
     await bankData(
       cashFlowBankData({
@@ -496,7 +496,7 @@ for (const width of [1440, 320]) {
       }),
     );
     await page.clock.setFixedTime(HOME_NOW);
-    await page.goto('/insights');
+    await page.goto('/trends');
     const categories = page.getByRole('region', {name: 'By category'});
     await expect(categories.getByRole('listitem')).toHaveCount(1);
     await expect(categories.getByRole('listitem')).toContainText('100%');

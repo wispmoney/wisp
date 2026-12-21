@@ -75,9 +75,9 @@ test('the Cash flow tab shows what came in, went out and was left over in a mont
   page,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
-  await page.goto('/insights?period=2026-08');
+  await page.goto('/trends?period=2026-08');
   await page.getByRole('radio', {name: 'Cash flow'}).click();
-  await expect(page).toHaveURL('/insights?period=2026-08&tab=cash');
+  await expect(page).toHaveURL('/trends?period=2026-08&tab=cash');
 
   await expect(page.getByRole('region', {name: 'Left over in August 2026 so far'})).toHaveText(
     'Left over so far+€1,834Your data ends on 26 Aug',
@@ -97,7 +97,7 @@ test('a year’s spending adds up its transactions, and a category’s page open
   page,
 }) => {
   await page.setViewportSize({width: 1440, height: 1000});
-  await page.goto('/insights?period=2026');
+  await page.goto('/trends?period=2026');
   await expect(page.getByRole('region', {name: 'Spent in 2026'})).toContainText(
     'Spent so far, to 26 Aug€246',
   );
@@ -109,7 +109,7 @@ test('a year’s spending adds up its transactions, and a category’s page open
     /^Eating out.*€4/,
   ]);
   await categories.getByRole('listitem').first().getByRole('link').click();
-  await expect(page).toHaveURL('/insights/categories/GROCERIES?period=2026');
+  await expect(page).toHaveURL('/trends/categories/GROCERIES?period=2026');
   const figures = page.getByRole('main').getByRole('definition');
   await expect(figures.first()).toHaveText('€200');
   const transactions = page.getByRole('region', {name: 'Transactions'});
@@ -124,16 +124,16 @@ test('a year’s spending adds up its transactions, and a category’s page open
   await expect(perMonth.getByRole('link', {name: 'August 2026 so far: €120'})).toBeVisible();
   const caption = await boxOf(perMonth.getByText('Aug', {exact: true}));
   await page.mouse.click(caption.x + caption.width / 2, caption.y + caption.height / 2);
-  await expect(page).toHaveURL('/insights?period=2026-08');
+  await expect(page).toHaveURL('/trends?period=2026-08');
   await expect(page.getByRole('button', {name: 'Next month'})).toBeEnabled();
   await page.getByRole('button', {name: 'Previous month'}).click();
-  await expect(page).toHaveURL('/insights?period=2026-07');
+  await expect(page).toHaveURL('/trends?period=2026-07');
   await expect(shownPeriod(page, 'July 2026')).toBeVisible();
   await page.goBack();
   await page.goBack();
   await page.goBack();
-  await page.getByRole('main').getByRole('link', {name: 'Insights', exact: true}).click();
-  await expect(page).toHaveURL('/insights?period=2026');
+  await page.getByRole('main').getByRole('link', {name: 'Trends', exact: true}).click();
+  await expect(page).toHaveURL('/trends?period=2026');
   await expect(shownPeriod(page, '2026')).toBeVisible();
 });
 
@@ -154,17 +154,17 @@ for (const {width, details, close} of [
     page,
   }) => {
     await page.setViewportSize({width, height: 844});
-    await page.goto('/insights/categories/UNCATEGORIZED?period=2026');
+    await page.goto('/trends/categories/UNCATEGORIZED?period=2026');
     await page
       .getByRole('region', {name: 'Top merchants'})
       .getByRole('button', {name: new RegExp(`^${LONG_MERCHANT}`)})
       .click();
     const panel = page.getByRole(details, {name: 'Merchant'});
     await expect(panel.getByRole('heading', {name: LONG_MERCHANT})).toBeVisible();
-    await expect(page).toHaveURL(/\/insights\?period=2026&merchant=k_[0-9a-f]+$/);
+    await expect(page).toHaveURL(/\/trends\?period=2026&merchant=k_[0-9a-f]+$/);
     await page.reload();
     await expect(panel.getByRole('heading', {name: LONG_MERCHANT})).toBeVisible();
     await close(page, panel);
     await expect(panel).toHaveCount(0);
-    await expect(page).toHaveURL('/insights?period=2026');
+    await expect(page).toHaveURL('/trends?period=2026');
   });

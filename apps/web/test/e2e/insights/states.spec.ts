@@ -12,7 +12,7 @@ import {expectNoHorizontalOverflow} from '../../utils/layout';
 
 test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
-test('Insights asks for a statement file before there is any data, at 320px', async ({
+test('Trends asks for a statement file before there is any data, at 320px', async ({
   page,
   freshAccount: _account,
 }) => {
@@ -22,7 +22,7 @@ test('Insights asks for a statement file before there is any data, at 320px', as
     const account = (await response.json()) as Account;
     await fulfillJson<Account>(route, {...account, bankSyncEnabled: false}, response);
   });
-  await page.goto('/insights');
+  await page.goto('/trends');
 
   await expect(
     page.getByRole('heading', {name: 'See where your money goes, from one bank statement'}),
@@ -55,7 +55,7 @@ test('a bank’s first fetch shows a message over still rows until its transacti
         })),
   );
   await page.clock.setFixedTime(HOME_NOW);
-  await page.goto('/insights');
+  await page.goto('/trends');
   await expect(page.getByRole('region', {name: 'Your data is on its way'})).toContainText(
     'Example Bank is sending your transactions.',
   );
@@ -96,7 +96,7 @@ for (const {state, data, answer, says} of [
   answer: (settings: ReportingCurrency) => ReportingCurrency;
   says: string;
 }[])
-  test(`while ${state}, Insights says so and shows no figure`, async ({page, bankData}) => {
+  test(`while ${state}, Trends says so and shows no figure`, async ({page, bankData}) => {
     await bankData(data);
     const release = await holdRequests(page, '**/reporting-currency', {
       then: async (route) => {
@@ -108,7 +108,7 @@ for (const {state, data, answer, says} of [
     await page.clock.setFixedTime(HOME_NOW);
     try {
       const answered = page.waitForResponse('**/bank-transactions/period-spending?**');
-      await page.goto('/insights');
+      await page.goto('/trends');
       await (await answered).finished();
       await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();
       await expect(page.getByRole('main')).not.toContainText('1,200');
