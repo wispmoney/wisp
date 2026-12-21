@@ -249,6 +249,17 @@ describe('Merchant logos', () => {
 				url: 'https://other.example.test/favicon.ico',
 				bytes: icon,
 			},
+			'https://touch.example.test/': {
+				url: 'https://touch.example.test/',
+				bytes: Buffer.from(
+					'<link rel="manifest" href="https://touch.example.test:8443/app.json"><link rel="apple-touch-icon" href="/touch.png">',
+				),
+			},
+			'https://touch.example.test/touch.png': {url: 'https://touch.example.test/touch.png', bytes: icon},
+			'https://plain.example.test/': {
+				url: 'https://plain.example.test/',
+				bytes: Buffer.from('<link rel="manifest" href="https://plain.example.test:8443/app.json">'),
+			},
 		};
 		fetchSpy = jest.spyOn(app.get(MerchantSiteFetcher), 'fetch').mockImplementation(async (url: string) => {
 			const site = sites[url];
@@ -796,6 +807,40 @@ describe('Merchant logos', () => {
 		expect(await logos.findOneByOrFail({id: stored.id})).toMatchObject({status: 'MISSING', retryAfter: null});
 		const storedRequests = [...fetchSpy.mock.calls, ...logoDevSpy.mock.calls].map(([value]) => String(value));
 		expect(storedRequests.filter((value) => value.includes('a.b.example.test'))).toEqual([]);
+	});
+
+	it('tries the page icons and the favicon service when a homepage links its manifest on another port, and waits for the retry time', async () => {
+		const [touch, plain] = await logos.save([
+			logos.create({domain: 'touch.example.test'}),
+			logos.create({domain: 'plain.example.test'}),
+		]);
+		const lookups = () =>
+			logoDevSpy.mock.calls.map(([domain]) => domain).filter((domain) => /^(touch|plain)\./.test(domain));
+		const reconcile = async () => {
+			await app.get(MerchantLogoService).reconcile();
+			await waitFor(
+				() => queue.getJobCounts('waiting', 'active', 'delayed', 'prioritized'),
+				(counts) => Object.values(counts).every((count) => count === 0),
+			);
+		};
+
+		await reconcile();
+		const found = await logos.findOneByOrFail({id: touch.id});
+		expect(found).toMatchObject({
+			status: 'READY',
+			sourceUrl: 'https://touch.example.test/touch.png',
+			homepageLoaded: true,
+		});
+		expect(found.retryAfter!.getTime() - found.fetchedAt!.getTime()).toBe(180 * DAY_MS);
+		const missed = await logos.findOneByOrFail({id: plain.id});
+		expect(missed).toMatchObject({status: 'PENDING', attempts: 1});
+		expect(missed.retryAfter!.getTime() - missed.fetchedAt!.getTime()).toBe(DAY_MS);
+		expect(fetchSpy).toHaveBeenCalledWith(`${FAVICON_SERVICE}plain.example.test.ico`, expect.anything());
+		expect(lookups().sort()).toEqual(['plain.example.test', 'touch.example.test']);
+
+		await reconcile();
+		expect(lookups()).toHaveLength(2);
+		expect(await logos.findOneByOrFail({id: plain.id})).toEqual(missed);
 	});
 
 	it('keeps merchants pending while both model routes are unavailable, identifies them once one recovers, and records the company of each business', async () => {
