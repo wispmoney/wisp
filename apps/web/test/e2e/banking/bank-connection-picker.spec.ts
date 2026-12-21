@@ -20,9 +20,11 @@ import {
 } from '../../utils/api-mocks';
 import {expectBankConnectionLine} from '../../utils/bank-connections';
 import {
+  animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
   expectTheme,
+  layoutShifts,
   storeTheme,
   wheelIntoView,
 } from '../../utils/layout';
@@ -211,6 +213,7 @@ test.describe('Connect a bank', () => {
           expect(await picker.getByRole('status').ariaSnapshot()).toBe('- status: Loading banks…');
           const skeleton = picker.getByTestId('bank-step-skeleton');
           await expect(skeleton.locator('li')).not.toHaveCount(0);
+          await animationsSettled(picker);
           skeletonBoxes = await Promise.all([
             boxOf(skeleton.locator(':scope > div').first()),
             boxOf(skeleton.locator('input')),
@@ -220,7 +223,6 @@ test.describe('Connect a bank', () => {
         } finally {
           releaseBanks();
         }
-        const [skeletonCountry, skeletonSearch, skeletonRow] = skeletonBoxes;
         const country = picker.getByRole('button', {name: /Change$/});
         await expect(country).toHaveText('NetherlandsChange');
         await expectFlag(country);
@@ -229,11 +231,13 @@ test.describe('Connect a bank', () => {
         const search = picker.getByRole('searchbox', {name: 'Search banks in Netherlands'});
         await expect(search).toHaveAttribute('placeholder', 'Search 15 banks');
         await expectListRows(picker);
-        expect(await boxOf(country)).toEqual(skeletonCountry);
-        expect(await boxOf(search)).toEqual(skeletonSearch);
-        expect(await boxOf(picker.getByRole('list').getByRole('button').first())).toEqual(
-          skeletonRow,
-        );
+        expect(
+          layoutShifts(skeletonBoxes, [
+            await boxOf(country),
+            await boxOf(search),
+            await boxOf(picker.getByRole('list').getByRole('button').first()),
+          ]),
+        ).toEqual([]);
         expect(releaseBanks.held).toHaveLength(1);
         await expect(picker.getByTestId('bank-wordmark').first()).toBeVisible();
         expect(await boxOf(picker.getByTestId('bank-wordmark').first())).toMatchObject({
