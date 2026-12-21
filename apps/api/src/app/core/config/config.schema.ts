@@ -67,8 +67,8 @@ export const configSchema = z
 		BRAVE_SEARCH_SUBSCRIBER_MONTHLY_BUDGET: z.coerce.number().int().nonnegative().default(4_000),
 
 		MERCHANT_LOGOS_ENABLED: strictBooleanEnvSchema.default(false),
-		MERCHANT_IDENTIFICATION_MODEL: z.string().min(1).max(128).default('claude-sonnet-5-5'),
-		MERCHANT_IDENTIFICATION_EFFORT: z.enum(categorizationContract.efforts).default('high'),
+		MERCHANT_IDENTIFICATION_MODEL: z.string().min(1).max(128).default('claude-sonnet-5-6'),
+		MERCHANT_IDENTIFICATION_EFFORT: z.enum(categorizationContract.efforts).default('medium'),
 		MERCHANT_LOGOS_CACHED_ONLY: strictBooleanEnvSchema.default(false),
 		LOGO_DEV_SECRET_KEY: z.string().min(1).optional(),
 
@@ -76,7 +76,7 @@ export const configSchema = z
 		BANK_SYNC_DEFAULT: strictBooleanEnvSchema.default(false),
 		FILE_IMPORT_ENABLED: strictBooleanEnvSchema.default(false),
 		FILE_IMPORT_MAPPER_ENABLED: strictBooleanEnvSchema.default(false),
-		FILE_IMPORT_MAPPER_MODEL: z.string().min(1).max(128).default('claude-sonnet-5-5'),
+		FILE_IMPORT_MAPPER_MODEL: z.string().min(1).max(128).default('claude-sonnet-5-6'),
 		ENABLE_BANKING_API_URL: z.string().url().optional(),
 		ENABLE_BANKING_APPLICATION_ID: z.string().min(1).optional(),
 		ENABLE_BANKING_PRIVATE_KEY_B64: z.string().min(1).optional(),
