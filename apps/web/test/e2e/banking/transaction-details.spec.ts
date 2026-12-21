@@ -446,6 +446,7 @@ for (const viewport of [
     bankData,
   }) => {
     const coffeeId = await createDailySpending(bankData);
+    const filterWithoutCoffee = 'search=Salary';
     await page.setViewportSize(viewport);
     const release = await holdRequests(page, `**/bank-transactions/${coffeeId}`);
     const details = transactionDetails(page);
@@ -466,7 +467,7 @@ for (const viewport of [
       });
     let before;
     try {
-      await page.goto(`/transactions?transactionId=${coffeeId}`);
+      await page.goto(`/transactions?${filterWithoutCoffee}&transactionId=${coffeeId}`);
       await expect(loading).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       before = await parts();

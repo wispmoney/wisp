@@ -3,7 +3,14 @@ import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {HOME_NOW, cashFlowBankData} from '../../data/home-bank-data.data';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
-import {accountsPage, expect, home as homeParts, sidebar, test} from '../../fixtures';
+import {
+  accountsPage,
+  expect,
+  home as homeParts,
+  sidebar,
+  test,
+  transactionList,
+} from '../../fixtures';
 import {boxOf, expectLoaded, layoutShifts, pageScroller} from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
@@ -186,6 +193,7 @@ test('starts the title and the first line under it at the same heights on Transa
   await page.setViewportSize({width: 1440, height: 800});
   await addHistory(page, bankData);
   await page.goto('/transactions');
+  await expect(transactionList(page).dayHeadings.first()).toBeVisible();
   await expectLoaded(page);
   const transactions = await titleAndFirstLine(page);
   expect(transactions).not.toBeNull();
