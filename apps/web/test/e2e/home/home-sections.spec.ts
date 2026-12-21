@@ -16,6 +16,7 @@ import {
 import {expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {bankProvider, fulfillJson} from '../../utils/api-mocks';
+import {expectLoaded} from '../../utils/layout';
 
 const sectionNames = (page: Page) =>
   page
@@ -227,9 +228,11 @@ async function openArrangeHome(page: Page) {
   await page.clock.setFixedTime(HOME_NOW);
   await page.goto('/');
   await expect(home(page).section('Latest transactions')).toBeVisible();
+  await expectLoaded(page);
   const open = page.getByRole('button', {name: 'Arrange Home'});
   await open.click();
   const arrange = page.getByRole('dialog', {name: 'Arrange Home'});
+  await expect(arrange).toBeVisible();
   return {
     open,
     arrange,
