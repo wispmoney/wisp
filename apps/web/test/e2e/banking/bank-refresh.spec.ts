@@ -17,6 +17,7 @@ import {
   accountsPage,
   createVerifiedAccount,
   expect,
+  home,
   logIn,
   loginForm,
   profileSettings,
@@ -393,9 +394,7 @@ test.describe('refreshing banks while the app is used', () => {
       try {
         await expect.poll(() => requests).toEqual([firstId]);
         await expect.poll(() => reviewCountReads).toBe(1);
-        await expect(
-          page.getByRole('region', {name: 'This month'}).getByRole('link', {name: /^Balance/}),
-        ).not.toHaveAttribute('aria-busy');
+        await expect(home(page).balance).toContainText('Example Savings');
         readsBeforeRun = connections.reads;
         releases.get(firstId)!();
         await expect.poll(() => requests).toEqual([firstId, secondId]);
@@ -500,6 +499,7 @@ test.describe('refreshing banks while the app is used', () => {
       window.dispatchEvent(new Event('visibilitychange'));
     });
     await sidebar(page).settings.click();
+    await settingsDialog(page).root.getByRole('button', {name: 'Close Settings'}).click();
     await sidebar(page).link('Accounts').click();
     await expect(card).toBeVisible();
     expect(requests).toBe(1);

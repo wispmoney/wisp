@@ -82,23 +82,23 @@ function recordSaves(page: Page) {
 const monthOnly = (request: ApiRequest) =>
   new URL(request.url()).searchParams.get('interval') === 'month';
 
-test.describe('Home and Insights figures while the main currency changes', () => {
+test.describe('Home and Trends figures while the main currency changes', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
-  test('Insights asks for a currency before it adds anything up, and a saved one shows totals being recalculated', async ({
+  test('Trends asks for a currency before it adds anything up, and a saved one shows totals being recalculated', async ({
     page,
     bankData,
   }) => {
     await page.clock.setFixedTime(HOME_NOW);
     await inEuroAndPound(bankData, '2026-10');
     const api = recordSaves(page);
-    await page.goto('/insights?period=2026-10');
+    await page.goto('/trends?period=2026-10');
 
     const setup = page.getByRole('region', {name: QUESTION});
     const month = spentFigure(page);
     await expect(setup.getByText('Choose a currency before saving.')).toBeVisible();
-    await expect(home(page).monthBand).toBeHidden();
+    await expect(home(page).spending).toBeHidden();
     await expect(month).toBeHidden();
     await setup.getByRole('button', {name: 'Save'}).click();
     await page.getByRole('dialog').getByRole('button', {name: 'GBP British Pound'}).click();
@@ -106,18 +106,18 @@ test.describe('Home and Insights figures while the main currency changes', () =>
 
     await expect(page.getByRole('heading', {name: 'Recalculating totals in GBP'})).toBeVisible();
     expect(api.saved).toEqual(['GBP']);
-    await expect(home(page).monthBand).toBeHidden();
+    await expect(home(page).spending).toBeHidden();
     await expect(month).toBeHidden();
   });
 
-  test('Insights and Home show totals in the new currency once they are recalculated', async ({
+  test('Trends and Home show totals in the new currency once they are recalculated', async ({
     page,
     bankData,
   }) => {
     await page.clock.setFixedTime(HOME_NOW);
     await inEuroAndPound(bankData, '2026-10');
     expect((await chooseElsewhere(page, 'GBP')).status()).toBe(200);
-    await page.goto('/insights?period=2026-10');
+    await page.goto('/trends?period=2026-10');
     const month = spentFigure(page);
     const recalculating = page.getByRole('heading', {name: 'Recalculating totals in GBP'});
     await expect(recalculating).toBeVisible();
@@ -131,10 +131,10 @@ test.describe('Home and Insights figures while the main currency changes', () =>
       .getByRole('navigation', {name: 'Primary'})
       .getByRole('link', {name: 'Home', exact: true})
       .click();
-    await expect(home(page).pace).toContainText('£');
+    await expect(home(page).figure).toContainText('£');
   });
 
-  test('Home and Insights show no figures before the reporting currency is known', async ({
+  test('Home and Trends show no figures before the reporting currency is known', async ({
     page,
     bankData,
   }) => {
@@ -142,18 +142,18 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     await inEuroAndPound(bankData);
     const release = await holdRequests(page, '**/reporting-currency');
     try {
-      await page.goto('/insights?period=2026-10');
+      await page.goto('/trends?period=2026-10');
       const main = page.getByRole('main');
       await expect.poll(() => release.held.length > 0).toBe(true);
       await expect(main.getByRole('region', {name: 'By category'})).toBeVisible();
       await nextFrames(page);
-      await expect(home(page).monthBand).toHaveCount(0);
+      await expect(home(page).spending).toHaveCount(0);
       await expect(main).not.toContainText(/[€£]\d/);
     } finally {
       release();
     }
     await expect(page.getByRole('region', {name: QUESTION})).toBeVisible();
-    await expect(home(page).monthBand).toBeHidden();
+    await expect(home(page).spending).toBeHidden();
     await expect(spentFigure(page)).toBeHidden();
   });
 
@@ -165,7 +165,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     await rowsInOneCurrency(bankData, 'GBP');
     const api = recordSaves(page);
     await page.goto('/');
-    await expect(home(page).pace).toContainText('€');
+    await expect(home(page).figure).toContainText('€');
 
     const release = await holdRequests(page, '**/bank-transactions/spending-pace?**');
     const setup = page.getByRole('region', {name: QUESTION});
@@ -174,7 +174,8 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     await setup.getByRole('button', {name: 'Use GBP'}).click();
     await expect.poll(() => api.saved).toEqual(['GBP']);
     try {
-      await expect(home(page).pace).not.toContainText('€');
+      await expect(home(page).spending).toBeVisible();
+      await expect(home(page).spending).not.toContainText('€');
     } finally {
       release();
     }
@@ -226,7 +227,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     });
     try {
       await page.goto('/');
-      await expect(home(page).pace).toContainText('€');
+      await expect(home(page).figure).toContainText('€');
 
       racing = true;
       const setup = page.getByRole('region', {name: QUESTION});
@@ -235,7 +236,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
       await setup.getByRole('button', {name: 'Use GBP'}).click();
       await expect.poll(() => api.saved).toEqual(['GBP']);
 
-      await expect(home(page).pace).toContainText('£', {timeout: 5_000});
+      await expect(home(page).figure).toContainText('£', {timeout: 5_000});
     } finally {
       releaseTrend();
       releasePace();
@@ -251,7 +252,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     expect((await chooseElsewhere(page, 'EUR')).status()).toBe(200);
     const api = recordSaves(page);
     await page.goto('/');
-    await expect(home(page).pace).toContainText('€');
+    await expect(home(page).figure).toContainText('€');
 
     expect((await chooseElsewhere(page, 'USD')).status()).toBe(200);
     const releaseTrend = await holdRequests(page, '**/bank-transactions/balance-trend?**', {
@@ -268,15 +269,16 @@ test.describe('Home and Insights figures while the main currency changes', () =>
       await expect.poll(() => api.reads.length).toBeGreaterThan(reads);
       await page.goBack();
 
-      await expect(home(page).monthBand.getByText("Loading this month's spending")).toBeAttached();
-      await expect(home(page).monthBand).not.toContainText(/^Spent in \w+€/);
+      await expect(home(page).spending).toBeVisible();
+      await nextFrames(page);
+      expect(await home(page).spending.innerText()).not.toContain('€');
     } finally {
       releaseTrend();
       releasePace();
     }
-    await expect(home(page).pace).toContainText('$');
+    await expect(home(page).figure).toContainText('$');
 
-    await page.goto('/insights?tab=cash&period=2026-10');
+    await page.goto('/trends?tab=cash&period=2026-10');
     await expect(leftOverFigure(page)).toContainText('$');
     const went = page.getByRole('region', {name: /^Where your money went/});
     await expect(went).toBeVisible();
@@ -290,7 +292,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     await page.clock.install({time: HOME_NOW});
     await bankData(standingOutHome());
     await page.goto('/');
-    await expect(home(page).pace).toContainText('€');
+    await expect(home(page).figure).toContainText('€');
     const standsOut = home(page).section('Stands out this month');
     await expect(standsOut).toContainText('Example Furniture');
 
@@ -299,7 +301,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     await page.clock.fastForward(5 * 60_000 + 1_000);
 
     await expect(page.getByRole('heading', {name: 'Recalculating totals in USD'})).toBeVisible();
-    await expect(home(page).monthBand).toBeHidden();
+    await expect(home(page).spending).toBeHidden();
     await expect(standsOut).toHaveCount(0);
     await expect(home(page).section('Needs you')).toContainText('3 uncategorized');
     await expect(home(page).section('Coming up')).toContainText('Example Mobile');
@@ -343,16 +345,16 @@ test.describe('Home and Insights figures while the main currency changes', () =>
       await answered;
     };
 
-    await open('/insights/categories/GROCERIES', '/merchants?');
+    await open('/trends/categories/GROCERIES', '/merchants?');
     const top = page.getByRole('region', {name: 'Top merchants'});
     await expect(top.getByText('Loading merchants')).toBeVisible();
     await expect(top.getByRole('listitem')).toHaveCount(0);
 
-    await open('/recurring', '/recurring-series?');
+    await open('/upcoming', '/recurring-series?');
     await expect(page.getByLabel('Loading recurring payments')).toBeVisible();
     await expect(page.getByRole('region', {name: /^Left to pay in /})).toBeHidden();
 
-    await open('/insights?period=2026-10&by=merchant', '/merchants/ranking?');
+    await open('/trends?period=2026-10&by=merchant', '/merchants/ranking?');
     const ranked = page.getByRole('region', {name: 'By merchant'});
     await expect(ranked.getByText('Loading spending by merchant')).toBeVisible();
     await expect(ranked.getByRole('listitem')).toHaveCount(0);

@@ -340,7 +340,7 @@ test.describe('choosing the main currency', () => {
     await page.goto('/');
 
     await expect(page.getByRole('region', {name: QUESTION})).toContainText('EUR and GBP');
-    await expect(home(page).monthBand).toHaveCount(0);
+    await expect(home(page).spending).toHaveCount(0);
     const coming = home(page).section('Coming up');
     await expect(coming.getByRole('listitem').filter({hasText: 'Example Gym'})).toContainText(
       '€12.99',
