@@ -24,7 +24,7 @@ export type TestAccount = {name: string; email: string; password: string};
 
 export async function createUnverifiedAccount(
   request: APIRequestContext,
-  email = faker.internet.email().toLowerCase(),
+  email = EmailUtils.uniqueAddress().toLowerCase(),
 ): Promise<TestAccount> {
   const account = {
     name: '',

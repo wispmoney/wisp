@@ -113,7 +113,7 @@ test.describe('Password Reset', () => {
     test('should show reset confirmation message, fading in its heading, but not send an email for a non-existent account', async ({
       page,
     }) => {
-      const email = faker.internet.email();
+      const email = EmailUtils.uniqueAddress();
       const entrances = await recordAuthPageEntrances(page);
       await requestReset(page, email);
       await expect(page.getByRole('heading', {level: 1, name: 'Check your email'})).toHaveCSS(
@@ -172,7 +172,7 @@ test.describe('Password Reset', () => {
     }) => {
       await page.goto(
         withSearchParams('/reset-password', {
-          email: faker.internet.email(),
+          email: EmailUtils.uniqueAddress(),
           token: faker.string.uuid(),
         }),
       );
