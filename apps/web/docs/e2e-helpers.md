@@ -29,7 +29,7 @@ A test's time limit (`timeout` in `playwright.config.ts`, unless it sets its own
 Look in `test/fixtures.ts`, `test/parts/`, `test/data/` (typed HTTP response fixtures, one module per contract) and `test/utils/` before writing a local helper. Fully mocked specs already get the defaults `test/fixtures.ts` registers; mock only what the scenario changes.
 
 - Before measuring, wait for a loaded value, then `expectLoaded` (`test/utils/layout.ts`), which passes before rendering.
-- With their request held, transaction details show the listed row.
+- While loading, transaction details show the listed row.
 - Compare before-and-after positions with `layoutShifts` (`test/utils/layout.ts`): WebKit and drawer transforms shift boxes by fractions of a pixel.
 - To assert a message appears exactly once, use `countAfterToasts` (`test/utils/toasts.ts`), not a retrying `toHaveCount`.
 
