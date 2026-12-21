@@ -14,7 +14,12 @@ function* textsIn(node) {
     for (const child of node) yield* textsIn(child);
     return;
   }
-  if (node.type === 'Literal' && typeof node.value === 'string' && WHOLE_TEXT.test(node.value) && !SHORT_WAIT.test(node.value))
+  if (
+    node.type === 'Literal' &&
+    typeof node.value === 'string' &&
+    WHOLE_TEXT.test(node.value) &&
+    !SHORT_WAIT.test(node.value)
+  )
     yield comparable(node.value);
   for (const [key, child] of Object.entries(node)) if (key !== 'parent') yield* textsIn(child);
 }
