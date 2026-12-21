@@ -38,7 +38,7 @@ ruleTester.run('wisp/module-boundaries', wisp.rules['module-boundaries'], {
 		},
 		{
 			code: "import {BankAccount} from '../bank-account.entity';",
-			filename: inApi('src/app/modules/banking/services/x.service.ts'),
+			filename: inApi('src/app/modules/banking/sync/x.service.ts'),
 		},
 		{
 			code: "import {Public} from '@modules/auth/decorators/public.decorator';",
@@ -64,7 +64,7 @@ ruleTester.run('wisp/module-boundaries', wisp.rules['module-boundaries'], {
 		},
 		{
 			code: "export {Account} from '../../account/account.entity';",
-			filename: inApi('src/app/modules/banking/services/x.ts'),
+			filename: inApi('src/app/modules/banking/sync/x.ts'),
 			errors: [{messageId: 'alias', data: {module: 'account'}}],
 		},
 	],

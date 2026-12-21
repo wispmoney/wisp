@@ -8,14 +8,6 @@ import {Brackets, DataSource, In, IsNull, LessThanOrEqual, Or, Repository} from 
 import {ConfigurationService} from '@core/config/config.service';
 import {rawQuery} from '@core/database/raw-query';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
-import {
-	FETCH_MERCHANT_LOGO_JOB,
-	FILL_MERCHANT_LOGO_COLORS_JOB,
-	IDENTIFY_MERCHANTS_JOB,
-	MERCHANT_LOGO_QUEUE,
-	MERCHANT_LOGO_RECONCILE_SCHEDULER_ID,
-	RECONCILE_MERCHANT_LOGOS_JOB,
-} from '@core/queue/queue.constants';
 
 import {BankConnection} from '../bank-connection.entity';
 import {isInternalMovement, sqlInternalMovement} from '../bank-transaction-row-rules';
@@ -39,11 +31,19 @@ import {
 import {AiLimitsService} from '../categorization/limits/ai-limits.service';
 import {ClaudeBankTransactionCategorizationProvider} from '../categorization/providers/claude-bank-transaction-categorization.provider';
 import merchantContract from '../categorization/providers/claude-merchant-contract.json';
-import {merchantLogoNotFound} from '../errors/banking-errors';
+import {merchantLogoNotFound} from '../errors/banking.error';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {LogoDevClient} from './logo-dev.client';
 import {toMerchantDomain} from './merchant-domain';
 import {findLogoColor} from './merchant-logo-color';
+import {
+	FETCH_MERCHANT_LOGO_JOB,
+	FILL_MERCHANT_LOGO_COLORS_JOB,
+	IDENTIFY_MERCHANTS_JOB,
+	MERCHANT_LOGO_QUEUE,
+	MERCHANT_LOGO_RECONCILE_SCHEDULER_ID,
+	RECONCILE_MERCHANT_LOGOS_JOB,
+} from './merchant-logo-queue.constants';
 import {MERCHANT_LOGO_STATUSES, MerchantLogo} from './merchant-logo.entity';
 import {
 	Homepage,

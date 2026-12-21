@@ -4,7 +4,7 @@ import {Server} from 'node:net';
 import {DataSource, DeepPartial} from 'typeorm';
 
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {BankingConnectionLockService} from '@modules/banking/services/banking-connection-lock.service';
+import {BankingConnectionLockService} from '@modules/banking/sync/banking-connection-lock.service';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';

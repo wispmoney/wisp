@@ -214,146 +214,146 @@ test('a change that more than 500 others could follow says the oldest one stays 
   await expect(step.getByRole('button', {name: 'Just this one'})).toBeVisible();
 });
 
-test('on a phone, Select picks rows by a tap and the category comes from a drawer', async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 390, height: 844});
-  await storeTheme(page, 'dark');
-  const {cafeToCheck} = await openList(page, bankData, {bookshops: 0});
-  await expectTheme(page, 'dark');
-  await expect(transactionsUncategorized(page, 4)).toBeVisible();
+test.describe('on a phone', () => {
+  test.use({viewport: {width: 390, height: 844}, hasTouch: true});
 
-  await page.getByRole('button', {name: 'More', exact: true}).click();
-  await page.getByRole('menuitem', {name: 'Select'}).click();
-  const dock = selectionDock(page);
-  await expect(dock.summary).toHaveText('Select transactions');
-  for (const cafe of cafeToCheck) await cafe.open.click();
-  await expect(dock.summary).toHaveText(/^3 selected · -€[\d.]+$/);
-  await expect(dock.category).toBeVisible();
-  await expectNoHorizontalOverflow(page);
-
-  await dock.category.click();
-  const sheet = categorySheet(page);
-  await expect(sheet).toHaveAccessibleName('Category for 3');
-  await animationsSettled(sheet);
-  await expectOnCard(sheet);
-
-  await sheet.getByRole('button', {name: 'Eating out'}).click();
-
-  const step = page.getByRole('dialog').getByRole('region', {name: 'Change 3 to Eating out?'});
-  await expect(step).toBeVisible();
-  await expect(step.getByRole('button', {name: 'Change all 5'})).toBeVisible();
-  await expectNoHorizontalOverflow(page);
-  await step.getByRole('button', {name: 'Just these 3'}).click();
-
-  await expect(page.getByText('Changed 3 to Eating out')).toBeVisible();
-  await expect(transactionsUncategorized(page, 1)).toBeVisible();
-  await expect(cafeToCheck[1].root).toContainText('Eating out');
-  await expect(dock.root).toHaveCount(0);
-  await expect(transactionList(page).title).toBeVisible();
-});
-
-test('on a phone, a dismissed category drawer keeps the page scroll and the selection', async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 390, height: 844});
-  const {cafeToCheck} = await openList(page, bankData);
-  await page.getByRole('button', {name: 'More', exact: true}).click();
-  await page.getByRole('menuitem', {name: 'Select'}).click();
-  const dock = selectionDock(page);
-  for (const cafe of cafeToCheck) await cafe.open.click();
-  await expect(dock.summary).toContainText('3 selected');
-
-  const scrollTop = () => pageScroller(page).evaluate((scroller) => scroller.scrollTop);
-  await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 300));
-  await expect.poll(scrollTop).toBeGreaterThan(0);
-  const pageScroll = await scrollTop();
-  await dock.category.click();
-  const sheet = categorySheet(page);
-  await swipeDrawerDown(page, sheet);
-  await expect(sheet).toBeHidden();
-  expect(await scrollTop()).toBe(pageScroll);
-  await expect(dock.summary).toContainText('3 selected');
-  await dock.category.click();
-  await expect(sheet).toHaveAccessibleName('Category for 3');
-});
-
-test('on a phone, a drag on the scrolled category drawer scrolls its list and keeps it open', async ({
-  page,
-  bankData,
-  browserName,
-}) => {
-  test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
-  await page.setViewportSize({width: 390, height: 844});
-  const {cafeToCheck} = await openList(page, bankData);
-  await page.getByRole('button', {name: 'More', exact: true}).click();
-  await page.getByRole('menuitem', {name: 'Select'}).click();
-  await cafeToCheck[0].open.click();
-  await selectionDock(page).category.click();
-  const sheet = categorySheet(page);
-  await animationsSettled(sheet);
-  const choices = sheet.getByRole('list').first();
-  const scrollListToBottom = () =>
-    choices.evaluate((list) => {
-      let scroller = list.parentElement!;
-      while (scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement!;
-      scroller.scrollTop = scroller.scrollHeight;
-      return scroller.scrollTop;
-    });
-  const listScrollTop = () =>
-    choices.evaluate((list) => {
-      let scroller = list.parentElement!;
-      while (scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement!;
-      return scroller.scrollTop;
-    });
-  const listBottom = await scrollListToBottom();
-  expect(listBottom).toBeGreaterThan(0);
-  await animationsSettled(sheet);
-  // Vaul: lets every touch scroll for its first half second open.
-  await page.clock.setFixedTime(new Date(Date.now() + 1000));
-  const sheetBox = await boxOf(sheet);
-  await dragFingerDown(
+  test('Select picks rows by a tap and the category comes from a drawer', async ({
     page,
-    {x: sheetBox.x + sheetBox.width / 2, y: sheetBox.y + sheetBox.height / 2},
-    200,
-  );
-  await expect.poll(listScrollTop).toBeLessThan(listBottom);
-  await expect(sheet).toBeVisible();
-});
+    bankData,
+  }) => {
+    await storeTheme(page, 'dark');
+    const {cafeToCheck} = await openList(page, bankData, {bookshops: 0});
+    await expectTheme(page, 'dark');
+    await expect(transactionsUncategorized(page, 4)).toBeVisible();
 
-test('on a phone, a bulk change that fails after its drawer was swiped away toasts once', async ({
-  page,
-  bankData,
-  browserName,
-}) => {
-  test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
-  const release = await holdRequests(page, `${API_URL}/bank-transactions/bulk-category`, {
-    method: 'PATCH',
-    then: (route) => fulfillError(route, 500),
+    await page.getByRole('button', {name: 'More', exact: true}).tap();
+    await page.getByRole('menuitem', {name: 'Select'}).tap();
+    const dock = selectionDock(page);
+    await expect(dock.summary).toHaveText('Select transactions');
+    for (const cafe of cafeToCheck) await cafe.open.tap();
+    await expect(dock.summary).toHaveText(/^3 selected · -€[\d.]+$/);
+    await expect(dock.category).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    await dock.category.tap();
+    const sheet = categorySheet(page);
+    await expect(sheet).toHaveAccessibleName('Category for 3');
+    await animationsSettled(sheet);
+    await expectOnCard(sheet);
+
+    await sheet.getByRole('button', {name: 'Eating out'}).tap();
+
+    const step = page.getByRole('dialog').getByRole('region', {name: 'Change 3 to Eating out?'});
+    await expect(step).toBeVisible();
+    await expect(step.getByRole('button', {name: 'Change all 5'})).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await step.getByRole('button', {name: 'Just these 3'}).tap();
+
+    await expect(page.getByText('Changed 3 to Eating out')).toBeVisible();
+    await expect(transactionsUncategorized(page, 1)).toBeVisible();
+    await expect(cafeToCheck[1].root).toContainText('Eating out');
+    await expect(dock.root).toHaveCount(0);
+    await expect(transactionList(page).title).toBeVisible();
   });
-  await page.setViewportSize({width: 390, height: 844});
-  await storeTheme(page, 'light');
-  const {cafeToCheck} = await openList(page, bankData);
-  await expectTheme(page, 'light');
-  await page.getByRole('button', {name: 'More', exact: true}).click();
-  await page.getByRole('menuitem', {name: 'Select'}).click();
-  await cafeToCheck[0].open.click();
-  await selectionDock(page).category.click();
-  const sheet = categorySheet(page);
-  await animationsSettled(sheet);
-  await expectOnCard(sheet);
-  await sheet.getByRole('button', {name: 'Eating out'}).click();
-  const step = changeStep(page);
-  await step.getByRole('button', {name: 'Just this one'}).click();
-  try {
-    await swipeDrawerDown(page, page.getByRole('dialog'));
-    await expect(step).toBeHidden();
-  } finally {
-    release();
-  }
-  const failure = page.getByText("Couldn't save the categories. Nothing changed. Try again.");
-  await expect(failure).toBeVisible();
-  expect(await countAfterToasts(page, failure)).toBe(1);
+
+  test('a dismissed category drawer keeps the page scroll and the selection', async ({
+    page,
+    bankData,
+  }) => {
+    const {cafeToCheck} = await openList(page, bankData);
+    await page.getByRole('button', {name: 'More', exact: true}).tap();
+    await page.getByRole('menuitem', {name: 'Select'}).tap();
+    const dock = selectionDock(page);
+    for (const cafe of cafeToCheck) await cafe.open.tap();
+    await expect(dock.summary).toContainText('3 selected');
+
+    const scrollTop = () => pageScroller(page).evaluate((scroller) => scroller.scrollTop);
+    await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 300));
+    await expect.poll(scrollTop).toBeGreaterThan(0);
+    const pageScroll = await scrollTop();
+    await dock.category.tap();
+    const sheet = categorySheet(page);
+    await swipeDrawerDown(page, sheet);
+    await expect(sheet).toBeHidden();
+    expect(await scrollTop()).toBe(pageScroll);
+    await expect(dock.summary).toContainText('3 selected');
+    await dock.category.tap();
+    await expect(sheet).toHaveAccessibleName('Category for 3');
+  });
+
+  test('a drag on the scrolled category drawer scrolls its list and keeps it open', async ({
+    page,
+    bankData,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
+    const {cafeToCheck} = await openList(page, bankData);
+    await page.getByRole('button', {name: 'More', exact: true}).tap();
+    await page.getByRole('menuitem', {name: 'Select'}).tap();
+    await cafeToCheck[0].open.tap();
+    await selectionDock(page).category.tap();
+    const sheet = categorySheet(page);
+    await animationsSettled(sheet);
+    const choices = sheet.getByRole('list').first();
+    const scrollListToBottom = () =>
+      choices.evaluate((list) => {
+        let scroller = list.parentElement!;
+        while (scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement!;
+        scroller.scrollTop = scroller.scrollHeight;
+        return scroller.scrollTop;
+      });
+    const listScrollTop = () =>
+      choices.evaluate((list) => {
+        let scroller = list.parentElement!;
+        while (scroller.scrollHeight <= scroller.clientHeight) scroller = scroller.parentElement!;
+        return scroller.scrollTop;
+      });
+    const listBottom = await scrollListToBottom();
+    expect(listBottom).toBeGreaterThan(0);
+    await animationsSettled(sheet);
+    // Vaul: lets every touch scroll for its first half second open.
+    await page.clock.setFixedTime(new Date(Date.now() + 1000));
+    const sheetBox = await boxOf(sheet);
+    await dragFingerDown(
+      page,
+      {x: sheetBox.x + sheetBox.width / 2, y: sheetBox.y + sheetBox.height / 2},
+      200,
+    );
+    await expect.poll(listScrollTop).toBeLessThan(listBottom);
+    await expect(sheet).toBeVisible();
+  });
+
+  test('a bulk change that fails after its drawer was swiped away toasts once', async ({
+    page,
+    bankData,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
+    const release = await holdRequests(page, `${API_URL}/bank-transactions/bulk-category`, {
+      method: 'PATCH',
+      then: (route) => fulfillError(route, 500),
+    });
+    await storeTheme(page, 'light');
+    const {cafeToCheck} = await openList(page, bankData);
+    await expectTheme(page, 'light');
+    await page.getByRole('button', {name: 'More', exact: true}).tap();
+    await page.getByRole('menuitem', {name: 'Select'}).tap();
+    await cafeToCheck[0].open.tap();
+    await selectionDock(page).category.tap();
+    const sheet = categorySheet(page);
+    await animationsSettled(sheet);
+    await expectOnCard(sheet);
+    await sheet.getByRole('button', {name: 'Eating out'}).tap();
+    const step = changeStep(page);
+    await step.getByRole('button', {name: 'Just this one'}).tap();
+    try {
+      await swipeDrawerDown(page, page.getByRole('dialog'));
+      await expect(step).toBeHidden();
+    } finally {
+      release();
+    }
+    const failure = page.getByText("Couldn't save the categories. Nothing changed. Try again.");
+    await expect(failure).toBeVisible();
+    expect(await countAfterToasts(page, failure)).toBe(1);
+  });
 });

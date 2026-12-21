@@ -25,7 +25,7 @@ import {REDIS} from '@core/redis/redis.constants';
 import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
 import {McpController} from '@modules/banking/api/mcp.controller';
-import {BankConnectionQueryService} from '@modules/banking/services/bank-connection-query.service';
+import {BankConnectionQueryService} from '@modules/banking/connections/bank-connection-query.service';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';

@@ -8,7 +8,7 @@ import {IsNull, Not, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {decryptAes256Gcm, encryptAes256Gcm} from '@core/crypto/aes-256-gcm';
-import {authError} from '@core/errors/wisp-error';
+import {authError} from '@core/errors/wisp.error';
 import {REDIS} from '@core/redis/redis.constants';
 
 import {Account} from './account.entity';

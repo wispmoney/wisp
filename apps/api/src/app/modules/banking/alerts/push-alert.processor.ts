@@ -3,10 +3,13 @@ import {Job} from 'bullmq';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
-import {DELIVER_PUSH_ALERT_JOB, PUSH_NOTIFICATION_QUEUE} from '@core/queue/queue.constants';
+import {
+	DELIVER_PUSH_ALERT_JOB,
+	PUSH_NOTIFICATION_QUEUE,
+} from '@modules/notifications/push-notification-queue.constants';
 import {PushNotificationService} from '@modules/notifications/push-notification.service';
 
-import {BankTransactionSummaryService} from '../services/bank-transaction-summary.service';
+import {BankTransactionSummaryService} from '../reports/bank-transaction-summary.service';
 import {BankConnectionAlertService} from './bank-connection-alert.service';
 import type {BankConnectionAlert, PushAlertJob} from './bank-connection-alerts';
 

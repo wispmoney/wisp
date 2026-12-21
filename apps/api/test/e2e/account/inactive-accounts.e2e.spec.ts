@@ -9,8 +9,8 @@ import {EmailService} from '@core/email/email.service';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {InactiveAccountService} from '@modules/account/inactive-account.service';
-import {BankingEncryptionService} from '@modules/banking/services/banking-encryption.service';
-import {EnableBankingClient} from '@modules/banking/services/enable-banking.client';
+import {BankingEncryptionService} from '@modules/banking/connections/banking-encryption.service';
+import {EnableBankingClient} from '@modules/banking/sync/enable-banking.client';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';

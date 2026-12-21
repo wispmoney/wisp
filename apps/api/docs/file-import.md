@@ -23,7 +23,7 @@ Files can name an account per row, hence `BANK_IMPORT_MAX_IMPORTED_ACCOUNTS`.
 
 ## Matching
 
-The ladder is in `src/app/modules/banking/bank-transaction-matcher.ts`. Traps it handles:
+The ladder is in `src/app/modules/banking/transactions/bank-transaction-matcher.ts`. Traps it handles:
 
 - **References lie.** Banks write transaction-type codes, card schemes, daily counters and placeholders (`NONREF`, `NOTPROVIDED`) in the reference field, so a reference counts only when no other row of its own source among the rows compared carries it. A reference matches only within 3 days, because monthly and weekly payments reuse theirs. The date steps never pair rows with two differing references; a row whose only nearby candidate has another reference is doubtful.
 - **Two numbering schemes.** A file can number its statements in another scheme than sync's, so no file reference ever equals a synced one. When enough probed rows show this, sync's references are set aside for that account and format: the ladder takes only unique candidates, and same-day look-alike groups of equal size pair by most similar counterparty and description; unequal groups stay doubtful. Each imported row records its statement's numbering (`statementNumbering`), so the same fallback also runs between imported statements of different numberings, after fewer probed rows. It runs only where the account is known to be the statement's: a synced account the statement names or the user chose, or an imported-files account found by an IBAN a built-in reader read (`matchingOf`). Which situation, sync's included, uses which variant is `matchFor`.
@@ -56,7 +56,7 @@ Real exports of the verified banks are checked in CI: `real-file-corpus.md`.
 
 ## Balances
 
-An imported-files account's balance is an anchor plus the rows booked after the anchor's day (`src/app/modules/banking/services/file-account-balance.service.ts`), recomputed in the transaction of every import, import removal, row added and balance entered. The anchor is the later-dated (`newerBalanceAnchor`, a tie to the user's) of the newest unambiguous stated day balance in the rows (`findFileAnchor`) or statement closing balance an import recorded, and the balance the user entered (`statedBalanceAmount`). No balance history rows or computed per-row balances are stored (a statement's own `balanceAfterAmount` is kept); the balance trend derives its history from `balanceUpdatedAt`. An imported row without a booking date takes its value date, else its transaction date, with `bookingDateFilled`.
+An imported-files account's balance is an anchor plus the rows booked after the anchor's day (`src/app/modules/banking/connections/file-account-balance.service.ts`), recomputed in the transaction of every import, import removal, row added and balance entered. The anchor is the later-dated (`newerBalanceAnchor`, a tie to the user's) of the newest unambiguous stated day balance in the rows (`findFileAnchor`) or statement closing balance an import recorded, and the balance the user entered (`statedBalanceAmount`). No balance history rows or computed per-row balances are stored (a statement's own `balanceAfterAmount` is kept); the balance trend derives its history from `balanceUpdatedAt`. An imported row without a booking date takes its value date, else its transaction date, with `bookingDateFilled`.
 
 ## The column mapper
 

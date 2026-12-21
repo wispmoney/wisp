@@ -36,32 +36,41 @@ export function BankTransactionNoteAndTags({transaction}: {transaction: BankTran
 function Note({transaction}: {transaction: BankTransaction}) {
   const {updateNote, isPending} = useUpdateNote();
   const saved = transaction.note ?? '';
-  const [draft, setDraft] = useState(saved);
-  const [status, setStatus] = useState<'idle' | 'saved'>('idle');
+  const [draft, setDraft] = useState<string | null>(null);
+  const [lastSaved, setLastSaved] = useState<string | null>(null);
   const id = `note-${transaction.id}`;
-  const typed = useRef(saved);
+  const typed = useRef<string | null>(null);
+  const sending = useRef<string | null>(null);
   const stored = useRef(saved);
   useEffect(() => {
     stored.current = saved;
   }, [saved]);
 
   const save = useCallback(async () => {
-    const next = typed.current.trim();
-    if (next === stored.current) return;
-    const before = stored.current;
-    stored.current = next;
-    try {
-      await updateNote({id: transaction.id, note: next || null});
-      setStatus('saved');
-    } catch (error) {
-      stored.current = before;
-      if (!wasToasted(error)) toast.error("Couldn't save the note. Try again.");
+    const sent = typed.current;
+    if (sent === null) return;
+    const next = sent.trim();
+    if (next === sending.current) return;
+    if (next !== (sending.current ?? stored.current)) {
+      sending.current = next;
+      try {
+        await updateNote({id: transaction.id, note: next || null});
+        setLastSaved(next);
+      } catch (error) {
+        if (!wasToasted(error)) toast.error("Couldn't save the note. Try again.");
+        return;
+      } finally {
+        if (sending.current === next) sending.current = null;
+      }
     }
+    if (typed.current?.trim() !== next) return;
+    typed.current = null;
+    setDraft(null);
   }, [updateNote, transaction.id]);
   useEffect(() => () => void save(), [save]);
   const saveState = () => {
     if (isPending) return 'saving';
-    if (status === 'saved' && draft.trim() === saved) return 'saved';
+    if (draft === null && lastSaved === saved) return 'saved';
     return 'idle';
   };
 
@@ -70,15 +79,17 @@ function Note({transaction}: {transaction: BankTransaction}) {
       <div className={cn('relative', PROPERTY_FIELD)}>
         <textarea
           id={id}
-          value={draft}
+          value={draft ?? saved}
           rows={1}
           maxLength={BANK_TRANSACTION_NOTE_MAX_LENGTH}
           placeholder='Add a note'
           aria-describedby={`${id}-status`}
           onChange={(event) => {
-            typed.current = event.target.value;
-            setDraft(event.target.value);
-            setStatus('idle');
+            const {value} = event.target;
+            const edit = value === saved && sending.current === null ? null : value;
+            typed.current = edit;
+            setDraft(edit);
+            setLastSaved(null);
           }}
           onBlur={() => void save()}
           onKeyDown={(event) => {

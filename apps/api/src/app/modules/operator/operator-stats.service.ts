@@ -6,7 +6,7 @@ import {rawQuery} from '@core/database/raw-query';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {countedAccountsSql} from '@modules/account/account-counts';
-import {calendarGrid} from '@modules/banking/summary/calendar';
+import {calendarGrid} from '@modules/banking/reports/calendar';
 
 const COUNTED_SQL = `
 	SELECT c."source", c."signUpWeek", date_trunc('week', c."activatedOn")::date AS "activationWeek", c."returning"

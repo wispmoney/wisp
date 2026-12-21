@@ -9,7 +9,6 @@ import {DataSource, In, Repository} from 'typeorm';
 
 import {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
 import {ConfigurationService} from '@core/config/config.service';
-import {BANK_TRANSACTION_CATEGORIZATION_QUEUE, MERCHANT_LOGO_QUEUE} from '@core/queue/queue.constants';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
@@ -21,13 +20,15 @@ import type {
 	BankTransactionCategorizationResult,
 	MerchantIdentificationInput,
 } from '@modules/banking/categorization/bank-transaction-categorization.types';
+import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@modules/banking/categorization/categorization-queue.constants';
 import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
+import {BankSyncCapabilityService} from '@modules/banking/connections/bank-sync-capability.service';
 import {LogoDevClient} from '@modules/banking/merchant-logos/logo-dev.client';
+import {MERCHANT_LOGO_QUEUE} from '@modules/banking/merchant-logos/merchant-logo-queue.constants';
 import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
 import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site-fetcher';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
-import {BankSyncCapabilityService} from '@modules/banking/services/bank-sync-capability.service';
 
 import {camt053} from '../../fixtures/statement-file.fixture';
 import {

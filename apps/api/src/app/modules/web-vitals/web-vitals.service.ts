@@ -13,16 +13,16 @@ import {LessThan, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
-import {
-	DELETE_OLD_WEB_VITALS_JOB,
-	WEB_VITALS_CLEANUP_SCHEDULER_ID,
-	WEB_VITALS_QUEUE,
-} from '@core/queue/queue.constants';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {addDays} from '@modules/banking/banking.utils';
 
 import {WebVitalSample} from './web-vital-sample.entity';
+import {
+	DELETE_OLD_WEB_VITALS_JOB,
+	WEB_VITALS_CLEANUP_SCHEDULER_ID,
+	WEB_VITALS_QUEUE,
+} from './web-vitals-queue.constants';
 
 const WINDOW_DAYS = 28;
 

@@ -1,14 +1,13 @@
 import {Processor, WorkerHost} from '@nestjs/bullmq';
 import {Job} from 'bullmq';
 
+import {CategorizationPipeline} from './categorization-pipeline.service';
 import {
 	APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB,
 	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
 	CATEGORIZE_BANK_TRANSACTIONS_JOB,
 	RECONCILE_BANK_TRANSACTION_CATEGORIZATION_JOB,
-} from '@core/queue/queue.constants';
-
-import {CategorizationPipeline} from './categorization-pipeline.service';
+} from './categorization-queue.constants';
 import {
 	BankTransactionCategorizationJobData,
 	BankTransactionCategorizationQueueData,

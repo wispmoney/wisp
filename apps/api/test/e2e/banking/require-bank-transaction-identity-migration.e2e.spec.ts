@@ -1,6 +1,6 @@
 import {DataSource, QueryRunner} from 'typeorm';
 
-import {createBankTransactionStableIdentityKeyForGroup} from '@modules/banking/bank-transaction-identity';
+import {createBankTransactionStableIdentityKeyForGroup} from '@modules/banking/transactions/bank-transaction-identity';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';

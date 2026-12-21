@@ -32,11 +32,14 @@ import {
   rateLimited,
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
+import {expectLogoPlate} from '../../utils/bank-connections';
 import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  expectTheme,
   pageScroller,
+  storeTheme,
   wheelPage,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
@@ -131,22 +134,14 @@ test('lists accounts by bank with the total, how current each is, and the bankâ€
   await expect(freshness).toHaveAttribute('data-tone', 'warning');
 
   const bankLogo = region.getByTestId('account-bank-logo');
-  await page.evaluate(() => document.documentElement.classList.remove('dark'));
-  await expect(bankLogo.locator('img:visible')).toHaveAttribute('src', LOGO_URL);
-  await expect(bankLogo).toHaveCSS('width', '28px');
-  await expect(bankLogo).toHaveCSS('height', '28px');
-  for (const theme of ['light', 'dark']) {
-    await page.evaluate(
-      (value) => document.documentElement.classList.toggle('dark', value === 'dark'),
-      theme,
-    );
-    await expect(bankLogo.locator('img')).toHaveAttribute('src', LOGO_URL);
-    await expect(bankLogo).toHaveCSS(
-      'background-color',
-      theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(239, 239, 241)',
-    );
-    await expect(bankLogo).toHaveCSS('border-top-width', '1px');
-    await expect(bankLogo).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
+  for (const theme of ['light', 'dark'] as const) {
+    await storeTheme(page, theme);
+    await page.reload();
+    await expectTheme(page, theme);
+    await expect(bankLogo.locator('img:visible')).toHaveAttribute('src', LOGO_URL);
+    await expect(bankLogo).toHaveCSS('width', '28px');
+    await expect(bankLogo).toHaveCSS('height', '28px');
+    await expectLogoPlate(bankLogo);
   }
 });
 

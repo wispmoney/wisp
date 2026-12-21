@@ -7,7 +7,7 @@ import {CreditDebitIndicator, toBankTransactionDirection} from '../bank-transact
 import {isPendingStatus} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {safeErrorName} from '../banking.utils';
-import {createOwnerScopedQuery} from '../services/bank-transaction-filters';
+import {createOwnerScopedQuery} from '../transactions/bank-transaction-filters';
 import {toHistoryNote} from './bank-transaction-categorization-input';
 import {
 	COUNTERPARTY_HISTORY_MONTHS,

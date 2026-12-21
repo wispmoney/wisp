@@ -7,24 +7,24 @@ import {rawQuery} from '@core/database/raw-query';
 import {Clock} from '@core/time/clock';
 import type {Account} from '@modules/account/account.entity';
 
-import {BankAccountKeptApart} from '../bank-account-kept-apart.entity';
 import type {BankAccount} from '../bank-account.entity';
 import {safeErrorName} from '../banking.utils';
+import {BankAccountKeptApart} from '../connections/bank-account-kept-apart.entity';
 import {
 	REFERENCE_KEPT_MS,
 	UNDO_WINDOW_MS,
 	lockOwnerCorrections,
 	undoWindowEnded,
 } from '../corrections/correction-records';
-import {connectionError} from '../errors/banking-errors';
+import {DerivedDataRefreshService} from '../derived-data-refresh.service';
+import {connectionError} from '../errors/banking.error';
 import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
 import {changedSeriesHides, copySeriesHides, restoreSeriesHides} from '../recurring/recurring-series-hides';
-import {AccountHistoryWrite, AccountHistoryWriterService} from '../services/account-history-writer.service';
-import {DerivedDataRefreshService} from '../services/derived-data-refresh.service';
-import {AccountRecordsCopy, ImportedRowRecords, ImportedRowRecordsRegistry} from '../services/imported-row-records';
+import {AccountHistoryWrite, AccountHistoryWriterService} from '../transactions/account-history-writer.service';
+import {AccountRecordsCopy, ImportedRowRecords, ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
 import {BankAccountJoinUndoRow} from './bank-account-join-undo-row.entity';
 import {BankAccountJoinUndo, JoinedRowsBefore} from './bank-account-join-undo.entity';
-import {JoinUndoRefusedException} from './join-undo-refused.exception';
+import {JoinUndoRefusedError} from './join-undo-refused.error';
 import {restoreRows, whileTransactionExistsSql} from './restore-rows';
 
 // apps/api/docs/corrections-and-undo.md, "Undoing a join": what counts as changed.
@@ -144,7 +144,7 @@ export class BankAccountJoinUndoService {
 		const connectionId = await this.findSyncedConnectionId(ownerId, found.syncedBankAccountId);
 		if (!connectionId) {
 			if (this.undoneOrRefuseExpired(found)) return;
-			throw new JoinUndoRefusedException('undo_changed');
+			throw new JoinUndoRefusedError('undo_changed');
 		}
 
 		const undone = await this.historyWriter.write(
@@ -158,7 +158,7 @@ export class BankAccountJoinUndoService {
 					!fileConnection ||
 					(await this.findSyncedConnectionId(ownerId, undo.syncedBankAccountId, manager)) !== connectionId
 				)
-					throw new JoinUndoRefusedException('undo_changed');
+					throw new JoinUndoRefusedError('undo_changed');
 				const before = undo.before!;
 				const {importIds} = before.importRecords;
 				const records = this.importedRowRecords.records;
@@ -180,7 +180,7 @@ export class BankAccountJoinUndoService {
 						before.importRecords,
 					)) !== undo.fingerprint
 				)
-					throw new JoinUndoRefusedException('undo_changed');
+					throw new JoinUndoRefusedError('undo_changed');
 
 				await restore(manager, records, ownerId, undo.id, before, fileConnection.id);
 				await manager
@@ -272,7 +272,7 @@ export class BankAccountJoinUndoService {
 
 	private undoneOrRefuseExpired({undoneAt, before, createdAt}: BankAccountJoinUndo): boolean {
 		if (undoneAt) return true;
-		if (!before || undoWindowEnded(createdAt, this.clock.now())) throw new JoinUndoRefusedException('undo_expired');
+		if (!before || undoWindowEnded(createdAt, this.clock.now())) throw new JoinUndoRefusedError('undo_expired');
 		return false;
 	}
 
