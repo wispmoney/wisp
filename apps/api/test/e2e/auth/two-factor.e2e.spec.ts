@@ -11,6 +11,7 @@ import {TWO_FACTOR_TURNED_OFF_SUBJECT} from '@modules/account/security-email.ser
 import {getApp, getSessionCookie, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {createVerifiedAccount, expectInvalidField, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {refusal} from '../../utils/refusal';
 import {authenticatorCode, enableTwoFactor} from '../../utils/two-factor-utils';
 
 describe('Two-factor authentication', () => {
@@ -34,6 +35,10 @@ describe('Two-factor authentication', () => {
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(false);
 
 		expectInvalidField(await agent.post('/auth/two-factor/setup').send({}).expect(400), 'password');
+		await agent
+			.post('/auth/two-factor/enable')
+			.send({code: '000000'})
+			.expect(400, refusal(400, 'two_factor_setup_expired'));
 		const wrongSetupPassword = await agent
 			.post('/auth/two-factor/setup')
 			.send({password: 'example-wrong-password'})
@@ -64,7 +69,12 @@ describe('Two-factor authentication', () => {
 		expect(new Set(enabled.backupCodes).size).toBe(10);
 		enabled.backupCodes.forEach((code: string) => expect(code).toMatch(/^[a-z2-9]{5}-[a-z2-9]{5}$/));
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(true);
-		await agent.post('/auth/two-factor/setup').send({password: credentials.password}).expect(409);
+		const alreadyOn = await agent.post('/auth/two-factor/setup').send({password: credentials.password}).expect(409);
+		expect(alreadyOn.body).toEqual({
+			statusCode: 409,
+			code: 'two_factor_already_on',
+			message: AUTH_ERROR_MESSAGES.two_factor_already_on,
+		});
 
 		const missing = await logIn(credentials.email, credentials.password).expect(401);
 		expect(missing.body.code).toBe('two_factor_required');
@@ -80,7 +90,11 @@ describe('Two-factor authentication', () => {
 			authenticatorCode(setup.secret, 1),
 		);
 		expect(wrongPassword.status).toBe(401);
-		expect(wrongPassword.body.code).toBeUndefined();
+		expect(wrongPassword.body).toEqual({
+			statusCode: 401,
+			code: 'invalid_credentials',
+			message: AUTH_ERROR_MESSAGES.invalid_credentials,
+		});
 
 		const withApp = request.agent(httpServer).set('Origin', webOrigin());
 		await withApp

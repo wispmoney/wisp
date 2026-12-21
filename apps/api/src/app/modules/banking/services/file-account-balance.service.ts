@@ -1,15 +1,15 @@
-import {Injectable, NotFoundException} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import type {BankAccountBalanceSource} from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
 
 import {dateInTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 
-import {BANKING_ACCOUNT_NOT_FOUND} from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {BankTransaction} from '../bank-transaction.entity';
 import {BalanceFromBankException} from '../errors/balance-from-bank.exception';
+import {bankAccountNotFound} from '../errors/banking-errors';
 import {
 	BalanceAnchor,
 	FILE_ANCHOR_MAX_DAYS,
@@ -38,7 +38,7 @@ export async function findOwnedFileAccount(
 		where: {id: bankAccountId, bankConnection: {id: connectionId, accountId: ownerId}},
 		relations: {bankConnection: true},
 	});
-	if (!owned) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+	if (!owned) throw bankAccountNotFound();
 	if (owned.bankConnection.provider !== BANK_CONNECTION_PROVIDERS.FILE) throw refusal();
 	return owned;
 }
@@ -73,7 +73,7 @@ export class FileAccountBalanceService {
 				(await manager
 					.getRepository(BankAccount)
 					.findOne({where: {id: owned.id, bankConnection: {id: connection.id}}}));
-			if (!account) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+			if (!account) throw bankAccountNotFound();
 			await manager
 				.getRepository(BankAccount)
 				.update(

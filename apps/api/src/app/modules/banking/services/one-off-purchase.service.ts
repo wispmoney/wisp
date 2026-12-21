@@ -1,4 +1,4 @@
-import {BadRequestException, Injectable} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {
 	type BankTransaction as BankTransactionResponse,
@@ -32,6 +32,7 @@ import {
 	type ReportOwner,
 	ReportScopeService,
 	askedPeriod,
+	futurePeriodRefusal,
 	reportCalendar,
 } from './report-scope.service';
 
@@ -64,7 +65,7 @@ export class OneOffPurchaseService {
 		const {interval, period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
 		const start = grid.startOf(period);
-		if (start > asOf) throw new BadRequestException(ONE_OFF_PURCHASES_FUTURE_PERIOD);
+		if (start > asOf) throw futurePeriodRefusal(scope, ONE_OFF_PURCHASES_FUTURE_PERIOD);
 		const end = periodEndIn(grid, start);
 		const baseCurrency = totalsCurrency(owner);
 		const find = async (through: string | null, bankAccountIds?: Report['bankAccountIds']) =>

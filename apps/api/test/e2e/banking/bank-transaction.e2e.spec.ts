@@ -24,6 +24,7 @@ import {
 	VERIFIED_ACCOUNT_PASSWORD,
 } from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent} from '../../setup/e2e.setup';
+import {refusal} from '../../utils/refusal';
 
 describe('BankTransactionController', () => {
 	let app: INestApplication;
@@ -836,7 +837,10 @@ describe('BankTransactionController', () => {
 			);
 
 			const overridePath = `/bank-transactions/${outgoing.id}/own-transfer`;
-			await otherVerifiedAgent.patch(overridePath).send({override: 'UNMARKED'}).expect(404);
+			await otherVerifiedAgent
+				.patch(overridePath)
+				.send({override: 'UNMARKED'})
+				.expect(404, refusal(404, 'transaction_not_found'));
 			await verifiedAgent.patch(overridePath).send({override: 'TRANSFER'}).expect(400);
 			await verifiedAgent.patch(overridePath).send({}).expect(400);
 			const malformedId = await verifiedAgent
@@ -1117,12 +1121,16 @@ describe('BankTransactionController', () => {
 		const listResponse = await otherVerifiedAgent.get('/bank-transactions').expect(200);
 		expect(listResponse.body).toEqual({transactions: [], total: 0});
 
-		await otherVerifiedAgent.get(`/bank-transactions/${fixtureTransaction.id}`).expect(404);
+		await otherVerifiedAgent
+			.get(`/bank-transactions/${fixtureTransaction.id}`)
+			.expect(404, refusal(404, 'transaction_not_found'));
 	});
 
 	it('validates transaction IDs and returns not found for missing transactions', async () => {
 		await verifiedAgent.get('/bank-transactions/not-a-uuid').expect(400);
-		await verifiedAgent.get(`/bank-transactions/${randomUUID()}`).expect(404);
+		await verifiedAgent
+			.get(`/bank-transactions/${randomUUID()}`)
+			.expect(404, refusal(404, 'transaction_not_found'));
 	});
 
 	it('returns safe transaction details for the owner', async () => {
@@ -1160,7 +1168,10 @@ describe('BankTransactionController', () => {
 	it('allows verified owners to correct categories without exposing audit fields', async () => {
 		const transactionPath = `/bank-transactions/${fixtureTransaction.id}/category`;
 
-		await otherVerifiedAgent.patch(transactionPath).send({category: 'GROCERIES'}).expect(404);
+		await otherVerifiedAgent
+			.patch(transactionPath)
+			.send({category: 'GROCERIES'})
+			.expect(404, refusal(404, 'transaction_not_found'));
 		await verifiedAgent.patch(transactionPath).send({category: 'NOT_A_CATEGORY'}).expect(400);
 
 		const response = await verifiedAgent.patch(transactionPath).send({category: 'GROCERIES'}).expect(200);

@@ -1,4 +1,4 @@
-import {INestApplication, NotFoundException} from '@nestjs/common';
+import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {DataSource, Repository} from 'typeorm';
 
@@ -423,7 +423,7 @@ describe('AccountHistoryWriterService', () => {
 					transactions: [booked({entryReference: 'BANK-1', bookingDate: day(3), valueDate: day(3)})],
 					dateFrom: day(10),
 				}),
-			).rejects.toBeInstanceOf(NotFoundException);
+			).rejects.toMatchObject({status: 404, code: 'bank_account_not_found'});
 
 			expect(await fixtures.transactions.findBy({bankAccountId: bankAccount.id})).toEqual([]);
 			expect(await fixtures.bankAccounts.findOneByOrFail({id: bankAccount.id})).toMatchObject({
@@ -730,7 +730,7 @@ describe('AccountHistoryWriterService', () => {
 						insert([fileRow('FILE-1', '5.00', day(3))], {statementNumbering: null}),
 					),
 				),
-			).rejects.toBeInstanceOf(NotFoundException);
+			).rejects.toMatchObject({status: 404, code: 'bank_account_not_found'});
 
 			expect(await fixtures.transactions.findBy({bankAccountId: bankAccount.id})).toEqual([]);
 		});
@@ -747,7 +747,7 @@ describe('AccountHistoryWriterService', () => {
 						insert([fileRow('FILE-1', '5.00', day(3))], {statementNumbering: null}),
 					),
 				),
-			).rejects.toBeInstanceOf(NotFoundException);
+			).rejects.toMatchObject({status: 404, code: 'import_not_found'});
 
 			expect(await fixtures.transactions.findBy({bankAccountId: bankAccount.id})).toEqual([]);
 		});

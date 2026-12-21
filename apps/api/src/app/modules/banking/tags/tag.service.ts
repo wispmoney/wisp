@@ -1,4 +1,4 @@
-import {BadRequestException, ConflictException, Injectable, NotFoundException} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {
 	type PeriodScopable,
@@ -15,17 +15,14 @@ import {
 import {EntityManager, In, Repository, SelectQueryBuilder} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
+import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
-import {
-	PERIOD_SPENDING_FUTURE_PERIOD,
-	TAG_MERGE_SAME,
-	TAG_NAME_TAKEN,
-	TAG_NOT_FOUND,
-} from '../api/constants/banking-messages.constants';
+import {PERIOD_SPENDING_FUTURE_PERIOD, TAG_MERGE_SAME} from '../api/constants/banking-messages.constants';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
 import {leaveEditedRowsOutOfUndo, lockOwnerCorrections} from '../corrections/correction-records';
+import {tagError} from '../errors/banking-errors';
 import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {
@@ -39,6 +36,7 @@ import {
 	type ReportOwner,
 	ReportScopeService,
 	askedPeriod,
+	futurePeriodRefusal,
 	reportCalendar,
 } from '../services/report-scope.service';
 import {formatCents} from '../summary/bank-transaction-summary';
@@ -67,7 +65,7 @@ export class TagService {
 		const query = askedPeriod(own, scope);
 		const {period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
-		if (grid.startOf(period) > asOf) throw new BadRequestException(PERIOD_SPENDING_FUTURE_PERIOD);
+		if (grid.startOf(period) > asOf) throw futurePeriodRefusal(scope, PERIOD_SPENDING_FUTURE_PERIOD);
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {known, ...compared} = await compareReportPeriod(report, {grid, period, asOf}, (periods) =>
 			this.reportScopeService.findStoredPeriods(owner.id, report, periods),
@@ -205,7 +203,7 @@ export class TagService {
 
 	// apps/api/docs/corrections-and-undo.md, "Locks": a tag merge locks the rows carrying the merged tag before both tags.
 	async merge(accountId: Account['id'], id: Tag['id'], intoId: Tag['id']): Promise<TagWithCount> {
-		if (id === intoId) throw new BadRequestException(TAG_MERGE_SAME);
+		if (id === intoId) throw invalidRequest([{field: 'intoTagId', rule: TAG_MERGE_SAME}]);
 		return this.tagRepository.manager.transaction(async (manager) => {
 			await assertOwnedTags(manager, accountId, [id, intoId]);
 			await lockOwnerCorrections(manager, accountId);
@@ -227,7 +225,7 @@ export class TagService {
 				`SELECT 1 FROM "tags" WHERE "accountId" = $1 AND "id" IN ($2, $3) ORDER BY "id" FOR UPDATE`,
 				[accountId, id, intoId],
 			);
-			if (owned.length !== 2) throw new NotFoundException(TAG_NOT_FOUND);
+			if (owned.length !== 2) throw tagError(404, 'tag_not_found');
 			const tagged = await lockRowsWithTag();
 			await rawQuery(
 				manager,
@@ -263,7 +261,7 @@ export class TagService {
 				.andWhere(ownedTransactionSql(':accountId', 'tagged."transactionId"'), {accountId})
 				.getRawMany<{transactionId: string}>();
 			const result = await manager.getRepository(Tag).delete({id, accountId});
-			if (!result.affected) throw new NotFoundException(TAG_NOT_FOUND);
+			if (!result.affected) throw tagError(404, 'tag_not_found');
 			await leaveEditedRowsOutOfUndo(
 				manager,
 				accountId,
@@ -391,14 +389,14 @@ async function nextColor(manager: EntityManager, accountId: Account['id']): Prom
 
 async function findOwnedTag(manager: EntityManager, accountId: Account['id'], id: Tag['id']): Promise<Tag> {
 	const tag = await manager.getRepository(Tag).findOneBy({id, accountId});
-	if (!tag) throw new NotFoundException(TAG_NOT_FOUND);
+	if (!tag) throw tagError(404, 'tag_not_found');
 	return tag;
 }
 
 async function assertOwnedTags(manager: EntityManager, accountId: Account['id'], ids: readonly string[]) {
 	if (ids.length === 0) return;
 	const count = await manager.getRepository(Tag).countBy({accountId, id: In([...ids])});
-	if (count !== new Set(ids).size) throw new NotFoundException(TAG_NOT_FOUND);
+	if (count !== new Set(ids).size) throw tagError(404, 'tag_not_found');
 }
 
 async function assertNameFree(
@@ -415,5 +413,5 @@ async function assertNameFree(
 		.andWhere('LOWER(tag.name) = LOWER(:name)', {name})
 		.andWhere(exceptId ? 'tag.id <> :exceptId' : 'TRUE', {exceptId})
 		.getExists();
-	if (taken) throw new ConflictException(TAG_NAME_TAKEN);
+	if (taken) throw tagError(409, 'tag_name_taken');
 }

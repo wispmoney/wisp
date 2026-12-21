@@ -1,5 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
+import {BANK_IMPORT_REQUEST_ERROR_MESSAGES} from '@wisp/contracts';
 import type {
 	BankAccount as BankAccountResponse,
 	BankBalanceTrend,
@@ -83,6 +84,7 @@ import {
 } from '../../setup/e2e.setup';
 import {createVerifiedAccount, expectInvalidField, expectValidationMessage} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {refusal} from '../../utils/refusal';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 enableFileImportE2e();
@@ -718,7 +720,10 @@ describe('Bank imports', () => {
 		const [left] = ((await agent.get('/bank-imports').expect(200)).body as BankImportList).imports;
 		expect(left.accounts).toEqual([expect.objectContaining({id: archiveAccount.id, removedWithImport: true})]);
 
-		await agent.delete(`/bank-imports/${overlapping.body.id}`).set('Origin', ORIGIN).expect(404);
+		await agent
+			.delete(`/bank-imports/${overlapping.body.id}`)
+			.set('Origin', ORIGIN)
+			.expect(404, refusal(404, 'import_not_found'));
 	});
 
 	it("gives an imported-files account the last closing balance its statements state, which the balance trend's history follows through the last day they cover", async () => {
@@ -805,7 +810,10 @@ describe('Bank imports', () => {
 			const refused = await setBalance(agent, connectionId, accountId, amount).expect(400);
 			expectValidationMessage(refused, /at most two decimals/);
 		}
-		await setBalance(other.agent, connectionId, accountId, '1.00').expect(404);
+		await setBalance(other.agent, connectionId, accountId, '1.00').expect(
+			404,
+			refusal(404, 'bank_account_not_found'),
+		);
 		expect(await balanceFields(accountId)).toMatchObject({currentBalanceAmount: null});
 
 		const stated = await setBalance(agent, connectionId, accountId, '2570.56').expect(200);
@@ -1301,7 +1309,10 @@ describe('Bank imports', () => {
 		const imported = await drop(agent, [ARCHIVE]).expect(201);
 
 		await other.agent.get('/bank-imports').expect(200, {imports: [], mapper: false});
-		await other.agent.delete(`/bank-imports/${imported.body.id}`).set('Origin', ORIGIN).expect(404);
+		await other.agent
+			.delete(`/bank-imports/${imported.body.id}`)
+			.set('Origin', ORIGIN)
+			.expect(404, refusal(404, 'import_not_found'));
 
 		expect(await ownerRows(owner)).toHaveLength(7);
 		expect(await fileConnection(other.owner)).toBeNull();
@@ -1364,7 +1375,10 @@ describe('Bank imports', () => {
 		const connection = (await fileConnection(owner))!;
 		const rows = await ownerRows(owner);
 
-		await agent.delete(`/bank-connections/${connection.id}`).send({keepAccounts: true}).expect(400);
+		await agent
+			.delete(`/bank-connections/${connection.id}`)
+			.send({keepAccounts: true})
+			.expect(400, refusal(400, 'removal_unconfirmed'));
 		expect(await ownerRows(owner)).toEqual(rows);
 		await agent.delete(`/bank-connections/${connection.id}`).send({confirmation: 'DELETE'}).expect(204);
 
@@ -1460,7 +1474,7 @@ describe('Bank imports', () => {
 		await agent
 			.delete(`/bank-connections/${othersConnection.id}/accounts/${othersAccountId}`)
 			.send({confirmation: 'DELETE'})
-			.expect(404);
+			.expect(404, refusal(404, 'bank_account_not_found'));
 
 		await agent
 			.delete(`/bank-connections/${connection.id}/accounts/${removedId}`)
@@ -2310,8 +2324,7 @@ describe('Bank imports', () => {
 
 		await setBank(eur.id, '   ').expect(400);
 		await setBank(eur.id, 'x'.repeat(101)).expect(400);
-		const refused = await setBank(syncedAccount.id, 'Revolut', connection.id).expect(409);
-		expect(refused.body).toMatchObject({message: "A synced account's bank comes from its connection."});
+		await setBank(syncedAccount.id, 'Revolut', connection.id).expect(409, refusal(409, 'bank_from_connection'));
 		expect(await accountReply(agent, eur.id)).toMatchObject({bankName: 'revolut'});
 		expect(await accountReply(agent, syncedAccount.id)).toMatchObject({bankName: 'Example Bank'});
 	});
@@ -2979,7 +2992,15 @@ describe('Bank imports', () => {
 				.set('Origin', ORIGIN)
 				.send(body);
 
-		await resolve(asDuplicate.id, {decision: 'duplicate', transactionId: doubtfulCandidates[0].id}).expect(400);
+		const notACandidate = await resolve(asDuplicate.id, {
+			decision: 'duplicate',
+			transactionId: doubtfulCandidates[0].id,
+		}).expect(400);
+		expect(notACandidate.body).toEqual({
+			statusCode: 400,
+			code: 'not_a_candidate',
+			message: BANK_IMPORT_REQUEST_ERROR_MESSAGES.not_a_candidate,
+		});
 		expectInvalidField(await resolve(asDuplicate.id, {decision: 'duplicate'}).expect(400), 'transactionId');
 		expectInvalidField(await resolve(asDuplicate.id, {decision: 'later'}).expect(400), 'decision');
 		const afterNew = await resolve(asNew.id, {decision: 'new'}).expect(200);
@@ -3026,7 +3047,11 @@ describe('Bank imports', () => {
 		const afterNewDespiteNearby = await resolve(asNewDespiteNearby.id, {decision: 'new'}).expect(200);
 		await setCoverage(accountBefore.syncCoveredFrom, accountBefore.syncCoveredThrough);
 		expect(afterNewDespiteNearby.body).toMatchObject({rowsAdded: 4, rowsAlreadyPresent: 5, rowsDoubtful: 0});
-		await resolve(asNew.id, {decision: 'new'}).expect(409);
+		expect((await resolve(asNew.id, {decision: 'new'}).expect(409)).body).toEqual({
+			statusCode: 409,
+			code: 'row_answered',
+			message: BANK_IMPORT_REQUEST_ERROR_MESSAGES.row_answered,
+		});
 		await agent.get(`/bank-imports/${imported.body.id}/doubtful-rows`).expect(200, []);
 		const addedBy = (reference: string) =>
 			transactions.findOneByOrFail({importId: imported.body.id, entryReference: reference});
@@ -3245,7 +3270,7 @@ describe('Bank imports', () => {
 			.post(`/bank-imports/${final.body.id}/doubtful-rows/${notSentNew.id}/resolve`)
 			.set('Origin', ORIGIN)
 			.send({decision: 'new'})
-			.expect(404);
+			.expect(404, refusal(404, 'row_not_found'));
 		const addedOne = await add(final.body.id, [notSentNext.id]).expect(200);
 		expect(addedOne.body).toMatchObject({rowsAdded: 1, rowsAlreadyPresent: 23, rowsDoubtful: 0, rowsNotInBank: 1});
 		const addedNext = await transactions.findOneByOrFail({importId: final.body.id, entryReference: 'FILE-NEXT'});
@@ -3257,7 +3282,11 @@ describe('Bank imports', () => {
 			resolution: null,
 			resolvedTransactionId: null,
 		});
-		await add(final.body.id, [notSentNew.id, notSentNext.id]).expect(409);
+		expect((await add(final.body.id, [notSentNew.id, notSentNext.id]).expect(409)).body).toEqual({
+			statusCode: 409,
+			code: 'row_added',
+			message: BANK_IMPORT_REQUEST_ERROR_MESSAGES.row_added,
+		});
 		let commitChange!: () => void;
 		const changeHolds = new Promise<void>((resolve) => (commitChange = resolve));
 		let changeStarted!: () => void;
@@ -3373,7 +3402,9 @@ describe('Bank imports', () => {
 		expect(imported.body).toMatchObject({rowsAdded: 0, rowsDoubtful: 1, rowsNotInBank: 1});
 		const [neverSent] = (await agent.get(`/bank-imports/${imported.body.id}/never-sent-rows`).expect(200))
 			.body as BankImportNeverSentRow[];
-		await other.agent.get(`/bank-imports/${imported.body.id}/never-sent-rows`).expect(404);
+		await other.agent
+			.get(`/bank-imports/${imported.body.id}/never-sent-rows`)
+			.expect(404, refusal(404, 'import_not_found'));
 		await other.agent
 			.post(`/bank-imports/${imported.body.id}/never-sent-rows/add`)
 			.set('Origin', ORIGIN)
@@ -3389,7 +3420,9 @@ describe('Bank imports', () => {
 			id: string;
 		}>;
 
-		await other.agent.get(`/bank-imports/${imported.body.id}/doubtful-rows`).expect(404);
+		await other.agent
+			.get(`/bank-imports/${imported.body.id}/doubtful-rows`)
+			.expect(404, refusal(404, 'import_not_found'));
 		await other.agent.get(`/bank-imports/${imported.body.id}/decided-rows`).expect(404);
 		await other.agent
 			.post(`/bank-imports/${imported.body.id}/doubtful-rows/${row.id}/resolve`)
@@ -4007,7 +4040,7 @@ describe('Bank imports', () => {
 				categorySource: 'MANUAL',
 				ownTransferOverride: 'MARKED',
 			});
-			await resolve(pharmacy.id, {decision: 'new'}).expect(409);
+			await resolve(pharmacy.id, {decision: 'new'}).expect(409, refusal(409, 'row_answered'));
 			expect(await questions()).toEqual([]);
 		} finally {
 			for (const spy of spies) spy.mockRestore();
@@ -4282,7 +4315,7 @@ describe('Bank imports', () => {
 			const unknownIds = (count: number) =>
 				Array.from({length: count}, (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`);
 			await addBack(unknownIds(501)).expect(400);
-			await addBack(unknownIds(500)).expect(404);
+			await addBack(unknownIds(500)).expect(404, refusal(404, 'row_not_found'));
 			expect(await imports.findOneByOrFail({id: importId})).toMatchObject({rowsRemovedBySync: 4});
 
 			const keptTag = (await agent.post('/tags').set('Origin', ORIGIN).send({name: 'Example kept'}).expect(201))

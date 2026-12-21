@@ -10,6 +10,7 @@ import {McpReaderService} from '@modules/banking/services/mcp-reader.service';
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {refusal} from '../../utils/refusal';
 
 const AS_OF = '2026-08-31';
 const AUGUST = {'filter[date][from]': '2026-08-01', 'filter[date][to]': '2026-08-31'};
@@ -255,15 +256,15 @@ describe('Leave out of totals', () => {
 		await owner.agent
 			.patch(`/bank-transactions/${othersRow.id}/left-out-of-totals`)
 			.send({leftOutOfTotals: true})
-			.expect(404);
+			.expect(404, refusal(404, 'transaction_not_found'));
 		await owner.agent
 			.patch('/bank-transactions/bulk-left-out-of-totals')
 			.send({transactionIds: [shop.id, othersRow.id], leftOutOfTotals: true})
-			.expect(404);
+			.expect(404, refusal(404, 'transaction_not_found'));
 		await other.agent
 			.patch('/bank-transactions/bulk-left-out-of-totals')
 			.send({filter: {search: 'Example Shop'}, leftOutOfTotals: true})
-			.expect(404);
+			.expect(404, refusal(404, 'transaction_not_found'));
 		await owner.agent
 			.patch('/bank-transactions/bulk-left-out-of-totals')
 			.send({transactionIds: [shop.id], filter: {search: 'Example Shop'}, leftOutOfTotals: true})

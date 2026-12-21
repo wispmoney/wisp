@@ -1,4 +1,4 @@
-import {HttpException, Injectable, Logger} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import {
 	bankTransactionBreakdownQuerySchema,
 	bankTransactionCashFlowQuerySchema,
@@ -59,10 +59,9 @@ export class McpReaderService {
 					instanceToPlain(await operation()),
 				)) as T;
 			} catch (error) {
-				if (error instanceof WispError) throw new ToolReadError(error.status, error.body());
-				if (error instanceof HttpException) throw new ToolReadError(error.getStatus());
+				if (error instanceof WispError) throw new ToolReadError(error.body());
 				this.logger.error(`MCP read failed unexpectedly: ${safeErrorStack(error)}`);
-				throw new ToolReadError(500);
+				throw new ToolReadError();
 			}
 		};
 		return {

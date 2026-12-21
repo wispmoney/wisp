@@ -99,3 +99,11 @@ export const tagUpdateRequestSchema = z
 	}) satisfies z.ZodType<TagUpdateRequest>;
 
 export const tagMergeRequestSchema = z.object({intoTagId: z.uuidv4()}) satisfies z.ZodType<TagMergeRequest>;
+
+/** Why a tag request was refused: the tag isn't the owner's (`tag_not_found`, 404), or another tag has the name (`tag_name_taken`, 409). */
+export type TagErrorCode = 'tag_not_found' | 'tag_name_taken';
+
+export const TAG_ERROR_MESSAGES: Record<TagErrorCode, string> = {
+	tag_not_found: "Wisp couldn't find this tag.",
+	tag_name_taken: 'You already have a tag with this name.',
+};

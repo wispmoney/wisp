@@ -743,3 +743,10 @@ export const periodSpendingQuerySchema = withCustomPeriodEnd(
 export const scopablePeriodSpendingQuerySchema = periodScopableReportQuery<PeriodSpendingQuery>(
 	reportPeriodQueryObject,
 ) satisfies z.ZodType<PeriodScopable<PeriodSpendingQuery, keyof ReportPeriodQuery>>;
+
+/** Why a report with a scope answered 400: the scope names a hidden account. An account that isn't the owner's is a 404 `bank_account_not_found`. */
+export type ReportErrorCode = 'hidden_account_in_report';
+
+export const REPORT_ERROR_MESSAGES: Record<ReportErrorCode, string> = {
+	hidden_account_in_report: "A hidden account can't be in a report. Turn off Hide from lists and totals first.",
+};

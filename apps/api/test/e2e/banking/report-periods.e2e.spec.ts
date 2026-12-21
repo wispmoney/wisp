@@ -21,6 +21,8 @@ import type {
 import {CUSTOM_PERIOD_RANGE, REPORT_CUSTOM_PERIOD_LENGTH} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
+import {PERIOD_SPENDING_FUTURE_PERIOD, rangeTooLong} from '@modules/banking/api/constants/banking-messages.constants';
+
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
@@ -719,19 +721,50 @@ describe('Report periods', () => {
 		});
 
 		it.each([
-			['a period without its kind', {interval: 'month', period: AS_OF, 'scope[period]': AS_OF}, undefined],
-			['a custom range without its last day', {'scope[interval]': 'custom', 'scope[period]': AS_OF}, undefined],
-			['a custom range too long', inScope('custom', '2016-10-01', AS_OF), REPORT_CUSTOM_PERIOD_LENGTH],
-		])('refuses a scope with %s', async (_case, query, message) => {
+			[
+				'a period without its kind',
+				{interval: 'month', period: AS_OF, 'scope[period]': AS_OF},
+				'scope.interval',
+				expect.any(String),
+			],
+			[
+				'a custom range without its last day',
+				{'scope[interval]': 'custom', 'scope[period]': AS_OF},
+				'scope.to',
+				CUSTOM_PERIOD_RANGE,
+			],
+			[
+				'a custom range too long',
+				inScope('custom', '2016-10-01', AS_OF),
+				'scope.to',
+				REPORT_CUSTOM_PERIOD_LENGTH,
+			],
+			[
+				'a period after the given day',
+				inScope('month', '2026-11-01'),
+				'scope.period',
+				PERIOD_SPENDING_FUTURE_PERIOD,
+			],
+		])('refuses a scope with %s', async (_case, query, field, rule) => {
 			const response = await agent
 				.get(`${LIST}/period-spending`)
 				.query({asOf: AS_OF, ...SCOPE, ...query})
 				.expect(400);
-			expect(response.body.code).toBe('invalid_request');
-			if (message)
-				expect(response.body.fields).toEqual([
-					expect.objectContaining({rule: expect.stringContaining(message)}),
-				]);
+			expect(response.body).toMatchObject({
+				code: 'invalid_request',
+				fields: expect.arrayContaining([{field, rule}]),
+			});
+		});
+
+		it('refuses a chart by an interval too short for the scope period', async () => {
+			const refused = await agent
+				.get(`${LIST}/balance-trend`)
+				.query({...inScope('custom', '2026-01-01', '2026-04-30'), interval: 'day'})
+				.expect(400);
+			expect(refused.body).toMatchObject({
+				code: 'invalid_request',
+				fields: [{field: 'interval', rule: rangeTooLong('day')}],
+			});
 		});
 	});
 

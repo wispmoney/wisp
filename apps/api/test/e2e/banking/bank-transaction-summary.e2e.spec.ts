@@ -7,9 +7,10 @@ import {DataSource, Repository} from 'typeorm';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 import {
-	BANKING_BALANCE_TREND_RANGE,
-	BANKING_TRANSACTION_CASH_FLOW_RANGE,
 	BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH,
+	RANGE_AFTER_AS_OF,
+	RANGE_BACKWARDS,
+	rangeTooLong,
 } from '@modules/banking/api/constants/banking-messages.constants';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {formatCents, parseCents} from '@modules/banking/summary/bank-transaction-summary';
@@ -565,7 +566,10 @@ describe('BankTransactionSummary', () => {
 
 	it('explains why a month after the given day is rejected', async () => {
 		const {body} = await ownerAgent.get(SUMMARY).query({month: '2026-11', asOf: '2026-10-31'}).expect(400);
-		expect(body.message).toBe(BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH);
+		expect(body).toMatchObject({
+			code: 'invalid_request',
+			fields: [{field: 'month', rule: BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH}],
+		});
 	});
 
 	it('counts uncategorized transactions across all months, each count opening a list of that many rows', async () => {
@@ -818,17 +822,39 @@ describe('BankTransactionSummary', () => {
 			[
 				'a range that runs backwards',
 				{interval: 'month', from: '2026-10-02', to: '2026-10-01', asOf: '2026-10-01'},
+				'to',
+				RANGE_BACKWARDS,
 			],
-			['more than 104 weeks', {interval: 'week', from: '2024-10-01', to: '2026-10-18', asOf: '2026-10-18'}],
-			['more than 240 months', {interval: 'month', from: '2006-10-01', to: '2026-10-18', asOf: '2026-10-18'}],
-			['more than 20 years', {interval: 'year', from: '2006-12-31', to: '2026-10-18', asOf: '2026-10-18'}],
+			[
+				'more than 104 weeks',
+				{interval: 'week', from: '2024-10-01', to: '2026-10-18', asOf: '2026-10-18'},
+				'from',
+				rangeTooLong('week'),
+			],
+			[
+				'more than 240 months',
+				{interval: 'month', from: '2006-10-01', to: '2026-10-18', asOf: '2026-10-18'},
+				'from',
+				rangeTooLong('month'),
+			],
+			[
+				'more than 20 years',
+				{interval: 'year', from: '2006-12-31', to: '2026-10-18', asOf: '2026-10-18'},
+				'from',
+				rangeTooLong('year'),
+			],
 			[
 				'an end after the given date',
 				{interval: 'month', from: '2026-10-01', to: '2026-10-19', asOf: '2026-10-18'},
+				'to',
+				RANGE_AFTER_AS_OF,
 			],
-		])('explains why it rejects %s', async (_case, query) => {
+		])('explains why it rejects %s', async (_case, query, field, rule) => {
 			const {body} = await ownerAgent.get(CASH_FLOW).query(query).expect(400);
-			expect(body.message).toBe(BANKING_TRANSACTION_CASH_FLOW_RANGE);
+			expect(body).toMatchObject({
+				code: 'invalid_request',
+				fields: [{field, rule}],
+			});
 		});
 
 		it.each([
@@ -1092,16 +1118,36 @@ describe('BankTransactionSummary', () => {
 		});
 
 		it.each([
-			['a backwards range', {interval: 'month', from: '2019-03-01', to: '2019-01-31', asOf: '2026-10-18'}],
+			[
+				'a backwards range',
+				{interval: 'month', from: '2019-03-01', to: '2019-01-31', asOf: '2026-10-18'},
+				'to',
+				RANGE_BACKWARDS,
+			],
 			[
 				'a range past the given day',
 				{interval: 'month', from: '2019-01-01', to: '2019-03-31', asOf: '2019-03-30'},
+				'to',
+				RANGE_AFTER_AS_OF,
 			],
-			['more than 20 years', {interval: 'year', from: '1999-01-01', to: '2019-12-31', asOf: '2026-10-18'}],
-			['more than 92 days', {interval: 'day', from: '2019-01-01', to: '2019-04-03', asOf: '2026-10-18'}],
-		])('rejects %s', async (_, query) => {
+			[
+				'more than 20 years',
+				{interval: 'year', from: '1999-01-01', to: '2019-12-31', asOf: '2026-10-18'},
+				'from',
+				rangeTooLong('year'),
+			],
+			[
+				'more than 92 days',
+				{interval: 'day', from: '2019-01-01', to: '2019-04-03', asOf: '2026-10-18'},
+				'from',
+				rangeTooLong('day'),
+			],
+		])('rejects %s', async (_, query, field, rule) => {
 			const response = await ownerAgent.get(TREND).query(query).expect(400);
-			expect(response.body.message).toBe(BANKING_BALANCE_TREND_RANGE);
+			expect(response.body).toMatchObject({
+				code: 'invalid_request',
+				fields: [{field, rule}],
+			});
 		});
 	});
 });

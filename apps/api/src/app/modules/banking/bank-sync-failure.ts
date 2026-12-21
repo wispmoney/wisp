@@ -1,3 +1,5 @@
+import {WispError} from '@core/errors/wisp-error';
+
 import {safeErrorName} from './banking.utils';
 import {EnableBankingClientError} from './services/enable-banking.client';
 
@@ -75,7 +77,13 @@ export function toBankSyncFailure(
 			retryAfter: error.retryAfterPresent,
 		};
 	}
-	return {kind, bankAccountId, code: safeErrorName(error), httpStatus: null, retryAfter: false};
+	return {
+		kind,
+		bankAccountId,
+		code: error instanceof WispError ? error.code : safeErrorName(error),
+		httpStatus: null,
+		retryAfter: false,
+	};
 }
 
 export function describeBankSyncFailures(failures: readonly BankSyncFailure[]): string {

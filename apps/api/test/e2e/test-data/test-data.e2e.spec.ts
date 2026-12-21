@@ -10,6 +10,7 @@ import type {
 	TestBankDataRequest,
 	TestBankDataResponse,
 } from '@wisp/contracts';
+import {INVALID_REQUEST_CODE} from '@wisp/contracts';
 import sharp from 'sharp';
 
 import type {EnableBankingTransaction} from '@modules/banking/enable-banking.types';
@@ -614,8 +615,23 @@ describe('Test-mode bank data', () => {
 		);
 	});
 
-	it.each<[string, TestBankDataRequest]>([
-		['sync coverage with one end', {accounts: [{syncCoveredFrom: '2026-01-01'}]}],
+	it.each<[string, TestBankDataRequest, string]>([
+		['sync coverage with one end', {accounts: [{syncCoveredFrom: '2026-01-01'}]}, 'accounts.0.syncCoveredThrough'],
+		[
+			'sync coverage with only its last day',
+			{accounts: [{syncCoveredThrough: '2026-01-31'}]},
+			'accounts.0.syncCoveredFrom',
+		],
+		[
+			"an owner's category choice without the category",
+			{
+				accounts: [
+					{},
+					{transactions: [{amount: '-1.00', bookingDate: '2026-11-01', categorySource: 'MANUAL'}]},
+				],
+			},
+			'accounts.1.transactions.0.category',
+		],
 		[
 			'sync coverage ending before the last fetched day',
 			{
@@ -627,6 +643,7 @@ describe('Test-mode bank data', () => {
 					},
 				],
 			},
+			'accounts.0.transactionsFetchedThrough',
 		],
 		[
 			'a pending row in a statement file',
@@ -634,6 +651,7 @@ describe('Test-mode bank data', () => {
 				statementFiles: true,
 				accounts: [{transactions: [{amount: '-1.00', bookingDate: '2026-11-01', pending: true}]}],
 			},
+			'accounts.0.transactions.0.pending',
 		],
 		[
 			"a statement row after the statement's last day",
@@ -642,16 +660,26 @@ describe('Test-mode bank data', () => {
 				accounts: [
 					{
 						transactionsFetchedThrough: '2026-10-31',
-						transactions: [{amount: '-1.00', bookingDate: '2026-11-01'}],
+						transactions: [
+							{amount: '-1.00', bookingDate: '2026-10-31'},
+							{amount: '-1.00', bookingDate: '2026-11-01'},
+						],
 					},
 				],
 			},
+			'accounts.0.transactions.1.bookingDate',
 		],
-		['an import on a bank connection', {accounts: [{importedAt: '2026-11-01T00:00:00.000Z'}]}],
-	])('refuses %s, which no bank fetch or import produces, and stores nothing', async (_, body) => {
+		[
+			'an import on a bank connection',
+			{accounts: [{importedAt: '2026-11-01T00:00:00.000Z'}]},
+			'accounts.0.importedAt',
+		],
+	])('refuses %s, which no bank fetch or import produces, and stores nothing', async (_, body, field) => {
 		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 
-		await caller.agent.post('/test-data/bank-connections').send(body).expect(400);
+		const refused = await caller.agent.post('/test-data/bank-connections').send(body).expect(400);
+
+		expect(refused.body).toMatchObject({code: INVALID_REQUEST_CODE, fields: [{field, rule: expect.any(String)}]});
 
 		expect((await caller.agent.get('/bank-connections').expect(200)).body).toEqual([]);
 	});

@@ -1,4 +1,5 @@
 import {classifyProviderFailure, toBankSyncFailure} from './bank-sync-failure';
+import {wispBusy} from './errors/banking-errors';
 import {EnableBankingClientError} from './services/enable-banking.client';
 
 describe('classifyProviderFailure', () => {
@@ -56,11 +57,14 @@ describe('toBankSyncFailure', () => {
 		});
 	});
 
-	it('stores an exception that is not a provider error by its name', () => {
-		expect(toBankSyncFailure(new TypeError('Example Shop'), 'internal')).toEqual({
+	it.each([
+		['an exception that is not a provider error by its name', new TypeError('Example Shop'), 'TypeError'],
+		['a Wisp error by its code', wispBusy(), 'wisp_busy'],
+	])('stores %s', (_, error, code) => {
+		expect(toBankSyncFailure(error, 'internal')).toEqual({
 			kind: 'internal',
 			bankAccountId: null,
-			code: 'TypeError',
+			code,
 			httpStatus: null,
 			retryAfter: false,
 		});

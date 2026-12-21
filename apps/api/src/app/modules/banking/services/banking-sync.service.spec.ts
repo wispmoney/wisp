@@ -1,7 +1,6 @@
 import Redis from 'ioredis';
 import {DataSource} from 'typeorm';
 
-import {BANKING_INTEGRATION_OFF, BANKING_SERVICE_UNAVAILABLE} from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {BankSyncRun} from '../bank-sync-run.entity';
@@ -98,7 +97,7 @@ describe('BankingSyncService disabled integration', () => {
 				{ipAddress: '192.0.2.42'},
 				new AbortController().signal,
 			),
-		).rejects.toMatchObject({status: 503, message: BANKING_INTEGRATION_OFF});
+		).rejects.toMatchObject({status: 503, code: 'bank_sync_unavailable'});
 		expect(bankConnectionRepository.findOne).not.toHaveBeenCalled();
 	});
 });
@@ -536,13 +535,16 @@ describe('BankingSyncService synchronization lock', () => {
 			configurationService,
 		});
 
-		await expect(service.synchronizeAutomatically('connection-id')).rejects.toThrow(BANKING_SERVICE_UNAVAILABLE);
+		await expect(service.synchronizeAutomatically('connection-id')).rejects.toMatchObject({
+			status: 503,
+			code: 'wisp_busy',
+		});
 		expect(committed).toBe(false);
 	});
 
 	it('cancels the synchronization when renewal loses lock ownership', async () => {
 		const firstSync = service.synchronizeAutomatically('connection-id');
-		const firstSyncResult = expect(firstSync).rejects.toThrow(BANKING_SERVICE_UNAVAILABLE);
+		const firstSyncResult = expect(firstSync).rejects.toMatchObject({status: 503, code: 'wisp_busy'});
 		await jest.advanceTimersByTimeAsync(0);
 
 		const requestSignal = enableBankingClient.getAccountTransactions.mock.calls[0][2] as AbortSignal;

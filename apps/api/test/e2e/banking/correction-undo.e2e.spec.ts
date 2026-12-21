@@ -31,6 +31,7 @@ import {BankingConnectionLockService} from '@modules/banking/services/banking-co
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {enableAiCategorizationE2e, getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {refusal} from '../../utils/refusal';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 enableAiCategorizationE2e();
@@ -768,7 +769,7 @@ describe('Undo a correction', () => {
 				if (!fault) await fixtures.transactions.update(ids.corrected, {bankAccountId: otherAccount.id});
 				await corrections.commitTransaction();
 
-				expect((await undo).status).toBe(409);
+				expect((await undo).body).toEqual(refusal(409, 'sync_running'));
 				expect(await read('corrected')).toMatchObject({category: 'TRAVEL', categorySource: 'MANUAL'});
 				if (fault) expect(await readFollower()).toMatchObject({category: 'TRAVEL', categorySource: 'HISTORY'});
 			} finally {
@@ -978,7 +979,7 @@ describe('Undo a correction', () => {
 			await agent.post(undoPath(late)).expect(410);
 			now.mockReturnValue(minutesLater(26 * 60));
 			await app.get(CorrectionUndoService).deleteOld();
-			await agent.post(undoPath(late)).expect(404);
+			await agent.post(undoPath(late)).expect(404, refusal(404, 'change_not_found'));
 		} finally {
 			now.mockRestore();
 		}
@@ -1049,12 +1050,15 @@ describe('Undo a correction', () => {
 			await agent
 				.patch('/bank-transactions/bulk-left-out-of-totals')
 				.send({transactionIds: foreign, leftOutOfTotals: true})
-				.expect(404);
-			await agent.patch('/bank-transactions/bulk-tag').send({transactionIds: foreign, tagId: tag.id}).expect(404);
+				.expect(404, refusal(404, 'transaction_not_found'));
+			await agent
+				.patch('/bank-transactions/bulk-tag')
+				.send({transactionIds: foreign, tagId: tag.id})
+				.expect(404, refusal(404, 'transaction_not_found'));
 			await agent
 				.patch('/bank-transactions/bulk-tag')
 				.send({transactionIds: [ids.shop], tagId: otherTag.id})
-				.expect(404);
+				.expect(404, refusal(404, 'tag_not_found'));
 		} finally {
 			await change.commitTransaction();
 			await change.release();

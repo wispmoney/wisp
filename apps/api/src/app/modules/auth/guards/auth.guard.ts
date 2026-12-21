@@ -79,17 +79,15 @@ export class AuthGuard implements CanActivate {
 		if (!isMcpOriginAllowed(request, new URL(this.config.get('WEB_BASE_URL')).origin)) {
 			throw new ForbiddenException();
 		}
-		try {
-			return await this.tokens.authenticate(request.headers.authorization ?? '');
-		} catch (error) {
-			if (!(error instanceof UnauthorizedException)) throw error;
-			context.switchToHttp().getResponse<Response>().setHeader('WWW-Authenticate', 'Bearer');
-			throw new UnauthorizedException();
-		}
+		const token = await this.tokens.authenticate(request.headers.authorization ?? '');
+		if (token) return token;
+		context.switchToHttp().getResponse<Response>().setHeader('WWW-Authenticate', 'Bearer');
+		throw new UnauthorizedException();
 	}
 
 	private async authenticateReader(context: ExecutionContext, request: Request) {
 		const token = await this.tokens.authenticate(request.headers.authorization ?? '');
+		if (!token) throw new UnauthorizedException();
 		const readable = this.flag(context, TOKEN_READABLE_KEY);
 		if (request.method !== 'GET' || !readable) throw new ForbiddenException();
 		return token;

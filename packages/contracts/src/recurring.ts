@@ -318,3 +318,11 @@ export const recurringSeriesHiddenUpdateSchema = z.object({
 export const recurringContinuationUpdateSchema = z.object({
 	linked: z.boolean(),
 }) satisfies z.ZodType<RecurringContinuationUpdate>;
+
+/** Why a recurring payment request was refused: it isn't the owner's (`recurring_not_found`, 404), or its continuation changed since it was read (`recurring_changed`, 409). */
+export type RecurringErrorCode = 'recurring_not_found' | 'recurring_changed';
+
+export const RECURRING_ERROR_MESSAGES: Record<RecurringErrorCode, string> = {
+	recurring_not_found: "Wisp couldn't find this recurring payment.",
+	recurring_changed: 'This recurring payment changed. Try again.',
+};

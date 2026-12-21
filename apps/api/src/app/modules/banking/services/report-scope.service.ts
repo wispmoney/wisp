@@ -1,17 +1,20 @@
-import {BadRequestException, Injectable, NotFoundException} from '@nestjs/common';
-import type {DateRange, ReportPeriodQuery, ReportScopeQuery} from '@wisp/contracts';
+import {Injectable} from '@nestjs/common';
+import type {BalanceTrendInterval, DateRange, ReportPeriodQuery, ReportScopeQuery} from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
+import {invalidRequest} from '@core/errors/wisp-error';
 import type {Account} from '@modules/account/account.entity';
 
 import {
-	BANKING_ACCOUNT_NOT_FOUND,
 	PERIOD_SPENDING_FUTURE_PERIOD,
-	REPORT_HIDDEN_ACCOUNT,
+	RANGE_AFTER_AS_OF,
+	RANGE_BACKWARDS,
+	rangeTooLong,
 } from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {sqlHiddenAccount} from '../bank-transaction-row-rules';
+import {bankAccountNotFound, reportError} from '../errors/banking-errors';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {
 	CALENDAR_MONTHS,
@@ -43,6 +46,19 @@ export function scopePeriod(scope: ReportScopeQuery | undefined): ReportPeriodQu
 	return {interval: scope.interval, period: scope.period, to: scope.to};
 }
 
+export function futurePeriodRefusal(scope: ReportScopeQuery | undefined, rule: string) {
+	return invalidRequest([{field: scopePeriod(scope) ? 'scope.period' : 'period', rule}]);
+}
+
+export function rangeRefusal(
+	scope: ReportScopeQuery | undefined,
+	{interval, from, to, asOf}: {interval: BalanceTrendInterval; from: string; to: string; asOf: string},
+) {
+	if (from > to) return invalidRequest([{field: 'to', rule: RANGE_BACKWARDS}]);
+	if (to > asOf) return invalidRequest([{field: 'to', rule: RANGE_AFTER_AS_OF}]);
+	return invalidRequest([{field: scopePeriod(scope) ? 'interval' : 'from', rule: rangeTooLong(interval)}]);
+}
+
 export type PeriodKeys = keyof ReportPeriodQuery;
 
 export function askedPeriod<Query extends Partial<ReportPeriodQuery>>(
@@ -62,7 +78,7 @@ export function reportPeriod(
 	const asked = scopePeriod(scope);
 	const grid = asked ? periodGrid(asked, calendar) : calendarGrid('month', calendar);
 	const start = grid.startOf(asked?.period ?? day);
-	if (asked && start > asOf) throw new BadRequestException(PERIOD_SPENDING_FUTURE_PERIOD);
+	if (asked && start > asOf) throw invalidRequest([{field: 'scope.period', rule: PERIOD_SPENDING_FUTURE_PERIOD}]);
 	return {grid, start, end: periodEndIn(grid, start)};
 }
 
@@ -107,8 +123,8 @@ export class ReportScopeService {
 		const unknown = [...chosen].filter((id) => !shown.some(({bankAccountId}) => bankAccountId === id));
 		if (unknown.length > 0) {
 			const hidden = await this.countHidden(owner, unknown, manager);
-			if (hidden < unknown.length) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
-			throw new BadRequestException(REPORT_HIDDEN_ACCOUNT);
+			if (hidden < unknown.length) throw bankAccountNotFound();
+			throw reportError(400, 'hidden_account_in_report');
 		}
 		return commonDayReport(
 			shown.filter(({bankAccountId}) => chosen.has(bankAccountId)),

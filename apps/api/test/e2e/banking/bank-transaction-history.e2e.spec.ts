@@ -7,7 +7,11 @@ import TestAgent from 'supertest/lib/agent';
 import type {DeepPartial} from 'typeorm';
 import {Repository} from 'typeorm';
 
-import {BANKING_TRANSACTION_BREAKDOWN_RANGE} from '@modules/banking/api/constants/banking-messages.constants';
+import {
+	RANGE_AFTER_AS_OF,
+	RANGE_BACKWARDS,
+	rangeTooLong,
+} from '@modules/banking/api/constants/banking-messages.constants';
 import type {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
@@ -368,16 +372,39 @@ describe('Bank transaction history', () => {
 		});
 
 		it.each([
-			['a range that runs backwards', {interval: 'month', from: '2026-03-02', to: '2026-03-01', asOf: ASOF}],
-			['more than 240 months', {interval: 'month', from: '2006-03-31', to: ASOF, asOf: ASOF}],
-			['more than 20 years', {interval: 'year', from: '2006-12-31', to: ASOF, asOf: ASOF}],
-			['an end after the given date', {interval: 'month', from: '2026-01-01', to: '2026-03-11', asOf: ASOF}],
-		])('explains why it rejects %s', async (_case, query) => {
+			[
+				'a range that runs backwards',
+				{interval: 'month', from: '2026-03-02', to: '2026-03-01', asOf: ASOF},
+				'to',
+				RANGE_BACKWARDS,
+			],
+			[
+				'more than 240 months',
+				{interval: 'month', from: '2006-03-31', to: ASOF, asOf: ASOF},
+				'from',
+				rangeTooLong('month'),
+			],
+			[
+				'more than 20 years',
+				{interval: 'year', from: '2006-12-31', to: ASOF, asOf: ASOF},
+				'from',
+				rangeTooLong('year'),
+			],
+			[
+				'an end after the given date',
+				{interval: 'month', from: '2026-01-01', to: '2026-03-11', asOf: ASOF},
+				'to',
+				RANGE_AFTER_AS_OF,
+			],
+		])('explains why it rejects %s', async (_case, query, field, rule) => {
 			const {body} = await agent
 				.get(BREAKDOWN)
 				.query({...query, by: 'category'})
 				.expect(400);
-			expect(body.message).toBe(BANKING_TRANSACTION_BREAKDOWN_RANGE);
+			expect(body).toMatchObject({
+				code: 'invalid_request',
+				fields: [{field, rule}],
+			});
 		});
 
 		it.each([

@@ -4,7 +4,6 @@ import {
 	Delete,
 	Get,
 	HttpCode,
-	NotFoundException,
 	Param,
 	Patch,
 	Post,
@@ -54,6 +53,7 @@ import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {Public} from '@modules/auth/decorators/public.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
+import {bankAccountNotFound} from '../errors/banking-errors';
 import {BankAccountJoinUndoService} from '../join-undo/bank-account-join-undo.service';
 import {AspspCatalogService} from '../services/aspsp-catalog.service';
 import {BankAccountJoinService} from '../services/bank-account-join.service';
@@ -66,7 +66,6 @@ import {BankingSyncService} from '../services/banking-sync.service';
 import {DataCoverageService} from '../services/data-coverage.service';
 import {FileAccountBalanceService} from '../services/file-account-balance.service';
 import {BankSyncGuard} from './bank-sync.guard';
-import {BANKING_ACCOUNT_NOT_FOUND} from './constants/banking-messages.constants';
 import {BROWSING_THROTTLE} from './constants/throttle.constants';
 import {UUID_PIPE} from './pipes/uuid.pipe';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
@@ -247,7 +246,7 @@ export class BankConnectionController {
 
 	private async findAccount(account: Account, connectionId: string, accountId: string): Promise<BankAccount> {
 		const found = await this.bankConnectionQueryService.findAccount(account, connectionId, accountId);
-		if (!found) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+		if (!found) throw bankAccountNotFound();
 		return found;
 	}
 }

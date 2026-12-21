@@ -1,4 +1,4 @@
-import {Injectable, NotFoundException, UnauthorizedException} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import type {
 	CreatedPersonalAccessToken,
@@ -8,6 +8,7 @@ import type {
 import {createHash, randomBytes} from 'node:crypto';
 import {IsNull, Repository} from 'typeorm';
 
+import {accessTokenError} from './access-token-error';
 import {PersonalAccessToken} from './personal-access-token.entity';
 
 function hashToken(token: string) {
@@ -43,16 +44,16 @@ export class PersonalAccessTokenService {
 
 	async revoke(accountId: string, id: string) {
 		const result = await this.tokens.update({id, accountId, revokedAt: IsNull()}, {revokedAt: new Date()});
-		if (!result.affected) throw new NotFoundException();
+		if (!result.affected) throw accessTokenError(404, 'access_token_not_found');
 	}
 
 	async revokeAll(accountId: string) {
 		await this.tokens.update({accountId, revokedAt: IsNull()}, {revokedAt: new Date()});
 	}
 
-	async authenticate(authorization: string) {
+	async authenticate(authorization: string): Promise<PersonalAccessToken | null> {
 		const token = /^Bearer (wisp_pat_[A-Za-z0-9_-]{43})$/i.exec(authorization)?.[1];
-		if (!token) throw new UnauthorizedException();
+		if (!token) return null;
 		const saved = await this.tokens
 			.createQueryBuilder('token')
 			.innerJoinAndSelect('token.account', 'account')
@@ -60,8 +61,7 @@ export class PersonalAccessTokenService {
 			.andWhere('token.revokedAt IS NULL')
 			.andWhere('(token.expiresAt IS NULL OR token.expiresAt > CURRENT_TIMESTAMP)')
 			.getOne();
-		if (!saved || !saved.scopes.includes('read')) throw new UnauthorizedException();
-		return saved;
+		return saved?.scopes.includes('read') ? saved : null;
 	}
 
 	async recordUse(id: string) {

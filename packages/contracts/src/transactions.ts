@@ -561,3 +561,11 @@ export const bankTransactionTagsUpdateSchema = z.object({
 export const bankTransactionBulkTagUpdateSchema = withOneSelection(
 	bulkSelectionFields.extend({tagId: z.uuidv4()}),
 ) satisfies z.ZodType<BankTransactionBulkTagUpdate>;
+
+/** Why a transaction request answered 404: a transaction, or the change to undo, isn't the owner's. */
+export type BankTransactionErrorCode = 'transaction_not_found' | 'change_not_found';
+
+export const BANK_TRANSACTION_ERROR_MESSAGES: Record<BankTransactionErrorCode, string> = {
+	transaction_not_found: "Wisp couldn't find this transaction.",
+	change_not_found: "Wisp couldn't find this change.",
+};

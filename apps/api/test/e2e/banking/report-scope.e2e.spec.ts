@@ -1,5 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
+import {BANK_CONNECTION_ERROR_MESSAGES, REPORT_ERROR_MESSAGES} from '@wisp/contracts';
 import type {
 	BankTransaction,
 	BankTransactionTotals,
@@ -24,10 +25,6 @@ import {createHash} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource, Repository} from 'typeorm';
 
-import {
-	BANKING_ACCOUNT_NOT_FOUND,
-	REPORT_HIDDEN_ACCOUNT,
-} from '@modules/banking/api/constants/banking-messages.constants';
 import {DataCoverageService} from '@modules/banking/services/data-coverage.service';
 import {MerchantSpendingService} from '@modules/banking/services/merchant-spending.service';
 import {ReportScopeService} from '@modules/banking/services/report-scope.service';
@@ -1178,7 +1175,7 @@ describe('Report scope', () => {
 	});
 
 	const RULE = 'scope[countThrough]=commonCoveredDay';
-	const refused: Array<[input: string, query: () => string, status: number, message?: string]> = [
+	const refused: Array<[input: string, query: () => string, status: number, refusal?: object]> = [
 		['an empty selection', () => `${RULE}&scope[bankAccountIds]=`, 400],
 		['a selection of one empty id', () => `${RULE}&scope[bankAccountIds][]=`, 400],
 		['accounts without a counting rule', () => `scope[bankAccountIds][]=${ids.current}`, 400],
@@ -1188,13 +1185,21 @@ describe('Report scope', () => {
 			'another owner’s account',
 			() => `${RULE}&scope[bankAccountIds][]=${ids.current}&scope[bankAccountIds][]=${strangerAccountId}`,
 			404,
-			BANKING_ACCOUNT_NOT_FOUND,
+			{
+				statusCode: 404,
+				code: 'bank_account_not_found',
+				message: BANK_CONNECTION_ERROR_MESSAGES.bank_account_not_found,
+			},
 		],
 		[
 			'a hidden account',
 			() => `${RULE}&scope[bankAccountIds][]=${ids.current}&scope[bankAccountIds][]=${ids.hidden}`,
 			400,
-			REPORT_HIDDEN_ACCOUNT,
+			{
+				statusCode: 400,
+				code: 'hidden_account_in_report',
+				message: REPORT_ERROR_MESSAGES.hidden_account_in_report,
+			},
 		],
 	];
 	it.each(
@@ -1218,12 +1223,12 @@ describe('Report scope', () => {
 			['recurring summary', `${RECURRING}/summary?asOf=${AS_OF}`],
 			['expected recurring payments', `${RECURRING}/expected?asOf=${AS_OF}&from=${AS_OF}&to=2026-11-30`],
 		].flatMap(([read, url]) =>
-			refused.map(([input, query, status, message]) => ({read, input, url, query, status, message})),
+			refused.map(([input, query, status, refusal]) => ({read, input, url, query, status, refusal})),
 		),
-	)('refuses $input for the $read', async ({url, query, status, message}) => {
+	)('refuses $input for the $read', async ({url, query, status, refusal}) => {
 		const {body} = await agent.get(`${url}&${query()}`).expect(status);
 
-		if (message) expect(body.message).toBe(message);
+		if (refusal) expect(body).toEqual(refusal);
 	});
 
 	it('needs the date with a scoped list', async () => {

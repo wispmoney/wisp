@@ -44,12 +44,11 @@ import {BankImportLayoutService} from '../bank-import-layout.service';
 import {BankImportRefusalException} from '../bank-import-refusal.exception';
 import {ACCOUNT_CHOICE_NEW, AccountChoices, BankImportRequest, BankImportService} from '../bank-import.service';
 import {BankRequestService} from '../bank-request.service';
-import {parseLayoutCorrection} from '../layout-correction';
+import {BANK_IMPORT_MAPPING_FIELD, parseLayoutCorrection} from '../layout-correction';
 import {
 	BANK_IMPORT_ACCOUNT_CHOICES_FIELD,
 	BANK_IMPORT_ACCOUNT_FIELD,
 	BANK_IMPORT_BANK_FIELD,
-	BANK_IMPORT_MAPPING_FIELD,
 	BankImportUploadInterceptor,
 	LayoutCorrectionUploadInterceptor,
 } from './bank-import-upload.interceptor';

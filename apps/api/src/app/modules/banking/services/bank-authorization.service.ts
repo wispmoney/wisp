@@ -1,12 +1,4 @@
-import {
-	BadGatewayException,
-	BadRequestException,
-	HttpException,
-	Injectable,
-	InternalServerErrorException,
-	Logger,
-	ServiceUnavailableException,
-} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import type {
 	BankConnectionAuthorizationRequest,
@@ -19,14 +11,10 @@ import {DataSource, EntityManager, In, Like, Not, Repository} from 'typeorm';
 import {ConfigurationService} from '@core/config/config.service';
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {rawQuery} from '@core/database/raw-query';
+import {WispError} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 
-import {
-	BANKING_AUTHORIZATION_START_FAILED,
-	BANKING_SELECTED_BANK_UNAVAILABLE,
-	BANKING_SERVICE_UNAVAILABLE,
-} from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnectionCallbackResult} from '../bank-connection-callback-result';
 import {BankConnection} from '../bank-connection.entity';
@@ -35,6 +23,7 @@ import {normalizeBankCode, truncate} from '../banking.utils';
 import {EnableBankingAccount, EnableBankingSession} from '../enable-banking.types';
 import {BankSyncNotEnabledException} from '../errors/bank-sync-not-enabled.exception';
 import {BankingAuthorizationStateError} from '../errors/banking-authorization-state.error';
+import {bankUnavailable, connectionError, wispBusy} from '../errors/banking-errors';
 import {FileConnectionNotSyncableException} from '../errors/file-connection-not-syncable.exception';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {AspspCatalogService} from './aspsp-catalog.service';
@@ -104,7 +93,7 @@ export class BankAuthorizationService {
 		const aspsp = aspsps.find((candidate) => candidate.name === aspspName && candidate.country === aspspCountry);
 
 		if (!aspsp) {
-			throw new BadRequestException(BANKING_SELECTED_BANK_UNAVAILABLE);
+			throw bankUnavailable();
 		}
 
 		const account = await this.accountService.findById(accountId);
@@ -171,7 +160,7 @@ export class BankAuthorizationService {
 				);
 			}
 
-			throw this.toAuthorizationStartException(error);
+			throw this.toAuthorizationStartError(error);
 		}
 	}
 
@@ -540,22 +529,20 @@ export class BankAuthorizationService {
 		return ['access_denied', 'cancelled', 'user_cancelled', 'user_canceled'].includes(error.toLowerCase());
 	}
 
-	private toAuthorizationStartException(error: unknown): HttpException {
-		if (error instanceof BadRequestException) return error;
-
+	private toAuthorizationStartError(error: unknown): WispError {
 		if (error instanceof BankingAuthorizationStateError) {
 			if (error.code === 'storage_unavailable' || error.code === 'write_failed') {
-				return new ServiceUnavailableException(BANKING_SERVICE_UNAVAILABLE);
+				return wispBusy();
 			}
 
-			return new InternalServerErrorException(BANKING_AUTHORIZATION_START_FAILED);
+			return connectionError(500, 'connect_failed');
 		}
 
 		if (error instanceof EnableBankingClientError) {
-			return new BadGatewayException(BANKING_AUTHORIZATION_START_FAILED);
+			return connectionError(502, 'connect_failed');
 		}
 
-		return new InternalServerErrorException(BANKING_AUTHORIZATION_START_FAILED);
+		return connectionError(500, 'connect_failed');
 	}
 }
 

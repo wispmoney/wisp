@@ -2,6 +2,7 @@ import {INestApplication} from '@nestjs/common';
 import type {ScopedOneOffPurchases} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
+import {ONE_OFF_PURCHASES_FUTURE_PERIOD} from '@modules/banking/api/constants/banking-messages.constants';
 import type {BankTransaction} from '@modules/banking/bank-transaction.entity';
 
 import {BankingFixtures, CURRENCY_EXCHANGE_EVENT, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
@@ -192,15 +193,19 @@ describe('One-off purchases', () => {
 	});
 
 	it.each([
-		['a period after the date', {period: '2026-11-01'}],
-		['an unknown interval', {interval: 'fortnight'}],
-		['too many rows', {limit: 51}],
-	])('refuses %s', async (_, query) => {
+		['a period after the date', {period: '2026-11-01'}, 'period', ONE_OFF_PURCHASES_FUTURE_PERIOD],
+		['an unknown interval', {interval: 'fortnight'}, 'interval', expect.any(String)],
+		['too many rows', {limit: 51}, 'limit', expect.any(String)],
+	])('refuses %s', async (_, query, field, rule) => {
 		const {agent} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 
-		await agent
+		const refused = await agent
 			.get(ONE_OFFS)
 			.query({interval: 'month', period: '2026-10-01', asOf: AS_OF, ...query})
 			.expect(400);
+		expect(refused.body).toMatchObject({
+			code: 'invalid_request',
+			fields: [{field, rule}],
+		});
 	});
 });

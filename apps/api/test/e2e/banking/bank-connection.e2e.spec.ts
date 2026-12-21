@@ -1,7 +1,12 @@
 import {jest} from '@jest/globals';
 import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication, Logger} from '@nestjs/common';
-import {type BankConnectionStatus, TOO_MANY_REQUESTS_CODE, type TooManyRequestsError} from '@wisp/contracts';
+import {
+	BANK_CONNECTION_ERROR_MESSAGES,
+	type BankConnectionStatus,
+	TOO_MANY_REQUESTS_CODE,
+	type TooManyRequestsError,
+} from '@wisp/contracts';
 import {Job, Queue} from 'bullmq';
 import Redis from 'ioredis';
 import {generateKeyPairSync, randomUUID} from 'node:crypto';
@@ -75,6 +80,7 @@ import {
 	sweepPendingProviderDeletes,
 } from '../../utils/banking-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {refusal} from '../../utils/refusal';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 enableFileImportE2e();
@@ -367,7 +373,11 @@ describe('BankConnectionController', () => {
 				.post(`/bank-connections/${connection.id}/refresh`)
 				.set('Origin', 'http://localhost:5173')
 				.expect(404);
-			expect(response.body.message).toBe('Bank connection not found.');
+			expect(response.body).toEqual({
+				statusCode: 404,
+				code: 'connection_not_found',
+				message: BANK_CONNECTION_ERROR_MESSAGES.connection_not_found,
+			});
 			expect(getSessionAccounts).not.toHaveBeenCalled();
 			expect(await bankSyncRunRepository.countBy({bankConnection: {id: connection.id}})).toBe(0);
 			await verifiedAgent
@@ -403,7 +413,7 @@ describe('BankConnectionController', () => {
 				.set('Psu-User-Agent', 'ForgedBrowser/1.0')
 				.set('Psu-Accept', 'application/json')
 				.send({userAgent: 'ForgedBrowser/1.0'})
-				.expect(400);
+				.expect(400, refusal(400, 'browser_details_needed'));
 			expect(response.body.message).toBe(
 				'This bank needs details from your browser to sync. Start the sync from Wisp in your browser.',
 			);
@@ -576,7 +586,7 @@ describe('BankConnectionController', () => {
 				const conflict = await verifiedAgent
 					.post(`/bank-connections/${connection.id}/refresh`)
 					.set('Origin', 'http://localhost:5173')
-					.expect(409);
+					.expect(409, refusal(409, 'sync_running'));
 				expect(conflict.body.message).toBe('A bank sync is already running.');
 				await expect(app.get(BankingSyncService).synchronizeAutomatically(connection.id)).rejects.toMatchObject(
 					{status: 409, message: 'A bank sync is already running.'},
@@ -688,7 +698,7 @@ describe('BankConnectionController', () => {
 			const response = await verifiedAgent
 				.post(`/bank-connections/${connection.id}/refresh`)
 				.set('Origin', 'http://localhost:5173')
-				.expect(409);
+				.expect(409, refusal(409, 'bank_access_ended'));
 			expect(response.body.message).toBe("Wisp's access to this bank has ended. Reconnect the bank.");
 			expect(await bankConnectionRepository.findOneByOrFail({id: connection.id})).toMatchObject({
 				status: 'EXPIRED',
@@ -754,7 +764,10 @@ describe('BankConnectionController', () => {
 		try {
 			deleteSession.mockClear();
 			await redis.set(lockKey, 'active-sync', 'EX', 60);
-			await verifiedAgent.delete(`/bank-connections/${connection.id}`).send({confirmation: 'DELETE'}).expect(409);
+			await verifiedAgent
+				.delete(`/bank-connections/${connection.id}`)
+				.send({confirmation: 'DELETE'})
+				.expect(409, refusal(409, 'sync_running'));
 			expect(await bankConnectionRepository.findOneBy({id: connection.id})).not.toBeNull();
 			expect(deleteSession).not.toHaveBeenCalled();
 		} finally {
@@ -888,7 +901,9 @@ describe('BankConnectionController', () => {
 
 			pendingWithAccount = await createIncompleteConnection('PENDING_AUTHORIZATION');
 			await fixtures.createBankAccount(pendingWithAccount, {name: 'Pending child account'});
-			await verifiedAgent.delete(`/bank-connections/${pendingWithAccount.id}`).expect(409);
+			await verifiedAgent
+				.delete(`/bank-connections/${pendingWithAccount.id}`)
+				.expect(409, refusal(409, 'connection_not_removable'));
 			expect(await bankConnectionRepository.findOneBy({id: pendingWithAccount.id})).not.toBeNull();
 		} finally {
 			for (const connection of incompleteConnections) await bankConnectionRepository.delete(connection.id);
@@ -908,9 +923,19 @@ describe('BankConnectionController', () => {
 			deleteSession.mockClear();
 
 			await otherVerifiedAgent.delete(`/bank-connections/${connection.id}`).expect(404);
-			await verifiedAgent.delete(`/bank-connections/${connection.id}`).expect(400);
+			const unconfirmed = {
+				statusCode: 400,
+				code: 'removal_unconfirmed',
+				message: BANK_CONNECTION_ERROR_MESSAGES.removal_unconfirmed,
+			};
+			expect((await verifiedAgent.delete(`/bank-connections/${connection.id}`).expect(400)).body).toEqual(
+				unconfirmed,
+			);
 			for (const confirmation of ['DELETE ME', 'delete', ' DELETE', 'DELETE '])
-				await verifiedAgent.delete(`/bank-connections/${connection.id}`).send({confirmation}).expect(400);
+				expect(
+					(await verifiedAgent.delete(`/bank-connections/${connection.id}`).send({confirmation}).expect(400))
+						.body,
+				).toEqual(unconfirmed);
 			expect(await bankConnectionRepository.findOneBy({id: connection.id})).not.toBeNull();
 			expect(await bankAccountRepository.findOneBy({id: bankAccount.id})).not.toBeNull();
 			expect(await bankTransactionRepository.findOneBy({providerTransactionId})).not.toBeNull();
@@ -1287,7 +1312,7 @@ describe('BankConnectionController', () => {
 		await verifiedAgent
 			.post('/bank-connections/authorize')
 			.send({aspspName: 'Unknown Bank', aspspCountry: 'NL'})
-			.expect(400);
+			.expect(400, refusal(400, 'bank_unavailable'));
 	});
 
 	it('lists supported ASPSPs without exposing provider metadata', async () => {
@@ -1341,7 +1366,9 @@ describe('BankConnectionController', () => {
 	it('returns a sanitized error when supported ASPSPs cannot be loaded', async () => {
 		getAspsps.mockRejectedValueOnce(new EnableBankingClientError('secret-provider-error'));
 
-		const response = await verifiedAgent.get('/bank-connections/aspsps').expect(502);
+		const response = await verifiedAgent
+			.get('/bank-connections/aspsps')
+			.expect(502, refusal(502, 'banks_unavailable'));
 
 		expect(response.body.message).toBe("Couldn't load the list of banks.");
 		expect(JSON.stringify(response.body)).not.toContain('secret-provider-error');
@@ -2063,7 +2090,7 @@ describe('BankConnectionController', () => {
 		const {connection} = await createAuthorizedConnection('transaction-access-check');
 		const transactionPath = `/bank-connections/${connection.id}/transactions`;
 
-		await otherVerifiedAgent.get(transactionPath).expect(404);
+		await otherVerifiedAgent.get(transactionPath).expect(404, refusal(404, 'connection_not_found'));
 		await verifiedAgent.get('/bank-connections/not-a-uuid/transactions').expect(400);
 	});
 

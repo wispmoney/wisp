@@ -1,4 +1,4 @@
-import {BadRequestException, Injectable, Logger} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import {REPORTING_CURRENCIES, type ReportingCurrency} from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
 
@@ -6,12 +6,12 @@ import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account, BaseCurrencyState} from '@modules/account/account.entity';
 
-import {REPORTING_CURRENCY_UNSUPPORTED} from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {sqlPending} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays, safeErrorName} from '../banking.utils';
 import {convertAgainForChange} from '../converted-amounts';
+import {reportingCurrencyError} from '../errors/banking-errors';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {lockReportingCurrencyForChange} from '../reporting-currency';
 import {BankTransactionAmountConversionQueueService} from './bank-transaction-amount-conversion.queue.service';
@@ -71,7 +71,7 @@ export class ReportingCurrencyService {
 			const account = await manager
 				.getRepository(Account)
 				.findOneOrFail({where: {id: ownerId}, lock: {mode: 'pessimistic_write'}});
-			if (!SUPPORTED.has(currency)) throw new BadRequestException(REPORTING_CURRENCY_UNSUPPORTED);
+			if (!SUPPORTED.has(currency)) throw reportingCurrencyError(400, 'currency_unsupported');
 			if (currency === account.baseCurrency) {
 				await manager.getRepository(Account).update({id: ownerId}, {baseCurrencyState: 'CONFIRMED'});
 				return null;

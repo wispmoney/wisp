@@ -1,4 +1,4 @@
-import {BadRequestException, ConflictException, Injectable, Logger, NotFoundException} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import type {
 	BankAccountJoinCandidate,
 	BankAccountJoinMatch,
@@ -7,19 +7,17 @@ import type {
 } from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
 
+import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
-import {
-	BANKING_ACCOUNT_JOIN_REPEATED,
-	BANKING_ACCOUNT_JOIN_UNAVAILABLE,
-	BANKING_ACCOUNT_NOT_FOUND,
-} from '../api/constants/banking-messages.constants';
+import {JOIN_REPEATED, KEEP_APART_JOINED} from '../api/constants/banking-messages.constants';
 import {BankAccountKeptApart} from '../bank-account-kept-apart.entity';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {nameBankIdentity} from '../bank-identity';
 import {BankTransaction} from '../bank-transaction.entity';
 import {safeErrorName} from '../banking.utils';
+import {bankAccountNotFound, connectionError} from '../errors/banking-errors';
 import {BankAccountJoinUndoService} from '../join-undo/bank-account-join-undo.service';
 import {normalizeIban} from '../own-transfer/iban';
 import {AccountHistoryWriterService} from './account-history-writer.service';
@@ -68,8 +66,9 @@ export class BankAccountJoinService {
 	async join(ownerId: Account['id'], {join, keepApart}: BankAccountJoinRequest): Promise<void> {
 		const pairs = [...join, ...keepApart];
 		const joinedIds = new Set(join.map(({importedAccountId}) => importedAccountId));
-		if (joinedIds.size !== join.length || keepApart.some((pair) => findPair(join, pair)))
-			throw new BadRequestException(BANKING_ACCOUNT_JOIN_REPEATED);
+		if (joinedIds.size !== join.length) throw invalidRequest([{field: 'join', rule: JOIN_REPEATED}]);
+		if (keepApart.some((pair) => findPair(join, pair)))
+			throw invalidRequest([{field: 'keepApart', rule: KEEP_APART_JOINED}]);
 		const ids = [
 			...new Set(pairs.flatMap(({importedAccountId, syncedAccountId}) => [importedAccountId, syncedAccountId])),
 		];
@@ -77,11 +76,10 @@ export class BankAccountJoinService {
 			const owned = await this.dataSource.getRepository(BankAccount).count({
 				where: ids.map((id) => ({id, bankConnection: {accountId: ownerId}})),
 			});
-			if (owned !== ids.length) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+			if (owned !== ids.length) throw bankAccountNotFound();
 		}
 		const current = await findJoinablePairs(this.dataSource.manager, ownerId);
-		if (!pairs.every((pair) => findPair(current, pair)))
-			throw new ConflictException(BANKING_ACCOUNT_JOIN_UNAVAILABLE);
+		if (!pairs.every((pair) => findPair(current, pair))) throw connectionError(409, 'join_unavailable');
 
 		let joined = 0;
 		try {
@@ -92,7 +90,7 @@ export class BankAccountJoinService {
 					{syncedConnectionIds: [syncedConnectionId], fileConnection: 'existing'},
 					async (write) => {
 						if (!findPair(await findJoinablePairs(write.manager, ownerId), pair)) {
-							throw new ConflictException(BANKING_ACCOUNT_JOIN_UNAVAILABLE);
+							throw connectionError(409, 'join_unavailable');
 						}
 						const accounts = write.manager.getRepository(BankAccount);
 						const imported = await accounts.findOneOrFail({

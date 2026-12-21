@@ -54,3 +54,10 @@ const CURRENCY_CODE_RULE = 'Must be a three-letter currency code.';
 export const reportingCurrencyUpdateRequestSchema = z.object({
 	currency: z.string({error: CURRENCY_CODE_RULE}).regex(/^[A-Z]{3}$/, CURRENCY_CODE_RULE),
 }) satisfies z.ZodType<ReportingCurrencyUpdateRequest>;
+
+/** Why choosing a main currency answered 400: Wisp has no exchange rates for it. */
+export type ReportingCurrencyErrorCode = 'currency_unsupported';
+
+export const REPORTING_CURRENCY_ERROR_MESSAGES: Record<ReportingCurrencyErrorCode, string> = {
+	currency_unsupported: "Wisp can't convert amounts into this currency.",
+};

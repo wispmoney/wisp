@@ -1,12 +1,11 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import {REPORTING_CURRENCIES, type ReportingCurrency} from '@wisp/contracts';
+import {REPORTING_CURRENCIES, REPORTING_CURRENCY_ERROR_MESSAGES, type ReportingCurrency} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
-import {REPORTING_CURRENCY_UNSUPPORTED} from '@modules/banking/api/constants/banking-messages.constants';
 import {addDays} from '@modules/banking/banking.utils';
 import {McpReaderService} from '@modules/banking/services/mcp-reader.service';
 import {ReportingCurrencyService} from '@modules/banking/services/reporting-currency.service';
@@ -15,6 +14,12 @@ import {BankingFixtures, CURRENCY_EXCHANGE_EVENT} from '../../../scripts/seed-da
 import {getApp} from '../../setup/e2e.setup';
 import {expectValidationMessage} from '../../utils/auth-utils';
 import {createBankingOwner} from '../../utils/banking-utils';
+
+const CURRENCY_UNSUPPORTED = {
+	statusCode: 400,
+	code: 'currency_unsupported',
+	message: REPORTING_CURRENCY_ERROR_MESSAGES.currency_unsupported,
+};
 
 const ROUTE = '/reporting-currency';
 
@@ -274,14 +279,14 @@ describe('Reporting currency', () => {
 		});
 		expect(asked.options).not.toContain('BGN');
 		const response = await agent.put(ROUTE).send({currency: 'BGN'}).expect(400);
-		expect(response.body.message).toBe(REPORTING_CURRENCY_UNSUPPORTED);
+		expect(response.body).toEqual(CURRENCY_UNSUPPORTED);
 
 		await agent.put(ROUTE).send({currency: 'EUR'}).expect(200);
 		expect(await read(agent)).toMatchObject({currency: 'EUR', setupRequired: false, currencyUnavailable: false});
 	});
 
 	it.each([
-		['a currency Wisp cannot convert into', 'BGN', REPORTING_CURRENCY_UNSUPPORTED],
+		['a currency Wisp cannot convert into', 'BGN', CURRENCY_UNSUPPORTED],
 		['a code in lower case', 'gbp', /three-letter currency code/],
 		['no currency', undefined, /three-letter currency code/],
 	])('refuses %s and changes nothing', async (_case, currency, message) => {
@@ -291,7 +296,7 @@ describe('Reporting currency', () => {
 
 		const response = await agent.put(ROUTE).send({currency}).expect(400);
 
-		if (typeof message === 'string') expect(response.body.message).toBe(message);
+		if (!(message instanceof RegExp)) expect(response.body).toEqual(message);
 		else expectValidationMessage(response, message);
 		expect(await read(agent)).toEqual(before);
 	});

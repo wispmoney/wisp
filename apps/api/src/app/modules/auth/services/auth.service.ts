@@ -1,4 +1,4 @@
-import {BadRequestException, Injectable, Logger} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import type {EmailVerifyRequest, PasswordChangeRequest, SignUpRequest} from '@wisp/contracts';
 import {Request} from 'express';
 
@@ -11,14 +11,13 @@ import {TwoFactorService} from '@modules/account/two-factor.service';
 import {PushNotificationService} from '@modules/notifications/push-notification.service';
 
 import {
-	EMAIL_INVALID_TOKEN,
 	EMAIL_VERIFICATION_SENT,
 	LOGOUT_SUCCESS,
 	PASSWORD_CHANGE_SUCCESS,
 } from '../api/constants/api-messages.constants';
 import {SignUpLimitsService} from '../sign-up/sign-up-limits.service';
 import {sourceTag} from '../sign-up/source-tag';
-import {EmailVerifierService} from './email-verifier.service';
+import {EmailVerifierService, verificationCodeInvalid} from './email-verifier.service';
 import {PasswordResetService} from './password-reset.service';
 
 @Injectable()
@@ -81,7 +80,7 @@ export class AuthService {
 		const {account, generation} = await this.checkCredentials(
 			email,
 			() => this.emailVerifierService.verifySignup(code, email, password),
-			new BadRequestException(EMAIL_INVALID_TOKEN),
+			verificationCodeInvalid(),
 		);
 		await this.logIn(account, request, generation);
 		return account;

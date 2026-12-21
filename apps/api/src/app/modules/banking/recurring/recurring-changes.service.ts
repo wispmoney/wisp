@@ -1,8 +1,9 @@
-import {BadRequestException, Injectable} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import type {RecurringChange, RecurringChanges, RecurringChangesQuery, RecurringSeriesLine} from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
+import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
 import {RECURRING_CHANGES_FUTURE_MONTH} from '../api/constants/banking-messages.constants';
@@ -24,7 +25,7 @@ export class RecurringChangesService {
 
 	async getChanges({id: accountId}: Pick<Account, 'id'>, query: RecurringChangesQuery): Promise<RecurringChanges> {
 		const {month, asOf} = query;
-		if (`${month}-01` > asOf) throw new BadRequestException(RECURRING_CHANGES_FUTURE_MONTH);
+		if (`${month}-01` > asOf) throw invalidRequest([{field: 'month', rule: RECURRING_CHANGES_FUTURE_MONTH}]);
 		const [judgedAt, covered] = await Promise.all([
 			this.recurringSeriesService.countedDay({id: accountId}, asOf),
 			this.dataCoverageService.findCovered({id: accountId}, asOf),

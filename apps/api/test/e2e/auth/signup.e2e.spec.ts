@@ -1,4 +1,9 @@
-import {type SignUpRequest, TOO_MANY_REQUESTS_CODE, type TooManyRequestsError} from '@wisp/contracts';
+import {
+	AUTH_ERROR_MESSAGES,
+	type SignUpRequest,
+	TOO_MANY_REQUESTS_CODE,
+	type TooManyRequestsError,
+} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 import {DataSource} from 'typeorm';
@@ -9,7 +14,7 @@ import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 import {UnconfirmedAccountCleanupService} from '@modules/account/unconfirmed-account-cleanup.service';
-import {EMAIL_INVALID_TOKEN, EMAIL_VERIFICATION_SENT} from '@modules/auth/api/constants/api-messages.constants';
+import {EMAIL_VERIFICATION_SENT} from '@modules/auth/api/constants/api-messages.constants';
 import {SIGNUP_CODE_MAX_ATTEMPTS, SIGN_UP_ATTEMPT_SUBJECT} from '@modules/auth/services/email-verifier.service';
 
 import {
@@ -38,6 +43,12 @@ import {
 	uniquePassword,
 } from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+
+const VERIFICATION_CODE_INVALID = {
+	statusCode: 400,
+	code: 'verification_code_invalid',
+	message: AUTH_ERROR_MESSAGES.verification_code_invalid,
+};
 
 configureEmailSenderE2e();
 
@@ -282,7 +293,7 @@ describe('AuthController - Signup', () => {
 			const resendCode = await EmailUtils.getVerificationCode(accountCredentials.email, mailpitApiUrl);
 			expect(resendCode).not.toEqual(verificationCode);
 			const oldCodeResponse = await verify(verificationCode).expect(400);
-			expect(oldCodeResponse.body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect(oldCodeResponse.body).toEqual(VERIFICATION_CODE_INVALID);
 
 			await verify(resendCode).expect(200);
 		});
@@ -293,7 +304,7 @@ describe('AuthController - Signup', () => {
 		])('refuses %s without signing in', async (_case, attempt) => {
 			const response = await verify(...attempt()).expect(400);
 
-			expect(response.body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
 			expect(getSessionCookie(response)).toBeUndefined();
 		});
 
@@ -305,7 +316,7 @@ describe('AuthController - Signup', () => {
 			}
 
 			const lockedResponse = await verify(verificationCode).expect(400);
-			expect(lockedResponse.body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect(lockedResponse.body).toEqual(VERIFICATION_CODE_INVALID);
 
 			await resend(accountCredentials.email).expect(200);
 			await verify(await EmailUtils.getVerificationCode(accountCredentials.email, mailpitApiUrl)).expect(200);
@@ -315,7 +326,7 @@ describe('AuthController - Signup', () => {
 			await verify(verificationCode).expect(200);
 
 			const response = await verify(verificationCode).expect(400);
-			expect(response.body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
 		});
 	});
 
@@ -380,7 +391,7 @@ describe('AuthController - Signup', () => {
 			await cleanupDone;
 			await laterSession.get('/accounts/me').expect(200);
 			const newCode = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
-			expect((await verify(firstCode, newPassword).expect(400)).body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect((await verify(firstCode, newPassword).expect(400)).body).toEqual(VERIFICATION_CODE_INVALID);
 			await verify(newCode, credentials.password).expect(400);
 			const confirmedSession = request.agent(httpServer);
 			await confirm(credentials.email, newCode, newPassword, confirmedSession).expect(200);

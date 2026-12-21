@@ -1,3 +1,4 @@
+import {PERSONAL_ACCESS_TOKEN_ERROR_MESSAGES} from '@wisp/contracts';
 import Redis from 'ioredis';
 import {createHash} from 'node:crypto';
 import request from 'supertest';
@@ -239,7 +240,12 @@ describe('Personal access tokens', () => {
 			SESSION_TEST_ACCOUNT_PASSWORD,
 		);
 		expect((await otherAgent.get(PATH).expect(200)).body).toEqual([]);
-		await otherAgent.delete(`${PATH}/${created.id}`).set('Origin', ORIGIN).expect(404);
+		const notTheirs = await otherAgent.delete(`${PATH}/${created.id}`).set('Origin', ORIGIN).expect(404);
+		expect(notTheirs.body).toEqual({
+			statusCode: 404,
+			code: 'access_token_not_found',
+			message: PERSONAL_ACCESS_TOKEN_ERROR_MESSAGES.access_token_not_found,
+		});
 		expect(created.token).toMatch(/^wisp_pat_[A-Za-z0-9_-]{43}$/);
 		expect(created.token.startsWith(created.prefix)).toBe(true);
 		const {body: listed} = await agent.get(PATH).expect(200);

@@ -1,4 +1,5 @@
 import {INestApplication} from '@nestjs/common';
+import {TAG_ERROR_MESSAGES} from '@wisp/contracts';
 import type {
 	BankTransaction,
 	BankTransactionCounts,
@@ -9,7 +10,7 @@ import type {
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
 
-import {PERIOD_SPENDING_FUTURE_PERIOD} from '@modules/banking/api/constants/banking-messages.constants';
+import {PERIOD_SPENDING_FUTURE_PERIOD, TAG_MERGE_SAME} from '@modules/banking/api/constants/banking-messages.constants';
 
 import {BankingFixtures, CURRENCY_EXCHANGE_EVENT, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
@@ -71,7 +72,11 @@ describe('Notes and tags', () => {
 
 		const holiday = (await agent.post('/tags').send({name: ' Holiday '}).expect(201)).body as TagWithCount;
 		expect(holiday).toEqual({id: expect.any(String), name: 'Holiday', color: 'blue'});
-		await agent.post('/tags').send({name: 'holiday'}).expect(409);
+		expect((await agent.post('/tags').send({name: 'holiday'}).expect(409)).body).toEqual({
+			statusCode: 409,
+			code: 'tag_name_taken',
+			message: TAG_ERROR_MESSAGES.tag_name_taken,
+		});
 		await agent.post('/tags').send({name: '  '}).expect(400);
 		const work = (await agent.post('/tags').send({name: 'Work'}).expect(201)).body as TagWithCount;
 		expect(await tags(agent)).toEqual([
@@ -150,7 +155,11 @@ describe('Notes and tags', () => {
 			{id: salary.id, tags: [{id: work.id, name: 'Work', color: 'violet'}]},
 		]);
 		expect((await listed(agent, byHoliday)).total).toBe(0);
-		await agent.delete(`/tags/${holiday.id}`).expect(404);
+		expect((await agent.delete(`/tags/${holiday.id}`).expect(404)).body).toEqual({
+			statusCode: 404,
+			code: 'tag_not_found',
+			message: TAG_ERROR_MESSAGES.tag_not_found,
+		});
 	});
 
 	it('counts each category’s and tag’s transactions over all dates on shown accounts, as the list’s filters find them', async () => {
@@ -262,7 +271,11 @@ describe('Notes and tags', () => {
 			.send({tagIds: [holiday.id]})
 			.expect(200);
 
-		await agent.post(`/tags/${lisbon.id}/merge`).send({intoTagId: lisbon.id}).expect(400);
+		const intoItself = await agent.post(`/tags/${lisbon.id}/merge`).send({intoTagId: lisbon.id}).expect(400);
+		expect(intoItself.body).toMatchObject({
+			code: 'invalid_request',
+			fields: [{field: 'intoTagId', rule: TAG_MERGE_SAME}],
+		});
 		const merged = await agent.post(`/tags/${lisbon.id}/merge`).send({intoTagId: holiday.id}).expect(200);
 
 		expect(merged.body).toEqual({id: holiday.id, name: 'Holiday', color: 'orange', transactionCount: 3});
@@ -389,7 +402,7 @@ describe('Notes and tags', () => {
 		[
 			'a period that has not begun',
 			{interval: 'month', period: '2026-11-01'},
-			{message: PERIOD_SPENDING_FUTURE_PERIOD},
+			{code: 'invalid_request', fields: [{field: 'period', rule: PERIOD_SPENDING_FUTURE_PERIOD}]},
 		],
 		[
 			'an unknown interval',

@@ -1,5 +1,5 @@
 import {InjectQueue} from '@nestjs/bullmq';
-import {Injectable, Logger, NotFoundException, OnModuleInit} from '@nestjs/common';
+import {Injectable, Logger, OnModuleInit} from '@nestjs/common';
 import type {BankTransactionUndoResult} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import {DataSource, EntityManager, IsNull, LessThanOrEqual, Not} from 'typeorm';
@@ -16,13 +16,13 @@ import {
 import {Clock} from '@core/time/clock';
 import type {Account} from '@modules/account/account.entity';
 
-import {CORRECTION_NOT_FOUND} from '../api/constants/banking-messages.constants';
 import {BankTransaction} from '../bank-transaction.entity';
 import {safeErrorName} from '../banking.utils';
 import {createBankTransactionCategorizationInputHash} from '../categorization/bank-transaction-categorization-input';
 import {isManualCategorySource} from '../categorization/bank-transaction-categorization.types';
 import {CategorizationScheduler} from '../categorization/categorization-scheduler.service';
 import {restoredCategorySql} from '../categorization/category-fields';
+import {transactionError} from '../errors/banking-errors';
 import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
 import {AccountHistoryWriterService} from '../services/account-history-writer.service';
 import {createOwnerScopedQuery} from '../services/bank-transaction-filters';
@@ -167,7 +167,7 @@ export class CorrectionUndoService implements OnModuleInit {
 
 	private async findOwned(manager: EntityManager, ownerId: Account['id'], undoId: string): Promise<CorrectionUndo> {
 		const undo = await findCorrection(manager, ownerId, undoId);
-		if (!undo) throw new NotFoundException(CORRECTION_NOT_FOUND);
+		if (!undo) throw transactionError(404, 'change_not_found');
 		return undo;
 	}
 

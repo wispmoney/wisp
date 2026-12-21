@@ -12,6 +12,7 @@ import {BankingFixtures, CURRENCY_EXCHANGE_EVENT, bookedRow} from '../../../scri
 import {getApp} from '../../setup/e2e.setup';
 import {expectValidationMessage} from '../../utils/auth-utils';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {refusal} from '../../utils/refusal';
 
 const EXAMPLE_PAYEE = {description: 'Transfer to ALEX-SAM EXAMPLE', counterpartyName: null};
 const EXAMPLE_CAFE = {description: 'Example Cafe', counterpartyName: 'Example Cafe'};
@@ -207,7 +208,7 @@ describe('Bank transaction category impact', () => {
 	});
 
 	it('rejects other owners and unknown categories', async () => {
-		await otherAgent.get(impactPath('corrected', 'TRAVEL')).expect(404);
+		await otherAgent.get(impactPath('corrected', 'TRAVEL')).expect(404, refusal(404, 'transaction_not_found'));
 		const response = await ownerAgent.get(impactPath('corrected', 'NOT_A_CATEGORY')).expect(400);
 		expectValidationMessage(response, /category/);
 	});

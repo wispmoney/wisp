@@ -4,8 +4,13 @@ import {CallToolResultSchema} from '@modelcontextprotocol/sdk/types.js';
 import {Logger} from '@nestjs/common';
 import {Throttle, seconds} from '@nestjs/throttler';
 import {
+	BANK_TRANSACTION_ERROR_MESSAGES,
 	type BankConnection as BankConnectionResponse,
 	type BankTransactionsResponse,
+	INVALID_REQUEST_CODE,
+	INVALID_REQUEST_MESSAGE,
+	MERCHANT_ERROR_MESSAGES,
+	RECURRING_ERROR_MESSAGES,
 	TOO_MANY_REQUESTS_CODE,
 } from '@wisp/contracts';
 import Redis from 'ioredis';
@@ -19,6 +24,7 @@ import {PersonalAccessTokenService} from '@core/personal-access-token/personal-a
 import {REDIS} from '@core/redis/redis.constants';
 import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
+import {RANGE_BACKWARDS} from '@modules/banking/api/constants/banking-messages.constants';
 import {McpController} from '@modules/banking/api/mcp.controller';
 import {BankConnectionQueryService} from '@modules/banking/services/bank-connection-query.service';
 
@@ -62,6 +68,8 @@ const bankData = (text: string) => {
 	if (!match) throw new Error(`Expected a bank_data reply, got: ${text.slice(0, 200)}`);
 	return {tag: match[1], value: JSON.parse(match[2])};
 };
+const refusalText = (statusCode: number, {fields, ...body}: {code: string; message: string; fields?: object[]}) =>
+	`Wisp API HTTP ${statusCode}: ${JSON.stringify({...(fields && {fields}), statusCode, ...body})}`;
 const merchantGroupId = (key: string) => `k_${createHash('md5').update(key).digest('hex')}`;
 
 describe('Hosted MCP', () => {
@@ -461,7 +469,10 @@ describe('Hosted MCP', () => {
 						content: [
 							{
 								type: 'text',
-								text: "Wisp API HTTP 404: Wisp couldn't find this, or this access token can't read it.",
+								text: refusalText(404, {
+									code: 'merchant_not_found',
+									message: MERCHANT_ERROR_MESSAGES.merchant_not_found,
+								}),
 							},
 						],
 					});
@@ -582,7 +593,10 @@ describe('Hosted MCP', () => {
 						content: [
 							{
 								type: 'text',
-								text: "Wisp API HTTP 404: Wisp couldn't find this, or this access token can't read it.",
+								text: refusalText(404, {
+									code: 'recurring_not_found',
+									message: RECURRING_ERROR_MESSAGES.recurring_not_found,
+								}),
 							},
 						],
 					});
@@ -658,7 +672,10 @@ describe('Hosted MCP', () => {
 					content: [
 						{
 							type: 'text',
-							text: "Wisp API HTTP 404: Wisp couldn't find this, or this access token can't read it.",
+							text: refusalText(404, {
+								code: 'transaction_not_found',
+								message: BANK_TRANSACTION_ERROR_MESSAGES.transaction_not_found,
+							}),
 						},
 					],
 				});
@@ -669,7 +686,14 @@ describe('Hosted MCP', () => {
 				expect(invalidPeriod).toMatchObject({
 					isError: true,
 					content: [
-						{type: 'text', text: 'Wisp API HTTP 400: Wisp refused this request. Check the tool input.'},
+						{
+							type: 'text',
+							text: refusalText(400, {
+								fields: [{field: 'to', rule: RANGE_BACKWARDS}],
+								code: INVALID_REQUEST_CODE,
+								message: INVALID_REQUEST_MESSAGE,
+							}),
+						},
 					],
 				});
 				const strict = await client.callTool({name: 'list_accounts', arguments: {accountId: otherOwner.id}});

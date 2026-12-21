@@ -1,5 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
+import {BANK_CONNECTION_ERROR_MESSAGES, INVALID_REQUEST_CODE} from '@wisp/contracts';
 import type {
 	BankAccountJoinCandidate,
 	BankConnection as BankConnectionResponse,
@@ -9,12 +10,14 @@ import type {
 	DataCoverage,
 	TagWithCount,
 } from '@wisp/contracts';
+import {randomUUID} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource, In, Repository} from 'typeorm';
 
 import {Clock} from '@core/time/clock';
 import {AccountDeletionService} from '@modules/account/account-deletion.service';
 import {Account} from '@modules/account/account.entity';
+import {JOIN_REPEATED, KEEP_APART_JOINED} from '@modules/banking/api/constants/banking-messages.constants';
 import {BankAccountKeptApart} from '@modules/banking/bank-account-kept-apart.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import type {EnableBankingTransaction} from '@modules/banking/enable-banking.types';
@@ -29,6 +32,7 @@ import {type CamtEntry, EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../f
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {refusal} from '../../utils/refusal';
 
 enableFileImportE2e();
 
@@ -485,9 +489,7 @@ describe('Joining imported accounts into synced ones', () => {
 				.set('Origin', ORIGIN)
 				.send({join: [first, second], keepApart: [third]})
 				.expect(409);
-			expect(refused.body).toMatchObject({
-				message: 'These accounts can no longer be joined. Reload and try again.',
-			});
+			expect(refused.body).toEqual(refusal(409, 'join_unavailable'));
 			expect(refresh).toHaveBeenCalledWith(owner.id, {kind: 'removal'});
 		} finally {
 			spy.mockRestore();
@@ -519,21 +521,45 @@ describe('Joining imported accounts into synced ones', () => {
 			join: [{importedAccountId: importedId, syncedAccountId: otherBank.id}],
 			keepApart: [],
 		}).expect(409);
-		expect(notOffered.body).toMatchObject({
-			message: 'These accounts can no longer be joined. Reload and try again.',
+		expect(notOffered.body).toEqual({
+			statusCode: 409,
+			code: 'join_unavailable',
+			message: BANK_CONNECTION_ERROR_MESSAGES.join_unavailable,
 		});
-		await join({join: [], keepApart: [{importedAccountId: importedId, syncedAccountId: otherBank.id}]}).expect(409);
-		await join({join: [{importedAccountId: importedId, syncedAccountId: theirs.id}], keepApart: []}).expect(404);
-		await join({join: [{importedAccountId: synced.id, syncedAccountId: importedId}], keepApart: []}).expect(409);
-		await join({
-			join: [{importedAccountId: importedId, syncedAccountId: synced.id}],
-			keepApart: [{importedAccountId: importedId, syncedAccountId: synced.id}],
-		}).expect(400);
+		await join({join: [], keepApart: [{importedAccountId: importedId, syncedAccountId: otherBank.id}]}).expect(
+			409,
+			refusal(409, 'join_unavailable'),
+		);
+		await join({join: [{importedAccountId: importedId, syncedAccountId: theirs.id}], keepApart: []}).expect(
+			404,
+			refusal(404, 'bank_account_not_found'),
+		);
+		await join({join: [{importedAccountId: synced.id, syncedAccountId: importedId}], keepApart: []}).expect(
+			409,
+			refusal(409, 'join_unavailable'),
+		);
 
 		expect(await rowsOf(importedId)).toHaveLength(1);
 		expect(await candidatesOf(agent)).toEqual([
 			expect.objectContaining({importedAccountId: importedId, syncedAccountId: synced.id, match: 'bank'}),
 		]);
+	});
+
+	const PAIR = {importedAccountId: randomUUID(), syncedAccountId: randomUUID()};
+	it.each([
+		[
+			'joins an imported account twice',
+			{join: [PAIR, {...PAIR, syncedAccountId: randomUUID()}], keepApart: []},
+			'join',
+			JOIN_REPEATED,
+		],
+		['both joins a pair and keeps it apart', {join: [PAIR], keepApart: [PAIR]}, 'keepApart', KEEP_APART_JOINED],
+	])('refuses a request that %s', async (_, body, field, rule) => {
+		const {agent} = await createOwner();
+
+		const refused = await agent.post(JOIN).set('Origin', ORIGIN).send(body).expect(400);
+
+		expect(refused.body).toMatchObject({code: INVALID_REQUEST_CODE, fields: [{field, rule}]});
 	});
 
 	async function stateOf(ownerId: Account['id']): Promise<Record<string, Array<Record<string, unknown>>>> {
@@ -902,7 +928,10 @@ describe('Joining imported accounts into synced ones', () => {
 	it('answers another owner’s join undo with 404, says after the hour that it is too late, forgets the copy, and deletes it with the Wisp account', async () => {
 		const {owner, agent, synced, joinUndo} = await joinedOwner();
 		const other = await createOwner();
-		await other.agent.post(undoPath(joinUndo.undoId)).set('Origin', ORIGIN).expect(404);
+		await other.agent
+			.post(undoPath(joinUndo.undoId))
+			.set('Origin', ORIGIN)
+			.expect(404, refusal(404, 'join_not_found'));
 		const unchanged = await stateOf(owner.id);
 		expect(await keptOf(joinUndo.undoId)).toMatchObject({rows: expect.any(Number), before: expect.any(Object)});
 		expect((await keptOf(joinUndo.undoId)).rows).toBeGreaterThan(0);
@@ -930,7 +959,10 @@ describe('Joining imported accounts into synced ones', () => {
 			await agent.post(undoPath(joinUndo.undoId)).set('Origin', ORIGIN).expect(410);
 			now.mockReturnValue(minutesLater(26 * 60));
 			await app.get(BankAccountJoinUndoService).deleteOld();
-			await agent.post(undoPath(joinUndo.undoId)).set('Origin', ORIGIN).expect(404);
+			await agent
+				.post(undoPath(joinUndo.undoId))
+				.set('Origin', ORIGIN)
+				.expect(404, refusal(404, 'join_not_found'));
 		} finally {
 			now.mockRestore();
 		}

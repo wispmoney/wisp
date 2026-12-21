@@ -1,4 +1,4 @@
-import {BadRequestException, Injectable} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {
 	type BankTransactionBreakdown,
@@ -14,7 +14,6 @@ import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
-import {BANKING_TRANSACTION_BREAKDOWN_RANGE} from '../api/constants/banking-messages.constants';
 import {sqlFinancialEvent} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
@@ -34,7 +33,7 @@ import {
 	selectPeriodStart,
 } from './bank-transaction-filters';
 import {MerchantSpendingService} from './merchant-spending.service';
-import {type ReportOwner, ReportScopeService, chartRange, reportCalendar} from './report-scope.service';
+import {type ReportOwner, ReportScopeService, chartRange, rangeRefusal, reportCalendar} from './report-scope.service';
 
 type PartRow = {start: string; key: string; amount: string; count: number};
 type StoredRow = Omit<PartRow, 'key'> & {key: string | null; missingBaseAmount: number};
@@ -71,7 +70,7 @@ export class BankTransactionHistoryService {
 		const calendar = reportCalendar(owner, scope);
 		const {from, to, first} = chartRange(query, scope, calendar);
 		const starts = periodStarts(interval, from, to, asOf, calendar);
-		if (!starts) throw new BadRequestException(BANKING_TRANSACTION_BREAKDOWN_RANGE);
+		if (!starts) throw rangeRefusal(scope, {interval, from, to, asOf});
 		const range = {interval, by, to, asOf};
 		if (!scope && by === 'allCategories') {
 			const firstDate = await findFirstTransactionDate(this.bankTransactionRepository, owner.id);

@@ -103,7 +103,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 		try {
 			return {content: [{type: 'text', text: wrapBankData(JSON.stringify(await operation()))}]};
 		} catch (error) {
-			const readError = error instanceof ToolReadError ? error : new ToolReadError(500);
+			const readError = error instanceof ToolReadError ? error : new ToolReadError();
 			if (readError !== error) logger.error(`MCP tool read failed unexpectedly: ${safeErrorStack(error)}`);
 			return {isError: true, content: [{type: 'text', text: readError.message}]};
 		}

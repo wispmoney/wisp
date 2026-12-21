@@ -3,6 +3,7 @@ import {
 	AUTH_ERROR_MESSAGES,
 	type BankConnection,
 	type BankTransaction,
+	DATA_EXPORT_ERROR_MESSAGES,
 	DATA_EXPORT_VALID_HOURS,
 	type DataExport,
 } from '@wisp/contracts';
@@ -257,7 +258,11 @@ describe('Export all data', () => {
 
 		const clock = app.get(Clock);
 		jest.spyOn(clock, 'now').mockReturnValue(new Date(new Date(ready.expiresAt!).getTime() + 1));
-		await owner.agent.get(`/data-exports/${ready.id}/file`).expect(404);
+		expect((await owner.agent.get(`/data-exports/${ready.id}/file`).expect(404)).body).toEqual({
+			statusCode: 404,
+			code: 'data_export_not_found',
+			message: DATA_EXPORT_ERROR_MESSAGES.data_export_not_found,
+		});
 		expect((await owner.agent.get('/data-exports/latest').expect(200)).body).toEqual({export: null});
 		expect(await app.get(DataExportService).removeExpired()).toBe(1);
 	}, 60_000);

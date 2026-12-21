@@ -1,14 +1,14 @@
-import {CanActivate, ExecutionContext, Injectable, UnauthorizedException} from '@nestjs/common';
+import {CanActivate, ExecutionContext, Injectable} from '@nestjs/common';
 import {AuthGuard} from '@nestjs/passport';
 import {logInRequestSchema} from '@wisp/contracts';
 import {Request} from 'express';
 
+import {authError} from '@core/errors/wisp-error';
 import {AuthenticatedSession} from '@core/session/authenticated-session.interface';
 import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
-import {INVALID_CREDENTIALS} from '../api/constants/api-messages.constants';
 import {AuthService} from '../services/auth.service';
 
 @Injectable()
@@ -31,7 +31,7 @@ export class LocalLogInGuard extends AuthGuard('local') implements CanActivate {
 				await super.canActivate(context);
 				return request.user as Account;
 			},
-			new UnauthorizedException(INVALID_CREDENTIALS),
+			authError(401, 'invalid_credentials'),
 		);
 
 		await super.logIn(request);

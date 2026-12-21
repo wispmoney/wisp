@@ -1,11 +1,10 @@
-import {NotFoundException} from '@nestjs/common';
 import type {BankTransactionBulkSelection, BankTransactionFilter} from '@wisp/contracts';
 import {EntityManager} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
-import {BANKING_TRANSACTION_NOT_FOUND} from '../api/constants/banking-messages.constants';
 import {BankTransaction} from '../bank-transaction.entity';
+import {transactionNotFound} from '../errors/banking-errors';
 import type {RecurringSeriesService} from '../recurring/recurring-series.service';
 import {applyBankTransactionFilters, createOwnerScopedQuery} from './bank-transaction-filters';
 
@@ -34,11 +33,11 @@ export async function findSelectedTransactions(
 	selection: ResolvedBulkSelection,
 ): Promise<BankTransaction[]> {
 	if ('transactionIds' in selection) return findOwnedTransactions(manager, accountId, selection.transactionIds);
-	if (namesSeriesWithoutPayments(selection)) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
+	if (namesSeriesWithoutPayments(selection)) throw transactionNotFound();
 	const query = ownedTransactionsQuery(manager, accountId);
 	applyBankTransactionFilters(query, selection.filter, selection.recurringIds);
 	const transactions = await query.getMany();
-	if (transactions.length === 0) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
+	if (transactions.length === 0) throw transactionNotFound();
 	return transactions;
 }
 
@@ -62,6 +61,6 @@ async function findOwnedTransactions(
 	const transactions = await ownedTransactionsQuery(manager, accountId)
 		.andWhere('transaction.id IN (:...ids)', {ids})
 		.getMany();
-	if (transactions.length !== ids.length) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
+	if (transactions.length !== ids.length) throw transactionNotFound();
 	return transactions;
 }

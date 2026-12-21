@@ -1,4 +1,4 @@
-import {BadRequestException, Injectable} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {ModuleRef} from '@nestjs/core';
 import type {
 	TestBankAccountInput,
@@ -10,6 +10,7 @@ import type {
 import {createHash} from 'node:crypto';
 import {DataSource} from 'typeorm';
 
+import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
@@ -141,7 +142,8 @@ export class TestDataService {
 		const connection = await this.historyWriter.write(ownerId, {fileConnection: 'create'}, ({fileConnection}) =>
 			Promise.resolve(fileConnection),
 		);
-		if (!connection) throw new BadRequestException('The caller cannot import statement files.');
+		if (!connection)
+			throw invalidRequest([{field: 'statementFiles', rule: 'The caller cannot import statement files.'}]);
 		const bankAccounts = await createProviderAccounts(fixtures, connection, request.accounts);
 
 		const writtenIds: string[] = [];
@@ -166,7 +168,12 @@ export class TestDataService {
 						),
 				);
 				if (added.result.length !== rows.length)
-					throw new BadRequestException('Statement file import left out rows on days bank sync covers.');
+					throw invalidRequest([
+						{
+							field: `accounts.${index}.transactions`,
+							rule: 'Statement file import left out rows on days bank sync covers.',
+						},
+					]);
 				writtenIds.push(...added.result);
 				created.push({bankAccount, input, transactionIds: added.result});
 			}
@@ -283,10 +290,8 @@ export class TestDataService {
 		const tagIds = new Map((await this.tags.findAll(ownerId)).map(({id, name}) => [name, id]));
 		for (const [index, row] of (input.transactions ?? []).entries()) {
 			const id = transactionIds[index];
-			if (row.categorySource === 'MANUAL') {
-				if (!row.category) throw new BadRequestException('A category the owner chose names the category.');
+			if (row.categorySource === 'MANUAL' && row.category)
 				await this.bankTransactions.updateCategory(ownerId, id, row.category);
-			}
 			if (row.note !== undefined) await this.bankTransactions.updateNote(ownerId, id, row.note);
 			if (row.leftOutOfTotals !== undefined)
 				await this.bankTransactions.updateLeftOutOfTotals(ownerId, id, row.leftOutOfTotals);
@@ -333,24 +338,45 @@ async function createProviderAccounts(
 type Statement = {createdAt: Date; closingDay: string};
 
 function refuseStatesNoFetchProduces({statementFiles, accounts}: TestBankDataRequest): void {
-	for (const account of accounts) {
+	for (const [index, account] of accounts.entries()) {
+		const refuse = (field: keyof TestBankAccountInput, rule: string) =>
+			invalidRequest([{field: `accounts.${index}.${field}`, rule}]);
+		const refuseRow = (
+			field: keyof TestBankTransactionInput,
+			rule: string,
+			breaks: (row: TestBankTransactionInput) => boolean | undefined,
+		) => {
+			const row = account.transactions?.findIndex(breaks) ?? -1;
+			if (row >= 0) throw invalidRequest([{field: `accounts.${index}.transactions.${row}.${field}`, rule}]);
+		};
 		if ((account.syncCoveredFrom === undefined) !== (account.syncCoveredThrough === undefined))
-			throw new BadRequestException('Bank sync covers days from one day through another.');
+			throw refuse(
+				account.syncCoveredFrom === undefined ? 'syncCoveredFrom' : 'syncCoveredThrough',
+				'Bank sync covers days from one day through another.',
+			);
+		refuseRow(
+			'category',
+			'A category the owner chose names the category.',
+			({categorySource, category}) => categorySource === 'MANUAL' && !category,
+		);
 		if (
 			account.syncCoveredThrough !== undefined &&
 			account.transactionsFetchedThrough !== undefined &&
 			account.syncCoveredThrough !== account.transactionsFetchedThrough
 		)
-			throw new BadRequestException('A complete bank fetch covers days through the last day it fetched.');
+			throw refuse('transactionsFetchedThrough', 'Must equal syncCoveredThrough when both are sent.');
 		if (statementFiles && account.syncCoveredFrom !== undefined)
-			throw new BadRequestException('Bank sync covers no days of statement-file accounts.');
-		if (statementFiles && account.transactions?.some(({pending}) => pending))
-			throw new BadRequestException('Statement files hold booked rows only.');
+			throw refuse('syncCoveredFrom', 'Bank sync covers no days of statement-file accounts.');
+		if (statementFiles) refuseRow('pending', 'Statement files hold booked rows only.', ({pending}) => pending);
 		const lastDay = account.transactionsFetchedThrough;
-		if (statementFiles && lastDay && account.transactions?.some(({bookingDate}) => bookingDate! > lastDay))
-			throw new BadRequestException('A statement holds no rows after its last day.');
+		if (statementFiles && lastDay)
+			refuseRow(
+				'bookingDate',
+				'A statement holds no rows after its last day.',
+				({bookingDate}) => bookingDate! > lastDay,
+			);
 		if (!statementFiles && account.importedAt !== undefined)
-			throw new BadRequestException('Only statement-file accounts are imported.');
+			throw refuse('importedAt', 'Only statement-file accounts are imported.');
 	}
 }
 
@@ -454,7 +480,9 @@ async function listedOrder(
 	expected: number,
 ): Promise<string[]> {
 	if (writtenIds.length !== expected)
-		throw new BadRequestException('Bank sync stored a different number of rows than the bank sent.');
+		throw invalidRequest([
+			{field: 'accounts', rule: 'Bank sync stored a different number of rows than the bank sent.'},
+		]);
 	const rows = await manager
 		.getRepository(BankTransaction)
 		.createQueryBuilder('row')

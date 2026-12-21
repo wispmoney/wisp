@@ -1,6 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {ScopedMerchantRanking, ScopedPeriodSpending} from '@wisp/contracts';
+import {MERCHANT_ERROR_MESSAGES, type ScopedMerchantRanking, type ScopedPeriodSpending} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
@@ -8,7 +8,6 @@ import {Repository} from 'typeorm';
 import {Account} from '@modules/account/account.entity';
 import {
 	MERCHANT_GROUP_ID_INVALID,
-	MERCHANT_NOT_FOUND,
 	MERCHANT_RANKING_FUTURE_PERIOD,
 } from '@modules/banking/api/constants/banking-messages.constants';
 import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
@@ -421,7 +420,11 @@ describe('Merchant spending', () => {
 			fields: [{field: 'id', rule: MERCHANT_GROUP_ID_INVALID}],
 		});
 		const unknown = await ownerAgent.get(`/merchants/k_${md5('example unknown')}`).expect(404);
-		expect(unknown.body.message).toBe(MERCHANT_NOT_FOUND);
+		expect(unknown.body).toEqual({
+			statusCode: 404,
+			code: 'merchant_not_found',
+			message: MERCHANT_ERROR_MESSAGES.merchant_not_found,
+		});
 		await otherAgent.get(`/merchants/${CORNER}`).expect(404);
 		await otherAgent
 			.get(`/merchants/${CORNER}/periods`)
@@ -637,7 +640,10 @@ describe('Merchant spending', () => {
 				.get('/merchants/ranking')
 				.query({...OCTOBER, period: '2026-11-01'})
 				.expect(400);
-			expect(body.message).toBe(MERCHANT_RANKING_FUTURE_PERIOD);
+			expect(body).toMatchObject({
+				code: 'invalid_request',
+				fields: [{field: 'period', rule: MERCHANT_RANKING_FUTURE_PERIOD}],
+			});
 		});
 	});
 });

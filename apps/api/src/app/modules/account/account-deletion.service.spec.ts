@@ -1,9 +1,10 @@
-import {UnauthorizedException} from '@nestjs/common';
+import {INVALID_PASSWORD_CODE} from '@wisp/contracts';
 import Redis from 'ioredis';
 import {DataSource, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
+import {authError} from '@core/errors/wisp-error';
 import {SessionService} from '@core/session/session.service';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
@@ -95,13 +96,12 @@ function buildService() {
 }
 
 describe('AccountDeletionService', () => {
-	it('rejects with UnauthorizedException when the password confirmation fails and performs no destructive step', async () => {
+	it('rejects a failed password confirmation and performs no destructive step', async () => {
 		const {service, twoFactorService, sessionService, dataSource, consentRevocationService} = buildService();
-		twoFactorService.confirmIdentity.mockRejectedValue(new UnauthorizedException());
+		const refusal = authError(401, INVALID_PASSWORD_CODE);
+		twoFactorService.confirmIdentity.mockRejectedValue(refusal);
 
-		await expect(service.deleteAccount('account-id', 'wrong-password', undefined)).rejects.toThrow(
-			UnauthorizedException,
-		);
+		await expect(service.deleteAccount('account-id', 'wrong-password', undefined)).rejects.toBe(refusal);
 		expect(sessionService.revokeAllCredentials).not.toHaveBeenCalled();
 		expect(consentRevocationService.revokeSessions).not.toHaveBeenCalled();
 		expect(dataSource.transaction).not.toHaveBeenCalled();

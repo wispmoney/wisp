@@ -2,6 +2,7 @@ import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
 import {getRepositoryToken} from '@nestjs/typeorm';
+import {MERCHANT_ERROR_MESSAGES} from '@wisp/contracts';
 import type {RecurringSeriesLists} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import Redis from 'ioredis';
@@ -504,6 +505,11 @@ describe('Merchant logos', () => {
 
 		const refused = await other.agent.get(logoUrl).expect(404);
 		expect(refused.headers).not.toHaveProperty('cache-control');
+		expect(refused.body).toEqual({
+			statusCode: 404,
+			code: 'merchant_logo_not_found',
+			message: MERCHANT_ERROR_MESSAGES.merchant_logo_not_found,
+		});
 		await owner.agent.get(logoUrl.replace(/[0-9a-f]{64}$/, 'b'.repeat(64))).expect(404);
 		await request(app.getHttpServer()).get(logoUrl).expect(401);
 
