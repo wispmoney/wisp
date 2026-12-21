@@ -182,7 +182,7 @@ describe('CategorizationPipeline', () => {
 		expect(renewals.map(({ids}) => ids.length)).toEqual([2, 1]);
 	});
 
-	it('does not send a group the batch no longer holds', async () => {
+	it('sends only the groups the batch holds', async () => {
 		const first = createBankTransaction({id: 'first-merchant', counterpartyName: 'Example Cafe'});
 		const second = createBankTransaction({id: 'second-merchant', counterpartyName: 'Example Shop'});
 		const queryBuilder = createUpdateQueryBuilder([claimedRows(first.id, second.id), {affected: 1}, claimedRows()]);
@@ -307,7 +307,7 @@ describe('CategorizationPipeline', () => {
 		]);
 	});
 
-	it('persists the actual result provider and model instead of configured defaults', async () => {
+	it('persists the provider and model the result names', async () => {
 		const transaction = createBankTransaction({id: 'routed-transaction'});
 		const result = {
 			correlationId: transaction.id,

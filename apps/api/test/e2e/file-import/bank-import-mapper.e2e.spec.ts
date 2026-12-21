@@ -1395,7 +1395,7 @@ describe('Bank import column mapper', () => {
 		});
 	});
 
-	it('routes a file that names no account by the bank its owner named and the currency they chose, also one the ECB no longer publishes, as Revolut files go', async () => {
+	it('routes a file that names no account by the bank its owner named and the currency they chose, also one the ECB has stopped publishing, as Revolut files go', async () => {
 		const {owner, agent} = await createOwner();
 		mapLayout.mockResolvedValueOnce(ANSWER.balance);
 		const proposed = await propose(agent, BALANCE_CSV).expect(201);
