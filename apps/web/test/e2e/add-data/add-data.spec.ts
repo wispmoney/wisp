@@ -62,6 +62,7 @@ test.describe('Add data', () => {
     await expect(files.checkHeading).toBeVisible();
     await files.confirm();
     await expect(sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+    await expect(files.fact('New transactions')).toContainText('3');
     const box = (await sheet.boundingBox())!;
     expect(box.x).toBeGreaterThan(720);
     expect(Math.round(box.y)).toBe(8);

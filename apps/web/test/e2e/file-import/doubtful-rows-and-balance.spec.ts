@@ -185,7 +185,7 @@ test.describe('possible duplicates and balances', () => {
     await expect(firstChoices.nth(2)).toHaveAccessibleName("No, it's a new transaction");
     await expect(dialog.getByRole('button', {name: /^Save/})).toBeDisabled();
 
-    const amounts = first.locator('.numeric');
+    const amounts = first.getByText(/^[-−]€23\.40$/);
     await expect(amounts).toHaveCount(3);
     const rights = await Promise.all(
       (await amounts.all()).map(async (amount) => {
