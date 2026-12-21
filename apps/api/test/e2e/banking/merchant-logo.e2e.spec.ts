@@ -14,11 +14,6 @@ import TestAgent from 'supertest/lib/agent';
 import {In, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {
-	FILL_MERCHANT_LOGO_COLORS_JOB,
-	MERCHANT_LOGO_QUEUE,
-	MERCHANT_LOGO_RECONCILE_SCHEDULER_ID,
-} from '@core/queue/queue.constants';
 import {REDIS} from '@core/redis/redis.constants';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankTransactionCategorizationUnavailableError} from '@modules/banking/categorization/bank-transaction-categorization.provider';
@@ -31,6 +26,11 @@ import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/cate
 import {LogoDevClient, LogoDevResult} from '@modules/banking/merchant-logos/logo-dev.client';
 import * as maskConversion from '@modules/banking/merchant-logos/merchant-logo-mask';
 import {MerchantLogoMaskService} from '@modules/banking/merchant-logos/merchant-logo-mask.service';
+import {
+	FILL_MERCHANT_LOGO_COLORS_JOB,
+	MERCHANT_LOGO_QUEUE,
+	MERCHANT_LOGO_RECONCILE_SCHEDULER_ID,
+} from '@modules/banking/merchant-logos/merchant-logo-queue.constants';
 import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
 import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
 import {MerchantSiteFetcher, MerchantSiteResponse} from '@modules/banking/merchant-logos/merchant-site-fetcher';

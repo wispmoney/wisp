@@ -2,7 +2,7 @@ import {CanActivate, ExecutionContext, Injectable} from '@nestjs/common';
 import {OPERATOR_ERROR_MESSAGES, type OperatorErrorCode} from '@wisp/contracts';
 import {Request} from 'express';
 
-import {WispError} from '@core/errors/wisp-error';
+import {WispError} from '@core/errors/wisp.error';
 import {AuthenticatedSession} from '@core/session/authenticated-session.interface';
 import {Account} from '@modules/account/account.entity';
 import {TwoFactorService} from '@modules/account/two-factor.service';

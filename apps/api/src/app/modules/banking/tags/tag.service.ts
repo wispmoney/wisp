@@ -15,21 +15,18 @@ import {
 import {EntityManager, In, Repository, SelectQueryBuilder} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
-import {invalidRequest} from '@core/errors/wisp-error';
+import {invalidRequest} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
 
+import {type ReportingOwner, totalsCurrency} from '../amount-conversion/reporting-currency';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
 import {leaveEditedRowsOutOfUndo, lockOwnerCorrections} from '../corrections/correction-records';
-import {tagError} from '../errors/banking-errors';
+import {tagError} from '../errors/banking.error';
 import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
-import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
-import {
-	SQL_BASE_AMOUNT_CENTS,
-	applyBankTransactionFilters,
-	createOwnerScopedQuery,
-} from '../services/bank-transaction-filters';
-import {ImportedRowRecordsRegistry} from '../services/imported-row-records';
+import {formatCents} from '../reports/bank-transaction-summary';
+import {periodGrid} from '../reports/calendar';
+import {type Report, compareReportPeriod} from '../reports/report-scope';
 import {
 	type PeriodKeys,
 	type ReportOwner,
@@ -37,11 +34,14 @@ import {
 	askedPeriod,
 	futurePeriodRefusal,
 	reportCalendar,
-} from '../services/report-scope.service';
-import {formatCents} from '../summary/bank-transaction-summary';
-import {periodGrid} from '../summary/calendar';
-import {type Report, compareReportPeriod} from '../summary/report-scope';
-import {type ComparedPeriod, addUpSpending, compareSpending} from '../summary/spending-comparison';
+} from '../reports/report-scope.service';
+import {type ComparedPeriod, addUpSpending, compareSpending} from '../reports/spending-comparison';
+import {
+	SQL_BASE_AMOUNT_CENTS,
+	applyBankTransactionFilters,
+	createOwnerScopedQuery,
+} from '../transactions/bank-transaction-filters';
+import {ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
 import {Tag} from './tag.entity';
 
 @Injectable()

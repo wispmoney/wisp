@@ -14,7 +14,7 @@ import {createHash} from 'node:crypto';
 
 import {BANK_TRANSACTION_DIRECTIONS, type BankTransactionDirection} from '../bank-transaction-direction';
 import {parseMerchantKey} from '../categorization/bank-transaction-merchant-key';
-import {divideRounded, formatCents, medianCents} from '../summary/bank-transaction-summary';
+import {divideRounded, formatCents, medianCents} from '../reports/bank-transaction-summary';
 import {isOrdinaryRetailCategory} from './recurring-series-eligibility';
 
 export type RecurringCandidate = {

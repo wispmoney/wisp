@@ -7,13 +7,13 @@ import {formatBankTransactionLocation, normalizeBankTransactionLocation} from '.
 import {normalizeBankTransactionType} from '../bank-transaction-type';
 import {BankTransaction} from '../bank-transaction.entity';
 import {truncate} from '../banking.utils';
-import {countryNameFromAlpha3} from '../country-name';
 import {
 	BankTransactionCategorizationInput,
 	CATEGORIZATION_HASHED_FIELDS,
 	MAX_HISTORY_NOTE_LENGTH,
 } from './bank-transaction-categorization-input.schema';
 import {BANK_TRANSACTION_CATEGORIZATION_MAX_WEB_SEARCH_QUERY_LENGTH} from './bank-transaction-categorization.constants';
+import {countryNameFromAlpha3} from './country-name';
 
 const MAX_REMITTANCE_INFORMATION_LENGTH = 2_000;
 const MAX_WEB_SEARCH_MERCHANT_NAME_LENGTH = 160;

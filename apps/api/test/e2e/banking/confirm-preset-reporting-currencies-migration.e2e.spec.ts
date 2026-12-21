@@ -4,7 +4,7 @@ import {DataSource, Repository} from 'typeorm';
 
 import {ConfirmPresetReportingCurrencies20261119150000} from '@core/database/migrations/20261119150000-confirm-preset-reporting-currencies';
 import {Account} from '@modules/account/account.entity';
-import {ReportingCurrencyService} from '@modules/banking/services/reporting-currency.service';
+import {ReportingCurrencyService} from '@modules/banking/amount-conversion/reporting-currency.service';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';

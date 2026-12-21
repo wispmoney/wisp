@@ -6,9 +6,9 @@ import {Repository} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
+import {ReportingCurrencyService} from '@modules/banking/amount-conversion/reporting-currency.service';
 import {addDays} from '@modules/banking/banking.utils';
-import {McpReaderService} from '@modules/banking/services/mcp-reader.service';
-import {ReportingCurrencyService} from '@modules/banking/services/reporting-currency.service';
+import {McpReaderService} from '@modules/banking/mcp/mcp-reader.service';
 
 import {BankingFixtures, CURRENCY_EXCHANGE_EVENT} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';

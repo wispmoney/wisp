@@ -25,27 +25,27 @@ import {
 import {type EntityManager, Repository, type SelectQueryBuilder} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
-import {invalidRequest} from '@core/errors/wisp-error';
+import {invalidRequest} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
 
+import {type ReportingOwner, totalsCurrency} from '../amount-conversion/reporting-currency';
 import {sqlHiddenAccount, sqlPending} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays, safeErrorName} from '../banking.utils';
 import type {MerchantKind} from '../categorization/bank-transaction-categorization.types';
-import {recurringError} from '../errors/banking-errors';
+import {recurringError} from '../errors/banking.error';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {ownedBankAccountSql} from '../owned-rows-sql';
-import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
+import {formatCents, sumCents} from '../reports/bank-transaction-summary';
+import {addMonths, lastDayOfCalendarMonth} from '../reports/calendar';
+import type {CoverageOwner} from '../reports/data-coverage.service';
+import {type Report, monthPeriod} from '../reports/report-scope';
+import {RANGE_BACKWARDS, type ReportOwner, ReportScopeService} from '../reports/report-scope.service';
 import {
 	SQL_COUNTED_IN_TOTALS,
 	SQL_MERCHANT_KEY_NAME,
 	createOwnerScopedQuery,
-} from '../services/bank-transaction-filters';
-import type {CoverageOwner} from '../services/data-coverage.service';
-import {RANGE_BACKWARDS, type ReportOwner, ReportScopeService} from '../services/report-scope.service';
-import {formatCents, sumCents} from '../summary/bank-transaction-summary';
-import {addMonths, lastDayOfCalendarMonth} from '../summary/calendar';
-import {type Report, monthPeriod} from '../summary/report-scope';
+} from '../transactions/bank-transaction-filters';
 import {type ContinuationPair, findContinuationPairs} from './recurring-continuation';
 import {RecurringContinuationUnlink} from './recurring-continuation-unlink.entity';
 import {inferRecurringIdentities} from './recurring-payee-identity';

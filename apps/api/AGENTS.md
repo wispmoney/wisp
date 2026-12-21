@@ -5,8 +5,8 @@ Paths are relative to `apps/api` unless they start at the repository root.
 ## Read before touching
 
 - `src/app/modules/banking/` and `src/app/modules/notifications/`: `docs/banking-invariants.md`. Code that writes derived values (categories, own transfers, exchanges, recurring series, merchant keys): `docs/derived-data-writes.md`.
-- The reporting currency and amount conversion (`src/app/modules/banking/services/reporting-currency.service.ts`, `src/app/modules/banking/services/bank-transaction-amount-conversion.service.ts`): `docs/reporting-currency.md`.
-- `src/app/modules/file-import/`, and sync's handling of imported rows (`src/app/modules/banking/sync-sweep.ts`, the takeover in `src/app/modules/banking/services/bank-transaction-persistence.service.ts`): `docs/file-import.md`.
+- The reporting currency and amount conversion (`src/app/modules/banking/amount-conversion/`): `docs/reporting-currency.md`.
+- `src/app/modules/file-import/`, and sync's handling of imported rows (`src/app/modules/banking/sync/sync-sweep.ts`, the takeover in `src/app/modules/banking/transactions/bank-transaction-persistence.service.ts`): `docs/file-import.md`.
 - `src/app/modules/banking/categorization/`: `docs/categorization.md`.
 - `src/app/modules/banking/bank-logos/`: `docs/bank-logos.md`.
 - `src/app/modules/banking/merchant-logos/`: `docs/merchant-logos.md`. Logos are for display and merchant spending totals only: categories, merchant keys and recurring payments never read them. Recurring detection reads only the merchant's identified `kind`.

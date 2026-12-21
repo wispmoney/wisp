@@ -1,7 +1,7 @@
 import {Injectable} from '@nestjs/common';
 import {PassportSerializer} from '@nestjs/passport';
 
-import {authError} from '@core/errors/wisp-error';
+import {authError} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 

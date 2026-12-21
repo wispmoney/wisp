@@ -3,12 +3,12 @@ import {InjectRepository} from '@nestjs/typeorm';
 import type {RecurringChange, RecurringChanges, RecurringChangesQuery, RecurringSeriesLine} from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
-import {invalidRequest} from '@core/errors/wisp-error';
+import {invalidRequest} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
 
 import {BankTransaction} from '../bank-transaction.entity';
-import {createOwnerScopedQuery} from '../services/bank-transaction-filters';
-import {type CoveredDays, DataCoverageService} from '../services/data-coverage.service';
+import {type CoveredDays, DataCoverageService} from '../reports/data-coverage.service';
+import {createOwnerScopedQuery} from '../transactions/bank-transaction-filters';
 import {priceChangeIn} from './recurring-changes';
 import {type DetectedRecurringSeries, earlierPaymentDay} from './recurring-series-detection';
 import {RecurringSeriesService} from './recurring-series.service';

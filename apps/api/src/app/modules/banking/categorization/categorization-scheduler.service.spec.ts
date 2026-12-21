@@ -1,13 +1,5 @@
 import {Logger} from '@nestjs/common';
 
-import {
-	BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE,
-	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
-	BANK_TRANSACTION_CATEGORIZATION_RECONCILE_SCHEDULER_ID,
-	CATEGORIZE_BANK_TRANSACTIONS_JOB,
-	RECONCILE_BANK_TRANSACTION_CATEGORIZATION_JOB,
-} from '@core/queue/queue.constants';
-
 import {createBankTransaction} from '../../../../../test/fixtures/bank-transaction.fixture';
 import {
 	CATEGORIZATION_OWNER_ID,
@@ -19,6 +11,13 @@ import {
 	BankTransactionCategorizationProviderError,
 	BankTransactionCategorizationUnavailableError,
 } from './bank-transaction-categorization.provider';
+import {
+	BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE,
+	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
+	BANK_TRANSACTION_CATEGORIZATION_RECONCILE_SCHEDULER_ID,
+	CATEGORIZE_BANK_TRANSACTIONS_JOB,
+	RECONCILE_BANK_TRANSACTION_CATEGORIZATION_JOB,
+} from './categorization-queue.constants';
 import {CATEGORIZATION_RETRY_BACKOFF_TYPE, categorizationRetryDelay} from './categorization-scheduler.service';
 
 describe('CategorizationScheduler queue scheduling', () => {

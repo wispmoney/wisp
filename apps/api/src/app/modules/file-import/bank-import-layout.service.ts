@@ -21,20 +21,17 @@ import {createHash, randomUUID} from 'node:crypto';
 import {DataSource, EntityManager, In, Not} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {invalidRequest} from '@core/errors/wisp-error';
+import {invalidRequest} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {identityBankName, nameBankIdentity, namedBankIdentities} from '@modules/banking/bank-identity';
-import {
-	BANK_CONNECTION_PROVIDERS,
-	DESTRUCTIVE_CONNECTION_STATUSES,
-} from '@modules/banking/services/banking-sync.constants';
+import {BANK_CONNECTION_PROVIDERS, DESTRUCTIVE_CONNECTION_STATUSES} from '@modules/banking/banking-sync.constants';
 
 import {BankImportLayoutProposal, LayoutProposalStatus} from './bank-import-layout-proposal.entity';
-import {BankImportLayoutRefusalException} from './bank-import-layout-refusal.exception';
+import {BankImportLayoutRefusalError} from './bank-import-layout-refusal.error';
 import {BankImportLayout, savedLayoutId} from './bank-import-layout.entity';
-import {BankImportRefusalException} from './bank-import-refusal.exception';
+import {BankImportRefusalError} from './bank-import-refusal.error';
 import {dailyLimitRetryAt, lockOwner} from './daily-limit';
 import {correctLayout} from './layout-correction';
 import {recordLayoutMisses} from './layout-misses';
@@ -73,10 +70,7 @@ function assertOpenProposal(
 	proposal: BankImportLayoutProposal,
 ): asserts proposal is BankImportLayoutProposal & {layout: CsvLayout} {
 	if (proposal.status === 'proposed' && proposal.layout) return;
-	throw new BankImportLayoutRefusalException(
-		409,
-		proposal.status === 'proposed' ? 'preview_pending' : 'preview_closed',
-	);
+	throw new BankImportLayoutRefusalError(409, proposal.status === 'proposed' ? 'preview_pending' : 'preview_closed');
 }
 
 @Injectable()
@@ -94,7 +88,7 @@ export class BankImportLayoutService {
 		const proposal = await this.dataSource
 			.getRepository(BankImportLayoutProposal)
 			.findOne({where: {id: proposalId, accountId: ownerId}});
-		if (!proposal) throw new BankImportLayoutRefusalException(404, 'preview_not_found');
+		if (!proposal) throw new BankImportLayoutRefusalError(404, 'preview_not_found');
 		assertOpenProposal(proposal);
 		const {layout} = proposal;
 		const [connections, layouts, fileAccounts] = await Promise.all([
@@ -172,7 +166,7 @@ export class BankImportLayoutService {
 
 	async removeLayout(ownerId: Account['id'], layoutId: string): Promise<void> {
 		const result = await this.dataSource.getRepository(BankImportLayout).delete({id: layoutId, accountId: ownerId});
-		if (!result.affected) throw new BankImportLayoutRefusalException(404, 'layout_not_found');
+		if (!result.affected) throw new BankImportLayoutRefusalError(404, 'layout_not_found');
 	}
 
 	async propose(
@@ -187,7 +181,7 @@ export class BankImportLayoutService {
 			]);
 			return proposal;
 		} catch (error) {
-			if (error instanceof BankImportRefusalException) {
+			if (error instanceof BankImportRefusalError) {
 				await recordLayoutMisses(this.dataSource.manager, ownerId, bankId, [
 					{outcome: 'mapper', refusalCode: error.code},
 				]);
@@ -271,16 +265,16 @@ export class BankImportLayoutService {
 				.getRepository(BankImportLayoutProposal)
 				.findOne({where: {id: proposalId, accountId: ownerId}}),
 		);
-		if (hashFile(file) !== proposal.fileHash) throw new BankImportLayoutRefusalException(400, 'other_file');
+		if (hashFile(file) !== proposal.fileHash) throw new BankImportLayoutRefusalError(400, 'other_file');
 		const defaultCurrency = await this.defaultCurrency(ownerId);
 		const corrected = correctLayout(proposal.layout, proposal.currencyNeeded, correction, defaultCurrency);
 		const validation = validateCsvLayout(corrected.layout);
-		if (!validation.ok) throw new BankImportLayoutRefusalException(400, 'layout_unreadable');
+		if (!validation.ok) throw new BankImportLayoutRefusalError(400, 'layout_unreadable');
 		const preview = await this.parseRunner.preview(file, validation.layout);
 		if (!preview.ok) {
 			if (preview.code === 'several_accounts' || preview.code === 'parse_timeout')
 				throw this.refuse(preview.code);
-			throw new BankImportLayoutRefusalException(400, 'layout_unreadable');
+			throw new BankImportLayoutRefusalError(400, 'layout_unreadable');
 		}
 		const saved = await this.dataSource.transaction(async (manager) => {
 			const locked = await this.lockProposal(manager, ownerId, proposalId);
@@ -306,15 +300,15 @@ export class BankImportLayoutService {
 	): Promise<BankImportLayoutResponse> {
 		const {bankName} = request;
 		const reserved = reservedBank(bankName);
-		if (reserved) throw new BankImportLayoutRefusalException(400, 'bank_name_reserved', {bank: reserved});
+		if (reserved) throw new BankImportLayoutRefusalError(400, 'bank_name_reserved', {bank: reserved});
 		return this.dataSource.transaction(async (manager) => {
 			await lockOwner(manager, ownerId);
 			const proposal = await this.lockProposal(manager, ownerId, proposalId);
 			const reservedForLayout = reservedLayoutBank(bankName, proposal.layout);
 			if (reservedForLayout)
-				throw new BankImportLayoutRefusalException(400, 'bank_name_reserved', {bank: reservedForLayout});
+				throw new BankImportLayoutRefusalError(400, 'bank_name_reserved', {bank: reservedForLayout});
 			if (proposal.currencyNeeded) {
-				if (request.currency === undefined) throw new BankImportLayoutRefusalException(400, 'currency_needed');
+				if (request.currency === undefined) throw new BankImportLayoutRefusalError(400, 'currency_needed');
 				if (!IMPORT_CURRENCY_CODES.has(request.currency))
 					throw invalidRequest([
 						{field: 'currency', rule: 'Must be a currency in use, or one the ECB has rates for.'},
@@ -326,7 +320,7 @@ export class BankImportLayoutService {
 			}
 			const layouts = manager.getRepository(BankImportLayout);
 			if ((await layouts.count({where: {accountId: ownerId}})) >= MAX_SAVED_LAYOUTS) {
-				throw new BankImportRefusalException('layout_limit_reached');
+				throw new BankImportRefusalError('layout_limit_reached');
 			}
 			const id = randomUUID();
 			const validation = validateCsvLayout({
@@ -335,9 +329,9 @@ export class BankImportLayoutService {
 				bank: bankName,
 				...(proposal.currencyNeeded ? {currency: {fixed: request.currency}} : {}),
 			});
-			if (!validation.ok) throw new BankImportLayoutRefusalException(409, 'preview_unusable');
+			if (!validation.ok) throw new BankImportLayoutRefusalError(409, 'preview_unusable');
 			if (Buffer.byteLength(JSON.stringify(validation.layout)) > MAX_SAVED_LAYOUT_BYTES) {
-				throw new BankImportRefusalException('layout_not_mappable');
+				throw new BankImportRefusalError('layout_not_mappable');
 			}
 			const saved = await layouts.save(
 				layouts.create({id, accountId: ownerId, layout: validation.layout, bankName, bankId: proposal.bankId}),
@@ -397,7 +391,7 @@ export class BankImportLayoutService {
 	private async fail(
 		proposal: BankImportLayoutProposal,
 		code: 'mapper_unavailable' | 'layout_not_mappable' | 'several_accounts',
-	): Promise<BankImportRefusalException> {
+	): Promise<BankImportRefusalError> {
 		await this.dataSource
 			.getRepository(BankImportLayoutProposal)
 			.update({id: proposal.id, accountId: proposal.accountId}, {status: 'failed', failureCode: code});
@@ -418,18 +412,18 @@ export class BankImportLayoutService {
 	}
 
 	private refuse(
-		code: ConstructorParameters<typeof BankImportRefusalException>[0],
+		code: ConstructorParameters<typeof BankImportRefusalError>[0],
 		extra: {retryAt?: string} = {},
-	): BankImportRefusalException {
+	): BankImportRefusalError {
 		this.logger.log(`Layout proposal refused: ${code}`);
-		return new BankImportRefusalException(code, 1, undefined, undefined, extra.retryAt);
+		return new BankImportRefusalError(code, 1, undefined, undefined, extra.retryAt);
 	}
 }
 
 function openProposal(proposal: BankImportLayoutProposal | null): BankImportLayoutProposal & {layout: CsvLayout} {
-	if (!proposal) throw new BankImportLayoutRefusalException(404, 'preview_not_found');
+	if (!proposal) throw new BankImportLayoutRefusalError(404, 'preview_not_found');
 	assertOpenProposal(proposal);
-	if (proposal.expiresAt.getTime() <= Date.now()) throw new BankImportRefusalException('layout_proposal_expired');
+	if (proposal.expiresAt.getTime() <= Date.now()) throw new BankImportRefusalError('layout_proposal_expired');
 	return proposal;
 }
 

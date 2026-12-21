@@ -6,12 +6,12 @@ import {LessThan, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
+
 import {
 	ACCOUNT_CLEANUP_QUEUE,
 	DELETE_UNCONFIRMED_ACCOUNTS_JOB,
 	UNCONFIRMED_ACCOUNT_CLEANUP_SCHEDULER_ID,
-} from '@core/queue/queue.constants';
-
+} from './account-cleanup-queue.constants';
 import {AccountDeletionService} from './account-deletion.service';
 import {Account} from './account.entity';
 

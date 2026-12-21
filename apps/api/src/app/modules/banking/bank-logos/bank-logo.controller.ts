@@ -3,9 +3,9 @@ import {Throttle, minutes} from '@nestjs/throttler';
 import type {BankLogo} from '@wisp/contracts';
 import {Response} from 'express';
 
-import {immutablePng} from '../logo-cache';
 import {bankLogoName} from './bank-logo-reference';
 import {BankLogoService} from './bank-logo.service';
+import {immutablePng} from './logo-cache';
 
 @Controller('bank-connections/aspsps/logos')
 export class BankLogoController {
