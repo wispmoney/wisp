@@ -540,7 +540,7 @@ for (const {width, text, overflowChecks, label} of [
   {width: 340, text: 1, overflowChecks: [], label: ''},
   {width: 320, text: 1.5, overflowChecks: ['200%'], label: ' with large text'},
 ]) {
-  test(`while the list and then the balance line load at ${width}px${label}, their placeholders are as wide and tall as what replaces them`, async ({
+  test(`while the list and then the balance line load at ${width}px${label}, the total balance shows as loading and their placeholders are as wide and tall as what replaces them`, async ({
     page,
     bankData,
   }) => {
@@ -583,6 +583,7 @@ for (const {width, text, overflowChecks, label} of [
       await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
       const placeholder = page.getByRole('status', {name: 'Loading accounts'});
       await expect(placeholder).toBeVisible();
+      await expect(accounts.total).toHaveAttribute('aria-busy', 'true');
       await expectNoHorizontalOverflow(page);
       for (const size of overflowChecks) {
         const larger = await page.addStyleTag({content: `html { font-size: ${size}; }`});
@@ -618,11 +619,13 @@ for (const {width, text, overflowChecks, label} of [
       expect(await boxOf(group)).toEqual(second);
       expect(await boxOf(firstRow)).toEqual(placeholderRow);
       await expect(accounts.total.locator('[data-slot="plot-placeholder"]')).toBeVisible();
+      await expect(accounts.total).toHaveAttribute('aria-busy', 'true');
 
       releaseTrend();
       await expect(accounts.balanceNote(accounts.total)).toBeVisible();
       expect(trendBeforeList).toBe(false);
       await expect(accounts.balanceLine(accounts.total)).toBeVisible();
+      await expect(accounts.total).not.toHaveAttribute('aria-busy');
       expect(await boxOf(accounts.total)).toEqual(first);
       expect(await boxOf(group)).toEqual(second);
       expect(await boxOf(firstRow)).toEqual(placeholderRow);
