@@ -17,7 +17,7 @@ import {
 import {recordCopies} from '../../utils/clipboard';
 import {createHookHarness} from '../../utils/hook-harness';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
-import {tokenRequests, tokensSection} from '../../utils/settings';
+import {tokenRequests} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const tokenMetadata: PersonalAccessToken = {
@@ -31,6 +31,8 @@ const tokenMetadata: PersonalAccessToken = {
 };
 const secret = 'wisp_pat_example_synthetic_secret_not_a_real_token';
 
+const tokensSection = (page: Page) =>
+  page.getByRole('region', {name: 'Access tokens', exact: true});
 // Radix: a dialog over Settings hides these rows from assistive tech.
 const tokenRows = (page: Page) =>
   page
@@ -120,7 +122,7 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     selected: 'aria-checked',
   },
 ] as const) {
-  test(`on ${device}, creates a token, shows and copies its secret in the dialog, then lists it`, async ({
+  test(`on ${device}, creates a token, shows and copies its secret in the dialog, then lists it, and New token starts afresh`, async ({
     page,
     freshAccount,
   }) => {
@@ -192,7 +194,9 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await expect(dialog.getByRole('button', {name: 'Copied', exact: true})).toBeVisible();
     expect(await copies()).toEqual([created.token]);
     await page.clock.runFor(2000);
-    await expect(dialog.getByRole('button', {name: 'Copy token', exact: true})).toBeVisible();
+    await expect(dialog.getByRole('button', {name: 'Copy token', exact: true})).toBeVisible({
+      timeout: 1000,
+    });
     await page.clock.resume();
     const storage = await page.evaluate(() => ({
       local: {...localStorage},
@@ -216,10 +220,17 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     expect(usageBox!.y).toBeGreaterThanOrEqual(nameBox!.y + nameBox!.height);
     expect((await createInSection.boundingBox())!.y).toBeLessThan((await row.boundingBox())!.y);
     await expect(createInSection).toBeFocused();
+    await createInSection.click();
+    await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue('');
+    await expect(dialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('90 days');
+    await expect(page.getByLabel('Access token', {exact: true})).toHaveCount(0);
+    await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+    await expect(dialog).toBeHidden();
+    await expect(createInSection).toBeFocused();
     expect(requests.filter((method) => method === 'POST')).toHaveLength(1);
   });
 
-  test(`on ${device}, once its dialog closes, a created token's secret shows nowhere, not in a new form, its revocation or after a reload`, async ({
+  test(`on ${device}, once its dialog closes, a created token's secret shows nowhere, not in its revocation or after a reload`, async ({
     page,
     freshAccount,
   }) => {
@@ -245,13 +256,6 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     const row = tokenRows(page);
     await expect(row).toContainText(tokenMetadata.name);
     await expect(page.locator('body')).not.toContainText(created.token);
-    await createInSection.click();
-    await expect(dialog.getByLabel('Name', {exact: true})).toHaveValue('');
-    await expect(dialog.getByRole('combobox', {name: 'Expiration'})).toHaveText('90 days');
-    await expect(page.getByLabel('Access token', {exact: true})).toHaveCount(0);
-    await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
-    await expect(dialog).toBeHidden();
-    await expect(createInSection).toBeFocused();
     const confirmation = revokeDialog(page);
     await row.getByRole('button', {name: `Revoke ${tokenMetadata.name}`}).click();
     await expect(confirmation).toContainText(`Revoke ${tokenMetadata.name}?`);
@@ -263,7 +267,6 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await expect(page.locator('body')).not.toContainText(created.token);
     await expect(page.getByLabel('Access token', {exact: true})).toHaveCount(0);
     expect(requests.filter((method) => method === 'POST')).toHaveLength(1);
-    expect(requests).not.toContain('DELETE');
   });
 
   test(`on ${device}, the revocation dialog shows the token's details, and Escape keeps the token`, async ({

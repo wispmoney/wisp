@@ -3,9 +3,10 @@ import type {Page} from '@playwright/test';
 import {API_URL, expect, settingsDialog, test} from '../../fixtures';
 import {recordCopies} from '../../utils/clipboard';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
-import {connectSteps, tokenRequests, tokensSection} from '../../utils/settings';
+import {tokenRequests} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 
+const connectSteps = (page: Page) => page.getByRole('region', {name: 'Connect an AI tool'});
 const serverUrl = (page: Page) => new URL(`${API_URL.replace(/\/+$/, '')}/mcp`, page.url()).href;
 
 for (const {device, width, minTouchHeight} of [
@@ -35,7 +36,7 @@ for (const {device, width, minTouchHeight} of [
     await page.setViewportSize({width, height: 900});
     const requests = tokenRequests(page);
     await page.goto('/settings/integrations');
-    const section = tokensSection(page);
+    const section = page.getByRole('region', {name: 'Access tokens', exact: true});
     const connect = connectSteps(page);
     await expect(connect).toBeVisible();
     await animationsSettled(settingsDialog(page).root);

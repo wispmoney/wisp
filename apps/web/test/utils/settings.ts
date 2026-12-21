@@ -8,11 +8,6 @@ export async function clickSwitchRowCorner(row: Locator) {
   await row.click({position: {x: 4, y: box.height - 6}});
 }
 
-export const tokensSection = (page: Page) =>
-  page.getByRole('region', {name: 'Access tokens', exact: true});
-
-export const connectSteps = (page: Page) => page.getByRole('region', {name: 'Connect an AI tool'});
-
 export function tokenRequests(page: Page) {
   const requests: string[] = [];
   page.on('request', (request) => {
