@@ -399,11 +399,15 @@ for (const viewport of [
       await page.reload();
     };
 
-    test('a hidden bill stays under Hidden after a reload', async ({page}) => {
+    test('a hidden bill stays under Hidden after a reload, and opens from there', async ({
+      page,
+    }) => {
       await hideGymAndReload(page);
       await closeDetails(page);
       await page.getByRole('button', {name: 'Show 1 ended · 1 hidden'}).click();
-      await expect(row(section(page, 'Hidden'), 'Example Gym')).toBeVisible();
+      await row(section(page, 'Hidden'), 'Example Gym').getByRole('button').click();
+      await expect(detail(page)).toContainText('Example Gym');
+      await expect(hideSwitch(page)).toBeChecked();
     });
 
     test('showing a hidden bill counts it in the total again', async ({page}) => {

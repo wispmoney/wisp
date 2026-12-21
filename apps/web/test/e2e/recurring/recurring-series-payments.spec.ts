@@ -247,6 +247,8 @@ test('a long history lists its newest ten payments and loads the rest page by pa
   await expect(listed).toHaveCount(10);
   expect(await listedIds(page, longHistory)).toEqual(newest(10));
 
+  await expect(detail(page).getByRole('link', {name: 'All 35', exact: true})).toBeVisible();
+
   const loadMore = detail(page).getByRole('button', {name: 'Load more'});
   for (const count of [20, 30, 35]) {
     await loadMore.click();
