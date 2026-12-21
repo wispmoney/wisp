@@ -119,7 +119,6 @@ test('a connection in trouble shows its reason, with Reconnect when reconnecting
       ...MOCK_CONNECTION,
       syncStatus: 'FAILED',
       lastSuccessfulSyncAt: '2026-11-19T10:00:00.000Z',
-      lastSyncError: 'Synthetic bank refresh failed.',
     }),
   ).toEqual({
     tone: 'warning',

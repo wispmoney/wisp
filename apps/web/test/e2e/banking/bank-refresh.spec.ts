@@ -485,7 +485,6 @@ test.describe('refreshing banks while the app is used', () => {
                 ...REFRESH_RESULT,
                 status: 'FAILED',
                 transactionsAdded: 0,
-                errorMessage: 'Example bank is unavailable.',
               }
             : REFRESH_RESULT,
         );

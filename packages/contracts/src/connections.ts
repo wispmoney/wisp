@@ -300,7 +300,6 @@ export type BankConnection = {
 	/** The last run that fetched everything; null when none has. */
 	lastSuccessfulSyncAt: string | null;
 	createdAt: string;
-	lastSyncError: string | null;
 	nextSyncAt: string | null;
 	syncStatus: BankSyncStatus;
 	/** The reporting currency; null while there is none or its amounts are being converted (`GET /reporting-currency`). */
@@ -354,7 +353,6 @@ export type BankSyncRun = {
 	balancesFetched: number;
 	transactionsFetched: number;
 	transactionsAdded: number;
-	errorMessage: string | null;
 	rateLimitSource: 'enable-banking' | null;
 	retryAfterSeconds: number | null;
 };

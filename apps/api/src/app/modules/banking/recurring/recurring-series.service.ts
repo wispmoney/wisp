@@ -28,7 +28,6 @@ import {rawQuery} from '@core/database/raw-query';
 import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
-import {RANGE_BACKWARDS, RECURRING_EXPECTED_TOO_LONG} from '../api/constants/banking-messages.constants';
 import {sqlHiddenAccount, sqlPending} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays, safeErrorName} from '../banking.utils';
@@ -43,7 +42,7 @@ import {
 	createOwnerScopedQuery,
 } from '../services/bank-transaction-filters';
 import type {CoverageOwner} from '../services/data-coverage.service';
-import {type ReportOwner, ReportScopeService} from '../services/report-scope.service';
+import {RANGE_BACKWARDS, type ReportOwner, ReportScopeService} from '../services/report-scope.service';
 import {formatCents, sumCents} from '../summary/bank-transaction-summary';
 import {addMonths, lastDayOfCalendarMonth} from '../summary/calendar';
 import {type Report, monthPeriod} from '../summary/report-scope';
@@ -196,7 +195,9 @@ export class RecurringSeriesService {
 		const days = toDayNumber(query.to) - toDayNumber(query.from) + 1;
 		if (days < 1) throw invalidRequest([{field: 'to', rule: RANGE_BACKWARDS}]);
 		if (days > RECURRING_EXPECTED_MAX_DAYS)
-			throw invalidRequest([{field: 'to', rule: RECURRING_EXPECTED_TOO_LONG}]);
+			throw invalidRequest([
+				{field: 'to', rule: `The range can cover at most ${RECURRING_EXPECTED_MAX_DAYS} days.`},
+			]);
 		const report = await this.reportScopeService.scoped(owner, scope, query.asOf);
 		const scopeOf = report.describe({start: null, end: query.asOf});
 		return {...(await this.readExpected(owner, query, countedBy(report, query.asOf))), scope: scopeOf};

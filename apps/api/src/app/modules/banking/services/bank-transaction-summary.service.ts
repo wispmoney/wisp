@@ -38,10 +38,6 @@ import {rawQuery} from '@core/database/raw-query';
 import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
-import {
-	BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH,
-	PERIOD_SPENDING_FUTURE_PERIOD,
-} from '../api/constants/banking-messages.constants';
 import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
@@ -230,7 +226,7 @@ export class BankTransactionSummaryService {
 		const {period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
 		const start = grid.startOf(period);
-		if (start > asOf) throw futurePeriodRefusal(scope, PERIOD_SPENDING_FUTURE_PERIOD);
+		if (start > asOf) throw futurePeriodRefusal(scope);
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {bankAccountIds} = report;
 		const readRows = async () => {
@@ -326,7 +322,8 @@ export class BankTransactionSummaryService {
 	): Promise<ScopedBankTransactionSummary> {
 		const calendar = reportCalendar(owner, scope);
 		const {grid, start, end} = reportPeriod(scope, calendar, asOf, month ? monthStart(month, calendar) : asOf);
-		if (asOf < start) throw invalidRequest([{field: 'month', rule: BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH}]);
+		if (asOf < start)
+			throw invalidRequest([{field: 'month', rule: "The summary month can't start after the given date."}]);
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {summary, usual, comparisons, oldest, stored} = await this.buildSummary(
 			owner,
