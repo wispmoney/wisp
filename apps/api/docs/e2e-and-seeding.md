@@ -29,7 +29,7 @@
 
 ## Seeded data
 
-- API E2E setup boots the application and runs `seedAccounts` for each spec file. It empties every queue before seeding and after each test, so leftover jobs never reach later mocks. It does not load the full banking dataset: create the rows a spec depends on with `BankingFixtures`.
+- Each spec file's start-up boots the application, recreates the schema and runs `seedAccounts`: about 3 s on a busy laptop. Setup empties every queue before seeding and after each test, so leftover jobs never reach later mocks. It loads no banking data: create the rows a spec depends on with `BankingFixtures`.
 - `scripts/seed-data/seed.constants.ts` holds the synthetic accounts. Among E2E specs, only the sign-in ones use them ("Test lint").
 - `npm run db:seed`, web E2E and Lighthouse run the full seed (`scripts/seed.ts`): API E2E accounts, development data, Lighthouse's owners (`apps/web/lighthouse/sign-in.cjs`) and web E2E's lifted sign-up limit.
 - `seedBankingData` is a full synthetic dataset with fixed row IDs, not a fixture factory: assert nothing on its exact contents.
@@ -42,7 +42,7 @@
 - Use `createBankingOwner` (`test/utils/banking-utils.ts`) for an isolated user with real signup, verification and login, plus one connection and an empty bank account. Pass the base currency explicitly and keep scenario rows local.
 - Share repeated setup mechanics and required record fields, not the inputs and assertions that explain a scenario. Keep dates, amounts, category states and ownership explicit when the behavior depends on them.
 - Keep a helper in its spec until several specs need the same contract, then move it into `test/utils` or `test/fixtures`; build no generic repository or provider mocks.
-- Split a spec only when the setup gets clearer: each file boots its own application and schema, so splitting doesn't speed tests.
+- Split a spec only when the setup gets clearer: each file adds a start-up, so splitting doesn't speed tests.
 - A test of what a categorization sweep sends runs in its own spec file, so no other test's waiting rows are in the database.
 
 ## Test lint
