@@ -143,8 +143,11 @@ test.describe('a merchant opened from Insights on a phone', () => {
       ].map(async (part) => (await boxOf(part)).y),
     );
     expect(tops).toEqual([...tops].sort((a, b) => a - b));
-
     await expect(details.names).toHaveCount(0);
+  });
+
+  test('unfolds its statement names, each with its payments', async ({page}) => {
+    const {details} = await openBurger(page);
     await details.foldNames.click();
     await expect(details.foldNames).toHaveText('2 names on your statements');
     await expect(details.foldNames).toHaveAttribute('aria-expanded', 'true');
@@ -153,10 +156,8 @@ test.describe('a merchant opened from Insights on a phone', () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test('its chart puts an inspected month in the total, then shows spending per year', async ({
-    page,
-  }) => {
-    const {details, periods} = await openBurger(page);
+  test('its chart puts an inspected month in the total', async ({page}) => {
+    const {details} = await openBurger(page);
     const {overTime, readout, interval} = details;
     const name = details.name(BURGER);
     const surface = panelChart(overTime).locator('svg.recharts-surface');
@@ -181,6 +182,11 @@ test.describe('a merchant opened from Insights on a phone', () => {
     await expect(
       overTime.getByRole('table', {name: 'Spending per month'}).getByRole('row'),
     ).toHaveCount(13);
+  });
+
+  test('its chart shows spending per year', async ({page}) => {
+    const {details, periods} = await openBurger(page);
+    const {overTime, interval} = details;
     await interval.getByRole('radio', {name: 'Year'}).click();
     await expect(overTime.getByRole('table', {name: 'Spending per year'})).toContainText('2026€70');
     await expectNoHorizontalOverflow(page);

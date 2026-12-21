@@ -202,18 +202,16 @@ async function openMerchant(details: ReturnType<typeof transactionDetails>, scen
 
 for (const scenario of scenarios) {
   test.describe(`on ${scenario.name}`, () => {
-    test('transaction details stack the amount, date, type and merchant inside the panel', async ({
+    test('transaction details list the payments around this one and the merchant’s months, at an address that keeps the search', async ({
       page,
       bankData,
     }) => {
       const {details} = await openTransaction(page, bankData, scenario);
-      const {root: inspector, merchant: history, amount, paymentsAround} = details;
-      const kind = inspector.locator('header').getByText('Transaction', {exact: true});
+      const {paymentsAround} = details;
       await expect(paymentsAround.getByRole('listitem')).toHaveText(scenario.opened.around);
       await expect(paymentsAround.locator('[aria-current="true"]')).toContainText(
         scenario.opened.around[1],
       );
-      await cornerLine(inspector, inspector, kind, false);
       await expect(details.history.getByRole('button', {name: /^All \d+ payments$/})).toHaveText(
         'All 28 payments',
       );
@@ -222,6 +220,17 @@ for (const scenario of scenarios) {
       const listView = new URL(page.url()).search;
       expect(listView).toContain('search=Burger');
       expect(listView).toContain('amount');
+    });
+
+    test('transaction details stack the amount, date, type and merchant inside the panel', async ({
+      page,
+      bankData,
+    }) => {
+      const {details} = await openTransaction(page, bankData, scenario);
+      const {root: inspector, merchant: history, amount} = details;
+      const kind = inspector.locator('header').getByText('Transaction', {exact: true});
+      await cornerLine(inspector, inspector, kind, false);
+      await expect(details.months.getByRole('row')).toHaveCount(13);
       await enlarge(inspector, scenario.scale);
       await animationsSettled(inspector);
       const date = inspector.getByRole('definition').filter({hasText: /^1[34] Oct 2026$/});
@@ -383,12 +392,9 @@ for (const scenario of scenarios) {
         );
     });
 
-    test('the merchant marks this payment in its list, scrolls to its last one, and Back returns focus to the merchant line', async ({
-      page,
-      bankData,
-    }) => {
+    test('the merchant marks this payment in its list', async ({page, bankData}) => {
       const {details} = await openTransaction(page, bankData, scenario);
-      const {root: inspector, merchant: history} = details;
+      const {root: inspector} = details;
       const {region, merchant} = await openMerchant(details, scenario);
       await merchant.loadMore.click();
       await expect(merchant.items).toHaveCount(20);
@@ -399,6 +405,19 @@ for (const scenario of scenarios) {
       await expect(current).toContainText(scenario.opened.listed);
       await expect(merchant.rows.first()).not.toHaveAttribute('aria-current');
       await expectDefaultTextLayout(merchant, scenario.scale);
+    });
+
+    test('Back from the end of the merchant’s list returns focus to the merchant line, in view', async ({
+      page,
+      bankData,
+    }) => {
+      const {details} = await openTransaction(page, bankData, scenario);
+      const {root: inspector, merchant: history} = details;
+      const {region, merchant} = await openMerchant(details, scenario);
+      await merchant.loadMore.click();
+      await expect(merchant.items).toHaveCount(20);
+      await enlarge(region, scenario.scale);
+      await animationsSettled(inspector);
       const last = merchant.rows.last();
       await region.hover();
       expect(await last.evaluate(isInView)).toBe(false);
