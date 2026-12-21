@@ -97,7 +97,7 @@ const amountBound = z
   .transform((value) => Math.round(value * 100) / 100)
   .refine((value) => isAmountBound(String(value)));
 
-const lenientListParam = <T extends z.ZodTypeAny>(item: T) => {
+export const lenientListParam = <T extends z.ZodTypeAny>(item: T) => {
   const value = item.optional().catch(undefined);
   return z.preprocess(
     (values: z.input<T>[]) => values,
