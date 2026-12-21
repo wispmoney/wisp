@@ -1,7 +1,7 @@
 import type {Page, Route} from '@playwright/test';
 import type {BankImportError, BankImportLayoutProposal} from '@wisp/contracts';
 
-import {API_URL, expect, test} from '../../fixtures';
+import {API_URL, addDataSheet, expect, test} from '../../fixtures';
 import {fulfillJson, holdRequests} from '../../utils/api-mocks';
 import {
   KNOWN_BANKS,
@@ -13,7 +13,7 @@ import {
   importSummary,
   mockFileImport,
   openImport,
-  openImportFromAddData,
+  pickAnotherBank,
   refused,
   reopenImport,
   sentForm,
@@ -101,7 +101,9 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       proposals: [proposed(layoutProposal(), held)],
     });
     await page.goto('/');
-    const dialog = await openImportFromAddData(page);
+    await page.getByRole('button', {name: 'Choose your bank'}).click();
+    const dialog = addDataSheet(page).root;
+    await pickAnotherBank(dialog);
     await dialog
       .getByTestId('bank-import-file-input')
       .setInputFiles([statement('statement-april.xml'), statement('export-example.csv')]);

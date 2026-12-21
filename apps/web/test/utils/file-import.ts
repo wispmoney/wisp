@@ -410,14 +410,6 @@ export async function pickAnotherBank(sheet: Locator) {
   await expect(sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
 }
 
-export async function openImportFromAddData(page: Page) {
-  await sidebar(page).addData.click();
-  const sheet = addDataSheet(page).root;
-  await sheet.getByRole('button', {name: /^Import a statement file/}).click();
-  await pickAnotherBank(sheet);
-  return sheet;
-}
-
 export async function openImport(page: Page) {
   await sidebar(page).addData.click();
   const sheet = addDataSheet(page).root;
