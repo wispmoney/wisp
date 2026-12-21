@@ -1,6 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {ImportReminder, ImportReminderList} from '@wisp/contracts';
+import {IMPORT_REMINDER_ERROR_MESSAGES, type ImportReminder, type ImportReminderList} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
@@ -206,7 +206,11 @@ describe('Import reminders', () => {
 
 		const unsubscribe = (body: object) =>
 			request(httpServer).post('/import-reminders/unsubscribe').set('Origin', webOrigin()).send(body);
-		await unsubscribe({token: 'A'.repeat(43)}).expect(404);
+		expect((await unsubscribe({token: 'A'.repeat(43)}).expect(404)).body).toEqual({
+			statusCode: 404,
+			code: 'import_reminder_not_found',
+			message: IMPORT_REMINDER_ERROR_MESSAGES.import_reminder_not_found,
+		});
 		await unsubscribe({}).expect(400);
 		await unsubscribe({token}).expect(204);
 		await unsubscribe({token}).expect(204);

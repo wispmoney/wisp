@@ -62,3 +62,13 @@ export type ImportReminderUpdate = {day: number | null};
 
 /** `POST /import-reminders/unsubscribe` body: the code in a reminder email's link. Answered 204, or 404 for no match. */
 export type ImportReminderUnsubscribe = {token: string};
+
+/**
+ * Why an import reminder request answered 404: the account is no shown imported-files account of the owner's, or no
+ * reminder has the unsubscribe link's code.
+ */
+export type ImportReminderErrorCode = 'import_reminder_not_found';
+
+export const IMPORT_REMINDER_ERROR_MESSAGES: Record<ImportReminderErrorCode, string> = {
+	import_reminder_not_found: 'This reminder no longer exists.',
+};

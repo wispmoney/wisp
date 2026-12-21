@@ -1,6 +1,11 @@
 import {InjectQueue} from '@nestjs/bullmq';
-import {Injectable, Logger, NotFoundException, OnModuleInit} from '@nestjs/common';
-import {IMPORT_REMINDERS_UNANSWERED_LIMIT, type ImportReminder, STATEMENT_OUT_OF_DATE_DAYS} from '@wisp/contracts';
+import {Injectable, Logger, OnModuleInit} from '@nestjs/common';
+import {
+	IMPORT_REMINDERS_UNANSWERED_LIMIT,
+	IMPORT_REMINDER_ERROR_MESSAGES,
+	type ImportReminder,
+	STATEMENT_OUT_OF_DATE_DAYS,
+} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import {randomBytes} from 'node:crypto';
 import {DataSource, EntityManager, In, Not} from 'typeorm';
@@ -9,6 +14,7 @@ import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {EmailService} from '@core/email/email.service';
+import {WispError} from '@core/errors/wisp-error';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
 import {
 	IMPORT_REMINDER_QUEUE,
@@ -24,7 +30,7 @@ import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
 
 export const IMPORT_REMINDER_SUBJECT = 'Time to import your bank statement';
-const IMPORT_REMINDER_NOT_FOUND = 'This reminder no longer exists.';
+const reminderNotFound = () => WispError.family(IMPORT_REMINDER_ERROR_MESSAGES)(404, 'import_reminder_not_found');
 const REMINDER_OFF_PATH = '/reminder-off';
 const SEND_FROM_HOUR = 9;
 const SEND_MINUTE = 5;
@@ -142,7 +148,7 @@ export class ImportReminderService implements OnModuleInit {
 
 	async update(accountId: Account['id'], bankAccountId: string, day: number | null): Promise<ImportReminder> {
 		const [row] = await this.read(accountId, bankAccountId);
-		if (!row) throw new NotFoundException(IMPORT_REMINDER_NOT_FOUND);
+		if (!row) throw reminderNotFound();
 		const updated = await this.dataSource
 			.createQueryBuilder()
 			.update(BankAccount)
@@ -168,7 +174,7 @@ export class ImportReminderService implements OnModuleInit {
 		const {affected} = await this.dataSource
 			.getRepository(BankAccount)
 			.update({importReminderToken: token}, {...KEEP_UPDATED_AT, importReminderDay: null});
-		if (affected === 0) throw new NotFoundException(IMPORT_REMINDER_NOT_FOUND);
+		if (affected === 0) throw reminderNotFound();
 	}
 
 	async sendDue(): Promise<number> {

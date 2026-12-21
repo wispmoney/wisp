@@ -113,14 +113,11 @@ const HTTP_EXCEPTION_FILES = {
 		`${SERVICES}/reporting-currency.service.ts`,
 		`${SERVICES}/report-scope.service.ts`,
 		`${BANKING}/tags/tag.service.ts`,
-		`${MODULES}/data-export/data-export.service.ts`,
 		`${FILE_IMPORT}/api/bank-import-upload.interceptor.ts`,
 		`${FILE_IMPORT}/bank-import-layout.service.ts`,
 		`${FILE_IMPORT}/bank-import.service.ts`,
 		`${FILE_IMPORT}/imported-row-records.service.ts`,
 		`${FILE_IMPORT}/layout-correction.ts`,
-		`${MODULES}/import-reminders/import-reminder.service.ts`,
-		`${MODULES}/test-data/test-data.service.ts`,
 	],
 };
 const SILENT_LIMIT_FILES = {
