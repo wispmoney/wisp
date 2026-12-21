@@ -1,3 +1,6 @@
+import type {Page} from '@playwright/test';
+import type {TestBankDataRequest} from '@wisp/contracts';
+
 import {
   HOME_NOW,
   OCTOBER_NOW,
@@ -109,10 +112,10 @@ test.describe('Home on a phone', () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test('Needs you says how many transactions wait to be categorized and from which day, opens them, and can be closed', async ({
-    page,
-    bankData,
-  }) => {
+  async function openWaitingHome(
+    page: Page,
+    bankData: (data: TestBankDataRequest) => Promise<unknown>,
+  ) {
     await bankData({
       syncedAt: '2026-11-05T11:00:00.000Z',
       accounts: [
@@ -126,24 +129,36 @@ test.describe('Home on a phone', () => {
     });
     for (const part of waitingToCategorize()) await bankData(part);
     await page.goto('/');
-    const waiting = home(page)
+    return home(page)
       .section('Needs you')
       .getByRole('listitem')
       .filter({hasText: 'will be categorized'});
+  }
+
+  test('Needs you says how many transactions wait to be categorized and from which day, and opens them', async ({
+    page,
+    bankData,
+  }) => {
+    const waiting = await openWaitingHome(page, bankData);
     for (const width of [390, 1440]) {
       await page.setViewportSize({width, height: 844});
       await expect(waiting).toContainText('1,240 transactions will be categorized from 3 Dec');
       await expect(waiting).toContainText('You can choose their categories yourself now');
       await expectNoHorizontalOverflow(page);
     }
-
     await waiting.getByRole('link', {name: 'Show'}).click();
     await expect(page).toHaveURL(/\/transactions\?waiting=true/);
-    await page.goBack();
+  });
+
+  test('the note about waiting transactions stays closed after a reload', async ({
+    page,
+    bankData,
+  }) => {
+    const waiting = await openWaitingHome(page, bankData);
     await waiting.getByRole('button', {name: 'Close'}).click();
     await expect(waiting).toHaveCount(0);
     await page.reload();
-    await expect(home(page).section('Needs you')).toBeVisible();
+    await expect(home(page).section('Needs you')).toContainText('2 uncategorized');
     await expect(waiting).toHaveCount(0);
   });
 });

@@ -1,3 +1,4 @@
+import type {Page} from '@playwright/test';
 import type {
   BankConnectionAuthorizationResponse,
   BankTransactionCategory,
@@ -16,7 +17,7 @@ import {expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {bankProvider, fulfillJson} from '../../utils/api-mocks';
 
-const sectionNames = (page: Parameters<typeof home>[0]) =>
+const sectionNames = (page: Page) =>
   page
     .getByRole('main')
     .getByRole('region')
@@ -222,30 +223,47 @@ test('while the month has no data yet, Home opens on the month the data runs to,
   await expect(monthButton).toHaveText('1 – 28 Oct');
 });
 
-const ARRANGED = ['Spending', 'Needs you', 'Latest transactions', 'Coming up', 'Total balance'];
+async function openArrangeHome(page: Page) {
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/');
+  await expect(home(page).section('Latest transactions')).toBeVisible();
+  const open = page.getByRole('button', {name: 'Arrange Home'});
+  await open.click();
+  const arrange = page.getByRole('dialog', {name: 'Arrange Home'});
+  return {
+    open,
+    arrange,
+    standsOut: arrange.getByRole('switch', {name: 'Stands out this month'}),
+  };
+}
 
-test('Arrange Home moves a section, hides one and brings it back, and Home keeps that order', async ({
+test('Arrange Home moves a section and hides one, and Home keeps that order', async ({
   page,
   bankData,
 }) => {
   await bankData(standingOutHome());
-  await page.clock.setFixedTime(HOME_NOW);
-  await page.goto('/');
-  await expect(home(page).section('Latest transactions')).toBeVisible();
-
-  const open = page.getByRole('button', {name: 'Arrange Home'});
-  const arrange = page.getByRole('dialog', {name: 'Arrange Home'});
-  await open.click();
+  const {arrange, standsOut} = await openArrangeHome(page);
   await arrange.getByRole('button', {name: 'Move Latest transactions up'}).click();
-  await arrange.getByRole('switch', {name: 'Stands out this month'}).click();
+  await standsOut.click();
   await page.keyboard.press('Escape');
-  await expect.poll(() => sectionNames(page)).toEqual(ARRANGED);
+  const arranged = ['Spending', 'Needs you', 'Latest transactions', 'Coming up', 'Total balance'];
+  await expect.poll(() => sectionNames(page)).toEqual(arranged);
 
   await page.reload();
   await expect(home(page).section('Latest transactions')).toBeVisible();
-  await expect.poll(() => sectionNames(page)).toEqual(ARRANGED);
+  await expect.poll(() => sectionNames(page)).toEqual(arranged);
+});
+
+test('a section hidden in Arrange Home comes back in its place', async ({page, bankData}) => {
+  await bankData(standingOutHome());
+  const {open, standsOut} = await openArrangeHome(page);
+  await standsOut.click();
+  await page.keyboard.press('Escape');
+  await expect
+    .poll(() => sectionNames(page))
+    .toEqual(['Spending', 'Needs you', 'Coming up', 'Latest transactions', 'Total balance']);
   await open.click();
-  await arrange.getByRole('switch', {name: 'Stands out this month'}).click();
+  await standsOut.click();
   await page.keyboard.press('Escape');
   await expect
     .poll(() => sectionNames(page))
@@ -253,8 +271,8 @@ test('Arrange Home moves a section, hides one and brings it back, and Home keeps
       'Spending',
       'Needs you',
       'Stands out this month',
-      'Latest transactions',
       'Coming up',
+      'Latest transactions',
       'Total balance',
     ]);
 });
