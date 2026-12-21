@@ -35,6 +35,7 @@ import {
 import {chooseDeleteEverything} from '../../utils/bank-connections';
 import {
   nextFrames,
+  openApiReads,
   refreshedConnection,
   reopenTab,
   watchConnections,
@@ -284,6 +285,7 @@ test.describe('refreshing banks while the app is used', () => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'onLine', {value: false, configurable: true});
     });
+    const openReads = openApiReads(page, API_URL);
     const release = await holdRequests(page, `${API_URL}/accounts/me`);
     await page.reload();
     await expect(card).toBeVisible();
@@ -302,6 +304,8 @@ test.describe('refreshing banks while the app is used', () => {
     }
     await page.clock.resume();
     await expect(page.getByRole('status').filter({hasText: /^Offline/})).toHaveCount(0);
+    // Playwright: its clock also runs `AbortSignal.timeout`, so moving time on aborts reads still in flight.
+    await expect.poll(openReads).toBe(0);
     await page.clock.runFor(60_000);
     expect(requests).toBe(1);
     await reopenTab(page);

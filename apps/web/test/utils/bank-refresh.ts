@@ -1,4 +1,4 @@
-import type {Page, Route} from '@playwright/test';
+import type {Page, Request, Route} from '@playwright/test';
 import type {BankConnection} from '@wisp/contracts';
 
 import {fulfillJson, routeBankConnectionsApi} from './api-mocks';
@@ -41,4 +41,15 @@ export function nextFrames(page: Page) {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       ),
   );
+}
+
+export function openApiReads(page: Page, apiUrl: string) {
+  const open = new Set<Request>();
+  page.on('request', (request) => {
+    if (request.url().startsWith(apiUrl)) open.add(request);
+  });
+  const done = (request: Request) => open.delete(request);
+  page.on('requestfinished', done);
+  page.on('requestfailed', done);
+  return () => open.size;
 }
