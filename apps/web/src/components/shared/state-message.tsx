@@ -127,7 +127,6 @@ export function LoadErrorState({
           onClick={() => {
             if (!isRetrying) void retry();
           }}
-          className='aria-disabled:pointer-events-none aria-disabled:opacity-50'
         >
           {isRetrying ? (
             <PendingLabel>Trying again…</PendingLabel>
