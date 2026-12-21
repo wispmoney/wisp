@@ -213,6 +213,16 @@ describe('encodeMerchantLogo (real sharp)', () => {
 		expect((await encodeMerchantLogo(grey)).monochrome).toBe(true);
 	});
 
+	it('marks a black and white PNG stored with one channel as monochrome', async () => {
+		const pixels = Buffer.from(Array.from({length: 64 * 64}, (_, index) => (index % 64 < 32 ? 0 : 255)));
+		const blackAndWhite = await sharp(pixels, {raw: {width: 64, height: 64, channels: 1}})
+			.toColourspace('b-w')
+			.png()
+			.toBuffer();
+		expect((await sharp(blackAndWhite).metadata()).channels).toBe(1);
+		expect((await encodeMerchantLogo(blackAndWhite)).monochrome).toBe(true);
+	});
+
 	it('renders an SVG sharply at 128px, without loading anything it references', async () => {
 		const svg = Buffer.from(
 			`<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
