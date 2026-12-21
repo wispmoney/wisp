@@ -21,8 +21,6 @@ import type {
 import {CUSTOM_PERIOD_RANGE, REPORT_CUSTOM_PERIOD_LENGTH} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
-import {PERIOD_SPENDING_FUTURE_PERIOD, rangeTooLong} from '@modules/banking/api/constants/banking-messages.constants';
-
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
@@ -743,7 +741,7 @@ describe('Report periods', () => {
 				'a period after the given day',
 				inScope('month', '2026-11-01'),
 				'scope.period',
-				PERIOD_SPENDING_FUTURE_PERIOD,
+				"The period can't start after the given date.",
 			],
 		])('refuses a scope with %s', async (_case, query, field, rule) => {
 			const response = await agent
@@ -763,7 +761,9 @@ describe('Report periods', () => {
 				.expect(400);
 			expect(refused.body).toMatchObject({
 				code: 'invalid_request',
-				fields: [{field: 'interval', rule: rangeTooLong('day')}],
+				fields: [
+					{field: 'interval', rule: 'A report by day can cover at most 92 days, counting partial ones.'},
+				],
 			});
 		});
 	});

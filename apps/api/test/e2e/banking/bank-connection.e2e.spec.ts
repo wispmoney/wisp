@@ -258,7 +258,6 @@ describe('BankConnectionController', () => {
 				balancesFetched: 2,
 				transactionsFetched: 5,
 				transactionsAdded: 5,
-				errorMessage: null,
 				rateLimitSource: null,
 				retryAfterSeconds: null,
 			});
@@ -274,7 +273,6 @@ describe('BankConnectionController', () => {
 					'balancesFetched',
 					'transactionsFetched',
 					'transactionsAdded',
-					'errorMessage',
 					'rateLimitSource',
 					'retryAfterSeconds',
 				].sort(),
@@ -291,7 +289,7 @@ describe('BankConnectionController', () => {
 				syncCoveredThrough: response.body.requestedTo,
 			});
 			const savedConnection = await bankConnectionRepository.findOneByOrFail({id: connection.id});
-			expect(savedConnection).toMatchObject({syncStatus: 'SUCCEEDED', lastSyncError: null});
+			expect(savedConnection).toMatchObject({syncStatus: 'SUCCEEDED'});
 			expect(savedConnection.nextSyncAt!.getTime() - savedConnection.lastSyncedAt!.getTime()).toBe(
 				6 * 60 * 60 * 1000,
 			);
@@ -509,8 +507,6 @@ describe('BankConnectionController', () => {
 			expect(response.body).toMatchObject({
 				status: 'PARTIAL',
 				finishedAt: expect.any(String),
-				errorMessage:
-					'Wisp is asking this bank for data too often right now. The next automatic sync waits until the limit has passed.',
 				rateLimitSource: 'enable-banking',
 				retryAfterSeconds: 1_800,
 			});
@@ -663,7 +659,6 @@ describe('BankConnectionController', () => {
 				expect(await bankSyncRunRepository.findOneByOrFail({id: crashedRun.id})).toMatchObject({
 					status: 'FAILED',
 					finishedAt: expect.any(Date),
-					errorMessage: "Wisp couldn't sync this bank.",
 					failures: [
 						{
 							kind: 'interrupted',
@@ -736,10 +731,6 @@ describe('BankConnectionController', () => {
 					transactionsAdded: status === 'PARTIAL' ? 5 : 0,
 					rateLimitSource: null,
 					retryAfterSeconds: null,
-					errorMessage:
-						status === 'PARTIAL'
-							? "Wisp couldn't sync some of this bank's data."
-							: "Wisp couldn't sync this bank.",
 				});
 				expect(await bankSyncRunRepository.findOneByOrFail({id: response.body.id})).toMatchObject({
 					status,
@@ -3583,7 +3574,7 @@ describe('BankConnectionController', () => {
 			const expiredConnection = await bankConnectionRepository.findOneBy({id: connection.id});
 			expect(expiredConnection).toMatchObject({
 				status: 'EXPIRED',
-				lastSyncError: "Wisp's access to this bank has ended. Reconnect the bank.",
+				syncStatus: 'EXPIRED',
 			});
 			expect(await bankSyncRunRepository.count({where: {bankConnection: {id: connection.id}}})).toBe(0);
 		} finally {
@@ -3640,7 +3631,6 @@ describe('BankConnectionController', () => {
 
 			expect(response).toMatchObject({
 				status: 'PARTIAL',
-				errorMessage: "Wisp couldn't sync some of this bank's data.",
 			});
 			expect(await bankAccountRepository.findOneBy({id: bankAccounts[0].id})).toMatchObject({
 				isActive: true,
@@ -3675,8 +3665,6 @@ describe('BankConnectionController', () => {
 
 			expect(response).toMatchObject({
 				status: 'PARTIAL',
-				errorMessage:
-					'Wisp is asking this bank for data too often right now. The next automatic sync waits until the limit has passed.',
 				rateLimitSource: 'enable-banking',
 				retryAfterSeconds: 15 * 60,
 			});
@@ -3712,14 +3700,13 @@ describe('BankConnectionController', () => {
 		try {
 			const response = await app.get(BankingSyncService).synchronizeAutomatically(connection.id);
 
-			expect(response).toMatchObject({errorMessage: "Wisp's access to this bank has ended. Reconnect the bank."});
+			expect(response).toMatchObject({status: 'PARTIAL'});
 			expect(getAccountBalances).toHaveBeenCalledTimes(1);
 			expect(getAccountTransactions).not.toHaveBeenCalled();
 			expect(await bankConnectionRepository.findOneByOrFail({id: connection.id})).toMatchObject({
 				status: 'EXPIRED',
 				syncStatus: 'EXPIRED',
 				nextSyncAt: null,
-				lastSyncError: "Wisp's access to this bank has ended. Reconnect the bank.",
 			});
 		} finally {
 			await bankConnectionRepository.delete(connection.id);
@@ -3757,7 +3744,7 @@ describe('BankConnectionController', () => {
 		try {
 			const response = await app.get(BankingSyncService).synchronizeAutomatically(connection.id);
 
-			expect(response).toMatchObject({status: 'FAILED', errorMessage: "Wisp couldn't sync this bank."});
+			expect(response).toMatchObject({status: 'FAILED'});
 			expect(getAccountBalances).not.toHaveBeenCalled();
 			expect(getAccountTransactions).not.toHaveBeenCalled();
 			const saved = await bankConnectionRepository.findOneByOrFail({id: connection.id});
@@ -3809,7 +3796,6 @@ describe('BankConnectionController', () => {
 			const balancesFailedRun = await app.get(BankingSyncService).synchronizeAutomatically(connection.id);
 			expect(balancesFailedRun).toMatchObject({
 				status: 'PARTIAL',
-				errorMessage: "Wisp couldn't sync some of this bank's data.",
 			});
 			const findBankAccount = (providerAccountId: string) =>
 				bankAccountRepository.findOneOrFail({
@@ -3987,7 +3973,7 @@ describe('BankConnectionController', () => {
 		try {
 			const response = await syncService.synchronizeAutomatically(connection.id);
 
-			expect(response).toMatchObject({status: 'FAILED', errorMessage: "Wisp couldn't sync this bank."});
+			expect(response).toMatchObject({status: 'FAILED'});
 			expect((await bankSyncRunRepository.findOneByOrFail({id: response!.id})).failures).toEqual([
 				{kind: 'internal', bankAccountId: null, code: 'TypeError', httpStatus: null, retryAfter: false},
 			]);
@@ -4216,10 +4202,13 @@ describe('BankConnectionController', () => {
 		expect(await bankSyncRunRepository.count({where: {bankConnection: {id: connection.id}}})).toBe(1);
 		expect(await bankSyncRunRepository.findOne({where: {bankConnection: {id: connection.id}}})).toMatchObject({
 			status: 'FAILED',
-			errorMessage: "Wisp couldn't save this sync.",
 			failures: [
 				{kind: 'internal', bankAccountId: null, code: 'QueryFailedError', httpStatus: null, retryAfter: false},
 			],
+		});
+		expect(await bankConnectionRepository.findOneByOrFail({id: connection.id})).toMatchObject({
+			status: 'AUTHORIZED',
+			syncStatus: 'FAILED',
 		});
 	});
 

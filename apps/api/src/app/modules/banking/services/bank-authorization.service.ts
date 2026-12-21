@@ -329,7 +329,6 @@ export class BankAuthorizationService {
 						aspspName: session.aspsp.name,
 						aspspCountry: session.aspsp.country,
 						consentValidUntil,
-						lastSyncError: null,
 						nextSyncAt: new Date(),
 						syncStartedAt: null,
 						syncStatus: BANK_SYNC_STATUSES.QUEUED,

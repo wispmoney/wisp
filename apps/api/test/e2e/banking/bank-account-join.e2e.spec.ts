@@ -17,7 +17,6 @@ import {DataSource, In, Repository} from 'typeorm';
 import {Clock} from '@core/time/clock';
 import {AccountDeletionService} from '@modules/account/account-deletion.service';
 import {Account} from '@modules/account/account.entity';
-import {JOIN_REPEATED, KEEP_APART_JOINED} from '@modules/banking/api/constants/banking-messages.constants';
 import {BankAccountKeptApart} from '@modules/banking/bank-account-kept-apart.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import type {EnableBankingTransaction} from '@modules/banking/enable-banking.types';
@@ -551,9 +550,14 @@ describe('Joining imported accounts into synced ones', () => {
 			'joins an imported account twice',
 			{join: [PAIR, {...PAIR, syncedAccountId: randomUUID()}], keepApart: []},
 			'join',
-			JOIN_REPEATED,
+			'Each imported account can be joined into one account only.',
 		],
-		['both joins a pair and keeps it apart', {join: [PAIR], keepApart: [PAIR]}, 'keepApart', KEEP_APART_JOINED],
+		[
+			'both joins a pair and keeps it apart',
+			{join: [PAIR], keepApart: [PAIR]},
+			'keepApart',
+			"A pair can't be both joined and kept apart.",
+		],
 	])('refuses a request that %s', async (_, body, field, rule) => {
 		const {agent} = await createOwner();
 

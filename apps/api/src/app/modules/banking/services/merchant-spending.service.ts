@@ -23,7 +23,6 @@ import {
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
-import {MERCHANT_RANKING_FUTURE_PERIOD} from '../api/constants/banking-messages.constants';
 import {CARD_PREFIX_PATTERN, normalizeBankTransactionText} from '../bank-transaction-display';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
@@ -228,7 +227,8 @@ export class MerchantSpendingService {
 		const query = askedPeriod(own, scope);
 		const {period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
-		if (grid.startOf(period) > asOf) throw futurePeriodRefusal(scope, MERCHANT_RANKING_FUTURE_PERIOD);
+		if (grid.startOf(period) > asOf)
+			throw futurePeriodRefusal(scope, "The ranked period can't start after the given date.");
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {known, ...compared} = await compareReportPeriod(report, {grid, period, asOf}, (periods) =>
 			this.reportScopeService.findStoredPeriods(owner.id, report, periods),

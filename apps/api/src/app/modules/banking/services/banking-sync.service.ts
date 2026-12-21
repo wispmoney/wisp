@@ -9,7 +9,6 @@ import {WispError} from '@core/errors/wisp-error';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 
-import {BANKING_FAILED_SYNC_ERROR} from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {
@@ -644,7 +643,6 @@ export class BankingSyncService {
 						(count, account) => count + account.transactions.length,
 						0,
 					),
-					errorMessage: outcome.run.errorMessage,
 					failures: outcome.run.failures.length ? outcome.run.failures : null,
 				},
 			);
@@ -685,7 +683,6 @@ export class BankingSyncService {
 			{
 				status: BANK_SYNC_STATUSES.FAILED,
 				finishedAt,
-				errorMessage: BANKING_FAILED_SYNC_ERROR,
 				failures: [
 					{
 						kind: 'interrupted',
@@ -768,7 +765,6 @@ export class BankingSyncService {
 			balancesFetched: run.balancesFetched,
 			transactionsFetched: run.transactionsFetched,
 			transactionsAdded,
-			errorMessage: run.errorMessage,
 			rateLimitSource: rateLimit?.source ?? null,
 			retryAfterSeconds: rateLimit?.retryAfterSeconds ?? null,
 		};

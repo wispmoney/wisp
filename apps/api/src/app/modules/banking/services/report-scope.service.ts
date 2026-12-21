@@ -1,17 +1,17 @@
 import {Injectable} from '@nestjs/common';
-import type {BalanceTrendInterval, DateRange, ReportPeriodQuery, ReportScopeQuery} from '@wisp/contracts';
+import {
+	type BalanceTrendInterval,
+	type DateRange,
+	MAX_RANGE_PERIODS,
+	type ReportPeriodQuery,
+	type ReportScopeQuery,
+} from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import {invalidRequest} from '@core/errors/wisp-error';
 import type {Account} from '@modules/account/account.entity';
 
-import {
-	PERIOD_SPENDING_FUTURE_PERIOD,
-	RANGE_AFTER_AS_OF,
-	RANGE_BACKWARDS,
-	rangeTooLong,
-} from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {bankAccountNotFound, reportError} from '../errors/banking-errors';
@@ -35,6 +35,9 @@ import {
 } from '../summary/report-scope';
 import {type CoverageOwner, type CoveredDays, DataCoverageService} from './data-coverage.service';
 
+export const RANGE_BACKWARDS = "The end date can't be before the start date.";
+const PERIOD_IN_FUTURE = "The period can't start after the given date.";
+
 export type ReportOwner = CoverageOwner & Pick<Account, 'monthStartDay'>;
 
 export function reportCalendar(owner: ReportOwner, scope: ReportScopeQuery | undefined): Calendar {
@@ -46,7 +49,7 @@ export function scopePeriod(scope: ReportScopeQuery | undefined): ReportPeriodQu
 	return {interval: scope.interval, period: scope.period, to: scope.to};
 }
 
-export function futurePeriodRefusal(scope: ReportScopeQuery | undefined, rule: string) {
+export function futurePeriodRefusal(scope: ReportScopeQuery | undefined, rule = PERIOD_IN_FUTURE) {
 	return invalidRequest([{field: scopePeriod(scope) ? 'scope.period' : 'period', rule}]);
 }
 
@@ -55,8 +58,9 @@ export function rangeRefusal(
 	{interval, from, to, asOf}: {interval: BalanceTrendInterval; from: string; to: string; asOf: string},
 ) {
 	if (from > to) return invalidRequest([{field: 'to', rule: RANGE_BACKWARDS}]);
-	if (to > asOf) return invalidRequest([{field: 'to', rule: RANGE_AFTER_AS_OF}]);
-	return invalidRequest([{field: scopePeriod(scope) ? 'interval' : 'from', rule: rangeTooLong(interval)}]);
+	if (to > asOf) return invalidRequest([{field: 'to', rule: "The end date can't be after the given date."}]);
+	const rule = `A report by ${interval} can cover at most ${MAX_RANGE_PERIODS[interval]} ${interval}s, counting partial ones.`;
+	return invalidRequest([{field: scopePeriod(scope) ? 'interval' : 'from', rule}]);
 }
 
 export type PeriodKeys = keyof ReportPeriodQuery;
@@ -78,7 +82,7 @@ export function reportPeriod(
 	const asked = scopePeriod(scope);
 	const grid = asked ? periodGrid(asked, calendar) : calendarGrid('month', calendar);
 	const start = grid.startOf(asked?.period ?? day);
-	if (asked && start > asOf) throw invalidRequest([{field: 'scope.period', rule: PERIOD_SPENDING_FUTURE_PERIOD}]);
+	if (asked && start > asOf) throw invalidRequest([{field: 'scope.period', rule: PERIOD_IN_FUTURE}]);
 	return {grid, start, end: periodEndIn(grid, start)};
 }
 
