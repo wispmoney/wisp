@@ -538,10 +538,10 @@ test('Amount shows no error for a number on its way to an amount, one at once fo
   });
   await atLeast.pressSequentially('.5', {delay: 40});
   await atLeast.fill('25.');
+  await atMost.pressSequentially('300', {delay: 40});
+  await expect(filters.show).toHaveText(/^Show [\d,]+ transactions?$/);
   await expect(filters.show).toBeEnabled();
   expect(await page.evaluate(() => Reflect.get(window, 'amountErrors') as number)).toBe(0);
-  await atMost.pressSequentially('300', {delay: 40});
-  await expect(error).toHaveCount(0);
 
   await atMost.fill('300.123');
   await expect(error).toHaveCount(1, {timeout: 100});
@@ -571,7 +571,7 @@ test('Amount finds one exact amount in its Exact tab', async ({page}) => {
   await expectRows(page, ['Example Cafe']);
 });
 
-test('Amount keeps a typed bound over Back while the list stays as it was, until Show', async ({
+test('Amount names a typed bound on its row, and Any after Reset, while the list stays as it was until Show', async ({
   page,
 }) => {
   await page.goto(`/transactions?amount=${searchParam({max: 50})}`);
@@ -584,14 +584,17 @@ test('Amount keeps a typed bound over Back while the list stays as it was, until
   await expect(filters.show).toBeEnabled();
   await expect(page.locator('[data-filter-chip]')).toHaveText(['At most €50']);
   await filters.back.click();
-  await expect(filters.heading('Filters')).toBeVisible();
+  await expect(filters.facet('Amount')).toHaveText('AmountAt most €25.50');
   await filters.open('Amount');
   await expect(atMost).toHaveValue('25.50');
   await filters.close();
   await expect(chips).toHaveText(['At most €25.50']);
 
   await filters.open('Amount');
-  await atMost.fill('');
+  await filters.reset.click();
+  await expect(atMost).toHaveValue('');
+  await filters.back.click();
+  await expect(filters.facet('Amount')).toHaveText('AmountAny');
   await filters.close();
   await expect(page).not.toHaveURL(/amount/);
   await expect(chips).toHaveCount(0);

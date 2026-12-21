@@ -71,7 +71,7 @@ async function fourAccounts(bankData: BankData) {
   });
 }
 
-test('the Filters pop-up lists the filters, with category source and the order under More, and opens Dates in their place with Back', async ({
+test('the Filters pop-up lists the filters, with category source and the order under More, and opens Dates in their place with Back returning to its row', async ({
   page,
   bankData,
 }) => {
@@ -100,6 +100,7 @@ test('the Filters pop-up lists the filters, with category source and the order u
   await layer.back.click();
   await expect(layer.heading('Filters')).toBeVisible();
   await expect(layer.facets).toHaveCount(9);
+  await expect(layer.facet('Dates')).toBeFocused();
 });
 
 test('Category opens in one scroll area under a search that stays put', async ({
@@ -172,7 +173,7 @@ test('Account lists the active accounts in a shorter pop-up than Category, and h
   expect(await rowFill(accounts.first())).toBe(CLEAR);
 });
 
-test('Escape goes back from an open filter, then closes the pop-up and leaves the list as it was', async ({
+test('Escape goes back from an open filter to the row that opened it, then closes the pop-up and leaves the list as it was', async ({
   page,
   bankData,
 }) => {
@@ -184,6 +185,11 @@ test('Escape goes back from an open filter, then closes the pop-up and leaves th
   await page.keyboard.press('Escape');
   await expect(layer.heading('Filters')).toBeVisible();
   await expect(layer.facet('Category')).toHaveText('CategoryHome improvement');
+  await expect(layer.facet('Category')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(layer.heading('Category')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(layer.facet('Category')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(layer.root).toBeHidden();
   await expect(layer.trigger).toBeFocused();
