@@ -1,4 +1,4 @@
-import {useMemo} from 'react';
+import {useMemo, useState} from 'react';
 
 import {accountBankName} from '@/features/accounts/utils/account-labels';
 import {savedDataStatus} from '@/utils/query-status';
@@ -18,7 +18,13 @@ export type ActiveBankAccount = {
 
 export const useActiveBankAccounts = () => {
   const {bankConnections, ...query} = useGetAllBankConnections();
-  const {isPending, isError} = savedDataStatus({...query, data: bankConnections});
+  const status = savedDataStatus({...query, data: bankConnections});
+  // TanStack Query: refetching a query that holds no data resets its error until the fetch settles.
+  const [heldFailure, setHeldFailure] = useState<Error | null>(null);
+  const failure = bankConnections ? null : (query.error ?? heldFailure);
+  if (failure !== heldFailure) setHeldFailure(failure);
+  const isPending = status.isPending && !failure;
+  const isError = status.isError || !!failure;
 
   const accountsById = useMemo(
     () =>
@@ -64,7 +70,7 @@ export const useActiveBankAccounts = () => {
     showsAccountFilter,
     isPending,
     isError,
-    error: query.error,
+    error: query.error ?? failure,
     refetch: query.refetch,
   };
 };
