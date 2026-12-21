@@ -294,6 +294,7 @@ export default [
   {
     files: ['test/e2e/**/*.{ts,tsx}'],
     rules: {
+      'wisp-playwright/max-checks': ['error', {max: 20}],
       '@typescript-eslint/no-restricted-imports': [
         'error',
         {
