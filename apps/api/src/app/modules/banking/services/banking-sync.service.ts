@@ -48,7 +48,7 @@ import {
 	EnableBankingTransactionFetchOptions,
 } from '../enable-banking.types';
 import {BankingEncryptionError} from '../errors/banking-encryption.error';
-import {BankingSyncCooldownError} from '../errors/banking-sync-cooldown.error';
+import {bankingSyncCooldown} from '../errors/banking-sync-cooldown.error';
 import {BankingSyncOwnershipLostError} from '../errors/banking-sync-ownership-lost.error';
 import {FileConnectionNotSyncableException} from '../errors/file-connection-not-syncable.exception';
 import {INCREMENTAL_OVERLAP_DAYS} from '../sync-coverage';
@@ -192,7 +192,7 @@ export class BankingSyncService {
 					connection.nextSyncAt &&
 					connection.nextSyncAt.getTime() > now
 				) {
-					throw new BankingSyncCooldownError(Math.ceil((connection.nextSyncAt.getTime() - now) / 1000));
+					throw bankingSyncCooldown(Math.ceil((connection.nextSyncAt.getTime() - now) / 1000));
 				}
 				if (
 					connection.lastSyncedAt &&

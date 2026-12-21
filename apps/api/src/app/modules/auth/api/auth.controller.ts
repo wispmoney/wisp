@@ -27,6 +27,12 @@ import {
 import {Request, Response} from 'express';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {
+	CODE_RESEND_DAY_WINDOW,
+	CODE_RESEND_MINUTE_WINDOW,
+	SIGN_UP_DAY_WINDOW,
+	SIGN_UP_HOUR_WINDOW,
+} from '@core/rate-limit/rate-limit.module';
 import {SessionService} from '@core/session/session.service';
 import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
@@ -39,6 +45,7 @@ import {LocalLogInGuard} from '../guards/local-login.guard';
 import {AuthService} from '../services/auth.service';
 import {EmailVerifierService} from '../services/email-verifier.service';
 import {PasswordResetService} from '../services/password-reset.service';
+import {bodyEmail} from './body-email';
 
 @Controller('auth')
 export class AuthController {
@@ -53,12 +60,9 @@ export class AuthController {
 	@Public()
 	@Post('signup')
 	@HttpCode(202)
-	@Throttle({default: {limit: 6, ttl: minutes(1)}})
-	async signUp(
-		@Body(new ZodValidationPipe(signUpRequestSchema)) dto: SignUpRequest,
-		@Req() request: Request,
-	): Promise<MessageResponse> {
-		return await this.authService.signUp(dto, request.ip);
+	@Throttle({default: {limit: 6, ttl: minutes(1)}, [SIGN_UP_HOUR_WINDOW]: {}, [SIGN_UP_DAY_WINDOW]: {}})
+	async signUp(@Body(new ZodValidationPipe(signUpRequestSchema)) dto: SignUpRequest): Promise<MessageResponse> {
+		return await this.authService.signUp(dto);
 	}
 
 	@Public()
@@ -84,7 +88,11 @@ export class AuthController {
 	@Public()
 	@Post('signup/resend')
 	@HttpCode(200)
-	@Throttle({default: {limit: 6, ttl: minutes(1)}})
+	@Throttle({
+		default: {limit: 6, ttl: minutes(1)},
+		[CODE_RESEND_MINUTE_WINDOW]: {getTracker: bodyEmail},
+		[CODE_RESEND_DAY_WINDOW]: {getTracker: bodyEmail},
+	})
 	async resendWelcomeEmail(
 		@Body(new ZodValidationPipe(signUpResendRequestSchema)) dto: SignUpResendRequest,
 	): Promise<MessageResponse> {

@@ -6,9 +6,7 @@ import request, {Response} from 'supertest';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
-import {REDIS} from '@core/redis/redis.constants';
 import {SessionService} from '@core/session/session.service';
-import {SIGN_UP_IP_KEY_PREFIX} from '@modules/auth/sign-up/sign-up-limits.service';
 
 import {getApp, webOrigin} from '../setup/e2e.setup';
 import {EmailUtils} from './email-utils';
@@ -33,11 +31,7 @@ export function createAccountCredentials(): SignUpRequest {
 }
 
 export async function clearSignUpCounts(): Promise<void> {
-	const app = getApp();
-	const redis = app.get(REDIS);
-	const keys = await redis.keys(`${SIGN_UP_IP_KEY_PREFIX}*`);
-	if (keys.length > 0) await redis.del(...keys);
-	await app.get(DataSource).query('DELETE FROM sign_up_days');
+	await getApp().get(DataSource).query('DELETE FROM sign_up_days');
 }
 
 export function expectValidationMessage(response: Response, pattern: RegExp): void {

@@ -54,7 +54,6 @@ import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {Public} from '@modules/auth/decorators/public.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
-import {BankingSyncCooldownError} from '../errors/banking-sync-cooldown.error';
 import {BankAccountJoinUndoService} from '../join-undo/bank-account-join-undo.service';
 import {AspspCatalogService} from '../services/aspsp-catalog.service';
 import {BankAccountJoinService} from '../services/bank-account-join.service';
@@ -172,9 +171,6 @@ export class BankConnectionController {
 			);
 			if (!run) response.status(204);
 			return run;
-		} catch (error) {
-			if (error instanceof BankingSyncCooldownError) response.setHeader('Retry-After', error.retryAfterSeconds);
-			throw error;
 		} finally {
 			request.off('aborted', abort);
 			response.off('close', close);

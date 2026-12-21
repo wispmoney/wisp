@@ -36,8 +36,7 @@ export class AuthService {
 		private readonly signUpLimitsService: SignUpLimitsService,
 	) {}
 
-	async signUp({email, password, timeZone, ref, referrer}: SignUpRequest, ip: string | undefined) {
-		await this.signUpLimitsService.countAttempt(ip);
+	async signUp({email, password, timeZone, ref, referrer}: SignUpRequest) {
 		this.signUpLimitsService.ensureNotDisposable(email);
 
 		const hash = await this.accountService.hashPassword(password);

@@ -1,30 +1,33 @@
-import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
+import {normalizeIp} from '@nestjs/throttler';
+import {AUTH_ERROR_MESSAGES, TOO_MANY_REQUESTS_CODE, type TooManyRequestsError} from '@wisp/contracts';
+import Redis from 'ioredis';
 import {createHash} from 'node:crypto';
 import {Server} from 'node:net';
 import request from 'supertest';
 import {DataSource} from 'typeorm';
 
 import {OperatorSettings} from '@core/operator-settings/operator-settings.entity';
+import {DEFAULT_WINDOW, SIGN_UP_DAY_WINDOW, SIGN_UP_HOUR_WINDOW} from '@core/rate-limit/rate-limit.module';
 import {REDIS} from '@core/redis/redis.constants';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 import {SIGN_UP_PAUSED_ALERT_SUBJECT} from '@modules/auth/api/constants/api-messages.constants';
-import {SIGN_UP_IP_KEY_PREFIX} from '@modules/auth/sign-up/sign-up-limits.service';
 
 import {
 	OPERATOR_ALERT_E2E_EMAIL,
 	enableOperatorAlertsE2e,
+	endRequestWindowsE2e,
 	getApp,
-	limitSignUpsPerIpE2e,
 	webOrigin,
+	withRequestLimitsE2e,
 } from '../../setup/e2e.setup';
 import {clearSignUpCounts, createAccountCredentials, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 
-limitSignUpsPerIpE2e();
 enableOperatorAlertsE2e();
 
 const HOUR_MS = 60 * 60 * 1000;
+const LOOPBACK_ADDRESSES = ['127.0.0.1', '::ffff:127.0.0.1', '::1'];
 
 describe('Sign-up limits', () => {
 	jest.setTimeout(60_000);
@@ -69,36 +72,45 @@ describe('Sign-up limits', () => {
 		for (let index = 0; index < count; index++) await signUp().expect(202);
 	}
 
-	it('refuses a sixth sign-up from one address within an hour and a twenty-first within a day', async () => {
-		await signUpTimes(5);
-		const keys = await getApp().get(REDIS).keys(`${SIGN_UP_IP_KEY_PREFIX}*`);
-		expect(keys.length).toBeGreaterThan(0);
-		const plainHashes = ['127.0.0.1', '::ffff:127.0.0.1', '::1'].map(
-			(ip) => `${SIGN_UP_IP_KEY_PREFIX}${createHash('sha256').update(ip).digest('hex')}`,
-		);
-		for (const key of keys) expect(plainHashes).not.toContain(key);
-
-		const credentials = createAccountCredentials();
-		const hourly = await signUp(credentials).expect(429);
-		expect(hourly.body.message).toBe('Too many requests. Try again in about 1 hour.');
-		expect(hourly.body.retryAfterSeconds).toBeGreaterThan(HOUR_MS / 1000 - 60);
-		expect(hourly.body.retryAfterSeconds).toBeLessThanOrEqual(HOUR_MS / 1000);
-		expect(await accountExists(credentials.email)).toBe(false);
-
-		for (let hour = 1; hour <= 3; hour++) {
-			clockOffsetMs = hour * HOUR_MS + 1000;
+	it('refuses a sixth sign-up from one address within an hour and a twenty-first within a day, counting the address only under a keyed hash', () =>
+		withRequestLimitsE2e(async () => {
 			await signUpTimes(5);
-		}
 
-		clockOffsetMs = 4 * HOUR_MS + 2000;
-		const daily = await signUp().expect(429);
-		expect(daily.body.message).toBe('Too many requests. Try again in about 20 hours.');
-		expect(daily.body.retryAfterSeconds).toBeGreaterThan(20 * 60 * 60 - 60);
-		expect(daily.body.retryAfterSeconds).toBeLessThanOrEqual(20 * 60 * 60);
+			const credentials = createAccountCredentials();
+			const hourly = await signUp(credentials).expect(429);
+			expect(hourly.body).toEqual({
+				statusCode: 429,
+				code: TOO_MANY_REQUESTS_CODE,
+				message: 'Too many requests. Try again in about 1 hour.',
+				retryAfterSeconds: HOUR_MS / 1000,
+			} satisfies TooManyRequestsError);
+			expect(hourly.headers['retry-after']).toBe(String(HOUR_MS / 1000));
+			expect(await accountExists(credentials.email)).toBe(false);
 
-		clockOffsetMs = 24 * HOUR_MS + 2000;
-		await signUp().expect(202);
-	});
+			const keys = await getApp().get<Redis>(REDIS).keys('{*}:*');
+			expect(keys.filter((key) => key.includes(`:${SIGN_UP_HOUR_WINDOW}}`)).length).toBeGreaterThan(0);
+			for (const plainForm of plainAddressForms()) {
+				expect(keys.filter((key) => key.includes(plainForm))).toEqual([]);
+			}
+
+			for (let hour = 1; hour <= 3; hour++) {
+				await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW);
+				await signUpTimes(5);
+			}
+
+			await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW);
+			const daily = await signUp().expect(429);
+			expect(daily.body).toEqual({
+				statusCode: 429,
+				code: TOO_MANY_REQUESTS_CODE,
+				message: 'Too many requests. Try again in about 24 hours.',
+				retryAfterSeconds: (24 * HOUR_MS) / 1000,
+			} satisfies TooManyRequestsError);
+			expect(daily.headers['retry-after']).toBe(String((24 * HOUR_MS) / 1000));
+
+			await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW, SIGN_UP_DAY_WINDOW);
+			await signUp().expect(202);
+		}));
 
 	it.each(['someone@mailinator.com', 'someone@inbox.Mailinator.com'])(
 		'refuses the disposable address %s with its own message and creates no account',
@@ -135,7 +147,7 @@ describe('Sign-up limits', () => {
 		const alerts = await EmailUtils.findEmailsByRecipient(OPERATOR_ALERT_E2E_EMAIL, MAILPIT_API_URL);
 		expect(alerts.map((alert) => alert.Subject)).toEqual([SIGN_UP_PAUSED_ALERT_SUBJECT]);
 
-		clockOffsetMs = Math.max(msUntilNextAmsterdamDay(), HOUR_MS) + 1000;
+		clockOffsetMs = msUntilNextAmsterdamDay() + 1000;
 		await signUp().expect(202);
 	});
 
@@ -147,6 +159,21 @@ describe('Sign-up limits', () => {
 		expect(await EmailUtils.findEmailsByRecipient(OPERATOR_ALERT_E2E_EMAIL, MAILPIT_API_URL)).toEqual([]);
 	});
 });
+
+function plainAddressForms(): string[] {
+	const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+	return LOOPBACK_ADDRESSES.flatMap((address) => {
+		const tracker = normalizeIp(address);
+		return [
+			address,
+			sha256(address),
+			sha256(tracker),
+			...[DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW, SIGN_UP_DAY_WINDOW].map((window) =>
+				sha256(`AuthController-signUp-${window}-${tracker}`),
+			),
+		];
+	});
+}
 
 function msUntilNextAmsterdamDay(): number {
 	const now = Date.now();

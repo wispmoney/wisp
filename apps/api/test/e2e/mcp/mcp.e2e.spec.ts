@@ -3,7 +3,11 @@ import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/st
 import {CallToolResultSchema} from '@modelcontextprotocol/sdk/types.js';
 import {Logger} from '@nestjs/common';
 import {Throttle, seconds} from '@nestjs/throttler';
-import type {BankConnection as BankConnectionResponse, BankTransactionsResponse} from '@wisp/contracts';
+import {
+	type BankConnection as BankConnectionResponse,
+	type BankTransactionsResponse,
+	TOO_MANY_REQUESTS_CODE,
+} from '@wisp/contracts';
 import Redis from 'ioredis';
 import {createHash, randomUUID} from 'node:crypto';
 import {AddressInfo, createConnection} from 'node:net';
@@ -12,7 +16,6 @@ import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
-import {TEST_THROTTLER_NAME} from '@core/rate-limit/rate-limit.module';
 import {REDIS} from '@core/redis/redis.constants';
 import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
@@ -21,7 +24,7 @@ import {BankConnectionQueryService} from '@modules/banking/services/bank-connect
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
-import {getApp, getSessionCookie, webOrigin} from '../../setup/e2e.setup';
+import {getApp, getSessionCookie, webOrigin, withRequestLimitsE2e} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {createBankingOwner} from '../../utils/banking-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
@@ -987,23 +990,26 @@ describe('Hosted MCP', () => {
 		}
 	});
 
-	it('throttles MCP requests through the global guard without reading sessions', async () => {
+	it('throttles MCP requests through the global guard with the one 429 body, without reading sessions', async () => {
 		const descriptor = Object.getOwnPropertyDescriptor(McpController.prototype, 'post')!;
-		Throttle({[TEST_THROTTLER_NAME]: {limit: 3, ttl: seconds(30), getTracker: () => 'example-mcp-throttle'}})(
+		Throttle({default: {limit: 3, ttl: seconds(30), getTracker: () => 'example-mcp-throttle'}})(
 			McpController.prototype,
 			'post',
 			descriptor,
 		);
-		await isolated(async () => {
-			for (let index = 0; index < 3; index++)
-				await http('post').auth(token, {type: 'bearer'}).set('Cookie', cookie).send(INITIALIZE).expect(200);
-			const response = await http('post')
-				.auth(token, {type: 'bearer'})
-				.set('Cookie', staleCookie)
-				.send(INITIALIZE)
-				.expect(429);
-			expect(Number(response.headers['retry-after-test'])).toBeGreaterThan(0);
-			expect(response.headers['set-cookie']).toBeUndefined();
-		});
+		await withRequestLimitsE2e(() =>
+			isolated(async () => {
+				for (let index = 0; index < 3; index++)
+					await http('post').auth(token, {type: 'bearer'}).set('Cookie', cookie).send(INITIALIZE).expect(200);
+				const response = await http('post')
+					.auth(token, {type: 'bearer'})
+					.set('Cookie', staleCookie)
+					.send(INITIALIZE)
+					.expect(429);
+				expect(response.body).toMatchObject({code: TOO_MANY_REQUESTS_CODE, retryAfterSeconds: 30});
+				expect(response.headers['retry-after']).toBe('30');
+				expect(response.headers['set-cookie']).toBeUndefined();
+			}),
+		);
 	});
 });
