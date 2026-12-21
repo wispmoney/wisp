@@ -51,7 +51,7 @@
     },
     {
       "pattern": "apps/web/docs/frontend-conventions.md",
-      "words": 2404
+      "words": 2413
     },
     {
       "pattern": "apps/web/docs/file-import.md",
@@ -59,7 +59,7 @@
     },
     {
       "pattern": "apps/web/docs/pwa.md",
-      "words": 1184
+      "words": 1186
     },
     {
       "pattern": "apps/web/docs/env-boundaries.md",

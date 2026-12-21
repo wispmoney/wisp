@@ -29,10 +29,7 @@ function Wordmark() {
 export function AppShell({children}: {children: ReactNode}) {
   return (
     <div data-app-shell='' className='flex h-dvh flex-col bg-paper'>
-      <header
-        data-testid='app-top-bar'
-        className='max-wide:contents wide:flex wide:h-chrome wide:shrink-0 wide:items-center wide:gap-mast-gap wide:border-b wide:border-rule wide:bg-paper wide:px-edge'
-      >
+      <header className='max-wide:contents wide:flex wide:h-chrome wide:shrink-0 wide:items-center wide:gap-mast-gap wide:border-b wide:border-rule wide:bg-paper wide:px-edge'>
         <Wordmark />
         <AppNav />
         <div className='ml-auto flex items-center gap-mast-gap max-wide:hidden'>
