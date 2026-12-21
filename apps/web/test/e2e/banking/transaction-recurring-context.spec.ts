@@ -67,7 +67,7 @@ for (const width of [320, 390, 1440]) {
       timezoneId: 'Europe/Amsterdam',
     });
 
-    test('inspects recurring history and refreshes its membership after a category correction', async ({
+    test('opens a series payment with its recurring payment, bank details and the payments around it, all in one column', async ({
       page,
     }) => {
       await page.clock.install({time: NOW});
@@ -146,6 +146,23 @@ for (const width of [320, 390, 1440]) {
       await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
       await expect(lastBankDetail).toBeInViewport();
       await expectNoHorizontalOverflow(page);
+    });
+
+    test('a payment around this one opens at the top of the details, on a tall and on a short screen', async ({
+      page,
+    }) => {
+      await page.clock.install({time: NOW});
+      await page.goto(`/transactions?transactionId=${ids.october}`);
+      const details = transactionDetails(page);
+      const fold = details.paymentsAround;
+      const rows = paymentRows(page);
+      const viewport = details.root.locator('[data-radix-scroll-area-viewport]');
+      await expect(rows.filter({hasText: 'This payment'})).toContainText('29 Oct 2026');
+      await details.bankDetails.click();
+      await expect(details.bankDetails).toHaveAttribute('aria-expanded', 'true');
+      await viewport.hover();
+      await page.mouse.wheel(0, 1600);
+      await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
       await fold.getByRole('link', {name: /29 Sep 2026/}).click();
       await expect(page).toHaveURL(new RegExp(`transactionId=${ids.september}`));
       await expect(details.amount).toContainText('11.49');
@@ -161,9 +178,22 @@ for (const width of [320, 390, 1440]) {
       await expect(details.amount).toContainText('12.99');
       expect(await viewport.evaluate((el) => el.scrollTop)).toBe(0);
       await expect(details.amount).toBeInViewport();
-      await page.setViewportSize({width, height: 844});
-      await page.goBack();
-      await page.goBack();
+    });
+
+    test('a category correction that takes a payment out of its series reads its recurring details again and lists the merchant payments', async ({
+      page,
+    }) => {
+      await page.clock.install({time: NOW});
+      const asOf: string[] = [];
+      page.on('request', (request) => {
+        const url = new URL(request.url());
+        if (url.pathname.endsWith(`/${ids.october}/recurring`))
+          asOf.push(url.searchParams.get('asOf')!);
+      });
+      await page.goto(`/transactions?transactionId=${ids.october}`);
+      const details = transactionDetails(page);
+      await expect(details.series).toBeVisible();
+      expect(asOf).toEqual(['2026-11-02']);
       await page.clock.resume();
       await pickTransactionCategory(page, 'Refund');
       await details.root
@@ -173,7 +203,7 @@ for (const width of [320, 390, 1440]) {
       await expect(details.categoryStatus).toHaveText('Manual');
       await expect.poll(() => asOf.length).toBeGreaterThan(1);
       await expect(details.series).toHaveCount(0);
-      await expect(rows).toHaveText([
+      await expect(paymentRows(page)).toHaveText([
         '29 Oct 2026This payment-€12.99',
         '29 Sep 2026-€11.49',
         '29 Aug 2026-€12.99',
