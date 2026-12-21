@@ -97,7 +97,6 @@ test.describe('which account a statement is', () => {
   });
 
   async function askWhichAccount(page: Page, bankData: BankData) {
-    await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/**', {url: LOGO});
     await bankData({
       bankName: 'Example Bank',
       bankCountry: 'NL',
@@ -140,6 +139,7 @@ test.describe('which account a statement is', () => {
     page,
     bankData,
   }) => {
+    await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/**', {url: LOGO});
     const {files, question} = await askWhichAccount(page, bankData);
     await expect(
       question.getByText("Few of these transactions match what's already in Example Holder."),
