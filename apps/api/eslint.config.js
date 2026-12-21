@@ -1,8 +1,10 @@
 const tseslint = require('@typescript-eslint/eslint-plugin');
 const tsParser = require('@typescript-eslint/parser');
 const prettierConfig = require('eslint-config-prettier/flat');
+const jest = require('eslint-plugin-jest');
 const copy = require('../../.github/scripts/copy-lint.mjs').default;
 
+const testExemptions = require('./eslint-rules/test-exemptions.json');
 const wisp = require('./eslint-rules/wisp');
 
 const bankingImportMessage = 'Banking never imports from file import; file import maps its rows to banking types.';
@@ -86,6 +88,40 @@ const SILENT_LIMIT_FILES = {
 	'the "address already has an account" notice': [
 		`${MODULES}/auth/auth.module.ts`,
 		`${MODULES}/auth/services/email-verifier.service.ts`,
+	],
+};
+const SPECS = ['src/**/*.spec.ts', 'test/**/*.spec.ts', 'eslint-rules/**/*.spec.ts'];
+const SPY_SEAMS = {
+	'outside providers': [
+		'EnableBankingClient',
+		'ClaudeBankTransactionCategorizationProvider',
+		'LayoutMapper',
+		'Messages',
+		'BraveWebSearchClient',
+		'LogoDevClient',
+		'MerchantSiteFetcher',
+		'WebPushSender',
+		'globalThis.fetch',
+	],
+	clocks: ['Clock', 'DateConstructor'],
+	'database and Redis faults': [
+		'DataSource',
+		'EntityManager',
+		'QueryRunner',
+		'Repository',
+		'SelectQueryBuilder',
+		'Redis',
+		'EmailService.send',
+	],
+	loggers: ['Logger'],
+};
+const SEEDED_ACCOUNT_SPECS = {
+	'sign-in as a seeded account': [
+		'test/e2e/auth/auth-guard.e2e.spec.ts',
+		'test/e2e/auth/login.e2e.spec.ts',
+		'test/e2e/auth/logout.e2e.spec.ts',
+		'test/e2e/auth/sessions.e2e.spec.ts',
+		'test/e2e/auth/signup.e2e.spec.ts',
 	],
 };
 
@@ -283,6 +319,38 @@ module.exports = [
 		},
 	},
 	{
+		...jest.configs['flat/recommended'],
+		files: SPECS,
+		rules: {
+			...jest.configs['flat/recommended'].rules,
+			'jest/expect-expect': ['error', {assertFunctionNames: ['expect*', '**.expect']}],
+			'jest/no-restricted-jest-methods': ['error', {retryTimes: 'A flaky test gets a root-cause fix.'}],
+			'max-lines': ['error', 800],
+		},
+	},
+	{
+		files: ['test/**/*.ts'],
+		rules: {'wisp/spy-seams': ['error', {allow: Object.values(SPY_SEAMS).flat()}]},
+	},
+	{
+		files: ['test/e2e/**/*.ts'],
+		ignores: Object.values(SEEDED_ACCOUNT_SPECS).flat(),
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: ['**/seed-data/seed.constants'],
+							message:
+								'Make a fresh owner (createVerifiedAccount or createBankingOwner); seeded accounts are for the sign-in specs in SEEDED_ACCOUNT_SPECS (apps/api/docs/e2e-and-seeding.md, "Test lint").',
+						},
+					],
+				},
+			],
+		},
+	},
+	{
 		files: ['src/app/core/database/migrations/**/*.ts'],
 		rules: {
 			'no-restricted-imports': [
@@ -298,5 +366,9 @@ module.exports = [
 			],
 		},
 	},
+	...Object.entries(testExemptions).map(([file, rules]) => ({
+		files: [file],
+		rules: Object.fromEntries(rules.map((rule) => [rule, 'off'])),
+	})),
 	prettierConfig,
 ];

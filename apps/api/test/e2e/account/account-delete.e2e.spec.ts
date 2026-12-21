@@ -651,7 +651,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 		}
 	}, 30_000);
 
-	it('makes a sync write wait for an account deletion still in progress, then refuses it as no longer the run owner', async () => {
+	it('makes a sync write wait for an account deletion still in progress, then refuses it as not the run owner', async () => {
 		const {
 			id: accountId,
 			credentials: {password},

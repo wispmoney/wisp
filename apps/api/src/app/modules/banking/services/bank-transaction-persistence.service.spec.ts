@@ -21,7 +21,7 @@ describe('BankTransactionPersistenceService transaction event persistence', () =
 		).toBankTransactionValues(bankAccount, transaction, aspspName);
 	}
 
-	it('uses the stable entry reference instead of a changing provider transaction ID', () => {
+	it('identifies a transaction by its stable entry reference when its provider transaction ID changes', () => {
 		const service = createServiceForTransactionValues();
 		const transaction = {
 			providerTransactionId: 'volatile-provider-id-a',

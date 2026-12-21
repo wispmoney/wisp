@@ -33,7 +33,7 @@ describe('EnableBankingDeleteAdapter', () => {
 	it.each([
 		['a confirmed delete', () => jsonResponse(200, {})],
 		['an empty confirmed delete', () => jsonResponse(204)],
-		['a session the provider no longer has', () => jsonResponse(404, {error: 'NOT_FOUND'})],
+		['a session missing at the provider', () => jsonResponse(404, {error: 'NOT_FOUND'})],
 		['an ended session', () => jsonResponse(422, {error: 'CLOSED_SESSION', message: 'example-session'})],
 		['an expired session, in another spelling', () => jsonResponse(400, {code: 'expired-session'})],
 	])('counts %s as gone', async (_case, reply) => {

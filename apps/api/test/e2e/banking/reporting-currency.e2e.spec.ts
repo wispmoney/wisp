@@ -263,7 +263,7 @@ describe('Reporting currency', () => {
 		expect(await reader.listAccounts()).toEqual([expect.objectContaining({baseCurrency: null})]);
 	});
 
-	it('asks again for a chosen currency the ECB no longer publishes, and refuses it', async () => {
+	it('asks again for a chosen currency the ECB has stopped publishing, and refuses it', async () => {
 		const {owner, agent, bankAccounts} = await ownerWithAccounts('EUR', 'USD');
 		await accounts.update({id: owner.id}, {baseCurrency: 'BGN', baseCurrencyState: 'CONFIRMED'});
 		const usdAccount = bankAccounts.find((bankAccount) => bankAccount.currency === 'USD')!;

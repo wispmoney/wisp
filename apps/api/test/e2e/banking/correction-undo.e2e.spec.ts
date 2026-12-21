@@ -129,7 +129,7 @@ describe('Undo a correction', () => {
 		return {owner, agent, connection, bankAccount, ids, read, stored};
 	}
 
-	it('takes back a category with the rows that followed it, and what the owner chose is no longer a hint', async () => {
+	it('takes back a category with the rows that followed it, and sends the model no hint of what the owner chose', async () => {
 		const {agent, bankAccount, ids, stored} = await seed({
 			corrected: modelRow('2026-09-10', '-10.00'),
 			follower: modelRow('2026-09-09', '-11.00', {category: 'GROCERIES'}),
