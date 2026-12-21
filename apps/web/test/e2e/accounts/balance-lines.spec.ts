@@ -1,5 +1,10 @@
 import type {Page} from '@playwright/test';
-import type {BankBalanceTrend, TestBankTransactionInput} from '@wisp/contracts';
+import type {
+  BankBalanceTrend,
+  TestBankDataRequest,
+  TestBankDataResponse,
+  TestBankTransactionInput,
+} from '@wisp/contracts';
 import {addDays, addMonths, format, parseISO, startOfMonth, subDays, subMonths} from 'date-fns';
 
 import {API_URL, APP_ORIGIN_HEADERS, accountsPage, expect, test} from '../../fixtures';
@@ -7,6 +12,8 @@ import {mockBankRefresh} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
 
 const BANK = 'Example Bank';
+
+type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 const iso = (date: Date) => format(date, 'yyyy-MM-dd');
 const euros = (amount: number) =>
   new Intl.NumberFormat('en-US', {style: 'currency', currency: 'EUR'}).format(amount);
@@ -41,10 +48,7 @@ test.beforeEach(async ({page}) => {
   await mockBankRefresh(page);
 });
 
-test('the total balance line spans the picked range on a fitted scale, and pointing at it shows that balance in the headline until the pointer leaves', async ({
-  page,
-  bankData,
-}) => {
+async function totalBalanceLine(page: Page, bankData: BankData) {
   await page.setViewportSize({width: 1280, height: 900});
   await bankData({
     bankName: BANK,
@@ -68,6 +72,17 @@ test('the total balance line spans the picked range on a fitted scale, and point
   const rows = total.getByRole('table').getByRole('row');
   const range = accounts.balanceRange(total);
   const latest = () => replies[replies.length - 1];
+  return {headline, note, chart, rows, range, replies, latest, now};
+}
+
+test('the total balance line spans a year on a fitted scale, and pointing at it shows that balance in the headline until the pointer leaves', async ({
+  page,
+  bankData,
+}) => {
+  const {headline, note, chart, rows, range, replies, latest, now} = await totalBalanceLine(
+    page,
+    bankData,
+  );
 
   await expect(range.getByRole('radio', {name: '1 year'})).toBeChecked();
   await expect(rows).toHaveCount(13);
@@ -92,6 +107,14 @@ test('the total balance line spans the picked range on a fitted scale, and point
   await page.mouse.move(0, 0);
   await expect(headline).toHaveText('€12,110.00');
   await expect(note).toContainText('since');
+});
+
+test('a picked range goes in the address and draws the line by day for 3 months and by month for All time, and 1 year clears it', async ({
+  page,
+  bankData,
+}) => {
+  const {note, rows, range, latest, now} = await totalBalanceLine(page, bankData);
+  await expect(rows).toHaveCount(13);
 
   await range.getByRole('radio', {name: '3 months'}).click();
   await expect(page).toHaveURL(/\/accounts\?range=3m$/);

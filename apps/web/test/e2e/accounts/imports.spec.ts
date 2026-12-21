@@ -344,21 +344,52 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(balanceSource(panel)).toContainText('No balance yet');
   });
 
-  test("an imported account's panel says where its balance comes from, and offers Add balance or Edit in a dialog", async ({
-    page,
-    freshAccount: _account,
-  }) => {
-    test.setTimeout(20_000);
-    const wallet = await importAs(
+  const importWallet = (page: Page) =>
+    importAs(
       page,
       'Example Wallet',
       statement('wallet.xml', {iban: CARD_IBAN, entries: [shopping('2026-10-29')]}),
     );
+
+  async function importSavingsWithBalance(page: Page) {
     const savings = await importAs(
       page,
       'Example Savings',
       statement('savings.xml', {iban: OTHER_IBAN, entries: [shopping('2026-10-29')]}),
     );
+    const stated = await page.request.put(
+      `${API_URL}/bank-connections/${savings.connectionId}/accounts/${savings.accountId}/balance`,
+      {
+        data: {amount: '-42.10'} satisfies SetBankAccountBalanceRequest,
+        headers: APP_ORIGIN_HEADERS,
+      },
+    );
+    expect(stated.ok()).toBe(true);
+    return savings;
+  }
+
+  function balancePanel(page: Page) {
+    const saved: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PUT' && request.url().endsWith('/balance'))
+        saved.push((request.postDataJSON() as SetBankAccountBalanceRequest).amount);
+    });
+    const accounts = accountsPage(page);
+    return {
+      accounts,
+      saved,
+      balance: accounts.panel.getByText(/€[\d,.]+$/).first(),
+      source: balanceSource(accounts.panel),
+      dialog: page.getByRole('dialog', {name: /^(Add|Edit) balance$/}),
+    };
+  }
+
+  test("an imported account's panel says where its balance comes from, and Cancel leaves an entered balance as it was", async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await importWallet(page);
+    const savings = await importSavingsWithBalance(page);
     await importAs(
       page,
       'Example Statement',
@@ -369,26 +400,11 @@ test.describe('imports in Settings and on Accounts', () => {
         entries: [shopping('2026-10-30')],
       }),
     );
-    const stated = await page.request.put(
-      `${API_URL}/bank-connections/${savings.connectionId}/accounts/${savings.accountId}/balance`,
-      {
-        data: {amount: '-42.10'} satisfies SetBankAccountBalanceRequest,
-        headers: APP_ORIGIN_HEADERS,
-      },
-    );
-    expect(stated.ok()).toBe(true);
-    const saved: string[] = [];
-    page.on('request', (request) => {
-      if (request.method() === 'PUT' && request.url().endsWith('/balance'))
-        saved.push((request.postDataJSON() as SetBankAccountBalanceRequest).amount);
-    });
+    const {accounts, saved, balance, source, dialog} = balancePanel(page);
     await page.goto('/accounts');
-    const accounts = accountsPage(page);
     await expect(accounts.account('Example Wallet')).not.toContainText('€');
     await expect(accounts.account('Example Savings')).toContainText('-€42.10');
     await expect(accounts.account('Example Statement')).toContainText('€310.00');
-    const balance = accounts.panel.getByText(/€[\d,.]+$/).first();
-    const source = balanceSource(accounts.panel);
 
     await accounts.account('Example Statement').click();
     await expect(balance).toContainText('€310.00');
@@ -400,20 +416,24 @@ test.describe('imports in Settings and on Accounts', () => {
     const editSavings = source.getByRole('button', {name: 'Edit balance of Example Savings'});
     await expect(editSavings).toHaveText('Edit');
     await editSavings.click();
-    const balanceDialog = () => page.getByRole('dialog', {name: /^(Add|Edit) balance$/});
-    let dialog = balanceDialog();
     await expect(dialog.getByRole('heading', {name: 'Edit balance'})).toBeVisible();
     await expect(dialog.getByLabel('Balance of Example Savings today')).toHaveValue('-42.10');
     await dialog.getByRole('button', {name: 'Cancel'}).click();
     await expect(dialog).toBeHidden();
     expect(saved).toEqual([]);
+  });
 
+  test('adds a balance to an imported account in a dialog with the field above Cancel and Save', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const wallet = await importWallet(page);
+    const {saved, balance, source, dialog} = balancePanel(page);
     await page.goto(`/accounts/${wallet.accountId}`);
     await expect(source).toContainText('No balance yet');
     const addWallet = source.getByRole('button', {name: 'Add balance of Example Wallet'});
     await expect(addWallet).toHaveText('Add balance');
     await addWallet.click();
-    dialog = balanceDialog();
     await expect(dialog.getByRole('heading', {name: 'Add balance'})).toBeVisible();
     await expect(
       dialog.getByText('Wisp works out earlier balances from your transactions.'),
@@ -439,11 +459,17 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(
       source.getByRole('button', {name: 'Edit balance of Example Wallet'}),
     ).toBeVisible();
+  });
 
+  test('on a phone, edits an entered balance in a dialog with Save above Cancel, and Enter saves it', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const savings = await importSavingsWithBalance(page);
+    const {saved, balance, source, dialog} = balancePanel(page);
     await page.setViewportSize({width: 390, height: 844});
     await page.goto(`/accounts/${savings.accountId}`);
-    await editSavings.click();
-    dialog = balanceDialog();
+    await source.getByRole('button', {name: 'Edit balance of Example Savings'}).click();
     const phoneField = dialog.getByLabel('Balance of Example Savings today');
     await expectInsideViewport(page, dialog.getByRole('button', {name: 'Cancel'}));
     await animationsSettled(dialog);
@@ -459,7 +485,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await phoneField.fill('-40.00');
     await phoneField.press('Enter');
     await expect(dialog).toBeHidden();
-    expect(saved).toEqual(['99.5', '-40.00']);
+    expect(saved).toEqual(['-40.00']);
     await expect(balance).toContainText('-€40.00');
   });
 
