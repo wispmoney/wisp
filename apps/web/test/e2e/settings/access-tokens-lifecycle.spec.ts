@@ -78,8 +78,6 @@ async function openRevocation(page: Page, password: string) {
     .getByRole('listitem');
   await row.getByRole('button', {name: 'Revoke Example API integration'}).click();
   const confirmation = page.getByRole('dialog', {name: 'Revoke Example API integration?'});
-  await expect(confirmation).toContainText(metadata.prefix);
-  await expect(confirmation).not.toContainText(metadata.token);
   return {metadata, bearerHeaders, settings, row, confirmation};
 }
 
@@ -88,6 +86,8 @@ test('revoking a token asks first, and Escape keeps the token', async ({page, fr
     page,
     freshAccount.password,
   );
+  await expect(confirmation).toContainText(metadata.prefix);
+  await expect(confirmation).not.toContainText(metadata.token);
   await page.keyboard.press('Escape');
   await expect(confirmation).toBeHidden();
   await expect(settings).toBeVisible();

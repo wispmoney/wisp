@@ -312,8 +312,10 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await expect(confirmation).toBeHidden();
     await expect(settings).toBeVisible();
     await expect(revoke).toBeFocused();
-    expect(requests).not.toContain('DELETE');
+    await page.reload();
     await expect(row).toContainText(tokenMetadata.name);
+    expect(requests).not.toContain('DELETE');
+    expect(requests).not.toContain('POST');
   });
 
   test(`on ${device}, Cancel in the revocation dialog keeps the token`, async ({
@@ -332,6 +334,7 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await page.reload();
     await expect(row).toContainText(tokenMetadata.name);
     expect(requests).not.toContain('DELETE');
+    expect(requests).not.toContain('POST');
   });
 
   test(`on ${device}, revokes a token once confirmed`, async ({page, freshAccount}) => {
@@ -350,6 +353,7 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await page.reload();
     await expect(section.getByText('No access tokens yet.')).toBeVisible();
     expect(requests.filter((method) => method === 'DELETE')).toHaveLength(1);
+    expect(requests).not.toContain('POST');
     await expectNoHorizontalOverflow(page);
   });
 }

@@ -156,11 +156,12 @@ test.describe('Settings navigation', () => {
     await expect(gear).toBeFocused();
   });
 
-  test('on desktop, each Settings section shows under its own title, marked in the menu, with its first line at one height', async ({
+  test('on desktop, each Settings section opened over a page shows under its own title, marked in the menu, with its first line at one height', async ({
     page,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
-    await page.goto('/settings/profile');
+    await page.goto('/help');
+    await sidebar(page).settings.click();
     const dialog = settingsDialog(page).root;
     const nav = dialog.getByRole('navigation', {name: 'Settings sections'});
     await expect(profileSettings(page).changeName).toBeVisible();
