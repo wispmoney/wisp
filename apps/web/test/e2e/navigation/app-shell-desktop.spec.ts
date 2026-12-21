@@ -157,14 +157,16 @@ test.describe('the desktop sidebar', () => {
     await page.mouse.move(strip.x - 200, resting.y + resting.height / 2);
     await expect.poll(thumbFit).toEqual({bar: 10, thumb: 10, edge: 0});
     await page.mouse.up();
-    const raised = (link: Locator) =>
+    const linkColours = (link: Locator) =>
       link.evaluate((element) => ({
         colour: getComputedStyle(element).backgroundColor,
         border: getComputedStyle(element).borderTopColor,
       }));
-    const home = await raised(nav.getByRole('link', {name: 'Home'}));
+    const home = await linkColours(nav.getByRole('link', {name: 'Home'}));
     expect(home.colour).toBe(card.colour);
-    expect(home.border).not.toBe((await raised(nav.getByRole('link', {name: 'Insights'}))).border);
+    expect(home.border).not.toBe(
+      (await linkColours(nav.getByRole('link', {name: 'Insights'}))).border,
+    );
   });
 
   test('the mouse wheel scrolls the content card while the window stays at its top', async ({

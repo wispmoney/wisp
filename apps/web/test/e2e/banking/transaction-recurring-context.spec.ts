@@ -3,7 +3,12 @@ import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {test as base, expect, transactionDetails} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
 import {pickTransactionCategory} from '../../utils/transaction-category';
@@ -50,6 +55,7 @@ test.beforeEach(async ({bankData, fetchedThrough}) => {
   ids = {october, september, august, july};
 });
 
+const across = ({x, width}: {x: number; width: number}) => ({x, width});
 const paymentRows = (page: Page) =>
   transactionDetails(page).paymentsAround.getByRole('listitem').locator('> *');
 
@@ -147,9 +153,7 @@ for (const width of [320, 390, 1440]) {
       await expect(current).not.toHaveAttribute('href');
       await expect(current).toHaveAttribute('aria-current', 'true');
       await expect(fold.getByRole('link')).toHaveCount(2);
-      const after = await boxOf(category);
-      expect(after.x).toBe(before.x);
-      expect(after.width).toBe(before.width);
+      expect(layoutShifts(across(before), across(await boxOf(category)))).toEqual([]);
     });
 
     test('the open bank details of a series payment scroll to the last one', async ({page}) => {
