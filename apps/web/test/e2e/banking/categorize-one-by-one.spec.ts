@@ -170,7 +170,7 @@ test('on a desktop, Categorize is a narrow dialog in both themes, suggestions fi
   expect((await boxOf(walk.card)).y).toBe(cardBox.y);
 });
 
-test('on a desktop, the arrow keys step through the payments to categorize', async ({
+test('on a desktop, the arrow keys step through the payments to categorize after a reload', async ({
   page,
   bankData,
 }) => {
@@ -178,6 +178,8 @@ test('on a desktop, the arrow keys step through the payments to categorize', asy
   await page.goto('/transactions?uncategorized=true');
   await expect(list.rows).toHaveCount(3);
   await list.categorize.click();
+  await expect(walk.progress).toHaveText('1 of 3');
+  await page.reload();
   await expect(walk.progress).toHaveText('1 of 3');
   await page.keyboard.press('ArrowRight');
   await expect(walk.progress).toHaveText('2 of 3');
@@ -251,6 +253,23 @@ test('on a desktop, Categorize moves only the ticked other payments, and closes 
     await page.keyboard.press('ArrowRight');
     await expect(walk.done).toBeVisible({timeout: 500});
   }).toPass();
+  await page.keyboard.press('Escape');
+  await expect(walk.root).toHaveCount(0);
+  await expect(list.rows).toHaveCount(1);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/transactions/);
+});
+
+test('on a desktop, All done scrolls inside a short window', async ({page, bankData}) => {
+  const {list, walk} = await openWalkOnDesktop(page, bankData);
+  await page.goto('/transactions?uncategorized=true');
+  await expect(list.rows).toHaveCount(3);
+  await list.categorize.click();
+  for (const progress of ['1 of 3', '2 of 3', '3 of 3']) {
+    await expect(walk.progress).toHaveText(progress);
+    await walk.skip.click();
+  }
+  await expect(walk.done).toBeVisible();
   await page.setViewportSize({width: 1440, height: 320});
   await expect
     .poll(() =>
@@ -264,12 +283,6 @@ test('on a desktop, Categorize moves only the ticked other payments, and closes 
       }),
     )
     .toBe(true);
-  await page.setViewportSize({width: 1440, height: 900});
-  await page.keyboard.press('Escape');
-  await expect(walk.root).toHaveCount(0);
-  await expect(list.rows).toHaveCount(1);
-  await page.goBack();
-  await expect(page).not.toHaveURL(/\/transactions/);
 });
 
 test('on a phone, a row opens in a drawer that a reload keeps, in both themes, and Escape takes it out of the address', async ({
@@ -335,7 +348,7 @@ test('on a phone, Categorize opens from the uncategorized rows, and Back and For
   await expect(walk.progress).toHaveText('1 of 3');
 });
 
-test('on a phone, Categorize lists every category but Uncategorized, a search narrows them, and Skip moves on', async ({
+test('on a phone, Categorize lists every category but Uncategorized, and a search narrows them', async ({
   page,
   bankData,
 }) => {
@@ -356,7 +369,12 @@ test('on a phone, Categorize lists every category but Uncategorized, a search na
   await expect(walk.search).not.toBeFocused();
   await walk.search.fill('tax');
   await expect(walk.categories.getByRole('listitem')).toHaveText(['Taxes and government']);
-  await walk.search.fill('');
+});
+
+test('on a phone, Skip moves on to the next payment', async ({page, bankData}) => {
+  await bankData({accounts: [{transactions: sameMerchantHistory()}]});
+  const walk = await openWalkOnPhone(page);
+  await expect(walk.progress).toHaveText('1 of 3');
   await expect(walk.previous).toBeDisabled();
   await walk.skip.click();
   await expect(walk.progress).toHaveText('2 of 3');

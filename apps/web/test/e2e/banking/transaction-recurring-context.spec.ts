@@ -116,7 +116,7 @@ for (const width of [320, 390, 1440]) {
       await expect(ownTransferRow).toHaveText('Own transfer');
     });
 
-    test('lists the payments around a series payment in line with its details, and scrolls to its last bank detail', async ({
+    test('lists the payments around a series payment in line with its details, which stay put as the bank details open', async ({
       page,
     }) => {
       await page.clock.install({time: NOW});
@@ -129,10 +129,6 @@ for (const width of [320, 390, 1440]) {
       const before = await boxOf(category);
       await bank.click();
       await expect(bank).toHaveAttribute('aria-expanded', 'true');
-      const lastBankDetail = details.root
-        .locator(`#${await bank.getAttribute('aria-controls')}`)
-        .locator('dl > div')
-        .last();
       const fold = details.paymentsAround;
       const contentLeft = (await boxOf(category)).x;
       const rows = paymentRows(page);
@@ -154,6 +150,20 @@ for (const width of [320, 390, 1440]) {
       const after = await boxOf(category);
       expect(after.x).toBe(before.x);
       expect(after.width).toBe(before.width);
+    });
+
+    test('the open bank details of a series payment scroll to the last one', async ({page}) => {
+      await page.clock.install({time: NOW});
+      await page.goto(`/transactions?transactionId=${ids.october}`);
+      const details = transactionDetails(page);
+      const bank = details.bankDetails;
+      await expect(details.series).toBeVisible();
+      await bank.click();
+      await expect(bank).toHaveAttribute('aria-expanded', 'true');
+      const lastBankDetail = details.root
+        .locator(`#${await bank.getAttribute('aria-controls')}`)
+        .locator('dl > div')
+        .last();
       const viewport = details.root.locator('[data-radix-scroll-area-viewport]');
       expect(await viewport.evaluate((el: HTMLElement) => el.offsetWidth - el.clientWidth)).toBe(0);
       await viewport.hover();

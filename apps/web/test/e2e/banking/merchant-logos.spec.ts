@@ -416,15 +416,19 @@ for (const {width, listSize} of [
       });
 
       const openAllTransactions = async (page: Page) => {
-        await openListFromCategory(page);
+        const images = await openListFromCategory(page);
         for (const chip of ['Groceries', 'Spending'])
           await page.getByRole('button', {name: `Remove filter: ${chip}`, exact: true}).click();
         await expect(page).not.toHaveURL(/categories|cashFlows/);
-        return {allUrl: page.url(), transfer: transactionRow(page, 'Example Savings')};
+        return {images, allUrl: page.url(), transfer: transactionRow(page, 'Example Savings')};
       };
 
-      test('a transfer shows an ink icon', async ({page}) => {
-        const {transfer} = await openAllTransactions(page);
+      test('with the filters removed, a transfer shows an ink icon and the other rows their masked logos', async ({
+        page,
+      }) => {
+        const LOGO = await logoUrl(page, 'Example Market');
+        const BROKEN_LOGO = await logoUrl(page, 'Example Cafe');
+        const {images, transfer} = await openAllTransactions(page);
         await expectIcon(transfer.tile);
         await expectCategoryTint(transfer.tile, theme, 'ink');
         await expect(transfer.tile.locator('svg')).toHaveCSS(
@@ -432,6 +436,10 @@ for (const {width, listSize} of [
           `rgb(${PALETTES[theme].ink.join(', ')})`,
         );
         await expectTransactionRowSize(transfer.root, transfer.tile, listSize);
+        await expect(
+          transactionRow(page, 'Example Stream').tile.first().locator('img'),
+        ).toBeVisible();
+        expectMaskLogos(images, LOGO, BROKEN_LOGO);
       });
 
       test("a transfer's other side opens in its details, through Back and Forward too, and closing it returns to the list", async ({

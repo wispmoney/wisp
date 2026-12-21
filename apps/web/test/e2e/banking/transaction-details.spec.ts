@@ -408,6 +408,7 @@ for (const {viewport, dialogs, closeMoves, close} of [
     bankData,
   }) => {
     const {coffee, details} = await openCoffee(page, bankData);
+    await animationsSettled(details.root);
     await details.bankDetails.click();
     await expect(details.bankDetails).toHaveAttribute('aria-expanded', 'true');
     const body = details.root.locator('[data-radix-scroll-area-viewport]');

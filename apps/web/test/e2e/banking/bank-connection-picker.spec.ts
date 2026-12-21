@@ -664,7 +664,7 @@ test.describe('Connect a bank', () => {
       page,
       freshAccount: _account,
     }) => {
-      const {picker, country, height} = await openWorstCasePicker(page);
+      const {picker, country, rows, height} = await openWorstCasePicker(page);
 
       await country.click();
       const countries = picker.getByRole('list');
@@ -679,6 +679,8 @@ test.describe('Connect a bank', () => {
         ).toMatchObject({width: 28, height: 21});
       await expectNoHorizontalOverflow(page);
       expect(await sheetHeight(picker)).toBe(height);
+      await picker.getByRole('button', {name: /^Germany/}).click();
+      await expect(rows.filter({hasText: LONG_NAME})).toBeVisible();
     });
 
     test(`keeps a worst-case bank's confirmation inside the sheet at ${width}px in ${theme}`, async ({

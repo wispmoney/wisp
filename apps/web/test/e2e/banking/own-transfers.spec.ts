@@ -2,6 +2,8 @@ import type {Page} from '@playwright/test';
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
   expect,
   filterPanel,
   test,
@@ -126,6 +128,14 @@ test.describe('own transfers', () => {
     await expect(page).toHaveURL(/OWN_TRANSFER/);
   });
 
+  const setOverride = async (page: Page, id: string, override: 'MARKED' | 'UNMARKED') => {
+    const response = await page.request.patch(`${API_URL}/bank-transactions/${id}/own-transfer`, {
+      data: {override},
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(response.status()).toBe(200);
+  };
+
   const openOwnTransferSwitch = async (page: Page, id: string) => {
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto(`/transactions?transactionId=${id}`);
@@ -183,9 +193,12 @@ test.describe('own transfers', () => {
   test('the switch unmarks a payment marked by hand, which counts toward income or spending again', async ({
     page,
   }) => {
-    const {setting, toggle, leaveOut, coincidenceRow, movement, category} =
-      await openOwnTransferSwitch(page, ids.coincidenceOutgoing);
-    await setting.click({position: {x: 8, y: 8}});
+    await setOverride(page, ids.coincidenceOutgoing, 'MARKED');
+    const {toggle, leaveOut, coincidenceRow, movement, category} = await openOwnTransferSwitch(
+      page,
+      ids.coincidenceOutgoing,
+    );
+    await expect(toggle).toBeChecked();
     await expect(coincidenceRow).toHaveText('Own transfer');
 
     await toggle.click();
@@ -223,15 +236,8 @@ test.describe('own transfers', () => {
   test('marking an unmarked side of a recognized transfer again matches both sides by IBAN', async ({
     page,
   }) => {
+    await setOverride(page, ids.ibanPairOutgoing, 'UNMARKED');
     const {toggle} = await openOwnTransferSwitch(page, ids.ibanPairOutgoing);
-    await toggle.click();
-    await expect(toggle).not.toBeChecked();
-    await expect(
-      page.getByText(
-        'Unmarked. The other side is still an own transfer. Unmark it too if neither is.',
-      ),
-    ).toBeVisible();
-    await page.goto(`/transactions?transactionId=${ids.ibanPairOutgoing}`);
     await expect(toggle).not.toBeChecked();
     await toggle.click();
     await expect(toggle).toBeChecked();
