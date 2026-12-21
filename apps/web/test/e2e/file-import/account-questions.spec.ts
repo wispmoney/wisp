@@ -186,16 +186,19 @@ test.describe('which account a statement is', () => {
       });
     });
 
-    test('Cancel on the account question goes back to choosing files', async ({page}) => {
+    test('Cancel on the account question goes back to choosing files, where the same file can be chosen again', async ({
+      page,
+    }) => {
       await page.goto('/accounts');
       const files = statementImport(page);
       await files.open();
       await files.fileInput.setInputFiles([CARD_EXPORT]);
-      await expect(
-        files.sheet.getByText('You have more than one account this could be.'),
-      ).toBeVisible();
+      const asked = files.sheet.getByText('You have more than one account this could be.');
+      await expect(asked).toBeVisible();
       await files.sheet.getByRole('button', {name: 'Cancel'}).click();
       await expect(files.sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
+      await files.fileInput.setInputFiles([CARD_EXPORT]);
+      await expect(asked).toBeVisible();
     });
 
     test('a new account answers the account question too', async ({page}) => {
