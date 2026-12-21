@@ -507,22 +507,31 @@ test.describe('on a phone', () => {
     await expect(page).toHaveURL(/categorySources=/);
   });
 
-  test('Reset Date clears a picked date', async ({page, bankData}) => {
+  const CATEGORY_FILTERS = `/transactions?categories=${encodeURIComponent(JSON.stringify(['GROCERIES', 'SHOPPING']))}&categorySources=${encodeURIComponent(JSON.stringify(['MANUAL']))}`;
+
+  test('Reset Date clears a picked date and keeps the other filters in force', async ({
+    page,
+    bankData,
+  }) => {
     await bankData({accounts: [{transactions: CATEGORIZED}]});
-    await page.goto('/transactions');
+    await page.goto(CATEGORY_FILTERS);
     const sheet = filterPanel(page).root;
     await filterPanel(page).open('Date');
     await sheet.getByRole('radio', {name: 'This month', exact: true}).click();
     await expect(page).toHaveURL(/[?&]date=/);
     await sheet.getByRole('button', {name: 'Reset Date', exact: true}).click();
     await expect(page).not.toHaveURL(/[?&]date=/);
+    await filterPanel(page).close();
+    await expect(
+      page
+        .getByRole('list', {name: 'Filters in force'})
+        .getByRole('button', {name: /^Remove filter/}),
+    ).toHaveCount(2);
   });
 
   test('Clear removes every filter in force', async ({page, bankData}) => {
     await bankData({accounts: [{transactions: CATEGORIZED}]});
-    await page.goto(
-      `/transactions?categories=${encodeURIComponent(JSON.stringify(['GROCERIES', 'SHOPPING']))}&categorySources=${encodeURIComponent(JSON.stringify(['MANUAL']))}`,
-    );
+    await page.goto(CATEGORY_FILTERS);
     await expect(
       page
         .getByRole('list', {name: 'Filters in force'})

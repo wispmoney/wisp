@@ -171,39 +171,45 @@ test('a search closed before it is sent is empty when the search opens again', a
   await expect(page).not.toHaveURL(/search=/);
 });
 
-test('on a touch phone, Clear search and Close search clear the search even when the tap leaves focus in the field', async ({
+// Safari: leaves focus in the field when a button is tapped, so the field blurs to nothing before the click lands.
+async function tapLeavingFocus(button: Locator) {
+  await button.evaluate((element) => {
+    for (const type of ['pointerdown', 'pointerup'])
+      element.dispatchEvent(new PointerEvent(type, {bubbles: true, pointerType: 'touch'}));
+    (document.activeElement as HTMLElement).blur();
+  });
+  await expect(button).toBeVisible();
+  await button.dispatchEvent('click');
+}
+
+test('on a touch phone, Clear search empties the open search even when the tap leaves focus in the field', async ({
   page,
   bankData,
 }) => {
   await openHistory(page, bankData);
-  const list = transactionList(page);
-  const toolbar = list.header;
-  const field = list.search;
-  const buttons = ['Search', 'Filter and sort', 'More'].map((name) =>
-    toolbar.getByRole('button', {name, exact: true}),
-  );
-  // Safari: leaves focus in the field when a button is tapped, so the field blurs to nothing before the click lands.
-  const tapLeavingFocus = async (button: Locator) => {
-    await button.evaluate((element) => {
-      for (const type of ['pointerdown', 'pointerup'])
-        element.dispatchEvent(new PointerEvent(type, {bubbles: true, pointerType: 'touch'}));
-      (document.activeElement as HTMLElement).blur();
-    });
-    await expect(button).toBeVisible();
-    await button.dispatchEvent('click');
-  };
-  await buttons[0].click();
+  const {header: toolbar, search: field} = transactionList(page);
+  await toolbar.getByRole('button', {name: 'Search', exact: true}).click();
   await page.keyboard.type('Shop 12');
   await expect(page).toHaveURL(/search=Shop/);
   await tapLeavingFocus(toolbar.getByRole('button', {name: 'Clear search'}));
   await expect(field).toHaveValue('');
   await expect(page).not.toHaveURL(/search=/);
+});
+
+test('on a touch phone, Close search clears and hides the search even when the tap leaves focus in the field', async ({
+  page,
+  bankData,
+}) => {
+  await openHistory(page, bankData);
+  const {header: toolbar, search: field} = transactionList(page);
+  const search = toolbar.getByRole('button', {name: 'Search', exact: true});
+  await search.click();
   await field.fill('Shop 12');
   await expect(page).toHaveURL(/search=Shop/);
   await tapLeavingFocus(toolbar.getByRole('button', {name: 'Close search'}));
   await expect(field).toBeHidden();
   await expect(page).not.toHaveURL(/search=/);
-  await expect(buttons[0]).toHaveAccessibleName('Search');
+  await expect(search).toBeVisible();
 });
 
 test('More lists Select and Export this view as 44px items', async ({page, bankData}) => {
