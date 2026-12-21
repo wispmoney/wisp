@@ -611,10 +611,7 @@ test.describe('Connect a bank', () => {
     {width: 1024, theme: 'dark'},
     {width: 1280, theme: 'light'},
   ] as const) {
-    test(`keeps worst-case banks and countries inside the sheet at ${width}px in ${theme}`, async ({
-      page,
-      freshAccount: _account,
-    }) => {
+    const openWorstCasePicker = async (page: Page) => {
       await page.setViewportSize({width, height: 844});
       await storeTheme(page, theme);
       await mockPickerPage(page, {banks: WORST_CASE_BANKS});
@@ -625,12 +622,23 @@ test.describe('Connect a bank', () => {
       const picker = await addDataSheet(page).openConnect();
       const country = picker.getByRole('button', {name: /Change$/});
       await expect(country).toHaveText('GermanyChange');
-      const height = await sheetHeight(picker);
-      const pickerBox = await boxOf(picker);
+      return {
+        picker,
+        country,
+        rows: picker.getByRole('list').getByRole('button'),
+        height: await sheetHeight(picker),
+        pickerBox: await boxOf(picker),
+      };
+    };
+
+    test(`keeps worst-case banks inside the sheet as the list scrolls at ${width}px in ${theme}`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      const {picker, rows, height, pickerBox} = await openWorstCasePicker(page);
       await expectNoHorizontalOverflow(page);
       await expectListRows(picker);
 
-      const rows = picker.getByRole('list').getByRole('button');
       for (const name of [LONG_NAME, UNBROKEN_NAME, 'Q', 'Broken Logo Example Bank']) {
         const row = rows.filter({hasText: name});
         const [plate, label, chevron] = await Promise.all([
@@ -650,6 +658,13 @@ test.describe('Connect a bank', () => {
       await page.mouse.wheel(0, 20_000);
       await expect(last).toBeInViewport({ratio: 1});
       expect(await sheetHeight(picker)).toBe(height);
+    });
+
+    test(`keeps worst-case countries inside the sheet at ${width}px in ${theme}`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      const {picker, country, rows, height} = await openWorstCasePicker(page);
 
       await country.click();
       const countries = picker.getByRole('list');
@@ -665,7 +680,14 @@ test.describe('Connect a bank', () => {
       await expectNoHorizontalOverflow(page);
       expect(await sheetHeight(picker)).toBe(height);
       await picker.getByRole('button', {name: /^Germany/}).click();
+      await expect(rows.filter({hasText: LONG_NAME})).toBeVisible();
+    });
 
+    test(`keeps a worst-case bank's confirmation inside the sheet at ${width}px in ${theme}`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      const {picker, rows, height, pickerBox} = await openWorstCasePicker(page);
       await rows.filter({hasText: LONG_NAME}).click();
       const confirm = picker.getByRole('button', {name: /^Continue to /});
       await expect(confirm).toBeVisible();

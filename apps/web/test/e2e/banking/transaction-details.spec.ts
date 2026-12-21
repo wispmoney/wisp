@@ -164,7 +164,7 @@ test.describe('the transaction list and its details', () => {
     await expect(transactionRow(page, COFFEE).open).toBeEnabled();
   });
 
-  test('opens a searched transaction in its details with its bank details, and closing takes it out of the address', async ({
+  test('opens a searched transaction in its details with its bank details folded, and closing takes it out of the address', async ({
     page,
   }) => {
     await page.goto('/transactions?search=Coffee%20shop');
@@ -190,6 +190,20 @@ test.describe('the transaction list and its details', () => {
     await expect(details.root.getByText('Card Payment', {exact: true})).toBeVisible();
     await expect(details.bankDetails).toHaveAttribute('aria-expanded', 'false');
     await expect(details.root.getByText('Original description', {exact: true})).toBeHidden();
+    await expect(details.categoryControl).toBeVisible();
+    await expect(details.categoryStatus).toHaveText('Categorizing…');
+
+    await details.close.click();
+    await expect(details.root).toBeHidden();
+    expect(new URL(page.url()).searchParams.has('transactionId')).toBe(false);
+  });
+
+  test("a transaction's bank details show the bank's description, codes, balance, exchange rate and reference", async ({
+    page,
+  }) => {
+    await page.goto(`/transactions?transactionId=${coffeeId}`);
+    const details = transactionDetails(page);
+    await expect(details.heading(COFFEE)).toBeVisible();
     await details.bankDetails.click();
     await expect(details.bankDetails).toHaveAttribute('aria-expanded', 'true');
     const fold = await bankDetailsFold(page);
@@ -208,10 +222,6 @@ test.describe('the transaction list and its details', () => {
     await expect(details.root.getByText('reference-coffee (RF)')).toBeVisible();
     await expect(details.categoryControl).toBeVisible();
     await expect(details.categoryStatus).toHaveText('Categorizing…');
-
-    await details.close.click();
-    await expect(details.root).toBeHidden();
-    expect(new URL(page.url()).searchParams.has('transactionId')).toBe(false);
   });
 });
 
@@ -356,18 +366,20 @@ for (const {viewport, dialogs, closeMoves, close} of [
     close: (page: Page) => swipeDrawerDown(page, transactionDetails(page).root),
   },
 ]) {
-  test(`at ${viewport.width}px, a transaction’s details fit, scroll under a ${closeMoves ? 'moving' : 'pinned'} close button, and close back to the row`, async ({
-    page,
-    bankData,
-  }) => {
-    test.slow();
+  const openCoffee = async (page: Page, bankData: BankData) => {
     const coffeeId = await createDailySpending(bankData);
     await page.setViewportSize(viewport);
     await page.goto('/transactions');
-
     const coffee = transactionRow(page, COFFEE);
     await coffee.open.click();
-    const details = transactionDetails(page);
+    return {coffeeId, coffee, details: transactionDetails(page)};
+  };
+
+  test(`at ${viewport.width}px, a transaction’s details open from its row and fit, with its bank details in one column`, async ({
+    page,
+    bankData,
+  }) => {
+    const {coffeeId, details} = await openCoffee(page, bankData);
     await expect(details.root).toBeVisible();
     expect(new URL(page.url()).searchParams.get('transactionId')).toBe(coffeeId);
     await expect(details.root.and(page.getByRole('dialog'))).toHaveCount(dialogs);
@@ -388,8 +400,17 @@ for (const {viewport, dialogs, closeMoves, close} of [
       ),
     ).toBe(1);
     await expectNoHorizontalOverflow(page);
-
     expect((await boxOf(details.root)).width).toBeLessThanOrEqual(viewport.width);
+  });
+
+  test(`at ${viewport.width}px, a transaction’s details scroll under a ${closeMoves ? 'moving' : 'pinned'} close button, and close back to the row`, async ({
+    page,
+    bankData,
+  }) => {
+    const {coffee, details} = await openCoffee(page, bankData);
+    await animationsSettled(details.root);
+    await details.bankDetails.click();
+    await expect(details.bankDetails).toHaveAttribute('aria-expanded', 'true');
     const body = details.root.locator('[data-radix-scroll-area-viewport]');
     await expect(body).toHaveCount(1);
     expect(await body.evaluate((element) => element.scrollHeight)).toBeGreaterThan(

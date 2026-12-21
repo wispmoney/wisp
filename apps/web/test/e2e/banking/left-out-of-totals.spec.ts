@@ -13,43 +13,50 @@ import {boxOf, visibleText} from '../../utils/layout';
 
 const payee = (name: string) => ({description: name, counterpartyName: name});
 
-test('leaves a row out from its details and two from the bulk bar, marks them, drops the totals, and counts them again', async ({
+const fourPayments = ({leftOut = []}: {leftOut?: string[]} = {}): TestBankDataRequest => ({
+  accounts: [
+    {
+      transactions: [
+        {
+          amount: '-4.50',
+          bookingDate: '2026-09-20',
+          ...payee('Example Cafe'),
+          category: 'EATING_OUT',
+          leftOutOfTotals: leftOut.includes('Example Cafe'),
+        },
+        {
+          amount: '-12.00',
+          bookingDate: '2026-09-18',
+          ...payee('Example Bookshop'),
+          leftOutOfTotals: leftOut.includes('Example Bookshop'),
+        },
+        {
+          amount: '-23.40',
+          bookingDate: '2026-09-15',
+          ...payee('Example Market'),
+          category: 'GROCERIES',
+          leftOutOfTotals: leftOut.includes('Example Market'),
+        },
+        {
+          amount: '1500.00',
+          bookingDate: '2026-09-01',
+          ...payee('Example Employer'),
+          category: 'INCOME',
+        },
+      ],
+    },
+  ],
+});
+
+test('leaves a row out from its details, marks it and drops the totals', async ({
   page,
   bankData,
 }) => {
-  await bankData({
-    accounts: [
-      {
-        transactions: [
-          {
-            amount: '-4.50',
-            bookingDate: '2026-09-20',
-            ...payee('Example Cafe'),
-            category: 'EATING_OUT',
-          },
-          {amount: '-12.00', bookingDate: '2026-09-18', ...payee('Example Bookshop')},
-          {
-            amount: '-23.40',
-            bookingDate: '2026-09-15',
-            ...payee('Example Market'),
-            category: 'GROCERIES',
-          },
-          {
-            amount: '1500.00',
-            bookingDate: '2026-09-01',
-            ...payee('Example Employer'),
-            category: 'INCOME',
-          },
-        ],
-      },
-    ],
-  });
+  await bankData(fourPayments());
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
   const list = transactionList(page);
   const cafe = transactionRow(page, 'Example Cafe');
-  const bookshop = transactionRow(page, 'Example Bookshop');
-  const market = transactionRow(page, 'Example Market');
   await expect.poll(() => visibleText(list.totals)).toContain('Spent €39.90');
   await expect.poll(() => visibleText(list.totals)).toContain('Income +€1,500.00');
   await expect(list.rows.filter({has: page.getByText('Left out', {exact: true})})).toHaveCount(0);
@@ -68,6 +75,18 @@ test('leaves a row out from its details and two from the bulk bar, marks them, d
   await expect(cafe.amount.locator('xpath=..')).toHaveCSS('text-decoration-line', 'line-through');
   await details.close.click();
   await expect.poll(() => visibleText(list.totals)).toContain('Spent €35.40');
+});
+
+test('leaves two rows out from the bulk bar', async ({page, bankData}) => {
+  await bankData(fourPayments({leftOut: ['Example Cafe']}));
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  const list = transactionList(page);
+  const cafe = transactionRow(page, 'Example Cafe');
+  const bookshop = transactionRow(page, 'Example Bookshop');
+  const market = transactionRow(page, 'Example Market');
+  await expect(cafe.leftOut).toHaveText('Left out');
+  await expect.poll(() => visibleText(list.totals)).toContain('Spent €35.40');
 
   await bookshop.select.click();
   await market.select.click();
@@ -80,11 +99,22 @@ test('leaves a row out from its details and two from the bulk bar, marks them, d
   await expect(market.leftOut).toBeVisible();
   await expect.poll(() => visibleText(list.totals)).toContain('Spent €0.00');
   await expect.poll(() => visibleText(list.totals)).toContain('Income +€1,500.00');
+});
 
-  for (const row of [cafe, bookshop, market]) await row.select.click();
+test('counts left-out rows in totals again from the bulk bar', async ({page, bankData}) => {
+  const names = ['Example Cafe', 'Example Bookshop', 'Example Market'];
+  await bankData(fourPayments({leftOut: names}));
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  const list = transactionList(page);
+  const rows = names.map((name) => transactionRow(page, name));
+  await expect.poll(() => visibleText(list.totals)).toContain('Spent €0.00');
+  for (const row of rows) await expect(row.leftOut).toBeVisible();
+  for (const row of rows) await row.select.click();
+  const dock = selectionDock(page);
   await dock.root.getByRole('button', {name: 'Count in totals'}).click();
   await expect(page.getByText('3 counted in totals again')).toBeVisible();
-  for (const row of [cafe, bookshop, market]) await expect(row.leftOut).toHaveCount(0);
+  for (const row of rows) await expect(row.leftOut).toHaveCount(0);
   await expect.poll(() => visibleText(list.totals)).toContain('Spent €39.90');
 });
 
