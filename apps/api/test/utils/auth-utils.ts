@@ -1,3 +1,4 @@
+import {INVALID_REQUEST_CODE, INVALID_REQUEST_MESSAGE, type InvalidField} from '@wisp/contracts';
 import {randomBytes, randomUUID} from 'node:crypto';
 import {Server as HttpServer} from 'node:http';
 import {Server} from 'node:net';
@@ -41,7 +42,15 @@ export async function clearSignUpCounts(): Promise<void> {
 }
 
 export function expectValidationMessage(response: Response, pattern: RegExp): void {
-	expect(response.body.message).toEqual(expect.arrayContaining([expect.stringMatching(pattern)]));
+	expect(response.body).toEqual({
+		statusCode: 400,
+		code: INVALID_REQUEST_CODE,
+		message: INVALID_REQUEST_MESSAGE,
+		fields: expect.any(Array),
+	});
+	expect(response.body.fields.map(({field, rule}: InvalidField) => `${field}: ${rule}`)).toEqual(
+		expect.arrayContaining([expect.stringMatching(pattern)]),
+	);
 }
 
 export async function createVerifiedAccount(

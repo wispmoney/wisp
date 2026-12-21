@@ -45,7 +45,7 @@ WISP_E2E_API_PORT=3001
 WISP_E2E_MAIL_PORT=8026
 ```
 
-- The API runs with `NODE_ENV=test`, which drops and recreates the schema on boot. Seed only after the API is healthy: `docker:test:up` waits (`--wait`), then `db:seed:e2e` seeds inside the `api` container. A seed run before the API started is wiped, and logins then fail with "Invalid email or password".
+- The API runs with `NODE_ENV=test`, which drops and recreates the schema on boot. Seed only after the API is healthy: `docker:test:up` waits (`--wait`), then `db:seed:e2e` seeds inside the `api` container. A seed run before the API started is wiped, so logins report a wrong email or password.
 - The API accepts only the origin `WEB_BASE_URL` names in `docker-compose.e2e.yml`. Serve the app on exactly that origin for specs that reach the API: `127.0.0.1` or another port fails every sign-up.
 - Banking provider calls point at `https://api.example.invalid` and AI categorization is off. Specs that need provider responses mock them with `bankProvider` or `bankSync` (`test/utils/api-mocks.ts`).
 - Every browser test signs up from one address, so per-address sign-up limits sit far above any run. New accounts get bank sync, so the banking specs can connect banks. File import is on with the mapper off: a file in no known layout is refused, not sent to a model. Merchant logos show only what test data stores.

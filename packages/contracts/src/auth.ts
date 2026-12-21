@@ -130,24 +130,22 @@ export type PasswordResetVerifyRequest = {
 /** Why `POST /auth/reset-password/verify` answered 400: the link is unknown, used or replaced, or the password is the current one. */
 export type PasswordResetErrorCode = 'invalid_token' | 'password_unchanged';
 
-/**
- * The body of a refused request that names no cause, as the API's framework writes it. A 429 from bank sync's cooldown
- * also says whose limit it hit, and it and a 429 from the API's own sliding-window limits say when to try again.
- */
-export type ErrorResponse = {
-	statusCode: number;
-	error?: string;
-	message: string;
-	rateLimitSource?: 'enable-banking';
-	retryAfterSeconds?: number;
-};
+export type AuthErrorCode =
+	| SignUpErrorCode
+	| TwoFactorErrorCode
+	| typeof INVALID_PASSWORD_CODE
+	| typeof EMAIL_NOT_VERIFIED_CODE
+	| PasswordResetErrorCode;
 
-/** An error body that names its cause; clients branch on `code`, never on `message`. */
-export type CodedErrorResponse<Code extends string> = {
-	statusCode: number;
-	error: string;
-	message: string;
-	code: Code;
+export const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
+	disposable_email: "This looks like a disposable email address. Sign up with an address you'll keep.",
+	sign_up_paused: 'Sign-ups are paused for today. Try again tomorrow.',
+	two_factor_required: 'Enter the code from your authenticator app or a backup code.',
+	two_factor_invalid: "That code didn't work. Enter a new code from your authenticator app or an unused backup code.",
+	invalid_password: 'That password is wrong. Enter your current password.',
+	email_not_verified: "Your email isn't verified yet. Verify it to keep using Wisp.",
+	invalid_token: "This password reset link doesn't work or has expired. Ask for a new one.",
+	password_unchanged: 'This is your current password. Choose a new one.',
 };
 
 /** One entry of `GET /auth/sessions`. Unknown metadata reads `Unknown`. */

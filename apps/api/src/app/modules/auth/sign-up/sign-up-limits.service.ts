@@ -1,23 +1,18 @@
 import {Injectable} from '@nestjs/common';
 import {InjectDataSource} from '@nestjs/typeorm';
-import type {SignUpErrorCode} from '@wisp/contracts';
 import crypto from 'node:crypto';
 import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {rawQuery} from '@core/database/raw-query';
-import {codedException} from '@core/errors/coded-exception';
+import {authError} from '@core/errors/wisp-error';
 import {OperatorAlertService} from '@core/operator-alert/operator-alert.service';
 import {OperatorSettingsService} from '@core/operator-settings/operator-settings.service';
 import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 
-import {
-	DISPOSABLE_EMAIL_REFUSED,
-	SIGN_UP_PAUSED,
-	SIGN_UP_PAUSED_ALERT_SUBJECT,
-} from '../api/constants/api-messages.constants';
+import {SIGN_UP_PAUSED_ALERT_SUBJECT} from '../api/constants/api-messages.constants';
 import {isDisposableEmail} from './disposable-email';
 import {SignUpDay} from './sign-up-day.entity';
 
@@ -25,7 +20,7 @@ export const SIGN_UP_IP_KEY_PREFIX = 'sign-up:ip:';
 
 const HOUR_MS = 60 * 60 * 1000;
 
-const signUpPaused = () => codedException<503, SignUpErrorCode>(503, 'sign_up_paused', SIGN_UP_PAUSED);
+const signUpPaused = () => authError(503, 'sign_up_paused');
 
 @Injectable()
 export class SignUpLimitsService {
@@ -51,8 +46,7 @@ export class SignUpLimitsService {
 	}
 
 	ensureNotDisposable(email: Account['email']): void {
-		if (isDisposableEmail(email))
-			throw codedException<400, SignUpErrorCode>(400, 'disposable_email', DISPOSABLE_EMAIL_REFUSED);
+		if (isDisposableEmail(email)) throw authError(400, 'disposable_email');
 	}
 
 	async ensureNotPaused(): Promise<void> {

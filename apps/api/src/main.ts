@@ -1,10 +1,10 @@
-import {ValidationPipe} from '@nestjs/common';
 import {NestFactory} from '@nestjs/core';
 import {NestExpressApplication} from '@nestjs/platform-express';
 import helmet from 'helmet';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {mcpOriginMiddleware} from '@core/personal-access-token/mcp-origin.middleware';
+import {createValidationPipe} from '@core/validation/validation-pipe';
 
 import {AppModule} from './app.module';
 
@@ -23,7 +23,7 @@ async function bootstrap() {
 	if (config.get('NODE_ENV') === 'production') app.set('trust proxy', 1);
 	app.use(helmet());
 	app.disable('x-powered-by');
-	app.useGlobalPipes(new ValidationPipe({whitelist: true, transform: true}));
+	app.useGlobalPipes(createValidationPipe());
 
 	await app.listen(config.get('PORT'));
 }

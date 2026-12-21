@@ -1,6 +1,8 @@
-import {HttpException, HttpStatus} from '@nestjs/common';
-import type {BankImportAccountQuestion, BankImportError, BankImportErrorCode} from '@wisp/contracts';
+import {HttpStatus} from '@nestjs/common';
+import type {BankImportAccountQuestion, BankImportError, BankImportErrorCode, ErrorResponse} from '@wisp/contracts';
 import {bankImportRefusalMessage} from '@wisp/contracts';
+
+import {WispError} from '@core/errors/wisp-error';
 
 const STATUSES: Record<BankImportErrorCode, HttpStatus> = {
 	unsupported_format: HttpStatus.UNSUPPORTED_MEDIA_TYPE,
@@ -33,20 +35,20 @@ const STATUSES: Record<BankImportErrorCode, HttpStatus> = {
 	import_busy: HttpStatus.SERVICE_UNAVAILABLE,
 };
 
-export class BankImportRefusalException extends HttpException {
+export class BankImportRefusalException extends WispError {
+	declare readonly code: BankImportErrorCode;
+
 	constructor(
-		readonly code: BankImportErrorCode,
+		code: BankImportErrorCode,
 		file: number | null = null,
 		accountQuestions?: BankImportAccountQuestion[],
 		layout?: string,
 		retryAt?: string,
 	) {
-		const status = STATUSES[code];
-		const message = bankImportRefusalMessage({code, file});
-		const body: BankImportError = {statusCode: status, message, code, file};
-		if (accountQuestions) body.accountQuestions = accountQuestions;
-		if (layout) body.layout = layout;
-		if (retryAt) body.retryAt = retryAt;
-		super(body, status);
+		const details: Omit<BankImportError, keyof ErrorResponse<BankImportErrorCode>> = {file};
+		if (accountQuestions) details.accountQuestions = accountQuestions;
+		if (layout) details.layout = layout;
+		if (retryAt) details.retryAt = retryAt;
+		super(STATUSES[code], code, bankImportRefusalMessage({code, file}), details);
 	}
 }

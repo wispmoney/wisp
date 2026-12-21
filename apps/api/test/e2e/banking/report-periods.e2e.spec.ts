@@ -456,7 +456,10 @@ describe('Report periods', () => {
 			.get(`${LIST}/period-spending`)
 			.query({...query, asOf: AS_OF, ...SCOPE})
 			.expect(400);
-		expect(response.body.message).toEqual(expect.arrayContaining([CUSTOM_PERIOD_RANGE]));
+		expect(response.body).toMatchObject({
+			code: 'invalid_request',
+			fields: expect.arrayContaining([expect.objectContaining({rule: CUSTOM_PERIOD_RANGE})]),
+		});
 	});
 
 	describe('with the period in the scope', () => {
@@ -709,11 +712,14 @@ describe('Report periods', () => {
 				.get(path)
 				.query({...QUARTER, ...query})
 				.expect(400);
-			expect(response.body.message).toEqual(
-				expect.arrayContaining([
-					expect.stringMatching(/^The report scope already names the period, so leave out \w+\.$/),
+			expect(response.body).toMatchObject({
+				code: 'invalid_request',
+				fields: expect.arrayContaining([
+					expect.objectContaining({
+						rule: expect.stringMatching(/^The report scope already names the period, so leave out \w+\.$/),
+					}),
 				]),
-			);
+			});
 		});
 
 		it.each([
@@ -725,7 +731,11 @@ describe('Report periods', () => {
 				.get(`${LIST}/period-spending`)
 				.query({asOf: AS_OF, ...SCOPE, ...query})
 				.expect(400);
-			if (message) expect(response.body.message).toEqual([expect.stringContaining(message)]);
+			expect(response.body.code).toBe('invalid_request');
+			if (message)
+				expect(response.body.fields).toEqual([
+					expect.objectContaining({rule: expect.stringContaining(message)}),
+				]);
 		});
 	});
 

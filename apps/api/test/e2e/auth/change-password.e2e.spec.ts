@@ -1,13 +1,10 @@
+import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {PASSWORD_CHANGED_SUBJECT} from '@modules/account/security-email.service';
-import {
-	INVALID_PASSWORD,
-	PASSWORD_CHANGE_SUCCESS,
-	PASSWORD_RESET_INVALID_TOKEN,
-} from '@modules/auth/api/constants/api-messages.constants';
+import {PASSWORD_CHANGE_SUCCESS} from '@modules/auth/api/constants/api-messages.constants';
 import {PasswordChangeDto} from '@modules/auth/api/dtos/password-change.dto';
 
 import {
@@ -92,7 +89,7 @@ describe('AuthController - Change password', () => {
 				.set('Origin', webOrigin())
 				.send({token: resetToken, newPassword: uniquePassword()})
 				.expect(400);
-			expect(resetResponse.body.message).toBe(PASSWORD_RESET_INVALID_TOKEN);
+			expect(resetResponse.body.message).toBe(AUTH_ERROR_MESSAGES.invalid_token);
 			expect(await lateLogin.finish()).toBe(200);
 			const {body: me} = await agent.get('/accounts/me').expect(200);
 			expect(Date.parse(me.passwordChangedAt)).toBeGreaterThanOrEqual(changedFrom);
@@ -123,7 +120,10 @@ describe('AuthController - Change password', () => {
 			};
 
 			const response = await agent.post('/auth/change-password').send(changePasswordDto).expect(401);
-			expect(response.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
+			expect(response.body).toMatchObject({
+				code: 'invalid_password',
+				message: AUTH_ERROR_MESSAGES.invalid_password,
+			});
 			await agent.get('/accounts/me').expect(200);
 			await otherAgent.get('/accounts/me').expect(200);
 		});

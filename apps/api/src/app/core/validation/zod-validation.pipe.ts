@@ -1,15 +1,17 @@
-import {BadRequestException, type PipeTransform} from '@nestjs/common';
+import {type PipeTransform} from '@nestjs/common';
 import type {z} from 'zod';
 
-const describeIssue = ({path, message}: z.core.$ZodIssue) =>
-	path.length > 0 ? `${path.join('.')}: ${message}` : message;
+import {invalidRequest} from '@core/errors/wisp-error';
 
 export class ZodValidationPipe<T extends z.ZodType> implements PipeTransform<unknown, z.output<T>> {
 	constructor(private readonly schema: T) {}
 
 	transform(value: unknown): z.output<T> {
 		const result = this.schema.safeParse(value);
-		if (!result.success) throw new BadRequestException(result.error.issues.map(describeIssue));
+		if (!result.success)
+			throw invalidRequest(
+				result.error.issues.map(({path, message}) => ({field: path.map(String).join('.'), rule: message})),
+			);
 		return result.data;
 	}
 }

@@ -6,8 +6,7 @@ import {QueryFailedError, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
-import {codedException} from '@core/errors/coded-exception';
-import {INVALID_PASSWORD} from '@modules/auth/api/constants/api-messages.constants';
+import {authError} from '@core/errors/wisp-error';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
 
@@ -81,7 +80,7 @@ export class AccountService {
 
 	async verifyPassword(hash: Account['password'], password: Account['password']) {
 		if (!(await this.isPasswordValid(hash, password))) {
-			throw codedException(401, INVALID_PASSWORD_CODE, INVALID_PASSWORD);
+			throw authError(401, INVALID_PASSWORD_CODE);
 		}
 	}
 

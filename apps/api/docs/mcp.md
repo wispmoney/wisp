@@ -8,7 +8,7 @@ The endpoint serves read-only tools through the official `@modelcontextprotocol/
 
 The API route is `/mcp`; the web proxy exposes it at `/api/mcp`. The endpoint keeps no MCP session (`src/app/modules/banking/api/mcp.controller.ts`).
 
-Only a personal token for a verified account authorizes a request. Browser cookies never do, and an MCP request never reads, refreshes or sets a session cookie, so a page in the user's browser cannot ride their session into the endpoint. For the same reason a present Origin must exactly equal the origin of `WEB_BASE_URL`; non-browser clients may omit it. Errors carry static safe text: raw exception messages, request bodies and credentials never reach MCP errors or logs.
+Only a personal token for a verified account authorizes a request. Browser cookies never do, and an MCP request never reads, refreshes or sets a session cookie, so a page in the user's browser cannot ride their session into the endpoint. For the same reason a present Origin must exactly equal the origin of `WEB_BASE_URL`; non-browser clients may omit it. Errors carry static safe text, or a coded error's body as REST answers it: raw exception messages, request bodies and credentials never reach MCP errors or logs.
 
 ## Bank data in replies
 

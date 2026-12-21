@@ -1,18 +1,14 @@
+import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {Server} from 'node:net';
 import request from 'supertest';
 import {DataSource} from 'typeorm';
 
 import {OperatorSettings} from '@core/operator-settings/operator-settings.entity';
-import {TOO_MANY_REQUESTS} from '@core/rate-limit/api-messages.constants';
 import {REDIS} from '@core/redis/redis.constants';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
-import {
-	DISPOSABLE_EMAIL_REFUSED,
-	SIGN_UP_PAUSED,
-	SIGN_UP_PAUSED_ALERT_SUBJECT,
-} from '@modules/auth/api/constants/api-messages.constants';
+import {SIGN_UP_PAUSED_ALERT_SUBJECT} from '@modules/auth/api/constants/api-messages.constants';
 import {SIGN_UP_IP_KEY_PREFIX} from '@modules/auth/sign-up/sign-up-limits.service';
 
 import {
@@ -84,7 +80,7 @@ describe('Sign-up limits', () => {
 
 		const credentials = createAccountCredentials();
 		const hourly = await signUp(credentials).expect(429);
-		expect(hourly.body.message).toBe(TOO_MANY_REQUESTS);
+		expect(hourly.body.message).toBe('Too many requests. Try again in about 1 hour.');
 		expect(hourly.body.retryAfterSeconds).toBeGreaterThan(HOUR_MS / 1000 - 60);
 		expect(hourly.body.retryAfterSeconds).toBeLessThanOrEqual(HOUR_MS / 1000);
 		expect(await accountExists(credentials.email)).toBe(false);
@@ -96,7 +92,7 @@ describe('Sign-up limits', () => {
 
 		clockOffsetMs = 4 * HOUR_MS + 2000;
 		const daily = await signUp().expect(429);
-		expect(daily.body.message).toBe(TOO_MANY_REQUESTS);
+		expect(daily.body.message).toBe('Too many requests. Try again in about 20 hours.');
 		expect(daily.body.retryAfterSeconds).toBeGreaterThan(20 * 60 * 60 - 60);
 		expect(daily.body.retryAfterSeconds).toBeLessThanOrEqual(20 * 60 * 60);
 
@@ -109,7 +105,11 @@ describe('Sign-up limits', () => {
 		async (email) => {
 			const response = await signUp({...createAccountCredentials(), email}).expect(400);
 
-			expect(response.body).toMatchObject({code: 'disposable_email', message: DISPOSABLE_EMAIL_REFUSED});
+			expect(response.body).toEqual({
+				statusCode: 400,
+				code: 'disposable_email',
+				message: AUTH_ERROR_MESSAGES.disposable_email,
+			});
 			expect(await accountExists(email.toLowerCase())).toBe(false);
 			expect(await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL)).toBeUndefined();
 		},
@@ -124,7 +124,11 @@ describe('Sign-up limits', () => {
 
 		const refused = createAccountCredentials();
 		const paused = await signUp(refused).expect(503);
-		expect(paused.body).toMatchObject({code: 'sign_up_paused', message: SIGN_UP_PAUSED});
+		expect(paused.body).toEqual({
+			statusCode: 503,
+			code: 'sign_up_paused',
+			message: AUTH_ERROR_MESSAGES.sign_up_paused,
+		});
 		expect(await accountExists(refused.email)).toBe(false);
 		expect((await signUp({...first, password: uniquePassword()}).expect(503)).body).toEqual(paused.body);
 
@@ -139,7 +143,7 @@ describe('Sign-up limits', () => {
 		await setDailyThreshold(0);
 
 		const paused = await signUp().expect(503);
-		expect(paused.body).toMatchObject({code: 'sign_up_paused', message: SIGN_UP_PAUSED});
+		expect(paused.body).toMatchObject({code: 'sign_up_paused', message: AUTH_ERROR_MESSAGES.sign_up_paused});
 		expect(await EmailUtils.findEmailsByRecipient(OPERATOR_ALERT_E2E_EMAIL, MAILPIT_API_URL)).toEqual([]);
 	});
 });

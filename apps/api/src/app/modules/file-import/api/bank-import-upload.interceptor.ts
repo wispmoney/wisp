@@ -12,11 +12,14 @@ import {Request, Response} from 'express';
 import {Writable} from 'node:stream';
 import {Observable, finalize} from 'rxjs';
 
+import {invalidRequest} from '@core/errors/wisp-error';
+
 import {BankImportRefusalException} from '../bank-import-refusal.exception';
 import {MAX_DROP_BYTES, MAX_FILES_PER_DROP, MAX_FILE_BYTES, MULTIPART_ALLOWANCE_BYTES} from '../parsers/parse-limits';
 import {BankImportUploadQueue, ReleaseUploadSlot, UploadWaitEnded} from './bank-import-upload-queue';
 
 const BANK_IMPORT_FILES_FIELD = 'files';
+const UNEXPECTED_FIELD = 'Unexpected field.';
 export const BANK_IMPORT_ACCOUNT_FIELD = 'bankAccountId';
 export const BANK_IMPORT_ACCOUNT_CHOICES_FIELD = 'accountChoices';
 export const BANK_IMPORT_BANK_FIELD = 'bankId';
@@ -66,7 +69,7 @@ const Upload = FilesInterceptor(BANK_IMPORT_FILES_FIELD, MAX_FILES_PER_DROP + 1,
 		const seen = (counted[FILES_SEEN] ?? 0) + 1;
 		counted[FILES_SEEN] = seen;
 		if (file.fieldname !== BANK_IMPORT_FILES_FIELD)
-			return accept(new BadRequestException('Unexpected field.'), false);
+			return accept(invalidRequest([{field: file.fieldname, rule: UNEXPECTED_FIELD}]), false);
 		if (seen > MAX_FILES_PER_DROP) return accept(new BankImportRefusalException('too_many_files'), false);
 		accept(null, true);
 	},
@@ -108,9 +111,8 @@ export class BankImportUploadInterceptor implements NestInterceptor {
 			const checkedNext: CallHandler = {
 				handle: () => {
 					const body = request.body as Record<string, unknown> | undefined;
-					if (Object.keys(body ?? {}).some((field) => !this.textFields.includes(field))) {
-						throw new BadRequestException('Unexpected field.');
-					}
+					const extraField = Object.keys(body ?? {}).find((field) => !this.textFields.includes(field));
+					if (extraField !== undefined) throw invalidRequest([{field: extraField, rule: UNEXPECTED_FIELD}]);
 					return next.handle();
 				},
 			};

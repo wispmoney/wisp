@@ -1,7 +1,8 @@
-import {Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put} from '@nestjs/common';
+import {Body, Controller, Get, HttpCode, Param, Post, Put} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
 import type {ImportReminder, ImportReminderList} from '@wisp/contracts';
 
+import {UuidPipe} from '@core/validation/uuid.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {Public} from '@modules/auth/decorators/public.decorator';
@@ -21,7 +22,7 @@ export class ImportReminderController {
 	@Put(':bankAccountId')
 	update(
 		@CurrentAccount() account: Account,
-		@Param('bankAccountId', ParseUUIDPipe) bankAccountId: string,
+		@Param('bankAccountId', new UuidPipe()) bankAccountId: string,
 		@Body() dto: ImportReminderUpdateDto,
 	): Promise<ImportReminder> {
 		return this.importReminderService.update(account.id, bankAccountId, dto.day);

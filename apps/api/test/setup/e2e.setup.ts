@@ -1,4 +1,4 @@
-import {INestApplication, ValidationPipe} from '@nestjs/common';
+import {INestApplication} from '@nestjs/common';
 import {DiscoveryModule, DiscoveryService} from '@nestjs/core';
 import {NestExpressApplication} from '@nestjs/platform-express';
 import {Test} from '@nestjs/testing';
@@ -10,6 +10,7 @@ import webPush from 'web-push';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {mcpOriginMiddleware} from '@core/personal-access-token/mcp-origin.middleware';
+import {createValidationPipe} from '@core/validation/validation-pipe';
 
 import {ErrorTrackingReceiver, startErrorTrackingReceiver} from '../utils/error-tracking-receiver';
 import {waitFor} from '../utils/wait-utils';
@@ -196,7 +197,7 @@ beforeAll(async () => {
 	const origin = webOrigin();
 	app.use(mcpOriginMiddleware(origin));
 	app.enableCors({origin, credentials: true});
-	app.useGlobalPipes(new ValidationPipe({whitelist: true, transform: true}));
+	app.useGlobalPipes(createValidationPipe());
 	await app.init();
 
 	await clearQueues();

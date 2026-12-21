@@ -1,5 +1,5 @@
 import {INestApplication} from '@nestjs/common';
-import type {BankTransaction as BankTransactionResponse} from '@wisp/contracts';
+import {type BankTransaction as BankTransactionResponse, INVALID_REQUEST_MESSAGE} from '@wisp/contracts';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
@@ -839,7 +839,16 @@ describe('BankTransactionController', () => {
 			await otherVerifiedAgent.patch(overridePath).send({override: 'UNMARKED'}).expect(404);
 			await verifiedAgent.patch(overridePath).send({override: 'TRANSFER'}).expect(400);
 			await verifiedAgent.patch(overridePath).send({}).expect(400);
-			await verifiedAgent.patch('/bank-transactions/not-a-uuid/own-transfer').send({override: null}).expect(400);
+			const malformedId = await verifiedAgent
+				.patch('/bank-transactions/not-a-uuid/own-transfer')
+				.send({override: null})
+				.expect(400);
+			expect(malformedId.body).toEqual({
+				statusCode: 400,
+				code: 'invalid_request',
+				message: INVALID_REQUEST_MESSAGE,
+				fields: [{field: 'id', rule: 'id must be a UUID'}],
+			});
 
 			const unmarked = await verifiedAgent.patch(overridePath).send({override: 'UNMARKED'}).expect(200);
 			expect(unmarked.body).toMatchObject({
@@ -1096,7 +1105,11 @@ describe('BankTransactionController', () => {
 		['a search sent twice', {'filter[search]': ['coffee', 'tea']}],
 		['an income source longer than 1000 characters', {'filter[incomeSource]': 'x'.repeat(1001)}],
 	])('rejects %s', async (_case, query) => {
-		await verifiedAgent.get('/bank-transactions').query(query).expect(400);
+		const refused = await verifiedAgent.get('/bank-transactions').query(query).expect(400);
+		expect(refused.body).toMatchObject({
+			code: 'invalid_request',
+			fields: expect.arrayContaining([expect.objectContaining({field: expect.stringMatching(/^filter\.\w+/)})]),
+		});
 		await verifiedAgent.get('/bank-transactions/totals').query(query).expect(400);
 	});
 

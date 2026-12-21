@@ -1,6 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {BankImportLayoutProposal as ProposalResponse} from '@wisp/contracts';
+import {INVALID_REQUEST_MESSAGE, type BankImportLayoutProposal as ProposalResponse} from '@wisp/contracts';
 import {readFileSync} from 'node:fs';
 import {Server} from 'node:net';
 import {join} from 'node:path';
@@ -541,6 +541,17 @@ describe('Bank import column mapper', () => {
 			const refused = await correct(agent, proposed.id, file ?? CARD_CSV, mapping).expect(400);
 			expect(refused.body).toMatchObject({message});
 		}
+		const withoutFile = await agent
+			.post(`/bank-imports/layout-proposals/${proposed.id}/correct`)
+			.set('Origin', ORIGIN)
+			.field('mapping', JSON.stringify(CARD_MAPPING))
+			.expect(400);
+		expect(withoutFile.body).toEqual({
+			statusCode: 400,
+			code: 'invalid_request',
+			message: INVALID_REQUEST_MESSAGE,
+			fields: [{field: 'files', rule: 'Send exactly one file.'}],
+		});
 		expect(await proposals.findOneByOrFail({id: proposed.id})).toEqual(before);
 
 		mapLayout.mockResolvedValueOnce(ANSWER.settlement);

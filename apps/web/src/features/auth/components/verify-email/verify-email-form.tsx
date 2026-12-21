@@ -42,7 +42,7 @@ export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEma
             setFailure(
               asksPassword
                 ? 'The code or password is wrong, or the code has expired.'
-                : 'This code is invalid or has expired.',
+                : 'This code is wrong or has expired.',
             );
           } else if (!wasToasted(error)) {
             setFailure("Couldn't confirm your email. Try again.");

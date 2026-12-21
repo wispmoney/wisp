@@ -21,4 +21,4 @@ The API's request and response shapes, the zod schemas that check its requests, 
 - Web: an alias to `src/` in `apps/web/vite.config.ts` and `apps/web/tsconfig.app.json`; nothing to build. Both point `zod` at the web's copy, and `apps/web/playwright.config.ts` runs tests under that tsconfig.
 - Docker: both images build from the repository root, with this package two levels above the app, as in the checkout. The API image keeps the link; its smoke check loads zod through it.
 
-Formatting follows `.prettierrc` here and runs with the API's `format` and `format:check` scripts.
+Formatting follows `.prettierrc` here, and the copy check `eslint.config.js`. The API's `format` and `lint` scripts run both.

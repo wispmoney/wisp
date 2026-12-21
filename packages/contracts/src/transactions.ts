@@ -2,6 +2,7 @@ import {z} from 'zod';
 
 import {BANK_TRANSACTION_CATEGORY_FILTER_VALUES, type BankTransactionCategory} from './categories.js';
 import type {ReportScope, ReportScopeQuery} from './dashboard.js';
+import type {ErrorResponse} from './errors.js';
 import {MERCHANT_GROUP_ID_PATTERN} from './merchants.js';
 import {queryDecoded, queryNumber} from './query.js';
 import {RECURRING_SERIES_KEY_PATTERN, type RecurringCadence, type RecurringSeriesStatus} from './recurring.js';
@@ -378,7 +379,12 @@ export type BankTransactionUndoResult = {restored: number; skipped: number};
 /** Why one of the owner's own corrections can't be undone (410): a newer one took its place, or its hour has passed. */
 export const BANK_TRANSACTION_UNDO_ERROR_CODES = ['undo_replaced', 'undo_expired'] as const;
 export type BankTransactionUndoErrorCode = (typeof BANK_TRANSACTION_UNDO_ERROR_CODES)[number];
-export type BankTransactionUndoError = {statusCode: number; message: string; code: BankTransactionUndoErrorCode};
+export type BankTransactionUndoError = ErrorResponse<BankTransactionUndoErrorCode>;
+
+export const BANK_TRANSACTION_UNDO_ERROR_MESSAGES: Record<BankTransactionUndoErrorCode, string> = {
+	undo_replaced: "You've made another change since, so this one can't be undone.",
+	undo_expired: 'A change can be undone for one hour. That hour has passed.',
+};
 
 /** `PATCH /bank-transactions/:id/category` body; the response is {@link BankTransactionCategoryUpdateResult}. */
 export type BankTransactionCategoryUpdate = {

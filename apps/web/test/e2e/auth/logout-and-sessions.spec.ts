@@ -116,7 +116,7 @@ test('a failed login in another tab leaves a signed-in tab as it is, and another
   await otherLogin.email.fill('nobody@example.com');
   await otherLogin.password.fill('not-the-password');
   await otherLogin.submit.click();
-  await expect(other.getByText('Invalid email or password.')).toBeVisible();
+  await expect(other.getByText('The email or password is wrong.')).toBeVisible();
   await flushPersistence(other);
   expect(await readSavedData(page)).not.toBe(null);
   await expect(profileSettings(page).name).toContainText(freshAccount.name);

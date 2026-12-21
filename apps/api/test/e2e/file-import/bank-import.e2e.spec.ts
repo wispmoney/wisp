@@ -11,7 +11,7 @@ import type {
 	BankTransactionsResponse,
 	Tag,
 } from '@wisp/contracts';
-import {BANK_REQUEST_MAX_PER_DAY, OTHER_BANK_ID} from '@wisp/contracts';
+import {BANK_REQUEST_MAX_PER_DAY, INVALID_REQUEST_MESSAGE, OTHER_BANK_ID} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {type Server as HttpServer, request as httpRequest} from 'node:http';
@@ -82,6 +82,12 @@ import {lockWaits, waitFor} from '../../utils/wait-utils';
 enableFileImportE2e();
 enableOperatorAlertsE2e();
 
+const invalidRequest = (field: string, rule: string) => ({
+	statusCode: 400,
+	code: 'invalid_request',
+	message: INVALID_REQUEST_MESSAGE,
+	fields: [{field, rule}],
+});
 const ORIGIN = 'http://localhost:5173';
 const FIXTURES = join(__dirname, '../../fixtures/file-import');
 const ARCHIVE = readFileSync(join(FIXTURES, 'camt053-synthetic.zip'));
@@ -2534,12 +2540,15 @@ describe('Bank imports', () => {
 				.expect(422);
 			expect(mismatch.body).toMatchObject({code: 'target_account_mismatch', file: null});
 		}
-		await drop(agent, [statement])
+		const combined = await drop(agent, [statement])
 			.field('bankAccountId', synced.id)
 			.field('accountChoices', JSON.stringify({'Revolut:EUR': synced.id}))
 			.expect(400);
+		expect(combined.body).toEqual(
+			invalidRequest('accountChoices', 'Send bankAccountId or accountChoices, not both.'),
+		);
 		const corrected = await drop(agent, [statement]).field('mapping', '{}').expect(400);
-		expect(corrected.body).toMatchObject({message: 'Unexpected field.'});
+		expect(corrected.body).toEqual(invalidRequest('mapping', 'Unexpected field.'));
 		await expectNothingWritten();
 
 		const syncedRowsBefore = await transactions.find({where: {bankAccountId: synced.id}, order: {id: 'ASC'}});
@@ -3464,7 +3473,8 @@ describe('Bank imports', () => {
 				.expect(422);
 			expect(refused.body).toMatchObject({code: 'target_account_mismatch', file: null});
 		}
-		await drop(agent, [STATEMENT_FILES[2]]).field('bankAccountId', 'not-a-uuid').expect(400);
+		const malformed = await drop(agent, [STATEMENT_FILES[2]]).field('bankAccountId', 'not-a-uuid').expect(400);
+		expect(malformed.body).toEqual(invalidRequest('bankAccountId', 'bankAccountId must be a UUID.'));
 		expect(await imports.countBy({accountId: owner.id})).toBe(1);
 		expect(await transactions.countBy({bankAccountId: othersAccount.id})).toBe(0);
 	});
@@ -4795,23 +4805,34 @@ describe('Bank imports', () => {
 	it('asks for at least one file', async () => {
 		const {agent} = await createOwner();
 
-		await agent.post('/bank-imports').set('Origin', ORIGIN).send({}).expect(400);
+		const refused = await agent
+			.post('/bank-imports')
+			.set('Origin', ORIGIN)
+			.field('bankId', OTHER_BANK_ID)
+			.expect(400);
+
+		expect(refused.body).toEqual(invalidRequest('files', 'Choose at least one file to import.'));
 	});
 
 	it('refuses text fields next to the files, and a picked bank the list does not name', async () => {
 		const {owner, agent} = await createOwner();
 
-		await drop(agent, [ARCHIVE]).field('note', 'example').expect(400);
-		const unknownBank = {message: 'bankId must name a bank of the list, or other.'};
+		expect((await drop(agent, [ARCHIVE]).field('note', 'example').expect(400)).body).toEqual(
+			invalidRequest('note', 'Unexpected field.'),
+		);
+		const unknownBank = invalidRequest('bankId', 'bankId must name a bank of the list, or other.');
 		for (const bankId of ['example-bank', 'ING', ''])
-			expect((await drop(agent, [ARCHIVE], {bankId}).expect(400)).body).toMatchObject(unknownBank);
-		const proposal = await agent
-			.post('/bank-imports/layout-proposals')
-			.set('Origin', ORIGIN)
-			.field('bankId', 'example-bank')
+			expect((await drop(agent, [ARCHIVE], {bankId}).expect(400)).body).toEqual(unknownBank);
+		const propose = () => agent.post('/bank-imports/layout-proposals').set('Origin', ORIGIN);
+		const proposal = await propose().field('bankId', 'example-bank').attach('files', ARCHIVE, 'upload-0.bin');
+		expect(proposal.status).toBe(400);
+		expect(proposal.body).toEqual(unknownBank);
+		const twoFiles = await propose()
 			.attach('files', ARCHIVE, 'upload-0.bin')
-			.expect(400);
-		expect(proposal.body).toMatchObject(unknownBank);
+			.attach('files', ARCHIVE, 'upload-1.bin');
+		expect(twoFiles.body).toEqual(invalidRequest('files', 'Send exactly one file.'));
+		const accountField = await propose().field('bankAccountId', owner.id).attach('files', ARCHIVE, 'upload-0.bin');
+		expect(accountField.body).toEqual(invalidRequest('bankAccountId', 'Unexpected field.'));
 
 		expect(await imports.countBy({accountId: owner.id})).toBe(0);
 		expect(await missesOf(owner)).toEqual([]);

@@ -1,11 +1,14 @@
-import {ConflictException} from '@nestjs/common';
-import type {BankConnectionErrorCode} from '@wisp/contracts';
+import {HttpStatus} from '@nestjs/common';
+import {BANK_CONNECTION_ERROR_MESSAGES} from '@wisp/contracts';
 
-import {BANKING_FILE_CONNECTION_NOT_SYNCABLE} from '../api/constants/banking-messages.constants';
+import {WispError} from '@core/errors/wisp-error';
 
-export class FileConnectionNotSyncableException extends ConflictException {
+export class FileConnectionNotSyncableException extends WispError {
 	constructor() {
-		const code: BankConnectionErrorCode = 'file_connection_not_syncable';
-		super({statusCode: 409, error: 'Conflict', message: BANKING_FILE_CONNECTION_NOT_SYNCABLE, code});
+		super(
+			HttpStatus.CONFLICT,
+			'file_connection_not_syncable',
+			BANK_CONNECTION_ERROR_MESSAGES.file_connection_not_syncable,
+		);
 	}
 }

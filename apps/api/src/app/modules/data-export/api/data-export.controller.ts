@@ -1,4 +1,4 @@
-import {Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Res} from '@nestjs/common';
+import {Body, Controller, Get, HttpCode, Param, Post, Res} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
 import type {
 	DataExportCreateRequest,
@@ -7,6 +7,7 @@ import type {
 } from '@wisp/contracts';
 import {Response} from 'express';
 
+import {UuidPipe} from '@core/validation/uuid.pipe';
 import {Account} from '@modules/account/account.entity';
 import {PasswordReauthDto} from '@modules/auth/api/dtos/two-factor.dto';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
@@ -35,7 +36,7 @@ export class DataExportController {
 	@Throttle({default: {limit: 10, ttl: minutes(1)}})
 	async file(
 		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
+		@Param('id', new UuidPipe('4')) id: string,
 		@Res() response: Response,
 	): Promise<void> {
 		const {content, createdAt} = await this.dataExportService.file(account.id, id);

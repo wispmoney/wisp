@@ -30,7 +30,6 @@ startNewAccountsFileFirstE2e();
 
 const BANK_SYNC_REFUSAL = {
 	statusCode: 403,
-	error: 'Forbidden',
 	code: 'bank_sync_not_enabled',
 	message: expect.any(String),
 };
