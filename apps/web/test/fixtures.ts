@@ -45,6 +45,7 @@ export async function createVerifiedAccount(
 ): Promise<TestAccount> {
   const account = await createUnverifiedAccount(request, email);
   const code = await EmailUtils.getVerificationCode(account.email);
+  expect(code, `a sign-up code in the newest email to ${account.email}`).not.toBe('');
   const verify = await request.post(`${API_URL}/auth/signup/verify`, {
     data: {email: account.email, code, password: account.password} satisfies EmailVerifyRequest,
     headers: APP_ORIGIN_HEADERS,
