@@ -151,7 +151,7 @@ for (const viewport of [
     await expect(row(section(page, 'Paid in October'), GYM)).toContainText('Paid 3 Oct');
   });
 
-  test(`a late bill opens at its address, stays open after a reload, and hides with undo at ${viewport.width}px`, async ({
+  test(`a late bill opens at its address and stays open after a reload at ${viewport.width}px`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
@@ -169,7 +169,14 @@ for (const viewport of [
     await expect(detail(page).getByRole('definition').nth(1)).toHaveText('€77');
     await page.reload();
     await expect(detail(page)).toContainText('Example Energy');
+  });
 
+  test(`hiding a late bill takes it out of what is left to pay, and Undo puts it back, at ${viewport.width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/recurring');
+    await row(section(page, 'Late'), ENERGY).getByRole('button').click();
     await detail(page).getByRole('switch', {name: 'Hide from recurring bills and totals'}).click();
     await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
     await closeDetails(page);

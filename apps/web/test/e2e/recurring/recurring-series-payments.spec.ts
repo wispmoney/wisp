@@ -206,6 +206,11 @@ for (const {kind, name, rows, year, months, more} of histories) {
 
 const longHistory = 'Example Insurance';
 
+const openPayment = (page: Page) =>
+  page
+    .getByRole('complementary', {name: 'Recurring payment'})
+    .filter({has: page.getByRole('button', {name: 'Close transaction details'})});
+
 async function openLongHistory(
   page: Page,
   bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
@@ -222,7 +227,7 @@ async function openLongHistory(
   return (count: number) => [...ids].reverse().slice(0, count);
 }
 
-test('a long history charts its last 12 payments, lists 10, loads the rest page by page and opens them all in Transactions', async ({
+test('a long history charts its last 12 payments, lists 10 and loads the rest page by page', async ({
   page,
   bankData,
 }) => {
@@ -242,6 +247,16 @@ test('a long history charts its last 12 payments, lists 10, loads the rest page 
     expect(await listedIds(page, longHistory)).toEqual(newest(count));
   }
   await expect(loadMore).toBeHidden();
+});
+
+test('All 35 opens every payment in Transactions, and Back shows the recurring payment with its first ten again', async ({
+  page,
+  bankData,
+}) => {
+  await openLongHistory(page, bankData);
+  const listed = listedPayments(page, longHistory);
+  await detail(page).getByRole('button', {name: 'Load more'}).click();
+  await expect(listed).toHaveCount(20);
   await detail(page).getByRole('link', {name: 'All 35', exact: true}).click();
   await expect(transactionList(page).rows.filter({hasText: longHistory})).toHaveCount(35);
   await page.goBack();
@@ -249,7 +264,7 @@ test('a long history charts its last 12 payments, lists 10, loads the rest page 
   await expect(listed).toHaveCount(10);
 });
 
-test('a listed payment opens at its address, Back returns focus to it, and a reload keeps it open', async ({
+test('a listed payment opens at its address, and Back returns focus to it', async ({
   page,
   bankData,
 }) => {
@@ -260,9 +275,7 @@ test('a listed payment opens at its address, Back returns focus to it, and a rel
   const lastId = newest(10)[9];
   const release = await holdRequests(page, `**/bank-transactions/${lastId}`);
   const lastLink = last.getByRole('link');
-  const payment = page
-    .getByRole('complementary', {name: 'Recurring payment'})
-    .filter({has: page.getByRole('button', {name: 'Close transaction details'})});
+  const payment = openPayment(page);
   await lastLink.click();
   await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
   await expect(page).toHaveURL(new RegExp(`[?&]payment=${lastId}`));
@@ -275,7 +288,16 @@ test('a listed payment opens at its address, Back returns focus to it, and a rel
   await expect(page).not.toHaveURL(/[?&]payment=/);
   await expect(detail(page)).toBeVisible();
   await expect(lastLink).toBeFocused();
-  await lastLink.click();
+});
+
+test('a listed payment stays open after a reload, and Back still returns to the recurring payment', async ({
+  page,
+  bankData,
+}) => {
+  await openLongHistory(page, bankData);
+  const payment = openPayment(page);
+  await listedPayments(page, longHistory).last().getByRole('link').click();
+  await expect(payment).toContainText('-€11.00');
   await page.reload();
   await expect(payment).toContainText('-€11.00');
   await page.getByRole('button', {name: 'Back to recurring payment'}).click();

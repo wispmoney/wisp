@@ -190,13 +190,19 @@ for (const viewport of [
       await expectNoHorizontalOverflow(page);
     });
 
-    test('a late bill opens at its address, and inspecting a bar of its chart shows that payment', async ({
-      page,
-    }) => {
+    test('a late bill opens its details at its address', async ({page}) => {
       await page.goto('/recurring');
       await row(section(page, 'Late'), 'Example Energy').getByRole('button').click();
       await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
       await expect(page.getByRole('dialog')).toHaveCount(wide ? 0 : 1);
+      await closeDetails(page);
+    });
+
+    test('a late bill charts its last payments, and inspecting a bar shows that payment', async ({
+      page,
+    }) => {
+      await page.goto('/recurring');
+      await row(section(page, 'Late'), 'Example Energy').getByRole('button').click();
       const header = detail(page).locator('header');
       await expect(header).toHaveText(
         'Recurring paymentabout €79Example EnergyMonthly · Housing and utilities',
@@ -279,6 +285,7 @@ for (const viewport of [
         'Amount€2,500.00',
       );
       await expect(detail(page).getByRole('region', {name: 'Amount history'})).toBeVisible();
+      await closeDetails(page);
     });
 
     test('a subscription whose price changed lists each price with its change, a rise marked as a warning', async ({
@@ -305,6 +312,7 @@ for (const viewport of [
       await expect(prices.nth(1).getByText('−€1.00')).not.toHaveClass(/text-warning/);
       await expectPropertiesOnOneLine(page);
       await expectNoHorizontalOverflow(page);
+      await closeDetails(page);
     });
 
     test('income charts its payments in the income colour, and inspecting one puts it in the headline', async ({
