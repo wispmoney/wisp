@@ -343,7 +343,7 @@ module.exports = [
 						{
 							group: ['**/seed-data/seed.constants'],
 							message:
-								'Make a fresh owner (createVerifiedAccount or createBankingOwner); seeded accounts are for the sign-in specs in SEEDED_ACCOUNT_SPECS (apps/api/docs/e2e-and-seeding.md, "Test lint").',
+								'Make a fresh owner (createOwner in test/utils/owner.ts); seeded accounts are for the sign-in specs in SEEDED_ACCOUNT_SPECS (apps/api/docs/e2e-and-seeding.md, "Test lint").',
 						},
 					],
 				},

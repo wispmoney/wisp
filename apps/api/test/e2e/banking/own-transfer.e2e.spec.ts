@@ -77,6 +77,7 @@ describe('Own-transfer recompute', () => {
 		]);
 		const generator = random(20261113);
 		const rowIds = random(20261114);
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures writes only what the route can't: here fixed ids, exchange labels on any row and edits that skip the recompute.
 		const createRow = (account: (typeof accounts)[number], values: DeepPartial<BankTransaction>) =>
 			fixtures.createTransaction(account, {...values, id: rowIds.uuid()});
 		const named = `SEPA Overboeking Naam: ${HOLDER} Omschrijving: savings`;
