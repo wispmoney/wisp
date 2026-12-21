@@ -293,7 +293,6 @@ export default [
   },
   {
     files: ['test/e2e/**/*.{ts,tsx}'],
-    plugins: {'wisp-playwright': playwright},
     rules: {
       'wisp-playwright/max-checks': ['error', {max: 20}],
       '@typescript-eslint/no-restricted-imports': [

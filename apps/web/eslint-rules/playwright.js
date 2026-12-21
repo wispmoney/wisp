@@ -329,14 +329,18 @@ const maxExpects = playwrightPlugin.rules['max-expects'];
 const maxChecks = {
   meta: {
     type: 'suggestion',
-    schema: [
-      {
-        type: 'object',
-        properties: {max: {type: 'integer', minimum: 1}},
-        required: ['max'],
-        additionalProperties: false,
-      },
-    ],
+    schema: {
+      type: 'array',
+      items: [
+        {
+          type: 'object',
+          properties: {max: {type: 'integer', minimum: 1}},
+          required: ['max'],
+          additionalProperties: false,
+        },
+      ],
+      minItems: 1,
+    },
     messages: {
       tooMany:
         'This test makes more than {{max}} checks. Split it by flow: apps/web/docs/e2e-helpers.md, "Test length".',
