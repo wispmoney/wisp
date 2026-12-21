@@ -82,7 +82,6 @@ const RAW_SQL_FILES = {
 		`${MODULES}/web-vitals/web-vitals.service.ts`,
 	],
 };
-const OWNER_JOIN_EXCEPTIONS = {};
 
 function namesTables(pattern, owner) {
 	const message = `Only ${owner} names its tables; call the module that owns them.`;
@@ -248,7 +247,6 @@ module.exports = [
 			'src/app/core/database/migrations/**',
 			`${BANKING}/owned-rows-sql.ts`,
 			`${SERVICES}/bank-transaction-filters.ts`,
-			...Object.values(OWNER_JOIN_EXCEPTIONS).flat(),
 		],
 		rules: {'wisp/owner-join': 'error'},
 	},
