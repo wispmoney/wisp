@@ -61,7 +61,6 @@ const withPurchases = () => {
 };
 
 async function mockBankLogos(page: Page) {
-  await page.clock.install({time: HOME_NOW});
   await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
     {name: 'Example Bank', country: 'NL', logoUrl: LOGO_URL},
     {name: 'Other Bank', country: 'FI', logoUrl: LOGO_URL},
@@ -87,7 +86,7 @@ test.describe('saved Home', () => {
 
   async function openSavedHomeOffline(page: Page, context: BrowserContext, bankData: BankData) {
     await bankData(withPurchases());
-    await mockBankLogos(page);
+    await page.clock.install({time: HOME_NOW});
     await openSavedHome(page);
     await expect
       .poll(async () => {
@@ -107,6 +106,7 @@ test.describe('saved Home', () => {
     bankData,
   }) => {
     await bankData(withPurchases());
+    await page.clock.install({time: HOME_NOW});
     await mockBankLogos(page);
     await openSavedHome(page);
     await page
@@ -209,6 +209,7 @@ test.describe('saved Home', () => {
     bankData,
   }) => {
     await bankData(withPurchases());
+    await page.clock.install({time: HOME_NOW});
     await mockBankLogos(page);
     await openSavedHome(page);
     await page
@@ -253,6 +254,7 @@ test.describe('saved Home', () => {
   }) => {
     test.setTimeout(30000);
     await bankData(withPurchases());
+    await page.clock.install({time: HOME_NOW});
     await mockBankLogos(page);
     for (const url of [
       `${API_URL}/bank-transactions?**`,
@@ -312,6 +314,7 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
   bankData,
 }) => {
   await bankData(withPurchases());
+  await page.clock.install({time: HOME_NOW});
   await mockBankLogos(page);
   await openSavedHome(page);
   await expect(sidebar(page).navigation).toBeVisible();
