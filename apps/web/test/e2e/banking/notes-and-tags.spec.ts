@@ -88,6 +88,11 @@ async function tagId(page: Page, name: string) {
 }
 
 const rowButton = (page: Page, name: string) => transactionRow(page, name).open;
+const optionFits = (option: Locator) =>
+  option.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return element.scrollWidth <= element.clientWidth && box.right <= 320;
+  });
 const propertyRow = (scope: Locator, label: string) =>
   scope
     .locator('div')
@@ -591,10 +596,11 @@ test.describe('notes and tags', () => {
   });
 
   for (const colorScheme of ['light', 'dark'] as const) {
-    test(`adds a tag from a row's sheet on a 320 px phone in ${colorScheme} without sideways scroll`, async ({
-      page,
-      bankData,
-    }) => {
+    const openTagPicker = async (
+      page: Page,
+      bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+      note?: string,
+    ) => {
       await addPayments(bankData);
       const longest = 'W'.repeat(TAG_NAME_MAX_LENGTH);
       const created = await Promise.all(
@@ -605,7 +611,7 @@ test.describe('notes and tags', () => {
           }),
         ),
       );
-      expect(created.map((response) => response.status())).toEqual([201, 201]);
+      const statuses = created.map((response) => response.status());
       await storeTheme(page, colorScheme);
       await page.setViewportSize({width: 320, height: 640});
       await page.goto('/transactions');
@@ -613,28 +619,28 @@ test.describe('notes and tags', () => {
 
       await rowButton(page, 'Example Railways').click();
       const details = transactionDetails(page);
-      const sheet = details.root;
-      await details.note.fill(
-        'Return ticket for the Example Conference, second class, booked with a long reference',
-      );
+      if (note) await details.note.fill(note);
       const addTag = details.addTag;
       await addTag.click();
       const picker = page.getByRole('dialog', {name: 'Tags'});
       await expect(picker.getByRole('heading', {name: 'Tags'})).toBeVisible();
+      return {statuses, longest, details, addTag, picker};
+    };
+
+    test(`a row's tag picker on a 320 px phone in ${colorScheme} fits the longest tag and a new one without sideways scroll`, async ({
+      page,
+      bankData,
+    }) => {
+      const {statuses, longest, picker} = await openTagPicker(page, bankData);
+      expect(statuses).toEqual([201, 201]);
       await animationsSettled(picker);
       await expectOnCard(picker);
       const search = picker.getByPlaceholder('Search or create a tag…');
       await expect(search).not.toBeFocused();
       const longestOption = picker.getByRole('option', {name: longest, exact: true});
       await expect(longestOption).toBeVisible();
-      const optionFits = (option: Locator) =>
-        option.evaluate((element) => {
-          const box = element.getBoundingClientRect();
-          return element.scrollWidth <= element.clientWidth && box.right <= 320;
-        });
       expect(await optionFits(longestOption)).toBe(true);
 
-      const saves = recordTagSaves(page);
       await search.fill('A rather long tag name for work');
       await picker.getByRole('option', {name: /^Create/}).click();
       const newTag = picker.getByRole('option', {
@@ -645,10 +651,31 @@ test.describe('notes and tags', () => {
       expect(await optionFits(newTag)).toBe(true);
       await expectNoHorizontalOverflow(page);
       await expectAccessible(page);
+    });
+
+    test(`tags a row from its sheet on a 320 px phone in ${colorScheme}, one save at a time, and the row says it has a note and tags`, async ({
+      page,
+      bankData,
+    }) => {
+      const {statuses, longest, details, addTag, picker} = await openTagPicker(
+        page,
+        bankData,
+        'Return ticket for the Example Conference, second class, booked with a long reference',
+      );
+      expect(statuses).toEqual([201, 201]);
+      const sheet = details.root;
+      const saves = recordTagSaves(page);
+      await picker
+        .getByPlaceholder('Search or create a tag…')
+        .fill('A rather long tag name for work');
+      await picker.getByRole('option', {name: /^Create/}).click();
+      await expect(
+        picker.getByRole('option', {name: 'A rather long tag name for work', exact: true}),
+      ).toBeVisible();
 
       const releaseFirstSave = await holdRequests(page, '**/bank-transactions/*/tags', {times: 1});
       try {
-        await longestOption.click();
+        await picker.getByRole('option', {name: longest, exact: true}).click();
         await picker.getByRole('option', {name: 'Example trip', exact: true}).click();
       } finally {
         releaseFirstSave();
@@ -674,7 +701,6 @@ test.describe('notes and tags', () => {
       await animationsSettled(picker);
       await page.keyboard.press('Escape');
       await expect(picker).toBeHidden();
-      await expect(sheet).toBeVisible();
       await details.close.click();
       await expect(sheet).toBeHidden();
       await expect(rowButton(page, 'Example Railways')).toHaveAccessibleName(
@@ -691,6 +717,18 @@ test.describe('notes and tags', () => {
         }),
       ).toHaveCount(1);
       await expectNoHorizontalOverflow(page);
+    });
+
+    test(`Escape closes a row's tag picker on a 320 px phone in ${colorScheme} and leaves its sheet open`, async ({
+      page,
+      bankData,
+    }) => {
+      const {statuses, details, picker} = await openTagPicker(page, bankData);
+      expect(statuses).toEqual([201, 201]);
+      await animationsSettled(picker);
+      await page.keyboard.press('Escape');
+      await expect(picker).toBeHidden();
+      await expect(details.root).toBeVisible();
     });
   }
 });

@@ -1,17 +1,18 @@
-import {BadRequestException, Injectable, UnauthorizedException} from '@nestjs/common';
+import {Injectable, UnauthorizedException} from '@nestjs/common';
 import {PassportStrategy} from '@nestjs/passport';
-import {plainToClass} from 'class-transformer';
-import {validate} from 'class-validator';
+import {logInRequestSchema} from '@wisp/contracts';
 import {Request} from 'express';
 import {randomBytes} from 'node:crypto';
 import {Strategy} from 'passport-local';
 
+import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
 import {INVALID_CREDENTIALS} from '../api/constants/api-messages.constants';
-import {LogInDto} from '../api/dtos/login.dto';
+
+const LOG_IN = new ZodValidationPipe(logInRequestSchema);
 
 @Injectable()
 export class LocalStrategy extends PassportStrategy(Strategy) {
@@ -26,14 +27,8 @@ export class LocalStrategy extends PassportStrategy(Strategy) {
 	}
 
 	async validate(request: Request, email: Account['email'], password: Account['password']) {
-		const {twoFactorCode} = request.body as Partial<LogInDto>;
-		const credentials = plainToClass(LogInDto, {email, password, twoFactorCode});
-		const errors = await validate(credentials);
-
-		if (errors.length > 0) {
-			const formattedErrors = errors.flatMap((err) => Object.values(err.constraints || {}));
-			throw new BadRequestException(formattedErrors);
-		}
+		const {twoFactorCode} = request.body as {twoFactorCode?: unknown};
+		const credentials = LOG_IN.transform({email, password, twoFactorCode});
 
 		const account = await this.accountService.findByEmail(credentials.email);
 		const hash = account?.password ?? (await this.dummyPasswordHash);

@@ -52,7 +52,7 @@ test.describe('Account Settings: Time zone', () => {
       await expect(profileSettings(page).email).toContainText(freshAccount.email);
     });
 
-    test('opens a list on the current zone, searches it, Escape clears the search and then leaves the zone as it was, and a chosen zone is saved and kept after reload', async ({
+    test('opens a list as wide as its field on the current zone, moves focus to the search, and tints the current zone apart from a hovered one', async ({
       page,
     }) => {
       await expect(profileSettings(page).timeZone).toHaveText('Europe/Amsterdam');
@@ -86,6 +86,13 @@ test.describe('Account Settings: Time zone', () => {
       await next.hover();
       await expect.poll(() => rowTint(next)).toBe('hover');
       expect(await rowTint(current)).toBe('selection');
+    });
+
+    test('a search with no match says so, and Escape clears the search, then closes the list with the zone as it was', async ({
+      page,
+    }) => {
+      await profileSettings(page).timeZone.click();
+      const list = timeZoneList(page);
       await page
         .getByRole('dialog', {name: 'Time zone'})
         .getByRole('searchbox', {name: 'Search time zones'})
@@ -108,9 +115,11 @@ test.describe('Account Settings: Time zone', () => {
       await expect(settingsDialog(page).root).toBeVisible();
       await expect(profileSettings(page).timeZone).toBeFocused();
       await expect(profileSettings(page).timeZone).toHaveText('Europe/Amsterdam');
+    });
 
+    test('a chosen zone is saved and kept after a reload', async ({page}) => {
       await profileSettings(page).chooseTimeZone('new york', 'America/New York');
-      await expect(list).toBeHidden();
+      await expect(timeZoneList(page)).toBeHidden();
       await expect(profileSettings(page).timeZone).toHaveText('America/New York');
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
 

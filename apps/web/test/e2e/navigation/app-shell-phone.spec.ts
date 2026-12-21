@@ -1,4 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
+import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {addDataSheet, expect, sidebar, test, transactionList} from '../../fixtures';
 import {addHistory} from '../../utils/app-shell';
@@ -12,6 +13,8 @@ import {
   storeTheme,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
+
+type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -171,21 +174,28 @@ test.describe('on a touch phone', () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test("a phone page scrolls between its title row and the tab bar, opens at its top, and Back returns to a scrolled list's place", async ({
-    page,
-    bankData,
-    context,
-  }) => {
+  async function phoneTransactions(page: Page, bankData: BankData) {
     await page.setViewportSize({width: 390, height: 844});
     await addHistory(page, bankData);
     await page.goto('/transactions');
     const header = page.getByTestId('app-phone-header');
-    const title = header.getByRole('heading', {name: 'Transactions', level: 1});
-    const totals = transactionList(page).totals;
-    const tabBar = sidebar(page).phoneTabs;
     const scroller = pageScroller(page);
-    const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
     await expect(transactionList(page).dayHeadings.first()).toBeVisible();
+    return {
+      header,
+      title: header.getByRole('heading', {name: 'Transactions', level: 1}),
+      totals: transactionList(page).totals,
+      tabBar: sidebar(page).phoneTabs,
+      scroller,
+      scrollTop: () => scroller.evaluate((element) => element.scrollTop),
+    };
+  }
+
+  test('a phone list scrolls between its title row and the tab bar, which stay in place, and the title row gains a hairline', async ({
+    page,
+    bankData,
+  }) => {
+    const {header, title, totals, scroller, scrollTop} = await phoneTransactions(page, bankData);
     await expect(totals).toBeVisible();
     const [titleAtTop, totalsAtTop] = [await boxOf(title), await boxOf(totals)];
     const hairline = () =>
@@ -205,7 +215,15 @@ test.describe('on a touch phone', () => {
     expect(
       await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
     ).toBe(0);
+  });
 
+  test("on a phone, another tab opens at its top, and Back returns to a scrolled list's place", async ({
+    page,
+    bankData,
+  }) => {
+    const {header, totals, tabBar, scroller, scrollTop} = await phoneTransactions(page, bankData);
+    await scroller.evaluate((element) => element.scrollTo(0, 300));
+    await expect.poll(scrollTop).toBe(300);
     await tabBar.getByRole('link', {name: 'Accounts'}).click();
     await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
     expect(await scrollTop()).toBe(0);
@@ -219,7 +237,15 @@ test.describe('on a touch phone', () => {
     await expect.poll(scrollTop).toBe(300);
     await tabBar.getByRole('link', {name: /^Transactions/}).click();
     await expect.poll(scrollTop).toBe(0);
+  });
 
+  test('offline, the phone title row shows an Offline icon after More, and the title keeps its place', async ({
+    page,
+    bankData,
+    context,
+  }) => {
+    const {header, title} = await phoneTransactions(page, bankData);
+    const titleAtTop = await boxOf(title);
     await context.setOffline(true);
     const offline = header.getByRole('status').filter({hasText: /^Offline/});
     await expect(offline).toBeVisible();
@@ -232,7 +258,13 @@ test.describe('on a touch phone', () => {
     const corner = ({x, y}: {x: number; y: number}) => ({x, y});
     expect(layoutShifts(corner(titleAtTop), corner(await boxOf(title)))).toEqual([]);
     await context.setOffline(false);
+  });
 
+  test('a phone turned sideways shows the list with no space kept under the title row or over the tab bar, down to its totals', async ({
+    page,
+    bankData,
+  }) => {
+    const {totals, scroller} = await phoneTransactions(page, bankData);
     await page.setViewportSize({width: 667, height: 375});
     await expect.poll(() => phoneFrame(page)).toEqual({top: 0, underHeader: 0, overTabBar: 0});
     await expect(totals).not.toBeInViewport();

@@ -176,6 +176,15 @@
   "allowMissing": [
     {
       "paths": [
+        "sliding-window-limiter.ts"
+      ],
+      "docs": [
+        "apps/api/AGENTS.md"
+      ],
+      "reason": "the approved request-limit rule names the file by its name; it is src/app/core/rate-limit/sliding-window-limiter.ts"
+    },
+    {
+      "paths": [
         "**/dist/**"
       ],
       "reason": "build output, created by the build and git-ignored"

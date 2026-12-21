@@ -11,13 +11,7 @@ import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';
 import {REDIS} from '@core/redis/redis.constants';
 import {Account} from '@modules/account/account.entity';
 import {AccountService, isUniqueViolation} from '@modules/account/account.service';
-import {
-	addressInUseNoticesKey,
-	emailChangeKey,
-	hashSecret,
-	signupCodeKey,
-	signupCodeSendsKey,
-} from '@modules/account/auth-secret-keys';
+import {addressInUseNoticesKey, emailChangeKey, hashSecret, signupCodeKey} from '@modules/account/auth-secret-keys';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
 import {
@@ -38,11 +32,6 @@ export const EMAIL_CHANGE_ATTEMPT_SUBJECT = 'Someone tried to use your email on 
 const ADDRESS_IN_USE_NOTICE_WINDOWS = [
 	{limit: 1, windowMs: 60 * 60 * 1000},
 	{limit: 3, windowMs: 24 * 60 * 60 * 1000},
-];
-
-const SIGNUP_CODE_SEND_WINDOWS = [
-	{limit: 1, windowMs: 60 * 1000},
-	{limit: 5, windowMs: 24 * 60 * 60 * 1000},
 ];
 
 export const SIGNUP_CODE_MAX_ATTEMPTS = 5;
@@ -110,7 +99,6 @@ export class EmailVerifierService {
 	}
 
 	async resendWelcomeEmail(email: Account['email']) {
-		await this.limiter.take(signupCodeSendsKey(this.REDIS_KEY, email), SIGNUP_CODE_SEND_WINDOWS);
 		const account = await this.accountService.findByEmail(email);
 		if (account && !account.isEmailVerified) await this.sendWelcomeEmail(account);
 		return {message: EMAIL_VERIFICATION_SENT};

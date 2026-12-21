@@ -1,5 +1,5 @@
 import {faker} from '@faker-js/faker';
-import type {CodedErrorResponse, SignUpErrorCode} from '@wisp/contracts';
+import type {ErrorResponse, SignUpErrorCode} from '@wisp/contracts';
 
 import {
   createVerifiedAccount,
@@ -118,10 +118,9 @@ test.describe('Signup', () => {
       status: 503,
       body: {
         statusCode: 503,
-        error: 'Service Unavailable',
         message: 'Sign-ups are paused for today. Try again tomorrow.',
         code: 'sign_up_paused',
-      } satisfies CodedErrorResponse<SignUpErrorCode>,
+      } satisfies ErrorResponse<SignUpErrorCode>,
     });
 
     const email = await signupForm(page).signUp();

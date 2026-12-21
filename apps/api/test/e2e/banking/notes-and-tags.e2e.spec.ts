@@ -386,18 +386,30 @@ describe('Notes and tags', () => {
 	});
 
 	it.each([
-		['a period that has not begun', {interval: 'month', period: '2026-11-01'}, PERIOD_SPENDING_FUTURE_PERIOD],
+		[
+			'a period that has not begun',
+			{interval: 'month', period: '2026-11-01'},
+			{message: PERIOD_SPENDING_FUTURE_PERIOD},
+		],
 		[
 			'an unknown interval',
 			{interval: 'fortnight', period: '2026-10-01'},
-			'interval must be one of the following values: week, month, quarter, year, custom',
+			{
+				code: 'invalid_request',
+				fields: [
+					{
+						field: 'interval',
+						rule: 'Invalid option: expected one of "week"|"month"|"quarter"|"year"|"custom"',
+					},
+				],
+			},
 		],
-	])('refuses tag spending for %s', async (_, query, message) => {
+	])('refuses tag spending for %s', async (_, query, body) => {
 		const {agent} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const refused = await agent
 			.get('/tags/spending')
 			.query({...query, asOf: '2026-10-18'})
 			.expect(400);
-		expect([refused.body.message].flat()).toEqual([message]);
+		expect(refused.body).toMatchObject(body);
 	});
 });

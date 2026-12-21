@@ -204,37 +204,87 @@ for (const {kind, name, rows, year, months, more} of histories) {
   });
 }
 
-test('pages a long history of payments, opens one and comes back to it', async ({
-  page,
-  bankData,
-}) => {
-  test.slow();
-  const name = 'Example Insurance';
+const longHistory = 'Example Insurance';
+
+const openPayment = (page: Page) =>
+  page
+    .getByRole('complementary', {name: 'Recurring payment'})
+    .filter({has: page.getByRole('button', {name: 'Close transaction details'})});
+
+async function openLongHistory(
+  page: Page,
+  bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+) {
   const rows = payments(
-    name,
+    longHistory,
     'INSURANCE',
     alternating(monthsFrom(2023, 12, 3, 35), ['-8.00', '-11.00']),
   );
   const ids = await addSeries(bankData, rows);
-  const newest = (count: number) => [...ids].reverse().slice(0, count);
   await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
   await page.goto('/recurring');
-  await openSeries(page, name);
+  await openSeries(page, longHistory);
+  return (count: number) => [...ids].reverse().slice(0, count);
+}
+
+test('a long history states its yearly cost and charts its last 12 payments', async ({
+  page,
+  bankData,
+}) => {
+  await openLongHistory(page, bankData);
   await expect(properties(page).filter({hasText: 'Per year'})).toHaveText('Per yearabout €96');
   await expect(detail(page).getByRole('img', {name: /^12 payments from/})).toBeVisible();
   await expect(monthLabels(page)).toHaveText(['Dec', 'Feb', 'Apr', 'Jun', 'Aug', 'Oct']);
   await expectMonthLabelsApart(page);
-  const listed = listedPayments(page, name);
-  await expect(listed).toHaveCount(10);
-  expect(await listedIds(page, name)).toEqual(newest(10));
+});
 
+test('a long history lists its newest ten payments and loads the rest page by page', async ({
+  page,
+  bankData,
+}) => {
+  const newest = await openLongHistory(page, bankData);
+  const listed = listedPayments(page, longHistory);
+  await expect(listed).toHaveCount(10);
+  expect(await listedIds(page, longHistory)).toEqual(newest(10));
+
+  await expect(detail(page).getByRole('link', {name: 'All 35', exact: true})).toBeVisible();
+
+  const loadMore = detail(page).getByRole('button', {name: 'Load more'});
+  for (const count of [20, 30, 35]) {
+    await loadMore.click();
+    await expect(listed).toHaveCount(count);
+    expect(await listedIds(page, longHistory)).toEqual(newest(count));
+  }
+  await expect(loadMore).toBeHidden();
+});
+
+test('All 35 opens every payment in Transactions, and Back shows the recurring payment with its first ten again', async ({
+  page,
+  bankData,
+}) => {
+  await openLongHistory(page, bankData);
+  const listed = listedPayments(page, longHistory);
+  await detail(page).getByRole('button', {name: 'Load more'}).click();
+  await expect(listed).toHaveCount(20);
+  await detail(page).getByRole('link', {name: 'All 35', exact: true}).click();
+  await expect(transactionList(page).rows.filter({hasText: longHistory})).toHaveCount(35);
+  await page.goBack();
+  await expect(detail(page)).toContainText(longHistory);
+  await expect(listed).toHaveCount(10);
+});
+
+test('a listed payment opens at its address, and Back returns focus to it', async ({
+  page,
+  bankData,
+}) => {
+  const newest = await openLongHistory(page, bankData);
+  const listed = listedPayments(page, longHistory);
+  await expect(listed).toHaveCount(10);
   const last = listed.last();
   const lastId = newest(10)[9];
   const release = await holdRequests(page, `**/bank-transactions/${lastId}`);
   const lastLink = last.getByRole('link');
-  const payment = page
-    .getByRole('complementary', {name: 'Recurring payment'})
-    .filter({has: page.getByRole('button', {name: 'Close transaction details'})});
+  const payment = openPayment(page);
   await lastLink.click();
   await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
   await expect(page).toHaveURL(new RegExp(`[?&]payment=${lastId}`));
@@ -247,28 +297,40 @@ test('pages a long history of payments, opens one and comes back to it', async (
   await expect(page).not.toHaveURL(/[?&]payment=/);
   await expect(detail(page)).toBeVisible();
   await expect(lastLink).toBeFocused();
-  await lastLink.click();
+});
+
+test('a listed payment stays open after a reload, and Back still returns to the recurring payment', async ({
+  page,
+  bankData,
+}) => {
+  await openLongHistory(page, bankData);
+  const payment = openPayment(page);
+  await listedPayments(page, longHistory).last().getByRole('link').click();
+  await expect(payment).toContainText('-€11.00');
   await page.reload();
   await expect(payment).toContainText('-€11.00');
   await page.getByRole('button', {name: 'Back to recurring payment'}).click();
   await expect(detail(page)).toBeVisible();
+});
+
+test('a link to a payment that is not a transaction opens the recurring payment and drops the payment from the address', async ({
+  page,
+  bankData,
+}) => {
+  await openLongHistory(page, bankData);
   const series = new URL(page.url()).searchParams.get('series')!;
   await page.goto(`/recurring?series=${series}&payment=totals`);
   await expect(detail(page)).toBeVisible();
   await expect(page).not.toHaveURL(/[?&]payment=/);
+});
 
-  const loadMore = detail(page).getByRole('button', {name: 'Load more'});
-  for (const count of [20, 30, 35]) {
-    await loadMore.click();
-    await expect(listed).toHaveCount(count);
-    expect(await listedIds(page, name)).toEqual(newest(count));
-  }
-  await expect(loadMore).toBeHidden();
-  await detail(page).getByRole('link', {name: 'All 35', exact: true}).click();
-  await expect(transactionList(page).rows.filter({hasText: name})).toHaveCount(35);
-  await page.goBack();
-  await expect(detail(page)).toContainText(name);
-
+test('details open on a wide screen become a sheet on a phone that scrolls down to the oldest listed payment', async ({
+  page,
+  bankData,
+}) => {
+  await openLongHistory(page, bankData);
+  await expect(monthLabels(page)).toHaveText(['Dec', 'Feb', 'Apr', 'Jun', 'Aug', 'Oct']);
+  const listed = listedPayments(page, longHistory);
   await page.setViewportSize({width: 390, height: 844});
   await expect(monthLabels(page)).toHaveText(['Dec', 'Feb', 'Apr', 'Jun', 'Aug', 'Oct']);
   const sheet = page.getByRole('dialog');

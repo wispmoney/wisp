@@ -4,6 +4,8 @@ import type {
   BankImportList,
   BankTransactionTotals,
   BankTransactionsResponse,
+  TestBankDataRequest,
+  TestBankDataResponse,
   TestBankTransactionInput,
 } from '@wisp/contracts';
 
@@ -26,6 +28,8 @@ import {rowTint} from '../../utils/row-state';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block'});
+
+type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 const NOW = new Date('2026-10-01T12:00:00.000Z');
 const NEXT_YEAR = new Date('2027-01-15T12:00:00.000Z');
@@ -52,17 +56,19 @@ const AUGUST: TestBankTransactionInput[] = [
   },
 ];
 
-test('reflows the list for a phone: header buttons in reach, one-line rows, and dates once the order is not by day', async ({
-  page,
-  bankData,
-}) => {
+async function phoneList(page: Page, bankData: BankData) {
   await bankData({accounts: [{transactions: AUGUST}]});
   await page.clock.setFixedTime(NOW);
   await page.setViewportSize({width: 393, height: 852});
   await page.goto('/transactions');
+  return {list: transactionList(page), coffee: transactionRow(page, COFFEE)};
+}
 
-  const list = transactionList(page);
-  const coffee = transactionRow(page, COFFEE);
+test('on a phone, the header buttons are 44px targets in line with the title, and a row is one line with a 36px tile', async ({
+  page,
+  bankData,
+}) => {
+  const {list, coffee} = await phoneList(page, bankData);
   await expect(list.title).toBeVisible();
   await expect(list.totals).toBeVisible();
   const [titleBox, ...buttonBoxes] = await Promise.all(
@@ -90,7 +96,13 @@ test('reflows the list for a phone: header buttons in reach, one-line rows, and 
   expect(Math.round(rowBox.height)).toBe(60);
   expect({width: tileBox.width, height: tileBox.height}).toEqual({width: 36, height: 36});
   await expectNoHorizontalOverflow(page);
+});
 
+test('on a phone, Enter opens a row’s details, and closing them returns focus to the row', async ({
+  page,
+  bankData,
+}) => {
+  const {coffee} = await phoneList(page, bankData);
   await coffee.open.focus();
   await expect(coffee.open).toBeFocused();
   await coffee.open.press('Enter');
@@ -99,7 +111,13 @@ test('reflows the list for a phone: header buttons in reach, one-line rows, and 
   await details.close.click();
   await expect(details.root).toBeHidden();
   await expect(coffee.open).toBeFocused();
+});
 
+test('on a phone, the order sheet has 44px options, and Largest out first dates each row, with the year once it has passed', async ({
+  page,
+  bankData,
+}) => {
+  const {coffee} = await phoneList(page, bankData);
   const orderSheet = await filterPanel(page).open('Newest first', 'Sort by');
   await animationsSettled(orderSheet);
   for (const option of await orderSheet.getByRole('radio').all())

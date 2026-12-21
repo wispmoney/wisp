@@ -1,6 +1,6 @@
 import {BadRequestException, ConflictException, Inject, Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import type {TwoFactorEnabled, TwoFactorErrorCode, TwoFactorSetup} from '@wisp/contracts';
+import {type TwoFactorEnabled, type TwoFactorErrorCode, type TwoFactorSetup} from '@wisp/contracts';
 import Redis from 'ioredis';
 import {randomInt} from 'node:crypto';
 import {Secret, TOTP} from 'otpauth';
@@ -8,14 +8,9 @@ import {IsNull, Not, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {decryptAes256Gcm, encryptAes256Gcm} from '@core/crypto/aes-256-gcm';
-import {codedException} from '@core/errors/coded-exception';
+import {authError} from '@core/errors/wisp-error';
 import {REDIS} from '@core/redis/redis.constants';
-import {
-	TWO_FACTOR_ALREADY_ON,
-	TWO_FACTOR_INVALID,
-	TWO_FACTOR_REQUIRED,
-	TWO_FACTOR_SETUP_EXPIRED,
-} from '@modules/auth/api/constants/api-messages.constants';
+import {TWO_FACTOR_ALREADY_ON, TWO_FACTOR_SETUP_EXPIRED} from '@modules/auth/api/constants/api-messages.constants';
 
 import {Account} from './account.entity';
 import {AccountService} from './account.service';
@@ -29,8 +24,7 @@ const BACKUP_CODE_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
 const BACKUP_CODE_LENGTH = 10;
 const APP_CODE = /^\d{6}$/;
 
-const twoFactorError = (code: TwoFactorErrorCode, message: string, status: 400 | 401) =>
-	codedException(status, code, message);
+const twoFactorError = (code: TwoFactorErrorCode, status: 400 | 401) => authError(status, code);
 
 @Injectable()
 export class TwoFactorService {
@@ -73,7 +67,7 @@ export class TwoFactorService {
 		if (!pending) throw new BadRequestException(TWO_FACTOR_SETUP_EXPIRED);
 		const secret = this.decrypt(pending);
 		const step = this.matchingStep(secret, account.email, code.trim());
-		if (step === null) throw twoFactorError('two_factor_invalid', TWO_FACTOR_INVALID, 400);
+		if (step === null) throw twoFactorError('two_factor_invalid', 400);
 
 		const backupCodes = Array.from({length: BACKUP_CODE_COUNT}, newBackupCode);
 		const result = await this.accountRepository.update(
@@ -106,11 +100,11 @@ export class TwoFactorService {
 	async checkCode(account: Account, code: string | undefined): Promise<void> {
 		if (!this.isEnabled(account)) return;
 		const submitted = code?.trim() ?? '';
-		if (!submitted) throw twoFactorError('two_factor_required', TWO_FACTOR_REQUIRED, 401);
+		if (!submitted) throw twoFactorError('two_factor_required', 401);
 		const accepted = APP_CODE.test(submitted)
 			? await this.useAppCode(account, submitted)
 			: await this.useBackupCode(account, submitted);
-		if (!accepted) throw twoFactorError('two_factor_invalid', TWO_FACTOR_INVALID, 401);
+		if (!accepted) throw twoFactorError('two_factor_invalid', 401);
 	}
 
 	private async useAppCode(account: Account, code: string): Promise<boolean> {

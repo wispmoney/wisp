@@ -1,4 +1,7 @@
+import {z} from 'zod';
+
 import type {BankTransactionCategory, BankTransactionCategoryFilterValue} from './categories.js';
+import {calendarDate, yearMonth} from './request-fields.js';
 
 /**
  * Weeks start on Monday. Without a report scope a month is a calendar month; with one it starts on the owner's
@@ -606,3 +609,137 @@ export type ScopedPeriodSpending = Omit<PeriodSpending, 'total'> & {
  * day. No period starts after that day.
  */
 export type ScopedBankBalanceTrend = BankBalanceTrend & {scope: ReportScope};
+
+export const CUSTOM_PERIOD_RANGE =
+	'A custom range needs a last day on or after its first. Other periods take no last day.';
+export const REPORT_CUSTOM_PERIOD_LENGTH = `A custom range in a report scope can cover at most ${REPORT_CUSTOM_PERIOD_MAX_DAYS} days.`;
+export const periodInScope = (field: string) => `The report scope already names the period, so leave out ${field}.`;
+
+const DAY_MS = 86_400_000;
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
+
+type PeriodFields = {interval?: unknown; period?: string; to?: string};
+
+const takesCustomEnd = ({interval, to}: PeriodFields) => interval === 'custom' || to !== undefined;
+const endsCustomPeriod = ({interval, period, to}: PeriodFields) =>
+	interval === 'custom' && to !== undefined && !!period && to >= period;
+
+function addMissingIssues(context: z.RefinementCtx, key: string, field: z.ZodType) {
+	for (const {message} of field.safeParse(undefined).error?.issues ?? [])
+		context.addIssue({code: 'custom', path: [key], message});
+}
+
+const periodInterval = z.enum(PERIOD_INTERVALS);
+
+/** Reads {@link ReportScopeQuery}: a period field asks for the interval and the period, and a custom range for its end. */
+export const reportScopeQuerySchema = z
+	.object({
+		countThrough: z.enum(REPORT_COUNT_THROUGH),
+		bankAccountIds: z.array(z.uuidv4()).optional(),
+		interval: periodInterval.optional(),
+		period: calendarDate().optional(),
+		to: calendarDate().optional(),
+	})
+	.superRefine((scope, context) => {
+		const {interval, period, to} = scope;
+		if (interval === undefined && period === undefined && to === undefined) return;
+		if (interval === undefined) addMissingIssues(context, 'interval', periodInterval);
+		if (period === undefined) addMissingIssues(context, 'period', calendarDate());
+		if (takesCustomEnd(scope) && !endsCustomPeriod(scope))
+			context.addIssue({code: 'custom', path: ['to'], message: CUSTOM_PERIOD_RANGE});
+		if (to !== undefined && period !== undefined && daysBetween(period, to) >= REPORT_CUSTOM_PERIOD_MAX_DAYS)
+			context.addIssue({code: 'custom', path: ['to'], message: REPORT_CUSTOM_PERIOD_LENGTH});
+	}) satisfies z.ZodType<ReportScopeQuery>;
+
+const scopeField = {scope: reportScopeQuerySchema.optional()};
+
+/** Reads {@link Scopable}`<Query>`. */
+export const scopable = <Shape extends z.ZodRawShape>(query: z.ZodObject<Shape>) => query.extend(scopeField);
+
+/** Reads {@link PeriodScopable}`<Query, Keys>`: `keys` are refused beside a scope period and required without one. */
+export function periodScopable<Query, Key extends keyof Query & string>(
+	query: z.ZodObject,
+	keys: readonly Key[],
+): z.ZodType<PeriodScopable<Query, Key>> {
+	const fields: Record<string, z.ZodType> = query.shape;
+	const optional = Object.fromEntries(keys.map((key) => [key, fields[key].optional()]));
+	return query.extend({...optional, ...scopeField}).superRefine((value: Record<string, unknown>, context) => {
+		const scoped = (value.scope as ReportScopeQuery | undefined)?.interval !== undefined;
+		for (const key of keys) {
+			const present = value[key] !== undefined;
+			if (scoped && present) context.addIssue({code: 'custom', path: [key], message: periodInScope(key)});
+			if (!scoped && !present) addMissingIssues(context, key, fields[key]);
+		}
+	}) as unknown as z.ZodType<PeriodScopable<Query, Key>>;
+}
+
+/** A custom range needs an end on or after its first day; other periods take none. A scope period replaces the rule. */
+export const withCustomPeriodEnd = <Query extends PeriodFields & {scope?: ReportScopeQuery}>(query: z.ZodType<Query>) =>
+	query.superRefine((value, context) => {
+		if (value.scope?.interval === undefined && takesCustomEnd(value) && !endsCustomPeriod(value))
+			context.addIssue({code: 'custom', path: ['to'], message: CUSTOM_PERIOD_RANGE});
+	});
+
+const PERIOD_KEYS = ['interval', 'period', 'to'] as const satisfies readonly (keyof ReportPeriodQuery)[];
+const RANGE_KEYS = ['from', 'to'] as const;
+
+/** The fields of a report read for one period, {@link ReportPeriodQuery} plus `asOf`. */
+export const reportPeriodQueryObject = z.object({
+	interval: periodInterval,
+	period: calendarDate(),
+	to: calendarDate().optional(),
+	asOf: calendarDate(),
+});
+
+/** Reads a period read's query with a scope. */
+export const periodScopableReportQuery = <Query extends ReportPeriodQuery>(query: z.ZodObject) =>
+	withCustomPeriodEnd(periodScopable<Query, keyof ReportPeriodQuery>(query, PERIOD_KEYS));
+
+export const homeReadQuerySchema = z.object({asOf: calendarDate()}) satisfies z.ZodType<HomeReadQuery>;
+export const scopableHomeReadQuerySchema = scopable(homeReadQuerySchema) satisfies z.ZodType<Scopable<HomeReadQuery>>;
+
+export const bankTransactionSummaryQuerySchema = z.object({
+	month: yearMonth(),
+	asOf: calendarDate(),
+}) satisfies z.ZodType<BankTransactionSummaryQuery>;
+export const scopableSummaryQuerySchema = periodScopable<BankTransactionSummaryQuery, 'month'>(
+	bankTransactionSummaryQuerySchema,
+	['month'],
+) satisfies z.ZodType<PeriodScopable<BankTransactionSummaryQuery, 'month'>>;
+
+const periodRangeFields = {from: calendarDate(), to: calendarDate(), asOf: calendarDate()};
+
+export const bankTransactionCashFlowQuerySchema = z.object({
+	interval: z.enum(CASH_FLOW_INTERVALS),
+	...periodRangeFields,
+}) satisfies z.ZodType<BankTransactionCashFlowQuery>;
+export const scopableCashFlowQuerySchema = periodScopable<BankTransactionCashFlowQuery, 'from' | 'to'>(
+	bankTransactionCashFlowQuerySchema,
+	RANGE_KEYS,
+) satisfies z.ZodType<PeriodScopable<BankTransactionCashFlowQuery, 'from' | 'to'>>;
+
+export const bankBalanceTrendQuerySchema = z.object({
+	interval: z.enum(BALANCE_TREND_INTERVALS),
+	...periodRangeFields,
+}) satisfies z.ZodType<BankBalanceTrendQuery>;
+export const scopableBalanceTrendQuerySchema = periodScopable<BankBalanceTrendQuery, 'from' | 'to'>(
+	bankBalanceTrendQuerySchema,
+	RANGE_KEYS,
+) satisfies z.ZodType<PeriodScopable<BankBalanceTrendQuery, 'from' | 'to'>>;
+
+export const bankTransactionBreakdownQuerySchema = z.object({
+	interval: z.enum(BREAKDOWN_INTERVALS),
+	by: z.enum(BREAKDOWN_DIMENSIONS),
+	...periodRangeFields,
+}) satisfies z.ZodType<BankTransactionBreakdownQuery>;
+export const scopableBreakdownQuerySchema = periodScopable<BankTransactionBreakdownQuery, 'from' | 'to'>(
+	bankTransactionBreakdownQuerySchema,
+	RANGE_KEYS,
+) satisfies z.ZodType<PeriodScopable<BankTransactionBreakdownQuery, 'from' | 'to'>>;
+
+export const periodSpendingQuerySchema = withCustomPeriodEnd(
+	reportPeriodQueryObject,
+) satisfies z.ZodType<PeriodSpendingQuery>;
+export const scopablePeriodSpendingQuerySchema = periodScopableReportQuery<PeriodSpendingQuery>(
+	reportPeriodQueryObject,
+) satisfies z.ZodType<PeriodScopable<PeriodSpendingQuery, keyof ReportPeriodQuery>>;

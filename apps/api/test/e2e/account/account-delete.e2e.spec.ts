@@ -1,5 +1,6 @@
 import {jest} from '@jest/globals';
 import {INestApplication} from '@nestjs/common';
+import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import Redis from 'ioredis';
 import {Server} from 'node:net';
 import request from 'supertest';
@@ -11,7 +12,6 @@ import {ACCOUNT_DELETED_EMAIL_SUBJECT, ACCOUNT_DELETED_MESSAGE} from '@modules/a
 import {accountRedisKeys} from '@modules/account/account-redis-keys';
 import {Account} from '@modules/account/account.entity';
 import {signupCodeKey} from '@modules/account/auth-secret-keys';
-import {INVALID_PASSWORD, PASSWORD_RESET_INVALID_TOKEN} from '@modules/auth/api/constants/api-messages.constants';
 import {BankAccountBalance} from '@modules/banking/bank-account-balance.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
@@ -34,7 +34,7 @@ import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {seedBankingData} from '../../../scripts/seed-data/seed-banking-data';
 import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
 import {OPERATOR_ALERT_E2E_EMAIL, enableOperatorAlertsE2e, getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectValidationMessage} from '../../utils/auth-utils';
 import {fetchedTransactions, pendingProviderDeletes, sweepPendingProviderDeletes} from '../../utils/banking-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
@@ -310,7 +310,10 @@ describe('AccountController - DELETE /accounts/me', () => {
 		);
 
 		const wrongPasswordResponse = await agent.delete('/accounts/me').send({password: 'wrong-password'}).expect(401);
-		expect(wrongPasswordResponse.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
+		expect(wrongPasswordResponse.body).toMatchObject({
+			code: 'invalid_password',
+			message: AUTH_ERROR_MESSAGES.invalid_password,
+		});
 		expect(await countOwnedAccounts(connectionRepository, accountId)).toBe(3);
 		expect(deleteSession).not.toHaveBeenCalled();
 		expect(await redis.get(ownedStateKey)).not.toBeNull();
@@ -359,7 +362,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 			.set('Origin', webOrigin())
 			.send({token: resetToken, newPassword: `${password}-new`})
 			.expect(400);
-		expect(resetResponse.body.message).toBe(PASSWORD_RESET_INVALID_TOKEN);
+		expect(resetResponse.body.message).toBe(AUTH_ERROR_MESSAGES.invalid_token);
 
 		await agent.get('/accounts/me').expect(401);
 		await secondSessionAgent.get('/accounts/me').expect(401);
@@ -731,12 +734,8 @@ describe('AccountController - DELETE /accounts/me', () => {
 			.delete('/accounts/me')
 			.send({})
 			.expect(400)
-			.expect((res) => {
-				expect(res.body.message).toEqual(
-					expect.arrayContaining([
-						expect.stringMatching(/password must be longer than or equal to 8 characters/i),
-					]),
-				);
-			});
+			.expect((res) =>
+				expectValidationMessage(res, /password: Invalid input: expected string, received undefined/),
+			);
 	});
 });

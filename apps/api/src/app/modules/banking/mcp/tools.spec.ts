@@ -370,6 +370,27 @@ describe('MCP tool registration', () => {
 		expect(await call('get_merchant', {id: MERCHANT})).toEqual({isError: true, content: [{type: 'text', text}]});
 	});
 
+	it('returns the error body of a coded refusal', async () => {
+		const body = {
+			statusCode: 400,
+			code: 'invalid_request',
+			message: "Wisp can't accept this request. Each entry in fields names a field and the rule it breaks.",
+			fields: [{field: 'asOf', rule: 'asOf must be a valid ISO 8601 date string'}],
+		};
+		respond = async () => {
+			throw new ToolReadError(400, body);
+		};
+		expect(await call('list_recurring', {asOf: '2040-01-01'})).toEqual({
+			isError: true,
+			content: [
+				{
+					type: 'text',
+					text: 'Wisp API HTTP 400: {"statusCode":400,"code":"invalid_request","message":"Wisp can\'t accept this request. Each entry in fields names a field and the rule it breaks.","fields":[{"field":"asOf","rule":"asOf must be a valid ISO 8601 date string"}]}',
+				},
+			],
+		});
+	});
+
 	it('returns static error text and logs only the error name and stack frames when a read fails unexpectedly', async () => {
 		const log = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 		respond = async () => {

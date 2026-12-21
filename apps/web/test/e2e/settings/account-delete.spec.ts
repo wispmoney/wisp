@@ -58,6 +58,6 @@ test.describe('Account Settings: Delete account', () => {
 
     await page.goto('/login');
     await loginForm(page).logIn(email, password);
-    await expect(page.getByText('Invalid email or password.')).toBeVisible();
+    await expect(page.getByText('The email or password is wrong.')).toBeVisible();
   });
 });

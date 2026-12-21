@@ -11,7 +11,13 @@ import type {
 	BankTransactionsResponse,
 	Tag,
 } from '@wisp/contracts';
-import {BANK_REQUEST_MAX_PER_DAY, OTHER_BANK_ID} from '@wisp/contracts';
+import {
+	BANK_REQUEST_MAX_PER_DAY,
+	INVALID_REQUEST_MESSAGE,
+	OTHER_BANK_ID,
+	TOO_MANY_REQUESTS_CODE,
+	type TooManyRequestsError,
+} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {type Server as HttpServer, request as httpRequest} from 'node:http';
@@ -75,13 +81,19 @@ import {
 	getApp,
 	getSessionCookie,
 } from '../../setup/e2e.setup';
-import {createVerifiedAccount, expectValidationMessage} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectInvalidField, expectValidationMessage} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 enableFileImportE2e();
 enableOperatorAlertsE2e();
 
+const invalidRequest = (field: string, rule: string) => ({
+	statusCode: 400,
+	code: 'invalid_request',
+	message: INVALID_REQUEST_MESSAGE,
+	fields: [{field, rule}],
+});
 const ORIGIN = 'http://localhost:5173';
 const FIXTURES = join(__dirname, '../../fixtures/file-import');
 const ARCHIVE = readFileSync(join(FIXTURES, 'camt053-synthetic.zip'));
@@ -2534,12 +2546,15 @@ describe('Bank imports', () => {
 				.expect(422);
 			expect(mismatch.body).toMatchObject({code: 'target_account_mismatch', file: null});
 		}
-		await drop(agent, [statement])
+		const combined = await drop(agent, [statement])
 			.field('bankAccountId', synced.id)
 			.field('accountChoices', JSON.stringify({'Revolut:EUR': synced.id}))
 			.expect(400);
+		expect(combined.body).toEqual(
+			invalidRequest('accountChoices', 'Send bankAccountId or accountChoices, not both.'),
+		);
 		const corrected = await drop(agent, [statement]).field('mapping', '{}').expect(400);
-		expect(corrected.body).toMatchObject({message: 'Unexpected field.'});
+		expect(corrected.body).toEqual(invalidRequest('mapping', 'Unexpected field.'));
 		await expectNothingWritten();
 
 		const syncedRowsBefore = await transactions.find({where: {bankAccountId: synced.id}, order: {id: 'ASC'}});
@@ -2965,7 +2980,8 @@ describe('Bank imports', () => {
 				.send(body);
 
 		await resolve(asDuplicate.id, {decision: 'duplicate', transactionId: doubtfulCandidates[0].id}).expect(400);
-		await resolve(asDuplicate.id, {decision: 'duplicate'}).expect(400);
+		expectInvalidField(await resolve(asDuplicate.id, {decision: 'duplicate'}).expect(400), 'transactionId');
+		expectInvalidField(await resolve(asDuplicate.id, {decision: 'later'}).expect(400), 'decision');
 		const afterNew = await resolve(asNew.id, {decision: 'new'}).expect(200);
 		expect(afterNew.body).toMatchObject({rowsAdded: 3, rowsAlreadyPresent: 4, rowsDoubtful: 2});
 		const [addedAsNew] = await transactions.findBy({importId: imported.body.id, entryReference: 'FILE-REF-6'});
@@ -3223,8 +3239,8 @@ describe('Bank imports', () => {
 		const [notSentNext, notSentNew] = neverSent;
 		const add = (importId: string, rowIds: unknown) =>
 			agent.post(`/bank-imports/${importId}/never-sent-rows/add`).set('Origin', ORIGIN).send({rowIds});
-		await add(final.body.id, []).expect(400);
-		await add(final.body.id, ['not-a-uuid']).expect(400);
+		expectInvalidField(await add(final.body.id, []).expect(400), 'rowIds');
+		expectInvalidField(await add(final.body.id, ['not-a-uuid']).expect(400), 'rowIds.0');
 		await agent
 			.post(`/bank-imports/${final.body.id}/doubtful-rows/${notSentNew.id}/resolve`)
 			.set('Origin', ORIGIN)
@@ -3458,13 +3474,15 @@ describe('Bank imports', () => {
 			[oldAccount.id, [STATEMENT_FILES[2], OTHER_STATEMENT]],
 			[dollarAccount.id, [STATEMENT_FILES[2]]],
 			[otherIbanAccount.id, [STATEMENT_FILES[2]]],
+			['FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF', [STATEMENT_FILES[2]]],
 		] as const) {
 			const refused = await drop(agent, [...files])
 				.field('bankAccountId', bankAccountId)
 				.expect(422);
 			expect(refused.body).toMatchObject({code: 'target_account_mismatch', file: null});
 		}
-		await drop(agent, [STATEMENT_FILES[2]]).field('bankAccountId', 'not-a-uuid').expect(400);
+		const malformed = await drop(agent, [STATEMENT_FILES[2]]).field('bankAccountId', 'not-a-uuid').expect(400);
+		expect(malformed.body).toEqual(invalidRequest('bankAccountId', 'bankAccountId must be a UUID.'));
 		expect(await imports.countBy({accountId: owner.id})).toBe(1);
 		expect(await transactions.countBy({bankAccountId: othersAccount.id})).toBe(0);
 	});
@@ -4795,23 +4813,34 @@ describe('Bank imports', () => {
 	it('asks for at least one file', async () => {
 		const {agent} = await createOwner();
 
-		await agent.post('/bank-imports').set('Origin', ORIGIN).send({}).expect(400);
+		const refused = await agent
+			.post('/bank-imports')
+			.set('Origin', ORIGIN)
+			.field('bankId', OTHER_BANK_ID)
+			.expect(400);
+
+		expect(refused.body).toEqual(invalidRequest('files', 'Choose at least one file to import.'));
 	});
 
 	it('refuses text fields next to the files, and a picked bank the list does not name', async () => {
 		const {owner, agent} = await createOwner();
 
-		await drop(agent, [ARCHIVE]).field('note', 'example').expect(400);
-		const unknownBank = {message: 'bankId must name a bank of the list, or other.'};
+		expect((await drop(agent, [ARCHIVE]).field('note', 'example').expect(400)).body).toEqual(
+			invalidRequest('note', 'Unexpected field.'),
+		);
+		const unknownBank = invalidRequest('bankId', 'bankId must name a bank of the list, or other.');
 		for (const bankId of ['example-bank', 'ING', ''])
-			expect((await drop(agent, [ARCHIVE], {bankId}).expect(400)).body).toMatchObject(unknownBank);
-		const proposal = await agent
-			.post('/bank-imports/layout-proposals')
-			.set('Origin', ORIGIN)
-			.field('bankId', 'example-bank')
+			expect((await drop(agent, [ARCHIVE], {bankId}).expect(400)).body).toEqual(unknownBank);
+		const propose = () => agent.post('/bank-imports/layout-proposals').set('Origin', ORIGIN);
+		const proposal = await propose().field('bankId', 'example-bank').attach('files', ARCHIVE, 'upload-0.bin');
+		expect(proposal.status).toBe(400);
+		expect(proposal.body).toEqual(unknownBank);
+		const twoFiles = await propose()
 			.attach('files', ARCHIVE, 'upload-0.bin')
-			.expect(400);
-		expect(proposal.body).toMatchObject(unknownBank);
+			.attach('files', ARCHIVE, 'upload-1.bin');
+		expect(twoFiles.body).toEqual(invalidRequest('files', 'Send exactly one file.'));
+		const accountField = await propose().field('bankAccountId', owner.id).attach('files', ARCHIVE, 'upload-0.bin');
+		expect(accountField.body).toEqual(invalidRequest('bankAccountId', 'Unexpected field.'));
 
 		expect(await imports.countBy({accountId: owner.id})).toBe(0);
 		expect(await missesOf(owner)).toEqual([]);
@@ -4829,22 +4858,30 @@ describe('Bank imports', () => {
 		const [stored] = await bankRequests.findBy({accountId: owner.id});
 		expect(stored).toMatchObject({bankName: name, country: 'DE', fileTypes: ['csv', 'pdf']});
 		expect(stored.createdAt.getTime()).toBeGreaterThan(Date.now() - 60_000);
-		for (const body of [
-			{bankName: '', country: 'DE', fileTypes: ['csv']},
-			{bankName: 'x'.repeat(61), country: 'DE', fileTypes: ['csv']},
-			{bankName: 'Example Bank', country: 'XX', fileTypes: ['csv']},
-			{bankName: 'Example Bank', country: 'de', fileTypes: ['csv']},
-			{bankName: 'Example Bank', country: 'DE', fileTypes: []},
-			{bankName: 'Example Bank', country: 'DE', fileTypes: ['csv', 'csv']},
-			{bankName: 'Example Bank', country: 'DE', fileTypes: ['docx']},
-		])
-			await ask(body).expect(400);
+		for (const [body, field] of [
+			[{bankName: '', country: 'DE', fileTypes: ['csv']}, 'bankName'],
+			[{bankName: ' \u0007 ', country: 'DE', fileTypes: ['csv']}, 'bankName'],
+			[{bankName: 'x'.repeat(61), country: 'DE', fileTypes: ['csv']}, 'bankName'],
+			[{bankName: 'Example Bank', country: 'XX', fileTypes: ['csv']}, 'country'],
+			[{bankName: 'Example Bank', country: 'de', fileTypes: ['csv']}, 'country'],
+			[{bankName: 'Example Bank', country: 'DE', fileTypes: []}, 'fileTypes'],
+			[{bankName: 'Example Bank', country: 'DE', fileTypes: ['csv', 'csv']}, 'fileTypes'],
+			[{bankName: 'Example Bank', country: 'DE', fileTypes: ['docx']}, 'fileTypes.0'],
+		] as const)
+			expectInvalidField(await ask(body).expect(400), field);
 		expect(await bankRequests.countBy({accountId: owner.id})).toBe(1);
 
 		for (let sentToday = 1; sentToday < BANK_REQUEST_MAX_PER_DAY; sentToday++)
 			await ask({bankName: 'Example Bank', country: 'NL', fileTypes: ['other']}).expect(204);
 		const refused = await ask({bankName: 'Example Bank', country: 'NL', fileTypes: ['other']}).expect(429);
-		expect(refused.body).toMatchObject({retryAt: expect.any(String)});
+		expect(refused.body).toEqual({
+			statusCode: 429,
+			code: TOO_MANY_REQUESTS_CODE,
+			message: 'Too many requests. Try again in about 24 hours.',
+			retryAfterSeconds: Number(refused.headers['retry-after']),
+		} satisfies TooManyRequestsError);
+		expect(refused.body.retryAfterSeconds).toBeGreaterThan(24 * 60 * 60 - 60);
+		expect(refused.body.retryAfterSeconds).toBeLessThanOrEqual(24 * 60 * 60);
 		expect(await bankRequests.countBy({accountId: owner.id})).toBe(BANK_REQUEST_MAX_PER_DAY);
 		const other = await createOwner();
 		await other.agent

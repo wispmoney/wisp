@@ -1,15 +1,15 @@
+import {type SignUpRequest, TOO_MANY_REQUESTS_CODE, type TooManyRequestsError} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {TOO_MANY_REQUESTS} from '@core/rate-limit/api-messages.constants';
+import {CODE_RESEND_DAY_WINDOW, CODE_RESEND_MINUTE_WINDOW, DEFAULT_WINDOW} from '@core/rate-limit/rate-limit.module';
 import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 import {UnconfirmedAccountCleanupService} from '@modules/account/unconfirmed-account-cleanup.service';
 import {EMAIL_INVALID_TOKEN, EMAIL_VERIFICATION_SENT} from '@modules/auth/api/constants/api-messages.constants';
-import {SignUpDto} from '@modules/auth/api/dtos/signup.dto';
 import {SIGNUP_CODE_MAX_ATTEMPTS, SIGN_UP_ATTEMPT_SUBJECT} from '@modules/auth/services/email-verifier.service';
 
 import {
@@ -21,10 +21,12 @@ import {
 	EMAIL_FROM_E2E,
 	EMAIL_REPLY_TO_E2E,
 	configureEmailSenderE2e,
+	endRequestWindowsE2e,
 	getApp,
 	getSessionCookie,
 	loginAgent,
 	webOrigin,
+	withRequestLimitsE2e,
 } from '../../setup/e2e.setup';
 import {
 	createAccountCredentials,
@@ -200,11 +202,11 @@ describe('AuthController - Signup', () => {
 			expect((await storedAccount(signUpDto.email)).email).toBe(signUpDto.email.toLowerCase());
 		});
 
-		it.each<[string, Partial<SignUpDto>, RegExp]>([
-			['password is too short', {password: '123'}, /password must be longer than or equal to 8 characters/i],
-			['email is missing', {email: undefined}, /email should not be empty/i],
-			['email is empty', {email: ''}, /email should not be empty/i],
-			['email is not a valid email format', {email: 'not-a-valid-email'}, /email must be an email/i],
+		it.each<[string, Partial<SignUpRequest>, RegExp]>([
+			['password is too short', {password: '123'}, /password: Must contain 8 to 255 characters/],
+			['email is missing', {email: undefined}, /email: Invalid input: expected string, received undefined/],
+			['email is empty', {email: ''}, /email: Must be an email address/],
+			['email is not a valid email format', {email: 'not-a-valid-email'}, /email: Must be an email address/],
 		])('should fail with 400 Bad Request if %s', async (_case, overrides, message) => {
 			const response = await request(httpServer)
 				.post('/auth/signup')
@@ -249,7 +251,7 @@ describe('AuthController - Signup', () => {
 
 	describe('POST /auth/signup/verify', () => {
 		let verificationCode: string;
-		let accountCredentials: SignUpDto;
+		let accountCredentials: SignUpRequest;
 
 		beforeEach(async () => {
 			accountCredentials = createAccountCredentials();
@@ -319,7 +321,7 @@ describe('AuthController - Signup', () => {
 
 	describe('Repeated sign-ups and codes', () => {
 		let clockOffsetMs = 0;
-		let credentials: SignUpDto;
+		let credentials: SignUpRequest;
 
 		beforeEach(async () => {
 			clockOffsetMs = 0;
@@ -412,31 +414,36 @@ describe('AuthController - Signup', () => {
 			expect(await accounts.existsBy({email: recent.email})).toBe(true);
 		});
 
-		it('sends a new code at most once a minute and five times a day, for any address', async () => {
-			await resend(credentials.email).expect(200);
+		it('sends a new code at most once a minute and five times a day per address, refusing new, unconfirmed and confirmed addresses alike', () =>
+			withRequestLimitsE2e(async () => {
+				const tooSoonBodies = [];
+				for (const email of [uniqueEmail(), credentials.email, VERIFIED_ACCOUNT_EMAIL]) {
+					await resend(email).expect(200);
+					tooSoonBodies.push((await resend(email).expect(429)).body);
+				}
+				expect(tooSoonBodies).toEqual(
+					Array(3).fill({
+						statusCode: 429,
+						code: TOO_MANY_REQUESTS_CODE,
+						message: 'Too many requests. Try again in about 1 minute.',
+						retryAfterSeconds: 60,
+					} satisfies TooManyRequestsError),
+				);
 
-			const tooSoon = await resend(credentials.email).expect(429);
-			expect(tooSoon.body).toMatchObject({message: TOO_MANY_REQUESTS});
-			expect(tooSoon.body.retryAfterSeconds).toBeGreaterThan(50);
-			expect(tooSoon.body.retryAfterSeconds).toBeLessThanOrEqual(60);
-			const stranger = uniqueEmail();
-			await resend(stranger).expect(200);
-			expect((await resend(stranger).expect(429)).body).toEqual(tooSoon.body);
+				for (let send = 2; send <= 5; send++) {
+					await endRequestWindowsE2e(DEFAULT_WINDOW, CODE_RESEND_MINUTE_WINDOW);
+					await resend(credentials.email.toUpperCase()).expect(200);
+				}
 
-			for (let send = 2; send <= 5; send++) {
-				clockOffsetMs = (send - 1) * 61_000;
+				await endRequestWindowsE2e(DEFAULT_WINDOW, CODE_RESEND_MINUTE_WINDOW);
+				const dailyLimit = await resend(credentials.email).expect(429);
+				expect(dailyLimit.body).toMatchObject({code: TOO_MANY_REQUESTS_CODE, retryAfterSeconds: 24 * 60 * 60});
+
+				await EmailUtils.clearEmails(mailpitApiUrl);
+				await endRequestWindowsE2e(DEFAULT_WINDOW, CODE_RESEND_MINUTE_WINDOW, CODE_RESEND_DAY_WINDOW);
 				await resend(credentials.email).expect(200);
-			}
-
-			clockOffsetMs = 5 * 61_000;
-			const dailyLimit = await resend(credentials.email).expect(429);
-			expect(dailyLimit.body.retryAfterSeconds).toBeGreaterThan(23 * 60 * 60);
-
-			await EmailUtils.clearEmails(mailpitApiUrl);
-			clockOffsetMs = 24 * 60 * 60 * 1000 + 1000;
-			await resend(credentials.email).expect(200);
-			expect(await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl)).toMatch(/^\d{6}$/);
-		});
+				expect(await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl)).toMatch(/^\d{6}$/);
+			}));
 
 		it("tells a confirmed address's owner of sign-up attempts at most once an hour and three times a day", async () => {
 			const confirmed = await createVerifiedAccount(httpServer, mailpitApiUrl);
@@ -458,11 +465,11 @@ describe('AuthController - Signup', () => {
 
 	describe('POST /auth/signup/verify validation', () => {
 		it.each([
-			['malformed code (too short)', {code: '12345'}, /Verification code must be 6 digits/i],
-			['malformed code (non-digit)', {code: 'abcdef'}, /Verification code must be 6 digits/i],
-			['missing code', {}, /code should not be empty/i],
-			['missing email', {code: '123456'}, /email should not be empty/i],
-			['invalid email format', {code: '123456', email: 'not-an-email'}, /email must be an email/i],
+			['malformed code (too short)', {code: '12345'}, /code: Verification code must be 6 digits/],
+			['malformed code (non-digit)', {code: 'abcdef'}, /code: Verification code must be 6 digits/],
+			['missing code', {}, /code: Invalid input: expected string, received undefined/],
+			['missing email', {code: '123456'}, /email: Invalid input: expected string, received undefined/],
+			['invalid email format', {code: '123456', email: 'not-an-email'}, /email: Must be an email address/],
 		])('should fail with 400 Bad Request for %s', async (_case, body, message) => {
 			const response = await request(httpServer)
 				.post('/auth/signup/verify')

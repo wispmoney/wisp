@@ -73,12 +73,44 @@ ruleTester.run('wisp/module-boundaries', wisp.rules['module-boundaries'], {
 ruleTester.run('wisp/service-errors', wisp.rules['service-errors'], {
 	valid: [
 		"throw new BankingAuthorizationStateError('state_superseded');",
-		'throw new BadRequestException(MESSAGE);',
+		"throw new WispError(409, 'account_busy', MESSAGE);",
 		'const error = new Error("kept for a cause");',
 	],
 	invalid: [
 		{code: "throw new Error('Bank connection authorization was superseded.');", errors: 1},
 		{code: "throw Error('superseded');", errors: 1},
+	],
+});
+
+ruleTester.run('wisp/http-exceptions', wisp.rules['http-exceptions'], {
+	valid: [
+		"throw new WispError(403, 'bank_sync_not_enabled', MESSAGE);",
+		"import {HttpException} from '@nestjs/common';\nif (error instanceof HttpException) throw error;",
+		"import {Injectable} from '@nestjs/common';\nclass BankingSyncCooldownError extends Error {}",
+		"import {ThrottlerException} from './throttler';\nthrow new ThrottlerException();",
+		"import {Logger} from '@nestjs/common';\nconst logger = new Logger(BankImportService.name);",
+	],
+	invalid: [
+		{code: "import {NotFoundException} from '@nestjs/common';\nthrow new NotFoundException(MESSAGE);", errors: 1},
+		{
+			code: "import {ConflictException as Conflict} from '@nestjs/common';\nclass AccountBusyError extends Conflict {}",
+			errors: 1,
+		},
+		{
+			code: "import {HttpException, HttpStatus} from '@nestjs/common';\nconst Busy = class extends HttpException {};\nthrow new HttpException(BODY, HttpStatus.CONFLICT);",
+			errors: 2,
+		},
+	],
+});
+
+ruleTester.run('wisp/request-limits', wisp.rules['request-limits'], {
+	valid: [
+		"import {Throttle, minutes} from '@nestjs/throttler';",
+		"import {REDIS} from '@core/redis/redis.constants';",
+	],
+	invalid: [
+		{code: "import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';", errors: 1},
+		{code: "import {SlidingWindowLimiter as Limiter} from '../rate-limit/sliding-window-limiter';", errors: 1},
 	],
 });
 

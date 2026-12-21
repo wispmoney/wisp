@@ -5,7 +5,6 @@ import {
 	CASH_FLOW_INTERVALS,
 	MAX_RANGE_PERIODS,
 	RECURRING_EXPECTED_MAX_DAYS,
-	REPORT_CUSTOM_PERIOD_MAX_DAYS,
 } from '@wisp/contracts';
 
 const RANGE_UNITS: Record<BalanceTrendInterval, string> = {
@@ -34,17 +33,11 @@ export const BANKING_CONNECTION_NOT_REMOVABLE = "This bank connection can't be r
 export const BANKING_CONNECTION_REMOVAL_CONFIRMATION_REQUIRED = 'Type DELETE to remove this bank connection.';
 export const BANKING_CONNECTION_NOT_AUTHORIZED = "This bank connection isn't active. Reconnect the bank.";
 export const BANKING_CONNECTION_SESSION_UNAVAILABLE = 'Wisp has no access to this bank. Reconnect the bank.';
-export const BANKING_BANK_SYNC_NOT_ENABLED = "This account doesn't have bank sync. Import a statement file instead.";
-export const BANKING_FILE_CONNECTION_NOT_SYNCABLE = 'Imported files are not synced with a bank.';
-export const BANKING_BALANCE_FROM_BANK = "This account's balance comes from its bank.";
 export const BANKING_ACCOUNT_NOT_FOUND = 'Bank account not found.';
 export const BANKING_ACCOUNT_REMOVED_WITH_CONNECTION = 'To remove a synced account, remove its bank connection.';
-export const BANKING_ACCOUNT_REMOVAL_CONFIRMATION_REQUIRED = 'Type DELETE to remove this account for good.';
-export const BANKING_ACCOUNT_BANK_NAME_REQUIRED = "Enter the bank's name.";
 export const BANKING_ACCOUNT_BANK_FROM_CONNECTION = "A synced account's bank comes from its connection.";
 export const BANKING_ACCOUNT_JOIN_UNAVAILABLE = 'These accounts can no longer be joined. Reload and try again.';
 export const BANKING_ACCOUNT_JOIN_REPEATED = 'An account can be joined into one account only.';
-export const BANKING_BALANCE_AMOUNT_INVALID = 'Enter an amount with at most two decimals.';
 export const BANKING_CONSENT_EXPIRED = "Wisp's access to this bank has ended. Reconnect the bank.";
 
 export const BANKING_PARTIAL_SYNC_ERROR = "Wisp couldn't sync some of this bank's data.";
@@ -66,10 +59,6 @@ export const BANKING_RECURRING_SERIES_KEY_INVALID = 'Recurring payment key must 
 export const MERCHANT_LOGO_NOT_FOUND = 'Merchant logo not found.';
 export const BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH = "The summary month can't start after the given date.";
 export const PERIOD_SPENDING_FUTURE_PERIOD = "The period can't start after the given date.";
-export const PERIOD_IN_SCOPE = 'The report scope already names the period, so leave out $property.';
-export const REPORT_CUSTOM_PERIOD_LENGTH = `A custom range in a report scope can cover at most ${REPORT_CUSTOM_PERIOD_MAX_DAYS} days.`;
-export const CUSTOM_PERIOD_RANGE =
-	'A custom range needs a last day on or after its first. Other periods take no last day.';
 export const BANKING_BALANCE_TREND_RANGE = rangeMessage('balance trend', BALANCE_TREND_INTERVALS);
 export const BANKING_TRANSACTION_CASH_FLOW_RANGE = rangeMessage('cash flow', CASH_FLOW_INTERVALS);
 export const BANKING_TRANSACTION_BREAKDOWN_RANGE = rangeMessage('breakdown', BREAKDOWN_INTERVALS);

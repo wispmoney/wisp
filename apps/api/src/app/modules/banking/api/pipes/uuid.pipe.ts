@@ -1,3 +1,3 @@
-import {ParseUUIDPipe} from '@nestjs/common';
+import {UuidPipe} from '@core/validation/uuid.pipe';
 
-export const UUID_PIPE = new ParseUUIDPipe({version: '4'});
+export const UUID_PIPE = new UuidPipe('4');

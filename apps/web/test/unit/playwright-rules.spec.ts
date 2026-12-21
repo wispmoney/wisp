@@ -321,8 +321,7 @@ const HELPER = 'test/utils/api-mocks.ts';
 const typedErrors = [{messageId: 'type'}];
 const contractErrors = [{messageId: 'contract'}];
 const fulfillErrors = [{messageId: 'fulfill'}];
-const CONTRACT_IMPORT =
-  "import type {Account, BankSyncRun, CodedErrorResponse} from '@wisp/contracts';";
+const CONTRACT_IMPORT = "import type {Account, BankSyncRun, ErrorResponse} from '@wisp/contracts';";
 
 ruleTester.run('typed-mock', playwright.rules['typed-mock'], {
   valid: [
@@ -337,7 +336,7 @@ ruleTester.run('typed-mock', playwright.rules['typed-mock'], {
     {
       name: 'a list, a union, a coded error or null from the contracts',
       code: `${CONTRACT_IMPORT}\n${inTest(
-        `await mockApi<Account[]>(page, a, []); await mockApi<Account | null>(page, b, null); await mockApi<CodedErrorResponse<typeof CODE>>(page, c, body);`,
+        `await mockApi<Account[]>(page, a, []); await mockApi<Account | null>(page, b, null); await mockApi<ErrorResponse<typeof CODE>>(page, c, body);`,
       )}`,
     },
     {

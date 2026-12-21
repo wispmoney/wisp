@@ -1,5 +1,10 @@
 import type {Locator, Page} from '@playwright/test';
-import type {MerchantGroupsResponse, TestBankTransactionInput} from '@wisp/contracts';
+import type {
+  MerchantGroupsResponse,
+  TestBankDataRequest,
+  TestBankDataResponse,
+  TestBankTransactionInput,
+} from '@wisp/contracts';
 
 import {TODAY, history, shopRow} from '../../data/test-bank-data.data';
 import {API_URL, expect, filterPanel, test} from '../../fixtures';
@@ -17,6 +22,8 @@ import {recordQueries} from '../../utils/requests';
 import {filterChip} from '../../utils/transaction-filters';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
+
+type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 const chipsOf = (page: Page) =>
   page.getByRole('list', {name: 'Filters in force'}).locator('li[title]');
@@ -67,11 +74,7 @@ async function merchantId(page: Page, name: string) {
   return merchants.find((merchant) => merchant.name === name)!.id;
 }
 
-test('the filter menu lists the filters and the order, and opens one filter’s options beside it under a fixed search', async ({
-  page,
-  bankData,
-}) => {
-  test.slow();
+async function fourAccounts(bankData: BankData) {
   await bankData({
     accounts: [
       {name: 'Example Current', transactions: history()},
@@ -80,9 +83,15 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
       {name: 'Example Closed', isActive: false},
     ],
   });
-  await openHistory(page);
+}
 
-  const {list, pane, root} = await openMenu(page);
+test('the filter menu lists the filters and the order, and opens Date beside it, unmoved and without scrolling', async ({
+  page,
+  bankData,
+}) => {
+  await fourAccounts(bankData);
+  await openHistory(page);
+  const {list, pane} = await openMenu(page);
   const filters = list.getByRole('listitem').getByRole('button');
   await expect(filters).toHaveText([
     'Date',
@@ -109,18 +118,39 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
   expect(await viewport.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(
     true,
   );
+});
 
+test('Categories opens in one scroll area under a search that stays put', async ({
+  page,
+  bankData,
+}) => {
+  await fourAccounts(bankData);
+  await openHistory(page);
+  const {list, pane} = await openMenu(page);
+  const filters = list.getByRole('listitem').getByRole('button');
+  const viewport = pane.locator('[data-radix-scroll-area-viewport]');
+  await filterPanel(page).open('Date');
   await filterPanel(page).open('Categories');
   await expect(filters.first()).toHaveAttribute('aria-expanded', 'false');
   await expect.poll(() => scrollers(pane)).toEqual({areas: 1, nested: 0});
-  const fullHeight = (await boxOf(pane)).height;
   const search = pane.getByPlaceholder('Search categories…');
   const searchBefore = await boxOf(search);
   await viewport.hover();
   await page.mouse.wheel(0, 400);
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   expect((await boxOf(search)).y).toBeCloseTo(searchBefore.y, 0);
-  await page.mouse.wheel(0, -2000);
+});
+
+test('picked categories show on their chip and on the Categories row until Reset', async ({
+  page,
+  bankData,
+}) => {
+  await fourAccounts(bankData);
+  await openHistory(page);
+  const {list, pane} = await openMenu(page);
+  const filters = list.getByRole('listitem').getByRole('button');
+  const listBox = await boxOf(list);
+  await filterPanel(page).open('Categories');
   for (const name of ['Home improvement', 'Taxes and government'])
     await pane.getByRole('option', {name, exact: true}).click();
   await expect(filterChip(page, 'Home improvement, Taxes and government')).toBeVisible();
@@ -133,7 +163,18 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
   await pane.getByRole('button', {name: 'Reset Categories', exact: true}).click();
   await expect(filters.nth(1)).toHaveText('Categories');
   await expect(page).not.toHaveURL(/categories=/);
-  await pane.getByRole('option', {name: 'Home improvement', exact: true}).click();
+});
+
+test('Bank accounts lists the active accounts in a shorter panel than Categories, and hover marks one', async ({
+  page,
+  bankData,
+}) => {
+  await fourAccounts(bankData);
+  await openHistory(page);
+  const {pane} = await openMenu(page);
+  await filterPanel(page).open('Categories');
+  await expect.poll(() => scrollers(pane)).toEqual({areas: 1, nested: 0});
+  const fullHeight = (await boxOf(pane)).height;
 
   await filterPanel(page).open('Bank accounts');
   await expect.poll(() => scrollers(pane)).toEqual({areas: 1, nested: 0});
@@ -145,6 +186,19 @@ test('the filter menu lists the filters and the order, and opens one filter’s 
   await accounts.nth(2).hover();
   await expect(accounts.nth(2)).toHaveAttribute('data-selected', 'true');
   await expect(accounts.first()).not.toHaveAttribute('data-selected', 'true');
+});
+
+test('Escape closes the menu from a second panel and keeps a picked category', async ({
+  page,
+  bankData,
+}) => {
+  await fourAccounts(bankData);
+  await openHistory(page);
+  const {pane, root} = await openMenu(page);
+  await filterPanel(page).open('Categories');
+  await pane.getByRole('option', {name: 'Home improvement', exact: true}).click();
+  await filterPanel(page).open('Bank accounts');
+  await expect(pane.getByRole('option')).toHaveCount(3);
   await page.keyboard.press('Escape');
   await expect(root).toBeHidden();
   await expect(page).toHaveURL(/categories=%5B%22HOME_IMPROVEMENT%22/);

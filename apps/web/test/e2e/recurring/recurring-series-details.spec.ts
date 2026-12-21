@@ -131,211 +131,295 @@ for (const viewport of [
 ]) {
   const wide = viewport.width >= 1024;
 
-  test(`puts a bill paid and still due in both places, hints at price changes and folds ended and hidden series at ${viewport.width}px`, async ({
-    page,
-    bankData,
-  }) => {
-    test.slow();
-    await bankData(bills());
-    await page.setViewportSize(viewport);
-    await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
-    const listReads: string[] = [];
-    page.on('request', (request) => listReads.push(request.url()));
-    await page.goto('/recurring');
+  test.describe(`bills paid and still due at ${viewport.width}px`, () => {
+    test.use({viewport});
 
-    await expect(page.getByRole('heading', {name: 'Recurring', level: 1})).toBeVisible();
-    await expect(figureOf(page)).toHaveText(
-      'Left to pay in October€117.19Bills this month€38.99 paid of €156.18 · +€4,700.00 income to come',
-    );
-    expect(listReads.filter((url) => url.includes('/recurring-series?'))).toHaveLength(1);
+    test.beforeEach(async ({page, bankData}) => {
+      await bankData(bills());
+      await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+    });
 
-    await expect(section(page, 'Late')).toContainText('Late-€78.50');
-    await expect(row(section(page, 'Late'), 'Example Energy')).toContainText(
-      'Expected 10 Oct · 5 days late',
-    );
-    await expect(row(section(page, 'Late'), 'Example Energy')).toContainText('about €79');
-    await expect(row(section(page, 'Friday 23 October'), 'Example Phone')).toContainText(
-      '−€3.50 since Aug',
-    );
-    await expect(row(section(page, 'Tuesday 27 October'), 'Example App Store')).toContainText(
-      '€9.19',
-    );
-    await expect(row(section(page, 'Friday 30 October'), 'Example Gym')).toContainText(
-      'Every 4 weeks',
-    );
-    await page.getByRole('button', {name: /^Paid in October/}).click();
-    await expect(section(page, 'Paid in October').getByRole('listitem')).toHaveText([
-      /Example Streaming.*Paid 3 Oct.*€14\.99/,
-      /Example Gym.*Paid 2 Oct.*€24\.00/,
-    ]);
-    await expect(section(page, 'Tuesday 20 October')).toContainText('+€2,200.00');
-    await expect(section(page, 'Sunday 25 October')).toContainText('+€2,500.00');
-    await expect(row(section(page, 'March 2027'), 'Example Insurance')).toContainText(
-      'Yearly · 10 Mar',
-    );
-    await expect(row(section(page, 'March 2027'), 'Example Insurance')).toContainText(
-      '€10.00 a month',
-    );
-    const paidRow = row(section(page, 'Paid in October'), 'Example Gym');
-    const [rowBox, tileBox] = await Promise.all([
-      boxOf(paidRow.getByRole('button')),
-      boxOf(paidRow.getByTestId('merchant-logo-tile')),
-    ]);
-    expect({row: rowBox.height, tile: [tileBox.width, tileBox.height]}).toEqual(
-      wide ? {row: 44, tile: [24, 24]} : {row: 60, tile: [36, 36]},
-    );
-    await expectNoHorizontalOverflow(page);
+    test('this month lists late bills, bills and income by day, the paid ones and yearly bills ahead, from one read', async ({
+      page,
+    }) => {
+      const listReads: string[] = [];
+      page.on('request', (request) => listReads.push(request.url()));
+      await page.goto('/recurring');
 
-    await row(section(page, 'Late'), 'Example Energy').getByRole('button').click();
-    await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
-    await expect(page.getByRole('dialog')).toHaveCount(wide ? 0 : 1);
-    const header = detail(page).locator('header');
-    await expect(header).toHaveText(
-      'Recurring paymentabout €79Example EnergyMonthly · Housing and utilities',
-    );
-    await expect(
-      detail(page).getByRole('img', {
-        name: '6 payments from 10 Apr to 10 Sep, between €48.00 and €160.00. The dashed line marks the usual amount, €79. The table below lists every payment.',
-      }),
-    ).toBeVisible();
-    const table = detail(page).getByRole('table', {name: 'Last 6 payments'}).getByRole('row');
-    await expect(table).toHaveCount(7);
-    await expect(table.nth(3)).toHaveText('10 Jun 2026€48.00');
-    await expect(table.last()).toHaveText('10 Sep 2026€160.00');
-    await expect(valueTicks(detail(page))).toHaveText([
-      '€0',
-      '€30',
-      '€60',
-      '€90',
-      '€120',
-      '€150',
-      '€180',
-    ]);
-    const billFill = await themeColour(page, 'chart-primary');
-    await expect.poll(() => barFills(detail(page))).toEqual([billFill]);
-    await expect(panelChart(detail(page)).locator('.recharts-reference-line line')).toHaveCount(1);
-    const note = paymentReadout(page);
-    const chartTitle = detail(page).getByRole('heading', {name: 'Last 6 payments'});
-    await expect(note).toHaveText('');
-    await animationsSettled(detail(page));
-    const chartTop = (await boxOf(panelChart(detail(page)).locator('svg.recharts-surface'))).y;
-    await inspectBar(page, chartBars(detail(page)).last());
-    await expect(header).toHaveText(
-      'Recurring payment€160.00Example EnergyMonthly · Housing and utilities',
-    );
-    await expect(note).toHaveText('On 10 Sep');
-    const [noteBox, titleBox] = await Promise.all([boxOf(note), boxOf(chartTitle)]);
-    expect(
-      Math.abs(noteBox.y + noteBox.height / 2 - (titleBox.y + titleBox.height / 2)),
-    ).toBeLessThan(2);
-    expect(noteBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
-    expect((await boxOf(panelChart(detail(page)).locator('svg.recharts-surface'))).y).toBe(
-      chartTop,
-    );
-    await inspectBar(page, chartBars(detail(page)).nth(2));
-    await expect(header).toHaveText(
-      'Recurring payment€48.00Example EnergyMonthly · Housing and utilities',
-    );
-    await expect(note).toHaveText('On 10 Jun');
-    await header.hover();
-    await expect(header).toHaveText(
-      'Recurring paymentabout €79Example EnergyMonthly · Housing and utilities',
-    );
-    await expect(note).toHaveText('');
-    await expect(properties(page)).toHaveText([
-      'ExpectedSat 10 Oct · 5 days late',
-      'Usually€79',
-      'Latest payment€160.00 · higher than usual',
-      'Per yearabout €942',
-      'Payments6 since Apr 2026',
-    ]);
-    await expectPropertiesOnOneLine(page);
-    await expect(detail(page).getByRole('heading', {name: 'Price history'})).toBeHidden();
-    await expectNoHorizontalOverflow(page);
-    await closeDetails(page);
+      await expect(page.getByRole('heading', {name: 'Recurring', level: 1})).toBeVisible();
+      await expect(figureOf(page)).toHaveText(
+        'Left to pay in October€117.19Bills this month€38.99 paid of €156.18 · +€4,700.00 income to come',
+      );
+      expect(listReads.filter((url) => url.includes('/recurring-series?'))).toHaveLength(1);
 
-    await openSeries(page, 'Example Employer');
-    await expect(properties(page).filter({hasText: /^(Amount|Price)/})).toHaveText(
-      'Amount€2,500.00',
-    );
-    await expect(detail(page).getByRole('region', {name: 'Amount history'})).toBeVisible();
-    await closeDetails(page);
+      await expect(section(page, 'Late')).toContainText('Late-€78.50');
+      await expect(row(section(page, 'Late'), 'Example Energy')).toContainText(
+        'Expected 10 Oct · 5 days late',
+      );
+      await expect(row(section(page, 'Late'), 'Example Energy')).toContainText('about €79');
+      await expect(row(section(page, 'Friday 23 October'), 'Example Phone')).toContainText(
+        '−€3.50 since Aug',
+      );
+      await expect(row(section(page, 'Tuesday 27 October'), 'Example App Store')).toContainText(
+        '€9.19',
+      );
+      await expect(row(section(page, 'Friday 30 October'), 'Example Gym')).toContainText(
+        'Every 4 weeks',
+      );
+      await page.getByRole('button', {name: /^Paid in October/}).click();
+      await expect(section(page, 'Paid in October').getByRole('listitem')).toHaveText([
+        /Example Streaming.*Paid 3 Oct.*€14\.99/,
+        /Example Gym.*Paid 2 Oct.*€24\.00/,
+      ]);
+      await expect(section(page, 'Tuesday 20 October')).toContainText('+€2,200.00');
+      await expect(section(page, 'Sunday 25 October')).toContainText('+€2,500.00');
+      await expect(row(section(page, 'March 2027'), 'Example Insurance')).toContainText(
+        'Yearly · 10 Mar',
+      );
+      await expect(row(section(page, 'March 2027'), 'Example Insurance')).toContainText(
+        '€10.00 a month',
+      );
+      const paidRow = row(section(page, 'Paid in October'), 'Example Gym');
+      const [rowBox, tileBox] = await Promise.all([
+        boxOf(paidRow.getByRole('button')),
+        boxOf(paidRow.getByTestId('merchant-logo-tile')),
+      ]);
+      expect({row: rowBox.height, tile: [tileBox.width, tileBox.height]}).toEqual(
+        wide ? {row: 44, tile: [24, 24]} : {row: 60, tile: [36, 36]},
+      );
+      await expectNoHorizontalOverflow(page);
+    });
 
-    await openSeries(page, 'Example Streaming');
-    await expect(properties(page)).toHaveText([
-      'Next paymentTue 3 Nov · in 19 days',
-      'Price€14.99',
-      'Per year€180',
-      'Payments7 since Apr 2026',
-    ]);
-    const prices = detail(page).getByRole('region', {name: 'Price history'}).getByRole('listitem');
-    await expect(prices).toHaveText([
-      'Since Aug 2026 · 3 payments€14.99+€2.00',
-      'Jun 2026 to Jul 2026 · 2 payments€12.99−€1.00',
-      'Apr 2026 to May 2026 · 2 payments€13.99',
-    ]);
-    await expect(prices.first().getByText('+€2.00')).toHaveClass(/text-warning/);
-    await expect(prices.nth(1).getByText('−€1.00')).not.toHaveClass(/text-warning/);
-    await expectPropertiesOnOneLine(page);
-    await expectNoHorizontalOverflow(page);
-    await closeDetails(page);
+    test('a late bill opens its details at its address', async ({page}) => {
+      await page.goto('/recurring');
+      await row(section(page, 'Late'), 'Example Energy').getByRole('button').click();
+      await expect(page).toHaveURL(/[?&]series=[0-9a-f]{32}/);
+      await expect(page.getByRole('dialog')).toHaveCount(wide ? 0 : 1);
+      await closeDetails(page);
+    });
 
-    await showView(page, 'All');
-    await expect(row(page, 'Example Streaming')).toContainText('+€2.00 since Aug');
-    await expect(row(page, 'Example Energy')).toContainText('Higher than usual');
-    await expect(row(page, 'Example Gym')).toContainText('€26.00');
-    await expect(row(page, 'Example Gym')).toContainText('€24.00 each');
-    await expect(row(page, 'Example Old Plan')).toBeHidden();
-    await page.getByRole('button', {name: 'Show 1 ended'}).click();
-    await expect(row(section(page, 'Ended'), 'Example Old Plan')).toContainText(
-      'Monthly · last paid 3 Mar 2026',
-    );
-    await expectNoHorizontalOverflow(page);
-    await openSeries(page, 'Example Old Plan');
-    await expect(detail(page).locator('header')).toHaveText(
-      'Recurring payment€30.00Example Old PlanMonthly · Services · Ended',
-    );
-    await expect(properties(page).first()).toHaveText('Latest paymentTue 3 Mar');
-    await closeDetails(page);
+    test('a late bill charts its last payments, and inspecting a bar shows that payment', async ({
+      page,
+    }) => {
+      await page.goto('/recurring');
+      await row(section(page, 'Late'), 'Example Energy').getByRole('button').click();
+      const header = detail(page).locator('header');
+      await expect(header).toHaveText(
+        'Recurring paymentabout €79Example EnergyMonthly · Housing and utilities',
+      );
+      await expect(
+        detail(page).getByRole('img', {
+          name: '6 payments from 10 Apr to 10 Sep, between €48.00 and €160.00. The dashed line marks the usual amount, €79. The table below lists every payment.',
+        }),
+      ).toBeVisible();
+      const table = detail(page).getByRole('table', {name: 'Last 6 payments'}).getByRole('row');
+      await expect(table).toHaveCount(7);
+      await expect(table.nth(3)).toHaveText('10 Jun 2026€48.00');
+      await expect(table.last()).toHaveText('10 Sep 2026€160.00');
+      await expect(valueTicks(detail(page))).toHaveText([
+        '€0',
+        '€30',
+        '€60',
+        '€90',
+        '€120',
+        '€150',
+        '€180',
+      ]);
+      const billFill = await themeColour(page, 'chart-primary');
+      await expect.poll(() => barFills(detail(page))).toEqual([billFill]);
+      await expect(panelChart(detail(page)).locator('.recharts-reference-line line')).toHaveCount(
+        1,
+      );
+      const note = paymentReadout(page);
+      const chartTitle = detail(page).getByRole('heading', {name: 'Last 6 payments'});
+      await expect(note).toHaveText('');
+      await animationsSettled(detail(page));
+      const chartTop = (await boxOf(panelChart(detail(page)).locator('svg.recharts-surface'))).y;
+      await inspectBar(page, chartBars(detail(page)).last());
+      await expect(header).toHaveText(
+        'Recurring payment€160.00Example EnergyMonthly · Housing and utilities',
+      );
+      await expect(note).toHaveText('On 10 Sep');
+      const [noteBox, titleBox] = await Promise.all([boxOf(note), boxOf(chartTitle)]);
+      expect(
+        Math.abs(noteBox.y + noteBox.height / 2 - (titleBox.y + titleBox.height / 2)),
+      ).toBeLessThan(2);
+      expect(noteBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
+      expect((await boxOf(panelChart(detail(page)).locator('svg.recharts-surface'))).y).toBe(
+        chartTop,
+      );
+      await inspectBar(page, chartBars(detail(page)).nth(2));
+      await expect(header).toHaveText(
+        'Recurring payment€48.00Example EnergyMonthly · Housing and utilities',
+      );
+      await expect(note).toHaveText('On 10 Jun');
+      await header.hover();
+      await expect(header).toHaveText(
+        'Recurring paymentabout €79Example EnergyMonthly · Housing and utilities',
+      );
+      await expect(note).toHaveText('');
+      await closeDetails(page);
+    });
 
-    await openSeries(page, 'Example Gym');
-    await expect(properties(page).filter({hasText: 'Per year'})).toHaveText('Per year€312');
-    await expect(detail(page).getByRole('heading', {name: 'Price history'})).toBeHidden();
-    await expect(hideSwitch(page)).not.toBeChecked();
-    await hideSwitch(page).click();
-    await expect(hideSwitch(page)).toBeChecked();
-    await expectToastStyle(page, 'Undo', viewport.width);
-    await closeDetails(page);
-    await expect(figureOf(page)).toHaveText(
-      'Monthly bills cost about€118.18Bills by category€1,418.16 a year',
-    );
-    await expect(row(page, 'Example Gym')).toHaveCount(1);
-    await expect(row(section(page, 'Hidden'), 'Example Gym')).toBeVisible();
-    await page.reload();
-    await page.getByRole('button', {name: 'Show 1 ended · 1 hidden'}).click();
-    await expect(row(section(page, 'Hidden'), 'Example Gym')).toBeVisible();
-    await openSeries(page, 'Example Gym');
-    await expect(hideSwitch(page)).toBeChecked();
-    await hideSwitch(page).click();
-    await expect(hideSwitch(page)).not.toBeChecked();
-    await closeDetails(page);
-    await expect(figureOf(page)).toHaveText(
-      'Monthly bills cost about€144.18Bills by category€1,730.16 a year',
-    );
+    test('a late bill with changing amounts states when it was due, what it usually costs and that its latest payment was higher', async ({
+      page,
+    }) => {
+      await page.goto('/recurring');
+      await openSeries(page, 'Example Energy');
+      await expect(properties(page)).toHaveText([
+        'ExpectedSat 10 Oct · 5 days late',
+        'Usually€79',
+        'Latest payment€160.00 · higher than usual',
+        'Per yearabout €942',
+        'Payments6 since Apr 2026',
+      ]);
+      await expectPropertiesOnOneLine(page);
+      await expect(detail(page).getByRole('heading', {name: 'Price history'})).toBeHidden();
+      await expectNoHorizontalOverflow(page);
+    });
 
-    await openSeries(page, 'Example Rentals');
-    await expect(detail(page).locator('header')).toContainText('about +€2,200');
-    await expect(chartBars(detail(page))).toHaveCount(3);
-    const incomeFill = await themeColour(page, 'chart-in');
-    await expect.poll(() => barFills(detail(page))).toEqual([incomeFill]);
-    await inspectBar(page, chartBars(detail(page)).nth(1));
-    await expect(detail(page).locator('header')).toHaveText(
-      'Recurring payment+€2,600.00Example RentalsMonthly · Income',
-    );
-    await expect(paymentReadout(page)).toHaveText('On 20 Aug');
-    await detail(page).locator('header').hover();
-    await expect(detail(page).locator('header')).toContainText('about +€2,200');
-    await closeDetails(page);
+    test('a salary that rose states its amount and lists its amount history', async ({page}) => {
+      await page.goto('/recurring');
+      await openSeries(page, 'Example Employer');
+      await expect(properties(page).filter({hasText: /^(Amount|Price)/})).toHaveText(
+        'Amount€2,500.00',
+      );
+      await expect(detail(page).getByRole('region', {name: 'Amount history'})).toBeVisible();
+      await closeDetails(page);
+    });
+
+    test('a subscription whose price changed lists each price with its change, a rise marked as a warning', async ({
+      page,
+    }) => {
+      await page.goto('/recurring');
+      await page.getByRole('button', {name: /^Paid in October/}).click();
+      await openSeries(page, 'Example Streaming');
+      await expect(properties(page)).toHaveText([
+        'Next paymentTue 3 Nov · in 19 days',
+        'Price€14.99',
+        'Per year€180',
+        'Payments7 since Apr 2026',
+      ]);
+      const prices = detail(page)
+        .getByRole('region', {name: 'Price history'})
+        .getByRole('listitem');
+      await expect(prices).toHaveText([
+        'Since Aug 2026 · 3 payments€14.99+€2.00',
+        'Jun 2026 to Jul 2026 · 2 payments€12.99−€1.00',
+        'Apr 2026 to May 2026 · 2 payments€13.99',
+      ]);
+      await expect(prices.first().getByText('+€2.00')).toHaveClass(/text-warning/);
+      await expect(prices.nth(1).getByText('−€1.00')).not.toHaveClass(/text-warning/);
+      await expectPropertiesOnOneLine(page);
+      await expectNoHorizontalOverflow(page);
+      await closeDetails(page);
+    });
+
+    test('income charts its payments in the income colour, and inspecting one puts it in the headline', async ({
+      page,
+    }) => {
+      await page.goto('/recurring');
+      await showView(page, 'All');
+      await openSeries(page, 'Example Rentals');
+      await expect(detail(page).locator('header')).toContainText('about +€2,200');
+      await expect(chartBars(detail(page))).toHaveCount(3);
+      const incomeFill = await themeColour(page, 'chart-in');
+      await expect.poll(() => barFills(detail(page))).toEqual([incomeFill]);
+      await inspectBar(page, chartBars(detail(page)).nth(1));
+      await expect(detail(page).locator('header')).toHaveText(
+        'Recurring payment+€2,600.00Example RentalsMonthly · Income',
+      );
+      await expect(paymentReadout(page)).toHaveText('On 20 Aug');
+      await detail(page).locator('header').hover();
+      await expect(detail(page).locator('header')).toContainText('about +€2,200');
+      await closeDetails(page);
+    });
+
+    test('All hints at a price change, a higher latest payment and an amount that differs from the usual one', async ({
+      page,
+    }) => {
+      await page.goto('/recurring');
+      await showView(page, 'All');
+      await expect(row(page, 'Example Streaming')).toContainText('+€2.00 since Aug');
+      await expect(row(page, 'Example Energy')).toContainText('Higher than usual');
+      await expect(row(page, 'Example Gym')).toContainText('€26.00');
+      await expect(row(page, 'Example Gym')).toContainText('€24.00 each');
+    });
+
+    test('All folds the ended series, whose details say it ended', async ({page}) => {
+      await page.goto('/recurring');
+      await showView(page, 'All');
+      await expect(row(page, 'Example Old Plan')).toBeHidden();
+      await page.getByRole('button', {name: 'Show 1 ended'}).click();
+      await expect(row(section(page, 'Ended'), 'Example Old Plan')).toContainText(
+        'Monthly · last paid 3 Mar 2026',
+      );
+      await expectNoHorizontalOverflow(page);
+      await openSeries(page, 'Example Old Plan');
+      await expect(detail(page).locator('header')).toHaveText(
+        'Recurring payment€30.00Example Old PlanMonthly · Services · Ended',
+      );
+      await expect(properties(page).first()).toHaveText('Latest paymentTue 3 Mar');
+      await closeDetails(page);
+    });
+
+    test('a bill with one price states what it costs a year and lists no price history', async ({
+      page,
+    }) => {
+      await page.goto('/recurring');
+      await showView(page, 'All');
+      await openSeries(page, 'Example Gym');
+      await expect(properties(page).filter({hasText: 'Per year'})).toHaveText('Per year€312');
+      await expect(detail(page).getByRole('heading', {name: 'Price history'})).toBeHidden();
+    });
+
+    test('hiding a bill moves it under Hidden and out of the total', async ({page}) => {
+      await page.goto('/recurring');
+      await showView(page, 'All');
+      await page.getByRole('button', {name: 'Show 1 ended'}).click();
+      await openSeries(page, 'Example Gym');
+      await expect(hideSwitch(page)).not.toBeChecked();
+      await hideSwitch(page).click();
+      await expect(hideSwitch(page)).toBeChecked();
+      await expectToastStyle(page, 'Undo', viewport.width);
+      await closeDetails(page);
+      await expect(figureOf(page)).toHaveText(
+        'Monthly bills cost about€118.18Bills by category€1,418.16 a year',
+      );
+      await expect(row(page, 'Example Gym')).toHaveCount(1);
+      await expect(row(section(page, 'Hidden'), 'Example Gym')).toBeVisible();
+    });
+
+    const hideGymAndReload = async (page: Page) => {
+      await page.goto('/recurring');
+      await showView(page, 'All');
+      await openSeries(page, 'Example Gym');
+      await hideSwitch(page).click();
+      await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
+      await page.reload();
+    };
+
+    test('a hidden bill stays under Hidden after a reload, and opens from there', async ({
+      page,
+    }) => {
+      await hideGymAndReload(page);
+      await closeDetails(page);
+      await page.getByRole('button', {name: 'Show 1 ended · 1 hidden'}).click();
+      await row(section(page, 'Hidden'), 'Example Gym').getByRole('button').click();
+      await expect(detail(page)).toContainText('Example Gym');
+      await expect(hideSwitch(page)).toBeChecked();
+    });
+
+    test('showing a hidden bill counts it in the total again', async ({page}) => {
+      await hideGymAndReload(page);
+      await expect(hideSwitch(page)).toBeChecked();
+      await hideSwitch(page).click();
+      await expect(hideSwitch(page)).not.toBeChecked();
+      await closeDetails(page);
+      await expect(figureOf(page)).toHaveText(
+        'Monthly bills cost about€144.18Bills by category€1,730.16 a year',
+      );
+    });
   });
 }
 

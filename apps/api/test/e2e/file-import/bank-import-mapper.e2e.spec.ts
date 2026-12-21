@@ -1,6 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {BankImportLayoutProposal as ProposalResponse} from '@wisp/contracts';
+import {INVALID_REQUEST_MESSAGE, type BankImportLayoutProposal as ProposalResponse} from '@wisp/contracts';
 import {readFileSync} from 'node:fs';
 import {Server} from 'node:net';
 import {join} from 'node:path';
@@ -25,7 +25,7 @@ import {LayoutAnswer} from '@modules/file-import/mapper/layout-mapper.contract';
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {createWorkbook, createZip} from '../../fixtures/statement-file.fixture';
 import {enableFileImportMapperE2e, getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectInvalidField} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 
 enableFileImportMapperE2e();
@@ -541,6 +541,17 @@ describe('Bank import column mapper', () => {
 			const refused = await correct(agent, proposed.id, file ?? CARD_CSV, mapping).expect(400);
 			expect(refused.body).toMatchObject({message});
 		}
+		const withoutFile = await agent
+			.post(`/bank-imports/layout-proposals/${proposed.id}/correct`)
+			.set('Origin', ORIGIN)
+			.field('mapping', JSON.stringify(CARD_MAPPING))
+			.expect(400);
+		expect(withoutFile.body).toEqual({
+			statusCode: 400,
+			code: 'invalid_request',
+			message: INVALID_REQUEST_MESSAGE,
+			fields: [{field: 'files', rule: 'Send exactly one file.'}],
+		});
 		expect(await proposals.findOneByOrFail({id: proposed.id})).toEqual(before);
 
 		mapLayout.mockResolvedValueOnce(ANSWER.settlement);
@@ -1260,7 +1271,14 @@ describe('Bank import column mapper', () => {
 			preview: {accounts: [], totals: [{currency: 'EUR', moneyIn: '1800.00', moneyOut: '677.60'}]},
 		});
 		await confirm(agent, proposed.body.id, {bankName: 'Example Bank'}).expect(400);
-		await confirm(agent, proposed.body.id, {bankName: '', currency: 'HRK'}).expect(400);
+		expectInvalidField(
+			await confirm(agent, proposed.body.id, {bankName: '', currency: 'HRK'}).expect(400),
+			'bankName',
+		);
+		expectInvalidField(
+			await confirm(agent, proposed.body.id, {bankName: 'Example Bank', currency: 'hrk'}).expect(400),
+			'currency',
+		);
 		await confirm(agent, proposed.body.id, {bankName: `Example  ${'B'.repeat(52)}`, currency: 'HRK'}).expect(400);
 		await confirm(agent, proposed.body.id, {bankName: 'Example Bank', currency: 'HRK'}).expect(201);
 

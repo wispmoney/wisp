@@ -1,14 +1,18 @@
 import {NotFoundException} from '@nestjs/common';
-import type {BankTransactionFilter} from '@wisp/contracts';
+import type {BankTransactionBulkSelection, BankTransactionFilter} from '@wisp/contracts';
 import {EntityManager} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
 import {BANKING_TRANSACTION_NOT_FOUND} from '../api/constants/banking-messages.constants';
-import type {BulkSelection} from '../api/dtos/bank-transaction-bulk-selection.dto';
 import {BankTransaction} from '../bank-transaction.entity';
 import type {RecurringSeriesService} from '../recurring/recurring-series.service';
 import {applyBankTransactionFilters, createOwnerScopedQuery} from './bank-transaction-filters';
+
+export type BulkSelection = {transactionIds: readonly string[]} | {filter: BankTransactionFilter};
+
+export const toBulkSelection = ({transactionIds, filter}: BankTransactionBulkSelection): BulkSelection =>
+	transactionIds ? {transactionIds} : {filter: filter!};
 
 export type ResolvedBulkSelection =
 	{transactionIds: readonly string[]} | {filter: BankTransactionFilter; recurringIds: readonly string[] | undefined};

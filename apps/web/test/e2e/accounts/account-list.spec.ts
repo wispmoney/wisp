@@ -5,6 +5,8 @@ import type {
   BankLogo,
   ReportingCurrencyUpdateRequest,
   TestBankAccountInput,
+  TestBankDataRequest,
+  TestBankDataResponse,
   UpdateBankAccountRequest,
 } from '@wisp/contracts';
 import {format, subDays, subMonths} from 'date-fns';
@@ -82,10 +84,9 @@ async function patchAccount(page: Page, connectionId: string, accountId: string,
 
 test.use({serviceWorkers: 'block'});
 
-test('lists accounts by bank with the total and how current each is, and opens an account in the panel', async ({
-  page,
-  bankData,
-}) => {
+type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
+
+async function dailySpending(page: Page, bankData: BankData) {
   await mockBankRefresh(page);
   await mockBankLogos(page, [{name: BANK, country: 'NL', logoUrl: LOGO_URL}]);
   await mockApi<BankLogo>(page, `${API_URL}/bank-connections/aspsps/logos/**`, {url: LOGO_URL});
@@ -106,6 +107,14 @@ test('lists accounts by bank with the total and how current each is, and opens a
       },
     ],
   });
+  return bankAccounts[0].id;
+}
+
+test('lists accounts by bank with the total, how current each is, and the bank’s framed logo in both themes', async ({
+  page,
+  bankData,
+}) => {
+  await dailySpending(page, bankData);
 
   await page.goto('/accounts?result=connected');
   const accounts = accountsPage(page);
@@ -139,6 +148,16 @@ test('lists accounts by bank with the total and how current each is, and opens a
     await expect(bankLogo).toHaveCSS('border-top-width', '1px');
     await expect(bankLogo).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
   }
+});
+
+test('opens an account in the panel without moving its row, and closing the panel keeps the page scroll and focuses the row', async ({
+  page,
+  bankData,
+}) => {
+  const accountId = await dailySpending(page, bankData);
+  await page.goto('/accounts');
+  const accounts = accountsPage(page);
+  const row = accounts.bank(BANK).getByRole('button', {name: /^Daily spending/});
 
   await page.getByRole('radio', {name: '3 months'}).click();
   await page.setViewportSize({width: 1100, height: 400});
@@ -147,7 +166,7 @@ test('lists accounts by bank with the total and how current each is, and opens a
   await expect(row).toBeInViewport();
   const rowTop = (await boxOf(row)).y;
   await row.click();
-  await expect(page).toHaveURL(new RegExp(`/accounts\\?(?:.+&)?accountId=${bankAccounts[0].id}$`));
+  await expect(page).toHaveURL(new RegExp(`/accounts\\?(?:.+&)?accountId=${accountId}$`));
   await animationsSettled(row);
   expect((await boxOf(row)).y).toBeCloseTo(rowTop, 0);
   const {panel} = accounts;
@@ -173,114 +192,177 @@ test('lists accounts by bank with the total and how current each is, and opens a
   await expect(row).toBeFocused();
   await animationsSettled(row);
   expect(await scroller.evaluate((element) => element.scrollTop)).toBe(closedAt);
-  await row.click();
-  await transactions.getByRole('link', {name: 'All'}).click();
-  await expect(page).toHaveURL(/\/transactions\?/);
-  expect(new URL(page.url()).searchParams.get('bankAccountIds')).toBe(
-    JSON.stringify([bankAccounts[0].id]),
-  );
-  await expect(transactionList(page).rows.filter({hasText: 'Provider purchase'})).toHaveCount(3);
 });
 
-test('totals known balances in their one currency, or else the main currency, without phone overflow', async ({
+test('with 3 months picked, an account’s panel lists all its transactions on Transactions', async ({
   page,
   bankData,
 }) => {
-  test.setTimeout(60_000);
-  await mockBankRefresh(page);
-  await page.setViewportSize({width: 320, height: 852});
-  const accounts = accountsPage(page);
-  const usd = accounts.account('Example Dollars');
-  const shownConnections: string[] = [];
-  const converted = new Map<string, string | null>();
-  await routeBankConnectionsApi(page, async (route) => {
-    const response = await route.fetch();
-    const connections = (await response.json()) as BankConnection[];
-    await fulfillJson<BankConnection[]>(
-      route,
-      connections.map((connection) => ({
-        ...connection,
-        bankAccounts: connection.bankAccounts.map((account) =>
-          converted.has(account.name ?? '')
-            ? {...account, currentBalanceInBaseCurrency: converted.get(account.name ?? '')!}
-            : account,
-        ),
-      })),
-      response,
-    );
+  const accountId = await dailySpending(page, bankData);
+  await page.goto(`/accounts?range=3m&accountId=${accountId}`);
+  const transactions = accountsPage(page).panel.getByRole('region', {name: 'Transactions'});
+  await expect(transactions.getByRole('listitem').first()).toBeVisible();
+  await transactions.getByRole('link', {name: 'All'}).click();
+  await expect(page).toHaveURL(/\/transactions\?/);
+  expect(new URL(page.url()).searchParams.get('bankAccountIds')).toBe(JSON.stringify([accountId]));
+  await expect(transactionList(page).rows.filter({hasText: 'Provider purchase'})).toHaveCount(3);
+});
+
+test.describe('the Accounts total on a 320px phone', () => {
+  test.beforeEach(async ({page}) => {
+    await mockBankRefresh(page);
+    await page.setViewportSize({width: 320, height: 852});
   });
-  const show = async (accountsShown: TestBankAccountInput[]) => {
-    for (const id of shownConnections.splice(0)) {
-      const removed = await page.request.delete(`${API_URL}/bank-connections/${id}`, {
-        data: {confirmation: 'DELETE'},
-        headers: APP_ORIGIN_HEADERS,
-      });
-      expect(removed.ok()).toBe(true);
-    }
-    shownConnections.push((await bankData({bankName: BANK, accounts: accountsShown})).connectionId);
+
+  async function show(page: Page, bankData: BankData, accountsShown: TestBankAccountInput[]) {
+    await bankData({bankName: BANK, accounts: accountsShown});
     await page.goto('/accounts');
+    const accounts = accountsPage(page);
     await expect(accounts.accounts).toHaveCount(accountsShown.length);
-  };
-  const dollars = (balance: string, inEuros: string | null) => {
-    converted.set('Example Dollars', inEuros);
-    return {name: 'Example Dollars', currency: 'USD', cashAccountType: 'CACC', balance};
-  };
-
-  await show([checking, savings]);
-  await expect(accounts.totalFigure).toHaveText('€1,335.00');
-  await show([
-    {...checking, currency: 'USD'},
-    {...savings, currency: 'USD'},
-  ]);
-  await expect(accounts.totalFigure).toHaveText('$1,335.00');
-  await show([checking, {...savings, currency: 'USD'}]);
-  await expect(accounts.totalFigure).toHaveCount(0);
-
-  await show([
-    {...checking, balance: '0.00'},
-    {...savings, balance: '0.00'},
-  ]);
-  await expect(page.getByText('€0.00', {exact: true})).toHaveCount(4);
-  await show([
-    {...checking, balance: '-25.00'},
-    {...savings, balance: '25.00'},
-  ]);
-  await expect(accounts.account('Example Checking')).toContainText('-€25.00');
-  await expect(accounts.totalFigure).toHaveText('€0.00');
-  await show([
-    {...checking, balance: undefined},
-    {...savings, balance: undefined},
-  ]);
-  await expect(accounts.totalFigure).toHaveCount(0);
-
-  const chosen = await page.request.put(`${API_URL}/reporting-currency`, {
-    data: {currency: 'EUR'} satisfies ReportingCurrencyUpdateRequest,
-    headers: APP_ORIGIN_HEADERS,
-  });
-  expect(chosen.ok()).toBe(true);
-  await show([checking, savings, dollars('50.00', '46.00')]);
-  await expect(usd).toContainText('$50.00');
-  await expect(usd).toContainText('≈ €46.00');
-  await expect(accounts.totalFigure).toHaveText('€1,381.00');
-  for (const amount of ['0', '0.00', '-0.00']) {
-    await show([checking, savings, dollars(amount, '0.00')]);
-    await expect(usd).toContainText('$0.00');
-    await expect(usd.getByText(/≈/)).toHaveCount(0);
-    await expect(accounts.totalFigure).toHaveText('€1,335.00');
+    return accounts;
   }
-  await show([checking, savings, dollars('-0.00', null)]);
-  await expect(accounts.totalFigure).toHaveText('€1,335.00');
-  await show([checking, savings, dollars('-50.00', '-46.00')]);
-  await expect(usd).toContainText('≈ -€46.00');
-  await expect(accounts.totalFigure).toHaveText('€1,289.00');
-  await show([checking, savings, dollars('0.01', '0.00')]);
-  await expect(usd).toContainText('≈ €0.00');
-  const [cardBox, totalBox] = await Promise.all([
-    boxOf(accounts.total),
-    boxOf(accounts.totalFigure),
-  ]);
-  expect(totalBox.x + totalBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
-  await expectNoHorizontalOverflow(page);
+
+  for (const {name, accountsShown, total} of [
+    {
+      name: 'adds up euro balances in euros',
+      accountsShown: [checking, savings],
+      total: '€1,335.00',
+    },
+    {
+      name: 'adds up dollar balances in dollars',
+      accountsShown: [
+        {...checking, currency: 'USD'},
+        {...savings, currency: 'USD'},
+      ],
+      total: '$1,335.00',
+    },
+  ])
+    test(name, async ({page, bankData}) => {
+      const accounts = await show(page, bankData, accountsShown);
+      await expect(accounts.totalFigure).toHaveText(total);
+    });
+
+  for (const {name, accountsShown} of [
+    {
+      name: 'shows no total for two currencies without a main currency',
+      accountsShown: [checking, {...savings, currency: 'USD'}],
+    },
+    {
+      name: 'shows no total when no balance is known',
+      accountsShown: [
+        {...checking, balance: undefined},
+        {...savings, balance: undefined},
+      ],
+    },
+  ])
+    test(name, async ({page, bankData}) => {
+      const accounts = await show(page, bankData, accountsShown);
+      await expect(accounts.totalFigure).toHaveCount(0);
+    });
+
+  test('shows zero balances and their total as €0.00', async ({page, bankData}) => {
+    await show(page, bankData, [
+      {...checking, balance: '0.00'},
+      {...savings, balance: '0.00'},
+    ]);
+    await expect(page.getByText('€0.00', {exact: true})).toHaveCount(4);
+  });
+
+  test('adds up a negative and a positive balance to €0.00', async ({page, bankData}) => {
+    const accounts = await show(page, bankData, [
+      {...checking, balance: '-25.00'},
+      {...savings, balance: '25.00'},
+    ]);
+    await expect(accounts.account('Example Checking')).toContainText('-€25.00');
+    await expect(accounts.totalFigure).toHaveText('€0.00');
+  });
+
+  async function showDollars(
+    page: Page,
+    bankData: BankData,
+    balance: string,
+    inEuros: string | null,
+  ) {
+    await routeBankConnectionsApi(page, async (route) => {
+      const response = await route.fetch();
+      const connections = (await response.json()) as BankConnection[];
+      await fulfillJson<BankConnection[]>(
+        route,
+        connections.map((connection) => ({
+          ...connection,
+          bankAccounts: connection.bankAccounts.map((account) =>
+            account.name === 'Example Dollars'
+              ? {...account, currentBalanceInBaseCurrency: inEuros}
+              : account,
+          ),
+        })),
+        response,
+      );
+    });
+    const chosen = await page.request.put(`${API_URL}/reporting-currency`, {
+      data: {currency: 'EUR'} satisfies ReportingCurrencyUpdateRequest,
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(chosen.ok()).toBe(true);
+    const accounts = await show(page, bankData, [
+      checking,
+      savings,
+      {name: 'Example Dollars', currency: 'USD', cashAccountType: 'CACC', balance},
+    ]);
+    return {accounts, usd: accounts.account('Example Dollars')};
+  }
+
+  test('adds a dollar balance to the euro total by its converted amount', async ({
+    page,
+    bankData,
+  }) => {
+    const {accounts, usd} = await showDollars(page, bankData, '50.00', '46.00');
+    await expect(usd).toContainText('$50.00');
+    await expect(usd).toContainText('≈ €46.00');
+    await expect(accounts.totalFigure).toHaveText('€1,381.00');
+  });
+
+  for (const amount of ['0', '0.00', '-0.00'])
+    test(`shows a dollar balance of ${amount} as $0.00 with no converted amount`, async ({
+      page,
+      bankData,
+    }) => {
+      const {accounts, usd} = await showDollars(page, bankData, amount, '0.00');
+      await expect(usd).toContainText('$0.00');
+      await expect(usd.getByText(/≈/)).toHaveCount(0);
+      await expect(accounts.totalFigure).toHaveText('€1,335.00');
+    });
+
+  test('adds a dollar balance of -0.00 that has no converted amount as nothing', async ({
+    page,
+    bankData,
+  }) => {
+    const {accounts} = await showDollars(page, bankData, '-0.00', null);
+    await expect(accounts.totalFigure).toHaveText('€1,335.00');
+  });
+
+  test('takes a negative dollar balance off the euro total by its converted amount', async ({
+    page,
+    bankData,
+  }) => {
+    const {accounts, usd} = await showDollars(page, bankData, '-50.00', '-46.00');
+    await expect(usd).toContainText('≈ -€46.00');
+    await expect(accounts.totalFigure).toHaveText('€1,289.00');
+  });
+
+  test('shows a cent converted to €0.00, with the total inside its card and no sideways scroll', async ({
+    page,
+    bankData,
+  }) => {
+    const {accounts, usd} = await showDollars(page, bankData, '0.01', '0.00');
+    await expect(usd).toContainText('≈ €0.00');
+    const [cardBox, totalBox] = await Promise.all([
+      boxOf(accounts.total),
+      boxOf(accounts.totalFigure),
+    ]);
+    expect(totalBox.x + totalBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+    await expectNoHorizontalOverflow(page);
+  });
 });
 
 test('keeps the account list usable at phone widths and with enlarged text', async ({
@@ -325,10 +407,7 @@ test('keeps the account list usable at phone widths and with enlarged text', asy
   await expectNoHorizontalOverflow(page);
 });
 
-test('lists imported accounts under their bank or Unknown bank, offers a newer file for a stale one, and changes an account’s bank', async ({
-  page,
-  bankData,
-}) => {
+async function importedAccounts(page: Page, bankData: BankData) {
   await mockBankRefresh(page);
   await mockBankLogos(page, [
     {name: 'ING', country: 'NL', logoUrl: ING_LOGO_URL},
@@ -353,9 +432,17 @@ test('lists imported accounts under their bank or Unknown bank, offers a newer f
       imported('Example Pocket', 5),
     ],
   });
-  const [card, wallet] = files.bankAccounts;
+  const [card, wallet, pocket] = files.bankAccounts;
   await patchAccount(page, files.connectionId, card.id, {bankName: 'example bank'});
   await patchAccount(page, files.connectionId, wallet.id, {bankName: 'ING'});
+  return {pocketId: pocket.id};
+}
+
+test('lists imported accounts under their bank or Unknown bank, and offers a newer file for a stale one', async ({
+  page,
+  bankData,
+}) => {
+  await importedAccounts(page, bankData);
   await page.goto('/accounts');
 
   const accounts = accountsPage(page);
@@ -386,8 +473,17 @@ test('lists imported accounts under their bank or Unknown bank, offers a newer f
   await expect(addDataSheet(page).root).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(addDataSheet(page).root).toBeHidden();
+});
 
-  await accounts.account('Example Pocket').click();
+test('changes an imported account’s bank from its panel, which moves it under that bank', async ({
+  page,
+  bankData,
+}) => {
+  const {pocketId} = await importedAccounts(page, bankData);
+  await page.goto(`/accounts?accountId=${pocketId}`);
+  const accounts = accountsPage(page);
+  const ing = accounts.bank('ING');
+  const staleLine = ing.getByText(/^Imported · up to .+ · 40 days ago$/);
   await expect(accounts.panel).toContainText('Unknown bank');
   const picker = accounts.panel.getByRole('combobox', {name: 'Bank'});
   await expect(picker).toHaveText('Choose a bank');

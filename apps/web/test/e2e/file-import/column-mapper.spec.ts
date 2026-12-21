@@ -1,4 +1,4 @@
-import type {Route} from '@playwright/test';
+import type {Page, Route} from '@playwright/test';
 import type {BankImportError, BankImportLayoutProposal} from '@wisp/contracts';
 
 import {API_URL, expect, test} from '../../fixtures';
@@ -91,17 +91,13 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await page.clock.setFixedTime(TODAY);
   });
 
-  test("works out an unknown file's columns, previews the owner's rows and imports the same drop once they look right", async ({
-    page,
-  }) => {
-    let answer!: () => void;
-    const held = new Promise<void>((resolve) => (answer = resolve));
+  async function dropUnknownLayout(
+    page: Page,
+    {held, retried = []}: {held?: Promise<void>; retried?: ReturnType<typeof created>[]} = {},
+  ) {
     const api = await mockFileImport(page, {
       mapper: true,
-      uploads: [
-        refused({code: 'layout_unknown', file: 2}),
-        created(importSummary({filesCount: 2, format: 'csv', layout: `learned-${LAYOUT_ID}`})),
-      ],
+      uploads: [refused({code: 'layout_unknown', file: 2}), ...retried],
       proposals: [proposed(layoutProposal(), held)],
     });
     await page.goto('/');
@@ -109,6 +105,26 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog
       .getByTestId('bank-import-file-input')
       .setInputFiles([statement('statement-april.xml'), statement('export-example.csv')]);
+    return {api, dialog};
+  }
+
+  async function workOutColumns(page: Page) {
+    const {api, dialog} = await dropUnknownLayout(page, {
+      retried: [
+        created(importSummary({filesCount: 2, format: 'csv', layout: `learned-${LAYOUT_ID}`})),
+      ],
+    });
+    await dialog.getByRole('button', {name: 'Work out the columns'}).click();
+    await expect(dialog.getByRole('heading', {name: 'Check the columns'})).toBeVisible();
+    return {api, dialog, preview: dialog.getByRole('group', {name: 'Preview'})};
+  }
+
+  test("an unknown file's layout is worked out on request, with a working line while Cancel stays enabled, then previews the columns, the owner's first and last rows, their totals and the account", async ({
+    page,
+  }) => {
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    const {api, dialog} = await dropUnknownLayout(page, {held});
 
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText("Wisp doesn't know this file's layout yet")).toBeVisible();
@@ -133,10 +149,9 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     } finally {
       answer();
     }
-
     await expect(dialog.getByRole('heading', {name: 'Check the columns'})).toBeVisible();
-    expect(sentForm(api.proposals[0]).files).toEqual(['export-example.csv']);
     const preview = dialog.getByRole('group', {name: 'Preview'});
+    expect(sentForm(api.proposals[0]).files).toEqual(['export-example.csv']);
     await expect(preview).toContainText(
       'Date: column 1 · Money out: column 5 · Money in: column 6 · Currency: column 7 · Name: column 3 · Description: column 4 · Account: line 2 above the table · Dates written DD.MM.YYYY',
     );
@@ -153,6 +168,12 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       /Money in\s*€2,545.00\s*Money out\s*-€944.69/,
     );
     await expect(preview.getByText('Account DE89370400440532013000')).toBeVisible();
+  });
+
+  test('a worked-out layout asks no bank name or currency, guesses the bank, and imports the same drop with another bank picked once it looks right', async ({
+    page,
+  }) => {
+    const {api, dialog, preview} = await workOutColumns(page);
     await expect(preview.getByRole('note', {name: 'Date check'})).toHaveCount(0);
     const bank = preview.getByLabel('Bank', {exact: true});
     await expect(bank).toHaveText('Example Bank');

@@ -1,3 +1,4 @@
+import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import type {PendingEmailChange} from '@wisp/contracts';
 import ms from 'ms';
 import {randomUUID} from 'node:crypto';
@@ -13,8 +14,6 @@ import {
 	EMAIL_CHANGE_SUCCESS,
 	EMAIL_INVALID_TOKEN,
 	EMAIL_VERIFICATION_SENT,
-	INVALID_PASSWORD,
-	PASSWORD_RESET_INVALID_TOKEN,
 } from '@modules/auth/api/constants/api-messages.constants';
 import {
 	EMAIL_CHANGED_SUBJECT,
@@ -188,7 +187,10 @@ describe('AuthController - Change email', () => {
 			const response = await requestChange(verifiedAgent, {newEmail, currentPassword: 'wrong-password'}).expect(
 				401,
 			);
-			expect(response.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
+			expect(response.body).toMatchObject({
+				code: 'invalid_password',
+				message: AUTH_ERROR_MESSAGES.invalid_password,
+			});
 
 			expect(await EmailUtils.findEmailByRecipient(newEmail, mailpitApiUrl)).toBeUndefined();
 			await verifiedAgent.get('/accounts/me').expect(200);
@@ -198,13 +200,17 @@ describe('AuthController - Change email', () => {
 			[
 				'newEmail is not a valid email format',
 				{newEmail: 'not-an-email', currentPassword: VERIFIED_ACCOUNT_PASSWORD},
-				/newEmail must be an email/i,
+				/newEmail: Must be an email address/,
 			],
-			['newEmail is missing', {currentPassword: VERIFIED_ACCOUNT_PASSWORD}, /newEmail should not be empty/i],
+			[
+				'newEmail is missing',
+				{currentPassword: VERIFIED_ACCOUNT_PASSWORD},
+				/newEmail: Invalid input: expected string, received undefined/,
+			],
 			[
 				'currentPassword is missing',
 				{newEmail: 'missing-password@example.test'},
-				/currentPassword should not be empty/i,
+				/currentPassword: Invalid input: expected string, received undefined/,
 			],
 		])('should fail with 400 Bad Request if %s', async (_case, body, message) => {
 			const response = await requestChange(verifiedAgent, body).expect(400);
@@ -267,7 +273,7 @@ describe('AuthController - Change email', () => {
 				.set('Origin', webOrigin)
 				.send({token: resetToken, newPassword: uniquePassword()})
 				.expect(400);
-			expect(resetResponse.body.message).toBe(PASSWORD_RESET_INVALID_TOKEN);
+			expect(resetResponse.body.message).toBe(AUTH_ERROR_MESSAGES.invalid_token);
 
 			const notice = await EmailUtils.findEmailByRecipient(previousEmail, mailpitApiUrl, EMAIL_CHANGED_SUBJECT);
 			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(
@@ -438,11 +444,11 @@ describe('AuthController - Change email', () => {
 		});
 
 		it.each([
-			['an invalid token (not UUID)', {token: '12345'}],
-			['a missing token', {}],
-		])('should fail with 400 Bad Request for %s', async (_case, body) => {
+			['an invalid token (not UUID)', {token: '12345'}, /token: Invalid UUID/],
+			['a missing token', {}, /token: Invalid input: expected string, received undefined/],
+		])('should fail with 400 Bad Request for %s', async (_case, body, message) => {
 			const response = await verifyChange(agent, body).expect(400);
-			expectValidationMessage(response, /token must be a UUID/i);
+			expectValidationMessage(response, message);
 		});
 
 		it('should reject an older link once a newer change has been requested', async () => {

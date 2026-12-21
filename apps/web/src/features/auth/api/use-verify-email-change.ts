@@ -36,7 +36,7 @@ export const useVerifyEmailChange = () => {
         toast.dismiss(TOAST_ID);
         return;
       }
-      toast.error('This verification link is invalid or has expired.', {
+      toast.error("This verification link doesn't work or has expired.", {
         id: TOAST_ID,
         description: 'Use Change email to send a new one.',
       });

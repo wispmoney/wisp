@@ -106,11 +106,10 @@ async function openWalkOnPhone(page: Page) {
   return categorizeWalk(page);
 }
 
-test('on a desktop, Categorize is a narrow dialog: suggestions first, picked by number, and the other payments picked one by one', async ({
-  page,
-  bankData,
-}) => {
-  test.slow();
+async function openWalkOnDesktop(
+  page: Page,
+  bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+) {
   const longDescription = Array.from(
     {length: 8},
     (_, line) => `SEPA Overboeking ${line + 1} Example Shop Omschrijving: order 0000${line}`,
@@ -128,12 +127,19 @@ test('on a desktop, Categorize is a narrow dialog: suggestions first, picked by 
   const list = transactionList(page);
   await page.clock.setFixedTime(TODAY);
   await page.setViewportSize({width: 1440, height: 900});
+  return {ids, writes, list, walk: categorizeWalk(page)};
+}
+
+test('on a desktop, Categorize is a narrow dialog in both themes, suggestions first', async ({
+  page,
+  bankData,
+}) => {
+  const {list, walk} = await openWalkOnDesktop(page, bankData);
   await storeTheme(page, 'light');
   await page.goto('/transactions?uncategorized=true');
   await expectTheme(page, 'light');
   await expect(list.rows).toHaveCount(3);
   await list.categorize.click();
-  const walk = categorizeWalk(page);
   await expect(walk.root).toHaveRole('dialog');
   await expect(walk.progress).toHaveText('1 of 3');
   await animationsSettled(walk.root);
@@ -162,11 +168,35 @@ test('on a desktop, Categorize is a narrow dialog: suggestions first, picked by 
   await page.mouse.wheel(0, 200);
   await expect.poll(() => categoriesBox.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
   expect((await boxOf(walk.card)).y).toBe(cardBox.y);
+});
+
+test('on a desktop, the arrow keys step through the payments to categorize after a reload', async ({
+  page,
+  bankData,
+}) => {
+  const {list, walk} = await openWalkOnDesktop(page, bankData);
+  await page.goto('/transactions?uncategorized=true');
+  await expect(list.rows).toHaveCount(3);
+  await list.categorize.click();
+  await expect(walk.progress).toHaveText('1 of 3');
+  await page.reload();
+  await expect(walk.progress).toHaveText('1 of 3');
   await page.keyboard.press('ArrowRight');
   await expect(walk.progress).toHaveText('2 of 3');
   await page.keyboard.press('ArrowLeft');
   await expect(walk.progress).toHaveText('1 of 3');
   await expect(walk.close).not.toBeFocused();
+});
+
+test('on a desktop, a number key picks a category only outside the search', async ({
+  page,
+  bankData,
+}) => {
+  const {writes, list, walk} = await openWalkOnDesktop(page, bankData);
+  await page.goto('/transactions?uncategorized=true');
+  await expect(list.rows).toHaveCount(3);
+  await list.categorize.click();
+  await expect(walk.progress).toHaveText('1 of 3');
   await walk.search.fill('tax');
   await expect(walk.suggested).toHaveCount(0);
   await walk.categories.getByRole('button', {name: 'Taxes and government'}).focus();
@@ -179,10 +209,40 @@ test('on a desktop, Categorize is a narrow dialog: suggestions first, picked by 
   const asking = walk.question('Move other Example Shop 2 payments to Eating out too?');
   await expect(asking).toBeVisible();
   await expect(walk.card).toBeVisible();
+});
+
+test('on a desktop, Escape on the question about the other payments saves nothing, and the number key asks again', async ({
+  page,
+  bankData,
+}) => {
+  const {writes, list, walk} = await openWalkOnDesktop(page, bankData);
+  await page.goto('/transactions?uncategorized=true');
+  await expect(list.rows).toHaveCount(3);
+  await list.categorize.click();
+  await expect(walk.progress).toHaveText('1 of 3');
+  await walk.card.click();
+  await page.keyboard.press('2');
+  const asking = walk.question('Move other Example Shop 2 payments to Eating out too?');
+  await expect(asking).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(asking).toHaveCount(0);
   await expect(walk.root).toBeVisible();
   expect(writes).toEqual([]);
+  await page.keyboard.press('2');
+  await expect(asking).toBeVisible();
+});
+
+test('on a desktop, Categorize moves only the ticked other payments, and closes to the rows left', async ({
+  page,
+  bankData,
+}) => {
+  const {ids, writes, list, walk} = await openWalkOnDesktop(page, bankData);
+  await page.goto('/transactions?uncategorized=true');
+  await expect(list.rows).toHaveCount(3);
+  await list.categorize.click();
+  await expect(walk.progress).toHaveText('1 of 3');
+  await walk.card.click();
+  const asking = walk.question('Move other Example Shop 2 payments to Eating out too?');
   await page.keyboard.press('2');
   await expect(asking.getByRole('button', {name: 'Move all 2 to Eating out'})).toBeVisible();
   await asking.getByRole('checkbox', {name: 'Groceries to Eating out'}).click();
@@ -193,6 +253,23 @@ test('on a desktop, Categorize is a narrow dialog: suggestions first, picked by 
     await page.keyboard.press('ArrowRight');
     await expect(walk.done).toBeVisible({timeout: 500});
   }).toPass();
+  await page.keyboard.press('Escape');
+  await expect(walk.root).toHaveCount(0);
+  await expect(list.rows).toHaveCount(1);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/transactions/);
+});
+
+test('on a desktop, All done scrolls inside a short window', async ({page, bankData}) => {
+  const {list, walk} = await openWalkOnDesktop(page, bankData);
+  await page.goto('/transactions?uncategorized=true');
+  await expect(list.rows).toHaveCount(3);
+  await list.categorize.click();
+  for (const progress of ['1 of 3', '2 of 3', '3 of 3']) {
+    await expect(walk.progress).toHaveText(progress);
+    await walk.skip.click();
+  }
+  await expect(walk.done).toBeVisible();
   await page.setViewportSize({width: 1440, height: 320});
   await expect
     .poll(() =>
@@ -206,21 +283,13 @@ test('on a desktop, Categorize is a narrow dialog: suggestions first, picked by 
       }),
     )
     .toBe(true);
-  await page.setViewportSize({width: 1440, height: 900});
-  await page.keyboard.press('Escape');
-  await expect(walk.root).toHaveCount(0);
-  await expect(list.rows).toHaveCount(1);
-  await page.goBack();
-  await expect(page).not.toHaveURL(/\/transactions/);
 });
 
-test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized rows are categorized one by one with a way back', async ({
+test('on a phone, a row opens in a drawer that a reload keeps, in both themes, and Escape takes it out of the address', async ({
   page,
   bankData,
 }) => {
-  test.slow();
-  const ids = idsOf(await bankData({accounts: [{transactions: sameMerchantHistory()}]}));
-  const writes = recordSavedCategoryWrites(page);
+  await bankData({accounts: [{transactions: sameMerchantHistory()}]});
   const list = transactionList(page);
   await page.clock.setFixedTime(TODAY);
   await page.setViewportSize({width: 390, height: 844});
@@ -247,7 +316,18 @@ test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized 
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(page).not.toHaveURL(/transactionId/);
+});
 
+test('on a phone, Categorize opens from the uncategorized rows, and Back and Forward after closing it step through the filter without reopening it', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: sameMerchantHistory()}]});
+  const list = transactionList(page);
+  await page.clock.setFixedTime(TODAY);
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/transactions');
+  await expect(list.rows).toHaveCount(50);
   const uncategorizedFilter = filterChip(page, 'Uncategorized');
   await showUncategorized(page);
   await expect(list.rows).toHaveCount(3);
@@ -266,6 +346,17 @@ test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized 
   await expect(walk.root).toBeHidden();
   await list.categorize.click();
   await expect(walk.progress).toHaveText('1 of 3');
+});
+
+test('on a phone, Categorize lists every category but Uncategorized, and a search narrows them', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: sameMerchantHistory()}]});
+  await storeTheme(page, 'dark');
+  const walk = await openWalkOnPhone(page);
+  await expectTheme(page, 'dark');
+  await expect(walk.progress).toHaveText('1 of 3');
   await animationsSettled(walk.root);
   await expectOnCard(walk.root);
   await expect(walk.card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
@@ -278,30 +369,77 @@ test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized 
   await expect(walk.search).not.toBeFocused();
   await walk.search.fill('tax');
   await expect(walk.categories.getByRole('listitem')).toHaveText(['Taxes and government']);
-  await walk.search.fill('');
+});
+
+test('on a phone, Skip moves on to the next payment', async ({page, bankData}) => {
+  await bankData({accounts: [{transactions: sameMerchantHistory()}]});
+  const walk = await openWalkOnPhone(page);
+  await expect(walk.progress).toHaveText('1 of 3');
   await expect(walk.previous).toBeDisabled();
   await walk.skip.click();
   await expect(walk.progress).toHaveText('2 of 3');
   await expect(walk.card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
+});
+
+const otherPaymentQuestion = (walk: ReturnType<typeof categorizeWalk>, category: string) =>
+  walk.question(`Move the other Example Shop 2 payment to ${category} too?`);
+
+test('on a phone, Cancel on the question about the other payment leaves the category unpicked and saves nothing', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: sameMerchantHistory()}]});
+  const writes = recordSavedCategoryWrites(page);
+  const walk = await openWalkOnPhone(page);
+  await walk.skip.click();
+  await expect(walk.progress).toHaveText('2 of 3');
 
   const groceries = walk.categories.getByRole('button', {name: 'Groceries'});
-  const question = (category: string) =>
-    walk.question(`Move the other Example Shop 2 payment to ${category} too?`);
+  const question = otherPaymentQuestion(walk, 'Groceries');
   await groceries.click();
-  await expect(question('Groceries')).toBeVisible();
+  await expect(question).toBeVisible();
   await expect(walk.card).toBeVisible();
   await expect(walk.categories).toHaveCount(0);
-  await question('Groceries').getByRole('button', {name: 'Cancel'}).click();
-  await expect(question('Groceries')).toHaveCount(0);
+  await question.getByRole('button', {name: 'Cancel'}).click();
+  await expect(question).toHaveCount(0);
   await expect(groceries).not.toHaveAttribute('aria-current', 'true');
+  expect(writes).toEqual([]);
+});
+
+test('on a phone, Escape on the question about the other payment closes only the question and saves nothing', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: sameMerchantHistory()}]});
+  const writes = recordSavedCategoryWrites(page);
+  const walk = await openWalkOnPhone(page);
+  await walk.skip.click();
+  await expect(walk.progress).toHaveText('2 of 3');
+  const question = otherPaymentQuestion(walk, 'Eating out');
   await walk.categories.getByRole('button', {name: 'Eating out'}).click();
-  await expect(question('Eating out')).toBeVisible();
+  await expect(question).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(question('Eating out')).toHaveCount(0);
+  await expect(question).toHaveCount(0);
   await expect(walk.root).toBeVisible();
   expect(writes).toEqual([]);
+});
+
+test('on a phone, Categorize moves both payments, Previous shows them sorted, and All done goes back to the row left', async ({
+  page,
+  bankData,
+}) => {
+  const ids = idsOf(await bankData({accounts: [{transactions: sameMerchantHistory()}]}));
+  const writes = recordSavedCategoryWrites(page);
+  const list = transactionList(page);
+  const walk = await openWalkOnPhone(page);
+  await walk.skip.click();
+  await expect(walk.progress).toHaveText('2 of 3');
+
+  const groceries = walk.categories.getByRole('button', {name: 'Groceries'});
   await groceries.click();
-  await question('Groceries').getByRole('button', {name: 'Move both to Groceries'}).click();
+  await otherPaymentQuestion(walk, 'Groceries')
+    .getByRole('button', {name: 'Move both to Groceries'})
+    .click();
   await expect(walk.progress).toHaveText('3 of 3');
   expect(writes).toEqual([{id: ids[4], category: 'GROCERIES', applyToTransactionIds: [ids[1]]}]);
 
@@ -329,7 +467,7 @@ test('on a phone, a row opens in a drawer a reload keeps, and the uncategorized 
   await expect(transactionRow(page, 'Example Shop 6').root).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await page.goBack();
-  await expect(uncategorizedFilter).toHaveCount(0);
+  await expect(filterChip(page, 'Uncategorized')).toHaveCount(0);
   await expect(walk.root).toBeHidden();
   await expect(page).not.toHaveURL(/oneByOne/);
 });

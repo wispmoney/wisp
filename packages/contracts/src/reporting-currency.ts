@@ -1,3 +1,5 @@
+import {z} from 'zod';
+
 import {ECB_CURRENCIES} from './ecb-currencies.js';
 
 /**
@@ -46,3 +48,9 @@ export type ReportingCurrencyUpdateRequest = {
 	/** One of {@link REPORTING_CURRENCIES}; the current one confirms it. Anything else is a 400. */
 	currency: string;
 };
+
+const CURRENCY_CODE_RULE = 'Must be a three-letter currency code.';
+
+export const reportingCurrencyUpdateRequestSchema = z.object({
+	currency: z.string({error: CURRENCY_CODE_RULE}).regex(/^[A-Z]{3}$/, CURRENCY_CODE_RULE),
+}) satisfies z.ZodType<ReportingCurrencyUpdateRequest>;

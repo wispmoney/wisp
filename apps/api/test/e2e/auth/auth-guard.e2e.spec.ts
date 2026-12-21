@@ -1,3 +1,4 @@
+import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
 import request from 'supertest';
@@ -6,7 +7,6 @@ import {DataSource} from 'typeorm';
 
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
 import {Account} from '@modules/account/account.entity';
-import {EMAIL_NOT_VERIFIED} from '@modules/auth/api/constants/api-messages.constants';
 
 import {
 	UNVERIFIED_ACCOUNT_EMAIL,
@@ -257,7 +257,11 @@ describe('AuthGuard - protected routes', () => {
 			method,
 		).expect(403);
 		if (method !== 'head')
-			expect(response.body).toMatchObject({code: 'email_not_verified', message: EMAIL_NOT_VERIFIED});
+			expect(response.body).toEqual({
+				statusCode: 403,
+				code: 'email_not_verified',
+				message: AUTH_ERROR_MESSAGES.email_not_verified,
+			});
 		expect(response.headers['set-cookie']).toBeUndefined();
 	});
 
@@ -335,6 +339,10 @@ describe('AuthGuard - protected routes', () => {
 	it.each(VERIFIED_ROUTES)('%s %s rejects an unverified account with 403', async (method, path) => {
 		const response = await send(unverifiedAgent[method](path), method).expect(403);
 		if (method !== 'head')
-			expect(response.body).toMatchObject({code: 'email_not_verified', message: EMAIL_NOT_VERIFIED});
+			expect(response.body).toEqual({
+				statusCode: 403,
+				code: 'email_not_verified',
+				message: AUTH_ERROR_MESSAGES.email_not_verified,
+			});
 	});
 });

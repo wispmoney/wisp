@@ -1,4 +1,4 @@
-import {BANK_TRANSACTION_CATEGORIES, BankTransactionCategory} from '@wisp/contracts';
+import {BankTransactionCategory} from '@wisp/contracts';
 import type {SelectQueryBuilder, UpdateQueryBuilder, WhereExpressionBuilder} from 'typeorm';
 
 import type {BankTransaction} from '../bank-transaction.entity';
@@ -9,12 +9,6 @@ import {modelCategorizableSql} from './category-fields';
 export type ManualCategoryFollowUp = {action: 'APPLY'; category: BankTransactionCategory} | {action: 'RECHECK'};
 
 export type ManualCategoryCounts = Map<BankTransactionCategory, number>;
-
-export const MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS = 500;
-
-export const REUSABLE_MANUAL_CATEGORIES: readonly BankTransactionCategory[] = BANK_TRANSACTION_CATEGORIES.filter(
-	(category) => category !== 'NEEDS_REVIEW',
-);
 
 export type UnjoinedBankTransactionQuery = SelectQueryBuilder<BankTransaction> | UpdateQueryBuilder<BankTransaction>;
 

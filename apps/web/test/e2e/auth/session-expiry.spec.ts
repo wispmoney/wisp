@@ -1,5 +1,5 @@
 import type {Page, Request} from '@playwright/test';
-import type {Account, CodedErrorResponse, EMAIL_NOT_VERIFIED_CODE} from '@wisp/contracts';
+import type {Account, EMAIL_NOT_VERIFIED_CODE, ErrorResponse} from '@wisp/contracts';
 
 import {
   API_URL,
@@ -77,9 +77,9 @@ test.describe('auth errors during a session', () => {
     await stackSetting(page, '**/bank-transactions?*', async (route) => {
       const refusal = await unverified.get(route.request().url());
       expect(refusal.status()).toBe(403);
-      await fulfillJson<CodedErrorResponse<typeof EMAIL_NOT_VERIFIED_CODE>>(
+      await fulfillJson<ErrorResponse<typeof EMAIL_NOT_VERIFIED_CODE>>(
         route,
-        (await refusal.json()) as CodedErrorResponse<typeof EMAIL_NOT_VERIFIED_CODE>,
+        (await refusal.json()) as ErrorResponse<typeof EMAIL_NOT_VERIFIED_CODE>,
         403,
       );
     });

@@ -28,7 +28,6 @@ import {DEFAULT_PAGE_INDEX, DEFAULT_PAGE_SIZE} from '@core/pagination/pagination
 import {Account} from '@modules/account/account.entity';
 
 import {BANKING_TRANSACTION_NOT_FOUND} from '../api/constants/banking-messages.constants';
-import type {BulkSelection} from '../api/dtos/bank-transaction-bulk-selection.dto';
 import {BankConnection} from '../bank-connection.entity';
 import {transactionBank} from '../bank-identity';
 import {toBankTransactionDirection} from '../bank-transaction-direction';
@@ -57,6 +56,7 @@ import {
 	filterDates,
 	limitToReportAccounts,
 } from './bank-transaction-filters';
+import type {BulkSelection} from './bulk-selection';
 import {findSelectedTransactions, resolveBulkSelection} from './bulk-selection';
 import {findOwnedConnection} from './find-owned-connection';
 import {OwnTransferService} from './own-transfer.service';
