@@ -123,6 +123,13 @@ describe('Export all data', () => {
 								bookingDate: '2026-10-06',
 								info: 'Example Garage, Main St',
 							},
+							{
+								amount: '9.10',
+								indicator: 'DBIT',
+								bookingDate: null,
+								valueDate: '2026-10-07',
+								info: 'Example Florist',
+							},
 						],
 					},
 				]),
@@ -149,7 +156,14 @@ describe('Export all data', () => {
 			),
 		);
 		const imported = await transactionsOf(owner.agent);
-		expect(imported).toHaveLength(5);
+		expect(imported).toHaveLength(6);
+		const datesOf = (rows: readonly BankTransaction[]) => {
+			const {date, bookingDate, valueDate} = rows.find(
+				({displayDescription}) => displayDescription === 'Example Florist',
+			)!;
+			return {date, bookingDate, valueDate};
+		};
+		expect(datesOf(imported)).toEqual({date: '2026-10-07', bookingDate: null, valueDate: '2026-10-07'});
 		expect(Object.keys(byAccount(imported))).toHaveLength(3);
 		await owner.agent.put(`/import-reminders/${bankAccountId}`).send({day: 5}).expect(200);
 		const [fileConnection] = (await owner.agent.get('/bank-connections').expect(200)).body as BankConnection[];
@@ -215,6 +229,7 @@ describe('Export all data', () => {
 		const csv = files['wisp-transactions.csv'];
 		expect(csv).toContain(`"Winter tyres, ""both""","Example car"`);
 		expect(csv).toContain(`"'=Example Bakery"`);
+		expect(csv.split('\r\n').find((line) => line.includes('Example Florist'))).toMatch(/^2026-10-07,2026-10-07,,/);
 		const data = JSON.parse(files['wisp-data.json']);
 		expect(data.account).toMatchObject({
 			email: owner.credentials.email,
@@ -235,7 +250,7 @@ describe('Export all data', () => {
 			),
 		);
 		expect(data.tags).toEqual([expect.objectContaining({id: tag.id, name: 'Example car', color: 'blue'})]);
-		expect(data.transactions).toHaveLength(5);
+		expect(data.transactions).toHaveLength(6);
 		expect(data.transactions.find(({id}: {id: string}) => id === garage.id)).toMatchObject({
 			amount: '-30.00',
 			note: 'Winter tyres, "both"',
@@ -251,6 +266,7 @@ describe('Export all data', () => {
 		await importFile(other.agent, Buffer.from(csv, 'utf8'));
 		const reimported = await transactionsOf(other.agent);
 		expect(byAccount(reimported)).toEqual(byAccount(imported));
+		expect(datesOf(reimported)).toMatchObject({date: '2026-10-07', valueDate: '2026-10-07'});
 		const descriptions = (rows: readonly BankTransaction[]) =>
 			rows.map(({displayDescription}) => displayDescription).sort();
 		expect(descriptions(reimported)).toEqual(descriptions(imported));

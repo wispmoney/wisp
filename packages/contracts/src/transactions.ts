@@ -143,6 +143,7 @@ export type BankTransaction = {
 	/** The day the payment happened, which the list, its filter and every total date it by: the transaction date, else the booking date, else the value date. */
 	date: string | null;
 	transactionDate: string | null;
+	/** The bank's booking date, null when it sent none; `valueDate` likewise. */
 	bookingDate: string | null;
 	valueDate: string | null;
 	description: string | null;

@@ -12,6 +12,7 @@ export type StatementEntry = {
   amount: string;
   day: string;
   info: string;
+  valueDateOnly?: boolean;
   reference?: string;
   counterparty?: string;
 };
@@ -50,10 +51,11 @@ export function camt053(...statements: Statement[]) {
             (closing ? balance('CLBD', closing, currency, days[days.length - 1]) : '') +
             entries
               .map(
-                ({amount, day, info, reference, counterparty}) =>
+                ({amount, day, info, valueDateOnly, reference, counterparty}) =>
                   `<Ntry><Amt Ccy="${currency}">${amount.replace('-', '')}</Amt>` +
                   `<CdtDbtInd>${amount.startsWith('-') ? 'DBIT' : 'CRDT'}</CdtDbtInd><Sts>BOOK</Sts>` +
-                  `<BookgDt><Dt>${day}</Dt></BookgDt><ValDt><Dt>${day}</Dt></ValDt>` +
+                  (valueDateOnly ? '' : `<BookgDt><Dt>${day}</Dt></BookgDt>`) +
+                  `<ValDt><Dt>${day}</Dt></ValDt>` +
                   (reference ? `<AcctSvcrRef>${reference}</AcctSvcrRef>` : '') +
                   '<BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>CCRD</Cd><SubFmlyCd>POSD</SubFmlyCd></Fmly></Domn></BkTxCd>' +
                   (counterparty

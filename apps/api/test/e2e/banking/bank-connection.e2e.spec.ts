@@ -4,6 +4,7 @@ import {INestApplication, Logger} from '@nestjs/common';
 import {
 	BANK_CONNECTION_ERROR_MESSAGES,
 	type BankConnectionStatus,
+	type BankTransaction as BankTransactionResponse,
 	TOO_MANY_REQUESTS_CODE,
 	type TooManyRequestsError,
 } from '@wisp/contracts';
@@ -2128,6 +2129,14 @@ describe('BankConnectionController', () => {
 			valueDate: '2026-08-24',
 			valueDateFilled: true,
 		});
+		const datesReply = async () =>
+			(await verifiedAgent.get(`/bank-transactions/${stored.id}`).expect(200)).body as BankTransactionResponse;
+		expect(await datesReply()).toMatchObject({
+			date: '2026-08-24',
+			transactionDate: '2026-08-24',
+			bookingDate: null,
+			valueDate: null,
+		});
 		await bankTransactionRepository.update(stored.id, {
 			category: 'GROCERIES',
 			categorySource: 'MANUAL',
@@ -2165,6 +2174,12 @@ describe('BankConnectionController', () => {
 			category: 'GROCERIES',
 			categorySource: 'MANUAL',
 			categoryStatus: 'COMPLETED',
+		});
+		expect(await datesReply()).toMatchObject({
+			date: '2026-08-24',
+			transactionDate: '2026-08-24',
+			bookingDate: '2026-08-26',
+			valueDate: '2026-08-27',
 		});
 		expect(byId.get(storedAi.id)).toMatchObject({
 			bookingDate: '2026-08-26',

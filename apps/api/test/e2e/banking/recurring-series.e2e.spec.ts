@@ -168,7 +168,7 @@ describe('RecurringSeries', () => {
 			}),
 			...monthly('12', '5.00', 'Example Refunder', {category: 'REFUND'}),
 			...monthly('13', '-7.00', 'Example Pending', {transactionStatus: 'PDNG'}),
-			...monthly('25', '2500.00', 'Example Employer', {category: 'INCOME'}),
+			...monthly('25', '2500.00', 'Example Employer', {category: 'INCOME', bookingDateFilled: true}),
 			...MONTHS.slice(0, 4).map((month, index) =>
 				bookedRow(`${month}-27`, '-650.00', {
 					transactionStatus: index === 0 ? null : 'COMPLETED',
