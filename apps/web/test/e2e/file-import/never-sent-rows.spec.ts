@@ -26,6 +26,8 @@ import {overSettings} from '../../utils/settings';
 import {EXAMPLE_IBAN, camt053, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
+type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
+
 const FEE_AND_CHARGE = statementFile(
   'june.xml',
   camt053({
@@ -54,10 +56,7 @@ test.describe('rows a bank never sent', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
-  test('lists the rows a bank never sent by who they went to, and adds one or a whole group in place', async ({
-    page,
-    bankData,
-  }) => {
+  async function importJune(page: Page, bankData: BankData) {
     await bankData({
       bankName: 'Example Bank',
       accounts: [
@@ -82,19 +81,31 @@ test.describe('rows a bank never sent', () => {
       if (/^\/bank-imports\/[^/]+\/never-sent-rows\/add$/.test(url.pathname))
         adds.push((request.postDataJSON() as AddBankImportNeverSentRowsRequest).rowIds.length);
     });
-    const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows/add`);
     await page.goto('/accounts');
     const files = statementImport(page);
     await files.open();
     await files.fileInput.setInputFiles([JUNE]);
     await files.confirm();
+    return {
+      files,
+      adds,
+      neverSentReads: () => neverSentReads,
+      groups: files.neverSentGroups('Rows not added'),
+    };
+  }
+
+  test('lists the rows a bank never sent by who they went to, behind a closed line on the import summary', async ({
+    page,
+    bankData,
+  }) => {
+    const {files, neverSentReads, groups} = await importJune(page, bankData);
 
     await expect(files.fact('New transactions')).toContainText('None');
     await expect(files.fact('Possible duplicates')).toHaveCount(0);
     await expect(files.sheet.getByRole('button', {name: /possible duplicate/})).toHaveCount(0);
     const line = files.sheet.getByRole('button', {name: '4 rows not added'});
     await expect(line).toHaveAttribute('aria-expanded', 'false');
-    expect(neverSentReads).toBe(0);
+    expect(neverSentReads()).toBe(0);
 
     await line.click();
     await expect(line).toHaveAttribute('aria-expanded', 'true');
@@ -103,7 +114,6 @@ test.describe('rows a bank never sent', () => {
         "Your bank's own records for these days don't include these rows, so Wisp didn't add them. Add any you know happened.",
       ),
     ).toBeVisible();
-    const groups = files.neverSentGroups('Rows not added');
     await expect(groups).toHaveCount(2);
     await expect(groups.nth(0)).toContainText('Example Pocket');
     await expect(groups.nth(0)).toContainText('3 rows');
@@ -113,6 +123,16 @@ test.describe('rows a bank never sent', () => {
     await expect(pocketRows).toHaveCount(3);
     await expect(pocketRows.nth(0)).toContainText('Round-up');
     await expect(pocketRows.nth(2)).toContainText('Top-up');
+  });
+
+  test('adds a row the bank never sent, then a whole group, in place on the import summary', async ({
+    page,
+    bankData,
+  }) => {
+    const release = await holdRequests(page, `${API_URL}/bank-imports/*/never-sent-rows/add`);
+    const {files, adds, neverSentReads, groups} = await importJune(page, bankData);
+    await files.sheet.getByRole('button', {name: '4 rows not added'}).click();
+    const pocketRows = groups.nth(0).getByRole('listitem');
 
     const releaseList = await holdRequests(page, `${API_URL}/bank-imports`, {method: 'GET'});
     const addFee = groups.nth(1).getByRole('button', {name: 'Add Example Fee on 3 Jun'});
@@ -139,7 +159,7 @@ test.describe('rows a bank never sent', () => {
     await expect(files.sheet.getByRole('button', {name: 'Added every row'})).toBeVisible();
     await expect(files.fact('New transactions')).toContainText('4');
     expect(adds).toEqual([1, 3]);
-    expect(neverSentReads).toBe(1);
+    expect(neverSentReads()).toBe(1);
 
     await page.goto('/transactions');
     await expect(page.getByRole('main')).toContainText('Example Fee');

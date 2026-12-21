@@ -1,9 +1,11 @@
-import type {Page} from '@playwright/test';
+import type {BrowserContext, Page} from '@playwright/test';
 import type {
   BankConnectionAspsp,
   BankLogo,
   BankTransactionsResponse,
   ScopedOneOffPurchases,
+  TestBankDataRequest,
+  TestBankDataResponse,
 } from '@wisp/contracts';
 
 import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
@@ -20,6 +22,8 @@ import {
 import {fulfillJson, mockApi, worstCaseReply} from '../../utils/api-mocks';
 import {spentFigure} from '../../utils/insights';
 import {boxOf} from '../../utils/layout';
+
+type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 const CACHE_KEY = 'wisp-offline-cache';
 const PADDING = {padding: 'x'.repeat(700_000)};
@@ -81,12 +85,18 @@ async function openSavedHome(page: Page) {
 test.describe('saved Home', () => {
   test.use({timezoneId: 'Europe/Amsterdam'});
 
-  test('reopens Home, its months and review counts offline and refreshes them on reconnect', async ({
+  async function openSavedHomeOffline(page: Page, context: BrowserContext, bankData: BankData) {
+    await bankData(withPurchases());
+    await mockBankLogos(page);
+    await openSavedHome(page);
+    await context.setOffline(true);
+  }
+
+  test('saves the bank logos Home showed and the latest transactions, and reopens Home offline with when it was saved', async ({
     page,
     context,
     bankData,
   }) => {
-    test.setTimeout(30000);
     await bankData(withPurchases());
     await mockBankLogos(page);
     await openSavedHome(page);
@@ -137,7 +147,10 @@ test.describe('saved Home', () => {
     await expect(offlineStatus(page)).toContainText('updated 13:00');
     await expect(paceFigure(page)).toBeVisible();
     await expect(reviewBadge(page, 3)).toBeVisible();
+  });
 
+  test('offline, Insights steps between the saved months', async ({page, context, bankData}) => {
+    await openSavedHomeOffline(page, context, bankData);
     await page.goto('/insights?period=2026-09');
     await expect(purchases(page)).toContainText('Example Sofa');
     await page.getByRole('button', {name: 'Previous month'}).click();
@@ -147,8 +160,15 @@ test.describe('saved Home', () => {
     await page.getByRole('button', {name: 'Next month'}).click();
     await expect(spentFigure(page, 'September 2026')).toContainText('Spent€3,305');
     await expect(purchases(page)).toContainText('Example Sofa');
+  });
+
+  test('offline, a phone header says Offline beside its title, as a word at 390px and on Home and as an icon at 320px', async ({
+    page,
+    context,
+    bankData,
+  }) => {
+    await openSavedHomeOffline(page, context, bankData);
     await page.goto('/insights/categories/HOUSING_AND_UTILITIES');
-    const viewport = page.viewportSize()!;
     await page.setViewportSize({width: 390, height: 844});
     await expect(phoneHeader(page).getByRole('link', {name: 'Back to Insights'})).toBeVisible();
     const phoneOffline = phoneHeader(page)
@@ -172,7 +192,32 @@ test.describe('saved Home', () => {
     expect(word.width).toBeLessThan(80);
     expect(greeting.x + greeting.width).toBeLessThanOrEqual(word.x);
     expect(word.x + word.width).toBeLessThanOrEqual(320);
-    await page.setViewportSize(viewport);
+  });
+
+  test('offline, Accounts shows the saved bank logo, and reconnecting refreshes the review count', async ({
+    page,
+    context,
+    bankData,
+  }) => {
+    await bankData(withPurchases());
+    await mockBankLogos(page);
+    await openSavedHome(page);
+    await page
+      .getByRole('navigation', {name: 'Primary'})
+      .getByRole('link', {name: 'Accounts', exact: true})
+      .click();
+    await expect(bankLogo(page)).toBeVisible();
+    await page.goBack();
+    await expect(paceFigure(page)).toBeVisible();
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(1100);
+        return (await readCache(page))?.clientState.queries.some(
+          (query) => query.queryKey[0] === 'bank-logo',
+        );
+      })
+      .toBe(true);
+    await context.setOffline(true);
     await page.goto('/');
     await expect(paceFigure(page)).toBeVisible();
 

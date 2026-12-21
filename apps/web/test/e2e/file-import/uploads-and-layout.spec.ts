@@ -347,11 +347,7 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     `${'example-bank-statement-current-account-'.repeat(3)}v3`.slice(0, 86) + '.xml';
   const LONG_ACCOUNT = 'Household shared everyday spending account with a long alias';
 
-  test('keeps Accounts and every state of the import inside 390px and 320px', async ({page}) => {
-    test.setTimeout(40_000);
-    expect(LONG_NAME).toHaveLength(90);
-    expect(LONG_ACCOUNT).toHaveLength(60);
-    await page.setViewportSize({width: 390, height: 844});
+  async function worstCaseImport(page: Page, held?: Promise<void>) {
     const worst = importSummary({
       filesCount: 12,
       rowsAdded: 1_234_567,
@@ -405,8 +401,6 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
         ],
       },
     ]);
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
     const neverSent = Array.from({length: 60}, (_, index): BankImportNeverSentRow => ({
       id: `00000000-0000-4000-8000-0000000007${String(index).padStart(2, '0')}`,
       kind: 'not_in_bank',
@@ -431,6 +425,33 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
         },
       ],
     });
+  }
+
+  const dropTwelve = (dialog: Locator) =>
+    dialog
+      .getByTestId('bank-import-file-input')
+      .setInputFiles(
+        Array.from({length: 12}, (_, index) => statement(`${index}${LONG_NAME.slice(1)}`)),
+      );
+
+  async function importTwelve(page: Page) {
+    await worstCaseImport(page);
+    await page.setViewportSize({width: 320, height: 700});
+    await page.goto('/accounts');
+    const dialog = await openImport(page);
+    await dropTwelve(dialog);
+    await importFound(dialog);
+    await expect(dialog.getByRole('heading', {name: 'Imported 12 files'})).toBeVisible();
+    return dialog;
+  }
+
+  test('keeps Accounts inside 390px and 320px, and the empty import inside 320px', async ({
+    page,
+  }) => {
+    expect(LONG_NAME).toHaveLength(90);
+    expect(LONG_ACCOUNT).toHaveLength(60);
+    await page.setViewportSize({width: 390, height: 844});
+    await worstCaseImport(page);
     await page.goto('/accounts');
     await expect(accountsPage(page).accounts).toHaveCount(2);
 
@@ -443,11 +464,18 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     await expect(dialog.getByRole('group', {name: 'Drop statement files here'})).toHaveCount(0);
     const choose = dialog.getByRole('button', {name: 'Choose the file'});
     expect((await boxOf(choose)).width).toBeGreaterThan(250);
-    await dialog
-      .getByTestId('bank-import-file-input')
-      .setInputFiles(
-        Array.from({length: 12}, (_, index) => statement(`${index}${LONG_NAME.slice(1)}`)),
-      );
+  });
+
+  test('keeps the check of twelve long-named files and their pending import inside 320px', async ({
+    page,
+  }) => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await worstCaseImport(page, held);
+    await page.setViewportSize({width: 320, height: 700});
+    await page.goto('/accounts');
+    const dialog = await openImport(page);
+    await dropTwelve(dialog);
     await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
     await expectInsideViewport(
       page,
@@ -465,8 +493,12 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     } finally {
       release();
     }
+  });
 
-    await expect(dialog.getByRole('heading', {name: 'Imported 12 files'})).toBeVisible();
+  test('keeps the import summary, its balance field and its rows not added inside 320px', async ({
+    page,
+  }) => {
+    const dialog = await importTwelve(page);
     await expect(dialog.getByText('1,234,567', {exact: true})).toBeVisible();
     const balance = dialog.getByLabel(`Balance of ${LONG_ACCOUNT} today`);
     await expect(balance).toBeVisible();
@@ -516,6 +548,10 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     await dialog.getByRole('button', {name: 'Show 6 more'}).click();
     await expect(groups).toHaveCount(56);
     await expectNothingWiderThan(dialog);
+  });
+
+  test('keeps the review of 40 possible duplicates inside 320px', async ({page}) => {
+    const dialog = await importTwelve(page);
     const review = dialog.getByRole('button', {name: 'Review 40 possible duplicates'});
     await expectInsideViewport(page, review);
     await review.click();

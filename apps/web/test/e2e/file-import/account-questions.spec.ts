@@ -1,4 +1,10 @@
-import type {BankLogo, TestBankAccountInput} from '@wisp/contracts';
+import type {Page} from '@playwright/test';
+import type {
+  BankLogo,
+  TestBankAccountInput,
+  TestBankDataRequest,
+  TestBankDataResponse,
+} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {expect, statementImport, test} from '../../fixtures';
@@ -25,6 +31,8 @@ import {
   statementFile,
   watchImportPosts,
 } from '../../utils/statement-files';
+
+type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 const LOGO =
   'data:image/svg+xml,' +
@@ -88,10 +96,7 @@ test.describe('which account a statement is', () => {
     expect(sent.uploads).toHaveLength(1);
   });
 
-  test('asks which account a statement is when few of its rows match, then sends the same file with the answer', async ({
-    page,
-    bankData,
-  }) => {
+  async function askWhichAccount(page: Page, bankData: BankData) {
     await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/**', {url: LOGO});
     await bankData({
       bankName: 'Example Bank',
@@ -122,9 +127,20 @@ test.describe('which account a statement is', () => {
     const files = statementImport(page);
     await files.open();
     await files.fileInput.setInputFiles([CARD_EXPORT]);
-
     await expect(files.sheet.getByRole('heading', {name: 'Which account is this?'})).toBeVisible();
-    const question = files.sheet.getByRole('group', {name: 'Rabobank · EUR'});
+    return {
+      files,
+      sent,
+      synced,
+      question: files.sheet.getByRole('group', {name: 'Rabobank · EUR'}),
+    };
+  }
+
+  test('asks which account a statement is when few of its rows match, listing every account with its bank and kind', async ({
+    page,
+    bankData,
+  }) => {
+    const {files, question} = await askWhichAccount(page, bankData);
     await expect(
       question.getByText("Few of these transactions match what's already in Example Holder."),
     ).toBeVisible();
@@ -153,7 +169,15 @@ test.describe('which account a statement is', () => {
     await expect(importedTile.locator('svg.lucide-landmark')).toBeVisible();
     const continueButton = files.sheet.getByRole('button', {name: 'Continue'});
     await expect(continueButton).toBeDisabled();
+  });
 
+  test('an answer to which account a statement is sends the same file again with that account', async ({
+    page,
+    bankData,
+  }) => {
+    const {files, sent, synced, question} = await askWhichAccount(page, bankData);
+    const radios = question.getByRole('radio');
+    const continueButton = files.sheet.getByRole('button', {name: 'Continue'});
     await radios.first().focus();
     await page.keyboard.press('Space');
     await page.keyboard.press('ArrowDown');
