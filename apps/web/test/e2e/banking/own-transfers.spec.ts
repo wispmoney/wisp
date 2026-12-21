@@ -1,5 +1,10 @@
 import type {Page} from '@playwright/test';
-import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
+import type {
+  BankTransactionOwnTransferUpdate,
+  OwnTransferOverride,
+  TestBankDataRequest,
+  TestBankDataResponse,
+} from '@wisp/contracts';
 
 import {
   API_URL,
@@ -128,9 +133,9 @@ test.describe('own transfers', () => {
     await expect(page).toHaveURL(/OWN_TRANSFER/);
   });
 
-  const setOverride = async (page: Page, id: string, override: 'MARKED' | 'UNMARKED') => {
+  const setOverride = async (page: Page, id: string, override: OwnTransferOverride) => {
     const response = await page.request.patch(`${API_URL}/bank-transactions/${id}/own-transfer`, {
-      data: {override},
+      data: {override} satisfies BankTransactionOwnTransferUpdate,
       headers: APP_ORIGIN_HEADERS,
     });
     expect(response.status()).toBe(200);

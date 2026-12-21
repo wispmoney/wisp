@@ -439,6 +439,7 @@ for (const {width, listSize} of [
         await expect(
           transactionRow(page, 'Example Stream').tile.first().locator('img'),
         ).toBeVisible();
+        await expectLogo(transactionRow(page, 'Example Market').tile, theme, LOGO);
         expectMaskLogos(images, LOGO, BROKEN_LOGO);
       });
 
@@ -517,12 +518,13 @@ for (const {width, listSize} of [
         await expectNoHorizontalOverflow(page);
       });
 
-      test('a payment in the Insights category opens its details with its logo, and Back leaves them', async ({
+      test('a payment in the Insights category opens its details, and Back leaves them', async ({
         page,
       }) => {
         const LOGO = await logoUrl(page, 'Example Market');
         const {images, categoryUrl, recent, recentRow} = await openInsightsCategory(page);
         const details = transactionDetails(page);
+        await expectLogo(recentRow('Example Market').tile, theme, LOGO);
         await recentRow('Example Market').root.getByRole('link').click();
         await expect(details.heading('Example Market')).toBeVisible();
         await page.goBack();
