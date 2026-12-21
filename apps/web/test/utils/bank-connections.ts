@@ -41,14 +41,29 @@ export async function expectBankConnectionLine(scope: Locator) {
   );
 }
 
-export async function expectLogoPlate(plate: Locator) {
-  const page = plate.page();
-  await expect(plate).toHaveCSS('background-color', await themeColour(page, 'bank-logo-plate'));
-  await expect(plate).toHaveCSS('border-top-width', '1px');
-  await expect(plate).toHaveCSS(
-    'border-top-color',
-    await themeColour(page, 'bank-logo-plate-border'),
-  );
+export async function expectLogoPlate(plates: Locator) {
+  const page = plates.page();
+  const plate = {
+    background: await themeColour(page, 'bank-logo-plate'),
+    borderWidth: '1px',
+    border: await themeColour(page, 'bank-logo-plate-border'),
+  };
+  const shown = await plates.count();
+  expect(shown).toBeGreaterThan(0);
+  await expect
+    .poll(() =>
+      plates.evaluateAll((elements) =>
+        elements.map((element) => {
+          const style = getComputedStyle(element);
+          return {
+            background: style.backgroundColor,
+            borderWidth: style.borderTopWidth,
+            border: style.borderTopColor,
+          };
+        }),
+      ),
+    )
+    .toEqual(Array.from({length: shown}, () => plate));
 }
 
 export const panelRow = (panel: Locator, label: string) =>

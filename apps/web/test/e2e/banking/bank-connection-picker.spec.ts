@@ -28,7 +28,6 @@ import {
   storeTheme,
   wheelIntoView,
 } from '../../utils/layout';
-import {themeColour} from '../../utils/panel-chart';
 import {countAfterToasts} from '../../utils/toasts';
 
 const AUTHORIZATION_URL = 'https://auth.example.test/consent';
@@ -260,26 +259,7 @@ test.describe('Connect a bank', () => {
           /example-bank-light.svg$/,
         );
         await expectTheme(page, theme);
-        const wordmarks = picker.getByTestId('bank-wordmark');
-        const shown = await wordmarks.count();
-        await expect
-          .poll(async () => {
-            const plate = [
-              await themeColour(page, 'bank-logo-plate'),
-              '1px',
-              await themeColour(page, 'bank-logo-plate-border'),
-            ].join(' ');
-            const plates = await wordmarks.evaluateAll((slots) =>
-              slots.map((slot) => {
-                const style = getComputedStyle(slot);
-                return [style.backgroundColor, style.borderTopWidth, style.borderTopColor].join(
-                  ' ',
-                );
-              }),
-            );
-            return plates.length === shown && plates.every((found) => found === plate);
-          })
-          .toBe(true);
+        await expectLogoPlate(picker.getByTestId('bank-wordmark'));
         await expectCenteredLogo(exampleLogo);
 
         expect(metadataRequests.length).toBeLessThan(12);

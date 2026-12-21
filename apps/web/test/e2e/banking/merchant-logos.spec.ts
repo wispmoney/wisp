@@ -280,9 +280,7 @@ for (const {width, listSize} of [
         return {...images, categoryUrl, listUrl: page.url()};
       };
 
-      test('list rows show alpha logos in their category colour, each loaded once', async ({
-        page,
-      }) => {
+      test('list rows show alpha logos in their category colour', async ({page}) => {
         const LOGO = await logoUrl(page, 'Example Market');
         const BROKEN_LOGO = await logoUrl(page, 'Example Cafe');
         const images = await openListFromCategory(page);
