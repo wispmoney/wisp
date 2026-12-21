@@ -477,12 +477,14 @@ test.describe('on a phone', () => {
     await expect(facets.filter({hasText: 'Categories'})).toContainText('Groceries +1');
   });
 
-  test('Category source in the sheet shows Reset only once picked, outside the scrolling options, and Reset clears it', async ({
+  test('Category source in the sheet shows Reset only once picked, outside the scrolling options, and Reset clears it and keeps the picked categories', async ({
     page,
     bankData,
   }) => {
     await bankData({accounts: [{transactions: CATEGORIZED}]});
-    await page.goto('/transactions');
+    await page.goto(
+      `/transactions?categories=${encodeURIComponent(JSON.stringify(['GROCERIES', 'SHOPPING']))}`,
+    );
     await filterPanel(page).trigger.click();
     const sheet = filterPanel(page).root;
     await animationsSettled(sheet);
@@ -502,6 +504,10 @@ test.describe('on a phone', () => {
     ).toBe(false);
     await resetSource.click();
     await expect(page).not.toHaveURL(/categorySources=/);
+    expect(JSON.parse(new URL(page.url()).searchParams.get('categories')!)).toEqual([
+      'GROCERIES',
+      'SHOPPING',
+    ]);
     await expect(resetSource).toHaveCount(0);
     await sheet.getByRole('option', {name: 'Manual', exact: true}).click();
     await expect(page).toHaveURL(/categorySources=/);

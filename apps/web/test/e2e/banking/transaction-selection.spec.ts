@@ -166,16 +166,23 @@ test('while rows are picked, a row focused at the bottom of the page stays above
   expect(reachedBox.y + reachedBox.height).toBeLessThanOrEqual(dockBox.y + 1);
 });
 
-test('Escape closes the dock’s category picker and leaves the search with the rows still picked, then on a row drops them all', async ({
-  page,
-  bankData,
-}) => {
-  const {list, dock, box} = await pickingOnDesktop(page, bankData);
+async function pickAllButOne(page: Page, bankData: BankData) {
+  const parts = await pickingOnDesktop(page, bankData);
+  const {list, dock, box} = parts;
   await list.rows.nth(1).hover();
   await box(1).click();
   await dock.root.getByRole('button', {name: 'Select 50 shown'}).click();
   await dock.root.getByRole('button', {name: 'Select all 120'}).click();
   await box(0).click();
+  await expect(dock.summary).toHaveText('49 selected');
+  return parts;
+}
+
+test('Escape closes the dock’s category picker with the rows still picked', async ({
+  page,
+  bankData,
+}) => {
+  const {dock} = await pickAllButOne(page, bankData);
   await dock.category.click();
   const picker = page
     .getByRole('dialog')
@@ -184,9 +191,17 @@ test('Escape closes the dock’s category picker and leaves the search with the 
   await page.keyboard.press('Escape');
   await expect(picker).toHaveCount(0);
   await expect(dock.summary).toHaveText('49 selected');
+});
+
+test('Escape in the search keeps the rows picked', async ({page, bankData}) => {
+  const {list, dock} = await pickAllButOne(page, bankData);
   await list.search.focus();
   await page.keyboard.press('Escape');
   await expect(dock.summary).toHaveText('49 selected');
+});
+
+test('Escape on a row drops every picked row', async ({page, bankData}) => {
+  const {list, dock, box} = await pickAllButOne(page, bankData);
   await box(0).focus();
   await page.keyboard.press('Escape');
   await expect(dock.root).toHaveCount(0);

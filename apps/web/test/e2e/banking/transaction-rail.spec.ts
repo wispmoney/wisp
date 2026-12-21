@@ -165,7 +165,8 @@ test('picking a category for an uncategorized row in the rail moves its other pa
   bankData,
 }) => {
   const {ids, list, writes, rail, details} = await uncategorizedHistory(page, bankData);
-  await openList(page, `/transactions?uncategorized=true&transactionId=${ids[1]}`);
+  await openList(page, '/transactions?uncategorized=true');
+  await transactionRow(page, 'Example Shop 2').root.first().getByRole('button').click();
   const category = details.category;
   await expect(category).toHaveText('Choose a category');
   await expect(categoryStatus(page)).toHaveText('Uncategorized');
@@ -197,7 +198,17 @@ test('picking a category for an uncategorized row in the rail moves its other pa
   ]);
   await expect(list.rows).toHaveCount(1);
   await expect(transactionsUncategorized(page, 1)).toBeVisible();
+});
+
+test('Escape closes the rail and takes the transaction out of the address', async ({
+  page,
+  bankData,
+}) => {
+  const {ids, rail, details} = await uncategorizedHistory(page, bankData);
+  await openList(page, `/transactions?transactionId=${ids[1]}`);
+  await expect(details.heading('Example Shop 2')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(rail).toHaveCount(0);
   await expect(page).not.toHaveURL(/transactionId/);
 });
 
@@ -205,8 +216,9 @@ test('a row open in the rail stays open over the full list when the Uncategorize
   page,
   bankData,
 }) => {
-  const {ids, list, details} = await uncategorizedHistory(page, bankData);
-  await openList(page, `/transactions?uncategorized=true&transactionId=${ids[5]}`);
+  const {list, details} = await uncategorizedHistory(page, bankData);
+  await openList(page, '/transactions?uncategorized=true');
+  await transactionRow(page, 'Example Shop 6').open.click();
   await expect(details.heading('Example Shop 6')).toBeVisible();
   await filterChip(page, 'Uncategorized').click();
   await expect(page).not.toHaveURL(/uncategorized/);
@@ -476,8 +488,9 @@ test('a waiting row given a category in the rail leaves the waiting list, and th
   page,
   bankData,
 }) => {
-  const {ids, list, note} = await waitingHistory(page, bankData);
-  await openList(page, `/transactions?waiting=true&transactionId=${ids[2]}`);
+  const {list, note, row} = await waitingHistory(page, bankData);
+  await openList(page, '/transactions?waiting=true');
+  await row('Example Shop 3').open.click();
   const details = transactionDetails(page);
   await expect(categoryStatus(page)).toHaveText('Waiting until 3 Dec');
   await details.category.click();
@@ -517,14 +530,11 @@ test('a closed waiting note stays closed over reloads while the rows it counted 
   );
 });
 
-test('on a phone, a waiting row categorized from the selection dock leaves the list, and the Waiting chip clears the filter', async ({
+test('on a phone, a waiting row categorized from the selection dock leaves the list', async ({
   page,
   bankData,
 }) => {
-  const {ids, writes, list, waitingChip, row, categorize, addWaiting} = await waitingHistory(
-    page,
-    bankData,
-  );
+  const {ids, writes, list, row, categorize, addWaiting} = await waitingHistory(page, bankData);
   for (const id of [ids[2], ids[3]]) expect((await categorize(id)).status()).toBe(200);
   const last = await addWaiting('Example Waiting Last', '2027-03-01');
   await openList(page, '/transactions?waiting=true');
@@ -546,7 +556,14 @@ test('on a phone, a waiting row categorized from the selection dock leaves the l
   expect(writes.filter(({id}) => id === 'bulk-category').map(({body}) => body)).toEqual([
     {transactionIds: [last], category: 'GROCERIES', scope: 'SELECTED'},
   ]);
+});
+
+test('the Waiting chip clears the filter', async ({page, bankData}) => {
+  const {list, waitingChip} = await waitingHistory(page, bankData);
+  await openList(page, '/transactions?waiting=true');
+  await expect(list.rows).toHaveCount(2);
   await waitingChip.click();
   await expect(waitingChip).toHaveCount(0);
   await expect(page).not.toHaveURL(/waiting=/);
+  await expect(list.rows).toHaveCount(50);
 });
