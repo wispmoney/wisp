@@ -190,11 +190,7 @@ async function openTransaction(
   return {ids: bankAccounts[0].transactionIds, details};
 }
 
-async function openMerchant(
-  page: Page,
-  details: ReturnType<typeof transactionDetails>,
-  scenario: Scenario,
-) {
+async function openMerchant(details: ReturnType<typeof transactionDetails>, scenario: Scenario) {
   await enlarge(details.root, scenario.scale);
   await animationsSettled(details.root);
   await activate(details.merchant, scenario);
@@ -260,7 +256,7 @@ for (const scenario of scenarios) {
       await expect(details.months.getByRole('row')).toHaveCount(13);
       const transactionLine = await cornerLine(inspector, inspector, kind, false);
       const listView = new URL(page.url()).search;
-      const {region, merchant} = await openMerchant(page, details, scenario);
+      const {region, merchant} = await openMerchant(details, scenario);
       await expect(merchant.kind).toBeVisible();
       await expect(region).toBeFocused();
       expect(
@@ -312,7 +308,7 @@ for (const scenario of scenarios) {
       });
       const {ids, details} = await openTransaction(page, bankData, scenario);
       const {root: inspector, merchant: history} = details;
-      const {region, merchant} = await openMerchant(page, details, scenario);
+      const {region, merchant} = await openMerchant(details, scenario);
       await expect(merchant.factLabels).toHaveText([
         'Average',
         'How often',
