@@ -198,6 +198,14 @@ const filteredListResponse = (page: Page, params: Record<string, string>) =>
   });
 const absoluteAmounts = (list: BankTransactionsResponse) =>
   list.transactions.map((row) => Math.abs(Number(row.amountInBaseCurrency)));
+const expectListed = async (page: Page, list: BankTransactionsResponse) => {
+  const rows = transactionList(page).rows;
+  await expect(rows).toHaveCount(list.transactions.length);
+  for (const [index, row] of list.transactions.entries())
+    await expect(rows.nth(index).getByRole('checkbox')).toHaveAccessibleName(
+      `Select ${row.counterpartyName}`,
+    );
+};
 const searchParam = (value: unknown) => encodeURIComponent(JSON.stringify(value));
 const SPENDING_URL = `/transactions?cashFlows=${searchParam(['SPENDING'])}`;
 
@@ -236,6 +244,7 @@ test.describe('filters set from a panel and from the search box', () => {
     expect(list).toEqual(await expected.json());
     expect(list.total).toBe(SPENDING.length);
     await expect(page).toHaveURL(/cashFlows/);
+    await expectListed(page, list);
     expect(cashFlows(page)).toEqual(['SPENDING']);
     await expect(
       page.getByRole('option', {name: 'Spending', exact: true}),
@@ -265,13 +274,14 @@ test.describe('filters set from a panel and from the search box', () => {
     expect(absoluteAmounts(atLeastTen).every((size) => size >= 10)).toBe(true);
     await filterPanel(page).close();
     await expect(chips).toHaveText(['At least €10', 'Spending']);
-    await expect(rows).toHaveCount(atLeastTen.total);
+    await expectListed(page, atLeastTen);
 
     await page.getByRole('button', {name: 'Change filter: At least €10', exact: true}).click();
     const changePanel = chipPanel(page);
     const toTwenty = filteredListResponse(page, {
       'filter[amount][min]': '10',
       'filter[amount][max]': '20',
+      'filter[cashFlows][]': 'SPENDING',
     });
     await changePanel.getByRole('textbox', {name: 'At most'}).fill('20');
     const tenToTwenty = (await (await toTwenty).json()) as BankTransactionsResponse;
@@ -280,7 +290,7 @@ test.describe('filters set from a panel and from the search box', () => {
     await page.keyboard.press('Escape');
     await expect(changePanel).toBeHidden();
     await expect(chips).toHaveText(['€10 – €20', 'Spending']);
-    await expect(rows).toHaveCount(tenToTwenty.total);
+    await expectListed(page, tenToTwenty);
   });
 
   test('a filter found in the search box shows as a chip that changes and removes it', async ({

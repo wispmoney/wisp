@@ -178,15 +178,27 @@ test.describe('notes and tags', () => {
         'Example Railways': [ROME_TRIP],
         'Example Museum': [ITALY],
       });
+      const romeTrip = await tagId(page, 'Rome trip');
       await page.goto('/transactions');
 
       const panel = await filterPanel(page).open('Tags');
+      const filtered = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          url.pathname.endsWith('/bank-transactions') &&
+          url.searchParams.getAll('filter[tagIds][]').includes(romeTrip)
+        );
+      });
       await panel.getByRole('option', {name: /Rome trip/}).click();
+      expect((await filtered).ok()).toBe(true);
       await page.keyboard.press('Escape');
       await expect(filterChip(page, 'Rome trip')).toBeVisible();
       const totals = transactionList(page).totals;
       await expect.poll(() => visibleText(totals)).toContain('Spent €300.50');
-      await expect(rowButton(page, 'Example Museum')).toBeHidden();
+      const rows = transactionList(page).rows.getByRole('checkbox');
+      await expect(rows).toHaveCount(2);
+      await expect(rows.nth(0)).toHaveAccessibleName('Select Example Railways');
+      await expect(rows.nth(1)).toHaveAccessibleName('Select Example Hotel');
       await expectAccessible(page);
 
       await page.reload();
