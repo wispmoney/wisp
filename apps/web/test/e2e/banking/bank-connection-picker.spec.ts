@@ -540,7 +540,7 @@ test.describe('Connect a bank', () => {
     const picker = await addDataSheet(page).openConnect();
     const alert = picker.getByRole('alert');
     await expect(alert.getByRole('heading')).toHaveText("Couldn't load banks");
-    await expect(alert).toContainText('Too many requests for now. Try again in about 30 seconds.');
+    await expect(alert).toContainText('Too many requests. Try again in about 30 seconds.');
     await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
     expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
     const height = await sheetHeight(picker);

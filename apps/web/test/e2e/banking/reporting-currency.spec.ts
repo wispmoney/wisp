@@ -99,7 +99,7 @@ test.describe('choosing the main currency', () => {
     await page.getByRole('link', {name: 'Settings', exact: true}).click();
 
     await expect(settingsDialog(page).root).toContainText(
-      "Main currencyCouldn't load. Too many requests for now. Try again in about 30 seconds.",
+      "Main currencyCouldn't load. Too many requests. Try again in about 30 seconds.",
     );
     expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
   });

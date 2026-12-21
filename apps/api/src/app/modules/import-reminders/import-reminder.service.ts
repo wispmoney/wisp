@@ -30,7 +30,7 @@ import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
 
 export const IMPORT_REMINDER_SUBJECT = 'Time to import your bank statement';
-const reminderNotFound = () => WispError.family(IMPORT_REMINDER_ERROR_MESSAGES)(404, 'import_reminder_not_found');
+const reminderError = WispError.family(IMPORT_REMINDER_ERROR_MESSAGES);
 const REMINDER_OFF_PATH = '/reminder-off';
 const SEND_FROM_HOUR = 9;
 const SEND_MINUTE = 5;
@@ -148,7 +148,7 @@ export class ImportReminderService implements OnModuleInit {
 
 	async update(accountId: Account['id'], bankAccountId: string, day: number | null): Promise<ImportReminder> {
 		const [row] = await this.read(accountId, bankAccountId);
-		if (!row) throw reminderNotFound();
+		if (!row) throw reminderError(404, 'import_reminder_not_found');
 		const updated = await this.dataSource
 			.createQueryBuilder()
 			.update(BankAccount)
@@ -174,7 +174,7 @@ export class ImportReminderService implements OnModuleInit {
 		const {affected} = await this.dataSource
 			.getRepository(BankAccount)
 			.update({importReminderToken: token}, {...KEEP_UPDATED_AT, importReminderDay: null});
-		if (affected === 0) throw reminderNotFound();
+		if (affected === 0) throw reminderError(404, 'reminder_link_invalid');
 	}
 
 	async sendDue(): Promise<number> {

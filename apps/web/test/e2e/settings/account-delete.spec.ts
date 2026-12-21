@@ -43,10 +43,15 @@ test.describe('Account Settings: Delete account', () => {
     await accountDeletion(page).open.click();
     await accountDeletion(page).password.fill('wrong-password');
     await accountDeletion(page).confirm.click();
-    await expect(page.getByText('That password is wrong. Try again.')).toBeVisible();
-    expect(await countAfterToasts(page, page.getByText('That password is wrong. Try again.'))).toBe(
-      1,
-    );
+    await expect(
+      page.getByText('That password is wrong. Enter your current password.'),
+    ).toBeVisible();
+    expect(
+      await countAfterToasts(
+        page,
+        page.getByText('That password is wrong. Enter your current password.'),
+      ),
+    ).toBe(1);
 
     await accountDeletion(page).password.fill(password);
     await accountDeletion(page).confirm.click();

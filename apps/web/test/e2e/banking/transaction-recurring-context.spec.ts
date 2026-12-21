@@ -260,9 +260,7 @@ for (const width of [320, 390, 1440]) {
       const details = transactionDetails(page);
       const alert = details.root.getByRole('alert');
       await expect(alert.getByRole('heading')).toHaveText("Couldn't load recurring details");
-      await expect(alert).toContainText(
-        'Too many requests for now. Try again in about 30 seconds.',
-      );
+      await expect(alert).toContainText('Too many requests. Try again in about 30 seconds.');
       await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
       expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
       await expect(details.amount).toContainText('12.99');

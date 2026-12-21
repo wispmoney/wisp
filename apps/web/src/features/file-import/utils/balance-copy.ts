@@ -1,6 +1,11 @@
-import type {BankAccount} from '@wisp/contracts';
+import {
+  BANK_CONNECTION_ERROR_COPY,
+  type BankAccount,
+  type ErrorCopy,
+  INVALID_REQUEST_CODE,
+} from '@wisp/contracts';
 
-import {HttpError} from '@/utils/api';
+import {errorCode} from '@/utils/api';
 
 import {AccountGoneError} from '../api/use-set-account-balance';
 
@@ -11,15 +16,13 @@ export function balanceLabel(accountName: string) {
   return `Balance of ${accountName} today`;
 }
 
-type BalanceCopy = {title: string; description: string};
-
 export type BalanceAction = 'add' | 'edit' | null;
 
 export function balanceActionOf(account: Pick<BankAccount, 'currentBalanceAmount'>): BalanceAction {
   return account.currentBalanceAmount === null ? 'add' : 'edit';
 }
 
-export const INVALID_BALANCE: BalanceCopy = {
+export const INVALID_BALANCE: ErrorCopy = {
   title: 'Enter an amount',
   description: 'Use digits with at most two decimals, such as 1250.00 or -40.50.',
 };
@@ -31,17 +34,10 @@ export function parseBalanceAmount(text: string): string | null {
   return `${sign ? '-' : ''}${whole}${fraction === undefined ? '' : `.${fraction}`}`;
 }
 
-export function describeBalanceFailure(error: unknown): BalanceCopy {
-  if (error instanceof AccountGoneError || (error instanceof HttpError && error.status === 404))
-    return {
-      title: 'This account is no longer here',
-      description: 'It was removed, for example with its import.',
-    };
-  if (error instanceof HttpError && error.code === 'balance_from_bank')
-    return {
-      title: "This account's balance comes from its bank",
-      description: 'It updates with every sync.',
-    };
-  if (error instanceof HttpError && error.status === 400) return INVALID_BALANCE;
+export function describeBalanceFailure(error: unknown): ErrorCopy {
+  if (error instanceof AccountGoneError) return BANK_CONNECTION_ERROR_COPY.bank_account_not_found;
+  const refusal = errorCode(error, ['bank_account_not_found', 'balance_from_bank']);
+  if (refusal) return BANK_CONNECTION_ERROR_COPY[refusal];
+  if (errorCode(error, [INVALID_REQUEST_CODE])) return INVALID_BALANCE;
   return {title: "Couldn't save the balance", description: 'Try again in a moment.'};
 }

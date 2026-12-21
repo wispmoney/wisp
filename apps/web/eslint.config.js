@@ -7,6 +7,7 @@ import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import apiErrorText from './eslint-rules/api-error-text.js';
 import copy from './eslint-rules/copy.js';
 import design from './eslint-rules/design.js';
 import playwright, {SEED_IMPORTS, SPEC_LINES} from './eslint-rules/playwright.js';
@@ -239,8 +240,8 @@ export default [
     // docs/wording.md, "Checking": tests are left out, since they quote the text they look for.
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/routeTree.gen.ts'],
-    plugins: {copy},
-    rules: {'copy/text': 'error'},
+    plugins: {copy, 'api-error-text': apiErrorText},
+    rules: {'copy/text': 'error', 'api-error-text/from-contracts': 'error'},
   },
   {
     files: ['test/**/*.{ts,tsx}'],

@@ -1,5 +1,5 @@
 import {zodResolver} from '@hookform/resolvers/zod';
-import {TWO_FACTOR_ERROR_CODES, type TwoFactorSetup} from '@wisp/contracts';
+import {AUTH_ERROR_MESSAGES, type TwoFactorSetup} from '@wisp/contracts';
 import {CircleAlert} from 'lucide-react';
 import {QRCodeSVG} from 'qrcode.react';
 import {type ReactNode, useEffect, useRef, useState} from 'react';
@@ -16,7 +16,6 @@ import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {errorCode, wasToasted} from '@/utils/api';
-import {TWO_FACTOR_INVALID_MESSAGE} from '@/utils/reauth';
 import {saveFile} from '@/utils/save-file';
 
 import {useEnableTwoFactor, useStartTwoFactorSetup} from '../../api/use-two-factor';
@@ -50,8 +49,9 @@ export function TwoFactorSetupForm() {
     try {
       await enable.mutateAsync({code});
     } catch (error) {
-      if (isInvalidCode(error)) {
-        form.setError('code', {message: TWO_FACTOR_INVALID_MESSAGE}, {shouldFocus: true});
+      const refusal = invalidCode(error);
+      if (refusal) {
+        form.setError('code', {message: AUTH_ERROR_MESSAGES[refusal]}, {shouldFocus: true});
       }
     } finally {
       hold(false);
@@ -87,8 +87,7 @@ export function TwoFactorSetupForm() {
   );
 }
 
-const isInvalidCode = (error: unknown) =>
-  errorCode(error, TWO_FACTOR_ERROR_CODES) === 'two_factor_invalid';
+const invalidCode = (error: unknown) => errorCode(error, ['two_factor_setup_code_invalid']);
 
 function StepDescription({children}: {children: ReactNode}) {
   return <p className='text-body-small text-muted-foreground'>{children}</p>;
@@ -146,6 +145,10 @@ function AuthenticatorStep({
   const first = useFocusOnMount<HTMLHeadingElement>();
   const isPhone = useIsMobile();
   const [qrShown, setQrShown] = useState(false);
+  const setupClosed = errorCode(enable.error, [
+    'two_factor_setup_expired',
+    'two_factor_already_on',
+  ]);
   // ISO/IEC 18004: a QR code needs a light quiet zone 4 modules wide.
   const qrCode = (
     <QRCodeSVG
@@ -211,10 +214,10 @@ function AuthenticatorStep({
             />
           </Step>
         </Steps>
-        {enable.isError && !isInvalidCode(enable.error) && !wasToasted(enable.error) && (
+        {enable.isError && !invalidCode(enable.error) && !wasToasted(enable.error) && (
           <FailureAlert>
-            {enable.error.status === 400
-              ? enable.error.message
+            {setupClosed
+              ? AUTH_ERROR_MESSAGES[setupClosed]
               : "Couldn't turn on two-factor authentication. Try again."}
           </FailureAlert>
         )}

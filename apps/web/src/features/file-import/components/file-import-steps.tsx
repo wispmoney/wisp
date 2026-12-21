@@ -11,7 +11,7 @@ import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/
 import {Button} from '@/components/ui/button';
 import {CountryStep} from '@/features/banking/components/picker-parts';
 import {accountName} from '@/features/banking/utils/bank-account-name';
-import {HttpError, NetworkError, wasToasted} from '@/utils/api';
+import {HttpError, errorCode, wasToasted} from '@/utils/api';
 
 import {useBankImportBanks} from '../api/use-bank-import-banks';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
@@ -393,7 +393,10 @@ function PreviewStep({
     } catch (error) {
       setPending(false);
       if (wasToasted(error)) return;
-      if (error instanceof HttpError && !(error instanceof NetworkError) && error.status === 400) {
+      if (
+        error instanceof HttpError &&
+        errorCode(error, ['bank_name_reserved', 'currency_needed'])
+      ) {
         setBankError(error.message);
         return;
       }

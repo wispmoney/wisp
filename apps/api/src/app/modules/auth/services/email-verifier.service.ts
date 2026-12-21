@@ -20,6 +20,7 @@ import {PasswordResetService} from './password-reset.service';
 type PendingEmailChange = {tokenHash: string; email: Account['email']};
 
 export const verificationCodeInvalid = () => authError(400, 'verification_code_invalid');
+const emailChangeLinkInvalid = () => authError(400, 'email_change_link_invalid');
 
 export const EMAIL_CHANGE_VERIFICATION_SUBJECT = 'Confirm your new Wisp email';
 export const EMAIL_CHANGED_SUBJECT = 'Your Wisp email was changed';
@@ -174,16 +175,16 @@ export class EmailVerifierService {
 			const key = emailChangeKey(this.REDIS_KEY, account.id);
 			const pending = await this._getPendingEmailChange(key);
 			if (pending?.tokenHash !== hashSecret(token) || pending.email !== newEmail) {
-				throw verificationCodeInvalid();
+				throw emailChangeLinkInvalid();
 			}
 
 			if (await this.accountService.emailExists(newEmail, repository)) {
-				throw verificationCodeInvalid();
+				throw emailChangeLinkInvalid();
 			}
 			try {
 				await repository.update({id: current.id}, {email: newEmail});
 			} catch (error) {
-				if (isUniqueViolation(error)) throw verificationCodeInvalid();
+				if (isUniqueViolation(error)) throw emailChangeLinkInvalid();
 				throw error;
 			}
 			await this.redisClient.del(key);

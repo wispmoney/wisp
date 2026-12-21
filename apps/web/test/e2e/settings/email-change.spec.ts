@@ -207,7 +207,7 @@ test.describe('Account Settings: Email change', () => {
         name: 'the current password is wrong',
         email: () => 'wrong-password@example.com',
         password: () => 'not-the-password',
-        error: 'That password is wrong. Try again.',
+        error: 'That password is wrong. Enter your current password.',
       },
       {
         name: 'the current password is missing',

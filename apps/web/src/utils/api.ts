@@ -1,5 +1,10 @@
 import {onlineManager} from '@tanstack/react-query';
-import {EMAIL_NOT_VERIFIED_CODE, TWO_FACTOR_ERROR_CODES, formatRetryAfter} from '@wisp/contracts';
+import {
+  AUTH_ERROR_COPY,
+  EMAIL_NOT_VERIFIED_CODE,
+  TWO_FACTOR_ERROR_CODES,
+  tooManyRequestsCopy,
+} from '@wisp/contracts';
 import {toast} from 'sonner';
 
 import {parseRetryAfter} from './retry-after';
@@ -43,10 +48,8 @@ export function errorCode<C extends string>(error: unknown, codes: readonly C[])
 export const wasToasted = (error: unknown) => error instanceof HttpError && error.toasted;
 
 export function reportRateLimit<E extends HttpError>(error: E): E {
-  toast.error('Too many requests', {
-    description: formatRetryAfter(error.retryAfterSeconds),
-    id: 'rate-limit-exceeded',
-  });
+  const {title, description} = tooManyRequestsCopy(error.retryAfterSeconds);
+  toast.error(title, {description, id: 'rate-limit-exceeded'});
   return toasted(error);
 }
 
@@ -239,10 +242,8 @@ async function request<T = unknown>(
         );
       if (init?.quiet || signedOut)
         throw new SessionExpiredError(response.status, response.statusText);
-      toast.error('Your session has expired', {
-        description: 'Log in again to keep using Wisp.',
-        id: 'session-expired',
-      });
+      const {title, description} = AUTH_ERROR_COPY.session_expired;
+      toast.error(title, {description, id: 'session-expired'});
       throw toasted(new SessionExpiredError(response.status, response.statusText));
     }
     if (response.status === 429) {
@@ -278,10 +279,8 @@ async function request<T = unknown>(
     }
     const error = (body ?? {message: response.statusText}) as {message: string};
     if (response.status === 403 && code === EMAIL_NOT_VERIFIED_CODE) {
-      toast.error('Email not verified', {
-        description: 'Verify your email to keep using Wisp.',
-        id: 'email-not-verified',
-      });
+      const {title, description} = AUTH_ERROR_COPY.email_not_verified;
+      toast.error(title, {description, id: 'email-not-verified'});
       throw toasted(new EmailNotVerifiedError(response.status, error.message, undefined, code));
     }
     const httpError = new HttpError(response.status, error.message, undefined, code);

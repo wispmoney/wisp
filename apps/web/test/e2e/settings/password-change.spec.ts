@@ -64,7 +64,7 @@ test.describe('Account Settings: Password change', () => {
         name: 'incorrect current password',
         current: 'wrongpassword',
         next: 'newSecurePassword123',
-        error: 'That password is wrong. Try again.',
+        error: 'That password is wrong. Enter your current password.',
       },
       {
         name: 'empty current password',

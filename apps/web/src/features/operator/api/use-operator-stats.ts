@@ -11,9 +11,7 @@ export const operatorQuery = <T>(path: string) => ({
 });
 
 export function operatorRefusal(error: unknown): OperatorErrorCode | null {
-  return error instanceof HttpError && error.status === 403
-    ? (errorCode(error, OPERATOR_ERROR_CODES) ?? null)
-    : null;
+  return errorCode(error, OPERATOR_ERROR_CODES) ?? null;
 }
 
 export const useOperatorStats = () =>

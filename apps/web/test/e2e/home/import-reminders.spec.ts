@@ -281,6 +281,10 @@ test('the link in a reminder email turns it off without logging in, and says so 
   await page.goto('about:blank');
   await page.goto('/reminder-off#other-code');
   await expect(page.getByRole('status')).toHaveText(
-    "This link doesn't work. Log in and turn the reminder off in Notifications.",
+    "This link doesn't work. Log in and turn the reminder off in Settings › Notifications.Open Notifications",
+  );
+  await expect(page.getByRole('link', {name: 'Open Notifications'})).toHaveAttribute(
+    'href',
+    '/settings/notifications',
   );
 });

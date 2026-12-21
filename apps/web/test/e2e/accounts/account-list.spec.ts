@@ -538,7 +538,9 @@ test('says an account that is not among the owner’s is not found, and closes b
   await bankData({bankName: BANK, accounts: [checking, savings]});
   await page.goto('/accounts/00000000-0000-4000-8000-0000000000ff');
   const accounts = accountsPage(page);
-  await expect(accounts.panel.getByRole('heading', {name: 'Account not found'})).toBeVisible();
+  await expect(
+    accounts.panel.getByRole('heading', {name: "Couldn't find this account"}),
+  ).toBeVisible();
   await expect(accounts.accounts).toHaveCount(2);
   await accounts.panel.getByRole('button', {name: 'Close', exact: true}).click();
   await expect(page).toHaveURL(/\/accounts$/);
@@ -623,9 +625,7 @@ test.describe('when accounts or Wisp cannot load', () => {
     await rateLimited(page, '**/accounts/me');
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {level: 1})).toHaveText("Couldn't open Wisp");
-    await expect(
-      page.getByText('Too many requests for now. Try again in about 30 seconds.'),
-    ).toBeVisible();
+    await expect(page.getByText('Too many requests. Try again in about 30 seconds.')).toBeVisible();
     expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
   });
 });

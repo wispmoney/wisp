@@ -1,10 +1,12 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
-import type {Session} from '@wisp/contracts';
+import {AUTH_ERROR_COPY, type Session} from '@wisp/contracts';
 import {toast} from 'sonner';
 
-import {HttpError, api} from '@/utils/api';
+import {HttpError, api, errorCode} from '@/utils/api';
 
 import {SESSIONS_QUERY_KEY} from './query-keys';
+
+const alreadyGone = (error: unknown) => errorCode(error, ['session_not_found']);
 
 export const useRevokeSession = () => {
   const queryClient = useQueryClient();
@@ -22,8 +24,10 @@ export const useRevokeSession = () => {
       });
     },
     onError: async (error) => {
-      if (error.status === 404) {
-        toast.error('That device was already logged out.');
+      const refusal = alreadyGone(error);
+      if (refusal) {
+        const {title, description} = AUTH_ERROR_COPY[refusal];
+        toast.error(title, {description});
         await queryClient.invalidateQueries({queryKey: SESSIONS_QUERY_KEY});
       }
     },
@@ -33,7 +37,7 @@ export const useRevokeSession = () => {
     try {
       await mutateAsync(input);
     } catch (error) {
-      if (error instanceof HttpError && error.status === 404) return;
+      if (alreadyGone(error)) return;
       throw error;
     }
   };

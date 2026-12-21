@@ -59,8 +59,10 @@ describe('Two-factor authentication', () => {
 		expect(params.get('issuer')).toBe('Wisp');
 
 		expectInvalidField(await agent.post('/auth/two-factor/enable').send({code: '12345'}).expect(400), 'code');
-		const wrong = await agent.post('/auth/two-factor/enable').send({code: '000000'}).expect(400);
-		expect(wrong.body.code).toBe('two_factor_invalid');
+		await agent
+			.post('/auth/two-factor/enable')
+			.send({code: '000000'})
+			.expect(400, refusal(400, 'two_factor_setup_code_invalid'));
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(false);
 
 		const enableCode = authenticatorCode(setup.secret);

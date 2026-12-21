@@ -51,10 +51,11 @@ test.describe('Email Verification', () => {
 
       const wrongCode = String((Number(code) + 1) % 1_000_000).padStart(code.length, '0');
       await verifyEmailForm(page).enterCode(wrongCode);
-      await expect(page.getByText('This code is wrong or has expired.')).toBeVisible();
-      expect(
-        await countAfterToasts(page, page.getByText('This code is wrong or has expired.')),
-      ).toBe(1);
+      const wrong = page.getByText(
+        'This code is wrong or has expired. Check it, or ask for a new one.',
+      );
+      await expect(wrong).toBeVisible();
+      expect(await countAfterToasts(page, wrong)).toBe(1);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
     });
 
@@ -208,7 +209,7 @@ test.describe('Email Verification', () => {
 
           await verifyEmailForm(otherPage).enterPassword(faker.internet.password());
           const wrong = otherPage.getByText(
-            'The code or password is wrong, or the code has expired.',
+            'The code or password is wrong, or the code has expired. Check both, or ask for a new code.',
           );
           await expect(wrong).toBeVisible();
           expect(await countAfterToasts(otherPage, wrong)).toBe(1);

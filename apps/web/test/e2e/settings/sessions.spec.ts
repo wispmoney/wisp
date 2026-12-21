@@ -59,6 +59,19 @@ test.describe('Account Settings: Sessions', () => {
     await expect(loginForm(page2).email).toBeVisible();
   });
 
+  test('logging out a device that already logged out says so and drops it from the list', async ({
+    page,
+  }) => {
+    await settingsDialog(page2).logOut();
+    await expect(page2).toHaveURL('/login');
+
+    await securitySettings(page).logOutDevice(securitySettings(page).otherDevices.first());
+
+    await expect(page.getByText("Couldn't find that device")).toBeVisible();
+    await expect(page.getByText('It may already be logged out.')).toBeVisible();
+    await expect(securitySettings(page).devices).toHaveCount(1);
+  });
+
   test('lists this device first and logs out every other device after a confirmation', async ({
     page: page1,
   }) => {

@@ -164,7 +164,7 @@ test('a rate-limited device list says how long to wait, loads on Try again, and 
   const sessions = settingsDialog(page).root.getByRole('region', {name: 'Logged-in devices'});
   const failure = sessions.getByRole('alert');
   await expect(failure.getByRole('heading')).toHaveText("Couldn't load devices");
-  await expect(failure).toContainText('Too many requests for now. Try again in about 30 seconds.');
+  await expect(failure).toContainText('Too many requests. Try again in about 30 seconds.');
   await expect(failure).toContainText(/429 · \d{2}:\d{2}/);
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
 
@@ -175,7 +175,7 @@ test('a rate-limited device list says how long to wait, loads on Try again, and 
   limited = true;
   await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
   await expect(sessions.getByRole('status')).toContainText(
-    "Couldn't refresh devicesShowing the last loaded list. Too many requests for now. Try again in about 30 seconds.",
+    "Couldn't refresh devicesShowing the last loaded list. Too many requests. Try again in about 30 seconds.",
   );
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
   await expect(securitySettings(page).devices).toHaveCount(2);

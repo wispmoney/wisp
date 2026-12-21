@@ -9,7 +9,7 @@ import type {
 	CreditDebitIndicator,
 } from './transactions.js';
 import type {BankTransactionCategory} from './categories.js';
-import type {ErrorResponse} from './errors.js';
+import {type ErrorCopy, type ErrorResponse, errorMessages} from './errors.js';
 import {queryNumber} from './query.js';
 import {characterText, nullAsMissing} from './request-fields.js';
 
@@ -88,12 +88,22 @@ export type BankConnectionErrorCode =
 	| 'connection_unreadable'
 	| 'sync_not_saved';
 
+export const BANK_CONNECTION_ERROR_COPY = {
+	balance_from_bank: {
+		title: "This account's balance comes from its bank",
+		description: 'It updates with every sync.',
+	},
+	bank_account_not_found: {
+		title: "Couldn't find this account",
+		description: 'It may have been removed, for example with its bank or import.',
+	},
+} satisfies Partial<Record<BankConnectionErrorCode, ErrorCopy>>;
+
 export const BANK_CONNECTION_ERROR_MESSAGES: Record<BankConnectionErrorCode, string> = {
+	...errorMessages(BANK_CONNECTION_ERROR_COPY),
 	file_connection_not_syncable: 'Imported files are not synced with a bank.',
-	balance_from_bank: "This account's balance comes from its bank.",
 	bank_sync_not_enabled: "This account doesn't have bank sync. Import a statement file instead.",
 	connection_not_found: "Wisp couldn't find this bank connection.",
-	bank_account_not_found: "Wisp couldn't find this account.",
 	join_not_found: "Wisp couldn't find this join.",
 	connection_not_removable: "This bank connection can't be removed in its current state.",
 	removal_unconfirmed: 'Type DELETE to remove this bank connection.',

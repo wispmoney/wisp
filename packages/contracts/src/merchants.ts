@@ -18,6 +18,7 @@ import {
 	reportPeriodQueryObject,
 	withCustomPeriodEnd,
 } from './dashboard.js';
+import {type ErrorCopy, errorMessages} from './errors.js';
 import {queryNumber} from './query.js';
 import {calendarDate, characterText} from './request-fields.js';
 
@@ -227,7 +228,14 @@ export const scopableMerchantRankingQuerySchema = periodScopableReportQuery<Merc
 /** Why a merchant request answered 404: the merchant has none of the owner's transactions, or no logo is stored for it. */
 export type MerchantErrorCode = 'merchant_not_found' | 'merchant_logo_not_found';
 
+export const MERCHANT_ERROR_COPY = {
+	merchant_not_found: {
+		title: "Couldn't find this merchant",
+		description: 'There are no transactions with this merchant, or its name changed.',
+	},
+} satisfies Partial<Record<MerchantErrorCode, ErrorCopy>>;
+
 export const MERCHANT_ERROR_MESSAGES: Record<MerchantErrorCode, string> = {
-	merchant_not_found: "Wisp couldn't find this merchant.",
+	...errorMessages(MERCHANT_ERROR_COPY),
 	merchant_logo_not_found: "Wisp couldn't find this merchant's logo.",
 };

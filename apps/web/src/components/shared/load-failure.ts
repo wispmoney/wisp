@@ -1,4 +1,4 @@
-import {formatRetryAfter} from '@wisp/contracts';
+import {tooManyRequestsMessage} from '@wisp/contracts';
 import {format, isToday} from 'date-fns';
 import {CloudOff, WifiOff} from 'lucide-react';
 import {useState} from 'react';
@@ -27,7 +27,7 @@ export function failureKey(error: unknown) {
 
 export function rateLimitDescription(error: unknown) {
   if (!(error instanceof HttpError) || error.status !== 429) return undefined;
-  return `Too many requests for now. ${error.retryAfterSeconds === undefined ? 'Try again in a moment.' : formatRetryAfter(error.retryAfterSeconds)}`;
+  return tooManyRequestsMessage(error.retryAfterSeconds);
 }
 
 export const shownFailure = (errors: unknown[]) =>

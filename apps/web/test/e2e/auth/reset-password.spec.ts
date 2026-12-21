@@ -76,7 +76,7 @@ test.describe('Password Reset', () => {
 
       await resetPassword(page).setNewPassword(account.password);
       await expect(
-        page.getByText('Choose a different password from your current one.'),
+        page.getByText('This is your current password. Choose a new one.'),
       ).toBeVisible();
       await expectVerifyForm(page);
 
@@ -167,7 +167,7 @@ test.describe('Password Reset', () => {
   });
 
   test.describe('Invalid Search Params', () => {
-    test('should show "Invalid or expired link" for a validly formatted but incorrect email/token combination', async ({
+    test("says the link doesn't work for a validly formatted but incorrect email/token combination", async ({
       page,
     }) => {
       await page.goto(
@@ -179,7 +179,12 @@ test.describe('Password Reset', () => {
       await expectVerifyForm(page);
 
       await resetPassword(page).setNewPassword(faker.internet.password());
-      await expect(page.getByText('Invalid or expired link')).toBeVisible();
+      await expect(
+        page.getByRole('heading', {name: "This link doesn't work or has expired"}),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Ask for a new password reset link to choose another password.'),
+      ).toBeVisible();
       await page.getByRole('link', {name: 'Request a new link'}).click();
       await expectRequestForm(page);
     });

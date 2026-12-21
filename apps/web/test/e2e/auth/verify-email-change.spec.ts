@@ -25,7 +25,10 @@ test.describe('Email Change Verification', () => {
         );
 
         await expect(
-          page.getByText("This verification link doesn't work or has expired."),
+          page.getByText("This verification link doesn't work or has expired"),
+        ).toBeVisible();
+        await expect(
+          page.getByText('Change your email again in Settings › Profile to get a new link.'),
         ).toBeVisible();
         await expect(page).toHaveURL('/settings/profile');
       });

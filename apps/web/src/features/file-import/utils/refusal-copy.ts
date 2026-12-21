@@ -5,7 +5,7 @@ import {
   type BankImportAccountQuestion,
   type BankImportError,
   type BankImportErrorCode,
-  type BankImportRefusalCopy,
+  type ErrorCopy,
   bankImportRefusalCopy,
 } from '@wisp/contracts';
 
@@ -15,12 +15,12 @@ const {MAX_FILE_BYTES, MAX_FILES_PER_DROP, MAX_DROP_BYTES} = BANK_IMPORT_DROP_LI
 
 const MAPPER_SENDS = 'It sends the column names and a masked sample of rows to the AI.';
 
-export const MAPPER_COPY: BankImportRefusalCopy = {
+export const MAPPER_COPY: ErrorCopy = {
   title: bankImportRefusalCopy({code: 'layout_unknown', file: null}).title,
   description: `Wisp can work out which column is which. ${MAPPER_SENDS}`,
 };
 
-export const LAYOUT_DISCARDED_COPY: BankImportRefusalCopy = {
+export const LAYOUT_DISCARDED_COPY: ErrorCopy = {
   title: "Wisp didn't import anything",
   description: "This layout isn't supported yet.",
 };
@@ -75,7 +75,7 @@ export function refuseBySize(files: readonly Pick<File, 'size'>[]): BankImportEr
   return total > MAX_DROP_BYTES ? refusal('drop_too_large', null) : null;
 }
 
-function refusalCopy(refusal: BankImportError, mappable: boolean): BankImportRefusalCopy {
+function refusalCopy(refusal: BankImportError, mappable: boolean): ErrorCopy {
   if (mappable && refusal.code === 'layout_unknown') return MAPPER_COPY;
   const copy = bankImportRefusalCopy(refusal, layoutBank(refusal.layout));
   if (mappable && refusal.code === 'layout_not_recognized')

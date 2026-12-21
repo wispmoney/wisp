@@ -5,20 +5,21 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import type {
-  BankTransaction,
-  BankTransactionBulkTagResult,
-  BankTransactionBulkTagUpdate,
-  BankTransactionNoteUpdate,
-  BankTransactionTagsUpdate,
-  Tag,
-  TagMergeRequest,
-  TagSaveRequest,
-  TagUpdateRequest,
-  TagWithCount,
+import {
+  type BankTransaction,
+  type BankTransactionBulkTagResult,
+  type BankTransactionBulkTagUpdate,
+  type BankTransactionNoteUpdate,
+  type BankTransactionTagsUpdate,
+  TAG_ERROR_MESSAGES,
+  type Tag,
+  type TagMergeRequest,
+  type TagSaveRequest,
+  type TagUpdateRequest,
+  type TagWithCount,
 } from '@wisp/contracts';
 
-import {HttpError, api, wasToasted} from '@/utils/api';
+import {HttpError, api, errorCode, wasToasted} from '@/utils/api';
 
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
 import {dashboardQueryKeys} from './aggregate-query-keys';
@@ -137,9 +138,11 @@ export const useBulkTag = () => {
   return {bulkTag: mutateAsync, isPending};
 };
 
+export const tagNameTaken = (error: unknown) => errorCode(error, ['tag_name_taken']);
+
 export function tagSaveFailure(error: unknown, otherFailure: string): string | null {
-  if (error instanceof HttpError && error.status === 409)
-    return 'You already have a tag with this name.';
+  const refusal = tagNameTaken(error);
+  if (refusal) return TAG_ERROR_MESSAGES[refusal];
   return wasToasted(error) ? null : otherFailure;
 }
 
