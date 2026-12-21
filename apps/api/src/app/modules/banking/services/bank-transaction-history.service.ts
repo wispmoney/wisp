@@ -12,7 +12,6 @@ import {
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
-import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
 import {BANKING_TRANSACTION_BREAKDOWN_RANGE} from '../api/constants/banking-messages.constants';
@@ -35,7 +34,7 @@ import {
 	selectPeriodStart,
 } from './bank-transaction-filters';
 import {MerchantSpendingService} from './merchant-spending.service';
-import {type ReportOwner, ReportScopeService, chartRange, reportCalendar} from './report-scope.service';
+import {type ReportOwner, ReportScopeService, chartRange, rangeRefusal, reportCalendar} from './report-scope.service';
 
 type PartRow = {start: string; key: string; amount: string; count: number};
 type StoredRow = Omit<PartRow, 'key'> & {key: string | null; missingBaseAmount: number};
@@ -72,7 +71,7 @@ export class BankTransactionHistoryService {
 		const calendar = reportCalendar(owner, scope);
 		const {from, to, first} = chartRange(query, scope, calendar);
 		const starts = periodStarts(interval, from, to, asOf, calendar);
-		if (!starts) throw invalidRequest([{field: 'from', rule: BANKING_TRANSACTION_BREAKDOWN_RANGE}]);
+		if (!starts) throw rangeRefusal(scope, {from, to, asOf}, BANKING_TRANSACTION_BREAKDOWN_RANGE);
 		const range = {interval, by, to, asOf};
 		if (!scope && by === 'allCategories') {
 			const firstDate = await findFirstTransactionDate(this.bankTransactionRepository, owner.id);

@@ -22,6 +22,7 @@ import TestAgent from 'supertest/lib/agent';
 
 import {
 	CUSTOM_PERIOD_RANGE,
+	PERIOD_SPENDING_FUTURE_PERIOD,
 	REPORT_CUSTOM_PERIOD_LENGTH,
 } from '@modules/banking/api/constants/banking-messages.constants';
 
@@ -726,7 +727,13 @@ describe('Report periods', () => {
 			['a period without its kind', {interval: 'month', period: AS_OF, 'scope[period]': AS_OF}, undefined],
 			['a custom range without its last day', {'scope[interval]': 'custom', 'scope[period]': AS_OF}, undefined],
 			['a custom range too long', inScope('custom', '2016-10-01', AS_OF), REPORT_CUSTOM_PERIOD_LENGTH],
-		])('refuses a scope with %s', async (_case, query, message) => {
+			[
+				'a period after the given day',
+				inScope('month', '2026-11-01'),
+				PERIOD_SPENDING_FUTURE_PERIOD,
+				'scope.period',
+			],
+		])('refuses a scope with %s', async (_case, query, message, field?: string) => {
 			const response = await agent
 				.get(`${LIST}/period-spending`)
 				.query({asOf: AS_OF, ...SCOPE, ...query})
@@ -734,7 +741,7 @@ describe('Report periods', () => {
 			expect(response.body.code).toBe('invalid_request');
 			if (message)
 				expect(response.body.fields).toEqual([
-					expect.objectContaining({rule: expect.stringContaining(message)}),
+					expect.objectContaining({...(field && {field}), rule: expect.stringContaining(message)}),
 				]);
 		});
 	});

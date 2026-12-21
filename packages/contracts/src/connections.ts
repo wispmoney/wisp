@@ -46,14 +46,13 @@ export type BankSyncStatus = (typeof BANK_SYNC_STATUSES)[number];
  *   `Account.bankSyncEnabled` imports files only (`bank_sync_not_enabled`, 403), a connection to remove has accounts or
  *   is still being set up (`connection_not_removable`), removing it with its accounts needs `DELETE` typed
  *   (`removal_unconfirmed`, 400), a synced account's bank comes from its connection (`bank_from_connection`) and it is
- *   removed with it (`synced_account_removal`), and accounts that can no longer be joined (`join_unavailable`) or are
- *   named in two pairs (`join_repeated`, 400).
+ *   removed with it (`synced_account_removal`), and accounts that can no longer be joined (`join_unavailable`).
  * - Bank sync: bank sync is off on this server (`bank_sync_unavailable`, 503), the bank left the list of banks
  *   (`bank_unavailable`, 400), the bank needs the browser's details (`browser_details_needed`, 400), the connection
- *   isn't authorized (`connection_not_authorized`), Wisp holds no usable bank session (`bank_access_missing`), the
- *   bank's consent ended (`bank_access_ended`), a sync or write already holds the connection (`sync_running`), the
- *   connection changed during the sync (`connection_changed`), or the request ended before the sync did
- *   (`sync_failed`, 408).
+ *   isn't authorized (`connection_not_authorized`, 409), Wisp holds no usable bank session (`bank_access_missing`,
+ *   409), the bank's consent ended (`bank_access_ended`, 409), a sync or write already holds the connection
+ *   (`sync_running`, 409), the connection changed during the sync (`connection_changed`, 409), or the sync failed
+ *   before it finished (`sync_failed`, 408).
  * - Wisp's side: busy (`wisp_busy`, 503), the list of banks (`banks_unavailable`, 502), starting a connection
  *   (`connect_failed`, 500 or 502), reading the connection (`connection_unreadable`, 500) or saving a sync
  *   (`sync_not_saved`, 500).
@@ -70,7 +69,6 @@ export type BankConnectionErrorCode =
 	| 'bank_from_connection'
 	| 'synced_account_removal'
 	| 'join_unavailable'
-	| 'join_repeated'
 	| 'bank_sync_unavailable'
 	| 'bank_unavailable'
 	| 'browser_details_needed'
@@ -98,7 +96,6 @@ export const BANK_CONNECTION_ERROR_MESSAGES: Record<BankConnectionErrorCode, str
 	bank_from_connection: "A synced account's bank comes from its connection.",
 	synced_account_removal: 'To remove a synced account, remove its bank connection.',
 	join_unavailable: 'These accounts can no longer be joined. Reload and try again.',
-	join_repeated: 'An account can be joined into one account only.',
 	bank_sync_unavailable: "Bank sync isn't available. Import a statement file instead.",
 	bank_unavailable: 'The selected bank is not available.',
 	browser_details_needed:

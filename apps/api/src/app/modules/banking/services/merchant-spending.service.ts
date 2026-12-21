@@ -23,8 +23,6 @@ import {
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
-import {invalidRequest} from '@core/errors/wisp-error';
-
 import {MERCHANT_PERIODS_RANGE, MERCHANT_RANKING_FUTURE_PERIOD} from '../api/constants/banking-messages.constants';
 import {CARD_PREFIX_PATTERN, normalizeBankTransactionText} from '../bank-transaction-display';
 import {BankTransaction} from '../bank-transaction.entity';
@@ -70,6 +68,8 @@ import {
 	ReportScopeService,
 	askedPeriod,
 	chartRange,
+	futurePeriodRefusal,
+	rangeRefusal,
 	reportCalendar,
 } from './report-scope.service';
 
@@ -155,7 +155,7 @@ export class MerchantSpendingService {
 		const calendar = reportCalendar(owner, scope);
 		const {from, to, first} = chartRange(query, scope, calendar);
 		const starts = periodStarts(interval, from, to, asOf, calendar);
-		if (!starts) throw invalidRequest([{field: 'from', rule: MERCHANT_PERIODS_RANGE}]);
+		if (!starts) throw rangeRefusal(scope, {from, to, asOf}, MERCHANT_PERIODS_RANGE);
 		const findTotals = async (
 			days: DateRange,
 			report?: Pick<Report, 'bankAccountIds' | 'calendar'>,
@@ -228,8 +228,7 @@ export class MerchantSpendingService {
 		const query = askedPeriod(own, scope);
 		const {period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
-		if (grid.startOf(period) > asOf)
-			throw invalidRequest([{field: 'period', rule: MERCHANT_RANKING_FUTURE_PERIOD}]);
+		if (grid.startOf(period) > asOf) throw futurePeriodRefusal(scope, MERCHANT_RANKING_FUTURE_PERIOD);
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {known, ...compared} = await compareReportPeriod(report, {grid, period, asOf}, (periods) =>
 			this.reportScopeService.findStoredPeriods(owner.id, report, periods),

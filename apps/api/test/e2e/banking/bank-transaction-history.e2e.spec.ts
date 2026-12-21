@@ -368,18 +368,26 @@ describe('Bank transaction history', () => {
 		});
 
 		it.each([
-			['a range that runs backwards', {interval: 'month', from: '2026-03-02', to: '2026-03-01', asOf: ASOF}],
-			['more than 240 months', {interval: 'month', from: '2006-03-31', to: ASOF, asOf: ASOF}],
-			['more than 20 years', {interval: 'year', from: '2006-12-31', to: ASOF, asOf: ASOF}],
-			['an end after the given date', {interval: 'month', from: '2026-01-01', to: '2026-03-11', asOf: ASOF}],
-		])('explains why it rejects %s', async (_case, query) => {
+			[
+				'a range that runs backwards',
+				{interval: 'month', from: '2026-03-02', to: '2026-03-01', asOf: ASOF},
+				'to',
+			],
+			['more than 240 months', {interval: 'month', from: '2006-03-31', to: ASOF, asOf: ASOF}, 'from'],
+			['more than 20 years', {interval: 'year', from: '2006-12-31', to: ASOF, asOf: ASOF}, 'from'],
+			[
+				'an end after the given date',
+				{interval: 'month', from: '2026-01-01', to: '2026-03-11', asOf: ASOF},
+				'to',
+			],
+		])('explains why it rejects %s', async (_case, query, field) => {
 			const {body} = await agent
 				.get(BREAKDOWN)
 				.query({...query, by: 'category'})
 				.expect(400);
 			expect(body).toMatchObject({
 				code: 'invalid_request',
-				fields: [{field: 'from', rule: BANKING_TRANSACTION_BREAKDOWN_RANGE}],
+				fields: [{field, rule: BANKING_TRANSACTION_BREAKDOWN_RANGE}],
 			});
 		});
 

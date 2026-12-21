@@ -917,9 +917,19 @@ describe('BankConnectionController', () => {
 			deleteSession.mockClear();
 
 			await otherVerifiedAgent.delete(`/bank-connections/${connection.id}`).expect(404);
-			await verifiedAgent.delete(`/bank-connections/${connection.id}`).expect(400);
+			const unconfirmed = {
+				statusCode: 400,
+				code: 'removal_unconfirmed',
+				message: BANK_CONNECTION_ERROR_MESSAGES.removal_unconfirmed,
+			};
+			expect((await verifiedAgent.delete(`/bank-connections/${connection.id}`).expect(400)).body).toEqual(
+				unconfirmed,
+			);
 			for (const confirmation of ['DELETE ME', 'delete', ' DELETE', 'DELETE '])
-				await verifiedAgent.delete(`/bank-connections/${connection.id}`).send({confirmation}).expect(400);
+				expect(
+					(await verifiedAgent.delete(`/bank-connections/${connection.id}`).send({confirmation}).expect(400))
+						.body,
+				).toEqual(unconfirmed);
 			expect(await bankConnectionRepository.findOneBy({id: connection.id})).not.toBeNull();
 			expect(await bankAccountRepository.findOneBy({id: bankAccount.id})).not.toBeNull();
 			expect(await bankTransactionRepository.findOneBy({providerTransactionId})).not.toBeNull();

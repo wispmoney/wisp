@@ -41,6 +41,19 @@ export function scopePeriod(scope: ReportScopeQuery | undefined): ReportPeriodQu
 	return {interval: scope.interval, period: scope.period, to: scope.to};
 }
 
+export function futurePeriodRefusal(scope: ReportScopeQuery | undefined, rule: string) {
+	return invalidRequest([{field: scopePeriod(scope) ? 'scope.period' : 'period', rule}]);
+}
+
+export function rangeRefusal(
+	scope: ReportScopeQuery | undefined,
+	{from, to, asOf}: {from: string; to: string; asOf: string},
+	rule: string,
+) {
+	const unscopedField = from > to || to > asOf ? 'to' : 'from';
+	return invalidRequest([{field: scopePeriod(scope) ? 'scope.period' : unscopedField, rule}]);
+}
+
 export type PeriodKeys = keyof ReportPeriodQuery;
 
 export function askedPeriod<Query extends Partial<ReportPeriodQuery>>(

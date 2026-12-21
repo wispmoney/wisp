@@ -571,6 +571,24 @@ describe('Bank import column mapper', () => {
 			message: INVALID_REQUEST_MESSAGE,
 			fields: [{field: 'files', rule: 'Send exactly one file.'}],
 		});
+		const notJson = await agent
+			.post(`/bank-imports/layout-proposals/${proposed.id}/correct`)
+			.set('Origin', ORIGIN)
+			.field('mapping', '{columns')
+			.attach('files', CARD_CSV, 'upload-0.bin')
+			.expect(400);
+		expect(notJson.body).toEqual({
+			statusCode: 400,
+			code: 'invalid_request',
+			message: INVALID_REQUEST_MESSAGE,
+			fields: [{field: 'mapping', rule: 'mapping must be JSON.'}],
+		});
+		const columnZero = {...CARD_MAPPING, columns: [{field: 'date', column: 0}, ...CARD_MAPPING.columns.slice(1)]};
+		const outOfRange = await correct(agent, proposed.id, CARD_CSV, columnZero).expect(400);
+		expect(outOfRange.body).toMatchObject({
+			code: 'invalid_request',
+			fields: [{field: 'mapping.columns.0.column', rule: expect.any(String)}],
+		});
 		expect(await proposals.findOneByOrFail({id: proposed.id})).toEqual(before);
 
 		mapLayout.mockResolvedValueOnce(ANSWER.settlement);

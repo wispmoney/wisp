@@ -6,6 +6,8 @@ import type {
 import {BANK_IMPORT_LAYOUT_FIELDS} from '@wisp/contracts';
 import {z} from 'zod';
 
+import {invalidRequest} from '@core/errors/wisp-error';
+
 import {BankImportLayoutRefusalException} from './bank-import-layout-refusal.exception';
 import {
 	CSV_DATE_FORMATS,
@@ -55,15 +57,21 @@ const correctionSchema = z.object({
 	dateFormat: z.enum(CSV_DATE_FORMATS),
 });
 
-export function parseLayoutCorrection(value: unknown): CorrectBankImportLayoutProposalRequest {
+export function parseLayoutCorrection(value: unknown, field: string): CorrectBankImportLayoutProposalRequest {
 	let parsed: unknown;
 	try {
-		parsed = typeof value === 'string' ? JSON.parse(value) : null;
+		parsed = typeof value === 'string' ? JSON.parse(value) : undefined;
 	} catch {
-		parsed = null;
+		throw invalidRequest([{field, rule: `${field} must be JSON.`}]);
 	}
 	const correction = correctionSchema.safeParse(parsed);
-	if (!correction.success) throw refuse('correction_unreadable');
+	if (!correction.success)
+		throw invalidRequest(
+			correction.error.issues.map(({path, message}) => ({
+				field: [field, ...path.map(String)].join('.'),
+				rule: message,
+			})),
+		);
 	return correction.data;
 }
 

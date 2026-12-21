@@ -79,11 +79,10 @@ export type ScopedTagSpending = Omit<TagSpending, 'tagged'> & {
 	scope: ReportScope;
 };
 
-/** Why a tag request was refused: the tag isn't the owner's (`tag_not_found`, 404), another tag has the name (`tag_name_taken`, 409), or a tag is merged into itself (`tag_merge_same`, 400). */
-export type TagErrorCode = 'tag_not_found' | 'tag_name_taken' | 'tag_merge_same';
+/** Why a tag request was refused: the tag isn't the owner's (`tag_not_found`, 404), or another tag has the name (`tag_name_taken`, 409). */
+export type TagErrorCode = 'tag_not_found' | 'tag_name_taken';
 
 export const TAG_ERROR_MESSAGES: Record<TagErrorCode, string> = {
 	tag_not_found: "Wisp couldn't find this tag.",
 	tag_name_taken: 'You already have a tag with this name.',
-	tag_merge_same: 'Choose another tag to merge into.',
 };

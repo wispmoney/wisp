@@ -150,7 +150,7 @@ export class BankImportController {
 			account.id,
 			proposalId,
 			files[0].buffer,
-			parseLayoutCorrection(fields?.[BANK_IMPORT_MAPPING_FIELD]),
+			parseLayoutCorrection(fields?.[BANK_IMPORT_MAPPING_FIELD], BANK_IMPORT_MAPPING_FIELD),
 		);
 	}
 

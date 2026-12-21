@@ -1,5 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
+import {BANK_IMPORT_REQUEST_ERROR_MESSAGES} from '@wisp/contracts';
 import type {
 	BankAccount as BankAccountResponse,
 	BankBalanceTrend,
@@ -2979,7 +2980,15 @@ describe('Bank imports', () => {
 				.set('Origin', ORIGIN)
 				.send(body);
 
-		await resolve(asDuplicate.id, {decision: 'duplicate', transactionId: doubtfulCandidates[0].id}).expect(400);
+		const notACandidate = await resolve(asDuplicate.id, {
+			decision: 'duplicate',
+			transactionId: doubtfulCandidates[0].id,
+		}).expect(400);
+		expect(notACandidate.body).toEqual({
+			statusCode: 400,
+			code: 'not_a_candidate',
+			message: BANK_IMPORT_REQUEST_ERROR_MESSAGES.not_a_candidate,
+		});
 		await resolve(asDuplicate.id, {decision: 'duplicate'}).expect(400);
 		const afterNew = await resolve(asNew.id, {decision: 'new'}).expect(200);
 		expect(afterNew.body).toMatchObject({rowsAdded: 3, rowsAlreadyPresent: 4, rowsDoubtful: 2});
@@ -3025,7 +3034,11 @@ describe('Bank imports', () => {
 		const afterNewDespiteNearby = await resolve(asNewDespiteNearby.id, {decision: 'new'}).expect(200);
 		await setCoverage(accountBefore.syncCoveredFrom, accountBefore.syncCoveredThrough);
 		expect(afterNewDespiteNearby.body).toMatchObject({rowsAdded: 4, rowsAlreadyPresent: 5, rowsDoubtful: 0});
-		await resolve(asNew.id, {decision: 'new'}).expect(409);
+		expect((await resolve(asNew.id, {decision: 'new'}).expect(409)).body).toEqual({
+			statusCode: 409,
+			code: 'row_answered',
+			message: BANK_IMPORT_REQUEST_ERROR_MESSAGES.row_answered,
+		});
 		await agent.get(`/bank-imports/${imported.body.id}/doubtful-rows`).expect(200, []);
 		const addedBy = (reference: string) =>
 			transactions.findOneByOrFail({importId: imported.body.id, entryReference: reference});
@@ -3256,7 +3269,11 @@ describe('Bank imports', () => {
 			resolution: null,
 			resolvedTransactionId: null,
 		});
-		await add(final.body.id, [notSentNew.id, notSentNext.id]).expect(409);
+		expect((await add(final.body.id, [notSentNew.id, notSentNext.id]).expect(409)).body).toEqual({
+			statusCode: 409,
+			code: 'row_added',
+			message: BANK_IMPORT_REQUEST_ERROR_MESSAGES.row_added,
+		});
 		let commitChange!: () => void;
 		const changeHolds = new Promise<void>((resolve) => (commitChange = resolve));
 		let changeStarted!: () => void;

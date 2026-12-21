@@ -290,16 +290,8 @@ export class TestDataService {
 		const tagIds = new Map((await this.tags.findAll(ownerId)).map(({id, name}) => [name, id]));
 		for (const [index, row] of (input.transactions ?? []).entries()) {
 			const id = transactionIds[index];
-			if (row.categorySource === 'MANUAL') {
-				if (!row.category)
-					throw invalidRequest([
-						{
-							field: `transactions.${index}.category`,
-							rule: 'A category the owner chose names the category.',
-						},
-					]);
+			if (row.categorySource === 'MANUAL' && row.category)
 				await this.bankTransactions.updateCategory(ownerId, id, row.category);
-			}
 			if (row.note !== undefined) await this.bankTransactions.updateNote(ownerId, id, row.note);
 			if (row.leftOutOfTotals !== undefined)
 				await this.bankTransactions.updateLeftOutOfTotals(ownerId, id, row.leftOutOfTotals);
@@ -350,7 +342,20 @@ function refuseStatesNoFetchProduces({statementFiles, accounts}: TestBankDataReq
 		const refuse = (field: keyof TestBankAccountInput, rule: string) =>
 			invalidRequest([{field: `accounts.${index}.${field}`, rule}]);
 		if ((account.syncCoveredFrom === undefined) !== (account.syncCoveredThrough === undefined))
-			throw refuse('syncCoveredThrough', 'Bank sync covers days from one day through another.');
+			throw refuse(
+				account.syncCoveredFrom === undefined ? 'syncCoveredFrom' : 'syncCoveredThrough',
+				'Bank sync covers days from one day through another.',
+			);
+		const manual = account.transactions?.findIndex(
+			({categorySource, category}) => categorySource === 'MANUAL' && !category,
+		);
+		if (manual !== undefined && manual >= 0)
+			throw invalidRequest([
+				{
+					field: `accounts.${index}.transactions.${manual}.category`,
+					rule: 'A category the owner chose names the category.',
+				},
+			]);
 		if (
 			account.syncCoveredThrough !== undefined &&
 			account.transactionsFetchedThrough !== undefined &&

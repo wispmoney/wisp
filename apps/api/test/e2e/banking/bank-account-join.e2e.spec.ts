@@ -1,5 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
+import {BANK_CONNECTION_ERROR_MESSAGES, INVALID_REQUEST_CODE} from '@wisp/contracts';
 import type {
 	BankAccountJoinCandidate,
 	BankConnection as BankConnectionResponse,
@@ -15,6 +16,7 @@ import {DataSource, In, Repository} from 'typeorm';
 import {Clock} from '@core/time/clock';
 import {AccountDeletionService} from '@modules/account/account-deletion.service';
 import {Account} from '@modules/account/account.entity';
+import {JOIN_REPEATED, KEEP_APART_JOINED} from '@modules/banking/api/constants/banking-messages.constants';
 import {BankAccountKeptApart} from '@modules/banking/bank-account-kept-apart.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import type {EnableBankingTransaction} from '@modules/banking/enable-banking.types';
@@ -519,16 +521,33 @@ describe('Joining imported accounts into synced ones', () => {
 			join: [{importedAccountId: importedId, syncedAccountId: otherBank.id}],
 			keepApart: [],
 		}).expect(409);
-		expect(notOffered.body).toMatchObject({
-			message: 'These accounts can no longer be joined. Reload and try again.',
+		expect(notOffered.body).toEqual({
+			statusCode: 409,
+			code: 'join_unavailable',
+			message: BANK_CONNECTION_ERROR_MESSAGES.join_unavailable,
 		});
 		await join({join: [], keepApart: [{importedAccountId: importedId, syncedAccountId: otherBank.id}]}).expect(409);
 		await join({join: [{importedAccountId: importedId, syncedAccountId: theirs.id}], keepApart: []}).expect(404);
 		await join({join: [{importedAccountId: synced.id, syncedAccountId: importedId}], keepApart: []}).expect(409);
-		await join({
+		const joinedAndKeptApart = await join({
 			join: [{importedAccountId: importedId, syncedAccountId: synced.id}],
 			keepApart: [{importedAccountId: importedId, syncedAccountId: synced.id}],
 		}).expect(400);
+		expect(joinedAndKeptApart.body).toMatchObject({
+			code: INVALID_REQUEST_CODE,
+			fields: [{field: 'keepApart', rule: KEEP_APART_JOINED}],
+		});
+		const joinedTwice = await join({
+			join: [
+				{importedAccountId: importedId, syncedAccountId: synced.id},
+				{importedAccountId: importedId, syncedAccountId: otherBank.id},
+			],
+			keepApart: [],
+		}).expect(400);
+		expect(joinedTwice.body).toMatchObject({
+			code: INVALID_REQUEST_CODE,
+			fields: [{field: 'join', rule: JOIN_REPEATED}],
+		});
 
 		expect(await rowsOf(importedId)).toHaveLength(1);
 		expect(await candidatesOf(agent)).toEqual([

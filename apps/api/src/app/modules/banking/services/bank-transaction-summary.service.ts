@@ -119,6 +119,8 @@ import {
 	ReportScopeService,
 	askedPeriod,
 	chartRange,
+	futurePeriodRefusal,
+	rangeRefusal,
 	reportCalendar,
 	reportPeriod,
 } from './report-scope.service';
@@ -230,7 +232,7 @@ export class BankTransactionSummaryService {
 		const {period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
 		const start = grid.startOf(period);
-		if (start > asOf) throw invalidRequest([{field: 'period', rule: PERIOD_SPENDING_FUTURE_PERIOD}]);
+		if (start > asOf) throw futurePeriodRefusal(scope, PERIOD_SPENDING_FUTURE_PERIOD);
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {bankAccountIds} = report;
 		const readRows = async () => {
@@ -506,7 +508,7 @@ export class BankTransactionSummaryService {
 		const calendar = reportCalendar(owner, scope);
 		const {from, to, first} = chartRange(query, scope, calendar);
 		const starts = periodStarts(interval, from, to, asOf, calendar);
-		if (!starts) throw invalidRequest([{field: 'from', rule: BANKING_TRANSACTION_CASH_FLOW_RANGE}]);
+		if (!starts) throw rangeRefusal(scope, {from, to, asOf}, BANKING_TRANSACTION_CASH_FLOW_RANGE);
 
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const firstDay = first ?? starts[0];
@@ -551,7 +553,7 @@ export class BankTransactionSummaryService {
 		const calendar = reportCalendar(owner, scope);
 		const {from, to, first} = chartRange(query, scope, calendar);
 		const starts = periodStarts(interval, from, to, asOf, calendar);
-		if (!starts) throw invalidRequest([{field: 'from', rule: BANKING_BALANCE_TREND_RANGE}]);
+		if (!starts) throw rangeRefusal(scope, {from, to, asOf}, BANKING_BALANCE_TREND_RANGE);
 
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const firstDay = first ?? starts[0];

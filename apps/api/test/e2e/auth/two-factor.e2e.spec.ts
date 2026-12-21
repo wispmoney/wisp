@@ -84,7 +84,11 @@ describe('Two-factor authentication', () => {
 			authenticatorCode(setup.secret, 1),
 		);
 		expect(wrongPassword.status).toBe(401);
-		expect(wrongPassword.body.code).toBeUndefined();
+		expect(wrongPassword.body).toEqual({
+			statusCode: 401,
+			code: 'invalid_credentials',
+			message: AUTH_ERROR_MESSAGES.invalid_credentials,
+		});
 
 		const withApp = request.agent(httpServer).set('Origin', webOrigin());
 		await withApp
