@@ -33,8 +33,6 @@ export function home(page: Page) {
     outOfDate: line(/Its transactions still count\.$/),
     scopeBand: spending.getByRole('paragraph').filter({has: showAll}),
     showAll,
-    monthBand: spending,
-    pace: spending.getByRole('link', {name: /^Spending through /}),
     balance: section('Total balance').or(phoneBalance).filter({visible: true}),
     phoneBalance,
     emptyStateTitle: main.getByRole('heading', {

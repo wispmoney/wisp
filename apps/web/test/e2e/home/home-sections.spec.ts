@@ -163,6 +163,28 @@ test('a category below its usual reads so, and a month with nothing unusual give
   await expect(home(page).section('Stands out this month')).toHaveCount(0);
 });
 
+test('with nothing standing out and nothing coming up, the latest transactions take the free rows', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    syncedAt: '2026-11-05T11:00:00.000Z',
+    accounts: [
+      {
+        transactionsFetchedThrough: '2026-11-05',
+        transactions: Array.from({length: 15}, (_, index) =>
+          paid(`2026-10-${10 + index}`, '-3.00', `Example Shop ${index + 1}`, 'SHOPPING'),
+        ),
+      },
+    ],
+  });
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/');
+  await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(12);
+  await expect(home(page).section('Stands out this month')).toHaveCount(0);
+  await expect(home(page).section('Coming up')).toHaveCount(0);
+});
+
 test('while the month has no data yet, Home opens on the month the data runs to, names a bank holding it back, and keeps a bill due after the data ends coming up, not late', async ({
   page,
   bankData,

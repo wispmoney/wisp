@@ -39,12 +39,11 @@ const readCache = (page: Page) =>
   );
 
 const offlineStatus = (page: Page) => page.getByRole('status').filter({hasText: /^Offline/});
-const paceFigure = (page: Page) => home(page).pace.getByText('€1,200', {exact: true});
 const reviewBadge = (page: Page, count: number) =>
   page.getByRole('link', {name: `Transactions, ${count} uncategorized`}).first();
 const purchases = (page: Page) =>
   page.getByRole('region', {name: 'One-off purchases'}).getByRole('listitem');
-const phoneHeader = (page: Page) => page.locator('header').filter({visible: true});
+const phoneHeader = (page: Page) => page.getByTestId('app-phone-header');
 const LOGO_URL = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#2563eb"/></svg>',
 )}`;
@@ -69,7 +68,7 @@ async function mockBankLogos(page: Page) {
 }
 
 async function openSavedHome(page: Page) {
-  await page.goto('/insights?period=2026-09');
+  await page.goto('/trends?period=2026-09');
   await expect(purchases(page)).toContainText('Example Sofa');
   await page
     .getByRole('navigation', {name: 'Primary'})
@@ -115,7 +114,7 @@ test.describe('saved Home', () => {
       .click();
     await expect(bankLogo(page)).toBeVisible();
     await page.goBack();
-    await expect(paceFigure(page)).toBeVisible();
+    await expect(home(page).figure).toHaveText('€1,200.00');
     const savedQueries = async () => {
       await page.clock.runFor(1100);
       return (await readCache(page))?.clientState.queries ?? [];
@@ -154,16 +153,16 @@ test.describe('saved Home', () => {
     await context.setOffline(true);
     await page.goto('/');
     await expect(offlineStatus(page)).toContainText('updated 13:00');
-    await expect(paceFigure(page)).toBeVisible();
+    await expect(home(page).figure).toHaveText('€1,200.00');
     await expect(reviewBadge(page, 3)).toBeVisible();
   });
 
-  test('offline, Insights steps between the saved months', async ({page, context, bankData}) => {
+  test('offline, Trends steps between the saved months', async ({page, context, bankData}) => {
     await openSavedHomeOffline(page, context, bankData);
-    await page.goto('/insights?period=2026-09');
+    await page.goto('/trends?period=2026-09');
     await expect(purchases(page)).toContainText('Example Sofa');
     await page.getByRole('button', {name: 'Previous month'}).click();
-    await expect(page).toHaveURL('/insights?period=2026-08');
+    await expect(page).toHaveURL('/trends?period=2026-08');
     await expect(spentFigure(page, 'August 2026')).toHaveText('Spent');
     await expect(page.getByText('Example Sofa')).toHaveCount(0);
     await page.getByRole('button', {name: 'Next month'}).click();
@@ -171,15 +170,15 @@ test.describe('saved Home', () => {
     await expect(purchases(page)).toContainText('Example Sofa');
   });
 
-  test('offline, a phone header says Offline beside its title, as a word at 390px and on Home and as an icon at 320px', async ({
+  test('offline, a phone header says Offline beside its title or balance, as a word at 390px and on Home and as an icon at 320px', async ({
     page,
     context,
     bankData,
   }) => {
     await openSavedHomeOffline(page, context, bankData);
-    await page.goto('/insights/categories/HOUSING_AND_UTILITIES');
+    await page.goto('/trends/categories/HOUSING_AND_UTILITIES');
     await page.setViewportSize({width: 390, height: 844});
-    await expect(phoneHeader(page).getByRole('link', {name: 'Back to Insights'})).toBeVisible();
+    await expect(phoneHeader(page).getByRole('link', {name: 'Back to Trends'})).toBeVisible();
     const phoneOffline = phoneHeader(page)
       .getByRole('status')
       .filter({hasText: /^Offline/});
@@ -195,11 +194,11 @@ test.describe('saved Home', () => {
     expect(icon.width).toBeLessThan(20);
     expect(narrow.x + narrow.width).toBeLessThanOrEqual(icon.x);
     await page.goto('/');
-    const greeting = await boxOf(phoneHeader(page).getByRole('heading', {level: 1}));
+    const balance = await boxOf(home(page).phoneBalance);
     const word = await boxOf(phoneOffline);
     expect(word.width).toBeGreaterThan(40);
     expect(word.width).toBeLessThan(80);
-    expect(greeting.x + greeting.width).toBeLessThanOrEqual(word.x);
+    expect(balance.x + balance.width).toBeLessThanOrEqual(word.x);
     expect(word.x + word.width).toBeLessThanOrEqual(320);
   });
 
@@ -218,7 +217,7 @@ test.describe('saved Home', () => {
       .click();
     await expect(bankLogo(page)).toBeVisible();
     await page.goBack();
-    await expect(paceFigure(page)).toBeVisible();
+    await expect(home(page).figure).toHaveText('€1,200.00');
     await expect
       .poll(async () => {
         await page.clock.runFor(1100);
@@ -229,7 +228,7 @@ test.describe('saved Home', () => {
       .toBe(true);
     await context.setOffline(true);
     await page.goto('/');
-    await expect(paceFigure(page)).toBeVisible();
+    await expect(home(page).figure).toHaveText('€1,200.00');
 
     await page
       .getByRole('navigation', {name: 'Primary'})
@@ -237,7 +236,7 @@ test.describe('saved Home', () => {
       .click();
     await expect(bankLogo(page)).toBeVisible();
     await page.goBack();
-    await expect(paceFigure(page)).toBeVisible();
+    await expect(home(page).figure).toHaveText('€1,200.00');
 
     await bankData({
       accounts: [{transactions: [toCategorize('2026-11-04', '-6.00', 'Example Kiosk')]}],
@@ -269,14 +268,14 @@ test.describe('saved Home', () => {
           response,
         );
       });
-    await page.goto('/insights?period=2026-07');
+    await page.goto('/trends?period=2026-07');
     await expect(purchases(page)).toContainText('Example Furniture');
     for (const [month, bought] of [
       ['2026-08', 'Example Laptop'],
       ['2026-09', 'Example Sofa'],
     ]) {
       await page.getByRole('button', {name: 'Next month'}).click();
-      await expect(page).toHaveURL(`/insights?period=${month}`);
+      await expect(page).toHaveURL(`/trends?period=${month}`);
       await expect(purchases(page)).toContainText(bought);
       await page.clock.runFor(1100);
     }
@@ -339,7 +338,7 @@ test('logout removes saved Home data and prevents an offline reload from reopeni
   expect(await readCache(page)).toBe(null);
   expect(await rowCounts()).toEqual([]);
   await context.setOffline(true);
-  await page.goto('/insights?period=2026-09');
+  await page.goto('/trends?period=2026-09');
   await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
   await expect(spentFigure(page, 'September 2026')).toHaveCount(0);
 });

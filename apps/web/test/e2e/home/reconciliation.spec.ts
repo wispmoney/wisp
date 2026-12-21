@@ -1,4 +1,5 @@
 import {expect, test, transactionList} from '../../fixtures';
+import {filterChip} from '../../utils/transaction-filters';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -43,7 +44,7 @@ test.beforeEach(async ({page, bankData}) => {
 });
 
 test('a category’s total in a month matches its transactions in Transactions', async ({page}) => {
-  await page.goto('/insights?period=2026-08');
+  await page.goto('/trends?period=2026-08');
   const row = page
     .getByRole('region', {name: 'By category'})
     .getByRole('listitem')
@@ -58,11 +59,11 @@ test('a category’s total in a month matches its transactions in Transactions',
   expect(JSON.parse(search.get('cashFlows')!)).toEqual(['SPENDING']);
   const list = transactionList(page);
   await expect(list.rows).toHaveCount(2);
-  await expect(list.totalsFigures).toHaveText(['2 transactions', '€50.00', '€0.00', '-€50.00']);
+  await expect(list.summary).toHaveText('2 transactions · Spent €50.00');
 });
 
 test('an income source in a month matches its transactions in Transactions', async ({page}) => {
-  await page.goto('/insights?tab=cash&period=2026-08');
+  await page.goto('/trends?tab=cash&period=2026-08');
   const source = page
     .getByRole('region', {name: /^Where your money went/})
     .getByRole('link', {name: /Example Employer/});
@@ -72,8 +73,8 @@ test('an income source in a month matches its transactions in Transactions', asy
   const search = new URL(page.url()).searchParams;
   expect(search.get('merchantGroup')).toBeTruthy();
   expect(JSON.parse(search.get('cashFlows')!)).toEqual(['INCOME']);
-  await expect(page.getByRole('button', {name: 'Remove filter: Example Employer'})).toBeVisible();
+  await expect(filterChip(page, 'Example Employer')).toBeVisible();
   const list = transactionList(page);
   await expect(list.rows).toHaveCount(1);
-  await expect(list.totalsFigures.first()).toHaveText('1 transaction');
+  await expect(list.summary).toHaveText('1 transaction · Received €2,000.00');
 });

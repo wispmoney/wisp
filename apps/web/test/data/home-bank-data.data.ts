@@ -126,13 +126,17 @@ export const waitingToCategorize = (): TestBankDataRequest[] =>
     accounts: [
       {
         balance: '100.00',
-        transactions: Array.from({length: 310}, (_, index) => ({
-          amount: '-1.00',
-          bookingDate: `2026-11-0${(index % 4) + 1}`,
-          counterpartyName: `Example Shop ${part}-${index}`,
-          categoryStatus: 'PENDING' as const,
-          categoryWaitingUntil: '2026-12-03',
-        })),
+        transactionsFetchedThrough: '2026-11-05',
+        transactions: [
+          paid('2024-12-01', '1.00', 'Example Interest', 'INCOME'),
+          ...Array.from({length: 310}, (_, index) => ({
+            amount: '-1.00',
+            bookingDate: `2026-11-0${(index % 4) + 1}`,
+            counterpartyName: `Example Shop ${part}-${index}`,
+            categoryStatus: 'PENDING' as const,
+            categoryWaitingUntil: '2026-12-03',
+          })),
+        ],
       },
     ],
   }));

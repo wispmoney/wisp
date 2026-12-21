@@ -6,15 +6,13 @@ import {
   oldAndNewAccountsHome,
   shortHistoryHome,
 } from '../../data/home-bank-data.data';
-import {expect, home, sidebar, test} from '../../fixtures';
+import {expect, home, sidebar, test, transactionList, transactionRow} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {boxOf, pageScroller} from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
-const spentSummary = (page: Page) =>
-  page.getByRole('main').getByText(/^[\d,]+ transactions? · Spent /);
-const listed = (page: Page, name: string) =>
-  page.getByRole('main').getByRole('listitem').filter({hasText: name});
+const spentSummary = (page: Page) => transactionList(page).summary;
+const listed = (page: Page, name: string) => transactionRow(page, name).root;
 const opened = (page: Page) => new URL(page.url()).searchParams;
 const amsterdamDay = (day: string) => new Date(`${day}T00:00:00+02:00`).toISOString();
 
@@ -76,6 +74,7 @@ for (const {device, viewport} of [
       const {chart, delta, figure, onlyDay, pickedReading} = home(page);
       await chart.focus();
       await page.keyboard.press('Home');
+      await expect(delta).toHaveText('Same as usual Usual €950.00');
       for (let day = 1; day < 4; day++) await page.keyboard.press('ArrowRight');
       await expect(delta).toHaveText('€41.20 more than usual Usual €950.00');
       await page.keyboard.press('ArrowRight');

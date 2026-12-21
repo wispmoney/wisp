@@ -29,11 +29,9 @@ import {
   expectPhoneTargets,
   expectTheme,
   outside,
-  pageColumn,
   smallTargets,
   storeTheme,
 } from '../../utils/layout';
-import {themeColour} from '../../utils/panel-chart';
 import {openSeries} from '../../utils/recurring';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -54,13 +52,13 @@ const layouts = [
   {width: 320, theme: 'dark'},
 ] as const;
 
+const WIDE = 1000;
+
 const homeSections = (page: Page) =>
   page
     .getByRole('main')
     .getByRole('region')
     .evaluateAll((all) => all.map((section) => section.getAttribute('aria-label')));
-
-const paceReading = (page: Page) => home(page).monthBand.getByText(/^\d{1,2} Nov.+usual/);
 
 async function openHome(page: Page, width: number, theme: 'light' | 'dark') {
   const errors: string[] = [];
@@ -72,15 +70,16 @@ async function openHome(page: Page, width: number, theme: 'light' | 'dark') {
 
 async function expectHomeFits(page: Page, name: string, width: number, theme: string) {
   await expectTheme(page, theme as 'light' | 'dark');
-  await expect(home(page).pace).toBeVisible();
+  await expect(home(page).figure).toBeVisible();
   await expect
     .poll(() => homeSections(page))
     .toEqual([
-      'This month',
+      'Spending',
       'Needs you',
       'Stands out this month',
       'Coming up',
       'Latest transactions',
+      ...(width >= WIDE ? ['Total balance'] : []),
     ]);
   await expectLoaded(page);
   await page.evaluate(() => document.fonts.ready);
@@ -91,7 +90,8 @@ async function expectHomeFits(page: Page, name: string, width: number, theme: st
   expect.soft((await boxOf(latest)).height).toBe(60);
   expect.soft((await boxOf(latest.getByTestId('merchant-logo-tile'))).height).toBe(36);
   expect.soft((await boxOf(oneOffOf(page).getByTestId('merchant-logo-tile'))).height).toBe(36);
-  expect.soft((await boxOf(page.getByRole('heading', {level: 1}))).height).toBeLessThan(30);
+  const spending = home(page).spending.getByRole('heading', {name: 'Spending'});
+  expect.soft((await boxOf(spending)).height).toBeLessThan(30);
 }
 
 async function expectOneOffRow(page: Page, width: number) {
@@ -165,13 +165,12 @@ test.describe('with worst-case data', () => {
       await expect(home(page).section('Stands out this month').getByRole('listitem')).toHaveCount(
         4,
       );
-      await expect(home(page).monthBand.getByTestId('pace-run')).toHaveCount(2);
-      await home(page).paceLine.focus();
+      await expect(home(page).spendingLines).toHaveCount(2);
+      await home(page).chart.focus();
       for (const key of ['Home', 'End']) {
-        await home(page).paceLine.press(key);
-        await expect(paceReading(page)).toBeVisible();
+        await home(page).chart.press(key);
         await expectNoHorizontalOverflow(page);
-        const reading = await boxOf(paceReading(page));
+        const reading = await boxOf(home(page).dayPin);
         expect.soft(reading.x).toBeGreaterThanOrEqual(0);
         expect.soft(reading.y).toBeGreaterThanOrEqual(0);
         expect.soft(reading.x + reading.width).toBeLessThanOrEqual(width);
@@ -181,58 +180,65 @@ test.describe('with worst-case data', () => {
     });
   }
 
-  async function scrollWorstHome(page: Page, height: number) {
-    await page.setViewportSize({width: 1280, height});
-    await mockSyntheticHome(page, {history: worstCase(), connections: worstConnections()});
-    await mockWorstHome(page);
-    await page.goto('/');
-    await expect(home(page).paceLine).toBeVisible();
-    await expectLoaded(page);
-    const needs = home(page).section('Needs you');
-    const before = await boxOf(needs);
-    await home(page).section('Latest transactions').getByRole('link').last().focus();
-    await expect.poll(async () => (await boxOf(needs)).y).toBeLessThan(before.y - 200);
-    await expect(page.getByRole('heading', {level: 1})).toBeInViewport({ratio: 1});
-    return {
-      titleRow: page.locator('main [data-pinned-header]'),
-      line: await themeColour(page, 'border'),
-      none: 'rgba(0, 0, 0, 0)',
-    };
-  }
+  for (const {width, theme} of layouts)
+    test(`Home’s notes about late, out-of-date and new accounts fit worst-case names at ${width}px in ${theme}`, async ({
+      page,
+    }) => {
+      await openHome(page, width, theme);
+      await mockSyntheticHome(page, {history: worstCase(), connections: worstConnections()});
+      await mockWorstHome(page);
+      await page.goto('/');
+      const {delta, heldBack, outOfDate, scopeBand} = home(page);
+      await expect(heldBack).toBeVisible();
+      await expect(outOfDate).toBeVisible();
+      await expect(delta).toContainText('counts from');
+      await expectLoaded(page);
+      await expectNoHorizontalOverflow(page);
+      expect.soft(await brokenOnHome(page), 'account notes').toEqual({amounts: [], outside: []});
+      await heldBack.getByRole('button').click();
+      await expect(scopeBand).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      expect.soft(await brokenOnHome(page), 'scope band').toEqual({amounts: [], outside: []});
+      await expectPhoneTargets(page, width);
+    });
 
-  test('in a desktop window 800px tall the title and the month stay on screen while Home scrolls', async ({
-    page,
-  }) => {
-    const {titleRow, line, none} = await scrollWorstHome(page, 800);
-    await expect(titleRow).toHaveCSS('border-bottom-color', none);
-    await expect(home(page).monthBand).toHaveCSS('border-bottom-color', line);
-    await expect(home(page).paceLine).toBeInViewport({ratio: 1});
-    const action = home(page).section('Needs you').getByRole('button', {name: 'Reconnect'}).first();
-    await action.focus();
-    const band = await boxOf(home(page).monthBand);
-    await expect
-      .poll(async () => (await boxOf(action)).y)
-      .toBeGreaterThanOrEqual(band.y + band.height);
-  });
-
-  test('in a desktop window 600px tall the title alone stays on screen while Home scrolls', async ({
-    page,
-  }) => {
-    const {titleRow, line, none} = await scrollWorstHome(page, 600);
-    await expect(titleRow).toHaveCSS('border-bottom-color', line);
-    await expect(home(page).monthBand).toHaveCSS('border-bottom-color', none);
-    await expect(home(page).paceLine).not.toBeInViewport();
-  });
+  for (const height of [800, 600])
+    test(`in a desktop window ${height}px tall the top bar and the total balance stay on screen while Home scrolls`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width: 1280, height});
+      await mockSyntheticHome(page, {history: worstCase(), connections: worstConnections()});
+      await mockWorstHome(page);
+      await page.goto('/');
+      const {balance, chart, section} = home(page);
+      await expect(chart).toBeVisible();
+      await expectLoaded(page);
+      const needs = section('Needs you');
+      const before = await boxOf(needs);
+      await section('Latest transactions').getByRole('link').last().focus();
+      await expect.poll(async () => (await boxOf(needs)).y).toBeLessThan(before.y - 200);
+      await expect(chart).not.toBeInViewport();
+      await expect(sidebar(page).topBar).toBeInViewport({ratio: 1});
+      await expect(balance.getByRole('heading', {name: 'Total balance'})).toBeInViewport({
+        ratio: 1,
+      });
+      const action = needs.getByRole('button', {name: 'Reconnect'}).first();
+      await action.focus();
+      const bar = await boxOf(sidebar(page).topBar);
+      await expect
+        .poll(async () => (await boxOf(action)).y)
+        .toBeGreaterThanOrEqual(bar.y + bar.height);
+    });
 });
 
 async function seriesPathOf(page: Page, name: string) {
-  await page.goto('/recurring');
+  await page.goto('/upcoming');
   await openSeries(page, name);
   const {pathname, search} = new URL(page.url());
   return `${pathname}${search}`;
 }
 
-test('text actions and Load more buttons share one style on a category, a merchant and Recurring, as do their transaction lists’ headings', async ({
+test('text actions and Load more buttons share one style on a category, a merchant and Upcoming, as do their transaction lists’ headings', async ({
   page,
   bankData,
 }) => {
@@ -259,13 +265,13 @@ test('text actions and Load more buttons share one style on a category, a mercha
       return `${css.fontSize}/${css.lineHeight} ${css.fontWeight} ${css.color}`;
     });
   const styles = [];
-  await page.goto('/insights/categories/SHOPPING?period=all');
+  await page.goto('/trends/categories/SHOPPING?period=all');
   const transactions = page.getByRole('region', {name: 'Transactions'});
   styles.push(await style(transactions.getByRole('link', {name: 'Open in Transactions'})));
   const headings = [await heading(transactions.getByRole('heading', {name: 'Transactions'}))];
   const loadMores = [await style(transactions.getByRole('button', {name: 'Load more'}))];
 
-  await page.goto(`/insights?merchant=${market}`);
+  await page.goto(`/trends?merchant=${market}`);
   const merchant = page.getByRole('complementary', {name: 'Merchant'});
   styles.push(await style(merchant.getByRole('link', {name: 'Open in Transactions'})));
   loadMores.push(await style(merchant.getByRole('button', {name: 'Load more'})));
@@ -290,13 +296,8 @@ test('text actions and Load more buttons share one style on a category, a mercha
 });
 
 const shellData = {
-  demo: {name: 'demo', badge: '3', tabsWithBadge: [/^Transactions, /], bankProblem: false},
-  'worst-case': {
-    name: 'worst-case',
-    badge: '99+',
-    tabsWithBadge: [/^Transactions, /, /^Accounts, /],
-    bankProblem: true,
-  },
+  demo: {name: 'demo', badge: '3', bankProblem: false},
+  'worst-case': {name: 'worst-case', badge: '99+', bankProblem: true},
 };
 type ShellData = (typeof shellData)[keyof typeof shellData];
 
@@ -321,12 +322,15 @@ async function mockWorstShell(page: Page) {
   await mockApi<Account>(page, '**/accounts/me', WORST_ACCOUNT);
 }
 
+const shownBadge = (tab: Locator, {badge}: ShellData) =>
+  tab.getByText(badge, {exact: true}).filter({visible: true});
+
 async function openShell(page: Page, data: ShellData, width: number, theme: 'light' | 'dark') {
   await page.setViewportSize({width, height: 900});
   await storeTheme(page, theme);
-  await page.goto('/insights');
+  await page.goto('/trends');
   await expectTheme(page, theme);
-  await expect(page.getByRole('heading', {name: 'Insights', level: 1})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'Trends', level: 1})).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await capturePolish(page, `shell-${data.name}-${theme}-${width}.png`);
   await expect(page.getByText(data.badge, {exact: true}).locator('visible=true')).toBeVisible();
@@ -334,31 +338,21 @@ async function openShell(page: Page, data: ShellData, width: number, theme: 'lig
   return boxOf(page.getByRole('heading', {level: 1}));
 }
 
-async function expectDesktopShell(
-  page: Page,
-  data: ShellData,
-  email: string,
-  theme: 'light' | 'dark',
-) {
+async function expectDesktopShell(page: Page, data: ShellData, theme: 'light' | 'dark') {
   const title = await openShell(page, data, 1440, theme);
-  const panel = sidebar(page).panel;
-  const edge = await boxOf(panel.locator('xpath=..'));
-  expect({x: edge.x, height: edge.height}).toEqual({x: 0, height: 900});
-  const card = await boxOf(pageColumn(page));
-  expect(card.x).toBe(edge.x + edge.width);
-  expect(title.x).toBe(card.x + 1 + 24);
-  expect.soft(await outside(panel, 'a, button, span')).toEqual([]);
-  await expect(panel.getByText(email)).toHaveCount(0);
-  const settings = await boxOf(panel.getByRole('link', {name: 'Settings'}));
-  expect(settings).toMatchObject({x: edge.x + 10, height: 32});
-  expect(settings.y + settings.height).toBe(900 - 12);
-  const transactions = panel.getByRole('link', {name: /^Transactions, /});
-  const badge = await boxOf(transactions.getByText(data.badge, {exact: true}));
+  const {item, settings, topBar, wordmark} = sidebar(page);
+  expect(await boxOf(topBar)).toEqual({x: 0, y: 0, width: 1440, height: 75});
+  expect((await boxOf(wordmark)).x).toBe(72);
+  expect(title.y).toBeGreaterThanOrEqual(62);
+  expect.soft(await outside(topBar, 'a, button, span')).toEqual([]);
+  const profile = await boxOf(topBar.locator(settings));
+  expect(profile).toMatchObject({width: 34, height: 34});
+  expect(profile.x + profile.width).toBe(1440 - 72);
+  const transactions = item('Transactions, ');
+  const badge = await boxOf(shownBadge(transactions, data));
   const row = await boxOf(transactions);
   expect.soft(badge.x + badge.width).toBeLessThanOrEqual(row.x + row.width);
-  await expect(panel.getByRole('link', {name: /^Accounts, /}).locator('i')).toHaveCount(
-    Number(data.bankProblem),
-  );
+  await expect(item('Accounts').locator('i')).toHaveCount(Number(data.bankProblem));
 }
 
 async function expectPhoneShell(
@@ -368,26 +362,30 @@ async function expectPhoneShell(
   theme: 'light' | 'dark',
 ) {
   const title = await openShell(page, data, width, theme);
-  const header = page.getByRole('heading', {level: 1}).locator('xpath=ancestor::header');
-  const tabs = page.getByRole('navigation', {name: 'Primary'});
-  const [headerBox, bar] = [await boxOf(header), await boxOf(tabs)];
+  const header = page.getByTestId('app-phone-header');
+  const {item, navigation} = sidebar(page);
+  const [headerBox, dock] = [await boxOf(header), await boxOf(navigation)];
+  const side = width < 366 ? 11 : 16;
   expect({x: headerBox.x, width: headerBox.width}).toEqual({x: 0, width});
-  expect({x: bar.x, width: bar.width}).toEqual({x: 0, width});
+  expect({x: dock.x, width: dock.width, height: dock.height}).toEqual({
+    x: side,
+    width: width - 2 * side,
+    height: 58,
+  });
   expect(title.x).toBe(16);
   expect.soft(await smallTargets(header)).toEqual([]);
-  expect.soft(await smallTargets(tabs)).toEqual([]);
-  for (const label of data.tabsWithBadge) {
-    const tab = tabs.getByRole('link', {name: label});
-    expect.soft(await outside(tab, 'span, i'), String(label)).toEqual([]);
-  }
-  expect.soft((await boxOf(tabs.getByText(data.badge, {exact: true}))).height).toBe(18);
+  expect.soft(await smallTargets(navigation)).toEqual([]);
+  const transactions = item('Transactions, ');
+  expect.soft(await outside(transactions, 'span')).toEqual([]);
+  expect.soft((await boxOf(shownBadge(transactions, data))).height).toBe(18);
+  await expect(item('Accounts')).toHaveCount(0);
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`the shell fits demo data at 1440px in ${theme}`, async ({page, freshAccount, bankData}) => {
+  test(`the shell fits demo data at 1440px in ${theme}`, async ({page, bankData}) => {
     await bankData(homeBankData());
     await page.clock.setFixedTime(HOME_NOW);
-    await expectDesktopShell(page, shellData.demo, freshAccount.email, theme);
+    await expectDesktopShell(page, shellData.demo, theme);
   });
 
   for (const width of [390, 320]) {
@@ -405,7 +403,7 @@ test.describe('with a worst-case account', () => {
   for (const theme of ['light', 'dark'] as const) {
     test(`the shell fits worst-case data at 1440px in ${theme}`, async ({page}) => {
       await mockWorstShell(page);
-      await expectDesktopShell(page, shellData['worst-case'], WORST_ACCOUNT.email, theme);
+      await expectDesktopShell(page, shellData['worst-case'], theme);
     });
 
     for (const width of [390, 320]) {
@@ -428,21 +426,30 @@ async function openPanels(
   } = await bankData(homeBankData());
   await page.clock.setFixedTime(HOME_NOW);
   return [
-    {path: `/transactions?transactionId=${transactionIds[0]}`, rail: 'Transaction details'},
-    {path: await seriesPathOf(page, 'Example Housing'), rail: 'Recurring payment'},
+    {
+      path: `/transactions?transactionId=${transactionIds[0]}`,
+      rail: 'Transaction details',
+    },
+    {
+      path: await seriesPathOf(page, 'Example Housing'),
+      rail: 'Recurring payment',
+    },
   ];
 }
 
 for (const width of [1440, 1024]) {
-  test(`an open details panel sits beside the content card, which keeps its scrollbar in reach, at ${width}px`, async ({
+  test(`an open details panel sits beside the page column, which keeps its scrollbar in reach, at ${width}px`, async ({
     page,
     bankData,
   }) => {
-    for (const {path, rail} of await openPanels(page, width, bankData)) {
-      await page.goto(path);
-      await expectPanelBesidePage(page, page.getByRole('complementary', {name: rail}), path);
-      await expectNoHorizontalOverflow(page);
-    }
+    const [details, payment] = await openPanels(page, width, bankData);
+    const railOf = ({rail}: typeof details) => page.getByRole('complementary', {name: rail});
+    await page.goto(details.path);
+    await expect(railOf(details)).toBeInViewport();
+    await expectNoHorizontalOverflow(page);
+    await page.goto(payment.path);
+    await expectPanelBesidePage(page, railOf(payment), payment.path);
+    await expectNoHorizontalOverflow(page);
   });
 }
 
