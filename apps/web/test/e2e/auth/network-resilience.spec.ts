@@ -153,10 +153,12 @@ test.describe('saved app', () => {
   test('keeps loaded bank connections visible when a refresh fails', async ({page, bankData}) => {
     await bankData(COFFEE);
     const requests = await syncingThenFailing(page, (route) => route.abort('failed'));
+    await page.clock.install();
     await page.goto('/accounts');
     const bank = page.getByRole('region', {name: 'ABN AMRO'});
     await expect(bank).toBeVisible();
-    await expect.poll(requests, {timeout: 12_000}).toBeGreaterThan(1);
+    await page.clock.runFor(5_000);
+    await expect.poll(requests).toBeGreaterThan(1);
     await expect(offlineStatus(page)).toBeVisible();
     await expect(bank).toBeVisible();
     await expect(page.getByText("Couldn't load accounts")).toBeHidden();
@@ -167,9 +169,11 @@ test.describe('saved app', () => {
     const requests = await syncingThenFailing(page, (route) =>
       fulfillError(route, 503, 'Unavailable'),
     );
+    await page.clock.install();
     await page.goto('/accounts');
     await expect(page.getByRole('region', {name: 'ABN AMRO'})).toBeVisible();
-    await expect.poll(requests, {timeout: 12_000}).toBeGreaterThan(1);
+    await page.clock.runFor(5_000);
+    await expect.poll(requests).toBeGreaterThan(1);
     await expect(page.getByRole('heading', {name: "Couldn't load accounts"})).toBeVisible();
     await expect(offlineStatus(page)).toBeHidden();
   });
