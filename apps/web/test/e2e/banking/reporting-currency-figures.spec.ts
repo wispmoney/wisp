@@ -30,8 +30,8 @@ type BankData = (data: TestBankDataRequest) => Promise<unknown>;
 
 const FIRST_MONTH = '2026-06';
 
-async function inEuroAndPound(bankData: BankData) {
-  const data = cashFlowBankData({firstMonth: FIRST_MONTH});
+async function inEuroAndPound(bankData: BankData, firstMonth = FIRST_MONTH) {
+  const data = cashFlowBankData({firstMonth});
   data.accounts.push({...data.accounts[0], name: 'Example Pound Account', currency: 'GBP'});
   await bankData(data);
 }
@@ -91,7 +91,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     bankData,
   }) => {
     await page.clock.setFixedTime(HOME_NOW);
-    await inEuroAndPound(bankData);
+    await inEuroAndPound(bankData, '2026-10');
     const api = recordSaves(page);
     await page.goto('/insights?period=2026-10');
 
@@ -115,7 +115,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
     bankData,
   }) => {
     await page.clock.setFixedTime(HOME_NOW);
-    await inEuroAndPound(bankData);
+    await inEuroAndPound(bankData, '2026-10');
     expect((await chooseElsewhere(page, 'GBP')).status()).toBe(200);
     await page.goto('/insights?period=2026-10');
     const month = spentFigure(page);
