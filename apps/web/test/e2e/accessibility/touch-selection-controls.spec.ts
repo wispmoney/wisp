@@ -66,61 +66,38 @@ const expirationOption = (page: Page, name: string) =>
     ? page.getByRole('dialog', {name: 'Expiration'}).getByRole('radio', {name, exact: true})
     : page.getByRole('option', {name, exact: true});
 
-test('touch date selection offers finger-sized ranges and, under Custom, a full seven-column calendar on a narrow phone', async ({
+test('touch date selection offers finger-sized ranges and side-by-side From and To fields on a narrow phone', async ({
   page,
   bankData,
 }) => {
   await addPurchase(bankData);
   await page.goto('/transactions');
-  const drawer = await filterPanel(page).open('Date');
-  const ranges = drawer.getByRole('radiogroup', {name: 'Date range'});
-  await expect(ranges.getByRole('radio')).toHaveCount(9);
-  for (const range of await ranges.getByRole('radio').all()) {
+  const filters = filterPanel(page);
+  const sheet = await filters.open('Dates');
+  const ranges = sheet.locator('[aria-pressed]').filter({hasText: /\S/});
+  await expect(ranges).toHaveCount(9);
+  await animationsSettled(sheet);
+  for (const range of await ranges.all())
     expect((await boxOf(range)).height).toBeGreaterThanOrEqual(44);
-  }
-  const calendar = drawer.getByRole('grid');
-  await expect(calendar).toHaveCount(0);
-  await ranges.getByRole('radio', {name: 'Custom', exact: true}).tap();
-  await expect(calendar).toBeInViewport();
-  await expect(drawer).toHaveCSS('overflow-y', 'hidden');
-  await animationsSettled(drawer);
-  const sheet = await boxOf(drawer);
-  expect(sheet.y).toBeGreaterThanOrEqual(0);
-  expect(sheet.y + sheet.height).toBeLessThanOrEqual(page.viewportSize()!.height);
-  const month = drawer.getByRole('combobox', {name: 'Month:'});
-  await expect(month).toBeVisible();
-  expect((await boxOf(month)).height).toBeGreaterThanOrEqual(44);
-  const previous = await boxOf(drawer.getByRole('button', {name: 'Go to previous month'}));
-  const next = await boxOf(drawer.getByRole('button', {name: 'Go to next month'}));
-  const monthBox = await boxOf(month);
-  const yearBox = await boxOf(drawer.getByRole('combobox', {name: 'Year:'}));
-  expect(previous.height).toBeGreaterThanOrEqual(44);
-  expect(yearBox.height).toBeGreaterThanOrEqual(44);
-  expect(previous.x + previous.width).toBeLessThanOrEqual(monthBox.x);
-  expect(yearBox.x + yearBox.width).toBeLessThanOrEqual(next.x);
-  const week = calendar.getByRole('row').nth(2);
-  const cells = await week.getByRole('gridcell').evaluateAll((items) =>
-    items.map((item) => ({
-      cell: item.parentElement!.getBoundingClientRect().width,
-      hit: item.getBoundingClientRect().width,
-      height: item.getBoundingClientRect().height,
-    })),
+  const box = await boxOf(sheet);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  const [from, to] = await Promise.all(
+    ['From', 'To'].map((name) => boxOf(sheet.getByLabel(name, {exact: true}))),
   );
-  expect(cells).toHaveLength(7);
-  for (const cell of cells) {
-    expect(cell.hit).toBeCloseTo(cell.cell, 0);
-    expect(cell.height).toBeGreaterThanOrEqual(44);
-  }
+  expect(from.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(from.y - to.y)).toBeLessThan(1);
+  expect(from.x + from.width).toBeLessThanOrEqual(to.x);
+  expect(to.x + to.width).toBeLessThanOrEqual(box.x + box.width);
   await expectNoHorizontalOverflow(page);
-  const bounds = await boxOf(drawer);
-  const lastDay = await boxOf(week.getByRole('gridcell').last());
-  expect(lastDay.x + lastDay.width).toBeLessThanOrEqual(bounds.x + bounds.width);
-  await calendar.getByRole('gridcell', {name: '5', exact: true}).tap();
-  await expect(page).toHaveURL(/[?&]date=/);
-  const thisMonth = ranges.getByRole('radio', {name: 'This month', exact: true});
+  const thisMonth = filters.choice('This month');
   await thisMonth.tap();
-  await expect(thisMonth).toBeChecked();
-  await expect(calendar).toHaveCount(0);
+  await expect(thisMonth).toHaveAttribute('aria-pressed', 'true');
+  await filters.close();
+  await expect(page).toHaveURL(/[?&]date=/);
+  expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual([
+    8,
+  ]);
 });
 
 for (const {width, triggerHeight} of [
@@ -156,16 +133,12 @@ async function swipeFilterUp(page: Page) {
     page.context().browser()?.browserType().name() !== 'chromium',
     'Touches are sent through Chromium CDP.',
   );
-  const viewport = filterPanel(page).root.locator('[data-radix-scroll-area-viewport]').last();
-  await expect
-    .poll(() =>
-      filterPanel(page).root.evaluate((element) => element.getBoundingClientRect().bottom),
-    )
-    .toBeLessThanOrEqual(850);
-  const box = await boxOf(viewport);
+  const layer = filterPanel(page).root;
+  await animationsSettled(layer);
+  const box = await boxOf(layer);
   const touch = await page.context().newCDPSession(page);
   const x = box.x + box.width / 2;
-  const y = box.y + box.height - 40;
+  const y = box.y + box.height / 2 + 120;
   await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
   for (let step = 1; step <= 10; step++) {
     await touch.send('Input.dispatchTouchEvent', {
@@ -176,7 +149,13 @@ async function swipeFilterUp(page: Page) {
   }
   await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
   await touch.detach();
-  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect
+    .poll(() =>
+      layer.evaluate((element) =>
+        [...element.querySelectorAll('*')].some((child) => child.scrollTop > 0),
+      ),
+    )
+    .toBe(true);
 }
 
 test('touch category filtering uses readable search text and finger-sized choices', async ({
@@ -185,8 +164,9 @@ test('touch category filtering uses readable search text and finger-sized choice
 }) => {
   await addPurchase(bankData);
   await page.goto('/transactions');
-  const drawer = await filterPanel(page).open('Categories');
-  const search = drawer.getByPlaceholder('Search categories…');
+  const filters = filterPanel(page);
+  const sheet = await filters.open('Category');
+  const search = sheet.getByRole('combobox', {name: 'Find category'});
   await swipeFilterUp(page);
   expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
     [],
@@ -195,26 +175,27 @@ test('touch category filtering uses readable search text and finger-sized choice
   await expect(search).toHaveCSS('font-size', '16px');
   await search.tap();
   await search.fill('Groc');
-  const option = drawer.getByRole('option', {name: 'Groceries', exact: true});
+  const option = filters.option('Groceries');
   expect((await boxOf(option)).height).toBeGreaterThanOrEqual(44);
   await option.tap();
-  await expect(page).toHaveURL(/GROCERIES/);
+  await expect(option).toHaveAttribute('aria-selected', 'true');
   expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual([
     8,
   ]);
+  await filters.close();
+  await expect(page).toHaveURL(/GROCERIES/);
 });
 
-test('on a wide touch screen the filter menu opens with its search box unfocused, and a tap focuses it', async ({
+test('on a wide touch screen the Filters pop-up opens a filter with its search box unfocused, and a tap focuses it', async ({
   page,
   bankData,
 }) => {
   await addPurchase(bankData);
   await page.setViewportSize({width: 1024, height: 850});
   await page.goto('/transactions');
-  const filters = filterPanel(page);
-  await filters.trigger.tap();
-  const search = filters.root.getByRole('searchbox', {name: 'Search filters'});
-  await expect(filters.list).toBeVisible();
+  const layer = await filterPanel(page).open('Category');
+  const search = layer.getByRole('combobox', {name: 'Find category'});
+  await expect(layer.getByRole('option').first()).toBeVisible();
   await expect(search).not.toBeFocused();
   await search.tap();
   await expect(search).toBeFocused();
@@ -242,11 +223,11 @@ test('touch verification-code entry uses readable digits across the phone field'
   await expectNoHorizontalOverflow(page);
 });
 
-test('Insights period and comparison choices are finger-sized and select quietly', async ({
+test('Trends period and comparison choices are finger-sized and select quietly', async ({
   page,
   bankData,
 }) => {
-  await openInsights(page, bankData, cashFlowBankData(), '/insights');
+  await openInsights(page, bankData, cashFlowBankData(), '/trends');
   for (const name of ['Previous month', 'Next month']) {
     const step = await boxOf(page.getByRole('button', {name}));
     expect(Math.min(step.width, step.height)).toBeGreaterThanOrEqual(44);
@@ -296,7 +277,7 @@ test('on a short phone a swipe scrolls the period choices to the whole year', as
     'Touches are sent through Chromium CDP.',
   );
   await page.setViewportSize({width: 320, height: 400});
-  await openInsights(page, bankData, cashFlowBankData(), '/insights');
+  await openInsights(page, bankData, cashFlowBankData(), '/trends');
   await shownPeriod(page, 'Nov 2026').tap();
   const periods = page.getByRole('dialog', {name: 'Choose a month or year'});
   const year = periods.getByRole('radio', {name: 'All of 2026'});
@@ -335,10 +316,12 @@ test('reduced-motion touch selections commit quietly', async ({page, bankData}) 
   await expirationOption(page, '1 year').tap();
   await expect(size).toHaveText('1 year');
   await page.goto('/transactions');
-  const drawer = await filterPanel(page).open('Categories');
+  const filters = filterPanel(page);
+  const sheet = await filters.open('Category');
   await swipeFilterUp(page);
-  await drawer.getByPlaceholder('Search categories…').fill('Groc');
-  await drawer.getByRole('option', {name: 'Groceries', exact: true}).tap();
+  await sheet.getByRole('combobox', {name: 'Find category'}).fill('Groc');
+  await filters.option('Groceries').tap();
+  await filters.close();
   await expect(page).toHaveURL(/GROCERIES/);
   expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
     [],
@@ -366,10 +349,12 @@ for (const support of ['unavailable', 'restricted']) {
     await settingsDialog(page).root.getByRole('button', {name: 'Cancel', exact: true}).tap();
     await settingsDialog(page).root.getByRole('button', {name: 'Close Settings'}).tap();
     await page.getByRole('link', {name: 'Transactions'}).tap();
-    const drawer = await filterPanel(page).open('Categories');
+    const filters = filterPanel(page);
+    const sheet = await filters.open('Category');
     await swipeFilterUp(page);
-    await drawer.getByPlaceholder('Search categories…').fill('Groc');
-    await drawer.getByRole('option', {name: 'Groceries', exact: true}).tap();
+    await sheet.getByRole('combobox', {name: 'Find category'}).fill('Groc');
+    await filters.option('Groceries').tap();
+    await filters.close();
     await expect(page).toHaveURL(/GROCERIES/);
   });
 }
@@ -420,16 +405,16 @@ test.describe('precise-pointer controls', () => {
     await page.keyboard.press('Enter');
     await expect(size).toHaveText('1 year');
     await page.goto('/transactions');
-    await filterPanel(page).open('Categories');
-    const search = page.getByPlaceholder('Search categories…');
-    await expect(search).toHaveCSS('font-size', '14px');
+    const filters = filterPanel(page);
+    const layer = await filters.open('Category');
+    const search = layer.getByRole('combobox', {name: 'Find category'});
     await search.fill('Groc');
-    await page.getByRole('option', {name: 'Groceries', exact: true}).click();
-    await expect(page).toHaveURL(/GROCERIES/);
+    await filters.option('Groceries').click();
     await search.fill('Shopping');
     await search.press('ArrowDown');
     await search.press('Enter');
-    await expect(page).toHaveURL(/SHOPPING/);
+    await filters.close();
+    await expect(page).toHaveURL(/GROCERIES.*SHOPPING|SHOPPING.*GROCERIES/);
     expect(await page.evaluate(() => Reflect.get(window, 'selectionHaptics') as number[])).toEqual(
       [],
     );

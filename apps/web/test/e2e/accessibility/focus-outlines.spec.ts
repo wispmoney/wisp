@@ -5,19 +5,6 @@ import {expectTheme, storeTheme} from '../../utils/layout';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
-const VIEWPORTS = [
-  {width: 1440, ring: (month: Locator) => month},
-  // react-day-picker: on a phone its native select lies invisible over the box that shows its focus.
-  {
-    width: 390,
-    ring: (month: Locator) =>
-      month
-        .page()
-        .locator('div', {has: month.page().getByRole('combobox', {name: /^Month/})})
-        .last(),
-  },
-];
-
 async function expectFocusOutline(mark: Locator) {
   await expect(mark).toHaveCSS('outline-style', 'solid');
   await expect(mark).toHaveCSS('outline-width', '2px');
@@ -35,15 +22,12 @@ async function expectFocusOutline(mark: Locator) {
     .toBe(true);
 }
 
-for (const {width, ring} of VIEWPORTS) {
+for (const width of [1440, 390]) {
   for (const theme of ['light', 'dark'] as const) {
     test.describe(`at ${width}px in ${theme}`, () => {
       test.use({viewport: {width, height: 900}});
 
-      test('the focused month select of the date calendar shows an outline', async ({
-        page,
-        bankData,
-      }) => {
+      test('the focused From date field shows an outline', async ({page, bankData}) => {
         await page.clock.setFixedTime(new Date('2026-10-15T12:00:00Z'));
         await bankData({
           accounts: [
@@ -57,14 +41,26 @@ for (const {width, ring} of VIEWPORTS) {
         await storeTheme(page, theme);
         await page.goto('/transactions');
         await expectTheme(page, theme);
-        const filter = await filterPanel(page).open('Date');
-        await filter.getByRole('radio', {name: 'Custom', exact: true}).click();
+        const filter = await filterPanel(page).open('Dates');
         // Browsers: show focus on an element reached by keyboard.
-        await filter.getByRole('combobox', {name: /^Year/}).focus();
+        await filter.getByLabel('To', {exact: true}).focus();
         await page.keyboard.press('Shift+Tab');
-        const month = filter.getByRole('combobox', {name: /^Month/});
-        await expect(month).toBeFocused();
-        await expectFocusOutline(ring(month));
+        const from = filter.getByLabel('From', {exact: true});
+        await expect(from).toBeFocused();
+        const field = from.locator('xpath=ancestor::*[@data-field][1]');
+        await expect(field).toHaveCSS('outline-style', 'solid');
+        const [drawn, expected] = await field.evaluate((element) => {
+          const probe = document.createElement('span');
+          probe.style.outline = 'var(--focus-width) solid var(--color-action)';
+          document.body.append(probe);
+          const looks = [element, probe].map((node) => {
+            const {outlineWidth, outlineColor} = getComputedStyle(node);
+            return {outlineWidth, outlineColor};
+          });
+          probe.remove();
+          return looks;
+        });
+        expect(drawn).toEqual(expected);
       });
 
       test('the active slot of the verification code shows an outline', async ({
