@@ -265,9 +265,14 @@ async function pickPeriodFits(page: Page, period: string | RegExp) {
   await expect(choices).toHaveCount(0);
 }
 
+async function hoverAfresh(target: Locator) {
+  await target.page().mouse.move(0, 0);
+  await target.hover();
+}
+
 async function readLastMonth(months: Locator, month: RegExp, width: number) {
   const {width: section} = await boxOf(months);
-  if (section >= 12 * 44) await months.getByRole('link', {name: month}).hover();
+  if (section >= 12 * 44) await hoverAfresh(months.getByRole('link', {name: month}));
   else await months.getByRole('slider').press('End');
   const read = await boxOf(months.getByText(/^(\w+ \d{4})( · so far)?Left over/));
   expect.soft(read.x).toBeGreaterThanOrEqual(0);
