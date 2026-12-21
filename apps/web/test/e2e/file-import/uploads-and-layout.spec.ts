@@ -1,5 +1,5 @@
 import type {Locator, Page, Request, Route} from '@playwright/test';
-import {type BankImportDoubtfulRow, type BankImportNeverSentRow} from '@wisp/contracts';
+import type {BankImportDoubtfulRow, BankImportList, BankImportNeverSentRow} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {candidate} from '../../data/bank-import-doubtful-row.data';
@@ -10,6 +10,7 @@ import {
   fulfillError,
   holdRequests,
   loseConnection,
+  mockApi,
   mockBankConnections,
   outsideService,
 } from '../../utils/api-mocks';
@@ -347,11 +348,66 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     `${'example-bank-statement-current-account-'.repeat(3)}v3`.slice(0, 86) + '.xml';
   const LONG_ACCOUNT = 'Household shared everyday spending account with a long alias';
 
-  test('keeps Accounts and every state of the import inside 390px and 320px', async ({page}) => {
-    test.setTimeout(40_000);
-    expect(LONG_NAME).toHaveLength(90);
-    expect(LONG_ACCOUNT).toHaveLength(60);
-    await page.setViewportSize({width: 390, height: 844});
+  async function mockLongAccounts(page: Page) {
+    await mockBankConnections(page, [
+      {
+        ...MOCK_CONNECTION,
+        bankAccounts: [{...CHECKING, alias: LONG_ACCOUNT, currentBalanceAmount: '-1234567.89'}],
+      },
+      {
+        ...IMPORTED_FILES,
+        bankAccounts: [
+          {
+            ...IMPORTED_FILES.bankAccounts[0],
+            alias: LONG_ACCOUNT,
+            currentBalanceAmount: null,
+            balanceSource: null,
+          },
+        ],
+      },
+    ]);
+  }
+
+  type ImportLists = {
+    doubtfulRows?: BankImportDoubtfulRow[];
+    neverSentRows?: BankImportNeverSentRow[];
+  };
+  const DOUBTFUL_ROWS = Array.from({length: 40}, (_, index): BankImportDoubtfulRow => ({
+    id: `00000000-0000-4000-8000-0000000008${String(index).padStart(2, '0')}`,
+    bankAccountId: CHECKING.id,
+    row: fileRow({
+      date: '2026-10-01',
+      amount: '-1234567.89',
+      description: `${LONG_ACCOUNT} payment ${index}`,
+    }),
+    candidates: [
+      candidate({
+        id: `00000000-0000-4000-8000-0000000009${String(index).padStart(2, '0')}`,
+        date: '2026-10-01',
+        amount: '-1234567.89',
+        description: LONG_ACCOUNT,
+      }),
+    ],
+    importedTransactionId: null,
+  }));
+  const NEVER_SENT_ROWS = Array.from({length: 60}, (_, index): BankImportNeverSentRow => ({
+    id: `00000000-0000-4000-8000-0000000007${String(index).padStart(2, '0')}`,
+    kind: 'not_in_bank',
+    bankAccountId: CHECKING.id,
+    row: {
+      ...fileRow({
+        date: '2026-10-01',
+        amount: '-1234567.89',
+        description: `${LONG_ACCOUNT} ${index}`,
+      }),
+      counterpartyName: index < 5 ? LONG_ACCOUNT : null,
+    },
+  }));
+
+  async function mockWorstCaseImport(
+    page: Page,
+    {held, ...lists}: {held?: Promise<void>} & ImportLists = {},
+  ) {
     const worst = importSummary({
       filesCount: 12,
       rowsAdded: 1_234_567,
@@ -370,60 +426,10 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
       ],
       accountsWithoutBalance: [{id: FILE_ACCOUNT_ID, name: null, currency: 'EUR'}],
     });
-    const rows = Array.from({length: 40}, (_, index): BankImportDoubtfulRow => ({
-      id: `00000000-0000-4000-8000-0000000008${String(index).padStart(2, '0')}`,
-      bankAccountId: CHECKING.id,
-      row: fileRow({
-        date: '2026-10-01',
-        amount: '-1234567.89',
-        description: `${LONG_ACCOUNT} payment ${index}`,
-      }),
-      candidates: [
-        candidate({
-          id: `00000000-0000-4000-8000-0000000009${String(index).padStart(2, '0')}`,
-          date: '2026-10-01',
-          amount: '-1234567.89',
-          description: LONG_ACCOUNT,
-        }),
-      ],
-      importedTransactionId: null,
-    }));
-    await mockBankConnections(page, [
-      {
-        ...MOCK_CONNECTION,
-        bankAccounts: [{...CHECKING, alias: LONG_ACCOUNT, currentBalanceAmount: '-1234567.89'}],
-      },
-      {
-        ...IMPORTED_FILES,
-        bankAccounts: [
-          {
-            ...IMPORTED_FILES.bankAccounts[0],
-            alias: LONG_ACCOUNT,
-            currentBalanceAmount: null,
-            balanceSource: null,
-          },
-        ],
-      },
-    ]);
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    const neverSent = Array.from({length: 60}, (_, index): BankImportNeverSentRow => ({
-      id: `00000000-0000-4000-8000-0000000007${String(index).padStart(2, '0')}`,
-      kind: 'not_in_bank',
-      bankAccountId: CHECKING.id,
-      row: {
-        ...fileRow({
-          date: '2026-10-01',
-          amount: '-1234567.89',
-          description: `${LONG_ACCOUNT} ${index}`,
-        }),
-        counterpartyName: index < 5 ? LONG_ACCOUNT : null,
-      },
-    }));
+    await mockLongAccounts(page);
     await mockFileImport(page, {
       imports: [worst],
-      doubtfulRows: rows,
-      neverSentRows: neverSent,
+      ...lists,
       uploads: [
         async (route, api) => {
           await held;
@@ -431,6 +437,34 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
         },
       ],
     });
+  }
+
+  const dropTwelve = (dialog: Locator) =>
+    dialog
+      .getByTestId('bank-import-file-input')
+      .setInputFiles(
+        Array.from({length: 12}, (_, index) => statement(`${index}${LONG_NAME.slice(1)}`)),
+      );
+
+  async function importTwelve(page: Page, lists: ImportLists) {
+    await mockWorstCaseImport(page, lists);
+    await page.setViewportSize({width: 320, height: 700});
+    await page.goto('/accounts');
+    const dialog = await openImport(page);
+    await dropTwelve(dialog);
+    await importFound(dialog);
+    await expect(dialog.getByRole('heading', {name: 'Imported 12 files'})).toBeVisible();
+    return dialog;
+  }
+
+  test('keeps Accounts inside 390px and 320px, and the empty import inside 320px', async ({
+    page,
+  }) => {
+    expect(LONG_NAME).toHaveLength(90);
+    expect(LONG_ACCOUNT).toHaveLength(60);
+    await page.setViewportSize({width: 390, height: 844});
+    await mockLongAccounts(page);
+    await mockApi<BankImportList>(page, `${API_URL}/bank-imports`, {imports: [], mapper: false});
     await page.goto('/accounts');
     await expect(accountsPage(page).accounts).toHaveCount(2);
 
@@ -443,11 +477,18 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     await expect(dialog.getByRole('group', {name: 'Drop statement files here'})).toHaveCount(0);
     const choose = dialog.getByRole('button', {name: 'Choose the file'});
     expect((await boxOf(choose)).width).toBeGreaterThan(250);
-    await dialog
-      .getByTestId('bank-import-file-input')
-      .setInputFiles(
-        Array.from({length: 12}, (_, index) => statement(`${index}${LONG_NAME.slice(1)}`)),
-      );
+  });
+
+  test('keeps the check of twelve long-named files and their pending import inside 320px, until they are imported', async ({
+    page,
+  }) => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await mockWorstCaseImport(page, {held});
+    await page.setViewportSize({width: 320, height: 700});
+    await page.goto('/accounts');
+    const dialog = await openImport(page);
+    await dropTwelve(dialog);
     await expect(dialog.getByRole('heading', {name: 'Check before you import'})).toBeVisible();
     await expectInsideViewport(
       page,
@@ -465,8 +506,13 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     } finally {
       release();
     }
-
     await expect(dialog.getByRole('heading', {name: 'Imported 12 files'})).toBeVisible();
+  });
+
+  test('keeps the import summary, its balance field and its rows not added inside 320px', async ({
+    page,
+  }) => {
+    const dialog = await importTwelve(page, {neverSentRows: NEVER_SENT_ROWS});
     await expect(dialog.getByText('1,234,567', {exact: true})).toBeVisible();
     const balance = dialog.getByLabel(`Balance of ${LONG_ACCOUNT} today`);
     await expect(balance).toBeVisible();
@@ -516,6 +562,10 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     await dialog.getByRole('button', {name: 'Show 6 more'}).click();
     await expect(groups).toHaveCount(56);
     await expectNothingWiderThan(dialog);
+  });
+
+  test('keeps the review of 40 possible duplicates inside 320px', async ({page}) => {
+    const dialog = await importTwelve(page, {doubtfulRows: DOUBTFUL_ROWS});
     const review = dialog.getByRole('button', {name: 'Review 40 possible duplicates'});
     await expectInsideViewport(page, review);
     await review.click();
