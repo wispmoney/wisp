@@ -172,8 +172,10 @@ test('says in the filters when bank accounts cannot be loaded and how long to wa
     await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
 
     available = true;
-    await alert.getByRole('button', {name: 'Try again'}).click();
-    await expect(alert.getByRole('button', {name: 'Trying again…'})).toBeDisabled();
+    await alert.getByRole('button', {name: 'Try again'}).press('Enter');
+    const retrying = alert.getByRole('button', {name: 'Trying again…'});
+    await expect(retrying).toBeDisabled();
+    await expect(retrying).toBeFocused();
   } finally {
     releaseRefetch();
   }

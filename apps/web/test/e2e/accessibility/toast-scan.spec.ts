@@ -13,6 +13,8 @@ async function failExport(page: Page) {
   await expect(toasts(page)).toHaveText("Couldn't export these transactions. Try again.");
 }
 
+test.use({serviceWorkers: 'block'});
+
 test.beforeEach(async ({bankData}) => {
   await bankData({
     accounts: [

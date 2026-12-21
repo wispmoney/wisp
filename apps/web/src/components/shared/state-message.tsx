@@ -123,8 +123,11 @@ export function LoadErrorState({
         <Button
           variant='outline'
           size={size === 'section' ? 'sm' : 'default'}
-          disabled={isRetrying}
-          onClick={() => void retry()}
+          aria-disabled={isRetrying || undefined}
+          onClick={() => {
+            if (!isRetrying) void retry();
+          }}
+          className='aria-disabled:pointer-events-none aria-disabled:opacity-50'
         >
           {isRetrying ? (
             <PendingLabel>Trying again…</PendingLabel>
