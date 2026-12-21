@@ -2,14 +2,15 @@ import {Injectable} from '@nestjs/common';
 import type {OperatorCounts, OperatorSourceCounts, OperatorStats, OperatorWeekCounts} from '@wisp/contracts';
 import {DataSource} from 'typeorm';
 
+import {rawQuery} from '@core/database/raw-query';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
-import {COUNTED_ACCOUNTS_SQL} from '@modules/account/account-counts';
+import {countedAccountsSql} from '@modules/account/account-counts';
 import {calendarGrid} from '@modules/banking/summary/calendar';
 
 const COUNTED_SQL = `
 	SELECT c."source", c."signUpWeek", date_trunc('week', c."activatedOn")::date AS "activationWeek", c."returning"
-	FROM (${COUNTED_ACCOUNTS_SQL}) c
+	FROM (${countedAccountsSql('$1')}) c
 	UNION ALL
 	SELECT t."source", t."signUpWeek", t."activationWeek", t."returning"
 	FROM account_tallies t`;
@@ -28,7 +29,10 @@ export class OperatorStatsService {
 
 	async stats(): Promise<OperatorStats> {
 		const asOf = dateInAppTimeZone(this.clock.now());
-		const [{sourceRows, weekRows}] = await this.dataSource.query<{sourceRows: SourceRow[]; weekRows: WeekRow[]}[]>(
+		const {
+			rows: [{sourceRows, weekRows}],
+		} = await rawQuery<{sourceRows: SourceRow[]; weekRows: WeekRow[]}>(
+			this.dataSource.manager,
 			`WITH counted AS MATERIALIZED (${COUNTED_SQL})
 			SELECT
 				(SELECT COALESCE(json_agg(s ORDER BY s."signUps" DESC, s."source"), '[]'::json) FROM (

@@ -188,143 +188,256 @@ test('a link to the rows a total leaves out lists them under its other filters u
   expect(JSON.parse(new URL(page.url()).searchParams.get('cashFlows')!)).toEqual(['INCOME']);
 });
 
-test('filters set from a panel and from the search box narrow the real list, show as chips that edit and remove them, and Clear drops them all', async ({
-  page,
-}) => {
-  const firstPage = page.waitForResponse((response) =>
-    response.url().startsWith(`${API_URL}/bank-transactions?`),
-  );
-  await page.goto('/transactions?pageIndex=2&pageSize=10&view=%22compact%22');
-  const first = await firstPage;
-  expect(first.ok()).toBe(true);
-  expect(first.url()).not.toContain('filter');
-  await expect(page).not.toHaveURL(/pageIndex|pageSize/);
-  await filterPanel(page).open('Cash flow');
-  const responsePromise = page.waitForResponse(
-    (response) =>
-      response.url().includes('filter%5BcashFlows%5D%5B%5D=SPENDING') &&
-      !response.url().includes('/totals'),
-  );
-  await page.getByRole('option', {name: 'Spending', exact: true}).click();
-  const response = await responsePromise;
-  expect(response.ok()).toBe(true);
-  const list: unknown = await response.json();
-  const expected = await page.request.get(
-    `${API_URL}/bank-transactions?filter[cashFlows][]=SPENDING&sort[by]=date&sort[order]=DESC&pagination[pageIndex]=0&pagination[pageSize]=50`,
-  );
-  expect(expected.ok()).toBe(true);
-  expect(list).toEqual(await expected.json());
-  await expect(page).toHaveURL(/cashFlows/);
-  const search = new URL(page.url()).searchParams;
-  expect(JSON.parse(search.get('cashFlows')!)).toEqual(['SPENDING']);
-  await expect(
-    page.getByRole('option', {name: 'Spending', exact: true}),
-  ).toHaveAccessibleDescription('Selected');
-  await page.getByRole('button', {name: 'Reset Cash flow', exact: true}).click();
-  await expect(page).not.toHaveURL(/cashFlows/);
-  await page.getByRole('option', {name: 'Spending', exact: true}).click();
-  const chips = transactionList(page).chips;
-  await expect(chips).toHaveText(['Spending']);
-
-  type Listed = BankTransactionsResponse;
-  const listed = (params: Record<string, string>) =>
-    page.waitForResponse((response) => {
-      const url = new URL(response.url());
-      return (
-        url.pathname.endsWith('/bank-transactions') &&
-        Object.entries(params).every(([key, value]) => url.searchParams.getAll(key).includes(value))
-      );
-    });
-  const sizes = (list: Listed) =>
-    list.transactions.map((row) => Math.abs(Number(row.amountInBaseCurrency)));
+const filteredListResponse = (page: Page, params: Record<string, string>) =>
+  page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname.endsWith('/bank-transactions') &&
+      Object.entries(params).every(([key, value]) => url.searchParams.getAll(key).includes(value))
+    );
+  });
+const absoluteAmounts = (list: BankTransactionsResponse) =>
+  list.transactions.map((row) => Math.abs(Number(row.amountInBaseCurrency)));
+const expectListed = async (page: Page, list: BankTransactionsResponse) => {
   const rows = transactionList(page).rows;
+  await expect(rows).toHaveCount(list.transactions.length);
+  for (const [index, row] of list.transactions.entries())
+    await expect(rows.nth(index).getByRole('checkbox')).toHaveAccessibleName(
+      `Select ${row.counterpartyName}`,
+    );
+};
+const searchParam = (value: unknown) => encodeURIComponent(JSON.stringify(value));
+const SPENDING_URL = `/transactions?cashFlows=${searchParam(['SPENDING'])}`;
 
-  const amountPanel = await filterPanel(page).open('Amount');
-  const fromTen = listed({'filter[amount][min]': '10', 'filter[cashFlows][]': 'SPENDING'});
-  await amountPanel.getByRole('textbox', {name: 'At least'}).fill('10');
-  const atLeastTen = (await (await fromTen).json()) as Listed;
-  expect((list as Listed).total).toBe(SPENDING.length);
-  expect(atLeastTen.total).toBe(4);
-  expect(sizes(atLeastTen).every((size) => size >= 10)).toBe(true);
-  await filterPanel(page).close();
-  await expect(chips).toHaveText(['At least €10', 'Spending']);
-  await expect(rows).toHaveCount(atLeastTen.total);
+test.describe('filters set from a panel and from the search box', () => {
+  test('a link with old page params lists the first page unfiltered and drops the params', async ({
+    page,
+  }) => {
+    const firstPage = page.waitForResponse((response) =>
+      response.url().startsWith(`${API_URL}/bank-transactions?`),
+    );
+    await page.goto('/transactions?pageIndex=2&pageSize=10&view=%22compact%22');
+    const first = await firstPage;
+    expect(first.ok()).toBe(true);
+    expect(first.url()).not.toContain('filter');
+    await expect(page).not.toHaveURL(/pageIndex|pageSize/);
+  });
 
-  await page.getByRole('button', {name: 'Change filter: At least €10', exact: true}).click();
-  const changePanel = chipPanel(page);
-  const toTwenty = listed({'filter[amount][min]': '10', 'filter[amount][max]': '20'});
-  await changePanel.getByRole('textbox', {name: 'At most'}).fill('20');
-  const tenToTwenty = (await (await toTwenty).json()) as Listed;
-  expect(tenToTwenty.total).toBe(3);
-  expect(sizes(tenToTwenty).every((size) => size >= 10 && size <= 20)).toBe(true);
-  await page.keyboard.press('Escape');
-  await expect(changePanel).toBeHidden();
-  await expect(chips).toHaveText(['€10 – €20', 'Spending']);
-  await expect(rows).toHaveCount(tenToTwenty.total);
+  test('a cash flow picked in its panel asks the API for its rows, and Reset in the panel clears it', async ({
+    page,
+  }) => {
+    await page.goto('/transactions');
+    await filterPanel(page).open('Cash flow');
+    const responsePromise = page.waitForResponse(
+      (response) =>
+        response.url().includes('filter%5BcashFlows%5D%5B%5D=SPENDING') &&
+        !response.url().includes('/totals'),
+    );
+    await page.getByRole('option', {name: 'Spending', exact: true}).click();
+    const response = await responsePromise;
+    expect(response.ok()).toBe(true);
+    const list = (await response.json()) as BankTransactionsResponse;
+    const expected = await page.request.get(
+      `${API_URL}/bank-transactions?filter[cashFlows][]=SPENDING&sort[by]=date&sort[order]=DESC&pagination[pageIndex]=0&pagination[pageSize]=50`,
+    );
+    expect(expected.ok()).toBe(true);
+    expect(list).toEqual(await expected.json());
+    expect(list.total).toBe(SPENDING.length);
+    await expect(page).toHaveURL(/cashFlows/);
+    await expectListed(page, list);
+    expect(cashFlows(page)).toEqual(['SPENDING']);
+    await expect(
+      page.getByRole('option', {name: 'Spending', exact: true}),
+    ).toHaveAccessibleDescription('Selected');
+    await page.getByRole('button', {name: 'Reset Cash flow', exact: true}).click();
+    await expect(page).not.toHaveURL(/cashFlows/);
+    await page.getByRole('option', {name: 'Spending', exact: true}).click();
+    await expect(transactionList(page).chips).toHaveText(['Spending']);
+  });
 
-  await filterPanel(page).trigger.click();
-  const menu = filterPanel(page).root;
-  await menu.getByRole('searchbox', {name: 'Search filters'}).fill('manu');
-  const found = menu.getByRole('list', {name: 'Matching filters'}).getByRole('button');
-  await expect(found).toHaveText(['ManualCategory source']);
-  const manual = listed({'filter[categorySources][]': 'MANUAL', 'filter[amount][max]': '20'});
-  await found.click();
-  expect((await manual).ok()).toBe(true);
-  await expect(found).toHaveAttribute('aria-pressed', 'true');
-  await filterPanel(page).close();
-  await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual']);
-  await page.getByRole('button', {name: 'Change filter: Manual', exact: true}).click();
-  await changePanel.getByRole('option', {name: 'From your history', exact: true}).click();
-  await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual +1']);
-  await expect(changePanel).toBeVisible();
-  await changePanel.getByRole('option', {name: 'From your history', exact: true}).click();
-  await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual']);
-  await page.keyboard.press('Escape');
-  await expect(changePanel).toBeHidden();
+  test('an Amount bound set in its panel narrows the list, and its chip opens the panel to change it', async ({
+    page,
+  }) => {
+    await page.goto(SPENDING_URL);
+    const chips = transactionList(page).chips;
+    const rows = transactionList(page).rows;
+    await expect(rows).toHaveCount(SPENDING.length);
 
-  await filterChip(page, 'Manual').click();
-  await expect(page).not.toHaveURL(/categorySources/);
-  await expect(chips).toHaveText(['€10 – €20', 'Spending']);
-  await expect(rows).toHaveCount(tenToTwenty.total);
-  await page.getByRole('button', {name: 'Clear', exact: true}).click();
-  await expect(chips).toHaveCount(0);
-  await expect(page).not.toHaveURL(/cashFlows|amount/);
+    const amountPanel = await filterPanel(page).open('Amount');
+    const fromTen = filteredListResponse(page, {
+      'filter[amount][min]': '10',
+      'filter[cashFlows][]': 'SPENDING',
+    });
+    await amountPanel.getByRole('textbox', {name: 'At least'}).fill('10');
+    const atLeastTen = (await (await fromTen).json()) as BankTransactionsResponse;
+    expect(atLeastTen.total).toBe(4);
+    expect(absoluteAmounts(atLeastTen).every((size) => size >= 10)).toBe(true);
+    await filterPanel(page).close();
+    await expect(chips).toHaveText(['At least €10', 'Spending']);
+    await expectListed(page, atLeastTen);
+
+    await page.getByRole('button', {name: 'Change filter: At least €10', exact: true}).click();
+    const changePanel = chipPanel(page);
+    const toTwenty = filteredListResponse(page, {
+      'filter[amount][min]': '10',
+      'filter[amount][max]': '20',
+      'filter[cashFlows][]': 'SPENDING',
+    });
+    await changePanel.getByRole('textbox', {name: 'At most'}).fill('20');
+    const tenToTwenty = (await (await toTwenty).json()) as BankTransactionsResponse;
+    expect(tenToTwenty.total).toBe(3);
+    expect(absoluteAmounts(tenToTwenty).every((size) => size >= 10 && size <= 20)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(changePanel).toBeHidden();
+    await expect(chips).toHaveText(['€10 – €20', 'Spending']);
+    await expectListed(page, tenToTwenty);
+  });
+
+  test('a filter found in the search box shows as a chip that changes and removes it', async ({
+    page,
+  }) => {
+    await page.goto(`${SPENDING_URL}&amount=${searchParam({min: 10, max: 20})}`);
+    const chips = transactionList(page).chips;
+    const rows = transactionList(page).rows;
+    const changePanel = chipPanel(page);
+    await expect(chips).toHaveText(['€10 – €20', 'Spending']);
+    await expect(rows).toHaveCount(3);
+
+    await filterPanel(page).trigger.click();
+    const menu = filterPanel(page).root;
+    await menu.getByRole('searchbox', {name: 'Search filters'}).fill('manu');
+    const found = menu.getByRole('list', {name: 'Matching filters'}).getByRole('button');
+    await expect(found).toHaveText(['ManualCategory source']);
+    const manual = filteredListResponse(page, {
+      'filter[categorySources][]': 'MANUAL',
+      'filter[amount][max]': '20',
+    });
+    await found.click();
+    expect((await manual).ok()).toBe(true);
+    await expect(found).toHaveAttribute('aria-pressed', 'true');
+    await filterPanel(page).close();
+    await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual']);
+    await page.getByRole('button', {name: 'Change filter: Manual', exact: true}).click();
+    await changePanel.getByRole('option', {name: 'From your history', exact: true}).click();
+    await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual +1']);
+    await expect(changePanel).toBeVisible();
+    await changePanel.getByRole('option', {name: 'From your history', exact: true}).click();
+    await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual']);
+    await page.keyboard.press('Escape');
+    await expect(changePanel).toBeHidden();
+
+    await filterChip(page, 'Manual').click();
+    await expect(page).not.toHaveURL(/categorySources/);
+    await expect(chips).toHaveText(['€10 – €20', 'Spending']);
+    await expect(rows).toHaveCount(3);
+  });
+
+  test('Clear drops every filter', async ({page}) => {
+    await page.goto(
+      `${SPENDING_URL}&amount=${searchParam({min: 10, max: 20})}&categorySources=${searchParam(['MANUAL'])}`,
+    );
+    const chips = transactionList(page).chips;
+    await expect(chips).toHaveText(['€10 – €20', 'Spending', 'Manual']);
+    await page.getByRole('button', {name: 'Clear', exact: true}).click();
+    await expect(chips).toHaveCount(0);
+    await expect(page).not.toHaveURL(/cashFlows|amount|categorySources/);
+  });
 });
 
-test('the filter search box finds filters, quick ranges and merchants, and the Amount panel keeps what is typed while the list follows it', async ({
-  page,
-}) => {
-  await page.goto('/transactions');
-  const chips = transactionList(page).chips;
-  const changePanel = chipPanel(page);
-  const menu = filterPanel(page).root;
-  const found = menu.getByRole('list', {name: 'Matching filters'}).getByRole('button');
-  const listed = (params: Record<string, string>) =>
-    page.waitForResponse((response) => {
-      const url = new URL(response.url());
-      return (
-        url.pathname.endsWith('/bank-transactions') &&
-        Object.entries(params).every(([key, value]) => url.searchParams.getAll(key).includes(value))
-      );
+test.describe('the filter search box', () => {
+  const searchFilters = async (page: Page) => {
+    await filterPanel(page).trigger.click();
+    const menu = filterPanel(page).root;
+    return {
+      menu,
+      filterSearch: menu.getByRole('searchbox', {name: 'Search filters'}),
+      found: menu.getByRole('list', {name: 'Matching filters'}).getByRole('button'),
+    };
+  };
+
+  test('finds filters by name and opens the one picked', async ({page}) => {
+    await page.goto('/transactions');
+    const {menu, filterSearch, found} = await searchFilters(page);
+    for (const [typed, filter] of [
+      ['dat', 'Date'],
+      ['merch', 'Merchant'],
+      ['amo', 'Amount'],
+    ]) {
+      await filterSearch.fill(typed);
+      await expect(found.first()).toHaveText(filter);
+    }
+    await found.first().click();
+    await expect(menu.getByRole('heading', {name: 'Amount', level: 2})).toBeVisible();
+    const toFifty = filteredListResponse(page, {'filter[amount][max]': '50'});
+    await menu.getByRole('textbox', {name: 'At most'}).fill('50');
+    await page.keyboard.press('Escape');
+    expect((await toFifty).ok()).toBe(true);
+    await expect(menu).toBeHidden();
+    await expect(transactionList(page).chips).toHaveText(['At most €50']);
+  });
+
+  test.describe('quick ranges', () => {
+    test.use({timezoneId: 'Europe/Amsterdam'});
+
+    test('finds quick amount and date ranges and applies them', async ({page}) => {
+      await page.clock.setFixedTime(new Date('2026-11-18T12:00:00+01:00'));
+      await page.goto('/transactions');
+      const {filterSearch, found} = await searchFilters(page);
+      await filterSearch.fill('under');
+      await expect(found).toHaveText(['Under €10Amount']);
+      const underTen = filteredListResponse(page, {'filter[amount][max]': '9.99'});
+      await found.click();
+      expect((await underTen).ok()).toBe(true);
+      await expect(found).toHaveAttribute('aria-pressed', 'true');
+      await filterSearch.fill('this mon');
+      await expect(found).toHaveText(['This monthDate']);
+      await found.click();
+      await expect(page).toHaveURL(/[?&]date=/);
+      await expect(found).toHaveAttribute('aria-pressed', 'true');
+      await filterSearch.fill('');
+      await filterPanel(page).close();
+      await expect(transactionList(page).chips).toHaveText(['This month', 'Under €10']);
+    });
+  });
+
+  test.describe('merchants', () => {
+    // Playwright: page.route misses requests a service worker answers.
+    test.use({serviceWorkers: 'block'});
+
+    test('says it is searching merchants until they answer, then that none match', async ({
+      page,
+    }) => {
+      await page.goto('/transactions');
+      const {menu, filterSearch} = await searchFilters(page);
+      const releaseMerchants = await holdRequests(page, /\/merchants\?search=/);
+      const searchStatus = menu.getByRole('status');
+      try {
+        const asked = page.waitForRequest(/\/merchants\?search=zzqx/);
+        await filterSearch.fill('zzqx');
+        await expect(searchStatus).toHaveText('Searching…');
+        await asked;
+        await expect(searchStatus).toHaveText('Searching…');
+      } finally {
+        releaseMerchants();
+      }
+      await expect(searchStatus).toHaveText('No filters found');
     });
 
-  await filterPanel(page).trigger.click();
-  const filterSearch = menu.getByRole('searchbox', {name: 'Search filters'});
-  for (const [typed, filter] of [
-    ['dat', 'Date'],
-    ['merch', 'Merchant'],
-    ['amo', 'Amount'],
-  ]) {
-    await filterSearch.fill(typed);
-    await expect(found.first()).toHaveText(filter);
-  }
-  await found.first().click();
-  await expect(menu.getByRole('heading', {name: 'Amount', level: 2})).toBeVisible();
-  const toFifty = listed({'filter[amount][max]': '50'});
-  await menu.getByRole('textbox', {name: 'At most'}).fill('50');
-  await page.keyboard.press('Escape');
-  expect((await toFifty).ok()).toBe(true);
-  await expect(menu).toBeHidden();
+    test('finds a merchant by name', async ({page}) => {
+      await page.goto('/transactions');
+      const {filterSearch, found} = await searchFilters(page);
+      await filterSearch.fill('Example Store');
+      await expect(found.filter({hasText: 'Example Store'}).first()).toContainText('Merchant');
+    });
+  });
+});
+
+test('the Amount chip opens a panel that keeps what is typed while the list follows it', async ({
+  page,
+}) => {
+  await page.goto(`/transactions?amount=${searchParam({max: 50})}`);
+  const chips = transactionList(page).chips;
+  const changePanel = chipPanel(page);
   await expect(chips).toHaveText(['At most €50']);
   await page.getByRole('button', {name: 'Change filter: At most €50', exact: true}).click();
   const atMost = changePanel.getByRole('textbox', {name: 'At most'});
@@ -349,37 +462,6 @@ test('the filter search box finds filters, quick ranges and merchants, and the A
   await page.keyboard.press('Escape');
   await expect(changePanel).toBeHidden();
   await expect(chips).toHaveCount(0);
-
-  await filterPanel(page).trigger.click();
-  await filterSearch.fill('under');
-  await expect(found).toHaveText(['Under €10Amount']);
-  const underTen = listed({'filter[amount][max]': '9.99'});
-  await found.click();
-  expect((await underTen).ok()).toBe(true);
-  await expect(found).toHaveAttribute('aria-pressed', 'true');
-  await filterSearch.fill('this mon');
-  await expect(found).toHaveText(['This monthDate']);
-  await found.click();
-  await expect(page).toHaveURL(/[?&]date=/);
-  await expect(found).toHaveAttribute('aria-pressed', 'true');
-
-  const releaseMerchants = await holdRequests(page, /\/merchants\?search=/);
-  const searchStatus = menu.getByRole('status');
-  try {
-    const asked = page.waitForRequest(/\/merchants\?search=zzqx/);
-    await filterSearch.fill('zzqx');
-    await expect(searchStatus).toHaveText('Searching…');
-    await asked;
-    await expect(searchStatus).toHaveText('Searching…');
-  } finally {
-    releaseMerchants();
-  }
-  await expect(searchStatus).toHaveText('No filters found');
-  await filterSearch.fill('Example Store');
-  await expect(found.filter({hasText: 'Example Store'}).first()).toContainText('Merchant');
-  await filterSearch.fill('');
-  await filterPanel(page).close();
-  await expect(chips).toHaveText(['This month', 'Under €10']);
 });
 
 for (const width of [1440, 390]) {

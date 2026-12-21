@@ -47,39 +47,24 @@ const ACCOUNT_BANK_EXCEPTIONS = {
 const MODULES = 'src/app/modules';
 const SERVICES = `${BANKING}/services`;
 const RAW_SQL_FILES = {
-	'moves in WISP-499': [
-		`${MODULES}/account/account-counts.ts`,
-		`${MODULES}/account/account.service.ts`,
+	'a Postgres feature': [
+		`${MODULES}/account/account-deletion.service.ts`,
 		`${MODULES}/account/inactive-account.service.ts`,
 		`${MODULES}/auth/sign-up/sign-up-limits.service.ts`,
 		`${BANKING}/categorization/limits/ai-limits.service.ts`,
-		`${BANKING}/merchant-logos/merchant-logo.service.ts`,
-		`${BANKING}/recurring/recurring-series-hides.ts`,
-		`${BANKING}/recurring/recurring-series.service.ts`,
-		`${MODULES}/data-export/data-export-contents.ts`,
-		`${MODULES}/import-reminders/import-reminder.service.ts`,
-		`${MODULES}/operator/operator-panels.service.ts`,
-	],
-	'moves in WISP-500': [
+		`${BANKING}/categorization/limits/brave-search-budget.service.ts`,
 		`${BANKING}/converted-amounts.ts`,
 		`${BANKING}/corrections/correction-records.ts`,
 		`${BANKING}/corrections/correction-undo.service.ts`,
 		`${BANKING}/currency-exchange/currency-exchange-recompute.ts`,
 		`${BANKING}/join-undo/bank-account-join-undo.service.ts`,
-		`${BANKING}/own-transfer/own-transfer-category.ts`,
+		`${BANKING}/join-undo/restore-rows.ts`,
+		`${BANKING}/merchant-logos/merchant-logo.service.ts`,
 		`${BANKING}/own-transfer/own-transfer-recompute.ts`,
+		`${BANKING}/recurring/recurring-series-hides.ts`,
+		`${BANKING}/recurring/recurring-series.service.ts`,
 		`${BANKING}/reporting-currency.ts`,
 		`${BANKING}/tags/tag.service.ts`,
-	],
-	'moves in WISP-501': [
-		`${FILE_IMPORT}/bank-coverage-digest.service.ts`,
-		`${FILE_IMPORT}/bank-import.service.ts`,
-		`${FILE_IMPORT}/imported-row-records.service.ts`,
-	],
-	'a Postgres feature': [
-		`${MODULES}/account/account-deletion.service.ts`,
-		`${BANKING}/categorization/limits/brave-search-budget.service.ts`,
-		`${BANKING}/join-undo/restore-rows.ts`,
 		`${SERVICES}/account-history-writer.service.ts`,
 		`${SERVICES}/bank-account-settings.service.ts`,
 		`${SERVICES}/bank-authorization.service.ts`,
@@ -90,29 +75,12 @@ const RAW_SQL_FILES = {
 		`${SERVICES}/file-connection.ts`,
 		`${SERVICES}/fx-rate.service.ts`,
 		`${SERVICES}/report-scope.service.ts`,
+		`${FILE_IMPORT}/bank-import.service.ts`,
 		`${FILE_IMPORT}/daily-limit.ts`,
+		`${FILE_IMPORT}/imported-row-records.service.ts`,
 		`${MODULES}/operator/operator-stats.service.ts`,
 		`${MODULES}/web-vitals/web-vitals.service.ts`,
 	],
-};
-const OWNER_JOIN_EXCEPTIONS = {
-	'moves in WISP-499': [
-		`${MODULES}/account/account.service.ts`,
-		`${BANKING}/categorization/limits/ai-limits.service.ts`,
-		`${BANKING}/merchant-logos/merchant-logo.service.ts`,
-		`${MODULES}/data-export/data-export-contents.ts`,
-		`${MODULES}/import-reminders/import-reminder.service.ts`,
-	],
-	'moves in WISP-500': [
-		`${BANKING}/converted-amounts.ts`,
-		`${BANKING}/corrections/correction-records.ts`,
-		`${BANKING}/corrections/correction-undo.service.ts`,
-		`${BANKING}/currency-exchange/currency-exchange-recompute.ts`,
-		`${BANKING}/join-undo/bank-account-join-undo.service.ts`,
-		`${BANKING}/own-transfer/own-transfer-recompute.ts`,
-		`${BANKING}/tags/tag.service.ts`,
-	],
-	'moves in WISP-501': [`${FILE_IMPORT}/bank-import.service.ts`, `${FILE_IMPORT}/imported-row-records.service.ts`],
 };
 
 function namesTables(pattern, owner) {
@@ -279,7 +247,6 @@ module.exports = [
 			'src/app/core/database/migrations/**',
 			`${BANKING}/owned-rows-sql.ts`,
 			`${SERVICES}/bank-transaction-filters.ts`,
-			...Object.values(OWNER_JOIN_EXCEPTIONS).flat(),
 		],
 		rules: {'wisp/owner-join': 'error'},
 	},

@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {Brackets, DataSource, In, IsNull, LessThanOrEqual, Or, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {rawQuery} from '@core/database/raw-query';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
 import {
 	FETCH_MERCHANT_LOGO_JOB,
@@ -17,6 +18,7 @@ import {
 } from '@core/queue/queue.constants';
 
 import {MERCHANT_LOGO_NOT_FOUND} from '../api/constants/banking-messages.constants';
+import {BankConnection} from '../bank-connection.entity';
 import {isInternalMovement, sqlInternalMovement} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {chunkArray, safeErrorName} from '../banking.utils';
@@ -38,6 +40,7 @@ import {
 import {AiLimitsService} from '../categorization/limits/ai-limits.service';
 import {ClaudeBankTransactionCategorizationProvider} from '../categorization/providers/claude-bank-transaction-categorization.provider';
 import merchantContract from '../categorization/providers/claude-merchant-contract.json';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {LogoDevClient} from './logo-dev.client';
 import {toMerchantDomain} from './merchant-domain';
 import {findLogoColor} from './merchant-logo-color';
@@ -153,9 +156,11 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 
 	async reconcile(): Promise<void> {
 		if (!this.canAcquire()) return;
-		const owners: {accountId: string}[] = await this.dataSource.query(
-			'SELECT DISTINCT "accountId" FROM bank_connections',
-		);
+		const owners = await this.dataSource
+			.getRepository(BankConnection)
+			.createQueryBuilder('connection')
+			.select('DISTINCT connection.accountId', 'accountId')
+			.getRawMany<{accountId: string}>();
 		for (const {accountId} of owners) await this.addMerchants(accountId);
 		await this.enqueuePendingIdentifications();
 		const due = await this.logos.find({
@@ -221,11 +226,13 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 					},
 				);
 				if (affected && merchant.kind !== result.kind)
-					await manager.query(
-						`INSERT INTO "bank_history_changes" ("accountId", "transactionId") VALUES ($1, txid_current())
-						ON CONFLICT DO NOTHING`,
-						[merchant.accountId],
-					);
+					await manager
+						.createQueryBuilder()
+						.insert()
+						.into('bank_history_changes', ['accountId', 'transactionId'])
+						.values({accountId: merchant.accountId, transactionId: () => 'txid_current()'})
+						.orIgnore()
+						.execute();
 			});
 			if (logo?.status === PENDING) await this.enqueueLogo(logo.id);
 		}
@@ -387,14 +394,13 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 	}
 
 	private async addMerchants(accountId: string, transactionIds?: readonly string[]): Promise<void> {
-		await this.dataSource.query(
+		await rawQuery(
+			this.dataSource.manager,
 			`INSERT INTO merchants ("accountId", key)
-			SELECT DISTINCT c."accountId", merchant.name
+			SELECT DISTINCT $1::uuid, merchant.name
 			FROM bank_transactions t
-			JOIN bank_accounts a ON a.id = t."bankAccountId"
-			JOIN bank_connections c ON c.id = a."bankConnectionId"
 			CROSS JOIN LATERAL (SELECT substring(t."merchantKey" from position(':' in t."merchantKey") + 1) AS name) merchant
-			WHERE c."accountId" = $1 AND ($2::uuid[] IS NULL OR t.id = ANY($2::uuid[]))
+			WHERE ${ownedBankAccountSql('$1', 't."bankAccountId"')} AND ($2::uuid[] IS NULL OR t.id = ANY($2::uuid[]))
 				AND NOT ${sqlInternalMovement('t')}
 				AND merchant.name <> ''
 			ON CONFLICT ("accountId", key) DO NOTHING`,
@@ -496,13 +502,17 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		accountId: string,
 	): Promise<string | null> {
 		if (kind === 'PAYMENT_SERVICE') return brand;
-		const [sibling]: Array<{company: string}> = await this.dataSource.query(
-			`SELECT "company" FROM merchants
-			WHERE "accountId" = $1 AND "status" = $2 AND "company" IS NOT NULL AND lower(btrim("brand")) = lower(btrim($3))
-			ORDER BY "createdAt", "id"
-			LIMIT 1`,
-			[accountId, IDENTIFIED, brand],
-		);
+		const sibling = await this.merchants
+			.createQueryBuilder('merchant')
+			.select('merchant.company', 'company')
+			.where('merchant.accountId = :accountId', {accountId})
+			.andWhere('merchant.status = :identified', {identified: IDENTIFIED})
+			.andWhere('merchant.company IS NOT NULL')
+			.andWhere('lower(btrim(merchant.brand)) = lower(btrim(:brand))', {brand})
+			.orderBy('merchant.createdAt')
+			.addOrderBy('merchant.id')
+			.limit(1)
+			.getRawOne<{company: string}>();
 		return sibling?.company ?? company ?? brand;
 	}
 
@@ -530,7 +540,9 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			.createQueryBuilder('transaction')
 			.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
 			.innerJoinAndSelect('bankAccount.bankConnection', 'connection')
-			.where('connection.accountId = :accountId', {accountId: merchants[0].accountId})
+			.where(ownedBankAccountSql(':accountId', 'transaction."bankAccountId"'), {
+				accountId: merchants[0].accountId,
+			})
 			.andWhere('transaction."merchantKey" IN (:...keys)', {
 				keys: merchants.flatMap(({key}) => getMerchantKeysForName(key)),
 			})
