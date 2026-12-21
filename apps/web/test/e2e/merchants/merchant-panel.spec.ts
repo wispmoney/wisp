@@ -86,13 +86,7 @@ test('a transaction that moves onto the next page while paging is listed once', 
   );
 });
 
-test('merchant details lead with the total, then facts, folded statement names, periods and transactions', async ({
-  page,
-  bankData,
-}) => {
-  test.slow();
-  await bankData(fetchedToday(burgerYear()));
-  await page.setViewportSize({width: 375, height: 812});
+async function openBurger(page: Page) {
   const merchant = await merchantIdOf(page, BURGER);
   const periods: URLSearchParams[] = [];
   const listed: URLSearchParams[] = [];
@@ -102,109 +96,135 @@ test('merchant details lead with the total, then facts, folded statement names, 
     if (url.pathname.endsWith('/bank-transactions')) listed.push(url.searchParams);
   });
   await page.goto(`/insights?merchant=${merchant}`);
+  return {merchant, periods, listed, details: merchantPanel(page)};
+}
 
-  const details = merchantPanel(page);
-  const name = details.name(BURGER);
-  await expect(name).toBeVisible();
-  await expect(details.total).toHaveText('€90.40');
-  await expect(details.caption).toHaveText('Spent across 9 payments since Oct 2025');
-  await expect(details.factLabels).toHaveText([
-    'Average',
-    'How often',
-    'First payment',
-    'Latest payment',
-    'Refunded',
-    'Not in totals',
-  ]);
-  await expect(details.factValues).toHaveText([
-    '€11.16',
-    'About monthly',
-    '20 Oct 2025',
-    '14 Oct 2026',
-    '€10.00',
-    '2 transactions without a converted amount',
-  ]);
-  await animationsSettled(details.root);
-  const tops = await Promise.all(
-    [
-      details.total,
-      name,
-      details.caption,
-      details.factLabels.first(),
-      details.statementNames,
-      details.overTime,
-      details.transactions,
-    ].map(async (part) => (await boxOf(part)).y),
-  );
-  expect(tops).toEqual([...tops].sort((a, b) => a - b));
+test.describe('a merchant opened from Insights on a phone', () => {
+  test.use({viewport: {width: 375, height: 812}});
 
-  const {overTime, readout, interval} = details;
-  const surface = panelChart(overTime).locator('svg.recharts-surface');
-  await expect(chartBars(overTime)).toHaveCount(2);
-  const billFill = await themeColour(page, 'chart-primary');
-  await expect.poll(() => barFills(overTime)).toEqual([billFill]);
-  const chartTop = (await boxOf(surface)).y;
-  await inspectBar(page, chartBars(overTime).first());
-  await expect(details.total).toHaveText('€40.00');
-  await expect(readout).toHaveText('Aug 2026');
-  await expect(interval).toBeHidden();
-  expect((await boxOf(surface)).y).toBe(chartTop);
-  await expect(details.caption).toBeVisible();
-  await inspectBar(page, chartBars(overTime).last());
-  await expect(details.total).toHaveText('€30.40');
-  await expect(readout).toHaveText('Oct 2026 so far');
-  await name.hover();
-  await expect(details.total).toHaveText('€90.40');
-  await expect(readout).toHaveText('');
-  await expect(interval).toBeVisible();
-  await expect(
-    overTime.getByRole('table', {name: 'Spending per month'}).getByRole('row'),
-  ).toHaveCount(13);
-  await interval.getByRole('radio', {name: 'Year'}).click();
-  await expect(overTime.getByRole('table', {name: 'Spending per year'})).toContainText('2026€70');
-  expect(
-    periods.some(
-      (params) => params.get('interval') === 'year' && params.get('to') === '2026-10-18',
-    ),
-  ).toBe(true);
+  test.beforeEach(async ({bankData}) => {
+    await bankData(fetchedToday(burgerYear()));
+  });
 
-  await expect(details.names).toHaveCount(0);
-  await details.foldNames.click();
-  await expect(details.foldNames).toHaveText('2 names on your statements');
-  await expect(details.foldNames).toHaveAttribute('aria-expanded', 'true');
-  await expect(details.names).toHaveCount(2);
-  await expect(details.names.first()).toContainText(/^.+7 payments · last .+€72\.40$/);
-
-  await expect(details.transactionCount).toHaveText('12 transactions');
-  const {rows} = details;
-  await expect(rows.first()).toContainText('14 Oct · Pending');
-  await expect(rows.nth(1)).toContainText('12 Oct');
-  await expect(rows.nth(1)).not.toContainText('Pending');
-  expect(listed.some((params) => params.get('filter[merchantGroup]') === merchant)).toBe(true);
-  await expectNoHorizontalOverflow(page);
-  await animationsSettled(details.root);
-  const rowAndTile = async () => {
-    const [row, tile] = await Promise.all([
-      boxOf(rows.first()),
-      boxOf(rows.first().getByTestId('merchant-logo-tile')),
+  test('leads with the total, then facts, folded statement names, periods and transactions', async ({
+    page,
+  }) => {
+    const {details} = await openBurger(page);
+    const name = details.name(BURGER);
+    await expect(name).toBeVisible();
+    await expect(details.total).toHaveText('€90.40');
+    await expect(details.caption).toHaveText('Spent across 9 payments since Oct 2025');
+    await expect(details.factLabels).toHaveText([
+      'Average',
+      'How often',
+      'First payment',
+      'Latest payment',
+      'Refunded',
+      'Not in totals',
     ]);
-    return {row: row.height, tile: [tile.width, tile.height]};
-  };
-  expect(await rowAndTile()).toEqual({row: 60, tile: [36, 36]});
-  const lastInDrawer = () => rows.last().evaluate(isInScroller);
-  expect(await lastInDrawer()).toBe(false);
-  await name.hover();
-  await expect(async () => {
-    if (!(await lastInDrawer())) await page.mouse.wheel(0, 360);
-    expect(await lastInDrawer()).toBe(true);
-  }).toPass();
-  await page.setViewportSize({width: 1440, height: 900});
-  await expect(page.getByRole('complementary', {name: 'Merchant'})).toBeVisible();
-  expect(await rowAndTile()).toEqual({row: 60, tile: [36, 36]});
+    await expect(details.factValues).toHaveText([
+      '€11.16',
+      'About monthly',
+      '20 Oct 2025',
+      '14 Oct 2026',
+      '€10.00',
+      '2 transactions without a converted amount',
+    ]);
+    await animationsSettled(details.root);
+    const tops = await Promise.all(
+      [
+        details.total,
+        name,
+        details.caption,
+        details.factLabels.first(),
+        details.statementNames,
+        details.overTime,
+        details.transactions,
+      ].map(async (part) => (await boxOf(part)).y),
+    );
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
 
-  await details.openInTransactions.click();
-  await expect(page).toHaveURL(new RegExp(`/transactions\\?merchantGroup=${merchant}`));
-  await expect(page.getByRole('button', {name: `Remove filter: ${BURGER}`})).toBeVisible();
+    await expect(details.names).toHaveCount(0);
+    await details.foldNames.click();
+    await expect(details.foldNames).toHaveText('2 names on your statements');
+    await expect(details.foldNames).toHaveAttribute('aria-expanded', 'true');
+    await expect(details.names).toHaveCount(2);
+    await expect(details.names.first()).toContainText(/^.+7 payments · last .+€72\.40$/);
+  });
+
+  test('its chart puts an inspected month in the total, then shows spending per year', async ({
+    page,
+  }) => {
+    const {details, periods} = await openBurger(page);
+    const {overTime, readout, interval} = details;
+    const name = details.name(BURGER);
+    const surface = panelChart(overTime).locator('svg.recharts-surface');
+    await expect(chartBars(overTime)).toHaveCount(2);
+    const billFill = await themeColour(page, 'chart-primary');
+    await expect.poll(() => barFills(overTime)).toEqual([billFill]);
+    await animationsSettled(details.root);
+    const chartTop = (await boxOf(surface)).y;
+    await inspectBar(page, chartBars(overTime).first());
+    await expect(details.total).toHaveText('€40.00');
+    await expect(readout).toHaveText('Aug 2026');
+    await expect(interval).toBeHidden();
+    expect((await boxOf(surface)).y).toBe(chartTop);
+    await expect(details.caption).toBeVisible();
+    await inspectBar(page, chartBars(overTime).last());
+    await expect(details.total).toHaveText('€30.40');
+    await expect(readout).toHaveText('Oct 2026 so far');
+    await name.hover();
+    await expect(details.total).toHaveText('€90.40');
+    await expect(readout).toHaveText('');
+    await expect(interval).toBeVisible();
+    await expect(
+      overTime.getByRole('table', {name: 'Spending per month'}).getByRole('row'),
+    ).toHaveCount(13);
+    await interval.getByRole('radio', {name: 'Year'}).click();
+    await expect(overTime.getByRole('table', {name: 'Spending per year'})).toContainText('2026€70');
+    expect(
+      periods.some(
+        (params) => params.get('interval') === 'year' && params.get('to') === '2026-10-18',
+      ),
+    ).toBe(true);
+  });
+
+  test('lists its transactions newest first, scrolls the drawer to the last one, and opens them all in Transactions', async ({
+    page,
+  }) => {
+    const {details, listed, merchant} = await openBurger(page);
+    const name = details.name(BURGER);
+    await expect(details.transactionCount).toHaveText('12 transactions');
+    const {rows} = details;
+    await expect(rows.first()).toContainText('14 Oct · Pending');
+    await expect(rows.nth(1)).toContainText('12 Oct');
+    await expect(rows.nth(1)).not.toContainText('Pending');
+    expect(listed.some((params) => params.get('filter[merchantGroup]') === merchant)).toBe(true);
+    await expectNoHorizontalOverflow(page);
+    await animationsSettled(details.root);
+    const rowAndTile = async () => {
+      const [row, tile] = await Promise.all([
+        boxOf(rows.first()),
+        boxOf(rows.first().getByTestId('merchant-logo-tile')),
+      ]);
+      return {row: row.height, tile: [tile.width, tile.height]};
+    };
+    expect(await rowAndTile()).toEqual({row: 60, tile: [36, 36]});
+    const lastInDrawer = () => rows.last().evaluate(isInScroller);
+    expect(await lastInDrawer()).toBe(false);
+    await name.hover();
+    await expect(async () => {
+      if (!(await lastInDrawer())) await page.mouse.wheel(0, 360);
+      expect(await lastInDrawer()).toBe(true);
+    }).toPass();
+    await page.setViewportSize({width: 1440, height: 900});
+    await expect(page.getByRole('complementary', {name: 'Merchant'})).toBeVisible();
+    expect(await rowAndTile()).toEqual({row: 60, tile: [36, 36]});
+
+    await details.openInTransactions.click();
+    await expect(page).toHaveURL(new RegExp(`/transactions\\?merchantGroup=${merchant}`));
+    await expect(page.getByRole('button', {name: `Remove filter: ${BURGER}`})).toBeVisible();
+  });
 });
 
 test('a merchant without transactions shows not found', async ({page, bankData}) => {
