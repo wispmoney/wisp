@@ -347,7 +347,27 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     `${'example-bank-statement-current-account-'.repeat(3)}v3`.slice(0, 86) + '.xml';
   const LONG_ACCOUNT = 'Household shared everyday spending account with a long alias';
 
-  async function worstCaseImport(page: Page, held?: Promise<void>) {
+  async function mockLongAccounts(page: Page) {
+    await mockBankConnections(page, [
+      {
+        ...MOCK_CONNECTION,
+        bankAccounts: [{...CHECKING, alias: LONG_ACCOUNT, currentBalanceAmount: '-1234567.89'}],
+      },
+      {
+        ...IMPORTED_FILES,
+        bankAccounts: [
+          {
+            ...IMPORTED_FILES.bankAccounts[0],
+            alias: LONG_ACCOUNT,
+            currentBalanceAmount: null,
+            balanceSource: null,
+          },
+        ],
+      },
+    ]);
+  }
+
+  async function mockWorstCaseImport(page: Page, held?: Promise<void>) {
     const worst = importSummary({
       filesCount: 12,
       rowsAdded: 1_234_567,
@@ -384,23 +404,7 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
       ],
       importedTransactionId: null,
     }));
-    await mockBankConnections(page, [
-      {
-        ...MOCK_CONNECTION,
-        bankAccounts: [{...CHECKING, alias: LONG_ACCOUNT, currentBalanceAmount: '-1234567.89'}],
-      },
-      {
-        ...IMPORTED_FILES,
-        bankAccounts: [
-          {
-            ...IMPORTED_FILES.bankAccounts[0],
-            alias: LONG_ACCOUNT,
-            currentBalanceAmount: null,
-            balanceSource: null,
-          },
-        ],
-      },
-    ]);
+    await mockLongAccounts(page);
     const neverSent = Array.from({length: 60}, (_, index): BankImportNeverSentRow => ({
       id: `00000000-0000-4000-8000-0000000007${String(index).padStart(2, '0')}`,
       kind: 'not_in_bank',
@@ -435,7 +439,7 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
       );
 
   async function importTwelve(page: Page) {
-    await worstCaseImport(page);
+    await mockWorstCaseImport(page);
     await page.setViewportSize({width: 320, height: 700});
     await page.goto('/accounts');
     const dialog = await openImport(page);
@@ -451,7 +455,8 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     expect(LONG_NAME).toHaveLength(90);
     expect(LONG_ACCOUNT).toHaveLength(60);
     await page.setViewportSize({width: 390, height: 844});
-    await worstCaseImport(page);
+    await mockLongAccounts(page);
+    await mockFileImport(page);
     await page.goto('/accounts');
     await expect(accountsPage(page).accounts).toHaveCount(2);
 
@@ -471,7 +476,7 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
   }) => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
-    await worstCaseImport(page, held);
+    await mockWorstCaseImport(page, held);
     await page.setViewportSize({width: 320, height: 700});
     await page.goto('/accounts');
     const dialog = await openImport(page);
