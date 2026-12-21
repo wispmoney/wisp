@@ -1,5 +1,4 @@
-import {HttpException, HttpStatus, Inject, Injectable} from '@nestjs/common';
-import {type ErrorResponse, formatRetryAfter} from '@wisp/contracts';
+import {Inject, Injectable} from '@nestjs/common';
 import Redis from 'ioredis';
 import {randomUUID} from 'node:crypto';
 
@@ -28,27 +27,9 @@ redis.call('PEXPIRE', KEYS[1], longest)
 return 0
 `;
 
-class SlidingWindowLimitException extends HttpException {
-	constructor(retryAfterSeconds: number) {
-		super(
-			{
-				statusCode: HttpStatus.TOO_MANY_REQUESTS,
-				message: `Too many requests. ${formatRetryAfter(retryAfterSeconds)}`,
-				retryAfterSeconds,
-			} satisfies ErrorResponse,
-			HttpStatus.TOO_MANY_REQUESTS,
-		);
-	}
-}
-
 @Injectable()
 export class SlidingWindowLimiter {
 	constructor(@Inject(REDIS) private readonly redis: Redis) {}
-
-	async take(key: string, windows: SlidingWindow[]): Promise<void> {
-		const waitMs = await this.takeOrGetWait(key, windows);
-		if (waitMs > 0) throw new SlidingWindowLimitException(Math.ceil(waitMs / 1000));
-	}
 
 	async takeOrGetWait(key: string, windows: SlidingWindow[]): Promise<number> {
 		const now = Date.now();

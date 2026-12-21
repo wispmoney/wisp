@@ -103,6 +103,17 @@ ruleTester.run('wisp/http-exceptions', wisp.rules['http-exceptions'], {
 	],
 });
 
+ruleTester.run('wisp/request-limits', wisp.rules['request-limits'], {
+	valid: [
+		"import {Throttle, minutes} from '@nestjs/throttler';",
+		"import {REDIS} from '@core/redis/redis.constants';",
+	],
+	invalid: [
+		{code: "import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';", errors: 1},
+		{code: "import {SlidingWindowLimiter as Limiter} from '../rate-limit/sliding-window-limiter';", errors: 1},
+	],
+});
+
 ruleTester.run('wisp/positional-doubles', wisp.rules['positional-doubles'], {
 	valid: [
 		'buildAuthService({pushNotificationService: push as unknown as PushNotificationService});',

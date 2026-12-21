@@ -110,6 +110,11 @@ const httpExceptions = {
 	},
 };
 
+const REQUEST_LIMIT = `A request limit is a named @Throttle window. sliding-window-limiter.ts is only for a limit that must stay silent inside a flow, in a file eslint.config.js allows (apps/api/docs/request-limits.md, "Which limiter").`;
+const requestLimits = restrictedSyntax('Request limits are throttler windows.', {
+	"ImportSpecifier[imported.name='SlidingWindowLimiter']": REQUEST_LIMIT,
+});
+
 const positionalDoubles = restrictedSyntax('Test doubles are passed by name.', {
 	":matches(NewExpression, CallExpression) > TSAsExpression[expression.type='ObjectExpression'][expression.properties.length=0][typeAnnotation.type='TSNeverKeyword']":
 		'`{} as never` as an argument hides which dependency it stands for; build the service through a named-dependency builder (`buildService({queue})`) that fills in the rest.',
@@ -252,6 +257,7 @@ module.exports = {
 		'module-boundaries': moduleBoundaries,
 		'service-errors': serviceErrors,
 		'http-exceptions': httpExceptions,
+		'request-limits': requestLimits,
 		'positional-doubles': positionalDoubles,
 		'forward-ref': forwardRef,
 		'test-titles': testTitles,

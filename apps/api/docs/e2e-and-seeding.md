@@ -23,7 +23,7 @@
 - `docker-compose.dev.yml` uses fixed container names. Web E2E (`apps/web/docker-compose.e2e.yml`) takes its project and host ports from `WISP_E2E_*` variables (`apps/web/docs/env-boundaries.md`).
 - For any other parallel stack (a host-run API for browser tests), use a unique project name and host ports through a temporary override file kept outside the repo (`ports: !override`). Override `REDIS_URL` as well as `REDIS_PORT`: the app and BullMQ read only `REDIS_URL` (`src/app/core/redis/redis.module.ts`, `src/app/core/queue/queue.module.ts`). The Mailpit helper derives its URL from `EMAIL_UI_PORT` (`test/utils/email-utils.ts`).
 - Host-run processes reach Compose services through `127.0.0.1` and the published ports; service names resolve only inside the Compose network. Set host-facing values after sourcing every env file, since a `.local` file can replace them.
-- Repeated auth setup can exhaust the login rate limit or leave sessions behind; reset only the disposable Redis (`FLUSHDB` on that container) or wait for the TTL.
+- Request limits count only inside `withRequestLimitsE2e` (`docs/request-limits.md`). Repeated auth setup leaves sessions behind; reset only the disposable Redis (`FLUSHDB` on that container) or wait for the TTL.
 - Before reporting a background API live, check the PID, the listener and `GET /health`, not a "started" log line.
 - Before tearing anything down, check `docker compose ls --all`; never run `down` on a project you did not start.
 

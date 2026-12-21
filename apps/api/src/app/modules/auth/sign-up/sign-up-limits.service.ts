@@ -1,14 +1,11 @@
 import {Injectable} from '@nestjs/common';
 import {InjectDataSource} from '@nestjs/typeorm';
-import crypto from 'node:crypto';
 import {DataSource} from 'typeorm';
 
-import {ConfigurationService} from '@core/config/config.service';
 import {rawQuery} from '@core/database/raw-query';
 import {authError} from '@core/errors/wisp-error';
 import {OperatorAlertService} from '@core/operator-alert/operator-alert.service';
 import {OperatorSettingsService} from '@core/operator-settings/operator-settings.service';
-import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 
@@ -16,34 +13,15 @@ import {SIGN_UP_PAUSED_ALERT_SUBJECT} from '../api/constants/api-messages.consta
 import {isDisposableEmail} from './disposable-email';
 import {SignUpDay} from './sign-up-day.entity';
 
-export const SIGN_UP_IP_KEY_PREFIX = 'sign-up:ip:';
-
-const HOUR_MS = 60 * 60 * 1000;
-
 const signUpPaused = () => authError(503, 'sign_up_paused');
 
 @Injectable()
 export class SignUpLimitsService {
 	constructor(
 		@InjectDataSource() private readonly dataSource: DataSource,
-		private readonly limiter: SlidingWindowLimiter,
-		private readonly configurationService: ConfigurationService,
 		private readonly operatorSettingsService: OperatorSettingsService,
 		private readonly operatorAlertService: OperatorAlertService,
 	) {}
-
-	async countAttempt(ip: string | undefined): Promise<void> {
-		// Express: `request.ip` is the address the number of proxies set in `trust proxy` reports.
-		const keyedAddressHash = crypto
-			// apps/api/docs/sign-up.md, "Sign-up": the per-address limit stores the client address only as a keyed hash.
-			.createHmac('sha256', this.configurationService.get('SESSION_SECRET'))
-			.update(`sign-up-ip:${ip ?? 'unknown'}`)
-			.digest('hex');
-		await this.limiter.take(`${SIGN_UP_IP_KEY_PREFIX}${keyedAddressHash}`, [
-			{limit: this.configurationService.get('SIGN_UP_LIMIT_PER_IP_HOUR'), windowMs: HOUR_MS},
-			{limit: this.configurationService.get('SIGN_UP_LIMIT_PER_IP_DAY'), windowMs: 24 * HOUR_MS},
-		]);
-	}
 
 	ensureNotDisposable(email: Account['email']): void {
 		if (isDisposableEmail(email)) throw authError(400, 'disposable_email');
