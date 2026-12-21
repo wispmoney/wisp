@@ -26,11 +26,11 @@ import {
 import {enableFileImportMapperE2e, getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {ORIGIN} from '../../utils/origin';
 
 enableFileImportMapperE2e();
 const mapLayout = jest.spyOn(LayoutMapper.prototype, 'mapLayout');
 
-const ORIGIN = 'http://localhost:5173';
 const FIXTURES = join(__dirname, '../../fixtures/file-import');
 const ARCHIVE = readFileSync(join(FIXTURES, 'camt053-synthetic.zip'));
 const CAMT_FILES = ['020326', '030326', '040326', '050326'].map((day) =>

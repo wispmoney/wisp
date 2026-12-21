@@ -1,6 +1,6 @@
-import {faker} from '@faker-js/faker';
 import type {ErrorResponse, SignUpErrorCode} from '@wisp/contracts';
 
+import {OTHER_PASSWORD, PASSWORD} from '../../data/auth.data';
 import {
   createVerifiedAccount,
   expect,
@@ -60,7 +60,7 @@ test.describe('Signup', () => {
       await expectAccessible(page);
       await verifyEmailForm(page).signUpAgainLink.click();
       await expect(page).toHaveURL(/\/signup/);
-      const corrected = await signupForm(page).signUp();
+      const corrected = await signupForm(page).signUp({password: OTHER_PASSWORD});
       await expect(verifyEmailForm(page).sentTo(corrected.toLowerCase())).toBeVisible();
 
       await verifyEmailForm(page).enterCode(await EmailUtils.getVerificationCode(corrected));
@@ -77,8 +77,7 @@ test.describe('Signup', () => {
     test('confirms from the emailed link with the sign-up password and lands on home', async ({
       page,
     }) => {
-      const password = faker.internet.password({length: 12});
-      const email = await signupForm(page).signUp({password});
+      const email = await signupForm(page).signUp();
 
       await expect(page).toHaveURL(/\/verify-email/);
 
@@ -89,7 +88,7 @@ test.describe('Signup', () => {
       await expect(page).toHaveURL(/\/verify-email/);
       await expect(verifyEmailForm(page).heading).toBeVisible();
       await expectAccessible(page);
-      await verifyEmailForm(page).enterPassword(password);
+      await verifyEmailForm(page).enterPassword(PASSWORD);
 
       await home(page).arrived();
       await expect(page.getByText('Welcome to Wisp!')).toBeVisible();
@@ -154,7 +153,7 @@ test.describe('Signup', () => {
       request,
     }) => {
       const {email} = await createVerifiedAccount(request);
-      await signupForm(page).signUp({email});
+      await signupForm(page).signUp({email, password: OTHER_PASSWORD});
 
       await expect(page).toHaveURL(/\/verify-email/);
 
@@ -189,7 +188,7 @@ test.describe('Signup', () => {
       {
         name: 'password too long',
         field: 'password',
-        value: faker.string.alphanumeric(256),
+        value: 'a'.repeat(256),
         error: 'Use 255 characters or fewer.',
       },
       {

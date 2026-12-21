@@ -1,6 +1,6 @@
-import {faker} from '@faker-js/faker';
 import type {Page} from '@playwright/test';
 
+import {PASSWORD} from '../data/auth.data';
 import {EmailUtils} from '../utils/email-utils';
 
 export function signupForm(page: Page) {
@@ -12,10 +12,7 @@ export function signupForm(page: Page) {
     password,
     submit,
     logIn: page.getByRole('link', {name: 'Log in', exact: true}),
-    async signUp({
-      email: address = EmailUtils.uniqueAddress(),
-      password: secret = faker.internet.password(),
-    } = {}) {
+    async signUp({email: address = EmailUtils.uniqueAddress(), password: secret = PASSWORD} = {}) {
       await email.fill(address);
       await password.fill(secret);
       await submit.click();

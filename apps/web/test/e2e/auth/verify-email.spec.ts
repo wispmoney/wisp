@@ -1,6 +1,6 @@
-import {faker} from '@faker-js/faker';
 import type {EmailVerifyRequest} from '@wisp/contracts';
 
+import {OTHER_PASSWORD, PASSWORD} from '../../data/auth.data';
 import {invalidEmailVerifySearchParams} from '../../data/verify-email-params.data';
 import {
   API_URL,
@@ -32,7 +32,7 @@ test.describe('Email Verification', () => {
     });
 
     await page.goto(verifyEmailUrl({email: 'retry@example.com', code: '123456'}));
-    await verifyEmailForm(page).enterPassword(faker.internet.password());
+    await verifyEmailForm(page).enterPassword(OTHER_PASSWORD);
 
     await expect(page.getByText("Couldn't confirm your email. Try again.")).toBeVisible();
     expect(
@@ -99,16 +99,15 @@ test.describe('Email Verification', () => {
     test('the tab that signed up moves on once the link is confirmed in another tab', async ({
       page,
     }) => {
-      const password = faker.internet.password({length: 12});
       await page.goto('/signup');
-      const email = await signupForm(page).signUp({password});
+      const email = await signupForm(page).signUp();
       await expect(page).toHaveURL(/\/verify-email/);
       await expect(verifyEmailForm(page).heading).toBeVisible();
       const code = await EmailUtils.getVerificationCode(email);
 
       const linkTab = await page.context().newPage();
       await linkTab.goto(verifyEmailUrl({email, code}));
-      await verifyEmailForm(linkTab).enterPassword(password);
+      await verifyEmailForm(linkTab).enterPassword(PASSWORD);
       await home(linkTab).arrived();
       await linkTab.close();
 
@@ -127,13 +126,12 @@ test.describe('Email Verification', () => {
     page,
     request,
   }) => {
-    const password = faker.internet.password({length: 12});
     await page.goto('/signup');
-    const email = await signupForm(page).signUp({password});
+    const email = await signupForm(page).signUp();
     await expect(page).toHaveURL(/\/verify-email/);
     await expect(verifyEmailForm(page).heading).toBeVisible();
     await page.goto('/login');
-    await loginForm(page).logIn(email, password);
+    await loginForm(page).logIn(email, PASSWORD);
     await expect(page).toHaveURL(/\/verify-email/);
     await expect(verifyEmailForm(page).heading).toBeVisible();
     await expect(verifyEmailForm(page).signUpAgain).toBeVisible();
@@ -142,7 +140,7 @@ test.describe('Email Verification', () => {
       data: {
         email,
         code: await EmailUtils.getVerificationCode(email),
-        password,
+        password: PASSWORD,
       } satisfies EmailVerifyRequest,
       headers: APP_ORIGIN_HEADERS,
     });
@@ -207,7 +205,7 @@ test.describe('Email Verification', () => {
           const otherPage = await otherBrowser.newPage();
           await otherPage.goto(verifyEmailUrl({email, code}));
 
-          await verifyEmailForm(otherPage).enterPassword(faker.internet.password());
+          await verifyEmailForm(otherPage).enterPassword(OTHER_PASSWORD);
           const wrong = otherPage.getByText(
             'The code or password is wrong, or the code has expired. Check both, or ask for a new code.',
           );
@@ -244,13 +242,12 @@ test.describe('Email Verification', () => {
     });
 
     test('a logged-in tab signs up again by logging out first', async ({page}) => {
-      const password = faker.internet.password({length: 12});
       await page.goto('/signup');
-      const email = await signupForm(page).signUp({password});
+      const email = await signupForm(page).signUp();
       await expect(page).toHaveURL(/\/verify-email/);
       await expect(verifyEmailForm(page).heading).toBeVisible();
       await page.goto('/login');
-      await loginForm(page).logIn(email, password);
+      await loginForm(page).logIn(email, PASSWORD);
       await expect(page).toHaveURL(/\/verify-email/);
       await expect(verifyEmailForm(page).heading).toBeVisible();
 

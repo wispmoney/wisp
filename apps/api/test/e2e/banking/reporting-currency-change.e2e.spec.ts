@@ -1,0 +1,128 @@
+import {getRepositoryToken} from '@nestjs/typeorm';
+import type {BankTransactionTotals, ReportingCurrency} from '@wisp/contracts';
+import TestAgent from 'supertest/lib/agent';
+import {In, Repository} from 'typeorm';
+
+import {BankTransaction} from '@modules/banking/bank-transaction.entity';
+
+import {syntheticEcbCsv} from '../../fixtures/ecb-rates.fixture';
+import {enableQueuedJobsE2e, getApp} from '../../setup/e2e.setup';
+import {createOwner} from '../../utils/owner';
+import {waitFor} from '../../utils/wait-utils';
+
+enableQueuedJobsE2e();
+
+const ECB_PATH = /\/D\.([A-Z]{3})\./;
+const UNCONVERTED = {amountInBaseCurrency: null, baseAmountMethod: null, baseAmountRateDate: null};
+const ecb = (amountInBaseCurrency: string) => ({
+	amountInBaseCurrency,
+	baseAmountMethod: 'ECB',
+	baseAmountRateDate: '2026-09-04',
+});
+
+describe('A change of reporting currency', () => {
+	let ecbAnswers: Promise<void>;
+	const network = globalThis.fetch;
+
+	beforeEach(() => {
+		ecbAnswers = Promise.resolve();
+		jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+			const url = new URL(input instanceof Request ? input.url : input);
+			const currency = ECB_PATH.exec(url.pathname)?.[1];
+			if (!currency) return network(input, init);
+			await ecbAnswers;
+			const {startPeriod, endPeriod} = Object.fromEntries(url.searchParams);
+			return new Response(syntheticEcbCsv(currency, startPeriod, endPeriod));
+		});
+	});
+
+	afterEach(() => jest.restoreAllMocks());
+
+	async function readiness(agent: TestAgent) {
+		const {currency, recalculating} = (await agent.get('/reporting-currency').expect(200))
+			.body as ReportingCurrency;
+		const totals = (await agent.get('/bank-transactions/totals').expect(200)).body as BankTransactionTotals;
+		return {currency, recalculating, totals};
+	}
+
+	async function storedRows(ids: string[]) {
+		const rows = await getApp()
+			.get<Repository<BankTransaction>>(getRepositoryToken(BankTransaction))
+			.findBy({id: In(ids)});
+		return ids.map((id) => {
+			const {
+				amountInBaseCurrency,
+				baseAmountMethod,
+				baseAmountRateDate,
+				updatedAt: _updatedAt,
+				...transaction
+			} = rows.find((row) => row.id === id)!;
+			return {converted: {amountInBaseCurrency, baseAmountMethod, baseAmountRateDate}, transaction};
+		});
+	}
+
+	it('converts every amount again into the new currency while the transactions stay as they are', async () => {
+		const bookingDate = '2026-09-04';
+		const shopping = {category: 'SHOPPING', categorySource: 'MANUAL'} as const;
+		const {agent, bankData} = await createOwner({
+			bankData: [
+				{
+					accounts: [
+						{currency: 'EUR', transactions: [{amount: '-10.00', bookingDate, ...shopping}]},
+						{
+							currency: 'GBP',
+							transactions: [
+								{amount: '-10.00', bookingDate, ...shopping},
+								{amount: '20.00', bookingDate},
+								{amount: '-5.00', currency: 'CHF', bookingDate},
+							],
+						},
+					],
+				},
+			],
+		});
+		const ids = bankData[0].bankAccounts.flatMap(({transactionIds}) => transactionIds);
+		const settled = () =>
+			waitFor(
+				() => readiness(agent),
+				({recalculating}) => !recalculating,
+				20_000,
+			);
+		await agent.put('/reporting-currency').send({currency: 'EUR'}).expect(200);
+		expect(await settled()).toMatchObject({
+			currency: 'EUR',
+			totals: {baseCurrency: 'EUR', spending: '22.50', income: '25.00', excluded: {missingBaseAmount: 1}},
+		});
+		const before = await storedRows(ids);
+		let answerEcb!: () => void;
+		ecbAnswers = new Promise((resolve) => (answerEcb = resolve));
+
+		await agent.put('/reporting-currency').send({currency: 'USD'}).expect(200);
+
+		expect(await readiness(agent)).toMatchObject({
+			currency: 'USD',
+			recalculating: true,
+			totals: {baseCurrency: null},
+		});
+		expect((await storedRows(ids)).map(({converted}) => converted)).toEqual(ids.map(() => UNCONVERTED));
+
+		answerEcb();
+
+		expect(await settled()).toMatchObject({
+			currency: 'USD',
+			totals: {baseCurrency: 'USD', spending: '28.13', income: '31.25', excluded: {missingBaseAmount: 1}},
+		});
+		const after = await storedRows(ids);
+		expect(after.map(({converted}) => converted)).toEqual([
+			ecb('-12.50'),
+			ecb('-15.63'),
+			ecb('31.25'),
+			UNCONVERTED,
+		]);
+		expect(after.map(({transaction}) => transaction)).toEqual(before.map(({transaction}) => transaction));
+
+		await agent.put('/reporting-currency').send({currency: 'USD'}).expect(200);
+		expect(await readiness(agent)).toMatchObject({currency: 'USD', recalculating: false});
+		expect((await storedRows(ids))[0].converted).toEqual(ecb('-12.50'));
+	}, 60_000);
+});

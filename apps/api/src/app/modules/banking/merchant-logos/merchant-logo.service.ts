@@ -441,7 +441,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 	private async fetchSiteIcon(homepage: Homepage | null, origin: string): Promise<SourcedIcon | null> {
 		const manifest = homepage?.manifest
 			? await this.fetcher
-					.fetch(toPublicHttpsUrl(homepage.manifest.replace(/^http:/i, 'https:')).href, {
+					.fetch(homepage.manifest.replace(/^http:/i, 'https:'), {
 						accept: 'application/manifest+json,application/json',
 						maxBytes: MANIFEST_BYTES,
 					})
