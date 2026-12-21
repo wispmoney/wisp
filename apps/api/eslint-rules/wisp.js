@@ -86,7 +86,7 @@ const serviceErrors = restrictedSyntax('A service throws typed errors.', {
 		'A service throws a typed error (`errors/`) or a `WispError`, never a bare `Error`.',
 });
 
-const HTTP_EXCEPTION = `A service throws a WispError with a contract error code, and the global exception filter turns it into the one error body. HTTP exceptions belong only in controllers, guards and pipes (src/app/core/errors/wisp-error.ts; apps/api/AGENTS.md, "Code rules").`;
+const HTTP_EXCEPTION = `Outside controllers, guards and pipes, a refusal is a WispError with a contract error code, which the global exception filter turns into the one error body; an error class whose message can reach a client extends WispError (apps/api/docs/errors.md, "Throwing a refusal").`;
 const httpExceptions = {
 	meta: {
 		type: 'problem',
