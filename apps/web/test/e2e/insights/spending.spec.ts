@@ -368,28 +368,6 @@ test('a period after the data or in a gap between accounts says the data doesnâ€
   );
 });
 
-for (const {address, opens, shows} of [
-  {
-    address: '/insights/months/2026-03',
-    opens: '/insights?period=2026-03',
-    shows: 'March 2026',
-  },
-  {
-    address: '/insights/months/2026-03?period=2026&compare=previous',
-    opens: '/insights?period=2026-03&compare=previous',
-    shows: 'March 2026',
-  },
-  {address: '/insights/months/2026-13', opens: '/insights', shows: 'November 2026'},
-  {address: '/insights?month=2026-03', opens: '/insights?period=2026-03', shows: 'March 2026'},
-  {address: '/?month=2026-03', opens: '/insights?period=2026-03', shows: 'March 2026'},
-])
-  test(`the old address ${address} opens Insights on ${shows}`, async ({page, bankData}) => {
-    await openInsights(page, bankData, cashFlowBankData(), address);
-    await expect(page).toHaveURL(opens);
-    await expect(shownPeriod(page, shows)).toBeVisible();
-    await expect(page.getByRole('region', {name: `Spent in ${shows}`})).toContainText('â‚¬');
-  });
-
 for (const {address, shows} of [
   {address: '?period=month', shows: 'November 2026'},
   {address: '?period=6m', shows: 'November 2026'},

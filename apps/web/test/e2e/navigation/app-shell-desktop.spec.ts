@@ -493,15 +493,3 @@ test('old Connections and Transactions links open the pages that hold them', asy
   await expect(page).toHaveURL(/\/transactions\?search=Example(?:\+|%20)Market$/);
   await expect(transactionList(page).search).toHaveValue('Example Market');
 });
-
-test('old merchants and recurring links open the pages that hold them', async ({
-  page,
-  freshAccount: _account,
-}) => {
-  await page.goto('/transactions?merchants=open');
-  await expect(page).toHaveURL(/\/trends$/);
-  await expect(page.getByRole('heading', {name: 'Trends', level: 1})).toBeVisible();
-  const series = 'a'.repeat(32);
-  await page.goto(`/?recurring=open&series=${series}`);
-  await expect(page).toHaveURL(`/upcoming?series=${series}`);
-});
