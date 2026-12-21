@@ -89,6 +89,15 @@ test.describe('saved Home', () => {
     await bankData(withPurchases());
     await mockBankLogos(page);
     await openSavedHome(page);
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(1100);
+        return (await readCache(page))?.clientState.queries.some(
+          ({queryKey}) =>
+            queryKey[1] === 'period-spending' && String(queryKey[3]).startsWith('2026-09'),
+        );
+      })
+      .toBe(true);
     await context.setOffline(true);
   }
 

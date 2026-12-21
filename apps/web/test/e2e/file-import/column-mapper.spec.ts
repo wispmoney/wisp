@@ -115,12 +115,12 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     return {api, dialog, preview: dialog.getByRole('group', {name: 'Preview'})};
   }
 
-  test("an unknown file's layout is offered to be worked out, which shows a working line while Cancel stays enabled", async ({
+  test("an unknown file's layout is worked out on request, with a working line while Cancel stays enabled, then previews the columns, the owner's first and last rows, their totals and the account", async ({
     page,
   }) => {
     let answer!: () => void;
     const held = new Promise<void>((resolve) => (answer = resolve));
-    const {dialog} = await dropUnknownLayout(page, held);
+    const {api, dialog} = await dropUnknownLayout(page, held);
 
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText("Wisp doesn't know this file's layout yet")).toBeVisible();
@@ -146,12 +146,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       answer();
     }
     await expect(dialog.getByRole('heading', {name: 'Check the columns'})).toBeVisible();
-  });
-
-  test("a worked-out layout previews the columns, the owner's first and last rows, their totals, the account and the guessed bank", async ({
-    page,
-  }) => {
-    const {api, preview} = await workOutColumns(page);
+    const preview = dialog.getByRole('group', {name: 'Preview'});
     expect(sentForm(api.proposals[0]).files).toEqual(['export-example.csv']);
     await expect(preview).toContainText(
       'Date: column 1 · Money out: column 5 · Money in: column 6 · Currency: column 7 · Name: column 3 · Description: column 4 · Account: line 2 above the table · Dates written DD.MM.YYYY',
@@ -169,18 +164,17 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       /Money in\s*€2,545.00\s*Money out\s*-€944.69/,
     );
     await expect(preview.getByText('Account DE89370400440532013000')).toBeVisible();
+  });
+
+  test('a worked-out layout asks no bank name or currency, guesses the bank, and imports the same drop with another bank picked once it looks right', async ({
+    page,
+  }) => {
+    const {api, dialog, preview} = await workOutColumns(page);
     await expect(preview.getByRole('note', {name: 'Date check'})).toHaveCount(0);
     const bank = preview.getByLabel('Bank', {exact: true});
     await expect(bank).toHaveText('Example Bank');
     await expect(preview.getByLabel('Bank name')).toHaveCount(0);
     await expect(preview.getByLabel('Currency')).toHaveCount(0);
-  });
-
-  test('a worked-out layout with another bank picked imports the same drop once it looks right', async ({
-    page,
-  }) => {
-    const {api, dialog, preview} = await workOutColumns(page);
-    const bank = preview.getByLabel('Bank', {exact: true});
     await bank.click();
     await expect(page.getByRole('option')).toHaveText([...KNOWN_BANKS, 'Other']);
     await page.getByRole('option', {name: 'ING'}).click();

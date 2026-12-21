@@ -466,7 +466,7 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     expect((await boxOf(choose)).width).toBeGreaterThan(250);
   });
 
-  test('keeps the check of twelve long-named files and their pending import inside 320px', async ({
+  test('keeps the check of twelve long-named files and their pending import inside 320px, until they are imported', async ({
     page,
   }) => {
     let release!: () => void;
@@ -493,6 +493,7 @@ test.describe('worst-case import sizes on phones, against a mocked API', () => {
     } finally {
       release();
     }
+    await expect(dialog.getByRole('heading', {name: 'Imported 12 files'})).toBeVisible();
   });
 
   test('keeps the import summary, its balance field and its rows not added inside 320px', async ({
