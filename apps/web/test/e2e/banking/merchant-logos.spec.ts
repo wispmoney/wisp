@@ -380,7 +380,7 @@ for (const {width, listSize} of [
         await expect(page).toHaveURL(deepLink.href);
       });
 
-      test("Enter and Escape, and Back and Forward, open and close a payment's details over the list", async ({
+      test("Enter opens a payment's details over the list, and Escape closes them with focus and history restored", async ({
         page,
       }) => {
         const {categoryUrl, listUrl} = await openListFromCategory(page);
@@ -396,8 +396,14 @@ for (const {width, listSize} of [
         await expect(page).toHaveURL(categoryUrl);
         await page.goForward();
         await expect(page).toHaveURL(listUrl);
+      });
 
-        await transactionTrigger.click();
+      test("Back and Forward close and reopen a payment's details over the list", async ({
+        page,
+      }) => {
+        const {listUrl} = await openListFromCategory(page);
+        const details = transactionDetails(page);
+        await transactionRow(page, 'Example Market').open.click();
         await expect(details.root).toBeVisible();
         await page.goBack();
         await expect(details.root).toBeHidden();
