@@ -155,48 +155,77 @@ async function chooseOrder(
   );
 }
 
-test('orders by date in day groups and by amount in one flat list', async ({page, bankData}) => {
-  await bankData({accounts: [{transactions: AUGUST}]});
-  await page.clock.setFixedTime(NOW);
-  await page.setViewportSize({width: 1280, height: 720});
-  await page.goto('/transactions');
-  const list = transactionList(page);
-  await expect(transactionRow(page, COFFEE).root).toBeVisible();
+test.describe('the order of the transaction list', () => {
+  test.use({viewport: {width: 1280, height: 720}});
 
-  await chooseOrder(page, 'Newest first', 'Largest in first', {by: 'amount', order: 'DESC'});
-  expect(JSON.parse(new URL(page.url()).searchParams.get('sort')!)).toEqual({
-    by: 'amount',
-    order: 'DESC',
+  test.beforeEach(async ({page, bankData}) => {
+    await bankData({accounts: [{transactions: AUGUST}]});
+    await page.clock.setFixedTime(NOW);
   });
-  await expect(list.rows.first()).toContainText('Salary');
-  await expect(page.getByRole('region', {name: /August/})).toHaveCount(0);
-  await expect(list.sorted).toBeVisible();
-  await expect(transactionRow(page, COFFEE).root).toContainText('24 Aug');
 
-  await chooseOrder(page, 'Largest in first', 'Largest out first', {by: 'amount', order: 'ASC'});
-  expect(JSON.parse(new URL(page.url()).searchParams.get('sort')!)).toEqual({
-    by: 'amount',
-    order: 'ASC',
+  const sorted = (by: string, order: string) =>
+    `/transactions?sort=${encodeURIComponent(JSON.stringify({by, order}))}`;
+
+  test('orders by amount in one flat list, largest in first', async ({page}) => {
+    await page.goto('/transactions');
+    const list = transactionList(page);
+    await expect(transactionRow(page, COFFEE).root).toBeVisible();
+
+    await chooseOrder(page, 'Newest first', 'Largest in first', {by: 'amount', order: 'DESC'});
+    expect(JSON.parse(new URL(page.url()).searchParams.get('sort')!)).toEqual({
+      by: 'amount',
+      order: 'DESC',
+    });
+    await expect(list.rows.first()).toContainText('Salary');
+    await expect(page.getByRole('region', {name: /August/})).toHaveCount(0);
+    await expect(list.sorted).toBeVisible();
+    await expect(transactionRow(page, COFFEE).root).toContainText('24 Aug');
   });
-  await expect(list.rows.first()).toContainText('Long Merchant Name');
 
-  await chooseOrder(page, 'Largest out first', 'Oldest first', {by: 'date', order: 'ASC'});
-  await expect(list.dayHeadings).toHaveText([
-    'Monday 17 August',
-    'Tuesday 18 August',
-    'Wednesday 19 August',
-    'Monday 24 August',
-  ]);
+  test('orders by amount largest out first', async ({page}) => {
+    await page.goto(sorted('amount', 'DESC'));
+    const list = transactionList(page);
+    await expect(list.rows.first()).toContainText('Salary');
 
-  await chooseOrder(page, 'Oldest first', 'Newest first', {by: 'date', order: 'DESC'});
-  expect(new URL(page.url()).searchParams.has('sort')).toBe(false);
-  await expect(list.dayHeadings.first()).toHaveText('Monday 24 August');
+    await chooseOrder(page, 'Largest in first', 'Largest out first', {by: 'amount', order: 'ASC'});
+    expect(JSON.parse(new URL(page.url()).searchParams.get('sort')!)).toEqual({
+      by: 'amount',
+      order: 'ASC',
+    });
+    await expect(list.rows.first()).toContainText('Long Merchant Name');
+  });
 
-  await page.goto(
-    `/transactions?sort=${encodeURIComponent(JSON.stringify({by: 'category', order: 'ASC'}))}`,
-  );
-  await expect(page.getByRole('button', {name: /^Remove order/})).toHaveCount(0);
-  await expect(list.dayHeadings.first()).toHaveText('Monday 24 August');
+  test('from an order by amount, orders by date oldest first in day groups', async ({page}) => {
+    await page.goto(sorted('amount', 'ASC'));
+    const list = transactionList(page);
+    await expect(list.rows.first()).toContainText('Long Merchant Name');
+
+    await chooseOrder(page, 'Largest out first', 'Oldest first', {by: 'date', order: 'ASC'});
+    await expect(list.dayHeadings).toHaveText([
+      'Monday 17 August',
+      'Tuesday 18 August',
+      'Wednesday 19 August',
+      'Monday 24 August',
+    ]);
+  });
+
+  test('orders newest first again, with no order left in the address', async ({page}) => {
+    await page.goto(sorted('date', 'ASC'));
+    const list = transactionList(page);
+    await expect(list.dayHeadings.first()).toHaveText('Monday 17 August');
+
+    await chooseOrder(page, 'Oldest first', 'Newest first', {by: 'date', order: 'DESC'});
+    expect(new URL(page.url()).searchParams.has('sort')).toBe(false);
+    await expect(list.dayHeadings.first()).toHaveText('Monday 24 August');
+  });
+
+  test('an order the list does not offer, given in the address, lists newest first in day groups', async ({
+    page,
+  }) => {
+    await page.goto(sorted('category', 'ASC'));
+    await expect(transactionList(page).dayHeadings.first()).toHaveText('Monday 24 August');
+    await expect(page.getByRole('button', {name: /^Remove order/})).toHaveCount(0);
+  });
 });
 
 test('ordered by amount, rows in other currencies keep their own amount and currency', async ({
