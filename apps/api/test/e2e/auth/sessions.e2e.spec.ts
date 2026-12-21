@@ -1,3 +1,4 @@
+import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import Redis from 'ioredis';
 import {Server} from 'net';
 import request from 'supertest';
@@ -5,12 +6,7 @@ import TestAgent from 'supertest/lib/agent';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
-import {
-	ALL_OTHER_SESSIONS_REVOKED,
-	CANNOT_REVOKE_CURRENT_SESSION,
-	INVALID_SESSION,
-	SESSION_REVOKE_SUCCESS,
-} from '@core/session/api-messages.constants';
+import {ALL_OTHER_SESSIONS_REVOKED, SESSION_REVOKE_SUCCESS} from '@core/session/api-messages.constants';
 import {SessionResponseDto} from '@core/session/session-response.dto';
 import {LAST_SEEN_UPDATE_INTERVAL_MS, SessionService} from '@core/session/session.service';
 
@@ -309,7 +305,11 @@ describe('AuthController - Sessions', () => {
 				.delete(`/auth/sessions/${currentSessionId}`)
 				.expect(409)
 				.expect((res) => {
-					expect(res.body.message).toBe(CANNOT_REVOKE_CURRENT_SESSION);
+					expect(res.body).toEqual({
+						statusCode: 409,
+						code: 'current_session',
+						message: AUTH_ERROR_MESSAGES.current_session,
+					});
 				});
 		});
 
@@ -320,7 +320,11 @@ describe('AuthController - Sessions', () => {
 				.delete(`/auth/sessions/${nonExistentId}`)
 				.expect(404)
 				.expect((res) => {
-					expect(res.body.message).toBe(INVALID_SESSION);
+					expect(res.body).toEqual({
+						statusCode: 404,
+						code: 'session_not_found',
+						message: AUTH_ERROR_MESSAGES.session_not_found,
+					});
 				});
 		});
 

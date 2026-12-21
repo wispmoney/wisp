@@ -29,3 +29,10 @@ export type PersonalAccessTokenCreateRequest = ReauthRequest & {
 	/** Omitted means 90. */
 	expiresInDays?: PersonalAccessTokenLifetime | null;
 };
+
+/** Why `DELETE /personal-access-tokens/:id` answered 404: no token of the account's that is still active has this id. */
+export type PersonalAccessTokenErrorCode = 'access_token_not_found';
+
+export const PERSONAL_ACCESS_TOKEN_ERROR_MESSAGES: Record<PersonalAccessTokenErrorCode, string> = {
+	access_token_not_found: "Wisp couldn't find this access token. It may already be revoked.",
+};

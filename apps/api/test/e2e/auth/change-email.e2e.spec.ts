@@ -10,11 +10,7 @@ import {DataSource} from 'typeorm';
 import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
 import {AccountService} from '@modules/account/account.service';
-import {
-	EMAIL_CHANGE_SUCCESS,
-	EMAIL_INVALID_TOKEN,
-	EMAIL_VERIFICATION_SENT,
-} from '@modules/auth/api/constants/api-messages.constants';
+import {EMAIL_CHANGE_SUCCESS, EMAIL_VERIFICATION_SENT} from '@modules/auth/api/constants/api-messages.constants';
 import {
 	EMAIL_CHANGED_SUBJECT,
 	EMAIL_CHANGE_ATTEMPT_SUBJECT,
@@ -34,6 +30,12 @@ import {UUID_REGEX} from '../../types/regex.constants';
 import {createVerifiedAccount, expectValidationMessage, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
+
+const VERIFICATION_CODE_INVALID = {
+	statusCode: 400,
+	code: 'verification_code_invalid',
+	message: AUTH_ERROR_MESSAGES.verification_code_invalid,
+};
 
 const TEST_WEB_BASE_URL = 'https://app.example.test';
 const TEST_SIBLING_ORIGIN = 'https://evil.example.test';
@@ -374,7 +376,7 @@ describe('AuthController - Change email', () => {
 
 			expect(await pendingChange(agent)).toBeNull();
 			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(400);
-			expect(response.body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
 			await expectAccountEmail(accountEmail);
 			await agent.delete('/auth/change-email').set('Origin', webOrigin).expect(204);
 		});
@@ -426,7 +428,7 @@ describe('AuthController - Change email', () => {
 
 		it('should fail with 400 Bad Request for an invalid token', async () => {
 			const response = await verifyChange(agent, {token: randomUUID(), email: newEmailAddress}).expect(400);
-			expect(response.body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
 		});
 
 		it('should fail with 400 Bad Request if the token has already been used', async () => {
@@ -436,7 +438,7 @@ describe('AuthController - Change email', () => {
 
 			const agentWithNewEmail = await loginAgent(httpServer, newEmailAddress, EMAIL_CHANGE_ACCOUNT_PASSWORD);
 			const response = await verifyChange(agentWithNewEmail, dto).expect(400);
-			expect(response.body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
 		});
 
 		it.each([
@@ -455,7 +457,7 @@ describe('AuthController - Change email', () => {
 			const newerToken = await EmailUtils.getToken(newerEmail, mailpitApiUrl);
 
 			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(400);
-			expect(response.body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
 			await expectAccountEmail(accountEmail);
 
 			await verifyChange(agent, {token: newerToken, email: newerEmail}).expect(200);
@@ -467,7 +469,7 @@ describe('AuthController - Change email', () => {
 			const otherAccount = await createVerifiedAccount(httpServer, mailpitApiUrl);
 
 			const response = await verifyChange(otherAccount.agent, {token, email: newEmailAddress}).expect(400);
-			expect(response.body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
 			const otherMe = await otherAccount.agent.get('/accounts/me').expect(200);
 			expect(otherMe.body.email).toBe(otherAccount.credentials.email);
 
@@ -481,7 +483,7 @@ describe('AuthController - Change email', () => {
 				token,
 				email: uniqueEmail(),
 			}).expect(400);
-			expect(response.body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
 			await expectAccountEmail(accountEmail);
 		});
 
@@ -500,7 +502,7 @@ describe('AuthController - Change email', () => {
 
 			expect(responses.map((response) => response.status).sort()).toEqual([200, 400]);
 			const refused = responses.find((response) => response.status === 400);
-			expect(refused?.body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect(refused?.body).toEqual(VERIFICATION_CODE_INVALID);
 			if (responses[0].status === 200) accountEmail = newEmailAddress;
 		});
 
@@ -515,7 +517,7 @@ describe('AuthController - Change email', () => {
 			await verifyChange(otherAccount.agent, {token: otherToken, email: newEmailAddress}).expect(200);
 
 			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(400);
-			expect(response.body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
 			await expectAccountEmail(accountEmail);
 		});
 	});

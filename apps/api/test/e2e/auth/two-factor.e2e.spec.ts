@@ -63,7 +63,12 @@ describe('Two-factor authentication', () => {
 		expect(new Set(enabled.backupCodes).size).toBe(10);
 		enabled.backupCodes.forEach((code: string) => expect(code).toMatch(/^[a-z2-9]{5}-[a-z2-9]{5}$/));
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(true);
-		await agent.post('/auth/two-factor/setup').send({password: credentials.password}).expect(409);
+		const alreadyOn = await agent.post('/auth/two-factor/setup').send({password: credentials.password}).expect(409);
+		expect(alreadyOn.body).toEqual({
+			statusCode: 409,
+			code: 'two_factor_already_on',
+			message: AUTH_ERROR_MESSAGES.two_factor_already_on,
+		});
 
 		const missing = await logIn(credentials.email, credentials.password).expect(401);
 		expect(missing.body.code).toBe('two_factor_required');

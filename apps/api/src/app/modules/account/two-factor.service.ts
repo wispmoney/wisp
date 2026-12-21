@@ -1,4 +1,4 @@
-import {BadRequestException, ConflictException, Inject, Injectable, Logger} from '@nestjs/common';
+import {Inject, Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {type TwoFactorEnabled, type TwoFactorErrorCode, type TwoFactorSetup} from '@wisp/contracts';
 import Redis from 'ioredis';
@@ -10,7 +10,6 @@ import {ConfigurationService} from '@core/config/config.service';
 import {decryptAes256Gcm, encryptAes256Gcm} from '@core/crypto/aes-256-gcm';
 import {authError} from '@core/errors/wisp-error';
 import {REDIS} from '@core/redis/redis.constants';
-import {TWO_FACTOR_ALREADY_ON, TWO_FACTOR_SETUP_EXPIRED} from '@modules/auth/api/constants/api-messages.constants';
 
 import {Account} from './account.entity';
 import {AccountService} from './account.service';
@@ -48,7 +47,7 @@ export class TwoFactorService {
 	}
 
 	async startSetup(account: Account, password: string): Promise<TwoFactorSetup> {
-		if (this.isEnabled(account)) throw new ConflictException(TWO_FACTOR_ALREADY_ON);
+		if (this.isEnabled(account)) throw authError(409, 'two_factor_already_on');
 		await this.confirmIdentity(account, password, undefined);
 		const secret = new Secret({size: 20});
 		await this.redis.set(
@@ -61,10 +60,10 @@ export class TwoFactorService {
 	}
 
 	async enable(account: Account, code: string): Promise<TwoFactorEnabled> {
-		if (this.isEnabled(account)) throw new ConflictException(TWO_FACTOR_ALREADY_ON);
+		if (this.isEnabled(account)) throw authError(409, 'two_factor_already_on');
 		const key = twoFactorSetupKey(this.redisPrefix, account.id);
 		const pending = await this.redis.get(key);
-		if (!pending) throw new BadRequestException(TWO_FACTOR_SETUP_EXPIRED);
+		if (!pending) throw authError(400, 'two_factor_setup_expired');
 		const secret = this.decrypt(pending);
 		const step = this.matchingStep(secret, account.email, code.trim());
 		if (step === null) throw twoFactorError('two_factor_invalid', 400);
@@ -78,7 +77,7 @@ export class TwoFactorService {
 				twoFactorLastStep: String(step),
 			},
 		);
-		if (result.affected !== 1) throw new ConflictException(TWO_FACTOR_ALREADY_ON);
+		if (result.affected !== 1) throw authError(409, 'two_factor_already_on');
 		await this.redis.del(key);
 		return {backupCodes};
 	}

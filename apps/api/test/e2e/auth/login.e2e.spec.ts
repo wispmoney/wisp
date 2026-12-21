@@ -1,3 +1,4 @@
+import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 
@@ -53,7 +54,11 @@ describe('AuthController - Login', () => {
 				.set('Origin', webOrigin())
 				.send(credentials)
 				.expect(401);
-			expect(response.body.message).toBe('The email or password is wrong.');
+			expect(response.body).toEqual({
+				statusCode: 401,
+				code: 'invalid_credentials',
+				message: AUTH_ERROR_MESSAGES.invalid_credentials,
+			});
 			expect(response.headers['set-cookie']).toBeUndefined();
 		});
 

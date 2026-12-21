@@ -84,16 +84,7 @@ const RAW_SQL_FILES = {
 };
 const HTTP_EXCEPTION_FILES = {
 	'moves in WISP-508': [
-		'src/app/core/personal-access-token/personal-access-token.service.ts',
-		'src/app/core/session/session.service.ts',
-		`${MODULES}/account/account.service.ts`,
-		`${MODULES}/account/two-factor.service.ts`,
-		`${MODULES}/auth/services/auth.service.ts`,
-		`${MODULES}/auth/services/email-verifier.service.ts`,
-		`${MODULES}/auth/services/session.serializer.ts`,
-		`${MODULES}/auth/strategies/local.strategy.ts`,
 		`${BANKING}/bank-logos/bank-logo.service.ts`,
-		`${BANKING}/categorization/limits/ai-limits.service.ts`,
 		`${BANKING}/corrections/correction-undo.service.ts`,
 		`${BANKING}/errors/account-history-write-busy.error.ts`,
 		`${BANKING}/errors/banking-sync-ownership-lost.error.ts`,
@@ -111,7 +102,6 @@ const HTTP_EXCEPTION_FILES = {
 		`${SERVICES}/bank-connection.utils.ts`,
 		`${SERVICES}/banking-connection-lock.service.ts`,
 		`${SERVICES}/banking-sync.service.ts`,
-		`${SERVICES}/bank-sync-capability.service.ts`,
 		`${SERVICES}/bank-transaction-history.service.ts`,
 		`${SERVICES}/bank-transaction.service.ts`,
 		`${SERVICES}/bank-transaction-summary.service.ts`,
