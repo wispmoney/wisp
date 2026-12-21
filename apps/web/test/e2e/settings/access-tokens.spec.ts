@@ -213,6 +213,7 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     freshAccount: _account,
   }) => {
     const copies = await recordCopies(page);
+    const requests = tokenRequests(page);
     const {connect, tools, steps, url} = await openSteps(page);
     await tools.getByRole('radio', {name: 'Claude Code'}).click();
     await expect(steps).toHaveText([
@@ -236,6 +237,7 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await expect(copyCommand).toHaveText('Copied');
     expect(await copies()).toEqual([claudeCommand]);
     await expect(copyCommand).toHaveText('Copy', {timeout: 4000});
+    expect(requests).not.toContain('POST');
   });
 
   test(`on ${device}, the steps for Copilot, Codex, Cursor and Other show each tool's own link or settings`, async ({
@@ -277,6 +279,17 @@ for (const {device, width, minTouchHeight, drawer, picker, choice, selected} of 
     await expect(connect.getByRole('figure', {name: 'Server URL'}).locator('code')).toHaveText(url);
     await expect(connect.getByRole('button', {name: 'Create token', exact: true})).toHaveCount(1);
     await expectNoHorizontalOverflow(page);
+    expect(requests).not.toContain('POST');
+  });
+
+  test(`on ${device}, back on the Claude app after another tool, Create token still picks a year`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const requests = tokenRequests(page);
+    const {connect, tools} = await openSteps(page);
+    await tools.getByRole('radio', {name: 'Other'}).click();
+    await expect(tools.getByRole('radio', {name: 'Other'})).toHaveAttribute('aria-checked', 'true');
     const dialog = settingsDialog(page).root.getByRole('region', {name: 'New access token'});
     await tools.getByRole('radio', {name: 'Claude app'}).click();
     const createInSteps = connect.getByRole('button', {name: 'Create token', exact: true});
