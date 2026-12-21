@@ -1,7 +1,7 @@
 import type {BankTransactionCategoryUpdate, TestBankTransactionInput} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
-import {boxOf} from '../../utils/layout';
+import {boxOf, layoutShifts} from '../../utils/layout';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -121,7 +121,7 @@ test.describe('the Wisp mark', () => {
     await page.getByRole('button', {name: 'Collapse sidebar'}).click();
     const expand = page.getByRole('button', {name: 'Expand sidebar'});
     await expect.poll(async () => await boxOf(expand)).toMatchObject({width: 36, height: 36});
-    expect(await boxOf(expand.getByTestId('wisp-symbol'))).toEqual(symbol);
+    expect(layoutShifts(symbol, await boxOf(expand.getByTestId('wisp-symbol')))).toEqual([]);
 
     await expand.click();
     await link.click();

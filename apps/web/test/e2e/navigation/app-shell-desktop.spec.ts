@@ -9,7 +9,14 @@ import {
   transactionList,
 } from '../../fixtures';
 import {addHistory} from '../../utils/app-shell';
-import {boxOf, contentCard, effectiveOpacity, expectLoaded, pageScroller} from '../../utils/layout';
+import {
+  boxOf,
+  contentCard,
+  effectiveOpacity,
+  expectLoaded,
+  layoutShifts,
+  pageScroller,
+} from '../../utils/layout';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -223,7 +230,9 @@ test.describe('the desktop sidebar', () => {
         );
       })
       .toBe(true);
-    await expect.poll(() => sidebarControls(sidebar)).toEqual(controlsOpen);
+    await expect
+      .poll(async () => layoutShifts(controlsOpen, await sidebarControls(sidebar)))
+      .toEqual([]);
     await expect
       .poll(async () => (await boxOf(footer.getByRole('link', {name: 'Settings'}))).width)
       .toBe(36);
@@ -231,9 +240,12 @@ test.describe('the desktop sidebar', () => {
     await expect
       .poll(async () => {
         const [narrow, {box}] = await Promise.all([boxOf(sidebar), cardState(page)]);
-        return {...box, x: box.x - narrow.width, width: box.width + narrow.width};
+        return layoutShifts(
+          {x: narrow.width, y: 8, width: 1440 - 8 - narrow.width, height: 560 - 16},
+          box,
+        );
       })
-      .toEqual({x: 0, y: 8, width: 1440 - 8, height: 560 - 16});
+      .toEqual([]);
     await page.reload();
     await expect(expand).toBeVisible();
     await nav.getByRole('link', {name: 'Insights'}).click();
@@ -458,7 +470,9 @@ test.describe('on a tablet', () => {
         );
       })
       .toBe(true);
-    await expect.poll(() => sidebarControls(sidebar)).toEqual(controlsOpen);
+    await expect
+      .poll(async () => layoutShifts(controlsOpen, await sidebarControls(sidebar)))
+      .toEqual([]);
   });
 });
 

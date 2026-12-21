@@ -10,8 +10,6 @@ import type {
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
 
-import {PERIOD_SPENDING_FUTURE_PERIOD, TAG_MERGE_SAME} from '@modules/banking/api/constants/banking-messages.constants';
-
 import {BankingFixtures, CURRENCY_EXCHANGE_EVENT, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
@@ -274,7 +272,7 @@ describe('Notes and tags', () => {
 		const intoItself = await agent.post(`/tags/${lisbon.id}/merge`).send({intoTagId: lisbon.id}).expect(400);
 		expect(intoItself.body).toMatchObject({
 			code: 'invalid_request',
-			fields: [{field: 'intoTagId', rule: TAG_MERGE_SAME}],
+			fields: [{field: 'intoTagId', rule: "A tag can't be merged into itself."}],
 		});
 		const merged = await agent.post(`/tags/${lisbon.id}/merge`).send({intoTagId: holiday.id}).expect(200);
 
@@ -402,7 +400,10 @@ describe('Notes and tags', () => {
 		[
 			'a period that has not begun',
 			{interval: 'month', period: '2026-11-01'},
-			{code: 'invalid_request', fields: [{field: 'period', rule: PERIOD_SPENDING_FUTURE_PERIOD}]},
+			{
+				code: 'invalid_request',
+				fields: [{field: 'period', rule: "The period can't start after the given date."}],
+			},
 		],
 		[
 			'an unknown interval',

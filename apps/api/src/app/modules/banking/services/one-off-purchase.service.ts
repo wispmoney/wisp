@@ -11,7 +11,6 @@ import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
-import {ONE_OFF_PURCHASES_FUTURE_PERIOD} from '../api/constants/banking-messages.constants';
 import {BankTransaction} from '../bank-transaction.entity';
 import {type RecurringBills, RecurringSeriesService} from '../recurring/recurring-series.service';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
@@ -65,7 +64,7 @@ export class OneOffPurchaseService {
 		const {interval, period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
 		const start = grid.startOf(period);
-		if (start > asOf) throw futurePeriodRefusal(scope, ONE_OFF_PURCHASES_FUTURE_PERIOD);
+		if (start > asOf) throw futurePeriodRefusal(scope);
 		const end = periodEndIn(grid, start);
 		const baseCurrency = totalsCurrency(owner);
 		const find = async (through: string | null, bankAccountIds?: Report['bankAccountIds']) =>

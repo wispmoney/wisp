@@ -177,7 +177,7 @@ describe('Bank connection email alerts', () => {
 	});
 
 	it.each([
-		['failed', {syncStatus: 'FAILED', lastSyncError: 'Synchronization failed.'}],
+		['failed', {syncStatus: 'FAILED'}],
 		['rate limited', {syncStatus: 'RATE_LIMITED'}],
 		['stuck', {syncStatus: 'RUNNING', syncStartedAt: new Date(Date.now() - 2 * DAY)}],
 	] as const)('alerts once when a %s connection has not synced for a day', async (_name, overrides) => {

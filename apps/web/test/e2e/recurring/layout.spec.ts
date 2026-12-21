@@ -490,7 +490,9 @@ for (const {width, text} of [
     try {
       await page.goto('/recurring');
       await page.addStyleTag({content: `html { font-size: ${text * 100}%; }`});
-      await expect(page.getByRole('status', {name: 'Loading recurring payments'})).toBeVisible();
+      const loading = page.getByRole('status', {name: 'Loading recurring payments'});
+      await expect(loading).toBeVisible();
+      await expect(loading).toHaveAttribute('aria-busy', 'true');
       await expect(page.getByRole('radio', {name: 'All'})).toBeDisabled();
       await page.evaluate(() => document.fonts.ready);
       await expectNoHorizontalOverflow(page);

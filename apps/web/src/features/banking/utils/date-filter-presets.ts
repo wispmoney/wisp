@@ -2,7 +2,7 @@ import {
   endOfMonth,
   endOfWeek,
   endOfYear,
-  startOfDay,
+  parseISO,
   startOfMonth,
   startOfWeek,
   startOfYear,
@@ -12,60 +12,54 @@ import {
   subYears,
 } from 'date-fns';
 
-export type DateFilterRange = {from: Date; to: Date};
+import {localDate} from '@/features/dashboard/utils/month';
+
+type DateFilterRange = {from: string; to: string};
 
 export type DateFilterPreset = {
   label: string;
-  getRange: (today: Date) => DateFilterRange;
+  getRange: (today: string) => DateFilterRange;
 };
 
 const MONDAY = {weekStartsOn: 1} as const;
 
+const preset = (
+  label: string,
+  range: (today: Date) => {from: Date; to: Date},
+): DateFilterPreset => ({
+  label,
+  getRange: (today) => {
+    const {from, to} = range(parseISO(today));
+    return {from: localDate(from), to: localDate(to)};
+  },
+});
+
 export const DATE_FILTER_PRESETS: DateFilterPreset[] = [
-  {label: 'This week', getRange: (today) => ({from: startOfWeek(today, MONDAY), to: today})},
-  {
-    label: 'Last week',
-    getRange: (today) => {
-      const lastWeek = subWeeks(today, 1);
-      return {from: startOfWeek(lastWeek, MONDAY), to: startOfDay(endOfWeek(lastWeek, MONDAY))};
-    },
-  },
-  {label: 'This month', getRange: (today) => ({from: startOfMonth(today), to: today})},
-  {
-    label: 'Last month',
-    getRange: (today) => {
-      const lastMonth = subMonths(today, 1);
-      return {from: startOfMonth(lastMonth), to: startOfDay(endOfMonth(lastMonth))};
-    },
-  },
-  {label: 'Last 30 days', getRange: (today) => ({from: subDays(today, 29), to: today})},
-  {label: 'This year', getRange: (today) => ({from: startOfYear(today), to: today})},
-  {
-    label: 'Last year',
-    getRange: (today) => {
-      const lastYear = subYears(today, 1);
-      return {from: startOfYear(lastYear), to: startOfDay(endOfYear(lastYear))};
-    },
-  },
-  {label: 'Last 365 days', getRange: (today) => ({from: subDays(today, 364), to: today})},
+  preset('This week', (today) => ({from: startOfWeek(today, MONDAY), to: today})),
+  preset('Last week', (today) => {
+    const lastWeek = subWeeks(today, 1);
+    return {from: startOfWeek(lastWeek, MONDAY), to: endOfWeek(lastWeek, MONDAY)};
+  }),
+  preset('This month', (today) => ({from: startOfMonth(today), to: today})),
+  preset('Last month', (today) => {
+    const lastMonth = subMonths(today, 1);
+    return {from: startOfMonth(lastMonth), to: endOfMonth(lastMonth)};
+  }),
+  preset('Last 30 days', (today) => ({from: subDays(today, 29), to: today})),
+  preset('This year', (today) => ({from: startOfYear(today), to: today})),
+  preset('Last year', (today) => {
+    const lastYear = subYears(today, 1);
+    return {from: startOfYear(lastYear), to: endOfYear(lastYear)};
+  }),
+  preset('Last 365 days', (today) => ({from: subDays(today, 364), to: today})),
 ];
 
-export function findDateFilterPreset(
-  range: {from?: Date; to?: Date} | undefined,
-  today: Date,
-): DateFilterPreset | undefined {
-  return DATE_FILTER_PRESETS.find((preset) => coversSameDays(range, preset.getRange(today)));
-}
-
-export function coversSameDays(
-  range: {from?: Date; to?: Date} | undefined,
+export const coversSameDays = (
+  range: Partial<DateFilterRange> | undefined,
   candidate: DateFilterRange,
-): boolean {
-  if (!range?.from || !range.to) return false;
-  return (
-    startOfDay(range.from).getTime() === candidate.from.getTime() &&
-    startOfDay(range.to).getTime() === candidate.to.getTime()
-  );
-}
+) => range?.from === candidate.from && range.to === candidate.to;
+
+export const findDateFilterPreset = (range: Partial<DateFilterRange> | undefined, today: string) =>
+  DATE_FILTER_PRESETS.find((candidate) => coversSameDays(range, candidate.getRange(today)));
 
 export const DATE_FILTER_HISTORY_YEARS = 10;

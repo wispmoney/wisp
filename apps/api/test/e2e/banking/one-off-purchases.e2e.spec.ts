@@ -2,7 +2,6 @@ import {INestApplication} from '@nestjs/common';
 import type {ScopedOneOffPurchases} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
-import {ONE_OFF_PURCHASES_FUTURE_PERIOD} from '@modules/banking/api/constants/banking-messages.constants';
 import type {BankTransaction} from '@modules/banking/bank-transaction.entity';
 
 import {BankingFixtures, CURRENCY_EXCHANGE_EVENT, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
@@ -193,7 +192,7 @@ describe('One-off purchases', () => {
 	});
 
 	it.each([
-		['a period after the date', {period: '2026-11-01'}, 'period', ONE_OFF_PURCHASES_FUTURE_PERIOD],
+		['a period after the date', {period: '2026-11-01'}, 'period', "The period can't start after the given date."],
 		['an unknown interval', {interval: 'fortnight'}, 'interval', expect.any(String)],
 		['too many rows', {limit: 51}, 'limit', expect.any(String)],
 	])('refuses %s', async (_, query, field, rule) => {

@@ -18,7 +18,6 @@ import {rawQuery} from '@core/database/raw-query';
 import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
-import {PERIOD_SPENDING_FUTURE_PERIOD, TAG_MERGE_SAME} from '../api/constants/banking-messages.constants';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
 import {leaveEditedRowsOutOfUndo, lockOwnerCorrections} from '../corrections/correction-records';
@@ -65,7 +64,7 @@ export class TagService {
 		const query = askedPeriod(own, scope);
 		const {period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
-		if (grid.startOf(period) > asOf) throw futurePeriodRefusal(scope, PERIOD_SPENDING_FUTURE_PERIOD);
+		if (grid.startOf(period) > asOf) throw futurePeriodRefusal(scope);
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {known, ...compared} = await compareReportPeriod(report, {grid, period, asOf}, (periods) =>
 			this.reportScopeService.findStoredPeriods(owner.id, report, periods),
@@ -203,7 +202,7 @@ export class TagService {
 
 	// apps/api/docs/corrections-and-undo.md, "Locks": a tag merge locks the rows carrying the merged tag before both tags.
 	async merge(accountId: Account['id'], id: Tag['id'], intoId: Tag['id']): Promise<TagWithCount> {
-		if (id === intoId) throw invalidRequest([{field: 'intoTagId', rule: TAG_MERGE_SAME}]);
+		if (id === intoId) throw invalidRequest([{field: 'intoTagId', rule: "A tag can't be merged into itself."}]);
 		return this.tagRepository.manager.transaction(async (manager) => {
 			await assertOwnedTags(manager, accountId, [id, intoId]);
 			await lockOwnerCorrections(manager, accountId);

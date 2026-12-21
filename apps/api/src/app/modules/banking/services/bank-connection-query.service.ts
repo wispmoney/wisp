@@ -112,7 +112,6 @@ export class BankConnectionQueryService {
 			lastSyncedAt: connection.lastSyncedAt?.toISOString() ?? null,
 			lastSuccessfulSyncAt: lastSuccessfulSyncAtByConnectionId.get(connection.id)?.toISOString() ?? null,
 			createdAt: connection.createdAt.toISOString(),
-			lastSyncError: connection.lastSyncError,
 			nextSyncAt: connection.nextSyncAt?.toISOString() ?? null,
 			syncStatus: connection.syncStatus,
 			baseCurrency,

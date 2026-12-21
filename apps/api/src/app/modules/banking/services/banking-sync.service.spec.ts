@@ -265,7 +265,6 @@ describe('BankingSyncService synchronization lock', () => {
 			consentValidUntil: new Date(Date.now() + 60 * 60 * 1000),
 			nextSyncAt: new Date(Date.now() - 1),
 			lastSyncedAt: null,
-			lastSyncError: null,
 			account: {id: 'account-id', bankSyncEnabled: true},
 		} as unknown as BankConnection;
 		const bankAccount = {
@@ -286,7 +285,6 @@ describe('BankingSyncService synchronization lock', () => {
 			accountsFetched: 1,
 			balancesFetched: 0,
 			transactionsFetched: 0,
-			errorMessage: null,
 		} as unknown as BankSyncRun;
 
 		bankConnectionRepository = {
@@ -438,7 +436,6 @@ describe('BankingSyncService synchronization lock', () => {
 				syncStartedAt: expect.any(Date),
 			}),
 			expect.objectContaining({
-				lastSyncError: "Wisp couldn't save this sync.",
 				syncStatus: 'FAILED',
 				nextSyncAt: expect.any(Date),
 			}),

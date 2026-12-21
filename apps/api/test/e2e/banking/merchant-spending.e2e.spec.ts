@@ -6,10 +6,6 @@ import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
-import {
-	MERCHANT_GROUP_ID_INVALID,
-	MERCHANT_RANKING_FUTURE_PERIOD,
-} from '@modules/banking/api/constants/banking-messages.constants';
 import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 
@@ -417,7 +413,7 @@ describe('Merchant spending', () => {
 		const malformed = await ownerAgent.get('/merchants/not-a-group').expect(400);
 		expect(malformed.body).toMatchObject({
 			code: 'invalid_request',
-			fields: [{field: 'id', rule: MERCHANT_GROUP_ID_INVALID}],
+			fields: [{field: 'id', rule: 'Merchant id must be b_ or k_ followed by 32 lowercase hex characters.'}],
 		});
 		const unknown = await ownerAgent.get(`/merchants/k_${md5('example unknown')}`).expect(404);
 		expect(unknown.body).toEqual({
@@ -642,7 +638,7 @@ describe('Merchant spending', () => {
 				.expect(400);
 			expect(body).toMatchObject({
 				code: 'invalid_request',
-				fields: [{field: 'period', rule: MERCHANT_RANKING_FUTURE_PERIOD}],
+				fields: [{field: 'period', rule: "The ranked period can't start after the given date."}],
 			});
 		});
 	});
