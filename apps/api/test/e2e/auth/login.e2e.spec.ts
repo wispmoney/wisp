@@ -42,7 +42,14 @@ describe('AuthController - Login', () => {
 		});
 
 		it('should log in regardless of email casing and surrounding whitespace', async () => {
-			await loginAgent(httpServer, ` ${VERIFIED_ACCOUNT_EMAIL.toUpperCase()} `, VERIFIED_ACCOUNT_PASSWORD);
+			const agent = await loginAgent(
+				httpServer,
+				` ${VERIFIED_ACCOUNT_EMAIL.toUpperCase()} `,
+				VERIFIED_ACCOUNT_PASSWORD,
+			);
+
+			const {body} = await agent.get('/accounts/me').expect(200);
+			expect(body.email).toBe(VERIFIED_ACCOUNT_EMAIL);
 		});
 
 		it.each([

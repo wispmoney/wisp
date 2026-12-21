@@ -683,20 +683,17 @@ describe('buildLayout', () => {
 		it.each([
 			{name: 'written whole', last: [46300, '10-06', 'Example Cafe', 'Exampleville', null, 0, 48.3]},
 			{name: 'cut short', last: [46300, null, 'Example Cafe']},
-		])(
-			'refuses a file through its saved layout when it ends in a transaction $name instead of a total',
-			({last}) => {
-				const {layout} = propose(fixture('sj-prio-total-row-synthetic.xlsx'), answer);
-				const file = createWorkbook([
-					...Array.from({length: layout.skipBefore!}, () => ['Example']),
-					HEADER,
-					[46297, '10-03', 'Example Grocer', 'Exampleville', null, 0, 125.5],
-					last,
-				]);
+		])('refuses a file through its saved layout when it ends in a transaction $name, not a total', ({last}) => {
+			const {layout} = propose(fixture('sj-prio-total-row-synthetic.xlsx'), answer);
+			const file = createWorkbook([
+				...Array.from({length: layout.skipBefore!}, () => ['Example']),
+				HEADER,
+				[46297, '10-03', 'Example Grocer', 'Exampleville', null, 0, 125.5],
+				last,
+			]);
 
-				expect(() => parseFile(file, [layout])).toThrow('layout_not_mappable');
-			},
-		);
+			expect(() => parseFile(file, [layout])).toThrow('layout_not_mappable');
+		});
 
 		it.each([
 			{
