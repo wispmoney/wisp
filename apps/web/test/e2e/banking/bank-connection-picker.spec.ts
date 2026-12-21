@@ -660,11 +660,11 @@ test.describe('Connect a bank', () => {
       expect(await sheetHeight(picker)).toBe(height);
     });
 
-    test(`keeps worst-case countries and a bank's confirmation inside the sheet at ${width}px in ${theme}`, async ({
+    test(`keeps worst-case countries inside the sheet at ${width}px in ${theme}`, async ({
       page,
       freshAccount: _account,
     }) => {
-      const {picker, country, rows, height, pickerBox} = await openWorstCasePicker(page);
+      const {picker, country, height} = await openWorstCasePicker(page);
 
       await country.click();
       const countries = picker.getByRole('list');
@@ -679,8 +679,13 @@ test.describe('Connect a bank', () => {
         ).toMatchObject({width: 28, height: 21});
       await expectNoHorizontalOverflow(page);
       expect(await sheetHeight(picker)).toBe(height);
-      await picker.getByRole('button', {name: /^Germany/}).click();
+    });
 
+    test(`keeps a worst-case bank's confirmation inside the sheet at ${width}px in ${theme}`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      const {picker, rows, height, pickerBox} = await openWorstCasePicker(page);
       await rows.filter({hasText: LONG_NAME}).click();
       const confirm = picker.getByRole('button', {name: /^Continue to /});
       await expect(confirm).toBeVisible();
