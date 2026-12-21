@@ -1,4 +1,4 @@
-import {BadRequestException, ConflictException, Injectable, Logger, NotFoundException} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import type {
 	BankImportBanks,
 	BankImportCorrectedLayoutProposal,
@@ -31,10 +31,11 @@ import {
 } from '@modules/banking/services/banking-sync.constants';
 
 import {BankImportLayoutProposal, LayoutProposalStatus} from './bank-import-layout-proposal.entity';
+import {BankImportLayoutRefusalException} from './bank-import-layout-refusal.exception';
 import {BankImportLayout, savedLayoutId} from './bank-import-layout.entity';
 import {BankImportRefusalException} from './bank-import-refusal.exception';
 import {dailyLimitRetryAt, lockOwner} from './daily-limit';
-import {LAYOUT_UNREADABLE, OTHER_LAYOUT_FILE, correctLayout} from './layout-correction';
+import {correctLayout} from './layout-correction';
 import {recordLayoutMisses} from './layout-misses';
 import {LayoutMapper, LayoutMapperError} from './mapper/layout-mapper';
 import {LayoutAnswer, MAX_MAPPER_INPUT_BYTES, toMapperInput} from './mapper/layout-mapper.contract';
@@ -67,22 +68,15 @@ const PROPOSED_LAYOUT_ID = 'proposed';
 const PROPOSED_BANK = 'Proposed';
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]+/g;
 
-const LAYOUT_PROPOSAL_NOT_FOUND = 'Preview not found.';
-export const LAYOUT_PROPOSAL_CLOSED = 'This preview is no longer open.';
-export const LAYOUT_PROPOSAL_PENDING = "Wisp hasn't worked out this file's columns yet.";
-export const LAYOUT_PROPOSAL_UNUSABLE = "Wisp can't use this preview anymore. Work out the columns again.";
-const LAYOUT_NOT_FOUND = 'Layout not found.';
-const INVALID_BANK_NAME = 'Name the bank in 1 to 60 characters.';
-const INVALID_CURRENCY = 'Choose the currency of this file.';
-const CURRENCY_NOT_ASKED = 'This file states its currency.';
 function assertOpenProposal(
 	proposal: BankImportLayoutProposal,
 ): asserts proposal is BankImportLayoutProposal & {layout: CsvLayout} {
 	if (proposal.status === 'proposed' && proposal.layout) return;
-	throw new ConflictException(proposal.status === 'proposed' ? LAYOUT_PROPOSAL_PENDING : LAYOUT_PROPOSAL_CLOSED);
+	throw new BankImportLayoutRefusalException(
+		409,
+		proposal.status === 'proposed' ? 'preview_pending' : 'preview_closed',
+	);
 }
-const reservedBankName = (bank: string) =>
-	`${bank}'s own exports already import into your ${bank} accounts. Name this bank differently.`;
 
 @Injectable()
 export class BankImportLayoutService {
@@ -99,7 +93,7 @@ export class BankImportLayoutService {
 		const proposal = await this.dataSource
 			.getRepository(BankImportLayoutProposal)
 			.findOne({where: {id: proposalId, accountId: ownerId}});
-		if (!proposal) throw new NotFoundException(LAYOUT_PROPOSAL_NOT_FOUND);
+		if (!proposal) throw new BankImportLayoutRefusalException(404, 'preview_not_found');
 		assertOpenProposal(proposal);
 		const {layout} = proposal;
 		const [connections, layouts, fileAccounts] = await Promise.all([
@@ -142,7 +136,7 @@ export class BankImportLayoutService {
 		return {
 			banks: [...identities]
 				.map((identity) => spellings.get(identity) ?? identityBankName(identity)!)
-				.filter((bank) => layoutBankName(bank) === bank && layoutBankRefusal(bank, layout) === null)
+				.filter((bank) => layoutBankName(bank) === bank && reservedLayoutBank(bank, layout) === undefined)
 				.sort((left, right) => left.localeCompare(right, 'en', {sensitivity: 'base'})),
 		};
 	}
@@ -177,7 +171,7 @@ export class BankImportLayoutService {
 
 	async removeLayout(ownerId: Account['id'], layoutId: string): Promise<void> {
 		const result = await this.dataSource.getRepository(BankImportLayout).delete({id: layoutId, accountId: ownerId});
-		if (!result.affected) throw new NotFoundException(LAYOUT_NOT_FOUND);
+		if (!result.affected) throw new BankImportLayoutRefusalException(404, 'layout_not_found');
 	}
 
 	async propose(
@@ -276,16 +270,16 @@ export class BankImportLayoutService {
 				.getRepository(BankImportLayoutProposal)
 				.findOne({where: {id: proposalId, accountId: ownerId}}),
 		);
-		if (hashFile(file) !== proposal.fileHash) throw new BadRequestException(OTHER_LAYOUT_FILE);
+		if (hashFile(file) !== proposal.fileHash) throw new BankImportLayoutRefusalException(400, 'other_file');
 		const defaultCurrency = await this.defaultCurrency(ownerId);
 		const corrected = correctLayout(proposal.layout, proposal.currencyNeeded, correction, defaultCurrency);
 		const validation = validateCsvLayout(corrected.layout);
-		if (!validation.ok) throw new BadRequestException(LAYOUT_UNREADABLE);
+		if (!validation.ok) throw new BankImportLayoutRefusalException(400, 'layout_unreadable');
 		const preview = await this.parseRunner.preview(file, validation.layout);
 		if (!preview.ok) {
 			if (preview.code === 'several_accounts' || preview.code === 'parse_timeout')
 				throw this.refuse(preview.code);
-			throw new BadRequestException(LAYOUT_UNREADABLE);
+			throw new BankImportLayoutRefusalException(400, 'layout_unreadable');
 		}
 		const saved = await this.dataSource.transaction(async (manager) => {
 			const locked = await this.lockProposal(manager, ownerId, proposalId);
@@ -310,20 +304,21 @@ export class BankImportLayoutService {
 		request: ConfirmBankImportLayoutProposalRequest,
 	): Promise<BankImportLayoutResponse> {
 		const bankName = typeof request.bankName === 'string' ? layoutBankName(request.bankName) : null;
-		if (bankName === null) throw new BadRequestException(INVALID_BANK_NAME);
+		if (bankName === null) throw new BankImportLayoutRefusalException(400, 'bank_name_invalid');
 		const reserved = reservedBank(bankName);
-		if (reserved) throw new BadRequestException(reservedBankName(reserved));
+		if (reserved) throw new BankImportLayoutRefusalException(400, 'bank_name_reserved', {bank: reserved});
 		return this.dataSource.transaction(async (manager) => {
 			await lockOwner(manager, ownerId);
 			const proposal = await this.lockProposal(manager, ownerId, proposalId);
-			const refusal = layoutBankRefusal(bankName, proposal.layout);
-			if (refusal) throw new BadRequestException(refusal);
+			const reservedForLayout = reservedLayoutBank(bankName, proposal.layout);
+			if (reservedForLayout)
+				throw new BankImportLayoutRefusalException(400, 'bank_name_reserved', {bank: reservedForLayout});
 			if (proposal.currencyNeeded) {
 				if (typeof request.currency !== 'string' || !IMPORT_CURRENCY_CODES.has(request.currency)) {
-					throw new BadRequestException(INVALID_CURRENCY);
+					throw new BankImportLayoutRefusalException(400, 'currency_needed');
 				}
 			} else if (request.currency !== undefined) {
-				throw new BadRequestException(CURRENCY_NOT_ASKED);
+				throw new BankImportLayoutRefusalException(400, 'currency_not_asked');
 			}
 			const layouts = manager.getRepository(BankImportLayout);
 			if ((await layouts.count({where: {accountId: ownerId}})) >= MAX_SAVED_LAYOUTS) {
@@ -336,7 +331,7 @@ export class BankImportLayoutService {
 				bank: bankName,
 				...(proposal.currencyNeeded ? {currency: {fixed: request.currency}} : {}),
 			});
-			if (!validation.ok) throw new ConflictException(LAYOUT_PROPOSAL_UNUSABLE);
+			if (!validation.ok) throw new BankImportLayoutRefusalException(409, 'preview_unusable');
 			if (Buffer.byteLength(JSON.stringify(validation.layout)) > MAX_SAVED_LAYOUT_BYTES) {
 				throw new BankImportRefusalException('layout_not_mappable');
 			}
@@ -428,7 +423,7 @@ export class BankImportLayoutService {
 }
 
 function openProposal(proposal: BankImportLayoutProposal | null): BankImportLayoutProposal & {layout: CsvLayout} {
-	if (!proposal) throw new NotFoundException(LAYOUT_PROPOSAL_NOT_FOUND);
+	if (!proposal) throw new BankImportLayoutRefusalException(404, 'preview_not_found');
 	assertOpenProposal(proposal);
 	if (proposal.expiresAt.getTime() <= Date.now()) throw new BankImportRefusalException('layout_proposal_expired');
 	return proposal;
@@ -474,13 +469,13 @@ function reservationKey(name: string): string {
 	return bankNameKey(name.normalize('NFKC'));
 }
 
-function layoutBankRefusal(bankName: string, layout: CsvLayout): string | null {
-	const reserved =
+function reservedLayoutBank(bankName: string, layout: CsvLayout): string | undefined {
+	return (
 		reservedBank(bankName) ??
 		(namesNoAccount(layout)
 			? NO_ACCOUNT_LAYOUT_BANKS.find((bank) => reservationKey(bank) === reservationKey(bankName))
-			: undefined);
-	return reserved ? reservedBankName(reserved) : null;
+			: undefined)
+	);
 }
 
 function bankNameOf(value: string | null): string | null {

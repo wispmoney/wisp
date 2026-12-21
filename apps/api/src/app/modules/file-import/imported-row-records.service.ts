@@ -1,4 +1,4 @@
-import {Injectable, NotFoundException} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {type EntityManager, Raw} from 'typeorm';
 
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
@@ -22,8 +22,8 @@ import {
 } from '@modules/banking/services/imported-row-records';
 
 import {BankImportDoubtfulRow} from './bank-import-doubtful-row.entity';
+import {importRequestError} from './bank-import-request-error';
 import {BankImport} from './bank-import.entity';
-import {BANK_IMPORT_NOT_FOUND} from './bank-import.service';
 import {ownedImportSql} from './owned-import-sql';
 import type {NormalizedRow} from './parsers/parse-result';
 
@@ -272,7 +272,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 
 	async refuseUnownedImport(manager: EntityManager, ownerId: Account['id'], importId: string): Promise<void> {
 		const owned = await manager.getRepository(BankImport).existsBy({id: importId, accountId: ownerId});
-		if (!owned) throw new NotFoundException(BANK_IMPORT_NOT_FOUND);
+		if (!owned) throw importRequestError(404, 'import_not_found');
 	}
 
 	async forgetAccount(

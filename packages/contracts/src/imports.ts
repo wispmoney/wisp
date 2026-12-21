@@ -706,3 +706,117 @@ export function bankImportRefusalMessage(refusal: Pick<BankImportError, 'code' |
 	const {title, description} = bankImportRefusalCopy(refusal);
 	return `${title}. ${description} ${BANK_IMPORT_NOTHING_IMPORTED}`;
 }
+
+/**
+ * Why a request about an import, its rows or its upload was refused: the import or a row of it isn't the owner's
+ * (`import_not_found`, `row_not_found`, 404), an account it writes to changed while it was saved (`import_not_saved`,
+ * 409), a possible duplicate already has its answer (`row_answered`, 409) or one of several rows was already added
+ * (`row_added`, 409), the answer names a transaction the row can't be (`not_a_candidate`, 400), or the upload was closed
+ * while it waited (`upload_closed`, 400).
+ */
+export type BankImportRequestErrorCode =
+	| 'import_not_found'
+	| 'row_not_found'
+	| 'import_not_saved'
+	| 'row_answered'
+	| 'row_added'
+	| 'not_a_candidate'
+	| 'upload_closed';
+
+export const BANK_IMPORT_REQUEST_ERROR_MESSAGES: Record<BankImportRequestErrorCode, string> = {
+	import_not_found: "Wisp couldn't find this import.",
+	row_not_found: "Wisp couldn't find this row.",
+	import_not_saved: "Couldn't save the import. Try again.",
+	row_answered: 'You already answered this row.',
+	row_added: 'You already added one of these rows.',
+	not_a_candidate: 'Choose one of the transactions this row may be.',
+	upload_closed: 'The upload was closed while it waited.',
+};
+
+/**
+ * Why a layout preview, its correction or a saved layout was refused.
+ * - Not found (404): `preview_not_found`, `layout_not_found`.
+ * - The preview (409): Wisp hasn't worked out its columns yet (`preview_pending`), it was confirmed, rejected or failed
+ *   (`preview_closed`), or its columns no longer make a layout Wisp can save (`preview_unusable`).
+ * - The correction (400): it doesn't read as columns (`correction_unreadable`), it was sent with another file
+ *   (`other_file`), it names a column the file lacks (`column_not_in_file`) or one column twice (`column_used_twice`),
+ *   both with `column`, it leaves out the date (`date_column_missing`), the amount (`amount_column_missing`), the
+ *   amount or the direction (`direction_columns_missing`), money out or money in (`money_columns_missing`), the
+ *   direction's words (`direction_words_missing`) or the balance's side (`balance_side_missing`), or the file's dates
+ *   or amounts don't read with it (`layout_unreadable`).
+ * - Confirming (400): the bank name is empty or too long (`bank_name_invalid`), or names a bank whose own exports Wisp
+ *   reads already (`bank_name_reserved`, with `bank`), and the currency is missing (`currency_needed`) or not asked
+ *   (`currency_not_asked`).
+ */
+export type BankImportLayoutErrorCode =
+	| 'preview_not_found'
+	| 'layout_not_found'
+	| 'preview_pending'
+	| 'preview_closed'
+	| 'preview_unusable'
+	| 'correction_unreadable'
+	| 'other_file'
+	| 'column_not_in_file'
+	| 'column_used_twice'
+	| 'date_column_missing'
+	| 'amount_column_missing'
+	| 'direction_columns_missing'
+	| 'money_columns_missing'
+	| 'direction_words_missing'
+	| 'balance_side_missing'
+	| 'layout_unreadable'
+	| 'bank_name_invalid'
+	| 'bank_name_reserved'
+	| 'currency_needed'
+	| 'currency_not_asked';
+
+export type BankImportLayoutError = ErrorResponse<BankImportLayoutErrorCode> & {column?: number; bank?: string};
+
+export function bankImportLayoutErrorMessage({
+	code,
+	column,
+	bank,
+}: Pick<BankImportLayoutError, 'code' | 'column' | 'bank'>): string {
+	switch (code) {
+		case 'preview_not_found':
+			return "Wisp couldn't find this preview.";
+		case 'layout_not_found':
+			return "Wisp couldn't find this layout.";
+		case 'preview_pending':
+			return "Wisp hasn't worked out this file's columns yet.";
+		case 'preview_closed':
+			return 'This preview is no longer open.';
+		case 'preview_unusable':
+			return "Wisp can't use this preview anymore. Work out the columns again.";
+		case 'correction_unreadable':
+			return "Wisp couldn't read these columns. Send each column with what it holds, and how amounts and dates are written.";
+		case 'other_file':
+			return 'Choose the file these columns were worked out for.';
+		case 'column_not_in_file':
+			return `This file has no column ${column}.`;
+		case 'column_used_twice':
+			return `Column ${column} is chosen twice. Choose one thing for each column.`;
+		case 'date_column_missing':
+			return 'Choose the column with the date.';
+		case 'amount_column_missing':
+			return 'Choose the column with the amount.';
+		case 'direction_columns_missing':
+			return 'Choose the amount column and the column that says whether money went out or came in.';
+		case 'money_columns_missing':
+			return 'Choose the money out and money in columns.';
+		case 'direction_words_missing':
+			return 'Enter the words that mean money out and money in.';
+		case 'balance_side_missing':
+			return 'Choose whether the balance is the one after or before each row.';
+		case 'layout_unreadable':
+			return "Some dates or amounts don't read with these columns. Check the date and amount columns and how dates are written.";
+		case 'bank_name_invalid':
+			return 'Name the bank in 1 to 60 characters.';
+		case 'bank_name_reserved':
+			return `${bank}'s own exports already import into your ${bank} accounts. Name this bank differently.`;
+		case 'currency_needed':
+			return 'Choose the currency of this file.';
+		case 'currency_not_asked':
+			return 'This file states its currency.';
+	}
+}

@@ -1,4 +1,4 @@
-import {BadRequestException, ConflictException, Injectable, Logger, NotFoundException} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import type {
 	BankImportAccountCandidate,
 	BankImportAccountQuestion,
@@ -73,6 +73,7 @@ import {answerImportReminders} from '@modules/import-reminders/import-reminder.s
 import {BANK_IMPORT_NEVER_SENT_ROW_KINDS, BankImportDoubtfulRow} from './bank-import-doubtful-row.entity';
 import {BankImportLayoutService, previewOfRows, previewRow} from './bank-import-layout.service';
 import {BankImportRefusalException} from './bank-import-refusal.exception';
+import {importRequestError} from './bank-import-request-error';
 import {BankImport} from './bank-import.entity';
 import {readerMisses, recordLayoutMisses} from './layout-misses';
 import {ImportOutcome, decideOnFinalDays} from './never-sent-rows';
@@ -91,12 +92,6 @@ import {recordedAccounts} from './recorded-accounts';
 import {ParseRunnerService} from './runner/parse-runner.service';
 import {RepeatedRows, StatementGap, gapsOutsideCoverage, joinStatements, toMatchRow} from './statement-chain';
 
-export const BANK_IMPORT_NOT_FOUND = 'Import not found.';
-const BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND = 'Row not found.';
-const BANK_IMPORT_NOT_SAVED = "Couldn't save the import. Try again.";
-const BANK_IMPORT_DOUBTFUL_ROW_RESOLVED = 'You already answered this row.';
-const BANK_IMPORT_NOT_A_CANDIDATE = 'Choose one of the transactions this row may be.';
-const BANK_IMPORT_ROW_ADDED = 'You already added one of these rows.';
 const FILE_IDENTIFICATION_PREFIX = 'file:';
 const PREVIEW_ROWS_PER_FILE = 2;
 const MAX_PREVIEW_ROWS = 10;
@@ -197,7 +192,7 @@ export class BankImportService {
 			{syncedConnectionIds, ...(toFiles ? {fileConnection: 'create'} : {})},
 			async (write) => {
 				const {manager, fileConnection} = write;
-				if (toFiles && !fileConnection) throw new ConflictException(BANK_IMPORT_NOT_SAVED);
+				if (toFiles && !fileConnection) throw importRequestError(409, 'import_not_saved');
 				const accounts = await this.resolveTargets(manager, ownerId, accountRows, targets, fileConnection);
 				const accountStatements = accounts.map((imported, index) => ({
 					...imported,
@@ -615,7 +610,7 @@ export class BankImportService {
 			.getRepository(BankImportDoubtfulRow)
 			.findOne({where: {id: rowId, importId: owned.id, kind: 'doubtful'}});
 		const [account] = doubtful ? await this.findOwnedAccounts(ownerId, [doubtful.bankAccountId]) : [];
-		if (!doubtful || !account?.bankConnection) throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
+		if (!doubtful || !account?.bankConnection) throw importRequestError(404, 'row_not_found');
 		const connection = account.bankConnection;
 		const toFiles = connection.provider === BANK_CONNECTION_PROVIDERS.FILE;
 		const recordedUnderFiles = await this.isRecordedUnderFiles(ownerId, owned);
@@ -626,13 +621,13 @@ export class BankImportService {
 				const {manager, fileConnection} = write;
 				const record = await this.lockConnectionThenImport(write, ownerId, owned, recordedUnderFiles);
 				if (toFiles && fileConnection?.id !== connection.id) {
-					throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
+					throw importRequestError(404, 'row_not_found');
 				}
 				await refuseAccountsMovedSinceRead(manager, ownerId, [account]);
 				const rows = manager.getRepository(BankImportDoubtfulRow);
 				const current = await rows.findOne({where: {id: doubtful.id}, lock: {mode: 'pessimistic_write'}});
-				if (!current) throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
-				if (current.resolution) throw new ConflictException(BANK_IMPORT_DOUBTFUL_ROW_RESOLVED);
+				if (!current) throw importRequestError(404, 'row_not_found');
+				if (current.resolution) throw importRequestError(409, 'row_answered');
 
 				let resolvedTransactionId: string;
 				const insertedTransactionIds: string[] = [];
@@ -654,7 +649,7 @@ export class BankImportService {
 									},
 								})
 							: null;
-					if (!candidate) throw new BadRequestException(BANK_IMPORT_NOT_A_CANDIDATE);
+					if (!candidate) throw importRequestError(400, 'not_a_candidate');
 					resolvedTransactionId = candidate.id;
 					record.rowsAlreadyPresent += 1;
 				} else {
@@ -719,14 +714,14 @@ export class BankImportService {
 			select: {id: true, bankAccountId: true},
 			where: {id: In(ids), importId: owned.id, kind: In([...BANK_IMPORT_NEVER_SENT_ROW_KINDS])},
 		});
-		if (found.length !== ids.length) throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
+		if (found.length !== ids.length) throw importRequestError(404, 'row_not_found');
 		const accounts = await this.findOwnedAccounts(
 			ownerId,
 			found.map(({bankAccountId}) => bankAccountId),
 		);
 		const accountsById = new Map(accounts.map((account) => [account.id, account]));
 		if (found.some(({bankAccountId}) => !accountsById.get(bankAccountId)?.bankConnection)) {
-			throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
+			throw importRequestError(404, 'row_not_found');
 		}
 		const fileConnectionId = fileConnectionOf(accounts);
 		const recordedUnderFiles = await this.isRecordedUnderFiles(ownerId, owned);
@@ -737,7 +732,7 @@ export class BankImportService {
 				const {manager, fileConnection} = write;
 				const record = await this.lockConnectionThenImport(write, ownerId, owned, recordedUnderFiles);
 				if (fileConnectionId && fileConnection?.id !== fileConnectionId) {
-					throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
+					throw importRequestError(404, 'row_not_found');
 				}
 				await refuseAccountsMovedSinceRead(manager, ownerId, accounts);
 				const rows = manager.getRepository(BankImportDoubtfulRow);
@@ -746,8 +741,8 @@ export class BankImportService {
 					order: {id: 'ASC'},
 					lock: {mode: 'pessimistic_write'},
 				});
-				if (current.length !== ids.length) throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
-				if (current.some(({resolution}) => resolution)) throw new ConflictException(BANK_IMPORT_ROW_ADDED);
+				if (current.length !== ids.length) throw importRequestError(404, 'row_not_found');
+				if (current.some(({resolution}) => resolution)) throw importRequestError(409, 'row_added');
 				const insertedTransactionIds: string[] = [];
 				for (const bankAccountId of new Set(current.map(({bankAccountId}) => bankAccountId))) {
 					const account = accountsById.get(bankAccountId)!;
@@ -1128,7 +1123,7 @@ export class BankImportService {
 				const account = await manager.getRepository(BankAccount).findOne({
 					where: {id: target.account.id, bankConnection: {id: fileConnection!.id, accountId: ownerId}},
 				});
-				if (!account) throw new ConflictException(BANK_IMPORT_NOT_SAVED);
+				if (!account) throw importRequestError(409, 'import_not_saved');
 				accounts.push({account, connection: fileConnection!, created: false});
 				continue;
 			}
@@ -1149,7 +1144,7 @@ export class BankImportService {
 				},
 				relations: {bankConnection: true},
 			});
-			if (!account?.bankConnection) throw new ConflictException(BANK_IMPORT_NOT_SAVED);
+			if (!account?.bankConnection) throw importRequestError(409, 'import_not_saved');
 			accounts.push({account, connection: account.bankConnection, created: false});
 		}
 		return accounts;
@@ -1235,7 +1230,7 @@ export class BankImportService {
 			where: {id: question.importedTransactionId!, bankAccountId: question.bankAccountId, importId: record.id},
 			lock: {mode: 'pessimistic_write'},
 		});
-		if (!imported) throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
+		if (!imported) throw importRequestError(404, 'row_not_found');
 		let resolvedTransactionId = imported.id;
 		if (request.decision === 'duplicate') {
 			const candidate =
@@ -1249,7 +1244,7 @@ export class BankImportService {
 							relations: {bankAccount: {bankConnection: true}},
 						})
 					: null;
-			if (!candidate) throw new BadRequestException(BANK_IMPORT_NOT_A_CANDIDATE);
+			if (!candidate) throw importRequestError(400, 'not_a_candidate');
 			await this.persistence.applyOwnerEdits(
 				transactions,
 				ownerId,
@@ -1299,7 +1294,7 @@ export class BankImportService {
 		const record = await this.dataSource
 			.getRepository(BankImport)
 			.findOne({where: {id: importId, accountId: ownerId}});
-		if (!record) throw new NotFoundException(BANK_IMPORT_NOT_FOUND);
+		if (!record) throw importRequestError(404, 'import_not_found');
 		return record;
 	}
 
@@ -1330,7 +1325,7 @@ export class BankImportService {
 			where: {id: owned.id, accountId: ownerId},
 			lock: {mode: 'pessimistic_write'},
 		});
-		if (!connection || !record) throw new NotFoundException(BANK_IMPORT_NOT_FOUND);
+		if (!connection || !record) throw importRequestError(404, 'import_not_found');
 		return record;
 	}
 

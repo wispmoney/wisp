@@ -1,8 +1,12 @@
-import {BadRequestException} from '@nestjs/common';
-import type {BankImportLayoutField, CorrectBankImportLayoutProposalRequest} from '@wisp/contracts';
+import type {
+	BankImportLayoutErrorCode,
+	BankImportLayoutField,
+	CorrectBankImportLayoutProposalRequest,
+} from '@wisp/contracts';
 import {BANK_IMPORT_LAYOUT_FIELDS} from '@wisp/contracts';
 import {z} from 'zod';
 
+import {BankImportLayoutRefusalException} from './bank-import-layout-refusal.exception';
 import {
 	CSV_DATE_FORMATS,
 	CsvAmount,
@@ -12,21 +16,13 @@ import {
 	csvLayoutColumnCount,
 } from './parsers/csv-layout';
 
-const INVALID_LAYOUT_CORRECTION =
-	"Wisp couldn't read these columns. Send each column with what it holds, and how amounts and dates are written.";
-export const OTHER_LAYOUT_FILE = 'Choose the file these columns were worked out for.';
-const COLUMN_NOT_IN_FILE = (column: number) => `This file has no column ${column}.`;
-const COLUMN_USED_TWICE = (column: number) => `Column ${column} is chosen twice. Choose one thing for each column.`;
-const DATE_COLUMN_MISSING = 'Choose the column with the date.';
-const DIRECTION_WORDS_MISSING = 'Enter the words that mean money out and money in.';
-const BALANCE_SIDE_MISSING = 'Choose whether the balance is the one after or before each row.';
-export const LAYOUT_UNREADABLE =
-	"Some dates or amounts don't read with these columns. Check the date and amount columns and how dates are written.";
-const AMOUNT_COLUMNS_MISSING: Record<CsvAmount['kind'], string> = {
-	signed: 'Choose the column with the amount.',
-	positiveOut: 'Choose the column with the amount.',
-	direction: 'Choose the amount column and the column that says whether money went out or came in.',
-	debitCredit: 'Choose the money out and money in columns.',
+const refuse = (code: BankImportLayoutErrorCode, details: {column?: number} = {}) =>
+	new BankImportLayoutRefusalException(400, code, details);
+const AMOUNT_COLUMNS_MISSING: Record<CsvAmount['kind'], BankImportLayoutErrorCode> = {
+	signed: 'amount_column_missing',
+	positiveOut: 'amount_column_missing',
+	direction: 'direction_columns_missing',
+	debitCredit: 'money_columns_missing',
 };
 const AMOUNT_FIELDS: Record<CsvAmount['kind'], readonly BankImportLayoutField[]> = {
 	signed: ['amount'],
@@ -67,7 +63,7 @@ export function parseLayoutCorrection(value: unknown): CorrectBankImportLayoutPr
 		parsed = null;
 	}
 	const correction = correctionSchema.safeParse(parsed);
-	if (!correction.success) throw new BadRequestException(INVALID_LAYOUT_CORRECTION);
+	if (!correction.success) throw refuse('correction_unreadable');
 	return correction.data;
 }
 
@@ -81,9 +77,9 @@ export function correctLayout(
 	const byColumn = new Map<number, BankImportLayoutField[]>();
 	const byField = new Map<BankImportLayoutField, CorrectBankImportLayoutProposalRequest['columns']>();
 	for (const entry of correction.columns) {
-		if (entry.column > columnCount) throw new BadRequestException(COLUMN_NOT_IN_FILE(entry.column));
+		if (entry.column > columnCount) throw refuse('column_not_in_file', {column: entry.column});
 		if (entry.onlyFor && !BY_DIRECTION_FIELDS.has(entry.field)) {
-			throw new BadRequestException(INVALID_LAYOUT_CORRECTION);
+			throw refuse('correction_unreadable');
 		}
 		byColumn.set(entry.column, [...(byColumn.get(entry.column) ?? []), entry.field]);
 		byField.set(entry.field, [...(byField.get(entry.field) ?? []), entry]);
@@ -91,11 +87,11 @@ export function correctLayout(
 	for (const [column, fields] of byColumn) {
 		const pendingOnDate =
 			fields.length === 2 && fields.includes('pending') && fields.some((field) => DATE_FIELDS.has(field));
-		if (fields.length > 1 && !pendingOnDate) throw new BadRequestException(COLUMN_USED_TWICE(column));
+		if (fields.length > 1 && !pendingOnDate) throw refuse('column_used_twice', {column});
 	}
 	const one = (field: BankImportLayoutField): number | undefined => {
 		const entries = byField.get(field) ?? [];
-		if (entries.length > 1) throw new BadRequestException(INVALID_LAYOUT_CORRECTION);
+		if (entries.length > 1) throw refuse('correction_unreadable');
 		return entries[0] === undefined ? undefined : entries[0].column - 1;
 	};
 	const byDirection = (field: BankImportLayoutField): number | CsvByDirection | undefined => {
@@ -105,12 +101,12 @@ export function correctLayout(
 		const moneyOut = entries.find(({onlyFor}) => onlyFor === 'moneyOut');
 		if (entries.length === 2 && moneyIn && moneyOut)
 			return {moneyIn: moneyIn.column - 1, moneyOut: moneyOut.column - 1};
-		if (entries.length > 0) throw new BadRequestException(INVALID_LAYOUT_CORRECTION);
+		if (entries.length > 0) throw refuse('correction_unreadable');
 		return undefined;
 	};
 
 	const bookingDate = one('date');
-	if (bookingDate === undefined) throw new BadRequestException(DATE_COLUMN_MISSING);
+	if (bookingDate === undefined) throw refuse('date_column_missing');
 	const kind = correction.amount;
 	const amountFields = (['amount', 'direction', 'moneyOut', 'moneyIn'] as const).filter((field) =>
 		byField.has(field),
@@ -119,7 +115,7 @@ export function correctLayout(
 		amountFields.length !== AMOUNT_FIELDS[kind].length ||
 		!AMOUNT_FIELDS[kind].every((field) => amountFields.includes(field as (typeof amountFields)[number]))
 	) {
-		throw new BadRequestException(AMOUNT_COLUMNS_MISSING[kind]);
+		throw refuse(AMOUNT_COLUMNS_MISSING[kind]);
 	}
 	let amount: CsvAmount;
 	if (kind === 'debitCredit') {
@@ -127,16 +123,15 @@ export function correctLayout(
 	} else if (kind === 'direction') {
 		const moneyOut = correction.direction?.moneyOut.trim();
 		const moneyIn = correction.direction?.moneyIn.trim();
-		if (!moneyOut || !moneyIn || moneyOut === moneyIn) throw new BadRequestException(DIRECTION_WORDS_MISSING);
+		if (!moneyOut || !moneyIn || moneyOut === moneyIn) throw refuse('direction_words_missing');
 		amount = {kind, column: one('amount')!, directionColumn: one('direction')!, debit: moneyOut, credit: moneyIn};
 	} else {
 		amount = {kind, column: one('amount')!};
 	}
 	const balanceColumn = one('balance');
-	if (balanceColumn !== undefined && correction.balance === null) throw new BadRequestException(BALANCE_SIDE_MISSING);
+	if (balanceColumn !== undefined && correction.balance === null) throw refuse('balance_side_missing');
 	const account = one('account');
-	if (account !== undefined && correction.accountLine !== null)
-		throw new BadRequestException(INVALID_LAYOUT_CORRECTION);
+	if (account !== undefined && correction.accountLine !== null) throw refuse('correction_unreadable');
 	const currencyColumn = one('currency');
 	const description = (byField.get('description') ?? []).map(({column}) => column - 1);
 

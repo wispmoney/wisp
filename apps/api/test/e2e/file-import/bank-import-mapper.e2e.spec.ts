@@ -1,6 +1,11 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import {INVALID_REQUEST_MESSAGE, type BankImportLayoutProposal as ProposalResponse} from '@wisp/contracts';
+import {
+	type BankImportLayoutErrorCode,
+	INVALID_REQUEST_MESSAGE,
+	type BankImportLayoutProposal as ProposalResponse,
+	bankImportLayoutErrorMessage,
+} from '@wisp/contracts';
 import {readFileSync} from 'node:fs';
 import {Server} from 'node:net';
 import {join} from 'node:path';
@@ -14,11 +19,6 @@ import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankImportLayoutMiss} from '@modules/file-import/bank-import-layout-miss.entity';
 import {BankImportLayoutProposal} from '@modules/file-import/bank-import-layout-proposal.entity';
 import {BankImportLayout} from '@modules/file-import/bank-import-layout.entity';
-import {
-	LAYOUT_PROPOSAL_CLOSED,
-	LAYOUT_PROPOSAL_PENDING,
-	LAYOUT_PROPOSAL_UNUSABLE,
-} from '@modules/file-import/bank-import-layout.service';
 import {LayoutMapper, LayoutMapperError} from '@modules/file-import/mapper/layout-mapper';
 import {LayoutAnswer} from '@modules/file-import/mapper/layout-mapper.contract';
 
@@ -27,6 +27,17 @@ import {createWorkbook, createZip} from '../../fixtures/statement-file.fixture';
 import {enableFileImportMapperE2e, getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
+
+const layoutRefusal = (
+	statusCode: number,
+	code: BankImportLayoutErrorCode,
+	details: {column?: number; bank?: string} = {},
+) => ({
+	statusCode,
+	code,
+	message: bankImportLayoutErrorMessage({code, ...details}),
+	...details,
+});
 
 enableFileImportMapperE2e();
 const mapLayout = jest.spyOn(LayoutMapper.prototype, 'mapLayout');
@@ -371,8 +382,8 @@ describe('Bank import column mapper', () => {
 		expect(saved.body).toEqual({id: expect.any(String), bankName: 'Example Bank', createdAt: expect.any(String)});
 		expect(await proposals.findOneByOrFail({id: proposed.body.id})).toMatchObject({status: 'confirmed'});
 		expect(await layouts.findOneByOrFail({id: saved.body.id})).toMatchObject({bankId: 'gls-bank'});
-		expect((await confirm(agent, proposed.body.id, {bankName: 'Example Bank'}).expect(409)).body.message).toBe(
-			LAYOUT_PROPOSAL_CLOSED,
+		expect((await confirm(agent, proposed.body.id, {bankName: 'Example Bank'}).expect(409)).body).toEqual(
+			layoutRefusal(409, 'preview_closed'),
 		);
 
 		const imported = await drop(agent, DEBIT_CREDIT_CSV, picked).expect(201);
@@ -501,16 +512,22 @@ describe('Bank import column mapper', () => {
 		const before = await proposals.findOneByOrFail({id: proposed.id});
 		const unreadable =
 			"Some dates or amounts don't read with these columns. Check the date and amount columns and how dates are written.";
-		const refusals: Array<[object, string, Buffer?]> = [
+		const refusals: Array<[object, BankImportLayoutErrorCode, string, Buffer?]> = [
 			[
 				{...CARD_MAPPING, columns: [...CARD_MAPPING.columns, {field: 'description', column: 4}]},
+				'column_used_twice',
 				'Column 4 is chosen twice. Choose one thing for each column.',
 			],
 			[
 				{...CARD_MAPPING, columns: CARD_MAPPING.columns.filter(({field}) => field !== 'date')},
+				'date_column_missing',
 				'Choose the column with the date.',
 			],
-			[{...CARD_MAPPING, amount: 'debitCredit'}, 'Choose the money out and money in columns.'],
+			[
+				{...CARD_MAPPING, amount: 'debitCredit'},
+				'money_columns_missing',
+				'Choose the money out and money in columns.',
+			],
 			[
 				{
 					...CARD_MAPPING,
@@ -521,9 +538,10 @@ describe('Bank import column mapper', () => {
 						{field: 'amount', column: 4},
 					],
 				},
+				'amount_column_missing',
 				'Choose the column with the amount.',
 			],
-			[{...CARD_MAPPING, dateFormat: 'YYYY-MM-DD'}, unreadable],
+			[{...CARD_MAPPING, dateFormat: 'YYYY-MM-DD'}, 'layout_unreadable', unreadable],
 			[
 				{
 					...CARD_MAPPING,
@@ -533,13 +551,14 @@ describe('Bank import column mapper', () => {
 						{field: 'description', column: 3},
 					],
 				},
+				'layout_unreadable',
 				unreadable,
 			],
-			[CARD_MAPPING, 'Choose the file these columns were worked out for.', BALANCE_CSV],
+			[CARD_MAPPING, 'other_file', 'Choose the file these columns were worked out for.', BALANCE_CSV],
 		];
-		for (const [mapping, message, file] of refusals) {
+		for (const [mapping, code, message, file] of refusals) {
 			const refused = await correct(agent, proposed.id, file ?? CARD_CSV, mapping).expect(400);
-			expect(refused.body).toMatchObject({message});
+			expect(refused.body).toMatchObject({statusCode: 400, code, message});
 		}
 		const withoutFile = await agent
 			.post(`/bank-imports/layout-proposals/${proposed.id}/correct`)
@@ -567,7 +586,12 @@ describe('Bank import column mapper', () => {
 			...settled.mapping,
 			columns: [...settled.mapping.columns, {field: 'description', column: 2}],
 		}).expect(400);
-		expect(refused.body).toMatchObject({message: 'Column 2 is chosen twice. Choose one thing for each column.'});
+		expect(refused.body).toEqual({
+			statusCode: 400,
+			code: 'column_used_twice',
+			column: 2,
+			message: 'Column 2 is chosen twice. Choose one thing for each column.',
+		});
 		expect(await proposals.findOneByOrFail({id: settled.id})).toEqual(settledBefore);
 		const withoutSettlement = settled.mapping.columns.filter(({field}) => field !== 'settlementDate');
 		const cleared = await correct(agent, settled.id, SETTLEMENT_CSV, {
@@ -589,14 +613,14 @@ describe('Bank import column mapper', () => {
 
 		expect(await proposals.findOneByOrFail({id: rejected.body.id})).toMatchObject({status: 'rejected'});
 		const closed = await confirm(agent, rejected.body.id, {bankName: 'Example Bank', currency: 'GBP'}).expect(409);
-		expect(closed.body.message).toBe(LAYOUT_PROPOSAL_CLOSED);
+		expect(closed.body).toEqual(layoutRefusal(409, 'preview_closed'));
 		const stillClosed = await correct(
 			agent,
 			rejected.body.id,
 			BALANCE_CSV,
 			(rejected.body as ProposalResponse).mapping,
 		).expect(409);
-		expect(stillClosed.body.message).toBe(LAYOUT_PROPOSAL_CLOSED);
+		expect(stillClosed.body).toEqual(layoutRefusal(409, 'preview_closed'));
 		expect((await drop(agent, BALANCE_CSV).expect(422)).body).toMatchObject({code: 'layout_unknown'});
 
 		const expired = await propose(agent, BALANCE_CSV).expect(201);
@@ -625,7 +649,7 @@ describe('Bank import column mapper', () => {
 
 		const refused = await confirm(agent, proposed.body.id, {bankName: 'Example Bank', currency: 'GBP'}).expect(409);
 
-		expect(refused.body.message).toBe(LAYOUT_PROPOSAL_PENDING);
+		expect(refused.body).toEqual(layoutRefusal(409, 'preview_pending'));
 		expect(await layouts.countBy({accountId: owner.id})).toBe(0);
 	});
 
@@ -638,7 +662,7 @@ describe('Bank import column mapper', () => {
 
 		const refused = await confirm(agent, proposed.body.id, {bankName: 'Example Bank', currency: 'GBP'}).expect(409);
 
-		expect(refused.body.message).toBe(LAYOUT_PROPOSAL_UNUSABLE);
+		expect(refused.body).toEqual(layoutRefusal(409, 'preview_unusable'));
 		expect(await layouts.countBy({accountId: owner.id})).toBe(0);
 	});
 
@@ -1011,9 +1035,12 @@ describe('Bank import column mapper', () => {
 			['rabobank', 'Rabobank'],
 		]) {
 			const refused = await confirm(agent, proposed.body.id, {bankName, currency: 'GBP'}).expect(400);
-			expect(refused.body.message).toBe(
-				`${bank}'s own exports already import into your ${bank} accounts. Name this bank differently.`,
-			);
+			expect(refused.body).toEqual({
+				statusCode: 400,
+				code: 'bank_name_reserved',
+				bank,
+				message: `${bank}'s own exports already import into your ${bank} accounts. Name this bank differently.`,
+			});
 		}
 		expect(await layouts.countBy({accountId: owner.id})).toBe(0);
 		await confirm(agent, proposed.body.id, {bankName: 'Revolut Example', currency: 'GBP'}).expect(201);
