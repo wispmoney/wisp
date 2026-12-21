@@ -59,9 +59,9 @@ export class McpReaderService {
 					instanceToPlain(await operation()),
 				)) as T;
 			} catch (error) {
-				if (error instanceof WispError) throw new ToolReadError(error.status, error.body());
+				if (error instanceof WispError) throw new ToolReadError(error.body());
 				this.logger.error(`MCP read failed unexpectedly: ${safeErrorStack(error)}`);
-				throw new ToolReadError(500);
+				throw new ToolReadError();
 			}
 		};
 		return {

@@ -352,24 +352,6 @@ describe('MCP tool registration', () => {
 		expect(calls).toEqual([[method, [range]]]);
 	});
 
-	it.each([
-		[400, 'Wisp API HTTP 400: Wisp refused this request. Check the tool input.'],
-		[401, 'Wisp API HTTP 401: Wisp refused this access token. It may have expired.'],
-		[
-			403,
-			"Wisp API HTTP 403: This access token can't read this. Check the token's scope and the account's access.",
-		],
-		[404, "Wisp API HTTP 404: Wisp couldn't find this, or this access token can't read it."],
-		[422, 'Wisp API HTTP 422: Wisp refused this request. Check the tool input.'],
-		[429, 'Wisp API HTTP 429: Too many requests. Try again later.'],
-		[503, "Wisp API HTTP 503: Wisp couldn't read this data. Try again later."],
-	])('returns static error text when a read fails with HTTP %i', async (status, text) => {
-		respond = async () => {
-			throw new ToolReadError(status);
-		};
-		expect(await call('get_merchant', {id: MERCHANT})).toEqual({isError: true, content: [{type: 'text', text}]});
-	});
-
 	it('returns the error body of a coded refusal', async () => {
 		const body = {
 			statusCode: 400,
@@ -378,7 +360,7 @@ describe('MCP tool registration', () => {
 			fields: [{field: 'asOf', rule: 'asOf must be a valid ISO 8601 date string'}],
 		};
 		respond = async () => {
-			throw new ToolReadError(400, body);
+			throw new ToolReadError(body);
 		};
 		expect(await call('list_recurring', {asOf: '2040-01-01'})).toEqual({
 			isError: true,

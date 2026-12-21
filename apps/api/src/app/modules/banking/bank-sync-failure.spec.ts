@@ -1,4 +1,5 @@
 import {classifyProviderFailure, toBankSyncFailure} from './bank-sync-failure';
+import {wispBusy} from './errors/banking-errors';
 import {EnableBankingClientError} from './services/enable-banking.client';
 
 describe('classifyProviderFailure', () => {
@@ -63,6 +64,10 @@ describe('toBankSyncFailure', () => {
 			code: 'TypeError',
 			httpStatus: null,
 			retryAfter: false,
+		});
+
+		it("records a Wisp error's code", () => {
+			expect(toBankSyncFailure(wispBusy(), 'internal')).toMatchObject({kind: 'internal', code: 'wisp_busy'});
 		});
 	});
 });

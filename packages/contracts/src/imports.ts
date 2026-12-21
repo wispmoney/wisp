@@ -527,14 +527,17 @@ export type BankImportLayoutCorrectionColumn = Omit<BankImportLayoutColumn, 'hea
 export type CorrectBankImportLayoutProposalRequest = Omit<BankImportLayoutMapping, 'columns'> & {
 	columns: BankImportLayoutCorrectionColumn[];
 };
+const MAX_CORRECTION_COLUMNS = 200;
 export const correctBankImportLayoutProposalRequestSchema = z.object({
-	columns: z.array(
-		z.object({
-			field: z.enum(BANK_IMPORT_LAYOUT_FIELDS),
-			column: z.int().min(1),
-			onlyFor: z.enum(['moneyIn', 'moneyOut']).optional(),
-		}),
-	),
+	columns: z
+		.array(
+			z.object({
+				field: z.enum(BANK_IMPORT_LAYOUT_FIELDS),
+				column: z.int().min(1).max(MAX_CORRECTION_COLUMNS),
+				onlyFor: z.enum(['moneyIn', 'moneyOut']).optional(),
+			}),
+		)
+		.max(MAX_CORRECTION_COLUMNS * 2),
 	amount: z.enum(['signed', 'positiveOut', 'direction', 'debitCredit']),
 	direction: z.object({moneyOut: z.string(), moneyIn: z.string()}).nullable(),
 	balance: z.enum(['after', 'before']).nullable(),

@@ -378,6 +378,11 @@ describe('Bank import column mapper', () => {
 
 		await fixtures.createConnection(owner, {aspspName: 'Rabobank', aspspCountry: 'NL'});
 		expect((await banksFor(agent, proposed.body.id).expect(200)).body).toEqual({banks: ['Rabobank']});
+		const unasked = await confirm(agent, proposed.body.id, {bankName: 'Example Bank', currency: 'EUR'}).expect(400);
+		expect(unasked.body).toMatchObject({
+			code: 'invalid_request',
+			fields: [{field: 'currency', rule: 'Leave out the currency, because this file states it.'}],
+		});
 		const saved = await confirm(agent, proposed.body.id, {bankName: ' Example  Bank '}).expect(201);
 		expect(saved.body).toEqual({id: expect.any(String), bankName: 'Example Bank', createdAt: expect.any(String)});
 		expect(await proposals.findOneByOrFail({id: proposed.body.id})).toMatchObject({status: 'confirmed'});
@@ -588,6 +593,11 @@ describe('Bank import column mapper', () => {
 		['reads amounts from a column of text', columns(['date', 1], ['amount', 2], ['description', 3]), UNREADABLE],
 		["isn't JSON", '{columns', malformed('', 'Must be JSON.')],
 		['starts at column zero', columns(['date', 0], ['amount', 4]), malformed('.columns.0.column')],
+		[
+			'names a column past the last one a layout holds',
+			columns(['date', 201], ['amount', 4]),
+			malformed('.columns.0.column'),
+		],
 		['names an unknown date format', {...CARD_MAPPING, dateFormat: 'YYYY'}, malformed('.dateFormat')],
 		[
 			'splits the date by direction',

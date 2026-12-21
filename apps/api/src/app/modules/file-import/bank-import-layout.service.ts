@@ -320,7 +320,9 @@ export class BankImportLayoutService {
 						{field: 'currency', rule: 'Must be a currency in use, or one the ECB has rates for.'},
 					]);
 			} else if (request.currency !== undefined) {
-				throw invalidRequest([{field: 'currency', rule: 'Leave out the currency: this file states it.'}]);
+				throw invalidRequest([
+					{field: 'currency', rule: 'Leave out the currency, because this file states it.'},
+				]);
 			}
 			const layouts = manager.getRepository(BankImportLayout);
 			if ((await layouts.count({where: {accountId: ownerId}})) >= MAX_SAVED_LAYOUTS) {
