@@ -1,5 +1,8 @@
+import {z} from 'zod';
+
 import {ECB_CURRENCIES} from './ecb-currencies.js';
 import type {ErrorResponse} from './errors.js';
+import {characterText} from './request-fields.js';
 
 /**
  * The format of a drop's files; `mixed` when the drop held files of more than one format, or bank CSV exports of
@@ -324,11 +327,20 @@ export type BankImportDoubtfulDecision = (typeof BANK_IMPORT_DOUBTFUL_DECISIONS)
  * already in history (`importedTransactionId`), `new` keeps both, and `duplicate` removes the imported row after
  * moving its manual category and own-transfer choice to the candidate where that has none.
  */
-export type ResolveBankImportDoubtfulRowRequest = {
-	decision: BankImportDoubtfulDecision;
-	/** Required for `duplicate`: one of the row's current candidates. */
-	transactionId?: string;
-};
+export const resolveBankImportDoubtfulRowRequestSchema = z
+	.object({
+		decision: z.enum(BANK_IMPORT_DOUBTFUL_DECISIONS),
+		/** Required for `duplicate`: one of the row's current candidates. Read only for `duplicate`. */
+		transactionId: z.unknown().optional(),
+	})
+	.superRefine(({decision, transactionId}, context) => {
+		if (decision === 'duplicate' && !z.uuidv4().safeParse(transactionId).success)
+			context.addIssue({code: 'custom', path: ['transactionId'], message: 'Invalid UUID'});
+	})
+	.transform(({decision, transactionId}): {decision: BankImportDoubtfulDecision; transactionId?: string} =>
+		decision === 'duplicate' ? {decision, transactionId: transactionId as string} : {decision},
+	);
+export type ResolveBankImportDoubtfulRowRequest = z.output<typeof resolveBankImportDoubtfulRowRequestSchema>;
 
 /**
  * Each item of `GET /bank-imports/:importId/decided-rows`: a doubtful row the owner answered, in booking order.
@@ -377,10 +389,11 @@ export const BANK_IMPORT_MAX_ROWS_PER_ADD = 500;
  * as rows of the import, all or none, a removed row with the manual category and own-transfer choice it had. A row
  * is added once (409 after), and bank sync never removes it.
  */
-export type AddBankImportNeverSentRowsRequest = {
+export const addBankImportNeverSentRowsRequestSchema = z.object({
 	/** 1 to `BANK_IMPORT_MAX_ROWS_PER_ADD` ids of the import's never-sent rows. */
-	rowIds: string[];
-};
+	rowIds: z.array(z.uuidv4()).min(1).max(BANK_IMPORT_MAX_ROWS_PER_ADD),
+});
+export type AddBankImportNeverSentRowsRequest = z.output<typeof addBankImportNeverSentRowsRequestSchema>;
 
 /**
  * `GET /bank-imports`: the owner's imports, newest first, and whether the deployment works out the columns of a
@@ -519,12 +532,16 @@ export type CorrectBankImportLayoutProposalRequest = Omit<BankImportLayoutMappin
 export type BankImportCorrectedLayoutProposal = Omit<BankImportLayoutProposal, 'bankName'>;
 
 /** `POST /bank-imports/layout-proposals/:proposalId/confirm`, answered with the saved `BankImportLayout` (201). */
-export type ConfirmBankImportLayoutProposalRequest = {
+export const confirmBankImportLayoutProposalRequestSchema = z.object({
 	/** 1 to 60 characters. */
-	bankName: string;
+	bankName: characterText(1, 60),
 	/** Required when the proposal's `currencyNeeded`; otherwise left out. */
-	currency?: string;
-};
+	currency: z
+		.string()
+		.regex(/^[A-Z]{3}$/)
+		.optional(),
+});
+export type ConfirmBankImportLayoutProposalRequest = z.output<typeof confirmBankImportLayoutProposalRequestSchema>;
 
 /**
  * The currencies offered for a file that states none: EUR plus every currency the ECB has published rates for, also

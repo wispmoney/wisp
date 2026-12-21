@@ -81,7 +81,7 @@ import {
 	getApp,
 	getSessionCookie,
 } from '../../setup/e2e.setup';
-import {createVerifiedAccount, expectValidationMessage} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectInvalidField, expectValidationMessage} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
@@ -2980,7 +2980,8 @@ describe('Bank imports', () => {
 				.send(body);
 
 		await resolve(asDuplicate.id, {decision: 'duplicate', transactionId: doubtfulCandidates[0].id}).expect(400);
-		await resolve(asDuplicate.id, {decision: 'duplicate'}).expect(400);
+		expectInvalidField(await resolve(asDuplicate.id, {decision: 'duplicate'}).expect(400), 'transactionId');
+		expectInvalidField(await resolve(asDuplicate.id, {decision: 'later'}).expect(400), 'decision');
 		const afterNew = await resolve(asNew.id, {decision: 'new'}).expect(200);
 		expect(afterNew.body).toMatchObject({rowsAdded: 3, rowsAlreadyPresent: 4, rowsDoubtful: 2});
 		const [addedAsNew] = await transactions.findBy({importId: imported.body.id, entryReference: 'FILE-REF-6'});
@@ -3238,8 +3239,8 @@ describe('Bank imports', () => {
 		const [notSentNext, notSentNew] = neverSent;
 		const add = (importId: string, rowIds: unknown) =>
 			agent.post(`/bank-imports/${importId}/never-sent-rows/add`).set('Origin', ORIGIN).send({rowIds});
-		await add(final.body.id, []).expect(400);
-		await add(final.body.id, ['not-a-uuid']).expect(400);
+		expectInvalidField(await add(final.body.id, []).expect(400), 'rowIds');
+		expectInvalidField(await add(final.body.id, ['not-a-uuid']).expect(400), 'rowIds.0');
 		await agent
 			.post(`/bank-imports/${final.body.id}/doubtful-rows/${notSentNew.id}/resolve`)
 			.set('Origin', ORIGIN)
@@ -3473,6 +3474,7 @@ describe('Bank imports', () => {
 			[oldAccount.id, [STATEMENT_FILES[2], OTHER_STATEMENT]],
 			[dollarAccount.id, [STATEMENT_FILES[2]]],
 			[otherIbanAccount.id, [STATEMENT_FILES[2]]],
+			['FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF', [STATEMENT_FILES[2]]],
 		] as const) {
 			const refused = await drop(agent, [...files])
 				.field('bankAccountId', bankAccountId)
@@ -4856,16 +4858,17 @@ describe('Bank imports', () => {
 		const [stored] = await bankRequests.findBy({accountId: owner.id});
 		expect(stored).toMatchObject({bankName: name, country: 'DE', fileTypes: ['csv', 'pdf']});
 		expect(stored.createdAt.getTime()).toBeGreaterThan(Date.now() - 60_000);
-		for (const body of [
-			{bankName: '', country: 'DE', fileTypes: ['csv']},
-			{bankName: 'x'.repeat(61), country: 'DE', fileTypes: ['csv']},
-			{bankName: 'Example Bank', country: 'XX', fileTypes: ['csv']},
-			{bankName: 'Example Bank', country: 'de', fileTypes: ['csv']},
-			{bankName: 'Example Bank', country: 'DE', fileTypes: []},
-			{bankName: 'Example Bank', country: 'DE', fileTypes: ['csv', 'csv']},
-			{bankName: 'Example Bank', country: 'DE', fileTypes: ['docx']},
-		])
-			await ask(body).expect(400);
+		for (const [body, field] of [
+			[{bankName: '', country: 'DE', fileTypes: ['csv']}, 'bankName'],
+			[{bankName: ' \u0007 ', country: 'DE', fileTypes: ['csv']}, 'bankName'],
+			[{bankName: 'x'.repeat(61), country: 'DE', fileTypes: ['csv']}, 'bankName'],
+			[{bankName: 'Example Bank', country: 'XX', fileTypes: ['csv']}, 'country'],
+			[{bankName: 'Example Bank', country: 'de', fileTypes: ['csv']}, 'country'],
+			[{bankName: 'Example Bank', country: 'DE', fileTypes: []}, 'fileTypes'],
+			[{bankName: 'Example Bank', country: 'DE', fileTypes: ['csv', 'csv']}, 'fileTypes'],
+			[{bankName: 'Example Bank', country: 'DE', fileTypes: ['docx']}, 'fileTypes.0'],
+		] as const)
+			expectInvalidField(await ask(body).expect(400), field);
 		expect(await bankRequests.countBy({accountId: owner.id})).toBe(1);
 
 		for (let sentToday = 1; sentToday < BANK_REQUEST_MAX_PER_DAY; sentToday++)

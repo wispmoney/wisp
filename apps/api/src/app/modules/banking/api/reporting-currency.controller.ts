@@ -1,11 +1,15 @@
 import {Body, Controller, Get, Put} from '@nestjs/common';
-import type {ReportingCurrency} from '@wisp/contracts';
+import {
+	type ReportingCurrency,
+	type ReportingCurrencyUpdateRequest,
+	reportingCurrencyUpdateRequestSchema,
+} from '@wisp/contracts';
 
+import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 
 import {ReportingCurrencyService} from '../services/reporting-currency.service';
-import {ReportingCurrencyUpdateDto} from './dtos/reporting-currency-update.dto';
 
 @Controller('reporting-currency')
 export class ReportingCurrencyController {
@@ -17,7 +21,10 @@ export class ReportingCurrencyController {
 	}
 
 	@Put()
-	choose(@CurrentAccount() account: Account, @Body() body: ReportingCurrencyUpdateDto): Promise<ReportingCurrency> {
+	choose(
+		@CurrentAccount() account: Account,
+		@Body(new ZodValidationPipe(reportingCurrencyUpdateRequestSchema)) body: ReportingCurrencyUpdateRequest,
+	): Promise<ReportingCurrency> {
 		return this.reportingCurrencyService.choose(account.id, body.currency);
 	}
 }

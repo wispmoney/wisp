@@ -399,7 +399,7 @@ describe('Notes and tags', () => {
 				fields: [
 					{
 						field: 'interval',
-						rule: 'interval must be one of the following values: week, month, quarter, year, custom',
+						rule: 'Invalid option: expected one of "week"|"month"|"quarter"|"year"|"custom"',
 					},
 				],
 			},

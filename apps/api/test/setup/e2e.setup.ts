@@ -14,7 +14,6 @@ import {ConfigurationService} from '@core/config/config.service';
 import {mcpOriginMiddleware} from '@core/personal-access-token/mcp-origin.middleware';
 import {throttlerOptions} from '@core/rate-limit/rate-limit.module';
 import {REDIS} from '@core/redis/redis.constants';
-import {createValidationPipe} from '@core/validation/validation-pipe';
 
 import {ErrorTrackingReceiver, startErrorTrackingReceiver} from '../utils/error-tracking-receiver';
 import {waitFor} from '../utils/wait-utils';
@@ -215,7 +214,6 @@ beforeAll(async () => {
 	const origin = webOrigin();
 	app.use(mcpOriginMiddleware(origin));
 	app.enableCors({origin, credentials: true});
-	app.useGlobalPipes(createValidationPipe());
 	await app.init();
 
 	await clearQueues();

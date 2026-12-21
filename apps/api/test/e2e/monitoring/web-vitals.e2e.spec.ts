@@ -9,7 +9,7 @@ import {Account} from '@modules/account/account.entity';
 import {WebVitalsService} from '@modules/web-vitals/web-vitals.service';
 
 import {getApp, webOrigin} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectInvalidField} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {authenticatorCode, enableTwoFactor} from '../../utils/two-factor-utils';
 
@@ -80,6 +80,18 @@ describe('Web vitals', () => {
 			.expect(204);
 
 		expect(await storedSamples()).toEqual([{row: expect.objectContaining({route: template})}]);
+	});
+
+	it.each([
+		['no samples', {route: '/', samples: []}, 'samples'],
+		['an unknown metric', {route: '/', samples: [{metric: 'FID', value: 1}]}, 'samples.0.metric'],
+		['a value over the cap', {route: '/', samples: [{metric: 'LCP', value: 600_001}]}, 'samples.0.value'],
+		['a route over the cap', {route: `/${'a'.repeat(200)}`, samples: [{metric: 'LCP', value: 1}]}, 'route'],
+	])('refuses a report with %s and stores nothing', async (_, body, field) => {
+		const refused = await agent.post('/web-vitals').send(body).expect(400);
+
+		expectInvalidField(refused, field);
+		expect(await storedSamples()).toEqual([]);
 	});
 
 	it('gives the operator each route and metric at the 75th percentile over the last 28 days, and deletes older samples', async () => {

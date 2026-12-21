@@ -325,8 +325,8 @@ describe('AuthController - Sessions', () => {
 		});
 
 		it.each([
-			['too short', 'invalid-id', /sessionId must be longer than or equal to 32 characters/i],
-			['too long', 'a'.repeat(33), /sessionId must be shorter than or equal to 32 characters/i],
+			['too short', 'invalid-id', /sessionId: Must contain 32 to 32 characters/],
+			['too long', 'a'.repeat(33), /sessionId: Must contain 32 to 32 characters/],
 		])(
 			'should fail with 400 Bad Request for an invalid session ID format (%s)',
 			async (_case, sessionId, message) => {

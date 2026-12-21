@@ -10,7 +10,6 @@ import {EntityManager, Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
-import type {BulkSelection} from '../api/dtos/bank-transaction-bulk-selection.dto';
 import {BankAccount} from '../bank-account.entity';
 import {BankTransaction} from '../bank-transaction.entity';
 import {ManualCategoryService} from '../categorization/manual-category.service';
@@ -20,6 +19,7 @@ import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import {AccountHistoryWriterService} from './account-history-writer.service';
 import {toCategoryImpactTransaction} from './bank-transaction.service';
 import {BANK_CONNECTION_PROVIDERS} from './banking-sync.constants';
+import type {BulkSelection} from './bulk-selection';
 import {type ResolvedBulkSelection, findSelectedTransactions, resolveBulkSelection} from './bulk-selection';
 
 @Injectable()

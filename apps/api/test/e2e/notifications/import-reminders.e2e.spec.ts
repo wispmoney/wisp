@@ -13,7 +13,7 @@ import {IMPORT_REMINDER_SUBJECT, ImportReminderService} from '@modules/import-re
 
 import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp, webOrigin} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectInvalidField} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 
 enableFileImportE2e();
@@ -96,8 +96,11 @@ describe('Import reminders', () => {
 		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2027-01-31', 'Example Market'), at('2027-02-09'));
 		expect((await listOf(owner.agent)).reminders.map(({outOfDate}) => outOfDate)).toEqual([false, true]);
 
-		for (const day of [0, 29, 1.5, '5']) {
-			await owner.agent.put(`/import-reminders/${owner.first}`).send({day}).expect(400);
+		for (const day of [0, 29, 1.5, '5', undefined]) {
+			expectInvalidField(
+				await owner.agent.put(`/import-reminders/${owner.first}`).send({day}).expect(400),
+				'day',
+			);
 		}
 		const saved = await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 28}).expect(200);
 		expect(saved.body).toMatchObject({
@@ -207,7 +210,7 @@ describe('Import reminders', () => {
 		const unsubscribe = (body: object) =>
 			request(httpServer).post('/import-reminders/unsubscribe').set('Origin', webOrigin()).send(body);
 		await unsubscribe({token: 'A'.repeat(43)}).expect(404);
-		await unsubscribe({}).expect(400);
+		expectInvalidField(await unsubscribe({}).expect(400), 'token');
 		await unsubscribe({token}).expect(204);
 		await unsubscribe({token}).expect(204);
 

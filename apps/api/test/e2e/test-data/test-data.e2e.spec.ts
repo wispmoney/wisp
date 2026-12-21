@@ -22,7 +22,7 @@ import {EnableBankingClient} from '@modules/banking/services/enable-banking.clie
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, enableMerchantLogosE2e, getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectInvalidField} from '../../utils/auth-utils';
 import {fetchedTransactions} from '../../utils/banking-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 
@@ -652,6 +652,39 @@ describe('Test-mode bank data', () => {
 		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 
 		await caller.agent.post('/test-data/bank-connections').send(body).expect(400);
+
+		expect((await caller.agent.get('/bank-connections').expect(200)).body).toEqual([]);
+	});
+
+	it.each([
+		['no accounts', {accounts: []}, 'accounts'],
+		[
+			'a row with neither a booking date nor a transaction date',
+			{accounts: [{transactions: [{amount: '-1.00', bookingDate: null}]}]},
+			'accounts.0.transactions.0.bookingDate',
+		],
+		['a sync time on a day that does not exist', {syncedAt: '2026-02-30T00:00:00Z', accounts: [{}]}, 'syncedAt'],
+		[
+			'a logo that is not base64',
+			{
+				accounts: [
+					{
+						transactions: [
+							{
+								amount: '-1.00',
+								bookingDate: '2026-11-01',
+								merchant: {brand: 'Example Shop', logo: 'not base64!'},
+							},
+						],
+					},
+				],
+			},
+			'accounts.0.transactions.0.merchant.logo',
+		],
+	])('refuses a request with %s and stores nothing', async (_, body, field) => {
+		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+
+		expectInvalidField(await caller.agent.post('/test-data/bank-connections').send(body).expect(400), field);
 
 		expect((await caller.agent.get('/bank-connections').expect(200)).body).toEqual([]);
 	});

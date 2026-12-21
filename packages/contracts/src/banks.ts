@@ -1,4 +1,7 @@
-import type {BankImportFormat} from './imports.js';
+import {z} from 'zod';
+
+import {type BankImportFormat, bankNameSpelling} from './imports.js';
+import {characterText, countryCode} from './request-fields.js';
 
 /** A reader for a whole standard file format, as opposed to one bank's built-in CSV or XLSX layout. */
 export type BankStandardFormat = Exclude<BankImportFormat, 'csv' | 'mixed'>;
@@ -901,6 +904,8 @@ export function isPickableBankId(id: string): boolean {
 export const BANK_REQUEST_FILE_TYPES = ['csv', 'excel', 'camt', 'mt940', 'ofx', 'qif', 'pdf', 'other'] as const;
 export type BankRequestFileType = (typeof BANK_REQUEST_FILE_TYPES)[number];
 
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]+/g;
+
 /** The longest bank name a request may carry. */
 export const BANK_REQUEST_MAX_NAME_LENGTH = 60;
 /** The requests one user may send in 24 hours; more are refused with 429. */
@@ -910,11 +915,18 @@ export const BANK_REQUEST_MAX_PER_DAY = 5;
  * `POST /bank-imports/bank-requests` (204, no body): asks Wisp to read a bank's files. No file is sent and no reply
  * follows.
  */
-export type CreateBankRequest = {
-	/** 1 to `BANK_REQUEST_MAX_NAME_LENGTH` characters once trimmed. */
-	bankName: string;
+export const createBankRequestSchema = z.object({
+	/** 1 to `BANK_REQUEST_MAX_NAME_LENGTH` characters once control characters are spaces and spacing is cut and collapsed. */
+	bankName: z
+		.string()
+		.overwrite((name) => bankNameSpelling(name.replace(CONTROL_CHARACTERS, ' ')))
+		.pipe(characterText(1, BANK_REQUEST_MAX_NAME_LENGTH)),
 	/** ISO 3166-1 alpha-2, upper case. */
-	country: string;
+	country: countryCode(),
 	/** At least one, each once. */
-	fileTypes: BankRequestFileType[];
-};
+	fileTypes: z
+		.array(z.enum(BANK_REQUEST_FILE_TYPES))
+		.min(1)
+		.refine((types) => new Set(types).size === types.length, 'Must not repeat a file type.'),
+});
+export type CreateBankRequest = z.output<typeof createBankRequestSchema>;
