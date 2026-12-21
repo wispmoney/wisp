@@ -137,6 +137,7 @@ test.describe('on a touch phone', () => {
       await expect(tab).toHaveAttribute('aria-current', 'page');
       expect((await boxOf(tab)).height).toBeGreaterThanOrEqual(44);
       expect(await tabLook(tab, label)).toMatchObject({weight: '600', pill: {centred: true}});
+      await animationsSettled(tab);
       const motions = await tabMotion(page);
       expect(motions.map(({name}) => name)).toEqual(
         expect.arrayContaining(['tab-pill-grow', motion]),

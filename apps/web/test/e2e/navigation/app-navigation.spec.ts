@@ -1,4 +1,4 @@
-import type {TestBankTransactionInput} from '@wisp/contracts';
+import type {BankTransactionCategoryUpdate, TestBankTransactionInput} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
@@ -65,7 +65,10 @@ test.describe('the Transactions count away from Home', () => {
     await expect.poll(() => reads).toBe(1);
     const categorized = await page.request.patch(
       `${API_URL}/bank-transactions/${transactionId}/category`,
-      {data: {category: 'GROCERIES'}, headers: APP_ORIGIN_HEADERS},
+      {
+        data: {category: 'GROCERIES'} satisfies BankTransactionCategoryUpdate,
+        headers: APP_ORIGIN_HEADERS,
+      },
     );
     expect(categorized.status()).toBe(200);
     await page.clock.runFor(4 * 60_000);
