@@ -20,8 +20,6 @@ import {
 } from '@modules/account/auth-secret-keys';
 import {SecurityEmailService} from '@modules/account/security-email.service';
 
-import {PASSWORD_RESET_CONFIRMATION, PASSWORD_RESET_SUCCESS} from '../api/constants/api-messages.constants';
-
 const resetError = (code: PasswordResetErrorCode) => authError(400, code);
 
 @Injectable()
@@ -43,11 +41,9 @@ export class PasswordResetService {
 		this.EXPIRATION_MS = ms(this.configService.get('PASSWORD_RESET_EXPIRATION') as ms.StringValue);
 	}
 
-	async requestPasswordReset(email: Account['email']) {
+	async requestPasswordReset(email: Account['email']): Promise<void> {
 		const account = await this.accountService.findByEmail(email);
-		if (!account) {
-			return {message: PASSWORD_RESET_CONFIRMATION};
-		}
+		if (!account) return;
 
 		const token = await this._createToken(account.id);
 		const resetUrl = this._createUrl(account.email, token);
@@ -62,10 +58,9 @@ export class PasswordResetService {
 			},
 			account.id,
 		);
-		return {message: PASSWORD_RESET_CONFIRMATION};
 	}
 
-	async resetPassword(password: Account['password'], token: string) {
+	async resetPassword(password: Account['password'], token: string): Promise<void> {
 		const tokenKey = passwordResetTokenKey(this.REDIS_KEY, hashSecret(token));
 		const accountId = await this.redisClient.get(tokenKey);
 		if (!accountId) {
@@ -83,8 +78,6 @@ export class PasswordResetService {
 		await this.revokeForAccount(accountId);
 		await this.sessionService.revokeAllCredentials(accountId, null);
 		await this.securityEmailService.passwordChanged(account);
-
-		return {message: PASSWORD_RESET_SUCCESS};
 	}
 
 	revokeForAccount(accountId: Account['id']) {

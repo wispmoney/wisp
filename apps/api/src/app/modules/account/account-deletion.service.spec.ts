@@ -34,7 +34,7 @@ function buildService() {
 		confirmIdentity: jest.fn().mockResolvedValue(undefined),
 	};
 	const sessionService = {
-		revokeAllCredentials: jest.fn().mockResolvedValue({message: ''}),
+		revokeAllCredentials: jest.fn().mockResolvedValue(undefined),
 	};
 	const dataSource = {
 		transaction: jest.fn(async (callback: (manager: unknown) => Promise<void>) =>
@@ -120,9 +120,7 @@ describe('AccountDeletionService', () => {
 		redis.del.mockRejectedValue(new Error('redis down'));
 		emailService.send.mockRejectedValue(new Error('queue down'));
 
-		await expect(service.deleteAccount(account.id, 'correct-password', undefined)).resolves.toEqual({
-			message: 'Account deleted.',
-		});
+		await expect(service.deleteAccount(account.id, 'correct-password', undefined)).resolves.toBeUndefined();
 	});
 });
 

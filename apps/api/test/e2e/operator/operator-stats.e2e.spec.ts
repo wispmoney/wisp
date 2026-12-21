@@ -197,7 +197,7 @@ describe('Operator stats', () => {
 		await activate(deleted.id, 0);
 		await visit(deleted.agent, 25);
 		now.mockReturnValue(onDay(30));
-		await deleted.agent.delete('/accounts/me').send({password: deleted.credentials.password}).expect(200);
+		await deleted.agent.delete('/accounts/me').send({password: deleted.credentials.password}).expect(204);
 		expect(await accounts.existsBy({id: deleted.id})).toBe(false);
 
 		const neverActivated = await signUp(ref);
@@ -205,7 +205,7 @@ describe('Operator stats', () => {
 		await neverActivated.agent
 			.delete('/accounts/me')
 			.send({password: neverActivated.credentials.password})
-			.expect(200);
+			.expect(204);
 
 		expect(await countsFor(ref, 45)).toMatchObject({
 			signUps: 2,

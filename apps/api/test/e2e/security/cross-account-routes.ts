@@ -146,7 +146,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 			path: '/auth/change-email/request',
 			body: {newEmail: a.email, currentPassword: b.password},
 		}),
-		status: 200,
+		status: 204,
 	},
 	{route: 'get /auth/change-email', request: () => ({path: '/auth/change-email'}), status: 200},
 	{route: 'delete /auth/change-email', request: () => ({path: '/auth/change-email'}), status: 204},
@@ -161,7 +161,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 			path: '/auth/change-password',
 			body: {currentPassword: b.password, newPassword: b.password},
 		}),
-		status: 200,
+		status: 204,
 	},
 
 	{
@@ -177,7 +177,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{
 		route: 'post /auth/two-factor/disable',
 		request: (_a, b) => ({path: '/auth/two-factor/disable', body: {password: b.password}}),
-		status: 200,
+		status: 204,
 	},
 
 	{route: 'get /operator/stats', request: () => ({path: '/operator/stats'}), status: 403},
@@ -665,12 +665,12 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 			path: '/auth/signup',
 			body: {email: a.email, password: 'example-password'},
 		}),
-		status: 202,
+		status: 204,
 	},
 	{
 		route: 'post /auth/signup/resend',
 		request: (a) => ({path: '/auth/signup/resend', body: {email: a.email}}),
-		status: 200,
+		status: 204,
 	},
 	{
 		route: 'post /auth/signup/verify',
@@ -688,7 +688,7 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 	{
 		route: 'post /auth/reset-password/request',
 		request: (a) => ({path: '/auth/reset-password/request', body: {email: a.email}}),
-		status: 200,
+		status: 204,
 	},
 	{
 		route: 'post /auth/reset-password/verify',
@@ -699,12 +699,12 @@ export const CROSS_ACCOUNT_CALLS: CrossAccountCall[] = [
 		status: 400,
 	},
 
-	{route: 'delete /auth/sessions', request: () => ({path: '/auth/sessions'}), status: 200},
-	{route: 'post /auth/logout', request: () => ({path: '/auth/logout'}), status: 200},
+	{route: 'delete /auth/sessions', request: () => ({path: '/auth/sessions'}), status: 204},
+	{route: 'post /auth/logout', request: () => ({path: '/auth/logout'}), status: 204},
 	{
 		route: 'delete /accounts/me',
 		request: (_a, b) => ({path: '/accounts/me', body: {password: b.password}}),
-		status: 200,
+		status: 204,
 	},
 ];
 

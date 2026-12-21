@@ -10,11 +10,6 @@ import {SecurityEmailService} from '@modules/account/security-email.service';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 import {PushNotificationService} from '@modules/notifications/push-notification.service';
 
-import {
-	EMAIL_VERIFICATION_SENT,
-	LOGOUT_SUCCESS,
-	PASSWORD_CHANGE_SUCCESS,
-} from '../api/constants/api-messages.constants';
 import {SignUpLimitsService} from '../sign-up/sign-up-limits.service';
 import {sourceTag} from '../sign-up/source-tag';
 import {EmailVerifierService, verificationCodeInvalid} from './email-verifier.service';
@@ -35,7 +30,7 @@ export class AuthService {
 		private readonly signUpLimitsService: SignUpLimitsService,
 	) {}
 
-	async signUp({email, password, timeZone, ref, referrer}: SignUpRequest) {
+	async signUp({email, password, timeZone, ref, referrer}: SignUpRequest): Promise<void> {
 		this.signUpLimitsService.ensureNotDisposable(email);
 
 		const hash = await this.accountService.hashPassword(password);
@@ -50,7 +45,7 @@ export class AuthService {
 					...sourceTag(ref, referrer),
 				});
 				await this.emailVerifierService.sendWelcomeEmail(account);
-				return {message: EMAIL_VERIFICATION_SENT};
+				return;
 			} catch (error) {
 				if (!isUniqueViolation(error)) throw error;
 				await this.signUpLimitsService.returnDailySlot();
@@ -73,7 +68,6 @@ export class AuthService {
 		} else {
 			await this.emailVerifierService.sendAddressInUseNotice(existing, 'sign-up');
 		}
-		return {message: EMAIL_VERIFICATION_SENT};
 	}
 
 	async confirmSignUp({code, email, password}: EmailVerifyRequest, request: Request) {
@@ -99,7 +93,7 @@ export class AuthService {
 		return {account, generation};
 	}
 
-	async logOut(request: Request) {
+	async logOut(request: Request): Promise<void> {
 		try {
 			await this.pushNotificationService.removeForSession((request.user as Account).id, request.session.id);
 		} catch {
@@ -109,7 +103,6 @@ export class AuthService {
 		await new Promise<void>((resolve, reject) => {
 			request.logOut({keepSessionInfo: false}, (error?: Error) => (error ? reject(error) : resolve()));
 		});
-		return {message: LOGOUT_SUCCESS};
 	}
 
 	private async logIn(account: Account, request: Request, generation: number): Promise<void> {
@@ -119,7 +112,11 @@ export class AuthService {
 		await this.sessionService.startSession(request, generation);
 	}
 
-	async changePassword(account: Account, dto: PasswordChangeRequest, currentSession: Request['session']) {
+	async changePassword(
+		account: Account,
+		dto: PasswordChangeRequest,
+		currentSession: Request['session'],
+	): Promise<void> {
 		await this.twoFactorService.confirmIdentity(account, dto.currentPassword, dto.twoFactorCode);
 
 		const hash = await this.accountService.hashPassword(dto.newPassword);
@@ -127,6 +124,5 @@ export class AuthService {
 		await this.passwordResetService.revokeForAccount(account.id);
 		await this.sessionService.revokeAllCredentials(account.id, currentSession);
 		await this.securityEmailService.passwordChanged(account);
-		return {message: PASSWORD_CHANGE_SUCCESS};
 	}
 }
