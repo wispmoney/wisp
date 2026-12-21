@@ -72,8 +72,8 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 
 - Dialog state that Back closes lives in the host route's search schema (close/back rule and test: `docs/browser-and-e2e-testing.md`).
 - A rail's opened item (the Insights merchant) lives in the search with `replace` (from another page, a push): beside the content from `lg`, else a `Sheet` (`Drawer` on phones).
-- Input limits that reach the URL: one exported constant for schema and `maxLength` (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`).
-- Transactions drops a broken address part and keeps the rest (`src/features/banking/utils/transaction-address.ts`).
+- Input limits that reach the URL: one constant for schema and `maxLength` (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`).
+- Transactions ignores only an address's broken part (`src/features/banking/utils/transaction-address.ts`).
 - A renamed search key: the schema reads the old name, and the route strips it with `stripSearchParams` (`src/routes/transactions/index.tsx`), or the router re-applies it.
 - Start-up without a saved account checks the session before loading the first page (`src/main.tsx`), so a signed-out browser shows login at once; any other answer is dropped and `App` checks again, as with a saved account.
 
