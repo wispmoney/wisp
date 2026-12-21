@@ -150,11 +150,6 @@ test.describe('the desktop sidebar', () => {
     await page.mouse.move(strip.x - 200, resting.y + resting.height / 2);
     await expect.poll(thumbFit).toEqual({bar: 10, thumb: 10, edge: 0});
     await page.mouse.up();
-    await viewport.evaluate((element) => element.scrollTo({top: 0}));
-    await viewport.hover();
-    await page.mouse.wheel(0, 300);
-    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
     const raised = (link: Locator) =>
       link.evaluate((element) => ({
         colour: getComputedStyle(element).backgroundColor,
@@ -163,6 +158,18 @@ test.describe('the desktop sidebar', () => {
     const home = await raised(nav.getByRole('link', {name: 'Home'}));
     expect(home.colour).toBe(card.colour);
     expect(home.border).not.toBe((await raised(nav.getByRole('link', {name: 'Insights'}))).border);
+  });
+
+  test('the mouse wheel scrolls the content card while the window stays at its top', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expectLoaded(page);
+    const viewport = pageScroller(page);
+    await viewport.hover();
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
   for (const {label, url, title, expectOpen} of desktopPages) {
