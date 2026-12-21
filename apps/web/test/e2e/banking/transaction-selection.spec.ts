@@ -45,11 +45,7 @@ async function openList(page: Page, transactions: TestBankTransactionInput[], ba
 const bulkTagSheet = (page: Page) =>
   page.getByRole('dialog').filter({has: page.getByRole('heading', {name: /^Tag \d/})});
 
-test('picks rows from their checkboxes, a range with Shift and every matching row from the dock, which shows their total and changes their category in a pop-up', async ({
-  page,
-  bankData,
-}) => {
-  test.slow();
+async function pickingOnDesktop(page: Page, bankData: BankData) {
   const rows = history();
   const day = ['2026-11-10', '2026-11-09', '2026-11-08', '2026-11-07', '2026-11-06', '2026-11-05'];
   for (const [index, bookingDate] of day.entries()) rows[index] = {...rows[index], bookingDate};
@@ -67,6 +63,14 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
     box(index).evaluate((element) => getComputedStyle(element.parentElement!).opacity);
   const tile = (index: number) => rowParts(list.rows.nth(index)).tile;
 
+  return {writes, ids, list, dock, box, shown, tile};
+}
+
+test('a row’s checkbox shows on hover in place of its tile, and picking it opens the dock with the row’s total in place of the list totals', async ({
+  page,
+  bankData,
+}) => {
+  const {list, dock, box, shown, tile} = await pickingOnDesktop(page, bankData);
   await page.mouse.move(0, 0);
   expect(await shown(0)).toBe('0');
   await expect(tile(0)).toBeVisible();
@@ -83,6 +87,14 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   await page.mouse.move(0, 0);
   expect(await shown(0)).toBe('1');
   expect(await shown(1)).toBe('0');
+});
+
+test('Shift picks a range of rows, and the dock totals only the picked rows that count toward totals', async ({
+  page,
+  bankData,
+}) => {
+  const {dock, box} = await pickingOnDesktop(page, bankData);
+  await box(0).click();
   await box(3).click({modifiers: ['Shift']});
   for (const index of [0, 1, 2, 3]) await expect(box(index)).toBeChecked();
   await expect(dock.summary).toHaveText('4 selected · -€29.00');
@@ -92,7 +104,15 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   await expect(dock.summary).toHaveText('5 selected · -€29.00');
   await box(4).click();
   await expect(dock.summary).toHaveText('4 selected · -€29.00');
+});
 
+test('the dock changes the picked rows’ category once a pop-up confirms it', async ({
+  page,
+  bankData,
+}) => {
+  const {writes, ids, list, dock, box} = await pickingOnDesktop(page, bankData);
+  await box(0).click();
+  await box(3).click({modifiers: ['Shift']});
   await dock.category.click();
   await page.getByRole('option', {name: 'Housing and utilities'}).click();
   const popup = page.getByRole('dialog', {name: 'Change category'});
@@ -110,12 +130,30 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   expect((writes[0] as {transactionIds: string[]}).transactionIds).toHaveLength(4);
   for (const index of [0, 2, 3])
     await expect(rowParts(list.rows.nth(index)).line).toHaveText('Housing and utilities');
+});
 
+test('the dock picks every shown row, then every matching row', async ({page, bankData}) => {
+  const {list, dock, box} = await pickingOnDesktop(page, bankData);
   await list.rows.nth(1).hover();
   await box(1).click();
   await dock.root.getByRole('button', {name: 'Select 50 shown'}).click();
   await expect(dock.summary).toHaveText('50 selected');
   await expect(box(49)).toBeChecked();
+  await dock.root.getByRole('button', {name: 'Select all 120'}).click();
+  await expect(dock.summary).toHaveText('All 120 selected');
+  await expect(dock.root.getByRole('button', {name: /^Select /})).toHaveCount(0);
+  await box(0).click();
+  await expect(dock.summary).toHaveText('49 selected');
+});
+
+test('while rows are picked, a row focused at the bottom of the page stays above the dock', async ({
+  page,
+  bankData,
+}) => {
+  const {list, dock, box} = await pickingOnDesktop(page, bankData);
+  await list.rows.nth(1).hover();
+  await box(1).click();
+  await expect(dock.root).toBeVisible();
   // Chromium: centres a row it has to scroll to.
   const reached = rowParts(list.rows.nth(49)).open;
   await pageScroller(page).evaluate(
@@ -126,12 +164,25 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   await reached.focus();
   const [reachedBox, dockBox] = await Promise.all([boxOf(reached), boxOf(dock.root)]);
   expect(reachedBox.y + reachedBox.height).toBeLessThanOrEqual(dockBox.y + 1);
+});
+
+async function pickAllButOne(page: Page, bankData: BankData) {
+  const parts = await pickingOnDesktop(page, bankData);
+  const {list, dock, box} = parts;
+  await list.rows.nth(1).hover();
+  await box(1).click();
+  await dock.root.getByRole('button', {name: 'Select 50 shown'}).click();
   await dock.root.getByRole('button', {name: 'Select all 120'}).click();
-  await expect(dock.summary).toHaveText('All 120 selected');
-  await expect(dock.root.getByRole('button', {name: /^Select /})).toHaveCount(0);
   await box(0).click();
   await expect(dock.summary).toHaveText('49 selected');
+  return parts;
+}
 
+test('Escape closes the dock’s category picker with the rows still picked', async ({
+  page,
+  bankData,
+}) => {
+  const {dock} = await pickAllButOne(page, bankData);
   await dock.category.click();
   const picker = page
     .getByRole('dialog')
@@ -140,9 +191,17 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   await page.keyboard.press('Escape');
   await expect(picker).toHaveCount(0);
   await expect(dock.summary).toHaveText('49 selected');
+});
+
+test('Escape in the search keeps the rows picked', async ({page, bankData}) => {
+  const {list, dock} = await pickAllButOne(page, bankData);
   await list.search.focus();
   await page.keyboard.press('Escape');
   await expect(dock.summary).toHaveText('49 selected');
+});
+
+test('Escape on a row drops every picked row', async ({page, bankData}) => {
+  const {list, dock, box} = await pickAllButOne(page, bankData);
   await box(0).focus();
   await page.keyboard.press('Escape');
   await expect(dock.root).toHaveCount(0);
@@ -150,36 +209,46 @@ test('picks rows from their checkboxes, a range with Shift and every matching ro
   await expect(page.getByRole('checkbox', {checked: true})).toHaveCount(0);
 });
 
+async function pickingOnPhone(page: Page, bankData: BankData) {
+  await page.clock.install({time: TODAY});
+  await openList(page, history(), bankData);
+  const list = transactionList(page);
+  const dock = selectionDock(page);
+  const details = transactionDetails(page);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = async (
+    type: 'touchStart' | 'touchMove' | 'touchEnd',
+    at?: {x: number; y: number},
+  ) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: at ? [at] : []});
+  const middleOf = async (target: Locator) => {
+    const row = await boxOf(target);
+    return {x: Math.round(row.x + row.width / 2), y: Math.round(row.y + row.height / 2)};
+  };
+  const rowButton = (index: number) => rowParts(list.rows.nth(index)).open;
+  const tapRow = async (index: number) => {
+    const {x, y} = await middleOf(rowButton(index));
+    await page.touchscreen.tap(x, y);
+  };
+  const box = (index: number) => rowParts(list.rows.nth(index)).select;
+
+  const startPicking = async () => {
+    await touch('touchStart', await middleOf(rowParts(list.rows.nth(1)).tile));
+    await page.clock.runFor(600);
+    await touch('touchEnd');
+  };
+  return {list, dock, details, touch, middleOf, rowButton, tapRow, box, startPicking};
+}
+
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true});
 
-  test('holding a row starts picking, a tap then picks or drops a row, and Done ends it', async ({
+  test('a held row that the finger moves up or sideways is not picked', async ({
     page,
     bankData,
     browserName,
   }) => {
     test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
-    await page.clock.install({time: TODAY});
-    await openList(page, history(), bankData);
-    const list = transactionList(page);
-    const dock = selectionDock(page);
-    const details = transactionDetails(page);
-    const cdp = await page.context().newCDPSession(page);
-    const touch = async (
-      type: 'touchStart' | 'touchMove' | 'touchEnd',
-      at?: {x: number; y: number},
-    ) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: at ? [at] : []});
-    const middleOf = async (target: Locator) => {
-      const row = await boxOf(target);
-      return {x: Math.round(row.x + row.width / 2), y: Math.round(row.y + row.height / 2)};
-    };
-    const rowButton = (index: number) => rowParts(list.rows.nth(index)).open;
-    const tapRow = async (index: number) => {
-      const {x, y} = await middleOf(rowButton(index));
-      await page.touchscreen.tap(x, y);
-    };
-    const box = (index: number) => rowParts(list.rows.nth(index)).select;
-
+    const {dock, touch, middleOf, rowButton} = await pickingOnPhone(page, bankData);
     const first = await middleOf(rowButton(0));
     await touch('touchStart', first);
     await touch('touchMove', {x: first.x, y: first.y - 40});
@@ -192,7 +261,15 @@ test.describe('on a phone', () => {
     await page.clock.runFor(600);
     await touch('touchEnd');
     await expect(dock.summary).toHaveCount(0);
+  });
 
+  test('holding a row starts picking: the dock takes the title’s place, and the tiles turn into checkboxes', async ({
+    page,
+    bankData,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
+    const {list, dock, details, touch, middleOf, box} = await pickingOnPhone(page, bankData);
     await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 0));
     await touch('touchStart', await middleOf(rowParts(list.rows.nth(1)).tile));
     await page.clock.runFor(600);
@@ -204,12 +281,30 @@ test.describe('on a phone', () => {
     await expect(details.root).toHaveCount(0);
     await expect(box(1)).toBeChecked();
     await expect(rowParts(list.rows.nth(4)).tile).toBeHidden();
+  });
 
+  test('while picking, a tap picks or drops a row', async ({page, bankData, browserName}) => {
+    test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
+    const {dock, tapRow, box, startPicking} = await pickingOnPhone(page, bankData);
+    await startPicking();
     await tapRow(2);
     await expect(dock.summary).toHaveText('2 selected · -€20.00');
     await tapRow(1);
     await expect(box(1)).not.toBeChecked();
     await expect(dock.summary).toHaveText('1 selected · -€10.00');
+  });
+
+  test('while picking, holding a row picks it, and a tap drops it again', async ({
+    page,
+    bankData,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
+    const {dock, touch, middleOf, rowButton, tapRow, box, startPicking} = await pickingOnPhone(
+      page,
+      bankData,
+    );
+    await startPicking();
     await touch('touchStart', await middleOf(rowButton(3)));
     await page.clock.runFor(600);
     await expect(box(3)).toBeChecked();
@@ -217,12 +312,33 @@ test.describe('on a phone', () => {
     await expect(dock.summary).toHaveText('2 selected · -€20.00');
     await tapRow(3);
     await expect(dock.summary).toHaveText('1 selected · -€10.00');
+  });
 
+  test('while picking, Select all picks the shown rows, then All 120 every row', async ({
+    page,
+    bankData,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
+    const {dock, startPicking} = await pickingOnPhone(page, bankData);
+    await startPicking();
     await page.getByRole('button', {name: 'Select all', exact: true}).tap();
     await expect(dock.summary).toHaveText('50 selected · -€465.00');
     await page.getByRole('button', {name: 'All 120', exact: true}).tap();
     await expect(dock.summary).toHaveText('All 120 selected');
+  });
 
+  test('Done drops every matching row and ends picking, and a tap then opens a row', async ({
+    page,
+    bankData,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
+    const {list, dock, details, tapRow, startPicking} = await pickingOnPhone(page, bankData);
+    await startPicking();
+    await page.getByRole('button', {name: 'Select all', exact: true}).tap();
+    await page.getByRole('button', {name: 'All 120', exact: true}).tap();
+    await expect(dock.summary).toHaveText('All 120 selected');
     await dock.done.click();
     await expect(dock.root).toHaveCount(0);
     await expect(list.title).toBeVisible();
@@ -231,6 +347,16 @@ test.describe('on a phone', () => {
     await expect(details.root).toBeVisible();
     await details.close.tap();
     await expect(details.root).toHaveCount(0);
+  });
+
+  test('a row’s own checkbox starts picking, and dropping its last row ends it', async ({
+    page,
+    bankData,
+  }) => {
+    await openList(page, history(), bankData);
+    const list = transactionList(page);
+    const dock = selectionDock(page);
+    const box = (index: number) => rowParts(list.rows.nth(index)).select;
     await box(3).tap();
     await expect(box(3)).toBeChecked();
     await expect(dock.summary).toHaveText('1 selected · -€10.00');
