@@ -198,6 +198,8 @@ test('picking a category for an uncategorized row in the rail moves its other pa
   ]);
   await expect(list.rows).toHaveCount(1);
   await expect(transactionsUncategorized(page, 1)).toBeVisible();
+  await filterChip(page, 'Uncategorized').click();
+  await expect(uncategorizedChip(page)).toHaveText('1 uncategorized');
 });
 
 test('Escape closes the rail and takes the transaction out of the address', async ({
