@@ -44,4 +44,4 @@ Paths are relative to `apps/api` unless they start at the repository root.
 - Use Nest's own mechanism before writing one. A request limit is a named `@Throttle` window. `sliding-window-limiter.ts` is only for a limit that must stay silent inside a flow.
 - Data access goes through a repository or the query builder. Raw SQL appears only where a Postgres feature needs it, in the files `eslint.config.js` allows, read through the typed query helper.
 - Every account-owned query includes the user's account id, through the owner helpers (`createOwnerScopedQuery`, `ownedBankAccountSql`, `ownedTransactionSql`, and `ownedImportSql` for rows owned through their import).
-- Queue changes touch the `src/app/core/queue/` constants/module and the feature processor/service together. Jobs carry ids, never financial payloads.
+- Queue changes touch the feature's `*-queue.constants.ts` file and its processor/service together; `src/app/core/queue/` holds the shared connection and the email queue's constants. Jobs carry ids, never financial payloads.
