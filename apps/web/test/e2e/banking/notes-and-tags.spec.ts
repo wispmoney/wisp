@@ -696,6 +696,11 @@ test.describe('notes and tags', () => {
       const dot = await tags.locator('li').first().locator('[aria-hidden]').first().boundingBox();
       expect(Math.abs(dot!.x - value!.x), "a tag's dot lines up with the values").toBeLessThan(1);
 
+      await addTag.click();
+      await expect(picker).toBeVisible();
+      await animationsSettled(picker);
+      await page.keyboard.press('Escape');
+      await expect(picker).toBeHidden();
       await details.close.click();
       await expect(sheet).toBeHidden();
       await expect(rowButton(page, 'Example Railways')).toHaveAccessibleName(
