@@ -407,7 +407,7 @@ for (const scenario of scenarios) {
       await expect(merchant.rows.first()).not.toHaveAttribute('aria-current');
     });
 
-    test('Back from the end of the merchant’s list returns focus to the merchant line, in view', async ({
+    test('Back from the end of the merchant’s list returns focus to the merchant line, in view, and reopening it lists the first ten', async ({
       page,
       bankData,
     }) => {
@@ -426,6 +426,8 @@ for (const scenario of scenarios) {
       await expect(region).toHaveCount(0);
       await expect(history).toBeFocused();
       await expect(history).toBeInViewport();
+      await history.click();
+      await expect(merchant.items).toHaveCount(10);
     });
 
     test('this payment picked in the merchant returns to its details in place, at the same address', async ({
