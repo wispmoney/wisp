@@ -1,6 +1,6 @@
 import type {ErrorResponse, SignUpErrorCode} from '@wisp/contracts';
 
-import {PASSWORD} from '../../data/auth.data';
+import {OTHER_PASSWORD, PASSWORD} from '../../data/auth.data';
 import {
   createVerifiedAccount,
   expect,
@@ -60,7 +60,7 @@ test.describe('Signup', () => {
       await expectAccessible(page);
       await verifyEmailForm(page).signUpAgainLink.click();
       await expect(page).toHaveURL(/\/signup/);
-      const corrected = await signupForm(page).signUp();
+      const corrected = await signupForm(page).signUp({password: OTHER_PASSWORD});
       await expect(verifyEmailForm(page).sentTo(corrected.toLowerCase())).toBeVisible();
 
       await verifyEmailForm(page).enterCode(await EmailUtils.getVerificationCode(corrected));
@@ -153,7 +153,7 @@ test.describe('Signup', () => {
       request,
     }) => {
       const {email} = await createVerifiedAccount(request);
-      await signupForm(page).signUp({email});
+      await signupForm(page).signUp({email, password: OTHER_PASSWORD});
 
       await expect(page).toHaveURL(/\/verify-email/);
 
