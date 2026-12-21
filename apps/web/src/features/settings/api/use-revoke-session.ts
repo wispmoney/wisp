@@ -1,5 +1,5 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
-import type {MessageResponse, Session} from '@wisp/contracts';
+import type {Session} from '@wisp/contracts';
 import {toast} from 'sonner';
 
 import {HttpError, api} from '@/utils/api';
@@ -11,7 +11,7 @@ export const useRevokeSession = () => {
 
   const {mutateAsync, isPending} = useMutation<void, HttpError, {id: Session['id']}>({
     mutationFn: async ({id}) => {
-      await api.delete<MessageResponse>(`/auth/sessions/${id}`);
+      await api.delete(`/auth/sessions/${id}`);
     },
 
     onSuccess: (_data, data) => {

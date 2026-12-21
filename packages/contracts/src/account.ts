@@ -115,8 +115,3 @@ export type AiAllowance = {
 
 /** `DELETE /accounts/me` */
 export type AccountDeleteRequest = PasswordReauthRequest;
-
-/** The confirmation most account, auth and session actions return. */
-export type MessageResponse = {
-	message: string;
-};

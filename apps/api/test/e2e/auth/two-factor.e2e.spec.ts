@@ -156,7 +156,7 @@ describe('Two-factor authentication', () => {
 		await agent
 			.post('/auth/two-factor/disable')
 			.send({password: credentials.password, twoFactorCode: authenticatorCode(secret, 1)})
-			.expect(200);
+			.expect(204);
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(false);
 		await loginAgent(httpServer, credentials.email, credentials.password);
 
@@ -184,7 +184,7 @@ describe('Two-factor authentication', () => {
 			{
 				method: 'post',
 				path: '/auth/change-email/request',
-				status: 200,
+				status: 204,
 				body: (currentPassword, code) => ({newEmail: uniqueEmail(), currentPassword, ...withCode(code)}),
 			},
 		],
@@ -193,7 +193,7 @@ describe('Two-factor authentication', () => {
 			{
 				method: 'post',
 				path: '/auth/change-password',
-				status: 200,
+				status: 204,
 				body: (currentPassword, code) => ({currentPassword, newPassword: uniquePassword(), ...withCode(code)}),
 			},
 		],
@@ -220,7 +220,7 @@ describe('Two-factor authentication', () => {
 			{
 				method: 'delete',
 				path: '/accounts/me',
-				status: 200,
+				status: 204,
 				body: (password, code) => ({password, ...withCode(code)}),
 			},
 		],

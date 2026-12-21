@@ -61,7 +61,7 @@ export async function createVerifiedAccount(
 	signup: Pick<SignUpRequest, 'timeZone' | 'ref' | 'referrer'> = {},
 ): Promise<{id: string; credentials: SignUpRequest; agent: TestAgent}> {
 	const credentials = {...createAccountCredentials(), ...signup};
-	await request(httpServer).post('/auth/signup').set('Origin', webOrigin()).send(credentials).expect(202);
+	await request(httpServer).post('/auth/signup').set('Origin', webOrigin()).send(credentials).expect(204);
 	const code = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
 	const agent = request.agent(httpServer).set('Origin', webOrigin());
 	const verified = await agent

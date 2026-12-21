@@ -11,7 +11,7 @@ import {DEFAULT_WINDOW, SIGN_UP_DAY_WINDOW, SIGN_UP_HOUR_WINDOW} from '@core/rat
 import {REDIS} from '@core/redis/redis.constants';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
-import {SIGN_UP_PAUSED_ALERT_SUBJECT} from '@modules/auth/api/constants/api-messages.constants';
+import {SIGN_UP_PAUSED_ALERT_SUBJECT} from '@modules/auth/sign-up/sign-up-limits.service';
 
 import {
 	OPERATOR_ALERT_E2E_EMAIL,
@@ -69,7 +69,7 @@ describe('Sign-up limits', () => {
 	}
 
 	async function signUpTimes(count: number) {
-		for (let index = 0; index < count; index++) await signUp().expect(202);
+		for (let index = 0; index < count; index++) await signUp().expect(204);
 	}
 
 	it('refuses a sixth sign-up from one address within an hour and a twenty-first within a day, counting the address only under a keyed hash', () =>
@@ -109,7 +109,7 @@ describe('Sign-up limits', () => {
 			expect(daily.headers['retry-after']).toBe(String((24 * HOUR_MS) / 1000));
 
 			await endRequestWindowsE2e(DEFAULT_WINDOW, SIGN_UP_HOUR_WINDOW, SIGN_UP_DAY_WINDOW);
-			await signUp().expect(202);
+			await signUp().expect(204);
 		}));
 
 	it.each(['someone@mailinator.com', 'someone@inbox.Mailinator.com'])(
@@ -130,8 +130,8 @@ describe('Sign-up limits', () => {
 	it('pauses sign-up for the rest of the day at the threshold, for every address, and emails the operator once', async () => {
 		await setDailyThreshold(2);
 		const first = createAccountCredentials();
-		await signUp(first).expect(202);
-		await signUp({...first, password: uniquePassword()}).expect(202);
+		await signUp(first).expect(204);
+		await signUp({...first, password: uniquePassword()}).expect(204);
 		await signUpTimes(1);
 
 		const refused = createAccountCredentials();
@@ -148,7 +148,7 @@ describe('Sign-up limits', () => {
 		expect(alerts.map((alert) => alert.Subject)).toEqual([SIGN_UP_PAUSED_ALERT_SUBJECT]);
 
 		clockOffsetMs = msUntilNextAmsterdamDay() + 1000;
-		await signUp().expect(202);
+		await signUp().expect(204);
 	});
 
 	it('refuses every sign-up while the threshold is 0, without alerting the operator', async () => {
