@@ -11,6 +11,7 @@ import {ScrollArea} from '@/components/ui/scroll-area';
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {MerchantPanel} from '@/features/merchants/components/merchant-panel';
 import {useIsOnline} from '@/hooks/use-connection';
+import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
@@ -58,11 +59,12 @@ export function BankTransactionDetailsPanel({
     transactionId,
     true,
   );
+  const accountId = useCurrentAccountId();
   const [draft, setDraft] = useState<CategoryDraft | null>(null);
   const [historyMerchantId, setHistoryMerchantId] = useState<string | null>(null);
-  const [shownId, setShownId] = useState(transactionId);
-  if (shownId !== transactionId) {
-    setShownId(transactionId);
+  const [shown, setShown] = useState({transactionId, accountId});
+  if (shown.transactionId !== transactionId || shown.accountId !== accountId) {
+    setShown({transactionId, accountId});
     setDraft(null);
     setHistoryMerchantId(null);
   }
@@ -200,7 +202,6 @@ export function BankTransactionDetailsPanel({
         <ScrollArea
           key={transactionId}
           type='auto'
-          data-testid='bank-transaction-inspector-body'
           hidden={historyMerchantId !== null}
           className={SCROLL_AREA}
           aria-busy={isPending || isFetching}

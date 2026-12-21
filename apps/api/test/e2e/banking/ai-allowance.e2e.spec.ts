@@ -153,6 +153,14 @@ describe('AI allowance', () => {
 		return body.transactions.map(({description}) => description ?? '');
 	}
 
+	async function waitForCategorizationQueueToClear(): Promise<void> {
+		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
+		await waitFor(
+			() => queue.getJobCounts('active', 'waiting', 'prioritized', 'delayed'),
+			(counts) => Object.values(counts).every((count) => count === 0),
+		);
+	}
+
 	it('categorizes the newest rows of an import within the allowance and lets the rest wait for the daily refill, newest first', async () => {
 		const {agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		const days = ['2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07'];
@@ -262,14 +270,17 @@ describe('AI allowance', () => {
 	});
 
 	it('takes no units for a failed model call, and one for each row when its retry lands', async () => {
-		const {agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		await useAllowance(id, 2, today());
 		categorize.mockRejectedValueOnce(new BankTransactionCategorizationProviderError('Synthetic failure', false));
 
-		await importRows(agent, 'NL91ABNA0417164300', ['2026-06-01', '2026-06-02', '2026-06-03']);
+		await importRows(agent, 'NL91ABNA0417164300', ['2026-06-01', '2026-06-02']);
 		await waitFor(
 			() => rows(agent),
 			(found) => found.every(({categoryStatus}) => categoryStatus === 'FAILED'),
 		);
+		expect(await allowance(agent)).toEqual({left: 2, max: 3, dailyRefill: 2});
+		await waitForCategorizationQueueToClear();
 		await app.get(CategorizationScheduler).reconcilePendingTransactions();
 		await waitFor(
 			() => rows(agent),
@@ -335,6 +346,7 @@ describe('AI allowance', () => {
 		const ids = [...(await rowIds(agent)).values()];
 		categorize.mockClear();
 
+		await waitForCategorizationQueueToClear();
 		await app.get(DataSource).query(
 			`UPDATE "bank_transactions" SET "categoryStatus" = 'PENDING', "categoryRerunAt" = now()
 			WHERE "id" = ANY($1::uuid[]) AND "categoryStatus" = 'COMPLETED' AND "categorySource" = 'AI'`,
@@ -358,9 +370,13 @@ describe('AI allowance', () => {
 
 	it('takes the waiting date off waiting rows while their owner has AI categorization off, and puts them back in the wait once it is on', async () => {
 		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const other = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
 		await useAllowance(id, 0, today());
+		await useAllowance(other.id, 0, today());
 		await importRows(agent, 'NL91ABNA0417164300', ['2026-09-01', '2026-09-02']);
+		await importRows(other.agent, 'DE89370400440532013000', ['2026-09-03']);
 		await waitFor(() => rows(agent), settled);
+		await waitFor(() => rows(other.agent), settled);
 
 		await agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
 
@@ -369,6 +385,13 @@ describe('AI allowance', () => {
 			{description: 'Example Shop 2026-09-01', categoryStatus: 'PENDING', categoryWaitingUntil: null},
 		]);
 		expect(await waitingSummary(agent)).toEqual({waiting: 0, waitingUntil: null});
+		expect(await rows(other.agent)).toEqual([
+			{
+				description: 'Example Shop 2026-09-03',
+				categoryStatus: 'PENDING',
+				categoryWaitingUntil: addDays(today(), 1),
+			},
+		]);
 
 		await app.get(CategorizationScheduler).reconcilePendingTransactions({includeFailed: false});
 		expect(await rows(agent)).toEqual([

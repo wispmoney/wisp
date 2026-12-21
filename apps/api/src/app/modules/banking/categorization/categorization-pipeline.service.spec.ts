@@ -132,7 +132,7 @@ describe('CategorizationPipeline', () => {
 	});
 
 	it("sends each account's rows of the batch in one call without search when web search is off", async () => {
-		const otherOwner = {bankConnection: {accountId: 'other-account-id'}} as never;
+		const otherOwner = {bankConnection: {accountId: 'other-account-id', aspspName: 'Example Bank'}} as never;
 		const rows = [
 			createBankTransaction({id: 'cafe', counterpartyName: 'Example Cafe'}),
 			createBankTransaction({id: 'other-cafe', counterpartyName: 'Example Cafe', bankAccount: otherOwner}),
@@ -360,7 +360,7 @@ describe('CategorizationPipeline', () => {
 		const transaction = createBankTransaction({
 			id: 'repeat-payee',
 			amount: '-5.00',
-			bankAccount: {bankConnection: {accountId: 'account-1'}} as never,
+			bankAccount: {bankConnection: {accountId: 'account-1', aspspName: 'Example Bank'}} as never,
 			merchantKey: 'EXPENSE:example landlord',
 		});
 		const queryBuilder = createUpdateQueryBuilder();
@@ -412,7 +412,7 @@ describe('CategorizationPipeline', () => {
 	it('passes every manual category for the same merchant to the provider, one-offs included', async () => {
 		const transaction = createBankTransaction({
 			id: 'mixed-merchant',
-			bankAccount: {bankConnection: {accountId: 'account-1'}} as never,
+			bankAccount: {bankConnection: {accountId: 'account-1', aspspName: 'Example Bank'}} as never,
 			merchantKey: 'EXPENSE:example rides',
 		});
 		const queryBuilder = createUpdateQueryBuilder();
@@ -668,7 +668,7 @@ describe('CategorizationPipeline', () => {
 	it('sends at most the five newest manual choices per category as examples, with trimmed amounts', async () => {
 		const transaction = createBankTransaction({
 			id: 'many-choices',
-			bankAccount: {bankConnection: {accountId: 'account-1'}} as never,
+			bankAccount: {bankConnection: {accountId: 'account-1', aspspName: 'Example Bank'}} as never,
 			merchantKey: 'EXPENSE:example shop',
 		});
 		const amounts = ['-1.00000000', '-12.34500000', '-1.23456789', '0.00000000', '100', '-6.10000000', '-7.00'];

@@ -4,6 +4,7 @@ import Redis from 'ioredis';
 import {DataSource, IsNull, Not, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {rawQuery} from '@core/database/raw-query';
 import {EmailService} from '@core/email/email.service';
 import {REDIS} from '@core/redis/redis.constants';
 import {SessionService} from '@core/session/session.service';
@@ -11,19 +12,23 @@ import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
-import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
 import {BankingConsentRevocationService} from '@modules/banking/services/banking-consent-revocation.service';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
 import {PendingProviderDeleteService} from '@modules/banking/services/pending-provider-delete.service';
 
 import {writeAccountTally} from './account-counts';
+import {removeAccountRedisKeys} from './account-redis-keys';
 import {AccountService} from './account.service';
-import {accountCodeKeys, revokePasswordResetToken} from './auth-secret-keys';
 import {TwoFactorService} from './two-factor.service';
 
-const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';
-export {ACCOUNT_DELETED_EMAIL_SUBJECT};
-export const ACCOUNT_DELETED_MESSAGE = 'Account deleted.';
+export const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';
+
+function connectionsWithSession(repository: Repository<BankConnection>, accountId: Account['id']) {
+	return repository.find({
+		select: {id: true, providerSessionId: true},
+		where: {accountId, providerSessionId: Not(IsNull())},
+	});
+}
 
 @Injectable()
 export class AccountDeletionService {
@@ -32,7 +37,6 @@ export class AccountDeletionService {
 	constructor(
 		private readonly accountService: AccountService,
 		private readonly sessionService: SessionService,
-		private readonly authorizationStateService: BankingAuthorizationStateService,
 		private readonly dataSource: DataSource,
 		private readonly emailService: EmailService,
 		@Inject(REDIS) private readonly redis: Redis,
@@ -49,26 +53,19 @@ export class AccountDeletionService {
 		const account = await this.accountService.findById(accountId);
 		await this.twoFactorService.confirmIdentity(account, password, twoFactorCode);
 		await this.remove(account, {farewell: true});
-		return {message: ACCOUNT_DELETED_MESSAGE};
 	}
 
 	async remove(account: Account, {farewell}: {farewell: boolean}): Promise<void> {
 		const accountId = account.id;
 		await this.sessionService.revokeAllCredentials(accountId, null);
 
-		const withSession = await this.bankConnectionRepository.find({
-			select: {id: true, providerSessionId: true},
-			where: {accountId, providerSessionId: Not(IsNull())},
-		});
+		const withSession = await connectionsWithSession(this.bankConnectionRepository, accountId);
 		const unconfirmed = await this.consentRevocationService.revokeSessions(withSession);
 
 		const savedSince = await this.dataSource.transaction(async (manager) => {
-			await manager.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
+			await rawQuery(manager, 'SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
 			const tried = new Set(withSession.map(({providerSessionId}) => providerSessionId));
-			const current = await manager.getRepository(BankConnection).find({
-				select: {id: true, providerSessionId: true},
-				where: {accountId, providerSessionId: Not(IsNull())},
-			});
+			const current = await connectionsWithSession(manager.getRepository(BankConnection), accountId);
 			const named = new Set(current.map(({providerSessionId}) => providerSessionId));
 			await writeAccountTally(manager, accountId, dateInAppTimeZone(this.clock.now()));
 			await manager.delete(Account, {id: accountId});
@@ -82,16 +79,10 @@ export class AccountDeletionService {
 			);
 		});
 		void this.pendingProviderDeletes.closeRecorded(savedSince);
-		await this.removeOutstandingTokens(accountId);
 		try {
-			await this.sessionService.forgetGeneration(accountId);
+			await removeAccountRedisKeys(this.redis, this.configService, accountId);
 		} catch {
-			this.logger.warn('Failed to remove the session generation during account deletion.');
-		}
-		try {
-			await this.authorizationStateService.removeForAccount(accountId);
-		} catch {
-			this.logger.warn('Failed to remove pending bank authorization states during account deletion.');
+			this.logger.warn("Failed to remove the account's Redis keys during account deletion.");
 		}
 		try {
 			await this.emailService.cancelPendingForAccount(accountId);
@@ -100,16 +91,6 @@ export class AccountDeletionService {
 		}
 
 		if (farewell) await this.sendFarewellEmail(account);
-	}
-
-	private async removeOutstandingTokens(accountId: Account['id']): Promise<void> {
-		const emailPrefix = this.configService.get('EMAIL_VERIFICATION_REDIS_KEY');
-		try {
-			await this.redis.del(...accountCodeKeys(emailPrefix, accountId));
-			await revokePasswordResetToken(this.redis, this.configService.get('PASSWORD_RESET_REDIS_KEY'), accountId);
-		} catch {
-			this.logger.warn('Failed to remove outstanding codes and links during account deletion.');
-		}
 	}
 
 	private async sendFarewellEmail(account: Account): Promise<void> {

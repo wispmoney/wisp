@@ -5,20 +5,21 @@ import {
 	type BankAccountJoinUndo,
 	type BankAccount as BankAccountResponse,
 	type BankConnection as BankConnectionResponse,
-	bankNameSpelling,
 } from '@wisp/contracts';
 import {DataSource, Repository} from 'typeorm';
 
+import {rawQuery} from '@core/database/raw-query';
 import {Account} from '@modules/account/account.entity';
 
 import {BankAccountBalance} from '../bank-account-balance.entity';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
-import {identityBankName} from '../bank-identity';
+import {accountBank} from '../bank-identity';
 import {bankLogoReference} from '../bank-logos/bank-logo-reference';
 import {BankSyncRun} from '../bank-sync-run.entity';
 import {selectPreferredBalance} from '../banking.utils';
 import {BankAccountJoinUndoService} from '../join-undo/bank-account-join-undo.service';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
 import {convertEcbAmountSql, newestEcbRatePairSql} from './bank-transaction-amount-conversion.utils';
 import {
@@ -64,7 +65,7 @@ export class BankConnectionQueryService {
 			.innerJoin('bankAccount.bankConnection', 'bankConnection')
 			.addSelect('bankConnection.id')
 			.where('bankConnection.id IN (:...connectionIds)', {connectionIds})
-			.andWhere('bankConnection.accountId = :accountId', {accountId})
+			.andWhere(ownedBankAccountSql(':accountId', '"bankAccount"."id"'), {accountId})
 			.orderBy('bankAccount.createdAt', 'ASC')
 			.getMany();
 		const providers = new Map(connections.map(({id, provider}) => [id, provider]));
@@ -111,7 +112,6 @@ export class BankConnectionQueryService {
 			lastSyncedAt: connection.lastSyncedAt?.toISOString() ?? null,
 			lastSuccessfulSyncAt: lastSuccessfulSyncAtByConnectionId.get(connection.id)?.toISOString() ?? null,
 			createdAt: connection.createdAt.toISOString(),
-			lastSyncError: connection.lastSyncError,
 			nextSyncAt: connection.nextSyncAt?.toISOString() ?? null,
 			syncStatus: connection.syncStatus,
 			baseCurrency,
@@ -142,14 +142,18 @@ export class BankConnectionQueryService {
 		accountId: Account['id'],
 		connectionIds: string[],
 	): Promise<Map<string, Date>> {
+		const ownedConnections = this.dataSource
+			.getRepository(BankConnection)
+			.createQueryBuilder('connection')
+			.select('connection.id')
+			.where('connection.accountId = :accountId', {accountId});
 		const rows = await this.dataSource
 			.getRepository(BankSyncRun)
 			.createQueryBuilder('run')
-			.innerJoin('run.bankConnection', 'bankConnection')
 			.select('run.bankConnectionId', 'connectionId')
 			.addSelect('MAX(run.finishedAt)', 'lastSuccessfulSyncAt')
 			.where('run.bankConnectionId IN (:...connectionIds)', {connectionIds})
-			.andWhere('bankConnection.accountId = :accountId', {accountId})
+			.andWhere(`run.bankConnectionId IN (${ownedConnections.getQuery()})`, ownedConnections.getParameters())
 			.andWhere('run.status = :status', {status: BANK_SYNC_STATUSES.SUCCEEDED})
 			.groupBy('run.bankConnectionId')
 			.getRawMany<{connectionId: string; lastSuccessfulSyncAt: Date | null}>();
@@ -171,11 +175,9 @@ export class BankConnectionQueryService {
 
 		const latestBalances = await this.bankAccountBalanceRepository
 			.createQueryBuilder('balance')
-			.innerJoin('balance.bankAccount', 'bankAccount')
-			.innerJoin('bankAccount.bankConnection', 'bankConnection')
 			.distinctOn(['balance.bankAccountId', 'balance.balanceType'])
 			.where('balance.bankAccountId IN (:...bankAccountIds)', {bankAccountIds})
-			.andWhere('bankConnection.accountId = :accountId', {accountId})
+			.andWhere(ownedBankAccountSql(':accountId', '"balance"."bankAccountId"'), {accountId})
 			.orderBy('balance.bankAccountId', 'ASC')
 			.addOrderBy('balance.balanceType', 'ASC')
 			.addOrderBy('balance.observedAt', 'DESC')
@@ -198,7 +200,8 @@ export class BankConnectionQueryService {
 		const balances = bankAccounts.filter(({currentBalanceAmount}) => currentBalanceAmount !== null);
 		if (!baseCurrency || balances.length === 0) return converted;
 
-		const rows: Array<{id: string; amount: string | null; rateDate: string | null}> = await this.dataSource.query(
+		const {rows} = await rawQuery<{id: string; amount: string | null; rateDate: string | null}>(
+			this.dataSource.manager,
 			`
 			SELECT input."id",
 				CASE
@@ -248,7 +251,7 @@ export class BankConnectionQueryService {
 			balanceSourceDate: balanceSource?.date ?? null,
 			isActive: account.isActive,
 			isHidden: account.isHidden,
-			bankName: bankNameOf(account, connection),
+			bankName: accountBank({...account, bankConnection: connection}),
 			latestBalances: latestBalances.map((balance) => ({
 				name: balance.name,
 				balanceType: balance.balanceType,
@@ -262,12 +265,4 @@ export class BankConnectionQueryService {
 			joinUndo,
 		};
 	}
-}
-
-function bankNameOf(
-	account: Pick<BankAccount, 'bankIdentity' | 'bankName'>,
-	connection: Pick<BankConnection, 'provider' | 'aspspName'>,
-): string | null {
-	if (connection.provider !== BANK_CONNECTION_PROVIDERS.FILE) return bankNameSpelling(connection.aspspName);
-	return identityBankName(account.bankIdentity) === null ? null : account.bankName;
 }

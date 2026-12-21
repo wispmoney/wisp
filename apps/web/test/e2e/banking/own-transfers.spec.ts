@@ -1,18 +1,32 @@
 import type {Page} from '@playwright/test';
+import type {
+  BankTransactionOwnTransferUpdate,
+  OwnTransferOverride,
+  TestBankDataRequest,
+  TestBankDataResponse,
+} from '@wisp/contracts';
 
-import {OWN_TRANSFER_USER_AUTH_FILE} from '../../constants/auth.constants';
-import {expect, test} from '../../fixtures';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  expect,
+  filterPanel,
+  test,
+  transactionDetails,
+  transactionList,
+  transactionRow,
+} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
-import {closeTransactionFilters, openTransactionFilter} from '../../utils/transaction-filters';
 
-const IBAN_PAIR_OUTGOING_ID = '00000000-0000-4000-8000-000000000101';
-const IBAN_PAIR_INCOMING_ID = '00000000-0000-4000-8000-000000000102';
-const ONE_SIDED_ID = '00000000-0000-4000-8000-000000000105';
-const COINCIDENCE_OUTGOING_ID = '00000000-0000-4000-8000-000000000106';
+const HOLDER = 'Jane Example';
+const TRAVEL_IBAN = 'GB82WEST12345698765432';
+
+const IBAN_PAIR_OUTGOING = 'Online banking transfer to Travel';
+const COINCIDENCE_OUTGOING = 'Sam Friend';
 
 async function openBankDetails(page: Page) {
-  const inspector = page.getByTestId('bank-transaction-inspector');
-  const disclosure = inspector.getByRole('button', {name: 'Bank details', exact: true});
+  const inspector = transactionDetails(page).root;
+  const disclosure = transactionDetails(page).bankDetails;
   await expect(disclosure).toBeVisible();
   if ((await disclosure.getAttribute('aria-expanded')) === 'false') await disclosure.click();
   await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
@@ -20,92 +34,140 @@ async function openBankDetails(page: Page) {
 }
 
 const ownTransferSetting = (page: Page) =>
-  page.getByTestId('bank-transaction-inspector').getByTestId('own-transfer-setting');
+  transactionDetails(page)
+    .root.locator('div')
+    .filter({has: page.getByRole('switch', {name: 'Own transfer'})})
+    .last();
 
-async function restoreAutomaticRecognition(page: Page, transactionId: string, recognized: boolean) {
-  await page.goto(`/transactions?transactionId=${transactionId}`);
-  const toggle = ownTransferSetting(page).getByRole('switch', {name: 'Own transfer'});
-  await expect(toggle).toBeVisible();
-  if ((await toggle.isChecked()) !== recognized) {
-    await toggle.click();
-    await expect(toggle).toBeChecked({checked: recognized});
-  }
+async function createOwnTransfers(
+  bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
+) {
+  const main = await bankData({
+    accounts: [
+      {
+        name: HOLDER,
+        transactions: [
+          {
+            amount: '-200.00',
+            bookingDate: '2026-08-24',
+            description: 'Online banking transfer to Travel',
+            counterpartyIban: TRAVEL_IBAN,
+          },
+          {
+            amount: '50.00',
+            bookingDate: '2026-08-21',
+            description: `SEPA Overboeking Naam: ${HOLDER} Omschrijving: back from Travel`,
+            counterpartyName: HOLDER,
+          },
+          {
+            amount: '-25.00',
+            bookingDate: '2026-08-18',
+            description: 'SEPA Overboeking Naam: Sam Friend Omschrijving: Birthday gift',
+            counterpartyName: 'Sam Friend',
+          },
+        ],
+      },
+    ],
+  });
+  const travel = await bankData({
+    accounts: [
+      {
+        name: HOLDER,
+        iban: TRAVEL_IBAN,
+        transactions: [
+          {amount: '200.00', bookingDate: '2026-08-25', description: `Payment from ${HOLDER}`},
+          {amount: '-50.00', bookingDate: '2026-08-21', description: `To ${HOLDER}`},
+          {amount: '300.00', bookingDate: '2026-08-19', description: `Payment from ${HOLDER}`},
+          {amount: '25.00', bookingDate: '2026-08-18', description: 'Payment from Sam Friend'},
+        ],
+      },
+    ],
+  });
+  const [ibanPairOutgoing, , coincidenceOutgoing] = main.bankAccounts[0].transactionIds;
+  const [ibanPairIncoming, , oneSided] = travel.bankAccounts[0].transactionIds;
+  return {ibanPairOutgoing, ibanPairIncoming, oneSided, coincidenceOutgoing};
 }
 
 test.describe('own transfers', () => {
-  test.use({storageState: OWN_TRANSFER_USER_AUTH_FILE});
+  let ids: Awaited<ReturnType<typeof createOwnTransfers>>;
 
-  test.beforeEach(async ({page}) => {
-    for (const [id, recognized] of [
-      [IBAN_PAIR_OUTGOING_ID, true],
-      [IBAN_PAIR_INCOMING_ID, true],
-      [COINCIDENCE_OUTGOING_ID, false],
-    ] as const) {
-      await restoreAutomaticRecognition(page, id, recognized);
-    }
+  test.beforeEach(async ({bankData}) => {
+    ids = await createOwnTransfers(bankData);
   });
 
   test('labels recognized transfers, links the other side and filters them', async ({page}) => {
     await page.setViewportSize({width: 1440, height: 900});
     await page.goto('/transactions');
 
-    const ibanRow = page.getByTestId(`bank-transaction-row-${IBAN_PAIR_OUTGOING_ID}`);
-    const ibanCategory = ibanRow.getByTestId('ledger-row-category');
+    const ibanCategory = transactionRow(page, IBAN_PAIR_OUTGOING).line;
     await expect(ibanCategory).toHaveText('Own transfer');
-    await expect(ibanRow.locator('svg.lucide-arrow-left-right').first()).toBeVisible();
-    const coincidenceRow = page.getByTestId(`bank-transaction-row-${COINCIDENCE_OUTGOING_ID}`);
-    await expect(coincidenceRow.getByTestId('ledger-row-category')).not.toContainText(
-      'Own transfer',
-    );
+    const activityTile = ibanCategory.locator('svg.lucide-refresh-cw').locator('..');
+    expect(await boxOf(activityTile)).toMatchObject({width: 16, height: 16});
+    await expect(transactionRow(page, COINCIDENCE_OUTGOING).line).not.toContainText('Own transfer');
 
-    await page.goto(`/transactions?transactionId=${IBAN_PAIR_OUTGOING_ID}`);
-    const inspector = page.getByTestId('bank-transaction-inspector');
+    await page.goto(`/transactions?transactionId=${ids.ibanPairOutgoing}`);
+    const inspector = transactionDetails(page).root;
     const movement = inspector.getByRole('region', {name: 'Internal movement'});
     await expect(movement.getByRole('heading', {name: 'Own transfer'})).toBeVisible();
     await expect(movement).toContainText('Excluded from income and spending');
     await expect(inspector.getByRole('combobox', {name: 'Transaction category'})).toHaveCount(0);
     await expect(await openBankDetails(page)).toContainText('Matched by IBAN');
 
-    const counterpartCard = movement.getByTestId('movement-counterpart');
+    const counterpartCard = transactionDetails(page).otherSide;
     await expect(counterpartCard).toHaveAccessibleName(/€200\.00/);
     await expect
       .poll(() => counterpartCard.evaluate((element) => element.scrollWidth <= element.clientWidth))
       .toBe(true);
     await counterpartCard.click();
-    await expect(page).toHaveURL(new RegExp(`transactionId=${IBAN_PAIR_INCOMING_ID}`));
-    await expect(inspector.getByTestId('bank-transaction-detail-amount')).toContainText('200');
+    await expect(page).toHaveURL(new RegExp(`transactionId=${ids.ibanPairIncoming}`));
+    await expect(transactionDetails(page).amount).toContainText('200');
     await expect(await openBankDetails(page)).toContainText('Matched by IBAN');
 
-    await page.goto(`/transactions?transactionId=${ONE_SIDED_ID}`);
+    await page.goto(`/transactions?transactionId=${ids.oneSided}`);
     await expect(movement).toContainText('Account not connected');
     await inspector.getByRole('button', {name: 'Close transaction details'}).click();
 
-    await openTransactionFilter(page, 'Type');
-    await page.getByRole('button', {name: 'Own transfer', exact: true}).click();
-    await closeTransactionFilters(page);
-    await expect(page.getByTestId(/^bank-transaction-row-/)).toHaveCount(5);
+    await filterPanel(page).open('Cash flow');
+    await page.getByRole('option', {name: 'Own transfer', exact: true}).click();
+    await expect(transactionList(page).rows).toHaveCount(5);
     await expect(page).toHaveURL(/OWN_TRANSFER/);
   });
 
-  test('a one-line switch in the details marks and unmarks an own transfer', async ({page}) => {
-    test.slow();
-    await page.setViewportSize({width: 1440, height: 900});
-    await page.goto(`/transactions?transactionId=${COINCIDENCE_OUTGOING_ID}`);
-    const inspector = page.getByTestId('bank-transaction-inspector');
-    const setting = ownTransferSetting(page);
-    const toggle = setting.getByRole('switch', {name: 'Own transfer'});
-    const leaveOut = inspector.getByRole('switch', {name: 'Leave out of totals'});
-    const rowCategory = page
-      .getByTestId(`bank-transaction-row-${COINCIDENCE_OUTGOING_ID}`)
-      .getByTestId('ledger-row-category');
-    const movement = inspector.getByRole('region', {name: 'Internal movement'});
-    const category = inspector.getByRole('combobox', {name: 'Transaction category'});
+  const setOverride = async (page: Page, id: string, override: OwnTransferOverride) => {
+    const response = await page.request.patch(`${API_URL}/bank-transactions/${id}/own-transfer`, {
+      data: {override} satisfies BankTransactionOwnTransferUpdate,
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(response.status()).toBe(200);
+  };
 
-    const amount = inspector.getByTestId('bank-transaction-detail-amount');
+  const openOwnTransferSwitch = async (page: Page, id: string) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto(`/transactions?transactionId=${id}`);
+    const inspector = transactionDetails(page).root;
+    const setting = ownTransferSetting(page);
+    return {
+      inspector,
+      setting,
+      toggle: setting.getByRole('switch', {name: 'Own transfer'}),
+      leaveOut: inspector.getByRole('switch', {name: 'Leave out of totals'}),
+      coincidenceRow: transactionRow(page, COINCIDENCE_OUTGOING).line,
+      movement: inspector.getByRole('region', {name: 'Internal movement'}),
+      category: inspector.getByRole('combobox', {name: 'Transaction category'}),
+    };
+  };
+
+  test('a one-line switch in the details marks a payment as an own transfer', async ({page}) => {
+    const {inspector, setting, toggle, leaveOut, coincidenceRow, movement, category} =
+      await openOwnTransferSwitch(page, ids.coincidenceOutgoing);
+    const amount = transactionDetails(page).amount;
     const heading = inspector.getByRole('heading', {level: 2});
     await expect(amount).toBeVisible();
     expect((await boxOf(amount)).y).toBeLessThan((await boxOf(heading)).y);
-    const properties = inspector.getByTestId('transaction-properties');
+    const properties = inspector
+      .locator('dl')
+      .filter({has: page.getByRole('term').getByText('Date', {exact: true})})
+      .locator('xpath=..');
     await expect(properties.getByRole('term')).toContainText([
       'Category',
       'Paid from',
@@ -117,7 +179,7 @@ test.describe('own transfers', () => {
     await expect(leaveOut).toBeVisible();
     await expect(toggle).not.toBeChecked();
     await expect(setting).toHaveText('Own transfer');
-    await expect(rowCategory).not.toContainText('Own transfer');
+    await expect(coincidenceRow).not.toContainText('Own transfer');
 
     await setting.click({position: {x: 8, y: 8}});
     await expect(toggle).toBeChecked();
@@ -130,7 +192,19 @@ test.describe('own transfers', () => {
     await expect(category).toHaveCount(0);
     await expect(properties.getByRole('term')).toContainText(['Date', 'Type', 'Note', 'Tags']);
     await expect(leaveOut).toHaveCount(0);
-    await expect(rowCategory).toHaveText('Own transfer');
+    await expect(coincidenceRow).toHaveText('Own transfer');
+  });
+
+  test('the switch unmarks a payment marked by hand, which counts toward income or spending again', async ({
+    page,
+  }) => {
+    await setOverride(page, ids.coincidenceOutgoing, 'MARKED');
+    const {toggle, leaveOut, coincidenceRow, movement, category} = await openOwnTransferSwitch(
+      page,
+      ids.coincidenceOutgoing,
+    );
+    await expect(toggle).toBeChecked();
+    await expect(coincidenceRow).toHaveText('Own transfer');
 
     await toggle.click();
     await expect(toggle).not.toBeChecked();
@@ -140,9 +214,13 @@ test.describe('own transfers', () => {
     await expect(category).toBeVisible();
     await expect(movement).toHaveCount(0);
     await expect(leaveOut).toBeVisible();
-    await expect(rowCategory).not.toContainText('Own transfer');
+    await expect(coincidenceRow).not.toContainText('Own transfer');
+  });
 
-    await page.goto(`/transactions?transactionId=${IBAN_PAIR_OUTGOING_ID}`);
+  test('unmarking one side of a recognized transfer says the other side still is one', async ({
+    page,
+  }) => {
+    const {inspector, setting, toggle} = await openOwnTransferSwitch(page, ids.ibanPairOutgoing);
     await expect(toggle).toBeChecked();
     await expect(setting).toHaveText('Own transfer');
     await toggle.click();
@@ -153,25 +231,31 @@ test.describe('own transfers', () => {
       ),
     ).toBeVisible();
 
-    await page.goto(`/transactions?transactionId=${IBAN_PAIR_INCOMING_ID}`);
+    await page.goto(`/transactions?transactionId=${ids.ibanPairIncoming}`);
     await expect(await openBankDetails(page)).toContainText('Matched by account holder name');
     await expect(inspector.getByRole('region', {name: 'Internal movement'})).toContainText(
       'Account not connected',
     );
+  });
 
-    await page.goto(`/transactions?transactionId=${IBAN_PAIR_OUTGOING_ID}`);
+  test('marking an unmarked side of a recognized transfer again matches both sides by IBAN', async ({
+    page,
+  }) => {
+    await setOverride(page, ids.ibanPairOutgoing, 'UNMARKED');
+    const {toggle} = await openOwnTransferSwitch(page, ids.ibanPairOutgoing);
+    await expect(toggle).not.toBeChecked();
     await toggle.click();
     await expect(toggle).toBeChecked();
     await expect(await openBankDetails(page)).toContainText('Matched by IBAN');
-    await page.goto(`/transactions?transactionId=${IBAN_PAIR_INCOMING_ID}`);
+    await page.goto(`/transactions?transactionId=${ids.ibanPairIncoming}`);
     await expect(await openBankDetails(page)).toContainText('Matched by IBAN');
   });
 
   test('shows own transfers on mobile', async ({page}) => {
     await page.setViewportSize({width: 393, height: 852});
-    await page.goto(`/transactions?transactionId=${IBAN_PAIR_OUTGOING_ID}`);
+    await page.goto(`/transactions?transactionId=${ids.ibanPairOutgoing}`);
     await expect(await openBankDetails(page)).toContainText('Matched by IBAN');
-    await page.goto(`/transactions?transactionId=${ONE_SIDED_ID}`);
+    await page.goto(`/transactions?transactionId=${ids.oneSided}`);
     const movement = page.getByRole('region', {name: 'Internal movement'});
     const oneSided = movement.getByText('Account not connected');
     await expect(oneSided).toBeVisible();
@@ -180,10 +264,6 @@ test.describe('own transfers', () => {
       .toBe(true);
     expect((await boxOf(movement)).width).toBeLessThanOrEqual(393);
     await page.keyboard.press('Escape');
-    await expect(
-      page
-        .getByTestId(`bank-transaction-row-${IBAN_PAIR_OUTGOING_ID}`)
-        .getByTestId('ledger-row-meta'),
-    ).toContainText('Own transfer');
+    await expect(transactionRow(page, IBAN_PAIR_OUTGOING).line).toContainText('Own transfer');
   });
 });

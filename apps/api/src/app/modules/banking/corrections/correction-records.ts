@@ -1,12 +1,15 @@
 import type {BankTransactionCategory} from '@wisp/contracts';
-import type {EntityManager} from 'typeorm';
+import {type EntityManager, IsNull} from 'typeorm';
 
+import {rawQuery} from '@core/database/raw-query';
 import type {Account} from '@modules/account/account.entity';
 
 import {BankTransaction} from '../bank-transaction.entity';
 import {createBankTransactionCategorizationInputHash} from '../categorization/bank-transaction-categorization-input';
 import {type StoredCategoryFields, storedCategoryFields} from '../categorization/category-fields';
 import {ownedBankAccountSql} from '../owned-rows-sql';
+import {createOwnerScopedQuery} from '../services/bank-transaction-filters';
+import {CorrectionUndoRow} from './correction-undo-row.entity';
 import {CorrectionUndo} from './correction-undo.entity';
 
 export type Correction =
@@ -16,8 +19,12 @@ export const UNDO_WINDOW_MS = 60 * 60 * 1000;
 
 export const REFERENCE_KEPT_MS = 24 * 60 * 60 * 1000;
 
+export function undoWindowEnded(createdAt: Date, now: Date): boolean {
+	return createdAt.getTime() + UNDO_WINDOW_MS <= now.getTime();
+}
+
 export function canBeUndone({restored, replacedAt, createdAt}: CorrectionUndo, now: Date): boolean {
-	return restored === null && replacedAt === null && createdAt.getTime() + UNDO_WINDOW_MS > now.getTime();
+	return restored === null && replacedAt === null && !undoWindowEnded(createdAt, now);
 }
 
 export type CorrectedRowRole = 'CHOICE' | 'APPLIED' | 'RECHECKED';
@@ -35,7 +42,7 @@ export type CorrectedCategoryRow = CorrectedRow & {
 };
 
 export async function lockOwnerCorrections(manager: EntityManager, ownerId: Account['id']): Promise<void> {
-	await manager.query(`SELECT 1 FROM "accounts" WHERE "id" = $1 FOR NO KEY UPDATE`, [ownerId]);
+	await rawQuery(manager, `SELECT 1 FROM "accounts" WHERE "id" = $1 FOR NO KEY UPDATE`, [ownerId]);
 }
 
 export async function lockOwnedTransactions(
@@ -44,12 +51,8 @@ export async function lockOwnedTransactions(
 	transactionIds: readonly string[],
 ): Promise<BankTransaction[]> {
 	if (transactionIds.length === 0) return [];
-	return manager
-		.getRepository(BankTransaction)
-		.createQueryBuilder('transaction')
-		.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
-		.innerJoinAndSelect('bankAccount.bankConnection', 'connection')
-		.where('connection."accountId" = :ownerId', {ownerId})
+	return createOwnerScopedQuery(manager.getRepository(BankTransaction), ownerId)
+		.addSelect(['bankAccount', 'connection'])
 		.andWhere('transaction.id = ANY(:transactionIds)', {transactionIds})
 		.orderBy('transaction.id')
 		.setLock('pessimistic_write', undefined, ['transaction'])
@@ -80,20 +83,12 @@ export async function recordCorrection(
 	{changesFollow = false}: {changesFollow?: boolean} = {},
 ): Promise<CorrectionUndo['id'] | undefined> {
 	if (rows.length === 0 && !changesFollow) return undefined;
-	await manager.query(
-		`DELETE FROM "correction_undo_rows" recorded USING "correction_undos" undo
-		WHERE undo."id" = recorded."undoId" AND undo."accountId" = $1`,
-		[ownerId],
-	);
-	await manager.query(
-		`UPDATE "correction_undos" SET "replacedAt" = now(), "correction" = NULL
-		WHERE "accountId" = $1 AND "replacedAt" IS NULL`,
-		[ownerId],
-	);
-	const [{id}] = await manager.query<Array<{id: string}>>(
-		`INSERT INTO "correction_undos" ("accountId", "correction") VALUES ($1, $2) RETURNING "id"`,
-		[ownerId, JSON.stringify(correction)],
-	);
+	await deleteRecordedRows(manager, ownerId);
+	await manager
+		.getRepository(CorrectionUndo)
+		.update({accountId: ownerId, replacedAt: IsNull()}, {replacedAt: () => 'now()', correction: null});
+	const {identifiers} = await manager.getRepository(CorrectionUndo).insert({accountId: ownerId, correction});
+	const [{id}] = identifiers as Array<Pick<CorrectionUndo, 'id'>>;
 	await addCorrectedRows(manager, ownerId, id, rows);
 	return id;
 }
@@ -105,7 +100,8 @@ export async function addCorrectedRows(
 	rows: ReadonlyArray<CorrectedRow | CorrectedCategoryRow>,
 ): Promise<void> {
 	if (rows.length === 0) return;
-	const added = await manager.query<unknown[]>(
+	const {rows: added} = await rawQuery(
+		manager,
 		`INSERT INTO "correction_undo_rows" ("undoId", "transactionId", "role", "category", "inputHash", "before")
 		SELECT undo."id", changed."transactionId", changed."role", changed."category", changed."inputHash", changed."before"
 		FROM "correction_undos" undo, jsonb_to_recordset($3::jsonb)
@@ -115,10 +111,13 @@ export async function addCorrectedRows(
 		RETURNING "transactionId"`,
 		[ownerId, undoId, JSON.stringify(rows)],
 	);
-	await manager.query(
-		`UPDATE "correction_undos" SET "changed" = "changed" + $3 WHERE "id" = $2 AND "accountId" = $1`,
-		[ownerId, undoId, added.length],
-	);
+	await manager
+		.createQueryBuilder()
+		.update(CorrectionUndo)
+		.set({changed: () => '"changed" + :added'})
+		.where({id: undoId, accountId: ownerId})
+		.setParameters({added: added.length})
+		.execute();
 }
 
 export async function findCorrection(
@@ -135,16 +134,17 @@ export async function isMerchantCorrectionOpen(
 	merchantKey: string,
 	now: Date,
 ): Promise<boolean> {
-	const rows = await manager.query<unknown[]>(
-		`SELECT 1 FROM "correction_undo_rows" recorded
-		JOIN "correction_undos" undo ON undo."id" = recorded."undoId"
-		JOIN "bank_transactions" transaction ON transaction."id" = recorded."transactionId"
-		WHERE undo."accountId" = $1 AND undo."createdAt" > $3 AND recorded."role" IS NOT NULL
-			AND transaction."merchantKey" = $2 AND ${ownedBankAccountSql('$1', 'transaction."bankAccountId"')}
-		LIMIT 1`,
-		[ownerId, merchantKey, new Date(now.getTime() - UNDO_WINDOW_MS)],
-	);
-	return rows.length > 0;
+	return manager
+		.getRepository(CorrectionUndoRow)
+		.createQueryBuilder('recorded')
+		.innerJoin('recorded.undo', 'undo')
+		.innerJoin('recorded.transaction', 'transaction')
+		.where('undo.accountId = :ownerId', {ownerId})
+		.andWhere('undo.createdAt > :since', {since: new Date(now.getTime() - UNDO_WINDOW_MS)})
+		.andWhere('recorded.role IS NOT NULL')
+		.andWhere('transaction.merchantKey = :merchantKey', {merchantKey})
+		.andWhere(ownedBankAccountSql(':ownerId', '"transaction"."bankAccountId"'))
+		.getExists();
 }
 
 export async function leaveEditedRowsOutOfUndo(
@@ -153,9 +153,24 @@ export async function leaveEditedRowsOutOfUndo(
 	transactionIds: readonly string[],
 ): Promise<void> {
 	if (transactionIds.length === 0) return;
-	await manager.query(
-		`DELETE FROM "correction_undo_rows" recorded USING "correction_undos" undo
-		WHERE undo."id" = recorded."undoId" AND undo."accountId" = $1 AND recorded."transactionId" = ANY($2::uuid[])`,
-		[ownerId, [...transactionIds]],
-	);
+	await deleteRecordedRows(manager, ownerId, transactionIds);
+}
+
+async function deleteRecordedRows(
+	manager: EntityManager,
+	ownerId: Account['id'],
+	transactionIds?: readonly string[],
+): Promise<void> {
+	const query = manager
+		.createQueryBuilder()
+		.delete()
+		.from(CorrectionUndoRow)
+		.where(
+			'"undoId" IN (SELECT correction_undo."id" FROM "correction_undos" correction_undo WHERE correction_undo."accountId" = :ownerId)',
+			{
+				ownerId,
+			},
+		);
+	if (transactionIds) query.andWhere('"transactionId" = ANY(:transactionIds::uuid[])', {transactionIds});
+	await query.execute();
 }

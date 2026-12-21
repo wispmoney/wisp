@@ -37,57 +37,38 @@ const providerError = (code: string, status?: number, retryAfterSeconds?: number
 
 describe('decideSyncRunOutcome', () => {
 	it.each([
-		['every call succeeded', [session(), balances(), transactions()], 'SUCCEEDED', null],
+		['every call succeeded', [session(), balances(), transactions()], 'SUCCEEDED'],
 		[
 			'one call failed and another succeeded',
 			[session(), balances(providerError('ASPSP_ERROR', 503)), transactions()],
 			'PARTIAL',
-			"Wisp couldn't sync some of this bank's data.",
 		],
-		['every call failed', [session(providerError('ASPSP_ERROR', 503))], 'FAILED', "Wisp couldn't sync this bank."],
+		['every call failed', [session(providerError('ASPSP_ERROR', 503))], 'FAILED'],
 		[
 			'a failed transactions call still read some pages',
 			[transactions(providerError('provider_pagination_loop'), {transactionsReceived: 3})],
 			'PARTIAL',
-			"Wisp couldn't sync some of this bank's data.",
 		],
 		[
 			'a failed transactions call read no rows',
 			[transactions(providerError('provider_pagination_loop'), {transactionsReceived: 0})],
 			'FAILED',
-			"Wisp couldn't sync this bank.",
 		],
 		[
 			'every call succeeded but some rows were unreadable',
 			[balances(), transactions(undefined, {transactionsReceived: 4, unparseableTransactions: 1})],
 			'PARTIAL',
-			"Wisp couldn't sync some of this bank's data.",
 		],
-		[
-			'the session ended',
-			[session(providerError('EXPIRED_SESSION', 401))],
-			'FAILED',
-			"Wisp's access to this bank has ended. Reconnect the bank.",
-		],
+		['the session ended', [session(providerError('EXPIRED_SESSION', 401))], 'FAILED'],
 		[
 			'the bank rate-limited a call after another succeeded',
 			[session(), balances(providerError('ASPSP_RATE_LIMIT_EXCEEDED', 429, 3600))],
 			'PARTIAL',
-			'Wisp is asking this bank for data too often right now. The next automatic sync waits until the limit has passed.',
 		],
-		[
-			"the provider refused Wisp's application",
-			[session(providerError('UNAUTHORIZED_ACCESS', 401))],
-			'FAILED',
-			"Wisp couldn't sync this bank.",
-		],
-		['no call was made', [], 'SUCCEEDED', null],
-	])('when %s, the run is %s with its message', (_case, calls, status, errorMessage) => {
-		const outcome = decideSyncRunOutcome({calls}, false, previous, timing);
-
-		expect(outcome.run.status).toBe(status);
-		expect(outcome.run.errorMessage).toBe(errorMessage);
-		expect(outcome.connection.lastSyncError).toBe(errorMessage);
+		["the provider refused Wisp's application", [session(providerError('UNAUTHORIZED_ACCESS', 401))], 'FAILED'],
+		['no call was made', [], 'SUCCEEDED'],
+	])('when %s, the run is %s', (_case, calls, status) => {
+		expect(decideSyncRunOutcome({calls}, false, previous, timing).run.status).toBe(status);
 	});
 
 	it.each([
@@ -258,7 +239,6 @@ describe('decideSyncRunOutcome', () => {
 		expect(outcome).toEqual({
 			run: {
 				status: 'FAILED',
-				errorMessage: "Wisp couldn't sync this bank.",
 				failures: [
 					{
 						kind: 'balances',
@@ -274,7 +254,6 @@ describe('decideSyncRunOutcome', () => {
 			connection: {
 				status: 'AUTHORIZED',
 				lastSyncedAt: PREVIOUS_SYNC,
-				lastSyncError: "Wisp couldn't sync this bank.",
 				nextSyncAt: after(60 * 60 * 1000),
 				syncStartedAt: null,
 				syncStatus: 'FAILED',
@@ -296,7 +275,6 @@ describe('decideCancelledRunOutcome', () => {
 		expect(outcome).toEqual({
 			run: {
 				status: 'FAILED',
-				errorMessage: "Wisp couldn't sync this bank.",
 				failures: [
 					{kind: 'balances', bankAccountId: ACCOUNT, code: 'ASPSP_ERROR', httpStatus: 503, retryAfter: false},
 					{
@@ -330,7 +308,6 @@ describe('decideUnsavedRun', () => {
 			),
 		).toEqual({
 			status: 'FAILED',
-			errorMessage: "Wisp couldn't save this sync.",
 			failures: [
 				{kind: 'balances', bankAccountId: ACCOUNT, code: 'ASPSP_ERROR', httpStatus: 503, retryAfter: false},
 				{kind: 'internal', bankAccountId: null, code: 'TypeError', httpStatus: null, retryAfter: false},
@@ -342,7 +319,6 @@ describe('decideUnsavedRun', () => {
 describe('unsavedRunConnectionUpdate', () => {
 	it('retries the full sync after the backoff', () => {
 		expect(unsavedRunConnectionUpdate({...previous, syncFailureCount: 1}, timing)).toEqual({
-			lastSyncError: "Wisp couldn't save this sync.",
 			nextSyncAt: after(30 * 60 * 1000),
 			syncStartedAt: null,
 			syncStatus: 'FAILED',

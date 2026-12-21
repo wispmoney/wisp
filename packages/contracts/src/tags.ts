@@ -1,4 +1,7 @@
+import {z} from 'zod';
+
 import type {ComparedSpending, PeriodInterval, ReportScope} from './dashboard.js';
+import {trimmedText} from './request-fields.js';
 
 /** Longest tag name, in characters. */
 export const TAG_NAME_MAX_LENGTH = 40;
@@ -53,16 +56,16 @@ export type TagSpendingItem = Tag & {
 } & ComparedSpending;
 
 /**
- * `GET /tags/spending` (`PeriodSpendingQuery`): a period's spending by tag, against the same earlier
- * periods as `GET /bank-transactions/period-spending`. A transaction with two tags counts toward each, so the tags
- * don't add up to the period's total.
+ * The part of `ScopedTagSpending` without its scope: a period's spending by tag, against the same earlier periods as
+ * `GET /bank-transactions/period-spending`. A transaction with two tags counts toward each, so the tags don't add up to
+ * the period's total.
  */
 export type TagSpending = {
 	baseCurrency: string | null;
 	interval: PeriodInterval;
 	start: string;
 	end: string;
-	/** The last day counted: the period's last covered day up to `asOf`. Null with none in the period. */
+	/** The last day counted (`ReportScope.through`); null when the period is unknown. */
 	through: string | null;
 	/** Spending with any tag, each transaction counted once however many tags it has. */
 	tagged: string;
@@ -70,11 +73,37 @@ export type TagSpending = {
 	tags: TagSpendingItem[];
 };
 
-/** `GET /tags/spending` with a scope: the tagged spending of its accounts through its last counted day. */
+/** `GET /tags/spending` (`PeriodSpendingQuery`): the tagged spending of the accounts counted through the last counted day. */
 export type ScopedTagSpending = Omit<TagSpending, 'tagged'> & {
 	/** Null when the period is unknown. */
 	tagged: string | null;
 	/** Tags with spending in a period it is compared with and none in this one, in no order. */
 	unspentTags: Array<Tag & ComparedSpending>;
 	scope: ReportScope;
+};
+
+const tagName = () => trimmedText(1, TAG_NAME_MAX_LENGTH);
+const tagColor = z.enum(TAG_COLORS);
+
+export const tagSaveRequestSchema = z.object({
+	name: tagName(),
+	color: tagColor.optional(),
+}) satisfies z.ZodType<TagSaveRequest>;
+
+export const tagUpdateRequestSchema = z
+	.object({name: tagName().optional(), color: tagColor.optional()})
+	.superRefine(({name, color}, context) => {
+		if (name !== undefined || color !== undefined) return;
+		for (const {message} of tagName().safeParse(undefined).error?.issues ?? [])
+			context.addIssue({code: 'custom', path: ['name'], message});
+	}) satisfies z.ZodType<TagUpdateRequest>;
+
+export const tagMergeRequestSchema = z.object({intoTagId: z.uuidv4()}) satisfies z.ZodType<TagMergeRequest>;
+
+/** Why a tag request was refused: the tag isn't the owner's (`tag_not_found`, 404), or another tag has the name (`tag_name_taken`, 409). */
+export type TagErrorCode = 'tag_not_found' | 'tag_name_taken';
+
+export const TAG_ERROR_MESSAGES: Record<TagErrorCode, string> = {
+	tag_not_found: "Wisp couldn't find this tag.",
+	tag_name_taken: 'You already have a tag with this name.',
 };

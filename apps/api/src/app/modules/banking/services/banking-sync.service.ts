@@ -1,34 +1,14 @@
-import {
-	BadRequestException,
-	ConflictException,
-	HttpException,
-	Injectable,
-	InternalServerErrorException,
-	Logger,
-	RequestTimeoutException,
-	ServiceUnavailableException,
-} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import type {BankSyncRun as BankSyncRunResponse} from '@wisp/contracts';
 import {isIP} from 'node:net';
 import {DataSource, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {WispError} from '@core/errors/wisp-error';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 
-import {
-	BANKING_CONNECTION_NOT_AUTHORIZED,
-	BANKING_CONNECTION_SESSION_UNAVAILABLE,
-	BANKING_CONSENT_EXPIRED,
-	BANKING_FAILED_SYNC_ERROR,
-	BANKING_INTEGRATION_OFF,
-	BANKING_INTERNAL_ERROR,
-	BANKING_PERSISTENCE_SYNC_ERROR,
-	BANKING_REFRESH_CONTEXT_UNAVAILABLE,
-	BANKING_SELECTED_BANK_UNAVAILABLE,
-} from '../api/constants/banking-messages.constants';
-import {BankAccountBalance} from '../bank-account-balance.entity';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {
@@ -41,14 +21,7 @@ import {
 } from '../bank-sync-failure';
 import {BankSyncRun} from '../bank-sync-run.entity';
 import {BankTransaction} from '../bank-transaction.entity';
-import {
-	addDays,
-	normalizeBankCode,
-	safeErrorName,
-	selectPreferredBalance,
-	toDateOnly,
-	truncate,
-} from '../banking.utils';
+import {addDays, safeErrorName} from '../banking.utils';
 import {
 	EnableBankingBalance,
 	EnableBankingPsuContext,
@@ -56,7 +29,8 @@ import {
 	EnableBankingTransactionFetchOptions,
 } from '../enable-banking.types';
 import {BankingEncryptionError} from '../errors/banking-encryption.error';
-import {BankingSyncCooldownError} from '../errors/banking-sync-cooldown.error';
+import {bankSyncUnavailable, bankUnavailable, connectionError} from '../errors/banking-errors';
+import {bankingSyncCooldown} from '../errors/banking-sync-cooldown.error';
 import {BankingSyncOwnershipLostError} from '../errors/banking-sync-ownership-lost.error';
 import {FileConnectionNotSyncableException} from '../errors/file-connection-not-syncable.exception';
 import {INCREMENTAL_OVERLAP_DAYS} from '../sync-coverage';
@@ -76,6 +50,7 @@ import {
 } from '../sync-run-outcome';
 import {AccountHistoryWriterService, RecordedBankFetch} from './account-history-writer.service';
 import {AspspCatalogService} from './aspsp-catalog.service';
+import {isBankingIntegrationEnabled} from './bank-connection.utils';
 import {BankTransactionPersistenceService} from './bank-transaction-persistence.service';
 import {BankingConnectionLock, BankingConnectionLockService} from './banking-connection-lock.service';
 import {BankingEncryptionService} from './banking-encryption.service';
@@ -135,7 +110,7 @@ export class BankingSyncService {
 		private readonly derivedDataRefresh: DerivedDataRefreshService,
 		private readonly accountHistoryWriter: AccountHistoryWriterService,
 	) {
-		this.bankingIntegrationEnabled = configurationService.get('BANKING_INTEGRATION_ENABLED') !== false;
+		this.bankingIntegrationEnabled = isBankingIntegrationEnabled(configurationService);
 	}
 
 	async synchronizeAutomatically(connectionId: BankConnection['id']): Promise<BankSyncRunResponse | null> {
@@ -163,7 +138,7 @@ export class BankingSyncService {
 		psu: EnableBankingPsuContext,
 		signal: AbortSignal,
 	): Promise<BankSyncRunResponse | null> {
-		if (!this.bankingIntegrationEnabled) throw new ServiceUnavailableException(BANKING_INTEGRATION_OFF);
+		if (!this.bankingIntegrationEnabled) throw bankSyncUnavailable();
 		const connection = await findOwnedConnection(this.bankConnectionRepository, accountId, connectionId);
 		if (connection.provider === BANK_CONNECTION_PROVIDERS.FILE) throw new FileConnectionNotSyncableException();
 		return this.runSynchronization(accountId, connectionId, psu, signal);
@@ -183,7 +158,7 @@ export class BankingSyncService {
 			signal: requestSignal ? AbortSignal.any([lease.signal, requestSignal]) : lease.signal,
 			assertHealthy: () => {
 				lease.assertHealthy();
-				if (requestSignal?.aborted) throw new RequestTimeoutException(BANKING_FAILED_SYNC_ERROR);
+				if (requestSignal?.aborted) throw connectionError(408, 'sync_failed');
 			},
 		};
 
@@ -199,7 +174,7 @@ export class BankingSyncService {
 					connection.nextSyncAt &&
 					connection.nextSyncAt.getTime() > now
 				) {
-					throw new BankingSyncCooldownError(Math.ceil((connection.nextSyncAt.getTime() - now) / 1000));
+					throw bankingSyncCooldown(Math.ceil((connection.nextSyncAt.getTime() - now) / 1000));
 				}
 				if (
 					connection.lastSyncedAt &&
@@ -315,7 +290,7 @@ export class BankingSyncService {
 					);
 				} else {
 					const cancelled = requestSignal?.aborted === true;
-					if (!cancelled && !(error instanceof HttpException)) {
+					if (!cancelled && !(error instanceof WispError)) {
 						this.logger.warn(
 							`Bank synchronization${run ? ` run ${run.id}` : ''} for connection ${connection.id} could not finish: ${safeErrorStack(error)}`,
 						);
@@ -333,8 +308,8 @@ export class BankingSyncService {
 					}
 				}
 
-				if (error instanceof HttpException) throw error;
-				throw new InternalServerErrorException(BANKING_PERSISTENCE_SYNC_ERROR);
+				if (error instanceof WispError) throw error;
+				throw connectionError(500, 'sync_not_saved');
 			}
 		} finally {
 			requestSignal?.removeEventListener('abort', stopRenewal);
@@ -356,7 +331,7 @@ export class BankingSyncService {
 		const aspsp = aspsps.find(
 			({name, country}) => name === connection.aspspName && country === connection.aspspCountry,
 		);
-		if (!aspsp) throw new BadRequestException(BANKING_SELECTED_BANK_UNAVAILABLE);
+		if (!aspsp) throw bankUnavailable();
 		const userAgent = psu.userAgent?.trim() || undefined;
 		const supportedHeaders = new Map<string, string | undefined>([
 			['psu-ip-address', isIP(psu.ipAddress) ? psu.ipAddress : undefined],
@@ -366,7 +341,7 @@ export class BankingSyncService {
 			!supportedHeaders.get('psu-ip-address') ||
 			(aspsp.requiredPsuHeaders ?? []).some((header) => !supportedHeaders.get(header.toLowerCase()))
 		) {
-			throw new BadRequestException(BANKING_REFRESH_CONTEXT_UNAVAILABLE);
+			throw connectionError(400, 'browser_details_needed');
 		}
 		return {ipAddress: psu.ipAddress, userAgent};
 	}
@@ -384,11 +359,11 @@ export class BankingSyncService {
 
 	private async validateConnection(connection: BankConnection, lockLease: BankingConnectionLock): Promise<string> {
 		if (connection.status !== BANK_CONNECTION_STATUSES.AUTHORIZED) {
-			throw new ConflictException(BANKING_CONNECTION_NOT_AUTHORIZED);
+			throw connectionError(409, 'connection_not_authorized');
 		}
 
 		if (!connection.providerSessionId) {
-			throw new ConflictException(BANKING_CONNECTION_SESSION_UNAVAILABLE);
+			throw connectionError(409, 'bank_access_missing');
 		}
 
 		let providerSessionId: string;
@@ -396,9 +371,9 @@ export class BankingSyncService {
 			providerSessionId = this.encryptionService.decrypt(connection.providerSessionId);
 		} catch (error) {
 			if (error instanceof BankingEncryptionError) {
-				throw new ConflictException(BANKING_CONNECTION_SESSION_UNAVAILABLE);
+				throw connectionError(409, 'bank_access_missing');
 			}
-			throw new InternalServerErrorException(BANKING_INTERNAL_ERROR);
+			throw connectionError(500, 'connection_unreadable');
 		}
 
 		if (!connection.consentValidUntil || connection.consentValidUntil.getTime() <= Date.now()) {
@@ -413,7 +388,7 @@ export class BankingSyncService {
 			);
 			if (result.affected === 0) throw new BankingSyncOwnershipLostError();
 			lockLease.assertHealthy();
-			throw new ConflictException(BANKING_CONSENT_EXPIRED);
+			throw connectionError(409, 'bank_access_ended');
 		}
 
 		return providerSessionId;
@@ -471,6 +446,7 @@ export class BankingSyncService {
 		// apps/api/docs/banking-invariants.md, "Background and foreground sync": banks allow few unattended calls per account per day, so a failed run is retried narrowly.
 		const wanted = (kind: BankSyncRetryCall['kind'], bankAccountId: string | null) =>
 			!retryCalls || retryCalls.some((call) => call.kind === kind && call.bankAccountId === bankAccountId);
+		const psuArgs = psu ? [psu] : [];
 		const recordFailure = (call: SyncCall & {error: unknown}) => {
 			lockLease.assertHealthy();
 			calls.push(call);
@@ -491,7 +467,7 @@ export class BankingSyncService {
 				const sessionAccounts = await this.enableBankingClient.getSessionAccounts(
 					providerSessionId,
 					lockLease.signal,
-					...(psu ? [psu] : []),
+					...psuArgs,
 				);
 				lockLease.assertHealthy();
 
@@ -527,7 +503,7 @@ export class BankingSyncService {
 					balances = await this.enableBankingClient.getAccountBalances(
 						bankAccount.providerAccountId,
 						lockLease.signal,
-						...(psu ? [psu] : []),
+						...psuArgs,
 					);
 					lockLease.assertHealthy();
 					balancesSucceeded = true;
@@ -543,7 +519,7 @@ export class BankingSyncService {
 						bankAccount.providerAccountId,
 						fetchOptions,
 						lockLease.signal,
-						...(psu ? [psu] : []),
+						...psuArgs,
 					);
 					lockLease.assertHealthy();
 					transactions = fetched.transactions;
@@ -601,7 +577,6 @@ export class BankingSyncService {
 			const {manager} = write;
 			const connectionRepository = manager.getRepository(BankConnection);
 			const runRepository = manager.getRepository(BankSyncRun);
-			const balanceRepository = manager.getRepository(BankAccountBalance);
 			const bankAccountRepository = manager.getRepository(BankAccount);
 			const ownershipCriteria = {
 				id: connection.id,
@@ -626,14 +601,6 @@ export class BankingSyncService {
 			}
 
 			for (const accountResult of fetchResult.accounts) {
-				if (accountResult.balancesSucceeded && accountResult.balances.length > 0) {
-					await balanceRepository.insert(
-						accountResult.balances.map((balance) =>
-							this.toBalanceValues(accountResult.bankAccount, run, balance, observedAt),
-						),
-					);
-				}
-
 				const recorded = await this.accountHistoryWriter.recordBankFetch(write, {
 					bankAccount: accountResult.bankAccount,
 					connection,
@@ -647,18 +614,13 @@ export class BankingSyncService {
 				persistedTransactionIds.push(...recorded.change.writtenIds);
 				formerCounterpartIds.push(...recorded.change.formerCounterpartIds);
 
-				if (accountResult.balancesSucceeded && accountResult.balances.length > 0) {
-					const preferredBalance = selectPreferredBalance(accountResult.balances);
-					if (preferredBalance) {
-						await bankAccountRepository.update(
-							{id: accountResult.bankAccount.id},
-							{
-								currentBalanceAmount: preferredBalance.amount,
-								currentBalanceType: truncate(preferredBalance.balanceType, 32),
-								balanceUpdatedAt: this.toDateTime(preferredBalance.lastChangeDateTime) ?? observedAt,
-							},
-						);
-					}
+				if (accountResult.balancesSucceeded) {
+					await this.accountHistoryWriter.recordBalances(write, {
+						bankAccount: accountResult.bankAccount,
+						runId: run.id,
+						balances: accountResult.balances,
+						observedAt,
+					});
 				}
 			}
 
@@ -681,7 +643,6 @@ export class BankingSyncService {
 						(count, account) => count + account.transactions.length,
 						0,
 					),
-					errorMessage: outcome.run.errorMessage,
 					failures: outcome.run.failures.length ? outcome.run.failures : null,
 				},
 			);
@@ -722,7 +683,6 @@ export class BankingSyncService {
 			{
 				status: BANK_SYNC_STATUSES.FAILED,
 				finishedAt,
-				errorMessage: BANKING_FAILED_SYNC_ERROR,
 				failures: [
 					{
 						kind: 'interrupted',
@@ -789,26 +749,6 @@ export class BankingSyncService {
 		);
 	}
 
-	private toBalanceValues(
-		bankAccount: BankAccount,
-		run: BankSyncRun,
-		balance: EnableBankingBalance,
-		observedAt: Date,
-	) {
-		return {
-			bankAccountId: bankAccount.id,
-			bankSyncRunId: run.id,
-			name: truncate(balance.name, 255),
-			balanceType: truncate(balance.balanceType, 32) ?? 'UNKNOWN',
-			amount: balance.amount,
-			currency: normalizeBankCode(balance.currency),
-			lastChangeDateTime: this.toDateTime(balance.lastChangeDateTime),
-			referenceDate: toDateOnly(balance.referenceDate),
-			lastCommittedTransaction: truncate(balance.lastCommittedTransaction, 255),
-			observedAt,
-		};
-	}
-
 	private toSyncRunResponse(
 		run: BankSyncRun,
 		transactionsAdded: number,
@@ -825,15 +765,8 @@ export class BankingSyncService {
 			balancesFetched: run.balancesFetched,
 			transactionsFetched: run.transactionsFetched,
 			transactionsAdded,
-			errorMessage: run.errorMessage,
 			rateLimitSource: rateLimit?.source ?? null,
 			retryAfterSeconds: rateLimit?.retryAfterSeconds ?? null,
 		};
-	}
-
-	private toDateTime(value: string | undefined): Date | null {
-		if (!value) return null;
-		const date = new Date(value);
-		return Number.isNaN(date.getTime()) ? null : date;
 	}
 }

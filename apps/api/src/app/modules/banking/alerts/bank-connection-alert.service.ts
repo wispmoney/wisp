@@ -25,21 +25,27 @@ import {
 	BANK_SYNC_STATUSES,
 } from '../services/banking-sync.constants';
 import {
+	ALERTABLE_STATUSES,
 	BANK_CONNECTION_ALERTS,
 	BankConnectionAlert,
 	BankConnectionAlertState,
+	alertEpisode,
 	getDueBankConnectionAlerts,
 } from './bank-connection-alerts';
 
+type AlertConnection = BankConnection & Pick<BankConnectionAlertState, 'lastSuccessfulSyncAt'>;
+
 const SCAN_INTERVAL_MS = 60 * 60 * 1000;
-const ALERTABLE_STATUSES = [BANK_CONNECTION_STATUSES.AUTHORIZED, BANK_CONNECTION_STATUSES.EXPIRED];
-// PostgreSQL: a timestamp keeps microseconds that a JavaScript Date loses.
-const CONSENT_MARKER_UPDATES: Record<
-	Exclude<BankConnectionAlert, typeof BANK_CONNECTION_ALERTS.SYNC_BROKEN>,
-	QueryDeepPartialEntity<BankConnection>
-> = {
-	[BANK_CONNECTION_ALERTS.CONSENT_EXPIRING]: {consentExpiringAlertFor: () => '"consentValidUntil"'},
-	[BANK_CONNECTION_ALERTS.CONSENT_FINAL]: {consentFinalAlertFor: () => '"consentValidUntil"'},
+const EMAIL_SUBJECTS: Record<BankConnectionAlert, (bankName: string) => string> = {
+	[BANK_CONNECTION_ALERTS.CONSENT_EXPIRING]: (bankName) => `Your ${bankName} connection to Wisp ends soon`,
+	[BANK_CONNECTION_ALERTS.CONSENT_FINAL]: (bankName) => `Last day to reconnect ${bankName} in Wisp`,
+	[BANK_CONNECTION_ALERTS.SYNC_BROKEN]: (bankName) => `Wisp can't sync ${bankName}`,
+};
+const MARKER_UPDATES: Record<BankConnectionAlert, (episode: Date) => QueryDeepPartialEntity<BankConnection>> = {
+	// PostgreSQL: a timestamp keeps microseconds that a JavaScript Date loses.
+	[BANK_CONNECTION_ALERTS.CONSENT_EXPIRING]: () => ({consentExpiringAlertFor: () => '"consentValidUntil"'}),
+	[BANK_CONNECTION_ALERTS.CONSENT_FINAL]: () => ({consentFinalAlertFor: () => '"consentValidUntil"'}),
+	[BANK_CONNECTION_ALERTS.SYNC_BROKEN]: (episode) => ({syncAlertFor: episode}),
 };
 const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
 
@@ -55,7 +61,7 @@ export class BankConnectionAlertService implements OnModuleInit {
 		private readonly pushNotificationService: PushNotificationService,
 	) {}
 
-	isEnabled(): boolean {
+	private isEnabled(): boolean {
 		return (
 			this.configurationService.get('BANKING_INTEGRATION_ENABLED') !== false &&
 			this.configurationService.get('BANK_CONNECTION_ALERTS_ENABLED') !== false
@@ -117,12 +123,11 @@ export class BankConnectionAlertService implements OnModuleInit {
 			const account = await manager.getRepository(Account).findOneBy({id: connection.accountId});
 			if (!account?.isEmailVerified || !account.bankSyncEnabled) return false;
 
-			const isSyncAlert = alert === BANK_CONNECTION_ALERTS.SYNC_BROKEN;
 			const episode = alertEpisode(connection, alert);
 			await manager
 				.createQueryBuilder()
 				.update(BankConnection)
-				.set(isSyncAlert ? {syncAlertFor: episode} : CONSENT_MARKER_UPDATES[alert])
+				.set(MARKER_UPDATES[alert](episode))
 				.where('id = :id', {id: connection.id})
 				.execute();
 			const jobId = `bank-alert-${connection.id}-${alert}-${episode.getTime()}`;
@@ -159,7 +164,7 @@ export class BankConnectionAlertService implements OnModuleInit {
 		manager: EntityManager,
 		where: Pick<BankConnection, 'id'> & Partial<Pick<BankConnection, 'accountId'>>,
 		lock: boolean,
-	): Promise<(BankConnection & Pick<BankConnectionAlertState, 'lastSuccessfulSyncAt'>) | null> {
+	): Promise<AlertConnection | null> {
 		const storedConnection = await manager.getRepository(BankConnection).findOne({
 			where,
 			...(lock ? {lock: {mode: 'pessimistic_write' as const}} : {}),
@@ -175,67 +180,39 @@ export class BankConnectionAlertService implements OnModuleInit {
 		return {...storedConnection, lastSuccessfulSyncAt: lastSuccess?.lastSuccessfulSyncAt ?? null};
 	}
 
-	private buildEmail(
-		alert: BankConnectionAlert,
-		connection: BankConnection & Pick<BankConnectionAlertState, 'lastSuccessfulSyncAt'>,
-		account: Account,
-	) {
+	private buildEmail(alert: BankConnectionAlert, connection: AlertConnection, account: Account) {
 		const bankName = connection.aspspName;
-		const bankConnectionsUrl = createWebUrl('/accounts', this.configurationService.get('WEB_BASE_URL'));
-
-		if (alert === BANK_CONNECTION_ALERTS.SYNC_BROKEN) {
-			const subject = `Wisp can't sync ${bankName}`;
-			return {
-				to: account.email,
-				subject,
-				template: 'bank-sync-broken',
-				context: {
-					subject,
-					bankName,
-					bankConnectionsUrl,
-					reason: this.describeSyncProblem(connection),
-					lastSyncDescription: connection.lastSuccessfulSyncAt
-						? `The last successful sync was on ${formatDateTime(connection.lastSuccessfulSyncAt, account.timeZone)}.`
-						: "It hasn't completed a sync since you connected it.",
-				},
-			};
-		}
-
-		const subject =
-			alert === BANK_CONNECTION_ALERTS.CONSENT_FINAL
-				? `Last day to reconnect ${bankName} in Wisp`
-				: `Your ${bankName} connection to Wisp ends soon`;
+		const isSyncAlert = alert === BANK_CONNECTION_ALERTS.SYNC_BROKEN;
+		const subject = EMAIL_SUBJECTS[alert](bankName);
 		return {
 			to: account.email,
 			subject,
-			template: 'bank-consent-expiring',
+			template: isSyncAlert ? 'bank-sync-broken' : 'bank-consent-expiring',
 			context: {
 				subject,
 				bankName,
-				bankConnectionsUrl,
-				consentEndsOn: formatDateTime(connection.consentValidUntil as Date, account.timeZone),
+				bankConnectionsUrl: createWebUrl('/accounts', this.configurationService.get('WEB_BASE_URL')),
+				...(isSyncAlert
+					? {
+							reason: describeSyncProblem(connection),
+							lastSyncDescription: connection.lastSuccessfulSyncAt
+								? `The last successful sync was on ${formatDateTime(connection.lastSuccessfulSyncAt, account.timeZone)}.`
+								: "It hasn't completed a sync since you connected it.",
+						}
+					: {consentEndsOn: formatDateTime(connection.consentValidUntil as Date, account.timeZone)}),
 			},
 		};
 	}
-
-	private describeSyncProblem(connection: BankConnection): string {
-		if (connection.status === BANK_CONNECTION_STATUSES.EXPIRED) {
-			return `The access you gave Wisp to ${connection.aspspName} has ended.`;
-		}
-		if (connection.syncStatus === BANK_SYNC_STATUSES.RATE_LIMITED) {
-			return `${connection.aspspName} is limiting how often Wisp can fetch data.`;
-		}
-		return 'Recent syncs failed.';
-	}
 }
 
-function alertEpisode(
-	connection: Pick<BankConnectionAlertState, 'consentValidUntil' | 'createdAt' | 'lastSuccessfulSyncAt'>,
-	alert: BankConnectionAlert,
-): Date {
-	return alert === BANK_CONNECTION_ALERTS.SYNC_BROKEN
-		? (connection.lastSuccessfulSyncAt ?? connection.createdAt)
-		: (connection.consentValidUntil as Date);
+function describeSyncProblem(connection: BankConnection): string {
+	if (connection.status === BANK_CONNECTION_STATUSES.EXPIRED) {
+		return `The access you gave Wisp to ${connection.aspspName} has ended.`;
+	}
+	if (connection.syncStatus === BANK_SYNC_STATUSES.RATE_LIMITED) {
+		return `${connection.aspspName} is limiting how often Wisp can fetch data.`;
+	}
+	return 'Recent syncs failed.';
 }
 
 function formatDateTime(value: Date, timeZone: Account['timeZone']): string {

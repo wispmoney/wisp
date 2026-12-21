@@ -4,7 +4,10 @@ import {DataSource, EntityManager} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
+import {BankAccount} from '../bank-account.entity';
+import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {addDays} from '../banking.utils';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {mergeRanges, withoutGaps} from '../summary/date-ranges';
 import {BANK_CONNECTION_PROVIDERS, UNFINISHED_AUTHORIZATION_STATUSES} from './banking-sync.constants';
 import {ImportedRowRecordsRegistry} from './imported-row-records';
@@ -62,8 +65,34 @@ export class DataCoverageService {
 		manager: EntityManager,
 	): Promise<AccountCoverage[]> {
 		const [accounts, imports] = await Promise.all([
-			manager.query<
-				Array<{
+			manager
+				.getRepository(BankAccount)
+				.createQueryBuilder('bank_account')
+				.innerJoin('bank_account.bankConnection', 'connection')
+				.select('bank_account.id', 'id')
+				.addSelect('connection.provider', 'provider')
+				.addSelect(`to_char(bank_account.syncCoveredFrom, 'YYYY-MM-DD')`, 'syncCoveredFrom')
+				.addSelect(`to_char(bank_account.syncCoveredThrough, 'YYYY-MM-DD')`, 'syncCoveredThrough')
+				.addSelect(`to_char(bank_account.transactionsFetchedThrough, 'YYYY-MM-DD')`, 'fetchedThrough')
+				.addSelect(
+					`(SELECT to_char(MIN(row."date"), 'YYYY-MM-DD') FROM "bank_transactions" row
+					WHERE row."bankAccountId" = bank_account."id")`,
+					'firstDate',
+				)
+				.addSelect(
+					`(SELECT to_char(MAX(row."date"), 'YYYY-MM-DD') FROM "bank_transactions" row
+					WHERE row."bankAccountId" = bank_account."id" AND row."importId" IS NULL
+						AND row."date" < bank_account."syncCoveredFrom")`,
+					'lastSyncedBeforeCoverage',
+				)
+				.where(ownedBankAccountSql(':ownerId', 'bank_account."id"'), {ownerId: owner.id})
+				.andWhere('connection.status <> ALL(:unfinished::varchar[])', {
+					unfinished: UNFINISHED_AUTHORIZATION_STATUSES,
+				})
+				.andWhere(`NOT ${sqlHiddenAccount('bank_account')}`)
+				.orderBy('connection.createdAt', 'DESC')
+				.addOrderBy('bank_account.createdAt', 'ASC')
+				.getRawMany<{
 					id: string;
 					provider: string;
 					syncCoveredFrom: string | null;
@@ -71,24 +100,7 @@ export class DataCoverageService {
 					fetchedThrough: string | null;
 					firstDate: string | null;
 					lastSyncedBeforeCoverage: string | null;
-				}>
-			>(
-				`SELECT bank_account."id", connection."provider",
-					to_char(bank_account."syncCoveredFrom", 'YYYY-MM-DD') AS "syncCoveredFrom",
-					to_char(bank_account."syncCoveredThrough", 'YYYY-MM-DD') AS "syncCoveredThrough",
-					to_char(bank_account."transactionsFetchedThrough", 'YYYY-MM-DD') AS "fetchedThrough",
-					(SELECT to_char(MIN(row."date"), 'YYYY-MM-DD') FROM "bank_transactions" row
-						WHERE row."bankAccountId" = bank_account."id") AS "firstDate",
-					(SELECT to_char(MAX(row."date"), 'YYYY-MM-DD') FROM "bank_transactions" row
-						WHERE row."bankAccountId" = bank_account."id" AND row."importId" IS NULL
-							AND row."date" < bank_account."syncCoveredFrom") AS "lastSyncedBeforeCoverage"
-				FROM "bank_accounts" bank_account
-				JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-				WHERE connection."accountId" = $1 AND connection."status" <> ALL($2::varchar[])
-					AND NOT bank_account."isHidden"
-				ORDER BY connection."createdAt" DESC, bank_account."createdAt" ASC`,
-				[owner.id, UNFINISHED_AUTHORIZATION_STATUSES],
-			),
+				}>(),
 			this.importedRowRecords.records.findImportCoverage(manager, owner.id),
 		]);
 		return accounts.map((account) => {

@@ -10,12 +10,12 @@ export function useHistoryMonths(today: string) {
     today,
   );
   const accepted = useSettledCurrencyAccepted();
+  const periods = cashFlow?.periods ?? [];
+  const first = periods.findIndex((period) => period.spending !== null);
+  const months = first < 0 ? [] : periods.slice(first).map(({start}) => start.slice(0, 7));
   const history =
-    cashFlow && (cashFlow.periods.length === 0 || accepted(cashFlow.baseCurrency))
-      ? {
-          currency: cashFlow.baseCurrency,
-          months: cashFlow.periods.map(({start}) => start.slice(0, 7)),
-        }
+    cashFlow && (months.length === 0 || accepted(cashFlow.baseCurrency))
+      ? {currency: cashFlow.baseCurrency, months}
       : undefined;
   return {history, isError: !history && isError, error, refetch};
 }

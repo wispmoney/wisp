@@ -1,5 +1,4 @@
 import {createFileRoute, stripSearchParams, useNavigate} from '@tanstack/react-router';
-import {zodValidator} from '@tanstack/zod-adapter';
 import {useCallback} from 'react';
 
 import {AppBodyLayout} from '@/components/shared/layout/app-body';
@@ -20,7 +19,7 @@ import {pageHead} from '@/utils/page-title';
 export const Route = createFileRoute('/upcoming/')({
   head: pageHead('Upcoming'),
   component: Upcoming,
-  validateSearch: zodValidator(recurringSearchSchema),
+  validateSearch: recurringSearchSchema,
   search: {middlewares: [stripSearchParams(['view'] as never)]},
   beforeLoad: ({context, location}) => {
     handleAuthenticatedRedirect(context, location);

@@ -1,5 +1,5 @@
 import {INestApplication} from '@nestjs/common';
-import type {BankTransaction as BankTransactionResponse} from '@wisp/contracts';
+import {type BankTransaction as BankTransactionResponse, INVALID_REQUEST_MESSAGE} from '@wisp/contracts';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
@@ -10,6 +10,7 @@ import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
+import {namedBank} from '@modules/banking/bank-identity';
 import {BANK_TRANSACTION_CASH_FLOW_TREATMENTS} from '@modules/banking/bank-transaction-financial-event';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
@@ -23,6 +24,7 @@ import {
 	VERIFIED_ACCOUNT_PASSWORD,
 } from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent} from '../../setup/e2e.setup';
+import {refusal} from '../../utils/refusal';
 
 describe('BankTransactionController', () => {
 	let app: INestApplication;
@@ -147,56 +149,83 @@ describe('BankTransactionController', () => {
 	});
 
 	it('lists owner-scoped transactions with safe source metadata', async () => {
-		const response = await verifiedAgent.get('/bank-transactions').expect(200);
-
-		expect(response.body.total).toBe(4);
-		expect(categorizeSpy).not.toHaveBeenCalled();
-		expect(response.body.transactions.map(({description}: BankTransactionResponse) => description)).toEqual([
-			'Groceries',
-			'Coffee shop',
-			'Salary',
-			'Transfer',
-		]);
-		const coffee = response.body.transactions[1];
-		expect(coffee).toMatchObject({
-			id: fixtureTransaction.id,
-			date: '2026-08-24',
-			transactionDate: '2026-08-24',
-			bookingDate: '2026-08-26',
-			amount: '-4.50000000',
-			direction: 'EXPENSE',
-			transactionType: 'CARD_PAYMENT',
-			providerTransactionDescription: 'Card payment',
-			category: null,
-			categoryStatus: 'PENDING',
-			categorySource: null,
-			categoryConfidence: null,
-			balanceAfterAmount: '100.50000000',
-			balanceAfterCurrency: 'EUR',
-			instructedAmount: '4.50000000',
-			instructedCurrency: 'USD',
-			exchangeRate: '0.923400000000000000',
-			exchangeRateUnitCurrency: 'USD',
-			exchangeRateType: 'SPOT',
-			referenceNumber: 'reference-coffee',
-			referenceNumberScheme: 'RF',
-			bankAccountId: fixtureBankAccount.id,
-			bankName: 'ABN AMRO',
-			bankCountry: 'NL',
-			bankAccountName: 'Main account',
-			bankAccountAlias: 'Daily spending',
+		const files = await fixtures.createConnection(account, {
+			provider: 'file',
+			aspspName: 'Imported files',
+			aspspCountry: 'ZZ',
 		});
-		expect(
-			response.body.transactions.find((row: BankTransactionResponse) => row.description === 'Transfer'),
-		).toMatchObject({bankAccountId: secondBankAccount.id, bankAccountName: 'Savings account'});
-		const serializedResponse = JSON.stringify(response.body);
-		expect(serializedResponse).not.toContain('provider-transaction-coffee');
-		expect(serializedResponse).not.toContain('provider-entry-coffee');
-		expect(serializedResponse).not.toContain('identification-hash-must-not-leak');
-		expect(serializedResponse).not.toContain('provider-account-must-not-leak');
-		expect(coffee).not.toHaveProperty('stableIdentityKey');
-		expect(coffee).not.toHaveProperty('bankTransactionCode');
-		expect(coffee).not.toHaveProperty('bankTransactionSubCode');
+		const importedAccount = await fixtures.createBankAccount(files, {
+			name: 'Example imported',
+			...namedBank(' Example  Bank '),
+		});
+		await fixtures.createTransaction(importedAccount, {
+			bookingDate: '2026-08-01',
+			valueDate: '2026-08-01',
+			amount: '-2.00',
+			amountInBaseCurrency: '-2.00',
+			description: 'Example Shop',
+		});
+
+		try {
+			const response = await verifiedAgent.get('/bank-transactions').expect(200);
+
+			expect(response.body.total).toBe(5);
+			expect(categorizeSpy).not.toHaveBeenCalled();
+			expect(response.body.transactions.map(({description}: BankTransactionResponse) => description)).toEqual([
+				'Groceries',
+				'Coffee shop',
+				'Salary',
+				'Transfer',
+				'Example Shop',
+			]);
+			const coffee = response.body.transactions[1];
+			expect(coffee).toMatchObject({
+				id: fixtureTransaction.id,
+				date: '2026-08-24',
+				transactionDate: '2026-08-24',
+				bookingDate: '2026-08-26',
+				amount: '-4.50000000',
+				direction: 'EXPENSE',
+				transactionType: 'CARD_PAYMENT',
+				providerTransactionDescription: 'Card payment',
+				category: null,
+				categoryStatus: 'PENDING',
+				categorySource: null,
+				categoryConfidence: null,
+				balanceAfterAmount: '100.50000000',
+				balanceAfterCurrency: 'EUR',
+				instructedAmount: '4.50000000',
+				instructedCurrency: 'USD',
+				exchangeRate: '0.923400000000000000',
+				exchangeRateUnitCurrency: 'USD',
+				exchangeRateType: 'SPOT',
+				referenceNumber: 'reference-coffee',
+				referenceNumberScheme: 'RF',
+				bankAccountId: fixtureBankAccount.id,
+				bankName: 'ABN AMRO',
+				bankCountry: 'NL',
+				bankAccountName: 'Main account',
+				bankAccountAlias: 'Daily spending',
+			});
+			expect(
+				response.body.transactions.find((row: BankTransactionResponse) => row.description === 'Transfer'),
+			).toMatchObject({bankAccountId: secondBankAccount.id, bankAccountName: 'Savings account'});
+			expect(response.body.transactions.at(-1)).toMatchObject({
+				bankAccountId: importedAccount.id,
+				bankName: 'Example Bank',
+				bankAccountName: 'Example imported',
+			});
+			const serializedResponse = JSON.stringify(response.body);
+			expect(serializedResponse).not.toContain('provider-transaction-coffee');
+			expect(serializedResponse).not.toContain('provider-entry-coffee');
+			expect(serializedResponse).not.toContain('identification-hash-must-not-leak');
+			expect(serializedResponse).not.toContain('provider-account-must-not-leak');
+			expect(coffee).not.toHaveProperty('stableIdentityKey');
+			expect(coffee).not.toHaveProperty('bankTransactionCode');
+			expect(coffee).not.toHaveProperty('bankTransactionSubCode');
+		} finally {
+			await bankConnectionRepository.delete(files.id);
+		}
 	});
 
 	it('uses default pagination and preserves the full total across pages', async () => {
@@ -526,7 +555,7 @@ describe('BankTransactionController', () => {
 		}
 	});
 
-	it('applies one or multiple category filters', async () => {
+	it('applies one or multiple category filters, a plain value as a list of one', async () => {
 		await bankTransactionRepository.update({id: fixtureTransaction.id}, {category: 'GROCERIES'});
 		await bankTransactionRepository.update({id: fixtureGroceriesTransaction.id}, {category: 'SHOPPING'});
 
@@ -538,6 +567,11 @@ describe('BankTransactionController', () => {
 
 			expect(singleCategoryResponse.body.total).toBe(1);
 			expect(singleCategoryResponse.body.transactions[0].description).toBe('Coffee shop');
+			const plainValueResponse = await verifiedAgent
+				.get('/bank-transactions')
+				.query({'filter[categories]': 'GROCERIES'})
+				.expect(200);
+			expect(plainValueResponse.body).toEqual(singleCategoryResponse.body);
 
 			const multipleCategoriesResponse = await verifiedAgent
 				.get('/bank-transactions')
@@ -838,10 +872,22 @@ describe('BankTransactionController', () => {
 			);
 
 			const overridePath = `/bank-transactions/${outgoing.id}/own-transfer`;
-			await otherVerifiedAgent.patch(overridePath).send({override: 'UNMARKED'}).expect(404);
+			await otherVerifiedAgent
+				.patch(overridePath)
+				.send({override: 'UNMARKED'})
+				.expect(404, refusal(404, 'transaction_not_found'));
 			await verifiedAgent.patch(overridePath).send({override: 'TRANSFER'}).expect(400);
 			await verifiedAgent.patch(overridePath).send({}).expect(400);
-			await verifiedAgent.patch('/bank-transactions/not-a-uuid/own-transfer').send({override: null}).expect(400);
+			const malformedId = await verifiedAgent
+				.patch('/bank-transactions/not-a-uuid/own-transfer')
+				.send({override: null})
+				.expect(400);
+			expect(malformedId.body).toEqual({
+				statusCode: 400,
+				code: 'invalid_request',
+				message: INVALID_REQUEST_MESSAGE,
+				fields: [{field: 'id', rule: 'id must be a UUID'}],
+			});
 
 			const unmarked = await verifiedAgent.patch(overridePath).send({override: 'UNMARKED'}).expect(200);
 			expect(unmarked.body).toMatchObject({
@@ -854,6 +900,9 @@ describe('BankTransactionController', () => {
 			expect(freed.body.ownTransfer).toEqual({evidence: 'NAME', counterpart: null});
 			const remarked = await verifiedAgent.patch(overridePath).send({override: 'MARKED'}).expect(200);
 			expect(remarked.body).toEqual(pairOf(outgoing.id, incoming.id));
+			await verifiedAgent.patch(overridePath).send({override: 'UNMARKED'}).expect(200);
+			const cleared = await verifiedAgent.patch(overridePath).send({override: null}).expect(200);
+			expect(cleared.body).toEqual(pairOf(outgoing.id, incoming.id));
 
 			const giftPath = `/bank-transactions/${gift.id}/own-transfer`;
 			const giftUnmarked = await verifiedAgent.patch(giftPath).send({override: 'UNMARKED'}).expect(200);
@@ -864,6 +913,12 @@ describe('BankTransactionController', () => {
 				ownTransferOverride: 'MARKED',
 				cashFlowTreatment: 'INTERNAL',
 				category: 'TRANSFER_IN',
+			});
+			const giftCleared = await verifiedAgent.patch(giftPath).send({override: null}).expect(200);
+			expect(giftCleared.body).toMatchObject({
+				ownTransfer: null,
+				ownTransferOverride: null,
+				cashFlowTreatment: 'INCOME',
 			});
 
 			const savingsAccount = await fixtures.createBankAccount(revolutConnection, {
@@ -1050,24 +1105,24 @@ describe('BankTransactionController', () => {
 	});
 
 	it.each([
-		['a positive page index', 'pagination[pageIndex]', '1', 200],
-		['the dashboard page size', 'pagination[pageSize]', '5', 200],
-		['an existing allowed page size', 'pagination[pageSize]', '50', 200],
-		['the maximum page size', 'pagination[pageSize]', '100', 200],
-		['a suffix in the page index', 'pagination[pageIndex]', '1oops', 400],
-		['a negative page index', 'pagination[pageIndex]', '-1', 400],
-		['zero page size', 'pagination[pageSize]', '0', 400],
-		['a page size not in the allowed options', 'pagination[pageSize]', '11', 400],
-	])('validates pagination input for %s', async (_case, field, value, expectedStatus) => {
-		await verifiedAgent
-			.get('/bank-transactions')
-			.query({[field]: value})
-			.expect(expectedStatus);
+		['a positive page index', {'pagination[pageIndex]': '1'}, 200],
+		['the dashboard page size', {'pagination[pageSize]': '5'}, 200],
+		['an existing allowed page size', {'pagination[pageSize]': '50'}, 200],
+		['the maximum page size', {'pagination[pageSize]': '100'}, 200],
+		['a suffix in the page index', {'pagination[pageIndex]': '1oops'}, 400],
+		['a space before the page index', {'pagination[pageIndex]': ' 1'}, 400],
+		['a negative page index', {'pagination[pageIndex]': '-1'}, 400],
+		['zero page size', {'pagination[pageSize]': '0'}, 400],
+		['a page size not in the allowed options', {'pagination[pageSize]': '11'}, 400],
+		['the older name of the date sort', {'sort[by]': 'bookingDate', 'sort[order]': 'ASC'}, 200],
+		['an unsupported sort field', {'sort[by]': 'postedDate'}, 400],
+		['an unsupported sort order', {'sort[order]': 'DOWN'}, 400],
+		['a search of 1000 characters written with two UTF-16 units each', {'filter[search]': '😀'.repeat(1000)}, 200],
+	])('validates list input for %s', async (_case, query, expectedStatus) => {
+		await verifiedAgent.get('/bank-transactions').query(query).expect(expectedStatus);
 	});
 
 	it.each([
-		['an unsupported sort field', {'sort[by]': 'postedDate'}],
-		['an unsupported sort order', {'sort[order]': 'DOWN'}],
 		['a search longer than 1000 characters', {'filter[search]': 'x'.repeat(1001)}],
 		['an invalid date', {'filter[date][from]': '2026-99-99'}],
 		['a malformed bank account ID', {'filter[bankAccountIds][]': 'not-a-uuid'}],
@@ -1080,20 +1135,37 @@ describe('BankTransactionController', () => {
 		['a negative amount', {'filter[amount][min]': '-1'}],
 		['an amount that is not a number', {'filter[amount][max]': 'ten'}],
 		['a lowest amount above the highest', {'filter[amount][min]': '100', 'filter[amount][max]': '10'}],
+		['an invalid date in the older date name', {'filter[bookingDate][to]': '2026-02-30'}],
+		['a date before the year 100', {'filter[date][from]': '0099-12-31'}],
+		['a malformed recurring series key', {'filter[recurringSeriesKey]': 'F'.repeat(32)}],
+		['a malformed merchant group', {'filter[merchantGroup]': 'x_1'}],
+		['a malformed tag ID', {'filter[tagIds][]': 'not-a-uuid'}],
+		['a flag set to anything but true', {'filter[uncategorized]': 'false'}],
+		['a search sent twice', {'filter[search]': ['coffee', 'tea']}],
+		['an income source longer than 1000 characters', {'filter[incomeSource]': 'x'.repeat(1001)}],
 	])('rejects %s', async (_case, query) => {
-		await verifiedAgent.get('/bank-transactions').query(query).expect(400);
+		const refused = await verifiedAgent.get('/bank-transactions').query(query).expect(400);
+		expect(refused.body).toMatchObject({
+			code: 'invalid_request',
+			fields: expect.arrayContaining([expect.objectContaining({field: expect.stringMatching(/^filter\.\w+/)})]),
+		});
+		await verifiedAgent.get('/bank-transactions/totals').query(query).expect(400);
 	});
 
 	it('does not expose another account’s transactions or details', async () => {
 		const listResponse = await otherVerifiedAgent.get('/bank-transactions').expect(200);
 		expect(listResponse.body).toEqual({transactions: [], total: 0});
 
-		await otherVerifiedAgent.get(`/bank-transactions/${fixtureTransaction.id}`).expect(404);
+		await otherVerifiedAgent
+			.get(`/bank-transactions/${fixtureTransaction.id}`)
+			.expect(404, refusal(404, 'transaction_not_found'));
 	});
 
 	it('validates transaction IDs and returns not found for missing transactions', async () => {
 		await verifiedAgent.get('/bank-transactions/not-a-uuid').expect(400);
-		await verifiedAgent.get(`/bank-transactions/${randomUUID()}`).expect(404);
+		await verifiedAgent
+			.get(`/bank-transactions/${randomUUID()}`)
+			.expect(404, refusal(404, 'transaction_not_found'));
 	});
 
 	it('returns safe transaction details for the owner', async () => {
@@ -1131,7 +1203,10 @@ describe('BankTransactionController', () => {
 	it('allows verified owners to correct categories without exposing audit fields', async () => {
 		const transactionPath = `/bank-transactions/${fixtureTransaction.id}/category`;
 
-		await otherVerifiedAgent.patch(transactionPath).send({category: 'GROCERIES'}).expect(404);
+		await otherVerifiedAgent
+			.patch(transactionPath)
+			.send({category: 'GROCERIES'})
+			.expect(404, refusal(404, 'transaction_not_found'));
 		await verifiedAgent.patch(transactionPath).send({category: 'NOT_A_CATEGORY'}).expect(400);
 
 		const response = await verifiedAgent.patch(transactionPath).send({category: 'GROCERIES'}).expect(200);

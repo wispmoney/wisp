@@ -1,5 +1,5 @@
-import {expect, test} from '@playwright/test';
 import {BANK_LIST, type Bank} from '@wisp/contracts';
+import {expect, test} from 'vitest';
 
 import {catalogMatch} from '../../src/features/file-import/utils/picked-bank';
 

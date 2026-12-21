@@ -1,23 +1,27 @@
 import {type Locator, type Page, type Request, type Route, expect} from '@playwright/test';
 import type {
   AddBankImportNeverSentRowsRequest,
+  BankAccount,
   BankConnection,
   BankImportBanks,
   BankImportDoubtfulRow,
   BankImportError,
   BankImportLayout,
+  BankImportList,
   BankImportNeverSentRow,
   BankImportPreview,
   BankImportSummary,
   ConfirmBankImportLayoutProposalRequest,
+  ErrorResponse,
   ResolveBankImportDoubtfulRowRequest,
   SetBankAccountBalanceRequest,
 } from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
 import {API_URL} from '../fixtures';
-import {fulfillJson} from './api-mocks';
-import {addDataButton} from './bank-picker';
+import {addDataSheet} from '../parts/add-data-sheet';
+import {sidebar} from '../parts/sidebar';
+import {fulfillError, fulfillJson} from './api-mocks';
 import {boxOf} from './layout';
 
 export const TODAY = new Date('2026-11-12T10:00:00+01:00');
@@ -206,7 +210,7 @@ export async function mockFileImport(
   };
   await page.route(`${API_URL}/bank-imports`, async (route) => {
     if (route.request().method() === 'GET')
-      return fulfillJson(route, {imports: api.imports, mapper});
+      return fulfillJson<BankImportList>(route, {imports: api.imports, mapper});
     api.uploads.push(route.request());
     const answer = uploads.shift();
     if (!answer) throw new Error('Unexpected upload');
@@ -217,12 +221,12 @@ export async function mockFileImport(
     api.previews.push(route.request());
     const answer = uploads[0];
     if (!answer) throw new Error('Unexpected preview');
-    if (!answer.refusal) return fulfillJson(route, previewOf(answer.summary));
+    if (!answer.refusal) return fulfillJson<BankImportPreview>(route, previewOf(answer.summary));
     uploads.shift();
     await answer(route, api);
   });
   await page.route(`${API_URL}/bank-imports/*/doubtful-rows`, (route) =>
-    fulfillJson(route, doubtfulRows),
+    fulfillJson<BankImportDoubtfulRow[]>(route, doubtfulRows),
   );
   await page.route(`${API_URL}/bank-imports/*/doubtful-rows/*/resolve`, (route) => {
     const request = route.request().postDataJSON() as ResolveBankImportDoubtfulRowRequest;
@@ -235,11 +239,11 @@ export async function mockFileImport(
       rowsAlreadyPresent: current.rowsAlreadyPresent + (request.decision === 'new' ? 0 : 1),
     };
     api.imports = [next, ...api.imports.slice(1)];
-    return fulfillJson(route, next);
+    return fulfillJson<BankImportSummary>(route, next);
   });
   await page.route(`${API_URL}/bank-imports/*/never-sent-rows`, (route) => {
     api.neverSentReads += 1;
-    return fulfillJson(
+    return fulfillJson<BankImportNeverSentRow[]>(
       route,
       neverSentRows.filter(({id}) => !api.added.has(id)),
     );
@@ -249,7 +253,8 @@ export async function mockFileImport(
     api.adds.push(request);
     await holdAdd?.();
     const failure = failAdds[api.adds.length - 1];
-    if (failure) return fulfillJson(route, {statusCode: failure, message: 'Refused'}, failure);
+    if (failure)
+      return fulfillJson<ErrorResponse>(route, {statusCode: failure, message: 'Refused'}, failure);
     for (const id of request.rowIds) api.added.add(id);
     const [current] = api.imports;
     const removed = request.rowIds.filter(
@@ -262,7 +267,7 @@ export async function mockFileImport(
       rowsRemovedBySync: current.rowsRemovedBySync - removed,
     };
     api.imports = [next, ...api.imports.slice(1)];
-    return fulfillJson(route, next);
+    return fulfillJson<BankImportSummary>(route, next);
   });
   await page.route(`${API_URL}/bank-imports/layout-proposals`, async (route) => {
     api.proposals.push(route.request());
@@ -277,7 +282,7 @@ export async function mockFileImport(
     const request = route.request().postDataJSON() as ConfirmBankImportLayoutProposalRequest;
     api.confirms.push(request);
     if (request.bankName.trim().toLowerCase() === 'revolut')
-      return fulfillJson(
+      return fulfillJson<ErrorResponse>(
         route,
         {statusCode: 400, message: RESERVED_BANK_NAME, error: 'Bad Request'},
         400,
@@ -285,25 +290,26 @@ export async function mockFileImport(
     const layout = {id: LAYOUT_ID, bankName: request.bankName, createdAt: TODAY.toISOString()};
     api.layouts = [layout, ...api.layouts];
     confirmed.add(proposalOf(route));
-    return fulfillJson(route, layout, 201);
+    return fulfillJson<BankImportLayout>(route, layout, 201);
   });
   await page.route(`${API_URL}/bank-imports/layout-proposals/*/reject`, (route) => {
     const segments = new URL(route.request().url()).pathname.split('/');
     api.rejects.push(segments[segments.length - 2]);
     return route.fulfill({status: 204});
   });
-  await page.route(`${API_URL}/bank-imports/layouts`, (route) => fulfillJson(route, api.layouts));
+  await page.route(`${API_URL}/bank-imports/layouts`, (route) =>
+    fulfillJson<BankImportLayout[]>(route, api.layouts),
+  );
   let banksFailed = 0;
   await page.route(`${API_URL}/bank-imports/layout-proposals/*/banks`, (route) => {
     if (route.request().resourceType() === 'document') return route.continue();
     api.banksReads += 1;
-    if (confirmed.has(proposalOf(route)))
-      return fulfillJson(route, {statusCode: 409, message: 'Conflict'}, 409);
+    if (confirmed.has(proposalOf(route))) return fulfillError(route, 409, 'Conflict');
     if (banksFailed < banksFailures) {
       banksFailed += 1;
-      return fulfillJson(route, {statusCode: 429, message: 'Too Many Requests'}, 429);
+      return fulfillError(route, 429, 'Too Many Requests');
     }
-    return fulfillJson(route, {banks} satisfies BankImportBanks);
+    return fulfillJson<BankImportBanks>(route, {banks});
   });
   await page.route(`${API_URL}/bank-imports/layouts/*`, (route) => {
     const id = new URL(route.request().url()).pathname.split('/').pop()!;
@@ -345,7 +351,7 @@ export async function mockSetBalance(
       balanceSourceDate: '2026-11-12',
     };
     onSaved(account);
-    await fulfillJson(route, account);
+    await fulfillJson<BankAccount>(route, account);
   });
   return amounts;
 }
@@ -354,7 +360,7 @@ export const created = (summary: BankImportSummary): UploadAnswer =>
   Object.assign(
     (route: Route, api: ImportApi) => {
       api.imports = [summary, ...api.imports.filter(({id}) => id !== summary.id)];
-      return fulfillJson(route, summary, 201);
+      return fulfillJson<BankImportSummary>(route, summary, 201);
     },
     {summary},
   );
@@ -363,7 +369,7 @@ export const refused = (
 ): ((route: Route) => Promise<void>) & {refusal: true} =>
   Object.assign(
     (route: Route) =>
-      fulfillJson(
+      fulfillJson<BankImportError>(
         route,
         {statusCode: 422, message: 'Refused.', file: null, ...error},
         error.statusCode ?? 422,
@@ -405,24 +411,24 @@ export async function pickAnotherBank(sheet: Locator) {
 }
 
 export async function openImportFromAddData(page: Page) {
-  await addDataButton(page).click();
-  const sheet = page.getByTestId('add-data-sheet');
+  await sidebar(page).addData.click();
+  const sheet = addDataSheet(page).root;
   await sheet.getByRole('button', {name: /^Import a statement file/}).click();
   await pickAnotherBank(sheet);
   return sheet;
 }
 
 export async function openImport(page: Page) {
-  await addDataButton(page).click();
-  const sheet = page.getByTestId('add-data-sheet');
+  await sidebar(page).addData.click();
+  const sheet = addDataSheet(page).root;
   await sheet.getByRole('button', {name: /^Import a statement file/}).click();
   await pickAnotherBank(sheet);
   return sheet;
 }
 
 export async function reopenImport(page: Page) {
-  await addDataButton(page).click();
-  return page.getByTestId('add-data-sheet');
+  await sidebar(page).addData.click();
+  return addDataSheet(page).root;
 }
 
 export async function expectInsideViewport(page: Page, locator: ReturnType<Page['locator']>) {

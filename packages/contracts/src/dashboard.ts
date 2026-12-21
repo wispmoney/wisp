@@ -1,4 +1,7 @@
+import {z} from 'zod';
+
 import type {BankTransactionCategory, BankTransactionCategoryFilterValue} from './categories.js';
+import {calendarDate, yearMonth} from './request-fields.js';
 
 /**
  * Weeks start on Monday. Without a report scope a month is a calendar month; with one it starts on the owner's
@@ -51,13 +54,13 @@ export type BankTransactionSummaryCategory = {
 	baselineAverage: string | null;
 };
 
-/** `GET /bank-transactions/summary`. Money fields are decimal strings with two places in the owner's base currency. */
+/**
+ * The part of `ScopedBankTransactionSummary` without its period and scope. Money fields are decimal strings with two
+ * places in the owner's base currency.
+ */
 export type BankTransactionSummary = {
 	month: string;
-	/**
-	 * The last day counted: the month's last, or the last covered day when the month's data stops before it. Null when no
-	 * data reaches the month, which leaves every total at zero and nothing compared.
-	 */
+	/** The last day counted (`ReportScope.through`); null when the period is unknown, and nothing is compared. */
 	through: string | null;
 	daysInMonth: number;
 	/** The reporting currency; null while there is none or its amounts are being converted (`GET /reporting-currency`). */
@@ -87,9 +90,9 @@ export type PeriodCoverage = (typeof PERIOD_COVERAGES)[number];
 export type BankTransactionCashFlowPeriod = {
 	/** First day of the period: the first day of its week, month, quarter or year. */
 	start: string;
-	/** Last day counted: the period's last day, or `to` when the period is still running. */
+	/** Last day counted (`ReportScope.through`): the period's last day, or an earlier one. */
 	end: string;
-	/** False when the period is cut at `to` or starts before the first booked transaction. */
+	/** True once the period is counted through its last day, before `asOf`, with no day of it missing. */
 	complete: boolean;
 	/** Over the whole calendar period, so one still running is at most `part` until its last day. */
 	covered: PeriodCoverage;
@@ -98,20 +101,19 @@ export type BankTransactionCashFlowPeriod = {
 	net: string;
 };
 
-/** `GET /bank-transactions/cash-flow`: totals per week, month or year on the summary's definitions, oldest first. */
+/** The part of `ScopedBankTransactionCashFlow` without its scope: totals per period, oldest first. */
 export type BankTransactionCashFlow = {
 	baseCurrency: string | null;
 	interval: CashFlowInterval;
-	/** Every period from the first booked transaction (or `from`) through `to`, including empty ones. */
 	periods: BankTransactionCashFlowPeriod[];
 };
 
 export type BankBalanceTrendPeriod = {
 	/** First day of the period: the day itself, or the first day of its week, month, quarter or year. */
 	start: string;
-	/** The day the balances are for: the period's last day, or `to` while it is still running. */
+	/** The day the balances are for: the period's last day, or the last day counted when that is earlier. */
 	end: string;
-	/** False while the period is still running. */
+	/** True once the period is counted through its last day, before `asOf`. */
 	complete: boolean;
 	/**
 	 * Sum of the shown accounts' balances; null when one with history by then has no exchange rate, or when only hidden
@@ -124,17 +126,17 @@ export type BankBalanceTrendPeriod = {
 	 */
 	unknownBalances: number;
 	/**
-	 * Every connected account, hidden ones too. `balance` is in the reporting currency, null before the account's history
-	 * starts or without a rate. `ownBalance` is in the account's own `currency`, null only before its history starts.
+	 * Every connected account, hidden ones too, or the accounts a report scope names. `balance` is in the reporting
+	 * currency, null before the account's history starts or without a rate. `ownBalance` is in the account's own `currency`, null only before its history starts.
 	 */
 	accounts: Array<{id: string; balance: string | null; ownBalance: string | null}>;
 };
 
-/** `GET /bank-transactions/balance-trend`: combined balance at the end of each period, oldest first. */
+/** The part of `ScopedBankBalanceTrend` without its scope: combined balance at the end of each period, oldest first. */
 export type BankBalanceTrend = {
 	baseCurrency: string | null;
 	interval: BalanceTrendInterval;
-	/** Every period from the first one any connected account covers through `to`. */
+	/** Every period from the first one an account counted covers through the last day counted. */
 	periods: BankBalanceTrendPeriod[];
 };
 
@@ -145,7 +147,9 @@ export const PERIOD_INTERVALS = [...CASH_FLOW_INTERVALS, 'custom'] as const;
 export type PeriodInterval = (typeof PERIOD_INTERVALS)[number];
 /**
  * `category`: spending (net of refunds) by category; `source`: income by merchant, or by name without one; `allCategories`: every transaction
- * by its category in either direction, as the list's category filter matches them.
+ * by its category in either direction, as the list's category filter matches them. Without a scope, `allCategories`
+ * counts like the list instead of by `ReportScope`'s day rule: every account, hidden ones too, through `to`, answered
+ * as a `BankTransactionBreakdown`.
  */
 export const BREAKDOWN_DIMENSIONS = ['category', 'source', 'allCategories'] as const;
 export type BreakdownDimension = (typeof BREAKDOWN_DIMENSIONS)[number];
@@ -187,9 +191,9 @@ export type BankTransactionBreakdownPart = {
 export type BankTransactionBreakdownPeriod = {
 	/** First day of the period: the first day of its week, month, quarter or year. */
 	start: string;
-	/** Last day counted: the period's last day, or `to` when the period is still running. */
+	/** As in `BankTransactionCashFlowPeriod`. */
 	end: string;
-	/** False when the period is cut at `to` or starts before the first booked transaction. */
+	/** As in `BankTransactionCashFlowPeriod`. */
 	complete: boolean;
 	/** The period's spending or income, equal to cash flow's for the same period; under `allCategories`, its parts' net. */
 	total: string;
@@ -197,12 +201,14 @@ export type BankTransactionBreakdownPeriod = {
 	parts: BankTransactionBreakdownPart[];
 };
 
-/** `GET /bank-transactions/breakdown`: spending by category or income by source per month or year, oldest first. */
+/**
+ * The part of `ScopedBankTransactionBreakdown` without its scope: spending by category or income by source per period,
+ * oldest first. Also the whole answer for `allCategories` without a scope, from the first period with a transaction.
+ */
 export type BankTransactionBreakdown = {
 	baseCurrency: string | null;
 	interval: BreakdownInterval;
 	by: BreakdownDimension;
-	/** Every period from the first booked transaction (or `from`) through `to`, including empty ones. */
 	periods: BankTransactionBreakdownPeriod[];
 };
 
@@ -239,8 +245,8 @@ export type PeriodSpendingCategory = {
 } & ComparedSpending;
 
 /**
- * `GET /bank-transactions/period-spending`: a period's spending by category, against earlier periods. Only complete
- * periods are compared with: ones the owner's data covers from the first day to the last.
+ * The part of `ScopedPeriodSpending` without its scope: a period's spending by category, against earlier periods. Only
+ * complete periods are compared with: ones the data covers from the first day to the last.
  */
 export type PeriodSpending = {
 	/** The reporting currency; null while there is none or its amounts are being converted (`GET /reporting-currency`). */
@@ -248,11 +254,11 @@ export type PeriodSpending = {
 	interval: PeriodInterval;
 	start: string;
 	end: string;
-	/** The last day counted: the period's last covered day up to `asOf`. Null with none in the period. */
+	/** The last day counted (`ReportScope.through`); null when the period is unknown. */
 	through: string | null;
-	/** The owner's first transaction; null without any. */
+	/** The first transaction of the accounts counted; null without any. */
 	firstDate: string | null;
-	/** The last day up to `asOf` that their data covers, also after `end`; null with none. */
+	/** The common covered day of the accounts counted, also after `end`; null with none. */
 	lastCoveredDay: string | null;
 	/**
 	 * The first days of the periods each comparison averages, oldest first, and their whole spending. Usual is null under
@@ -342,9 +348,9 @@ export const MIN_USUAL_PERIODS = MIN_USUAL_PACE_MONTHS;
 
 /**
  * The usual pace: the average of the complete months before this one (the newest `USUAL_PACE_MONTHS` at most), each
- * month's spending added up day by day. A shorter month holds its last day's total to the end of this one. With a
- * scope, a month from the first covered day through the last is complete unless one account's own data misses days of
- * it, and a month with neither a covered day nor a transaction stays out.
+ * month's spending added up day by day. A shorter month holds its last day's total to the end of this one. A month
+ * from the first covered day through the last is complete unless one account's own data misses days of it, and a
+ * month with neither a covered day nor a transaction stays out.
  */
 export type UsualPace = {
 	/** `YYYY-MM`, oldest first. */
@@ -358,9 +364,9 @@ export type UsualPace = {
 };
 
 /**
- * `GET /bank-transactions/spending-pace`: this month's spending, added up day by day through the last covered day,
- * against the usual pace. Money fields are decimal strings with two places in the reporting currency, counted by the
- * same rule as every other total.
+ * The part of `ScopedSpendingPace` without its period and scope: this month's spending, added up day by day through the
+ * last covered day, against the usual pace. Money fields are decimal strings with two places in the reporting currency,
+ * counted by the same rule as every other total.
  */
 export type SpendingPace = {
 	/** The reporting currency; null while there is none or its amounts are being converted (`GET /reporting-currency`). */
@@ -368,10 +374,7 @@ export type SpendingPace = {
 	/** `YYYY-MM` of `asOf`; with a report scope, of the first day of the owner's month `asOf` is in. */
 	month: string;
 	daysInMonth: number;
-	/**
-	 * The newest day the owner's data covers, never after `asOf`: across their accounts, the day each account's
-	 * transactions were last fetched completely and the end date of the newest import. Null without any.
-	 */
+	/** The common covered day of the accounts counted, never after `asOf`; null without any. */
 	lastCoveredDay: string | null;
 	/** One entry per day of this month through the last covered day; empty when that day is before this month. */
 	daily: SpendingPaceDay[];
@@ -414,14 +417,14 @@ export type DataCoverage = {
 	/** The window, both days included. */
 	from: string;
 	to: string;
-	/** As in `SpendingPace`: the newest of the accounts' `coveredThrough`. */
+	/** The newest of the accounts' `coveredThrough`. */
 	lastCoveredDay: string | null;
 	accounts: DataCoverageAccount[];
 };
 
 /**
- * How far a scoped report counts. `commonCoveredDay`: through the earliest of its accounts' last covered days, leaving
- * aside an account more than `MAX_DAYS_BEHIND` days behind `asOf` or without data.
+ * How far a report counts. `commonCoveredDay`: through the earliest of its accounts' last covered days, leaving aside
+ * an account more than `MAX_DAYS_BEHIND` days behind `asOf` or without data.
  */
 export const REPORT_COUNT_THROUGH = ['commonCoveredDay'] as const;
 export type ReportCountThrough = (typeof REPORT_COUNT_THROUGH)[number];
@@ -440,7 +443,7 @@ export type ReportPeriodQuery = {
 /** The most days a custom range in a report scope covers, about ten years: the summary answers one entry a day. */
 export const REPORT_CUSTOM_PERIOD_MAX_DAYS = 3660;
 
-/** What a report covers, sent as `scope[...]` query parameters. Without it a report answers for every account. */
+/** What a report covers, sent as `scope[...]` query parameters. Without it a report counts every shown account. */
 export type ReportScopeQuery = {
 	countThrough: ReportCountThrough;
 	/**
@@ -463,7 +466,11 @@ export type Scopable<Query> = Query & {scope?: ReportScopeQuery};
 export type PeriodScopable<Query, Keys extends keyof Query> = Omit<Query, Keys> &
 	Partial<Pick<Query, Keys>> & {scope?: ReportScopeQuery};
 
-/** What a scoped report counted: the transactions of `bankAccountIds` dated `from` through `through`, whether or not a day among them is covered. */
+/**
+ * What a report counted: the transactions of `bankAccountIds` (without a scope, every shown account) dated `from`
+ * through `through`, whether or not a day among them is covered. Every report, with or without a scope, counts through
+ * the common covered day of its accounts.
+ */
 export type ReportScope = {
 	bankAccountIds: string[];
 	/** The first day asked for; null when the request named none. */
@@ -471,7 +478,7 @@ export type ReportScope = {
 	/**
 	 * The last day counted: the period's own last, or the last day the accounts all cover when that is earlier. Null when
 	 * the period starts after that day. A total is null then, and also for a period with neither a covered day nor a
-	 * transaction of any kind in the scoped list: unknown, not zero. Such a period is in no usual figure either.
+	 * transaction of any kind in the accounts counted: unknown, not zero. Such a period is in no usual figure either.
 	 */
 	through: string | null;
 	/** The accounts whose last covered day ends the count before the period does, or before `asOf` while it runs. */
@@ -494,14 +501,15 @@ export type ReportScope = {
 export type Unknown<Totals> = {[Key in keyof Totals]: Totals[Key] | null};
 
 /**
- * The period a scoped summary, spending pace or stands out answers for: the owner's month, or the scope's period. Then
+ * The period a summary, spending pace or scoped stands out answers for: the month (with a scope, the owner's month), or
+ * the scope's period. Then
  * `month` is the calendar month its first day is in, `daysInMonth` its number of days, and day numbers count from its
  * first day.
  */
 export type ScopedPeriod = {interval: PeriodInterval; start: string; end: string};
 
 /**
- * An earlier period a scoped period is compared with, its spending added up day by day. Each day of this period is
+ * An earlier period a period is compared with, its spending added up day by day. Each day of this period is
  * matched with as many days into it (in a year, the same date); a shorter one holds its last total.
  */
 export type ComparedPace = {
@@ -516,14 +524,14 @@ export type ComparedPace = {
 };
 
 /**
- * The single earlier periods a scoped period is compared with besides its usual, each null unless complete and known:
+ * The single earlier periods a period is compared with besides its usual, each null unless complete and known:
  * the one before (for a custom range, the range as long just before it), and for a month or quarter the same one a year
  * earlier.
  */
 export type PeriodComparisons = {previous: ComparedPace | null; lastYear: ComparedPace | null};
 
 /**
- * `GET /bank-transactions/summary` with a scope: `through` and every total are null when the period is unknown. Its
+ * `GET /bank-transactions/summary`: `through` and every total are null when the period is unknown. Its
  * baseline is the newest complete periods of its kind before it (`USUAL_PERIODS`), and for a custom range the range as
  * long just before it, when complete. Spending pace and stands out compare with the same periods.
  */
@@ -538,16 +546,15 @@ export type ScopedBankTransactionSummary = Omit<BankTransactionSummary, 'totals'
 	};
 
 /**
- * `GET /bank-transactions/spending-pace` with a scope, for the owner's month `asOf` is in or the scope's period:
- * `lastCoveredDay` is the last day its accounts all cover, and the
- * totals are null when that day is before this month.
+ * `GET /bank-transactions/spending-pace`, for the month `asOf` is in (with a scope, the owner's month) or the scope's
+ * period: the totals are null when the period is unknown.
  */
 export type ScopedSpendingPace = Omit<SpendingPace, 'spending' | 'income' | 'usual'> &
 	Unknown<Pick<SpendingPace, 'spending' | 'income'>> &
 	ScopedPeriod & {
 		/** Rows this period through the last covered day left out of the totals. */
 		excluded: {missingBaseAmount: number};
-		/** As in the scoped summary's `baseline`: `months` for a month only, `periods` for any kind. */
+		/** As in the summary's `baseline`: `months` for a month only, `periods` for any kind. */
 		usual: (UsualPace & {periods: string[]}) | null;
 		/** Both null when the period is unknown. */
 		comparisons: PeriodComparisons;
@@ -562,9 +569,9 @@ export type ScopedBankTransactionBreakdownPeriod = Omit<BankTransactionBreakdown
 };
 
 /**
- * `GET /bank-transactions/breakdown` with a scope. It has every period asked for, each ending at its last day counted,
- * and one is complete once it is over, counted to its last day, known and without missing days, from the first day any of
- * the accounts covers.
+ * `GET /bank-transactions/breakdown`. It has every period asked for, each ending at its last day counted, with a null
+ * total when the period is unknown. One is complete once it is counted through its last day, before `asOf`, known and
+ * without missing days, from the first day any of the accounts covers.
  */
 export type ScopedBankTransactionBreakdown = Omit<BankTransactionBreakdown, 'periods'> & {
 	periods: ScopedBankTransactionBreakdownPeriod[];
@@ -578,8 +585,8 @@ export type ScopedBankTransactionCashFlowPeriod = Omit<BankTransactionCashFlowPe
 	};
 
 /**
- * `GET /bank-transactions/cash-flow` with a scope. Like the scoped breakdown, it has every period asked for, each ending
- * at its last day counted, with null totals when the period is unknown.
+ * `GET /bank-transactions/cash-flow`: totals on the summary's definitions. Like the breakdown, it has every period
+ * asked for, each ending at its last day counted, with null totals when the period is unknown.
  */
 export type ScopedBankTransactionCashFlow = Omit<BankTransactionCashFlow, 'periods'> & {
 	periods: ScopedBankTransactionCashFlowPeriod[];
@@ -587,7 +594,7 @@ export type ScopedBankTransactionCashFlow = Omit<BankTransactionCashFlow, 'perio
 };
 
 /**
- * `GET /bank-transactions/period-spending` with a scope. `through` and the total are null when the period is unknown,
+ * `GET /bank-transactions/period-spending`. `through` and the total are null when the period is unknown,
  * and an earlier period is compared with only when it is complete and known, as in the summary's usual months.
  */
 export type ScopedPeriodSpending = Omit<PeriodSpending, 'total'> & {
@@ -598,7 +605,148 @@ export type ScopedPeriodSpending = Omit<PeriodSpending, 'total'> & {
 };
 
 /**
- * `GET /bank-transactions/balance-trend` with a scope: the balances of its accounts, each period ending at its last
- * counted day. No period starts after that day.
+ * `GET /bank-transactions/balance-trend`: the balances of the accounts counted, each period ending at its last counted
+ * day. No period starts after that day.
  */
 export type ScopedBankBalanceTrend = BankBalanceTrend & {scope: ReportScope};
+
+export const CUSTOM_PERIOD_RANGE =
+	'A custom range needs a last day on or after its first. Other periods take no last day.';
+export const REPORT_CUSTOM_PERIOD_LENGTH = `A custom range in a report scope can cover at most ${REPORT_CUSTOM_PERIOD_MAX_DAYS} days.`;
+export const periodInScope = (field: string) => `The report scope already names the period, so leave out ${field}.`;
+
+const DAY_MS = 86_400_000;
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
+
+type PeriodFields = {interval?: unknown; period?: string; to?: string};
+
+const takesCustomEnd = ({interval, to}: PeriodFields) => interval === 'custom' || to !== undefined;
+const endsCustomPeriod = ({interval, period, to}: PeriodFields) =>
+	interval === 'custom' && to !== undefined && !!period && to >= period;
+
+function addMissingIssues(context: z.RefinementCtx, key: string, field: z.ZodType) {
+	for (const {message} of field.safeParse(undefined).error?.issues ?? [])
+		context.addIssue({code: 'custom', path: [key], message});
+}
+
+const periodInterval = z.enum(PERIOD_INTERVALS);
+
+/** Reads {@link ReportScopeQuery}: a period field asks for the interval and the period, and a custom range for its end. */
+export const reportScopeQuerySchema = z
+	.object({
+		countThrough: z.enum(REPORT_COUNT_THROUGH),
+		bankAccountIds: z.array(z.uuidv4()).optional(),
+		interval: periodInterval.optional(),
+		period: calendarDate().optional(),
+		to: calendarDate().optional(),
+	})
+	.superRefine((scope, context) => {
+		const {interval, period, to} = scope;
+		if (interval === undefined && period === undefined && to === undefined) return;
+		if (interval === undefined) addMissingIssues(context, 'interval', periodInterval);
+		if (period === undefined) addMissingIssues(context, 'period', calendarDate());
+		if (takesCustomEnd(scope) && !endsCustomPeriod(scope))
+			context.addIssue({code: 'custom', path: ['to'], message: CUSTOM_PERIOD_RANGE});
+		if (to !== undefined && period !== undefined && daysBetween(period, to) >= REPORT_CUSTOM_PERIOD_MAX_DAYS)
+			context.addIssue({code: 'custom', path: ['to'], message: REPORT_CUSTOM_PERIOD_LENGTH});
+	}) satisfies z.ZodType<ReportScopeQuery>;
+
+const scopeField = {scope: reportScopeQuerySchema.optional()};
+
+/** Reads {@link Scopable}`<Query>`. */
+export const scopable = <Shape extends z.ZodRawShape>(query: z.ZodObject<Shape>) => query.extend(scopeField);
+
+/** Reads {@link PeriodScopable}`<Query, Keys>`: `keys` are refused beside a scope period and required without one. */
+export function periodScopable<Query, Key extends keyof Query & string>(
+	query: z.ZodObject,
+	keys: readonly Key[],
+): z.ZodType<PeriodScopable<Query, Key>> {
+	const fields: Record<string, z.ZodType> = query.shape;
+	const optional = Object.fromEntries(keys.map((key) => [key, fields[key].optional()]));
+	return query.extend({...optional, ...scopeField}).superRefine((value: Record<string, unknown>, context) => {
+		const scoped = (value.scope as ReportScopeQuery | undefined)?.interval !== undefined;
+		for (const key of keys) {
+			const present = value[key] !== undefined;
+			if (scoped && present) context.addIssue({code: 'custom', path: [key], message: periodInScope(key)});
+			if (!scoped && !present) addMissingIssues(context, key, fields[key]);
+		}
+	}) as unknown as z.ZodType<PeriodScopable<Query, Key>>;
+}
+
+/** A custom range needs an end on or after its first day; other periods take none. A scope period replaces the rule. */
+export const withCustomPeriodEnd = <Query extends PeriodFields & {scope?: ReportScopeQuery}>(query: z.ZodType<Query>) =>
+	query.superRefine((value, context) => {
+		if (value.scope?.interval === undefined && takesCustomEnd(value) && !endsCustomPeriod(value))
+			context.addIssue({code: 'custom', path: ['to'], message: CUSTOM_PERIOD_RANGE});
+	});
+
+const PERIOD_KEYS = ['interval', 'period', 'to'] as const satisfies readonly (keyof ReportPeriodQuery)[];
+const RANGE_KEYS = ['from', 'to'] as const;
+
+/** The fields of a report read for one period, {@link ReportPeriodQuery} plus `asOf`. */
+export const reportPeriodQueryObject = z.object({
+	interval: periodInterval,
+	period: calendarDate(),
+	to: calendarDate().optional(),
+	asOf: calendarDate(),
+});
+
+/** Reads a period read's query with a scope. */
+export const periodScopableReportQuery = <Query extends ReportPeriodQuery>(query: z.ZodObject) =>
+	withCustomPeriodEnd(periodScopable<Query, keyof ReportPeriodQuery>(query, PERIOD_KEYS));
+
+export const homeReadQuerySchema = z.object({asOf: calendarDate()}) satisfies z.ZodType<HomeReadQuery>;
+export const scopableHomeReadQuerySchema = scopable(homeReadQuerySchema) satisfies z.ZodType<Scopable<HomeReadQuery>>;
+
+export const bankTransactionSummaryQuerySchema = z.object({
+	month: yearMonth(),
+	asOf: calendarDate(),
+}) satisfies z.ZodType<BankTransactionSummaryQuery>;
+export const scopableSummaryQuerySchema = periodScopable<BankTransactionSummaryQuery, 'month'>(
+	bankTransactionSummaryQuerySchema,
+	['month'],
+) satisfies z.ZodType<PeriodScopable<BankTransactionSummaryQuery, 'month'>>;
+
+const periodRangeFields = {from: calendarDate(), to: calendarDate(), asOf: calendarDate()};
+
+export const bankTransactionCashFlowQuerySchema = z.object({
+	interval: z.enum(CASH_FLOW_INTERVALS),
+	...periodRangeFields,
+}) satisfies z.ZodType<BankTransactionCashFlowQuery>;
+export const scopableCashFlowQuerySchema = periodScopable<BankTransactionCashFlowQuery, 'from' | 'to'>(
+	bankTransactionCashFlowQuerySchema,
+	RANGE_KEYS,
+) satisfies z.ZodType<PeriodScopable<BankTransactionCashFlowQuery, 'from' | 'to'>>;
+
+export const bankBalanceTrendQuerySchema = z.object({
+	interval: z.enum(BALANCE_TREND_INTERVALS),
+	...periodRangeFields,
+}) satisfies z.ZodType<BankBalanceTrendQuery>;
+export const scopableBalanceTrendQuerySchema = periodScopable<BankBalanceTrendQuery, 'from' | 'to'>(
+	bankBalanceTrendQuerySchema,
+	RANGE_KEYS,
+) satisfies z.ZodType<PeriodScopable<BankBalanceTrendQuery, 'from' | 'to'>>;
+
+export const bankTransactionBreakdownQuerySchema = z.object({
+	interval: z.enum(BREAKDOWN_INTERVALS),
+	by: z.enum(BREAKDOWN_DIMENSIONS),
+	...periodRangeFields,
+}) satisfies z.ZodType<BankTransactionBreakdownQuery>;
+export const scopableBreakdownQuerySchema = periodScopable<BankTransactionBreakdownQuery, 'from' | 'to'>(
+	bankTransactionBreakdownQuerySchema,
+	RANGE_KEYS,
+) satisfies z.ZodType<PeriodScopable<BankTransactionBreakdownQuery, 'from' | 'to'>>;
+
+export const periodSpendingQuerySchema = withCustomPeriodEnd(
+	reportPeriodQueryObject,
+) satisfies z.ZodType<PeriodSpendingQuery>;
+export const scopablePeriodSpendingQuerySchema = periodScopableReportQuery<PeriodSpendingQuery>(
+	reportPeriodQueryObject,
+) satisfies z.ZodType<PeriodScopable<PeriodSpendingQuery, keyof ReportPeriodQuery>>;
+
+/** Why a report with a scope answered 400: the scope names a hidden account. An account that isn't the owner's is a 404 `bank_account_not_found`. */
+export type ReportErrorCode = 'hidden_account_in_report';
+
+export const REPORT_ERROR_MESSAGES: Record<ReportErrorCode, string> = {
+	hidden_account_in_report: "A hidden account can't be in a report. Turn off Hide from lists and totals first.",
+};

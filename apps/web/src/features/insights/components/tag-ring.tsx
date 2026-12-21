@@ -41,10 +41,7 @@ export function TagRing({
           className='transition-[stroke-dasharray,stroke] duration-200 motion-reduce:transition-none'
         />
       </svg>
-      <div
-        data-testid='donut-centre'
-        className='pointer-events-none absolute inset-0 grid grid-cols-1 place-content-center px-[18%] text-center'
-      >
+      <div className='pointer-events-none absolute inset-0 grid grid-cols-1 place-content-center px-[18%] text-center'>
         <span dir='auto' className='line-clamp-2 text-caption text-muted-foreground'>
           {shown.label}
         </span>

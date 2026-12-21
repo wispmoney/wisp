@@ -1,6 +1,5 @@
 import {ClassSerializerInterceptor, Module} from '@nestjs/common';
 import {APP_FILTER, APP_GUARD, APP_INTERCEPTOR} from '@nestjs/core';
-import {ThrottlerGuard} from '@nestjs/throttler';
 
 import {ConfigurationModule} from '@core/config/config.module';
 import {DatabaseModule} from '@core/database/database.module';
@@ -9,6 +8,7 @@ import {ErrorTrackingModule} from '@core/error-tracking/error-tracking.module';
 import {HealthModule} from '@core/health/health.module';
 import {QueueModule} from '@core/queue/queue.module';
 import {RateLimitModule} from '@core/rate-limit/rate-limit.module';
+import {RequestLimitGuard} from '@core/rate-limit/request-limit.guard';
 import {RedisModule} from '@core/redis/redis.module';
 import {SessionModule} from '@core/session/session.module';
 import {TimeModule} from '@core/time/time.module';
@@ -21,6 +21,7 @@ import {FileImportModule} from '@modules/file-import/file-import.module';
 import {ImportRemindersModule} from '@modules/import-reminders/import-reminders.module';
 import {NotificationsModule} from '@modules/notifications/notifications.module';
 import {OperatorModule} from '@modules/operator/operator.module';
+import {testDataModuleWhenTesting} from '@modules/test-data/test-data-switch';
 import {WebVitalsModule} from '@modules/web-vitals/web-vitals.module';
 
 @Module({
@@ -44,10 +45,11 @@ import {WebVitalsModule} from '@modules/web-vitals/web-vitals.module';
 		NotificationsModule,
 		OperatorModule,
 		WebVitalsModule,
+		testDataModuleWhenTesting(),
 	],
 	providers: [
 		{provide: APP_FILTER, useClass: McpExceptionFilter},
-		{provide: APP_GUARD, useClass: ThrottlerGuard},
+		{provide: APP_GUARD, useClass: RequestLimitGuard},
 		{provide: APP_INTERCEPTOR, useClass: ClassSerializerInterceptor},
 	],
 })

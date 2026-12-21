@@ -66,7 +66,9 @@ export function PropertyHeader({
         {tile}
         {title}
       </div>
-      {caption !== undefined && <p className='text-body-small text-muted-foreground'>{caption}</p>}
+      {caption !== undefined && (
+        <p className='min-w-0 text-body-small text-muted-foreground'>{caption}</p>
+      )}
     </header>
   );
 }

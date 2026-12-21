@@ -1,3 +1,5 @@
+import {z} from 'zod';
+
 import type {
 	BankTransactionCashFlowTreatment,
 	BankTransactionCategorizationSource,
@@ -7,6 +9,9 @@ import type {
 	CreditDebitIndicator,
 } from './transactions.js';
 import type {BankTransactionCategory} from './categories.js';
+import type {ErrorResponse} from './errors.js';
+import {queryNumber} from './query.js';
+import {characterText, nullAsMissing} from './request-fields.js';
 
 export const BANK_CONNECTION_STATUSES = [
 	'AUTHORIZED',
@@ -37,11 +42,80 @@ export const BANK_SYNC_STATUSES = [
 export type BankSyncStatus = (typeof BANK_SYNC_STATUSES)[number];
 
 /**
- * The `code` of a refused bank-connection request: imported files cannot be refreshed or re-authorized
- * (`file_connection_not_syncable`), only an imported-files account takes a balance from its owner
- * (`balance_from_bank`), and an account without `Account.bankSyncEnabled` imports files only (`bank_sync_not_enabled`).
+ * The `code` of a refused bank-connection or bank-account request:
+ * - Not found (404): `connection_not_found`, `bank_account_not_found` and `join_not_found` for one that isn't the
+ *   owner's.
+ * - Refused (409 unless named): imported files cannot be refreshed or re-authorized (`file_connection_not_syncable`), only
+ *   an imported-files account takes a balance from its owner (`balance_from_bank`), an account without
+ *   `Account.bankSyncEnabled` imports files only (`bank_sync_not_enabled`, 403), a connection to remove has accounts or
+ *   is still being set up (`connection_not_removable`), removing it with its accounts needs `DELETE` typed
+ *   (`removal_unconfirmed`, 400), a synced account's bank comes from its connection (`bank_from_connection`) and it is
+ *   removed with it (`synced_account_removal`), and accounts that can no longer be joined (`join_unavailable`).
+ * - Bank sync: bank sync is off on this server (`bank_sync_unavailable`, 503), the bank left the list of banks
+ *   (`bank_unavailable`, 400), the bank needs the browser's details (`browser_details_needed`, 400), the connection
+ *   isn't authorized (`connection_not_authorized`, 409), Wisp holds no usable bank session (`bank_access_missing`,
+ *   409), the bank's consent ended (`bank_access_ended`, 409), a sync or write already holds the connection
+ *   (`sync_running`, 409), the connection changed during the sync (`connection_changed`, 409), or the sync failed
+ *   before it finished (`sync_failed`, 408).
+ * - Wisp's side: busy (`wisp_busy`, 503), the list of banks (`banks_unavailable`, 502), starting a connection
+ *   (`connect_failed`, 500 or 502), reading the connection (`connection_unreadable`, 500) or saving a sync
+ *   (`sync_not_saved`, 500).
  */
-export type BankConnectionErrorCode = 'file_connection_not_syncable' | 'balance_from_bank' | 'bank_sync_not_enabled';
+export type BankConnectionErrorCode =
+	| 'file_connection_not_syncable'
+	| 'balance_from_bank'
+	| 'bank_sync_not_enabled'
+	| 'connection_not_found'
+	| 'bank_account_not_found'
+	| 'join_not_found'
+	| 'connection_not_removable'
+	| 'removal_unconfirmed'
+	| 'bank_from_connection'
+	| 'synced_account_removal'
+	| 'join_unavailable'
+	| 'bank_sync_unavailable'
+	| 'bank_unavailable'
+	| 'browser_details_needed'
+	| 'connection_not_authorized'
+	| 'bank_access_missing'
+	| 'bank_access_ended'
+	| 'sync_running'
+	| 'connection_changed'
+	| 'sync_failed'
+	| 'wisp_busy'
+	| 'banks_unavailable'
+	| 'connect_failed'
+	| 'connection_unreadable'
+	| 'sync_not_saved';
+
+export const BANK_CONNECTION_ERROR_MESSAGES: Record<BankConnectionErrorCode, string> = {
+	file_connection_not_syncable: 'Imported files are not synced with a bank.',
+	balance_from_bank: "This account's balance comes from its bank.",
+	bank_sync_not_enabled: "This account doesn't have bank sync. Import a statement file instead.",
+	connection_not_found: "Wisp couldn't find this bank connection.",
+	bank_account_not_found: "Wisp couldn't find this account.",
+	join_not_found: "Wisp couldn't find this join.",
+	connection_not_removable: "This bank connection can't be removed in its current state.",
+	removal_unconfirmed: 'Type DELETE to remove this bank connection.',
+	bank_from_connection: "A synced account's bank comes from its connection.",
+	synced_account_removal: 'To remove a synced account, remove its bank connection.',
+	join_unavailable: 'These accounts can no longer be joined. Reload and try again.',
+	bank_sync_unavailable: "Bank sync isn't available. Import a statement file instead.",
+	bank_unavailable: 'The selected bank is not available.',
+	browser_details_needed:
+		'This bank needs details from your browser to sync. Start the sync from Wisp in your browser.',
+	connection_not_authorized: "This bank connection isn't active. Reconnect the bank.",
+	bank_access_missing: 'Wisp has no access to this bank. Reconnect the bank.',
+	bank_access_ended: "Wisp's access to this bank has ended. Reconnect the bank.",
+	sync_running: 'A bank sync is already running.',
+	connection_changed: 'The bank connection changed during the sync. Try again.',
+	sync_failed: "Wisp couldn't sync this bank.",
+	wisp_busy: 'Wisp is busy right now. Try again in a moment.',
+	banks_unavailable: "Couldn't load the list of banks.",
+	connect_failed: "Couldn't start connecting the bank.",
+	connection_unreadable: "Couldn't process the bank connection.",
+	sync_not_saved: "Wisp couldn't save this sync.",
+};
 
 export type BankLogoReference = {metadataUrl: string};
 /** `GET /bank-connections/aspsps/logos/:country/:name`. */
@@ -59,7 +133,7 @@ export type BankConnectionAspsp = {
 /** `POST /bank-connections/authorize` body. */
 export type BankConnectionAuthorizationRequest = {
 	aspspName: string;
-	/** ISO 3166 alpha-2 country code. */
+	/** Two letters in either case, read in upper case: the bank's ISO 3166 alpha-2 country code. */
 	aspspCountry: string;
 };
 
@@ -144,7 +218,12 @@ export type BankAccountJoinUndo = {undoId: string; importedAccountId: string; un
  */
 export const BANK_ACCOUNT_JOIN_UNDO_ERROR_CODES = ['undo_expired', 'undo_changed'] as const;
 export type BankAccountJoinUndoErrorCode = (typeof BANK_ACCOUNT_JOIN_UNDO_ERROR_CODES)[number];
-export type BankAccountJoinUndoError = {statusCode: number; message: string; code: BankAccountJoinUndoErrorCode};
+export type BankAccountJoinUndoError = ErrorResponse<BankAccountJoinUndoErrorCode>;
+
+export const BANK_ACCOUNT_JOIN_UNDO_ERROR_MESSAGES: Record<BankAccountJoinUndoErrorCode, string> = {
+	undo_expired: 'A join can be undone for one hour. That hour has passed.',
+	undo_changed: "This account or its imports changed since the join, so it can't be undone.",
+};
 
 /**
  * `PUT /bank-connections/:connectionId/accounts/:accountId/balance`: the balance of an imported-files account today,
@@ -221,7 +300,6 @@ export type BankConnection = {
 	/** The last run that fetched everything; null when none has. */
 	lastSuccessfulSyncAt: string | null;
 	createdAt: string;
-	lastSyncError: string | null;
 	nextSyncAt: string | null;
 	syncStatus: BankSyncStatus;
 	/** The reporting currency; null while there is none or its amounts are being converted (`GET /reporting-currency`). */
@@ -275,7 +353,75 @@ export type BankSyncRun = {
 	balancesFetched: number;
 	transactionsFetched: number;
 	transactionsAdded: number;
-	errorMessage: string | null;
 	rateLimitSource: 'enable-banking' | null;
 	retryAfterSeconds: number | null;
 };
+
+export const bankConnectionAuthorizationRequestSchema = z.object({
+	aspspName: characterText(1, 255),
+	aspspCountry: z
+		.string()
+		.toUpperCase()
+		.regex(/^[A-Z]{2}$/),
+}) satisfies z.ZodType<BankConnectionAuthorizationRequest>;
+
+/** The query the bank's authorization page sends back to `GET /bank-connections/callback`. */
+export const bankConnectionCallbackQuerySchema = z.object({
+	state: characterText(0, 256).optional(),
+	code: characterText(0, 4096).optional(),
+	error: characterText(0, 100).optional(),
+	error_description: characterText(0, 1000).optional(),
+});
+export type BankConnectionCallbackQuery = z.output<typeof bankConnectionCallbackQuerySchema>;
+
+export const bankConnectionRemoveRequestSchema = z.object({
+	confirmation: nullAsMissing(z.string()),
+	keepAccounts: nullAsMissing(z.boolean()),
+}) satisfies z.ZodType<BankConnectionRemoveRequest>;
+
+export const BANKING_BALANCE_AMOUNT_INVALID = 'Enter an amount with at most two decimals.';
+
+export const setBankAccountBalanceRequestSchema = z.object({
+	amount: z
+		.string({error: BANKING_BALANCE_AMOUNT_INVALID})
+		.regex(/^-?\d{1,12}(\.\d{1,2})?$/, BANKING_BALANCE_AMOUNT_INVALID),
+}) satisfies z.ZodType<SetBankAccountBalanceRequest>;
+
+export const BANKING_ACCOUNT_BANK_NAME_REQUIRED = "Enter the bank's name.";
+
+export const updateBankAccountRequestSchema = z.object({
+	alias: characterText(0, BANK_ACCOUNT_ALIAS_MAX_LENGTH).nullish(),
+	isHidden: z.boolean().optional(),
+	bankName: z
+		.string({error: BANKING_ACCOUNT_BANK_NAME_REQUIRED})
+		.regex(/\S/, BANKING_ACCOUNT_BANK_NAME_REQUIRED)
+		.pipe(characterText(0, BANK_ACCOUNT_BANK_NAME_MAX_LENGTH))
+		.optional(),
+}) satisfies z.ZodType<UpdateBankAccountRequest>;
+
+/** The most pairs each list of `POST /bank-connections/join` takes. */
+export const BANK_ACCOUNT_JOIN_MAX_PAIRS = 100;
+
+const bankAccountJoinPairs = z
+	.array(z.object({importedAccountId: z.uuidv4(), syncedAccountId: z.uuidv4()}))
+	.max(BANK_ACCOUNT_JOIN_MAX_PAIRS);
+
+export const bankAccountJoinRequestSchema = z.object({
+	join: bankAccountJoinPairs,
+	keepApart: bankAccountJoinPairs,
+}) satisfies z.ZodType<BankAccountJoinRequest>;
+
+export const BANKING_ACCOUNT_REMOVAL_CONFIRMATION_REQUIRED = 'Type DELETE to remove this account for good.';
+
+export const bankAccountRemoveRequestSchema = z.object({
+	confirmation: z.literal('DELETE', {error: BANKING_ACCOUNT_REMOVAL_CONFIRMATION_REQUIRED}),
+}) satisfies z.ZodType<BankAccountRemoveRequest>;
+
+export const BANK_CONNECTION_TRANSACTIONS_DEFAULT_LIMIT = 25;
+export const BANK_CONNECTION_TRANSACTIONS_MAX_LIMIT = 100;
+
+export const bankConnectionTransactionsQuerySchema = z.object({
+	limit: queryNumber(z.int().min(1).max(BANK_CONNECTION_TRANSACTIONS_MAX_LIMIT)).default(
+		BANK_CONNECTION_TRANSACTIONS_DEFAULT_LIMIT,
+	),
+}) satisfies z.ZodType<BankConnectionTransactionsQuery>;

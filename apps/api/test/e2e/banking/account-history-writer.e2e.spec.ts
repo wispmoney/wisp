@@ -1,4 +1,4 @@
-import {INestApplication, NotFoundException} from '@nestjs/common';
+import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {DataSource, Repository} from 'typeorm';
 
@@ -307,7 +307,10 @@ describe('AccountHistoryWriterService', () => {
 				{syncCoveredFrom: day(30), syncCoveredThrough: day(5), transactionsFetchedThrough: day(5)},
 			);
 			const savings = await fixtures.createBankAccount(connection, {name: 'Savings'});
-			const [counterpart] = await fixtures.createTransactions(savings, [{amount: '7.50', bookingDate: day(2)}]);
+			const [counterpart, savingsPending] = await fixtures.createTransactions(savings, [
+				{amount: '7.50', bookingDate: day(2)},
+				{amount: '-3.00', bookingDate: day(3), transactionStatus: 'PDNG'},
+			]);
 			const shop = booked({
 				bookingDate: day(4),
 				valueDate: day(4),
@@ -317,18 +320,24 @@ describe('AccountHistoryWriterService', () => {
 
 			const first = await recordFetch(owner, connection, bankAccount.id, {
 				dateFrom: day(12),
-				transactions: [pending('CARD-1', '20.00', day(3)), pending('CARD-2', '7.50', day(2)), shop, shop],
+				transactions: [
+					pending('CARD-0', '20.00', day(3)),
+					pending('CARD-1', '20.00', day(3)),
+					pending('CARD-2', '7.50', day(2)),
+					shop,
+					shop,
+				],
 			});
 			const stored = await rowsOf(bankAccount.id);
 			expect(first).toEqual({
-				transactionsAdded: 4,
+				transactionsAdded: 5,
 				change: {
 					kind: 'sync-write',
 					writtenIds: expect.arrayContaining(stored.map(({id}) => id)),
 					formerCounterpartIds: [],
 				},
 			});
-			expect(first.change.writtenIds).toHaveLength(4);
+			expect(first.change.writtenIds).toHaveLength(5);
 			expect(stored.find(({description}) => description === 'Example Shop')).toMatchObject({
 				merchantLocation: {city: 'Exampletown', region: 'Example Region', country: 'NL'},
 			});
@@ -380,6 +389,29 @@ describe('AccountHistoryWriterService', () => {
 				syncCoveredThrough: today,
 				transactionsFetchedThrough: today,
 			});
+			expect(await fixtures.bankAccounts.findOneByOrFail({id: savings.id})).toMatchObject({
+				syncCoveredFrom: null,
+				syncCoveredThrough: null,
+				transactionsFetchedThrough: null,
+			});
+			expect((await rowsOf(savings.id)).map(({id}) => id).sort()).toEqual(
+				[counterpart.id, savingsPending.id].sort(),
+			);
+
+			const repeated = pending('CARD-3', '20.00', day(3));
+			const third = await recordFetch(owner, connection, bankAccount.id, {
+				dateFrom: day(12),
+				transactions: [repeated, repeated],
+			});
+
+			expect(third.transactionsAdded).toBe(2);
+			const afterRepeat = await rowsOf(bankAccount.id);
+			expect(afterRepeat).toHaveLength(5);
+			expect(afterRepeat.filter(({entryReference}) => entryReference === 'CARD-3')).toHaveLength(2);
+			expect(afterRepeat.find(({id}) => id === card1.id)).toMatchObject({
+				transactionStatus: 'BOOK',
+				description: 'Example Card CARD-1',
+			});
 		});
 
 		it("refuses a fetch of another owner's account and writes nothing", async () => {
@@ -391,7 +423,7 @@ describe('AccountHistoryWriterService', () => {
 					transactions: [booked({entryReference: 'BANK-1', bookingDate: day(3), valueDate: day(3)})],
 					dateFrom: day(10),
 				}),
-			).rejects.toBeInstanceOf(NotFoundException);
+			).rejects.toMatchObject({status: 404, code: 'bank_account_not_found'});
 
 			expect(await fixtures.transactions.findBy({bankAccountId: bankAccount.id})).toEqual([]);
 			expect(await fixtures.bankAccounts.findOneByOrFail({id: bankAccount.id})).toMatchObject({
@@ -492,6 +524,10 @@ describe('AccountHistoryWriterService', () => {
 
 		it('gives a fetched row in the reporting currency its own amount, leaves another currency to the conversion, and clears a converted amount whose inputs changed', async () => {
 			const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+			const otherAccount = await fixtures.createBankAccount(connection, {currency: 'EUR'});
+			const [otherRow] = await fixtures.createTransactions(otherAccount, [
+				{bookingDate: day(3), amount: '-5.00'},
+			]);
 			const onDay = (fields: Partial<EnableBankingTransaction>) =>
 				booked({bookingDate: day(3), valueDate: day(3), ...fields});
 			await recordFetch(owner, connection, bankAccount.id, {
@@ -522,6 +558,7 @@ describe('AccountHistoryWriterService', () => {
 				'USD-1': unconverted,
 				'USD-2': unconverted,
 			});
+			expect(await fixtures.transactions.findOneByOrFail({id: otherRow.id})).toMatchObject(unconverted);
 
 			for (const [entryReference, amount] of [
 				['USD-1', '-18.00'],
@@ -693,7 +730,7 @@ describe('AccountHistoryWriterService', () => {
 						insert([fileRow('FILE-1', '5.00', day(3))], {statementNumbering: null}),
 					),
 				),
-			).rejects.toBeInstanceOf(NotFoundException);
+			).rejects.toMatchObject({status: 404, code: 'bank_account_not_found'});
 
 			expect(await fixtures.transactions.findBy({bankAccountId: bankAccount.id})).toEqual([]);
 		});
@@ -710,7 +747,7 @@ describe('AccountHistoryWriterService', () => {
 						insert([fileRow('FILE-1', '5.00', day(3))], {statementNumbering: null}),
 					),
 				),
-			).rejects.toBeInstanceOf(NotFoundException);
+			).rejects.toMatchObject({status: 404, code: 'import_not_found'});
 
 			expect(await fixtures.transactions.findBy({bankAccountId: bankAccount.id})).toEqual([]);
 		});

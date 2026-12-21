@@ -1,22 +1,18 @@
-import type {CreatedPersonalAccessToken} from '@wisp/contracts';
+import type {Page} from '@playwright/test';
+import type {CreatedPersonalAccessToken, PersonalAccessTokenCreateRequest} from '@wisp/contracts';
 
-import {API_URL, expect, test} from '../../fixtures';
-import {overSettings, settingsDialog} from '../../utils/settings';
+import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
+import {recordCopies} from '../../utils/clipboard';
 
-test.use({storageState: {cookies: [], origins: []}});
-
-test('a signed-in account creates a one-time token and revokes its read-only access', async ({
+test('a signed-in account creates a one-time token with read-only access that is shown only once', async ({
   page,
   freshAccount,
-  browserName,
 }) => {
-  // Playwright: only Chromium lets a test read the clipboard back; WebKit still runs the copy itself.
-  const canReadClipboard = browserName === 'chromium';
-  if (canReadClipboard)
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const copies = await recordCopies(page);
   await page.goto('/settings/integrations');
-  await expect(page.getByTestId('app-nav')).toBeVisible();
-  const settings = settingsDialog(page);
+  const settings = settingsDialog(page).root;
+  await expect(settings).toBeVisible();
+  const tokens = settings.getByRole('region', {name: 'Access tokens', exact: true});
   await expect(settings.getByText('No access tokens yet.')).toBeVisible();
   await settings.getByRole('button', {name: 'New token', exact: true}).click();
   const dialog = settings.getByRole('region', {name: 'New access token'});
@@ -36,25 +32,18 @@ test('a signed-in account creates a one-time token and revokes its read-only acc
   await expect(dialog.getByLabel('Access token', {exact: true})).toHaveValue(secret);
   await dialog.getByRole('button', {name: 'Copy token', exact: true}).click();
   await expect(dialog.getByRole('button', {name: 'Copied', exact: true})).toBeVisible();
-  if (canReadClipboard) {
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(secret);
-  }
-  const bearerHeaders = {Authorization: `Bearer ${secret}`};
+  expect(await copies()).toEqual([secret]);
   expect(
-    (await page.request.get(`${API_URL}/bank-connections`, {headers: bearerHeaders})).status(),
+    (
+      await page.request.get(`${API_URL}/bank-connections`, {
+        headers: {Authorization: `Bearer ${secret}`},
+      })
+    ).status(),
   ).toBe(200);
   await dialog.getByRole('button', {name: 'Done', exact: true}).click();
   await expect(dialog).toBeHidden();
-  const row = page.getByTestId('access-token-row');
+  const row = tokens.getByRole('listitem');
   await expect(row).toContainText('Example API integration');
-  const revoke = row.getByRole('button', {name: 'Revoke Example API integration'});
-  await revoke.click();
-  const confirmation = overSettings(page);
-  await expect(confirmation).toContainText(metadata.prefix);
-  await expect(confirmation).not.toContainText(secret);
-  await page.keyboard.press('Escape');
-  await expect(confirmation).toBeHidden();
-  await expect(settings).toBeVisible();
   await expect(page.locator('body')).not.toContainText(secret);
   await page.reload();
   await expect(row).toContainText('Example API integration');
@@ -69,7 +58,51 @@ test('a signed-in account creates a one-time token and revokes its read-only acc
     expect.objectContaining({id: metadata.id, scopes: ['read']}),
   ]);
   expect(await listed.text()).not.toContain(secret);
-  await revoke.click();
+});
+
+async function openRevocation(page: Page, password: string) {
+  const createdResponse = await page.request.post(`${API_URL}/personal-access-tokens`, {
+    data: {name: 'Example API integration', password} satisfies PersonalAccessTokenCreateRequest,
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(createdResponse.status()).toBe(201);
+  const metadata = (await createdResponse.json()) as CreatedPersonalAccessToken;
+  const bearerHeaders = {Authorization: `Bearer ${metadata.token}`};
+  expect(
+    (await page.request.get(`${API_URL}/bank-connections`, {headers: bearerHeaders})).status(),
+  ).toBe(200);
+  await page.goto('/settings/integrations');
+  const settings = settingsDialog(page).root;
+  const row = settings
+    .getByRole('region', {name: 'Access tokens', exact: true})
+    .getByRole('listitem');
+  await row.getByRole('button', {name: 'Revoke Example API integration'}).click();
+  const confirmation = page.getByRole('dialog', {name: 'Revoke Example API integration?'});
+  return {metadata, bearerHeaders, settings, row, confirmation};
+}
+
+test('revoking a token asks first, and Escape keeps the token', async ({page, freshAccount}) => {
+  const {metadata, bearerHeaders, settings, row, confirmation} = await openRevocation(
+    page,
+    freshAccount.password,
+  );
+  await expect(confirmation).toContainText(metadata.prefix);
+  await expect(confirmation).not.toContainText(metadata.token);
+  await page.keyboard.press('Escape');
+  await expect(confirmation).toBeHidden();
+  await expect(settings).toBeVisible();
+  await expect(row).toContainText('Example API integration');
+  await expect(page.locator('body')).not.toContainText(metadata.token);
+  expect(
+    (await page.request.get(`${API_URL}/bank-connections`, {headers: bearerHeaders})).status(),
+  ).toBe(200);
+});
+
+test("a confirmed revocation ends the token's access", async ({page, freshAccount}) => {
+  const {metadata, bearerHeaders, settings, row, confirmation} = await openRevocation(
+    page,
+    freshAccount.password,
+  );
   const revokedResponse = page.waitForResponse(
     (response) =>
       response.url() === `${API_URL}/personal-access-tokens/${metadata.id}` &&

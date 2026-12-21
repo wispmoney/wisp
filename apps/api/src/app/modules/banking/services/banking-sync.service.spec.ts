@@ -1,7 +1,6 @@
 import Redis from 'ioredis';
 import {DataSource} from 'typeorm';
 
-import {BANKING_INTEGRATION_OFF, BANKING_SERVICE_UNAVAILABLE} from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {BankSyncRun} from '../bank-sync-run.entity';
@@ -69,6 +68,17 @@ function createBankingSyncService(
 	);
 }
 
+function emptyQueryBuilder(): unknown {
+	const results: Record<string, () => Promise<unknown>> = {
+		getRawMany: async () => [],
+		getMany: async () => [],
+		getRawOne: async () => undefined,
+		execute: async () => ({raw: [], affected: 0}),
+	};
+	const builder: object = new Proxy({}, {get: (_target, name: string) => results[name] ?? (() => builder)});
+	return builder;
+}
+
 describe('BankingSyncService disabled integration', () => {
 	it('skips automatic sync without touching persistence', async () => {
 		const bankConnectionRepository = {findOne: jest.fn()};
@@ -87,7 +97,7 @@ describe('BankingSyncService disabled integration', () => {
 				{ipAddress: '192.0.2.42'},
 				new AbortController().signal,
 			),
-		).rejects.toMatchObject({status: 503, message: BANKING_INTEGRATION_OFF});
+		).rejects.toMatchObject({status: 503, code: 'bank_sync_unavailable'});
 		expect(bankConnectionRepository.findOne).not.toHaveBeenCalled();
 	});
 });
@@ -173,8 +183,12 @@ type LockOwner = {
 	expiresAt: number;
 };
 
-const transactionQuery = () =>
-	jest.fn(async (sql: string) => (sql.includes('FOR KEY SHARE OF bank_account') ? [{id: 'bank-account-id'}] : []));
+const transactionQueryRunner = () => ({
+	query: jest.fn(async (sql: string) => ({
+		records: sql.includes('FOR KEY SHARE') ? [{id: 'bank-account-id'}] : [],
+		affected: 0,
+	})),
+});
 
 describe('BankingSyncService synchronization lock', () => {
 	let service: BankingSyncService;
@@ -251,7 +265,6 @@ describe('BankingSyncService synchronization lock', () => {
 			consentValidUntil: new Date(Date.now() + 60 * 60 * 1000),
 			nextSyncAt: new Date(Date.now() - 1),
 			lastSyncedAt: null,
-			lastSyncError: null,
 			account: {id: 'account-id', bankSyncEnabled: true},
 		} as unknown as BankConnection;
 		const bankAccount = {
@@ -272,7 +285,6 @@ describe('BankingSyncService synchronization lock', () => {
 			accountsFetched: 1,
 			balancesFetched: 0,
 			transactionsFetched: 0,
-			errorMessage: null,
 		} as unknown as BankSyncRun;
 
 		bankConnectionRepository = {
@@ -297,14 +309,16 @@ describe('BankingSyncService synchronization lock', () => {
 			insert: jest.fn().mockResolvedValue(undefined),
 			upsert: jest.fn().mockResolvedValue(undefined),
 			update: jest.fn().mockResolvedValue({affected: 1}),
-			createQueryBuilder: jest.fn(),
+			createQueryBuilder: jest.fn(emptyQueryBuilder),
 			manager: {},
 		};
 		const dataSource = {
 			transaction: jest.fn(async (callback: (manager: unknown) => Promise<void>) =>
 				callback({
 					getRepository: jest.fn().mockReturnValue(transactionRepository),
-					query: transactionQuery(),
+					query: jest.fn().mockResolvedValue([]),
+					queryRunner: transactionQueryRunner(),
+					createQueryBuilder: jest.fn(emptyQueryBuilder),
 				}),
 			),
 			getRepository: jest.fn().mockReturnValue(transactionRepository),
@@ -422,7 +436,6 @@ describe('BankingSyncService synchronization lock', () => {
 				syncStartedAt: expect.any(Date),
 			}),
 			expect.objectContaining({
-				lastSyncError: "Wisp couldn't save this sync.",
 				syncStatus: 'FAILED',
 				nextSyncAt: expect.any(Date),
 			}),
@@ -468,7 +481,9 @@ describe('BankingSyncService synchronization lock', () => {
 				transaction: jest.fn(async (callback: (manager: unknown) => Promise<void>) =>
 					callback({
 						getRepository: jest.fn().mockReturnValue(transactionRepository),
-						query: transactionQuery(),
+						query: jest.fn().mockResolvedValue([]),
+						queryRunner: transactionQueryRunner(),
+						createQueryBuilder: jest.fn(emptyQueryBuilder),
 					}),
 				),
 				getRepository: jest.fn().mockReturnValue(transactionRepository),
@@ -503,7 +518,9 @@ describe('BankingSyncService synchronization lock', () => {
 					await loseLockAtNextRenewal();
 					await callback({
 						getRepository: jest.fn().mockReturnValue(transactionRepository),
-						query: transactionQuery(),
+						query: jest.fn().mockResolvedValue([]),
+						queryRunner: transactionQueryRunner(),
+						createQueryBuilder: jest.fn(emptyQueryBuilder),
 					});
 					committed = true;
 				}),
@@ -515,13 +532,16 @@ describe('BankingSyncService synchronization lock', () => {
 			configurationService,
 		});
 
-		await expect(service.synchronizeAutomatically('connection-id')).rejects.toThrow(BANKING_SERVICE_UNAVAILABLE);
+		await expect(service.synchronizeAutomatically('connection-id')).rejects.toMatchObject({
+			status: 503,
+			code: 'wisp_busy',
+		});
 		expect(committed).toBe(false);
 	});
 
 	it('cancels the synchronization when renewal loses lock ownership', async () => {
 		const firstSync = service.synchronizeAutomatically('connection-id');
-		const firstSyncResult = expect(firstSync).rejects.toThrow(BANKING_SERVICE_UNAVAILABLE);
+		const firstSyncResult = expect(firstSync).rejects.toMatchObject({status: 503, code: 'wisp_busy'});
 		await jest.advanceTimersByTimeAsync(0);
 
 		const requestSignal = enableBankingClient.getAccountTransactions.mock.calls[0][2] as AbortSignal;

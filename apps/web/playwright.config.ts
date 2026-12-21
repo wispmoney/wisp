@@ -62,6 +62,8 @@ export default defineConfig({
     },
   ],
   testDir: './test',
+  testMatch: 'e2e/**/*.spec.ts',
+  tsconfig: './tsconfig.app.json',
   timeout: 10000,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
@@ -74,10 +76,6 @@ export default defineConfig({
   },
   projects: [
     {
-      name: 'setup',
-      testMatch: 'auth.setup.ts',
-    },
-    {
       name: 'catalogue',
       testMatch: catalogueSpecs,
       use: {...devices['Desktop Chrome'], baseURL: catalogueUrl},
@@ -85,9 +83,8 @@ export default defineConfig({
     {
       name: 'chromium',
       // Chromium: the headless shell never restores pages from the back-forward cache.
-      testIgnore: [backForwardCacheSpec, catalogueSpecs],
+      testIgnore: backForwardCacheSpec,
       use: {...devices['Desktop Chrome']},
-      dependencies: ['setup'],
     },
     {
       name: 'chrome',
@@ -104,15 +101,14 @@ export default defineConfig({
       // Playwright: its Firefox build keeps every page out of the back-forward cache.
       testMatch: [backForwardCacheSpec, ...mainFlowSpecs],
       use: {...devices['Desktop Firefox']},
-      dependencies: ['setup'],
     },
     {
       // iOS: every browser runs on WebKit.
       name: 'webkit',
       testIgnore: [
         everyPageSpec,
-        catalogueSpecs,
         'e2e/home/offline.spec.ts',
+        'e2e/auth/logout-and-sessions.spec.ts',
         'e2e/auth/network-resilience.spec.ts',
         'e2e/banking/offline-retention.spec.ts',
         'e2e/settings/notification-alerts.spec.ts',
@@ -122,7 +118,6 @@ export default defineConfig({
         // Playwright: in WebKit, `page.route` does not see service-worker requests.
         serviceWorkers: 'block',
       },
-      dependencies: ['setup'],
     },
   ],
 });

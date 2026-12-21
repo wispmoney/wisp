@@ -15,10 +15,6 @@ export function signupCodeKey(prefix: string, accountId: Account['id']) {
 	return `${prefix}:signup:${accountId}`;
 }
 
-export function signupCodeSendsKey(prefix: string, email: Account['email']) {
-	return `${prefix}:signup-sends:${hashSecret(email)}`;
-}
-
 export function addressInUseNoticesKey(prefix: string, email: Account['email']) {
 	return `${prefix}:address-in-use-notices:${hashSecret(email)}`;
 }
@@ -38,8 +34,4 @@ export async function revokePasswordResetToken(redis: Redis, prefix: string, acc
 
 export function twoFactorSetupKey(prefix: string, accountId: Account['id']) {
 	return `${prefix}:two-factor-setup:${accountId}`;
-}
-
-export function accountCodeKeys(prefix: string, accountId: Account['id']) {
-	return [signupCodeKey(prefix, accountId), emailChangeKey(prefix, accountId), twoFactorSetupKey(prefix, accountId)];
 }

@@ -4,7 +4,7 @@ export type AiPlan = 'FREE' | 'SUBSCRIBER';
 
 export type AllowanceSize = {max: number; dailyRefill: number};
 
-export type StoredAllowance = {balance: number; updatedOn: string} | null;
+type StoredAllowance = {balance: number; updatedOn: string} | null;
 
 export function aiPlanOf(account: {bankSyncEnabled: boolean}): AiPlan {
 	return account.bankSyncEnabled ? 'SUBSCRIBER' : 'FREE';

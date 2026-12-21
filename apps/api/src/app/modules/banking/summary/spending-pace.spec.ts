@@ -1,12 +1,8 @@
+import {USUAL_PACE_MONTHS} from '@wisp/contracts';
+
 import {calendarGrid} from './calendar';
-import {
-	type DailyCents,
-	type HomePaceInput,
-	buildHomePace,
-	buildSpendingPace,
-	comparedPaces,
-	usualPaceMonths,
-} from './spending-pace';
+import {completePeriodsBefore} from './spending-comparison';
+import {type DailyCents, type HomePaceInput, buildHomePace, buildSpendingPace, comparedPaces} from './spending-pace';
 
 const cents = (entries: Record<number, number>) =>
 	new Map(Object.entries(entries).map(([day, value]) => [Number(day), BigInt(value)]));
@@ -113,7 +109,8 @@ describe('usual pace', () => {
 		],
 		['no data', [], []],
 	])('averages the months before this one that the data covers whole, six at most: %s', (_, days, expected) => {
-		expect(usualPaceMonths('2026-10', days)).toEqual(expected);
+		const months = completePeriodsBefore('2026-10-01', calendarGrid('month'), days, USUAL_PACE_MONTHS);
+		expect(months.map((start) => start.slice(0, 7))).toEqual(expected);
 	});
 
 	it('averages the newest six complete months, each through the same day of the month', () => {
@@ -127,7 +124,7 @@ describe('usual pace', () => {
 		const pace = monthPace({
 			month: '2026-10',
 			asOf: '2026-10-14',
-			lastCoveredDay: '2026-10-14',
+			through: '2026-10-14',
 			coveredDays: covered('2025-11-03', '2026-10-14'),
 			spending,
 		});
@@ -147,7 +144,7 @@ describe('usual pace', () => {
 		const pace = monthPace({
 			month: '2026-02',
 			asOf: '2026-02-12',
-			lastCoveredDay: '2026-02-12',
+			through: '2026-02-12',
 			coveredDays: covered('2025-12-01', '2026-02-12'),
 			spending,
 		});
@@ -164,7 +161,7 @@ describe('usual pace', () => {
 			monthPace({
 				month: '2026-10',
 				asOf: '2026-10-05',
-				lastCoveredDay: '2026-10-05',
+				through: '2026-10-05',
 				coveredDays: covered(from, '2026-10-05'),
 				spending,
 			});
@@ -180,11 +177,11 @@ describe('usual pace', () => {
 			['2026-09', cents({1: 3000})],
 			['2026-10', cents({1: 500, 15: 400, 20: 99_900})],
 		]);
-		const through = (lastCoveredDay: string | null) =>
+		const through = (day: string | null, lastCoveredDay = day) =>
 			monthPace({
 				month: '2026-10',
 				asOf: '2026-10-19',
-				lastCoveredDay,
+				through: day,
 				coveredDays: lastCoveredDay ? covered('2026-08-01', lastCoveredDay) : [],
 				spending,
 			});
@@ -196,7 +193,7 @@ describe('usual pace', () => {
 		const gapped = monthPace({
 			month: '2026-10',
 			asOf: '2026-10-19',
-			lastCoveredDay: '2026-10-15',
+			through: '2026-10-15',
 			coveredDays: [...covered('2026-08-01', '2026-10-05'), ...covered('2026-10-09', '2026-10-15')],
 			spending,
 		});
@@ -205,7 +202,7 @@ describe('usual pace', () => {
 			{from: 6, to: 8},
 			{from: 16, to: 18},
 		]);
-		expect(through('2026-09-30')).toEqual({
+		expect(through(null, '2026-09-30')).toEqual({
 			daily: [],
 			uncovered: [{from: 1, to: 18}],
 			usual: expect.objectContaining({byLastCoveredDay: '0.00', month: '20.00'}),
@@ -218,7 +215,7 @@ describe('usual pace', () => {
 			grid: calendarGrid('week'),
 			start: '2026-10-05',
 			asOf: '2026-10-18',
-			lastCoveredDay: '2026-10-18',
+			through: '2026-10-11',
 			coveredDays: [...covered('2026-09-01', '2026-10-08'), ...covered('2026-10-17', '2026-10-18')],
 			spending: new Map([['2026-10-05', cents({1: 500, 3: 200})]]),
 		});

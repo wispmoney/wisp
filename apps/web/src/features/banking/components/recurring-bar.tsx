@@ -28,7 +28,7 @@ export function RecurringBar({title, segments}: {title: string; segments: BarSeg
     ? {when: read.label, amount: read.amount, icon: read.icon}
     : null;
   return (
-    <section aria-labelledby={id} data-testid='recurring-chart' className='mt-4 grid grid-cols-1'>
+    <section aria-labelledby={id} className='mt-4 grid grid-cols-1'>
       <PanelChartTitle id={id} as='h2' title={title} note={note} />
       <div
         ref={bar}

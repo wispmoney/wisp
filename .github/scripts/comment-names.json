@@ -1,6 +1,5 @@
 [
   "@nest-lab/throttler-storage-redis",
-  "@tanstack/zod-adapter",
   "ABN AMRO",
   "AbortSignal",
   "actionlint",
@@ -28,7 +27,6 @@
   "CAMT.053",
   "Chrome",
   "Chromium",
-  "class-validator",
   "Claude",
   "Claude Code",
   "comdirect",
@@ -120,7 +118,6 @@
   "Prettier",
   "PSD2",
   "QFX",
-  "QR",
   "Rabobank",
   "Radix",
   "Raiffeisen Austria",

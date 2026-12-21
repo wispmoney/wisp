@@ -69,7 +69,8 @@ export function FileChoice({
       />
       {canDrop ? (
         <div
-          data-testid='bank-import-drop-area'
+          role='group'
+          aria-label='Drop statement files here'
           data-over={over || undefined}
           onDragEnter={(event) => {
             if (!dragHasFiles(event)) return;

@@ -1,14 +1,15 @@
-import {Injectable, NotFoundException} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import type {BankAccountBalanceSource} from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
 
 import {dateInTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 
-import {BANKING_ACCOUNT_NOT_FOUND} from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
+import {BankTransaction} from '../bank-transaction.entity';
 import {BalanceFromBankException} from '../errors/balance-from-bank.exception';
+import {bankAccountNotFound} from '../errors/banking-errors';
 import {
 	BalanceAnchor,
 	FILE_ANCHOR_MAX_DAYS,
@@ -20,9 +21,27 @@ import {
 import {BANK_CONNECTION_PROVIDERS} from './banking-sync.constants';
 import {ImportedRowRecordsRegistry} from './imported-row-records';
 
-export const FILE_ACCOUNT_BALANCE_TYPE = 'CLBD';
+const FILE_ACCOUNT_BALANCE_TYPE = 'CLBD';
 
 export type FileAccountBalance = Pick<BankAccount, 'currentBalanceAmount' | 'currentBalanceType' | 'balanceUpdatedAt'>;
+
+type BalanceSource = {source: BankAccountBalanceSource; date: string | null};
+
+export async function findOwnedFileAccount(
+	manager: EntityManager,
+	ownerId: Account['id'],
+	connectionId: BankConnection['id'],
+	bankAccountId: BankAccount['id'],
+	refusal: () => Error,
+): Promise<BankAccount> {
+	const owned = await manager.getRepository(BankAccount).findOne({
+		where: {id: bankAccountId, bankConnection: {id: connectionId, accountId: ownerId}},
+		relations: {bankConnection: true},
+	});
+	if (!owned) throw bankAccountNotFound();
+	if (owned.bankConnection.provider !== BANK_CONNECTION_PROVIDERS.FILE) throw refusal();
+	return owned;
+}
 
 @Injectable()
 export class FileAccountBalanceService {
@@ -37,12 +56,13 @@ export class FileAccountBalanceService {
 		bankAccountId: BankAccount['id'],
 		amount: string,
 	): Promise<void> {
-		const owned = await this.dataSource.getRepository(BankAccount).findOne({
-			where: {id: bankAccountId, bankConnection: {id: connectionId, accountId: owner.id}},
-			relations: {bankConnection: true},
-		});
-		if (!owned) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
-		if (owned.bankConnection.provider !== BANK_CONNECTION_PROVIDERS.FILE) throw new BalanceFromBankException();
+		const owned = await findOwnedFileAccount(
+			this.dataSource.manager,
+			owner.id,
+			connectionId,
+			bankAccountId,
+			() => new BalanceFromBankException(),
+		);
 		await this.dataSource.transaction(async (manager) => {
 			const connection = await manager.getRepository(BankConnection).findOne({
 				where: {id: connectionId, accountId: owner.id, provider: BANK_CONNECTION_PROVIDERS.FILE},
@@ -53,7 +73,7 @@ export class FileAccountBalanceService {
 				(await manager
 					.getRepository(BankAccount)
 					.findOne({where: {id: owned.id, bankConnection: {id: connection.id}}}));
-			if (!account) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+			if (!account) throw bankAccountNotFound();
 			await manager
 				.getRepository(BankAccount)
 				.update(
@@ -110,8 +130,8 @@ export class FileAccountBalanceService {
 			BankAccount,
 			'id' | 'currentBalanceAmount' | 'statedBalanceAmount' | 'statedBalanceDate'
 		> & {provider: string})[],
-	): Promise<Map<BankAccount['id'], {source: BankAccountBalanceSource; date: string | null} | null>> {
-		const sources = new Map<BankAccount['id'], {source: BankAccountBalanceSource; date: string | null} | null>();
+	): Promise<Map<BankAccount['id'], BalanceSource | null>> {
+		const sources = new Map<BankAccount['id'], BalanceSource | null>();
 		for (const account of accounts) {
 			if (account.currentBalanceAmount === null) sources.set(account.id, null);
 			else if (account.provider !== BANK_CONNECTION_PROVIDERS.FILE)
@@ -153,18 +173,28 @@ export class FileAccountBalanceService {
 	}
 
 	private async findRowAnchor(manager: EntityManager, bankAccountId: BankAccount['id']): Promise<FileAnchor | null> {
-		const rows: StatedBalanceRow[] = await manager.query(
-			`SELECT to_char(t."bookingDate", 'YYYY-MM-DD') AS "bookingDate", t."amount"::text AS "amount",
-				t."balanceAfterAmount"::text AS "balanceAfter"
-			FROM "bank_transactions" t
-			WHERE t."bankAccountId" = $1 AND t."balanceAfterAmount" IS NOT NULL AND t."bookingDate" IN (
-				SELECT DISTINCT d."bookingDate" FROM "bank_transactions" d
-				WHERE d."bankAccountId" = $1 AND d."balanceAfterAmount" IS NOT NULL AND d."bookingDate" IS NOT NULL
-				ORDER BY d."bookingDate" DESC
-				LIMIT $2
-			)`,
-			[bankAccountId, FILE_ANCHOR_MAX_DAYS],
-		);
+		const rows = await manager
+			.getRepository(BankTransaction)
+			.createQueryBuilder('t')
+			.select(`to_char(t.bookingDate, 'YYYY-MM-DD')`, 'bookingDate')
+			.addSelect('t."amount"::text', 'amount')
+			.addSelect('t."balanceAfterAmount"::text', 'balanceAfter')
+			.where('t.bankAccountId = :bankAccountId', {bankAccountId})
+			.andWhere('t.balanceAfterAmount IS NOT NULL')
+			.andWhere(
+				(query) =>
+					`t.bookingDate IN ${query
+						.subQuery()
+						.select('DISTINCT d.bookingDate')
+						.from(BankTransaction, 'd')
+						.where('d.bankAccountId = :bankAccountId')
+						.andWhere('d.balanceAfterAmount IS NOT NULL')
+						.andWhere('d.bookingDate IS NOT NULL')
+						.orderBy('d.bookingDate', 'DESC')
+						.limit(FILE_ANCHOR_MAX_DAYS)
+						.getQuery()}`,
+			)
+			.getRawMany<StatedBalanceRow>();
 		return findFileAnchor(rows);
 	}
 
@@ -173,13 +203,17 @@ export class FileAccountBalanceService {
 		bankAccountId: BankAccount['id'],
 		anchor: FileAnchor,
 	): Promise<FileAccountBalance> {
-		const [{amount, reported}]: Array<{amount: string; reported: string}> = await manager.query(
-			`SELECT ($3::numeric + COALESCE(SUM(t."amount") FILTER (WHERE t."bookingDate" > $2::date), 0))::text AS "amount",
-				to_char(GREATEST($2::date, MAX(t."bookingDate")), 'YYYY-MM-DD') AS "reported"
-			FROM "bank_transactions" t
-			WHERE t."bankAccountId" = $1`,
-			[bankAccountId, anchor.date, anchor.amount],
-		);
+		const {amount, reported} = (await manager
+			.getRepository(BankTransaction)
+			.createQueryBuilder('t')
+			.select(
+				'((:anchorAmount)::numeric + COALESCE(SUM(t.amount) FILTER (WHERE t.bookingDate > (:anchorDate)::date), 0))::text',
+				'amount',
+			)
+			.addSelect(`to_char(GREATEST((:anchorDate)::date, MAX(t.bookingDate)), 'YYYY-MM-DD')`, 'reported')
+			.where('t.bankAccountId = :bankAccountId', {bankAccountId})
+			.setParameters({anchorAmount: anchor.amount, anchorDate: anchor.date})
+			.getRawOne<{amount: string; reported: string}>())!;
 		return {
 			currentBalanceAmount: amount,
 			currentBalanceType: FILE_ACCOUNT_BALANCE_TYPE,

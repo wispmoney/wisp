@@ -26,8 +26,8 @@ const GLUED_TERMINAL_NUMBER_PATTERN = /(?<=\p{L})\d{4,5}$/u;
 const PROCESSOR_SUFFIX_PATTERN = /([^\s,;])[\s,;]+(?:via|by)(?:\s[\s\S]*)?$/i;
 const MULTI_WORD_PATTERN = /\S\s+\S/;
 const LEGAL_FORM_PATTERN =
-	/([^\s,])[\s,]+(?:b\.?\s?v\.?|n\.v\.|gmbh|ltd\.?|limited|s\.?\s?(?:a\.?\s?)?r\.?\s?l\.?|s\.?\s?c\.?\s?a\.?|inc\.?|llc|plc)$/i;
-const SHORT_LEGAL_FORM_PATTERN = /([^\s,])[\s,]+(?:NV|AB|AG|SA|SE|A\.B\.|A\.G\.|S\.A\.)$/;
+	/([^\s,])[\s,]+(?:b\.?\s?v\.?|n\.\s?v\.|gmbh|ltd\.?|limited|s\.?\s?(?:a\.?\s?)?r\.?\s?l\.?|s\.?\s?c\.?\s?a\.?|inc\.?|llc|plc)$/i;
+const SHORT_LEGAL_FORM_PATTERN = /([^\s,])[\s,]+(?:NV|AB|AG|SA|SE|S A|A\.B\.|A\.G\.|S\.A\.)$/;
 const ENTITY_WORDS = '\\(?(?:eu|europe|benelux|nederland|netherlands|payments)\\)?';
 const ENTITY_WORD_PATTERN = new RegExp(`^${ENTITY_WORDS}$`, 'i');
 const NAME_SEPARATOR = /[\s,]/;
@@ -41,9 +41,9 @@ export function getBankTransactionMerchantKey(transaction: MerchantKeyTransactio
 	const entityName = getEntityName(transaction, description);
 	const direction = toBankTransactionDirection(transaction.creditDebitIndicator);
 	const name = entityName ?? extractTransferPayeeName(description, direction) ?? description;
-	const normalizedName = name?.toLowerCase();
-	if (!normalizedName || isPaymentProcessorName(normalizedName)) return null;
-	const key = (entityName ? stripLegalEntity(entityName).toLowerCase() : normalizedName)
+	if (!name || isPaymentProcessorName(name.toLowerCase())) return null;
+	const key = (entityName || endsWithLegalForm(name) ? stripLegalEntity(name) : name)
+		.toLowerCase()
 		.normalize('NFKD')
 		.replace(/\p{M}/gu, '');
 
@@ -55,8 +55,7 @@ export function parseMerchantKey(key: string): {direction: BankTransactionDirect
 	return {direction: key.slice(0, separator) as BankTransactionDirection, name: key.slice(separator + 1)};
 }
 
-function extractTransferPayeeName(description: string | null, direction: string): string | null {
-	if (direction !== 'EXPENSE' && direction !== 'INCOME') return null;
+function extractTransferPayeeName(description: string | null, direction: BankTransactionDirection): string | null {
 	const pattern = direction === 'EXPENSE' ? /^transfer to\s+(\S+\s+\S.*)$/i : /^transfer from\s+(\S+\s+\S.*)$/i;
 	return description ? (pattern.exec(description)?.[1] ?? null) : null;
 }

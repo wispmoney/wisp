@@ -1,9 +1,9 @@
+import {formatRetryAfter} from '@wisp/contracts';
 import {format, isToday} from 'date-fns';
 import {CloudOff, WifiOff} from 'lucide-react';
 import {useState} from 'react';
 
 import {HttpError, NetworkError} from '@/utils/api';
-import {formatRetryAfter} from '@/utils/retry-after';
 
 export const failedAtLabel = (time: number) =>
   format(time, isToday(time) ? 'HH:mm' : 'd MMM, HH:mm');

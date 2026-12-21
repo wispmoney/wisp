@@ -33,6 +33,7 @@ Wisp says the fact, then what you can do. It is friendly because it is clear, no
 - Hedge only with a reason: "about" for an estimate ("about €63"), "may" once for an outcome Wisp can't know. Leave out "simply", "easily" and "manually".
 - No dashes or parentheses as punctuation, and no colon joining two sentences.
 - Sentence case everywhere. Straight quotes. "…" is one character.
+- No technical words in text a person reads: no status numbers, error codes, field or key names, ids, and no words such as invalid, error or server.
 
 By kind of text:
 
@@ -48,17 +49,22 @@ By kind of text:
 - One name per thing, the same in the app, API messages, emails and AI tool text. `GLOSSARY.md` lists domain terms and the words they avoid.
 - Log in and log out (never sign in), Try again (never Retry), Too many requests, Choose (never Pick), Delete for what can't be undone.
 - Name a feature by its use and an item by convention (tab `Integrations`, item `Access tokens`). Explain the use once on the page; keep dialogs about the item.
+- Leave Wisp's name out when the sentence is clear without it. Failures start with "Couldn't" or "Can't": "Couldn't find this tag.", "Can't read this file". Name Wisp only as the app or account itself ("Log in to Wisp", "Your Wisp password was changed"), to tell it apart from a bank or another company ("Wisp never asks for your bank password"), or in the terms and privacy pages.
 - Never name Wisp's bank-data, AI or logo providers, except the registered provider in `apps/web/src/components/shared/bank-connection-line.tsx`, and the privacy notice. The person's own banks, export formats and AI tools may be named.
 
 ## Failures and waiting
 
 - Failures read "Couldn't …", not "Unable to" or "could not be …".
-- Name Wisp where the sentence needs it: as the one that failed or is busy ("Wisp couldn't read this file", "Wisp is busy right now"), or as the app's own name (titles, "Wisp's official addresses"). Leave it out where the sentence works without it: "Converting amounts, which can take a minute.", "Bills and income found in your history".
 - Say what the person can do, not which internal process is busy ("Wisp is busy right now", not "Other files are being imported").
 - Say "Try again in a moment." for a short wait. Name a duration only when the server gives a real one (`formatRetryAfter`).
 - No "Please" before "try again".
 - No setup snippets that need a local checkout path.
 
+## API errors: two audiences
+
+- An error about the person's situation, such as a wrong password, a limit or a refused file, has one plain wording plus a code. People and AI agents read the same wording, and clients branch on the code. Both live in `packages/contracts`.
+- An error about a malformed call, such as a missing field, a wrong type or a broken rule, is for whoever wrote the call. It names the field and the rule exactly and may use technical words.
+
 ## Checking
 
-Both apps' lint and CI's email check run `.github/scripts/copy-lint.mjs`, which checks part of this guide. A newly settled name goes into its `TERMS` and into this file or `GLOSSARY.md`. The lint covers only `apps/web/src`: tests quote the text they look for, old wording included. The rest is checked in review, so read new text against this file before opening a PR.
+Both apps' lint and CI's email check run `.github/scripts/copy-lint.mjs`, which checks part of this guide. A newly settled name goes into its `TERMS` and into this file or `GLOSSARY.md`. The lint covers `apps/web/src`, the API files `apps/api/eslint.config.js` lists and `packages/contracts/src`, never tests: they quote the text they look for, old wording included. The rest is checked in review, so read new text against this file before opening a PR.

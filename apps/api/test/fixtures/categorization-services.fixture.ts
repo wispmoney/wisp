@@ -117,7 +117,8 @@ export function createCategorizationServices({
 			throw new Error(`Unexpected config key: ${key}`);
 		}),
 	} as unknown as ConfigurationService;
-	for (const row of rows) row.bankAccount ??= {bankConnection: {accountId: CATEGORIZATION_OWNER_ID}} as never;
+	for (const row of rows)
+		row.bankAccount ??= {bankConnection: {accountId: CATEGORIZATION_OWNER_ID, aspspName: 'Example Bank'}} as never;
 	const repository = {
 		find: jest.fn().mockResolvedValue(rows),
 		update: jest.fn().mockResolvedValue({affected: 1}),

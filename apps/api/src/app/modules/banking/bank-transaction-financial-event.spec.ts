@@ -1,10 +1,4 @@
-import {
-	BANK_TRANSACTION_CASH_FLOW_TREATMENTS,
-	BANK_TRANSACTION_FINANCIAL_EVENT_TYPES,
-	CurrencyExchangeMarkerInput,
-	detectCurrencyExchangeMarker,
-	getBankTransactionCashFlowTreatment,
-} from './bank-transaction-financial-event';
+import {CurrencyExchangeMarkerInput, detectCurrencyExchangeMarker} from './bank-transaction-financial-event';
 
 describe('bank transaction financial events', () => {
 	const baseInput: CurrencyExchangeMarkerInput = {
@@ -113,6 +107,7 @@ describe('bank transaction financial events', () => {
 		],
 		['a credit leg outside the target currency', {...baseInput, creditDebitIndicator: 'CRDT'}],
 		['an account and transaction currency mismatch', {...baseInput, accountCurrency: 'GBP'}],
+		['a missing account currency', {...baseInput, accountCurrency: null}],
 		['a same-currency exchange', {...baseInput, description: 'Exchanged to EUR'}],
 		['a spot code on a leg in another currency than its account', {...spotInput, accountCurrency: 'USD'}],
 		['a spot family under another domain', {...spotInput, bankTransactionCode: 'PMET-SPOT'}],
@@ -143,18 +138,5 @@ describe('bank transaction financial events', () => {
 		],
 	])('reads no marker from %s', (_caseName, input) => {
 		expect(detectCurrencyExchangeMarker(input)).toBeNull();
-	});
-
-	it('maps a currency exchange to internal cash-flow treatment', () => {
-		expect(
-			getBankTransactionCashFlowTreatment(BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE, 'EXPENSE'),
-		).toBe(BANK_TRANSACTION_CASH_FLOW_TREATMENTS.INTERNAL);
-	});
-
-	it.each([
-		['INCOME', BANK_TRANSACTION_CASH_FLOW_TREATMENTS.INCOME],
-		['EXPENSE', BANK_TRANSACTION_CASH_FLOW_TREATMENTS.EXPENSE],
-	] as const)('treats a %s row without an event by its direction', (direction, treatment) => {
-		expect(getBankTransactionCashFlowTreatment(null, direction)).toBe(treatment);
 	});
 });

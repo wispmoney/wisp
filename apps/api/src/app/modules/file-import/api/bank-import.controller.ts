@@ -1,33 +1,42 @@
 import {
-	BadRequestException,
 	Body,
 	Controller,
 	Delete,
 	Get,
 	HttpCode,
 	Param,
-	ParseUUIDPipe,
 	Post,
 	UploadedFiles,
 	UseGuards,
 	UseInterceptors,
 } from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
-import type {
-	BankImportBanks,
-	BankImportCorrectedLayoutProposal,
-	BankImportDecidedRow,
-	BankImportDoubtfulRow,
-	BankImportLayout,
-	BankImportLayoutProposal,
-	BankImportList,
-	BankImportNeverSentRow,
-	BankImportPreview,
-	BankImportSummary,
+import {
+	type AddBankImportNeverSentRowsRequest,
+	type BankImportBanks,
+	type BankImportCorrectedLayoutProposal,
+	type BankImportDecidedRow,
+	type BankImportDoubtfulRow,
+	type BankImportLayout,
+	type BankImportLayoutProposal,
+	type BankImportList,
+	type BankImportNeverSentRow,
+	type BankImportPreview,
+	type BankImportSummary,
+	type ConfirmBankImportLayoutProposalRequest,
+	type CreateBankRequest,
+	type ResolveBankImportDoubtfulRowRequest,
+	addBankImportNeverSentRowsRequestSchema,
+	confirmBankImportLayoutProposalRequestSchema,
+	createBankRequestSchema,
+	isPickableBankId,
+	resolveBankImportDoubtfulRowRequestSchema,
 } from '@wisp/contracts';
-import {isPickableBankId} from '@wisp/contracts';
-import {isUUID} from 'class-validator';
+import {z} from 'zod';
 
+import {invalidRequest} from '@core/errors/wisp-error';
+import {UuidPipe} from '@core/validation/uuid.pipe';
+import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 
@@ -35,27 +44,26 @@ import {BankImportLayoutService} from '../bank-import-layout.service';
 import {BankImportRefusalException} from '../bank-import-refusal.exception';
 import {ACCOUNT_CHOICE_NEW, AccountChoices, BankImportRequest, BankImportService} from '../bank-import.service';
 import {BankRequestService} from '../bank-request.service';
-import {parseLayoutCorrection} from '../layout-correction';
-import {AddBankImportNeverSentRowsDto} from './add-bank-import-never-sent-rows.dto';
+import {BANK_IMPORT_MAPPING_FIELD, parseLayoutCorrection} from '../layout-correction';
 import {
 	BANK_IMPORT_ACCOUNT_CHOICES_FIELD,
 	BANK_IMPORT_ACCOUNT_FIELD,
 	BANK_IMPORT_BANK_FIELD,
-	BANK_IMPORT_MAPPING_FIELD,
 	BankImportUploadInterceptor,
 	LayoutCorrectionUploadInterceptor,
 } from './bank-import-upload.interceptor';
-import {ConfirmBankImportLayoutProposalDto} from './confirm-bank-import-layout-proposal.dto';
-import {CreateBankRequestDto} from './create-bank-request.dto';
 import {FileImportEnabledGuard} from './file-import-enabled.guard';
-import {ResolveBankImportDoubtfulRowDto} from './resolve-bank-import-doubtful-row.dto';
 
 const NO_FILES = 'Choose at least one file to import.';
+const UNEXPECTED_FIELD = 'Unexpected field.';
 const INVALID_ACCOUNT_ID = 'bankAccountId must be a UUID.';
 const ACCOUNT_FIELDS_COMBINED = 'Send bankAccountId or accountChoices, not both.';
 const ONE_FILE = 'Send exactly one file.';
-export const INVALID_BANK_ID = 'bankId must name a bank of the list, or other.';
-const UUID_PIPE = new ParseUUIDPipe({version: '4'});
+const INVALID_BANK_ID = 'bankId must name a bank of the list, or other.';
+const UUID_PIPE = new UuidPipe('4');
+const ANY_UUID = z.uuid();
+const isUuid = (value: unknown): value is string =>
+	typeof value === 'string' && ANY_UUID.safeParse(value.toLowerCase()).success;
 
 @Controller('bank-imports')
 @UseGuards(FileImportEnabledGuard)
@@ -111,16 +119,19 @@ export class BankImportController {
 		@CurrentAccount() account: Account,
 	): Promise<BankImportLayoutProposal> {
 		const {[BANK_IMPORT_BANK_FIELD]: bankField, ...rest} = fields ?? {};
-		if (!Array.isArray(files) || files.length !== 1 || Object.keys(rest).length > 0) {
-			throw new BadRequestException(ONE_FILE);
-		}
+		const [extraField] = Object.keys(rest);
+		if (extraField !== undefined) throw invalidRequest([{field: extraField, rule: UNEXPECTED_FIELD}]);
+		if (!Array.isArray(files) || files.length !== 1) throw invalidRequest([{field: 'files', rule: ONE_FILE}]);
 		return this.layoutService.propose(account.id, files[0].buffer, parseBankId(bankField));
 	}
 
 	@Post('bank-requests')
 	@HttpCode(204)
 	@Throttle({default: {limit: 10, ttl: minutes(1)}})
-	async requestBank(@Body() body: CreateBankRequestDto, @CurrentAccount() account: Account): Promise<void> {
+	async requestBank(
+		@Body(new ZodValidationPipe(createBankRequestSchema)) body: CreateBankRequest,
+		@CurrentAccount() account: Account,
+	): Promise<void> {
 		await this.bankRequestService.create(account.id, body);
 	}
 
@@ -128,7 +139,8 @@ export class BankImportController {
 	@HttpCode(201)
 	async confirmLayout(
 		@Param('proposalId', UUID_PIPE) proposalId: string,
-		@Body() body: ConfirmBankImportLayoutProposalDto,
+		@Body(new ZodValidationPipe(confirmBankImportLayoutProposalRequestSchema))
+		body: ConfirmBankImportLayoutProposalRequest,
 		@CurrentAccount() account: Account,
 	): Promise<BankImportLayout> {
 		return this.layoutService.confirm(account.id, proposalId, body);
@@ -144,11 +156,13 @@ export class BankImportController {
 		@Body() fields: Record<string, unknown> | undefined,
 		@CurrentAccount() account: Account,
 	): Promise<BankImportCorrectedLayoutProposal> {
-		const {[BANK_IMPORT_MAPPING_FIELD]: mapping, ...rest} = fields ?? {};
-		if (!Array.isArray(files) || files.length !== 1 || Object.keys(rest).length > 0) {
-			throw new BadRequestException(ONE_FILE);
-		}
-		return this.layoutService.correct(account.id, proposalId, files[0].buffer, parseLayoutCorrection(mapping));
+		if (!Array.isArray(files) || files.length !== 1) throw invalidRequest([{field: 'files', rule: ONE_FILE}]);
+		return this.layoutService.correct(
+			account.id,
+			proposalId,
+			files[0].buffer,
+			parseLayoutCorrection(fields?.[BANK_IMPORT_MAPPING_FIELD]),
+		);
 	}
 
 	@Post('layout-proposals/:proposalId/reject')
@@ -203,7 +217,8 @@ export class BankImportController {
 	async resolveDoubtfulRow(
 		@Param('importId', UUID_PIPE) importId: string,
 		@Param('rowId', UUID_PIPE) rowId: string,
-		@Body() body: ResolveBankImportDoubtfulRowDto,
+		@Body(new ZodValidationPipe(resolveBankImportDoubtfulRowRequestSchema))
+		body: ResolveBankImportDoubtfulRowRequest,
 		@CurrentAccount() account: Account,
 	): Promise<BankImportSummary> {
 		return this.bankImportService.resolveDoubtfulRow(account.id, importId, rowId, body);
@@ -221,7 +236,8 @@ export class BankImportController {
 	@HttpCode(200)
 	async addNeverSentRows(
 		@Param('importId', UUID_PIPE) importId: string,
-		@Body() body: AddBankImportNeverSentRowsDto,
+		@Body(new ZodValidationPipe(addBankImportNeverSentRowsRequestSchema))
+		body: AddBankImportNeverSentRowsRequest,
 		@CurrentAccount() account: Account,
 	): Promise<BankImportSummary> {
 		return this.bankImportService.addNeverSentRows(account.id, importId, body.rowIds);
@@ -240,13 +256,13 @@ function parseDrop(
 	accountChoices: unknown,
 	bankField: unknown,
 ): {files: Buffer[]; request: BankImportRequest} {
-	if (!Array.isArray(files) || files.length === 0) throw new BadRequestException(NO_FILES);
+	if (!Array.isArray(files) || files.length === 0) throw invalidRequest([{field: 'files', rule: NO_FILES}]);
 	const bankId = parseBankId(bankField);
-	if (bankAccountId !== undefined && !(typeof bankAccountId === 'string' && isUUID(bankAccountId))) {
-		throw new BadRequestException(INVALID_ACCOUNT_ID);
+	if (bankAccountId !== undefined && !isUuid(bankAccountId)) {
+		throw invalidRequest([{field: BANK_IMPORT_ACCOUNT_FIELD, rule: INVALID_ACCOUNT_ID}]);
 	}
 	if (bankAccountId !== undefined && accountChoices !== undefined) {
-		throw new BadRequestException(ACCOUNT_FIELDS_COMBINED);
+		throw invalidRequest([{field: BANK_IMPORT_ACCOUNT_CHOICES_FIELD, rule: ACCOUNT_FIELDS_COMBINED}]);
 	}
 	const buffers = files.map(({buffer}) => buffer);
 	if (accountChoices !== undefined) {
@@ -257,7 +273,9 @@ function parseDrop(
 
 function parseBankId(value: unknown): string | null {
 	if (value === undefined) return null;
-	if (typeof value !== 'string' || !isPickableBankId(value)) throw new BadRequestException(INVALID_BANK_ID);
+	if (typeof value !== 'string' || !isPickableBankId(value)) {
+		throw invalidRequest([{field: BANK_IMPORT_BANK_FIELD, rule: INVALID_BANK_ID}]);
+	}
 	return value;
 }
 
@@ -273,7 +291,7 @@ function parseAccountChoices(value: unknown): AccountChoices {
 	}
 	const choices = new Map<string, string>();
 	for (const [key, choice] of Object.entries(parsed)) {
-		if (typeof choice !== 'string' || !(choice === ACCOUNT_CHOICE_NEW || isUUID(choice))) {
+		if (typeof choice !== 'string' || !(choice === ACCOUNT_CHOICE_NEW || isUuid(choice))) {
 			throw new BankImportRefusalException('target_account_mismatch');
 		}
 		choices.set(key, choice);

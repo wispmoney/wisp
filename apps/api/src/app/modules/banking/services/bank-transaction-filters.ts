@@ -5,12 +5,13 @@ import {
 	type BankTransactionCategorizationStatus,
 	type BankTransactionCategory,
 	type BankTransactionCategoryStatusFilterValue,
+	type BankTransactionFilter,
 	type CashFlowInterval,
 } from '@wisp/contracts';
 import {Brackets, type ObjectLiteral, type Repository, SelectQueryBuilder} from 'typeorm';
 
-import type {BankTransactionFilterQueryDto} from '../api/dtos/bank-transaction-query.dto';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '../bank-transaction-financial-event';
+import {sqlFinancialEvent, sqlHiddenAccount, sqlInternalMovement, sqlPending} from '../bank-transaction-row-rules';
 import type {BankTransaction} from '../bank-transaction.entity';
 import {MERCHANT_STATUSES} from '../merchant-logos/merchant.entity';
 import {ONE_OFF_JUMP} from '../recurring/recurring-series-detection';
@@ -25,6 +26,7 @@ const SKIPPED = 'SKIPPED' satisfies BankTransactionCategorizationStatus;
 
 export const SQL_BASE_AMOUNT = '"transaction"."amountInBaseCurrency"';
 export const SQL_BASE_AMOUNT_CENTS = `ROUND(${SQL_BASE_AMOUNT} * 100)`;
+export const SQL_HAS_BASE_AMOUNT = `${SQL_BASE_AMOUNT} IS NOT NULL`;
 const SQL_DAY = '"transaction"."date"::timestamp';
 const sqlMonthStart = (month: string) =>
 	`(${month} + (LEAST(:monthStartDay, EXTRACT(DAY FROM ${month} + interval '1 month' - interval '1 day')::int) - 1) * interval '1 day')`;
@@ -41,17 +43,16 @@ export function selectPeriodStart<T extends ObjectLiteral>(
 }
 
 const INDICATOR_SQL = '"transaction"."creditDebitIndicator"';
-// PostgreSQL: `NOT (NULL OR FALSE)` is NULL, and a NULL condition drops the row.
-export const SQL_INTERNAL = `("transaction"."financialEventType" IS NOT DISTINCT FROM '${BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE}' OR "transaction"."ownTransferEvidence" IS NOT NULL)`;
-export const SQL_LEFT_OUT = `("transaction"."leftOutOfTotals")`;
-export const SQL_HIDDEN_ACCOUNT = `("bankAccount"."isHidden")`;
+export const SQL_INTERNAL = sqlInternalMovement('"transaction"');
+const SQL_LEFT_OUT = `("transaction"."leftOutOfTotals")`;
+export const SQL_HIDDEN_ACCOUNT = sqlHiddenAccount('"bankAccount"');
 export const SQL_COUNTED_IN_TOTALS = `(NOT ${SQL_INTERNAL} AND NOT ${SQL_LEFT_OUT} AND NOT ${SQL_HIDDEN_ACCOUNT})`;
 export const SQL_SPENDING = `(${SQL_COUNTED_IN_TOTALS} AND (${INDICATOR_SQL} = 'DBIT' OR (${INDICATOR_SQL} = 'CRDT' AND "transaction"."category" = '${REFUND}')))`;
 export const SQL_INCOME = `(${SQL_COUNTED_IN_TOTALS} AND ${INDICATOR_SQL} = 'CRDT' AND "transaction"."category" IS DISTINCT FROM '${REFUND}')`;
 export const SQL_OWN_TRANSFER_DEBIT = `("transaction"."ownTransferEvidence" IS NOT NULL AND ${INDICATOR_SQL} = 'DBIT' AND NOT ${SQL_LEFT_OUT} AND NOT ${SQL_HIDDEN_ACCOUNT})`;
 export const SQL_MISSING_BASE_AMOUNT = `(${SQL_COUNTED_IN_TOTALS} AND ${SQL_BASE_AMOUNT} IS NULL)`;
 
-export const SQL_RECURRING_BILL = `("transaction"."id" = ANY(:billPaymentIds::uuid[]) OR (UPPER(BTRIM(COALESCE("transaction"."transactionStatus", ''))) = 'PDNG' AND EXISTS (SELECT 1 FROM unnest(:latestBillPaymentIds::uuid[], :billsDueFrom::date[]) bill("paymentId", "dueFrom") JOIN "bank_transactions" latest ON latest."id" = bill."paymentId" WHERE "transaction"."date" >= bill."dueFrom" AND latest."merchantKey" = "transaction"."merchantKey" AND latest."currency" = "transaction"."currency" AND ABS(latest."amount" - "transaction"."amount") <= ABS(latest."amount") * ${ONE_OFF_JUMP.percent} / 100)))`;
+export const SQL_RECURRING_BILL = `("transaction"."id" = ANY(:billPaymentIds::uuid[]) OR (${sqlPending('"transaction"')} AND EXISTS (SELECT 1 FROM unnest(:latestBillPaymentIds::uuid[], :billsDueFrom::date[]) bill("paymentId", "dueFrom") JOIN "bank_transactions" latest ON latest."id" = bill."paymentId" WHERE "transaction"."date" >= bill."dueFrom" AND latest."merchantKey" = "transaction"."merchantKey" AND latest."currency" = "transaction"."currency" AND ABS(latest."amount" - "transaction"."amount") <= ABS(latest."amount") * ${ONE_OFF_JUMP.percent} / 100)))`;
 export const recurringBillParameters = (bills: {
 	transactionIds: readonly string[];
 	due: ReadonlyArray<{latestTransactionId: string; from: string}>;
@@ -66,7 +67,14 @@ export function sqlMerchantGroupName(alias: string): string {
 	return `COALESCE(NULLIF(btrim(${alias}."company"), ''), btrim(${alias}."brand"))`;
 }
 
-export const SQL_MERCHANT_GROUP = `(CASE WHEN "transaction"."merchantKey" IS NULL OR ${SQL_INTERNAL} OR ${SQL_MERCHANT_KEY_NAME} = '' THEN NULL ELSE COALESCE((SELECT 'b_' || md5(lower(${sqlMerchantGroupName('merchant')})) FROM "merchants" merchant WHERE merchant."accountId" = "connection"."accountId" AND merchant."key" = ${SQL_MERCHANT_KEY_NAME} AND merchant."status" = '${MERCHANT_STATUSES.IDENTIFIED}' AND btrim(merchant."brand") <> ''), 'k_' || md5(${SQL_MERCHANT_KEY_NAME})) END)`;
+export function sqlBrandGroupId(alias: string): string {
+	return `'b_' || md5(lower(${sqlMerchantGroupName(alias)}))`;
+}
+export function sqlMerchantGroupId(key: string, accountId: string): string {
+	return `COALESCE((SELECT ${sqlBrandGroupId('merchant')} FROM "merchants" merchant WHERE merchant."accountId" = ${accountId} AND merchant."key" = ${key} AND merchant."status" = '${MERCHANT_STATUSES.IDENTIFIED}' AND btrim(merchant."brand") <> ''), 'k_' || md5(${key}))`;
+}
+
+export const SQL_MERCHANT_GROUP = `(CASE WHEN "transaction"."merchantKey" IS NULL OR ${SQL_INTERNAL} OR ${SQL_MERCHANT_KEY_NAME} = '' THEN NULL ELSE ${sqlMerchantGroupId(SQL_MERCHANT_KEY_NAME, '"connection"."accountId"')} END)`;
 
 const CASH_FLOW_SQL: Record<BankTransactionCashFlowFilterValue, string> = {
 	SPENDING: SQL_SPENDING,
@@ -78,9 +86,10 @@ const CASH_FLOW_SQL: Record<BankTransactionCashFlowFilterValue, string> = {
 };
 
 export const SQL_CATEGORIZATION_FAILED = `("transaction"."categoryStatus" = '${FAILED}' AND "transaction"."category" IS NULL)`;
-export const SQL_NO_USABLE_CATEGORY = `("transaction"."category" = 'NEEDS_REVIEW' OR ("transaction"."category" IS NULL AND "transaction"."financialEventType" IS NULL))`;
+const SQL_NO_CATEGORY_AND_NO_EVENT = `("transaction"."category" IS NULL AND NOT ${sqlFinancialEvent('"transaction"')})`;
+export const SQL_NO_USABLE_CATEGORY = `("transaction"."category" = 'NEEDS_REVIEW' OR ${SQL_NO_CATEGORY_AND_NO_EVENT})`;
 export const SQL_CATEGORY_KEY = `COALESCE(NULLIF("transaction"."category", 'NEEDS_REVIEW'), '${BANK_TRANSACTION_UNCATEGORIZED}')`;
-export const SQL_CATEGORIZING = `("transaction"."categoryStatus" IN ('${PENDING}', '${PROCESSING}') AND "transaction"."category" IS NULL AND "transaction"."financialEventType" IS NULL)`;
+export const SQL_CATEGORIZING = `("transaction"."categoryStatus" IN ('${PENDING}', '${PROCESSING}') AND ${SQL_NO_CATEGORY_AND_NO_EVENT})`;
 
 export const SQL_WAITING = `("transaction"."categoryWaitingUntil" IS NOT NULL AND "transaction"."category" IS NULL)`;
 
@@ -128,13 +137,13 @@ export async function findFirstTransactionDate(
 	return row?.first ?? null;
 }
 
-export function filterDates(filter: BankTransactionFilterQueryDto | undefined) {
+export function filterDates(filter: BankTransactionFilter | undefined) {
 	return filter?.date ?? filter?.bookingDate;
 }
 
 export function applyBankTransactionFilters(
 	query: SelectQueryBuilder<BankTransaction>,
-	filter: BankTransactionFilterQueryDto | undefined,
+	filter: BankTransactionFilter | undefined,
 	recurringTransactionIds?: readonly string[],
 ): void {
 	if (recurringTransactionIds) query.andWhereInIds(recurringTransactionIds);
@@ -148,22 +157,12 @@ export function applyBankTransactionFilters(
 	}
 	const categoryFilters = filter?.categories;
 	if (categoryFilters && categoryFilters.length > 0) {
-		const categorizedCategories = categoryFilters.filter((category) => category !== BANK_TRANSACTION_UNCATEGORIZED);
-		const includesUncategorized = categoryFilters.includes(BANK_TRANSACTION_UNCATEGORIZED);
-
-		query.andWhere(
-			new Brackets((categoryQuery) => {
-				if (categorizedCategories.length > 0) {
-					categoryQuery.where('transaction.category IN (:...categories)', {
-						categories: categorizedCategories,
-					});
-				}
-				if (includesUncategorized) {
-					if (categorizedCategories.length > 0) categoryQuery.orWhere(SQL_NO_USABLE_CATEGORY);
-					else categoryQuery.where(SQL_NO_USABLE_CATEGORY);
-				}
-			}),
-		);
+		const categories = categoryFilters.filter((category) => category !== BANK_TRANSACTION_UNCATEGORIZED);
+		const categoryConditions = [
+			...(categories.length > 0 ? ['transaction.category IN (:...categories)'] : []),
+			...(categoryFilters.includes(BANK_TRANSACTION_UNCATEGORIZED) ? [SQL_NO_USABLE_CATEGORY] : []),
+		];
+		query.andWhere(anyOf(categoryConditions), {categories});
 	}
 	if (filter?.categorySources && filter.categorySources.length > 0) {
 		query.andWhere('transaction.categorySource IN (:...categorySources)', {
@@ -187,11 +186,7 @@ export function applyBankTransactionFilters(
 		query.andWhere(anyOf(filter.cashFlows.map((cashFlow) => CASH_FLOW_SQL[cashFlow])));
 	}
 	if (filter?.baseAmount) {
-		query.andWhere(
-			filter.baseAmount === 'PRESENT'
-				? `"transaction"."amountInBaseCurrency" IS NOT NULL`
-				: SQL_MISSING_BASE_AMOUNT,
-		);
+		query.andWhere(filter.baseAmount === 'PRESENT' ? SQL_HAS_BASE_AMOUNT : SQL_MISSING_BASE_AMOUNT);
 	}
 	if (filter?.amount?.min !== undefined) {
 		query.andWhere(`ABS(${SQL_BASE_AMOUNT}) >= :amountMin::numeric`, {amountMin: filter.amount.min});

@@ -1,6 +1,6 @@
-import {expect, test} from '@playwright/test';
 import type {BankConnection} from '@wisp/contracts';
 import {mock} from 'node:test';
+import {expect, test} from 'vitest';
 
 import {accountFreshness} from '../../src/features/accounts/utils/account-freshness';
 import {MOCK_CONNECTION} from '../data/bank-connection.data';
@@ -119,7 +119,6 @@ test('a connection in trouble shows its reason, with Reconnect when reconnecting
       ...MOCK_CONNECTION,
       syncStatus: 'FAILED',
       lastSuccessfulSyncAt: '2026-11-19T10:00:00.000Z',
-      lastSyncError: 'Synthetic bank refresh failed.',
     }),
   ).toEqual({
     tone: 'warning',

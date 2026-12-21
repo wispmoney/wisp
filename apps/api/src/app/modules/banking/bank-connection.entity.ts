@@ -61,9 +61,6 @@ export class BankConnection {
 	@Column({type: 'timestamptz', nullable: true})
 	lastSyncedAt: Date | null;
 
-	@Column({type: 'text', nullable: true})
-	lastSyncError: string | null;
-
 	@Column({type: 'timestamptz', nullable: true})
 	nextSyncAt: Date | null;
 

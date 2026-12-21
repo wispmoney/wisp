@@ -6,7 +6,7 @@ import {isXlsx, readFirstSheet} from './xlsx';
 const MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const RELATIONSHIPS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 
-function workbook(sheetData: string, strings?: string[]): Buffer {
+function workbook(sheetData: string, strings?: string[], prefix = ''): Buffer {
 	const sharedStrings = strings
 		? `<Relationship Id="rId2" Type="${RELATIONSHIPS}/sharedStrings" Target="sharedStrings.xml"/>`
 		: '';
@@ -24,7 +24,9 @@ function workbook(sheetData: string, strings?: string[]): Buffer {
 		},
 		{
 			name: 'xl/worksheets/sheet1.xml',
-			content: `<worksheet xmlns="${MAIN}"><sheetData>${sheetData}</sheetData></worksheet>`,
+			content: prefix
+				? `<${prefix}:worksheet xmlns:${prefix}="${MAIN}"><${prefix}:sheetData>${sheetData}</${prefix}:sheetData></${prefix}:worksheet>`
+				: `<worksheet xmlns="${MAIN}"><sheetData>${sheetData}</sheetData></worksheet>`,
 		},
 		...(strings
 			? [
@@ -71,6 +73,35 @@ describe('readFirstSheet', () => {
 			],
 			dateSystem: '1900',
 		});
+	});
+
+	it.each([
+		{name: 'without', prefix: ''},
+		{name: 'with', prefix: 'x'},
+	])('reads every row of a long sheet in order, $name a namespace prefix', ({prefix}) => {
+		const element = (name: string) => (prefix ? `${prefix}:${name}` : name);
+		const sheet = Array.from(
+			{length: 2500},
+			(_, row) =>
+				`<${element('row')} r="${row + 1}"><${element('c')} r="A${row + 1}"><${element('v')}>${row}</${element('v')}></${element('c')}></${element('row')}>`,
+		).join('');
+
+		const {rows} = readFirstSheet(workbook(sheet, undefined, prefix));
+
+		expect(rows.map(([cell]) => cell?.value)).toEqual(Array.from({length: 2500}, (_, row) => String(row)));
+	});
+
+	it('reads a long sheet whose text sections hold a row end tag', () => {
+		const sheet = Array.from(
+			{length: 2500},
+			(_, row) =>
+				`<row r="${row + 1}"><c r="A${row + 1}" t="inlineStr"><is><t><![CDATA[${row}</row>]]></t></is></c>` +
+				`<!-- </row> --></row>`,
+		).join('');
+
+		const {rows} = readFirstSheet(workbook(sheet));
+
+		expect(rows.map(([cell]) => cell?.value)).toEqual(Array.from({length: 2500}, (_, row) => `${row}</row>`));
 	});
 
 	it('places cells without a reference after the cell before them', () => {

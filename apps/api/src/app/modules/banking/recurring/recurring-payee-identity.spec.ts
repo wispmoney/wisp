@@ -206,7 +206,7 @@ describe('inferRecurringIdentities', () => {
 		const [result] = inferRecurringIdentities([row({transactionType: 'TRANSFER', category: null, ...overrides})]);
 		expect(result.personTransfer ?? false).toBe(expected);
 	});
-	it.each<[string, () => RecurringEvidence[]]>([
+	it.each<[string, () => RecurringEvidence[], boolean]>([
 		[
 			'a transfer description and the later counterparty name',
 			() => [
@@ -218,6 +218,24 @@ describe('inferRecurringIdentities', () => {
 				}),
 				row({counterpartyName: 'EXAMPLE SCHOOL', category: 'EDUCATION'}),
 			],
+			false,
+		],
+		[
+			'a person-transfer description and the structured SEPA name of another row',
+			() => [
+				row({
+					counterpartyName: null,
+					description: 'Transfer to Alex Example',
+					transactionType: 'TRANSFER',
+					category: 'LOANS_AND_DEBT',
+				}),
+				row({
+					counterpartyName: 'Example Payee',
+					description: 'SEPA Overboeking Naam: Alex Example IBAN: NL91ABNA0417164300',
+					category: 'LOANS_AND_DEBT',
+				}),
+			],
+			true,
 		],
 		[
 			'a counterparty and the structured SEPA name of another row',
@@ -228,10 +246,12 @@ describe('inferRecurringIdentities', () => {
 				}),
 				row({counterpartyName: 'Example Current Entity'}),
 			],
+			false,
 		],
 		[
 			'structured company names written with different spacing',
 			() => [sepaDebit('Example Music AB'), sepaDebit('EXAMPLEMUSICAB')],
+			false,
 		],
 		[
 			'structured company names on transfers without a mandate',
@@ -243,11 +263,13 @@ describe('inferRecurringIdentities', () => {
 						transactionType: 'TRANSFER',
 					}),
 				),
+			false,
 		],
-	])('links one payee across %s', (_label, rows) => {
-		const [first, second] = identity(rows());
-		expect(first).toMatch(/^EXPENSE:automatic-recurring:[0-9a-f]{64}$/);
-		expect(second).toBe(first);
+	])('links one payee across %s, a person on every row or on none', (_label, rows, person) => {
+		const [first, second] = inferRecurringIdentities(rows());
+		expect(first.recurringPayeeKey).toMatch(/^EXPENSE:automatic-recurring:[0-9a-f]{64}$/);
+		expect(second.recurringPayeeKey).toBe(first.recurringPayeeKey);
+		expect([first.personTransfer ?? false, second.personTransfer ?? false]).toEqual([person, person]);
 	});
 
 	it.each<[string, () => RecurringEvidence[]]>([

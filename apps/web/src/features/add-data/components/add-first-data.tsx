@@ -39,7 +39,7 @@ export function AddFirstData() {
         )}
       </div>
       {importOn && canDrop && (
-        <p data-testid='first-run-drop-hint' className='mt-2 text-body-small text-muted-foreground'>
+        <p className='mt-2 text-body-small text-muted-foreground'>
           Already have the file? Drop it anywhere on this page.
         </p>
       )}

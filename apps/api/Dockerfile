@@ -7,6 +7,7 @@ RUN apk add --no-cache python3 make g++
 COPY packages/contracts/package.json packages/contracts/tsconfig.json /usr/packages/contracts/
 COPY packages/contracts/src/ /usr/packages/contracts/src/
 COPY apps/api/package*.json ./
+COPY apps/api/scripts/link-contracts-peers.mjs ./scripts/
 RUN npm ci
 
 COPY apps/api/tsconfig*.json ./
@@ -24,6 +25,7 @@ WORKDIR /usr/src/app
 COPY --from=builder /usr/packages/contracts/package.json /usr/packages/contracts/
 COPY --from=builder /usr/packages/contracts/dist/ /usr/packages/contracts/dist/
 COPY apps/api/package*.json ./
+COPY apps/api/scripts/link-contracts-peers.mjs ./scripts/
 RUN node -e 'require("node:fs").writeFileSync("/tmp/dev-dependencies.json", JSON.stringify(Object.keys(require("./package.json").devDependencies)))' \
     && npm pkg delete devDependencies \
     && npm install --package-lock-only --ignore-scripts \

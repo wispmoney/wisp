@@ -3,18 +3,6 @@ import {type BalanceTrendInterval, MAX_RANGE_PERIODS} from '@wisp/contracts';
 import {addDays} from '../banking.utils';
 import {CALENDAR_MONTHS, type Calendar, calendarGrid} from './calendar';
 
-export function previousMonths(month: string, count: number): string[] {
-	const [year, monthNumber] = month.split('-').map(Number);
-	return Array.from({length: count}, (_, index) =>
-		new Date(Date.UTC(year, monthNumber - 1 - (count - index), 1)).toISOString().slice(0, 7),
-	);
-}
-
-export function daysInMonth(month: string): number {
-	const [year, monthNumber] = month.split('-').map(Number);
-	return new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-}
-
 const DECIMAL_PATTERN = /^(-)?(\d+)(?:\.(\d{1,2}))?$/;
 
 export function parseCents(value: string): bigint {
@@ -31,11 +19,18 @@ export function formatCents(value: bigint): string {
 	return `${value < 0n ? '-' : ''}${absolute / 100n}.${fraction}`;
 }
 
+export function sumCents(values: Iterable<bigint>): bigint {
+	let total = 0n;
+	for (const value of values) total += value;
+	return total;
+}
+
+export function addTo<K>(map: Map<K, bigint>, key: K, cents: bigint): Map<K, bigint> {
+	return map.set(key, (map.get(key) ?? 0n) + cents);
+}
+
 export function averageCents(values: readonly bigint[]): bigint {
-	return divideRounded(
-		values.reduce((sum, value) => sum + value, 0n),
-		BigInt(values.length),
-	);
+	return divideRounded(sumCents(values), BigInt(values.length));
 }
 
 // PostgreSQL: `ROUND` on numeric rounds half away from zero.
@@ -73,7 +68,7 @@ export function periodStarts(
 	return from > to || to > asOf || starts.length > MAX_RANGE_PERIODS[interval] ? null : starts;
 }
 
-export type PeriodWindow = {start: string; end: string; complete: boolean};
+type PeriodWindow = {start: string; end: string; complete: boolean};
 
 export function periodWindows(
 	interval: BalanceTrendInterval,
@@ -85,13 +80,13 @@ export function periodWindows(
 ): PeriodWindow[] {
 	if (!firstBookingDate) return [];
 	return starts.flatMap((start) => {
-		const periodEnd = addDays(nextPeriodStart(start, interval, calendar), -1);
-		if (periodEnd < firstBookingDate) return [];
+		const last = periodEnd(start, interval, calendar);
+		if (last < firstBookingDate) return [];
 		return [
 			{
 				start,
-				end: periodEnd < to ? periodEnd : to,
-				complete: periodEnd < asOf && periodEnd <= to && start >= firstBookingDate,
+				end: last < to ? last : to,
+				complete: last < asOf && last <= to && start >= firstBookingDate,
 			},
 		];
 	});
@@ -104,11 +99,7 @@ export function windowsFrom<Window extends {start: string}>(
 	return windows.map((window) => ({...window, from: window.start < first ? first : window.start}));
 }
 
-export function periodStart(
-	value: string,
-	interval: BalanceTrendInterval,
-	calendar: Calendar = CALENDAR_MONTHS,
-): string {
+function periodStart(value: string, interval: BalanceTrendInterval, calendar: Calendar = CALENDAR_MONTHS): string {
 	return interval === 'day' ? value : calendarGrid(interval, calendar).startOf(value);
 }
 
@@ -118,4 +109,8 @@ export function nextPeriodStart(
 	calendar: Calendar = CALENDAR_MONTHS,
 ): string {
 	return interval === 'day' ? addDays(start, 1) : calendarGrid(interval, calendar).next(start);
+}
+
+export function periodEnd(start: string, interval: BalanceTrendInterval, calendar: Calendar = CALENDAR_MONTHS): string {
+	return addDays(nextPeriodStart(start, interval, calendar), -1);
 }

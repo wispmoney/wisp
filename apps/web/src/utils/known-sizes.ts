@@ -1,4 +1,4 @@
-import {writeStorage} from '@/utils/storage';
+import {readStorage, writeStorage} from '@/utils/storage';
 
 const KEY = 'wisp-known-sizes';
 
@@ -6,7 +6,7 @@ type KnownSizes = Record<string, number>;
 
 export function readKnownSizes(): KnownSizes {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    const saved: unknown = JSON.parse(readStorage('local', KEY) ?? '{}');
     return typeof saved === 'object' && saved !== null ? (saved as KnownSizes) : {};
   } catch {
     return {};

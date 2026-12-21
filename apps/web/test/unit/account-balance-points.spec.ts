@@ -1,5 +1,5 @@
-import {expect, test} from '@playwright/test';
 import type {BankBalanceTrend} from '@wisp/contracts';
+import {expect, test} from 'vitest';
 
 import {accountBalancePoints} from '../../src/features/accounts/utils/account-balance-points';
 

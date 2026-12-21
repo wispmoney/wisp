@@ -3,7 +3,16 @@ import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/st
 import {CallToolResultSchema} from '@modelcontextprotocol/sdk/types.js';
 import {Logger} from '@nestjs/common';
 import {Throttle, seconds} from '@nestjs/throttler';
-import type {BankConnection as BankConnectionResponse, BankTransactionsResponse} from '@wisp/contracts';
+import {
+	BANK_TRANSACTION_ERROR_MESSAGES,
+	type BankConnection as BankConnectionResponse,
+	type BankTransactionsResponse,
+	INVALID_REQUEST_CODE,
+	INVALID_REQUEST_MESSAGE,
+	MERCHANT_ERROR_MESSAGES,
+	RECURRING_ERROR_MESSAGES,
+	TOO_MANY_REQUESTS_CODE,
+} from '@wisp/contracts';
 import Redis from 'ioredis';
 import {createHash, randomUUID} from 'node:crypto';
 import {AddressInfo, createConnection} from 'node:net';
@@ -12,7 +21,6 @@ import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
-import {TEST_THROTTLER_NAME} from '@core/rate-limit/rate-limit.module';
 import {REDIS} from '@core/redis/redis.constants';
 import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
@@ -21,7 +29,7 @@ import {BankConnectionQueryService} from '@modules/banking/services/bank-connect
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
-import {getApp, getSessionCookie, webOrigin} from '../../setup/e2e.setup';
+import {getApp, getSessionCookie, webOrigin, withRequestLimitsE2e} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {createBankingOwner} from '../../utils/banking-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
@@ -59,6 +67,8 @@ const bankData = (text: string) => {
 	if (!match) throw new Error(`Expected a bank_data reply, got: ${text.slice(0, 200)}`);
 	return {tag: match[1], value: JSON.parse(match[2])};
 };
+const refusalText = (statusCode: number, {fields, ...body}: {code: string; message: string; fields?: object[]}) =>
+	`Wisp API HTTP ${statusCode}: ${JSON.stringify({...(fields && {fields}), statusCode, ...body})}`;
 const merchantGroupId = (key: string) => `k_${createHash('md5').update(key).digest('hex')}`;
 
 describe('Hosted MCP', () => {
@@ -458,7 +468,10 @@ describe('Hosted MCP', () => {
 						content: [
 							{
 								type: 'text',
-								text: "Wisp API HTTP 404: Wisp couldn't find this, or this access token can't read it.",
+								text: refusalText(404, {
+									code: 'merchant_not_found',
+									message: MERCHANT_ERROR_MESSAGES.merchant_not_found,
+								}),
 							},
 						],
 					});
@@ -514,6 +527,7 @@ describe('Hosted MCP', () => {
 					expenseUnconvertedCount: 0,
 					incomeUnconvertedCount: 0,
 					baseCurrency: 'EUR',
+					scope: recurring.scope,
 					upcoming: recurring.expenses.series
 						.toSorted((a: {nextExpectedDate: string}, b: {nextExpectedDate: string}) =>
 							a.nextExpectedDate.localeCompare(b.nextExpectedDate),
@@ -578,7 +592,10 @@ describe('Hosted MCP', () => {
 						content: [
 							{
 								type: 'text',
-								text: "Wisp API HTTP 404: Wisp couldn't find this, or this access token can't read it.",
+								text: refusalText(404, {
+									code: 'recurring_not_found',
+									message: RECURRING_ERROR_MESSAGES.recurring_not_found,
+								}),
 							},
 						],
 					});
@@ -654,7 +671,10 @@ describe('Hosted MCP', () => {
 					content: [
 						{
 							type: 'text',
-							text: "Wisp API HTTP 404: Wisp couldn't find this, or this access token can't read it.",
+							text: refusalText(404, {
+								code: 'transaction_not_found',
+								message: BANK_TRANSACTION_ERROR_MESSAGES.transaction_not_found,
+							}),
 						},
 					],
 				});
@@ -665,11 +685,33 @@ describe('Hosted MCP', () => {
 				expect(invalidPeriod).toMatchObject({
 					isError: true,
 					content: [
-						{type: 'text', text: 'Wisp API HTTP 400: Wisp refused this request. Check the tool input.'},
+						{
+							type: 'text',
+							text: refusalText(400, {
+								fields: [{field: 'to', rule: "The end date can't be before the start date."}],
+								code: INVALID_REQUEST_CODE,
+								message: INVALID_REQUEST_MESSAGE,
+							}),
+						},
 					],
 				});
 				const strict = await client.callTool({name: 'list_accounts', arguments: {accountId: otherOwner.id}});
 				expect(strict.isError).toBe(true);
+				for (const name of ['search_transactions', 'transaction_totals']) {
+					const malformed = await client.callTool({
+						name,
+						arguments: {filters: {date: {from: '2026-02-30'}, bankAccountIds: ['not-a-uuid'], amount: {}}},
+					});
+					expect(malformed).toEqual({
+						isError: true,
+						content: [
+							{
+								type: 'text',
+								text: `MCP error -32602: Input validation error: Invalid arguments for tool ${name}: Invalid UUID at filters.bankAccountIds[0]\nInvalid ISO date at filters.date.from\nUnrecognized key: "amount" at filters`,
+							},
+						],
+					});
+				}
 				const log = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 				const failure = jest
 					.spyOn(getApp().get(BankConnectionQueryService), 'findAll')
@@ -971,23 +1013,26 @@ describe('Hosted MCP', () => {
 		}
 	});
 
-	it('throttles MCP requests through the global guard without reading sessions', async () => {
+	it('throttles MCP requests through the global guard with the one 429 body, without reading sessions', async () => {
 		const descriptor = Object.getOwnPropertyDescriptor(McpController.prototype, 'post')!;
-		Throttle({[TEST_THROTTLER_NAME]: {limit: 3, ttl: seconds(30), getTracker: () => 'example-mcp-throttle'}})(
+		Throttle({default: {limit: 3, ttl: seconds(30), getTracker: () => 'example-mcp-throttle'}})(
 			McpController.prototype,
 			'post',
 			descriptor,
 		);
-		await isolated(async () => {
-			for (let index = 0; index < 3; index++)
-				await http('post').auth(token, {type: 'bearer'}).set('Cookie', cookie).send(INITIALIZE).expect(200);
-			const response = await http('post')
-				.auth(token, {type: 'bearer'})
-				.set('Cookie', staleCookie)
-				.send(INITIALIZE)
-				.expect(429);
-			expect(Number(response.headers['retry-after-test'])).toBeGreaterThan(0);
-			expect(response.headers['set-cookie']).toBeUndefined();
-		});
+		await withRequestLimitsE2e(() =>
+			isolated(async () => {
+				for (let index = 0; index < 3; index++)
+					await http('post').auth(token, {type: 'bearer'}).set('Cookie', cookie).send(INITIALIZE).expect(200);
+				const response = await http('post')
+					.auth(token, {type: 'bearer'})
+					.set('Cookie', staleCookie)
+					.send(INITIALIZE)
+					.expect(429);
+				expect(response.body).toMatchObject({code: TOO_MANY_REQUESTS_CODE, retryAfterSeconds: 30});
+				expect(response.headers['retry-after']).toBe('30');
+				expect(response.headers['set-cookie']).toBeUndefined();
+			}),
+		);
 	});
 });

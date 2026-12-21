@@ -1,26 +1,47 @@
+import type {TestBankTransactionInput} from '@wisp/contracts';
+
 import {
-  UNVERIFIED_ACCOUNT_EMAIL,
-  UNVERIFIED_ACCOUNT_PASSWORD,
-  VERIFIED_ACCOUNT_EMAIL,
-  VERIFIED_ACCOUNT_PASSWORD,
-} from '../../constants/seed.constants';
-import {createVerifiedAccount, expect, test} from '../../fixtures';
-import {LoginPage} from '../../pages/login.page';
-import {fulfillJson, mockApi} from '../../utils/api-mocks';
+  createUnverifiedAccount,
+  createVerifiedAccount,
+  expect,
+  home,
+  logIn,
+  loginForm,
+  profileSettings,
+  settingsDialog,
+  sidebar,
+  test,
+  transactionDetails,
+  transactionList,
+  verifyEmailForm,
+} from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
+import {CORRECTED, OTHERS, SHOP, impactStep} from '../../utils/category-correction';
 import {recordAuthPageEntrances} from '../../utils/layout';
+import {pickTransactionCategory} from '../../utils/transaction-category';
+
+const WAITING: TestBankTransactionInput[] = ['2026-12-03', '2027-01-15'].map(
+  (categoryWaitingUntil, index) => ({
+    amount: '-4.00',
+    bookingDate: `2026-09-0${index + 1}`,
+    description: 'Example Waiting',
+    category: null,
+    categoryStatus: 'PENDING',
+    categorySource: null,
+    categoryWaitingUntil,
+  }),
+);
 
 test.describe('Login', () => {
   test.describe('Opening Wisp signed out', () => {
-    // Playwright: page.route misses requests a service worker answers.
-    test.use({storageState: {cookies: [], origins: []}, serviceWorkers: 'block'});
+    // Playwright: page.route never sees what a service worker serves.
+    test.use({serviceWorkers: 'block'});
 
     test('the login page is titled Wisp, with its heading and form at full opacity from the first frame', async ({
       page,
-      loginPage,
     }) => {
-      await mockApi(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
       const entrances = await recordAuthPageEntrances(page);
-      await loginPage.navigate();
+      await page.goto('/login');
       await expect(page).toHaveTitle('Wisp');
       await expect(page.getByRole('heading', {level: 1})).toHaveText('Log in to Wisp');
       expect(await entrances()).toEqual([
@@ -32,7 +53,6 @@ test.describe('Login', () => {
     test('the signup page opens with its heading and form at full opacity from the first frame', async ({
       page,
     }) => {
-      await mockApi(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
       const entrances = await recordAuthPageEntrances(page);
       await page.goto('/signup');
       await expect(page.getByRole('heading', {level: 1})).toHaveText('Create your Wisp account');
@@ -44,18 +64,14 @@ test.describe('Login', () => {
 
     test('with reduced motion, auth headings and form cards appear without fading in', async ({
       page,
-      loginPage,
-      resetPasswordPage,
     }) => {
       await page.emulateMedia({reducedMotion: 'reduce'});
-      await mockApi(page, '**/accounts/me', {message: 'Unauthorized'}, 401);
-      await mockApi(page, '**/auth/reset-password/request', {message: 'Sent'});
       const entrances = await recordAuthPageEntrances(page);
-      await loginPage.navigate();
-      await loginPage.forgotPasswordLink.click();
+      await page.goto('/login');
+      await loginForm(page).forgotPassword.click();
       await expect(page.getByRole('heading', {level: 1})).toHaveText('Reset your password');
-      await resetPasswordPage.emailInput.fill('user@example.com');
-      await resetPasswordPage.continueButton.click();
+      await page.getByRole('textbox', {name: 'Email', exact: true}).fill('user@example.com');
+      await page.getByRole('button', {name: 'Send reset link'}).click();
       await expect(page.getByRole('heading', {level: 1})).toHaveText('Check your email');
 
       expect(await entrances()).toEqual([
@@ -70,108 +86,143 @@ test.describe('Login', () => {
     test('shows the login form while the requested page is still loading', async ({
       page,
       context,
-      loginPage,
     }) => {
-      await context.route('**/accounts/me', (route) =>
-        fulfillJson(route, {message: 'Unauthorized'}, 401),
-      );
       const loginScripts = new Set<string>();
       const loginTab = await context.newPage();
       loginTab.on('request', (request) => {
         if (request.resourceType() === 'script') loginScripts.add(request.url());
       });
       await loginTab.goto('/login');
-      await expect(new LoginPage(loginTab).emailInput).toBeVisible();
+      await expect(loginForm(loginTab).email).toBeVisible();
       await loginTab.close();
-      await page.route('**/*.js', async (route) => {
-        if (loginScripts.has(route.request().url())) await route.continue();
-      });
+      await holdRequests(page, '**/*.js', {when: (request) => !loginScripts.has(request.url())});
 
       await page.goto('/');
 
-      await loginPage.expectToBeOnPage();
-      await expect(loginPage.emailInput).toBeVisible();
+      await expect(page).toHaveURL('/login');
+
+      await expect(loginForm(page).email).toBeVisible();
     });
   });
 
   test.describe('Successful login flow', () => {
     test('should login successfully with verified account and redirect to home page', async ({
-      loginPage,
-      homePage,
-    }) => {
-      await loginPage.login(VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
-      await homePage.expectToBeOnPage();
-      await homePage.expectUserLoggedIn();
-    });
-
-    test('should isolate transaction cache when switching accounts', async ({
       page,
       request,
-      loginPage,
-      homePage,
     }) => {
+      const account = await createVerifiedAccount(request);
+      await loginForm(page).logIn(account.email, account.password);
+      await home(page).arrived();
+      await sidebar(page).settings.click();
+      await expect(page).toHaveURL(/\/settings\/profile$/);
+      await expect(profileSettings(page).email).toBeVisible();
+    });
+
+    test('switching accounts keeps transactions, the waiting note and an unfinished correction with their person', async ({
+      page,
+      context,
+      request,
+      freshAccount: account,
+      bankData,
+    }) => {
+      test.setTimeout(30000);
       const otherAccount = await createVerifiedAccount(request);
-      const transactionUrl = '/transactions?transactionId=00000000-0000-4000-8000-000000000011';
+      const {bankAccounts} = await bankData({
+        accounts: [{transactions: [CORRECTED, ...OTHERS, ...WAITING]}],
+      });
+      const transactionUrl = `/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`;
+      const details = transactionDetails(page);
+      const note = transactionList(page).waitingNote;
+      const correction = impactStep(page);
+      const showsProfileOf = async (email: string) => {
+        await sidebar(page).settings.click();
+        await expect(profileSettings(page).email).toContainText(email);
+      };
 
-      await loginPage.login(VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
-      await homePage.expectToBeOnPage();
       await page.goto(transactionUrl);
-      const inspector = page.getByTestId('bank-transaction-inspector');
-      await expect(
-        inspector.getByRole('heading', {name: 'Coffee shop', exact: true}),
-      ).toBeVisible();
-      await inspector.getByRole('button', {name: 'Close transaction details'}).click();
-      await expect(inspector).toBeHidden();
+      await expect(details.heading(SHOP)).toBeVisible();
+      await note.getByRole('button', {name: 'Close'}).click();
+      await expect(note).toBeHidden();
+      await pickTransactionCategory(page, 'Travel');
+      await expect(correction).toBeVisible();
 
-      await homePage.logOut();
-      await loginPage.expectToBeOnPage();
-      await loginPage.login(otherAccount.email, otherAccount.password);
-      await homePage.expectToBeOnPage();
+      const signedIn = page.waitForResponse(
+        (response) => new URL(response.url()).pathname === '/accounts/me' && response.ok(),
+      );
+      await logIn(page.request, otherAccount);
+      await bankData({accounts: [{transactions: WAITING}]});
+      await context.setOffline(true);
+      await context.setOffline(false);
+      await signedIn;
+      await expect(page.getByRole('heading', {name: 'Transaction not found'})).toBeVisible();
+      await expect(correction).toBeHidden();
+      await expect(note).toBeVisible();
+      await showsProfileOf(otherAccount.email);
 
+      await settingsDialog(page).logOut();
+      await expect(loginForm(page).email).toBeVisible();
+      await loginForm(page).logIn(account.email, account.password);
+      await home(page).arrived();
+      await page.goto(transactionUrl);
+      await expect(details.heading(SHOP)).toBeVisible();
+      await expect(correction).toBeHidden();
+      await expect(note).toBeHidden();
+
+      await settingsDialog(page).logOut();
+      await expect(loginForm(page).email).toBeVisible();
+      await loginForm(page).logIn(otherAccount.email, otherAccount.password);
+      await home(page).arrived();
       await page.goto(transactionUrl);
       await expect(page.getByRole('heading', {name: 'Transaction not found'})).toBeVisible();
+      await expect(note).toBeVisible();
     });
 
     test('should redirect to home page if a logged in user navigates to /login', async ({
       page,
-      loginPage,
-      homePage,
+      request,
     }) => {
-      await loginPage.login(VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
-      await homePage.expectToBeOnPage();
+      const account = await createVerifiedAccount(request);
+      await loginForm(page).logIn(account.email, account.password);
+      await home(page).arrived();
 
-      // Playwright: a redirect before the page's load event interrupts goto.
+      // Playwright: the redirect home can come before the load event, which would interrupt goto.
       await page.goto('/login', {waitUntil: 'commit'});
 
-      await homePage.expectToBeOnPage();
-      await homePage.expectUserLoggedIn();
+      await home(page).arrived();
+      await sidebar(page).settings.click();
+      await expect(page).toHaveURL(/\/settings\/profile$/);
+      await expect(profileSettings(page).email).toBeVisible();
       expect(page.url()).not.toContain('/login');
     });
 
-    test('should redirect to verify email page for unverified account', async ({
-      loginPage,
-      verifyEmailPage,
-    }) => {
-      await loginPage.login(UNVERIFIED_ACCOUNT_EMAIL, UNVERIFIED_ACCOUNT_PASSWORD);
-      await verifyEmailPage.expectToBeOnPage();
+    test('should redirect to verify email page for unverified account', async ({page, request}) => {
+      const account = await createUnverifiedAccount(request);
+      await loginForm(page).logIn(account.email, account.password);
+      await expect(page).toHaveURL(/\/verify-email/);
+      await expect(verifyEmailForm(page).heading).toBeVisible();
     });
 
-    test('should navigate to signup on link click', async ({page, loginPage}) => {
-      await loginPage.navigate();
-      await loginPage.signupLink.click();
+    test('should navigate to signup on link click', async ({page}) => {
+      await page.goto('/login');
+      await loginForm(page).signUp.click();
       expect(page.url()).toContain('/signup');
     });
 
     test('should navigate to reset password page when link is clicked, fading in its heading and form', async ({
       page,
-      loginPage,
     }) => {
       const entrances = await recordAuthPageEntrances(page);
-      await loginPage.navigate();
-      await loginPage.forgotPasswordLink.click();
+      await page.goto('/login');
+      await loginForm(page).forgotPassword.click();
       await expect(page).toHaveURL('/reset-password');
-      await expect(page.locator('#auth-title')).toHaveCSS('opacity', '1');
-      await expect(page.getByTestId('auth-content')).toHaveCSS('opacity', '1');
+      await expect(page.getByRole('heading', {level: 1, name: 'Reset your password'})).toHaveCSS(
+        'opacity',
+        '1',
+      );
+      await expect(page.getByRole('region', {name: 'Reset your password'})).toHaveCSS(
+        'opacity',
+        '1',
+      );
 
       expect(await entrances()).toEqual([
         {element: 'Log in to Wisp', shownAtOnce: true},
@@ -188,21 +239,21 @@ test.describe('Login', () => {
         name: 'non-existent email',
         email: 'nonexistent@test.com',
         password: 'password',
-        error: 'invalidCredentialsError',
+        error: 'The email or password is wrong.',
       },
-      {
-        name: 'incorrect password',
-        email: VERIFIED_ACCOUNT_EMAIL,
-        password: 'wrongpassword',
-        error: 'invalidCredentialsError',
-      },
-      {name: 'empty email', email: '', password: VERIFIED_ACCOUNT_PASSWORD, error: 'requiredError'},
-      {name: 'empty password', email: VERIFIED_ACCOUNT_EMAIL, password: '', error: 'requiredError'},
+      {name: 'empty email', email: '', password: 'example-password', error: 'Required'},
+      {name: 'empty password', email: 'user@example.com', password: '', error: 'Required'},
     ] as const) {
-      test(`should show error for ${name}`, async ({loginPage}) => {
-        await loginPage.login(email, password);
-        await expect(loginPage[error]).toBeVisible();
+      test(`should show error for ${name}`, async ({page}) => {
+        await loginForm(page).logIn(email, password);
+        await expect(page.getByText(error)).toBeVisible();
       });
     }
+
+    test('should show error for incorrect password', async ({page, request}) => {
+      const account = await createVerifiedAccount(request);
+      await loginForm(page).logIn(account.email, 'wrongpassword');
+      await expect(page.getByText('The email or password is wrong.')).toBeVisible();
+    });
   });
 });

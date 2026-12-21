@@ -1,11 +1,14 @@
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
-import {createWorkbook} from '../../../../../test/fixtures/statement-file.fixture';
+import {createWorkbook, createZip} from '../../../../../test/fixtures/statement-file.fixture';
 import {toMapperInput} from '../mapper/layout-mapper.contract';
 import {validateSampleOutput} from '../runner/validate-parse-output';
+import {parseFile} from './parse-file';
+import {ParseRefusal} from './parse-result';
 import {maskTable} from './table-mask';
 import {sampleTable} from './table-sample';
+import {readZipEntries} from './zip-reader';
 
 const FIXTURES = join(__dirname, '../../../../../test/fixtures/file-import');
 const fixture = (name: string) => readFileSync(join(FIXTURES, name));
@@ -674,5 +677,17 @@ describe('sampleTable', () => {
 		{name: 'binary data', file: Buffer.from([0x00, 0x01, 0x2c, 0x0a, 0x00, 0x2c, 0x0a])},
 	])('finds no table in $name', ({file}) => {
 		expect(sampleTable(file)).toBeNull();
+	});
+
+	it('refuses a workbook it cannot read as its import does', () => {
+		const sheet = 'xl/worksheets/sheet1.xml';
+		const unreadable = createZip(
+			readZipEntries(createWorkbook([['Date', 'Amount']])).map((entry) =>
+				entry.name === sheet ? {name: sheet, content: '<worksheet><sheetData><row>'} : entry,
+			),
+		);
+
+		expect(() => parseFile(unreadable)).toThrow(new ParseRefusal('parse_failed'));
+		expect(() => sampleTable(unreadable)).toThrow(new ParseRefusal('parse_failed'));
 	});
 });

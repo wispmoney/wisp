@@ -1,6 +1,7 @@
-import {Injectable, Logger, NotFoundException} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import {DataSource, IsNull, Not} from 'typeorm';
 
+import {accountNotFound} from '@modules/account/account-not-found';
 import {Account} from '@modules/account/account.entity';
 
 import {BankConnection} from '../bank-connection.entity';
@@ -25,7 +26,7 @@ export class BankSyncCapabilityService {
 			const account = await manager
 				.getRepository(Account)
 				.findOne({where: {id: accountId}, lock: {mode: 'pessimistic_write'}});
-			if (!account) throw new NotFoundException('Account not found.');
+			if (!account) throw accountNotFound();
 			if (account.bankSyncEnabled !== enabled)
 				await this.aiLimits.settleBeforePlanChange(manager, accountId, enabled);
 			await manager.getRepository(Account).update({id: accountId}, {bankSyncEnabled: enabled});

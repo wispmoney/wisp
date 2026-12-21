@@ -1,3 +1,4 @@
+import {AUTH_ERROR_MESSAGES, type PasswordResetVerifyRequest} from '@wisp/contracts';
 import Redis from 'ioredis';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
@@ -6,15 +7,12 @@ import request from 'supertest';
 import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
 import {PASSWORD_CHANGED_SUBJECT} from '@modules/account/security-email.service';
-import {
-	PASSWORD_RESET_CONFIRMATION,
-	PASSWORD_RESET_INVALID_TOKEN,
-	PASSWORD_RESET_SUCCESS,
-	PASSWORD_SAME_AS_OLD,
-} from '@modules/auth/api/constants/api-messages.constants';
-import {PasswordResetVerifyDto} from '@modules/auth/api/dtos/password-reset-verify.dto';
 
-import {PW_RESET_ACCOUNT_EMAIL, PW_RESET_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
+import {
+	PW_RESET_ACCOUNT_EMAIL,
+	PW_RESET_ACCOUNT_PASSWORD,
+	UNVERIFIED_ACCOUNT_EMAIL,
+} from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {UUID_VALIDATION_REGEX} from '../../types/regex.constants';
 import {
@@ -50,7 +48,7 @@ describe('AuthController - Reset Password', () => {
 		return request(httpServer).post('/auth/reset-password/request').set('Origin', webOrigin()).send({email});
 	}
 
-	function verifyReset(body: Partial<PasswordResetVerifyDto>) {
+	function verifyReset(body: Partial<PasswordResetVerifyRequest>) {
 		return request(httpServer).post('/auth/reset-password/verify').set('Origin', webOrigin()).send(body);
 	}
 
@@ -63,8 +61,7 @@ describe('AuthController - Reset Password', () => {
 
 	describe('POST /auth/reset-password/request', () => {
 		it('should send a password reset email for an existing account', async () => {
-			const response = await requestReset(PW_RESET_ACCOUNT_EMAIL).expect(200);
-			expect(response.body.message).toBe(PASSWORD_RESET_CONFIRMATION);
+			await requestReset(PW_RESET_ACCOUNT_EMAIL).expect(204);
 
 			const resetEmail = await EmailUtils.findEmailByRecipient(PW_RESET_ACCOUNT_EMAIL, mailpitApiUrl);
 			const body = EmailUtils.normalizeEmailText(resetEmail?.Text);
@@ -78,18 +75,22 @@ describe('AuthController - Reset Password', () => {
 			);
 		});
 
-		it('should return confirmation even if the email does not exist', async () => {
-			const nonExistentEmail = uniqueEmail();
+		it('answers every address alike without a session, and sends a link only to one with an account', async () => {
+			const stranger = uniqueEmail();
 
-			const response = await requestReset(nonExistentEmail).expect(200);
-			expect(response.body.message).toBe(PASSWORD_RESET_CONFIRMATION);
+			for (const email of [stranger, UNVERIFIED_ACCOUNT_EMAIL, PW_RESET_ACCOUNT_EMAIL]) {
+				const reply = await requestReset(email).expect(204);
+				expect(reply.headers['set-cookie']).toBeUndefined();
+			}
 
-			expect(await EmailUtils.findEmailByRecipient(nonExistentEmail, mailpitApiUrl)).toBeUndefined();
+			for (const email of [UNVERIFIED_ACCOUNT_EMAIL, PW_RESET_ACCOUNT_EMAIL])
+				expect(await EmailUtils.findEmailByRecipient(email, mailpitApiUrl)).toBeDefined();
+			expect(await EmailUtils.findEmailByRecipient(stranger, mailpitApiUrl)).toBeUndefined();
 		});
 
 		it.each([
-			['email format is invalid', {email: 'not-a-valid-email'}, /email must be an email/i],
-			['email is missing', {}, /email should not be empty/i],
+			['email format is invalid', {email: 'not-a-valid-email'}, /email: Must be an email address/],
+			['email is missing', {}, /email: Invalid input: expected string, received undefined/],
 		])('should fail with 400 Bad Request if %s', async (_case, body, message) => {
 			const response = await request(httpServer)
 				.post('/auth/reset-password/request')
@@ -109,17 +110,20 @@ describe('AuthController - Reset Password', () => {
 		});
 
 		beforeEach(async () => {
-			await requestReset(PW_RESET_ACCOUNT_EMAIL).expect(200);
+			await requestReset(PW_RESET_ACCOUNT_EMAIL).expect(204);
 			resetToken = await EmailUtils.getToken(PW_RESET_ACCOUNT_EMAIL, mailpitApiUrl);
 		});
 
 		it('refuses the current password and keeps the link usable for a new one', async () => {
 			const response = await verifyReset({token: resetToken, newPassword: currentPassword}).expect(400);
-			expect(response.body).toMatchObject({message: PASSWORD_SAME_AS_OLD, code: 'password_unchanged'});
+			expect(response.body).toMatchObject({
+				message: AUTH_ERROR_MESSAGES.password_unchanged,
+				code: 'password_unchanged',
+			});
 			await login(currentPassword).expect(200);
 
 			const newPassword = uniquePassword();
-			await verifyReset({token: resetToken, newPassword}).expect(200);
+			await verifyReset({token: resetToken, newPassword}).expect(204);
 			currentPassword = newPassword;
 			await login(newPassword).expect(200);
 		});
@@ -138,8 +142,7 @@ describe('AuthController - Reset Password', () => {
 			const newPassword = uniquePassword();
 			const resetFrom = Date.now();
 
-			const response = await verifyReset({token: resetToken, newPassword}).expect(200);
-			expect(response.body.message).toBe(PASSWORD_RESET_SUCCESS);
+			await verifyReset({token: resetToken, newPassword}).expect(204);
 			expect(await lateLogin.finish()).toBe(200);
 			await agent.get('/accounts/me').expect(401);
 			await lateLogin.agent.get('/accounts/me').expect(401);
@@ -168,7 +171,11 @@ describe('AuthController - Reset Password', () => {
 				token: randomUUID(),
 				newPassword: uniquePassword(),
 			}).expect(400);
-			expect(response.body).toMatchObject({message: PASSWORD_RESET_INVALID_TOKEN, code: 'invalid_token'});
+			expect(response.body).toEqual({
+				statusCode: 400,
+				code: 'invalid_token',
+				message: "This password reset link doesn't work or has expired. Ask for a new one.",
+			});
 		});
 
 		it('accepts one of two concurrent submissions of the same link', async () => {
@@ -178,23 +185,23 @@ describe('AuthController - Reset Password', () => {
 				passwords.map((newPassword) => verifyReset({token: resetToken, newPassword})),
 			);
 
-			expect(responses.map((response) => response.status).sort()).toEqual([200, 400]);
-			const winner = passwords[responses.findIndex((response) => response.status === 200)];
+			expect(responses.map((response) => response.status).sort()).toEqual([204, 400]);
+			const winner = passwords[responses.findIndex((response) => response.status === 204)];
 			currentPassword = winner;
 			await login(winner).expect(200);
 		});
 
 		it('ends the earlier link when a newer one is requested', async () => {
 			await EmailUtils.clearEmails(mailpitApiUrl);
-			await requestReset(PW_RESET_ACCOUNT_EMAIL).expect(200);
+			await requestReset(PW_RESET_ACCOUNT_EMAIL).expect(204);
 			const newerToken = await EmailUtils.getToken(PW_RESET_ACCOUNT_EMAIL, mailpitApiUrl);
 			expect(newerToken).not.toBe(resetToken);
 
 			const response = await verifyReset({token: resetToken, newPassword: uniquePassword()}).expect(400);
-			expect(response.body).toMatchObject({message: PASSWORD_RESET_INVALID_TOKEN, code: 'invalid_token'});
+			expect(response.body).toMatchObject({message: AUTH_ERROR_MESSAGES.invalid_token, code: 'invalid_token'});
 
 			const newPassword = uniquePassword();
-			await verifyReset({token: newerToken, newPassword}).expect(200);
+			await verifyReset({token: newerToken, newPassword}).expect(204);
 			currentPassword = newPassword;
 		});
 
@@ -211,26 +218,34 @@ describe('AuthController - Reset Password', () => {
 		it('should fail with 400 Bad Request if the token has already been used', async () => {
 			const verifyDto = {token: resetToken, newPassword: uniquePassword()};
 
-			await verifyReset(verifyDto).expect(200);
+			await verifyReset(verifyDto).expect(204);
 			currentPassword = verifyDto.newPassword;
 
 			const response = await verifyReset(verifyDto).expect(400);
-			expect(response.body).toMatchObject({message: PASSWORD_RESET_INVALID_TOKEN, code: 'invalid_token'});
+			expect(response.body).toMatchObject({message: AUTH_ERROR_MESSAGES.invalid_token, code: 'invalid_token'});
 		});
 
-		it.each<[string, (token: string) => Partial<PasswordResetVerifyDto>, RegExp]>([
+		it.each<[string, (token: string) => Partial<PasswordResetVerifyRequest>, RegExp]>([
 			[
 				'new password is too short',
 				(token) => ({token, newPassword: 'short'}),
-				/newPassword must be longer than or equal to 8 characters/i,
+				/newPassword: Must contain 8 to 255 characters/,
 			],
 			[
 				'new password exceeds maximum length (255)',
 				(token) => ({token, newPassword: 'a'.repeat(256)}),
-				/newPassword must be shorter than or equal to 255 characters/i,
+				/newPassword: Must contain 8 to 255 characters/,
 			],
-			['token is missing', () => ({newPassword: uniquePassword()}), /token should not be empty/i],
-			['newPassword is missing', (token) => ({token}), /newPassword should not be empty/i],
+			[
+				'token is missing',
+				() => ({newPassword: uniquePassword()}),
+				/token: Invalid input: expected string, received undefined/,
+			],
+			[
+				'newPassword is missing',
+				(token) => ({token}),
+				/newPassword: Invalid input: expected string, received undefined/,
+			],
 		])('should fail with 400 Bad Request if %s', async (_case, buildBody, message) => {
 			const response = await verifyReset(buildBody(resetToken)).expect(400);
 			expectValidationMessage(response, message);

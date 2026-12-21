@@ -1,4 +1,4 @@
-import {ConflictException, Inject, Injectable, NotFoundException} from '@nestjs/common';
+import {Inject, Injectable} from '@nestjs/common';
 import {Request} from 'express';
 import {Session} from 'express-session';
 import * as geoip from 'fast-geoip';
@@ -7,16 +7,11 @@ import ms from 'ms';
 import {IResult, UAParser} from 'ua-parser-js';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {authError} from '@core/errors/wisp-error';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
 import {REDIS} from '@core/redis/redis.constants';
 import {Account} from '@modules/account/account.entity';
 
-import {
-	ALL_OTHER_SESSIONS_REVOKED,
-	CANNOT_REVOKE_CURRENT_SESSION,
-	INVALID_SESSION,
-	SESSION_REVOKE_SUCCESS,
-} from './api-messages.constants';
 import {AuthenticatedSession} from './authenticated-session.interface';
 import {PRIVATE_NETWORK, isNonPublicIp} from './non-public-ip';
 import {SessionResponseDto, UNKNOWN} from './session-response.dto';
@@ -24,6 +19,11 @@ import {SessionResponseDto, UNKNOWN} from './session-response.dto';
 export const LAST_SEEN_UPDATE_INTERVAL_MS = 5 * 60 * 1000;
 
 type StoredSession = Session & AuthenticatedSession;
+
+// apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": the generation key sits outside the namespace session scans match.
+export function sessionGenerationKey(prefix: string, accountId: Account['id']) {
+	return `${prefix}-generation:${accountId}`;
+}
 
 // apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": the generation key lives twice the session lifetime, and an ending moves it to at least now.
 const ADVANCE_GENERATION_SCRIPT = `
@@ -59,7 +59,7 @@ export class SessionService {
 
 	async findActiveSessionIds(accountId: Account['id'], sessionIds: readonly string[]): Promise<Set<string>> {
 		if (sessionIds.length === 0) return new Set();
-		const values = await this.redisClient.mget(sessionIds.map((sessionId) => `${this.REDIS_KEY}:${sessionId}`));
+		const values = await this.redisClient.mget(sessionIds.map((sessionId) => this._sessionKey(sessionId)));
 		return new Set(
 			sessionIds.filter((_sessionId, index) => {
 				const value = values[index];
@@ -68,44 +68,43 @@ export class SessionService {
 		);
 	}
 
-	async revokeSession(accountId: Account['id'], currentSessionId: string, sessionIdToRevoke: string) {
+	async revokeSession(accountId: Account['id'], currentSessionId: string, sessionIdToRevoke: string): Promise<void> {
 		if (sessionIdToRevoke === currentSessionId) {
-			throw new ConflictException(CANNOT_REVOKE_CURRENT_SESSION);
+			throw authError(409, 'current_session');
 		}
 
-		const sessionKey = `${this.REDIS_KEY}:${sessionIdToRevoke}`;
+		const sessionKey = this._sessionKey(sessionIdToRevoke);
 		const sessionDataString = await this.redisClient.get(sessionKey);
 		if (!sessionDataString) {
-			throw new NotFoundException(INVALID_SESSION);
+			throw authError(404, 'session_not_found');
 		}
 
 		const sessionData = JSON.parse(sessionDataString) as AuthenticatedSession;
 		if (sessionData?.passport?.user !== accountId) {
-			throw new NotFoundException(INVALID_SESSION);
+			throw authError(404, 'session_not_found');
 		}
 
 		await this.redisClient.del(sessionKey);
-		return {message: SESSION_REVOKE_SUCCESS};
 	}
 
-	async revokeAllCredentials(accountId: Account['id'], currentSession: StoredSession | null) {
+	async revokeAllCredentials(accountId: Account['id'], currentSession: StoredSession | null): Promise<void> {
 		await this.tokens.revokeAll(accountId);
 		await this.endAllSessions(accountId, currentSession);
-		return await this._deleteEndedSessions(accountId);
+		await this._deleteEndedSessions(accountId);
 	}
 
-	async revokeAllOtherSessions(accountId: Account['id'], currentSession: StoredSession) {
+	async revokeAllOtherSessions(accountId: Account['id'], currentSession: StoredSession): Promise<void> {
 		await this.endAllSessions(accountId, currentSession);
-		return await this._deleteEndedSessions(accountId);
+		await this._deleteEndedSessions(accountId);
 	}
 
-	async revokeEndedCredentials(accountId: Account['id']) {
+	async revokeEndedCredentials(accountId: Account['id']): Promise<void> {
 		await this.tokens.revokeAll(accountId);
-		return await this._deleteEndedSessions(accountId);
+		await this._deleteEndedSessions(accountId);
 	}
 
 	// apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": ending all sessions spares only the caller's session and later logins.
-	async endAllSessions(accountId: Account['id'], currentSession: StoredSession | null) {
+	async endAllSessions(accountId: Account['id'], currentSession: StoredSession | null): Promise<void> {
 		await this.redisClient.eval(
 			ADVANCE_GENERATION_SCRIPT,
 			1,
@@ -122,10 +121,6 @@ export class SessionService {
 		return Number((await this.redisClient.hget(key, 'generation')) ?? 0);
 	}
 
-	async forgetGeneration(accountId: Account['id']) {
-		await this.redisClient.del(this._generationKey(accountId));
-	}
-
 	async startSession(request: Request, generation: number) {
 		(request.session as AuthenticatedSession).generation = generation;
 		await this.initializeSessionMetadata(request);
@@ -135,8 +130,7 @@ export class SessionService {
 		const session: StoredSession = request.session;
 		const accountId = session.passport?.user;
 		if (!accountId) return;
-		const [stored, keeper] = await this.redisClient.hmget(this._generationKey(accountId), 'generation', 'keeper');
-		const generation = Number(stored ?? 0);
+		const {generation, keeper} = await this._readGenerationState(accountId);
 		if ((session.generation ?? 0) >= generation) return;
 		if (session.id === keeper) {
 			session.generation = generation;
@@ -178,23 +172,18 @@ export class SessionService {
 		session.metadata.lastSeenAt = new Date(now).toISOString();
 	}
 
-	private async _deleteEndedSessions(accountId: Account['id']) {
-		const [stored, keeper] = await this.redisClient.hmget(this._generationKey(accountId), 'generation', 'keeper');
-		const generation = Number(stored ?? 0);
+	private async _deleteEndedSessions(accountId: Account['id']): Promise<void> {
+		const {generation, keeper} = await this._readGenerationState(accountId);
 		const ended = (await this._findStoredSessions(accountId)).filter(
 			({id, data}) => id !== keeper && (data.generation ?? 0) < generation,
 		);
-		if (ended.length === 0) {
-			return {message: ALL_OTHER_SESSIONS_REVOKED};
-		}
+		if (ended.length === 0) return;
 
 		const pipeline = this.redisClient.pipeline();
 		for (const {id} of ended) {
-			pipeline.del(`${this.REDIS_KEY}:${id}`);
+			pipeline.del(this._sessionKey(id));
 		}
 		await pipeline.exec();
-
-		return {message: ALL_OTHER_SESSIONS_REVOKED};
 	}
 
 	private async _findStoredSessions(accountId: Account['id']) {
@@ -229,9 +218,17 @@ export class SessionService {
 		return sessions;
 	}
 
-	// apps/api/docs/auth-and-sessions.md, "Bearer tokens and sessions": the generation key sits outside the namespace session scans match.
+	private async _readGenerationState(accountId: Account['id']) {
+		const [stored, keeper] = await this.redisClient.hmget(this._generationKey(accountId), 'generation', 'keeper');
+		return {generation: Number(stored ?? 0), keeper};
+	}
+
+	private _sessionKey(sessionId: string) {
+		return `${this.REDIS_KEY}:${sessionId}`;
+	}
+
 	private _generationKey(accountId: Account['id']) {
-		return `${this.REDIS_KEY}-generation:${accountId}`;
+		return sessionGenerationKey(this.REDIS_KEY, accountId);
 	}
 
 	private _parseUserAgent(userAgent?: string) {

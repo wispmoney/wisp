@@ -1,19 +1,17 @@
-import {BadRequestException, ConflictException, Injectable, Logger, NotFoundException} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import type {BankConnectionRemoveRequest} from '@wisp/contracts';
 import {DataSource, EntityManager, In, Repository} from 'typeorm';
 
+import {rawQuery} from '@core/database/raw-query';
 import {dateInTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 
-import {
-	BANKING_CONNECTION_NOT_FOUND,
-	BANKING_CONNECTION_NOT_REMOVABLE,
-	BANKING_CONNECTION_REMOVAL_CONFIRMATION_REQUIRED,
-} from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {namedBank} from '../bank-identity';
+import {connectionError, connectionNotFound} from '../errors/banking-errors';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {releaseLockSafely, safeErrorCode} from './bank-connection.utils';
 import {BankingAuthorizationStateService} from './banking-authorization-state.service';
 import {BankingConnectionLockService} from './banking-connection-lock.service';
@@ -87,7 +85,7 @@ export class BankConnectionRemovalService {
 				const bankAccountRepository = manager.getRepository(BankAccount);
 				const candidateConnection = await findOwnedConnection(connectionRepository, accountId, connectionId);
 
-				await manager.query('SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
+				await rawQuery(manager, 'SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
 				const movesAccounts =
 					keepsAccounts(candidateConnection, removal) &&
 					(await bankAccountRepository.count({
@@ -112,7 +110,7 @@ export class BankConnectionRemovalService {
 					lock: {mode: 'pessimistic_write'},
 				});
 
-				if (!connection) throw new NotFoundException(BANKING_CONNECTION_NOT_FOUND);
+				if (!connection) throw connectionNotFound();
 				const isDestructive = await this.assertRemovable(connection, removal, bankAccountRepository);
 
 				if (isDestructive) {
@@ -176,7 +174,7 @@ export class BankConnectionRemovalService {
 			order: {id: 'ASC'},
 		});
 		if (accounts.length === 0) return [];
-		if (!fileConnection) throw new NotFoundException(BANKING_CONNECTION_NOT_FOUND);
+		if (!fileConnection) throw connectionNotFound();
 		const owner = await manager.getRepository(Account).findOneOrFail({
 			select: {id: true, timeZone: true},
 			where: {id: ownerId},
@@ -203,10 +201,8 @@ export class BankConnectionRemovalService {
 					statedBalanceDate: reported ? dateInTimeZone(account.balanceUpdatedAt!, owner.timeZone) : null,
 				})
 				.where('"id" = :id', {id: account.id})
-				.andWhere(
-					'"bankConnectionId" IN (SELECT "id" FROM "bank_connections" WHERE "id" = :connectionId AND "accountId" = :ownerId)',
-					{connectionId: connection.id, ownerId},
-				)
+				.andWhere('"bankConnectionId" = :connectionId', {connectionId: connection.id})
+				.andWhere(ownedBankAccountSql(':ownerId', '"id"'), {ownerId})
 				.execute();
 		}
 		const ids = accounts.map(({id}) => id);
@@ -225,13 +221,13 @@ export class BankConnectionRemovalService {
 		if (
 			!REMOVABLE_CONNECTION_STATUSES.includes(connection.status as (typeof REMOVABLE_CONNECTION_STATUSES)[number])
 		) {
-			throw new ConflictException(BANKING_CONNECTION_NOT_REMOVABLE);
+			throw connectionError(409, 'connection_not_removable');
 		}
 		if (isDestructive && !keepsAccounts(connection, {keepAccounts}) && confirmation !== 'DELETE') {
-			throw new BadRequestException(BANKING_CONNECTION_REMOVAL_CONFIRMATION_REQUIRED);
+			throw connectionError(400, 'removal_unconfirmed');
 		}
 		if (!isDestructive && (await bankAccountRepository.count({where: {bankConnection: {id: connection.id}}})) > 0) {
-			throw new ConflictException(BANKING_CONNECTION_NOT_REMOVABLE);
+			throw connectionError(409, 'connection_not_removable');
 		}
 		return isDestructive;
 	}

@@ -43,7 +43,11 @@ const REPLACE_STATE_SCRIPT = [
 	'return 1',
 ].join('\n');
 
-export type BankingAuthorizationState = {
+export function bankAuthorizationAccountIndexKey(accountId: string): string {
+	return `${ACCOUNT_INDEX_KEY_PREFIX}${accountId}`;
+}
+
+type BankingAuthorizationState = {
 	accountId: string;
 	connectionId: string;
 	aspspName: string;
@@ -52,7 +56,7 @@ export type BankingAuthorizationState = {
 	authorizationId?: string;
 };
 
-export type BankingAuthorizationStateConsumption =
+type BankingAuthorizationStateConsumption =
 	{status: 'consumed'; state: BankingAuthorizationState} | {status: 'already_consumed'} | {status: 'invalid'};
 
 @Injectable()
@@ -67,7 +71,7 @@ export class BankingAuthorizationStateService {
 				CREATE_STATE_SCRIPT,
 				3,
 				this.getKey(state),
-				this.getAccountIndexKey(input.accountId),
+				bankAuthorizationAccountIndexKey(input.accountId),
 				this.getConnectionIndexKey(input.connectionId),
 				JSON.stringify(input),
 				STATE_TTL_SECONDS,
@@ -133,7 +137,7 @@ export class BankingAuthorizationStateService {
 	}
 
 	async removeForAccount(accountId: string): Promise<number> {
-		return this.removeIndexedStates([this.getAccountIndexKey(accountId)]);
+		return this.removeIndexedStates([bankAuthorizationAccountIndexKey(accountId)]);
 	}
 
 	async removeForConnections(connectionIds: string[]): Promise<number> {
@@ -189,10 +193,6 @@ export class BankingAuthorizationStateService {
 
 	private getKey(state: string): string {
 		return `${STATE_KEY_PREFIX}${state}`;
-	}
-
-	private getAccountIndexKey(accountId: string): string {
-		return `${ACCOUNT_INDEX_KEY_PREFIX}${accountId}`;
 	}
 
 	private getConnectionIndexKey(connectionId: string): string {

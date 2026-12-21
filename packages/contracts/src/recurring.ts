@@ -1,5 +1,11 @@
 import type {BankTransactionCategory} from './categories.js';
-import type {ReportScope} from './dashboard.js';
+import {z} from 'zod';
+
+import {type ReportScope, type Scopable, scopable} from './dashboard.js';
+import {calendarDate, yearMonth} from './request-fields.js';
+
+/** A recurring series' `key`: 32 lowercase hex digits. */
+export const RECURRING_SERIES_KEY_PATTERN = '^[0-9a-f]{32}$';
 
 export const RECURRING_CADENCES = ['WEEKLY', 'FOUR_WEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY'] as const;
 export type RecurringCadence = (typeof RECURRING_CADENCES)[number];
@@ -18,7 +24,10 @@ export type RecurringSeriesDirection = (typeof RECURRING_SERIES_DIRECTIONS)[numb
 
 /** `GET /recurring-series` and `GET /recurring-series/summary` query. */
 export type RecurringSeriesQuery = {
-	/** The client's local date (`YYYY-MM-DD`); late and ended are judged against it. */
+	/**
+	 * The client's local date (`YYYY-MM-DD`). Payments count, and late and ended are judged, through the common covered
+	 * day of the accounts counted (`commonCoveredDay`), or through this date while none of them has data.
+	 */
 	asOf: string;
 };
 
@@ -126,7 +135,8 @@ export type RecurringPaidPayment = {date: string; amount: string | null};
 
 /**
  * A payment still expected this month: its expected date and the usual amount in the base currency (null when not
- * known yet). `late` once the date has passed; a late payment from last month stays due this month.
+ * known yet). `late` once the common covered day is after the date, so a payment the data hasn't reached yet waits; a
+ * late payment from last month stays due this month.
  */
 export type RecurringDuePayment = {date: string; amount: string | null; late: boolean};
 
@@ -169,7 +179,7 @@ export type RecurringSeriesList = {
 	baseCurrency: string | null;
 };
 
-/** `GET /recurring-series`: bills and income, from one read. */
+/** The part of `ScopedRecurringSeriesLists` without its scope: bills and income, from one read. */
 export type RecurringSeriesLists = {
 	expenses: RecurringSeriesList;
 	income: RecurringSeriesList;
@@ -193,7 +203,7 @@ export type RecurringSeriesLine = Pick<
 export type RecurringChangesQuery = {
 	/** `YYYY-MM`. */
 	month: string;
-	/** The client's local date; a running month counts through this day. */
+	/** The client's local date; a running month counts through the same day as `RecurringSeriesQuery`'s `asOf`. */
 	asOf: string;
 };
 
@@ -225,7 +235,7 @@ export type RecurringSeriesBrief = Pick<
 	| 'flags'
 >;
 
-/** `GET /recurring-series/summary`. */
+/** The part of `ScopedRecurringSummary` without its scope. */
 export type RecurringSummary = {
 	/** The bills and income lists' monthly totals. */
 	expenseMonthlyTotal: string;
@@ -244,13 +254,14 @@ export type RecurringSummary = {
 };
 
 /**
- * `GET /recurring-series` with a scope: the series whose latest payment came from one of its accounts, each with its
- * whole history. The scope describes the calendar month of `asOf`; each series and this and next month's figures count
- * payments through its last counted day, so a payment after that day is still expected and due.
+ * `GET /recurring-series`: the series whose latest payment came from one of the scope's accounts (without a scope, every
+ * shown account), each with its whole history. The scope describes the calendar month of `asOf`; each series and this
+ * and next month's figures count payments through the day `asOf` counts through, so a payment after that day is still
+ * expected and due.
  */
 export type ScopedRecurringSeriesLists = RecurringSeriesLists & {scope: ReportScope};
 
-/** `GET /recurring-series/summary` with a scope, over the same series as the scoped lists. */
+/** `GET /recurring-series/summary`, over the same series as the lists. */
 export type ScopedRecurringSummary = RecurringSummary & {scope: ReportScope};
 
 /** The most days `GET /recurring-series/expected` answers for at once. */
@@ -272,9 +283,10 @@ export type RecurringExpectedPayment = {
 };
 
 /**
- * `GET /recurring-series/expected`: every payment the counted series (shown and active on `asOf`) are expected to make
- * from `from` through `to`, oldest first. A series' expected days start at its next payment, so a late payment dated
- * before `from` is not among them, and a payment made early for a later month is not expected again.
+ * The part of `ScopedRecurringExpectedPayments` without its scope: every payment the counted series (shown, and active
+ * on the day `asOf` counts through) are expected to make from `from` through `to`, oldest first. A series' expected
+ * days start at its next payment, so a late payment dated before `from` is not among them, and a payment made early for
+ * a later month is not expected again.
  */
 export type RecurringExpectedPayments = {
 	from: string;
@@ -286,5 +298,31 @@ export type RecurringExpectedPayments = {
 	baseCurrency: string | null;
 };
 
-/** `GET /recurring-series/expected` with a scope, over the same series as the scoped lists. */
+/** `GET /recurring-series/expected`, over the same series as the lists; the scope describes every day through `asOf`. */
 export type ScopedRecurringExpectedPayments = RecurringExpectedPayments & {scope: ReportScope};
+
+export const recurringSeriesQuerySchema = z.object({asOf: calendarDate()}) satisfies z.ZodType<RecurringSeriesQuery>;
+export const scopableRecurringSeriesQuerySchema = scopable(recurringSeriesQuerySchema) satisfies z.ZodType<
+	Scopable<RecurringSeriesQuery>
+>;
+export const scopableRecurringExpectedQuerySchema = scopable(
+	recurringSeriesQuerySchema.extend({from: calendarDate(), to: calendarDate()}),
+) satisfies z.ZodType<Scopable<RecurringExpectedQuery>>;
+export const recurringChangesQuerySchema = z.object({
+	month: yearMonth(),
+	asOf: calendarDate(),
+}) satisfies z.ZodType<RecurringChangesQuery>;
+export const recurringSeriesHiddenUpdateSchema = z.object({
+	hidden: z.boolean(),
+}) satisfies z.ZodType<RecurringSeriesHiddenUpdate>;
+export const recurringContinuationUpdateSchema = z.object({
+	linked: z.boolean(),
+}) satisfies z.ZodType<RecurringContinuationUpdate>;
+
+/** Why a recurring payment request was refused: it isn't the owner's (`recurring_not_found`, 404), or its continuation changed since it was read (`recurring_changed`, 409). */
+export type RecurringErrorCode = 'recurring_not_found' | 'recurring_changed';
+
+export const RECURRING_ERROR_MESSAGES: Record<RecurringErrorCode, string> = {
+	recurring_not_found: "Wisp couldn't find this recurring payment.",
+	recurring_changed: 'This recurring payment changed. Try again.',
+};

@@ -1,4 +1,5 @@
-import {classifyProviderFailure} from './bank-sync-failure';
+import {classifyProviderFailure, toBankSyncFailure} from './bank-sync-failure';
+import {wispBusy} from './errors/banking-errors';
 import {EnableBankingClientError} from './services/enable-banking.client';
 
 describe('classifyProviderFailure', () => {
@@ -27,5 +28,45 @@ describe('classifyProviderFailure', () => {
 
 	it('treats an exception that is not a provider error as an ordinary failure', () => {
 		expect(classifyProviderFailure(new TypeError('example'))).toBe('failed');
+	});
+});
+
+describe('toBankSyncFailure', () => {
+	it.each([
+		['ASPSP_ERROR', 503, 'ASPSP_ERROR'],
+		['WRONG_TRANSACTIONS_PERIOD', 422, 'WRONG_TRANSACTIONS_PERIOD'],
+		['provider_unreachable', undefined, 'provider_unreachable'],
+		['provider_session_not_authorized', undefined, 'provider_session_not_authorized'],
+		['Invalid account for user@example.com', 400, 'provider_failed'],
+		['expired session', 401, 'provider_session_ended'],
+		['A', 400, 'provider_failed'],
+		[`A${'B'.repeat(64)}`, 400, 'provider_failed'],
+	])('stores provider code %j with HTTP %s as %j', (code, status, expected) => {
+		expect(
+			toBankSyncFailure(
+				new EnableBankingClientError(code, status, undefined, true),
+				'balances',
+				'bank-account-id',
+			),
+		).toEqual({
+			kind: 'balances',
+			bankAccountId: 'bank-account-id',
+			code: expected,
+			httpStatus: status ?? null,
+			retryAfter: true,
+		});
+	});
+
+	it.each([
+		['an exception that is not a provider error by its name', new TypeError('Example Shop'), 'TypeError'],
+		['a Wisp error by its code', wispBusy(), 'wisp_busy'],
+	])('stores %s', (_, error, code) => {
+		expect(toBankSyncFailure(error, 'internal')).toEqual({
+			kind: 'internal',
+			bankAccountId: null,
+			code,
+			httpStatus: null,
+			retryAfter: false,
+		});
 	});
 });

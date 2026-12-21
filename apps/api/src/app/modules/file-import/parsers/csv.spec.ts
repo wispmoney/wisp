@@ -1,4 +1,4 @@
-import {readCsv} from './csv';
+import {closesQuotes, readCsv} from './csv';
 import {ParseRefusal} from './parse-result';
 
 const COMMA = {delimiter: ',', quote: '"'};
@@ -46,5 +46,28 @@ describe('readCsv', () => {
 
 	it('refuses a quoted field left open at the end of the text', () => {
 		expect(() => readCsv('a,"open\n', COMMA)).toThrow(new ParseRefusal('parse_failed'));
+	});
+});
+
+describe('closesQuotes', () => {
+	it('tells whether readCsv reads a text to its end, for every short text', () => {
+		const reads = (text: string) => {
+			try {
+				readCsv(text, COMMA);
+				return true;
+			} catch {
+				return false;
+			}
+		};
+		const texts = [''];
+		for (let length = 1, last = ['']; length <= 7; length++) {
+			last = last.flatMap((text) => ['a', ',', '"', '\n', '\r'].map((character) => text + character));
+			texts.push(...last);
+		}
+
+		const disagreeing = texts.filter((text) => closesQuotes(text, COMMA) !== reads(text));
+
+		expect(disagreeing).toEqual([]);
+		expect(texts.filter((text) => !reads(text)).length).toBeGreaterThan(texts.length / 4);
 	});
 });

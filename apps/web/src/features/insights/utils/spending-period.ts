@@ -1,7 +1,7 @@
 import {
   type BreakdownInterval,
-  type PeriodSpending,
   SPENDING_COMPARISONS,
+  type ScopedPeriodSpending,
   type SpendingComparison,
 } from '@wisp/contracts';
 import {format, parseISO} from 'date-fns';
@@ -75,5 +75,5 @@ export function comparisonName(period: SpendingPeriod, comparison: SpendingCompa
 
 export const formatDay = (date: string, pattern = 'd MMM') => format(parseISO(date), pattern);
 
-export const countedDay = ({through}: PeriodSpending, {running, end}: SpendingPeriod) =>
+export const countedDay = ({through}: ScopedPeriodSpending, {running, end}: SpendingPeriod) =>
   through && (running || through < end) ? formatDay(through) : undefined;

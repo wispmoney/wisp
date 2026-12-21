@@ -9,7 +9,8 @@
     "skipLibCheck": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@wisp/contracts": ["../../packages/contracts/src"]
+      "@wisp/contracts": ["../../packages/contracts/src"],
+      "zod": ["./node_modules/zod"]
     },
 
     /* Bundler mode */

@@ -1,22 +1,23 @@
 import {unguardFormula} from '../../banking/export/wisp-export-header';
 import {normalizeIban} from '../../banking/own-transfer/iban';
-import {readCsv} from './csv';
+import {type CsvDialect, closesQuotes, readCsv} from './csv';
 import {
 	BalanceLine,
 	CsvByDirection,
 	CsvDateFormat,
 	CsvLayout,
 	CsvTextEncoding,
-	PENDING_SUFFIXES,
 	balanceLineOf,
 	csvLayoutColumnCount,
 	decodeTable,
-	isPendingWord,
+	isNotBooked,
 } from './csv-layout';
 import {CSV_LAYOUTS} from './csv-layouts';
+import {CURRENCY_CODE} from './currency-codes';
 import {type DateSystem, isCalendarDate, serialDate} from './dates';
-import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
+import {Decimal, amountScale, formatUnits, parseDecimal, parseWorkbookNumber} from './decimal';
 import {MAX_ACCOUNT_OTHER_ID_LENGTH, NormalizedRow, NormalizedStatement, ParseRefusal} from './parse-result';
+import {balancesAfter, runningBalanceHolds} from './statement-balance';
 import {joinSpilled, looksLikeRow, onlyFilledColumn, rowsOfTable, withoutEmptyLines} from './table-sample';
 import {type XlsxSheet, isXlsx, readFirstSheet} from './xlsx';
 import {isZip} from './zip-reader';
@@ -35,7 +36,6 @@ export type CsvLayoutReadOptions = {
 };
 
 const BYTE_ORDER_MARK = /\ufeff/g;
-const CURRENCY = /^[A-Z]{3}$/;
 const TIME_OF_DAY = String.raw`(?:[ T]\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:\s?[AaPp][Mm])?(?:\s?(?:Z|[+-]\d{2}:?\d{2}))?)?`;
 type DatePattern = {pattern: RegExp; order: [year: number, month: number, day: number]; shortYear?: true};
 const MONTH = String.raw`(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)`;
@@ -82,8 +82,6 @@ const SWAPPED_DATE_FORMATS: Partial<Record<CsvDateFormat, CsvDateFormat>> = {
 	'MM/DD/YY': 'DD/MM/YY',
 };
 const EARLIEST_PLAUSIBLE_DATE = '1990-01-01';
-/** XLSX: a number cell holds a binary float written out in full, such as `195.49999999999997`. */
-const WORKBOOK_NUMBER_DECIMALS = 8;
 const STYLED_AMOUNT =
 	/^(?<open>\()?\s*(?<lead>[+-])?\s*(?:(?:[A-Z]{3}|\p{Sc})\s*)?(?<sign>[+-])?\s*(?<number>\d[\d.,'\s]*?)\s*(?:(?:[A-Z]{3}|\p{Sc})\s*)?(?<trail>-)?\s*(?<close>\))?$/u;
 /** IBAN: statements print one above the table grouped in blocks of four, or compact. */
@@ -100,12 +98,43 @@ class SeveralAccounts extends Error {}
 type ReadRow = NormalizedRow & {iban: string | null; otherId: string | null; units: bigint; balance: Decimal | null};
 type Attempt = {read: CsvLayoutRead} | {nearMiss: string} | {skipsRows: true} | {severalAccounts: true} | null;
 
+type ReadPolicy = {
+	refusal: 'atOnce' | 'afterEveryLayout';
+	headerlessSeveralAccounts: 'unclaimed' | 'refused';
+	skippedRows: 'unclaimedWithoutHeader' | 'refused';
+	namedBalanceRows: boolean;
+	plausibleOn: string | null;
+	dateCheck: boolean;
+};
+
+const BUILT_IN_POLICY: ReadPolicy = {
+	refusal: 'atOnce',
+	headerlessSeveralAccounts: 'unclaimed',
+	skippedRows: 'unclaimedWithoutHeader',
+	namedBalanceRows: false,
+	plausibleOn: null,
+	dateCheck: false,
+};
+
+function readPolicy({owned, today}: CsvLayoutReadOptions): ReadPolicy {
+	if (!owned) return BUILT_IN_POLICY;
+	return {
+		refusal: 'afterEveryLayout',
+		headerlessSeveralAccounts: 'refused',
+		skippedRows: 'refused',
+		namedBalanceRows: true,
+		plausibleOn: today ?? new Date().toISOString().slice(0, 10),
+		dateCheck: true,
+	};
+}
+
 export function readCsvLayout(
-	bytes: Uint8Array,
+	file: Uint8Array | TableSource,
 	layouts: readonly CsvLayout[] = CSV_LAYOUTS,
 	options: CsvLayoutReadOptions = {},
 ): CsvLayoutRead | null {
-	const source = new TableSource(bytes);
+	const source = file instanceof TableSource ? file : new TableSource(file);
+	const policy = readPolicy(options);
 	const ordered = [
 		...layouts.filter(({recognize}) => 'header' in recognize),
 		...layouts.filter(({recognize}) => !('header' in recognize)),
@@ -114,7 +143,7 @@ export function readCsvLayout(
 	let skipsRows = false;
 	let severalAccounts = false;
 	for (const layout of ordered) {
-		const attempt = attemptLayout(source, layout, options);
+		const attempt = attemptLayout(source, layout, policy);
 		if (!attempt) continue;
 		if ('read' in attempt) return attempt.read;
 		if ('skipsRows' in attempt) {
@@ -122,11 +151,11 @@ export function readCsvLayout(
 			continue;
 		}
 		if ('severalAccounts' in attempt) {
-			if (!options.owned) throw new ParseRefusal('several_accounts');
+			if (policy.refusal === 'atOnce') throw new ParseRefusal('several_accounts');
 			severalAccounts = true;
 			continue;
 		}
-		if (!options.owned) throw new ParseRefusal('layout_not_recognized', attempt.nearMiss);
+		if (policy.refusal === 'atOnce') throw new ParseRefusal('layout_not_recognized', attempt.nearMiss);
 		nearMiss ??= attempt.nearMiss;
 	}
 	if (skipsRows) throw new ParseRefusal('layout_not_mappable');
@@ -135,7 +164,7 @@ export function readCsvLayout(
 	return null;
 }
 
-function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayoutReadOptions): Attempt {
+function attemptLayout(source: TableSource, layout: CsvLayout, policy: ReadPolicy): Attempt {
 	const {recognize} = layout;
 	const skipBefore = layout.skipBefore ?? 0;
 	const workbook = layout.source === 'xlsx';
@@ -168,20 +197,22 @@ function attemptLayout(source: TableSource, layout: CsvLayout, options: CsvLayou
 		if (!head || !expected.every((row, index) => sameCells(head[skipBefore + index], row, workbook))) return null;
 		const start = skipBefore + expected.length;
 		const records = workbook ? head : withSpilledText(source.records(layout), start, layout);
-		if (options.owned && records && skipped(records, start)) return {skipsRows: true};
-		const read = records && readTable(records, start, layout, options);
+		if (policy.skippedRows === 'refused' && records && skipped(records, start)) return {skipsRows: true};
+		const read = records && readTable(records, start, layout, policy);
 		if (read === 'severalAccounts') return {severalAccounts: true};
 		return read ? {read} : {nearMiss: layout.id};
 	}
-	const records = workbook ? source.workbookRows() : source.records(layout);
-	const first = records?.[skipBefore];
-	if (!records || !first) return null;
+	const first = (workbook ? source.workbookRows() : source.head(layout, skipBefore + 1))?.[skipBefore];
+	if (!first) return null;
 	// XLSX: a workbook does not store the empty cells at a row's end, so its first row may be narrower.
 	const width = rowWidth(first, workbook);
 	if (workbook ? width > recognize.columnCount : width !== recognize.columnCount) return null;
-	if (skipped(records, skipBefore)) return options.owned ? {skipsRows: true} : null;
-	const read = readTable(records, skipBefore, layout, options);
-	if (read === 'severalAccounts') return options.owned ? {severalAccounts: true} : null;
+	const records = workbook ? source.workbookRows() : source.records(layout);
+	if (!records) return null;
+	if (skipped(records, skipBefore)) return policy.skippedRows === 'refused' ? {skipsRows: true} : null;
+	const read = readTable(records, skipBefore, layout, policy);
+	if (read === 'severalAccounts')
+		return policy.headerlessSeveralAccounts === 'refused' ? {severalAccounts: true} : null;
 	return read ? {read} : null;
 }
 
@@ -220,35 +251,34 @@ function readsAsAmount(cell: TableCell, layout: CsvLayout): boolean {
 	}
 }
 
-class TableSource {
+export class TableSource {
 	private readonly texts = new Map<CsvTextEncoding, string | null>();
-	private sheet?: TableCell[][] | null;
+	private replacedText?: string;
+	private readonly closed = new Map<string, boolean>();
 	private readonly parsed = new Map<string, TableCell[][] | null>();
+	private cells?: TableCell[][] | null;
 
-	constructor(private readonly bytes: Uint8Array) {}
+	constructor(
+		private readonly bytes: Uint8Array,
+		private sheet?: XlsxSheet | null,
+	) {}
 
 	head(layout: CsvLayout, rows: number): TableCell[][] | null {
 		if (layout.source === 'xlsx') return null;
-		const records = this.records(layout);
-		if (records) return records.slice(0, rows);
-		try {
-			const text = new TextDecoder('utf-8').decode(this.bytes);
-			return withoutEmptyLines(toCells(readCsv(text, {delimiter: layout.delimiter, quote: layout.quote}))).slice(
-				0,
-				rows,
-			);
-		} catch {
-			return null;
-		}
+		const dialect = {delimiter: layout.delimiter, quote: layout.quote};
+		const text = this.text(layout.encoding);
+		if (text !== null && this.closes(text, layout.encoding, dialect)) return firstRecords(text, dialect, rows);
+		this.replacedText ??= new TextDecoder('utf-8').decode(this.bytes);
+		return this.closes(this.replacedText, 'replaced', dialect)
+			? firstRecords(this.replacedText, dialect, rows)
+			: null;
 	}
 
 	records(layout: CsvLayout): TableCell[][] | null {
 		if (layout.source === 'xlsx') return null;
-		const key = JSON.stringify([layout.encoding, layout.delimiter, layout.quote]);
+		const key = dialectKey(layout.encoding, layout);
 		if (!this.parsed.has(key)) {
-			if (!this.texts.has(layout.encoding))
-				this.texts.set(layout.encoding, decodeTable(this.bytes, layout.encoding));
-			const text = this.texts.get(layout.encoding)!;
+			const text = this.text(layout.encoding);
 			let records: TableCell[][] | null = null;
 			try {
 				records =
@@ -263,11 +293,42 @@ class TableSource {
 		return this.parsed.get(key)!;
 	}
 
-	workbookRows(): TableCell[][] | null {
+	workbook(): XlsxSheet | null {
 		if (this.sheet === undefined) {
-			this.sheet = isZip(this.bytes) && isXlsx(this.bytes) ? workbookCells(readFirstSheet(this.bytes)) : null;
+			this.sheet = isZip(this.bytes) && isXlsx(this.bytes) ? readFirstSheet(this.bytes) : null;
 		}
 		return this.sheet;
+	}
+
+	workbookRows(): TableCell[][] | null {
+		if (this.cells === undefined) {
+			const sheet = this.workbook();
+			this.cells = sheet && workbookCells(sheet);
+		}
+		return this.cells;
+	}
+
+	private text(encoding: CsvTextEncoding): string | null {
+		if (!this.texts.has(encoding)) this.texts.set(encoding, decodeTable(this.bytes, encoding));
+		return this.texts.get(encoding)!;
+	}
+
+	private closes(text: string, encoding: CsvTextEncoding | 'replaced', dialect: CsvDialect): boolean {
+		const key = dialectKey(encoding, dialect);
+		if (!this.closed.has(key)) this.closed.set(key, closesQuotes(text, dialect));
+		return this.closed.get(key)!;
+	}
+}
+
+function dialectKey(encoding: CsvTextEncoding | 'replaced', {delimiter, quote}: CsvDialect): string {
+	return JSON.stringify([encoding, delimiter, quote]);
+}
+
+function firstRecords(text: string, dialect: CsvDialect, rows: number): TableCell[][] {
+	for (let limit = rows; ; limit *= 2) {
+		const records = readCsv(text, dialect, limit);
+		const kept = withoutEmptyLines(toCells(records));
+		if (kept.length >= rows || records.length < limit) return kept.slice(0, rows);
 	}
 }
 
@@ -310,34 +371,30 @@ function readTable(
 	records: readonly TableCell[][],
 	start: number,
 	layout: CsvLayout,
-	options: CsvLayoutReadOptions,
+	policy: ReadPolicy,
 ): CsvLayoutRead | 'severalAccounts' | null {
 	const end = records.length - (layout.skipAfter ?? 0);
 	if (end < start) return null;
 	const groups = withContinuations(records.slice(start, end), layout);
 	const pending = (cells: readonly TableCell[]) =>
-		[layout.pendingColumn, layout.yearlessSettlementDate].some(
-			(column) => column !== undefined && isPendingWord(cells[column]?.text ?? ''),
-		) ||
-		(layout.pendingSuffix !== undefined &&
-			(cells[layout.pendingSuffix.column]?.text ?? '').endsWith(layout.pendingSuffix.text)) ||
-		layout.description.some((column) =>
-			PENDING_SUFFIXES.some((suffix) => (cells[column]?.text ?? '').trim().toLowerCase().endsWith(suffix)),
+		isNotBooked(
+			cells.map(({text}) => text),
+			layout,
 		);
 	const width = rowWidthOf(groups.map(([row]) => row));
 	const entries = groups.filter((lines) => !lines.some(pending) || !fitsRow(lines[0], layout, width));
-	const named = options.owned ? entries.filter(([row]) => namedBalance(row, layout)) : [];
+	const named = policy.namedBalanceRows ? entries.filter(([row]) => namedBalance(row, layout)) : [];
 	const body = entries.filter((lines) => !named.includes(lines));
 	const balances = balancesAround(groups, named, layout);
 	if (!balances) return null;
 	const statements = readRows(body, balances, records.slice(0, layout.skipBefore ?? 0), layout, width);
 	if (!statements || statements === 'severalAccounts') return statements;
-	if (options.owned && !plausible(statements, options.today ?? new Date().toISOString().slice(0, 10))) return null;
+	if (policy.plausibleOn !== null && !plausible(statements, policy.plausibleOn)) return null;
 	if (statements.length > 0) statements[0].entriesSkipped = groups.length - entries.length;
 	return {
 		layout,
 		statements,
-		dateCheck: options.owned
+		dateCheck: policy.dateCheck
 			? dateCheck(
 					body.map(([row]) => row),
 					layout,
@@ -447,8 +504,14 @@ function readRows(
 		rows = body.map(read);
 		if (stated.length > 0) {
 			const [opening, closing] = stated.map((line) => read([line]));
-			const total = rows.reduce((sum, {units}) => sum + units, opening.units);
-			if (total !== closing.units || new Set([opening, closing, ...rows].map(accountKey)).size > 1) {
+			if (
+				!balancesAfter(
+					opening.units,
+					rows.map(({units}) => units),
+					closing.units,
+				) ||
+				new Set([opening, closing, ...rows].map(accountKey)).size > 1
+			) {
 				throw new RowProblem();
 			}
 		}
@@ -519,7 +582,7 @@ function ibanOnLine(line: readonly TableCell[] | undefined): string {
 
 function balanceOrder(groups: readonly ReadRow[][]): 'file' | 'reversed' | null {
 	const follows = (group: readonly ReadRow[]) =>
-		group.every((row, index) => index === 0 || row.balance!.units === group[index - 1].balance!.units + row.units);
+		runningBalanceHolds(group.map(({units, balance}) => ({units, balance: balance!.units})));
 	if (groups.every(follows)) return 'file';
 	if (groups.every((group) => follows([...group].reverse()))) return 'reversed';
 	return null;
@@ -601,7 +664,7 @@ function readRow(
 		}
 	}
 	const currency = 'fixed' in layout.currency ? layout.currency.fixed : cell(layout.currency.column);
-	if (!CURRENCY.test(currency)) throw new RowProblem();
+	if (!CURRENCY_CODE.test(currency)) throw new RowProblem();
 	if (moneyColumns(layout).some((column) => namesOtherCurrency(cells[column], currency))) throw new RowProblem();
 
 	const amount = readAmount(cells, layout, debitsNegative);
@@ -686,10 +749,8 @@ function parseAmount(cell: TableCell, layout: CsvLayout, signed: boolean): Decim
 	// XLSX: a leading apostrophe marks a number kept as text (Crédit Agricole Italia).
 	const text = cell.text.trim().replace(/^'/, '');
 	if (cell.number) {
-		const number = Number(text);
-		if (!Number.isFinite(number) || Math.abs(number) >= 1e15 || (!signed && number < 0)) throw new RowProblem();
-		const amount = parseDecimal(number.toFixed(WORKBOOK_NUMBER_DECIMALS).replace(/\.?0+$/, ''), '.');
-		if (!amount) throw new RowProblem();
+		const amount = parseWorkbookNumber(text);
+		if (!amount || (!signed && amount.units < 0n)) throw new RowProblem();
 		return amount;
 	}
 	if (!layout.amountStyle) {
@@ -744,14 +805,14 @@ function hasBookingDate(cells: readonly TableCell[], layout: CsvLayout): boolean
 	return cell !== undefined && dateOf(cell, layout) !== null;
 }
 
-function tryParseDate(text: string, format: CsvDateFormat, today = new Date()): string | null {
+function tryParseDate(text: string, format: CsvDateFormat): string | null {
 	const {pattern, order, shortYear} = DATE_PATTERNS[format];
 	const parts = pattern.exec(text);
 	if (!parts) return null;
 	let year = parts[order[0]];
 	if (shortYear) {
 		const full = 2000 + Number(year);
-		year = String(full > today.getUTCFullYear() + 1 ? full - 100 : full);
+		year = String(full > new Date().getUTCFullYear() + 1 ? full - 100 : full);
 	}
 	const month = MONTH_NUMBERS[parts[order[1]].toLowerCase()] ?? parts[order[1]];
 	const date = `${year}-${month.padStart(2, '0')}-${parts[order[2]].padStart(2, '0')}`;

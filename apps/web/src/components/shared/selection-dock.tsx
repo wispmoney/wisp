@@ -82,7 +82,7 @@ function SummaryText({summary, className}: {summary: SelectionSummary; className
   return (
     <p
       className={cn('min-w-0 truncate px-1 font-medium', className)}
-      aria-live='polite'
+      role='status'
       data-testid='selection-summary'
     >
       <span className='numeric'>{summary.label}</span>

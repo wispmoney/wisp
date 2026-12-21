@@ -1,5 +1,5 @@
 import {normalizeIban} from '../../banking/own-transfer/iban';
-import {DescriptionFields, splitOnKeys} from './abn-amro';
+import {DescriptionFields, splitOnKeys} from './description-fields';
 
 export type InformationFields = DescriptionFields & {description: string | null};
 

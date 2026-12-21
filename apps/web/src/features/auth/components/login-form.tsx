@@ -66,7 +66,7 @@ export function LogInForm({redirectTo, defaultEmail}: LogInFormProps) {
           }
           if (error.status === 401) {
             form.setError('email', {message: ''});
-            form.setError('password', {message: 'Invalid email or password.'});
+            form.setError('password', {message: 'The email or password is wrong.'});
             setHasUnauthorizedError(true);
           }
         },

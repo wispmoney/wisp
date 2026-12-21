@@ -1,12 +1,11 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import {REPORTING_CURRENCIES, type ReportingCurrency} from '@wisp/contracts';
+import {REPORTING_CURRENCIES, REPORTING_CURRENCY_ERROR_MESSAGES, type ReportingCurrency} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
-import {REPORTING_CURRENCY_UNSUPPORTED} from '@modules/banking/api/constants/banking-messages.constants';
 import {addDays} from '@modules/banking/banking.utils';
 import {McpReaderService} from '@modules/banking/services/mcp-reader.service';
 import {ReportingCurrencyService} from '@modules/banking/services/reporting-currency.service';
@@ -15,6 +14,12 @@ import {BankingFixtures, CURRENCY_EXCHANGE_EVENT} from '../../../scripts/seed-da
 import {getApp} from '../../setup/e2e.setup';
 import {expectValidationMessage} from '../../utils/auth-utils';
 import {createBankingOwner} from '../../utils/banking-utils';
+
+const CURRENCY_UNSUPPORTED = {
+	statusCode: 400,
+	code: 'currency_unsupported',
+	message: REPORTING_CURRENCY_ERROR_MESSAGES.currency_unsupported,
+};
 
 const ROUTE = '/reporting-currency';
 
@@ -54,9 +59,11 @@ describe('Reporting currency', () => {
 		return Array.from({length: count}, () => ({bookingDate: addDays(today, -daysAgo), ...overrides}));
 	}
 
-	it('asks an owner with accounts in several currencies to choose once their history is in, and saves the choice', async () => {
-		const {owner, agent, bankAccounts} = await ownerWithAccounts('EUR', 'GBP');
+	it('asks an owner with accounts in several currencies to choose once their history is in, suggesting the one most recent payments on shown accounts use, and saves the choice', async () => {
+		const {owner, agent, connection, bankAccounts} = await ownerWithAccounts('EUR', 'GBP');
 		const [eurAccount, gbpAccount] = bankAccounts;
+		const hiddenEurAccount = await fixtures.createBankAccount(connection, {currency: 'EUR', isHidden: true});
+		await fixtures.createTransactions(hiddenEurAccount, booked(1, 4));
 		await fixtures.createTransactions(gbpAccount, [
 			...booked(3, 3, {currency: 'GBP'}),
 			...booked(91, 4, {currency: 'GBP'}),
@@ -217,19 +224,28 @@ describe('Reporting currency', () => {
 		const [account] = await fixtures.bankAccounts.find({where: {bankConnection: {id: connection.id}}});
 		const [row] = await fixtures.createTransactions(account, booked(1, 1, {amount: '-4.20'}));
 		await service.reconcileSafely(owner.id, {historySettled: false});
+		const another = await ownerWithAccounts('EUR');
+		const [anotherRow] = await fixtures.createTransactions(
+			another.bankAccounts[0],
+			booked(1, 1, {amount: '-4.20'}),
+		);
+		await service.reconcileSafely(another.owner.id, {historySettled: false});
+		const sameCurrency = {amountInBaseCurrency: '-4.20', baseAmountMethod: 'SAME'};
 
 		await agent.put(ROUTE).send({currency: 'GBP'}).expect(200);
 		expect(await read(agent)).toMatchObject({currency: 'GBP', recalculating: true});
+		expect(await fixtures.transactions.findOneByOrFail({id: row.id})).toMatchObject({
+			amountInBaseCurrency: null,
+			baseAmountMethod: null,
+		});
+		expect(await fixtures.transactions.findOneByOrFail({id: anotherRow.id})).toMatchObject(sameCurrency);
 
 		expect((await agent.put(ROUTE).send({currency: 'EUR'}).expect(200)).body).toMatchObject({
 			currency: 'EUR',
 			confirmed: true,
 			recalculating: false,
 		});
-		expect(await fixtures.transactions.findOneByOrFail({id: row.id})).toMatchObject({
-			amountInBaseCurrency: '-4.20',
-			baseAmountMethod: 'SAME',
-		});
+		expect(await fixtures.transactions.findOneByOrFail({id: row.id})).toMatchObject(sameCurrency);
 	});
 
 	it('names no currency for amounts read across a change of it', async () => {
@@ -263,14 +279,14 @@ describe('Reporting currency', () => {
 		});
 		expect(asked.options).not.toContain('BGN');
 		const response = await agent.put(ROUTE).send({currency: 'BGN'}).expect(400);
-		expect(response.body.message).toBe(REPORTING_CURRENCY_UNSUPPORTED);
+		expect(response.body).toEqual(CURRENCY_UNSUPPORTED);
 
 		await agent.put(ROUTE).send({currency: 'EUR'}).expect(200);
 		expect(await read(agent)).toMatchObject({currency: 'EUR', setupRequired: false, currencyUnavailable: false});
 	});
 
 	it.each([
-		['a currency Wisp cannot convert into', 'BGN', REPORTING_CURRENCY_UNSUPPORTED],
+		['a currency Wisp cannot convert into', 'BGN', CURRENCY_UNSUPPORTED],
 		['a code in lower case', 'gbp', /three-letter currency code/],
 		['no currency', undefined, /three-letter currency code/],
 	])('refuses %s and changes nothing', async (_case, currency, message) => {
@@ -280,7 +296,7 @@ describe('Reporting currency', () => {
 
 		const response = await agent.put(ROUTE).send({currency}).expect(400);
 
-		if (typeof message === 'string') expect(response.body.message).toBe(message);
+		if (!(message instanceof RegExp)) expect(response.body).toEqual(message);
 		else expectValidationMessage(response, message);
 		expect(await read(agent)).toEqual(before);
 	});

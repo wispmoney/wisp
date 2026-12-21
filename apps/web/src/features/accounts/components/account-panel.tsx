@@ -43,7 +43,7 @@ import {useUpdateBankAccount} from '../api/use-bank-account-settings';
 import {useConnectBank} from '../api/use-connect-bank';
 import {type AccountFreshness, accountFreshness, shortDate} from '../utils/account-freshness';
 import {type AccountEntry, accountBalance} from '../utils/account-groups';
-import {UNKNOWN_BANK, accountBankName, accountDetail} from '../utils/account-labels';
+import {accountBankName, accountDetail} from '../utils/account-labels';
 import {AccountBankPicker} from './account-bank-picker';
 import {RemoveAccountDialog} from './remove-account-dialog';
 import {RemoveConnectionDialog} from './remove-connection-dialog';
@@ -135,7 +135,7 @@ function AccountProperties({
   const {reconnect, isStarting} = useConnectBank();
   const balance = accountBalance(account);
   const figure = balance && formatCurrency(balance.amount, balance.currency);
-  const bank = accountBankName(account, connection) ?? UNKNOWN_BANK;
+  const bank = accountBankName(account);
   const transactions = useAccountTransactions(account.id);
   const own = (imports ?? []).filter((summary) =>
     summary.accounts.some(({id}) => id === account.id),
@@ -160,7 +160,14 @@ function AccountProperties({
           </span>
         }
         title={renderTitle(<PropertyTitle>{accountName(account)}</PropertyTitle>)}
-        caption={[bank, accountDetail(account)].join(' · ')}
+        caption={
+          <span className='flex flex-wrap'>
+            <span className='max-w-full truncate' title={bank}>
+              {bank}
+            </span>
+            <span>{`\u00a0· ${accountDetail(account)}`}</span>
+          </span>
+        }
       />
       {imported && importOn && <BalanceSource account={account} />}
       {canReconnect && (
@@ -196,7 +203,7 @@ function AccountProperties({
           {imported ? (
             <AccountBankPicker account={account} connection={connection} banks={banks} />
           ) : (
-            <PropertyRow label='Bank'>{connection.aspspName}</PropertyRow>
+            <PropertyRow label='Bank'>{bank}</PropertyRow>
           )}
           {account.maskedIdentifier && (
             <PropertyRow label='Number'>{account.maskedIdentifier}</PropertyRow>

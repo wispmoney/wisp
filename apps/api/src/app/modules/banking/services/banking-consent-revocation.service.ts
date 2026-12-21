@@ -41,7 +41,7 @@ export class BankingConsentRevocationService {
 		return failures.flat();
 	}
 
-	revokeSession(encryptedSessionId: string, signal?: AbortSignal): Promise<string | null> {
+	private revokeSession(encryptedSessionId: string, signal?: AbortSignal): Promise<string | null> {
 		return this.deleteAtProvider(
 			{provider: BANK_CONNECTION_PROVIDERS.ENABLE_BANKING, kind: 'session', reference: encryptedSessionId},
 			signal,

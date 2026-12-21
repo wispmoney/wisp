@@ -1,4 +1,4 @@
-import {BadRequestException, Inject, Injectable, Logger} from '@nestjs/common';
+import {Inject, Injectable, Logger} from '@nestjs/common';
 import type {PendingEmailChange as PendingEmailChangeResponse} from '@wisp/contracts';
 import Redis from 'ioredis';
 import ms from 'ms';
@@ -7,28 +7,19 @@ import crypto from 'node:crypto';
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
 import {EmailService} from '@core/email/email.service';
+import {authError} from '@core/errors/wisp-error';
 import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';
 import {REDIS} from '@core/redis/redis.constants';
 import {Account} from '@modules/account/account.entity';
 import {AccountService, isUniqueViolation} from '@modules/account/account.service';
-import {
-	addressInUseNoticesKey,
-	emailChangeKey,
-	hashSecret,
-	signupCodeKey,
-	signupCodeSendsKey,
-} from '@modules/account/auth-secret-keys';
+import {addressInUseNoticesKey, emailChangeKey, hashSecret, signupCodeKey} from '@modules/account/auth-secret-keys';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
-import {
-	EMAIL_ALREADY_VERIFIED,
-	EMAIL_CHANGE_SUCCESS,
-	EMAIL_INVALID_TOKEN,
-	EMAIL_VERIFICATION_SENT,
-} from '../api/constants/api-messages.constants';
 import {PasswordResetService} from './password-reset.service';
 
 type PendingEmailChange = {tokenHash: string; email: Account['email']};
+
+export const verificationCodeInvalid = () => authError(400, 'verification_code_invalid');
 
 export const EMAIL_CHANGE_VERIFICATION_SUBJECT = 'Confirm your new Wisp email';
 export const EMAIL_CHANGED_SUBJECT = 'Your Wisp email was changed';
@@ -38,11 +29,6 @@ export const EMAIL_CHANGE_ATTEMPT_SUBJECT = 'Someone tried to use your email on 
 const ADDRESS_IN_USE_NOTICE_WINDOWS = [
 	{limit: 1, windowMs: 60 * 60 * 1000},
 	{limit: 3, windowMs: 24 * 60 * 60 * 1000},
-];
-
-const SIGNUP_CODE_SEND_WINDOWS = [
-	{limit: 1, windowMs: 60 * 1000},
-	{limit: 5, windowMs: 24 * 60 * 60 * 1000},
 ];
 
 export const SIGNUP_CODE_MAX_ATTEMPTS = 5;
@@ -63,7 +49,8 @@ return 0
 @Injectable()
 export class EmailVerifierService {
 	private readonly logger = new Logger(EmailVerifierService.name);
-	private readonly EXPIRATION_MS: number;
+	private readonly EXPIRATION_SECONDS: number;
+	private readonly EXPIRATION_TEXT: string;
 	private readonly REDIS_KEY;
 	private readonly WEB_BASE_URL;
 	private readonly dummyPasswordHash: Promise<string>;
@@ -77,7 +64,9 @@ export class EmailVerifierService {
 		private readonly limiter: SlidingWindowLimiter,
 		private readonly twoFactorService: TwoFactorService,
 	) {
-		this.EXPIRATION_MS = ms(this.configService.get('EMAIL_VERIFICATION_EXPIRATION') as ms.StringValue);
+		const expirationMs = ms(this.configService.get('EMAIL_VERIFICATION_EXPIRATION') as ms.StringValue);
+		this.EXPIRATION_SECONDS = Math.floor(expirationMs / 1000);
+		this.EXPIRATION_TEXT = ms(expirationMs, {long: true});
 		this.REDIS_KEY = this.configService.get('EMAIL_VERIFICATION_REDIS_KEY');
 		this.WEB_BASE_URL = this.configService.get('WEB_BASE_URL');
 		this.dummyPasswordHash = accountService.hashPassword(crypto.randomBytes(32).toString('base64url'));
@@ -90,7 +79,7 @@ export class EmailVerifierService {
 			password,
 		);
 		if (!account) {
-			throw new BadRequestException(EMAIL_INVALID_TOKEN);
+			throw verificationCodeInvalid();
 		}
 
 		const matched = await this.redisClient.eval(
@@ -101,40 +90,35 @@ export class EmailVerifierService {
 			SIGNUP_CODE_MAX_ATTEMPTS,
 		);
 		if (matched !== 1 || !(await this.accountService.confirmEmail(account.id, account.password))) {
-			throw new BadRequestException(EMAIL_INVALID_TOKEN);
+			throw verificationCodeInvalid();
 		}
 		return await this.accountService.findById(account.id);
 	}
 
-	async resendWelcomeEmail(email: Account['email']) {
-		await this.limiter.take(signupCodeSendsKey(this.REDIS_KEY, email), SIGNUP_CODE_SEND_WINDOWS);
+	async resendWelcomeEmail(email: Account['email']): Promise<void> {
 		const account = await this.accountService.findByEmail(email);
 		if (account && !account.isEmailVerified) await this.sendWelcomeEmail(account);
-		return {message: EMAIL_VERIFICATION_SENT};
 	}
 
-	async sendWelcomeEmail(account: Account) {
+	async sendWelcomeEmail(account: Account): Promise<void> {
 		const {email, name, isEmailVerified} = account;
 
 		if (isEmailVerified) {
-			throw new BadRequestException(EMAIL_ALREADY_VERIFIED);
+			throw authError(400, 'email_already_verified');
 		}
 
 		const code = await this._createCode(account.id);
 		const verificationUrl = this._createUrl('/verify-email', {email, code});
-		const expiration = ms(this.EXPIRATION_MS, {long: true});
 
 		await this.emailService.send(
 			{
 				to: email,
 				subject: 'Confirm your email for Wisp',
 				template: 'welcome',
-				context: {name, verificationUrl, code, expiration},
+				context: {name, verificationUrl, code, expiration: this.EXPIRATION_TEXT},
 			},
 			account.id,
 		);
-
-		return {message: EMAIL_VERIFICATION_SENT};
 	}
 
 	async sendAddressInUseNotice(owner: Account, attempt: 'sign-up' | 'email-change') {
@@ -161,47 +145,45 @@ export class EmailVerifierService {
 		newEmail: Account['email'],
 		currentPassword: Account['password'],
 		twoFactorCode: string | undefined,
-	) {
+	): Promise<void> {
 		await this.twoFactorService.confirmIdentity(account, currentPassword, twoFactorCode);
 		const owner = await this.accountService.findByEmail(newEmail);
 		if (owner) {
 			if (owner.id !== account.id) await this.sendAddressInUseNotice(owner, 'email-change');
-			return {message: EMAIL_VERIFICATION_SENT};
+			return;
 		}
 
 		const token = await this.accountService.withLockedAccount(account.id, () =>
 			this._createEmailChangeToken(account.id, newEmail),
 		);
 		const verificationUrl = this._createUrl('/verify-email-change', {email: newEmail, token});
-		const expiration = ms(this.EXPIRATION_MS, {long: true});
 
 		await this.emailService.send(
 			{
 				to: newEmail,
 				subject: EMAIL_CHANGE_VERIFICATION_SUBJECT,
 				template: 'verify-new-email',
-				context: {name: account.name, verificationUrl, expiration},
+				context: {name: account.name, verificationUrl, expiration: this.EXPIRATION_TEXT},
 			},
 			account.id,
 		);
-		return {message: EMAIL_VERIFICATION_SENT};
 	}
 
-	async verifyEmailChange(account: Account, token: string, newEmail: Account['email']) {
+	async verifyEmailChange(account: Account, token: string, newEmail: Account['email']): Promise<void> {
 		const previousAccount = await this.accountService.withLockedAccount(account.id, async (current, repository) => {
 			const key = emailChangeKey(this.REDIS_KEY, account.id);
 			const pending = await this._getPendingEmailChange(key);
 			if (pending?.tokenHash !== hashSecret(token) || pending.email !== newEmail) {
-				throw new BadRequestException(EMAIL_INVALID_TOKEN);
+				throw verificationCodeInvalid();
 			}
 
 			if (await this.accountService.emailExists(newEmail, repository)) {
-				throw new BadRequestException(EMAIL_INVALID_TOKEN);
+				throw verificationCodeInvalid();
 			}
 			try {
 				await repository.update({id: current.id}, {email: newEmail});
 			} catch (error) {
-				if (isUniqueViolation(error)) throw new BadRequestException(EMAIL_INVALID_TOKEN);
+				if (isUniqueViolation(error)) throw verificationCodeInvalid();
 				throw error;
 			}
 			await this.redisClient.del(key);
@@ -223,7 +205,6 @@ export class EmailVerifierService {
 		} catch {
 			this.logger.warn('Email changed, but the old-address notification could not be queued.');
 		}
-		return {message: EMAIL_CHANGE_SUCCESS};
 	}
 	async findPendingEmailChange(accountId: Account['id']): Promise<PendingEmailChangeResponse> {
 		const key = emailChangeKey(this.REDIS_KEY, accountId);
@@ -251,13 +232,12 @@ export class EmailVerifierService {
 	private async _createCode(accountId: Account['id']) {
 		const code = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
 		const key = signupCodeKey(this.REDIS_KEY, accountId);
-		const expirationSeconds = Math.floor(this.EXPIRATION_MS / 1000);
 
 		await this.redisClient
 			.multi()
 			.del(key)
 			.hset(key, 'codeHash', hashSecret(code), 'attempts', 0)
-			.expire(key, expirationSeconds)
+			.expire(key, this.EXPIRATION_SECONDS)
 			.exec();
 		return code;
 	}
@@ -266,12 +246,11 @@ export class EmailVerifierService {
 		const token: string = crypto.randomUUID();
 		const pending: PendingEmailChange = {tokenHash: hashSecret(token), email};
 
-		const expirationSeconds = Math.floor(this.EXPIRATION_MS / 1000);
 		await this.redisClient.set(
 			emailChangeKey(this.REDIS_KEY, accountId),
 			JSON.stringify(pending),
 			'EX',
-			expirationSeconds,
+			this.EXPIRATION_SECONDS,
 		);
 		return token;
 	}

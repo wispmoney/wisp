@@ -1,10 +1,10 @@
-import {Inject, Injectable, NotFoundException} from '@nestjs/common';
+import {Inject, Injectable} from '@nestjs/common';
 import Redis from 'ioredis';
 import {createHash} from 'node:crypto';
 
 import {REDIS} from '@core/redis/redis.constants';
 
-import {MERCHANT_LOGO_NOT_FOUND} from '../api/constants/banking-messages.constants';
+import {merchantLogoNotFound} from '../errors/banking-errors';
 import {LogoCache} from '../logo-cache';
 import {MERCHANT_LOGO_MASK_VERSION, MerchantLogoMaskVersion, createMerchantLogoMask} from './merchant-logo-mask';
 
@@ -21,7 +21,7 @@ export class MerchantLogoMaskService {
 			createHash('sha256').update(original).digest('hex'),
 			async () => {
 				const image = await createMerchantLogoMask(original, version);
-				if (!image) throw new NotFoundException(MERCHANT_LOGO_NOT_FOUND);
+				if (!image) throw merchantLogoNotFound();
 				return image;
 			},
 		);

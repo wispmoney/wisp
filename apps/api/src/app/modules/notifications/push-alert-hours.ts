@@ -20,10 +20,10 @@ function wallTime(instant: Date, timeZone: string): WallTime {
 		});
 		wallClocks.set(timeZone, wallClock);
 	}
-	const parts = Object.fromEntries(
-		wallClock.formatToParts(instant).map(({type, value}) => [type, Number(value)]),
-	) as Record<keyof WallTime, number>;
-	return parts;
+	return Object.fromEntries(wallClock.formatToParts(instant).map(({type, value}) => [type, Number(value)])) as Record<
+		keyof WallTime,
+		number
+	>;
 }
 
 function offsetAt(instant: Date, timeZone: string): number {

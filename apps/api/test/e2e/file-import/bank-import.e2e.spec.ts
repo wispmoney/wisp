@@ -1,5 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
+import {BANK_IMPORT_REQUEST_ERROR_MESSAGES} from '@wisp/contracts';
 import type {
 	BankAccount as BankAccountResponse,
 	BankBalanceTrend,
@@ -8,9 +9,16 @@ import type {
 	BankImportList,
 	BankImportNeverSentRow,
 	BankImportSummary,
+	BankTransactionsResponse,
 	Tag,
 } from '@wisp/contracts';
-import {BANK_REQUEST_MAX_PER_DAY, OTHER_BANK_ID} from '@wisp/contracts';
+import {
+	BANK_REQUEST_MAX_PER_DAY,
+	INVALID_REQUEST_MESSAGE,
+	OTHER_BANK_ID,
+	TOO_MANY_REQUESTS_CODE,
+	type TooManyRequestsError,
+} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {type Server as HttpServer, request as httpRequest} from 'node:http';
@@ -26,6 +34,7 @@ import {Account} from '@modules/account/account.entity';
 import {BankConnectionAlertService} from '@modules/banking/alerts/bank-connection-alert.service';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
+import {bicBankIdentity} from '@modules/banking/bank-identity';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
 import {
 	createBankTransactionStableIdentityGroupKey,
@@ -73,13 +82,20 @@ import {
 	getApp,
 	getSessionCookie,
 } from '../../setup/e2e.setup';
-import {createVerifiedAccount, expectValidationMessage} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectInvalidField, expectValidationMessage} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {refusal} from '../../utils/refusal';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 enableFileImportE2e();
 enableOperatorAlertsE2e();
 
+const invalidRequest = (field: string, rule: string) => ({
+	statusCode: 400,
+	code: 'invalid_request',
+	message: INVALID_REQUEST_MESSAGE,
+	fields: [{field, rule}],
+});
 const ORIGIN = 'http://localhost:5173';
 const FIXTURES = join(__dirname, '../../fixtures/file-import');
 const ARCHIVE = readFileSync(join(FIXTURES, 'camt053-synthetic.zip'));
@@ -704,10 +720,13 @@ describe('Bank imports', () => {
 		const [left] = ((await agent.get('/bank-imports').expect(200)).body as BankImportList).imports;
 		expect(left.accounts).toEqual([expect.objectContaining({id: archiveAccount.id, removedWithImport: true})]);
 
-		await agent.delete(`/bank-imports/${overlapping.body.id}`).set('Origin', ORIGIN).expect(404);
+		await agent
+			.delete(`/bank-imports/${overlapping.body.id}`)
+			.set('Origin', ORIGIN)
+			.expect(404, refusal(404, 'import_not_found'));
 	});
 
-	it("gives an imported-files account the last closing balance its statements state, which the balance trend's history follows", async () => {
+	it("gives an imported-files account the last closing balance its statements state, which the balance trend's history follows through the last day they cover", async () => {
 		const {agent} = await createOwner();
 
 		const first = await drop(agent, [ARCHIVE]).expect(201);
@@ -726,13 +745,11 @@ describe('Bank imports', () => {
 			latestBalances: [],
 		});
 		const archiveDays = await marchBalances(agent);
-		expect(archiveDays.slice(0, 4)).toEqual([
+		expect(archiveDays).toEqual([
 			['2026-03-02', '2637.50'],
 			['2026-03-03', '2637.50'],
 			['2026-03-04', '2570.56'],
-			['2026-03-05', '2570.56'],
 		]);
-		expect(archiveDays.at(-1)).toEqual(['2026-03-31', '2570.56']);
 
 		const later = await drop(agent, [CAMT_FILES[3]]).expect(201);
 
@@ -742,8 +759,7 @@ describe('Bank imports', () => {
 			balanceUpdatedAt: new Date('2026-03-05T00:00:00.000Z'),
 		});
 		const laterDays = await marchBalances(agent);
-		expect(laterDays.slice(0, 4)).toEqual([...archiveDays.slice(0, 3), ['2026-03-05', '2545.61']]);
-		expect(laterDays.at(-1)).toEqual(['2026-03-31', '2545.61']);
+		expect(laterDays).toEqual([...archiveDays, ['2026-03-05', '2545.61']]);
 
 		await removeImport(agent, later.body.id);
 
@@ -794,7 +810,10 @@ describe('Bank imports', () => {
 			const refused = await setBalance(agent, connectionId, accountId, amount).expect(400);
 			expectValidationMessage(refused, /at most two decimals/);
 		}
-		await setBalance(other.agent, connectionId, accountId, '1.00').expect(404);
+		await setBalance(other.agent, connectionId, accountId, '1.00').expect(
+			404,
+			refusal(404, 'bank_account_not_found'),
+		);
 		expect(await balanceFields(accountId)).toMatchObject({currentBalanceAmount: null});
 
 		const stated = await setBalance(agent, connectionId, accountId, '2570.56').expect(200);
@@ -1290,7 +1309,10 @@ describe('Bank imports', () => {
 		const imported = await drop(agent, [ARCHIVE]).expect(201);
 
 		await other.agent.get('/bank-imports').expect(200, {imports: [], mapper: false});
-		await other.agent.delete(`/bank-imports/${imported.body.id}`).set('Origin', ORIGIN).expect(404);
+		await other.agent
+			.delete(`/bank-imports/${imported.body.id}`)
+			.set('Origin', ORIGIN)
+			.expect(404, refusal(404, 'import_not_found'));
 
 		expect(await ownerRows(owner)).toHaveLength(7);
 		expect(await fileConnection(other.owner)).toBeNull();
@@ -1353,7 +1375,10 @@ describe('Bank imports', () => {
 		const connection = (await fileConnection(owner))!;
 		const rows = await ownerRows(owner);
 
-		await agent.delete(`/bank-connections/${connection.id}`).send({keepAccounts: true}).expect(400);
+		await agent
+			.delete(`/bank-connections/${connection.id}`)
+			.send({keepAccounts: true})
+			.expect(400, refusal(400, 'removal_unconfirmed'));
 		expect(await ownerRows(owner)).toEqual(rows);
 		await agent.delete(`/bank-connections/${connection.id}`).send({confirmation: 'DELETE'}).expect(204);
 
@@ -1449,7 +1474,7 @@ describe('Bank imports', () => {
 		await agent
 			.delete(`/bank-connections/${othersConnection.id}/accounts/${othersAccountId}`)
 			.send({confirmation: 'DELETE'})
-			.expect(404);
+			.expect(404, refusal(404, 'bank_account_not_found'));
 
 		await agent
 			.delete(`/bank-connections/${connection.id}/accounts/${removedId}`)
@@ -1520,7 +1545,7 @@ describe('Bank imports', () => {
 			statusCode: 409,
 			code: 'account_limit_reached',
 			message:
-				"Couldn't add more than 100 imported accounts, the most Wisp keeps. Remove accounts you no longer need first. Nothing was imported.",
+				"Couldn't add more than 100 imported accounts. That's the most Wisp keeps. Remove accounts you no longer need on Accounts, then import again. Nothing was imported.",
 			file: null,
 		});
 		expect(await held()).toBe(99);
@@ -1555,7 +1580,24 @@ describe('Bank imports', () => {
 		const frConnection = await fixtures.createConnection(owner, {aspspName: 'Example Bank FR'});
 		const frAccount = await fixtures.createBankAccount(frConnection, {iban: 'FR1420041010050500013M02606'});
 		const deConnection = await fixtures.createConnection(owner, {aspspName: 'Example Bank DE'});
-		const deAccount = await fixtures.createBankAccount(deConnection, {iban: OTHER_EXAMPLE_IBAN});
+		const deAccount = await fixtures.createBankAccount(deConnection, {
+			id: 'a0000000-0000-4000-8000-00000000000a',
+			iban: OTHER_EXAMPLE_IBAN,
+			name: 'Example DE spending',
+		});
+		const beAccount = await fixtures.createBankAccount(
+			await fixtures.createConnection(owner, {aspspName: 'Example Bank BE'}),
+			{id: 'a0000000-0000-4000-8000-00000000000b', name: 'Zulu', alias: 'Example BE bills'},
+		);
+		const frSavings = await fixtures.createBankAccount(frConnection, {
+			id: 'a0000000-0000-4000-8000-00000000000c',
+			name: 'Zeta savings',
+		});
+		const namelessSavings = await fixtures.createBankAccount(deConnection, {
+			id: 'a0000000-0000-4000-8000-000000000009',
+			name: null,
+			cashAccountType: 'SVGS',
+		});
 		const october = Array.from({length: 25}, (_, day) => ({
 			day: `2026-10-${String(day + 1).padStart(2, '0')}`,
 			amount: `-${day + 1}.00`,
@@ -1595,6 +1637,15 @@ describe('Bank imports', () => {
 			accounts: [{id: deAccount.id, created: false}],
 		});
 		expect(await fileConnection(owner)).toBeNull();
+		const unnamed = await drop(agent, [
+			localAccountStatement(null, [debit('1.00', '2026-09-01', 'Example Shop')]),
+		]).expect(201);
+		const [importedFr] = (unnamed.body as BankImportSummary).accounts;
+		await agent
+			.patch(`/bank-connections/${(await fileConnection(owner))!.id}/accounts/${importedFr.id}`)
+			.set('Origin', ORIGIN)
+			.send({bankName: 'Example Bank FR'})
+			.expect(200);
 
 		const refused = await drop(agent, [BANK_CODE_OTHER_ROWS_OFX]).expect(409);
 		expect(refused.body).toMatchObject({
@@ -1603,10 +1654,16 @@ describe('Bank imports', () => {
 				{
 					bank: 'Example Bank FR',
 					currency: 'EUR',
-					candidates: [{bankAccountId: frAccount.id}, {bankAccountId: deAccount.id}],
+					candidates: [frAccount, importedFr, frSavings, beAccount, deAccount, namelessSavings].map(
+						({id}) => ({bankAccountId: id}),
+					),
 					newAccount: true,
 				},
 			],
+		});
+		expect(refused.body.accountQuestions[0].candidates[1]).toMatchObject({
+			bankName: 'Example Bank FR',
+			imported: true,
 		});
 		const apart = await drop(agent, [BANK_CODE_OTHER_ROWS_OFX])
 			.field('accountChoices', JSON.stringify({'Example Bank FR:EUR': 'new'}))
@@ -2068,6 +2125,40 @@ describe('Bank imports', () => {
 		expect(await transactions.countBy({bankAccountId: account.id})).toBe(1);
 	});
 
+	it('refuses a drop whose statements for different account numbers give the account chosen for them two banks', async () => {
+		const {owner, agent} = await createOwner();
+		const connection = await fixtures.createConnection(owner, {aspspName: 'Example Bank DE'});
+		await fixtures.createBankAccount(connection, {iban: 'DE89370400440532013000'});
+		const first = await drop(agent, [
+			localAccountStatement(null, [debit('9.00', '2026-09-20', 'Example Shop')]),
+		]).expect(201);
+		const [account] = (first.body as BankImportSummary).accounts;
+		const bankCodeStatement = Buffer.from(
+			camt053([
+				{
+					otherId: '37040044/0532013000',
+					servicerBic: 'EXMPNL2A',
+					entries: [debit('6.00', '2026-10-21', 'Example Shop')],
+				},
+			]),
+		);
+		const files = [
+			localAccountStatement('EXMPDEFF', [debit('5.00', '2026-10-20', 'Example Shop')]),
+			bankCodeStatement,
+		];
+		const choices = JSON.stringify({'Example Bank DE:EUR': account.id});
+
+		const preview = agent.post('/bank-imports/preview').set('Origin', ORIGIN).field('accountChoices', choices);
+		for (const [index, file] of files.entries()) preview.attach('files', file, `upload-${index}.bin`);
+		expect((await preview.expect(422)).body).toMatchObject({code: 'account_bank_conflict', file: 2});
+		const refused = await drop(agent, files).field('accountChoices', choices).expect(422);
+
+		expect(refused.body).toMatchObject({code: 'account_bank_conflict', file: 2});
+		expect(await bankAccounts.findOneByOrFail({id: account.id})).toMatchObject({bankIdentity: null});
+		expect(await transactions.countBy({bankAccountId: account.id})).toBe(1);
+		expect(await imports.countBy({accountId: owner.id})).toBe(1);
+	});
+
 	it("imports a statement once, into one account, whether or not each copy states its bank's BIC or its branch", async () => {
 		const {agent} = await createOwner();
 		const copy = (servicerBic: string | null) =>
@@ -2154,6 +2245,20 @@ describe('Bank imports', () => {
 		expect(await accountReply(agent, eur.id)).toMatchObject({bankName: null});
 		const leg = await transactions.findOneByOrFail({bankAccountId: eur.id});
 		expect(leg).toMatchObject({financialEventType: null});
+		const listedBanks = async () => {
+			const page = (await agent.get('/bank-transactions').expect(200)).body as BankTransactionsResponse;
+			return page.transactions.map(({bankAccountId, bankName, currencyExchangeCounterpart}) => ({
+				bankAccountId,
+				bankName,
+				counterpartBank: currencyExchangeCounterpart?.bankName ?? null,
+			}));
+		};
+		expect(await listedBanks()).toEqual(
+			expect.arrayContaining([
+				{bankAccountId: eur.id, bankName: 'Unknown bank', counterpartBank: null},
+				{bankAccountId: gbp.id, bankName: 'Revolut', counterpartBank: null},
+			]),
+		);
 
 		const files = (await fileConnection(owner))!;
 		const setBank = (bankAccountId: string, bankName: unknown, connectionId = files.id) =>
@@ -2171,11 +2276,55 @@ describe('Bank imports', () => {
 		});
 		const later = await drop(agent, [revolutStatement([['2026-10-29', '-2.00', 'EUR']])]).expect(201);
 		expect(later.body).toMatchObject({rowsAdded: 1, accounts: [{id: eur.id, created: false}]});
+		expect(await listedBanks()).toEqual(
+			expect.arrayContaining([
+				{bankAccountId: eur.id, bankName: 'revolut', counterpartBank: 'Revolut'},
+				{bankAccountId: usd.id, bankName: 'Revolut', counterpartBank: 'revolut'},
+			]),
+		);
+
+		await setBank(gbp.id, 'Revolut Business').expect(200);
+		const afterRename = await drop(agent, [revolutStatement([['2026-10-30', '-4.00', 'GBP']])]).expect(201);
+		const [renamedAway] = (afterRename.body as BankImportSummary).accounts;
+		expect(renamedAway).toMatchObject({created: true});
+		expect(renamedAway.id).not.toBe(gbp.id);
+		expect(await listedBanks()).toEqual(
+			expect.arrayContaining([
+				{bankAccountId: gbp.id, bankName: 'Revolut Business', counterpartBank: null},
+				{bankAccountId: renamedAway.id, bankName: 'Revolut', counterpartBank: null},
+			]),
+		);
+
+		const [unrecorded, bicOnly] = await fixtures.createBankAccounts(files, [
+			{providerAccountId: 'file-bank:Revolut:SEK', identificationHash: 'file:unrecorded', currency: 'SEK'},
+			{
+				providerAccountId: 'file-bank:Revolut:CHF',
+				identificationHash: 'file:bic-only',
+				currency: 'CHF',
+				bankIdentity: bicBankIdentity('EXMPDEFF'),
+			},
+		]);
+		const intoUnrecorded = await drop(agent, [revolutStatement([['2026-10-20', '-5.00', 'SEK']])]).expect(201);
+		expect(intoUnrecorded.body).toMatchObject({rowsAdded: 1, accounts: [{id: unrecorded.id, created: false}]});
+		const chfStatement = revolutStatement([['2026-10-22', '-7.00', 'CHF']]);
+		const intoBicOnly = await drop(agent, [chfStatement]).expect(201);
+		expect(intoBicOnly.body).toMatchObject({rowsAdded: 1, accounts: [{id: bicOnly.id, created: false}]});
+		expect((await drop(agent, [chfStatement]).expect(201)).body).toMatchObject({
+			rowsAdded: 0,
+			rowsAlreadyPresent: 1,
+			accounts: [{id: bicOnly.id, created: false}],
+		});
+		expect(await accountReply(agent, bicOnly.id)).toMatchObject({bankName: 'Revolut'});
+		expect(await listedBanks()).toEqual(
+			expect.arrayContaining([
+				{bankAccountId: unrecorded.id, bankName: 'Revolut', counterpartBank: null},
+				{bankAccountId: bicOnly.id, bankName: 'Revolut', counterpartBank: null},
+			]),
+		);
 
 		await setBank(eur.id, '   ').expect(400);
 		await setBank(eur.id, 'x'.repeat(101)).expect(400);
-		const refused = await setBank(syncedAccount.id, 'Revolut', connection.id).expect(409);
-		expect(refused.body).toMatchObject({message: "A synced account's bank comes from its connection."});
+		await setBank(syncedAccount.id, 'Revolut', connection.id).expect(409, refusal(409, 'bank_from_connection'));
 		expect(await accountReply(agent, eur.id)).toMatchObject({bankName: 'revolut'});
 		expect(await accountReply(agent, syncedAccount.id)).toMatchObject({bankName: 'Example Bank'});
 	});
@@ -2380,7 +2529,7 @@ describe('Bank imports', () => {
 							cashAccountType: null,
 							maskedIdentifier: null,
 							currency: 'EUR',
-							bankName: 'Imported files',
+							bankName: 'Unknown bank',
 							imported: true,
 						},
 					],
@@ -2410,12 +2559,15 @@ describe('Bank imports', () => {
 				.expect(422);
 			expect(mismatch.body).toMatchObject({code: 'target_account_mismatch', file: null});
 		}
-		await drop(agent, [statement])
+		const combined = await drop(agent, [statement])
 			.field('bankAccountId', synced.id)
 			.field('accountChoices', JSON.stringify({'Revolut:EUR': synced.id}))
 			.expect(400);
+		expect(combined.body).toEqual(
+			invalidRequest('accountChoices', 'Send bankAccountId or accountChoices, not both.'),
+		);
 		const corrected = await drop(agent, [statement]).field('mapping', '{}').expect(400);
-		expect(corrected.body).toMatchObject({message: 'Unexpected field.'});
+		expect(corrected.body).toEqual(invalidRequest('mapping', 'Unexpected field.'));
 		await expectNothingWritten();
 
 		const syncedRowsBefore = await transactions.find({where: {bankAccountId: synced.id}, order: {id: 'ASC'}});
@@ -2493,12 +2645,11 @@ describe('Bank imports', () => {
 	it('asks once for every statement whose account needs a choice, and imports each as answered', async () => {
 		const {owner, agent} = await createOwner();
 		const connection = await fixtures.createConnection(owner, {aspspName: 'Revolut'});
-		const euroAccounts = (
-			await fixtures.createBankAccounts(connection, [
-				{name: 'Example EUR one', currency: 'EUR'},
-				{name: 'Example EUR two', currency: 'EUR'},
-			])
-		).sort((left, right) => (left.id < right.id ? -1 : 1));
+		const [two, one] = await fixtures.createBankAccounts(connection, [
+			{id: 'a0000000-0000-4000-8000-00000000000d', name: 'Example EUR two', currency: 'EUR'},
+			{id: 'a0000000-0000-4000-8000-00000000000e', name: 'Example EUR one', currency: 'EUR'},
+		]);
+		const euroAccounts = [one, two];
 		const pound = await fixtures.createBankAccount(connection, {name: 'Example GBP', currency: 'GBP'});
 		await fixtures.createTransactions(
 			pound,
@@ -2570,7 +2721,7 @@ describe('Bank imports', () => {
 		const fileCandidate = (account: BankAccount) => ({
 			bankAccountId: account.id,
 			name: account.name,
-			bankName: 'Imported files',
+			bankName: 'Revolut',
 			imported: true,
 		});
 		const euroStatement = revolutStatement([['2026-03-02', '-5.00', 'EUR']]);
@@ -2841,8 +2992,17 @@ describe('Bank imports', () => {
 				.set('Origin', ORIGIN)
 				.send(body);
 
-		await resolve(asDuplicate.id, {decision: 'duplicate', transactionId: doubtfulCandidates[0].id}).expect(400);
-		await resolve(asDuplicate.id, {decision: 'duplicate'}).expect(400);
+		const notACandidate = await resolve(asDuplicate.id, {
+			decision: 'duplicate',
+			transactionId: doubtfulCandidates[0].id,
+		}).expect(400);
+		expect(notACandidate.body).toEqual({
+			statusCode: 400,
+			code: 'not_a_candidate',
+			message: BANK_IMPORT_REQUEST_ERROR_MESSAGES.not_a_candidate,
+		});
+		expectInvalidField(await resolve(asDuplicate.id, {decision: 'duplicate'}).expect(400), 'transactionId');
+		expectInvalidField(await resolve(asDuplicate.id, {decision: 'later'}).expect(400), 'decision');
 		const afterNew = await resolve(asNew.id, {decision: 'new'}).expect(200);
 		expect(afterNew.body).toMatchObject({rowsAdded: 3, rowsAlreadyPresent: 4, rowsDoubtful: 2});
 		const [addedAsNew] = await transactions.findBy({importId: imported.body.id, entryReference: 'FILE-REF-6'});
@@ -2887,7 +3047,11 @@ describe('Bank imports', () => {
 		const afterNewDespiteNearby = await resolve(asNewDespiteNearby.id, {decision: 'new'}).expect(200);
 		await setCoverage(accountBefore.syncCoveredFrom, accountBefore.syncCoveredThrough);
 		expect(afterNewDespiteNearby.body).toMatchObject({rowsAdded: 4, rowsAlreadyPresent: 5, rowsDoubtful: 0});
-		await resolve(asNew.id, {decision: 'new'}).expect(409);
+		expect((await resolve(asNew.id, {decision: 'new'}).expect(409)).body).toEqual({
+			statusCode: 409,
+			code: 'row_answered',
+			message: BANK_IMPORT_REQUEST_ERROR_MESSAGES.row_answered,
+		});
 		await agent.get(`/bank-imports/${imported.body.id}/doubtful-rows`).expect(200, []);
 		const addedBy = (reference: string) =>
 			transactions.findOneByOrFail({importId: imported.body.id, entryReference: reference});
@@ -3100,16 +3264,29 @@ describe('Bank imports', () => {
 		const [notSentNext, notSentNew] = neverSent;
 		const add = (importId: string, rowIds: unknown) =>
 			agent.post(`/bank-imports/${importId}/never-sent-rows/add`).set('Origin', ORIGIN).send({rowIds});
-		await add(final.body.id, []).expect(400);
-		await add(final.body.id, ['not-a-uuid']).expect(400);
+		expectInvalidField(await add(final.body.id, []).expect(400), 'rowIds');
+		expectInvalidField(await add(final.body.id, ['not-a-uuid']).expect(400), 'rowIds.0');
 		await agent
 			.post(`/bank-imports/${final.body.id}/doubtful-rows/${notSentNew.id}/resolve`)
 			.set('Origin', ORIGIN)
 			.send({decision: 'new'})
-			.expect(404);
+			.expect(404, refusal(404, 'row_not_found'));
 		const addedOne = await add(final.body.id, [notSentNext.id]).expect(200);
 		expect(addedOne.body).toMatchObject({rowsAdded: 1, rowsAlreadyPresent: 23, rowsDoubtful: 0, rowsNotInBank: 1});
-		await add(final.body.id, [notSentNew.id, notSentNext.id]).expect(409);
+		const addedNext = await transactions.findOneByOrFail({importId: final.body.id, entryReference: 'FILE-NEXT'});
+		expect(await doubtfulRows.findOneByOrFail({id: notSentNext.id})).toMatchObject({
+			resolution: 'new',
+			resolvedTransactionId: addedNext.id,
+		});
+		expect(await doubtfulRows.findOneByOrFail({id: notSentNew.id})).toMatchObject({
+			resolution: null,
+			resolvedTransactionId: null,
+		});
+		expect((await add(final.body.id, [notSentNew.id, notSentNext.id]).expect(409)).body).toEqual({
+			statusCode: 409,
+			code: 'row_added',
+			message: BANK_IMPORT_REQUEST_ERROR_MESSAGES.row_added,
+		});
 		let commitChange!: () => void;
 		const changeHolds = new Promise<void>((resolve) => (commitChange = resolve));
 		let changeStarted!: () => void;
@@ -3225,7 +3402,9 @@ describe('Bank imports', () => {
 		expect(imported.body).toMatchObject({rowsAdded: 0, rowsDoubtful: 1, rowsNotInBank: 1});
 		const [neverSent] = (await agent.get(`/bank-imports/${imported.body.id}/never-sent-rows`).expect(200))
 			.body as BankImportNeverSentRow[];
-		await other.agent.get(`/bank-imports/${imported.body.id}/never-sent-rows`).expect(404);
+		await other.agent
+			.get(`/bank-imports/${imported.body.id}/never-sent-rows`)
+			.expect(404, refusal(404, 'import_not_found'));
 		await other.agent
 			.post(`/bank-imports/${imported.body.id}/never-sent-rows/add`)
 			.set('Origin', ORIGIN)
@@ -3241,7 +3420,9 @@ describe('Bank imports', () => {
 			id: string;
 		}>;
 
-		await other.agent.get(`/bank-imports/${imported.body.id}/doubtful-rows`).expect(404);
+		await other.agent
+			.get(`/bank-imports/${imported.body.id}/doubtful-rows`)
+			.expect(404, refusal(404, 'import_not_found'));
 		await other.agent.get(`/bank-imports/${imported.body.id}/decided-rows`).expect(404);
 		await other.agent
 			.post(`/bank-imports/${imported.body.id}/doubtful-rows/${row.id}/resolve`)
@@ -3326,13 +3507,15 @@ describe('Bank imports', () => {
 			[oldAccount.id, [STATEMENT_FILES[2], OTHER_STATEMENT]],
 			[dollarAccount.id, [STATEMENT_FILES[2]]],
 			[otherIbanAccount.id, [STATEMENT_FILES[2]]],
+			['FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF', [STATEMENT_FILES[2]]],
 		] as const) {
 			const refused = await drop(agent, [...files])
 				.field('bankAccountId', bankAccountId)
 				.expect(422);
 			expect(refused.body).toMatchObject({code: 'target_account_mismatch', file: null});
 		}
-		await drop(agent, [STATEMENT_FILES[2]]).field('bankAccountId', 'not-a-uuid').expect(400);
+		const malformed = await drop(agent, [STATEMENT_FILES[2]]).field('bankAccountId', 'not-a-uuid').expect(400);
+		expect(malformed.body).toEqual(invalidRequest('bankAccountId', 'bankAccountId must be a UUID.'));
 		expect(await imports.countBy({accountId: owner.id})).toBe(1);
 		expect(await transactions.countBy({bankAccountId: othersAccount.id})).toBe(0);
 	});
@@ -3857,7 +4040,7 @@ describe('Bank imports', () => {
 				categorySource: 'MANUAL',
 				ownTransferOverride: 'MARKED',
 			});
-			await resolve(pharmacy.id, {decision: 'new'}).expect(409);
+			await resolve(pharmacy.id, {decision: 'new'}).expect(409, refusal(409, 'row_answered'));
 			expect(await questions()).toEqual([]);
 		} finally {
 			for (const spy of spies) spy.mockRestore();
@@ -4132,7 +4315,7 @@ describe('Bank imports', () => {
 			const unknownIds = (count: number) =>
 				Array.from({length: count}, (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`);
 			await addBack(unknownIds(501)).expect(400);
-			await addBack(unknownIds(500)).expect(404);
+			await addBack(unknownIds(500)).expect(404, refusal(404, 'row_not_found'));
 			expect(await imports.findOneByOrFail({id: importId})).toMatchObject({rowsRemovedBySync: 4});
 
 			const keptTag = (await agent.post('/tags').set('Origin', ORIGIN).send({name: 'Example kept'}).expect(201))
@@ -4465,6 +4648,8 @@ describe('Bank imports', () => {
 			files: () => [ARCHIVE, Buffer.from('Example notes\nmore notes\n')],
 			status: 415,
 			code: 'unsupported_format',
+			message:
+				"Wisp can't read this file. It isn't a statement format Wisp knows yet. Supported files lists the formats it reads. Nothing was imported.",
 			file: 2,
 		},
 		{
@@ -4472,6 +4657,8 @@ describe('Bank imports', () => {
 			files: () => [ARCHIVE, Buffer.from('Date,Amount\n2026-03-02,1.00\n')],
 			status: 422,
 			code: 'layout_unknown',
+			message:
+				"Wisp doesn't know this file's layout yet. Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.",
 			file: 2,
 		},
 		{
@@ -4479,24 +4666,26 @@ describe('Bank imports', () => {
 			files: () => [Buffer.concat([Buffer.from('d0cf11e0a1b11ae1', 'hex'), Buffer.alloc(504)])],
 			status: 415,
 			code: 'legacy_xls_not_supported',
-			file: 1,
 			message:
-				"Wisp can't read old Office files such as .xls and .doc. Download the statement again as CAMT.053, MT940, CSV or an Excel .xlsx file.",
+				"Old Excel files aren't supported. Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead. Nothing was imported.",
+			file: 1,
 		},
 		{
 			name: 'a PDF statement',
 			files: () => [ARCHIVE, Buffer.from('%PDF-1.7\nDate,Amount\n2026-03-02,1.00\n%%EOF\n')],
 			status: 415,
 			code: 'pdf_not_supported',
-			file: 2,
 			message:
-				"Wisp can't read PDF files yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file.",
+				"PDF statements can't be read yet. Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file instead. Nothing was imported.",
+			file: 2,
 		},
 		{
 			name: "a file with a bank's CSV header whose dates are written another way",
 			files: () => [ARCHIVE, Buffer.from(ING_CSV.toString('utf8').replace('"20260305"', '"05-03-2026"'))],
 			status: 422,
 			code: 'layout_not_recognized',
+			message:
+				"This file doesn't look the way your bank's exports usually do. Try exporting it again, or use CAMT.053 or MT940 if your bank offers them. Nothing was imported.",
 			file: 2,
 			layout: 'ing-nl',
 		},
@@ -4512,6 +4701,8 @@ describe('Bank imports', () => {
 			],
 			status: 422,
 			code: 'parse_failed',
+			message:
+				"This file couldn't be read. Something in it doesn't add up. Download it again from your bank and retry. Nothing was imported.",
 			file: 1,
 		},
 		{
@@ -4528,6 +4719,7 @@ describe('Bank imports', () => {
 			],
 			status: 413,
 			code: 'archive_too_large',
+			message: 'This file is too large. Export shorter periods and import them together. Nothing was imported.',
 			file: 1,
 		},
 		{
@@ -4535,6 +4727,8 @@ describe('Bank imports', () => {
 			files: () => [ARCHIVE, Buffer.alloc(10 * 1024 * 1024 + 1, 0x20)],
 			status: 413,
 			code: 'file_too_large',
+			message:
+				'This file is too large. A file can be at most 10 MB. Export shorter periods and import them together. Nothing was imported.',
 			beforeReading: true,
 			file: 2,
 		},
@@ -4543,6 +4737,8 @@ describe('Bank imports', () => {
 			files: () => Array.from({length: 3}, () => Buffer.alloc(9 * 1024 * 1024, 0x20)),
 			status: 413,
 			code: 'drop_too_large',
+			message:
+				'These files are too large together. One import can be at most 25 MB. Import them in smaller batches. Nothing was imported.',
 			beforeReading: true,
 			file: null,
 		},
@@ -4551,6 +4747,8 @@ describe('Bank imports', () => {
 			files: () => Array.from({length: 21}, () => ARCHIVE),
 			status: 422,
 			code: 'too_many_files',
+			message:
+				'Too many files at once. One import can hold 20 files. Import them in smaller batches. Nothing was imported.',
 			beforeReading: true,
 			file: null,
 		},
@@ -4559,7 +4757,7 @@ describe('Bank imports', () => {
 
 		const response = await drop(agent, files(), {bankId: 'ing-nl'}).expect(status);
 
-		expect(response.body).toMatchObject({code, file, ...(message ? {message} : {})});
+		expect(response.body).toMatchObject({code, file, message});
 		expect(response.body.layout).toBe(layout);
 		expect(await fileConnection(owner)).toBeNull();
 		expect(await imports.countBy({accountId: owner.id})).toBe(0);
@@ -4648,23 +4846,34 @@ describe('Bank imports', () => {
 	it('asks for at least one file', async () => {
 		const {agent} = await createOwner();
 
-		await agent.post('/bank-imports').set('Origin', ORIGIN).send({}).expect(400);
+		const refused = await agent
+			.post('/bank-imports')
+			.set('Origin', ORIGIN)
+			.field('bankId', OTHER_BANK_ID)
+			.expect(400);
+
+		expect(refused.body).toEqual(invalidRequest('files', 'Choose at least one file to import.'));
 	});
 
 	it('refuses text fields next to the files, and a picked bank the list does not name', async () => {
 		const {owner, agent} = await createOwner();
 
-		await drop(agent, [ARCHIVE]).field('note', 'example').expect(400);
-		const unknownBank = {message: 'bankId must name a bank of the list, or other.'};
+		expect((await drop(agent, [ARCHIVE]).field('note', 'example').expect(400)).body).toEqual(
+			invalidRequest('note', 'Unexpected field.'),
+		);
+		const unknownBank = invalidRequest('bankId', 'bankId must name a bank of the list, or other.');
 		for (const bankId of ['example-bank', 'ING', ''])
-			expect((await drop(agent, [ARCHIVE], {bankId}).expect(400)).body).toMatchObject(unknownBank);
-		const proposal = await agent
-			.post('/bank-imports/layout-proposals')
-			.set('Origin', ORIGIN)
-			.field('bankId', 'example-bank')
+			expect((await drop(agent, [ARCHIVE], {bankId}).expect(400)).body).toEqual(unknownBank);
+		const propose = () => agent.post('/bank-imports/layout-proposals').set('Origin', ORIGIN);
+		const proposal = await propose().field('bankId', 'example-bank').attach('files', ARCHIVE, 'upload-0.bin');
+		expect(proposal.status).toBe(400);
+		expect(proposal.body).toEqual(unknownBank);
+		const twoFiles = await propose()
 			.attach('files', ARCHIVE, 'upload-0.bin')
-			.expect(400);
-		expect(proposal.body).toMatchObject(unknownBank);
+			.attach('files', ARCHIVE, 'upload-1.bin');
+		expect(twoFiles.body).toEqual(invalidRequest('files', 'Send exactly one file.'));
+		const accountField = await propose().field('bankAccountId', owner.id).attach('files', ARCHIVE, 'upload-0.bin');
+		expect(accountField.body).toEqual(invalidRequest('bankAccountId', 'Unexpected field.'));
 
 		expect(await imports.countBy({accountId: owner.id})).toBe(0);
 		expect(await missesOf(owner)).toEqual([]);
@@ -4682,22 +4891,30 @@ describe('Bank imports', () => {
 		const [stored] = await bankRequests.findBy({accountId: owner.id});
 		expect(stored).toMatchObject({bankName: name, country: 'DE', fileTypes: ['csv', 'pdf']});
 		expect(stored.createdAt.getTime()).toBeGreaterThan(Date.now() - 60_000);
-		for (const body of [
-			{bankName: '', country: 'DE', fileTypes: ['csv']},
-			{bankName: 'x'.repeat(61), country: 'DE', fileTypes: ['csv']},
-			{bankName: 'Example Bank', country: 'XX', fileTypes: ['csv']},
-			{bankName: 'Example Bank', country: 'de', fileTypes: ['csv']},
-			{bankName: 'Example Bank', country: 'DE', fileTypes: []},
-			{bankName: 'Example Bank', country: 'DE', fileTypes: ['csv', 'csv']},
-			{bankName: 'Example Bank', country: 'DE', fileTypes: ['docx']},
-		])
-			await ask(body).expect(400);
+		for (const [body, field] of [
+			[{bankName: '', country: 'DE', fileTypes: ['csv']}, 'bankName'],
+			[{bankName: ' \u0007 ', country: 'DE', fileTypes: ['csv']}, 'bankName'],
+			[{bankName: 'x'.repeat(61), country: 'DE', fileTypes: ['csv']}, 'bankName'],
+			[{bankName: 'Example Bank', country: 'XX', fileTypes: ['csv']}, 'country'],
+			[{bankName: 'Example Bank', country: 'de', fileTypes: ['csv']}, 'country'],
+			[{bankName: 'Example Bank', country: 'DE', fileTypes: []}, 'fileTypes'],
+			[{bankName: 'Example Bank', country: 'DE', fileTypes: ['csv', 'csv']}, 'fileTypes'],
+			[{bankName: 'Example Bank', country: 'DE', fileTypes: ['docx']}, 'fileTypes.0'],
+		] as const)
+			expectInvalidField(await ask(body).expect(400), field);
 		expect(await bankRequests.countBy({accountId: owner.id})).toBe(1);
 
 		for (let sentToday = 1; sentToday < BANK_REQUEST_MAX_PER_DAY; sentToday++)
 			await ask({bankName: 'Example Bank', country: 'NL', fileTypes: ['other']}).expect(204);
 		const refused = await ask({bankName: 'Example Bank', country: 'NL', fileTypes: ['other']}).expect(429);
-		expect(refused.body).toMatchObject({retryAt: expect.any(String)});
+		expect(refused.body).toEqual({
+			statusCode: 429,
+			code: TOO_MANY_REQUESTS_CODE,
+			message: 'Too many requests. Try again in about 24 hours.',
+			retryAfterSeconds: Number(refused.headers['retry-after']),
+		} satisfies TooManyRequestsError);
+		expect(refused.body.retryAfterSeconds).toBeGreaterThan(24 * 60 * 60 - 60);
+		expect(refused.body.retryAfterSeconds).toBeLessThanOrEqual(24 * 60 * 60);
 		expect(await bankRequests.countBy({accountId: owner.id})).toBe(BANK_REQUEST_MAX_PER_DAY);
 		const other = await createOwner();
 		await other.agent

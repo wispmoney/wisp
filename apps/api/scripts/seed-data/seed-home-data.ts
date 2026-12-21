@@ -7,12 +7,8 @@ import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
 import {BankingFixtures, bookedRow} from './banking-fixtures';
-import {
-	HOME_ACCOUNTS_ACCOUNT_EMAIL,
-	HOME_ACCOUNT_EMAIL,
-	HOME_GAP_ACCOUNT_EMAIL,
-	HOME_SHORT_ACCOUNT_EMAIL,
-} from './seed.constants';
+import {confirmSeededEuroAccount} from './seed-accounts';
+import {HOME_ACCOUNTS_ACCOUNT_EMAIL, HOME_ACCOUNT_EMAIL} from './seed.constants';
 
 const USUAL_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
 const GROCERIES = [
@@ -52,14 +48,7 @@ class Household {
 	}
 
 	static async of(app: INestApplicationContext, email: string) {
-		const accounts = app.get<Repository<Account>>(getRepositoryToken(Account));
-		const account = await accounts.findOneByOrFail({email});
-		await accounts.update(account.id, {
-			baseCurrency: 'EUR',
-			baseCurrencyState: 'CONFIRMED',
-			timeZone: 'Europe/Amsterdam',
-		});
-		return new Household(app, account);
+		return new Household(app, await confirmSeededEuroAccount(app, email, {timeZone: 'Europe/Amsterdam'}));
 	}
 
 	async synced(key: string, name: string, balance: string, rows: ReturnType<typeof bookedRow>[]) {
@@ -137,8 +126,6 @@ class Household {
 export async function seedHomeData(app: INestApplicationContext) {
 	await seedFiguresHousehold(app);
 	await seedAccountsHousehold(app);
-	await seedGapHousehold(app);
-	await seedShortHousehold(app);
 }
 
 async function seedFiguresHousehold(app: INestApplicationContext) {
@@ -192,32 +179,4 @@ async function seedAccountsHousehold(app: INestApplicationContext) {
 		[{from: '2026-03-01', to: '2026-08-31'}],
 		[bookedRow('2026-08-14', '-25.00', payee('Example Cinema', 'ENTERTAINMENT'))],
 	);
-}
-
-async function seedGapHousehold(app: INestApplicationContext) {
-	const home = await Household.of(app, HOME_GAP_ACCOUNT_EMAIL);
-	await home.imported(
-		'home-gap',
-		'Joint account',
-		{amount: '3100.00', on: SYNCED_THROUGH},
-		[
-			{from: '2026-03-01', to: '2026-10-03'},
-			{from: '2026-10-08', to: SYNCED_THROUGH, missing: {from: '2026-10-04', to: '2026-10-07', amount: '-25.00'}},
-		],
-		[
-			...USUAL_MONTHS.map((month) =>
-				bookedRow(`${month}-10`, '-500.00', payee('Example Housing', 'HOUSING_AND_UTILITIES')),
-			),
-			bookedRow('2026-10-02', '-40.00', payee('Example Market', 'GROCERIES')),
-			bookedRow('2026-10-09', '-30.00', payee('Example Cafe', 'EATING_OUT')),
-		],
-	);
-}
-
-async function seedShortHousehold(app: INestApplicationContext) {
-	const home = await Household.of(app, HOME_SHORT_ACCOUNT_EMAIL);
-	await home.synced('home-short', 'Current account', '640.00', [
-		bookedRow('2026-10-01', '-22.50', payee('Example Market', 'GROCERIES')),
-		bookedRow('2026-10-07', '-48.00', payee('Example Pharmacy', 'HEALTH')),
-	]);
 }

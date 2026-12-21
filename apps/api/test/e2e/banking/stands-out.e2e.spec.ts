@@ -1,5 +1,5 @@
 import {INestApplication} from '@nestjs/common';
-import type {BankTransactionCategory, OneOffPurchases, StandsOut, StandsOutItem} from '@wisp/contracts';
+import type {BankTransactionCategory, OneOffPurchases, ScopedStandsOut, StandsOutItem} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
 import type {BankTransaction} from '@modules/banking/bank-transaction.entity';
@@ -61,7 +61,7 @@ describe('Stands out this month', () => {
 		return owner;
 	}
 	const read = async (agent: TestAgent, asOf = AS_OF) =>
-		(await agent.get(STANDS_OUT).query({asOf}).expect(200)).body as StandsOut;
+		(await agent.get(STANDS_OUT).query({asOf}).expect(200)).body as ScopedStandsOut;
 	const line = (item: StandsOutItem) => {
 		if ('category' in item) return `${item.kind} ${item.category}`;
 		return `${item.kind} ${item.kind === 'ONE_OFF' ? item.transaction.counterpartyName : item.series.name}`;
@@ -77,7 +77,7 @@ describe('Stands out this month', () => {
 	])('names the same two categories above and one below for a %s budget, largest gap first', async (_, scale) => {
 		const scaled = (category: BankTransactionCategory, earlier: number, now: number) =>
 			spend(category, six(earlier * scale), now * scale);
-		const {agent} = await household([
+		const {agent, bankAccount} = await household([
 			START,
 			...bill('Example Housing', 1000 * scale, '01'),
 			...scaled('GROCERIES', 300, 480),
@@ -90,7 +90,22 @@ describe('Stands out this month', () => {
 
 		const {items, ...rest} = await read(agent);
 
-		expect(rest).toEqual({baseCurrency: 'EUR', month: THIS_MONTH});
+		expect(rest).toEqual({
+			baseCurrency: 'EUR',
+			month: THIS_MONTH,
+			interval: 'month',
+			start: `${THIS_MONTH}-01`,
+			end: `${THIS_MONTH}-31`,
+			scope: {
+				bankAccountIds: [bankAccount.id],
+				from: `${THIS_MONTH}-01`,
+				through: AS_OF,
+				heldBackBy: [],
+				outOfDate: [],
+				newAccounts: [],
+				missingDays: [],
+			},
+		});
 		const amount = (value: number) => (value * scale).toFixed(2);
 		expect(items).toEqual([
 			{
@@ -139,7 +154,7 @@ describe('Stands out this month', () => {
 		expect(await categoryLines(agent)).toEqual([]);
 	});
 
-	it('compares with three complete months or more, never with two', async () => {
+	it('compares with three complete months or more, never with two, and only with months no account misses days in', async () => {
 		const groceries = (months: string[]) =>
 			spend(
 				'GROCERIES',
@@ -152,6 +167,16 @@ describe('Stands out this month', () => {
 
 		expect(await categoryLines(two.agent)).toEqual([]);
 		expect(await categoryLines(three.agent)).toEqual(['CATEGORY_ABOVE GROCERIES']);
+
+		const gapped = await household([START, ...spend('GROCERIES', [100, 400, 400, 400, 100, 100], 300)]);
+		expect(await categoryLines(gapped.agent)).toEqual([]);
+		const card = await fixtures.createBankAccount(gapped.connection, {
+			syncCoveredFrom: '2026-08-01',
+			syncCoveredThrough: AS_OF,
+			transactionsFetchedThrough: AS_OF,
+		});
+		await fixtures.createTransactions(card, [bookedRow('2026-05-10', '-1.00', named('Example Kiosk'))]);
+		expect(await categoryLines(gapped.agent)).toEqual(['CATEGORY_ABOVE GROCERIES']);
 	});
 
 	it('says a category is below only from the 20th, and only up to the day the accounts paying it are covered', async () => {
@@ -322,6 +347,26 @@ describe('Stands out this month', () => {
 		expect(await series('2026-10-26')).toEqual([]);
 	});
 
+	it('names the price rise of a bill whose next payment is due after the day the data counts through', async () => {
+		const {agent} = await household(
+			[
+				START,
+				...RENT,
+				...MONTHS.map((month) =>
+					bookedRow(`${month}-12`, month < '2026-09' ? '-10.00' : '-11.50', {
+						...named('Example Streaming'),
+						category: 'INSURANCE',
+					}),
+				),
+			],
+			'2026-10-10',
+		);
+
+		expect((await lines(agent)).filter((text) => !text.startsWith('ONE'))).toEqual([
+			'PRICE_RISE Example Streaming',
+		]);
+	});
+
 	it('names a new recurring payment that already went up once, as a price rise', async () => {
 		const {agent} = await household(
 			[
@@ -399,7 +444,7 @@ describe('Stands out this month', () => {
 						'scope[period]': '2026-07-01',
 					})
 					.expect(200)
-			).body as StandsOut;
+			).body as ScopedStandsOut;
 
 		expect((await july(bankAccount)).items).toContainEqual(
 			expect.objectContaining({kind: 'PRICE_RISE', priceChange: expect.objectContaining({since: '2026-07-28'})}),
@@ -412,7 +457,7 @@ describe('Stands out this month', () => {
 		await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: AS_OF});
 		await fixtures.createTransactions(bankAccount, [START, ...RENT, ...spend('GROCERIES', six(300), 480)]);
 
-		expect(await read(agent)).toEqual({baseCurrency: null, month: THIS_MONTH, items: []});
+		expect(await read(agent)).toMatchObject({baseCurrency: null, month: THIS_MONTH, items: []});
 		await agent.get(STANDS_OUT).query({asOf: 'today'}).expect(400);
 	});
 });

@@ -20,7 +20,7 @@ import {WebPushSender} from '@modules/notifications/web-push.sender';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {enableWebPushE2e, getApp, loginAgent} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectInvalidField} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {waitFor} from '../../utils/wait-utils';
 
@@ -183,13 +183,23 @@ describe('Push notifications', () => {
 			[
 				'an endpoint outside the browser push services',
 				{...registration('x'), endpoint: 'https://example.test/push'},
+				'endpoint',
 			],
-			['a plain http endpoint', {...registration('x'), endpoint: 'http://fcm.googleapis.com/fcm/send/x'}],
-			['missing keys', {endpoint: endpoint('x')}],
-			['malformed keys', {...registration('x'), keys: {p256dh: 'not base64!', auth: AUTH}}],
-		])('refuses a subscription with %s', async (_case, body) => {
+			[
+				'a plain http endpoint',
+				{...registration('x'), endpoint: 'http://fcm.googleapis.com/fcm/send/x'},
+				'endpoint',
+			],
+			['missing keys', {endpoint: endpoint('x')}, 'keys'],
+			['malformed keys', {...registration('x'), keys: {p256dh: 'not base64!', auth: AUTH}}, 'keys.p256dh'],
+		])('refuses a subscription with %s', async (_case, body, field) => {
 			const owner = await createVerifiedAccount(httpServer, mailpitUrl);
-			await owner.agent.put('/notifications/subscriptions').set('Origin', ORIGIN).send(body).expect(400);
+			const refused = await owner.agent
+				.put('/notifications/subscriptions')
+				.set('Origin', ORIGIN)
+				.send(body)
+				.expect(400);
+			expectInvalidField(refused, field);
 			expect(await subscriptions.countBy({accountId: owner.id})).toBe(0);
 		});
 
@@ -198,7 +208,10 @@ describe('Push notifications', () => {
 			['a string', {bankConnections: 'yes'}],
 		])('refuses an alert choice that is %s', async (_case, body) => {
 			const owner = await createVerifiedAccount(httpServer, mailpitUrl);
-			await owner.agent.patch('/notifications/preferences').set('Origin', ORIGIN).send(body).expect(400);
+			expectInvalidField(
+				await owner.agent.patch('/notifications/preferences').set('Origin', ORIGIN).send(body).expect(400),
+				'bankConnections',
+			);
 			expect((await owner.agent.get('/notifications').expect(200)).body.preferences).toEqual({
 				bankConnections: true,
 			});
@@ -241,7 +254,7 @@ describe('Push notifications', () => {
 			const phone = await loginAgent(httpServer, owner.credentials.email, owner.credentials.password);
 			await subscribe(phone, 'phone');
 
-			await owner.agent.post('/auth/logout').expect(200);
+			await owner.agent.post('/auth/logout').expect(204);
 
 			expect((await subscriptions.findBy({accountId: owner.id})).map((row) => row.endpoint)).toEqual([
 				endpoint('phone'),
@@ -252,7 +265,7 @@ describe('Push notifications', () => {
 			const owner = await subscribedOwner('deleted');
 			await owner.agent.patch('/notifications/preferences').set('Origin', ORIGIN).send({bankConnections: false});
 
-			await owner.agent.delete('/accounts/me').send({password: owner.credentials.password}).expect(200);
+			await owner.agent.delete('/accounts/me').send({password: owner.credentials.password}).expect(204);
 
 			expect(await subscriptions.countBy({accountId: owner.id})).toBe(0);
 			const [{count}] = await accounts.query(
@@ -383,7 +396,7 @@ describe('Push notifications', () => {
 			const third = await loginAgent(httpServer, owner.credentials.email, owner.credentials.password);
 			await subscribe(third, 'kept');
 			const {sessionId} = await subscriptions.findOneByOrFail({endpoint: endpoint('signed-out')});
-			await third.delete(`/auth/sessions/${sessionId}`).expect(200);
+			await third.delete(`/auth/sessions/${sessionId}`).expect(204);
 			send.mockImplementation(async ({endpoint: target}) => {
 				if (target === endpoint('gone')) throw new WebPushError('Gone', 410, {}, '', target);
 			});

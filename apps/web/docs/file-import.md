@@ -41,9 +41,9 @@ open the sheet at the import's first step. No copy calls import a fallback or as
 - **Refusals.** A drop is all or nothing, so a refusal is a `destructive` `Alert` whose description
   ends with "Nothing was imported." and names the refused file when the drop held several. Offers
   and answers from working out a file's columns are `default` Alerts; the footer carries the
-  action. A choice over a drop's limits (`BANK_IMPORT_DROP_LIMITS` in `@wisp/contracts`, copy in
-  `src/features/file-import/utils/refusal-copy.ts`) is refused the same way before anything is
-  uploaded.
+  action. A drop over its limits (`BANK_IMPORT_DROP_LIMITS` and its copy in `@wisp/contracts`,
+  checked in `src/features/file-import/utils/refusal-copy.ts`) is refused the same way before
+  uploading.
 - **Summary.** Rows on days bank sync is final for that the bank never sent sit under the counts as
   one fold, never in the attention tone and never counted as a possible duplicate: nothing waits for the user.
   It adds per row or per group, never every row at once. Only the summary shows rows a later sync removed; the list of imports

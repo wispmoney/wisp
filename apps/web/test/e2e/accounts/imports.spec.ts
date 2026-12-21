@@ -1,226 +1,290 @@
-import type {BankConnection} from '@wisp/contracts';
+import type {Locator, Page} from '@playwright/test';
+import type {
+  BankConnection,
+  SetBankAccountBalanceRequest,
+  UpdateBankAccountRequest,
+} from '@wisp/contracts';
 
-import {MOCK_CONNECTION} from '../../data/bank-connection.data';
-import {API_URL, expect, test} from '../../fixtures';
-import {mockAccountsApi} from '../../utils/accounts';
-import {fulfillJson, mockBankConnections, mockJson} from '../../utils/api-mocks';
-import {accountRow, openAccount, panelRow, routeMockedBankApp} from '../../utils/bank-connections';
 import {
-  CHECKING,
-  FILE_ACCOUNT_ID,
-  IMPORTED_FILES,
-  TODAY,
-  expectCurrencyInside,
-  expectInsideViewport,
-  importSummary,
-  mockFileImport,
-  mockSetBalance,
-} from '../../utils/file-import';
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  accountsPage,
+  expect,
+  settingsDialog,
+  test,
+} from '../../fixtures';
+import {errorReply} from '../../utils/api-mocks';
+import {panelRow} from '../../utils/bank-connections';
+import {expectCurrencyInside, expectInsideViewport} from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
-import {overSettings, settingsDialog} from '../../utils/settings';
+import {overSettings} from '../../utils/settings';
+import {
+  EXAMPLE_IBAN,
+  OTHER_IBAN,
+  type Statement,
+  camt053,
+  importStatements,
+  statementFile,
+} from '../../utils/statement-files';
+
+const CARD_IBAN = 'GB82WEST12345698765432';
+
+const statement = (name: string, ...statements: Statement[]) =>
+  statementFile(name, camt053(...statements));
+
+const shopping = (day: string, amount = '-12.50') => ({amount, day, info: `Example Shop ${day}`});
+
+async function importAs(page: Page, alias: string, file: ReturnType<typeof statement>) {
+  const {accounts} = await importStatements(page.request, [file]);
+  const connections = (await (
+    await page.request.get(`${API_URL}/bank-connections`)
+  ).json()) as BankConnection[];
+  const connectionId = connections.find(({provider}) => provider === 'file')!.id;
+  const accountId = accounts[0].id;
+  const named = await page.request.patch(
+    `${API_URL}/bank-connections/${connectionId}/accounts/${accountId}`,
+    {data: {alias} satisfies UpdateBankAccountRequest, headers: APP_ORIGIN_HEADERS},
+  );
+  expect(named.ok()).toBe(true);
+  return {connectionId, accountId};
+}
+
+const importRows = (scope: Page | Locator) =>
+  scope.getByRole('region', {name: 'Imports'}).getByRole('listitem').getByRole('button');
+
+const balanceSource = (panel: Locator) =>
+  panel.getByRole('paragraph').filter({hasText: /^(From your statement|Entered|No balance yet)/});
 
 test.describe('imports in Settings and on Accounts', () => {
-  test.use({
-    storageState: {cookies: [], origins: []},
-    serviceWorkers: 'block',
-    timezoneId: 'Europe/Amsterdam',
-  });
+  test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
 
-  test.beforeEach(async ({page, baseURL}) => {
-    await page.clock.setFixedTime(TODAY);
-    await routeMockedBankApp(page, baseURL);
-    await mockAccountsApi(page, () => ({connections: []}));
-  });
-
-  test('Settings › Data lists imports newest first, opens one, and removes one after confirming, naming the account it takes, also on a second try', async ({
+  test('Settings › Data lists every import newest first and opens one, naming the accounts it went to', async ({
     page,
+    bankData,
   }) => {
-    const imports = [
-      importSummary({
-        id: '00000000-0000-4000-8000-000000000511',
-        rowsDoubtful: 0,
-        accounts: [
-          {id: CHECKING.id, name: null, currency: 'EUR', created: false, removedWithImport: false},
-          {
-            id: FILE_ACCOUNT_ID,
-            name: null,
-            currency: 'EUR',
-            created: true,
-            removedWithImport: true,
-          },
-        ],
+    await bankData({accounts: [{iban: EXAMPLE_IBAN, alias: 'Example Current'}]});
+    await bankData({
+      statementFiles: true,
+      accounts: Array.from({length: 18}, (_, index) => {
+        const day = `2026-09-${String(index + 2).padStart(2, '0')}`;
+        return {
+          name: `Example Older ${index + 1}`,
+          importedAt: `${day}T08:00:00.000Z`,
+          transactions: [{amount: '-12.50', bookingDate: day, description: `Example Shop ${day}`}],
+        };
       }),
-      importSummary({
-        id: '00000000-0000-4000-8000-000000000512',
-        filesCount: 1,
-        rowsAdded: 0,
-        rowsDoubtful: 0,
-        createdAt: '2026-11-11T08:00:00.000Z',
-      }),
-      ...Array.from({length: 19}, (_, index) => {
-        const day = String(index + 1).padStart(2, '0');
-        return importSummary({
-          id: `00000000-0000-4000-8000-0000000006${day}`,
-          createdAt: `2026-09-${day}T08:00:00.000Z`,
-          filesCount: 2,
-          rowsDoubtful: 0,
-        });
-      }),
-    ];
-    await mockBankConnections(page, [MOCK_CONNECTION, IMPORTED_FILES]);
-    const api = await mockFileImport(page, {imports});
-    let removeFails = true;
-    await page.route(`${API_URL}/bank-imports/*`, (route) => {
-      if (route.request().method() !== 'DELETE' || !removeFails) return route.fallback();
-      removeFails = false;
-      return fulfillJson(route, {statusCode: 500, message: 'Internal server error'}, 500);
     });
-    await mockJson(page, `${API_URL}/import-reminders`, {
-      reminders: [
-        {
-          bankAccountId: FILE_ACCOUNT_ID,
-          lastImportedAt: null,
-          outOfDate: false,
-          day: 1,
-          paused: false,
-          nextEmailDate: '2026-12-01',
-        },
-      ],
-    });
+    const first = statement('first.xml', {entries: [shopping('2026-09-01')]});
+    await importStatements(page.request, [first]);
+    await importStatements(page.request, [first]);
+    await importStatements(page.request, [
+      statement('current.xml', {entries: [shopping('2026-10-01'), shopping('2026-10-02')]}),
+      statement('card.xml', {
+        iban: OTHER_IBAN,
+        entries: [shopping('2026-10-03'), shopping('2026-10-04'), shopping('2026-10-05')],
+      }),
+    ]);
     await page.goto('/settings/data');
 
-    const group = page.getByRole('region', {name: 'Imports'});
-    const list = group.getByTestId('bank-imports-list');
-    const rows = list.getByTestId('bank-import-row');
+    const rows = importRows(page);
     await expect(rows).toHaveCount(21);
     await expect(rows.nth(1)).toContainText('1 file · nothing new');
-    await expect(rows.nth(1)).toContainText('Yesterday');
+    await expect(rows.nth(1)).toContainText('Today');
+    await expect(rows).toContainText([
+      '2 files · 5 newToday',
+      '1 file · nothing newToday',
+      '1 file · 1 newToday',
+      ...Array.from(
+        {length: 18},
+        (_, index) => new RegExp(`${19 - index} Sep( 2026)? · Example Older ${18 - index}`),
+      ),
+    ]);
 
     await rows.first().click();
-    const summary = page.getByRole('dialog', {name: 'Imported 3 files'});
-    const wentTo = summary.getByTestId('bank-import-accounts').getByRole('listitem');
+    const summary = page.getByRole('dialog', {name: 'Imported 2 files'});
+    const wentTo = summary.getByRole('list', {name: 'Went to'}).getByRole('listitem');
     await expect(wentTo).toHaveCount(2);
     await expect(wentTo.nth(0).getByTestId('bank-logo')).toBeVisible();
-    await expect(wentTo.nth(0)).toContainText('Current account · ••1234 · EUR · Mock ASPSP');
-    await expect(wentTo.nth(1)).toContainText('Example Card · EUR');
-    await expect(wentTo.nth(1)).toContainText('New account · Unknown bank');
+    await expect(wentTo.nth(0)).toContainText('Example Current');
+    await expect(wentTo.nth(1)).toContainText('New account · EUR · Unknown bank');
     await expect(wentTo.nth(1).getByTestId('bank-logo')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
     await page.keyboard.press('Escape');
     await expect(summary).toBeHidden();
+  });
 
+  test('Settings › Data removes an import after confirming, naming what it takes, also on a second try', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({accounts: [{iban: EXAMPLE_IBAN, alias: 'Example Current'}]});
+    const first = statement('first.xml', {entries: [shopping('2026-09-01')]});
+    await importStatements(page.request, [first]);
+    await importStatements(page.request, [first]);
+    const newest = await importStatements(page.request, [
+      statement('current.xml', {entries: [shopping('2026-10-01'), shopping('2026-10-02')]}),
+      statement('card.xml', {
+        iban: OTHER_IBAN,
+        entries: [shopping('2026-10-03'), shopping('2026-10-04'), shopping('2026-10-05')],
+      }),
+    ]);
+    await errorReply(page, `**/bank-imports/${newest.id}`, {
+      method: 'DELETE',
+      times: 1,
+      body: {statusCode: 500, message: 'Internal server error'},
+    });
+    await page.goto('/settings/data');
+
+    const rows = importRows(page);
+    await expect(rows).toHaveCount(3);
     await rows.first().click();
+    const summary = page.getByRole('dialog', {name: 'Imported 2 files'});
     await summary.getByRole('button', {name: 'Remove import'}).click();
     const confirm = page.getByRole('dialog', {name: 'Remove this import?'});
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText(
-      'This removes the 212 transactions it added. Any that bank sync has picked up since then are kept. ' +
-        'Example Card · EUR and its monthly import reminder are removed with it.',
+      'This removes the 5 transactions it added. Any that bank sync has picked up since then are kept.',
     );
     await confirm.getByRole('button', {name: 'Remove import'}).click();
     await expect(page.getByText("Couldn't remove the import")).toBeVisible();
     await expect(confirm).toBeVisible();
-    expect(api.removals).toEqual([]);
     await confirm.getByRole('button', {name: 'Remove import'}).click();
     await expect(page.getByText('Import removed')).toBeVisible();
     await expect(confirm).toBeHidden();
-    expect(api.removals).toEqual(['00000000-0000-4000-8000-000000000511']);
-    await expect(rows).toHaveCount(20);
+    await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText('1 file · nothing new');
-    await expect(rows.filter({hasText: '3 files · 212 new'})).toHaveCount(0);
+    await expect(rows.filter({hasText: '2 files · 5 new'})).toHaveCount(0);
   });
 
-  test("an import's summary opens its possible duplicates", async ({page}) => {
-    await mockBankConnections(page, [MOCK_CONNECTION]);
-    await mockFileImport(page, {imports: [importSummary({rowsDoubtful: 3})]});
-    await page.goto('/settings/data');
-
-    await page.getByTestId('bank-import-row').click();
-    await page
-      .getByRole('dialog')
-      .getByRole('button', {name: 'Review 3 possible duplicates'})
-      .click();
-    await expect(
-      overSettings(page).getByRole('heading', {name: 'Review 3 possible duplicates'}),
-    ).toBeVisible();
-  });
-
-  test("an import's summary opens the account it went to and closes", async ({page}) => {
-    await mockBankConnections(page, [MOCK_CONNECTION, IMPORTED_FILES]);
-    await mockFileImport(page, {
-      imports: [
-        importSummary({
-          rowsDoubtful: 0,
-          accounts: [
+  test("an import's summary opens its possible duplicates", async ({page, bankData}) => {
+    await bankData({
+      bankName: 'Example Bank',
+      accounts: [
+        {
+          name: 'Example Holder',
+          iban: EXAMPLE_IBAN,
+          cashAccountType: 'CACC',
+          transactions: [
             {
-              id: FILE_ACCOUNT_ID,
-              name: null,
-              currency: 'EUR',
-              created: true,
-              removedWithImport: false,
+              amount: '-23.40',
+              bookingDate: '2026-10-01',
+              description: 'Example Grocer',
+              entryReference: 'BANK-1',
+            },
+            {
+              amount: '-23.40',
+              bookingDate: '2026-10-03',
+              description: 'Example Grocer Outlet',
+              entryReference: 'BANK-2',
+            },
+            {
+              amount: '12.00',
+              bookingDate: '2026-10-02',
+              description: 'Example Refund',
+              entryReference: 'BANK-3',
             },
           ],
-        }),
+        },
       ],
     });
+    await importStatements(page.request, [
+      statement('statement.xml', {
+        entries: [
+          {amount: '-23.40', day: '2026-10-01', info: 'Example Grocer', reference: 'FILE-1'},
+          {amount: '12.00', day: '2026-10-02', info: 'Example Refund', reference: 'FILE-2'},
+        ],
+      }),
+    ]);
     await page.goto('/settings/data');
 
-    await page.getByTestId('bank-import-row').click();
-    const dialog = overSettings(page);
-    await dialog
-      .getByRole('list', {name: 'Went to'})
-      .getByRole('link', {name: 'Example Card · EUR'})
+    await importRows(page).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', {name: 'Review 2 possible duplicates'})
       .click();
-    await expect(page).toHaveURL(new RegExp(`/accounts\\?accountId=${FILE_ACCOUNT_ID}$`));
     await expect(
-      page.getByTestId('account-panel').getByRole('heading', {name: 'Example Card · EUR'}),
+      overSettings(page).getByRole('heading', {name: 'Review 2 possible duplicates'}),
     ).toBeVisible();
+  });
+
+  test("an import's summary opens the account it went to and closes", async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await importStatements(page.request, [
+      statement('card.xml', {iban: CARD_IBAN, entries: [shopping('2026-10-03')]}),
+    ]);
+    await page.goto('/settings/data');
+
+    await importRows(page).click();
+    const dialog = overSettings(page);
+    const account = dialog.getByRole('list', {name: 'Went to'}).getByRole('link');
+    const name = (await account.textContent())!;
+    await account.click();
+    await expect(page).toHaveURL(/\/accounts\?accountId=[\w-]+$/);
+    await expect(accountsPage(page).panel.getByRole('heading', {name})).toBeVisible();
     await expect(dialog).toBeHidden();
   });
 
-  test("each import's summary opens with its own lists folded", async ({page}) => {
-    await mockBankConnections(page, [MOCK_CONNECTION]);
-    await mockFileImport(page, {
-      imports: [
-        importSummary({
-          id: '00000000-0000-4000-8000-000000000541',
-          rowsDoubtful: 0,
-          rowsNotInBank: 2,
-        }),
-        importSummary({
-          id: '00000000-0000-4000-8000-000000000542',
-          rowsDoubtful: 0,
-          rowsNotInBank: 0,
-          createdAt: '2026-11-10T08:00:00.000Z',
-        }),
+  test("each import's summary opens with its own lists folded", async ({page, bankData}) => {
+    await bankData({
+      bankName: 'Example Bank',
+      accounts: [
+        {
+          name: 'Example Holder',
+          iban: EXAMPLE_IBAN,
+          syncCoveredFrom: '2026-05-01',
+          syncCoveredThrough: '2026-07-31',
+        },
       ],
     });
+    await importStatements(page.request, [
+      statement('card.xml', {iban: CARD_IBAN, entries: [shopping('2026-10-03')]}),
+    ]);
+    await importStatements(page.request, [
+      statement('june.xml', {
+        opening: '100.00',
+        closing: '50.00',
+        entries: [
+          {amount: '-5.00', day: '2026-06-02', info: 'Round-up', counterparty: 'Example Pocket'},
+          {amount: '-30.00', day: '2026-06-03', info: 'Example Fee'},
+          {amount: '-5.00', day: '2026-06-09', info: 'Round-up', counterparty: 'Example Pocket'},
+          {amount: '-10.00', day: '2026-06-16', info: 'Top-up', counterparty: 'example pocket'},
+        ],
+      }),
+    ]);
     await page.goto('/settings/data');
-    const rows = page.getByTestId('bank-import-row');
+    const rows = importRows(page);
     const dialog = overSettings(page);
 
     await rows.nth(0).click();
-    await dialog.getByRole('button', {name: '2 rows not added'}).click();
+    await dialog.getByRole('button', {name: '4 rows not added'}).click();
     await expect(dialog).toContainText("so Wisp didn't add them");
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
     await rows.nth(1).click();
-    await expect(dialog.getByTestId('bank-import-summary')).toBeVisible();
-    await expect(dialog.getByTestId('bank-import-never-sent')).toHaveCount(0);
+    await expect(dialog.getByRole('list', {name: 'Went to'})).toBeVisible();
+    await expect(dialog.getByRole('button', {name: /rows? not added$/})).toHaveCount(0);
   });
 
   test('an open import closes once the list no longer has it, as after a removal in another tab', async ({
     page,
+    freshAccount: _account,
   }) => {
-    await mockBankConnections(page, [MOCK_CONNECTION]);
-    const api = await mockFileImport(page, {imports: [importSummary({rowsDoubtful: 0})]});
+    const {id} = await importStatements(page.request, [
+      statement('card.xml', {iban: CARD_IBAN, entries: [shopping('2026-10-03')]}),
+    ]);
+    await page.clock.install();
     await page.goto('/settings/data');
 
-    await page.getByTestId('bank-import-row').filter({hasText: '3 files · 212 new'}).click();
-    const summary = page.getByRole('dialog', {name: 'Imported 3 files'});
+    await importRows(page).filter({hasText: '1 file · 1 new'}).click();
+    const summary = page.getByRole('dialog', {name: 'Imported 1 file'});
     await expect(summary).toBeVisible();
-    api.imports = [];
+    const removed = await page.request.delete(`${API_URL}/bank-imports/${id}`, {
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(removed.ok()).toBe(true);
     await page.clock.fastForward('10:00');
     const reread = page.waitForResponse(
       (response) => new URL(response.url()).pathname === '/bank-imports',
@@ -228,130 +292,155 @@ test.describe('imports in Settings and on Accounts', () => {
     await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
     await reread;
     await expect(summary).toBeHidden();
-    await expect(page.getByTestId('bank-import-row')).toHaveCount(0);
+    await expect(importRows(page)).toHaveCount(0);
     const imports = page.getByRole('region', {name: 'Imports'});
     await expect(imports).toContainText(
       'No imports yet. Import a statement file from your bank to add its transactions.',
     );
-    await settingsDialog(page).getByRole('button', {name: 'Import a file'}).click();
+    await settingsDialog(page).root.getByRole('button', {name: 'Import a file'}).click();
     await expect(overSettings(page)).toBeVisible();
   });
 
   test("an account's panel lists only the imports that wrote to it, removable from their summary, with the next file to import", async ({
     page,
+    freshAccount: _account,
   }) => {
-    const mine = importSummary({
-      id: '00000000-0000-4000-8000-000000000531',
-      rowsDoubtful: 0,
-      accounts: [
-        {id: FILE_ACCOUNT_ID, name: null, currency: 'EUR', created: true, removedWithImport: false},
-      ],
-    });
-    const other = importSummary({
-      id: '00000000-0000-4000-8000-000000000532',
-      rowsDoubtful: 0,
-      createdAt: '2026-11-10T08:00:00.000Z',
-    });
-    await mockBankConnections(page, [MOCK_CONNECTION, IMPORTED_FILES]);
-    const api = await mockFileImport(page, {imports: [mine, other]});
+    await importAs(
+      page,
+      'Example Card',
+      statement('september.xml', {iban: CARD_IBAN, entries: [shopping('2026-09-30')]}),
+    );
+    await importStatements(page.request, [
+      statement('october.xml', {
+        iban: CARD_IBAN,
+        opening: '322.50',
+        closing: '310.00',
+        entries: [shopping('2026-10-30')],
+      }),
+    ]);
+    await importStatements(page.request, [
+      statement('other.xml', {iban: OTHER_IBAN, entries: [shopping('2026-10-31')]}),
+    ]);
     await page.goto('/accounts');
 
-    const panel = await openAccount(page, FILE_ACCOUNT_ID);
-    await expect(panel.getByRole('heading', {name: 'Example Card · EUR'})).toBeVisible();
-    await expect(panel.getByTestId('account-balance-source')).toContainText(
-      'From your statement of 30 Oct',
-    );
+    const accounts = accountsPage(page);
+    await accounts.account('Example Card').click();
+    const panel = accounts.panel;
+    await expect(panel.getByRole('heading', {name: 'Example Card'})).toBeVisible();
+    await expect(balanceSource(panel)).toContainText('From your statement of 30 Oct');
     const imports = panel.getByRole('region', {name: 'Imports'});
-    await expect(imports.getByTestId('bank-import-row')).toHaveCount(1);
+    await expect(importRows(panel)).toHaveCount(2);
     await expect(imports.getByRole('button', {name: 'Import a newer file'})).toBeVisible();
 
-    await imports.getByTestId('bank-import-row').click();
+    await importRows(panel).first().click();
     await page.getByRole('dialog').getByRole('button', {name: 'Remove import'}).click();
     await page
       .getByRole('dialog', {name: 'Remove this import?'})
       .getByRole('button', {name: 'Remove import'})
       .click();
     await expect(page.getByText('Import removed')).toBeVisible();
-    expect(api.removals).toEqual([mine.id]);
-    await expect(imports.getByTestId('bank-import-row')).toHaveCount(0);
-    await expect(imports).toContainText('No imports yet');
-    await expect(imports.getByRole('button', {name: 'Import a file'})).toBeVisible();
+    await expect(importRows(panel)).toHaveCount(1);
+    await expect(importRows(panel)).toContainText('1 file · 1 new');
+    await expect(balanceSource(panel)).toContainText('No balance yet');
   });
 
-  test("an imported account's panel says where its balance comes from, and offers Add balance or Edit in a dialog", async ({
-    page,
-  }) => {
-    test.setTimeout(20_000);
-    const [base] = IMPORTED_FILES.bankAccounts;
-    const accounts = [
-      {
-        ...base,
-        id: FILE_ACCOUNT_ID,
-        name: 'Example Wallet',
-        currentBalanceAmount: null,
-        balanceSource: null,
-      },
-      {
-        ...base,
-        id: '00000000-0000-4000-8000-000000000402',
-        name: 'Example Savings',
-        currentBalanceAmount: '-42.10000000',
-        balanceSource: 'stated',
-        balanceSourceDate: '2026-11-05',
-      },
-      {
-        ...base,
-        id: '00000000-0000-4000-8000-000000000403',
-        name: 'Example Statement',
-        currentBalanceAmount: '310.00000000',
-        balanceSource: 'file',
-      },
-    ] satisfies BankConnection['bankAccounts'];
-    const [wallet, savings, statement] = accounts;
-    let connections: BankConnection[] = [{...IMPORTED_FILES, bankAccounts: accounts}];
-    await mockBankConnections(page, () => connections);
-    await mockFileImport(page);
-    const amounts = await mockSetBalance(page, (account) => {
-      connections = [
-        {
-          ...IMPORTED_FILES,
-          bankAccounts: accounts.map((existing) =>
-            existing.id === account.id ? {...existing, ...account, name: existing.name} : existing,
-          ),
-        },
-      ];
-    });
-    await page.goto('/accounts');
-    await expect(accountRow(page, wallet.id)).not.toContainText('€');
-    await expect(accountRow(page, savings.id)).toContainText('-€42.10');
-    await expect(accountRow(page, statement.id)).toContainText('€310.00');
-    const balance = page.getByTestId('account-panel').getByTestId('account-balance');
-    const source = page.getByTestId('account-panel').getByTestId('account-balance-source');
+  const importWallet = (page: Page) =>
+    importAs(
+      page,
+      'Example Wallet',
+      statement('wallet.xml', {iban: CARD_IBAN, entries: [shopping('2026-10-29')]}),
+    );
 
-    await openAccount(page, statement.id);
+  async function importSavingsWithBalance(page: Page) {
+    const savings = await importAs(
+      page,
+      'Example Savings',
+      statement('savings.xml', {iban: OTHER_IBAN, entries: [shopping('2026-10-29')]}),
+    );
+    const stated = await page.request.put(
+      `${API_URL}/bank-connections/${savings.connectionId}/accounts/${savings.accountId}/balance`,
+      {
+        data: {amount: '-42.10'} satisfies SetBankAccountBalanceRequest,
+        headers: APP_ORIGIN_HEADERS,
+      },
+    );
+    expect(stated.ok()).toBe(true);
+    return savings;
+  }
+
+  function balancePanel(page: Page) {
+    const saved: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PUT' && request.url().endsWith('/balance'))
+        saved.push((request.postDataJSON() as SetBankAccountBalanceRequest).amount);
+    });
+    const accounts = accountsPage(page);
+    return {
+      accounts,
+      saved,
+      balance: accounts.panel.getByText(/€[\d,.]+$/).first(),
+      source: balanceSource(accounts.panel),
+      dialog: page.getByRole('dialog', {name: /^(Add|Edit) balance$/}),
+    };
+  }
+
+  test("imported accounts show the balance they have, and a statement's panel says it comes from that statement", async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await importWallet(page);
+    await importSavingsWithBalance(page);
+    await importAs(
+      page,
+      'Example Statement',
+      statement('statement.xml', {
+        iban: EXAMPLE_IBAN,
+        opening: '322.50',
+        closing: '310.00',
+        entries: [shopping('2026-10-30')],
+      }),
+    );
+    const {accounts, balance, source} = balancePanel(page);
+    await page.goto('/accounts');
+    await expect(accounts.account('Example Wallet')).not.toContainText('€');
+    await expect(accounts.account('Example Savings')).toContainText('-€42.10');
+    await expect(accounts.account('Example Statement')).toContainText('€310.00');
+
+    await accounts.account('Example Statement').click();
     await expect(balance).toContainText('€310.00');
     await expect(source).toHaveText('From your statement of 30 OctEdit');
+  });
 
-    await page.goto(`/accounts/${savings.id}`);
+  test('an entered balance says when it was entered, and Cancel in its Edit dialog leaves it as it was', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const savings = await importSavingsWithBalance(page);
+    const {saved, balance, source, dialog} = balancePanel(page);
+    await page.goto(`/accounts/${savings.accountId}`);
     await expect(balance).toContainText('-€42.10');
-    await expect(source).toContainText('Entered 5 Nov');
+    await expect(source).toContainText(/^Entered \d{1,2} [A-Z][a-z]{2}/);
     const editSavings = source.getByRole('button', {name: 'Edit balance of Example Savings'});
     await expect(editSavings).toHaveText('Edit');
     await editSavings.click();
-    const balanceDialog = () => page.getByRole('dialog', {name: /^(Add|Edit) balance$/});
-    let dialog = balanceDialog();
     await expect(dialog.getByRole('heading', {name: 'Edit balance'})).toBeVisible();
     await expect(dialog.getByLabel('Balance of Example Savings today')).toHaveValue('-42.10');
     await dialog.getByRole('button', {name: 'Cancel'}).click();
     await expect(dialog).toBeHidden();
-    expect(amounts).toEqual([]);
+    expect(saved).toEqual([]);
+  });
 
-    await page.goto(`/accounts/${wallet.id}`);
+  test('adds a balance to an imported account in a dialog with the field above Cancel and Save', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const wallet = await importWallet(page);
+    const {saved, balance, source, dialog} = balancePanel(page);
+    await page.goto(`/accounts/${wallet.accountId}`);
     await expect(source).toContainText('No balance yet');
     const addWallet = source.getByRole('button', {name: 'Add balance of Example Wallet'});
     await expect(addWallet).toHaveText('Add balance');
     await addWallet.click();
-    dialog = balanceDialog();
     await expect(dialog.getByRole('heading', {name: 'Add balance'})).toBeVisible();
     await expect(
       dialog.getByText('Wisp works out earlier balances from your transactions.'),
@@ -371,17 +460,23 @@ test.describe('imports in Settings and on Accounts', () => {
     await dialog.getByRole('button', {name: 'Save'}).click();
 
     await expect(dialog).toBeHidden();
-    expect(amounts).toEqual(['99.5']);
+    expect(saved).toEqual(['99.5']);
     await expect(balance).toContainText('€99.50');
-    await expect(source).toContainText('Entered 12 Nov');
+    await expect(source).toContainText(/^Entered \d{1,2} [A-Z][a-z]{2}/);
     await expect(
       source.getByRole('button', {name: 'Edit balance of Example Wallet'}),
     ).toBeVisible();
+  });
 
+  test('on a phone, edits an entered balance in a dialog with Save above Cancel, and Enter saves it', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const savings = await importSavingsWithBalance(page);
+    const {saved, balance, source, dialog} = balancePanel(page);
     await page.setViewportSize({width: 390, height: 844});
-    await page.goto(`/accounts/${savings.id}`);
-    await editSavings.click();
-    dialog = balanceDialog();
+    await page.goto(`/accounts/${savings.accountId}`);
+    await source.getByRole('button', {name: 'Edit balance of Example Savings'}).click();
     const phoneField = dialog.getByLabel('Balance of Example Savings today');
     await expectInsideViewport(page, dialog.getByRole('button', {name: 'Cancel'}));
     await animationsSettled(dialog);
@@ -397,39 +492,66 @@ test.describe('imports in Settings and on Accounts', () => {
     await phoneField.fill('-40.00');
     await phoneField.press('Enter');
     await expect(dialog).toBeHidden();
-    expect(amounts).toEqual(['99.5', '-40.00']);
+    expect(saved).toEqual(['-40.00']);
     await expect(balance).toContainText('-€40.00');
   });
 
-  test('shows imported-files accounts with no consent, sync or reconnecting', async ({page}) => {
-    let fileRefreshes = 0;
-    await page.route(`${API_URL}/bank-connections/${IMPORTED_FILES.id}/refresh`, (route) => {
-      fileRefreshes += 1;
-      return route.fulfill({status: 409});
+  test('shows imported-files accounts with no consent, sync or reconnecting', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({
+      bankName: 'Example Bank',
+      accounts: [{iban: EXAMPLE_IBAN, alias: 'Example Current'}],
     });
-    await mockBankConnections(page, [IMPORTED_FILES, MOCK_CONNECTION]);
-    await mockFileImport(page);
+    const card = await importAs(
+      page,
+      'Example Card',
+      statement('card.xml', {iban: CARD_IBAN, entries: [shopping('2026-10-30')]}),
+    );
+    await page.clock.setFixedTime(new Date('2026-11-05T12:00:00Z'));
+    const refreshes: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/refresh')) refreshes.push(request.url());
+    });
     await page.goto('/accounts');
 
-    const bank = page.getByRole('region', {name: 'Unknown bank'});
-    const row = bank.getByTestId(`account-row-${FILE_ACCOUNT_ID}`);
-    await expect(row).toContainText('Example Card · EUR');
-    await expect(bank.getByTestId('account-freshness')).toHaveText('Imported');
+    const accounts = accountsPage(page);
+    const bank = accounts.bank('Unknown bank');
+    await expect(bank).toContainText('Imported · up to 30 Oct');
     await expect(bank.getByRole('button', {name: /Reconnect|Import/})).toHaveCount(0);
-    await expect(page.getByTestId('accounts-attention-count')).toHaveCount(0);
+    await expect(page.getByRole('button', {name: /needs? attention$/})).toHaveCount(0);
 
-    const panel = await openAccount(page, FILE_ACCOUNT_ID);
-    await expect(panelRow(panel, 'Status')).toHaveText('StatusImported');
-    await expect(panel.getByTestId('account-bank-picker')).toHaveText('Choose a bank');
+    await accounts.account('Example Card').click();
+    const panel = accounts.panel;
+    await expect(panelRow(panel, 'Status')).toContainText('Imported · up to 30 Oct');
+    await expect(panel.getByRole('combobox', {name: 'Bank'})).toHaveText('Choose a bank');
     await expect(
-      panel.getByRole('region', {name: 'Imports'}).getByRole('button', {name: 'Import a file'}),
+      panel
+        .getByRole('region', {name: 'Imports'})
+        .getByRole('button', {name: 'Import a newer file'}),
     ).toBeVisible();
-    await expect(panelRow(panel, 'Access until')).toHaveCount(0);
+    await expect(panel.getByRole('term').filter({hasText: 'Access until'})).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Reconnect'})).toHaveCount(0);
+    await expect(panel.getByRole('button', {name: 'Remove account'})).toBeVisible();
+    expect(refreshes.filter((url) => url.includes(card.connectionId))).toEqual([]);
+  });
+
+  test('a statement-file account without imports offers its first file and lists no transactions', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({statementFiles: true, accounts: [{alias: 'Example Card'}]});
+    await page.goto('/accounts');
+
+    const accounts = accountsPage(page);
+    await accounts.account('Example Card').click();
+    const panel = accounts.panel;
+    const imports = panel.getByRole('region', {name: 'Imports'});
+    await expect(imports).toContainText('No imports yet');
+    await expect(imports.getByRole('button', {name: 'Import a file'})).toBeVisible();
     const transactions = panel.getByRole('region', {name: 'Transactions'});
     await expect(transactions).toContainText('No transactions yet');
     await expect(transactions.getByRole('link', {name: 'All'})).toHaveCount(0);
-    await expect(page.getByRole('button', {name: 'Reconnect'})).toHaveCount(0);
-    await expect(panel.getByRole('button', {name: 'Remove account'})).toBeVisible();
-    expect(fileRefreshes).toBe(0);
   });
 });

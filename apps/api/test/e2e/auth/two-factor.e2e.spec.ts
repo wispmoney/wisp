@@ -1,3 +1,4 @@
+import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import {randomBytes} from 'node:crypto';
 import {Server} from 'node:net';
 import request from 'supertest';
@@ -6,11 +7,11 @@ import {DataSource} from 'typeorm';
 import {ConfigurationService} from '@core/config/config.service';
 import {encryptAes256Gcm} from '@core/crypto/aes-256-gcm';
 import {TWO_FACTOR_TURNED_OFF_SUBJECT} from '@modules/account/security-email.service';
-import {INVALID_PASSWORD} from '@modules/auth/api/constants/api-messages.constants';
 
 import {getApp, getSessionCookie, loginAgent, webOrigin} from '../../setup/e2e.setup';
-import {createVerifiedAccount, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectInvalidField, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {refusal} from '../../utils/refusal';
 import {authenticatorCode, enableTwoFactor} from '../../utils/two-factor-utils';
 
 describe('Two-factor authentication', () => {
@@ -33,12 +34,19 @@ describe('Two-factor authentication', () => {
 		const {credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(false);
 
-		await agent.post('/auth/two-factor/setup').send({}).expect(400);
+		expectInvalidField(await agent.post('/auth/two-factor/setup').send({}).expect(400), 'password');
+		await agent
+			.post('/auth/two-factor/enable')
+			.send({code: '000000'})
+			.expect(400, refusal(400, 'two_factor_setup_expired'));
 		const wrongSetupPassword = await agent
 			.post('/auth/two-factor/setup')
 			.send({password: 'example-wrong-password'})
 			.expect(401);
-		expect(wrongSetupPassword.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
+		expect(wrongSetupPassword.body).toMatchObject({
+			code: 'invalid_password',
+			message: AUTH_ERROR_MESSAGES.invalid_password,
+		});
 		const {body: setup} = await agent
 			.post('/auth/two-factor/setup')
 			.send({password: credentials.password})
@@ -50,6 +58,7 @@ describe('Two-factor authentication', () => {
 		expect(params.get('secret')).toBe(setup.secret);
 		expect(params.get('issuer')).toBe('Wisp');
 
+		expectInvalidField(await agent.post('/auth/two-factor/enable').send({code: '12345'}).expect(400), 'code');
 		const wrong = await agent.post('/auth/two-factor/enable').send({code: '000000'}).expect(400);
 		expect(wrong.body.code).toBe('two_factor_invalid');
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(false);
@@ -60,7 +69,12 @@ describe('Two-factor authentication', () => {
 		expect(new Set(enabled.backupCodes).size).toBe(10);
 		enabled.backupCodes.forEach((code: string) => expect(code).toMatch(/^[a-z2-9]{5}-[a-z2-9]{5}$/));
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(true);
-		await agent.post('/auth/two-factor/setup').send({password: credentials.password}).expect(409);
+		const alreadyOn = await agent.post('/auth/two-factor/setup').send({password: credentials.password}).expect(409);
+		expect(alreadyOn.body).toEqual({
+			statusCode: 409,
+			code: 'two_factor_already_on',
+			message: AUTH_ERROR_MESSAGES.two_factor_already_on,
+		});
 
 		const missing = await logIn(credentials.email, credentials.password).expect(401);
 		expect(missing.body.code).toBe('two_factor_required');
@@ -76,7 +90,11 @@ describe('Two-factor authentication', () => {
 			authenticatorCode(setup.secret, 1),
 		);
 		expect(wrongPassword.status).toBe(401);
-		expect(wrongPassword.body.code).toBeUndefined();
+		expect(wrongPassword.body).toEqual({
+			statusCode: 401,
+			code: 'invalid_credentials',
+			message: AUTH_ERROR_MESSAGES.invalid_credentials,
+		});
 
 		const withApp = request.agent(httpServer).set('Origin', webOrigin());
 		await withApp
@@ -122,7 +140,10 @@ describe('Two-factor authentication', () => {
 			.post('/auth/two-factor/disable')
 			.send({password: 'example-wrong-password', twoFactorCode: backupCodes[0]})
 			.expect(401);
-		expect(wrongPassword.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
+		expect(wrongPassword.body).toMatchObject({
+			code: 'invalid_password',
+			message: AUTH_ERROR_MESSAGES.invalid_password,
+		});
 		const noCode = await agent.post('/auth/two-factor/disable').send({password: credentials.password}).expect(401);
 		expect(noCode.body.code).toBe('two_factor_required');
 		const wrongCode = await agent
@@ -135,7 +156,7 @@ describe('Two-factor authentication', () => {
 		await agent
 			.post('/auth/two-factor/disable')
 			.send({password: credentials.password, twoFactorCode: authenticatorCode(secret, 1)})
-			.expect(200);
+			.expect(204);
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(false);
 		await loginAgent(httpServer, credentials.email, credentials.password);
 
@@ -163,7 +184,7 @@ describe('Two-factor authentication', () => {
 			{
 				method: 'post',
 				path: '/auth/change-email/request',
-				status: 200,
+				status: 204,
 				body: (currentPassword, code) => ({newEmail: uniqueEmail(), currentPassword, ...withCode(code)}),
 			},
 		],
@@ -172,7 +193,7 @@ describe('Two-factor authentication', () => {
 			{
 				method: 'post',
 				path: '/auth/change-password',
-				status: 200,
+				status: 204,
 				body: (currentPassword, code) => ({currentPassword, newPassword: uniquePassword(), ...withCode(code)}),
 			},
 		],
@@ -199,7 +220,7 @@ describe('Two-factor authentication', () => {
 			{
 				method: 'delete',
 				path: '/accounts/me',
-				status: 200,
+				status: 204,
 				body: (password, code) => ({password, ...withCode(code)}),
 			},
 		],
@@ -209,7 +230,10 @@ describe('Two-factor authentication', () => {
 		const code = authenticatorCode(secret, 1);
 
 		const wrongPassword = await agent[method](path).send(body('example-wrong-password', code)).expect(401);
-		expect(wrongPassword.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
+		expect(wrongPassword.body).toMatchObject({
+			code: 'invalid_password',
+			message: AUTH_ERROR_MESSAGES.invalid_password,
+		});
 		const noCode = await agent[method](path).send(body(credentials.password)).expect(401);
 		expect(noCode.body.code).toBe('two_factor_required');
 		const wrongCode = await agent[method](path).send(body(credentials.password, '000000')).expect(401);

@@ -1,11 +1,10 @@
 import {Link} from '@tanstack/react-router';
-import type {BankImportSummary} from '@wisp/contracts';
+import {type BankImportSummary, UNKNOWN_BANK} from '@wisp/contracts';
 import {ChevronRight, FileWarning} from 'lucide-react';
 import {useState} from 'react';
 
 import {Alert, AlertAction, AlertDescription, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
-import {UNKNOWN_BANK} from '@/features/accounts/utils/account-labels';
 import {type BankLogos, bankLogoKey, useBankLogos} from '@/features/banking/api/use-bank-logos';
 import {
   ACCOUNT_TILE,
@@ -105,7 +104,12 @@ function StatementGaps({
   if (gaps.length === 0) return null;
   const named = summary.accounts.length > 1;
   return (
-    <Alert variant='warning' data-testid='bank-import-statement-gaps'>
+    <Alert
+      variant='warning'
+      role='note'
+      aria-label={STATEMENT_GAPS_COPY.title}
+      data-testid='bank-import-statement-gaps'
+    >
       <FileWarning aria-hidden='true' />
       <AlertTitle>{STATEMENT_GAPS_COPY.title}</AlertTitle>
       <AlertDescription>

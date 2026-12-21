@@ -1,9 +1,13 @@
 import {type Element} from '@xmldom/xmldom';
 
 import {normalizeIban} from '../../banking/own-transfer/iban';
+import {isAbnAmroBic} from './abn-amro';
+import {CURRENCY_CODE} from './currency-codes';
 import {checkedDate} from './dates';
-import {amountScale, formatUnits, parseDecimal} from './decimal';
+import {Decimal, amountScale, formatUnits, parseDecimal} from './decimal';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, StatementBalance, institutionBic} from './parse-result';
+import {latin1HeadWithoutBom} from './sniff';
+import {balancesAfter} from './statement-balance';
 import {child, children, parseXml} from './xml';
 
 /**
@@ -19,20 +23,16 @@ const CAMT_MESSAGES = {
 	'3': {message: 'BkToCstmrStmt', statement: 'Stmt'},
 	'2': {message: 'BkToCstmrAcctRpt', statement: 'Rpt'},
 } as const;
-const SNIFF_BYTES = 4096;
 /** CAMT.053: an `xs:decimal` amount may leave out the zero before the point (`.21`). */
 const DECIMAL = /^(?:\d{1,15}(?:\.\d{1,8})?|\.\d{1,8})$/;
 const DATE_ZONE = /(?:Z|[+-]\d{2}:\d{2})$/;
-const CURRENCY = /^[A-Z]{3}$/;
 const ENCODING_DECLARATION = /^\s*<\?xml[^>]*\bencoding\s*=\s*["']([A-Za-z0-9._-]+)["']/;
 const OPENING_BALANCE_TYPES = ['PRCD', 'OPBD'];
 const CLOSING_BALANCE_TYPE = 'CLBD';
 const NOT_PROVIDED = 'NOTPROVIDED';
 
 export function looksLikeCamt053(bytes: Uint8Array): boolean {
-	const head = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.byteLength, SNIFF_BYTES))
-		.toString('latin1')
-		.replace(/^\u00ef\u00bb\u00bf/, '');
+	const head = latin1HeadWithoutBom(bytes);
 	return head.trimStart().startsWith('<') && CAMT_NAMESPACE_PREFIXES.some((prefix) => head.includes(prefix));
 }
 
@@ -52,8 +52,7 @@ export function parseCamt053(bytes: Uint8Array): NormalizedStatement[] {
 }
 
 function decode(bytes: Uint8Array): string {
-	const head = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.byteLength, 256)).toString('latin1');
-	const label = head.replace(/^\u00ef\u00bb\u00bf/, '').match(ENCODING_DECLARATION)?.[1] ?? 'utf-8';
+	const label = latin1HeadWithoutBom(bytes, 256).match(ENCODING_DECLARATION)?.[1] ?? 'utf-8';
 	try {
 		return new TextDecoder(label, {fatal: true}).decode(bytes);
 	} catch {
@@ -133,14 +132,13 @@ function parseEntry(entry: Element): NormalizedRow & {units: bigint; scale: numb
 		[entryInformation, ultimate !== counterpartyName ? ultimate : null].filter(Boolean).join(' ') || null;
 	const domain = child(child(entry, 'BkTxCd'), 'Domn');
 	const family = child(domain, 'Fmly');
-	const unsigned = trimAmount(amountText);
-	const signed = indicator === 'DBIT' && /[1-9]/.test(unsigned) ? `-${unsigned}` : unsigned;
+	const {units, scale} = signedDecimal(amountText, indicator);
 
 	return {
 		bookingDate: dateOf(child(entry, 'BookgDt')),
 		valueDate: dateOf(child(entry, 'ValDt')),
 		transactionDate: null,
-		amount: signed,
+		amount: formatUnits(units, scale),
 		creditDebitIndicator: indicator,
 		currency: entryCurrency,
 		balanceAfter: null,
@@ -152,8 +150,8 @@ function parseEntry(entry: Element): NormalizedRow & {units: bigint; scale: numb
 		bankTransactionCode: text(child(family, 'Cd')),
 		bankTransactionSubCode: text(child(family, 'SubFmlyCd')),
 		referenceNumber: endToEndId && endToEndId.toUpperCase() !== NOT_PROVIDED ? endToEndId : null,
-		units: toUnits(amountText, indicator),
-		scale: fractionDigits(amountText),
+		units,
+		scale,
 	};
 }
 
@@ -212,7 +210,7 @@ type EntryOrder = 'newest_first';
  */
 function entryOrder(bic: string | null): EntryOrder | null {
 	// ABN AMRO: lists CAMT.053 entries newest first.
-	if (bic?.startsWith('ABNA')) return 'newest_first';
+	if (isAbnAmroBic(bic)) return 'newest_first';
 	return null;
 }
 
@@ -238,17 +236,19 @@ function reconcileBalances(
 	};
 	if (!opening || !closing) return result;
 
-	const total = rows.reduce((sum, row) => sum + row.units, opening.units);
-	if (total !== closing.units) throw new ParseRefusal('parse_failed');
-	if (rows.length > 1 && !order) return result;
 	const bookingOrder = rows.map((_row, index) => index);
 	if (order === 'newest_first') bookingOrder.reverse();
-	let running = opening.units;
+	const running = balancesAfter(
+		opening.units,
+		bookingOrder.map((index) => rows[index].units),
+		closing.units,
+	);
+	if (!running) throw new ParseRefusal('parse_failed');
+	if (rows.length > 1 && !order) return result;
 	const after: string[] = [];
-	for (const index of bookingOrder) {
-		running += rows[index].units;
-		after[index] = formatUnits(running, scale);
-	}
+	bookingOrder.forEach((index, position) => {
+		after[index] = formatUnits(running[position], scale);
+	});
 	return {...result, balanceAfter: after};
 }
 
@@ -256,11 +256,11 @@ function balanceType(balance: Element): string | null {
 	return text(child(child(child(balance, 'Tp'), 'CdOrPrtry'), 'Cd'))?.toUpperCase() ?? null;
 }
 
-function balanceAmount(balance: Element): {units: bigint; scale: number} | null {
+function balanceAmount(balance: Element): Decimal | null {
 	const amount = decimal(child(balance, 'Amt'));
 	const indicator = text(child(balance, 'CdtDbtInd'))?.toUpperCase();
 	if (!amount || (indicator !== 'CRDT' && indicator !== 'DBIT')) return null;
-	return {units: toUnits(amount, indicator), scale: fractionDigits(amount)};
+	return signedDecimal(amount, indicator);
 }
 
 function decimal(element: Element | null): string | null {
@@ -269,17 +269,9 @@ function decimal(element: Element | null): string | null {
 	return value.startsWith('.') ? `0${value}` : value;
 }
 
-function toUnits(amount: string, indicator: 'CRDT' | 'DBIT'): bigint {
-	const {units} = parseDecimal(amount, '.')!;
-	return indicator === 'DBIT' ? -units : units;
-}
-
-function fractionDigits(amount: string): number {
-	return parseDecimal(amount, '.')!.scale;
-}
-
-function trimAmount(amount: string): string {
-	return amount.replace(/^0+(?=\d)/, '');
+function signedDecimal(amount: string, indicator: 'CRDT' | 'DBIT'): Decimal {
+	const {units, scale} = parseDecimal(amount, '.')!;
+	return {units: indicator === 'DBIT' ? -units : units, scale};
 }
 
 /** CAMT.053: a date is `Dt`, which may end with a time zone, or `DtTm`. */
@@ -292,7 +284,7 @@ function dateOf(container: Element | null): string | null {
 
 function currency(value: string | null): string | null {
 	const normalized = value?.trim().toUpperCase() ?? null;
-	return normalized && CURRENCY.test(normalized) ? normalized : null;
+	return normalized && CURRENCY_CODE.test(normalized) ? normalized : null;
 }
 
 function text(element: Element | null): string | null {

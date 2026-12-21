@@ -1,10 +1,3 @@
-import {
-	BANKING_CONSENT_EXPIRED,
-	BANKING_FAILED_SYNC_ERROR,
-	BANKING_PARTIAL_SYNC_ERROR,
-	BANKING_PERSISTENCE_SYNC_ERROR,
-	BANKING_RATE_LIMITED_SYNC_ERROR,
-} from './api/constants/banking-messages.constants';
 import type {BankConnection} from './bank-connection.entity';
 import {
 	BankSyncFailure,
@@ -48,12 +41,12 @@ export type PreviousSyncState = Pick<
 	'status' | 'lastSyncedAt' | 'syncStatus' | 'nextSyncAt' | 'syncFailureCount' | 'syncRetryCalls'
 >;
 
-export type SyncTiming = {
+type SyncTiming = {
 	finishedAt: Date;
 	backgroundIntervalMs: number;
 };
 
-export type SyncRunUpdate = {status: SyncRunStatus; errorMessage: string | null; failures: BankSyncFailure[]};
+export type SyncRunUpdate = {status: SyncRunStatus; failures: BankSyncFailure[]};
 
 type SyncSchedule = Pick<
 	BankConnection,
@@ -125,7 +118,7 @@ const EXPIRED_SCHEDULE = {
 } as const satisfies Partial<SyncSchedule>;
 
 export function consentExpiredConnectionUpdate() {
-	return {status: BANK_CONNECTION_STATUSES.EXPIRED, lastSyncError: BANKING_CONSENT_EXPIRED, ...EXPIRED_SCHEDULE};
+	return {status: BANK_CONNECTION_STATUSES.EXPIRED, ...EXPIRED_SCHEDULE};
 }
 
 type SyncCallFailureClass = ProviderFailureClass | 'unexpected';
@@ -167,7 +160,7 @@ function runFailures(evidence: SyncRunEvidence): BankSyncFailure[] {
 export type SyncRunOutcome = {
 	run: SyncRunUpdate;
 	rateLimit: SyncRateLimit | null;
-	connection: Pick<BankConnection, 'status' | 'lastSyncedAt' | 'lastSyncError'> & SyncSchedule;
+	connection: Pick<BankConnection, 'status' | 'lastSyncedAt'> & SyncSchedule;
 };
 
 type FailedCall = {call: SyncCall; failureClass: SyncCallFailureClass};
@@ -210,14 +203,6 @@ function runStatus(facts: RunFacts): SyncRunStatus {
 	return BANK_SYNC_STATUSES.FAILED;
 }
 
-function runMessage(facts: RunFacts, status: SyncRunStatus): string | null {
-	if (facts.connectionExpired) return BANKING_CONSENT_EXPIRED;
-	if (facts.rateLimit) return BANKING_RATE_LIMITED_SYNC_ERROR;
-	if (status === BANK_SYNC_STATUSES.PARTIAL) return BANKING_PARTIAL_SYNC_ERROR;
-	if (status === BANK_SYNC_STATUSES.FAILED) return BANKING_FAILED_SYNC_ERROR;
-	return null;
-}
-
 function nextSync(facts: RunFacts, status: SyncRunStatus, targeted: boolean): NextSync {
 	if (facts.connectionExpired) return {kind: 'expired'};
 	if (facts.rateLimit) return {kind: 'cooldown', retryAfterSeconds: facts.rateLimit.retryAfterSeconds};
@@ -238,14 +223,12 @@ export function decideSyncRunOutcome(
 ): SyncRunOutcome {
 	const facts = findRunFacts(evidence);
 	const status = runStatus(facts);
-	const errorMessage = runMessage(facts, status);
 	return {
-		run: {status, errorMessage, failures: facts.failures},
+		run: {status, failures: facts.failures},
 		rateLimit: facts.rateLimit,
 		connection: {
 			status: facts.connectionExpired ? BANK_CONNECTION_STATUSES.EXPIRED : previous.status,
 			lastSyncedAt: status === BANK_SYNC_STATUSES.FAILED ? previous.lastSyncedAt : timing.finishedAt,
-			lastSyncError: errorMessage,
 			...schedule(previous, nextSync(facts, status, targeted), timing),
 		},
 	};
@@ -254,7 +237,6 @@ export function decideSyncRunOutcome(
 export function decideCancelledRunOutcome(evidence: SyncRunEvidence, previous: PreviousSyncState, timing: SyncTiming) {
 	const run: SyncRunUpdate = {
 		status: BANK_SYNC_STATUSES.FAILED,
-		errorMessage: BANKING_FAILED_SYNC_ERROR,
 		failures: [
 			...runFailures(evidence),
 			{kind: 'cancelled', bankAccountId: null, code: 'request_aborted', httpStatus: null, retryAfter: false},
@@ -267,14 +249,10 @@ export function decideCancelledRunOutcome(evidence: SyncRunEvidence, previous: P
 export function decideUnsavedRun(evidence: SyncRunEvidence, error: unknown): SyncRunUpdate {
 	return {
 		status: BANK_SYNC_STATUSES.FAILED,
-		errorMessage: BANKING_PERSISTENCE_SYNC_ERROR,
 		failures: [...runFailures(evidence), toBankSyncFailure(error, 'internal')],
 	};
 }
 
 export function unsavedRunConnectionUpdate(previous: PreviousSyncState, timing: SyncTiming) {
-	return {
-		lastSyncError: BANKING_PERSISTENCE_SYNC_ERROR,
-		...schedule(previous, {kind: 'backoff', syncStatus: BANK_SYNC_STATUSES.FAILED, retryCalls: null}, timing),
-	};
+	return schedule(previous, {kind: 'backoff', syncStatus: BANK_SYNC_STATUSES.FAILED, retryCalls: null}, timing);
 }

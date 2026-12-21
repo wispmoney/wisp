@@ -2,6 +2,7 @@ import type {OwnTransferEvidence, OwnTransferOverride} from '@wisp/contracts';
 
 import type {BankGroup} from '../bank-group';
 import {extractStructuredCounterpartyName, normalizeBankTransactionText} from '../bank-transaction-display';
+import {isFinancialEvent, isPendingStatus} from '../bank-transaction-row-rules';
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
 
 export type {OwnTransferEvidence, OwnTransferOverride};
@@ -18,7 +19,7 @@ export const OWN_TRANSFER_OVERRIDES = {
 	UNMARKED: 'UNMARKED',
 } as const satisfies {[O in OwnTransferOverride]: O};
 
-export const OWN_TRANSFER_PAIR_WINDOW_DAYS = 5;
+const OWN_TRANSFER_PAIR_WINDOW_DAYS = 5;
 
 export type OwnTransferAccount = {
 	id: string;
@@ -112,7 +113,7 @@ export function detectOwnTransfers({
 				: [],
 		);
 		const evidence = getEvidence(transaction, ibanTargets, holderKeys);
-		if (!evidence && isPending(transaction)) continue;
+		if (!evidence && isPendingStatus(transaction.transactionStatus)) continue;
 		legs.push({
 			transaction,
 			day: day ?? Number.NaN,
@@ -194,11 +195,7 @@ export function resolveOwnTransferCounterpartyName({
 }
 
 function isEligible(transaction: OwnTransferTransaction): boolean {
-	return !transaction.financialEventType && transaction.override !== OWN_TRANSFER_OVERRIDES.UNMARKED;
-}
-
-function isPending(transaction: OwnTransferTransaction): boolean {
-	return transaction.transactionStatus?.trim().toUpperCase() === 'PDNG';
+	return !isFinancialEvent(transaction) && transaction.override !== OWN_TRANSFER_OVERRIDES.UNMARKED;
 }
 
 function getEvidence(
@@ -321,7 +318,7 @@ function parseAmount(value: string): {sign: -1 | 1; magnitude: string} | null {
 function parseDay(value: string | null): number | null {
 	if (!value || !/^\d{4}-\d{2}-\d{2}/.test(value)) return null;
 	const time = Date.UTC(Number(value.slice(0, 4)), Number(value.slice(5, 7)) - 1, Number(value.slice(8, 10)));
-	return Number.isNaN(time) ? null : Math.round(time / DAY_MS);
+	return Math.round(time / DAY_MS);
 }
 
 export function compareIds(first: string, second: string): number {

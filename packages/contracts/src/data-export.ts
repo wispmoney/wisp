@@ -21,3 +21,10 @@ export type DataExportCreateRequest = PasswordReauthRequest;
 export type LatestDataExportResponse = {
 	export: DataExport | null;
 };
+
+/** Why `GET /data-exports/:id/file` answered 404: the export isn't the owner's, isn't ready yet, or its file was deleted. */
+export type DataExportErrorCode = 'data_export_not_found';
+
+export const DATA_EXPORT_ERROR_MESSAGES: Record<DataExportErrorCode, string> = {
+	data_export_not_found: 'This export is not available. Export your data again.',
+};

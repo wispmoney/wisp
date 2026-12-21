@@ -3,16 +3,6 @@ import sharp from 'sharp';
 
 import {SVG_RENDER_SIZE, isSvg, rasterizeSvg} from './merchant-svg';
 
-sharp.block({operation: ['VipsForeignLoad']});
-sharp.unblock({
-	operation: [
-		'VipsForeignLoadPngBuffer',
-		'VipsForeignLoadJpegBuffer',
-		'VipsForeignLoadWebpBuffer',
-		'VipsForeignLoadNsgifBuffer',
-	],
-});
-
 export const MERCHANT_LOGO_SIZE = 128;
 export const MIN_ICON_SIZE = 32;
 const MAX_INPUT_PIXELS = 4096 * 4096;
@@ -33,15 +23,18 @@ export function parseHomepage(html: string, pageUrl: string): Homepage {
 	const icons: SiteIcon[] = [];
 	let manifest: string | null = null;
 	let base = pageUrl;
-	const elements: Element[] = [];
+	const elements: {element: Element; attributes: Map<string, string>}[] = [];
 	const nodes: DefaultTreeAdapterMap['node'][] = [parse(html)];
 	while (nodes.length) {
 		const node = nodes.pop()!;
 		if ('childNodes' in node) nodes.push(...[...node.childNodes].reverse());
-		if ('tagName' in node) elements.push(node);
+		if ('tagName' in node)
+			elements.push({
+				element: node,
+				attributes: new Map(node.attrs.map(({name, value}) => [name.toLowerCase(), value.trim()])),
+			});
 	}
-	for (const element of elements) {
-		const attributes = new Map(element.attrs.map(({name, value}) => [name.toLowerCase(), value.trim()]));
+	for (const {element, attributes} of elements) {
 		if (element.tagName === 'base' && attributes.get('href'))
 			base = resolveUrl(attributes.get('href')!, pageUrl) ?? base;
 		if (element.tagName === 'title') names.push(textOf(element));
@@ -51,9 +44,8 @@ export function parseHomepage(html: string, pageUrl: string): Homepage {
 				names.push(attributes.get('content') ?? '');
 		}
 	}
-	for (const element of elements) {
+	for (const {element, attributes} of elements) {
 		if (element.tagName !== 'link') continue;
-		const attributes = new Map(element.attrs.map(({name, value}) => [name.toLowerCase(), value.trim()]));
 		const rel = (attributes.get('rel') ?? '').toLowerCase().split(/\s+/);
 		const href = attributes.get('href');
 		const url = href ? resolveUrl(href, base) : null;
@@ -64,12 +56,14 @@ export function parseHomepage(html: string, pageUrl: string): Homepage {
 		}
 		const apple = rel.some((token) => token.startsWith('apple-touch-icon'));
 		if (!apple && !rel.includes('icon')) continue;
-		const declared = largestDeclaredSize(attributes.get('sizes'));
 		icons.push({
 			url,
-			size: isVectorIcon(attributes.get('type'), url)
-				? SVG_RENDER_SIZE
-				: declared || (apple ? APPLE_TOUCH_ICON_SIZE : FAVICON_SIZE),
+			size: iconSize(
+				attributes.get('type'),
+				url,
+				attributes.get('sizes'),
+				apple ? APPLE_TOUCH_ICON_SIZE : FAVICON_SIZE,
+			),
 		});
 	}
 	const cleanNames = [...new Set(names.map((name) => name.replace(/\s+/g, ' ').trim()).filter(Boolean))].map((name) =>
@@ -107,13 +101,15 @@ export function parseManifestIcons(json: string, manifestUrl: string, domain: st
 		if (typeof purpose === 'string' && purpose.split(/\s+/).every((value) => value === 'monochrome')) return [];
 		const url = resolveUrl(src, manifestUrl);
 		if (!url) return [];
-		const declared = largestDeclaredSize(typeof sizes === 'string' ? sizes : undefined);
 		return [
 			{
 				url,
-				size: isVectorIcon(typeof type === 'string' ? type : undefined, url)
-					? SVG_RENDER_SIZE
-					: declared || FAVICON_SIZE,
+				size: iconSize(
+					typeof type === 'string' ? type : undefined,
+					url,
+					typeof sizes === 'string' ? sizes : undefined,
+					FAVICON_SIZE,
+				),
 			},
 		];
 	});
@@ -361,8 +357,9 @@ function decodeIcoBitmap(data: Buffer): {rgba: Buffer; width: number; height: nu
 	return {rgba, width, height};
 }
 
-function isVectorIcon(type: string | undefined, url: string): boolean {
-	return (type ?? '').toLowerCase().includes('svg') || /\.svgz?(?:$|[?#])/i.test(url);
+function iconSize(type: string | undefined, url: string, sizes: string | undefined, fallback: number): number {
+	if ((type ?? '').toLowerCase().includes('svg') || /\.svgz?(?:$|[?#])/i.test(url)) return SVG_RENDER_SIZE;
+	return largestDeclaredSize(sizes) || fallback;
 }
 
 function largestDeclaredSize(sizes: string | undefined): number {

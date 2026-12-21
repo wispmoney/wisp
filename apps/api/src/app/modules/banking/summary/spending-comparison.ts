@@ -1,5 +1,6 @@
 import {
-	type CashFlowInterval,
+	BANK_TRANSACTION_UNCATEGORIZED,
+	type BankTransactionCategoryFilterValue,
 	type ComparedSpending,
 	type DateRange,
 	MIN_USUAL_PERIODS,
@@ -11,10 +12,8 @@ import {
 } from '@wisp/contracts';
 
 import {addDays} from '../banking.utils';
-import {averageCents, formatCents, nextPeriodStart} from './bank-transaction-summary';
+import {addTo, averageCents, formatCents} from './bank-transaction-summary';
 import {
-	CALENDAR_MONTHS,
-	type Calendar,
 	type PeriodGrid,
 	addMonths,
 	dateOfDay,
@@ -31,26 +30,18 @@ export type ComparisonPeriods = Record<SpendingComparison, string[] | null>;
 
 export const NO_COMPARISONS: ComparisonPeriods = {usual: null, previous: null, lastYear: null};
 
-export function periodEnd(start: string, interval: CashFlowInterval, calendar: Calendar = CALENDAR_MONTHS): string {
-	return addDays(nextPeriodStart(start, interval, calendar), -1);
-}
-
-export function countedThrough(start: string, end: string, coveredDays: readonly DateRange[]): string | null {
-	const last = coveredDays.findLast((range) => range.from <= end && start <= range.to);
-	if (!last) return null;
-	return last.to < end ? last.to : end;
-}
+export const NO_BASELINE_CATEGORIES = new Set<BankTransactionCategoryFilterValue>([
+	'REFUND',
+	BANK_TRANSACTION_UNCATEGORIZED,
+]);
 
 export function periodCoverage(start: string, end: string, coveredDays: readonly DateRange[]): PeriodCoverage {
 	if (coveredDays.some((range) => range.from <= start && end <= range.to)) return 'whole';
 	return coveredDays.some((range) => range.from <= end && start <= range.to) ? 'part' : 'none';
 }
 
-export function hasGap(
-	{start, end, through, asOf}: {start: string; end: string; through: string; asOf: string},
-	coveredDays: readonly DateRange[],
-): boolean {
-	return end < asOf && periodCoverage(start, through, coveredDays) !== 'whole';
+export function coversWholePeriod(grid: PeriodGrid, start: string, coveredDays: readonly DateRange[]): boolean {
+	return periodCoverage(start, periodEndIn(grid, start), coveredDays) === 'whole';
 }
 
 export const previousPeriodStart = (start: string, grid: PeriodGrid) => grid.startOf(addDays(start, -1));
@@ -91,23 +82,6 @@ export function completePeriodsBefore(
 	return complete;
 }
 
-export function comparisonPeriods(
-	start: string,
-	grid: PeriodGrid,
-	coveredDays: readonly DateRange[],
-): ComparisonPeriods {
-	const usual = completePeriodsBefore(start, grid, coveredDays, usualPeriods(grid.interval));
-	const whole = (earlier: string | null) =>
-		earlier !== null && coveredDays.some((range) => range.from <= earlier && periodEndIn(grid, earlier) <= range.to)
-			? [earlier]
-			: null;
-	return {
-		usual: usual.length < MIN_USUAL_PERIODS ? null : usual,
-		previous: whole(previousPeriodStart(start, grid)),
-		lastYear: whole(lastYearStart(start, grid)),
-	};
-}
-
 function sameDayIn(earlier: string, grid: PeriodGrid, through: string): string {
 	return grid.interval === 'year'
 		? sameMonthAndDayIn(earlier, grid, through)
@@ -139,20 +113,8 @@ export type ComparedPeriod = {
 	from: string;
 };
 
-export function comparePeriod(
-	{grid, period, asOf}: {grid: PeriodGrid; period: string; asOf: string},
-	coveredDays: readonly DateRange[],
-): ComparedPeriod {
-	const start = grid.startOf(period);
-	const end = periodEndIn(grid, start);
-	const through = countedThrough(start, end, coveredDays);
-	const ended = through === end && end < asOf;
-	const periods =
-		through && !hasGap({start, end, through, asOf}, coveredDays)
-			? comparisonPeriods(start, grid, coveredDays)
-			: NO_COMPARISONS;
-	const from = [...comparedStarts(periods)].reduce((earliest, day) => (day < earliest ? day : earliest), start);
-	return {interval: grid.interval, grid, start, end, through, ended, periods, from};
+export function earliestStart(start: string, periods: ComparisonPeriods): string {
+	return [...comparedStarts(periods)].reduce((earliest, day) => (day < earliest ? day : earliest), start);
 }
 
 export function comparedStarts(periods: ComparisonPeriods): Set<string> {
@@ -172,13 +134,12 @@ export function addUpSpending<K>(
 	const compared = comparedStarts(period.periods);
 	for (const {key, date, cents} of rows) {
 		if (date >= period.start) {
-			current.set(key, (current.get(key) ?? 0n) + cents);
+			addTo(current, key, cents);
 			continue;
 		}
 		const from = period.grid.startOf(date);
 		if (!compared.has(from) || !isCompared(period, date)) continue;
-		const byPeriod = earlier.get(key) ?? new Map<string, bigint>();
-		earlier.set(key, byPeriod.set(from, (byPeriod.get(from) ?? 0n) + cents));
+		earlier.set(key, addTo(earlier.get(key) ?? new Map<string, bigint>(), from, cents));
 	}
 	return {current, earlier};
 }

@@ -1,5 +1,6 @@
 import {jest} from '@jest/globals';
 import {INestApplication} from '@nestjs/common';
+import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import Redis from 'ioredis';
 import {Server} from 'node:net';
 import request from 'supertest';
@@ -7,9 +8,10 @@ import {DataSource, EntityManager, IsNull} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
-import {ACCOUNT_DELETED_EMAIL_SUBJECT, ACCOUNT_DELETED_MESSAGE} from '@modules/account/account-deletion.service';
+import {ACCOUNT_DELETED_EMAIL_SUBJECT} from '@modules/account/account-deletion.service';
+import {accountRedisKeys} from '@modules/account/account-redis-keys';
 import {Account} from '@modules/account/account.entity';
-import {INVALID_PASSWORD, PASSWORD_RESET_INVALID_TOKEN} from '@modules/auth/api/constants/api-messages.constants';
+import {signupCodeKey} from '@modules/account/auth-secret-keys';
 import {BankAccountBalance} from '@modules/banking/bank-account-balance.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
@@ -32,12 +34,136 @@ import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {seedBankingData} from '../../../scripts/seed-data/seed-banking-data';
 import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
 import {OPERATOR_ALERT_E2E_EMAIL, enableOperatorAlertsE2e, getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectValidationMessage} from '../../utils/auth-utils';
 import {fetchedTransactions, pendingProviderDeletes, sweepPendingProviderDeletes} from '../../utils/banking-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 enableOperatorAlertsE2e();
+
+const KEPT_WITHOUT_ACCOUNT: Record<string, string> = {
+	'ai_usage_records.accountId': 'An AI usage record stays without its account, because the money was spent.',
+	'operator_changes.accountId': "The operator's change log keeps what changed and when, naming no account.",
+	'operator_changes.operatorId': "The operator's change log keeps what changed and when, naming no operator.",
+};
+
+type AccountColumn = {table: string; column: string; onDelete: string};
+
+function accountColumns(dataSource: DataSource): Promise<AccountColumn[]> {
+	return dataSource.query(
+		`SELECT tables.relname AS "table", columns.attname AS "column",
+			CASE WHEN fk.oid IS NULL THEN 'no foreign key' WHEN fk.confdeltype = 'c' THEN 'cascade'
+				WHEN fk.confdeltype = 'n' THEN 'set null' ELSE fk.confdeltype::text END AS "onDelete"
+		FROM pg_attribute columns
+		JOIN pg_class tables ON tables.oid = columns.attrelid
+		LEFT JOIN pg_constraint fk ON fk.contype = 'f' AND fk.conrelid = tables.oid
+			AND fk.conkey = ARRAY[columns.attnum] AND fk.confrelid = '"accounts"'::regclass
+		WHERE tables.relkind = 'r' AND tables.relnamespace = current_schema()::regnamespace
+			AND columns.attnum > 0 AND NOT columns.attisdropped
+			AND (fk.oid IS NOT NULL OR columns.attname = 'accountId')
+		ORDER BY 1, 2`,
+	);
+}
+
+async function tablesHoldingAccount(dataSource: DataSource, columns: AccountColumn[], accountId: string) {
+	const holding: string[] = [];
+	for (const table of new Set(columns.map((column) => column.table))) {
+		const where = columns
+			.filter((column) => column.table === table)
+			.map(({column}) => `"${column}" = $1`)
+			.join(' OR ');
+		const [{held}] = await dataSource.query(`SELECT EXISTS (SELECT 1 FROM "${table}" WHERE ${where}) AS "held"`, [
+			accountId,
+		]);
+		if (held) holding.push(table);
+	}
+	return holding;
+}
+
+async function redisKeysHoldingAccount(redis: Redis, accountId: string) {
+	const holding: string[] = [];
+	for await (const keys of redis.scanStream({count: 250})) {
+		for (const key of keys as string[]) {
+			const value = (await redis.type(key)) === 'string' ? await redis.get(key) : null;
+			if (key.includes(accountId) || value?.includes(accountId)) holding.push(key);
+		}
+	}
+	return holding.sort();
+}
+
+async function insertAccountRows(
+	dataSource: DataSource,
+	accountId: string,
+	{connectionId, importedId, syncedId}: {connectionId: string; importedId: string; syncedId: string},
+) {
+	const [[aiUsage], [operatorChange]] = await Promise.all([
+		dataSource.query(
+			`INSERT INTO "ai_usage_records" ("accountId", "kind", "model", "inputTokens", "cacheReadTokens",
+				"cacheWriteTokens", "outputTokens", "searches")
+			VALUES ($1, 'CATEGORIZE', 'test-model', 1, 0, 0, 1, 0) RETURNING "id"`,
+			[accountId],
+		),
+		dataSource.query(
+			`INSERT INTO "operator_changes" ("accountId", "control", "value") VALUES ($1, 'not_counted', 'set') RETURNING "id"`,
+			[accountId],
+		),
+	]);
+	const rows: Array<[string, unknown[]]> = [
+		[
+			`INSERT INTO "bank_account_join_undos" ("accountId", "importedBankAccountId", "syncedBankAccountId") VALUES ($1, $2, $3)`,
+			[accountId, importedId, syncedId],
+		],
+		[
+			`INSERT INTO "bank_account_kept_apart" ("accountId", "importedBankAccountId", "syncedBankAccountId") VALUES ($1, $2, $3)`,
+			[accountId, importedId, syncedId],
+		],
+		[
+			`INSERT INTO "bank_import_layout_misses" ("accountId", "bankId", "outcome") VALUES ($1, 'ing-nl', 'mapper')`,
+			[accountId],
+		],
+		[
+			`INSERT INTO "bank_import_layout_proposals" ("accountId", "fileHash", "status", "expiresAt")
+			VALUES ($1, 'example-file-hash', 'proposed', now() + interval '1 day')`,
+			[accountId],
+		],
+		[
+			`INSERT INTO "bank_import_layouts" ("accountId", "layout", "bankName") VALUES ($1, '{}', 'Example Bank')`,
+			[accountId],
+		],
+		[
+			`INSERT INTO "bank_imports" ("accountId", "bankConnectionId", "fileHash", "format", "filesCount", "rowsParsed",
+				"rowsAdded", "rowsAlreadyPresent", "bankAccountIds", "createdBankAccountIds")
+			VALUES ($1, $2, 'example-file-hash', 'csv', 1, 0, 0, 0, '{}', '{}')`,
+			[accountId, connectionId],
+		],
+		[
+			`INSERT INTO "bank_requests" ("accountId", "bankName", "country", "fileTypes") VALUES ($1, 'Example Bank', 'DE', '["csv"]')`,
+			[accountId],
+		],
+		[`INSERT INTO "correction_undos" ("accountId") VALUES ($1)`, [accountId]],
+		[`INSERT INTO "data_exports" ("accountId") VALUES ($1)`, [accountId]],
+		[`INSERT INTO "merchants" ("accountId", "key") VALUES ($1, 'DBIT:example shop')`, [accountId]],
+		[`INSERT INTO "push_preferences" ("accountId") VALUES ($1)`, [accountId]],
+		[
+			`INSERT INTO "push_subscriptions" ("accountId", "endpoint", "p256dh", "auth", "sessionId")
+			VALUES ($1, 'https://push.example.test/e2e', 'example-key', 'example-auth', 'example-session')`,
+			[accountId],
+		],
+		[
+			`INSERT INTO "recurring_continuation_unlinks" ("accountId", "olderTransactionIds", "newerTransactionIds")
+			VALUES ($1, '{}', '{}')`,
+			[accountId],
+		],
+		[`INSERT INTO "recurring_series_hides" ("accountId", "seriesKey") VALUES ($1, 'example-series')`, [accountId]],
+		[
+			`INSERT INTO "recurring_snapshots" ("accountId", "inputVersion", "rulesVersion", "payload") VALUES ($1, '1', '1', '{}')`,
+			[accountId],
+		],
+		[`INSERT INTO "tags" ("accountId", "name") VALUES ($1, 'Example tag')`, [accountId]],
+	];
+	for (const [sql, parameters] of rows) await dataSource.query(sql, parameters);
+	return {aiUsageId: aiUsage.id as string, operatorChangeId: operatorChange.id as string};
+}
 
 describe('AccountController - DELETE /accounts/me', () => {
 	let app: INestApplication;
@@ -84,7 +210,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 		return repository.count({where: {account: {id: accountId}}});
 	}
 
-	it('deletes a verified account with password confirmation, revokes its bank consents and cascades all bank data', async () => {
+	it('deletes a verified account with password confirmation, revokes its bank consents and leaves no row or Redis key that names it', async () => {
 		const {
 			id: accountId,
 			credentials: {email, password},
@@ -101,23 +227,29 @@ describe('AccountController - DELETE /accounts/me', () => {
 			{accountId},
 			{providerSessionId: encryption.encrypt('account-delete-session-one')},
 		);
-		await fixtures.createConnection(
+		const secondConnection = await fixtures.createConnection(
 			{id: accountId},
 			{aspspName: 'Example Bank', providerSessionId: encryption.encrypt('account-delete-session-two')},
 		);
 		await fixtures.createConnection({id: accountId}, {status: 'PENDING_AUTHORIZATION', providerSessionId: null});
 		expect(await countOwnedAccounts(connectionRepository, accountId)).toBe(3);
+		const [synced] = await bankAccountRepository.find({where: {bankConnection: {account: {id: accountId}}}});
+		const imported = await fixtures.createBankAccount(secondConnection, {
+			providerAccountId: 'account-delete-imported',
+		});
+		const {aiUsageId, operatorChangeId} = await insertAccountRows(dataSource, accountId, {
+			connectionId: secondConnection.id,
+			importedId: imported.id,
+			syncedId: synced.id,
+		});
+		const columns = await accountColumns(dataSource);
 		expect(
-			await dataSource.query('SELECT 1 FROM bank_history_changes WHERE "accountId" = $1', [accountId]),
-		).not.toEqual([]);
-		await dataSource.query(
-			`INSERT INTO "bank_import_layout_misses" ("accountId", "bankId", "outcome") VALUES ($1, 'ing-nl', 'mapper')`,
-			[accountId],
-		);
-		await dataSource.query(
-			`INSERT INTO "bank_requests" ("accountId", "bankName", "country", "fileTypes") VALUES ($1, 'Example Bank', 'DE', '["csv"]')`,
-			[accountId],
-		);
+			columns
+				.filter(({onDelete}) => onDelete !== 'cascade' && onDelete !== 'no foreign key')
+				.map(({table, column, onDelete}) => `${table}.${column}: ${onDelete}`),
+		).toEqual(Object.keys(KEPT_WITHOUT_ACCOUNT).map((column) => `${column}: set null`));
+		const accountTables = [...new Set(columns.map(({table}) => table))];
+		expect(await tablesHoldingAccount(dataSource, columns, accountId)).toEqual(accountTables);
 		const connectionsAtRevocation: number[] = [];
 		let sessionTwoFailures = 0;
 		deleteSession.mockImplementation(async (sessionId) => {
@@ -154,25 +286,39 @@ describe('AccountController - DELETE /accounts/me', () => {
 			.post('/auth/change-email/request')
 			.set('Origin', new URL(app.get(ConfigurationService).get('WEB_BASE_URL')).origin)
 			.send({newEmail: `pending-${accountId}@example.test`, currentPassword: password})
-			.expect(200);
-		const emailChangeKey = `${app.get(ConfigurationService).get('EMAIL_VERIFICATION_REDIS_KEY')}:change:${accountId}`;
-		expect(await redis.get(emailChangeKey)).not.toBeNull();
+			.expect(204);
 		await request(httpServer)
 			.post('/auth/reset-password/request')
 			.set('Origin', webOrigin())
 			.send({email})
-			.expect(200);
+			.expect(204);
 		const resetEmail = await EmailUtils.findEmailByRecipient(email, mailpitApiUrl, 'Reset your Wisp password');
 		const resetToken = EmailUtils.extractToken(resetEmail?.Text);
+		await agent.post('/auth/two-factor/setup').send({password}).expect(201);
+		const accountKeys = accountRedisKeys(app.get(ConfigurationService), accountId);
+		const signupCode = signupCodeKey(app.get(ConfigurationService).get('EMAIL_VERIFICATION_REDIS_KEY'), accountId);
+		await redis.set(signupCode, 'pending', 'EX', 600);
+		expect(await redisKeysHoldingAccount(redis, accountId)).toEqual(
+			expect.arrayContaining([
+				signupCode,
+				accountKeys.emailChange,
+				accountKeys.twoFactorSetup,
+				accountKeys.passwordReset,
+				accountKeys.bankAuthorizations,
+				ownedStateKey,
+			]),
+		);
 
 		const wrongPasswordResponse = await agent.delete('/accounts/me').send({password: 'wrong-password'}).expect(401);
-		expect(wrongPasswordResponse.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
+		expect(wrongPasswordResponse.body).toMatchObject({
+			code: 'invalid_password',
+			message: AUTH_ERROR_MESSAGES.invalid_password,
+		});
 		expect(await countOwnedAccounts(connectionRepository, accountId)).toBe(3);
 		expect(deleteSession).not.toHaveBeenCalled();
 		expect(await redis.get(ownedStateKey)).not.toBeNull();
 
-		const deleteResponse = await agent.delete('/accounts/me').send({password}).expect(200);
-		expect(deleteResponse.body.message).toEqual(ACCOUNT_DELETED_MESSAGE);
+		await agent.delete('/accounts/me').send({password}).expect(204);
 		expect(connectionsAtRevocation).toEqual([3, 3]);
 		expect(deleteSession.mock.calls.map(([sessionId]) => sessionId).sort()).toEqual([
 			'account-delete-session-one',
@@ -189,12 +335,15 @@ describe('AccountController - DELETE /accounts/me', () => {
 			'account-delete-session-two',
 		]);
 		expect(await pendingProviderDeletes(app, 'account-delete-session-two')).toEqual([]);
+		expect(await tablesHoldingAccount(dataSource, columns, accountId)).toEqual([]);
 		expect(
-			await dataSource.query('SELECT id FROM personal_access_tokens WHERE "accountId" = $1', [accountId]),
-		).toEqual([]);
+			await dataSource.query('SELECT "accountId" FROM "ai_usage_records" WHERE "id" = $1', [aiUsageId]),
+		).toEqual([{accountId: null}]);
+		expect(
+			await dataSource.query('SELECT "accountId" FROM "operator_changes" WHERE "id" = $1', [operatorChangeId]),
+		).toEqual([{accountId: null}]);
 		await request(httpServer).get('/bank-transactions').auth(pat.token, {type: 'bearer'}).expect(401);
-		const sessionKey = app.get(ConfigurationService).get('SESSION_REDIS_KEY');
-		expect(await redis.exists(`${sessionKey}-generation:${accountId}`)).toBe(0);
+		expect(await redisKeysHoldingAccount(redis, accountId)).toEqual([]);
 
 		expect(await countOwnedAccounts(connectionRepository, accountId)).toBe(0);
 		expect(await bankAccountRepository.count({where: {bankConnection: {account: {id: accountId}}}})).toBe(0);
@@ -204,22 +353,15 @@ describe('AccountController - DELETE /accounts/me', () => {
 		expect(
 			await transactionRepository.count({where: {bankAccount: {bankConnection: {account: {id: accountId}}}}}),
 		).toBe(0);
-		expect(
-			await dataSource.query('SELECT 1 FROM bank_history_changes WHERE "accountId" = $1', [accountId]),
-		).toEqual([]);
-		for (const table of ['bank_import_layout_misses', 'bank_requests'])
-			expect(await dataSource.query(`SELECT 1 FROM "${table}" WHERE "accountId" = $1`, [accountId])).toEqual([]);
 
-		expect(await redis.get(ownedStateKey)).toBeNull();
 		expect(await redis.get(otherStateKey)).not.toBeNull();
 		await redis.del(otherStateKey);
-		expect(await redis.get(emailChangeKey)).toBeNull();
 		const resetResponse = await request(httpServer)
 			.post('/auth/reset-password/verify')
 			.set('Origin', webOrigin())
 			.send({token: resetToken, newPassword: `${password}-new`})
 			.expect(400);
-		expect(resetResponse.body.message).toBe(PASSWORD_RESET_INVALID_TOKEN);
+		expect(resetResponse.body.message).toBe(AUTH_ERROR_MESSAGES.invalid_token);
 
 		await agent.get('/accounts/me').expect(401);
 		await secondSessionAgent.get('/accounts/me').expect(401);
@@ -249,7 +391,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 			if (sessionId === 'account-delete-lasting-failure') throw new EnableBankingClientError('ASPSP_ERROR', 503);
 		});
 
-		await agent.delete('/accounts/me').send({password}).expect(200);
+		await agent.delete('/accounts/me').send({password}).expect(204);
 
 		const closes = () =>
 			deleteSession.mock.calls.filter(([sessionId]) => sessionId === 'account-delete-lasting-failure');
@@ -320,7 +462,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 				(waiting) => waiting === 1,
 			);
 			await callback.commitTransaction();
-			expect(await deletion).toBe(200);
+			expect(await deletion).toBe(204);
 		} finally {
 			if (callback.isTransactionActive) await callback.rollbackTransaction();
 			await callback.release();
@@ -422,7 +564,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 			await started;
 			expect(await redis.exists(`banking:sync:${connection.id}`)).toBe(1);
 
-			await agent.delete('/accounts/me').send({password}).expect(200);
+			await agent.delete('/accounts/me').send({password}).expect(204);
 			expect(deleteSession).toHaveBeenCalledWith('account-delete-sync-session', expect.any(AbortSignal));
 			releaseFetch();
 
@@ -496,7 +638,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 			releaseWrite();
 
 			expect(await syncOutcome).toBeInstanceOf(BankingSyncOwnershipLostError);
-			expect((await deletion).status).toBe(200);
+			expect((await deletion).status).toBe(204);
 			expect(
 				refresh.mock.calls.filter(([ownerId]) => ownerId === accountId).map(([, change]) => change.kind),
 			).toEqual(['sync-write']);
@@ -573,7 +715,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 			);
 			releaseDeletion();
 
-			expect((await deletion).status).toBe(200);
+			expect((await deletion).status).toBe(204);
 			expect(await syncOutcome).toBeInstanceOf(BankingSyncOwnershipLostError);
 			expect(await bankAccountRepository.countBy({id: bankAccount.id})).toBe(0);
 			expect(await transactionRepository.countBy({bankAccountId: bankAccount.id})).toBe(0);
@@ -591,12 +733,8 @@ describe('AccountController - DELETE /accounts/me', () => {
 			.delete('/accounts/me')
 			.send({})
 			.expect(400)
-			.expect((res) => {
-				expect(res.body.message).toEqual(
-					expect.arrayContaining([
-						expect.stringMatching(/password must be longer than or equal to 8 characters/i),
-					]),
-				);
-			});
+			.expect((res) =>
+				expectValidationMessage(res, /password: Invalid input: expected string, received undefined/),
+			);
 	});
 });

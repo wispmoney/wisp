@@ -49,8 +49,6 @@ export class LayoutMapper {
 			this.client ??
 			(this.client = new Anthropic({
 				apiKey: this.apiKey,
-				maxRetries: 0,
-				timeout: LAYOUT_MAPPER_TIMEOUT_MS,
 				// Anthropic: `ANTHROPIC_LOG=debug` would print raw upstream bodies.
 				logLevel: 'off',
 			}));
@@ -64,14 +62,13 @@ export class LayoutMapper {
 				format: {type: 'json_schema', schema: LAYOUT_ANSWER_JSON_SCHEMA},
 			},
 		};
-		let response: Awaited<ReturnType<ClaudeClient['messages']['create']>>;
+		let message: Anthropic.Message;
 		const startedAt = Date.now();
 		try {
-			response = await client.messages.create(request, {timeout: LAYOUT_MAPPER_TIMEOUT_MS, maxRetries: 0});
+			message = await client.messages.create(request, {timeout: LAYOUT_MAPPER_TIMEOUT_MS, maxRetries: 0});
 		} catch {
 			throw new LayoutMapperError('unavailable');
 		}
-		const message = response as Anthropic.Message;
 		this.logger.log(
 			formatClaudeUsage(
 				{kind: 'layout mapping', items: input.rowCount},

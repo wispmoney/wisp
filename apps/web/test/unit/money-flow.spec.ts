@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test';
+import {expect, test} from 'vitest';
 
 import {buildMoneyFlow} from '../../src/features/insights/utils/money-flow';
 

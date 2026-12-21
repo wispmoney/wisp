@@ -16,7 +16,7 @@ export function dueSoon(lists: RecurringSeriesLists, today: string) {
   const items = [...monthItems(lists), ...nextMonthItems(lists)];
   return {
     late: items.filter(({kind}) => kind === 'late'),
-    coming: items.filter(({kind, date}) => kind === 'coming' && date >= today && date <= until),
+    coming: items.filter(({kind, date}) => kind === 'coming' && date <= until),
   };
 }
 

@@ -10,14 +10,16 @@ import {EntityManager, Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
-import type {BulkSelection} from '../api/dtos/bank-transaction-bulk-selection.dto';
+import {BankAccount} from '../bank-account.entity';
 import {BankTransaction} from '../bank-transaction.entity';
 import {ManualCategoryService} from '../categorization/manual-category.service';
 import {lockOwnedTransactions, lockOwnerCorrections} from '../corrections/correction-records';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import {AccountHistoryWriterService} from './account-history-writer.service';
 import {toCategoryImpactTransaction} from './bank-transaction.service';
 import {BANK_CONNECTION_PROVIDERS} from './banking-sync.constants';
+import type {BulkSelection} from './bulk-selection';
 import {type ResolvedBulkSelection, findSelectedTransactions, resolveBulkSelection} from './bulk-selection';
 
 @Injectable()
@@ -35,14 +37,7 @@ export class BulkCategoryService {
 		selection: BulkSelection,
 		category: BankTransactionCategory,
 	): Promise<BankTransactionBulkCategoryPreview> {
-		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
-		const selected = await findSelectedTransactions(this.repository.manager, accountId, resolved);
-		const followUps = await this.manualCategoryService.planBulkCategory(
-			this.repository.manager,
-			accountId,
-			selected,
-			category,
-		);
+		const {selected, followUps} = await this.plan(accountId, selection, category);
 		const {transactions, total} = await this.manualCategoryService.findBulkCategoryFollowUps(
 			accountId,
 			followUps,
@@ -68,14 +63,7 @@ export class BulkCategoryService {
 		category: BankTransactionCategory,
 		scope: BankTransactionBulkCategoryScope,
 	): Promise<BankTransactionBulkCategoryResult> {
-		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
-		const selected = await findSelectedTransactions(this.repository.manager, accountId, resolved);
-		const followUps = await this.manualCategoryService.planBulkCategory(
-			this.repository.manager,
-			accountId,
-			selected,
-			category,
-		);
+		const {resolved, selected, followUps} = await this.plan(accountId, selection, category);
 		const followUpRows =
 			scope === 'ALL'
 				? (
@@ -94,7 +82,7 @@ export class BulkCategoryService {
 		const {updated, recheckIds, undoId} = await this.accountHistoryWriter.write(
 			accountId,
 			{syncedConnectionIds},
-			async ({manager}) =>
+			({manager}) =>
 				this.writeSelection(
 					manager,
 					accountId,
@@ -105,6 +93,18 @@ export class BulkCategoryService {
 		);
 		await this.manualCategoryService.enqueueRechecked(recheckIds);
 		return {updated, undoId};
+	}
+
+	private async plan(accountId: Account['id'], selection: BulkSelection, category: BankTransactionCategory) {
+		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
+		const selected = await findSelectedTransactions(this.repository.manager, accountId, resolved);
+		const followUps = await this.manualCategoryService.planBulkCategory(
+			this.repository.manager,
+			accountId,
+			selected,
+			category,
+		);
+		return {resolved, selected, followUps};
 	}
 
 	private async writeSelection(
@@ -130,11 +130,14 @@ async function findSyncedConnectionIds(
 	accountId: Account['id'],
 	bankAccountIds: readonly string[],
 ): Promise<string[]> {
-	const rows: {id: string}[] = await manager.query(
-		`SELECT DISTINCT connection."id" FROM "bank_accounts" bank_account
-		INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-		WHERE bank_account."id" = ANY($1::uuid[]) AND connection."accountId" = $2 AND connection."provider" <> $3`,
-		[[...new Set(bankAccountIds)], accountId, BANK_CONNECTION_PROVIDERS.FILE],
-	);
+	const rows = await manager
+		.getRepository(BankAccount)
+		.createQueryBuilder('bankAccount')
+		.innerJoin('bankAccount.bankConnection', 'connection')
+		.select('DISTINCT connection.id', 'id')
+		.where('bankAccount.id = ANY(:bankAccountIds::uuid[])', {bankAccountIds: [...new Set(bankAccountIds)]})
+		.andWhere(ownedBankAccountSql(':accountId', '"bankAccount"."id"'), {accountId})
+		.andWhere('connection.provider <> :fileProvider', {fileProvider: BANK_CONNECTION_PROVIDERS.FILE})
+		.getRawMany<{id: string}>();
 	return rows.map(({id}) => id);
 }

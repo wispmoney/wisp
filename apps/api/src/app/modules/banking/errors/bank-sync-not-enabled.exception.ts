@@ -1,12 +1,10 @@
-import {ForbiddenException} from '@nestjs/common';
-import type {BankConnectionErrorCode} from '@wisp/contracts';
+import {HttpStatus} from '@nestjs/common';
+import {BANK_CONNECTION_ERROR_MESSAGES} from '@wisp/contracts';
 
-import {codedErrorBody} from '@core/errors/coded-exception';
+import {WispError} from '@core/errors/wisp-error';
 
-import {BANKING_BANK_SYNC_NOT_ENABLED} from '../api/constants/banking-messages.constants';
-
-export class BankSyncNotEnabledException extends ForbiddenException {
+export class BankSyncNotEnabledException extends WispError {
 	constructor() {
-		super(codedErrorBody<BankConnectionErrorCode>(403, 'bank_sync_not_enabled', BANKING_BANK_SYNC_NOT_ENABLED));
+		super(HttpStatus.FORBIDDEN, 'bank_sync_not_enabled', BANK_CONNECTION_ERROR_MESSAGES.bank_sync_not_enabled);
 	}
 }

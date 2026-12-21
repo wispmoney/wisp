@@ -1,5 +1,16 @@
 import type {BankTransactionCategory} from './categories.js';
-import type {PeriodInterval, ReportScope, ScopedPeriod} from './dashboard.js';
+import {z} from 'zod';
+
+import {
+	type PeriodInterval,
+	type PeriodScopable,
+	type ReportPeriodQuery,
+	type ReportScope,
+	type ScopedPeriod,
+	periodScopableReportQuery,
+	reportPeriodQueryObject,
+} from './dashboard.js';
+import {queryNumber} from './query.js';
 import type {RecurringPriceChange, RecurringSeriesLine} from './recurring.js';
 import type {BankTransaction} from './transactions.js';
 
@@ -19,7 +30,7 @@ export type OneOffPurchasesQuery = {
 };
 
 /**
- * `GET /bank-transactions/one-off-purchases`: a period's one-off purchases, biggest first. One is in no
+ * The part of `ScopedOneOffPurchases` without its scope: a period's one-off purchases, biggest first. One is in no
  * recurring series and is among the biggest 5% of the owner's own purchases over the 12 months up to `through`; while
  * those months hold too few purchases to tell, the period's biggest are listed.
  */
@@ -29,7 +40,7 @@ export type OneOffPurchases = {
 	interval: PeriodInterval;
 	start: string;
 	end: string;
-	/** The last day counted: `end`, or `asOf` while the period is running. */
+	/** The last day counted (`ReportScope.through`). */
 	through: string;
 	purchases: BankTransaction[];
 };
@@ -57,7 +68,7 @@ export type StandsOutItem =
 /** The most lines `GET /bank-transactions/stands-out` returns. */
 export const STANDS_OUT_LIMIT = 4;
 
-/** `GET /bank-transactions/stands-out` (query: `HomeReadQuery`): what is unusual for the owner this month, in the order to show it. */
+/** The part of `ScopedStandsOut` without its scope: what is unusual for the owner this month, in the order to show it. */
 export type StandsOut = {
 	/** The reporting currency; null while there is none or its amounts are being converted, and `items` is empty. */
 	baseCurrency: string | null;
@@ -67,8 +78,8 @@ export type StandsOut = {
 };
 
 /**
- * `GET /bank-transactions/one-off-purchases` with a scope: the purchases of its accounts through its last counted day,
- * none when the period is unknown.
+ * `GET /bank-transactions/one-off-purchases`: the purchases of the accounts counted through the last counted day, none
+ * when the period is unknown.
  */
 export type ScopedOneOffPurchases = Omit<OneOffPurchases, 'through'> & {
 	/** Null when the period is unknown. */
@@ -77,7 +88,16 @@ export type ScopedOneOffPurchases = Omit<OneOffPurchases, 'through'> & {
 };
 
 /**
- * `GET /bank-transactions/stands-out` with a scope, for the owner's month `asOf` is in or the scope's period: its
- * accounts' spending through its last counted day, against the spending pace's usual periods, and the recurring payments whose latest payment came from one of them.
+ * `GET /bank-transactions/stands-out` (query: `HomeReadQuery`), for the month `asOf` is in (with a scope, the owner's
+ * month) or the scope's period: the spending of the scope's accounts (without a scope, every shown account) through the
+ * last counted day, against the spending pace's usual periods, and the recurring payments whose latest payment came
+ * from one of them.
  */
 export type ScopedStandsOut = StandsOut & ScopedPeriod & {scope: ReportScope};
+
+const oneOffPurchasesQueryObject = reportPeriodQueryObject.extend({
+	limit: queryNumber(z.int().min(1).max(ONE_OFF_PURCHASES_MAX_LIMIT)).optional(),
+});
+export const scopableOneOffPurchasesQuerySchema = periodScopableReportQuery<OneOffPurchasesQuery>(
+	oneOffPurchasesQueryObject,
+) satisfies z.ZodType<PeriodScopable<OneOffPurchasesQuery, keyof ReportPeriodQuery>>;

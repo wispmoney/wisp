@@ -1,9 +1,9 @@
-import {BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS} from '@wisp/contracts';
+import {BANK_TRANSACTION_OWNER_CATEGORY_DEFINITIONS, type BankTransactionFilter} from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
-import type {BankTransactionFilterQueryDto} from '../api/dtos/bank-transaction-query.dto';
+import {isPendingStatus} from '../bank-transaction-row-rules';
 import type {BankTransaction} from '../bank-transaction.entity';
 import {normalizeIban} from '../own-transfer/iban';
 import {applyBankTransactionFilters, createOwnerScopedQuery} from '../services/bank-transaction-filters';
@@ -31,33 +31,18 @@ type ExportedTransaction = {
 	tags: string[];
 };
 
-type ExportRaw = {
-	id: string;
-	bankAccountId: string;
-	bookingDate: string | null;
-	valueDate: string | null;
-	transactionDate: string | null;
-	date: string | null;
+type ExportRaw = Omit<ExportedTransaction, 'account' | 'pending' | 'description' | 'tags'> & {
 	accountName: string | null;
 	bankName: string;
-	accountIban: string | null;
-	currency: string;
-	amount: string;
 	transactionStatus: string | null;
-	counterpartyName: string | null;
-	counterpartyIban: string | null;
 	displayDescription: string;
-	category: string | null;
-	categorySource: string | null;
-	leftOutOfTotals: boolean;
-	note: string | null;
 	tags: string[] | null;
 };
 
 export async function findExportedTransactions(
 	repository: Repository<BankTransaction>,
 	accountId: Account['id'],
-	filter?: BankTransactionFilterQueryDto,
+	filter?: BankTransactionFilter,
 	recurringTransactionIds?: readonly string[],
 ): Promise<ExportedTransaction[]> {
 	const query = createOwnerScopedQuery(repository, accountId);
@@ -84,7 +69,7 @@ export async function findExportedTransactions(
 		.addSelect('transaction.note', 'note')
 		.addSelect(
 			`ARRAY(SELECT tag."name" FROM "bank_transaction_tags" tagged JOIN "tags" tag ON tag."id" = tagged."tagId"
-				WHERE tagged."transactionId" = "transaction"."id" AND tag."accountId" = connection."accountId"
+				WHERE tagged."transactionId" = "transaction"."id" AND tag."accountId" = :accountId
 				ORDER BY lower(tag."name"))`,
 			'tags',
 		)
@@ -104,7 +89,7 @@ export async function findExportedTransactions(
 		accountIban: normalizeIban(row.accountIban),
 		currency: row.currency,
 		amount: plainAmount(row.amount),
-		pending: row.transactionStatus === 'PDNG',
+		pending: isPendingStatus(row.transactionStatus),
 		counterpartyName: row.counterpartyName,
 		counterpartyIban: normalizeIban(row.counterpartyIban),
 		description: row.displayDescription,
@@ -123,7 +108,7 @@ const CATEGORY_LABELS = new Map<string, string>(
 export function toTransactionsCsv(transactions: readonly ExportedTransaction[]): string {
 	const lines = transactions.map((transaction) =>
 		[
-			transaction.pending ? (transaction.bookingDate ?? '') : (transaction.bookingDate ?? transaction.date ?? ''),
+			transaction.bookingDate ?? (transaction.pending ? '' : (transaction.date ?? '')),
 			transaction.valueDate ?? '',
 			transaction.transactionDate ?? '',
 			text(transaction.account),

@@ -254,6 +254,11 @@ describe('parseMt940', () => {
 			},
 		},
 		{
+			name: 'SWIFT codes where one repeats, by its first value',
+			information: [':86:/NAME/Example Shop/REMI/Invoice 4711/NAME/Example Bank/'],
+			expected: {counterpartyName: 'Example Shop', remittanceInformation: 'Invoice 4711'},
+		},
+		{
 			name: 'free text in no known layout, which names no counterparty',
 			information: [':86:Transfer to: Example card', 'Card account 1234', '00000000000011234 Example name'],
 			expected: {
@@ -580,6 +585,12 @@ describe('parseMt940', () => {
 			]);
 		},
 	);
+
+	it('reads an ABN AMRO entry without information as one without a description', () => {
+		const row = only(statement([':61:2610051005D10,00N426NONREF'], '90,00', ['ABNANL2A', '940', 'ABNANL2A']));
+
+		expect(row).toMatchObject({amount: '-10.00', description: null, counterpartyName: null});
+	});
 
 	it('reads a description line of only 940 as description text', () => {
 		const row = only(

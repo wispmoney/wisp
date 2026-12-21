@@ -1,4 +1,5 @@
 import type {CsvLayout} from '../parsers/csv-layout';
+import type {CsvLayoutRead} from '../parsers/csv-layout-reader';
 import type {NormalizedStatement, ParseRefusalCode, ParseRunnerOutput} from '../parsers/parse-result';
 import type {TableSample} from '../parsers/table-sample';
 
@@ -10,7 +11,7 @@ export type ParseChildRequest =
 export type SampleChildOutput = {ok: true; sample: TableSample} | {ok: false; code: ParseRefusalCode};
 
 export type PreviewChildOutput =
-	| {ok: true; statements: NormalizedStatement[]; dateCheck: {written: string; date: string} | null}
-	| {ok: false; code: ParseRefusalCode | 'layout_not_mappable'};
+	| {ok: true; statements: NormalizedStatement[]; dateCheck: CsvLayoutRead['dateCheck']}
+	| {ok: false; code: ParseRefusalCode};
 
 export type ParseChildOutput = ParseRunnerOutput | SampleChildOutput | PreviewChildOutput;

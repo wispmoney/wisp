@@ -1,5 +1,4 @@
 import {createFileRoute, useNavigate} from '@tanstack/react-router';
-import {zodValidator} from '@tanstack/zod-adapter';
 
 import {InsightsPage} from '@/features/insights/components/insights-page';
 import {insightsSearchSchema} from '@/features/insights/types/insights-search';
@@ -9,7 +8,7 @@ import {pageHead} from '@/utils/page-title';
 export const Route = createFileRoute('/trends/')({
   head: pageHead('Trends'),
   component: Trends,
-  validateSearch: zodValidator(insightsSearchSchema),
+  validateSearch: insightsSearchSchema,
   beforeLoad: ({context, location}) => {
     handleAuthenticatedRedirect(context, location);
   },

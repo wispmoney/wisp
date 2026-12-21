@@ -1,16 +1,26 @@
-import {ConflictException, Injectable, Logger, NotFoundException} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import {DataSource, EntityManager} from 'typeorm';
 
+import {rawQuery} from '@core/database/raw-query';
+import {WispError} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
-import {BANKING_ACCOUNT_NOT_FOUND} from '../api/constants/banking-messages.constants';
+import {BankAccountBalance} from '../bank-account-balance.entity';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
+import {accountBank} from '../bank-identity';
+import {BankSyncRun} from '../bank-sync-run.entity';
 import {BankTransaction} from '../bank-transaction.entity';
-import {safeErrorName} from '../banking.utils';
+import {normalizeBankCode, safeErrorName, selectPreferredBalance, toDateOnly, truncate} from '../banking.utils';
 import {clearStaleConvertedAmounts, copySameCurrencyAmounts} from '../converted-amounts';
-import type {EnableBankingTransaction, EnableBankingTransactionFetchOptions} from '../enable-banking.types';
+import type {
+	EnableBankingBalance,
+	EnableBankingTransaction,
+	EnableBankingTransactionFetchOptions,
+} from '../enable-banking.types';
 import {AccountHistoryWriteBusyError} from '../errors/account-history-write-busy.error';
+import {bankAccountNotFound} from '../errors/banking-errors';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {lockReportingCurrencyForAmountWrites} from '../reporting-currency';
 import {FinalSyncDays, extendSyncCoverage, finalSyncDays, isFinalSyncDay, recordsSyncCoverage} from '../sync-coverage';
 import {
@@ -39,7 +49,7 @@ export type AccountHistoryWrite = {
 	fileConnection: BankConnection | null;
 };
 
-export type BankFetch = {
+type BankFetch = {
 	bankAccount: BankAccount;
 	connection: Pick<BankConnection, 'provider' | 'aspspName'>;
 	transactions: readonly EnableBankingTransaction[];
@@ -49,20 +59,27 @@ export type BankFetch = {
 	fetchedThrough: string;
 };
 
+export type BalancesFetch = {
+	bankAccount: Pick<BankAccount, 'id'>;
+	runId: BankSyncRun['id'];
+	balances: readonly EnableBankingBalance[];
+	observedAt: Date;
+};
+
 export type RecordedBankFetch = {
 	transactionsAdded: number;
 	change: Extract<DerivedDataChange, {kind: 'sync-write'}>;
 };
 
-export type FileRowsTarget = {
+type FileRowsTarget = {
 	account: BankAccount;
 	connection: Pick<BankConnection, 'provider' | 'aspspName'>;
 	importId: ImportedTransactionsTarget['importId'];
 };
 
-export type OnFinalSyncDays = 'drop' | 'add';
+type OnFinalSyncDays = 'drop' | 'add';
 
-export type FileRowsWrite = {
+type FileRowsWrite = {
 	finalDays: FinalSyncDays | null;
 	insert: (
 		transactions: readonly BankTransactionInput[],
@@ -70,7 +87,7 @@ export type FileRowsWrite = {
 	) => Promise<string[]>;
 };
 
-export type AddedFileRows<T> = {
+type AddedFileRows<T> = {
 	result: T;
 	balance: FileAccountBalance | null;
 	change: Extract<DerivedDataChange, {kind: 'file-write'}>;
@@ -191,6 +208,35 @@ export class AccountHistoryWriterService {
 		};
 	}
 
+	async recordBalances({ownerId, manager}: AccountHistoryWrite, fetch: BalancesFetch): Promise<void> {
+		const {bankAccount, runId, balances, observedAt} = fetch;
+		const preferred = selectPreferredBalance([...balances]);
+		if (!preferred) return;
+		await lockOwnedAccount(manager, ownerId, bankAccount.id);
+		await manager.getRepository(BankAccountBalance).insert(
+			balances.map((balance) => ({
+				bankAccountId: bankAccount.id,
+				bankSyncRunId: runId,
+				name: truncate(balance.name, 255),
+				balanceType: truncate(balance.balanceType, 32) ?? 'UNKNOWN',
+				amount: balance.amount,
+				currency: normalizeBankCode(balance.currency),
+				lastChangeDateTime: toDateTime(balance.lastChangeDateTime),
+				referenceDate: toDateOnly(balance.referenceDate),
+				lastCommittedTransaction: truncate(balance.lastCommittedTransaction, 255),
+				observedAt,
+			})),
+		);
+		await manager.getRepository(BankAccount).update(
+			{id: bankAccount.id},
+			{
+				currentBalanceAmount: preferred.amount,
+				currentBalanceType: truncate(preferred.balanceType, 32),
+				balanceUpdatedAt: toDateTime(preferred.lastChangeDateTime) ?? observedAt,
+			},
+		);
+	}
+
 	async addFileRows<T>(
 		{ownerId, manager}: AccountHistoryWrite,
 		{account, connection, importId}: FileRowsTarget,
@@ -213,7 +259,7 @@ export class AccountHistoryWriterService {
 					ownerId,
 					account,
 					rows,
-					connection.aspspName,
+					accountBank({...account, bankConnection: connection}),
 					{importId, statementNumbering},
 				);
 				await copySameCurrencyAmounts(manager, ownerId, account.id, insertedTransactionIds);
@@ -237,14 +283,7 @@ export class AccountHistoryWriterService {
 			connection: Pick<BankConnection, 'id' | 'provider' | 'aspspName'>;
 		},
 	): Promise<void> {
-		const owned: unknown[] = await manager.query(
-			`SELECT bank_account."id" FROM "bank_accounts" bank_account
-			INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-			WHERE bank_account."id" = $1 AND connection."accountId" = $2
-			FOR UPDATE OF bank_account`,
-			[imported.id, ownerId],
-		);
-		if (owned.length === 0) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+		await lockOwnedAccount(manager, ownerId, imported.id, 'FOR UPDATE');
 		await lockOwnedAccount(manager, ownerId, synced.id);
 		const records = this.importedRowRecords.records;
 		await records.lockImports(manager, ownerId, await records.findImportsOfAccount(manager, ownerId, imported.id));
@@ -277,12 +316,13 @@ export class AccountHistoryWriterService {
 				[],
 			);
 		}
-		await manager.query(
-			`DELETE FROM "bank_accounts" bank_account
-			USING "bank_connections" connection
-			WHERE bank_account."id" = $1 AND connection."id" = bank_account."bankConnectionId" AND connection."accountId" = $2`,
-			[imported.id, ownerId],
-		);
+		await manager
+			.createQueryBuilder()
+			.delete()
+			.from(BankAccount)
+			.where('"id" = :id', {id: imported.id})
+			.andWhere(ownedBankAccountSql(':ownerId', '"id"'), {ownerId})
+			.execute();
 	}
 
 	async findFinalSyncDays(
@@ -314,7 +354,7 @@ export class AccountHistoryWriterService {
 			}
 		} catch (error) {
 			await this.releaseLeases(leases);
-			if (error instanceof ConflictException) throw new AccountHistoryWriteBusyError();
+			if (error instanceof WispError && error.code === 'sync_running') throw new AccountHistoryWriteBusyError();
 			throw error;
 		}
 		return leases;
@@ -332,6 +372,12 @@ export class AccountHistoryWriterService {
 	}
 }
 
+function toDateTime(value: string | undefined): Date | null {
+	if (!value) return null;
+	const date = new Date(value);
+	return Number.isNaN(date.getTime()) ? null : date;
+}
+
 function fileRowDay(row: BankTransactionInput): string | null {
 	return (row.bookingDateFilled ? null : row.bookingDate) ?? row.valueDate ?? null;
 }
@@ -340,15 +386,14 @@ async function lockOwnedAccount(
 	manager: EntityManager,
 	ownerId: Account['id'],
 	bankAccountId: BankAccount['id'],
+	lock: 'FOR UPDATE' | 'FOR KEY SHARE' = 'FOR KEY SHARE',
 ): Promise<void> {
-	const owned: Array<{id: string}> = await manager.query(
-		`SELECT bank_account."id" FROM "bank_accounts" bank_account
-		INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-		WHERE bank_account."id" = $1 AND connection."accountId" = $2
-		FOR KEY SHARE OF bank_account`,
+	const {rows} = await rawQuery<{id: string}>(
+		manager,
+		`SELECT "id" FROM "bank_accounts" WHERE "id" = $1 AND ${ownedBankAccountSql('$2', '"id"')} ${lock}`,
 		[bankAccountId, ownerId],
 	);
-	if (owned.length === 0) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+	if (rows.length === 0) throw bankAccountNotFound();
 }
 
 async function updateOwnedAccount(
@@ -357,12 +402,11 @@ async function updateOwnedAccount(
 	bankAccountId: BankAccount['id'],
 	values: Partial<Pick<BankAccount, 'syncCoveredFrom' | 'syncCoveredThrough' | 'transactionsFetchedThrough'>>,
 ): Promise<void> {
-	const entries = Object.entries(values);
-	await manager.query(
-		`UPDATE "bank_accounts" bank_account
-		SET ${entries.map(([column], index) => `"${column}" = $${index + 3}`).join(', ')}, "updatedAt" = CURRENT_TIMESTAMP
-		FROM "bank_connections" connection
-		WHERE bank_account."id" = $1 AND connection."id" = bank_account."bankConnectionId" AND connection."accountId" = $2`,
-		[bankAccountId, ownerId, ...entries.map(([, value]) => value)],
-	);
+	await manager
+		.createQueryBuilder()
+		.update(BankAccount)
+		.set(values)
+		.where('"id" = :id', {id: bankAccountId})
+		.andWhere(ownedBankAccountSql(':ownerId', '"id"'), {ownerId})
+		.execute();
 }

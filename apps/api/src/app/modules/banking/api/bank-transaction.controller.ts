@@ -1,53 +1,79 @@
-import {
-	Body,
-	Controller,
-	Get,
-	HttpCode,
-	Param,
-	ParseUUIDPipe,
-	Patch,
-	Post,
-	Put,
-	Query,
-	Res,
-	UseInterceptors,
-} from '@nestjs/common';
+import {Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, Res, UseInterceptors} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
-import type {
-	BankBalanceTrend,
-	BankTransaction,
+import {
+	type BankBalanceTrendQuery,
+	type BankTransaction,
 	BankTransactionBreakdown,
+	type BankTransactionBreakdownQuery,
 	BankTransactionBulkCategoryPreview,
+	type BankTransactionBulkCategoryPreviewRequest,
 	BankTransactionBulkCategoryResult,
+	type BankTransactionBulkCategoryUpdate,
 	BankTransactionBulkLeftOutOfTotalsResult,
+	type BankTransactionBulkLeftOutOfTotalsUpdate,
 	BankTransactionBulkTagResult,
-	BankTransactionCashFlow,
-	BankTransactionCategoryImpact,
-	BankTransactionCategoryUpdateResult,
-	BankTransactionCounts,
-	BankTransactionDayTotals,
-	BankTransactionRecurring,
-	BankTransactionReviewCounts,
-	BankTransactionSummary,
-	BankTransactionTotals,
-	BankTransactionUndoResult,
-	BankTransactionsResponse,
-	OneOffPurchases,
-	PeriodSpending,
-	ScopedBankBalanceTrend,
-	ScopedBankTransactionBreakdown,
-	ScopedBankTransactionCashFlow,
-	ScopedBankTransactionSummary,
-	ScopedBankTransactionsResponse,
-	ScopedOneOffPurchases,
-	ScopedPeriodSpending,
-	ScopedSpendingPace,
-	ScopedStandsOut,
-	SpendingPace,
-	StandsOut,
+	type BankTransactionBulkTagUpdate,
+	type BankTransactionCashFlowQuery,
+	type BankTransactionCategoryImpact,
+	type BankTransactionCategoryImpactQuery,
+	type BankTransactionCategoryUpdate,
+	type BankTransactionCategoryUpdateResult,
+	type BankTransactionCounts,
+	type BankTransactionDayTotals,
+	type BankTransactionLeftOutOfTotalsUpdate,
+	type BankTransactionNoteUpdate,
+	type BankTransactionOwnTransferUpdate,
+	type BankTransactionRecurring,
+	type BankTransactionReviewCounts,
+	type BankTransactionSummaryQuery,
+	type BankTransactionTagsUpdate,
+	type BankTransactionTotals,
+	type BankTransactionTotalsQuery,
+	type BankTransactionUndoResult,
+	type BankTransactionsQuery,
+	type BankTransactionsResponse,
+	type HomeReadQuery,
+	type OneOffPurchasesQuery,
+	type PeriodScopable,
+	type PeriodSpendingQuery,
+	type RecurringSeriesQuery,
+	type ReportPeriodQuery,
+	type Scopable,
+	type ScopableBankTransactionsQuery,
+	type ScopedBankBalanceTrend,
+	type ScopedBankTransactionBreakdown,
+	type ScopedBankTransactionCashFlow,
+	type ScopedBankTransactionSummary,
+	type ScopedBankTransactionsResponse,
+	type ScopedOneOffPurchases,
+	type ScopedPeriodSpending,
+	type ScopedSpendingPace,
+	type ScopedStandsOut,
+	bankTransactionBulkCategoryPreviewRequestSchema,
+	bankTransactionBulkCategoryUpdateSchema,
+	bankTransactionBulkLeftOutOfTotalsUpdateSchema,
+	bankTransactionBulkTagUpdateSchema,
+	bankTransactionCategoryImpactQuerySchema,
+	bankTransactionCategoryUpdateSchema,
+	bankTransactionLeftOutOfTotalsUpdateSchema,
+	bankTransactionNoteUpdateSchema,
+	bankTransactionOwnTransferUpdateSchema,
+	bankTransactionTagsUpdateSchema,
+	bankTransactionTotalsQuerySchema,
+	bankTransactionsQuerySchema,
+	recurringSeriesQuerySchema,
+	scopableBalanceTrendQuerySchema,
+	scopableBreakdownQuerySchema,
+	scopableCashFlowQuerySchema,
+	scopableHomeReadQuerySchema,
+	scopableOneOffPurchasesQuerySchema,
+	scopablePeriodSpendingQuerySchema,
+	scopableSummaryQuerySchema,
+	transactionsScopeQuerySchema,
 } from '@wisp/contracts';
 import {Response} from 'express';
 
+import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
@@ -57,40 +83,15 @@ import {BankTransactionHistoryService} from '../services/bank-transaction-histor
 import {BankTransactionSummaryService} from '../services/bank-transaction-summary.service';
 import {BankTransactionService} from '../services/bank-transaction.service';
 import {BulkCategoryService} from '../services/bulk-category.service';
+import {toBulkSelection} from '../services/bulk-selection';
 import {OneOffPurchaseService} from '../services/one-off-purchase.service';
 import {StandsOutService} from '../services/stands-out.service';
 import {BROWSING_THROTTLE} from './constants/throttle.constants';
-import {
-	BankTransactionBulkCategoryPreviewDto,
-	BankTransactionBulkCategoryUpdateDto,
-} from './dtos/bank-transaction-bulk-category.dto';
-import {toBulkSelection} from './dtos/bank-transaction-bulk-selection.dto';
-import {BankTransactionCategoryImpactQueryDto} from './dtos/bank-transaction-category-impact.dto';
-import {BankTransactionCategoryUpdateDto} from './dtos/bank-transaction-category-update.dto';
-import {
-	BankTransactionBulkLeftOutOfTotalsUpdateDto,
-	BankTransactionLeftOutOfTotalsUpdateDto,
-} from './dtos/bank-transaction-left-out-of-totals.dto';
-import {BankTransactionOwnTransferUpdateDto} from './dtos/bank-transaction-own-transfer-update.dto';
-import {BankTransactionTotalsQueryDto} from './dtos/bank-transaction-query.dto';
-import {
-	BankTransactionBulkTagUpdateDto,
-	BankTransactionNoteUpdateDto,
-	BankTransactionTagsUpdateDto,
-} from './dtos/notes-and-tags.dto';
-import {RecurringSeriesQueryDto} from './dtos/recurring-series.dto';
-import {
-	ScopableBalanceTrendQueryDto,
-	ScopableBreakdownQueryDto,
-	ScopableCashFlowQueryDto,
-	ScopableOneOffPurchasesQueryDto,
-	ScopablePeriodSpendingQueryDto,
-	ScopableSpendingPaceQueryDto,
-	ScopableStandsOutQueryDto,
-	ScopableSummaryQueryDto,
-	ScopableTransactionsQueryDto,
-} from './dtos/report-scope-query.dto';
+import {UUID_PIPE} from './pipes/uuid.pipe';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
+
+const TRANSACTIONS_QUERY = new ZodValidationPipe(bankTransactionsQuerySchema);
+const TOTALS_QUERY = new ZodValidationPipe(bankTransactionTotalsQuerySchema);
 
 @UseInterceptors(TotalsCurrencyInterceptor)
 @Controller('bank-transactions')
@@ -110,7 +111,9 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	findAll(
 		@CurrentAccount() account: Account,
-		@Query() {scope, asOf, ...query}: ScopableTransactionsQueryDto,
+		@Query(TRANSACTIONS_QUERY) query: BankTransactionsQuery,
+		@Query(new ZodValidationPipe(transactionsScopeQuerySchema))
+		{scope, asOf}: Pick<ScopableBankTransactionsQuery, 'scope' | 'asOf'>,
 	): Promise<BankTransactionsResponse | ScopedBankTransactionsResponse> {
 		if (scope && asOf) return this.bankTransactionService.findScoped(account, query, scope, asOf);
 		return this.bankTransactionService.findAll(account.id, query);
@@ -122,7 +125,7 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getTotals(
 		@CurrentAccount() account: Account,
-		@Query() query: BankTransactionTotalsQueryDto,
+		@Query(TOTALS_QUERY) query: BankTransactionTotalsQuery,
 	): Promise<BankTransactionTotals> {
 		return this.bankTransactionSummaryService.getTotals(account, query);
 	}
@@ -131,7 +134,7 @@ export class BankTransactionController {
 	@Throttle({default: {limit: 10, ttl: minutes(1)}})
 	async exportCsv(
 		@CurrentAccount() account: Account,
-		@Query() query: BankTransactionTotalsQueryDto,
+		@Query(TOTALS_QUERY) query: BankTransactionTotalsQuery,
 		@Res() response: Response,
 	): Promise<void> {
 		const csv = await this.bankTransactionService.exportCsv(account.id, query.filter);
@@ -147,7 +150,7 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getDayTotals(
 		@CurrentAccount() account: Account,
-		@Query() query: BankTransactionTotalsQueryDto,
+		@Query(TOTALS_QUERY) query: BankTransactionTotalsQuery,
 	): Promise<BankTransactionDayTotals> {
 		return this.bankTransactionSummaryService.getDayTotals(account, query);
 	}
@@ -157,8 +160,9 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getSummary(
 		@CurrentAccount() account: Account,
-		@Query() query: ScopableSummaryQueryDto,
-	): Promise<BankTransactionSummary | ScopedBankTransactionSummary> {
+		@Query(new ZodValidationPipe(scopableSummaryQuerySchema))
+		query: PeriodScopable<BankTransactionSummaryQuery, 'month'>,
+	): Promise<ScopedBankTransactionSummary> {
 		return this.bankTransactionSummaryService.getSummary(account, query);
 	}
 
@@ -167,8 +171,9 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getPeriodSpending(
 		@CurrentAccount() account: Account,
-		@Query() query: ScopablePeriodSpendingQueryDto,
-	): Promise<PeriodSpending | ScopedPeriodSpending> {
+		@Query(new ZodValidationPipe(scopablePeriodSpendingQuerySchema))
+		query: PeriodScopable<PeriodSpendingQuery, keyof ReportPeriodQuery>,
+	): Promise<ScopedPeriodSpending> {
 		return this.bankTransactionSummaryService.getPeriodSpending(account, query);
 	}
 
@@ -177,8 +182,8 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getSpendingPace(
 		@CurrentAccount() account: Account,
-		@Query() query: ScopableSpendingPaceQueryDto,
-	): Promise<SpendingPace | ScopedSpendingPace> {
+		@Query(new ZodValidationPipe(scopableHomeReadQuerySchema)) query: Scopable<HomeReadQuery>,
+	): Promise<ScopedSpendingPace> {
 		return this.bankTransactionSummaryService.getSpendingPace(account, query);
 	}
 
@@ -187,8 +192,8 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getStandsOut(
 		@CurrentAccount() account: Account,
-		@Query() query: ScopableStandsOutQueryDto,
-	): Promise<StandsOut | ScopedStandsOut> {
+		@Query(new ZodValidationPipe(scopableHomeReadQuerySchema)) query: Scopable<HomeReadQuery>,
+	): Promise<ScopedStandsOut> {
 		return this.standsOutService.getStandsOut(account, query);
 	}
 
@@ -197,8 +202,9 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getOneOffPurchases(
 		@CurrentAccount() account: Account,
-		@Query() query: ScopableOneOffPurchasesQueryDto,
-	): Promise<OneOffPurchases | ScopedOneOffPurchases> {
+		@Query(new ZodValidationPipe(scopableOneOffPurchasesQuerySchema))
+		query: PeriodScopable<OneOffPurchasesQuery, keyof ReportPeriodQuery>,
+	): Promise<ScopedOneOffPurchases> {
 		return this.oneOffPurchaseService.getOneOffPurchases(account, query);
 	}
 
@@ -207,8 +213,9 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getCashFlow(
 		@CurrentAccount() account: Account,
-		@Query() query: ScopableCashFlowQueryDto,
-	): Promise<BankTransactionCashFlow | ScopedBankTransactionCashFlow> {
+		@Query(new ZodValidationPipe(scopableCashFlowQuerySchema))
+		query: PeriodScopable<BankTransactionCashFlowQuery, 'from' | 'to'>,
+	): Promise<ScopedBankTransactionCashFlow> {
 		return this.bankTransactionSummaryService.getCashFlow(account, query);
 	}
 
@@ -217,8 +224,9 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getBalanceTrend(
 		@CurrentAccount() account: Account,
-		@Query() query: ScopableBalanceTrendQueryDto,
-	): Promise<BankBalanceTrend | ScopedBankBalanceTrend> {
+		@Query(new ZodValidationPipe(scopableBalanceTrendQuerySchema))
+		query: PeriodScopable<BankBalanceTrendQuery, 'from' | 'to'>,
+	): Promise<ScopedBankBalanceTrend> {
 		return this.bankTransactionSummaryService.getBalanceTrend(account, query);
 	}
 
@@ -227,7 +235,8 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	getBreakdown(
 		@CurrentAccount() account: Account,
-		@Query() query: ScopableBreakdownQueryDto,
+		@Query(new ZodValidationPipe(scopableBreakdownQuerySchema))
+		query: PeriodScopable<BankTransactionBreakdownQuery, 'from' | 'to'>,
 	): Promise<BankTransactionBreakdown | ScopedBankTransactionBreakdown> {
 		return this.bankTransactionHistoryService.getBreakdown(account, query);
 	}
@@ -246,10 +255,7 @@ export class BankTransactionController {
 
 	@Get(':id')
 	@TokenReadable()
-	findOne(
-		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
-	): Promise<BankTransaction> {
+	findOne(@CurrentAccount() account: Account, @Param('id', UUID_PIPE) id: string): Promise<BankTransaction> {
 		return this.bankTransactionService.findById(account.id, id);
 	}
 
@@ -258,8 +264,8 @@ export class BankTransactionController {
 	@Throttle(BROWSING_THROTTLE)
 	async getRecurring(
 		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
-		@Query() query: RecurringSeriesQueryDto,
+		@Param('id', UUID_PIPE) id: string,
+		@Query(new ZodValidationPipe(recurringSeriesQuerySchema)) query: RecurringSeriesQuery,
 		@Res() response: Response,
 	): Promise<BankTransactionRecurring | null> {
 		const recurring = await this.bankTransactionService.getRecurring(account.id, id, query.asOf);
@@ -272,7 +278,8 @@ export class BankTransactionController {
 	@HttpCode(200)
 	previewBulkCategory(
 		@CurrentAccount() account: Account,
-		@Body() dto: BankTransactionBulkCategoryPreviewDto,
+		@Body(new ZodValidationPipe(bankTransactionBulkCategoryPreviewRequestSchema))
+		dto: BankTransactionBulkCategoryPreviewRequest,
 	): Promise<BankTransactionBulkCategoryPreview> {
 		return this.bulkCategoryService.preview(account.id, toBulkSelection(dto), dto.category);
 	}
@@ -280,7 +287,7 @@ export class BankTransactionController {
 	@Patch('bulk-category')
 	updateBulkCategory(
 		@CurrentAccount() account: Account,
-		@Body() dto: BankTransactionBulkCategoryUpdateDto,
+		@Body(new ZodValidationPipe(bankTransactionBulkCategoryUpdateSchema)) dto: BankTransactionBulkCategoryUpdate,
 	): Promise<BankTransactionBulkCategoryResult> {
 		return this.bulkCategoryService.update(account.id, toBulkSelection(dto), dto.category, dto.scope);
 	}
@@ -288,7 +295,8 @@ export class BankTransactionController {
 	@Patch('bulk-left-out-of-totals')
 	updateBulkLeftOutOfTotals(
 		@CurrentAccount() account: Account,
-		@Body() dto: BankTransactionBulkLeftOutOfTotalsUpdateDto,
+		@Body(new ZodValidationPipe(bankTransactionBulkLeftOutOfTotalsUpdateSchema))
+		dto: BankTransactionBulkLeftOutOfTotalsUpdate,
 	): Promise<BankTransactionBulkLeftOutOfTotalsResult> {
 		return this.bankTransactionService.updateBulkLeftOutOfTotals(
 			account.id,
@@ -300,7 +308,7 @@ export class BankTransactionController {
 	@Patch('bulk-tag')
 	tagBulk(
 		@CurrentAccount() account: Account,
-		@Body() dto: BankTransactionBulkTagUpdateDto,
+		@Body(new ZodValidationPipe(bankTransactionBulkTagUpdateSchema)) dto: BankTransactionBulkTagUpdate,
 	): Promise<BankTransactionBulkTagResult> {
 		return this.bankTransactionService.tagBulk(account.id, toBulkSelection(dto), dto.tagId);
 	}
@@ -309,7 +317,7 @@ export class BankTransactionController {
 	@HttpCode(200)
 	undoCorrection(
 		@CurrentAccount() account: Account,
-		@Param('undoId', new ParseUUIDPipe({version: '4'})) undoId: string,
+		@Param('undoId', UUID_PIPE) undoId: string,
 	): Promise<BankTransactionUndoResult> {
 		return this.correctionUndoService.undo(account.id, undoId);
 	}
@@ -317,8 +325,8 @@ export class BankTransactionController {
 	@Patch(':id/note')
 	updateNote(
 		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
-		@Body() dto: BankTransactionNoteUpdateDto,
+		@Param('id', UUID_PIPE) id: string,
+		@Body(new ZodValidationPipe(bankTransactionNoteUpdateSchema)) dto: BankTransactionNoteUpdate,
 	): Promise<BankTransaction> {
 		return this.bankTransactionService.updateNote(account.id, id, dto.note);
 	}
@@ -326,8 +334,8 @@ export class BankTransactionController {
 	@Put(':id/tags')
 	updateTags(
 		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
-		@Body() dto: BankTransactionTagsUpdateDto,
+		@Param('id', UUID_PIPE) id: string,
+		@Body(new ZodValidationPipe(bankTransactionTagsUpdateSchema)) dto: BankTransactionTagsUpdate,
 	): Promise<BankTransaction> {
 		return this.bankTransactionService.updateTags(account.id, id, dto.tagIds);
 	}
@@ -335,8 +343,9 @@ export class BankTransactionController {
 	@Get(':id/category-impact')
 	getCategoryImpact(
 		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
-		@Query() query: BankTransactionCategoryImpactQueryDto,
+		@Param('id', UUID_PIPE) id: string,
+		@Query(new ZodValidationPipe(bankTransactionCategoryImpactQuerySchema))
+		query: BankTransactionCategoryImpactQuery,
 	): Promise<BankTransactionCategoryImpact> {
 		return this.bankTransactionService.getCategoryImpact(account.id, id, query.category);
 	}
@@ -344,8 +353,8 @@ export class BankTransactionController {
 	@Patch(':id/category')
 	updateCategory(
 		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
-		@Body() dto: BankTransactionCategoryUpdateDto,
+		@Param('id', UUID_PIPE) id: string,
+		@Body(new ZodValidationPipe(bankTransactionCategoryUpdateSchema)) dto: BankTransactionCategoryUpdate,
 	): Promise<BankTransactionCategoryUpdateResult> {
 		return this.bankTransactionService.updateCategory(account.id, id, dto.category, dto.applyToTransactionIds);
 	}
@@ -353,8 +362,9 @@ export class BankTransactionController {
 	@Patch(':id/left-out-of-totals')
 	updateLeftOutOfTotals(
 		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
-		@Body() dto: BankTransactionLeftOutOfTotalsUpdateDto,
+		@Param('id', UUID_PIPE) id: string,
+		@Body(new ZodValidationPipe(bankTransactionLeftOutOfTotalsUpdateSchema))
+		dto: BankTransactionLeftOutOfTotalsUpdate,
 	): Promise<BankTransaction> {
 		return this.bankTransactionService.updateLeftOutOfTotals(account.id, id, dto.leftOutOfTotals);
 	}
@@ -362,8 +372,8 @@ export class BankTransactionController {
 	@Patch(':id/own-transfer')
 	updateOwnTransfer(
 		@CurrentAccount() account: Account,
-		@Param('id', new ParseUUIDPipe({version: '4'})) id: string,
-		@Body() dto: BankTransactionOwnTransferUpdateDto,
+		@Param('id', UUID_PIPE) id: string,
+		@Body(new ZodValidationPipe(bankTransactionOwnTransferUpdateSchema)) dto: BankTransactionOwnTransferUpdate,
 	): Promise<BankTransaction> {
 		return this.bankTransactionService.updateOwnTransferOverride(account.id, id, dto.override);
 	}

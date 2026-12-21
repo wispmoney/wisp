@@ -1,17 +1,15 @@
-import {type BankAccount, type BankConnection, bankNameKey} from '@wisp/contracts';
+import {type BankAccount, type BankConnection, UNKNOWN_BANK, bankNameKey} from '@wisp/contracts';
 
 import {accountSubline} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 import {cn} from '@/utils/cn';
 
-export const UNKNOWN_BANK = 'Unknown bank';
-
 export function connectionName(connection: BankConnection) {
   return isFileConnection(connection) ? 'Imported files' : connection.aspspName;
 }
 
-export function accountBankName(account: BankAccount, connection: BankConnection) {
-  return isFileConnection(connection) ? account.bankName : connection.aspspName;
+export function accountBankName(account: Pick<BankAccount, 'bankName'>) {
+  return account.bankName ?? UNKNOWN_BANK;
 }
 
 export function accountDetail(account: BankAccount) {

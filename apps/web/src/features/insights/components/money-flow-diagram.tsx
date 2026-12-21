@@ -185,7 +185,7 @@ function NodeColumn({
       style={{height: sixteenthsToRem(height)}}
     >
       {nodes.map((node) => (
-        <li key={node.key} data-testid={left ? 'money-flow-source' : 'money-flow-target'}>
+        <li key={node.key}>
           <span
             aria-hidden='true'
             className={cn('absolute w-2 rounded-xs', left ? 'right-0' : 'left-0')}

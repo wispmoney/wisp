@@ -1,11 +1,18 @@
 import type {Locator, Page} from '@playwright/test';
 
-export const settingsDialog = (page: Page) => page.getByRole('dialog', {name: 'Settings'});
-
 export const overSettings = (page: Page) =>
-  page.getByRole('dialog').and(page.locator(':not([data-testid="settings-dialog"])'));
+  page.getByRole('dialog').filter({hasNot: page.getByRole('button', {name: 'Close Settings'})});
 
 export async function clickSwitchRowCorner(row: Locator) {
   const box = (await row.boundingBox())!;
   await row.click({position: {x: 4, y: box.height - 6}});
+}
+
+export function tokenRequests(page: Page) {
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/personal-access-tokens'))
+      requests.push(request.method());
+  });
+  return requests;
 }

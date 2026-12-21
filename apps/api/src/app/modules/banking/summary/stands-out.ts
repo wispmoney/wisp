@@ -12,8 +12,9 @@ import {
 import {addDays} from '../banking.utils';
 import type {PriceChangeWithin} from '../recurring/recurring-changes';
 import type {PriceRun} from '../recurring/recurring-series-detection';
-import {averageCents, formatCents, parseCents} from './bank-transaction-summary';
-import {type PeriodGrid, type PeriodStart, dayOfPeriod, periodEndIn, periodLength} from './calendar';
+import {averageCents, formatCents, parseCents, sumCents} from './bank-transaction-summary';
+import {type PeriodGrid, type PeriodStart, dayOfPeriod, periodLength} from './calendar';
+import {NO_BASELINE_CATEGORIES} from './spending-comparison';
 
 const MIN_COMPARED_PERIODS = 3;
 const MAX_ABOVE = 2;
@@ -29,8 +30,6 @@ const BELOW_USUAL_TOTAL_PERCENT = 4n;
 const PRICE_RISE_DAYS = 45;
 const NEW_SERIES_DAYS = 60;
 
-const NO_CATEGORY = new Set<BankTransactionCategoryFilterValue>(['REFUND', BANK_TRANSACTION_UNCATEGORIZED]);
-
 export type CategoryDaySpending = {
 	periodStart: PeriodStart;
 	day: number;
@@ -43,7 +42,7 @@ export type CategoryDaySpending = {
 export type CategoryComparison = {
 	grid: PeriodGrid;
 	start: string;
-	lastCoveredDay: string | null;
+	through: string | null;
 	usualStarts: readonly PeriodStart[];
 	accounts: ReadonlyMap<string, readonly DateRange[]>;
 	spending: readonly CategoryDaySpending[];
@@ -52,15 +51,13 @@ export type CategoryComparison = {
 export function findCategoriesStandingOut({
 	grid,
 	start,
-	lastCoveredDay,
+	through,
 	usualStarts,
 	accounts,
 	spending,
 }: CategoryComparison): CategoryStandsOut[] {
-	const end = periodEndIn(grid, start);
 	const length = periodLength(grid, start);
-	const throughDay =
-		lastCoveredDay && lastCoveredDay >= start ? dayOfPeriod(start, lastCoveredDay < end ? lastCoveredDay : end) : 0;
+	const throughDay = through ? dayOfPeriod(start, through) : 0;
 	if (usualStarts.length < MIN_COMPARED_PERIODS || throughDay === 0) return [];
 	const belowFromDay =
 		grid.interval === 'month'
@@ -68,7 +65,7 @@ export function findCategoriesStandingOut({
 			: Math.ceil((length * BELOW_FROM_DAY_OF_MONTH) / BELOW_FROM_MONTH_DAYS);
 	const usualTotal = averageCents(
 		usualStarts.map((earlier) =>
-			sum(spending.filter((row) => row.periodStart === earlier).map(({cents}) => cents)),
+			sumCents(spending.filter((row) => row.periodStart === earlier).map(({cents}) => cents)),
 		),
 	);
 	const notRecurringByCategory = new Map<BankTransactionCategoryFilterValue, CategoryDaySpending[]>();
@@ -84,7 +81,7 @@ export function findCategoriesStandingOut({
 
 	const found: Array<{item: CategoryStandsOut; gap: bigint}> = [];
 	for (const [category, rows] of notRecurringByCategory) {
-		if (NO_CATEGORY.has(category)) continue;
+		if (NO_BASELINE_CATEGORIES.has(category)) continue;
 		const item = (kind: CategoryStandsOut['kind'], day: number): CategoryStandsOut => ({
 			kind,
 			category: category as BankTransactionCategory,
@@ -183,7 +180,5 @@ export function pickStandsOut({
 	].slice(0, STANDS_OUT_LIMIT);
 }
 
-const sum = (values: readonly bigint[]) => values.reduce((total, value) => total + value, 0n);
-
 const spentBy = (rows: readonly CategoryDaySpending[], periodStart: PeriodStart, day: number) =>
-	sum(rows.filter((row) => row.periodStart === periodStart && row.day <= day).map(({cents}) => cents));
+	sumCents(rows.filter((row) => row.periodStart === periodStart && row.day <= day).map(({cents}) => cents));

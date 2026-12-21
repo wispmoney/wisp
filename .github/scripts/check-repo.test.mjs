@@ -4,9 +4,6 @@ import {test} from 'node:test';
 import {checkRepo} from './check-repo.mjs';
 
 const synthetic = {
-  'apps/api/package.json': JSON.stringify({
-    jest: {rootDir: '.', testMatch: ['<rootDir>/src/**/*.spec.ts']},
-  }),
   'apps/api/test/jest-e2e.json': JSON.stringify({rootDir: '..', testRegex: '.e2e.spec.ts$'}),
   'apps/api/test/jest-corpus.json': JSON.stringify({
     rootDir: '..',
@@ -15,7 +12,16 @@ const synthetic = {
   'apps/api/src/app/example.service.spec.ts': '',
   'apps/api/test/e2e/example.e2e.spec.ts': '',
   'apps/api/test/corpus/example-corpus.spec.ts': '',
-  'packages/contracts/package.json': JSON.stringify({name: '@example/contracts', private: true}),
+  'packages/contracts/package.json': JSON.stringify({
+    name: '@example/contracts',
+    private: true,
+    peerDependencies: {zod: '^4.6.7'},
+  }),
+  'apps/api/package.json': JSON.stringify({
+    dependencies: {zod: '^4.6.7'},
+    jest: {rootDir: '.', testMatch: ['<rootDir>/src/**/*.spec.ts']},
+  }),
+  'apps/web/package.json': JSON.stringify({dependencies: {zod: '^4.6.7'}}),
   'apps/web/.prettierrc': JSON.stringify({plugins: ['prettier-plugin-tailwindcss']}),
   '.github/workflows/ci.yml': [
     'jobs:',
@@ -61,6 +67,7 @@ test('reports a spec that a Jest config matches but its ignore patterns leave ou
   assert.deepEqual(
     run({
       'apps/api/package.json': JSON.stringify({
+        dependencies: {zod: '^4.6.7'},
         jest: {
           rootDir: '.',
           testMatch: ['<rootDir>/src/**/*.spec.ts'],
@@ -83,11 +90,12 @@ test('reports a spec that a Jest config matches but its ignore patterns leave ou
   );
 });
 
-test('accepts a contracts package with only development dependencies', () => {
+test('accepts a contracts package with development dependencies and zod as its peer at the apps\' version', () => {
   assert.deepEqual(
     run({
       'packages/contracts/package.json': JSON.stringify({
         name: '@example/contracts',
+        peerDependencies: {zod: '^4.6.7'},
         devDependencies: {typescript: '^6.0.0'},
       }),
     }),
@@ -95,21 +103,40 @@ test('accepts a contracts package with only development dependencies', () => {
   );
 });
 
-test('reports a runtime, optional, peer or bundled dependency of the contracts package', () => {
+test('reports a contracts dependency other than zod as a peer', () => {
   const problem =
-    'packages/contracts/package.json:0: the contracts package has no dependencies: both apps compile its source without installing it';
+    'packages/contracts/package.json:0: the contracts package depends only on zod, as a peer: each app supplies its own copy';
   for (const dependencies of [
-    {dependencies: {zod: '^4.0.0'}},
-    {optionalDependencies: {zod: '^4.0.0'}},
-    {peerDependencies: {zod: '^4.0.0'}},
-    {bundledDependencies: ['zod']},
-    {bundleDependencies: ['zod']},
+    {peerDependencies: {zod: '^4.6.7'}, dependencies: {zod: '^4.6.7'}},
+    {peerDependencies: {zod: '^4.6.7'}, optionalDependencies: {zod: '^4.6.7'}},
+    {peerDependencies: {zod: '^4.6.7', 'date-fns': '^4.0.0'}},
+    {peerDependencies: {zod: '^4.6.7'}, bundledDependencies: ['zod']},
+    {peerDependencies: {zod: '^4.6.7'}, bundleDependencies: ['zod']},
   ]) {
     assert.deepEqual(
       run({'packages/contracts/package.json': JSON.stringify({name: '@example/contracts', ...dependencies})}),
       [problem],
     );
   }
+});
+
+test('reports a zod major version that differs between contracts and either app', () => {
+  const problem = (file) =>
+    `${file}:0: zod 4 is the contracts package's peer, so the API and the web app use zod 4 too`;
+  assert.deepEqual(
+    run({'apps/web/package.json': JSON.stringify({dependencies: {zod: '^3.25.76'}})}),
+    [problem('apps/web/package.json')],
+  );
+  assert.deepEqual(
+    run({
+      'apps/api/package.json': JSON.stringify({
+        dependencies: {zod: '^5.0.0'},
+        jest: {rootDir: '.', testMatch: ['<rootDir>/src/**/*.spec.ts']},
+      }),
+    }),
+    [problem('apps/api/package.json')],
+  );
+  assert.deepEqual(run({'apps/web/package.json': JSON.stringify({dependencies: {zod: '^4.7.1'}})}), []);
 });
 
 test('accepts actions pinned to a commit SHA and local actions', () => {

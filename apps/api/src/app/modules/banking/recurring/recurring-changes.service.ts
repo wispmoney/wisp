@@ -1,11 +1,11 @@
-import {BadRequestException, Injectable} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import type {RecurringChange, RecurringChanges, RecurringChangesQuery, RecurringSeriesLine} from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
+import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
-import {RECURRING_CHANGES_FUTURE_MONTH} from '../api/constants/banking-messages.constants';
 import {BankTransaction} from '../bank-transaction.entity';
 import {createOwnerScopedQuery} from '../services/bank-transaction-filters';
 import {type CoveredDays, DataCoverageService} from '../services/data-coverage.service';
@@ -24,12 +24,14 @@ export class RecurringChangesService {
 
 	async getChanges({id: accountId}: Pick<Account, 'id'>, query: RecurringChangesQuery): Promise<RecurringChanges> {
 		const {month, asOf} = query;
-		if (`${month}-01` > asOf) throw new BadRequestException(RECURRING_CHANGES_FUTURE_MONTH);
-		const [{shown}, covered] = await Promise.all([
-			this.recurringSeriesService.findBills(accountId, asOf),
+		if (`${month}-01` > asOf)
+			throw invalidRequest([{field: 'month', rule: "The month can't start after the given date."}]);
+		const [judgedAt, covered] = await Promise.all([
+			this.recurringSeriesService.countedDay({id: accountId}, asOf),
 			this.dataCoverageService.findCovered({id: accountId}, asOf),
 		]);
-		const inMonth = (date: string) => date.startsWith(month) && date <= asOf;
+		const {shown} = await this.recurringSeriesService.findBills(accountId, judgedAt);
+		const inMonth = (date: string) => date.startsWith(month);
 		const changed = shown.flatMap((entry) => {
 			const change = priceChangeIn(entry.priceHistory ?? [], inMonth);
 			return change ? [{entry, ...change}] : [];
