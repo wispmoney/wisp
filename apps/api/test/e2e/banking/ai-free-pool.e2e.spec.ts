@@ -8,7 +8,6 @@ import TestAgent from 'supertest/lib/agent';
 import {DataSource, Repository} from 'typeorm';
 
 import {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
-import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@core/queue/queue.constants';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
@@ -17,6 +16,7 @@ import type {
 	BankTransactionCategorizationInput,
 	BankTransactionCategorizationResult,
 } from '@modules/banking/categorization/bank-transaction-categorization.types';
+import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@modules/banking/categorization/categorization-queue.constants';
 import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 

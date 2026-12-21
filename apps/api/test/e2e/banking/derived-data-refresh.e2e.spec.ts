@@ -4,12 +4,6 @@ import {getRepositoryToken} from '@nestjs/typeorm';
 import {JobType, Queue} from 'bullmq';
 import {DeepPartial, Repository} from 'typeorm';
 
-import {
-	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
-	CATEGORIZE_BANK_TRANSACTIONS_JOB,
-	IDENTIFY_MERCHANTS_JOB,
-	MERCHANT_LOGO_QUEUE,
-} from '@core/queue/queue.constants';
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
@@ -18,9 +12,17 @@ import type {
 	BankTransactionCategorizationResult,
 	MerchantIdentification,
 } from '@modules/banking/categorization/bank-transaction-categorization.types';
+import {
+	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
+	CATEGORIZE_BANK_TRANSACTIONS_JOB,
+} from '@modules/banking/categorization/categorization-queue.constants';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
+import {DerivedDataRefreshService} from '@modules/banking/derived-data-refresh.service';
+import {
+	IDENTIFY_MERCHANTS_JOB,
+	MERCHANT_LOGO_QUEUE,
+} from '@modules/banking/merchant-logos/merchant-logo-queue.constants';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
-import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {enableAiCategorizationE2e, enableMerchantLogosE2e, getApp} from '../../setup/e2e.setup';

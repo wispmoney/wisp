@@ -43,10 +43,10 @@ import {z} from 'zod';
 import {DEFAULT_PAGE_SIZE} from '@core/pagination/pagination.constants';
 import {dateInTimeZone} from '@core/time/app-time-zone';
 
-import {safeErrorStack} from '../bank-sync-failure';
+import {safeErrorStack} from '../sync/bank-sync-failure';
 import {BANK_DATA_NOTICE, wrapBankData} from './bank-data';
-import {ToolReadError} from './errors';
 import {filtersSchema, sortSchema} from './inputs';
+import {ToolReadError} from './tool-read.error';
 
 type TransactionFilters = z.infer<typeof filtersSchema>;
 type TransactionSort = z.infer<typeof sortSchema>;

@@ -3,21 +3,21 @@ import {randomUUID} from 'node:crypto';
 import {DeepPartial, Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
-import {BankAccountBalance} from '@modules/banking/bank-account-balance.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
-import {BankSyncRun} from '@modules/banking/bank-sync-run.entity';
 import {
 	BANK_TRANSACTION_FINANCIAL_EVENT_RULE_VERSION,
 	BANK_TRANSACTION_FINANCIAL_EVENT_SOURCES,
 	BANK_TRANSACTION_FINANCIAL_EVENT_TYPES,
 } from '@modules/banking/bank-transaction-financial-event';
+import {BankTransaction} from '@modules/banking/bank-transaction.entity';
+import {BankAccountBalance} from '@modules/banking/sync/bank-account-balance.entity';
+import {BankSyncRun} from '@modules/banking/sync/bank-sync-run.entity';
 import {
 	BankTransactionIdentityInput,
 	createBankTransactionStableIdentityGroupKey,
-} from '@modules/banking/bank-transaction-identity';
-import {deriveBankTransactionTextColumns} from '@modules/banking/bank-transaction-text-columns';
-import {BankTransaction} from '@modules/banking/bank-transaction.entity';
+} from '@modules/banking/transactions/bank-transaction-identity';
+import {deriveBankTransactionTextColumns} from '@modules/banking/transactions/bank-transaction-text-columns';
 
 export const CURRENCY_EXCHANGE_EVENT = {
 	financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,

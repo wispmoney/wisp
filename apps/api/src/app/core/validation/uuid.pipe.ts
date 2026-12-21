@@ -1,6 +1,6 @@
 import {ArgumentMetadata, ParseUUIDPipe} from '@nestjs/common';
 
-import {invalidRequest} from '@core/errors/wisp-error';
+import {invalidRequest} from '@core/errors/wisp.error';
 
 export class UuidPipe extends ParseUUIDPipe {
 	constructor(private readonly uuidVersion?: '4') {

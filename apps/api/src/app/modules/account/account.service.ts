@@ -6,7 +6,7 @@ import {QueryFailedError, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
-import {authError} from '@core/errors/wisp-error';
+import {authError} from '@core/errors/wisp.error';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
 

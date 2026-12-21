@@ -24,9 +24,9 @@ import type {
 import TestAgent from 'supertest/lib/agent';
 import {DataSource, Repository} from 'typeorm';
 
-import {DataCoverageService} from '@modules/banking/services/data-coverage.service';
-import {MerchantSpendingService} from '@modules/banking/services/merchant-spending.service';
-import {ReportScopeService} from '@modules/banking/services/report-scope.service';
+import {DataCoverageService} from '@modules/banking/reports/data-coverage.service';
+import {MerchantSpendingService} from '@modules/banking/reports/merchant-spending.service';
+import {ReportScopeService} from '@modules/banking/reports/report-scope.service';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';

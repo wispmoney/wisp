@@ -4,13 +4,13 @@ import {DataSource, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
-import {authError} from '@core/errors/wisp-error';
+import {authError} from '@core/errors/wisp.error';
 import {SessionService} from '@core/session/session.service';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
-import {BankingConsentRevocationService} from '@modules/banking/services/banking-consent-revocation.service';
-import {PendingProviderDeleteService} from '@modules/banking/services/pending-provider-delete.service';
+import {BankingConsentRevocationService} from '@modules/banking/connections/banking-consent-revocation.service';
+import {PendingProviderDeleteService} from '@modules/banking/connections/pending-provider-delete.service';
 
 import {AccountDeletionService} from './account-deletion.service';
 import {AccountService} from './account.service';

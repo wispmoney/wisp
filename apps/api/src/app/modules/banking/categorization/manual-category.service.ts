@@ -19,7 +19,7 @@ import {
 	recordCorrection,
 } from '../corrections/correction-records';
 import {ownedBankAccountSql} from '../owned-rows-sql';
-import {AccountHistoryWriterService} from '../services/account-history-writer.service';
+import {AccountHistoryWriterService} from '../transactions/account-history-writer.service';
 import {createBankTransactionCategorizationInputHash} from './bank-transaction-categorization-input';
 import {
 	BANK_TRANSACTION_CATEGORIZATION_MANUAL_HISTORY_PROMPT_VERSION,

@@ -9,12 +9,15 @@ import {DeepPartial, Repository} from 'typeorm';
 import {WebPushError} from 'web-push';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {DELIVER_PUSH_ALERT_JOB, PUSH_NOTIFICATION_QUEUE} from '@core/queue/queue.constants';
 import {APP_TIME_ZONE} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 import {BankConnectionAlertService} from '@modules/banking/alerts/bank-connection-alert.service';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {pushAlertDeliveryTime} from '@modules/notifications/push-alert-hours';
+import {
+	DELIVER_PUSH_ALERT_JOB,
+	PUSH_NOTIFICATION_QUEUE,
+} from '@modules/notifications/push-notification-queue.constants';
 import {PushSubscription} from '@modules/notifications/push-subscription.entity';
 import {WebPushSender} from '@modules/notifications/web-push.sender';
 

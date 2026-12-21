@@ -1,0 +1,223 @@
+import {Injectable} from '@nestjs/common';
+import type {BankAccountBalanceSource} from '@wisp/contracts';
+import {DataSource, EntityManager} from 'typeorm';
+
+import {dateInTimeZone} from '@core/time/app-time-zone';
+import {Account} from '@modules/account/account.entity';
+
+import {BankAccount} from '../bank-account.entity';
+import {BankConnection} from '../bank-connection.entity';
+import {BankTransaction} from '../bank-transaction.entity';
+import {BANK_CONNECTION_PROVIDERS} from '../banking-sync.constants';
+import {BalanceFromBankError} from '../errors/balance-from-bank.error';
+import {bankAccountNotFound} from '../errors/banking.error';
+import {ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
+import {
+	BalanceAnchor,
+	FILE_ANCHOR_MAX_DAYS,
+	FileAnchor,
+	StatedBalanceRow,
+	findFileAnchor,
+	newerBalanceAnchor,
+} from './file-account-balance';
+
+const FILE_ACCOUNT_BALANCE_TYPE = 'CLBD';
+
+export type FileAccountBalance = Pick<BankAccount, 'currentBalanceAmount' | 'currentBalanceType' | 'balanceUpdatedAt'>;
+
+type BalanceSource = {source: BankAccountBalanceSource; date: string | null};
+
+export async function findOwnedFileAccount(
+	manager: EntityManager,
+	ownerId: Account['id'],
+	connectionId: BankConnection['id'],
+	bankAccountId: BankAccount['id'],
+	refusal: () => Error,
+): Promise<BankAccount> {
+	const owned = await manager.getRepository(BankAccount).findOne({
+		where: {id: bankAccountId, bankConnection: {id: connectionId, accountId: ownerId}},
+		relations: {bankConnection: true},
+	});
+	if (!owned) throw bankAccountNotFound();
+	if (owned.bankConnection.provider !== BANK_CONNECTION_PROVIDERS.FILE) throw refusal();
+	return owned;
+}
+
+@Injectable()
+export class FileAccountBalanceService {
+	constructor(
+		private readonly dataSource: DataSource,
+		private readonly importedRowRecords: ImportedRowRecordsRegistry,
+	) {}
+
+	async setStatedBalance(
+		owner: Pick<Account, 'id' | 'timeZone'>,
+		connectionId: BankConnection['id'],
+		bankAccountId: BankAccount['id'],
+		amount: string,
+	): Promise<void> {
+		const owned = await findOwnedFileAccount(
+			this.dataSource.manager,
+			owner.id,
+			connectionId,
+			bankAccountId,
+			() => new BalanceFromBankError(),
+		);
+		await this.dataSource.transaction(async (manager) => {
+			const connection = await manager.getRepository(BankConnection).findOne({
+				where: {id: connectionId, accountId: owner.id, provider: BANK_CONNECTION_PROVIDERS.FILE},
+				lock: {mode: 'pessimistic_write'},
+			});
+			const account =
+				connection &&
+				(await manager
+					.getRepository(BankAccount)
+					.findOne({where: {id: owned.id, bankConnection: {id: connection.id}}}));
+			if (!account) throw bankAccountNotFound();
+			await manager
+				.getRepository(BankAccount)
+				.update(
+					{id: account.id},
+					{statedBalanceAmount: amount, statedBalanceDate: dateInTimeZone(new Date(), owner.timeZone)},
+				);
+			await this.recompute(manager, owner.id, account.id);
+		});
+	}
+
+	async recompute(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		bankAccountId: BankAccount['id'],
+	): Promise<FileAccountBalance | null> {
+		const account = await manager.getRepository(BankAccount).findOne({
+			where: {id: bankAccountId, bankConnection: {accountId: ownerId, provider: BANK_CONNECTION_PROVIDERS.FILE}},
+		});
+		if (!account) return null;
+		const anchor = await this.findAnchor(manager, ownerId, account);
+		const fields: FileAccountBalance = anchor
+			? await this.balanceFrom(manager, account.id, anchor)
+			: {currentBalanceAmount: null, currentBalanceType: null, balanceUpdatedAt: null};
+		await manager.getRepository(BankAccount).update({id: account.id}, fields);
+		return fields;
+	}
+
+	async findAnchoredByConnection(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		connectionId: BankConnection['id'],
+	): Promise<BankAccount['id'][]> {
+		return this.importedRowRecords.records.findAccountsWithClosingBalances(manager, ownerId, connectionId);
+	}
+
+	async recomputeAll(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		bankAccountIds: readonly BankAccount['id'][],
+	): Promise<void> {
+		if (bankAccountIds.length === 0) return;
+		const connection = await manager.getRepository(BankConnection).findOne({
+			where: {accountId: ownerId, provider: BANK_CONNECTION_PROVIDERS.FILE},
+			lock: {mode: 'pessimistic_write'},
+		});
+		if (!connection) return;
+		for (const id of bankAccountIds) await this.recompute(manager, ownerId, id);
+	}
+
+	async findBalanceSources(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		accounts: readonly (Pick<
+			BankAccount,
+			'id' | 'currentBalanceAmount' | 'statedBalanceAmount' | 'statedBalanceDate'
+		> & {provider: string})[],
+	): Promise<Map<BankAccount['id'], BalanceSource | null>> {
+		const sources = new Map<BankAccount['id'], BalanceSource | null>();
+		for (const account of accounts) {
+			if (account.currentBalanceAmount === null) sources.set(account.id, null);
+			else if (account.provider !== BANK_CONNECTION_PROVIDERS.FILE)
+				sources.set(account.id, {source: 'bank', date: null});
+			else {
+				const anchor = await this.findAnchor(manager, ownerId, account);
+				sources.set(account.id, anchor && {source: anchor.source, date: anchor.date});
+			}
+		}
+		return sources;
+	}
+
+	private async findAnchor(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		account: Pick<BankAccount, 'id' | 'statedBalanceAmount' | 'statedBalanceDate'>,
+	): Promise<BalanceAnchor | null> {
+		return newerBalanceAnchor(
+			await this.findFileAnchor(manager, ownerId, account.id),
+			account.statedBalanceAmount !== null && account.statedBalanceDate !== null
+				? {date: account.statedBalanceDate, amount: account.statedBalanceAmount}
+				: null,
+		);
+	}
+
+	private async findFileAnchor(
+		manager: EntityManager,
+		ownerId: Account['id'],
+		bankAccountId: BankAccount['id'],
+	): Promise<FileAnchor | null> {
+		const rowAnchor = await this.findRowAnchor(manager, bankAccountId);
+		const statement = await this.importedRowRecords.records.findNewestClosingBalance(
+			manager,
+			ownerId,
+			bankAccountId,
+		);
+		if (!statement) return rowAnchor;
+		return rowAnchor && rowAnchor.date >= statement.date ? rowAnchor : statement;
+	}
+
+	private async findRowAnchor(manager: EntityManager, bankAccountId: BankAccount['id']): Promise<FileAnchor | null> {
+		const rows = await manager
+			.getRepository(BankTransaction)
+			.createQueryBuilder('t')
+			.select(`to_char(t.bookingDate, 'YYYY-MM-DD')`, 'bookingDate')
+			.addSelect('t."amount"::text', 'amount')
+			.addSelect('t."balanceAfterAmount"::text', 'balanceAfter')
+			.where('t.bankAccountId = :bankAccountId', {bankAccountId})
+			.andWhere('t.balanceAfterAmount IS NOT NULL')
+			.andWhere(
+				(query) =>
+					`t.bookingDate IN ${query
+						.subQuery()
+						.select('DISTINCT d.bookingDate')
+						.from(BankTransaction, 'd')
+						.where('d.bankAccountId = :bankAccountId')
+						.andWhere('d.balanceAfterAmount IS NOT NULL')
+						.andWhere('d.bookingDate IS NOT NULL')
+						.orderBy('d.bookingDate', 'DESC')
+						.limit(FILE_ANCHOR_MAX_DAYS)
+						.getQuery()}`,
+			)
+			.getRawMany<StatedBalanceRow>();
+		return findFileAnchor(rows);
+	}
+
+	private async balanceFrom(
+		manager: EntityManager,
+		bankAccountId: BankAccount['id'],
+		anchor: FileAnchor,
+	): Promise<FileAccountBalance> {
+		const {amount, reported} = (await manager
+			.getRepository(BankTransaction)
+			.createQueryBuilder('t')
+			.select(
+				'((:anchorAmount)::numeric + COALESCE(SUM(t.amount) FILTER (WHERE t.bookingDate > (:anchorDate)::date), 0))::text',
+				'amount',
+			)
+			.addSelect(`to_char(GREATEST((:anchorDate)::date, MAX(t.bookingDate)), 'YYYY-MM-DD')`, 'reported')
+			.where('t.bankAccountId = :bankAccountId', {bankAccountId})
+			.setParameters({anchorAmount: anchor.amount, anchorDate: anchor.date})
+			.getRawOne<{amount: string; reported: string}>())!;
+		return {
+			currentBalanceAmount: amount,
+			currentBalanceType: FILE_ACCOUNT_BALANCE_TYPE,
+			balanceUpdatedAt: new Date(`${reported}T00:00:00.000Z`),
+		};
+	}
+}

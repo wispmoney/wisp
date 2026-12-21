@@ -6,11 +6,11 @@ import {DeepPartial, In, Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
+import {BankTransactionAmountConversionService} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion.service';
+import {BankTransactionFxRate} from '@modules/banking/amount-conversion/bank-transaction-fx-rate.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
-import {BankTransactionFxRate} from '@modules/banking/bank-transaction-fx-rate.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {AccountHistoryWriterService} from '@modules/banking/services/account-history-writer.service';
-import {BankTransactionAmountConversionService} from '@modules/banking/services/bank-transaction-amount-conversion.service';
+import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {

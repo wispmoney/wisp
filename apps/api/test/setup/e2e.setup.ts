@@ -237,11 +237,7 @@ afterAll(async () => {
 
 export async function clearQueues(): Promise<void> {
 	if (!app) return;
-	const queues = app
-		.get(DiscoveryService)
-		.getProviders()
-		.map(({instance}) => instance)
-		.filter((instance): instance is Queue => instance instanceof Queue);
+	const queues = registeredQueues();
 	const drainAndCount = async () => {
 		await Promise.all(queues.map((queue) => queue.drain(true)));
 		const counts = await Promise.all(queues.map((queue) => queue.getJobCountByTypes(...PENDING_JOB_STATES)));
@@ -253,6 +249,14 @@ export async function clearQueues(): Promise<void> {
 		(reads) => reads >= EMPTY_READS_TO_SETTLE,
 		20_000,
 	);
+}
+
+export function registeredQueues(): Queue[] {
+	return app
+		.get(DiscoveryService)
+		.getProviders()
+		.map(({instance}) => instance)
+		.filter((instance): instance is Queue => instance instanceof Queue);
 }
 
 const PENDING_JOB_STATES = ['active', 'waiting', 'prioritized', 'delayed'] as const;

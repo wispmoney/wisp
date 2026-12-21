@@ -1,6 +1,6 @@
 # Every report stops at the common covered day
 
-Every report Wisp answers, on the web, through the AI tools and through access tokens, counts its accounts through their common covered day: every shown account, or the ones a report scope chooses. A period it can't count is unknown, and its totals are null, never zero (`ReportScope` in `packages/contracts/src/dashboard.ts`). One module decides that day for every read (`apps/api/src/app/modules/banking/services/report-scope.service.ts`).
+Every report Wisp answers, on the web, through the AI tools and through access tokens, counts its accounts through their common covered day: every shown account, or the ones a report scope chooses. A period it can't count is unknown, and its totals are null, never zero (`ReportScope` in `packages/contracts/src/dashboard.ts`). One module decides that day for every read (`apps/api/src/app/modules/banking/reports/report-scope.service.ts`).
 
 Banks update at different times, and an imported statement stops on the day it was exported, so the newest covered day across accounts is often days ahead of some of them. Counting to the newest day makes a late account's missing days look like days without spending, and a total stops on a different day than the chart or the recurring payments next to it. With one day for every read, the figures on one screen add up, and the AI assistant reports the same figures the app shows.
 

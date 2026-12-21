@@ -3,13 +3,16 @@ import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {DataSource, Repository} from 'typeorm';
 
-import {PENDING_PROVIDER_DELETE_QUEUE, RETRY_PENDING_PROVIDER_DELETES_JOB} from '@core/queue/queue.constants';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
-import {EnableBankingTransaction, EnableBankingTransactionsResult} from '@modules/banking/enable-banking.types';
-import {PendingProviderDelete} from '@modules/banking/pending-provider-delete.entity';
-import {CONSENT_REVOCATION_TIMEOUT_MS} from '@modules/banking/services/banking-consent-revocation.service';
-import {BankingEncryptionService} from '@modules/banking/services/banking-encryption.service';
+import {CONSENT_REVOCATION_TIMEOUT_MS} from '@modules/banking/connections/banking-consent-revocation.service';
+import {BankingEncryptionService} from '@modules/banking/connections/banking-encryption.service';
+import {
+	PENDING_PROVIDER_DELETE_QUEUE,
+	RETRY_PENDING_PROVIDER_DELETES_JOB,
+} from '@modules/banking/connections/pending-provider-delete-queue.constants';
+import {PendingProviderDelete} from '@modules/banking/connections/pending-provider-delete.entity';
+import {EnableBankingTransaction, EnableBankingTransactionsResult} from '@modules/banking/sync/enable-banking.types';
 
 import {BankingFixtures} from '../../scripts/seed-data/banking-fixtures';
 import {runJob} from './job-utils';

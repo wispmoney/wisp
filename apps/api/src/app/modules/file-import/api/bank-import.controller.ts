@@ -34,14 +34,14 @@ import {
 } from '@wisp/contracts';
 import {z} from 'zod';
 
-import {invalidRequest} from '@core/errors/wisp-error';
+import {invalidRequest} from '@core/errors/wisp.error';
 import {UuidPipe} from '@core/validation/uuid.pipe';
 import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 
 import {BankImportLayoutService} from '../bank-import-layout.service';
-import {BankImportRefusalException} from '../bank-import-refusal.exception';
+import {BankImportRefusalError} from '../bank-import-refusal.error';
 import {ACCOUNT_CHOICE_NEW, AccountChoices, BankImportRequest, BankImportService} from '../bank-import.service';
 import {BankRequestService} from '../bank-request.service';
 import {BANK_IMPORT_MAPPING_FIELD, parseLayoutCorrection} from '../layout-correction';
@@ -287,12 +287,12 @@ function parseAccountChoices(value: unknown): AccountChoices {
 		parsed = null;
 	}
 	if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-		throw new BankImportRefusalException('target_account_mismatch');
+		throw new BankImportRefusalError('target_account_mismatch');
 	}
 	const choices = new Map<string, string>();
 	for (const [key, choice] of Object.entries(parsed)) {
 		if (typeof choice !== 'string' || !(choice === ACCOUNT_CHOICE_NEW || isUuid(choice))) {
-			throw new BankImportRefusalException('target_account_mismatch');
+			throw new BankImportRefusalError('target_account_mismatch');
 		}
 		choices.set(key, choice);
 	}

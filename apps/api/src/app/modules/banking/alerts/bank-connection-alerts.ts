@@ -1,7 +1,7 @@
 import {type BankConnectionStatus, CONSENT_ENDING_SOON_MS, SYNC_BROKEN_AFTER_MS} from '@wisp/contracts';
 
 import {BankConnection} from '../bank-connection.entity';
-import {BANK_CONNECTION_STATUSES} from '../services/banking-sync.constants';
+import {BANK_CONNECTION_STATUSES} from '../banking-sync.constants';
 
 const CONSENT_FINAL_ALERT_WINDOW_MS = 24 * 60 * 60 * 1000;
 

@@ -3,13 +3,13 @@ import {Request} from 'express';
 
 import {Account} from '@modules/account/account.entity';
 
-import {BankSyncNotEnabledException} from '../errors/bank-sync-not-enabled.exception';
+import {BankSyncNotEnabledError} from '../errors/bank-sync-not-enabled.error';
 
 @Injectable()
 export class BankSyncGuard implements CanActivate {
 	canActivate(context: ExecutionContext): boolean {
 		const account = context.switchToHttp().getRequest<Request>().user as Account;
-		if (!account.bankSyncEnabled) throw new BankSyncNotEnabledException();
+		if (!account.bankSyncEnabled) throw new BankSyncNotEnabledError();
 		return true;
 	}
 }

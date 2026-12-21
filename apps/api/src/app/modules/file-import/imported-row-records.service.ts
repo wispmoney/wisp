@@ -7,10 +7,10 @@ import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
+import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
 import {BATCH_WRITE_CHUNK_SIZE, chunkArray} from '@modules/banking/banking.utils';
 import {restoreRows, whileTransactionExistsSql} from '@modules/banking/join-undo/restore-rows';
 import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
-import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
 import {
 	AccountImportCoverage,
 	AccountRecordsCopy,
@@ -19,10 +19,10 @@ import {
 	ImportedRowRecordsRegistry,
 	RemovedImportedRow,
 	StatementClosingBalance,
-} from '@modules/banking/services/imported-row-records';
+} from '@modules/banking/transactions/imported-row-records';
 
 import {BankImportDoubtfulRow} from './bank-import-doubtful-row.entity';
-import {importRequestError} from './bank-import-request-error';
+import {importRequestError} from './bank-import-request.error';
 import {BankImport} from './bank-import.entity';
 import {ownedImportSql} from './owned-import-sql';
 import type {NormalizedRow} from './parsers/parse-result';

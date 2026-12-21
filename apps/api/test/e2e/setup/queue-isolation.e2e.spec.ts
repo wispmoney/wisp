@@ -4,8 +4,8 @@ import {Queue} from 'bullmq';
 import {
 	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
 	CATEGORIZE_BANK_TRANSACTIONS_JOB,
-	MERCHANT_LOGO_QUEUE,
-} from '@core/queue/queue.constants';
+} from '@modules/banking/categorization/categorization-queue.constants';
+import {MERCHANT_LOGO_QUEUE} from '@modules/banking/merchant-logos/merchant-logo-queue.constants';
 
 import {clearQueues, getApp} from '../../setup/e2e.setup';
 
