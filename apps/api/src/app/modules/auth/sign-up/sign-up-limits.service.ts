@@ -3,7 +3,7 @@ import {InjectDataSource} from '@nestjs/typeorm';
 import {DataSource} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
-import {authError} from '@core/errors/wisp-error';
+import {authError} from '@core/errors/wisp.error';
 import {OperatorAlertService} from '@core/operator-alert/operator-alert.service';
 import {OperatorSettingsService} from '@core/operator-settings/operator-settings.service';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';

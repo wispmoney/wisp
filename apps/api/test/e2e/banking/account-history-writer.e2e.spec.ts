@@ -4,21 +4,21 @@ import {DataSource, Repository} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
+import {lockReportingCurrencyForChange} from '@modules/banking/amount-conversion/reporting-currency';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
+import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
 import {addDays} from '@modules/banking/banking.utils';
-import {EnableBankingTransaction} from '@modules/banking/enable-banking.types';
-import {lockReportingCurrencyForChange} from '@modules/banking/reporting-currency';
+import {BankConnectionRemovalService} from '@modules/banking/connections/bank-connection-removal.service';
+import {FileAccountBalanceService} from '@modules/banking/connections/file-account-balance.service';
+import {BankingConnectionLockService} from '@modules/banking/sync/banking-connection-lock.service';
+import {EnableBankingClient} from '@modules/banking/sync/enable-banking.client';
+import {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 import {
 	AccountHistoryWrite,
 	AccountHistoryWriterService,
-} from '@modules/banking/services/account-history-writer.service';
-import {BankConnectionRemovalService} from '@modules/banking/services/bank-connection-removal.service';
-import {BankTransactionInput} from '@modules/banking/services/bank-transaction-persistence.service';
-import {BankingConnectionLockService} from '@modules/banking/services/banking-connection-lock.service';
-import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
-import {EnableBankingClient} from '@modules/banking/services/enable-banking.client';
-import {FileAccountBalanceService} from '@modules/banking/services/file-account-balance.service';
+} from '@modules/banking/transactions/account-history-writer.service';
+import {BankTransactionInput} from '@modules/banking/transactions/bank-transaction-persistence.service';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';

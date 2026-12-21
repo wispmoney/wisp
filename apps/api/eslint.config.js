@@ -1,8 +1,10 @@
 const tseslint = require('@typescript-eslint/eslint-plugin');
 const tsParser = require('@typescript-eslint/parser');
 const prettierConfig = require('eslint-config-prettier/flat');
+const jest = require('eslint-plugin-jest');
 const copy = require('../../.github/scripts/copy-lint.mjs').default;
 
+const testExemptions = require('./eslint-rules/test-exemptions.json');
 const wisp = require('./eslint-rules/wisp');
 
 const bankingImportMessage = 'Banking never imports from file import; file import maps its rows to banking types.';
@@ -14,28 +16,28 @@ const FILE_IMPORT = 'src/app/modules/file-import';
 const ROW_RULE_EXCEPTIONS = {
 	'the financial event types': [`${BANKING}/bank-transaction-financial-event.ts`],
 	'the exchange writer': [`${BANKING}/currency-exchange/currency-exchange-recompute.ts`],
-	'the hide write': [`${BANKING}/services/bank-account-settings.service.ts`],
+	'the hide write': [`${BANKING}/connections/bank-account-settings.service.ts`],
 };
 const ACCOUNT_BANK_EXCEPTIONS = {
 	'provider calls': [
 		`${BANKING}/alerts/bank-connection-alert.service.ts`,
-		`${BANKING}/services/bank-authorization.service.ts`,
-		`${BANKING}/services/banking-authorization-state.service.ts`,
-		`${BANKING}/services/banking-sync.service.ts`,
+		`${BANKING}/connections/bank-authorization.service.ts`,
+		`${BANKING}/connections/banking-authorization-state.service.ts`,
+		`${BANKING}/sync/banking-sync.service.ts`,
 	],
 	"a bank's own transaction codes": [`${BANKING}/bank-transaction-type.ts`],
-	'a connection and its logo': [`${BANKING}/services/bank-connection-query.service.ts`],
+	'a connection and its logo': [`${BANKING}/connections/bank-connection-query.service.ts`],
 	'stored names and identities': [
-		`${BANKING}/services/bank-account-join.service.ts`,
-		`${BANKING}/services/bank-connection-removal.service.ts`,
+		`${BANKING}/connections/bank-account-join.service.ts`,
+		`${BANKING}/connections/bank-connection-removal.service.ts`,
 	],
 	'the categorizer': [
 		`${BANKING}/categorization/bank-transaction-categorization-input.ts`,
 		`${BANKING}/categorization/categorization-pipeline.service.ts`,
 		`${BANKING}/merchant-logos/merchant-logo.service.ts`,
-		`${BANKING}/services/account-history-writer.service.ts`,
+		`${BANKING}/transactions/account-history-writer.service.ts`,
 	],
-	'CSV and sort': [`${BANKING}/export/transactions-csv.ts`, `${BANKING}/services/bank-transaction.service.ts`],
+	'CSV and sort': [`${BANKING}/export/transactions-csv.ts`, `${BANKING}/transactions/bank-transaction.service.ts`],
 	'layouts, bank requests and synced accounts in file import': [
 		`${FILE_IMPORT}/api/create-bank-request.dto.ts`,
 		`${FILE_IMPORT}/bank-coverage-digest.service.ts`,
@@ -45,15 +47,21 @@ const ACCOUNT_BANK_EXCEPTIONS = {
 	'operator names': ['src/app/modules/operator/operator-panels.service.ts'],
 };
 const MODULES = 'src/app/modules';
-const SERVICES = `${BANKING}/services`;
 const RAW_SQL_FILES = {
 	'a Postgres feature': [
 		`${MODULES}/account/account-deletion.service.ts`,
 		`${MODULES}/account/inactive-account.service.ts`,
 		`${MODULES}/auth/sign-up/sign-up-limits.service.ts`,
+		`${BANKING}/amount-conversion/converted-amounts.ts`,
+		`${BANKING}/amount-conversion/fx-rate.service.ts`,
+		`${BANKING}/amount-conversion/reporting-currency.ts`,
 		`${BANKING}/categorization/limits/ai-limits.service.ts`,
 		`${BANKING}/categorization/limits/brave-search-budget.service.ts`,
-		`${BANKING}/converted-amounts.ts`,
+		`${BANKING}/connections/bank-account-settings.service.ts`,
+		`${BANKING}/connections/bank-authorization.service.ts`,
+		`${BANKING}/connections/bank-connection-query.service.ts`,
+		`${BANKING}/connections/bank-connection-removal.service.ts`,
+		`${BANKING}/connections/file-connection.ts`,
 		`${BANKING}/corrections/correction-records.ts`,
 		`${BANKING}/corrections/correction-undo.service.ts`,
 		`${BANKING}/currency-exchange/currency-exchange-recompute.ts`,
@@ -63,18 +71,11 @@ const RAW_SQL_FILES = {
 		`${BANKING}/own-transfer/own-transfer-recompute.ts`,
 		`${BANKING}/recurring/recurring-series-hides.ts`,
 		`${BANKING}/recurring/recurring-series.service.ts`,
-		`${BANKING}/reporting-currency.ts`,
+		`${BANKING}/reports/bank-transaction-summary.service.ts`,
+		`${BANKING}/reports/report-scope.service.ts`,
 		`${BANKING}/tags/tag.service.ts`,
-		`${SERVICES}/account-history-writer.service.ts`,
-		`${SERVICES}/bank-account-settings.service.ts`,
-		`${SERVICES}/bank-authorization.service.ts`,
-		`${SERVICES}/bank-connection-query.service.ts`,
-		`${SERVICES}/bank-connection-removal.service.ts`,
-		`${SERVICES}/bank-transaction-persistence.service.ts`,
-		`${SERVICES}/bank-transaction-summary.service.ts`,
-		`${SERVICES}/file-connection.ts`,
-		`${SERVICES}/fx-rate.service.ts`,
-		`${SERVICES}/report-scope.service.ts`,
+		`${BANKING}/transactions/account-history-writer.service.ts`,
+		`${BANKING}/transactions/bank-transaction-persistence.service.ts`,
 		`${FILE_IMPORT}/bank-import.service.ts`,
 		`${FILE_IMPORT}/daily-limit.ts`,
 		`${FILE_IMPORT}/imported-row-records.service.ts`,
@@ -86,6 +87,40 @@ const SILENT_LIMIT_FILES = {
 	'the "address already has an account" notice': [
 		`${MODULES}/auth/auth.module.ts`,
 		`${MODULES}/auth/services/email-verifier.service.ts`,
+	],
+};
+const SPECS = ['src/**/*.spec.ts', 'test/**/*.spec.ts', 'eslint-rules/**/*.spec.ts'];
+const SPY_SEAMS = {
+	'outside providers': [
+		'EnableBankingClient',
+		'ClaudeBankTransactionCategorizationProvider',
+		'LayoutMapper',
+		'Messages',
+		'BraveWebSearchClient',
+		'LogoDevClient',
+		'MerchantSiteFetcher',
+		'WebPushSender',
+		'globalThis.fetch',
+	],
+	clocks: ['Clock', 'DateConstructor'],
+	'database and Redis faults': [
+		'DataSource',
+		'EntityManager',
+		'QueryRunner',
+		'Repository',
+		'SelectQueryBuilder',
+		'Redis',
+		'EmailService.send',
+	],
+	loggers: ['Logger'],
+};
+const SEEDED_ACCOUNT_SPECS = {
+	'sign-in as a seeded account': [
+		'test/e2e/auth/auth-guard.e2e.spec.ts',
+		'test/e2e/auth/login.e2e.spec.ts',
+		'test/e2e/auth/logout.e2e.spec.ts',
+		'test/e2e/auth/sessions.e2e.spec.ts',
+		'test/e2e/auth/signup.e2e.spec.ts',
 	],
 };
 
@@ -171,12 +206,12 @@ module.exports = [
 			'src/app/modules/banking/api/pipes/series-key.pipe.ts',
 			'src/app/modules/banking/recurring/recurring-changes.service.ts',
 			'src/app/modules/banking/recurring/recurring-series.service.ts',
-			'src/app/modules/banking/services/bank-account-join.service.ts',
-			'src/app/modules/banking/services/bank-transaction-summary.service.ts',
-			'src/app/modules/banking/services/merchant-spending.service.ts',
-			'src/app/modules/banking/services/report-scope.service.ts',
+			'src/app/modules/banking/connections/bank-account-join.service.ts',
+			'src/app/modules/banking/reports/bank-transaction-summary.service.ts',
+			'src/app/modules/banking/reports/merchant-spending.service.ts',
+			'src/app/modules/banking/reports/report-scope.service.ts',
 			'src/app/modules/banking/tags/tag.service.ts',
-			'src/app/modules/file-import/bank-import-refusal.exception.ts',
+			'src/app/modules/file-import/bank-import-refusal.error.ts',
 			'src/app/modules/file-import/api/bank-import-upload-queue.ts',
 			'src/app/modules/file-import/api/bank-import.controller.ts',
 			'src/app/modules/file-import/bank-import.service.ts',
@@ -271,7 +306,7 @@ module.exports = [
 			'**/*.spec.ts',
 			'src/app/core/database/migrations/**',
 			`${BANKING}/owned-rows-sql.ts`,
-			`${SERVICES}/bank-transaction-filters.ts`,
+			`${BANKING}/transactions/bank-transaction-filters.ts`,
 		],
 		rules: {'wisp/owner-join': 'error'},
 	},
@@ -283,6 +318,38 @@ module.exports = [
 		},
 	},
 	{
+		...jest.configs['flat/recommended'],
+		files: SPECS,
+		rules: {
+			...jest.configs['flat/recommended'].rules,
+			'jest/expect-expect': ['error', {assertFunctionNames: ['expect*', '**.expect']}],
+			'jest/no-restricted-jest-methods': ['error', {retryTimes: 'A flaky test gets a root-cause fix.'}],
+			'max-lines': ['error', 800],
+		},
+	},
+	{
+		files: ['test/**/*.ts'],
+		rules: {'wisp/spy-seams': ['error', {allow: Object.values(SPY_SEAMS).flat()}]},
+	},
+	{
+		files: ['test/e2e/**/*.ts'],
+		ignores: Object.values(SEEDED_ACCOUNT_SPECS).flat(),
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: ['**/seed-data/seed.constants'],
+							message:
+								'Make a fresh owner (createVerifiedAccount or createBankingOwner); seeded accounts are for the sign-in specs in SEEDED_ACCOUNT_SPECS (apps/api/docs/e2e-and-seeding.md, "Test lint").',
+						},
+					],
+				},
+			],
+		},
+	},
+	{
 		files: ['src/app/core/database/migrations/**/*.ts'],
 		rules: {
 			'no-restricted-imports': [
@@ -290,7 +357,10 @@ module.exports = [
 				{
 					patterns: [
 						{
-							group: ['**/bank-transaction-identity', '@modules/banking/bank-transaction-identity'],
+							group: [
+								'**/bank-transaction-identity',
+								'@modules/banking/transactions/bank-transaction-identity',
+							],
 							message: 'Migrations use the frozen `migration-support/bank-transaction-identity-v2.ts`.',
 						},
 					],
@@ -298,5 +368,9 @@ module.exports = [
 			],
 		},
 	},
+	...Object.entries(testExemptions).map(([file, rules]) => ({
+		files: [file],
+		rules: Object.fromEntries(rules.map((rule) => [rule, 'off'])),
+	})),
 	prettierConfig,
 ];

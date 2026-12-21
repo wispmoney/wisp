@@ -5,12 +5,9 @@ import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
 import {DataSource, DeepPartial} from 'typeorm';
 
-import {
-	APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB,
-	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
-} from '@core/queue/queue.constants';
 import {Clock} from '@core/time/clock';
 import {AccountDeletionService} from '@modules/account/account-deletion.service';
+import {lockReportingCurrencyForChange} from '@modules/banking/amount-conversion/reporting-currency';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {createBankTransactionCategorizationInputHash} from '@modules/banking/categorization/bank-transaction-categorization-input';
 import type {
@@ -18,15 +15,18 @@ import type {
 	BankTransactionCategorizationResult,
 } from '@modules/banking/categorization/bank-transaction-categorization.types';
 import {CategorizationPipeline} from '@modules/banking/categorization/categorization-pipeline.service';
+import {
+	APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB,
+	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
+} from '@modules/banking/categorization/categorization-queue.constants';
 import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 import {lockOwnerCorrections} from '@modules/banking/corrections/correction-records';
 import {CorrectionUndoService} from '@modules/banking/corrections/correction-undo.service';
-import type {EnableBankingTransaction} from '@modules/banking/enable-banking.types';
 import {recomputeOwnTransfersAndCategories} from '@modules/banking/own-transfer/own-transfer-category';
-import {lockReportingCurrencyForChange} from '@modules/banking/reporting-currency';
-import {AccountHistoryWriterService} from '@modules/banking/services/account-history-writer.service';
-import {BankingConnectionLockService} from '@modules/banking/services/banking-connection-lock.service';
+import {BankingConnectionLockService} from '@modules/banking/sync/banking-connection-lock.service';
+import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
+import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {enableAiCategorizationE2e, getApp} from '../../setup/e2e.setup';
@@ -129,7 +129,7 @@ describe('Undo a correction', () => {
 		return {owner, agent, connection, bankAccount, ids, read, stored};
 	}
 
-	it('takes back a category with the rows that followed it, and what the owner chose is no longer a hint', async () => {
+	it('takes back a category with the rows that followed it, and sends the model no hint of what the owner chose', async () => {
 		const {agent, bankAccount, ids, stored} = await seed({
 			corrected: modelRow('2026-09-10', '-10.00'),
 			follower: modelRow('2026-09-09', '-11.00', {category: 'GROCERIES'}),

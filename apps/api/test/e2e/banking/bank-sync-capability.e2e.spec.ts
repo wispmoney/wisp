@@ -9,16 +9,16 @@ import {Server} from 'node:net';
 import request from 'supertest';
 import {Repository} from 'typeorm';
 
-import {BANK_CONNECTION_SYNC_QUEUE} from '@core/queue/queue.constants';
 import {Account} from '@modules/account/account.entity';
 import {BankConnectionAlertService} from '@modules/banking/alerts/bank-connection-alert.service';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
-import {BankSyncCapabilityService} from '@modules/banking/services/bank-sync-capability.service';
-import {CONSENT_REVOCATION_TIMEOUT_MS} from '@modules/banking/services/banking-consent-revocation.service';
-import {BankingEncryptionService} from '@modules/banking/services/banking-encryption.service';
-import {BankingSyncQueueService} from '@modules/banking/services/banking-sync-queue.service';
-import {BankingSyncService} from '@modules/banking/services/banking-sync.service';
-import {EnableBankingClient, EnableBankingClientError} from '@modules/banking/services/enable-banking.client';
+import {BankSyncCapabilityService} from '@modules/banking/connections/bank-sync-capability.service';
+import {CONSENT_REVOCATION_TIMEOUT_MS} from '@modules/banking/connections/banking-consent-revocation.service';
+import {BankingEncryptionService} from '@modules/banking/connections/banking-encryption.service';
+import {BANK_CONNECTION_SYNC_QUEUE} from '@modules/banking/sync/banking-sync-queue.constants';
+import {BankingSyncQueueService} from '@modules/banking/sync/banking-sync-queue.service';
+import {BankingSyncService} from '@modules/banking/sync/banking-sync.service';
+import {EnableBankingClient, EnableBankingClientError} from '@modules/banking/sync/enable-banking.client';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp, startNewAccountsFileFirstE2e} from '../../setup/e2e.setup';

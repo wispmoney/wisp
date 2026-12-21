@@ -1,8 +1,7 @@
 import {Processor, WorkerHost} from '@nestjs/bullmq';
 
-import {CORRECTION_UNDO_QUEUE} from '@core/queue/queue.constants';
-
 import {BankAccountJoinUndoService} from '../join-undo/bank-account-join-undo.service';
+import {CORRECTION_UNDO_QUEUE} from './correction-undo-queue.constants';
 import {CorrectionUndoService} from './correction-undo.service';
 
 @Processor(CORRECTION_UNDO_QUEUE)

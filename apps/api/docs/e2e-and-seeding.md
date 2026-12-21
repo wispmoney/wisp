@@ -30,7 +30,7 @@
 ## Seeded data
 
 - API E2E setup boots the application and runs `seedAccounts` for each spec file. It empties every queue before seeding and after each test, so leftover jobs never reach later mocks. It does not load the full banking dataset: create the rows a spec depends on with `BankingFixtures`.
-- `scripts/seed-data/seed.constants.ts` holds the synthetic accounts. A test that changes account data uses its flow's account, not the shared `VERIFIED` one; one needing its own banking totals uses an isolated user.
+- `scripts/seed-data/seed.constants.ts` holds the synthetic accounts. Among E2E specs, only the sign-in ones use them ("Test lint").
 - `npm run db:seed`, web E2E and Lighthouse run the full seed (`scripts/seed.ts`): API E2E accounts, development data, Lighthouse's owners (`apps/web/lighthouse/sign-in.cjs`) and web E2E's lifted sign-up limit.
 - `seedBankingData` is a full synthetic dataset with fixed row IDs, not a fixture factory: assert nothing on its exact contents.
 - Data a test counts as a whole goes under its own user (as in `scripts/seed-data/seed-recurring-data.ts`), so default pagination fixtures keep their counts.
@@ -44,6 +44,15 @@
 - Keep a helper in its spec until several specs need the same contract, then move it into `test/utils` or `test/fixtures`; build no generic repository or provider mocks.
 - Split a spec only when the setup gets clearer: each file boots its own application and schema, so splitting doesn't speed tests.
 - A test of what a categorization sweep sends runs in its own spec file, so no other test's waiting rows are in the database.
+
+## Test lint
+
+`eslint.config.js` holds the spec rules. Two shape how an E2E spec is written:
+
+- `jest.spyOn` works only on `SPY_SEAMS`: outside providers, clocks, database and Redis faults, loggers. For any other service, assert what it causes: a reply, a stored row, a queued job, an email.
+- Only the sign-in specs in `SEEDED_ACCOUNT_SPECS` import seeded accounts. Other specs make a fresh owner.
+
+`eslint-rules/test-exemptions.json` lists older specs and the rules they break. Entries are only removed; CI fails on a new one. A moved spec takes its entry along, a spec split from it gets none.
 
 ## Web E2E against this API
 

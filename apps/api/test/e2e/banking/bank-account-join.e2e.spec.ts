@@ -17,12 +17,12 @@ import {DataSource, In, Repository} from 'typeorm';
 import {Clock} from '@core/time/clock';
 import {AccountDeletionService} from '@modules/account/account-deletion.service';
 import {Account} from '@modules/account/account.entity';
-import {BankAccountKeptApart} from '@modules/banking/bank-account-kept-apart.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
-import type {EnableBankingTransaction} from '@modules/banking/enable-banking.types';
+import {BankAccountKeptApart} from '@modules/banking/connections/bank-account-kept-apart.entity';
+import {DerivedDataRefreshService} from '@modules/banking/derived-data-refresh.service';
 import {BankAccountJoinUndoService} from '@modules/banking/join-undo/bank-account-join-undo.service';
-import {AccountHistoryWriterService} from '@modules/banking/services/account-history-writer.service';
-import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
+import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
+import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
 import {BankImportDoubtfulRow} from '@modules/file-import/bank-import-doubtful-row.entity';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 

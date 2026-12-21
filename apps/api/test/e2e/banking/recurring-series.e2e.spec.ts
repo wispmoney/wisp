@@ -11,9 +11,11 @@ import {randomUUID} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
 import {ArrayContains, DataSource, In, type QueryDeepPartialEntity, Repository, SelectQueryBuilder} from 'typeorm';
 
-import {RECOMPUTE_OWN_TRANSFERS_JOB} from '@core/queue/queue.constants';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
+import {RECOMPUTE_OWN_TRANSFERS_JOB} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion-queue.constants';
+import {BankTransactionAmountConversionProcessor} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion.processor';
+import {BankTransactionAmountConversionJobData} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion.queue.service';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
@@ -26,10 +28,8 @@ import {
 	RecurringSeriesService,
 } from '@modules/banking/recurring/recurring-series.service';
 import {RecurringSnapshot} from '@modules/banking/recurring/recurring-snapshot.entity';
-import {BankTransactionAmountConversionProcessor} from '@modules/banking/services/bank-transaction-amount-conversion.processor';
-import {BankTransactionAmountConversionJobData} from '@modules/banking/services/bank-transaction-amount-conversion.queue.service';
-import {ReportScopeService} from '@modules/banking/services/report-scope.service';
-import {parseCents} from '@modules/banking/summary/bank-transaction-summary';
+import {parseCents} from '@modules/banking/reports/bank-transaction-summary';
+import {ReportScopeService} from '@modules/banking/reports/report-scope.service';
 
 import {
 	BankingFixtures,

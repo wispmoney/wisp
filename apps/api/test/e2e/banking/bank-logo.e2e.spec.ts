@@ -7,7 +7,7 @@ import TestAgent from 'supertest/lib/agent';
 import {REDIS} from '@core/redis/redis.constants';
 import {AccountService} from '@modules/account/account.service';
 import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site-fetcher';
-import {EnableBankingClient} from '@modules/banking/services/enable-banking.client';
+import {EnableBankingClient} from '@modules/banking/sync/enable-banking.client';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';

@@ -16,45 +16,45 @@ import TestAgent from 'supertest/lib/agent';
 import {DataSource, In, Not, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {
-	BANK_CONNECTION_SYNC_QUEUE,
-	DISPATCH_BANK_CONNECTION_SYNCS_JOB,
-	SYNC_BANK_CONNECTION_JOB,
-} from '@core/queue/queue.constants';
 import {REDIS} from '@core/redis/redis.constants';
 import {dateInAppTimeZone, dateInTimeZone} from '@core/time/app-time-zone';
 import {AccountDeletionService} from '@modules/account/account-deletion.service';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
-import {BankAccountBalance} from '@modules/banking/bank-account-balance.entity';
+import {BankTransactionAmountConversionQueueService} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion.queue.service';
+import {BankTransactionFxRate} from '@modules/banking/amount-conversion/bank-transaction-fx-rate.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
-import {BankConnectionCallbackResult} from '@modules/banking/bank-connection-callback-result';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {nameBankIdentity} from '@modules/banking/bank-identity';
-import {BankSyncRun} from '@modules/banking/bank-sync-run.entity';
 import {
 	BANK_TRANSACTION_FINANCIAL_EVENT_RULE_VERSION,
 	BANK_TRANSACTION_FINANCIAL_EVENT_SOURCES,
 	BANK_TRANSACTION_FINANCIAL_EVENT_TYPES,
 } from '@modules/banking/bank-transaction-financial-event';
-import {BankTransactionFxRate} from '@modules/banking/bank-transaction-fx-rate.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
+import {resolveDurationMs} from '@modules/banking/banking-sync.constants';
 import {addDays} from '@modules/banking/banking.utils';
+import {BankConnectionCallbackResult} from '@modules/banking/connections/bank-connection-callback-result';
+import {BankingAuthorizationStateService} from '@modules/banking/connections/banking-authorization-state.service';
+import {BankingEncryptionService} from '@modules/banking/connections/banking-encryption.service';
+import {BankAccountBalance} from '@modules/banking/sync/bank-account-balance.entity';
+import {BankSyncRun} from '@modules/banking/sync/bank-sync-run.entity';
+import {BankingConnectionLockService} from '@modules/banking/sync/banking-connection-lock.service';
+import {
+	BANK_CONNECTION_SYNC_QUEUE,
+	DISPATCH_BANK_CONNECTION_SYNCS_JOB,
+	SYNC_BANK_CONNECTION_JOB,
+} from '@modules/banking/sync/banking-sync-queue.constants';
+import {BankingSyncQueueService} from '@modules/banking/sync/banking-sync-queue.service';
+import {BankingSyncProcessor} from '@modules/banking/sync/banking-sync.processor';
+import {BankingSyncService} from '@modules/banking/sync/banking-sync.service';
+import {EnableBankingClient, EnableBankingClientError} from '@modules/banking/sync/enable-banking.client';
 import {
 	EnableBankingBalance,
 	EnableBankingSession,
 	EnableBankingTransaction,
-} from '@modules/banking/enable-banking.types';
-import {AccountHistoryWriterService} from '@modules/banking/services/account-history-writer.service';
-import {BankTransactionAmountConversionQueueService} from '@modules/banking/services/bank-transaction-amount-conversion.queue.service';
-import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
-import {BankingConnectionLockService} from '@modules/banking/services/banking-connection-lock.service';
-import {BankingEncryptionService} from '@modules/banking/services/banking-encryption.service';
-import {BankingSyncQueueService} from '@modules/banking/services/banking-sync-queue.service';
-import {resolveDurationMs} from '@modules/banking/services/banking-sync.constants';
-import {BankingSyncProcessor} from '@modules/banking/services/banking-sync.processor';
-import {BankingSyncService} from '@modules/banking/services/banking-sync.service';
-import {EnableBankingClient, EnableBankingClientError} from '@modules/banking/services/enable-banking.client';
+} from '@modules/banking/sync/enable-banking.types';
+import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {
@@ -2441,7 +2441,7 @@ describe('BankConnectionController', () => {
 		);
 	});
 
-	it('removes pending rows a complete fetch no longer returns and keeps pending own transfers out of totals, so totals count each payment once', async () => {
+	it('removes pending rows missing from a complete fetch and keeps pending own transfers out of totals, so totals count each payment once', async () => {
 		const {connection, bankAccount} = await createAuthorizedConnection('pending-lifecycle-session');
 		const firstDay = addDays(dateInAppTimeZone(new Date()), -30);
 		const day = (offset: number) => addDays(firstDay, offset);
@@ -3713,7 +3713,7 @@ describe('BankConnectionController', () => {
 		}
 	});
 
-	it('expires the connection when the provider reports its session no longer authorized', async () => {
+	it('expires the connection when the provider reports its session revoked', async () => {
 		const {connection} = await createAuthorizedConnection('session-revoked-status');
 		getSessionAccounts.mockResolvedValueOnce({status: 'REVOKED', accountIds: []});
 		getAccountBalances.mockClear();

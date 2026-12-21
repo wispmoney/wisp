@@ -581,7 +581,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 		);
 		it.each([
 			[
-				'answers in text instead of calling the tool',
+				'answers in text without calling the tool',
 				[{type: 'text', text: JSON.stringify({classifications: [classification()]})}],
 			],
 			['calls another tool', [structuredOutput({classifications: [classification()]}, 'web_search')]],

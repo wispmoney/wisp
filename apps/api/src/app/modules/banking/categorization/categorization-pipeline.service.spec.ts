@@ -1,8 +1,3 @@
-import {
-	BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE,
-	CATEGORIZE_BANK_TRANSACTIONS_JOB,
-} from '@core/queue/queue.constants';
-
 import {createBankTransaction} from '../../../../../test/fixtures/bank-transaction.fixture';
 import {
 	CATEGORIZATION_OWNER_ID,
@@ -22,6 +17,10 @@ import {
 	BankTransactionCategorizationUnavailableError,
 } from './bank-transaction-categorization.provider';
 import {BankTransactionCategorizationInput} from './bank-transaction-categorization.types';
+import {
+	BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE,
+	CATEGORIZE_BANK_TRANSACTIONS_JOB,
+} from './categorization-queue.constants';
 import {categorizationRetryDelay} from './categorization-scheduler.service';
 
 const ORDINARY_ATTEMPTS = 3;
@@ -182,7 +181,7 @@ describe('CategorizationPipeline', () => {
 		expect(renewals.map(({ids}) => ids.length)).toEqual([2, 1]);
 	});
 
-	it('does not send a group the batch no longer holds', async () => {
+	it('sends only the groups the batch holds', async () => {
 		const first = createBankTransaction({id: 'first-merchant', counterpartyName: 'Example Cafe'});
 		const second = createBankTransaction({id: 'second-merchant', counterpartyName: 'Example Shop'});
 		const queryBuilder = createUpdateQueryBuilder([claimedRows(first.id, second.id), {affected: 1}, claimedRows()]);
@@ -307,7 +306,7 @@ describe('CategorizationPipeline', () => {
 		]);
 	});
 
-	it('persists the actual result provider and model instead of configured defaults', async () => {
+	it('persists the provider and model the result names', async () => {
 		const transaction = createBankTransaction({id: 'routed-transaction'});
 		const result = {
 			correlationId: transaction.id,

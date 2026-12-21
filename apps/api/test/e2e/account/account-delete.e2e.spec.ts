@@ -12,23 +12,23 @@ import {ACCOUNT_DELETED_EMAIL_SUBJECT} from '@modules/account/account-deletion.s
 import {accountRedisKeys} from '@modules/account/account-redis-keys';
 import {Account} from '@modules/account/account.entity';
 import {signupCodeKey} from '@modules/account/auth-secret-keys';
-import {BankAccountBalance} from '@modules/banking/bank-account-balance.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {BankingSyncOwnershipLostError} from '@modules/banking/errors/banking-sync-ownership-lost.error';
-import {PendingProviderDelete} from '@modules/banking/pending-provider-delete.entity';
-import {AccountHistoryWriterService} from '@modules/banking/services/account-history-writer.service';
-import {BankingAuthorizationStateService} from '@modules/banking/services/banking-authorization-state.service';
-import {CONSENT_REVOCATION_TIMEOUT_MS} from '@modules/banking/services/banking-consent-revocation.service';
-import {BankingEncryptionService} from '@modules/banking/services/banking-encryption.service';
-import {BankingSyncService} from '@modules/banking/services/banking-sync.service';
-import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
-import {EnableBankingClient, EnableBankingClientError} from '@modules/banking/services/enable-banking.client';
+import {BankingAuthorizationStateService} from '@modules/banking/connections/banking-authorization-state.service';
+import {CONSENT_REVOCATION_TIMEOUT_MS} from '@modules/banking/connections/banking-consent-revocation.service';
+import {BankingEncryptionService} from '@modules/banking/connections/banking-encryption.service';
+import {PendingProviderDelete} from '@modules/banking/connections/pending-provider-delete.entity';
 import {
 	BANK_DISCONNECT_ATTEMPTS,
 	BANK_DISCONNECT_FAILED_SUBJECT,
-} from '@modules/banking/services/pending-provider-delete.service';
+} from '@modules/banking/connections/pending-provider-delete.service';
+import {DerivedDataRefreshService} from '@modules/banking/derived-data-refresh.service';
+import {BankingSyncOwnershipLostError} from '@modules/banking/errors/banking-sync-ownership-lost.error';
+import {BankAccountBalance} from '@modules/banking/sync/bank-account-balance.entity';
+import {BankingSyncService} from '@modules/banking/sync/banking-sync.service';
+import {EnableBankingClient, EnableBankingClientError} from '@modules/banking/sync/enable-banking.client';
+import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {seedBankingData} from '../../../scripts/seed-data/seed-banking-data';
@@ -651,7 +651,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 		}
 	}, 30_000);
 
-	it('makes a sync write wait for an account deletion still in progress, then refuses it as no longer the run owner', async () => {
+	it('makes a sync write wait for an account deletion still in progress, then refuses it as not the run owner', async () => {
 		const {
 			id: accountId,
 			credentials: {password},

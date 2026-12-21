@@ -10,30 +10,30 @@ import type {
 import {createHash} from 'node:crypto';
 import {DataSource} from 'typeorm';
 
-import {invalidRequest} from '@core/errors/wisp-error';
+import {invalidRequest} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
+import {BankTransactionAmountConversionService} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion.service';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {PENDING_STATUS} from '@modules/banking/bank-transaction-row-rules';
 import {BANK_TRANSACTION_TYPES} from '@modules/banking/bank-transaction-type';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
+import {BANK_SYNC_STATUSES} from '@modules/banking/banking-sync.constants';
 import {getMerchantKeyName} from '@modules/banking/categorization/bank-transaction-merchant-key';
 import {CategoryFieldsUpdate} from '@modules/banking/categorization/category-fields';
-import type {EnableBankingTransaction} from '@modules/banking/enable-banking.types';
+import {BankAccountSettingsService} from '@modules/banking/connections/bank-account-settings.service';
+import {DerivedDataChange, DerivedDataRefreshService} from '@modules/banking/derived-data-refresh.service';
 import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
+import {fillMissingDates} from '@modules/banking/sync/enable-banking.client';
+import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
+import {TagService} from '@modules/banking/tags/tag.service';
 import {
 	AccountHistoryWrite,
 	AccountHistoryWriterService,
-} from '@modules/banking/services/account-history-writer.service';
-import {BankAccountSettingsService} from '@modules/banking/services/bank-account-settings.service';
-import {BankTransactionAmountConversionService} from '@modules/banking/services/bank-transaction-amount-conversion.service';
-import {BankTransactionService} from '@modules/banking/services/bank-transaction.service';
-import {BANK_SYNC_STATUSES} from '@modules/banking/services/banking-sync.constants';
-import {DerivedDataChange, DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
-import {fillMissingDates} from '@modules/banking/services/enable-banking.client';
-import {TagService} from '@modules/banking/tags/tag.service';
+} from '@modules/banking/transactions/account-history-writer.service';
+import {BankTransactionService} from '@modules/banking/transactions/bank-transaction.service';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
 import {BankingFixtures} from '../../../../scripts/seed-data/banking-fixtures';

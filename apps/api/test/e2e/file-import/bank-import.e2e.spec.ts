@@ -32,26 +32,26 @@ import {DataSource, EntitySubscriberInterface, In, IsNull, Repository} from 'typ
 import {dateInAppTimeZone, dateInTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 import {BankConnectionAlertService} from '@modules/banking/alerts/bank-connection-alert.service';
+import {BankTransactionAmountConversionQueueService} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion.queue.service';
+import {lockReportingCurrencyForChange} from '@modules/banking/amount-conversion/reporting-currency';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {bicBankIdentity} from '@modules/banking/bank-identity';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
+import {BankTransaction} from '@modules/banking/bank-transaction.entity';
+import {addDays} from '@modules/banking/banking.utils';
+import {BankingEncryptionService} from '@modules/banking/connections/banking-encryption.service';
+import {FileAccountBalanceService} from '@modules/banking/connections/file-account-balance.service';
+import {RecurringSeriesHide} from '@modules/banking/recurring/recurring-series-hide.entity';
+import {BankingConnectionLockService} from '@modules/banking/sync/banking-connection-lock.service';
+import {BankingSyncQueueService} from '@modules/banking/sync/banking-sync-queue.service';
+import {BankingSyncService} from '@modules/banking/sync/banking-sync.service';
+import {EnableBankingClient} from '@modules/banking/sync/enable-banking.client';
+import {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 import {
 	createBankTransactionStableIdentityGroupKey,
 	createBankTransactionStableIdentityKey,
-} from '@modules/banking/bank-transaction-identity';
-import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {addDays} from '@modules/banking/banking.utils';
-import {EnableBankingTransaction} from '@modules/banking/enable-banking.types';
-import {RecurringSeriesHide} from '@modules/banking/recurring/recurring-series-hide.entity';
-import {lockReportingCurrencyForChange} from '@modules/banking/reporting-currency';
-import {BankTransactionAmountConversionQueueService} from '@modules/banking/services/bank-transaction-amount-conversion.queue.service';
-import {BankingConnectionLockService} from '@modules/banking/services/banking-connection-lock.service';
-import {BankingEncryptionService} from '@modules/banking/services/banking-encryption.service';
-import {BankingSyncQueueService} from '@modules/banking/services/banking-sync-queue.service';
-import {BankingSyncService} from '@modules/banking/services/banking-sync.service';
-import {EnableBankingClient} from '@modules/banking/services/enable-banking.client';
-import {FileAccountBalanceService} from '@modules/banking/services/file-account-balance.service';
+} from '@modules/banking/transactions/bank-transaction-identity';
 import {BankImportUploadQueue} from '@modules/file-import/api/bank-import-upload-queue';
 import {BankCoverageDigestService} from '@modules/file-import/bank-coverage-digest.service';
 import {BankImportDoubtfulRow} from '@modules/file-import/bank-import-doubtful-row.entity';
@@ -2591,7 +2591,7 @@ describe('Bank imports', () => {
 		expect(await transactions.countBy({bankAccountId: othersAccount.id})).toBe(0);
 	});
 
-	it('refuses a statement that names no account when only a coincidental few of its rows within the dates the synced account holds are stored there, also when bank sync no longer reports that account', async () => {
+	it('refuses a statement that names no account when only a coincidental few of its rows within the dates the synced account holds are stored there, also when bank sync has stopped reporting that account', async () => {
 		const {owner, agent} = await createOwner();
 		const {account: synced} = await createSyncedRevolutAccount(owner);
 		await bankAccounts.update({id: synced.id}, {isActive: false});

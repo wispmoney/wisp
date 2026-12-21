@@ -1,0 +1,75 @@
+{
+	"src/app/modules/banking/categorization/providers/claude-bank-transaction-categorization.provider.spec.ts": [
+		"jest/no-conditional-expect",
+		"max-lines"
+	],
+	"src/app/modules/banking/connections/banking-encryption.service.spec.ts": ["jest/no-conditional-expect"],
+	"src/app/modules/banking/merchant-logos/merchant-logo-mask.spec.ts": ["jest/no-conditional-expect"],
+	"src/app/modules/banking/recurring/recurring-payee-identity.spec.ts": ["jest/no-conditional-expect"],
+	"src/app/modules/banking/recurring/recurring-series-detection.spec.ts": ["jest/no-conditional-expect", "max-lines"],
+	"src/app/modules/banking/reports/calendar.spec.ts": ["jest/no-conditional-expect"],
+	"src/app/modules/banking/sync/enable-banking.client.spec.ts": ["max-lines"],
+	"src/app/modules/file-import/bank-import-layout.service.spec.ts": ["max-lines"],
+	"src/app/modules/file-import/parsers/csv-layout-reader.spec.ts": ["max-lines"],
+	"test/e2e/account/account-delete.e2e.spec.ts": ["no-restricted-imports", "wisp/spy-seams"],
+	"test/e2e/account/account.e2e.spec.ts": ["no-restricted-imports"],
+	"test/e2e/auth/auth-guard.e2e.spec.ts": ["jest/no-conditional-expect"],
+	"test/e2e/auth/change-email.e2e.spec.ts": ["jest/no-standalone-expect", "no-restricted-imports", "wisp/spy-seams"],
+	"test/e2e/auth/change-password.e2e.spec.ts": ["no-restricted-imports"],
+	"test/e2e/auth/personal-access-tokens.e2e.spec.ts": ["no-restricted-imports"],
+	"test/e2e/auth/reset-password.e2e.spec.ts": ["no-restricted-imports"],
+	"test/e2e/auth/sessions.e2e.spec.ts": ["jest/no-standalone-expect", "wisp/spy-seams"],
+	"test/e2e/auth/signup.e2e.spec.ts": ["wisp/spy-seams"],
+	"test/e2e/banking/account-history-writer.e2e.spec.ts": ["max-lines", "wisp/spy-seams"],
+	"test/e2e/banking/ai-categorization-switch.e2e.spec.ts": ["wisp/spy-seams"],
+	"test/e2e/banking/bank-account-join.e2e.spec.ts": ["max-lines", "wisp/spy-seams"],
+	"test/e2e/banking/bank-connection.e2e.spec.ts": [
+		"jest/no-conditional-expect",
+		"max-lines",
+		"no-restricted-imports",
+		"wisp/spy-seams"
+	],
+	"test/e2e/banking/bank-logo.e2e.spec.ts": ["no-restricted-imports"],
+	"test/e2e/banking/bank-sync-capability.e2e.spec.ts": ["wisp/spy-seams"],
+	"test/e2e/banking/bank-transaction-amount-conversion.e2e.spec.ts": ["no-restricted-imports"],
+	"test/e2e/banking/bank-transaction-bulk-category.e2e.spec.ts": ["wisp/spy-seams"],
+	"test/e2e/banking/bank-transaction-categorization-data.ts": ["no-restricted-imports"],
+	"test/e2e/banking/bank-transaction-categorization.e2e.spec.ts": [
+		"jest/no-standalone-expect",
+		"max-lines",
+		"no-restricted-imports"
+	],
+	"test/e2e/banking/bank-transaction-category-impact.e2e.spec.ts": ["jest/no-standalone-expect"],
+	"test/e2e/banking/bank-transaction-summary.e2e.spec.ts": ["max-lines", "no-restricted-imports"],
+	"test/e2e/banking/bank-transaction.e2e.spec.ts": [
+		"jest/no-standalone-expect",
+		"max-lines",
+		"no-restricted-imports"
+	],
+	"test/e2e/banking/correction-undo.e2e.spec.ts": ["jest/no-conditional-expect", "max-lines", "wisp/spy-seams"],
+	"test/e2e/banking/currency-exchange.e2e.spec.ts": ["no-restricted-imports"],
+	"test/e2e/banking/merchant-logo.e2e.spec.ts": ["jest/no-standalone-expect", "max-lines", "wisp/spy-seams"],
+	"test/e2e/banking/merchant-spending.e2e.spec.ts": ["wisp/spy-seams"],
+	"test/e2e/banking/processor-collected-business-identity.e2e.spec.ts": ["no-restricted-imports"],
+	"test/e2e/banking/recurring-series.e2e.spec.ts": [
+		"jest/no-conditional-expect",
+		"max-lines",
+		"no-restricted-imports",
+		"wisp/spy-seams"
+	],
+	"test/e2e/banking/report-periods.e2e.spec.ts": ["max-lines"],
+	"test/e2e/banking/report-scope.e2e.spec.ts": ["jest/no-conditional-expect", "max-lines", "wisp/spy-seams"],
+	"test/e2e/banking/reporting-currency.e2e.spec.ts": ["jest/no-conditional-expect"],
+	"test/e2e/file-import/bank-import-disabled.e2e.spec.ts": ["no-restricted-imports"],
+	"test/e2e/file-import/bank-import-mapper.e2e.spec.ts": ["max-lines"],
+	"test/e2e/file-import/bank-import.e2e.spec.ts": ["max-lines", "wisp/spy-seams"],
+	"test/e2e/mcp/mcp.e2e.spec.ts": [
+		"jest/no-conditional-expect",
+		"max-lines",
+		"no-restricted-imports",
+		"wisp/spy-seams"
+	],
+	"test/e2e/monitoring/error-tracking.e2e.spec.ts": ["wisp/spy-seams"],
+	"test/e2e/notifications/import-reminders.e2e.spec.ts": ["wisp/spy-seams"],
+	"test/utils/auth-utils.ts": ["wisp/spy-seams"]
+}

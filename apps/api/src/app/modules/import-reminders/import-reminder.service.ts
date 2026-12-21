@@ -14,20 +14,21 @@ import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {EmailService} from '@core/email/email.service';
-import {WispError} from '@core/errors/wisp-error';
+import {WispError} from '@core/errors/wisp.error';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
-import {
-	IMPORT_REMINDER_QUEUE,
-	IMPORT_REMINDER_SCHEDULER_ID,
-	SEND_IMPORT_REMINDERS_JOB,
-} from '@core/queue/queue.constants';
 import {dateInTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {sqlHiddenAccount} from '@modules/banking/bank-transaction-row-rules';
+import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
 import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
-import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
+
+import {
+	IMPORT_REMINDER_QUEUE,
+	IMPORT_REMINDER_SCHEDULER_ID,
+	SEND_IMPORT_REMINDERS_JOB,
+} from './import-reminder-queue.constants';
 
 export const IMPORT_REMINDER_SUBJECT = 'Time to import your bank statement';
 const reminderError = WispError.family(IMPORT_REMINDER_ERROR_MESSAGES);
