@@ -21,7 +21,7 @@ import type {
 import {CUSTOM_PERIOD_RANGE, REPORT_CUSTOM_PERIOD_LENGTH} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
-import {PERIOD_SPENDING_FUTURE_PERIOD} from '@modules/banking/api/constants/banking-messages.constants';
+import {PERIOD_SPENDING_FUTURE_PERIOD, rangeTooLong} from '@modules/banking/api/constants/banking-messages.constants';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
@@ -753,6 +753,17 @@ describe('Report periods', () => {
 			expect(response.body).toMatchObject({
 				code: 'invalid_request',
 				fields: expect.arrayContaining([{field, rule}]),
+			});
+		});
+
+		it('refuses a chart by an interval too short for the scope period', async () => {
+			const refused = await agent
+				.get(`${LIST}/balance-trend`)
+				.query({...inScope('custom', '2026-01-01', '2026-04-30'), interval: 'day'})
+				.expect(400);
+			expect(refused.body).toMatchObject({
+				code: 'invalid_request',
+				fields: [{field: 'interval', rule: rangeTooLong('day')}],
 			});
 		});
 	});

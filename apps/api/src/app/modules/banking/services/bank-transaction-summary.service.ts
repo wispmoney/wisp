@@ -39,8 +39,6 @@ import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
 import {
-	BANKING_BALANCE_TREND_RANGE,
-	BANKING_TRANSACTION_CASH_FLOW_RANGE,
 	BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH,
 	PERIOD_SPENDING_FUTURE_PERIOD,
 } from '../api/constants/banking-messages.constants';
@@ -508,7 +506,7 @@ export class BankTransactionSummaryService {
 		const calendar = reportCalendar(owner, scope);
 		const {from, to, first} = chartRange(query, scope, calendar);
 		const starts = periodStarts(interval, from, to, asOf, calendar);
-		if (!starts) throw rangeRefusal(scope, {from, to, asOf}, BANKING_TRANSACTION_CASH_FLOW_RANGE);
+		if (!starts) throw rangeRefusal(scope, {interval, from, to, asOf});
 
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const firstDay = first ?? starts[0];
@@ -553,7 +551,7 @@ export class BankTransactionSummaryService {
 		const calendar = reportCalendar(owner, scope);
 		const {from, to, first} = chartRange(query, scope, calendar);
 		const starts = periodStarts(interval, from, to, asOf, calendar);
-		if (!starts) throw rangeRefusal(scope, {from, to, asOf}, BANKING_BALANCE_TREND_RANGE);
+		if (!starts) throw rangeRefusal(scope, {interval, from, to, asOf});
 
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const firstDay = first ?? starts[0];

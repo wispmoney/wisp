@@ -39,7 +39,7 @@ import {
 import {AiLimitsService} from '../categorization/limits/ai-limits.service';
 import {ClaudeBankTransactionCategorizationProvider} from '../categorization/providers/claude-bank-transaction-categorization.provider';
 import merchantContract from '../categorization/providers/claude-merchant-contract.json';
-import {merchantError} from '../errors/banking-errors';
+import {merchantLogoNotFound} from '../errors/banking-errors';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {LogoDevClient} from './logo-dev.client';
 import {toMerchantDomain} from './merchant-domain';
@@ -373,7 +373,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 	}
 
 	async getLogoImage(accountId: string, logoId: string, version: string): Promise<Buffer> {
-		if (!this.isEnabled()) throw merchantError(404, 'merchant_logo_not_found');
+		if (!this.isEnabled()) throw merchantLogoNotFound();
 		const logo = await this.logos
 			.createQueryBuilder('logo')
 			.addSelect('logo.image')
@@ -389,7 +389,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			})
 			.limit(1)
 			.getOne();
-		if (!logo?.image) throw merchantError(404, 'merchant_logo_not_found');
+		if (!logo?.image) throw merchantLogoNotFound();
 		return logo.image;
 	}
 

@@ -24,7 +24,7 @@ import {PersonalAccessTokenService} from '@core/personal-access-token/personal-a
 import {REDIS} from '@core/redis/redis.constants';
 import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
-import {BANKING_TRANSACTION_CASH_FLOW_RANGE} from '@modules/banking/api/constants/banking-messages.constants';
+import {RANGE_BACKWARDS} from '@modules/banking/api/constants/banking-messages.constants';
 import {McpController} from '@modules/banking/api/mcp.controller';
 import {BankConnectionQueryService} from '@modules/banking/services/bank-connection-query.service';
 
@@ -689,7 +689,7 @@ describe('Hosted MCP', () => {
 						{
 							type: 'text',
 							text: refusalText(400, {
-								fields: [{field: 'to', rule: BANKING_TRANSACTION_CASH_FLOW_RANGE}],
+								fields: [{field: 'to', rule: RANGE_BACKWARDS}],
 								code: INVALID_REQUEST_CODE,
 								message: INVALID_REQUEST_MESSAGE,
 							}),

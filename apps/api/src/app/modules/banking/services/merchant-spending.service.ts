@@ -23,7 +23,7 @@ import {
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
-import {MERCHANT_PERIODS_RANGE, MERCHANT_RANKING_FUTURE_PERIOD} from '../api/constants/banking-messages.constants';
+import {MERCHANT_RANKING_FUTURE_PERIOD} from '../api/constants/banking-messages.constants';
 import {CARD_PREFIX_PATTERN, normalizeBankTransactionText} from '../bank-transaction-display';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
@@ -155,7 +155,7 @@ export class MerchantSpendingService {
 		const calendar = reportCalendar(owner, scope);
 		const {from, to, first} = chartRange(query, scope, calendar);
 		const starts = periodStarts(interval, from, to, asOf, calendar);
-		if (!starts) throw rangeRefusal(scope, {from, to, asOf}, MERCHANT_PERIODS_RANGE);
+		if (!starts) throw rangeRefusal(scope, {interval, from, to, asOf});
 		const findTotals = async (
 			days: DateRange,
 			report?: Pick<Report, 'bankAccountIds' | 'calendar'>,

@@ -11,6 +11,7 @@ import {TWO_FACTOR_TURNED_OFF_SUBJECT} from '@modules/account/security-email.ser
 import {getApp, getSessionCookie, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {createVerifiedAccount, expectInvalidField, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {refusal} from '../../utils/refusal';
 import {authenticatorCode, enableTwoFactor} from '../../utils/two-factor-utils';
 
 describe('Two-factor authentication', () => {
@@ -34,6 +35,10 @@ describe('Two-factor authentication', () => {
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(false);
 
 		expectInvalidField(await agent.post('/auth/two-factor/setup').send({}).expect(400), 'password');
+		await agent
+			.post('/auth/two-factor/enable')
+			.send({code: '000000'})
+			.expect(400, refusal(400, 'two_factor_setup_expired'));
 		const wrongSetupPassword = await agent
 			.post('/auth/two-factor/setup')
 			.send({password: 'example-wrong-password'})

@@ -341,37 +341,40 @@ function refuseStatesNoFetchProduces({statementFiles, accounts}: TestBankDataReq
 	for (const [index, account] of accounts.entries()) {
 		const refuse = (field: keyof TestBankAccountInput, rule: string) =>
 			invalidRequest([{field: `accounts.${index}.${field}`, rule}]);
+		const refuseRow = (
+			field: keyof TestBankTransactionInput,
+			rule: string,
+			breaks: (row: TestBankTransactionInput) => boolean | undefined,
+		) => {
+			const row = account.transactions?.findIndex(breaks) ?? -1;
+			if (row >= 0) throw invalidRequest([{field: `accounts.${index}.transactions.${row}.${field}`, rule}]);
+		};
 		if ((account.syncCoveredFrom === undefined) !== (account.syncCoveredThrough === undefined))
 			throw refuse(
 				account.syncCoveredFrom === undefined ? 'syncCoveredFrom' : 'syncCoveredThrough',
 				'Bank sync covers days from one day through another.',
 			);
-		const manual = account.transactions?.findIndex(
+		refuseRow(
+			'category',
+			'A category the owner chose names the category.',
 			({categorySource, category}) => categorySource === 'MANUAL' && !category,
 		);
-		if (manual !== undefined && manual >= 0)
-			throw invalidRequest([
-				{
-					field: `accounts.${index}.transactions.${manual}.category`,
-					rule: 'A category the owner chose names the category.',
-				},
-			]);
 		if (
 			account.syncCoveredThrough !== undefined &&
 			account.transactionsFetchedThrough !== undefined &&
 			account.syncCoveredThrough !== account.transactionsFetchedThrough
 		)
-			throw refuse(
-				'transactionsFetchedThrough',
-				'A complete bank fetch covers days through the last day it fetched.',
-			);
+			throw refuse('transactionsFetchedThrough', 'Must equal syncCoveredThrough when both are sent.');
 		if (statementFiles && account.syncCoveredFrom !== undefined)
 			throw refuse('syncCoveredFrom', 'Bank sync covers no days of statement-file accounts.');
-		if (statementFiles && account.transactions?.some(({pending}) => pending))
-			throw refuse('transactions', 'Statement files hold booked rows only.');
+		if (statementFiles) refuseRow('pending', 'Statement files hold booked rows only.', ({pending}) => pending);
 		const lastDay = account.transactionsFetchedThrough;
-		if (statementFiles && lastDay && account.transactions?.some(({bookingDate}) => bookingDate! > lastDay))
-			throw refuse('transactions', 'A statement holds no rows after its last day.');
+		if (statementFiles && lastDay)
+			refuseRow(
+				'bookingDate',
+				'A statement holds no rows after its last day.',
+				({bookingDate}) => bookingDate! > lastDay,
+			);
 		if (!statementFiles && account.importedAt !== undefined)
 			throw refuse('importedAt', 'Only statement-file accounts are imported.');
 	}

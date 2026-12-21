@@ -14,7 +14,6 @@ import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
-import {BANKING_TRANSACTION_BREAKDOWN_RANGE} from '../api/constants/banking-messages.constants';
 import {sqlFinancialEvent} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
@@ -71,7 +70,7 @@ export class BankTransactionHistoryService {
 		const calendar = reportCalendar(owner, scope);
 		const {from, to, first} = chartRange(query, scope, calendar);
 		const starts = periodStarts(interval, from, to, asOf, calendar);
-		if (!starts) throw rangeRefusal(scope, {from, to, asOf}, BANKING_TRANSACTION_BREAKDOWN_RANGE);
+		if (!starts) throw rangeRefusal(scope, {interval, from, to, asOf});
 		const range = {interval, by, to, asOf};
 		if (!scope && by === 'allCategories') {
 			const firstDate = await findFirstTransactionDate(this.bankTransactionRepository, owner.id);

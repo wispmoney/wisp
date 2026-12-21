@@ -80,6 +80,7 @@ import {
 	sweepPendingProviderDeletes,
 } from '../../utils/banking-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {refusal} from '../../utils/refusal';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 enableFileImportE2e();
@@ -412,7 +413,7 @@ describe('BankConnectionController', () => {
 				.set('Psu-User-Agent', 'ForgedBrowser/1.0')
 				.set('Psu-Accept', 'application/json')
 				.send({userAgent: 'ForgedBrowser/1.0'})
-				.expect(400);
+				.expect(400, refusal(400, 'browser_details_needed'));
 			expect(response.body.message).toBe(
 				'This bank needs details from your browser to sync. Start the sync from Wisp in your browser.',
 			);
@@ -585,7 +586,7 @@ describe('BankConnectionController', () => {
 				const conflict = await verifiedAgent
 					.post(`/bank-connections/${connection.id}/refresh`)
 					.set('Origin', 'http://localhost:5173')
-					.expect(409);
+					.expect(409, refusal(409, 'sync_running'));
 				expect(conflict.body.message).toBe('A bank sync is already running.');
 				await expect(app.get(BankingSyncService).synchronizeAutomatically(connection.id)).rejects.toMatchObject(
 					{status: 409, message: 'A bank sync is already running.'},
@@ -697,7 +698,7 @@ describe('BankConnectionController', () => {
 			const response = await verifiedAgent
 				.post(`/bank-connections/${connection.id}/refresh`)
 				.set('Origin', 'http://localhost:5173')
-				.expect(409);
+				.expect(409, refusal(409, 'bank_access_ended'));
 			expect(response.body.message).toBe("Wisp's access to this bank has ended. Reconnect the bank.");
 			expect(await bankConnectionRepository.findOneByOrFail({id: connection.id})).toMatchObject({
 				status: 'EXPIRED',
@@ -897,7 +898,9 @@ describe('BankConnectionController', () => {
 
 			pendingWithAccount = await createIncompleteConnection('PENDING_AUTHORIZATION');
 			await fixtures.createBankAccount(pendingWithAccount, {name: 'Pending child account'});
-			await verifiedAgent.delete(`/bank-connections/${pendingWithAccount.id}`).expect(409);
+			await verifiedAgent
+				.delete(`/bank-connections/${pendingWithAccount.id}`)
+				.expect(409, refusal(409, 'connection_not_removable'));
 			expect(await bankConnectionRepository.findOneBy({id: pendingWithAccount.id})).not.toBeNull();
 		} finally {
 			for (const connection of incompleteConnections) await bankConnectionRepository.delete(connection.id);
@@ -1306,7 +1309,7 @@ describe('BankConnectionController', () => {
 		await verifiedAgent
 			.post('/bank-connections/authorize')
 			.send({aspspName: 'Unknown Bank', aspspCountry: 'NL'})
-			.expect(400);
+			.expect(400, refusal(400, 'bank_unavailable'));
 	});
 
 	it('lists supported ASPSPs without exposing provider metadata', async () => {
@@ -1360,7 +1363,9 @@ describe('BankConnectionController', () => {
 	it('returns a sanitized error when supported ASPSPs cannot be loaded', async () => {
 		getAspsps.mockRejectedValueOnce(new EnableBankingClientError('secret-provider-error'));
 
-		const response = await verifiedAgent.get('/bank-connections/aspsps').expect(502);
+		const response = await verifiedAgent
+			.get('/bank-connections/aspsps')
+			.expect(502, refusal(502, 'banks_unavailable'));
 
 		expect(response.body.message).toBe("Couldn't load the list of banks.");
 		expect(JSON.stringify(response.body)).not.toContain('secret-provider-error');
@@ -2082,7 +2087,7 @@ describe('BankConnectionController', () => {
 		const {connection} = await createAuthorizedConnection('transaction-access-check');
 		const transactionPath = `/bank-connections/${connection.id}/transactions`;
 
-		await otherVerifiedAgent.get(transactionPath).expect(404);
+		await otherVerifiedAgent.get(transactionPath).expect(404, refusal(404, 'connection_not_found'));
 		await verifiedAgent.get('/bank-connections/not-a-uuid/transactions').expect(400);
 	});
 

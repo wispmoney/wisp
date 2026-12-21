@@ -9,6 +9,7 @@ import {invalidRequest} from '@core/errors/wisp-error';
 
 import {BankImportRefusalException} from '../bank-import-refusal.exception';
 import {importRequestError} from '../bank-import-request-error';
+import {BANK_IMPORT_MAPPING_FIELD} from '../layout-correction';
 import {MAX_DROP_BYTES, MAX_FILES_PER_DROP, MAX_FILE_BYTES, MULTIPART_ALLOWANCE_BYTES} from '../parsers/parse-limits';
 import {BankImportUploadQueue, ReleaseUploadSlot, UploadWaitEnded} from './bank-import-upload-queue';
 
@@ -17,7 +18,7 @@ const UNEXPECTED_FIELD = 'Unexpected field.';
 export const BANK_IMPORT_ACCOUNT_FIELD = 'bankAccountId';
 export const BANK_IMPORT_ACCOUNT_CHOICES_FIELD = 'accountChoices';
 export const BANK_IMPORT_BANK_FIELD = 'bankId';
-export const BANK_IMPORT_MAPPING_FIELD = 'mapping';
+
 const TEXT_FIELDS: readonly string[] = [
 	BANK_IMPORT_ACCOUNT_FIELD,
 	BANK_IMPORT_ACCOUNT_CHOICES_FIELD,

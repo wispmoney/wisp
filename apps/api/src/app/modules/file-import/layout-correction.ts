@@ -3,21 +3,13 @@ import type {
 	BankImportLayoutField,
 	CorrectBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
-import {BANK_IMPORT_LAYOUT_FIELDS} from '@wisp/contracts';
-import {z} from 'zod';
+import {correctBankImportLayoutProposalRequestSchema} from '@wisp/contracts';
 
 import {invalidRequest} from '@core/errors/wisp-error';
 import {invalidSchemaRequest} from '@core/validation/zod-validation.pipe';
 
 import {BankImportLayoutRefusalException} from './bank-import-layout-refusal.exception';
-import {
-	CSV_DATE_FORMATS,
-	CsvAmount,
-	CsvByDirection,
-	CsvLayout,
-	MAX_LAYOUT_COLUMNS,
-	csvLayoutColumnCount,
-} from './parsers/csv-layout';
+import {CSV_DATE_FORMATS, CsvAmount, CsvByDirection, CsvLayout, csvLayoutColumnCount} from './parsers/csv-layout';
 
 const refuse = (code: BankImportLayoutErrorCode, details: {column?: number} = {}) =>
 	new BankImportLayoutRefusalException(400, code, details);
@@ -33,6 +25,7 @@ const AMOUNT_FIELDS: Record<CsvAmount['kind'], readonly BankImportLayoutField[]>
 	direction: ['amount', 'direction'],
 	debitCredit: ['moneyOut', 'moneyIn'],
 };
+const ANY_AMOUNT_FIELD: ReadonlySet<BankImportLayoutField> = new Set(Object.values(AMOUNT_FIELDS).flat());
 const DATE_FIELDS: ReadonlySet<BankImportLayoutField> = new Set([
 	'date',
 	'transactionDate',
@@ -41,32 +34,19 @@ const DATE_FIELDS: ReadonlySet<BankImportLayoutField> = new Set([
 ]);
 const BY_DIRECTION_FIELDS: ReadonlySet<BankImportLayoutField> = new Set(['counterparty', 'counterpartyAccount']);
 
-const correctionSchema = z.object({
-	columns: z
-		.array(
-			z.object({
-				field: z.enum(BANK_IMPORT_LAYOUT_FIELDS),
-				column: z.number().int().min(1).max(MAX_LAYOUT_COLUMNS),
-				onlyFor: z.enum(['moneyIn', 'moneyOut']).optional(),
-			}),
-		)
-		.max(MAX_LAYOUT_COLUMNS * 2),
-	amount: z.enum(['signed', 'positiveOut', 'direction', 'debitCredit']),
-	direction: z.object({moneyOut: z.string(), moneyIn: z.string()}).nullable(),
-	balance: z.enum(['after', 'before']).nullable(),
-	accountLine: z.number().int().min(1).nullable(),
-	dateFormat: z.enum(CSV_DATE_FORMATS),
-});
+export const BANK_IMPORT_MAPPING_FIELD = 'mapping';
+const refuseMapping = (path: string, rule: string) =>
+	invalidRequest([{field: `${BANK_IMPORT_MAPPING_FIELD}.${path}`, rule}]);
 
-export function parseLayoutCorrection(value: unknown, field: string): CorrectBankImportLayoutProposalRequest {
+export function parseLayoutCorrection(value: unknown): CorrectBankImportLayoutProposalRequest {
 	let parsed: unknown;
 	try {
 		parsed = typeof value === 'string' ? JSON.parse(value) : undefined;
 	} catch {
-		throw invalidRequest([{field, rule: `${field} must be JSON.`}]);
+		throw invalidRequest([{field: BANK_IMPORT_MAPPING_FIELD, rule: 'Must be JSON.'}]);
 	}
-	const correction = correctionSchema.safeParse(parsed);
-	if (!correction.success) throw invalidSchemaRequest(correction.error, [field]);
+	const correction = correctBankImportLayoutProposalRequestSchema.safeParse(parsed);
+	if (!correction.success) throw invalidSchemaRequest(correction.error, [BANK_IMPORT_MAPPING_FIELD]);
 	return correction.data;
 }
 
@@ -78,14 +58,20 @@ export function correctLayout(
 ): {layout: unknown; currencyNeeded: boolean} {
 	const columnCount = csvLayoutColumnCount(proposed);
 	const byColumn = new Map<number, BankImportLayoutField[]>();
-	const byField = new Map<BankImportLayoutField, CorrectBankImportLayoutProposalRequest['columns']>();
-	for (const entry of correction.columns) {
+	type Entry = CorrectBankImportLayoutProposalRequest['columns'][number] & {index: number};
+	const byField = new Map<BankImportLayoutField, Entry[]>();
+	if (!CSV_DATE_FORMATS.some((format) => format === correction.dateFormat))
+		throw refuseMapping('dateFormat', `Must be one of ${CSV_DATE_FORMATS.join(', ')}.`);
+	for (const [index, entry] of correction.columns.entries()) {
 		if (entry.column > columnCount) throw refuse('column_not_in_file', {column: entry.column});
 		if (entry.onlyFor && !BY_DIRECTION_FIELDS.has(entry.field)) {
-			throw refuse('correction_unreadable');
+			throw refuseMapping(
+				`columns.${index}.onlyFor`,
+				`Only ${[...BY_DIRECTION_FIELDS].join(' and ')} can use onlyFor.`,
+			);
 		}
 		byColumn.set(entry.column, [...(byColumn.get(entry.column) ?? []), entry.field]);
-		byField.set(entry.field, [...(byField.get(entry.field) ?? []), entry]);
+		byField.set(entry.field, [...(byField.get(entry.field) ?? []), {...entry, index}]);
 	}
 	for (const [column, fields] of byColumn) {
 		const pendingOnDate =
@@ -94,7 +80,8 @@ export function correctLayout(
 	}
 	const one = (field: BankImportLayoutField): number | undefined => {
 		const entries = byField.get(field) ?? [];
-		if (entries.length > 1) throw refuse('correction_unreadable');
+		if (entries.length > 1)
+			throw refuseMapping(`columns.${entries[1].index}.field`, `Only one column can hold ${field}.`);
 		return entries[0] === undefined ? undefined : entries[0].column - 1;
 	};
 	const byDirection = (field: BankImportLayoutField): number | CsvByDirection | undefined => {
@@ -104,22 +91,27 @@ export function correctLayout(
 		const moneyOut = entries.find(({onlyFor}) => onlyFor === 'moneyOut');
 		if (entries.length === 2 && moneyIn && moneyOut)
 			return {moneyIn: moneyIn.column - 1, moneyOut: moneyOut.column - 1};
-		if (entries.length > 0) throw refuse('correction_unreadable');
+		const last = entries.at(-1);
+		if (last)
+			throw refuseMapping(
+				`columns.${last.index}.onlyFor`,
+				`${field} takes one column without onlyFor, or two: one for moneyIn and one for moneyOut.`,
+			);
 		return undefined;
 	};
 
 	const bookingDate = one('date');
 	if (bookingDate === undefined) throw refuse('date_column_missing');
 	const kind = correction.amount;
-	const amountFields = (['amount', 'direction', 'moneyOut', 'moneyIn'] as const).filter((field) =>
-		byField.has(field),
+	if (!AMOUNT_FIELDS[kind].every((field) => byField.has(field))) throw refuse(AMOUNT_COLUMNS_MISSING[kind]);
+	const extra = correction.columns.findIndex(
+		({field}) => ANY_AMOUNT_FIELD.has(field) && !AMOUNT_FIELDS[kind].includes(field),
 	);
-	if (
-		amountFields.length !== AMOUNT_FIELDS[kind].length ||
-		!AMOUNT_FIELDS[kind].every((field) => amountFields.includes(field as (typeof amountFields)[number]))
-	) {
-		throw refuse(AMOUNT_COLUMNS_MISSING[kind]);
-	}
+	if (extra >= 0)
+		throw refuseMapping(
+			`columns.${extra}.field`,
+			`The ${kind} amount reads only ${AMOUNT_FIELDS[kind].join(' and ')}.`,
+		);
 	let amount: CsvAmount;
 	if (kind === 'debitCredit') {
 		amount = {kind, debitColumn: one('moneyOut')!, creditColumn: one('moneyIn')!};
@@ -134,7 +126,8 @@ export function correctLayout(
 	const balanceColumn = one('balance');
 	if (balanceColumn !== undefined && correction.balance === null) throw refuse('balance_side_missing');
 	const account = one('account');
-	if (account !== undefined && correction.accountLine !== null) throw refuse('correction_unreadable');
+	if (account !== undefined && correction.accountLine !== null)
+		throw refuseMapping('accountLine', 'Must be null when a column holds the account.');
 	const currencyColumn = one('currency');
 	const description = (byField.get('description') ?? []).map(({column}) => column - 1);
 

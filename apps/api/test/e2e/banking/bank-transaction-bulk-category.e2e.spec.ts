@@ -10,6 +10,7 @@ import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fix
 import {getApp} from '../../setup/e2e.setup';
 import {expectValidationMessage} from '../../utils/auth-utils';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {refusal} from '../../utils/refusal';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 const EXAMPLE_CAFE = {description: 'Example Cafe', counterpartyName: 'Example Cafe'};
@@ -316,18 +317,30 @@ describe('Bulk category', () => {
 			[...selection, rows.otherOwnersCafe.id],
 			[...selection, randomUUID()],
 		]) {
-			await agent.post(PREVIEW_PATH).send({transactionIds, category: 'EATING_OUT'}).expect(404);
+			await agent
+				.post(PREVIEW_PATH)
+				.send({transactionIds, category: 'EATING_OUT'})
+				.expect(404, refusal(404, 'transaction_not_found'));
 			for (const scope of ['SELECTED', 'ALL']) {
-				await agent.patch(UPDATE_PATH).send({transactionIds, category: 'EATING_OUT', scope}).expect(404);
+				await agent
+					.patch(UPDATE_PATH)
+					.send({transactionIds, category: 'EATING_OUT', scope})
+					.expect(404, refusal(404, 'transaction_not_found'));
 			}
 		}
 		await otherAgent
 			.patch(UPDATE_PATH)
 			.send({transactionIds: selection, category: 'EATING_OUT', scope: 'ALL'})
-			.expect(404);
+			.expect(404, refusal(404, 'transaction_not_found'));
 		const filter = {search: 'Example Bakery', date: {to: '2026-09-01'}};
-		await agent.post(PREVIEW_PATH).send({filter, category: 'EATING_OUT'}).expect(404);
-		await agent.patch(UPDATE_PATH).send({filter, category: 'EATING_OUT', scope: 'ALL'}).expect(404);
+		await agent
+			.post(PREVIEW_PATH)
+			.send({filter, category: 'EATING_OUT'})
+			.expect(404, refusal(404, 'transaction_not_found'));
+		await agent
+			.patch(UPDATE_PATH)
+			.send({filter, category: 'EATING_OUT', scope: 'ALL'})
+			.expect(404, refusal(404, 'transaction_not_found'));
 
 		expect(await snapshot()).toEqual(before);
 	});

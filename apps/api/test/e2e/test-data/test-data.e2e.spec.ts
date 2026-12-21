@@ -651,7 +651,7 @@ describe('Test-mode bank data', () => {
 				statementFiles: true,
 				accounts: [{transactions: [{amount: '-1.00', bookingDate: '2026-11-01', pending: true}]}],
 			},
-			'accounts.0.transactions',
+			'accounts.0.transactions.0.pending',
 		],
 		[
 			"a statement row after the statement's last day",
@@ -660,11 +660,14 @@ describe('Test-mode bank data', () => {
 				accounts: [
 					{
 						transactionsFetchedThrough: '2026-10-31',
-						transactions: [{amount: '-1.00', bookingDate: '2026-11-01'}],
+						transactions: [
+							{amount: '-1.00', bookingDate: '2026-10-31'},
+							{amount: '-1.00', bookingDate: '2026-11-01'},
+						],
 					},
 				],
 			},
-			'accounts.0.transactions',
+			'accounts.0.transactions.1.bookingDate',
 		],
 		[
 			'an import on a bank connection',

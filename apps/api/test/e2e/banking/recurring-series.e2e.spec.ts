@@ -14,7 +14,7 @@ import {ArrayContains, DataSource, In, type QueryDeepPartialEntity, Repository, 
 import {RECOMPUTE_OWN_TRANSFERS_JOB} from '@core/queue/queue.constants';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
-import {RECURRING_EXPECTED_RANGE} from '@modules/banking/api/constants/banking-messages.constants';
+import {RANGE_BACKWARDS, RECURRING_EXPECTED_TOO_LONG} from '@modules/banking/api/constants/banking-messages.constants';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
@@ -47,6 +47,7 @@ import {getApp, loginAgent} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {createBankingOwner} from '../../utils/banking-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {refusal} from '../../utils/refusal';
 
 const AS_OF = '2026-10-17';
 const MONTHS = ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'];
@@ -684,7 +685,7 @@ describe('RecurringSeries', () => {
 			expect.arrayContaining([expect.objectContaining({name: 'Example Weekly Employer', cadence: 'WEEKLY'})]),
 		);
 		const hiddenKey = seriesKey(retail[0].merchantKey!, 'EUR', retail[0].id);
-		await hide(ownerAgent, hiddenKey).expect(404);
+		await hide(ownerAgent, hiddenKey).expect(404, refusal(404, 'recurring_not_found'));
 		await ownerAgent
 			.get('/bank-transactions')
 			.query({filter: {recurringSeriesKey: hiddenKey}})
@@ -1591,14 +1592,14 @@ describe('RecurringSeries', () => {
 	});
 
 	it.each([
-		['an end before the start', {from: '2027-02-01', to: '2027-01-31'}],
-		['more than 366 days', {from: '2027-02-01', to: '2028-02-02'}],
-	])('refuses expected payments for a range with %s', async (_case, range) => {
+		['an end before the start', {from: '2027-02-01', to: '2027-01-31'}, RANGE_BACKWARDS],
+		['more than 366 days', {from: '2027-02-01', to: '2028-02-02'}, RECURRING_EXPECTED_TOO_LONG],
+	])('refuses expected payments for a range with %s', async (_case, range, rule) => {
 		const {body} = await ownerAgent
 			.get('/recurring-series/expected')
 			.query({asOf: '2027-02-01', ...range})
 			.expect(400);
-		expect(body).toMatchObject({code: 'invalid_request', fields: [{field: 'to', rule: RECURRING_EXPECTED_RANGE}]});
+		expect(body).toMatchObject({code: 'invalid_request', fields: [{field: 'to', rule}]});
 	});
 
 	it('finds rent across a settled status and a change in how the bank names the payee', async () => {
@@ -1686,8 +1687,14 @@ describe('RecurringSeries', () => {
 		});
 		for (const row of excluded) expect(await recurring(ownerAgent, row.id)).toBeNull();
 		const [owned] = await fixtures.transactions.findBy({bankAccountId: ownerBankAccount.id});
-		await otherAgent.get(`/bank-transactions/${owned.id}/recurring`).query({asOf: AS_OF}).expect(404);
-		await ownerAgent.get(`/bank-transactions/${randomUUID()}/recurring`).query({asOf: AS_OF}).expect(404);
+		await otherAgent
+			.get(`/bank-transactions/${owned.id}/recurring`)
+			.query({asOf: AS_OF})
+			.expect(404, refusal(404, 'transaction_not_found'));
+		await ownerAgent
+			.get(`/bank-transactions/${randomUUID()}/recurring`)
+			.query({asOf: AS_OF})
+			.expect(404, refusal(404, 'transaction_not_found'));
 	});
 
 	it.each(['', '2026-02-30', 'invalid'])('rejects an invalid recurring lookup date %p', async (asOf) => {
@@ -2366,11 +2373,11 @@ describe('RecurringSeries', () => {
 				await ownerAgent
 					.patch(`/recurring-series/${joined.key}/continuation`)
 					.send({linked: false})
-					.expect(404);
+					.expect(404, refusal(404, 'recurring_not_found'));
 				await ownerAgent
 					.get('/bank-transactions')
 					.query({filter: {recurringSeriesKey: joined.key}})
-					.expect(404);
+					.expect(404, refusal(404, 'recurring_not_found'));
 				await link(joined.key, false).expect(204);
 				const split = await read();
 				expect(split.series).toHaveLength(2);
@@ -2406,7 +2413,7 @@ describe('RecurringSeries', () => {
 				]);
 				expect(conflicted.series.every(({continuation}) => continuation === null)).toBe(true);
 				expect(await unlinks.findBy({accountId: freshOwner.id})).toEqual(saved);
-				await link(current.key, true).expect(404);
+				await link(current.key, true).expect(404, refusal(404, 'recurring_not_found'));
 				await fixtures.transactions.delete(conflict.id);
 				expect(await read()).toEqual(split);
 				await snapshots.update({accountId: freshOwner.id}, {rulesVersion: 'previous-rules'});
@@ -2554,7 +2561,7 @@ describe('RecurringSeries', () => {
 
 		await hide(ownerAgent, club.key).expect(404);
 		await hide(ownerAgent, club.key, false).expect(404);
-		await hide(ownerAgent, '0'.repeat(32)).expect(404);
+		await hide(ownerAgent, '0'.repeat(32)).expect(404, refusal(404, 'recurring_not_found'));
 		await hide(ownerAgent, 'not-a-key').expect(400);
 		await otherAgent.patch(`/recurring-series/${club.key}/hidden`).send({hidden: 'MAYBE'}).expect(400);
 		await otherAgent.patch(`/recurring-series/${club.key}/hidden`).send({}).expect(400);

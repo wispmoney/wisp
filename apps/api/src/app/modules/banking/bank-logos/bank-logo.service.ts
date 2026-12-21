@@ -15,7 +15,7 @@ import {bankLogoReference} from './bank-logo-reference';
 
 const DAY = 86400;
 const PREFIX = `bank-logo:${BANK_LOGO_VERSION}:`;
-const missing = () => bankLogoError(404, 'bank_logo_not_found');
+const bankLogoNotFound = () => bankLogoError(404, 'bank_logo_not_found');
 
 const MAX_CONCURRENT_LOGO_LOADS = 4;
 
@@ -41,27 +41,27 @@ export class BankLogoService {
 	}
 
 	async getImage(country: string, name: string, algorithm: string, hash: string): Promise<Buffer> {
-		if (algorithm !== BANK_LOGO_VERSION || !/^[0-9a-f]{64}$/.test(hash)) throw missing();
+		if (algorithm !== BANK_LOGO_VERSION || !/^[0-9a-f]{64}$/.test(hash)) throw bankLogoNotFound();
 		let bytes = await this.cache.get(PREFIX, hash);
 		if (!bytes) {
-			if ((await this.getSourceHash(country, name)) !== hash) throw missing();
+			if ((await this.getSourceHash(country, name)) !== hash) throw bankLogoNotFound();
 			bytes = await this.cache.get(PREFIX, hash);
 		}
-		if (!bytes) throw missing();
+		if (!bytes) throw bankLogoNotFound();
 		return bytes;
 	}
 
 	private async getSourceHash(country: string, name: string): Promise<string> {
-		if (!/^[A-Z]{2}$/.test(country) || !name || name.length > 512) throw missing();
+		if (!/^[A-Z]{2}$/.test(country) || !name || name.length > 512) throw bankLogoNotFound();
 		try {
 			const banks = await shareInFlight(this.catalogues, country, () => this.catalog.getAspsps(country));
 			const source = banks.find(
 				(bank) => bank.country === country && bank.name === name && bank.logoUrl,
 			)?.logoUrl;
-			if (!source) throw missing();
+			if (!source) throw bankLogoNotFound();
 			return await shareInFlight(this.sourceHashes, source, () => this.loadSource(source));
 		} catch {
-			throw missing();
+			throw bankLogoNotFound();
 		}
 	}
 

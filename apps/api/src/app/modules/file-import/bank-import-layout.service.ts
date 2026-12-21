@@ -21,6 +21,7 @@ import {createHash, randomUUID} from 'node:crypto';
 import {DataSource, EntityManager, In, Not} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
@@ -303,8 +304,7 @@ export class BankImportLayoutService {
 		proposalId: string,
 		request: ConfirmBankImportLayoutProposalRequest,
 	): Promise<BankImportLayoutResponse> {
-		const bankName = typeof request.bankName === 'string' ? layoutBankName(request.bankName) : null;
-		if (bankName === null) throw new BankImportLayoutRefusalException(400, 'bank_name_invalid');
+		const {bankName} = request;
 		const reserved = reservedBank(bankName);
 		if (reserved) throw new BankImportLayoutRefusalException(400, 'bank_name_reserved', {bank: reserved});
 		return this.dataSource.transaction(async (manager) => {
@@ -318,7 +318,7 @@ export class BankImportLayoutService {
 					throw new BankImportLayoutRefusalException(400, 'currency_needed');
 				}
 			} else if (request.currency !== undefined) {
-				throw new BankImportLayoutRefusalException(400, 'currency_not_asked');
+				throw invalidRequest([{field: 'currency', rule: 'Leave out the currency: this file states it.'}]);
 			}
 			const layouts = manager.getRepository(BankImportLayout);
 			if ((await layouts.count({where: {accountId: ownerId}})) >= MAX_SAVED_LAYOUTS) {

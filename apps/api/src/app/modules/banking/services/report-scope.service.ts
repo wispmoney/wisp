@@ -1,12 +1,17 @@
 import {Injectable} from '@nestjs/common';
-import type {DateRange, ReportPeriodQuery, ReportScopeQuery} from '@wisp/contracts';
+import type {BalanceTrendInterval, DateRange, ReportPeriodQuery, ReportScopeQuery} from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import {invalidRequest} from '@core/errors/wisp-error';
 import type {Account} from '@modules/account/account.entity';
 
-import {PERIOD_SPENDING_FUTURE_PERIOD} from '../api/constants/banking-messages.constants';
+import {
+	PERIOD_SPENDING_FUTURE_PERIOD,
+	RANGE_AFTER_AS_OF,
+	RANGE_BACKWARDS,
+	rangeTooLong,
+} from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {bankAccountNotFound, reportError} from '../errors/banking-errors';
@@ -47,11 +52,11 @@ export function futurePeriodRefusal(scope: ReportScopeQuery | undefined, rule: s
 
 export function rangeRefusal(
 	scope: ReportScopeQuery | undefined,
-	{from, to, asOf}: {from: string; to: string; asOf: string},
-	rule: string,
+	{interval, from, to, asOf}: {interval: BalanceTrendInterval; from: string; to: string; asOf: string},
 ) {
-	const unscopedField = from > to || to > asOf ? 'to' : 'from';
-	return invalidRequest([{field: scopePeriod(scope) ? 'scope.period' : unscopedField, rule}]);
+	if (from > to) return invalidRequest([{field: 'to', rule: RANGE_BACKWARDS}]);
+	if (to > asOf) return invalidRequest([{field: 'to', rule: RANGE_AFTER_AS_OF}]);
+	return invalidRequest([{field: scopePeriod(scope) ? 'interval' : 'from', rule: rangeTooLong(interval)}]);
 }
 
 export type PeriodKeys = keyof ReportPeriodQuery;

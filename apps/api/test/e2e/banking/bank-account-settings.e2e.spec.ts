@@ -16,6 +16,7 @@ import {McpReaderService} from '@modules/banking/services/mcp-reader.service';
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {refusal} from '../../utils/refusal';
 
 const AS_OF = '2026-08-31';
 const AUGUST = {'filter[date][from]': '2026-08-01', 'filter[date][to]': '2026-08-31'};
@@ -275,9 +276,12 @@ describe('Bank account settings', () => {
 		const crossedPath = `/bank-connections/${other.connection.id}/accounts/${card.id}`;
 
 		for (const path of [otherPath, crossedPath]) {
-			await owner.agent.patch(path).send({alias: 'Taken'}).expect(404);
-			await owner.agent.patch(path).send({isHidden: true}).expect(404);
-			await owner.agent.delete(path).send({confirmation: 'DELETE'}).expect(404);
+			await owner.agent.patch(path).send({alias: 'Taken'}).expect(404, refusal(404, 'bank_account_not_found'));
+			await owner.agent.patch(path).send({isHidden: true}).expect(404, refusal(404, 'bank_account_not_found'));
+			await owner.agent
+				.delete(path)
+				.send({confirmation: 'DELETE'})
+				.expect(404, refusal(404, 'bank_account_not_found'));
 		}
 		const refused = await owner.agent
 			.delete(`/bank-connections/${owner.connection.id}/accounts/${card.id}`)

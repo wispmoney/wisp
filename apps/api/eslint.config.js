@@ -218,13 +218,7 @@ module.exports = [
 	},
 	{
 		files: ['src/app/**/*.ts'],
-		ignores: [
-			'**/*.spec.ts',
-			'**/*.controller.ts',
-			'**/*.guard.ts',
-			'**/*.pipe.ts',
-			'src/app/core/database/migrations/**',
-		],
+		ignores: ['**/*.spec.ts', '**/*.controller.ts', '**/*.guard.ts', '**/*.pipe.ts'],
 		rules: {'wisp/http-exceptions': 'error'},
 	},
 	{

@@ -6,7 +6,7 @@ import {UuidPipe} from '@core/validation/uuid.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 
-import {merchantError} from '../errors/banking-errors';
+import {merchantLogoNotFound} from '../errors/banking-errors';
 import {immutablePng} from '../logo-cache';
 import {MERCHANT_LOGO_MASK_VERSIONS, MerchantLogoMaskVersion} from './merchant-logo-mask';
 import {MerchantLogoMaskService} from './merchant-logo-mask.service';
@@ -31,8 +31,7 @@ export class MerchantLogoController {
 		@Param('algorithm') algorithm: string,
 		@Res({passthrough: true}) response: Response,
 	): Promise<StreamableFile> {
-		if (!MERCHANT_LOGO_MASK_VERSIONS.some((known) => known === algorithm))
-			throw merchantError(404, 'merchant_logo_not_found');
+		if (!MERCHANT_LOGO_MASK_VERSIONS.some((known) => known === algorithm)) throw merchantLogoNotFound();
 		const original = await this.merchantLogoService.getLogoImage(account.id, logoId, version);
 		return immutablePng(response, await this.masks.getImage(original, algorithm as MerchantLogoMaskVersion));
 	}

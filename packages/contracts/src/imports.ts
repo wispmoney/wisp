@@ -527,14 +527,28 @@ export type BankImportLayoutCorrectionColumn = Omit<BankImportLayoutColumn, 'hea
 export type CorrectBankImportLayoutProposalRequest = Omit<BankImportLayoutMapping, 'columns'> & {
 	columns: BankImportLayoutCorrectionColumn[];
 };
+export const correctBankImportLayoutProposalRequestSchema = z.object({
+	columns: z.array(
+		z.object({
+			field: z.enum(BANK_IMPORT_LAYOUT_FIELDS),
+			column: z.int().min(1),
+			onlyFor: z.enum(['moneyIn', 'moneyOut']).optional(),
+		}),
+	),
+	amount: z.enum(['signed', 'positiveOut', 'direction', 'debitCredit']),
+	direction: z.object({moneyOut: z.string(), moneyIn: z.string()}).nullable(),
+	balance: z.enum(['after', 'before']).nullable(),
+	accountLine: z.int().min(1).nullable(),
+	dateFormat: z.string(),
+}) satisfies z.ZodType<CorrectBankImportLayoutProposalRequest>;
 
 /** The proposal's file read with the corrected columns: what `BankImportLayoutProposal` holds, except the bank name. */
 export type BankImportCorrectedLayoutProposal = Omit<BankImportLayoutProposal, 'bankName'>;
 
 /** `POST /bank-imports/layout-proposals/:proposalId/confirm`, answered with the saved `BankImportLayout` (201). */
 export const confirmBankImportLayoutProposalRequestSchema = z.object({
-	/** 1 to 60 characters. */
-	bankName: characterText(1, 60),
+	/** 1 to 60 characters as sent, and still at least one once control characters are spaces and spacing is cut and collapsed. */
+	bankName: characterText(1, 60).pipe(bankNameText(60)),
 	/** Required when the proposal's `currencyNeeded`; otherwise left out. */
 	currency: z
 		.string()
@@ -574,6 +588,16 @@ export const UNKNOWN_BANK = 'Unknown bank';
 /** A bank name as Wisp shows and keeps it: trimmed, with single spaces. */
 export function bankNameSpelling(name: string): string {
 	return name.trim().replace(/\s+/g, ' ');
+}
+
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]+/g;
+
+/** A bank's name of 1 to `max` characters once control characters are spaces and spacing is cut and collapsed. */
+export function bankNameText(max: number) {
+	return z
+		.string()
+		.overwrite((name) => bankNameSpelling(name.replace(CONTROL_CHARACTERS, ' ')))
+		.pipe(characterText(1, max));
 }
 
 /** How bank names compare wherever an owner names or picks a bank: ignoring case and spacing. */
@@ -755,15 +779,13 @@ export const BANK_IMPORT_REQUEST_ERROR_MESSAGES: Record<BankImportRequestErrorCo
  * - Not found (404): `preview_not_found`, `layout_not_found`.
  * - The preview (409): Wisp hasn't worked out its columns yet (`preview_pending`), it was confirmed, rejected or failed
  *   (`preview_closed`), or its columns no longer make a layout Wisp can save (`preview_unusable`).
- * - The correction (400): it doesn't read as columns (`correction_unreadable`), it was sent with another file
- *   (`other_file`), it names a column the file lacks (`column_not_in_file`) or one column twice (`column_used_twice`),
+ * - The correction (400): it was sent with another file (`other_file`), it names a column the file lacks (`column_not_in_file`) or one column twice (`column_used_twice`),
  *   both with `column`, it leaves out the date (`date_column_missing`), the amount (`amount_column_missing`), the
  *   amount or the direction (`direction_columns_missing`), money out or money in (`money_columns_missing`), the
  *   direction's words (`direction_words_missing`) or the balance's side (`balance_side_missing`), or the file's dates
  *   or amounts don't read with it (`layout_unreadable`).
- * - Confirming (400): the bank name is empty or too long (`bank_name_invalid`), or names a bank whose own exports Wisp
- *   reads already (`bank_name_reserved`, with `bank`), and the currency is missing (`currency_needed`) or not asked
- *   (`currency_not_asked`).
+ * - Confirming (400): the bank name is of a bank whose own exports Wisp reads already (`bank_name_reserved`, with
+ *   `bank`), or the currency is missing (`currency_needed`).
  */
 export type BankImportLayoutErrorCode =
 	| 'preview_not_found'
@@ -771,7 +793,6 @@ export type BankImportLayoutErrorCode =
 	| 'preview_pending'
 	| 'preview_closed'
 	| 'preview_unusable'
-	| 'correction_unreadable'
 	| 'other_file'
 	| 'column_not_in_file'
 	| 'column_used_twice'
@@ -782,10 +803,8 @@ export type BankImportLayoutErrorCode =
 	| 'direction_words_missing'
 	| 'balance_side_missing'
 	| 'layout_unreadable'
-	| 'bank_name_invalid'
 	| 'bank_name_reserved'
-	| 'currency_needed'
-	| 'currency_not_asked';
+	| 'currency_needed';
 
 export type BankImportLayoutError = ErrorResponse<BankImportLayoutErrorCode> & {column?: number; bank?: string};
 
@@ -805,8 +824,6 @@ export function bankImportLayoutErrorMessage({
 			return 'This preview is no longer open.';
 		case 'preview_unusable':
 			return "Wisp can't use this preview anymore. Work out the columns again.";
-		case 'correction_unreadable':
-			return "Wisp couldn't read these columns. Send each column with what it holds, and how amounts and dates are written.";
 		case 'other_file':
 			return 'Choose the file these columns were worked out for.';
 		case 'column_not_in_file':
@@ -827,13 +844,9 @@ export function bankImportLayoutErrorMessage({
 			return 'Choose whether the balance is the one after or before each row.';
 		case 'layout_unreadable':
 			return "Some dates or amounts don't read with these columns. Check the date and amount columns and how dates are written.";
-		case 'bank_name_invalid':
-			return 'Name the bank in 1 to 60 characters.';
 		case 'bank_name_reserved':
 			return `${bank}'s own exports already import into your ${bank} accounts. Name this bank differently.`;
 		case 'currency_needed':
 			return 'Choose the currency of this file.';
-		case 'currency_not_asked':
-			return 'This file states its currency.';
 	}
 }

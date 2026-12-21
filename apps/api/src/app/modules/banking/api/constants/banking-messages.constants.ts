@@ -1,9 +1,6 @@
 import {
-	BALANCE_TREND_INTERVALS,
 	BANK_CONNECTION_ERROR_MESSAGES,
-	BREAKDOWN_INTERVALS,
 	type BalanceTrendInterval,
-	CASH_FLOW_INTERVALS,
 	MAX_RANGE_PERIODS,
 	RECURRING_EXPECTED_MAX_DAYS,
 } from '@wisp/contracts';
@@ -16,11 +13,10 @@ const RANGE_UNITS: Record<BalanceTrendInterval, string> = {
 	year: 'years',
 };
 
-function rangeMessage(subject: string, intervals: readonly BalanceTrendInterval[]): string {
-	const limits = intervals.map((interval) => `${MAX_RANGE_PERIODS[interval]} ${RANGE_UNITS[interval]}`);
-	const last = limits.pop();
-	return `The ${subject} range must run forward, end by the given date and cover at most ${limits.join(', ')} or ${last}.`;
-}
+export const RANGE_BACKWARDS = "The end date can't be before the start date.";
+export const RANGE_AFTER_AS_OF = "The end date can't be after the given date.";
+export const rangeTooLong = (interval: BalanceTrendInterval) =>
+	`A report by ${interval} can cover at most ${MAX_RANGE_PERIODS[interval]} ${RANGE_UNITS[interval]}.`;
 
 export const BANKING_CONSENT_EXPIRED = BANK_CONNECTION_ERROR_MESSAGES.bank_access_ended;
 
@@ -33,14 +29,10 @@ export const BANKING_PERSISTENCE_SYNC_ERROR = BANK_CONNECTION_ERROR_MESSAGES.syn
 export const BANKING_RECURRING_SERIES_KEY_INVALID = 'Recurring payment key must be 32 lowercase hex characters.';
 export const BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH = "The summary month can't start after the given date.";
 export const PERIOD_SPENDING_FUTURE_PERIOD = "The period can't start after the given date.";
-export const BANKING_BALANCE_TREND_RANGE = rangeMessage('balance trend', BALANCE_TREND_INTERVALS);
-export const BANKING_TRANSACTION_CASH_FLOW_RANGE = rangeMessage('cash flow', CASH_FLOW_INTERVALS);
-export const BANKING_TRANSACTION_BREAKDOWN_RANGE = rangeMessage('breakdown', BREAKDOWN_INTERVALS);
 export const MERCHANT_GROUP_ID_INVALID = 'Merchant id must be b_ or k_ followed by 32 lowercase hex characters.';
-export const MERCHANT_PERIODS_RANGE = rangeMessage('merchant period', CASH_FLOW_INTERVALS);
 export const MERCHANT_RANKING_FUTURE_PERIOD = "The ranked period can't start after the given date.";
 
-export const RECURRING_EXPECTED_RANGE = `The end date can't be before the start date. The range can cover at most ${RECURRING_EXPECTED_MAX_DAYS} days.`;
+export const RECURRING_EXPECTED_TOO_LONG = `The range can cover at most ${RECURRING_EXPECTED_MAX_DAYS} days.`;
 export const RECURRING_CHANGES_FUTURE_MONTH = "The month can't start after the given date.";
 export const ONE_OFF_PURCHASES_FUTURE_PERIOD = "The period can't start after the given date.";
 export const JOIN_REPEATED = 'Each imported account can be joined into one account only.';

@@ -28,7 +28,7 @@ import {rawQuery} from '@core/database/raw-query';
 import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
-import {RECURRING_EXPECTED_RANGE} from '../api/constants/banking-messages.constants';
+import {RANGE_BACKWARDS, RECURRING_EXPECTED_TOO_LONG} from '../api/constants/banking-messages.constants';
 import {sqlHiddenAccount, sqlPending} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays, safeErrorName} from '../banking.utils';
@@ -194,8 +194,9 @@ export class RecurringSeriesService {
 		scope?: ReportScopeQuery,
 	): Promise<ScopedRecurringExpectedPayments> {
 		const days = toDayNumber(query.to) - toDayNumber(query.from) + 1;
-		if (days < 1 || days > RECURRING_EXPECTED_MAX_DAYS)
-			throw invalidRequest([{field: 'to', rule: RECURRING_EXPECTED_RANGE}]);
+		if (days < 1) throw invalidRequest([{field: 'to', rule: RANGE_BACKWARDS}]);
+		if (days > RECURRING_EXPECTED_MAX_DAYS)
+			throw invalidRequest([{field: 'to', rule: RECURRING_EXPECTED_TOO_LONG}]);
 		const report = await this.reportScopeService.scoped(owner, scope, query.asOf);
 		const scopeOf = report.describe({start: null, end: query.asOf});
 		return {...(await this.readExpected(owner, query, countedBy(report, query.asOf))), scope: scopeOf};

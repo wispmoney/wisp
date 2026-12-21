@@ -26,3 +26,4 @@ export const transactionNotFound = () => transactionError(404, 'transaction_not_
 export const wispBusy = () => connectionError(503, 'wisp_busy');
 export const bankSyncUnavailable = () => connectionError(503, 'bank_sync_unavailable');
 export const bankUnavailable = () => connectionError(400, 'bank_unavailable');
+export const merchantLogoNotFound = () => merchantError(404, 'merchant_logo_not_found');

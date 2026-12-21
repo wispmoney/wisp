@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 
 import {REDIS} from '@core/redis/redis.constants';
 
-import {merchantError} from '../errors/banking-errors';
+import {merchantLogoNotFound} from '../errors/banking-errors';
 import {LogoCache} from '../logo-cache';
 import {MERCHANT_LOGO_MASK_VERSION, MerchantLogoMaskVersion, createMerchantLogoMask} from './merchant-logo-mask';
 
@@ -21,7 +21,7 @@ export class MerchantLogoMaskService {
 			createHash('sha256').update(original).digest('hex'),
 			async () => {
 				const image = await createMerchantLogoMask(original, version);
-				if (!image) throw merchantError(404, 'merchant_logo_not_found');
+				if (!image) throw merchantLogoNotFound();
 				return image;
 			},
 		);
