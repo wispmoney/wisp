@@ -1,3 +1,6 @@
+import type {Page} from '@playwright/test';
+import type {TestBankDataRequest} from '@wisp/contracts';
+
 import {
   expect,
   selectionDock,
@@ -87,47 +90,55 @@ test('leaves a row out from its details and two from the bulk bar, marks them, d
 
 const BOOKSHOP_COUNT = 55;
 
-test('leaves every matching row out from the bulk bar, then offers to count them all again', async ({
-  page,
-  bankData,
-}) => {
-  await bankData({
-    accounts: [
-      {
-        transactions: [
-          {amount: '-4.50', bookingDate: '2026-09-20', ...payee('Example Cafe')},
-          ...Array.from({length: BOOKSHOP_COUNT}, (_, index) => ({
-            amount: '-12.00',
-            bookingDate: new Date(Date.UTC(2026, 7, 31 - index)).toISOString().slice(0, 10),
-            ...payee('Example Bookshop'),
-            category: 'SHOPPING' as const,
-          })),
-        ],
-      },
-    ],
-  });
-  await page.setViewportSize({width: 1440, height: 900});
-  await page.goto('/transactions?search=Example%20Bookshop');
-  const list = transactionList(page);
-  const leftOut = list.rows.filter({has: page.getByText('Left out', {exact: true})});
-  await expect(list.rows).toHaveCount(50);
-  await expect(leftOut).toHaveCount(0);
-  const dock = selectionDock(page);
-  const selectAll = async () => {
+test.describe('every row the filters match, from the bulk bar', () => {
+  test.use({viewport: {width: 1440, height: 900}});
+
+  const selectAllBookshopRows = async (
+    page: Page,
+    bankData: (data: TestBankDataRequest) => Promise<unknown>,
+    leftOutOfTotals: boolean,
+  ) => {
+    await bankData({
+      accounts: [
+        {
+          transactions: [
+            {amount: '-4.50', bookingDate: '2026-09-20', ...payee('Example Cafe')},
+            ...Array.from({length: BOOKSHOP_COUNT}, (_, index) => ({
+              amount: '-12.00',
+              bookingDate: new Date(Date.UTC(2026, 7, 31 - index)).toISOString().slice(0, 10),
+              ...payee('Example Bookshop'),
+              category: 'SHOPPING' as const,
+              ...(leftOutOfTotals && {leftOutOfTotals}),
+            })),
+          ],
+        },
+      ],
+    });
+    await page.goto('/transactions?search=Example%20Bookshop');
+    const list = transactionList(page);
+    const dock = selectionDock(page);
+    await expect(list.rows).toHaveCount(50);
     await list.rows.first().getByRole('checkbox').click();
     await dock.root.getByRole('button', {name: 'Select 50 shown'}).click();
     await dock.root.getByRole('button', {name: `Select all ${BOOKSHOP_COUNT}`}).click();
     await expect(dock.summary).toHaveText(`All ${BOOKSHOP_COUNT} selected`);
+    return {dock, leftOut: list.rows.filter({has: page.getByText('Left out', {exact: true})})};
   };
 
-  await selectAll();
-  await dock.root.getByRole('button', {name: 'Leave out'}).click();
-  await expect(page.getByText(`${BOOKSHOP_COUNT} left out of totals`)).toBeVisible();
-  await expect(dock.root).toBeHidden();
-  await expect(leftOut).toHaveCount(50);
+  test('leaves them all out of totals', async ({page, bankData}) => {
+    const {dock, leftOut} = await selectAllBookshopRows(page, bankData, false);
+    await expect(leftOut).toHaveCount(0);
+    await dock.root.getByRole('button', {name: 'Leave out'}).click();
+    await expect(page.getByText(`${BOOKSHOP_COUNT} left out of totals`)).toBeVisible();
+    await expect(dock.root).toBeHidden();
+    await expect(leftOut).toHaveCount(50);
+  });
 
-  await selectAll();
-  await dock.root.getByRole('button', {name: 'Count in totals'}).click();
-  await expect(page.getByText(`${BOOKSHOP_COUNT} counted in totals again`)).toBeVisible();
-  await expect(leftOut).toHaveCount(0);
+  test('offers to count them all again once they are all left out', async ({page, bankData}) => {
+    const {dock, leftOut} = await selectAllBookshopRows(page, bankData, true);
+    await expect(leftOut).toHaveCount(50);
+    await dock.root.getByRole('button', {name: 'Count in totals'}).click();
+    await expect(page.getByText(`${BOOKSHOP_COUNT} counted in totals again`)).toBeVisible();
+    await expect(leftOut).toHaveCount(0);
+  });
 });
