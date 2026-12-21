@@ -90,14 +90,14 @@ test.describe('Connect a bank from Add data', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block'});
 
-  test('hands off to the bank from any page, and its accounts show on Accounts synced just now', async ({
+  test('hands off to the bank, and its accounts show on Accounts synced just now', async ({
     page,
     baseURL,
     bankData,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
     const authorizations = await mockConnect(page, baseURL, () => 'connected', bankData);
-    await page.goto('/help');
+    await page.goto('/accounts');
 
     await connectFromAddData(page);
     await expect(page).toHaveURL(/\/accounts$/);
@@ -188,7 +188,7 @@ test.describe('Connect a bank from Add data', () => {
       body: {statusCode: 500, message: 'Internal server error'},
     });
     await page.clock.install();
-    await page.goto('/help');
+    await page.goto('/accounts');
 
     await sidebar(page).addData.click();
     const sheet = addDataSheet(page).root;
@@ -247,7 +247,7 @@ test.describe('Connect a bank from Add data', () => {
     test.skip(browserName !== 'chromium', "Touches are sent with Chromium's DevTools protocol.");
     await mockConnect(page, baseURL, () => 'connected', bankData);
     await page.setViewportSize({width: 1440, height: 320});
-    await page.goto('/help');
+    await page.goto('/accounts');
     await sidebar(page).addData.click();
     const sheet = addDataSheet(page).root;
     await sheet.getByRole('button', {name: /^Connect a bank/}).click();

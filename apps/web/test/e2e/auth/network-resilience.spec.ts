@@ -207,30 +207,33 @@ test.describe('saved app', () => {
         if (request.url() === `${API_URL}/bank-connections`) connectionRequests++;
       });
       await page.goto('/transactions');
-      const filters = await filterPanel(page).open('Bank accounts');
-      const chip = page.getByRole('button', {name: /^Remove filter: .*Daily spending/});
-      await filters.getByRole('option', {name: /Daily spending/}).click();
+      const filters = await filterPanel(page).open('Account');
+      const chip = page.getByRole('button', {name: /^Remove account, .*Daily spending/});
+      const accountChoice = (name: RegExp, pressed: boolean) =>
+        filters.getByRole('button', {name, pressed});
+      await accountChoice(/Daily spending/, false).click();
+      await filterPanel(page).close();
       await expect(page).toHaveURL(/bankAccountIds/);
       await expect(chip).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(filters).toBeHidden();
       const loadedRequests = connectionRequests;
 
       await stopAnswering(page);
       await expect.poll(() => failedRequests).toContain('/bank-connections');
       await expect(offlineStatus(page)).toBeVisible();
-      await filterPanel(page).open('Bank accounts');
-      await expect(chip).toBeVisible();
-      await expect(filters.getByRole('option', {name: /Secondary spending/})).toBeVisible();
+      await filterPanel(page).open('Account');
+      await expect(accountChoice(/Daily spending/, true)).toBeVisible();
+      await expect(accountChoice(/Secondary spending/, false)).toBeVisible();
+      await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
       await expect(filters).toBeHidden();
+      await expect(chip).toBeVisible();
 
       await restoreConnection(page);
       await expect(offlineStatus(page)).toBeHidden({timeout: 15000});
       await expect.poll(() => connectionRequests).toBeGreaterThan(loadedRequests);
-      await filterPanel(page).open('Bank accounts');
-      await expect(chip).toBeVisible();
-      await expect(filters.getByRole('option', {name: /Secondary spending/})).toBeVisible();
+      await filterPanel(page).open('Account');
+      await expect(accountChoice(/Daily spending/, true)).toBeVisible();
+      await expect(accountChoice(/Secondary spending/, false)).toBeVisible();
     });
 
     test('says the bank accounts could not load, with no options, when they never loaded', async ({
@@ -243,11 +246,11 @@ test.describe('saved app', () => {
       await expect(page.getByText('Coffee shop')).toBeVisible();
       await stopAnswering(page);
       await expect(offlineStatus(page)).toBeVisible();
-      const filters = await filterPanel(page).open('Bank accounts');
+      const filters = await filterPanel(page).open('Account');
       await expect(filters.getByRole('alert').getByRole('heading')).toHaveText(
         "Couldn't load bank accounts",
       );
-      await expect(filters.getByRole('option')).toHaveCount(0);
+      await expect(filters.locator('[aria-pressed]')).toHaveCount(0);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
     });
 
@@ -259,8 +262,8 @@ test.describe('saved app', () => {
       let failing = false;
       await bankConnectionsFailWhen(page, () => failing);
       await page.goto('/transactions');
-      const filters = await filterPanel(page).open('Bank accounts');
-      await expect(filters.getByRole('option', {name: /Secondary spending/})).toBeVisible();
+      const filters = await filterPanel(page).open('Account');
+      await expect(filters.getByRole('button', {name: /Secondary spending/})).toBeVisible();
 
       failing = true;
       await refocus(page);

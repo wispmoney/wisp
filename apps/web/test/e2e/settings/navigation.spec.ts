@@ -140,6 +140,12 @@ test.describe('Settings navigation', () => {
         .getByRole('link', {name: 'Settings', exact: true, includeHidden: true})
         .filter({visible: true}),
     ).toHaveAttribute('aria-current', 'page');
+    // Radix: an open dialog hides the page from the accessibility tree.
+    await expect(
+      page
+        .getByRole('navigation', {name: 'Primary', includeHidden: true})
+        .locator('[aria-current="page"]'),
+    ).toHaveCount(0);
     await expect(page.locator('h1', {hasText: 'Help'})).toBeAttached();
     expect(await scrollTop()).toBe(600);
 
@@ -279,7 +285,7 @@ test.describe('Settings navigation', () => {
     await expectClosedOver(page, HOME, home);
   });
 
-  test('on a phone, Settings covers the screen over the page its gear is on and drills into each section', async ({
+  test('on a phone, Settings covers the screen over Home, where its button is, and drills into each section', async ({
     page,
   }) => {
     await page.setViewportSize({width: 390, height: 844});
@@ -342,15 +348,15 @@ test.describe('Settings navigation', () => {
     await expect(home(page).title).toBeVisible();
   });
 
-  test('moves the phone tab bar marker as soon as another page opens', async ({page}) => {
+  test('moves the dock marker as soon as another page opens', async ({page}) => {
     await page.setViewportSize({width: 320, height: 700});
-    await page.goto('/accounts');
-    const tabBar = sidebar(page).navigation;
-    await expect.poll(() => currentLabels(tabBar)).toEqual(['Accounts']);
+    await page.goto('/upcoming');
+    const dock = sidebar(page).navigation;
+    await expect.poll(() => currentLabels(dock)).toEqual(['Upcoming']);
 
     await delayRouteCode(page);
-    await tabBar.getByRole('link', {name: 'Home'}).click();
+    await dock.getByRole('link', {name: 'Home'}).click();
     await expect(page).toHaveURL(HOME);
-    expect(await currentLabels(tabBar)).toEqual(['Home']);
+    expect(await currentLabels(dock)).toEqual(['Home']);
   });
 });

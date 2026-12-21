@@ -17,6 +17,7 @@ import {
   accountsPage,
   addDataSheet,
   expect,
+  sidebar,
   test,
   transactionList,
 } from '../../fixtures';
@@ -183,7 +184,7 @@ test('opens an account in the panel without moving its row, and closing the pane
   await expect(transactions.getByRole('listitem').first()).toBeVisible();
 
   const scroller = pageScroller(page);
-  await wheelPage(row, (await boxOf(row)).y - page.viewportSize()!.height + 1);
+  await wheelPage(row, (await boxOf(row)).y - page.viewportSize()!.height - 1);
   const closedAt = await scroller.evaluate((element) => element.scrollTop);
   expect(closedAt).toBeGreaterThan(0);
   await expect(row).not.toBeInViewport();
@@ -391,11 +392,11 @@ test('keeps the account list usable at phone widths and with enlarged text', asy
   await expectNoHorizontalOverflow(page);
 
   await page.setViewportSize({width: 320, height: 852});
-  const activeTab = page
-    .getByRole('navigation', {name: 'Primary'})
-    .getByRole('link', {name: 'Accounts'});
-  await expect(activeTab).toHaveAttribute('aria-current', 'page');
-  const [narrowGroup, tabBox] = await Promise.all([boxOf(group), boxOf(activeTab)]);
+  await expect(sidebar(page).current).toHaveAccessibleName('Home');
+  const [narrowGroup, tabBox] = await Promise.all([
+    boxOf(group),
+    boxOf(sidebar(page).link('Home')),
+  ]);
   expect(narrowGroup.x + narrowGroup.width).toBeLessThanOrEqual(320);
   expect(tabBox.height).toBeGreaterThanOrEqual(44);
   await expectNoHorizontalOverflow(page);

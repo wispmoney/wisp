@@ -36,13 +36,13 @@ test.describe('Add data', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
-  test('a statement dropped on Transactions while the sheet loads imports in the Add data sheet, which stays on Transactions', async ({
+  test('a statement dropped on Accounts while the sheet loads imports in the Add data sheet, which stays on Accounts', async ({
     page,
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
-    await openWithImportOn(page, '/transactions');
-    await expect(page.getByRole('heading', {name: 'Transactions', level: 1})).toBeVisible();
+    await openWithImportOn(page, '/accounts');
+    await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
     const release = await holdRequests(page, '**/assets/add-data-sheet-*.js', {
       then: (route) => route.continue(),
     });
@@ -67,7 +67,7 @@ test.describe('Add data', () => {
     expect(box.x).toBeGreaterThan(720);
     expect(Math.round(box.y)).toBe(8);
     expect(Math.round(box.height)).toBe(900 - 16);
-    await expect(page).toHaveURL(/\/transactions$/);
+    await expect(page).toHaveURL(/\/accounts$/);
     await sheet.getByRole('button', {name: 'Done'}).click();
     await expect(sheet).toBeHidden();
   });
@@ -102,7 +102,7 @@ test.describe('Add data', () => {
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 1440, height: 900});
-    await openWithImportOn(page, '/insights');
+    await openWithImportOn(page, '/trends');
     await statementImport(page).drop(page.getByRole('main'), [
       {name: 'holiday-photo.heic', content: 'not a statement'},
     ]);

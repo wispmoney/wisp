@@ -96,21 +96,21 @@ const primaryNavigation = (page: Page) =>
 
 for (const drawer of drawers) {
   for (const {dismissal, theme, dismiss} of dismissals) {
-    test(`${drawer.name} drawer sits on the card colour in ${theme}, closes on ${dismissal}, keeping the tab bar and page in place, and refocuses its trigger`, async ({
+    test(`${drawer.name} drawer sits on the card colour in ${theme}, closes on ${dismissal}, keeping the dock and page in place, and refocuses its trigger`, async ({
       page,
     }) => {
       await storeTheme(page, theme);
       await page.goto(drawer.path);
       await expectTheme(page, theme);
-      const tabBar = primaryNavigation(page);
+      const dock = primaryNavigation(page);
       const readPlacement = () =>
-        tabBar.evaluate((nav) => ({
+        dock.evaluate((nav) => ({
           bottom: Math.round(nav.getBoundingClientRect().bottom),
           viewport: window.innerHeight,
           background: getComputedStyle(document.body).backgroundColor,
         }));
       const before = await readPlacement();
-      expect(before.bottom).toBe(before.viewport);
+      expect(before.viewport - before.bottom).toBe(12);
 
       const trigger = drawer.trigger(page);
       await trigger.click();

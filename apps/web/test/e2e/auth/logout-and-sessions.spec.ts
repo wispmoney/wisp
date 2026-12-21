@@ -464,12 +464,12 @@ test('confirms a saved session before routing on an online reload', async ({page
   await page.clock.install({time: HOME_NOW});
   await bankData(homeBankData());
   await page.goto('/');
-  const pace = home(page).pace;
-  await expect(pace).toContainText('€1,200');
+  const figure = home(page).figure;
+  await expect(figure).toContainText('€1,200');
   await expect
     .poll(async () =>
       (await readSavedData(page))?.clientState.queries.some(
-        (query) => query.queryKey[1] === 'spending-pace',
+        (query) => query.queryKey[1] === 'home-spending',
       ),
     )
     .toBe(true);
@@ -478,15 +478,15 @@ test('confirms a saved session before routing on an online reload', async ({page
       {transactions: [paid('2026-11-02', '-100.00', 'Example Energy', 'HOUSING_AND_UTILITIES')]},
     ],
   });
-  const releasePace = await holdRequests(page, '**/bank-transactions/spending-pace?**');
+  const releaseReading = await holdRequests(page, '**/bank-transactions/spending-pace?**');
   try {
     await page.reload();
-    await expect(pace).toContainText('€1,200');
-    await expect.poll(() => releasePace.held.length > 0).toBe(true);
+    await expect(figure).toContainText('€1,200');
+    await expect.poll(() => releaseReading.held.length > 0).toBe(true);
   } finally {
-    releasePace();
+    releaseReading();
   }
-  await expect(pace).toContainText('€1,300');
+  await expect(figure).toContainText('€1,300');
 
   await page.goto('/settings/appearance');
   await expect(settingsDialog(page).root).toBeVisible();
