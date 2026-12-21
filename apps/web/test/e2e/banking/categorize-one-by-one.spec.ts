@@ -28,7 +28,6 @@ import {
   expectOnCard,
   expectTheme,
   storeTheme,
-  visibleText,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {recordSavedCategoryWrites} from '../../utils/transaction-category';
@@ -297,9 +296,6 @@ test('on a phone, a row opens in a drawer that a reload keeps, in both themes, a
   await page.goto('/transactions');
   await expectTheme(page, 'light');
   await expect(list.rows).toHaveCount(50);
-  await expect
-    .poll(() => visibleText(list.totals))
-    .toBe('All dates 120 transactions Net -€1,165.00');
   await expect(page.getByRole('complementary')).toHaveCount(0);
 
   await transactionRow(page, 'Example Shop 3').open.click();
@@ -331,7 +327,7 @@ test('on a phone, Categorize opens from the uncategorized rows, and Back and For
   const uncategorizedFilter = filterChip(page, 'Uncategorized');
   await showUncategorized(page);
   await expect(list.rows).toHaveCount(3);
-  await expect(list.totals).toHaveCount(0);
+  await expect(list.summary).toHaveText(/^3 transactions · /);
 
   await list.categorize.click();
   const walk = categorizeWalk(page);

@@ -7,7 +7,6 @@ import {
   boxOf,
   brokenAmounts,
   expectNoHorizontalOverflow,
-  pageColumn,
   searchLine,
 } from '../../utils/layout';
 import {openWorstDays} from '../../utils/worst-case';
@@ -26,7 +25,9 @@ async function expectDockFits(page: Page, theme: string, width: number) {
   expect(barBox.x + barBox.width).toBeLessThanOrEqual(mainBox.x + mainBox.width + 1);
   const [barColor, pageColor] = await Promise.all([
     dock.root.evaluate((element) => getComputedStyle(element).backgroundColor),
-    pageColumn(page).evaluate((element) => getComputedStyle(element).backgroundColor),
+    page
+      .locator('[data-app-shell]')
+      .evaluate((element) => getComputedStyle(element).backgroundColor),
   ]);
   expect(barColor, `dock colour in ${theme}`).toBe(pageColor);
   const fits = await dock.root.evaluate((element) => {
@@ -111,11 +112,14 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(transactionList(page).rows).toHaveCount(4);
       const dock = selectionDock(page);
       const firstRow = rowParts(transactionList(page).rows.first());
-      await page.getByRole('button', {name: 'More', exact: true}).click();
-      await page.getByRole('menuitem', {name: 'Select'}).click();
+      await dock.startOnPhone();
       await expect(dock.summary).toHaveText('Select transactions');
-      const [box, tile] = await Promise.all([boxOf(firstRow.select), boxOf(firstRow.tile)]);
-      expect(Math.round(tile.x), `tile at ${width}px`).toBe(16);
+      const [row, box, tile] = await Promise.all([
+        boxOf(firstRow.root),
+        boxOf(firstRow.select),
+        boxOf(firstRow.tile),
+      ]);
+      expect(Math.round(tile.x), `tile at ${width}px`).toBe(Math.round(row.x));
       expect(
         Math.abs(box.x + box.width / 2 - tile.x - tile.width / 2),
         `box on its tile at ${width}px`,
@@ -156,8 +160,7 @@ test('on a phone, the category sheet for selected rows opens with an empty searc
   await openWorstDays(page, bankData, 390, 'light');
   await expect(transactionList(page).rows).toHaveCount(4);
   const dock = selectionDock(page);
-  await page.getByRole('button', {name: 'More', exact: true}).click();
-  await page.getByRole('menuitem', {name: 'Select'}).click();
+  await dock.startOnPhone();
   await page.getByRole('button', {name: 'Select all', exact: true}).click();
   await expect(dock.summary).toHaveText(SELECTED);
   const sheet = page.getByRole('dialog', {name: /^Category for /});

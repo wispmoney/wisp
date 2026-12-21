@@ -57,8 +57,8 @@ test('leaves a row out from its details, marks it and drops the totals', async (
   await page.goto('/transactions');
   const list = transactionList(page);
   const cafe = transactionRow(page, 'Example Cafe');
-  await expect.poll(() => visibleText(list.totals)).toContain('Spent €39.90');
-  await expect.poll(() => visibleText(list.totals)).toContain('Income +€1,500.00');
+  await expect.poll(() => visibleText(list.totals)).toContain('Spending €39.90');
+  await expect.poll(() => visibleText(list.totals)).toContain('Income €1,500.00');
   await expect(list.rows.filter({has: page.getByText('Left out', {exact: true})})).toHaveCount(0);
 
   await cafe.open.click();
@@ -72,9 +72,9 @@ test('leaves a row out from its details, marks it and drops the totals', async (
   await expect(setting).toHaveText('Leave out of totals');
   expect((await boxOf(setting)).height).toBe(heightBefore);
   await expect(cafe.leftOut).toHaveText('Left out');
-  await expect(cafe.amount.locator('xpath=..')).toHaveCSS('text-decoration-line', 'line-through');
+  await expect(cafe.amount).toHaveCSS('text-decoration-line', 'line-through');
   await details.close.click();
-  await expect.poll(() => visibleText(list.totals)).toContain('Spent €35.40');
+  await expect.poll(() => visibleText(list.totals)).toContain('Spending €35.40');
 });
 
 test('leaves two rows out from the bulk bar', async ({page, bankData}) => {
@@ -86,7 +86,7 @@ test('leaves two rows out from the bulk bar', async ({page, bankData}) => {
   const bookshop = transactionRow(page, 'Example Bookshop');
   const market = transactionRow(page, 'Example Market');
   await expect(cafe.leftOut).toHaveText('Left out');
-  await expect.poll(() => visibleText(list.totals)).toContain('Spent €35.40');
+  await expect.poll(() => visibleText(list.totals)).toContain('Spending €35.40');
 
   await bookshop.select.click();
   await market.select.click();
@@ -97,8 +97,8 @@ test('leaves two rows out from the bulk bar', async ({page, bankData}) => {
   await expect(dock.root).toBeHidden();
   await expect(bookshop.leftOut).toBeVisible();
   await expect(market.leftOut).toBeVisible();
-  await expect.poll(() => visibleText(list.totals)).toContain('Spent €0.00');
-  await expect.poll(() => visibleText(list.totals)).toContain('Income +€1,500.00');
+  await expect.poll(() => visibleText(list.totals)).toContain('Spending €0.00');
+  await expect.poll(() => visibleText(list.totals)).toContain('Income €1,500.00');
 });
 
 test('counts left-out rows in totals again from the bulk bar', async ({page, bankData}) => {
@@ -108,14 +108,14 @@ test('counts left-out rows in totals again from the bulk bar', async ({page, ban
   await page.goto('/transactions');
   const list = transactionList(page);
   const rows = names.map((name) => transactionRow(page, name));
-  await expect.poll(() => visibleText(list.totals)).toContain('Spent €0.00');
+  await expect.poll(() => visibleText(list.totals)).toContain('Spending €0.00');
   for (const row of rows) await expect(row.leftOut).toBeVisible();
   for (const row of rows) await row.select.click();
   const dock = selectionDock(page);
   await dock.root.getByRole('button', {name: 'Count in totals'}).click();
   await expect(page.getByText('3 counted in totals again')).toBeVisible();
   for (const row of rows) await expect(row.leftOut).toHaveCount(0);
-  await expect.poll(() => visibleText(list.totals)).toContain('Spent €39.90');
+  await expect.poll(() => visibleText(list.totals)).toContain('Spending €39.90');
 });
 
 const BOOKSHOP_COUNT = 55;

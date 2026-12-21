@@ -10,6 +10,7 @@ import type {
 } from '@wisp/contracts';
 
 import {createAccount} from '../../data/account.data';
+import {TODAY, history} from '../../data/test-bank-data.data';
 import {
   API_URL,
   addDataSheet,
@@ -103,6 +104,30 @@ test('on a phone, Enter opens a row’s details, and closing them returns focus 
   await details.close.click();
   await expect(details.root).toBeHidden();
   await expect(coffee.open).toBeFocused();
+});
+
+test('on a phone, closing a transaction from a later page with Escape or Back lands on its row, in view and focused', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: history()}]});
+  await page.clock.setFixedTime(TODAY);
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/transactions');
+  const list = transactionList(page);
+  await expect(list.rows).toHaveCount(50);
+  await list.loadRows(100);
+  const far = transactionRow(page, 'Example Shop 65').open;
+  const sheet = page.getByRole('dialog', {name: 'Example Shop 65'});
+  for (const close of [() => page.keyboard.press('Escape'), () => page.goBack()]) {
+    await far.click();
+    await expect(sheet).toBeVisible();
+    await animationsSettled(sheet);
+    await close();
+    await expect(sheet).toBeHidden();
+    await expect(far).toBeFocused();
+    await expect(far).toBeInViewport({ratio: 1});
+  }
 });
 
 test('on a phone, the order sheet has 44px options, and Largest out first dates each row, with the year once it has passed', async ({

@@ -51,10 +51,16 @@ async function signInAsNewUser(page: Page) {
   });
 }
 
-const amountCell = (row: Locator) => rowParts(row).amount.locator('xpath=..');
-
 const WAITING_NOTE =
-  '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027. You can choose their categories yourself now. AI allowance';
+  '52,840 transactions are over the AI limit and will be categorized from 28 Oct 2027.';
+const WAITING_NOTE_BODY = 'You can choose their categories yourself now. AI allowance';
+
+const endsInEllipsis = (line: Locator) =>
+  line.evaluate((element) =>
+    [element, element.parentElement!].some(
+      (box) => getComputedStyle(box).textOverflow === 'ellipsis',
+    ),
+  );
 
 async function openWaitingNote(
   page: Page,
@@ -91,12 +97,13 @@ async function openWaitingNote(
   await page.addStyleTag({content: 'html { font-size: 150%; }'});
   await animationsSettled(page.locator('body'));
   const note = list.waitingNote;
-  await expect(note).toContainText(WAITING_NOTE);
+  await expect(note.getByRole('heading')).toHaveText(WAITING_NOTE);
+  await expect(note).toContainText(WAITING_NOTE_BODY);
   const row = transactionRow(page, CAFE);
-  await expect(row.line).toHaveText('Waiting');
-  const [line, label, main, noteBox, close, show, linkLines] = await Promise.all([
-    boxOf(row.line),
-    boxOf(row.waiting),
+  await expect(row.line).toHaveText(/^Waiting( · |$)/);
+  const [line, rowBox, main, noteBox, close, show, linkLines] = await Promise.all([
+    boxOf(row.line.locator('xpath=ancestor-or-self::*[contains(@class, "truncate")][1]')),
+    boxOf(row.root),
     boxOf(page.getByRole('main')),
     boxOf(note),
     boxOf(note.getByRole('button', {name: 'Close'})),
@@ -106,9 +113,10 @@ async function openWaitingNote(
       return [...element.getClientRects()].map((part) => part.height - lineHeight);
     }),
   ]);
-  expect(label.y + label.height, 'Waiting on its line').toBeLessThanOrEqual(
-    line.y + line.height + 1,
+  expect(line.x + line.width, 'the line inside its row').toBeLessThanOrEqual(
+    rowBox.x + rowBox.width + 1,
   );
+  expect(await endsInEllipsis(row.line), 'a long line ends in an ellipsis').toBe(true);
   expect(noteBox.x + noteBox.width).toBeLessThanOrEqual(main.x + main.width + 1);
   expect(await note.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   expect(
@@ -116,53 +124,53 @@ async function openWaitingNote(
     'The link keeps its sentence’s line height',
   ).toBe(true);
   expect(close.x + close.width, 'Close at the right end').toBeGreaterThanOrEqual(
-    noteBox.x + noteBox.width - 16,
+    noteBox.x + noteBox.width - 24,
   );
   await expect(note, 'The note is a filled card').not.toHaveCSS(
     'background-color',
     'rgba(0, 0, 0, 0)',
   );
-  return {row, line, label, noteBox, close, show};
+  return {closeOffShow: Math.abs(close.y + close.height / 2 - (show.y + show.height / 2))};
 }
 
-test('fits the waiting note and keeps a row’s Waiting label inside its line at 150% text at 1440px', async ({
+test('fits the waiting note and keeps a row’s Waiting label inside its row at 150% text at 1440px', async ({
   page,
   bankData,
 }) => {
   test.slow();
-  const {line, label, close, show} = await openWaitingNote(page, bankData, 1440);
-  expect(label.x + label.width, 'Waiting inside its line').toBeLessThanOrEqual(
-    line.x + line.width + 1,
-  );
-  expect(
-    Math.abs(close.y + close.height / 2 - (show.y + show.height / 2)),
-    'Close beside Show',
-  ).toBeLessThanOrEqual(1);
+  const {closeOffShow} = await openWaitingNote(page, bankData, 1440);
+  expect(closeOffShow, 'Close beside Show').toBeLessThanOrEqual(1);
   await expectNoHorizontalOverflow(page);
 });
 
-test('fits the waiting note at 150% text at 320px', async ({page, bankData}) => {
+test('fits the waiting note and keeps a row’s Waiting label inside its row at 150% text at 320px', async ({
+  page,
+  bankData,
+}) => {
   test.slow();
-  const {noteBox, close} = await openWaitingNote(page, bankData, 320);
-  expect(close.y - noteBox.y, 'Close in the top corner').toBeLessThanOrEqual(4);
+  const {closeOffShow} = await openWaitingNote(page, bankData, 320);
+  expect(closeOffShow, 'Close beside Show').toBeLessThanOrEqual(1);
 });
 
 async function expectColumnsAligned(page: Page, accounts: string) {
   const list = transactionList(page);
-  for (const [what, cell] of [
-    ['Category', (row: Locator) => rowParts(row).line],
-    ['Amount', amountCell],
-  ] as const) {
-    const xs = await Promise.all(
-      (await list.rows.all()).map(async (row) => Math.round((await boxOf(cell(row))).x)),
-    );
-    expect(new Set(xs).size, `${what} column with ${accounts} accounts`).toBe(1);
-  }
-  for (const row of await list.rows.all()) {
-    const {line} = rowParts(row);
-    const [cell, name] = await Promise.all([boxOf(line), boxOf(line.locator('span').last())]);
-    expect(name.x + name.width).toBeLessThanOrEqual(cell.x + cell.width + 1);
-  }
+  const boxes = await Promise.all(
+    (await list.rows.all()).map(async (row) => {
+      const {line, amount} = rowParts(row);
+      const [category, figure] = await Promise.all([boxOf(line), boxOf(amount)]);
+      return {category, figure};
+    }),
+  );
+  expect(
+    new Set(boxes.map(({category}) => Math.round(category.x))).size,
+    `Category column with ${accounts} accounts`,
+  ).toBe(1);
+  expect(
+    new Set(boxes.map(({figure}) => Math.round(figure.x + figure.width))).size,
+    `Amount column with ${accounts} accounts`,
+  ).toBe(1);
+  for (const {category, figure} of boxes)
+    expect(category.x + category.width).toBeLessThanOrEqual(figure.x);
   await expectNoHorizontalOverflow(page);
   return Math.round((await boxOf(rowParts(list.rows.first()).line)).x);
 }
@@ -200,50 +208,17 @@ test('keeps rows, tiles and the Category column in place with worst-case values'
   expect(await expectColumnsAligned(page, 'several'), 'Category column').toBe(oneAccount);
 });
 
-const layoutOf = async (root: Locator, totals: Locator, wide: boolean) => {
-  const footer = await boxOf(totals);
-  const layout = await root.evaluate((element, wideList) => {
-    const left = (part: Element) => Math.round(part.getBoundingClientRect().left);
-    const first = element.querySelector('li')!;
-    const [, category, account, amount] = Array.from(first.lastElementChild!.children);
-    const heading = element.querySelector('ul')!.previousElementSibling!;
-    const headingBox = heading.getBoundingClientRect();
-    return {
-      row: first.getBoundingClientRect().height,
-      tile: first.querySelector('[aria-hidden="true"], .rounded-full')!.getBoundingClientRect()
-        .width,
-      columns: wideList ? [left(category), left(account), left(amount)] : null,
-      heading: headingBox.height,
-      dayTotalFromRight: Math.round(
-        headingBox.right - heading.children[1].getBoundingClientRect().right,
-      ),
-    };
-  }, wide);
-  return {...layout, summary: {top: Math.round(footer.y), height: Math.round(footer.height)}};
-};
+const PHONE_LINES = [/^Waiting · /, /^Categorizing… · /, /^Left out · /, /^Hidden account · /];
 
 const WIDTHS = [
   {
     width: 1440,
-    wide: true,
-    placeholderCells: [true, true, true, true],
-    summary: 'Spent €12,345,678.90',
-    sizes: {row: 44, tile: 24},
+    totals: 'Spending €12,345,678.90',
+    lines: ['Waiting', 'Categorizing…', 'Left out', 'Hidden account'],
+    sizes: {row: 51, tile: 32},
   },
-  {
-    width: 390,
-    wide: false,
-    placeholderCells: [true, false, false, true],
-    summary: '4 transactions Net +€86,419,753.20',
-    sizes: {row: 60, tile: 36},
-  },
-  {
-    width: 320,
-    wide: false,
-    placeholderCells: [true, false, false, true],
-    summary: '4 transactions Net +€86,419,753.20',
-    sizes: {row: 60, tile: 36},
-  },
+  {width: 390, totals: '', lines: PHONE_LINES, sizes: {row: 64, tile: 39}},
+  {width: 320, totals: '', lines: PHONE_LINES, sizes: {row: 64, tile: 39}},
 ];
 
 async function openWorstCase(
@@ -262,65 +237,51 @@ async function openWorstCase(
   return list;
 }
 
-const categoryCut = (line: Locator) =>
-  line.evaluate((element) => {
-    const category = element.lastElementChild!;
-    const lineBox = element.getBoundingClientRect();
-    const categoryBox = category.getBoundingClientRect();
-    const fillsLine = Math.abs(categoryBox.right - lineBox.right) < 1;
-    const overflowsLine =
-      categoryBox.top < lineBox.top - 0.5 || categoryBox.bottom > lineBox.bottom + 0.5;
-    const clipped = Array.from(category.children).some(
-      (part) => part.scrollWidth > part.clientWidth,
-    );
-    return (clipped && !fillsLine) || overflowsLine;
-  });
+const categoryWhole = (line: Locator, category: string) =>
+  line.evaluate((element, text) => {
+    const words = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!;
+    if (!words.textContent!.startsWith(text)) return false;
+    const range = document.createRange();
+    range.setStart(words, 0);
+    range.setEnd(words, text.length);
+    const cut = element.closest('.truncate')!.getBoundingClientRect();
+    return range.getBoundingClientRect().right <= cut.right + 0.5;
+  }, category);
 
-const categoryBesideDate = (line: Locator) =>
-  line.evaluate(
-    (element) =>
-      Math.abs(
-        element.lastElementChild!.getBoundingClientRect().top - element.getBoundingClientRect().top,
-      ) < 1,
-  );
+const totalsText = async ({totals}: ReturnType<typeof transactionList>) =>
+  (await totals.count()) ? visibleText(totals) : '';
 
 const rowSizes = (page: Page) =>
   Promise.all(
     WORST_TITLES.map(async (title) => {
       const row = transactionRow(page, title);
       const [open, tile] = await Promise.all([boxOf(row.open), boxOf(row.tile)]);
-      const amountFits = await amountCell(row.root).evaluate((amount) => {
-        const box = amount.closest('li')!.getBoundingClientRect();
-        return (
-          amount.scrollWidth <= amount.clientWidth + 1 &&
-          amount.getBoundingClientRect().right <= box.right + 1
-        );
+      const fits = await row.root.evaluate((item) => {
+        const box = item.getBoundingClientRect();
+        const spans = [...item.querySelectorAll<HTMLElement>('[data-transaction-row] span')];
+        return spans
+          .filter(
+            (span) =>
+              span.textContent &&
+              !span.classList.contains('sr-only') &&
+              !['inline', 'contents'].includes(getComputedStyle(span).display) &&
+              span.getBoundingClientRect().width > 0,
+          )
+          .every((span) => {
+            const text = span.getBoundingClientRect();
+            return text.right <= box.right + 1 && text.left >= box.left - 1;
+          });
       });
-      const marksFit = await row.open
-        .getByRole('paragraph')
-        .first()
-        .evaluate((line) => {
-          if (line.children.length < 2) return true;
-          const marks = line.lastElementChild!;
-          const name = line.firstElementChild!.getBoundingClientRect();
-          const cell = line.parentElement!.getBoundingClientRect();
-          const rowBox = line.closest('li')!.getBoundingClientRect();
-          return (
-            [marks, ...marks.querySelectorAll('*')].every((mark) => {
-              const box = mark.getBoundingClientRect();
-              return (
-                box.right <= cell.right + 1 && box.right <= rowBox.right && box.left >= name.right
-              );
-            }) && name.width > 8
-          );
-        });
-      return {row: Math.round(open.height), tile: Math.round(tile.width), amountFits, marksFit};
+      const amountWhole = await row.amount.evaluate(
+        (amount) => amount.scrollWidth <= amount.clientWidth + 1,
+      );
+      return {row: Math.round(open.height), tile: Math.round(tile.width), fits, amountWhole};
     }),
   );
 
 for (const theme of ['light', 'dark'] as const) {
-  for (const {width, wide, placeholderCells, summary, sizes} of WIDTHS) {
-    test(`shows a placeholder shaped like the worst-case list at ${width}px in ${theme}`, async ({
+  for (const {width, totals, lines, sizes} of WIDTHS) {
+    test(`shows placeholder rows as high as the worst-case rows at ${width}px in ${theme}`, async ({
       page,
       bankData,
     }) => {
@@ -338,126 +299,91 @@ for (const theme of ['light', 'dark'] as const) {
         }),
       );
       const list = transactionList(page);
-      const skeleton = page.locator('[aria-busy="true"]');
-      const placeholders = skeleton.locator('li');
+      const placeholders = page.getByRole('main').locator('[aria-busy="true"] [data-bone-row]');
       const releaseList = await holdRequests(page, /\/bank-transactions\?/);
-      let placeholder;
+      let placeholder: number;
       try {
         await page.clock.setFixedTime(TODAY);
-        await page.setViewportSize({width, height: 2160});
+        await page.setViewportSize({width, height: 900});
         await page.goto('/transactions');
         await expectTheme(page, theme);
         await expect(placeholders.first()).toBeVisible();
         await expect(page.getByRole('heading', {name: 'No transactions yet'})).toHaveCount(0);
-        const totalsTop = Math.round((await boxOf(list.totals)).y);
-        expect(
-          await skeleton.evaluate(
-            (root, top) => ({
-              rowsReachSummary:
-                Math.max(
-                  ...Array.from(root.querySelectorAll('li'), (item) =>
-                    Math.round(item.getBoundingClientRect().bottom),
-                  ),
-                ) >= top,
-              pageScrolls: [document.documentElement, root.closest('[data-page-scroller]')!].some(
-                (scroller) => scroller.scrollHeight > scroller.clientHeight,
-              ),
-            }),
-            totalsTop,
-          ),
-          `${width}px placeholder in a tall window`,
-        ).toEqual({rowsReachSummary: true, pageScrolls: false});
-        await page.setViewportSize({width, height: 900});
-        await expect
-          .poll(() =>
-            placeholders
-              .first()
-              .evaluate((item) =>
-                Array.from(item.lastElementChild!.children, (cell) =>
-                  Boolean(cell.firstElementChild?.getBoundingClientRect().width),
-                ),
-              ),
-          )
-          .toEqual(placeholderCells);
-        placeholder = await layoutOf(skeleton, list.totals, wide);
+        await expectNoHorizontalOverflow(page);
+        placeholder = Math.round((await boxOf(placeholders.first())).height);
       } finally {
         releaseList();
       }
       await expect(list.rows).toHaveCount(34);
       await expect(list.dayTotals).toHaveCount(2);
-      await expect(list.totals).toBeVisible();
-      expect(placeholder, `${width}px placeholder`).toEqual(
-        await layoutOf(list.day('Today').locator('xpath=..'), list.totals, wide),
-      );
+      const row = await boxOf(rowParts(list.rows.nth(5)).open);
+      expect(placeholder, `${width}px placeholder`).toBe(Math.round(row.height));
     });
 
-    test(`fits the worst-case rows, day totals and summary line at ${width}px in ${theme}`, async ({
+    test(`fits the worst-case rows, day totals and side totals at ${width}px in ${theme}`, async ({
       page,
       bankData,
     }) => {
       test.slow();
       const list = await openWorstCase(page, bankData, {width, theme});
-      await expect(list.waitingNote).toContainText(
-        '1 transaction is over the AI limit and will be categorized from 28 Oct 2027. You can choose their categories yourself now. AI allowance',
+      await expect(list.waitingNote.getByRole('heading')).toHaveText(
+        '1 transaction is over the AI limit and will be categorized from 28 Oct 2027.',
       );
-      await expect(list.dayTotals).toHaveText(['Day total -€12,345,678.90 · +€98,765,432.10']);
-      await expect.poll(() => visibleText(list.totals)).toContain(summary);
+      await expect(list.dayTotals).toHaveText(['Day total +€86,419,753.20', 'Day total €0.00']);
+      await expect.poll(() => totalsText(list)).toContain(totals);
+      for (const [index, title] of WORST_TITLES.entries())
+        await expect(transactionRow(page, title).line).toHaveText(lines[index]);
       expect(await rowSizes(page), `${width}px`).toEqual(
-        Array(4).fill({...sizes, amountFits: true, marksFit: true}),
+        Array(4).fill({...sizes, fits: true, amountWhole: true}),
       );
       const leftOutRow = transactionRow(page, UNCONVERTED);
-      await expect(leftOutRow.leftOut).toHaveText('Left out');
-      const [amountBox, markerBox] = await Promise.all([
-        boxOf(amountCell(leftOutRow.root)),
-        boxOf(leftOutRow.leftOut),
-      ]);
-      expect(markerBox.y, `${width}px marker under the amount`).toBeGreaterThanOrEqual(
-        amountBox.y + amountBox.height - 1,
-      );
-      expect(Math.abs(markerBox.x + markerBox.width - amountBox.x - amountBox.width)).toBeLessThan(
-        1,
-      );
-      expect(markerBox.width).toBeLessThan(amountBox.width / 2);
+      await expect(leftOutRow.leftOut).toHaveCount(1);
+      await expect(leftOutRow.amount).toHaveCSS('text-decoration-line', 'line-through');
       await expect(transactionRow(page, STUDIO).amount).toHaveText('-€12,345,678.90');
       await expect(leftOutRow.amount).toHaveText('-CHF 12,345,678.90');
-      await expect(leftOutRow.line).toHaveText('Uncategorized');
       expect(await brokenAmounts(page.getByRole('main'))).toEqual([]);
       await expectNoHorizontalOverflow(page);
     });
   }
 
   for (const width of [390, 320]) {
-    test(`at ${width}px in ${theme} a worst-case row's category stays whole on the date line, in either order`, async ({
+    test(`at ${width}px in ${theme} a worst-case row's category stays whole at the start of its line`, async ({
       page,
       bankData,
     }) => {
       test.slow();
-      const list = await openWorstCase(page, bankData, {width, theme});
-      const lineOf = (title: string) => transactionRow(page, title).line;
-      for (const [title, text] of [
-        [STUDIO, 'Waiting'],
-        [PAYROLL_REFERENCE, 'Categorizing…'],
-        [UNCONVERTED, 'Uncategorized'],
-        [CAFE, 'Housing and utilities'],
-      ])
-        await expect(lineOf(title)).toHaveText(text);
-      const cut = await Promise.all(WORST_TITLES.map((title) => categoryCut(lineOf(title))));
-      expect(
-        WORST_TITLES.filter((_, index) => cut[index]),
-        `${width}px categories cut`,
-      ).toEqual([]);
-      const leftOut = transactionRow(page, UNCONVERTED);
-      const [meta, metaCategory] = await Promise.all([
-        boxOf(leftOut.line),
-        boxOf(leftOut.line.locator('xpath=*[last()]')),
-      ]);
-      expect(Math.abs(metaCategory.y - meta.y), `${width}px left-out category`).toBeLessThan(1);
-      await page.goto(`/transactions?sort=${encodeURIComponent('{"by":"amount","order":"desc"}')}`);
-      await expect(list.rows).toHaveCount(4);
-      expect(
-        await Promise.all(WORST_TITLES.map((title) => categoryBesideDate(lineOf(title)))),
-        `${width}px categories beside the date`,
-      ).toEqual(Array(4).fill(true));
+      await openWorstCase(page, bankData, {width, theme});
+      const categories = ['Waiting', 'Categorizing…', 'Left out', 'Hidden account'];
+      const whole = await Promise.all(
+        WORST_TITLES.map((title, index) =>
+          categoryWhole(transactionRow(page, title).line, categories[index]),
+        ),
+      );
+      expect(whole, `${width}px categories`).toEqual(Array(4).fill(true));
+    });
+
+    test(`at ${width}px in ${theme} the worst-case rows ordered by amount keep their dates and amounts whole, and end a long line in an ellipsis`, async ({
+      page,
+      bankData,
+    }) => {
+      test.slow();
+      const path = `/transactions?sort=${encodeURIComponent('{"by":"amount","order":"DESC"}')}`;
+      const {sorted} = await openWorstCase(page, bankData, {width, theme, path});
+      await expect(sorted).toBeVisible();
+      for (const {fits, amountWhole} of await rowSizes(page))
+        expect({fits, amountWhole}).toEqual({fits: true, amountWhole: true});
+      for (const [title, day] of [
+        [STUDIO, '10 Nov'],
+        [PAYROLL_REFERENCE, '10 Nov'],
+        [UNCONVERTED, '9 Nov'],
+        [CAFE, '9 Nov'],
+      ]) {
+        const {open, line} = transactionRow(page, title);
+        await expect(open.getByText(day, {exact: true})).toBeVisible();
+        expect(await endsInEllipsis(line), title).toBe(true);
+      }
+      expect(await brokenAmounts(page.getByRole('main'))).toEqual([]);
+      await expectNoHorizontalOverflow(page);
     });
   }
 }
