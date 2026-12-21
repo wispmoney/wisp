@@ -1,31 +1,51 @@
 import type {Page} from '@playwright/test';
 
+import {rowParts} from './transaction-row';
+
 export function transactionList(page: Page) {
   const main = page.getByRole('main');
   const title = main.getByRole('heading', {level: 1, name: 'Transactions', exact: true});
+  const row = page
+    .getByRole('listitem')
+    .filter({has: page.getByRole('checkbox', {name: /^Select /, includeHidden: true})});
+  const rows = main.locator(row);
   const day = (label: string) => main.getByRole('region', {name: label, exact: true});
-  const totals = page.getByRole('group', {name: 'Totals', exact: true});
-  const header = title.locator('xpath=..');
+  const days = main.getByRole('region').filter({has: row});
+  const totals = main.getByRole('region', {name: 'In this view', exact: true});
+  const filters = main.getByRole('button', {name: /^Filters/});
   return {
     title,
-    header,
-    phoneHeader: header.locator('xpath=ancestor::header[1]'),
-    rows: main.getByRole('listitem').filter({has: page.getByRole('checkbox', {name: /^Select /})}),
+    header: title.locator('xpath=..'),
+    toolbar: filters.locator('xpath=../..'),
+    dates: main.getByRole('button', {name: /^Dates: /}),
+    more: main.getByRole('button', {name: 'More', exact: true}),
+    filters,
+    rows,
     day,
-    dayHeadings: main.getByRole('region').getByRole('heading', {level: 2}),
-    dayTotals: main.getByRole('paragraph').filter({hasText: /^Day total /}),
+    days,
+    dayHeadings: days.getByRole('heading', {level: 2}),
+    dayTotals: main.getByText(/^Day total \S/),
     dayLabel: (label: string) => day(label).getByRole('heading', {level: 2}).locator('xpath=..'),
     sorted: main.getByRole('list', {name: 'Transactions', exact: true}),
-    loadMore: main.getByRole('button', {name: 'Load more', exact: true}),
+    loadFailure: main.locator('[data-list-end]').getByRole('alert'),
     totals,
-    totalsFigures: totals.getByRole('definition'),
-    missingAmounts: totals.getByRole('link', {name: /included in [A-Z]{3} totals$/}),
-    waitingNote: main.getByRole('note'),
+    totalsFigures: totals.getByRole('listitem'),
+    totalsCount: totals.getByText(/^[\d,]+ transactions?( ·|$)/),
+    summary: main.getByText(/^[\d,]+ transactions? · (Spent|Received|Left over) /),
+    missingAmounts: main.getByRole('link', {name: /included in [A-Z]{3} totals$/}),
+    waitingNote: main
+      .locator('section')
+      .filter({has: page.getByRole('heading', {level: 3, name: /over the AI limit/})}),
     categorize: page.getByRole('button', {name: 'Categorize', exact: true}),
     search: page.getByRole('searchbox', {name: 'Search transactions'}),
-    noMatches: main
-      .getByRole('heading', {name: 'No matching transactions', exact: true})
-      .locator('xpath=../../..'),
-    chips: page.getByRole('list', {name: 'Filters in force'}).locator('li[title]'),
+    noMatches: main.getByRole('heading', {name: 'No matches', exact: true}).locator('xpath=..'),
+    chips: page.getByRole('group', {name: 'Filters in force'}).locator('[data-filter-chip]'),
+    clearAll: main.getByRole('button', {name: 'Clear all', exact: true}),
+    async loadRows(count: number) {
+      for (let shown = 50; shown < count; shown += 50) {
+        await rowParts(rows.nth(shown - 1)).open.focus();
+        await rows.nth(shown).waitFor({state: 'attached'});
+      }
+    },
   };
 }

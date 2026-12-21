@@ -1,33 +1,42 @@
 import type {Page} from '@playwright/test';
 
+const FOLDED = ['Category source', 'Sort by'];
+
 export function filterPanel(page: Page) {
-  const trigger = page.getByRole('button', {name: /^Filter and sort/});
-  const back = page.getByRole('button', {name: 'Back to filters'});
-  const root = page
-    .getByRole('dialog')
-    .filter({has: page.getByRole('searchbox', {name: 'Search filters'}).or(back)});
-  const list = root.getByRole('group', {name: /^Filter and sort/});
+  const trigger = page.getByRole('button', {name: /^Filters/});
+  const showButton = page.getByRole('button', {name: /^Show ([\d,]+ )?transactions?$/});
+  const root = page.getByRole('dialog').filter({has: showButton});
+  const show = root.getByRole('button', {name: /^Show ([\d,]+ )?transactions?$/});
+  const back = root.getByRole('button', {name: 'Back', exact: true});
+  const more = root.getByRole('button', {name: 'More filters and sorting'});
+  const heading = (title: string) =>
+    root.getByRole('heading', {name: title, exact: true, level: 2});
+  const facets = root.locator('[data-facet]');
+  const facet = (title: string) => facets.filter({has: page.getByText(title, {exact: true})});
   return {
     trigger,
     root,
-    list,
-    pane: root
-      .getByRole('group')
-      .filter({hasNot: list.getByRole('searchbox')})
-      .last(),
-    async open(label: string, title = label) {
-      // Radix: keeps a closed panel on screen, marked `data-state="closed"`, until its fade ends.
-      if (!(await root.and(page.locator('[data-state="open"]')).isVisible())) await trigger.click();
+    show,
+    back,
+    more,
+    heading,
+    reset: root.getByRole('button', {name: 'Reset', exact: true}),
+    facets,
+    facet,
+    choice: (name: string) => root.getByRole('button', {name, exact: true}),
+    option: (name: string) => root.getByRole('option', {name, exact: true}),
+    async open(title: string) {
+      if (!(await root.isVisible())) await trigger.click();
+      await root.waitFor();
       if (await back.isVisible()) await back.click();
-      const row = root.getByRole('button', {name: new RegExp(`^${label}`)});
-      if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
-      await root.getByRole('heading', {name: title, exact: true, level: 2}).waitFor();
+      await heading('Filters').waitFor();
+      if (FOLDED.includes(title) && (await more.isVisible())) await more.click();
+      await facet(title).click();
+      await heading(title).waitFor();
       return root;
     },
     async close() {
-      const show = root.getByRole('button', {name: /^Show (\d+ )?transactions?$/});
-      if (await show.isVisible()) await show.click();
-      else await page.keyboard.press('Escape');
+      await show.click();
       await root.waitFor({state: 'hidden'});
     },
   };

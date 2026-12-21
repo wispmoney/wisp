@@ -1,13 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
-import {
-  HISTORY_TOTALS,
-  SHOPPING_TOTALS,
-  TODAY,
-  history,
-  shopRow,
-} from '../../data/test-bank-data.data';
+import {TODAY, history, shopRow} from '../../data/test-bank-data.data';
 import {
   expect,
   filterPanel,
@@ -17,16 +11,17 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {
-  errorReply,
-  expectFailedPageRetried,
-  failLaterPages,
-  holdRequests,
-} from '../../utils/api-mocks';
-import {boxOf, visibleText} from '../../utils/layout';
+import {errorReply, failLaterPages, holdRequests} from '../../utils/api-mocks';
+import {boxOf, visibleText, wheelPage} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
+import {countAfterToasts} from '../../utils/toasts';
+import {datesButton, filterChip} from '../../utils/transaction-filters';
 
 const SAVINGS_IBAN = 'NL91ABNA0417164300';
+const HISTORY_TOTALS =
+  'In this view Spending €1,190.00 Income €25.00 Left over -€1,165.00 120 transactions Newest first';
+const SHOPPING_TOTALS =
+  'In this view Spending €400.00 Income €0.00 Left over -€400.00 40 transactions Newest first';
 const TOTALS = /\/bank-transactions\/totals(\?|$)/;
 const DAY_TOTALS = /\/bank-transactions\/day-totals(\?|$)/;
 
@@ -34,21 +29,25 @@ test.use({timezoneId: 'Europe/Amsterdam'});
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
-const colourOf = (page: Page, className: string) =>
-  page.evaluate((name) => {
-    const probe = document.body.appendChild(document.createElement('span'));
-    probe.className = name;
-    const {color} = getComputedStyle(probe);
-    probe.remove();
-    return color;
-  }, className);
-
-const tileOf = (tile: Locator) =>
-  tile.evaluate((element) => {
-    const {color, borderTopColor, backgroundColor} = getComputedStyle(element);
-    const alpha = (value: string) => value.match(/\/ ([\d.]+)\)$/)?.[1];
-    return {color, border: alpha(borderTopColor), fill: alpha(backgroundColor)};
+const markOf = (mark: Locator) =>
+  mark.evaluate((element) => {
+    const {color, backgroundColor} = getComputedStyle(element);
+    return {color, fill: backgroundColor};
   });
+
+const markColours = (page: Page, category?: string) =>
+  page.evaluate((name) => {
+    const probe = document.querySelector('main')!.appendChild(document.createElement('span'));
+    probe.style.color = name
+      ? `color-mix(in srgb, var(--color-category-${name}) 70%, var(--color-ink))`
+      : 'var(--color-ink-soft)';
+    probe.style.backgroundColor = name
+      ? `color-mix(in srgb, var(--color-category-${name}) 12%, var(--color-paper))`
+      : 'var(--color-surface)';
+    const {color, backgroundColor} = getComputedStyle(probe);
+    probe.remove();
+    return {color, fill: backgroundColor};
+  }, category);
 
 function recordLedger(page: Page) {
   return {
@@ -120,17 +119,25 @@ test('groups the first fifty rows by day, newest first, each under its day’s t
   await expect(list.dayHeadings).toHaveText([
     'Today',
     'Yesterday',
+    'Sun 8 Nov',
+    'Thu 1 Oct',
+    'Wed 31 Dec 2025',
+  ]);
+  for (const [index, name] of [
+    'Tuesday 10 November',
+    'Monday 9 November',
     'Sunday 8 November',
     'Thursday 1 October',
     'Wednesday 31 December 2025',
-  ]);
-  const todayList = list.day('Today').getByRole('list');
+  ].entries())
+    await expect(list.days.nth(index)).toHaveAccessibleName(name);
+  const todayList = list.day('Tuesday 10 November').getByRole('list');
   await expect(todayList).toHaveCSS('border-top-width', '0px');
   await expect(todayList).toHaveCSS('border-top-left-radius', '0px');
   await expect(list.dayTotals).toHaveText([
     'Day total -€30.00',
     'Day total -€10.00',
-    'Day total -€20.00 · +€25.00',
+    'Day total +€5.00',
     'Day total -€400.00',
     'Day total -€20.00',
   ]);
@@ -138,65 +145,69 @@ test('groups the first fifty rows by day, newest first, each under its day’s t
   expect(requests.dayTotals.last()?.get('filter[date][to]')).toBe('2026-11-10');
   await expect
     .poll(() => visibleText(list.totals))
-    .toBe('All dates 120 transactions Spent €1,180.00 Income +€25.00 Net -€1,155.00');
+    .toBe(
+      'In this view Spending €1,180.00 Income €25.00 Left over -€1,155.00 120 transactions Newest first',
+    );
   const colorOf = (locator: Locator) =>
     locator.evaluate((element) => getComputedStyle(element).color);
-  const income = await colorOf(list.totals.getByText('+€25.00', {exact: true}));
-  const sundayIn = list.dayTotals.nth(2).getByText('+€25.00', {exact: true});
-  expect(await colorOf(sundayIn)).toBe(income);
-  expect(await colorOf(list.dayTotals.first())).not.toBe(income);
+  const income = await colorOf(list.totals.getByText('€25.00', {exact: true}));
+  expect(await colorOf(list.totals.getByText('€1,180.00', {exact: true}))).not.toBe(income);
+  expect(await colorOf(list.dayTotals.nth(2))).toBe(await colorOf(list.dayTotals.first()));
 });
 
-test('marks each row’s category: a coloured mark and tile, grey for an own transfer and one with no category, and a warning for one that needs review', async ({
+test('marks each row’s category: a coloured mark and tile, and grey for an own transfer and one with no category', async ({
   page,
   bankData,
 }) => {
   const {row} = await groupedHistory(page, bankData);
-  const grey = await colourOf(page, 'text-muted-foreground');
-  const shopping = await colourOf(page, 'text-category-shopping');
   await expect(row(0).line).toHaveText('Shopping');
   await expect(row(0).categoryMark.locator('svg')).toBeVisible();
-  await expect(row(0).categoryMark).toHaveCSS('color', shopping);
-  await expect(row(0).categoryMark).toHaveCSS('border-top-width', '0px');
-  await expect(row(0).categoryMark).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const shopping = await markColours(page, 'shopping');
+  expect(await markOf(row(0).categoryMark)).toEqual(shopping);
+  expect(await markOf(row(0).tile)).toEqual(shopping);
+  const grey = await markColours(page);
+  expect(grey).not.toEqual(shopping);
   for (const [index, label] of [
     [2, 'Own transfer'],
     [3, 'Uncategorized'],
   ] as const) {
     await expect(row(index).line).toHaveText(label);
     await expect(row(index).categoryMark.locator('svg')).toBeVisible();
-    await expect(row(index).categoryMark).toHaveCSS('color', grey);
-    expect(await tileOf(row(index).tile), label).toEqual({color: grey, border: '0.3', fill: '0.1'});
+    expect(await markOf(row(index).categoryMark), label).toEqual(grey);
+    expect(await markOf(row(index).tile), label).toEqual(grey);
   }
-  expect(await tileOf(row(0).tile)).toEqual({color: shopping, border: '0.3', fill: '0.1'});
   await expect(row(1).line).toHaveText('Uncategorized');
-  await expect(row(1).categoryMark.locator('svg.lucide-circle-alert')).toBeVisible();
-  await expect(row(1).categoryMark).toHaveCSS('color', await colourOf(page, 'text-warning'));
-  await expect(row(1).categoryMark).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(row(1).categoryMark.locator('svg')).toBeVisible();
   expect((await boxOf(row(1).categoryMark)).width).toBe((await boxOf(row(0).categoryMark)).width);
 });
 
-test('loads fifty more at a time down to the oldest day, with a pending payment under today and a payment under the day it was paid', async ({
+test('scrolling loads fifty more at a time down to the oldest day, with a pending payment under today and a payment under the day it was paid', async ({
   page,
   bankData,
 }) => {
   const {requests, list} = await groupedHistory(page, bankData);
-  await list.loadMore.click();
+  await expect(list.rows).toHaveCount(50);
+  await expect(page.getByRole('button', {name: 'Load more'})).toHaveCount(0);
+  await expect(async () => {
+    await wheelPage(page.getByRole('main'), 1000);
+    expect(await list.rows.count()).toBeGreaterThan(50);
+  }).toPass();
   await expect(list.rows).toHaveCount(100);
   expect(requests.list.last()?.get('pagination[pageIndex]')).toBe('1');
   expect(requests.list.last()?.get('pagination[pageSize]')).toBe('50');
-  await list.loadMore.click();
+  await list.rows.last().getByRole('button').focus();
+  await page.keyboard.press('End');
   await expect(list.rows).toHaveCount(120);
-  await expect(list.loadMore).toBeHidden();
+  await expect(page.getByText('All 120 transactions', {exact: true})).toBeVisible();
   await expect.poll(() => requests.dayTotals.last()?.get('filter[date][from]')).toBe('2025-06-01');
   const june = list.day('Sunday 1 June 2025');
   await expect(june).toHaveCount(1);
-  await expect(june.getByRole('paragraph').filter({hasText: /^Day total /})).toHaveText(
-    'Day total -€700.00',
-  );
-  await expect(list.day('Today')).toHaveCount(1);
-  await expect(list.day('Today').getByRole('listitem')).toHaveCount(3);
-  await expect(transactionRow(list.day('Today'), 'Example Pending').root).toBeVisible();
+  await expect(june.getByText(/^Day total \S/)).toHaveText('Day total -€700.00');
+  await expect(list.day('Tuesday 10 November')).toHaveCount(1);
+  await expect(list.day('Tuesday 10 November').getByRole('listitem')).toHaveCount(3);
+  await expect(
+    transactionRow(list.day('Tuesday 10 November'), 'Example Pending').root,
+  ).toBeVisible();
   await expect(
     transactionRow(list.day('Sunday 8 November'), 'Example Paid Sunday').root,
   ).toBeVisible();
@@ -204,8 +215,7 @@ test('loads fifty more at a time down to the oldest day, with a pending payment 
 
 test('a row from a later page opens its details', async ({page, bankData}) => {
   const {list, row} = await groupedHistory(page, bankData);
-  await list.loadMore.click();
-  await list.loadMore.click();
+  await list.loadRows(120);
   const release = await holdRequests(page, /\/bank-transactions\/[\da-f-]{36}$/);
   try {
     await row(110).open.click();
@@ -220,11 +230,10 @@ test('Largest in first sorts a fully loaded list without day headings, from its 
   bankData,
 }) => {
   const {list} = await groupedHistory(page, bankData);
-  await list.loadMore.click();
-  await list.loadMore.click();
+  await list.loadRows(120);
   await expect(list.rows).toHaveCount(120);
-  await filterPanel(page).open('Newest first', 'Sort by');
-  await page.getByRole('radio', {name: 'Largest in first'}).click();
+  await filterPanel(page).open('Sort by');
+  await filterPanel(page).choice('Largest in first').click();
   await filterPanel(page).close();
   await expect(list.dayHeadings).toHaveCount(0);
   await expect(list.sorted).toBeVisible();
@@ -233,17 +242,46 @@ test('Largest in first sorts a fully loaded list without day headings, from its 
   await expect(list.rows).toHaveCount(50);
 });
 
+test.describe('on a touch phone', () => {
+  test.use({viewport: {width: 390, height: 844}, hasTouch: true});
+
+  test('more rows load as a finger scrolls the list', async ({page, bankData, browserName}) => {
+    test.skip(browserName !== 'chromium', 'A finger is sent through Chromium CDP.');
+    await bankData({accounts: [{transactions: history()}]});
+    const requests = recordLedger(page);
+    const {rows} = transactionList(page);
+    await page.goto('/transactions');
+    await expect(rows).toHaveCount(50);
+    const client = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+      client.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: y === undefined ? [] : [{x: 195, y}],
+      });
+    await expect(async () => {
+      await touch('touchStart', 640);
+      for (let y = 600; y >= 120; y -= 40) await touch('touchMove', y);
+      await touch('touchEnd');
+      await expect(rows).toHaveCount(120, {timeout: 100});
+    }).toPass({intervals: [0]});
+    expect(new Set(requests.list.all.map((params) => params.get('pagination[pageIndex]')))).toEqual(
+      new Set(['0', '1', '2']),
+    );
+    await expect(page.getByText('All 120 transactions', {exact: true})).toBeVisible();
+  });
+});
+
 test.describe('west of UTC', () => {
   test.use({timezoneId: 'America/New_York'});
 
-  test('the summary line keeps its figures until both the filtered list and its totals arrive', async ({
+  test('the totals beside the list keep their figures, and the count line waits, until both the filtered list and its totals arrive', async ({
     page,
     bankData,
   }) => {
     await bankData({accounts: [{transactions: history()}]});
     const requests = recordLedger(page);
     await openHistory(page);
-    const {totals, rows} = transactionList(page);
+    const {totals, rows, summary} = transactionList(page);
 
     await totals.evaluate((element: HTMLElement) => {
       const read = () => element.innerText.replace(/\s+/g, ' ').trim();
@@ -255,18 +293,19 @@ test.describe('west of UTC', () => {
       }).observe(element, {subtree: true, childList: true, characterData: true});
     });
     const release = await holdRequests(page, TOTALS);
-    await filterPanel(page).open('Categories');
-    await page.getByRole('option', {name: 'Shopping', exact: true}).click();
-    await page.keyboard.press('Escape');
-    await expect(filterPanel(page).root).toBeHidden();
+    await filterPanel(page).open('Category');
+    await filterPanel(page).option('Shopping').click();
+    await filterPanel(page).close();
     try {
       await expect.poll(() => requests.list.last()?.get('filter[categories][]')).toBe('SHOPPING');
       await expect(rows.nth(1)).toContainText('Example Shop 4');
       expect(await visibleText(totals)).toBe(HISTORY_TOTALS);
+      await expect(summary).toHaveCount(0);
     } finally {
       release();
     }
     await expect.poll(() => visibleText(totals)).toBe(SHOPPING_TOTALS);
+    await expect(summary).toHaveText('40 transactions · Left over -€400.00');
     expect(await page.evaluate(() => Reflect.get(window, 'totalsLines') as string[])).toEqual([
       HISTORY_TOTALS,
       SHOPPING_TOTALS,
@@ -283,33 +322,29 @@ test.describe('west of UTC', () => {
     const list = transactionList(page);
     await page.clock.setFixedTime(TODAY);
     await page.setViewportSize({width: 1440, height: 900});
-    await page.goto(`/transactions?categories=${encodeURIComponent('["SHOPPING"]')}`);
-    await expect.poll(() => visibleText(list.totals)).toBe(SHOPPING_TOTALS);
+    await page.goto(`/transactions?cashFlows=${encodeURIComponent('["SPENDING"]')}`);
+    const sunday = list.day('Sunday 8 November').getByText(/^Day total \S/);
+    await expect(sunday).toHaveText('Day total -€10.00');
     const release = await holdRequests(page, DAY_TOTALS);
-    await filterPanel(page).open('Categories');
-    await page.getByRole('option', {name: 'Groceries', exact: true}).click();
-    await page.keyboard.press('Escape');
+    await filterPanel(page).open('Type');
+    await filterPanel(page).choice('Income').click();
+    await filterPanel(page).close();
     try {
       await expect
-        .poll(() => requests.list.last()?.getAll('filter[categories][]'))
-        .toEqual(['SHOPPING', 'GROCERIES']);
+        .poll(() => requests.list.last()?.getAll('filter[cashFlows][]'))
+        .toEqual(['SPENDING', 'INCOME']);
       await expect(list.rows).toHaveCount(50);
-      await expect(list.day('Today')).toBeVisible();
+      await expect(list.day('Sunday 8 November')).toBeVisible();
       await expect(list.dayTotals).toHaveCount(0);
     } finally {
       release();
     }
-    await expect(
-      list
-        .day('Today')
-        .getByRole('paragraph')
-        .filter({hasText: /^Day total/}),
-    ).toHaveText('Day total -€10.00');
-    await page.getByRole('button', {name: 'Remove filter: Shopping, Groceries'}).click();
+    await expect(sunday).toHaveText('Day total +€15.00');
+    await filterChip(page, 'Spending, Income').click();
     await expect.poll(() => visibleText(list.totals)).toBe(HISTORY_TOTALS);
   });
 
-  test('picking This month keeps the summary line’s figures until its own totals arrive, then sums the month', async ({
+  test('picking This month keeps the figures beside the list until its own totals arrive, then sums the month', async ({
     page,
     bankData,
   }) => {
@@ -319,9 +354,9 @@ test.describe('west of UTC', () => {
     const {totals, rows} = transactionList(page);
     const release = await holdRequests(page, TOTALS);
     try {
-      const datePanel = await filterPanel(page).open('Date');
-      await datePanel.getByRole('radio', {name: 'This month', exact: true}).click();
-      await page.keyboard.press('Escape');
+      await filterPanel(page).open('Dates');
+      await filterPanel(page).choice('This month').click();
+      await filterPanel(page).close();
       await expect.poll(() => requests.list.last()?.get('filter[date][from]')).toBe('2026-11-01');
       expect(requests.list.last()?.get('filter[date][to]')).toBe('2026-11-10');
       await expect(rows).toHaveCount(6);
@@ -331,7 +366,8 @@ test.describe('west of UTC', () => {
     } finally {
       release();
     }
-    await expect.poll(() => visibleText(totals)).toMatch(/^This month 6 transactions Spent /);
+    await expect.poll(() => visibleText(totals)).toMatch(/ 6 transactions /);
+    await expect(datesButton(page, 'This month')).toBeVisible();
     expect(requests.totals.last()?.get('filter[date][from]')).toBe('2026-11-01');
     expect(requests.totals.last()?.get('filter[date][to]')).toBe('2026-11-10');
   });
@@ -341,9 +377,8 @@ test.describe('west of UTC', () => {
     const requests = recordLedger(page);
     await openWithDate(page, {to: '2026-11-09'});
     const {totals, rows} = transactionList(page);
-    await expect
-      .poll(() => visibleText(totals))
-      .toMatch(/^Until 9 Nov 2026 118 transactions Spent /);
+    await expect.poll(() => visibleText(totals)).toMatch(/ 118 transactions /);
+    await expect(datesButton(page, 'Until 9 Nov 2026')).toBeVisible();
     expect(requests.totals.last()?.get('filter[date][to]')).toBe('2026-11-09');
     expect(requests.totals.last()?.has('filter[date][from]')).toBe(false);
     expect(requests.list.last()?.get('filter[date][to]')).toBe('2026-11-09');
@@ -354,7 +389,7 @@ test.describe('west of UTC', () => {
       );
   });
 
-  test('a one-day date link, as a day or a time, sums that day under its chip', async ({
+  test('a one-day date link, as a day or a time, sums that day and names it in the header', async ({
     page,
     bankData,
   }) => {
@@ -370,8 +405,8 @@ test.describe('west of UTC', () => {
       requests.list.clear();
       requests.totals.clear();
       await page.goto(`/transactions?date=${encodeURIComponent(JSON.stringify(date))}`);
-      await expect.poll(() => visibleText(totals)).toMatch(/^9 Nov 2026 2 transactions Spent /);
-      await expect(page.getByRole('button', {name: 'Remove filter: 9 Nov 2026'})).toBeVisible();
+      await expect.poll(() => visibleText(totals)).toMatch(/ 2 transactions /);
+      await expect(datesButton(page, '9 Nov 2026')).toBeVisible();
       await expect.poll(() => requests.totals.last()?.get('filter[date][from]')).toBe('2026-11-09');
       expect(requests.list.last()?.get('filter[date][from]')).toBe('2026-11-09');
       expect(requests.list.last()?.get('filter[date][to]')).toBe('2026-11-09');
@@ -382,39 +417,41 @@ test.describe('west of UTC', () => {
     }
   });
 
-  test('removing the Until chip sums all dates again in the same summary line', async ({
+  test('picking All time for an Until date sums all dates again in the same totals', async ({
     page,
     bankData,
   }) => {
     await bankData({accounts: [{transactions: history()}]});
     await openWithDate(page, {to: '2026-11-10'});
     const {totals} = transactionList(page);
-    await expect
-      .poll(() => visibleText(totals))
-      .toBe(HISTORY_TOTALS.replace('All dates', 'Until 10 Nov 2026'));
+    await expect.poll(() => visibleText(totals)).toBe(HISTORY_TOTALS);
     const sameFigures = await totals.elementHandle();
-    await page.getByRole('button', {name: 'Remove filter: Until 10 Nov 2026'}).click();
+    await datesButton(page, 'Until 10 Nov 2026').click();
+    await filterPanel(page).choice('All time').click();
+    await filterPanel(page).close();
+    await expect(datesButton(page, 'All time')).toBeVisible();
     await expect.poll(() => visibleText(totals)).toBe(HISTORY_TOTALS);
     expect(await sameFigures.evaluate((line) => line.isConnected)).toBe(true);
   });
 
-  test('a filter that matches nothing shows no summary line', async ({page, bankData}) => {
+  test('a filter that matches nothing shows no totals', async ({page, bankData}) => {
     await bankData({accounts: [{transactions: history()}]});
     const requests = recordLedger(page);
     await openHistory(page);
-    const {totalsFigures} = transactionList(page);
+    const {totals, summary, noMatches} = transactionList(page);
     const release = await holdRequests(page, TOTALS);
     try {
-      await filterPanel(page).open('Categories');
-      await page.getByRole('option', {name: 'Education', exact: true}).click();
-      await page.keyboard.press('Escape');
-      await expect(page.getByRole('heading', {name: 'No matching transactions'})).toBeVisible();
-      await expect(totalsFigures).toHaveCount(0);
+      await filterPanel(page).open('Category');
+      await filterPanel(page).option('Education').click();
+      await filterPanel(page).close();
+      await expect(noMatches).toBeVisible();
+      await expect(totals).toHaveCount(0);
     } finally {
       release();
     }
     await expect.poll(() => requests.totals.last()?.get('filter[categories][]')).toBe('EDUCATION');
-    await expect(totalsFigures).toHaveCount(0);
+    await expect(totals).toHaveCount(0);
+    await expect(summary).toHaveCount(0);
   });
 });
 
@@ -431,25 +468,25 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await page.clock.setFixedTime(TODAY);
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto(`/transactions?categories=${encodeURIComponent('["SHOPPING"]')}`);
-  const allDates = 'All dates 40 transactions Spent €370.00 Income €0.00 Net -€370.00';
+  const allDates = 'In this view Spending €370.00 Income €0.00 Left over -€370.00 40 transactions';
   await expect
     .poll(() => visibleText(list.totals))
-    .toBe(`${allDates} 3 transactions aren't included in EUR totals`);
+    .toBe(`${allDates} · 3 transactions aren't included in EUR totals Newest first`);
   await expect(list.missingAmounts).toHaveAccessibleName(
     "3 transactions aren't included in EUR totals",
   );
 
   const release = await holdRequests(page, TOTALS);
   try {
-    const datePanel = await filterPanel(page).open('Date');
-    await datePanel.getByRole('radio', {name: 'This month', exact: true}).click();
-    await page.keyboard.press('Escape');
+    await filterPanel(page).open('Dates');
+    await filterPanel(page).choice('This month').click();
+    await filterPanel(page).close();
     await expect.poll(() => requests.list.last()?.get('filter[date][from]')).toBe('2026-11-01');
     expect(requests.list.last()?.get('filter[date][to]')).toBe('2026-11-10');
     expect(requests.list.last()?.getAll('filter[categories][]')).toEqual(['SHOPPING']);
     await expect(list.rows).toHaveCount(2);
     await expect(list.rows).toContainText(['Example Shop 1', 'Example Shop 4']);
-    await expect.poll(() => visibleText(list.totals)).toBe(allDates);
+    await expect.poll(() => visibleText(list.totals)).toBe(`${allDates} Newest first`);
     await expect(list.missingAmounts).toHaveCount(0);
   } finally {
     release();
@@ -457,7 +494,7 @@ test('names the rows a total leaves out without an amount in the reporting curre
   await expect
     .poll(() => visibleText(list.totals))
     .toBe(
-      "This month 2 transactions Spent €10.00 Income €0.00 Net -€10.00 1 transaction isn't included in EUR totals",
+      "In this view Spending €10.00 Income €0.00 Left over -€10.00 2 transactions · 1 transaction isn't included in EUR totals Newest first",
     );
   expect(requests.totals.last()?.get('filter[date][from]')).toBe('2026-11-01');
   expect(requests.totals.last()?.get('filter[date][to]')).toBe('2026-11-10');
@@ -488,18 +525,20 @@ test('the note on the rows a total leaves out lists them under the other filters
   expect(requests.list.last()?.get('filter[date][to]')).toBe('2026-11-10');
   await expect(list.rows).toHaveCount(1);
   await expect(list.rows).toContainText('Example Shop 1');
-  await expect(list.totalsFigures.first()).toHaveText('1 transaction');
+  await expect(list.totalsCount).toHaveText('1 transaction');
   expect(requests.totals.last()?.get('filter[baseAmount]')).toBe('MISSING');
   expect(requests.totals.last()?.get('filter[date][from]')).toBe('2026-11-01');
   expect(requests.totals.last()?.get('filter[date][to]')).toBe('2026-11-10');
   expect(requests.totals.last()?.getAll('filter[categories][]')).toEqual(['SHOPPING']);
   await expect(list.missingAmounts).toHaveCount(0);
-  await page.getByRole('button', {name: 'Remove filter: Not in EUR totals'}).click();
+  await filterChip(page, 'Not in EUR totals').click();
   await expect(page).not.toHaveURL(/baseAmount/);
-  await expect(list.totalsFigures.first()).toHaveText('2 transactions');
+  await expect(list.totalsCount).toHaveText(
+    "2 transactions · 1 transaction isn't included in EUR totals",
+  );
 });
 
-test('a later page that fails keeps the loaded rows and tries that page again', async ({
+test('a later page that fails keeps the loaded rows and offers Try again at the end, which loads that page with no row twice or missed', async ({
   page,
   bankData,
 }) => {
@@ -508,14 +547,33 @@ test('a later page that fails keeps the loaded rows and tries that page again', 
     const index = params.get('pagination[pageIndex]');
     return index && index !== '0' ? index : null;
   });
+  const {rows, loadFailure} = transactionList(page);
+  await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
-  await expectFailedPageRetried(page.getByRole('main'), transactionList(page).rows, later, {
-    loaded: 50,
-    after: 100,
-  });
+  await expect(rows).toHaveCount(50);
+  await expect(async () => {
+    await wheelPage(page.getByRole('main'), 3000);
+    expect(later.pages).not.toEqual([]);
+  }).toPass();
+  const tryAgain = loadFailure.getByRole('button', {name: 'Try again'});
+  await expect(tryAgain).toBeVisible();
+  await expect(rows).toHaveCount(50);
+  await wheelPage(page.getByRole('main'), -400);
+  await wheelPage(page.getByRole('main'), 3000);
+  expect(new Set(later.pages)).toEqual(new Set(['1']));
+  expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBeLessThanOrEqual(1);
+
+  later.failing = false;
+  await tryAgain.click();
+  await expect(rows).toHaveCount(100);
+  await expect(loadFailure).toHaveCount(0);
+  const titles = await rows
+    .getByRole('checkbox')
+    .evaluateAll((boxes) => boxes.map((box) => box.getAttribute('aria-label')));
+  expect(new Set(titles).size).toBe(100);
 });
 
-test('when the totals fail to load, the list shows without its totals footer', async ({
+test('when the totals fail to load, the list shows and the totals beside it stay blank', async ({
   page,
   bankData,
 }) => {
@@ -527,10 +585,13 @@ test('when the totals fail to load, the list shows without its totals footer', a
   });
   await errorReply(page, TOTALS);
   const list = transactionList(page);
+  await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/transactions');
   await expect(list.rows.first()).toBeVisible();
+  await expect.poll(() => failed, {timeout: 15_000}).toBeGreaterThan(1);
   await expect(list.totals).toBeVisible();
-  await expect(list.totals).toHaveCount(0, {timeout: 15_000});
-  expect(failed).toBeGreaterThan(1);
+  await expect(list.totals).not.toContainText('€');
+  await expect(list.totalsCount).toHaveCount(0);
+  await expect(list.summary).toHaveCount(0);
   await expect(rowParts(list.rows.first()).open).toBeVisible();
 });
