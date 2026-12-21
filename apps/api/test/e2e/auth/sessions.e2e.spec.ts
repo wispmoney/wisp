@@ -3,12 +3,14 @@ import Redis from 'ioredis';
 import {Server} from 'net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
+import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
 import {ALL_OTHER_SESSIONS_REVOKED, SESSION_REVOKE_SUCCESS} from '@core/session/api-messages.constants';
 import {SessionResponseDto} from '@core/session/session-response.dto';
 import {LAST_SEEN_UPDATE_INTERVAL_MS, SessionService} from '@core/session/session.service';
+import {Account} from '@modules/account/account.entity';
 
 import {
 	SESSION_TEST_ACCOUNT_EMAIL,
@@ -119,6 +121,19 @@ describe('AuthController - Sessions', () => {
 			await redis.set(key, JSON.stringify(savedBeforeGenerations), 'EX', 60);
 			await agent.get('/accounts/me').expect(401);
 			expect(await redis.exists(key)).toBe(0);
+		});
+
+		it('refuses a session whose account is gone', async () => {
+			const {agent, credentials} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+			await getApp().get(DataSource).getRepository(Account).delete({email: credentials.email});
+
+			const refused = await agent.get('/accounts/me').expect(401);
+
+			expect(refused.body).toEqual({
+				statusCode: 401,
+				code: 'session_expired',
+				message: AUTH_ERROR_MESSAGES.session_expired,
+			});
 		});
 
 		it('records when a session was last seen at most once per update interval', async () => {

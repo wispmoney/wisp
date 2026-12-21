@@ -44,7 +44,7 @@ export type LogInRequest = z.output<typeof logInRequestSchema>;
 export const TWO_FACTOR_ERROR_CODES = ['two_factor_required', 'two_factor_invalid'] as const;
 export type TwoFactorErrorCode = (typeof TWO_FACTOR_ERROR_CODES)[number];
 
-/** Why the password asked again before a risky action answered 401: it is wrong. A 401 without a code is an ended session. */
+/** Why the password asked again before a risky action answered 401: it is wrong. An ended session answers 401 with `session_expired`, or with no code once its cookie names no session. */
 export const INVALID_PASSWORD_CODE = 'invalid_password';
 
 /** Why a signed-in request answered 403: the account's email isn't verified yet. */
@@ -138,7 +138,7 @@ export type PasswordResetErrorCode = 'invalid_token' | 'password_unchanged';
 
 /**
  * Why an account or session request was refused: a wrong email or password at login (`invalid_credentials`, 401), a
- * wrong or expired emailed code or link (`verification_code_invalid`, 400), an address already verified
+ * session whose account can't be loaded (`session_expired`, 401), a wrong or expired emailed code or link (`verification_code_invalid`, 400), an address already verified
  * (`email_already_verified`, 400), two-factor authentication already on (`two_factor_already_on`, 409), a two-factor
  * setup that expired (`two_factor_setup_expired`, 400), a device that isn't logged in (`session_not_found`, 404), or
  * the device the request came from (`current_session`, 409), or an account that no longer exists
@@ -146,6 +146,7 @@ export type PasswordResetErrorCode = 'invalid_token' | 'password_unchanged';
  */
 export type AccountAccessErrorCode =
 	| 'invalid_credentials'
+	| 'session_expired'
 	| 'verification_code_invalid'
 	| 'email_already_verified'
 	| 'two_factor_already_on'
@@ -172,6 +173,7 @@ export const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
 	invalid_token: "This password reset link doesn't work or has expired. Ask for a new one.",
 	password_unchanged: 'This is your current password. Choose a new one.',
 	invalid_credentials: 'The email or password is wrong.',
+	session_expired: 'Your session has expired. Log in again.',
 	verification_code_invalid: 'This verification code is wrong or has expired. Ask for a new one.',
 	email_already_verified: 'Your email is already verified.',
 	two_factor_already_on: 'Two-factor authentication is already on.',

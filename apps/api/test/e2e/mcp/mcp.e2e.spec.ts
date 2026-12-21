@@ -689,7 +689,7 @@ describe('Hosted MCP', () => {
 						{
 							type: 'text',
 							text: refusalText(400, {
-								fields: [{field: 'from', rule: BANKING_TRANSACTION_CASH_FLOW_RANGE}],
+								fields: [{field: 'to', rule: BANKING_TRANSACTION_CASH_FLOW_RANGE}],
 								code: INVALID_REQUEST_CODE,
 								message: INVALID_REQUEST_MESSAGE,
 							}),
