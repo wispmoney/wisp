@@ -1,7 +1,16 @@
 import {Body, Controller, Delete, Get, HttpCode, Patch} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
-import type {Account as AccountResponse, AiAllowance, MessageResponse} from '@wisp/contracts';
+import {
+	type AccountDeleteRequest,
+	type Account as AccountResponse,
+	type AccountUpdateRequest,
+	type AiAllowance,
+	type MessageResponse,
+	accountUpdateRequestSchema,
+	passwordReauthRequestSchema,
+} from '@wisp/contracts';
 
+import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {SkipEmailVerification} from '@modules/auth/decorators/skip-email-verification.decorator';
 import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
@@ -10,9 +19,7 @@ import {AiLimitsService} from '@modules/banking/categorization/limits/ai-limits.
 import {AccountDeletionService} from '../account-deletion.service';
 import {Account} from '../account.entity';
 import {AccountService} from '../account.service';
-import {AccountDeleteDto} from './account-delete.dto';
 import {toAccountResponse} from './account-response';
-import {AccountUpdateDto} from './account-update.dto';
 
 @Controller('accounts')
 export class AccountController {
@@ -36,7 +43,8 @@ export class AccountController {
 
 	@Patch('me')
 	async update(
-		@Body() {name, timeZone, aiCategorizationEnabled, monthStartDay}: AccountUpdateDto,
+		@Body(new ZodValidationPipe(accountUpdateRequestSchema))
+		{name, timeZone, aiCategorizationEnabled, monthStartDay}: AccountUpdateRequest,
 		@CurrentAccount() account: Account,
 	): Promise<AccountResponse> {
 		const updates = {
@@ -55,7 +63,10 @@ export class AccountController {
 	@Delete('me')
 	@HttpCode(200)
 	@Throttle({default: {limit: 3, ttl: minutes(1)}})
-	deleteMe(@Body() dto: AccountDeleteDto, @CurrentAccount() account: Account): Promise<MessageResponse> {
+	deleteMe(
+		@Body(new ZodValidationPipe(passwordReauthRequestSchema)) dto: AccountDeleteRequest,
+		@CurrentAccount() account: Account,
+	): Promise<MessageResponse> {
 		return this.accountDeletionService.deleteAccount(account.id, dto.password, dto.twoFactorCode);
 	}
 }

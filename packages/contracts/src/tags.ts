@@ -1,4 +1,7 @@
+import {z} from 'zod';
+
 import type {ComparedSpending, PeriodInterval, ReportScope} from './dashboard.js';
+import {trimmedText} from './request-fields.js';
 
 /** Longest tag name, in characters. */
 export const TAG_NAME_MAX_LENGTH = 40;
@@ -78,6 +81,24 @@ export type ScopedTagSpending = Omit<TagSpending, 'tagged'> & {
 	unspentTags: Array<Tag & ComparedSpending>;
 	scope: ReportScope;
 };
+
+const tagName = () => trimmedText(1, TAG_NAME_MAX_LENGTH);
+const tagColor = z.enum(TAG_COLORS);
+
+export const tagSaveRequestSchema = z.object({
+	name: tagName(),
+	color: tagColor.optional(),
+}) satisfies z.ZodType<TagSaveRequest>;
+
+export const tagUpdateRequestSchema = z
+	.object({name: tagName().optional(), color: tagColor.optional()})
+	.superRefine(({name, color}, context) => {
+		if (name !== undefined || color !== undefined) return;
+		for (const {message} of tagName().safeParse(undefined).error?.issues ?? [])
+			context.addIssue({code: 'custom', path: ['name'], message});
+	}) satisfies z.ZodType<TagUpdateRequest>;
+
+export const tagMergeRequestSchema = z.object({intoTagId: z.uuidv4()}) satisfies z.ZodType<TagMergeRequest>;
 
 /** Why a tag request was refused: the tag isn't the owner's (`tag_not_found`, 404), or another tag has the name (`tag_name_taken`, 409). */
 export type TagErrorCode = 'tag_not_found' | 'tag_name_taken';

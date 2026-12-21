@@ -1,3 +1,7 @@
+import {z} from 'zod';
+
+import {characterText} from './request-fields.js';
+
 /** Which alerts the owner's devices receive. Bank alerts are on until the owner turns them off. */
 export type NotificationPreferences = {
 	/** A bank needs re-authorizing soon, or has stopped syncing. */
@@ -12,18 +16,28 @@ export type NotificationSettings = {
 };
 
 /** `PATCH /notifications/preferences` body. */
-export type NotificationPreferencesUpdate = Partial<NotificationPreferences>;
+export const notificationPreferencesUpdateSchema = z.object({bankConnections: z.boolean().optional()});
+export type NotificationPreferencesUpdate = z.output<typeof notificationPreferencesUpdateSchema>;
 
-/** `PUT /notifications/subscriptions` body: `PushSubscription.toJSON()` from the browser. */
-export type PushSubscriptionRegistration = {
-	endpoint: string;
-	keys: {p256dh: string; auth: string};
-};
+// Web Push: hosts of the browsers' push services: Apple, Google (Chrome, Edge on Android), Mozilla and Microsoft.
+const PUSH_SERVICE_ENDPOINT =
+	/^https:\/\/(?:[a-z0-9-]+\.)*(?:push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)\/\S+$/;
+const BASE64URL = /^[A-Za-z0-9_-]+={0,2}$/;
+
+const pushEndpoint = characterText(0, 2048).regex(PUSH_SERVICE_ENDPOINT);
 
 /** `DELETE /notifications/subscriptions` body. */
-export type PushSubscriptionRemoval = {
-	endpoint: string;
-};
+export const pushSubscriptionRemovalSchema = z.object({endpoint: pushEndpoint});
+export type PushSubscriptionRemoval = z.output<typeof pushSubscriptionRemovalSchema>;
+
+/** `PUT /notifications/subscriptions` body: `PushSubscription.toJSON()` from the browser. */
+export const pushSubscriptionRegistrationSchema = pushSubscriptionRemovalSchema.extend({
+	keys: z.object({
+		p256dh: characterText(0, 128).regex(BASE64URL),
+		auth: characterText(0, 64).regex(BASE64URL),
+	}),
+});
+export type PushSubscriptionRegistration = z.output<typeof pushSubscriptionRegistrationSchema>;
 
 /** An imported-files account is out of date once its newest import is more than this many days old. */
 export const STATEMENT_OUT_OF_DATE_DAYS = 35;
@@ -58,10 +72,14 @@ export type ImportReminder = {
 export type ImportReminderList = {reminders: ImportReminder[]};
 
 /** `PUT /import-reminders/:bankAccountId` body, answered with the account's {@link ImportReminder}. */
-export type ImportReminderUpdate = {day: number | null};
+export const importReminderUpdateSchema = z.object({
+	day: z.int().min(IMPORT_REMINDER_FIRST_DAY).max(IMPORT_REMINDER_LAST_DAY).nullable(),
+});
+export type ImportReminderUpdate = z.output<typeof importReminderUpdateSchema>;
 
 /** `POST /import-reminders/unsubscribe` body: the code in a reminder email's link. Answered 204, or 404 for no match. */
-export type ImportReminderUnsubscribe = {token: string};
+export const importReminderUnsubscribeSchema = z.object({token: z.string().regex(/^[A-Za-z0-9_-]{43}$/)});
+export type ImportReminderUnsubscribe = z.output<typeof importReminderUnsubscribeSchema>;
 
 /**
  * Why an import reminder request answered 404: the account is no shown imported-files account of the owner's, or no

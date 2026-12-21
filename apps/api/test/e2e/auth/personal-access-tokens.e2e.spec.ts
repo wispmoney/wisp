@@ -17,6 +17,7 @@ import {
 	VERIFIED_ACCOUNT_PASSWORD,
 } from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
+import {expectInvalidField} from '../../utils/auth-utils';
 
 const PATH = '/personal-access-tokens';
 const ORIGIN = 'http://localhost:5173';
@@ -178,21 +179,22 @@ describe('Personal access tokens', () => {
 		await fixtures.connections.delete([connection.id, otherConnection.id]);
 	});
 	it.each([
-		{},
-		{name: ''},
-		{name: '   '},
-		{name: 'x'.repeat(101)},
-		{name: 42},
-		{name: 'Example client', expiresInDays: 7},
-		{name: 'Example client', expiresInDays: '90'},
-		{name: 'Example client', expiresInDays: 0},
-	])('rejects an invalid token name or lifetime %j', async (body) => {
+		[{}, 'name'],
+		[{name: ''}, 'name'],
+		[{name: '   '}, 'name'],
+		[{name: 'x'.repeat(101)}, 'name'],
+		[{name: 42}, 'name'],
+		[{name: 'Example client', expiresInDays: 7}, 'expiresInDays'],
+		[{name: 'Example client', expiresInDays: '90'}, 'expiresInDays'],
+		[{name: 'Example client', expiresInDays: 0}, 'expiresInDays'],
+	])('rejects an invalid token name or lifetime %j', async (body, field) => {
 		const agent = await loginAgent(getApp().getHttpServer(), VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
-		await agent
+		const refused = await agent
 			.post(PATH)
 			.set('Origin', ORIGIN)
 			.send({password: VERIFIED_ACCOUNT_PASSWORD, ...body})
 			.expect(400);
+		expectInvalidField(refused, field);
 	});
 
 	it('requires the configured web origin for token creation and revocation', async () => {

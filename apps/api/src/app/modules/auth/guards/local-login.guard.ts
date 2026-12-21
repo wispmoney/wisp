@@ -1,7 +1,6 @@
 import {CanActivate, ExecutionContext, Injectable} from '@nestjs/common';
 import {AuthGuard} from '@nestjs/passport';
-import {plainToClass} from 'class-transformer';
-import {validate} from 'class-validator';
+import {logInRequestSchema} from '@wisp/contracts';
 import {Request} from 'express';
 
 import {authError} from '@core/errors/wisp-error';
@@ -10,7 +9,6 @@ import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
-import {LogInDto} from '../api/dtos/login.dto';
 import {AuthService} from '../services/auth.service';
 
 @Injectable()
@@ -25,8 +23,8 @@ export class LocalLogInGuard extends AuthGuard('local') implements CanActivate {
 
 	async canActivate(context: ExecutionContext) {
 		const request = context.switchToHttp().getRequest<Request>();
-		const credentials = plainToClass(LogInDto, request.body ?? {});
-		const email = (await validate(credentials)).length === 0 ? credentials.email : undefined;
+		const credentials = logInRequestSchema.safeParse(request.body ?? {});
+		const email = credentials.success ? credentials.data.email : undefined;
 		const {account, generation} = await this.authService.checkCredentials(
 			email,
 			async () => {

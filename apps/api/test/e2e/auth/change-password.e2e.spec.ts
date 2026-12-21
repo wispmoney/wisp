@@ -1,11 +1,10 @@
-import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
+import {AUTH_ERROR_MESSAGES, type PasswordChangeRequest} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {PASSWORD_CHANGED_SUBJECT} from '@modules/account/security-email.service';
 import {PASSWORD_CHANGE_SUCCESS} from '@modules/auth/api/constants/api-messages.constants';
-import {PasswordChangeDto} from '@modules/auth/api/dtos/password-change.dto';
 
 import {
 	PW_CHANGE_ACCOUNT_EMAIL,
@@ -58,7 +57,7 @@ describe('AuthController - Change password', () => {
 			});
 
 			const newPassword = uniquePassword();
-			const changePasswordDto: PasswordChangeDto = {
+			const changePasswordDto: PasswordChangeRequest = {
 				currentPassword: PW_CHANGE_ACCOUNT_PASSWORD,
 				newPassword: newPassword,
 			};
@@ -114,7 +113,7 @@ describe('AuthController - Change password', () => {
 			const agent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
 			const otherAgent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
 
-			const changePasswordDto: PasswordChangeDto = {
+			const changePasswordDto: PasswordChangeRequest = {
 				currentPassword: 'wrong-current-password',
 				newPassword: uniquePassword(),
 			};
@@ -132,15 +131,19 @@ describe('AuthController - Change password', () => {
 			[
 				'new password is too short',
 				{currentPassword: VERIFIED_ACCOUNT_PASSWORD, newPassword: 'short'},
-				/newPassword must be longer than or equal to 8 characters/i,
+				/newPassword: Must contain 8 to 255 characters/,
 			],
-			['current password is missing', {newPassword: uniquePassword()}, /currentPassword should not be empty/i],
+			[
+				'current password is missing',
+				{newPassword: uniquePassword()},
+				/currentPassword: Invalid input: expected string, received undefined/,
+			],
 			[
 				'new password is missing',
 				{currentPassword: VERIFIED_ACCOUNT_PASSWORD},
-				/newPassword should not be empty/i,
+				/newPassword: Invalid input: expected string, received undefined/,
 			],
-		])('should fail with 400 Bad Request if %s', async (_case, body: Partial<PasswordChangeDto>, message) => {
+		])('should fail with 400 Bad Request if %s', async (_case, body: Partial<PasswordChangeRequest>, message) => {
 			const agent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
 
 			const response = await agent.post('/auth/change-password').send(body).expect(400);

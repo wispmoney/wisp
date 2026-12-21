@@ -9,7 +9,7 @@ import {encryptAes256Gcm} from '@core/crypto/aes-256-gcm';
 import {TWO_FACTOR_TURNED_OFF_SUBJECT} from '@modules/account/security-email.service';
 
 import {getApp, getSessionCookie, loginAgent, webOrigin} from '../../setup/e2e.setup';
-import {createVerifiedAccount, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectInvalidField, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {authenticatorCode, enableTwoFactor} from '../../utils/two-factor-utils';
 
@@ -33,7 +33,7 @@ describe('Two-factor authentication', () => {
 		const {credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(false);
 
-		await agent.post('/auth/two-factor/setup').send({}).expect(400);
+		expectInvalidField(await agent.post('/auth/two-factor/setup').send({}).expect(400), 'password');
 		const wrongSetupPassword = await agent
 			.post('/auth/two-factor/setup')
 			.send({password: 'example-wrong-password'})
@@ -53,6 +53,7 @@ describe('Two-factor authentication', () => {
 		expect(params.get('secret')).toBe(setup.secret);
 		expect(params.get('issuer')).toBe('Wisp');
 
+		expectInvalidField(await agent.post('/auth/two-factor/enable').send({code: '12345'}).expect(400), 'code');
 		const wrong = await agent.post('/auth/two-factor/enable').send({code: '000000'}).expect(400);
 		expect(wrong.body.code).toBe('two_factor_invalid');
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(false);

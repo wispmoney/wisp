@@ -15,20 +15,39 @@ import {
 	UseInterceptors,
 } from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
-import type {
-	BankAccount,
-	BankAccountJoinCandidate,
-	BankConnection,
-	BankConnectionAspsp,
-	BankConnectionAuthorizationResponse,
-	BankConnectionTransactionsResponse,
-	BankSyncRun,
-	DataCoverage,
+import {
+	type BankAccount,
+	type BankAccountJoinCandidate,
+	type BankAccountJoinRequest,
+	type BankAccountRemoveRequest,
+	type BankConnection,
+	type BankConnectionAspsp,
+	type BankConnectionAuthorizationRequest,
+	type BankConnectionAuthorizationResponse,
+	type BankConnectionCallbackQuery,
+	type BankConnectionRemoveRequest,
+	type BankConnectionTransactionsQuery,
+	type BankConnectionTransactionsResponse,
+	type BankSyncRun,
+	type DataCoverage,
+	type HomeReadQuery,
+	type SetBankAccountBalanceRequest,
+	type UpdateBankAccountRequest,
+	bankAccountJoinRequestSchema,
+	bankAccountRemoveRequestSchema,
+	bankConnectionAuthorizationRequestSchema,
+	bankConnectionCallbackQuerySchema,
+	bankConnectionRemoveRequestSchema,
+	bankConnectionTransactionsQuerySchema,
+	homeReadQuerySchema,
+	setBankAccountBalanceRequestSchema,
+	updateBankAccountRequestSchema,
 } from '@wisp/contracts';
 import {Request, Response} from 'express';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
+import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {Public} from '@modules/auth/decorators/public.decorator';
@@ -48,14 +67,6 @@ import {DataCoverageService} from '../services/data-coverage.service';
 import {FileAccountBalanceService} from '../services/file-account-balance.service';
 import {BankSyncGuard} from './bank-sync.guard';
 import {BROWSING_THROTTLE} from './constants/throttle.constants';
-import {BankAccountJoinDto} from './dtos/bank-account-join.dto';
-import {BankConnectionAuthorizeDto} from './dtos/bank-connection-authorize.dto';
-import {BankConnectionCallbackDto} from './dtos/bank-connection-callback.dto';
-import {BankConnectionRemoveDto} from './dtos/bank-connection-remove.dto';
-import {BankConnectionTransactionsQueryDto} from './dtos/bank-connection-transactions-query.dto';
-import {HomeReadQueryDto} from './dtos/home-read-query.dto';
-import {SetBankAccountBalanceDto} from './dtos/set-bank-account-balance.dto';
-import {BankAccountRemoveDto, UpdateBankAccountDto} from './dtos/update-bank-account.dto';
 import {UUID_PIPE} from './pipes/uuid.pipe';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
@@ -82,7 +93,7 @@ export class BankConnectionController {
 	@HttpCode(201)
 	@Throttle({default: {limit: 10, ttl: minutes(1)}})
 	startAuthorization(
-		@Body() dto: BankConnectionAuthorizeDto,
+		@Body(new ZodValidationPipe(bankConnectionAuthorizationRequestSchema)) dto: BankConnectionAuthorizationRequest,
 		@CurrentAccount() account: Account,
 	): Promise<BankConnectionAuthorizationResponse> {
 		return this.bankAuthorizationService.startAuthorization(account.id, dto);
@@ -103,7 +114,10 @@ export class BankConnectionController {
 	@Get('coverage')
 	@TokenReadable()
 	@Throttle(BROWSING_THROTTLE)
-	getCoverage(@CurrentAccount() account: Account, @Query() query: HomeReadQueryDto): Promise<DataCoverage> {
+	getCoverage(
+		@CurrentAccount() account: Account,
+		@Query(new ZodValidationPipe(homeReadQuerySchema)) query: HomeReadQuery,
+	): Promise<DataCoverage> {
 		return this.dataCoverageService.getCoverage(account, query.asOf);
 	}
 
@@ -114,7 +128,10 @@ export class BankConnectionController {
 
 	@Post('join')
 	@HttpCode(204)
-	async joinAccounts(@Body() dto: BankAccountJoinDto, @CurrentAccount() account: Account): Promise<void> {
+	async joinAccounts(
+		@Body(new ZodValidationPipe(bankAccountJoinRequestSchema)) dto: BankAccountJoinRequest,
+		@CurrentAccount() account: Account,
+	): Promise<void> {
 		await this.bankAccountJoinService.join(account.id, dto);
 	}
 
@@ -163,7 +180,7 @@ export class BankConnectionController {
 	async setAccountBalance(
 		@Param('connectionId', UUID_PIPE) connectionId: string,
 		@Param('accountId', UUID_PIPE) accountId: string,
-		@Body() dto: SetBankAccountBalanceDto,
+		@Body(new ZodValidationPipe(setBankAccountBalanceRequestSchema)) dto: SetBankAccountBalanceRequest,
 		@CurrentAccount() account: Account,
 	): Promise<BankAccount> {
 		await this.fileAccountBalanceService.setStatedBalance(account, connectionId, accountId, dto.amount);
@@ -174,7 +191,7 @@ export class BankConnectionController {
 	async updateAccount(
 		@Param('connectionId', UUID_PIPE) connectionId: string,
 		@Param('accountId', UUID_PIPE) accountId: string,
-		@Body() dto: UpdateBankAccountDto,
+		@Body(new ZodValidationPipe(updateBankAccountRequestSchema)) dto: UpdateBankAccountRequest,
 		@CurrentAccount() account: Account,
 	): Promise<BankAccount> {
 		await this.bankAccountSettingsService.update(account.id, connectionId, accountId, dto);
@@ -186,7 +203,7 @@ export class BankConnectionController {
 	async removeAccount(
 		@Param('connectionId', UUID_PIPE) connectionId: string,
 		@Param('accountId', UUID_PIPE) accountId: string,
-		@Body() _dto: BankAccountRemoveDto,
+		@Body(new ZodValidationPipe(bankAccountRemoveRequestSchema)) _dto: BankAccountRemoveRequest,
 		@CurrentAccount() account: Account,
 	) {
 		await this.bankAccountSettingsService.removeFileAccount(account.id, connectionId, accountId);
@@ -196,7 +213,7 @@ export class BankConnectionController {
 	@HttpCode(204)
 	async removeConnection(
 		@Param('connectionId', UUID_PIPE) connectionId: string,
-		@Body() dto: BankConnectionRemoveDto,
+		@Body(new ZodValidationPipe(bankConnectionRemoveRequestSchema)) dto: BankConnectionRemoveRequest,
 		@CurrentAccount() account: Account,
 	) {
 		await this.bankConnectionRemovalService.removeConnection(account.id, connectionId, {
@@ -207,7 +224,10 @@ export class BankConnectionController {
 
 	@Public()
 	@Get('callback')
-	async handleCallback(@Query() query: BankConnectionCallbackDto, @Res() response: Response) {
+	async handleCallback(
+		@Query(new ZodValidationPipe(bankConnectionCallbackQuerySchema)) query: BankConnectionCallbackQuery,
+		@Res() response: Response,
+	) {
 		const result = await this.bankAuthorizationService.handleCallback(query);
 
 		const redirectUrl = createWebUrl('/accounts', this.configurationService.get('WEB_BASE_URL'), {result});
@@ -217,7 +237,8 @@ export class BankConnectionController {
 	@Get(':connectionId/transactions')
 	getTransactions(
 		@Param('connectionId', UUID_PIPE) connectionId: string,
-		@Query() query: BankConnectionTransactionsQueryDto,
+		@Query(new ZodValidationPipe(bankConnectionTransactionsQuerySchema))
+		query: Required<BankConnectionTransactionsQuery>,
 		@CurrentAccount() account: Account,
 	): Promise<BankConnectionTransactionsResponse> {
 		return this.bankTransactionService.findAllByConnectionId(account.id, connectionId, query.limit);

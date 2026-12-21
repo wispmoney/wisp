@@ -1,6 +1,10 @@
 import {Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import type {BankConnectionStatus} from '@wisp/contracts';
+import type {
+	BankConnectionAuthorizationRequest,
+	BankConnectionCallbackQuery,
+	BankConnectionStatus,
+} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {DataSource, EntityManager, In, Like, Not, Repository} from 'typeorm';
 
@@ -11,8 +15,6 @@ import {WispError} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 
-import {BankConnectionAuthorizeDto} from '../api/dtos/bank-connection-authorize.dto';
-import {BankConnectionCallbackDto} from '../api/dtos/bank-connection-callback.dto';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnectionCallbackResult} from '../bank-connection-callback-result';
 import {BankConnection} from '../bank-connection.entity';
@@ -81,7 +83,7 @@ export class BankAuthorizationService {
 
 	async startAuthorization(
 		accountId: Account['id'],
-		dto: BankConnectionAuthorizeDto,
+		dto: BankConnectionAuthorizationRequest,
 	): Promise<{authorizationUrl: string}> {
 		ensureBankingIntegrationEnabled(this.configurationService);
 		const aspspName = dto.aspspName.trim();
@@ -162,7 +164,7 @@ export class BankAuthorizationService {
 		}
 	}
 
-	async handleCallback(query: BankConnectionCallbackDto): Promise<BankConnectionCallbackResult> {
+	async handleCallback(query: BankConnectionCallbackQuery): Promise<BankConnectionCallbackResult> {
 		if (!isBankingIntegrationEnabled(this.configurationService)) return 'error';
 
 		try {
@@ -173,7 +175,7 @@ export class BankAuthorizationService {
 		}
 	}
 
-	private async handleCallbackInternal(query: BankConnectionCallbackDto): Promise<BankConnectionCallbackResult> {
+	private async handleCallbackInternal(query: BankConnectionCallbackQuery): Promise<BankConnectionCallbackResult> {
 		const consumption = await this.authorizationStateService.consumeWithStatus(query.state);
 		if (!consumption) {
 			await this.expireAuthorization(query.state);

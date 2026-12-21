@@ -76,19 +76,19 @@ describe('AuthController - Login', () => {
 				'email is not a valid email format',
 				{email: 'not-a-valid-email', password: 'password123'},
 				'email',
-				'email must be an email',
+				'Must be an email address.',
 			],
 			[
 				'email holds a character the database refuses',
 				{email: 'user\u0000@example.test', password: 'password123'},
 				'email',
-				'email must be an email',
+				'Must be an email address.',
 			],
 			[
 				'password is too short',
 				{email: VERIFIED_ACCOUNT_EMAIL, password: '123'},
 				'password',
-				'password must be longer than or equal to 8 characters',
+				'Must contain 8 to 255 characters.',
 			],
 		])('should fail with 400 Bad Request if %s', async (_case, body, field, rule) => {
 			const response = await request(httpServer)

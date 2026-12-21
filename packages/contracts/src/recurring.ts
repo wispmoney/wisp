@@ -1,5 +1,8 @@
 import type {BankTransactionCategory} from './categories.js';
-import type {ReportScope} from './dashboard.js';
+import {z} from 'zod';
+
+import {type ReportScope, type Scopable, scopable} from './dashboard.js';
+import {calendarDate, yearMonth} from './request-fields.js';
 
 /** A recurring series' `key`: 32 lowercase hex digits. */
 export const RECURRING_SERIES_KEY_PATTERN = '^[0-9a-f]{32}$';
@@ -297,6 +300,24 @@ export type RecurringExpectedPayments = {
 
 /** `GET /recurring-series/expected`, over the same series as the lists; the scope describes every day through `asOf`. */
 export type ScopedRecurringExpectedPayments = RecurringExpectedPayments & {scope: ReportScope};
+
+export const recurringSeriesQuerySchema = z.object({asOf: calendarDate()}) satisfies z.ZodType<RecurringSeriesQuery>;
+export const scopableRecurringSeriesQuerySchema = scopable(recurringSeriesQuerySchema) satisfies z.ZodType<
+	Scopable<RecurringSeriesQuery>
+>;
+export const scopableRecurringExpectedQuerySchema = scopable(
+	recurringSeriesQuerySchema.extend({from: calendarDate(), to: calendarDate()}),
+) satisfies z.ZodType<Scopable<RecurringExpectedQuery>>;
+export const recurringChangesQuerySchema = z.object({
+	month: yearMonth(),
+	asOf: calendarDate(),
+}) satisfies z.ZodType<RecurringChangesQuery>;
+export const recurringSeriesHiddenUpdateSchema = z.object({
+	hidden: z.boolean(),
+}) satisfies z.ZodType<RecurringSeriesHiddenUpdate>;
+export const recurringContinuationUpdateSchema = z.object({
+	linked: z.boolean(),
+}) satisfies z.ZodType<RecurringContinuationUpdate>;
 
 /** Why a recurring payment request was refused: it isn't the owner's (`recurring_not_found`, 404), or its continuation changed since it was read (`recurring_changed`, 409). */
 export type RecurringErrorCode = 'recurring_not_found' | 'recurring_changed';

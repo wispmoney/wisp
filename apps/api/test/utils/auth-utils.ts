@@ -1,4 +1,4 @@
-import {INVALID_REQUEST_CODE, INVALID_REQUEST_MESSAGE, type InvalidField} from '@wisp/contracts';
+import {INVALID_REQUEST_CODE, INVALID_REQUEST_MESSAGE, type InvalidField, type SignUpRequest} from '@wisp/contracts';
 import {randomBytes, randomUUID} from 'node:crypto';
 import {Server as HttpServer} from 'node:http';
 import {Server} from 'node:net';
@@ -7,7 +7,6 @@ import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
 import {SessionService} from '@core/session/session.service';
-import {SignUpDto} from '@modules/auth/api/dtos/signup.dto';
 
 import {getApp, webOrigin} from '../setup/e2e.setup';
 import {EmailUtils} from './email-utils';
@@ -24,7 +23,7 @@ export function uniqueName(): string {
 	return `Example User ${randomUUID().slice(0, 8)}`;
 }
 
-export function createAccountCredentials(): SignUpDto {
+export function createAccountCredentials(): SignUpRequest {
 	return {
 		email: uniqueEmail(),
 		password: uniquePassword(),
@@ -47,11 +46,20 @@ export function expectValidationMessage(response: Response, pattern: RegExp): vo
 	);
 }
 
+export function expectInvalidField(response: Response, field: string): void {
+	expect(response.body).toEqual({
+		statusCode: 400,
+		code: INVALID_REQUEST_CODE,
+		message: INVALID_REQUEST_MESSAGE,
+		fields: expect.arrayContaining([{field, rule: expect.any(String)}]),
+	});
+}
+
 export async function createVerifiedAccount(
 	httpServer: Server,
 	mailpitApiUrl: string,
-	signup: Pick<SignUpDto, 'timeZone' | 'ref' | 'referrer'> = {},
-): Promise<{id: string; credentials: SignUpDto; agent: TestAgent}> {
+	signup: Pick<SignUpRequest, 'timeZone' | 'ref' | 'referrer'> = {},
+): Promise<{id: string; credentials: SignUpRequest; agent: TestAgent}> {
 	const credentials = {...createAccountCredentials(), ...signup};
 	await request(httpServer).post('/auth/signup').set('Origin', webOrigin()).send(credentials).expect(202);
 	const code = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
@@ -65,7 +73,7 @@ export async function createVerifiedAccount(
 
 export async function startLoginPausedAfterPasswordCheck(
 	httpServer: Server,
-	credentials: Pick<SignUpDto, 'email' | 'password'>,
+	credentials: Pick<SignUpRequest, 'email' | 'password'>,
 ): Promise<{agent: TestAgent; finish: () => Promise<number>}> {
 	if (!httpServer.listening) await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
 	const sessions = getApp().get(SessionService);

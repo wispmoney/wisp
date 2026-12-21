@@ -1,4 +1,4 @@
-import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
+import {AUTH_ERROR_MESSAGES, type PasswordResetVerifyRequest} from '@wisp/contracts';
 import Redis from 'ioredis';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
@@ -8,7 +8,6 @@ import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
 import {PASSWORD_CHANGED_SUBJECT} from '@modules/account/security-email.service';
 import {PASSWORD_RESET_CONFIRMATION, PASSWORD_RESET_SUCCESS} from '@modules/auth/api/constants/api-messages.constants';
-import {PasswordResetVerifyDto} from '@modules/auth/api/dtos/password-reset-verify.dto';
 
 import {PW_RESET_ACCOUNT_EMAIL, PW_RESET_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
@@ -46,7 +45,7 @@ describe('AuthController - Reset Password', () => {
 		return request(httpServer).post('/auth/reset-password/request').set('Origin', webOrigin()).send({email});
 	}
 
-	function verifyReset(body: Partial<PasswordResetVerifyDto>) {
+	function verifyReset(body: Partial<PasswordResetVerifyRequest>) {
 		return request(httpServer).post('/auth/reset-password/verify').set('Origin', webOrigin()).send(body);
 	}
 
@@ -84,8 +83,8 @@ describe('AuthController - Reset Password', () => {
 		});
 
 		it.each([
-			['email format is invalid', {email: 'not-a-valid-email'}, /email must be an email/i],
-			['email is missing', {}, /email should not be empty/i],
+			['email format is invalid', {email: 'not-a-valid-email'}, /email: Must be an email address/],
+			['email is missing', {}, /email: Invalid input: expected string, received undefined/],
 		])('should fail with 400 Bad Request if %s', async (_case, body, message) => {
 			const response = await request(httpServer)
 				.post('/auth/reset-password/request')
@@ -221,19 +220,27 @@ describe('AuthController - Reset Password', () => {
 			expect(response.body).toMatchObject({message: AUTH_ERROR_MESSAGES.invalid_token, code: 'invalid_token'});
 		});
 
-		it.each<[string, (token: string) => Partial<PasswordResetVerifyDto>, RegExp]>([
+		it.each<[string, (token: string) => Partial<PasswordResetVerifyRequest>, RegExp]>([
 			[
 				'new password is too short',
 				(token) => ({token, newPassword: 'short'}),
-				/newPassword must be longer than or equal to 8 characters/i,
+				/newPassword: Must contain 8 to 255 characters/,
 			],
 			[
 				'new password exceeds maximum length (255)',
 				(token) => ({token, newPassword: 'a'.repeat(256)}),
-				/newPassword must be shorter than or equal to 255 characters/i,
+				/newPassword: Must contain 8 to 255 characters/,
 			],
-			['token is missing', () => ({newPassword: uniquePassword()}), /token should not be empty/i],
-			['newPassword is missing', (token) => ({token}), /newPassword should not be empty/i],
+			[
+				'token is missing',
+				() => ({newPassword: uniquePassword()}),
+				/token: Invalid input: expected string, received undefined/,
+			],
+			[
+				'newPassword is missing',
+				(token) => ({token}),
+				/newPassword: Invalid input: expected string, received undefined/,
+			],
 		])('should fail with 400 Bad Request if %s', async (_case, buildBody, message) => {
 			const response = await verifyReset(buildBody(resetToken)).expect(400);
 			expectValidationMessage(response, message);

@@ -7,7 +7,7 @@ The API's request and response shapes, the zod schemas that check its requests, 
 - Describe the JSON on the wire: dates and amounts are `string`, absent values are `null`, no `Date`, entities or class instances. Except query filters: `queryDecoded` (`src/query.ts`) reads a single list value as a list and `'true'` as true.
 - One dependency is allowed: zod, at the version both apps use. `.github/scripts/check-repo.mjs` refuses any other.
 - Request schemas live in contracts as zod schemas. So does each user-facing error's code and wording. Other UI copy stays in the web app.
-- No Nest, class-validator or browser APIs; the code must compile under both apps' compiler settings.
+- No Nest or browser APIs; the code must compile under both apps' compiler settings.
 - One file per API area, holding both its shapes and its value lists, re-exported from `src/index.ts`. Add a value list to the area that owns it.
 - A contract change tests, releases and deploys both apps in one pass, so it can be breaking in a single PR. When a response shape changes in a way old data can't satisfy, bump the offline cache `buster` in `apps/web/src/utils/offline-storage.ts`, or the web app may read old-shaped saved responses after the update. Already-open tabs keep the old web code until they reload.
 - `src/ecb-currencies.ts` is generated from the ECB by `.github/scripts/ecb-currencies.mjs` (see `docs/ci-and-images.md`); run the script instead of editing it. The currency lists derive from it: `REPORTING_CURRENCIES` holds the ones still published, `BANK_IMPORT_CURRENCIES` every one with rates.

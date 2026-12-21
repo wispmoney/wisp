@@ -1,17 +1,24 @@
+import {z} from 'zod';
+
+import {characterText, emailAddress, nullAsMissing, passwordText} from './request-fields.js';
+
+const droppedUnlessText = () => z.string().optional().catch(undefined);
+
 /**
  * `POST /auth/signup`: answered with 202 and the same message whether the address is new, unconfirmed or already has
  * an account, and never signs in. Confirming the emailed code signs in.
  */
-export type SignUpRequest = {
-	email: string;
-	password: string;
+export const signUpRequestSchema = z.object({
+	email: emailAddress(),
+	password: passwordText(),
 	/** The browser's IANA time zone; a missing or unsupported one stores the default (`Europe/Amsterdam`). */
-	timeZone?: string;
+	timeZone: droppedUnlessText(),
 	/** The `?ref=` the visitor arrived with (letters, digits, `.`, `_`, `-`, up to 64); any other value is dropped. */
-	ref?: string;
+	ref: droppedUnlessText(),
 	/** The host of the site that linked to Wisp; a full address is cut to its host, and a value that is neither is dropped. */
-	referrer?: string;
-};
+	referrer: droppedUnlessText(),
+});
+export type SignUpRequest = z.output<typeof signUpRequestSchema>;
 
 /**
  * Why sign-up was refused: `disposable_email` (400) for an address on the disposable-domain list, `sign_up_paused`
@@ -19,13 +26,16 @@ export type SignUpRequest = {
  */
 export type SignUpErrorCode = 'disposable_email' | 'sign_up_paused';
 
+const twoFactorCode = nullAsMissing(characterText(1, 32));
+
 /** `POST /auth/login` */
-export type LogInRequest = {
-	email: string;
-	password: string;
+export const logInRequestSchema = z.object({
+	email: emailAddress(),
+	password: passwordText(),
 	/** Required when the account has two-factor authentication: the authenticator app's six digits or an unused backup code. */
-	twoFactorCode?: string;
-};
+	twoFactorCode,
+});
+export type LogInRequest = z.output<typeof logInRequestSchema>;
 
 /**
  * Why a login or a risky action answered 401 about the second step: the account has two-factor authentication and the request
@@ -41,15 +51,15 @@ export const INVALID_PASSWORD_CODE = 'invalid_password';
 export const EMAIL_NOT_VERIFIED_CODE = 'email_not_verified';
 
 /** Sent with the password before a risky action. */
-export type ReauthRequest = {
+export const reauthRequestSchema = z.object({
 	/** Required when the account has two-factor authentication: the authenticator app's six digits or an unused backup code. */
-	twoFactorCode?: string;
-};
+	twoFactorCode,
+});
+export type ReauthRequest = z.output<typeof reauthRequestSchema>;
 
 /** `POST /auth/two-factor/setup` */
-export type TwoFactorSetupRequest = {
-	password: string;
-};
+export const twoFactorSetupRequestSchema = z.object({password: passwordText()});
+export type TwoFactorSetupRequest = z.output<typeof twoFactorSetupRequestSchema>;
 
 /** `POST /auth/two-factor/setup`: a new secret for an authenticator app. Two-factor authentication turns on only after `enable`. */
 export type TwoFactorSetup = {
@@ -60,10 +70,11 @@ export type TwoFactorSetup = {
 };
 
 /** `POST /auth/two-factor/enable` */
-export type TwoFactorEnableRequest = {
-	/** Six digits from the app, proving it holds the secret from `setup`. */
-	code: string;
-};
+export const twoFactorEnableRequestSchema = z.object({
+	/** Six digits from the app, proving it holds the secret from `setup`; surrounding spaces are allowed. */
+	code: z.string().regex(/^\s*\d{6}\s*$/, 'Must be six digits.'),
+});
+export type TwoFactorEnableRequest = z.output<typeof twoFactorEnableRequestSchema>;
 
 /** `POST /auth/two-factor/enable`: the backup codes, shown once. Each one works once in place of the app's code. */
 export type TwoFactorEnabled = {
@@ -71,38 +82,35 @@ export type TwoFactorEnabled = {
 };
 
 /** The password asked again before a risky action, with the two-factor code when it is on. */
-export type PasswordReauthRequest = ReauthRequest & {
-	password: string;
-};
+export const passwordReauthRequestSchema = reauthRequestSchema.extend({password: passwordText()});
+export type PasswordReauthRequest = z.output<typeof passwordReauthRequestSchema>;
 
 /** `POST /auth/two-factor/disable` */
 export type TwoFactorDisableRequest = PasswordReauthRequest;
 
 /** `POST /auth/signup/verify`: confirms the address and signs in, answering with the account. */
-export type EmailVerifyRequest = {
-	/** Six digits. */
-	code: string;
-	email: string;
+export const emailVerifyRequestSchema = z.object({
+	code: z.string().regex(/^[0-9]{6}$/, 'Verification code must be 6 digits.'),
+	email: emailAddress(),
 	/** The password chosen at sign-up; a wrong one fails like a wrong code. */
-	password: string;
-};
+	password: characterText(1, 255),
+});
+export type EmailVerifyRequest = z.output<typeof emailVerifyRequestSchema>;
 
 /** `POST /auth/signup/resend`: answered alike for every address; only an unconfirmed one is sent a new code. */
-export type SignUpResendRequest = {
-	email: string;
-};
+export const signUpResendRequestSchema = z.object({email: emailAddress()});
+export type SignUpResendRequest = z.output<typeof signUpResendRequestSchema>;
 
 /** `POST /auth/change-email/request` */
-export type EmailChangeRequest = ReauthRequest & {
-	newEmail: string;
-	currentPassword: string;
-};
+export const emailChangeRequestSchema = reauthRequestSchema.extend({
+	newEmail: emailAddress(),
+	currentPassword: passwordText(),
+});
+export type EmailChangeRequest = z.output<typeof emailChangeRequestSchema>;
 
 /** `POST /auth/change-email/verify` */
-export type EmailChangeVerifyRequest = {
-	token: string;
-	email: string;
-};
+export const emailChangeVerifyRequestSchema = z.object({token: z.uuidv4(), email: emailAddress()});
+export type EmailChangeVerifyRequest = z.output<typeof emailChangeVerifyRequestSchema>;
 
 /**
  * `GET /auth/change-email`: the address an email change waits to be confirmed for, until its link expires; null when
@@ -111,21 +119,19 @@ export type EmailChangeVerifyRequest = {
 export type PendingEmailChange = {pending: {email: string; expiresAt: string} | null};
 
 /** `POST /auth/change-password` */
-export type PasswordChangeRequest = ReauthRequest & {
-	currentPassword: string;
-	newPassword: string;
-};
+export const passwordChangeRequestSchema = reauthRequestSchema.extend({
+	currentPassword: passwordText(),
+	newPassword: passwordText(),
+});
+export type PasswordChangeRequest = z.output<typeof passwordChangeRequestSchema>;
 
 /** `POST /auth/reset-password/request` */
-export type PasswordResetRequest = {
-	email: string;
-};
+export const passwordResetRequestSchema = z.object({email: emailAddress()});
+export type PasswordResetRequest = z.output<typeof passwordResetRequestSchema>;
 
 /** `POST /auth/reset-password/verify` */
-export type PasswordResetVerifyRequest = {
-	token: string;
-	newPassword: string;
-};
+export const passwordResetVerifyRequestSchema = z.object({token: z.uuidv4(), newPassword: passwordText()});
+export type PasswordResetVerifyRequest = z.output<typeof passwordResetVerifyRequestSchema>;
 
 /** Why `POST /auth/reset-password/verify` answered 400: the link is unknown, used or replaced, or the password is the current one. */
 export type PasswordResetErrorCode = 'invalid_token' | 'password_unchanged';
@@ -174,6 +180,10 @@ export const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
 	current_session: "This is the device you're using. Use Log out instead.",
 	account_not_found: "Wisp couldn't find your account.",
 };
+
+/** `DELETE /auth/sessions/:sessionId`: the id of one entry of `GET /auth/sessions`. */
+export const sessionRevokeParamsSchema = z.object({sessionId: characterText(32, 32)});
+export type SessionRevokeParams = z.output<typeof sessionRevokeParamsSchema>;
 
 /** One entry of `GET /auth/sessions`. Unknown metadata reads `Unknown`. */
 export type Session = {

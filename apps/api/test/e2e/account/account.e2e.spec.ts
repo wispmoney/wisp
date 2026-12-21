@@ -1,11 +1,11 @@
 import {INestApplication} from '@nestjs/common';
+import type {AccountUpdateRequest} from '@wisp/contracts';
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
 import {supportedTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
-import {AccountUpdateDto} from '@modules/account/api/account-update.dto';
 
 import {
 	UNVERIFIED_ACCOUNT_EMAIL,
@@ -69,7 +69,7 @@ describe('Account controller - /me', () => {
 
 		it('should update the name for an authenticated VERIFIED account', async () => {
 			const newName = uniqueName();
-			const updateDto: AccountUpdateDto = {name: newName};
+			const updateDto: AccountUpdateRequest = {name: newName};
 
 			const patchResponse = await verifiedAgent.patch('/accounts/me').send(updateDto).expect(200);
 
@@ -129,15 +129,19 @@ describe('Account controller - /me', () => {
 		});
 
 		it.each([
-			['the time zone is unknown', {timeZone: 'Mars/Olympus_Mons'}],
-			['the time zone is empty', {timeZone: ''}],
-			['the time zone is null', {timeZone: null}],
-			['the time zone is not a string', {timeZone: 12345}],
-		])('should return 400 Bad Request and keep the time zone if %s', async (_case, body) => {
+			[
+				'the time zone is unknown',
+				{timeZone: 'Mars/Olympus_Mons'},
+				/timeZone: Must be a supported IANA time zone/,
+			],
+			['the time zone is empty', {timeZone: ''}, /timeZone: Must be a supported IANA time zone/],
+			['the time zone is null', {timeZone: null}, /timeZone: Invalid input: expected string/],
+			['the time zone is not a string', {timeZone: 12345}, /timeZone: Invalid input: expected string/],
+		])('should return 400 Bad Request and keep the time zone if %s', async (_case, body, message) => {
 			const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL, {timeZone: 'Europe/Lisbon'});
 
 			const response = await owner.agent.patch('/accounts/me').send(body).expect(400);
-			expectValidationMessage(response, /timeZone must be a supported IANA time zone/i);
+			expectValidationMessage(response, message);
 			expect((await owner.agent.get('/accounts/me').expect(200)).body.timeZone).toBe('Europe/Lisbon');
 		});
 
@@ -151,11 +155,11 @@ describe('Account controller - /me', () => {
 		});
 
 		it.each([
-			['is 0', 0, /monthStartDay must not be less than 1/i],
-			['is 32', 32, /monthStartDay must not be greater than 31/i],
-			['is not whole', 1.5, /monthStartDay must be an integer/i],
-			['is text', '5', /monthStartDay must be an integer/i],
-			['is null', null, /monthStartDay must be an integer/i],
+			['is 0', 0, /monthStartDay: Too small: expected number to be >=1/],
+			['is 32', 32, /monthStartDay: Too big: expected number to be <=31/],
+			['is not whole', 1.5, /monthStartDay: Invalid input: expected (int|number)/],
+			['is text', '5', /monthStartDay: Invalid input: expected (int|number)/],
+			['is null', null, /monthStartDay: Invalid input: expected (int|number)/],
 		])(
 			'should return 400 Bad Request and keep the month start day if it %s',
 			async (_case, monthStartDay, message) => {
@@ -169,10 +173,10 @@ describe('Account controller - /me', () => {
 		);
 
 		it.each([
-			['name is null', {name: null}, /name must be a string/i],
-			['name is empty', {name: ''}, /name must be longer than or equal to 1 characters/i],
-			['name is too long', {name: 'a'.repeat(101)}, /name must be shorter than or equal to 100 characters/i],
-			['name is not a string', {name: 12345}, /name must be a string/i],
+			['name is null', {name: null}, /name: Invalid input: expected string/],
+			['name is empty', {name: ''}, /name: Must contain 1 to 100 characters/],
+			['name is too long', {name: 'a'.repeat(101)}, /name: Must contain 1 to 100 characters/],
+			['name is not a string', {name: 12345}, /name: Invalid input: expected string/],
 		])('should return 400 Bad Request if %s', async (_case, body, message) => {
 			const response = await verifiedAgent.patch('/accounts/me').send(body).expect(400);
 			expectValidationMessage(response, message);

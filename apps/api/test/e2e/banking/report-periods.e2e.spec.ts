@@ -18,13 +18,10 @@ import type {
 	ScopedTagSpending,
 	Tag,
 } from '@wisp/contracts';
+import {CUSTOM_PERIOD_RANGE, REPORT_CUSTOM_PERIOD_LENGTH} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
-import {
-	CUSTOM_PERIOD_RANGE,
-	PERIOD_SPENDING_FUTURE_PERIOD,
-	REPORT_CUSTOM_PERIOD_LENGTH,
-} from '@modules/banking/api/constants/banking-messages.constants';
+import {PERIOD_SPENDING_FUTURE_PERIOD} from '@modules/banking/api/constants/banking-messages.constants';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';

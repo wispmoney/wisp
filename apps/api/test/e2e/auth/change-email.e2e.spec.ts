@@ -202,13 +202,17 @@ describe('AuthController - Change email', () => {
 			[
 				'newEmail is not a valid email format',
 				{newEmail: 'not-an-email', currentPassword: VERIFIED_ACCOUNT_PASSWORD},
-				/newEmail must be an email/i,
+				/newEmail: Must be an email address/,
 			],
-			['newEmail is missing', {currentPassword: VERIFIED_ACCOUNT_PASSWORD}, /newEmail should not be empty/i],
+			[
+				'newEmail is missing',
+				{currentPassword: VERIFIED_ACCOUNT_PASSWORD},
+				/newEmail: Invalid input: expected string, received undefined/,
+			],
 			[
 				'currentPassword is missing',
 				{newEmail: 'missing-password@example.test'},
-				/currentPassword should not be empty/i,
+				/currentPassword: Invalid input: expected string, received undefined/,
 			],
 		])('should fail with 400 Bad Request if %s', async (_case, body, message) => {
 			const response = await requestChange(verifiedAgent, body).expect(400);
@@ -442,11 +446,11 @@ describe('AuthController - Change email', () => {
 		});
 
 		it.each([
-			['an invalid token (not UUID)', {token: '12345'}],
-			['a missing token', {}],
-		])('should fail with 400 Bad Request for %s', async (_case, body) => {
+			['an invalid token (not UUID)', {token: '12345'}, /token: Invalid UUID/],
+			['a missing token', {}, /token: Invalid input: expected string, received undefined/],
+		])('should fail with 400 Bad Request for %s', async (_case, body, message) => {
 			const response = await verifyChange(agent, body).expect(400);
-			expectValidationMessage(response, /token must be a UUID/i);
+			expectValidationMessage(response, message);
 		});
 
 		it('should reject an older link once a newer change has been requested', async () => {

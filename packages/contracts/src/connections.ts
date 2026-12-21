@@ -1,3 +1,5 @@
+import {z} from 'zod';
+
 import type {
 	BankTransactionCashFlowTreatment,
 	BankTransactionCategorizationSource,
@@ -8,6 +10,8 @@ import type {
 } from './transactions.js';
 import type {BankTransactionCategory} from './categories.js';
 import type {ErrorResponse} from './errors.js';
+import {queryNumber} from './query.js';
+import {characterText, nullAsMissing} from './request-fields.js';
 
 export const BANK_CONNECTION_STATUSES = [
 	'AUTHORIZED',
@@ -129,7 +133,7 @@ export type BankConnectionAspsp = {
 /** `POST /bank-connections/authorize` body. */
 export type BankConnectionAuthorizationRequest = {
 	aspspName: string;
-	/** ISO 3166 alpha-2 country code. */
+	/** Two letters in either case, read in upper case: the bank's ISO 3166 alpha-2 country code. */
 	aspspCountry: string;
 };
 
@@ -354,3 +358,72 @@ export type BankSyncRun = {
 	rateLimitSource: 'enable-banking' | null;
 	retryAfterSeconds: number | null;
 };
+
+export const bankConnectionAuthorizationRequestSchema = z.object({
+	aspspName: characterText(1, 255),
+	aspspCountry: z
+		.string()
+		.toUpperCase()
+		.regex(/^[A-Z]{2}$/),
+}) satisfies z.ZodType<BankConnectionAuthorizationRequest>;
+
+/** The query the bank's authorization page sends back to `GET /bank-connections/callback`. */
+export const bankConnectionCallbackQuerySchema = z.object({
+	state: characterText(0, 256).optional(),
+	code: characterText(0, 4096).optional(),
+	error: characterText(0, 100).optional(),
+	error_description: characterText(0, 1000).optional(),
+});
+export type BankConnectionCallbackQuery = z.output<typeof bankConnectionCallbackQuerySchema>;
+
+export const bankConnectionRemoveRequestSchema = z.object({
+	confirmation: nullAsMissing(z.string()),
+	keepAccounts: nullAsMissing(z.boolean()),
+}) satisfies z.ZodType<BankConnectionRemoveRequest>;
+
+export const BANKING_BALANCE_AMOUNT_INVALID = 'Enter an amount with at most two decimals.';
+
+export const setBankAccountBalanceRequestSchema = z.object({
+	amount: z
+		.string({error: BANKING_BALANCE_AMOUNT_INVALID})
+		.regex(/^-?\d{1,12}(\.\d{1,2})?$/, BANKING_BALANCE_AMOUNT_INVALID),
+}) satisfies z.ZodType<SetBankAccountBalanceRequest>;
+
+export const BANKING_ACCOUNT_BANK_NAME_REQUIRED = "Enter the bank's name.";
+
+export const updateBankAccountRequestSchema = z.object({
+	alias: characterText(0, BANK_ACCOUNT_ALIAS_MAX_LENGTH).nullish(),
+	isHidden: z.boolean().optional(),
+	bankName: z
+		.string({error: BANKING_ACCOUNT_BANK_NAME_REQUIRED})
+		.regex(/\S/, BANKING_ACCOUNT_BANK_NAME_REQUIRED)
+		.pipe(characterText(0, BANK_ACCOUNT_BANK_NAME_MAX_LENGTH))
+		.optional(),
+}) satisfies z.ZodType<UpdateBankAccountRequest>;
+
+/** The most pairs each list of `POST /bank-connections/join` takes. */
+export const BANK_ACCOUNT_JOIN_MAX_PAIRS = 100;
+
+const bankAccountJoinPairs = z
+	.array(z.object({importedAccountId: z.uuidv4(), syncedAccountId: z.uuidv4()}))
+	.max(BANK_ACCOUNT_JOIN_MAX_PAIRS);
+
+export const bankAccountJoinRequestSchema = z.object({
+	join: bankAccountJoinPairs,
+	keepApart: bankAccountJoinPairs,
+}) satisfies z.ZodType<BankAccountJoinRequest>;
+
+export const BANKING_ACCOUNT_REMOVAL_CONFIRMATION_REQUIRED = 'Type DELETE to remove this account for good.';
+
+export const bankAccountRemoveRequestSchema = z.object({
+	confirmation: z.literal('DELETE', {error: BANKING_ACCOUNT_REMOVAL_CONFIRMATION_REQUIRED}),
+}) satisfies z.ZodType<BankAccountRemoveRequest>;
+
+export const BANK_CONNECTION_TRANSACTIONS_DEFAULT_LIMIT = 25;
+export const BANK_CONNECTION_TRANSACTIONS_MAX_LIMIT = 100;
+
+export const bankConnectionTransactionsQuerySchema = z.object({
+	limit: queryNumber(z.int().min(1).max(BANK_CONNECTION_TRANSACTIONS_MAX_LIMIT)).default(
+		BANK_CONNECTION_TRANSACTIONS_DEFAULT_LIMIT,
+	),
+}) satisfies z.ZodType<BankConnectionTransactionsQuery>;

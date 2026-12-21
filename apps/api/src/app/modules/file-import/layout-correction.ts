@@ -7,6 +7,7 @@ import {BANK_IMPORT_LAYOUT_FIELDS} from '@wisp/contracts';
 import {z} from 'zod';
 
 import {invalidRequest} from '@core/errors/wisp-error';
+import {invalidSchemaRequest} from '@core/validation/zod-validation.pipe';
 
 import {BankImportLayoutRefusalException} from './bank-import-layout-refusal.exception';
 import {
@@ -65,13 +66,7 @@ export function parseLayoutCorrection(value: unknown, field: string): CorrectBan
 		throw invalidRequest([{field, rule: `${field} must be JSON.`}]);
 	}
 	const correction = correctionSchema.safeParse(parsed);
-	if (!correction.success)
-		throw invalidRequest(
-			correction.error.issues.map(({path, message}) => ({
-				field: [field, ...path.map(String)].join('.'),
-				rule: message,
-			})),
-		);
+	if (!correction.success) throw invalidSchemaRequest(correction.error, [field]);
 	return correction.data;
 }
 

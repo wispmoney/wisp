@@ -734,6 +734,8 @@ describe('AccountController - DELETE /accounts/me', () => {
 			.delete('/accounts/me')
 			.send({})
 			.expect(400)
-			.expect((res) => expectValidationMessage(res, /password must be longer than or equal to 8 characters/i));
+			.expect((res) =>
+				expectValidationMessage(res, /password: Invalid input: expected string, received undefined/),
+			);
 	});
 });

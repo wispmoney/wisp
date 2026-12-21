@@ -6,7 +6,6 @@ import {
 	CASH_FLOW_INTERVALS,
 	MAX_RANGE_PERIODS,
 	RECURRING_EXPECTED_MAX_DAYS,
-	REPORT_CUSTOM_PERIOD_MAX_DAYS,
 } from '@wisp/contracts';
 
 const RANGE_UNITS: Record<BalanceTrendInterval, string> = {
@@ -23,9 +22,6 @@ function rangeMessage(subject: string, intervals: readonly BalanceTrendInterval[
 	return `The ${subject} range must run forward, end by the given date and cover at most ${limits.join(', ')} or ${last}.`;
 }
 
-export const BANKING_ACCOUNT_REMOVAL_CONFIRMATION_REQUIRED = 'Type DELETE to remove this account for good.';
-export const BANKING_ACCOUNT_BANK_NAME_REQUIRED = "Enter the bank's name.";
-export const BANKING_BALANCE_AMOUNT_INVALID = 'Enter an amount with at most two decimals.';
 export const BANKING_CONSENT_EXPIRED = BANK_CONNECTION_ERROR_MESSAGES.bank_access_ended;
 
 export const BANKING_PARTIAL_SYNC_ERROR = "Wisp couldn't sync some of this bank's data.";
@@ -37,10 +33,6 @@ export const BANKING_PERSISTENCE_SYNC_ERROR = BANK_CONNECTION_ERROR_MESSAGES.syn
 export const BANKING_RECURRING_SERIES_KEY_INVALID = 'Recurring payment key must be 32 lowercase hex characters.';
 export const BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH = "The summary month can't start after the given date.";
 export const PERIOD_SPENDING_FUTURE_PERIOD = "The period can't start after the given date.";
-export const PERIOD_IN_SCOPE = 'The report scope already names the period, so leave out $property.';
-export const REPORT_CUSTOM_PERIOD_LENGTH = `A custom range in a report scope can cover at most ${REPORT_CUSTOM_PERIOD_MAX_DAYS} days.`;
-export const CUSTOM_PERIOD_RANGE =
-	'A custom range needs a last day on or after its first. Other periods take no last day.';
 export const BANKING_BALANCE_TREND_RANGE = rangeMessage('balance trend', BALANCE_TREND_INTERVALS);
 export const BANKING_TRANSACTION_CASH_FLOW_RANGE = rangeMessage('cash flow', CASH_FLOW_INTERVALS);
 export const BANKING_TRANSACTION_BREAKDOWN_RANGE = rangeMessage('breakdown', BREAKDOWN_INTERVALS);
