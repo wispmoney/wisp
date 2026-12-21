@@ -1,4 +1,4 @@
-import {TOO_MANY_REQUESTS_CODE, type SignUpRequest, type TooManyRequestsError} from '@wisp/contracts';
+import {type SignUpRequest, TOO_MANY_REQUESTS_CODE, type TooManyRequestsError} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 import {DataSource} from 'typeorm';
