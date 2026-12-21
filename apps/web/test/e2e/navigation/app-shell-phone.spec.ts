@@ -114,51 +114,41 @@ test.describe('on a touch phone', () => {
     await page.mouse.up();
   });
 
-  test('each phone tab opens its page and marks it, with arrival motions that end within 300ms', async ({
-    page,
-    bankData,
-  }) => {
-    await page.setViewportSize({width: 390, height: 844});
-    await addHistory(page, bankData);
-    await recordTabMotion(page);
-    await page.goto('/');
-    const tabBar = sidebar(page).phoneTabs;
-    await expect(tabBar.getByRole('link', {name: 'Home'})).toHaveAttribute('aria-current', 'page');
-
-    for (const {label, url} of [
-      {label: 'Transactions', url: /\/transactions(?:\?|$)/},
-      {label: 'Insights', url: /\/insights(?:\?|$)/},
-      {label: 'Accounts', url: /\/accounts(?:\?|$)/},
-      {label: 'Home', url: HOME},
-    ]) {
+  for (const {label, url, from, motion} of [
+    {label: 'Transactions', url: /\/transactions(?:\?|$)/, from: '/', motion: 'tab-line-print'},
+    {label: 'Insights', url: /\/insights(?:\?|$)/, from: '/', motion: 'tab-bar-grow'},
+    {label: 'Accounts', url: /\/accounts(?:\?|$)/, from: '/', motion: 'tab-column-rise'},
+    {label: 'Home', url: HOME, from: '/accounts', motion: 'tab-house-land'},
+  ]) {
+    test(`the ${label} tab opens its page and marks it, with arrival motions that end within 300ms`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width: 390, height: 844});
+      await addHistory(page, bankData);
+      await recordTabMotion(page);
+      await page.goto(from);
+      const tabBar = sidebar(page).phoneTabs;
+      await expect(tabBar.locator('[aria-current="page"]')).toHaveCount(1);
       const tab = tabBar.getByRole('link', {name: new RegExp(`^${label}`)});
+      await expect(tab).not.toHaveAttribute('aria-current', 'page');
       await tab.click();
       await expect(page).toHaveURL(url);
       await expect(tab).toHaveAttribute('aria-current', 'page');
       expect((await boxOf(tab)).height).toBeGreaterThanOrEqual(44);
       expect(await tabLook(tab, label)).toMatchObject({weight: '600', pill: {centred: true}});
-    }
-    const motion = await tabMotion(page);
-    expect(motion.map(({name}) => name)).toEqual(
-      expect.arrayContaining([
-        'tab-pill-grow',
-        'tab-line-print',
-        'tab-bar-grow',
-        'tab-column-rise',
-        'tab-house-land',
-      ]),
-    );
-    expect(motion.filter(({end}) => end >= 300)).toEqual([]);
-  });
+      const motions = await tabMotion(page);
+      expect(motions.map(({name}) => name)).toEqual(
+        expect.arrayContaining(['tab-pill-grow', motion]),
+      );
+      expect(motions.filter(({end}) => end >= 300)).toEqual([]);
+    });
+  }
 
-  test("Home's title row opens Add data over Home, and Settings with no tab marked", async ({
-    page,
-    bankData,
-  }) => {
+  test("Home's title row opens Add data over Home", async ({page, bankData}) => {
     await page.setViewportSize({width: 390, height: 844});
     await addHistory(page, bankData);
     await page.goto('/');
-    const tabBar = sidebar(page).phoneTabs;
     const header = page.getByTestId('app-phone-header');
     await header.getByRole('button', {name: 'Add data'}).click();
     const sheet = addDataSheet(page).root;
@@ -166,7 +156,15 @@ test.describe('on a touch phone', () => {
     await expect(page).toHaveURL(HOME);
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
-    await header.getByRole('link', {name: 'Settings'}).click();
+  });
+
+  test("Home's title row opens Settings with no tab marked", async ({page, bankData}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await addHistory(page, bankData);
+    await page.goto('/');
+    const tabBar = sidebar(page).phoneTabs;
+    await expect(tabBar.getByRole('link', {name: 'Home'})).toHaveAttribute('aria-current', 'page');
+    await page.getByTestId('app-phone-header').getByRole('link', {name: 'Settings'}).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(tabBar.locator('[aria-current="page"]')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);

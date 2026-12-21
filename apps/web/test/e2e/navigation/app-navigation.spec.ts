@@ -1,6 +1,6 @@
 import type {TestBankTransactionInput} from '@wisp/contracts';
 
-import {expect, test} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -51,7 +51,8 @@ test.describe('the Transactions count away from Home', () => {
   }
 
   test('refreshes every five minutes', async ({page, bankData}) => {
-    await bankData({accounts: [{transactions: uncategorizedRows(3)}]});
+    const {bankAccounts} = await bankData({accounts: [{transactions: uncategorizedRows(3)}]});
+    const [transactionId] = bankAccounts[0].transactionIds;
     await page.clock.install({time: new Date('2026-11-05T12:00:00Z')});
     let reads = 0;
     page.on('request', (request) => {
@@ -62,10 +63,18 @@ test.describe('the Transactions count away from Home', () => {
     const nav = page.getByRole('navigation', {name: 'Primary'}).first();
     await expect(nav.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
     await expect.poll(() => reads).toBe(1);
+    const categorized = await page.request.patch(
+      `${API_URL}/bank-transactions/${transactionId}/category`,
+      {data: {category: 'GROCERIES'}, headers: APP_ORIGIN_HEADERS},
+    );
+    expect(categorized.status()).toBe(200);
     await page.clock.runFor(4 * 60_000);
     expect(reads).toBe(1);
+    await expect(nav.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
     await page.clock.runFor(61_000);
-    await expect.poll(() => reads).toBe(2);
+    await page.clock.resume();
+    await expect(nav.getByRole('link', {name: 'Transactions, 2 uncategorized'})).toBeVisible();
+    expect(reads).toBe(2);
   });
 
   test('refreshes right after a review on the Transactions page', async ({page, bankData}) => {

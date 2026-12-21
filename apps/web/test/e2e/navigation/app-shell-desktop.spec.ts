@@ -9,7 +9,7 @@ import {
   transactionList,
 } from '../../fixtures';
 import {addHistory} from '../../utils/app-shell';
-import {boxOf, contentCard, effectiveOpacity, pageScroller} from '../../utils/layout';
+import {boxOf, contentCard, effectiveOpacity, expectLoaded, pageScroller} from '../../utils/layout';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -103,6 +103,7 @@ test.describe('the desktop sidebar', () => {
     await page.goto('/');
     const nav = sidebarParts(page).panel.getByRole('navigation', {name: 'Primary'});
     await expect(nav.getByRole('link', {name: 'Home'})).toHaveAttribute('aria-current', 'page');
+    await expectLoaded(page);
     const wide = (await boxOf(sidebarParts(page).panel)).width;
     const card = await cardState(page);
     expect(card).toMatchObject({
@@ -111,7 +112,7 @@ test.describe('the desktop sidebar', () => {
       scrolls: true,
       windowScrolls: false,
     });
-    const viewport = page.locator('[data-page-scroller]');
+    const viewport = pageScroller(page);
     expect(await viewport.evaluate((element) => getComputedStyle(element).scrollbarWidth)).toBe(
       'none',
     );
