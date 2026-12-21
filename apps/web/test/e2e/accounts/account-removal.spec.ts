@@ -297,7 +297,27 @@ test.describe('removing a bank connection', () => {
   });
 });
 
-test('renames an account in its panel after a failed save, with Escape leaving the name as it was', async ({
+test('Escape while renaming an account in its panel leaves its name as it was and saves nothing', async ({
+  page,
+  bankData,
+}) => {
+  const {bankAccounts} = await bankData({bankName: BANK, accounts: [checking, savings]});
+  const updates = sent(page, 'PATCH', /^\/bank-connections\/[^/]+\/accounts\/[^/]+$/);
+  await page.goto(`/accounts?accountId=${bankAccounts[1].id}`);
+  const {panel} = accountsPage(page);
+  const field = panel.getByRole('textbox', {name: 'Name'});
+  await expect(field).toHaveValue('Example Savings');
+  const pencil = accountsPage(page).property('Name').locator('.lucide-pencil');
+  await expect(pencil).toBeVisible();
+  await field.fill('Something else');
+  await expect(pencil).toBeHidden();
+  await field.press('Escape');
+  await expect(field).toHaveValue('Example Savings');
+  await expect(panel).toBeVisible();
+  expect(updates).toEqual([]);
+});
+
+test('renames an account in its panel after a failed save, with Saving… and Saved in place', async ({
   page,
   bankData,
 }) => {
@@ -320,11 +340,6 @@ test('renames an account in its panel after a failed save, with Escape leaving t
   const nameRow = accounts.property('Name');
   const pencil = nameRow.locator('.lucide-pencil');
   await expect(pencil).toBeVisible();
-  await field.fill('Something else');
-  await expect(pencil).toBeHidden();
-  await field.press('Escape');
-  await expect(field).toHaveValue('Example Savings');
-  await expect(panel).toBeVisible();
   await field.fill('  Holiday savings ');
   await field.press('Enter');
   await expect(page.getByText("Couldn't rename the account. Try again.")).toBeVisible();

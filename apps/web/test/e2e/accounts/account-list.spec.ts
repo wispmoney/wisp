@@ -194,9 +194,12 @@ test('opens an account in the panel without moving its row, and closing the pane
   expect(await scroller.evaluate((element) => element.scrollTop)).toBe(closedAt);
 });
 
-test('an account’s panel lists all its transactions on Transactions', async ({page, bankData}) => {
+test('with 3 months picked, an account’s panel lists all its transactions on Transactions', async ({
+  page,
+  bankData,
+}) => {
   const accountId = await dailySpending(page, bankData);
-  await page.goto(`/accounts?accountId=${accountId}`);
+  await page.goto(`/accounts?range=3m&accountId=${accountId}`);
   const transactions = accountsPage(page).panel.getByRole('region', {name: 'Transactions'});
   await transactions.getByRole('link', {name: 'All'}).click();
   await expect(page).toHaveURL(/\/transactions\?/);
