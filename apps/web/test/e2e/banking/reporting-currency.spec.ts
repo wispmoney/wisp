@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Locator, Page, Response} from '@playwright/test';
 import {
   REPORTING_CURRENCIES,
   type ReportingCurrency,
@@ -168,9 +168,15 @@ test.describe('choosing the main currency', () => {
       await reopenTab(page);
       await syncing;
       connections.change = null;
-      const reread = answered('/reporting-currency');
-      await page.clock.fastForward(5_000);
-      await (await reread).finished();
+      let reread: Response | undefined;
+      void answered('/reporting-currency').then((response) => (reread = response));
+      await expect
+        .poll(async () => {
+          await page.clock.fastForward(1_000);
+          return reread !== undefined;
+        })
+        .toBe(true);
+      await reread!.finished();
       await nextFrames(page);
       await expect(picker).toHaveText('EUR · Euro');
     });

@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Locator, Page, Request} from '@playwright/test';
 import {
   TAG_NAME_MAX_LENGTH,
   type TagSaveRequest,
@@ -65,6 +65,19 @@ async function addPayments(
 const ROME_TRIP: TestTagInput = {name: 'Rome trip', color: 'blue'};
 const ROME_2026: TestTagInput = {name: 'Rome 2026', color: 'teal'};
 const ITALY: TestTagInput = {name: 'Italy', color: 'orange'};
+
+function recordTagSaves(page: Page) {
+  const saves: ('sent' | 'saved')[] = [];
+  const isTagSave = (request: Request) =>
+    request.method() !== 'GET' && /\/bank-transactions\/[^/]+\/tags$/.test(request.url());
+  page.on('request', (request) => {
+    if (isTagSave(request)) saves.push('sent');
+  });
+  page.on('requestfinished', (request) => {
+    if (isTagSave(request)) saves.push('saved');
+  });
+  return saves;
+}
 
 async function savedTags(page: Page) {
   return (await (await page.request.get(`${API_URL}/tags`)).json()) as TagWithCount[];
@@ -288,10 +301,10 @@ test.describe('notes and tags', () => {
         await expectAccessible(page);
       });
 
-      test('keeps a rename and recolour in the form when saving fails, and says so once', async ({
+      test('keeps a rename and recolour in the form when saving fails, says so once, and saves them on a second try', async ({
         page,
       }) => {
-        const {edit, name} = await renameAndRecolour(page);
+        const {edit, name, colour} = await renameAndRecolour(page);
         await errorReply(page, '**/tags/*', {method: 'PATCH'});
         await edit.getByRole('button', {name: 'Save'}).click();
         await expect(edit.getByRole('alert')).toHaveText("Couldn't save the tag. Try again.");
@@ -299,6 +312,11 @@ test.describe('notes and tags', () => {
           await countAfterToasts(page, page.getByText("Couldn't save the tag. Try again.")),
         ).toBe(1);
         await expect(name).toHaveValue('Rome 2026');
+        await expect(colour('Teal')).toBeChecked();
+        await page.unroute('**/tags/*');
+        await edit.getByRole('button', {name: 'Save'}).click();
+        await expect(edit).toBeHidden();
+        expect((await savedTags(page)).find((tag) => tag.name === 'Rome 2026')?.color).toBe('teal');
       });
 
       test('saves a rename and recolour while the form is closed, and opens with the saved values', async ({
@@ -333,9 +351,10 @@ test.describe('notes and tags', () => {
       page,
       bankData,
     }) => {
+      const romeTrip = {...ROME_TRIP, color: 'teal'} satisfies TestTagInput;
       await addPayments(bankData, {
-        'Example Hotel': [ROME_TRIP],
-        'Example Railways': [ROME_TRIP],
+        'Example Hotel': [romeTrip],
+        'Example Railways': [romeTrip],
       });
       const id = await tagId(page, 'Rome trip');
       const renameElsewhere = async (name: string) => {
@@ -361,6 +380,9 @@ test.describe('notes and tags', () => {
       await edit.getByRole('button', {name: 'Save'}).click();
       await expect(edit).toBeHidden();
       await expect(settings.getByRole('button', {name: /^Rome 2026 trip/})).toBeVisible();
+      expect(await savedTags(page)).toEqual([
+        expect.objectContaining({name: 'Rome 2026 trip', color: 'blue'}),
+      ]);
       await renameElsewhere('Rome 2026');
 
       await page.goBack();
@@ -623,6 +645,7 @@ test.describe('notes and tags', () => {
       await expectNoHorizontalOverflow(page);
       await expectAccessible(page);
 
+      const saves = recordTagSaves(page);
       const releaseFirstSave = await holdRequests(page, '**/bank-transactions/*/tags', {times: 1});
       try {
         await longestOption.click();
@@ -635,6 +658,7 @@ test.describe('notes and tags', () => {
       await expect(addTag).toBeFocused();
       const tags = details.tags;
       await expect(tags.getByRole('button', {name: /^Remove tag/})).toHaveCount(3);
+      await expect.poll(() => saves).toEqual(['sent', 'saved', 'sent', 'saved']);
       for (const name of ['A rather long tag name for work', longest, 'Example trip']) {
         await expect(tags.getByRole('button', {name: `Remove tag ${name}`})).toBeVisible();
       }
