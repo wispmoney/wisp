@@ -1,15 +1,15 @@
-import {BadGatewayException, Inject, Injectable, Logger} from '@nestjs/common';
+import {Inject, Injectable, Logger} from '@nestjs/common';
 import type {BankConnectionAspsp} from '@wisp/contracts';
 import Redis from 'ioredis';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
 
-import {BANKING_SUPPORTED_BANKS_UNAVAILABLE} from '../api/constants/banking-messages.constants';
 import {bankLogoReference} from '../bank-logos/bank-logo-reference';
 import {providerErrorCode} from '../bank-sync-failure';
 import {safeErrorName} from '../banking.utils';
 import {EnableBankingAspsp} from '../enable-banking.types';
+import {connectionError} from '../errors/banking-errors';
 import {ensureBankingIntegrationEnabled} from './bank-connection.utils';
 import {EnableBankingClient, EnableBankingClientError} from './enable-banking.client';
 
@@ -72,11 +72,10 @@ export class AspspCatalogService {
 		try {
 			return await this.enableBankingClient.getAspsps(country, signal);
 		} catch (error) {
-			if (error instanceof BadGatewayException) throw error;
 			this.logger.warn(
 				`Bank catalog request${country && /^[A-Z]{2}$/.test(country) ? ` for ${country}` : ''} failed: ${describeFailure(error, signal)}`,
 			);
-			throw new BadGatewayException(BANKING_SUPPORTED_BANKS_UNAVAILABLE);
+			throw connectionError(502, 'banks_unavailable');
 		}
 	}
 }

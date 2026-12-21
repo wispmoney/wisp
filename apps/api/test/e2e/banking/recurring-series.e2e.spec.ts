@@ -1598,7 +1598,7 @@ describe('RecurringSeries', () => {
 			.get('/recurring-series/expected')
 			.query({asOf: '2027-02-01', ...range})
 			.expect(400);
-		expect(body.message).toBe(RECURRING_EXPECTED_RANGE);
+		expect(body).toMatchObject({code: 'invalid_request', fields: [{field: 'to', rule: RECURRING_EXPECTED_RANGE}]});
 	});
 
 	it('finds rent across a settled status and a change in how the bank names the payee', async () => {

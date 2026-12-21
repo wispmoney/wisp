@@ -1,7 +1,12 @@
 import {jest} from '@jest/globals';
 import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication, Logger} from '@nestjs/common';
-import {type BankConnectionStatus, TOO_MANY_REQUESTS_CODE, type TooManyRequestsError} from '@wisp/contracts';
+import {
+	BANK_CONNECTION_ERROR_MESSAGES,
+	type BankConnectionStatus,
+	TOO_MANY_REQUESTS_CODE,
+	type TooManyRequestsError,
+} from '@wisp/contracts';
 import {Job, Queue} from 'bullmq';
 import Redis from 'ioredis';
 import {generateKeyPairSync, randomUUID} from 'node:crypto';
@@ -367,7 +372,11 @@ describe('BankConnectionController', () => {
 				.post(`/bank-connections/${connection.id}/refresh`)
 				.set('Origin', 'http://localhost:5173')
 				.expect(404);
-			expect(response.body.message).toBe('Bank connection not found.');
+			expect(response.body).toEqual({
+				statusCode: 404,
+				code: 'connection_not_found',
+				message: BANK_CONNECTION_ERROR_MESSAGES.connection_not_found,
+			});
 			expect(getSessionAccounts).not.toHaveBeenCalled();
 			expect(await bankSyncRunRepository.countBy({bankConnection: {id: connection.id}})).toBe(0);
 			await verifiedAgent

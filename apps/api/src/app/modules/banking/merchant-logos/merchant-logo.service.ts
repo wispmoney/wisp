@@ -1,5 +1,5 @@
 import {InjectQueue} from '@nestjs/bullmq';
-import {Injectable, Logger, NotFoundException, OnApplicationBootstrap} from '@nestjs/common';
+import {Injectable, Logger, OnApplicationBootstrap} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {Queue} from 'bullmq';
 import {createHash} from 'node:crypto';
@@ -17,7 +17,6 @@ import {
 	RECONCILE_MERCHANT_LOGOS_JOB,
 } from '@core/queue/queue.constants';
 
-import {MERCHANT_LOGO_NOT_FOUND} from '../api/constants/banking-messages.constants';
 import {BankConnection} from '../bank-connection.entity';
 import {isInternalMovement, sqlInternalMovement} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
@@ -40,6 +39,7 @@ import {
 import {AiLimitsService} from '../categorization/limits/ai-limits.service';
 import {ClaudeBankTransactionCategorizationProvider} from '../categorization/providers/claude-bank-transaction-categorization.provider';
 import merchantContract from '../categorization/providers/claude-merchant-contract.json';
+import {merchantError} from '../errors/banking-errors';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {LogoDevClient} from './logo-dev.client';
 import {toMerchantDomain} from './merchant-domain';
@@ -373,7 +373,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 	}
 
 	async getLogoImage(accountId: string, logoId: string, version: string): Promise<Buffer> {
-		if (!this.isEnabled()) throw new NotFoundException(MERCHANT_LOGO_NOT_FOUND);
+		if (!this.isEnabled()) throw merchantError(404, 'merchant_logo_not_found');
 		const logo = await this.logos
 			.createQueryBuilder('logo')
 			.addSelect('logo.image')
@@ -389,7 +389,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			})
 			.limit(1)
 			.getOne();
-		if (!logo?.image) throw new NotFoundException(MERCHANT_LOGO_NOT_FOUND);
+		if (!logo?.image) throw merchantError(404, 'merchant_logo_not_found');
 		return logo.image;
 	}
 

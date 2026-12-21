@@ -1,13 +1,11 @@
-import {ConflictException, Inject, Injectable, Logger, ServiceUnavailableException} from '@nestjs/common';
+import {Inject, Injectable, Logger} from '@nestjs/common';
 import Redis from 'ioredis';
 import {randomUUID} from 'node:crypto';
 
+import {WispError} from '@core/errors/wisp-error';
 import {REDIS} from '@core/redis/redis.constants';
 
-import {
-	BANKING_SERVICE_UNAVAILABLE,
-	BANKING_SYNC_ALREADY_IN_PROGRESS,
-} from '../api/constants/banking-messages.constants';
+import {connectionError, wispBusy} from '../errors/banking-errors';
 
 const LOCK_TTL_SECONDS = 15 * 60;
 const LOCK_RENEWAL_INTERVAL_MS = (LOCK_TTL_SECONDS * 1000) / 3;
@@ -50,7 +48,7 @@ export class BankingConnectionLockService {
 		const deadline = Date.now() + waitForMs;
 
 		while (!(await this.tryAcquireLock(connectionId, lockToken))) {
-			if (Date.now() >= deadline) throw new ConflictException(BANKING_SYNC_ALREADY_IN_PROGRESS);
+			if (Date.now() >= deadline) throw connectionError(409, 'sync_running');
 			await new Promise((resolve) => setTimeout(resolve, Math.min(LOCK_WAIT_INTERVAL_MS, deadline - Date.now())));
 		}
 
@@ -67,7 +65,7 @@ export class BankingConnectionLockService {
 		try {
 			result = await this.redis.set(lockKey(connectionId), token, 'EX', LOCK_TTL_SECONDS, 'NX');
 		} catch {
-			throw new ServiceUnavailableException(BANKING_SERVICE_UNAVAILABLE);
+			throw wispBusy();
 		}
 
 		return result === 'OK';
@@ -75,13 +73,13 @@ export class BankingConnectionLockService {
 
 	private startLockRenewal(connectionId: string, token: string): Omit<BankingConnectionLock, 'release'> {
 		const abortController = new AbortController();
-		let renewalFailure: ServiceUnavailableException | undefined;
+		let renewalFailure: WispError | undefined;
 		let renewalInProgress = false;
 		let stopped = false;
 
 		const failRenewal = () => {
 			if (stopped || renewalFailure) return;
-			renewalFailure = new ServiceUnavailableException(BANKING_SERVICE_UNAVAILABLE);
+			renewalFailure = wispBusy();
 			clearInterval(timer);
 			abortController.abort();
 			this.logger.warn('Bank connection mutation lock renewal failed; operation canceled.');

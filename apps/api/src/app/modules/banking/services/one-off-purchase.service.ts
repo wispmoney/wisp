@@ -1,4 +1,4 @@
-import {BadRequestException, Injectable} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {
 	type BankTransaction as BankTransactionResponse,
@@ -9,6 +9,7 @@ import {
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
+import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
 import {ONE_OFF_PURCHASES_FUTURE_PERIOD} from '../api/constants/banking-messages.constants';
@@ -64,7 +65,7 @@ export class OneOffPurchaseService {
 		const {interval, period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
 		const start = grid.startOf(period);
-		if (start > asOf) throw new BadRequestException(ONE_OFF_PURCHASES_FUTURE_PERIOD);
+		if (start > asOf) throw invalidRequest([{field: 'period', rule: ONE_OFF_PURCHASES_FUTURE_PERIOD}]);
 		const end = periodEndIn(grid, start);
 		const baseCurrency = totalsCurrency(owner);
 		const find = async (through: string | null, bankAccountIds?: Report['bankAccountIds']) =>

@@ -1,4 +1,4 @@
-import {BadRequestException, ConflictException, Injectable, Logger, NotFoundException} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {
 	type BankTransactionCategory,
@@ -25,17 +25,15 @@ import {
 import {type EntityManager, Repository, type SelectQueryBuilder} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
+import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
-import {
-	BANKING_RECURRING_CONTINUATION_CHANGED,
-	BANKING_RECURRING_SERIES_NOT_FOUND,
-	RECURRING_EXPECTED_RANGE,
-} from '../api/constants/banking-messages.constants';
+import {RECURRING_EXPECTED_RANGE} from '../api/constants/banking-messages.constants';
 import {sqlHiddenAccount, sqlPending} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays, safeErrorName} from '../banking.utils';
 import type {MerchantKind} from '../categorization/bank-transaction-categorization.types';
+import {recurringError} from '../errors/banking-errors';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
@@ -196,7 +194,8 @@ export class RecurringSeriesService {
 		scope?: ReportScopeQuery,
 	): Promise<ScopedRecurringExpectedPayments> {
 		const days = toDayNumber(query.to) - toDayNumber(query.from) + 1;
-		if (days < 1 || days > RECURRING_EXPECTED_MAX_DAYS) throw new BadRequestException(RECURRING_EXPECTED_RANGE);
+		if (days < 1 || days > RECURRING_EXPECTED_MAX_DAYS)
+			throw invalidRequest([{field: 'to', rule: RECURRING_EXPECTED_RANGE}]);
 		const report = await this.reportScopeService.scoped(owner, scope, query.asOf);
 		const scopeOf = report.describe({start: null, end: query.asOf});
 		return {...(await this.readExpected(owner, query, countedBy(report, query.asOf))), scope: scopeOf};
@@ -417,7 +416,7 @@ export class RecurringSeriesService {
 	async updateHidden(accountId: Account['id'], seriesKey: string, hidden: boolean) {
 		const {detected} = await this.readState(accountId);
 		const series = detected.find((entry) => entry.key === seriesKey);
-		if (!series) throw new NotFoundException(BANKING_RECURRING_SERIES_NOT_FOUND);
+		if (!series) throw recurringError(404, 'recurring_not_found');
 		await this.hideRepository.manager.transaction(async (manager) => {
 			await lockOwner(manager, accountId);
 			const hides = await manager.find(RecurringSeriesHide, {where: {accountId}});
@@ -442,13 +441,13 @@ export class RecurringSeriesService {
 		const {continuationBySeries, unlinkIds} = await this.readState(accountId);
 		const continuation = continuationBySeries.get(seriesKey);
 		if (!continuation || continuation.linked === linked) {
-			throw new NotFoundException(BANKING_RECURRING_SERIES_NOT_FOUND);
+			throw recurringError(404, 'recurring_not_found');
 		}
 		await this.unlinkRepository.manager.transaction(async (manager) => {
 			await lockOwner(manager, accountId);
 			const current = await manager.find(RecurringContinuationUnlink, {select: {id: true}, where: {accountId}});
 			if (current.length !== unlinkIds.size || current.some(({id}) => !unlinkIds.has(id))) {
-				throw new ConflictException(BANKING_RECURRING_CONTINUATION_CHANGED);
+				throw recurringError(409, 'recurring_changed');
 			}
 			if (continuation.saved.length > 0) {
 				await manager.delete(
@@ -513,7 +512,7 @@ export class RecurringSeriesService {
 	async findTransactionIds(accountId: Account['id'], seriesKey: string): Promise<string[]> {
 		const {detected} = await this.readState(accountId);
 		const series = detected.find((entry) => entry.key === seriesKey);
-		if (!series) throw new NotFoundException(BANKING_RECURRING_SERIES_NOT_FOUND);
+		if (!series) throw recurringError(404, 'recurring_not_found');
 		return series.transactionIds;
 	}
 

@@ -1,10 +1,10 @@
-import {ConflictException, Injectable, Logger, NotFoundException} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import {DataSource, EntityManager} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
+import {WispError} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
-import {BANKING_ACCOUNT_NOT_FOUND} from '../api/constants/banking-messages.constants';
 import {BankAccountBalance} from '../bank-account-balance.entity';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
@@ -19,6 +19,7 @@ import type {
 	EnableBankingTransactionFetchOptions,
 } from '../enable-banking.types';
 import {AccountHistoryWriteBusyError} from '../errors/account-history-write-busy.error';
+import {bankAccountNotFound} from '../errors/banking-errors';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {lockReportingCurrencyForAmountWrites} from '../reporting-currency';
 import {FinalSyncDays, extendSyncCoverage, finalSyncDays, isFinalSyncDay, recordsSyncCoverage} from '../sync-coverage';
@@ -353,7 +354,7 @@ export class AccountHistoryWriterService {
 			}
 		} catch (error) {
 			await this.releaseLeases(leases);
-			if (error instanceof ConflictException) throw new AccountHistoryWriteBusyError();
+			if (error instanceof WispError && error.code === 'sync_running') throw new AccountHistoryWriteBusyError();
 			throw error;
 		}
 		return leases;
@@ -392,7 +393,7 @@ async function lockOwnedAccount(
 		`SELECT "id" FROM "bank_accounts" WHERE "id" = $1 AND ${ownedBankAccountSql('$2', '"id"')} ${lock}`,
 		[bankAccountId, ownerId],
 	);
-	if (rows.length === 0) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+	if (rows.length === 0) throw bankAccountNotFound();
 }
 
 async function updateOwnedAccount(

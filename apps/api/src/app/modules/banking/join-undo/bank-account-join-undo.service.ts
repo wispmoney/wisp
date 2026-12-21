@@ -1,4 +1,4 @@
-import {Injectable, Logger, NotFoundException} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import type {BankAccountJoinUndo as BankAccountJoinUndoResponse} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {DataSource, EntityManager, IsNull, LessThanOrEqual, Not} from 'typeorm';
@@ -7,7 +7,6 @@ import {rawQuery} from '@core/database/raw-query';
 import {Clock} from '@core/time/clock';
 import type {Account} from '@modules/account/account.entity';
 
-import {JOIN_UNDO_NOT_FOUND} from '../api/constants/banking-messages.constants';
 import {BankAccountKeptApart} from '../bank-account-kept-apart.entity';
 import type {BankAccount} from '../bank-account.entity';
 import {safeErrorName} from '../banking.utils';
@@ -17,6 +16,7 @@ import {
 	lockOwnerCorrections,
 	undoWindowEnded,
 } from '../corrections/correction-records';
+import {connectionError} from '../errors/banking-errors';
 import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
 import {changedSeriesHides, copySeriesHides, restoreSeriesHides} from '../recurring/recurring-series-hides';
 import {AccountHistoryWrite, AccountHistoryWriterService} from '../services/account-history-writer.service';
@@ -266,7 +266,7 @@ export class BankAccountJoinUndoService {
 			where: {id: undoId, accountId: ownerId},
 			...(lock ? {lock: {mode: 'pessimistic_write' as const}} : {}),
 		});
-		if (!undo) throw new NotFoundException(JOIN_UNDO_NOT_FOUND);
+		if (!undo) throw connectionError(404, 'join_not_found');
 		return undo;
 	}
 

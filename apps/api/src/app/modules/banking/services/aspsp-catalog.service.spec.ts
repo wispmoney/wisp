@@ -1,9 +1,5 @@
 import {Logger} from '@nestjs/common';
 
-import {
-	BANKING_INTEGRATION_OFF,
-	BANKING_SUPPORTED_BANKS_UNAVAILABLE,
-} from '../api/constants/banking-messages.constants';
 import {AspspCatalogService} from './aspsp-catalog.service';
 import {EnableBankingClientError} from './enable-banking.client';
 
@@ -27,7 +23,7 @@ describe('AspspCatalogService', () => {
 			enableBankingClient,
 		});
 
-		await expect(service.findSupportedAspsps()).rejects.toThrow(BANKING_INTEGRATION_OFF);
+		await expect(service.findSupportedAspsps()).rejects.toMatchObject({status: 503, code: 'bank_sync_unavailable'});
 		expect(enableBankingClient.getAspsps).not.toHaveBeenCalled();
 	});
 
@@ -69,9 +65,9 @@ describe('AspspCatalogService', () => {
 			},
 		});
 
-		await expect(service.getAspsps('XX')).rejects.toThrow(BANKING_SUPPORTED_BANKS_UNAVAILABLE);
+		await expect(service.getAspsps('XX')).rejects.toMatchObject({status: 502, code: 'banks_unavailable'});
 		expect(warn).toHaveBeenCalledWith('Bank catalog request for XX failed: provider_failed HTTP 503');
-		await expect(service.getAspsps('X\n')).rejects.toThrow(BANKING_SUPPORTED_BANKS_UNAVAILABLE);
+		await expect(service.getAspsps('X\n')).rejects.toMatchObject({status: 502, code: 'banks_unavailable'});
 		expect(warn).toHaveBeenLastCalledWith('Bank catalog request failed: provider_failed HTTP 503');
 
 		const wispCode = createAspspCatalogService({
@@ -79,7 +75,7 @@ describe('AspspCatalogService', () => {
 				getAspsps: jest.fn().mockRejectedValue(new EnableBankingClientError('invalid_provider_response', 429)),
 			},
 		});
-		await expect(wispCode.getAspsps('XX')).rejects.toThrow(BANKING_SUPPORTED_BANKS_UNAVAILABLE);
+		await expect(wispCode.getAspsps('XX')).rejects.toMatchObject({status: 502, code: 'banks_unavailable'});
 		expect(warn).toHaveBeenLastCalledWith('Bank catalog request for XX failed: invalid_provider_response HTTP 429');
 
 		const providerCode = createAspspCatalogService({
@@ -87,7 +83,7 @@ describe('AspspCatalogService', () => {
 				getAspsps: jest.fn().mockRejectedValue(new EnableBankingClientError('ASPSP_ERROR', 503)),
 			},
 		});
-		await expect(providerCode.getAspsps('XX')).rejects.toThrow(BANKING_SUPPORTED_BANKS_UNAVAILABLE);
+		await expect(providerCode.getAspsps('XX')).rejects.toMatchObject({status: 502, code: 'banks_unavailable'});
 		expect(warn).toHaveBeenLastCalledWith('Bank catalog request for XX failed: ASPSP_ERROR HTTP 503');
 		warn.mockRestore();
 	});
@@ -104,7 +100,10 @@ describe('AspspCatalogService', () => {
 			},
 		});
 
-		await expect(service.getAspsps('XX', controller.signal)).rejects.toThrow(BANKING_SUPPORTED_BANKS_UNAVAILABLE);
+		await expect(service.getAspsps('XX', controller.signal)).rejects.toMatchObject({
+			status: 502,
+			code: 'banks_unavailable',
+		});
 		expect(warn).toHaveBeenCalledWith('Bank catalog request for XX failed: cancelled HTTP 429');
 		warn.mockRestore();
 	});

@@ -191,3 +191,11 @@ export type ScopedMerchantRanking = Omit<MerchantRanking, 'spending'> & {
 	unspentMerchants: Array<Pick<MerchantRankingItem, 'id' | 'name' | 'kind' | 'logoUrl'> & ComparedSpending>;
 	scope: ReportScope;
 };
+
+/** Why a merchant request answered 404: the merchant has none of the owner's transactions, or no logo is stored for it. */
+export type MerchantErrorCode = 'merchant_not_found' | 'merchant_logo_not_found';
+
+export const MERCHANT_ERROR_MESSAGES: Record<MerchantErrorCode, string> = {
+	merchant_not_found: "Wisp couldn't find this merchant.",
+	merchant_logo_not_found: "Wisp couldn't find this merchant's logo.",
+};

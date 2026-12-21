@@ -918,3 +918,10 @@ export type CreateBankRequest = {
 	/** At least one, each once. */
 	fileTypes: BankRequestFileType[];
 };
+
+/** Why `GET /bank-connections/aspsps/logos/:country/:name` answered 404: Wisp has no logo for that bank. */
+export type BankLogoErrorCode = 'bank_logo_not_found';
+
+export const BANK_LOGO_ERROR_MESSAGES: Record<BankLogoErrorCode, string> = {
+	bank_logo_not_found: "Wisp couldn't find this bank's logo.",
+};

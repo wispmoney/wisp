@@ -1,4 +1,5 @@
 import {INestApplication} from '@nestjs/common';
+import {BANK_CONNECTION_ERROR_MESSAGES} from '@wisp/contracts';
 import type {
 	BankBalanceTrend,
 	BankConnection as BankConnectionResponse,
@@ -9,7 +10,6 @@ import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
 
 import {Account} from '@modules/account/account.entity';
-import {BANKING_ACCOUNT_REMOVED_WITH_CONNECTION} from '@modules/banking/api/constants/banking-messages.constants';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {McpReaderService} from '@modules/banking/services/mcp-reader.service';
 
@@ -283,7 +283,11 @@ describe('Bank account settings', () => {
 			.delete(`/bank-connections/${owner.connection.id}/accounts/${card.id}`)
 			.send({confirmation: 'DELETE'})
 			.expect(409);
-		expect(refused.body.message).toBe(BANKING_ACCOUNT_REMOVED_WITH_CONNECTION);
+		expect(refused.body).toEqual({
+			statusCode: 409,
+			code: 'synced_account_removal',
+			message: BANK_CONNECTION_ERROR_MESSAGES.synced_account_removal,
+		});
 		await owner.agent.delete(`/bank-connections/${owner.connection.id}/accounts/${card.id}`).send({}).expect(400);
 		for (const isHidden of ['yes', null]) {
 			await owner.agent

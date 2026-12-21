@@ -38,16 +38,82 @@ export const BANK_SYNC_STATUSES = [
 export type BankSyncStatus = (typeof BANK_SYNC_STATUSES)[number];
 
 /**
- * The `code` of a refused bank-connection request: imported files cannot be refreshed or re-authorized
- * (`file_connection_not_syncable`), only an imported-files account takes a balance from its owner
- * (`balance_from_bank`), and an account without `Account.bankSyncEnabled` imports files only (`bank_sync_not_enabled`).
+ * The `code` of a refused bank-connection or bank-account request:
+ * - Not found (404): `connection_not_found`, `bank_account_not_found` and `join_not_found` for one that isn't the
+ *   owner's.
+ * - Refused (409 unless named): imported files cannot be refreshed or re-authorized (`file_connection_not_syncable`), only
+ *   an imported-files account takes a balance from its owner (`balance_from_bank`), an account without
+ *   `Account.bankSyncEnabled` imports files only (`bank_sync_not_enabled`, 403), a connection to remove has accounts or
+ *   is still being set up (`connection_not_removable`), removing it with its accounts needs `DELETE` typed
+ *   (`removal_unconfirmed`, 400), a synced account's bank comes from its connection (`bank_from_connection`) and it is
+ *   removed with it (`synced_account_removal`), and accounts that can no longer be joined (`join_unavailable`) or are
+ *   named in two pairs (`join_repeated`, 400).
+ * - Bank sync: bank sync is off on this server (`bank_sync_unavailable`, 503), the bank left the list of banks
+ *   (`bank_unavailable`, 400), the bank needs the browser's details (`browser_details_needed`, 400), the connection
+ *   isn't authorized (`connection_not_authorized`), Wisp holds no usable bank session (`bank_access_missing`), the
+ *   bank's consent ended (`bank_access_ended`), a sync or write already holds the connection (`sync_running`), the
+ *   connection changed during the sync (`connection_changed`), or the request ended before the sync did
+ *   (`sync_failed`, 408).
+ * - Wisp's side: busy (`wisp_busy`, 503), the list of banks (`banks_unavailable`, 502), starting a connection
+ *   (`connect_failed`, 500 or 502), reading the connection (`connection_unreadable`, 500) or saving a sync
+ *   (`sync_not_saved`, 500).
  */
-export type BankConnectionErrorCode = 'file_connection_not_syncable' | 'balance_from_bank' | 'bank_sync_not_enabled';
+export type BankConnectionErrorCode =
+	| 'file_connection_not_syncable'
+	| 'balance_from_bank'
+	| 'bank_sync_not_enabled'
+	| 'connection_not_found'
+	| 'bank_account_not_found'
+	| 'join_not_found'
+	| 'connection_not_removable'
+	| 'removal_unconfirmed'
+	| 'bank_from_connection'
+	| 'synced_account_removal'
+	| 'join_unavailable'
+	| 'join_repeated'
+	| 'bank_sync_unavailable'
+	| 'bank_unavailable'
+	| 'browser_details_needed'
+	| 'connection_not_authorized'
+	| 'bank_access_missing'
+	| 'bank_access_ended'
+	| 'sync_running'
+	| 'connection_changed'
+	| 'sync_failed'
+	| 'wisp_busy'
+	| 'banks_unavailable'
+	| 'connect_failed'
+	| 'connection_unreadable'
+	| 'sync_not_saved';
 
 export const BANK_CONNECTION_ERROR_MESSAGES: Record<BankConnectionErrorCode, string> = {
 	file_connection_not_syncable: 'Imported files are not synced with a bank.',
 	balance_from_bank: "This account's balance comes from its bank.",
 	bank_sync_not_enabled: "This account doesn't have bank sync. Import a statement file instead.",
+	connection_not_found: "Wisp couldn't find this bank connection.",
+	bank_account_not_found: "Wisp couldn't find this account.",
+	join_not_found: "Wisp couldn't find this join.",
+	connection_not_removable: "This bank connection can't be removed in its current state.",
+	removal_unconfirmed: 'Type DELETE to remove this bank connection.',
+	bank_from_connection: "A synced account's bank comes from its connection.",
+	synced_account_removal: 'To remove a synced account, remove its bank connection.',
+	join_unavailable: 'These accounts can no longer be joined. Reload and try again.',
+	join_repeated: 'An account can be joined into one account only.',
+	bank_sync_unavailable: "Bank sync isn't available. Import a statement file instead.",
+	bank_unavailable: 'The selected bank is not available.',
+	browser_details_needed:
+		'This bank needs details from your browser to sync. Start the sync from Wisp in your browser.',
+	connection_not_authorized: "This bank connection isn't active. Reconnect the bank.",
+	bank_access_missing: 'Wisp has no access to this bank. Reconnect the bank.',
+	bank_access_ended: "Wisp's access to this bank has ended. Reconnect the bank.",
+	sync_running: 'A bank sync is already running.',
+	connection_changed: 'The bank connection changed during the sync. Try again.',
+	sync_failed: "Wisp couldn't sync this bank.",
+	wisp_busy: 'Wisp is busy right now. Try again in a moment.',
+	banks_unavailable: "Couldn't load the list of banks.",
+	connect_failed: "Couldn't start connecting the bank.",
+	connection_unreadable: "Couldn't process the bank connection.",
+	sync_not_saved: "Wisp couldn't save this sync.",
 };
 
 export type BankLogoReference = {metadataUrl: string};

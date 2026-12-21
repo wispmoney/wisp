@@ -1,4 +1,4 @@
-import {BadRequestException, Injectable} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {
 	type BankTransactionBreakdown,
@@ -12,6 +12,7 @@ import {
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
+import {invalidRequest} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 
 import {BANKING_TRANSACTION_BREAKDOWN_RANGE} from '../api/constants/banking-messages.constants';
@@ -71,7 +72,7 @@ export class BankTransactionHistoryService {
 		const calendar = reportCalendar(owner, scope);
 		const {from, to, first} = chartRange(query, scope, calendar);
 		const starts = periodStarts(interval, from, to, asOf, calendar);
-		if (!starts) throw new BadRequestException(BANKING_TRANSACTION_BREAKDOWN_RANGE);
+		if (!starts) throw invalidRequest([{field: 'from', rule: BANKING_TRANSACTION_BREAKDOWN_RANGE}]);
 		const range = {interval, by, to, asOf};
 		if (!scope && by === 'allCategories') {
 			const firstDate = await findFirstTransactionDate(this.bankTransactionRepository, owner.id);

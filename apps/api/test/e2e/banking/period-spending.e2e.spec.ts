@@ -262,6 +262,9 @@ describe('Period spending', () => {
 			.get(PERIOD_SPENDING)
 			.query({...OCTOBER, period: '2026-11-01'})
 			.expect(400);
-		expect(body.message).toBe(PERIOD_SPENDING_FUTURE_PERIOD);
+		expect(body).toMatchObject({
+			code: 'invalid_request',
+			fields: [{field: 'period', rule: PERIOD_SPENDING_FUTURE_PERIOD}],
+		});
 	});
 });

@@ -565,7 +565,10 @@ describe('BankTransactionSummary', () => {
 
 	it('explains why a month after the given day is rejected', async () => {
 		const {body} = await ownerAgent.get(SUMMARY).query({month: '2026-11', asOf: '2026-10-31'}).expect(400);
-		expect(body.message).toBe(BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH);
+		expect(body).toMatchObject({
+			code: 'invalid_request',
+			fields: [{field: 'month', rule: BANKING_TRANSACTION_SUMMARY_FUTURE_MONTH}],
+		});
 	});
 
 	it('counts uncategorized transactions across all months, each count opening a list of that many rows', async () => {
@@ -828,7 +831,10 @@ describe('BankTransactionSummary', () => {
 			],
 		])('explains why it rejects %s', async (_case, query) => {
 			const {body} = await ownerAgent.get(CASH_FLOW).query(query).expect(400);
-			expect(body.message).toBe(BANKING_TRANSACTION_CASH_FLOW_RANGE);
+			expect(body).toMatchObject({
+				code: 'invalid_request',
+				fields: [{field: 'from', rule: BANKING_TRANSACTION_CASH_FLOW_RANGE}],
+			});
 		});
 
 		it.each([
@@ -1101,7 +1107,10 @@ describe('BankTransactionSummary', () => {
 			['more than 92 days', {interval: 'day', from: '2019-01-01', to: '2019-04-03', asOf: '2026-10-18'}],
 		])('rejects %s', async (_, query) => {
 			const response = await ownerAgent.get(TREND).query(query).expect(400);
-			expect(response.body.message).toBe(BANKING_BALANCE_TREND_RANGE);
+			expect(response.body).toMatchObject({
+				code: 'invalid_request',
+				fields: [{field: 'from', rule: BANKING_BALANCE_TREND_RANGE}],
+			});
 		});
 	});
 });

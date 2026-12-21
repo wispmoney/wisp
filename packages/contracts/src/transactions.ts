@@ -476,3 +476,11 @@ export type BankTransactionBulkTagUpdate = BankTransactionBulkSelection & {tagId
 
 /** `PATCH /bank-transactions/bulk-tag`: how many selected rows the write tagged; rows carrying the tag already are not. */
 export type BankTransactionBulkTagResult = {updated: number} & BankTransactionUndoReference;
+
+/** Why a transaction request answered 404: a transaction, or the change to undo, isn't the owner's. */
+export type BankTransactionErrorCode = 'transaction_not_found' | 'change_not_found';
+
+export const BANK_TRANSACTION_ERROR_MESSAGES: Record<BankTransactionErrorCode, string> = {
+	transaction_not_found: "Wisp couldn't find this transaction.",
+	change_not_found: "Wisp couldn't find this change.",
+};

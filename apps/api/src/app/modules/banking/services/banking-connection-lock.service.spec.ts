@@ -1,9 +1,5 @@
 import Redis from 'ioredis';
 
-import {
-	BANKING_SERVICE_UNAVAILABLE,
-	BANKING_SYNC_ALREADY_IN_PROGRESS,
-} from '../api/constants/banking-messages.constants';
 import {BankingConnectionLockService} from './banking-connection-lock.service';
 
 type RedisState = {
@@ -51,7 +47,7 @@ describe('BankingConnectionLockService', () => {
 		const service = new BankingConnectionLockService(redis);
 		const firstLock = await service.acquire('connection-id');
 
-		await expect(service.acquire('connection-id')).rejects.toThrow(BANKING_SYNC_ALREADY_IN_PROGRESS);
+		await expect(service.acquire('connection-id')).rejects.toMatchObject({status: 409, code: 'sync_running'});
 
 		firstLock.stop();
 		await firstLock.release();
@@ -96,7 +92,7 @@ describe('BankingConnectionLockService', () => {
 		await jest.advanceTimersByTimeAsync(5 * 60 * 1000 + 1);
 
 		expect(lock.signal.aborted).toBe(true);
-		expect(() => lock.assertHealthy()).toThrow(BANKING_SERVICE_UNAVAILABLE);
+		expect(() => lock.assertHealthy()).toThrow(expect.objectContaining({status: 503, code: 'wisp_busy'}));
 
 		lock.stop();
 		await lock.release();

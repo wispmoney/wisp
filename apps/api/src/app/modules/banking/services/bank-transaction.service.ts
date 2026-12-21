@@ -1,4 +1,4 @@
-import {Injectable, NotFoundException} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import type {
 	BankConnectionTransactionsResponse,
@@ -27,7 +27,6 @@ import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {DEFAULT_PAGE_INDEX, DEFAULT_PAGE_SIZE} from '@core/pagination/pagination.constants';
 import {Account} from '@modules/account/account.entity';
 
-import {BANKING_TRANSACTION_NOT_FOUND} from '../api/constants/banking-messages.constants';
 import type {BulkSelection} from '../api/dtos/bank-transaction-bulk-selection.dto';
 import {BankConnection} from '../bank-connection.entity';
 import {transactionBank} from '../bank-identity';
@@ -42,6 +41,7 @@ import {
 	lockOwnerCorrections,
 	recordCorrection,
 } from '../corrections/correction-records';
+import {transactionNotFound} from '../errors/banking-errors';
 import {findExportedTransactions, toTransactionsCsv} from '../export/transactions-csv';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
@@ -240,7 +240,7 @@ export class BankTransactionService {
 			category,
 			applyToTransactionIds,
 		);
-		if (!saved) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
+		if (!saved) throw transactionNotFound();
 		const [response] = await this.toResponses(accountId, [transaction]);
 		return {...response, undoId: saved.undoId};
 	}
@@ -251,7 +251,7 @@ export class BankTransactionService {
 		override: OwnTransferOverride | null,
 	): Promise<BankTransactionResponse> {
 		const updated = await this.ownTransferService.updateOverride(accountId, id, override);
-		if (!updated) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
+		if (!updated) throw transactionNotFound();
 		return this.findById(accountId, id);
 	}
 
@@ -352,7 +352,7 @@ export class BankTransactionService {
 		const transaction = await this.createResponseQuery(accountId)
 			.andWhere('transaction.id = :transactionId', {transactionId: id})
 			.getOne();
-		if (!transaction) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
+		if (!transaction) throw transactionNotFound();
 		return transaction;
 	}
 

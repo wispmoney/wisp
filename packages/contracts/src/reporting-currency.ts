@@ -46,3 +46,10 @@ export type ReportingCurrencyUpdateRequest = {
 	/** One of {@link REPORTING_CURRENCIES}; the current one confirms it. Anything else is a 400. */
 	currency: string;
 };
+
+/** Why choosing a main currency answered 400: Wisp has no exchange rates for it. */
+export type ReportingCurrencyErrorCode = 'currency_unsupported';
+
+export const REPORTING_CURRENCY_ERROR_MESSAGES: Record<ReportingCurrencyErrorCode, string> = {
+	currency_unsupported: "Wisp can't convert amounts into this currency.",
+};

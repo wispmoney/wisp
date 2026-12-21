@@ -377,7 +377,10 @@ describe('Bank transaction history', () => {
 				.get(BREAKDOWN)
 				.query({...query, by: 'category'})
 				.expect(400);
-			expect(body.message).toBe(BANKING_TRANSACTION_BREAKDOWN_RANGE);
+			expect(body).toMatchObject({
+				code: 'invalid_request',
+				fields: [{field: 'from', rule: BANKING_TRANSACTION_BREAKDOWN_RANGE}],
+			});
 		});
 
 		it.each([

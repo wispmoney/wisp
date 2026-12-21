@@ -1,18 +1,14 @@
-import {ConflictException, Injectable, NotFoundException} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import type {UpdateBankAccountRequest} from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import {Account} from '@modules/account/account.entity';
 
-import {
-	BANKING_ACCOUNT_BANK_FROM_CONNECTION,
-	BANKING_ACCOUNT_NOT_FOUND,
-	BANKING_ACCOUNT_REMOVED_WITH_CONNECTION,
-} from '../api/constants/banking-messages.constants';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {namedBank} from '../bank-identity';
+import {bankAccountNotFound, connectionError} from '../errors/banking-errors';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {AccountHistoryWriterService} from './account-history-writer.service';
 import {BANK_CONNECTION_PROVIDERS} from './banking-sync.constants';
@@ -43,16 +39,12 @@ export class BankAccountSettingsService {
 			return;
 		}
 
-		await findOwnedFileAccount(
-			this.dataSource.manager,
-			ownerId,
-			connectionId,
-			bankAccountId,
-			() => new ConflictException(BANKING_ACCOUNT_BANK_FROM_CONNECTION),
+		await findOwnedFileAccount(this.dataSource.manager, ownerId, connectionId, bankAccountId, () =>
+			connectionError(409, 'bank_from_connection'),
 		);
 		Object.assign(values, namedBank(bankName));
 		await this.historyWriter.write(ownerId, {fileConnection: 'existing'}, async ({manager, fileConnection}) => {
-			if (fileConnection?.id !== connectionId) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+			if (fileConnection?.id !== connectionId) throw bankAccountNotFound();
 			await updateOwned(manager, ownerId, connectionId, bankAccountId, values);
 		});
 		await this.derivedDataRefresh.refresh(ownerId, {kind: 'authorization'});
@@ -63,12 +55,8 @@ export class BankAccountSettingsService {
 		connectionId: BankConnection['id'],
 		bankAccountId: BankAccount['id'],
 	): Promise<void> {
-		await findOwnedFileAccount(
-			this.dataSource.manager,
-			ownerId,
-			connectionId,
-			bankAccountId,
-			() => new ConflictException(BANKING_ACCOUNT_REMOVED_WITH_CONNECTION),
+		await findOwnedFileAccount(this.dataSource.manager, ownerId, connectionId, bankAccountId, () =>
+			connectionError(409, 'synced_account_removal'),
 		);
 
 		await this.historyWriter.write(ownerId, {fileConnection: 'existing'}, async ({manager, fileConnection}) => {
@@ -82,7 +70,7 @@ export class BankAccountSettingsService {
 							[bankAccountId, fileConnection.id, ownerId],
 						)
 					: {rows: []};
-			if (locked.rows.length === 0) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+			if (locked.rows.length === 0) throw bankAccountNotFound();
 			await this.importedRowRecords.records.forgetAccount(manager, ownerId, bankAccountId);
 			await manager
 				.createQueryBuilder()
@@ -119,5 +107,5 @@ async function updateOwned(
 		.andWhere('"bankConnectionId" = :connectionId', {connectionId})
 		.andWhere(ownedBankAccountSql(':ownerId', '"id"'), {ownerId})
 		.execute();
-	if (!affected) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
+	if (!affected) throw bankAccountNotFound();
 }

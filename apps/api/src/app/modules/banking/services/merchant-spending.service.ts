@@ -1,4 +1,4 @@
-import {BadRequestException, Injectable, NotFoundException} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {
 	BANK_TRANSACTION_UNCATEGORIZED,
@@ -23,15 +23,14 @@ import {
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
-import {
-	MERCHANT_NOT_FOUND,
-	MERCHANT_PERIODS_RANGE,
-	MERCHANT_RANKING_FUTURE_PERIOD,
-} from '../api/constants/banking-messages.constants';
+import {invalidRequest} from '@core/errors/wisp-error';
+
+import {MERCHANT_PERIODS_RANGE, MERCHANT_RANKING_FUTURE_PERIOD} from '../api/constants/banking-messages.constants';
 import {CARD_PREFIX_PATTERN, normalizeBankTransactionText} from '../bank-transaction-display';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
 import {getBankTransactionMerchantKey, getMerchantKeyName} from '../categorization/bank-transaction-merchant-key';
+import {merchantError} from '../errors/banking-errors';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {MERCHANT_STATUSES, Merchant} from '../merchant-logos/merchant.entity';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
@@ -132,7 +131,7 @@ export class MerchantSpendingService {
 		const {id: accountId} = owner;
 		const baseCurrency = totalsCurrency(owner);
 		const [group] = await this.withLogos(accountId, await this.findGroups(accountId, [groupId]));
-		if (!group) throw new NotFoundException(MERCHANT_NOT_FOUND);
+		if (!group) throw merchantError(404, 'merchant_not_found');
 		const {spentCents: _spentCents, logoColor: _logoColor, ...response} = group;
 		return {...response, baseCurrency};
 	}
@@ -156,7 +155,7 @@ export class MerchantSpendingService {
 		const calendar = reportCalendar(owner, scope);
 		const {from, to, first} = chartRange(query, scope, calendar);
 		const starts = periodStarts(interval, from, to, asOf, calendar);
-		if (!starts) throw new BadRequestException(MERCHANT_PERIODS_RANGE);
+		if (!starts) throw invalidRequest([{field: 'from', rule: MERCHANT_PERIODS_RANGE}]);
 		const findTotals = async (
 			days: DateRange,
 			report?: Pick<Report, 'bankAccountIds' | 'calendar'>,
@@ -183,7 +182,7 @@ export class MerchantSpendingService {
 			async (manager) => {
 				const repository = manager.getRepository(BankTransaction);
 				if (!(await this.groupExists(accountId, groupId, repository))) {
-					throw new NotFoundException(MERCHANT_NOT_FOUND);
+					throw merchantError(404, 'merchant_not_found');
 				}
 				const report = await this.reportScopeService.scoped(owner, scope, asOf, manager);
 				const description = report.describe({start: firstDay, end: to});
@@ -229,7 +228,8 @@ export class MerchantSpendingService {
 		const query = askedPeriod(own, scope);
 		const {period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
-		if (grid.startOf(period) > asOf) throw new BadRequestException(MERCHANT_RANKING_FUTURE_PERIOD);
+		if (grid.startOf(period) > asOf)
+			throw invalidRequest([{field: 'period', rule: MERCHANT_RANKING_FUTURE_PERIOD}]);
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {known, ...compared} = await compareReportPeriod(report, {grid, period, asOf}, (periods) =>
 			this.reportScopeService.findStoredPeriods(owner.id, report, periods),

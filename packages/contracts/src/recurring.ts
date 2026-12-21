@@ -297,3 +297,11 @@ export type RecurringExpectedPayments = {
 
 /** `GET /recurring-series/expected`, over the same series as the lists; the scope describes every day through `asOf`. */
 export type ScopedRecurringExpectedPayments = RecurringExpectedPayments & {scope: ReportScope};
+
+/** Why a recurring payment request was refused: it isn't the owner's (`recurring_not_found`, 404), or its continuation changed since it was read (`recurring_changed`, 409). */
+export type RecurringErrorCode = 'recurring_not_found' | 'recurring_changed';
+
+export const RECURRING_ERROR_MESSAGES: Record<RecurringErrorCode, string> = {
+	recurring_not_found: "Wisp couldn't find this recurring payment.",
+	recurring_changed: 'This recurring payment changed. Try again.',
+};

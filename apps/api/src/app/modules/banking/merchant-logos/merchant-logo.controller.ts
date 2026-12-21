@@ -1,4 +1,4 @@
-import {Controller, Get, NotFoundException, Param, Res, StreamableFile} from '@nestjs/common';
+import {Controller, Get, Param, Res, StreamableFile} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
 import {Response} from 'express';
 
@@ -6,7 +6,7 @@ import {UuidPipe} from '@core/validation/uuid.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 
-import {MERCHANT_LOGO_NOT_FOUND} from '../api/constants/banking-messages.constants';
+import {merchantError} from '../errors/banking-errors';
 import {immutablePng} from '../logo-cache';
 import {MERCHANT_LOGO_MASK_VERSIONS, MerchantLogoMaskVersion} from './merchant-logo-mask';
 import {MerchantLogoMaskService} from './merchant-logo-mask.service';
@@ -32,7 +32,7 @@ export class MerchantLogoController {
 		@Res({passthrough: true}) response: Response,
 	): Promise<StreamableFile> {
 		if (!MERCHANT_LOGO_MASK_VERSIONS.some((known) => known === algorithm))
-			throw new NotFoundException(MERCHANT_LOGO_NOT_FOUND);
+			throw merchantError(404, 'merchant_logo_not_found');
 		const original = await this.merchantLogoService.getLogoImage(account.id, logoId, version);
 		return immutablePng(response, await this.masks.getImage(original, algorithm as MerchantLogoMaskVersion));
 	}

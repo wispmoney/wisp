@@ -1,4 +1,4 @@
-import {Inject, Injectable, NotFoundException} from '@nestjs/common';
+import {Inject, Injectable} from '@nestjs/common';
 import type {BankLogo} from '@wisp/contracts';
 import Redis from 'ioredis';
 import {createHash} from 'node:crypto';
@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {REDIS} from '@core/redis/redis.constants';
 
 import {EnableBankingAspsp} from '../enable-banking.types';
+import {bankLogoError} from '../errors/banking-errors';
 import {LogoCache, shareInFlight} from '../logo-cache';
 import {MerchantSiteFetcher} from '../merchant-logos/merchant-site-fetcher';
 import {AspspCatalogService} from '../services/aspsp-catalog.service';
@@ -14,7 +15,7 @@ import {bankLogoReference} from './bank-logo-reference';
 
 const DAY = 86400;
 const PREFIX = `bank-logo:${BANK_LOGO_VERSION}:`;
-const missing = () => new NotFoundException('Bank logo not found.');
+const missing = () => bankLogoError(404, 'bank_logo_not_found');
 
 const MAX_CONCURRENT_LOGO_LOADS = 4;
 

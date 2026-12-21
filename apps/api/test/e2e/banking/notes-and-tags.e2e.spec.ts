@@ -389,7 +389,7 @@ describe('Notes and tags', () => {
 		[
 			'a period that has not begun',
 			{interval: 'month', period: '2026-11-01'},
-			{message: PERIOD_SPENDING_FUTURE_PERIOD},
+			{code: 'invalid_request', fields: [{field: 'period', rule: PERIOD_SPENDING_FUTURE_PERIOD}]},
 		],
 		[
 			'an unknown interval',
