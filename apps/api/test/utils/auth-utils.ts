@@ -1,5 +1,4 @@
 import {INVALID_REQUEST_CODE, INVALID_REQUEST_MESSAGE, type InvalidField, type SignUpRequest} from '@wisp/contracts';
-import {randomBytes, randomUUID} from 'node:crypto';
 import {Server as HttpServer} from 'node:http';
 import {Server} from 'node:net';
 import request, {Response} from 'supertest';
@@ -9,26 +8,9 @@ import {DataSource} from 'typeorm';
 import {SessionService} from '@core/session/session.service';
 
 import {getApp, webOrigin} from '../setup/e2e.setup';
-import {EmailUtils} from './email-utils';
+import {TestOwner, createOwner} from './owner';
 
-export function uniqueEmail(): string {
-	return `user-${randomUUID()}@example.test`;
-}
-
-export function uniquePassword(): string {
-	return randomBytes(9).toString('base64url');
-}
-
-export function uniqueName(): string {
-	return `Example User ${randomUUID().slice(0, 8)}`;
-}
-
-export function createAccountCredentials(): SignUpRequest {
-	return {
-		email: uniqueEmail(),
-		password: uniquePassword(),
-	};
-}
+export {createAccountCredentials, uniqueEmail, uniqueName, uniquePassword} from './owner';
 
 export async function clearSignUpCounts(): Promise<void> {
 	await getApp().get(DataSource).query('DELETE FROM sign_up_days');
@@ -55,20 +37,12 @@ export function expectInvalidField(response: Response, field: string): void {
 	});
 }
 
-export async function createVerifiedAccount(
-	httpServer: Server,
-	mailpitApiUrl: string,
+export function createVerifiedAccount(
+	_httpServer: Server,
+	_mailpitApiUrl: string,
 	signup: Pick<SignUpRequest, 'timeZone' | 'ref' | 'referrer'> = {},
-): Promise<{id: string; credentials: SignUpRequest; agent: TestAgent}> {
-	const credentials = {...createAccountCredentials(), ...signup};
-	await request(httpServer).post('/auth/signup').set('Origin', webOrigin()).send(credentials).expect(204);
-	const code = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
-	const agent = request.agent(httpServer).set('Origin', webOrigin());
-	const verified = await agent
-		.post('/auth/signup/verify')
-		.send({email: credentials.email, password: credentials.password, code})
-		.expect(200);
-	return {id: verified.body.id, credentials, agent};
+): Promise<TestOwner> {
+	return createOwner({signup});
 }
 
 export async function startLoginPausedAfterPasswordCheck(

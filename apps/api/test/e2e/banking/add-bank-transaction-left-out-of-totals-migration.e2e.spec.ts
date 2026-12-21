@@ -1,8 +1,9 @@
-import {DataSource, QueryRunner} from 'typeorm';
+import {DataSource} from 'typeorm';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {countWrites} from '../../utils/migration-utils';
 
 const MIGRATION_NAME = 'AddBankTransactionLeftOutOfTotals20261127090000';
 
@@ -58,7 +59,7 @@ describe('AddBankTransactionLeftOutOfTotals migration', () => {
 			await migration!.up(runner);
 			expect(await flags()).toEqual({[shop.id]: false, [salary.id]: false});
 
-			const second = await countWrites(runner, () => migration!.up(runner));
+			const second = await countWrites(runner, ['bank_transactions'], () => migration!.up(runner));
 			expect(second).toBe(0);
 		} finally {
 			await runner.rollbackTransaction();
@@ -67,20 +68,3 @@ describe('AddBankTransactionLeftOutOfTotals migration', () => {
 		}
 	});
 });
-
-async function countWrites(runner: QueryRunner, work: () => Promise<void>): Promise<number> {
-	await runner.query(`CREATE TABLE "migration_test_writes" ("id" uuid)`);
-	await runner.query(
-		`CREATE FUNCTION "migration_test_count_write"() RETURNS trigger LANGUAGE plpgsql AS $$
-		BEGIN INSERT INTO "migration_test_writes" VALUES (NEW."id"); RETURN NEW; END $$`,
-	);
-	await runner.query(
-		`CREATE TRIGGER "migration_test_count_write" BEFORE UPDATE ON "bank_transactions"
-		FOR EACH ROW EXECUTE FUNCTION "migration_test_count_write"()`,
-	);
-	await work();
-	const [{count}] = (await runner.query(`SELECT count(*)::int AS "count" FROM "migration_test_writes"`)) as Array<{
-		count: number;
-	}>;
-	return count;
-}

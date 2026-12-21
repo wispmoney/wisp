@@ -22,11 +22,11 @@ import {camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount, expectInvalidField} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {importFile} from '../../utils/import-utils';
+import {ORIGIN} from '../../utils/origin';
 import {waitFor} from '../../utils/wait-utils';
 
 enableFileImportE2e();
-
-const ORIGIN = 'http://localhost:5173';
 
 function binary(response: request.Response, callback: (error: Error | null, body: Buffer) => void) {
 	const chunks: Buffer[] = [];
@@ -67,10 +67,6 @@ function zipDirectory(archive: Buffer) {
 		offset += 46 + nameLength + archive.readUInt16LE(offset + 30) + archive.readUInt16LE(offset + 32);
 	}
 	return entries;
-}
-
-async function importFile(agent: TestAgent, file: Buffer) {
-	return agent.post('/bank-imports').set('Origin', ORIGIN).attach('files', file, 'upload-0.bin').expect(201);
 }
 
 async function transactionsOf(agent: TestAgent): Promise<BankTransaction[]> {

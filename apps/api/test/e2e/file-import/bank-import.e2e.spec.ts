@@ -84,6 +84,7 @@ import {
 } from '../../setup/e2e.setup';
 import {createVerifiedAccount, expectInvalidField, expectValidationMessage} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {ORIGIN} from '../../utils/origin';
 import {refusal} from '../../utils/refusal';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
@@ -96,7 +97,6 @@ const invalidRequest = (field: string, rule: string) => ({
 	message: INVALID_REQUEST_MESSAGE,
 	fields: [{field, rule}],
 });
-const ORIGIN = 'http://localhost:5173';
 const FIXTURES = join(__dirname, '../../fixtures/file-import');
 const ARCHIVE = readFileSync(join(FIXTURES, 'camt053-synthetic.zip'));
 const STATEMENT_FILES = ['020326', '030326', '040326'].map((day) =>
