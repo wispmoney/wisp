@@ -34,7 +34,7 @@ import {fulfillJson, mockApi, mockBankConnections} from '../utils/api-mocks';
 import {createAccount} from './account.data';
 import {reportScope} from './report-scope.data';
 
-const HOME_ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1';
+export const HOME_ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1';
 const homeScope = (from: string, through: string | null) =>
   reportScope(from, through, [HOME_ACCOUNT_ID]);
 
@@ -467,10 +467,11 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
     };
   };
 
-  const paceOf = (asOf: string): ScopedSpendingPace => {
-    const month = asOf.slice(0, 7);
-    const throughDay = Number(asOf.slice(8));
+  const paceOf = (asOf: string, period = asOf): ScopedSpendingPace => {
+    const month = period.slice(0, 7);
     const days = daysIn(month);
+    const throughDay = month === asOf.slice(0, 7) ? Number(asOf.slice(8)) : days;
+    const through = `${month}-${pad(throughDay)}`;
     const earlierMonths = monthsBetween(firstMonth, month).slice(0, -1);
     const usualMonths = earlierMonths.slice(-6);
     const yearBefore = `${Number(month.slice(0, 4)) - 1}${month.slice(4)}`;
@@ -518,7 +519,7 @@ export function homeHistory(options: HomeHistoryOptions = {}) {
           : null,
         lastYear: comparedPace(yearBefore, days, throughDay),
       },
-      scope: homeScope(`${month}-01`, asOf),
+      scope: homeScope(`${month}-01`, through),
     };
   };
 
@@ -911,7 +912,10 @@ export async function mockHistoryEndpoints(page: Page, history: HomeHistory = ho
     ),
   );
   await page.route('**/bank-transactions/spending-pace?**', (route) =>
-    fulfillJson<ScopedSpendingPace>(route, history.paceOf(params(route).get('asOf')!)),
+    fulfillJson<ScopedSpendingPace>(
+      route,
+      history.paceOf(params(route).get('asOf')!, params(route).get('scope[period]') ?? undefined),
+    ),
   );
   await page.route('**/bank-connections/coverage?**', (route) =>
     fulfillJson<DataCoverage>(route, history.coverageOf(params(route).get('asOf')!)),

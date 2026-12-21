@@ -1,9 +1,8 @@
-import type {TestBankDataRequest} from '@wisp/contracts';
-
 import {
   HOME_NOW,
+  OCTOBER_NOW,
   homeBankData,
-  paid,
+  lateSavingsHome,
   toCategorize,
   waitingToCategorize,
 } from '../../data/home-bank-data.data';
@@ -19,80 +18,23 @@ test('Home ignores connections that never finished authorizing', async ({page, b
   await expect(home(page).emptyStateTitle).toBeVisible();
 });
 
-const USUAL_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
-const GROCERIES = [
-  ['-62.40', '-48.10', '-81.25'],
-  ['-55.00', '-51.30', '-77.80'],
-  ['-70.15', '-44.60', '-90.05'],
-  ['-58.70', '-49.95', '-84.40'],
-  ['-66.20', '-53.35', '-79.10'],
-  ['-61.85', '-47.70', '-88.65'],
-];
-async function halfYearAtTwoBanks(bankData: (data: TestBankDataRequest) => Promise<unknown>) {
-  await bankData({
-    syncedAt: '2026-10-14T09:00:00.000Z',
-    accounts: [
-      {
-        balance: '2184.60',
-        transactionsFetchedThrough: '2026-10-14',
-        transactions: [
-          paid('2026-03-28', '-35.00', 'Example Cafe', 'EATING_OUT'),
-          ...USUAL_MONTHS.flatMap((month, index) => [
-            paid(`${month}-01`, '-950.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
-            paid(`${month}-05`, GROCERIES[index][0], 'Example Market', 'GROCERIES'),
-            paid(`${month}-08`, '-32.50', 'Example Cafe', 'EATING_OUT'),
-            paid(`${month}-12`, GROCERIES[index][1], 'Example Market', 'GROCERIES'),
-            paid(`${month}-20`, GROCERIES[index][2], 'Example Market', 'GROCERIES'),
-            paid(`${month}-25`, '2600.00', 'Example Employer', 'INCOME'),
-          ]),
-          paid('2026-10-01', '-950.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
-          paid('2026-10-04', '-41.20', 'Example Market', 'GROCERIES'),
-          paid('2026-10-08', '-28.90', 'Example Cafe', 'EATING_OUT'),
-          paid('2026-10-11', '-64.00', 'Example Shop', 'NEEDS_REVIEW'),
-          paid('2026-10-13', '-19.99', 'Example Bookshop', 'NEEDS_REVIEW'),
-        ],
-      },
-    ],
-  });
-  await bankData({
-    bankName: 'Example Savings Bank',
-    syncedAt: '2026-10-02T09:00:00.000Z',
-    accounts: [
-      {
-        balance: '5400.00',
-        transactionsFetchedThrough: '2026-10-02',
-        transactions: [
-          paid('2026-09-03', '200.00', 'Example Interest', 'INCOME'),
-          paid('2026-10-02', '-15.00', 'Example Fees', 'SERVICES'),
-        ],
-      },
-    ],
-  });
-}
-
 test.describe('Home', () => {
   test.use({timezoneId: 'Europe/Amsterdam'});
 
   test.beforeEach(async ({bankData}) => {
-    await halfYearAtTwoBanks(bankData);
+    for (const bank of lateSavingsHome()) await bankData(bank);
   });
 
   test('shows the month against the usual up to the last day every account covers, the dated balance, and what to categorize', async ({
     page,
-    freshAccount,
   }) => {
-    await page.clock.setFixedTime(new Date('2026-10-20T12:00:00.000Z'));
+    await page.clock.setFixedTime(OCTOBER_NOW);
     await page.goto('/');
-    await expect(page.getByRole('heading', {level: 1})).toHaveText(
-      `Good afternoon, ${freshAccount.name.split(' ')[0]}`,
-    );
 
-    await expect(home(page).pace.getByText('€965', {exact: true})).toBeVisible();
-    await expect(
-      home(page).pace.getByText('€15 more than usual by 2 Oct', {exact: true}),
-    ).toBeVisible();
-    await expect(home(page).balance).toContainText('Balance on 2 Oct');
-    await expect(home(page).balance.getByText('€7,585', {exact: true})).toBeVisible();
+    await expect(home(page).monthButton).toHaveText('1 – 2 Oct');
+    await expect(home(page).figure).toHaveText('€965.00');
+    await expect(home(page).delta).toHaveText('€15.00 more than usual Usual €950.00');
+    await expect(home(page).balance).toContainText('Total balance€7,584.60Updated 2 Oct');
 
     const needs = home(page).section('Needs you');
     await expect(needs).toContainText('2 uncategorized');
@@ -101,26 +43,26 @@ test.describe('Home', () => {
     await expect(page).toHaveURL(/\/transactions\?uncategorized=true$/);
   });
 
-  test('a month the data has not reached shows no spent figure and says where the data ends', async ({
+  test('a month the data has not reached opens Home on the month that holds the last day every account covers', async ({
     page,
   }) => {
-    await page.clock.setFixedTime(new Date('2026-11-05T12:00:00.000Z'));
+    await page.clock.setFixedTime(HOME_NOW);
     await page.goto('/');
 
-    await expect(home(page).pace.getByText('—', {exact: true})).toBeVisible();
-    await expect(home(page).pace.getByText('Your data ends on 2 Oct', {exact: true})).toBeVisible();
+    await expect(home(page).monthButton).toHaveText('1 – 2 Oct');
+    await expect(home(page).figure).toHaveText('€965.00');
+    await expect(home(page).chart).toHaveAttribute('aria-valuetext', /^2 October, €965\.00 spent/);
   });
 
   test('reopening the app lands on Home with its saved figures while they refresh', async ({
     page,
-    freshAccount,
   }) => {
-    await page.clock.install({time: new Date('2026-10-20T12:00:00.000Z')});
+    await page.clock.install({time: OCTOBER_NOW});
     await page.goto('/');
-    await expect(home(page).pace.getByText('€965', {exact: true})).toBeVisible();
+    await expect(home(page).figure).toHaveText('€965.00');
     await expect
       .poll(() =>
-        page.evaluate(() => localStorage.getItem('wisp-offline-cache')?.includes('spending-pace')),
+        page.evaluate(() => localStorage.getItem('wisp-offline-cache')?.includes('home-spending')),
       )
       .toBe(true);
     await sidebar(page)
@@ -137,11 +79,8 @@ test.describe('Home', () => {
     try {
       await page.goto('/');
       await home(page).arrived();
-      await expect(page.getByRole('heading', {level: 1})).toHaveText(
-        `Good afternoon, ${freshAccount.name.split(' ')[0]}`,
-      );
-      await expect(home(page).pace.getByText('€965', {exact: true})).toBeVisible();
-      await expect(home(page).balance.getByText('€7,585', {exact: true})).toBeVisible();
+      await expect(home(page).figure).toHaveText('€965.00');
+      await expect(home(page).balance).toContainText('€7,584.60');
     } finally {
       release();
     }
@@ -164,8 +103,8 @@ test.describe('Home on a phone', () => {
     data.accounts.push({name: 'Example Hidden Account', balance: '900.00', hidden: true});
     await bankData(data);
     await page.goto('/');
-    await expect(home(page).pace.getByText('€1,200', {exact: true})).toBeVisible();
-    await expect(home(page).balance.getByText('€24,300', {exact: true})).toBeVisible();
+    await expect(home(page).figure).toHaveText('€1,200.00');
+    await expect(home(page).balance).toContainText('1 account · 5 Nov€24,300');
     await expectLoaded(page.getByRole('main'));
     await expectNoHorizontalOverflow(page);
   });

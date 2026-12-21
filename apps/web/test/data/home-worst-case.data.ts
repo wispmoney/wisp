@@ -49,12 +49,24 @@ export function worstCase() {
   };
   const history = homeHistory({spending, income, firstMonth: FIRST_MONTH});
   const paceOf = history.paceOf;
-  history.paceOf = (asOf) => {
-    const pace = paceOf(asOf);
+  history.paceOf = (asOf, period) => {
+    const pace = paceOf(asOf, period);
     const refund = 1_500_000;
+    const ids = worstConnections()[0].bankAccounts.map(({id}) => id);
     return {
       ...pace,
       uncovered: [{from: 2, to: 3}],
+      scope: {
+        ...pace.scope,
+        bankAccountIds: ids,
+        heldBackBy: ids.slice(0, 2).map((bankAccountId) => ({
+          bankAccountId,
+          coveredThrough: pace.scope.through ?? pace.start,
+        })),
+        outOfDate: [{bankAccountId: ids[2], coveredThrough: '2025-09-28'}],
+        newAccounts: [{bankAccountId: ids[3], coveredFrom: pace.start}],
+        missingDays: [{bankAccountId: ids[4], from: pace.start, to: pace.start}],
+      },
       daily: pace.daily.map((day) => ({
         ...day,
         spending: day.day === 1 ? (Number(day.spending) - refund).toFixed(2) : day.spending,

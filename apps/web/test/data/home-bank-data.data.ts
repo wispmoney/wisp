@@ -233,3 +233,130 @@ export function cashFlowBankData(
     ],
   };
 }
+
+export const OCTOBER_NOW = new Date('2026-10-20T12:00:00.000Z');
+const OCTOBER_SYNC = {syncedAt: '2026-10-14T09:00:00.000Z'};
+const OCTOBER_THROUGH = '2026-10-14';
+
+const HALF_YEAR = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
+const HALF_YEAR_GROCERIES = [
+  ['-62.40', '-48.10', '-81.25'],
+  ['-55.00', '-51.30', '-77.80'],
+  ['-70.15', '-44.60', '-90.05'],
+  ['-58.70', '-49.95', '-84.40'],
+  ['-66.20', '-53.35', '-79.10'],
+  ['-61.85', '-47.70', '-88.65'],
+];
+
+const halfYearRows = () => [
+  paid('2026-03-28', '-35.00', 'Example Cafe', 'EATING_OUT'),
+  ...HALF_YEAR.flatMap((month, index) => [
+    paid(`${month}-01`, '-950.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
+    paid(`${month}-05`, HALF_YEAR_GROCERIES[index][0], 'Example Market', 'GROCERIES'),
+    paid(`${month}-08`, '-32.50', 'Example Cafe', 'EATING_OUT'),
+    paid(`${month}-12`, HALF_YEAR_GROCERIES[index][1], 'Example Market', 'GROCERIES'),
+    paid(`${month}-20`, HALF_YEAR_GROCERIES[index][2], 'Example Market', 'GROCERIES'),
+    paid(`${month}-25`, '2600.00', 'Example Employer', 'INCOME'),
+  ]),
+];
+
+export const lateSavingsHome = (): TestBankDataRequest[] => [
+  {
+    ...OCTOBER_SYNC,
+    accounts: [
+      {
+        name: 'Alex Example',
+        alias: 'Current account',
+        balance: '2184.60',
+        transactionsFetchedThrough: OCTOBER_THROUGH,
+        transactions: [
+          ...halfYearRows(),
+          paid('2026-10-01', '-950.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
+          paid('2026-10-04', '-41.20', 'Example Market', 'GROCERIES'),
+          paid('2026-10-05', '-20.00', 'Example Bakery', 'GROCERIES'),
+          paid('2026-10-08', '-28.90', 'Example Cafe', 'EATING_OUT'),
+          paid('2026-10-09', '-400.00', 'Alex Example', 'TRANSFER_OUT'),
+          {...paid('2026-10-10', '-30.00', 'Example Travel Shop', 'SHOPPING'), currency: 'CHF'},
+          toCategorize('2026-10-11', '-64.00', 'Example Shop'),
+          paid('2026-10-12', '15.00', 'Example Market', 'REFUND'),
+          toCategorize('2026-10-13', '-19.99', 'Example Bookshop'),
+        ],
+      },
+    ],
+  },
+  {
+    statementFiles: true,
+    accounts: [
+      {
+        name: 'Alex Example',
+        alias: 'Savings',
+        balance: '5400.00',
+        transactionsFetchedThrough: '2026-10-02',
+        importedAt: '2026-10-02T09:00:00.000Z',
+        transactions: [
+          paid('2026-03-03', '200.00', 'Example Interest', 'INCOME'),
+          paid('2026-09-03', '200.00', 'Example Interest', 'INCOME'),
+          paid('2026-10-02', '-15.00', 'Example Fees', 'SERVICES'),
+        ],
+      },
+    ],
+  },
+];
+
+export const oldAndNewAccountsHome = (): TestBankDataRequest[] => [
+  {
+    ...OCTOBER_SYNC,
+    accounts: [
+      {
+        alias: 'Current account',
+        balance: '1840.00',
+        transactionsFetchedThrough: OCTOBER_THROUGH,
+        transactions: [
+          ...halfYearRows(),
+          paid('2026-10-01', '-950.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
+          paid('2026-10-05', '-58.40', 'Example Market', 'GROCERIES'),
+        ],
+      },
+    ],
+  },
+  {
+    ...OCTOBER_SYNC,
+    accounts: [
+      {
+        alias: 'New account',
+        balance: '300.00',
+        transactionsFetchedThrough: OCTOBER_THROUGH,
+        transactions: [paid('2026-10-06', '-12.00', 'Example Kiosk', 'EATING_OUT')],
+      },
+    ],
+  },
+  {
+    statementFiles: true,
+    accounts: [
+      {
+        alias: 'Old card',
+        balance: '-25.00',
+        transactionsFetchedThrough: '2026-08-31',
+        importedAt: '2026-08-31T09:00:00.000Z',
+        transactions: [
+          paid('2026-03-01', '-10.00', 'Example Cinema', 'ENTERTAINMENT'),
+          paid('2026-08-14', '-25.00', 'Example Cinema', 'ENTERTAINMENT'),
+        ],
+      },
+    ],
+  },
+];
+
+export const shortHistoryHome = (): TestBankDataRequest => ({
+  ...OCTOBER_SYNC,
+  accounts: [
+    {
+      balance: '640.00',
+      transactionsFetchedThrough: OCTOBER_THROUGH,
+      transactions: [
+        paid('2026-10-01', '-22.50', 'Example Market', 'GROCERIES'),
+        paid('2026-10-07', '-48.00', 'Example Pharmacy', 'HEALTH'),
+      ],
+    },
+  ],
+});
