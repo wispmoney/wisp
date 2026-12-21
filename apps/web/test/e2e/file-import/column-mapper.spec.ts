@@ -91,13 +91,13 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await page.clock.setFixedTime(TODAY);
   });
 
-  async function dropUnknownLayout(page: Page, held?: Promise<void>) {
+  async function dropUnknownLayout(
+    page: Page,
+    {held, retried = []}: {held?: Promise<void>; retried?: ReturnType<typeof created>[]} = {},
+  ) {
     const api = await mockFileImport(page, {
       mapper: true,
-      uploads: [
-        refused({code: 'layout_unknown', file: 2}),
-        created(importSummary({filesCount: 2, format: 'csv', layout: `learned-${LAYOUT_ID}`})),
-      ],
+      uploads: [refused({code: 'layout_unknown', file: 2}), ...retried],
       proposals: [proposed(layoutProposal(), held)],
     });
     await page.goto('/');
@@ -109,7 +109,11 @@ test.describe('working out the columns of an unknown file, against a mocked colu
   }
 
   async function workOutColumns(page: Page) {
-    const {api, dialog} = await dropUnknownLayout(page);
+    const {api, dialog} = await dropUnknownLayout(page, {
+      retried: [
+        created(importSummary({filesCount: 2, format: 'csv', layout: `learned-${LAYOUT_ID}`})),
+      ],
+    });
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
     await expect(dialog.getByRole('heading', {name: 'Check the columns'})).toBeVisible();
     return {api, dialog, preview: dialog.getByRole('group', {name: 'Preview'})};
@@ -120,7 +124,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
   }) => {
     let answer!: () => void;
     const held = new Promise<void>((resolve) => (answer = resolve));
-    const {api, dialog} = await dropUnknownLayout(page, held);
+    const {api, dialog} = await dropUnknownLayout(page, {held});
 
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText("Wisp doesn't know this file's layout yet")).toBeVisible();
