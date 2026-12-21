@@ -1,19 +1,14 @@
 import type {Page} from '@playwright/test';
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
-import {
-  HISTORY_TOTALS,
-  SHOPPING_TOTALS,
-  TODAY,
-  history,
-  shopRow,
-} from '../../data/test-bank-data.data';
+import {TODAY, history, shopRow} from '../../data/test-bank-data.data';
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
   categorizeWalk,
   expect,
   filterPanel,
+  rowParts,
   selectionDock,
   test,
   transactionDetails,
@@ -36,6 +31,10 @@ import {
   uncategorizedChip,
 } from '../../utils/transaction-filters';
 
+const HISTORY_TOTALS =
+  'In this view Spending €1,190.00 Income €25.00 Left over -€1,165.00 120 transactions Newest first';
+const SHOPPING_TOTALS =
+  'In this view Spending €400.00 Income €0.00 Left over -€400.00 40 transactions Newest first';
 const SAVINGS_IBAN = 'NL91ABNA0417164300';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -83,7 +82,7 @@ async function uncategorizedHistory(page: Page, bankData: BankData) {
   };
 }
 
-test('opens a row in the rail beside the narrowed list, keeps it open over a reload, opens another, and Close gives the list back its width', async ({
+test('opens a row’s details beside the list in place of the totals, keeps them open over a reload, opens another, and Close brings the totals back', async ({
   page,
   bankData,
 }) => {
@@ -91,7 +90,7 @@ test('opens a row in the rail beside the narrowed list, keeps it open over a rel
   await openList(page);
   await expect(list.rows).toHaveCount(50);
   await expect.poll(() => visibleText(list.totals)).toBe(HISTORY_TOTALS);
-  const fullList = await boxOf(list.day('Today'));
+  const fullList = await boxOf(list.day('Tuesday 10 November'));
 
   const opened = transactionRow(page, 'Example Shop 3').open;
   await opened.click();
@@ -101,18 +100,21 @@ test('opens a row in the rail beside the narrowed list, keeps it open over a rel
   await expect
     .poll(async () => {
       const [day, railBox, pageRight] = await Promise.all([
-        boxOf(list.day('Today')),
+        boxOf(list.day('Tuesday 10 November')),
         boxOf(rail),
         page.evaluate(() => document.body.getBoundingClientRect().right),
       ]);
       return {
         beside: railBox.x >= day.x + day.width,
-        narrowed: day.width < fullList.width,
-        edges: [railBox.y, railBox.height, pageRight - railBox.x - railBox.width],
+        sameList: day.width === fullList.width,
+        inView:
+          railBox.y >= 0 &&
+          railBox.y + railBox.height <= 900 &&
+          railBox.x + railBox.width <= pageRight,
       };
     })
-    .toEqual({beside: true, narrowed: true, edges: [8, 900 - 16, 8]});
-  await expect.poll(() => visibleText(list.totals)).toBe(HISTORY_TOTALS);
+    .toEqual({beside: true, sameList: true, inView: true});
+  await expect(list.totals).toHaveCount(0);
   await page.reload();
   await expect(details.heading('Example Shop 3')).toBeVisible();
   await transactionRow(page, 'Example Shop 4').open.click();
@@ -120,7 +122,8 @@ test('opens a row in the rail beside the narrowed list, keeps it open over a rel
   await details.close.click();
   await expect(page).not.toHaveURL(/transactionId/);
   await expect(rail).toHaveCount(0);
-  await expect.poll(async () => (await boxOf(list.day('Today'))).width).toBe(fullList.width);
+  await expect.poll(() => visibleText(list.totals)).toBe(HISTORY_TOTALS);
+  expect((await boxOf(list.day('Tuesday 10 November'))).width).toBe(fullList.width);
 });
 
 test('an older needsAttention link lists the uncategorized rows at their current address, and the Uncategorized chip removes the filter', async ({
@@ -136,7 +139,7 @@ test('an older needsAttention link lists the uncategorized rows at their current
   await expect(page).not.toHaveURL(/uncategorized/);
 });
 
-test('the uncategorized count by the title lists the uncategorized rows', async ({
+test('the uncategorized count under the search line lists the uncategorized rows', async ({
   page,
   bankData,
 }) => {
@@ -144,20 +147,19 @@ test('the uncategorized count by the title lists the uncategorized rows', async 
   await openList(page);
   await expect(transactionsUncategorized(page, 3)).toBeVisible();
   await expect(uncategorizedChip(page)).toHaveText('3 uncategorized');
-  await expect(list.header.getByRole('button')).toContainText(['3 uncategorized']);
   await showUncategorized(page);
   await expect(page).toHaveURL(/uncategorized=true/);
   await expect(filterChip(page, 'Uncategorized')).toBeVisible();
   await expect(uncategorizedChip(page)).toHaveCount(0);
   await expect(list.rows).toHaveCount(3);
   expect(lists.last()?.get('filter[uncategorized]')).toBe('true');
-  await expect(list.totals).toHaveCount(0);
+  await expect(list.totalsCount).toHaveText('3 transactions');
   for (const row of [
     transactionRow(page, 'Example Shop 2').root.nth(0),
     transactionRow(page, 'Example Shop 2').root.nth(1),
     transactionRow(page, 'Example Shop 6').root,
   ])
-    await expect(row.getByRole('paragraph').nth(1)).toHaveText('Uncategorized');
+    await expect(rowParts(row).line).toHaveText('Uncategorized');
 });
 
 test('picking a category for an uncategorized row in the rail moves its other payment too, and the row leaves the list once the list is read again', async ({
@@ -214,7 +216,7 @@ test('Escape closes the rail and takes the transaction out of the address', asyn
   await expect(page).not.toHaveURL(/transactionId/);
 });
 
-test('a row open in the rail stays open over the full list when the Uncategorized chip is removed, and closing it leaves the count by the title', async ({
+test('a row open in the rail stays open over the full list when the Uncategorized chip is removed, and closing it leaves the count under the search line', async ({
   page,
   bankData,
 }) => {
@@ -233,22 +235,23 @@ test('a row open in the rail stays open over the full list when the Uncategorize
   await expect.poll(() => visibleText(list.totals)).toBe(HISTORY_TOTALS);
 });
 
-test('the Categories filter offers no Uncategorized, and a picked category stays in the address over a reload until its chip is removed', async ({
+test('the Category filter offers no Uncategorized, and a picked category stays in the address over a reload until its chip is removed', async ({
   page,
   bankData,
 }) => {
   const {list, dayTotals} = await uncategorizedHistory(page, bankData);
   await openList(page);
-  const menu = await filterPanel(page).open('Categories');
-  await expect(menu.getByRole('option', {name: 'Uncategorized'})).toHaveCount(0);
-  await page.getByRole('option', {name: 'Shopping', exact: true}).click();
-  await page.keyboard.press('Escape');
+  const filters = filterPanel(page);
+  await filters.open('Category');
+  await expect(filters.option('Uncategorized')).toHaveCount(0);
+  await filters.option('Shopping').click();
+  await filters.close();
   await expect(page).toHaveURL(/categories=%5B%22SHOPPING%22%5D/);
   await expect.poll(() => visibleText(list.totals)).toBe(SHOPPING_TOTALS);
   expect(dayTotals.last()?.get('filter[categories][]')).toBe('SHOPPING');
   await page.reload();
-  await expect(page.getByRole('button', {name: 'Remove filter: Shopping'})).toBeVisible();
-  await page.getByRole('button', {name: 'Remove filter: Shopping'}).click();
+  await expect(filterChip(page, 'Shopping')).toBeVisible();
+  await filterChip(page, 'Shopping').click();
   await expect(page).not.toHaveURL(/categories=/);
   await expect.poll(() => visibleText(list.totals)).toBe(HISTORY_TOTALS);
 });
@@ -282,17 +285,13 @@ test('one Close leaves the rail and keeps a list changed beside it, after a link
 
   await page.goto(`/transactions?transactionId=${ids[2]}`);
   await expect(details.heading('Example Shop 3')).toBeVisible();
-  const totals = await (async () => {
-    await expect(list.totalsFigures.first()).toBeVisible();
-    return visibleText(list.totals);
-  })();
   await transactionRow(page, 'Example Shop 1').open.click();
   await expect(details.heading('Example Shop 1')).toBeVisible();
   await page.reload();
   await expect(details.heading('Example Shop 1')).toBeVisible();
   await details.close.click();
   await expect(page).not.toHaveURL(/transactionId/);
-  await expect.poll(() => visibleText(list.totals)).toBe(totals);
+  await expect.poll(() => visibleText(list.totals)).toMatch(/^In this view Spending /);
 
   await page.goto(`/transactions?transactionId=${ids[2]}`);
   await expect(details.heading('Example Shop 3')).toBeVisible();
@@ -310,7 +309,7 @@ test('one Close leaves the rail and keeps a list changed beside it, after a link
   expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   await page.setViewportSize({width: 1440, height: 900});
   await expect(page).toHaveURL(/uncategorized=true/);
-  await expect(list.totals).toHaveCount(0);
+  await expect(list.totalsCount).toHaveText('3 transactions');
 
   await filterChip(page, 'Uncategorized').click();
   await transactionRow(page, 'Example Shop 3').open.click();
@@ -324,7 +323,7 @@ test('one Close leaves the rail and keeps a list changed beside it, after a link
   await expect(filterChip(page, 'Uncategorized')).toBeVisible();
 });
 
-test('with every transaction categorized, the title shows no count and a link to the uncategorized rows says all categorized', async ({
+test('with every transaction categorized, the list says so in place of a count, and a link to the uncategorized rows says all categorized', async ({
   page,
   bankData,
 }) => {
@@ -344,6 +343,7 @@ test('with every transaction categorized, the title shows no count and a link to
   await expect(list.rows).toHaveCount(50);
   await expect(page.getByRole('link', {name: 'Transactions', exact: true}).first()).toBeVisible();
   await expect(uncategorizedChip(page)).toHaveCount(0);
+  await expect(page.getByText('All categorized', {exact: true})).toBeVisible();
   await page.goto('/transactions?uncategorized=true');
   await expect(page.getByRole('heading', {name: 'All categorized'})).toBeVisible();
   await expect(list.categorize).toHaveCount(0);
@@ -436,11 +436,12 @@ test('rows past the AI allowance say Waiting under a note with their count, the 
 }) => {
   const {list, note, row} = await waitingHistory(page, bankData);
   await openList(page);
-  await expect(note).toContainText(
-    '2 transactions are over the AI limit and will be categorized from 3 Dec. You can choose their categories yourself now. AI allowance',
+  await expect(note.getByRole('heading')).toHaveText(
+    '2 transactions are over the AI limit and will be categorized from 3 Dec.',
   );
-  const [titleRow, shown] = await Promise.all([boxOf(list.header), boxOf(note)]);
-  expect(shown.y - (titleRow.y + titleRow.height)).toBeCloseTo(16, 1);
+  await expect(note).toContainText('You can choose their categories yourself now. AI allowance');
+  const [searchLine, shown] = await Promise.all([boxOf(list.toolbar), boxOf(note)]);
+  expect(shown.y).toBeGreaterThanOrEqual(searchLine.y + searchLine.height);
   await expect(note.getByRole('link', {name: 'AI allowance'})).toHaveAttribute(
     'href',
     '/settings/categories',
@@ -498,9 +499,10 @@ test('a waiting row given a category in the rail leaves the waiting list, and th
   await details.category.click();
   await page.getByRole('option', {name: 'Groceries', exact: true}).click();
   await expect(list.rows).toHaveCount(1);
-  await expect(note).toContainText(
-    '1 transaction is over the AI limit and will be categorized from 15 Jan 2027. You can choose their categories yourself now. AI allowance',
+  await expect(note.getByRole('heading')).toHaveText(
+    '1 transaction is over the AI limit and will be categorized from 15 Jan 2027.',
   );
+  await expect(note).toContainText('You can choose their categories yourself now. AI allowance');
 });
 
 test('a closed waiting note stays closed over reloads while the rows it counted are categorized, and shows again for a row that waits later', async ({
@@ -527,9 +529,10 @@ test('a closed waiting note stays closed over reloads while the rows it counted 
   expect((await categorize(later)).status()).toBe(200);
   await addWaiting('Example Waiting Last', '2027-03-01');
   await page.reload();
-  await expect(note).toContainText(
-    '1 transaction is over the AI limit and will be categorized from 1 Mar 2027. You can choose their categories yourself now. AI allowance',
+  await expect(note.getByRole('heading')).toHaveText(
+    '1 transaction is over the AI limit and will be categorized from 1 Mar 2027.',
   );
+  await expect(note).toContainText('You can choose their categories yourself now. AI allowance');
 });
 
 test('on a phone, a waiting row categorized from the selection dock leaves the list', async ({
@@ -541,7 +544,7 @@ test('on a phone, a waiting row categorized from the selection dock leaves the l
   const last = await addWaiting('Example Waiting Last', '2027-03-01');
   await openList(page, '/transactions?waiting=true');
   await page.setViewportSize({width: 390, height: 844});
-  await expect(row('Example Waiting Last').line).toHaveText('Waiting');
+  await expect(row('Example Waiting Last').line).toHaveText(/^Waiting( · |$)/);
   await expectNoHorizontalOverflow(page);
   await row('Example Waiting Last').select.click();
   const dock = selectionDock(page);
