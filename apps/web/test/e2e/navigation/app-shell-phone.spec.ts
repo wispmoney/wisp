@@ -1,14 +1,14 @@
 import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
-import {addDataSheet, expect, sidebar, test, transactionList} from '../../fixtures';
+import {addDataSheet, expect, home, sidebar, test, transactionList} from '../../fixtures';
 import {addHistory} from '../../utils/app-shell';
 import {
-  animationsSettled,
   boxOf,
+  expectLoaded,
   expectNoHorizontalOverflow,
   expectTheme,
-  layoutShifts,
+  pageColumn,
   pageScroller,
   storeTheme,
 } from '../../utils/layout';
@@ -20,141 +20,159 @@ test.use({timezoneId: 'Europe/Amsterdam'});
 
 const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
 
-type TabMotion = {name: string; end: number};
+const PAGES = [
+  ['/', 'Home'],
+  ['/transactions', 'Transactions'],
+  ['/trends', 'Trends'],
+  ['/upcoming', 'Upcoming'],
+  ['/accounts', 'Accounts'],
+] as const;
 
-const recordTabMotion = (page: Page) =>
-  page.addInitScript(() => {
-    const started: TabMotion[] = [];
-    Object.assign(window, {tabMotion: started});
-    document.addEventListener('animationstart', (event) => {
-      if (!event.animationName.startsWith('tab-')) return;
-      const animation = (event.target as Element)
-        .getAnimations()
-        .find((running) => (running as CSSAnimation).animationName === event.animationName)!;
-      const {delay, duration} = animation.effect!.getTiming();
-      started.push({name: event.animationName, end: Number(delay) + Number(duration)});
-    });
+const itemLook = (item: Locator) =>
+  item.evaluate((link) => {
+    const style = getComputedStyle(link);
+    const icon = link.querySelector('svg')!;
+    return {
+      size: style.fontSize,
+      weight: style.fontWeight,
+      colour: style.color,
+      fill: style.backgroundColor,
+      height: link.getBoundingClientRect().height,
+      icon: icon.getBoundingClientRect().width,
+      stroke: getComputedStyle(icon).strokeWidth,
+    };
   });
 
-const tabMotion = (page: Page) =>
-  page.evaluate(() => (window as unknown as {tabMotion: TabMotion[]}).tabMotion);
-
-const tabLook = (tab: Locator, label: string) =>
-  tab.evaluate((link, name) => {
-    const text = [...link.querySelectorAll('span')].find((span) => span.textContent === name)!;
-    const icon = link.querySelector('svg')!.getBoundingClientRect();
-    const pill = [...link.querySelectorAll<HTMLElement>('span[aria-hidden="true"]')].find(
-      (span) => getComputedStyle(span).backgroundColor !== 'rgba(0, 0, 0, 0)',
-    );
-    const box = pill?.getBoundingClientRect();
-    return {
-      weight: getComputedStyle(text).fontWeight,
-      colour: getComputedStyle(text).color,
-      pill: box
-        ? {
-            width: Math.round(box.width),
-            height: Math.round(box.height),
-            centred:
-              Math.abs(box.x + box.width / 2 - (icon.x + icon.width / 2)) < 1 &&
-              Math.abs(box.y + box.height / 2 - (icon.y + icon.height / 2)) < 1,
-          }
-        : null,
-    };
-  }, label);
-
-const phoneFrame = async (page: Page) => {
-  const [header, scroller, tabBar] = await Promise.all([
-    boxOf(page.getByTestId('app-phone-header')),
-    boxOf(pageScroller(page)),
-    boxOf(sidebar(page).phoneTabs),
+const dockPlace = async (page: Page) => {
+  const [dock, column, padding] = await Promise.all([
+    boxOf(sidebar(page).navigation),
+    boxOf(pageColumn(page)),
+    pageColumn(page).evaluate((element) => parseFloat(getComputedStyle(element).paddingBottom)),
   ]);
   return {
-    top: header.y,
-    underHeader: scroller.y - (header.y + header.height),
-    overTabBar: tabBar.y - (scroller.y + scroller.height),
+    x: dock.x,
+    width: dock.width,
+    height: dock.height,
+    below: page.viewportSize()!.height - (dock.y + dock.height),
+    aboveDock: dock.y - (column.y + column.height - padding),
   };
 };
 
-test.describe('on a touch phone', () => {
-  test.use({hasTouch: true, isMobile: true});
+const phoneFrame = async (page: Page) => {
+  const [scroller, place] = await Promise.all([boxOf(pageScroller(page)), dockPlace(page)]);
+  const dockTop = page.viewportSize()!.height - place.below - place.height;
+  return {
+    top: scroller.y,
+    overDock: Math.round(dockTop - place.aboveDock - (scroller.y + scroller.height)),
+  };
+};
 
-  test('the phone tabs name every page and mark the open one, and a pressed tab shrinks its icon', async ({
+for (const {width, side, below} of [
+  {width: 320, side: 11, below: 8},
+  {width: 390, side: 16, below: 12},
+  {width: 430, side: 16, below: 12},
+  {width: 834, side: (834 - 440) / 2, below: 12},
+  {width: 999, side: (999 - 440) / 2, below: 12},
+]) {
+  test(`the dock floats ${below}px over the bottom at ${width}px, ${side}px from each side, and the page ends above it`, async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await page.setViewportSize({width, height: 800});
+    await page.goto('/upcoming');
+    await expect(page.getByRole('heading', {name: 'Upcoming', level: 1})).toBeVisible();
+    expect(await dockPlace(page)).toEqual({
+      x: side,
+      width: width - 2 * side,
+      height: 58,
+      below,
+      aboveDock: below,
+    });
+    await expectNoHorizontalOverflow(page);
+  });
+}
+
+test.describe('on a touch phone', () => {
+  test.use({hasTouch: true, isMobile: true, viewport: {width: 390, height: 844}});
+
+  test('the dock names four pages with the uncategorized count, and sets off the open one', async ({
     page,
     bankData,
   }) => {
-    await page.setViewportSize({width: 390, height: 844});
     await addHistory(page, bankData);
-    await recordTabMotion(page);
     await page.goto('/');
 
-    const tabBar = sidebar(page).phoneTabs;
-    await expect(sidebar(page).panel).toBeHidden();
-    const tabs = tabBar.getByRole('link');
-    await expect(tabs).toHaveCount(4);
+    const {navigation, wordmark, item} = sidebar(page);
+    await expect(navigation).toBeVisible();
+    await expect(wordmark).toBeHidden();
+    const items = navigation.getByRole('link');
+    await expect(items).toHaveCount(4);
     for (const [index, name] of [
       'Home',
       'Transactions, 3 uncategorized',
-      'Insights',
-      'Accounts',
+      'Trends',
+      'Upcoming',
     ].entries())
-      await expect(tabs.nth(index)).toHaveAccessibleName(name);
+      await expect(items.nth(index)).toHaveAccessibleName(name);
+    expect(
+      (await Promise.all((await items.all()).map(boxOf))).map((box) => Math.round(box.width)),
+    ).toEqual([81, 99, 81, 87]);
 
-    const homeTab = tabBar.getByRole('link', {name: 'Home'});
-    const insightsTab = tabBar.getByRole('link', {name: 'Insights'});
-    const open = await tabLook(homeTab, 'Home');
-    expect(open).toMatchObject({weight: '600', pill: {width: 56, height: 28, centred: true}});
-    const other = await tabLook(insightsTab, 'Insights');
-    expect(other).toMatchObject({weight: '500', pill: null});
-    expect(other.colour).not.toBe(open.colour);
-    expect(await tabMotion(page)).toEqual([]);
-    await homeTab.hover();
-    await page.mouse.down();
-    await expect
-      .poll(() =>
-        homeTab.locator('[data-tab-icon]').evaluate((icon) => getComputedStyle(icon).transform),
-      )
-      .toBe('matrix(0.92, 0, 0, 0.92, 0, 0)');
-    await page.mouse.up();
+    expect(await itemLook(item('Home'))).toEqual({
+      size: '11.52px',
+      weight: '640',
+      colour: await themeColour(page, 'action'),
+      fill: await themeColour(page, 'tab-current'),
+      height: 48,
+      icon: 24,
+      stroke: '2px',
+    });
+    expect(await itemLook(item('Trends'))).toMatchObject({
+      weight: '530',
+      colour: await themeColour(page, 'ink-quiet'),
+      fill: 'rgba(0, 0, 0, 0)',
+      stroke: '1.85px',
+    });
   });
 
-  for (const {label, url, from, motion} of [
-    {label: 'Transactions', url: /\/transactions(?:\?|$)/, from: '/', motion: 'tab-line-print'},
-    {label: 'Insights', url: /\/insights(?:\?|$)/, from: '/', motion: 'tab-bar-grow'},
-    {label: 'Accounts', url: /\/accounts(?:\?|$)/, from: '/', motion: 'tab-column-rise'},
-    {label: 'Home', url: HOME, from: '/accounts', motion: 'tab-house-land'},
+  for (const {label, url, from} of [
+    {label: 'Transactions', url: /\/transactions(?:\?|$)/, from: '/'},
+    {label: 'Trends', url: /\/trends(?:\?|$)/, from: '/'},
+    {label: 'Upcoming', url: /\/upcoming(?:\?|$)/, from: '/'},
+    {label: 'Home', url: HOME, from: '/upcoming'},
   ]) {
-    test(`the ${label} tab opens its page and marks it, with arrival motions that end within 300ms`, async ({
-      page,
-      bankData,
-    }) => {
-      await page.setViewportSize({width: 390, height: 844});
+    test(`the dock's ${label} opens its page and marks it alone`, async ({page, bankData}) => {
       await addHistory(page, bankData);
-      await recordTabMotion(page);
       await page.goto(from);
-      const tabBar = sidebar(page).phoneTabs;
-      await expect(tabBar.locator('[aria-current="page"]')).toHaveCount(1);
-      const tab = tabBar.getByRole('link', {name: new RegExp(`^${label}`)});
-      await expect(tab).not.toHaveAttribute('aria-current', 'page');
-      await tab.click();
+      const {item, current} = sidebar(page);
+      await expect(current).toHaveCount(1);
+      await expect(item(label)).not.toHaveAttribute('aria-current');
+      await item(label).tap();
       await expect(page).toHaveURL(url);
-      await expect(tab).toHaveAttribute('aria-current', 'page');
-      await animationsSettled(tab);
-      expect((await boxOf(tab)).height).toBeGreaterThanOrEqual(44);
-      expect(await tabLook(tab, label)).toMatchObject({weight: '600', pill: {centred: true}});
-      const motions = await tabMotion(page);
-      expect(motions.map(({name}) => name)).toEqual(
-        expect.arrayContaining(['tab-pill-grow', motion]),
-      );
-      expect(motions.filter(({end}) => end >= 300)).toEqual([]);
+      await expect(item(label)).toHaveAttribute('aria-current', 'page');
+      await expect(current).toHaveCount(1);
+      await expect(page.getByRole('heading', {level: 1})).toHaveText(label);
     });
   }
 
-  test("Home's title row opens Add data over Home", async ({page, bankData}) => {
-    await page.setViewportSize({width: 390, height: 844});
+  test("Home's balance opens Accounts, which the dock marks as part of Home", async ({
+    page,
+    bankData,
+  }) => {
     await addHistory(page, bankData);
     await page.goto('/');
-    const header = page.getByTestId('app-phone-header');
-    await header.getByRole('button', {name: 'Add data'}).click();
+    await home(page).phoneBalance.tap();
+    await expect(page).toHaveURL(/\/accounts(?:\?|$)/);
+    await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
+    await expect(sidebar(page).current).toHaveAccessibleName('Home');
+    await page.goBack();
+    await expect(page).toHaveURL(HOME);
+  });
+
+  test("Home's title row opens Add data over Home", async ({page, bankData}) => {
+    await addHistory(page, bankData);
+    await page.goto('/');
+    await page.getByTestId('app-phone-header').getByRole('button', {name: 'Add data'}).tap();
     const sheet = addDataSheet(page).root;
     await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
     await expect(page).toHaveURL(HOME);
@@ -162,114 +180,102 @@ test.describe('on a touch phone', () => {
     await expect(sheet).toBeHidden();
   });
 
-  test("Home's title row opens Settings with no tab marked", async ({page, bankData}) => {
-    await page.setViewportSize({width: 390, height: 844});
-    await addHistory(page, bankData);
-    await page.goto('/');
-    const tabBar = sidebar(page).phoneTabs;
-    await expect(tabBar.getByRole('link', {name: 'Home'})).toHaveAttribute('aria-current', 'page');
-    await page.getByTestId('app-phone-header').getByRole('link', {name: 'Settings'}).click();
-    await expect(page).toHaveURL(/\/settings$/);
-    await expect(tabBar.locator('[aria-current="page"]')).toHaveCount(0);
-    await expectNoHorizontalOverflow(page);
-  });
-
-  async function phoneTransactions(page: Page, bankData: BankData) {
-    await page.setViewportSize({width: 390, height: 844});
-    await addHistory(page, bankData);
-    await page.goto('/transactions');
-    const header = page.getByTestId('app-phone-header');
-    const scroller = pageScroller(page);
-    await expect(transactionList(page).dayHeadings.first()).toBeVisible();
-    return {
-      header,
-      title: header.getByRole('heading', {name: 'Transactions', level: 1}),
-      totals: transactionList(page).totals,
-      tabBar: sidebar(page).phoneTabs,
-      scroller,
-      scrollTop: () => scroller.evaluate((element) => element.scrollTop),
-    };
-  }
-
-  test('a phone list scrolls between its title row and the tab bar, which stay in place, and the title row gains a hairline', async ({
+  test("Home's title row opens Settings with no page marked in the dock", async ({
     page,
     bankData,
   }) => {
-    const {header, title, totals, scroller, scrollTop} = await phoneTransactions(page, bankData);
-    await expect(totals).toBeVisible();
-    const [titleAtTop, totalsAtTop] = [await boxOf(title), await boxOf(totals)];
-    const hairline = () =>
-      header.evaluate((element) => getComputedStyle(element).borderBottomColor);
-    expect(await hairline()).toBe('rgba(0, 0, 0, 0)');
-    expect(await phoneFrame(page)).toEqual({
-      top: 0,
-      underHeader: 0,
-      overTabBar: totalsAtTop.height,
-    });
+    await addHistory(page, bankData);
+    await page.goto('/');
+    const {current, settings} = sidebar(page);
+    await expect(current).toHaveAccessibleName('Home');
+    await expect(settings).toHaveCount(1);
+    expect(await boxOf(settings)).toMatchObject({width: 44, height: 44});
+    await settings.tap();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.locator('nav [aria-current="page"]')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+  });
 
+  test('the dock steps aside while a text field has the keyboard', async ({page, bankData}) => {
+    await addHistory(page, bankData);
+    await page.goto('/transactions');
+    const {navigation} = sidebar(page);
+    const {search} = transactionList(page);
+    await expect(navigation).toBeVisible();
+    await search.tap();
+    await expect(search).toBeFocused();
+    await expect(navigation).toBeHidden();
+    await search.blur();
+    await expect(navigation).toBeVisible();
+  });
+
+  async function phoneTransactions(page: Page, bankData: BankData) {
+    await addHistory(page, bankData);
+    await page.goto('/transactions');
+    const scroller = pageScroller(page);
+    const {rows} = transactionList(page);
+    await expect(rows.first()).toBeVisible();
+    return {scroller, rows, scrollTop: () => scroller.evaluate((element) => element.scrollTop)};
+  }
+
+  test('a phone list scrolls from the top of the screen to the dock, which stays in place', async ({
+    page,
+    bankData,
+  }) => {
+    const {scroller, scrollTop} = await phoneTransactions(page, bankData);
+    expect(await phoneFrame(page)).toEqual({top: 0, overDock: 0});
+    const dock = await dockPlace(page);
     await scroller.evaluate((element) => element.scrollTo(0, 300));
     await expect.poll(scrollTop).toBe(300);
-    expect(layoutShifts(titleAtTop, await boxOf(title))).toEqual([]);
-    expect(layoutShifts(totalsAtTop, await boxOf(totals))).toEqual([]);
-    await expect.poll(hairline).toBe(await themeColour(page, 'border'));
+    expect(await dockPlace(page)).toEqual(dock);
     expect(
       await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
     ).toBe(0);
   });
 
-  test("on a phone, another tab opens at its top, and Back returns to a scrolled list's place", async ({
+  test("on a phone, another page opens at its top, Back returns to a scrolled list's place, and tapping the open page scrolls it to its top", async ({
     page,
     bankData,
   }) => {
-    const {header, totals, tabBar, scroller, scrollTop} = await phoneTransactions(page, bankData);
+    const {scroller, rows, scrollTop} = await phoneTransactions(page, bankData);
+    const {item} = sidebar(page);
     await scroller.evaluate((element) => element.scrollTo(0, 300));
     await expect.poll(scrollTop).toBe(300);
-    await tabBar.getByRole('link', {name: 'Accounts'}).click();
-    await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
+    await item('Upcoming').tap();
+    await expect(page.getByRole('heading', {level: 1})).toHaveText('Upcoming');
     expect(await scrollTop()).toBe(0);
-    expect(await phoneFrame(page)).toEqual({top: 0, underHeader: 0, overTabBar: 0});
-    await header.getByRole('button', {name: 'Add data'}).click();
-    await expect(addDataSheet(page).root).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(addDataSheet(page).root).toBeHidden();
     await page.goBack();
-    await expect(totals).toBeVisible();
+    await expect(rows.first()).toBeAttached();
     await expect.poll(scrollTop).toBe(300);
-    await tabBar.getByRole('link', {name: /^Transactions/}).click();
+    await item('Transactions').tap();
     await expect.poll(scrollTop).toBe(0);
   });
 
-  test('offline, the phone title row shows an Offline icon after More, and the title keeps its place', async ({
+  test('offline, the phone list shows an Offline label at the top of the screen, clear of the page', async ({
     page,
     bankData,
     context,
   }) => {
-    const {header, title} = await phoneTransactions(page, bankData);
-    const titleAtTop = await boxOf(title);
+    const {scroller} = await phoneTransactions(page, bankData);
     await context.setOffline(true);
-    const offline = header.getByRole('status').filter({hasText: /^Offline/});
-    await expect(offline).toBeVisible();
-    const [icon, more] = [
-      await boxOf(offline),
-      await boxOf(header.getByRole('button', {name: 'More'})),
-    ];
-    expect(icon.width).toBeLessThan(20);
-    expect(icon.x).toBeGreaterThanOrEqual(more.x + more.width);
-    const corner = ({x, y}: {x: number; y: number}) => ({x, y});
-    expect(layoutShifts(corner(titleAtTop), corner(await boxOf(title)))).toEqual([]);
+    const offline = page.getByTestId('app-phone-header').getByRole('status');
+    await expect(offline).toHaveText(/^Offline/);
+    await expect(offline).toBeInViewport({ratio: 1});
+    expect((await boxOf(scroller)).y).toBeGreaterThanOrEqual((await boxOf(offline)).y);
     await context.setOffline(false);
   });
 
-  test('a phone turned sideways shows the list with no space kept under the title row or over the tab bar, down to its totals', async ({
+  test('a phone turned sideways shows the list down to the dock, to its last row', async ({
     page,
     bankData,
   }) => {
-    const {totals, scroller} = await phoneTransactions(page, bankData);
+    const {scroller, rows} = await phoneTransactions(page, bankData);
     await page.setViewportSize({width: 667, height: 375});
-    await expect.poll(() => phoneFrame(page)).toEqual({top: 0, underHeader: 0, overTabBar: 0});
-    await expect(totals).not.toBeInViewport();
-    await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
-    await expect(totals).toBeInViewport({ratio: 1});
+    await expect.poll(() => phoneFrame(page)).toEqual({top: 0, overDock: 0});
+    await expect(async () => {
+      await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+      await expect(rows.last()).toBeInViewport({ratio: 1, timeout: 500});
+    }).toPass();
   });
 
   test('on a phone, Help shows its own header alone, and the offline label above it while Wisp is offline', async ({
@@ -277,7 +283,6 @@ test.describe('on a touch phone', () => {
     bankData,
     context,
   }) => {
-    await page.setViewportSize({width: 390, height: 844});
     await addHistory(page, bankData);
     await page.goto('/help');
     const header = page.getByTestId('app-phone-header');
@@ -290,59 +295,64 @@ test.describe('on a touch phone', () => {
   });
 });
 
-test.describe('on a touch screen that widens past the tab bar', () => {
-  test.use({hasTouch: true, isMobile: true});
-
-  test('the tab bar shown again marks the open tab without an arrival, after one played or a move in the sidebar', async ({
+for (const width of [320, 390, 1000, 1440]) {
+  test(`with 150% text at ${width}px the navigation keeps every label inside its item and nothing scrolls sideways`, async ({
     page,
     bankData,
   }) => {
-    await page.setViewportSize({width: 390, height: 844});
+    test.setTimeout(30_000);
+    await page.setViewportSize({width, height: 800});
     await addHistory(page, bankData);
-    await recordTabMotion(page);
-    await page.goto('/');
-    const tabBar = sidebar(page).phoneTabs;
-    await tabBar.getByRole('link', {name: 'Insights'}).click();
-    await expect(page).toHaveURL(/\/insights(?:\?|$)/);
-    await expect.poll(async () => (await tabMotion(page)).length).toBeGreaterThan(0);
-    await animationsSettled(tabBar);
-    await page.evaluate(() => {
-      (window as unknown as {tabMotion: TabMotion[]}).tabMotion.length = 0;
-    });
-    await page.setViewportSize({width: 1024, height: 844});
-    await expect(tabBar).toBeHidden();
-    await sidebar(page)
-      .panel.getByRole('navigation', {name: 'Primary'})
-      .getByRole('link', {name: /^Accounts/})
-      .click();
-    await expect(page).toHaveURL(/\/accounts(?:\?|$)/);
-    await page.setViewportSize({width: 390, height: 844});
-    await expect(tabBar).toBeVisible();
-    await expect(tabBar.getByRole('link', {name: /^Accounts/})).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    await page.evaluate(
-      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
-    );
-    expect(await tabMotion(page)).toEqual([]);
+    const {navigation} = sidebar(page);
+    for (const [path, heading] of PAGES) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', {level: 1, name: heading})).toBeVisible();
+      await expectLoaded(page);
+      await page.evaluate(() => (document.documentElement.style.fontSize = '150%'));
+      await expect(navigation).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      const clipped = await navigation.getByRole('link').evaluateAll((links) =>
+        links
+          .filter((link) => {
+            const box = link.getBoundingClientRect();
+            return [...link.querySelectorAll('span:not(.sr-only)')].some((span) => {
+              const inner = span.getBoundingClientRect();
+              return (
+                inner.width > 0 && (inner.left < box.left - 0.5 || inner.right > box.right + 0.5)
+              );
+            });
+          })
+          .map((link) => link.textContent),
+      );
+      expect(clipped, path).toEqual([]);
+    }
   });
-});
+}
 
-test('with reduced motion, a phone tab marks the open page without moving', async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 390, height: 844});
-  await page.emulateMedia({reducedMotion: 'reduce'});
-  await addHistory(page, bankData);
-  await recordTabMotion(page);
-  await page.goto('/');
-  const insights = sidebar(page).phoneTabs.getByRole('link', {name: 'Insights'});
-  await insights.click();
-  await expect(insights).toHaveAttribute('aria-current', 'page');
-  expect(await tabLook(insights, 'Insights')).toMatchObject({weight: '600', pill: {centred: true}});
-  expect(await tabMotion(page)).toEqual([]);
+test.describe('at 200% zoom', () => {
+  test.use({deviceScaleFactor: 2});
+
+  for (const {width, height} of [
+    {width: 720, height: 450},
+    {width: 640, height: 400},
+    {width: 500, height: 450},
+  ]) {
+    test(`at 200% zoom of a ${width * 2}px window nothing scrolls sideways and the dock fits`, async ({
+      page,
+      bankData,
+    }) => {
+      test.setTimeout(30_000);
+      await page.setViewportSize({width, height});
+      await addHistory(page, bankData);
+      for (const [path, heading] of PAGES) {
+        await page.goto(path);
+        await expect(page.getByRole('heading', {level: 1, name: heading})).toBeVisible();
+        await expectLoaded(page);
+        await expectNoHorizontalOverflow(page);
+        expect((await dockPlace(page)).x).toBeGreaterThanOrEqual(16);
+      }
+    });
+  }
 });
 
 const ANDROID =
@@ -357,13 +367,13 @@ async function openDarkPhoneHome(page: Page, bankData: Parameters<typeof addHist
   await addHistory(page, bankData);
   await page.goto('/');
   await expectTheme(page, 'dark');
-  await expect(sidebar(page).phoneTabs).toBeVisible();
+  await expect(sidebar(page).navigation).toBeVisible();
 }
 
 test.describe('on an Android phone', () => {
   test.use({userAgent: ANDROID, isMobile: true, hasTouch: true});
 
-  test('upright, the tab bar runs under the gesture bar in the page colour, with the tabs above it', async ({
+  test('upright, the dock floats above the gesture bar and the page ends above the dock', async ({
     page,
     bankData,
     browserName,
@@ -399,28 +409,7 @@ test.describe('on an Android phone', () => {
     const inset = 34;
     await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {bottom: inset}});
 
-    const tabBar = sidebar(page).phoneTabs;
-    const home = tabBar.getByRole('link', {name: 'Home'});
-    await expect
-      .poll(async () => {
-        const [bar, tab] = await Promise.all([boxOf(tabBar), boxOf(home)]);
-        return {
-          belowBar: 844 - (bar.y + bar.height),
-          belowTabs: Math.round(bar.y + bar.height - (tab.y + tab.height)),
-        };
-      })
-      .toEqual({belowBar: 0, belowTabs: inset});
-    const colours = await tabBar.evaluate((nav) => {
-      const probe = document.createElement('span');
-      probe.className = 'bg-background';
-      document.body.append(probe);
-      const page = getComputedStyle(probe).backgroundColor;
-      probe.remove();
-      return {bar: getComputedStyle(nav).backgroundColor, page};
-    });
-    expect(colours.page).not.toBe('rgba(0, 0, 0, 0)');
-    expect(colours.bar).toBe(colours.page);
-    await expect.poll(() => phoneFrame(page)).toEqual({top: 0, underHeader: 0, overTabBar: 0});
+    await expect.poll(() => dockPlace(page)).toMatchObject({below: 12 + inset, aboveDock: 12});
   });
 });
 
@@ -446,19 +435,19 @@ test("a phone's status bar takes the colour of the page under it, signed in and 
   await page.setViewportSize({width: 390, height: 844});
   await addHistory(page, bankData);
   await page.goto('/');
-  await expect(sidebar(page).phoneTabs).toBeVisible();
+  await expect(sidebar(page).navigation).toBeVisible();
   for (const colorScheme of ['light', 'dark'] as const) {
     // eslint-disable-next-line no-restricted-syntax -- the status bar follows the system scheme, which this test sets.
     await page.emulateMedia({colorScheme});
     await page.reload();
-    await expect(sidebar(page).phoneTabs).toBeVisible();
+    await expect(sidebar(page).navigation).toBeVisible();
     const {status, shown} = await statusBar(page);
     expect(status, colorScheme).toBe(shown);
   }
   const signedIn = await statusBar(page);
   await page.context().clearCookies();
   await page.goto('/login');
-  await expect(sidebar(page).phoneTabs).toHaveCount(0);
+  await expect(sidebar(page).navigation).toHaveCount(0);
   for (const colorScheme of ['light', 'dark'] as const) {
     // eslint-disable-next-line no-restricted-syntax -- the status bar follows the system scheme, which this test sets.
     await page.emulateMedia({colorScheme});

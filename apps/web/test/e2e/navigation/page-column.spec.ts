@@ -1,10 +1,10 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {HOME_NOW, cashFlowBankData} from '../../data/home-bank-data.data';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {accountsPage, expect, home as homeParts, sidebar, test} from '../../fixtures';
-import {boxOf, expectLoaded, layoutShifts, pageScroller} from '../../utils/layout';
+import {boxOf, expectLoaded, layoutShifts, pageColumn, pageScroller} from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
@@ -21,8 +21,7 @@ const scrolls = (page: Page) =>
 
 // Radix: an open menu or dialog hides the page from the accessibility tree.
 const column = async (page: Page) => {
-  const panel = await sidebar(page).panel.boundingBox();
-  const shellX = panel ? panel.x + panel.width : 0;
+  const shellX = (await boxOf(pageColumn(page))).x;
   const content = await boxOf(
     page
       .getByTestId('page-content')
@@ -62,7 +61,7 @@ const addHistory = async (page: Page, bankData: BankData) => {
 };
 
 for (const width of [1440, 1280]) {
-  test(`keeps the sidebar and content in place across long and short pages at ${width}px`, async ({
+  test(`keeps the top bar and content in place across long and short pages at ${width}px`, async ({
     page,
     bankData,
   }) => {
@@ -70,7 +69,7 @@ for (const width of [1440, 1280]) {
     await addHistory(page, bankData);
 
     await page.goto('/');
-    await expect(homeParts(page).pace).toBeVisible();
+    await expect(homeParts(page).figure).toBeVisible();
     expect(await scrolls(page)).toBe(true);
     const home = await column(page);
 
@@ -91,43 +90,28 @@ for (const width of [1440, 1280]) {
     expect(await column(page)).toEqual(home);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
-
-    await page
-      .getByRole('navigation', {name: 'Primary'})
-      .getByRole('link', {name: /^Transactions/})
-      .click();
-    await expect(
-      page.getByRole('heading', {name: 'Transactions', exact: true, level: 1}),
-    ).toBeVisible();
-    await expectLoaded(page);
-    expect(await column(page)).toEqual(home);
-    expect(await title(page)).toEqual(connections);
   });
 }
 
 for (const width of [320, 390]) {
-  test(`starts every page title where Home's starts on a ${width}px phone`, async ({
+  test(`starts every page title where Home's balance starts on a ${width}px phone`, async ({
     page,
     bankData,
   }) => {
     await page.setViewportSize({width, height: 844});
     await addHistory(page, bankData);
     await page.goto('/');
-    await expect(homeParts(page).pace).toBeVisible();
-    const place = async () => {
-      const {x, y} = await title(page);
-      return {x, y};
+    await expect(homeParts(page).figure).toBeVisible();
+    const placeOf = async (locator: Locator) => {
+      const {x, y, height} = await boxOf(locator);
+      return {x, centre: Math.round(y + height / 2)};
     };
-    const home = await place();
+    const place = () => placeOf(page.locator('main h1'));
+    const home = await placeOf(homeParts(page).phoneBalance);
     expect(home.x).toBe(16);
     for (const [path, name, ready] of [
       ['/accounts', 'Accounts', page.getByText('Across all accounts', {exact: true})],
-      [
-        '/transactions',
-        'Transactions',
-        page.getByRole('main').getByRole('heading', {level: 2}).first(),
-      ],
-      ['/insights', 'Insights', page.getByRole('region', {name: 'By category'})],
+      ['/trends', 'Trends', page.getByRole('region', {name: 'By category'})],
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
@@ -148,8 +132,8 @@ for (const width of [320, 390]) {
 }
 
 for (const [name, path] of [
-  ['Insights', '/insights'],
-  ['a category', '/insights/categories/GROCERIES'],
+  ['Trends', '/trends'],
+  ['a category', '/trends/categories/GROCERIES'],
 ] as const)
   test(`going offline on a 320px phone keeps the height of the bar over ${name}`, async ({
     page,
@@ -179,30 +163,30 @@ const titleAndFirstLine = (page: Page) =>
     return null;
   });
 
-test('starts the title and the first line under it at the same heights on Transactions, Recurring, Insights and Accounts', async ({
+test('starts the title and the first line under it at the same heights on Upcoming, Trends and Accounts', async ({
   page,
   bankData,
 }) => {
   await page.setViewportSize({width: 1440, height: 800});
   await addHistory(page, bankData);
-  await page.goto('/transactions');
+  await page.goto('/upcoming');
+  await expect(page.getByRole('region', {name: /^Left to pay/})).toBeVisible();
   await expectLoaded(page);
-  const transactions = await titleAndFirstLine(page);
-  expect(transactions).not.toBeNull();
+  const upcoming = await titleAndFirstLine(page);
+  expect(upcoming).not.toBeNull();
   for (const [name, ready] of [
-    ['Recurring', page.getByRole('region', {name: /^Left to pay/})],
     ['Accounts', accountsPage(page).accounts.first()],
-    ['Insights', page.getByRole('region', {name: 'By category'})],
+    ['Trends', page.getByRole('region', {name: 'By category'})],
   ] as const) {
     await page.getByRole('navigation', {name: 'Primary'}).getByRole('link', {name}).click();
     await expect(page.getByRole('heading', {name, exact: true, level: 1})).toBeVisible();
     await expect(ready).toBeVisible();
     await expectLoaded(page);
-    expect(layoutShifts(transactions, await titleAndFirstLine(page)), name).toEqual([]);
+    expect(layoutShifts(upcoming, await titleAndFirstLine(page)), name).toEqual([]);
   }
 });
 
-test('keeps the title row of Recurring and Accounts at the top while the page scrolls, with a hairline under it, the label of the section under it pinned below it, and on Accounts the total once its figure scrolls under', async ({
+test('keeps the title row of Upcoming and Accounts at the top while the page scrolls, with a hairline under it, the label of the section under it pinned below it, and on Accounts the total once its figure scrolls under', async ({
   page,
   bankData,
 }) => {
@@ -215,7 +199,7 @@ test('keeps the title row of Recurring and Accounts at the top while the page sc
       accounts: [{balance: `${n}00.00`}, {alias: 'Savings', balance: `${n}000.00`}],
     });
   for (const [path, name] of [
-    ['/recurring', 'Recurring'],
+    ['/upcoming', 'Upcoming'],
     ['/accounts', 'Accounts'],
   ] as const) {
     await page.goto(path);
