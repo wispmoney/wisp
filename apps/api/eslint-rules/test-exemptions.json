@@ -21,12 +21,6 @@
 	"test/e2e/auth/sessions.e2e.spec.ts": ["jest/no-standalone-expect", "wisp/spy-seams"],
 	"test/e2e/auth/signup.e2e.spec.ts": ["wisp/spy-seams"],
 	"test/e2e/banking/ai-categorization-switch.e2e.spec.ts": ["wisp/spy-seams"],
-	"test/e2e/banking/bank-connection.e2e.spec.ts": [
-		"jest/no-conditional-expect",
-		"max-lines",
-		"no-restricted-imports",
-		"wisp/spy-seams"
-	],
 	"test/e2e/banking/bank-transaction-amount-conversion.e2e.spec.ts": ["no-restricted-imports"],
 	"test/e2e/banking/bank-transaction-bulk-category.e2e.spec.ts": ["wisp/spy-seams"],
 	"test/e2e/banking/bank-transaction-categorization-data.ts": ["no-restricted-imports"],
@@ -67,5 +61,53 @@
 	],
 	"test/e2e/monitoring/error-tracking.e2e.spec.ts": ["wisp/spy-seams"],
 	"test/e2e/notifications/import-reminders.e2e.spec.ts": ["wisp/spy-seams"],
-	"test/utils/auth-utils.ts": ["wisp/spy-seams"]
+	"test/utils/auth-utils.ts": ["wisp/spy-seams"],
+	"test/e2e/banking/bank-connection-refresh.e2e.spec.ts": [
+		"jest/no-conditional-expect",
+		"max-lines",
+		"no-restricted-imports",
+		"wisp/spy-seams"
+	],
+	"test/e2e/banking/bank-connection-removal.e2e.spec.ts": [
+		"jest/no-conditional-expect",
+		"max-lines",
+		"no-restricted-imports",
+		"wisp/spy-seams"
+	],
+	"test/e2e/banking/bank-connection-authorization.e2e.spec.ts": [
+		"jest/no-conditional-expect",
+		"max-lines",
+		"no-restricted-imports",
+		"wisp/spy-seams"
+	],
+	"test/e2e/banking/bank-connection-reads.e2e.spec.ts": [
+		"jest/no-conditional-expect",
+		"max-lines",
+		"no-restricted-imports",
+		"wisp/spy-seams"
+	],
+	"test/e2e/banking/bank-sync-stored-transactions.e2e.spec.ts": [
+		"jest/no-conditional-expect",
+		"max-lines",
+		"no-restricted-imports",
+		"wisp/spy-seams"
+	],
+	"test/e2e/banking/bank-sync-transaction-details.e2e.spec.ts": [
+		"jest/no-conditional-expect",
+		"max-lines",
+		"no-restricted-imports",
+		"wisp/spy-seams"
+	],
+	"test/e2e/banking/bank-sync-failures.e2e.spec.ts": [
+		"jest/no-conditional-expect",
+		"max-lines",
+		"no-restricted-imports",
+		"wisp/spy-seams"
+	],
+	"test/e2e/banking/bank-sync-runs.e2e.spec.ts": [
+		"jest/no-conditional-expect",
+		"max-lines",
+		"no-restricted-imports",
+		"wisp/spy-seams"
+	]
 }
