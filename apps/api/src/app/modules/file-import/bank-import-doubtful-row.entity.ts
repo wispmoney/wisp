@@ -12,7 +12,7 @@ import {
 
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import type {OwnTransferOverride} from '@modules/banking/own-transfer/own-transfer-detection';
+import type {OwnerEdits} from '@modules/banking/transactions/bank-transaction-persistence.service';
 
 import {BankImport} from './bank-import.entity';
 import {NormalizedRow} from './parsers/parse-result';
@@ -24,14 +24,6 @@ export const BANK_IMPORT_NEVER_SENT_ROW_KINDS = [
 	'not_in_bank',
 	'removed_by_sync',
 ] as const satisfies readonly BankImportRowKind[];
-
-export type BankImportRowOwnerEdits = {
-	category: string | null;
-	ownTransferOverride: OwnTransferOverride | null;
-	leftOutOfTotals?: boolean;
-	note?: string | null;
-	tagIds?: string[];
-};
 
 @Entity('bank_import_doubtful_rows')
 @Index('idx_bank_import_doubtful_rows_import', ['importId'])
@@ -64,7 +56,7 @@ export class BankImportDoubtfulRow {
 	candidateTransactionIds: string[];
 
 	@Column({type: 'jsonb', nullable: true})
-	ownerEdits: BankImportRowOwnerEdits | null;
+	ownerEdits: OwnerEdits | null;
 
 	@Column({type: 'uuid', nullable: true})
 	importedTransactionId: string | null;
