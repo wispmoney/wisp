@@ -114,7 +114,7 @@ export class EmailUtils {
 
 	static extractCode(body?: string) {
 		if (!body) return '';
-		const pattern = new RegExp(`You can also enter the code below.?\\s*(${SIX_DIGIT_REGEX.source})`, 'i');
+		const pattern = new RegExp(`^(${SIX_DIGIT_REGEX.source})\\s*$`, 'm');
 		const match = body.match(pattern);
 		return match ? match[1] : '';
 	}
@@ -155,10 +155,10 @@ export class EmailUtils {
 		expiration: string,
 	) {
 		return `Welcome to Wisp${name ? `, ${name}` : ''}
-Confirm your email address to finish signing up.
+Confirm your email address to finish signing up. Use the button or enter the code below it.
 Confirm email ( ${webUrl}/verify-email?email=${encodeURIComponent(email)}&code=${code} )
-The link and code expire in ${expiresIn(expiration)}. You can also enter the code below.
 ${code}
+The link and code expire in ${expiresIn(expiration)}.
 If you didn't sign up for Wisp, you can ignore this email.
 ${emailFooterText(webUrl)}`;
 	}
@@ -224,7 +224,7 @@ ${emailFooterText(webUrl)}`;
 		return `Your Wisp email was changed, ${name}
 You now log in with ${newEmail} instead of ${oldEmail}.
 ${moment}
-If you didn't make this change, reset your password and email support@wispmoney.com right away.
+If you didn't make this change, email support@wispmoney.com right away.
 ${emailFooterText(webUrl)}`;
 	}
 

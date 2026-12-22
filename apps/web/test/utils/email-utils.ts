@@ -84,12 +84,7 @@ export class EmailUtils {
 
   static extractCode(body?: string) {
     if (!body) return '';
-    const SIX_DIGIT_REGEX = /(\d{6})/i;
-    const pattern = new RegExp(
-      `You can also enter the code below.?\\s*(${SIX_DIGIT_REGEX.source})`,
-      'i',
-    );
-    const match = body.match(pattern);
+    const match = body.match(/^(\d{6})\s*$/m);
     return match ? match[1] : '';
   }
 
