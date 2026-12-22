@@ -13,6 +13,7 @@ import {
   ShoppingBasket,
   SlidersHorizontal,
   SquareCheck,
+  Tag,
   Trash2,
   Utensils,
 } from 'lucide-react';
@@ -178,6 +179,29 @@ function FiltersDemo() {
   );
 }
 
+function AboveDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className='flex justify-center wide:pt-60'>
+      <Button
+        data-sample='above-open'
+        variant='soft'
+        icon={<Tag />}
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        Tag
+      </Button>
+      <Layer above open={open} title='Add a tag' opener={opener} onClose={() => setOpen(false)}>
+        <p className='text-copy text-ink-soft'>3 selected transactions</p>
+      </Layer>
+    </div>
+  );
+}
+
 const TRANSACTIONS = [
   {id: 'shop', title: 'Example Shop', detail: 'Groceries · 18 Jun', value: '−€11.71'},
   {id: 'transit', title: 'City Transit', detail: 'Transportation · 18 Jun', value: '−€3.44'},
@@ -338,7 +362,7 @@ function ListDemos() {
             onValueChange={setMany}
           />
         </div>
-        <p data-sample='search-list-chosen' className='pt-2 text-detail text-ink-quiet'>
+        <p data-sample='search-list-chosen' className='pt-2 font-text text-detail text-ink-quiet'>
           Chosen: {many.join(', ')}
         </p>
       </Specimen>
@@ -443,10 +467,10 @@ function TabsDemo() {
             ]}
           >
             <TabPanel value='spending'>
-              <p className='py-3 text-copy text-ink-soft'>Spending through 18 June.</p>
+              <p className='py-3 font-text text-copy text-ink-soft'>Spending through 18 June.</p>
             </TabPanel>
             <TabPanel value='income'>
-              <p className='py-3 text-copy text-ink-soft'>Income through 18 June.</p>
+              <p className='py-3 font-text text-copy text-ink-soft'>Income through 18 June.</p>
             </TabPanel>
           </Tabs>
         </div>
@@ -735,6 +759,9 @@ export function Interactive() {
         <Specimens>
           <Specimen state='Steps, fields and a long list'>
             <FiltersDemo />
+          </Specimen>
+          <Specimen state='Above its button on a wide screen'>
+            <AboveDemo />
           </Specimen>
           <Specimen state='Side panel on a wide screen'>
             <PanelDemo />

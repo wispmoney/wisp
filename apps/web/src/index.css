@@ -487,6 +487,14 @@
   --text-bar--line-height: 1.5;
   --text-bar--letter-spacing: -0.015em;
   --text-bar--font-weight: 520;
+  --text-bar-more: 0.88rem;
+  --text-bar-more--line-height: 1.5;
+  --text-bar-more--letter-spacing: -0.015em;
+  --text-bar-more--font-weight: 550;
+  --text-question: 1.45rem;
+  --text-question--line-height: 1.1;
+  --text-question--letter-spacing: -0.04em;
+  --text-question--font-weight: 500;
   --text-bar-count: 0.9rem;
   --text-bar-count--line-height: 1.23;
   --text-bar-count--letter-spacing: -0.028em;
@@ -585,8 +593,11 @@
   --spacing-bar-gap: 7px;
   --spacing-bar-pad: 10px;
   --spacing-bar-lift: 12px;
-  --spacing-bar-room: 58px;
-  --spacing-bar-clearance: 66px;
+  --spacing-bar-height: 107px;
+  --spacing-bar-above: 13px;
+  --spacing-bar-clear: 29px;
+  --spacing-bar-covered: var(--spacing-dock-band);
+  --spacing-bar-room: 0px;
   --spacing-picked-inset: 4px;
   --spacing-unpicked-inset: 7px;
   --spacing-preview-row: 56px;
@@ -907,12 +918,14 @@ body:has([data-layer='sheet'], [data-layer='popover'], [data-layer='menu'], [dat
 }
 
 body:has([data-selection-bar]) {
-  --spacing-notice-lift: 132px;
-  --spacing-toast-bottom: calc(132px + env(safe-area-inset-bottom));
-  @media (width >= 1000px) {
-    --spacing-notice-lift: 94px;
-    --spacing-toast-bottom: 94px;
-  }
+  --spacing-notice-lift: calc(
+    var(--spacing-bar-height) + var(--spacing-bar-lift) + var(--spacing-bar-above)
+  );
+  --spacing-toast-bottom: calc(var(--spacing-notice-lift) + env(safe-area-inset-bottom));
+  --spacing-bar-room: calc(
+    var(--spacing-bar-height) + var(--spacing-bar-lift) + env(safe-area-inset-bottom) +
+      var(--spacing-bar-clear) - var(--spacing-bar-covered)
+  );
 }
 
 /* Chromium: a date input keeps focus in its inner fields, so only :focus-within matches it. */
@@ -1758,6 +1771,7 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
       --spacing-group-head: 42px;
       --spacing-dated-row: var(--spacing-row);
       --text-group-title: 1.27rem;
+      --text-question: 1.12rem;
       --text-preview: 0.84rem;
       --text-preview--letter-spacing: -0.019em;
       --text-preview-amount: 0.84rem;
@@ -1782,8 +1796,9 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
       --radius-bar: 38px;
       --spacing-bar-pad: 13px;
       --spacing-bar-lift: 22px;
-      --spacing-bar-room: 140px;
-      --spacing-bar-clearance: 104px;
+      --spacing-bar-height: 60px;
+      --spacing-bar-clear: 58px;
+      --spacing-bar-covered: 0px;
       --spacing-notice-lift: 22px;
       --radius-input: 8px;
       --radius-action: 8px;
@@ -1820,6 +1835,7 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
   @media (width <= 365px) {
     :root {
       --text-bar: 0.83rem;
+      --text-bar-more: 0.83rem;
       --spacing-bar-glyph: 16px;
       --spacing-bar-gap: 4px;
       --spacing-bar-pad: 6px;

@@ -25,6 +25,9 @@ export function undoReference(
   };
 }
 
+export const replacesUndo = ({updated, undoId}: {updated: number} & BankTransactionUndoReference) =>
+  updated > 0 || undoId !== undefined;
+
 export function undoFailure(error: unknown): 'gone' | 'unknown' | 'failed' {
   if (
     errorCode(error, BANK_TRANSACTION_UNDO_ERROR_CODES) ||

@@ -22,10 +22,12 @@ export function useRowSelection(listedIds: readonly string[], key: string, limit
     if (range && from >= 0 && to >= 0) {
       for (const rangeId of listedIds.slice(Math.min(from, to), Math.max(from, to) + 1))
         ids.add(rangeId);
-    } else if (!ids.delete(id)) ids.add(id);
-    if (ids.size > limit) return false;
-    select(ids, id);
-    return true;
+    } else if (ids.delete(id)) {
+      select(ids, id);
+      return ids.size;
+    } else ids.add(id);
+    if (ids.size <= limit) select(ids, id);
+    return ids.size;
   };
 
   return {

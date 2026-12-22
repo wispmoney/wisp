@@ -51,6 +51,7 @@ const SHEET = '[data-layer]';
 const NEWSREADER = 'Newsreader Variable';
 
 const INK = {light: '#211b1f', dark: '#faf7f6', lightWide: '#221c1f', darkWide: '#faf6f7'};
+const INK_SOFT = {light: '#423a40', dark: '#ede6e8', lightWide: '#4c4248', darkWide: '#ded6db'};
 const INK_QUIET = {light: '#6c6167', dark: '#b9adb4', lightWide: '#70646a', darkWide: '#b3a9b0'};
 const ACTION = {light: '#98335a', dark: '#ffa7be', lightWide: '#97305a', darkWide: '#ffa7be'};
 const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide: '#121113'};
@@ -978,12 +979,19 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'bar',
       part: '[role=status]',
-      both: {fontSize: 14.4, fontWeight: '555', lineHeight: 17.71},
+      both: {fontFamily: GEIST, fontSize: 14.4, fontWeight: '555', lineHeight: 17.71},
       ...paint('color', INK),
     },
     {
       sample: 'bar-action',
-      both: {height: 44, fontSize: 14.08, fontWeight: '520', columnGap: 7, paddingLeft: 10},
+      both: {
+        height: 44,
+        fontFamily: GEIST,
+        fontSize: 14.08,
+        fontWeight: '520',
+        columnGap: 7,
+        paddingLeft: 10,
+      },
       wide: {paddingLeft: 13},
       ...paint('color', INK),
     },
@@ -995,8 +1003,41 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...FOCUS,
       both: {...FOCUS.both, borderRadius: '24px'},
     },
+    {
+      sample: 'bar',
+      part: 'button:nth-of-type(2)',
+      both: {height: 44, fontSize: 14.08, fontWeight: '550'},
+      ...paint('color', ACTION),
+    },
     {sample: 'bar-disabled', ...paint('color', INK_QUIET)},
+    {sample: 'bar-unavailable', ...paint('color', INK_QUIET)},
+    {
+      sample: 'bar-saving',
+      part: 'button[aria-label="Cancel selection"]',
+      both: {width: 44, height: 44, opacity: '0.5'},
+    },
+    {
+      sample: 'bar-unconfirmed',
+      part: '[role=group] > div:last-child > div:last-child > button',
+      both: {height: 44, fontSize: 14.08},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'bar-offline',
+      part: '[role=group] > div:last-child > div:last-child > button',
+      both: {height: 44, fontSize: 14.08},
+      ...paint('color', INK_QUIET),
+    },
     {sample: 'bar-saving', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
+  ],
+  'Failed read': [
+    {
+      sample: 'failed-read',
+      part: 'p',
+      both: {fontFamily: GEIST, fontSize: 12.8, fontWeight: '420', paddingTop: 14},
+      ...paint('color', INK_SOFT),
+    },
+    {sample: 'failed-read', part: 'button', both: {height: 22}, ...paint('color', ACTION)},
   ],
   'Preview row': [
     {sample: 'preview-row', part: 'div', both: {height: 56, columnGap: 10}},

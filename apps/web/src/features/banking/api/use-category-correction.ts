@@ -19,7 +19,7 @@ import {
   sendCategoryCorrection,
 } from './send-category-correction';
 import {useIsWritingTransaction, writeTransactions} from './transaction-writes';
-import {type UndoReference, undoFailure, undoReference} from './undo-reference';
+import {type UndoReference, replacesUndo, undoFailure, undoReference} from './undo-reference';
 import {
   type CorrectionAttempt,
   UnconfirmedSaveError,
@@ -112,6 +112,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
             onLost: () => setPhase('checking'),
           }),
         stored: ({transaction}) => transaction,
+        changedSomething: replacesUndo,
         refresh: () => refreshAfter(),
       }),
   });

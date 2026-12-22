@@ -515,3 +515,16 @@ export async function scrollUnderFinger(page: Page, area: Area, browserName: str
   if (browserName !== 'chromium') return wheelDown(page, area);
   await swipe(page, area.x + area.width / 2, area.y + area.height - 20, area.y + 20);
 }
+
+export async function expectOwnFonts(scope: Locator) {
+  const borrowed = await scope.evaluate((root) =>
+    [root, ...root.querySelectorAll('*')]
+      .filter((element) => element.getClientRects().length > 0)
+      .filter((element) =>
+        [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim()),
+      )
+      .filter((element) => !/^"?(Geist|Newsreader) /.test(getComputedStyle(element).fontFamily))
+      .map((element) => `${element.tagName} ${element.textContent?.trim().slice(0, 40)}`),
+  );
+  expect(borrowed, 'text in a font its part does not set').toEqual([]);
+}

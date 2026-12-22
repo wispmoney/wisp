@@ -63,6 +63,8 @@ const twMerge = extendTailwindMerge({
           'effect-after',
           'bar',
           'bar-count',
+          'bar-more',
+          'question',
           'preview',
           'preview-amount',
         ],

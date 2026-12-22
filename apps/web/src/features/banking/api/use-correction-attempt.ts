@@ -16,6 +16,8 @@ const saysNothingWasSaved = (error: unknown) =>
 
 export const UNCONFIRMED_SAVE = "Couldn't confirm whether the change was saved";
 
+export const LEFT_UNCONFIRMED = `${UNCONFIRMED_SAVE}. Check it before you try again.`;
+
 export class UnconfirmedSaveError extends Error {
   constructor(
     public saveId: string,
@@ -86,10 +88,7 @@ export function useCorrectionAttempt<Change extends object, Answer>(
         setUnconfirmed(attempt);
         throw new UnconfirmedSaveError(attempt.saveId, `${UNCONFIRMED_SAVE}. Try again.`);
       }
-      throw new UnconfirmedSaveError(
-        attempt.saveId,
-        `${UNCONFIRMED_SAVE}. Check it before you try again.`,
-      );
+      throw new UnconfirmedSaveError(attempt.saveId, LEFT_UNCONFIRMED);
     }
   };
   const repeat = (attempt: CorrectionAttempt<Change>) => run(attempt, true);

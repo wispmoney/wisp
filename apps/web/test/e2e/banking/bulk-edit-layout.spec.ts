@@ -115,6 +115,17 @@ for (const {width, hasTouch} of [
           expect(box.x).toBeGreaterThanOrEqual(12);
           expect(box.x + box.width).toBeLessThanOrEqual(width - 12);
           await expectNoHorizontalOverflow(page);
+          await bulk.start.click();
+          await expectBarFits(page, width);
+          const [lifted, under] = await Promise.all([boxOf(toast), boxOf(bulk.bar)]);
+          expect(lifted.y + lifted.height, 'the toast is clear of the bar').toBeLessThan(under.y);
+          await rowParts(rows.first()).open.click();
+          await bulk.chooseCategory(HOUSING);
+          const title = bulk.sheet.getByRole('heading', {name: 'Review changes'});
+          expect(
+            await title.evaluate((heading) => heading.scrollWidth - heading.clientWidth),
+            'the whole title shows',
+          ).toBeLessThanOrEqual(0);
         });
       });
   });

@@ -5,10 +5,9 @@ import type {UndoReference} from './undo-reference';
 
 export type UndoableBulkEdit = UndoReference & {
   refresh: () => Promise<unknown>;
-  onForgotten?: () => void;
 };
 
-type Kept = {edit: UndoableBulkEdit; release: () => void};
+type Kept = {edit: UndoableBulkEdit; release: () => void; closeOffer?: () => void};
 
 function createKeeper() {
   let kept: Kept | null = null;
@@ -17,7 +16,7 @@ function createKeeper() {
     const before = kept;
     kept = next;
     before?.release();
-    before?.edit.onForgotten?.();
+    before?.closeOffer?.();
     for (const listener of listeners) listener();
   };
   return {
@@ -38,6 +37,11 @@ function createKeeper() {
           session.removeEventListener('abort', forget);
         },
       });
+    },
+    offer: (edit: UndoableBulkEdit, close: () => void) => {
+      if (kept?.edit !== edit) return;
+      kept.closeOffer?.();
+      kept.closeOffer = close;
     },
     forget: () => {
       if (kept) change(null);
@@ -62,6 +66,14 @@ export const keepLastBulkEdit = (
   edit: UndoableBulkEdit,
   session: AbortSignal,
 ) => keeperOf(queryClient).keep(edit, session);
+
+export const lastBulkEdit = (queryClient: QueryClient) => keeperOf(queryClient).current();
+
+export const offerLastBulkUndo = (
+  queryClient: QueryClient,
+  edit: UndoableBulkEdit,
+  close: () => void,
+) => keeperOf(queryClient).offer(edit, close);
 
 export const forgetLastBulkEdit = (queryClient: QueryClient) => keeperOf(queryClient).forget();
 

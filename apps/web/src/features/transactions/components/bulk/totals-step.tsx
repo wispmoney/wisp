@@ -1,6 +1,7 @@
 import {PreviewRow} from '@/components/core/preview-row';
 import {Tabs} from '@/components/core/tabs';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
+import {cn} from '@/utils/cn';
 
 import {shortDate, signedAmount} from '../../utils/lines';
 import {Leading} from '../transaction-row';
@@ -8,15 +9,17 @@ import {type BulkDraft, mayDifferInTotals} from './bulk-draft';
 
 const EXAMPLES = 3;
 
-export function BulkTotalsStep({
-  draft,
-  onChange,
+function Question({
+  leaveOut,
+  one,
+  hasMovements,
+  isAsked,
 }: {
-  draft: BulkDraft;
-  onChange: (leaveOut: boolean) => void;
+  leaveOut: boolean;
+  one: boolean;
+  hasMovements: boolean;
+  isAsked: boolean;
 }) {
-  const {leaveOut, rows, selected} = draft;
-  const one = selected === 1;
   const effect = () => {
     if (leaveOut)
       return one
@@ -26,29 +29,55 @@ export function BulkTotalsStep({
       ? 'It counts toward income or spending again.'
       : 'They count toward income or spending again.';
   };
-  const hasMovements = rows.some(({cashFlowTreatment}) => cashFlowTreatment === 'INTERNAL');
   return (
-    <div className='flex flex-col'>
-      {mayDifferInTotals(draft) && (
-        <div className='pb-3'>
-          <Tabs
-            label='In totals'
-            value={leaveOut ? 'out' : 'in'}
-            onValueChange={(value) => onChange(value === 'out')}
-            items={[
-              {value: 'out', label: 'Leave out'},
-              {value: 'in', label: 'Count again'},
-            ]}
-          />
-        </div>
-      )}
-      <h3 className='font-display text-target text-ink'>
+    <div className={cn(!isAsked && 'invisible')}>
+      <h3 className='mt-3 pt-display-top font-display text-question text-ink'>
         {leaveOut ? 'Leave out of income and spending?' : 'Count in totals again?'}
       </h3>
       <p className='pt-2 pb-1.5 text-detail text-ink-quiet'>
         {effect()}
         {!leaveOut && hasMovements && " Own transfers and currency exchanges still don't count."}
       </p>
+    </div>
+  );
+}
+
+export function BulkTotalsStep({
+  draft,
+  onChange,
+}: {
+  draft: BulkDraft;
+  onChange: (leaveOut: boolean) => void;
+}) {
+  const {leaveOut, rows, selected} = draft;
+  const canGoEitherWay = mayDifferInTotals(draft);
+  const hasMovements = rows.some(({cashFlowTreatment}) => cashFlowTreatment === 'INTERNAL');
+  return (
+    <div className='flex flex-col'>
+      {canGoEitherWay && (
+        <Tabs
+          label='In totals'
+          value={leaveOut ? 'out' : 'in'}
+          onValueChange={(value) => onChange(value === 'out')}
+          items={[
+            {value: 'out', label: 'Leave out'},
+            {value: 'in', label: 'Count again'},
+          ]}
+        />
+      )}
+      <div className='grid *:col-start-1 *:row-start-1'>
+        {[true, false]
+          .filter((way) => canGoEitherWay || way === leaveOut)
+          .map((way) => (
+            <Question
+              key={String(way)}
+              leaveOut={way}
+              one={selected === 1}
+              hasMovements={hasMovements}
+              isAsked={way === leaveOut}
+            />
+          ))}
+      </div>
       <ul aria-label='Transactions to change'>
         {rows.slice(0, EXAMPLES).map((row) => (
           <li key={row.id}>

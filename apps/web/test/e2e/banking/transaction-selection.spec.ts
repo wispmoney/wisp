@@ -203,6 +203,51 @@ test.describe('on a computer', () => {
     await expect(bulk.count).toHaveText('1 selected');
     await rowParts(list.rows.nth(count - 3)).open.click({modifiers: ['Shift']});
     await expect(bulk.count).toHaveText('500 selected');
+
+    await bulk.all.click();
+    await expect(bulk.count).toHaveText('502 selected');
+    await rowParts(list.rows.nth(count - 1)).open.click();
+    await expect(bulk.count).toHaveText('501 selected');
+    await expect(notice(page).root).toHaveText('Select up to 500, or all 502 at once');
+    await expect(bulk.totals).toBeDisabled();
+    await rowParts(list.rows.nth(count - 2)).open.click();
+    await expect(bulk.count).toHaveText('500 selected');
+    await expect(bulk.totals).toBeEnabled();
+  });
+
+  test('Select with a transaction open closes it and leaves focus on Cancel selection', async ({
+    page,
+    bankData,
+  }) => {
+    const {bulk, row, details} = await openHistory(page, bankData);
+    await row(2).open.click();
+    await expect(details.root).toBeVisible();
+    await bulk.start.focus();
+    await page.keyboard.press('Enter');
+    await expect(details.root).toHaveCount(0);
+    await expect(page).not.toHaveURL(/transactionId/);
+    await nextFrames(page);
+    await expect(bulk.cancel).toBeFocused();
+  });
+
+  test('the bar keeps its size and place when All and Clear change what is picked', async ({
+    page,
+    bankData,
+  }) => {
+    const {bulk, row} = await openHistory(page, bankData);
+    await bulk.start.click();
+    await row(0).open.click();
+    await animationsSettled(bulk.bar);
+    const parts = [bulk.bar, bulk.cancel, bulk.category, bulk.tag, bulk.totals];
+    const before = await Promise.all(parts.map(boxOf));
+    const [category, tag, totals] = before.slice(2);
+    expect([tag.width, totals.width]).toEqual([category.width, category.width]);
+    await bulk.all.click();
+    await expect(bulk.count).toHaveText('120 selected');
+    expect(layoutShifts(before, await Promise.all(parts.map(boxOf)))).toEqual([]);
+    await bulk.clear.click();
+    await expect(bulk.count).toHaveText('0 selected');
+    expect(layoutShifts(before, await Promise.all(parts.map(boxOf)))).toEqual([]);
   });
 });
 

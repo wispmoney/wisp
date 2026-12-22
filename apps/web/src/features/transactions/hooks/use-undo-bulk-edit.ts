@@ -5,6 +5,7 @@ import {useNotice} from '@/components/core/use-notice';
 import {
   type UndoableBulkEdit,
   forgetLastBulkEdit,
+  offerLastBulkUndo,
   useLastBulkEdit,
 } from '@/features/banking/api/last-bulk-edit';
 import {writeTransactions} from '@/features/banking/api/transaction-writes';
@@ -38,8 +39,8 @@ export function useUndoBulkEdit() {
       }),
   });
   const offerUndo = (edit: UndoableBulkEdit, text: string, label = 'Undo') => {
-    const shown = notice(text, {label, run: () => undo(edit)});
-    edit.onForgotten = shown.close;
+    const {close} = notice(text, {label, run: () => undo(edit)});
+    offerLastBulkUndo(queryClient, edit, close);
   };
   const undo = async (edit: UndoableBulkEdit): Promise<void> => {
     try {
@@ -58,6 +59,8 @@ export function useUndoBulkEdit() {
   };
   return {offerUndo, undo};
 }
+
+export const UNDO_LAST_BULK_EDIT = 'Undo last bulk edit';
 
 export function useMenuUndo() {
   const edit = useLastBulkEdit();

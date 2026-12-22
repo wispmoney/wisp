@@ -15,10 +15,15 @@ export function bulkEditing(page: Page) {
     category: bar.getByRole('button', {name: 'Category', exact: true}),
     tag: bar.getByRole('button', {name: 'Tag', exact: true}),
     totals: bar.getByRole('button', {name: /^(Leave out|Count again)$/}),
+    state: bar.getByRole('button', {name: /^(Saving…|Checking…|Couldn't confirm|Offline)/}),
     checkAgain: bar.getByRole('button', {name: "Couldn't confirm · Check again"}),
     start: page.getByRole('main').getByRole('button', {name: 'Select', exact: true}),
     sheet,
     save,
+    closeSheet: async () => {
+      await sheet.getByRole('button', {name: 'Close', exact: true}).click();
+      await sheet.waitFor({state: 'detached'});
+    },
     option: (name: string) => sheet.getByRole('option', {name, exact: true}),
     similar: sheet.getByRole('switch', {name: 'Include similar transactions'}),
     similarRows: sheet.getByRole('list', {name: 'Similar transactions'}).getByRole('listitem'),
@@ -53,6 +58,7 @@ export function notice(page: Page) {
   return {
     root,
     undo: root.getByRole('button', {name: 'Undo', exact: true}),
+    undoLast: root.getByRole('button', {name: 'Undo last bulk edit', exact: true}),
     tryAgain: root.getByRole('button', {name: 'Try again', exact: true}),
     close: root.getByRole('button', {name: 'Close', exact: true}),
   };

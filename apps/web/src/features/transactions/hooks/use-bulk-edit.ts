@@ -3,12 +3,17 @@ import type {BankTransactionUndoReference} from '@wisp/contracts';
 import {useEffect, useRef, useState} from 'react';
 
 import {useNotice} from '@/components/core/use-notice';
-import {type UndoableBulkEdit, keepLastBulkEdit} from '@/features/banking/api/last-bulk-edit';
+import {
+  type UndoableBulkEdit,
+  keepLastBulkEdit,
+  lastBulkEdit,
+} from '@/features/banking/api/last-bulk-edit';
 import {writeTransactions} from '@/features/banking/api/transaction-writes';
-import {undoReference} from '@/features/banking/api/undo-reference';
+import {replacesUndo, undoReference} from '@/features/banking/api/undo-reference';
 import type {CorrectionPhase} from '@/features/banking/api/use-category-correction';
 import {
   type CorrectionAttempt,
+  LEFT_UNCONFIRMED,
   UnconfirmedSaveError,
   sendCorrection,
   useCorrectionAttempt,
@@ -18,7 +23,7 @@ import {getSessionSignal, isReportedElsewhere} from '@/utils/api';
 
 import {type BulkEdit, bulkOutcome, bulkRequest} from '../utils/bulk-edits';
 import {correctionFailure} from '../utils/details';
-import {useUndoBulkEdit} from './use-undo-bulk-edit';
+import {UNDO_LAST_BULK_EDIT, useUndoBulkEdit} from './use-undo-bulk-edit';
 
 type BulkAnswer = {updated: number} & BankTransactionUndoReference;
 
@@ -35,6 +40,7 @@ export function useBulkEdit({isSheetOpen, onSaved}: {isSheetOpen: boolean; onSav
         kind: attempt.kind,
         ids,
         send: () => sendCorrection<BulkAnswer, object>(path, {...body, saveId: attempt.saveId}),
+        changedSomething: replacesUndo,
         refresh: () => refresh(queryClient),
       });
     },
@@ -55,6 +61,23 @@ export function useBulkEdit({isSheetOpen, onSaved}: {isSheetOpen: boolean; onSav
     };
   }, [isSheetOpen]);
 
+  const leaving = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    leaving.current =
+      unconfirmed && !isPending
+        ? () => {
+            notice(LEFT_UNCONFIRMED);
+            void bulkRequest(unconfirmed).refresh(queryClient);
+          }
+        : null;
+  });
+  useEffect(() => {
+    const session = getSessionSignal();
+    return () => {
+      if (!session.aborted) leaving.current?.();
+    };
+  }, []);
+
   const settle = async (edit: BulkEdit, sent: Promise<BulkAnswer>) => {
     const session = getSessionSignal();
     setFailed(false);
@@ -70,7 +93,11 @@ export function useBulkEdit({isSheetOpen, onSaved}: {isSheetOpen: boolean; onSav
         };
         keepLastBulkEdit(queryClient, undoable, session);
         offerUndo(undoable, text);
-      } else notice(text);
+      } else {
+        const earlier = lastBulkEdit(queryClient);
+        if (earlier) offerUndo(earlier, text, UNDO_LAST_BULK_EDIT);
+        else notice(text);
+      }
       onSaved();
     } catch (error) {
       if (isReportedElsewhere(error)) return;

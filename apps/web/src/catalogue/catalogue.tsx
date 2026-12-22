@@ -29,6 +29,7 @@ import {Badge} from '@/components/core/badge';
 import {Button, TextLink} from '@/components/core/button';
 import {Card} from '@/components/core/card';
 import {EmptyState} from '@/components/core/empty-state';
+import {FailedRead} from '@/components/core/failed-read';
 import {SearchField} from '@/components/core/field';
 import {FilterChip} from '@/components/core/filter-chip';
 import {GroupHeading} from '@/components/core/group-heading';
@@ -40,7 +41,7 @@ import {PreviewRow} from '@/components/core/preview-row';
 import {Row, RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
-import {BarAction, SelectionBar} from '@/components/core/selection-bar';
+import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
 import {Total} from '@/components/core/total';
 import {BankDot, NavItemContent} from '@/components/shell/nav-item';
 import {NAV, NAV_ITEM, PROFILE, PROFILE_MARK} from '@/components/shell/nav-look';
@@ -58,19 +59,29 @@ const SPENT = [
 
 function SampleBar({
   sample,
+  selected,
+  children,
   ...props
-}: Pick<ComponentProps<typeof SelectionBar>, 'count' | 'instead' | 'children'> & {
-  sample?: string;
+}: Pick<ComponentProps<typeof SelectionBar>, 'instead' | 'isCancelDisabled' | 'children'> & {
+  sample: string;
+  selected: number;
 }) {
+  const [isAll, setIsAll] = useState(false);
   return (
     <div data-sample={sample}>
       <SelectionBar
         label='Sample selection'
-        cancel={{label: 'Cancel selection', onPress: () => undefined}}
-        more={{label: 'All 1,284', onPress: () => undefined}}
+        selected={isAll ? 1284 : selected}
+        matching={1284}
+        isAll={isAll}
+        onAll={() => setIsAll(true)}
+        onNone={() => setIsAll(false)}
+        onCancel={() => undefined}
         className='static!'
         {...props}
-      />
+      >
+        {children ?? <BarAction icon={<Shapes />}>Category</BarAction>}
+      </SelectionBar>
     </div>
   );
 }
@@ -280,12 +291,12 @@ const SAMPLE_NAV = [
 export function Catalogue() {
   const dark = document.documentElement.classList.contains('dark');
   return (
-    <div className='min-h-dvh bg-paper px-edge pb-16 font-text text-copy text-ink'>
+    <div className='min-h-dvh bg-paper px-edge pb-16 text-copy text-ink'>
       <header className='flex min-h-17 items-center justify-between gap-4'>
         <h1 className='font-display text-title'>Catalogue</h1>
         <a
           href={dark ? '?theme=light' : '?theme=dark'}
-          className='hit-area -mx-3 inline-flex min-h-link press items-center rounded-focus px-3 text-link text-action'
+          className='hit-area -mx-3 inline-flex min-h-link press items-center rounded-focus px-3 font-text text-link text-action'
         >
           {dark ? 'Light theme' : 'Dark theme'}
         </a>
@@ -299,7 +310,7 @@ export function Catalogue() {
         <ul>
           {TEXT_STYLES.map(([name, className, sample]) => (
             <li key={name} className='flex flex-col gap-1 border-b border-rule py-3'>
-              <span className='text-detail text-ink-quiet'>{name}</span>
+              <span className='font-text text-detail text-ink-quiet'>{name}</span>
               <span data-sample={`text-${name}`} className={className}>
                 {sample}
               </span>
@@ -556,7 +567,7 @@ export function Catalogue() {
         <h3 className='pt-8 pb-3 font-text text-row'>Inside a sentence</h3>
         <Specimens>
           <Specimen state='Default'>
-            <p className='text-message text-ink-soft'>
+            <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
               <Button data-sample='inline' variant='inline'>
                 Try again
@@ -564,7 +575,7 @@ export function Catalogue() {
             </p>
           </Specimen>
           <Specimen state='Hover'>
-            <p className='text-message text-ink-soft'>
+            <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
               <Button data-sample='inline-hover' data-force='hover' variant='inline'>
                 Try again
@@ -572,7 +583,7 @@ export function Catalogue() {
             </p>
           </Specimen>
           <Specimen state='Focus'>
-            <p className='text-message text-ink-soft'>
+            <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
               <Button data-sample='inline-focus' data-force='focus' variant='inline'>
                 Try again
@@ -580,7 +591,7 @@ export function Catalogue() {
             </p>
           </Specimen>
           <Specimen state='Pressed'>
-            <p className='text-message text-ink-soft'>
+            <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
               <Button data-force='press' variant='inline'>
                 Try again
@@ -588,7 +599,7 @@ export function Catalogue() {
             </p>
           </Specimen>
           <Specimen state='Disabled'>
-            <p className='text-message text-ink-soft'>
+            <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
               <Button data-sample='inline-disabled' disabled variant='inline'>
                 Try again
@@ -596,7 +607,7 @@ export function Catalogue() {
             </p>
           </Specimen>
           <Specimen state='Waiting'>
-            <p className='text-message text-ink-soft'>
+            <p className='font-text text-message text-ink-soft'>
               Not everything is up to date.
               <Button data-sample='inline-busy' busy variant='inline'>
                 Try again
@@ -1091,33 +1102,86 @@ export function Catalogue() {
 
       <Chapter id='selection' title='Selection bar'>
         <div className='grid gap-6'>
-          <Specimen state='Rows picked, with a hovered, a focused and a disabled action'>
-            <SampleBar sample='bar' count='3 selected'>
+          <Specimen state='Rows picked, with a hovered, a focused and an unavailable action'>
+            <SampleBar sample='bar' selected={3}>
               <BarAction icon={<Shapes />} data-sample='bar-action' data-force='hover'>
                 Category
               </BarAction>
               <BarAction icon={<Tag />} data-sample='bar-focus' data-force='focus'>
                 Tag
               </BarAction>
-              <BarAction icon={<CircleSlash2 />} data-sample='bar-disabled' disabled>
+              <BarAction icon={<CircleSlash2 />} data-sample='bar-unavailable' unavailable>
                 Leave out
               </BarAction>
             </SampleBar>
           </Specimen>
-          <Specimen state='Saving, with a long count'>
+          <Specimen state='Nothing picked yet'>
+            <SampleBar sample='bar-none' selected={0}>
+              <BarAction icon={<Shapes />} data-sample='bar-disabled' disabled>
+                Category
+              </BarAction>
+            </SampleBar>
+          </Specimen>
+          <Specimen state='Saving, when Cancel is off'>
             <SampleBar
               sample='bar-saving'
-              count='1,234,567 selected'
+              selected={1234567}
+              isCancelDisabled
               instead={
-                <BarAction icon={<RotateCcw />} busy>
+                <BarState icon={<RotateCcw />} busy>
                   Saving…
-                </BarAction>
+                </BarState>
               }
             >
-              <BarAction icon={<Shapes />}>Category</BarAction>
+              {null}
+            </SampleBar>
+          </Specimen>
+          <Specimen state='Unconfirmed'>
+            <SampleBar
+              sample='bar-unconfirmed'
+              selected={3}
+              instead={
+                <BarState icon={<RotateCcw />} onPress={() => undefined}>
+                  {"Couldn't confirm\u00a0· Check again"}
+                </BarState>
+              }
+            >
+              {null}
+            </SampleBar>
+          </Specimen>
+          <Specimen state='Unconfirmed while offline'>
+            <SampleBar
+              sample='bar-offline'
+              selected={3}
+              instead={
+                <BarState icon={<RotateCcw />} unavailable>
+                  {'Offline\u00a0· Connect to check'}
+                </BarState>
+              }
+            >
+              {null}
             </SampleBar>
           </Specimen>
         </div>
+      </Chapter>
+
+      <Chapter id='failed-read' title='A part that failed to load'>
+        <Specimens>
+          <Specimen state='Default'>
+            <div data-sample='failed-read'>
+              <FailedRead
+                text="Couldn't load your tags."
+                onRetry={() => new Promise((resolve) => setTimeout(resolve, 1000))}
+              />
+            </div>
+          </Specimen>
+          <Specimen state='With a reason'>
+            <FailedRead
+              text="Couldn't find similar transactions. You're offline."
+              onRetry={() => Promise.resolve()}
+            />
+          </Specimen>
+        </Specimens>
       </Chapter>
 
       <Chapter id='loading' title='Loading'>

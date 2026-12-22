@@ -32,7 +32,7 @@ function Notices() {
       data-notice
       className='flex max-w-full items-center gap-3 rounded-notice bg-ink py-0.75 pr-1 pl-4 font-text text-notice text-paper shadow-notice [--color-action:var(--color-action-inverse)] data-limited:hidden'
     >
-      <Toast.Title className='mr-1.5 min-w-0' />
+      <Toast.Title className='mr-1.5 min-w-0 font-text' />
       <Toast.Action
         render={({children, ...props}) => (
           <Button variant='text' busy={toast.type === 'loading'} {...props}>

@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import {type ReactNode, useEffect, useEffectEvent, useRef, useState} from 'react';
+import {flushSync} from 'react-dom';
 
 import {ACTION_LINK} from '@/components/core/action-link';
 import {Button} from '@/components/core/button';
@@ -140,32 +141,38 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   };
   const bulk = useBulkEdit({isSheetOpen: bulkSheet?.open ?? false, onSaved: endPicking});
   const isLocked = bulk.sent !== null;
+  const isListCurrent = !pages.isPlaceholderData;
   const picking = selection.isActive || isLocked;
+  if (bulkSheet?.open && !picking) setBulkSheet({...bulkSheet, open: false});
   const wasPicking = useRef(false);
   useEffect(() => {
     if (wasPicking.current && !picking) {
       const origin = pickingFrom.current;
       const fallback = document.querySelector<HTMLElement>('main [data-details-fallback]');
-      (origin?.isConnected ? origin : fallback)?.focus({preventScroll: true});
+      const canReturn = origin?.isConnected && !origin.matches(':disabled');
+      (canReturn ? origin : fallback)?.focus({preventScroll: true});
     }
     wasPicking.current = picking;
   }, [picking]);
   const pickNone = (from: HTMLElement | null) => {
     pickingFrom.current = from;
-    if (transactionId) closeTransaction(false);
-    selection.selectNone();
-    requestAnimationFrame(() => cancelPicking.current?.focus({preventScroll: true}));
+    flushSync(selection.selectNone);
+    const cancel = cancelPicking.current!;
+    cancel.focus({preventScroll: true});
+    requestAnimationFrame(() => cancel.focus({preventScroll: true}));
+    if (transactionId) closeTransaction(false, cancel);
   };
+  const sayTooMany = () =>
+    notice(
+      `Select up to ${BANK_TRANSACTION_BULK_MAX_IDS}, or all ${total.toLocaleString()} at once`,
+    );
   const pick = (id: string, {range, from}: {range?: boolean; from?: HTMLElement} = {}) => {
-    if (isLocked) return;
+    if (isLocked || !isListCurrent) return;
     if (!picking) {
       pickingFrom.current = from ?? null;
       if (transactionId) closeTransaction(false, from);
     }
-    if (!selection.toggle(id, {range}))
-      notice(
-        `Select up to ${BANK_TRANSACTION_BULK_MAX_IDS}, or all ${total.toLocaleString()} at once`,
-      );
+    if (selection.toggle(id, {range}) > BANK_TRANSACTION_BULK_MAX_IDS) sayTooMany();
   };
   const onEscape = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
@@ -183,6 +190,8 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       ? {filter: toBankTransactionFilter(filters)}
       : {transactionIds: selection.selectedIds},
     selected: selection.allMatching ? total : selection.selectedIds.length,
+    matching: total,
+    filters: selection.allMatching ? filters : null,
     rows: rows.filter(({id}) => selection.isSelected(id)),
   };
 
@@ -319,32 +328,34 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     <div
       ref={groupTop}
       data-testid='transactions-toolbar'
-      className='sticky top-0 z-20 -mx-edge bg-paper px-edge pt-2 pb-1 wide:mx-0 wide:px-0'
+      inert={picking || undefined}
+      className={cn(
+        'sticky top-0 z-20 -mx-edge bg-paper px-edge pt-2 pb-1 wide:mx-0 wide:px-0',
+        picking && '*:opacity-80',
+      )}
     >
-      <div inert={picking || undefined} className={cn(picking && 'opacity-80')}>
-        <div className='flex items-center gap-2.25'>
-          <LedgerSearch search={filters.search} />
-          <Button
-            ref={filtersButton}
-            variant='field'
-            aria-haspopup='dialog'
-            data-active={chips.length > 0 || filters.date ? '' : undefined}
-            icon={<SlidersHorizontal />}
-            onClick={(event) => openLayer(event.currentTarget)}
-          >
-            <span className='max-wide:sr-only'>
-              Filters{filterCount > 0 ? ` · ${filterCount}` : ''}
-            </span>
-          </Button>
-        </div>
-        <FilterChips
-          chips={chips}
-          onEdit={(facet, opener) => openLayer(opener, facet)}
-          onRemove={removeChip}
-          onClear={clearChips}
-          fallbackFocus={() => filtersButton.current?.focus()}
-        />
+      <div className='flex items-center gap-2.25'>
+        <LedgerSearch search={filters.search} />
+        <Button
+          ref={filtersButton}
+          variant='field'
+          aria-haspopup='dialog'
+          data-active={chips.length > 0 || filters.date ? '' : undefined}
+          icon={<SlidersHorizontal />}
+          onClick={(event) => openLayer(event.currentTarget)}
+        >
+          <span className='max-wide:sr-only'>
+            Filters{filterCount > 0 ? ` · ${filterCount}` : ''}
+          </span>
+        </Button>
       </div>
+      <FilterChips
+        chips={chips}
+        onEdit={(facet, opener) => openLayer(opener, facet)}
+        onRemove={removeChip}
+        onClear={clearChips}
+        fallbackFocus={() => filtersButton.current?.focus()}
+      />
     </div>
   );
 
@@ -372,6 +383,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         <MoreMenu
           filters={filters}
           isEmpty={rows.length === 0}
+          canSelect={isListCurrent}
           disabled={picking}
           onSelect={() => pickNone(startButton.current)}
         />
@@ -407,7 +419,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           picking={{
             active: picking,
             isPicked: selection.isSelected,
-            isLocked,
+            isLocked: isLocked || !isListCurrent,
             toggle: pick,
           }}
           onOpen={openTransaction}
@@ -434,14 +446,13 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     <BulkEditing
       isPicking={picking}
       picks={picks}
-      total={total}
-      isAllMatching={selection.allMatching}
       save={bulk}
       sheet={bulkSheet}
       onSheet={setBulkSheet}
       onAll={selection.selectAllMatching}
       onNone={selection.selectNone}
       onEnd={endPicking}
+      onTooMany={sayTooMany}
       cancelRef={cancelPicking}
     />
   );
@@ -490,6 +501,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
               variant='text'
               className={cn('mr-0 ml-auto pr-0', picking && 'invisible')}
               ref={startButton}
+              disabled={!isListCurrent}
               onClick={(event) => pickNone(event.currentTarget)}
             >
               Select
@@ -534,19 +546,15 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   };
 
   const totalsSide = !transactionId && !isEmpty && !isError && !noMatches && (
-    <div
-      inert={picking || undefined}
-      className={cn(picking && '[&_:is(li,p,button:not(li_*))]:opacity-50')}
-    >
-      <ViewTotals
-        totals={totalsFailed ? undefined : totals}
-        settling={totalsPlaceholder}
-        filters={filters}
-        sortLabel={sortLabel(sort)}
-        onSort={(opener) => openLayer(opener, 'sort')}
-        onFlow={showFlow}
-      />
-    </div>
+    <ViewTotals
+      inactive={picking}
+      totals={totalsFailed ? undefined : totals}
+      settling={totalsPlaceholder}
+      filters={filters}
+      sortLabel={sortLabel(sort)}
+      onSort={(opener) => openLayer(opener, 'sort')}
+      onFlow={showFlow}
+    />
   );
   const side = wide && (
     <>
@@ -620,11 +628,13 @@ function GroupTop({
 function MoreMenu({
   filters,
   isEmpty,
+  canSelect,
   disabled,
   onSelect,
 }: {
   filters: BankTransactionSearchParams;
   isEmpty: boolean;
+  canSelect: boolean;
   disabled: boolean;
   onSelect: () => void;
 }) {
@@ -645,7 +655,7 @@ function MoreMenu({
           Undo last bulk edit
         </MenuItem>
       )}
-      <MenuItem icon={<ListChecks />} disabled={isEmpty} onSelect={onSelect}>
+      <MenuItem icon={<ListChecks />} disabled={isEmpty || !canSelect} onSelect={onSelect}>
         Select transactions
       </MenuItem>
       <MenuItem

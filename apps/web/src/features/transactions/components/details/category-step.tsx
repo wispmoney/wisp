@@ -1,4 +1,4 @@
-import type {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
+import type {BankTransactionCategory} from '@wisp/contracts';
 import {CircleHelp} from 'lucide-react';
 
 import {Mark} from '@/components/core/mark';
@@ -15,7 +15,7 @@ export function CategoryChoiceMark({
   className,
 }: {
   category: BankTransactionCategory | null;
-  size?: 'choice' | 'row' | 'effect';
+  size?: 'choice' | 'row' | 'effect' | 'preview';
   className?: string;
 }) {
   const meta = category ? BANK_TRANSACTION_CATEGORY_META[category] : null;
@@ -30,24 +30,25 @@ export function CategoryChoiceMark({
   );
 }
 
+const CATEGORIES = PICKABLE_CATEGORIES.map((category) => ({
+  value: category,
+  label: formatBankTransactionCategory(category),
+  mark: <CategoryChoiceMark category={category} />,
+})).sort((a, b) => a.label.localeCompare(b.label));
+
 export function CategoryStep({
-  transaction,
+  current,
   onChoose,
 }: {
-  transaction: BankTransaction;
+  current: BankTransactionCategory | null;
   onChoose: (category: BankTransactionCategory) => void;
 }) {
-  const items = PICKABLE_CATEGORIES.map((category) => ({
-    value: category,
-    label: formatBankTransactionCategory(category),
-    mark: <CategoryChoiceMark category={category} />,
-  })).sort((a, b) => a.label.localeCompare(b.label));
   return (
     <SearchList
       label='Find category'
-      items={items}
+      items={CATEGORIES}
       empty='No matching category'
-      value={transaction.category === 'NEEDS_REVIEW' ? null : transaction.category}
+      value={current === 'NEEDS_REVIEW' ? null : current}
       onValueChange={(value) => onChoose(value as BankTransactionCategory)}
     />
   );

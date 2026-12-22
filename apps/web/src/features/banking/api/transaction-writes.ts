@@ -28,6 +28,7 @@ export type TransactionWrite<Result> = {
   send: () => Promise<Result>;
   stored?: (result: Result) => BankTransaction | undefined;
   refresh?: (result: Result) => unknown;
+  changedSomething?: (result: Result) => boolean;
 };
 
 function createRecord() {
@@ -84,25 +85,9 @@ async function dropReadsInFlight(queryClient: QueryClient, ids: WrittenIds) {
   return dropped;
 }
 
-async function sendAsNewestChange<Result>(
-  queryClient: QueryClient,
-  kind: WriteKind,
-  send: () => Promise<Result>,
-) {
-  const replacesBulkUndo = kind !== 'undo';
-  try {
-    const result = await send();
-    if (replacesBulkUndo) forgetLastBulkEdit(queryClient);
-    return result;
-  } catch (error) {
-    if (replacesBulkUndo && mayHaveArrived(error)) forgetLastBulkEdit(queryClient);
-    throw error;
-  }
-}
-
 export async function writeTransactions<Result>(
   queryClient: QueryClient,
-  {kind, ids, send, stored, refresh}: TransactionWrite<Result>,
+  {kind, ids, send, stored, refresh, changedSomething = () => true}: TransactionWrite<Result>,
 ): Promise<Result> {
   const record = recordOf(queryClient);
   const earlier = record.inFlight().filter((write) => overlap(write.ids, ids));
@@ -113,7 +98,8 @@ export async function writeTransactions<Result>(
   try {
     await Promise.all(earlier.map(({settled}) => settled));
     if (session.aborted) throw new SessionChangedError('Session changed');
-    const result = await sendAsNewestChange(queryClient, kind, send);
+    const result = await send();
+    if (kind !== 'undo' && changedSomething(result)) forgetLastBulkEdit(queryClient);
     const updated = stored?.(result);
     const dropped = await dropReadsInFlight(queryClient, ids);
     if (updated) {

@@ -21,6 +21,7 @@ export type LayerProps = {
   onClose: () => void;
   onBack?: () => void;
   opener: Opener | (() => Opener);
+  returnTo?: () => Opener;
   panel?: HTMLElement | null;
   above?: boolean;
   action?: ReactNode;
@@ -118,7 +119,7 @@ export function LayerHeader({
           'min-w-0 truncate font-text text-ink outline-none',
           presentation === 'panel'
             ? 'flex-1 text-panel-title'
-            : 'px-[calc(var(--spacing-layer-button)+--spacing(3))] text-sheet-title',
+            : 'px-[calc(var(--spacing-layer-button)+--spacing(1))] text-sheet-title',
         )}
       >
         {title}
@@ -151,6 +152,7 @@ export function Layer({
   onClose,
   onBack,
   opener,
+  returnTo,
   panel,
   above = false,
   action,
@@ -170,7 +172,7 @@ export function Layer({
   let presentation: Presentation = 'sheet';
   if (wide) presentation = panel === undefined ? 'popover' : 'panel';
   const returnFocus = () => {
-    const target = openerOf(opener);
+    const target = returnTo?.() ?? openerOf(opener);
     return target?.isConnected ? target : true;
   };
   const openerBox = useRef<DOMRect | undefined>(undefined);

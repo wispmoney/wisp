@@ -1,6 +1,7 @@
 import {type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
+import {expectOwnFonts} from '../utils/layout';
 import {
   COLOURS,
   COMPONENTS,
@@ -135,6 +136,16 @@ async function expectDrawn(page: Page, expected: Expectation, width: Width, them
     expect(near(got, value), `${where}: ${property} is ${got}, expected ${value}`).toBe(true);
   }
 }
+
+test('every part draws its text in its own font, whatever the page around it uses', async ({
+  page,
+}) => {
+  for (const width of Object.values(WIDTHS)) {
+    await page.setViewportSize({width, height: 900});
+    await openCatalogue(page);
+    await expectOwnFonts(page.locator('body'));
+  }
+});
 
 for (const theme of THEMES) {
   for (const [width, pixels] of Object.entries(WIDTHS) as [Width, number][]) {

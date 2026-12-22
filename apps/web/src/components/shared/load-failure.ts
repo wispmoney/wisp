@@ -30,6 +30,11 @@ export function rateLimitDescription(error: unknown) {
   return tooManyRequestsMessage(error.retryAfterSeconds);
 }
 
+export function loadFailureText(what: string, error: unknown) {
+  const reason = navigator.onLine ? rateLimitDescription(error) : "You're offline.";
+  return [`${what}.`, reason].filter(Boolean).join(' ');
+}
+
 export const shownFailure = (errors: unknown[]) =>
   errors.find((error) => rateLimitDescription(error) !== undefined) ?? errors[0];
 

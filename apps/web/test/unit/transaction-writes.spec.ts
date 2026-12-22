@@ -7,21 +7,9 @@ import type {TransactionWrite} from '../../src/features/banking/api/transaction-
 import {createHookHarness} from '../utils/hook-harness';
 
 class SessionChangedError extends Error {}
-class NetworkError extends Error {}
-class HttpError extends Error {
-  constructor(public status: number) {
-    super('Synthetic refusal');
-  }
-}
 let session = new AbortController();
 const {client, load} = createHookHarness({
-  '@/utils/api': {
-    HttpError,
-    NetworkError,
-    SessionChangedError,
-    getSessionSignal: () => session.signal,
-    isReportedElsewhere: (error: unknown) => error instanceof SessionChangedError,
-  },
+  '@/utils/api': {SessionChangedError, getSessionSignal: () => session.signal},
 });
 const {writeTransactions} = load('src/features/banking/api/transaction-writes.ts') as {
   writeTransactions: <Result>(
