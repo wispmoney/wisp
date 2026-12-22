@@ -56,6 +56,23 @@ describe('Plain-text version of an email', () => {
 	});
 });
 
+describe('Preview of an email in the inbox list', () => {
+	it('shows only the preview line, however wide the list is', async () => {
+		const {html} = await renderEmailTemplate('welcome', EMAIL_SAMPLES.welcome.typical);
+
+		const bodyText = html
+			.slice(html.indexOf('<body'))
+			.replace(/<!--[\s\S]*?-->|<[^>]+>/g, '')
+			.replace(/[ \t\n]+/g, ' ')
+			.replace(/&nbsp;/g, '\u00a0')
+			.trim();
+		const widestPreview = bodyText.slice(0, 500);
+		expect(widestPreview.replace(/[\u034f\u200c\u00a0]+/g, '').trim()).toBe(
+			'Your Wisp code is 482913. It expires in 1 hour.',
+		);
+	});
+});
+
 describe('Security email queued without a time or browser', () => {
 	it.each([
 		['password-changed', {email: 'example@example.test'}, 'and your other devices were logged out.'],

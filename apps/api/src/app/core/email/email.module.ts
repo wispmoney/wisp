@@ -17,6 +17,9 @@ const DEFAULT_EMAIL_FROM = '"Wisp" <no-reply@localhost>';
 const EMAIL_HEADER_IMAGE_PATH = '/email-header.png';
 const OFFICIAL_ADDRESSES_PATH = '/help#official-addresses';
 
+// Email clients: a wide inbox list fills the preview with body text unless enough blanks follow the preview line.
+const PREHEADER_PADDING = '\u034f\u200c\u00a0'.repeat(200);
+
 const PLAIN_TEXT_OPTIONS: HtmlToTextOptions = {
 	wordwrap: false,
 	selectors: [
@@ -90,6 +93,7 @@ export const createMailerOptions = (config: ConfigurationService) => {
 			},
 			data: {
 				...EMAIL_COLOURS,
+				preheaderPadding: PREHEADER_PADDING,
 				headerImageUrl: createWebUrl(EMAIL_HEADER_IMAGE_PATH, webBaseUrl),
 				officialAddressesUrl: createWebUrl(OFFICIAL_ADDRESSES_PATH, webBaseUrl),
 			},
