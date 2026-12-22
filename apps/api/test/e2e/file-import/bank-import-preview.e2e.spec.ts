@@ -1,20 +1,9 @@
-import {INestApplication} from '@nestjs/common';
-import {getRepositoryToken} from '@nestjs/typeorm';
-import type {BankImportLayoutProposal, BankImportPreview, BankImportSummary} from '@wisp/contracts';
-import {readFileSync} from 'node:fs';
-import {Server} from 'node:net';
-import {join} from 'node:path';
+import type {BankImportPreview, BankImportSummary} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
-import {Repository} from 'typeorm';
+import {In} from 'typeorm';
 
-import {Account} from '@modules/account/account.entity';
-import {BankImportDoubtfulRow} from '@modules/file-import/bank-import-doubtful-row.entity';
-import {BankImportLayoutMiss} from '@modules/file-import/bank-import-layout-miss.entity';
-import {BankImport} from '@modules/file-import/bank-import.entity';
-import {LayoutMapper} from '@modules/file-import/mapper/layout-mapper';
 import {LayoutAnswer} from '@modules/file-import/mapper/layout-mapper.contract';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {
 	CamtEntry,
 	EXAMPLE_IBAN,
@@ -23,106 +12,65 @@ import {
 	exampleAccountsStatement,
 	exampleNlIban,
 } from '../../fixtures/statement-file.fixture';
-import {enableFileImportMapperE2e, getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
+import {addBankAccount, fileConnection, importTables, ownerRows} from '../../utils/bank-import-data';
+import {ARCHIVE, CAMT_FILES, MT940_FILE, REVOLUT_CSV, TXT_FILE} from '../../utils/bank-import-files';
+import {bookedPayment, openBankSession} from '../../utils/bank-sync-utils';
+import {importFile, importFiles, sendFiles} from '../../utils/import-utils';
+import {saveLayout} from '../../utils/layout-proposal-utils';
 import {ORIGIN} from '../../utils/origin';
+import {createOwner} from '../../utils/owner';
 
 enableFileImportMapperE2e();
-const mapLayout = jest.spyOn(LayoutMapper.prototype, 'mapLayout');
-
-const FIXTURES = join(__dirname, '../../fixtures/file-import');
-const ARCHIVE = readFileSync(join(FIXTURES, 'camt053-synthetic.zip'));
-const CAMT_FILES = ['020326', '030326', '040326', '050326'].map((day) =>
-	readFileSync(join(FIXTURES, `0417164300_99999999_${day}000000.xml`)),
-);
-const MT940_FILE = readFileSync(join(FIXTURES, 'MT940260305120000.STA'));
-const TXT_FILE = readFileSync(join(FIXTURES, 'TXT260305120000.TAB'));
-const REVOLUT_CSV = readFileSync(join(FIXTURES, 'account-statement_2026-03-01_2026-03-05_en-gb_a0b1c2.csv'));
 
 describe('Bank import preview', () => {
 	jest.setTimeout(60_000);
-	let app: INestApplication;
-	let fixtures: BankingFixtures;
-	let accounts: Repository<Account>;
-	let imports: Repository<BankImport>;
-	let doubtfulRows: Repository<BankImportDoubtfulRow>;
-	let misses: Repository<BankImportLayoutMiss>;
 
-	beforeAll(() => {
-		app = getApp();
-		fixtures = new BankingFixtures(app);
-		accounts = app.get(getRepositoryToken(Account));
-		imports = app.get(getRepositoryToken(BankImport));
-		doubtfulRows = app.get(getRepositoryToken(BankImportDoubtfulRow));
-		misses = app.get(getRepositoryToken(BankImportLayoutMiss));
-	});
+	const previewFiles = (agent: TestAgent, files: Buffer[], fields: Record<string, string> = {}) =>
+		sendFiles(agent, '/bank-imports/preview', files, fields);
 
-	async function createOwner(): Promise<{owner: Account; agent: TestAgent}> {
-		const fresh = await createVerifiedAccount(app.getHttpServer() as Server, MAILPIT_API_URL);
-		return {owner: await accounts.findOneByOrFail({id: fresh.id}), agent: fresh.agent};
-	}
-
-	function send(agent: TestAgent, path: string, files: Buffer[], fields: Record<string, string> = {}) {
-		const upload = agent.post(path).set('Origin', ORIGIN);
-		for (const [name, value] of Object.entries(fields)) upload.field(name, value);
-		for (const [index, file] of files.entries()) upload.attach('files', file, `upload-${index}.bin`);
-		return upload;
-	}
-
-	async function written(owner: Account) {
-		const connections = await fixtures.connections.countBy({accountId: owner.id});
-		const ownImports = await imports.findBy({accountId: owner.id});
+	async function written(ownerId: string) {
+		const {connections, bankAccounts, imports, doubtfulRows, misses} = importTables();
+		const ownImports = await imports.findBy({accountId: ownerId});
 		return {
-			connections,
-			accounts: await fixtures.bankAccounts.countBy({bankConnection: {accountId: owner.id}}),
-			transactions: await fixtures.transactions
-				.createQueryBuilder('transaction')
-				.innerJoin('transaction.bankAccount', 'bankAccount')
-				.innerJoin('bankAccount.bankConnection', 'connection')
-				.where('connection.accountId = :ownerId', {ownerId: owner.id})
-				.getCount(),
+			connections: await connections.countBy({accountId: ownerId}),
+			accounts: await bankAccounts.countBy({bankConnection: {accountId: ownerId}}),
+			transactions: (await ownerRows(ownerId)).length,
 			imports: ownImports.length,
-			doubtfulRows: (await Promise.all(ownImports.map(({id}) => doubtfulRows.countBy({importId: id})))).reduce(
-				(total, count) => total + count,
-				0,
-			),
-			misses: await misses.countBy({accountId: owner.id}),
+			doubtfulRows: await doubtfulRows.countBy({importId: In(ownImports.map(({id}) => id))}),
+			misses: await misses.countBy({accountId: ownerId}),
 		};
 	}
 
 	it('refuses the preview of a drop that would make more than 100 imported accounts, writing nothing, and previews one into accounts Wisp already has', async () => {
-		const {owner, agent} = await createOwner();
+		const {id: ownerId, agent} = await createOwner();
 		const upTo = (count: number) => exampleAccountsStatement(Array.from({length: count}, (_, index) => index + 1));
-		await send(agent, '/bank-imports', [upTo(99)]).expect(201);
+		await importFiles(agent, [upTo(99)]).expect(201);
 		const oneMore = exampleAccountsStatement([1, 100]);
-		expect((await send(agent, '/bank-imports/preview', [oneMore]).expect(200)).body.accounts).toHaveLength(2);
+		expect((await previewFiles(agent, [oneMore]).expect(200)).body.accounts).toHaveLength(2);
 
-		await send(agent, '/bank-imports', [oneMore]).expect(201);
-		const before = await written(owner);
-		const refused = await send(agent, '/bank-imports/preview', [exampleAccountsStatement([1, 101])]).expect(409);
+		await importFile(agent, oneMore);
+		const before = await written(ownerId);
+		const refused = await previewFiles(agent, [exampleAccountsStatement([1, 101])]).expect(409);
 		expect(refused.body).toMatchObject({
 			code: 'account_limit_reached',
 			message:
 				"Couldn't add more than 100 imported accounts. That's the most Wisp keeps. Remove accounts you no longer need on Accounts, then import again. Nothing was imported.",
 		});
-		expect(await written(owner)).toEqual(before);
+		expect(await written(ownerId)).toEqual(before);
 
-		const connection = await fixtures.connections.findOneByOrFail({accountId: owner.id, provider: 'file'});
-		await fixtures.createBankAccount(connection, {iban: exampleNlIban(102)});
-		expect((await send(agent, '/bank-imports/preview', [upTo(100)]).expect(200)).body).toMatchObject({
+		await addBankAccount(agent, {iban: exampleNlIban(102)}, {statementFiles: true});
+		expect((await previewFiles(agent, [upTo(100)]).expect(200)).body).toMatchObject({
 			rowsAdded: 0,
 			rowsAlreadyPresent: 100,
 		});
 	});
 
 	it("lists the accounts a drop would create or write to, with their rows and days, writing nothing, and the archive's import goes to the account it listed", async () => {
-		const {owner, agent} = await createOwner();
-		const nothing = await written(owner);
+		const {id: ownerId, agent} = await createOwner();
+		const nothing = await written(ownerId);
 
-		const preview = await send(agent, '/bank-imports/preview', [ARCHIVE, REVOLUT_CSV], {bankId: 'abn-amro'}).expect(
-			200,
-		);
+		const preview = await previewFiles(agent, [ARCHIVE, REVOLUT_CSV], {bankId: 'abn-amro'}).expect(200);
 		expect(preview.body).toEqual({
 			rowCount: expect.any(Number),
 			rowsAdded: expect.any(Number),
@@ -169,21 +117,19 @@ describe('Bank import preview', () => {
 		const {rowCount, rowsAdded, accounts: found} = preview.body as BankImportPreview;
 		expect(rowCount).toBe(found.reduce((total, account) => total + account.rowCount, 0));
 		expect(rowsAdded).toBe(rowCount);
-		expect(await written(owner)).toEqual(nothing);
+		expect(await written(ownerId)).toEqual(nothing);
 
-		const imported = await send(agent, '/bank-imports', [ARCHIVE], {bankId: 'abn-amro'}).expect(201);
+		const imported = await importFiles(agent, [ARCHIVE], {bankId: 'abn-amro'}).expect(201);
 		const [account] = (imported.body as BankImportSummary).accounts;
 		expect(account).toMatchObject({name: 'NL91 ABNA 0417 1643 00', created: true});
 		await agent
-			.patch(
-				`/bank-connections/${(await fixtures.connections.findOneByOrFail({accountId: owner.id})).id}/accounts/${account.id}`,
-			)
+			.patch(`/bank-connections/${(await fileConnection(ownerId))!.id}/accounts/${account.id}`)
 			.set('Origin', ORIGIN)
 			.send({alias: 'Example current account', bankName: 'Example Bank'})
 			.expect(200);
 
-		const after = await written(owner);
-		const again = await send(agent, '/bank-imports/preview', [ARCHIVE]).expect(200);
+		const after = await written(ownerId);
+		const again = await previewFiles(agent, [ARCHIVE]).expect(200);
 		expect(again.body).toEqual({
 			rowCount: 7,
 			rowsAdded: 0,
@@ -213,47 +159,44 @@ describe('Bank import preview', () => {
 				},
 			],
 		} satisfies BankImportPreview);
-		expect(await written(owner)).toEqual(after);
+		expect(await written(ownerId)).toEqual(after);
 	});
 
 	it("finds the synced account a statement names, and only the owner's", async () => {
-		const {owner, agent} = await createOwner();
-		const connection = await fixtures.createConnection(owner, {aspspName: 'Example Bank'});
-		const synced = await fixtures.createBankAccount(connection, {iban: EXAMPLE_IBAN});
+		const {agent} = await createOwner();
+		const synced = await addBankAccount(agent, {iban: EXAMPLE_IBAN}, {bankName: 'Example Bank'});
 		const other = await createOwner();
 
-		const preview = await send(agent, '/bank-imports/preview', [ARCHIVE]).expect(200);
+		const preview = await previewFiles(agent, [ARCHIVE]).expect(200);
 		expect((preview.body as BankImportPreview).accounts).toEqual([
 			expect.objectContaining({id: synced.id, bankName: 'Example Bank', imported: false, rowCount: 7}),
 		]);
 
-		const nothing = await written(other.owner);
-		const theirs = await send(other.agent, '/bank-imports/preview', [ARCHIVE]).expect(200);
+		const nothing = await written(other.id);
+		const theirs = await previewFiles(other.agent, [ARCHIVE]).expect(200);
 		expect((theirs.body as BankImportPreview).accounts).toEqual([
 			expect.objectContaining({id: null, imported: true}),
 		]);
-		const named = await send(other.agent, '/bank-imports/preview', [ARCHIVE], {bankAccountId: synced.id}).expect(
-			422,
-		);
+		const named = await previewFiles(other.agent, [ARCHIVE], {bankAccountId: synced.id}).expect(422);
 		expect(named.body).toMatchObject({code: 'target_account_mismatch', file: null});
-		expect(await written(other.owner)).toEqual(nothing);
+		expect(await written(other.id)).toEqual(nothing);
 	});
 
 	async function syncedHousehold() {
-		const {owner, agent} = await createOwner();
-		const connection = await fixtures.createConnection(owner, {
-			aspspName: 'Example Bank',
-			nextSyncAt: new Date('2030-01-01T00:00:00.000Z'),
-		});
-		const synced = await fixtures.createBankAccount(connection, {iban: EXAMPLE_IBAN});
-		await fixtures.bankAccounts.update(synced.id, {
-			syncCoveredFrom: '2026-09-01',
-			syncCoveredThrough: '2026-11-15',
-		});
-		await fixtures.createTransactions(synced, [
-			{amount: '-20.00', bookingDate: '2026-10-06'},
-			{amount: '-30.00', bookingDate: '2026-12-04', entryReference: 'BANK-2'},
-		]);
+		const {id: ownerId, agent} = await createOwner();
+		const synced = await addBankAccount(
+			agent,
+			{
+				iban: EXAMPLE_IBAN,
+				syncCoveredFrom: '2026-09-01',
+				syncCoveredThrough: '2026-11-15',
+				transactions: [
+					{amount: '-20.00', bookingDate: '2026-10-06'},
+					{amount: '-30.00', bookingDate: '2026-12-04', entryReference: 'BANK-2'},
+				],
+			},
+			{bankName: 'Example Bank'},
+		);
 		const file = Buffer.from(
 			camt053([
 				{
@@ -268,11 +211,11 @@ describe('Bank import preview', () => {
 				},
 			]),
 		);
-		return {owner, agent, synced, file};
+		return {ownerId, agent, synced, file};
 	}
 
 	it('says per account how many rows the import adds, finds in Wisp, asks about and leaves out as the bank never sent them, as its receipt counts them, writing nothing', async () => {
-		const {owner, agent, synced, file} = await syncedHousehold();
+		const {ownerId, agent, synced, file} = await syncedHousehold();
 		const repeat = Buffer.from(
 			camt053([
 				{
@@ -281,44 +224,42 @@ describe('Bank import preview', () => {
 				},
 			]),
 		);
-		const nothing = await written(owner);
+		const nothing = await written(ownerId);
 
-		const preview = (await send(agent, '/bank-imports/preview', [file, repeat]).expect(200))
-			.body as BankImportPreview;
+		const preview = (await previewFiles(agent, [file, repeat]).expect(200)).body as BankImportPreview;
 		const counts = {rowsAdded: 2, rowsAlreadyPresent: 3, rowsDoubtful: 1, rowsNotInBank: 1};
 		expect(preview).toMatchObject(counts);
 		expect(preview.accounts).toEqual([expect.objectContaining({id: synced.id, ...counts})]);
-		expect(await written(owner)).toEqual(nothing);
+		expect(await written(ownerId)).toEqual(nothing);
 
-		const summary = (await send(agent, '/bank-imports', [file, repeat]).expect(201)).body as BankImportSummary;
+		const summary = (await importFiles(agent, [file, repeat]).expect(201)).body as BankImportSummary;
 		expect(summary).toMatchObject(counts);
 	});
 
 	it('counts a payment a bank update stored between the preview and the import as new, and the receipt finds it in Wisp', async () => {
 		const {agent, synced, file} = await syncedHousehold();
-		const preview = (await send(agent, '/bank-imports/preview', [file]).expect(200)).body as BankImportPreview;
+		const preview = (await previewFiles(agent, [file]).expect(200)).body as BankImportPreview;
 		expect(preview).toMatchObject({rowsAdded: 2, rowsAlreadyPresent: 1});
 
-		await fixtures.createTransaction(synced, {amount: '-12.00', bookingDate: '2026-12-03'});
+		const bank = await openBankSession(synced.connectionId);
+		bank.deliver(synced.id, [bookedPayment('example-1', '12.00', '2026-12-03', 'Example Shop')], {
+			unparseableCount: 1,
+		});
+		expect(await bank.sync()).toMatchObject({status: 'PARTIAL'});
 
-		const summary = (await send(agent, '/bank-imports', [file]).expect(201)).body as BankImportSummary;
+		const summary = (await importFile(agent, file)).body as BankImportSummary;
 		expect(summary).toMatchObject({rowsAdded: 1, rowsAlreadyPresent: 2, rowsDoubtful: 1, rowsNotInBank: 1});
 	});
 
 	it('refuses a file it cannot read as the import does, with the same code and file, writing only the miss of the bank picked', async () => {
-		const {owner, agent} = await createOwner();
-		const nothing = await written(owner);
-		const refused = await send(
-			agent,
-			'/bank-imports/preview',
-			[ARCHIVE, Buffer.from('Example notes\nmore notes\n')],
-			{
-				bankId: 'ing-nl',
-			},
-		).expect(415);
+		const {id: ownerId, agent} = await createOwner();
+		const nothing = await written(ownerId);
+		const refused = await previewFiles(agent, [ARCHIVE, Buffer.from('Example notes\nmore notes\n')], {
+			bankId: 'ing-nl',
+		}).expect(415);
 		expect(refused.body).toMatchObject({code: 'unsupported_format', file: 2});
-		expect(await written(owner)).toEqual({...nothing, misses: 1});
-		expect(await misses.findOneByOrFail({accountId: owner.id})).toMatchObject({
+		expect(await written(ownerId)).toEqual({...nothing, misses: 1});
+		expect(await importTables().misses.findOneByOrFail({accountId: ownerId})).toMatchObject({
 			bankId: 'ing-nl',
 			outcome: 'refused',
 			refusalCode: 'unsupported_format',
@@ -327,25 +268,24 @@ describe('Bank import preview', () => {
 
 	it('refuses a drop with no files', async () => {
 		const {agent} = await createOwner();
-		await send(agent, '/bank-imports/preview', []).expect(400);
+		await previewFiles(agent, []).expect(400);
 	});
 
 	it('counts a payment that several export formats state once, as the import adds it once', async () => {
 		const {agent} = await createOwner();
 		const drop = [TXT_FILE, MT940_FILE, ...CAMT_FILES];
-		const preview = (await send(agent, '/bank-imports/preview', drop).expect(200)).body as BankImportPreview;
+		const preview = (await previewFiles(agent, drop).expect(200)).body as BankImportPreview;
 		expect(preview.rowCount).toBe(8);
 		expect(preview.accounts).toHaveLength(1);
 		expect(preview.accounts[0]).toMatchObject({id: null, rowCount: 8, rowsAdded: 8, rowsAlreadyPresent: 16});
 
-		const summary = (await send(agent, '/bank-imports', drop).expect(201)).body as BankImportSummary;
+		const summary = (await importFiles(agent, drop).expect(201)).body as BankImportSummary;
 		expect(summary).toMatchObject({rowsParsed: 24, rowsAdded: 8, rowsAlreadyPresent: 16});
 	});
 
 	async function previewThenImport(agent: TestAgent, drop: Buffer[], fields: Record<string, string> = {}) {
-		const preview = (await send(agent, '/bank-imports/preview', drop, fields).expect(200))
-			.body as BankImportPreview;
-		const summary = (await send(agent, '/bank-imports', drop, fields).expect(201)).body as BankImportSummary;
+		const preview = (await previewFiles(agent, drop, fields).expect(200)).body as BankImportPreview;
+		const summary = (await sendFiles(agent, '/bank-imports', drop, fields).expect(201)).body as BankImportSummary;
 		expect(preview.accounts).toHaveLength(1);
 		expect(summary.accounts).toHaveLength(1);
 		const {rowsAdded, rowsAlreadyPresent, rowsDoubtful, rowsNotInBank} = summary;
@@ -354,9 +294,8 @@ describe('Bank import preview', () => {
 	}
 
 	it("counts the rows the import adds to a synced account the statements name, keeping the references between the drop's own formats", async () => {
-		const {owner, agent} = await createOwner();
-		const connection = await fixtures.createConnection(owner, {aspspName: 'Example Bank'});
-		const synced = await fixtures.createBankAccount(connection, {iban: EXAMPLE_IBAN});
+		const {agent} = await createOwner();
+		const synced = await addBankAccount(agent, {iban: EXAMPLE_IBAN}, {bankName: 'Example Bank'});
 		const payments = Array.from({length: 20}, (_, index) => ({
 			day: `2026-10-${String(index + 1).padStart(2, '0')}`,
 			amount: `-${index + 11}.00`,
@@ -381,10 +320,9 @@ describe('Bank import preview', () => {
 	});
 
 	it('counts the rows the import adds to an account two statements reach under their own matching', async () => {
-		const {owner, agent} = await createOwner();
-		const connection = await fixtures.createConnection(owner, {aspspName: 'Example Bank'});
-		await fixtures.createBankAccount(connection, {iban: OTHER_EXAMPLE_IBAN});
-		const earlier = await send(agent, '/bank-imports', [
+		const {agent} = await createOwner();
+		await addBankAccount(agent, {iban: OTHER_EXAMPLE_IBAN}, {bankName: 'Example Bank'});
+		const earlier = await importFiles(agent, [
 			Buffer.from(camt053([{iban: EXAMPLE_IBAN, entries: [camtDebit('-5.00', '2026-01-05', 'CAMT-JAN')]}])),
 		]).expect(201);
 		const [fileAccount] = (earlier.body as BankImportSummary).accounts;
@@ -416,17 +354,6 @@ describe('Bank import preview', () => {
 		expect(summary).toMatchObject({rowsAdded: 7, accounts: [{id: fileAccount.id}]});
 		expect(account).toMatchObject({id: fileAccount.id, rowCount: 7});
 	});
-
-	async function saveLayout(agent: TestAgent, file: Buffer, answer: LayoutAnswer, bankName: string) {
-		mapLayout.mockResolvedValueOnce(answer);
-		const proposal = (await send(agent, '/bank-imports/layout-proposals', [file]).expect(201))
-			.body as BankImportLayoutProposal;
-		await agent
-			.post(`/bank-imports/layout-proposals/${proposal.id}/confirm`)
-			.set('Origin', ORIGIN)
-			.send({bankName})
-			.expect(201);
-	}
 
 	it('counts the rows the import adds to the one new account of a bank two statements spell differently', async () => {
 		const {agent} = await createOwner();
@@ -464,8 +391,8 @@ describe('Bank import preview', () => {
 				'',
 			].join('\n'),
 		);
-		await saveLayout(agent, card, {...answer, account: {column: 4}}, 'EXAMPLE BANK');
-		await saveLayout(agent, statement, answer, 'Example Bank');
+		await saveLayout(agent, card, {...answer, account: {column: 4}}, {bankName: 'EXAMPLE BANK'});
+		await saveLayout(agent, statement, answer, {bankName: 'Example Bank'});
 
 		const {account, summary} = await previewThenImport(agent, [card, statement], {
 			accountChoices: JSON.stringify({'EXAMPLE BANK:EUR': 'new'}),
