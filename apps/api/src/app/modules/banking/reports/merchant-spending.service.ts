@@ -63,15 +63,13 @@ import {
 	sumCents,
 	windowsFrom,
 } from './bank-transaction-summary';
-import {CALENDAR_MONTHS, periodGrid} from './calendar';
-import {type Report, type ScopedReport, compareReportPeriod, countWindow} from './report-scope';
+import {CALENDAR_MONTHS} from './calendar';
+import {type Report, type ScopedReport, countWindow} from './report-scope';
 import {
 	type PeriodKeys,
 	type ReportOwner,
 	ReportScopeService,
-	askedPeriod,
 	chartRange,
-	futurePeriodRefusal,
 	rangeRefusal,
 	reportCalendar,
 } from './report-scope.service';
@@ -235,28 +233,25 @@ export class MerchantSpendingService {
 
 	async getRanking(
 		owner: ReportingOwner & ReportOwner,
-		{scope, ...own}: PeriodScopable<MerchantRankingQuery, PeriodKeys>,
+		{limit, ...query}: PeriodScopable<MerchantRankingQuery, PeriodKeys>,
 	): Promise<ScopedMerchantRanking> {
-		const query = askedPeriod(own, scope);
-		const {period, asOf} = query;
-		const grid = periodGrid(query, reportCalendar(owner, scope));
-		if (grid.startOf(period) > asOf)
-			throw futurePeriodRefusal(scope, "The ranked period can't start after the given date.");
-		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const {known, ...compared} = await compareReportPeriod(report, {grid, period, asOf}, (periods) =>
-			this.reportScopeService.findStoredPeriods(owner.id, report, periods),
+		const period = await this.reportScopeService.askedPeriod(
+			owner,
+			query,
+			"The ranked period can't start after the given date.",
 		);
-		const {ranking, unspent, byId} = await this.rank(owner, compared, query.limit, report.bankAccountIds);
+		const compared = await period.compare();
+		const {ranking, unspent, byId} = await this.rank(owner, compared, limit, period.bankAccountIds);
 		return {
 			...ranking,
-			spending: known ? ranking.spending : null,
+			spending: compared.through && ranking.spending,
 			unspentMerchants: unspent.flatMap(([groupId, byPeriod]) => {
 				const group = byId.get(groupId);
 				if (!group) return [];
 				const {id, name, kind, logoUrl} = group;
 				return [{id, name, kind, logoUrl, ...compareSpending(0n, compared.periods, byPeriod)}];
 			}),
-			scope: report.describe({start: compared.start, end: compared.end}, compared.from),
+			scope: period.describe(compared.from),
 		};
 	}
 

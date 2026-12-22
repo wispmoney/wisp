@@ -1,0 +1,85 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "ing-nl",
+			"accountIban": "NL20INGB0001234567",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-03-05",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-24.95",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Shop",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Pasvolgnr: 901 Transactie: EX0001 Term: EX01 Valutadatum: 05-03-2026",
+					"bankTransactionCode": "BA",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-04",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-850.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Voorbeeld Verhuur BV",
+					"counterpartyIban": "NL91ABNA0417164300",
+					"remittanceInformation": null,
+					"description": "Naam: Voorbeeld Verhuur BV Omschrijving: Huur maart IBAN: NL91ABNA0417164300 Valutadatum: 04-03-2026",
+					"bankTransactionCode": "OV",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "2500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Employer BV",
+					"counterpartyIban": "NL44RABO0123456789",
+					"remittanceInformation": null,
+					"description": "Naam: Example Employer BV Omschrijving: Salaris februari IBAN: NL44RABO0123456789 Valutadatum: 02-03-2026",
+					"bankTransactionCode": "GT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "0.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Kwijtschelding",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Valutadatum: 02-03-2026",
+					"bankTransactionCode": "VZ",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

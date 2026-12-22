@@ -1,7 +1,5 @@
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-
 import {createWorkbook, createZip} from '../../../../../test/fixtures/statement-file.fixture';
+import {statementFile} from '../../../../../test/utils/import-files';
 import {toMapperInput} from '../mapper/layout-mapper.contract';
 import {validateSampleOutput} from '../runner/validate-parse-output';
 import {parseFile} from './parse-file';
@@ -9,9 +7,6 @@ import {ParseRefusal} from './parse-result';
 import {maskTable} from './table-mask';
 import {sampleTable} from './table-sample';
 import {readZipEntries} from './zip-reader';
-
-const FIXTURES = join(__dirname, '../../../../../test/fixtures/file-import');
-const fixture = (name: string) => readFileSync(join(FIXTURES, name));
 
 describe('maskTable', () => {
 	it('masks letters by case and digits, keeps punctuation, spaces and length, and cuts a cell at 60 characters', () => {
@@ -224,7 +219,7 @@ describe('maskTable', () => {
 
 describe('sampleTable', () => {
 	it('finds the table below the lines above its header, and never sends the file content but its header', () => {
-		const file = fixture('debit-credit-synthetic.csv');
+		const file = statementFile('any-bank/csv-debit-credit');
 		const sample = sampleTable(file)!;
 
 		expect(sample).toMatchObject({
@@ -252,7 +247,7 @@ describe('sampleTable', () => {
 	});
 
 	it("never sends a short export's names as written, however often one of them repeats", () => {
-		const sample = sampleTable(fixture('starling-short-names-synthetic.csv'))!;
+		const sample = sampleTable(statementFile('gb/starling/csv-short-names'))!;
 
 		expect(sample.masked.rows.map((row) => row[1])).toEqual(['Aaaaaa Aaaa', 'Aaa Aaaa', 'Aaa Aaaaaaa']);
 		expect(JSON.stringify(sample.masked)).not.toMatch(/Corner|Gym|Jan|Example|GROCERIES|CARD/);
@@ -396,7 +391,7 @@ describe('sampleTable', () => {
 				Buffer.from(text.replace(';extra', '').replace('2026-03-06;-3.00;EUR;Example', 'Total;-22.70')),
 			),
 		).toMatchObject({rowCount: 4, skipAfter: 1, rowsBelow: 0});
-		expect(sampleTable(fixture('starling-cut-last-line-synthetic.csv'))).toMatchObject({
+		expect(sampleTable(statementFile('gb/starling/csv-cut-last-line'))).toMatchObject({
 			rowCount: 3,
 			skipAfter: 1,
 			rowsBelow: 1,
@@ -405,7 +400,7 @@ describe('sampleTable', () => {
 
 	it('finds a table padded with delimiters, and counts no padded or summary line around it as a row', () => {
 		// Postbank: pads every line to the table's 18 columns, the balance lines above and below it too.
-		expect(sampleTable(fixture('postbank-padded-synthetic.csv'))).toMatchObject({
+		expect(sampleTable(statementFile('de/postbank/csv-padded'))).toMatchObject({
 			columnCount: 18,
 			skipBefore: 6,
 			rowsAbove: 0,
@@ -415,18 +410,18 @@ describe('sampleTable', () => {
 			header: expect.arrayContaining(['Buchungstag', 'Betrag', 'Währung']),
 		});
 		// Intesa Sanpaolo: pads empty lines too.
-		expect(sampleTable(fixture('intesa-padded-synthetic.csv'))).toMatchObject({
+		expect(sampleTable(statementFile('it/intesa-sanpaolo/csv-padded'))).toMatchObject({
 			skipBefore: 2,
 			skipAfter: 0,
 			rowCount: 3,
 		});
 		// Sparda-Bank: writes a line of values above a header of its own, and ends each row with a delimiter.
-		expect(sampleTable(fixture('sparda-summary-line-synthetic.csv'))).toMatchObject({
+		expect(sampleTable(statementFile('de/sparda-bank/csv-summary-line'))).toMatchObject({
 			rowsAbove: 0,
 			header: ['Buchungstag', 'Wertstellungstag', 'Verwendungszweck', 'Umsatz', 'Währung'],
 			rowCount: 3,
 		});
-		expect(sampleTable(fixture('mbank-totals-cp1250-synthetic.csv'))).toMatchObject({rowsAbove: 0, rowCount: 3});
+		expect(sampleTable(statementFile('pl/mbank/csv-totals-cp1250'))).toMatchObject({rowsAbove: 0, rowCount: 3});
 	});
 
 	it("leaves the lines that carry on a row, the last one's too, out of the row count and the masked sample", () => {
@@ -583,13 +578,13 @@ describe('sampleTable', () => {
 	});
 
 	it('reads windows-1250 and UTF-16 text in the encoding it is written in', () => {
-		expect(sampleTable(fixture('pko-cp1250-synthetic.csv'))?.shape).toEqual({
+		expect(sampleTable(statementFile('pl/pko-bp/csv-cp1250'))?.shape).toEqual({
 			source: 'text',
 			delimiter: ',',
 			quote: '"',
 			encoding: 'windows-1250',
 		});
-		expect(sampleTable(fixture('mbank-totals-cp1250-synthetic.csv'))?.header).toEqual([
+		expect(sampleTable(statementFile('pl/mbank/csv-totals-cp1250'))?.header).toEqual([
 			'#Data operacji',
 			'#Opis operacji',
 			'#Rachunek',
@@ -597,18 +592,18 @@ describe('sampleTable', () => {
 			'#Kwota',
 			'',
 		]);
-		expect(sampleTable(fixture('george-utf16-synthetic.csv'))).toMatchObject({
+		expect(sampleTable(statementFile('at/erste-at/csv-utf16'))).toMatchObject({
 			shape: {source: 'text', delimiter: ';', encoding: 'utf-16le'},
 			header: expect.arrayContaining(['Buchungsdatum', 'Währung']),
 			rowCount: 3,
 		});
-		expect(sampleTable(fixture('comdirect-pending-synthetic.csv'))?.shape).toMatchObject({
+		expect(sampleTable(statementFile('de/comdirect/csv-pending'))?.shape).toMatchObject({
 			encoding: 'windows-1252',
 		});
 	});
 
 	it('reads a comma file with quoted decimal-comma amounts with the quote that keeps them whole', () => {
-		const sample = sampleTable(fixture('headerless-direction-synthetic.csv'));
+		const sample = sampleTable(statementFile('any-bank/csv-headerless-direction'));
 
 		expect(sample).toMatchObject({
 			shape: {source: 'text', delimiter: ',', quote: '"'},
@@ -620,7 +615,7 @@ describe('sampleTable', () => {
 	});
 
 	it('masks every numeric character in the column shapes, so a superscript in any row cannot stop the sample', () => {
-		const lines = fixture('headerless-direction-synthetic.csv').toString('utf8').split('\r\n');
+		const lines = statementFile('any-bank/csv-headerless-direction').toString('utf8').split('\r\n');
 		lines[3] = lines[3].replace(/,[^,]*$/, ',Huur 50m²');
 		const sample = sampleTable(Buffer.from(lines.join('\r\n')));
 
@@ -644,7 +639,7 @@ describe('sampleTable', () => {
 	});
 
 	it('finds a table without a header, and a workbook', () => {
-		expect(sampleTable(fixture('headerless-synthetic.csv'))).toMatchObject({
+		expect(sampleTable(statementFile('any-bank/csv-headerless'))).toMatchObject({
 			columnCount: 4,
 			header: null,
 			rowCount: 4,

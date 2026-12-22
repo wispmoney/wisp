@@ -1,0 +1,68 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "atruvia",
+			"accountIban": "DE89370400440532013000",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-10-01",
+					"valueDate": "2026-10-01",
+					"transactionDate": null,
+					"amount": "-50.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "-50.00",
+					"bankReference": null,
+					"counterpartyName": "Example Bakery",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Kartenzahlung girocard Example Bakery Examplestadt",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-02",
+					"valueDate": "2026-10-01",
+					"transactionDate": null,
+					"amount": "2500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": "2450.00",
+					"bankReference": null,
+					"counterpartyName": "Example Employer GmbH",
+					"counterpartyIban": "NL91ABNA0417164300",
+					"remittanceInformation": null,
+					"description": "Überweisungsgutschr. Gehalt Oktober",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-06",
+					"valueDate": "2026-10-06",
+					"transactionDate": null,
+					"amount": "-1060.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "1390.00",
+					"bankReference": null,
+					"counterpartyName": "Example Energy eG",
+					"counterpartyIban": "DE02120300000000202051",
+					"remittanceInformation": null,
+					"description": "Basislastschrift Abschlag Oktober Strom",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

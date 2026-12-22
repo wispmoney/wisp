@@ -1,0 +1,68 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "dkb",
+			"accountIban": "DE89370400440532013000",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 1,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-10-28",
+					"valueDate": "2026-10-28",
+					"transactionDate": null,
+					"amount": "-60.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Energy AG",
+					"counterpartyIban": "NL91ABNA0417164300",
+					"remittanceInformation": null,
+					"description": "Example bill",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-27",
+					"valueDate": "2026-10-27",
+					"transactionDate": null,
+					"amount": "2500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Employer GmbH",
+					"counterpartyIban": "GB33BUKB20201555555555",
+					"remittanceInformation": null,
+					"description": "Example salary",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-25",
+					"valueDate": "2026-10-25",
+					"transactionDate": null,
+					"amount": "50.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Tenant",
+					"counterpartyIban": "NL91ABNA0417164300",
+					"remittanceInformation": null,
+					"description": "Example garage",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

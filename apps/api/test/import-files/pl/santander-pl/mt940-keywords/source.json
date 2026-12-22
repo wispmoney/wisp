@@ -1,0 +1,18 @@
+{
+	"bank": "santander-pl",
+	"format": "mt940",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://santander.pl/regulation_file_server/time20260407135336/download?id=150327&lang=en_US",
+			"commit": null,
+			"path": null
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Santander Bank Polska's history MT940 with `Odbiorca:` and `Nadawca:` in `;`-separated `:86:` text, as in its export format description."
+}

@@ -1,0 +1,18 @@
+{
+	"bank": null,
+	"format": "mt940",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/railslove/cmxl",
+			"commit": "191c119fd31b4e270107c9fd30695505912964cc",
+			"path": "spec/fixtures/mt940.txt"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "30/360 interest dated 31 November in `:61:`, `:62F:` and `:64:`; the account is the published example `DE89370400440532013000`."
+}

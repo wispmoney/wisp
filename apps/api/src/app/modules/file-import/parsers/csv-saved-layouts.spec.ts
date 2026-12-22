@@ -1,6 +1,3 @@
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-
 import {
 	BALANCE,
 	DEBIT_CREDIT,
@@ -12,6 +9,7 @@ import {
 	refusal,
 } from '../../../../../test/fixtures/saved-csv-layouts.fixture';
 import {createWorkbook, createZip} from '../../../../../test/fixtures/statement-file.fixture';
+import {statementFile} from '../../../../../test/utils/import-files';
 import {CsvLayout} from './csv-layout';
 import {readCsvLayout} from './csv-layout-reader';
 import {CSV_LAYOUTS} from './csv-layouts';
@@ -50,7 +48,7 @@ const writtenWorkbook = (rows: Array<Array<string | number | null>>, written: Re
 
 describe("an owner's saved layouts", () => {
 	it('read debit and credit columns, thousands separators and the account IBAN on a line above the header', () => {
-		expect(ROWS_OF(DEBIT_CREDIT, fixture('debit-credit-synthetic.csv'))).toEqual([
+		expect(ROWS_OF(DEBIT_CREDIT, fixture('any-bank/csv-debit-credit'))).toEqual([
 			{
 				accountIban: 'DE89370400440532013000',
 				bank: null,
@@ -66,7 +64,7 @@ describe("an owner's saved layouts", () => {
 	});
 
 	it('read a file that names no account under the layout bank, with a balance and amounts in quotes', () => {
-		expect(ROWS_OF(BALANCE, fixture('balance-synthetic.csv'))).toEqual([
+		expect(ROWS_OF(BALANCE, fixture('any-bank/csv-balance-column'))).toEqual([
 			{
 				accountIban: null,
 				bank: 'Example Bank',
@@ -94,7 +92,7 @@ describe("an owner's saved layouts", () => {
 		// Excel: the 1904 date system counts from 1,462 days later, so the same day has a serial 1,462 lower.
 		const rows1904 = WORKBOOK_ROWS.map((cells) => cells.map((cell) => (cell === 46083 ? 46083 - 1462 : cell)));
 
-		expect(ROWS_OF(HEADERLESS, fixture('headerless-synthetic.csv'))?.[0].rows).toHaveLength(4);
+		expect(ROWS_OF(HEADERLESS, fixture('any-bank/csv-headerless'))?.[0].rows).toHaveLength(4);
 		expect(ROWS_OF(WORKBOOK, createWorkbook(WORKBOOK_ROWS))).toEqual([statement]);
 		expect(ROWS_OF(WORKBOOK, createWorkbook(rows1904, {date1904: true}))).toEqual([statement]);
 	});
@@ -146,9 +144,7 @@ describe("an owner's saved layouts", () => {
 
 	it('skip the rows a layout marks as not booked yet, and count them', () => {
 		// Barclaycard: in its workbook, a payment not booked yet says vorgemerkt and has no second date.
-		const workbook = readFileSync(
-			join(__dirname, '../../../../../test/fixtures/file-import/barclaycard-pending-synthetic.xlsx'),
-		);
+		const workbook = statementFile('de/barclaycard-de/xlsx-pending');
 		const card: CsvLayout = {
 			id: 'learned-card',
 			bank: 'Example Bank',
@@ -215,7 +211,7 @@ describe("an owner's saved layouts", () => {
 			description: [3],
 			pendingColumn: 0,
 		};
-		const text = fixture('comdirect-pending-synthetic.csv');
+		const text = fixture('de/comdirect/csv-pending');
 
 		expect(read(text, dated)).toEqual([[1, ['-62.10', '2100.00']]]);
 		expect(read(text.replace('Example bill"', 'Example bill transakcja nierozliczona"'), dated)).toEqual([
@@ -317,12 +313,12 @@ describe("an owner's saved layouts", () => {
 		const read = (text: string) =>
 			readCsvLayout(file(text), [BALANCE], {owned: true, today: '2026-11-13'})?.dateCheck;
 
-		expect(read(fixture('balance-synthetic.csv'))).toEqual({written: '02/03/2026', date: '2026-03-02'});
-		expect(read(fixture('balance-synthetic.csv').replace('05/03/2026', '25/03/2026'))).toBeNull();
+		expect(read(fixture('any-bank/csv-balance-column'))).toEqual({written: '02/03/2026', date: '2026-03-02'});
+		expect(read(fixture('any-bank/csv-balance-column').replace('05/03/2026', '25/03/2026'))).toBeNull();
 	});
 
 	it('are tried after every built-in layout and reader, and read a near miss of a built-in layout', () => {
-		const ing = fixture('ing-synthetic.csv');
+		const ing = fixture('nl/ing-nl/csv-9-columns');
 		const lookalike: CsvLayout = {...CSV_LAYOUTS[0], id: 'learned-ing', bank: 'Example Bank'};
 		expect(parseFile(file(ing), [lookalike]).layouts).toEqual(['ing-nl']);
 
@@ -339,7 +335,7 @@ describe("an owner's saved layouts", () => {
 
 	it('refuse a file whose lines below the table look like rows, rather than skip them', () => {
 		const layout: CsvLayout = {...HEADERLESS, id: 'learned-skipping-below', skipAfter: 1};
-		const rows = fixture('headerless-synthetic.csv');
+		const rows = fixture('any-bank/csv-headerless');
 		expect(ROWS_OF(layout, `${rows}Example total;-12.50\n`)?.[0].rows).toHaveLength(4);
 
 		expect(refusal(rows, [layout])).toEqual({code: 'layout_not_mappable', layout: null});
@@ -348,7 +344,7 @@ describe("an owner's saved layouts", () => {
 
 	it('refuse a file whose lines above the table look like rows, rather than skip them', () => {
 		const layout: CsvLayout = {...HEADERLESS, id: 'learned-skipping', skipBefore: 2};
-		const rows = fixture('headerless-synthetic.csv');
+		const rows = fixture('any-bank/csv-headerless');
 		expect(ROWS_OF(layout, `Example statement\nExample Bank;Example Person\n${rows}`)?.[0].rows).toHaveLength(4);
 
 		expect(refusal(rows, [layout])).toEqual({code: 'layout_not_mappable', layout: null});
@@ -365,7 +361,10 @@ describe("an owner's saved layouts", () => {
 	});
 
 	it('leave a table no saved layout reads to the column mapper', () => {
-		expect(refusal(fixture('balance-synthetic.csv'), [HEADERLESS])).toEqual({code: 'layout_unknown', layout: null});
+		expect(refusal(fixture('any-bank/csv-balance-column'), [HEADERLESS])).toEqual({
+			code: 'layout_unknown',
+			layout: null,
+		});
 		expect(refusal(createWorkbook(WORKBOOK_ROWS))).toEqual({code: 'layout_unknown', layout: null});
 		expect(parseFile(createWorkbook(WORKBOOK_ROWS), [WORKBOOK]).layouts).toEqual(['learned-workbook']);
 	});

@@ -1,0 +1,12 @@
+{
+	"bank": null,
+	"format": "csv",
+	"exportYear": null,
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": null,
+	"licence": null,
+	"originalSha256": null,
+	"repair": null,
+	"note": "No header line, and a column that gives the direction."
+}

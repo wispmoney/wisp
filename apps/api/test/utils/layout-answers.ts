@@ -1,11 +1,11 @@
 import {LayoutAnswer} from '@modules/file-import/mapper/layout-mapper.contract';
 
 import {createWorkbook} from '../fixtures/statement-file.fixture';
-import {statementFile} from './bank-import-files';
+import {statementFile} from './import-files';
 
-export const DEBIT_CREDIT_CSV = statementFile('debit-credit-synthetic.csv');
-export const BALANCE_CSV = statementFile('balance-synthetic.csv');
-export const HEADERLESS_CSV = statementFile('headerless-synthetic.csv');
+export const DEBIT_CREDIT_CSV = statementFile('any-bank/csv-debit-credit');
+export const BALANCE_CSV = statementFile('any-bank/csv-balance-column');
+export const HEADERLESS_CSV = statementFile('any-bank/csv-headerless');
 export const WORKBOOK = createWorkbook([
 	['Example statement'],
 	['Date', 'Details', 'Amount'],

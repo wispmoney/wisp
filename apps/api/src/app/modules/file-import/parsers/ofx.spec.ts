@@ -1,19 +1,16 @@
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-
+import {statementFile} from '../../../../../test/utils/import-files';
 import {validateParseOutput} from '../runner/validate-parse-output';
 import {parseFile} from './parse-file';
 import {ParseRefusal} from './parse-result';
 
-const FIXTURES = join(__dirname, '../../../../../test/fixtures/file-import');
-const XML_FILE = readFileSync(join(FIXTURES, 'ofx-xml-synthetic.ofx'), 'utf8');
-const SGML_FILE = readFileSync(join(FIXTURES, 'ofx-sgml-synthetic.ofx'), 'latin1');
-const QFX_FILE = readFileSync(join(FIXTURES, 'qfx-synthetic.qfx'), 'latin1');
-const CARD_FILE = readFileSync(join(FIXTURES, 'ofx-card-synthetic.ofx'), 'latin1');
-const BUNQ_FILE = readFileSync(join(FIXTURES, 'bunq-nl-synthetic.csv'), 'utf8');
-const LCL_FILE = readFileSync(join(FIXTURES, 'lcl-content-type-ofx-synthetic.ofx'));
-const DECLARED_1252_UTF8_FILE = readFileSync(join(FIXTURES, 'charset-1252-utf8-ofx-synthetic.ofx'));
-const CIC_FILE = readFileSync(join(FIXTURES, 'cic-bad-dtuser-ofx-synthetic.ofx'));
+const XML_FILE = statementFile('any-bank/ofx-xml').toString('utf8');
+const SGML_FILE = statementFile('any-bank/ofx-sgml').toString('latin1');
+const QFX_FILE = statementFile('any-bank/ofx-quicken').toString('latin1');
+const CARD_FILE = statementFile('any-bank/ofx-card').toString('latin1');
+const BUNQ_FILE = statementFile('nl/bunq/csv-dutch').toString('utf8');
+const LCL_FILE = statementFile('fr/lcl/ofx-content-type-line');
+const DECLARED_1252_UTF8_FILE = statementFile('any-bank/ofx-utf8-declared-1252');
+const CIC_FILE = statementFile('fr/cic/ofx-bad-user-date');
 
 describe('OFX and QFX files', () => {
 	it('reads the date of a date and time as written, whatever its time zone', () => {

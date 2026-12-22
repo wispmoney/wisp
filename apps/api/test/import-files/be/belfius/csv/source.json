@@ -1,0 +1,18 @@
+{
+	"bank": "belfius",
+	"format": "csv",
+	"exportYear": "2019",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/wimverstuyf/php-belgianbankstatement-parser",
+			"commit": "122187a6bad7f00165eb9830164175a308c07d53",
+			"path": "tests/Samples/sample7_belfius.csv"
+		}
+	],
+	"licence": "GPL-2.0 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The search filters and last balance above the header, blank lines between the lines, IBANs in blocks of four."
+}

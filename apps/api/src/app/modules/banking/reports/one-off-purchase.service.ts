@@ -23,17 +23,9 @@ import {
 	recurringBillParameters,
 } from '../transactions/bank-transaction-filters';
 import {BankTransactionService} from '../transactions/bank-transaction.service';
-import {periodEndIn, periodGrid} from './calendar';
 import {ONE_OFF_PERCENTILE, oneOffBar, oneOffWindowStart} from './one-off-purchases';
-import {type Report, isKnown} from './report-scope';
-import {
-	type PeriodKeys,
-	type ReportOwner,
-	ReportScopeService,
-	askedPeriod,
-	futurePeriodRefusal,
-	reportCalendar,
-} from './report-scope.service';
+import type {Report} from './report-scope';
+import {type PeriodKeys, type ReportOwner, ReportScopeService} from './report-scope.service';
 
 const AMOUNT = `ABS(${SQL_BASE_AMOUNT})`;
 const SQL_PURCHASE = `("transaction"."creditDebitIndicator" = 'DBIT' AND ("transaction"."category" IS NULL OR "transaction"."category" NOT IN ('TRANSFER_OUT', 'REFUND')))`;
@@ -58,42 +50,22 @@ export class OneOffPurchaseService {
 
 	async getOneOffPurchases(
 		owner: ReportingOwner & ReportOwner,
-		{limit = ONE_OFF_PURCHASES_DEFAULT_LIMIT, scope, ...own}: PeriodScopable<OneOffPurchasesQuery, PeriodKeys>,
+		{limit = ONE_OFF_PURCHASES_DEFAULT_LIMIT, ...query}: PeriodScopable<OneOffPurchasesQuery, PeriodKeys>,
 	): Promise<ScopedOneOffPurchases> {
-		const query = askedPeriod(own, scope);
-		const {interval, period, asOf} = query;
-		const grid = periodGrid(query, reportCalendar(owner, scope));
-		const start = grid.startOf(period);
-		if (start > asOf) throw futurePeriodRefusal(scope);
-		const end = periodEndIn(grid, start);
+		const period = await this.reportScopeService.askedPeriod(owner, query);
+		const {interval, start, end, bankAccountIds} = period;
 		const baseCurrency = totalsCurrency(owner);
-		const find = async (through: string | null, bankAccountIds?: Report['bankAccountIds']) =>
+		const through = await period.lastCountedDay();
+		const purchases =
 			baseCurrency === null || through === null
 				? []
-				: this.findBiggest(owner.id, await this.recurringSeriesService.findBills(owner.id, through), {
+				: await this.findBiggest(owner.id, await this.recurringSeriesService.findBills(owner.id, through), {
 						from: start,
 						through,
 						limit,
 						bankAccountIds,
 					});
-		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const counted = report.count({start, end});
-		const stored =
-			counted.through !== null && !counted.covered
-				? await this.reportScopeService.findStoredPeriods(owner.id, report, [
-						{from: start, to: counted.through},
-					])
-				: new Set<string>();
-		const through = isKnown(counted, stored.has(start)) ? counted.through : null;
-		return {
-			baseCurrency,
-			interval,
-			start,
-			end,
-			through,
-			purchases: await find(through, report.bankAccountIds),
-			scope: report.describe({start, end}),
-		};
+		return {baseCurrency, interval, start, end, through, purchases, scope: period.describe()};
 	}
 
 	async findBiggest(

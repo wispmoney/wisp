@@ -1,17 +1,11 @@
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-
 import {createZip} from '../../../../../test/fixtures/statement-file.fixture';
+import {statementFile} from '../../../../../test/utils/import-files';
 import {ParseRefusal} from './parse-result';
 import {parseRevolutCsv, parseRevolutXlsx} from './revolut';
 import {readZipEntries} from './zip-reader';
 
-const FIXTURE = join(
-	__dirname,
-	'../../../../../test/fixtures/file-import/account-statement_2026-03-01_2026-03-05_en-gb_a0b1c2',
-);
-const WORKBOOK = readFileSync(`${FIXTURE}.xlsx`);
-const CSV = readFileSync(`${FIXTURE}.csv`, 'utf8');
+const WORKBOOK = statementFile('lt/revolut/xlsx');
+const CSV = statementFile('lt/revolut/csv').toString('utf8');
 
 function editedCsv(start: string, line: string | null): Buffer {
 	const lines = CSV.split('\r\n');

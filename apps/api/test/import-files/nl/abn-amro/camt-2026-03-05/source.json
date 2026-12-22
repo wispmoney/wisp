@@ -1,0 +1,12 @@
+{
+	"bank": "abn-amro",
+	"format": "camt053",
+	"exportYear": null,
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": null,
+	"licence": null,
+	"originalSha256": null,
+	"repair": null,
+	"note": "One day of a four-day CAMT.053 set, 2 to 5 March 2026, that continues one balance. One entry."
+}

@@ -1,0 +1,74 @@
+{
+	"format": "mt940",
+	"statements": [
+		{
+			"accountIban": "SE4550000000058398257466",
+			"accountOtherId": null,
+			"servicerBic": "HANDSESS",
+			"accountCurrency": "SEK",
+			"sequenceNumber": "4",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-10-26",
+				"amount": "10000.00"
+			},
+			"closingBalance": {
+				"date": "2026-10-26",
+				"amount": "10753.00"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-10-26",
+					"valueDate": "2026-10-26",
+					"transactionDate": null,
+					"amount": "719.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "SEK",
+					"balanceAfter": "10719.00",
+					"bankReference": "6091 BGINB",
+					"counterpartyName": "EXAMPLE COMPANY ONE AB",
+					"counterpartyIban": null,
+					"remittanceInformation": "57700?+719,00",
+					"description": "57700?+719,00 EXAMPLE COMPANY ONE AB?EXAMPLE CITY 56785678",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "111112233401"
+				},
+				{
+					"bookingDate": "2026-10-26",
+					"valueDate": "2026-10-26",
+					"transactionDate": null,
+					"amount": "875.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "SEK",
+					"balanceAfter": "11594.00",
+					"bankReference": "6091 BGINB",
+					"counterpartyName": "EXAMPLE COMPANY TWO AB",
+					"counterpartyIban": null,
+					"remittanceInformation": "0056696",
+					"description": "0056696 EXAMPLE COMPANY TWO AB?EXAMPLE TOWN 56785678",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "111112233404"
+				},
+				{
+					"bookingDate": "2026-10-26",
+					"valueDate": "2026-10-26",
+					"transactionDate": null,
+					"amount": "-841.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "SEK",
+					"balanceAfter": "10753.00",
+					"bankReference": "6341 FIL-E",
+					"counterpartyName": "EXAMPLE SUPPLIER AB",
+					"counterpartyIban": null,
+					"remittanceInformation": "INVOICE 117777",
+					"description": "INVOICE 117777 EXAMPLE SUPPLIER AB?2777006",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "TRANSREF"
+				}
+			]
+		}
+	]
+}
