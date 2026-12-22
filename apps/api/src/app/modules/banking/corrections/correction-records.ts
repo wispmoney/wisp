@@ -19,12 +19,10 @@ import {CorrectionUndo} from './correction-undo.entity';
 export type Correction =
 	{kind: 'CATEGORY'} | {kind: 'TAG'; tagId: string} | {kind: 'LEFT_OUT_OF_TOTALS'; leftOutOfTotals: boolean};
 
-export const UNDO_WINDOW_MS = BANK_TRANSACTION_UNDO_WINDOW_MS;
-
 export const REFERENCE_KEPT_MS = 24 * 60 * 60 * 1000;
 
 export function undoWindowEnd(createdAt: Date): Date {
-	return new Date(createdAt.getTime() + UNDO_WINDOW_MS);
+	return new Date(createdAt.getTime() + BANK_TRANSACTION_UNDO_WINDOW_MS);
 }
 
 export function undoWindowEnded(createdAt: Date, now: Date): boolean {
@@ -163,7 +161,7 @@ export async function isMerchantCorrectionOpen(
 		.innerJoin('recorded.undo', 'undo')
 		.innerJoin('recorded.transaction', 'transaction')
 		.where('undo.accountId = :ownerId', {ownerId})
-		.andWhere('undo.createdAt > :since', {since: new Date(now.getTime() - UNDO_WINDOW_MS)})
+		.andWhere('undo.createdAt > :since', {since: new Date(now.getTime() - BANK_TRANSACTION_UNDO_WINDOW_MS)})
 		.andWhere('recorded.role IS NOT NULL')
 		.andWhere('transaction.merchantKey = :merchantKey', {merchantKey})
 		.andWhere(ownedBankAccountSql(':ownerId', '"transaction"."bankAccountId"'))

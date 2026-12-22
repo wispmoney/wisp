@@ -1,5 +1,8 @@
 import {Injectable, Logger} from '@nestjs/common';
-import type {BankAccountJoinUndo as BankAccountJoinUndoResponse} from '@wisp/contracts';
+import {
+	BANK_TRANSACTION_UNDO_WINDOW_MS,
+	type BankAccountJoinUndo as BankAccountJoinUndoResponse,
+} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {DataSource, EntityManager, IsNull, LessThanOrEqual, Not} from 'typeorm';
 
@@ -10,12 +13,7 @@ import type {Account} from '@modules/account/account.entity';
 import type {BankAccount} from '../bank-account.entity';
 import {safeErrorName} from '../banking.utils';
 import {BankAccountKeptApart} from '../connections/bank-account-kept-apart.entity';
-import {
-	REFERENCE_KEPT_MS,
-	UNDO_WINDOW_MS,
-	lockOwnerCorrections,
-	undoWindowEnded,
-} from '../corrections/correction-records';
+import {REFERENCE_KEPT_MS, lockOwnerCorrections, undoWindowEnded} from '../corrections/correction-records';
 import {DerivedDataRefreshService} from '../derived-data-refresh.service';
 import {connectionError} from '../errors/banking.error';
 import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
@@ -218,7 +216,7 @@ export class BankAccountJoinUndoService {
 			.select(['undo.id', 'undo.importedBankAccountId', 'undo.syncedBankAccountId', 'undo.createdAt'])
 			.where('undo.accountId = :ownerId', {ownerId})
 			.andWhere('undo.fingerprint IS NOT NULL AND undo.createdAt > :since', {
-				since: new Date(this.clock.now().getTime() - UNDO_WINDOW_MS),
+				since: new Date(this.clock.now().getTime() - BANK_TRANSACTION_UNDO_WINDOW_MS),
 			})
 			.orderBy('undo.createdAt', 'DESC')
 			.getMany();
@@ -228,14 +226,14 @@ export class BankAccountJoinUndoService {
 			newest.set(undo.syncedBankAccountId, {
 				undoId: undo.id,
 				importedAccountId: undo.importedBankAccountId,
-				undoableUntil: new Date(undo.createdAt.getTime() + UNDO_WINDOW_MS).toISOString(),
+				undoableUntil: new Date(undo.createdAt.getTime() + BANK_TRANSACTION_UNDO_WINDOW_MS).toISOString(),
 			});
 		}
 		return newest;
 	}
 
 	async deleteOld(): Promise<void> {
-		const pastHour = new Date(this.clock.now().getTime() - UNDO_WINDOW_MS);
+		const pastHour = new Date(this.clock.now().getTime() - BANK_TRANSACTION_UNDO_WINDOW_MS);
 		await this.dataSource.transaction(async (manager) => {
 			await manager.update(
 				BankAccountJoinUndo,

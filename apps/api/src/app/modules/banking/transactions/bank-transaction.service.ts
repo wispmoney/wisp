@@ -334,7 +334,7 @@ export class BankTransactionService {
 			selection,
 			{kind: 'TAG', tagId},
 			(manager, ids) => this.tagService.tagTransactions(manager, accountId, ids, tagId),
-			{save, refuse: () => this.tagService.assertOwned(accountId, [tagId])},
+			{save, assertAllowed: () => this.tagService.assertOwned(accountId, [tagId])},
 		);
 	}
 
@@ -344,11 +344,11 @@ export class BankTransactionService {
 		selection: BulkSelection,
 		correction: Correction,
 		write: (manager: EntityManager, transactionIds: readonly string[]) => Promise<string[]>,
-		{save, refuse}: {save?: CorrectionSave; refuse?: () => Promise<void>},
+		{save, assertAllowed}: {save?: CorrectionSave; assertAllowed?: () => Promise<void>},
 	): Promise<SavedCorrection> {
 		const reads = this.bankTransactionRepository.manager;
 		const planned = await this.correctionSaves.chooseUnlessSaved(reads, accountId, save, async () => {
-			await refuse?.();
+			await assertAllowed?.();
 			const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
 			await findSelectedTransactions(reads, accountId, resolved);
 			return resolved;
