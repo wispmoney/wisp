@@ -20,7 +20,6 @@
 	"test/e2e/auth/reset-password.e2e.spec.ts": ["no-restricted-imports"],
 	"test/e2e/auth/sessions.e2e.spec.ts": ["jest/no-standalone-expect", "wisp/spy-seams"],
 	"test/e2e/auth/signup.e2e.spec.ts": ["wisp/spy-seams"],
-	"test/e2e/banking/ai-categorization-switch.e2e.spec.ts": ["wisp/spy-seams"],
 	"test/e2e/banking/bank-transaction-amount-conversion.e2e.spec.ts": ["no-restricted-imports"],
 	"test/e2e/banking/bank-transaction-bulk-category.e2e.spec.ts": ["wisp/spy-seams"],
 	"test/e2e/banking/bank-transaction-categorization-data.ts": ["no-restricted-imports"],

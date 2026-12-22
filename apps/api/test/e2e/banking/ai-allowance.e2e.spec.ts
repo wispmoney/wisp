@@ -5,7 +5,7 @@ import type {AiAllowance, BankTransaction as BankTransactionResponse} from '@wis
 import {Queue} from 'bullmq';
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
-import {DataSource, In, Repository} from 'typeorm';
+import {In, Repository} from 'typeorm';
 
 import {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
 import {ConfigurationService} from '@core/config/config.service';
@@ -21,16 +21,16 @@ import type {
 	MerchantIdentificationInput,
 } from '@modules/banking/categorization/bank-transaction-categorization.types';
 import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@modules/banking/categorization/categorization-queue.constants';
-import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
-import {BankSyncCapabilityService} from '@modules/banking/connections/bank-sync-capability.service';
 import {LogoDevClient} from '@modules/banking/merchant-logos/logo-dev.client';
-import {MERCHANT_LOGO_QUEUE} from '@modules/banking/merchant-logos/merchant-logo-queue.constants';
-import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
+import {
+	IDENTIFY_MERCHANTS_JOB,
+	MERCHANT_LOGO_QUEUE,
+} from '@modules/banking/merchant-logos/merchant-logo-queue.constants';
 import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site-fetcher';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 
-import {camt053} from '../../fixtures/statement-file.fixture';
+import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
 import {
 	enableAiCategorizationE2e,
 	enableMerchantLogosE2e,
@@ -38,8 +38,19 @@ import {
 	limitAiAllowancesE2e,
 	startNewAccountsFileFirstE2e,
 } from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {
+	HOURLY_SWEEP,
+	allCompleted,
+	categorizationOf,
+	completedOrWaiting,
+	importShopRows,
+	listedRows,
+	modelSpend,
+	runStartUpSweep,
+	setBankSync,
+} from '../../utils/ai-categorization';
+import {type JobRef, runJob} from '../../utils/job-utils';
+import {createOwner} from '../../utils/owner';
 import {waitFor} from '../../utils/wait-utils';
 
 enableAiCategorizationE2e();
@@ -75,8 +86,6 @@ const identify = jest
 		})),
 	);
 
-type Row = Pick<BankTransactionResponse, 'description' | 'categoryStatus' | 'categoryWaitingUntil'>;
-
 describe('AI allowance', () => {
 	jest.setTimeout(30_000);
 
@@ -106,35 +115,6 @@ describe('AI allowance', () => {
 
 	const today = () => dateInAppTimeZone(new Date());
 
-	async function importRows(agent: TestAgent, iban: string, days: readonly string[]): Promise<void> {
-		const entries = days.map((day) => ({
-			amount: '10.00',
-			indicator: 'DBIT' as const,
-			bookingDate: day,
-			info: `Example Shop ${day}`,
-		}));
-		await agent
-			.post('/bank-imports')
-			.attach('files', Buffer.from(camt053([{iban, entries}])), 'statement.xml')
-			.expect(201);
-	}
-
-	async function rows(agent: TestAgent): Promise<Row[]> {
-		const body = (await agent.get('/bank-transactions').expect(200)).body as {
-			transactions: BankTransactionResponse[];
-		};
-		return body.transactions
-			.map(({description, categoryStatus, categoryWaitingUntil}) => ({
-				description,
-				categoryStatus,
-				categoryWaitingUntil,
-			}))
-			.sort((first, second) => (second.description ?? '').localeCompare(first.description ?? ''));
-	}
-
-	const settled = (found: Row[]) =>
-		found.every(({categoryStatus, categoryWaitingUntil}) => categoryStatus === 'COMPLETED' || categoryWaitingUntil);
-
 	async function waitingSummary(agent: TestAgent) {
 		const {waiting, waitingUntil} = (await agent.get('/bank-transactions/review-counts').expect(200)).body as {
 			waiting: number;
@@ -154,6 +134,10 @@ describe('AI allowance', () => {
 		return body.transactions.map(({description}) => description ?? '');
 	}
 
+	function identifyJob(merchantId: string): JobRef {
+		return {queue: MERCHANT_LOGO_QUEUE, job: IDENTIFY_MERCHANTS_JOB, data: {merchantIds: [merchantId]}};
+	}
+
 	async function waitForCategorizationQueueToClear(): Promise<void> {
 		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
 		await waitFor(
@@ -163,15 +147,15 @@ describe('AI allowance', () => {
 	}
 
 	it('categorizes the newest rows of an import within the allowance and lets the rest wait for the daily refill, newest first', async () => {
-		const {agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const {agent} = await createOwner();
 		const days = ['2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07'];
 		expect(await allowance(agent)).toEqual({left: 3, max: 3, dailyRefill: 2});
 
-		await importRows(agent, 'NL91ABNA0417164300', days);
+		await importShopRows(agent, EXAMPLE_IBAN, days);
 
 		const tomorrow = addDays(today(), 1);
 		const dayAfter = addDays(today(), 2);
-		expect(await waitFor(() => rows(agent), settled)).toEqual([
+		expect(await waitFor(() => categorizationOf(agent), completedOrWaiting)).toEqual([
 			{description: 'Example Shop 2026-03-07', categoryStatus: 'COMPLETED', categoryWaitingUntil: null},
 			{description: 'Example Shop 2026-03-06', categoryStatus: 'COMPLETED', categoryWaitingUntil: null},
 			{description: 'Example Shop 2026-03-05', categoryStatus: 'COMPLETED', categoryWaitingUntil: null},
@@ -192,11 +176,11 @@ describe('AI allowance', () => {
 
 		now.mockImplementation(() => new Date(Date.now() + 24 * 60 * 60 * 1000));
 		expect(await allowance(agent)).toEqual({left: 2, max: 3, dailyRefill: 2});
-		await app.get(CategorizationScheduler).reconcilePendingTransactions({includeFailed: false});
+		await runJob(HOURLY_SWEEP);
 
 		expect(
 			await waitFor(
-				() => rows(agent),
+				() => categorizationOf(agent),
 				(found) => found.filter(({categoryStatus}) => categoryStatus === 'COMPLETED').length === 5,
 			),
 		).toEqual([
@@ -215,21 +199,14 @@ describe('AI allowance', () => {
 		await accounts.update(accountId, {aiAllowanceBalance: balance, aiAllowanceUpdatedOn: updatedOn});
 	}
 
-	async function rowIds(agent: TestAgent): Promise<Map<string, string>> {
-		const body = (await agent.get('/bank-transactions').expect(200)).body as {
-			transactions: BankTransactionResponse[];
-		};
-		return new Map(body.transactions.map(({description, id}) => [description ?? '', id]));
-	}
-
 	it('categorizes a bank imported later from the allowance refilled since it was used', async () => {
-		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const {id, agent} = await createOwner();
 		await useAllowance(id, 0, addDays(today(), -2));
 		expect(await allowance(agent)).toEqual({left: 3, max: 3, dailyRefill: 2});
 
-		await importRows(agent, 'DE89370400440532013000', ['2026-04-01', '2026-04-02', '2026-04-03']);
+		await importShopRows(agent, OTHER_EXAMPLE_IBAN, ['2026-04-01', '2026-04-02', '2026-04-03']);
 
-		expect(await waitFor(() => rows(agent), settled)).toEqual([
+		expect(await waitFor(() => categorizationOf(agent), completedOrWaiting)).toEqual([
 			{description: 'Example Shop 2026-04-03', categoryStatus: 'COMPLETED', categoryWaitingUntil: null},
 			{description: 'Example Shop 2026-04-02', categoryStatus: 'COMPLETED', categoryWaitingUntil: null},
 			{description: 'Example Shop 2026-04-01', categoryStatus: 'COMPLETED', categoryWaitingUntil: null},
@@ -237,30 +214,32 @@ describe('AI allowance', () => {
 	});
 
 	it('gives an account with bank sync the subscriber allowance', async () => {
-		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		await accounts.update(id, {bankSyncEnabled: true});
+		const {id, agent} = await createOwner();
+		await setBankSync(id, true);
+		expect(await allowance(agent)).toEqual({left: 3, max: 6, dailyRefill: 4});
+		now.mockImplementation(() => new Date(Date.now() + 24 * 60 * 60 * 1000));
 		expect(await allowance(agent)).toEqual({left: 6, max: 6, dailyRefill: 4});
 		const days = ['2026-05-01', '2026-05-02', '2026-05-03', '2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07'];
 
-		await importRows(agent, 'NL91ABNA0417164300', days);
+		await importShopRows(agent, EXAMPLE_IBAN, days);
 
-		const found = await waitFor(() => rows(agent), settled);
+		const found = await waitFor(() => categorizationOf(agent), completedOrWaiting);
 		expect(found.filter(({categoryStatus}) => categoryStatus === 'COMPLETED')).toHaveLength(6);
 		expect(found.at(-1)).toEqual({
 			description: 'Example Shop 2026-05-01',
 			categoryStatus: 'PENDING',
-			categoryWaitingUntil: addDays(today(), 1),
+			categoryWaitingUntil: addDays(today(), 2),
 		});
 	});
 
 	it('keeps what a free account had refilled when it gets bank sync, and refills at the subscriber rate from then on', async () => {
-		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const {id, agent} = await createOwner();
 		await useAllowance(id, 0, addDays(today(), -1));
 
-		await app.get(BankSyncCapabilityService).setBankSync(id, true);
-		await importRows(agent, 'NL91ABNA0417164300', ['2026-06-01', '2026-06-02', '2026-06-03', '2026-06-04']);
+		await setBankSync(id, true);
+		await importShopRows(agent, EXAMPLE_IBAN, ['2026-06-01', '2026-06-02', '2026-06-03', '2026-06-04']);
 
-		const found = await waitFor(() => rows(agent), settled);
+		const found = await waitFor(() => categorizationOf(agent), completedOrWaiting);
 		expect(found.map(({categoryStatus}) => categoryStatus)).toEqual([
 			'COMPLETED',
 			'COMPLETED',
@@ -271,25 +250,22 @@ describe('AI allowance', () => {
 	});
 
 	it('takes no units for a failed model call, and one for each row when its retry lands', async () => {
-		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const {id, agent} = await createOwner();
 		await useAllowance(id, 2, today());
 		categorize.mockRejectedValueOnce(new BankTransactionCategorizationProviderError('Synthetic failure', false));
 
-		await importRows(agent, 'NL91ABNA0417164300', ['2026-06-01', '2026-06-02']);
+		await importShopRows(agent, EXAMPLE_IBAN, ['2026-06-01', '2026-06-02']);
 		await waitFor(
-			() => rows(agent),
+			() => categorizationOf(agent),
 			(found) => found.every(({categoryStatus}) => categoryStatus === 'FAILED'),
 		);
 		expect(await allowance(agent)).toEqual({left: 2, max: 3, dailyRefill: 2});
 		await waitForCategorizationQueueToClear();
-		await app.get(CategorizationScheduler).reconcilePendingTransactions();
-		await waitFor(
-			() => rows(agent),
-			(found) => found.every(({categoryStatus}) => categoryStatus === 'COMPLETED'),
-		);
+		await runStartUpSweep();
+		await waitFor(() => categorizationOf(agent), allCompleted);
 
-		await importRows(agent, 'DE89370400440532013000', ['2026-06-04']);
-		expect((await waitFor(() => rows(agent), settled))[0]).toEqual({
+		await importShopRows(agent, OTHER_EXAMPLE_IBAN, ['2026-06-04']);
+		expect((await waitFor(() => categorizationOf(agent), completedOrWaiting))[0]).toEqual({
 			description: 'Example Shop 2026-06-04',
 			categoryStatus: 'PENDING',
 			categoryWaitingUntil: addDays(today(), 1),
@@ -298,16 +274,16 @@ describe('AI allowance', () => {
 	});
 
 	it('takes a waiting row out of the wait once its owner sets its category', async () => {
-		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const {id, agent} = await createOwner();
 		await useAllowance(id, 0, today());
-		await importRows(agent, 'NL91ABNA0417164300', ['2026-07-01', '2026-07-02']);
-		await waitFor(() => rows(agent), settled);
+		await importShopRows(agent, EXAMPLE_IBAN, ['2026-07-01', '2026-07-02']);
+		await waitFor(() => categorizationOf(agent), completedOrWaiting);
 		expect(await waitingSummary(agent)).toEqual({waiting: 2, waitingUntil: addDays(today(), 1)});
 
-		const rowId = (await rowIds(agent)).get('Example Shop 2026-07-02')!;
+		const rowId = (await listedRows(agent)).find(({description}) => description === 'Example Shop 2026-07-02')!.id;
 		await agent.patch(`/bank-transactions/${rowId}/category`).send({category: 'GROCERIES'}).expect(200);
 
-		expect(await rows(agent)).toEqual([
+		expect(await categorizationOf(agent)).toEqual([
 			{description: 'Example Shop 2026-07-02', categoryStatus: 'COMPLETED', categoryWaitingUntil: null},
 			{
 				description: 'Example Shop 2026-07-01',
@@ -320,15 +296,15 @@ describe('AI allowance', () => {
 	});
 
 	it('shows a categorized row whose re-check waits for the allowance with its category, not as waiting', async () => {
-		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		await importRows(agent, 'NL91ABNA0417164300', ['2026-07-10']);
-		await waitFor(() => rows(agent), settled);
-		const rowId = (await rowIds(agent)).get('Example Shop 2026-07-10')!;
+		const {id, agent} = await createOwner();
+		await importShopRows(agent, EXAMPLE_IBAN, ['2026-07-10']);
+		await waitFor(() => categorizationOf(agent), completedOrWaiting);
+		const rowId = (await listedRows(agent))[0].id;
 		await useAllowance(id, 0, today());
+		// apps/api/docs/ai-limits.md, "AI allowance": a categorized row whose re-check waits keeps its category.
 		await transactions.update(rowId, {categoryStatus: 'PENDING', categoryWaitingUntil: addDays(today(), 1)});
 
-		const [row] = (await agent.get('/bank-transactions').expect(200)).body
-			.transactions as BankTransactionResponse[];
+		const [row] = await listedRows(agent);
 		expect({category: row.category, categoryWaitingUntil: row.categoryWaitingUntil}).toEqual({
 			category: 'SHOPPING',
 			categoryWaitingUntil: null,
@@ -338,22 +314,16 @@ describe('AI allowance', () => {
 	});
 
 	it('sends rows an operator re-run marks without using the allowance, and clears the mark once categorized', async () => {
-		const {agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		await importRows(agent, 'NL91ABNA0417164300', ['2026-08-01', '2026-08-02', '2026-08-03']);
-		await waitFor(
-			() => rows(agent),
-			(found) => found.every(({categoryStatus}) => categoryStatus === 'COMPLETED'),
-		);
-		const ids = [...(await rowIds(agent)).values()];
+		const {agent} = await createOwner();
+		await importShopRows(agent, EXAMPLE_IBAN, ['2026-08-01', '2026-08-02', '2026-08-03']);
+		await waitFor(() => categorizationOf(agent), allCompleted);
+		const ids = (await listedRows(agent)).map(({id}) => id);
 		categorize.mockClear();
 
 		await waitForCategorizationQueueToClear();
-		await app.get(DataSource).query(
-			`UPDATE "bank_transactions" SET "categoryStatus" = 'PENDING', "categoryRerunAt" = now()
-			WHERE "id" = ANY($1::uuid[]) AND "categoryStatus" = 'COMPLETED' AND "categorySource" = 'AI'`,
-			[ids],
-		);
-		await app.get(CategorizationScheduler).reconcilePendingTransactions({includeFailed: false});
+		// apps/api/docs/ai-limits.md, "AI allowance": an operator re-runs categorized rows by marking them in the database.
+		await transactions.update({id: In(ids)}, {categoryStatus: 'PENDING', categoryRerunAt: new Date()});
+		await runJob(HOURLY_SWEEP);
 
 		const rerun = await waitFor(
 			() => transactions.find({where: {id: In(ids)}}),
@@ -361,8 +331,8 @@ describe('AI allowance', () => {
 		);
 		expect(rerun.map(({categoryRerunAt}) => categoryRerunAt)).toEqual([null, null, null]);
 		expect(categorize).toHaveBeenCalledTimes(1);
-		await importRows(agent, 'DE89370400440532013000', ['2026-08-04']);
-		expect((await waitFor(() => rows(agent), settled))[0]).toEqual({
+		await importShopRows(agent, OTHER_EXAMPLE_IBAN, ['2026-08-04']);
+		expect((await waitFor(() => categorizationOf(agent), completedOrWaiting))[0]).toEqual({
 			description: 'Example Shop 2026-08-04',
 			categoryStatus: 'PENDING',
 			categoryWaitingUntil: addDays(today(), 1),
@@ -370,23 +340,23 @@ describe('AI allowance', () => {
 	});
 
 	it('takes the waiting date off waiting rows while their owner has AI categorization off, and puts them back in the wait once it is on', async () => {
-		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		const other = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const {id, agent} = await createOwner();
+		const other = await createOwner();
 		await useAllowance(id, 0, today());
 		await useAllowance(other.id, 0, today());
-		await importRows(agent, 'NL91ABNA0417164300', ['2026-09-01', '2026-09-02']);
-		await importRows(other.agent, 'DE89370400440532013000', ['2026-09-03']);
-		await waitFor(() => rows(agent), settled);
-		await waitFor(() => rows(other.agent), settled);
+		await importShopRows(agent, EXAMPLE_IBAN, ['2026-09-01', '2026-09-02']);
+		await importShopRows(other.agent, OTHER_EXAMPLE_IBAN, ['2026-09-03']);
+		await waitFor(() => categorizationOf(agent), completedOrWaiting);
+		await waitFor(() => categorizationOf(other.agent), completedOrWaiting);
 
 		await agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
 
-		expect(await rows(agent)).toEqual([
+		expect(await categorizationOf(agent)).toEqual([
 			{description: 'Example Shop 2026-09-02', categoryStatus: 'PENDING', categoryWaitingUntil: null},
 			{description: 'Example Shop 2026-09-01', categoryStatus: 'PENDING', categoryWaitingUntil: null},
 		]);
 		expect(await waitingSummary(agent)).toEqual({waiting: 0, waitingUntil: null});
-		expect(await rows(other.agent)).toEqual([
+		expect(await categorizationOf(other.agent)).toEqual([
 			{
 				description: 'Example Shop 2026-09-03',
 				categoryStatus: 'PENDING',
@@ -394,17 +364,17 @@ describe('AI allowance', () => {
 			},
 		]);
 
-		await app.get(CategorizationScheduler).reconcilePendingTransactions({includeFailed: false});
-		expect(await rows(agent)).toEqual([
+		await runJob(HOURLY_SWEEP);
+		expect(await categorizationOf(agent)).toEqual([
 			{description: 'Example Shop 2026-09-02', categoryStatus: 'SKIPPED', categoryWaitingUntil: null},
 			{description: 'Example Shop 2026-09-01', categoryStatus: 'SKIPPED', categoryWaitingUntil: null},
 		]);
 		expect(await waitingSummary(agent)).toEqual({waiting: 0, waitingUntil: null});
 
 		await agent.patch('/accounts/me').send({aiCategorizationEnabled: true}).expect(200);
-		await app.get(CategorizationScheduler).reconcilePendingTransactions();
+		await runStartUpSweep();
 		const tomorrow = addDays(today(), 1);
-		expect(await rows(agent)).toEqual([
+		expect(await categorizationOf(agent)).toEqual([
 			{description: 'Example Shop 2026-09-02', categoryStatus: 'SKIPPED', categoryWaitingUntil: tomorrow},
 			{description: 'Example Shop 2026-09-01', categoryStatus: 'SKIPPED', categoryWaitingUntil: tomorrow},
 		]);
@@ -413,18 +383,18 @@ describe('AI allowance', () => {
 	});
 
 	it('categorizes only the newest rows a queued job still has allowance for, and lets the rest wait', async () => {
-		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const {id, agent} = await createOwner();
 		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
 
 		await queue.pause();
 		try {
-			await importRows(agent, 'NL91ABNA0417164300', ['2026-11-01', '2026-11-02', '2026-11-03']);
+			await importShopRows(agent, EXAMPLE_IBAN, ['2026-11-01', '2026-11-02', '2026-11-03']);
 			await useAllowance(id, 1, today());
 		} finally {
 			await queue.resume();
 		}
 
-		expect(await waitFor(() => rows(agent), settled)).toEqual([
+		expect(await waitFor(() => categorizationOf(agent), completedOrWaiting)).toEqual([
 			{description: 'Example Shop 2026-11-03', categoryStatus: 'COMPLETED', categoryWaitingUntil: null},
 			{
 				description: 'Example Shop 2026-11-02',
@@ -440,74 +410,60 @@ describe('AI allowance', () => {
 	});
 
 	it("identifies a waiting row's merchant only once one of its rows is categorized", async () => {
-		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const {id, agent} = await createOwner();
 		await useAllowance(id, 0, today());
-		await importRows(agent, 'NL91ABNA0417164300', ['2026-10-01']);
-		await waitFor(() => rows(agent), settled);
+		await importShopRows(agent, EXAMPLE_IBAN, ['2026-10-01']);
+		await waitFor(() => categorizationOf(agent), completedOrWaiting);
 		const [merchant] = await waitFor(
 			() => merchants.findBy({accountId: id}),
 			(found) => found.length === 1,
 		);
 
-		await app.get(MerchantLogoService).identifyMerchants([merchant.id]);
+		await runJob(identifyJob(merchant.id));
 
 		expect(identify).not.toHaveBeenCalled();
 		expect(await merchants.findOneByOrFail({id: merchant.id})).toMatchObject({status: 'PENDING'});
 
 		now.mockImplementation(() => new Date(Date.now() + 24 * 60 * 60 * 1000));
-		await app.get(CategorizationScheduler).reconcilePendingTransactions({includeFailed: false});
-		await waitFor(
-			() => rows(agent),
-			(found) => found.every(({categoryStatus}) => categoryStatus === 'COMPLETED'),
-		);
-		await app.get(MerchantLogoService).identifyMerchants([merchant.id]);
+		await runJob(HOURLY_SWEEP);
+		await waitFor(() => categorizationOf(agent), allCompleted);
+		await runJob(identifyJob(merchant.id));
 
 		expect(identify).toHaveBeenCalledTimes(1);
 		expect(await merchants.findOneByOrFail({id: merchant.id})).toMatchObject({status: 'NONE'});
 	});
 
 	it("identifies no free account's merchant while the free pool is used up, and identifies it in the next credit period", async () => {
-		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		const usageRecords = app.get<Repository<AiUsageRecord>>(getRepositoryToken(AiUsageRecord));
+		// apps/api/docs/ai-limits.md, "Free pool": free accounts share one pool per calendar month, so this test spends in a month of its own.
+		now.mockImplementation(() => new Date('2025-12-15T12:00:00Z'));
+		const {id, agent} = await createOwner();
 		const logoQueue = app.get<Queue>(getQueueToken(MERCHANT_LOGO_QUEUE));
 		await logoQueue.pause();
+		let merchant: Merchant;
 		try {
-			await importRows(agent, 'NL91ABNA0417164300', ['2026-12-01']);
-			await waitFor(
-				() => rows(agent),
-				(found) => found.every(({categoryStatus}) => categoryStatus === 'COMPLETED'),
-			);
-			const [merchant] = await waitFor(
+			await importShopRows(agent, EXAMPLE_IBAN, ['2026-12-01']);
+			await waitFor(() => categorizationOf(agent), allCompleted);
+			[merchant] = await waitFor(
 				() => merchants.findBy({accountId: id}),
 				(found) => found.length === 1,
 			);
-			await usageRecords.insert({
-				accountId: id,
-				kind: 'CATEGORIZE',
-				model: 'claude-haiku-5-5',
-				inputTokens: 0,
-				cacheReadTokens: 0,
-				cacheWriteTokens: 0,
-				outputTokens: 0,
-				searches: 0,
-				costUsd: String(app.get(ConfigurationService).get('AI_FREE_POOL_USD')),
-			});
-
-			await app.get(MerchantLogoService).identifyMerchants([merchant.id]);
-
-			expect(identify).not.toHaveBeenCalled();
-			expect(await merchants.findOneByOrFail({id: merchant.id})).toMatchObject({status: 'PENDING'});
-
-			const nextMonth = new Date(`${today().slice(0, 8)}01T12:00:00Z`);
-			nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
-			now.mockImplementation(() => nextMonth);
-			await app.get(MerchantLogoService).identifyMerchants([merchant.id]);
-
-			expect(identify).toHaveBeenCalledTimes(1);
-			expect(await merchants.findOneByOrFail({id: merchant.id})).toMatchObject({status: 'NONE'});
+			const pool = String(app.get(ConfigurationService).get('AI_FREE_POOL_USD'));
+			await app
+				.get<Repository<AiUsageRecord>>(getRepositoryToken(AiUsageRecord))
+				.insert(modelSpend(id, pool, new Date('2025-12-15T12:00:00Z')));
 		} finally {
-			await usageRecords.clear();
 			await logoQueue.resume();
 		}
+
+		await runJob(identifyJob(merchant.id));
+
+		expect(identify).not.toHaveBeenCalled();
+		expect(await merchants.findOneByOrFail({id: merchant.id})).toMatchObject({status: 'PENDING'});
+
+		now.mockImplementation(() => new Date('2026-01-01T12:00:00Z'));
+		await runJob(identifyJob(merchant.id));
+
+		expect(identify).toHaveBeenCalledTimes(1);
+		expect(await merchants.findOneByOrFail({id: merchant.id})).toMatchObject({status: 'NONE'});
 	});
 });

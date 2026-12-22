@@ -1,14 +1,9 @@
 import {getQueueToken} from '@nestjs/bullmq';
-import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {BankTransaction as BankTransactionResponse} from '@wisp/contracts';
 import {Queue} from 'bullmq';
-import {Server} from 'node:net';
-import TestAgent from 'supertest/lib/agent';
-import {DataSource, Repository} from 'typeorm';
+import {In, Repository} from 'typeorm';
 
 import {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
-import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankTransactionCategorizationProviderError} from '@modules/banking/categorization/bank-transaction-categorization.provider';
@@ -17,10 +12,9 @@ import type {
 	BankTransactionCategorizationResult,
 } from '@modules/banking/categorization/bank-transaction-categorization.types';
 import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@modules/banking/categorization/categorization-queue.constants';
-import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 
-import {camt053} from '../../fixtures/statement-file.fixture';
+import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, THIRD_EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
 import {
 	enableAiCategorizationE2e,
 	getApp,
@@ -28,8 +22,20 @@ import {
 	limitAiFreePoolE2e,
 	startNewAccountsFileFirstE2e,
 } from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {
+	HOURLY_SWEEP,
+	allCompleted,
+	categorizationOf,
+	completedOrWaiting,
+	importShopRows,
+	listedRows,
+	modelSpend,
+	runStartUpSweep,
+	setBankSync,
+} from '../../utils/ai-categorization';
+import {bankingRepositories} from '../../utils/banking-repositories';
+import {runJob} from '../../utils/job-utils';
+import {createOwner} from '../../utils/owner';
 import {waitFor} from '../../utils/wait-utils';
 
 enableAiCategorizationE2e();
@@ -52,114 +58,67 @@ const categorize = jest
 			})),
 	);
 
-type Row = Pick<BankTransactionResponse, 'description' | 'categoryStatus' | 'categoryWaitingUntil'>;
-
-function nextMonthStart(day: string): string {
-	const [year, month] = day.split('-').map(Number);
-	return month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
-}
-
 describe('Free AI pool', () => {
 	jest.setTimeout(30_000);
 
-	let app: INestApplication<Server>;
 	let accounts: Repository<Account>;
 	let usageRecords: Repository<AiUsageRecord>;
+	let queue: Queue;
 	let now: jest.SpyInstance<Date, []>;
 
 	beforeAll(() => {
-		app = getApp();
-		accounts = app.get<Repository<Account>>(getRepositoryToken(Account));
-		usageRecords = app.get<Repository<AiUsageRecord>>(getRepositoryToken(AiUsageRecord));
-		now = jest.spyOn(app.get(Clock), 'now');
+		accounts = getApp().get<Repository<Account>>(getRepositoryToken(Account));
+		usageRecords = getApp().get<Repository<AiUsageRecord>>(getRepositoryToken(AiUsageRecord));
+		queue = getApp().get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
+		now = jest.spyOn(getApp().get(Clock), 'now');
 	});
 
-	beforeEach(async () => {
-		categorize.mockClear();
-		now.mockImplementation(() => new Date());
-		await usageRecords.clear();
-	});
+	beforeEach(() => categorize.mockClear());
 
 	afterAll(() => jest.restoreAllMocks());
 
-	const today = () => dateInAppTimeZone(new Date());
+	// apps/api/docs/ai-limits.md, "Free pool": free accounts share one pool per calendar month, so each test spends in its own month.
+	function setToday(day: string): void {
+		now.mockImplementation(() => new Date(`${day}T12:00:00+01:00`));
+	}
 
 	async function recordSpend(costUsd: string, plan: 'free' | 'subscriber' | 'deleted' = 'free'): Promise<void> {
 		let accountId: string | null = null;
 		if (plan !== 'deleted') {
-			({id: accountId} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL));
-			await accounts.update(accountId, {bankSyncEnabled: plan === 'subscriber'});
+			({id: accountId} = await createOwner());
+			await setBankSync(accountId, plan === 'subscriber');
 		}
-		await usageRecords.insert({
-			accountId,
-			kind: 'CATEGORIZE',
-			model: 'claude-haiku-5-5',
-			inputTokens: 0,
-			cacheReadTokens: 0,
-			cacheWriteTokens: 0,
-			outputTokens: 0,
-			searches: 0,
-			costUsd,
-		});
+		await usageRecords.insert(modelSpend(accountId, costUsd, getApp().get(Clock).now()));
 	}
-
-	async function importRows(agent: TestAgent, iban: string, days: readonly string[]): Promise<void> {
-		const entries = days.map((day) => ({
-			amount: '10.00',
-			indicator: 'DBIT' as const,
-			bookingDate: day,
-			info: `Example Shop ${day}`,
-		}));
-		await agent
-			.post('/bank-imports')
-			.attach('files', Buffer.from(camt053([{iban, entries}])), 'statement.xml')
-			.expect(201);
-	}
-
-	async function rows(agent: TestAgent): Promise<Row[]> {
-		const body = (await agent.get('/bank-transactions').expect(200)).body as {
-			transactions: BankTransactionResponse[];
-		};
-		return body.transactions
-			.map(({description, categoryStatus, categoryWaitingUntil}) => ({
-				description,
-				categoryStatus,
-				categoryWaitingUntil,
-			}))
-			.sort((first, second) => (second.description ?? '').localeCompare(first.description ?? ''));
-	}
-
-	const settled = (found: Row[]) =>
-		found.every(({categoryStatus, categoryWaitingUntil}) => categoryStatus === 'COMPLETED' || categoryWaitingUntil);
-	const completed = (found: Row[]) => found.every(({categoryStatus}) => categoryStatus === 'COMPLETED');
 
 	it("categorizes each free account's newest rows and lets older history wait for the next credit period once free spend passes the history stop", async () => {
+		setToday('2025-01-15');
 		await recordSpend('0.50');
 		await recordSpend('0.45', 'deleted');
 		await recordSpend('0.50', 'subscriber');
-		const first = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		const second = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const first = await createOwner();
+		const second = await createOwner();
 
-		await importRows(first.agent, 'NL91ABNA0417164300', ['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04']);
-		await importRows(second.agent, 'DE89370400440532013000', ['2026-02-01', '2026-02-02', '2026-02-03']);
+		await importShopRows(first.agent, EXAMPLE_IBAN, ['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04']);
+		await importShopRows(second.agent, OTHER_EXAMPLE_IBAN, ['2026-02-01', '2026-02-02', '2026-02-03']);
 
-		const reset = nextMonthStart(today());
-		expect(await waitFor(() => rows(first.agent), settled)).toEqual([
+		const reset = '2025-02-01';
+		expect(await waitFor(() => categorizationOf(first.agent), completedOrWaiting)).toEqual([
 			{description: 'Example Shop 2026-01-04', categoryStatus: 'COMPLETED', categoryWaitingUntil: null},
 			{description: 'Example Shop 2026-01-03', categoryStatus: 'COMPLETED', categoryWaitingUntil: null},
 			{description: 'Example Shop 2026-01-02', categoryStatus: 'PENDING', categoryWaitingUntil: reset},
 			{description: 'Example Shop 2026-01-01', categoryStatus: 'PENDING', categoryWaitingUntil: reset},
 		]);
-		expect(await waitFor(() => rows(second.agent), settled)).toEqual([
+		expect(await waitFor(() => categorizationOf(second.agent), completedOrWaiting)).toEqual([
 			{description: 'Example Shop 2026-02-03', categoryStatus: 'COMPLETED', categoryWaitingUntil: null},
 			{description: 'Example Shop 2026-02-02', categoryStatus: 'COMPLETED', categoryWaitingUntil: null},
 			{description: 'Example Shop 2026-02-01', categoryStatus: 'PENDING', categoryWaitingUntil: reset},
 		]);
 
-		await importRows(first.agent, 'GB82WEST12345698765432', ['2026-01-05']);
+		await importShopRows(first.agent, THIRD_EXAMPLE_IBAN, ['2026-01-05']);
 		expect(
 			await waitFor(
-				() => rows(first.agent),
+				() => categorizationOf(first.agent),
 				(found) => found.length === 5 && found[0].categoryStatus === 'COMPLETED',
 			),
 		).toEqual([
@@ -172,65 +131,65 @@ describe('Free AI pool', () => {
 	});
 
 	it("lets every free row wait once free spend reaches the pool while a subscriber's rows are categorized, and sends the waiting rows in the next credit period", async () => {
-		const failed = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		setToday('2025-03-15');
+		const failed = await createOwner();
 		categorize.mockRejectedValueOnce(new BankTransactionCategorizationProviderError('Synthetic failure', false));
-		await importRows(failed.agent, 'GB82WEST12345698765432', ['2026-02-15']);
+		await importShopRows(failed.agent, THIRD_EXAMPLE_IBAN, ['2026-02-15']);
 		await waitFor(
-			() => rows(failed.agent),
+			() => categorizationOf(failed.agent),
 			(found) => found.every(({categoryStatus}) => categoryStatus === 'FAILED'),
 		);
 		await recordSpend('1.00');
-		await app.get(CategorizationScheduler).reconcilePendingTransactions();
-		const first = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		const second = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		const subscriber = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		await accounts.update(subscriber.id, {bankSyncEnabled: true});
+		await runStartUpSweep();
+		const first = await createOwner();
+		const second = await createOwner();
+		const subscriber = await createOwner();
+		await setBankSync(subscriber.id, true);
 
-		await importRows(first.agent, 'NL91ABNA0417164300', ['2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04']);
-		await importRows(second.agent, 'DE89370400440532013000', ['2026-04-01', '2026-04-02']);
-		await importRows(subscriber.agent, 'NL91ABNA0417164300', ['2026-05-01', '2026-05-02', '2026-05-03']);
+		await importShopRows(first.agent, EXAMPLE_IBAN, ['2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04']);
+		await importShopRows(second.agent, OTHER_EXAMPLE_IBAN, ['2026-04-01', '2026-04-02']);
+		await importShopRows(subscriber.agent, EXAMPLE_IBAN, ['2026-05-01', '2026-05-02', '2026-05-03']);
 
-		const reset = nextMonthStart(today());
+		const reset = '2025-04-01';
 		expect(
-			(await waitFor(() => rows(first.agent), settled)).map(({categoryWaitingUntil}) => categoryWaitingUntil),
+			(await waitFor(() => categorizationOf(first.agent), completedOrWaiting)).map(
+				({categoryWaitingUntil}) => categoryWaitingUntil,
+			),
 		).toEqual([reset, reset, reset, reset]);
 		expect(
-			(await waitFor(() => rows(second.agent), settled)).map(({categoryWaitingUntil}) => categoryWaitingUntil),
+			(await waitFor(() => categorizationOf(second.agent), completedOrWaiting)).map(
+				({categoryWaitingUntil}) => categoryWaitingUntil,
+			),
 		).toEqual([reset, reset]);
-		expect(completed(await waitFor(() => rows(subscriber.agent), settled))).toBe(true);
-		expect(await waitFor(() => rows(failed.agent), settled)).toEqual([
+		expect(allCompleted(await waitFor(() => categorizationOf(subscriber.agent), completedOrWaiting))).toBe(true);
+		expect(await waitFor(() => categorizationOf(failed.agent), completedOrWaiting)).toEqual([
 			{description: 'Example Shop 2026-02-15', categoryStatus: 'FAILED', categoryWaitingUntil: reset},
 		]);
 
 		categorize.mockClear();
-		now.mockImplementation(() => new Date(`${reset}T12:00:00+01:00`));
-		await app.get(CategorizationScheduler).reconcilePendingTransactions({includeFailed: false});
+		setToday(reset);
+		await runJob(HOURLY_SWEEP);
 
-		expect(await waitFor(() => rows(first.agent), completed)).toHaveLength(4);
-		expect(await waitFor(() => rows(second.agent), completed)).toHaveLength(2);
-		expect(await waitFor(() => rows(failed.agent), completed)).toHaveLength(1);
+		expect(await waitFor(() => categorizationOf(first.agent), allCompleted)).toHaveLength(4);
+		expect(await waitFor(() => categorizationOf(second.agent), allCompleted)).toHaveLength(2);
+		expect(await waitFor(() => categorizationOf(failed.agent), allCompleted)).toHaveLength(1);
 	});
 
 	it("sends each account's newest rows before older history queued earlier", async () => {
-		const first = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		const second = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
+		setToday('2025-05-15');
+		const first = await createOwner();
+		const second = await createOwner();
 
 		await queue.pause();
 		try {
-			await importRows(first.agent, 'NL91ABNA0417164300', [
-				'2026-08-01',
-				'2026-08-02',
-				'2026-08-03',
-				'2026-08-04',
-			]);
-			await importRows(second.agent, 'DE89370400440532013000', ['2026-09-01', '2026-09-02']);
+			await importShopRows(first.agent, EXAMPLE_IBAN, ['2026-08-01', '2026-08-02', '2026-08-03', '2026-08-04']);
+			await importShopRows(second.agent, OTHER_EXAMPLE_IBAN, ['2026-09-01', '2026-09-02']);
 		} finally {
 			await queue.resume();
 		}
 
-		await waitFor(() => rows(first.agent), completed);
-		await waitFor(() => rows(second.agent), completed);
+		await waitFor(() => categorizationOf(first.agent), allCompleted);
+		await waitFor(() => categorizationOf(second.agent), allCompleted);
 		expect(categorize.mock.calls.map(([inputs]) => inputs.map(({bookingDate}) => bookingDate).sort())).toEqual([
 			['2026-08-03', '2026-08-04'],
 			['2026-09-01', '2026-09-02'],
@@ -239,67 +198,69 @@ describe('Free AI pool', () => {
 	});
 
 	it('lets rows an operator re-run marks wait for the next credit period once free spend reaches the pool', async () => {
-		const {agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		await importRows(agent, 'NL91ABNA0417164300', ['2026-10-01', '2026-10-02']);
-		await waitFor(() => rows(agent), completed);
+		setToday('2025-06-15');
+		const {agent} = await createOwner();
+		await importShopRows(agent, EXAMPLE_IBAN, ['2026-10-01', '2026-10-02']);
+		await waitFor(() => categorizationOf(agent), allCompleted);
 		await recordSpend('1.00');
 		categorize.mockClear();
 
-		await app.get(DataSource).query(
-			`UPDATE "bank_transactions" SET "categoryStatus" = 'PENDING', "categoryRerunAt" = now()
-			WHERE "description" LIKE 'Example Shop 2026-10-%' AND "categoryStatus" = 'COMPLETED' AND "categorySource" = 'AI'`,
+		const ids = (await listedRows(agent)).map(({id}) => id);
+		// apps/api/docs/ai-limits.md, "AI allowance": an operator re-runs categorized rows by marking them in the database.
+		await bankingRepositories().transactionRows.update(
+			{id: In(ids)},
+			{categoryStatus: 'PENDING', categoryRerunAt: new Date()},
 		);
-		await app.get(CategorizationScheduler).reconcilePendingTransactions({includeFailed: false});
+		await runJob(HOURLY_SWEEP);
 
-		const reset = nextMonthStart(today());
-		const stored = () =>
-			app.get(DataSource).query<Row[]>(
-				`SELECT "description", "categoryStatus", to_char("categoryWaitingUntil", 'YYYY-MM-DD') AS "categoryWaitingUntil"
-				FROM "bank_transactions" WHERE "description" LIKE 'Example Shop 2026-10-%' ORDER BY "description" DESC`,
-			);
-		expect(await waitFor(stored, settled)).toEqual([
-			{description: 'Example Shop 2026-10-02', categoryStatus: 'PENDING', categoryWaitingUntil: reset},
-			{description: 'Example Shop 2026-10-01', categoryStatus: 'PENDING', categoryWaitingUntil: reset},
+		const reset = '2025-07-01';
+		const marked = await waitFor(
+			() => bankingRepositories().transactionRows.find({where: {id: In(ids)}, order: {bookingDate: 'DESC'}}),
+			(found) => found.every(({categoryWaitingUntil}) => categoryWaitingUntil !== null),
+		);
+		expect(
+			marked.map(({categoryStatus, categoryWaitingUntil}) => ({categoryStatus, categoryWaitingUntil})),
+		).toEqual([
+			{categoryStatus: 'PENDING', categoryWaitingUntil: reset},
+			{categoryStatus: 'PENDING', categoryWaitingUntil: reset},
 		]);
 		expect(categorize).not.toHaveBeenCalled();
 	});
 
 	it("lets a free row past the pool wait until the later of the pool's reset and its allowance's refill", async () => {
+		setToday('2025-08-31');
 		await recordSpend('1.00');
-		const lastOfMonth = new Date(`${today().slice(0, 8)}01T12:00:00+01:00`);
-		lastOfMonth.setUTCMonth(lastOfMonth.getUTCMonth() + 1, 0);
-		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		await accounts.update(id, {aiAllowanceBalance: 1, aiAllowanceUpdatedOn: dateInAppTimeZone(lastOfMonth)});
-		now.mockImplementation(() => lastOfMonth);
+		const {id, agent} = await createOwner();
+		await accounts.update(id, {aiAllowanceBalance: 1, aiAllowanceUpdatedOn: '2025-08-31'});
 
-		await importRows(agent, 'NL91ABNA0417164300', ['2026-06-01', '2026-06-02', '2026-06-03']);
+		await importShopRows(agent, EXAMPLE_IBAN, ['2026-06-01', '2026-06-02', '2026-06-03']);
 
-		const reset = nextMonthStart(dateInAppTimeZone(lastOfMonth));
-		expect(await waitFor(() => rows(agent), settled)).toEqual([
+		const reset = '2025-09-01';
+		expect(await waitFor(() => categorizationOf(agent), completedOrWaiting)).toEqual([
 			{description: 'Example Shop 2026-06-03', categoryStatus: 'PENDING', categoryWaitingUntil: reset},
 			{description: 'Example Shop 2026-06-02', categoryStatus: 'PENDING', categoryWaitingUntil: reset},
 			{
 				description: 'Example Shop 2026-06-01',
 				categoryStatus: 'PENDING',
-				categoryWaitingUntil: `${reset.slice(0, 8)}02`,
+				categoryWaitingUntil: '2025-09-02',
 			},
 		]);
 	});
 
 	it("categorizes only the newest rows of a queued free account's job once free spend passes the history stop, and lets the rest wait", async () => {
-		const {agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
+		setToday('2025-10-15');
+		const {agent} = await createOwner();
 
 		await queue.pause();
 		try {
-			await importRows(agent, 'NL91ABNA0417164300', ['2026-07-01', '2026-07-02', '2026-07-03']);
+			await importShopRows(agent, EXAMPLE_IBAN, ['2026-07-01', '2026-07-02', '2026-07-03']);
 			await recordSpend('0.95');
 		} finally {
 			await queue.resume();
 		}
 
-		const reset = nextMonthStart(today());
-		expect(await waitFor(() => rows(agent), settled)).toEqual([
+		const reset = '2025-11-01';
+		expect(await waitFor(() => categorizationOf(agent), completedOrWaiting)).toEqual([
 			{description: 'Example Shop 2026-07-03', categoryStatus: 'COMPLETED', categoryWaitingUntil: null},
 			{description: 'Example Shop 2026-07-02', categoryStatus: 'COMPLETED', categoryWaitingUntil: null},
 			{description: 'Example Shop 2026-07-01', categoryStatus: 'PENDING', categoryWaitingUntil: reset},
