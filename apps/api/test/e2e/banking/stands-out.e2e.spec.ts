@@ -1,18 +1,16 @@
-import {INestApplication} from '@nestjs/common';
 import type {
 	BankTransactionCategory,
 	OneOffPurchases,
 	ScopedRecurringSeriesLists,
 	ScopedStandsOut,
 	StandsOutItem,
+	TestBankAccountInput,
+	TestBankTransactionInput,
 } from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
-import type {BankTransaction} from '@modules/banking/bank-transaction.entity';
-
-import {BankingFixtures, CURRENCY_EXCHANGE_EVENT, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
-import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {HOLDER, TO_OWN_ACCOUNT, bankRow, createOwnerReportingIn, named} from '../../utils/bank-rows';
+import {createOwner, storeBankData} from '../../utils/owner';
 
 const STANDS_OUT = '/bank-transactions/stands-out';
 const AS_OF = '2026-10-25';
@@ -20,7 +18,6 @@ const THIS_MONTH = '2026-10';
 const MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
 const WORDS = ['Alder', 'Birch', 'Cedar', 'Dogwood', 'Elm', 'Fir', 'Ginkgo'];
 
-const named = (name: string) => ({counterpartyName: name, description: name});
 const money = (amount: number) => `-${amount.toFixed(2)}`;
 
 const spend = (
@@ -32,7 +29,7 @@ const spend = (
 	[...months, THIS_MONTH].flatMap((month, index) => {
 		const amount = month === THIS_MONTH ? now : earlier[index];
 		const name = `${WORDS[index]} ${category.toLowerCase().replaceAll('_', ' ')}`;
-		return amount > 0 ? [bookedRow(`${month}-${day}`, money(amount), {...named(name), category})] : [];
+		return amount > 0 ? [bankRow(`${month}-${day}`, money(amount), {...named(name), category})] : [];
 	});
 const six = (amount: number) => MONTHS.map(() => amount);
 
@@ -43,29 +40,19 @@ const bill = (
 	category: BankTransactionCategory = 'INSURANCE',
 ) =>
 	[...MONTHS, THIS_MONTH].map((month) =>
-		bookedRow(`${month}-${typeof days === 'string' ? days : days(month)}`, money(amount), {
+		bankRow(`${month}-${typeof days === 'string' ? days : days(month)}`, money(amount), {
 			...named(name),
 			category,
 		}),
 	);
 const RENT = bill('Example Housing', 1000, '01');
-const START = bookedRow('2026-03-15', '-1.00', named('Example Start'));
+const START = bankRow('2026-03-15', '-1.00', named('Example Start'));
 
 describe('Stands out this month', () => {
-	let app: INestApplication;
-	let fixtures: BankingFixtures;
-
-	beforeAll(() => {
-		app = getApp();
-		fixtures = new BankingFixtures(app);
-	});
-
-	async function household(rows: Array<ReturnType<typeof bookedRow>>, through = AS_OF) {
-		const owner = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		await fixtures.bankAccounts.update({id: owner.bankAccount.id}, {transactionsFetchedThrough: through});
-		await fixtures.createTransactions(owner.bankAccount, rows);
-		return owner;
-	}
+	const household = (transactions: TestBankTransactionInput[], through = AS_OF) =>
+		createOwner({bankData: [{accounts: [{transactionsFetchedThrough: through, transactions}]}]});
+	const addAccount = async (agent: TestAgent, account: TestBankAccountInput) =>
+		(await storeBankData(agent, {accounts: [account]})).bankAccounts[0];
 	const read = async (agent: TestAgent, asOf = AS_OF) =>
 		(await agent.get(STANDS_OUT).query({asOf}).expect(200)).body as ScopedStandsOut;
 	const line = (item: StandsOutItem) => {
@@ -83,7 +70,7 @@ describe('Stands out this month', () => {
 	])('names the same two categories above and one below for a %s budget, largest gap first', async (_, scale) => {
 		const scaled = (category: BankTransactionCategory, earlier: number, now: number) =>
 			spend(category, six(earlier * scale), now * scale);
-		const {agent, bankAccount} = await household([
+		const {agent, bankData} = await household([
 			START,
 			...bill('Example Housing', 1000 * scale, '01'),
 			...scaled('GROCERIES', 300, 480),
@@ -91,7 +78,7 @@ describe('Stands out this month', () => {
 			...scaled('ENTERTAINMENT', 50, 130),
 			...scaled('EATING_OUT', 200, 40),
 			...scaled('TRANSPORTATION', 150, 30),
-			...MONTHS.map((month) => bookedRow(`${month}-28`, money(90 * scale), {category: 'GROCERIES'})),
+			...MONTHS.map((month) => bankRow(`${month}-28`, money(90 * scale), {category: 'GROCERIES'})),
 		]);
 
 		const {items, ...rest} = await read(agent);
@@ -103,7 +90,7 @@ describe('Stands out this month', () => {
 			start: `${THIS_MONTH}-01`,
 			end: `${THIS_MONTH}-31`,
 			scope: {
-				bankAccountIds: [bankAccount.id],
+				bankAccountIds: [bankData[0].bankAccounts[0].id],
 				from: `${THIS_MONTH}-01`,
 				through: AS_OF,
 				heldBackBy: [],
@@ -176,12 +163,11 @@ describe('Stands out this month', () => {
 
 		const gapped = await household([START, ...spend('GROCERIES', [100, 400, 400, 400, 100, 100], 300)]);
 		expect(await categoryLines(gapped.agent)).toEqual([]);
-		const card = await fixtures.createBankAccount(gapped.connection, {
+		await addAccount(gapped.agent, {
 			syncCoveredFrom: '2026-08-01',
 			syncCoveredThrough: AS_OF,
-			transactionsFetchedThrough: AS_OF,
+			transactions: [bankRow('2026-05-10', '-1.00', named('Example Kiosk'))],
 		});
-		await fixtures.createTransactions(card, [bookedRow('2026-05-10', '-1.00', named('Example Kiosk'))]);
 		expect(await categoryLines(gapped.agent)).toEqual(['CATEGORY_ABOVE GROCERIES']);
 	});
 
@@ -194,12 +180,16 @@ describe('Stands out this month', () => {
 		const behind = await household(rows, '2026-10-15');
 		expect(await categoryLines(behind.agent)).toEqual([]);
 
-		const split = await household([START, ...RENT]);
-		const card = await fixtures.createBankAccount(split.connection, {transactionsFetchedThrough: '2026-10-19'});
-		await fixtures.createTransactions(card, [START, ...spend('EATING_OUT', six(200), 40)]);
-		expect(await categoryLines(split.agent)).toEqual([]);
-		await fixtures.bankAccounts.update({id: card.id}, {transactionsFetchedThrough: '2026-10-21'});
-		expect((await read(split.agent)).items).toContainEqual({
+		const eatingOutOnCardThrough = async (through: string) => {
+			const split = await household([START, ...RENT]);
+			await addAccount(split.agent, {
+				transactionsFetchedThrough: through,
+				transactions: [START, ...spend('EATING_OUT', six(200), 40)],
+			});
+			return split.agent;
+		};
+		expect(await categoryLines(await eatingOutOnCardThrough('2026-10-19'))).toEqual([]);
+		expect((await read(await eatingOutOnCardThrough('2026-10-21'))).items).toContainEqual({
 			kind: 'CATEGORY_BELOW',
 			category: 'EATING_OUT',
 			spending: '40.00',
@@ -209,40 +199,58 @@ describe('Stands out this month', () => {
 	});
 
 	it('waits for no account that paid for the category only in a month left out of the comparison', async () => {
-		const {agent, connection, bankAccount} = await household([
-			START,
-			...RENT,
-			...spend('EATING_OUT', six(200), 40),
-		]);
-		await fixtures.bankAccounts.update(
-			{id: bankAccount.id},
-			{syncCoveredFrom: '2026-08-10', syncCoveredThrough: AS_OF},
-		);
-		const closed = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: '2026-08-08'});
-		await fixtures.createTransactions(closed, [
-			bookedRow('2026-08-07', '-50.00', {...named('Example Diner'), category: 'EATING_OUT'}),
-		]);
+		const {agent} = await createOwner({
+			bankData: [
+				{
+					accounts: [
+						{
+							syncCoveredFrom: '2026-08-10',
+							syncCoveredThrough: AS_OF,
+							transactions: [START, ...RENT, ...spend('EATING_OUT', six(200), 40)],
+						},
+						{
+							transactionsFetchedThrough: '2026-08-08',
+							transactions: [
+								bankRow('2026-08-07', '-50.00', {...named('Example Diner'), category: 'EATING_OUT'}),
+							],
+						},
+					],
+				},
+			],
+		});
 
 		expect(await categoryLines(agent)).toEqual(['CATEGORY_BELOW EATING_OUT']);
 	});
 
 	it('never names uncategorized spending, refunds, own transfers, exchanges or left-out transactions', async () => {
-		const odd: Array<Partial<BankTransaction>> = [
+		const odd: Array<Partial<TestBankTransactionInput>> = [
 			{category: null},
 			{category: 'NEEDS_REVIEW'},
 			{category: 'REFUND'},
-			{category: null, ownTransferEvidence: 'IBAN'},
-			{category: null, ...CURRENCY_EXCHANGE_EVENT},
+			TO_OWN_ACCOUNT,
+			{category: null, description: 'Exchanged to GBP'},
 			{leftOutOfTotals: true},
 		];
-		const {agent} = await household([
+		const euros = [
 			START,
 			...RENT,
 			...spend('GROCERIES', six(300), 300),
 			...spend('SHOPPING', six(100), 100),
 			...odd.map((overrides, index) =>
-				bookedRow('2026-10-12', '-4000.00', {...named(`${WORDS[index]} odd`), ...overrides}),
+				bankRow('2026-10-12', '-4000.00', {...named(`${WORDS[index]} odd`), ...overrides}),
 			),
+		];
+		const pounds = [
+			{...START, instructedAmount: '1.00', instructedCurrency: 'EUR'},
+			bankRow('2026-10-12', '3400.00', {category: null, description: 'Exchanged to GBP'}),
+		];
+		const {agent} = await createOwnerReportingIn('EUR', [
+			{
+				accounts: [
+					{name: HOLDER, transactionsFetchedThrough: AS_OF, transactions: euros},
+					{name: HOLDER, transactionsFetchedThrough: AS_OF, currency: 'GBP', transactions: pounds},
+				],
+			},
 		]);
 
 		expect(await lines(agent)).toEqual(['ONE_OFF Ginkgo groceries']);
@@ -250,7 +258,7 @@ describe('Stands out this month', () => {
 
 	it('makes no claim that uncategorized spending could undo', async () => {
 		const waiting = (month: string, amount: number) =>
-			bookedRow(`${month}-11`, money(amount), {...named(`${month} unsorted`), category: null});
+			bankRow(`${month}-11`, money(amount), {...named(`${month} unsorted`), category: null});
 		const below = await household([START, ...RENT, ...spend('EATING_OUT', six(200), 40), waiting(THIS_MONTH, 150)]);
 		const above = await household([
 			START,
@@ -264,17 +272,17 @@ describe('Stands out this month', () => {
 	});
 
 	it('names price rises and new recurring payments between the categories above and the rest, four lines at most', async () => {
-		const {agent, connection} = await household([
+		const {agent} = await household([
 			START,
 			...RENT,
 			...spend('GROCERIES', six(300), 480),
 			...spend('EATING_OUT', six(200), 40),
 			...bill('Example Streaming', 10, '08').slice(0, -1),
-			bookedRow('2026-10-08', '-11.50', {...named('Example Streaming'), category: 'INSURANCE'}),
+			bankRow('2026-10-08', '-11.50', {...named('Example Streaming'), category: 'INSURANCE'}),
 			...bill('Example Gym', 30, '09').slice(0, -1),
-			bookedRow('2026-10-09', '-20.00', {...named('Example Gym'), category: 'INSURANCE'}),
+			bankRow('2026-10-09', '-20.00', {...named('Example Gym'), category: 'INSURANCE'}),
 			...['2026-09-25', '2026-10-02', '2026-10-09', '2026-10-16', '2026-10-23'].map((date) =>
-				bookedRow(date, '-7.50', {...named('Example Boxes'), category: 'SERVICES'}),
+				bankRow(date, '-7.50', {...named('Example Boxes'), category: 'SERVICES'}),
 			),
 		]);
 
@@ -312,13 +320,12 @@ describe('Stands out this month', () => {
 			.expect(200);
 		expect(withoutBoxes[3]).toMatchObject({transaction: {id: (oneOffs.body as OneOffPurchases).purchases[0].id}});
 
-		const fresh = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: AS_OF});
-		await fixtures.createTransactions(
-			fresh,
-			['2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22'].map((date) =>
-				bookedRow(date, '-6.00', {...named('Example Papers'), category: 'SERVICES'}),
+		await addAccount(agent, {
+			transactionsFetchedThrough: AS_OF,
+			transactions: ['2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22'].map((date) =>
+				bankRow(date, '-6.00', {...named('Example Papers'), category: 'SERVICES'}),
 			),
-		);
+		});
 		expect(await lines(agent)).not.toContain('NEW_SERIES Example Papers');
 	});
 
@@ -328,19 +335,19 @@ describe('Stands out this month', () => {
 				START,
 				...RENT,
 				...bill('Example Streaming', 10, '08').slice(0, -2),
-				bookedRow('2026-09-08', '-11.50', {...named('Example Streaming'), category: 'INSURANCE'}),
-				bookedRow('2026-10-08', '-11.50', {...named('Example Streaming'), category: 'INSURANCE'}),
+				bankRow('2026-09-08', '-11.50', {...named('Example Streaming'), category: 'INSURANCE'}),
+				bankRow('2026-10-08', '-11.50', {...named('Example Streaming'), category: 'INSURANCE'}),
 				...['-20.00', '-22.00', '-24.20', '-22.00', '-24.20', '-22.00', '-24.20'].map((amount, index) =>
-					bookedRow(`2026-${String(index + 4).padStart(2, '0')}-11`, amount, {
+					bankRow(`2026-${String(index + 4).padStart(2, '0')}-11`, amount, {
 						...named('Example Courses'),
 						category: 'EDUCATION',
 					}),
 				),
 				...['2026-08-26', '2026-09-02', '2026-09-09', '2026-09-16', '2026-09-23'].flatMap((date) => [
-					bookedRow(date, '-7.50', {...named('Example Boxes'), category: 'SERVICES'}),
+					bankRow(date, '-7.50', {...named('Example Boxes'), category: 'SERVICES'}),
 				]),
 				...['2026-09-30', '2026-10-07', '2026-10-14', '2026-10-21'].map((date) =>
-					bookedRow(date, '-7.50', {...named('Example Boxes'), category: 'SERVICES'}),
+					bankRow(date, '-7.50', {...named('Example Boxes'), category: 'SERVICES'}),
 				),
 			],
 			'2026-10-26',
@@ -359,7 +366,7 @@ describe('Stands out this month', () => {
 				START,
 				...RENT,
 				...MONTHS.map((month) =>
-					bookedRow(`${month}-12`, month < '2026-09' ? '-10.00' : '-11.50', {
+					bankRow(`${month}-12`, month < '2026-09' ? '-10.00' : '-11.50', {
 						...named('Example Streaming'),
 						category: 'INSURANCE',
 					}),
@@ -379,12 +386,12 @@ describe('Stands out this month', () => {
 				START,
 				...RENT,
 				...['2026-09-04', '2026-09-11', '2026-09-18', '2026-09-25', '2026-10-02', '2026-10-09'].map((date) =>
-					bookedRow(date, '-7.50', {...named('Example Boxes'), category: 'SERVICES'}),
+					bankRow(date, '-7.50', {...named('Example Boxes'), category: 'SERVICES'}),
 				),
 				...['2026-10-16', '2026-10-23'].map((date) =>
-					bookedRow(date, '-9.50', {...named('Example Boxes'), category: 'SERVICES'}),
+					bankRow(date, '-9.50', {...named('Example Boxes'), category: 'SERVICES'}),
 				),
-				bookedRow('2026-10-30', '-30.00', {...named('Example Boxes'), category: 'SERVICES'}),
+				bankRow('2026-10-30', '-30.00', {...named('Example Boxes'), category: 'SERVICES'}),
 			],
 			'2026-10-30',
 		);
@@ -406,7 +413,7 @@ describe('Stands out this month', () => {
 				'2026-10-09',
 				'2026-10-16',
 			].map((date, index) =>
-				bookedRow(date, `-${prices[Math.floor(index / 3)]}`, {...named(name), category: 'SERVICES'}),
+				bankRow(date, `-${prices[Math.floor(index / 3)]}`, {...named(name), category: 'SERVICES'}),
 			);
 		const {agent} = await household(
 			[
@@ -426,29 +433,31 @@ describe('Stands out this month', () => {
 
 	it('names a past month’s price rises and new recurring payments under the account each was last paid from, as the Recurring list does, and keeps every bill out of the other lines', async () => {
 		const streaming = (date: string, amount: string) =>
-			bookedRow(date, amount, {counterpartyName: 'Example Streaming', description: null, category: 'SERVICES'});
+			bankRow(date, amount, {counterpartyName: 'Example Streaming', category: 'SERVICES'});
 		const lessons = (dates: string[]) =>
 			dates.map((date) =>
-				bookedRow(date, '-150.00', {
+				bankRow(date, '-150.00', {
 					counterpartyName: 'Example Lessons',
-					description: null,
 					category: 'EDUCATION',
 				}),
 			);
-		const {agent, bankAccount, connection} = await household([
+		const {agent, bankData} = await household([
 			START,
 			...RENT,
 			...['03', '04', '05', '06'].map((month) => streaming(`2026-${month}-28`, '-10.00')),
 			streaming('2026-07-28', '-11.50'),
 			...lessons(['2026-07-02', '2026-07-09', '2026-07-16', '2026-07-23', '2026-07-30']),
-			bookedRow('2026-07-12', '-5.00', {...named('Example Kettle'), category: 'SHOPPING'}),
+			bankRow('2026-07-12', '-5.00', {...named('Example Kettle'), category: 'SHOPPING'}),
 		]);
-		const moved = await fixtures.createBankAccount(connection, {transactionsFetchedThrough: AS_OF});
-		await fixtures.createTransactions(moved, [
-			START,
-			...['08', '09', '10'].map((month) => streaming(`2026-${month}-08`, '-11.50')),
-			...lessons(['2026-08-06', '2026-08-13', '2026-08-20', '2026-08-27']),
-		]);
+		const [bankAccount] = bankData[0].bankAccounts;
+		const moved = await addAccount(agent, {
+			transactionsFetchedThrough: AS_OF,
+			transactions: [
+				START,
+				...['08', '09', '10'].map((month) => streaming(`2026-${month}-08`, '-11.50')),
+				...lessons(['2026-08-06', '2026-08-13', '2026-08-20', '2026-08-27']),
+			],
+		});
 		const scoped = (account: {id: string}) => ({
 			'scope[countThrough]': 'commonCoveredDay',
 			'scope[bankAccountIds][]': account.id,
@@ -485,9 +494,10 @@ describe('Stands out this month', () => {
 	});
 
 	it('names nothing while there is no main currency', async () => {
-		const {agent, bankAccount} = await createBankingOwner(app, {baseCurrency: null});
-		await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: AS_OF});
-		await fixtures.createTransactions(bankAccount, [START, ...RENT, ...spend('GROCERIES', six(300), 480)]);
+		const transactions = [START, ...RENT, ...spend('GROCERIES', six(300), 480)];
+		const {agent} = await createOwner({
+			bankData: [{accounts: [{transactionsFetchedThrough: AS_OF, transactions}, {currency: 'GBP'}]}],
+		});
 
 		expect(await read(agent)).toMatchObject({baseCurrency: null, month: THIS_MONTH, items: []});
 		await agent.get(STANDS_OUT).query({asOf: 'today'}).expect(400);
