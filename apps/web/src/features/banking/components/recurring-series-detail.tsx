@@ -327,7 +327,7 @@ function chartPoints(series: RecurringSeries, transactions: BankTransaction[]): 
     .slice(0, CHART_SIZE)
     .reverse()
     .flatMap((tx) => {
-      const date = tx.bookingDate ?? tx.transactionDate;
+      const date = tx.bookingDate ?? tx.date;
       return date
         ? [{date, month: chartMonth(date, series), amount: Math.abs(Number(tx.amount))}]
         : [];
