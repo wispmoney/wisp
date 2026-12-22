@@ -1,9 +1,12 @@
+import {getQueueToken} from '@nestjs/bullmq';
 import type {BankTransaction as BankTransactionResponse} from '@wisp/contracts';
+import {Queue} from 'bullmq';
 import type TestAgent from 'supertest/lib/agent';
 
 import type {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
 import {
 	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
+	CATEGORIZE_BANK_TRANSACTIONS_JOB,
 	RECONCILE_BANK_TRANSACTION_CATEGORIZATION_JOB,
 } from '@modules/banking/categorization/categorization-queue.constants';
 import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
@@ -18,6 +21,30 @@ export const HOURLY_SWEEP: JobRef = {
 	queue: BANK_TRANSACTION_CATEGORIZATION_QUEUE,
 	job: RECONCILE_BANK_TRANSACTION_CATEGORIZATION_JOB,
 };
+
+export function categorizeJob(transactionIds: readonly string[]): JobRef {
+	return {
+		queue: BANK_TRANSACTION_CATEGORIZATION_QUEUE,
+		job: CATEGORIZE_BANK_TRANSACTIONS_JOB,
+		data: {transactionIds},
+	};
+}
+
+/** Pauses the queues while `store` runs, then drops the jobs it added, so the stored rows wait until the test sends them. */
+export async function withoutSending<T>(
+	store: () => Promise<T>,
+	queueNames: readonly string[] = [BANK_TRANSACTION_CATEGORIZATION_QUEUE],
+): Promise<T> {
+	const queues = queueNames.map((name) => getApp().get<Queue>(getQueueToken(name)));
+	await Promise.all(queues.map((queue) => queue.pause()));
+	try {
+		const stored = await store();
+		await Promise.all(queues.map((queue) => queue.drain()));
+		return stored;
+	} finally {
+		await Promise.all(queues.map((queue) => queue.resume()));
+	}
+}
 
 export type CategorizedRow = Pick<BankTransactionResponse, 'description' | 'categoryStatus' | 'categoryWaitingUntil'>;
 

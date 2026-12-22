@@ -1,18 +1,13 @@
 import type {Message, MessageCreateParamsNonStreaming} from '@anthropic-ai/sdk/resources/messages';
-import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import type {AiCallKind} from '@wisp/contracts';
-import {Queue} from 'bullmq';
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
 import {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
-import {
-	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
-	CATEGORIZE_BANK_TRANSACTIONS_JOB,
-} from '@modules/banking/categorization/categorization-queue.constants';
+import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@modules/banking/categorization/categorization-queue.constants';
 import {BraveWebSearchClient} from '@modules/banking/categorization/providers/brave-web-search.client';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 import {LogoDevClient} from '@modules/banking/merchant-logos/logo-dev.client';
@@ -31,9 +26,10 @@ import {
 	getApp,
 	useAiCategorizationModelE2e,
 } from '../../setup/e2e.setup';
+import {categorizeJob, withoutSending} from '../../utils/ai-categorization';
 import {named} from '../../utils/bank-rows';
 import {importFile} from '../../utils/import-utils';
-import {type JobRef, runJob} from '../../utils/job-utils';
+import {runJob} from '../../utils/job-utils';
 import {storedRow} from '../../utils/named-rows';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {waitFor} from '../../utils/wait-utils';
@@ -152,36 +148,17 @@ describe('AI usage records', () => {
 	afterAll(() => jest.restoreAllMocks());
 
 	async function storeUnsentRows(agent: TestAgent, names: readonly string[]): Promise<string[]> {
-		const queues = [BANK_TRANSACTION_CATEGORIZATION_QUEUE, MERCHANT_LOGO_QUEUE].map((name) =>
-			app.get<Queue>(getQueueToken(name)),
+		const transactions = names.map((name) => ({
+			...named(name),
+			amount: '-12.00',
+			bookingDate: '2026-03-02',
+			transactionType: 'CARD_PAYMENT' as const,
+		}));
+		const {bankAccounts} = await withoutSending(
+			() => storeBankData(agent, {accounts: [{transactions}]}),
+			[BANK_TRANSACTION_CATEGORIZATION_QUEUE, MERCHANT_LOGO_QUEUE],
 		);
-		await Promise.all(queues.map((queue) => queue.pause()));
-		try {
-			const {bankAccounts} = await storeBankData(agent, {
-				accounts: [
-					{
-						transactions: names.map((name) => ({
-							...named(name),
-							amount: '-12.00',
-							bookingDate: '2026-03-02',
-							transactionType: 'CARD_PAYMENT',
-						})),
-					},
-				],
-			});
-			await Promise.all(queues.map((queue) => queue.drain()));
-			return bankAccounts[0].transactionIds;
-		} finally {
-			await Promise.all(queues.map((queue) => queue.resume()));
-		}
-	}
-
-	function categorizeJob(transactionIds: readonly string[]): JobRef {
-		return {
-			queue: BANK_TRANSACTION_CATEGORIZATION_QUEUE,
-			job: CATEGORIZE_BANK_TRANSACTIONS_JOB,
-			data: {transactionIds},
-		};
+		return bankAccounts[0].transactionIds;
 	}
 
 	function recordsOf(accountId: string, kind?: AiCallKind) {
