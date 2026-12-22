@@ -21,7 +21,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 - Hide an empty-state card that has nothing to act on. On phones, also hide all-clear status lines; problems and expiring-consent warnings still show.
 - Background sync stays silent: expired consent shows at once, any other sync problem only after `SYNC_BROKEN_AFTER_MS` without a successful sync, when its owner is also emailed.
 - Words over signed percentages: "€X now · €Y less than on <d Mon>", and nothing more. No caveats, not even conditional ones.
-- Before rewording a headline figure, read how it is computed and make the words match what the chart shows.
+- Before rewording a headline figure, read how it is computed; the words match the chart.
 - The offline indicator never covers UI: a small inline label with detail in a tooltip (beside a phone title, the word, or the icon on Transactions and, below 375px, on Insights, Recurring and sub-pages), never a floating or undismissable banner. No toast that blocks the screen or cannot be closed.
 
 ## Charts and periods
@@ -32,7 +32,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 - Weekly comparisons use the median of earlier full weeks, since one rent week inflates the mean.
 - Hide an average while fewer than two full periods exist.
 - Summary cards lead with figures that compare month to month ("Monthly bills", "Monthly income"), not countdowns that shrink to zero. Income is green with a +, costs stay neutral, and amber is only for problems.
-- Wide tables do not just scroll sideways at 320 to 430 px: give them a phone form (one row per item with the latest value and change, older periods on tap). Desktop keeps the table.
+- Wide tables get a phone form at 320 to 430 px (one row per item with the latest value and change, older periods on tap). Desktop keeps the table.
 
 ## Lists and detail views
 
@@ -45,6 +45,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 - Bulk actions (picking rows: `apps/web/DESIGN.md`): the next wider selection is offered beside the count: every row shown, then every matching row past the loaded ones. While rows are picked a press picks a row instead of opening it. An action that can reach other rows asks once ("Just these 3 / Change all 7") and reports the result in a toast.
 - Leave out of totals: a switch in a transaction's details, not on internal movements, and Leave out for picked rows. A left-out row stays listed, muted, its amount struck through and "Left out" under it; Cash flow › Left out of totals filters them. Every total skips it; balances keep it.
 - Account panel: an account opens in the rail (a sheet on phones) at `/accounts?accountId=`, where `/accounts/$accountId` leads. Name renames in place; under the hide switch, Remove takes an imported account alone, a synced one with its bank. A hidden account leaves the list until Show N hidden; its transactions stay, marked like left-out rows, and totals skip them. Removing an imported account lists what goes with it and offers Hide it instead.
+- Merchant panel with nothing in totals: payment count, no amount or chart.
 - Optional columns keep their grid track: render an empty cell so the next column starts at the same x in every state. In the Transactions table the amount column has a fixed width, so no row's figure moves the columns before it; their text is cut short.
 
 ## Filters and pickers
@@ -64,4 +65,4 @@ First load shows skeleton rows shaped like the real list. A refetch keeps the ol
 - A managed list comes first and one-time setup steps below it; setup copy never refers to where the list sits.
 - Setup steps are terse, with only key terms in medium weight.
 - Each Settings section has one address (`/settings/<section>`), opening Settings over the current page (Home on a fresh arrival), listed on the left on desktop, a tap-in list on phones. Unshipped sections are not listed; announced ones show as disabled "Coming soon" rows.
-- Settings › Categories lists every category with how many transactions it holds over the whole history, in either direction, as the Transactions category filter counts them; rows without a category follow while there are any.
+- Settings › Categories counts each category's transactions over the whole history, in either direction, as the Transactions category filter does; rows without a category follow while there are any.

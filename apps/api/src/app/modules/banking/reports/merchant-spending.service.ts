@@ -34,6 +34,7 @@ import {MERCHANT_STATUSES, Merchant} from '../merchant-logos/merchant.entity';
 import {
 	SQL_BASE_AMOUNT_CENTS,
 	SQL_CATEGORY_KEY,
+	SQL_COUNTED_IN_TOTALS,
 	SQL_HAS_BASE_AMOUNT,
 	SQL_HIDDEN_ACCOUNT,
 	SQL_INCOME,
@@ -74,6 +75,10 @@ import {type ComparedPeriod, addUpSpending, compareSpending} from './spending-co
 
 const DEBIT = `"transaction"."creditDebitIndicator" = 'DBIT'`;
 const CREDIT = `"transaction"."creditDebitIndicator" = 'CRDT'`;
+const COUNTED = `${SQL_COUNTED_IN_TOTALS} AND ${SQL_HAS_BASE_AMOUNT}`;
+const COUNTED_PAYMENT = `${COUNTED} AND ${DEBIT}`;
+const sqlDays = (condition: string) =>
+	`array_remove(ARRAY[to_char(MIN("transaction"."date") FILTER (WHERE ${condition}), 'YYYY-MM-DD'), to_char(MAX("transaction"."date") FILTER (WHERE ${condition}), 'YYYY-MM-DD')], NULL)`;
 
 type VariantRow = {
 	groupId: string | null;
@@ -85,10 +90,14 @@ type VariantRow = {
 	count: number;
 	paymentCount: number;
 	missingBaseAmount: number;
+	leftOutOrHidden: number;
+	counted: number;
 	firstDate: string | null;
 	lastDate: string | null;
 	firstPaymentDate: string | null;
 	lastPaymentDate: string | null;
+	countedPaymentDays: string[];
+	countedDays: string[];
 };
 
 type SpendingRow = {key: string; date: string; category: BankTransactionCategoryFilterValue; cents: bigint};
@@ -370,11 +379,10 @@ export class MerchantSpendingService {
 			)
 			.addSelect(`COALESCE(SUM(${SQL_BASE_AMOUNT_CENTS}) FILTER (WHERE ${SQL_INCOME}), 0)::text`, 'received')
 			.addSelect('COUNT(*)::int', 'count')
-			.addSelect(
-				`COUNT(*) FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT} AND ${SQL_HAS_BASE_AMOUNT})::int`,
-				'paymentCount',
-			)
+			.addSelect(`COUNT(*) FILTER (WHERE ${COUNTED_PAYMENT})::int`, 'paymentCount')
 			.addSelect(`COUNT(*) FILTER (WHERE ${SQL_MISSING_BASE_AMOUNT})::int`, 'missingBaseAmount')
+			.addSelect(`COUNT(*) FILTER (WHERE NOT ${SQL_COUNTED_IN_TOTALS})::int`, 'leftOutOrHidden')
+			.addSelect(`COUNT(*) FILTER (WHERE ${COUNTED})::int`, 'counted')
 			.addSelect(`to_char(MIN("transaction"."date"), 'YYYY-MM-DD')`, 'firstDate')
 			.addSelect(`to_char(MAX("transaction"."date"), 'YYYY-MM-DD')`, 'lastDate')
 			.addSelect(
@@ -385,6 +393,8 @@ export class MerchantSpendingService {
 				`to_char(MAX("transaction"."date") FILTER (WHERE ${SQL_SPENDING} AND ${DEBIT}), 'YYYY-MM-DD')`,
 				'lastPaymentDate',
 			)
+			.addSelect(sqlDays(COUNTED_PAYMENT), 'countedPaymentDays')
+			.addSelect(sqlDays(COUNTED), 'countedDays')
 			.andWhere(`"transaction"."merchantKey" IS NOT NULL AND NOT ${SQL_INTERNAL}`)
 			.groupBy('1');
 		const filters = {date: range, categories: category ? [category] : undefined};
@@ -523,6 +533,7 @@ function toGroup(
 				spent: formatCents(spentCents),
 				received: formatCents(BigInt(row.received)),
 				count: row.count,
+				counted: row.counted,
 				lastDate: row.lastDate,
 			};
 		})
@@ -542,6 +553,7 @@ function toGroup(
 	const lastDates = dates((row) => row.lastDate);
 	const firstPaymentDates = dates((row) => row.firstPaymentDate);
 	const lastPaymentDates = dates((row) => row.lastPaymentDate);
+	const countedDays = rows.flatMap((row) => (paymentCount > 0 ? row.countedPaymentDays : row.countedDays)).sort();
 	const kind: MerchantGroupKind = id.startsWith('b_') ? 'BRAND' : 'MERCHANT';
 	const latest = [...variants].sort((left, right) => (right.lastDate ?? '').localeCompare(left.lastDate ?? ''))[0];
 	return {
@@ -565,8 +577,11 @@ function toGroup(
 		firstDate: firstDates[0] ?? null,
 		firstPaymentDate: firstPaymentDates[0] ?? null,
 		lastPaymentDate: lastPaymentDates.at(-1) ?? null,
+		firstCountedDate: countedDays[0] ?? null,
+		lastCountedDate: countedDays.at(-1) ?? null,
 		excluded: {
 			missingBaseAmount: count((row) => row.missingBaseAmount),
+			leftOutOrHidden: count((row) => row.leftOutOrHidden),
 		},
 		variants: variants.map(({spentCents: _spentCents, ...variant}) => variant),
 	};

@@ -1,6 +1,7 @@
 import type {MerchantGroup, ScopedMerchantGroupPeriod} from '@wisp/contracts';
 
 import {toCents} from '@/features/dashboard/utils/money';
+import {formatMonth} from '@/features/dashboard/utils/month';
 
 const DAY_MS = 86_400_000;
 
@@ -8,11 +9,11 @@ export const countedSoFar = (period: Pick<ScopedMerchantGroupPeriod, 'complete' 
   !period.complete && period.spent !== null;
 
 export function formatFrequency(
-  merchant: Pick<MerchantGroup, 'paymentCount' | 'firstPaymentDate' | 'lastPaymentDate'>,
+  merchant: Pick<MerchantGroup, 'paymentCount' | 'firstCountedDate' | 'lastCountedDate'>,
 ) {
-  const {paymentCount, firstPaymentDate, lastPaymentDate} = merchant;
-  if (paymentCount < 2 || !firstPaymentDate || !lastPaymentDate) return null;
-  const days = (Date.parse(lastPaymentDate) - Date.parse(firstPaymentDate)) / DAY_MS;
+  const {paymentCount, firstCountedDate, lastCountedDate} = merchant;
+  if (paymentCount < 2 || !firstCountedDate || !lastCountedDate) return null;
+  const days = (Date.parse(lastCountedDate) - Date.parse(firstCountedDate)) / DAY_MS;
   const gap = days / (paymentCount - 1);
   if (gap <= 1.5) return 'About daily';
   const per = (length: number, unit: string, once: string) => {
@@ -26,6 +27,26 @@ export function formatFrequency(
 
 export function receivesOnly(merchant: Pick<MerchantGroup, 'paymentCount' | 'received'>) {
   return merchant.paymentCount === 0 && toCents(merchant.received) > 0;
+}
+
+export function merchantSummary(merchant: MerchantGroup) {
+  const {count, paymentCount, excluded} = merchant;
+  const counted = count - excluded.missingBaseAmount - excluded.leftOutOrHidden;
+  const since = sinceMonth(merchant.firstCountedDate ?? merchant.firstDate);
+  const summary = (kind: 'uncounted' | 'income' | 'refund' | 'spending', payments: number) => ({
+    kind,
+    payments: countLabel(payments, 'payment'),
+    since,
+    notInTotals: count - counted,
+  });
+  if (counted === 0) return summary('uncounted', count);
+  if (receivesOnly(merchant)) return summary('income', counted);
+  if (paymentCount === 0 && toCents(merchant.refunded) > 0) return summary('refund', counted);
+  return summary('spending', paymentCount);
+}
+
+export function sinceMonth(date: string | null) {
+  return date && `since ${formatMonth(date.slice(0, 7), 'MMM yyyy')}`;
 }
 
 export function countLabel(count: number, singular: string, plural = `${singular}s`) {

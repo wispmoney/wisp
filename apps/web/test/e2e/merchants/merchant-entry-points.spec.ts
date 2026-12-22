@@ -1,6 +1,7 @@
 import {
   BURGER,
   BURGER_NL,
+  BURGER_ONLINE,
   MERCHANTS_NOW,
   burgerPayment,
   burgerYear,
@@ -108,7 +109,7 @@ test('a refund’s details open its merchant, whose total is what was paid less 
   ).toBe(true);
 });
 
-test('a payment on a hidden account counts its merchant’s payments without a total, and one on a shown account totals only the shown ones', async ({
+test('a payment on a hidden account opens a merchant with a count and no total, and one on a shown account totals only the shown ones and counts the others', async ({
   page,
   bankData,
 }) => {
@@ -122,7 +123,10 @@ test('a payment on a hidden account counts its merchant’s payments without a t
         transactions: [
           burgerPayment('2026-10-12', '-20.00', BURGER_NL, outfitter),
           burgerPayment('2026-09-14', '-15.00', BURGER_NL, outfitter),
-          burgerPayment('2026-10-09', '-12.40'),
+          burgerPayment('2026-09-10', '-15.00', BURGER_NL, outfitter),
+          burgerPayment('2026-10-09', '-12.40', BURGER_ONLINE),
+          burgerPayment('2026-10-02', '-12.40', BURGER_ONLINE),
+          burgerPayment('2026-09-09', '-12.40', BURGER_ONLINE),
         ],
       },
       {
@@ -132,9 +136,29 @@ test('a payment on a hidden account counts its merchant’s payments without a t
     ],
   });
   const [hidden, shown] = bankAccounts.map(({transactionIds}) => transactionIds[0]);
-  const {merchant} = transactionDetails(page);
+  const {merchant: row} = transactionDetails(page);
+  const merchant = merchantDetails(page.getByRole('region', {name: 'Merchant', exact: true}));
   await page.goto(`/transactions?transactionId=${hidden}`);
-  await expect(merchant).toHaveText(`Merchant${OUTFITTER}2 payments since Sep 2026`);
+  await expect(row).toHaveText(`Merchant${OUTFITTER}3 payments since Sep 2026`);
+  await row.click();
+  await expect(merchant.total).toHaveText('3 payments');
+  await expect(merchant.caption).toHaveText('Not in totals · since Sep 2026');
+  await expect(merchant.transactionCount).toHaveText('3 transactions');
+  await expect(merchant.factLabels).toHaveCount(0);
+  await expect(merchant.overTime).toHaveCount(0);
+
   await page.goto(`/transactions?transactionId=${shown}`);
-  await expect(merchant).toHaveText(`Merchant${BURGER}1 payment · €8.00 since Oct 2026`);
+  await expect(row).toHaveText(`Merchant${BURGER}1 payment · €8.00 since Oct 2026`);
+  await row.click();
+  await expect(merchant.total).toHaveText('€8.00');
+  await expect(merchant.caption).toHaveText('Spent across 1 payment since Oct 2026');
+  await expect(merchant.factLabels).toHaveText(['Average', 'Paid on', 'Not in totals']);
+  await expect(merchant.factValues).toHaveText(['€8.00', '5 Oct 2026', '3 transactions']);
+  await expect(merchant.transactionCount).toHaveText('4 transactions');
+  await expect(merchant.overTime).toBeVisible();
+  await merchant.foldNames.click();
+  await expect(merchant.names).toHaveText([
+    `${BURGER_ONLINE}3 payments · last 9 Oct`,
+    `${BURGER_NL}1 payment · last 5 Oct€8.00`,
+  ]);
 });

@@ -32,7 +32,6 @@ import {
 } from '@/features/dashboard/components/panel-bar-chart';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
-import {formatMonth} from '@/features/dashboard/utils/month';
 import {PANEL_CHART_HEIGHTS} from '@/features/dashboard/utils/panel-chart-heights';
 import {latestWindow} from '@/features/dashboard/utils/period-window';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
@@ -43,7 +42,13 @@ import {cn} from '@/utils/cn';
 
 import {useGetMerchantPeriods} from '../api/use-get-merchant-periods';
 import {useGetMerchantTransactions} from '../api/use-get-merchant-transactions';
-import {countLabel, countedSoFar, formatFrequency, receivesOnly} from '../utils/merchant-format';
+import {
+  countLabel,
+  countedSoFar,
+  formatFrequency,
+  merchantSummary,
+  receivesOnly,
+} from '../utils/merchant-format';
 import {MerchantTile} from './merchant-tile';
 
 export function MerchantDetail({
@@ -63,21 +68,16 @@ export function MerchantDetail({
 }) {
   const currency = merchant.baseCurrency;
   const hasIncome = toCents(merchant.received) > 0;
-  const incomeOnly = receivesOnly(merchant);
   const frequency = formatFrequency(merchant);
-  const excluded = merchant.excluded.missingBaseAmount;
-  const count = incomeOnly ? merchant.count : merchant.paymentCount;
-  const since = merchant.firstDate
-    ? ` since ${formatMonth(merchant.firstDate.slice(0, 7), 'MMM yyyy')}`
-    : '';
+  const {kind, payments, since, notInTotals} = merchantSummary(merchant);
+  const onlyUnconverted = merchant.excluded.leftOutOrHidden === 0;
 
   const facts: {label: string; value: string; className?: string}[] = [];
   if (merchant.averagePayment !== null)
     facts.push({label: 'Average', value: formatMoney(merchant.averagePayment, currency)});
   if (frequency) facts.push({label: 'How often', value: frequency});
-  const [first, latest] = incomeOnly
-    ? [merchant.firstDate, merchant.lastDate]
-    : [merchant.firstPaymentDate, merchant.lastPaymentDate];
+  const [first, latest] =
+    kind === 'refund' ? [] : [merchant.firstCountedDate, merchant.lastCountedDate];
   if (first && first !== latest)
     facts.push({label: 'First payment', value: formatBankTransactionDate(first)});
   if (latest)
@@ -85,24 +85,34 @@ export function MerchantDetail({
       label: first === latest ? 'Paid on' : 'Latest payment',
       value: formatBankTransactionDate(latest),
     });
-  if (toCents(merchant.refunded) > 0)
+  if (toCents(merchant.refunded) > 0 && kind !== 'refund')
     facts.push({label: 'Refunded', value: formatMoney(merchant.refunded, currency)});
-  if (hasIncome && !incomeOnly)
+  if (hasIncome && kind !== 'income')
     facts.push({
       label: 'Received',
       value: `+${formatMoney(merchant.received, currency)}`,
       className: 'text-success',
     });
-  if (excluded > 0)
+  if (notInTotals > 0 && (onlyUnconverted || kind !== 'uncounted'))
     facts.push({
       label: 'Not in totals',
-      value: `${countLabel(excluded, 'transaction')} without a converted amount`,
+      value: `${countLabel(notInTotals, 'transaction')}${onlyUnconverted ? ' without a converted amount' : ''}`,
     });
 
-  const total = incomeOnly
-    ? `+${formatMoney(merchant.received, currency)}`
-    : formatMoney(merchant.spent, currency);
-  const periods = usePeriodsChart(merchant, hasIncome, merchant.count >= 3);
+  const {total, caption} = {
+    uncounted: {total: payments, caption: 'Not in totals'},
+    income: {
+      total: `+${formatMoney(merchant.received, currency)}`,
+      caption: `Received across ${payments}`,
+    },
+    refund: {total: `+${formatMoney(merchant.refunded, currency)}`, caption: 'Refunded'},
+    spending: {total: formatMoney(merchant.spent, currency), caption: `Spent across ${payments}`},
+  }[kind];
+  const periods = usePeriodsChart(
+    merchant,
+    hasIncome,
+    merchant.count >= 3 && (kind === 'income' || kind === 'spending'),
+  );
   const shown = periods.shown;
   const widest = Math.max(total.length, periods.longest);
 
@@ -113,27 +123,27 @@ export function MerchantDetail({
         kind={{icon: Store, label: 'Merchant'}}
         underBack={Boolean(onBack)}
         amount={shown?.figure ?? total}
-        longAmount={widest > 12}
-        amountClassName={cn((shown ? shown.received : incomeOnly) && 'text-success')}
+        longAmount={kind === 'uncounted' || widest > 12}
+        amountClassName={cn(
+          (shown ? shown.received : kind === 'income' || kind === 'refund') && 'text-success',
+        )}
         tile={<MerchantTile merchant={merchant} className='size-7' />}
         title={<PropertyTitle>{merchant.name}</PropertyTitle>}
-        caption={
-          <>
-            {incomeOnly ? 'Received' : 'Spent'} across {countLabel(count, 'payment')}
-            {since}
-          </>
-        }
+        caption={[caption, since].filter(Boolean).join(kind === 'uncounted' ? ' · ' : ' ')}
       />
 
-      <PropertyList>
-        {facts.map((fact) => (
-          <PropertyRow key={fact.label} label={fact.label}>
-            <span className={fact.className}>{fact.value}</span>
-          </PropertyRow>
-        ))}
-      </PropertyList>
-
-      {merchant.variants.length > 1 && <StatementNames merchant={merchant} />}
+      <div className='min-w-0 empty:hidden'>
+        {facts.length > 0 && (
+          <PropertyList>
+            {facts.map((fact) => (
+              <PropertyRow key={fact.label} label={fact.label}>
+                <span className={fact.className}>{fact.value}</span>
+              </PropertyRow>
+            ))}
+          </PropertyList>
+        )}
+        {merchant.variants.length > 1 && <StatementNames merchant={merchant} />}
+      </div>
 
       {periods.card}
 
@@ -149,9 +159,10 @@ export function MerchantDetail({
 function StatementNames({merchant}: {merchant: MerchantGroup}) {
   const [open, setOpen] = useState(false);
   const currency = merchant.baseCurrency;
+  const refundOnly = merchantSummary(merchant).kind === 'refund';
   const names = [...merchant.variants].sort((a, b) => b.count - a.count);
   return (
-    <section aria-label='Names on your statements' className='-mt-5'>
+    <section aria-label='Names on your statements'>
       <FoldButton
         expanded={open}
         controls='merchant-statement-names'
@@ -163,6 +174,12 @@ function StatementNames({merchant}: {merchant: MerchantGroup}) {
         <ul id='merchant-statement-names'>
           {names.map((name) => {
             const received = toCents(name.spent) === 0 && toCents(name.received) > 0;
+            const refunded = refundOnly && toCents(name.spent) < 0;
+            const amount = () => {
+              if (received) return `+${formatMoney(name.received, currency)}`;
+              if (refunded) return `+${formatMoney(name.spent.replace('-', ''), currency)}`;
+              return formatMoney(name.spent, currency);
+            };
             return (
               <li
                 key={name.key}
@@ -177,16 +194,16 @@ function StatementNames({merchant}: {merchant: MerchantGroup}) {
                     {name.lastDate && ` · last ${formatBankTransactionCompactDate(name.lastDate)}`}
                   </span>
                 </span>
-                <span
-                  className={cn(
-                    'text-right numeric text-body whitespace-nowrap',
-                    received && 'text-success',
-                  )}
-                >
-                  {received
-                    ? `+${formatMoney(name.received, currency)}`
-                    : formatMoney(name.spent, currency)}
-                </span>
+                {name.counted > 0 && (
+                  <span
+                    className={cn(
+                      'text-right numeric text-body whitespace-nowrap',
+                      (received || refunded) && 'text-success',
+                    )}
+                  >
+                    {amount()}
+                  </span>
+                )}
               </li>
             );
           })}

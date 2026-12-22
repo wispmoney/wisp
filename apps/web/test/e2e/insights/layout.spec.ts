@@ -179,6 +179,11 @@ const WORST_PURCHASES = FREE_TEXT.map((name, index) =>
   }),
 );
 
+const mockMarket = (page: Page, merchant: MerchantGroup) =>
+  worstCaseReply(page, `**/merchants/${MARKET_ID}`, (route) =>
+    fulfillJson<MerchantGroup>(route, merchant),
+  );
+
 async function mockWorstInsights(page: Page) {
   await mockSyntheticHome(page, {history: worstInsights()});
   await mockPeriodLists(page, {purchases: () => WORST_PURCHASES, changes: () => WORST_CHANGES});
@@ -188,22 +193,22 @@ async function mockWorstInsights(page: Page) {
     total: WORST_MERCHANTS.length,
   });
   const market = WORST_MERCHANTS[0];
-  await worstCaseReply(page, `**/merchants/${MARKET_ID}`, (route) =>
-    fulfillJson<MerchantGroup>(route, {
-      ...market,
-      lastDate: '2026-10-28',
-      baseCurrency: 'EUR',
-      paid: market.spent,
-      refunded: '0.00',
-      paymentCount: market.count,
-      averagePayment: market.spent,
-      firstDate: '2025-01-02',
-      firstPaymentDate: '2025-01-02',
-      lastPaymentDate: '2026-10-28',
-      excluded: {missingBaseAmount: 0},
-      variants: [],
-    }),
-  );
+  await mockMarket(page, {
+    ...market,
+    lastDate: '2026-10-28',
+    baseCurrency: 'EUR',
+    paid: market.spent,
+    refunded: '0.00',
+    paymentCount: market.count,
+    averagePayment: market.spent,
+    firstDate: '2025-01-02',
+    firstPaymentDate: '2025-01-02',
+    lastPaymentDate: '2026-10-28',
+    firstCountedDate: '2025-01-02',
+    lastCountedDate: '2026-10-28',
+    excluded: {missingBaseAmount: 0, leftOutOrHidden: 0},
+    variants: [],
+  });
   await worstCaseReply(page, `**/merchants/${MARKET_ID}/periods?**`, (route) =>
     fulfillJson<ScopedMerchantGroupPeriods>(route, {
       baseCurrency: 'EUR',
@@ -509,3 +514,129 @@ for (const width of [1440, 320]) {
     await atLargeText(page, fits);
   });
 }
+
+const brokenWords = (text: Locator) =>
+  text.evaluate((element) => {
+    const node = element.firstChild!;
+    return [...node.textContent!.matchAll(/\p{L}+/gu)]
+      .filter(({0: word, index}) => {
+        const range = document.createRange();
+        range.setStart(node, index);
+        range.setEnd(node, index + word.length);
+        return range.getClientRects().length > 1;
+      })
+      .map(([word]) => word);
+  });
+
+const HUGE = '123456789.01';
+const LAST_DATE = '2026-10-28';
+
+const withoutCountedPayment = (counted: number, figures: Partial<MerchantGroup>) => {
+  const [{name}] = WORST_MERCHANTS;
+  const merchant: MerchantGroup = {
+    ...insightsMerchant(MARKET_ID, name, '0.00', 12345),
+    lastDate: LAST_DATE,
+    baseCurrency: 'EUR',
+    paid: '0.00',
+    refunded: '0.00',
+    paymentCount: 0,
+    averagePayment: null,
+    firstDate: '2025-09-02',
+    firstPaymentDate: null,
+    lastPaymentDate: null,
+    firstCountedDate: counted > 0 ? '2025-10-02' : null,
+    lastCountedDate: counted > 0 ? LAST_DATE : null,
+    excluded: {missingBaseAmount: 0, leftOutOrHidden: 0},
+    variants: [],
+    ...figures,
+  };
+  const {count, spent, received} = merchant;
+  return {
+    ...merchant,
+    excluded: {missingBaseAmount: 0, leftOutOrHidden: count - counted},
+    variants: FREE_TEXT.map((text) => ({
+      ...{key: text, name: text, spent, received, count, counted, lastDate: LAST_DATE},
+    })),
+  };
+};
+
+const WORST_HEADLINES = [
+  {
+    what: 'a few payments in no total',
+    merchant: withoutCountedPayment(0, {count: 12}),
+    headline: '12 payments',
+    caption: 'Not in totals · since Sep 2025',
+    facts: [],
+  },
+  {
+    what: 'many payments in no total',
+    merchant: withoutCountedPayment(0, {}),
+    headline: '12,345 payments',
+    caption: 'Not in totals · since Sep 2025',
+    facts: [],
+  },
+  {
+    what: 'a refund and no payment in totals',
+    merchant: withoutCountedPayment(1, {spent: `-${HUGE}`, refunded: HUGE}),
+    headline: '+€123,456,789.01',
+    caption: 'Refunded since Oct 2025',
+    facts: ['12,344 transactions'],
+  },
+  {
+    what: 'income partly in totals',
+    merchant: withoutCountedPayment(11111, {received: HUGE}),
+    headline: '+€123,456,789.01',
+    caption: 'Received across 11,111 payments since Oct 2025',
+    facts: ['2 Oct 2025', '28 Oct 2026', '1,234 transactions'],
+  },
+];
+
+test.describe('a merchant without a counted payment', () => {
+  test.use(MOCKED);
+
+  for (const width of [1440, 320]) {
+    for (const {what, merchant, headline, caption, facts} of WORST_HEADLINES)
+      test(`with ${what} fits at ${width}px`, async ({page}) => {
+        await page.setViewportSize({width, height: 1000});
+        await mockWorstInsights(page);
+        await mockMarket(page, merchant);
+        await page.goto(`/insights?merchant=${MARKET_ID}`);
+        const details = merchantDetails(page, width);
+        const header = details.locator('header').first();
+        await expect(header).toHaveText(`Merchant${headline}${merchant.name}${caption}`);
+        await expect(details.getByRole('definition')).toHaveText(facts);
+        await details.getByRole('button', {name: / names on your statements$/}).click();
+        await expect(details.getByText(/ payments · last 28 Oct$/)).toHaveCount(FREE_TEXT.length);
+        await expectLoaded(details);
+        await animationsSettled(details);
+        await capturePolish(details, `${what}-${width}-100.png`);
+        const fits = async () => {
+          await expectNoHorizontalOverflow(page);
+          expect.soft(await brokenWords(header.getByText(headline, {exact: true}))).toEqual([]);
+          expect.soft(await outside(details, 'button, a, h2, header p, dd, li span')).toEqual([]);
+        };
+        await fits();
+        expect.soft(await brokenAmounts(page)).toEqual([]);
+        await atLargeText(page, async () => {
+          await fits();
+          await capturePolish(details, `${what}-${width}-150.png`);
+        });
+      });
+
+    test(`with no facts and one statement name keeps the panel’s gap above its transactions at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 1000});
+      await mockWorstInsights(page);
+      await mockMarket(page, {...withoutCountedPayment(0, {}), variants: []});
+      await page.goto(`/insights?merchant=${MARKET_ID}`);
+      const details = merchantDetails(page, width);
+      const header = details.locator('header').first();
+      const transactions = details.getByRole('region', {name: 'Transactions'});
+      await expect(transactions.getByRole('listitem').first()).toBeVisible();
+      await animationsSettled(details);
+      const [above, below] = await Promise.all([boxOf(header), boxOf(transactions)]);
+      expect(below.y - above.y - above.height).toBeCloseTo(20, 1);
+    });
+  }
+});

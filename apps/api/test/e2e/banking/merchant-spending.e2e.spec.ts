@@ -352,7 +352,9 @@ describe('Merchant spending', () => {
 			lastDate: '2026-10-14',
 			firstPaymentDate: '2026-09-10',
 			lastPaymentDate: '2026-10-12',
-			excluded: {missingBaseAmount: 0},
+			firstCountedDate: '2026-09-10',
+			lastCountedDate: '2026-10-12',
+			excluded: {missingBaseAmount: 0, leftOutOrHidden: 0},
 			variants: [
 				{
 					key: 'example burger online',
@@ -360,6 +362,7 @@ describe('Merchant spending', () => {
 					spent: '13.50',
 					received: '0.00',
 					count: 1,
+					counted: 1,
 					lastDate: '2026-10-03',
 				},
 				{
@@ -368,6 +371,7 @@ describe('Merchant spending', () => {
 					spent: '12.50',
 					received: '0.00',
 					count: 3,
+					counted: 3,
 					lastDate: '2026-10-14',
 				},
 			],
@@ -380,7 +384,11 @@ describe('Merchant spending', () => {
 		expect(totals.body).toMatchObject({spending: body.spent, count: body.count});
 
 		const corner = await ownerAgent.get(`/merchants/${CORNER}`).expect(200);
-		expect(corner.body).toMatchObject({spent: '10.00', count: 3, excluded: {missingBaseAmount: 1}});
+		expect(corner.body).toMatchObject({
+			spent: '10.00',
+			count: 3,
+			excluded: {missingBaseAmount: 1, leftOutOrHidden: 0},
+		});
 		const friend = await ownerAgent.get(`/merchants/${FRIEND}`).expect(200);
 		expect(friend.body).toMatchObject({
 			name: 'Alex Exämple',
@@ -406,6 +414,74 @@ describe('Merchant spending', () => {
 			.query({'filter[cashFlows][]': 'OWN_TRANSFER'})
 			.expect(200);
 		expect(ownTransfer.body.transactions).toEqual([expect.objectContaining({merchantGroupId: null})]);
+	});
+
+	it('counts a group’s transactions outside its totals once each: unconverted ones, and those left out or on a hidden account', async () => {
+		const {connection, bankAccount, agent} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const hidden = await fixtures.createBankAccount(connection, {isHidden: true});
+		const bakery = {merchantKey: 'EXPENSE:example bakery', description: 'Example Bakery'};
+		const florist = {merchantKey: 'EXPENSE:example florist', description: 'Example Florist'};
+		const market = {merchantKey: 'EXPENSE:example market', description: 'Example Market'};
+		const income = {merchantKey: 'INCOME:example market', category: 'INCOME'} as const;
+		const refund = {merchantKey: 'INCOME:example bakery', category: 'REFUND'} as const;
+		await fixtures.createTransactions(bankAccount, [
+			bookedRow('2026-08-20', '-9.99', {...bakery, amountInBaseCurrency: null}),
+			bookedRow('2026-09-25', '4.00', {
+				...bakery,
+				...refund,
+				leftOutOfTotals: true,
+			}),
+			bookedRow('2026-10-02', '1.00', {...bakery, ...refund}),
+			bookedRow('2026-10-05', '-8.00', bakery),
+			bookedRow('2026-10-06', '-70.00', {...bakery, ownTransferEvidence: 'NAME'}),
+			bookedRow('2026-10-07', '-6.00', {...florist, leftOutOfTotals: true}),
+			bookedRow('2026-09-08', '50.00', {...market, ...income, leftOutOfTotals: true}),
+			bookedRow('2026-10-08', '100.00', {...market, ...income}),
+			bookedRow('2026-10-10', '12.00', {...market, ...income, category: 'REFUND'}),
+		]);
+		await fixtures.createTransactions(hidden, [
+			bookedRow('2026-09-02', '-20.00', {...bakery, leftOutOfTotals: true}),
+			bookedRow('2026-09-03', '-30.00', {...bakery, amountInBaseCurrency: null}),
+			bookedRow('2026-10-09', '-40.00', bakery),
+			bookedRow('2026-10-11', '-20.00', market),
+		]);
+
+		const mixed = await agent.get(`/merchants/k_${md5('example bakery')}`).expect(200);
+		expect(mixed.body).toMatchObject({
+			spent: '7.00',
+			refunded: '1.00',
+			count: 7,
+			paymentCount: 1,
+			firstDate: '2026-08-20',
+			firstPaymentDate: '2026-08-20',
+			firstCountedDate: '2026-10-05',
+			lastCountedDate: '2026-10-05',
+			excluded: {missingBaseAmount: 1, leftOutOrHidden: 4},
+			variants: [{key: 'example bakery', count: 7, counted: 2}],
+		});
+		const noneCounted = await agent.get(`/merchants/k_${md5('example florist')}`).expect(200);
+		expect(noneCounted.body).toMatchObject({
+			spent: '0.00',
+			count: 1,
+			paymentCount: 0,
+			firstDate: '2026-10-07',
+			firstCountedDate: null,
+			lastCountedDate: null,
+			excluded: {missingBaseAmount: 0, leftOutOrHidden: 1},
+			variants: [{key: 'example florist', count: 1, counted: 0}],
+		});
+		const noPaymentCounted = await agent.get(`/merchants/k_${md5('example market')}`).expect(200);
+		expect(noPaymentCounted.body).toMatchObject({
+			received: '100.00',
+			refunded: '12.00',
+			count: 4,
+			paymentCount: 0,
+			firstDate: '2026-09-08',
+			lastDate: '2026-10-11',
+			firstCountedDate: '2026-10-08',
+			lastCountedDate: '2026-10-10',
+			excluded: {missingBaseAmount: 0, leftOutOrHidden: 2},
+		});
 	});
 
 	it('refuses malformed ids, other owners’ groups and malformed filters', async () => {
