@@ -61,8 +61,13 @@ describe('Operator stats', () => {
 		return created;
 	}
 
-	async function importRow(agent: TestAgent, day: number, amount: string, file = camt053) {
-		now.mockReturnValue(onDay(day));
+	async function importRow(
+		agent: TestAgent,
+		day: number,
+		amount: string,
+		{file = camt053, visitDay = day}: {file?: typeof camt053; visitDay?: number} = {},
+	) {
+		now.mockReturnValue(onDay(visitDay));
 		const {body} = await importFile(
 			agent,
 			Buffer.from(file([{entries: [{amount, indicator: 'DBIT', bookingDate: '2026-02-20'}]}])),
@@ -137,13 +142,16 @@ describe('Operator stats', () => {
 		const ref = `returning-${randomUUID().slice(0, 8)}`;
 		const keptImportDay21 = await signUp(ref);
 		await importRow(keptImportDay21.agent, 0, '5.00');
-		await importRow(keptImportDay21.agent, 21, '6.00');
+		await importRow(keptImportDay21.agent, 21, '6.00', {visitDay: 0});
 		const keptImportDay20 = await signUp(ref);
 		await importRow(keptImportDay20.agent, 0, '5.00');
-		await importRow(keptImportDay20.agent, 20, '6.00');
+		await importRow(keptImportDay20.agent, 20, '6.00', {visitDay: 0});
 		const nothingAdded = await signUp(ref);
 		await importRow(nothingAdded.agent, 0, '5.00');
-		const repeated = await importRow(nothingAdded.agent, 25, '5.00', (statements) => `${camt053(statements)}\n`);
+		const repeated = await importRow(nothingAdded.agent, 25, '5.00', {
+			file: (statements) => `${camt053(statements)}\n`,
+			visitDay: 0,
+		});
 		expect(repeated.rowsAdded).toBe(0);
 		const visitDay21 = await signUp(ref);
 		await importRow(visitDay21.agent, 0, '5.00');
