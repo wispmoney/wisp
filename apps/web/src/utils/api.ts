@@ -7,6 +7,7 @@ import {
 } from '@wisp/contracts';
 import {toast} from 'sonner';
 
+import {anySignal} from './any-signal';
 import {parseRetryAfter} from './retry-after';
 import {saveFile} from './save-file';
 import {readStorage, writeStorage} from './storage';
@@ -27,7 +28,7 @@ export class HttpError extends Error {
 }
 
 export class NetworkError extends HttpError {
-  constructor() {
+  constructor(public wispAnswers = false) {
     super(0, "Can't reach Wisp. Try again when the connection returns.");
   }
 }
@@ -62,6 +63,33 @@ const isTwoFactorErrorCode = (code: string | undefined) =>
   TWO_FACTOR_ERROR_CODES.some((twoFactorCode) => twoFactorCode === code);
 
 const API_BASE_URL = import.meta.env.VITE_API_URL;
+
+export async function checkWispAnswers(signal?: AbortSignal): Promise<boolean> {
+  const timeout = AbortSignal.timeout(5000);
+  try {
+    const response = await fetch(`${API_BASE_URL}/health`, {
+      cache: 'no-store',
+      signal: signal ? anySignal([signal, timeout]) : timeout,
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+let checkAfterFailure: Promise<boolean> | undefined;
+
+function wispStillAnswers() {
+  checkAfterFailure ??= checkWispAnswers().finally(() => {
+    checkAfterFailure = undefined;
+  });
+  return checkAfterFailure;
+}
+
+let connectionLosses = 0;
+onlineManager.subscribe((isOnline) => {
+  if (!isOnline) connectionLosses++;
+});
 
 let sessionEpoch = 0;
 let sessionController = new AbortController();
@@ -168,10 +196,15 @@ function assertSameSession(epoch: number) {
   if (epoch !== sessionEpoch) throw new SessionChangedError('Session changed');
 }
 
+const isCancelled = (signal?: AbortSignal | null) =>
+  !!signal?.aborted &&
+  !(signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError');
+
 type RequestOptions = RequestInit & {
   parseJson?: boolean;
   expectUnauthorized?: boolean | string;
   quiet?: boolean;
+  neededByWholeApp?: boolean;
 };
 type WriteOptions = Omit<RequestOptions, 'body'>;
 
@@ -201,23 +234,26 @@ async function request<T = unknown>(
     toast.error("Can't save changes while Wisp is unreachable.");
     throw toasted(new NetworkError());
   }
+  const lossesWhenSent = connectionLosses;
   const response = await fetch(url, {
     headers,
     credentials: 'include',
     ...init,
     signal: init?.signal ?? (!isWrite ? AbortSignal.timeout(15000) : undefined),
-  }).catch((error: unknown) => {
-    if (init?.signal?.aborted && error instanceof DOMException && error.name === 'AbortError')
-      throw error;
-    onlineManager.setOnline(false);
-    if (!isWrite || init?.quiet) throw new NetworkError();
+  }).catch(async (error: unknown) => {
+    if (isCancelled(init?.signal)) throw error;
+    const wispAnswers = !init?.neededByWholeApp && (await wispStillAnswers());
+    if (isCancelled(init?.signal)) init?.signal?.throwIfAborted();
+    if (!wispAnswers) onlineManager.setOnline(false);
+    const unanswered = new NetworkError(wispAnswers);
+    if (!isWrite || init?.quiet) throw unanswered;
     toast.error(
       "Can't reach Wisp, so your change wasn't confirmed. Check whether it saved before you try again.",
     );
-    throw toasted(new NetworkError());
+    throw toasted(unanswered);
   });
   init?.signal?.throwIfAborted();
-  onlineManager.setOnline(true);
+  if (lossesWhenSent === connectionLosses) onlineManager.setOnline(true);
   assertSameSession(epoch);
 
   if (!response.ok) {
