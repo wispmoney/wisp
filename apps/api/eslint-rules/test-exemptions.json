@@ -29,18 +29,6 @@
 	],
 	"test/e2e/banking/currency-exchange.e2e.spec.ts": ["no-restricted-imports"],
 	"test/e2e/banking/merchant-spending.e2e.spec.ts": ["wisp/spy-seams"],
-	"test/e2e/banking/recurring-continuations.e2e.spec.ts": [
-		"jest/no-conditional-expect",
-		"max-lines",
-		"no-restricted-imports",
-		"wisp/spy-seams"
-	],
-	"test/e2e/banking/recurring-expected-payments.e2e.spec.ts": [
-		"jest/no-conditional-expect",
-		"max-lines",
-		"no-restricted-imports",
-		"wisp/spy-seams"
-	],
 	"test/e2e/banking/recurring-snapshot.e2e.spec.ts": [
 		"jest/no-conditional-expect",
 		"max-lines",
