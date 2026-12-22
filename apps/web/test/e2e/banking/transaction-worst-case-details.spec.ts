@@ -1,5 +1,6 @@
 import type {Locator, Page} from '@playwright/test';
 
+import {TODAY} from '../../data/test-bank-data.data';
 import {
   BANK_NAME_LINE,
   CAFE,
@@ -7,6 +8,7 @@ import {
   STUDIO,
   UNCONVERTED,
   WORST_ALIAS,
+  worstRows,
 } from '../../data/transaction-worst-case.data';
 import {expect, test, transactionDetails, transactionRow} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
@@ -238,7 +240,7 @@ async function expectPayrollMonths(page: Page, details: Details) {
 }
 
 async function expectUnconvertedMonths(details: Details) {
-  await expect(details.merchant).toContainText('3 payments since Sep 2026');
+  await expect(details.merchant).toContainText('1 payment since Sep 2026');
   await expect(details.history.getByRole('table', {name: 'Payments per month'})).toHaveCount(1);
   await expect(details.months.getByRole('row').nth(10).locator('th, td')).toHaveText([
     'October 2026',
@@ -253,7 +255,7 @@ async function expectUnconvertedMonths(details: Details) {
 }
 
 async function expectUnconvertedLinedUp(details: Details, width: number) {
-  await expect(details.merchant).toContainText('3 payments since Sep 2026');
+  await expect(details.merchant).toContainText('1 payment since Sep 2026');
   await expectLoaded(details.root);
   await animationsSettled(details.root);
   const value = (await boxOf(details.property('Paid from').getByRole('definition'))).x;
@@ -295,6 +297,53 @@ async function expectFirstCafePayment(details: Details, panel: {x: number; width
     panel.x + panel.width + 1,
   );
 }
+
+for (const width of [1440, 320])
+  test(`at ${width}px, the merchant row fits a huge refund with no payment in totals`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    const {bankAccounts} = await bankData({
+      accounts: [
+        {
+          transactionsFetchedThrough: '2026-11-10',
+          transactions: [
+            {
+              ...worstRows.payroll,
+              description: STUDIO,
+              counterpartyName: STUDIO,
+              category: 'REFUND',
+              categoryStatus: 'COMPLETED',
+              categorySource: 'AI',
+            },
+            {
+              amount: '-12345678.90',
+              bookingDate: '2026-09-15',
+              counterpartyName: STUDIO,
+              leftOutOfTotals: true,
+            },
+          ],
+        },
+      ],
+    });
+    await page.clock.setFixedTime(TODAY);
+    await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+    const {root, merchant} = transactionDetails(page);
+    const detail = merchant.getByText('+€98,765,432.10 refunded since Nov 2026', {exact: true});
+    const fits = async () => {
+      await expect(detail).toBeVisible();
+      await animationsSettled(root);
+      const [panel, row] = await Promise.all([boxOf(root), boxOf(merchant)]);
+      expect(row.x + row.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
+      for (const part of [merchant, detail])
+        expect(await part.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+          true,
+        );
+    };
+    await fits();
+    await atLargeText(page, fits);
+  });
 
 for (const theme of ['light', 'dark'] as const) {
   test(`at 1440px in ${theme}, the details rail fits each worst-case transaction, its history and bank details`, async ({
