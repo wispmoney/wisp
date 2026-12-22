@@ -182,6 +182,10 @@ describe('parseHomepage', () => {
 			'https://www.shop.example.test/home',
 		],
 		['<script>location = "/nl"</script><noscript>Turn on scripts</noscript>', 'https://shop.example.test/nl'],
+		[
+			'<html>\n<head>\n<script>location.href="\\/lander"</script>\n</head>\n<body>\n</body>\n</html>\n',
+			'https://shop.example.test/lander',
+		],
 		['<script>if (location.href == "/nl") start()</script>', null],
 		['<title>Example Shop</title><script>location.href="/nl"</script>', null],
 		['<script>location.href="/nl"</script><p>Welcome</p>', null],

@@ -17,10 +17,11 @@ const CHANGED_COLUMNS = [
 	'siteTextVersion',
 	'textNamesDomain',
 	'retryAfter',
+	'attempts',
 ];
 
 describe('AddMerchantSiteChecks migration', () => {
-	it('makes every shown logo due for a refresh, keeps every other value, applies nothing on a rerun, and reverts', async () => {
+	it('makes every shown logo due for a refresh, gives site checks all their attempts, keeps every other value, applies nothing on a rerun, and reverts', async () => {
 		const dataSource = getApp().get(DataSource);
 		const {id: accountId} = await createOwner();
 		const logos = dataSource.getRepository(MerchantLogo);
@@ -38,7 +39,7 @@ describe('AddMerchantSiteChecks migration', () => {
 			logos.create({domain: 'missing.example.test', status: 'MISSING', retryAfter: later}),
 		);
 		const merchant = await merchants.save(
-			merchants.create({accountId, key: 'example shop', status: 'IDENTIFIED', logoId: shown.id}),
+			merchants.create({accountId, key: 'example shop', status: 'IDENTIFIED', logoId: shown.id, attempts: 2}),
 		);
 		const migration = new AddMerchantSiteChecks20261222210000();
 		const run = async (direction: 'up' | 'down') => {
@@ -68,6 +69,7 @@ describe('AddMerchantSiteChecks migration', () => {
 		expect((await logos.findOneByOrFail({id: shown.id})).retryAfter!.getTime()).toBeLessThanOrEqual(Date.now());
 		expect((await logos.findOneByOrFail({id: missing.id})).retryAfter).toEqual(later);
 		expect(await storedLogo(shown.id)).not.toHaveProperty('textNamesDomain');
+		expect(await merchants.findOneByOrFail({id: merchant.id, accountId})).toMatchObject({attempts: 0});
 		expect(await fingerprints()).toEqual(untouched);
 
 		await logos.update(shown.id, {
@@ -76,7 +78,10 @@ describe('AddMerchantSiteChecks migration', () => {
 			siteTextVersion: 'a',
 			retryAfter: later,
 		});
-		await merchants.update({id: merchant.id, accountId}, {siteVerdict: 'SAME', checkedSiteTextVersion: 'a'});
+		await merchants.update(
+			{id: merchant.id, accountId},
+			{siteVerdict: 'SAME', checkedSiteTextVersion: 'a', attempts: 1},
+		);
 		expect(await rerunAndCountWrites(dataSource, ['merchants', 'merchant_logos'], migration)).toBe(0);
 		expect(await merchants.findOneByOrFail({id: merchant.id, accountId})).toMatchObject({siteVerdict: 'SAME'});
 		const written = await fingerprints();

@@ -94,7 +94,6 @@ export function parseHomepage(html: string, pageUrl: string): Homepage {
 	const cleanNames = [...new Set(names.map((name) => name.replace(/\s+/g, ' ').trim()).filter(Boolean))].map((name) =>
 		name.slice(0, MAX_SITE_NAME_LENGTH),
 	);
-	const words = pageText(document);
 	const text = cleanNames.join(' ') + ' ' + html.slice(0, 64 * 1024).replace(/<[^>]*>/g, ' ');
 	return {
 		names: cleanNames.slice(0, 5),
@@ -103,7 +102,7 @@ export function parseHomepage(html: string, pageUrl: string): Homepage {
 		parked: /\b(?:this domain (?:name )?(?:is|may be) for sale|buy this domain|domain (?:is )?parked|parked (?:free|domain))\b/i.test(
 			text,
 		),
-		scriptRedirect: cleanNames.length || words ? null : findScriptRedirect(elements, base),
+		scriptRedirect: cleanNames.length || hasReadableText(document) ? null : findScriptRedirect(elements, base),
 		description,
 		language,
 	};
@@ -113,24 +112,26 @@ function shortDescription(content = ''): string | null {
 	return content.replace(/\s+/g, ' ').slice(0, MAX_SITE_DESCRIPTION_LENGTH).trim() || null;
 }
 
-function pageText(document: DefaultTreeAdapterMap['document']): string {
-	const words: string[] = [];
+function hasReadableText(document: DefaultTreeAdapterMap['document']): boolean {
 	const nodes: DefaultTreeAdapterMap['node'][] = [document];
 	while (nodes.length) {
 		const node = nodes.pop()!;
 		if ('tagName' in node && UNREAD_ELEMENTS.has(node.tagName)) continue;
 		if ('childNodes' in node) nodes.push(...[...node.childNodes].reverse());
 		if (node.nodeName === '#text' && 'value' in node)
-			for (const word of node.value.split(/\s+/)) if (!isWebAddress(word)) words.push(word);
+			if (node.value.split(/\s+/).some((word) => word && !isWebAddress(word))) return true;
 	}
-	return words.join(' ');
+	return false;
 }
 
 function findScriptRedirect(elements: readonly {element: Element}[], base: string): string | null {
 	for (const {element} of elements) {
 		if (element.tagName !== 'script') continue;
 		const match = SCRIPT_REDIRECT.exec(textOf(element));
-		if (match) return resolveUrl(match[2] ?? match[4], base)?.replace(/^http:/i, 'https:') ?? null;
+		if (match)
+			return (
+				resolveUrl((match[2] ?? match[4]).replaceAll('\\/', '/'), base)?.replace(/^http:/i, 'https:') ?? null
+			);
 	}
 	return null;
 }

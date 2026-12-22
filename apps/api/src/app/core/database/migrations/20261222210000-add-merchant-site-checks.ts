@@ -18,6 +18,10 @@ export class AddMerchantSiteChecks20261222210000 implements MigrationInterface {
 				DROP COLUMN IF EXISTS "textNamesDomain"`,
 		);
 		await queryRunner.query(
+			`UPDATE "merchants" SET "attempts" = 0
+			WHERE "status" = 'IDENTIFIED' AND "checkedSiteTextVersion" IS NULL AND "attempts" > 0`,
+		);
+		await queryRunner.query(
 			`UPDATE "merchant_logos" SET "retryAfter" = now()
 			WHERE "status" = 'READY' AND "siteTextVersion" IS NULL AND "retryAfter" > now()`,
 		);

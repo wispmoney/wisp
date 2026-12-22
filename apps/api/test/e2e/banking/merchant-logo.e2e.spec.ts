@@ -490,6 +490,24 @@ describe('Merchant logos', () => {
 			purchase: bankRow('2026-10-01', '-9.00', {description: 'Example Mill', transactionType: 'CARD_PAYMENT'}),
 		});
 		expect(await logoUrlOf(other, otherIds.purchase)).toBe(shownUrl);
+
+		const returning = await createOwner();
+		await merchants.save({
+			accountId: returning.id,
+			key: 'example mill',
+			status: 'IDENTIFIED',
+			brand: 'Example Mill',
+			domain: logo.domain,
+			logoId: logo.id,
+		});
+		sources.checkSites.mockClear();
+		await reconcile();
+		expect(sources.checkSites).not.toHaveBeenCalled();
+		const {ids: returningIds} = await storeNamedRows(returning.agent, {
+			purchase: bankRow('2026-10-01', '-9.00', {description: 'Example Mill', transactionType: 'CARD_PAYMENT'}),
+		});
+		await reconcile();
+		expect(await logoUrlOf(returning.agent, returningIds.purchase)).toBe(shownUrl);
 	});
 
 	it('gives up on a stored logo whose domain is not one a merchant may name, without requesting it', async () => {

@@ -509,11 +509,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		const inputs: MerchantSiteCheckInput[] = [];
 		for (const merchant of merchants) {
 			const input = this.toIdentificationInput(merchant, evidence.get(merchant.key) ?? []);
-			if (input === WAITING) continue;
-			if (!input) {
-				await this.settleSiteCheck(merchant, null);
-				continue;
-			}
+			if (!input || input === WAITING) continue;
 			const {siteNames: names, siteDescription: description, siteLanguage: language} = merchant.logo!;
 			inputs.push({
 				correlationId: merchant.id,
