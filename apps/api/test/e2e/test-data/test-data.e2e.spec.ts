@@ -385,7 +385,7 @@ describe('Test-mode bank data', () => {
 		expect(byId.get(unconverted)).toMatchObject({currency: 'CHF', amountInBaseCurrency: null});
 		expect(byId.get(unbooked)).toMatchObject({
 			date: '2026-11-10',
-			bookingDate: '2026-11-10',
+			bookingDate: null,
 			transactionStatus: 'PDNG',
 		});
 	});
