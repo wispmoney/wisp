@@ -5,8 +5,8 @@ Paths are relative to `apps/api` unless they start at the repository root.
 ## Read before touching
 
 - `src/app/modules/banking/` and `src/app/modules/notifications/`: `docs/banking-invariants.md`. Code that writes derived values (categories, own transfers, exchanges, recurring series, merchant keys): `docs/derived-data-writes.md`.
-- The reporting currency and amount conversion (`src/app/modules/banking/services/reporting-currency.service.ts`, `src/app/modules/banking/services/bank-transaction-amount-conversion.service.ts`): `docs/reporting-currency.md`.
-- `src/app/modules/file-import/`, and sync's handling of imported rows (`src/app/modules/banking/sync-sweep.ts`, the takeover in `src/app/modules/banking/services/bank-transaction-persistence.service.ts`): `docs/file-import.md`.
+- The reporting currency and amount conversion (`src/app/modules/banking/amount-conversion/`): `docs/reporting-currency.md`.
+- `src/app/modules/file-import/`, and sync's handling of imported rows (`src/app/modules/banking/sync/sync-sweep.ts`, the takeover in `src/app/modules/banking/transactions/bank-transaction-persistence.service.ts`): `docs/file-import.md`.
 - `src/app/modules/banking/categorization/`: `docs/categorization.md`.
 - `src/app/modules/banking/bank-logos/`: `docs/bank-logos.md`.
 - `src/app/modules/banking/merchant-logos/`: `docs/merchant-logos.md`. Logos are for display and merchant spending totals only: categories, merchant keys and recurring payments never read them. Recurring detection reads only the merchant's identified `kind`.
@@ -40,7 +40,8 @@ Paths are relative to `apps/api` unless they start at the repository root.
 
 - When a service moves into `core`, move the smallest shared contract (response type, error code, message constant) down with it, and type-check the test files too: the Nest build (`tsconfig.build.json`) excludes them.
 - HTTP request and response shapes come from `@wisp/contracts` (root `packages/contracts`). Controllers declare return types with them. Request bodies and queries are checked by the contract's zod schema through the API's validation pipe. Neither request nor response shapes are redefined in the API. Rerun `npm run contracts:build` after editing the package. Type-check only with `npm run typecheck`: it rebuilds the contracts first and includes the test files, while a bare `tsc` reads the contracts' last build and reports errors that aren't there.
-- Expected races and refusals use the module's typed error codes (e.g. `BankingAuthorizationStateError('state_superseded')`) or Nest HTTP exceptions with a stated status.
+- Services throw typed Wisp errors with a contract error code, and the global exception filter turns them into the one error body. HTTP exceptions belong only in controllers, guards and pipes.
+- Use Nest's own mechanism before writing one. A request limit is a named `@Throttle` window. `sliding-window-limiter.ts` is only for a limit that must stay silent inside a flow.
 - Data access goes through a repository or the query builder. Raw SQL appears only where a Postgres feature needs it, in the files `eslint.config.js` allows, read through the typed query helper.
 - Every account-owned query includes the user's account id, through the owner helpers (`createOwnerScopedQuery`, `ownedBankAccountSql`, `ownedTransactionSql`, and `ownedImportSql` for rows owned through their import).
-- Queue changes touch the `src/app/core/queue/` constants/module and the feature processor/service together. Jobs carry ids, never financial payloads.
+- Queue changes touch the feature's `*-queue.constants.ts` file and its processor/service together; `src/app/core/queue/` holds the shared connection and the email queue's constants. Jobs carry ids, never financial payloads.

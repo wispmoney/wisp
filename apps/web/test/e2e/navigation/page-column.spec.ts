@@ -3,7 +3,14 @@ import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {HOME_NOW, cashFlowBankData} from '../../data/home-bank-data.data';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
-import {accountsPage, expect, home as homeParts, sidebar, test} from '../../fixtures';
+import {
+  accountsPage,
+  expect,
+  home as homeParts,
+  sidebar,
+  test,
+  transactionList,
+} from '../../fixtures';
 import {boxOf, expectLoaded, layoutShifts, pageScroller} from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
 
@@ -186,6 +193,7 @@ test('starts the title and the first line under it at the same heights on Transa
   await page.setViewportSize({width: 1440, height: 800});
   await addHistory(page, bankData);
   await page.goto('/transactions');
+  await expect(transactionList(page).dayHeadings.first()).toBeVisible();
   await expectLoaded(page);
   const transactions = await titleAndFirstLine(page);
   expect(transactions).not.toBeNull();
@@ -219,7 +227,6 @@ test('keeps the title row of Recurring and Accounts at the top while the page sc
     ['/accounts', 'Accounts'],
   ] as const) {
     await page.goto(path);
-    await expectLoaded(page);
     const heading = page.getByRole('heading', {name, exact: true, level: 1});
     const header = page.getByTestId('page-title-row').filter({has: heading});
     await expect(header).not.toHaveAttribute('data-stuck');
@@ -229,6 +236,7 @@ test('keeps the title row of Recurring and Accounts at the top while the page sc
         message: `${path} renders all its rows`,
       })
       .toBeGreaterThan(300);
+    await expectLoaded(page);
     await scroller.evaluate((element) => element.scrollBy(0, 300));
     await expect(header, path).toHaveAttribute('data-stuck', 'true');
     expect(await scroller.evaluate((element) => element.scrollTop), path).toBeGreaterThan(100);

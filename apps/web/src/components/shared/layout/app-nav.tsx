@@ -33,7 +33,7 @@ import {useAddData} from '@/features/add-data/use-add-data';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {
-  getAutomaticSyncProblemForConnection,
+  getAutomaticSyncProblem,
   isConsentEndingSoon,
 } from '@/features/banking/utils/bank-sync-status';
 import {useSettingsView} from '@/features/settings/utils/settings-address';
@@ -81,7 +81,7 @@ function useNavBadges() {
   const {bankConnections} = useGetAllBankConnections();
   const review = reviewCounts?.uncategorized ?? 0;
   const connections = useBankSync() ? (bankConnections ?? []) : [];
-  const problems = connections.filter(getAutomaticSyncProblemForConnection).length;
+  const problems = connections.filter(getAutomaticSyncProblem).length;
   const endingSoon = connections.filter(isConsentEndingSoon).length;
   const banksLabel = [problemsLabel(problems), endingSoonLabel(endingSoon)]
     .filter(Boolean)

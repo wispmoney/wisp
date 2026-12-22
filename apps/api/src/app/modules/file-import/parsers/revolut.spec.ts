@@ -101,7 +101,7 @@ describe('parseRevolutXlsx', () => {
 		expect(() => parseRevolutXlsx(workbook)).toThrow(new ParseRefusal('parse_failed'));
 	});
 
-	it('refuses a workbook with a formula instead of reading or evaluating it', () => {
+	it('refuses a workbook with a formula', () => {
 		const workbook = editedWorkbook((sheet) =>
 			sheet.replace('<c r="F2" s="1"><v>200</v></c>', '<c r="F2" s="1"><f>100+100</f><v>200</v></c>'),
 		);

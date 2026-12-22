@@ -1,4 +1,3 @@
-import {UnauthorizedException} from '@nestjs/common';
 import argon2 from 'argon2';
 import {Request} from 'express';
 
@@ -6,7 +5,6 @@ import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
-import {INVALID_CREDENTIALS} from '../api/constants/api-messages.constants';
 import {LocalStrategy} from './local.strategy';
 
 describe('LocalStrategy', () => {
@@ -49,7 +47,7 @@ describe('LocalStrategy', () => {
 			accountExists ? 'other-password' : password,
 		);
 
-		await expect(refusal).rejects.toThrow(new UnauthorizedException(INVALID_CREDENTIALS));
+		await expect(refusal).rejects.toMatchObject({status: 401, code: 'invalid_credentials'});
 		expect(accountService.isPasswordValid).toHaveBeenCalledTimes(1);
 		const [hash] = accountService.isPasswordValid.mock.calls[0];
 		expect(hash).toMatch(/^\$argon2id\$/);

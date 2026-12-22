@@ -11,6 +11,7 @@ import {
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
 import {watchConnections} from '../../utils/bank-refresh';
+import {runClock} from '../../utils/clock';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
@@ -62,7 +63,7 @@ test.describe('refreshing a bank on opening', () => {
       await page.goto('/accounts');
       await expect.poll(() => connections.reads > readsAtRefresh).toBe(true);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
-      await page.clock.runFor(60_000);
+      await runClock(page, 60_000);
       expect(requests).toBe(1);
     });
   }
@@ -88,7 +89,7 @@ test.describe('refreshing a bank on opening', () => {
     await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
     unreachable = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await page.clock.runFor(60_000);
+    await runClock(page, 60_000);
     expect(requests).toBe(1);
     await page.reload();
     await expect.poll(() => requests).toBe(2);
@@ -160,13 +161,18 @@ test.describe('refreshing a bank on opening', () => {
       const connections = await watchConnections(page);
       await bankSync(page, refreshOf(connection), (route) => {
         connections.change = () => ({status: 'EXPIRED', syncStatus: 'EXPIRED'});
-        const errorMessage = "Wisp's access to this bank has ended. Reconnect the bank.";
         return outcome === 'conflict'
-          ? fulfillJson<ErrorResponse>(route, {statusCode: 409, message: errorMessage}, 409)
+          ? fulfillJson<ErrorResponse>(
+              route,
+              {
+                statusCode: 409,
+                message: "Wisp's access to this bank has ended. Reconnect the bank.",
+              },
+              409,
+            )
           : fulfillJson<BankSyncRun>(route, {
               ...REFRESH_RESULT,
               status: outcome,
-              errorMessage,
               transactionsAdded: outcome === 'PARTIAL' ? 1 : 0,
             });
       });
@@ -196,13 +202,12 @@ test.describe('refreshing a bank on opening', () => {
           transactionsAdded: status === 'PARTIAL' ? 1 : 0,
           rateLimitSource: 'enable-banking',
           retryAfterSeconds: 120,
-          errorMessage: 'Example bank request limit reached.',
         });
       });
       await page.goto('/accounts');
       await expect.poll(() => connections.reads > readsAtRefresh).toBe(true);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
-      await page.clock.runFor(180_000);
+      await runClock(page, 180_000);
       expect(requests).toBe(1);
     });
   }
@@ -238,7 +243,6 @@ test.describe('refreshing a bank on opening', () => {
         ...REFRESH_RESULT,
         status: 'PARTIAL',
         transactionsAdded: 1,
-        errorMessage: 'Example account is unavailable.',
       });
     });
     await page.goto('/accounts');

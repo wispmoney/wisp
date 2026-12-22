@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 import type {ErrorResponse, TestBankTransactionInput} from '@wisp/contracts';
 
 import {
+  API_URL,
   expect,
   filterPanel,
   rowParts,
@@ -10,9 +11,15 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {TOO_MANY_REQUESTS, fulfillJson, routeBankConnectionsApi} from '../../utils/api-mocks';
+import {
+  TOO_MANY_REQUESTS,
+  fulfillJson,
+  holdRequests,
+  routeBankConnectionsApi,
+} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
+import {refocus} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
 
@@ -138,7 +145,7 @@ for (const {accounts, kind} of [
   });
 }
 
-test('says in the filters when bank accounts cannot be loaded and how long to wait, and loads them on Try again', async ({
+test('says in the filters when bank accounts cannot be loaded and how long to wait, through a refetch, and loads them on Try again', async ({
   page,
   bankData,
 }) => {
@@ -153,12 +160,25 @@ test('says in the filters when bank accounts cannot be loaded and how long to wa
   const filters = await filterPanel(page).open('Bank accounts');
   const alert = filters.getByRole('alert');
   await expect(alert.getByRole('heading')).toHaveText("Couldn't load bank accounts");
-  await expect(alert).toContainText('Too many requests for now. Try again in about 30 seconds.');
+  await expect(alert).toContainText('Too many requests. Try again in about 30 seconds.');
   await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
 
-  available = true;
-  await alert.getByRole('button', {name: 'Try again'}).click();
+  const releaseRefetch = await holdRequests(page, `${API_URL}/bank-connections`);
+  try {
+    await refocus(page);
+    await expect.poll(() => releaseRefetch.held.length).toBe(1);
+    await expect(alert).toContainText('Too many requests. Try again in about 30 seconds.');
+    await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
+
+    available = true;
+    await alert.getByRole('button', {name: 'Try again'}).press('Enter');
+    const retrying = alert.getByRole('button', {name: 'Trying again…'});
+    await expect(retrying).toBeDisabled();
+    await expect(retrying).toBeFocused();
+  } finally {
+    releaseRefetch();
+  }
   await expect(filters.getByRole('button', {name: /^Cash flow/})).toBeVisible();
   await expect(filters.getByRole('button', {name: /^Bank accounts/})).toHaveCount(0);
 });
@@ -249,6 +269,10 @@ test.describe('the date range filter', () => {
 
     await range('Last year').click();
     await expect(page).toHaveURL(/[?&]date=/);
+    expect(JSON.parse(new URL(page.url()).searchParams.get('date')!)).toEqual({
+      from: `${lastYear}-01-01`,
+      to: `${lastYear}-12-31`,
+    });
     await expect(filterChip(page, 'Last year')).toBeVisible();
     await expect(checked).toHaveText(['Last year']);
     await expect(calendar).toHaveCount(0);
@@ -327,7 +351,7 @@ test.describe('the date range filter', () => {
   });
 });
 
-test('filters by one or several categories and by where a category came from', async ({
+test('filters by one category, then several, each kept in the address with the picked ones tinted', async ({
   page,
   bankData,
 }) => {
@@ -357,7 +381,35 @@ test('filters by one or several categories and by where a category came from', a
   await expect(shop.root).toBeVisible();
   await expect(salary.root).toBeVisible();
   await expect(transactionList(page).rows).toHaveCount(2);
+});
 
+test('a typed address with a garbled date and a good category opens the list filtered by the category', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: CATEGORIZED}]});
+  await page.goto(
+    `/transactions?date=yesterday&categories=${encodeURIComponent(JSON.stringify(['SHOPPING']))}`,
+  );
+  await expect(transactionRow(page, 'Salary').root).toBeVisible();
+  await expect(transactionList(page).rows).toHaveCount(1);
+  await expect(filterChip(page, 'Shopping')).toBeVisible();
+  await expect(
+    page
+      .getByRole('list', {name: 'Filters in force'})
+      .getByRole('button', {name: /^Remove filter/}),
+  ).toHaveCount(1);
+});
+
+test('Reset Categories sits outside the scrolling options and clears the picked categories', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: CATEGORIZED}]});
+  await page.goto(
+    `/transactions?categories=${encodeURIComponent(JSON.stringify(['EATING_OUT', 'SHOPPING']))}`,
+  );
+  const filters = await filterPanel(page).open('Categories');
   await expect(filterChip(page, 'Eating out, Shopping')).toBeVisible();
   const resetCategories = filters.getByRole('button', {name: 'Reset Categories', exact: true});
   await expect(resetCategories).toBeInViewport();
@@ -370,7 +422,17 @@ test('filters by one or several categories and by where a category came from', a
   await resetCategories.click();
   await expect(page).not.toHaveURL(/categories=/);
   await expect(resetCategories).toHaveCount(0);
-  await filterPanel(page).open('Category source');
+});
+
+test('filters by where a category came from, one source at a time, and its chip clears it', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: CATEGORIZED}]});
+  await page.goto('/transactions');
+  const shop = transactionRow(page, COFFEE);
+  const salary = transactionRow(page, 'Salary');
+  const filters = await filterPanel(page).open('Category source');
   await expect(filters.getByRole('option')).toHaveCount(3);
   await page.getByRole('option', {name: 'Manual', exact: true}).click();
   expect(JSON.parse(new URL(page.url()).searchParams.get('categorySources')!)).toEqual(['MANUAL']);
@@ -397,13 +459,12 @@ test('filters by one or several categories and by where a category came from', a
 test.describe('on a phone', () => {
   test.use({viewport: {width: 393, height: 852}});
 
-  test('filters from the sheet one filter at a time and clears all values', async ({
+  test('the sheet lists the filters with touch-sized rows, and Show counts the transactions as Cash flow is picked and reset', async ({
     page,
     bankData,
   }) => {
     await bankData({accounts: [{transactions: CATEGORIZED}]});
     await page.goto('/transactions');
-
     await filterPanel(page).trigger.click();
     const sheet = filterPanel(page).root;
     await expect(sheet.getByRole('heading', {name: 'Filter and sort', exact: true})).toBeVisible();
@@ -429,7 +490,18 @@ test.describe('on a phone', () => {
     await sheet.getByRole('button', {name: 'Back to filters'}).click();
     for (const facet of await facets.all())
       expect((await boxOf(facet)).height).toBeGreaterThanOrEqual(44);
+  });
 
+  test('Categories in the sheet fits within 85% of the screen and picks several, named on its row', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({accounts: [{transactions: CATEGORIZED}]});
+    await page.goto('/transactions');
+    await filterPanel(page).trigger.click();
+    const sheet = filterPanel(page).root;
+    await animationsSettled(sheet);
+    const facets = sheet.getByRole('list').getByRole('button');
     await facets.filter({hasText: 'Categories'}).click();
     await expect(sheet.getByRole('heading', {name: 'Categories', exact: true})).toBeVisible();
     await animationsSettled(sheet);
@@ -445,7 +517,19 @@ test.describe('on a phone', () => {
     ]);
     await sheet.getByRole('button', {name: 'Back to filters'}).click();
     await expect(facets.filter({hasText: 'Categories'})).toContainText('Groceries +1');
+  });
 
+  test('Category source in the sheet shows Reset only once picked, outside the scrolling options, and Reset clears it and keeps the picked categories', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({accounts: [{transactions: CATEGORIZED}]});
+    await page.goto(
+      `/transactions?categories=${encodeURIComponent(JSON.stringify(['GROCERIES', 'SHOPPING']))}`,
+    );
+    await filterPanel(page).trigger.click();
+    const sheet = filterPanel(page).root;
+    await animationsSettled(sheet);
     await expect(sheet.getByRole('button', {name: /^Reset /})).toHaveCount(0);
     await filterPanel(page).open('Category source');
     const resetSource = sheet.getByRole('button', {name: 'Reset Category source', exact: true});
@@ -462,17 +546,40 @@ test.describe('on a phone', () => {
     ).toBe(false);
     await resetSource.click();
     await expect(page).not.toHaveURL(/categorySources=/);
+    expect(JSON.parse(new URL(page.url()).searchParams.get('categories')!)).toEqual([
+      'GROCERIES',
+      'SHOPPING',
+    ]);
     await expect(resetSource).toHaveCount(0);
     await sheet.getByRole('option', {name: 'Manual', exact: true}).click();
     await expect(page).toHaveURL(/categorySources=/);
+  });
 
+  const CATEGORY_FILTERS = `/transactions?categories=${encodeURIComponent(JSON.stringify(['GROCERIES', 'SHOPPING']))}&categorySources=${encodeURIComponent(JSON.stringify(['MANUAL']))}`;
+
+  test('Reset Date clears a picked date and keeps the other filters in force', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({accounts: [{transactions: CATEGORIZED}]});
+    await page.goto(CATEGORY_FILTERS);
+    const sheet = filterPanel(page).root;
     await filterPanel(page).open('Date');
     await sheet.getByRole('radio', {name: 'This month', exact: true}).click();
     await expect(page).toHaveURL(/[?&]date=/);
     await sheet.getByRole('button', {name: 'Reset Date', exact: true}).click();
     await expect(page).not.toHaveURL(/[?&]date=/);
-
     await filterPanel(page).close();
+    await expect(
+      page
+        .getByRole('list', {name: 'Filters in force'})
+        .getByRole('button', {name: /^Remove filter/}),
+    ).toHaveCount(2);
+  });
+
+  test('Clear removes every filter in force', async ({page, bankData}) => {
+    await bankData({accounts: [{transactions: CATEGORIZED}]});
+    await page.goto(CATEGORY_FILTERS);
     await expect(
       page
         .getByRole('list', {name: 'Filters in force'})

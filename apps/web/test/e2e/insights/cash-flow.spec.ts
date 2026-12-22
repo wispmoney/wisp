@@ -12,6 +12,7 @@ import {
 } from '../../data/home-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
+import {skipClock} from '../../utils/clock';
 import {
   choosePeriod,
   leftOverFigure,
@@ -52,7 +53,7 @@ async function open(
   await page.goto(`/insights?tab=cash${address}`);
 }
 
-test('a running month shows what it spent so far and the last complete month’s money flow, whose nodes open that month', async ({
+test('a running month shows what it spent so far, and the chart reads each month on hover, focus and in its table', async ({
   page,
   bankData,
 }) => {
@@ -82,6 +83,14 @@ test('a running month shows what it spent so far and the last complete month’s
       .getByRole('row', {name: /^March 2026/}),
   ).toHaveText('March 2026−€500€3,000€3,500');
   await expect(reading(page)).toHaveCount(0);
+});
+
+test('the money flow shows the last complete month while one is running, and pointing at a node brings out its band', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await open(page, bankData);
 
   const flow = moneyFlow(page);
   await expect(flow.getByRole('heading')).toHaveText('Where your money went · October 2026');
@@ -110,7 +119,17 @@ test('a running month shows what it spent so far and the last complete month’s
   await flow.getByText('Left over').hover();
   await expect.poll(() => strength('left-over')).toBeGreaterThan(atRest);
   expect(await strength('GROCERIES')).toBeLessThan(atRest);
+});
 
+test('the money flow’s nodes open that month’s category and the transactions from that merchant', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await open(page, bankData);
+
+  const flow = moneyFlow(page);
+  const groceries = flow.getByRole('link', {name: /^Groceries/});
   await groceries.click();
   await expect(page).toHaveURL('/insights/categories/GROCERIES?period=2026-10&tab=cash');
   await page.goBack();
@@ -623,7 +642,7 @@ test('past midnight into a new month, no figure of the month before stands under
     when: readsDecemberBalance,
   });
   try {
-    await page.clock.fastForward(60_000);
+    await skipClock(page, 60_000);
     await expect.poll(() => release.held.length).toBe(1);
     await expect(shownPeriod(page, 'December 2026')).toBeVisible();
     await expect(balanceSection).toHaveAttribute('aria-busy', 'true');

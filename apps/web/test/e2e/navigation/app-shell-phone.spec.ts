@@ -1,4 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
+import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {addDataSheet, expect, sidebar, test, transactionList} from '../../fixtures';
 import {addHistory} from '../../utils/app-shell';
@@ -12,6 +13,8 @@ import {
   storeTheme,
 } from '../../utils/layout';
 import {themeColour} from '../../utils/panel-chart';
+
+type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -75,7 +78,7 @@ const phoneFrame = async (page: Page) => {
 test.describe('on a touch phone', () => {
   test.use({hasTouch: true, isMobile: true});
 
-  test("the phone tabs reach every page, marking the open one, with Settings and Add data in Home's title row", async ({
+  test('the phone tabs name every page and mark the open one, and a pressed tab shrinks its icon', async ({
     page,
     bankData,
   }) => {
@@ -112,32 +115,44 @@ test.describe('on a touch phone', () => {
       )
       .toBe('matrix(0.92, 0, 0, 0.92, 0, 0)');
     await page.mouse.up();
+  });
 
-    for (const {label, url} of [
-      {label: 'Transactions', url: /\/transactions(?:\?|$)/},
-      {label: 'Insights', url: /\/insights(?:\?|$)/},
-      {label: 'Accounts', url: /\/accounts(?:\?|$)/},
-      {label: 'Home', url: HOME},
-    ]) {
+  for (const {label, url, from, motion} of [
+    {label: 'Transactions', url: /\/transactions(?:\?|$)/, from: '/', motion: 'tab-line-print'},
+    {label: 'Insights', url: /\/insights(?:\?|$)/, from: '/', motion: 'tab-bar-grow'},
+    {label: 'Accounts', url: /\/accounts(?:\?|$)/, from: '/', motion: 'tab-column-rise'},
+    {label: 'Home', url: HOME, from: '/accounts', motion: 'tab-house-land'},
+  ]) {
+    test(`the ${label} tab opens its page and marks it, with arrival motions that end within 300ms`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width: 390, height: 844});
+      await addHistory(page, bankData);
+      await recordTabMotion(page);
+      await page.goto(from);
+      const tabBar = sidebar(page).phoneTabs;
+      await expect(tabBar.locator('[aria-current="page"]')).toHaveCount(1);
       const tab = tabBar.getByRole('link', {name: new RegExp(`^${label}`)});
+      await expect(tab).not.toHaveAttribute('aria-current', 'page');
       await tab.click();
       await expect(page).toHaveURL(url);
       await expect(tab).toHaveAttribute('aria-current', 'page');
+      await animationsSettled(tab);
       expect((await boxOf(tab)).height).toBeGreaterThanOrEqual(44);
       expect(await tabLook(tab, label)).toMatchObject({weight: '600', pill: {centred: true}});
-    }
-    const motion = await tabMotion(page);
-    expect(motion.map(({name}) => name)).toEqual(
-      expect.arrayContaining([
-        'tab-pill-grow',
-        'tab-line-print',
-        'tab-bar-grow',
-        'tab-column-rise',
-        'tab-house-land',
-      ]),
-    );
-    expect(motion.filter(({end}) => end >= 300)).toEqual([]);
+      const motions = await tabMotion(page);
+      expect(motions.map(({name}) => name)).toEqual(
+        expect.arrayContaining(['tab-pill-grow', motion]),
+      );
+      expect(motions.filter(({end}) => end >= 300)).toEqual([]);
+    });
+  }
 
+  test("Home's title row opens Add data over Home", async ({page, bankData}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await addHistory(page, bankData);
+    await page.goto('/');
     const header = page.getByTestId('app-phone-header');
     await header.getByRole('button', {name: 'Add data'}).click();
     const sheet = addDataSheet(page).root;
@@ -145,27 +160,42 @@ test.describe('on a touch phone', () => {
     await expect(page).toHaveURL(HOME);
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
-    await header.getByRole('link', {name: 'Settings'}).click();
+  });
+
+  test("Home's title row opens Settings with no tab marked", async ({page, bankData}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await addHistory(page, bankData);
+    await page.goto('/');
+    const tabBar = sidebar(page).phoneTabs;
+    await expect(tabBar.getByRole('link', {name: 'Home'})).toHaveAttribute('aria-current', 'page');
+    await page.getByTestId('app-phone-header').getByRole('link', {name: 'Settings'}).click();
     await expect(page).toHaveURL(/\/settings$/);
     await expect(tabBar.locator('[aria-current="page"]')).toHaveCount(0);
     await expectNoHorizontalOverflow(page);
   });
 
-  test("a phone page scrolls between its title row and the tab bar, opens at its top, and Back returns to a scrolled list's place", async ({
-    page,
-    bankData,
-    context,
-  }) => {
+  async function phoneTransactions(page: Page, bankData: BankData) {
     await page.setViewportSize({width: 390, height: 844});
     await addHistory(page, bankData);
     await page.goto('/transactions');
     const header = page.getByTestId('app-phone-header');
-    const title = header.getByRole('heading', {name: 'Transactions', level: 1});
-    const totals = transactionList(page).totals;
-    const tabBar = sidebar(page).phoneTabs;
     const scroller = pageScroller(page);
-    const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
     await expect(transactionList(page).dayHeadings.first()).toBeVisible();
+    return {
+      header,
+      title: header.getByRole('heading', {name: 'Transactions', level: 1}),
+      totals: transactionList(page).totals,
+      tabBar: sidebar(page).phoneTabs,
+      scroller,
+      scrollTop: () => scroller.evaluate((element) => element.scrollTop),
+    };
+  }
+
+  test('a phone list scrolls between its title row and the tab bar, which stay in place, and the title row gains a hairline', async ({
+    page,
+    bankData,
+  }) => {
+    const {header, title, totals, scroller, scrollTop} = await phoneTransactions(page, bankData);
     await expect(totals).toBeVisible();
     const [titleAtTop, totalsAtTop] = [await boxOf(title), await boxOf(totals)];
     const hairline = () =>
@@ -185,7 +215,15 @@ test.describe('on a touch phone', () => {
     expect(
       await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
     ).toBe(0);
+  });
 
+  test("on a phone, another tab opens at its top, and Back returns to a scrolled list's place", async ({
+    page,
+    bankData,
+  }) => {
+    const {header, totals, tabBar, scroller, scrollTop} = await phoneTransactions(page, bankData);
+    await scroller.evaluate((element) => element.scrollTo(0, 300));
+    await expect.poll(scrollTop).toBe(300);
     await tabBar.getByRole('link', {name: 'Accounts'}).click();
     await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
     expect(await scrollTop()).toBe(0);
@@ -199,7 +237,15 @@ test.describe('on a touch phone', () => {
     await expect.poll(scrollTop).toBe(300);
     await tabBar.getByRole('link', {name: /^Transactions/}).click();
     await expect.poll(scrollTop).toBe(0);
+  });
 
+  test('offline, the phone title row shows an Offline icon after More, and the title keeps its place', async ({
+    page,
+    bankData,
+    context,
+  }) => {
+    const {header, title} = await phoneTransactions(page, bankData);
+    const titleAtTop = await boxOf(title);
     await context.setOffline(true);
     const offline = header.getByRole('status').filter({hasText: /^Offline/});
     await expect(offline).toBeVisible();
@@ -212,7 +258,13 @@ test.describe('on a touch phone', () => {
     const corner = ({x, y}: {x: number; y: number}) => ({x, y});
     expect(layoutShifts(corner(titleAtTop), corner(await boxOf(title)))).toEqual([]);
     await context.setOffline(false);
+  });
 
+  test('a phone turned sideways shows the list with no space kept under the title row or over the tab bar, down to its totals', async ({
+    page,
+    bankData,
+  }) => {
+    const {totals, scroller} = await phoneTransactions(page, bankData);
     await page.setViewportSize({width: 667, height: 375});
     await expect.poll(() => phoneFrame(page)).toEqual({top: 0, underHeader: 0, overTabBar: 0});
     await expect(totals).not.toBeInViewport();

@@ -16,4 +16,4 @@ Both routes require a verified session; their cache headers, and none on errors,
 
 Only catalogue-provided URLs are logo sources; a request cannot supply a fetch target. Fetching uses `MerchantSiteFetcher`'s checks, and SVG renders in the merchant renderer's isolated child.
 
-`LogoCache` (`src/app/modules/banking/logo-cache.ts`) keys each derivative by source-byte hash plus converter version. An evicted image is rebuilt from its catalog source; a mismatching hash or unknown algorithm returns 404, never different pixels at an immutable URL.
+`LogoCache` (`src/app/modules/banking/bank-logos/logo-cache.ts`) keys each derivative by source-byte hash plus converter version. An evicted image is rebuilt from its catalog source; a mismatching hash or unknown algorithm returns 404, never different pixels at an immutable URL.

@@ -1,8 +1,6 @@
 import {Server} from 'node:net';
 import request from 'supertest';
 
-import {LOGOUT_SUCCESS} from '@modules/auth/api/constants/api-messages.constants';
-
 import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
 import {getApp, getSessionCookie, loginAgent} from '../../setup/e2e.setup';
 
@@ -23,8 +21,7 @@ describe('AuthController - Logout', () => {
 				.send({name: 'Example logout client', password: VERIFIED_ACCOUNT_PASSWORD})
 				.expect(201);
 
-			const response = await agent.post('/auth/logout').send().expect(200);
-			expect(response.body.message).toEqual(LOGOUT_SUCCESS);
+			const response = await agent.post('/auth/logout').send().expect(204);
 
 			const sessionCookie = getSessionCookie(response);
 			expect(sessionCookie).toMatch(/Max-Age=0|Expires=.*1970/);

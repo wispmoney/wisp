@@ -8,22 +8,18 @@ import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
 import {EmailService} from '@core/email/email.service';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
-import {
-	BANK_CONNECTION_ALERT_QUEUE,
-	BANK_CONNECTION_ALERT_SCHEDULER_ID,
-	SCAN_BANK_CONNECTION_ALERTS_JOB,
-} from '@core/queue/queue.constants';
 import {Account} from '@modules/account/account.entity';
 import {PushNotificationService} from '@modules/notifications/push-notification.service';
 
 import {BankConnection} from '../bank-connection.entity';
-import {BankSyncRun} from '../bank-sync-run.entity';
+import {BANK_CONNECTION_PROVIDERS, BANK_CONNECTION_STATUSES, BANK_SYNC_STATUSES} from '../banking-sync.constants';
 import {safeErrorName} from '../banking.utils';
+import {BankSyncRun} from '../sync/bank-sync-run.entity';
 import {
-	BANK_CONNECTION_PROVIDERS,
-	BANK_CONNECTION_STATUSES,
-	BANK_SYNC_STATUSES,
-} from '../services/banking-sync.constants';
+	BANK_CONNECTION_ALERT_QUEUE,
+	BANK_CONNECTION_ALERT_SCHEDULER_ID,
+	SCAN_BANK_CONNECTION_ALERTS_JOB,
+} from './bank-connection-alert-queue.constants';
 import {
 	ALERTABLE_STATUSES,
 	BANK_CONNECTION_ALERTS,
@@ -39,7 +35,7 @@ const SCAN_INTERVAL_MS = 60 * 60 * 1000;
 const EMAIL_SUBJECTS: Record<BankConnectionAlert, (bankName: string) => string> = {
 	[BANK_CONNECTION_ALERTS.CONSENT_EXPIRING]: (bankName) => `Your ${bankName} connection to Wisp ends soon`,
 	[BANK_CONNECTION_ALERTS.CONSENT_FINAL]: (bankName) => `Last day to reconnect ${bankName} in Wisp`,
-	[BANK_CONNECTION_ALERTS.SYNC_BROKEN]: (bankName) => `Wisp can't sync ${bankName}`,
+	[BANK_CONNECTION_ALERTS.SYNC_BROKEN]: (bankName) => `Can't sync ${bankName}`,
 };
 const MARKER_UPDATES: Record<BankConnectionAlert, (episode: Date) => QueryDeepPartialEntity<BankConnection>> = {
 	// PostgreSQL: a timestamp keeps microseconds that a JavaScript Date loses.

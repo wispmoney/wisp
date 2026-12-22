@@ -2,15 +2,13 @@ import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {JobType, Queue} from 'bullmq';
-import {DeepPartial, Repository} from 'typeorm';
+import {DataSource, DeepPartial, Repository} from 'typeorm';
 
-import {
-	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
-	CATEGORIZE_BANK_TRANSACTIONS_JOB,
-	IDENTIFY_MERCHANTS_JOB,
-	MERCHANT_LOGO_QUEUE,
-} from '@core/queue/queue.constants';
 import {Account} from '@modules/account/account.entity';
+import {
+	BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE,
+	RECOMPUTE_OWN_TRANSFERS_JOB,
+} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion-queue.constants';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
@@ -18,13 +16,24 @@ import type {
 	BankTransactionCategorizationResult,
 	MerchantIdentification,
 } from '@modules/banking/categorization/bank-transaction-categorization.types';
+import {
+	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
+	CATEGORIZE_BANK_TRANSACTIONS_JOB,
+} from '@modules/banking/categorization/categorization-queue.constants';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
+import {DerivedDataRefreshService} from '@modules/banking/derived-data-refresh.service';
+import {
+	IDENTIFY_MERCHANTS_JOB,
+	MERCHANT_LOGO_QUEUE,
+} from '@modules/banking/merchant-logos/merchant-logo-queue.constants';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
-import {DerivedDataRefreshService} from '@modules/banking/services/derived-data-refresh.service';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {enableAiCategorizationE2e, enableMerchantLogosE2e, getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {runJob} from '../../utils/job-utils';
+import {createOwner} from '../../utils/owner';
+import {aroundQuery} from '../../utils/query-utils';
+import {failRedisWrites} from '../../utils/redis-hold';
 
 enableAiCategorizationE2e();
 enableMerchantLogosE2e();
@@ -79,10 +88,9 @@ describe('DerivedDataRefreshService', () => {
 		await Promise.all([categorizationQueue.pause(), logoQueue.pause()]);
 	});
 
-	afterEach(async () => {
+	afterEach(() => {
 		jest.restoreAllMocks();
 		stubProviders();
-		await Promise.all([categorizationQueue.drain(true), logoQueue.drain(true)]);
 	});
 
 	afterAll(async () => {
@@ -109,16 +117,27 @@ describe('DerivedDataRefreshService', () => {
 		}));
 	};
 
+	const changeNotes = async (owner: {id: string}) => {
+		const [{count}] = await app
+			.get(DataSource)
+			.query<Array<{count: number}>>(
+				`SELECT COUNT(*)::int AS "count" FROM "bank_history_changes" WHERE "accountId" = $1`,
+				[owner.id],
+			);
+		return count;
+	};
+
 	const sortedIds = (...transactions: Array<{id: string}>) => transactions.map(({id}) => id).sort();
 
-	async function createOwner() {
-		const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: null});
-		await fixtures.bankAccounts.update(bankAccount.id, {iban: EUR_IBAN, name: HOLDER, currency: 'EUR'});
-		const [savings, usd] = await fixtures.createBankAccounts(connection, [
+	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures writes only what the route can't: accounts and rows no refresh has seen, since the route ends with one.
+	async function createUnrefreshedOwner() {
+		const owner = await createOwner();
+		const connection = await fixtures.createConnection(owner);
+		const [current, savings, usd] = await fixtures.createBankAccounts(connection, [
+			{iban: EUR_IBAN, name: HOLDER, currency: 'EUR'},
 			{iban: SAVINGS_IBAN, name: HOLDER, currency: 'EUR'},
 			{iban: USD_IBAN, name: HOLDER, currency: 'USD'},
 		]);
-		const current = await fixtures.bankAccounts.findOneByOrFail({id: bankAccount.id});
 		return {owner, current, savings, usd};
 	}
 
@@ -197,8 +216,16 @@ describe('DerivedDataRefreshService', () => {
 		ownTransferCounterpartId: counterpart.id,
 	});
 
+	const failNextRecompute = (lock: string, owner: {id: string}) =>
+		aroundQuery(`hashtext('${lock}'`, {
+			parameter: owner.id,
+			before: async () => {
+				throw new Error('Synthetic connection loss');
+			},
+		});
+
 	it('after a sync write, settles the reporting currency, labels the written rows and queues them for categorization and logos', async () => {
-		const {owner, current, savings, usd} = await createOwner();
+		const {owner, current, savings, usd} = await createUnrefreshedOwner();
 		const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 		const [writtenDebit, writtenCredit] = await createSavingsTransfer(current, savings, '25.00', '2026-01-12');
 		const [formerCounterpart, formerCounterpartPartner] = await createSavingsTransfer(
@@ -234,7 +261,7 @@ describe('DerivedDataRefreshService', () => {
 	});
 
 	it('after a sync write that unpaired an exchange, labels the leg it did not write as an own transfer and queues the other leg for categorization', async () => {
-		const {owner, current, savings, usd} = await createOwner();
+		const {owner, current, savings, usd} = await createUnrefreshedOwner();
 		const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 		await service.refresh(owner.id, {kind: 'failed-sync-write'});
 		const [untouchedDebit, untouchedCredit] = await createSavingsTransfer(current, savings, '55.00', '2026-01-16');
@@ -256,12 +283,12 @@ describe('DerivedDataRefreshService', () => {
 	});
 
 	it('after a file write, settles the reporting currency, labels the whole history and queues the written rows for categorization and the owner for logos', async () => {
-		const {owner, current, savings, usd} = await createOwner();
+		const {owner, current, savings, usd} = await createUnrefreshedOwner();
 		const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 		const [writtenDebit, writtenCredit] = await createSavingsTransfer(current, savings, '25.00', '2026-01-12');
 		const [untouchedDebit, untouchedCredit] = await createSavingsTransfer(current, savings, '55.00', '2026-01-16');
 		const writtenPurchase = await createPurchase(current, 'Example Shop', '2026-01-17');
-		const other = await createOwner();
+		const other = await createUnrefreshedOwner();
 		await createPurchase(other.current, 'Other Example Shop', '2026-01-17');
 		const writtenIds = [writtenDebit.id, writtenCredit.id, writtenPurchase.id];
 
@@ -286,7 +313,7 @@ describe('DerivedDataRefreshService', () => {
 	it.each(['authorization', 'removal'] as const)(
 		'after %s, labels exchanges and own transfers over the whole history and leaves a choice among several currencies for the sync',
 		async (kind) => {
-			const {owner, current, savings, usd} = await createOwner();
+			const {owner, current, savings, usd} = await createUnrefreshedOwner();
 			const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 			const [transferDebit, transferCredit] = await createSavingsTransfer(
 				current,
@@ -316,7 +343,7 @@ describe('DerivedDataRefreshService', () => {
 	] as const)(
 		'after %s, an exchange whose marker is gone is unpaired, its leg that is not an own transfer is queued for categorization and own transfers are labelled over the whole history',
 		async (_, changed) => {
-			const {owner, current, savings, usd} = await createOwner();
+			const {owner, current, savings, usd} = await createUnrefreshedOwner();
 			const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 			await service.refresh(owner.id, {kind: 'failed-sync-write'});
 			const [transferDebit, transferCredit] = await createSavingsTransfer(
@@ -341,7 +368,7 @@ describe('DerivedDataRefreshService', () => {
 	);
 
 	it('after converted amounts that changed no exchange label, leaves own transfers alone', async () => {
-		const {owner, current, savings, usd} = await createOwner();
+		const {owner, current, savings, usd} = await createUnrefreshedOwner();
 		const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 		await service.refresh(owner.id, {kind: 'failed-sync-write'});
 		const [transferDebit, transferCredit] = await createSavingsTransfer(current, savings, '55.00', '2026-01-16');
@@ -362,7 +389,7 @@ describe('DerivedDataRefreshService', () => {
 	});
 
 	it('after a conversion pass that changed nothing, recomputes nothing', async () => {
-		const {owner, current, savings, usd} = await createOwner();
+		const {owner, current, savings, usd} = await createUnrefreshedOwner();
 		const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 		const [transferDebit, transferCredit] = await createSavingsTransfer(current, savings, '55.00', '2026-01-16');
 
@@ -381,7 +408,7 @@ describe('DerivedDataRefreshService', () => {
 	});
 
 	it('after a failed sync write, labels exchanges and own transfers over the whole history', async () => {
-		const {owner, current, savings, usd} = await createOwner();
+		const {owner, current, savings, usd} = await createUnrefreshedOwner();
 		const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 		const [transferDebit, transferCredit] = await createSavingsTransfer(current, savings, '55.00', '2026-01-16');
 
@@ -395,8 +422,73 @@ describe('DerivedDataRefreshService', () => {
 		]);
 	});
 
-	it('daily, per owner labels exchanges, then own transfers over the whole history, and queues the former exchange leg that is not an own transfer', async () => {
-		const [first, second] = [await createOwner(), await createOwner()];
+	it('after a sync write whose rows cannot be queued, queues every former exchange leg, written ones included, and the logos', async () => {
+		const {owner, current, usd} = await createUnrefreshedOwner();
+		const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
+		await fixtures.transactions.update(exchangeDebit.id, {counterpartyName: 'Example Exchange Desk'});
+		await service.refresh(owner.id, {kind: 'failed-sync-write'});
+		expect(await labels(exchangeDebit, exchangeCredit)).toEqual([exchangeLeg, exchangeLeg]);
+		await fixtures.transactions.update(exchangeCredit.id, {description: 'Corrected provider description'});
+		const writtenPurchase = await createPurchase(current, 'Example Shop', '2026-01-17');
+		failRedisWrites((written) => written.includes(CATEGORIZE_BANK_TRANSACTIONS_JOB), {times: 1});
+
+		await service.refresh(owner.id, {
+			kind: 'sync-write',
+			writtenIds: [exchangeCredit.id, writtenPurchase.id],
+			formerCounterpartIds: [],
+		});
+
+		expect(await labels(exchangeDebit, exchangeCredit)).toEqual([unlabelled, unlabelled]);
+		expect(await queuedForCategorization()).toEqual(sortedIds(exchangeDebit, exchangeCredit));
+		expect(await ownerMerchants(owner)).toContainEqual({key: 'example shop', queued: true});
+	});
+
+	it.each([
+		{
+			change: 'a sync write',
+			refreshed: (writtenIds: string[]) => ({kind: 'sync-write', writtenIds, formerCounterpartIds: []}) as const,
+			failing: 'currency-exchange:',
+			queuesWritten: true,
+		},
+		{
+			change: 'converted amounts',
+			refreshed: () =>
+				({kind: 'converted-amounts', amountsConverted: true, reportingCurrencyChanged: false}) as const,
+			failing: 'currency-exchange:',
+			queuesWritten: false,
+		},
+		{
+			change: 'a sync write',
+			refreshed: (writtenIds: string[]) => ({kind: 'sync-write', writtenIds, formerCounterpartIds: []}) as const,
+			failing: 'own-transfer:',
+			queuesWritten: true,
+		},
+	])(
+		'after $change whose $failing recompute fails, labels own transfers over the whole history and queues the written rows',
+		async ({refreshed, failing, queuesWritten}) => {
+			const {owner, current, savings} = await createUnrefreshedOwner();
+			const [untouchedDebit, untouchedCredit] = await createSavingsTransfer(
+				current,
+				savings,
+				'55.00',
+				'2026-01-16',
+			);
+			const writtenPurchase = await createPurchase(current, 'Example Shop', '2026-01-17');
+			failNextRecompute(failing, owner);
+
+			await service.refresh(owner.id, refreshed([writtenPurchase.id]));
+
+			expect(await labels(untouchedDebit, untouchedCredit)).toEqual([
+				ownTransferLeg(untouchedCredit),
+				ownTransferLeg(untouchedDebit),
+			]);
+			expect(await queuedForCategorization()).toEqual(queuesWritten ? [writtenPurchase.id] : []);
+			expect(await ownerMerchants(owner)).toEqual(queuesWritten ? [{key: 'example shop', queued: true}] : []);
+		},
+	);
+
+	it('daily, per owner labels exchanges, then own transfers over the whole history, folds the history change notes this leaves, and queues the former exchange leg that is not an own transfer', async () => {
+		const [first, second] = [await createUnrefreshedOwner(), await createUnrefreshedOwner()];
 		const [exchangeDebit, exchangeCredit] = await createExchange(first.current, first.usd);
 		const [formerDebit, formerCredit] = await createExchange(second.current, second.usd);
 		await service.refresh(second.owner.id, {kind: 'failed-sync-write'});
@@ -414,7 +506,7 @@ describe('DerivedDataRefreshService', () => {
 			'2026-01-16',
 		);
 
-		await service.recomputeAllLabels();
+		await runJob({queue: BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE, job: RECOMPUTE_OWN_TRANSFERS_JOB});
 
 		expect(await labels(exchangeDebit, exchangeCredit, firstDebit, firstCredit, secondDebit, secondCredit)).toEqual(
 			[
@@ -430,6 +522,25 @@ describe('DerivedDataRefreshService', () => {
 			{financialEventType: null, ownTransferEvidence: 'NAME', ownTransferCounterpartId: null},
 			unlabelled,
 		]);
+		expect([await changeNotes(first.owner), await changeNotes(second.owner)]).toEqual([1, 1]);
 		expect(await queuedForCategorization()).toEqual(sortedIds(formerCredit));
+	});
+
+	it('daily, goes on to the next owner when one owner’s own transfers cannot be recomputed, whose former exchange leg is still queued', async () => {
+		const [failing, next] = [await createUnrefreshedOwner(), await createUnrefreshedOwner()].sort((a, b) =>
+			a.owner.id < b.owner.id ? -1 : 1,
+		);
+		const [, formerCredit] = await createExchange(failing.current, failing.usd);
+		await service.refresh(failing.owner.id, {kind: 'failed-sync-write'});
+		await fixtures.transactions.update(formerCredit.id, {description: 'Corrected provider description'});
+		const failedLegs = await createSavingsTransfer(failing.current, failing.savings, '25.00', '2026-01-12');
+		const [nextDebit, nextCredit] = await createSavingsTransfer(next.current, next.savings, '55.00', '2026-01-16');
+		failNextRecompute('own-transfer:', failing.owner);
+
+		await runJob({queue: BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE, job: RECOMPUTE_OWN_TRANSFERS_JOB});
+
+		expect(await labels(...failedLegs)).toEqual([unlabelled, unlabelled]);
+		expect(await queuedForCategorization()).toContain(formerCredit.id);
+		expect(await labels(nextDebit, nextCredit)).toEqual([ownTransferLeg(nextCredit), ownTransferLeg(nextDebit)]);
 	});
 });

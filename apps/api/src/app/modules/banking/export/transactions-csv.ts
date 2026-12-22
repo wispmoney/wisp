@@ -6,7 +6,7 @@ import {Account} from '@modules/account/account.entity';
 import {isPendingStatus} from '../bank-transaction-row-rules';
 import type {BankTransaction} from '../bank-transaction.entity';
 import {normalizeIban} from '../own-transfer/iban';
-import {applyBankTransactionFilters, createOwnerScopedQuery} from '../services/bank-transaction-filters';
+import {applyBankTransactionFilters, createOwnerScopedQuery} from '../transactions/bank-transaction-filters';
 import {WISP_EXPORT_HEADER, guardFormula} from './wisp-export-header';
 
 type ExportedTransaction = {

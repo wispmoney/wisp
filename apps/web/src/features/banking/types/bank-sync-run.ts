@@ -11,7 +11,6 @@ export const bankSyncRunSchema = z.object({
   balancesFetched: z.number(),
   transactionsFetched: z.number(),
   transactionsAdded: z.number(),
-  errorMessage: z.string().nullable(),
   rateLimitSource: z.literal('enable-banking').nullable(),
   retryAfterSeconds: z.number().nullable(),
 });

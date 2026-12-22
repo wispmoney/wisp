@@ -31,7 +31,7 @@ test.use({timezoneId: 'Europe/Amsterdam'});
 const GIFT = {name: 'Example gift', color: 'teal'} as const;
 const WORK = {name: 'Work', color: 'teal'} as const;
 
-test('grouping by merchant stays in the address, lists every merchant in place and opens one beside the list', async ({
+test('grouping by merchant stays in the address and lists the merchants by share against the chosen comparison, and Category and Back switch between groupings', async ({
   page,
   bankData,
 }) => {
@@ -59,6 +59,20 @@ test('grouping by merchant stays in the address, lists every merchant in place a
   await pickComparison(page, 'Usual month');
   await expect(page).toHaveURL('/insights?period=2026-10&by=merchant');
 
+  await groupBy(page, 'Category').click();
+  await expect(page).toHaveURL('/insights?period=2026-10');
+  await expect(categoryRows(page).first()).toContainText('Shopping');
+  await page.goBack();
+  await expect(list.first()).toContainText(shopName(0));
+});
+
+test('All merchants lists every merchant in place, keeping the first ten where they were and focus on the eleventh', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await openInsights(page, bankData, shopsBankData(), '/insights?period=2026-10&by=merchant');
+  const list = byMerchant(page).getByRole('listitem');
   const all = byMerchant(page).getByRole('button', {name: `All ${SHOP_COUNT} merchants`});
   const before = await Promise.all([boxOf(list.nth(0)), boxOf(list.nth(9))]);
   await all.focus();
@@ -69,7 +83,19 @@ test('grouping by merchant stays in the address, lists every merchant in place a
   await expect(list.last()).toContainText(/^Example \w+ Shop<1%€1New$/);
   await expect(all).toHaveCount(0);
   await expect(page).toHaveURL('/insights?period=2026-10&by=merchant');
+});
 
+test('a merchant opens beside the full list, says when it could not load, and closing takes it out of the address', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await openInsights(page, bankData, shopsBankData(), '/insights?period=2026-10&by=merchant');
+  const list = byMerchant(page).getByRole('listitem');
+  await byMerchant(page)
+    .getByRole('button', {name: `All ${SHOP_COUNT} merchants`})
+    .click();
+  await expect(list).toHaveCount(SHOP_COUNT);
   await rateLimited(page, /\/merchants\/(?!ranking)[^/?]+(\?|$)/, {
     body: {statusCode: 429, message: 'Too Many Requests'},
   });
@@ -83,12 +109,6 @@ test('grouping by merchant stays in the address, lists every merchant in place a
   await details.getByRole('button', {name: 'Close'}).click();
   await expect(page).toHaveURL('/insights?period=2026-10&by=merchant');
   await expect(details).toHaveCount(0);
-
-  await groupBy(page, 'Category').click();
-  await expect(page).toHaveURL('/insights?period=2026-10');
-  await expect(categoryRows(page).first()).toContainText('Shopping');
-  await page.goBack();
-  await expect(list.first()).toContainText(shopName(0));
 });
 
 const LIGHTNESS = {light: 0.56, dark: 0.765};

@@ -63,7 +63,7 @@
     },
     {
       "pattern": "apps/web/docs/pwa.md",
-      "words": 1184
+      "words": 1256
     },
     {
       "pattern": "apps/web/docs/env-boundaries.md",
@@ -71,7 +71,7 @@
     },
     {
       "pattern": "apps/web/docs/e2e-helpers.md",
-      "words": 600
+      "words": 750
     },
     {
       "pattern": "apps/web/docs/settings-screens.md",
@@ -111,7 +111,7 @@
     },
     {
       "pattern": "apps/api/docs/e2e-and-seeding.md",
-      "words": 1325
+      "words": 1425
     },
     {
       "pattern": "apps/api/docs/file-import-formats.md",
@@ -174,6 +174,15 @@
     }
   },
   "allowMissing": [
+    {
+      "paths": [
+        "sliding-window-limiter.ts"
+      ],
+      "docs": [
+        "apps/api/AGENTS.md"
+      ],
+      "reason": "the approved request-limit rule names the file by its name; it is src/app/core/rate-limit/sliding-window-limiter.ts"
+    },
     {
       "paths": [
         "**/dist/**"

@@ -1,4 +1,4 @@
-import {Injectable, NotFoundException} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import type {AiAllowance} from '@wisp/contracts';
 import {DataSource, EntityManager, Repository} from 'typeorm';
@@ -10,6 +10,7 @@ import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {rawQuery} from '@core/database/raw-query';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
+import {accountNotFound} from '@modules/account/account-not-found';
 import {Account} from '@modules/account/account.entity';
 
 import {BankTransaction} from '../../bank-transaction.entity';
@@ -124,7 +125,7 @@ export class AiLimitsService {
 
 	async allowanceOf(accountId: string): Promise<AiAllowance> {
 		const owner = (await this.loadOwners([accountId])).get(accountId);
-		if (!owner) throw new NotFoundException();
+		if (!owner) throw accountNotFound();
 		const size = this.sizeOf(aiPlanOf(owner));
 		return {left: this.balanceOf(owner, size, this.today()), ...size};
 	}

@@ -1,6 +1,28 @@
+import {z} from 'zod';
+
+import {type ErrorCopy, errorMessages} from './errors.js';
+import {characterText, emailAddress} from './request-fields.js';
+
 /** Why `/operator/*` refused a signed-in account. */
 export const OPERATOR_ERROR_CODES = ['not_operator', 'operator_two_factor_off', 'operator_two_factor_session'] as const;
 export type OperatorErrorCode = (typeof OPERATOR_ERROR_CODES)[number];
+
+export const OPERATOR_ERROR_COPY: Record<OperatorErrorCode, ErrorCopy> = {
+	not_operator: {
+		title: 'Only the operator can open this page',
+		description: 'Log in with an operator account to open it.',
+	},
+	operator_two_factor_off: {
+		title: 'Two-factor authentication is off',
+		description: 'Turn it on in Settings › Security to open the stats page.',
+	},
+	operator_two_factor_session: {
+		title: 'Log in again with your code',
+		description: 'The stats page opens after a login with a code from your authenticator app or a backup code.',
+	},
+};
+
+export const OPERATOR_ERROR_MESSAGES: Record<OperatorErrorCode, string> = errorMessages(OPERATOR_ERROR_COPY);
 
 /** Sign-ups and activations in one week, Monday to Sunday in Amsterdam time. */
 export type OperatorWeekCounts = {
@@ -55,14 +77,16 @@ export type OperatorControlSettings = {
 	signUpDailyLimit: number;
 };
 
-/** `PATCH /operator/settings`: only the settings to change. */
-export type OperatorControlSettingsUpdate = Partial<OperatorControlSettings>;
+/** `PATCH /operator/settings`: only the settings to change. The banner is cut of surrounding spaces. */
+export const operatorControlSettingsUpdateSchema = z.object({
+	supportBanner: z.string().trim().pipe(characterText(0, SUPPORT_BANNER_MAX_LENGTH)).optional(),
+	signUpDailyLimit: z.int().min(0).max(SIGN_UP_DAILY_LIMIT_MAX).optional(),
+});
+export type OperatorControlSettingsUpdate = z.output<typeof operatorControlSettingsUpdateSchema>;
 
 /** `PUT /operator/not-counted`: marks the account with this email as not counted, or counted again. */
-export type NotCountedRequest = {
-	email: string;
-	notCounted: boolean;
-};
+export const notCountedRequestSchema = z.object({email: emailAddress(), notCounted: z.boolean()});
+export type NotCountedRequest = z.output<typeof notCountedRequestSchema>;
 
 /** Whether an account has the email. Nothing else about the account is given. */
 export type NotCountedResult = {

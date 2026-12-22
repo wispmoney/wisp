@@ -9,14 +9,14 @@ import {DataSource} from 'typeorm';
 import {ConfigurationService} from '@core/config/config.service';
 import {OperatorAlertService} from '@core/operator-alert/operator-alert.service';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
+import {REDIS} from '@core/redis/redis.constants';
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
+
 import {
 	BANK_COVERAGE_DIGEST_QUEUE,
 	BANK_COVERAGE_DIGEST_SCHEDULER_ID,
 	SEND_BANK_COVERAGE_DIGEST_JOB,
-} from '@core/queue/queue.constants';
-import {REDIS} from '@core/redis/redis.constants';
-import {dateInAppTimeZone} from '@core/time/app-time-zone';
-
+} from './bank-coverage-digest-queue.constants';
 import {BankImportLayoutMiss} from './bank-import-layout-miss.entity';
 import {BankImportLayout} from './bank-import-layout.entity';
 import {BankRequest} from './bank-request.entity';

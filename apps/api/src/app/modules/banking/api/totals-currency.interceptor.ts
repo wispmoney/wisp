@@ -5,7 +5,7 @@ import {DataSource} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
-import {settleTotalsCurrency} from '../reporting-currency';
+import {settleTotalsCurrency} from '../amount-conversion/reporting-currency';
 
 // apps/api/docs/reporting-currency.md, "Changing the currency": a response whose currency changed during the request carries `baseCurrency: null`.
 @Injectable()

@@ -1,3 +1,7 @@
+import {z} from 'zod';
+
+import {characterText} from './request-fields.js';
+
 /** The Core Web Vitals the web app measures on each page load. */
 export const WEB_VITAL_METRICS = ['LCP', 'INP', 'CLS', 'TTFB'] as const;
 export type WebVitalMetric = (typeof WEB_VITAL_METRICS)[number];
@@ -21,21 +25,26 @@ export function routeTemplate(path: string): string {
 	return `/${segments.join('/')}`;
 }
 
+/** Largest value a speed sample may carry. */
+export const WEB_VITAL_VALUE_MAX = 600_000;
+
+const webVitalSampleSchema = z.object({
+	metric: z.enum(WEB_VITAL_METRICS),
+	value: z.number().min(0).max(WEB_VITAL_VALUE_MAX),
+});
 /** One measurement: milliseconds for LCP, INP and TTFB; the unitless layout shift score for CLS. */
-export type WebVitalSample = {
-	metric: WebVitalMetric;
-	value: number;
-};
+export type WebVitalSample = z.output<typeof webVitalSampleSchema>;
 
 /**
  * `POST /web-vitals` body, from a signed-in session; answered 204. `route` is the page's route template
  * (`/accounts/$accountId`), stored through {@link routeTemplate}.
  */
-export type WebVitalsReport = {
-	route: string;
+export const webVitalsReportSchema = z.object({
+	route: characterText(0, WEB_VITALS_ROUTE_MAX_LENGTH),
 	/** At most one per metric. */
-	samples: WebVitalSample[];
-};
+	samples: z.array(webVitalSampleSchema).min(1).max(WEB_VITAL_METRICS.length),
+});
+export type WebVitalsReport = z.output<typeof webVitalsReportSchema>;
 
 /** The 75th percentile of one metric on one route. */
 export type OperatorWebVital = {

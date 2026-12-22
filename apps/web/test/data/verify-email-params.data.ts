@@ -1,6 +1,6 @@
-import {faker} from '@faker-js/faker';
-
 import {EmailVerifySearchParams} from '@/features/auth/types/email-verify.dto';
+
+import {EmailUtils} from '../utils/email-utils';
 
 type Params = {
   name: string;
@@ -17,27 +17,27 @@ export const invalidEmailVerifySearchParams: Array<Params> = [
   {
     name: 'only code param',
     hasEmail: false,
-    params: {code: faker.string.numeric(6)},
+    params: {code: '123456'},
   },
   {
     name: 'only email param',
     hasEmail: true,
-    params: {email: faker.internet.email()},
+    params: {email: EmailUtils.uniqueAddress()},
   },
   {
     name: 'email and code but invalid email format',
     hasEmail: false,
-    params: {email: 'invalid-email', code: faker.string.numeric(6)},
+    params: {email: 'invalid-email', code: '123456'},
   },
   {
     name: 'email and code but invalid code format (non-numeric)',
     hasEmail: true,
-    params: {email: faker.internet.email(), code: 'abcdef'},
+    params: {email: EmailUtils.uniqueAddress(), code: 'abcdef'},
   },
   {
     name: 'email and code but invalid code format (wrong length)',
     hasEmail: true,
-    params: {email: faker.internet.email(), code: '123'},
+    params: {email: EmailUtils.uniqueAddress(), code: '123'},
   },
   {
     name: 'unexpected param and missing required ones',
@@ -47,11 +47,11 @@ export const invalidEmailVerifySearchParams: Array<Params> = [
   {
     name: 'param with no value (email)',
     hasEmail: false,
-    params: {email: '', code: faker.string.numeric(6)},
+    params: {email: '', code: '123456'},
   },
   {
     name: 'param with no value (code)',
     hasEmail: true,
-    params: {email: faker.internet.email(), code: ''},
+    params: {email: EmailUtils.uniqueAddress(), code: ''},
   },
 ];

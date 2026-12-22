@@ -11,7 +11,6 @@ export const successfulBankRefresh = {
   balancesFetched: 2,
   transactionsFetched: 5,
   transactionsAdded: 0,
-  errorMessage: null,
   rateLimitSource: null,
   retryAfterSeconds: null,
 } satisfies BankSyncRun;

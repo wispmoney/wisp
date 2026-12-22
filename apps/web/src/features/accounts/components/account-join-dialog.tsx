@@ -204,7 +204,7 @@ function JoinStep({
       <ResponsiveDialogHeader className='shrink-0 text-start md:mb-0 md:px-6 md:pt-6 md:pb-4'>
         <ResponsiveDialogTitle>Join accounts you already import?</ResponsiveDialogTitle>
         <ResponsiveDialogDescription>
-          {`Joining turns the two into one account. Your imported transactions stay, and new ones come from ${connection.aspspName}. For days that are in both, Wisp keeps ${connection.aspspName}'s transactions, with your categories, notes and tags.`}
+          {`Joining turns the two into one account. Your imported transactions stay, and new ones come from ${connection.aspspName}. For days that are in both, the transactions from ${connection.aspspName} are kept, with your categories, notes and tags.`}
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
       <PairsScroll>
@@ -298,8 +298,8 @@ function JoinStep({
       </PairsScroll>
       <ResponsiveDialogBody className='grid shrink-0 grid-cols-1 gap-3 pt-3 md:px-6 md:pt-4'>
         <p className='text-body-small text-muted-foreground'>
-          Joining can&apos;t be undone. Accounts you leave unticked stay apart, and Wisp won&apos;t
-          ask about them again.
+          Joining can&apos;t be undone. Accounts you leave unticked stay apart, and you won&apos;t
+          be asked about them again.
         </p>
         {failed && (
           <FailureAlert>Couldn&apos;t join the accounts. Try again in a moment.</FailureAlert>

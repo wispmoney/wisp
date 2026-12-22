@@ -3,7 +3,12 @@ import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {test as base, expect, transactionDetails} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
 import {pickTransactionCategory} from '../../utils/transaction-category';
@@ -50,6 +55,7 @@ test.beforeEach(async ({bankData, fetchedThrough}) => {
   ids = {october, september, august, july};
 });
 
+const across = ({x, width}: {x: number; width: number}) => ({x, width});
 const paymentRows = (page: Page) =>
   transactionDetails(page).paymentsAround.getByRole('listitem').locator('> *');
 
@@ -67,7 +73,7 @@ for (const width of [320, 390, 1440]) {
       timezoneId: 'Europe/Amsterdam',
     });
 
-    test('inspects recurring history and refreshes its membership after a category correction', async ({
+    test('opens a series payment with its recurring payment and its bank details in one column', async ({
       page,
     }) => {
       await page.clock.install({time: NOW});
@@ -114,10 +120,21 @@ for (const width of [320, 390, 1440]) {
       await expect(bank).toHaveAttribute('aria-expanded', 'true');
       await expect(details.ownTransfer).not.toBeChecked();
       await expect(ownTransferRow).toHaveText('Own transfer');
-      const lastBankDetail = details.root
-        .locator(`#${await bank.getAttribute('aria-controls')}`)
-        .locator('dl > div')
-        .last();
+    });
+
+    test('lists the payments around a series payment in line with its details, which stay put as the bank details open', async ({
+      page,
+    }) => {
+      await page.clock.install({time: NOW});
+      await page.goto(`/transactions?transactionId=${ids.october}`);
+      const details = transactionDetails(page);
+      const category = details.categoryRow;
+      const bank = details.bankDetails;
+      await expect(details.series).toBeVisible();
+      await animationsSettled(page.locator('body'));
+      const before = await boxOf(category);
+      await bank.click();
+      await expect(bank).toHaveAttribute('aria-expanded', 'true');
       const fold = details.paymentsAround;
       const contentLeft = (await boxOf(category)).x;
       const rows = paymentRows(page);
@@ -136,9 +153,21 @@ for (const width of [320, 390, 1440]) {
       await expect(current).not.toHaveAttribute('href');
       await expect(current).toHaveAttribute('aria-current', 'true');
       await expect(fold.getByRole('link')).toHaveCount(2);
-      const after = await boxOf(category);
-      expect(after.x).toBe(before.x);
-      expect(after.width).toBe(before.width);
+      expect(layoutShifts(across(before), across(await boxOf(category)))).toEqual([]);
+    });
+
+    test('the open bank details of a series payment scroll to the last one', async ({page}) => {
+      await page.clock.install({time: NOW});
+      await page.goto(`/transactions?transactionId=${ids.october}`);
+      const details = transactionDetails(page);
+      const bank = details.bankDetails;
+      await expect(details.series).toBeVisible();
+      await bank.click();
+      await expect(bank).toHaveAttribute('aria-expanded', 'true');
+      const lastBankDetail = details.root
+        .locator(`#${await bank.getAttribute('aria-controls')}`)
+        .locator('dl > div')
+        .last();
       const viewport = details.root.locator('[data-radix-scroll-area-viewport]');
       expect(await viewport.evaluate((el: HTMLElement) => el.offsetWidth - el.clientWidth)).toBe(0);
       await viewport.hover();
@@ -146,6 +175,23 @@ for (const width of [320, 390, 1440]) {
       await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
       await expect(lastBankDetail).toBeInViewport();
       await expectNoHorizontalOverflow(page);
+    });
+
+    test('a payment around this one opens at the top of the details, on a tall and on a short screen', async ({
+      page,
+    }) => {
+      await page.clock.install({time: NOW});
+      await page.goto(`/transactions?transactionId=${ids.october}`);
+      const details = transactionDetails(page);
+      const fold = details.paymentsAround;
+      const rows = paymentRows(page);
+      const viewport = details.root.locator('[data-radix-scroll-area-viewport]');
+      await expect(rows.filter({hasText: 'This payment'})).toContainText('29 Oct 2026');
+      await details.bankDetails.click();
+      await expect(details.bankDetails).toHaveAttribute('aria-expanded', 'true');
+      await viewport.hover();
+      await page.mouse.wheel(0, 1600);
+      await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
       await fold.getByRole('link', {name: /29 Sep 2026/}).click();
       await expect(page).toHaveURL(new RegExp(`transactionId=${ids.september}`));
       await expect(details.amount).toContainText('11.49');
@@ -161,9 +207,22 @@ for (const width of [320, 390, 1440]) {
       await expect(details.amount).toContainText('12.99');
       expect(await viewport.evaluate((el) => el.scrollTop)).toBe(0);
       await expect(details.amount).toBeInViewport();
-      await page.setViewportSize({width, height: 844});
-      await page.goBack();
-      await page.goBack();
+    });
+
+    test('a category correction that takes a payment out of its series reads its recurring details again and lists the merchant payments', async ({
+      page,
+    }) => {
+      await page.clock.install({time: NOW});
+      const asOf: string[] = [];
+      page.on('request', (request) => {
+        const url = new URL(request.url());
+        if (url.pathname.endsWith(`/${ids.october}/recurring`))
+          asOf.push(url.searchParams.get('asOf')!);
+      });
+      await page.goto(`/transactions?transactionId=${ids.october}`);
+      const details = transactionDetails(page);
+      await expect(details.series).toBeVisible();
+      expect(asOf).toEqual(['2026-11-02']);
       await page.clock.resume();
       await pickTransactionCategory(page, 'Refund');
       await details.root
@@ -173,7 +232,7 @@ for (const width of [320, 390, 1440]) {
       await expect(details.categoryStatus).toHaveText('Manual');
       await expect.poll(() => asOf.length).toBeGreaterThan(1);
       await expect(details.series).toHaveCount(0);
-      await expect(rows).toHaveText([
+      await expect(paymentRows(page)).toHaveText([
         '29 Oct 2026This payment-€12.99',
         '29 Sep 2026-€11.49',
         '29 Aug 2026-€12.99',
@@ -205,9 +264,7 @@ for (const width of [320, 390, 1440]) {
       const details = transactionDetails(page);
       const alert = details.root.getByRole('alert');
       await expect(alert.getByRole('heading')).toHaveText("Couldn't load recurring details");
-      await expect(alert).toContainText(
-        'Too many requests for now. Try again in about 30 seconds.',
-      );
+      await expect(alert).toContainText('Too many requests. Try again in about 30 seconds.');
       await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
       expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
       await expect(details.amount).toContainText('12.99');

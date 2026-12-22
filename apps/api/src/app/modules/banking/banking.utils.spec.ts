@@ -5,7 +5,7 @@ import {
 	getBalancePreference,
 	selectPreferredBalance,
 } from './banking.utils';
-import {EnableBankingBalance} from './enable-banking.types';
+import {EnableBankingBalance} from './sync/enable-banking.types';
 
 describe('getBalancePreference', () => {
 	it.each([

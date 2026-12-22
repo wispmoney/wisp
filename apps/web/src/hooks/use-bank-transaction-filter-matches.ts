@@ -5,7 +5,6 @@ import {
   type BankTransactionCategory,
   type Tag,
 } from '@wisp/contracts';
-import {parseISO} from 'date-fns';
 
 import type {FilterMenuMatch} from '@/components/shared/filter-menu';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
@@ -64,10 +63,9 @@ export function useBankTransactionFilterMatches(
   const merchants = useMerchantOptions(merchantQuery, merchantQuery.length > 0);
   if (!needle) return {matches: [], isSearching: false};
 
-  const day = parseISO(today);
   const local: Candidate[] = [
     ...DATE_FILTER_PRESETS.map((preset): Candidate => {
-      const range = preset.getRange(day);
+      const range = preset.getRange(today);
       const isOn = coversSameDays(filters.date, range);
       return {
         id: `date-${preset.label}`,
@@ -83,7 +81,7 @@ export function useBankTransactionFilterMatches(
       return {
         id: `amount-${preset.id}`,
         filter: 'amount',
-        label: preset.label((value) => formatAmountBound(value, currency)),
+        label: preset.label((bound) => formatAmountBound(bound, currency)),
         isOn,
         onPick: () => amount.apply(isOn ? {} : preset.range),
       };

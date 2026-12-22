@@ -1,21 +1,10 @@
+import {AUTH_ERROR_MESSAGES, type PasswordChangeRequest} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {PASSWORD_CHANGED_SUBJECT} from '@modules/account/security-email.service';
-import {
-	INVALID_PASSWORD,
-	PASSWORD_CHANGE_SUCCESS,
-	PASSWORD_RESET_INVALID_TOKEN,
-} from '@modules/auth/api/constants/api-messages.constants';
-import {PasswordChangeDto} from '@modules/auth/api/dtos/password-change.dto';
 
-import {
-	PW_CHANGE_ACCOUNT_EMAIL,
-	PW_CHANGE_ACCOUNT_PASSWORD,
-	VERIFIED_ACCOUNT_EMAIL,
-	VERIFIED_ACCOUNT_PASSWORD,
-} from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {
 	expectValidationMessage,
@@ -24,6 +13,8 @@ import {
 	uniquePassword,
 } from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {ORIGIN} from '../../utils/origin';
+import {createOwner} from '../../utils/owner';
 
 describe('AuthController - Change password', () => {
 	let httpServer: Server;
@@ -39,111 +30,96 @@ describe('AuthController - Change password', () => {
 
 	describe('POST /auth/change-password', () => {
 		it('should change password, revoke other sessions, logins in progress and reset links, email the account, and allow login with new password', async () => {
-			const mailpitApiUrl = MAILPIT_API_URL;
-			await EmailUtils.clearEmails(mailpitApiUrl);
+			const {agent, credentials} = await createOwner();
+			const {email, password} = credentials;
 			await request(httpServer)
 				.post('/auth/reset-password/request')
 				.set('Origin', webOrigin())
-				.send({email: PW_CHANGE_ACCOUNT_EMAIL})
-				.expect(200);
-			const resetToken = await EmailUtils.getToken(PW_CHANGE_ACCOUNT_EMAIL, mailpitApiUrl);
-			const agent = await loginAgent(httpServer, PW_CHANGE_ACCOUNT_EMAIL, PW_CHANGE_ACCOUNT_PASSWORD);
-			const otherAgent = await loginAgent(httpServer, PW_CHANGE_ACCOUNT_EMAIL, PW_CHANGE_ACCOUNT_PASSWORD);
+				.send({email})
+				.expect(204);
+			const resetToken = await EmailUtils.getToken(email, MAILPIT_API_URL);
+			const otherAgent = await loginAgent(httpServer, email, password);
 			const {body: pat} = await agent
 				.post('/personal-access-tokens')
-				.set('Origin', 'http://localhost:5173')
-				.send({name: 'Example password client', password: PW_CHANGE_ACCOUNT_PASSWORD})
+				.set('Origin', ORIGIN)
+				.send({name: 'Example password client', password})
 				.expect(201);
 
-			const lateLogin = await startLoginPausedAfterPasswordCheck(httpServer, {
-				email: PW_CHANGE_ACCOUNT_EMAIL,
-				password: PW_CHANGE_ACCOUNT_PASSWORD,
-			});
+			const lateLogin = await startLoginPausedAfterPasswordCheck(httpServer, credentials);
 
 			const newPassword = uniquePassword();
-			const changePasswordDto: PasswordChangeDto = {
-				currentPassword: PW_CHANGE_ACCOUNT_PASSWORD,
-				newPassword: newPassword,
+			const changePasswordDto: PasswordChangeRequest = {
+				currentPassword: password,
+				newPassword,
 			};
 			const changedFrom = Date.now();
 
-			await agent
-				.post('/auth/change-password')
-				.send(changePasswordDto)
-				.expect(200)
-				.expect((res) => {
-					expect(res.body.message).toEqual(PASSWORD_CHANGE_SUCCESS);
-				});
+			await agent.post('/auth/change-password').send(changePasswordDto).expect(204);
 
 			await request(httpServer).get('/bank-transactions').auth(pat.token, {type: 'bearer'}).expect(401);
-			const notice = await EmailUtils.findEmailByRecipient(
-				PW_CHANGE_ACCOUNT_EMAIL,
-				mailpitApiUrl,
-				PASSWORD_CHANGED_SUBJECT,
-			);
+			const notice = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, PASSWORD_CHANGED_SUBJECT);
 			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(
-				EmailUtils.getPasswordChangedBody(
-					PW_CHANGE_ACCOUNT_EMAIL,
-					getApp().get(ConfigurationService).get('WEB_BASE_URL'),
-				),
+				EmailUtils.getPasswordChangedBody(email, getApp().get(ConfigurationService).get('WEB_BASE_URL')),
 			);
 			const resetResponse = await request(httpServer)
 				.post('/auth/reset-password/verify')
 				.set('Origin', webOrigin())
 				.send({token: resetToken, newPassword: uniquePassword()})
 				.expect(400);
-			expect(resetResponse.body.message).toBe(PASSWORD_RESET_INVALID_TOKEN);
+			expect(resetResponse.body.message).toBe(AUTH_ERROR_MESSAGES.invalid_token);
 			expect(await lateLogin.finish()).toBe(200);
 			const {body: me} = await agent.get('/accounts/me').expect(200);
 			expect(Date.parse(me.passwordChangedAt)).toBeGreaterThanOrEqual(changedFrom);
 			await otherAgent.get('/accounts/me').expect(401);
 			await lateLogin.agent.get('/accounts/me').expect(401);
-			await agent.post('/auth/logout').expect(200);
+			await agent.post('/auth/logout').expect(204);
 
 			await request(httpServer)
 				.post('/auth/login')
 				.set('Origin', webOrigin())
-				.send({email: PW_CHANGE_ACCOUNT_EMAIL, password: PW_CHANGE_ACCOUNT_PASSWORD})
+				.send({email, password})
 				.expect(401);
 
 			await request(httpServer)
 				.post('/auth/login')
 				.set('Origin', webOrigin())
-				.send({email: PW_CHANGE_ACCOUNT_EMAIL, password: newPassword})
+				.send({email, password: newPassword})
 				.expect(200);
 		});
 
 		it('should fail with 401 Unauthorized if current password is incorrect', async () => {
-			const agent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
-			const otherAgent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
+			const {agent, credentials} = await createOwner();
+			const otherAgent = await loginAgent(httpServer, credentials.email, credentials.password);
 
-			const changePasswordDto: PasswordChangeDto = {
+			const changePasswordDto: PasswordChangeRequest = {
 				currentPassword: 'wrong-current-password',
 				newPassword: uniquePassword(),
 			};
 
 			const response = await agent.post('/auth/change-password').send(changePasswordDto).expect(401);
-			expect(response.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
+			expect(response.body).toMatchObject({
+				code: 'invalid_password',
+				message: AUTH_ERROR_MESSAGES.invalid_password,
+			});
 			await agent.get('/accounts/me').expect(200);
 			await otherAgent.get('/accounts/me').expect(200);
 		});
 
 		it.each([
+			['new password is too short', {newPassword: 'short'}, /newPassword: Must contain 8 to 255 characters/],
 			[
-				'new password is too short',
-				{currentPassword: VERIFIED_ACCOUNT_PASSWORD, newPassword: 'short'},
-				/newPassword must be longer than or equal to 8 characters/i,
+				'current password is missing',
+				{currentPassword: undefined, newPassword: uniquePassword()},
+				/currentPassword: Invalid input: expected string, received undefined/,
 			],
-			['current password is missing', {newPassword: uniquePassword()}, /currentPassword should not be empty/i],
-			[
-				'new password is missing',
-				{currentPassword: VERIFIED_ACCOUNT_PASSWORD},
-				/newPassword should not be empty/i,
-			],
-		])('should fail with 400 Bad Request if %s', async (_case, body: Partial<PasswordChangeDto>, message) => {
-			const agent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
+			['new password is missing', {}, /newPassword: Invalid input: expected string, received undefined/],
+		])('should fail with 400 Bad Request if %s', async (_case, body: Partial<PasswordChangeRequest>, message) => {
+			const {agent, credentials} = await createOwner();
 
-			const response = await agent.post('/auth/change-password').send(body).expect(400);
+			const response = await agent
+				.post('/auth/change-password')
+				.send({currentPassword: credentials.password, ...body})
+				.expect(400);
 			expectValidationMessage(response, message);
 		});
 	});

@@ -1,5 +1,9 @@
-import {type MatchIncomingRow, type MatchOutcome, matchDay} from '@modules/banking/bank-transaction-matcher';
-import {type FinalSyncDays, isFinalSyncDay} from '@modules/banking/sync-coverage';
+import {type FinalSyncDays, isFinalSyncDay} from '@modules/banking/sync/sync-coverage';
+import {
+	type MatchIncomingRow,
+	type MatchOutcome,
+	matchDay,
+} from '@modules/banking/transactions/bank-transaction-matcher';
 
 export type ImportOutcome = MatchOutcome | {kind: 'notInBank'; candidateIds: string[]};
 

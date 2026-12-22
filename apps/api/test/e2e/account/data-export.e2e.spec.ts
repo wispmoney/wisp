@@ -1,26 +1,42 @@
 import {INestApplication} from '@nestjs/common';
-import {type BankConnection, type BankTransaction, DATA_EXPORT_VALID_HOURS, type DataExport} from '@wisp/contracts';
+import {
+	AUTH_ERROR_MESSAGES,
+	type BankConnection,
+	type BankTransaction,
+	DATA_EXPORT_ERROR_MESSAGES,
+	DATA_EXPORT_VALID_HOURS,
+	type DataExport,
+} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
 import {Clock} from '@core/time/clock';
-import {INVALID_PASSWORD} from '@modules/auth/api/constants/api-messages.constants';
-import {BankTransaction as BankTransactionRow} from '@modules/banking/bank-transaction.entity';
-import {DATA_EXPORT_READY_SUBJECT, DataExportService} from '@modules/data-export/data-export.service';
+import {DATA_EXPORT_QUEUE, REMOVE_EXPIRED_DATA_EXPORTS_JOB} from '@modules/data-export/data-export-queue.constants';
+import {DataExport as DataExportRow} from '@modules/data-export/data-export.entity';
+import {DATA_EXPORT_READY_SUBJECT} from '@modules/data-export/data-export.service';
 import {END_OF_CENTRAL_DIRECTORY, LOCAL_FILE_HEADER} from '@modules/file-import/parsers/zip-format';
 import {readZipEntries} from '@modules/file-import/parsers/zip-reader';
 
 import {camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
+import {expectInvalidField} from '../../utils/auth-utils';
+import {
+	connectBank,
+	enableBankProviderHttpE2e,
+	mockBankProvider,
+	synchronizeProviderRows,
+} from '../../utils/bank-provider';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {importFile} from '../../utils/import-utils';
+import {runJob} from '../../utils/job-utils';
+import {ORIGIN} from '../../utils/origin';
+import {createOwner} from '../../utils/owner';
 import {waitFor} from '../../utils/wait-utils';
 
 enableFileImportE2e();
-
-const ORIGIN = 'http://localhost:5173';
+enableBankProviderHttpE2e();
 
 function binary(response: request.Response, callback: (error: Error | null, body: Buffer) => void) {
 	const chunks: Buffer[] = [];
@@ -63,10 +79,6 @@ function zipDirectory(archive: Buffer) {
 	return entries;
 }
 
-async function importFile(agent: TestAgent, file: Buffer) {
-	return agent.post('/bank-imports').set('Origin', ORIGIN).attach('files', file, 'upload-0.bin').expect(201);
-}
-
 async function transactionsOf(agent: TestAgent): Promise<BankTransaction[]> {
 	const response = await agent.get('/bank-transactions?pagination[pageSize]=100&sort[by]=date&sort[order]=ASC');
 	expect(response.status).toBe(200);
@@ -100,8 +112,8 @@ describe('Export all data', () => {
 
 	it('builds the export after the password check, for the owner only and for 24 hours, and its CSV imports again', async () => {
 		await EmailUtils.clearEmails(MAILPIT_API_URL);
-		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		const other = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const owner = await createOwner();
+		const other = await createOwner();
 		await importFile(
 			owner.agent,
 			Buffer.from(
@@ -116,6 +128,13 @@ describe('Export all data', () => {
 								indicator: 'DBIT',
 								bookingDate: '2026-10-06',
 								info: 'Example Garage, Main St',
+							},
+							{
+								amount: '9.10',
+								indicator: 'DBIT',
+								bookingDate: null,
+								valueDate: '2026-10-07',
+								info: 'Example Florist',
 							},
 						],
 					},
@@ -143,7 +162,14 @@ describe('Export all data', () => {
 			),
 		);
 		const imported = await transactionsOf(owner.agent);
-		expect(imported).toHaveLength(5);
+		expect(imported).toHaveLength(6);
+		const datesOf = (rows: readonly BankTransaction[]) => {
+			const {date, bookingDate, valueDate} = rows.find(
+				({displayDescription}) => displayDescription === 'Example Florist',
+			)!;
+			return {date, bookingDate, valueDate};
+		};
+		expect(datesOf(imported)).toEqual({date: '2026-10-07', bookingDate: null, valueDate: '2026-10-07'});
 		expect(Object.keys(byAccount(imported))).toHaveLength(3);
 		await owner.agent.put(`/import-reminders/${bankAccountId}`).send({day: 5}).expect(200);
 		const [fileConnection] = (await owner.agent.get('/bank-connections').expect(200)).body as BankConnection[];
@@ -162,9 +188,12 @@ describe('Export all data', () => {
 			.send({tagIds: [tag.id]})
 			.expect(200);
 
-		await owner.agent.post('/data-exports').send({}).expect(400);
-		const refused = await owner.agent.post('/data-exports').send({password: 'example-wrong-password'}).expect(401);
-		expect(refused.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
+		expectInvalidField(await owner.agent.post('/data-exports').send({}).expect(400), 'password');
+		const refused = await owner.agent
+			.post('/data-exports')
+			.send({password: 'example-wrong-password', twoFactorCode: null})
+			.expect(401);
+		expect(refused.body).toMatchObject({code: 'invalid_password', message: AUTH_ERROR_MESSAGES.invalid_password});
 		expect((await owner.agent.get('/data-exports/latest').expect(200)).body).toEqual({export: null});
 
 		const started = await owner.agent
@@ -206,6 +235,7 @@ describe('Export all data', () => {
 		const csv = files['wisp-transactions.csv'];
 		expect(csv).toContain(`"Winter tyres, ""both""","Example car"`);
 		expect(csv).toContain(`"'=Example Bakery"`);
+		expect(csv.split('\r\n').find((line) => line.includes('Example Florist'))).toMatch(/^2026-10-07,2026-10-07,,/);
 		const data = JSON.parse(files['wisp-data.json']);
 		expect(data.account).toMatchObject({
 			email: owner.credentials.email,
@@ -226,7 +256,7 @@ describe('Export all data', () => {
 			),
 		);
 		expect(data.tags).toEqual([expect.objectContaining({id: tag.id, name: 'Example car', color: 'blue'})]);
-		expect(data.transactions).toHaveLength(5);
+		expect(data.transactions).toHaveLength(6);
 		expect(data.transactions.find(({id}: {id: string}) => id === garage.id)).toMatchObject({
 			amount: '-30.00',
 			note: 'Winter tyres, "both"',
@@ -242,6 +272,7 @@ describe('Export all data', () => {
 		await importFile(other.agent, Buffer.from(csv, 'utf8'));
 		const reimported = await transactionsOf(other.agent);
 		expect(byAccount(reimported)).toEqual(byAccount(imported));
+		expect(datesOf(reimported)).toMatchObject({date: '2026-10-07', valueDate: '2026-10-07'});
 		const descriptions = (rows: readonly BankTransaction[]) =>
 			rows.map(({displayDescription}) => displayDescription).sort();
 		expect(descriptions(reimported)).toEqual(descriptions(imported));
@@ -249,41 +280,41 @@ describe('Export all data', () => {
 
 		const clock = app.get(Clock);
 		jest.spyOn(clock, 'now').mockReturnValue(new Date(new Date(ready.expiresAt!).getTime() + 1));
-		await owner.agent.get(`/data-exports/${ready.id}/file`).expect(404);
+		expect((await owner.agent.get(`/data-exports/${ready.id}/file`).expect(404)).body).toEqual({
+			statusCode: 404,
+			code: 'data_export_not_found',
+			message: DATA_EXPORT_ERROR_MESSAGES.data_export_not_found,
+		});
 		expect((await owner.agent.get('/data-exports/latest').expect(200)).body).toEqual({export: null});
-		expect(await app.get(DataExportService).removeExpired()).toBe(1);
+		await runJob({queue: DATA_EXPORT_QUEUE, job: REMOVE_EXPIRED_DATA_EXPORTS_JOB});
+		expect(await app.get(DataSource).getRepository(DataExportRow).existsBy({id: ready.id})).toBe(false);
 	}, 60_000);
-	it('exports the rows a Transactions filter matches as the same CSV, oldest first, with no booking date for a pending row', async () => {
-		const {agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		const gymMonths = ['06', '07', '08', '09'];
-		await importFile(
-			agent,
-			Buffer.from(
-				camt053([
-					{
-						iban: 'NL91ABNA0417164300',
-						entries: [
-							...gymMonths.map((month) => ({
-								amount: '20.00',
-								indicator: 'DBIT' as const,
-								bookingDate: `2026-${month}-12`,
-								info: 'Example Gym',
-							})),
-							{amount: '12.40', indicator: 'DBIT', bookingDate: '2026-10-05', info: 'Example Bakery'},
-							{amount: '30.00', indicator: 'DBIT', bookingDate: '2026-10-06', info: 'Example Garage'},
-							{amount: '8.10', indicator: 'DBIT', bookingDate: '2026-10-08', info: 'Example Bakery'},
-						],
-					},
-				]),
-			),
-		);
 
-		const rows = app.get(DataSource).getRepository(BankTransactionRow);
-		await rows.update({bookingDate: '2026-10-05'}, {bookingDate: null, valueDate: '2026-10-05'});
-		await rows.update(
-			{bookingDate: '2026-10-08'},
-			{category: 'NEEDS_REVIEW', transactionStatus: 'PDNG', bookingDate: null, valueDate: '2026-10-08'},
-		);
+	it('exports the rows a Transactions filter matches as the same CSV, oldest first, with a pending row’s booking date only when one is stored', async () => {
+		const provider = await mockBankProvider();
+		const {agent, connection} = await connectBank(provider);
+		const gymMonths = ['06', '07', '08', '09'];
+		const row = (name: string, amount: string, status: 'BOOK' | 'PDNG', dates: Record<string, string>) => ({
+			transaction_id: `example-${name}-${Object.values(dates)[0]}`,
+			transaction_amount: {amount, currency: 'EUR'},
+			credit_debit_indicator: 'DBIT',
+			status,
+			remittance_information: [name],
+			...dates,
+		});
+		await synchronizeProviderRows(provider, connection.id, [
+			...gymMonths.map((month) => {
+				const day = `2026-${month}-12`;
+				return row('Example Gym', '20.00', 'BOOK', {booking_date: day, value_date: day});
+			}),
+			row('Example Garage', '30.00', 'BOOK', {booking_date: '2026-10-06', value_date: '2026-10-06'}),
+			row('Example Bakery', '12.40', 'BOOK', {value_date: '2026-10-05'}),
+			row('Example Bakery', '8.10', 'PDNG', {value_date: '2026-10-08'}),
+			row('Example Bakery', '9.20', 'BOOK', {booking_date: '2026-10-10', transaction_date: '2026-10-09'}),
+			row('Example Bakery', '10.30', 'PDNG', {transaction_date: '2026-10-12'}),
+		]);
+		const unknown = (await transactionsOf(agent)).find(({amount}) => Number(amount) === -8.1)!;
+		await agent.patch(`/bank-transactions/${unknown.id}/category`).send({category: 'NEEDS_REVIEW'}).expect(200);
 
 		const response = await agent
 			.get('/bank-transactions/export?filter[search]=Bakery')
@@ -309,9 +340,11 @@ describe('Export all data', () => {
 			'Note',
 			'Tags',
 		]);
-		expect(lines.map((line) => [0, 6, 7, 11].map((column) => line.split(',')[column]))).toEqual([
-			['2026-10-05', '-12.40', 'booked', ''],
-			['', '-8.10', 'pending', '"Uncategorized"'],
+		expect(lines.map((line) => [0, 1, 2, 6, 7, 11].map((column) => line.split(',')[column]))).toEqual([
+			['2026-10-05', '2026-10-05', '', '-12.40', 'booked', ''],
+			['', '2026-10-08', '', '-8.10', 'pending', '"Uncategorized"'],
+			['2026-10-10', '2026-10-09', '2026-10-09', '-9.20', 'booked', ''],
+			['2026-10-12', '2026-10-12', '2026-10-12', '-10.30', 'pending', ''],
 		]);
 
 		const gym = (await transactionsOf(agent)).find(({displayDescription}) => displayDescription === 'Example Gym')!;

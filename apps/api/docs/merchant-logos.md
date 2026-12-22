@@ -5,7 +5,7 @@ How `src/app/modules/banking/merchant-logos/` finds, trusts, stores and serves a
 ## Boundaries
 
 - Display and merchant spending, plus one input to recurring detection: a merchant whose `kind` is `PERSON` counts as a person there (`docs/banking-invariants.md`). Categories, `merchantKey` and category history never read `merchants` or `merchant_logos`, and nothing here writes to `bank_transactions`.
-- Merchant spending (`src/app/modules/banking/services/merchant-spending.service.ts`, `/merchants`) groups a user's merchant keys by company, else brand (`SQL_MERCHANT_GROUP`); keys without a brand, including people, stay one group each. A changed company or brand regroups history at read time. Logos still follow the brand, so a product keeps its own logo inside its company's group.
+- Merchant spending (`src/app/modules/banking/reports/merchant-spending.service.ts`, `/merchants`) groups a user's merchant keys by company, else brand (`SQL_MERCHANT_GROUP`); keys without a brand, including people, stay one group each. A changed company or brand regroups history at read time. Logos still follow the brand, so a product keeps its own logo inside its company's group.
 - No per-merchant rules (aliases, domain overrides, exception lists). Fix a miss with a general rule and a synthetic test, or leave the category icon.
 - Own transfers and currency exchanges never show a logo, even when they share a key with a purchase: such rows are skipped at every step from `addMerchants` to `getLogoUrls`; keep an E2E row of that shape.
 - The browser loads originals from `GET /merchant-logos/:id/:version` or display-only masks from `GET /merchant-logos/:id/:version/<mask version>`, never from merchant sites or logo services.

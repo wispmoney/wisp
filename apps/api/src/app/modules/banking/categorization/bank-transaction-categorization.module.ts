@@ -3,14 +3,14 @@ import {Module} from '@nestjs/common';
 import {TypeOrmModule} from '@nestjs/typeorm';
 
 import {AiUsageModule} from '@core/anthropic/ai-usage.module';
-import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@core/queue/queue.constants';
 
 import {BankTransaction} from '../bank-transaction.entity';
-import {AccountHistoryModule} from '../services/account-history.module';
+import {AccountHistoryModule} from '../transactions/account-history.module';
 import {BankTransactionCategorizationProcessor} from './bank-transaction-categorization.processor';
 import {BANK_TRANSACTION_CATEGORIZATION_PROVIDER} from './bank-transaction-categorization.provider';
 import {CategorizationContextLoader} from './categorization-context-loader.service';
 import {CategorizationPipeline} from './categorization-pipeline.service';
+import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from './categorization-queue.constants';
 import {CategorizationRowStore} from './categorization-row-store.service';
 import {CategorizationScheduler} from './categorization-scheduler.service';
 import {AiLimitsService} from './limits/ai-limits.service';

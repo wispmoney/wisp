@@ -18,11 +18,13 @@ import {
   rateLimited,
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
-import {expectBankConnectionLine} from '../../utils/bank-connections';
+import {expectBankConnectionLine, expectLogoPlate} from '../../utils/bank-connections';
 import {
+  animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
   expectTheme,
+  layoutShifts,
   storeTheme,
   wheelIntoView,
 } from '../../utils/layout';
@@ -180,176 +182,219 @@ async function expectCenteredLogo(slot: Locator) {
 }
 
 test.describe('Connect a bank', () => {
-  for (const width of [1440, 390, 320]) {
-    test(`connects a bank: the likely country, search, another country, confirmation, then the bank at ${width}px`, async ({
-      page,
-      bankData,
-    }) => {
-      await page.setViewportSize({width, height: 700});
-      await connectedIn(bankData, ['NL']);
-      const authorizations = await mockPickerPage(page);
-      const metadataRequests: string[] = [];
-      page.on('request', (request) => {
-        if (
-          /\/bank-connections\/aspsps\/logos\/NL\/region-[^/]*$/.test(
-            new URL(request.url()).pathname,
-          )
-        )
-          metadataRequests.push(request.url());
-      });
-      const releaseBanks = await holdRequests(page, '**/bank-connections/aspsps');
-      const releaseAuthorization = await holdRequests(page, '**/bank-connections/authorize');
+  for (const {width, theme} of [
+    {width: 1440, theme: 'light'},
+    {width: 390, theme: 'dark'},
+    {width: 320, theme: 'light'},
+  ] as const) {
+    test.describe(`connecting a bank at ${width}px in ${theme}`, () => {
+      test.use({viewport: {width, height: 700}});
 
-      let picker!: Locator;
-      let skeletonBoxes!: Awaited<ReturnType<typeof boxOf>>[];
-      let height!: number;
-      try {
-        await page.goto('/accounts');
-        picker = await addDataSheet(page).openConnect();
-        await expect.poll(() => releaseBanks.held.length).toBe(1);
-        expect(await picker.getByRole('status').ariaSnapshot()).toBe('- status: Loading banks…');
-        const skeleton = picker.getByTestId('bank-step-skeleton');
-        await expect(skeleton.locator('li')).not.toHaveCount(0);
-        skeletonBoxes = await Promise.all([
-          boxOf(skeleton.locator(':scope > div').first()),
-          boxOf(skeleton.locator('input')),
-          boxOf(skeleton.locator('li').first()),
-        ]);
-        height = await sheetHeight(picker);
-      } finally {
-        releaseBanks();
-      }
-      const [skeletonCountry, skeletonSearch, skeletonRow] = skeletonBoxes;
-      const country = picker.getByRole('button', {name: /Change$/});
-      await expect(country).toHaveText('NetherlandsChange');
-      await expectFlag(country);
-      expect(await sheetHeight(picker)).toBe(height);
-      await expectNothingFocused(picker);
-      const search = picker.getByRole('searchbox', {name: 'Search banks in Netherlands'});
-      await expect(search).toHaveAttribute('placeholder', 'Search 15 banks');
-      await expectListRows(picker);
-      expect(await boxOf(country)).toEqual(skeletonCountry);
-      expect(await boxOf(search)).toEqual(skeletonSearch);
-      expect(await boxOf(picker.getByRole('list').getByRole('button').first())).toEqual(
-        skeletonRow,
-      );
-      expect(releaseBanks.held).toHaveLength(1);
-      await expect(picker.getByTestId('bank-wordmark').first()).toBeVisible();
-      expect(await boxOf(picker.getByTestId('bank-wordmark').first())).toMatchObject({
-        width: 112,
-        height: 36,
-      });
+      test.beforeEach(async ({page}) => storeTheme(page, theme));
 
-      const exampleLogo = picker
-        .getByRole('button', {name: 'Example Bank', exact: true})
-        .getByTestId('bank-wordmark');
-      await expect(exampleLogo.locator('img:visible')).toHaveAttribute(
-        'src',
-        /example-bank-light.svg$/,
-      );
-      for (const theme of ['light', 'dark']) {
-        await page.evaluate(
-          (value) => document.documentElement.classList.toggle('dark', value === 'dark'),
-          theme,
-        );
-        for (const slot of await picker.getByTestId('bank-wordmark').all()) {
-          await expect(slot).toHaveCSS(
-            'background-color',
-            theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(239, 239, 241)',
-          );
-          await expect(slot).toHaveCSS('border-top-width', '1px');
-          await expect(slot).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
-        }
-        await expectCenteredLogo(exampleLogo);
-      }
-      await page.evaluate(() => document.documentElement.classList.remove('dark'));
-
-      expect(metadataRequests.length).toBeLessThan(12);
-      await wheelIntoView(
+      test("lists the likely country's banks where the loading sheet showed them, with framed wordmarks and logos loaded as they scroll in", async ({
         page,
-        picker.getByRole('button', {name: 'Example Regional Bank 12', exact: true}),
-      );
-      await expect
-        .poll(() => metadataRequests.some((url) => url.endsWith('/region-11')))
-        .toBe(true);
+        bankData,
+      }) => {
+        await connectedIn(bankData, ['NL']);
+        await mockPickerPage(page);
+        const metadataRequests: string[] = [];
+        page.on('request', (request) => {
+          if (
+            /\/bank-connections\/aspsps\/logos\/NL\/region-[^/]*$/.test(
+              new URL(request.url()).pathname,
+            )
+          )
+            metadataRequests.push(request.url());
+        });
+        const releaseBanks = await holdRequests(page, '**/bank-connections/aspsps');
 
-      await search.fill('ornskold');
-      const found = picker.getByRole('list').getByRole('button');
-      await expect(found).toHaveCount(1);
-      await expect(found).toHaveAccessibleName('Örnsköld Example Bank');
-      await search.fill('Example Credit');
-      await expect(
-        picker.getByText('No bank called "Example Credit" in Netherlands'),
-      ).toBeVisible();
-      await search.fill('');
+        let picker!: Locator;
+        let skeletonBoxes!: Awaited<ReturnType<typeof boxOf>>[];
+        let height!: number;
+        try {
+          await page.goto('/accounts');
+          picker = await addDataSheet(page).openConnect();
+          await expect.poll(() => releaseBanks.held.length).toBe(1);
+          expect(await picker.getByRole('status').ariaSnapshot()).toBe('- status: Loading banks…');
+          const skeleton = picker.getByTestId('bank-step-skeleton');
+          await expect(skeleton.locator('li')).not.toHaveCount(0);
+          await animationsSettled(picker);
+          skeletonBoxes = await Promise.all([
+            boxOf(skeleton.locator(':scope > div').first()),
+            boxOf(skeleton.locator('input')),
+            boxOf(skeleton.locator('li').first()),
+          ]);
+          height = await sheetHeight(picker);
+        } finally {
+          releaseBanks();
+        }
+        const country = picker.getByRole('button', {name: /Change$/});
+        await expect(country).toHaveText('NetherlandsChange');
+        await expectFlag(country);
+        expect(await sheetHeight(picker)).toBe(height);
+        await expectNothingFocused(picker);
+        const search = picker.getByRole('searchbox', {name: 'Search banks in Netherlands'});
+        await expect(search).toHaveAttribute('placeholder', 'Search 15 banks');
+        await expectListRows(picker);
+        expect(
+          layoutShifts(skeletonBoxes, [
+            await boxOf(country),
+            await boxOf(search),
+            await boxOf(picker.getByRole('list').getByRole('button').first()),
+          ]),
+        ).toEqual([]);
+        expect(releaseBanks.held).toHaveLength(1);
+        await expect(picker.getByTestId('bank-wordmark').first()).toBeVisible();
+        expect(await boxOf(picker.getByTestId('bank-wordmark').first())).toMatchObject({
+          width: 112,
+          height: 36,
+        });
 
-      await country.click();
-      await expect(picker.getByRole('heading', {name: 'Choose a country'})).toBeVisible();
-      expect(await sheetHeight(picker)).toBe(height);
-      await expectNothingFocused(picker);
-      const countries = picker.getByRole('list').getByRole('button');
-      await expect(countries).toHaveText([
-        'Austria1 bank',
-        'Finland2 banks',
-        'Germany1 bank',
-        'Netherlands15 banks',
-      ]);
-      await expect(countries.filter({hasText: 'Netherlands'})).toHaveAttribute(
-        'aria-current',
-        'true',
-      );
-      for (const row of await countries.all()) await expectFlag(row);
-      await picker.getByRole('searchbox', {name: 'Search countries'}).fill('fin');
-      await expect(countries).toHaveText(['Finland2 banks']);
-      await countries.first().click();
+        const exampleLogo = picker
+          .getByRole('button', {name: 'Example Bank', exact: true})
+          .getByTestId('bank-wordmark');
+        await expect(exampleLogo.locator('img:visible')).toHaveAttribute(
+          'src',
+          /example-bank-light.svg$/,
+        );
+        await expectTheme(page, theme);
+        await expectLogoPlate(picker.getByTestId('bank-wordmark'));
+        await expectCenteredLogo(exampleLogo);
 
-      await expect(country).toHaveText('FinlandChange');
-      expect(await sheetHeight(picker)).toBe(height);
-      await expectNothingFocused(picker);
-      await picker.getByRole('button', {name: 'Esimerkki Pankki', exact: true}).click();
-
-      await expect(picker.getByRole('heading', {name: 'Connect Esimerkki Pankki'})).toBeVisible();
-      expect(await sheetHeight(picker)).toBe(height);
-      await expectNothingFocused(picker);
-      expect(await boxOf(picker.getByTestId('bank-wordmark'))).toMatchObject({
-        width: 192,
-        height: 56,
+        expect(metadataRequests.length).toBeLessThan(12);
+        await wheelIntoView(
+          page,
+          picker.getByRole('button', {name: 'Example Regional Bank 12', exact: true}),
+        );
+        await expect
+          .poll(() => metadataRequests.some((url) => url.endsWith('/region-11')))
+          .toBe(true);
       });
-      for (const theme of ['light', 'dark']) {
-        await page.evaluate(
-          (value) => document.documentElement.classList.toggle('dark', value === 'dark'),
-          theme,
-        );
-        const slot = picker.getByTestId('bank-wordmark');
-        await expect(slot).toHaveCSS(
-          'background-color',
-          theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(239, 239, 241)',
-        );
-        await expect(slot).toHaveCSS('border-top-width', '1px');
-        await expect(slot).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
-        await expectCenteredLogo(slot);
-      }
-      await page.evaluate(() => document.documentElement.classList.remove('dark'));
-      await expect(picker.getByText('Finland', {exact: true})).toBeVisible();
-      await expect(
-        picker.getByText('You approve access at Esimerkki Pankki, then come back here.'),
-      ).toBeVisible();
-      await picker.getByRole('button', {name: 'Back'}).click();
-      await expect(country).toHaveText('FinlandChange');
-      await picker.getByRole('button', {name: 'Esimerkki Pankki', exact: true}).click();
 
-      await expectBankConnectionLine(picker);
-      const confirm = picker.getByRole('button', {name: /^(Continue to|Taking you to) /});
-      await expect(confirm).toHaveText('Continue to Esimerkki Pankki');
-      try {
-        await confirm.click();
-        await expect(confirm).toBeDisabled();
-        await expect(confirm).toHaveText('Taking you to Esimerkki Pankki…');
-      } finally {
-        releaseAuthorization();
-      }
-      await expect(page).toHaveURL(AUTHORIZATION_URL);
-      expect(authorizations).toEqual([{aspspName: 'Esimerkki Pankki', aspspCountry: 'FI'}]);
+      test.describe('in en-NL', () => {
+        test.use({locale: 'en-NL'});
+
+        test("finds a country's bank by its name without accents, and says when no bank has the name", async ({
+          page,
+          freshAccount: _account,
+        }) => {
+          await mockPickerPage(page);
+          await page.goto('/accounts');
+          const picker = await addDataSheet(page).openConnect();
+          const search = picker.getByRole('searchbox', {name: 'Search banks in Netherlands'});
+          await search.fill('ornskold');
+          const found = picker.getByRole('list').getByRole('button');
+          await expect(found).toHaveCount(1);
+          await expect(found).toHaveAccessibleName('Örnsköld Example Bank');
+          await search.fill('Example Credit');
+          await expect(
+            picker.getByText('No bank called "Example Credit" in Netherlands'),
+          ).toBeVisible();
+        });
+
+        test('after a bank search, connects a bank in a country picked from the country list, in a sheet that keeps its height, and keeps that country through Back', async ({
+          page,
+          freshAccount: _account,
+        }) => {
+          const authorizations = await mockPickerPage(page);
+          const releaseAuthorization = await holdRequests(page, '**/bank-connections/authorize');
+          await page.goto('/accounts');
+          const picker = await addDataSheet(page).openConnect();
+          const country = picker.getByRole('button', {name: /Change$/});
+          await expect(country).toHaveText('NetherlandsChange');
+          await expectListRows(picker);
+          const height = await sheetHeight(picker);
+          const search = picker.getByRole('searchbox', {name: 'Search banks in Netherlands'});
+          await search.fill('savings');
+          await expect(picker.getByRole('list').getByRole('button')).toHaveCount(1);
+          await search.fill('');
+
+          await country.click();
+          await expect(picker.getByRole('heading', {name: 'Choose a country'})).toBeVisible();
+          expect(await sheetHeight(picker)).toBe(height);
+          await expectNothingFocused(picker);
+          const countries = picker.getByRole('list').getByRole('button');
+          await expect(countries).toHaveText([
+            'Austria1 bank',
+            'Finland2 banks',
+            'Germany1 bank',
+            'Netherlands15 banks',
+          ]);
+          await expect(countries.filter({hasText: 'Netherlands'})).toHaveAttribute(
+            'aria-current',
+            'true',
+          );
+          for (const row of await countries.all()) await expectFlag(row);
+          await picker.getByRole('searchbox', {name: 'Search countries'}).fill('fin');
+          await expect(countries).toHaveText(['Finland2 banks']);
+          await countries.first().click();
+
+          await expect(country).toHaveText('FinlandChange');
+          expect(await sheetHeight(picker)).toBe(height);
+          await expectNothingFocused(picker);
+          const banks = picker.getByRole('list').getByRole('button');
+          const finnish = picker.getByRole('button', {name: 'Esimerkki Pankki', exact: true});
+          await expect(banks).toHaveCount(2);
+          await finnish.click();
+          await expect(
+            picker.getByRole('heading', {name: 'Connect Esimerkki Pankki'}),
+          ).toBeVisible();
+          await picker.getByRole('button', {name: 'Back'}).click();
+          await expect(country).toHaveText('FinlandChange');
+          await expect(banks).toHaveCount(2);
+          await finnish.click();
+
+          await expectBankConnectionLine(picker);
+          const confirm = picker.getByRole('button', {name: /^(Continue to|Taking you to) /});
+          await expect(confirm).toHaveText('Continue to Esimerkki Pankki');
+          try {
+            await confirm.click();
+            await expect(confirm).toBeDisabled();
+            await expect(confirm).toHaveText('Taking you to Esimerkki Pankki…');
+          } finally {
+            releaseAuthorization();
+          }
+          await expect(page).toHaveURL(AUTHORIZATION_URL);
+          expect(authorizations).toEqual([{aspspName: 'Esimerkki Pankki', aspspCountry: 'FI'}]);
+        });
+      });
+
+      test.describe('in en-FI', () => {
+        test.use({locale: 'en-FI'});
+
+        test("shows a bank's confirmation step with its framed wordmark, in a sheet that keeps its height", async ({
+          page,
+          freshAccount: _account,
+        }) => {
+          await mockPickerPage(page);
+          await page.goto('/accounts');
+          const picker = await addDataSheet(page).openConnect();
+          const country = picker.getByRole('button', {name: /Change$/});
+          await expect(country).toHaveText('FinlandChange');
+          await expect(picker.getByRole('list').getByRole('button')).toHaveCount(2);
+          const height = await sheetHeight(picker);
+          await picker.getByRole('button', {name: 'Esimerkki Pankki', exact: true}).click();
+
+          await expect(
+            picker.getByRole('heading', {name: 'Connect Esimerkki Pankki'}),
+          ).toBeVisible();
+          expect(await sheetHeight(picker)).toBe(height);
+          await expectNothingFocused(picker);
+          expect(await boxOf(picker.getByTestId('bank-wordmark'))).toMatchObject({
+            width: 192,
+            height: 56,
+          });
+          const slot = picker.getByTestId('bank-wordmark');
+          await expectTheme(page, theme);
+          await expectLogoPlate(slot);
+          await expectCenteredLogo(slot);
+          await expect(picker.getByText('Finland', {exact: true})).toBeVisible();
+          await expect(
+            picker.getByText('You approve access at Esimerkki Pankki, then come back here.'),
+          ).toBeVisible();
+        });
+      });
     });
   }
 
@@ -470,7 +515,7 @@ test.describe('Connect a bank', () => {
     const picker = await addDataSheet(page).openConnect();
     const alert = picker.getByRole('alert');
     await expect(alert.getByRole('heading')).toHaveText("Couldn't load banks");
-    await expect(alert).toContainText('Too many requests for now. Try again in about 30 seconds.');
+    await expect(alert).toContainText('Too many requests. Try again in about 30 seconds.');
     await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
     expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
     const height = await sheetHeight(picker);
@@ -545,10 +590,7 @@ test.describe('Connect a bank', () => {
     {width: 1024, theme: 'dark'},
     {width: 1280, theme: 'light'},
   ] as const) {
-    test(`keeps worst-case banks and countries inside the sheet at ${width}px in ${theme}`, async ({
-      page,
-      freshAccount: _account,
-    }) => {
+    const openWorstCasePicker = async (page: Page) => {
       await page.setViewportSize({width, height: 844});
       await storeTheme(page, theme);
       await mockPickerPage(page, {banks: WORST_CASE_BANKS});
@@ -559,12 +601,23 @@ test.describe('Connect a bank', () => {
       const picker = await addDataSheet(page).openConnect();
       const country = picker.getByRole('button', {name: /Change$/});
       await expect(country).toHaveText('GermanyChange');
-      const height = await sheetHeight(picker);
-      const pickerBox = await boxOf(picker);
+      return {
+        picker,
+        country,
+        rows: picker.getByRole('list').getByRole('button'),
+        height: await sheetHeight(picker),
+        pickerBox: await boxOf(picker),
+      };
+    };
+
+    test(`keeps worst-case banks inside the sheet as the list scrolls at ${width}px in ${theme}`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      const {picker, rows, height, pickerBox} = await openWorstCasePicker(page);
       await expectNoHorizontalOverflow(page);
       await expectListRows(picker);
 
-      const rows = picker.getByRole('list').getByRole('button');
       for (const name of [LONG_NAME, UNBROKEN_NAME, 'Q', 'Broken Logo Example Bank']) {
         const row = rows.filter({hasText: name});
         const [plate, label, chevron] = await Promise.all([
@@ -584,6 +637,13 @@ test.describe('Connect a bank', () => {
       await page.mouse.wheel(0, 20_000);
       await expect(last).toBeInViewport({ratio: 1});
       expect(await sheetHeight(picker)).toBe(height);
+    });
+
+    test(`keeps worst-case countries inside the sheet at ${width}px in ${theme}`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      const {picker, country, rows, height} = await openWorstCasePicker(page);
 
       await country.click();
       const countries = picker.getByRole('list');
@@ -599,7 +659,14 @@ test.describe('Connect a bank', () => {
       await expectNoHorizontalOverflow(page);
       expect(await sheetHeight(picker)).toBe(height);
       await picker.getByRole('button', {name: /^Germany/}).click();
+      await expect(rows.filter({hasText: LONG_NAME})).toBeVisible();
+    });
 
+    test(`keeps a worst-case bank's confirmation inside the sheet at ${width}px in ${theme}`, async ({
+      page,
+      freshAccount: _account,
+    }) => {
+      const {picker, rows, height, pickerBox} = await openWorstCasePicker(page);
       await rows.filter({hasText: LONG_NAME}).click();
       const confirm = picker.getByRole('button', {name: /^Continue to /});
       await expect(confirm).toBeVisible();

@@ -15,7 +15,10 @@ export const wasSavedSessionShown = () => savedSessionShown;
 export const currentAccountQuery = {
   queryKey: CURRENT_ACCOUNT_KEY,
   queryFn: async ({client, signal}: {client: QueryClient; signal: AbortSignal}) => {
-    const account = await api.get<Account>('/accounts/me', {expectUnauthorized: true});
+    const account = await api.get<Account>('/accounts/me', {
+      expectUnauthorized: true,
+      neededByWholeApp: true,
+    });
     const previous = client.getQueryData<Account | null>(CURRENT_ACCOUNT_KEY);
     signal.throwIfAborted();
     if (previous && previous.id !== account.id)

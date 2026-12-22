@@ -41,7 +41,7 @@ test.use({timezoneId: 'Europe/Amsterdam'});
 const donut = (page: Page) => byCategory(page).getByRole('group', {name: 'Share by category'});
 const centre = (page: Page) => centreOf(byCategory(page));
 
-test('stepping to a month, changing the comparison and opening a category each stay in the address, and Back returns to them', async ({
+test('stepping back month by month puts each month in the address with its spending and categories', async ({
   page,
   bankData,
 }) => {
@@ -68,6 +68,14 @@ test('stepping to a month, changing the comparison and opening a category each s
     'Entertainment1%€30',
     'Health and fitness<1%€10',
   ]);
+});
+
+test('the next month, a changed comparison and an opened category each stay in the address, and Back returns through them', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await openInsights(page, bankData, cashFlowBankData(), '/insights?period=2026-03');
 
   await page.getByRole('button', {name: 'Next month'}).click();
   await expect(page).toHaveURL('/insights?period=2026-04');
@@ -489,7 +497,7 @@ test('a category whose spending is rate-limited while its history fails says how
   });
   await page.goto('/insights/categories/GROCERIES');
   await expect(page.getByRole('main').getByRole('alert')).toContainText(
-    "Couldn't load this categoryToo many requests for now. Try again in about 30 seconds.",
+    "Couldn't load this categoryToo many requests. Try again in about 30 seconds.",
     {timeout: 15_000},
   );
   expect(await countAfterToasts(page, page.getByText("Couldn't load this category"))).toBe(1);

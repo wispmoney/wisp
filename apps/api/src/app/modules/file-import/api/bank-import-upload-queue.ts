@@ -7,11 +7,7 @@ export type ReleaseUploadSlot = () => void;
 
 export class UploadWaitEnded extends Error {
 	constructor(readonly reason: 'timeout' | 'aborted') {
-		super(
-			reason === 'timeout'
-				? 'Wisp is busy right now. Try again in a moment.'
-				: 'The upload was closed while it waited.',
-		);
+		super(`The upload's wait for a slot ended: ${reason}.`);
 	}
 }
 
@@ -19,6 +15,10 @@ export class UploadWaitEnded extends Error {
 export class BankImportUploadQueue {
 	private active = 0;
 	private readonly waiting: (() => void)[] = [];
+
+	get uploads(): {reading: number; waiting: number} {
+		return {reading: this.active, waiting: this.waiting.length};
+	}
 
 	acquire(signal: AbortSignal): Promise<ReleaseUploadSlot> {
 		if (signal.aborted) return Promise.reject(new UploadWaitEnded('aborted'));

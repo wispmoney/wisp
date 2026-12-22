@@ -1,15 +1,21 @@
-import {INestApplication, ValidationPipe} from '@nestjs/common';
+import {INestApplication} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
 import {DiscoveryModule, DiscoveryService} from '@nestjs/core';
 import {NestExpressApplication} from '@nestjs/platform-express';
 import {Test} from '@nestjs/testing';
+import {getOptionsToken} from '@nestjs/throttler';
 import {Queue} from 'bullmq';
+import Redis from 'ioredis';
 import {Server} from 'node:net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
 import webPush from 'web-push';
 
+import type {Config} from '@core/config/config.schema';
 import {ConfigurationService} from '@core/config/config.service';
 import {mcpOriginMiddleware} from '@core/personal-access-token/mcp-origin.middleware';
+import {throttlerOptions} from '@core/rate-limit/rate-limit.module';
+import {REDIS} from '@core/redis/redis.constants';
 
 import {ErrorTrackingReceiver, startErrorTrackingReceiver} from '../utils/error-tracking-receiver';
 import {waitFor} from '../utils/wait-utils';
@@ -27,10 +33,12 @@ let webPushEnabled = false;
 let fileImportEnabled = false;
 let fileImportMapperEnabled = false;
 let bankSyncDefault = true;
+let bankingIntegrationOff = false;
 let operatorAlertsEnabled = false;
 let emailSenderConfigured = false;
-let productionSignUpLimits = false;
+let requestLimits = false;
 let errorTrackingEnabled = false;
+let queuedJobsEnabled = false;
 let errorTrackingReceiver: ErrorTrackingReceiver | undefined;
 let aiAllowances: AiAllowancesE2e | undefined;
 let aiFreePool: AiFreePoolE2e | undefined;
@@ -73,6 +81,11 @@ export function startNewAccountsFileFirstE2e(): void {
 	fileImportEnabled = true;
 }
 
+export function turnBankingIntegrationOffE2e(): void {
+	startNewAccountsFileFirstE2e();
+	bankingIntegrationOff = true;
+}
+
 export function enableOperatorAlertsE2e(): void {
 	operatorAlertsEnabled = true;
 }
@@ -81,8 +94,21 @@ export function configureEmailSenderE2e(): void {
 	emailSenderConfigured = true;
 }
 
-export function limitSignUpsPerIpE2e(): void {
-	productionSignUpLimits = true;
+export async function withRequestLimitsE2e(run: () => Promise<void>): Promise<void> {
+	await endRequestWindowsE2e();
+	requestLimits = true;
+	try {
+		await run();
+	} finally {
+		requestLimits = false;
+	}
+}
+
+export async function endRequestWindowsE2e(...windows: string[]): Promise<void> {
+	const redis = app.get(REDIS);
+	const patterns = windows.length ? windows.map((window) => `{*:${window}}:*`) : ['{*}:hits', '{*}:blocked'];
+	const keys = (await Promise.all(patterns.map((pattern) => redis.keys(pattern)))).flat();
+	if (keys.length > 0) await redis.del(...keys);
 }
 
 export function enableWebPushE2e(): void {
@@ -91,6 +117,10 @@ export function enableWebPushE2e(): void {
 
 export function enableErrorTrackingE2e(): void {
 	errorTrackingEnabled = true;
+}
+
+export function enableQueuedJobsE2e(): void {
+	queuedJobsEnabled = true;
 }
 
 export function limitAiAllowancesE2e(allowances: AiAllowancesE2e): void {
@@ -118,14 +148,6 @@ beforeAll(async () => {
 	process.env.FILE_IMPORT_ENABLED = String(fileImportEnabled);
 	process.env.FILE_IMPORT_MAPPER_ENABLED = String(fileImportMapperEnabled);
 	process.env.BANK_SYNC_DEFAULT = String(bankSyncDefault);
-
-	if (productionSignUpLimits) {
-		delete process.env.SIGN_UP_LIMIT_PER_IP_HOUR;
-		delete process.env.SIGN_UP_LIMIT_PER_IP_DAY;
-	} else {
-		process.env.SIGN_UP_LIMIT_PER_IP_HOUR = '100000';
-		process.env.SIGN_UP_LIMIT_PER_IP_DAY = '100000';
-	}
 
 	const aiLimitEnv = {
 		AI_ALLOWANCE_FREE_MAX: aiAllowances?.free.max,
@@ -189,18 +211,37 @@ beforeAll(async () => {
 		import('../../scripts/seed-data/seed-accounts'),
 		import('../../src/app.module'),
 	]);
-	const moduleFixture = await Test.createTestingModule({imports: [AppModule, DiscoveryModule]}).compile();
+	const testingModule = Test.createTestingModule({imports: [AppModule, DiscoveryModule]})
+		.overrideProvider(getOptionsToken())
+		.useFactory({
+			factory: (config: ConfigurationService, redis: Redis) => ({
+				...throttlerOptions(config, redis),
+				skipIf: () => !requestLimits,
+			}),
+			inject: [ConfigurationService, REDIS],
+		});
+	if (bankingIntegrationOff) {
+		testingModule.overrideProvider(ConfigurationService).useFactory({
+			factory: (config: ConfigService<Config, true>) => {
+				config.set('BANKING_INTEGRATION_ENABLED', false);
+				return new ConfigurationService(config);
+			},
+			inject: [ConfigService],
+		});
+	}
+	const moduleFixture = await testingModule.compile();
 	app = moduleFixture.createNestApplication({forceCloseConnections: true, bodyParser: false});
 	(app as NestExpressApplication).useBodyParser('json');
 	(app as NestExpressApplication).set('query parser', 'extended');
 	const origin = webOrigin();
 	app.use(mcpOriginMiddleware(origin));
 	app.enableCors({origin, credentials: true});
-	app.useGlobalPipes(new ValidationPipe({whitelist: true, transform: true}));
 	await app.init();
 
 	await clearQueues();
+	await clearBankCatalogs();
 	await seedAccounts(app);
+	if (queuedJobsEnabled) app.get(ConfigService).set('NODE_ENV', 'development');
 	// Jest: a hook times out after 5 s by default.
 }, 60_000);
 
@@ -213,11 +254,7 @@ afterAll(async () => {
 
 export async function clearQueues(): Promise<void> {
 	if (!app) return;
-	const queues = app
-		.get(DiscoveryService)
-		.getProviders()
-		.map(({instance}) => instance)
-		.filter((instance): instance is Queue => instance instanceof Queue);
+	const queues = registeredQueues();
 	const drainAndCount = async () => {
 		await Promise.all(queues.map((queue) => queue.drain(true)));
 		const counts = await Promise.all(queues.map((queue) => queue.getJobCountByTypes(...PENDING_JOB_STATES)));
@@ -229,6 +266,20 @@ export async function clearQueues(): Promise<void> {
 		(reads) => reads >= EMPTY_READS_TO_SETTLE,
 		20_000,
 	);
+}
+
+async function clearBankCatalogs(): Promise<void> {
+	const redis = app.get(REDIS);
+	const keys = await redis.keys('banking:aspsp-catalog:*');
+	if (keys.length > 0) await redis.del(...keys);
+}
+
+export function registeredQueues(): Queue[] {
+	return app
+		.get(DiscoveryService)
+		.getProviders()
+		.map(({instance}) => instance)
+		.filter((instance): instance is Queue => instance instanceof Queue);
 }
 
 const PENDING_JOB_STATES = ['active', 'waiting', 'prioritized', 'delayed'] as const;

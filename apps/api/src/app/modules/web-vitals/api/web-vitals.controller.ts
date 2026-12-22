@@ -1,8 +1,10 @@
 import {Body, Controller, HttpCode, Post} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
+import {type WebVitalsReport, webVitalsReportSchema} from '@wisp/contracts';
+
+import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 
 import {WebVitalsService} from '../web-vitals.service';
-import {WebVitalsReportDto} from './web-vitals-report.dto';
 
 @Controller('web-vitals')
 export class WebVitalsController {
@@ -11,7 +13,7 @@ export class WebVitalsController {
 	@Post()
 	@HttpCode(204)
 	@Throttle({default: {limit: 30, ttl: minutes(1)}})
-	async report(@Body() dto: WebVitalsReportDto): Promise<void> {
-		await this.webVitals.record(dto);
+	async report(@Body(new ZodValidationPipe(webVitalsReportSchema)) report: WebVitalsReport): Promise<void> {
+		await this.webVitals.record(report);
 	}
 }

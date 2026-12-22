@@ -1,5 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
+import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import type {OperatorChanges, OperatorStats} from '@wisp/contracts';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
@@ -8,36 +9,33 @@ import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
-import {SIGN_UP_PAUSED} from '@modules/auth/api/constants/api-messages.constants';
 
 import {getApp, webOrigin} from '../../setup/e2e.setup';
-import {clearSignUpCounts, createAccountCredentials, createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {clearSignUpCounts, expectInvalidField} from '../../utils/auth-utils';
 import {signedInOperator} from '../../utils/operator-utils';
+import {createAccountCredentials, createOwner} from '../../utils/owner';
 
 describe('Operator controls', () => {
-	jest.setTimeout(60_000);
-
 	let app: INestApplication;
 	let httpServer: Server;
 	let accounts: Repository<Account>;
 	let operator: TestAgent;
 	let operatorEmail: string;
 
-	beforeAll(async () => {
+	beforeAll(() => {
 		app = getApp();
 		httpServer = app.getHttpServer();
 		accounts = app.get(getRepositoryToken(Account));
-		const signedIn = await signedInOperator(app);
-		operator = signedIn.agent;
-		operatorEmail = signedIn.credentials.email;
 	});
 
 	beforeEach(async () => {
+		const signedIn = await signedInOperator(app);
+		operator = signedIn.agent;
+		operatorEmail = signedIn.credentials.email;
 		await clearSignUpCounts();
 	});
 
-	afterAll(async () => {
+	afterEach(async () => {
 		await operator.patch('/operator/settings').send({supportBanner: '', signUpDailyLimit: 100}).expect(200);
 	});
 
@@ -51,7 +49,7 @@ describe('Operator controls', () => {
 	}
 
 	it('refuses every control to an account that is not the operator, and to an operator without two-factor authentication', async () => {
-		const {id, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const {id, agent} = await createOwner();
 		const calls = [
 			() => agent.get('/operator/settings'),
 			() => agent.patch('/operator/settings').send({supportBanner: 'Example takeover'}),
@@ -92,27 +90,30 @@ describe('Operator controls', () => {
 		for (const change of changes) expect(Date.parse(change.at)).toBeGreaterThanOrEqual(before - 1000);
 	});
 
-	it('refuses a banner over 500 characters and a daily limit that is not a whole number from 0, changing nothing', async () => {
-		await operator
-			.patch('/operator/settings')
-			.send({supportBanner: 'x'.repeat(501)})
-			.expect(400);
-		await operator.patch('/operator/settings').send({signUpDailyLimit: -1}).expect(400);
-		await operator.patch('/operator/settings').send({signUpDailyLimit: 2.5}).expect(400);
+	it.each([
+		['a banner over 500 characters', {supportBanner: 'x'.repeat(501)}, 'supportBanner'],
+		['a negative daily limit', {signUpDailyLimit: -1}, 'signUpDailyLimit'],
+		['a daily limit that is not whole', {signUpDailyLimit: 2.5}, 'signUpDailyLimit'],
+		['a daily limit of null', {signUpDailyLimit: null}, 'signUpDailyLimit'],
+	])('refuses %s, changing nothing', async (_, body, field) => {
+		expectInvalidField(await operator.patch('/operator/settings').send(body).expect(400), field);
 		await operator.get('/operator/settings').expect(200, {supportBanner: '', signUpDailyLimit: 100});
 	});
 
 	it('pauses sign-up with the pause message once the daily limit is reached, closes it at once with 0, and logs each change', async () => {
 		await operator.patch('/operator/settings').send({signUpDailyLimit: 1}).expect(200);
-		await signUp().expect(202);
+		await signUp().expect(204);
 		const paused = await signUp().expect(503);
-		expect(paused.body).toMatchObject({code: 'sign_up_paused', message: SIGN_UP_PAUSED});
+		expect(paused.body).toMatchObject({code: 'sign_up_paused', message: AUTH_ERROR_MESSAGES.sign_up_paused});
 
 		await operator.patch('/operator/settings').send({signUpDailyLimit: 100}).expect(200);
-		await signUp().expect(202);
+		await signUp().expect(204);
 
 		await operator.patch('/operator/settings').send({signUpDailyLimit: 0}).expect(200);
-		expect((await signUp().expect(503)).body).toMatchObject({code: 'sign_up_paused', message: SIGN_UP_PAUSED});
+		expect((await signUp().expect(503)).body).toMatchObject({
+			code: 'sign_up_paused',
+			message: AUTH_ERROR_MESSAGES.sign_up_paused,
+		});
 
 		await operator.patch('/operator/settings').send({signUpDailyLimit: 100}).expect(200);
 		expect((await latestChanges(4)).map(({control, value}) => ({control, value}))).toEqual([
@@ -125,7 +126,7 @@ describe('Operator controls', () => {
 
 	it('marks the account with an email as not counted and counted again, saying only whether the email matched', async () => {
 		const ref = `not-counted-${randomUUID().slice(0, 8)}`;
-		const {credentials} = await createVerifiedAccount(httpServer, MAILPIT_API_URL, {ref});
+		const {credentials} = await createOwner({signup: {ref}});
 		const sourceCounts = async () => {
 			const {body} = await operator.get('/operator/stats').expect(200);
 			return (body as OperatorStats).sources.find(({source}) => source === ref);

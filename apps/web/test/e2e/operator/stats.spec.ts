@@ -1,14 +1,15 @@
-import type {
-  CodedErrorResponse,
-  NotCountedRequest,
-  NotCountedResult,
-  OperatorChange,
-  OperatorChanges,
-  OperatorControlSettings,
-  OperatorControlSettingsUpdate,
-  OperatorErrorCode,
-  OperatorStats,
-  SupportBanner,
+import {
+  type ErrorResponse,
+  type NotCountedRequest,
+  type NotCountedResult,
+  OPERATOR_ERROR_MESSAGES,
+  type OperatorChange,
+  type OperatorChanges,
+  type OperatorControlSettings,
+  type OperatorControlSettingsUpdate,
+  type OperatorErrorCode,
+  type OperatorStats,
+  type SupportBanner,
 } from '@wisp/contracts';
 
 import {createOperatorSettings, createOperatorStats} from '../../data/operator.data';
@@ -136,21 +137,21 @@ test('tells an operator without two-factor authentication to turn it on', async 
   freshAccount: _account,
 }) => {
   await signInAsOperator(page);
-  await mockApi<CodedErrorResponse<OperatorErrorCode>>(
+  await mockApi<ErrorResponse<OperatorErrorCode>>(
     page,
     '**/operator/stats',
     {
       statusCode: 403,
-      error: 'Forbidden',
-      message: 'Turn on two-factor authentication in Settings › Security to open the stats page.',
+      message: OPERATOR_ERROR_MESSAGES.operator_two_factor_off,
       code: 'operator_two_factor_off',
     },
     403,
   );
   await page.goto('/stats');
 
+  await expect(page.getByRole('heading', {name: 'Two-factor authentication is off'})).toBeVisible();
   await expect(
-    page.getByRole('heading', {name: 'Turn on two-factor authentication'}),
+    page.getByText('Turn it on in Settings › Security to open the stats page.'),
   ).toBeVisible();
   await expect(page.getByRole('link', {name: 'Open Security'})).toHaveAttribute(
     'href',

@@ -10,14 +10,14 @@ import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {rawQuery} from '@core/database/raw-query';
 import {EmailService} from '@core/email/email.service';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
+import {APP_TIME_ZONE, dateInAppTimeZone} from '@core/time/app-time-zone';
+import {Clock} from '@core/time/clock';
+
 import {
 	ACCOUNT_CLEANUP_QUEUE,
 	CLEAN_UP_INACTIVE_ACCOUNTS_JOB,
 	INACTIVE_ACCOUNT_CLEANUP_SCHEDULER_ID,
-} from '@core/queue/queue.constants';
-import {APP_TIME_ZONE, dateInAppTimeZone} from '@core/time/app-time-zone';
-import {Clock} from '@core/time/clock';
-
+} from './account-cleanup-queue.constants';
 import {AccountDeletionService} from './account-deletion.service';
 import {Account} from './account.entity';
 

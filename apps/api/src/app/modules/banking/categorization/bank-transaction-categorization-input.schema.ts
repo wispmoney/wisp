@@ -1,10 +1,9 @@
 import {BANK_TRANSACTION_CATEGORIES} from '@wisp/contracts';
 import {z} from 'zod';
 
-import {BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE} from '@core/queue/queue.constants';
-
 import {BANK_TRANSACTION_DIRECTIONS, CREDIT_DEBIT_INDICATORS} from '../bank-transaction-direction';
 import {BANK_TRANSACTION_CATEGORIZATION_MAX_WEB_SEARCH_QUERY_LENGTH} from './bank-transaction-categorization.constants';
+import {BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE} from './categorization-queue.constants';
 
 // Zod: lengths count UTF-16 code units, as JavaScript does.
 const MAX_FIELD_LENGTH = 8192;

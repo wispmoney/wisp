@@ -112,12 +112,12 @@ test.describe('First run', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
-  test('a new account goes from the empty Home through its bank, a dropped file and Check before you import to a filled Home', async ({
+  test.use({viewport: {width: 1440, height: 900}});
+
+  test("a new account's empty Home greets it by name, says what fills in and offers a dropped file", async ({
     page,
     freshAccount,
   }) => {
-    await page.setViewportSize({width: 1440, height: 900});
-    const release = await holdRequests(page, IMPORTS, {method: 'POST'});
     await openHome(page);
 
     await expect(page.getByRole('heading', {level: 1})).toHaveText(
@@ -133,7 +133,13 @@ test.describe('First run', () => {
       /^Bills before they arriveOnce a payment has repeated a few times$/,
     ]);
     await expectAccessible(page);
+  });
 
+  test("Choose your bank on the empty Home opens Add data, which shows the picked bank's steps in the middle of the page", async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    await openHome(page);
     await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
     const sheet = addDataSheet(page).root;
     await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
@@ -146,6 +152,17 @@ test.describe('First run', () => {
     expect(box.x).toBeGreaterThan(400);
     expect(1440 - box.x - box.width).toBeGreaterThan(400);
     expect(box.height).toBeLessThan(900);
+  });
+
+  test("a file dropped after picking the bank goes through Check before you import, imports with the bank's id and fills Home", async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const release = await holdRequests(page, IMPORTS, {method: 'POST'});
+    await openHome(page);
+    await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
+    const sheet = addDataSheet(page).root;
+    await pickAbnAmro(sheet);
 
     try {
       await dropOn(page, dropArea(sheet));

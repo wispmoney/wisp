@@ -1,30 +1,35 @@
 import {InjectQueue} from '@nestjs/bullmq';
-import {Injectable, Logger, NotFoundException, OnModuleInit} from '@nestjs/common';
+import {Injectable, Logger, OnModuleInit} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import {DATA_EXPORT_VALID_HOURS, type DataExport as DataExportResponse} from '@wisp/contracts';
+import {
+	DATA_EXPORT_ERROR_MESSAGES,
+	DATA_EXPORT_VALID_HOURS,
+	type DataExport as DataExportResponse,
+} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import {DataSource, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
+import {WispError} from '@core/errors/wisp.error';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
-import {
-	BUILD_DATA_EXPORT_JOB,
-	DATA_EXPORT_CLEANUP_SCHEDULER_ID,
-	DATA_EXPORT_QUEUE,
-	REMOVE_EXPIRED_DATA_EXPORTS_JOB,
-} from '@core/queue/queue.constants';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
 import {buildDataExport} from './data-export-contents';
+import {
+	BUILD_DATA_EXPORT_JOB,
+	DATA_EXPORT_CLEANUP_SCHEDULER_ID,
+	DATA_EXPORT_QUEUE,
+	REMOVE_EXPIRED_DATA_EXPORTS_JOB,
+} from './data-export-queue.constants';
 import {DataExport} from './data-export.entity';
 import {writeZip} from './zip-writer';
 
 export const DATA_EXPORT_READY_SUBJECT = 'Your Wisp data is ready to download';
-const DATA_EXPORT_NOT_FOUND = 'This export is not available. Export your data again.';
+const dataExportError = WispError.family(DATA_EXPORT_ERROR_MESSAGES);
 const VALID_MS = DATA_EXPORT_VALID_HOURS * 60 * 60 * 1000;
 const BUILDING_FOR_AT_MOST_MS = 60 * 60 * 1000;
 
@@ -97,7 +102,7 @@ export class DataExportService implements OnModuleInit {
 			.where('export.id = :exportId AND export.accountId = :accountId', {exportId, accountId})
 			.andWhere(`export.status = 'ready'`)
 			.getOne();
-		if (!found?.content || this.expired(found)) throw new NotFoundException(DATA_EXPORT_NOT_FOUND);
+		if (!found?.content || this.expired(found)) throw dataExportError(404, 'data_export_not_found');
 		return {content: found.content, createdAt: found.createdAt};
 	}
 

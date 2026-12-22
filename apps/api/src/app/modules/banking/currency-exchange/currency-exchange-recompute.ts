@@ -14,7 +14,7 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {BATCH_WRITE_CHUNK_SIZE, buildPostgresValuesList, chunkArray, sortInLockOrder} from '../banking.utils';
 import {categoryResetValues} from '../categorization/category-fields';
 import {ownedBankAccountSql} from '../owned-rows-sql';
-import {createOwnerScopedQuery} from '../services/bank-transaction-filters';
+import {createOwnerScopedQuery} from '../transactions/bank-transaction-filters';
 import {
 	CurrencyExchangeCandidate,
 	CurrencyExchangeLeg,

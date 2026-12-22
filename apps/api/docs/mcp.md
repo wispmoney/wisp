@@ -8,7 +8,7 @@ The endpoint serves read-only tools through the official `@modelcontextprotocol/
 
 The API route is `/mcp`; the web proxy exposes it at `/api/mcp`. The endpoint keeps no MCP session (`src/app/modules/banking/api/mcp.controller.ts`).
 
-Only a personal token for a verified account authorizes a request. Browser cookies never do, and an MCP request never reads, refreshes or sets a session cookie, so a page in the user's browser cannot ride their session into the endpoint. For the same reason a present Origin must exactly equal the origin of `WEB_BASE_URL`; non-browser clients may omit it. Errors carry static safe text: raw exception messages, request bodies and credentials never reach MCP errors or logs.
+Only a personal token for a verified account authorizes a request. Browser cookies never do, and an MCP request never reads, refreshes or sets a session cookie, so a page in the user's browser cannot ride their session into the endpoint. For the same reason a present Origin must exactly equal the origin of `WEB_BASE_URL`; non-browser clients may omit it. Errors carry static safe text, or a coded error's body as REST answers it: raw exception messages, request bodies and credentials never reach MCP errors or logs.
 
 ## Bank data in replies
 
@@ -16,11 +16,11 @@ Descriptions, counterparty names, remittance text, merchant and account names co
 
 ## Tests
 
-`test/e2e/mcp/mcp.e2e.spec.ts` drives every tool through the real `StreamableHTTPClientTransport` over loopback and pins ownership, REST output parity, the bank-data wrapper, auth, Origin, body cap, throttling and Redis session isolation.
+`test/e2e/mcp/mcp-tools.e2e.spec.ts` pins every tool's ownership, REST parity and bank-data wrapper through the real `StreamableHTTPClientTransport`; `test/e2e/mcp/mcp-requests.e2e.spec.ts` pins auth, Origin, body cap and throttling. Both check Redis sessions stay untouched.
 
 ## Tokens
 
-Tokens are created, listed and revoked from a verified browser session (Settings → Integrations, or `src/app/modules/auth/api/personal-access-token.controller.ts`), never with a bearer token; the secret is shown once. Expired tokens are refused and stay listed until revoked. Password changes and resets revoke every personal token, because a token outliving a compromised password would keep the attacker's access; logout and session revocation leave tokens unchanged.
+Tokens are created, listed and revoked from a verified browser session (Settings → Integrations, or `src/app/modules/auth/api/personal-access-token.controller.ts`), never with a bearer token; the secret is shown once. Expired tokens stay listed until revoked. Every refused token gets one identical 401, so a reply never reveals whether it once existed; `/mcp` also gives it without a token. Elsewhere, what tokens can't do answers 403. Password changes and resets revoke every personal token, because a token outliving a compromised password would keep the attacker's access; logout and session revocation leave tokens unchanged.
 
 Keep the token in the client's secret store, its process or user environment, or a private file only its owner reads; never in Git, a prompt, a command argument, or a file that is shared or synced. Restart clients after replacing a token.
 

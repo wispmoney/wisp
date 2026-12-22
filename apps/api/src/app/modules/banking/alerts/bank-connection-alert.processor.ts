@@ -1,8 +1,7 @@
 import {Processor, WorkerHost} from '@nestjs/bullmq';
 import {Job} from 'bullmq';
 
-import {BANK_CONNECTION_ALERT_QUEUE, SCAN_BANK_CONNECTION_ALERTS_JOB} from '@core/queue/queue.constants';
-
+import {BANK_CONNECTION_ALERT_QUEUE, SCAN_BANK_CONNECTION_ALERTS_JOB} from './bank-connection-alert-queue.constants';
 import {BankConnectionAlertService} from './bank-connection-alert.service';
 
 @Processor(BANK_CONNECTION_ALERT_QUEUE)

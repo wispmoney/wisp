@@ -1,12 +1,26 @@
-import type {BankTransactionCategory, BankTransactionCategoryFilterValue} from './categories.js';
-import type {
-	CashFlowInterval,
-	ComparedSpending,
-	PeriodInterval,
-	ReportScope,
-	SpendingComparison,
-	Unknown,
+import {z} from 'zod';
+
+import {
+	BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
+	type BankTransactionCategory,
+	type BankTransactionCategoryFilterValue,
+} from './categories.js';
+import {
+	type CashFlowInterval,
+	type ComparedSpending,
+	type PeriodInterval,
+	type PeriodScopable,
+	type ReportPeriodQuery,
+	type ReportScope,
+	type SpendingComparison,
+	type Unknown,
+	periodScopableReportQuery,
+	reportPeriodQueryObject,
+	withCustomPeriodEnd,
 } from './dashboard.js';
+import {type ErrorCopy, errorMessages} from './errors.js';
+import {queryNumber} from './query.js';
+import {calendarDate, characterText} from './request-fields.js';
 
 /**
  * A merchant group's id: `b_` for a `BRAND` group, `k_` for a `MERCHANT` group. Stable for as long as the company,
@@ -29,8 +43,8 @@ export const MERCHANT_RANKING_MAX_LIMIT = 50_000;
 
 /**
  * Money with one merchant group in the owner's base currency, as decimal strings with two places. Own transfers and
- * currency exchanges never belong to a group; rows without a base amount or direction are left out and counted in
- * `excluded`.
+ * currency exchanges never belong to a group; rows without a base amount or direction, left out of totals or on a
+ * hidden account are not in it.
  */
 export type MerchantGroupListItem = {
 	id: string;
@@ -77,6 +91,8 @@ export type MerchantGroupVariant = {
 	spent: string;
 	received: string;
 	count: number;
+	/** Rows of `count` that totals count. */
+	counted: number;
 	lastDate: string | null;
 };
 
@@ -95,7 +111,17 @@ export type MerchantGroup = MerchantGroupListItem & {
 	/** The first and latest day money went out to the merchant; refunds and money received never move them. */
 	firstPaymentDate: string | null;
 	lastPaymentDate: string | null;
-	excluded: {missingBaseAmount: number};
+	/**
+	 * The first and latest day of the payments in `paymentCount`; without any, of the refunds and money received that
+	 * totals count. Null when no total counts a row.
+	 */
+	firstCountedDate: string | null;
+	lastCountedDate: string | null;
+	/**
+	 * Rows of `count`, refunds and money received included, that are in no total, each under one reason:
+	 * `leftOutOrHidden` when the owner left them out of totals or hid their account, else `missingBaseAmount`.
+	 */
+	excluded: {missingBaseAmount: number; leftOutOrHidden: number};
 	/** Most spent first. */
 	variants: MerchantGroupVariant[];
 };
@@ -190,4 +216,38 @@ export type ScopedMerchantRanking = Omit<MerchantRanking, 'spending'> & {
 	/** Groups with spending in a period it is compared with and none in this one, in no order. */
 	unspentMerchants: Array<Pick<MerchantRankingItem, 'id' | 'name' | 'kind' | 'logoUrl'> & ComparedSpending>;
 	scope: ReportScope;
+};
+
+export const merchantGroupsQuerySchema = z.object({
+	search: characterText(0, MERCHANT_SEARCH_MAX_LENGTH).optional(),
+	from: calendarDate().optional(),
+	to: calendarDate().optional(),
+	category: z.enum(BANK_TRANSACTION_CATEGORY_FILTER_VALUES).optional(),
+	offset: queryNumber(z.int().min(0)).optional(),
+	limit: queryNumber(z.int().min(1).max(MERCHANT_LIST_MAX_LIMIT)).optional(),
+}) satisfies z.ZodType<MerchantGroupsQuery>;
+
+const merchantRankingQueryObject = reportPeriodQueryObject.extend({
+	limit: queryNumber(z.int().min(1).max(MERCHANT_RANKING_MAX_LIMIT)).optional(),
+});
+export const merchantRankingQuerySchema = withCustomPeriodEnd(
+	merchantRankingQueryObject,
+) satisfies z.ZodType<MerchantRankingQuery>;
+export const scopableMerchantRankingQuerySchema = periodScopableReportQuery<MerchantRankingQuery>(
+	merchantRankingQueryObject,
+) satisfies z.ZodType<PeriodScopable<MerchantRankingQuery, keyof ReportPeriodQuery>>;
+
+/** Why a merchant request answered 404: the merchant has none of the owner's transactions, or no logo is stored for it. */
+export type MerchantErrorCode = 'merchant_not_found' | 'merchant_logo_not_found';
+
+export const MERCHANT_ERROR_COPY = {
+	merchant_not_found: {
+		title: "Couldn't find this merchant",
+		description: 'There are no transactions with this merchant, or its name changed.',
+	},
+} satisfies Partial<Record<MerchantErrorCode, ErrorCopy>>;
+
+export const MERCHANT_ERROR_MESSAGES: Record<MerchantErrorCode, string> = {
+	...errorMessages(MERCHANT_ERROR_COPY),
+	merchant_logo_not_found: "Couldn't find this merchant's logo.",
 };

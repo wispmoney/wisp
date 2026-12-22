@@ -43,10 +43,10 @@ import {z} from 'zod';
 import {DEFAULT_PAGE_SIZE} from '@core/pagination/pagination.constants';
 import {dateInTimeZone} from '@core/time/app-time-zone';
 
-import {safeErrorStack} from '../bank-sync-failure';
+import {safeErrorStack} from '../sync/bank-sync-failure';
 import {BANK_DATA_NOTICE, wrapBankData} from './bank-data';
-import {ToolReadError} from './errors';
 import {filtersSchema, sortSchema} from './inputs';
+import {ToolReadError} from './tool-read.error';
 
 type TransactionFilters = z.infer<typeof filtersSchema>;
 type TransactionSort = z.infer<typeof sortSchema>;
@@ -95,7 +95,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	const server = new McpServer(
 		{name: 'wisp', version: '0.1.0'},
 		{
-			instructions: `Combined money figures are in the response's baseCurrency, the owner's main currency. When baseCurrency is null, the owner has no main currency yet or Wisp is still converting amounts into a new one. Do not present those figures as totals. Amounts with their own currency field are always in that currency. ${BANK_DATA_NOTICE}`,
+			instructions: `Combined money figures are in the response's baseCurrency, the owner's main currency. When baseCurrency is null, the owner has no main currency yet or amounts are still being converted into a new one. Do not present those figures as totals. Amounts with their own currency field are always in that currency. ${BANK_DATA_NOTICE}`,
 		},
 	);
 	const annotations = {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true};
@@ -103,7 +103,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 		try {
 			return {content: [{type: 'text', text: wrapBankData(JSON.stringify(await operation()))}]};
 		} catch (error) {
-			const readError = error instanceof ToolReadError ? error : new ToolReadError(500);
+			const readError = error instanceof ToolReadError ? error : new ToolReadError();
 			if (readError !== error) logger.error(`MCP tool read failed unexpectedly: ${safeErrorStack(error)}`);
 			return {isError: true, content: [{type: 'text', text: readError.message}]};
 		}
@@ -248,7 +248,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	);
 	dataTool(
 		'get_merchant',
-		"Read one merchant's all-time figures: what was paid and refunded, the average payment, and the first and last dates. variants lists the names the merchant goes by on statements. Pass an id from list_merchants, merchant_ranking or a transaction's merchantGroupId.",
+		"Read one merchant's all-time figures: what was paid and refunded, the average payment, and the first and last dates. count is the number of transactions with the merchant. These figures leave some of them out. excluded.leftOutOrHidden is the number left out of totals or on a hidden account. excluded.missingBaseAmount is the number with no amount in the main currency yet. variants lists the names the merchant goes by on statements. For each name, counted is the number of transactions these figures include. Pass an id from list_merchants, merchant_ranking or a transaction's merchantGroupId.",
 		z.strictObject({id: merchantId}),
 		({id}) => reader.getMerchant(id),
 	);

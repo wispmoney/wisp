@@ -1,4 +1,3 @@
-import {faker} from '@faker-js/faker';
 import type {Page} from '@playwright/test';
 
 import {expect, profileSettings, settingsDialog, test} from '../../fixtures';
@@ -107,8 +106,7 @@ test.describe('Account Settings: Name change', () => {
   });
 
   test('should show error for name longer than 100 characters', async ({page}) => {
-    const longName = faker.string.alphanumeric(101);
-    await profileSettings(page).rename(longName);
+    await profileSettings(page).rename('a'.repeat(101));
 
     await expect(page.getByText('Use 100 characters or fewer.')).toBeVisible();
   });

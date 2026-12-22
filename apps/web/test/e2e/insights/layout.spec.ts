@@ -179,6 +179,11 @@ const WORST_PURCHASES = FREE_TEXT.map((name, index) =>
   }),
 );
 
+const mockMarket = (page: Page, merchant: MerchantGroup) =>
+  worstCaseReply(page, `**/merchants/${MARKET_ID}`, (route) =>
+    fulfillJson<MerchantGroup>(route, merchant),
+  );
+
 async function mockWorstInsights(page: Page) {
   await mockSyntheticHome(page, {history: worstInsights()});
   await mockPeriodLists(page, {purchases: () => WORST_PURCHASES, changes: () => WORST_CHANGES});
@@ -188,22 +193,22 @@ async function mockWorstInsights(page: Page) {
     total: WORST_MERCHANTS.length,
   });
   const market = WORST_MERCHANTS[0];
-  await worstCaseReply(page, `**/merchants/${MARKET_ID}`, (route) =>
-    fulfillJson<MerchantGroup>(route, {
-      ...market,
-      lastDate: '2026-10-28',
-      baseCurrency: 'EUR',
-      paid: market.spent,
-      refunded: '0.00',
-      paymentCount: market.count,
-      averagePayment: market.spent,
-      firstDate: '2025-01-02',
-      firstPaymentDate: '2025-01-02',
-      lastPaymentDate: '2026-10-28',
-      excluded: {missingBaseAmount: 0},
-      variants: [],
-    }),
-  );
+  await mockMarket(page, {
+    ...market,
+    lastDate: '2026-10-28',
+    baseCurrency: 'EUR',
+    paid: market.spent,
+    refunded: '0.00',
+    paymentCount: market.count,
+    averagePayment: market.spent,
+    firstDate: '2025-01-02',
+    firstPaymentDate: '2025-01-02',
+    lastPaymentDate: '2026-10-28',
+    firstCountedDate: '2025-01-02',
+    lastCountedDate: '2026-10-28',
+    excluded: {missingBaseAmount: 0, leftOutOrHidden: 0},
+    variants: [],
+  });
   await worstCaseReply(page, `**/merchants/${MARKET_ID}/periods?**`, (route) =>
     fulfillJson<ScopedMerchantGroupPeriods>(route, {
       baseCurrency: 'EUR',
@@ -302,61 +307,65 @@ async function openLayout(page: Page, {name, width, theme}: Layout) {
   return {errors, capture};
 }
 
-async function expectSpendingTabFits(page: Page, layout: Layout) {
+async function expectSpendingTabFits(
+  page: Page,
+  layout: Layout,
+  {view, address, period, lists: names}: (typeof SPENDING_VIEWS)[number],
+) {
   const {width, theme} = layout;
   const {errors, capture} = await openLayout(page, layout);
-  for (const {view, address, period, lists: names} of SPENDING_VIEWS) {
-    await page.goto(address);
-    const categories = page.getByRole('region', {name: 'By category'});
-    await expect(categories.getByRole('listitem').first()).toBeVisible();
-    const lists = names.map((name) => page.getByRole('region', {name}));
-    for (const list of lists) await expect(list.getByRole('listitem').first()).toBeVisible();
-    const purchase = lists[0].getByRole('link').first();
-    expect.soft((await boxOf(purchase)).height).toBe(60);
-    expect.soft((await boxOf(purchase.getByTestId('merchant-logo-tile'))).height).toBe(36);
-    await expectFits(page, theme, width);
-    await capture(`insights-spending-${view}`);
-    await expectPhoneHeading(page, width);
-    const inside = async () => {
-      expect.soft(await outside(categories, 'li, li span, svg, svg text')).toEqual([]);
-      for (const list of lists) expect.soft(await outside(list, 'li span, li svg')).toEqual([]);
-    };
+  await page.goto(address);
+  const categories = page.getByRole('region', {name: 'By category'});
+  await expect(categories.getByRole('listitem').first()).toBeVisible();
+  const lists = names.map((name) => page.getByRole('region', {name}));
+  for (const list of lists) await expect(list.getByRole('listitem').first()).toBeVisible();
+  const purchase = lists[0].getByRole('link').first();
+  expect.soft((await boxOf(purchase)).height).toBe(60);
+  expect.soft((await boxOf(purchase.getByTestId('merchant-logo-tile'))).height).toBe(36);
+  await expectFits(page, theme, width);
+  await capture(`insights-spending-${view}`);
+  await expectPhoneHeading(page, width);
+  const inside = async () => {
+    expect.soft(await outside(categories, 'li, li span, svg, svg text')).toEqual([]);
+    for (const list of lists) expect.soft(await outside(list, 'li span, li svg')).toEqual([]);
+  };
+  await inside();
+  await pickPeriodFits(page, period);
+  await atLargeText(page, async () => {
+    await expectNoHorizontalOverflow(page);
     await inside();
     await pickPeriodFits(page, period);
-    await atLargeText(page, async () => {
-      await expectNoHorizontalOverflow(page);
-      await inside();
-      await pickPeriodFits(page, period);
-    });
-  }
+  });
   expect(errors).toEqual([]);
 }
 
-async function expectCashFlowTabFits(page: Page, layout: Layout) {
+async function expectCashFlowTabFits(
+  page: Page,
+  layout: Layout,
+  {view, address, month}: (typeof CASH_FLOW_VIEWS)[number],
+) {
   const {width, theme, extreme} = layout;
   const {errors, capture} = await openLayout(page, layout);
-  for (const {view, address, month} of CASH_FLOW_VIEWS) {
-    await page.goto(`/insights?tab=cash${address}`);
-    const flow = page.getByRole('region', {name: /^Where your money went/});
-    const months = page.getByRole('region', {name: 'Left over each month'});
-    await expect(flow.getByRole('list', {name: 'Went out'})).toBeVisible();
-    await expect(page.getByTestId('balance-line')).toBeVisible();
-    await expect(months.locator('[data-cut]')).toHaveCount(Number(view === extreme));
-    await expectFits(page, theme, width);
-    await capture(`insights-cash-flow-${view}`);
-    const inside = async () => {
-      await readLastMonth(months, month, width);
-      expect.soft(await outside(months, 'li, li span')).toEqual([]);
-      expect.soft(await outside(flow, 'h2, p, li, li span')).toEqual([]);
-      await page.keyboard.press('Escape');
-    };
+  await page.goto(`/insights?tab=cash${address}`);
+  const flow = page.getByRole('region', {name: /^Where your money went/});
+  const months = page.getByRole('region', {name: 'Left over each month'});
+  await expect(flow.getByRole('list', {name: 'Went out'})).toBeVisible();
+  await expect(page.getByTestId('balance-line')).toBeVisible();
+  await expect(months.locator('[data-cut]')).toHaveCount(Number(view === extreme));
+  await expectFits(page, theme, width);
+  await capture(`insights-cash-flow-${view}`);
+  const inside = async () => {
+    await readLastMonth(months, month, width);
+    expect.soft(await outside(months, 'li, li span')).toEqual([]);
+    expect.soft(await outside(flow, 'h2, p, li, li span')).toEqual([]);
+    await page.keyboard.press('Escape');
+  };
+  await inside();
+  await atLargeText(page, async () => {
+    await expectNoHorizontalOverflow(page);
+    expect.soft(await brokenAmounts(page)).toEqual([]);
     await inside();
-    await atLargeText(page, async () => {
-      await expectNoHorizontalOverflow(page);
-      expect.soft(await brokenAmounts(page)).toEqual([]);
-      await inside();
-    });
-  }
+  });
   expect(errors).toEqual([]);
 }
 
@@ -445,9 +454,13 @@ for (const {width, theme} of INSIGHTS_LAYOUTS) {
       await page.clock.setFixedTime(HOME_NOW);
     });
 
-    test('on the spending tab', ({page}) => expectSpendingTabFits(page, layout));
+    for (const spending of SPENDING_VIEWS)
+      test(`on the spending tab for a ${spending.view}`, ({page}) =>
+        expectSpendingTabFits(page, layout, spending));
 
-    test('on the cash flow tab', ({page}) => expectCashFlowTabFits(page, layout));
+    for (const cashFlow of CASH_FLOW_VIEWS)
+      test(`on the cash flow tab for a ${cashFlow.view}`, ({page}) =>
+        expectCashFlowTabFits(page, layout, cashFlow));
 
     test('in a merchant’s details', async ({page}) => {
       const market = await merchantIdOf(page, 'Example Market');
@@ -463,9 +476,13 @@ for (const {width, theme} of INSIGHTS_LAYOUTS) {
 
     test.beforeEach(({page}) => mockWorstInsights(page));
 
-    test('on the spending tab', ({page}) => expectSpendingTabFits(page, layout));
+    for (const spending of SPENDING_VIEWS)
+      test(`on the spending tab for a ${spending.view}`, ({page}) =>
+        expectSpendingTabFits(page, layout, spending));
 
-    test('on the cash flow tab', ({page}) => expectCashFlowTabFits(page, layout));
+    for (const cashFlow of CASH_FLOW_VIEWS)
+      test(`on the cash flow tab for a ${cashFlow.view}`, ({page}) =>
+        expectCashFlowTabFits(page, layout, cashFlow));
 
     test('in a merchant’s details', ({page}) =>
       expectMerchantFits(page, layout, MARKET_ID, WORST_MERCHANTS[0].name));
@@ -497,3 +514,129 @@ for (const width of [1440, 320]) {
     await atLargeText(page, fits);
   });
 }
+
+const brokenWords = (text: Locator) =>
+  text.evaluate((element) => {
+    const node = element.firstChild!;
+    return [...node.textContent!.matchAll(/\p{L}+/gu)]
+      .filter(({0: word, index}) => {
+        const range = document.createRange();
+        range.setStart(node, index);
+        range.setEnd(node, index + word.length);
+        return range.getClientRects().length > 1;
+      })
+      .map(([word]) => word);
+  });
+
+const HUGE = '123456789.01';
+const LAST_DATE = '2026-10-28';
+
+const withoutCountedPayment = (counted: number, figures: Partial<MerchantGroup>) => {
+  const [{name}] = WORST_MERCHANTS;
+  const merchant: MerchantGroup = {
+    ...insightsMerchant(MARKET_ID, name, '0.00', 12345),
+    lastDate: LAST_DATE,
+    baseCurrency: 'EUR',
+    paid: '0.00',
+    refunded: '0.00',
+    paymentCount: 0,
+    averagePayment: null,
+    firstDate: '2025-09-02',
+    firstPaymentDate: null,
+    lastPaymentDate: null,
+    firstCountedDate: counted > 0 ? '2025-10-02' : null,
+    lastCountedDate: counted > 0 ? LAST_DATE : null,
+    excluded: {missingBaseAmount: 0, leftOutOrHidden: 0},
+    variants: [],
+    ...figures,
+  };
+  const {count, spent, received} = merchant;
+  return {
+    ...merchant,
+    excluded: {missingBaseAmount: 0, leftOutOrHidden: count - counted},
+    variants: FREE_TEXT.map((text) => ({
+      ...{key: text, name: text, spent, received, count, counted, lastDate: LAST_DATE},
+    })),
+  };
+};
+
+const WORST_HEADLINES = [
+  {
+    what: 'a few payments in no total',
+    merchant: withoutCountedPayment(0, {count: 12}),
+    headline: '12 payments',
+    caption: 'Not in totals · since Sep 2025',
+    facts: [],
+  },
+  {
+    what: 'many payments in no total',
+    merchant: withoutCountedPayment(0, {}),
+    headline: '12,345 payments',
+    caption: 'Not in totals · since Sep 2025',
+    facts: [],
+  },
+  {
+    what: 'a refund and no payment in totals',
+    merchant: withoutCountedPayment(1, {spent: `-${HUGE}`, refunded: HUGE}),
+    headline: '+€123,456,789.01',
+    caption: 'Refunded since Oct 2025',
+    facts: ['12,344 transactions'],
+  },
+  {
+    what: 'income partly in totals',
+    merchant: withoutCountedPayment(11111, {received: HUGE}),
+    headline: '+€123,456,789.01',
+    caption: 'Received across 11,111 payments since Oct 2025',
+    facts: ['2 Oct 2025', '28 Oct 2026', '1,234 transactions'],
+  },
+];
+
+test.describe('a merchant without a counted payment', () => {
+  test.use(MOCKED);
+
+  for (const width of [1440, 320]) {
+    for (const {what, merchant, headline, caption, facts} of WORST_HEADLINES)
+      test(`with ${what} fits at ${width}px`, async ({page}) => {
+        await page.setViewportSize({width, height: 1000});
+        await mockWorstInsights(page);
+        await mockMarket(page, merchant);
+        await page.goto(`/insights?merchant=${MARKET_ID}`);
+        const details = merchantDetails(page, width);
+        const header = details.locator('header').first();
+        await expect(header).toHaveText(`Merchant${headline}${merchant.name}${caption}`);
+        await expect(details.getByRole('definition')).toHaveText(facts);
+        await details.getByRole('button', {name: / names on your statements$/}).click();
+        await expect(details.getByText(/ payments · last 28 Oct$/)).toHaveCount(FREE_TEXT.length);
+        await expectLoaded(details);
+        await animationsSettled(details);
+        await capturePolish(details, `${what}-${width}-100.png`);
+        const fits = async () => {
+          await expectNoHorizontalOverflow(page);
+          expect.soft(await brokenWords(header.getByText(headline, {exact: true}))).toEqual([]);
+          expect.soft(await outside(details, 'button, a, h2, header p, dd, li span')).toEqual([]);
+        };
+        await fits();
+        expect.soft(await brokenAmounts(page)).toEqual([]);
+        await atLargeText(page, async () => {
+          await fits();
+          await capturePolish(details, `${what}-${width}-150.png`);
+        });
+      });
+
+    test(`with no facts and one statement name keeps the panel’s gap above its transactions at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 1000});
+      await mockWorstInsights(page);
+      await mockMarket(page, {...withoutCountedPayment(0, {}), variants: []});
+      await page.goto(`/insights?merchant=${MARKET_ID}`);
+      const details = merchantDetails(page, width);
+      const header = details.locator('header').first();
+      const transactions = details.getByRole('region', {name: 'Transactions'});
+      await expect(transactions.getByRole('listitem').first()).toBeVisible();
+      await animationsSettled(details);
+      const [above, below] = await Promise.all([boxOf(header), boxOf(transactions)]);
+      expect(below.y - above.y - above.height).toBeCloseTo(20, 1);
+    });
+  }
+});

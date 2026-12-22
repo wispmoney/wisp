@@ -12,9 +12,9 @@ import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
-import {BankingConsentRevocationService} from '@modules/banking/services/banking-consent-revocation.service';
-import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
-import {PendingProviderDeleteService} from '@modules/banking/services/pending-provider-delete.service';
+import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
+import {BankingConsentRevocationService} from '@modules/banking/connections/banking-consent-revocation.service';
+import {PendingProviderDeleteService} from '@modules/banking/connections/pending-provider-delete.service';
 
 import {writeAccountTally} from './account-counts';
 import {removeAccountRedisKeys} from './account-redis-keys';
@@ -22,7 +22,6 @@ import {AccountService} from './account.service';
 import {TwoFactorService} from './two-factor.service';
 
 export const ACCOUNT_DELETED_EMAIL_SUBJECT = 'Your Wisp account has been deleted';
-export const ACCOUNT_DELETED_MESSAGE = 'Account deleted.';
 
 function connectionsWithSession(repository: Repository<BankConnection>, accountId: Account['id']) {
 	return repository.find({
@@ -54,7 +53,6 @@ export class AccountDeletionService {
 		const account = await this.accountService.findById(accountId);
 		await this.twoFactorService.confirmIdentity(account, password, twoFactorCode);
 		await this.remove(account, {farewell: true});
-		return {message: ACCOUNT_DELETED_MESSAGE};
 	}
 
 	async remove(account: Account, {farewell}: {farewell: boolean}): Promise<void> {

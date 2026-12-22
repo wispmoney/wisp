@@ -9,20 +9,3 @@ export function parseRetryAfter(response: Response): number | undefined {
 
   return Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
 }
-
-export function formatRetryAfter(seconds: number | null | undefined): string {
-  if (seconds === null || seconds === undefined) return 'Try again later.';
-
-  const roundedSeconds = Math.max(1, Math.ceil(seconds));
-  if (roundedSeconds < 60) {
-    return `Try again in about ${roundedSeconds} second${roundedSeconds === 1 ? '' : 's'}.`;
-  }
-
-  const roundedMinutes = Math.ceil(roundedSeconds / 60);
-  if (roundedMinutes < 60) {
-    return `Try again in about ${roundedMinutes} minute${roundedMinutes === 1 ? '' : 's'}.`;
-  }
-
-  const roundedHours = Math.ceil(roundedMinutes / 60);
-  return `Try again in about ${roundedHours} hour${roundedHours === 1 ? '' : 's'}.`;
-}

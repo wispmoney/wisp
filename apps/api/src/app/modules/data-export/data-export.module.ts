@@ -3,10 +3,10 @@ import {Module} from '@nestjs/common';
 import {TypeOrmModule} from '@nestjs/typeorm';
 
 import {EmailModule} from '@core/email/email.module';
-import {DATA_EXPORT_QUEUE} from '@core/queue/queue.constants';
 import {AccountModule} from '@modules/account/account.module';
 
 import {DataExportController} from './api/data-export.controller';
+import {DATA_EXPORT_QUEUE} from './data-export-queue.constants';
 import {DataExport} from './data-export.entity';
 import {DataExportProcessor} from './data-export.processor';
 import {DataExportService} from './data-export.service';

@@ -1,4 +1,7 @@
-import type {BankImportFormat} from './imports.js';
+import {z} from 'zod';
+
+import {type BankImportFormat, bankNameText} from './imports.js';
+import {countryCode} from './request-fields.js';
 
 /** A reader for a whole standard file format, as opposed to one bank's built-in CSV or XLSX layout. */
 export type BankStandardFormat = Exclude<BankImportFormat, 'csv' | 'mixed'>;
@@ -185,7 +188,7 @@ export const BANK_LIST: readonly Bank[] = [
 		exportSteps: {
 			steps: [
 				'In the Revolut app, tap "Home" and choose the currency account.',
-				'Tap "More (...)", then "Statement".',
+				'Tap "More (…)", then "Statement".',
 				'Choose the timeframe and Excel, then tap "Generate".',
 			],
 			file: 'Excel',
@@ -621,7 +624,7 @@ export const BANK_LIST: readonly Bank[] = [
 				'In easy eBanking, go to "Finanzübersicht" (financial overview).',
 				'Open "Umsatzanzeige" (transaction view) and search or filter the period.',
 				'Export as CSV. The file holds every transaction the search finds, not only those on screen.',
-				"Wisp also reads an easybank credit card's CSV file; easybank's help does not describe its download.",
+				"You can also import an easybank credit card's CSV file; easybank's help does not describe its download.",
 			],
 			file: 'CSV',
 		},
@@ -638,7 +641,7 @@ export const BANK_LIST: readonly Bank[] = [
 				'In KBC Touch, go to "Betalen" (payments), then "Zoeken en Rapporten" (search and reports).',
 				"Search the account's transactions for the period you want.",
 				'Click "Downloaden" (download) and choose CSV, not PDF.',
-				"Wisp also reads a KBC credit card's CSV file; KBC's pages do not describe its download.",
+				"You can also import a KBC credit card's CSV file; KBC's pages do not describe its download.",
 			],
 			file: 'CSV',
 		},
@@ -880,7 +883,7 @@ export const BANK_LIST: readonly Bank[] = [
 
 /** What to look for at a bank the list does not name. */
 export const OTHER_BANK_EXPORT_TEXT =
-	'Look first for a download named CAMT (camt.053), MT940 or OFX: Wisp reads those most reliably. If your bank offers only CSV or Excel, choose CSV, or Excel saved as .xlsx; old .xls files are not read. Never choose PDF. In the website or app, open your account, then its transaction list, set the widest date range the bank allows, and look for a Download or Export button, usually above the list. If you cannot find one, search the help section for "export" or "download transactions".';
+	'Look first for a download named CAMT (camt.053), MT940 or OFX: those are read most reliably. If your bank offers only CSV or Excel, choose CSV, or Excel saved as .xlsx; old .xls files are not read. Never choose PDF. In the website or app, open your account, then its transaction list, set the widest date range the bank allows, and look for a Download or Export button, usually above the list. If you cannot find one, search the help section for "export" or "download transactions".';
 
 /** The pick for a bank the list does not name ("Another bank"); no bank in `BANK_LIST` takes this id. */
 export const OTHER_BANK_ID = 'other';
@@ -910,11 +913,22 @@ export const BANK_REQUEST_MAX_PER_DAY = 5;
  * `POST /bank-imports/bank-requests` (204, no body): asks Wisp to read a bank's files. No file is sent and no reply
  * follows.
  */
-export type CreateBankRequest = {
-	/** 1 to `BANK_REQUEST_MAX_NAME_LENGTH` characters once trimmed. */
-	bankName: string;
+export const createBankRequestSchema = z.object({
+	/** 1 to `BANK_REQUEST_MAX_NAME_LENGTH` characters once control characters are spaces and spacing is cut and collapsed. */
+	bankName: bankNameText(BANK_REQUEST_MAX_NAME_LENGTH),
 	/** ISO 3166-1 alpha-2, upper case. */
-	country: string;
+	country: countryCode(),
 	/** At least one, each once. */
-	fileTypes: BankRequestFileType[];
+	fileTypes: z
+		.array(z.enum(BANK_REQUEST_FILE_TYPES))
+		.min(1)
+		.refine((types) => new Set(types).size === types.length, 'Must not repeat a file type.'),
+});
+export type CreateBankRequest = z.output<typeof createBankRequestSchema>;
+
+/** Why `GET /bank-connections/aspsps/logos/:country/:name` answered 404: Wisp has no logo for that bank. */
+export type BankLogoErrorCode = 'bank_logo_not_found';
+
+export const BANK_LOGO_ERROR_MESSAGES: Record<BankLogoErrorCode, string> = {
+	bank_logo_not_found: "Couldn't find this bank's logo.",
 };

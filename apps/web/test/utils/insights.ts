@@ -1,7 +1,12 @@
 import {type Locator, type Page, expect} from '@playwright/test';
-import type {TestBankDataRequest} from '@wisp/contracts';
+import type {
+  MerchantGroupsQuery,
+  MerchantGroupsResponse,
+  TestBankDataRequest,
+} from '@wisp/contracts';
 
 import {HOME_NOW} from '../data/home-bank-data.data';
+import {API_URL} from '../fixtures';
 
 export type BankData = (data: TestBankDataRequest) => Promise<unknown>;
 
@@ -25,9 +30,11 @@ export const byCategory = (page: Page) => page.getByRole('region', {name: 'By ca
 export const categoryRows = (page: Page) => byCategory(page).getByRole('listitem');
 export const byMerchant = (page: Page) => page.getByRole('region', {name: 'By merchant'});
 export async function merchantIdOf(page: Page, name: string) {
-  await page.goto('/insights?period=2026-10&by=merchant');
-  const link = byMerchant(page).getByRole('link', {name: new RegExp(`^${name} `)});
-  return new URL((await link.getAttribute('href'))!, page.url()).searchParams.get('merchant')!;
+  const search = new URLSearchParams({search: name} satisfies MerchantGroupsQuery);
+  const response = await page.request.get(`${API_URL}/merchants?${search}`);
+  expect(response.status()).toBe(200);
+  const {merchants} = (await response.json()) as MerchantGroupsResponse;
+  return merchants.find((merchant) => merchant.name === name)!.id;
 }
 export const byTag = (page: Page) => page.getByRole('region', {name: 'By tag'});
 export const groupBy = (page: Page, name: string) =>

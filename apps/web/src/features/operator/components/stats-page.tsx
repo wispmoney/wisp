@@ -1,5 +1,10 @@
 import {Link} from '@tanstack/react-router';
-import type {OperatorCounts, OperatorErrorCode, OperatorStats} from '@wisp/contracts';
+import {
+  OPERATOR_ERROR_COPY,
+  type OperatorCounts,
+  type OperatorErrorCode,
+  type OperatorStats,
+} from '@wisp/contracts';
 import {format} from 'date-fns';
 import {LockKeyhole} from 'lucide-react';
 import {useId, useState} from 'react';
@@ -37,21 +42,17 @@ export function StatsPage() {
   if (isPending) return null;
   if (error) {
     const refusal = operatorRefusal(error);
-    if (refusal) return <Refusal code={refusal} message={error.message} />;
+    if (refusal) return <Refusal code={refusal} />;
     return <LoadErrorState title="Couldn't load the stats" error={error} onRetry={refetch} />;
   }
   return <Stats stats={data} />;
 }
 
-function Refusal({code, message}: {code: OperatorErrorCode; message: string}) {
+function Refusal({code}: {code: OperatorErrorCode}) {
   const {logOut, isPending} = useLogOut();
-  const titles: Record<OperatorErrorCode, string> = {
-    not_operator: 'This page is for the operator',
-    operator_two_factor_off: 'Turn on two-factor authentication',
-    operator_two_factor_session: 'Log in again with your code',
-  };
+  const {title, description} = OPERATOR_ERROR_COPY[code];
   return (
-    <StateMessage icon={LockKeyhole} title={titles[code]} description={message} titleAs='h2'>
+    <StateMessage icon={LockKeyhole} title={title} description={description} titleAs='h2'>
       {code === 'operator_two_factor_off' && (
         <Button asChild>
           <Link to='/settings/security'>Open Security</Link>

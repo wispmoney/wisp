@@ -1,13 +1,21 @@
-import {Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put} from '@nestjs/common';
+import {Body, Controller, Get, HttpCode, Param, Post, Put} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
-import type {ImportReminder, ImportReminderList} from '@wisp/contracts';
+import {
+	type ImportReminder,
+	type ImportReminderList,
+	type ImportReminderUnsubscribe,
+	type ImportReminderUpdate,
+	importReminderUnsubscribeSchema,
+	importReminderUpdateSchema,
+} from '@wisp/contracts';
 
+import {UuidPipe} from '@core/validation/uuid.pipe';
+import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {Public} from '@modules/auth/decorators/public.decorator';
 
 import {ImportReminderService} from '../import-reminder.service';
-import {ImportReminderUnsubscribeDto, ImportReminderUpdateDto} from './import-reminder.dto';
 
 @Controller('import-reminders')
 export class ImportReminderController {
@@ -21,8 +29,8 @@ export class ImportReminderController {
 	@Put(':bankAccountId')
 	update(
 		@CurrentAccount() account: Account,
-		@Param('bankAccountId', ParseUUIDPipe) bankAccountId: string,
-		@Body() dto: ImportReminderUpdateDto,
+		@Param('bankAccountId', new UuidPipe()) bankAccountId: string,
+		@Body(new ZodValidationPipe(importReminderUpdateSchema)) dto: ImportReminderUpdate,
 	): Promise<ImportReminder> {
 		return this.importReminderService.update(account.id, bankAccountId, dto.day);
 	}
@@ -31,7 +39,9 @@ export class ImportReminderController {
 	@Post('unsubscribe')
 	@HttpCode(204)
 	@Throttle({default: {limit: 6, ttl: minutes(1)}})
-	async unsubscribe(@Body() dto: ImportReminderUnsubscribeDto): Promise<void> {
+	async unsubscribe(
+		@Body(new ZodValidationPipe(importReminderUnsubscribeSchema)) dto: ImportReminderUnsubscribe,
+	): Promise<void> {
 		await this.importReminderService.unsubscribe(dto.token);
 	}
 }

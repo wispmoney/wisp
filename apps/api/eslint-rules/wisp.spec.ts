@@ -38,7 +38,7 @@ ruleTester.run('wisp/module-boundaries', wisp.rules['module-boundaries'], {
 		},
 		{
 			code: "import {BankAccount} from '../bank-account.entity';",
-			filename: inApi('src/app/modules/banking/services/x.service.ts'),
+			filename: inApi('src/app/modules/banking/sync/x.service.ts'),
 		},
 		{
 			code: "import {Public} from '@modules/auth/decorators/public.decorator';",
@@ -64,7 +64,7 @@ ruleTester.run('wisp/module-boundaries', wisp.rules['module-boundaries'], {
 		},
 		{
 			code: "export {Account} from '../../account/account.entity';",
-			filename: inApi('src/app/modules/banking/services/x.ts'),
+			filename: inApi('src/app/modules/banking/sync/x.ts'),
 			errors: [{messageId: 'alias', data: {module: 'account'}}],
 		},
 	],
@@ -73,12 +73,44 @@ ruleTester.run('wisp/module-boundaries', wisp.rules['module-boundaries'], {
 ruleTester.run('wisp/service-errors', wisp.rules['service-errors'], {
 	valid: [
 		"throw new BankingAuthorizationStateError('state_superseded');",
-		'throw new BadRequestException(MESSAGE);',
+		"throw new WispError(409, 'account_busy', MESSAGE);",
 		'const error = new Error("kept for a cause");',
 	],
 	invalid: [
 		{code: "throw new Error('Bank connection authorization was superseded.');", errors: 1},
 		{code: "throw Error('superseded');", errors: 1},
+	],
+});
+
+ruleTester.run('wisp/http-exceptions', wisp.rules['http-exceptions'], {
+	valid: [
+		"throw new WispError(403, 'bank_sync_not_enabled', MESSAGE);",
+		"import {HttpException} from '@nestjs/common';\nif (error instanceof HttpException) throw error;",
+		"import {Injectable} from '@nestjs/common';\nclass BankingSyncCooldownError extends Error {}",
+		"import {ThrottlerException} from './throttler';\nthrow new ThrottlerException();",
+		"import {Logger} from '@nestjs/common';\nconst logger = new Logger(BankImportService.name);",
+	],
+	invalid: [
+		{code: "import {NotFoundException} from '@nestjs/common';\nthrow new NotFoundException(MESSAGE);", errors: 1},
+		{
+			code: "import {ConflictException as Conflict} from '@nestjs/common';\nclass AccountBusyError extends Conflict {}",
+			errors: 1,
+		},
+		{
+			code: "import {HttpException, HttpStatus} from '@nestjs/common';\nconst Busy = class extends HttpException {};\nthrow new HttpException(BODY, HttpStatus.CONFLICT);",
+			errors: 2,
+		},
+	],
+});
+
+ruleTester.run('wisp/request-limits', wisp.rules['request-limits'], {
+	valid: [
+		"import {Throttle, minutes} from '@nestjs/throttler';",
+		"import {REDIS} from '@core/redis/redis.constants';",
+	],
+	invalid: [
+		{code: "import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';", errors: 1},
+		{code: "import {SlidingWindowLimiter as Limiter} from '../rate-limit/sliding-window-limiter';", errors: 1},
 	],
 });
 
@@ -107,6 +139,8 @@ ruleTester.run('wisp/test-titles', wisp.rules['test-titles'], {
 		"describe('images', () => {});",
 		"it('keeps still images', () => {});",
 		"it.each(['EUR'])('reports balances in %s', check);",
+		"it('refuses a currency the ECB stopped publishing', () => {});",
+		"expect(message).toBe('This link no longer works.');",
 	],
 	invalid: [
 		{code: "it('still finds a monthly transfer to a person', () => {});", errors: 1},
@@ -117,6 +151,49 @@ ruleTester.run('wisp/test-titles', wisp.rules['test-titles'], {
 		{code: "describe.each([1])('still handles %s', () => {});", errors: 1},
 		{code: "describe('still sends one email', () => {});", errors: 1},
 		{code: "it.each`a\n${1}`('still handles $a', check);", errors: 1},
+		{code: "it('sends an alert that no longer applies', () => {});", errors: 1},
+		{code: "describe('No longer synced accounts', () => {});", errors: 1},
+		{code: "it('reads the code instead of the description', () => {});", errors: 1},
+		{code: 'it(`shows ${name} instead of its id`, () => {});', errors: 1},
+		{code: "it.each([1])('drops %s when it no longer matches', check);", errors: 1},
+	],
+});
+
+const typedRuleTester = new RuleTester({
+	languageOptions: {
+		parser: tsParser,
+		parserOptions: {
+			projectService: {allowDefaultProject: ['*.ts']},
+			tsconfigRootDir: path.join(API, 'eslint-rules'),
+		},
+	},
+});
+const spied = (code: string) => ({
+	filename: inApi('eslint-rules/spied.ts'),
+	options: [{allow: ['Clock', 'Fetcher', 'globalThis.fetch', 'DateConstructor']}],
+	code: `class Clock { now() {} }
+class Fetcher { fetch() {} }
+class SyncService { clock = new Clock(); run() {} }
+declare const app: {get<T>(type: new () => T): T};
+declare const service: SyncService;
+${code}`,
+});
+
+typedRuleTester.run('wisp/spy-seams', wisp.rules['spy-seams'], {
+	valid: [
+		spied("jest.spyOn(app.get(Clock), 'now');"),
+		spied("jest.spyOn(service.clock, 'now');"),
+		spied("jest.spyOn(Fetcher.prototype, 'fetch').mockResolvedValue(undefined);"),
+		spied("jest.spyOn(globalThis, 'fetch');"),
+		spied("jest.spyOn(Date, 'now');"),
+	],
+	invalid: [
+		{...spied("jest.spyOn(service, 'run');"), errors: [{messageId: 'seam', data: {target: 'SyncService.run'}}]},
+		{...spied("jest.spyOn(app.get(SyncService), 'run');"), errors: 1},
+		{...spied("jest.spyOn(SyncService.prototype, 'run');"), errors: 1},
+		{...spied("jest.spyOn(service as unknown as {fetchAccounts(): void}, 'fetchAccounts');"), errors: 1},
+		{...spied("jest.spyOn(service as any, 'run');"), errors: 1},
+		{...spied("jest.spyOn(globalThis, 'setTimeout');"), errors: 1},
 	],
 });
 

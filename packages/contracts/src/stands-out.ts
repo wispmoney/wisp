@@ -1,5 +1,16 @@
 import type {BankTransactionCategory} from './categories.js';
-import type {PeriodInterval, ReportScope, ScopedPeriod} from './dashboard.js';
+import {z} from 'zod';
+
+import {
+	type PeriodInterval,
+	type PeriodScopable,
+	type ReportPeriodQuery,
+	type ReportScope,
+	type ScopedPeriod,
+	periodScopableReportQuery,
+	reportPeriodQueryObject,
+} from './dashboard.js';
+import {queryNumber} from './query.js';
 import type {RecurringPriceChange, RecurringSeriesLine} from './recurring.js';
 import type {BankTransaction} from './transactions.js';
 
@@ -83,3 +94,10 @@ export type ScopedOneOffPurchases = Omit<OneOffPurchases, 'through'> & {
  * from one of them.
  */
 export type ScopedStandsOut = StandsOut & ScopedPeriod & {scope: ReportScope};
+
+const oneOffPurchasesQueryObject = reportPeriodQueryObject.extend({
+	limit: queryNumber(z.int().min(1).max(ONE_OFF_PURCHASES_MAX_LIMIT)).optional(),
+});
+export const scopableOneOffPurchasesQuerySchema = periodScopableReportQuery<OneOffPurchasesQuery>(
+	oneOffPurchasesQueryObject,
+) satisfies z.ZodType<PeriodScopable<OneOffPurchasesQuery, keyof ReportPeriodQuery>>;

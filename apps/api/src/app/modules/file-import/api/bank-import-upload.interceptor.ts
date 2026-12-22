@@ -1,26 +1,24 @@
-import {
-	BadRequestException,
-	CallHandler,
-	ExecutionContext,
-	Injectable,
-	NestInterceptor,
-	PayloadTooLargeException,
-} from '@nestjs/common';
+import {CallHandler, ExecutionContext, Injectable, NestInterceptor, PayloadTooLargeException} from '@nestjs/common';
 import {FilesInterceptor} from '@nestjs/platform-express';
 import type {MulterOptions} from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
 import {Request, Response} from 'express';
 import {Writable} from 'node:stream';
 import {Observable, finalize} from 'rxjs';
 
-import {BankImportRefusalException} from '../bank-import-refusal.exception';
+import {invalidRequest} from '@core/errors/wisp.error';
+
+import {BankImportRefusalError} from '../bank-import-refusal.error';
+import {importRequestError} from '../bank-import-request.error';
+import {BANK_IMPORT_MAPPING_FIELD} from '../layout-correction';
 import {MAX_DROP_BYTES, MAX_FILES_PER_DROP, MAX_FILE_BYTES, MULTIPART_ALLOWANCE_BYTES} from '../parsers/parse-limits';
 import {BankImportUploadQueue, ReleaseUploadSlot, UploadWaitEnded} from './bank-import-upload-queue';
 
 const BANK_IMPORT_FILES_FIELD = 'files';
+const UNEXPECTED_FIELD = 'Unexpected field.';
 export const BANK_IMPORT_ACCOUNT_FIELD = 'bankAccountId';
 export const BANK_IMPORT_ACCOUNT_CHOICES_FIELD = 'accountChoices';
 export const BANK_IMPORT_BANK_FIELD = 'bankId';
-export const BANK_IMPORT_MAPPING_FIELD = 'mapping';
+
 const TEXT_FIELDS: readonly string[] = [
 	BANK_IMPORT_ACCOUNT_FIELD,
 	BANK_IMPORT_ACCOUNT_CHOICES_FIELD,
@@ -42,7 +40,7 @@ function countingStreamHandler(request: UploadRequest, busboy: Writable) {
 		if (received <= MAX_UPLOAD_BYTES) return;
 		stop();
 		request[RELEASE_SLOT]?.();
-		busboy.destroy(new BankImportRefusalException('drop_too_large'));
+		busboy.destroy(new BankImportRefusalError('drop_too_large'));
 	};
 	const stop = () => request.off('data', count);
 	// Node.js: a data listener added in the same tick as the pipe sees every chunk; the pipe still pauses the body for
@@ -66,8 +64,8 @@ const Upload = FilesInterceptor(BANK_IMPORT_FILES_FIELD, MAX_FILES_PER_DROP + 1,
 		const seen = (counted[FILES_SEEN] ?? 0) + 1;
 		counted[FILES_SEEN] = seen;
 		if (file.fieldname !== BANK_IMPORT_FILES_FIELD)
-			return accept(new BadRequestException('Unexpected field.'), false);
-		if (seen > MAX_FILES_PER_DROP) return accept(new BankImportRefusalException('too_many_files'), false);
+			return accept(invalidRequest([{field: file.fieldname, rule: UNEXPECTED_FIELD}]), false);
+		if (seen > MAX_FILES_PER_DROP) return accept(new BankImportRefusalError('too_many_files'), false);
 		accept(null, true);
 	},
 	// Multer: `streamHandler` is its own option, which NestJS's options type does not list.
@@ -98,7 +96,7 @@ export class BankImportUploadInterceptor implements NestInterceptor {
 
 		if (Number(request.headers['content-length']) > MAX_UPLOAD_BYTES) {
 			await discardBody(request);
-			throw new BankImportRefusalException('drop_too_large');
+			throw new BankImportRefusalError('drop_too_large');
 		}
 
 		const release = await this.waitForSlot(request, response);
@@ -108,9 +106,8 @@ export class BankImportUploadInterceptor implements NestInterceptor {
 			const checkedNext: CallHandler = {
 				handle: () => {
 					const body = request.body as Record<string, unknown> | undefined;
-					if (Object.keys(body ?? {}).some((field) => !this.textFields.includes(field))) {
-						throw new BadRequestException('Unexpected field.');
-					}
+					const extraField = Object.keys(body ?? {}).find((field) => !this.textFields.includes(field));
+					if (extraField !== undefined) throw invalidRequest([{field: extraField, rule: UNEXPECTED_FIELD}]);
 					return next.handle();
 				},
 			};
@@ -119,7 +116,7 @@ export class BankImportUploadInterceptor implements NestInterceptor {
 			return handled.pipe(finalize(release));
 		} catch (error) {
 			if (error instanceof PayloadTooLargeException) {
-				throw new BankImportRefusalException('file_too_large', request[FILES_SEEN] ?? null);
+				throw new BankImportRefusalError('file_too_large', request[FILES_SEEN] ?? null);
 			}
 			throw error;
 		} finally {
@@ -137,9 +134,9 @@ export class BankImportUploadInterceptor implements NestInterceptor {
 		} catch (error) {
 			if (error instanceof UploadWaitEnded && error.reason === 'timeout') {
 				response.setHeader('Retry-After', String(BUSY_RETRY_AFTER_SECONDS));
-				throw new BankImportRefusalException('import_busy');
+				throw new BankImportRefusalError('import_busy');
 			}
-			if (error instanceof UploadWaitEnded) throw new BadRequestException(error.message);
+			if (error instanceof UploadWaitEnded) throw importRequestError(400, 'upload_closed');
 			throw error;
 		} finally {
 			response.off('close', onClose);

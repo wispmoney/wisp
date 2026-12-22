@@ -8,6 +8,7 @@ import type {
   BankSyncRun,
   TestBankAccountInput,
   TestBankDataRequest,
+  UpdateBankAccountRequest,
 } from '@wisp/contracts';
 
 import {REFRESH_RESULT} from '../../data/bank-connection.data';
@@ -30,6 +31,7 @@ import {
   mockBankRefresh,
   stackSetting,
 } from '../../utils/api-mocks';
+import {expectLogoPlate} from '../../utils/bank-connections';
 import {connectThroughPicker} from '../../utils/bank-picker';
 import {watchConnections} from '../../utils/bank-refresh';
 import {boxOf, expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
@@ -66,15 +68,6 @@ async function removeConnection(page: Page, connectionId: string) {
     headers: APP_ORIGIN_HEADERS,
   });
   expect(removed.ok()).toBe(true);
-}
-
-function countConnectionReads(page: Page) {
-  const reads = {count: 0};
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (url.origin === API_URL && url.pathname === '/bank-connections') reads.count++;
-  });
-  return reads;
 }
 
 async function withoutBankSync(page: Page) {
@@ -228,13 +221,23 @@ test.describe('a bank sync that is fine for now', () => {
 
   for (const syncStatus of ['QUEUED', 'RUNNING'] as const) {
     test(`keeps ${syncStatus} automatic sync silent while polling`, async ({page, bankData}) => {
-      await bankData(bank({syncStatus, syncedAt: ago(HOUR)}));
-      const reads = countConnectionReads(page);
+      const {connectionId, bankAccounts} = await bankData(bank({syncStatus, syncedAt: ago(HOUR)}));
+      await page.clock.install();
       await page.goto('/accounts');
       const accounts = accountsPage(page);
       await expect(accounts.totalFigure).toHaveText('€1,335.00');
       await expect(accounts.bank(BANK).getByText('Synced 1h ago')).toBeVisible();
-      await expect.poll(() => reads.count, {timeout: 12_000}).toBeGreaterThan(1);
+      const renamed = await page.request.patch(
+        `${API_URL}/bank-connections/${connectionId}/accounts/${bankAccounts[0].id}`,
+        {
+          data: {alias: 'Example Renamed'} satisfies UpdateBankAccountRequest,
+          headers: APP_ORIGIN_HEADERS,
+        },
+      );
+      expect(renamed.ok()).toBe(true);
+      await page.clock.runFor(5_000);
+      await page.clock.resume();
+      await expect(accounts.account('Example Renamed')).toBeVisible();
       await expect(accounts.attention).toHaveCount(0);
       await expect(accounts.main.getByText(/^(Sync failed|Automatic sync is)/)).toHaveCount(0);
     });
@@ -318,52 +321,40 @@ test('returns to the installed app after bank authorization', async ({
   expect(popupOpened).toBe(false);
 });
 
+async function bankWithLogo(page: Page, width: number, theme: 'light' | 'dark') {
+  await page.setViewportSize({width, height: 900});
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await storeTheme(page, theme);
+  const metadataUrl = '/bank-connections/aspsps/logos/NL/example';
+  await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
+    {name: BANK, country: 'NL', logo: {metadataUrl}},
+  ]);
+  await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/**', {
+    url: '/example-neutral.svg',
+  });
+  await bankProvider(page, '**/example-neutral.svg', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="40"><rect width="160" height="40" fill="#000000"/></svg>',
+    }),
+  );
+}
+
 for (const {width, theme} of [
   {width: 1440, theme: 'light'},
   {width: 390, theme: 'dark'},
   {width: 320, theme: 'light'},
 ] as const) {
-  test(`connects, refreshes on opening, and removes a bank at ${width}px in ${theme}`, async ({
+  test(`connects a bank through its consent pages and lists its account under the bank's framed logo at ${width}px in ${theme}`, async ({
     page,
     baseURL,
     bankData,
   }) => {
-    test.setTimeout(20_000);
-    await page.setViewportSize({width, height: 900});
-    await page.emulateMedia({reducedMotion: 'reduce'});
-    await storeTheme(page, theme);
-    const metadataUrl = '/bank-connections/aspsps/logos/NL/example';
-    await mockApi<BankConnectionAspsp[]>(page, '**/bank-connections/aspsps', [
-      {name: BANK, country: 'NL', logo: {metadataUrl}},
-    ]);
-    await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/**', {
-      url: '/example-neutral.svg',
-    });
-    await bankProvider(page, '**/example-neutral.svg', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'image/svg+xml',
-        body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="40"><rect width="160" height="40" fill="#000000"/></svg>',
-      }),
-    );
-    let connectionId = '';
+    await bankWithLogo(page, width, theme);
     let authorizationRequest: unknown;
     let callbackRequest: URL | undefined;
-    let refreshRequests = 0;
-    let releaseRefresh!: () => void;
-    const refreshHeld = new Promise<void>((resolve) => (releaseRefresh = resolve));
-    const connections = await watchConnections(page);
-    await bankSync(page, '**/bank-connections/*/refresh', async (route) => {
-      refreshRequests++;
-      await refreshHeld;
-      connections.change = (connection: BankConnection) => ({
-        bankAccounts: connection.bankAccounts.map((account) => ({
-          ...account,
-          currentBalanceAmount: '1000.00',
-        })),
-      });
-      await fulfillJson<BankSyncRun>(route, REFRESH_RESULT);
-    });
+    await mockBankRefresh(page);
     await bankProvider(page, `${API_URL}/bank-connections/authorize`, async (route) => {
       authorizationRequest = route.request().postDataJSON();
       await fulfillJson<BankConnectionAuthorizationResponse>(
@@ -395,7 +386,7 @@ for (const {width, theme} of [
     // Enable Banking: the callback exchanges the code for the consent the bank gave.
     await bankProvider(page, '**/bank-connections/callback**', async (route) => {
       callbackRequest = new URL(route.request().url());
-      connectionId = (await bankData(bank({syncedAt: null}))).connectionId;
+      await bankData(bank({syncedAt: null}));
       await fulfillRedirect(route, new URL('/accounts?result=connected', baseURL).toString());
     });
 
@@ -419,18 +410,38 @@ for (const {width, theme} of [
     const row = accounts.account('Example Checking');
     await expect(row).toContainText('Current account · ••1234');
     const plate = accounts.bank(BANK).getByTestId('account-bank-logo');
-    await expect(plate).toHaveCSS(
-      'background-color',
-      theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(239, 239, 241)',
-    );
-    await expect(plate).toHaveCSS('border-top-width', '1px');
-    await expect(plate).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
+    await expectLogoPlate(plate);
     const image = plate.locator('img:visible');
     await expect(image).toHaveAttribute('src', /example-neutral\.svg$/);
     await expect(image).toHaveJSProperty('naturalWidth', 160);
     await expect(accounts.accounts).toHaveCount(2);
     await expectNoHorizontalOverflow(page);
+  });
 
+  test(`refreshes a bank on the return from connecting it, and holds its removal until the refresh ends at ${width}px in ${theme}`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankWithLogo(page, width, theme);
+    let refreshRequests = 0;
+    let releaseRefresh!: () => void;
+    const refreshHeld = new Promise<void>((resolve) => (releaseRefresh = resolve));
+    const connections = await watchConnections(page);
+    await bankSync(page, '**/bank-connections/*/refresh', async (route) => {
+      refreshRequests++;
+      await refreshHeld;
+      connections.change = (connection: BankConnection) => ({
+        bankAccounts: connection.bankAccounts.map((account) => ({
+          ...account,
+          currentBalanceAmount: '1000.00',
+        })),
+      });
+      await fulfillJson<BankSyncRun>(route, REFRESH_RESULT);
+    });
+    await bankData(bank({syncedAt: null}));
+    await page.goto('/accounts?result=connected');
+    const accounts = accountsPage(page);
+    const row = accounts.account('Example Checking');
     await row.click();
     await expect(accounts.property('Access until')).toContainText('1 Jan 2030');
     await accounts.removeBank(BANK).click();
@@ -453,6 +464,17 @@ for (const {width, theme} of [
     ).toBeVisible();
     await expectNoHorizontalOverflow(page);
     expect(refreshRequests).toBe(1);
+  });
+
+  test(`removes a bank from an account's panel, which leaves Accounts empty at ${width}px in ${theme}`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankWithLogo(page, width, theme);
+    await mockBankRefresh(page);
+    const {connectionId, bankAccounts} = await bankData(bank());
+    await page.goto(`/accounts?accountId=${bankAccounts[0].id}`);
+    const accounts = accountsPage(page);
     await accounts.removeBank(BANK).click();
     await accounts.removal.getByText('Delete everything', {exact: true}).click();
     await accounts.confirmRemoval.click();

@@ -4,14 +4,14 @@ import {APP_INTERCEPTOR} from '@nestjs/core';
 import {TypeOrmModule} from '@nestjs/typeorm';
 
 import {EmailModule} from '@core/email/email.module';
-import {ACCOUNT_CLEANUP_QUEUE} from '@core/queue/queue.constants';
 import {RedisModule} from '@core/redis/redis.module';
 import {SessionModule} from '@core/session/session.module';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransactionCategorizationModule} from '@modules/banking/categorization/bank-transaction-categorization.module';
-import {BankingAuthorizationStateModule} from '@modules/banking/services/banking-authorization-state.module';
-import {BankingConsentRevocationModule} from '@modules/banking/services/banking-consent-revocation.module';
+import {BankingAuthorizationStateModule} from '@modules/banking/connections/banking-authorization-state.module';
+import {BankingConsentRevocationModule} from '@modules/banking/connections/banking-consent-revocation.module';
 
+import {ACCOUNT_CLEANUP_QUEUE} from './account-cleanup-queue.constants';
 import {AccountCleanupProcessor} from './account-cleanup.processor';
 import {AccountDeletionService} from './account-deletion.service';
 import {AccountTally} from './account-tally.entity';

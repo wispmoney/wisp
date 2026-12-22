@@ -19,9 +19,11 @@ import {
   type BankTransactionTotals,
   type BankTransactionUndoError,
   type BankTransactionsResponse,
-  type CodedErrorResponse,
   type DataCoverage,
   type ErrorResponse,
+  INVALID_REQUEST_CODE,
+  INVALID_REQUEST_MESSAGE,
+  type InvalidRequestError,
   REPORTING_CURRENCIES,
   type RecurringChanges,
   type ReportingCurrency,
@@ -44,11 +46,14 @@ import {countAfterToasts, toasts} from './toasts';
 
 export type MockScope = Page | BrowserContext;
 type ErrorBody =
-  | ErrorResponse
-  | CodedErrorResponse<string>
-  | BankImportError
-  | BankAccountJoinUndoError
-  | BankTransactionUndoError;
+  ErrorResponse | BankImportError | BankAccountJoinUndoError | BankTransactionUndoError;
+
+export const MALFORMED_REQUEST: InvalidRequestError = {
+  statusCode: 400,
+  code: INVALID_REQUEST_CODE,
+  message: INVALID_REQUEST_MESSAGE,
+  fields: [{field: 'example', rule: 'Must be text.'}],
+};
 
 export const TOO_MANY_REQUESTS: ErrorResponse = {
   statusCode: 429,
@@ -227,7 +232,7 @@ export async function expectFailedPageRetried(
   await expect(rows).toHaveCount(loaded);
   await scope.getByRole('button', {name: 'Load more'}).click();
   const toast = toasts(scope.page()).filter({hasText: "Couldn't load more."});
-  await expect(toast).toContainText('Too many requests for now. Try again in about 30 seconds.');
+  await expect(toast).toContainText('Too many requests. Try again in about 30 seconds.');
   expect(await countAfterToasts(scope.page(), scope.page().getByText(/Too many requests/))).toBe(1);
   await expect(rows).toHaveCount(loaded);
   await expect(scope.getByRole('button', {name: 'Load more'})).toBeVisible();

@@ -1,4 +1,10 @@
-import type {BankLogo, TestBankAccountInput} from '@wisp/contracts';
+import type {Page} from '@playwright/test';
+import type {
+  BankLogo,
+  TestBankAccountInput,
+  TestBankDataRequest,
+  TestBankDataResponse,
+} from '@wisp/contracts';
 
 import {MOCK_CONNECTION} from '../../data/bank-connection.data';
 import {expect, statementImport, test} from '../../fixtures';
@@ -25,6 +31,8 @@ import {
   statementFile,
   watchImportPosts,
 } from '../../utils/statement-files';
+
+type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 const LOGO =
   'data:image/svg+xml,' +
@@ -88,11 +96,7 @@ test.describe('which account a statement is', () => {
     expect(sent.uploads).toHaveLength(1);
   });
 
-  test('asks which account a statement is when few of its rows match, then sends the same file with the answer', async ({
-    page,
-    bankData,
-  }) => {
-    await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/**', {url: LOGO});
+  async function askWhichAccount(page: Page, bankData: BankData) {
     await bankData({
       bankName: 'Example Bank',
       bankCountry: 'NL',
@@ -122,9 +126,21 @@ test.describe('which account a statement is', () => {
     const files = statementImport(page);
     await files.open();
     await files.fileInput.setInputFiles([CARD_EXPORT]);
-
     await expect(files.sheet.getByRole('heading', {name: 'Which account is this?'})).toBeVisible();
-    const question = files.sheet.getByRole('group', {name: 'Rabobank · EUR'});
+    return {
+      files,
+      sent,
+      synced,
+      question: files.sheet.getByRole('group', {name: 'Rabobank · EUR'}),
+    };
+  }
+
+  test('asks which account a statement is when few of its rows match, listing every account with its bank and kind', async ({
+    page,
+    bankData,
+  }) => {
+    await mockApi<BankLogo>(page, '**/bank-connections/aspsps/logos/**', {url: LOGO});
+    const {files, question} = await askWhichAccount(page, bankData);
     await expect(
       question.getByText("Few of these transactions match what's already in Example Holder."),
     ).toBeVisible();
@@ -153,7 +169,15 @@ test.describe('which account a statement is', () => {
     await expect(importedTile.locator('svg.lucide-landmark')).toBeVisible();
     const continueButton = files.sheet.getByRole('button', {name: 'Continue'});
     await expect(continueButton).toBeDisabled();
+  });
 
+  test('an answer to which account a statement is sends the same file again with that account', async ({
+    page,
+    bankData,
+  }) => {
+    const {files, sent, synced, question} = await askWhichAccount(page, bankData);
+    const radios = question.getByRole('radio');
+    const continueButton = files.sheet.getByRole('button', {name: 'Continue'});
     await radios.first().focus();
     await page.keyboard.press('Space');
     await page.keyboard.press('ArrowDown');
@@ -174,57 +198,71 @@ test.describe('which account a statement is', () => {
     }
   });
 
-  test('a new account answers the question too, Cancel goes back to choosing files, and a file no question can settle is refused', async ({
-    page,
-    bankData,
-  }) => {
-    await bankData({
-      bankName: 'Rabobank',
-      bankCountry: 'NL',
-      accounts: [
-        holder({iban: EXAMPLE_IBAN}),
-        {name: 'Everyday', iban: EXAMPLE_IBAN, cashAccountType: 'CACC'},
-      ],
-    });
-    const sent = await watchImportPosts(page);
-    await page.goto('/accounts');
-    const files = statementImport(page);
-    await files.open();
-    await files.fileInput.setInputFiles([CARD_EXPORT]);
-    await expect(
-      files.sheet.getByText('You have more than one account this could be.'),
-    ).toBeVisible();
-    await files.sheet.getByRole('button', {name: 'Cancel'}).click();
-    await expect(files.sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
-
-    await files.fileInput.setInputFiles([CARD_EXPORT]);
-    const question = files.sheet.getByRole('group', {name: 'Rabobank · EUR'});
-    const tiles = question.getByTestId('bank-import-account-tile');
-    await expect(tiles).toHaveCount(3);
-    await expect(tiles.last().locator('svg.lucide-plus')).toBeVisible();
-    const [accountTile, newTile] = await Promise.all([boxOf(tiles.first()), boxOf(tiles.last())]);
-    expect(newTile.x).toBe(accountTile.x);
-    expect(newTile.width).toBe(accountTile.width);
-    await question.getByText('A new account').click();
-    await files.sheet.getByRole('button', {name: 'Continue'}).click();
-    await files.confirm();
-    await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
-    expect(JSON.parse(sentForm(sent.uploads[0]).fields.accountChoices)).toEqual({
-      'Rabobank:EUR': 'new',
+  test.describe('with two accounts under one account number', () => {
+    test.beforeEach(async ({bankData}) => {
+      await bankData({
+        bankName: 'Rabobank',
+        bankCountry: 'NL',
+        accounts: [
+          holder({iban: EXAMPLE_IBAN}),
+          {name: 'Everyday', iban: EXAMPLE_IBAN, cashAccountType: 'CACC'},
+        ],
+      });
     });
 
-    await files.done.click();
-    await files.open();
-    await files.fileInput.setInputFiles([
-      statementFile(
-        'statement.xml',
-        camt053({entries: [{amount: '-12.50', day: '2026-04-02', info: 'Example Shop'}]}),
-      ),
-    ]);
-    await expect(files.alert).toContainText(
-      'This file fits more than one account' +
-        'More than one of your accounts has the account number this file names. Nothing was imported.',
-    );
+    test('Cancel on the account question goes back to choosing files, where the same file can be chosen again', async ({
+      page,
+    }) => {
+      await page.goto('/accounts');
+      const files = statementImport(page);
+      await files.open();
+      await files.fileInput.setInputFiles([CARD_EXPORT]);
+      const asked = files.sheet.getByText('You have more than one account this could be.');
+      await expect(asked).toBeVisible();
+      await files.sheet.getByRole('button', {name: 'Cancel'}).click();
+      await expect(files.sheet.getByRole('heading', {name: 'Import a file'})).toBeVisible();
+      await files.fileInput.setInputFiles([CARD_EXPORT]);
+      await expect(asked).toBeVisible();
+    });
+
+    test('a new account answers the account question too', async ({page}) => {
+      const sent = await watchImportPosts(page);
+      await page.goto('/accounts');
+      const files = statementImport(page);
+      await files.open();
+      await files.fileInput.setInputFiles([CARD_EXPORT]);
+      const question = files.sheet.getByRole('group', {name: 'Rabobank · EUR'});
+      const tiles = question.getByTestId('bank-import-account-tile');
+      await expect(tiles).toHaveCount(3);
+      await expect(tiles.last().locator('svg.lucide-plus')).toBeVisible();
+      await animationsSettled(files.sheet);
+      const [accountTile, newTile] = await Promise.all([boxOf(tiles.first()), boxOf(tiles.last())]);
+      expect(newTile.x).toBe(accountTile.x);
+      expect(newTile.width).toBe(accountTile.width);
+      await question.getByText('A new account').click();
+      await files.sheet.getByRole('button', {name: 'Continue'}).click();
+      await files.confirm();
+      await expect(files.sheet.getByRole('heading', {name: 'Imported 1 file'})).toBeVisible();
+      expect(JSON.parse(sentForm(sent.uploads[0]).fields.accountChoices)).toEqual({
+        'Rabobank:EUR': 'new',
+      });
+    });
+
+    test('a statement whose account number both accounts have is refused', async ({page}) => {
+      await page.goto('/accounts');
+      const files = statementImport(page);
+      await files.open();
+      await files.fileInput.setInputFiles([
+        statementFile(
+          'statement.xml',
+          camt053({entries: [{amount: '-12.50', day: '2026-04-02', info: 'Example Shop'}]}),
+        ),
+      ]);
+      await expect(files.alert).toContainText(
+        'This file fits more than one account' +
+          'More than one of your accounts has the account number this file names. Nothing was imported.',
+      );
+    });
   });
 });
 

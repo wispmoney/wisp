@@ -83,7 +83,36 @@ const moduleBoundaries = {
 
 const serviceErrors = restrictedSyntax('A service throws typed errors.', {
 	"ThrowStatement > :matches(NewExpression, CallExpression)[callee.name='Error']":
-		'A service throws a typed error (`errors/`) or an HTTP exception, never a bare `Error`.',
+		'A service throws a typed error (`errors/`) or a `WispError`, never a bare `Error`.',
+});
+
+const HTTP_EXCEPTION = `Outside controllers, guards and pipes, a refusal is a WispError with a contract error code (WispError.family builds it), which the global exception filter turns into the one error body; an error class whose message can reach a client extends WispError (apps/api/docs/errors.md, "Throwing a refusal").`;
+const httpExceptions = {
+	meta: {
+		type: 'problem',
+		docs: {description: 'Services throw Wisp errors, not HTTP exceptions.'},
+		schema: [],
+		messages: {httpException: HTTP_EXCEPTION},
+	},
+	create(context) {
+		const exceptions = new Set();
+		function check(node, name) {
+			if (name?.type === 'Identifier' && exceptions.has(name.name))
+				context.report({node, messageId: 'httpException'});
+		}
+		return {
+			"ImportDeclaration[source.value='@nestjs/common'] ImportSpecifier[imported.name=/Exception$/]"(node) {
+				exceptions.add(node.local.name);
+			},
+			NewExpression: (node) => check(node, node.callee),
+			'ClassDeclaration, ClassExpression': (node) => check(node, node.superClass),
+		};
+	},
+};
+
+const REQUEST_LIMIT = `A request limit is a named @Throttle window. sliding-window-limiter.ts is only for a limit that must stay silent inside a flow, in a file eslint.config.js allows (apps/api/docs/request-limits.md, "Which limiter").`;
+const requestLimits = restrictedSyntax('Request limits are throttler windows.', {
+	"ImportSpecifier[imported.name='SlidingWindowLimiter']": REQUEST_LIMIT,
 });
 
 const positionalDoubles = restrictedSyntax('Test doubles are passed by name.', {
@@ -216,20 +245,60 @@ const TEST_CALL = `:matches(${[
 	`CallExpression[callee.callee.object.name=${TEST_FUNCTION}]`,
 	`CallExpression[callee.tag.object.name=${TEST_FUNCTION}]`,
 ].join(', ')})`;
-const STILL = 'Name the test for what the software does now; `still …` describes a change (AGENTS.md, Writing tests).';
+const CHANGE_TITLE =
+	'Name the test for what the software does now; a leading `still`, `no longer` and `instead of` describe a change (AGENTS.md, Writing tests).';
+const CHANGE_WORDS = '\\b(no longer|instead of)\\b';
 const testTitles = restrictedSyntax('Test titles state current behavior.', {
-	[`${TEST_CALL} > Literal.arguments:first-child[value=/^still /i]`]: STILL,
-	[`${TEST_CALL} > TemplateLiteral.arguments:first-child > TemplateElement:first-child[value.raw=/^still /i]`]: STILL,
+	[`${TEST_CALL} > Literal.arguments:first-child[value=/^still |${CHANGE_WORDS}/i]`]: CHANGE_TITLE,
+	[`${TEST_CALL} > TemplateLiteral.arguments:first-child > TemplateElement:first-child[value.raw=/^still /i]`]:
+		CHANGE_TITLE,
+	[`${TEST_CALL} > TemplateLiteral.arguments:first-child > TemplateElement[value.raw=/${CHANGE_WORDS}/i]`]:
+		CHANGE_TITLE,
 });
+
+const spySeams = {
+	meta: {
+		type: 'problem',
+		docs: {description: 'A test spies only on outside providers, clocks, fault seams and loggers.'},
+		schema: [
+			{
+				type: 'object',
+				properties: {allow: {type: 'array', items: {type: 'string'}}},
+				required: ['allow'],
+				additionalProperties: false,
+			},
+		],
+		messages: {
+			seam: 'Assert what `{{target}}` causes (a reply, a stored row, a queued job, an email) instead of spying on it. Spies are for the seams eslint.config.js lists in SPY_SEAMS (apps/api/docs/e2e-and-seeding.md, "Test lint").',
+		},
+	},
+	create(context) {
+		const services = context.sourceCode.parserServices;
+		const allowed = new Set(context.options[0].allow);
+		return {
+			"CallExpression[callee.object.name='jest'][callee.property.name='spyOn']"(node) {
+				const [target, method] = node.arguments;
+				const symbol = services.getTypeAtLocation(target).getSymbol()?.getName() ?? 'an untyped value';
+				const owner = path.basename(symbol.replaceAll('"', ''));
+				const spied = `${owner}.${method?.type === 'Literal' ? method.value : '<computed>'}`;
+				if (!allowed.has(owner) && !allowed.has(spied))
+					context.report({node: target, messageId: 'seam', data: {target: spied}});
+			},
+		};
+	},
+};
 
 module.exports = {
 	rules: {
 		'disable-reason': disableReason,
 		'module-boundaries': moduleBoundaries,
 		'service-errors': serviceErrors,
+		'http-exceptions': httpExceptions,
+		'request-limits': requestLimits,
 		'positional-doubles': positionalDoubles,
 		'forward-ref': forwardRef,
 		'test-titles': testTitles,
+		'spy-seams': spySeams,
 		'row-rules': rowRules,
 		'account-bank': accountBank,
 		'raw-sql': rawSql,

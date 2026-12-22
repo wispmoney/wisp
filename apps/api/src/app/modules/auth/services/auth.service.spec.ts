@@ -66,9 +66,8 @@ describe('AuthService.logOut', () => {
 	it('answers once passport has ended the session', async () => {
 		const {service, request, finish} = build();
 		let settled = false;
-		const logout = service.logOut(request as unknown as Request).then((result) => {
+		const logout = service.logOut(request as unknown as Request).then(() => {
 			settled = true;
-			return result;
 		});
 
 		await new Promise((resolve) => setImmediate(resolve));
@@ -76,7 +75,8 @@ describe('AuthService.logOut', () => {
 		expect(settled).toBe(false);
 
 		finish();
-		await expect(logout).resolves.toEqual({message: 'Logged out.'});
+		await logout;
+		expect(settled).toBe(true);
 	});
 
 	it('fails when the session store cannot end the session', async () => {

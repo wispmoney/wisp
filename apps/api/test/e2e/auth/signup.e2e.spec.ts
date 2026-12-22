@@ -1,15 +1,15 @@
+import {type SignUpRequest, TOO_MANY_REQUESTS_CODE, type TooManyRequestsError} from '@wisp/contracts';
+import Redis from 'ioredis';
 import {Server} from 'node:net';
 import request from 'supertest';
 import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {TOO_MANY_REQUESTS} from '@core/rate-limit/api-messages.constants';
-import {SessionService} from '@core/session/session.service';
+import {CODE_RESEND_DAY_WINDOW, CODE_RESEND_MINUTE_WINDOW, DEFAULT_WINDOW} from '@core/rate-limit/rate-limit.module';
+import {REDIS} from '@core/redis/redis.constants';
+import {sessionGenerationKey} from '@core/session/session.service';
+import {ACCOUNT_CLEANUP_QUEUE, DELETE_UNCONFIRMED_ACCOUNTS_JOB} from '@modules/account/account-cleanup-queue.constants';
 import {Account} from '@modules/account/account.entity';
-import {AccountService} from '@modules/account/account.service';
-import {UnconfirmedAccountCleanupService} from '@modules/account/unconfirmed-account-cleanup.service';
-import {EMAIL_INVALID_TOKEN, EMAIL_VERIFICATION_SENT} from '@modules/auth/api/constants/api-messages.constants';
-import {SignUpDto} from '@modules/auth/api/dtos/signup.dto';
 import {SIGNUP_CODE_MAX_ATTEMPTS, SIGN_UP_ATTEMPT_SUBJECT} from '@modules/auth/services/email-verifier.service';
 
 import {
@@ -21,14 +21,15 @@ import {
 	EMAIL_FROM_E2E,
 	EMAIL_REPLY_TO_E2E,
 	configureEmailSenderE2e,
+	endRequestWindowsE2e,
 	getApp,
 	getSessionCookie,
 	loginAgent,
 	webOrigin,
+	withRequestLimitsE2e,
 } from '../../setup/e2e.setup';
 import {
 	createAccountCredentials,
-	createVerifiedAccount,
 	expectValidationMessage,
 	startLoginPausedAfterPasswordCheck,
 	stopListening,
@@ -36,6 +37,17 @@ import {
 	uniquePassword,
 } from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {listenOnLoopback} from '../../utils/http-server';
+import {runJob} from '../../utils/job-utils';
+import {createOwner} from '../../utils/owner';
+import {holdRedisCommand, sessionKeyPrefix} from '../../utils/redis-hold';
+import {waitFor, waitForLocks} from '../../utils/wait-utils';
+
+const VERIFICATION_CODE_INVALID = {
+	statusCode: 400,
+	code: 'verification_code_invalid',
+	message: 'The code or password is wrong, or the code has expired. Check both, or ask for a new code.',
+};
 
 configureEmailSenderE2e();
 
@@ -90,7 +102,7 @@ describe('AuthController - Signup', () => {
 		it('answers a new, an unconfirmed and a confirmed address alike, without a session', async () => {
 			const unconfirmed = createAccountCredentials();
 			await signUp(unconfirmed);
-			const confirmed = await createVerifiedAccount(httpServer, mailpitApiUrl);
+			const confirmed = await createOwner();
 			await EmailUtils.clearEmails(mailpitApiUrl);
 
 			const replies = await Promise.all(
@@ -100,8 +112,7 @@ describe('AuthController - Signup', () => {
 			);
 
 			for (const reply of replies) {
-				expect(reply.status).toBe(202);
-				expect(reply.body).toEqual({message: EMAIL_VERIFICATION_SENT});
+				expect(reply.status).toBe(204);
 				expect(reply.headers['set-cookie']).toBeUndefined();
 			}
 			await loginAgent(httpServer, confirmed.credentials.email, confirmed.credentials.password);
@@ -126,12 +137,24 @@ describe('AuthController - Signup', () => {
 					)[0].total,
 				);
 			const before = await signUpsToday();
-			await signUp({email, password: uniquePassword()}).expect(202);
-			jest.spyOn(getApp().get(AccountService), 'findByEmail').mockResolvedValueOnce(null);
+			await listenOnLoopback();
+			const saves = dataSource.createQueryRunner();
+			try {
+				await saves.startTransaction();
+				await saves.query('LOCK TABLE "accounts" IN SHARE MODE');
+				const replies = [1, 2].map(() =>
+					signUp({email, password: uniquePassword()}).then(({status}) => status),
+				);
+				await waitForLocks(dataSource, replies.length);
+				expect(await signUpsToday()).toBe(before + 2);
+				await saves.commitTransaction();
+				expect(await Promise.all(replies)).toEqual([204, 204]);
+			} finally {
+				if (saves.isTransactionActive) await saves.rollbackTransaction();
+				await saves.release();
+				await stopListening(httpServer);
+			}
 
-			const reply = await signUp({email, password: uniquePassword()});
-
-			expect([reply.status, reply.body]).toEqual([202, {message: EMAIL_VERIFICATION_SENT}]);
 			expect(await dataSource.getRepository(Account).countBy({email})).toBe(1);
 			expect(await signUpsToday()).toBe(before + 1);
 		});
@@ -140,7 +163,7 @@ describe('AuthController - Signup', () => {
 			const signUpDto = {...createAccountCredentials(), timeZone: 'Europe/Lisbon'};
 			const signedUpFrom = Date.now();
 
-			await signUp(signUpDto).expect(202);
+			await signUp(signUpDto).expect(204);
 
 			const account = await storedAccount(signUpDto.email);
 			expect(account.name).toBe('');
@@ -163,7 +186,7 @@ describe('AuthController - Signup', () => {
 			["the old name of Nepal's time zone", 'Asia/Katmandu', 'Asia/Kathmandu'],
 		])('should store a supported time zone, or the default, for %s', async (_case, timeZone, expected) => {
 			const credentials = createAccountCredentials();
-			await signUp({...credentials, timeZone}).expect(202);
+			await signUp({...credentials, timeZone}).expect(204);
 
 			expect((await storedAccount(credentials.email)).timeZone).toBe(expected);
 		});
@@ -188,23 +211,23 @@ describe('AuthController - Signup', () => {
 			['tags that are not text', {ref: 42, referrer: ['example.com']}, {signUpRef: null, signUpReferrer: null}],
 		])('stores the source tag on the account for %s', async (_case, tag, stored) => {
 			const credentials = createAccountCredentials();
-			await signUp({...credentials, ...tag}).expect(202);
+			await signUp({...credentials, ...tag}).expect(204);
 
 			expect(await storedAccount(credentials.email)).toMatchObject(stored);
 		});
 
 		it('should store the email trimmed and lowercased', async () => {
 			const signUpDto = createAccountCredentials();
-			await signUp({...signUpDto, email: `  ${signUpDto.email.toUpperCase()} `}).expect(202);
+			await signUp({...signUpDto, email: `  ${signUpDto.email.toUpperCase()} `}).expect(204);
 
 			expect((await storedAccount(signUpDto.email)).email).toBe(signUpDto.email.toLowerCase());
 		});
 
-		it.each<[string, Partial<SignUpDto>, RegExp]>([
-			['password is too short', {password: '123'}, /password must be longer than or equal to 8 characters/i],
-			['email is missing', {email: undefined}, /email should not be empty/i],
-			['email is empty', {email: ''}, /email should not be empty/i],
-			['email is not a valid email format', {email: 'not-a-valid-email'}, /email must be an email/i],
+		it.each<[string, Partial<SignUpRequest>, RegExp]>([
+			['password is too short', {password: '123'}, /password: Must contain 8 to 255 characters/],
+			['email is missing', {email: undefined}, /email: Invalid input: expected string, received undefined/],
+			['email is empty', {email: ''}, /email: Must be an email address/],
+			['email is not a valid email format', {email: 'not-a-valid-email'}, /email: Must be an email address/],
 		])('should fail with 400 Bad Request if %s', async (_case, overrides, message) => {
 			const response = await request(httpServer)
 				.post('/auth/signup')
@@ -228,8 +251,7 @@ describe('AuthController - Signup', () => {
 			const stranger = uniqueEmail();
 
 			for (const email of [stranger, UNVERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_EMAIL]) {
-				const reply = await resend(email).expect(200);
-				expect(reply.body).toEqual({message: EMAIL_VERIFICATION_SENT});
+				const reply = await resend(email).expect(204);
 				expect(reply.headers['set-cookie']).toBeUndefined();
 			}
 
@@ -249,11 +271,11 @@ describe('AuthController - Signup', () => {
 
 	describe('POST /auth/signup/verify', () => {
 		let verificationCode: string;
-		let accountCredentials: SignUpDto;
+		let accountCredentials: SignUpRequest;
 
 		beforeEach(async () => {
 			accountCredentials = createAccountCredentials();
-			await signUp(accountCredentials).expect(202);
+			await signUp(accountCredentials).expect(204);
 			verificationCode = await EmailUtils.getVerificationCode(accountCredentials.email, mailpitApiUrl);
 			await EmailUtils.clearEmails(mailpitApiUrl);
 		});
@@ -275,12 +297,12 @@ describe('AuthController - Signup', () => {
 		});
 
 		it('verifies with a resent code once the earlier code has stopped working', async () => {
-			await resend(accountCredentials.email).expect(200);
+			await resend(accountCredentials.email).expect(204);
 
 			const resendCode = await EmailUtils.getVerificationCode(accountCredentials.email, mailpitApiUrl);
 			expect(resendCode).not.toEqual(verificationCode);
 			const oldCodeResponse = await verify(verificationCode).expect(400);
-			expect(oldCodeResponse.body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect(oldCodeResponse.body).toEqual(VERIFICATION_CODE_INVALID);
 
 			await verify(resendCode).expect(200);
 		});
@@ -291,7 +313,7 @@ describe('AuthController - Signup', () => {
 		])('refuses %s without signing in', async (_case, attempt) => {
 			const response = await verify(...attempt()).expect(400);
 
-			expect(response.body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
 			expect(getSessionCookie(response)).toBeUndefined();
 		});
 
@@ -303,9 +325,9 @@ describe('AuthController - Signup', () => {
 			}
 
 			const lockedResponse = await verify(verificationCode).expect(400);
-			expect(lockedResponse.body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect(lockedResponse.body).toEqual(VERIFICATION_CODE_INVALID);
 
-			await resend(accountCredentials.email).expect(200);
+			await resend(accountCredentials.email).expect(204);
 			await verify(await EmailUtils.getVerificationCode(accountCredentials.email, mailpitApiUrl)).expect(200);
 		});
 
@@ -313,13 +335,13 @@ describe('AuthController - Signup', () => {
 			await verify(verificationCode).expect(200);
 
 			const response = await verify(verificationCode).expect(400);
-			expect(response.body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
 		});
 	});
 
 	describe('Repeated sign-ups and codes', () => {
 		let clockOffsetMs = 0;
-		let credentials: SignUpDto;
+		let credentials: SignUpRequest;
 
 		beforeEach(async () => {
 			clockOffsetMs = 0;
@@ -327,7 +349,7 @@ describe('AuthController - Signup', () => {
 			jest.spyOn(Date, 'now').mockImplementation(() => realNow() + clockOffsetMs);
 
 			credentials = createAccountCredentials();
-			await signUp(credentials).expect(202);
+			await signUp(credentials).expect(204);
 		});
 
 		afterEach(async () => {
@@ -339,34 +361,38 @@ describe('AuthController - Signup', () => {
 			return confirm(credentials.email, code, password);
 		}
 
+		async function storedSessionKeys(accountId: string) {
+			const redis = getApp().get<Redis>(REDIS);
+			const keys = await redis.keys(`${sessionKeyPrefix()}*`);
+			const sessions = keys.length === 0 ? [] : await redis.mget(keys);
+			return keys.filter((_key, index) => sessions[index]?.includes(accountId));
+		}
+
 		it('a second sign-up with an unconfirmed address replaces its password and code, and ends the sessions and logins in progress with the old password before its reply', async () => {
 			const firstCode = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
 			const firstSession = await loginAgent(httpServer, credentials.email, credentials.password);
+			await loginAgent(httpServer, credentials.email, credentials.password);
 			const lateLogin = await startLoginPausedAfterPasswordCheck(httpServer, credentials);
 			await EmailUtils.clearEmails(mailpitApiUrl);
 			const newPassword = uniquePassword();
-			const accounts = getApp().get(AccountService);
-			const replace = accounts.replaceUnconfirmedPassword.bind(accounts);
-			let oldCodeRightAfterReplacing: number | undefined;
-			jest.spyOn(accounts, 'replaceUnconfirmedPassword').mockImplementationOnce(async (id, password) => {
-				const replaced = await replace(id, password);
-				oldCodeRightAfterReplacing = (await verify(firstCode, newPassword)).status;
-				return replaced;
-			});
-			const sessions = getApp().get(SessionService);
-			const cleanUp = sessions.revokeEndedCredentials.bind(sessions);
-			let releaseCleanup!: () => void;
-			const cleanupReleased = new Promise<void>((resolve) => (releaseCleanup = resolve));
-			let cleanupDone!: Promise<unknown>;
-			jest.spyOn(sessions, 'revokeEndedCredentials').mockImplementationOnce((id) => {
-				cleanupDone = cleanupReleased.then(() => cleanUp(id));
-				return cleanupDone as ReturnType<typeof cleanUp>;
-			});
+			const account = await storedAccount(credentials.email);
+			const oldSessionKeys = await storedSessionKeys(account.id);
+			expect(oldSessionKeys).toHaveLength(3);
+			const generationKey = sessionGenerationKey(
+				getApp().get(ConfigurationService).get('SESSION_REDIS_KEY'),
+				account.id,
+			);
+			const endingSessions = holdRedisCommand('eval', (args) => args.includes(generationKey));
+			const cleanup = holdRedisCommand('scan', (args) => args.includes(`${sessionKeyPrefix()}*`));
 
 			const replacedFrom = Date.now();
-			await signUp({email: credentials.email, password: newPassword}).expect(202);
+			const replacing = signUp({email: credentials.email, password: newPassword}).then(({status}) => status);
+			await endingSessions.reached;
+			expect((await storedAccount(credentials.email)).password).not.toBe(account.password);
+			await verify(firstCode, newPassword).expect(400);
+			endingSessions.release();
 
-			expect(oldCodeRightAfterReplacing).toBe(400);
+			expect(await replacing).toBe(204);
 			expect((await storedAccount(credentials.email)).passwordChangedAt!.getTime()).toBeGreaterThanOrEqual(
 				replacedFrom,
 			);
@@ -374,11 +400,18 @@ describe('AuthController - Signup', () => {
 			await firstSession.get('/accounts/me').expect(401);
 			await lateLogin.agent.get('/accounts/me').expect(401);
 			const laterSession = await loginAgent(httpServer, credentials.email, newPassword);
-			releaseCleanup();
-			await cleanupDone;
+			await cleanup.reached;
+			cleanup.release();
+			await waitFor(
+				() =>
+					getApp()
+						.get<Redis>(REDIS)
+						.exists(...oldSessionKeys),
+				(kept) => kept === 0,
+			);
 			await laterSession.get('/accounts/me').expect(200);
 			const newCode = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
-			expect((await verify(firstCode, newPassword).expect(400)).body.message).toBe(EMAIL_INVALID_TOKEN);
+			expect((await verify(firstCode, newPassword).expect(400)).body).toEqual(VERIFICATION_CODE_INVALID);
 			await verify(newCode, credentials.password).expect(400);
 			const confirmedSession = request.agent(httpServer);
 			await confirm(credentials.email, newCode, newPassword, confirmedSession).expect(200);
@@ -393,18 +426,18 @@ describe('AuthController - Signup', () => {
 
 		it('deletes accounts still unconfirmed seven days after the first sign-up', async () => {
 			const accounts = getApp().get(DataSource).getRepository(Account);
-			const confirmed = await createVerifiedAccount(httpServer, mailpitApiUrl);
+			const confirmed = await createOwner();
 			const recent = createAccountCredentials();
-			await signUp(recent).expect(202);
+			await signUp(recent).expect(204);
 			const signedUpAt = (daysAgo: number) => new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000 - 60_000);
 			await accounts.update({email: credentials.email}, {createdAt: signedUpAt(7)});
 			await accounts.update({id: confirmed.id}, {createdAt: signedUpAt(30)});
 			await accounts.update({email: recent.email}, {createdAt: signedUpAt(6)});
-			await signUp({email: credentials.email, password: uniquePassword()}).expect(202);
+			await signUp({email: credentials.email, password: uniquePassword()}).expect(204);
 			await EmailUtils.findEmailsByRecipient(credentials.email, mailpitApiUrl);
 			await EmailUtils.clearEmails(mailpitApiUrl);
 
-			await getApp().get(UnconfirmedAccountCleanupService).deleteUnconfirmed();
+			await runJob({queue: ACCOUNT_CLEANUP_QUEUE, job: DELETE_UNCONFIRMED_ACCOUNTS_JOB});
 
 			expect(await accounts.existsBy({email: credentials.email})).toBe(false);
 			expect(await EmailUtils.findEmailByRecipient(credentials.email, mailpitApiUrl)).toBeUndefined();
@@ -412,38 +445,43 @@ describe('AuthController - Signup', () => {
 			expect(await accounts.existsBy({email: recent.email})).toBe(true);
 		});
 
-		it('sends a new code at most once a minute and five times a day, for any address', async () => {
-			await resend(credentials.email).expect(200);
+		it('sends a new code at most once a minute and five times a day per address, refusing new, unconfirmed and confirmed addresses alike', () =>
+			withRequestLimitsE2e(async () => {
+				const tooSoonBodies = [];
+				for (const email of [uniqueEmail(), credentials.email, VERIFIED_ACCOUNT_EMAIL]) {
+					await resend(email).expect(204);
+					tooSoonBodies.push((await resend(email).expect(429)).body);
+				}
+				expect(tooSoonBodies).toEqual(
+					Array(3).fill({
+						statusCode: 429,
+						code: TOO_MANY_REQUESTS_CODE,
+						message: 'Too many requests. Try again in about 1 minute.',
+						retryAfterSeconds: 60,
+					} satisfies TooManyRequestsError),
+				);
 
-			const tooSoon = await resend(credentials.email).expect(429);
-			expect(tooSoon.body).toMatchObject({message: TOO_MANY_REQUESTS});
-			expect(tooSoon.body.retryAfterSeconds).toBeGreaterThan(50);
-			expect(tooSoon.body.retryAfterSeconds).toBeLessThanOrEqual(60);
-			const stranger = uniqueEmail();
-			await resend(stranger).expect(200);
-			expect((await resend(stranger).expect(429)).body).toEqual(tooSoon.body);
+				for (let send = 2; send <= 5; send++) {
+					await endRequestWindowsE2e(DEFAULT_WINDOW, CODE_RESEND_MINUTE_WINDOW);
+					await resend(credentials.email.toUpperCase()).expect(204);
+				}
 
-			for (let send = 2; send <= 5; send++) {
-				clockOffsetMs = (send - 1) * 61_000;
-				await resend(credentials.email).expect(200);
-			}
+				await endRequestWindowsE2e(DEFAULT_WINDOW, CODE_RESEND_MINUTE_WINDOW);
+				const dailyLimit = await resend(credentials.email).expect(429);
+				expect(dailyLimit.body).toMatchObject({code: TOO_MANY_REQUESTS_CODE, retryAfterSeconds: 24 * 60 * 60});
 
-			clockOffsetMs = 5 * 61_000;
-			const dailyLimit = await resend(credentials.email).expect(429);
-			expect(dailyLimit.body.retryAfterSeconds).toBeGreaterThan(23 * 60 * 60);
-
-			await EmailUtils.clearEmails(mailpitApiUrl);
-			clockOffsetMs = 24 * 60 * 60 * 1000 + 1000;
-			await resend(credentials.email).expect(200);
-			expect(await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl)).toMatch(/^\d{6}$/);
-		});
+				await EmailUtils.clearEmails(mailpitApiUrl);
+				await endRequestWindowsE2e(DEFAULT_WINDOW, CODE_RESEND_MINUTE_WINDOW, CODE_RESEND_DAY_WINDOW);
+				await resend(credentials.email).expect(204);
+				expect(await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl)).toMatch(/^\d{6}$/);
+			}));
 
 		it("tells a confirmed address's owner of sign-up attempts at most once an hour and three times a day", async () => {
-			const confirmed = await createVerifiedAccount(httpServer, mailpitApiUrl);
+			const confirmed = await createOwner();
 			const noticesAfter = async (offsetsMinutes: number[]) => {
 				for (const minutes of offsetsMinutes) {
 					clockOffsetMs = minutes * 60_000;
-					await signUp({email: confirmed.credentials.email, password: uniquePassword()}).expect(202);
+					await signUp({email: confirmed.credentials.email, password: uniquePassword()}).expect(204);
 				}
 				return (await EmailUtils.findEmailsByRecipient(confirmed.credentials.email, mailpitApiUrl)).filter(
 					(email) => email.Subject === SIGN_UP_ATTEMPT_SUBJECT,
@@ -458,11 +496,11 @@ describe('AuthController - Signup', () => {
 
 	describe('POST /auth/signup/verify validation', () => {
 		it.each([
-			['malformed code (too short)', {code: '12345'}, /Verification code must be 6 digits/i],
-			['malformed code (non-digit)', {code: 'abcdef'}, /Verification code must be 6 digits/i],
-			['missing code', {}, /code should not be empty/i],
-			['missing email', {code: '123456'}, /email should not be empty/i],
-			['invalid email format', {code: '123456', email: 'not-an-email'}, /email must be an email/i],
+			['malformed code (too short)', {code: '12345'}, /code: Verification code must be 6 digits/],
+			['malformed code (non-digit)', {code: 'abcdef'}, /code: Verification code must be 6 digits/],
+			['missing code', {}, /code: Invalid input: expected string, received undefined/],
+			['missing email', {code: '123456'}, /email: Invalid input: expected string, received undefined/],
+			['invalid email format', {code: '123456', email: 'not-an-email'}, /email: Must be an email address/],
 		])('should fail with 400 Bad Request for %s', async (_case, body, message) => {
 			const response = await request(httpServer)
 				.post('/auth/signup/verify')

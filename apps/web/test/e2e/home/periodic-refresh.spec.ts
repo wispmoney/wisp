@@ -3,6 +3,7 @@ import type {Page, Request} from '@playwright/test';
 import {HOME_NOW, homeBankData, paid, toCategorize} from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
+import {runClock} from '../../utils/clock';
 import {shownPeriod, spentFigure} from '../../utils/insights';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -52,7 +53,7 @@ test('Home refreshes its figures and the review badge every 30 seconds while vis
       },
     ],
   });
-  await page.clock.runFor(29_000);
+  await runClock(page, 29_000);
   expect(reads).toEqual({pace: 1, recurring: 1, review: 1});
   await page.clock.runFor(1_500);
   await expect(home(page).pace.getByText('€1,606', {exact: true})).toBeVisible();
@@ -131,7 +132,7 @@ test('a rate-limited read is reported once, in its place, with the wait, and not
   });
   await page.goto('/');
   await expect(home(page).monthBand.getByRole('alert')).toContainText(
-    "Couldn't load this month's spendingToo many requests for now. Try again in about 1 minute.",
+    "Couldn't load this month's spendingToo many requests. Try again in about 1 minute.",
   );
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
 
@@ -148,6 +149,6 @@ test('Home does not refresh while the tab is hidden', async ({page}) => {
     Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => 'hidden'});
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await page.clock.runFor(95_000);
+  await runClock(page, 95_000);
   expect(reads).toEqual({pace: 1, recurring: 1, review: 1});
 });

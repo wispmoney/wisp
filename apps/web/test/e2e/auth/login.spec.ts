@@ -18,6 +18,7 @@ import {
 import {holdRequests} from '../../utils/api-mocks';
 import {CORRECTED, OTHERS, SHOP, impactStep} from '../../utils/category-correction';
 import {recordAuthPageEntrances} from '../../utils/layout';
+import {expectAskedAgain} from '../../utils/settings';
 import {pickTransactionCategory} from '../../utils/transaction-category';
 
 const WAITING: TestBankTransactionInput[] = ['2026-12-03', '2027-01-15'].map(
@@ -154,7 +155,9 @@ test.describe('Login', () => {
       await context.setOffline(true);
       await context.setOffline(false);
       await signedIn;
-      await expect(page.getByRole('heading', {name: 'Transaction not found'})).toBeVisible();
+      await expect(
+        page.getByRole('heading', {name: "Couldn't find this transaction"}),
+      ).toBeVisible();
       await expect(correction).toBeHidden();
       await expect(note).toBeVisible();
       await showsProfileOf(otherAccount.email);
@@ -173,7 +176,9 @@ test.describe('Login', () => {
       await loginForm(page).logIn(otherAccount.email, otherAccount.password);
       await home(page).arrived();
       await page.goto(transactionUrl);
-      await expect(page.getByRole('heading', {name: 'Transaction not found'})).toBeVisible();
+      await expect(
+        page.getByRole('heading', {name: "Couldn't find this transaction"}),
+      ).toBeVisible();
       await expect(note).toBeVisible();
     });
 
@@ -239,7 +244,7 @@ test.describe('Login', () => {
         name: 'non-existent email',
         email: 'nonexistent@test.com',
         password: 'password',
-        error: 'Invalid email or password.',
+        error: 'The email or password is wrong.',
       },
       {name: 'empty email', email: '', password: 'example-password', error: 'Required'},
       {name: 'empty password', email: 'user@example.com', password: '', error: 'Required'},
@@ -250,10 +255,14 @@ test.describe('Login', () => {
       });
     }
 
-    test('should show error for incorrect password', async ({page, request}) => {
+    test('an incorrect password shows its error and is asked for again', async ({
+      page,
+      request,
+    }) => {
       const account = await createVerifiedAccount(request);
-      await loginForm(page).logIn(account.email, 'wrongpassword');
-      await expect(page.getByText('Invalid email or password.')).toBeVisible();
+      const form = loginForm(page);
+      await form.logIn(account.email, 'wrongpassword');
+      await expectAskedAgain(form.password, 'The email or password is wrong.');
     });
   });
 });

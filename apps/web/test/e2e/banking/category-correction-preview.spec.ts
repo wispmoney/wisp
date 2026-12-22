@@ -154,13 +154,11 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
   test.describe(`category correction at ${viewport.width}px`, () => {
     test.use({viewport});
 
-    test('previews before saving, groups the other payments by the category they move from, and applies only ticked rows', async ({
+    test('previews before saving and groups the other payments by the category they move from', async ({
       page,
       bankData,
     }, testInfo) => {
-      test.slow();
-      const {id, others, writes} = await openCorrection(page, bankData);
-      const details = transactionDetails(page);
+      const {writes} = await openCorrection(page, bankData);
       await pickTransactionCategory(page, 'Travel');
       const step = impactStep(page);
       await expect(step).toBeVisible();
@@ -199,14 +197,8 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       expect(actions.map((box) => box.height)).toEqual(Array(3).fill(actionHeight));
       expect(actions[0].y).toBeLessThan(actions[1].y);
       expect((await boxOf(shoppingRows)).height).toBeGreaterThanOrEqual(44);
-      await step.getByText('Shopping', {exact: true}).click();
-      await expect(shopping).not.toBeChecked();
-      await expect(shoppingRows).toHaveText('0 of 2 payments');
-      await step.getByText('Shopping', {exact: true}).click();
-      await expect(shopping).toBeChecked();
       const firstRow = await boxOf(first.locator('xpath=ancestor::label[1]'));
-      expect(firstRow.height).toBe(60);
-      expect(firstRow.width).toBe((await boxOf(step)).width);
+      expect([firstRow.height, firstRow.width]).toEqual([60, (await boxOf(step)).width]);
       const tile = await boxOf(step.getByTestId('merchant-logo-tile').first());
       expect([tile.width, tile.height]).toEqual([36, 36]);
       await expectNoHorizontalOverflow(page);
@@ -214,7 +206,29 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
-      await third.uncheck();
+    });
+
+    test('applies only the ticked rows, and Escape while saving waits for the save', async ({
+      page,
+      bankData,
+    }) => {
+      const {id, others, writes} = await openCorrection(page, bankData);
+      const details = transactionDetails(page);
+      await pickTransactionCategory(page, 'Travel');
+      const step = impactStep(page);
+      const shopping = step.getByRole('checkbox', {name: 'Shopping to Travel', exact: true});
+      const food = step.getByRole('checkbox', {name: 'Eating out to Travel', exact: true});
+      const shoppingRows = step.getByRole('button', {name: '2 Shopping payments', exact: true});
+      await shoppingRows.click();
+      await expect(shoppingRows).toHaveAttribute('aria-expanded', 'true');
+      await step.getByText('Shopping', {exact: true}).click();
+      await expect(shopping).not.toBeChecked();
+      await expect(shoppingRows).toHaveText('0 of 2 payments');
+      await step.getByText('Shopping', {exact: true}).click();
+      await expect(shopping).toBeChecked();
+      await step
+        .getByRole('checkbox', {name: `${SHOP}, 7 Sep 2026, -€12.00`, exact: true})
+        .uncheck();
       await expect(shopping).toHaveAttribute('aria-checked', 'mixed');
       await expect(shoppingRows).toHaveText('1 of 2 payments');
       await food.uncheck();
@@ -406,41 +420,48 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       expect(writes).toEqual([{id, category: 'TRAVEL', applyToTransactionIds: []}]);
     });
 
-    test('previews AI rechecks, including the capped-result notice', async ({page, bankData}) => {
-      const {id, others, writes} = await openCorrection(page, bankData);
-      const shown = [
-        ...(await Promise.all(others.map((other) => impactRow(page, other)))),
-        ...Array.from({length: 497}, () => ({
-          id: randomUUID(),
-          transactionDate: '2026-08-01',
-          bookingDate: '2026-08-01',
-          displayDescription: SHOP,
-          amount: '-12.00000000',
-          currency: 'EUR',
-          category: 'SHOPPING' as const,
-          categoryStatus: 'COMPLETED' as const,
-          categorySource: 'HISTORY' as const,
-        })),
-      ];
-      await offerRecheck(page, id, shown, 600);
-      await pickTransactionCategory(page, 'Travel');
-      const step = impactStep(
+    for (const {total, notice} of [
+      {total: 600, notice: 'The 100 older payments stay as they are.'},
+      {total: 501, notice: 'The 1 older payment stays as it is.'},
+    ])
+      test(`previews AI rechecks of the newest 500 of ${total}, and says the rest stay as they are`, async ({
         page,
-        `Let AI re-check the newest 500 of 600 other ${SHOP} payments?`,
-      );
-      await expect(step).toContainText('Each can end up in a different category.');
-      await expect(step).toContainText('The 100 older payments stay as they are.');
-      await expect(
-        step.getByRole('checkbox', {name: 'Shopping to AI re-checks', exact: true}),
-      ).toBeChecked();
-      await expect(step.getByText('AI re-checks', {exact: true})).toHaveCount(2);
-      await expect(step.locator('svg.lucide-arrow-right')).toHaveCount(1);
-      await step.getByRole('button', {name: 'Re-check newest 500', exact: true}).click();
-      await expect(step).toBeHidden();
-      expect(writes).toEqual([
-        {id, category: 'TRAVEL', applyToTransactionIds: shown.map((row) => row.id)},
-      ]);
-    });
+        bankData,
+      }) => {
+        const {id, others, writes} = await openCorrection(page, bankData);
+        const shown = [
+          ...(await Promise.all(others.map((other) => impactRow(page, other)))),
+          ...Array.from({length: 497}, () => ({
+            id: randomUUID(),
+            transactionDate: '2026-08-01',
+            bookingDate: '2026-08-01',
+            displayDescription: SHOP,
+            amount: '-12.00000000',
+            currency: 'EUR',
+            category: 'SHOPPING' as const,
+            categoryStatus: 'COMPLETED' as const,
+            categorySource: 'HISTORY' as const,
+          })),
+        ];
+        await offerRecheck(page, id, shown, total);
+        await pickTransactionCategory(page, 'Travel');
+        const step = impactStep(
+          page,
+          `Let AI re-check the newest 500 of ${total} other ${SHOP} payments?`,
+        );
+        await expect(step).toContainText('Each can end up in a different category.');
+        await expect(step).toContainText(notice);
+        await expect(
+          step.getByRole('checkbox', {name: 'Shopping to AI re-checks', exact: true}),
+        ).toBeChecked();
+        await expect(step.getByText('AI re-checks', {exact: true})).toHaveCount(2);
+        await expect(step.locator('svg.lucide-arrow-right')).toHaveCount(1);
+        await step.getByRole('button', {name: 'Re-check newest 500', exact: true}).click();
+        await expect(step).toBeHidden();
+        expect(writes).toEqual([
+          {id, category: 'TRAVEL', applyToTransactionIds: shown.map((row) => row.id)},
+        ]);
+      });
 
     test('does not save after a preview failure, and says when it was rate-limited', async ({
       page,
@@ -452,7 +473,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       });
       await pickTransactionCategory(page, 'Travel');
       await expect(toasts(page)).toContainText(
-        `${PREVIEW_FAILED}Too many requests for now. Try again in a moment.`,
+        `${PREVIEW_FAILED}Too many requests. Try again later.`,
       );
       expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
       await expect(transactionDetails(page).category).toHaveText('Uncategorized');
@@ -496,9 +517,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         await expect(transactionDetails(page).root).toBeHidden();
         await page.clock.runFor(11_000);
         await expect(
-          page.getByTitle(
-            "Wisp is unreachable. It can't save changes until the connection returns.",
-          ),
+          page.getByTitle("Can't reach Wisp. Changes can't be saved until the connection returns."),
         ).toHaveCount(0);
         expect(healthReads).toBe(0);
         const response = page.waitForResponse(preview);

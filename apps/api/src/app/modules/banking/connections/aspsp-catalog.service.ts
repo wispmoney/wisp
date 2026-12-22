@@ -1,0 +1,89 @@
+import {Inject, Injectable, Logger} from '@nestjs/common';
+import type {BankConnectionAspsp} from '@wisp/contracts';
+import Redis from 'ioredis';
+
+import {ConfigurationService} from '@core/config/config.service';
+import {REDIS} from '@core/redis/redis.constants';
+
+import {bankLogoReference} from '../bank-logos/bank-logo-reference';
+import {safeErrorName} from '../banking.utils';
+import {connectionError} from '../errors/banking.error';
+import {providerErrorCode} from '../sync/bank-sync-failure';
+import {EnableBankingClient, EnableBankingClientError} from '../sync/enable-banking.client';
+import {EnableBankingAspsp} from '../sync/enable-banking.types';
+import {ensureBankingIntegrationEnabled} from './bank-connection.utils';
+
+const CACHED_CATALOG_TTL_SECONDS = 60 * 60;
+
+@Injectable()
+export class AspspCatalogService {
+	private readonly logger = new Logger(AspspCatalogService.name);
+
+	constructor(
+		private readonly configurationService: ConfigurationService,
+		private readonly enableBankingClient: EnableBankingClient,
+		@Inject(REDIS) private readonly redis: Redis,
+	) {}
+
+	async findSupportedAspsps(): Promise<BankConnectionAspsp[]> {
+		ensureBankingIntegrationEnabled(this.configurationService);
+		const aspsps = await this.fetchAspsps();
+		const uniqueAspsps = new Map<string, BankConnectionAspsp>();
+
+		for (const {name, country, logoUrl} of aspsps) {
+			const key = `${country}:${name}`;
+			const existing = uniqueAspsps.get(key);
+			if (existing) {
+				if (!existing.logoUrl && logoUrl) existing.logoUrl = logoUrl;
+				continue;
+			}
+
+			uniqueAspsps.set(key, {
+				name,
+				country,
+				...(logoUrl ? {logoUrl} : {}),
+				logo: bankLogoReference(name, country),
+			});
+		}
+
+		return [...uniqueAspsps.values()].sort(
+			(left, right) => left.country.localeCompare(right.country) || left.name.localeCompare(right.name),
+		);
+	}
+
+	async getAspsps(country: string, signal?: AbortSignal): Promise<EnableBankingAspsp[]> {
+		const key = `banking:aspsp-catalog:${country}`;
+		try {
+			const cached = await this.redis.get(key);
+			if (cached) return JSON.parse(cached) as EnableBankingAspsp[];
+		} catch (error) {
+			this.logger.warn(`Bank catalog cache read failed: ${safeErrorName(error)}`);
+		}
+		const aspsps = await this.fetchAspsps(country, signal);
+		try {
+			await this.redis.set(key, JSON.stringify(aspsps), 'EX', CACHED_CATALOG_TTL_SECONDS);
+		} catch (error) {
+			this.logger.warn(`Bank catalog cache write failed: ${safeErrorName(error)}`);
+		}
+		return aspsps;
+	}
+
+	private async fetchAspsps(country?: string, signal?: AbortSignal): Promise<EnableBankingAspsp[]> {
+		try {
+			return await this.enableBankingClient.getAspsps(country, signal);
+		} catch (error) {
+			this.logger.warn(
+				`Bank catalog request${country && /^[A-Z]{2}$/.test(country) ? ` for ${country}` : ''} failed: ${describeFailure(error, signal)}`,
+			);
+			throw connectionError(502, 'banks_unavailable');
+		}
+	}
+}
+
+function describeFailure(error: unknown, signal?: AbortSignal): string {
+	const status =
+		error instanceof EnableBankingClientError && error.providerStatus ? ` HTTP ${error.providerStatus}` : '';
+	if (signal?.aborted) return `cancelled${status}`;
+	if (!(error instanceof EnableBankingClientError)) return safeErrorName(error);
+	return `${providerErrorCode(error)}${status}`;
+}

@@ -8,7 +8,7 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {createBankTransactionCategorizationInputHash} from '../categorization/bank-transaction-categorization-input';
 import {type StoredCategoryFields, storedCategoryFields} from '../categorization/category-fields';
 import {ownedBankAccountSql} from '../owned-rows-sql';
-import {createOwnerScopedQuery} from '../services/bank-transaction-filters';
+import {createOwnerScopedQuery} from '../transactions/bank-transaction-filters';
 import {CorrectionUndoRow} from './correction-undo-row.entity';
 import {CorrectionUndo} from './correction-undo.entity';
 

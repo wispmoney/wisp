@@ -4,7 +4,7 @@ import {FindOperator, Like} from 'typeorm';
 import type {BankAccount} from './bank-account.entity';
 import type {BankConnection} from './bank-connection.entity';
 import type {BankTransaction} from './bank-transaction.entity';
-import {BANK_CONNECTION_PROVIDERS} from './services/banking-sync.constants';
+import {BANK_CONNECTION_PROVIDERS} from './banking-sync.constants';
 
 export type BankIdentity = string & {readonly __brand: 'BankIdentity'};
 

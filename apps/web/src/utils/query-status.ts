@@ -13,5 +13,6 @@ type QueryResult = {
 export function savedDataStatus({data, isPending, isError, error, fetchStatus}: QueryResult) {
   const isPaused = fetchStatus === 'paused';
   if (data === undefined) return {isPending: isPending && !isPaused, isError: isError || isPaused};
-  return {isPending, isError: isError && !(error instanceof NetworkError)};
+  const isShownAsOffline = error instanceof NetworkError && !error.wispAnswers;
+  return {isPending, isError: isError && !isShownAsOffline};
 }

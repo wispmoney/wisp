@@ -42,7 +42,7 @@ const savedAt = (page: Page) =>
     CACHE_KEY,
   );
 const isTransactionsRequest = (url: URL) => url.href.startsWith(`${API_URL}/bank-transactions?`);
-const saveFailedToast = (page: Page) => page.getByText("Wisp can't save data for offline use");
+const saveFailedToast = (page: Page) => page.getByText("Can't save data for offline use");
 
 async function padTransactionPages(page: Page) {
   await worstCaseReply(page, isTransactionsRequest, async (route) => {

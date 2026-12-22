@@ -15,10 +15,6 @@ export function signupCodeKey(prefix: string, accountId: Account['id']) {
 	return `${prefix}:signup:${accountId}`;
 }
 
-export function signupCodeSendsKey(prefix: string, email: Account['email']) {
-	return `${prefix}:signup-sends:${hashSecret(email)}`;
-}
-
 export function addressInUseNoticesKey(prefix: string, email: Account['email']) {
 	return `${prefix}:address-in-use-notices:${hashSecret(email)}`;
 }

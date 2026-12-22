@@ -321,8 +321,7 @@ const HELPER = 'test/utils/api-mocks.ts';
 const typedErrors = [{messageId: 'type'}];
 const contractErrors = [{messageId: 'contract'}];
 const fulfillErrors = [{messageId: 'fulfill'}];
-const CONTRACT_IMPORT =
-  "import type {Account, BankSyncRun, CodedErrorResponse} from '@wisp/contracts';";
+const CONTRACT_IMPORT = "import type {Account, BankSyncRun, ErrorResponse} from '@wisp/contracts';";
 
 ruleTester.run('typed-mock', playwright.rules['typed-mock'], {
   valid: [
@@ -337,7 +336,7 @@ ruleTester.run('typed-mock', playwright.rules['typed-mock'], {
     {
       name: 'a list, a union, a coded error or null from the contracts',
       code: `${CONTRACT_IMPORT}\n${inTest(
-        `await mockApi<Account[]>(page, a, []); await mockApi<Account | null>(page, b, null); await mockApi<CodedErrorResponse<typeof CODE>>(page, c, body);`,
+        `await mockApi<Account[]>(page, a, []); await mockApi<Account | null>(page, b, null); await mockApi<ErrorResponse<typeof CODE>>(page, c, body);`,
       )}`,
     },
     {
@@ -486,6 +485,38 @@ ruleTester.run('seeded-account', playwright.rules['seeded-account'], {
       code: inTest('const email = `Verified@Test.com`;'),
       options: seeded,
       errors: seededErrors,
+    },
+  ],
+});
+
+const checks = (count: number) =>
+  inTest(`await page.goto('/');${'\nawait expect(page).toHaveURL("/");'.repeat(count)}`);
+const cap = [{max: 20}];
+
+ruleTester.run('max-checks', playwright.rules['max-checks'], {
+  valid: [
+    {name: 'a test with 20 checks', code: checks(20), options: cap},
+    {name: 'two tests with 20 checks each', code: `${checks(20)} ${checks(20)}`, options: cap},
+    {
+      name: 'a helper declared outside the tests, with 21 checks',
+      code: `async function opens() {${'\nawait expect(page).toHaveURL("/");'.repeat(21)}\n} ${checks(20)}`,
+      options: cap,
+    },
+  ],
+  invalid: [
+    {
+      name: 'a test with 25 checks, reported once at its 21st',
+      code: checks(25),
+      options: cap,
+      errors: [{messageId: 'tooMany', line: 22}],
+    },
+    {
+      name: 'checks in a step and in a callback count toward their test',
+      code: inTest(
+        `await test.step('opens', async () => {${'\nawait expect(page).toHaveURL("/");'.repeat(20)}\n}); const later = () => expect.soft(page).toHaveURL("/");`,
+      ),
+      options: cap,
+      errors: [{messageId: 'tooMany', line: 22}],
     },
   ],
 });

@@ -1,6 +1,6 @@
 import {Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import type {BankTransactionCategory} from '@wisp/contracts';
+import {type BankTransactionCategory, MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS} from '@wisp/contracts';
 import {EntityManager, Repository, SelectQueryBuilder, UpdateQueryBuilder} from 'typeorm';
 
 import {Clock} from '@core/time/clock';
@@ -19,7 +19,7 @@ import {
 	recordCorrection,
 } from '../corrections/correction-records';
 import {ownedBankAccountSql} from '../owned-rows-sql';
-import {AccountHistoryWriterService} from '../services/account-history-writer.service';
+import {AccountHistoryWriterService} from '../transactions/account-history-writer.service';
 import {createBankTransactionCategorizationInputHash} from './bank-transaction-categorization-input';
 import {
 	BANK_TRANSACTION_CATEGORIZATION_MANUAL_HISTORY_PROMPT_VERSION,
@@ -30,7 +30,6 @@ import {CategorizationScheduler, ManualCategoryFollowUpJobData} from './categori
 import {historyCategoryValues, historyRecheckValues, manualCategoryValues} from './category-fields';
 import {
 	BulkCategoryFollowUps,
-	MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS,
 	ManualCategoryFollowUp,
 	UnjoinedBankTransactionQuery,
 	planManualCategoryFollowUp,

@@ -2,7 +2,7 @@ import type {BankConnection, DataCoverage} from '@wisp/contracts';
 import {differenceInCalendarDays, format, isSameYear, parseISO} from 'date-fns';
 
 import {
-  getAutomaticSyncProblemForConnection,
+  getAutomaticSyncProblem,
   isConnectedBank,
   isConsentEndingSoon,
   isFileConnection,
@@ -79,10 +79,11 @@ export function connectionProblem(
       action: 'reconnect',
     };
   const lastSuccess = connection.lastSuccessfulSyncAt;
-  if (isReauthorizationRequired(connection))
+  const problem = getAutomaticSyncProblem(connection);
+  if (problem && isReauthorizationRequired(connection))
     return {
       tone: 'warning',
-      label: 'Access expired',
+      label: problem,
       detail: lastSuccess
         ? `no updates since ${shortDate(lastSuccess, now)}`
         : 'automatic sync has stopped',
@@ -96,11 +97,10 @@ export function connectionProblem(
       action: 'reconnect',
       soon: true,
     };
-  const sync = getAutomaticSyncProblemForConnection(connection);
-  if (sync)
+  if (problem)
     return {
       tone: 'warning',
-      label: sync.title.replace('Automatic sync needs attention', 'Sync failed'),
+      label: problem,
       detail: [
         lastSuccess && `no updates since ${shortDate(lastSuccess, now)}`,
         'retries on its own',

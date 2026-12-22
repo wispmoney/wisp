@@ -1,8 +1,8 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
 import type {CreditDebitIndicator} from '../../../modules/banking/bank-transaction-direction';
-import {deriveBankTransactionTextColumns} from '../../../modules/banking/bank-transaction-text-columns';
 import {isAccountHolderName} from '../../../modules/banking/own-transfer/own-transfer-detection';
+import {deriveBankTransactionTextColumns} from '../../../modules/banking/transactions/bank-transaction-text-columns';
 
 type CounterpartyRow = {
 	id: string;

@@ -1,4 +1,4 @@
-import {BadRequestException, Inject, Injectable, Logger} from '@nestjs/common';
+import {Inject, Injectable, Logger} from '@nestjs/common';
 import type {PendingEmailChange as PendingEmailChangeResponse} from '@wisp/contracts';
 import Redis from 'ioredis';
 import ms from 'ms';
@@ -7,28 +7,20 @@ import crypto from 'node:crypto';
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
 import {EmailService} from '@core/email/email.service';
+import {authError} from '@core/errors/wisp.error';
 import {SlidingWindowLimiter} from '@core/rate-limit/sliding-window-limiter';
 import {REDIS} from '@core/redis/redis.constants';
 import {Account} from '@modules/account/account.entity';
 import {AccountService, isUniqueViolation} from '@modules/account/account.service';
-import {
-	addressInUseNoticesKey,
-	emailChangeKey,
-	hashSecret,
-	signupCodeKey,
-	signupCodeSendsKey,
-} from '@modules/account/auth-secret-keys';
+import {addressInUseNoticesKey, emailChangeKey, hashSecret, signupCodeKey} from '@modules/account/auth-secret-keys';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
-import {
-	EMAIL_ALREADY_VERIFIED,
-	EMAIL_CHANGE_SUCCESS,
-	EMAIL_INVALID_TOKEN,
-	EMAIL_VERIFICATION_SENT,
-} from '../api/constants/api-messages.constants';
 import {PasswordResetService} from './password-reset.service';
 
 type PendingEmailChange = {tokenHash: string; email: Account['email']};
+
+export const verificationCodeInvalid = () => authError(400, 'verification_code_invalid');
+const emailChangeLinkInvalid = () => authError(400, 'email_change_link_invalid');
 
 export const EMAIL_CHANGE_VERIFICATION_SUBJECT = 'Confirm your new Wisp email';
 export const EMAIL_CHANGED_SUBJECT = 'Your Wisp email was changed';
@@ -38,11 +30,6 @@ export const EMAIL_CHANGE_ATTEMPT_SUBJECT = 'Someone tried to use your email on 
 const ADDRESS_IN_USE_NOTICE_WINDOWS = [
 	{limit: 1, windowMs: 60 * 60 * 1000},
 	{limit: 3, windowMs: 24 * 60 * 60 * 1000},
-];
-
-const SIGNUP_CODE_SEND_WINDOWS = [
-	{limit: 1, windowMs: 60 * 1000},
-	{limit: 5, windowMs: 24 * 60 * 60 * 1000},
 ];
 
 export const SIGNUP_CODE_MAX_ATTEMPTS = 5;
@@ -93,7 +80,7 @@ export class EmailVerifierService {
 			password,
 		);
 		if (!account) {
-			throw new BadRequestException(EMAIL_INVALID_TOKEN);
+			throw verificationCodeInvalid();
 		}
 
 		const matched = await this.redisClient.eval(
@@ -104,23 +91,21 @@ export class EmailVerifierService {
 			SIGNUP_CODE_MAX_ATTEMPTS,
 		);
 		if (matched !== 1 || !(await this.accountService.confirmEmail(account.id, account.password))) {
-			throw new BadRequestException(EMAIL_INVALID_TOKEN);
+			throw verificationCodeInvalid();
 		}
 		return await this.accountService.findById(account.id);
 	}
 
-	async resendWelcomeEmail(email: Account['email']) {
-		await this.limiter.take(signupCodeSendsKey(this.REDIS_KEY, email), SIGNUP_CODE_SEND_WINDOWS);
+	async resendWelcomeEmail(email: Account['email']): Promise<void> {
 		const account = await this.accountService.findByEmail(email);
 		if (account && !account.isEmailVerified) await this.sendWelcomeEmail(account);
-		return {message: EMAIL_VERIFICATION_SENT};
 	}
 
 	async sendWelcomeEmail(account: Account): Promise<void> {
 		const {email, name, isEmailVerified} = account;
 
 		if (isEmailVerified) {
-			throw new BadRequestException(EMAIL_ALREADY_VERIFIED);
+			throw authError(400, 'email_already_verified');
 		}
 
 		const code = await this._createCode(account.id);
@@ -161,12 +146,12 @@ export class EmailVerifierService {
 		newEmail: Account['email'],
 		currentPassword: Account['password'],
 		twoFactorCode: string | undefined,
-	) {
+	): Promise<void> {
 		await this.twoFactorService.confirmIdentity(account, currentPassword, twoFactorCode);
 		const owner = await this.accountService.findByEmail(newEmail);
 		if (owner) {
 			if (owner.id !== account.id) await this.sendAddressInUseNotice(owner, 'email-change');
-			return {message: EMAIL_VERIFICATION_SENT};
+			return;
 		}
 
 		const token = await this.accountService.withLockedAccount(account.id, () =>
@@ -183,24 +168,23 @@ export class EmailVerifierService {
 			},
 			account.id,
 		);
-		return {message: EMAIL_VERIFICATION_SENT};
 	}
 
-	async verifyEmailChange(account: Account, token: string, newEmail: Account['email']) {
+	async verifyEmailChange(account: Account, token: string, newEmail: Account['email']): Promise<void> {
 		const previousAccount = await this.accountService.withLockedAccount(account.id, async (current, repository) => {
 			const key = emailChangeKey(this.REDIS_KEY, account.id);
 			const pending = await this._getPendingEmailChange(key);
 			if (pending?.tokenHash !== hashSecret(token) || pending.email !== newEmail) {
-				throw new BadRequestException(EMAIL_INVALID_TOKEN);
+				throw emailChangeLinkInvalid();
 			}
 
 			if (await this.accountService.emailExists(newEmail, repository)) {
-				throw new BadRequestException(EMAIL_INVALID_TOKEN);
+				throw emailChangeLinkInvalid();
 			}
 			try {
 				await repository.update({id: current.id}, {email: newEmail});
 			} catch (error) {
-				if (isUniqueViolation(error)) throw new BadRequestException(EMAIL_INVALID_TOKEN);
+				if (isUniqueViolation(error)) throw emailChangeLinkInvalid();
 				throw error;
 			}
 			await this.redisClient.del(key);
@@ -222,7 +206,6 @@ export class EmailVerifierService {
 		} catch {
 			this.logger.warn('Email changed, but the old-address notification could not be queued.');
 		}
-		return {message: EMAIL_CHANGE_SUCCESS};
 	}
 	async findPendingEmailChange(accountId: Account['id']): Promise<PendingEmailChangeResponse> {
 		const key = emailChangeKey(this.REDIS_KEY, accountId);

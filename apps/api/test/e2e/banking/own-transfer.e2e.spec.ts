@@ -1,6 +1,7 @@
 import {INestApplication} from '@nestjs/common';
+import type {TestBankTransactionInput} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
-import {DataSource, DeepPartial, IsNull, Not} from 'typeorm';
+import {DataSource, DeepPartial, In, IsNull, Not} from 'typeorm';
 
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
@@ -8,8 +9,10 @@ import {recomputeOwnTransfersAndCategories} from '@modules/banking/own-transfer/
 import type {OwnTransferRecomputeScope} from '@modules/banking/own-transfer/own-transfer-recompute';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
-import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
+import {createOwner} from '../../utils/owner';
+
+enableFileImportE2e();
 
 const IBANS = ['NL91ABNA0417164300', 'GB82WEST12345698765432', 'DE89370400440532013000'];
 const UNSTORED_IBAN = 'FR1420041010050500013M02606';
@@ -66,18 +69,15 @@ describe('Own-transfer recompute', () => {
 	});
 
 	it('recomputes around changed rows with the same result as recomputing the whole history', async () => {
-		const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		await fixtures.bankAccounts.update(bankAccount.id, {iban: IBANS[0], name: HOLDER});
-		const accounts = [
-			await fixtures.bankAccounts.findOneByOrFail({id: bankAccount.id}),
-			...(await fixtures.createBankAccounts(connection, [
-				{iban: IBANS[1], name: HOLDER},
-				{iban: IBANS[2], name: HOLDER},
-				{iban: null, name: HOLDER, identificationHash: identificationHash(UNSTORED_IBAN, 'EUR')},
-			])),
-		];
+		const owner = await createOwner();
+		const connection = await fixtures.createConnection(owner);
+		const accounts = await fixtures.createBankAccounts(connection, [
+			...IBANS.map((iban) => ({iban, name: HOLDER})),
+			{iban: null, name: HOLDER, identificationHash: identificationHash(UNSTORED_IBAN, 'EUR')},
+		]);
 		const generator = random(20261113);
 		const rowIds = random(20261114);
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures writes only what the route can't: here fixed ids, exchange labels on any row and edits that skip the recompute.
 		const createRow = (account: (typeof accounts)[number], values: DeepPartial<BankTransaction>) =>
 			fixtures.createTransaction(account, {...values, id: rowIds.uuid()});
 		const named = `SEPA Overboeking Naam: ${HOLDER} Omschrijving: savings`;
@@ -253,48 +253,48 @@ describe('Own-transfer recompute', () => {
 	}, 30_000);
 
 	it('pairs same-day legs by their shared description within one bank connection and within one imported bank', async () => {
-		const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const [pocket] = await fixtures.createBankAccounts(connection, [{iban: null, name: HOLDER}]);
-		const files = await fixtures.createConnection(owner, {
-			provider: 'file',
-			aspspName: 'Imported files',
-			aspspCountry: 'ZZ',
+		const leg = (amount: string, description: string): TestBankTransactionInput => ({
+			amount,
+			bookingDate: '2026-02-03',
+			transactionType: 'TRANSFER',
+			description,
 		});
-		const [fileMain, fileSavings, fileOtherBank] = await fixtures.createBankAccounts(files, [
-			{currency: 'EUR', bankIdentity: 'name:example bank'},
-			{currency: 'EUR', bankIdentity: 'name:example bank'},
-			{currency: 'EUR', bankIdentity: 'name:sample bank'},
-		]);
-		const leg = (account: {id: string}, amount: string, description: string) =>
-			fixtures.createTransaction(account, {
-				amount,
-				currency: 'EUR',
-				creditDebitIndicator: amount.startsWith('-') ? 'DBIT' : 'CRDT',
-				bookingDate: '2026-02-03',
-				transactionStatus: 'BOOK',
-				transactionType: 'TRANSFER',
-				description,
-			});
-		const connectionOut = await leg(bankAccount, '-100.00', 'To EUR Pocket');
-		const connectionIn = await leg(pocket, '100.00', 'To EUR Pocket');
-		const fileOut = await leg(fileMain, '-30.00', 'Transfer to savings');
-		const fileIn = await leg(fileSavings, '30.00', 'TRANSFER TO SAVINGS');
-		const otherBankOut = await leg(fileMain, '-40.00', 'Transfer to savings');
-		const otherBankIn = await leg(fileOtherBank, '40.00', 'Transfer to savings');
+		const {bankData} = await createOwner({
+			bankData: [
+				{
+					accounts: [
+						{transactions: [leg('-100.00', 'To EUR Pocket')]},
+						{name: HOLDER, transactions: [leg('100.00', 'To EUR Pocket')]},
+					],
+				},
+				{
+					statementFiles: true,
+					accounts: [
+						{
+							bankName: 'Example Bank',
+							transactions: [leg('-30.00', 'Transfer to savings'), leg('-40.00', 'Transfer to savings')],
+						},
+						{bankName: 'Example Bank', transactions: [leg('30.00', 'TRANSFER TO SAVINGS')]},
+						{bankName: 'Sample Bank', transactions: [leg('40.00', 'Transfer to savings')]},
+					],
+				},
+			],
+		});
+		const [[connectionOut], [connectionIn], [fileOut, otherBankOut], [fileIn], [otherBankIn]] = bankData.flatMap(
+			({bankAccounts}) => bankAccounts.map(({transactionIds}) => transactionIds),
+		);
 
-		await recompute(owner.id);
-
-		const stored = await fixtures.transactions.find({
+		const stored = await dataSource.getRepository(BankTransaction).find({
 			select: {id: true, ownTransferEvidence: true, ownTransferCounterpartId: true},
-			where: [connectionOut, connectionIn, fileOut, fileIn, otherBankOut, otherBankIn].map(({id}) => ({id})),
+			where: {id: In([connectionOut, connectionIn, fileOut, fileIn, otherBankOut, otherBankIn])},
 		});
 		expect(Object.fromEntries(stored.map(({id, ...own}) => [id, own]))).toEqual({
-			[connectionOut.id]: {ownTransferEvidence: 'DESCRIPTION', ownTransferCounterpartId: connectionIn.id},
-			[connectionIn.id]: {ownTransferEvidence: 'DESCRIPTION', ownTransferCounterpartId: connectionOut.id},
-			[fileOut.id]: {ownTransferEvidence: 'DESCRIPTION', ownTransferCounterpartId: fileIn.id},
-			[fileIn.id]: {ownTransferEvidence: 'DESCRIPTION', ownTransferCounterpartId: fileOut.id},
-			[otherBankOut.id]: {ownTransferEvidence: null, ownTransferCounterpartId: null},
-			[otherBankIn.id]: {ownTransferEvidence: null, ownTransferCounterpartId: null},
+			[connectionOut]: {ownTransferEvidence: 'DESCRIPTION', ownTransferCounterpartId: connectionIn},
+			[connectionIn]: {ownTransferEvidence: 'DESCRIPTION', ownTransferCounterpartId: connectionOut},
+			[fileOut]: {ownTransferEvidence: 'DESCRIPTION', ownTransferCounterpartId: fileIn},
+			[fileIn]: {ownTransferEvidence: 'DESCRIPTION', ownTransferCounterpartId: fileOut},
+			[otherBankOut]: {ownTransferEvidence: null, ownTransferCounterpartId: null},
+			[otherBankIn]: {ownTransferEvidence: null, ownTransferCounterpartId: null},
 		});
 	});
 });

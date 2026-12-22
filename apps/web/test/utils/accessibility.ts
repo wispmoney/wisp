@@ -3,15 +3,26 @@ import type {Page} from '@playwright/test';
 
 import {expect, test} from '../fixtures';
 import {animationsSettled} from './layout';
+import {setToastsPaused} from './toasts';
 
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
 const FAILING_IMPACTS = new Set(['serious', 'critical']);
 
+async function scan(page: Page) {
+  await setToastsPaused(page, true);
+  try {
+    await animationsSettled(page.locator('body'));
+    const started = Date.now();
+    const {violations} = await new AxeBuilder({page}).withTags(WCAG_AA).analyze();
+    return {violations, took: Date.now() - started};
+  } finally {
+    await setToastsPaused(page, false);
+  }
+}
+
 export async function expectAccessible(page: Page) {
-  await animationsSettled(page.locator('body'));
-  const started = Date.now();
-  const {violations} = await new AxeBuilder({page}).withTags(WCAG_AA).analyze();
-  test.info().setTimeout(test.info().timeout + Date.now() - started);
+  const {violations, took} = await scan(page);
+  test.info().setTimeout(test.info().timeout + took);
   const failing = violations
     .filter(({impact}) => impact && FAILING_IMPACTS.has(impact))
     .map(({id, impact, help, nodes}) => ({

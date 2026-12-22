@@ -1,8 +1,8 @@
-import type {BankImportSummary} from '@wisp/contracts';
+import {BANK_IMPORT_REQUEST_ERROR_COPY, type BankImportSummary} from '@wisp/contracts';
 import {toast} from 'sonner';
 
 import {useImportReminders} from '@/features/notifications/api/use-import-reminders';
-import {HttpError, wasToasted} from '@/utils/api';
+import {errorCode, wasToasted} from '@/utils/api';
 
 import {useRemoveBankImport} from '../api/use-remove-bank-import';
 import {removeDescription} from '../utils/import-format';
@@ -28,8 +28,10 @@ export function useRemoveImport() {
       await removeBankImport(summary.id);
       toast.success('Import removed', {id: `bank-import-removed-${summary.id}`});
     } catch (error) {
-      if (!(error instanceof HttpError && error.status === 404)) throw error;
-      toast.info('This import was already removed', {id: `bank-import-removed-${summary.id}`});
+      const refusal = errorCode(error, ['import_not_found']);
+      if (!refusal) throw error;
+      const {title, description} = BANK_IMPORT_REQUEST_ERROR_COPY[refusal];
+      toast.info(title, {description, id: `bank-import-removed-${summary.id}`});
     }
   };
 

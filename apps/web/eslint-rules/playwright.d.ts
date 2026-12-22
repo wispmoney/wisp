@@ -12,6 +12,7 @@ declare const plugin: {
     'typed-mock': Rule.RuleModule;
     'mock-helper': Rule.RuleModule;
     'seeded-account': Rule.RuleModule;
+    'max-checks': Rule.RuleModule;
   };
 };
 export default plugin;
