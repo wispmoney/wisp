@@ -447,29 +447,37 @@ for (const [input, device] of Object.entries(INPUTS)) {
         }) => {
           await openCatalogue(page, theme);
           const unanswered = await page.locator('button, a').evaluateAll((controls, mouse) => {
-            const look = (control: Element, force: string) => {
-              control.setAttribute('data-force', force);
-              return [null, '::before', '::after']
-                .map((pseudo) => {
-                  const style = getComputedStyle(control, pseudo);
-                  return [style.scale, style.opacity, style.filter, style.backgroundColor].join(
-                    ' ',
-                  );
-                })
-                .join(' | ');
+            const own = controls.map((control) => control.getAttribute('data-force'));
+            const looks = (force: string) => {
+              for (const control of controls) control.setAttribute('data-force', force);
+              return controls.map((control) =>
+                [null, '::before', '::after']
+                  .map((pseudo) => {
+                    const style = getComputedStyle(control, pseudo);
+                    return [style.scale, style.opacity, style.filter, style.backgroundColor].join(
+                      ' ',
+                    );
+                  })
+                  .join(' | '),
+              );
             };
-            return controls.flatMap((control) => {
+            const atRest = looks('');
+            const hovered = mouse ? looks('hover') : atRest;
+            const pressed = looks(mouse ? 'hover press' : 'press');
+            for (const [index, control] of controls.entries()) {
+              const force = own[index];
+              if (force === null) control.removeAttribute('data-force');
+              else control.setAttribute('data-force', force);
+            }
+            return controls.flatMap((control, index) => {
               const name = (control as HTMLElement).dataset.sample ?? control.textContent?.trim();
-              const forced = control.getAttribute('data-force');
-              const inert = control.matches(':disabled, [aria-disabled="true"]');
-              const atRest = look(control, '');
-              const hovered = mouse ? look(control, 'hover') : atRest;
-              const pressed = look(control, mouse ? 'hover press' : 'press');
-              if (forced === null) control.removeAttribute('data-force');
-              else control.setAttribute('data-force', forced);
-              if (inert) return pressed !== atRest || hovered !== atRest ? [`${name} reacts`] : [];
-              if (pressed === atRest) return [`${name} shows no press`];
-              if (mouse && pressed === hovered) return [`${name} presses like it hovers`];
+              if (control.matches(':disabled, [aria-disabled="true"]'))
+                return pressed[index] !== atRest[index] || hovered[index] !== atRest[index]
+                  ? [`${name} reacts`]
+                  : [];
+              if (pressed[index] === atRest[index]) return [`${name} shows no press`];
+              if (mouse && pressed[index] === hovered[index])
+                return [`${name} presses like it hovers`];
               return [];
             });
           }, input === 'mouse');
