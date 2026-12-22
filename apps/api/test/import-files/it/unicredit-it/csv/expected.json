@@ -1,0 +1,69 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "unicredit-it",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"bank": "UniCredit",
+			"rows": [
+				{
+					"bookingDate": "2026-10-10",
+					"valueDate": "2026-10-10",
+					"transactionDate": null,
+					"amount": "-1204.10",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "ADDEBITO SEPA DD PER FATTURA A VOSTRO CARICO      EXAMPLE ENERGIA",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-05",
+					"valueDate": "2026-10-05",
+					"transactionDate": null,
+					"amount": "2150.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "BONIFICO A VOSTRO FAVORE      ESEMPIO SRL STIPENDIO",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-02",
+					"valueDate": "2026-10-01",
+					"transactionDate": null,
+					"amount": "-23.40",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "PAGAMENTO POS EXAMPLE SHOP",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,229 @@
+{
+	"format": "camt053",
+	"statements": [
+		{
+			"accountIban": "NL69INGB0123456789",
+			"accountOtherId": null,
+			"servicerBic": "INGBNL2A",
+			"accountCurrency": "EUR",
+			"sequenceNumber": "101",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-10-05",
+				"amount": "1000.00"
+			},
+			"closingBalance": {
+				"date": "2026-10-05",
+				"amount": "3408.20"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-10-05",
+					"valueDate": "2026-10-05",
+					"transactionDate": null,
+					"amount": "2500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "ING202610050001",
+					"counterpartyName": "Example Employer BV",
+					"counterpartyIban": "NL20INGB0001234567",
+					"remittanceInformation": "Salary October 2026",
+					"description": null,
+					"bankTransactionCode": "RCDT",
+					"bankTransactionSubCode": "ESCT",
+					"referenceNumber": "E2E-0001"
+				},
+				{
+					"bookingDate": "2026-10-05",
+					"valueDate": "2026-10-05",
+					"transactionDate": null,
+					"amount": "-45.90",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "ING202610050002",
+					"counterpartyName": "Example Shop Utrecht",
+					"counterpartyIban": null,
+					"remittanceInformation": "Card payment 05.10.2026 Example Shop Utrecht",
+					"description": "Kaartbetaling",
+					"bankTransactionCode": "CCRD",
+					"bankTransactionSubCode": "POSD",
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-05",
+					"valueDate": "2026-10-05",
+					"transactionDate": null,
+					"amount": "-45.90",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "ING202610050003",
+					"counterpartyName": "Example Shop Utrecht",
+					"counterpartyIban": null,
+					"remittanceInformation": "Card payment 05.10.2026 Example Shop Utrecht",
+					"description": "Kaartbetaling",
+					"bankTransactionCode": "CCRD",
+					"bankTransactionSubCode": "POSD",
+					"referenceNumber": null
+				}
+			]
+		},
+		{
+			"accountIban": "NL69INGB0123456789",
+			"accountOtherId": null,
+			"servicerBic": "INGBNL2A",
+			"accountCurrency": "EUR",
+			"sequenceNumber": "102",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-10-06",
+				"amount": "3408.20"
+			},
+			"closingBalance": {
+				"date": "2026-10-06",
+				"amount": "2208.20"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-10-06",
+					"valueDate": "2026-10-06",
+					"transactionDate": null,
+					"amount": "-1200.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "ING202610060004",
+					"counterpartyName": "Example Housing",
+					"counterpartyIban": "NL39RABO0300065264",
+					"remittanceInformation": "Rent October 2026 contract 4711 apartment 3B and the parking space in the garage",
+					"description": null,
+					"bankTransactionCode": "ICDT",
+					"bankTransactionSubCode": "ESCT",
+					"referenceNumber": "E2E-0004"
+				},
+				{
+					"bookingDate": "2026-10-06",
+					"valueDate": "2026-10-06",
+					"transactionDate": null,
+					"amount": "-89.99",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "ING202610060005",
+					"counterpartyName": "Example Telecom GmbH",
+					"counterpartyIban": "DE75512108001245126199",
+					"remittanceInformation": "Invoice 2026-0815 customer 4711",
+					"description": null,
+					"bankTransactionCode": "IDDT",
+					"bankTransactionSubCode": "ESDD",
+					"referenceNumber": "E2E-0005"
+				},
+				{
+					"bookingDate": "2026-10-06",
+					"valueDate": "2026-10-06",
+					"transactionDate": null,
+					"amount": "89.99",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "ING202610060006",
+					"counterpartyName": "Example Telecom GmbH",
+					"counterpartyIban": "DE75512108001245126199",
+					"remittanceInformation": "Return of direct debit invoice 2026-0815",
+					"description": "Return direct debit",
+					"bankTransactionCode": "IDDT",
+					"bankTransactionSubCode": "UPDD",
+					"referenceNumber": "E2E-0006"
+				}
+			]
+		},
+		{
+			"accountIban": "NL69INGB0123456789",
+			"accountOtherId": null,
+			"servicerBic": "INGBNL2A",
+			"accountCurrency": "EUR",
+			"sequenceNumber": "103",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-10-07",
+				"amount": "2208.20"
+			},
+			"closingBalance": {
+				"date": "2026-10-07",
+				"amount": "1890.53"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-10-07",
+					"valueDate": "2026-10-07",
+					"transactionDate": null,
+					"amount": "-32.17",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "ING202610070007",
+					"counterpartyName": "Example Café NYC",
+					"counterpartyIban": null,
+					"remittanceInformation": "Card payment USD 35.00 rate 1.0880",
+					"description": "Card payment abroad",
+					"bankTransactionCode": "CCRD",
+					"bankTransactionSubCode": "POSD",
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-07",
+					"valueDate": "2026-10-07",
+					"transactionDate": null,
+					"amount": "-300.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "ING202610070008",
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": "Invoice A-2026 Invoice B-2026 Invoice C-2026",
+					"description": null,
+					"bankTransactionCode": "ICDT",
+					"bankTransactionSubCode": "ESCT",
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-07",
+					"valueDate": "2026-10-07",
+					"transactionDate": null,
+					"amount": "15.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "ING202610070009",
+					"counterpartyName": "Jörg Müller",
+					"counterpartyIban": "DE89370400440532013000",
+					"remittanceInformation": "Geld zurück für Pizza",
+					"description": null,
+					"bankTransactionCode": "RCDT",
+					"bankTransactionSubCode": "ESCT",
+					"referenceNumber": "E2E-0009"
+				},
+				{
+					"bookingDate": "2026-10-07",
+					"valueDate": "2026-10-07",
+					"transactionDate": null,
+					"amount": "-0.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "ING202610070010",
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": "Monthly account fee",
+					"description": "Account fee",
+					"bankTransactionCode": "CCRD",
+					"bankTransactionSubCode": "CHRG",
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

@@ -4,6 +4,7 @@ import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 
 import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
+import {debit, importStatement} from '../../utils/account-join';
 import {
 	addBankAccount,
 	createTag,
@@ -15,10 +16,11 @@ import {
 	resolveRow,
 } from '../../utils/bank-import-data';
 import {bookedPayment, openDeliveringBank} from '../../utils/bank-sync-utils';
+import {undoPath} from '../../utils/correction-undo-utils';
 import {importFiles} from '../../utils/import-utils';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
-import {lockWaits, waitFor} from '../../utils/wait-utils';
+import {holdRow, lockWaits, waitFor, waitForLocks} from '../../utils/wait-utils';
 
 enableFileImportE2e();
 
@@ -400,6 +402,102 @@ describe('Bank sync over imported rows', () => {
 			'provider-group-3': expect.any(String),
 		});
 		expect(left).toHaveLength(11);
+	});
+
+	async function askedAboutImportedRow() {
+		const {id: ownerId, agent} = await createOwner();
+		const account = await addBankAccount(agent, {iban: EXAMPLE_IBAN});
+		const {importId} = await importStatement(agent, [
+			{iban: EXAMPLE_IBAN, entries: [debit('70.00', '2026-03-23', 'Example Florist', 'FILE-SAME-1')]},
+		]);
+		const bank = await openDeliveringBank(account.connectionId);
+		bank.deliver(
+			account.id,
+			[
+				bookedPayment('provider-same-1', '70.00', '2026-03-23', 'Example Florist', {
+					entryReference: 'PROVIDER-SAME-1',
+				}),
+			],
+			{unparseableCount: 1},
+		);
+		await bank.sync();
+		const [question] = await doubtfulRowsOf(agent, importId);
+		const syncedId = question.candidates[0].id;
+		return {
+			ownerId,
+			agent,
+			importId,
+			importedId: question.importedTransactionId!,
+			syncedId,
+			answerSame: () =>
+				resolveRow(agent, importId, question.id, {decision: 'duplicate', transactionId: syncedId}).then(
+					(reply) => reply,
+				),
+		};
+	}
+
+	it.each(['tag', 'tag and note', 'category', 'left-out mark'] as const)(
+		"leaves the bank's row alone when the owner undoes an earlier change to it after answering that it is the same as an imported row with a %s of its own",
+		async (edited) => {
+			const {agent, importedId, syncedId, answerSame} = await askedAboutImportedRow();
+			const trip = await createTag(agent, 'Example trip');
+			const transactionIds = [syncedId];
+			const tagSynced = () => agent.patch('/bank-transactions/bulk-tag').send({transactionIds, tagId: trip.id});
+			const {edits, change, kept} = {
+				tag: {edits: {tagIds: [trip.id]}, change: tagSynced, kept: {tags: [trip]}},
+				'tag and note': {
+					edits: {tagIds: [trip.id], note: 'Example note'},
+					change: tagSynced,
+					kept: {tags: [trip], note: 'Example note'},
+				},
+				category: {
+					edits: {category: 'SHOPPING' as const},
+					change: () =>
+						agent
+							.patch('/bank-transactions/bulk-category')
+							.send({transactionIds, category: 'TRAVEL', scope: 'SELECTED'}),
+					kept: {category: 'TRAVEL'},
+				},
+				'left-out mark': {
+					edits: {leftOutOfTotals: true},
+					change: () =>
+						agent
+							.patch('/bank-transactions/bulk-left-out-of-totals')
+							.send({transactionIds, leftOutOfTotals: true}),
+					kept: {leftOutOfTotals: true},
+				},
+			}[edited];
+			await editRow(agent, importedId, edits);
+			const {body: saved} = await change().expect(200);
+			expect((await answerSame()).status).toBe(200);
+
+			await agent.post(undoPath(saved.undoId)).expect(200, {restored: 0, skipped: 1});
+
+			expect((await agent.get(`/bank-transactions/${syncedId}`).expect(200)).body).toMatchObject(kept);
+		},
+	);
+
+	it('answers a question about an imported row once a correction in progress commits, holding nothing the correction may need meanwhile', async () => {
+		const {ownerId, importId, importedId, syncedId, answerSame} = await askedAboutImportedRow();
+		const dataSource = getApp().get(DataSource);
+		const releaseCorrection = await holdRow(dataSource, 'accounts', ownerId);
+		try {
+			const answer = answerSame();
+			await waitForLocks(dataSource, 1);
+			expect(await importTables().transactions.findOneBy({id: importedId})).not.toBeNull();
+			await dataSource.transaction(async (manager) => {
+				await manager.query(`SELECT 1 FROM "bank_imports" WHERE "id" = $1 FOR UPDATE NOWAIT`, [importId]);
+				await manager.query(`SELECT 1 FROM "bank_transactions" WHERE "id" = ANY($1) FOR UPDATE NOWAIT`, [
+					[importedId, syncedId],
+				]);
+			});
+			await releaseCorrection();
+
+			expect((await answer).status).toBe(200);
+		} finally {
+			await releaseCorrection();
+		}
+		expect(await importTables().transactions.findOneBy({id: importedId})).toBeNull();
 	});
 
 	it('never lets a pending sync row take over an imported row, not even one equal to it in every identity field', async () => {

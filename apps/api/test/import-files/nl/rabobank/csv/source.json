@@ -1,0 +1,28 @@
+{
+	"bank": "rabobank",
+	"format": "csv",
+	"exportYear": "2018",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "test/test-data/CSV_A_20180414_112204.csv"
+		},
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "bank2ynab/data/bank2ynab.conf"
+		},
+		{
+			"link": "https://github.com/firefly-iii/import-configurations",
+			"commit": "cea1aa12a6ff5332b5f69a51f409eba5cd4b5135",
+			"path": "nl/rabobank/rabobank-new-csv-format.json"
+		}
+	],
+	"licence": "MIT; CC BY-SA 4.0 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The `[NL Rabobank-2018]` section of `bank2ynab.conf`."
+}

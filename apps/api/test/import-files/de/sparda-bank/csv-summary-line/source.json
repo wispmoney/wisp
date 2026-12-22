@@ -1,0 +1,18 @@
+{
+	"bank": "sparda-bank",
+	"format": "csv",
+	"exportYear": "2024",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/Holzhaus/ofxstatement-spardabank",
+			"commit": "87c4f507331502df8f5952d533993768db8d65e1",
+			"path": "tests/umsaetze-1234567-2024-02-13-12-00-00.csv"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "A summary line of values above the table's own header, rows ending in a delimiter, windows-1252."
+}

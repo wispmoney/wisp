@@ -1,0 +1,23 @@
+{
+	"bank": "volksbanken-raiffeisenbanken",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee",
+			"commit": "dab9f4745487f5769641bf54a82733c80221747b",
+			"path": "vorlagen/bank-csv/gls-bank.csv"
+		},
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee",
+			"commit": "dab9f4745487f5769641bf54a82733c80221747b",
+			"path": "vorlagen/bank-csv/vr-teilhaberbank.csv"
+		}
+	],
+	"licence": "AGPL-3.0 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Volksbanken Raiffeisenbanken and GLS Bank, Atruvia online banking: UTF-8 with a byte order mark, newest first with `Saldo nach Buchung`."
+}

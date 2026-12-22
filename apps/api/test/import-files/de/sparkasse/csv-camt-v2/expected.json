@@ -1,0 +1,68 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "sparkasse-camt-v2",
+			"accountIban": "DE89370400440532013000",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 1,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-10-05",
+					"valueDate": "2026-10-05",
+					"transactionDate": null,
+					"amount": "-60.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Energy AG",
+					"counterpartyIban": "DE02120300000000202051",
+					"remittanceInformation": null,
+					"description": "FOLGELASTSCHRIFT Strom Oktober Vertrag 4711",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-02",
+					"valueDate": "2026-10-01",
+					"transactionDate": null,
+					"amount": "2500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Employer GmbH",
+					"counterpartyIban": "NL91ABNA0417164300",
+					"remittanceInformation": null,
+					"description": "GUTSCHR. UEBERWEISUNG Gehalt Oktober",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-01",
+					"valueDate": "2026-10-01",
+					"transactionDate": null,
+					"amount": "-850.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Landlord",
+					"counterpartyIban": "GB33BUKB20201555555555",
+					"remittanceInformation": null,
+					"description": "ECHTZEIT-UEBERWEISUNG Miete Oktober",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

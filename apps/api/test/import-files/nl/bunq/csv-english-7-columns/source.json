@@ -1,0 +1,18 @@
+{
+	"bank": "bunq",
+	"format": "csv",
+	"exportYear": "October 2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee/issues/466",
+			"commit": null,
+			"path": null
+		}
+	],
+	"licence": "none (issue, facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The 7-column export with `Interest Date`, grouped amounts and the comma or semicolon option described in RechnungsFee#466; bunq's help page on export formats. Not a current export of the bank."
+}

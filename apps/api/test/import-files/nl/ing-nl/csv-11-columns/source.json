@@ -1,0 +1,33 @@
+{
+	"bank": "ing-nl",
+	"format": "csv",
+	"exportYear": "2020 to 2025",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/RSHKwee/ing2ofx",
+			"commit": "8e6bc38cd0554bfaa7537a9f88d21005f412660d",
+			"path": "src/test/resources"
+		},
+		{
+			"link": "https://github.com/RSHKwee/ing2ofx/issues/6",
+			"commit": null,
+			"path": null
+		},
+		{
+			"link": "https://github.com/chmistry/ing2ofx/issues/6",
+			"commit": null,
+			"path": null
+		},
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab/issues/365",
+			"commit": null,
+			"path": null
+		}
+	],
+	"licence": "GPL-3.0 (facts only); none (issues and help page, facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The Dutch and English 11-column semicolon test exports in `src/test/resources` of RSHKwee/ing2ofx and its issue #6 (comma and semicolon variants); chmistry/ing2ofx#6 and bank2ynab#365 on the added `Saldo na mutatie` and `Tag` columns; the column list on Yuki's ING export help page. This and the other cases of these sources rest on public descriptions and samples, not on a current export of the bank."
+}

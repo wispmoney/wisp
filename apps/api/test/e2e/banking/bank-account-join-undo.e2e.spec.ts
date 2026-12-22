@@ -31,6 +31,7 @@ import {
 	saveNeverSentRow,
 } from '../../utils/account-join';
 import {listedImport, neverSentRowsOf} from '../../utils/bank-import-data';
+import {undoPath as correctionUndoPath, recordedCorrection} from '../../utils/correction-undo-utils';
 import {runJob} from '../../utils/job-utils';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
@@ -120,7 +121,7 @@ describe('Undoing a join of an imported account into a synced one', () => {
 			.insert({accountId: ownerId, importedBankAccountId, syncedBankAccountId});
 	}
 
-	async function joinedOwner() {
+	async function joinedOwner({rentLeftOut = false}: {rentLeftOut?: boolean} = {}) {
 		const owner = await createOwner();
 		const {agent} = owner;
 		const {
@@ -148,10 +149,6 @@ describe('Undoing a join of an imported account into a synced one', () => {
 				.put(`/bank-transactions/${id}/tags`)
 				.send({tagIds: [tag.id]})
 				.expect(200);
-		await agent
-			.patch('/bank-transactions/bulk-left-out-of-totals')
-			.send({transactionIds: [cafe.id], leftOutOfTotals: true})
-			.expect(200);
 		await hideUndetectedSeries(owner.id, [bakery.id, market.id]);
 		const files = await connections.findOneByOrFail({accountId: owner.id, provider: 'file'});
 		await agent
@@ -182,6 +179,13 @@ describe('Undoing a join of an imported account into a synced one', () => {
 			.send({tagIds: [tag.id]})
 			.expect(200);
 		await keepApartPairNotOnOffer(owner.id, importedId, otherBank.id);
+		const {body: leftOut} = await agent
+			.patch('/bank-transactions/bulk-left-out-of-totals')
+			.send({
+				transactionIds: [cafe.id, ...synced.transactionIds.slice(0, rentLeftOut ? 2 : 1)],
+				leftOutOfTotals: true,
+			})
+			.expect(200);
 		const beforeJoin = await stateOf(owner.id);
 		await requestJoin(agent, {join: [{importedAccountId: importedId, syncedAccountId: synced.id}]}).expect(204);
 		const {joinUndo} = await accountOf(agent, synced.id);
@@ -196,6 +200,7 @@ describe('Undoing a join of an imported account into a synced one', () => {
 			synced,
 			beforeJoin,
 			joinUndo: joinUndo!,
+			leftOutUndoId: leftOut.undoId as string,
 		};
 	}
 
@@ -209,10 +214,11 @@ describe('Undoing a join of an imported account into a synced one', () => {
 		return found;
 	}
 
-	it('undoes a join within the hour, after a sync that changed nothing: the imported account, its import and every transaction with the owner’s edits come back as they were, the bank’s account keeps only its own, the pair is not offered again, and undoing again changes nothing', async () => {
-		const {owner, agent, importId, importedId, leftId, synced, beforeJoin, joinUndo} = await joinedOwner();
+	it('undoes a join within the hour, after a sync that changed nothing: the imported account, its import and every transaction with the owner’s edits come back as they were, the bank’s account keeps only its own, the pair is not offered again, undoing again changes nothing, and a change from before the join can still be undone', async () => {
+		const {owner, agent, importId, importedId, leftId, synced, beforeJoin, joinUndo, leftOutUndoId} =
+			await joinedOwner();
 		expect(beforeJoin.bank_account_kept_apart).toHaveLength(1);
-		expect(beforeJoin.correction_undo_rows).toHaveLength(1);
+		expect(beforeJoin.correction_undo_rows).toHaveLength(2);
 		expect(beforeJoin.bank_imports).toHaveLength(1);
 		expect(joinUndo).toEqual({
 			undoId: expect.any(String),
@@ -255,6 +261,30 @@ describe('Undoing a join of an imported account into a synced one', () => {
 
 		await agent.post(undoPath(joinUndo.undoId)).expect(204);
 		expect(await stateOf(owner.id)).toEqual(undone);
+
+		await agent.post(correctionUndoPath(leftOutUndoId)).expect(200, {restored: 2, skipped: 0});
+	});
+
+	it('undoes a join without bringing back what a change undone since had recorded', async () => {
+		const {agent, joinUndo, leftOutUndoId} = await joinedOwner();
+		await agent.post(correctionUndoPath(leftOutUndoId)).expect(200, {restored: 0, skipped: 2});
+
+		await agent.post(undoPath(joinUndo.undoId)).expect(204);
+
+		expect(await recordedCorrection(leftOutUndoId)).toEqual({rows: 0, correction: null});
+		await agent.post(correctionUndoPath(leftOutUndoId)).expect(200, {restored: 0, skipped: 2});
+	});
+
+	it('undoes a join and leaves a bank’s transaction the owner edited since alone when a change from before the join is undone', async () => {
+		const {agent, joinUndo, leftOutUndoId, rentId} = await joinedOwner({rentLeftOut: true});
+		const rent = `/bank-transactions/${rentId}`;
+		for (const leftOutOfTotals of [false, true])
+			await agent.patch(`${rent}/left-out-of-totals`).send({leftOutOfTotals}).expect(200);
+		await agent.post(undoPath(joinUndo.undoId)).expect(204);
+
+		await agent.post(correctionUndoPath(leftOutUndoId)).expect(200, {restored: 2, skipped: 1});
+
+		expect((await agent.get(rent).expect(200)).body).toMatchObject({leftOutOfTotals: true});
 	});
 
 	it('undoes a join after its imported-files connection was removed, filing the account and its import under a new one', async () => {

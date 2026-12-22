@@ -1,0 +1,18 @@
+{
+	"bank": "mbank",
+	"format": "mt940",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://mbank.pl/pdf/firmy/inne/mt940-wyciagi-dzienne-i-miesieczne-w-czesci-detalicznej-mbanku.pdf",
+			"commit": null,
+			"path": null
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "mBank retail MT940 with `:25:/PL…` and two `:86:` fields per entry, the second in `~nn` subfields, as in mBank's retail MT940 description."
+}

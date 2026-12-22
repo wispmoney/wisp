@@ -30,6 +30,7 @@ import {
 } from '../categorization/bank-transaction-categorization-input';
 import {isManualCategorySource} from '../categorization/bank-transaction-categorization.types';
 import {manualCategoryValues, modelCategorizableSql, syncRecheckValues} from '../categorization/category-fields';
+import {leaveEditedRowsOutOfUndo, lockOwnedTransactions} from '../corrections/correction-records';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {replaceHiddenSeriesPayments} from '../recurring/recurring-series-hides';
@@ -738,6 +739,11 @@ export class BankTransactionPersistenceService {
 			pool.filter(({id}) => !chosen.has(id)).map(toCarryRow),
 		))
 			targets.set(id, target);
+		await lockOwnedTransactions(
+			repository.manager,
+			ownerId,
+			withEdits.flatMap(({id}) => targets.get(id) ?? []),
+		);
 		const recomputeIds: string[] = [];
 		let moved = 0;
 		for (const row of withEdits) {
@@ -966,6 +972,7 @@ export class BankTransactionPersistenceService {
 			);
 			applied.tags = added.rows.length > 0;
 		}
+		if (hasOwnerEdits(edits)) await leaveEditedRowsOutOfUndo(repository.manager, ownerId, [transactionId]);
 		return applied;
 	}
 

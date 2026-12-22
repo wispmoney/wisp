@@ -1,0 +1,18 @@
+{
+	"bank": "cic",
+	"format": "ofx",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/MarcGuiot/budgetview",
+			"commit": "6d66cdb2",
+			"path": "budgetview/bv_desktop/dev/samples/cic.ofx"
+		}
+	],
+	"licence": "none (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "A CIC OFX whose optional `DTUSER` has nine digits; bank, branch and account from the published example `FR1420041010050500013M02606`."
+}

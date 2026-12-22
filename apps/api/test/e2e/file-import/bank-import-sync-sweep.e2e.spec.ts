@@ -21,6 +21,7 @@ import {
 } from '../../utils/bank-import-data';
 import {ofOtherAccount} from '../../utils/bank-import-files';
 import {bookedPayment, openDeliveringBank} from '../../utils/bank-sync-utils';
+import {undoPath} from '../../utils/correction-undo-utils';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
@@ -42,9 +43,13 @@ describe('Bank sync sweeps of imported rows', () => {
 	const storeBankRowsBesideTwins = (
 		bankAccountId: string,
 		rows: Array<{amount: string; bookingDate: string; valueDate: string}>,
-	) => new BankingFixtures(getApp()).createTransactions({id: bankAccountId}, rows);
+	) =>
+		new BankingFixtures(getApp()).createTransactions(
+			{id: bankAccountId},
+			rows.map((row) => ({...row, amountInBaseCurrency: row.amount, baseAmountMethod: 'SAME'})),
+		);
 
-	it('sweeps imported rows sync never sent off the days it is final for, moving their edits, and never sweeps a row the owner added', async () => {
+	it('sweeps imported rows sync never sent off the days it is final for, moving their edits so that undoing an earlier change keeps them, and never sweeps a row the owner added', async () => {
 		const {id: ownerId, agent} = await createOwner();
 		const account = await addBankAccount(agent, {iban: EXAMPLE_IBAN});
 		const entry = (amount: string, bookingDate: string, info: string, reference?: string) => ({
@@ -96,6 +101,10 @@ describe('Bank sync sweeps of imported rows', () => {
 			{amount: '-9.50', bookingDate: '2026-03-11', valueDate: '2026-03-11'},
 		]);
 		await editRow(agent, storedPharmacy.id, {category: 'HEALTH'});
+		const {body: tagged} = await agent
+			.patch('/bank-transactions/bulk-tag')
+			.send({transactionIds: [storedPharmacy.id, storedEdge.id], tagId: pocketTag.id})
+			.expect(200);
 		const elsewhere = '00000000-0000-4000-8000-000000000001';
 		const hide = await hideSeries(ownerId, [kiosk1.id, pocket.id, edge.id, elsewhere]);
 
@@ -165,6 +174,7 @@ describe('Bank sync sweeps of imported rows', () => {
 			ownTransferOverride: 'MARKED',
 			leftOutOfTotals: true,
 		});
+		await agent.post(undoPath(tagged.undoId)).expect(200, {restored: 1, skipped: 1});
 		expect((await agent.get(`/bank-transactions/${storedPharmacy.id}`).expect(200)).body.tags).toEqual([pocketTag]);
 		expect((await seriesHides().findOneByOrFail({id: hide.id})).transactionIds).toEqual([
 			kioskSynced.id,
@@ -254,6 +264,68 @@ describe('Bank sync sweeps of imported rows', () => {
 		expect(await importTables().imports.findOneBy({id: importId})).toBeNull();
 		expect(await importTables().doubtfulRows.countBy({importId})).toBe(0);
 		expect(await importTables().transactions.countBy({importId})).toBe(0);
+	});
+
+	it('moves edits to rows of an earlier change while the owner saves another change to one of them, and both finish', async () => {
+		const {agent} = await createOwner();
+		const account = await addBankAccount(agent, {iban: EXAMPLE_IBAN});
+		const imported = await importFile(
+			agent,
+			Buffer.from(
+				camt053([
+					{
+						entries: [
+							{amount: '40.00', bookingDate: '2026-03-10', info: 'Example Pharmacy'},
+							{amount: '9.50', bookingDate: '2026-03-20', info: 'Example Bakery'},
+						],
+					},
+				]),
+			),
+		);
+		const importedRows = await importTables().transactions.findBy({importId: imported.body.id});
+		for (const {id} of importedRows) await editRow(agent, id, {note: 'Example note'});
+		const [pharmacy, bakery] = await storeBankRowsBesideTwins(account.id, [
+			{amount: '-40.00', bookingDate: '2026-03-11', valueDate: '2026-03-11'},
+			{amount: '-9.50', bookingDate: '2026-03-21', valueDate: '2026-03-21'},
+		]);
+		const tag = await createTag(agent, 'Example trip');
+		await agent
+			.patch('/bank-transactions/bulk-tag')
+			.send({transactionIds: [pharmacy.id], tagId: tag.id})
+			.expect(200);
+		const bank = await openDeliveringBank(account.connectionId);
+		bank.deliver(account.id, [
+			bookedPayment('provider-overlap-salary', '900.00', '2026-03-01', 'Example Employer', {
+				creditDebitIndicator: 'CRDT',
+			}),
+			bookedPayment('provider-overlap-pending', '7.00', '2026-03-26', 'Example Pending', {status: 'PDNG'}),
+		]);
+
+		const dataSource = getApp().get(DataSource);
+		const releaseBakery = await holdRow(dataSource, 'bank_transactions', bakery.id);
+		try {
+			const save = agent
+				.patch('/bank-transactions/bulk-left-out-of-totals')
+				.send({transactionIds: [bakery.id], leftOutOfTotals: true})
+				.then((reply) => reply);
+			await waitForLocks(dataSource, 1);
+			const sync = bank.sync();
+			await waitForLocks(dataSource, 2);
+			await releaseBakery();
+
+			expect((await save).status).toBe(200);
+			expect(await sync).toMatchObject({status: 'SUCCEEDED'});
+		} finally {
+			await releaseBakery();
+		}
+		expect(await importTables().transactions.countBy({importId: imported.body.id})).toBe(0);
+		expect(await importTables().transactions.findOneByOrFail({id: pharmacy.id})).toMatchObject({
+			note: 'Example note',
+		});
+		expect(await importTables().transactions.findOneByOrFail({id: bakery.id})).toMatchObject({
+			note: 'Example note',
+			leftOutOfTotals: true,
+		});
 	});
 
 	async function rowsOfAnotherBanksImport({deliversTwin}: {deliversTwin: boolean}) {

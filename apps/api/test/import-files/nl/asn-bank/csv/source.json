@@ -1,0 +1,28 @@
+{
+	"bank": "asn-bank",
+	"format": "csv",
+	"exportYear": "2022",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/gpaulissen/ofxstatement-dutch",
+			"commit": "1f4d6877d8033362df9e7160424c38449aead460",
+			"path": "tests/samples/transactie-historie_NL00ASNB9999999999_20220717204133.csv"
+		},
+		{
+			"link": "https://github.com/gpaulissen/ofxstatement-dutch",
+			"commit": "1f4d6877d8033362df9e7160424c38449aead460",
+			"path": "src/ofxstatement/plugins/nl/asn.py"
+		},
+		{
+			"link": "https://github.com/firefly-iii/import-configurations",
+			"commit": null,
+			"path": "nl/asnbank/default.json"
+		}
+	],
+	"licence": "GPL-3.0 (facts only); CC BY-SA 4.0 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The field table in `src/ofxstatement/plugins/nl/asn.py`."
+}

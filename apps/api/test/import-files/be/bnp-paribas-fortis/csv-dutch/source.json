@@ -1,0 +1,18 @@
+{
+	"bank": "bnp-paribas-fortis",
+	"format": "csv",
+	"exportYear": "2015",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/wimverstuyf/php-belgianbankstatement-parser",
+			"commit": "206d96a68be454a47fb11c44a11e35b445b13f75",
+			"path": "tests/Samples/sample1.csv"
+		}
+	],
+	"licence": "GPL-2.0 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "A blank line under the header, `Tegenpartij` holding an IBAN or the kind of payment; the account is the published example `BE68539007547034`; the refused row (`Geweigerd`, with a reason) is invented, since no public export shows the word a refused or waiting row carries."
+}

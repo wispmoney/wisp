@@ -1,0 +1,36 @@
+{
+	"format": "ofx",
+	"statements": [
+		{
+			"accountIban": null,
+			"accountOtherId": "123456 12345678",
+			"accountCurrency": "GBP",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": {
+				"date": "2026-10-06",
+				"amount": "95.00"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-10-05",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-5.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "GBP",
+					"balanceAfter": null,
+					"bankReference": "EXAMPLE-1",
+					"counterpartyName": "EXAMPLE CAFÉ",
+					"counterpartyIban": null,
+					"remittanceInformation": "£5 OFF COFFEE",
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}
