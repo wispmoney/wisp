@@ -12,8 +12,10 @@ import {
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
+  bulkEditing,
   expect,
   filterPanel,
+  notice,
   settingsDialog,
   test,
   transactionDetails,
@@ -122,20 +124,22 @@ test.describe('notes and tags', () => {
   test.describe('on a computer', () => {
     test.use({viewport: {width: 1440, height: 900}});
 
-    test('tags the rows picked in the bulk bar with a new tag', async ({page, bankData}) => {
+    test('tags the rows picked for a bulk edit with a new tag', async ({page, bankData}) => {
       await addPayments(bankData);
       await page.goto('/transactions');
 
       await page.getByRole('checkbox', {name: 'Select Example Hotel'}).click();
       await page.getByRole('checkbox', {name: 'Select Example Railways'}).click();
-      const bar = page.getByRole('toolbar', {name: 'Selected transactions'});
-      await expect(bar).toContainText('2 selected');
-      await bar.getByRole('button', {name: 'Tag'}).click();
-      await page.getByPlaceholder('Search or create a tag…').fill('Rome trip');
+      const bulk = bulkEditing(page);
+      await expect(bulk.count).toHaveText('2 selected');
+      await bulk.tag.click();
+      await page.getByRole('combobox', {name: 'Find or add a tag'}).fill('Rome trip');
       await expectAccessible(page);
-      await page.getByRole('option', {name: 'Create "Rome trip"'}).click();
-      await expect(page.getByText('Tagged 2 with Rome trip')).toBeVisible();
-      await expect(bar).toBeHidden();
+      await bulk.sheet.getByRole('button', {name: 'Add "Rome trip"'}).click();
+      await expect(bulk.option('Rome trip')).toHaveAttribute('aria-selected', 'true');
+      await bulk.save.click();
+      await expect(notice(page).root).toContainText('2 transactions tagged with Rome trip');
+      await expect(bulk.bar).toHaveCount(0);
       await expect(rowButton(page, 'Example Hotel')).toHaveAccessibleName(/tagged Rome trip/);
       await expect(rowButton(page, 'Example Railways')).toHaveAccessibleName(/tagged Rome trip/);
       await expect(rowButton(page, 'Example Museum')).not.toHaveAccessibleName(/tagged/);

@@ -291,20 +291,6 @@ test.describe('on a computer', () => {
     await expect(bulk.sheet).toContainText('1 older one stays as it is.');
     await expect(bulk.save).toHaveAccessibleName('Update 501 transactions');
   });
-
-  test('a new tag can be made while tagging', async ({page, bankData}) => {
-    const {rows} = await openCafes(page, bankData);
-    const bulk = bulkEditing(page);
-    await pickFirstTwo(page, rows);
-    await bulk.tag.click();
-    await page.getByRole('combobox', {name: 'Find or add a tag'}).fill('Example trip');
-    await bulk.sheet.getByRole('button', {name: 'Add "Example trip"'}).click();
-    await expect(bulk.option('Example trip')).toHaveAttribute('aria-selected', 'true');
-    await bulk.save.click();
-    await expect(notice(page).root).toContainText('2 transactions tagged with Example trip');
-    for (const {open} of rows.slice(0, 2))
-      await expect(open).toHaveAccessibleName(/tagged Example trip/);
-  });
 });
 
 test.describe('Undo last bulk edit in the menu', () => {
