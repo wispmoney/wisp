@@ -57,7 +57,7 @@ describe('Plain-text version of an email', () => {
 });
 
 describe('Preview of an email in the inbox list', () => {
-	it('shows only the preview line, however wide the list is', async () => {
+	it('fills a wide list with only the preview line', async () => {
 		const {html} = await renderEmailTemplate('welcome', EMAIL_SAMPLES.welcome.typical);
 
 		const bodyText = html
