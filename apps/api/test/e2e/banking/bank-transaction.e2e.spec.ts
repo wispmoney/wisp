@@ -469,6 +469,64 @@ describe('BankTransactionController', () => {
 			olderClientResponse.body.transactions.map(({description}: BankTransactionResponse) => description),
 		).toEqual(['Coffee shop']);
 
+		const [pending, valueDated, booked] = await fixtures.createTransactions(fixtureBankAccount, [
+			{
+				transactionDate: '2026-08-15',
+				bookingDate: '2026-08-15',
+				bookingDateFilled: true,
+				valueDate: '2026-08-15',
+				valueDateFilled: true,
+				transactionStatus: 'PDNG',
+				description: 'Example Dates pending',
+			},
+			{
+				bookingDate: '2026-08-14',
+				bookingDateFilled: true,
+				valueDate: '2026-08-14',
+				description: 'Example Dates value',
+			},
+			{
+				transactionDate: '2026-08-12',
+				bookingDate: '2026-08-16',
+				valueDate: '2026-08-12',
+				valueDateFilled: true,
+				description: 'Example Dates booked',
+			},
+		]);
+		try {
+			const datedResponse = await verifiedAgent
+				.get('/bank-transactions')
+				.query({filter: {search: 'Example Dates', date: {from: '2026-08-12', to: '2026-08-15'}}})
+				.expect(200);
+			expect(datedResponse.body.transactions).toEqual(
+				[
+					{
+						id: pending.id,
+						date: '2026-08-15',
+						transactionDate: '2026-08-15',
+						bookingDate: null,
+						valueDate: null,
+					},
+					{
+						id: valueDated.id,
+						date: '2026-08-14',
+						transactionDate: null,
+						bookingDate: null,
+						valueDate: '2026-08-14',
+					},
+					{
+						id: booked.id,
+						date: '2026-08-12',
+						transactionDate: '2026-08-12',
+						bookingDate: '2026-08-16',
+						valueDate: null,
+					},
+				].map((row) => expect.objectContaining(row)),
+			);
+		} finally {
+			await bankTransactionRepository.remove([pending, valueDated, booked]);
+		}
+
 		const longSearchText = 'Example long transaction remittance '.padEnd(1000, 'x');
 		const longSearchTransaction = await fixtures.createTransaction(fixtureBankAccount, {
 			bookingDate: '2026-08-25',
@@ -738,7 +796,9 @@ describe('BankTransactionController', () => {
 		});
 		const [incoming, gift] = await fixtures.createTransactions(revolutAccount, [
 			{
+				transactionDate: '2026-08-13',
 				bookingDate: '2026-08-13',
+				bookingDateFilled: true,
 				valueDate: '2026-08-13',
 				amount: '75.00',
 				amountInBaseCurrency: '75.00',
@@ -823,9 +883,11 @@ describe('BankTransactionController', () => {
 					bankAccountAlias: 'Travel',
 					amount: '75.00000000',
 					currency: 'EUR',
-					bookingDate: '2026-08-13',
+					bookingDate: null,
 				},
 			});
+			const received = await verifiedAgent.get(`/bank-transactions/${incoming.id}`).expect(200);
+			expect(received.body.ownTransfer.counterpart).toMatchObject({id: outgoing.id, bookingDate: '2026-08-12'});
 			const unrelated = await verifiedAgent.get(`/bank-transactions/${gift.id}`).expect(200);
 			expect(unrelated.body).toMatchObject({ownTransfer: null, cashFlowTreatment: 'INCOME'});
 
@@ -1163,6 +1225,24 @@ describe('BankTransactionController', () => {
 		expect(JSON.stringify(response.body)).not.toContain('provider-entry-coffee');
 		expect(response.body).not.toHaveProperty('bankTransactionCode');
 		expect(response.body).not.toHaveProperty('bankTransactionSubCode');
+
+		const valueDated = await fixtures.createTransaction(fixtureBankAccount, {
+			bookingDate: '2026-08-14',
+			bookingDateFilled: true,
+			valueDate: '2026-08-14',
+		});
+		try {
+			const valueDatedResponse = await verifiedAgent.get(`/bank-transactions/${valueDated.id}`).expect(200);
+			expect(valueDatedResponse.body).toMatchObject({
+				id: valueDated.id,
+				date: '2026-08-14',
+				transactionDate: null,
+				bookingDate: null,
+				valueDate: '2026-08-14',
+			});
+		} finally {
+			await bankTransactionRepository.remove(valueDated);
+		}
 	});
 
 	it('allows verified owners to correct categories without exposing audit fields', async () => {
