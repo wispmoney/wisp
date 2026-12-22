@@ -1,4 +1,4 @@
-import {ISendMailOptions} from '@nestjs-modules/mailer';
+import {ISendMailOptions, MailerService} from '@nestjs-modules/mailer';
 import {InjectQueue} from '@nestjs/bullmq';
 import {Injectable} from '@nestjs/common';
 import {Queue} from 'bullmq';
@@ -11,7 +11,14 @@ const IDEMPOTENT_JOB_RETENTION = {age: 7 * 24 * 60 * 60};
 
 @Injectable()
 export class EmailService {
-	constructor(@InjectQueue(EMAIL_QUEUE) private readonly emailQueue: Queue<EmailJobData>) {}
+	constructor(
+		@InjectQueue(EMAIL_QUEUE) private readonly emailQueue: Queue<EmailJobData>,
+		private readonly mailer: MailerService,
+	) {}
+
+	async deliverNow(options: ISendMailOptions): Promise<void> {
+		await this.mailer.sendMail(options);
+	}
 
 	async send(options: ISendMailOptions, accountId: string | undefined, jobId?: string) {
 		await this.emailQueue.add(
