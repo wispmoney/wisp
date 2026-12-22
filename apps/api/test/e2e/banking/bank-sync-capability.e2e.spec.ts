@@ -246,7 +246,8 @@ describe('Bank sync capability', () => {
 		);
 
 		expect(synced.syncStatus).toBe('SUCCEEDED');
-		expect((await connection(fileOnly)).nextSyncAt!.getTime()).toBeLessThan(Date.now());
+		const {syncStatus, nextSyncAt} = await connection(fileOnly);
+		expect({syncStatus, due: nextSyncAt! < new Date()}).toEqual({syncStatus: 'SUCCEEDED', due: true});
 		expect(await app.get(BankingSyncService).synchronizeAutomatically(fileOnly)).toBeNull();
 		expect(provider.getSessionAccounts.mock.calls.map(([sessionId]) => sessionId)).toEqual(['session-with-sync']);
 
