@@ -62,12 +62,6 @@
 	"test/e2e/monitoring/error-tracking.e2e.spec.ts": ["wisp/spy-seams"],
 	"test/e2e/notifications/import-reminders.e2e.spec.ts": ["wisp/spy-seams"],
 	"test/utils/auth-utils.ts": ["wisp/spy-seams"],
-	"test/e2e/banking/bank-connection-authorization.e2e.spec.ts": [
-		"jest/no-conditional-expect",
-		"max-lines",
-		"no-restricted-imports",
-		"wisp/spy-seams"
-	],
 	"test/e2e/banking/bank-connection-reads.e2e.spec.ts": [
 		"jest/no-conditional-expect",
 		"max-lines",

@@ -1,5 +1,4 @@
 import {jest} from '@jest/globals';
-import {INestApplication} from '@nestjs/common';
 import {BANK_CONNECTION_ERROR_MESSAGES, TOO_MANY_REQUESTS_CODE, type TooManyRequestsError} from '@wisp/contracts';
 import {randomUUID} from 'node:crypto';
 import {Not} from 'typeorm';
@@ -25,6 +24,7 @@ import {
 } from '../../utils/bank-provider';
 import {BankingRepositories, bankingRepositories} from '../../utils/banking-repositories';
 import {fetchedTransactions} from '../../utils/banking-utils';
+import {listenOnLoopback} from '../../utils/http-server';
 import {runJob} from '../../utils/job-utils';
 import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
@@ -50,11 +50,6 @@ describe('Refreshing a bank connection', () => {
 		jest.restoreAllMocks();
 		provider = await mockBankProvider();
 	});
-
-	async function listenOnLoopback() {
-		const app: INestApplication = getApp();
-		if (!app.getHttpServer().listening) await app.listen(0, '127.0.0.1');
-	}
 
 	it('refreshes an owned connection before its automatic due time, skips a repeat within five minutes and returns the persisted finished run', async () => {
 		const {agent, connection, bankAccount, sessionId} = await connectBank(provider);
