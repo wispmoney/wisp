@@ -56,7 +56,6 @@ export const reauthRequestSchema = z.object({
 	/** Required when the account has two-factor authentication: the authenticator app's six digits or an unused backup code. */
 	twoFactorCode,
 });
-export type ReauthRequest = z.output<typeof reauthRequestSchema>;
 
 /** `POST /auth/two-factor/setup` */
 export const twoFactorSetupRequestSchema = z.object({password: passwordText()});

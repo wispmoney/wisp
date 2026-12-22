@@ -1,24 +1,18 @@
 #!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR
 set -Eeuo pipefail
 
-OPS_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
-ROOT=$(mktemp -d "${TMPDIR:-/tmp}/wisp-test-sync-pins.XXXXXX")
-trap 'rm -rf -- "$ROOT"' EXIT
+# shellcheck source=test-helpers.sh
+source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/test-helpers.sh"
 SOURCE=https://raw.example.test/wispmoney/wisp/0123456789abcdef0123456789abcdef01234567
 
-failures=0
-SB=''
-
-digest() { printf 'sha256:%s' "$(printf '%s' "$1" | sha256sum | cut -c1-64)"; }
 current_pin() { sed -nE "s|^ +image: ($1:[^@]+@sha256:[0-9a-f]{64})\$|\1|p" "$OPS_DIR/$2"; }
 
-new_sandbox() {
-    SB=$(mktemp -d "$ROOT/case.XXXXXX")
-    mkdir -p "$SB/bin" "$SB/etc" "$SB/main/ops" "$SB/state"
+fill_sandbox() {
+    mkdir -p "$SB/etc" "$SB/main/ops" "$SB/state"
     cp -- "$OPS_DIR/production.compose.yml" "$SB/etc/production.compose.yml"
     cp -- "$OPS_DIR/production.compose.yml" "$SB/main/ops/production.compose.yml"
     : >"$SB/registry"
-    : >"$SB/events.log"
     cat >"$SB/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -55,7 +49,6 @@ echo "${0##*/} $*" >>"$FAKE/events.log"
 exit 1
 EOF
     done
-    chmod +x "$SB/bin/"*
 }
 
 on_main() {
@@ -65,20 +58,10 @@ on_main() {
 serve() { echo "$1 $2" >>"$SB/registry"; }
 
 sync_pins() {
-    status=0
-    env -i HOME="$SB" PATH="$SB/bin:/usr/local/bin:/usr/bin:/bin" FAKE="$SB" \
-        SYNC_PINS_SOURCE="$SOURCE" SYNC_PINS_ETC="$SB/etc" STATE_DIRECTORY="$SB/state" \
-        bash "$OPS_DIR/sync-pins.sh" >"$SB/out" 2>&1 || status=$?
+    run_sandboxed FAKE="$SB" SYNC_PINS_SOURCE="$SOURCE" SYNC_PINS_ETC="$SB/etc" STATE_DIRECTORY="$SB/state" \
+        bash "$OPS_DIR/sync-pins.sh"
 }
 
-fail() {
-    echo "  FAIL: $*" >&2
-    echo "  --- sync-pins output ---" >&2
-    sed 's/^/  | /' "$SB/out" >&2 2>/dev/null || true
-    exit 1
-}
-expect_status() { [[ $status == "$1" ]] || fail "exit status $status, expected $1"; }
-expect_output() { grep -qF -- "$1" "$SB/out" || fail "output lacks: $1"; }
 expect_installed() { cmp -s "$SB/etc/$1" "$2" || fail "installed $1 differs from $2"; }
 expect_untouched() { expect_installed "$1" "$OPS_DIR/$1"; }
 expect_no_calls() { ! grep -qE '^(git|systemctl) ' "$SB/events.log" || fail "unexpected call: $(grep -E '^(git|systemctl) ' "$SB/events.log")"; }
@@ -154,15 +137,4 @@ test_digest_docker_hub_does_not_serve_is_refused() {
     expect_refused production.compose.yml
 }
 
-tests=$(declare -F | awk '$3 ~ /^test_/ { print $3 }')
-for test in $tests; do
-    new_sandbox
-    if ("$test"); then
-        echo "ok   ${test#test_}"
-    else
-        echo "FAIL ${test#test_}"
-        failures=$((failures + 1))
-    fi
-done
-((failures == 0)) || { echo "$failures sync-pins.sh test(s) failed" >&2; exit 1; }
-echo 'all sync-pins.sh tests passed'
+run_tests sync-pins.sh

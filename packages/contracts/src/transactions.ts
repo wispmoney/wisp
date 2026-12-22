@@ -104,7 +104,6 @@ export const BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES = [
 export type BankTransactionCashFlowFilterValue = (typeof BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES)[number];
 
 export const BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES = ['PRESENT', 'MISSING'] as const;
-export type BankTransactionBaseAmountFilterValue = (typeof BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES)[number];
 
 /** Categorization states a list can be filtered by: failed, or still waiting to be categorized. */
 export const BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES = ['FAILED', 'CATEGORIZING'] as const;
@@ -114,7 +113,6 @@ export const BANK_TRANSACTION_SORT_FIELDS = ['date', 'amount', 'category', 'sour
 export type BankTransactionSortField = (typeof BANK_TRANSACTION_SORT_FIELDS)[number];
 
 export const SORT_ORDERS = ['ASC', 'DESC'] as const;
-export type SortOrder = (typeof SORT_ORDERS)[number];
 
 /** Page sizes the transaction list accepts. */
 export const BANK_TRANSACTION_PAGE_SIZE_OPTIONS = [5, 10, 20, 30, 40, 50, 100] as const;
@@ -519,10 +517,6 @@ const withOneSelection = <T extends z.ZodType<BankTransactionBulkSelection>>(req
 				message: 'Send either transactionIds or filter',
 			});
 	});
-
-export const bankTransactionBulkSelectionSchema = withOneSelection(
-	bulkSelectionFields,
-) satisfies z.ZodType<BankTransactionBulkSelection>;
 
 const bulkCategoryFields = bulkSelectionFields.extend({category: z.enum(REUSABLE_MANUAL_CATEGORIES)});
 

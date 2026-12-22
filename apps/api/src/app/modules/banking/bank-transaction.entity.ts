@@ -22,8 +22,6 @@ import {BankTransactionType} from './bank-transaction-type';
 import type {BankTransactionCategorizationSearchTrace} from './categorization/bank-transaction-categorization.types';
 import type {OwnTransferEvidence, OwnTransferOverride} from './own-transfer/own-transfer-detection';
 
-export type {BankTransactionBaseAmountMethod};
-
 @Entity('bank_transactions')
 @Check('chk_bank_transactions_credit_debit_indicator', `"creditDebitIndicator" IN ('CRDT', 'DBIT')`)
 @Index('idx_bank_transactions_own_transfer_counterpart', ['ownTransferCounterpartId'])

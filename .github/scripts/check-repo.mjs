@@ -1,11 +1,9 @@
 #!/usr/bin/env node
 
-import {execFileSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
 
 import {globToRegExp} from './check-docs.mjs';
+import {runChecker} from './checker.mjs';
 
 const posix = path.posix;
 
@@ -55,15 +53,15 @@ function jestMatcher({file, key}, read) {
 
 export function checkRepo({tracked, read}) {
   const problems = [];
+  const report = (file, message, line = 0) => problems.push({file, line, message});
 
   const matchers = API_JEST_CONFIGS.map((config) => jestMatcher(config, read));
   for (const spec of tracked.filter((file) => API_SPEC.test(file))) {
     if (!matchers.some((matches) => matches(spec))) {
-      problems.push({
-        file: spec,
-        line: 0,
-        message: 'no API Jest config (unit, E2E or corpus) runs this spec: rename it or extend a config',
-      });
+      report(
+        spec,
+        'no API Jest config (unit, E2E or corpus) runs this spec: rename it or extend a config',
+      );
     }
   }
 
@@ -73,20 +71,18 @@ export function checkRepo({tracked, read}) {
     INSTALLED_DEPENDENCIES.some((field) => Object.keys(contracts[field] ?? {}).length > 0) ||
     peers.some((name) => name !== 'zod')
   ) {
-    problems.push({
-      file: CONTRACTS_PACKAGE,
-      line: 0,
-      message: 'the contracts package depends only on zod, as a peer: each app supplies its own copy',
-    });
+    report(
+      CONTRACTS_PACKAGE,
+      'the contracts package depends only on zod, as a peer: each app supplies its own copy',
+    );
   }
   const zodMajor = majorOf(contracts.peerDependencies?.zod);
   for (const file of APP_PACKAGES) {
     if (majorOf(JSON.parse(read(file)).dependencies?.zod) !== zodMajor) {
-      problems.push({
+      report(
         file,
-        line: 0,
-        message: `zod ${zodMajor} is the contracts package's peer, so the API and the web app use zod ${zodMajor} too`,
-      });
+        `zod ${zodMajor} is the contracts package's peer, so the API and the web app use zod ${zodMajor} too`,
+      );
     }
   }
 
@@ -95,20 +91,15 @@ export function checkRepo({tracked, read}) {
     const name = segments.pop();
     const route = file.startsWith('apps/web/src/routes/') && ROUTE_FILE.test(name);
     if (!segments.every((segment) => KEBAB.test(segment)) || !(KEBAB_FILE.test(name) || route)) {
-      problems.push({
-        file,
-        line: 0,
-        message: 'web file and folder names are kebab-case: a hook `useX` lives in `use-x.ts`',
-      });
+      report(file, 'web file and folder names are kebab-case: a hook `useX` lives in `use-x.ts`');
     }
   }
 
   if (JSON.parse(read(WEB_PRETTIER)).plugins?.at(-1) !== TAILWIND_PLUGIN) {
-    problems.push({
-      file: WEB_PRETTIER,
-      line: 0,
-      message: `\`${TAILWIND_PLUGIN}\` is the last Prettier plugin, as its README requires when other plugins are loaded`,
-    });
+    report(
+      WEB_PRETTIER,
+      `\`${TAILWIND_PLUGIN}\` is the last Prettier plugin, as its README requires when other plugins are loaded`,
+    );
   }
 
   for (const workflow of tracked.filter((file) => WORKFLOW.test(file))) {
@@ -117,11 +108,11 @@ export function checkRepo({tracked, read}) {
       .forEach((text, index) => {
         const action = text.match(USES)?.[2];
         if (action && !action.startsWith('./') && !PINNED.test(action)) {
-          problems.push({
-            file: workflow,
-            line: index + 1,
-            message: `pin \`${action}\` to a full commit SHA, with its version in a comment`,
-          });
+          report(
+            workflow,
+            `pin \`${action}\` to a full commit SHA, with its version in a comment`,
+            index + 1,
+          );
         }
       });
   }
@@ -129,28 +120,11 @@ export function checkRepo({tracked, read}) {
   return problems;
 }
 
-function main() {
-  const root = execFileSync('git', ['rev-parse', '--show-toplevel'], {encoding: 'utf8'}).trim();
-  const tracked = execFileSync('git', ['ls-files', '-z'], {cwd: root, encoding: 'utf8'})
-    .split('\0')
-    .filter(Boolean);
-  const problems = checkRepo({tracked, read: (file) => readFileSync(path.join(root, file), 'utf8')});
-  const annotate = process.env.GITHUB_ACTIONS === 'true';
-  for (const {file, line, message} of problems) {
-    console.error(
-      annotate ? `::error file=${file},line=${line}::${message}` : `${file}:${line}: ${message}`,
-    );
-  }
-  if (problems.length > 0) {
-    console.error(`check-repo: ${problems.length} problem(s)`);
-    process.exitCode = 1;
-  } else {
-    console.log(
-      'check-repo: specs run, contracts depends only on the apps\' zod, web names are kebab-case, the Tailwind plugin is last, actions are pinned',
-    );
-  }
-}
-
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main();
+if (import.meta.main) {
+  runChecker({
+    name: 'check-repo',
+    passed:
+      "specs run, contracts depends only on the apps' zod, web names are kebab-case, the Tailwind plugin is last, actions are pinned",
+    check: checkRepo,
+  });
 }

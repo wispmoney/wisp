@@ -11,7 +11,7 @@ import {
 
 import {Account} from '@modules/account/account.entity';
 
-import type {MerchantKind} from '../categorization/bank-transaction-categorization.types';
+import type {MerchantKind, MerchantSiteVerdict} from '../categorization/bank-transaction-categorization.types';
 import {MerchantLogo} from './merchant-logo.entity';
 
 export const MERCHANT_STATUSES = {PENDING: 'PENDING', IDENTIFIED: 'IDENTIFIED', NONE: 'NONE'} as const;
@@ -57,6 +57,12 @@ export class Merchant {
 	@ManyToOne(() => MerchantLogo, {onDelete: 'SET NULL', nullable: true})
 	@JoinColumn({name: 'logoId'})
 	logo: MerchantLogo | null;
+
+	@Column({type: 'varchar', length: 16, nullable: true})
+	siteVerdict: MerchantSiteVerdict | null;
+
+	@Column({type: 'varchar', length: 64, nullable: true})
+	checkedSiteTextVersion: string | null;
 
 	@Column({type: 'int', default: 0})
 	attempts: number;
