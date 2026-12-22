@@ -16,6 +16,10 @@ export class BankImportUploadQueue {
 	private active = 0;
 	private readonly waiting: (() => void)[] = [];
 
+	get uploads(): {reading: number; waiting: number} {
+		return {reading: this.active, waiting: this.waiting.length};
+	}
+
 	acquire(signal: AbortSignal): Promise<ReleaseUploadSlot> {
 		if (signal.aborted) return Promise.reject(new UploadWaitEnded('aborted'));
 		if (this.active < MAX_CONCURRENT_UPLOADS) {

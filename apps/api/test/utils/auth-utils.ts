@@ -49,7 +49,7 @@ export async function startLoginPausedAfterPasswordCheck(
 	httpServer: Server,
 	credentials: Pick<SignUpRequest, 'email' | 'password'>,
 ): Promise<{agent: TestAgent; finish: () => Promise<number>}> {
-	if (!httpServer.listening) await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
+	await startListening(httpServer);
 	const sessions = getApp().get(SessionService);
 	const initialize = sessions.initializeSessionMetadata.bind(sessions);
 	let paused!: () => void;
@@ -75,6 +75,11 @@ export async function startLoginPausedAfterPasswordCheck(
 			return done;
 		},
 	};
+}
+
+/** supertest: starts a server per request on an app that isn't listening, so overlapping requests need one listener. */
+export async function startListening(httpServer: Server): Promise<void> {
+	if (!httpServer.listening) await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
 }
 
 export async function stopListening(httpServer: Server): Promise<void> {
