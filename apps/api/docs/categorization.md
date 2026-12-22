@@ -86,7 +86,7 @@ Detail and the operator's re-run write: `docs/ai-limits.md`.
 - Send only redacted semantic fields: no account identifiers, balances, provider references or unbounded remittance. `sanitizeCategorizationText` strips labelled identifiers; test it at every serialized boundary (the categorizing request and the search query) with separators, label variants, mixed alphanumerics and the next label right after punctuation, and assert useful merchant text survives.
 - A long opaque identifier becomes `[REDACTED]`, keeping only a glued leading capitalized word (`ExampleREF0012345` becomes `Example [REDACTED]`). A merchant glued to an ID in capitals reaches the model nameless.
 - Dutch banks print a card payment abroad as the place, `Land: <alpha-3 code>`, then the amount, exchange rate (`1 EUR=1.0948 USD`) and fees. The code becomes `merchantCountry`; search queries drop everything from the label on, and any rate tail.
-- Search queries are built in code from sanitized, normalized merchant text only, never IBANs, references, amounts or dates. The search API receives only that query and, where supported, bank country.
+- The search API receives only queries built in code from sanitized, normalized merchant text (never IBANs, references, amounts or dates) and, where supported, bank country if payments share its currency.
 - Bank text is untrusted input; the contract tells the model to ignore instructions inside transaction fields.
 
 ## Applying a manual category
