@@ -49,10 +49,36 @@ describe('getBankTransactionMerchantKey', () => {
 			'BEA, Betaalpas Example Clinic R10,PAS123 NR:EX0007, 08.01.26/09:00 EXAMPLETOWN',
 			'EXPENSE:example clinic r10',
 		],
+		[
+			'BEA, Betaalpas Example Market 0018 C21,PAS123 NR:EX0008, 09.01.26/09:00 EXAMPLETOWN',
+			'EXPENSE:example market',
+		],
 	])('normalizes the card line %s', (description, expected) => {
 		expect(getBankTransactionMerchantKey({description, counterpartyName: null, creditDebitIndicator: 'DBIT'})).toBe(
 			expected,
 		);
+	});
+
+	it.each([
+		['CARD_PAYMENT', 'Example Market 0018 C21', 'EXPENSE:example market 0018'],
+		['CARD_PAYMENT', 'Example Market 0018 c4', 'EXPENSE:example market 0018'],
+		['CARD_PAYMENT', 'Example Market B.V. C46', 'EXPENSE:example market'],
+		['CARD_PAYMENT', 'C21', 'EXPENSE:c21'],
+		['CARD_PAYMENT', 'Example Market C210', 'EXPENSE:example market c210'],
+		['CARD_PAYMENT', 'Example MarketC21', 'EXPENSE:example marketc21'],
+		['CARD_PAYMENT', 'Example Clinic R10', 'EXPENSE:example clinic r10'],
+		['CARD_PAYMENT', 'Example Street n11', 'EXPENSE:example street n11'],
+		['TRANSFER', 'Example Market 0018 C21', 'EXPENSE:example market 0018 c21'],
+		[null, 'Example Market 0018 C21', 'EXPENSE:example market 0018 c21'],
+	] as const)('keys a %s to %s as %s, whichever field names it', (transactionType, name, expected) => {
+		for (const text of [
+			{description: name, counterpartyName: name},
+			{description: name, counterpartyName: null},
+			{description: null, counterpartyName: name},
+		])
+			expect(getBankTransactionMerchantKey({...text, transactionType, creditDebitIndicator: 'DBIT'})).toBe(
+				expected,
+			);
 	});
 
 	it.each([

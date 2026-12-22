@@ -1023,11 +1023,6 @@ export class BankTransactionPersistenceService {
 		const description = truncate(transaction.description, 500);
 		const counterpartyName = truncate(transaction.counterpartyName, 255);
 		const counterpartyIban = transaction.counterpartyIban ?? null;
-		const {displayDescription, merchantKey} = deriveBankTransactionTextColumns({
-			description,
-			counterpartyName,
-			creditDebitIndicator,
-		});
 		const remittanceInformation = truncate(transaction.remittanceInformation, 10_000);
 		const transactionDate = toDateOnly(transaction.transactionDate);
 		const bookingDate = toDateOnly(transaction.bookingDate);
@@ -1044,6 +1039,12 @@ export class BankTransactionPersistenceService {
 			code: bankTransactionCode ?? undefined,
 			subCode: bankTransactionSubCode ?? undefined,
 			aspspName: bankName,
+		});
+		const {displayDescription, merchantKey} = deriveBankTransactionTextColumns({
+			description,
+			counterpartyName,
+			transactionType,
+			creditDebitIndicator,
 		});
 		const merchantCategoryCode = truncate(transaction.merchantCategoryCode, 16);
 		const hasBalanceAfter = Boolean(transaction.balanceAfterAmount && transaction.balanceAfterCurrency);

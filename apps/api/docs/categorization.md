@@ -25,13 +25,14 @@ PostgreSQL is the record; BullMQ only schedules work.
 
 The counterparty name comes only from the party the direction names, never from the opposite party, which may be the account holder (`banking-invariants.md`, provider field normalization). So debits without a named payee (fees, cash withdrawals) are keyed by their bank text, less a trailing legal form.
 
-A change to the key's output needs a migration that backfills stored keys, or one merchant's old and new rows split.
+A change to the key's output needs a migration that backfills the stored keys of `bank_transactions` (reading `transactionType` too), `merchants` and `bank_account_join_undo_rows`, or one merchant's old and new rows split.
 
 ### Key normalization
 
 Bank text varies between rows of one merchant, so the key drops what varies:
 
 - Card terminals append their number, spaced ("Example Rail 201") or glued ("Example Burger00632"). Glued, only four or five digits right after a letter count, since shorter tails are often part of the name ("Example R10").
+- A card payment, by its type or card line, can end in a till code: a spaced C and one or two digits ("Example Market 0018 C21"). Web search and merchant identification drop it too.
 - Banks cut a processor tail ("Example Shop via Example Pay", "… by Example Pay") at varying lengths, so the whole tail goes.
 - Banks cut long names mid-word, which can leave one letter of a legal form after an entity word ("Europe S"); that letter goes with the form.
 - In an all-caps name a two-letter legal form ("SA") could be a surname ("MARIA SA"), so it goes only when at least two words remain.

@@ -11,17 +11,22 @@ import {
 	isPaymentProcessorName,
 	normalizeBankTransactionText,
 } from '../bank-transaction-display';
+import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
 
 type MerchantKeyText = {
 	description?: string | null;
 	counterpartyName?: string | null;
 };
 
-type MerchantKeyTransaction = MerchantKeyText & {creditDebitIndicator: CreditDebitIndicator};
+type CardPaymentEvidence = {description?: string | null; transactionType?: string | null};
+
+type MerchantKeyTransaction = MerchantKeyText & CardPaymentEvidence & {creditDebitIndicator: CreditDebitIndicator};
 
 const TRAILING_TERMINAL_NUMBER_PATTERN = /\s\d{1,5}$/;
 // apps/api/docs/categorization.md, "Key normalization": a glued terminal number is four or five digits right after a letter.
 const GLUED_TERMINAL_NUMBER_PATTERN = /(?<=\p{L})\d{4,5}$/u;
+// apps/api/docs/categorization.md, "Key normalization": a card payment's till code is a spaced C and one or two digits.
+const TILL_CODE_PATTERN = /(?<=\S)\s+c\d{1,2}$/i;
 // apps/api/docs/categorization.md, "Key normalization": banks cut a processor tail at varying lengths, so the whole tail goes.
 const PROCESSOR_SUFFIX_PATTERN = /([^\s,;])[\s,;]+(?:via|by)(?:\s[\s\S]*)?$/i;
 const MULTI_WORD_PATTERN = /\S\s+\S/;
@@ -40,7 +45,8 @@ export function getBankTransactionMerchantKey(transaction: MerchantKeyTransactio
 	const description = normalizeBankTransactionText(transaction.description);
 	const entityName = getEntityName(transaction, description);
 	const direction = toBankTransactionDirection(transaction.creditDebitIndicator);
-	const name = entityName ?? extractTransferPayeeName(description, direction) ?? description;
+	const fullName = entityName ?? extractTransferPayeeName(description, direction) ?? description;
+	const name = fullName && stripTillCode(fullName, transaction);
 	if (!name || isPaymentProcessorName(name.toLowerCase())) return null;
 	const key = (entityName || endsWithLegalForm(name) ? stripLegalEntity(name) : name)
 		.toLowerCase()
@@ -48,6 +54,13 @@ export function getBankTransactionMerchantKey(transaction: MerchantKeyTransactio
 		.replace(/\p{M}/gu, '');
 
 	return `${direction}:${key}`;
+}
+
+export function stripTillCode(name: string, {description, transactionType}: CardPaymentEvidence): string {
+	const isCardPayment =
+		transactionType === BANK_TRANSACTION_TYPES.CARD_PAYMENT ||
+		extractCardMerchantName(normalizeBankTransactionText(description) ?? '') !== null;
+	return isCardPayment ? name.replace(TILL_CODE_PATTERN, '') : name;
 }
 
 export function parseMerchantKey(key: string): {direction: BankTransactionDirection; name: string} {
@@ -152,7 +165,10 @@ function getCardMerchantName(description: string | null): string | null {
 	const name = description ? extractCardMerchantName(description) : null;
 	return name
 		? normalizeBankTransactionText(
-				name.replace(TRAILING_TERMINAL_NUMBER_PATTERN, '').replace(GLUED_TERMINAL_NUMBER_PATTERN, ''),
+				name
+					.replace(TILL_CODE_PATTERN, '')
+					.replace(TRAILING_TERMINAL_NUMBER_PATTERN, '')
+					.replace(GLUED_TERMINAL_NUMBER_PATTERN, ''),
 			)
 		: null;
 }

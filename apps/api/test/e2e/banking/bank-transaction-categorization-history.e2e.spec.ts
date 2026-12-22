@@ -188,6 +188,39 @@ describe('Calls and payment history sent to the categorization model', () => {
 		]);
 	});
 
+	it('sends the category of a card payment at one till as history for a payment at another till of that store', async () => {
+		const till = (code: string) => ({...cardPurchase, ...named(`Example Market 0018 ${code}`)});
+		const {agent} = await createOwner();
+		const {ids} = await withoutSending(() =>
+			storeNamedRows(agent, {
+				chosen: bankRow('2026-09-07', '-16.00', {
+					...till('C21'),
+					category: 'GROCERIES',
+					categorySource: 'MANUAL',
+				}),
+				answered: bankRow('2026-09-08', '-31.00', {...till('C4'), category: 'SHOPPING'}),
+				next: {...till('C46'), bookingDate: '2026-09-09', amount: '-17.00'},
+			}),
+		);
+
+		await runJob(categorizeJob([ids.next]));
+
+		const input = model.inputs().get(ids.next);
+		expect(input?.previousManualCategories).toEqual([
+			{
+				category: 'GROCERIES',
+				count: 1,
+				recentExamples: [
+					{amount: '-16.00', currency: 'EUR', date: '2026-09-07', text: 'Example Market 0018 C21'},
+				],
+			},
+		]);
+		expect(input?.counterpartyHistory).toEqual([
+			expect.objectContaining({date: '2026-09-08', category: 'SHOPPING'}),
+			expect.objectContaining({date: '2026-09-07', category: 'GROCERIES'}),
+		]);
+	});
+
 	it("counts every manual choice for the merchant except the ones left in review, with each category's five newest as examples", async () => {
 		const shop = {...cardPurchase, ...named('Example Shop')};
 		const chosen = (bookingDate: string, amount: string, category: Row['category'] = 'SHOPPING') =>
