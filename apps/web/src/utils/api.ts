@@ -196,6 +196,10 @@ function assertSameSession(epoch: number) {
   if (epoch !== sessionEpoch) throw new SessionChangedError('Session changed');
 }
 
+const isCancelled = (signal?: AbortSignal | null) =>
+  !!signal?.aborted &&
+  !(signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError');
+
 type RequestOptions = RequestInit & {
   parseJson?: boolean;
   expectUnauthorized?: boolean | string;
@@ -237,10 +241,9 @@ async function request<T = unknown>(
     ...init,
     signal: init?.signal ?? (!isWrite ? AbortSignal.timeout(15000) : undefined),
   }).catch(async (error: unknown) => {
-    if (init?.signal?.aborted && error instanceof DOMException && error.name === 'AbortError')
-      throw error;
+    if (isCancelled(init?.signal)) throw error;
     const wispAnswers = !init?.neededByWholeApp && (await wispStillAnswers());
-    init?.signal?.throwIfAborted();
+    if (isCancelled(init?.signal)) init?.signal?.throwIfAborted();
     if (!wispAnswers) onlineManager.setOnline(false);
     const unanswered = new NetworkError(wispAnswers);
     if (!isWrite || init?.quiet) throw unanswered;
