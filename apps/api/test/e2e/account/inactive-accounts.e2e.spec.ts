@@ -125,6 +125,7 @@ describe('Inactive accounts', () => {
 		expect(await runOn(addDays(deleteOn, -16), email)).toHaveLength(1);
 		const warnings = await runOn(addDays(deleteOn, -15), email);
 		expect(warnings.map(({Subject}) => Subject)).toEqual([first.Subject, first.Subject]);
+		await EmailUtils.expectSeparateConversationsWithoutAutoReplies(warnings, MAILPIT_API_URL);
 		// Mailpit: lists the newest first.
 		const secondMessage = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, first.Subject);
 		expect(secondMessage?.ID).not.toBe(firstMessage?.ID);
