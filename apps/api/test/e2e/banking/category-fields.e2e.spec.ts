@@ -1,5 +1,4 @@
-import {INestApplication} from '@nestjs/common';
-import {DeepPartial} from 'typeorm';
+import type {QueryDeepPartialEntity} from 'typeorm';
 
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {
@@ -10,15 +9,14 @@ import {
 	modelCategorizableSql,
 } from '@modules/banking/categorization/category-fields';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
-import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {bankingRepositories} from '../../utils/banking-repositories';
+import {createOwner} from '../../utils/owner';
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000);
 
 const ROWS: Array<{
 	name: string;
-	values: DeepPartial<BankTransaction>;
+	values: QueryDeepPartialEntity<BankTransaction>;
 	counterparty: boolean;
 	categorizable: boolean;
 	claimable: boolean;
@@ -120,27 +118,34 @@ const ROWS: Array<{
 ];
 
 describe('Category eligibility', () => {
-	let app: INestApplication;
-
-	beforeAll(() => {
-		app = getApp();
-	});
-
 	it('decides the same rows in code and in SQL', async () => {
-		const fixtures = new BankingFixtures(app);
-		const {bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const created = await fixtures.createTransactions(
-			bankAccount,
-			ROWS.map(({name, values}) => ({description: `Example ${name}`, amount: '-4.20', ...values})),
-		);
-		const stored = await fixtures.transactions.findBy(created.map(({id}) => ({id})));
+		const {bankData} = await createOwner({
+			bankData: [
+				{
+					accounts: [
+						{
+							transactions: ROWS.map(({name}) => ({
+								amount: '-4.20',
+								bookingDate: '2026-09-10',
+								description: `Example ${name}`,
+							})),
+						},
+					],
+				},
+			],
+		});
+		const [{id: bankAccountId, transactionIds}] = bankData[0].bankAccounts;
+		const {transactionRows} = bankingRepositories();
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the categorization worker and the detection rules set these states, some only while a worker runs, so they are stored here.
+		for (const [index, {values}] of ROWS.entries()) await transactionRows.update(transactionIds[index], values);
+		const stored = await transactionRows.findBy({bankAccountId});
 		const byId = new Map(stored.map((row) => [row.id, row]));
 
 		const selectIds = async (sql: string, parameters: Record<string, unknown> = {}) => {
-			const rows = await fixtures.transactions
+			const rows = await transactionRows
 				.createQueryBuilder('transaction')
 				.select('transaction.id', 'id')
-				.where('transaction."bankAccountId" = :bankAccountId', {bankAccountId: bankAccount.id})
+				.where('transaction."bankAccountId" = :bankAccountId', {bankAccountId})
 				.andWhere(sql, parameters)
 				.getRawMany<{id: string}>();
 			return new Set(rows.map(({id}) => id));
@@ -151,7 +156,7 @@ describe('Category eligibility', () => {
 		const claimableIds = await selectIds(claimable.sql, claimable.parameters);
 
 		const decisions = ROWS.map(({name}, index) => {
-			const row = byId.get(created[index].id)!;
+			const row = byId.get(transactionIds[index])!;
 			return {
 				name,
 				counterparty: isCounterpartyPayment(row),
