@@ -254,7 +254,7 @@ describe('Accounts bank imports go to', () => {
 		});
 	});
 
-	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": an import always records the bank it creates an account under.
+	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures and direct writes store only what the route can't: here accounts whose bank no import recorded.
 	const createAccountsWithoutBankName = (files: BankConnection) =>
 		new BankingFixtures(getApp()).createBankAccounts(files, [
 			{providerAccountId: 'file-bank:Revolut:SEK', identificationHash: 'file:unrecorded', currency: 'SEK'},

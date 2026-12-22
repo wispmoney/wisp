@@ -52,12 +52,12 @@ export async function addBankAccount(
 
 type ProviderFields = Pick<BankAccount, 'iban' | 'identificationHash' | 'providerAccountId' | 'name' | 'details'>;
 
-// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the route can't write what a bank's account list fills in.
+// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures and direct writes store only what the route can't: here the fields a bank's account list fills in.
 export async function setProviderFields(bankAccountId: string, fields: Partial<ProviderFields>) {
 	await importTables().bankAccounts.update({id: bankAccountId}, fields as object);
 }
 
-// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": a sync that only makes more days final also takes over and sweeps rows.
+// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures and direct writes store only what the route can't: here covered days without the takeover and sweep of a real sync.
 export async function setSyncCoverage(
 	bankAccountId: string,
 	syncCoveredFrom: string | null,
@@ -69,7 +69,7 @@ export async function setSyncCoverage(
 	);
 }
 
-// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": only an authorization at the bank moves an account to another connection.
+// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures and direct writes store only what the route can't: here the move an authorization at the bank makes.
 export async function moveToConnection(bankAccountId: string, connectionId: string) {
 	await importTables().bankAccounts.update({id: bankAccountId}, {bankConnection: {id: connectionId}});
 }

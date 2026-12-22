@@ -25,12 +25,13 @@ enableFileImportE2e();
 describe('Bank sync over imported rows', () => {
 	jest.setTimeout(60_000);
 
-	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the categorization job, off in tests, holds a row while it works on it.
-	const setCategorizing = (id: string, working: boolean) =>
-		importTables().transactions.update({id}, {categoryStatus: working ? 'PROCESSING' : 'COMPLETED'});
+	const holdAsCategorizationJob = (id: string) =>
+		importTables().transactions.update({id}, {categoryStatus: 'PROCESSING'});
 
-	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": no file row equals a bank row in its reference and every other field.
-	const turnIntoImportedRow = (id: string, importId: string) =>
+	const finishAsCategorizationJob = (id: string) =>
+		importTables().transactions.update({id}, {categoryStatus: 'COMPLETED'});
+
+	const turnIntoIdenticalImportedRow = (id: string, importId: string) =>
 		importTables().transactions.update({id}, {importId, transactionStatus: 'BOOK', providerTransactionId: null});
 
 	it('lets a sync take over imported twins of rows it delivers, asks about the rest under their import outside its coverage, and removing the import leaves what sync took over', async () => {
@@ -122,7 +123,7 @@ describe('Bank sync over imported rows', () => {
 			amount: '-33.00000000',
 		});
 		await editRow(agent, twin.id, {category: 'GROCERIES'});
-		await setCategorizing(held.id, true);
+		await holdAsCategorizationJob(held.id);
 		const delivered = [
 			bookedPayment('provider-adopt-1', '25.00', '2026-03-20', 'Example Shop', {transactionDate: '2026-03-19'}),
 			bookedPayment('provider-new-1', '3.00', '2026-03-22', 'Example Bakery'),
@@ -242,7 +243,7 @@ describe('Bank sync over imported rows', () => {
 		expect(await questions()).toHaveLength(3);
 		expect(await importTables().imports.findOneByOrFail({id: imported.body.id})).toMatchObject({rowsDoubtful: 3});
 
-		await setCategorizing(held.id, false);
+		await finishAsCategorizationJob(held.id);
 		const pendingIndex = delivered.findIndex(
 			({providerTransactionId}) => providerTransactionId === 'provider-pending-1',
 		);
@@ -419,7 +420,7 @@ describe('Bank sync over imported rows', () => {
 		const stored = await importTables().transactions.findOneByOrFail({
 			providerTransactionId: 'provider-pending-equal',
 		});
-		await turnIntoImportedRow(stored.id, imported.body.id);
+		await turnIntoIdenticalImportedRow(stored.id, imported.body.id);
 
 		expect(await bank.sync()).toEqual({status: 'SUCCEEDED', rowsAdded: 1});
 		expect(await importTables().transactions.findOneByOrFail({id: stored.id})).toMatchObject({

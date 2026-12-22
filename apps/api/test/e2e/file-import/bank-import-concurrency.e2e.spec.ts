@@ -131,7 +131,7 @@ describe('Bank imports alongside other writes', () => {
 		expect(await importTables().transactions.countBy({bankAccountId: fileAccountId})).toBe(5);
 	});
 
-	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the sync that removed the row ran before its account was kept from a removed bank.
+	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures and direct writes store only what the route can't: here a removal by a sync that ran before the account was kept from a removed bank.
 	async function recordRemovedBySync(importId: string, likeRowId: string): Promise<string> {
 		const {doubtfulRows, imports} = importTables();
 		const {id: _id, ...asked} = await doubtfulRows.findOneByOrFail({id: likeRowId});

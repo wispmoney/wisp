@@ -23,8 +23,7 @@ enableFileImportE2e();
 describe('The imported-files connection', () => {
 	jest.setTimeout(60_000);
 
-	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": Wisp never makes a file connection due or gives it a consent.
-	const makeDue = (connectionIds: string[], consentValidUntil: Date) =>
+	const forceDueWithConsent = (connectionIds: string[], consentValidUntil: Date) =>
 		importTables().connections.update(connectionIds, {
 			nextSyncAt: new Date(Date.now() - 60_000),
 			consentValidUntil,
@@ -43,7 +42,7 @@ describe('The imported-files connection', () => {
 		const connection = (await fileConnection(ownerId))!;
 		const consentValidUntil = new Date(Date.now() + 60 * 60 * 1000);
 		const bankAccount = await addBankAccount(agent, {}, {consentValidUntil: consentValidUntil.toISOString()});
-		await makeDue([connection.id, bankAccount.connectionId], consentValidUntil);
+		await forceDueWithConsent([connection.id, bankAccount.connectionId], consentValidUntil);
 		const bank = await openBankSession(bankAccount.connectionId);
 
 		expect(await bank.sync()).toMatchObject({status: 'SUCCEEDED'});

@@ -33,11 +33,11 @@ describe('Bank sync sweeps of imported rows', () => {
 
 	const seriesHides = () => getApp().get(DataSource).getRepository(RecurringSeriesHide);
 
-	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the owner can only hide a series the recurring job found.
+	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures and direct writes store only what the route can't: here a hidden series the recurring job didn't find.
 	const hideSeries = (accountId: string, transactionIds: string[]) =>
 		seriesHides().save({accountId, seriesKey: 'example-sweep-series', transactionIds});
 
-	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": a sync that stores a bank row also takes over its imported twin or asks about it.
+	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures and direct writes store only what the route can't: here bank rows whose imported twins no sync took over.
 	const storeBankRowsBesideTwins = (
 		bankAccountId: string,
 		rows: Array<{amount: string; bookingDate: string; valueDate: string}>,
@@ -128,7 +128,7 @@ describe('Bank sync sweeps of imported rows', () => {
 
 		delivered.push(bookedPayment('provider-sweep-late', '5.00', '2026-03-26', 'Example Late'));
 		bank.deliver(account.id, delivered);
-		await bank.fetchFromTheStart(account.id);
+		await bank.makeNextSyncFetchAll(account.id);
 		expect(await bank.sync()).toMatchObject({status: 'SUCCEEDED'});
 		expect(await importTables().bankAccounts.findOneByOrFail({id: account.id})).toMatchObject({
 			syncCoveredFrom: '2026-03-02',

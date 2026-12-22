@@ -63,7 +63,6 @@ const archiveRow = (
 	entryReference: string,
 	balanceAfterAmount: string,
 ) => ({bookingDate, valueDate, amount, entryReference, balanceAfterAmount});
-// ABN AMRO: its statements list rows newest first.
 export const ARCHIVE_ROWS = [
 	archiveRow('2026-03-02', '2026-03-01', '-12.50000000', '6061000000000001', '987.50000000'),
 	archiveRow('2026-03-02', '2026-03-02', '-850.00000000', '6061000000000002', '137.50000000'),

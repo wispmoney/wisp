@@ -25,7 +25,6 @@ type Fetched = {transactions: EnableBankingTransaction[]; unparseableCount: numb
 const spies: jest.SpyInstance[] = [];
 afterEach(() => spies.splice(0).forEach((spy) => spy.mockRestore()));
 
-/** Enable Banking: gives a connection an open session, whose accounts then answer with what `deliver` was last given. */
 export async function openBankSession(connectionId: string) {
 	const app = getApp();
 	const database = app.get(DataSource);
@@ -56,8 +55,7 @@ export async function openBankSession(connectionId: string) {
 			const {providerAccountId} = accounts.find(({id}) => id === bankAccountId)!;
 			answers.set(providerAccountId, {transactions, unparseableCount});
 		},
-		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": a bank session never asks for all days again by itself.
-		fetchFromTheStart: (bankAccountId: string) =>
+		makeNextSyncFetchAll: (bankAccountId: string) =>
 			database.getRepository(BankAccount).update({id: bankAccountId}, {transactionsFetchedThrough: null}),
 		sync: async () => {
 			const before = new Set(await storedRowIds(accounts));
