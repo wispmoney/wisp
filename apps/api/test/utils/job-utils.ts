@@ -19,3 +19,11 @@ export async function runJob({queue, job: name, data = {}, attempts}: JobRef): P
 	);
 	if (state !== 'completed') throw new Error(`The ${name} job ended ${state}.`);
 }
+
+export async function waitForIdleQueue(name: string): Promise<void> {
+	const queue = getApp().get<Queue>(getQueueToken(name));
+	await waitFor(
+		() => queue.getJobCounts('active', 'waiting', 'prioritized', 'delayed'),
+		(counts) => Object.values(counts).every((count) => count === 0),
+	);
+}

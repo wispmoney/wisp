@@ -49,7 +49,7 @@ import {
 	runStartUpSweep,
 	setBankSync,
 } from '../../utils/ai-categorization';
-import {type JobRef, runJob} from '../../utils/job-utils';
+import {type JobRef, runJob, waitForIdleQueue} from '../../utils/job-utils';
 import {createOwner} from '../../utils/owner';
 import {waitFor} from '../../utils/wait-utils';
 
@@ -136,14 +136,6 @@ describe('AI allowance', () => {
 
 	function identifyJob(merchantId: string): JobRef {
 		return {queue: MERCHANT_LOGO_QUEUE, job: IDENTIFY_MERCHANTS_JOB, data: {merchantIds: [merchantId]}};
-	}
-
-	async function waitForCategorizationQueueToClear(): Promise<void> {
-		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
-		await waitFor(
-			() => queue.getJobCounts('active', 'waiting', 'prioritized', 'delayed'),
-			(counts) => Object.values(counts).every((count) => count === 0),
-		);
 	}
 
 	it('categorizes the newest rows of an import within the allowance and lets the rest wait for the daily refill, newest first', async () => {
@@ -260,7 +252,7 @@ describe('AI allowance', () => {
 			(found) => found.every(({categoryStatus}) => categoryStatus === 'FAILED'),
 		);
 		expect(await allowance(agent)).toEqual({left: 2, max: 3, dailyRefill: 2});
-		await waitForCategorizationQueueToClear();
+		await waitForIdleQueue(BANK_TRANSACTION_CATEGORIZATION_QUEUE);
 		await runStartUpSweep();
 		await waitFor(() => categorizationOf(agent), allCompleted);
 
@@ -320,7 +312,7 @@ describe('AI allowance', () => {
 		const ids = (await listedRows(agent)).map(({id}) => id);
 		categorize.mockClear();
 
-		await waitForCategorizationQueueToClear();
+		await waitForIdleQueue(BANK_TRANSACTION_CATEGORIZATION_QUEUE);
 		// apps/api/docs/ai-limits.md, "AI allowance": an operator re-runs categorized rows by marking them in the database.
 		await transactions.update({id: In(ids)}, {categoryStatus: 'PENDING', categoryRerunAt: new Date()});
 		await runJob(HOURLY_SWEEP);
