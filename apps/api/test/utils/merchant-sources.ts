@@ -8,7 +8,11 @@ import type {
 } from '@modules/banking/categorization/bank-transaction-categorization.types';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 import {LogoDevClient, type LogoDevResult} from '@modules/banking/merchant-logos/logo-dev.client';
-import {MerchantSiteFetcher, type MerchantSiteResponse} from '@modules/banking/merchant-logos/merchant-site-fetcher';
+import {
+	MerchantSiteError,
+	MerchantSiteFetcher,
+	type MerchantSiteResponse,
+} from '@modules/banking/merchant-logos/merchant-site-fetcher';
 
 import {gradientPicture} from '../fixtures/gradient-picture.fixture';
 import {getApp} from '../setup/e2e.setup';
@@ -103,6 +107,13 @@ const IDENTITIES: Record<string, Omit<MerchantIdentification, 'correlationId'>> 
 		domain: 'renewal.example.test',
 		domainConfident: true,
 	},
+	'Example Moved': {
+		kind: 'BUSINESS',
+		brand: 'Example Moved',
+		company: 'Example Moved',
+		domain: 'moved.example.test',
+		domainConfident: true,
+	},
 	'Example Touch': {
 		kind: 'BUSINESS',
 		brand: 'Example Touch',
@@ -122,6 +133,7 @@ const IDENTITIES: Record<string, Omit<MerchantIdentification, 'correlationId'>> 
 const LOGO_DEV: Record<string, LogoDevResult> = {
 	'shop.example.test': {status: 'found', url: `${LOGO_DEV_ASSET}shop?format=png&size=256`, size: 512},
 	'renewal.example.test': {status: 'found', url: `${LOGO_DEV_ASSET}renewal?format=png&size=256`, size: 512},
+	'moved.example.test': {status: 'found', url: `${LOGO_DEV_ASSET}shop?format=png&size=256`, size: 512},
 	'walled.example.test': {status: 'found', url: `${LOGO_DEV_ASSET}walled?format=png&size=256`, size: 48},
 	'exampleshop.test': {status: 'later', retryAfterMs: DAY_MS},
 };
@@ -151,6 +163,7 @@ export async function mockMerchantSources() {
 		identification: false,
 		hosts: new Set<string>(),
 		homepages: new Set<string>(),
+		redirects: new Map<string, string>(),
 		logoDevAnswers: new Map<string, LogoDevResult>(),
 	};
 	const sites: Record<string, MerchantSiteResponse> = {
@@ -173,6 +186,16 @@ export async function mockMerchantSources() {
 		'https://renewal.example.test/': {
 			url: 'https://renewal.example.test/',
 			bytes: Buffer.from('<title>Example Renewal | Groceries</title>'),
+		},
+		'https://moved.example.test/': {
+			url: 'https://moved.example.test/',
+			bytes: Buffer.from(
+				'<!DOCTYPE html><html><head><script>window.onload=function(){window.location.href="/start"}</script></head></html>',
+			),
+		},
+		'https://moved.example.test/start': {
+			url: 'https://moved.example.test/start',
+			bytes: Buffer.from('<title>Example Moved</title><p>Groceries</p>'),
 		},
 		'https://pay.example.test/': {
 			url: 'https://pay.example.test/',
@@ -240,6 +263,8 @@ export async function mockMerchantSources() {
 	const fetch = jest.spyOn(getApp().get(MerchantSiteFetcher), 'fetch').mockImplementation(async (url: string) => {
 		const site = sites[url];
 		const {hostname, pathname} = new URL(url);
+		const refusedAt = outages.redirects.get(url);
+		if (refusedAt) throw new MerchantSiteError('fetch_failed', refusedAt);
 		if (!site || outages.hosts.has(hostname) || (pathname === '/' && outages.homepages.has(hostname)))
 			throw new Error('not found');
 		return site;
@@ -249,6 +274,7 @@ export async function mockMerchantSources() {
 		outages.identification = false;
 		outages.hosts.clear();
 		outages.homepages.clear();
+		outages.redirects.clear();
 		outages.logoDevAnswers.clear();
 		for (const spy of [identify, findLogo, fetch]) spy.mockClear();
 	}

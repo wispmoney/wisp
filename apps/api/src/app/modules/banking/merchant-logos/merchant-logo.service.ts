@@ -54,11 +54,12 @@ import {
 	encodeMerchantLogo,
 	iconCandidates,
 	isAdvertPicture,
+	isDomainSaleAddress,
 	isPlatformDefaultIcon,
 	parseHomepage,
 	parseManifestIcons,
 } from './merchant-site';
-import {MerchantSiteFetcher, toPublicHttpsUrl} from './merchant-site-fetcher';
+import {MerchantSiteError, MerchantSiteFetcher, toPublicHttpsUrl} from './merchant-site-fetcher';
 import {MERCHANT_STATUSES, Merchant} from './merchant.entity';
 
 export type IdentifyMerchantsJobData = {merchantIds: string[]};
@@ -82,15 +83,12 @@ const {PENDING, IDENTIFIED, NONE} = MERCHANT_STATUSES;
 const WAITING = 'WAITING';
 const {READY, MISSING} = MERCHANT_LOGO_STATUSES;
 
-function failedFetchStatus(
-	keepStored: boolean,
-	parked: boolean | undefined,
-	exhausted: boolean | undefined,
-): MerchantLogo['status'] {
+function failedFetchStatus(keepStored: boolean, parked: boolean, exhausted: boolean): MerchantLogo['status'] {
 	if (keepStored && !parked) return READY;
 	return exhausted ? MISSING : PENDING;
 }
 
+type OpenedPage = {homepage: Homepage | null; parked: boolean};
 type SourcedIcon = MerchantLogoImage & {source: string};
 
 function largerIcon(current: SourcedIcon | null, candidate: SourcedIcon | null): SourcedIcon | null {
@@ -252,17 +250,12 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			return;
 		}
 		const origin = `https://${logo.domain}/`;
-		const homepage = await this.fetcher
-			.fetch(origin, {accept: 'text/html,application/xhtml+xml', maxBytes: HOMEPAGE_BYTES, truncate: true})
-			.then(
-				(page) => parseHomepage(page.bytes.toString('utf8'), page.url, logo.domain),
-				() => null,
-			);
+		const {homepage, parked} = await this.openHomepage(origin, logo.domain);
 		const keepStored = logo.status === READY && !(logo.image && (await isAdvertPicture(logo.image)));
 		const keepConfirmed = !homepage && keepStored && logo.homepageLoaded;
 		let icon: SourcedIcon | null = null;
 		let askLogoDevAfterMs: number | null = null;
-		if (!homepage?.parked) {
+		if (!parked) {
 			const logoDev = await this.logoDev.findLogo(logo.domain);
 			if (logoDev.status === 'later') askLogoDevAfterMs = logoDev.retryAfterMs;
 			if (logoDev.status === 'found' && logoDev.size >= MIN_ICON_SIZE) {
@@ -301,9 +294,9 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			return;
 		}
 		const attempts = logo.attempts + 1;
-		const exhausted = attempts >= MAX_ATTEMPTS || homepage?.parked;
+		const exhausted = attempts >= MAX_ATTEMPTS || parked;
 		await this.logos.update(logo.id, {
-			status: failedFetchStatus(keepStored, homepage?.parked, exhausted),
+			status: failedFetchStatus(keepStored, parked, exhausted),
 			attempts: exhausted ? 0 : attempts,
 			fetchedAt: now,
 			retryAfter: new Date(
@@ -442,6 +435,28 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 					removeOnFail: true,
 				},
 			);
+		}
+	}
+
+	private async openHomepage(origin: string, domain: string): Promise<OpenedPage> {
+		const opened = await this.openPage(origin, domain);
+		const next = opened.homepage?.scriptRedirect;
+		if (opened.parked || !next) return opened;
+		return {...opened, parked: (await this.openPage(next, domain)).parked};
+	}
+
+	private async openPage(url: string, domain: string): Promise<OpenedPage> {
+		try {
+			const page = await this.fetcher.fetch(url, {
+				accept: 'text/html,application/xhtml+xml',
+				maxBytes: HOMEPAGE_BYTES,
+				truncate: true,
+			});
+			const homepage = parseHomepage(page.bytes.toString('utf8'), page.url, domain);
+			return {homepage, parked: homepage.parked || isDomainSaleAddress(page.url, domain)};
+		} catch (error) {
+			const reached = error instanceof MerchantSiteError ? error.url : undefined;
+			return {homepage: null, parked: !!reached && isDomainSaleAddress(reached, domain)};
 		}
 	}
 

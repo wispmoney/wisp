@@ -304,6 +304,28 @@ describe('Merchant logos', () => {
 		expect(await logos.findOneByOrFail({id: logo.id})).toMatchObject({status: 'PENDING', attempts: 1});
 	});
 
+	it('hides a stored logo once its homepage’s script leads to a domain sale page, and keeps it while the script leads to the site’s own page', async () => {
+		const {agent} = await createOwner();
+		const {ids} = await storeNamedRows(agent, {
+			purchase: bankRow('2026-10-01', '-12.40', {description: 'Example Moved', transactionType: 'CARD_PAYMENT'}),
+		});
+		expect(await logoUrlOf(agent, ids.purchase)).toMatch(/^\/merchant-logos\//);
+		const logo = await logos.findOneByOrFail({domain: 'moved.example.test'});
+		expect(logo).toMatchObject({status: 'READY', homepageLoaded: true});
+
+		sources.outages.redirects.set(
+			'https://moved.example.test/start',
+			'https://forsale.example.test/forsale/moved.example.test?source=start',
+		);
+		sources.findLogo.mockClear();
+		await logos.update(logo.id, {retryAfter: new Date()});
+		await runJob({queue: MERCHANT_LOGO_QUEUE, job: FETCH_MERCHANT_LOGO_JOB, data: {logoId: logo.id}});
+
+		expect((await detailOf(agent, ids.purchase)).merchantLogoUrl).toBeNull();
+		expect(await logos.findOneByOrFail({id: logo.id})).toMatchObject({status: 'MISSING', attempts: 0});
+		expect(sources.findLogo).not.toHaveBeenCalled();
+	});
+
 	it('shows a logo only when the named website calls itself the brand, has the brand’s address and names it in its text, or the model was sure of a site that would not load', async () => {
 		const {id, agent} = await createOwner();
 		sources.outages.hosts.add('exampleshop.test');

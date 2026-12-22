@@ -6,6 +6,7 @@ import {
 	chooseMerchantLogos,
 	encodeMerchantLogo,
 	iconCandidates,
+	isDomainSaleAddress,
 	isPlatformDefaultIcon,
 	parseHomepage,
 	parseManifestIcons,
@@ -97,6 +98,7 @@ describe('parseHomepage', () => {
 			],
 			manifest: 'https://cdn.example.test/site.webmanifest',
 			parked: false,
+			scriptRedirect: null,
 			textNamesDomain: false,
 		});
 		const manifestIcons = parseManifestIcons(
@@ -167,6 +169,33 @@ describe('parseHomepage', () => {
 		for (const text of ['a.'.repeat(256_000), 'a '.repeat(256_000)])
 			parseHomepage(`<p>${text}</p>`, 'https://shop.example.test/', 'shop.example.test');
 		expect(Date.now() - started).toBeLessThan(2000);
+	});
+
+	it.each([
+		[
+			'<script>window.onload=function(){window.location.href="/lander"}</script>',
+			'https://shop.example.test/lander',
+		],
+		[
+			"<script>location.replace('http://www.shop.example.test/home')</script>",
+			'https://www.shop.example.test/home',
+		],
+		['<script>location = "/nl"</script><noscript>Turn on scripts</noscript>', 'https://shop.example.test/nl'],
+		['<script>if (location.href == "/nl") start()</script>', null],
+		['<title>Example Shop</title><script>location.href="/nl"</script>', null],
+		['<script>location.href="/nl"</script><p>Welcome</p>', null],
+	])('reads where a page that only redirects by script leads: %s', (html, expected) => {
+		expect(parseHomepage(html, 'https://shop.example.test/', 'shop.example.test').scriptRedirect).toBe(expected);
+	});
+
+	it.each([
+		['https://forsale.example.test/forsale/exampleshop.test?source=start', true],
+		['https://www.example.test/domains-for-sale?name=www.ExampleShop.test', true],
+		['https://www.example.test/for-sale/houses', false],
+		['https://www.example.test/shop?from=exampleshop.test', false],
+		['https://www.exampleshop.test/forsale/exampleshop.test', false],
+	])('treats %s as an address that sells exampleshop.test: %s', (address, expected) => {
+		expect(isDomainSaleAddress(address, 'exampleshop.test')).toBe(expected);
 	});
 
 	it('recognizes a parked domain page', () => {

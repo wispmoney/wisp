@@ -22,12 +22,15 @@ export type Homepage = {
 	icons: SiteIcon[];
 	manifest: string | null;
 	parked: boolean;
+	scriptRedirect: string | null;
 	textNamesDomain: boolean;
 };
 export type MerchantLogoImage = {png: Buffer; size: number; monochrome: boolean};
 
 type Element = DefaultTreeAdapterMap['element'];
 
+const SCRIPT_REDIRECT =
+	/\blocation(?:\.href)?\s*=\s*(["'`])([^"'`]+)\1|\blocation\.(?:assign|replace)\(\s*(["'`])([^"'`]+)\3/;
 const UNREAD_ELEMENTS = new Set(['head', 'title', 'script', 'style', 'noscript', 'template']);
 
 export function parseHomepage(html: string, pageUrl: string, domain: string): Homepage {
@@ -82,6 +85,7 @@ export function parseHomepage(html: string, pageUrl: string, domain: string): Ho
 	const cleanNames = [...new Set(names.map((name) => name.replace(/\s+/g, ' ').trim()).filter(Boolean))].map((name) =>
 		name.slice(0, MAX_SITE_NAME_LENGTH),
 	);
+	const words = pageText(document);
 	const text = cleanNames.join(' ') + ' ' + html.slice(0, 64 * 1024).replace(/<[^>]*>/g, ' ');
 	return {
 		names: cleanNames.slice(0, 5),
@@ -90,7 +94,8 @@ export function parseHomepage(html: string, pageUrl: string, domain: string): Ho
 		parked: /\b(?:this domain (?:name )?(?:is|may be) for sale|buy this domain|domain (?:is )?parked|parked (?:free|domain))\b/i.test(
 			text,
 		),
-		textNamesDomain: spellsAny(tokens(pageText(document)), [firstLabel(domain)]),
+		scriptRedirect: cleanNames.length || words ? null : findScriptRedirect(elements, base),
+		textNamesDomain: spellsAny(tokens(words), [firstLabel(domain)]),
 	};
 }
 
@@ -105,6 +110,26 @@ function pageText(document: DefaultTreeAdapterMap['document']): string {
 			for (const word of node.value.split(/\s+/)) if (!isWebAddress(word)) words.push(word);
 	}
 	return words.join(' ');
+}
+
+function findScriptRedirect(elements: readonly {element: Element}[], base: string): string | null {
+	for (const {element} of elements) {
+		if (element.tagName !== 'script') continue;
+		const match = SCRIPT_REDIRECT.exec(textOf(element));
+		if (match) return resolveUrl(match[2] ?? match[4], base)?.replace(/^http:/i, 'https:') ?? null;
+	}
+	return null;
+}
+
+export function isDomainSaleAddress(address: string, domain: string): boolean {
+	const {hostname, pathname, searchParams} = new URL(address);
+	if (hostname === domain || hostname.endsWith(`.${domain}`)) return false;
+	return (
+		/for-?sale/i.test(hostname + pathname) &&
+		[...pathname.split('/'), ...searchParams.values()].some(
+			(value) => value.toLowerCase().replace(/^www\./, '') === domain,
+		)
+	);
 }
 
 function isWebAddress(word: string): boolean {
