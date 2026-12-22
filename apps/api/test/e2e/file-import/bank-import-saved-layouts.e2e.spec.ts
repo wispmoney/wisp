@@ -1,0 +1,401 @@
+import TestAgent from 'supertest/lib/agent';
+
+import {createZip} from '../../fixtures/statement-file.fixture';
+import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
+import {expectInvalidField} from '../../utils/auth-utils';
+import {addBankAccount, addBankData, importTables, ownerRows} from '../../utils/bank-import-data';
+import {debit, localAccountStatement} from '../../utils/bank-import-files';
+import {importFile, importFiles} from '../../utils/import-utils';
+import {ANSWER, BALANCE_CSV, HEADERLESS_CSV, WORKBOOK} from '../../utils/layout-answers';
+import {confirm, layoutRefusal, mapLayout, propose, saveLayout} from '../../utils/layout-proposal-utils';
+import {ORIGIN} from '../../utils/origin';
+import {createOwner} from '../../utils/owner';
+
+enableFileImportMapperE2e();
+
+describe('Bank import with saved layouts', () => {
+	jest.setTimeout(60_000);
+
+	async function importAccountWithoutBank(agent: TestAgent): Promise<{id: string}> {
+		const statement = localAccountStatement(null, [debit('1.00', '2026-02-02', 'Example Shop')]);
+		return (await importFile(agent, statement)).body.accounts[0];
+	}
+
+	it("asks where a saved layout's file goes when the account its IBAN names holds none of its rows, and imports it where the owner chooses", async () => {
+		const {id: ownerId, agent} = await createOwner();
+		const iban = 'NL86BUNQ2000000001';
+		const days = ['2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07'];
+		const current = Buffer.from(
+			[
+				'"Date","Amount","Account","Counterparty","Name","Description"',
+				...days.map((day, index) => `"${day}","-${index + 1}0,00","${iban}","","Example Shop","Example"`),
+				'',
+			].join('\n'),
+		);
+		const card = (amounts: string[]) =>
+			Buffer.from(
+				[
+					'Linked account,Currency,Card,Date,Amount,Description',
+					...days.map((day, index) => `${iban},EUR,9999,${day},${amounts[index]},Example Card Shop`),
+					'',
+				].join('\n'),
+			);
+		const cardRows = card(['-4.10', '-7.20', '-3.30', '-9.40', '-2.50', '-8.60']);
+		const currentRows = card(['-10.00', '-20.00', '-30.00', '-40.00', '-50.00', '-60.00']);
+		const imported = await importFile(agent, current);
+		const currentAccount = imported.body.accounts[0];
+		await saveLayout(
+			agent,
+			cardRows,
+			{
+				...ANSWER.headerless,
+				bookingDate: 3,
+				amount: {kind: 'signed', column: 4},
+				currency: {column: 1},
+				description: [5],
+				account: {column: 0},
+			},
+			{bankName: 'Example Card Bank'},
+		);
+
+		expect((await importFile(agent, currentRows)).body).toMatchObject({
+			rowsAdded: 0,
+			rowsAlreadyPresent: 6,
+			accounts: [{id: currentAccount.id, created: false}],
+		});
+
+		const refused = await importFiles(agent, [cardRows]).expect(409);
+
+		expect(refused.body).toMatchObject({
+			code: 'target_account_unconfirmed',
+			accountQuestions: [
+				{
+					bank: 'Example Card Bank',
+					currency: 'EUR',
+					candidates: [{bankAccountId: currentAccount.id, imported: true}],
+					newAccount: true,
+				},
+			],
+		});
+		expect(await importTables().transactions.countBy({bankAccountId: currentAccount.id})).toBe(6);
+
+		const chosen = await importFiles(agent, [cardRows])
+			.field('accountChoices', JSON.stringify({'Example Card Bank:EUR': 'new'}))
+			.expect(201);
+
+		expect(chosen.body).toMatchObject({rowsAdded: 6, accounts: [{name: 'Example Card Bank EUR', created: true}]});
+		expect(await importTables().bankAccounts.findOneByOrFail({id: chosen.body.accounts[0].id})).toMatchObject({
+			providerAccountId: 'file-bank:Example Card Bank:EUR',
+			iban: null,
+		});
+		expect(await importTables().transactions.countBy({bankAccountId: currentAccount.id})).toBe(6);
+		expect((await importFile(agent, cardRows)).body).toMatchObject({
+			rowsAdded: 0,
+			rowsAlreadyPresent: 6,
+			accounts: [{id: chosen.body.accounts[0].id}],
+		});
+		expect(await importTables().bankAccounts.countBy({bankConnection: {accountId: ownerId}})).toBe(2);
+	});
+
+	it("checks a saved layout's rows against a synced account too, and asks only about statements of a bank and currency of their own", async () => {
+		const {agent} = await createOwner();
+		const days = ['2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06'];
+		const [first, second] = ['NL86BUNQ2000000001', 'NL05BUNQ2000000101'];
+		const synced = await addBankAccount(agent, {
+			iban: first,
+			transactions: days.map((bookingDate, index) => ({bookingDate, amount: `-${index + 1}0.00`})),
+		});
+		const card = (ibans: string[]) =>
+			Buffer.from(
+				[
+					'Linked account,Currency,Card,Date,Amount,Description',
+					...ibans.flatMap((iban) =>
+						days.map((day, index) => `${iban},EUR,9999,${day},-${index + 3}.40,Example Card Shop`),
+					),
+					'',
+				].join('\n'),
+			);
+		await saveLayout(
+			agent,
+			card([first]),
+			{
+				...ANSWER.headerless,
+				bookingDate: 3,
+				amount: {kind: 'signed', column: 4},
+				currency: {column: 1},
+				description: [5],
+				account: {column: 0},
+			},
+			{bankName: 'Example Card Bank'},
+		);
+		const bunq = Buffer.from(
+			[
+				'"Date","Amount","Account","Counterparty","Name","Description"',
+				`"2026-03-09","-1,00","${first}","","Example Shop","Example"`,
+				'',
+			].join('\n'),
+		);
+		expect((await importFiles(agent, [card([first])]).expect(409)).body).toMatchObject({
+			code: 'target_account_unconfirmed',
+			accountQuestions: [{bank: 'Example Card Bank', candidates: [{bankAccountId: synced.id, imported: false}]}],
+		});
+		await addBankAccount(agent, {
+			iban: second,
+			transactions: days.map((bookingDate) => ({bookingDate, amount: '-99.00'})),
+		});
+		for (const files of [[card([first]), bunq], [card([first, second])]]) {
+			expect((await importFiles(agent, files).expect(409)).body).toEqual(
+				expect.objectContaining({code: 'target_account_unconfirmed', accountQuestions: []}),
+			);
+		}
+		expect(await importTables().transactions.countBy({bankAccountId: synced.id})).toBe(5);
+	});
+
+	it('removes a saved layout without touching what it imported', async () => {
+		const {agent} = await createOwner();
+		const saved = await saveLayout(agent, HEADERLESS_CSV, ANSWER.headerless, {bankName: 'Example Bank'});
+		const imported = await importFiles(agent, [HEADERLESS_CSV])
+			.field('accountChoices', JSON.stringify({'Example Bank:EUR': 'new'}))
+			.expect(201);
+
+		await agent.delete(`/bank-imports/layouts/${saved.id}`).set('Origin', ORIGIN).expect(204);
+
+		await agent.get('/bank-imports/layouts').expect(200, []);
+		expect(await importTables().transactions.countBy({importId: imported.body.id})).toBe(4);
+		expect((await importFiles(agent, [HEADERLESS_CSV]).expect(422)).body).toMatchObject({code: 'layout_unknown'});
+	});
+
+	it('reads a workbook with the layout its owner confirmed', async () => {
+		const {agent} = await createOwner();
+		await saveLayout(agent, WORKBOOK, ANSWER.workbook, {bankName: 'Example Workbook Bank', currency: 'EUR'});
+
+		expect((await importFile(agent, WORKBOOK)).body).toMatchObject({
+			format: 'csv',
+			rowsAdded: 2,
+			dateFrom: '2026-03-02',
+			dateTo: '2026-03-03',
+			accounts: [{name: 'Example Workbook Bank EUR', created: true}],
+		});
+	});
+
+	it('reads a file without a header that names its account with the layout its owner confirmed, unasked', async () => {
+		const {agent} = await createOwner();
+		const withAccount = Buffer.from(
+			[
+				'2026-03-02;-12.50;EUR;NL91ABNA0417164300;Example Shop',
+				'2026-03-03;-4.20;EUR;NL91ABNA0417164300;Example Cafe',
+				'',
+			].join('\n'),
+		);
+		await saveLayout(
+			agent,
+			withAccount,
+			{...ANSWER.headerless, account: {column: 3}, description: [4]},
+			{bankName: 'Example Account Bank'},
+		);
+
+		expect((await importFile(agent, withAccount)).body).toMatchObject({
+			rowsAdded: 2,
+			accounts: [{name: 'NL91 ABNA 0417 1643 00', created: true}],
+		});
+	});
+
+	const HEADERLESS_QUESTION = {
+		bank: 'Example Bank',
+		currency: 'EUR',
+		layoutPreview: {
+			rowCount: 4,
+			dateFrom: '2026-03-02',
+			dateTo: '2026-03-05',
+			firstRows: [
+				expect.objectContaining({
+					date: '2026-03-02',
+					amount: '-12.50',
+					currency: 'EUR',
+					description: 'Example Shop',
+				}),
+				expect.objectContaining({date: '2026-03-03', amount: '-850.00'}),
+			],
+			lastRows: [],
+			totals: [{currency: 'EUR', moneyIn: '2500.00', moneyOut: '902.49'}],
+			accounts: [],
+		},
+	};
+
+	it('asks which account a file without a header or account goes to, with its rows as read and every account in its currency, and imports it where the owner chooses', async () => {
+		const {id: ownerId, agent} = await createOwner();
+		await saveLayout(agent, HEADERLESS_CSV, ANSWER.headerless, {bankName: 'Example Bank'});
+		const {bankAccounts: atExampleBank} = await addBankData(agent, {
+			bankName: 'Example Bank',
+			accounts: ['Example travel', 'Example savings', 'Example joint', 'Example everyday'].map((name) => ({
+				name,
+				isActive: false,
+			})),
+		});
+		const atAnotherBank = await addBankAccount(agent, {}, {bankName: 'Another Bank'});
+		const bankless = await importAccountWithoutBank(agent);
+
+		const april = Buffer.from(
+			[
+				'2026-03-05;-39.99;EUR;Example Shop',
+				'2026-04-01;-7.00;EUR;Example Bakery',
+				'2026-04-02;-8.00;EUR;Example Bakery',
+				'2026-04-03;-9.00;EUR;Example Bakery',
+				'',
+			].join('\n'),
+		);
+		const both = () =>
+			importFiles(agent, [
+				createZip([
+					{name: 'march.csv', content: HEADERLESS_CSV},
+					{name: 'april.csv', content: april},
+				]),
+			]);
+
+		const asked = await both().expect(409);
+		expect(asked.body).toMatchObject({
+			code: 'target_account_unconfirmed',
+			accountQuestions: [
+				{
+					...HEADERLESS_QUESTION,
+					layoutPreview: {
+						...HEADERLESS_QUESTION.layoutPreview,
+						rowCount: 8,
+						dateTo: '2026-04-03',
+						firstRows: [
+							...HEADERLESS_QUESTION.layoutPreview.firstRows,
+							expect.objectContaining({date: '2026-03-05', amount: '-39.99'}),
+							expect.objectContaining({
+								date: '2026-04-01',
+								amount: '-7.00',
+								description: 'Example Bakery',
+							}),
+						],
+						totals: [{currency: 'EUR', moneyIn: '2500.00', moneyOut: '966.48'}],
+					},
+					newAccount: true,
+				},
+			],
+		});
+		expect(
+			(asked.body.accountQuestions[0].candidates as {bankAccountId: string}[]).map(
+				({bankAccountId}) => bankAccountId,
+			),
+		).toEqual([...atExampleBank.reverse(), bankless, atAnotherBank].map(({id}) => id));
+		expect(await ownerRows(ownerId)).toHaveLength(1);
+
+		await both()
+			.field('accountChoices', JSON.stringify({'Example Bank:EUR': bankless.id}))
+			.expect(201);
+
+		expect(await importTables().transactions.countBy({bankAccountId: bankless.id})).toBe(1 + 7);
+		expect(await importTables().bankAccounts.findOneByOrFail({id: bankless.id})).toMatchObject({
+			bankIdentity: null,
+		});
+	});
+
+	it("records the layout's bank on the chosen account when a file with a header of that bank comes in the same drop", async () => {
+		const {agent} = await createOwner();
+		await saveLayout(agent, HEADERLESS_CSV, ANSWER.headerless, {bankName: 'Example Bank'});
+		mapLayout.mockResolvedValueOnce(ANSWER.balance);
+		const proposed = await propose(agent, BALANCE_CSV).expect(201);
+		await confirm(agent, proposed.body.id, {bankName: 'Example Bank', currency: 'EUR'}).expect(201);
+		const bankless = await importAccountWithoutBank(agent);
+
+		await importFiles(agent, [HEADERLESS_CSV, BALANCE_CSV])
+			.field('accountChoices', JSON.stringify({'Example Bank:EUR': bankless.id}))
+			.expect(201);
+
+		expect(await importTables().transactions.countBy({bankAccountId: bankless.id})).toBe(1 + 8);
+		expect(await importTables().bankAccounts.findOneByOrFail({id: bankless.id})).toMatchObject({
+			bankIdentity: 'name:example bank',
+		});
+	});
+
+	it("asks on every drop of a file without a header or account, a new account for it recording the layout's bank", async () => {
+		const {agent} = await createOwner();
+		await saveLayout(agent, HEADERLESS_CSV, ANSWER.headerless, {bankName: 'Example Bank'});
+		await importFiles(agent, [HEADERLESS_CSV]).expect(409);
+
+		const imported = await importFiles(agent, [HEADERLESS_CSV])
+			.field('accountChoices', JSON.stringify({'Example Bank:EUR': 'new'}))
+			.expect(201);
+
+		expect(imported.body).toMatchObject({rowsAdded: 4, accounts: [{name: 'Example Bank EUR', created: true}]});
+		const [account] = imported.body.accounts as {id: string}[];
+		expect(await importTables().bankAccounts.findOneByOrFail({id: account.id})).toMatchObject({
+			bankIdentity: 'name:example bank',
+		});
+		expect((await importFiles(agent, [HEADERLESS_CSV]).expect(409)).body).toMatchObject({
+			code: 'target_account_unconfirmed',
+			accountQuestions: [{...HEADERLESS_QUESTION, candidates: [{bankAccountId: account.id}], newAccount: false}],
+		});
+	});
+
+	it('routes a file that names no account by the bank its owner named and the currency they chose, also one the ECB has stopped publishing, as Revolut files go', async () => {
+		const {agent} = await createOwner();
+		mapLayout.mockResolvedValueOnce(ANSWER.balance);
+		const proposed = await propose(agent, BALANCE_CSV).expect(201);
+
+		expect(proposed.body).toMatchObject({
+			bankName: null,
+			currencyNeeded: true,
+			defaultCurrency: 'EUR',
+			dateCheck: {written: '02/03/2026', date: '2026-03-02'},
+			preview: {accounts: [], totals: [{currency: 'EUR', moneyIn: '1800.00', moneyOut: '677.60'}]},
+		});
+		await confirm(agent, proposed.body.id, {bankName: 'Example Bank'}).expect(
+			400,
+			layoutRefusal(400, 'currency_needed'),
+		);
+		expectInvalidField(
+			await confirm(agent, proposed.body.id, {bankName: '', currency: 'HRK'}).expect(400),
+			'bankName',
+		);
+		expectInvalidField(
+			await confirm(agent, proposed.body.id, {bankName: 'Example Bank', currency: 'hrk'}).expect(400),
+			'currency',
+		);
+		await confirm(agent, proposed.body.id, {bankName: `Example  ${'B'.repeat(52)}`, currency: 'HRK'}).expect(400);
+		await confirm(agent, proposed.body.id, {bankName: 'Example Bank', currency: 'HRK'}).expect(201);
+
+		const {
+			bankAccounts: [first, second],
+		} = await addBankData(agent, {bankName: 'Example Bank', accounts: [{currency: 'HRK'}, {currency: 'HRK'}]});
+		const refused = await importFiles(agent, [BALANCE_CSV]).expect(409);
+		expect(refused.body).toMatchObject({
+			code: 'ambiguous_target_account',
+			accountQuestions: [
+				{
+					bank: 'Example Bank',
+					currency: 'HRK',
+					candidates: [{bankAccountId: first.id}, {bankAccountId: second.id}].sort((left, right) =>
+						left.bankAccountId.localeCompare(right.bankAccountId),
+					),
+				},
+			],
+		});
+
+		const imported = await importFiles(agent, [BALANCE_CSV])
+			.field('accountChoices', JSON.stringify({'Example Bank:HRK': 'new'}))
+			.expect(201);
+		expect(imported.body).toMatchObject({rowsAdded: 4, accounts: [{name: 'Example Bank HRK', created: true}]});
+		expect(await importTables().bankAccounts.findOneByOrFail({id: imported.body.accounts[0].id})).toMatchObject({
+			providerAccountId: 'file-bank:Example Bank:HRK',
+			iban: null,
+			currency: 'HRK',
+		});
+	});
+
+	it("imports a file that names no account into its bank's account however an earlier layout spelled the bank", async () => {
+		const {id: ownerId, agent} = await createOwner();
+		await saveLayout(agent, WORKBOOK, ANSWER.workbook, {bankName: 'example  BANK', currency: 'EUR'});
+		const [earlier] = (await importFile(agent, WORKBOOK)).body.accounts;
+		await saveLayout(agent, BALANCE_CSV, ANSWER.balance, {bankName: 'Example Bank', currency: 'EUR'});
+
+		const imported = await importFile(agent, BALANCE_CSV);
+
+		expect(imported.body).toMatchObject({rowsAdded: 4, accounts: [{id: earlier.id, created: false}]});
+		expect(await importTables().bankAccounts.countBy({bankConnection: {accountId: ownerId}})).toBe(1);
+	});
+});
