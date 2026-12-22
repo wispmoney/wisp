@@ -567,7 +567,10 @@ test('Amount finds one exact amount in its Exact tab', async ({page}) => {
   await filters.root.getByRole('textbox', {name: 'Amount'}).fill('4.50');
   await filters.close();
   await expect(transactionList(page).chips).toHaveText(['€4.50']);
-  expect(JSON.parse(new URL(page.url()).searchParams.get('amount')!)).toEqual({min: 4.5, max: 4.5});
+  expect(JSON.parse(new URL(page.url()).searchParams.get('amount')!)).toEqual({
+    min: '4.5',
+    max: '4.5',
+  });
   await expectRows(page, ['Example Cafe']);
 });
 
