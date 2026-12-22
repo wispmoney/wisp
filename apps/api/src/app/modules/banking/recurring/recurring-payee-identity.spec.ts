@@ -374,8 +374,7 @@ describe('inferRecurringIdentities', () => {
 			],
 		],
 	])('keeps payees apart despite %s', (_label, rows) => {
-		const [first, second] = identity(rows()).slice(-2);
-		expect(first !== undefined && first === second).toBe(false);
+		expect(identity(rows()).slice(-2)).toEqual([undefined, undefined]);
 	});
 
 	it('keeps opposite directions apart', () => {
