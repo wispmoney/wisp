@@ -12,7 +12,6 @@
 	"src/app/modules/file-import/bank-import-layout.service.spec.ts": ["max-lines"],
 	"src/app/modules/file-import/parsers/csv-layout-reader.spec.ts": ["max-lines"],
 	"test/e2e/banking/ai-categorization-switch.e2e.spec.ts": ["wisp/spy-seams"],
-	"test/e2e/banking/bank-transaction-amount-conversion.e2e.spec.ts": ["no-restricted-imports"],
 	"test/e2e/banking/bank-transaction-bulk-category.e2e.spec.ts": ["wisp/spy-seams"],
 	"test/e2e/banking/bank-transaction-categorization-data.ts": ["no-restricted-imports"],
 	"test/e2e/banking/bank-transaction-categorization.e2e.spec.ts": [
@@ -21,24 +20,13 @@
 		"no-restricted-imports"
 	],
 	"test/e2e/banking/bank-transaction-category-impact.e2e.spec.ts": ["jest/no-standalone-expect"],
-	"test/e2e/banking/bank-transaction-summary.e2e.spec.ts": ["max-lines", "no-restricted-imports"],
-	"test/e2e/banking/bank-transaction.e2e.spec.ts": [
-		"jest/no-standalone-expect",
-		"max-lines",
-		"no-restricted-imports"
-	],
 	"test/e2e/banking/correction-undo.e2e.spec.ts": ["jest/no-conditional-expect", "max-lines", "wisp/spy-seams"],
-	"test/e2e/banking/currency-exchange.e2e.spec.ts": ["no-restricted-imports"],
 	"test/e2e/banking/merchant-logo.e2e.spec.ts": ["jest/no-standalone-expect", "max-lines", "wisp/spy-seams"],
-	"test/e2e/banking/merchant-spending.e2e.spec.ts": ["wisp/spy-seams"],
 	"test/e2e/banking/processor-collected-business-identity.e2e.spec.ts": ["no-restricted-imports"],
 	"test/e2e/banking/recurring-series.e2e.spec.ts": [
 		"jest/no-conditional-expect",
 		"max-lines",
 		"no-restricted-imports",
 		"wisp/spy-seams"
-	],
-	"test/e2e/banking/report-periods.e2e.spec.ts": ["max-lines"],
-	"test/e2e/banking/report-scope.e2e.spec.ts": ["jest/no-conditional-expect", "max-lines", "wisp/spy-seams"],
-	"test/e2e/banking/reporting-currency.e2e.spec.ts": ["jest/no-conditional-expect"]
+	]
 }
