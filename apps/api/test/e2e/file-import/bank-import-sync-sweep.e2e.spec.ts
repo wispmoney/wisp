@@ -253,7 +253,7 @@ describe('Bank sync sweeps of imported rows', () => {
 		expect(await importTables().transactions.countBy({importId})).toBe(0);
 	});
 
-	async function rowsOfAnotherBanksImport() {
+	async function rowsOfAnotherBanksImport({deliversTwin}: {deliversTwin: boolean}) {
 		const {agent} = await createOwner();
 		const account = await addBankAccount(agent, {iban: EXAMPLE_IBAN});
 		const imported = await importFile(
@@ -292,7 +292,7 @@ describe('Bank sync sweeps of imported rows', () => {
 			bookedPayment('provider-race-salary', '900.00', '2026-03-01', 'Example Employer', {
 				creditDebitIndicator: 'CRDT',
 			}),
-			bookedPayment('provider-race-bakery', '3.00', '2026-03-20', 'Example Bakery'),
+			...(deliversTwin ? [bookedPayment('provider-race-bakery', '3.00', '2026-03-20', 'Example Bakery')] : []),
 			bookedPayment('provider-race-pending', '7.00', '2026-03-26', 'Example Pending', {status: 'PDNG'}),
 		]);
 		return {
@@ -316,7 +316,9 @@ describe('Bank sync sweeps of imported rows', () => {
 		);
 
 	it("lets a sync take over and sweep rows of another bank's import while that bank is removed, the removal waiting for the sync", async () => {
-		const {importId, shopId, bakeryId, syncBankB, removeBankA} = await rowsOfAnotherBanksImport();
+		const {importId, shopId, bakeryId, syncBankB, removeBankA} = await rowsOfAnotherBanksImport({
+			deliversTwin: true,
+		});
 		const releaseSweep = await holdRow(getApp().get(DataSource), 'bank_imports', importId);
 		try {
 			const sync = syncBankB();
@@ -339,8 +341,10 @@ describe('Bank sync sweeps of imported rows', () => {
 		expect(await importTables().doubtfulRows.countBy({importId})).toBe(0);
 	});
 
-	it("lets a sync that reaches a row of another bank's import while that bank is being removed wait for the removal, and keep the row the import left", async () => {
-		const {importId, fileAccountId, shopId, syncBankB, removeBankA} = await rowsOfAnotherBanksImport();
+	it("lets a sync that reaches a row of another bank's import while that bank is being removed wait for the removal, and keep the rows the import left", async () => {
+		const {importId, fileAccountId, shopId, bakeryId, syncBankB, removeBankA} = await rowsOfAnotherBanksImport({
+			deliversTwin: false,
+		});
 		const releaseRemoval = await holdRow(getApp().get(DataSource), 'bank_accounts', fileAccountId);
 		try {
 			const removal = removeBankA();
@@ -355,6 +359,7 @@ describe('Bank sync sweeps of imported rows', () => {
 			await releaseRemoval();
 		}
 		expect(await importTables().imports.countBy({id: importId})).toBe(0);
-		expect(await importTables().transactions.findOneByOrFail({id: shopId})).toMatchObject({importId: null});
+		for (const id of [shopId, bakeryId])
+			expect(await importTables().transactions.findOneByOrFail({id})).toMatchObject({importId: null});
 	});
 });

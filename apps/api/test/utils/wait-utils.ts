@@ -24,11 +24,11 @@ export async function lockWaits(dataSource: DataSource): Promise<number> {
 	return waiting;
 }
 
-/** Locks one row as a write in progress would, until the returned function is called. */
+/** Locks one row as an update in progress does, until the returned function is called. */
 export async function holdRow(dataSource: DataSource, table: string, id: string): Promise<() => Promise<void>> {
 	const runner = dataSource.createQueryRunner();
 	await runner.startTransaction();
-	await runner.query(`SELECT 1 FROM "${table}" WHERE "id" = $1 FOR UPDATE`, [id]);
+	await runner.query(`SELECT 1 FROM "${table}" WHERE "id" = $1 FOR NO KEY UPDATE`, [id]);
 	return async () => {
 		if (runner.isReleased) return;
 		await runner.commitTransaction();
