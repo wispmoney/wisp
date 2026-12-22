@@ -45,24 +45,24 @@ function takesCode(call) {
   return nameOf(callee) === "query" || nameOf(callee.object) === "logger";
 }
 
-const ENDS_VALUE = /Function|Statement|Declaration|^JSX/;
+const COMPOSES_TEXT =
+  /^(?:TemplateLiteral|(?:Conditional|Binary|Logical)Expression)$/;
 
 function isCodeOnly(node) {
   let child = node;
   let parent = node.parent;
   if (parent?.type === "JSXAttribute")
     return NON_TEXT_ATTRIBUTE.test(String(parent.name.name));
-  while (parent && !ENDS_VALUE.test(parent.type)) {
-    if (parent.type === "TaggedTemplateExpression")
-      return (
-        parent.tag.type === "MemberExpression" &&
-        nameOf(parent.tag.object) === "String"
-      );
-    if (parent.arguments?.includes(child)) return takesCode(parent);
+  while (parent && COMPOSES_TEXT.test(parent.type)) {
     child = parent;
     parent = parent.parent;
   }
-  return false;
+  if (parent?.type === "TaggedTemplateExpression")
+    return (
+      parent.tag.type === "MemberExpression" &&
+      nameOf(parent.tag.object) === "String"
+    );
+  return Boolean(parent?.arguments?.includes(child)) && takesCode(parent);
 }
 
 const CURLY = /[‘’“”]/;
