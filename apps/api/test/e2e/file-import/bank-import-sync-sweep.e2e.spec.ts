@@ -1,4 +1,4 @@
-import type {BankImportList, BankImportSummary} from '@wisp/contracts';
+import type {BankImportSummary} from '@wisp/contracts';
 import {DataSource} from 'typeorm';
 
 import {RecurringSeriesHide} from '@modules/banking/recurring/recurring-series-hide.entity';
@@ -13,6 +13,7 @@ import {
 	doubtfulRowsOf,
 	editRow,
 	importTables,
+	listedImport,
 	moveToConnection,
 	neverSentRowsOf,
 	removeImport,
@@ -118,12 +119,12 @@ describe('Bank sync sweeps of imported rows', () => {
 		expect(await bank.sync()).toMatchObject({status: 'PARTIAL'});
 		expect(await importTables().transactions.findOneByOrFail({id: shop.id})).toMatchObject({importId: null});
 		expect((await openQuestions()).sort()).toEqual([early1.id, early2.id, kiosk1.id, kiosk2.id].sort());
-		expect(await importTables().imports.findOneByOrFail({id: importId})).toMatchObject({rowsDoubtful: 4});
+		expect(await listedImport(agent, importId)).toMatchObject({rowsDoubtful: 4});
 		const kioskQuestion = (await doubtfulRowsOf(agent, importId)).find(
 			({importedTransactionId}) => importedTransactionId === kiosk2.id,
 		)!;
 		await resolveRow(agent, importId, kioskQuestion.id, {decision: 'new'}).expect(200);
-		const before = await importTables().imports.findOneByOrFail({id: importId});
+		const before = await listedImport(agent, importId);
 		expect(before).toMatchObject({rowsDoubtful: 3});
 
 		delivered.push(bookedPayment('provider-sweep-late', '5.00', '2026-03-26', 'Example Late'));
@@ -175,7 +176,7 @@ describe('Bank sync sweeps of imported rows', () => {
 			ownTransferOverride: null,
 		});
 		expect((await openQuestions()).sort()).toEqual([early1.id, early2.id].sort());
-		expect(await importTables().imports.findOneByOrFail({id: importId})).toMatchObject({
+		expect(await listedImport(agent, importId)).toMatchObject({
 			rowsDoubtful: 2,
 			rowsAdded: before.rowsAdded - 4,
 			rowsRemovedBySync: 4,
@@ -197,14 +198,12 @@ describe('Bank sync sweeps of imported rows', () => {
 			'2026-03-20',
 			'2026-03-22',
 		]);
-		const list = (await agent.get('/bank-imports').expect(200)).body as BankImportList;
-		expect(list.imports.find(({id}) => id === importId)).toMatchObject({rowsRemovedBySync: 4});
 
 		const unknownIds = (count: number) =>
 			Array.from({length: count}, (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`);
 		await addNeverSentRows(agent, importId, unknownIds(501)).expect(400);
 		await addNeverSentRows(agent, importId, unknownIds(500)).expect(404, refusal(404, 'row_not_found'));
-		expect(await importTables().imports.findOneByOrFail({id: importId})).toMatchObject({rowsRemovedBySync: 4});
+		expect(await listedImport(agent, importId)).toMatchObject({rowsRemovedBySync: 4});
 
 		const keptTag = await createTag(agent, 'Example kept');
 		await agent.post(`/tags/${pocketTag.id}/merge`).set('Origin', ORIGIN).send({intoTagId: keptTag.id}).expect(200);
@@ -249,7 +248,7 @@ describe('Bank sync sweeps of imported rows', () => {
 				importId: added.importId,
 			});
 		}
-		expect(await importTables().imports.findOneByOrFail({id: importId})).toMatchObject({rowsRemovedBySync: 2});
+		expect(await listedImport(agent, importId)).toMatchObject({rowsRemovedBySync: 2});
 
 		await removeImport(agent, importId);
 		expect(await importTables().imports.findOneBy({id: importId})).toBeNull();

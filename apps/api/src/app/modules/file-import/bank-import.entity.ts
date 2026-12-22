@@ -62,15 +62,6 @@ export class BankImport {
 	@Column({type: 'integer', default: 0})
 	rowsMatchedByDate: number;
 
-	@Column({type: 'integer', default: 0})
-	rowsDoubtful: number;
-
-	@Column({type: 'integer', default: 0})
-	rowsNotInBank: number;
-
-	@Column({type: 'integer', default: 0})
-	rowsRemovedBySync: number;
-
 	@Column({type: 'date', nullable: true})
 	dateFrom: string | null;
 

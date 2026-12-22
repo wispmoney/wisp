@@ -2,7 +2,6 @@ import {INestApplication, Logger} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {BANK_CONNECTION_ERROR_MESSAGES, INVALID_REQUEST_CODE} from '@wisp/contracts';
 import type {
-	BankImportList,
 	BankImportNeverSentRow,
 	BankImportSummary,
 	DataCoverage,
@@ -30,6 +29,7 @@ import {
 	rowsOf,
 	saveNeverSentRow,
 } from '../../utils/account-join';
+import {listedImport} from '../../utils/bank-import-data';
 import {importFile} from '../../utils/import-utils';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
@@ -191,10 +191,9 @@ describe('Joining imported accounts into synced ones', () => {
 			['not_in_bank', leftId, '-16.00'],
 			['removed_by_sync', synced.id, '-30.00'],
 		]);
-		const listed = ((await agent.get('/bank-imports').expect(200)).body as BankImportList).imports;
-		expect(listed.find(({id}) => id === statementId)!.accounts.map(({id}) => id)).toEqual(
-			expect.arrayContaining([synced.id, leftId]),
-		);
+		const statement = await listedImport(agent, statementId);
+		expect(statement).toMatchObject({rowsDoubtful: 0, rowsNotInBank: 2, rowsRemovedBySync: 1});
+		expect(statement.accounts.map(({id}) => id)).toEqual(expect.arrayContaining([synced.id, leftId]));
 		const files = await connections.findOneByOrFail({accountId: owner.id, provider: 'file'});
 		expect(await imports.findOneByOrFail({id: statementId})).toMatchObject({bankConnectionId: files.id});
 

@@ -57,6 +57,7 @@ import {BankImport} from './bank-import.entity';
 import {readerMisses, recordLayoutMisses} from './layout-misses';
 import {StoredMatchRow, findMatchCandidates, matchWindow, toMatchCandidate} from './match-candidates';
 import {ImportOutcome, decideOnFinalDays} from './never-sent-rows';
+import {type OpenRowCounts, countOpenRows} from './open-row-counts';
 import {ownedImportSql} from './owned-import-sql';
 import type {CsvLayout} from './parsers/csv-layout';
 import {MAX_ROWS_PER_DROP} from './parsers/parse-limits';
@@ -77,7 +78,7 @@ export type BankImportRequest = PlacementRequest & {bankId?: string | null};
 type FileKind = {format: StatementFormat; layout: string | null};
 
 type LadderCounts = Pick<
-	BankImport,
+	BankImportSummary,
 	| 'rowsAdded'
 	| 'rowsMatchedByReference'
 	| 'rowsMatchedByBalance'
@@ -135,8 +136,6 @@ export class BankImportService {
 					rowsMatchedByReference: 0,
 					rowsMatchedByBalance: 0,
 					rowsMatchedByDate: 0,
-					rowsDoubtful: 0,
-					rowsNotInBank: 0,
 					dateFrom: bookingDates[0] ?? null,
 					dateTo: bookingDates.at(-1) ?? null,
 					...recordedAccounts(
@@ -232,12 +231,13 @@ export class BankImportService {
 				persistedTransactionIds.push(...added.change.writtenIds);
 				if (added.balance) for (const statement of reaching) Object.assign(statement.account, added.balance);
 			}
-			const totals = {...counts, rowsAlreadyPresent: alreadyPresent(counts)};
+			const {rowsDoubtful: _rowsDoubtful, rowsNotInBank, ...storedCounts} = counts;
+			const totals = {...storedCounts, rowsAlreadyPresent: alreadyPresent(counts)};
 			Object.assign(record, totals);
 			await imports.update({id: record.id, accountId: ownerId}, totals);
-			if (counts.rowsNotInBank > 0) {
+			if (rowsNotInBank > 0) {
 				this.logger.log(
-					`Import ${record.id} left out ${counts.rowsNotInBank} row(s) on days bank sync is final for and never sent`,
+					`Import ${record.id} left out ${rowsNotInBank} row(s) on days bank sync is final for and never sent`,
 				);
 			}
 			return {record, placed, persistedTransactionIds};
@@ -247,11 +247,12 @@ export class BankImportService {
 			kind: 'file-write',
 			writtenIds: result.persistedTransactionIds,
 		});
-		return toSummary(
-			result.record,
+		const [summary] = await this.summariesOf(
+			ownerId,
+			[result.record],
 			result.placed.map(({account, connection}) => ({...account, bankConnection: connection})),
-			await findRemovedWithImports(this.dataSource.manager, ownerId, [result.record.id]),
 		);
+		return summary;
 	}
 
 	async previewFiles(
@@ -338,12 +339,7 @@ export class BankImportService {
 			ownerId,
 			records.flatMap(({bankAccountIds}) => bankAccountIds),
 		);
-		const removedWith = await findRemovedWithImports(
-			this.dataSource.manager,
-			ownerId,
-			records.map(({id}) => id),
-		);
-		return records.map((record) => toSummary(record, accounts, removedWith));
+		return this.summariesOf(ownerId, records, accounts);
 	}
 
 	async remove(ownerId: Account['id'], importId: BankImport['id']): Promise<void> {
@@ -514,14 +510,12 @@ export class BankImportService {
 					resolvedTransactionId = added.result[0];
 					record.rowsAdded += 1;
 				}
-				record.rowsDoubtful -= 1;
 				await rows.update({id: current.id}, {resolution: request.decision, resolvedTransactionId});
 				await manager.getRepository(BankImport).update(
 					{id: record.id, accountId: ownerId},
 					{
 						rowsAdded: record.rowsAdded,
 						rowsAlreadyPresent: record.rowsAlreadyPresent,
-						rowsDoubtful: record.rowsDoubtful,
 					},
 				);
 				return {record, insertedTransactionIds};
@@ -625,18 +619,10 @@ export class BankImportService {
 					);
 					insertedTransactionIds.push(...added.change.writtenIds);
 				}
-				const removedBySync = current.filter(({kind}) => kind === 'removed_by_sync').length;
 				record.rowsAdded += current.length;
-				record.rowsNotInBank -= current.length - removedBySync;
-				record.rowsRemovedBySync -= removedBySync;
-				await manager.getRepository(BankImport).update(
-					{id: record.id, accountId: ownerId},
-					{
-						rowsAdded: record.rowsAdded,
-						rowsNotInBank: record.rowsNotInBank,
-						rowsRemovedBySync: record.rowsRemovedBySync,
-					},
-				);
+				await manager
+					.getRepository(BankImport)
+					.update({id: record.id, accountId: ownerId}, {rowsAdded: record.rowsAdded});
 				return {record, insertedTransactionIds};
 			},
 		);
@@ -755,7 +741,6 @@ export class BankImportService {
 			record.rowsAdded -= 1;
 			record.rowsAlreadyPresent += 1;
 		}
-		record.rowsDoubtful -= 1;
 		await manager.getRepository(BankImportDoubtfulRow).update(
 			{id: question.id},
 			{
@@ -770,17 +755,26 @@ export class BankImportService {
 			{
 				rowsAdded: record.rowsAdded,
 				rowsAlreadyPresent: record.rowsAlreadyPresent,
-				rowsDoubtful: record.rowsDoubtful,
 			},
 		);
 	}
 
 	private async summaryOf(ownerId: Account['id'], record: BankImport): Promise<BankImportSummary> {
-		return toSummary(
-			record,
-			await this.findOwnedAccounts(ownerId, record.bankAccountIds),
-			await findRemovedWithImports(this.dataSource.manager, ownerId, [record.id]),
-		);
+		const accounts = await this.findOwnedAccounts(ownerId, record.bankAccountIds);
+		const [summary] = await this.summariesOf(ownerId, [record], accounts);
+		return summary;
+	}
+
+	private async summariesOf(
+		ownerId: Account['id'],
+		records: readonly BankImport[],
+		accounts: readonly BankAccount[],
+	): Promise<BankImportSummary[]> {
+		const {manager} = this.dataSource;
+		const importIds = records.map(({id}) => id);
+		const removedWith = await findRemovedWithImports(manager, ownerId, importIds);
+		const openRows = await countOpenRows(manager, ownerId, importIds);
+		return records.map((record) => toSummary(record, openRows.get(record.id)!, accounts, removedWith));
 	}
 
 	private async findOwnedImport(ownerId: Account['id'], importId: BankImport['id']): Promise<BankImport> {
@@ -969,6 +963,7 @@ async function findRemovedWithImports(
 
 function toSummary(
 	record: BankImport,
+	openRows: OpenRowCounts,
 	accounts: readonly BankAccount[],
 	removedWith: ReadonlySet<string>,
 ): BankImportSummary {
@@ -986,9 +981,7 @@ function toSummary(
 		rowsMatchedByReference: record.rowsMatchedByReference,
 		rowsMatchedByBalance: record.rowsMatchedByBalance,
 		rowsMatchedByDate: record.rowsMatchedByDate,
-		rowsDoubtful: record.rowsDoubtful,
-		rowsNotInBank: record.rowsNotInBank,
-		rowsRemovedBySync: record.rowsRemovedBySync,
+		...openRows,
 		dateFrom: record.dateFrom,
 		dateTo: record.dateTo,
 		accounts: accountIds.flatMap((id) => {

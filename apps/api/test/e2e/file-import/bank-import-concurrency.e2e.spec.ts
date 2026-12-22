@@ -127,8 +127,8 @@ describe('Bank imports alongside other writes', () => {
 	});
 
 	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures and direct writes store only what the route can't: here a removal by a sync that ran before the account was kept from a removed bank.
-	async function recordRemovedBySync(importId: string, likeRowId: string): Promise<string> {
-		const {doubtfulRows, imports} = importTables();
+	async function recordRemovedBySync(likeRowId: string): Promise<string> {
+		const {doubtfulRows} = importTables();
 		const {id: _id, ...asked} = await doubtfulRows.findOneByOrFail({id: likeRowId});
 		const {id} = await doubtfulRows.save(
 			doubtfulRows.create({
@@ -139,7 +139,6 @@ describe('Bank imports alongside other writes', () => {
 				resolvedTransactionId: null,
 			}),
 		);
-		await imports.update({id: importId}, {rowsRemovedBySync: 1});
 		return id;
 	}
 
@@ -168,7 +167,7 @@ describe('Bank imports alongside other writes', () => {
 		]).expect(201);
 		expect(mixed.body).toMatchObject({rowsDoubtful: 1});
 		const [row] = (await agent.get(`/bank-imports/${mixed.body.id}/doubtful-rows`).expect(200)).body;
-		const removedId = await recordRemovedBySync(mixed.body.id, row.id);
+		const removedId = await recordRemovedBySync(row.id);
 		return {
 			agent,
 			synced,

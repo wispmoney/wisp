@@ -27,8 +27,6 @@ import {BankImport} from './bank-import.entity';
 import {ownedImportSql} from './owned-import-sql';
 import type {NormalizedRow} from './parsers/parse-result';
 
-type ImportOfRow = Pick<BankImportDoubtfulRow, 'importId'>;
-
 @Injectable()
 export class ImportedRowRecordsService implements ImportedRowRecords {
 	// apps/api/docs/file-import.md, "Imported rows and later syncs": it registers as constructed, before the queue
@@ -62,7 +60,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		transactionIds: readonly string[],
 	): Promise<void> {
 		if (transactionIds.length === 0) return;
-		const removed = await manager
+		await manager
 			.createQueryBuilder()
 			.delete()
 			.from(BankImportDoubtfulRow)
@@ -70,10 +68,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 			.andWhere('"bankAccountId" = :bankAccountId', {bankAccountId})
 			.andWhere('"resolution" IS NULL')
 			.andWhere(ownedImportSql(':ownerId'), {ownerId})
-			.returning('"importId"')
 			.execute();
-		for (const {importId} of removed.raw as ImportOfRow[])
-			await this.changeDoubtfulCount(manager, ownerId, importId, -1);
 	}
 
 	async askAbout(
@@ -112,7 +107,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				],
 			);
 			if (inserted.length === 0) continue;
-			await this.changeDoubtfulCount(manager, ownerId, imported.importId!, 1);
 			asked += 1;
 		}
 		return asked;
@@ -163,14 +157,13 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 		}
 
 		const ids = removed.map(({row}) => row.id);
-		const closed = await manager
+		await manager
 			.createQueryBuilder()
 			.delete()
 			.from(BankImportDoubtfulRow)
 			.where('"importedTransactionId" = ANY(:ids::uuid[])', {ids})
 			.andWhere('"resolution" IS NULL')
 			.andWhere(ownedImportSql(':ownerId'), {ownerId})
-			.returning('"importId"')
 			.execute();
 		await manager
 			.createQueryBuilder()
@@ -179,25 +172,16 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 			.where('"importedTransactionId" = ANY(:ids::uuid[])', {ids})
 			.andWhere(ownedImportSql(':ownerId'), {ownerId})
 			.execute();
-		const perImport = new Map<string, {removed: number; closed: number}>();
-		const tally = (importId: string, field: 'removed' | 'closed') => {
-			const counts = perImport.get(importId) ?? {removed: 0, closed: 0};
-			counts[field] += 1;
-			perImport.set(importId, counts);
-		};
-		for (const {row} of removed) tally(row.importId!, 'removed');
-		for (const {importId} of closed.raw as ImportOfRow[]) tally(importId, 'closed');
-		for (const [importId, counts] of perImport) {
+		const removedPerImport = new Map<string, number>();
+		for (const {row} of removed)
+			removedPerImport.set(row.importId!, (removedPerImport.get(row.importId!) ?? 0) + 1);
+		for (const [importId, count] of removedPerImport) {
 			await manager
 				.createQueryBuilder()
 				.update(BankImport)
-				.set({
-					rowsRemovedBySync: () => '"rowsRemovedBySync" + :removed',
-					rowsAdded: () => '"rowsAdded" - :removed',
-					rowsDoubtful: () => '"rowsDoubtful" - :closed',
-				})
+				.set({rowsAdded: () => '"rowsAdded" - :count'})
 				.where('"id" = :importId AND "accountId" = :ownerId', {importId, ownerId})
-				.setParameters({removed: counts.removed, closed: counts.closed})
+				.setParameter('count', count)
 				.execute();
 		}
 	}
@@ -289,24 +273,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 					INNER JOIN "bank_accounts" other ON other."id" = named."id"
 					WHERE named."id" <> $1
 				)`,
-			[bankAccountId, ownerId],
-		);
-		await rawQuery(
-			manager,
-			`UPDATE "bank_imports" bank_import SET
-				"rowsDoubtful" = GREATEST(0, bank_import."rowsDoubtful" - open."doubtful"),
-				"rowsNotInBank" = GREATEST(0, bank_import."rowsNotInBank" - open."notInBank"),
-				"rowsRemovedBySync" = GREATEST(0, bank_import."rowsRemovedBySync" - open."removedBySync")
-			FROM (
-				SELECT doubtful."importId",
-					COUNT(*) FILTER (WHERE doubtful."kind" = 'doubtful')::int AS "doubtful",
-					COUNT(*) FILTER (WHERE doubtful."kind" = 'not_in_bank')::int AS "notInBank",
-					COUNT(*) FILTER (WHERE doubtful."kind" = 'removed_by_sync')::int AS "removedBySync"
-				FROM "bank_import_doubtful_rows" doubtful
-				WHERE doubtful."bankAccountId" = $1 AND doubtful."resolution" IS NULL
-				GROUP BY doubtful."importId"
-			) open
-			WHERE bank_import."id" = open."importId" AND bank_import."accountId" = $2`,
 			[bankAccountId, ownerId],
 		);
 		await rawQuery(
@@ -507,21 +473,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 				AND saved."ownerEdits"->'tagIds' ? $2`,
 			[ownerId, from, into],
 		);
-	}
-
-	private async changeDoubtfulCount(
-		manager: EntityManager,
-		ownerId: Account['id'],
-		importId: string,
-		change: 1 | -1,
-	): Promise<void> {
-		await manager
-			.createQueryBuilder()
-			.update(BankImport)
-			.set({rowsDoubtful: () => '"rowsDoubtful" + :change'})
-			.where('"id" = :importId AND "accountId" = :ownerId', {importId, ownerId})
-			.setParameter('change', change)
-			.execute();
 	}
 }
 
