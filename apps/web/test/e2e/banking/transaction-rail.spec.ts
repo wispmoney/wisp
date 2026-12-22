@@ -5,11 +5,11 @@ import {TODAY, history, shopRow} from '../../data/test-bank-data.data';
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
+  bulkEditing,
   categorizeWalk,
   expect,
   filterPanel,
   rowParts,
-  selectionDock,
   test,
   transactionDetails,
   transactionList,
@@ -500,7 +500,7 @@ test('a closed waiting note stays closed over reloads while the rows it counted 
 test.describe('on a touch phone', () => {
   test.use({hasTouch: true});
 
-  test('a waiting row categorized from the selection dock leaves the list', async ({
+  test('a waiting row categorized from the selection bar leaves the list', async ({
     page,
     bankData,
   }) => {
@@ -511,18 +511,12 @@ test.describe('on a touch phone', () => {
     await page.setViewportSize({width: 390, height: 844});
     await expect(row('Example Waiting Last').line).toHaveText(/^Waiting( · |$)/);
     await expectNoHorizontalOverflow(page);
-    const dock = selectionDock(page);
-    await dock.startOnPhone();
+    const bulk = bulkEditing(page);
+    await bulk.start.tap();
     await row('Example Waiting Last').open.tap();
-    await dock.category.tap();
-    await page
-      .getByRole('dialog', {name: /^Category for/})
-      .getByRole('button', {name: 'Groceries'})
-      .tap();
-    await page
-      .getByRole('region', {name: /^Change 1 to Groceries/})
-      .getByRole('button', {name: 'Change 1'})
-      .tap();
+    await bulk.category.tap();
+    await bulk.option('Groceries').tap();
+    await bulk.save.tap();
     await expect(list.rows).toHaveCount(0);
     expect(writes.filter(({id}) => id === 'bulk-category').map(({body}) => body)).toEqual([
       {

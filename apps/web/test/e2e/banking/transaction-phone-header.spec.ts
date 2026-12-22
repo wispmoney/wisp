@@ -2,7 +2,15 @@ import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {TODAY, history} from '../../data/test-bank-data.data';
-import {expect, filterPanel, rowParts, selectionDock, test, transactionList} from '../../fixtures';
+import {
+  bulkEditing,
+  expect,
+  filterPanel,
+  rowParts,
+  test,
+  transactionList,
+  transactionsMenu,
+} from '../../fixtures';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {datesButton, uncategorizedChip} from '../../utils/transaction-filters';
@@ -55,7 +63,7 @@ test('the search box shows its whole focus outline, and turning the phone keeps 
   await expect(search).toHaveValue('rai');
 });
 
-test('a row held while the search box has focus starts picking, and Done brings the search line back with the search in force', async ({
+test('a row held while the search box has focus starts picking, and Cancel selection gives the search line back with the search in force', async ({
   page,
   bankData,
   browserName,
@@ -78,10 +86,12 @@ test('a row held while the search box has focus starts picking, and Done brings 
   });
   await expect(rowParts(list.rows.nth(1)).select).toBeChecked();
   await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-  await expect(selectionDock(page).summary).toHaveText('1 selected · -€10.00');
-  await expect(list.search).toBeHidden();
-
-  await selectionDock(page).done.click();
+  const {count, cancel} = bulkEditing(page);
+  await expect(count).toHaveText('1 selected');
+  const isInert = () => list.search.evaluate((field) => field.closest('[inert]') !== null);
+  expect(await isInert()).toBe(true);
+  await cancel.tap();
+  await expect.poll(isInert).toBe(false);
   await expect(list.search).toHaveValue('Shop');
   await expect(list.filters).toBeVisible();
   await expect(page).toHaveURL(/search=Shop/);
@@ -206,17 +216,20 @@ test('on a touch phone, Filters opens over a typed search even when the tap leav
   await expect(page).toHaveURL(/search=Shop/);
 });
 
-test('More lists Select and Export this view as 44px items', async ({page, bankData}) => {
+test('More lists Select transactions and Export this view as 44px items', async ({
+  page,
+  bankData,
+}) => {
   await openHistory(page, bankData);
   await transactionList(page).more.tap();
-  const menu = page.getByRole('dialog', {name: 'Transactions'});
-  const items = menu.getByRole('button', {name: /^(Select|Export this view)$/});
-  await expect(items).toHaveText(['Select', 'Export this view']);
+  const {menu, select} = transactionsMenu(page);
+  const items = menu.locator('[data-option]');
+  await expect(items).toHaveText(['Select transactions', 'Export this view']);
   await animationsSettled(menu);
   for (const item of await items.all())
     expect((await boxOf(item)).height).toBeGreaterThanOrEqual(44);
   await expectNoHorizontalOverflow(page);
-  await items.first().tap();
+  await select.tap();
   await expect(menu).toBeHidden();
-  await expect(selectionDock(page).summary).toHaveText('Select transactions');
+  await expect(bulkEditing(page).count).toHaveText('0 selected');
 });
