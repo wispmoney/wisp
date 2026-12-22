@@ -1,13 +1,18 @@
-import {INestApplication} from '@nestjs/common';
-import {getRepositoryToken} from '@nestjs/typeorm';
-import type {BankImportSummary, DataCoverage, ScopedSpendingPace} from '@wisp/contracts';
+import type {
+	BankImportSummary,
+	DataCoverage,
+	ScopedSpendingPace,
+	TestBankAccountInput,
+	TestBankTransactionInput,
+} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
-import {In, Repository} from 'typeorm';
+import {DataSource, In} from 'typeorm';
 
-import {Account} from '@modules/account/account.entity';
-import {BankImport} from '@modules/file-import/bank-import.entity';
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {BankAccount} from '@modules/banking/bank-account.entity';
+import {addDays} from '@modules/banking/banking.utils';
+import {addMonths, lastDayOfCalendarMonth} from '@modules/banking/reports/calendar';
 
-import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {
 	type CamtEntry,
 	EXAMPLE_IBAN,
@@ -16,8 +21,10 @@ import {
 	camt053,
 } from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {mockBankProvider, openBankSession, synchronizeDue} from '../../utils/bank-provider';
+import {HOLDER, TO_OWN_ACCOUNT, bankRow} from '../../utils/bank-rows';
 import {importFile} from '../../utils/import-utils';
+import {createOwner} from '../../utils/owner';
 
 enableFileImportE2e();
 
@@ -26,51 +33,43 @@ const COVERAGE = '/bank-connections/coverage';
 const AS_OF = '2026-10-18';
 const USUAL_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
 
+const debit = (bookingDate: string): CamtEntry => ({amount: '5.00', bookingDate, info: 'Example Shop'});
+
 describe('Spending pace and data coverage', () => {
-	let app: INestApplication;
-	let fixtures: BankingFixtures;
-	let accounts: Repository<Account>;
-	let imports: Repository<BankImport>;
+	afterEach(() => jest.restoreAllMocks());
 
-	beforeAll(() => {
-		app = getApp();
-		fixtures = new BankingFixtures(app);
-		accounts = app.get(getRepositoryToken(Account));
-		imports = app.get(getRepositoryToken(BankImport));
-	});
-
-	async function syncedOwner(fetchedThrough: string | null) {
-		const synced = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		await accounts.update({id: synced.owner.id}, {timeZone: 'Europe/Amsterdam'});
-		await fixtures.bankAccounts.update({id: synced.bankAccount.id}, {transactionsFetchedThrough: fetchedThrough});
-		await fixtures.createSyncRun(synced.connection, {
-			status: 'SUCCEEDED',
-			finishedAt: new Date('2026-10-17T08:00:00.000Z'),
+	const syncedOwner = (...accounts: TestBankAccountInput[]) =>
+		createOwner({
+			signup: {timeZone: 'Europe/Amsterdam'},
+			bankData: [{syncedAt: '2026-10-17T08:00:00.000Z', accounts}],
 		});
-		return synced;
-	}
+	const accountThrough = (transactionsFetchedThrough: string, transactions: TestBankTransactionInput[] = []) => ({
+		name: HOLDER,
+		transactionsFetchedThrough,
+		transactions,
+	});
+	const paceOf = async (agent: TestAgent, asOf = AS_OF) =>
+		(await agent.get(PACE).query({asOf}).expect(200)).body as ScopedSpendingPace;
+	const coverageOf = async (agent: TestAgent, asOf = AS_OF) =>
+		(await agent.get(COVERAGE).query({asOf}).expect(200)).body as DataCoverage;
 
 	it('adds up this month through the last covered day against the newest six complete months', async () => {
-		const {agent, bankAccount} = await syncedOwner('2026-10-15');
-		const other = await syncedOwner('2026-10-17');
-		await fixtures.createTransactions(bankAccount, [
-			bookedRow('2026-03-10', '-999.00'),
-			...USUAL_MONTHS.flatMap((month) => [
-				bookedRow(`${month}-05`, '-100.00'),
-				bookedRow(`${month}-20`, '-50.00'),
-			]),
-			bookedRow('2026-09-03', '-1000.00', {leftOutOfTotals: true}),
-			bookedRow('2026-09-04', '-700.00', {category: null, ownTransferEvidence: 'IBAN'}),
-			bookedRow('2026-09-25', '1800.00', {category: 'INCOME'}),
-			bookedRow('2026-10-01', '2000.00', {category: 'INCOME'}),
-			bookedRow('2026-10-02', '-30.00'),
-			bookedRow('2026-10-15', '-20.00'),
-			bookedRow('2026-10-16', '-500.00'),
-			bookedRow('2026-10-16', '400.00', {category: 'INCOME'}),
-		]);
-		await fixtures.createTransactions(other.bankAccount, [bookedRow('2026-10-02', '-999.00')]);
+		await syncedOwner(accountThrough('2026-10-17', [bankRow('2026-10-02', '-999.00')]));
+		const history = [
+			bankRow('2026-03-10', '-999.00'),
+			...USUAL_MONTHS.flatMap((month) => [bankRow(`${month}-05`, '-100.00'), bankRow(`${month}-20`, '-50.00')]),
+			bankRow('2026-09-03', '-1000.00', {leftOutOfTotals: true}),
+			bankRow('2026-09-04', '-700.00', TO_OWN_ACCOUNT),
+			bankRow('2026-09-25', '1800.00', {category: 'INCOME'}),
+			bankRow('2026-10-01', '2000.00', {category: 'INCOME'}),
+			bankRow('2026-10-02', '-30.00'),
+			bankRow('2026-10-15', '-20.00'),
+			bankRow('2026-10-16', '-500.00'),
+			bankRow('2026-10-16', '400.00', {category: 'INCOME'}),
+		];
+		const {agent} = await syncedOwner(accountThrough('2026-10-15', history));
 
-		const {body} = (await agent.get(PACE).query({asOf: AS_OF}).expect(200)) as {body: ScopedSpendingPace};
+		const body = await paceOf(agent);
 
 		expect(body).toMatchObject({
 			baseCurrency: 'EUR',
@@ -89,127 +88,118 @@ describe('Spending pace and data coverage', () => {
 	});
 
 	it('shows no usual pace under two complete months, and nothing of this month before any data covers it', async () => {
-		const {agent, bankAccount} = await syncedOwner(null);
-		await fixtures.createTransactions(bankAccount, [
-			bookedRow('2026-09-01', '-80.00'),
-			bookedRow('2026-10-03', '-12.00'),
-		]);
+		const {agent} = await syncedOwner({
+			transactions: [bankRow('2026-09-01', '-80.00'), bankRow('2026-10-03', '-12.00')],
+		});
 
-		const {body} = (await agent.get(PACE).query({asOf: AS_OF}).expect(200)) as {body: ScopedSpendingPace};
-
-		expect(body).toMatchObject({lastCoveredDay: null, daily: [], spending: null, income: null, usual: null});
+		expect(await paceOf(agent)).toMatchObject({
+			lastCoveredDay: null,
+			daily: [],
+			spending: null,
+			income: null,
+			usual: null,
+		});
 	});
 
 	it('counts a month from the first day the sync recorded covering, though nothing was booked on it', async () => {
-		const {agent, bankAccount} = await syncedOwner('2026-10-14');
-		await fixtures.bankAccounts.update({id: bankAccount.id}, {syncCoveredFrom: '2026-08-01'});
-		await fixtures.createTransactions(bankAccount, [
-			bookedRow('2026-08-03', '-100.00'),
-			bookedRow('2026-09-05', '-300.00'),
-		]);
+		const transactions = [bankRow('2026-08-03', '-100.00'), bankRow('2026-09-05', '-300.00')];
+		const recorded = await syncedOwner({
+			syncCoveredFrom: '2026-08-01',
+			syncCoveredThrough: '2026-10-14',
+			transactions,
+		});
+		const unrecorded = await syncedOwner(accountThrough('2026-10-14', transactions));
 
-		const {body} = (await agent.get(PACE).query({asOf: AS_OF}).expect(200)) as {body: ScopedSpendingPace};
-
-		expect(body.usual).toMatchObject({months: ['2026-08', '2026-09'], month: '200.00'});
-
-		const unrecorded = await syncedOwner('2026-10-14');
-		await fixtures.createTransactions(unrecorded.bankAccount, [
-			bookedRow('2026-08-03', '-100.00'),
-			bookedRow('2026-09-05', '-300.00'),
-		]);
-		const pace = (await unrecorded.agent.get(PACE).query({asOf: AS_OF}).expect(200)).body as ScopedSpendingPace;
-		expect(pace.usual).toBeNull();
+		expect((await paceOf(recorded.agent)).usual).toMatchObject({months: ['2026-08', '2026-09'], month: '200.00'});
+		expect((await paceOf(unrecorded.agent)).usual).toBeNull();
 	});
 
 	it('leaves out the days before a reconnect’s sync coverage, and takes a gap nothing records as covered', async () => {
-		const history = [
-			bookedRow('2026-01-05', '-10.00'),
-			bookedRow('2026-03-20', '-20.00'),
-			bookedRow('2026-06-02', '-30.00'),
+		const transactions = [
+			bankRow('2026-01-05', '-10.00'),
+			bankRow('2026-03-20', '-20.00'),
+			bankRow('2026-06-02', '-30.00'),
 		];
-		const reconnected = await syncedOwner('2026-10-14');
-		await fixtures.bankAccounts.update({id: reconnected.bankAccount.id}, {syncCoveredFrom: '2026-06-02'});
-		await fixtures.createTransactions(reconnected.bankAccount, history);
-		const unrecorded = await syncedOwner('2026-10-14');
-		await fixtures.createTransactions(unrecorded.bankAccount, history);
+		const reconnected = await syncedOwner({
+			syncCoveredFrom: '2026-06-02',
+			syncCoveredThrough: '2026-10-14',
+			transactions,
+		});
+		const unrecorded = await syncedOwner(accountThrough('2026-10-14', transactions));
 
-		const months = async ({agent}: {agent: TestAgent}) =>
-			((await agent.get(PACE).query({asOf: AS_OF}).expect(200)).body as ScopedSpendingPace).usual?.months;
-
-		expect(await months(reconnected)).toEqual(['2026-02', '2026-07', '2026-08', '2026-09']);
-		expect(await months(unrecorded)).toEqual(USUAL_MONTHS);
+		expect((await paceOf(reconnected.agent)).usual?.months).toEqual(['2026-02', '2026-07', '2026-08', '2026-09']);
+		expect((await paceOf(unrecorded.agent)).usual?.months).toEqual(USUAL_MONTHS);
 	});
 
 	it('leaves out a statement gap’s missing days, including an end cut at sync coverage, until sync covers them', async () => {
-		const gapped = async (sync: {from: string; through: string}, gap: {from: string; to: string}) => {
-			const synced = await syncedOwner('2026-10-14');
-			await fixtures.bankAccounts.update(
-				{id: synced.bankAccount.id},
-				{syncCoveredFrom: sync.from, syncCoveredThrough: sync.through},
-			);
-			await fixtures.createTransactions(synced.bankAccount, [bookedRow(sync.from, '-10.00')]);
-			await imports.save({
-				accountId: synced.owner.id,
-				bankConnectionId: synced.connection.id,
-				fileHash: `pace-gap-${gap.from}-${sync.through}`,
-				format: 'camt053',
-				filesCount: 2,
-				rowsParsed: 2,
-				rowsAdded: 2,
-				rowsAlreadyPresent: 0,
-				dateFrom: '2026-08-20',
-				dateTo: '2026-09-30',
-				bankAccountIds: [synced.bankAccount.id],
-				createdBankAccountIds: [],
-				statementGaps: [{bankAccountId: synced.bankAccount.id, ...gap, amount: '-5.00', currency: 'EUR'}],
-			});
-			return ((await synced.agent.get(PACE).query({asOf: AS_OF}).expect(200)).body as ScopedSpendingPace).usual
-				?.months;
-		};
+		const today = dateInAppTimeZone(new Date());
+		const [first, second, third, last] = [-4, -3, -2, -1].map((months) => addMonths(today.slice(0, 7), months));
+		const syncedThrough = lastDayOfCalendarMonth(third);
+		const statementEnd = lastDayOfCalendarMonth(last);
+		const {agent, bankData} = await syncedOwner({
+			iban: EXAMPLE_IBAN,
+			syncCoveredFrom: `${first}-01`,
+			syncCoveredThrough: syncedThrough,
+			transactions: [bankRow(`${first}-01`, '-10.00')],
+		});
+		const [{connectionId, bankAccounts}] = bankData;
+		const upload = Buffer.from(
+			camt053([
+				{
+					entries: [debit(addDays(syncedThrough, -6))],
+					opening: '100.00',
+					openingDate: addDays(syncedThrough, -11),
+					closing: '95.00',
+					closingDate: addDays(syncedThrough, -1),
+				},
+				{
+					entries: [debit(statementEnd)],
+					opening: '80.00',
+					openingDate: `${last}-02`,
+					closing: '75.00',
+					closingDate: statementEnd,
+				},
+			]),
+		);
+		const imported = (await importFile(agent, upload)).body as BankImportSummary;
+		expect(imported.statementGaps).toEqual([
+			expect.objectContaining({bankAccountId: bankAccounts[0].id, from: `${last}-01`, to: `${last}-02`}),
+		]);
+		expect((await paceOf(agent, today)).usual?.months).toEqual([first, second, third]);
 
-		expect(
-			await gapped({from: '2026-06-01', through: '2026-08-31'}, {from: '2026-09-01', to: '2026-09-02'}),
-		).toEqual(['2026-06', '2026-07', '2026-08']);
-		expect(
-			await gapped({from: '2026-06-01', through: '2026-10-14'}, {from: '2026-08-31', to: '2026-10-01'}),
-		).toEqual(['2026-06', '2026-07', '2026-08', '2026-09']);
+		await openBankSession(await mockBankProvider(), connectionId);
+		await synchronizeDue(connectionId);
+
+		expect((await paceOf(agent, today)).usual?.months).toEqual([first, second, third, last]);
 	});
 
 	it('leaves a hidden account out of the coverage and the pace', async () => {
-		const {agent, bankAccount} = await syncedOwner('2026-10-14');
-		await fixtures.createTransactions(bankAccount, [bookedRow('2026-10-02', '-40.00')]);
-		await fixtures.bankAccounts.update({id: bankAccount.id}, {isHidden: true});
+		const {agent} = await syncedOwner({
+			...accountThrough('2026-10-14', [bankRow('2026-10-02', '-40.00')]),
+			hidden: true,
+		});
 
-		const coverage = (await agent.get(COVERAGE).query({asOf: AS_OF}).expect(200)).body as DataCoverage;
-		const pace = (await agent.get(PACE).query({asOf: AS_OF}).expect(200)).body as ScopedSpendingPace;
-
-		expect(coverage).toMatchObject({lastCoveredDay: null, accounts: []});
-		expect(pace).toMatchObject({lastCoveredDay: null, daily: [], spending: null});
+		expect(await coverageOf(agent)).toMatchObject({lastCoveredDay: null, accounts: []});
+		expect(await paceOf(agent)).toMatchObject({lastCoveredDay: null, daily: [], spending: null});
 	});
 
 	it('refuses a date that is not a calendar date', async () => {
-		const {agent} = await syncedOwner(null);
+		const {agent} = await createOwner();
 
 		await agent.get(PACE).query({asOf: '2026-02-30'}).expect(400);
 		await agent.get(COVERAGE).query({asOf: 'today'}).expect(400);
 	});
 
 	describe('coverage', () => {
-		jest.setTimeout(30_000);
-
-		const debit = (bookingDate: string): CamtEntry => ({amount: '5.00', bookingDate, info: 'Example Shop'});
 		const statement = (days: string[]) => Buffer.from(camt053([{entries: days.map(debit)}]));
 
 		it('lists each account’s covered days in the last 30, from its first row through its last fetch or import', async () => {
-			const {agent, connection, bankAccount: synced} = await syncedOwner('2026-10-15');
-			await fixtures.bankAccounts.update({id: synced.id}, {syncCoveredFrom: '2026-10-05'});
-			const skipped = await fixtures.createBankAccount(connection, {
-				providerAccountId: 'skipped-account',
-				identificationHash: 'skipped-account-hash',
-				syncCoveredFrom: '2026-10-01',
-				transactionsFetchedThrough: '2026-10-10',
-			});
-			const other = await syncedOwner('2026-10-17');
+			const {agent, bankData} = await syncedOwner(
+				{syncCoveredFrom: '2026-10-05', syncCoveredThrough: '2026-10-15'},
+				{syncCoveredFrom: '2026-10-01', syncCoveredThrough: '2026-10-10'},
+			);
+			const [synced, skipped] = bankData[0].bankAccounts;
+			const other = await syncedOwner(accountThrough('2026-10-17', [bankRow('2026-09-02', '-20.00')]));
 			const october = (await importFile(agent, statement(['2026-10-01', '2026-10-09'])))
 				.body as BankImportSummary;
 			const september = (await importFile(agent, statement(['2026-09-25', '2026-09-28'])))
@@ -217,7 +207,7 @@ describe('Spending pace and data coverage', () => {
 			const file = october.accounts[0].id;
 			expect(september.accounts.map(({id}) => id)).toEqual([file]);
 
-			const {body} = (await agent.get(COVERAGE).query({asOf: AS_OF}).expect(200)) as {body: DataCoverage};
+			const body = await coverageOf(agent);
 
 			expect(body).toEqual({
 				from: '2026-09-19',
@@ -246,20 +236,19 @@ describe('Spending pace and data coverage', () => {
 			});
 			expect(body.accounts).toHaveLength(3);
 
-			const earlier = (await agent.get(COVERAGE).query({asOf: '2026-10-08'}).expect(200)).body as DataCoverage;
+			const earlier = await coverageOf(agent, '2026-10-08');
 			expect(earlier.lastCoveredDay).toBe('2026-10-08');
 			expect(earlier.accounts.find(({bankAccountId}) => bankAccountId === file)).toMatchObject({
 				coveredThrough: '2026-10-08',
 				ranges: [{from: '2026-09-25', to: '2026-10-08'}],
 			});
 
-			await fixtures.createTransactions(other.bankAccount, [bookedRow('2026-09-02', '-20.00')]);
-			const theirs = (await other.agent.get(COVERAGE).query({asOf: AS_OF}).expect(200)).body as DataCoverage;
+			const theirs = await coverageOf(other.agent);
 			expect(theirs).toMatchObject({
 				lastCoveredDay: '2026-10-17',
 				accounts: [
 					{
-						bankAccountId: other.bankAccount.id,
+						bankAccountId: other.bankData[0].bankAccounts[0].id,
 						coveredThrough: '2026-10-17',
 						ranges: [{from: '2026-09-19', to: '2026-10-17'}],
 					},
@@ -269,7 +258,7 @@ describe('Spending pace and data coverage', () => {
 		});
 
 		it('leaves out a removed import', async () => {
-			const {agent} = await syncedOwner(null);
+			const {agent} = await createOwner();
 			const october = (await importFile(agent, statement(['2026-10-01', '2026-10-09'])))
 				.body as BankImportSummary;
 			await importFile(agent, statement(['2026-09-25', '2026-09-28']));
@@ -277,7 +266,7 @@ describe('Spending pace and data coverage', () => {
 
 			await agent.delete(`/bank-imports/${october.id}`).expect(204);
 
-			const {body} = (await agent.get(COVERAGE).query({asOf: AS_OF}).expect(200)) as {body: DataCoverage};
+			const body = await coverageOf(agent);
 			expect(body.accounts.find(({bankAccountId}) => bankAccountId === file)).toEqual({
 				bankAccountId: file,
 				source: 'file',
@@ -287,7 +276,11 @@ describe('Spending pace and data coverage', () => {
 		});
 
 		it('leaves out the days between statements whose balances do not follow on, and covers each account of an upload through its own last day', async () => {
-			const {agent, owner} = await syncedOwner(null);
+			const owner = await syncedOwner(accountThrough('2026-10-03', [bankRow('2026-09-26', '-5.00')]));
+			const {agent} = owner;
+			const [{connectionId, bankAccounts}] = owner.bankData;
+			const [kept] = bankAccounts;
+			await agent.delete(`/bank-connections/${connectionId}`).send({keepAccounts: true}).expect(204);
 			const balances = (opening: string, closing: string, openingDate: string, closingDate: string) => ({
 				servicerBic: 'EXAMPLEXX',
 				opening,
@@ -305,21 +298,16 @@ describe('Spending pace and data coverage', () => {
 			);
 			const imported = (await importFile(agent, upload)).body as BankImportSummary;
 			expect(imported.statementGaps).toHaveLength(1);
-			const files = await fixtures.connections.findOneByOrFail({accountId: owner.id, provider: 'file'});
-			const kept = await fixtures.createBankAccount(files, {
-				providerAccountId: 'kept-account',
-				identificationHash: 'kept-account-hash',
-				transactionsFetchedThrough: '2026-10-03',
-			});
-			await fixtures.createTransactions(kept, [bookedRow('2026-09-26', '-5.00')]);
-
-			const {body} = (await agent.get(COVERAGE).query({asOf: AS_OF}).expect(200)) as {body: DataCoverage};
+			const body = await coverageOf(agent);
 			const rangesOf = (id: string) => body.accounts.find(({bankAccountId}) => bankAccountId === id)?.ranges;
 			const gapped = imported.statementGaps[0].bankAccountId;
-			const named = await fixtures.bankAccounts.findBy({
-				iban: In([OTHER_EXAMPLE_IBAN, THIRD_EXAMPLE_IBAN]),
-				bankConnection: {accountId: owner.id},
-			});
+			const named = await getApp()
+				.get(DataSource)
+				.getRepository(BankAccount)
+				.findBy({
+					iban: In([OTHER_EXAMPLE_IBAN, THIRD_EXAMPLE_IBAN]),
+					bankConnection: {accountId: owner.id},
+				});
 			const second = named.find(({iban}) => iban === OTHER_EXAMPLE_IBAN)!.id;
 			const empty = named.find(({iban}) => iban === THIRD_EXAMPLE_IBAN)!.id;
 			expect(imported.accounts.map(({id}) => id)).toEqual(expect.arrayContaining([gapped, second, empty]));
@@ -337,16 +325,15 @@ describe('Spending pace and data coverage', () => {
 		});
 
 		it('ends the pace at an import into a synced account that runs past its last fetch', async () => {
-			const {agent, connection} = await syncedOwner(null);
-			const synced = await fixtures.createBankAccount(connection, {
+			const {agent, bankData} = await syncedOwner({
 				iban: EXAMPLE_IBAN,
 				transactionsFetchedThrough: '2026-10-04',
 			});
 			const imported = (await importFile(agent, statement(['2026-10-02', '2026-10-11'])))
 				.body as BankImportSummary;
-			expect(imported.accounts.map(({id}) => id)).toEqual([synced.id]);
+			expect(imported.accounts.map(({id}) => id)).toEqual([bankData[0].bankAccounts[0].id]);
 
-			const {body} = (await agent.get(PACE).query({asOf: AS_OF}).expect(200)) as {body: ScopedSpendingPace};
+			const body = await paceOf(agent);
 
 			expect(body).toMatchObject({
 				lastCoveredDay: '2026-10-11',
