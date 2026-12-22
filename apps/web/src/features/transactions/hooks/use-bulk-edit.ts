@@ -86,7 +86,7 @@ export function useBulkEdit({isSheetOpen, onSaved}: {isSheetOpen: boolean; onSav
   const check = () => {
     if (unconfirmed && !isPending) void settle(unconfirmed, repeat(unconfirmed));
   };
-  useSettleOnReconnect(isPending ? null : unconfirmed, check);
+  useSettleOnReconnect(unconfirmed, check);
 
   const phase = (): CorrectionPhase => {
     if (isPending) return unconfirmed ? 'checking' : 'saving';
