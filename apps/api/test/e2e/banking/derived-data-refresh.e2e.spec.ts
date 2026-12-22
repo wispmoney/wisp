@@ -2,7 +2,7 @@ import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {JobType, Queue} from 'bullmq';
-import {DeepPartial, Repository} from 'typeorm';
+import {DataSource, DeepPartial, Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 import {
@@ -113,6 +113,16 @@ describe('DerivedDataRefreshService', () => {
 			key,
 			queued: queued.has(id),
 		}));
+	};
+
+	const changeNotes = async (owner: {id: string}) => {
+		const [{count}] = await app
+			.get(DataSource)
+			.query<Array<{count: number}>>(
+				`SELECT COUNT(*)::int AS "count" FROM "bank_history_changes" WHERE "accountId" = $1`,
+				[owner.id],
+			);
+		return count;
 	};
 
 	const sortedIds = (...transactions: Array<{id: string}>) => transactions.map(({id}) => id).sort();
@@ -402,7 +412,7 @@ describe('DerivedDataRefreshService', () => {
 		]);
 	});
 
-	it('daily, per owner labels exchanges, then own transfers over the whole history, and queues the former exchange leg that is not an own transfer', async () => {
+	it('daily, per owner labels exchanges, then own transfers over the whole history, folds the history change notes this leaves, and queues the former exchange leg that is not an own transfer', async () => {
 		const [first, second] = [await createUnrefreshedOwner(), await createUnrefreshedOwner()];
 		const [exchangeDebit, exchangeCredit] = await createExchange(first.current, first.usd);
 		const [formerDebit, formerCredit] = await createExchange(second.current, second.usd);
@@ -437,6 +447,7 @@ describe('DerivedDataRefreshService', () => {
 			{financialEventType: null, ownTransferEvidence: 'NAME', ownTransferCounterpartId: null},
 			unlabelled,
 		]);
+		expect([await changeNotes(first.owner), await changeNotes(second.owner)]).toEqual([1, 1]);
 		expect(await queuedForCategorization()).toEqual(sortedIds(formerCredit));
 	});
 });
