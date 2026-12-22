@@ -177,17 +177,19 @@ describe('Bank connection email alerts', () => {
 	});
 
 	it.each([
-		['failed', {syncStatus: 'FAILED', lastSyncError: 'Synchronization failed.'}],
+		['failed', {syncStatus: 'FAILED'}],
 		['rate limited', {syncStatus: 'RATE_LIMITED'}],
 		['stuck', {syncStatus: 'RUNNING', syncStartedAt: new Date(Date.now() - 2 * DAY)}],
 	] as const)('alerts once when a %s connection has not synced for a day', async (_name, overrides) => {
-		await createConnection(owner, {lastSyncedAt: new Date(Date.now() - 25 * HOUR), ...overrides});
+		const lastSyncedAt = new Date(Date.now() - 25 * HOUR);
+		const connection = await createConnection(owner, {lastSyncedAt, ...overrides});
 
 		await scanAndDeliver();
 		await scanAndDeliver();
 
 		const [message] = await expectMessages(OWNER_EMAIL, 1);
 		expect(message.Subject).toBe(`Wisp can't sync ${BANK_NAME}`);
+		expect((await connections.findOneByOrFail({id: connection.id})).syncAlertFor).toEqual(lastSyncedAt);
 	});
 
 	it('does not alert about a rate-limited connection that synced within the day', async () => {

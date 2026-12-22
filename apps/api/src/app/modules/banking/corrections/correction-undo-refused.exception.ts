@@ -1,16 +1,10 @@
-import {HttpException, HttpStatus} from '@nestjs/common';
-import type {BankTransactionUndoError, BankTransactionUndoErrorCode} from '@wisp/contracts';
+import {HttpStatus} from '@nestjs/common';
+import {BANK_TRANSACTION_UNDO_ERROR_MESSAGES, type BankTransactionUndoErrorCode} from '@wisp/contracts';
 
-const MESSAGES: Record<BankTransactionUndoErrorCode, string> = {
-	undo_replaced: "You've made another change since, so this one can't be undone.",
-	undo_expired: 'A change can be undone for one hour. That hour has passed.',
-};
+import {WispError} from '@core/errors/wisp-error';
 
-export class CorrectionUndoRefusedException extends HttpException {
-	constructor(readonly code: BankTransactionUndoErrorCode) {
-		super(
-			{statusCode: HttpStatus.GONE, message: MESSAGES[code], code} satisfies BankTransactionUndoError,
-			HttpStatus.GONE,
-		);
+export class CorrectionUndoRefusedException extends WispError {
+	constructor(code: BankTransactionUndoErrorCode) {
+		super(HttpStatus.GONE, code, BANK_TRANSACTION_UNDO_ERROR_MESSAGES[code]);
 	}
 }

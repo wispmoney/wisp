@@ -7,6 +7,7 @@ import {
 } from '@wisp/contracts';
 
 import {addDays} from '../banking.utils';
+import {periodEnd} from './bank-transaction-summary';
 import {CALENDAR_MONTHS, type Calendar, type PeriodGrid, monthStart, periodEndIn} from './calendar';
 import {mergeRanges, withoutGaps} from './date-ranges';
 import {
@@ -14,18 +15,17 @@ import {
 	NO_COMPARISONS,
 	baselineCounts,
 	completePeriodsBefore,
-	countedThrough,
-	hasGap,
+	coversWholePeriod,
+	earliestStart,
 	lastYearStart,
 	periodCoverage,
-	periodEnd,
 	previousPeriodStart,
 	usualPeriods,
 } from './spending-comparison';
 
 export type AccountCoverage = {bankAccountId: string; ranges: readonly DateRange[]};
-export type ReportPeriod = {start: string | null; end: string};
-export type CountedPeriod = {
+type ReportPeriod = {start: string | null; end: string};
+type CountedPeriod = {
 	through: string | null;
 	covered: boolean;
 	comparableDays: readonly DateRange[];
@@ -41,6 +41,7 @@ export type Report = {
 
 export type ScopedReport = Report & {
 	bankAccountIds: readonly string[];
+	allOutOfDate: boolean;
 	completeDays: readonly DateRange[];
 	describe(period: ReportPeriod, oldestStart?: string): ReportScope;
 };
@@ -66,7 +67,7 @@ export function countWindow(
 	return {end: through, complete, known: true};
 }
 
-export type FindStoredPeriods = (periods: readonly DateRange[]) => Promise<ReadonlySet<string>>;
+type FindStoredPeriods = (periods: readonly DateRange[]) => Promise<ReadonlySet<string>>;
 
 export async function compareReportPeriod(
 	report: Report,
@@ -77,24 +78,21 @@ export async function compareReportPeriod(
 	const end = periodEndIn(grid, start);
 	const counted = report.count({start, end});
 	const {through} = counted;
-	const countOf = (from: string) => report.count({start: from, end: periodEndIn(grid, from)});
+	const isCovered = (from: string) => countPeriod(report, grid, from).covered;
 	const usualCount = usualPeriods(grid.interval);
 	const lastYear = lastYearStart(start, grid);
 	const previous = previousPeriodStart(start, grid);
 	const complete = through
 		? completePeriodsBefore(start, grid, counted.comparableDays, usualCount === 0 ? 1 : Infinity)
 		: [];
-	const oldest =
-		usualCount === 0 ? previous : (complete.filter((from) => countOf(from).covered).at(-usualCount) ?? '');
+	const oldest = usualCount === 0 ? previous : (complete.filter(isCovered).at(-usualCount) ?? '');
 	const needed = complete.filter((from) => from >= oldest || from === lastYear);
-	const uncovered = needed
-		.filter((from) => !countOf(from).covered)
-		.map((from) => ({from, to: periodEndIn(grid, from)}));
+	const uncovered = needed.filter((from) => !isCovered(from)).map((from) => ({from, to: periodEndIn(grid, from)}));
 	if (through && !counted.covered) uncovered.push({from: start, to: through});
 	const stored = uncovered.length > 0 ? await findStored(uncovered) : new Set<string>();
 
 	const known = isKnown(counted, stored.has(start));
-	const compared = needed.filter((from) => isKnown(countOf(from), stored.has(from)));
+	const compared = needed.filter((from) => isKnown(countPeriod(report, grid, from), stored.has(from)));
 	const usual = usualCount === 0 ? [] : compared.filter((from) => from >= oldest).slice(-usualCount);
 	const one = (from: string | null) => (from !== null && compared.includes(from) ? [from] : null);
 	const periods = known
@@ -104,7 +102,6 @@ export async function compareReportPeriod(
 				lastYear: one(lastYear),
 			}
 		: NO_COMPARISONS;
-	const first = [periods.usual, periods.previous, periods.lastYear].flatMap((starts) => starts ?? []).sort()[0];
 	return {
 		interval: grid.interval,
 		grid,
@@ -113,7 +110,7 @@ export async function compareReportPeriod(
 		through: known ? through : null,
 		ended: known && through === end && end < asOf,
 		periods,
-		from: first ?? start,
+		from: earliestStart(start, periods),
 		known,
 	};
 }
@@ -149,9 +146,7 @@ export async function comparedPeriodStarts(
 ): Promise<ComparedStarts> {
 	const {comparableDays} = countPeriod(report, grid, start);
 	const complete = (earlier: string | null) =>
-		earlier !== null && comparableDays.some(({from, to}) => from <= earlier && periodEndIn(grid, earlier) <= to)
-			? earlier
-			: null;
+		earlier !== null && coversWholePeriod(grid, earlier, comparableDays) ? earlier : null;
 	const starts = {
 		previous: complete(previousPeriodStart(start, grid)),
 		lastYear: complete(lastYearStart(start, grid)),
@@ -193,19 +188,10 @@ export function monthPeriod(month: string, calendar: Calendar = CALENDAR_MONTHS)
 	return {start, end: periodEnd(start, 'month', calendar)};
 }
 
-export function ownerWideReport(coveredDays: readonly DateRange[], asOf: string): Report {
-	return {
-		bankAccountIds: undefined,
-		calendar: CALENDAR_MONTHS,
-		lastCoveredDay: coveredDays.at(-1)?.to ?? null,
-		coveredDays,
-		count({start, end}) {
-			const from = start ?? coveredDays.at(0)?.from ?? end;
-			const through = countedThrough(from, end, coveredDays);
-			const gap = through !== null && hasGap({start: from, end, through, asOf}, coveredDays);
-			return {through, covered: through !== null, comparableDays: gap ? [] : coveredDays};
-		},
-	};
+function lastCoveredDayIn({start, end}: {start: string; end: string}, lastCoveredDay: string | null): string | null {
+	if (!lastCoveredDay) return null;
+	const through = lastCoveredDay < end ? lastCoveredDay : end;
+	return through < start ? null : through;
 }
 
 const BEFORE_EVERY_DATE = '';
@@ -244,9 +230,8 @@ export function commonDayReport(
 
 	const count = ({start, end}: ReportPeriod) => {
 		const from = start ?? BEFORE_EVERY_DATE;
-		const through = lastCoveredDay && lastCoveredDay < end ? lastCoveredDay : end;
-		if (!lastCoveredDay || through < from)
-			return {through: null, covered: false, comparableDays: completeDays, missingDays: []};
+		const through = lastCoveredDayIn({start: from, end}, lastCoveredDay);
+		if (!through) return {through: null, covered: false, comparableDays: completeDays, missingDays: []};
 		const missingDays = gaps
 			.filter((gap) => gap.from <= through && gap.to >= from)
 			.map((gap) => ({
@@ -266,6 +251,7 @@ export function commonDayReport(
 		bankAccountIds,
 		calendar,
 		lastCoveredDay,
+		allOutOfDate: inDate.length === 0,
 		coveredDays,
 		completeDays,
 		count,

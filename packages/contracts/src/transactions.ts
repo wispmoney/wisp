@@ -1,6 +1,16 @@
-import type {BankTransactionCategory, BankTransactionCategoryFilterValue} from './categories.js';
-import type {ReportScope, ReportScopeQuery} from './dashboard.js';
-import type {RecurringCadence, RecurringSeriesStatus} from './recurring.js';
+import {z} from 'zod';
+
+import {
+	BANK_TRANSACTION_CATEGORIES,
+	BANK_TRANSACTION_CATEGORY_FILTER_VALUES,
+	type BankTransactionCategory,
+} from './categories.js';
+import {type ReportScope, type ReportScopeQuery, reportScopeQuerySchema} from './dashboard.js';
+import type {ErrorResponse} from './errors.js';
+import {MERCHANT_GROUP_ID_PATTERN} from './merchants.js';
+import {queryDecoded, queryNumber} from './query.js';
+import {calendarDate, characterText, nullAsMissing} from './request-fields.js';
+import {RECURRING_SERIES_KEY_PATTERN, type RecurringCadence, type RecurringSeriesStatus} from './recurring.js';
 import type {Tag} from './tags.js';
 
 /** `GET /bank-transactions/:id/recurring`; null when the payment has no visible detected series. */
@@ -213,52 +223,95 @@ export type BankTransactionsResponse = {
 /** A bound of the list's amount filter: a non-negative decimal with at most two places. */
 export const BANK_TRANSACTION_AMOUNT_FILTER_PATTERN = '^\\d{1,12}(\\.\\d{1,2})?$';
 
-/** The list's filters, sent as `filter[...]` query parameters. */
-export type BankTransactionFilter = {
+/** The kinds of internal movement: a filter of `INTERNAL` lists the rows of each. */
+export const BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS = [
+	'CURRENCY_EXCHANGE',
+	BANK_TRANSACTION_OWN_TRANSFER_FILTER,
+] as const satisfies readonly BankTransactionCashFlowFilterValue[];
+export type BankTransactionInternalMovementKind = (typeof BANK_TRANSACTION_INTERNAL_MOVEMENT_KINDS)[number];
+
+const DATE_SORT_FIELD_OLDER_CLIENTS_SEND = 'bookingDate';
+/** Text of at most `max` characters, named `name` in the refusal; a character written with two UTF-16 units, or with a variation selector, counts once. */
+export const limitedText = (name: string, max: number) =>
+	characterText(0, max, `${name} must contain at most ${max} characters.`);
+
+/** Search text of at most `max` characters, counted as {@link limitedText} counts them. */
+export const searchText = (max: number) => limitedText('Search', max);
+const dateRange = z.object({from: calendarDate().optional(), to: calendarDate().optional()});
+const amountBound = z.string().regex(new RegExp(BANK_TRANSACTION_AMOUNT_FILTER_PATTERN));
+
+/** The list's filters as JSON. Sent as `filter[...]` query parameters, they are read by {@link bankTransactionFilterQuerySchema}. */
+export const bankTransactionFilterSchema = z.object({
 	/** By `date`, both ends included. */
-	date?: {from?: string; to?: string};
+	date: dateRange.optional(),
 	/** Older clients' name for `date`. */
-	bookingDate?: {from?: string; to?: string};
-	bankAccountIds?: string[];
+	bookingDate: dateRange.optional(),
+	bankAccountIds: z.array(z.uuidv4()).optional(),
 	/** Matches the description, counterparty, remittance information and note; text that reads as an amount (`12.50`, `-12,5`, `€12`) also matches the amount exactly, in its own currency or the reporting currency, in or out. */
-	search?: string;
-	categories?: BankTransactionCategoryFilterValue[];
-	categorySources?: BankTransactionCategorizationSource[];
+	search: searchText(BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
+	categories: z.array(z.enum(BANK_TRANSACTION_CATEGORY_FILTER_VALUES)).optional(),
+	categorySources: z.array(z.enum(BANK_TRANSACTION_CATEGORIZATION_SOURCES)).optional(),
 	/** Older links' name for the activity part of `cashFlows`. */
-	financialEventTypes?: BankTransactionFinancialEventFilterValue[];
-	cashFlows?: BankTransactionCashFlowFilterValue[];
-	baseAmount?: BankTransactionBaseAmountFilterValue;
+	financialEventTypes: z.array(z.enum(BANK_TRANSACTION_FINANCIAL_EVENT_FILTER_VALUES)).optional(),
+	cashFlows: z.array(z.enum(BANK_TRANSACTION_CASH_FLOW_FILTER_VALUES)).optional(),
+	baseAmount: z.enum(BANK_TRANSACTION_BASE_AMOUNT_FILTER_VALUES).optional(),
 	/**
 	 * By the size of the amount in the owner's reporting currency, whichever way the money went, both ends included.
 	 * Decimal strings with at most two places (`BANK_TRANSACTION_AMOUNT_FILTER_PATTERN`). A row with no amount in that
 	 * currency never matches.
 	 */
-	amount?: {min?: string; max?: string};
-	categoryStatuses?: BankTransactionCategoryStatusFilterValue[];
+	amount: z
+		.object({min: amountBound.optional(), max: amountBound.optional()})
+		.refine(({min, max}) => min === undefined || max === undefined || Number(min) <= Number(max), {
+			message: 'max must not be below min',
+			path: ['max'],
+		})
+		.optional(),
+	categoryStatuses: z.array(z.enum(BANK_TRANSACTION_CATEGORY_STATUS_FILTER_VALUES)).optional(),
 	/** Only the payments of one detected recurring series. */
-	recurringSeriesKey?: string;
+	recurringSeriesKey: z.string().regex(new RegExp(RECURRING_SERIES_KEY_PATTERN)).optional(),
 	/** Only the rows of one merchant group (see `MERCHANT_GROUP_ID_PATTERN`). */
-	merchantGroup?: string;
+	merchantGroup: z.string().regex(new RegExp(MERCHANT_GROUP_ID_PATTERN)).optional(),
 	/** Only the rows of one income source, by its breakdown part's `key`. */
-	incomeSource?: string;
+	incomeSource: limitedText('Income source', BANK_TRANSACTION_SEARCH_MAX_LENGTH).optional(),
 	/** Only the rows review counts count as `uncategorized`. */
-	uncategorized?: true;
+	uncategorized: z.literal(true).optional(),
 	/** Older links' name for `uncategorized`. */
-	needsAttention?: true;
+	needsAttention: z.literal(true).optional(),
 	/** Only the rows review counts count as `waiting`. */
-	waiting?: true;
+	waiting: z.literal(true).optional(),
 	/** Only the rows carrying any of these tags. */
-	tagIds?: string[];
-};
+	tagIds: z.array(z.uuidv4()).optional(),
+});
+export type BankTransactionFilter = z.output<typeof bankTransactionFilterSchema>;
+
+/** The list's filters as `filter[...]` query parameters send them. */
+export const bankTransactionFilterQuerySchema = queryDecoded(bankTransactionFilterSchema);
 
 /** `GET /bank-transactions/totals` query: the list's filters without sort or pagination. */
-export type BankTransactionTotalsQuery = {filter?: BankTransactionFilter};
+export const bankTransactionTotalsQuerySchema = z.object({filter: bankTransactionFilterQuerySchema.optional()});
+export type BankTransactionTotalsQuery = z.output<typeof bankTransactionTotalsQuerySchema>;
 
 /** `GET /bank-transactions` query, sent as bracketed parameters (`pagination[pageIndex]`, `sort[by]`, ...). */
-export type BankTransactionsQuery = BankTransactionTotalsQuery & {
-	pagination?: {pageIndex?: number; pageSize?: number};
-	sort?: {by: BankTransactionSortField; order: SortOrder};
-};
+export const bankTransactionsQuerySchema = bankTransactionTotalsQuerySchema.extend({
+	pagination: z
+		.object({
+			pageIndex: queryNumber(z.int().min(0)).optional(),
+			pageSize: queryNumber(z.literal(BANK_TRANSACTION_PAGE_SIZE_OPTIONS)).optional(),
+		})
+		.optional(),
+	sort: z
+		.object({
+			/** Older clients send `bookingDate` for `date`. */
+			by: z.preprocess(
+				(by) => (by === DATE_SORT_FIELD_OLDER_CLIENTS_SEND ? 'date' : by),
+				z.enum(BANK_TRANSACTION_SORT_FIELDS),
+			),
+			order: z.enum(SORT_ORDERS),
+		})
+		.optional(),
+});
+export type BankTransactionsQuery = z.output<typeof bankTransactionsQuerySchema>;
 
 /**
  * `GET /bank-transactions` query with a scope: the filtered rows of the scope's accounts through its last counted day,
@@ -327,7 +380,12 @@ export type BankTransactionUndoResult = {restored: number; skipped: number};
 /** Why one of the owner's own corrections can't be undone (410): a newer one took its place, or its hour has passed. */
 export const BANK_TRANSACTION_UNDO_ERROR_CODES = ['undo_replaced', 'undo_expired'] as const;
 export type BankTransactionUndoErrorCode = (typeof BANK_TRANSACTION_UNDO_ERROR_CODES)[number];
-export type BankTransactionUndoError = {statusCode: number; message: string; code: BankTransactionUndoErrorCode};
+export type BankTransactionUndoError = ErrorResponse<BankTransactionUndoErrorCode>;
+
+export const BANK_TRANSACTION_UNDO_ERROR_MESSAGES: Record<BankTransactionUndoErrorCode, string> = {
+	undo_replaced: "You've made another change since, so this one can't be undone.",
+	undo_expired: 'A change can be undone for one hour. That hour has passed.',
+};
 
 /** `PATCH /bank-transactions/:id/category` body; the response is {@link BankTransactionCategoryUpdateResult}. */
 export type BankTransactionCategoryUpdate = {
@@ -419,3 +477,97 @@ export type BankTransactionBulkTagUpdate = BankTransactionBulkSelection & {tagId
 
 /** `PATCH /bank-transactions/bulk-tag`: how many selected rows the write tagged; rows carrying the tag already are not. */
 export type BankTransactionBulkTagResult = {updated: number} & BankTransactionUndoReference;
+
+/** `GET /bank-transactions` reads `scope` and `asOf` beside {@link bankTransactionsQuerySchema}; `asOf` only with a scope. */
+export const transactionsScopeQuerySchema = z
+	.object({scope: reportScopeQuerySchema.optional(), asOf: z.unknown().optional()})
+	.transform(({scope, asOf}, context): Pick<ScopableBankTransactionsQuery, 'scope' | 'asOf'> => {
+		if (scope === undefined) return {};
+		const day = calendarDate().safeParse(asOf);
+		if (day.success) return {scope, asOf: day.data};
+		for (const {message} of day.error.issues) context.addIssue({code: 'custom', path: ['asOf'], message});
+		return z.NEVER;
+	});
+
+export const bankTransactionCategoryImpactQuerySchema = z.object({
+	category: z.enum(BANK_TRANSACTION_CATEGORIES),
+}) satisfies z.ZodType<BankTransactionCategoryImpactQuery>;
+
+/** Most rows a category correction's follow-ups list and change. */
+export const MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS = 500;
+
+/** The categories an owner's correction can pass on to other rows: every category but `NEEDS_REVIEW`. */
+export const REUSABLE_MANUAL_CATEGORIES = BANK_TRANSACTION_CATEGORIES.filter(
+	(category): category is Exclude<BankTransactionCategory, 'NEEDS_REVIEW'> => category !== 'NEEDS_REVIEW',
+);
+
+export const bankTransactionCategoryUpdateSchema = z.object({
+	category: z.enum(BANK_TRANSACTION_CATEGORIES),
+	applyToTransactionIds: nullAsMissing(z.array(z.uuidv4()).max(MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS)),
+}) satisfies z.ZodType<BankTransactionCategoryUpdate>;
+
+const bulkSelectionFields = z.object({
+	transactionIds: nullAsMissing(z.array(z.uuidv4()).min(1).max(BANK_TRANSACTION_BULK_MAX_IDS)),
+	filter: nullAsMissing(bankTransactionFilterQuerySchema),
+});
+
+const withOneSelection = <T extends z.ZodType<BankTransactionBulkSelection>>(request: T) =>
+	request.superRefine(({transactionIds, filter}, context) => {
+		if ((transactionIds === undefined) === (filter === undefined))
+			context.addIssue({
+				code: 'custom',
+				path: ['transactionIds'],
+				message: 'Send either transactionIds or filter',
+			});
+	});
+
+export const bankTransactionBulkSelectionSchema = withOneSelection(
+	bulkSelectionFields,
+) satisfies z.ZodType<BankTransactionBulkSelection>;
+
+const bulkCategoryFields = bulkSelectionFields.extend({category: z.enum(REUSABLE_MANUAL_CATEGORIES)});
+
+export const bankTransactionBulkCategoryPreviewRequestSchema = withOneSelection(
+	bulkCategoryFields,
+) satisfies z.ZodType<BankTransactionBulkCategoryPreviewRequest>;
+
+export const bankTransactionBulkCategoryUpdateSchema = withOneSelection(
+	bulkCategoryFields.extend({scope: z.enum(BANK_TRANSACTION_BULK_CATEGORY_SCOPES)}),
+) satisfies z.ZodType<BankTransactionBulkCategoryUpdate>;
+
+export const bankTransactionOwnTransferUpdateSchema = z.object({
+	override: z.enum(OWN_TRANSFER_OVERRIDES).nullable(),
+}) satisfies z.ZodType<BankTransactionOwnTransferUpdate>;
+
+export const bankTransactionLeftOutOfTotalsUpdateSchema = z.object({
+	leftOutOfTotals: z.boolean(),
+}) satisfies z.ZodType<BankTransactionLeftOutOfTotalsUpdate>;
+
+export const bankTransactionBulkLeftOutOfTotalsUpdateSchema = withOneSelection(
+	bulkSelectionFields.extend(bankTransactionLeftOutOfTotalsUpdateSchema.shape),
+) satisfies z.ZodType<BankTransactionBulkLeftOutOfTotalsUpdate>;
+
+export const bankTransactionNoteUpdateSchema = z.object({
+	note: z
+		.string()
+		.trim()
+		.pipe(characterText(0, BANK_TRANSACTION_NOTE_MAX_LENGTH))
+		.transform((note) => note || null)
+		.nullable(),
+}) satisfies z.ZodType<BankTransactionNoteUpdate>;
+
+export const bankTransactionTagsUpdateSchema = z.object({
+	tagIds: z.array(z.uuidv4()).max(BANK_TRANSACTION_MAX_TAGS),
+}) satisfies z.ZodType<BankTransactionTagsUpdate>;
+
+export const bankTransactionBulkTagUpdateSchema = withOneSelection(
+	bulkSelectionFields.extend({tagId: z.uuidv4()}),
+) satisfies z.ZodType<BankTransactionBulkTagUpdate>;
+
+/** Why a transaction request answered 404: a transaction, or the change to undo, isn't the owner's. */
+export type BankTransactionErrorCode = 'transaction_not_found' | 'change_not_found';
+
+export const BANK_TRANSACTION_ERROR_MESSAGES: Record<BankTransactionErrorCode, string> = {
+	transaction_not_found: "Wisp couldn't find this transaction.",
+	change_not_found: "Wisp couldn't find this change.",
+};

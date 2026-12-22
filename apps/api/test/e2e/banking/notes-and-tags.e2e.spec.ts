@@ -1,15 +1,14 @@
 import {INestApplication} from '@nestjs/common';
+import {TAG_ERROR_MESSAGES} from '@wisp/contracts';
 import type {
 	BankTransaction,
 	BankTransactionCounts,
 	BankTransactionsResponse,
-	TagSpending,
+	ScopedTagSpending,
 	TagWithCount,
 } from '@wisp/contracts';
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
-
-import {PERIOD_SPENDING_FUTURE_PERIOD} from '@modules/banking/api/constants/banking-messages.constants';
 
 import {BankingFixtures, CURRENCY_EXCHANGE_EVENT, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
@@ -66,12 +65,16 @@ describe('Notes and tags', () => {
 		expect((await listed(agent)).transactions.every(({note}) => note === null)).toBe(true);
 	});
 
-	it('creates a tag, tags rows in bulk and one by one, filters the list and its totals by it, renames it and deletes it', async () => {
+	it('creates a tag, tags rows in bulk and one by one, filters the list and its totals by it, lists tags by name ignoring case, renames it and deletes it', async () => {
 		const {agent, hotel, train, museum, salary} = await seed();
 
 		const holiday = (await agent.post('/tags').send({name: ' Holiday '}).expect(201)).body as TagWithCount;
 		expect(holiday).toEqual({id: expect.any(String), name: 'Holiday', color: 'blue'});
-		await agent.post('/tags').send({name: 'holiday'}).expect(409);
+		expect((await agent.post('/tags').send({name: 'holiday'}).expect(409)).body).toEqual({
+			statusCode: 409,
+			code: 'tag_name_taken',
+			message: TAG_ERROR_MESSAGES.tag_name_taken,
+		});
 		await agent.post('/tags').send({name: '  '}).expect(400);
 		const work = (await agent.post('/tags').send({name: 'Work'}).expect(201)).body as TagWithCount;
 		expect(await tags(agent)).toEqual([
@@ -101,13 +104,14 @@ describe('Notes and tags', () => {
 			{id: work.id, name: 'Work', color: 'orange'},
 		]);
 		await agent
-			.put(`/bank-transactions/${museum.id}/tags`)
-			.send({tagIds: [holiday.id]})
-			.expect(200);
-		await agent
 			.put(`/bank-transactions/${salary.id}/tags`)
 			.send({tagIds: [work.id]})
 			.expect(200);
+		const retagged = await agent
+			.put(`/bank-transactions/${museum.id}/tags`)
+			.send({tagIds: [holiday.id]})
+			.expect(200);
+		expect((retagged.body as BankTransaction).tags).toEqual([{id: holiday.id, name: 'Holiday', color: 'blue'}]);
 
 		const byHoliday = {'filter[tagIds][]': holiday.id};
 		const tagged = await listed(agent, byHoliday);
@@ -134,8 +138,9 @@ describe('Notes and tags', () => {
 
 		const recoloured = await agent.patch(`/tags/${work.id}`).send({color: 'violet'}).expect(200);
 		expect(recoloured.body).toEqual({id: work.id, name: 'Work', color: 'violet'});
-		const gifts = (await agent.post('/tags').send({name: 'Gifts'}).expect(201)).body as TagWithCount;
+		const gifts = (await agent.post('/tags').send({name: 'gifts'}).expect(201)).body as TagWithCount;
 		expect(gifts.color).toBe('orange');
+		expect((await tags(agent)).map(({name}) => name)).toEqual(['gifts', 'Rome trip', 'Work']);
 		await agent.delete(`/tags/${gifts.id}`).expect(204);
 		const garden = await agent.post('/tags').send({name: 'Garden', color: 'pink'}).expect(201);
 		expect(garden.body).toEqual({id: expect.any(String), name: 'Garden', color: 'pink'});
@@ -148,7 +153,11 @@ describe('Notes and tags', () => {
 			{id: salary.id, tags: [{id: work.id, name: 'Work', color: 'violet'}]},
 		]);
 		expect((await listed(agent, byHoliday)).total).toBe(0);
-		await agent.delete(`/tags/${holiday.id}`).expect(404);
+		expect((await agent.delete(`/tags/${holiday.id}`).expect(404)).body).toEqual({
+			statusCode: 404,
+			code: 'tag_not_found',
+			message: TAG_ERROR_MESSAGES.tag_not_found,
+		});
 	});
 
 	it('counts each category’s and tag’s transactions over all dates on shown accounts, as the list’s filters find them', async () => {
@@ -260,7 +269,11 @@ describe('Notes and tags', () => {
 			.send({tagIds: [holiday.id]})
 			.expect(200);
 
-		await agent.post(`/tags/${lisbon.id}/merge`).send({intoTagId: lisbon.id}).expect(400);
+		const intoItself = await agent.post(`/tags/${lisbon.id}/merge`).send({intoTagId: lisbon.id}).expect(400);
+		expect(intoItself.body).toMatchObject({
+			code: 'invalid_request',
+			fields: [{field: 'intoTagId', rule: "A tag can't be merged into itself."}],
+		});
 		const merged = await agent.post(`/tags/${lisbon.id}/merge`).send({intoTagId: holiday.id}).expect(200);
 
 		expect(merged.body).toEqual({id: holiday.id, name: 'Holiday', color: 'orange', transactionCount: 3});
@@ -325,7 +338,7 @@ describe('Notes and tags', () => {
 				.send({tagIds: tags.map(({id}) => id)})
 				.expect(200);
 		const read = async (query: Record<string, string>) =>
-			(await agent.get('/tags/spending').query(query).expect(200)).body as TagSpending;
+			(await agent.get('/tags/spending').query(query).expect(200)).body as ScopedTagSpending;
 
 		const october = await read({interval: 'month', period: '2026-10-07', asOf});
 		expect(october).toEqual({
@@ -334,6 +347,8 @@ describe('Notes and tags', () => {
 			start: '2026-10-01',
 			end: '2026-10-31',
 			through: asOf,
+			unspentTags: [],
+			scope: expect.objectContaining({from: '2026-10-01', through: asOf}),
 			tagged: '260.50',
 			tags: [
 				{
@@ -357,7 +372,7 @@ describe('Notes and tags', () => {
 					lastYear: '70.00',
 				},
 			],
-		} satisfies TagSpending);
+		});
 		for (const tag of october.tags) {
 			const list = await agent
 				.get('/bank-transactions/totals')
@@ -382,18 +397,33 @@ describe('Notes and tags', () => {
 	});
 
 	it.each([
-		['a period that has not begun', {interval: 'month', period: '2026-11-01'}, PERIOD_SPENDING_FUTURE_PERIOD],
+		[
+			'a period that has not begun',
+			{interval: 'month', period: '2026-11-01'},
+			{
+				code: 'invalid_request',
+				fields: [{field: 'period', rule: "The period can't start after the given date."}],
+			},
+		],
 		[
 			'an unknown interval',
 			{interval: 'fortnight', period: '2026-10-01'},
-			'interval must be one of the following values: week, month, quarter, year, custom',
+			{
+				code: 'invalid_request',
+				fields: [
+					{
+						field: 'interval',
+						rule: 'Invalid option: expected one of "week"|"month"|"quarter"|"year"|"custom"',
+					},
+				],
+			},
 		],
-	])('refuses tag spending for %s', async (_, query, message) => {
+	])('refuses tag spending for %s', async (_, query, body) => {
 		const {agent} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const refused = await agent
 			.get('/tags/spending')
 			.query({...query, asOf: '2026-10-18'})
 			.expect(400);
-		expect([refused.body.message].flat()).toEqual([message]);
+		expect(refused.body).toMatchObject(body);
 	});
 });

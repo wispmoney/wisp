@@ -1,19 +1,26 @@
 import {INestApplication} from '@nestjs/common';
-import type {BankTransaction, DataExport} from '@wisp/contracts';
+import {
+	AUTH_ERROR_MESSAGES,
+	type BankConnection,
+	type BankTransaction,
+	DATA_EXPORT_ERROR_MESSAGES,
+	DATA_EXPORT_VALID_HOURS,
+	type DataExport,
+} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
 import {Clock} from '@core/time/clock';
-import {INVALID_PASSWORD} from '@modules/auth/api/constants/api-messages.constants';
 import {BankTransaction as BankTransactionRow} from '@modules/banking/bank-transaction.entity';
 import {DATA_EXPORT_READY_SUBJECT, DataExportService} from '@modules/data-export/data-export.service';
+import {END_OF_CENTRAL_DIRECTORY, LOCAL_FILE_HEADER} from '@modules/file-import/parsers/zip-format';
 import {readZipEntries} from '@modules/file-import/parsers/zip-reader';
 
 import {camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectInvalidField} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {waitFor} from '../../utils/wait-utils';
 
@@ -25,6 +32,41 @@ function binary(response: request.Response, callback: (error: Error | null, body
 	const chunks: Buffer[] = [];
 	response.on('data', (chunk: Buffer) => chunks.push(chunk));
 	response.on('end', () => callback(null, Buffer.concat(chunks)));
+}
+
+function zipDirectory(archive: Buffer) {
+	const signature = Buffer.alloc(4);
+	signature.writeUInt32LE(END_OF_CENTRAL_DIRECTORY);
+	const end = archive.lastIndexOf(signature);
+	const entries: {name: string; size: number; modifiedAt: string; localHeaderRepeatsDirectory: boolean}[] = [];
+	let offset = archive.readUInt32LE(end + 16);
+	for (let index = 0; index < archive.readUInt16LE(end + 10); index++) {
+		const nameLength = archive.readUInt16LE(offset + 28);
+		const name = archive.subarray(offset + 46, offset + 46 + nameLength);
+		const local = archive.readUInt32LE(offset + 42);
+		const time = archive.readUInt16LE(offset + 12);
+		const date = archive.readUInt16LE(offset + 14);
+		entries.push({
+			name: name.toString('utf8'),
+			size: archive.readUInt32LE(offset + 24),
+			modifiedAt: new Date(
+				Date.UTC(
+					1980 + (date >> 9),
+					((date >> 5) & 15) - 1,
+					date & 31,
+					time >> 11,
+					(time >> 5) & 63,
+					(time & 31) * 2,
+				),
+			).toISOString(),
+			localHeaderRepeatsDirectory:
+				archive.readUInt32LE(local) === LOCAL_FILE_HEADER &&
+				archive.subarray(local + 4, local + 30).equals(archive.subarray(offset + 6, offset + 32)) &&
+				archive.subarray(local + 30, local + 30 + nameLength).equals(name),
+		});
+		offset += 46 + nameLength + archive.readUInt16LE(offset + 30) + archive.readUInt16LE(offset + 32);
+	}
+	return entries;
 }
 
 async function importFile(agent: TestAgent, file: Buffer) {
@@ -110,6 +152,11 @@ describe('Export all data', () => {
 		expect(imported).toHaveLength(5);
 		expect(Object.keys(byAccount(imported))).toHaveLength(3);
 		await owner.agent.put(`/import-reminders/${bankAccountId}`).send({day: 5}).expect(200);
+		const [fileConnection] = (await owner.agent.get('/bank-connections').expect(200)).body as BankConnection[];
+		await owner.agent
+			.patch(`/bank-connections/${fileConnection.id}/accounts/${bankAccountId}`)
+			.send({bankName: 'Example Bank'})
+			.expect(200);
 		const garage = imported.find(({amount}) => Number(amount) === -30)!;
 		await owner.agent
 			.patch(`/bank-transactions/${garage.id}/note`)
@@ -121,9 +168,12 @@ describe('Export all data', () => {
 			.send({tagIds: [tag.id]})
 			.expect(200);
 
-		await owner.agent.post('/data-exports').send({}).expect(400);
-		const refused = await owner.agent.post('/data-exports').send({password: 'example-wrong-password'}).expect(401);
-		expect(refused.body).toMatchObject({code: 'invalid_password', message: INVALID_PASSWORD});
+		expectInvalidField(await owner.agent.post('/data-exports').send({}).expect(400), 'password');
+		const refused = await owner.agent
+			.post('/data-exports')
+			.send({password: 'example-wrong-password', twoFactorCode: null})
+			.expect(401);
+		expect(refused.body).toMatchObject({code: 'invalid_password', message: AUTH_ERROR_MESSAGES.invalid_password});
 		expect((await owner.agent.get('/data-exports/latest').expect(200)).body).toEqual({export: null});
 
 		const started = await owner.agent
@@ -149,9 +199,18 @@ describe('Export all data', () => {
 			.parse(binary)
 			.expect(200)
 			.expect('Content-Type', 'application/zip');
-		const files = Object.fromEntries(
-			readZipEntries(download.body as Buffer).map(({name, content}) => [name, content.toString('utf8')]),
+		const builtAt = Date.parse(ready.expiresAt!) - DATA_EXPORT_VALID_HOURS * 60 * 60 * 1000;
+		const stampedAt = new Date(Math.floor(builtAt / 2000) * 2000).toISOString();
+		const entries = readZipEntries(download.body as Buffer);
+		expect(zipDirectory(download.body as Buffer)).toEqual(
+			entries.map(({name, content}) => ({
+				name,
+				size: content.length,
+				modifiedAt: stampedAt,
+				localHeaderRepeatsDirectory: true,
+			})),
 		);
+		const files = Object.fromEntries(entries.map(({name, content}) => [name, content.toString('utf8')]));
 		expect(Object.keys(files).sort()).toEqual(['wisp-data.json', 'wisp-transactions.csv']);
 		const csv = files['wisp-transactions.csv'];
 		expect(csv).toContain(`"Winter tyres, ""both""","Example car"`);
@@ -166,6 +225,14 @@ describe('Export all data', () => {
 			expect.arrayContaining([
 				expect.objectContaining({iban: 'NL91ABNA0417164300', currency: 'EUR', importReminderDay: 5}),
 			]),
+		);
+		const banks = Object.fromEntries(data.bankAccounts.map(({id, bank}: {id: string; bank: string}) => [id, bank]));
+		expect(banks[bankAccountId]).toBe('Example Bank');
+		const connections = (await owner.agent.get('/bank-connections').expect(200)).body as BankConnection[];
+		expect(banks).toEqual(
+			Object.fromEntries(
+				connections.flatMap(({bankAccounts}) => bankAccounts.map(({id, bankName}) => [id, bankName])),
+			),
 		);
 		expect(data.tags).toEqual([expect.objectContaining({id: tag.id, name: 'Example car', color: 'blue'})]);
 		expect(data.transactions).toHaveLength(5);
@@ -191,12 +258,17 @@ describe('Export all data', () => {
 
 		const clock = app.get(Clock);
 		jest.spyOn(clock, 'now').mockReturnValue(new Date(new Date(ready.expiresAt!).getTime() + 1));
-		await owner.agent.get(`/data-exports/${ready.id}/file`).expect(404);
+		expect((await owner.agent.get(`/data-exports/${ready.id}/file`).expect(404)).body).toEqual({
+			statusCode: 404,
+			code: 'data_export_not_found',
+			message: DATA_EXPORT_ERROR_MESSAGES.data_export_not_found,
+		});
 		expect((await owner.agent.get('/data-exports/latest').expect(200)).body).toEqual({export: null});
 		expect(await app.get(DataExportService).removeExpired()).toBe(1);
 	}, 60_000);
-	it('exports the rows a Transactions filter matches as the same CSV, oldest first', async () => {
+	it('exports the rows a Transactions filter matches as the same CSV, oldest first, with no booking date for a pending row', async () => {
 		const {agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const gymMonths = ['06', '07', '08', '09'];
 		await importFile(
 			agent,
 			Buffer.from(
@@ -204,6 +276,12 @@ describe('Export all data', () => {
 					{
 						iban: 'NL91ABNA0417164300',
 						entries: [
+							...gymMonths.map((month) => ({
+								amount: '20.00',
+								indicator: 'DBIT' as const,
+								bookingDate: `2026-${month}-12`,
+								info: 'Example Gym',
+							})),
 							{amount: '12.40', indicator: 'DBIT', bookingDate: '2026-10-05', info: 'Example Bakery'},
 							{amount: '30.00', indicator: 'DBIT', bookingDate: '2026-10-06', info: 'Example Garage'},
 							{amount: '8.10', indicator: 'DBIT', bookingDate: '2026-10-08', info: 'Example Bakery'},
@@ -213,10 +291,12 @@ describe('Export all data', () => {
 			),
 		);
 
-		await app
-			.get(DataSource)
-			.getRepository(BankTransactionRow)
-			.update({bookingDate: '2026-10-08'}, {category: 'NEEDS_REVIEW'});
+		const rows = app.get(DataSource).getRepository(BankTransactionRow);
+		await rows.update({bookingDate: '2026-10-05'}, {bookingDate: null, valueDate: '2026-10-05'});
+		await rows.update(
+			{bookingDate: '2026-10-08'},
+			{category: 'NEEDS_REVIEW', transactionStatus: 'PDNG', bookingDate: null, valueDate: '2026-10-08'},
+		);
 
 		const response = await agent
 			.get('/bank-transactions/export?filter[search]=Bakery')
@@ -225,7 +305,7 @@ describe('Export all data', () => {
 		expect(response.headers['content-disposition']).toMatch(
 			/^attachment; filename="wisp-transactions-\d{4}-\d{2}-\d{2}\.csv"$/,
 		);
-		const [header, ...rows] = response.text.trim().split('\r\n');
+		const [header, ...lines] = response.text.trim().split('\r\n');
 		expect(header.split(',')).toEqual([
 			'Booking date',
 			'Value date',
@@ -242,9 +322,26 @@ describe('Export all data', () => {
 			'Note',
 			'Tags',
 		]);
-		expect(rows.map((row) => [row.split(',')[0], row.split(',')[6], row.split(',')[11]])).toEqual([
-			['2026-10-05', '-12.40', ''],
-			['2026-10-08', '-8.10', '"Uncategorized"'],
+		expect(lines.map((line) => [0, 6, 7, 11].map((column) => line.split(',')[column]))).toEqual([
+			['2026-10-05', '-12.40', 'booked', ''],
+			['', '-8.10', 'pending', '"Uncategorized"'],
 		]);
+
+		const gym = (await transactionsOf(agent)).find(({displayDescription}) => displayDescription === 'Example Gym')!;
+		const {body: series} = await agent
+			.get(`/bank-transactions/${gym.id}/recurring`)
+			.query({asOf: '2026-09-20'})
+			.expect(200);
+		const seriesExport = await agent
+			.get('/bank-transactions/export')
+			.query({filter: {recurringSeriesKey: series.key}})
+			.expect(200);
+		expect(
+			seriesExport.text
+				.trim()
+				.split('\r\n')
+				.slice(1)
+				.map((line) => [0, 6, 10].map((column) => line.split(',')[column])),
+		).toEqual(gymMonths.map((month) => [`2026-${month}-12`, '-20.00', '"Example Gym"']));
 	});
 });

@@ -1,16 +1,21 @@
-import {Injectable, NotFoundException} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import type {AiAllowance} from '@wisp/contracts';
 import {DataSource, EntityManager, Repository} from 'typeorm';
 
 import {aiCreditPeriod, aiUsageInPeriodSql} from '@core/anthropic/ai-credit-period';
+import {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
 import {ConfigurationService} from '@core/config/config.service';
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {rawQuery} from '@core/database/raw-query';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
+import {accountNotFound} from '@modules/account/account-not-found';
 import {Account} from '@modules/account/account.entity';
 
 import {BankTransaction} from '../../bank-transaction.entity';
 import {buildPostgresValuesList, chunkArray} from '../../banking.utils';
+import {ownedBankAccountSql} from '../../owned-rows-sql';
 import {claimableCondition, modelCategorizableSql} from '../category-fields';
 import {AiPlan, AllowanceSize, aiPlanOf, allowanceOn, refillDateFor} from './ai-allowance';
 
@@ -22,7 +27,7 @@ type RankedRow = {id: string; accountId: string; rerun: boolean};
 
 type FreePool = {spentUsd: number; resetOn: string};
 
-export type AdmittedRows = {first: string[]; later: string[]};
+type AdmittedRows = {first: string[]; later: string[]};
 
 // apps/api/docs/ai-limits.md, "AI allowance": a row reaches the model only within its account's allowance and the free pool.
 @Injectable()
@@ -120,7 +125,7 @@ export class AiLimitsService {
 
 	async allowanceOf(accountId: string): Promise<AiAllowance> {
 		const owner = (await this.loadOwners([accountId])).get(accountId);
-		if (!owner) throw new NotFoundException();
+		if (!owner) throw accountNotFound();
 		const size = this.sizeOf(aiPlanOf(owner));
 		return {left: this.balanceOf(owner, size, this.today()), ...size};
 	}
@@ -168,13 +173,15 @@ export class AiLimitsService {
 
 	private async freePool(today: string): Promise<FreePool> {
 		const {periodStart, periodEnd, nextStart} = aiCreditPeriod(today);
-		const spend = await this.dataSource.query<{bankSyncEnabled: boolean | null; spentUsd: string}[]>(
-			`SELECT a."bankSyncEnabled", COALESCE(sum(r."costUsd"), 0) AS "spentUsd"
-			FROM ai_usage_records r LEFT JOIN accounts a ON a."id" = r."accountId"
-			WHERE ${aiUsageInPeriodSql('r."createdAt"', '$1', '$2')}
-			GROUP BY a."bankSyncEnabled"`,
-			[periodStart, periodEnd],
-		);
+		const spend = await this.dataSource
+			.createQueryBuilder()
+			.select('owner."bankSyncEnabled"', 'bankSyncEnabled')
+			.addSelect('COALESCE(sum(usage."costUsd"), 0)', 'spentUsd')
+			.from(AiUsageRecord, 'usage')
+			.leftJoin(Account, 'owner', 'owner."id" = usage."accountId"')
+			.where(aiUsageInPeriodSql('usage."createdAt"', ':periodStart', ':periodEnd'), {periodStart, periodEnd})
+			.groupBy('owner."bankSyncEnabled"')
+			.getRawMany<{bankSyncEnabled: boolean | null; spentUsd: string}>();
 		const spentUsd = spend
 			.filter(({bankSyncEnabled}) => bankSyncEnabled === null || aiPlanOf({bankSyncEnabled}) === 'FREE')
 			.reduce((sum, row) => sum + Number(row.spentUsd), 0);
@@ -183,7 +190,8 @@ export class AiLimitsService {
 
 	private async newestRowIds(accountIds: readonly string[]): Promise<Set<string>> {
 		if (accountIds.length === 0) return new Set();
-		const rows = await this.dataSource.query<{id: string}[]>(
+		const {rows} = await rawQuery<{id: string}>(
+			this.dataSource.manager,
 			`SELECT "id" FROM (
 				SELECT t."id", row_number() OVER (
 					PARTITION BY c."accountId" ORDER BY t."date" DESC NULLS LAST, t."createdAt" DESC, t."id"
@@ -191,7 +199,7 @@ export class AiLimitsService {
 				FROM bank_transactions t
 				JOIN bank_accounts a ON a."id" = t."bankAccountId"
 				JOIN bank_connections c ON c."id" = a."bankConnectionId"
-				WHERE c."accountId" = ANY($1::uuid[]) AND ${modelCategorizableSql('t')}
+				WHERE ${ownedBankAccountSql('ANY($1::uuid[])', 't."bankAccountId"')} AND ${modelCategorizableSql('t')}
 			) ranked WHERE "rank" <= $2`,
 			[accountIds, this.configurationService.get('AI_FREE_POOL_NEWEST_ROWS')],
 		);
@@ -229,11 +237,14 @@ export class AiLimitsService {
 			.addSelect('connection.accountId', 'accountId')
 			.addSelect('transaction.categoryRerunAt IS NOT NULL', 'rerun')
 			.where(
-				`(transaction.id = ANY(CAST(:ids AS uuid[])) OR (transaction."categoryWaitingUntil" IS NOT NULL AND connection."accountId" IN (
-					SELECT c."accountId" FROM bank_transactions t
-					JOIN bank_accounts a ON a.id = t."bankAccountId"
-					JOIN bank_connections c ON c.id = a."bankConnectionId"
-					WHERE t.id = ANY(CAST(:ids AS uuid[])))))`,
+				`(transaction.id = ANY(CAST(:ids AS uuid[])) OR (transaction."categoryWaitingUntil" IS NOT NULL AND ${ownedBankAccountSql(
+					`ANY(ARRAY(
+						SELECT c."accountId" FROM bank_transactions t
+						JOIN bank_accounts a ON a.id = t."bankAccountId"
+						JOIN bank_connections c ON c.id = a."bankConnectionId"
+						WHERE t.id = ANY(CAST(:ids AS uuid[]))))`,
+					'transaction."bankAccountId"',
+				)}))`,
 				{ids},
 			)
 			.andWhere(modelCategorizableSql('transaction'))
@@ -260,7 +271,8 @@ export class AiLimitsService {
 				batch.map(({id, until}) => [id, until]),
 				['uuid', 'date'],
 			);
-			await this.dataSource.query(
+			await rawQuery(
+				this.dataSource.manager,
 				`UPDATE "bank_transactions" SET "categoryWaitingUntil" = change."until"
 				FROM (VALUES ${values.sql}) AS change("id", "until")
 				WHERE "bank_transactions"."id" = change."id"
@@ -272,7 +284,10 @@ export class AiLimitsService {
 	}
 
 	private async lockOwner(manager: EntityManager, accountId: string): Promise<OwnerAllowance | undefined> {
-		const [owner] = await manager.query<OwnerAllowance[]>(
+		const {
+			rows: [owner],
+		} = await rawQuery<OwnerAllowance>(
+			manager,
 			`SELECT "bankSyncEnabled", "aiAllowanceBalance", to_char("aiAllowanceUpdatedOn", 'YYYY-MM-DD') AS "aiAllowanceUpdatedOn"
 			FROM "accounts" WHERE "id" = $1 FOR UPDATE`,
 			[accountId],
@@ -286,10 +301,9 @@ export class AiLimitsService {
 		balance: number,
 		today: string,
 	): Promise<void> {
-		await manager.query(
-			`UPDATE "accounts" SET "aiAllowanceBalance" = $2, "aiAllowanceUpdatedOn" = $3 WHERE "id" = $1`,
-			[accountId, balance, today],
-		);
+		await manager
+			.getRepository(Account)
+			.update(accountId, {...KEEP_UPDATED_AT, aiAllowanceBalance: balance, aiAllowanceUpdatedOn: today});
 	}
 }
 

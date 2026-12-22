@@ -9,6 +9,86 @@ const bankingImportMessage = 'Banking never imports from file import; file impor
 const FILE_IMPORT_TABLES = '\\bbank_import';
 const RECURRING_TABLES = '\\brecurring_(series_hides|snapshots|continuation_unlinks)\\b';
 
+const BANKING = 'src/app/modules/banking';
+const FILE_IMPORT = 'src/app/modules/file-import';
+const ROW_RULE_EXCEPTIONS = {
+	'the financial event types': [`${BANKING}/bank-transaction-financial-event.ts`],
+	'the exchange writer': [`${BANKING}/currency-exchange/currency-exchange-recompute.ts`],
+	'the hide write': [`${BANKING}/services/bank-account-settings.service.ts`],
+};
+const ACCOUNT_BANK_EXCEPTIONS = {
+	'provider calls': [
+		`${BANKING}/alerts/bank-connection-alert.service.ts`,
+		`${BANKING}/services/bank-authorization.service.ts`,
+		`${BANKING}/services/banking-authorization-state.service.ts`,
+		`${BANKING}/services/banking-sync.service.ts`,
+	],
+	"a bank's own transaction codes": [`${BANKING}/bank-transaction-type.ts`],
+	'a connection and its logo': [`${BANKING}/services/bank-connection-query.service.ts`],
+	'stored names and identities': [
+		`${BANKING}/services/bank-account-join.service.ts`,
+		`${BANKING}/services/bank-connection-removal.service.ts`,
+	],
+	'the categorizer': [
+		`${BANKING}/categorization/bank-transaction-categorization-input.ts`,
+		`${BANKING}/categorization/categorization-pipeline.service.ts`,
+		`${BANKING}/merchant-logos/merchant-logo.service.ts`,
+		`${BANKING}/services/account-history-writer.service.ts`,
+	],
+	'CSV and sort': [`${BANKING}/export/transactions-csv.ts`, `${BANKING}/services/bank-transaction.service.ts`],
+	'layouts, bank requests and synced accounts in file import': [
+		`${FILE_IMPORT}/api/create-bank-request.dto.ts`,
+		`${FILE_IMPORT}/bank-coverage-digest.service.ts`,
+		`${FILE_IMPORT}/bank-import-layout.service.ts`,
+		`${FILE_IMPORT}/bank-import.service.ts`,
+	],
+	'operator names': ['src/app/modules/operator/operator-panels.service.ts'],
+};
+const MODULES = 'src/app/modules';
+const SERVICES = `${BANKING}/services`;
+const RAW_SQL_FILES = {
+	'a Postgres feature': [
+		`${MODULES}/account/account-deletion.service.ts`,
+		`${MODULES}/account/inactive-account.service.ts`,
+		`${MODULES}/auth/sign-up/sign-up-limits.service.ts`,
+		`${BANKING}/categorization/limits/ai-limits.service.ts`,
+		`${BANKING}/categorization/limits/brave-search-budget.service.ts`,
+		`${BANKING}/converted-amounts.ts`,
+		`${BANKING}/corrections/correction-records.ts`,
+		`${BANKING}/corrections/correction-undo.service.ts`,
+		`${BANKING}/currency-exchange/currency-exchange-recompute.ts`,
+		`${BANKING}/join-undo/bank-account-join-undo.service.ts`,
+		`${BANKING}/join-undo/restore-rows.ts`,
+		`${BANKING}/merchant-logos/merchant-logo.service.ts`,
+		`${BANKING}/own-transfer/own-transfer-recompute.ts`,
+		`${BANKING}/recurring/recurring-series-hides.ts`,
+		`${BANKING}/recurring/recurring-series.service.ts`,
+		`${BANKING}/reporting-currency.ts`,
+		`${BANKING}/tags/tag.service.ts`,
+		`${SERVICES}/account-history-writer.service.ts`,
+		`${SERVICES}/bank-account-settings.service.ts`,
+		`${SERVICES}/bank-authorization.service.ts`,
+		`${SERVICES}/bank-connection-query.service.ts`,
+		`${SERVICES}/bank-connection-removal.service.ts`,
+		`${SERVICES}/bank-transaction-persistence.service.ts`,
+		`${SERVICES}/bank-transaction-summary.service.ts`,
+		`${SERVICES}/file-connection.ts`,
+		`${SERVICES}/fx-rate.service.ts`,
+		`${SERVICES}/report-scope.service.ts`,
+		`${FILE_IMPORT}/bank-import.service.ts`,
+		`${FILE_IMPORT}/daily-limit.ts`,
+		`${FILE_IMPORT}/imported-row-records.service.ts`,
+		`${MODULES}/operator/operator-stats.service.ts`,
+		`${MODULES}/web-vitals/web-vitals.service.ts`,
+	],
+};
+const SILENT_LIMIT_FILES = {
+	'the "address already has an account" notice': [
+		`${MODULES}/auth/auth.module.ts`,
+		`${MODULES}/auth/services/email-verifier.service.ts`,
+	],
+};
+
 function namesTables(pattern, owner) {
 	const message = `Only ${owner} names its tables; call the module that owns them.`;
 	return [
@@ -87,6 +167,15 @@ module.exports = [
 			'src/app/**/*messages.constants.ts',
 			'src/app/modules/banking/alerts/**/*.ts',
 			'src/app/modules/banking/mcp/**/*.ts',
+			'src/app/modules/banking/api/pipes/merchant-group-id.pipe.ts',
+			'src/app/modules/banking/api/pipes/series-key.pipe.ts',
+			'src/app/modules/banking/recurring/recurring-changes.service.ts',
+			'src/app/modules/banking/recurring/recurring-series.service.ts',
+			'src/app/modules/banking/services/bank-account-join.service.ts',
+			'src/app/modules/banking/services/bank-transaction-summary.service.ts',
+			'src/app/modules/banking/services/merchant-spending.service.ts',
+			'src/app/modules/banking/services/report-scope.service.ts',
+			'src/app/modules/banking/tags/tag.service.ts',
 			'src/app/modules/file-import/bank-import-refusal.exception.ts',
 			'src/app/modules/file-import/api/bank-import-upload-queue.ts',
 			'src/app/modules/file-import/api/bank-import.controller.ts',
@@ -135,6 +224,56 @@ module.exports = [
 	{
 		files: ['src/**/*.service.ts'],
 		rules: {'wisp/service-errors': 'error'},
+	},
+	{
+		files: ['src/app/**/*.ts'],
+		ignores: ['**/*.spec.ts', '**/*.controller.ts', '**/*.guard.ts', '**/*.pipe.ts'],
+		rules: {'wisp/http-exceptions': 'error'},
+	},
+	{
+		files: ['src/app/**/*.ts'],
+		ignores: ['**/*.spec.ts', ...Object.values(SILENT_LIMIT_FILES).flat()],
+		rules: {'wisp/request-limits': 'error'},
+	},
+	{
+		files: ['src/app/**/*.ts'],
+		ignores: [
+			'**/*.spec.ts',
+			'src/app/core/database/migrations/**',
+			`${BANKING}/bank-transaction-row-rules.ts`,
+			...Object.values(ROW_RULE_EXCEPTIONS).flat(),
+		],
+		rules: {'wisp/row-rules': 'error'},
+	},
+	{
+		files: ['src/app/**/*.ts'],
+		ignores: [
+			'**/*.spec.ts',
+			'src/app/core/database/migrations/**',
+			`${BANKING}/bank-identity.ts`,
+			...Object.values(ACCOUNT_BANK_EXCEPTIONS).flat(),
+		],
+		rules: {'wisp/account-bank': 'error'},
+	},
+	{
+		files: ['src/app/**/*.ts'],
+		ignores: [
+			'**/*.spec.ts',
+			'src/app/core/database/migrations/**',
+			'src/app/core/database/raw-query.ts',
+			...Object.values(RAW_SQL_FILES).flat(),
+		],
+		rules: {'wisp/raw-sql': 'error'},
+	},
+	{
+		files: ['src/app/**/*.ts'],
+		ignores: [
+			'**/*.spec.ts',
+			'src/app/core/database/migrations/**',
+			`${BANKING}/owned-rows-sql.ts`,
+			`${SERVICES}/bank-transaction-filters.ts`,
+		],
+		rules: {'wisp/owner-join': 'error'},
 	},
 	{
 		files: ['src/**/*.spec.ts', 'test/**/*.ts', 'eslint-rules/**/*.spec.ts'],

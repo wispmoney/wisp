@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test';
+import {expect, test} from 'vitest';
 
 import {axisTicks, fittedTicks, spacedTicks} from '../../src/features/dashboard/utils/chart-axis';
 

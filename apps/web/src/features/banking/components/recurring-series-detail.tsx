@@ -95,7 +95,6 @@ export function RecurringSeriesDetail({
         kind={{icon: Repeat, label: 'Recurring payment'}}
         amount={shown ? figure(shown.amount) : headline}
         longAmount={widest > 12}
-        amountTestId='series-amount'
         amountClassName={cn(income && 'text-success')}
         tile={<SeriesTile series={series} className='size-7' />}
         title={<PropertyTitle>{series.name}</PropertyTitle>}

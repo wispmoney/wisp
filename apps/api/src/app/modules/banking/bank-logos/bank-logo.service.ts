@@ -1,4 +1,4 @@
-import {Inject, Injectable, NotFoundException} from '@nestjs/common';
+import {Inject, Injectable} from '@nestjs/common';
 import type {BankLogo} from '@wisp/contracts';
 import Redis from 'ioredis';
 import {createHash} from 'node:crypto';
@@ -6,7 +6,8 @@ import {createHash} from 'node:crypto';
 import {REDIS} from '@core/redis/redis.constants';
 
 import {EnableBankingAspsp} from '../enable-banking.types';
-import {LogoCache} from '../logo-cache';
+import {bankLogoError} from '../errors/banking-errors';
+import {LogoCache, shareInFlight} from '../logo-cache';
 import {MerchantSiteFetcher} from '../merchant-logos/merchant-site-fetcher';
 import {AspspCatalogService} from '../services/aspsp-catalog.service';
 import {BANK_LOGO_VERSION, convertBankLogo} from './bank-logo';
@@ -14,7 +15,7 @@ import {bankLogoReference} from './bank-logo-reference';
 
 const DAY = 86400;
 const PREFIX = `bank-logo:${BANK_LOGO_VERSION}:`;
-const missing = () => new NotFoundException('Bank logo not found.');
+const bankLogoNotFound = () => bankLogoError(404, 'bank_logo_not_found');
 
 const MAX_CONCURRENT_LOGO_LOADS = 4;
 
@@ -22,7 +23,7 @@ const MAX_CONCURRENT_LOGO_LOADS = 4;
 export class BankLogoService {
 	private readonly cache: LogoCache;
 	private readonly fetcher = new MerchantSiteFetcher();
-	private readonly inFlight = new Map<string, Promise<string>>();
+	private readonly sourceHashes = new Map<string, Promise<string>>();
 	private readonly catalogues = new Map<string, Promise<EnableBankingAspsp[]>>();
 	private active = 0;
 	private readonly waiting: (() => void)[] = [];
@@ -35,61 +36,39 @@ export class BankLogoService {
 	}
 
 	async getMetadata(country: string, name: string): Promise<BankLogo> {
-		if (!/^[A-Z]{2}$/.test(country) || !name || name.length > 512) throw missing();
-		try {
-			const banks = await this.getCatalog(country);
-			const source = banks.find(
-				(bank) => bank.country === country && bank.name === name && bank.logoUrl,
-			)?.logoUrl;
-			if (!source) throw missing();
-			const hash = await this.getSource(source);
-			return {url: `${bankLogoReference(name, country).metadataUrl}/${BANK_LOGO_VERSION}/${hash}`};
-		} catch {
-			throw missing();
-		}
+		const hash = await this.getSourceHash(country, name);
+		return {url: `${bankLogoReference(name, country).metadataUrl}/${BANK_LOGO_VERSION}/${hash}`};
 	}
 
 	async getImage(country: string, name: string, algorithm: string, hash: string): Promise<Buffer> {
-		if (algorithm !== BANK_LOGO_VERSION || !/^[0-9a-f]{64}$/.test(hash)) throw missing();
-		let bytes = await this.redis.getBuffer(PREFIX + hash);
+		if (algorithm !== BANK_LOGO_VERSION || !/^[0-9a-f]{64}$/.test(hash)) throw bankLogoNotFound();
+		let bytes = await this.cache.get(PREFIX, hash);
 		if (!bytes) {
-			const metadata = await this.getMetadata(country, name);
-			if (!metadata.url.endsWith(`/${hash}`)) throw missing();
-			bytes = await this.redis.getBuffer(PREFIX + hash);
+			if ((await this.getSourceHash(country, name)) !== hash) throw bankLogoNotFound();
+			bytes = await this.cache.get(PREFIX, hash);
 		}
-		if (!bytes) throw missing();
+		if (!bytes) throw bankLogoNotFound();
 		return bytes;
 	}
 
-	private async getCatalog(country: string): Promise<EnableBankingAspsp[]> {
-		const known = this.catalogues.get(country);
-		if (known) return known;
-		const work = this.catalog.getAspsps(country);
-		this.catalogues.set(country, work);
+	private async getSourceHash(country: string, name: string): Promise<string> {
+		if (!/^[A-Z]{2}$/.test(country) || !name || name.length > 512) throw bankLogoNotFound();
 		try {
-			return await work;
-		} finally {
-			this.catalogues.delete(country);
-		}
-	}
-
-	private async getSource(source: string) {
-		const known = this.inFlight.get(source);
-		if (known) return known;
-		const work = this.loadSource(source);
-		this.inFlight.set(source, work);
-		try {
-			return await work;
-		} finally {
-			this.inFlight.delete(source);
+			const banks = await shareInFlight(this.catalogues, country, () => this.catalog.getAspsps(country));
+			const source = banks.find(
+				(bank) => bank.country === country && bank.name === name && bank.logoUrl,
+			)?.logoUrl;
+			if (!source) throw bankLogoNotFound();
+			return await shareInFlight(this.sourceHashes, source, () => this.loadSource(source));
+		} catch {
+			throw bankLogoNotFound();
 		}
 	}
 
 	private async loadSource(source: string): Promise<string> {
 		const sourceKey = `bank-logo:source:${createHash('sha256').update(source).digest('hex')}`;
 		const previous = await this.redis.get(sourceKey);
-		const cached = previous && (await this.redis.getBuffer(PREFIX + previous));
-		if (cached) return previous;
+		if (previous && (await this.cache.has(PREFIX, previous))) return previous;
 		if (this.active >= MAX_CONCURRENT_LOGO_LOADS) await new Promise<void>((resolve) => this.waiting.push(resolve));
 		this.active++;
 		try {

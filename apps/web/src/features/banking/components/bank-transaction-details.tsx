@@ -229,7 +229,7 @@ function Movement({
   );
   const own = (
     <MovementAccount
-      testId='movement-own'
+      named
       label={incoming ? 'To' : 'From'}
       account={{
         bankName: transaction.bankName,
@@ -269,10 +269,7 @@ function Movement({
       />
     </Link>
   ) : (
-    <div
-      data-testid='movement-unmatched'
-      className='grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 px-4 py-3'
-    >
+    <div className='grid grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-x-3 px-4 py-3'>
       <span
         aria-hidden='true'
         className='size-10 rounded-full border-2 border-dashed border-muted-foreground/40'
@@ -335,7 +332,7 @@ type MovementAccountParts = {
 };
 
 function MovementAccount({
-  testId,
+  named = false,
   label,
   account,
   showName,
@@ -343,7 +340,7 @@ function MovementAccount({
   artwork,
   trailing,
 }: {
-  testId?: string;
+  named?: boolean;
   label: 'From' | 'To';
   account: MovementAccountParts;
   showName: boolean;
@@ -360,16 +357,16 @@ function MovementAccount({
   ].filter(Boolean);
   return (
     <div
-      data-testid={testId}
+      role={named ? 'group' : undefined}
+      aria-label={named ? `${label}: ${title}` : undefined}
       className='grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3'
     >
       <BankLogo bank={{name: account.bankName, ...artwork}} className='size-10' />
       <span className='min-w-0'>
-        <span data-testid='movement-account' className='block truncate font-medium' title={title}>
+        <span className='block truncate font-medium' title={title}>
           {title}
         </span>
         <span
-          data-testid='movement-bank'
           className='block truncate text-body-small text-muted-foreground'
           title={details.join(' · ')}
         >
@@ -378,7 +375,7 @@ function MovementAccount({
       </span>
       <span className='flex items-center gap-2'>
         {showAmount && (
-          <span data-testid='movement-amount' className='numeric font-medium whitespace-nowrap'>
+          <span className='numeric font-medium whitespace-nowrap'>
             <CurrencyAmount amount={Number(account.amount)} currency={account.currency} />
           </span>
         )}

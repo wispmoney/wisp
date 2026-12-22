@@ -271,7 +271,7 @@ function CategoryReport({
 
 function Figure({label, children}: {label: string; children: ReactNode}) {
   return (
-    <div data-testid='category-figure' className='min-w-0'>
+    <div className='min-w-0'>
       <dt className='text-label text-muted-foreground'>{label}</dt>
       <dd className='numeric text-xl font-semibold tracking-tight whitespace-nowrap max-sm:text-lg'>
         {children || <TextBone className='w-[4em]' />}

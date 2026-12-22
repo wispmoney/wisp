@@ -1,0 +1,48 @@
+import type {Page} from '@playwright/test';
+
+export function home(page: Page) {
+  const main = page.getByRole('main');
+  const title = main.getByRole('heading', {level: 1, name: 'Home', exact: true});
+  const section = (name: string) => main.getByRole('region', {name, exact: true});
+  const spending = section('Spending');
+  const chart = spending.getByRole('slider', {name: 'Spending through day'});
+  const line = (text: RegExp) => spending.getByRole('paragraph').filter({hasText: text});
+  const showAll = page.getByRole('link', {name: 'Show all accounts'});
+  const reset = spending.getByRole('button', {name: 'Reset'});
+  const phoneBalance = page
+    .getByTestId('app-phone-header')
+    .getByRole('link', {name: /^\d+ accounts?\b/});
+  return {
+    title,
+    section,
+    spending,
+    figure: spending.getByRole('link', {name: /^Spending through /}),
+    delta: line(/\busual\b|^No data for /),
+    monthButton: spending.getByRole('button', {name: /^Month, /}),
+    reset,
+    pickedReading: reset.locator('xpath=..'),
+    chart,
+    spendingLines: chart.locator('g > path[stroke]'),
+    usualLine: chart.getByTestId('usual-line'),
+    missingDays: chart.locator('svg > rect'),
+    dayPin: chart.locator('[data-chart-pin]'),
+    onlyDay: spending.getByRole('link', {name: /^Only /}),
+    dailyFigures: spending.getByRole('button', {name: 'Daily figures'}),
+    dailyTable: page.getByRole('table', {name: /^Spending by day/}),
+    heldBack: line(/ha(s|ve) no data after .+Leave out /),
+    outOfDate: line(/Its transactions still count\.$/),
+    scopeBand: spending.getByRole('paragraph').filter({has: showAll}),
+    showAll,
+    balance: section('Total balance').or(phoneBalance).filter({visible: true}),
+    phoneBalance,
+    emptyStateTitle: main.getByRole('heading', {
+      name: 'See where your money goes, from one bank statement',
+    }),
+    // WebKit: aborts Home's code import when the page is left before it loads, and the router's reload of Home then
+    // cancels the next `page.goto`.
+    async arrived() {
+      await page.waitForURL('/');
+      await title.waitFor({state: 'attached'});
+    },
+  };
+}

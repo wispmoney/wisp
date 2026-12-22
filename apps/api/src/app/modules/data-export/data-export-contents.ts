@@ -1,10 +1,15 @@
 import {DataSource} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
+import {type AccountBankColumns, columnsAccountBank, sqlAccountBankColumns} from '@modules/banking/bank-identity';
+import {sqlHiddenAccount} from '@modules/banking/bank-transaction-row-rules';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {findExportedTransactions, toTransactionsCsv} from '@modules/banking/export/transactions-csv';
+import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
 
 import {ZipEntry} from './zip-writer';
+
+type ExportedBankAccount = AccountBankColumns & Record<string, unknown>;
 
 const DATA_EXPORT_CSV_NAME = 'wisp-transactions.csv';
 const DATA_EXPORT_JSON_NAME = 'wisp-data.json';
@@ -14,45 +19,85 @@ export async function buildDataExport(
 	accountId: Account['id'],
 	now: Date,
 ): Promise<ZipEntry[]> {
-	const one = (sql: string) => dataSource.query<Record<string, unknown>[]>(sql, [accountId]);
-	const [[account], transactions, bankAccounts, tags, hidden, unlinked, fileLayouts, imports, pushPreferences] =
+	const owned = <Row = Record<string, unknown>>(table: string, columns: string[], order: string[]) => {
+		const query = dataSource
+			.createQueryBuilder()
+			.select(columns.map((column) => `owned."${column}"`))
+			.from(table, 'owned')
+			.where('owned."accountId" = :accountId', {accountId});
+		for (const column of order) query.addOrderBy(column);
+		return query.getRawMany<Row>();
+	};
+	const [account, transactions, bankAccounts, tags, hidden, unlinked, fileLayouts, imports, pushPreferences] =
 		await Promise.all([
-			one(
-				`SELECT "email", "name", "timeZone", "baseCurrency" AS "reportingCurrency", "aiCategorizationEnabled",
-					"monthStartDay", "createdAt" FROM "accounts" WHERE "id" = $1`,
-			),
+			dataSource
+				.createQueryBuilder()
+				.select(['"email"', '"name"', '"timeZone"'])
+				.addSelect('"baseCurrency"', 'reportingCurrency')
+				.addSelect(['"aiCategorizationEnabled"', '"monthStartDay"', '"createdAt"'])
+				.from('accounts', 'account')
+				.where('account."id" = :accountId', {accountId})
+				.getRawOne<Record<string, unknown>>(),
 			findExportedTransactions(dataSource.getRepository(BankTransaction), accountId),
-			one(
-				`SELECT a."id", c."aspspName" AS "bank", c."aspspCountry" AS "country", a."name", a."alias", a."iban",
-					a."currency", a."currentBalanceAmount" AS "balance", a."balanceUpdatedAt", a."isHidden" AS "hidden",
-					c."provider" = 'file' AS "fromFiles", a."importReminderDay", a."createdAt"
-				FROM "bank_accounts" a JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
-				WHERE c."accountId" = $1 ORDER BY a."createdAt", a."id"`,
+			dataSource
+				.createQueryBuilder()
+				.select(
+					`a."id", ${sqlAccountBankColumns('a', 'c')}, c."aspspCountry" AS "country", a."name", a."alias", a."iban", a."currency", a."currentBalanceAmount" AS "balance", a."balanceUpdatedAt",
+					${sqlHiddenAccount('a')} AS "hidden", c."provider" = 'file' AS "fromFiles", a."importReminderDay", a."createdAt"`,
+				)
+				.from('bank_accounts', 'a')
+				.innerJoin('bank_connections', 'c', 'c."id" = a."bankConnectionId"')
+				.where(ownedBankAccountSql(':accountId', 'a."id"'), {accountId})
+				.orderBy('a."createdAt"')
+				.addOrderBy('a."id"')
+				.getRawMany<ExportedBankAccount>(),
+			owned('tags', ['id', 'name', 'color', 'createdAt'], ['lower(owned."name")']),
+			owned('recurring_series_hides', ['seriesKey', 'transactionIds', 'createdAt'], ['owned."createdAt"']),
+			owned(
+				'recurring_continuation_unlinks',
+				['olderTransactionIds', 'newerTransactionIds', 'createdAt'],
+				['owned."createdAt"'],
 			),
-			one(`SELECT "id", "name", "color", "createdAt" FROM "tags" WHERE "accountId" = $1 ORDER BY lower("name")`),
-			one(
-				`SELECT "seriesKey", "transactionIds", "createdAt" FROM "recurring_series_hides"
-				WHERE "accountId" = $1 ORDER BY "createdAt"`,
+			owned('bank_import_layouts', ['bankName', 'bankId', 'layout', 'createdAt'], ['owned."createdAt"']),
+			owned(
+				'bank_imports',
+				[
+					'id',
+					'format',
+					'bankId',
+					'layout',
+					'filesCount',
+					'rowsParsed',
+					'rowsAdded',
+					'dateFrom',
+					'dateTo',
+					'bankAccountIds',
+					'createdAt',
+				],
+				['owned."createdAt"'],
 			),
-			one(
-				`SELECT "olderTransactionIds", "newerTransactionIds", "createdAt" FROM "recurring_continuation_unlinks"
-				WHERE "accountId" = $1 ORDER BY "createdAt"`,
-			),
-			one(
-				`SELECT "bankName", "bankId", "layout", "createdAt" FROM "bank_import_layouts"
-				WHERE "accountId" = $1 ORDER BY "createdAt"`,
-			),
-			one(
-				`SELECT "id", "format", "bankId", "layout", "filesCount", "rowsParsed", "rowsAdded", "dateFrom", "dateTo",
-					"bankAccountIds", "createdAt"
-				FROM "bank_imports" WHERE "accountId" = $1 ORDER BY "createdAt"`,
-			),
-			one(`SELECT * FROM "push_preferences" WHERE "accountId" = $1`),
+			dataSource
+				.createQueryBuilder()
+				.select('*')
+				.from('push_preferences', 'owned')
+				.where('owned."accountId" = :accountId', {accountId})
+				.getRawMany<Record<string, unknown>>(),
 		]);
 	const contents = {
 		exportedAt: now.toISOString(),
 		account,
-		bankAccounts,
+		bankAccounts: bankAccounts.map((row) => {
+			const {
+				id,
+				bankProvider,
+				bankConnectionName,
+				storedBankName,
+				bankProviderAccountId,
+				bankCurrency,
+				...bankAccount
+			} = row;
+			return {id, bank: columnsAccountBank(row), ...bankAccount};
+		}),
 		transactions: transactions.map(({id, bankAccountId, pending, ...transaction}) => ({
 			id,
 			bankAccountId,

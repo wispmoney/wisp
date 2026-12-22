@@ -1,14 +1,21 @@
-import {BadRequestException, Injectable, NotFoundException} from '@nestjs/common';
-import type {DateRange, ReportPeriodQuery, ReportScopeQuery} from '@wisp/contracts';
+import {Injectable} from '@nestjs/common';
+import {
+	type BalanceTrendInterval,
+	type DateRange,
+	MAX_RANGE_PERIODS,
+	type ReportPeriodQuery,
+	type ReportScopeQuery,
+} from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
 
+import {rawQuery} from '@core/database/raw-query';
+import {invalidRequest} from '@core/errors/wisp-error';
 import type {Account} from '@modules/account/account.entity';
 
-import {
-	BANKING_ACCOUNT_NOT_FOUND,
-	PERIOD_SPENDING_FUTURE_PERIOD,
-	REPORT_HIDDEN_ACCOUNT,
-} from '../api/constants/banking-messages.constants';
+import {BankAccount} from '../bank-account.entity';
+import {sqlHiddenAccount} from '../bank-transaction-row-rules';
+import {bankAccountNotFound, reportError} from '../errors/banking-errors';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {
 	CALENDAR_MONTHS,
 	type Calendar,
@@ -18,15 +25,18 @@ import {
 	periodGrid,
 } from '../summary/calendar';
 import {
+	type AccountCoverage,
 	type ComparedStarts,
 	type Report,
 	type ScopedReport,
 	commonDayReport,
 	comparedPeriodStarts,
-	ownerWideReport,
 	usualPeriodStarts,
 } from '../summary/report-scope';
-import {type CoverageOwner, DataCoverageService} from './data-coverage.service';
+import {type CoverageOwner, type CoveredDays, DataCoverageService} from './data-coverage.service';
+
+export const RANGE_BACKWARDS = "The end date can't be before the start date.";
+const PERIOD_IN_FUTURE = "The period can't start after the given date.";
 
 export type ReportOwner = CoverageOwner & Pick<Account, 'monthStartDay'>;
 
@@ -37,6 +47,20 @@ export function reportCalendar(owner: ReportOwner, scope: ReportScopeQuery | und
 export function scopePeriod(scope: ReportScopeQuery | undefined): ReportPeriodQuery | undefined {
 	if (!scope?.interval || !scope.period) return undefined;
 	return {interval: scope.interval, period: scope.period, to: scope.to};
+}
+
+export function futurePeriodRefusal(scope: ReportScopeQuery | undefined, rule = PERIOD_IN_FUTURE) {
+	return invalidRequest([{field: scopePeriod(scope) ? 'scope.period' : 'period', rule}]);
+}
+
+export function rangeRefusal(
+	scope: ReportScopeQuery | undefined,
+	{interval, from, to, asOf}: {interval: BalanceTrendInterval; from: string; to: string; asOf: string},
+) {
+	if (from > to) return invalidRequest([{field: 'to', rule: RANGE_BACKWARDS}]);
+	if (to > asOf) return invalidRequest([{field: 'to', rule: "The end date can't be after the given date."}]);
+	const rule = `A report by ${interval} can cover at most ${MAX_RANGE_PERIODS[interval]} ${interval}s, counting partial ones.`;
+	return invalidRequest([{field: scopePeriod(scope) ? 'interval' : 'from', rule}]);
 }
 
 export type PeriodKeys = keyof ReportPeriodQuery;
@@ -58,7 +82,7 @@ export function reportPeriod(
 	const asked = scopePeriod(scope);
 	const grid = asked ? periodGrid(asked, calendar) : calendarGrid('month', calendar);
 	const start = grid.startOf(asked?.period ?? day);
-	if (asked && start > asOf) throw new BadRequestException(PERIOD_SPENDING_FUTURE_PERIOD);
+	if (asked && start > asOf) throw invalidRequest([{field: 'scope.period', rule: PERIOD_IN_FUTURE}]);
 	return {grid, start, end: periodEndIn(grid, start)};
 }
 
@@ -79,34 +103,43 @@ export class ReportScopeService {
 		private readonly dataCoverageService: DataCoverageService,
 	) {}
 
-	async ownerWide(owner: CoverageOwner, asOf: string): Promise<Report> {
-		return ownerWideReport(await this.dataCoverageService.findCoveredDays(owner, asOf), asOf);
+	async allShown(
+		owner: CoverageOwner,
+		asOf: string,
+		manager: EntityManager = this.dataSource.manager,
+	): Promise<ScopedReport> {
+		return commonDayReport(await this.shownAccounts(owner, asOf, manager), asOf, CALENDAR_MONTHS);
 	}
 
 	async scoped(
 		owner: ReportOwner,
-		scope: ReportScopeQuery,
+		scope: ReportScopeQuery | undefined,
 		asOf: string,
 		manager: EntityManager = this.dataSource.manager,
 	): Promise<ScopedReport> {
-		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf, manager);
-		const shown = [...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges}));
+		if (!scope) return this.allShown(owner, asOf, manager);
+		const shown = await this.shownAccounts(owner, asOf, manager);
 		const calendar = reportCalendar(owner, scope);
 		if (!scope.bankAccountIds) return commonDayReport(shown, asOf, calendar);
 
 		// PostgreSQL: writes a UUID in lower case.
 		const chosen = new Set(scope.bankAccountIds.map((id) => id.toLowerCase()));
-		const unknown = [...chosen].filter((id) => !accounts.has(id));
+		const unknown = [...chosen].filter((id) => !shown.some(({bankAccountId}) => bankAccountId === id));
 		if (unknown.length > 0) {
 			const hidden = await this.countHidden(owner, unknown, manager);
-			if (hidden < unknown.length) throw new NotFoundException(BANKING_ACCOUNT_NOT_FOUND);
-			throw new BadRequestException(REPORT_HIDDEN_ACCOUNT);
+			if (hidden < unknown.length) throw bankAccountNotFound();
+			throw reportError(400, 'hidden_account_in_report');
 		}
 		return commonDayReport(
 			shown.filter(({bankAccountId}) => chosen.has(bankAccountId)),
 			asOf,
 			calendar,
 		);
+	}
+
+	private async shownAccounts(owner: CoverageOwner, asOf: string, manager: EntityManager) {
+		const {accounts} = await this.dataCoverageService.findCovered(owner, asOf, manager);
+		return coverageList(accounts);
 	}
 
 	findUsualPeriods(accountId: string, report: Report, grid: PeriodGrid, start: string): Promise<string[]> {
@@ -125,13 +158,13 @@ export class ReportScopeService {
 		periods: readonly DateRange[],
 		manager: EntityManager = this.dataSource.manager,
 	): Promise<Set<string>> {
-		const rows = await manager.query<Array<{from: string}>>(
+		const {rows} = await rawQuery<{from: string}>(
+			manager,
 			`SELECT to_char(period."from", 'YYYY-MM-DD') AS "from" FROM unnest($3::date[], $4::date[]) period("from", "to")
 			WHERE EXISTS (
 				SELECT 1 FROM "bank_transactions" "transaction"
-				JOIN "bank_accounts" bank_account ON bank_account."id" = "transaction"."bankAccountId"
-				JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-				WHERE connection."accountId" = $1 AND bank_account."id" = ANY($2::uuid[])
+				WHERE ${ownedBankAccountSql('$1', '"transaction"."bankAccountId"')}
+					AND "transaction"."bankAccountId" = ANY($2::uuid[])
 					AND "transaction"."date" BETWEEN period."from" AND period."to"
 			)`,
 			[accountId, report.bankAccountIds, periods.map(({from}) => from), periods.map(({to}) => to)],
@@ -140,12 +173,16 @@ export class ReportScopeService {
 	}
 
 	private async countHidden(owner: CoverageOwner, bankAccountIds: string[], manager: EntityManager): Promise<number> {
-		const [{count}] = await manager.query<[{count: number}]>(
-			`SELECT COUNT(*)::int AS "count" FROM "bank_accounts" bank_account
-			JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-			WHERE connection."accountId" = $1 AND bank_account."id" = ANY($2::uuid[]) AND bank_account."isHidden"`,
-			[owner.id, bankAccountIds],
-		);
-		return count;
+		return manager
+			.getRepository(BankAccount)
+			.createQueryBuilder('bank_account')
+			.where(ownedBankAccountSql(':ownerId', 'bank_account."id"'), {ownerId: owner.id})
+			.andWhere('bank_account.id = ANY(:bankAccountIds::uuid[])', {bankAccountIds})
+			.andWhere(sqlHiddenAccount('bank_account'))
+			.getCount();
 	}
+}
+
+function coverageList(accounts: CoveredDays['accounts']): AccountCoverage[] {
+	return [...accounts].map(([bankAccountId, ranges]) => ({bankAccountId, ranges}));
 }

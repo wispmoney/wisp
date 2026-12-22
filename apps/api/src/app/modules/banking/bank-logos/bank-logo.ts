@@ -1,6 +1,5 @@
 import sharp from 'sharp';
 
-import '../merchant-logos/merchant-site';
 import {isSvg, rasterizeSvg} from '../merchant-logos/merchant-svg';
 
 export const BANK_LOGO_VERSION = 'colour-v2';

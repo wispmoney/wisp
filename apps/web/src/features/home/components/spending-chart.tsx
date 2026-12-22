@@ -283,7 +283,7 @@ export function SpendingChart({
         {day && (
           <div aria-hidden className='pointer-events-none'>
             <span
-              data-testid='chart-guide'
+              data-chart-guide=''
               className='absolute bottom-[2%] border-l border-dashed border-action'
               style={{left: left(at), top: top(reading ?? 0)}}
             >
@@ -292,7 +292,7 @@ export function SpendingChart({
               )}
             </span>
             <span
-              data-testid='chart-pin'
+              data-chart-pin=''
               className='absolute flex min-h-pin -translate-x-1/2 -translate-y-[calc(100%+var(--spacing-pin-lift))] items-center rounded-pin border border-rule bg-paper px-2.25 py-1 text-pin whitespace-nowrap text-ink shadow-pin'
               style={{
                 left: `clamp(var(--spacing-pin-edge), ${left(at)}, 100% - var(--spacing-pin-edge))`,

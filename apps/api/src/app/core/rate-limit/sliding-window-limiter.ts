@@ -1,10 +1,8 @@
-import {HttpException, HttpStatus, Inject, Injectable} from '@nestjs/common';
+import {Inject, Injectable} from '@nestjs/common';
 import Redis from 'ioredis';
-import crypto from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 
 import {REDIS} from '@core/redis/redis.constants';
-
-import {TOO_MANY_REQUESTS} from './api-messages.constants';
 
 type SlidingWindow = {limit: number; windowMs: number};
 
@@ -29,23 +27,9 @@ redis.call('PEXPIRE', KEYS[1], longest)
 return 0
 `;
 
-class SlidingWindowLimitException extends HttpException {
-	constructor(retryAfterSeconds: number) {
-		super(
-			{statusCode: HttpStatus.TOO_MANY_REQUESTS, message: TOO_MANY_REQUESTS, retryAfterSeconds},
-			HttpStatus.TOO_MANY_REQUESTS,
-		);
-	}
-}
-
 @Injectable()
 export class SlidingWindowLimiter {
 	constructor(@Inject(REDIS) private readonly redis: Redis) {}
-
-	async take(key: string, windows: SlidingWindow[]): Promise<void> {
-		const waitMs = await this.takeOrGetWait(key, windows);
-		if (waitMs > 0) throw new SlidingWindowLimitException(Math.ceil(waitMs / 1000));
-	}
 
 	async takeOrGetWait(key: string, windows: SlidingWindow[]): Promise<number> {
 		const now = Date.now();
@@ -56,7 +40,7 @@ export class SlidingWindowLimiter {
 				1,
 				key,
 				now,
-				`${now}-${crypto.randomUUID()}`,
+				`${now}-${randomUUID()}`,
 				longest,
 				...windows.flatMap((window) => [window.limit, window.windowMs]),
 			),

@@ -1,0 +1,273 @@
+import type {Page} from '@playwright/test';
+
+import {
+  OCTOBER_NOW,
+  lateSavingsHome,
+  oldAndNewAccountsHome,
+  shortHistoryHome,
+} from '../../data/home-bank-data.data';
+import {expect, home, sidebar, test, transactionList, transactionRow} from '../../fixtures';
+import {expectAccessible} from '../../utils/accessibility';
+import {boxOf, pageScroller} from '../../utils/layout';
+import {camt053, importStatements, statementFile} from '../../utils/statement-files';
+
+const spentSummary = (page: Page) => transactionList(page).summary;
+const listed = (page: Page, name: string) => transactionRow(page, name).root;
+const opened = (page: Page) => new URL(page.url()).searchParams;
+const amsterdamDay = (day: string) => new Date(`${day}T00:00:00+02:00`).toISOString();
+
+test.use({timezoneId: 'Europe/Amsterdam'});
+
+test.beforeEach(async ({page}) => {
+  await page.clock.setFixedTime(OCTOBER_NOW);
+});
+
+for (const {device, viewport} of [
+  {device: 'phone', viewport: {width: 390, height: 844}},
+  {device: 'desktop', viewport: {width: 1280, height: 900}},
+])
+  test.describe(`on a ${device}, with a savings account whose data ends early`, () => {
+    test.use({viewport});
+
+    test.beforeEach(async ({page, bankData}) => {
+      for (const bank of lateSavingsHome()) await bankData(bank);
+      await page.goto('/');
+    });
+
+    const leaveOutSavings = (page: Page) =>
+      home(page).heldBack.getByRole('button', {name: 'Leave out Savings'});
+
+    async function readCurrentAccount(page: Page) {
+      await leaveOutSavings(page).click();
+      await expect(home(page).figure).toHaveText('€1,109.09');
+    }
+
+    test('names the late account and leaves it out, and Back and Forward keep the focus', async ({
+      page,
+    }) => {
+      const {chart, delta, figure, heldBack, scopeBand, showAll} = home(page);
+      await expect(heldBack).toHaveText('Savings has no data after 2 Oct Leave out Savings');
+      await expect(figure).toHaveText('€965.00');
+      await expect(delta).toHaveText('€15.00 more than usual Usual €950.00');
+      await expectAccessible(page);
+
+      const top = (await boxOf(chart)).y;
+      await leaveOutSavings(page).click();
+      await expect(scopeBand).toHaveText('Current account Show all accounts');
+      expect((await boxOf(chart)).y).toBe(top);
+      await expect(showAll).toBeFocused();
+      await page.goBack();
+      await expect(leaveOutSavings(page)).toBeFocused();
+      await page.goForward();
+      await expect(showAll).toBeFocused();
+      await expect(figure).toHaveText('€1,109.09');
+      await expect(chart).toHaveAttribute(
+        'aria-valuetext',
+        '14 October, €1,109.09 spent, usual €1,094.05',
+      );
+    });
+
+    test('reads any day against the usual by then, a refund day and a day without data', async ({
+      page,
+    }) => {
+      await readCurrentAccount(page);
+      const {chart, delta, figure, onlyDay, pickedReading} = home(page);
+      await chart.focus();
+      await page.keyboard.press('Home');
+      await expect(delta).toHaveText('Same as usual Usual €950.00');
+      for (let day = 1; day < 4; day++) await page.keyboard.press('ArrowRight');
+      await expect(delta).toHaveText('€41.20 more than usual Usual €950.00');
+      await page.keyboard.press('ArrowRight');
+      await expect(chart).toHaveAttribute(
+        'aria-valuetext',
+        '5 October, €1,011.20 spent, usual €1,012.38',
+      );
+      await expect(figure).toHaveText('€1,011.20');
+      await expect(delta).toHaveText('€1.18 less than usual Usual €1,012.38');
+
+      await page.keyboard.press('End');
+      await expect(chart).toHaveAttribute('aria-valuetext', '19 October, no data');
+      await expect(pickedReading).not.toContainText('€');
+      await expect(delta).toHaveText('No data for 19 October');
+
+      for (let day = 19; day > 12; day--) await page.keyboard.press('ArrowLeft');
+      await expect(onlyDay).toHaveText('Only 12 Oct, -€15.00');
+      await onlyDay.click();
+      await expect(page).toHaveURL(/\/transactions\?/);
+      expect(JSON.parse(opened(page).get('date')!)).toEqual({
+        from: amsterdamDay('2026-10-12'),
+        to: amsterdamDay('2026-10-12'),
+      });
+      await expect(spentSummary(page)).toContainText('-€15.00');
+    });
+
+    test('Daily figures lists every day, opens the transactions behind a figure, and Back reads that day', async ({
+      page,
+    }) => {
+      await readCurrentAccount(page);
+      const history = await page.evaluate(() => window.history.length);
+      const {chart, dailyFigures, dailyTable} = home(page);
+      await dailyFigures.click();
+      const row = (day: string) => dailyTable.getByRole('row', {name: new RegExp(`^${day} `)});
+      await expect(row('4 October')).toHaveText(/€991\.20.*€950\.00.*€41\.20/);
+      await expect(row('6 October')).toHaveText(/€1,011\.20.*€0\.00/);
+      await expect(row('12 October')).toHaveText(/€1,089\.10.*-€15\.00/);
+      await expect(row('19 October')).toHaveText(/No data/);
+      await row('5 October').getByRole('link', {name: '€1,011.20'}).click();
+      await expect(page).toHaveURL(/\/transactions\?/);
+      expect(JSON.parse(opened(page).get('date')!)).toEqual({
+        from: amsterdamDay('2026-10-01'),
+        to: amsterdamDay('2026-10-05'),
+      });
+      await expect(spentSummary(page)).toContainText('€1,011.20');
+      expect(await page.evaluate(() => window.history.length)).toBe(history + 1);
+      await page.goBack();
+      await expect(chart).toHaveAttribute(
+        'aria-valuetext',
+        '5 October, €1,011.20 spent, usual €1,012.38',
+      );
+      await expect(dailyFigures).toBeFocused();
+    });
+
+    test('the figure opens exactly the transactions behind it, and Back returns to the same day, account, scroll position and focus', async ({
+      page,
+    }) => {
+      await readCurrentAccount(page);
+      const {chart, figure, scopeBand} = home(page);
+      await chart.focus();
+      await page.keyboard.press('ArrowLeft');
+      await expect(chart).toHaveAttribute('aria-valuenow', '13');
+      await expect(figure).toHaveText('€1,109.09');
+      const scrolled = await pageScroller(page).evaluate((scroller) => {
+        scroller.scrollTop = 40;
+        return scroller.scrollTop;
+      });
+      await figure.click();
+
+      await expect(page).toHaveURL(/\/transactions\?/);
+      expect(JSON.parse(opened(page).get('date')!)).toEqual({
+        from: amsterdamDay('2026-10-01'),
+        to: amsterdamDay('2026-10-13'),
+      });
+      expect(JSON.parse(opened(page).get('cashFlows')!)).toEqual(['SPENDING']);
+      expect(opened(page).get('baseAmount')).toBe('PRESENT');
+      await expect(spentSummary(page)).toContainText('€1,109.09');
+      await expect(listed(page, 'Example Market').first()).toBeVisible();
+      await expect(listed(page, 'Alex Example')).toHaveCount(0);
+      await expect(listed(page, 'Example Travel Shop')).toHaveCount(0);
+
+      await page.goBack();
+      await expect(chart).toHaveAttribute(
+        'aria-valuetext',
+        '13 October, €1,109.09 spent, usual €1,094.05',
+      );
+      await expect(scopeBand).toContainText('Current account');
+      await expect(figure).toBeFocused();
+      await expect
+        .poll(() => pageScroller(page).evaluate(({scrollTop}) => scrollTop))
+        .toBe(scrolled);
+    });
+
+    test('Net flow opens the income and spending behind it, and Home in the navigation shows all accounts', async ({
+      page,
+    }) => {
+      await readCurrentAccount(page);
+      await home(page)
+        .spending.getByRole('link', {name: /^Net flow/})
+        .click();
+      await expect(page).toHaveURL(/\/transactions\?/);
+      await expect(listed(page, 'Example Market').first()).toBeVisible();
+      await expect(listed(page, 'Alex Example')).toHaveCount(0);
+      await page.goBack();
+      await expect(home(page).scopeBand).toBeVisible();
+
+      await sidebar(page).link('Home').click();
+      await expect(home(page).heldBack).toBeVisible();
+      await expect(home(page).figure).toHaveText('€965.00');
+    });
+  });
+
+test('an out-of-date account counts without holding the reading back, a new account says when it starts, and the figure opens the same total', async ({
+  page,
+  bankData,
+}) => {
+  for (const bank of oldAndNewAccountsHome()) await bankData(bank);
+  await page.goto('/');
+  const {delta, figure, heldBack, outOfDate} = home(page);
+  await expect(figure).toHaveText('€1,020.40');
+  await expect(heldBack).toHaveCount(0);
+  await expect(outOfDate).toHaveText(
+    'Old card has no data after 31 Aug. Its transactions still count.',
+  );
+  await expect(delta).toContainText('New account counts from 6 Oct');
+  await figure.click();
+  await expect(spentSummary(page)).toContainText('€1,020.40');
+});
+
+test('days between two statements read as no data, the month is not compared with usual, and the figure opens the same total', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  const housing = ['04', '05', '06', '07', '08', '09'].map((month) => ({
+    amount: '-500.00',
+    day: `2026-${month}-10`,
+    info: 'Example Housing',
+  }));
+  await importStatements(page.request, [
+    statementFile(
+      'before.xml',
+      camt053({
+        opening: '4000.00',
+        closing: '961.00',
+        entries: [
+          {amount: '1.00', day: '2026-03-01', info: 'Example Interest'},
+          ...housing,
+          {amount: '-40.00', day: '2026-10-02', info: 'Example Market'},
+          {amount: '0.00', day: '2026-10-04', info: 'Example Notice'},
+        ],
+      }),
+    ),
+    statementFile(
+      'after.xml',
+      camt053({
+        opening: '936.00',
+        closing: '907.00',
+        entries: [
+          {amount: '0.50', day: '2026-10-07', info: 'Example Interest'},
+          {amount: '-30.00', day: '2026-10-09', info: 'Example Cafe'},
+          {amount: '0.50', day: '2026-10-14', info: 'Example Interest'},
+        ],
+      }),
+    ),
+  ]);
+  await page.goto('/');
+  const {chart, delta, figure, onlyDay, usualLine} = home(page);
+  await expect(figure).toHaveText('€70.00');
+  await expect(delta).toHaveText(
+    'Not compared with usual. NL91 ABNA 0417 1643 00 has no data for 5 – 6 Oct',
+  );
+  await expect(usualLine).toHaveCount(0);
+  await chart.focus();
+  await page.keyboard.press('Home');
+  for (let day = 1; day < 5; day++) await page.keyboard.press('ArrowRight');
+  await expect(chart).toHaveAttribute('aria-valuetext', '5 October, no data');
+  await expect(delta).toHaveText('No data for 5 October');
+  await expect(onlyDay).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await figure.click();
+  await expect(spentSummary(page)).toContainText('€70.00');
+});
+
+test('with too little history the reading says there is nothing to compare with, and the figure opens the same total', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(shortHistoryHome());
+  await page.goto('/');
+  const {delta, figure, usualLine} = home(page);
+  await expect(figure).toHaveText('€70.50');
+  await expect(delta).toHaveText('Not enough history to compare with usual');
+  await expect(usualLine).toHaveCount(0);
+  await figure.click();
+  await expect(spentSummary(page)).toContainText('€70.50');
+});

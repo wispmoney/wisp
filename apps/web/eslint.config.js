@@ -1,13 +1,15 @@
 import {FlatCompat} from '@eslint/eslintrc';
 import js from '@eslint/js';
+import playwrightRecommended from 'eslint-plugin-playwright';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import * as espree from 'espree';
+import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import copy from './eslint-rules/copy.js';
 import design from './eslint-rules/design.js';
-import playwright from './eslint-rules/playwright.js';
+import playwright, {SEED_IMPORTS, SPEC_LINES} from './eslint-rules/playwright.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const compat = new FlatCompat({
@@ -27,6 +29,45 @@ const NO_ACTIVE_ELEMENT = {
   message:
     'Take the focus-return target from event.currentTarget: Safari on iPhone does not focus a tapped button.',
 };
+const PAGE_LOAD_CLOCK =
+  'Only src/utils/saved-data.ts keeps the page-load time; use loadedThisPage or withinOfflineLimit (apps/web/docs/frontend-conventions.md, "Query caches").';
+const NO_PAGE_LOAD_PROPERTIES = ['timeOrigin', 'timing'].map((property) => ({
+  object: 'performance',
+  property,
+  message: PAGE_LOAD_CLOCK,
+}));
+export const NO_PAGE_LOAD_SYNTAX = [
+  {
+    selector:
+      "CallExpression[callee.property.name='getEntriesByType'][arguments.0.value='navigation']",
+    message: PAGE_LOAD_CLOCK,
+  },
+  {
+    selector:
+      "CallExpression[callee.object.name='Date'][callee.property.name='now']:not(:function CallExpression, PropertyDefinition[static=false] CallExpression)",
+    message: PAGE_LOAD_CLOCK,
+  },
+];
+const BROWSER_STORAGE =
+  'Use readStorage and writeStorage (src/utils/storage.ts; apps/web/docs/frontend-conventions.md, "Query caches"): reading or writing browser storage may throw.';
+const STORAGE_AREAS = ['localStorage', 'sessionStorage'];
+const NO_STORAGE_GLOBALS = STORAGE_AREAS.map((name) => ({name, message: BROWSER_STORAGE}));
+const NO_STORAGE_PROPERTIES = ['window', 'globalThis', 'self'].flatMap((object) =>
+  STORAGE_AREAS.map((property) => ({object, property, message: BROWSER_STORAGE})),
+);
+const SOURCE_SYNTAX = [
+  {
+    selector: "JSXAttribute[name.name='shouldScaleBackground']",
+    message:
+      'Drawers never scale the background: it moves the fixed tab bar and blackens the body during close.',
+  },
+  {
+    selector:
+      "CallExpression[callee.name='useMutation'] > ObjectExpression > Property[key.name=/^(retry|networkMode)$/]",
+    message:
+      'Mutations never retry or queue for replay: keep the defaults in `src/query-client.ts`.',
+  },
+];
 const TEST_CALL = /^(test|it|describe)$/;
 const NO_STILL_TEST_NAME = {
   selector: `:matches(CallExpression[callee.name=${TEST_CALL}], CallExpression[callee.object.name=${TEST_CALL}], CallExpression[callee.object.object.name=${TEST_CALL}]) > :matches(Literal.arguments:first-child[value=/^still\\s/i], TemplateLiteral.arguments:first-child[quasis.0.value.raw=/^still\\s/i])`,
@@ -40,11 +81,45 @@ const REAL_SCROLL = {
 const TEST_RULES = [NO_STILL_TEST_NAME, REAL_SCROLL];
 const THEME_HELPERS =
   'Set the theme with storeTheme and assert it with expectTheme (test/utils/layout.ts).';
-const THEME_MECHANISM_FILES = [
-  'test/utils/layout.ts',
-  'test/pages/appearance-settings.page.ts',
-  'test/e2e/settings/theme.spec.ts',
-];
+const THEME_MECHANISM_FILES = ['test/utils/layout.ts', 'test/e2e/settings/theme.spec.ts'];
+
+const TEST_ID_REASONS = {
+  'a chart mark, which has no role or name': [
+    'balance-line',
+    'left-over-bar',
+    'money-flow-band',
+    'recurring-bar-segment',
+    'usual-line',
+  ],
+  'a hidden file input, which has no role': ['bank-import-file-input'],
+  'a decorative part a layout check measures': [
+    'bank-import-account-tile',
+    'bank-logo',
+    'bank-step-skeleton',
+    'bank-wordmark',
+    'category-icon',
+    'account-bank-logo',
+    'accounts-header-total',
+    'merchant-logo-tile',
+    'wisp-symbol',
+  ],
+  'a layout box a layout check measures, which has no role': [
+    'app-phone-header',
+    'page-content',
+    'page-title-row',
+  ],
+  'a scroll container a layout check scrolls, which has no role': [
+    'category-impact-body',
+    'category-impact-step',
+    'join-pairs-scroll',
+  ],
+};
+const SEEDED_EMAILS = [
+  ...readFileSync(
+    path.join(__dirname, '../api/scripts/seed-data/seed.constants.ts'),
+    'utf8',
+  ).matchAll(/_EMAIL = '([^']+)'/g),
+].map(([, email]) => email);
 
 export default [
   ...compat.config({
@@ -105,21 +180,15 @@ export default [
     rules: {
       'design/tokens': 'error',
       'design/bans': 'error',
-      'no-restricted-properties': ['error', NO_TOAST_PROMISE, NO_ACTIVE_ELEMENT],
-      'no-restricted-syntax': [
+      'no-restricted-globals': ['error', ...NO_STORAGE_GLOBALS],
+      'no-restricted-properties': [
         'error',
-        {
-          selector: "JSXAttribute[name.name='shouldScaleBackground']",
-          message:
-            'Drawers never scale the background: it moves the fixed tab bar and blackens the body during close.',
-        },
-        {
-          selector:
-            "CallExpression[callee.name='useMutation'] > ObjectExpression > Property[key.name=/^(retry|networkMode)$/]",
-          message:
-            'Mutations never retry or queue for replay: keep the defaults in `src/query-client.ts`.',
-        },
+        NO_TOAST_PROMISE,
+        NO_ACTIVE_ELEMENT,
+        ...NO_PAGE_LOAD_PROPERTIES,
+        ...NO_STORAGE_PROPERTIES,
       ],
+      'no-restricted-syntax': ['error', ...SOURCE_SYNTAX, ...NO_PAGE_LOAD_SYNTAX],
     },
   },
   {
@@ -152,7 +221,36 @@ export default [
   {
     files: ['src/utils/toast-request.ts'],
     rules: {
-      'no-restricted-properties': ['error', NO_ACTIVE_ELEMENT],
+      'no-restricted-properties': [
+        'error',
+        NO_ACTIVE_ELEMENT,
+        ...NO_PAGE_LOAD_PROPERTIES,
+        ...NO_STORAGE_PROPERTIES,
+      ],
+    },
+  },
+  {
+    files: ['src/utils/saved-data.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        NO_TOAST_PROMISE,
+        NO_ACTIVE_ELEMENT,
+        ...NO_STORAGE_PROPERTIES,
+      ],
+      'no-restricted-syntax': ['error', ...SOURCE_SYNTAX],
+    },
+  },
+  {
+    files: ['src/utils/storage.ts', 'src/utils/offline-storage.ts'],
+    rules: {
+      'no-restricted-globals': 'off',
+      'no-restricted-properties': [
+        'error',
+        NO_TOAST_PROMISE,
+        NO_ACTIVE_ELEMENT,
+        ...NO_PAGE_LOAD_PROPERTIES,
+      ],
     },
   },
   {
@@ -187,12 +285,41 @@ export default [
     },
   },
   {
+    ...playwrightRecommended.configs['flat/recommended'],
+    files: ['test/**/*.ts'],
+    ignores: ['test/unit/**'],
+  },
+  {
+    files: ['test/**/*.ts'],
+    ignores: ['test/unit/**'],
+    plugins: {'wisp-playwright': playwright},
+    rules: {
+      'playwright/expect-expect': ['warn', {assertFunctionPatterns: ['^expect[A-Z]']}],
+      'playwright/no-skipped-test': ['warn', {allowConditional: true}],
+      'wisp-playwright/test-id': ['error', {reasons: TEST_ID_REASONS}],
+      'wisp-playwright/toast-helper': 'error',
+      'wisp-playwright/typed-mock': 'error',
+      'wisp-playwright/mock-helper': 'error',
+      'wisp-playwright/seeded-account': ['error', {emails: SEEDED_EMAILS}],
+      '@typescript-eslint/no-restricted-imports': ['error', SEED_IMPORTS],
+    },
+  },
+  {
+    files: ['test/utils/toasts.ts'],
+    rules: {'wisp-playwright/toast-helper': 'off'},
+  },
+  {
+    files: ['test/**/*.spec.ts'],
+    rules: {'max-lines': ['error', SPEC_LINES]},
+  },
+  {
     files: THEME_MECHANISM_FILES,
     rules: {'no-restricted-syntax': ['error', ...TEST_RULES]},
   },
   {
     files: ['test/e2e/**/*.{ts,tsx}'],
     rules: {
+      'wisp-playwright/max-checks': ['error', {max: 20}],
       '@typescript-eslint/no-restricted-imports': [
         'error',
         {
@@ -205,6 +332,7 @@ export default [
                 'Import test and expect from test/fixtures.ts, which sets up the app fixtures.',
             },
           ],
+          ...SEED_IMPORTS,
         },
       ],
     },

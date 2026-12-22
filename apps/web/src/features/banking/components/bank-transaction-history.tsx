@@ -4,7 +4,7 @@ import type {
   BankTransaction,
   BankTransactionRecurring,
   MerchantGroup,
-  MerchantGroupPeriod,
+  ScopedMerchantGroupPeriod,
 } from '@wisp/contracts';
 import {ChevronRight, History, type LucideIcon, Repeat, Store} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
@@ -25,7 +25,7 @@ import {latestWindow} from '@/features/dashboard/utils/period-window';
 import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchantPeriods} from '@/features/merchants/api/use-get-merchant-periods';
-import {countLabel, receivesOnly} from '@/features/merchants/utils/merchant-format';
+import {countLabel, countedSoFar, receivesOnly} from '@/features/merchants/utils/merchant-format';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {besideList} from '@/hooks/use-bank-transaction-inspector';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -271,7 +271,6 @@ function MerchantRow({
   return (
     <button
       type='button'
-      data-testid='merchant-link'
       onClick={(event) => onPaymentHistory(merchantGroupId, event.currentTarget)}
       className={NAV_ROW}
     >
@@ -384,19 +383,13 @@ function AllPaymentsRow({
   );
   if ('seriesKey' in scope)
     return (
-      <Link
-        to='/upcoming'
-        search={{series: scope.seriesKey}}
-        data-testid='history-all-payments'
-        className={ALL_ROW}
-      >
+      <Link to='/upcoming' search={{series: scope.seriesKey}} className={ALL_ROW}>
         {label}
       </Link>
     );
   return (
     <button
       type='button'
-      data-testid='history-all-payments'
       onClick={(event) => onPaymentHistory(scope.merchantGroupId, event.currentTarget)}
       className={ALL_ROW}
     >
@@ -445,20 +438,11 @@ function PaymentRows({
         return (
           <li key={payment.id}>
             {current ? (
-              <div
-                data-testid='history-payment'
-                aria-current='true'
-                className={`${rowClassName} wash-selection`}
-              >
+              <div aria-current='true' className={`${rowClassName} wash-selection`}>
                 {content}
               </div>
             ) : (
-              <Link
-                to='.'
-                {...besideList(payment.id)}
-                data-testid='history-payment'
-                className={`${rowClassName} ${ROW_LINK}`}
-              >
+              <Link to='.' {...besideList(payment.id)} className={`${rowClassName} ${ROW_LINK}`}>
                 {content}
               </Link>
             )}
@@ -523,27 +507,28 @@ function MonthChart({
   if (shown.filter((period) => period.count > 0).length < MIN_MONTHS_FOR_BARS) return null;
   const incoming = receivesOnly(merchant);
   const currency = figuresCurrency(periods.baseCurrency);
-  const netOf = (period: MerchantGroupPeriod) =>
+  const netOf = (period: ScopedMerchantGroupPeriod) =>
     currency ? Number(incoming ? period.received : period.spent) : period.count;
-  const amountText = (period: MerchantGroupPeriod) => {
+  const amountText = (period: ScopedMerchantGroupPeriod) => {
     if (!currency) return countLabel(period.count, 'payment');
+    if (period.spent === null) return '—';
     const net = netOf(period);
     const money = formatCurrency(Math.abs(net), currency);
     if (net >= 0) return `${incoming ? '+' : ''}${money}`;
     return incoming ? `${money} paid back` : `+${money} back`;
   };
-  const label = (period: MerchantGroupPeriod, name: string) =>
-    period.complete ? name : `${name} so far`;
-  const holds = (period: MerchantGroupPeriod) =>
+  const label = (period: ScopedMerchantGroupPeriod, name: string) =>
+    countedSoFar(period) ? `${name} so far` : name;
+  const holds = (period: ScopedMerchantGroupPeriod) =>
     date !== null && period.start <= date && date <= period.end;
   const selected = shown.findIndex(holds);
-  const monthName = (period: MerchantGroupPeriod, pattern: string) =>
+  const monthName = (period: ScopedMerchantGroupPeriod, pattern: string) =>
     formatMonth(period.start.slice(0, 7), pattern);
   const back = shown.some((period) => netOf(period) < 0);
   const moneyMeasure = incoming ? 'Received' : 'Paid';
   const measure = currency ? moneyMeasure : 'Payments';
   return (
-    <div data-testid='merchant-months' className='px-4 pb-2'>
+    <div className='px-4 pb-2'>
       <PanelBarChart
         rows={shown.map((period) => ({
           amount: Math.max(0, netOf(period)),

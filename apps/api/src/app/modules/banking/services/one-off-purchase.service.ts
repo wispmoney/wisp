@@ -1,9 +1,8 @@
-import {BadRequestException, Injectable} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {
 	type BankTransaction as BankTransactionResponse,
 	ONE_OFF_PURCHASES_DEFAULT_LIMIT,
-	type OneOffPurchases,
 	type OneOffPurchasesQuery,
 	type PeriodScopable,
 	type ScopedOneOffPurchases,
@@ -12,7 +11,6 @@ import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
-import {ONE_OFF_PURCHASES_FUTURE_PERIOD} from '../api/constants/banking-messages.constants';
 import {BankTransaction} from '../bank-transaction.entity';
 import {type RecurringBills, RecurringSeriesService} from '../recurring/recurring-series.service';
 import {type ReportingOwner, totalsCurrency} from '../reporting-currency';
@@ -33,6 +31,7 @@ import {
 	type ReportOwner,
 	ReportScopeService,
 	askedPeriod,
+	futurePeriodRefusal,
 	reportCalendar,
 } from './report-scope.service';
 
@@ -59,37 +58,24 @@ export class OneOffPurchaseService {
 
 	async getOneOffPurchases(
 		owner: ReportingOwner & ReportOwner,
-		query: OneOffPurchasesQuery & {scope?: undefined},
-	): Promise<OneOffPurchases>;
-	async getOneOffPurchases(
-		owner: ReportingOwner & ReportOwner,
-		query: PeriodScopable<OneOffPurchasesQuery, PeriodKeys>,
-	): Promise<OneOffPurchases | ScopedOneOffPurchases>;
-	async getOneOffPurchases(
-		owner: ReportingOwner & ReportOwner,
 		{limit = ONE_OFF_PURCHASES_DEFAULT_LIMIT, scope, ...own}: PeriodScopable<OneOffPurchasesQuery, PeriodKeys>,
-	): Promise<OneOffPurchases | ScopedOneOffPurchases> {
+	): Promise<ScopedOneOffPurchases> {
 		const query = askedPeriod(own, scope);
 		const {interval, period, asOf} = query;
 		const grid = periodGrid(query, reportCalendar(owner, scope));
 		const start = grid.startOf(period);
-		if (start > asOf) throw new BadRequestException(ONE_OFF_PURCHASES_FUTURE_PERIOD);
+		if (start > asOf) throw futurePeriodRefusal(scope);
 		const end = periodEndIn(grid, start);
 		const baseCurrency = totalsCurrency(owner);
 		const find = async (through: string | null, bankAccountIds?: Report['bankAccountIds']) =>
 			baseCurrency === null || through === null
 				? []
-				: this.findBiggest(owner.id, await this.recurringSeriesService.findBills(owner.id, asOf), {
+				: this.findBiggest(owner.id, await this.recurringSeriesService.findBills(owner.id, through), {
 						from: start,
 						through,
 						limit,
 						bankAccountIds,
 					});
-		if (!scope) {
-			const through = end < asOf ? end : asOf;
-			return {baseCurrency, interval, start, end, through, purchases: await find(through)};
-		}
-
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
 		const {through} = report.count({start, end});
 		return {

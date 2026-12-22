@@ -167,7 +167,12 @@ export function DoubtfulRowsReview({
           </p>
         )}
       </div>
-      <ol ref={list} className='grid grid-cols-1 gap-4' data-testid='bank-import-review'>
+      <ol
+        ref={list}
+        aria-label='Possible duplicates'
+        className='grid grid-cols-1 gap-4'
+        data-testid='bank-import-review'
+      >
         {rows.slice(0, shown).map((row) => (
           <DoubtfulRowBlock
             key={row.id}

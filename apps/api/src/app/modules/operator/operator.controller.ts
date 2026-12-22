@@ -1,19 +1,23 @@
 import {Body, Controller, Get, HttpCode, Patch, Put, UseGuards} from '@nestjs/common';
-import type {
-	NotCountedResult,
-	OperatorAiSpend,
-	OperatorBanks,
-	OperatorChanges,
-	OperatorControlSettings,
-	OperatorStats,
-	OperatorWebVitals,
+import {
+	type NotCountedRequest,
+	type NotCountedResult,
+	type OperatorAiSpend,
+	type OperatorBanks,
+	type OperatorChanges,
+	type OperatorControlSettings,
+	type OperatorControlSettingsUpdate,
+	type OperatorStats,
+	type OperatorWebVitals,
+	notCountedRequestSchema,
+	operatorControlSettingsUpdateSchema,
 } from '@wisp/contracts';
 
+import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {WebVitalsService} from '@modules/web-vitals/web-vitals.service';
 
-import {NotCountedDto, OperatorSettingsUpdateDto} from './api/operator-controls.dto';
 import {OperatorControlsService} from './operator-controls.service';
 import {OperatorPanelsService} from './operator-panels.service';
 import {OperatorStatsService} from './operator-stats.service';
@@ -57,14 +61,17 @@ export class OperatorController {
 	@Patch('settings')
 	updateSettings(
 		@CurrentAccount() operator: Account,
-		@Body() dto: OperatorSettingsUpdateDto,
+		@Body(new ZodValidationPipe(operatorControlSettingsUpdateSchema)) dto: OperatorControlSettingsUpdate,
 	): Promise<OperatorControlSettings> {
 		return this.controls.updateSettings(operator.id, dto);
 	}
 
 	@Put('not-counted')
 	@HttpCode(200)
-	setNotCounted(@CurrentAccount() operator: Account, @Body() dto: NotCountedDto): Promise<NotCountedResult> {
+	setNotCounted(
+		@CurrentAccount() operator: Account,
+		@Body(new ZodValidationPipe(notCountedRequestSchema)) dto: NotCountedRequest,
+	): Promise<NotCountedResult> {
 		return this.controls.setNotCounted(operator.id, dto);
 	}
 

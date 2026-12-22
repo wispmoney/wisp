@@ -1,15 +1,18 @@
 import type {EntityManager} from 'typeorm';
 
+import {rawQuery} from '@core/database/raw-query';
 import type {Account} from '@modules/account/account.entity';
 
 import type {BankAccount} from './bank-account.entity';
-import type {BankTransaction} from './bank-transaction.entity';
+import {BankTransaction} from './bank-transaction.entity';
 import {BATCH_WRITE_CHUNK_SIZE, buildPostgresValuesList, chunkArray} from './banking.utils';
+import {ownedBankAccountSql} from './owned-rows-sql';
 import {
 	FX_RATE_MAX_AGE_DAYS,
 	convertEcbAmountSql,
 	ecbRateSql,
 } from './services/bank-transaction-amount-conversion.utils';
+import {createOwnerScopedQuery} from './services/bank-transaction-filters';
 
 const CONVERSION_INPUT_COLUMNS = [
 	['amount', 'numeric'],
@@ -26,7 +29,9 @@ function conversionInputsSql(alias: string): string {
 	return `ROW(${CONVERSION_INPUT_COLUMNS.map(([column]) => `${alias}."${column}"`).join(', ')})`;
 }
 
-const PENDING_SQL = `t."baseAmountMethod" IS NULL`;
+const pendingSql = (alias: string) => `${alias}."baseAmountMethod" IS NULL`;
+const PENDING_SQL = pendingSql('t');
+const UPDATED_ROW = '"bank_transactions"';
 
 const inReportingCurrencySql = (alias: string, reportingCurrency: string) =>
 	`${alias}."currency" = ${reportingCurrency}`;
@@ -40,19 +45,25 @@ export async function copySameCurrencyAmounts(
 	transactionIds?: readonly string[],
 ): Promise<void> {
 	if (transactionIds?.length === 0) return;
-	await manager.query(
-		`UPDATE "bank_transactions" AS t
-		SET "amountInBaseCurrency" = ${sameCurrencyAmountSql('t')}, "baseAmountMethod" = 'SAME',
-			"baseAmountRateDate" = NULL, "updatedAt" = CURRENT_TIMESTAMP
-		FROM "bank_accounts" bank_account
-		INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-		INNER JOIN "accounts" account ON account."id" = connection."accountId"
-		WHERE bank_account."id" = $1 AND account."id" = $2
-			AND t."bankAccountId" = bank_account."id"
-			AND t."baseAmountMethod" IS NULL
-			AND ${inReportingCurrencySql('t', 'account."baseCurrency"')}${transactionIds ? ' AND t."id" = ANY($3::uuid[])' : ''}`,
-		transactionIds ? [bankAccountId, ownerId, transactionIds] : [bankAccountId, ownerId],
-	);
+	const query = manager
+		.createQueryBuilder()
+		.update(BankTransaction)
+		.set({
+			amountInBaseCurrency: () => sameCurrencyAmountSql(UPDATED_ROW),
+			baseAmountMethod: 'SAME',
+			baseAmountRateDate: null,
+		})
+		.where('"bankAccountId" = :bankAccountId', {bankAccountId})
+		.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
+		.andWhere(pendingSql(UPDATED_ROW))
+		.andWhere(
+			inReportingCurrencySql(
+				UPDATED_ROW,
+				'(SELECT account."baseCurrency" FROM "accounts" account WHERE account."id" = :ownerId)',
+			),
+		);
+	if (transactionIds) query.andWhere('"id" = ANY(:transactionIds::uuid[])', {transactionIds});
+	await query.execute();
 }
 
 export async function clearStaleConvertedAmounts(
@@ -66,13 +77,13 @@ export async function clearStaleConvertedAmounts(
 	const columns = ['id', ...CONVERSION_INPUT_COLUMNS.map(([column]) => column)].map((column) => `"${column}"`);
 	for (const chunk of chunkArray(rows, BATCH_WRITE_CHUNK_SIZE)) {
 		const values = buildPostgresValuesList(chunk, casts);
-		await manager.query(
+		await rawQuery(
+			manager,
 			`UPDATE "bank_transactions" AS t
 			SET "amountInBaseCurrency" = NULL, "baseAmountMethod" = NULL, "baseAmountRateDate" = NULL
-			FROM (VALUES ${values.sql}) AS previous(${columns.join(', ')}), "bank_accounts" bank_account
-			INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
+			FROM (VALUES ${values.sql}) AS previous(${columns.join(', ')})
 			WHERE t."bankAccountId" = $${values.parameters.length + 1}
-				AND bank_account."id" = t."bankAccountId" AND connection."accountId" = $${values.parameters.length + 2}
+				AND ${ownedBankAccountSql(`$${values.parameters.length + 2}`, 't."bankAccountId"')}
 				AND t."id" = previous."id"
 				AND t."amountInBaseCurrency" IS NOT NULL
 				AND ${conversionInputsSql('t')} IS DISTINCT FROM ${conversionInputsSql('previous')}`,
@@ -86,28 +97,22 @@ export async function convertAgainForChange(
 	ownerId: Account['id'],
 	currency: string,
 ): Promise<boolean> {
-	await manager.query(
-		`UPDATE "bank_transactions" t
-		SET "amountInBaseCurrency" = CASE WHEN ${inReportingCurrencySql('t', '$2')} THEN ${sameCurrencyAmountSql('t')} END,
-			"baseAmountMethod" = CASE WHEN ${inReportingCurrencySql('t', '$2')} THEN 'SAME' END,
-			"baseAmountRateDate" = NULL,
-			"updatedAt" = CURRENT_TIMESTAMP
-		FROM "bank_accounts" bank_account
-		INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-		WHERE t."bankAccountId" = bank_account."id" AND connection."accountId" = $1
-			AND (t."baseAmountMethod" IS NOT NULL OR ${inReportingCurrencySql('t', '$2')})`,
-		[ownerId, currency],
-	);
-	const [{toConvert}] = await manager.query<Array<{toConvert: boolean}>>(
-		`SELECT EXISTS (
-			SELECT 1 FROM "bank_transactions" t
-			INNER JOIN "bank_accounts" bank_account ON bank_account."id" = t."bankAccountId"
-			INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-			WHERE connection."accountId" = $1 AND ${PENDING_SQL}
-		) AS "toConvert"`,
-		[ownerId],
-	);
-	return toConvert;
+	const inReportingCurrency = inReportingCurrencySql(UPDATED_ROW, ':currency');
+	await manager
+		.createQueryBuilder()
+		.update(BankTransaction)
+		.set({
+			amountInBaseCurrency: () =>
+				`CASE WHEN ${inReportingCurrency} THEN ${sameCurrencyAmountSql(UPDATED_ROW)} END`,
+			baseAmountMethod: () => `CASE WHEN ${inReportingCurrency} THEN 'SAME' END`,
+			baseAmountRateDate: null,
+		})
+		.where(ownedBankAccountSql(':ownerId'), {ownerId})
+		.andWhere(`(${UPDATED_ROW}."baseAmountMethod" IS NOT NULL OR ${inReportingCurrency})`, {currency})
+		.execute();
+	return createOwnerScopedQuery(manager.getRepository(BankTransaction), ownerId)
+		.andWhere(pendingSql('"transaction"'))
+		.getExists();
 }
 
 export const CONVERSION_RATE_DATE_SQL = `COALESCE(t."transactionDate", t."bookingDate")`;
@@ -168,9 +173,7 @@ const CONVERT_OWNER_SQL = `
 				AS "businessDate",
 			${conversionInputsSql('t')} AS "inputs"
 		FROM "bank_transactions" t
-		INNER JOIN "bank_accounts" bank_account ON bank_account."id" = t."bankAccountId"
-		INNER JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-		WHERE connection."accountId" = $1 AND ${TO_CONVERT_SQL('$2')}
+		WHERE ${ownedBankAccountSql('$1', 't."bankAccountId"')} AND ${TO_CONVERT_SQL('$2')}
 	),
 	priced AS (
 		SELECT
@@ -228,10 +231,10 @@ export async function convertOwnerAmounts(
 	ownerId: Account['id'],
 	reportingCurrency: string,
 ): Promise<number> {
-	const [result] = await manager.query<Array<{count: number}>>(CONVERT_OWNER_SQL, [
+	const {rows} = await rawQuery<{count: number}>(manager, CONVERT_OWNER_SQL, [
 		ownerId,
 		reportingCurrency,
 		FX_RATE_MAX_AGE_DAYS,
 	]);
-	return result.count;
+	return rows[0].count;
 }

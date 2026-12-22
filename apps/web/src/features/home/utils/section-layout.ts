@@ -1,7 +1,8 @@
 import {useState} from 'react';
 import {z} from 'zod';
 
-import {writeStorage} from '@/utils/storage';
+import {useCurrentAccountId} from '@/hooks/use-current-account';
+import {readStorage, writeStorage} from '@/utils/storage';
 
 export const HOME_SECTIONS = {
   needs: 'Needs you',
@@ -27,7 +28,7 @@ const storageKey = (accountId: string | undefined) => `wisp-home-sections:${acco
 
 function read(accountId: string | undefined): SectionLayout {
   try {
-    const parsed = stored.safeParse(JSON.parse(localStorage.getItem(storageKey(accountId)) ?? ''));
+    const parsed = stored.safeParse(JSON.parse(readStorage('local', storageKey(accountId)) ?? ''));
     if (!parsed.success) return DEFAULT;
     const order = [...new Set(parsed.data.order)];
     return {
@@ -53,10 +54,12 @@ export function shown(layout: SectionLayout, key: HomeSectionKey, show: boolean)
   return {...layout, hidden: show ? hidden : [...hidden, key]};
 }
 
-export function useSectionLayout(accountId: string | undefined) {
-  const [layout, setLayout] = useState(() => read(accountId));
+export function useSectionLayout() {
+  const accountId = useCurrentAccountId();
+  const [saved, setSaved] = useState(() => ({accountId, layout: read(accountId)}));
+  const layout = saved.accountId === accountId ? saved.layout : read(accountId);
   const change = (next: SectionLayout) => {
-    setLayout(next);
+    setSaved({accountId, layout: next});
     writeStorage('local', storageKey(accountId), JSON.stringify(next));
   };
   return [layout, change] as const;

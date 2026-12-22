@@ -16,10 +16,10 @@ const API_JEST_CONFIGS = [
 ];
 const API_SPEC = /^apps\/api\/.*[.-]spec\.ts$/;
 const CONTRACTS_PACKAGE = 'packages/contracts/package.json';
+const APP_PACKAGES = ['apps/api/package.json', 'apps/web/package.json'];
 const INSTALLED_DEPENDENCIES = [
   'dependencies',
   'optionalDependencies',
-  'peerDependencies',
   'bundledDependencies',
   'bundleDependencies',
 ];
@@ -34,6 +34,8 @@ const TAILWIND_PLUGIN = 'prettier-plugin-tailwindcss';
 const WORKFLOW = /^\.github\/workflows\/[^/]+\.ya?ml$/;
 const USES = /^\s*(-\s+)?["']?uses["']?\s*:\s*(\S+)/;
 const PINNED = /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/;
+
+const majorOf = (range) => range?.match(/^\D*(\d+)\./)?.[1];
 
 // Jest: ignore patterns are regexes over the absolute path.
 function jestMatcher({file, key}, read) {
@@ -66,12 +68,26 @@ export function checkRepo({tracked, read}) {
   }
 
   const contracts = JSON.parse(read(CONTRACTS_PACKAGE));
-  if (INSTALLED_DEPENDENCIES.some((field) => Object.keys(contracts[field] ?? {}).length > 0)) {
+  const peers = Object.keys(contracts.peerDependencies ?? {});
+  if (
+    INSTALLED_DEPENDENCIES.some((field) => Object.keys(contracts[field] ?? {}).length > 0) ||
+    peers.some((name) => name !== 'zod')
+  ) {
     problems.push({
       file: CONTRACTS_PACKAGE,
       line: 0,
-      message: 'the contracts package has no dependencies: both apps compile its source without installing it',
+      message: 'the contracts package depends only on zod, as a peer: each app supplies its own copy',
     });
+  }
+  const zodMajor = majorOf(contracts.peerDependencies?.zod);
+  for (const file of APP_PACKAGES) {
+    if (majorOf(JSON.parse(read(file)).dependencies?.zod) !== zodMajor) {
+      problems.push({
+        file,
+        line: 0,
+        message: `zod ${zodMajor} is the contracts package's peer, so the API and the web app use zod ${zodMajor} too`,
+      });
+    }
   }
 
   for (const file of tracked.filter((file) => WEB_PATH.test(file))) {
@@ -130,7 +146,7 @@ function main() {
     process.exitCode = 1;
   } else {
     console.log(
-      'check-repo: specs run, contracts has no dependencies, web names are kebab-case, the Tailwind plugin is last, actions are pinned',
+      'check-repo: specs run, contracts depends only on the apps\' zod, web names are kebab-case, the Tailwind plugin is last, actions are pinned',
     );
   }
 }

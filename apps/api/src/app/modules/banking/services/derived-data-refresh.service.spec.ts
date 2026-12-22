@@ -42,11 +42,20 @@ function createRecordingRefresh(options: RecordingOptions = {}) {
 		if (options.ownTransfersFail?.(ownerId, scope)) throw new Error('Synthetic own-transfer recompute failure');
 		return {result: {accountIbansAdded: 0, transactionsChanged: 0, changedIds: []}, requeuedIds: []};
 	});
+	const ownersQuery: object = new Proxy(
+		{},
+		{
+			get: (_target, name) =>
+				name === 'getRawMany'
+					? async () => (options.owners ?? []).map((accountId) => ({accountId}))
+					: () => ownersQuery,
+		},
+	);
 	let enqueues = 0;
 	const service = createDerivedDataRefreshService({
 		dataSource: {
 			transaction: jest.fn((work: (manager: unknown) => Promise<unknown>) => work({})),
-			query: jest.fn(async () => (options.owners ?? []).map((accountId) => ({accountId}))),
+			getRepository: () => ({createQueryBuilder: () => ownersQuery}),
 		},
 		reportingCurrencyService: {
 			reconcileSafely: jest.fn(async () => {

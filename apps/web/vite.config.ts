@@ -1,12 +1,12 @@
 import {tanstackRouter} from '@tanstack/router-plugin/vite';
 import react from '@vitejs/plugin-react-swc';
-import path from 'path';
 import {type Plugin, defineConfig, loadEnv} from 'vite';
 
 import {PWA_ICONS} from './config/app-icons';
 import {browserTargets} from './config/browser-targets';
 import {fontLicencesPlugin} from './config/font-licences';
 import {offlineShellPlugin} from './config/offline-shell';
+import {SOURCE_ALIASES} from './config/source-aliases';
 
 function pwaManifestPlugin(basePath: string): Plugin {
   return {
@@ -57,11 +57,6 @@ export default defineConfig(({mode}) => {
     ],
     // apps/web/docs/env-boundaries.md, "Production image": source maps stay out of the served files.
     build: {target: browserTargets(), sourcemap: 'hidden'},
-    resolve: {
-      alias: {
-        '@': path.resolve(import.meta.dirname, './src'),
-        '@wisp/contracts': path.resolve(import.meta.dirname, '../../packages/contracts/src'),
-      },
-    },
+    resolve: {alias: SOURCE_ALIASES, dedupe: ['zod']},
   };
 });

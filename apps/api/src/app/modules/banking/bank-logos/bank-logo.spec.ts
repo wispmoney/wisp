@@ -46,6 +46,15 @@ describe('bank logo conversion', () => {
 		await expect(convertBankLogo(await png(Buffer.alloc(20 * 20 * 4, 255), 20, 20))).rejects.toThrow();
 	});
 
+	it('rejects image formats other than PNG, JPEG, WebP, GIF and SVG', async () => {
+		const ink = Buffer.alloc(20 * 20 * 4);
+		for (let pixel = 0; pixel < 20 * 20; pixel++) ink.set([10, 70, 180, 255], pixel * 4);
+		const tiff = await sharp(ink, {raw: {width: 20, height: 20, channels: 4}})
+			.tiff()
+			.toBuffer();
+		await expect(convertBankLogo(tiff)).rejects.toThrow();
+	});
+
 	it('preserves neutral ink, saturated colours and alpha', async () => {
 		const source = Buffer.from([0, 0, 0, 255, 100, 105, 110, 200, 0, 90, 180, 128, 140, 10, 20, 255]);
 		expect(await pixels(await convertBankLogo(await png(source, 4, 1)))).toEqual(source);

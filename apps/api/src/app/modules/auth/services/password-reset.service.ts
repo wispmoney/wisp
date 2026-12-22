@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
 import {EmailService} from '@core/email/email.service';
-import {codedException} from '@core/errors/coded-exception';
+import {authError} from '@core/errors/wisp-error';
 import {REDIS} from '@core/redis/redis.constants';
 import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
@@ -20,14 +20,7 @@ import {
 } from '@modules/account/auth-secret-keys';
 import {SecurityEmailService} from '@modules/account/security-email.service';
 
-import {
-	PASSWORD_RESET_CONFIRMATION,
-	PASSWORD_RESET_INVALID_TOKEN,
-	PASSWORD_RESET_SUCCESS,
-	PASSWORD_SAME_AS_OLD,
-} from '../api/constants/api-messages.constants';
-
-const resetError = (code: PasswordResetErrorCode, message: string) => codedException(400, code, message);
+const resetError = (code: PasswordResetErrorCode) => authError(400, code);
 
 @Injectable()
 export class PasswordResetService {
@@ -48,11 +41,9 @@ export class PasswordResetService {
 		this.EXPIRATION_MS = ms(this.configService.get('PASSWORD_RESET_EXPIRATION') as ms.StringValue);
 	}
 
-	async requestPasswordReset(email: Account['email']) {
+	async requestPasswordReset(email: Account['email']): Promise<void> {
 		const account = await this.accountService.findByEmail(email);
-		if (!account) {
-			return {message: PASSWORD_RESET_CONFIRMATION};
-		}
+		if (!account) return;
 
 		const token = await this._createToken(account.id);
 		const resetUrl = this._createUrl(account.email, token);
@@ -67,14 +58,13 @@ export class PasswordResetService {
 			},
 			account.id,
 		);
-		return {message: PASSWORD_RESET_CONFIRMATION};
 	}
 
-	async resetPassword(password: Account['password'], token: string) {
+	async resetPassword(password: Account['password'], token: string): Promise<void> {
 		const tokenKey = passwordResetTokenKey(this.REDIS_KEY, hashSecret(token));
 		const accountId = await this.redisClient.get(tokenKey);
 		if (!accountId) {
-			throw resetError('invalid_token', PASSWORD_RESET_INVALID_TOKEN);
+			throw resetError('invalid_token');
 		}
 
 		const account = await this._assertPasswordIsNew(accountId, password);
@@ -82,14 +72,12 @@ export class PasswordResetService {
 
 		// Redis: GETDEL lets exactly one of concurrent submissions of the same link through.
 		if ((await this.redisClient.getdel(tokenKey)) !== accountId) {
-			throw resetError('invalid_token', PASSWORD_RESET_INVALID_TOKEN);
+			throw resetError('invalid_token');
 		}
 		await this.accountService.updateFields(accountId, {password: hash, passwordChangedAt: new Date()});
 		await this.revokeForAccount(accountId);
 		await this.sessionService.revokeAllCredentials(accountId, null);
 		await this.securityEmailService.passwordChanged(account);
-
-		return {message: PASSWORD_RESET_SUCCESS};
 	}
 
 	revokeForAccount(accountId: Account['id']) {
@@ -126,7 +114,7 @@ export class PasswordResetService {
 	private async _assertPasswordIsNew(accountId: Account['id'], newPassword: string) {
 		const account = await this.accountService.findById(accountId);
 		if (await this.accountService.isPasswordValid(account.password, newPassword)) {
-			throw resetError('password_unchanged', PASSWORD_SAME_AS_OLD);
+			throw resetError('password_unchanged');
 		}
 		return account;
 	}

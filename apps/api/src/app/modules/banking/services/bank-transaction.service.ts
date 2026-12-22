@@ -1,4 +1,4 @@
-import {Injectable, NotFoundException} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import type {
 	BankConnectionTransactionsResponse,
@@ -15,24 +15,22 @@ import type {
 	BankTransactionRecurring,
 	BankTransaction as BankTransactionResponse,
 	BankTransactionSortField,
+	BankTransactionsQuery,
 	BankTransactionsResponse,
 	ReportScopeQuery,
 	ScopedBankTransactionsResponse,
 } from '@wisp/contracts';
+import {UNKNOWN_BANK} from '@wisp/contracts';
 import {EntityManager, Repository} from 'typeorm';
 
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {DEFAULT_PAGE_INDEX, DEFAULT_PAGE_SIZE} from '@core/pagination/pagination.constants';
 import {Account} from '@modules/account/account.entity';
 
-import {BANKING_TRANSACTION_NOT_FOUND} from '../api/constants/banking-messages.constants';
-import type {BulkSelection} from '../api/dtos/bank-transaction-bulk-selection.dto';
-import {
-	BankTransactionQueryDto,
-	DEFAULT_BANK_TRANSACTION_PAGE_INDEX,
-	DEFAULT_BANK_TRANSACTION_PAGE_SIZE,
-} from '../api/dtos/bank-transaction-query.dto';
 import {BankConnection} from '../bank-connection.entity';
+import {transactionBank} from '../bank-identity';
 import {toBankTransactionDirection} from '../bank-transaction-direction';
-import {getBankTransactionCashFlowTreatment} from '../bank-transaction-financial-event';
+import {getBankTransactionCashFlowTreatment} from '../bank-transaction-row-rules';
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
 import {BankTransaction} from '../bank-transaction.entity';
 import {ManualCategoryService} from '../categorization/manual-category.service';
@@ -42,9 +40,11 @@ import {
 	lockOwnerCorrections,
 	recordCorrection,
 } from '../corrections/correction-records';
+import {transactionNotFound} from '../errors/banking-errors';
 import {findExportedTransactions, toTransactionsCsv} from '../export/transactions-csv';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import type {Report} from '../summary/report-scope';
 import {TagService} from '../tags/tag.service';
@@ -52,10 +52,11 @@ import {AccountHistoryWriterService} from './account-history-writer.service';
 import {
 	SQL_MERCHANT_GROUP,
 	applyBankTransactionFilters,
-	createOwnerScopedQuery as createLedgerQuery,
+	createOwnerScopedQuery,
 	filterDates,
 	limitToReportAccounts,
 } from './bank-transaction-filters';
+import type {BulkSelection} from './bulk-selection';
 import {findSelectedTransactions, resolveBulkSelection} from './bulk-selection';
 import {findOwnedConnection} from './find-owned-connection';
 import {OwnTransferService} from './own-transfer.service';
@@ -86,7 +87,7 @@ export class BankTransactionService {
 
 	async findScoped(
 		owner: ReportOwner,
-		{filter, ...query}: BankTransactionQueryDto,
+		{filter, ...query}: BankTransactionsQuery,
 		scope: ReportScopeQuery,
 		asOf: string,
 	): Promise<ScopedBankTransactionsResponse> {
@@ -112,12 +113,12 @@ export class BankTransactionService {
 
 	async findAll(
 		accountId: Account['id'],
-		queryParams: BankTransactionQueryDto,
+		queryParams: BankTransactionsQuery,
 		bankAccountIds?: Report['bankAccountIds'],
 	): Promise<BankTransactionsResponse> {
-		const pageIndex = queryParams.pagination?.pageIndex ?? DEFAULT_BANK_TRANSACTION_PAGE_INDEX;
-		const pageSize = queryParams.pagination?.pageSize ?? DEFAULT_BANK_TRANSACTION_PAGE_SIZE;
-		const query = this.createOwnerScopedQuery(accountId);
+		const pageIndex = queryParams.pagination?.pageIndex ?? DEFAULT_PAGE_INDEX;
+		const pageSize = queryParams.pagination?.pageSize ?? DEFAULT_PAGE_SIZE;
+		const query = this.createResponseQuery(accountId);
 
 		const seriesKey = queryParams.filter?.recurringSeriesKey;
 		const recurringIds = seriesKey
@@ -146,7 +147,7 @@ export class BankTransactionService {
 		return {transactions: await this.toResponses(accountId, transactions), total};
 	}
 
-	async exportCsv(accountId: Account['id'], filter: BankTransactionQueryDto['filter']): Promise<string> {
+	async exportCsv(accountId: Account['id'], filter: BankTransactionsQuery['filter']): Promise<string> {
 		const seriesKey = filter?.recurringSeriesKey;
 		const recurringIds = seriesKey
 			? await this.recurringSeriesService.findTransactionIds(accountId, seriesKey)
@@ -163,7 +164,7 @@ export class BankTransactionService {
 	): Promise<BankConnectionTransactionsResponse> {
 		await findOwnedConnection(this.bankConnectionRepository, accountId, connectionId);
 
-		const query = createLedgerQuery(this.bankTransactionRepository, accountId)
+		const query = createOwnerScopedQuery(this.bankTransactionRepository, accountId)
 			.andWhere('connection.id = :connectionId', {connectionId})
 			.orderBy('transaction.date', 'DESC', 'NULLS LAST')
 			.addOrderBy('transaction.bookingDate', 'DESC', 'NULLS LAST')
@@ -190,7 +191,7 @@ export class BankTransactionService {
 
 	async findByIds(accountId: Account['id'], ids: readonly string[]): Promise<BankTransactionResponse[]> {
 		if (ids.length === 0) return [];
-		const transactions = await this.createOwnerScopedQuery(accountId)
+		const transactions = await this.createResponseQuery(accountId)
 			.andWhere('transaction.id IN (:...ids)', {ids})
 			.getMany();
 		const order = new Map(ids.map((id, index) => [id, index]));
@@ -204,7 +205,7 @@ export class BankTransactionService {
 		asOf: string,
 	): Promise<BankTransactionRecurring | null> {
 		await this.findOwnedTransaction(accountId, id);
-		return this.recurringSeriesService.findByTransactionId(accountId, id, asOf);
+		return this.recurringSeriesService.findByTransactionId({id: accountId}, id, asOf);
 	}
 
 	async getCategoryImpact(
@@ -239,7 +240,7 @@ export class BankTransactionService {
 			category,
 			applyToTransactionIds,
 		);
-		if (!saved) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
+		if (!saved) throw transactionNotFound();
 		const [response] = await this.toResponses(accountId, [transaction]);
 		return {...response, undoId: saved.undoId};
 	}
@@ -250,7 +251,7 @@ export class BankTransactionService {
 		override: OwnTransferOverride | null,
 	): Promise<BankTransactionResponse> {
 		const updated = await this.ownTransferService.updateOverride(accountId, id, override);
-		if (!updated) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
+		if (!updated) throw transactionNotFound();
 		return this.findById(accountId, id);
 	}
 
@@ -289,20 +290,8 @@ export class BankTransactionService {
 		await this.findOwnedTransaction(accountId, id);
 		await this.bankTransactionRepository.manager.transaction(async (manager) => {
 			await lockOwnerCorrections(manager, accountId);
-			const [changed] = await manager.query<[Array<{id: string}>, number]>(
-				`UPDATE "bank_transactions" transaction SET "note" = $1
-				FROM "bank_accounts" account, "bank_connections" connection
-				WHERE transaction."id" = $2 AND account."id" = transaction."bankAccountId"
-					AND connection."id" = account."bankConnectionId" AND connection."accountId" = $3
-					AND transaction."note" IS DISTINCT FROM $1
-				RETURNING transaction."id"`,
-				[note, id, accountId],
-			);
-			await leaveEditedRowsOutOfUndo(
-				manager,
-				accountId,
-				changed.map((row) => row.id),
-			);
+			const changedIds = await writeChangedColumn(manager, accountId, [id], 'note', note);
+			await leaveEditedRowsOutOfUndo(manager, accountId, changedIds);
 		});
 		return this.findById(accountId, id);
 	}
@@ -360,14 +349,14 @@ export class BankTransactionService {
 	}
 
 	private async findOwnedTransaction(accountId: Account['id'], id: BankTransaction['id']) {
-		const transaction = await this.createOwnerScopedQuery(accountId)
+		const transaction = await this.createResponseQuery(accountId)
 			.andWhere('transaction.id = :transactionId', {transactionId: id})
 			.getOne();
-		if (!transaction) throw new NotFoundException(BANKING_TRANSACTION_NOT_FOUND);
+		if (!transaction) throw transactionNotFound();
 		return transaction;
 	}
 
-	private createOwnerScopedQuery(accountId: Account['id']) {
+	private createResponseQuery(accountId: Account['id']) {
 		return this.bankTransactionRepository
 			.createQueryBuilder('transaction')
 			.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
@@ -406,7 +395,7 @@ export class BankTransactionService {
 	): Promise<Map<string, string>> {
 		const ids = transactions.filter((transaction) => transaction.merchantKey).map(({id}) => id);
 		if (ids.length === 0) return new Map();
-		const rows = await createLedgerQuery(this.bankTransactionRepository, accountId)
+		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId)
 			.select('"transaction"."id"', 'id')
 			.addSelect(SQL_MERCHANT_GROUP, 'groupId')
 			.andWhere('"transaction"."id" IN (:...ids)', {ids})
@@ -441,7 +430,7 @@ export class BankTransactionService {
 			referenceNumber: transaction.referenceNumber,
 			referenceNumberScheme: transaction.referenceNumberScheme,
 			bankAccountId: transaction.bankAccount.id,
-			bankName: transaction.bankAccount.bankConnection.aspspName,
+			bankName: transactionBank(transaction) ?? UNKNOWN_BANK,
 			bankCountry: transaction.bankAccount.bankConnection.aspspCountry,
 			bankAccountName: transaction.bankAccount.name,
 			bankAccountAlias: transaction.bankAccount.alias,
@@ -466,7 +455,7 @@ export class BankTransactionService {
 		if (!counterpart) return null;
 		return {
 			id: counterpart.id,
-			bankName: counterpart.bankAccount.bankConnection.aspspName,
+			bankName: transactionBank(counterpart) ?? UNKNOWN_BANK,
 			bankAccountName: counterpart.bankAccount.name,
 			bankAccountAlias: counterpart.bankAccount.alias,
 			amount: counterpart.amount,
@@ -493,11 +482,7 @@ export class BankTransactionService {
 			financialEventType: transaction.financialEventType,
 			financialEventSource: transaction.financialEventSource,
 			financialEventRuleVersion: transaction.financialEventRuleVersion,
-			cashFlowTreatment: getBankTransactionCashFlowTreatment(
-				transaction.financialEventType,
-				direction,
-				transaction.ownTransferEvidence,
-			),
+			cashFlowTreatment: getBankTransactionCashFlowTreatment(transaction, direction),
 			categoryConfidence: transaction.categoryConfidence,
 			categorySuggestions: transaction.categorySuggestions ?? [],
 			merchantCategoryCode: transaction.merchantCategoryCode,
@@ -506,22 +491,32 @@ export class BankTransactionService {
 	}
 }
 
-async function writeLeftOutOfTotals(
+function writeLeftOutOfTotals(
 	manager: EntityManager,
 	accountId: Account['id'],
 	ids: readonly string[],
 	leftOutOfTotals: boolean,
 ): Promise<string[]> {
-	const [rows] = await manager.query<[Array<{id: string}>, number]>(
-		`UPDATE "bank_transactions" transaction SET "leftOutOfTotals" = $1
-		FROM "bank_accounts" account, "bank_connections" connection
-		WHERE transaction."id" = ANY($2::uuid[]) AND account."id" = transaction."bankAccountId"
-			AND connection."id" = account."bankConnectionId" AND connection."accountId" = $3
-			AND transaction."leftOutOfTotals" IS DISTINCT FROM $1
-		RETURNING transaction."id"`,
-		[leftOutOfTotals, ids, accountId],
-	);
-	return rows.map(({id}) => id);
+	return writeChangedColumn(manager, accountId, ids, 'leftOutOfTotals', leftOutOfTotals);
+}
+
+async function writeChangedColumn<Column extends 'note' | 'leftOutOfTotals'>(
+	manager: EntityManager,
+	accountId: Account['id'],
+	ids: readonly string[],
+	column: Column,
+	value: BankTransaction[Column],
+): Promise<string[]> {
+	const result = await manager
+		.createQueryBuilder()
+		.update(BankTransaction)
+		.set({...KEEP_UPDATED_AT, [column]: value})
+		.where('"id" = ANY(:ids::uuid[])', {ids})
+		.andWhere(ownedBankAccountSql(':accountId'), {accountId})
+		.andWhere(`"${column}" IS DISTINCT FROM :value`, {value})
+		.returning('"id"')
+		.execute();
+	return (result.raw as Array<{id: string}>).map(({id}) => id);
 }
 
 export function toCategoryImpactTransaction(row: BankTransaction): BankTransactionCategoryImpactTransaction {

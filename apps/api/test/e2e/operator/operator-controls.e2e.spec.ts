@@ -1,5 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
+import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import type {OperatorChanges, OperatorStats} from '@wisp/contracts';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
@@ -8,10 +9,14 @@ import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
-import {SIGN_UP_PAUSED} from '@modules/auth/api/constants/api-messages.constants';
 
 import {getApp, webOrigin} from '../../setup/e2e.setup';
-import {clearSignUpCounts, createAccountCredentials, createVerifiedAccount} from '../../utils/auth-utils';
+import {
+	clearSignUpCounts,
+	createAccountCredentials,
+	createVerifiedAccount,
+	expectInvalidField,
+} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {signedInOperator} from '../../utils/operator-utils';
 
@@ -92,27 +97,30 @@ describe('Operator controls', () => {
 		for (const change of changes) expect(Date.parse(change.at)).toBeGreaterThanOrEqual(before - 1000);
 	});
 
-	it('refuses a banner over 500 characters and a daily limit that is not a whole number from 0, changing nothing', async () => {
-		await operator
-			.patch('/operator/settings')
-			.send({supportBanner: 'x'.repeat(501)})
-			.expect(400);
-		await operator.patch('/operator/settings').send({signUpDailyLimit: -1}).expect(400);
-		await operator.patch('/operator/settings').send({signUpDailyLimit: 2.5}).expect(400);
+	it.each([
+		['a banner over 500 characters', {supportBanner: 'x'.repeat(501)}, 'supportBanner'],
+		['a negative daily limit', {signUpDailyLimit: -1}, 'signUpDailyLimit'],
+		['a daily limit that is not whole', {signUpDailyLimit: 2.5}, 'signUpDailyLimit'],
+		['a daily limit of null', {signUpDailyLimit: null}, 'signUpDailyLimit'],
+	])('refuses %s, changing nothing', async (_, body, field) => {
+		expectInvalidField(await operator.patch('/operator/settings').send(body).expect(400), field);
 		await operator.get('/operator/settings').expect(200, {supportBanner: '', signUpDailyLimit: 100});
 	});
 
 	it('pauses sign-up with the pause message once the daily limit is reached, closes it at once with 0, and logs each change', async () => {
 		await operator.patch('/operator/settings').send({signUpDailyLimit: 1}).expect(200);
-		await signUp().expect(202);
+		await signUp().expect(204);
 		const paused = await signUp().expect(503);
-		expect(paused.body).toMatchObject({code: 'sign_up_paused', message: SIGN_UP_PAUSED});
+		expect(paused.body).toMatchObject({code: 'sign_up_paused', message: AUTH_ERROR_MESSAGES.sign_up_paused});
 
 		await operator.patch('/operator/settings').send({signUpDailyLimit: 100}).expect(200);
-		await signUp().expect(202);
+		await signUp().expect(204);
 
 		await operator.patch('/operator/settings').send({signUpDailyLimit: 0}).expect(200);
-		expect((await signUp().expect(503)).body).toMatchObject({code: 'sign_up_paused', message: SIGN_UP_PAUSED});
+		expect((await signUp().expect(503)).body).toMatchObject({
+			code: 'sign_up_paused',
+			message: AUTH_ERROR_MESSAGES.sign_up_paused,
+		});
 
 		await operator.patch('/operator/settings').send({signUpDailyLimit: 100}).expect(200);
 		expect((await latestChanges(4)).map(({control, value}) => ({control, value}))).toEqual([

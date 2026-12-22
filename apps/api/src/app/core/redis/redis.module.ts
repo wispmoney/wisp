@@ -3,7 +3,7 @@ import Redis from 'ioredis';
 
 import {ConfigurationService} from '@core/config/config.service';
 
-import {REDIS} from './redis.constants';
+import {REDIS, REDIS_CONNECTION_OPTIONS} from './redis.constants';
 import {RedisService} from './redis.service';
 
 @Module({
@@ -12,10 +12,7 @@ import {RedisService} from './redis.service';
 		{
 			provide: REDIS,
 			inject: [ConfigurationService],
-			useFactory: (config: ConfigurationService) => {
-				const redisUrl = config.get('REDIS_URL');
-				return new Redis(redisUrl, {maxRetriesPerRequest: null, enableReadyCheck: true});
-			},
+			useFactory: (config: ConfigurationService) => new Redis(config.get('REDIS_URL'), REDIS_CONNECTION_OPTIONS),
 		},
 	],
 	exports: [REDIS],

@@ -59,13 +59,13 @@ export class CategorizationPipeline {
 		);
 		const grantedIds = new Set(granted.map(({id}) => id));
 		const reserved = prepared.filter(({transaction}) => grantedIds.has(transaction.id));
-		const applied = new Set<string>();
+		const settled = new Set<string>();
 		const handedBack: string[] = [];
 		try {
 			const claimed = await this.rowStore.claim(reserved);
-			if (claimed.length > 0) await this.categorizeClaimedBatch(claimed, applied, handedBack);
+			if (claimed.length > 0) await this.categorizeClaimedBatch(claimed, settled, handedBack);
 		} finally {
-			await this.limits.release(granted.filter(({id}) => !applied.has(id)));
+			await this.limits.release(granted.filter(({id}) => !settled.has(id)));
 		}
 		const unsent = [...refused.map(({id}) => id), ...handedBack];
 		if (unsent.length > 0) await this.scheduler.enqueueForTransactions(unsent);
@@ -75,7 +75,7 @@ export class CategorizationPipeline {
 
 	private async categorizeClaimedBatch(
 		claimedBatch: readonly ClaimedTransaction[],
-		applied: Set<string>,
+		settled: Set<string>,
 		handedBack: string[],
 	): Promise<void> {
 		const [manualHistory, paymentHistory] = await Promise.all([
@@ -145,7 +145,7 @@ export class CategorizationPipeline {
 					pending.push(...held);
 					continue;
 				}
-				await this.rowStore.markFailed(held, error);
+				await this.markFailed(held, error, settled);
 				if (error instanceof BankTransactionCategorizationProviderError && error.retryable) retryable ??= error;
 				continue;
 			}
@@ -163,15 +163,22 @@ export class CategorizationPipeline {
 						categorySearchTrace: result.searchTrace ?? null,
 						categorySuggestions: result.suggestions?.length ? result.suggestions : null,
 					});
-					if (done) applied.add(claimed.transaction.id);
+					if (done) settled.add(claimed.transaction.id);
 				}),
 			);
 			const failedWrite = writes.find((write) => write.status === 'rejected');
 			if (failedWrite) throw failedWrite.reason;
 		}
-		if (unavailable) await this.rowStore.markFailed(pending, unavailable);
+		if (unavailable) await this.markFailed(pending, unavailable, settled);
 		const failure = unavailable ?? retryable;
 		if (failure) throw failure;
+	}
+
+	private async markFailed(rows: readonly ClaimedTransaction[], error: unknown, settled: Set<string>): Promise<void> {
+		const transactions = rows.map(({transaction}) => transaction);
+		await this.limits.release(transactions);
+		for (const {id} of transactions) settled.add(id);
+		await this.rowStore.markFailed(rows, error);
 	}
 
 	private groupRows(batch: readonly ClaimedTransaction[]): RowGroup[] {

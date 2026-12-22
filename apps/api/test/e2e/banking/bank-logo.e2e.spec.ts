@@ -1,4 +1,5 @@
 import {INestApplication} from '@nestjs/common';
+import {BANK_LOGO_ERROR_MESSAGES} from '@wisp/contracts';
 import Redis from 'ioredis';
 import sharp from 'sharp';
 import TestAgent from 'supertest/lib/agent';
@@ -90,5 +91,10 @@ describe('bank logo delivery', () => {
 		expect(invalid.headers['cache-control']).toBeUndefined();
 		const missing = await agent.get('/bank-connections/aspsps/logos/XX/TWlzc2luZw').expect(404);
 		expect(missing.headers['cache-control']).toBeUndefined();
+		expect(missing.body).toEqual({
+			statusCode: 404,
+			code: 'bank_logo_not_found',
+			message: BANK_LOGO_ERROR_MESSAGES.bank_logo_not_found,
+		});
 	});
 });

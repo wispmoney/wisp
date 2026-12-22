@@ -1,22 +1,27 @@
 import {Controller, Get, Param, Query, UseInterceptors} from '@nestjs/common';
 import {Throttle} from '@nestjs/throttler';
-import type {
-	MerchantGroup,
-	MerchantGroupPeriods,
-	MerchantGroupsResponse,
-	MerchantRanking,
-	ScopedMerchantGroupPeriods,
-	ScopedMerchantRanking,
+import {
+	type MerchantGroup,
+	type MerchantGroupPeriodsQuery,
+	type MerchantGroupsQuery,
+	type MerchantGroupsResponse,
+	type MerchantRankingQuery,
+	type PeriodScopable,
+	type ReportPeriodQuery,
+	type ScopedMerchantGroupPeriods,
+	type ScopedMerchantRanking,
+	merchantGroupsQuerySchema,
+	scopableCashFlowQuerySchema,
+	scopableMerchantRankingQuerySchema,
 } from '@wisp/contracts';
 
+import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
 import {MerchantSpendingService} from '../services/merchant-spending.service';
 import {BROWSING_THROTTLE} from './constants/throttle.constants';
-import {MerchantGroupsQueryDto} from './dtos/merchant-query.dto';
-import {ScopableMerchantPeriodsQueryDto, ScopableMerchantRankingQueryDto} from './dtos/report-scope-query.dto';
 import {MerchantGroupIdPipe} from './pipes/merchant-group-id.pipe';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';
 
@@ -28,7 +33,10 @@ export class MerchantController {
 	@Get()
 	@TokenReadable()
 	@Throttle(BROWSING_THROTTLE)
-	list(@CurrentAccount() account: Account, @Query() query: MerchantGroupsQueryDto): Promise<MerchantGroupsResponse> {
+	list(
+		@CurrentAccount() account: Account,
+		@Query(new ZodValidationPipe(merchantGroupsQuerySchema)) query: MerchantGroupsQuery,
+	): Promise<MerchantGroupsResponse> {
 		return this.merchantSpendingService.list(account, query);
 	}
 
@@ -38,8 +46,9 @@ export class MerchantController {
 	@Throttle(BROWSING_THROTTLE)
 	getRanking(
 		@CurrentAccount() account: Account,
-		@Query() query: ScopableMerchantRankingQueryDto,
-	): Promise<MerchantRanking | ScopedMerchantRanking> {
+		@Query(new ZodValidationPipe(scopableMerchantRankingQuerySchema))
+		query: PeriodScopable<MerchantRankingQuery, keyof ReportPeriodQuery>,
+	): Promise<ScopedMerchantRanking> {
 		return this.merchantSpendingService.getRanking(account, query);
 	}
 
@@ -56,8 +65,9 @@ export class MerchantController {
 	getPeriods(
 		@CurrentAccount() account: Account,
 		@Param('id', MerchantGroupIdPipe) id: string,
-		@Query() query: ScopableMerchantPeriodsQueryDto,
-	): Promise<MerchantGroupPeriods | ScopedMerchantGroupPeriods> {
+		@Query(new ZodValidationPipe(scopableCashFlowQuerySchema))
+		query: PeriodScopable<MerchantGroupPeriodsQuery, 'from' | 'to'>,
+	): Promise<ScopedMerchantGroupPeriods> {
 		return this.merchantSpendingService.getPeriods(account, id, query);
 	}
 }

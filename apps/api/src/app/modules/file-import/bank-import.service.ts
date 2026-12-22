@@ -1,4 +1,4 @@
-import {BadRequestException, ConflictException, Injectable, Logger, NotFoundException} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import type {
 	BankImportAccountCandidate,
 	BankImportAccountQuestion,
@@ -15,10 +15,12 @@ import type {
 	BankImportSummary,
 	ResolveBankImportDoubtfulRowRequest,
 } from '@wisp/contracts';
-import {BANK_IMPORT_MAX_IMPORTED_ACCOUNTS, bankNameKey} from '@wisp/contracts';
+import {BANK_IMPORT_MAX_IMPORTED_ACCOUNTS, UNKNOWN_BANK, bankNameKey} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
-import {Between, DataSource, EntityManager, FindOperator, In, IsNull, Not} from 'typeorm';
+import {Between, DataSource, EntityManager, FindOperator, FindOptionsSelect, In, IsNull, Not} from 'typeorm';
 
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {rawQuery} from '@core/database/raw-query';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {recordFirstImport} from '@modules/account/account-counts';
@@ -27,31 +29,35 @@ import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {
 	BankIdentity,
+	accountBank,
 	bicBankIdentity,
 	differentBanks,
-	identityBankName,
+	fileAccountBank,
+	fileBankAccountId,
 	namedBank,
 	strongerBankIdentity,
+	transactionBank,
 } from '@modules/banking/bank-identity';
 import {
 	MATCH_WINDOW_DAYS,
 	MatchExistingRow,
-	MatchOutcome,
-	REFERENCE_FALLBACK_MIN_PROBED_ROWS_BETWEEN_FILES,
+	MatchSituation,
 	matchDay,
-	matchTransactions,
-	matchWithReferenceFallback,
+	matchFor,
+	storedMatchCandidate,
 } from '@modules/banking/bank-transaction-matcher';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BATCH_WRITE_CHUNK_SIZE, addDays, chunkArray} from '@modules/banking/banking.utils';
 import {isManualCategorySource} from '@modules/banking/categorization/bank-transaction-categorization.types';
 import {AccountHistoryWriteBusyError} from '@modules/banking/errors/account-history-write-busy.error';
 import {isIbanIdentificationHash, verifyIbanAgainstIdentificationHash} from '@modules/banking/own-transfer/iban';
+import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
 import {
 	AccountHistoryWrite,
 	AccountHistoryWriteLocks,
 	AccountHistoryWriterService,
 } from '@modules/banking/services/account-history-writer.service';
+import {createOwnerScopedQuery} from '@modules/banking/services/bank-transaction-filters';
 import {
 	BankTransactionInput,
 	BankTransactionPersistenceService,
@@ -67,9 +73,11 @@ import {answerImportReminders} from '@modules/import-reminders/import-reminder.s
 import {BANK_IMPORT_NEVER_SENT_ROW_KINDS, BankImportDoubtfulRow} from './bank-import-doubtful-row.entity';
 import {BankImportLayoutService, previewOfRows, previewRow} from './bank-import-layout.service';
 import {BankImportRefusalException} from './bank-import-refusal.exception';
+import {importRequestError} from './bank-import-request-error';
 import {BankImport} from './bank-import.entity';
 import {readerMisses, recordLayoutMisses} from './layout-misses';
 import {ImportOutcome, decideOnFinalDays} from './never-sent-rows';
+import {ownedImportSql} from './owned-import-sql';
 import type {CsvLayout} from './parsers/csv-layout';
 import {CSV_LAYOUTS} from './parsers/csv-layouts';
 import {MAX_ROWS_PER_DROP} from './parsers/parse-limits';
@@ -82,21 +90,15 @@ import {
 } from './parsers/parse-result';
 import {recordedAccounts} from './recorded-accounts';
 import {ParseRunnerService} from './runner/parse-runner.service';
-import {RepeatedRows, StatementGap, gapsOutsideCoverage, joinStatements} from './statement-chain';
+import {RepeatedRows, StatementGap, gapsOutsideCoverage, joinStatements, toMatchRow} from './statement-chain';
 
-export const BANK_IMPORT_NOT_FOUND = 'Import not found.';
-export const BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND = 'Row not found.';
-const BANK_IMPORT_NOT_SAVED = "Couldn't save the import. Try again.";
-const BANK_IMPORT_DOUBTFUL_ROW_RESOLVED = 'You already answered this row.';
-const BANK_IMPORT_NOT_A_CANDIDATE = 'Choose one of the transactions this row may be.';
-const BANK_IMPORT_ROW_ADDED = 'You already added one of these rows.';
 const FILE_IDENTIFICATION_PREFIX = 'file:';
 const PREVIEW_ROWS_PER_FILE = 2;
 const MAX_PREVIEW_ROWS = 10;
 // apps/api/docs/file-import.md, "Which account": a guessed account must match at least half of its overlapping rows,
 // once 5 overlap.
-export const UNCONFIRMED_TARGET_MIN_OVERLAP_ROWS = 5;
-export const UNCONFIRMED_TARGET_MIN_MATCH_SHARE = {numerator: 1, denominator: 2} as const;
+const UNCONFIRMED_TARGET_MIN_OVERLAP_ROWS = 5;
+const UNCONFIRMED_TARGET_MIN_MATCH_SHARE = {numerator: 1, denominator: 2} as const;
 
 export const ACCOUNT_CHOICE_NEW = 'new';
 export type AccountChoices = ReadonlyMap<string, string>;
@@ -190,7 +192,7 @@ export class BankImportService {
 			{syncedConnectionIds, ...(toFiles ? {fileConnection: 'create'} : {})},
 			async (write) => {
 				const {manager, fileConnection} = write;
-				if (toFiles && !fileConnection) throw new ConflictException(BANK_IMPORT_NOT_SAVED);
+				if (toFiles && !fileConnection) throw importRequestError(409, 'import_not_saved');
 				const accounts = await this.resolveTargets(manager, ownerId, accountRows, targets, fileConnection);
 				const accountStatements = accounts.map((imported, index) => ({
 					...imported,
@@ -198,6 +200,7 @@ export class BankImportService {
 				}));
 				refuseBankConflicts(
 					accountStatements.map(({account, connection, rows}) => ({
+						accountId: account.id,
 						bankIdentity: account.bankIdentity,
 						fromFiles: connection.provider === BANK_CONNECTION_PROVIDERS.FILE,
 						rows,
@@ -264,14 +267,7 @@ export class BankImportService {
 				);
 				await recordLayoutMisses(manager, ownerId, bankId, readerMisses(bankId, kinds.values(), learnedBanks));
 
-				const counts: LadderCounts = {
-					rowsAdded: 0,
-					rowsMatchedByReference: sum(accountRows.map(({repeated}) => repeated.reference)),
-					rowsMatchedByBalance: sum(accountRows.map(({repeated}) => repeated.balance)),
-					rowsMatchedByDate: sum(accountRows.map(({repeated}) => repeated.date)),
-					rowsDoubtful: 0,
-					rowsNotInBank: 0,
-				};
+				const counts = startingCounts(accountRows.map(({repeated}) => repeated));
 				const persistedTransactionIds: string[] = [];
 				const statementsByAccount = new Map<string, number[]>();
 				for (const [index, {account}] of accounts.entries()) {
@@ -328,14 +324,9 @@ export class BankImportService {
 					if (added.balance)
 						for (const index of indexes) Object.assign(accounts[index].account, added.balance);
 				}
-				Object.assign(record, counts, {
-					rowsAlreadyPresent:
-						counts.rowsMatchedByReference + counts.rowsMatchedByBalance + counts.rowsMatchedByDate,
-				});
-				await imports.update(
-					{id: record.id, accountId: ownerId},
-					{...counts, rowsAlreadyPresent: record.rowsAlreadyPresent},
-				);
+				const totals = {...counts, rowsAlreadyPresent: alreadyPresent(counts)};
+				Object.assign(record, totals);
+				await imports.update({id: record.id, accountId: ownerId}, totals);
 				if (counts.rowsNotInBank > 0) {
 					this.logger.log(
 						`Import ${record.id} left out ${counts.rowsNotInBank} row(s) on days bank sync is final for and never sent`,
@@ -382,6 +373,7 @@ export class BankImportService {
 		});
 		refuseBankConflicts(
 			found.map(({account, rows}) => ({
+				accountId: account?.id ?? null,
 				bankIdentity: account?.bankIdentity ?? null,
 				fromFiles: !account || account.bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE,
 				rows: account ? placedEvidence(rows, account, headerlessLayouts) : rows,
@@ -394,11 +386,7 @@ export class BankImportService {
 		>();
 		for (const entry of found) {
 			const {account, rows, target} = entry;
-			const key =
-				account?.id ??
-				(entry.placed.bank
-					? `new-bank:${bankNameKey(entry.placed.bank)}:${rows.currency}`
-					: `new:${entry.identity!.providerAccountId}`);
+			const key = account?.id ?? fileAccountKey(entry.placed);
 			const days = rows.byFormat.flatMap((part) => part.rows.flatMap((row) => matchDay(row) ?? [])).sort();
 			const known = byAccount.get(key);
 			if (known) {
@@ -421,7 +409,7 @@ export class BankImportService {
 				cashAccountType: account?.cashAccountType ?? null,
 				maskedIdentifier: account?.maskedIdentifier ?? null,
 				currency: rows.currency,
-				bankName: synced ? account.bankConnection.aspspName.trim() : fileBankName(rows, learnedBanks),
+				bankName: account ? accountBank(account) : fileBankName(rows, learnedBanks),
 				imported: !synced,
 				rowCount: 0,
 				rowsAdded: 0,
@@ -503,61 +491,47 @@ export class BankImportService {
 	async remove(ownerId: Account['id'], importId: BankImport['id']): Promise<void> {
 		const owned = await this.findOwnedImport(ownerId, importId);
 		const ownedAccounts = await this.findOwnedAccounts(ownerId, owned.bankAccountIds);
-		const fileConnectionId = ownedAccounts.find(
-			({bankConnection}) => bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE,
-		)?.bankConnection.id;
+		const fileConnectionId = fileConnectionOf(ownedAccounts);
 		const recordedUnderFiles = await this.isRecordedUnderFiles(ownerId, owned);
-		await this.write(
-			ownerId,
-			{
-				syncedConnectionIds: [
-					...ownedAccounts.flatMap((account) =>
-						account.bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE
-							? []
-							: [account.bankConnection.id],
-					),
-					...recordSyncLease(owned, recordedUnderFiles),
-				],
-				...(fileConnectionId || recordedUnderFiles ? {fileConnection: 'existing'} : {}),
-			},
-			async (write) => {
-				const {manager, fileConnection: lockedFileConnection} = write;
-				const fileConnection = lockedFileConnection?.id === fileConnectionId ? lockedFileConnection : null;
-				const {record} = await this.lockConnectionThenImport(write, ownerId, owned, recordedUnderFiles);
-				await refuseAccountsMovedSinceRead(manager, ownerId, ownedAccounts);
-				await manager.query(
-					`DELETE FROM "bank_transactions" bank_transaction
-					USING "bank_accounts" bank_account, "bank_connections" connection
-					WHERE bank_transaction."importId" = $1
-						AND bank_account."id" = bank_transaction."bankAccountId"
-						AND connection."id" = bank_account."bankConnectionId"
-						AND connection."accountId" = $2`,
-					[record.id, ownerId],
-				);
-				await manager.getRepository(BankImport).delete({id: record.id, accountId: ownerId});
-				if (fileConnection) {
-					await manager.query(
-						`DELETE FROM "bank_accounts" bank_account
-						USING "bank_connections" connection
-						WHERE bank_account."bankConnectionId" = $1
-							AND connection."id" = bank_account."bankConnectionId"
-							AND connection."accountId" = $2
-							AND NOT EXISTS (
-								SELECT 1 FROM "bank_transactions" bank_transaction WHERE bank_transaction."bankAccountId" = bank_account."id"
-							)
-							AND NOT EXISTS (
-								SELECT 1 FROM "bank_import_doubtful_rows" doubtful
-								WHERE doubtful."bankAccountId" = bank_account."id" AND doubtful."resolution" IS NULL
-							)`,
-						[fileConnection.id, ownerId],
-					);
-					for (const account of ownedAccounts) {
-						if (account.bankConnection.id !== fileConnection.id) continue;
-						await this.fileAccountBalanceService.recompute(manager, ownerId, account.id);
-					}
+		await this.write(ownerId, existingImportLocks(ownedAccounts, owned, recordedUnderFiles), async (write) => {
+			const {manager, fileConnection: lockedFileConnection} = write;
+			const fileConnection = lockedFileConnection?.id === fileConnectionId ? lockedFileConnection : null;
+			const record = await this.lockConnectionThenImport(write, ownerId, owned, recordedUnderFiles);
+			await refuseAccountsMovedSinceRead(manager, ownerId, ownedAccounts);
+			await manager
+				.createQueryBuilder()
+				.delete()
+				.from(BankTransaction)
+				.where('"importId" = :importId', {importId: record.id})
+				.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
+				.execute();
+			await manager.getRepository(BankImport).delete({id: record.id, accountId: ownerId});
+			if (fileConnection) {
+				await manager
+					.createQueryBuilder()
+					.delete()
+					.from(BankAccount)
+					.where('"bankConnectionId" = :connectionId', {connectionId: fileConnection.id})
+					.andWhere(ownedBankAccountSql(':ownerId', '"id"'), {ownerId})
+					.andWhere(
+						`NOT EXISTS (
+							SELECT 1 FROM "bank_transactions" bank_transaction
+							WHERE bank_transaction."bankAccountId" = "bank_accounts"."id"
+						)`,
+					)
+					.andWhere(
+						`NOT EXISTS (
+							SELECT 1 FROM "bank_import_doubtful_rows" doubtful
+							WHERE doubtful."bankAccountId" = "bank_accounts"."id" AND doubtful."resolution" IS NULL
+						)`,
+					)
+					.execute();
+				for (const account of ownedAccounts) {
+					if (account.bankConnection.id !== fileConnection.id) continue;
+					await this.fileAccountBalanceService.recompute(manager, ownerId, account.id);
 				}
-			},
-		);
+			}
+		});
 
 		await this.derivedDataRefresh.refresh(ownerId, {kind: 'file-write', writtenIds: []});
 	}
@@ -566,10 +540,7 @@ export class BankImportService {
 		ownerId: Account['id'],
 		importId: BankImport['id'],
 	): Promise<BankImportDoubtfulRowResponse[]> {
-		const record = await this.dataSource
-			.getRepository(BankImport)
-			.findOne({where: {id: importId, accountId: ownerId}});
-		if (!record) throw new NotFoundException(BANK_IMPORT_NOT_FOUND);
+		const record = await this.findOwnedImport(ownerId, importId);
 		const rows = await this.dataSource.getRepository(BankImportDoubtfulRow).find({
 			where: {importId: record.id, kind: 'doubtful', resolution: IsNull()},
 			order: {id: 'ASC'},
@@ -578,17 +549,7 @@ export class BankImportService {
 		const candidateIds = [...new Set(rows.flatMap((doubtful) => candidateIdsOf(doubtful, addedSince)))];
 		const candidates = candidateIds.length
 			? await this.dataSource.getRepository(BankTransaction).find({
-					select: {
-						id: true,
-						bankAccountId: true,
-						transactionDate: true,
-						bookingDate: true,
-						valueDate: true,
-						amount: true,
-						currency: true,
-						displayDescription: true,
-						counterpartyName: true,
-					},
+					select: DOUBTFUL_CANDIDATE_COLUMNS,
 					where: {id: In(candidateIds), bankAccount: {bankConnection: {accountId: ownerId}}},
 				})
 			: [];
@@ -605,14 +566,11 @@ export class BankImportService {
 					return [toDoubtfulCandidate(candidate)];
 				}),
 			}))
-			.sort((left, right) => (matchDay(left.row) ?? '').localeCompare(matchDay(right.row) ?? ''));
+			.sort(byRowDay);
 	}
 
 	async findDecidedRows(ownerId: Account['id'], importId: BankImport['id']): Promise<BankImportDecidedRow[]> {
-		const record = await this.dataSource
-			.getRepository(BankImport)
-			.findOne({where: {id: importId, accountId: ownerId}});
-		if (!record) throw new NotFoundException(BANK_IMPORT_NOT_FOUND);
+		const record = await this.findOwnedImport(ownerId, importId);
 		const rows = await this.dataSource.getRepository(BankImportDoubtfulRow).find({
 			where: {importId: record.id, kind: 'doubtful', resolution: Not(IsNull())},
 			order: {id: 'ASC'},
@@ -620,16 +578,7 @@ export class BankImportService {
 		const transactionIds = rows.flatMap(({resolvedTransactionId}) => resolvedTransactionId ?? []);
 		const transactions = transactionIds.length
 			? await this.dataSource.getRepository(BankTransaction).find({
-					select: {
-						id: true,
-						transactionDate: true,
-						bookingDate: true,
-						valueDate: true,
-						amount: true,
-						currency: true,
-						displayDescription: true,
-						counterpartyName: true,
-					},
+					select: DOUBTFUL_CANDIDATE_COLUMNS,
 					where: {id: In(transactionIds), bankAccount: {bankConnection: {accountId: ownerId}}},
 				})
 			: [];
@@ -647,7 +596,7 @@ export class BankImportService {
 					transaction: transaction ? toDoubtfulCandidate(transaction) : null,
 				};
 			})
-			.sort((left, right) => (matchDay(left.row) ?? '').localeCompare(matchDay(right.row) ?? ''));
+			.sort(byRowDay);
 	}
 
 	async resolveDoubtfulRow(
@@ -661,30 +610,24 @@ export class BankImportService {
 			.getRepository(BankImportDoubtfulRow)
 			.findOne({where: {id: rowId, importId: owned.id, kind: 'doubtful'}});
 		const [account] = doubtful ? await this.findOwnedAccounts(ownerId, [doubtful.bankAccountId]) : [];
-		if (!doubtful || !account?.bankConnection) throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
+		if (!doubtful || !account?.bankConnection) throw importRequestError(404, 'row_not_found');
 		const connection = account.bankConnection;
 		const toFiles = connection.provider === BANK_CONNECTION_PROVIDERS.FILE;
 		const recordedUnderFiles = await this.isRecordedUnderFiles(ownerId, owned);
 		const resolved = await this.write(
 			ownerId,
-			{
-				syncedConnectionIds: [
-					...(toFiles ? [] : [connection.id]),
-					...recordSyncLease(owned, recordedUnderFiles),
-				],
-				...(toFiles || recordedUnderFiles ? {fileConnection: 'existing'} : {}),
-			},
+			existingImportLocks([account], owned, recordedUnderFiles),
 			async (write) => {
 				const {manager, fileConnection} = write;
-				const {record} = await this.lockConnectionThenImport(write, ownerId, owned, recordedUnderFiles);
+				const record = await this.lockConnectionThenImport(write, ownerId, owned, recordedUnderFiles);
 				if (toFiles && fileConnection?.id !== connection.id) {
-					throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
+					throw importRequestError(404, 'row_not_found');
 				}
 				await refuseAccountsMovedSinceRead(manager, ownerId, [account]);
 				const rows = manager.getRepository(BankImportDoubtfulRow);
 				const current = await rows.findOne({where: {id: doubtful.id}, lock: {mode: 'pessimistic_write'}});
-				if (!current) throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
-				if (current.resolution) throw new ConflictException(BANK_IMPORT_DOUBTFUL_ROW_RESOLVED);
+				if (!current) throw importRequestError(404, 'row_not_found');
+				if (current.resolution) throw importRequestError(409, 'row_answered');
 
 				let resolvedTransactionId: string;
 				const insertedTransactionIds: string[] = [];
@@ -706,7 +649,7 @@ export class BankImportService {
 									},
 								})
 							: null;
-					if (!candidate) throw new BadRequestException(BANK_IMPORT_NOT_A_CANDIDATE);
+					if (!candidate) throw importRequestError(400, 'not_a_candidate');
 					resolvedTransactionId = candidate.id;
 					record.rowsAlreadyPresent += 1;
 				} else {
@@ -741,18 +684,11 @@ export class BankImportService {
 			kind: 'file-write',
 			writtenIds: resolved.insertedTransactionIds,
 		});
-		return toSummary(
-			resolved.record,
-			await this.findOwnedAccounts(ownerId, resolved.record.bankAccountIds),
-			await findRemovedWithImports(this.dataSource.manager, ownerId, [resolved.record.id]),
-		);
+		return this.summaryOf(ownerId, resolved.record);
 	}
 
 	async findNeverSentRows(ownerId: Account['id'], importId: BankImport['id']): Promise<BankImportNeverSentRow[]> {
-		const record = await this.dataSource
-			.getRepository(BankImport)
-			.findOne({where: {id: importId, accountId: ownerId}});
-		if (!record) throw new NotFoundException(BANK_IMPORT_NOT_FOUND);
+		const record = await this.findOwnedImport(ownerId, importId);
 		const rows = await this.dataSource.getRepository(BankImportDoubtfulRow).find({
 			where: {importId: record.id, kind: In([...BANK_IMPORT_NEVER_SENT_ROW_KINDS]), resolution: IsNull()},
 			order: {id: 'ASC'},
@@ -764,7 +700,7 @@ export class BankImportService {
 				bankAccountId,
 				row: toFileRow(row),
 			}))
-			.sort((left, right) => (matchDay(left.row) ?? '').localeCompare(matchDay(right.row) ?? ''));
+			.sort(byRowDay);
 	}
 
 	async addNeverSentRows(
@@ -778,35 +714,25 @@ export class BankImportService {
 			select: {id: true, bankAccountId: true},
 			where: {id: In(ids), importId: owned.id, kind: In([...BANK_IMPORT_NEVER_SENT_ROW_KINDS])},
 		});
-		if (found.length !== ids.length) throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
+		if (found.length !== ids.length) throw importRequestError(404, 'row_not_found');
 		const accounts = await this.findOwnedAccounts(
 			ownerId,
 			found.map(({bankAccountId}) => bankAccountId),
 		);
 		const accountsById = new Map(accounts.map((account) => [account.id, account]));
 		if (found.some(({bankAccountId}) => !accountsById.get(bankAccountId)?.bankConnection)) {
-			throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
+			throw importRequestError(404, 'row_not_found');
 		}
-		const fileConnectionId = accounts.find(
-			({bankConnection}) => bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE,
-		)?.bankConnection.id;
+		const fileConnectionId = fileConnectionOf(accounts);
 		const recordedUnderFiles = await this.isRecordedUnderFiles(ownerId, owned);
 		const added = await this.write(
 			ownerId,
-			{
-				syncedConnectionIds: [
-					...accounts.flatMap(({bankConnection}) =>
-						bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE ? [] : [bankConnection.id],
-					),
-					...recordSyncLease(owned, recordedUnderFiles),
-				],
-				...(fileConnectionId || recordedUnderFiles ? {fileConnection: 'existing'} : {}),
-			},
+			existingImportLocks(accounts, owned, recordedUnderFiles),
 			async (write) => {
 				const {manager, fileConnection} = write;
-				const {record} = await this.lockConnectionThenImport(write, ownerId, owned, recordedUnderFiles);
+				const record = await this.lockConnectionThenImport(write, ownerId, owned, recordedUnderFiles);
 				if (fileConnectionId && fileConnection?.id !== fileConnectionId) {
-					throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
+					throw importRequestError(404, 'row_not_found');
 				}
 				await refuseAccountsMovedSinceRead(manager, ownerId, accounts);
 				const rows = manager.getRepository(BankImportDoubtfulRow);
@@ -815,8 +741,8 @@ export class BankImportService {
 					order: {id: 'ASC'},
 					lock: {mode: 'pessimistic_write'},
 				});
-				if (current.length !== ids.length) throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
-				if (current.some(({resolution}) => resolution)) throw new ConflictException(BANK_IMPORT_ROW_ADDED);
+				if (current.length !== ids.length) throw importRequestError(404, 'row_not_found');
+				if (current.some(({resolution}) => resolution)) throw importRequestError(409, 'row_added');
 				const insertedTransactionIds: string[] = [];
 				for (const bankAccountId of new Set(current.map(({bankAccountId}) => bankAccountId))) {
 					const account = accountsById.get(bankAccountId)!;
@@ -835,17 +761,16 @@ export class BankImportService {
 										ownerId,
 										transactionId,
 										row.ownerEdits,
-										account.bankConnection.aspspName,
+										accountBank(account),
 									);
 								}
-								await manager.query(
-									`UPDATE "bank_import_doubtful_rows" doubtful
-									SET "resolution" = 'new', "resolvedTransactionId" = $2, "updatedAt" = now()
-									FROM "bank_imports" bank_import
-									WHERE doubtful."id" = $1
-										AND bank_import."id" = doubtful."importId" AND bank_import."accountId" = $3`,
-									[row.id, transactionId, ownerId],
-								);
+								await manager
+									.createQueryBuilder()
+									.update(BankImportDoubtfulRow)
+									.set({resolution: 'new', resolvedTransactionId: transactionId})
+									.where('"id" = :id', {id: row.id})
+									.andWhere(ownedImportSql(':ownerId'), {ownerId})
+									.execute();
 							}
 						},
 						{onFinalDays: 'add'},
@@ -869,11 +794,7 @@ export class BankImportService {
 		);
 
 		await this.derivedDataRefresh.refresh(ownerId, {kind: 'file-write', writtenIds: added.insertedTransactionIds});
-		return toSummary(
-			added.record,
-			await this.findOwnedAccounts(ownerId, added.record.bankAccountIds),
-			await findRemovedWithImports(this.dataSource.manager, ownerId, [added.record.id]),
-		);
+		return this.summaryOf(ownerId, added.record);
 	}
 
 	private async parseDrop(
@@ -1035,10 +956,9 @@ export class BankImportService {
 		}
 		if (ambiguous.length === 0 && unconfirmed.length === 0) return routed.map((entry) => entry!.target);
 
-		const questions: Array<{index: number; candidates: BankAccount[]}> = ambiguous.map(({index, matches}) => ({
-			index,
-			candidates: matches,
-		}));
+		const questions: Array<{index: number; first: BankAccount[]; others: BankAccount[]}> = ambiguous.map(
+			({index, matches}) => ({index, first: matches, others: []}),
+		);
 		if (unconfirmed.length > 0) {
 			const ownedAccounts = await this.dataSource.getRepository(BankAccount).find({
 				where: {bankConnection: {accountId: ownerId}},
@@ -1050,25 +970,24 @@ export class BankImportService {
 				const first = routedTo ? [routedTo] : (fittingByIndex.get(index) ?? []);
 				questions.push({
 					index,
-					candidates: [
-						...first,
-						...ownedAccounts.filter(
-							({id, currency, isActive}) =>
-								isActive &&
-								!first.some((account) => account.id === id) &&
-								currency === accountRows[index].currency,
-						),
-					],
+					first,
+					others: ownedAccounts.filter(
+						({id, currency, isActive}) =>
+							isActive &&
+							!first.some((account) => account.id === id) &&
+							currency === accountRows[index].currency,
+					),
 				});
 			}
 		}
 		const asked = questions
 			.filter(({index}) => banks[index])
 			.sort((left, right) => left.index - right.index)
-			.map(({index, candidates}) => ({
+			.map(({index, first, others}) => ({
 				rows: accountRows[index],
 				bank: banks[index]!,
-				candidates,
+				first,
+				others,
 				layoutPreview: askOwner[index] ? headerlessLayoutPreview(accountRows[index], headerlessLayouts) : null,
 			}));
 		const known = await fileAccountsOnce();
@@ -1076,13 +995,16 @@ export class BankImportService {
 		throw new BankImportRefusalException(
 			ambiguous.length > 0 ? 'ambiguous_target_account' : 'target_account_unconfirmed',
 			null,
-			asked.map(({rows, bank, candidates, layoutPreview}, askedIndex) => {
+			asked.map(({rows, bank, first, others, layoutPreview}, askedIndex) => {
 				const fileAccount = newAccounts[askedIndex];
-				const unlisted = fileAccount && !candidates.some(({id}) => id === fileAccount.id);
+				const unlisted = fileAccount && ![...first, ...others].some(({id}) => id === fileAccount.id);
 				return {
 					bank,
 					currency: rows.currency,
-					candidates: (unlisted ? [...candidates, fileAccount] : candidates).map(toAccountCandidate),
+					candidates: [
+						...byBankThenName(first, bank),
+						...byBankThenName(unlisted ? [...others, fileAccount] : others, bank),
+					].map(toAccountCandidate),
 					newAccount: !fileAccount,
 					layoutPreview,
 				};
@@ -1107,11 +1029,7 @@ export class BankImportService {
 	}
 
 	private async isTargetConfirmed(ownerId: Account['id'], account: BankAccount, rows: AccountRows): Promise<boolean> {
-		const range = (await this.dataSource
-			.getRepository(BankTransaction)
-			.createQueryBuilder('transaction')
-			.innerJoin('transaction.bankAccount', 'bankAccount')
-			.innerJoin('bankAccount.bankConnection', 'connection')
+		const range = (await createOwnerScopedQuery(this.dataSource.getRepository(BankTransaction), ownerId)
 			.select(
 				`to_char(MIN(COALESCE("transaction"."bookingDate", "transaction"."valueDate")), 'YYYY-MM-DD')`,
 				'from',
@@ -1120,8 +1038,7 @@ export class BankImportService {
 				`to_char(MAX(COALESCE("transaction"."bookingDate", "transaction"."valueDate")), 'YYYY-MM-DD')`,
 				'to',
 			)
-			.where('transaction.bankAccountId = :bankAccountId', {bankAccountId: account.id})
-			.andWhere('connection.accountId = :ownerId', {ownerId})
+			.andWhere('transaction.bankAccountId = :bankAccountId', {bankAccountId: account.id})
 			.getRawOne<{from: string | null; to: string | null}>()) ?? {from: null, to: null};
 		if (!range.from || !range.to) return true;
 		const {from, to} = range;
@@ -1136,9 +1053,11 @@ export class BankImportService {
 		if (!largest || largest.inRange.length < UNCONFIRMED_TARGET_MIN_OVERLAP_ROWS) return true;
 		const incoming = largest.rows.map(toMatchRow);
 		const candidates = await this.findMatchCandidates(this.dataSource.manager, ownerId, account.id, largest.rows);
-		const outcomes = bankCodeAndAccount(rows)
-			? matchWithReferenceFallback(incoming, candidates, {pairLookAlikeGroups: true}).outcomes
-			: matchTransactions(incoming, candidates);
+		const {outcomes} = matchFor(
+			bankCodeAndAccount(rows) ? 'confirmedStatement' : 'plainStatement',
+			incoming,
+			candidates,
+		);
 		const matched = largest.inRange.filter((index) => outcomes[index].kind === 'matched').length;
 		const {numerator, denominator} = UNCONFIRMED_TARGET_MIN_MATCH_SHARE;
 		return matched * denominator >= largest.inRange.length * numerator;
@@ -1204,7 +1123,7 @@ export class BankImportService {
 				const account = await manager.getRepository(BankAccount).findOne({
 					where: {id: target.account.id, bankConnection: {id: fileConnection!.id, accountId: ownerId}},
 				});
-				if (!account) throw new ConflictException(BANK_IMPORT_NOT_SAVED);
+				if (!account) throw importRequestError(409, 'import_not_saved');
 				accounts.push({account, connection: fileConnection!, created: false});
 				continue;
 			}
@@ -1225,7 +1144,7 @@ export class BankImportService {
 				},
 				relations: {bankConnection: true},
 			});
-			if (!account?.bankConnection) throw new ConflictException(BANK_IMPORT_NOT_SAVED);
+			if (!account?.bankConnection) throw importRequestError(409, 'import_not_saved');
 			accounts.push({account, connection: account.bankConnection, created: false});
 		}
 		return accounts;
@@ -1255,7 +1174,7 @@ export class BankImportService {
 				isActive: true,
 			}),
 		);
-		fileAccounts.add(account);
+		fileAccounts.add(account, rows);
 		return {account, connection, created: true};
 	}
 
@@ -1311,7 +1230,7 @@ export class BankImportService {
 			where: {id: question.importedTransactionId!, bankAccountId: question.bankAccountId, importId: record.id},
 			lock: {mode: 'pessimistic_write'},
 		});
-		if (!imported) throw new NotFoundException(BANK_IMPORT_DOUBTFUL_ROW_NOT_FOUND);
+		if (!imported) throw importRequestError(404, 'row_not_found');
 		let resolvedTransactionId = imported.id;
 		if (request.decision === 'duplicate') {
 			const candidate =
@@ -1325,7 +1244,7 @@ export class BankImportService {
 							relations: {bankAccount: {bankConnection: true}},
 						})
 					: null;
-			if (!candidate) throw new BadRequestException(BANK_IMPORT_NOT_A_CANDIDATE);
+			if (!candidate) throw importRequestError(400, 'not_a_candidate');
 			await this.persistence.applyOwnerEdits(
 				transactions,
 				ownerId,
@@ -1337,7 +1256,7 @@ export class BankImportService {
 					note: imported.note,
 					tagIds: (await findTagIds(manager, [imported.id])).get(imported.id) ?? [],
 				},
-				candidate.bankAccount?.bankConnection?.aspspName,
+				transactionBank(candidate),
 			);
 			resolvedTransactionId = candidate.id;
 			record.rowsAdded -= 1;
@@ -1363,11 +1282,19 @@ export class BankImportService {
 		);
 	}
 
+	private async summaryOf(ownerId: Account['id'], record: BankImport): Promise<BankImportSummary> {
+		return toSummary(
+			record,
+			await this.findOwnedAccounts(ownerId, record.bankAccountIds),
+			await findRemovedWithImports(this.dataSource.manager, ownerId, [record.id]),
+		);
+	}
+
 	private async findOwnedImport(ownerId: Account['id'], importId: BankImport['id']): Promise<BankImport> {
 		const record = await this.dataSource
 			.getRepository(BankImport)
 			.findOne({where: {id: importId, accountId: ownerId}});
-		if (!record) throw new NotFoundException(BANK_IMPORT_NOT_FOUND);
+		if (!record) throw importRequestError(404, 'import_not_found');
 		return record;
 	}
 
@@ -1384,7 +1311,7 @@ export class BankImportService {
 		ownerId: Account['id'],
 		owned: BankImport,
 		recordedUnderFiles: boolean,
-	): Promise<{record: BankImport}> {
+	): Promise<BankImport> {
 		let connection: BankConnection | null = null;
 		if (!recordedUnderFiles) {
 			connection = await manager.getRepository(BankConnection).findOne({
@@ -1398,8 +1325,8 @@ export class BankImportService {
 			where: {id: owned.id, accountId: ownerId},
 			lock: {mode: 'pessimistic_write'},
 		});
-		if (!connection || !record) throw new NotFoundException(BANK_IMPORT_NOT_FOUND);
-		return {record};
+		if (!connection || !record) throw importRequestError(404, 'import_not_found');
+		return record;
 	}
 
 	private async findOwnedAccounts(ownerId: Account['id'], ids: readonly string[]): Promise<BankAccount[]> {
@@ -1419,7 +1346,8 @@ async function findAddedSince(
 ): Promise<Map<BankImportDoubtfulRow['id'], string[]>> {
 	const heldOut = doubtfulRows.filter(({importedTransactionId}) => !importedTransactionId);
 	if (!heldOut.length) return new Map();
-	const found: Array<{doubtfulId: string; transactionId: string}> = await manager.query(
+	const {rows: found} = await rawQuery<{doubtfulId: string; transactionId: string}>(
+		manager,
 		`SELECT doubtful."id" AS "doubtfulId", bank_transaction."id" AS "transactionId"
 		FROM "bank_import_doubtful_rows" doubtful
 		JOIN "bank_transactions" bank_transaction
@@ -1430,10 +1358,7 @@ async function findAddedSince(
 			AND bank_transaction."amount" = (doubtful."row"->>'amount')::numeric
 			AND bank_transaction."currency" = doubtful."row"->>'currency'
 			AND bank_transaction."bookingDate" = COALESCE(doubtful."row"->>'bookingDate', doubtful."row"->>'valueDate')::date
-		JOIN "bank_accounts" bank_account ON bank_account."id" = bank_transaction."bankAccountId"
-		JOIN "bank_connections" connection
-			ON connection."id" = bank_account."bankConnectionId" AND connection."accountId" = $2
-		WHERE doubtful."id" = ANY($1::uuid[])
+		WHERE doubtful."id" = ANY($1::uuid[]) AND ${ownedBankAccountSql('$2', 'bank_transaction."bankAccountId"')}
 		ORDER BY bank_transaction."createdAt", bank_transaction."id"`,
 		[heldOut.map(({id}) => id), ownerId],
 	);
@@ -1451,8 +1376,25 @@ function candidateIdsOf(
 	return [...new Set([...doubtful.candidateTransactionIds, ...(addedSince.get(doubtful.id) ?? [])])];
 }
 
-function recordSyncLease(owned: BankImport, recordedUnderFiles: boolean): BankConnection['id'][] {
-	return recordedUnderFiles ? [] : [owned.bankConnectionId];
+function fileConnectionOf(accounts: readonly BankAccount[]): BankConnection['id'] | undefined {
+	return accounts.find(({bankConnection}) => bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE)
+		?.bankConnection.id;
+}
+
+function existingImportLocks(
+	accounts: readonly BankAccount[],
+	owned: BankImport,
+	recordedUnderFiles: boolean,
+): AccountHistoryWriteLocks {
+	return {
+		syncedConnectionIds: [
+			...accounts.flatMap(({bankConnection}) =>
+				bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE ? [] : [bankConnection.id],
+			),
+			...(recordedUnderFiles ? [] : [owned.bankConnectionId]),
+		],
+		...(fileConnectionOf(accounts) || recordedUnderFiles ? {fileConnection: 'existing' as const} : {}),
+	};
 }
 
 // apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": a write whose accounts moved after
@@ -1629,14 +1571,16 @@ async function findRemovedWithImports(
 	importIds: readonly BankImport['id'][],
 ): Promise<Set<string>> {
 	if (importIds.length === 0) return new Set();
-	const rows: Array<{importId: string; bankAccountId: string}> = await manager.query(
+	const {rows} = await rawQuery<{importId: string; bankAccountId: string}>(
+		manager,
 		`SELECT DISTINCT bank_import."id" AS "importId", bank_account."id" AS "bankAccountId"
 		FROM "bank_imports" bank_import
 		CROSS JOIN LATERAL unnest(bank_import."bankAccountIds") named("id")
 		JOIN "bank_accounts" bank_account ON bank_account."id" = named."id"
 		JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-			AND connection."accountId" = $1 AND connection."provider" = $3
+			AND connection."provider" = $3
 		WHERE bank_import."accountId" = $1 AND bank_import."id" = ANY($2::uuid[])
+			AND ${ownedBankAccountSql('$1', 'bank_account."id"')}
 			AND NOT EXISTS (
 				SELECT 1 FROM "bank_transactions" row
 				WHERE row."bankAccountId" = bank_account."id" AND row."importId" IS DISTINCT FROM bank_import."id"
@@ -1707,7 +1651,12 @@ function toSummary(
 type AccountStatements = ImportedAccount & {rows: AccountRows};
 
 function refuseBankConflicts(
-	statementsByAccount: ReadonlyArray<{bankIdentity: BankIdentity | null; fromFiles: boolean; rows: AccountRows}>,
+	statementsByAccount: ReadonlyArray<{
+		accountId: BankAccount['id'] | null;
+		bankIdentity: BankIdentity | null;
+		fromFiles: boolean;
+		rows: AccountRows;
+	}>,
 ): void {
 	const local = statementsByAccount.filter(({rows}) => !rows.iban && !rows.bank);
 	for (const {bankIdentity, fromFiles, rows} of local) {
@@ -1715,9 +1664,14 @@ function refuseBankConflicts(
 		const conflict = rows.bankEvidence.find(({identity}) => differentBanks(bankIdentity, identity));
 		if (conflict) throw new BankImportRefusalException('account_bank_conflict', conflict.file);
 	}
-	for (const {rows} of local) {
-		const conflict = rows.bankEvidence.find(({identity}, index) =>
-			rows.bankEvidence.slice(0, index).some((known) => differentBanks(known.identity, identity)),
+	const evidenceByAccount = new Map<BankAccount['id'] | number, AccountRows['bankEvidence']>();
+	for (const [index, {accountId, rows}] of local.entries()) {
+		const key = accountId ?? index;
+		evidenceByAccount.set(key, [...(evidenceByAccount.get(key) ?? []), ...rows.bankEvidence]);
+	}
+	for (const evidence of evidenceByAccount.values()) {
+		const conflict = evidence.find(({identity}, index) =>
+			evidence.slice(0, index).some((known) => differentBanks(known.identity, identity)),
 		);
 		if (conflict) throw new BankImportRefusalException('account_bank_conflict', conflict.file);
 	}
@@ -1738,12 +1692,16 @@ async function recordBankIdentities(
 		}
 	}
 	for (const [accountId, identity] of evidence) {
-		await manager.query(
-			`UPDATE "bank_accounts" SET "bankIdentity" = $3, "bankName" = $5
-			WHERE "id" = $1
-				AND "bankConnectionId" IN (SELECT "id" FROM "bank_connections" WHERE "accountId" = $2 AND "provider" = $4)`,
-			[accountId, ownerId, identity, BANK_CONNECTION_PROVIDERS.FILE, names.get(identity) ?? null],
-		);
+		await manager
+			.createQueryBuilder()
+			.update(BankAccount)
+			.set({...KEEP_UPDATED_AT, bankIdentity: identity, bankName: names.get(identity) ?? null})
+			.where('"id" = :accountId', {accountId})
+			.andWhere(ownedBankAccountSql(':ownerId', '"id"'), {ownerId})
+			.andWhere('"bankConnectionId" IN (SELECT "id" FROM "bank_connections" WHERE "provider" = :provider)', {
+				provider: BANK_CONNECTION_PROVIDERS.FILE,
+			})
+			.execute();
 	}
 	for (const {account} of statementsByAccount) {
 		account.bankIdentity = evidence.get(account.id) ?? account.bankIdentity;
@@ -1760,14 +1718,12 @@ async function importedAccountRoom(manager: EntityManager, ownerId: Account['id'
 
 class FileAccounts {
 	private readonly byKey = new Map<string, BankAccount>();
-	private readonly byBank = new Map<string, BankAccount>();
 
 	private constructor(accounts: readonly BankAccount[]) {
-		for (const account of accounts) this.add(account);
+		for (const account of accounts) this.register(accountKey(account.currency, account.providerAccountId), account);
 		for (const account of accounts) {
-			const bank = account.iban ? null : identityBankName(account.bankIdentity);
-			const ofBank = bank === null ? null : bankKey(account.currency, bank);
-			if (ofBank && !this.byBank.has(ofBank)) this.byBank.set(ofBank, account);
+			const bank = account.iban ? null : accountBank(account);
+			if (bank !== null) this.register(bankKey(account.currency, bank), account);
 		}
 	}
 
@@ -1794,27 +1750,30 @@ class FileAccounts {
 	}
 
 	find(rows: AccountRows): {account: BankAccount | null; identity: FileAccountIdentity} {
-		const identity = fileAccountIdentity(rows);
-		const exact = this.byKey.get(accountKey(rows.currency, identity.providerAccountId));
-		const ofBank = rows.bank ? this.byBank.get(bankKey(rows.currency, rows.bank)) : undefined;
-		return {account: exact ?? ofBank ?? null, identity};
+		return {account: this.byKey.get(fileAccountKey(rows)) ?? null, identity: fileAccountIdentity(rows)};
 	}
 
-	add(account: BankAccount): void {
-		const key = accountKey(account.currency, account.providerAccountId);
-		if (!this.byKey.has(key)) this.byKey.set(key, account);
-		const bank = fileAccountBank(account.providerAccountId, account.currency);
-		const ofBank = bank === null ? null : bankKey(account.currency, bank);
-		if (ofBank && !this.byBank.has(ofBank)) this.byBank.set(ofBank, account);
+	add(account: BankAccount, rows: AccountRows): void {
+		this.register(fileAccountKey(rows), account);
 	}
+
+	private register(key: string, account: BankAccount): void {
+		if (!this.byKey.has(key)) this.byKey.set(key, account);
+	}
+}
+
+function fileAccountKey(rows: AccountRows): string {
+	return rows.bank
+		? bankKey(rows.currency, rows.bank)
+		: accountKey(rows.currency, fileAccountIdentity(rows).providerAccountId);
 }
 
 function accountKey(currency: string, providerAccountId: string): string {
-	return `${currency}:${providerAccountId}`;
+	return `account:${currency}:${providerAccountId}`;
 }
 
 function bankKey(currency: string, bank: string): string {
-	return `${currency}:${bankNameKey(bank)}`;
+	return `bank:${currency}:${bankNameKey(bank)}`;
 }
 
 function statementBankEvidence(
@@ -1840,23 +1799,9 @@ function formatBank(
 	);
 }
 
-function matchingOf(target: Target, rows: AccountRows): 'confirmed' | 'betweenFiles' | 'plain' {
-	if (target.kind === 'synced') return target.confirmed ? 'confirmed' : 'plain';
-	return !target.bank && !!rows.iban && !rows.learnedBank ? 'betweenFiles' : 'plain';
-}
-
-function matchRows(
-	incoming: Parameters<typeof matchTransactions>[0],
-	candidates: readonly MatchExistingRow[],
-	matching: ReturnType<typeof matchingOf>,
-): {outcomes: MatchOutcome[]; referencesSetAside: boolean} {
-	if (matching === 'confirmed') return matchWithReferenceFallback(incoming, candidates, {pairLookAlikeGroups: true});
-	if (matching === 'betweenFiles')
-		return matchWithReferenceFallback(incoming, candidates, {
-			pairLookAlikeGroups: true,
-			minProbedRows: REFERENCE_FALLBACK_MIN_PROBED_ROWS_BETWEEN_FILES,
-		});
-	return {outcomes: matchTransactions(incoming, candidates), referencesSetAside: false};
+function matchingOf(target: Target, rows: AccountRows): MatchSituation {
+	if (target.kind === 'synced') return target.confirmed ? 'confirmedStatement' : 'plainStatement';
+	return !target.bank && !!rows.iban && !rows.learnedBank ? 'statementBetweenNumberings' : 'plainStatement';
 }
 
 type AccountStatement = {target: Target; rows: AccountRows};
@@ -1895,8 +1840,11 @@ async function matchOnAccount(
 		const matching = matchingOf(target, accountRows);
 		for (const part of accountRows.byFormat) {
 			const numbering = statementNumbering(part.format, part.layout);
-			const candidates = await findCandidates(part.rows, matching === 'betweenFiles' ? numbering : null);
-			const ladder = matchRows(part.rows.map(toMatchRow), candidates, matching);
+			const candidates = await findCandidates(
+				part.rows,
+				matching === 'statementBetweenNumberings' ? numbering : null,
+			);
+			const ladder = matchFor(matching, part.rows.map(toMatchRow), candidates);
 			const outcomes = decideOnFinalDays(part.rows, ladder.outcomes, finalDays);
 			const added = new Set(part.rows.filter((_, index) => outcomes[index].kind === 'new'));
 			const newRows = part.newestFirst.filter((row) => added.has(row));
@@ -1917,14 +1865,7 @@ async function previewCounts(
 	) => Promise<MatchExistingRow[]> | MatchExistingRow[],
 ): Promise<BankImportPreviewCounts> {
 	const added: Array<StoredMatchRow & Pick<BankTransaction, 'transactionDate'>> = [];
-	const counts: LadderCounts = {
-		rowsAdded: 0,
-		rowsMatchedByReference: sum(statements.map(({rows}) => rows.repeated.reference)),
-		rowsMatchedByBalance: sum(statements.map(({rows}) => rows.repeated.balance)),
-		rowsMatchedByDate: sum(statements.map(({rows}) => rows.repeated.date)),
-		rowsDoubtful: 0,
-		rowsNotInBank: 0,
-	};
+	const counts = startingCounts(statements.map(({rows}) => rows.repeated));
 	await matchOnAccount(
 		statements,
 		finalDays,
@@ -1959,7 +1900,7 @@ async function previewCounts(
 	);
 	return {
 		rowsAdded: counts.rowsAdded,
-		rowsAlreadyPresent: counts.rowsMatchedByReference + counts.rowsMatchedByBalance + counts.rowsMatchedByDate,
+		rowsAlreadyPresent: alreadyPresent(counts),
 		rowsDoubtful: counts.rowsDoubtful,
 		rowsNotInBank: counts.rowsNotInBank,
 	};
@@ -1992,16 +1933,7 @@ function matchWindow(rows: readonly NormalizedRow[]): MatchWindow | null {
 
 function toMatchCandidate(row: StoredMatchRow, numbering: string | null): MatchExistingRow {
 	return {
-		id: row.id,
-		createdAt: row.createdAt,
-		text: matchText(row.counterpartyName, row.description),
-		amount: row.amount,
-		currency: row.currency,
-		bookingDate: row.bookingDate,
-		valueDate: row.valueDate,
-		balanceAfter: row.balanceAfterAmount,
-		reference: row.entryReference,
-		source: row.importId,
+		...storedMatchCandidate(row),
 		sameNumbering:
 			row.importId !== null &&
 			(numbering === null || row.statementNumbering === null || row.statementNumbering === numbering),
@@ -2028,7 +1960,7 @@ function importNumbering({format, layout}: BankImport): string | null {
 function fileAccountIdentity({identifier, iban, bank, currency}: AccountRows): FileAccountIdentity {
 	if (bank) {
 		return {
-			providerAccountId: `${FILE_BANK_ACCOUNT_PREFIX}${bank}:${currency}`,
+			providerAccountId: fileBankAccountId(bank, currency),
 			hashSeed: `bank:${bank}:${currency}`,
 			name: `${bank} ${currency}`,
 		};
@@ -2042,17 +1974,8 @@ function fileAccountIdentity({identifier, iban, bank, currency}: AccountRows): F
 
 type FileAccountIdentity = {providerAccountId: string; hashSeed: string; name: string};
 
-const FILE_BANK_ACCOUNT_PREFIX = 'file-bank:';
-
-function fileAccountBank(providerAccountId: string, currency: string): string | null {
-	const suffix = `:${currency}`;
-	return providerAccountId.startsWith(FILE_BANK_ACCOUNT_PREFIX) && providerAccountId.endsWith(suffix)
-		? providerAccountId.slice(FILE_BANK_ACCOUNT_PREFIX.length, -suffix.length)
-		: null;
-}
-
-function fileBankAccountOf(providerAccountId: string, bank: string, currency: string): boolean {
-	const ofBank = fileAccountBank(providerAccountId, currency);
+function fileBankAccountOf(account: BankAccount, bank: string): boolean {
+	const ofBank = fileAccountBank(account);
 	return ofBank !== null && bankNameKey(ofBank) === bankNameKey(bank);
 }
 
@@ -2132,7 +2055,7 @@ function placedEvidence(rows: AccountRows, account: BankAccount, headerlessLayou
 	if (
 		!rows.bank ||
 		!rows.byFormat.every((part) => headerlessPart(part, headerlessLayouts)) ||
-		fileBankAccountOf(account.providerAccountId, rows.bank, rows.currency)
+		fileBankAccountOf(account, rows.bank)
 	) {
 		return rows;
 	}
@@ -2155,6 +2078,22 @@ function accountChoiceKey(bank: string, currency: string): string {
 	return `${bank}:${currency}`;
 }
 
+function byBankThenName(accounts: readonly BankAccount[], bank: string): BankAccount[] {
+	const bankRank = (account: BankAccount) => {
+		const ofAccount = accountBank(account);
+		return Number(ofAccount === null || bankNameKey(ofAccount) !== bankNameKey(bank));
+	};
+	const shownName = ({alias, details, name}: BankAccount) => alias || details || name || '';
+	return [...accounts].sort(
+		(left, right) =>
+			bankRank(left) - bankRank(right) ||
+			Number(!shownName(left)) - Number(!shownName(right)) ||
+			shownName(left).localeCompare(shownName(right), undefined, {sensitivity: 'base'}) ||
+			(left.cashAccountType ?? '').localeCompare(right.cashAccountType ?? '') ||
+			left.id.localeCompare(right.id),
+	);
+}
+
 function toAccountCandidate(account: BankAccount): BankImportAccountCandidate {
 	return {
 		bankAccountId: account.id,
@@ -2164,7 +2103,7 @@ function toAccountCandidate(account: BankAccount): BankImportAccountCandidate {
 		cashAccountType: account.cashAccountType,
 		maskedIdentifier: account.maskedIdentifier,
 		currency: account.currency,
-		bankName: account.bankConnection.aspspName.trim(),
+		bankName: accountBank(account) ?? UNKNOWN_BANK,
 		imported: account.bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE,
 	};
 }
@@ -2172,6 +2111,18 @@ function toAccountCandidate(account: BankAccount): BankImportAccountCandidate {
 function normalizeStoredIban(iban: string | null): string | null {
 	return iban ? iban.replace(/\s+/g, '').toUpperCase() : null;
 }
+
+const DOUBTFUL_CANDIDATE_COLUMNS = {
+	id: true,
+	bankAccountId: true,
+	transactionDate: true,
+	bookingDate: true,
+	valueDate: true,
+	amount: true,
+	currency: true,
+	displayDescription: true,
+	counterpartyName: true,
+} as const satisfies FindOptionsSelect<BankTransaction>;
 
 function toDoubtfulCandidate(transaction: BankTransaction): BankImportDoubtfulCandidate {
 	return {
@@ -2184,6 +2135,10 @@ function toDoubtfulCandidate(transaction: BankTransaction): BankImportDoubtfulCa
 		displayDescription: transaction.displayDescription,
 		counterpartyName: transaction.counterpartyName,
 	};
+}
+
+function byRowDay(left: {row: BankImportFileRow}, right: {row: BankImportFileRow}): number {
+	return (matchDay(left.row) ?? '').localeCompare(matchDay(right.row) ?? '');
 }
 
 function toFileRow(row: NormalizedRow): BankImportFileRow {
@@ -2200,20 +2155,19 @@ function toFileRow(row: NormalizedRow): BankImportFileRow {
 	};
 }
 
-export function toMatchRow(row: NormalizedRow) {
+function startingCounts(repeated: readonly RepeatedRows[]): LadderCounts {
 	return {
-		text: matchText(row.counterpartyName, row.description),
-		amount: row.amount,
-		currency: row.currency,
-		bookingDate: row.bookingDate,
-		valueDate: row.valueDate,
-		balanceAfter: row.balanceAfter,
-		reference: row.bankReference,
+		rowsAdded: 0,
+		rowsMatchedByReference: sum(repeated.map(({reference}) => reference)),
+		rowsMatchedByBalance: sum(repeated.map(({balance}) => balance)),
+		rowsMatchedByDate: sum(repeated.map(({date}) => date)),
+		rowsDoubtful: 0,
+		rowsNotInBank: 0,
 	};
 }
 
-function matchText(counterpartyName: string | null, description: string | null): string | null {
-	return [counterpartyName, description].filter(Boolean).join(' ') || null;
+function alreadyPresent(counts: LadderCounts): number {
+	return counts.rowsMatchedByReference + counts.rowsMatchedByBalance + counts.rowsMatchedByDate;
 }
 
 function addLadderCounts(counts: LadderCounts, outcomes: readonly ImportOutcome[]): void {

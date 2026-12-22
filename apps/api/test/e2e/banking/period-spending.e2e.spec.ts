@@ -1,7 +1,5 @@
 import {INestApplication} from '@nestjs/common';
-import type {PeriodSpending} from '@wisp/contracts';
-
-import {PERIOD_SPENDING_FUTURE_PERIOD} from '@modules/banking/api/constants/banking-messages.constants';
+import type {ScopedPeriodSpending} from '@wisp/contracts';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
@@ -26,7 +24,7 @@ describe('Period spending', () => {
 		await fixtures.bankAccounts.update({id: owner.bankAccount.id}, {transactionsFetchedThrough: fetchedThrough});
 		await fixtures.createTransactions(owner.bankAccount, rows);
 		const read = async (query: Record<string, string>) =>
-			(await owner.agent.get(PERIOD_SPENDING).query(query).expect(200)).body as PeriodSpending;
+			(await owner.agent.get(PERIOD_SPENDING).query(query).expect(200)).body as ScopedPeriodSpending;
 		return {...owner, read};
 	}
 
@@ -65,6 +63,8 @@ describe('Period spending', () => {
 			start: '2026-10-01',
 			end: '2026-10-31',
 			through: AS_OF,
+			excluded: {missingBaseAmount: 0},
+			scope: expect.objectContaining({from: '2026-10-01', through: AS_OF}),
 			firstDate: '2025-09-10',
 			lastCoveredDay: AS_OF,
 			comparisons: {
@@ -121,10 +121,9 @@ describe('Period spending', () => {
 				},
 			],
 			unspentCategories: [
-				{category: 'ENTERTAINMENT', spending: '0.00', usual: '0.00', previous: '0.00', lastYear: '0.00'},
 				{category: 'SHOPPING', spending: '0.00', usual: '10.00', previous: '60.00', lastYear: '0.00'},
 			],
-		} satisfies PeriodSpending);
+		});
 		expect((await other.read(OCTOBER)).total.spending).toBe('777.00');
 	});
 
@@ -152,7 +151,7 @@ describe('Period spending', () => {
 		expect(await read(OCTOBER)).toMatchObject({
 			through: null,
 			lastCoveredDay: '2026-09-20',
-			total: {spending: '0.00', usual: null, previous: null, lastYear: null},
+			total: {spending: null, usual: null, previous: null, lastYear: null},
 			categories: [],
 		});
 	});
@@ -188,7 +187,7 @@ describe('Period spending', () => {
 		});
 	});
 
-	it('counts no day of a month between two stretches of data, and a month they cover in part up to its last covered day', async () => {
+	it('leaves a month between two stretches of data unknown, and counts a month they cover in part through its end, comparing it with nothing', async () => {
 		const {read, bankAccount} = await ownerWith(
 			HISTORY.filter(({bookingDate}) => bookingDate! < '2026-04-20' || bookingDate! >= '2026-06-05'),
 		);
@@ -198,14 +197,15 @@ describe('Period spending', () => {
 		);
 
 		expect(await read({interval: 'month', period: '2026-04-01', asOf: AS_OF})).toMatchObject({
-			through: '2026-04-05',
+			through: '2026-04-30',
 			lastCoveredDay: AS_OF,
+			comparisons: {usual: null, previous: null, lastYear: null},
 			total: {spending: '30.00'},
 		});
 		expect(await read({interval: 'month', period: '2026-05-01', asOf: AS_OF})).toMatchObject({
 			through: null,
 			lastCoveredDay: AS_OF,
-			total: {spending: '0.00', usual: null, previous: null, lastYear: null},
+			total: {spending: null, usual: null, previous: null, lastYear: null},
 			categories: [],
 		});
 	});
@@ -260,6 +260,9 @@ describe('Period spending', () => {
 			.get(PERIOD_SPENDING)
 			.query({...OCTOBER, period: '2026-11-01'})
 			.expect(400);
-		expect(body.message).toBe(PERIOD_SPENDING_FUTURE_PERIOD);
+		expect(body).toMatchObject({
+			code: 'invalid_request',
+			fields: [{field: 'period', rule: "The period can't start after the given date."}],
+		});
 	});
 });

@@ -1,11 +1,11 @@
-import {expect, test} from '@playwright/test';
 import tsParser from '@typescript-eslint/parser';
 import {ESLint, Linter, RuleTester} from 'eslint';
 import {fileURLToPath} from 'node:url';
+import {describe, expect, test} from 'vitest';
 
 import design from '../../eslint-rules/design.js';
 
-RuleTester.describe = (name: string, body: () => void) => test.describe(name, body);
+RuleTester.describe = (name: string, body: () => void) => describe(name, body);
 RuleTester.it = (name: string, body: () => void) => test(name, body);
 RuleTester.itOnly = (name: string, body: () => void) => test.only(name, body);
 
@@ -301,7 +301,7 @@ exceptionTester.run('design/exceptions', design.rules.exceptions, {
   ],
 });
 
-test.describe('the app lint config', () => {
+describe('the app lint config', () => {
   const eslint = new ESLint({cwd: fileURLToPath(new URL('../..', import.meta.url))});
 
   async function ruleIds(code: string, filePath: string) {

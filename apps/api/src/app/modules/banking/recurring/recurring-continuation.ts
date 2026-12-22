@@ -20,7 +20,7 @@ export type ContinuationPair = {
 	joined: UndatedRecurringSeries;
 };
 
-export function joinContinuation(
+function joinContinuation(
 	older: UndatedRecurringSeries,
 	newer: UndatedRecurringSeries,
 	candidatesById: ReadonlyMap<string, RecurringCandidate>,
@@ -97,12 +97,9 @@ function fixedMonthlyContinuation(
 	)
 		return false;
 	if (new Set(rows.map(({bankAccountId}) => bankAccountId)).size !== 1) return false;
-	const purposes = new Set(rows.map(({category}) => category));
-	if (purposes.size !== 1 || purposes.has(null) || rows.some(isPersonTransferCategory)) return false;
-	if (isOrdinaryRetailExpense(older, candidatesById)) return false;
+	if (!sharesPayeeEvidence(rows) || isOrdinaryRetailExpense(older, candidatesById)) return false;
 	const price = parseCents(older.typicalAmount);
 	if (!hasSettledMonthlyPrice(oldRows, price) || newRows.some(({amountCents}) => amountCents !== price)) return false;
-	if (new Set(rows.flatMap(({recipientIbans}) => recipientIbans ?? [])).size > 1) return false;
 	const words = ({merchantKey, personTransfer}: RecurringCandidate) => {
 		const name = foldName(parseMerchantKey(merchantKey).name);
 		return (personTransfer ? name.replace(/^transfer (?:to|from)\s+/, '') : name).split(/[\s-]+/);
@@ -130,14 +127,21 @@ function compatible(
 	)
 		return false;
 	const rows = [...older.transactionIds, ...newer.transactionIds].map((id) => candidatesById.get(id)!);
-	if (new Set(rows.flatMap(({recipientIbans}) => recipientIbans ?? [])).size > 1) return false;
-	if (rows.some((row) => row.personTransfer || isPersonTransferCategory(row))) return false;
-	if (isOrdinaryRetailExpense(older, candidatesById) || isOrdinaryRetailExpense(newer, candidatesById)) return false;
-	const purposes = new Set(rows.map(({category}) => category));
-	if (purposes.size !== 1 || purposes.has(null)) return false;
+	if (!sharesPayeeEvidence(rows) || rows.some(({personTransfer}) => personTransfer)) return false;
+	if (isOrdinaryRetailExpense(older, candidatesById)) return false;
 	const oldPrice = parseCents(older.typicalAmount);
 	const newPrice = parseCents(newer.typicalAmount);
 	return nearAmount(newPrice, oldPrice);
+}
+
+function sharesPayeeEvidence(rows: readonly RecurringCandidate[]): boolean {
+	const purposes = new Set(rows.map(({category}) => category));
+	return (
+		purposes.size === 1 &&
+		!purposes.has(null) &&
+		!rows.some(isPersonTransferCategory) &&
+		new Set(rows.flatMap(({recipientIbans}) => recipientIbans ?? [])).size <= 1
+	);
 }
 
 function continuesName(olderSeries: UndatedRecurringSeries, newerSeries: UndatedRecurringSeries): boolean {

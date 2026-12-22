@@ -1,5 +1,4 @@
 import {createFileRoute, redirect, useNavigate} from '@tanstack/react-router';
-import {zodValidator} from '@tanstack/zod-adapter';
 import {useEffect, useRef} from 'react';
 import {toast} from 'sonner';
 
@@ -8,7 +7,7 @@ import {tokenSearchParamsSchema} from '@/features/auth/types/token.dto';
 
 export const Route = createFileRoute('/verify-email-change')({
   component: VerifyEmailChangeIndex,
-  validateSearch: zodValidator(tokenSearchParamsSchema),
+  validateSearch: tokenSearchParamsSchema,
   beforeLoad: ({context, search, location}) => {
     const hasValidParams = !!(search.token && search.email);
     if (!hasValidParams) {

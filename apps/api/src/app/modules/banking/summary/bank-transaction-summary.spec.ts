@@ -1,32 +1,13 @@
 import {
 	averageCents,
-	daysInMonth,
 	divideRounded,
 	formatCents,
 	medianCents,
 	parseCents,
 	periodWindows,
-	previousMonths,
 } from './bank-transaction-summary';
 
 describe('bank transaction summary', () => {
-	it.each([
-		['2026-01', 3, ['2025-10', '2025-11', '2025-12']],
-		['2026-10', 3, ['2026-07', '2026-08', '2026-09']],
-		['2026-03', 1, ['2026-02']],
-	])('lists the %s previous %s months oldest first', (month, count, expected) => {
-		expect(previousMonths(month, count)).toEqual(expected);
-	});
-
-	it.each([
-		['2026-02', 28],
-		['2028-02', 29],
-		['2026-09', 30],
-		['2026-10', 31],
-	])('counts the days of %s', (month, expected) => {
-		expect(daysInMonth(month)).toBe(expected);
-	});
-
 	it.each([
 		[0n, '0.00'],
 		[-1n, '-0.01'],

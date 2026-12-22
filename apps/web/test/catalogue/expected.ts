@@ -681,13 +681,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {
       sample: 'spending-chart',
-      part: '[data-testid="chart-pin"]',
+      part: '[data-chart-pin]',
       both: {height: 30, fontSize: 12.56, fontWeight: '600'},
       ...paint('color', INK),
     },
     {
       sample: 'spending-chart',
-      part: '[data-testid="chart-guide"] > span',
+      part: '[data-chart-guide] > span',
       both: {width: 13, height: 13},
       ...paint('backgroundColor', {
         light: '#c13360',

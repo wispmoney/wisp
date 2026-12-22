@@ -1,145 +1,170 @@
-import type {Page} from '@playwright/test';
-import type {BankTransactionCashFlow, PeriodSpending} from '@wisp/contracts';
+import type {Locator, Page} from '@playwright/test';
+import type {TestBankDataRequest} from '@wisp/contracts';
 
-import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
-import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
-import {API_URL, expect, test} from '../../fixtures';
+import {expect, test} from '../../fixtures';
 import {shownPeriod} from '../../utils/insights';
 import {boxOf, swipeDrawerDown} from '../../utils/layout';
 
-const intervalResponse = (page: Page, path: string, interval = 'month') =>
-  page.waitForResponse((response) => {
-    const url = new URL(response.url());
-    return url.pathname.endsWith(path) && url.searchParams.get('interval') === interval;
-  });
+const NOW = new Date('2026-10-01T12:00:00.000Z');
+const LONG_MERCHANT = 'Long Merchant Name';
 
-test.describe('Insights over the seeded history', () => {
-  test.use({storageState: VERIFIED_USER_AUTH_FILE, timezoneId: 'Europe/Amsterdam'});
+const TWO_MONTHS: TestBankDataRequest = {
+  accounts: [
+    {
+      transactionsFetchedThrough: '2026-08-26',
+      transactions: [
+        {
+          amount: '-80.00',
+          bookingDate: '2026-07-10',
+          counterpartyName: 'Example Market',
+          category: 'GROCERIES',
+          categoryStatus: 'COMPLETED',
+          categorySource: 'AI',
+        },
+        {
+          amount: '2000.00',
+          bookingDate: '2026-07-24',
+          counterpartyName: 'Example Employer',
+          category: 'INCOME',
+          categoryStatus: 'COMPLETED',
+          categorySource: 'AI',
+        },
+        {
+          amount: '-120.00',
+          bookingDate: '2026-08-05',
+          counterpartyName: 'Example Market',
+          category: 'GROCERIES',
+          categoryStatus: 'COMPLETED',
+          categorySource: 'AI',
+        },
+        {
+          amount: '-42.00',
+          bookingDate: '2026-08-19',
+          counterpartyName: LONG_MERCHANT,
+          description: `Online card payment at ${LONG_MERCHANT}, a description as long as banks send`,
+        },
+        {
+          amount: '2000.00',
+          bookingDate: '2026-08-20',
+          counterpartyName: 'Example Employer',
+          category: 'INCOME',
+          categoryStatus: 'COMPLETED',
+          categorySource: 'AI',
+        },
+        {
+          amount: '-4.00',
+          bookingDate: '2026-08-24',
+          counterpartyName: 'Example Cafe',
+          category: 'EATING_OUT',
+          categoryStatus: 'COMPLETED',
+          categorySource: 'AI',
+        },
+      ],
+    },
+  ],
+};
 
-  test.beforeEach(async ({page}) => {
-    await page.clock.setFixedTime(SEEDED_TRANSACTION_YEAR_NOW);
-  });
+test.use({timezoneId: 'Europe/Amsterdam'});
 
-  test('the Cash flow tab shows what the API says came in, went out and was left over in a month', async ({
-    page,
-  }) => {
-    await page.setViewportSize({width: 1440, height: 1000});
-    await page.goto('/trends?period=2026-08');
-    const cashFlow = intervalResponse(page, '/bank-transactions/cash-flow');
-    await page.getByRole('radio', {name: 'Cash flow'}).click();
-    await expect(page).toHaveURL('/trends?period=2026-08&tab=cash');
-    const flow = (await (await cashFlow).json()) as BankTransactionCashFlow;
-    const whole = (amount: number) =>
-      new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        currency: flow.baseCurrency ?? 'EUR',
-        maximumFractionDigits: 0,
-      }).format(Math.abs(amount));
-    const august = flow.periods.find((period) => period.start === '2026-08-01')!;
-    const [income, spending] = [Number(august.income), Number(august.spending)];
-    const leftOver = `${income < spending ? '−' : '+'}${whole(income - spending)}`;
-
-    await expect(page.getByTestId('left-over-figure')).toContainText(
-      `Left over so far${leftOver}Your data ends on 26 Aug`,
-    );
-    await expect(
-      page
-        .getByRole('region', {name: 'Left over each month'})
-        .getByRole('link', {name: /^August 2026/}),
-    ).toHaveAccessibleName(
-      new RegExp(`: \\${leftOver} left over, \\${whole(income)} in, \\${whole(spending)} out$`),
-    );
-    await page.reload();
-    await expect(page.getByRole('radio', {name: 'Cash flow'})).toBeChecked();
-    const moneyFlow = page.getByRole('region', {name: 'Where your money went', exact: true});
-    await expect(moneyFlow).toContainText('Your data covers only part of August 2026.');
-  });
-
-  test('a year’s spending equals what its transactions add up to, and a category’s page opens a month from its bar', async ({
-    page,
-  }) => {
-    await page.setViewportSize({width: 1440, height: 1000});
-    const spendingRead = intervalResponse(page, '/bank-transactions/period-spending', 'year');
-    await page.goto('/trends?period=2026');
-    const answer = await spendingRead;
-    const spending = (await answer.json()) as PeriodSpending;
-    const asOf = new URL(answer.url()).searchParams.get('asOf');
-    const flow = (await (
-      await page.request.get(
-        `${API_URL}/bank-transactions/cash-flow?interval=month&from=2026-01-01&to=${asOf}&asOf=${asOf}`,
-      )
-    ).json()) as BankTransactionCashFlow;
-    const whole = (cents: number) =>
-      new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        currency: flow.baseCurrency ?? 'EUR',
-        maximumFractionDigits: 0,
-      }).format(cents / 100);
-    const spent = flow.periods
-      .filter((period) => period.start >= '2026-01' && period.start < '2026-11')
-      .reduce((sum, period) => sum + Math.round(Number(period.spending) * 100), 0);
-    const figure = page.getByTestId('spending-figure');
-    await expect(figure).toContainText(`Spent so far, to 26 Aug${whole(spent)}`);
-
-    const categories = page.getByRole('region', {name: 'By category'});
-    await expect(categories.getByRole('listitem')).toHaveCount(spending.categories.length);
-    const [top] = spending.categories;
-    await categories.getByRole('listitem').first().getByRole('link').click();
-    await expect(page).toHaveURL(`/trends/categories/${top.category}?period=2026`);
-    await expect(page.getByTestId('category-figure').first()).toHaveText(
-      `Spent${whole(Math.round(Number(top.spending) * 100))}`,
-    );
-    const transactions = page.getByRole('region', {name: 'Transactions'});
-    const all = new URL(
-      (await transactions.getByRole('link', {name: 'Open in Transactions'}).getAttribute('href'))!,
-      page.url(),
-    ).searchParams;
-    expect(JSON.parse(all.get('categories')!)).toEqual([top.category]);
-
-    await page.getByRole('radio', {name: '12 months'}).click();
-    const perMonth = page.getByRole('list', {name: /^Spent per month, .+ to October 2026$/});
-    await expect(perMonth.getByRole('link', {name: /^September 2026:/})).toBeVisible();
-    const caption = await boxOf(perMonth.getByText('Sep', {exact: true}));
-    await page.mouse.click(caption.x + caption.width / 2, caption.y + caption.height / 2);
-    await expect(page).toHaveURL('/trends?period=2026-09');
-    await expect(page.getByRole('button', {name: 'Next month'})).toBeEnabled();
-    await page.getByRole('button', {name: 'Previous month'}).click();
-    await expect(page).toHaveURL('/trends?period=2026-08');
-    await expect(shownPeriod(page, 'August 2026')).toBeVisible();
-    await page.goBack();
-    await page.goBack();
-    await page.goBack();
-    await page.getByRole('main').getByRole('link', {name: 'Trends', exact: true}).click();
-    await expect(page).toHaveURL('/trends?period=2026');
-    await expect(shownPeriod(page, '2026')).toBeVisible();
-  });
-
-  for (const {width, details} of [
-    {width: 1440, details: 'complementary'},
-    {width: 900, details: 'dialog'},
-    {width: 390, details: 'dialog'},
-  ] as const)
-    test(`at ${width}px a merchant opens over the period from a category, and closes back to it`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({width, height: 844});
-      await page.goto('/trends/categories/UNCATEGORIZED?period=2026');
-      const name = 'Long Merchant Name';
-      await page
-        .getByRole('region', {name: 'Top merchants'})
-        .getByRole('button', {name: new RegExp(`^${name}`)})
-        .click();
-      const panel = page.getByRole(details, {name: 'Merchant'});
-      await expect(panel.getByRole('heading', {name})).toBeVisible();
-      await expect(page).toHaveURL(/\/trends\?period=2026&merchant=k_[0-9a-f]+$/);
-      await page.reload();
-      await expect(panel.getByRole('heading', {name})).toBeVisible();
-      if (width === 390) {
-        // Vaul: a drawer takes drags once it has been open half a second.
-        await page.clock.setFixedTime(new Date(SEEDED_TRANSACTION_YEAR_NOW.getTime() + 1000));
-        await swipeDrawerDown(page, panel);
-      } else await panel.getByRole('button', {name: 'Close merchant'}).click();
-      await expect(panel).toHaveCount(0);
-      await expect(page).toHaveURL('/trends?period=2026');
-    });
+test.beforeEach(async ({page, bankData}) => {
+  await bankData(TWO_MONTHS);
+  await page.clock.setFixedTime(NOW);
 });
+
+test('the Cash flow tab shows what came in, went out and was left over in a month', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await page.goto('/trends?period=2026-08');
+  await page.getByRole('radio', {name: 'Cash flow'}).click();
+  await expect(page).toHaveURL('/trends?period=2026-08&tab=cash');
+
+  await expect(page.getByRole('region', {name: 'Left over in August 2026 so far'})).toHaveText(
+    'Left over so far+€1,834Your data ends on 26 Aug',
+  );
+  await expect(
+    page
+      .getByRole('region', {name: 'Left over each month'})
+      .getByRole('link', {name: /^August 2026/}),
+  ).toHaveAccessibleName(/: \+€1,834 left over, €2,000 in, €166 out$/);
+  await page.reload();
+  await expect(page.getByRole('radio', {name: 'Cash flow'})).toBeChecked();
+  const moneyFlow = page.getByRole('region', {name: 'Where your money went', exact: true});
+  await expect(moneyFlow).toContainText('Your data covers only part of August 2026.');
+});
+
+test('a year’s spending adds up its transactions, and a category’s page opens a month from its bar', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1440, height: 1000});
+  await page.goto('/trends?period=2026');
+  await expect(page.getByRole('region', {name: 'Spent in 2026'})).toContainText(
+    'Spent so far, to 26 Aug€246',
+  );
+
+  const categories = page.getByRole('region', {name: 'By category'});
+  await expect(categories.getByRole('listitem')).toHaveText([
+    /^Groceries.*€200/,
+    /^Uncategorized.*€42/,
+    /^Eating out.*€4/,
+  ]);
+  await categories.getByRole('listitem').first().getByRole('link').click();
+  await expect(page).toHaveURL('/trends/categories/GROCERIES?period=2026');
+  const figures = page.getByRole('main').getByRole('definition');
+  await expect(figures.first()).toHaveText('€200');
+  const transactions = page.getByRole('region', {name: 'Transactions'});
+  const all = new URL(
+    (await transactions.getByRole('link', {name: 'Open in Transactions'}).getAttribute('href'))!,
+    page.url(),
+  ).searchParams;
+  expect(JSON.parse(all.get('categories')!)).toEqual(['GROCERIES']);
+
+  await page.getByRole('radio', {name: '12 months'}).click();
+  const perMonth = page.getByRole('list', {name: /^Spent per month, .+ to October 2026$/});
+  await expect(perMonth.getByRole('link', {name: 'August 2026 so far: €120'})).toBeVisible();
+  const caption = await boxOf(perMonth.getByText('Aug', {exact: true}));
+  await page.mouse.click(caption.x + caption.width / 2, caption.y + caption.height / 2);
+  await expect(page).toHaveURL('/trends?period=2026-08');
+  await expect(page.getByRole('button', {name: 'Next month'})).toBeEnabled();
+  await page.getByRole('button', {name: 'Previous month'}).click();
+  await expect(page).toHaveURL('/trends?period=2026-07');
+  await expect(shownPeriod(page, 'July 2026')).toBeVisible();
+  await page.goBack();
+  await page.goBack();
+  await page.goBack();
+  await page.getByRole('main').getByRole('link', {name: 'Trends', exact: true}).click();
+  await expect(page).toHaveURL('/trends?period=2026');
+  await expect(shownPeriod(page, '2026')).toBeVisible();
+});
+
+const closeByButton = (_page: Page, panel: Locator) =>
+  panel.getByRole('button', {name: 'Close merchant'}).click();
+async function closeBySwipe(page: Page, panel: Locator) {
+  // Vaul: a drawer takes drags once it has been open half a second.
+  await page.clock.setFixedTime(new Date(NOW.getTime() + 1000));
+  await swipeDrawerDown(page, panel);
+}
+
+for (const {width, details, close} of [
+  {width: 1440, details: 'complementary', close: closeByButton},
+  {width: 900, details: 'dialog', close: closeByButton},
+  {width: 390, details: 'dialog', close: closeBySwipe},
+] as const)
+  test(`at ${width}px a merchant opens over the period from a category, and closes back to it`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    await page.goto('/trends/categories/UNCATEGORIZED?period=2026');
+    await page
+      .getByRole('region', {name: 'Top merchants'})
+      .getByRole('button', {name: new RegExp(`^${LONG_MERCHANT}`)})
+      .click();
+    const panel = page.getByRole(details, {name: 'Merchant'});
+    await expect(panel.getByRole('heading', {name: LONG_MERCHANT})).toBeVisible();
+    await expect(page).toHaveURL(/\/trends\?period=2026&merchant=k_[0-9a-f]+$/);
+    await page.reload();
+    await expect(panel.getByRole('heading', {name: LONG_MERCHANT})).toBeVisible();
+    await close(page, panel);
+    await expect(panel).toHaveCount(0);
+    await expect(page).toHaveURL('/trends?period=2026');
+  });

@@ -1,0 +1,513 @@
+import type {Page} from '@playwright/test';
+import type {
+  BankTransactionCategory,
+  TestBankDataRequest,
+  TestBankDataResponse,
+  TestBankTransactionInput,
+} from '@wisp/contracts';
+import {randomUUID} from 'node:crypto';
+
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  expect,
+  rowParts,
+  settingsDialog,
+  sidebar,
+  test,
+  transactionDetails,
+  transactionList,
+  transactionRow,
+} from '../../fixtures';
+import {errorReply, holdRequests} from '../../utils/api-mocks';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  pageScroller,
+  swipeDrawerDown,
+  wheelPage,
+} from '../../utils/layout';
+import {openBankDetails} from '../../utils/transaction-details';
+
+// Playwright: page.route misses requests a service worker answers.
+test.use({serviceWorkers: 'block'});
+
+type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
+
+const NOW = new Date('2026-10-01T12:00:00.000Z');
+const COFFEE = 'Coffee shop';
+const DAILY_SPENDING: TestBankTransactionInput[] = [
+  {
+    amount: '-4.50',
+    transactionDate: '2026-08-24',
+    bookingDate: '2026-08-26',
+    description: COFFEE,
+    counterpartyName: 'Cafe',
+    transactionType: 'CARD_PAYMENT',
+    bankTransactionDescription: 'Card payment',
+    merchantCategoryCode: '5814',
+    balanceAfterAmount: '100.50',
+    balanceAfterCurrency: 'EUR',
+    instructedAmount: '4.50',
+    instructedCurrency: 'USD',
+    exchangeRate: '0.9234',
+    exchangeRateUnitCurrency: 'USD',
+    exchangeRateType: 'SPOT',
+    referenceNumber: 'reference-coffee',
+    referenceNumberScheme: 'RF',
+  },
+  {
+    amount: '100.00',
+    transactionDate: '2026-08-19',
+    bookingDate: '2026-08-20',
+    description: 'Salary',
+    counterpartyName: 'Employer',
+    transactionType: 'SALARY',
+  },
+  {
+    amount: '-12.50',
+    transactionDate: '2026-08-17',
+    bookingDate: '2026-08-18',
+    description: 'Provider purchase',
+    counterpartyName: 'Shop',
+    transactionType: 'CARD_PAYMENT',
+  },
+  ...Array.from({length: 9}, (_, index) => ({
+    amount: '-1.00',
+    bookingDate: `2026-08-${String(17 - index).padStart(2, '0')}`,
+    description: `Extra transaction ${index + 1}`,
+    counterpartyName: 'Provider',
+  })),
+];
+
+async function createDailySpending(bankData: BankData) {
+  const {bankAccounts} = await bankData({
+    bankName: 'Example Bank',
+    accounts: [{alias: 'Daily spending', transactions: DAILY_SPENDING}],
+  });
+  return bankAccounts[0].transactionIds[0];
+}
+
+const writeCategory = async (page: Page, id: string, category: BankTransactionCategory) =>
+  expect(
+    (
+      await page.request.patch(`${API_URL}/bank-transactions/${id}/category`, {
+        data: {category},
+        headers: APP_ORIGIN_HEADERS,
+      })
+    ).status(),
+  ).toBe(200);
+
+test.describe('the transaction list and its details', () => {
+  test.use({viewport: {width: 1280, height: 720}});
+
+  let coffeeId: string;
+
+  test.beforeEach(async ({page, bankData}) => {
+    coffeeId = await createDailySpending(bankData);
+    await page.clock.setFixedTime(NOW);
+  });
+
+  test('lists transactions by day beside their count, with a row still being categorized', async ({
+    page,
+  }) => {
+    await page.goto('/transactions');
+    const list = transactionList(page);
+    const coffee = transactionRow(page, COFFEE);
+    await expect(coffee.root).toBeVisible();
+    await expect(list.totalsCount).toHaveText('12 transactions');
+    const day = list.day('Monday 24 August');
+    await expect(day.getByRole('heading', {name: 'Mon 24 Aug', exact: true})).toBeVisible();
+    await expect(day.getByRole('listitem')).toContainText([COFFEE]);
+    await expect(coffee.line).toHaveText('Categorizing…');
+    await expect(coffee.account).toHaveCount(0);
+  });
+
+  test('a search that matches nothing says so, and Clear search and filters lists every transaction again', async ({
+    page,
+  }) => {
+    await page.goto('/transactions');
+    const list = transactionList(page);
+    const coffee = transactionRow(page, COFFEE);
+    await expect(coffee.root).toBeVisible();
+    await list.search.fill('does not exist');
+    await expect(page.getByRole('heading', {name: 'No matches', exact: true})).toBeVisible();
+    await expect(page.getByText('Try a merchant, note or exact amount.')).toBeVisible();
+    await expect(list.totals).toHaveCount(0);
+
+    await page.getByRole('button', {name: 'Clear search and filters'}).click();
+    await expect(coffee.root).toBeVisible();
+  });
+
+  test('a typed search reaches the address and stays there through a visit to Settings and Back', async ({
+    page,
+  }) => {
+    await page.goto('/transactions');
+    const list = transactionList(page);
+    await expect(transactionRow(page, COFFEE).root).toBeVisible();
+    await page.clock.install({time: NOW});
+    await list.search.fill(COFFEE);
+    await sidebar(page).settings.click();
+    await expect(settingsDialog(page).root).toBeVisible();
+    await page.clock.runFor(1000);
+    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await page.goBack();
+    await expect(settingsDialog(page).root).toBeHidden();
+    await page.clock.runFor(1000);
+    await expect(page).toHaveURL(/\/transactions\?search=Coffee(\+|%20)shop$/);
+    await expect(transactionList(page).rows).toHaveCount(1);
+    await expect(transactionRow(page, COFFEE).open).toBeEnabled();
+  });
+
+  test('opens a searched transaction in its details with its bank details folded, and closing takes it out of the address', async ({
+    page,
+  }) => {
+    await page.goto('/transactions?search=Coffee%20shop');
+    const coffee = transactionRow(page, COFFEE);
+    await coffee.open.click({position: {x: 8, y: 8}});
+    const details = transactionDetails(page);
+    await expect(page).toHaveURL(/\/transactions(?:\?.*)?$/);
+    expect(new URL(page.url()).searchParams.get('transactionId')).toBe(coffeeId);
+    await expect(details.root).toBeVisible();
+    await expect(details.heading(COFFEE)).toBeVisible();
+    await expect(details.amount).toHaveText('-€4.50');
+    await expect(details.facts).toHaveText('24 Aug 2026 · Daily spending');
+    await expect(details.category).toContainText('Categorizing…');
+    await expect(details.tags).toContainText('Add tag');
+    await expect(details.note).toContainText('Add note');
+    await expect(details.inTotals).toContainText('Spending');
+    await expect(details.bankDetails).toHaveAttribute('aria-expanded', 'false');
+    await expect(details.root.getByText('Original description', {exact: true})).toBeHidden();
+
+    await details.close.click();
+    await expect(details.root).toBeHidden();
+    expect(new URL(page.url()).searchParams.has('transactionId')).toBe(false);
+  });
+
+  test("a transaction's bank details show the bank's description, codes, balance, exchange rate and reference", async ({
+    page,
+  }) => {
+    await page.goto(`/transactions?transactionId=${coffeeId}`);
+    const details = transactionDetails(page);
+    await expect(details.heading(COFFEE)).toBeVisible();
+    await openBankDetails(page);
+    for (const [label, value] of [
+      ['Original description', COFFEE],
+      ['Transaction date', '24 Aug 2026'],
+      ['Booking date', '26 Aug 2026'],
+      ['Other party', 'Cafe'],
+      ['Transaction type', 'Card Payment'],
+      ['Account', 'Daily spending'],
+      ['Merchant category code', '5814'],
+      ['Provider classification', 'Card payment'],
+      ['Balance after transaction', '100.50 EUR'],
+      ['Instructed amount', '4.50 USD'],
+      ['Exchange rate', '1 USD ≈ 0.9234 EUR · SPOT'],
+      ['Payment reference', 'reference-coffee · RF'],
+    ])
+      await expect(details.bankFact(label)).toHaveText(value);
+  });
+});
+
+test('names each row by its concise payee and keeps the bank’s description in its details', async ({
+  page,
+  bankData,
+}) => {
+  const raw = [
+    'BEA, Google Pay Synthetic Market,PAS998 NR:TEST01, 01.01.30/10:00 SAMPLE',
+    'SEPA iDEAL/Wero IBAN: NL91ABNA0417164300 BIC: ABNANL2A Naam: Synthetic Shop Omschrijving: order-123 Kenmerk: 01-01-2030 10:00',
+    'SEPA Overboeking IBAN: GB33BUKB20201555555555 BIC: BUKBGB22 Naam: Synthetic Recipient Kenmerk: NOTPROVIDED',
+    'BEA, Synthetic Cafe,PAS997 NR:123456, 02.01.30/11:00 SAMPLE',
+    'A long bank description without a provider-specific structure that should use the available counterparty label',
+    'GEA, Betaalpas *Synthetic Bank,PAS998 NR:00000001, 03.01.30/12:00 SAMPLE-ATM1, Land: BEL',
+    'Transfer note: Google Pay shared dinner reimbursement for September',
+  ];
+  await bankData({
+    accounts: [
+      {
+        transactions: raw.map((description, index) => ({
+          amount: '-5.00',
+          bookingDate: `2026-08-2${8 - index}`,
+          description,
+          ...(index === 4 && {counterpartyName: 'Synthetic Counterparty'}),
+        })),
+      },
+    ],
+  });
+  await page.goto('/transactions');
+
+  const names = [
+    'Synthetic Market',
+    'Synthetic Shop',
+    'Synthetic Recipient',
+    'Synthetic Cafe',
+    'Synthetic Counterparty',
+    '*Synthetic Bank',
+    'Transfer note: Google Pay shared dinner reimbursement for September',
+  ];
+  const list = transactionList(page);
+  await expect(list.rows).toHaveCount(names.length);
+  for (const name of names) await expect(transactionRow(page, name).root).toBeVisible();
+  for (const description of raw.slice(0, 6))
+    await expect(page.getByRole('main')).not.toContainText(description);
+
+  await transactionRow(page, names[0]).open.click();
+  const details = transactionDetails(page);
+  await expect(details.heading(names[0])).toBeVisible();
+  await details.bankDetails.click();
+  await expect(details.root.getByText(raw[0], {exact: true})).toBeVisible();
+});
+
+test('reopens a transaction from the list and from its shareable address with what the server holds now', async ({
+  page,
+  bankData,
+}) => {
+  // WebKit: runs these animations slowly enough to pass the default timeout.
+  test.slow();
+  const coffeeId = await createDailySpending(bankData);
+  await page.setViewportSize({width: 1100, height: 500});
+  await page.goto('/transactions');
+
+  const list = transactionList(page);
+  const details = transactionDetails(page);
+  const scroller = pageScroller(page);
+  const lastRow = list.rows.last();
+  await expect(list.totalsCount).toHaveText('12 transactions');
+  await expect(lastRow).not.toBeInViewport();
+  await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  await expect(lastRow).toBeInViewport();
+  const rowTop = (await boxOf(lastRow)).y;
+  await rowParts(lastRow).open.click();
+  await expect(details.root).toBeVisible();
+  await animationsSettled(lastRow);
+  expect((await boxOf(lastRow)).y).toBeCloseTo(rowTop, 0);
+  await wheelPage(lastRow, -100);
+  const closeTop = (await boxOf(lastRow)).y;
+  await page.keyboard.press('Escape');
+  await expect(details.root).toBeHidden();
+  await animationsSettled(lastRow);
+  expect((await boxOf(lastRow)).y).toBeCloseTo(closeTop, 0);
+
+  const coffee = transactionRow(page, COFFEE);
+  await coffee.open.click();
+  const sharedUrl = page.url();
+  expect(new URL(sharedUrl).searchParams.get('transactionId')).toBe(coffeeId);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (id) =>
+          localStorage.getItem('wisp-offline-cache')?.includes(`["bank-transaction","${id}"]`),
+        coffeeId,
+      ),
+    )
+    .toBe(true);
+
+  await writeCategory(page, coffeeId, 'EATING_OUT');
+  await page.goto('/transactions');
+  await coffee.open.click();
+  await expect(details.category).toHaveText('CategoryEating out');
+
+  await writeCategory(page, coffeeId, 'GROCERIES');
+  await page.goto(sharedUrl);
+  await expect(details.root).toBeVisible();
+  await expect(details.category).toHaveText('CategoryGroceries');
+  expect(new URL(page.url()).searchParams.get('transactionId')).toBe(coffeeId);
+  await scroller.evaluate((element) =>
+    element.scrollTo(0, element.scrollHeight - element.clientHeight - 250),
+  );
+  await animationsSettled(lastRow);
+  const rows = await list.rows.all();
+  const bottoms = await Promise.all(
+    rows.map(async (row) => {
+      const box = await boxOf(row);
+      return box.y + box.height;
+    }),
+  );
+  const firstInView = rows[bottoms.findIndex((bottom) => bottom > 0)];
+  const sharedCloseTop = (await boxOf(firstInView)).y;
+  await details.close.click();
+  await expect(details.root).toBeHidden();
+  await animationsSettled(firstInView);
+  expect((await boxOf(firstInView)).y).toBeCloseTo(sharedCloseTop, 0);
+});
+
+for (const {viewport, dialogs, close} of [
+  {
+    viewport: {width: 1440, height: 900},
+    dialogs: 0,
+    close: (page: Page) => transactionDetails(page).close.click(),
+  },
+  {
+    viewport: {width: 393, height: 852},
+    dialogs: 1,
+    close: (page: Page) => swipeDrawerDown(page, transactionDetails(page).root),
+  },
+  {
+    viewport: {width: 320, height: 852},
+    dialogs: 1,
+    close: (page: Page) => swipeDrawerDown(page, transactionDetails(page).root),
+  },
+]) {
+  const openCoffee = async (page: Page, bankData: BankData) => {
+    const coffeeId = await createDailySpending(bankData);
+    await page.setViewportSize(viewport);
+    await page.goto('/transactions');
+    const coffee = transactionRow(page, COFFEE);
+    await coffee.open.click();
+    return {coffeeId, coffee, details: transactionDetails(page)};
+  };
+
+  test(`at ${viewport.width}px, a transaction’s details open from its row and fit, with its bank details in one column`, async ({
+    page,
+    bankData,
+  }) => {
+    const {coffeeId, details} = await openCoffee(page, bankData);
+    await expect(details.root).toBeVisible();
+    expect(new URL(page.url()).searchParams.get('transactionId')).toBe(coffeeId);
+    await expect(details.root.and(page.getByRole('dialog'))).toHaveCount(dialogs);
+    await expect(details.heading(COFFEE)).toBeVisible();
+    await expect(details.category).toBeVisible();
+    await expect(details.facts).toContainText('Daily spending');
+    await expect(details.amount).toBeVisible();
+    const facts = await openBankDetails(page);
+    expect(
+      await facts
+        .locator('dl')
+        .evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length),
+    ).toBe(1);
+    await expectNoHorizontalOverflow(page);
+    expect((await boxOf(details.root)).width).toBeLessThanOrEqual(viewport.width);
+  });
+
+  test(`at ${viewport.width}px, a transaction’s details scroll under a pinned Close button, and close back to the row`, async ({
+    page,
+    bankData,
+  }) => {
+    const {coffee, details} = await openCoffee(page, bankData);
+    await animationsSettled(details.root);
+    await openBankDetails(page);
+    const [closeBefore, amountBefore] = await Promise.all([
+      boxOf(details.close),
+      boxOf(details.amount),
+    ]);
+    await details.title.hover();
+    await page.mouse.wheel(0, 500);
+    // Browsers: a first scroll event can come before a wheel's scroll carries the content.
+    await expect.poll(async () => (await boxOf(details.amount)).y).toBeLessThan(amountBefore.y);
+    expect((await boxOf(details.close)).y).toBeCloseTo(closeBefore.y, 0);
+
+    await close(page);
+    await expect(details.root).toBeHidden();
+    expect(new URL(page.url()).searchParams.has('transactionId')).toBe(false);
+    await expect(coffee.open).toBeFocused();
+  });
+}
+
+test('a transaction says it is loading until its details arrive', async ({page, bankData}) => {
+  const coffeeId = await createDailySpending(bankData);
+  const release = await holdRequests(page, `**/bank-transactions/${coffeeId}`);
+  const details = transactionDetails(page);
+  const loading = details.root.getByRole('status', {name: 'Loading transaction'});
+  try {
+    await page.goto(`/transactions?transactionId=${coffeeId}`);
+    await expect(loading).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(details.amount).toHaveText('-€4.50');
+  await expect(loading).toHaveCount(0);
+});
+
+test('a transaction that fails to load shows a retryable error in its details', async ({
+  page,
+  bankData,
+}) => {
+  const coffeeId = await createDailySpending(bankData);
+  await errorReply(page, `**/bank-transactions/${coffeeId}`, {
+    body: {statusCode: 500, message: 'Internal server error'},
+  });
+  await page.goto('/transactions');
+  await transactionRow(page, COFFEE).open.click();
+  const details = transactionDetails(page);
+  await expect(
+    details.root.getByRole('heading', {name: "Couldn't load this transaction"}),
+  ).toBeVisible();
+  await expect(details.root.getByRole('button', {name: 'Try again'})).toBeVisible();
+});
+
+test('a shared address of a transaction that no longer exists says so', async ({
+  page,
+  bankData,
+}) => {
+  await createDailySpending(bankData);
+  await page.goto(`/transactions?transactionId=${randomUUID()}`);
+  const details = transactionDetails(page);
+  await expect(details.root.getByRole('heading', {name: 'Transaction not found'})).toBeVisible();
+  await expect(details.close).toBeVisible();
+});
+
+test('categorizes a transaction from its details, and the list shows the new category', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
+      {transactions: [{amount: '-10.00', bookingDate: '2026-09-11', description: 'Example Shop'}]},
+    ],
+  });
+  const colour = /--color-category-services/;
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  await expect(sidebar(page).navigation).toBeVisible();
+
+  const row = transactionRow(page, 'Example Shop');
+  await expect(row.line).toBeVisible();
+  await row.open.click();
+
+  const details = transactionDetails(page);
+  await details.category.click();
+  await expect(page.getByRole('option')).toHaveText([
+    'Cash withdrawal',
+    'Eating out',
+    'Education',
+    'Entertainment',
+    'Fees',
+    'Gifts and donations',
+    'Groceries',
+    'Health and fitness',
+    'Home improvement',
+    'Housing and utilities',
+    'Income',
+    'Insurance',
+    'Loans and debt',
+    'Personal care',
+    'Refund',
+    'Services',
+    'Shopping',
+    'Taxes and government',
+    'Transfer in',
+    'Transfer out',
+    'Transportation',
+    'Travel',
+  ]);
+  await expect(page.getByRole('option').filter({has: page.locator('svg')})).toHaveCount(22);
+  const services = details.option('Services');
+  await expect(services.locator('svg').first().locator('..')).toHaveAttribute('style', colour);
+  await services.click();
+  await details.update.click();
+
+  await expect(details.category).toContainText('Services');
+  await expect(details.category.locator('svg.lucide-handshake').locator('..')).toHaveAttribute(
+    'style',
+    colour,
+  );
+
+  await details.close.click();
+  await expect(details.root).toBeHidden();
+  await expect(row.line).toHaveText('Services');
+  await expect(row.categoryMark).toHaveAttribute('style', colour);
+  await row.open.click();
+  await expect(details.root).toBeVisible();
+  await expect(details.category).toHaveText('CategoryServices');
+});

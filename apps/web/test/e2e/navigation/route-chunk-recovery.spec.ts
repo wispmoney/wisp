@@ -1,8 +1,7 @@
-import type {Locator, Page, Route} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
-import {createAccount} from '../../data/account.data';
 import {expect, test} from '../../fixtures';
-import {fulfillJson, mockJson} from '../../utils/api-mocks';
+import {failChunkLoad, holdRequests, outsideService} from '../../utils/api-mocks';
 import {documentRequests} from '../../utils/documents';
 import {countAfterToasts} from '../../utils/toasts';
 
@@ -28,16 +27,6 @@ async function startRouteDownload(page: Page) {
   await expect(page).toHaveURL(termsPath);
 }
 
-async function holdResponse(page: Page, url: string, respond: (route: Route) => Promise<void>) {
-  let release!: () => void;
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(url, async (route) => {
-    await held;
-    await respond(route);
-  });
-  return release;
-}
-
 function recordUncancelledLeave(page: Page) {
   return page.evaluate(() => {
     window.dispatchEvent(new Event('beforeunload', {cancelable: true}));
@@ -45,12 +34,12 @@ function recordUncancelledLeave(page: Page) {
 }
 
 function mockDestination(page: Page) {
-  return page.route(destination, (route) =>
+  return outsideService(page, destination, (route) =>
     route.fulfill({contentType: 'text/html', body: '<h1>Example destination</h1>'}),
   );
 }
 
-async function navigateAndExpectDeparture(page: Page, documents: string[]) {
+async function expectDepartureTo(page: Page, documents: string[]) {
   await page.goto(destination);
   await expect(page.getByRole('heading', {name: 'Example destination'})).toBeVisible();
   expect(documents).toEqual([privacyPath, destination]);
@@ -70,24 +59,21 @@ async function expectMissingChunkRecovery(page: Page, documents: string[]) {
   expect(await reloadKeys(page)).toHaveLength(1);
 }
 
-test.use({
-  storageState: {cookies: [], origins: []},
-  serviceWorkers: 'block',
-});
+test.use({serviceWorkers: 'block'});
 
-test.beforeEach(async ({page}) => {
-  await mockJson(page, '**/accounts/me', createAccount());
-});
-
-test('leaving during the first page preload opens the new address', async ({page}) => {
+test('leaving during the first page preload opens the new address', async ({
+  page,
+  freshAccount: _account,
+}) => {
   const documents = documentRequests(page);
   await mockDestination(page);
-  const releasePrivacy = await holdResponse(page, privacyChunk, (route) =>
-    route.fulfill({
-      contentType: 'text/javascript',
-      body: "throw new TypeError('error loading dynamically imported module: Example route')",
-    }),
-  );
+  const releasePrivacy = await holdRequests(page, privacyChunk, {
+    then: (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: "throw new TypeError('error loading dynamically imported module: Example route')",
+      }),
+  });
 
   try {
     const downloadingPrivacy = page.waitForRequest(privacyChunk);
@@ -96,7 +82,7 @@ test('leaving during the first page preload opens the new address', async ({page
     await recordUncancelledLeave(page);
     releasePrivacy();
     await expectFailureMessage(page);
-    await navigateAndExpectDeparture(page, documents);
+    await expectDepartureTo(page, documents);
   } finally {
     releasePrivacy();
   }
@@ -104,10 +90,8 @@ test('leaving during the first page preload opens the new address', async ({page
 
 test('a missing login chunk during a leave does not reload the document', async ({page}) => {
   const documents = documentRequests(page);
-  const releaseAccount = await holdResponse(page, '**/accounts/me', (route) =>
-    fulfillJson(route, {message: 'Unauthorized'}, 401),
-  );
-  await page.route(loginChunk, (route) => route.fulfill({status: 404}));
+  const releaseAccount = await holdRequests(page, '**/accounts/me');
+  await failChunkLoad(page, loginChunk);
 
   try {
     const checkingAccount = page.waitForRequest('**/accounts/me');
@@ -125,33 +109,40 @@ test('a missing login chunk during a leave does not reload the document', async 
   }
 });
 
-test('leaving while a client route is downloading opens the new address', async ({page}) => {
+test('leaving while a client route is downloading opens the new address', async ({
+  page,
+  freshAccount: _account,
+}) => {
   const documents = documentRequests(page);
   await mockDestination(page);
-  const releaseTerms = await holdResponse(page, termsChunk, (route) => route.fallback());
+  const releaseTerms = await holdRequests(page, termsChunk);
 
   try {
     await startRouteDownload(page);
-    await navigateAndExpectDeparture(page, documents);
+    await expectDepartureTo(page, documents);
   } finally {
     releaseTerms();
   }
 });
 
-test('leaving opens the new address after a delayed chunk failure', async ({page}) => {
+test('leaving opens the new address after a delayed chunk failure', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  await page.clock.install();
   const documents = documentRequests(page);
   await mockDestination(page);
-  const releaseTerms = await holdResponse(page, termsChunk, (route) =>
-    route.fulfill({status: 404}),
-  );
+  const releaseTerms = await holdRequests(page, termsChunk, {
+    then: (route) => route.fulfill({status: 404}),
+  });
 
   try {
     await startRouteDownload(page);
     await recordUncancelledLeave(page);
-    await new Promise((resolve) => setTimeout(resolve, 4000));
+    await page.clock.runFor(4000);
     releaseTerms();
     await expectFailureMessage(page);
-    await navigateAndExpectDeparture(page, documents);
+    await expectDepartureTo(page, documents);
   } finally {
     releaseTerms();
   }
@@ -169,9 +160,10 @@ for (const {input, followLink} of [
 ]) {
   test(`following a link with ${input} after a stopped leave recovers its missing chunk`, async ({
     page,
+    freshAccount: _account,
   }) => {
     const documents = documentRequests(page);
-    await page.route(termsChunk, (route) => route.fulfill({status: 404}));
+    await failChunkLoad(page, termsChunk);
 
     await page.goto(privacyPath);
     const termsLink = page.getByRole('link', {name: 'Terms', exact: true}).first();
@@ -182,8 +174,10 @@ for (const {input, followLink} of [
   });
 }
 
-test('leaving preserves other preload failure payloads', async ({page}) => {
-  const release = await holdResponse(page, termsChunk, (route) => route.fulfill({status: 404}));
+test('leaving preserves other preload failure payloads', async ({page, freshAccount: _account}) => {
+  const release = await holdRequests(page, termsChunk, {
+    then: (route) => route.fulfill({status: 404}),
+  });
   try {
     await startRouteDownload(page);
     const messages = await page.evaluate(() => {
@@ -206,13 +200,13 @@ test('leaving preserves other preload failure payloads', async ({page}) => {
   }
 });
 
-test('a missing route chunk reloads once per tab', async ({page}) => {
+test('a missing route chunk reloads once per tab', async ({page, freshAccount: _account}) => {
   const documents = documentRequests(page);
   let missingResponses = 0;
-  await page.route(termsChunk, (route) => {
-    missingResponses++;
-    return route.fulfill({status: 404});
+  page.on('request', (request) => {
+    if (/\/assets\/terms-[^/]*\.js$/.test(request.url())) missingResponses++;
   });
+  await failChunkLoad(page, termsChunk);
 
   await page.goto(privacyPath);
   await page.getByRole('link', {name: 'Terms', exact: true}).first().click();
@@ -220,12 +214,17 @@ test('a missing route chunk reloads once per tab', async ({page}) => {
   await expectMissingChunkRecovery(page, documents);
 });
 
-test('a missing route chunk reloads after cancelling a leave', async ({page}) => {
+test('a missing route chunk reloads after cancelling a leave', async ({
+  page,
+  freshAccount: _account,
+}) => {
   const documents = documentRequests(page);
   let missingResponses = 0;
-  const release = await holdResponse(page, termsChunk, async (route) => {
-    missingResponses++;
-    await route.fulfill({status: 404});
+  const release = await holdRequests(page, termsChunk, {
+    then: async (route) => {
+      missingResponses++;
+      await route.fulfill({status: 404});
+    },
   });
 
   try {

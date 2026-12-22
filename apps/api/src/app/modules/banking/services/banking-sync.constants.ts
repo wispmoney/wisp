@@ -39,9 +39,9 @@ export const BANK_CONNECTION_PROVIDERS = {
 
 export const FILE_CONNECTION_ASPSP = {name: 'Imported files', country: 'ZZ'} as const;
 
-export const BANKING_DEFAULT_RETRY_AFTER_SECONDS = 6 * 60 * 60;
-export const BANKING_MIN_RETRY_AFTER_SECONDS = 15 * 60;
-export const BANKING_MAX_RETRY_AFTER_SECONDS = 24 * 60 * 60;
+const BANKING_DEFAULT_RETRY_AFTER_SECONDS = 6 * 60 * 60;
+const BANKING_MIN_RETRY_AFTER_SECONDS = 15 * 60;
+const BANKING_MAX_RETRY_AFTER_SECONDS = 24 * 60 * 60;
 export const BANKING_TRANSIENT_RETRY_BASE_MS = 15 * 60 * 1000;
 // Enable Banking: its FAQ says many banks serve about 90 days of transactions without the user present, once the
 // first hour after authorization has passed. No bank publishes its own limit.

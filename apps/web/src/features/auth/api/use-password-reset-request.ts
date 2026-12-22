@@ -1,5 +1,5 @@
 import {useMutation} from '@tanstack/react-query';
-import type {MessageResponse, PasswordResetRequest} from '@wisp/contracts';
+import type {PasswordResetRequest} from '@wisp/contracts';
 
 import {HttpError, api} from '@/utils/api';
 
@@ -9,9 +9,9 @@ export const usePasswordResetRequest = () => {
     isPending,
     isSuccess,
     reset,
-  } = useMutation<MessageResponse, HttpError, PasswordResetRequest>({
+  } = useMutation<void, HttpError, PasswordResetRequest>({
     mutationFn: async (dto: PasswordResetRequest) => {
-      return await api.post<MessageResponse>('/auth/reset-password/request', dto);
+      await api.post('/auth/reset-password/request', dto);
     },
   });
 

@@ -5,3 +5,7 @@ export function bankLogoReference(name: string, country: string): BankLogoRefere
 		metadataUrl: `/bank-connections/aspsps/logos/${encodeURIComponent(country)}/${Buffer.from(name).toString('base64url')}`,
 	};
 }
+
+export function bankLogoName(segment: string): string {
+	return Buffer.from(segment, 'base64url').toString('utf8');
+}

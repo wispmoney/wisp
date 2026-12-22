@@ -1,11 +1,10 @@
-import {ConflictException} from '@nestjs/common';
-import type {BankConnectionErrorCode} from '@wisp/contracts';
+import {HttpStatus} from '@nestjs/common';
+import {BANK_CONNECTION_ERROR_MESSAGES} from '@wisp/contracts';
 
-import {BANKING_BALANCE_FROM_BANK} from '../api/constants/banking-messages.constants';
+import {WispError} from '@core/errors/wisp-error';
 
-export class BalanceFromBankException extends ConflictException {
+export class BalanceFromBankException extends WispError {
 	constructor() {
-		const code: BankConnectionErrorCode = 'balance_from_bank';
-		super({statusCode: 409, error: 'Conflict', message: BANKING_BALANCE_FROM_BANK, code});
+		super(HttpStatus.CONFLICT, 'balance_from_bank', BANK_CONNECTION_ERROR_MESSAGES.balance_from_bank);
 	}
 }

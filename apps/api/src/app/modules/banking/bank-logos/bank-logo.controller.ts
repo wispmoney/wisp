@@ -3,6 +3,8 @@ import {Throttle, minutes} from '@nestjs/throttler';
 import type {BankLogo} from '@wisp/contracts';
 import {Response} from 'express';
 
+import {immutablePng} from '../logo-cache';
+import {bankLogoName} from './bank-logo-reference';
 import {BankLogoService} from './bank-logo.service';
 
 @Controller('bank-connections/aspsps/logos')
@@ -16,7 +18,7 @@ export class BankLogoController {
 		@Param('name') name: string,
 		@Res({passthrough: true}) response: Response,
 	): Promise<BankLogo> {
-		const logo = await this.logos.getMetadata(country, Buffer.from(name, 'base64url').toString('utf8'));
+		const logo = await this.logos.getMetadata(country, bankLogoName(name));
 		response.set('Cache-Control', 'private, max-age=86400');
 		return logo;
 	}
@@ -30,16 +32,6 @@ export class BankLogoController {
 		@Param('hash') hash: string,
 		@Res({passthrough: true}) response: Response,
 	): Promise<StreamableFile> {
-		const image = await this.logos.getImage(
-			country,
-			Buffer.from(name, 'base64url').toString('utf8'),
-			algorithm,
-			hash,
-		);
-		response.set({
-			'Cache-Control': 'private, max-age=31536000, immutable',
-			'Cross-Origin-Resource-Policy': 'same-site',
-		});
-		return new StreamableFile(image, {type: 'image/png', length: image.length});
+		return immutablePng(response, await this.logos.getImage(country, bankLogoName(name), algorithm, hash));
 	}
 }

@@ -1,19 +1,23 @@
 import type {BankTransactionReviewCounts} from '@wisp/contracts';
 import {useEffect, useSyncExternalStore} from 'react';
 
-import {writeStorage} from '@/utils/storage';
+import {useCurrentAccountId} from '@/hooks/use-current-account';
+import {readStorage, writeStorage} from '@/utils/storage';
 
-const DISMISSED_KEY = 'wisp-waiting-note-dismissed';
+const DISMISSED_KEY_PREFIX = 'wisp-waiting-note-dismissed:';
+const dismissedKey = (accountId: string) => DISMISSED_KEY_PREFIX + accountId;
+
+writeStorage('local', 'wisp-waiting-note-dismissed', null);
 
 type WaitingCounts = Pick<BankTransactionReviewCounts, 'waiting' | 'waitingUntil' | 'waitingLast'>;
 
-let closedThisPageLoad: string | null = null;
+const closedThisPageLoad = new Map<string, string>();
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
   const onStorage = (event: StorageEvent) => {
-    if (event.key === DISMISSED_KEY) listener();
+    if (event.key?.startsWith(DISMISSED_KEY_PREFIX)) listener();
   };
   window.addEventListener('storage', onStorage);
   return () => {
@@ -22,33 +26,36 @@ function subscribe(listener: () => void) {
   };
 }
 
-function readClosedThrough(): string | null {
-  try {
-    return localStorage.getItem(DISMISSED_KEY) ?? closedThisPageLoad;
-  } catch {
-    return closedThisPageLoad;
-  }
+function readClosedThrough(accountId: string | undefined): string | null {
+  if (!accountId) return null;
+  return readStorage('local', dismissedKey(accountId)) ?? closedThisPageLoad.get(accountId) ?? null;
 }
 
-function writeClosedThrough(value: string | null) {
-  writeStorage('local', DISMISSED_KEY, value || null);
-  closedThisPageLoad = value;
+function writeClosedThrough(accountId: string, value: string | null) {
+  writeStorage('local', dismissedKey(accountId), value || null);
+  if (value) closedThisPageLoad.set(accountId, value);
+  else closedThisPageLoad.delete(accountId);
   listeners.forEach((listener) => listener());
 }
 
-export function dismissWaitingNote(waitingLast: string) {
-  writeClosedThrough(waitingLast);
+export function useDismissWaitingNote() {
+  const accountId = useCurrentAccountId();
+  return (waitingLast: string) => {
+    if (accountId) writeClosedThrough(accountId, waitingLast);
+  };
 }
 
 export function useWaitingNoteDismissed(counts: WaitingCounts | undefined) {
-  const closedThrough = useSyncExternalStore(subscribe, readClosedThrough);
+  const accountId = useCurrentAccountId();
+  const closedThrough = useSyncExternalStore(subscribe, () => readClosedThrough(accountId));
   const dismissed =
     closedThrough !== null && counts?.waitingUntil != null && counts.waitingUntil <= closedThrough;
   useEffect(() => {
-    if (closedThrough === null || !counts) return;
-    if (!counts.waitingUntil || counts.waitingUntil > closedThrough) writeClosedThrough(null);
+    if (!accountId || closedThrough === null || !counts) return;
+    if (!counts.waitingUntil || counts.waitingUntil > closedThrough)
+      writeClosedThrough(accountId, null);
     else if (counts.waitingLast && counts.waitingLast > closedThrough)
-      writeClosedThrough(counts.waitingLast);
-  }, [closedThrough, counts]);
+      writeClosedThrough(accountId, counts.waitingLast);
+  }, [accountId, closedThrough, counts]);
   return dismissed;
 }

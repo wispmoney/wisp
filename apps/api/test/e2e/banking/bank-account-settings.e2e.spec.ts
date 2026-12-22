@@ -1,4 +1,5 @@
 import {INestApplication} from '@nestjs/common';
+import {BANK_CONNECTION_ERROR_MESSAGES} from '@wisp/contracts';
 import type {
 	BankBalanceTrend,
 	BankConnection as BankConnectionResponse,
@@ -15,6 +16,7 @@ import {McpReaderService} from '@modules/banking/services/mcp-reader.service';
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {refusal} from '../../utils/refusal';
 
 const AS_OF = '2026-08-31';
 const AUGUST = {'filter[date][from]': '2026-08-01', 'filter[date][to]': '2026-08-31'};
@@ -139,6 +141,7 @@ describe('Bank account settings', () => {
 			isHidden: false,
 		});
 		expect(await accountOf(agent, card.id)).toMatchObject({alias: 'Holiday card'});
+		expect(await accountOf(agent, owner.bankAccount.id)).toMatchObject({alias: null});
 		expect((await listed(agent, AUGUST)).find(({id}) => id === shop.id)).toMatchObject({
 			bankAccountName: 'Card account',
 			bankAccountAlias: 'Holiday card',
@@ -198,14 +201,9 @@ describe('Bank account settings', () => {
 		expect(
 			(after.summary as {categories: Array<{category: string}>}).categories.map(({category}) => category),
 		).toEqual(['GROCERIES']);
-		expect((after.cashFlow as {periods: Array<{spending: string}>}).periods.map(({spending}) => spending)).toEqual([
-			'0.00',
-			'0.00',
-			'0.00',
-			'0.00',
-			'0.00',
-			'20.00',
-		]);
+		expect(
+			(after.cashFlow as {periods: Array<{spending: string | null}>}).periods.map(({spending}) => spending),
+		).toEqual([null, null, null, null, null, '20.00']);
 		const parts = (after.breakdown as {periods: Array<{total: string; parts: Array<{key: string}>}>}).periods[0];
 		expect(parts).toMatchObject({total: '20.00'});
 		expect(parts.parts.map(({key}) => key)).toEqual(['GROCERIES']);
@@ -278,14 +276,22 @@ describe('Bank account settings', () => {
 		const crossedPath = `/bank-connections/${other.connection.id}/accounts/${card.id}`;
 
 		for (const path of [otherPath, crossedPath]) {
-			await owner.agent.patch(path).send({alias: 'Taken'}).expect(404);
-			await owner.agent.patch(path).send({isHidden: true}).expect(404);
-			await owner.agent.delete(path).send({confirmation: 'DELETE'}).expect(404);
+			await owner.agent.patch(path).send({alias: 'Taken'}).expect(404, refusal(404, 'bank_account_not_found'));
+			await owner.agent.patch(path).send({isHidden: true}).expect(404, refusal(404, 'bank_account_not_found'));
+			await owner.agent
+				.delete(path)
+				.send({confirmation: 'DELETE'})
+				.expect(404, refusal(404, 'bank_account_not_found'));
 		}
-		await owner.agent
+		const refused = await owner.agent
 			.delete(`/bank-connections/${owner.connection.id}/accounts/${card.id}`)
 			.send({confirmation: 'DELETE'})
 			.expect(409);
+		expect(refused.body).toEqual({
+			statusCode: 409,
+			code: 'synced_account_removal',
+			message: BANK_CONNECTION_ERROR_MESSAGES.synced_account_removal,
+		});
 		await owner.agent.delete(`/bank-connections/${owner.connection.id}/accounts/${card.id}`).send({}).expect(400);
 		for (const isHidden of ['yes', null]) {
 			await owner.agent

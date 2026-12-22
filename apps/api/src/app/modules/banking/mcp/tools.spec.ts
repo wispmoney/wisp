@@ -80,7 +80,6 @@ const INVALID_INPUTS: ToolCase[] = [
 	['spending_breakdown', {interval: 'month', by: 'merchant', from: '2040-01-01', to: '2040-01-02'}, 'dimension'],
 	['spending_breakdown', {interval: 'month', from: '2040-01-01', to: '2040-01-02'}, 'required dimension'],
 	['spending_breakdown', {interval: 'year', by: 'source', from: '2040-02-30', to: '2040-03-01'}, 'calendar date'],
-	['list_merchants', {search: '€'.repeat(201)}, 'merchant search length'],
 	['list_merchants', {offset: -1}, 'nonnegative offset'],
 	['list_merchants', {limit: 0}, 'merchant limit minimum'],
 	['list_merchants', {limit: 101}, 'merchant limit maximum'],
@@ -102,7 +101,6 @@ const INVALID_INPUTS: ToolCase[] = [
 	['search_transactions', {pageSize: 101}, 'page maximum'],
 	['search_transactions', {pageSize: 25}, 'DTO page-size enum'],
 	['search_transactions', {pageSize: 0}, 'page minimum'],
-	['search_transactions', {filters: {search: '€'.repeat(1001)}}, 'search length'],
 	['search_transactions', {filters: {search: '😀'.repeat(1001)}}, 'search length in characters'],
 	['search_transactions', {filters: {search: 7}}, 'string search'],
 	['search_transactions', {filters: {date: {from: '2040-04-31'}}}, 'calendar date'],
@@ -291,6 +289,20 @@ describe('MCP tool registration', () => {
 		expect(calls).toEqual([]);
 	});
 
+	it.each([
+		['list_merchants', {search: '€'.repeat(201)}, 'Search must contain at most 200 characters. at search'],
+		[
+			'search_transactions',
+			{filters: {search: '€'.repeat(1001)}},
+			'Search must contain at most 1000 characters. at filters.search',
+		],
+	])('refuses a %s search longer than its limit before reading, naming the limit: %j', async (name, args, rule) => {
+		const result = await call(name, args);
+		expect(result.isError).toBe(true);
+		expect(JSON.stringify(result.content)).toContain(rule);
+		expect(calls).toEqual([]);
+	});
+
 	it.each(
 		Object.entries(VALID_INPUTS).flatMap(([name, args]) =>
 			[
@@ -340,22 +352,25 @@ describe('MCP tool registration', () => {
 		expect(calls).toEqual([[method, [range]]]);
 	});
 
-	it.each([
-		[400, 'Wisp API HTTP 400: Wisp refused this request. Check the tool input.'],
-		[401, 'Wisp API HTTP 401: Wisp refused this access token. It may have expired.'],
-		[
-			403,
-			"Wisp API HTTP 403: This access token can't read this. Check the token's scope and the account's access.",
-		],
-		[404, "Wisp API HTTP 404: Wisp couldn't find this, or this access token can't read it."],
-		[422, 'Wisp API HTTP 422: Wisp refused this request. Check the tool input.'],
-		[429, 'Wisp API HTTP 429: Too many requests. Try again later.'],
-		[503, "Wisp API HTTP 503: Wisp couldn't read this data. Try again later."],
-	])('returns static error text when a read fails with HTTP %i', async (status, text) => {
-		respond = async () => {
-			throw new ToolReadError(status);
+	it('returns the error body of a coded refusal', async () => {
+		const body = {
+			statusCode: 400,
+			code: 'invalid_request',
+			message: "Wisp can't accept this request. Each entry in fields names a field and the rule it breaks.",
+			fields: [{field: 'asOf', rule: 'asOf must be a valid ISO 8601 date string'}],
 		};
-		expect(await call('get_merchant', {id: MERCHANT})).toEqual({isError: true, content: [{type: 'text', text}]});
+		respond = async () => {
+			throw new ToolReadError(body);
+		};
+		expect(await call('list_recurring', {asOf: '2040-01-01'})).toEqual({
+			isError: true,
+			content: [
+				{
+					type: 'text',
+					text: 'Wisp API HTTP 400: {"statusCode":400,"code":"invalid_request","message":"Wisp can\'t accept this request. Each entry in fields names a field and the rule it breaks.","fields":[{"field":"asOf","rule":"asOf must be a valid ISO 8601 date string"}]}',
+				},
+			],
+		});
 	});
 
 	it('returns static error text and logs only the error name and stack frames when a read fails unexpectedly', async () => {

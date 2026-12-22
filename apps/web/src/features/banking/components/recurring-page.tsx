@@ -27,6 +27,7 @@ import {useHasRail} from '@/hooks/use-has-rail';
 import {cn} from '@/utils/cn';
 import {keepInPlace, keepRowInView} from '@/utils/page-scroller';
 import {savedDataStatus} from '@/utils/query-status';
+import {readStorage, writeStorage} from '@/utils/storage';
 
 import {useGetRecurringSeries} from '../api/use-get-recurring-series';
 import type {RecurringSearch} from '../types/recurring-search';
@@ -76,10 +77,10 @@ function scrollToSection(id: string) {
 
 function useView() {
   const [view, setView] = useState<View>(() =>
-    sessionStorage.getItem(VIEW_KEY) === 'all' ? 'all' : 'month',
+    readStorage('session', VIEW_KEY) === 'all' ? 'all' : 'month',
   );
   const pick = (next: View) => {
-    sessionStorage.setItem(VIEW_KEY, next);
+    writeStorage('session', VIEW_KEY, next);
     setView(next);
   };
   return [view, pick] as const;
@@ -205,11 +206,9 @@ export function RecurringPage({
 
   const close = () => {
     keepRowInView(
-      'main [data-testid^="recurring-series-"]',
+      'main [data-series-key]',
       selected &&
-        document.querySelector<HTMLElement>(
-          `main [data-testid="recurring-series-${CSS.escape(selected.key)}"]`,
-        ),
+        document.querySelector<HTMLElement>(`main [data-series-key="${CSS.escape(selected.key)}"]`),
     );
     onChange({series: undefined, payment: undefined});
   };
@@ -608,7 +607,7 @@ function Summary({
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} data-testid='recurring-figure'>
+    <section aria-labelledby={id}>
       <p id={id} className='truncate text-body-small text-muted-foreground'>
         {label}
       </p>
@@ -758,7 +757,7 @@ type RowProps = {
 function Row({ctx, series, detail, amount, hint, hintTone = 'muted', done = false}: RowProps) {
   const selected = ctx.selectedKey === series.key;
   return (
-    <li data-testid={`recurring-series-${series.key}`}>
+    <li data-series-key={series.key}>
       <button
         type='button'
         onClick={(event) => ctx.onOpen(series.key, event.currentTarget)}

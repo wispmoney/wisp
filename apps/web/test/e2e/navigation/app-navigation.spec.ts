@@ -1,25 +1,38 @@
-import type {BankTransaction} from '@wisp/contracts';
+import type {BankTransactionCategoryUpdate, TestBankTransactionInput} from '@wisp/contracts';
 
 import {
-  HOME_REVIEW_COUNTS,
-  mockSyntheticHome,
-  monthTransactions,
-} from '../../data/home-history.data';
-import {expect, test} from '../../fixtures';
-import {fulfillJson, mockJson} from '../../utils/api-mocks';
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  expect,
+  sidebar,
+  test,
+  transactionDetails,
+} from '../../fixtures';
 import {boxOf, expectTheme, storeTheme} from '../../utils/layout';
-import {chooseCategory, transactionDetails} from '../../utils/transaction-details';
+import {chooseCategory} from '../../utils/transaction-details';
+
+test.use({timezoneId: 'Europe/Amsterdam'});
+
+const uncategorizedRows = (count: number): TestBankTransactionInput[] =>
+  Array.from({length: count}, (_, index) => ({
+    amount: `-${10 + index}.00`,
+    bookingDate: '2026-10-05',
+    description: `Example Shop ${index + 1}`,
+    category: null,
+    categoryStatus: 'FAILED',
+  }));
 
 test.describe('the Transactions count away from Home', () => {
-  test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
-
   for (const {uncategorized, text} of [
     {uncategorized: 3, text: '3'},
     {uncategorized: 120, text: '99+'},
   ]) {
-    test(`shows ${text} uncategorized as a quiet count at the item's end`, async ({page}) => {
-      await mockSyntheticHome(page, {reviewCounts: {...HOME_REVIEW_COUNTS, uncategorized}});
-      await mockJson(page, '**/bank-connections/aspsps', []);
+    test(`shows ${text} uncategorized as a quiet count at the item's end`, async ({
+      page,
+      bankData,
+    }) => {
+      await bankData({accounts: [{transactions: uncategorizedRows(uncategorized)}]});
+      await page.setViewportSize({width: 1440, height: 900});
       await page.goto('/accounts');
       const link = page
         .getByRole('navigation', {name: 'Primary'})
@@ -45,91 +58,88 @@ test.describe('the Transactions count away from Home', () => {
     });
   }
 
-  test('refreshes every five minutes, and right after a review on that page', async ({page}) => {
-    await mockSyntheticHome(page, {clock: 'installed'});
-    const [transaction] = monthTransactions('2026-10', 1).transactions;
-    let saved: BankTransaction = {...transaction, category: null, categoryStatus: 'FAILED'};
-    let reviewed = false;
+  test('refreshes every five minutes', async ({page, bankData}) => {
+    const {bankAccounts} = await bankData({accounts: [{transactions: uncategorizedRows(3)}]});
+    const [transactionId] = bankAccounts[0].transactionIds;
+    await page.clock.install({time: new Date('2026-11-05T12:00:00Z')});
     let reads = 0;
-    await page.route('**/bank-transactions/review-counts', (route) => {
-      reads++;
-      return fulfillJson(
-        route,
-        reviewed
-          ? {...HOME_REVIEW_COUNTS, categorizationFailed: 0, uncategorized: 2}
-          : HOME_REVIEW_COUNTS,
-      );
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/bank-transactions/review-counts') reads++;
     });
-    await page.route(`**/bank-transactions/${transaction.id}`, (route) =>
-      fulfillJson(route, saved),
-    );
-    await page.route(`**/bank-transactions/${transaction.id}/category-impact?**`, (route) =>
-      fulfillJson(route, {action: 'APPLY', category: 'TRAVEL', total: 0, transactions: []}),
-    );
-    await page.route(`**/bank-transactions/${transaction.id}/category`, (route) => {
-      reviewed = true;
-      saved = {...saved, category: 'TRAVEL', categoryStatus: 'COMPLETED', categorySource: 'MANUAL'};
-      return fulfillJson(route, saved);
-    });
-
-    await mockJson(page, '**/bank-connections/aspsps', []);
 
     await page.goto('/accounts');
     const nav = page.getByRole('navigation', {name: 'Primary'}).first();
     await expect(nav.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
     await expect.poll(() => reads).toBe(1);
+    const categorized = await page.request.patch(
+      `${API_URL}/bank-transactions/${transactionId}/category`,
+      {
+        data: {category: 'GROCERIES'} satisfies BankTransactionCategoryUpdate,
+        headers: APP_ORIGIN_HEADERS,
+      },
+    );
+    expect(categorized.status()).toBe(200);
     await page.clock.runFor(4 * 60_000);
     expect(reads).toBe(1);
+    await expect(nav.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
     await page.clock.runFor(61_000);
-    await expect.poll(() => reads).toBe(2);
+    await page.clock.resume();
+    const refreshed = nav.getByRole('link', {name: 'Transactions, 2 uncategorized'});
+    await expect(refreshed.getByText('2', {exact: true}).filter({visible: true})).toBeVisible();
+    expect(reads).toBe(2);
+  });
 
-    await page.goto(`/transactions?transactionId=${transaction.id}`);
+  test('refreshes right after a review on the Transactions page', async ({page, bankData}) => {
+    const {bankAccounts} = await bankData({accounts: [{transactions: uncategorizedRows(3)}]});
+    const [transactionId] = bankAccounts[0].transactionIds;
+
+    await page.goto(`/transactions?transactionId=${transactionId}`);
+    const nav = page.getByRole('navigation', {name: 'Primary'}).first();
+    await expect(nav.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
+    await chooseCategory(page, 'Travel');
     const details = transactionDetails(page);
-    await chooseCategory(details, 'Travel');
-    await details.getByRole('button', {name: 'Update 1 transaction'}).click();
-    await expect(details.getByTestId('transaction-category')).toContainText('Travel');
+    await details.update.click();
+    await expect(details.category).toContainText('Travel');
+    await page.keyboard.press('Escape');
     await expect(nav.getByRole('link', {name: 'Transactions, 2 uncategorized'})).toBeVisible();
   });
 });
 
 test.describe('the Wisp mark', () => {
-  test.use({storageState: {cookies: [], origins: []}, timezoneId: 'Europe/Amsterdam'});
-
   for (const theme of ['light', 'dark'] as const) {
     test(`the top bar shows the ${theme} wordmark 35px high at the page edge, a link to Home, and no mark below 1000px`, async ({
       page,
+      freshAccount: _account,
     }) => {
       await page.setViewportSize({width: 1280, height: 900});
       await storeTheme(page, theme);
-      await mockSyntheticHome(page);
       await page.goto('/trends');
       await expectTheme(page, theme);
-      const link = page.getByTestId('app-top-bar').getByRole('link', {name: 'Wisp home'});
-      const shown = link.locator('img').filter({visible: true});
+      const {topBar, wordmark} = sidebar(page);
+      const shown = wordmark.locator('img').filter({visible: true});
       await expect(shown).toHaveCount(1);
-      expect(await shown.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(
-        0,
-      );
-      const [mark, bar] = await Promise.all([boxOf(shown), boxOf(page.getByTestId('app-top-bar'))]);
+      await expect
+        .poll(() => shown.evaluate((image: HTMLImageElement) => image.naturalWidth))
+        .toBeGreaterThan(0);
+      const [mark, bar] = await Promise.all([boxOf(shown), boxOf(topBar)]);
       expect({x: mark.x, height: mark.height}).toEqual({x: 64, height: 35});
       expect(Math.abs(mark.y + mark.height / 2 - (bar.height - 1) / 2)).toBeLessThanOrEqual(0.5);
-      const other = await link.locator('img').filter({visible: false}).getAttribute('src');
-      expect(await shown.getAttribute('src')).not.toBe(other);
+      const other = await wordmark.locator('img').filter({visible: false}).getAttribute('src');
+      await expect(shown).not.toHaveAttribute('src', other!);
 
-      await link.click();
+      await wordmark.click();
       await expect(page).toHaveURL(/^https?:\/\/[^/]+\/(?:\?|$)/);
       await page.setViewportSize({width: 999, height: 900});
-      await expect(link).toBeHidden();
+      await expect(wordmark).toBeHidden();
     });
   }
 
   test('auth pages show the mark at 48px', async ({page}) => {
     await page.setViewportSize({width: 390, height: 844});
-    await page.route('**/accounts/me', (route) =>
-      fulfillJson(route, {message: 'Unauthorized'}, 401),
-    );
     await page.goto('/login');
-    const mark = await boxOf(page.getByRole('link', {name: 'Wisp home'}).locator('svg'));
+    const mark = await boxOf(
+      page.getByRole('link', {name: 'Wisp home'}).getByTestId('wisp-symbol'),
+    );
     expect(mark.width).toBe(48);
     expect(mark.height).toBe(48);
   });

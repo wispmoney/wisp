@@ -1,17 +1,19 @@
 import {useMutation} from '@tanstack/react-query';
-import type {MessageResponse, SignUpResendRequest} from '@wisp/contracts';
+import type {SignUpResendRequest} from '@wisp/contracts';
 import {toast} from 'sonner';
 
 import {HttpError, api} from '@/utils/api';
 
 export const useResendVerificationEmail = () => {
   const {mutateAsync: resendVerificationEmail, isPending} = useMutation<
-    MessageResponse,
+    void,
     HttpError,
     SignUpResendRequest
   >({
-    mutationFn: (body) => api.post<MessageResponse>('/auth/signup/resend', body),
-    onSuccess: (_reply, {email}) => {
+    mutationFn: async (body) => {
+      await api.post('/auth/signup/resend', body);
+    },
+    onSuccess: (_data, {email}) => {
       toast.success('New verification email sent', {description: `Check your inbox at ${email}.`});
     },
   });

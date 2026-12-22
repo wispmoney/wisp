@@ -1,0 +1,503 @@
+import type {Locator, Page} from '@playwright/test';
+import type {
+  MerchantGroupsResponse,
+  TestBankDataRequest,
+  TestBankDataResponse,
+  TestBankTransactionInput,
+} from '@wisp/contracts';
+
+import {TODAY, history, shopRow} from '../../data/test-bank-data.data';
+import {API_URL, expect, filterPanel, test, transactionList} from '../../fixtures';
+import {holdRequests} from '../../utils/api-mocks';
+import {animationsSettled, boxOf, expectNoHorizontalOverflow, outside} from '../../utils/layout';
+import {recordQueries} from '../../utils/requests';
+import {datesButton, filterChip} from '../../utils/transaction-filters';
+
+test.use({timezoneId: 'Europe/Amsterdam'});
+
+type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
+
+const scrollAreas = (layer: Locator) =>
+  layer.evaluate(
+    (root) =>
+      [...root.querySelectorAll('*')].filter(
+        (element) =>
+          /(auto|scroll)/.test(getComputedStyle(element).overflowY) &&
+          element.scrollHeight > element.clientHeight + 1,
+      ).length,
+  );
+
+const edgesOf = async (locator: Locator) => {
+  const {x, y, width, height} = await boxOf(locator);
+  return {left: x, top: y, right: x + width, bottom: y + height};
+};
+
+const rowFill = (option: Locator) =>
+  option.evaluate((element) => getComputedStyle(element, '::before').backgroundColor);
+const CLEAR = 'rgba(0, 0, 0, 0)';
+
+async function openHistory(page: Page, size = {width: 1440, height: 900}) {
+  await page.clock.setFixedTime(TODAY);
+  await page.setViewportSize(size);
+  await page.goto('/transactions');
+}
+
+async function openLayer(page: Page) {
+  const layer = filterPanel(page);
+  await layer.trigger.click();
+  await animationsSettled(layer.root);
+  return layer;
+}
+
+const paying = (description: string, amount: string): TestBankTransactionInput =>
+  shopRow(0, '2026-11-01', {description, amount});
+
+async function merchantId(page: Page, name: string) {
+  const response = await page.request.get(
+    `${API_URL}/merchants?search=${encodeURIComponent(name)}`,
+  );
+  const {merchants} = (await response.json()) as MerchantGroupsResponse;
+  return merchants.find((merchant) => merchant.name === name)!.id;
+}
+
+async function fourAccounts(bankData: BankData) {
+  await bankData({
+    accounts: [
+      {name: 'Example Current', transactions: history()},
+      {name: 'Example Savings'},
+      {name: 'Example Joint'},
+      {name: 'Example Closed', isActive: false},
+    ],
+  });
+}
+
+test('the Filters pop-up lists the filters, with category source and the order under More, and opens Dates in their place with Back returning to its row', async ({
+  page,
+  bankData,
+}) => {
+  await fourAccounts(bankData);
+  await openHistory(page);
+  const layer = await openLayer(page);
+  await expect(layer.heading('Filters')).toBeFocused();
+  await expect(layer.facets).toHaveText([
+    'DatesAll time',
+    'MerchantAny',
+    'CategoryAny',
+    'AmountAny',
+    'AccountAll',
+    'TypeAll',
+    'TagsAny',
+  ]);
+  await layer.more.click();
+  await expect(layer.more).toHaveCount(0);
+  await expect(layer.facets).toHaveCount(9);
+  await expect(layer.facet('Category source')).toHaveText('Category sourceAny');
+  await expect(layer.facet('Sort by')).toHaveText('Sort byNewest first');
+
+  await layer.facet('Dates').click();
+  await expect(layer.heading('Dates')).toBeFocused();
+  await expect(layer.facets).toHaveCount(0);
+  await layer.back.click();
+  await expect(layer.heading('Filters')).toBeVisible();
+  await expect(layer.facets).toHaveCount(9);
+  await expect(layer.facet('Dates')).toBeFocused();
+});
+
+test('Category opens in one scroll area under a search that stays put', async ({
+  page,
+  bankData,
+}) => {
+  await fourAccounts(bankData);
+  await openHistory(page);
+  const layer = await openLayer(page);
+  await layer.open('Dates');
+  await layer.open('Category');
+  await animationsSettled(layer.root);
+  await expect.poll(() => scrollAreas(layer.root)).toBe(1);
+  const search = layer.root.getByRole('combobox', {name: 'Find category'});
+  const searchBefore = await boxOf(search);
+  const last = layer.root.getByRole('option').last();
+  await expect(last).not.toBeInViewport();
+  await layer.root.getByRole('option').first().hover();
+  await page.mouse.wheel(0, 2000);
+  await expect(last).toBeInViewport();
+  expect((await boxOf(search)).y).toBeCloseTo(searchBefore.y, 0);
+});
+
+test('picked categories show on the Category row until Reset, and reach the list only once shown', async ({
+  page,
+  bankData,
+}) => {
+  await fourAccounts(bankData);
+  await openHistory(page);
+  const layer = await openLayer(page);
+  await layer.open('Category');
+  for (const name of ['Home improvement', 'Taxes and government']) await layer.option(name).click();
+  await layer.back.click();
+  await expect(layer.facet('Category')).toHaveText('CategoryHome improvement +1');
+  expect(await outside(layer.facet('Category'), '*')).toEqual([]);
+  await expect(page).not.toHaveURL(/categories=/);
+
+  await layer.open('Category');
+  await layer.reset.click();
+  await layer.back.click();
+  await expect(layer.facet('Category')).toHaveText('CategoryAny');
+
+  await layer.open('Category');
+  for (const name of ['Home improvement', 'Taxes and government']) await layer.option(name).click();
+  await layer.close();
+  await expect(filterChip(page, 'Home improvement, Taxes and government')).toBeVisible();
+  await expect(page).toHaveURL(/categories=/);
+});
+
+test('Account lists the active accounts in a shorter pop-up than Category, and hover marks one', async ({
+  page,
+  bankData,
+}) => {
+  await fourAccounts(bankData);
+  await openHistory(page);
+  const layer = await openLayer(page);
+  await layer.open('Category');
+  await animationsSettled(layer.root);
+  const fullHeight = (await boxOf(layer.root)).height;
+
+  await layer.open('Account');
+  const accounts = layer.root.locator('[aria-pressed]');
+  await expect(accounts).toHaveCount(3);
+  await expect(layer.root.getByRole('combobox')).toHaveCount(0);
+  await expect(accounts.first()).toHaveText('Example Current');
+  await expect.poll(async () => (await boxOf(layer.root)).height).toBeLessThan(fullHeight);
+  expect(await scrollAreas(layer.root)).toBe(0);
+  await accounts.nth(2).hover();
+  await expect.poll(() => rowFill(accounts.nth(2))).not.toBe(CLEAR);
+  expect(await rowFill(accounts.first())).toBe(CLEAR);
+});
+
+test('Escape goes back from an open filter to the row that opened it, then closes the pop-up and leaves the list as it was', async ({
+  page,
+  bankData,
+}) => {
+  await fourAccounts(bankData);
+  await openHistory(page);
+  const layer = await openLayer(page);
+  await layer.open('Category');
+  await layer.option('Home improvement').click();
+  await page.keyboard.press('Escape');
+  await expect(layer.heading('Filters')).toBeVisible();
+  await expect(layer.facet('Category')).toHaveText('CategoryHome improvement');
+  await expect(layer.facet('Category')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(layer.heading('Category')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(layer.facet('Category')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(layer.root).toBeHidden();
+  await expect(layer.trigger).toBeFocused();
+  await expect(page).not.toHaveURL(/categories=/);
+  await openLayer(page);
+  await expect(layer.facet('Category')).toHaveText('CategoryAny');
+});
+
+test('Sort by, opened from the order beside the list, shows every order in its pop-up and applies the one picked', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: history()}]});
+  await openHistory(page);
+  const layer = filterPanel(page);
+  await transactionList(page).totals.getByRole('button', {name: 'Newest first'}).click();
+  await expect(layer.heading('Sort by')).toBeVisible();
+  await expect(layer.back).toHaveCount(0);
+  await animationsSettled(layer.root);
+  const orders = layer.root.locator('[aria-pressed]');
+  await expect(orders).toHaveText([
+    'Newest first',
+    'Oldest first',
+    'Largest out first',
+    'Largest in first',
+  ]);
+  const pane = await edgesOf(layer.root);
+  for (const order of await orders.all()) {
+    const box = await edgesOf(order);
+    expect(box.top).toBeGreaterThanOrEqual(pane.top);
+    expect(box.bottom).toBeLessThanOrEqual(pane.bottom);
+  }
+  await orders.last().click();
+  await expect(layer.root).toBeHidden();
+  await expect(filterChip(page, 'Largest in first')).toBeVisible();
+});
+
+test('the pop-up’s layout holds as its filters open: a centred title, even option spacing, a value of ordinary length shown whole, and dates typed in two fields', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: history()}]});
+  await openHistory(page);
+  const layer = await openLayer(page);
+  const centre = async (locator: Locator) => {
+    const {left, right} = await edgesOf(locator);
+    return (left + right) / 2;
+  };
+  expect(await centre(layer.heading('Filters'))).toBeCloseTo(await centre(layer.root), 0);
+
+  await layer.open('Category');
+  await animationsSettled(layer.root);
+  expect(await centre(layer.heading('Category'))).toBeCloseTo(await centre(layer.root), 0);
+  const options = layer.root.getByRole('option');
+  const [first, second, third] = await Promise.all(
+    [0, 1, 2].map((index) => boxOf(options.nth(index))),
+  );
+  expect(second.y - first.y).toBeCloseTo(third.y - second.y, 1);
+
+  await layer.open('Category source');
+  await layer.choice('From your history').click();
+  await layer.back.click();
+  const source = layer.facet('Category source');
+  await expect(source).toHaveText('Category sourceFrom your history');
+  expect(
+    await source
+      .getByText('From your history')
+      .evaluate((element) => element.scrollWidth <= element.clientWidth),
+  ).toBe(true);
+
+  await layer.open('Dates');
+  const [from, to] = await Promise.all([
+    boxOf(layer.root.getByLabel('From')),
+    boxOf(layer.root.getByLabel('To')),
+  ]);
+  expect(from.y).toBe(to.y);
+  expect(from.width).toBeCloseTo(to.width, 0);
+  expect(to.x).toBeGreaterThan(from.x + from.width);
+});
+
+test('with more than eight bank accounts, Account narrows them from a search box, by name or bank', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: Array.from({length: 9}, (_, index) => ({
+      name: `Example account ${index + 1}`,
+      transactions: index === 0 ? history() : [],
+    })),
+  });
+  await bankData({
+    statementFiles: true,
+    accounts: [{name: 'Example Card', bankName: 'Example Bank'}],
+  });
+  await openHistory(page);
+  const panel = await filterPanel(page).open('Account');
+  await expect(panel.getByRole('option')).toHaveCount(10);
+  const search = panel.getByRole('combobox', {name: 'Find account'});
+  await search.fill('account 7');
+  await expect(panel.getByRole('option')).toHaveText([/Example account 7$/]);
+  await search.fill('Example Bank');
+  await expect(panel.getByRole('option')).toHaveText([/^Example Bank/]);
+  await panel.getByRole('option').click();
+  await filterPanel(page).close();
+  await expect(page).toHaveURL(/bankAccountIds=/);
+  await expect(filterChip(page, 'Example Bank')).toBeVisible();
+});
+
+test('a merchant picked in Filters is named on its row and its chip before its own lookup answers, and one set by a link once it has', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
+      {
+        transactions: [
+          ...history(),
+          paying('Example Bakery', '-500.00'),
+          paying('Example Bookshop', '-400.00'),
+        ],
+      },
+    ],
+  });
+  const bookshop = await merchantId(page, 'Example Bookshop');
+  const lookup = /\/merchants\/[^/?]+$/;
+  const releaseBakery = await holdRequests(page, lookup);
+  let releaseBookshop: Awaited<ReturnType<typeof holdRequests>> | undefined;
+  await openHistory(page);
+  const {chips} = transactionList(page);
+  try {
+    const panel = await filterPanel(page).open('Merchant');
+    await panel.getByRole('option', {name: 'Example Bakery', exact: true}).click();
+    await expect(filterPanel(page).facet('Merchant')).toHaveText('MerchantExample Bakery');
+    await expect.poll(() => releaseBakery.held.length).toBe(1);
+    await filterPanel(page).close();
+    await expect(chips).toHaveText(['Example Bakery']);
+    releaseBakery();
+
+    releaseBookshop = await holdRequests(page, lookup);
+    await page.goto(`/transactions?merchantGroup=${bookshop}`);
+    await expect.poll(() => releaseBookshop?.held.length).toBe(1);
+    await expect(chips).toHaveText(['One merchant']);
+    releaseBookshop();
+    await expect(chips).toHaveText(['Example Bookshop']);
+  } finally {
+    releaseBakery();
+    releaseBookshop?.();
+  }
+});
+
+test('a merchant set by a link is listed once and ticked in Filters, also when the list leaves it out, and Reset removes the filter', async ({
+  page,
+  bankData,
+}) => {
+  test.slow();
+  await bankData({
+    accounts: [
+      {
+        transactions: [
+          paying('Example Bakery', '-500.00'),
+          paying('Example Bookshop', '-400.00'),
+          ...Array.from({length: 48}, (_, index) =>
+            paying(
+              `Example Store ${String.fromCharCode(65 + Math.floor(index / 26), 65 + (index % 26))} Market`,
+              '-1.00',
+            ),
+          ),
+          paying('Example Payer', '1200.00'),
+        ],
+      },
+    ],
+  });
+  const [payer, bookshop] = [
+    await merchantId(page, 'Example Payer'),
+    await merchantId(page, 'Example Bookshop'),
+  ];
+  const release = await holdRequests(page, `**/merchants/${payer}`);
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.clock.setFixedTime(TODAY);
+  await page.goto(`/transactions?merchantGroup=${payer}`);
+  const panel = await filterPanel(page).open('Merchant');
+  const options = panel.getByRole('option');
+  const ticked = panel.getByRole('option', {selected: true});
+  try {
+    await expect(panel.getByText('Loading merchants…')).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(options).toHaveCount(51);
+  await expect(options.first()).toHaveText('Example Payer');
+  await expect(options.nth(1)).toHaveText('Example Bakery');
+  await expect(options.nth(2)).toHaveText('Example Bookshop');
+  await expect(ticked).toHaveText(['Example Payer']);
+
+  const search = panel.getByRole('combobox', {name: 'Find merchant'});
+  await search.fill('bak');
+  await expect(options).toHaveText(['Example Bakery']);
+  await search.fill('');
+  await expect(ticked).toHaveText(['Example Payer']);
+  await filterPanel(page).reset.click();
+  await expect(ticked).toHaveCount(0);
+  await filterPanel(page).close();
+  await expect(page).not.toHaveURL(/merchantGroup/);
+  await expect(transactionList(page).chips).toHaveCount(0);
+
+  await page.goto(`/transactions?merchantGroup=${bookshop}`);
+  await filterPanel(page).open('Merchant');
+  await expect(options).toHaveCount(50);
+  await expect(options.first()).toHaveText('Example Bakery');
+  await expect(options.nth(1)).toHaveText('Example Bookshop');
+  await expect(ticked).toHaveText(['Example Bookshop']);
+});
+
+test.describe('on a scaled display', () => {
+  test.use({deviceScaleFactor: 1.25});
+
+  for (const width of [1440, 1000]) {
+    test(`at ${width}px the Filters pop-up stays on screen with each filter open, its options scrolling inside and Show in reach`, async ({
+      page,
+      bankData,
+    }) => {
+      test.slow();
+      await bankData({
+        accounts: [{name: 'Example Current', transactions: history()}, {name: 'Example Savings'}],
+      });
+      await openHistory(page, {width, height: 700});
+      const layer = await openLayer(page);
+      for (const filter of ['Category', 'Type', 'Dates']) {
+        await layer.open(filter);
+        await animationsSettled(layer.root);
+        const box = await edgesOf(layer.root);
+        expect(box.left, `${filter}: on screen`).toBeGreaterThanOrEqual(0);
+        expect(box.right, `${filter}: on screen`).toBeLessThanOrEqual(width);
+        expect(box.top, `${filter}: on screen`).toBeGreaterThanOrEqual(0);
+        expect(box.bottom, `${filter}: on screen`).toBeLessThanOrEqual(700);
+        await expect(layer.show).toBeInViewport({ratio: 0.99});
+      }
+      await layer.open('Category');
+      await animationsSettled(layer.root);
+      const option = layer.option('Transfer out');
+      await layer.root.getByRole('option').first().hover();
+      await page.mouse.wheel(0, 2000);
+      await expect(option).toBeInViewport();
+      await option.click();
+      await layer.close();
+      await expect(page).toHaveURL(/TRANSFER_OUT/);
+    });
+  }
+});
+
+test('shows every filter in force as a removable chip, Home drills included, and Clear all removes them', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({accounts: [{transactions: history()}]});
+  const list = recordQueries(page, /\/bank-transactions$/);
+  const params = new URLSearchParams({
+    merchantGroup: `k_${'a'.repeat(32)}`,
+    incomeSource: 'Example Employer',
+    recurringSeriesKey: 'b'.repeat(32),
+    categoryStatuses: JSON.stringify(['FAILED']),
+    categories: JSON.stringify(['GROCERIES', 'SHOPPING', 'HEALTH']),
+    date: JSON.stringify({from: '2026-10-03', to: '2026-10-20'}),
+    baseAmount: 'PRESENT',
+    search: 'Example',
+    uncategorized: 'true',
+  });
+  await page.clock.setFixedTime(TODAY);
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto(`/transactions?${params}`);
+
+  const {chips, clearAll} = transactionList(page);
+  await expect(chips).toHaveText([
+    'One merchant',
+    'Groceries +2',
+    'Uncategorized',
+    'Categorization failed',
+    'Included in EUR totals',
+    'One recurring payment',
+    'Example Employer',
+  ]);
+  await expect(datesButton(page, '3 Oct 2026 – 20 Oct 2026')).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Filters · 7', exact: true})).toBeVisible();
+  await expect(chips.getByRole('button', {name: /^Edit /})).toHaveText([
+    'One merchant',
+    'Groceries +2',
+  ]);
+  await expect(chips.getByRole('button', {name: /^Remove /})).toHaveCount(7);
+  await expect(filterChip(page, 'Groceries, Shopping, Health and fitness')).toBeVisible();
+  await filterChip(page, 'One merchant').click();
+  await expect(page).not.toHaveURL(/merchantGroup/);
+  await expect.poll(() => list.last()?.has('filter[merchantGroup]')).toBe(false);
+  expect(list.last()?.get('filter[incomeSource]')).toBe('Example Employer');
+  await expect(chips).toHaveCount(6);
+  await expect(chips.getByRole('button', {name: /^Edit category, /})).toBeFocused();
+
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(chips).toHaveCount(6);
+  await expectNoHorizontalOverflow(page);
+  await clearAll.click();
+  await expect(chips).toHaveCount(0);
+  await expect(page).toHaveURL(/search=Example/);
+  await expect(page).toHaveURL(/[?&]date=/);
+  await expect(page).not.toHaveURL(/[?&](categories|baseAmount|incomeSource|uncategorized)=/);
+  await expect(clearAll).toHaveCount(0);
+
+  await page.goto(
+    `/transactions?${new URLSearchParams({incomeSource: 'INCOME:example employer'})}`,
+  );
+  await expect(chips).toHaveText(['example employer']);
+});

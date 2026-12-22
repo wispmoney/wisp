@@ -1,6 +1,5 @@
 import {useQuery, useQueryClient} from '@tanstack/react-query';
 import {createFileRoute, useNavigate, useRouter} from '@tanstack/react-router';
-import {zodValidator} from '@tanstack/zod-adapter';
 import {useEffect, useMemo, useState} from 'react';
 import {z} from 'zod';
 
@@ -56,7 +55,7 @@ const searchSchema = z.object({
 export const Route = createFileRoute('/accounts/')({
   head: pageHead('Accounts'),
   component: AccountsIndex,
-  validateSearch: zodValidator(searchSchema),
+  validateSearch: searchSchema,
   beforeLoad: ({context, location}) => {
     handleAuthenticatedRedirect(context, location);
   },

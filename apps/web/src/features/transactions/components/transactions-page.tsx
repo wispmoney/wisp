@@ -64,7 +64,7 @@ import {
   type BankTransactionSearchParams,
 } from '@/features/banking/types/bank-transaction';
 import {
-  dismissWaitingNote,
+  useDismissWaitingNote,
   useWaitingNoteDismissed,
 } from '@/features/banking/use-waiting-note-dismissed';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
@@ -141,6 +141,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const {reviewCounts} = useGetBankTransactionReviewCounts();
   const uncategorized = reviewCounts?.uncategorized ?? 0;
   const waitingClosed = useWaitingNoteDismissed(reviewCounts);
+  const dismissWaitingNote = useDismissWaitingNote();
 
   const selection = useRowSelection(
     rows.map(({id}) => id),

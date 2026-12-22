@@ -28,7 +28,12 @@ export const amountTextOf = (filters: Filters): AmountText => {
   };
 };
 
-export type AmountRead = {amount?: Filters['amount']; error?: string; shown?: string};
+export type AmountRead = {
+  amount?: Filters['amount'];
+  error?: string;
+  shown?: string;
+  waitsForTyping?: boolean;
+};
 
 export function readAmountText(text: AmountText): AmountRead {
   const min = toAmountBound(text.min);
@@ -40,7 +45,7 @@ export function readAmountText(text: AmountText): AmountRead {
   }
   if (min !== undefined && max !== undefined && min > max) {
     const error = 'The lowest amount is above the highest.';
-    return {error, shown: error};
+    return {error, shown: error, waitsForTyping: true};
   }
   return {amount: min === undefined && max === undefined ? undefined : {min, max}};
 }

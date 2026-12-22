@@ -1,4 +1,4 @@
-import {BANK_TRANSACTION_CATEGORIES, BankTransactionCategory} from '@wisp/contracts';
+import {BankTransactionCategory} from '@wisp/contracts';
 import type {SelectQueryBuilder, UpdateQueryBuilder, WhereExpressionBuilder} from 'typeorm';
 
 import type {BankTransaction} from '../bank-transaction.entity';
@@ -7,21 +7,16 @@ import {CLAIMABLE_CATEGORIZATION_STATUSES} from './bank-transaction-categorizati
 import {modelCategorizableSql} from './category-fields';
 
 export type ManualCategoryFollowUp = {action: 'APPLY'; category: BankTransactionCategory} | {action: 'RECHECK'};
-export type ManualCategoryFollowUpAction = ManualCategoryFollowUp['action'];
 
 export type ManualCategoryCounts = Map<BankTransactionCategory, number>;
-
-export const MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS = 500;
-
-export const REUSABLE_MANUAL_CATEGORIES: readonly BankTransactionCategory[] = BANK_TRANSACTION_CATEGORIES.filter(
-	(category) => category !== 'NEEDS_REVIEW',
-);
 
 export type UnjoinedBankTransactionQuery = SelectQueryBuilder<BankTransaction> | UpdateQueryBuilder<BankTransaction>;
 
 const FOLLOW_UP_STATUSES = [...CLAIMABLE_CATEGORIZATION_STATUSES, 'COMPLETED'] as const;
+const APPLY_CANDIDATE_SQL = '"category" IS DISTINCT FROM :followUpCategory';
+const RECHECK_CANDIDATE_SQL = `"categorySource" = 'HISTORY'`;
 
-export function getUnanimousCategory(counts: ManualCategoryCounts | undefined): BankTransactionCategory | null {
+function getUnanimousCategory(counts: ManualCategoryCounts | undefined): BankTransactionCategory | null {
 	return counts?.size === 1 ? [...counts.keys()][0] : null;
 }
 
@@ -51,9 +46,9 @@ export function whereManualCategoryFollowUpCandidates<T extends UnjoinedBankTran
 	query.where('"merchantKey" = :merchantKey', {merchantKey});
 	whereFollowUpWritable(query, accountId);
 	if (followUp.action === 'APPLY') {
-		query.andWhere('"category" IS DISTINCT FROM :followUpCategory', {followUpCategory: followUp.category});
+		query.andWhere(APPLY_CANDIDATE_SQL, {followUpCategory: followUp.category});
 	} else {
-		query.andWhere(`"categorySource" = 'HISTORY'`);
+		query.andWhere(RECHECK_CANDIDATE_SQL);
 	}
 	if (transactionIds) {
 		query.andWhere('id IN (:...followUpTransactionIds)', {followUpTransactionIds: transactionIds});
@@ -82,12 +77,10 @@ export function whereBulkCategoryFollowUpCandidates<T extends UnjoinedBankTransa
 	},
 ): T {
 	const apply =
-		applyMerchantKeys.length > 0
-			? `("merchantKey" IN (:...applyMerchantKeys) AND "category" IS DISTINCT FROM :followUpCategory)`
-			: null;
+		applyMerchantKeys.length > 0 ? `("merchantKey" IN (:...applyMerchantKeys) AND ${APPLY_CANDIDATE_SQL})` : null;
 	const recheck =
 		recheckMerchantKeys.length > 0
-			? `("merchantKey" IN (:...recheckMerchantKeys) AND "categorySource" = 'HISTORY')`
+			? `("merchantKey" IN (:...recheckMerchantKeys) AND ${RECHECK_CANDIDATE_SQL})`
 			: null;
 	query.where(`(${[apply, recheck].filter(Boolean).join(' OR ') || 'FALSE'})`, {
 		applyMerchantKeys,

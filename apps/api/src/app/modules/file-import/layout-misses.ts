@@ -7,7 +7,7 @@ import {Account} from '@modules/account/account.entity';
 import {BankImportLayoutMiss, LayoutMissOutcome} from './bank-import-layout-miss.entity';
 import type {StatementFormat} from './parsers/parse-result';
 
-export type LayoutMiss = {outcome: LayoutMissOutcome; refusalCode: BankImportErrorCode | null};
+type LayoutMiss = {outcome: LayoutMissOutcome; refusalCode: BankImportErrorCode | null};
 
 function verifiedBank(bankId: string | null): Bank | null {
 	return BANK_LIST.find((bank) => bank.id === bankId && bank.status === 'verified') ?? null;

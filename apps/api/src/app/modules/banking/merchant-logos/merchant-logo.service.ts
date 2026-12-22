@@ -1,11 +1,12 @@
 import {InjectQueue} from '@nestjs/bullmq';
-import {Injectable, Logger, NotFoundException, OnApplicationBootstrap} from '@nestjs/common';
+import {Injectable, Logger, OnApplicationBootstrap} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {Queue} from 'bullmq';
 import {createHash} from 'node:crypto';
 import {Brackets, DataSource, In, IsNull, LessThanOrEqual, Or, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {rawQuery} from '@core/database/raw-query';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
 import {
 	FETCH_MERCHANT_LOGO_JOB,
@@ -16,7 +17,8 @@ import {
 	RECONCILE_MERCHANT_LOGOS_JOB,
 } from '@core/queue/queue.constants';
 
-import {MERCHANT_LOGO_NOT_FOUND} from '../api/constants/banking-messages.constants';
+import {BankConnection} from '../bank-connection.entity';
+import {isInternalMovement, sqlInternalMovement} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {chunkArray, safeErrorName} from '../banking.utils';
 import {
@@ -37,6 +39,8 @@ import {
 import {AiLimitsService} from '../categorization/limits/ai-limits.service';
 import {ClaudeBankTransactionCategorizationProvider} from '../categorization/providers/claude-bank-transaction-categorization.provider';
 import merchantContract from '../categorization/providers/claude-merchant-contract.json';
+import {merchantLogoNotFound} from '../errors/banking-errors';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {LogoDevClient} from './logo-dev.client';
 import {toMerchantDomain} from './merchant-domain';
 import {findLogoColor} from './merchant-logo-color';
@@ -84,6 +88,12 @@ function failedFetchStatus(
 ): MerchantLogo['status'] {
 	if (logo.status === READY && !parked) return READY;
 	return exhausted ? MISSING : PENDING;
+}
+
+type SourcedIcon = MerchantLogoImage & {source: string};
+
+function largerIcon(current: SourcedIcon | null, candidate: SourcedIcon | null): SourcedIcon | null {
+	return candidate && candidate.size > (current?.size ?? 0) ? candidate : current;
 }
 
 function oneAccountPerCall(merchants: Merchant[]): Merchant[] {
@@ -146,9 +156,11 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 
 	async reconcile(): Promise<void> {
 		if (!this.canAcquire()) return;
-		const owners: {accountId: string}[] = await this.dataSource.query(
-			'SELECT DISTINCT "accountId" FROM bank_connections',
-		);
+		const owners = await this.dataSource
+			.getRepository(BankConnection)
+			.createQueryBuilder('connection')
+			.select('DISTINCT connection.accountId', 'accountId')
+			.getRawMany<{accountId: string}>();
 		for (const {accountId} of owners) await this.addMerchants(accountId);
 		await this.enqueuePendingIdentifications();
 		const due = await this.logos.find({
@@ -170,9 +182,10 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		const merchants = oneAccountPerCall(found);
 		if (merchants.length > 0 && (await this.aiLimits.freePoolStopped(merchants[0].accountId))) return;
 		const byId = new Map(merchants.map((merchant) => [merchant.id, merchant]));
+		const evidence = await this.evidenceRows(merchants);
 		const inputs: MerchantIdentificationInput[] = [];
 		for (const merchant of merchants) {
-			const input = await this.toIdentificationInput(merchant);
+			const input = this.toIdentificationInput(merchant, evidence.get(merchant.key) ?? []);
 			if (input === WAITING) continue;
 			if (input) inputs.push(input);
 			else
@@ -213,11 +226,13 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 					},
 				);
 				if (affected && merchant.kind !== result.kind)
-					await manager.query(
-						`INSERT INTO "bank_history_changes" ("accountId", "transactionId") VALUES ($1, txid_current())
-						ON CONFLICT DO NOTHING`,
-						[merchant.accountId],
-					);
+					await manager
+						.createQueryBuilder()
+						.insert()
+						.into('bank_history_changes', ['accountId', 'transactionId'])
+						.values({accountId: merchant.accountId, transactionId: () => 'txid_current()'})
+						.orIgnore()
+						.execute();
 			});
 			if (logo?.status === PENDING) await this.enqueueLogo(logo.id);
 		}
@@ -239,11 +254,8 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 				() => null,
 			);
 		const keepConfirmed = !homepage && logo.status === READY && logo.homepageLoaded;
-		let icon: (MerchantLogoImage & {source: string}) | null = null;
+		let icon: SourcedIcon | null = null;
 		let askLogoDevAfterMs: number | null = null;
-		const larger = (candidate: (MerchantLogoImage & {source: string}) | null) => {
-			if (candidate && candidate.size > (icon?.size ?? 0)) icon = candidate;
-		};
 		if (!homepage?.parked) {
 			const logoDev = await this.logoDev.findLogo(logo.domain);
 			if (logoDev.status === 'later') askLogoDevAfterMs = logoDev.retryAfterMs;
@@ -251,11 +263,14 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 				const image = await this.fetchIconFrom(logoDev.url);
 				if (image) icon = {...image, size: logoDev.size, source: logoDev.url.split('?')[0]};
 			}
-			if (keepConfirmed && (icon?.size ?? 0) < (logo.sourceSize ?? 0)) icon = null;
-			if (!keepConfirmed && (icon?.size ?? 0) < MERCHANT_LOGO_SIZE)
-				larger(await this.fetchSiteIcon(homepage, origin));
-			if (!keepConfirmed && (icon?.size ?? 0) < MERCHANT_LOGO_SIZE)
-				larger(await this.fetchIconFrom(`${FAVICON_SERVICE_URL}${logo.domain}.ico`));
+			if (keepConfirmed) {
+				if ((icon?.size ?? 0) < (logo.sourceSize ?? 0)) icon = null;
+			} else {
+				if ((icon?.size ?? 0) < MERCHANT_LOGO_SIZE)
+					icon = largerIcon(icon, await this.fetchSiteIcon(homepage, origin));
+				if ((icon?.size ?? 0) < MERCHANT_LOGO_SIZE)
+					icon = largerIcon(icon, await this.fetchIconFrom(`${FAVICON_SERVICE_URL}${logo.domain}.ico`));
+			}
 		}
 		const now = new Date();
 		if (icon) {
@@ -295,14 +310,13 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		const logos = await this.logos
 			.createQueryBuilder('logo')
 			.select(['logo.id', 'logo.version'])
+			.addSelect('logo.image')
 			.where('logo.status = :ready AND logo.version IS NOT NULL', {ready: READY})
 			.andWhere('logo.mainColorVersion IS DISTINCT FROM logo.version')
 			.limit(COLOR_BATCH_SIZE)
 			.getMany();
-		for (const {id, version} of logos) {
-			const stored = await this.logos.findOne({select: {id: true, image: true}, where: {id, version: version!}});
-			if (!stored) continue;
-			const mainColor = stored.image && (await this.findColor(id, stored.image));
+		for (const {id, version, image} of logos) {
+			const mainColor = image && (await this.findColor(id, image));
 			await this.logos.update({id, version: version!}, {mainColor, mainColorVersion: version});
 		}
 		if (logos.length === COLOR_BATCH_SIZE) await this.enqueueSafely(FILL_MERCHANT_LOGO_COLORS_JOB);
@@ -322,9 +336,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 	): Promise<Map<string, {url: string; color: string | null}>> {
 		const shown = new Map<string, {url: string; color: string | null}>();
 		if (!this.isEnabled()) return shown;
-		const merchantRows = transactions.filter(
-			({ownTransferEvidence, financialEventType}) => !ownTransferEvidence && !financialEventType,
-		);
+		const merchantRows = transactions.filter((transaction) => !isInternalMovement(transaction));
 		const keys = [...new Set(merchantRows.map(({merchantKey}) => getMerchantKeyName(merchantKey)))].filter(
 			(key): key is string => key !== null,
 		);
@@ -361,7 +373,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 	}
 
 	async getLogoImage(accountId: string, logoId: string, version: string): Promise<Buffer> {
-		if (!this.isEnabled()) throw new NotFoundException(MERCHANT_LOGO_NOT_FOUND);
+		if (!this.isEnabled()) throw merchantLogoNotFound();
 		const logo = await this.logos
 			.createQueryBuilder('logo')
 			.addSelect('logo.image')
@@ -375,21 +387,21 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 				accountId,
 				identified: IDENTIFIED,
 			})
+			.limit(1)
 			.getOne();
-		if (!logo?.image) throw new NotFoundException(MERCHANT_LOGO_NOT_FOUND);
+		if (!logo?.image) throw merchantLogoNotFound();
 		return logo.image;
 	}
 
 	private async addMerchants(accountId: string, transactionIds?: readonly string[]): Promise<void> {
-		await this.dataSource.query(
+		await rawQuery(
+			this.dataSource.manager,
 			`INSERT INTO merchants ("accountId", key)
-			SELECT DISTINCT c."accountId", merchant.name
+			SELECT DISTINCT $1::uuid, merchant.name
 			FROM bank_transactions t
-			JOIN bank_accounts a ON a.id = t."bankAccountId"
-			JOIN bank_connections c ON c.id = a."bankConnectionId"
 			CROSS JOIN LATERAL (SELECT substring(t."merchantKey" from position(':' in t."merchantKey") + 1) AS name) merchant
-			WHERE c."accountId" = $1 AND ($2::uuid[] IS NULL OR t.id = ANY($2::uuid[]))
-				AND t."ownTransferEvidence" IS NULL AND t."financialEventType" IS NULL
+			WHERE ${ownedBankAccountSql('$1', 't."bankAccountId"')} AND ($2::uuid[] IS NULL OR t.id = ANY($2::uuid[]))
+				AND NOT ${sqlInternalMovement('t')}
 				AND merchant.name <> ''
 			ON CONFLICT ("accountId", key) DO NOTHING`,
 			[accountId, transactionIds ?? null],
@@ -426,10 +438,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		}
 	}
 
-	private async fetchSiteIcon(
-		homepage: Homepage | null,
-		origin: string,
-	): Promise<(MerchantLogoImage & {source: string}) | null> {
+	private async fetchSiteIcon(homepage: Homepage | null, origin: string): Promise<SourcedIcon | null> {
 		const manifest = homepage?.manifest
 			? await this.fetcher
 					.fetch(toPublicHttpsUrl(homepage.manifest.replace(/^http:/i, 'https:')).href, {
@@ -442,16 +451,15 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 						() => [],
 					)
 			: [];
-		let best: (MerchantLogoImage & {source: string}) | null = null;
+		let best: SourcedIcon | null = null;
 		for (const url of iconCandidates(homepage, origin, manifest)) {
-			const icon = await this.fetchIconFrom(url);
-			if (icon && icon.size > (best?.size ?? 0)) best = icon;
+			best = largerIcon(best, await this.fetchIconFrom(url));
 			if ((best?.size ?? 0) >= MERCHANT_LOGO_SIZE) break;
 		}
 		return best;
 	}
 
-	private async fetchIconFrom(url: string): Promise<(MerchantLogoImage & {source: string}) | null> {
+	private async fetchIconFrom(url: string): Promise<SourcedIcon | null> {
 		try {
 			const response = await this.fetcher.fetch(toPublicHttpsUrl(url).href, {
 				accept: 'image/*',
@@ -489,25 +497,28 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		);
 	}
 
-	private async identifiedCompany(result: MerchantIdentification, accountId: string): Promise<string | null> {
-		if (result.kind === 'PAYMENT_SERVICE') return result.brand;
-		return this.toCompany(accountId, result.brand!, result.company);
+	private async identifiedCompany(
+		{kind, brand, company}: MerchantIdentification,
+		accountId: string,
+	): Promise<string | null> {
+		if (kind === 'PAYMENT_SERVICE') return brand;
+		const sibling = await this.merchants
+			.createQueryBuilder('merchant')
+			.select('merchant.company', 'company')
+			.where('merchant.accountId = :accountId', {accountId})
+			.andWhere('merchant.status = :identified', {identified: IDENTIFIED})
+			.andWhere('merchant.company IS NOT NULL')
+			.andWhere('lower(btrim(merchant.brand)) = lower(btrim(:brand))', {brand})
+			.orderBy('merchant.createdAt')
+			.addOrderBy('merchant.id')
+			.limit(1)
+			.getRawOne<{company: string}>();
+		return sibling?.company ?? company ?? brand;
 	}
 
 	private async findOrCreateLogo(domain: string): Promise<MerchantLogo> {
 		await this.logos.createQueryBuilder().insert().values({domain}).orIgnore().execute();
 		return this.logos.findOneByOrFail({domain});
-	}
-
-	private async toCompany(accountId: string, brand: string, proposed: string | null): Promise<string> {
-		const [sibling]: Array<{company: string}> = await this.dataSource.query(
-			`SELECT "company" FROM merchants
-			WHERE "accountId" = $1 AND "status" = $2 AND "company" IS NOT NULL AND lower(btrim("brand")) = lower(btrim($3))
-			ORDER BY "createdAt", "id"
-			LIMIT 1`,
-			[accountId, IDENTIFIED, brand],
-		);
-		return sibling?.company ?? proposed ?? brand;
 	}
 
 	private async recordFailedIdentification(merchantId: string): Promise<void> {
@@ -522,19 +533,36 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		);
 	}
 
-	private async toIdentificationInput(
-		merchant: Merchant,
-	): Promise<MerchantIdentificationInput | typeof WAITING | null> {
+	private async evidenceRows(merchants: readonly Merchant[]): Promise<Map<string, BankTransaction[]>> {
+		const byKey = new Map<string, BankTransaction[]>();
+		if (!merchants.length) return byKey;
 		const rows = await this.transactions
 			.createQueryBuilder('transaction')
 			.innerJoinAndSelect('transaction.bankAccount', 'bankAccount')
 			.innerJoinAndSelect('bankAccount.bankConnection', 'connection')
-			.where('connection.accountId = :accountId', {accountId: merchant.accountId})
-			.andWhere('transaction."merchantKey" IN (:...keys)', {keys: getMerchantKeysForName(merchant.key)})
-			.andWhere('transaction."ownTransferEvidence" IS NULL AND transaction."financialEventType" IS NULL')
+			.where(ownedBankAccountSql(':accountId', 'transaction."bankAccountId"'), {
+				accountId: merchants[0].accountId,
+			})
+			.andWhere('transaction."merchantKey" IN (:...keys)', {
+				keys: merchants.flatMap(({key}) => getMerchantKeysForName(key)),
+			})
+			.andWhere(`NOT ${sqlInternalMovement('transaction')}`)
 			.orderBy('transaction.bookingDate', 'DESC', 'NULLS LAST')
 			.addOrderBy('transaction.createdAt', 'DESC')
 			.getMany();
+		for (const row of rows) {
+			const key = getMerchantKeyName(row.merchantKey)!;
+			const owned = byKey.get(key) ?? [];
+			owned.push(row);
+			byKey.set(key, owned);
+		}
+		return byKey;
+	}
+
+	private toIdentificationInput(
+		merchant: Merchant,
+		rows: readonly BankTransaction[],
+	): MerchantIdentificationInput | typeof WAITING | null {
 		if (rows.length > 0 && rows.every(({categoryWaitingUntil}) => categoryWaitingUntil !== null)) return WAITING;
 		const candidates = rows.filter((row) => !isTransferDescriptionMerchantKey(row)).slice(0, 20);
 		const [newest] = candidates;

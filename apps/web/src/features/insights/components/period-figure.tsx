@@ -9,22 +9,15 @@ export function PeriodFigure({
   counted,
   figure,
   note,
-  testId,
 }: {
   name: string;
   label: string;
   counted: string | undefined;
   figure: string | undefined;
   note: ReactNode;
-  testId: string;
 }) {
   return (
-    <section
-      aria-label={name}
-      aria-busy={figure === undefined || undefined}
-      data-testid={testId}
-      className='min-w-0'
-    >
+    <section aria-label={name} aria-busy={figure === undefined || undefined} className='min-w-0'>
       <p className='text-body-small text-muted-foreground'>
         {label}
         {counted && ` so far, to ${counted}`}

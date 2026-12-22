@@ -44,6 +44,7 @@ const Logo = ({split = false, colours = 'theme', ...props}: LogoProps) => {
       viewBox='18 40 220 176'
       role='img'
       aria-hidden='true'
+      data-testid='wisp-symbol'
       {...props}
     >
       {colours !== 'reversed' && (

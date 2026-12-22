@@ -1,34 +1,41 @@
-import type {Locator, Page, Request} from '@playwright/test';
+import type {Page} from '@playwright/test';
 
-import {expect} from '../fixtures';
+import {expect, transactionDetails} from '../fixtures';
 
-export const transactionDetails = (page: Page) =>
-  page.locator('[data-layer]:has([data-testid="transaction-details"])');
-
-export const transactionRow = (page: Page, id: string) =>
-  page.getByTestId(`bank-transaction-row-${id}`).getByRole('button').first();
-
-export function recordWrites(page: Page) {
-  const writes: string[] = [];
-  const record = (request: Request) => {
-    if (request.method() !== 'GET' && request.url().includes('/bank-transactions'))
-      writes.push(`${request.method()} ${new URL(request.url()).pathname}`);
-  };
-  page.on('request', record);
-  return writes;
+export async function chooseCategory(page: Page, name: string) {
+  const details = transactionDetails(page);
+  await details.category.click();
+  await details.option(name).click();
+  await expect(details.step).toHaveText('Review changes');
 }
 
-export async function chooseCategory(details: Locator, name: string) {
-  await details.getByTestId('transaction-category').click();
-  await expect(details.getByRole('heading', {name: 'Category'})).toBeVisible();
-  await details.getByRole('option', {name, exact: true}).click();
-  await expect(details.getByRole('heading', {name: 'Review changes'})).toBeVisible();
+export async function saveNote(page: Page, text: string) {
+  const details = transactionDetails(page);
+  await details.note.click();
+  await details.noteText.fill(text);
+  await details.button('Save note').click();
+  await expect(details.note).toContainText(text);
 }
 
-export async function tabTo(page: Page, target: Locator, limit = 30) {
-  for (let step = 0; step < limit; step++) {
-    if (await target.evaluate((element) => element === document.activeElement)) return;
-    await page.keyboard.press('Tab');
-  }
-  await expect(target).toBeFocused();
+export async function openBankDetails(page: Page) {
+  const {root, bankDetails} = transactionDetails(page);
+  if ((await bankDetails.getAttribute('aria-expanded')) === 'false') await bankDetails.click();
+  await expect(bankDetails).toHaveAttribute('aria-expanded', 'true');
+  return root.locator(`[id="${await bankDetails.getAttribute('aria-controls')}"]`);
+}
+
+export async function setOwnTransfer(page: Page, action: 'Mark as' | 'Unmark') {
+  const details = transactionDetails(page);
+  const name = `${action} own transfer`;
+  await (await openBankDetails(page)).getByRole('button', {name}).click();
+  await expect(details.step).toHaveText('Own transfer');
+  await details.button(name).click();
+  await expect(details.step).toHaveText('Transaction');
+}
+
+export async function setInTotals(page: Page, action: 'Leave out of totals' | 'Count in totals') {
+  const details = transactionDetails(page);
+  await details.inTotals.click();
+  await details.button(action).click();
+  await expect(details.step).toHaveText('Transaction');
 }

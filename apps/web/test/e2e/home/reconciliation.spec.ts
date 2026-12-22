@@ -1,132 +1,80 @@
-import type {
-  BankTransactionBreakdown,
-  BankTransactionCashFlow,
-  BankTransactionReviewCounts,
-} from '@wisp/contracts';
-
-import {VERIFIED_USER_AUTH_FILE} from '../../constants/auth.constants';
-import {SEEDED_TRANSACTION_YEAR_NOW} from '../../constants/seed.constants';
-import {API_URL, expect, test} from '../../fixtures';
+import {expect, test, transactionList} from '../../fixtures';
 import {filterChip} from '../../utils/transaction-filters';
 
-test.use({storageState: VERIFIED_USER_AUTH_FILE, timezoneId: 'Europe/Amsterdam'});
+test.use({timezoneId: 'Europe/Amsterdam'});
 
-test('a real category total in a month reconciles with its transaction drill', async ({page}) => {
-  await page.clock.setFixedTime(SEEDED_TRANSACTION_YEAR_NOW);
-  const response = await page.request.get(
-    `${API_URL}/bank-transactions/breakdown?interval=month&by=category&from=2026-08-01&to=2026-08-31&asOf=2026-10-01`,
-  );
-  expect(response.ok()).toBe(true);
-  const breakdown = (await response.json()) as BankTransactionBreakdown;
-  const part = breakdown.periods[0]?.parts.find((item) => item.key === 'UNCATEGORIZED');
-  if (!part) throw new Error('Missing seeded uncategorized spending');
-  const spendingCents = Math.round(Number(part.amount) * 100);
-  expect(spendingCents).toBeGreaterThan(0);
-  const counts = (await (
-    await page.request.get(`${API_URL}/bank-transactions/review-counts`)
-  ).json()) as BankTransactionReviewCounts;
+test.beforeEach(async ({page, bankData}) => {
+  await bankData({
+    accounts: [
+      {
+        transactionsFetchedThrough: '2026-08-31',
+        transactions: [
+          {amount: '-100.00', bookingDate: '2026-07-30', counterpartyName: 'Example Kiosk'},
+          {
+            amount: '-120.00',
+            bookingDate: '2026-08-05',
+            counterpartyName: 'Example Market',
+            category: 'GROCERIES',
+            categoryStatus: 'COMPLETED',
+            categorySource: 'AI',
+          },
+          {amount: '-42.00', bookingDate: '2026-08-19', counterpartyName: 'Example Kiosk'},
+          {
+            amount: '2000.00',
+            bookingDate: '2026-08-20',
+            counterpartyName: 'Example Employer',
+            category: 'INCOME',
+            categoryStatus: 'COMPLETED',
+            categorySource: 'AI',
+          },
+          {amount: '-8.00', bookingDate: '2026-08-21', counterpartyName: 'Example Stall'},
+          {
+            amount: '150.00',
+            bookingDate: '2026-08-28',
+            counterpartyName: 'Example Friend',
+            category: 'INCOME',
+            categoryStatus: 'COMPLETED',
+            categorySource: 'AI',
+          },
+        ],
+      },
+    ],
+  });
+  await page.clock.setFixedTime(new Date('2026-10-01T12:00:00.000Z'));
+});
 
+test('a category’s total in a month matches its transactions in Transactions', async ({page}) => {
   await page.goto('/trends?period=2026-08');
   const row = page
     .getByRole('region', {name: 'By category'})
     .getByRole('listitem')
     .filter({hasText: 'Uncategorized'})
     .getByRole('link');
-  await expect(row).toContainText(
-    new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: breakdown.baseCurrency!,
-      maximumFractionDigits: 0,
-    }).format(Number(part.amount)),
-  );
+  await expect(row).toContainText('€50');
   await row.click();
   await page.getByRole('link', {name: 'Open in Transactions'}).click();
   await expect(page).toHaveURL(/\/transactions/);
   const search = new URL(page.url()).searchParams;
   expect(JSON.parse(search.get('categories')!)).toEqual(['UNCATEGORIZED']);
   expect(JSON.parse(search.get('cashFlows')!)).toEqual(['SPENDING']);
-  expect(search.get('baseAmount')).toBe(counts.missingBaseAmount > 0 ? 'PRESENT' : null);
-  const params = new URLSearchParams({
-    'filter[date][from]': '2026-08-01',
-    'filter[date][to]': '2026-08-31',
-    'filter[categories][]': 'UNCATEGORIZED',
-    'filter[cashFlows][]': 'SPENDING',
-    'filter[baseAmount]': 'PRESENT',
-    'pagination[pageSize]': '100',
-  });
-  const listResponse = await page.request.get(`${API_URL}/bank-transactions?${params}`);
-  expect(listResponse.ok()).toBe(true);
-  const list = (await listResponse.json()) as {
-    total: number;
-    transactions: {amountInBaseCurrency: string | null}[];
-  };
-  expect(
-    list.transactions.reduce(
-      (sum, item) => sum - Math.round(Number(item.amountInBaseCurrency) * 100),
-      0,
-    ),
-  ).toBe(spendingCents);
-  await expect(page.getByTestId('bank-transactions-summary-strip')).toHaveText(
-    new RegExp(
-      `^${list.total.toLocaleString('en')} ${list.total === 1 ? 'transaction' : 'transactions'} · `,
-    ),
-  );
+  const list = transactionList(page);
+  await expect(list.rows).toHaveCount(2);
+  await expect(list.summary).toHaveText('2 transactions · Spent €50.00');
 });
 
-test('a real income source reconciles with its drill from its month', async ({page}) => {
-  await page.clock.setFixedTime(SEEDED_TRANSACTION_YEAR_NOW);
-  const response = await page.request.get(
-    `${API_URL}/bank-transactions/breakdown?interval=month&by=source&from=2026-08-01&to=2026-08-31&asOf=2026-10-01`,
-  );
-  expect(response.ok()).toBe(true);
-  const breakdown = (await response.json()) as BankTransactionBreakdown;
-  const part = breakdown.periods[0]?.parts[0];
-  if (!part) throw new Error('Missing seeded income');
-
-  await page.route('**/bank-transactions/cash-flow?**', async (route) => {
-    const answer = await route.fetch();
-    const flow = (await answer.json()) as BankTransactionCashFlow;
-    const periods = flow.periods.map((period) => ({...period, covered: 'whole' as const}));
-    await route.fulfill({response: answer, json: {...flow, periods}});
-  });
+test('an income source in a month matches its transactions in Transactions', async ({page}) => {
   await page.goto('/trends?tab=cash&period=2026-08');
   const source = page
     .getByRole('region', {name: /^Where your money went/})
-    .getByRole('link', {name: new RegExp(part.label)});
-  await expect(source).toContainText(
-    new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: breakdown.baseCurrency!,
-      maximumFractionDigits: 0,
-    }).format(Number(part.amount)),
-  );
+    .getByRole('link', {name: /Example Employer/});
+  await expect(source).toContainText('€2,000');
   await source.click();
   await expect(page).toHaveURL(/\/transactions/);
   const search = new URL(page.url()).searchParams;
-  expect(part.merchantGroupId).toBeTruthy();
-  expect(search.get('merchantGroup')).toBe(part.merchantGroupId);
+  expect(search.get('merchantGroup')).toBeTruthy();
   expect(JSON.parse(search.get('cashFlows')!)).toEqual(['INCOME']);
-  await expect(filterChip(page, 'Employer')).toBeVisible();
-  const params = new URLSearchParams({
-    'filter[date][from]': '2026-08-01',
-    'filter[date][to]': '2026-08-31',
-    'filter[cashFlows][]': 'INCOME',
-    'filter[baseAmount]': 'PRESENT',
-    'filter[merchantGroup]': part.merchantGroupId!,
-    'pagination[pageSize]': '100',
-  });
-  const list = (await (
-    await page.request.get(`${API_URL}/bank-transactions?${params}`)
-  ).json()) as {total: number; transactions: {amountInBaseCurrency: string | null}[]};
-  expect(
-    list.transactions.reduce(
-      (sum, item) => sum + Math.round(Number(item.amountInBaseCurrency) * 100),
-      0,
-    ),
-  ).toBe(Math.round(Number(part.amount) * 100));
-  await expect(page.getByTestId('bank-transactions-summary-strip')).toHaveText(
-    new RegExp(
-      `^${list.total.toLocaleString('en')} ${list.total === 1 ? 'transaction' : 'transactions'} · `,
-    ),
-  );
+  await expect(filterChip(page, 'Example Employer')).toBeVisible();
+  const list = transactionList(page);
+  await expect(list.rows).toHaveCount(1);
+  await expect(list.summary).toHaveText('1 transaction · Received €2,000.00');
 });

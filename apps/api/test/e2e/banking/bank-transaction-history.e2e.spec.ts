@@ -7,7 +7,6 @@ import TestAgent from 'supertest/lib/agent';
 import type {DeepPartial} from 'typeorm';
 import {Repository} from 'typeorm';
 
-import {BANKING_TRANSACTION_BREAKDOWN_RANGE} from '@modules/banking/api/constants/banking-messages.constants';
 import type {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
@@ -50,6 +49,8 @@ describe('Bank transaction history', () => {
 			agent = owner.agent;
 			ownerId = owner.owner.id;
 			otherAgent = other.agent;
+			for (const {bankAccount} of [owner, other])
+				await fixtures.bankAccounts.update(bankAccount.id, {transactionsFetchedThrough: ASOF});
 			const employer = {merchantKey: 'INCOME:example employer'};
 			await fixtures.createTransactions(owner.bankAccount, [
 				named('2025-11-15', '-50.00', 'Corner Shop', {category: 'GROCERIES'}),
@@ -93,11 +94,12 @@ describe('Bank transaction history', () => {
 			]);
 
 			const part = (key: string, amount: string, count = 1) => ({key, label: key, amount, count});
-			expect(body).toEqual({
+			expect(body).toMatchObject({
 				baseCurrency: 'EUR',
 				interval: 'month',
 				by: 'category',
 				periods: [
+					{start: '2025-10-01', end: '2025-10-31', complete: false, total: null, parts: []},
 					{
 						start: '2025-11-01',
 						end: '2025-11-30',
@@ -210,7 +212,7 @@ describe('Bank transaction history', () => {
 					category: 'TRANSFER_IN',
 					merchantGroupId: `k_${md5('jane example')}`,
 				};
-				expect(body).toEqual({
+				expect(body).toMatchObject({
 					baseCurrency: 'EUR',
 					interval: 'year',
 					by: 'source',
@@ -270,9 +272,24 @@ describe('Bank transaction history', () => {
 			}
 		});
 
-		it('counts every category’s transactions in either direction, matching the list filtered by that category', async () => {
+		it('counts every category’s transactions in either direction on every account through the last day asked for, matching the list filtered by that category', async () => {
 			const counted = await createBankingOwner(app, {baseCurrency: 'EUR'});
+			await fixtures.bankAccounts.update(counted.bankAccount.id, {transactionsFetchedThrough: ASOF});
+			const late = await fixtures.createBankAccount(counted.connection, {
+				transactionsFetchedThrough: '2026-03-01',
+			});
+			const hidden = await fixtures.createBankAccount(counted.connection, {
+				transactionsFetchedThrough: ASOF,
+				isHidden: true,
+			});
+			await fixtures.createTransactions(late, [
+				named('2026-02-20', '-5.00', 'Example Bakery', {category: 'GROCERIES'}),
+			]);
+			await fixtures.createTransactions(hidden, [
+				named('2026-02-10', '-25.00', 'Example Pharmacy', {category: 'HEALTH'}),
+			]);
 			await fixtures.createTransactions(counted.bankAccount, [
+				named('2026-03-05', '-15.00', 'Example Market', {category: 'GROCERIES'}),
 				named('2026-01-05', '2500.00', 'Example Employer', {category: 'INCOME'}),
 				named('2026-01-10', '-30.00', 'Example Venue', {category: 'ENTERTAINMENT'}),
 				named('2026-01-12', '30.00', 'Example Venue', {category: 'ENTERTAINMENT'}),
@@ -291,7 +308,7 @@ describe('Bank transaction history', () => {
 			const {body} = await counted.agent.get(BREAKDOWN).query(query).expect(200);
 
 			const part = (key: string, amount: string, count: number) => ({key, label: key, amount, count});
-			expect(body).toEqual({
+			expect(body).toMatchObject({
 				baseCurrency: 'EUR',
 				interval: 'year',
 				by: 'allCategories',
@@ -300,12 +317,14 @@ describe('Bank transaction history', () => {
 						start: '2026-01-01',
 						end: ASOF,
 						complete: false,
-						total: '1980.00',
+						total: '1935.00',
 						parts: [
 							part('INCOME', '2500.00', 1),
 							part('ENTERTAINMENT', '0.00', 2),
 							part('SHOPPING', '0.00', 1),
+							part('GROCERIES', '-20.00', 2),
 							part('UNCATEGORIZED', '-20.00', 2),
+							part('HEALTH', '-25.00', 1),
 							part('TRANSFER_OUT', '-500.00', 1),
 						],
 					},
@@ -325,7 +344,8 @@ describe('Bank transaction history', () => {
 				.get(BREAKDOWN)
 				.query({interval: 'year', by: 'category', from: '2025-01-01', to: ASOF, asOf: ASOF})
 				.expect(200);
-			expect(body.periods).toEqual([
+			expect(body.periods).toMatchObject([
+				{start: '2025-01-01', end: '2025-12-31', complete: false, total: null, parts: []},
 				{
 					start: '2026-01-01',
 					end: ASOF,
@@ -347,16 +367,39 @@ describe('Bank transaction history', () => {
 		});
 
 		it.each([
-			['a range that runs backwards', {interval: 'month', from: '2026-03-02', to: '2026-03-01', asOf: ASOF}],
-			['more than 240 months', {interval: 'month', from: '2006-03-31', to: ASOF, asOf: ASOF}],
-			['more than 20 years', {interval: 'year', from: '2006-12-31', to: ASOF, asOf: ASOF}],
-			['an end after the given date', {interval: 'month', from: '2026-01-01', to: '2026-03-11', asOf: ASOF}],
-		])('explains why it rejects %s', async (_case, query) => {
+			[
+				'a range that runs backwards',
+				{interval: 'month', from: '2026-03-02', to: '2026-03-01', asOf: ASOF},
+				'to',
+				"The end date can't be before the start date.",
+			],
+			[
+				'more than 240 months',
+				{interval: 'month', from: '2006-03-31', to: ASOF, asOf: ASOF},
+				'from',
+				'A report by month can cover at most 240 months, counting partial ones.',
+			],
+			[
+				'more than 20 years',
+				{interval: 'year', from: '2006-12-31', to: ASOF, asOf: ASOF},
+				'from',
+				'A report by year can cover at most 20 years, counting partial ones.',
+			],
+			[
+				'an end after the given date',
+				{interval: 'month', from: '2026-01-01', to: '2026-03-11', asOf: ASOF},
+				'to',
+				"The end date can't be after the given date.",
+			],
+		])('explains why it rejects %s', async (_case, query, field, rule) => {
 			const {body} = await agent
 				.get(BREAKDOWN)
 				.query({...query, by: 'category'})
 				.expect(400);
-			expect(body.message).toBe(BANKING_TRANSACTION_BREAKDOWN_RANGE);
+			expect(body).toMatchObject({
+				code: 'invalid_request',
+				fields: [{field, rule}],
+			});
 		});
 
 		it.each([

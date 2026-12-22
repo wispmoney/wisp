@@ -8,7 +8,7 @@ import {Account} from '@modules/account/account.entity';
 
 import {getApp} from '../setup/e2e.setup';
 import {MailpitMessageSummaryResponse, MailpitResponse} from '../types/mailpit';
-import {SIX_DIGIT_REGEX, UUID_REGEX} from '../types/regex.constants';
+import {SIX_DIGIT_REGEX, UUID_REGEX, UUID_VALIDATION_REGEX} from '../types/regex.constants';
 import {waitFor} from './wait-utils';
 
 export const MAILPIT_API_URL = `http://127.0.0.1:${process.env.EMAIL_UI_PORT ?? '8025'}`;
@@ -20,9 +20,11 @@ const SLOW_EMAIL_QUEUE_MS = 1_000;
 const isEmpty = (counts: Record<string, number>) => Object.values(counts).every((count) => count === 0);
 
 /** Mailpit: derives the plain-text part from the HTML. */
-export const emailFooterText = (webUrl: string) =>
+const emailFooterText = (webUrl: string) =>
 	`Wisp sent this email about your account. Questions? Email support@wispmoney.com.
 Wisp's official addresses ( ${webUrl}/help#official-addresses )`;
+
+const expiresIn = (expiration: string) => ms(ms(expiration as ms.StringValue), {long: true});
 
 export class EmailUtils {
 	static async clearEmails(apiUrl: string) {
@@ -30,13 +32,9 @@ export class EmailUtils {
 	}
 
 	static async findEmailByRecipient(recipientEmail: string, apiUrl: string, subject?: string) {
-		await this.waitForEmailQueue();
-		const res = await fetch(`${apiUrl}/api/v1/messages`);
-		const data = (await res.json()) as MailpitResponse;
-		const email = data.messages.find((msg) => {
-			const isRecipient = msg.To.some((r) => r.Address.toLowerCase() === recipientEmail.toLowerCase());
-			return isRecipient && (!subject || msg.Subject === subject);
-		});
+		const email = (await this.messagesTo(recipientEmail, apiUrl)).find(
+			(msg) => !subject || msg.Subject === subject,
+		);
 		if (!email) return undefined;
 
 		const fullEmail = await fetch(`${apiUrl}/api/v1/message/${email.ID}`);
@@ -44,12 +42,16 @@ export class EmailUtils {
 	}
 
 	static async findEmailsByRecipient(recipientEmail: string, apiUrl: string) {
+		return (await this.messagesTo(recipientEmail, apiUrl)).reverse();
+	}
+
+	private static async messagesTo(recipientEmail: string, apiUrl: string) {
 		await this.waitForEmailQueue();
 		const res = await fetch(`${apiUrl}/api/v1/messages`);
 		const data = (await res.json()) as MailpitResponse;
-		return data.messages
-			.filter((msg) => msg.To.some((r) => r.Address.toLowerCase() === recipientEmail.toLowerCase()))
-			.reverse();
+		return data.messages.filter((msg) =>
+			msg.To.some((r) => r.Address.toLowerCase() === recipientEmail.toLowerCase()),
+		);
 	}
 
 	private static async waitForEmailQueue() {
@@ -95,7 +97,7 @@ export class EmailUtils {
 	static async getToken(recipientEmail: string, apiUrl: string) {
 		const email = await this.findEmailByRecipient(recipientEmail, apiUrl);
 		const token = this.extractToken(email?.Text);
-		expect(token).toMatch(new RegExp(`^${UUID_REGEX.source}$`));
+		expect(token).toMatch(UUID_VALIDATION_REGEX);
 		return token;
 	}
 
@@ -131,35 +133,29 @@ export class EmailUtils {
 		code: string,
 		expiration: string,
 	) {
-		const ex = ms(ms(expiration as ms.StringValue), {long: true});
-
 		return `Welcome to Wisp${name ? `, ${name}` : ''}
 Confirm your email address to finish signing up.
 Confirm email ( ${webUrl}/verify-email?email=${encodeURIComponent(email)}&code=${code} )
-The link and code expire in ${ex}. You can also enter the code below.
+The link and code expire in ${expiresIn(expiration)}. You can also enter the code below.
 ${code}
 If you didn't sign up for Wisp, you can ignore this email.
 ${emailFooterText(webUrl)}`;
 	}
 
 	static getPasswordResetEmailBody(email: Account['email'], webUrl: string, token: string, expiration: string) {
-		const ex = ms(ms(expiration as ms.StringValue), {long: true});
-
 		return `Reset your Wisp password
 You asked to reset your Wisp password. Use the button below to choose a new one.
 Reset password ( ${webUrl}/reset-password?email=${encodeURIComponent(email)}&token=${token} )
-This link expires in ${ex}.
+This link expires in ${expiresIn(expiration)}.
 If you didn't ask for this, you can ignore this email. Your password stays the same.
 ${emailFooterText(webUrl)}`;
 	}
 
 	static getVerifyNewEmailBody(email: Account['email'], webUrl: string, token: string, expiration: string) {
-		const ex = ms(ms(expiration as ms.StringValue), {long: true});
-
 		return `Confirm your new email
 You asked to use this address for your Wisp account. Confirm it to finish the change.
 Confirm email ( ${webUrl}/verify-email-change?email=${encodeURIComponent(email)}&token=${token} )
-This link expires in ${ex}. Your current email keeps working until you confirm.
+This link expires in ${expiresIn(expiration)}. Your current email keeps working until you confirm.
 If you didn't ask for this, you can ignore this email.
 ${emailFooterText(webUrl)}`;
 	}

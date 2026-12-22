@@ -1,13 +1,16 @@
-import {Injectable, NotFoundException} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {INVALID_PASSWORD_CODE} from '@wisp/contracts';
 import argon2 from 'argon2';
 import {QueryFailedError, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {codedException} from '@core/errors/coded-exception';
-import {INVALID_PASSWORD} from '@modules/auth/api/constants/api-messages.constants';
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {authError} from '@core/errors/wisp-error';
+import {BankTransaction} from '@modules/banking/bank-transaction.entity';
+import {ownedBankAccountSql} from '@modules/banking/owned-rows-sql';
 
+import {accountNotFound} from './account-not-found';
 import {Account} from './account.entity';
 
 // PostgreSQL: `23505` is `unique_violation`, another request stored the same unique value first.
@@ -26,9 +29,7 @@ export class AccountService {
 	async findById(id: Account['id']) {
 		const account = await this.accountRepository.findOneBy({id});
 
-		if (!account) {
-			throw new NotFoundException(`Account not found.`);
-		}
+		if (!account) throw accountNotFound();
 		return account;
 	}
 
@@ -39,7 +40,7 @@ export class AccountService {
 		return this.accountRepository.manager.transaction(async (manager) => {
 			const repository = manager.getRepository(Account);
 			const account = await repository.findOne({where: {id}, lock: {mode: 'pessimistic_write'}});
-			if (!account) throw new NotFoundException('Account not found.');
+			if (!account) throw accountNotFound();
 			return action(account, repository);
 		});
 	}
@@ -78,7 +79,7 @@ export class AccountService {
 
 	async verifyPassword(hash: Account['password'], password: Account['password']) {
 		if (!(await this.isPasswordValid(hash, password))) {
-			throw codedException(401, INVALID_PASSWORD_CODE, INVALID_PASSWORD);
+			throw authError(401, INVALID_PASSWORD_CODE);
 		}
 	}
 
@@ -96,12 +97,13 @@ export class AccountService {
 		return this.withLockedAccount(id, async (account, repository) => {
 			await repository.update({id}, updates);
 			if (updates.aiCategorizationEnabled === false)
-				await repository.manager.query(
-					`UPDATE "bank_transactions" t SET "categoryWaitingUntil" = NULL
-					FROM "bank_accounts" a JOIN "bank_connections" c ON c."id" = a."bankConnectionId"
-					WHERE a."id" = t."bankAccountId" AND c."accountId" = $1 AND t."categoryWaitingUntil" IS NOT NULL`,
-					[id],
-				);
+				await repository.manager
+					.createQueryBuilder()
+					.update(BankTransaction)
+					.set({...KEEP_UPDATED_AT, categoryWaitingUntil: null})
+					.where(ownedBankAccountSql(':id'), {id})
+					.andWhere('"categoryWaitingUntil" IS NOT NULL')
+					.execute();
 			return {
 				account: await repository.findOneByOrFail({id}),
 				turnedOnAiCategorization: !account.aiCategorizationEnabled && updates.aiCategorizationEnabled === true,

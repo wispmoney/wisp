@@ -1,3 +1,5 @@
+import {CURRENCY_CODE} from './currency-codes';
+
 export type CsvLayout = CsvLayoutColumns & (CsvTextTable | CsvWorkbookTable);
 
 export type CsvTextTable = {
@@ -34,7 +36,7 @@ type CsvLayoutColumns = {
 	counterpartyIban?: number | CsvByDirection;
 	pendingColumn?: number;
 	yearlessSettlementDate?: number;
-	pendingSuffix?: {column: number; text: string};
+	bookedWords?: {column: number; words: string[]};
 	description: number[];
 	continuationColumn?: number;
 	textSpills?: true;
@@ -60,7 +62,7 @@ export const PENDING_WORDS: ReadonlySet<string> = new Set([
 	'pendiente',
 ]);
 
-export const PENDING_SUFFIXES: readonly string[] = ['transakcja nierozliczona'];
+const PENDING_SUFFIXES: readonly string[] = ['transakcja nierozliczona'];
 
 const BALANCE_LINE_TEXTS = {
 	opening: ['saldo iniziale', 'saldo inicial', 'solde initial', 'opening balance', 'anfangssaldo', 'beginsaldo'],
@@ -80,6 +82,20 @@ export function balanceLineOf(value: string): BalanceLine | null {
 
 export function isPendingWord(value: string): boolean {
 	return PENDING_WORDS.has(value.trim().toLowerCase());
+}
+
+export function isNotBooked(cells: readonly string[], layout: CsvLayout): boolean {
+	const cell = (column: number) => cells[column] ?? '';
+	const {bookedWords} = layout;
+	return (
+		[layout.pendingColumn, layout.yearlessSettlementDate].some(
+			(column) => column !== undefined && isPendingWord(cell(column)),
+		) ||
+		(bookedWords !== undefined && !bookedWords.words.includes(cell(bookedWords.column))) ||
+		layout.description.some((column) =>
+			PENDING_SUFFIXES.some((suffix) => cell(column).trim().toLowerCase().endsWith(suffix)),
+		)
+	);
 }
 
 export const CSV_TEXT_ENCODINGS = ['utf-8', 'windows-1252', 'windows-1250', 'utf-16le'] as const;
@@ -170,7 +186,6 @@ export type CsvLayoutValidation = {ok: true; layout: CsvLayout} | {ok: false; er
 
 const LAYOUT_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const MAX_LAYOUT_ID_LENGTH = 64;
-const CURRENCY = /^[A-Z]{3}$/;
 const BANK_CODE = /^[A-Z0-9]{4}$/;
 export const MAX_LAYOUT_COLUMNS = 200;
 const MAX_TEXT = 200;
@@ -233,7 +248,7 @@ function layoutOf(value: unknown): CsvLayout {
 			'counterpartyIban',
 			'pendingColumn',
 			'yearlessSettlementDate',
-			'pendingSuffix',
+			'bookedWords',
 			'continuationColumn',
 			'textSpills',
 			'bankTransactionCode',
@@ -271,7 +286,7 @@ function layoutOf(value: unknown): CsvLayout {
 			'fixed' in currencyValue &&
 			!('column' in currencyValue) &&
 			typeof currencyValue.fixed === 'string' &&
-			CURRENCY.test(currencyValue.fixed)
+			CURRENCY_CODE.test(currencyValue.fixed)
 		) {
 			return {fixed: currencyValue.fixed};
 		}
@@ -374,7 +389,7 @@ function layoutOf(value: unknown): CsvLayout {
 		...defined('counterpartyIban', byDirection(layout.counterpartyIban, 'counterpartyIban')),
 		...defined('pendingColumn', optionalColumn(layout.pendingColumn, 'pendingColumn')),
 		...defined('yearlessSettlementDate', optionalColumn(layout.yearlessSettlementDate, 'yearlessSettlementDate')),
-		...(layout.pendingSuffix === undefined ? {} : {pendingSuffix: pendingSuffixOf(layout.pendingSuffix, column)}),
+		...(layout.bookedWords === undefined ? {} : {bookedWords: bookedWordsOf(layout.bookedWords, column)}),
 		description: layout.description.map((value: unknown) => column(value, 'description')),
 		...defined('continuationColumn', continuationColumn),
 		...(layout.textSpills ? {textSpills: true as const} : {}),
@@ -486,9 +501,13 @@ function record(
 	return value;
 }
 
-function pendingSuffixOf(value: unknown, column: (value: unknown, name: string) => number) {
-	const suffix = record(value, 'pendingSuffix', {required: ['column', 'text'], optional: []});
-	return {column: column(suffix.column, 'pendingSuffix.column'), text: text(suffix.text, 'pendingSuffix.text')};
+function bookedWordsOf(value: unknown, column: (value: unknown, name: string) => number) {
+	const booked = record(value, 'bookedWords', {required: ['column', 'words'], optional: []});
+	if (!Array.isArray(booked.words) || booked.words.length === 0) throw new LayoutProblem('bookedWords.words');
+	return {
+		column: column(booked.column, 'bookedWords.column'),
+		words: booked.words.map((word: unknown) => text(word, 'bookedWords.words')),
+	};
 }
 
 function text(value: unknown, name: string): string {

@@ -69,7 +69,6 @@ export function LeftOverBars({
   const column = (month: CashFlowMonth, link?: ReactNode) => (
     <li
       key={month.month}
-      data-testid='left-over-month'
       data-state={month.state}
       aria-hidden={link === undefined || undefined}
       className='relative min-w-0 flex-1'
@@ -159,7 +158,6 @@ export function LeftOverBars({
       {shown && shown.state !== 'empty' && (
         <div
           aria-hidden='true'
-          data-testid='left-over-reading'
           className='pointer-events-none absolute -top-2 z-10 max-w-full'
           style={{
             left: `${(index / (months.length - 1)) * 100}%`,

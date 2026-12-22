@@ -1,9 +1,10 @@
 import type {Page} from '@playwright/test';
+import type {BankTransactionReviewCounts} from '@wisp/contracts';
 import {readFile} from 'node:fs/promises';
 
 import {HOME_REVIEW_COUNTS} from '../../data/home-history.data';
-import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
-import {mockJson} from '../../utils/api-mocks';
+import {API_URL, APP_ORIGIN_HEADERS, expect, settingsDialog, test} from '../../fixtures';
+import {mockApi} from '../../utils/api-mocks';
 import {countAfterToasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
 
@@ -43,6 +44,19 @@ async function importPayments(page: Page) {
 const pageScrollsSideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 
+async function exportThisView(page: Page, width: number) {
+  if (width >= 1000)
+    return page
+      .getByRole('region', {name: 'In this view'})
+      .getByRole('button', {name: 'Export this view'})
+      .click();
+  await page.getByRole('button', {name: 'More', exact: true}).click();
+  await page
+    .getByRole('dialog', {name: 'Transactions'})
+    .getByRole('button', {name: 'Export this view'})
+    .click();
+}
+
 test.describe('Your data', () => {
   test('Export this view downloads a CSV of the rows the filtered list shows, at phone and desktop widths', async ({
     page,
@@ -61,17 +75,7 @@ test.describe('Your data', () => {
       expect(await pageScrollsSideways(page)).toBe(false);
 
       const download = page.waitForEvent('download');
-      if (viewport.width < 1000) {
-        await page.getByRole('button', {name: 'More', exact: true}).click();
-        await page
-          .getByRole('dialog', {name: 'Transactions'})
-          .getByRole('button', {name: 'Export this view'})
-          .click();
-      } else
-        await page
-          .getByRole('region', {name: 'In this view'})
-          .getByRole('button', {name: 'Export this view'})
-          .click();
+      await exportThisView(page, viewport.width);
       const file = await download;
       expect(file.suggestedFilename()).toMatch(/^wisp-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
       const lines = (await readFile(await file.path(), 'utf8')).trim().split(/\r\n/);
@@ -115,7 +119,6 @@ test.describe('Your data', () => {
     await page.getByRole('button', {name: 'Download'}).click();
     const file = await download;
     expect(file.suggestedFilename()).toMatch(/^wisp-data-\d{4}-\d{2}-\d{2}\.zip$/);
-    // ZIP: an archive starts with a local file header.
     expect((await readFile(await file.path())).subarray(0, 4).toString('hex')).toBe('504b0304');
   });
 
@@ -124,7 +127,8 @@ test.describe('Your data', () => {
     freshAccount: _account,
   }) => {
     await page.setViewportSize({width: 393, height: 852});
-    await mockJson(page, '**/bank-transactions/review-counts', {
+    // apps/web/docs/env-boundaries.md, "E2E stack": AI categorization is off.
+    await mockApi<BankTransactionReviewCounts>(page, '**/bank-transactions/review-counts', {
       ...HOME_REVIEW_COUNTS,
       waiting: 2000,
       waitingUntil: '2026-12-05',
@@ -133,21 +137,21 @@ test.describe('Your data', () => {
     await page.goto('/settings/categories');
     const aiSwitch = page.getByRole('switch', {name: /Categorize with AI/});
     await expect(aiSwitch).toBeChecked();
-    const row = page.getByTestId('ai-categorization-row');
+    const settings = settingsDialog(page).root;
     await expect(aiSwitch).toHaveAccessibleDescription(
       '20,000 of 20,000 transactions left. It refills by 100 a day.',
     );
-    await row.getByRole('link', {name: '2,000 waiting'}).click();
+    await settings.getByRole('link', {name: '2,000 waiting'}).click();
     await expect(page).toHaveURL(/\/transactions\?waiting=true/);
     await expect(filterChip(page, 'Waiting')).toBeVisible();
     await page.goBack();
 
-    await row.getByText('Categorize with AI', {exact: true}).click();
+    await settings.getByText('Categorize with AI', {exact: true}).click();
     await expect(aiSwitch).not.toBeChecked();
     await expect(aiSwitch).toHaveAccessibleDescription(
       'Off. New transactions stay uncategorized until you choose their category.',
     );
-    await expect(row.getByRole('link')).toHaveCount(0);
+    await expect(settings.getByRole('link', {name: /waiting$/})).toHaveCount(0);
     expect(await pageScrollsSideways(page)).toBe(false);
 
     await page.reload();

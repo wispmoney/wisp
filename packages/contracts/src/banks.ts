@@ -1,4 +1,7 @@
-import type {BankImportFormat} from './imports.js';
+import {z} from 'zod';
+
+import {type BankImportFormat, bankNameText} from './imports.js';
+import {countryCode} from './request-fields.js';
 
 /** A reader for a whole standard file format, as opposed to one bank's built-in CSV or XLSX layout. */
 export type BankStandardFormat = Exclude<BankImportFormat, 'csv' | 'mixed'>;
@@ -185,7 +188,7 @@ export const BANK_LIST: readonly Bank[] = [
 		exportSteps: {
 			steps: [
 				'In the Revolut app, tap "Home" and choose the currency account.',
-				'Tap "More (...)", then "Statement".',
+				'Tap "More (…)", then "Statement".',
 				'Choose the timeframe and Excel, then tap "Generate".',
 			],
 			file: 'Excel',
@@ -679,7 +682,7 @@ export const BANK_LIST: readonly Bank[] = [
 		name: 'BNP Paribas Fortis',
 		country: 'BE',
 		status: 'verified',
-		layouts: ['bnp-paribas-fortis-be'],
+		layouts: ['bnp-paribas-fortis-be', 'bnp-paribas-fortis-be-fr'],
 		formats: [],
 		exportSteps: {
 			steps: [
@@ -910,11 +913,22 @@ export const BANK_REQUEST_MAX_PER_DAY = 5;
  * `POST /bank-imports/bank-requests` (204, no body): asks Wisp to read a bank's files. No file is sent and no reply
  * follows.
  */
-export type CreateBankRequest = {
-	/** 1 to `BANK_REQUEST_MAX_NAME_LENGTH` characters once trimmed. */
-	bankName: string;
+export const createBankRequestSchema = z.object({
+	/** 1 to `BANK_REQUEST_MAX_NAME_LENGTH` characters once control characters are spaces and spacing is cut and collapsed. */
+	bankName: bankNameText(BANK_REQUEST_MAX_NAME_LENGTH),
 	/** ISO 3166-1 alpha-2, upper case. */
-	country: string;
+	country: countryCode(),
 	/** At least one, each once. */
-	fileTypes: BankRequestFileType[];
+	fileTypes: z
+		.array(z.enum(BANK_REQUEST_FILE_TYPES))
+		.min(1)
+		.refine((types) => new Set(types).size === types.length, 'Must not repeat a file type.'),
+});
+export type CreateBankRequest = z.output<typeof createBankRequestSchema>;
+
+/** Why `GET /bank-connections/aspsps/logos/:country/:name` answered 404: Wisp has no logo for that bank. */
+export type BankLogoErrorCode = 'bank_logo_not_found';
+
+export const BANK_LOGO_ERROR_MESSAGES: Record<BankLogoErrorCode, string> = {
+	bank_logo_not_found: "Wisp couldn't find this bank's logo.",
 };

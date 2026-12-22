@@ -1,6 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {ImportReminder, ImportReminderList} from '@wisp/contracts';
+import {IMPORT_REMINDER_ERROR_MESSAGES, type ImportReminder, type ImportReminderList} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
@@ -13,7 +13,7 @@ import {IMPORT_REMINDER_SUBJECT, ImportReminderService} from '@modules/import-re
 
 import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp, webOrigin} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
+import {createVerifiedAccount, expectInvalidField} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 
 enableFileImportE2e();
@@ -96,8 +96,11 @@ describe('Import reminders', () => {
 		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2027-01-31', 'Example Market'), at('2027-02-09'));
 		expect((await listOf(owner.agent)).reminders.map(({outOfDate}) => outOfDate)).toEqual([false, true]);
 
-		for (const day of [0, 29, 1.5, '5']) {
-			await owner.agent.put(`/import-reminders/${owner.first}`).send({day}).expect(400);
+		for (const day of [0, 29, 1.5, '5', undefined]) {
+			expectInvalidField(
+				await owner.agent.put(`/import-reminders/${owner.first}`).send({day}).expect(400),
+				'day',
+			);
 		}
 		const saved = await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 28}).expect(200);
 		expect(saved.body).toMatchObject({
@@ -123,8 +126,13 @@ describe('Import reminders', () => {
 		expect(await nextEmailDate()).toBe('2027-02-05');
 		expect(await runAt(new Date('2027-02-05T06:00:00Z'), email)).toHaveLength(0);
 		expect(await nextEmailDate()).toBe('2027-02-05');
+		const india = await ownerWithTwoAccounts('Asia/Kolkata');
+		await india.agent.put(`/import-reminders/${india.first}`).send({day: 5}).expect(200);
 		const [first] = await runAt(at('2027-02-05'), email);
 		expect(first).toBeDefined();
+		expect(
+			await EmailUtils.findEmailByRecipient(india.credentials.email, MAILPIT_API_URL, IMPORT_REMINDER_SUBJECT),
+		).toBeDefined();
 		const message = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, IMPORT_REMINDER_SUBJECT);
 		expect(message?.HTML).toBe('');
 		expect(message?.Text).toContain('the newest statement for Bank account ••4300.');
@@ -201,8 +209,12 @@ describe('Import reminders', () => {
 
 		const unsubscribe = (body: object) =>
 			request(httpServer).post('/import-reminders/unsubscribe').set('Origin', webOrigin()).send(body);
-		await unsubscribe({token: 'A'.repeat(43)}).expect(404);
-		await unsubscribe({}).expect(400);
+		expect((await unsubscribe({token: 'A'.repeat(43)}).expect(404)).body).toEqual({
+			statusCode: 404,
+			code: 'import_reminder_not_found',
+			message: IMPORT_REMINDER_ERROR_MESSAGES.import_reminder_not_found,
+		});
+		expectInvalidField(await unsubscribe({}).expect(400), 'token');
 		await unsubscribe({token}).expect(204);
 		await unsubscribe({token}).expect(204);
 

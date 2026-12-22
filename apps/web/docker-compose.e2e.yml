@@ -72,13 +72,13 @@ services:
       PASSWORD_RESET_REDIS_KEY: pwd_reset
       THROTTLE_TTL: 1m
       THROTTLE_LIMIT: 400
-      # apps/web/docs/env-boundaries.md, "E2E stack": every browser test signs up from one address.
-      SIGN_UP_LIMIT_PER_IP_HOUR: 100000
-      SIGN_UP_LIMIT_PER_IP_DAY: 100000
       AI_CATEGORIZATION_ENABLED: 'false'
       # apps/web/docs/env-boundaries.md, "E2E stack": a file in no known layout is refused, not sent to a model.
       FILE_IMPORT_ENABLED: 'true'
       FILE_IMPORT_MAPPER_ENABLED: 'false'
+      # apps/web/docs/env-boundaries.md, "E2E stack": merchant logos show only what test data stores.
+      MERCHANT_LOGOS_ENABLED: 'true'
+      MERCHANT_LOGOS_CACHED_ONLY: 'true'
     depends_on:
       postgres:
         condition: service_healthy

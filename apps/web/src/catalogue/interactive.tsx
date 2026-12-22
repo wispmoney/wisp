@@ -35,6 +35,7 @@ import {Switch} from '@/components/core/switch';
 import {TabPanel, Tabs} from '@/components/core/tabs';
 import {Tooltip} from '@/components/core/tooltip';
 import {useNotice} from '@/components/core/use-notice';
+import {PAGE_LOADED_AT} from '@/utils/saved-data';
 
 import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
@@ -88,7 +89,7 @@ const SORTS = [
   {value: 'amount', label: 'Largest amount'},
 ];
 
-const PAGE_LOAD = String(performance.timeOrigin);
+const PAGE_LOAD = String(PAGE_LOADED_AT);
 
 type HistorySteps = Record<string, {depth: number; load: string} | undefined>;
 

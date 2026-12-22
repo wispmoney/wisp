@@ -3,6 +3,7 @@ import {DataSource} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
+import {BankConnection} from '../bank-connection.entity';
 import {safeErrorName} from '../banking.utils';
 import {CategorizationScheduler} from '../categorization/categorization-scheduler.service';
 import {recomputeCurrencyExchanges} from '../currency-exchange/currency-exchange-recompute';
@@ -76,8 +77,7 @@ function ownTransferScope(
 	ownTransferIds: RefreshPlan['ownTransferIds'],
 	reclassifiedIds: readonly string[] | null,
 ): OwnTransferRecomputeScope | undefined | 'skip' {
-	if (ownTransferIds === null) return undefined;
-	if (reclassifiedIds === null) return undefined;
+	if (ownTransferIds === null || reclassifiedIds === null) return undefined;
 	if (ownTransferIds === 'if-reclassified') return reclassifiedIds.length > 0 ? undefined : 'skip';
 	return {transactionIds: [...new Set([...ownTransferIds, ...reclassifiedIds])]};
 }
@@ -103,9 +103,12 @@ export class DerivedDataRefreshService {
 	}
 
 	async recomputeAllLabels(): Promise<void> {
-		const owners: Array<{accountId: string}> = await this.dataSource.query(
-			'SELECT DISTINCT "accountId" FROM "bank_connections" ORDER BY "accountId"',
-		);
+		const owners = await this.dataSource
+			.getRepository(BankConnection)
+			.createQueryBuilder('connection')
+			.select('DISTINCT connection.accountId', 'accountId')
+			.orderBy('connection.accountId')
+			.getRawMany<{accountId: string}>();
 		for (const {accountId} of owners) {
 			await this.recomputeLabels(accountId, {ownTransferIds: null, writtenIds: []});
 		}

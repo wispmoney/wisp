@@ -25,15 +25,11 @@ import {getApp, startNewAccountsFileFirstE2e} from '../../setup/e2e.setup';
 import {createVerifiedAccount} from '../../utils/auth-utils';
 import {pendingProviderDeletes, sweepPendingProviderDeletes} from '../../utils/banking-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {refusal} from '../../utils/refusal';
 
 startNewAccountsFileFirstE2e();
 
-const BANK_SYNC_REFUSAL = {
-	statusCode: 403,
-	error: 'Forbidden',
-	code: 'bank_sync_not_enabled',
-	message: expect.any(String),
-};
+const BANK_SYNC_REFUSAL = refusal(403, 'bank_sync_not_enabled');
 
 describe('Bank sync capability', () => {
 	let app: INestApplication;
@@ -133,7 +129,7 @@ describe('Bank sync capability', () => {
 		expect(await fixtures.transactions.countBy({bankAccount: {id: bankAccount.id}})).toBe(1);
 		expect(await fixtures.syncRuns.countBy({bankConnection: {id: connection.id}})).toBe(1);
 		expect((await agent.get('/accounts/me').expect(200)).body.bankSyncEnabled).toBe(false);
-		await agent.get('/bank-connections/aspsps').expect(403);
+		await agent.get('/bank-connections/aspsps').expect(403, BANK_SYNC_REFUSAL);
 		const listed = (await agent.get('/bank-connections').expect(200)).body as Array<{id: string}>;
 		expect(listed.map((listedConnection) => listedConnection.id)).toEqual([connection.id]);
 

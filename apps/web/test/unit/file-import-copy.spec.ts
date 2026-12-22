@@ -1,5 +1,5 @@
-import {expect, test} from '@playwright/test';
-import type {BankImportError} from '@wisp/contracts';
+import {BANK_IMPORT_ERROR_CODES, type BankImportError} from '@wisp/contracts';
+import {expect, test} from 'vitest';
 
 import {isApiServerError} from '../../src/features/file-import/utils/import-availability';
 import {
@@ -56,7 +56,8 @@ test('a refusal names its file only among several, and always says nothing was i
     kind: 'refused',
     code: 'drop_too_large',
     title: 'These files are too large together',
-    description: 'Import them in smaller batches. Nothing was imported.',
+    description:
+      'One import can be at most 25 MB. Import them in smaller batches. Nothing was imported.',
     retry: false,
     mapFile: null,
   });
@@ -114,17 +115,31 @@ test('a table in no layout Wisp knows is offered to have its columns worked out,
     describeRefusal(refusal({code: 'layout_not_mappable', file: 1}), ['a.csv'], {mapper: true}),
   ).toMatchObject({
     description:
-      'Nothing was imported. Try another export format from your bank, such as CAMT.053 or MT940.',
+      'Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.',
     mapFile: null,
   });
   expect(
     describeRefusal(refusal({code: 'mapper_unavailable', file: 1}), ['a.csv'], {mapper: true}),
   ).toMatchObject({
-    title: "Working out the columns didn't work this time",
+    title: "Wisp can't work out columns right now",
     description:
       'Try again later. Each try counts towards the 5 allowed in 24 hours. Nothing was imported.',
     mapFile: 1,
   });
+});
+
+test('every refusal has a title without a full stop, then says once that nothing was imported', () => {
+  for (const code of BANK_IMPORT_ERROR_CODES) {
+    const {title, description} = describeRefusal(refusal({code}), []) as {
+      title: string;
+      description: string;
+    };
+    expect(title, code).toMatch(/[^.]$/);
+    expect(description.split('Nothing was imported.'), code).toEqual([
+      expect.stringMatching(/\.\s$/),
+      '',
+    ]);
+  }
 });
 
 test('a choice of files too large for one drop is refused before uploading, as the API would', () => {

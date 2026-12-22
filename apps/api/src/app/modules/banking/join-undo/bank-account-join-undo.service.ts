@@ -1,20 +1,28 @@
-import {Injectable, Logger, NotFoundException} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import type {BankAccountJoinUndo as BankAccountJoinUndoResponse} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
-import {DataSource, EntityManager} from 'typeorm';
+import {DataSource, EntityManager, IsNull, LessThanOrEqual, Not} from 'typeorm';
 
+import {rawQuery} from '@core/database/raw-query';
 import {Clock} from '@core/time/clock';
 import type {Account} from '@modules/account/account.entity';
 
-import {JOIN_UNDO_NOT_FOUND} from '../api/constants/banking-messages.constants';
+import {BankAccountKeptApart} from '../bank-account-kept-apart.entity';
 import type {BankAccount} from '../bank-account.entity';
 import {safeErrorName} from '../banking.utils';
-import {REFERENCE_KEPT_MS, UNDO_WINDOW_MS, lockOwnerCorrections} from '../corrections/correction-records';
+import {
+	REFERENCE_KEPT_MS,
+	UNDO_WINDOW_MS,
+	lockOwnerCorrections,
+	undoWindowEnded,
+} from '../corrections/correction-records';
+import {connectionError} from '../errors/banking-errors';
 import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
 import {changedSeriesHides, copySeriesHides, restoreSeriesHides} from '../recurring/recurring-series-hides';
 import {AccountHistoryWrite, AccountHistoryWriterService} from '../services/account-history-writer.service';
 import {DerivedDataRefreshService} from '../services/derived-data-refresh.service';
 import {AccountRecordsCopy, ImportedRowRecords, ImportedRowRecordsRegistry} from '../services/imported-row-records';
+import {BankAccountJoinUndoRow} from './bank-account-join-undo-row.entity';
 import {BankAccountJoinUndo, JoinedRowsBefore} from './bank-account-join-undo.entity';
 import {JoinUndoRefusedException} from './join-undo-refused.exception';
 import {restoreRows, whileTransactionExistsSql} from './restore-rows';
@@ -74,7 +82,10 @@ export class BankAccountJoinUndoService {
 		const records = this.importedRowRecords.records;
 		const importRecords = await records.copyAccountRecords(manager, ownerId, [imported.id, synced.id]);
 		const seriesHides = await copySeriesHides(manager, ownerId);
-		const [{id: undoId}] = await manager.query<Array<{id: string}>>(
+		const {
+			rows: [{id: undoId}],
+		} = await rawQuery<{id: string}>(
+			manager,
 			`INSERT INTO "bank_account_join_undos" ("accountId", "importedBankAccountId", "syncedBankAccountId", "before")
 			SELECT $1, $2, $3, jsonb_build_object(
 				'account', (
@@ -95,7 +106,8 @@ export class BankAccountJoinUndoService {
 			RETURNING "id"`,
 			[ownerId, imported.id, synced.id, JSON.stringify(importRecords)],
 		);
-		await manager.query(
+		await rawQuery(
+			manager,
 			`INSERT INTO "bank_account_join_undo_rows" ("undoId", "transactionId", "before", "tagIds")
 			SELECT $1, transaction."id", to_jsonb(transaction), ${tagIdsSql('transaction."id"')}
 			FROM "bank_transactions" transaction
@@ -106,13 +118,15 @@ export class BankAccountJoinUndoService {
 
 		await join();
 
-		await manager.query(
+		await rawQuery(
+			manager,
 			`DELETE FROM "bank_account_join_undo_rows" kept USING "bank_transactions" transaction
 			WHERE kept."undoId" = $1 AND transaction."id" = kept."transactionId"
 				AND to_jsonb(transaction) = kept."before" AND kept."tagIds" = ${tagIdsSql('transaction."id"')}`,
 			[undoId],
 		);
-		await manager.query(
+		await rawQuery(
+			manager,
 			`UPDATE "bank_account_join_undos" SET "fingerprint" = $3, "before" = "before" || jsonb_build_object('seriesHides', $4::jsonb)
 			WHERE "id" = $1 AND "accountId" = $2`,
 			[
@@ -147,8 +161,10 @@ export class BankAccountJoinUndoService {
 					throw new JoinUndoRefusedException('undo_changed');
 				const before = undo.before!;
 				const {importIds} = before.importRecords;
-				const locked = await this.importedRowRecords.records.lockImports(manager, ownerId, importIds);
-				await manager.query(
+				const records = this.importedRowRecords.records;
+				const locked = await records.lockImports(manager, ownerId, importIds);
+				await rawQuery(
+					manager,
 					`SELECT transaction."id" FROM "bank_transactions" transaction
 					WHERE transaction."bankAccountId" = $1 AND ${ownedBankAccountSql('$2', 'transaction."bankAccountId"')}
 					ORDER BY transaction."id" FOR UPDATE`,
@@ -158,7 +174,7 @@ export class BankAccountJoinUndoService {
 					locked.size !== importIds.length ||
 					(await joinedAccountFingerprint(
 						manager,
-						this.importedRowRecords.records,
+						records,
 						ownerId,
 						undo.syncedBankAccountId,
 						before.importRecords,
@@ -166,13 +182,19 @@ export class BankAccountJoinUndoService {
 				)
 					throw new JoinUndoRefusedException('undo_changed');
 
-				await restore(manager, this.importedRowRecords.records, ownerId, undo, fileConnection.id);
-				await manager.query(
-					`INSERT INTO "bank_account_kept_apart" ("accountId", "importedBankAccountId", "syncedBankAccountId")
-					VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
-					[ownerId, undo.importedBankAccountId, undo.syncedBankAccountId],
-				);
-				await manager.query(`DELETE FROM "bank_account_join_undo_rows" WHERE "undoId" = $1`, [undoId]);
+				await restore(manager, records, ownerId, undo.id, before, fileConnection.id);
+				await manager
+					.createQueryBuilder()
+					.insert()
+					.into(BankAccountKeptApart)
+					.values({
+						accountId: ownerId,
+						importedBankAccountId: undo.importedBankAccountId,
+						syncedBankAccountId: undo.syncedBankAccountId,
+					})
+					.orIgnore()
+					.execute();
+				await manager.delete(BankAccountJoinUndoRow, {undoId});
 				await manager.update(
 					BankAccountJoinUndo,
 					{id: undoId, accountId: ownerId},
@@ -215,19 +237,23 @@ export class BankAccountJoinUndoService {
 	async deleteOld(): Promise<void> {
 		const pastHour = new Date(this.clock.now().getTime() - UNDO_WINDOW_MS);
 		await this.dataSource.transaction(async (manager) => {
-			await manager.query(
-				`UPDATE "bank_account_join_undos" SET "before" = NULL, "fingerprint" = NULL
-				WHERE "createdAt" <= $1 AND "before" IS NOT NULL`,
-				[pastHour],
+			await manager.update(
+				BankAccountJoinUndo,
+				{createdAt: LessThanOrEqual(pastHour), before: Not(IsNull())},
+				{before: null, fingerprint: null},
 			);
-			await manager.query(
-				`DELETE FROM "bank_account_join_undo_rows" kept USING "bank_account_join_undos" undo
-				WHERE undo."id" = kept."undoId" AND undo."before" IS NULL`,
-			);
+			await manager
+				.createQueryBuilder()
+				.delete()
+				.from(BankAccountJoinUndoRow)
+				.where(
+					'"undoId" IN (SELECT join_undo."id" FROM "bank_account_join_undos" join_undo WHERE join_undo."before" IS NULL)',
+				)
+				.execute();
 		});
-		await this.dataSource.query(`DELETE FROM "bank_account_join_undos" WHERE "createdAt" <= $1`, [
-			new Date(pastHour.getTime() - REFERENCE_KEPT_MS),
-		]);
+		await this.dataSource
+			.getRepository(BankAccountJoinUndo)
+			.delete({createdAt: LessThanOrEqual(new Date(pastHour.getTime() - REFERENCE_KEPT_MS))});
 	}
 
 	private async findOwned(
@@ -240,14 +266,13 @@ export class BankAccountJoinUndoService {
 			where: {id: undoId, accountId: ownerId},
 			...(lock ? {lock: {mode: 'pessimistic_write' as const}} : {}),
 		});
-		if (!undo) throw new NotFoundException(JOIN_UNDO_NOT_FOUND);
+		if (!undo) throw connectionError(404, 'join_not_found');
 		return undo;
 	}
 
 	private undoneOrRefuseExpired({undoneAt, before, createdAt}: BankAccountJoinUndo): boolean {
 		if (undoneAt) return true;
-		if (!before || createdAt.getTime() + UNDO_WINDOW_MS <= this.clock.now().getTime())
-			throw new JoinUndoRefusedException('undo_expired');
+		if (!before || undoWindowEnded(createdAt, this.clock.now())) throw new JoinUndoRefusedException('undo_expired');
 		return false;
 	}
 
@@ -256,10 +281,13 @@ export class BankAccountJoinUndoService {
 		syncedBankAccountId: string,
 		manager: EntityManager = this.dataSource.manager,
 	): Promise<string | null> {
-		const [found] = await manager.query<Array<{id: string}>>(
+		const {
+			rows: [found],
+		} = await rawQuery<{id: string}>(
+			manager,
 			`SELECT connection."id" FROM "bank_accounts" bank_account
 			JOIN "bank_connections" connection ON connection."id" = bank_account."bankConnectionId"
-			WHERE bank_account."id" = $1 AND connection."accountId" = $2 AND connection."provider" <> 'file'
+			WHERE bank_account."id" = $1 AND ${ownedBankAccountSql('$2', 'bank_account."id"')} AND connection."provider" <> 'file'
 			FOR KEY SHARE OF bank_account`,
 			[syncedBankAccountId, ownerId],
 		);
@@ -280,7 +308,10 @@ async function joinedAccountFingerprint(
 	bankAccountId: string,
 	importRecords: AccountRecordsCopy,
 ): Promise<string> {
-	const [{transactions}] = await manager.query<Array<{transactions: string}>>(
+	const {
+		rows: [{transactions}],
+	} = await rawQuery<{transactions: string}>(
+		manager,
 		`SELECT md5(COALESCE(string_agg(state, '|' ORDER BY "id"), '')) AS "transactions" FROM (
 			SELECT transaction."id", ((to_jsonb(transaction) - $3::text[]) || jsonb_build_object(
 				'manualCategory', CASE WHEN transaction."categorySource" = 'MANUAL' THEN transaction."category" END,
@@ -306,10 +337,10 @@ async function restore(
 	manager: EntityManager,
 	records: ImportedRowRecords,
 	ownerId: Account['id'],
-	{id: undoId, before}: BankAccountJoinUndo,
+	undoId: BankAccountJoinUndo['id'],
+	{account, importRecords, keptApart, seriesHides, correctionRows}: JoinedRowsBefore,
 	fileConnectionId: string,
 ): Promise<void> {
-	const {account, importRecords, keptApart, seriesHides, correctionRows} = before as JoinedRowsBefore;
 	await restoreRows(manager, {
 		table: 'bank_accounts',
 		rowsAsEarlier: `jsonb_populate_record(NULL::"bank_accounts", $1::jsonb) earlier`,
@@ -329,13 +360,20 @@ async function restore(
 		onConflict: 'replace',
 		params: [undoId, ownerId],
 	});
-	await manager.query(
-		`DELETE FROM "bank_transaction_tags" tagged USING "bank_account_join_undo_rows" kept
-		WHERE kept."undoId" = $1 AND tagged."transactionId" = kept."transactionId"
-			AND ${ownedTransactionSql('$2', 'tagged."transactionId"')}`,
-		[undoId, ownerId],
-	);
-	await manager.query(
+	await manager
+		.createQueryBuilder()
+		.delete()
+		.from('bank_transaction_tags')
+		.where(
+			'"transactionId" IN (SELECT kept."transactionId" FROM "bank_account_join_undo_rows" kept WHERE kept."undoId" = :undoId)',
+			{
+				undoId,
+			},
+		)
+		.andWhere(ownedTransactionSql(':ownerId', '"transactionId"'), {ownerId})
+		.execute();
+	await rawQuery(
+		manager,
 		`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId")
 		SELECT kept."transactionId", tag."id" FROM "bank_account_join_undo_rows" kept
 		JOIN "tags" tag ON tag."id" = ANY(kept."tagIds") AND tag."accountId" = $2

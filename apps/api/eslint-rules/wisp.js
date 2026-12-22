@@ -83,7 +83,36 @@ const moduleBoundaries = {
 
 const serviceErrors = restrictedSyntax('A service throws typed errors.', {
 	"ThrowStatement > :matches(NewExpression, CallExpression)[callee.name='Error']":
-		'A service throws a typed error (`errors/`) or an HTTP exception, never a bare `Error`.',
+		'A service throws a typed error (`errors/`) or a `WispError`, never a bare `Error`.',
+});
+
+const HTTP_EXCEPTION = `Outside controllers, guards and pipes, a refusal is a WispError with a contract error code (WispError.family builds it), which the global exception filter turns into the one error body; an error class whose message can reach a client extends WispError (apps/api/docs/errors.md, "Throwing a refusal").`;
+const httpExceptions = {
+	meta: {
+		type: 'problem',
+		docs: {description: 'Services throw Wisp errors, not HTTP exceptions.'},
+		schema: [],
+		messages: {httpException: HTTP_EXCEPTION},
+	},
+	create(context) {
+		const exceptions = new Set();
+		function check(node, name) {
+			if (name?.type === 'Identifier' && exceptions.has(name.name))
+				context.report({node, messageId: 'httpException'});
+		}
+		return {
+			"ImportDeclaration[source.value='@nestjs/common'] ImportSpecifier[imported.name=/Exception$/]"(node) {
+				exceptions.add(node.local.name);
+			},
+			NewExpression: (node) => check(node, node.callee),
+			'ClassDeclaration, ClassExpression': (node) => check(node, node.superClass),
+		};
+	},
+};
+
+const REQUEST_LIMIT = `A request limit is a named @Throttle window. sliding-window-limiter.ts is only for a limit that must stay silent inside a flow, in a file eslint.config.js allows (apps/api/docs/request-limits.md, "Which limiter").`;
+const requestLimits = restrictedSyntax('Request limits are throttler windows.', {
+	"ImportSpecifier[imported.name='SlidingWindowLimiter']": REQUEST_LIMIT,
 });
 
 const positionalDoubles = restrictedSyntax('Test doubles are passed by name.', {
@@ -117,6 +146,98 @@ const forwardRef = {
 	},
 };
 
+const ROW_RULES = 'apps/api/docs/banking-invariants.md, "Totals and financial events"';
+const OWNER = 'bank-transaction-row-rules.ts';
+const PENDING = `A pending row is defined once: isPendingStatus, sqlPending or notPendingCriteria (${OWNER}; ${ROW_RULES}).`;
+const HIDDEN = `A hidden account is defined once: sqlHiddenAccount (${OWNER}; ${ROW_RULES}).`;
+const INTERNAL = `An internal movement is defined once: isInternalMovement, isFinancialEvent, sqlInternalMovement, sqlFinancialEvent or noFinancialEventCriteria (${OWNER}; ${ROW_RULES}).`;
+const INTERNAL_SQL = `"?financialEventType"?\\s+IS\\s+(NOT\\s+)?NULL|"?ownTransferEvidence"?\\s+IS\\s+NULL|'CURRENCY_EXCHANGE'`;
+const CRITERIA_CALL =
+	'CallExpression[callee.property.name=/^(update|delete|softDelete|restore|findBy|findOneBy|findOneByOrFail|findAndCountBy|countBy|existsBy)$/]';
+const QUERY_WHERE = 'CallExpression[callee.property.name=/^(where|andWhere|orWhere)$/] > *.arguments';
+const criteriaKey = (pattern) =>
+	`:matches(Property[key.name='where'], ${CRITERIA_CALL} > :matches(ObjectExpression, ArrayExpression).arguments:first-child, ${QUERY_WHERE}) Property[key.name=${pattern}]`;
+const rowRules = restrictedSyntax('Report row rules are read from their owner.', {
+	'Literal[value=/\\bPDNG\\b/i]': PENDING,
+	'TemplateElement[value.raw=/\\bPDNG\\b/i]': PENDING,
+	[criteriaKey("'transactionStatus'")]: PENDING,
+	':not(TSLiteralType) > Literal[value=/\\bisHidden\\b/]': HIDDEN,
+	'TemplateElement[value.raw=/\\bisHidden\\b/]': HIDDEN,
+	":not(Property) > MemberExpression[property.name='isHidden']": HIDDEN,
+	[criteriaKey("'isHidden'")]: HIDDEN,
+	[`Literal[value=/${INTERNAL_SQL}/i]`]: INTERNAL,
+	[`TemplateElement[value.raw=/${INTERNAL_SQL}/i]`]: INTERNAL,
+	"Literal[value='CURRENCY_EXCHANGE']": INTERNAL,
+	[criteriaKey('/^(financialEventType|ownTransferEvidence)$/')]: INTERNAL,
+});
+
+const ACCOUNT_BANK = `An account's bank comes from accountBank or sqlAccountBankColumns (bank-identity.ts; apps/api/docs/banking-invariants.md, "An account's bank"): an imported account's connection is "Imported files".`;
+const accountBank = restrictedSyntax("An account's bank is read from its owner.", {
+	"MemberExpression[property.name='aspspName']": ACCOUNT_BANK,
+	"ObjectPattern > Property[key.name='aspspName']": ACCOUNT_BANK,
+	':not(TSLiteralType) > Literal[value=/\\baspspName\\b/]': ACCOUNT_BANK,
+	'TemplateElement[value.raw=/\\baspspName\\b/]': ACCOUNT_BANK,
+	"CallExpression[callee.name='bankNameSpelling']": ACCOUNT_BANK,
+});
+
+const RAW_SQL = `Plain reads and writes go through a repository or the query builder. Raw SQL is only for a Postgres feature, in a file eslint.config.js allows, read through rawQuery (src/app/core/database/raw-query.ts; apps/api/AGENTS.md, "Code rules").`;
+const rawSql = restrictedSyntax('Raw SQL stays in the files that need a Postgres feature.', {
+	"CallExpression[callee.property.name='query']": RAW_SQL,
+	"CallExpression[callee.name='rawQuery']": RAW_SQL,
+});
+
+const OWNER_JOIN = `An account-owned query checks its owner through createOwnerScopedQuery, ownedBankAccountSql, ownedTransactionSql or ownedImportSql (apps/api/AGENTS.md, "Code rules").`;
+const CONNECTION_QUALIFIERS = ['\\w*[cC]onnection', 'bank_connections'];
+const CONNECTION_ALIAS = /"?bank_connections"?\s+(?:AS\s+)?"?([A-Za-z_]\w*)"?/gi;
+const UNALIASED_OWNER = /bank_connections"?\s+WHERE\b[^)]*"accountId"\s*=/;
+const INTERPOLATION = '$0';
+
+function ownerColumns(text) {
+	const aliases = [...text.matchAll(CONNECTION_ALIAS)].map(([, alias]) => alias);
+	const qualifier = `(?<!\\w)"?(${[...CONNECTION_QUALIFIERS, ...aliases].join('|')})"?\\."?accountId"?`;
+	const comparison = new RegExp(`${qualifier}\\s*(?:=|IN\\b)|=\\s*${qualifier}`, 'g');
+	return [...text.matchAll(comparison)].map((match) => match[1] ?? match[2]);
+}
+
+function builderRootAlias(node) {
+	const call = node.parent;
+	if (call?.type !== 'CallExpression' || !call.arguments.includes(node)) return null;
+	let link = call.callee;
+	while (link?.type === 'MemberExpression' && link.object.type === 'CallExpression') {
+		const inner = link.object;
+		if (inner.callee.type === 'MemberExpression' && inner.callee.property.name === 'createQueryBuilder') {
+			const alias = inner.arguments.find((argument) => argument.type === 'Literal');
+			return alias?.value ?? null;
+		}
+		link = inner.callee;
+	}
+	return null;
+}
+
+const ownerJoin = {
+	meta: {
+		type: 'problem',
+		docs: {description: 'Owner checks go through the owner helpers.'},
+		schema: [],
+		messages: {ownerJoin: OWNER_JOIN},
+	},
+	create(context) {
+		function check(node, text) {
+			const root = builderRootAlias(node);
+			const handWritten = ownerColumns(text).some((qualifier) => qualifier !== root);
+			if (handWritten || UNALIASED_OWNER.test(text)) context.report({node, messageId: 'ownerJoin'});
+		}
+		return {
+			Literal(node) {
+				if (typeof node.value === 'string') check(node, node.value);
+			},
+			TemplateLiteral(node) {
+				check(node, node.quasis.map((quasi) => quasi.value.raw).join(INTERPOLATION));
+			},
+		};
+	},
+};
+
 const TEST_FUNCTION = /^(it|test|describe)$/;
 const TEST_CALL = `:matches(${[
 	`CallExpression[callee.name=${TEST_FUNCTION}]`,
@@ -135,8 +256,14 @@ module.exports = {
 		'disable-reason': disableReason,
 		'module-boundaries': moduleBoundaries,
 		'service-errors': serviceErrors,
+		'http-exceptions': httpExceptions,
+		'request-limits': requestLimits,
 		'positional-doubles': positionalDoubles,
 		'forward-ref': forwardRef,
 		'test-titles': testTitles,
+		'row-rules': rowRules,
+		'account-bank': accountBank,
+		'raw-sql': rawSql,
+		'owner-join': ownerJoin,
 	},
 };

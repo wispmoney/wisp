@@ -352,10 +352,10 @@ function useStepFocus(
         };
     };
     const forget = () => (pressed.current = null);
-    body.addEventListener('click', remember);
+    body.addEventListener('click', remember, true);
     document.addEventListener('click', forget);
     return () => {
-      body.removeEventListener('click', remember);
+      body.removeEventListener('click', remember, true);
       document.removeEventListener('click', forget);
     };
   }, [body]);

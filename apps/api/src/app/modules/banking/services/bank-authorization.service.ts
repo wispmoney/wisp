@@ -1,28 +1,20 @@
-import {
-	BadGatewayException,
-	BadRequestException,
-	HttpException,
-	Injectable,
-	InternalServerErrorException,
-	Logger,
-	ServiceUnavailableException,
-} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import type {BankConnectionStatus} from '@wisp/contracts';
+import type {
+	BankConnectionAuthorizationRequest,
+	BankConnectionCallbackQuery,
+	BankConnectionStatus,
+} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {DataSource, EntityManager, In, Like, Not, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {rawQuery} from '@core/database/raw-query';
+import {WispError} from '@core/errors/wisp-error';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';
 
-import {
-	BANKING_AUTHORIZATION_START_FAILED,
-	BANKING_SELECTED_BANK_UNAVAILABLE,
-	BANKING_SERVICE_UNAVAILABLE,
-} from '../api/constants/banking-messages.constants';
-import {BankConnectionAuthorizeDto} from '../api/dtos/bank-connection-authorize.dto';
-import {BankConnectionCallbackDto} from '../api/dtos/bank-connection-callback.dto';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnectionCallbackResult} from '../bank-connection-callback-result';
 import {BankConnection} from '../bank-connection.entity';
@@ -31,7 +23,9 @@ import {normalizeBankCode, truncate} from '../banking.utils';
 import {EnableBankingAccount, EnableBankingSession} from '../enable-banking.types';
 import {BankSyncNotEnabledException} from '../errors/bank-sync-not-enabled.exception';
 import {BankingAuthorizationStateError} from '../errors/banking-authorization-state.error';
+import {bankUnavailable, connectionError, wispBusy} from '../errors/banking-errors';
 import {FileConnectionNotSyncableException} from '../errors/file-connection-not-syncable.exception';
+import {ownedBankAccountSql} from '../owned-rows-sql';
 import {AspspCatalogService} from './aspsp-catalog.service';
 import {
 	ensureBankingIntegrationEnabled,
@@ -53,10 +47,18 @@ import {
 } from './banking-sync.constants';
 import {DerivedDataRefreshService} from './derived-data-refresh.service';
 import {EnableBankingClient, EnableBankingClientError} from './enable-banking.client';
+import {findLockedFileConnection} from './file-connection';
 import {PendingProviderDeleteService} from './pending-provider-delete.service';
 
 const PROVIDER = BANK_CONNECTION_PROVIDERS.ENABLE_BANKING;
 const AUTHORIZATION_LOCK_WAIT_MS = 10_000;
+
+type PendingAuthorizationCriteria = {
+	id: BankConnection['id'];
+	accountId: Account['id'];
+	status: typeof BANK_CONNECTION_STATUSES.PENDING_AUTHORIZATION;
+	authorizationStateHash: string;
+};
 
 @Injectable()
 export class BankAuthorizationService {
@@ -81,7 +83,7 @@ export class BankAuthorizationService {
 
 	async startAuthorization(
 		accountId: Account['id'],
-		dto: BankConnectionAuthorizeDto,
+		dto: BankConnectionAuthorizationRequest,
 	): Promise<{authorizationUrl: string}> {
 		ensureBankingIntegrationEnabled(this.configurationService);
 		const aspspName = dto.aspspName.trim();
@@ -91,7 +93,7 @@ export class BankAuthorizationService {
 		const aspsp = aspsps.find((candidate) => candidate.name === aspspName && candidate.country === aspspCountry);
 
 		if (!aspsp) {
-			throw new BadRequestException(BANKING_SELECTED_BANK_UNAVAILABLE);
+			throw bankUnavailable();
 		}
 
 		const account = await this.accountService.findById(accountId);
@@ -158,11 +160,11 @@ export class BankAuthorizationService {
 				);
 			}
 
-			throw this.toAuthorizationStartException(error);
+			throw this.toAuthorizationStartError(error);
 		}
 	}
 
-	async handleCallback(query: BankConnectionCallbackDto): Promise<BankConnectionCallbackResult> {
+	async handleCallback(query: BankConnectionCallbackQuery): Promise<BankConnectionCallbackResult> {
 		if (!isBankingIntegrationEnabled(this.configurationService)) return 'error';
 
 		try {
@@ -173,7 +175,7 @@ export class BankAuthorizationService {
 		}
 	}
 
-	private async handleCallbackInternal(query: BankConnectionCallbackDto): Promise<BankConnectionCallbackResult> {
+	private async handleCallbackInternal(query: BankConnectionCallbackQuery): Promise<BankConnectionCallbackResult> {
 		const consumption = await this.authorizationStateService.consumeWithStatus(query.state);
 		if (!consumption) {
 			await this.expireAuthorization(query.state);
@@ -250,7 +252,6 @@ export class BankAuthorizationService {
 			throw new EnableBankingClientError('invalid_provider_response');
 		}
 
-		let authorizedConnectionId: string | undefined;
 		const authorizationLock = await this.connectionLockService.acquire(
 			this.getAuthorizationLockKey(accountId, session.aspsp.name, session.aspsp.country),
 			{waitForMs: AUTHORIZATION_LOCK_WAIT_MS},
@@ -261,6 +262,7 @@ export class BankAuthorizationService {
 			connectionLock?.assertHealthy();
 		};
 
+		let authorizedConnectionId: BankConnection['id'];
 		try {
 			assertLocksHealthy();
 			let lockConnectionId = replacesConnectionId ?? connectionId;
@@ -276,19 +278,19 @@ export class BankAuthorizationService {
 			});
 			assertLocksHealthy();
 
-			await this.dataSource.transaction(async (manager) => {
+			authorizedConnectionId = await this.dataSource.transaction(async (manager) => {
 				assertLocksHealthy();
 				const connectionRepository = manager.getRepository(BankConnection);
 				// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": lock the owner's account row, then the imported-files connection, then the bank's connections.
-				const [owner] = await manager.query<Array<Pick<Account, 'bankSyncEnabled'>>>(
+				const {
+					rows: [owner],
+				} = await rawQuery<Pick<Account, 'bankSyncEnabled'>>(
+					manager,
 					'SELECT "bankSyncEnabled" FROM "accounts" WHERE "id" = $1 FOR UPDATE',
 					[accountId],
 				);
 				if (!owner?.bankSyncEnabled) throw new BankSyncNotEnabledException();
-				const fileConnection = await connectionRepository.findOne({
-					where: {accountId, provider: BANK_CONNECTION_PROVIDERS.FILE},
-					lock: {mode: 'pessimistic_write'},
-				});
+				const fileConnection = await findLockedFileConnection(manager, accountId);
 
 				const pendingConnection = await connectionRepository.findOne({
 					where: {
@@ -317,7 +319,6 @@ export class BankAuthorizationService {
 					throw new BankingAuthorizationStateError('state_superseded');
 				}
 				const targetConnection = reusableConnection ?? pendingConnection;
-				authorizedConnectionId = targetConnection.id;
 
 				await connectionRepository.update(
 					{id: targetConnection.id},
@@ -328,7 +329,6 @@ export class BankAuthorizationService {
 						aspspName: session.aspsp.name,
 						aspspCountry: session.aspsp.country,
 						consentValidUntil,
-						lastSyncError: null,
 						nextSyncAt: new Date(),
 						syncStartedAt: null,
 						syncStatus: BANK_SYNC_STATUSES.QUEUED,
@@ -350,6 +350,7 @@ export class BankAuthorizationService {
 					await connectionRepository.delete({id: pendingConnection.id});
 				}
 				assertLocksHealthy();
+				return targetConnection.id;
 			});
 			assertLocksHealthy();
 		} finally {
@@ -359,7 +360,6 @@ export class BankAuthorizationService {
 			await releaseLockSafely(authorizationLock, this.logger, 'Bank authorization scope lock release failed');
 		}
 
-		if (!authorizedConnectionId) return;
 		await this.derivedDataRefresh.refresh(accountId, {kind: 'authorization'});
 		try {
 			await this.bankingSyncQueueService.enqueueInitialSync(authorizedConnectionId);
@@ -437,10 +437,7 @@ export class BankAuthorizationService {
 		}
 	}
 
-	private async refuseSession(
-		sessionId: string,
-		criteria: Parameters<BankAuthorizationService['updatePendingAuthorization']>[0],
-	): Promise<void> {
+	private async refuseSession(sessionId: string, criteria: PendingAuthorizationCriteria): Promise<void> {
 		const encryptedSessionId = this.encryptionService.encrypt(sessionId);
 		let pending: Map<string, string>;
 		try {
@@ -469,7 +466,7 @@ export class BankAuthorizationService {
 	}
 
 	private async updatePendingAuthorization(
-		criteria: {id: string; accountId: string; status: BankConnectionStatus; authorizationStateHash: string},
+		criteria: PendingAuthorizationCriteria,
 		status: BankConnectionStatus,
 		manager?: EntityManager,
 	): Promise<boolean> {
@@ -531,22 +528,20 @@ export class BankAuthorizationService {
 		return ['access_denied', 'cancelled', 'user_cancelled', 'user_canceled'].includes(error.toLowerCase());
 	}
 
-	private toAuthorizationStartException(error: unknown): HttpException {
-		if (error instanceof BadRequestException) return error;
-
+	private toAuthorizationStartError(error: unknown): WispError {
 		if (error instanceof BankingAuthorizationStateError) {
 			if (error.code === 'storage_unavailable' || error.code === 'write_failed') {
-				return new ServiceUnavailableException(BANKING_SERVICE_UNAVAILABLE);
+				return wispBusy();
 			}
 
-			return new InternalServerErrorException(BANKING_AUTHORIZATION_START_FAILED);
+			return connectionError(500, 'connect_failed');
 		}
 
 		if (error instanceof EnableBankingClientError) {
-			return new BadGatewayException(BANKING_AUTHORIZATION_START_FAILED);
+			return connectionError(502, 'connect_failed');
 		}
 
-		return new InternalServerErrorException(BANKING_AUTHORIZATION_START_FAILED);
+		return connectionError(500, 'connect_failed');
 	}
 }
 
@@ -555,13 +550,16 @@ async function moveImportedBalanceDayToOwnersStartOfDay(
 	ownerId: Account['id'],
 	bankAccountId: BankAccount['id'],
 ): Promise<void> {
-	await manager.query(
-		`UPDATE "bank_accounts" a
-		SET "balanceUpdatedAt" = ((a."balanceUpdatedAt" AT TIME ZONE 'UTC')::date::timestamp AT TIME ZONE o."timeZone")
-		FROM "bank_connections" c
-		JOIN "accounts" o ON o."id" = c."accountId"
-		WHERE a."id" = $1 AND c."id" = a."bankConnectionId" AND c."accountId" = $2
-			AND a."balanceUpdatedAt" IS NOT NULL`,
-		[bankAccountId, ownerId],
-	);
+	await manager
+		.createQueryBuilder()
+		.update(BankAccount)
+		.set({
+			...KEEP_UPDATED_AT,
+			balanceUpdatedAt: () =>
+				`(("balanceUpdatedAt" AT TIME ZONE 'UTC')::date::timestamp AT TIME ZONE (SELECT owner."timeZone" FROM "accounts" owner WHERE owner."id" = :ownerId))`,
+		})
+		.where('"id" = :id', {id: bankAccountId})
+		.andWhere(ownedBankAccountSql(':ownerId', '"id"'), {ownerId})
+		.andWhere('"balanceUpdatedAt" IS NOT NULL')
+		.execute();
 }

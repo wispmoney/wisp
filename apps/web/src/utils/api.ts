@@ -1,10 +1,10 @@
 import {onlineManager} from '@tanstack/react-query';
-import {EMAIL_NOT_VERIFIED_CODE, TWO_FACTOR_ERROR_CODES} from '@wisp/contracts';
+import {EMAIL_NOT_VERIFIED_CODE, TWO_FACTOR_ERROR_CODES, formatRetryAfter} from '@wisp/contracts';
 import {toast} from 'sonner';
 
-import {formatRetryAfter, parseRetryAfter} from './retry-after';
+import {parseRetryAfter} from './retry-after';
 import {saveFile} from './save-file';
-import {writeStorage} from './storage';
+import {readStorage, writeStorage} from './storage';
 
 export class HttpError extends Error {
   constructor(
@@ -73,6 +73,8 @@ export const markSignedIn = () => {
 export const getSessionSignal = () => sessionController.signal;
 
 const PENDING_LOGOUT_KEY = 'wisp-pending-logout';
+const ACCOUNT_SIGNAL_KEY = 'wisp-logout-signal';
+
 let logoutRequest: Promise<void> | undefined;
 let unpersistedLogout = false;
 
@@ -85,6 +87,23 @@ export function leavePage() {
 
 export const hasLeftPage = () => pageLeft;
 
+export function announceAccountChange(signedInAccountId: string | null) {
+  if (pageLeft) return;
+  const signal = crypto.randomUUID();
+  writeStorage(
+    'local',
+    ACCOUNT_SIGNAL_KEY,
+    signedInAccountId ? `${signal} ${signedInAccountId}` : signal,
+  );
+}
+
+export function onAccountChangeElsewhere(listener: (signedInAccountId: string | null) => void) {
+  window.addEventListener('storage', (event) => {
+    if (event.key === ACCOUNT_SIGNAL_KEY && event.newValue !== null)
+      listener(event.newValue.split(' ')[1] ?? null);
+  });
+}
+
 export function keepRestoredPageForLogout() {
   if (!unpersistedLogout) return false;
   pageLeft = false;
@@ -92,11 +111,7 @@ export function keepRestoredPageForLogout() {
 }
 
 function hasPendingLogout() {
-  try {
-    return unpersistedLogout || localStorage.getItem(PENDING_LOGOUT_KEY) === 'true';
-  } catch {
-    return unpersistedLogout;
-  }
+  return unpersistedLogout || readStorage('local', PENDING_LOGOUT_KEY) === 'true';
 }
 
 export async function completePendingLogout() {
@@ -131,9 +146,7 @@ export async function completePendingLogout() {
 export function beginLogout() {
   changeSession();
   sessionController.abort();
-  try {
-    localStorage.setItem(PENDING_LOGOUT_KEY, 'true');
-  } catch {
+  if (!writeStorage('local', PENDING_LOGOUT_KEY, 'true')) {
     unpersistedLogout = true;
     toast.warning('Keep Wisp open until logout is confirmed', {
       description: "This browser didn't let Wisp save the unfinished logout.",

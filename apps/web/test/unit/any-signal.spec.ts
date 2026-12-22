@@ -1,15 +1,15 @@
-import {expect, test} from '@playwright/test';
+import {afterEach, beforeEach, describe, expect, test} from 'vitest';
 
 import {anySignal} from '../../src/utils/any-signal';
 
 for (const browser of ['with AbortSignal.any', 'without AbortSignal.any']) {
-  test.describe(browser, () => {
+  describe(browser, () => {
     if (browser === 'without AbortSignal.any') {
       const native = Object.getOwnPropertyDescriptor(AbortSignal, 'any')!;
-      test.beforeEach(() => {
+      beforeEach(() => {
         delete (AbortSignal as {any?: unknown}).any;
       });
-      test.afterEach(() => {
+      afterEach(() => {
         Object.defineProperty(AbortSignal, 'any', native);
       });
     }

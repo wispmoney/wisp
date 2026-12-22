@@ -18,12 +18,8 @@ import type {
 	ScopedTagSpending,
 	Tag,
 } from '@wisp/contracts';
+import {CUSTOM_PERIOD_RANGE, REPORT_CUSTOM_PERIOD_LENGTH} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
-
-import {
-	CUSTOM_PERIOD_RANGE,
-	REPORT_CUSTOM_PERIOD_LENGTH,
-} from '@modules/banking/api/constants/banking-messages.constants';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
@@ -456,7 +452,10 @@ describe('Report periods', () => {
 			.get(`${LIST}/period-spending`)
 			.query({...query, asOf: AS_OF, ...SCOPE})
 			.expect(400);
-		expect(response.body.message).toEqual(expect.arrayContaining([CUSTOM_PERIOD_RANGE]));
+		expect(response.body).toMatchObject({
+			code: 'invalid_request',
+			fields: expect.arrayContaining([expect.objectContaining({rule: CUSTOM_PERIOD_RANGE})]),
+		});
 	});
 
 	describe('with the period in the scope', () => {
@@ -709,23 +708,63 @@ describe('Report periods', () => {
 				.get(path)
 				.query({...QUARTER, ...query})
 				.expect(400);
-			expect(response.body.message).toEqual(
-				expect.arrayContaining([
-					expect.stringMatching(/^The report scope already names the period, so leave out \w+\.$/),
+			expect(response.body).toMatchObject({
+				code: 'invalid_request',
+				fields: expect.arrayContaining([
+					expect.objectContaining({
+						rule: expect.stringMatching(/^The report scope already names the period, so leave out \w+\.$/),
+					}),
 				]),
-			);
+			});
 		});
 
 		it.each([
-			['a period without its kind', {interval: 'month', period: AS_OF, 'scope[period]': AS_OF}, undefined],
-			['a custom range without its last day', {'scope[interval]': 'custom', 'scope[period]': AS_OF}, undefined],
-			['a custom range too long', inScope('custom', '2016-10-01', AS_OF), REPORT_CUSTOM_PERIOD_LENGTH],
-		])('refuses a scope with %s', async (_case, query, message) => {
+			[
+				'a period without its kind',
+				{interval: 'month', period: AS_OF, 'scope[period]': AS_OF},
+				'scope.interval',
+				expect.any(String),
+			],
+			[
+				'a custom range without its last day',
+				{'scope[interval]': 'custom', 'scope[period]': AS_OF},
+				'scope.to',
+				CUSTOM_PERIOD_RANGE,
+			],
+			[
+				'a custom range too long',
+				inScope('custom', '2016-10-01', AS_OF),
+				'scope.to',
+				REPORT_CUSTOM_PERIOD_LENGTH,
+			],
+			[
+				'a period after the given day',
+				inScope('month', '2026-11-01'),
+				'scope.period',
+				"The period can't start after the given date.",
+			],
+		])('refuses a scope with %s', async (_case, query, field, rule) => {
 			const response = await agent
 				.get(`${LIST}/period-spending`)
 				.query({asOf: AS_OF, ...SCOPE, ...query})
 				.expect(400);
-			if (message) expect(response.body.message).toEqual([expect.stringContaining(message)]);
+			expect(response.body).toMatchObject({
+				code: 'invalid_request',
+				fields: expect.arrayContaining([{field, rule}]),
+			});
+		});
+
+		it('refuses a chart by an interval too short for the scope period', async () => {
+			const refused = await agent
+				.get(`${LIST}/balance-trend`)
+				.query({...inScope('custom', '2026-01-01', '2026-04-30'), interval: 'day'})
+				.expect(400);
+			expect(refused.body).toMatchObject({
+				code: 'invalid_request',
+				fields: [
+					{field: 'interval', rule: 'A report by day can cover at most 92 days, counting partial ones.'},
+				],
+			});
 		});
 	});
 

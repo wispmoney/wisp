@@ -10,6 +10,7 @@ import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transactio
 import {isFilterSet} from '@/features/banking/utils/drill-filters';
 import {showTransactionsLabel} from '@/features/banking/utils/transaction-filter-list';
 import {useBankTransactionFilterLabels} from '@/hooks/use-bank-transaction-filter-labels';
+import {useDebouncedValue} from '@/hooks/use-debounced-value';
 
 import {
   type AmountText,
@@ -74,11 +75,11 @@ export function FiltersLayer({
     () => isFilterSet(filters.categorySources) || !isDefaultSort(sort) || direct === 'sort',
   );
   const {showsAccountFilter} = useActiveBankAccounts();
-  const labels = useBankTransactionFilterLabels(draft, today);
-
   const amount = readAmountText(amountText);
+  const typingSettled = useDebouncedValue(amountText) === amountText;
   const error = amount.error ?? datesError(draft);
   const query = {...draft, amount: amount.error ? draft.amount : amount.amount};
+  const labels = useBankTransactionFilterLabels(query, today);
   const count = useQuery({
     ...listTotalsQueryOptions(query),
     enabled: open && !error,
@@ -138,7 +139,13 @@ export function FiltersLayer({
       case 'categories':
         return <CategoryPane {...props} />;
       case 'amount':
-        return <AmountPane text={amountText} onTextChange={setAmountText} error={amount.shown} />;
+        return (
+          <AmountPane
+            text={amountText}
+            onTextChange={setAmountText}
+            error={amount.waitsForTyping && !typingSettled ? undefined : amount.shown}
+          />
+        );
       case 'bankAccountIds':
         return <AccountPane {...props} />;
       case 'cashFlows':

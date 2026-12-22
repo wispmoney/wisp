@@ -1,0 +1,495 @@
+import type {Locator, Page} from '@playwright/test';
+
+import {
+  accountsPage,
+  addDataSheet,
+  expect,
+  home,
+  settingsDialog,
+  sidebar,
+  test,
+  transactionList,
+} from '../../fixtures';
+import {addHistory} from '../../utils/app-shell';
+import {
+  animationsSettled,
+  boxOf,
+  expectLoaded,
+  expectNoHorizontalOverflow,
+  pageColumn,
+  pageScroller,
+  smallTargets,
+} from '../../utils/layout';
+import {themeColour} from '../../utils/panel-chart';
+
+test.use({timezoneId: 'Europe/Amsterdam'});
+
+const HOME = /^https?:\/\/[^/]+\/(?:\?|$)/;
+
+const pages = [
+  {label: 'Transactions', url: /\/transactions(?:\?|$)/, title: 'Transactions · Wisp'},
+  {label: 'Trends', url: /\/trends(?:\?|$)/, title: 'Trends · Wisp'},
+  {label: 'Upcoming', url: /\/upcoming(?:\?|$)/, title: 'Upcoming · Wisp'},
+  {label: 'Accounts', url: /\/accounts(?:\?|$)/, title: 'Accounts · Wisp'},
+  {label: 'Home', url: HOME, title: 'Wisp'},
+];
+
+const columnState = (page: Page) =>
+  pageColumn(page).evaluate((column) => {
+    const {x, y, width, height} = column.getBoundingClientRect();
+    const viewport = column.querySelector('[data-page-scroller]')!;
+    return {
+      box: {x, y, width, height},
+      scrolls: viewport.scrollHeight > viewport.clientHeight,
+      windowScrolls: document.documentElement.scrollHeight > window.innerHeight,
+    };
+  });
+
+const columnScrollbar = (page: Page) =>
+  pageColumn(page).locator(':scope > div > [data-orientation="vertical"]');
+
+const navItem = (name: string) => (page: Page) => sidebar(page).item(name);
+
+const itemLook = (item: Locator) =>
+  item.evaluate((link) => {
+    const style = getComputedStyle(link);
+    const line = getComputedStyle(link, '::before');
+    const icon = link.querySelector('svg')!;
+    return {
+      size: style.fontSize,
+      weight: style.fontWeight,
+      colour: style.color,
+      height: link.getBoundingClientRect().height,
+      underline:
+        line.content === 'none' ? null : {height: line.height, colour: line.backgroundColor},
+      icon: icon.getBoundingClientRect().width,
+      stroke: getComputedStyle(icon).strokeWidth,
+    };
+  });
+
+test.describe('the top bar', () => {
+  test.use({viewport: {width: 1440, height: 560}});
+
+  test.beforeEach(async ({page, bankData}) => {
+    await addHistory(page, bankData);
+  });
+
+  test('spans the window with the wordmark, every page with the uncategorized count, and Settings at its end', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const {topBar, wordmark, navigation, settings} = sidebar(page);
+    expect(await boxOf(topBar)).toEqual({x: 0, y: 0, width: 1440, height: 62});
+    await expect(topBar).toHaveCSS('border-bottom-width', '1px');
+    const mark = await boxOf(wordmark.locator('img').filter({visible: true}));
+    expect({x: mark.x, height: mark.height}).toEqual({x: 72, height: 35});
+    const links = navigation.getByRole('link');
+    await expect(links).toHaveCount(5);
+    for (const [index, name] of [
+      'Home',
+      'Transactions, 3 uncategorized',
+      'Trends',
+      'Upcoming',
+      'Accounts',
+    ].entries())
+      await expect(links.nth(index)).toHaveAccessibleName(name);
+    await expect(settings).toHaveCount(1);
+    expect(await boxOf(settings)).toMatchObject({x: 1440 - 72 - 34, width: 34, height: 34});
+    await expect(topBar.getByText('owner@example.com')).toHaveCount(0);
+  });
+
+  test('underlines the open page in the action colour, and a hovered item takes that colour', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const [open, other] = [sidebar(page).item('Home'), sidebar(page).item('Trends')];
+    await expect(open).toHaveAttribute('aria-current', 'page');
+    const [action, soft] = [await themeColour(page, 'action'), await themeColour(page, 'ink-soft')];
+    expect(await itemLook(open)).toEqual({
+      size: '14.56px',
+      weight: '530',
+      colour: action,
+      height: 61,
+      underline: {height: '2px', colour: action},
+      icon: 17,
+      stroke: '2.2px',
+    });
+    expect(await itemLook(other)).toMatchObject({
+      colour: soft,
+      underline: null,
+      stroke: '1.85px',
+    });
+    await other.hover();
+    await expect(other).toHaveCSS('color', action);
+  });
+
+  test('sits over the page column, which scrolls inside under its own bar that widens on hover and while dragged', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(home(page).figure).toBeVisible();
+    await expectLoaded(page);
+    expect(await columnState(page)).toEqual({
+      box: {x: 0, y: 62, width: 1440, height: 560 - 62},
+      scrolls: true,
+      windowScrolls: false,
+    });
+    await expect(pageScroller(page)).toHaveCSS('scrollbar-width', 'none');
+    const bar = columnScrollbar(page);
+    await expect(bar).toBeVisible();
+    const thumb = bar.locator('div');
+    const thumbFit = async () => {
+      const [strip, box] = await Promise.all([boxOf(bar), boxOf(thumb)]);
+      return {
+        bar: strip.width,
+        thumb: box.width,
+        edge: strip.x + strip.width - (box.x + box.width),
+      };
+    };
+    const [resting, reached] = [
+      await themeColour(page, 'scrollbar-thumb'),
+      await themeColour(page, 'input'),
+    ];
+    expect(resting).not.toBe(reached);
+    await expect(thumb).toHaveCSS('background-color', resting);
+    expect(await thumbFit()).toEqual({bar: 10, thumb: 6, edge: 0});
+    const [strip, box] = await Promise.all([boxOf(bar), boxOf(thumb)]);
+    await page.mouse.move(strip.x + strip.width / 2, strip.y + strip.height - 20);
+    await expect.poll(thumbFit).toEqual({bar: 10, thumb: 10, edge: 0});
+    await expect(thumb).toHaveCSS('background-color', reached);
+    await page.mouse.move(strip.x - 200, strip.y + strip.height / 2);
+    await expect.poll(thumbFit).toEqual({bar: 10, thumb: 6, edge: 0});
+    await page.mouse.move(box.x + 3, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(strip.x - 200, box.y + box.height / 2);
+    await expect.poll(thumbFit).toEqual({bar: 10, thumb: 10, edge: 0});
+    await page.mouse.up();
+  });
+
+  test('the mouse wheel scrolls the page column while the window stays at its top', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(home(page).figure).toBeVisible();
+    await expectLoaded(page);
+    const viewport = pageScroller(page);
+    await viewport.hover();
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  for (const {label, url, title} of pages) {
+    const [from, fromLabel] = label === 'Home' ? ['/accounts', 'Accounts'] : ['/', 'Home'];
+
+    test(`opens ${label} under its own tab title and marks it as the current page`, async ({
+      page,
+    }) => {
+      await page.goto(from);
+      const {item, current} = sidebar(page);
+      await expect(item(fromLabel)).toHaveAttribute('aria-current', 'page');
+      await item(label).click();
+      await expect(page).toHaveURL(url);
+      await expect(page).toHaveTitle(title);
+      await expect(item(label)).toHaveAttribute('aria-current', 'page');
+      await expect(current).toHaveCount(1);
+      await expect(page.getByRole('heading', {level: 1})).toHaveText(label);
+    });
+  }
+
+  test('Tab moves from the wordmark through the pages in order, and Enter opens the focused one', async ({
+    page,
+  }) => {
+    await page.goto('/upcoming');
+    const {wordmark, item} = sidebar(page);
+    await wordmark.focus();
+    for (const label of ['Home', 'Transactions', 'Trends']) {
+      await page.keyboard.press('Tab');
+      await expect(item(label)).toBeFocused();
+    }
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/trends(?:\?|$)/);
+    await expect(item('Trends')).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('opens Settings over the page with its button marked in place of the page, and closing Settings returns to that page', async ({
+    page,
+  }) => {
+    await page.goto('/trends');
+    const {settings, item, current, topBar} = sidebar(page);
+    await expect(item('Trends')).toHaveAttribute('aria-current', 'page');
+    await settings.click();
+    await expect(page).toHaveURL(/\/settings\/profile$/);
+    await expect(page).toHaveTitle('Settings · Wisp');
+    await expect(settingsDialog(page).root).toBeVisible();
+    // Radix: an open dialog hides the page from the accessibility tree.
+    const button = topBar
+      .or(page.locator('header:has(nav)'))
+      .locator('a[href$="/settings"]')
+      .first();
+    const action = await themeColour(page, 'action');
+    await expect(button).toHaveAttribute('aria-current', 'page');
+    await expect(button).toHaveCSS('background-color', action);
+    expect(
+      await button.locator('span').evaluate((mark) => {
+        const {height, bottom} = mark.getBoundingClientRect();
+        return {height, bottom, colour: getComputedStyle(mark).backgroundColor};
+      }),
+    ).toEqual({height: 2, colour: action, bottom: 62});
+    await expect(page.locator('nav [aria-current="page"]:not([role="dialog"] *)')).toHaveCount(0);
+
+    await settingsDialog(page).close.click();
+    await expect(page).toHaveURL(/\/trends(?:\?|$)/);
+    await expect(settingsDialog(page).root).toHaveCount(0);
+    await expect(settings).not.toHaveAttribute('aria-current');
+    await expect(settings).not.toHaveCSS('background-color', action);
+    await expect(current).toHaveAccessibleName('Trends');
+  });
+
+  test('the wordmark opens Home, whose Add data opens over it', async ({page}) => {
+    await page.goto('/trends');
+    await sidebar(page).wordmark.click();
+    await expect(page).toHaveURL(HOME);
+    await sidebar(page).addData.click();
+    const sheet = addDataSheet(page).root;
+    await expect(sheet.getByRole('heading', {name: 'Add data'})).toBeVisible();
+    await expect(page).toHaveURL(HOME);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+  });
+
+  test('is taller in a tall window, and below 1211px shows its items by name alone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    await page.goto('/');
+    const {topBar, wordmark, item} = sidebar(page);
+    await expect.poll(async () => (await boxOf(topBar)).height).toBe(75);
+    const [mark, first] = await Promise.all([boxOf(wordmark), boxOf(item('Home'))]);
+    expect(first.x - (mark.x + mark.width)).toBeCloseTo(14 + 43.2, 0);
+
+    await page.setViewportSize({width: 1100, height: 900});
+    await expect(item('Home').locator('svg')).toBeHidden();
+    const [homeItem, transactions, label] = await Promise.all([
+      boxOf(item('Home')),
+      boxOf(item('Transactions')),
+      boxOf(item('Home').getByText('Home', {exact: true})),
+    ]);
+    expect(transactions.x - (homeItem.x + homeItem.width)).toBeCloseTo(23.1, 0);
+    expect({x: label.x, width: label.width}).toEqual({x: homeItem.x, width: homeItem.width});
+  });
+
+  test('says when Wisp is offline', async ({page, context}) => {
+    await page.goto('/');
+    await expect(home(page).figure).toBeVisible();
+    await expectLoaded(page);
+    await context.setOffline(true);
+    await expect(
+      sidebar(page)
+        .topBar.getByRole('status')
+        .filter({hasText: /^Offline/}),
+    ).toBeVisible();
+    await context.setOffline(false);
+  });
+});
+
+test('crossing 1000px either way swaps the top bar and the dock and keeps the open page and its scroll place', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1280, height: 800});
+  await addHistory(page, bankData);
+  await page.goto('/transactions');
+  const viewport = pageScroller(page);
+  await expect(transactionList(page).rows.first()).toBeVisible();
+  await expectLoaded(page);
+  await viewport.evaluate((element) => {
+    element.scrollTo({top: 300});
+    element.dataset.kept = 'yes';
+  });
+  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
+  const {navigation, item, wordmark} = sidebar(page);
+  for (const {width, position, wide} of [
+    {width: 999, position: 'fixed', wide: false},
+    {width: 1000, position: 'static', wide: true},
+    {width: 999, position: 'fixed', wide: false},
+  ]) {
+    await page.setViewportSize({width, height: 800});
+    await expect(page).toHaveURL(/\/transactions(?:\?|$)/);
+    expect(
+      await viewport.evaluate((element) => ({kept: element.dataset.kept, top: element.scrollTop})),
+    ).toEqual({kept: 'yes', top: 300});
+    await expect(item('Transactions')).toHaveAttribute('aria-current', 'page');
+    await expect(navigation).toHaveCSS('position', position);
+    await expect(wordmark).toBeVisible({visible: wide});
+    await expect(item('Accounts')).toBeVisible({visible: wide});
+    await expectNoHorizontalOverflow(page);
+  }
+});
+
+test("with a mouse, another page opens at its top and Back returns the page column to a scrolled list's place", async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await addHistory(page, bankData);
+  await page.goto('/transactions');
+  const viewport = pageScroller(page);
+  const totals = transactionList(page).totals;
+  await expect(totals).toBeVisible();
+  await viewport.hover();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
+  await sidebar(page).item('Accounts').click();
+  await expect(page.getByRole('heading', {level: 1})).toHaveText('Accounts');
+  expect(await viewport.evaluate((element) => element.scrollTop)).toBe(0);
+  await page.goBack();
+  await expect(totals).toBeVisible();
+  await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBe(300);
+});
+
+test("with a mouse, the page column's bar runs to the bottom and stays clear of the Transactions search line pinned over it", async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await addHistory(page, bankData);
+  await page.goto('/transactions');
+  const viewport = pageScroller(page);
+  await expect(transactionList(page).rows.first()).toBeVisible();
+  const trackEnd = async () => {
+    const [track, shown] = await Promise.all([boxOf(columnScrollbar(page)), boxOf(viewport)]);
+    return Math.round(shown.y + shown.height - (track.y + track.height));
+  };
+  await expect.poll(trackEnd).toBe(0);
+  await page.setViewportSize({width: 1440, height: 440});
+  await expect.poll(trackEnd).toBe(0);
+  await page.setViewportSize({width: 1024, height: 600});
+  await viewport.hover();
+  await page.mouse.wheel(0, 120);
+  const {toolbar} = transactionList(page);
+  await expect.poll(async () => (await boxOf(toolbar)).y).toBe((await boxOf(viewport)).y);
+  const pinned = await boxOf(toolbar);
+  expect(
+    await columnScrollbar(page).evaluate(
+      (bar, y) => {
+        const thumb = bar.firstElementChild!.getBoundingClientRect();
+        const x = thumb.x + thumb.width / 2;
+        const at = (top: number, within: Element) => {
+          const hit = document.elementFromPoint(x, top);
+          return !!hit && within.contains(hit);
+        };
+        return {
+          alongToolbar: at(y, bar),
+          thumb: at(thumb.y + thumb.height / 2, bar.firstElementChild!),
+        };
+      },
+      pinned.y + pinned.height / 2,
+    ),
+  ).toEqual({alongToolbar: true, thumb: true});
+});
+
+test.describe('on a tablet', () => {
+  test.use({viewport: {width: 1024, height: 560}, hasTouch: true, isMobile: true});
+
+  test("the page column scrolls natively, with the touch screen's own bar, under a top bar whose items are finger-sized", async ({
+    page,
+    bankData,
+  }) => {
+    await addHistory(page, bankData);
+    await page.goto('/');
+    await expect(sidebar(page).wordmark).toBeVisible();
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+    const viewport = pageScroller(page);
+    await expect(viewport).toHaveCSS('scrollbar-width', 'auto');
+    await expect(page.locator('[data-orientation="vertical"][style*="--radix"]')).toHaveCount(0);
+    await viewport.evaluate((element) => element.scrollBy(0, 300));
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(await smallTargets(sidebar(page).topBar)).toEqual([]);
+  });
+});
+
+for (const {width, accounts} of [
+  {width: 390, accounts: (page: Page) => home(page).phoneBalance},
+  {width: 1280, accounts: navItem('Accounts')},
+]) {
+  test.describe(`at ${width}px`, () => {
+    test.use({viewport: {width, height: 844}});
+
+    test.beforeEach(async ({page, bankData}) => {
+      await addHistory(page, bankData);
+      await page.goto('/');
+    });
+
+    const expectFits = async (page: Page) => {
+      await expectLoaded(page);
+      await expectNoHorizontalOverflow(page);
+    };
+
+    for (const {name, way, url} of [
+      {name: 'Transactions', way: navItem('Transactions'), url: /\/transactions/},
+      {name: 'Trends', way: navItem('Trends'), url: /\/trends/},
+      {name: 'Upcoming', way: navItem('Upcoming'), url: /\/upcoming/},
+      {name: 'Accounts', way: accounts, url: /\/accounts/},
+    ])
+      test(`${name} opens from Home, fits, and Back returns to Home`, async ({page}) => {
+        await way(page).click();
+        await expect(page).toHaveURL(url);
+        await expect(page.getByRole('heading', {level: 1, name})).toBeVisible();
+        await expectFits(page);
+        await page.goBack();
+        await expect(page).toHaveURL(HOME);
+        await expect(home(page).title).toBeVisible();
+      });
+
+    test('a category opens from Trends, fits, and Back returns to Trends', async ({page}) => {
+      await sidebar(page).item('Trends').click();
+      await page
+        .getByRole('region', {name: 'By category'})
+        .getByRole('listitem')
+        .getByRole('link')
+        .first()
+        .click();
+      await expect(page).toHaveURL(/\/trends\/categories\//);
+      const category = page.getByRole('heading', {level: 1}).filter({hasNotText: /^Trends$/});
+      await expect(category).toBeVisible();
+      await expectFits(page);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/trends(?:\?[^]*)?$/);
+      await expect(category).toBeHidden();
+    });
+
+    test('an account opens from Accounts, fits, and Escape returns to Accounts', async ({page}) => {
+      await accounts(page).click();
+      const {accounts: rows, panel} = accountsPage(page);
+      await rows.first().click();
+      await expect(page).toHaveURL(/\/accounts\?accountId=/);
+      await expect(panel).toBeVisible();
+      await animationsSettled(panel);
+      await expectFits(page);
+      await page.keyboard.press('Escape');
+      await expect(page).toHaveURL(/\/accounts(?:\?[^]*)?$/);
+      await expect(panel).toBeHidden();
+    });
+  });
+}
+
+test('old Connections and Transactions links open the pages that hold them', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await addHistory(page, bankData);
+
+  await page.goto('/bank-connections?result=cancelled');
+  await expect(page).toHaveURL(/\/accounts(?:\?|$)/);
+  await expect(
+    addDataSheet(page).root.getByRole('heading', {name: "You didn't finish at your bank"}),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.goto('/bank-transactions?search=Example%20Market');
+  await expect(page).toHaveURL(/\/transactions\?search=Example(?:\+|%20)Market$/);
+  await expect(transactionList(page).search).toHaveValue('Example Market');
+});

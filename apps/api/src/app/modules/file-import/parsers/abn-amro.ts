@@ -1,7 +1,11 @@
 import {ibanRemainder, isValidIban, normalizeIban} from '../../banking/own-transfer/iban';
+import {DescriptionFields, splitOnKeys} from './description-fields';
+import {ParseRefusal} from './parse-result';
 
 /** ABN AMRO: writes this BIC as the header of each MT940 statement. */
-export const ABN_AMRO_BIC = 'ABNANL2A';
+const ABN_AMRO_BIC = 'ABNANL2A';
+const ABN_AMRO_BANK_CODE = 'ABNA';
+const MT940_LINE_WIDTH = 65;
 
 /**
  * ABN AMRO: its own exports write an account number (no IBAN, up to 10 digits), whose IBAN is `NL`, the check digits,
@@ -9,17 +13,10 @@ export const ABN_AMRO_BIC = 'ABNANL2A';
  */
 export function abnAmroIban(accountNumber: string): string | null {
 	if (!/^\d{1,10}$/.test(accountNumber)) return null;
-	const bban = `ABNA${accountNumber.padStart(10, '0')}`;
+	const bban = `${ABN_AMRO_BANK_CODE}${accountNumber.padStart(10, '0')}`;
 	const iban = `NL${String(98 - ibanRemainder(`${bban}NL00`)).padStart(2, '0')}${bban}`;
 	return isValidIban(iban) ? iban : null;
 }
-
-export type DescriptionFields = {
-	counterpartyName: string | null;
-	counterpartyIban: string | null;
-	remittanceInformation: string | null;
-	referenceNumber: string | null;
-};
 
 const NO_FIELDS: DescriptionFields = {
 	counterpartyName: null,
@@ -62,13 +59,45 @@ export function abnAmroDescriptionFields(text: string): DescriptionFields {
 	return NO_FIELDS;
 }
 
-export function splitOnKeys(text: string, keys: RegExp, clean: (value: string) => string): Map<string, string> {
-	const matches = [...text.matchAll(keys)];
-	const values = new Map<string, string>();
-	for (const [index, match] of matches.entries()) {
-		const key = match[1].toUpperCase();
-		const end = matches[index + 1]?.index ?? text.length;
-		if (!values.has(key)) values.set(key, clean(text.slice(match.index + match[0].length, end)));
-	}
-	return values;
+export function isAbnAmroBic(bic: string | null): boolean {
+	return bic?.startsWith(ABN_AMRO_BANK_CODE) ?? false;
+}
+
+export function isAbnAmroMt940(header: readonly string[]): boolean {
+	return header.includes(ABN_AMRO_BIC);
+}
+
+/** ABN AMRO: writes its bare account number in an MT940 statement's `:25:`. */
+export function abnAmroMt940Iban(account: string): string | null {
+	if (!/^\d+$/.test(account)) return null;
+	const iban = abnAmroIban(account);
+	if (!iban) throw new ParseRefusal('parse_failed');
+	return iban;
+}
+
+export type AbnAmroMt940Entry = {
+	bookingDate: string;
+	description: string | null;
+	fields: DescriptionFields | null;
+	detailsIban: null;
+};
+
+export function abnAmroMt940Entry(information: readonly string[][], statementDate: string): AbnAmroMt940Entry {
+	const description = mt940Description(information.flat());
+	return {
+		// ABN AMRO: books an MT940 entry on the statement's day; its entry date repeats the value date.
+		bookingDate: statementDate,
+		description,
+		fields: description ? abnAmroDescriptionFields(description) : null,
+		detailsIban: null,
+	};
+}
+
+function mt940Description(lines: readonly string[]): string | null {
+	return (
+		lines
+			.map((line, index) => (index < lines.length - 1 ? line.padEnd(MT940_LINE_WIDTH) : line))
+			.join('')
+			.trimEnd() || null
+	);
 }

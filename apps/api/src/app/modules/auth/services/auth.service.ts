@@ -1,4 +1,5 @@
-import {BadRequestException, Injectable, Logger} from '@nestjs/common';
+import {Injectable, Logger} from '@nestjs/common';
+import type {EmailVerifyRequest, PasswordChangeRequest, SignUpRequest} from '@wisp/contracts';
 import {Request} from 'express';
 
 import {SessionService} from '@core/session/session.service';
@@ -9,19 +10,9 @@ import {SecurityEmailService} from '@modules/account/security-email.service';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 import {PushNotificationService} from '@modules/notifications/push-notification.service';
 
-import {
-	EMAIL_INVALID_TOKEN,
-	EMAIL_VERIFICATION_SENT,
-	LOGIN_SUCCESS,
-	LOGOUT_SUCCESS,
-	PASSWORD_CHANGE_SUCCESS,
-} from '../api/constants/api-messages.constants';
-import {EmailVerifyDto} from '../api/dtos/email-verify.dto';
-import {PasswordChangeDto} from '../api/dtos/password-change.dto';
-import {SignUpDto} from '../api/dtos/signup.dto';
 import {SignUpLimitsService} from '../sign-up/sign-up-limits.service';
 import {sourceTag} from '../sign-up/source-tag';
-import {EmailVerifierService} from './email-verifier.service';
+import {EmailVerifierService, verificationCodeInvalid} from './email-verifier.service';
 import {PasswordResetService} from './password-reset.service';
 
 @Injectable()
@@ -39,8 +30,7 @@ export class AuthService {
 		private readonly signUpLimitsService: SignUpLimitsService,
 	) {}
 
-	async signUp({email, password, timeZone, ref, referrer}: SignUpDto, ip: string | undefined) {
-		await this.signUpLimitsService.countAttempt(ip);
+	async signUp({email, password, timeZone, ref, referrer}: SignUpRequest): Promise<void> {
 		this.signUpLimitsService.ensureNotDisposable(email);
 
 		const hash = await this.accountService.hashPassword(password);
@@ -55,7 +45,7 @@ export class AuthService {
 					...sourceTag(ref, referrer),
 				});
 				await this.emailVerifierService.sendWelcomeEmail(account);
-				return {message: EMAIL_VERIFICATION_SENT};
+				return;
 			} catch (error) {
 				if (!isUniqueViolation(error)) throw error;
 				await this.signUpLimitsService.returnDailySlot();
@@ -78,14 +68,13 @@ export class AuthService {
 		} else {
 			await this.emailVerifierService.sendAddressInUseNotice(existing, 'sign-up');
 		}
-		return {message: EMAIL_VERIFICATION_SENT};
 	}
 
-	async confirmSignUp({code, email, password}: EmailVerifyDto, request: Request) {
+	async confirmSignUp({code, email, password}: EmailVerifyRequest, request: Request) {
 		const {account, generation} = await this.checkCredentials(
 			email,
 			() => this.emailVerifierService.verifySignup(code, email, password),
-			new BadRequestException(EMAIL_INVALID_TOKEN),
+			verificationCodeInvalid(),
 		);
 		await this.logIn(account, request, generation);
 		return account;
@@ -104,7 +93,7 @@ export class AuthService {
 		return {account, generation};
 	}
 
-	async logOut(request: Request) {
+	async logOut(request: Request): Promise<void> {
 		try {
 			await this.pushNotificationService.removeForSession((request.user as Account).id, request.session.id);
 		} catch {
@@ -114,18 +103,20 @@ export class AuthService {
 		await new Promise<void>((resolve, reject) => {
 			request.logOut({keepSessionInfo: false}, (error?: Error) => (error ? reject(error) : resolve()));
 		});
-		return {message: LOGOUT_SUCCESS};
 	}
 
-	private async logIn(account: Account, request: Request, generation: number) {
+	private async logIn(account: Account, request: Request, generation: number): Promise<void> {
 		await new Promise<void>((resolve, reject) => {
 			request.logIn(account, (error?: Error) => (error ? reject(error) : resolve()));
 		});
 		await this.sessionService.startSession(request, generation);
-		return {message: LOGIN_SUCCESS};
 	}
 
-	async changePassword(account: Account, dto: PasswordChangeDto, currentSession: Request['session']) {
+	async changePassword(
+		account: Account,
+		dto: PasswordChangeRequest,
+		currentSession: Request['session'],
+	): Promise<void> {
 		await this.twoFactorService.confirmIdentity(account, dto.currentPassword, dto.twoFactorCode);
 
 		const hash = await this.accountService.hashPassword(dto.newPassword);
@@ -133,6 +124,5 @@ export class AuthService {
 		await this.passwordResetService.revokeForAccount(account.id);
 		await this.sessionService.revokeAllCredentials(account.id, currentSession);
 		await this.securityEmailService.passwordChanged(account);
-		return {message: PASSWORD_CHANGE_SUCCESS};
 	}
 }

@@ -8,19 +8,12 @@ import type {
   SignUpRequest,
   SupportBanner,
   TagWithCount,
+  TestBankDataRequest,
+  TestBankDataResponse,
 } from '@wisp/contracts';
 import {loadEnv} from 'vite';
 
-import {AccountSettingsPage} from './pages/account-settings.page';
-import {AppearanceSettingsPage} from './pages/appearance-settings.page';
-import {HomePage} from './pages/home.page';
-import {LoginPage} from './pages/login.page';
-import {ResetPasswordPage} from './pages/reset-password.page';
-import {SecuritySettingsPage} from './pages/security-settings.page';
-import {SignupPage} from './pages/signup.page';
-import {VerifyEmailChangePage} from './pages/verify-email-change.page';
-import {VerifyEmailPage} from './pages/verify-email.page';
-import {mockBankConnections, mockEmptyHome, mockFileImportOff, mockJson} from './utils/api-mocks';
+import {mockApi, mockBankConnections, mockEmptyHome, mockFileImportOff} from './utils/api-mocks';
 import {EmailUtils} from './utils/email-utils';
 
 const env = loadEnv('development', process.cwd(), '');
@@ -29,18 +22,28 @@ export const APP_ORIGIN_HEADERS = {Origin: new URL(env.VITE_APP_URL).origin};
 
 export type TestAccount = {name: string; email: string; password: string};
 
-export async function createVerifiedAccount(request: APIRequestContext): Promise<TestAccount> {
+export async function createUnverifiedAccount(
+  request: APIRequestContext,
+  email = faker.internet.email().toLowerCase(),
+): Promise<TestAccount> {
   const account = {
     name: '',
-    email: faker.internet.email().toLowerCase(),
+    email,
     password: faker.internet.password({length: 12}),
   };
   const signup = await request.post(`${API_URL}/auth/signup`, {
     data: {email: account.email, password: account.password} satisfies SignUpRequest,
     headers: APP_ORIGIN_HEADERS,
   });
-  expect(signup.status()).toBe(202);
+  expect(signup.status()).toBe(204);
+  return account;
+}
 
+export async function createVerifiedAccount(
+  request: APIRequestContext,
+  email?: string,
+): Promise<TestAccount> {
+  const account = await createUnverifiedAccount(request, email);
   const code = await EmailUtils.getVerificationCode(account.email);
   const verify = await request.post(`${API_URL}/auth/signup/verify`, {
     data: {email: account.email, code, password: account.password} satisfies EmailVerifyRequest,
@@ -51,34 +54,34 @@ export async function createVerifiedAccount(request: APIRequestContext): Promise
   return account;
 }
 
+export async function logIn(request: APIRequestContext, account: TestAccount) {
+  const login = await request.post(`${API_URL}/auth/login`, {
+    data: {email: account.email, password: account.password},
+    headers: APP_ORIGIN_HEADERS,
+  });
+  expect(login.status()).toBe(200);
+}
+
 type Fixtures = {
+  named: boolean;
   defaultApi: void;
   freshAccount: TestAccount;
-  accountSettingsPage: AccountSettingsPage;
-  appearanceSettingsPage: AppearanceSettingsPage;
-  homePage: HomePage;
-  loginPage: LoginPage;
-  resetPasswordPage: ResetPasswordPage;
-  securitySettingsPage: SecuritySettingsPage;
-  signupPage: SignupPage;
-  verifyEmailChangePage: VerifyEmailChangePage;
-  verifyEmailPage: VerifyEmailPage;
+  unverifiedAccount: TestAccount;
+  bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 };
 
 export async function mockDefaultApi(page: Page) {
   await mockBankConnections(page, []);
   await mockEmptyHome(page);
   await mockFileImportOff(page, API_URL);
-  await mockJson(page, `${API_URL}/notifications`, {
+  await mockApi<NotificationSettings>(page, `${API_URL}/notifications`, {
     publicKey: null,
     preferences: {bankConnections: true},
-  } satisfies NotificationSettings);
-  await mockJson(page, `${API_URL}/tags`, [] satisfies TagWithCount[]);
-  await mockJson(page, `${API_URL}/import-reminders`, {reminders: []} satisfies ImportReminderList);
-  await mockJson(page, `${API_URL}/support-banner`, {text: null} satisfies SupportBanner);
-  await mockJson(page, `${API_URL}/data-exports/latest`, {
-    export: null,
-  } satisfies LatestDataExportResponse);
+  });
+  await mockApi<TagWithCount[]>(page, `${API_URL}/tags`, []);
+  await mockApi<ImportReminderList>(page, `${API_URL}/import-reminders`, {reminders: []});
+  await mockApi<SupportBanner>(page, `${API_URL}/support-banner`, {text: null});
+  await mockApi<LatestDataExportResponse>(page, `${API_URL}/data-exports/latest`, {export: null});
 }
 
 export const test = base.extend<Fixtures>({
@@ -106,22 +109,11 @@ export const test = base.extend<Fixtures>({
     },
     {auto: true},
   ],
-  accountSettingsPage: async ({page}, provide) => provide(new AccountSettingsPage(page)),
-  appearanceSettingsPage: async ({page}, provide) => provide(new AppearanceSettingsPage(page)),
-  homePage: async ({page}, provide) => provide(new HomePage(page)),
-  loginPage: async ({page}, provide) => provide(new LoginPage(page)),
-  resetPasswordPage: async ({page}, provide) => provide(new ResetPasswordPage(page)),
-  securitySettingsPage: async ({page}, provide) => provide(new SecuritySettingsPage(page)),
-  signupPage: async ({page}, provide) => provide(new SignupPage(page)),
-  verifyEmailChangePage: async ({page}, provide) => provide(new VerifyEmailChangePage(page)),
-  verifyEmailPage: async ({page}, provide) => provide(new VerifyEmailPage(page)),
-  freshAccount: async ({page}, provide) => {
+  named: [true, {option: true}],
+  freshAccount: async ({page, named: isNamed}, provide) => {
     const account = await createVerifiedAccount(page.request);
-    const login = await page.request.post(`${API_URL}/auth/login`, {
-      data: {email: account.email, password: account.password},
-      headers: APP_ORIGIN_HEADERS,
-    });
-    expect(login.status()).toBe(200);
+    await logIn(page.request, account);
+    if (!isNamed) return provide(account);
     const name = faker.person.fullName();
     const named = await page.request.patch(`${API_URL}/accounts/me`, {
       data: {name},
@@ -130,6 +122,41 @@ export const test = base.extend<Fixtures>({
     expect(named.status()).toBe(200);
     await provide({...account, name});
   },
+  unverifiedAccount: async ({page}, provide) => {
+    const account = await createUnverifiedAccount(page.request);
+    await logIn(page.request, account);
+    await provide(account);
+  },
+  bankData: async ({page, freshAccount: _account}, provide) => {
+    await provide(async (data) => {
+      const response = await page.request.post(`${API_URL}/test-data/bank-connections`, {
+        data,
+        headers: APP_ORIGIN_HEADERS,
+      });
+      expect(response.status()).toBe(201);
+      return (await response.json()) as TestBankDataResponse;
+    });
+  },
 });
 
 export {expect};
+export {accountDeletion} from './parts/account-deletion';
+export {accountsPage} from './parts/accounts-page';
+export {addDataSheet} from './parts/add-data-sheet';
+export {categorizeWalk} from './parts/categorize-walk';
+export {filterPanel} from './parts/filter-panel';
+export {home} from './parts/home';
+export {loginForm} from './parts/login-form';
+export {merchantDetails, merchantPanel} from './parts/merchant-details';
+export {paymentDetails} from './parts/payment-details';
+export {profileSettings} from './parts/profile-settings';
+export {securitySettings} from './parts/security-settings';
+export {selectionDock} from './parts/selection-dock';
+export {settingsDialog} from './parts/settings-dialog';
+export {sidebar} from './parts/sidebar';
+export {signupForm} from './parts/signup-form';
+export {statementImport} from './parts/statement-import';
+export {transactionDetails} from './parts/transaction-details';
+export {transactionList} from './parts/transaction-list';
+export {rowParts, transactionRow} from './parts/transaction-row';
+export {verifyEmailForm} from './parts/verify-email-form';

@@ -1,0 +1,461 @@
+import type {Page} from '@playwright/test';
+import type {
+  BankConnectionAuthorizationResponse,
+  BankTransactionCategory,
+  TestBankDataRequest,
+  TestBankTransactionInput,
+} from '@wisp/contracts';
+
+import {
+  HOME_NOW,
+  homeBankData,
+  paid,
+  standingOutHome,
+  toCategorize,
+} from '../../data/home-bank-data.data';
+import {expect, home, sidebar, test} from '../../fixtures';
+import {expectAccessible} from '../../utils/accessibility';
+import {bankProvider, fulfillJson} from '../../utils/api-mocks';
+import {expectLoaded} from '../../utils/layout';
+
+const sectionNames = (page: Page) =>
+  page
+    .getByRole('main')
+    .getByRole('region')
+    .evaluateAll((all) => all.map((one) => one.getAttribute('aria-label')));
+
+test.use({timezoneId: 'Europe/Amsterdam', viewport: {width: 1440, height: 1000}});
+
+test('shows the month, what needs the owner, what stands out, what is coming up and the latest transactions, each leading to its page', async ({
+  page,
+  bankData,
+}) => {
+  const data = standingOutHome();
+  const {
+    bankAccounts: [{transactionIds}],
+  } = await bankData(data);
+  const idOf = (counterpartyName: string, bookingDate: string) =>
+    transactionIds[
+      data.accounts[0].transactions!.findIndex(
+        (row) => row.counterpartyName === counterpartyName && row.bookingDate === bookingDate,
+      )
+    ];
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/');
+
+  await expect(home(page).figure).toHaveText('€1,700.50');
+  await expect(home(page).delta).toHaveText('€294.33 more than usual Usual €1,406.17');
+  await expect(home(page).balance).toContainText('Total balance€24,300.00Updated 5 Nov');
+  await expect(home(page).section('Needs you').getByRole('listitem')).toHaveText([
+    '3 uncategorized transactionsChoose their categoriesCategorize',
+  ]);
+  const standsOut = home(page).section('Stands out this month');
+  await expect(standsOut.getByRole('listitem')).toHaveText([
+    'Shopping is €423 above usual€480 so far · usually €57 by 5 Nov',
+    'Example Mobile went up €2.50€15.00 since 14 Oct',
+    'New recurring payment: Example Gym€20.50 · first on 20 Oct',
+    'One-off purchase: Example Furniture€480.00 on 2 Nov · Shopping',
+  ]);
+  const coming = home(page).section('Coming up');
+  await expect(coming.getByRole('listitem')).toHaveText([
+    '1 late payment',
+    'Example GymTue 10 Nov€20.50',
+    'Example MobileSat 14 Nov€15.00',
+    'Example GymTue 17 Nov€20.50',
+  ]);
+  const latest = home(page).section('Latest transactions');
+  await expect(latest.getByRole('listitem')).toHaveCount(6);
+  await expect
+    .poll(() => sectionNames(page))
+    .toEqual([
+      'Spending',
+      'Needs you',
+      'Stands out this month',
+      'Coming up',
+      'Latest transactions',
+      'Total balance',
+    ]);
+  await expectAccessible(page);
+
+  const series = /^\/upcoming\?series=[0-9a-f]{32}$/;
+  const mobile = await standsOut
+    .getByRole('link', {name: /^Example Mobile went up/})
+    .getAttribute('href');
+  for (const [link, href] of [
+    [home(page).spending.getByRole('link', {name: 'What changed?'}), '/trends'],
+    [home(page).balance.getByRole('link', {name: /^Total balance/}), '/accounts'],
+    [
+      standsOut.getByRole('link', {name: /^Shopping is/}),
+      '/trends/categories/SHOPPING?period=month',
+    ],
+    [standsOut.getByRole('link', {name: /^Example Mobile went up/}), series],
+    [standsOut.getByRole('link', {name: /^New recurring payment/}), series],
+    [
+      standsOut.getByRole('link', {name: /^One-off purchase/}),
+      `/transactions?transactionId=${idOf('Example Furniture', '2026-11-02')}`,
+    ],
+    [coming.getByRole('link', {name: '1 late payment'}), '/upcoming'],
+    [coming.getByRole('link', {name: /^Example Mobile/}), mobile!],
+    [coming.getByRole('link', {name: 'All', exact: true}), '/upcoming'],
+    [
+      latest.getByRole('link', {name: /^Example Gym 3 Nov/}),
+      `/transactions?transactionId=${idOf('Example Gym', '2026-11-03')}`,
+    ],
+    [latest.getByRole('link', {name: 'All', exact: true}), '/transactions'],
+  ] as const)
+    await expect(link).toHaveAttribute('href', href);
+});
+
+test('a line about a recurring payment opens it, and hiding the payment there takes the line off Home', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(standingOutHome());
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/');
+  const standsOut = home(page).section('Stands out this month');
+  const mobile = standsOut.getByRole('link', {name: /^Example Mobile went up/});
+  await mobile.click();
+  const detail = page.getByRole('region', {name: 'Recurring payment details'});
+  await expect(detail).toContainText('Example Mobile');
+  await detail.getByRole('switch', {name: 'Hide from recurring bills and totals'}).click();
+  await expect(page.getByText('Hidden from recurring payments.')).toBeVisible();
+  await sidebar(page).link('Home').click();
+  await expect(standsOut.getByRole('listitem')).toHaveCount(3);
+  await expect(mobile).toHaveCount(0);
+});
+
+test('a category below its usual reads so, and a month with nothing unusual gives the section’s place to the latest transactions', async ({
+  page,
+  bankData,
+}) => {
+  const lateInMonth = [
+    paid('2026-11-01', '-1200.00', 'Example Housing', 'HOUSING_AND_UTILITIES'),
+    paid('2026-11-03', '-100.00', 'Example Market', 'GROCERIES'),
+    paid('2026-11-11', '-200.00', 'Example Store', 'SHOPPING'),
+    paid('2026-11-12', '-30.00', 'Example Transit', 'TRANSPORTATION'),
+    paid('2026-11-16', '-15.00', 'Example Taxi', 'TRANSPORTATION'),
+    paid('2026-11-18', '-30.00', 'Example Cinema', 'ENTERTAINMENT'),
+    paid('2026-11-19', '-10.00', 'Example Pharmacy', 'HEALTH'),
+  ];
+  await bankData(homeBankData({november: lateInMonth, through: '2026-11-24'}));
+  await page.clock.setFixedTime(new Date('2026-11-24T12:00:00.000Z'));
+  await page.goto('/');
+  const latest = home(page).section('Latest transactions').getByRole('listitem');
+  await expect(home(page).section('Stands out this month').getByRole('listitem')).toHaveText([
+    'Groceries is €300 below usual€100 so far · usually €400 by 24 Nov',
+  ]);
+  await expect(latest).toHaveCount(6);
+
+  await bankData({
+    syncedAt: '2026-11-24T11:00:00.000Z',
+    accounts: [
+      {
+        transactionsFetchedThrough: '2026-11-24',
+        transactions: [
+          paid('2026-11-09', '-100.00', 'Example Grocer', 'GROCERIES'),
+          paid('2026-11-15', '-100.00', 'Example Market', 'GROCERIES'),
+          paid('2026-11-21', '-100.00', 'Example Grocer', 'GROCERIES'),
+        ],
+      },
+    ],
+  });
+  await page.reload();
+  await expect(latest).toHaveCount(8);
+  await expect(home(page).section('Stands out this month')).toHaveCount(0);
+});
+
+test('with nothing standing out and nothing coming up, the latest transactions take the free rows', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    syncedAt: '2026-11-05T11:00:00.000Z',
+    accounts: [
+      {
+        transactionsFetchedThrough: '2026-11-05',
+        transactions: Array.from({length: 15}, (_, index) =>
+          paid(`2026-10-${10 + index}`, '-3.00', `Example Shop ${index + 1}`, 'SHOPPING'),
+        ),
+      },
+    ],
+  });
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/');
+  await expect(home(page).section('Latest transactions').getByRole('listitem')).toHaveCount(12);
+  await expect(home(page).section('Stands out this month')).toHaveCount(0);
+  await expect(home(page).section('Coming up')).toHaveCount(0);
+});
+
+test('while the month has no data yet, Home opens on the month the data runs to, names a bank holding it back, and keeps a bill due after the data ends coming up, not late', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(homeBankData({through: '2026-10-28'}));
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/');
+
+  const {balance, chart, heldBack, missingDays, monthButton, section} = home(page);
+  await expect(monthButton).toHaveText('1 – 28 Oct');
+  await expect(chart).toHaveAttribute('aria-valuemax', '31');
+  await expect(missingDays).toHaveCount(1);
+  await expect(chart).toHaveAttribute('aria-valuetext', /^28 October, €/);
+  await expect(heldBack).toHaveCount(0);
+  await expect(balance).toContainText('€24,300.00Updated 28 Oct');
+  await expect(section('Coming up').getByRole('listitem')).toHaveText([
+    'Example HousingSun 1 Nov€1,200.00',
+  ]);
+  await expect(section('Latest transactions').getByRole('listitem')).toHaveCount(8);
+
+  await bankData({
+    bankName: 'Sample Bank',
+    syncedAt: '2026-11-05T11:00:00.000Z',
+    accounts: [
+      {
+        transactionsFetchedThrough: '2026-11-05',
+        transactions: [paid('2024-12-01', '1.00', 'Example Interest', 'INCOME')],
+      },
+    ],
+  });
+  await page.reload();
+  await expect(heldBack).toHaveText(
+    'Example Account Holder has no data after 28 Oct Leave out Example Account Holder',
+  );
+  await expect(monthButton).toHaveText('1 – 28 Oct');
+});
+
+async function openArrangeHome(page: Page) {
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/');
+  await expect(home(page).section('Latest transactions')).toBeVisible();
+  await expectLoaded(page);
+  const open = page.getByRole('button', {name: 'Arrange Home'});
+  await open.click();
+  const arrange = page.getByRole('dialog', {name: 'Arrange Home'});
+  await expect(arrange).toBeVisible();
+  return {
+    open,
+    arrange,
+    standsOut: arrange.getByRole('switch', {name: 'Stands out this month'}),
+  };
+}
+
+test('Arrange Home moves a section and hides one, and Home keeps that order', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(standingOutHome());
+  const {arrange, standsOut} = await openArrangeHome(page);
+  await arrange.getByRole('button', {name: 'Move Latest transactions up'}).click();
+  await standsOut.click();
+  await page.keyboard.press('Escape');
+  const arranged = ['Spending', 'Needs you', 'Latest transactions', 'Coming up', 'Total balance'];
+  await expect.poll(() => sectionNames(page)).toEqual(arranged);
+
+  await page.reload();
+  await expect(home(page).section('Latest transactions')).toBeVisible();
+  await expect.poll(() => sectionNames(page)).toEqual(arranged);
+});
+
+test('a section hidden in Arrange Home comes back in its place', async ({page, bankData}) => {
+  await bankData(standingOutHome());
+  const {open, standsOut} = await openArrangeHome(page);
+  await standsOut.click();
+  await page.keyboard.press('Escape');
+  await expect
+    .poll(() => sectionNames(page))
+    .toEqual(['Spending', 'Needs you', 'Coming up', 'Latest transactions', 'Total balance']);
+  await open.click();
+  await standsOut.click();
+  await page.keyboard.press('Escape');
+  await expect
+    .poll(() => sectionNames(page))
+    .toEqual([
+      'Spending',
+      'Needs you',
+      'Stands out this month',
+      'Coming up',
+      'Latest transactions',
+      'Total balance',
+    ]);
+});
+
+test('Needs you lists a bank that stopped, then one whose access ends soon, and Reconnect goes to the bank', async ({
+  page,
+  bankData,
+}) => {
+  const endsIn = (days: number) =>
+    new Date(HOME_NOW.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
+  const synced = '2026-11-05T11:00:00.000Z';
+  await bankData({
+    bankName: 'Sample Bank',
+    syncedAt: synced,
+    syncStatus: 'RATE_LIMITED',
+    consentValidUntil: endsIn(3),
+    accounts: [{balance: '100.00'}],
+  });
+  await bankData({
+    bankName: 'Example Bank',
+    syncedAt: synced,
+    syncStatus: 'EXPIRED',
+    consentValidUntil: endsIn(3),
+    accounts: [
+      {
+        balance: '100.00',
+        transactions: [
+          toCategorize('2026-11-02', '-12.00', 'Example Kiosk'),
+          toCategorize('2026-11-03', '-8.00', 'Example Bakery'),
+          toCategorize('2026-11-04', '-5.00', 'Example Stall'),
+        ],
+      },
+    ],
+  });
+  await bankData({
+    bankName: 'Example Later Bank',
+    syncedAt: synced,
+    consentValidUntil: endsIn(10),
+    accounts: [{balance: '100.00'}],
+  });
+  await bankData({
+    bankName: 'Example Evening Bank',
+    syncedAt: synced,
+    consentValidUntil: '2026-11-05T19:00:00.000Z',
+    accounts: [{balance: '100.00'}],
+  });
+  const bank = 'https://bank.example.com/authorize';
+  await bankProvider(page, bank, (route) =>
+    route.fulfill({contentType: 'text/html', body: '<h1>Example Bank</h1>'}),
+  );
+  const started: unknown[] = [];
+  await bankProvider(page, '**/bank-connections/authorize', (route) => {
+    started.push(route.request().postDataJSON());
+    return fulfillJson<BankConnectionAuthorizationResponse>(route, {authorizationUrl: bank}, 201);
+  });
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/');
+  const needs = home(page).section('Needs you').getByRole('listitem');
+  await expect(needs).toHaveText([
+    'Reconnect Example BankIts access ended, so it no longer syncsReconnect',
+    'Reconnect Example Evening BankIts access ends todayReconnect',
+    'Reconnect Sample BankIts access ends in 3 daysReconnect',
+    /^3 uncategorized/,
+  ]);
+  for (const index of [0, 1]) {
+    await page.goto('/');
+    await needs.nth(index).getByRole('button', {name: 'Reconnect'}).click();
+    await expect(page).toHaveURL(bank);
+  }
+  expect(started).toEqual([
+    {aspspName: 'Example Bank', aspspCountry: 'NL'},
+    {aspspName: 'Example Evening Bank', aspspCountry: 'NL'},
+  ]);
+});
+
+const BILL_MONTHS = ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'];
+const monthly = (
+  name: string,
+  amount: string,
+  day: string,
+  category: BankTransactionCategory = 'SERVICES',
+) => BILL_MONTHS.map((month) => paid(`${month}-${day}`, amount, name, category));
+const weekly = (name: string, amount: string, from: string, count: number) =>
+  Array.from({length: count}, (_, week) =>
+    paid(
+      new Date(Date.parse(from) + week * 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      amount,
+      name,
+      'SERVICES',
+    ),
+  );
+
+async function billsAt(
+  bankData: (data: TestBankDataRequest) => Promise<unknown>,
+  euro: TestBankTransactionInput[],
+  pound: TestBankTransactionInput[] = [],
+) {
+  const synced = {syncedAt: '2026-11-05T11:00:00.000Z'};
+  await bankData({
+    ...synced,
+    accounts: [
+      {
+        transactionsFetchedThrough: '2026-11-05',
+        transactions: [paid('2026-11-02', '-30.00', 'Example Market', 'GROCERIES'), ...euro],
+      },
+    ],
+  });
+  if (pound.length > 0)
+    await bankData({
+      ...synced,
+      bankName: 'Example Abroad Bank',
+      accounts: [{currency: 'GBP', transactionsFetchedThrough: '2026-11-05', transactions: pound}],
+    });
+}
+
+test('Coming up shows the waiting and coming bills in their own currencies in six rows, with the late ones as one', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    syncedAt: '2026-11-05T11:00:00.000Z',
+    bankName: 'Example Behind Bank',
+    accounts: [
+      {
+        transactionsFetchedThrough: '2026-11-04',
+        transactions: monthly('Example Waiting', '-24.00', '04'),
+      },
+    ],
+  });
+  await billsAt(
+    bankData,
+    [
+      ...monthly('Example Late', '-40.00', '02'),
+      ...weekly('Example Weekly', '-10.00', '2026-08-06', 13),
+      ...monthly('Example Gym', '-20.50', '06', 'HEALTH'),
+      ...monthly('Example Phone', '-15.00', '18'),
+      ...monthly('Example Employer', '3000.00', '13', 'INCOME'),
+    ],
+    monthly('Example Abroad', '-90.00', '07'),
+  );
+  await page.clock.setFixedTime(HOME_NOW);
+  await page.goto('/');
+
+  const coming = home(page).section('Coming up');
+  await expect(coming.getByRole('listitem')).toHaveText([
+    '1 late payment',
+    'Example WaitingWed 4 Nov€24.00',
+    'Example WeeklyToday€10.00',
+    'Example GymTomorrow€20.50',
+    'Example AbroadSat 7 Nov£90.00',
+    'Example WeeklyThu 12 Nov€10.00',
+  ]);
+  await expect(coming.getByRole('link', {name: '3 more'})).toBeVisible();
+});
+
+for (const {name, bills, coming} of [
+  {
+    name: 'a coming bill in another currency in that currency',
+    bills: {euro: [], pound: monthly('Example Abroad', '-90.00', '07')},
+    coming: 'Example AbroadSat 7 Nov£90.00',
+  },
+  {
+    name: 'a missed bill as a late payment',
+    bills: {euro: monthly('Example Phone', '-15.00', '04'), pound: []},
+    coming: '1 late payment',
+  },
+  {
+    name: 'a missed bill in another currency as a late payment',
+    bills: {euro: [], pound: monthly('Example Abroad', '-90.00', '04')},
+    coming: '1 late payment',
+  },
+  {
+    name: 'missed income as a late payment',
+    bills: {euro: monthly('Example Employer', '3000.00', '04', 'INCOME'), pound: []},
+    coming: '1 late payment',
+  },
+])
+  test(`Coming up shows ${name}`, async ({page, bankData}) => {
+    await billsAt(bankData, bills.euro, bills.pound);
+    await page.clock.setFixedTime(HOME_NOW);
+    await page.goto('/');
+    await expect(home(page).section('Coming up').getByRole('listitem')).toHaveText([coming]);
+  });

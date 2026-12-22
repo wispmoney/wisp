@@ -7,9 +7,6 @@ import {ConfigurationService} from '@core/config/config.service';
 import {Account} from '@modules/account/account.entity';
 
 import {
-	BULK_CATEGORY_ACCOUNT_EMAIL,
-	BULK_CATEGORY_ACCOUNT_NAME,
-	BULK_CATEGORY_ACCOUNT_PASSWORD,
 	EMAIL_CHANGE_ACCOUNT_EMAIL,
 	EMAIL_CHANGE_ACCOUNT_NAME,
 	EMAIL_CHANGE_ACCOUNT_PASSWORD,
@@ -19,18 +16,6 @@ import {
 	HOME_ACCOUNT_EMAIL,
 	HOME_ACCOUNT_NAME,
 	HOME_ACCOUNT_PASSWORD,
-	HOME_GAP_ACCOUNT_EMAIL,
-	HOME_GAP_ACCOUNT_NAME,
-	HOME_GAP_ACCOUNT_PASSWORD,
-	HOME_SHORT_ACCOUNT_EMAIL,
-	HOME_SHORT_ACCOUNT_NAME,
-	HOME_SHORT_ACCOUNT_PASSWORD,
-	LEFT_OUT_ACCOUNT_EMAIL,
-	LEFT_OUT_ACCOUNT_NAME,
-	LEFT_OUT_ACCOUNT_PASSWORD,
-	OWN_TRANSFER_ACCOUNT_EMAIL,
-	OWN_TRANSFER_ACCOUNT_NAME,
-	OWN_TRANSFER_ACCOUNT_PASSWORD,
 	PW_CHANGE_ACCOUNT_EMAIL,
 	PW_CHANGE_ACCOUNT_NAME,
 	PW_CHANGE_ACCOUNT_PASSWORD,
@@ -51,97 +36,43 @@ import {
 	VERIFIED_ACCOUNT_PASSWORD,
 } from './seed.constants';
 
-type AccountSeedData = Pick<Account, 'name' | 'email' | 'password' | 'isEmailVerified'>;
+const SEEDED_ACCOUNTS = [
+	[VERIFIED_ACCOUNT_NAME, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD, true],
+	[UNVERIFIED_ACCOUNT_NAME, UNVERIFIED_ACCOUNT_EMAIL, UNVERIFIED_ACCOUNT_PASSWORD, false],
+	[PW_CHANGE_ACCOUNT_NAME, PW_CHANGE_ACCOUNT_EMAIL, PW_CHANGE_ACCOUNT_PASSWORD, true],
+	[PW_RESET_ACCOUNT_NAME, PW_RESET_ACCOUNT_EMAIL, PW_RESET_ACCOUNT_PASSWORD, true],
+	[EMAIL_CHANGE_ACCOUNT_NAME, EMAIL_CHANGE_ACCOUNT_EMAIL, EMAIL_CHANGE_ACCOUNT_PASSWORD, true],
+	[SESSION_TEST_ACCOUNT_NAME, SESSION_TEST_ACCOUNT_EMAIL, SESSION_TEST_ACCOUNT_PASSWORD, true],
+	[RECURRING_ACCOUNT_NAME, RECURRING_ACCOUNT_EMAIL, RECURRING_ACCOUNT_PASSWORD, true],
+	[HOME_ACCOUNT_NAME, HOME_ACCOUNT_EMAIL, HOME_ACCOUNT_PASSWORD, true],
+	[HOME_ACCOUNTS_ACCOUNT_NAME, HOME_ACCOUNTS_ACCOUNT_EMAIL, HOME_ACCOUNTS_ACCOUNT_PASSWORD, true],
+] as const;
 
 export async function seedAccounts(app: INestApplicationContext) {
 	const accountRepository = app.get<Repository<Account>>(getRepositoryToken(Account));
 	const bankSyncEnabled = app.get(ConfigurationService).get('BANK_SYNC_DEFAULT');
 
-	const accountsToSeed: AccountSeedData[] = [
-		{
-			name: VERIFIED_ACCOUNT_NAME,
-			email: VERIFIED_ACCOUNT_EMAIL,
-			password: VERIFIED_ACCOUNT_PASSWORD,
-			isEmailVerified: true,
-		},
-		{
-			name: UNVERIFIED_ACCOUNT_NAME,
-			email: UNVERIFIED_ACCOUNT_EMAIL,
-			password: UNVERIFIED_ACCOUNT_PASSWORD,
-			isEmailVerified: false,
-		},
-		{
-			name: PW_CHANGE_ACCOUNT_NAME,
-			email: PW_CHANGE_ACCOUNT_EMAIL,
-			password: PW_CHANGE_ACCOUNT_PASSWORD,
-			isEmailVerified: true,
-		},
-		{
-			name: PW_RESET_ACCOUNT_NAME,
-			email: PW_RESET_ACCOUNT_EMAIL,
-			password: PW_RESET_ACCOUNT_PASSWORD,
-			isEmailVerified: true,
-		},
-		{
-			name: EMAIL_CHANGE_ACCOUNT_NAME,
-			email: EMAIL_CHANGE_ACCOUNT_EMAIL,
-			password: EMAIL_CHANGE_ACCOUNT_PASSWORD,
-			isEmailVerified: true,
-		},
-		{
-			name: SESSION_TEST_ACCOUNT_NAME,
-			email: SESSION_TEST_ACCOUNT_EMAIL,
-			password: SESSION_TEST_ACCOUNT_PASSWORD,
-			isEmailVerified: true,
-		},
-		{
-			name: OWN_TRANSFER_ACCOUNT_NAME,
-			email: OWN_TRANSFER_ACCOUNT_EMAIL,
-			password: OWN_TRANSFER_ACCOUNT_PASSWORD,
-			isEmailVerified: true,
-		},
-		{
-			name: BULK_CATEGORY_ACCOUNT_NAME,
-			email: BULK_CATEGORY_ACCOUNT_EMAIL,
-			password: BULK_CATEGORY_ACCOUNT_PASSWORD,
-			isEmailVerified: true,
-		},
-		{
-			name: LEFT_OUT_ACCOUNT_NAME,
-			email: LEFT_OUT_ACCOUNT_EMAIL,
-			password: LEFT_OUT_ACCOUNT_PASSWORD,
-			isEmailVerified: true,
-		},
-		{
-			name: RECURRING_ACCOUNT_NAME,
-			email: RECURRING_ACCOUNT_EMAIL,
-			password: RECURRING_ACCOUNT_PASSWORD,
-			isEmailVerified: true,
-		},
-		{
-			name: HOME_ACCOUNT_NAME,
-			email: HOME_ACCOUNT_EMAIL,
-			password: HOME_ACCOUNT_PASSWORD,
-			isEmailVerified: true,
-		},
-		...[
-			[HOME_ACCOUNTS_ACCOUNT_NAME, HOME_ACCOUNTS_ACCOUNT_EMAIL, HOME_ACCOUNTS_ACCOUNT_PASSWORD],
-			[HOME_GAP_ACCOUNT_NAME, HOME_GAP_ACCOUNT_EMAIL, HOME_GAP_ACCOUNT_PASSWORD],
-			[HOME_SHORT_ACCOUNT_NAME, HOME_SHORT_ACCOUNT_EMAIL, HOME_SHORT_ACCOUNT_PASSWORD],
-		].map(([name, email, password]) => ({name, email, password, isEmailVerified: true})),
-	];
-
 	const accounts = await Promise.all(
-		accountsToSeed.map(async (account) => {
-			const hashedPassword = await argon2.hash(account.password);
-			return accountRepository.create({
-				name: account.name,
-				email: account.email,
-				password: hashedPassword,
-				isEmailVerified: account.isEmailVerified,
+		SEEDED_ACCOUNTS.map(async ([name, email, password, isEmailVerified]) =>
+			accountRepository.create({
+				name,
+				email,
+				password: await argon2.hash(password),
+				isEmailVerified,
 				bankSyncEnabled,
-			});
-		}),
+			}),
+		),
 	);
 	await accountRepository.save(accounts);
+}
+
+export async function confirmSeededEuroAccount(
+	app: INestApplicationContext,
+	email: string,
+	values: Partial<Pick<Account, 'timeZone'>> = {},
+) {
+	const accounts = app.get<Repository<Account>>(getRepositoryToken(Account));
+	const account = await accounts.findOneByOrFail({email});
+	await accounts.update(account.id, {baseCurrency: 'EUR', baseCurrencyState: 'CONFIRMED', ...values});
+	return account;
 }

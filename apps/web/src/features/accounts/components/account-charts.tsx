@@ -25,7 +25,11 @@ export function TotalSection({
   const figure = view.shownFigure ?? today;
   const widest = longest([today ?? '', ...view.figures]);
   return (
-    <section aria-label='Total balance' data-testid='accounts-total'>
+    <section
+      aria-label='Total balance'
+      aria-busy={total === undefined || view.noteLoading || undefined}
+      data-testid='accounts-total'
+    >
       <div className='flex flex-wrap items-start justify-between gap-x-4 gap-y-2'>
         <div className='min-w-0'>
           <p className='text-body-small text-muted-foreground'>Across all accounts</p>

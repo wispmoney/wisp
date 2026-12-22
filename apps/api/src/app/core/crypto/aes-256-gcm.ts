@@ -5,7 +5,7 @@ const IV_LENGTH = 12;
 const AUTH_TAG_LENGTH = 16;
 export const AES_256_KEY_LENGTH = 32;
 
-export class ShortCiphertextError extends Error {
+class ShortCiphertextError extends Error {
 	constructor() {
 		super('short_ciphertext');
 		this.name = 'ShortCiphertextError';
@@ -21,7 +21,7 @@ export function encryptAes256Gcm(key: Buffer, value: string): string {
 
 export function decryptAes256Gcm(key: Buffer, value: string): string {
 	const payload = Buffer.from(value, 'base64url');
-	if (payload.length <= IV_LENGTH + AUTH_TAG_LENGTH) throw new ShortCiphertextError();
+	if (payload.length < IV_LENGTH + AUTH_TAG_LENGTH) throw new ShortCiphertextError();
 	const decipher = createDecipheriv(ALGORITHM, key, payload.subarray(0, IV_LENGTH));
 	decipher.setAuthTag(payload.subarray(IV_LENGTH, IV_LENGTH + AUTH_TAG_LENGTH));
 	return Buffer.concat([decipher.update(payload.subarray(IV_LENGTH + AUTH_TAG_LENGTH)), decipher.final()]).toString(

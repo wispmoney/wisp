@@ -1,11 +1,13 @@
 import {Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
-import {BANK_TRANSACTION_CATEGORIES, type BankTransactionCategory} from '@wisp/contracts';
+import {BANK_TRANSACTION_CATEGORIES, type BankTransactionCategory, REUSABLE_MANUAL_CATEGORIES} from '@wisp/contracts';
 import {EntityManager, Repository, SelectQueryBuilder} from 'typeorm';
 
 import {CreditDebitIndicator, toBankTransactionDirection} from '../bank-transaction-direction';
+import {isPendingStatus} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {safeErrorName} from '../banking.utils';
+import {createOwnerScopedQuery} from '../services/bank-transaction-filters';
 import {toHistoryNote} from './bank-transaction-categorization-input';
 import {
 	COUNTERPARTY_HISTORY_MONTHS,
@@ -18,10 +20,10 @@ import {
 	MIN_SAME_AMOUNT_PAYMENTS,
 } from './bank-transaction-categorization-input.schema';
 import {
+	BankTransactionCategorizationInput,
 	CounterpartyHistoryEntry,
 	PreviousManualCategory,
 	RelatedMerchant,
-	SameAmountPayment,
 } from './bank-transaction-categorization.types';
 import {
 	getLeadingMerchantKeys,
@@ -31,16 +33,13 @@ import {
 } from './bank-transaction-merchant-key';
 import type {ClaimedTransaction} from './categorization-row-store.service';
 import {counterpartyPaymentSql} from './category-fields';
-import {ManualCategoryCounts, REUSABLE_MANUAL_CATEGORIES} from './manual-category-follow-up';
+import {ManualCategoryCounts} from './manual-category-follow-up';
 
 type ManualCategoryExample = PreviousManualCategory['recentExamples'][number];
 
 const MIN_COLLECTION_ACCOUNT_MERCHANTS = 2;
 
-export type PaymentHistory = {
-	sameAmountPayments?: SameAmountPayment[];
-	counterpartyHistory?: CounterpartyHistoryEntry[];
-};
+type PaymentHistory = Pick<BankTransactionCategorizationInput, 'sameAmountPayments' | 'counterpartyHistory'>;
 
 type SameAmountRow = {
 	id: string;
@@ -77,7 +76,7 @@ const MIN_AI_RELATED_PAYMENTS = 2;
 function isRelatedEvidence({category, description, transactionStatus}: RelatedMerchantRow): boolean {
 	if (category === 'TRANSFER_IN' || category === 'TRANSFER_OUT' || isTransferDescription(description)) return false;
 	// Enable Banking: a card hold (PDNG) can stay beside its booked payment.
-	return transactionStatus?.trim().toUpperCase() !== 'PDNG';
+	return !isPendingStatus(transactionStatus);
 }
 
 export function transactionDateSql(alias = 'transaction'): string {
@@ -412,12 +411,9 @@ export class CategorizationContextLoader {
 	}
 
 	private ownerHistoryQuery(accountId: string, manager?: EntityManager): SelectQueryBuilder<BankTransaction> {
-		return (manager?.getRepository(BankTransaction) ?? this.repository)
-			.createQueryBuilder('transaction')
-			.innerJoin('transaction.bankAccount', 'bankAccount')
-			.innerJoin('bankAccount.bankConnection', 'connection')
-			.where('connection."accountId" = :accountId', {accountId})
-			.andWhere(counterpartyPaymentSql('transaction'));
+		return createOwnerScopedQuery(manager?.getRepository(BankTransaction) ?? this.repository, accountId).andWhere(
+			counterpartyPaymentSql('transaction'),
+		);
 	}
 
 	private async loadCollectionAccountIbans(accountId: string, ibans: readonly string[]): Promise<Set<string>> {

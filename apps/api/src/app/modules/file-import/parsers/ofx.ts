@@ -1,10 +1,10 @@
 import {normalizeIban} from '../../banking/own-transfer/iban';
+import {CURRENCY_CODE} from './currency-codes';
 import {checkedDate} from './dates';
 import {amountScale, formatUnits, parseDecimal} from './decimal';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, StatementBalance} from './parse-result';
+import {SNIFF_BYTES, latin1HeadWithoutBom} from './sniff';
 
-const SNIFF_BYTES = 4096;
-const CURRENCY = /^[A-Z]{3}$/;
 /** OFX: a date is `YYYYMMDD`, then optionally `HHMMSS[.XXX]` and a `[offset:zone]`. */
 const OFX_DATE =
 	/^(\d{4})(\d{2})(\d{2})(?:\d{4}(?:\d{2}(?:\.\d{1,3})?)?)?(?:\s*\[[+-]?\d{1,2}(?:\.\d{1,2})?(?::[A-Za-z]{1,8})?\])?$/;
@@ -38,9 +38,7 @@ type OfxElement = {name: string; children: OfxElement[]; value: string | null};
 
 /** QFX: files are OFX files with extra vendor elements. */
 export function looksLikeOfx(bytes: Uint8Array): boolean {
-	const head = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.byteLength, SNIFF_BYTES))
-		.toString('latin1')
-		.replace(/^\u00ef\u00bb\u00bf/, '');
+	const head = latin1HeadWithoutBom(bytes);
 	return OFX_PROLOGUE.test(head.replace(DOWNLOAD_HEADER_LINES, '').trimStart());
 }
 
@@ -164,7 +162,7 @@ function decodeReferences(value: string): string {
 
 function parseStatement(statement: OfxElement, accountElement: 'BANKACCTFROM' | 'CCACCTFROM'): NormalizedStatement {
 	const accountCurrency = value(statement, 'CURDEF')?.toUpperCase() ?? null;
-	if (!accountCurrency || !CURRENCY.test(accountCurrency)) throw new ParseRefusal('parse_failed');
+	if (!accountCurrency || !CURRENCY_CODE.test(accountCurrency)) throw new ParseRefusal('parse_failed');
 	const account = child(statement, accountElement);
 	const accountId = value(account, 'ACCTID');
 	if (!accountId) throw new ParseRefusal('parse_failed');

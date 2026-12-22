@@ -1,12 +1,13 @@
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
-import {createWorkbook} from '../../../../../test/fixtures/statement-file.fixture';
-import {CsvLayout} from './csv-layout';
+import {createWorkbook, createZip} from '../../../../../test/fixtures/statement-file.fixture';
+import {CsvLayout, MAX_LAYOUT_COLUMNS} from './csv-layout';
 import {readCsvLayout} from './csv-layout-reader';
 import {CSV_LAYOUTS} from './csv-layouts';
 import {parseFile} from './parse-file';
 import {ParseRefusal} from './parse-result';
+import {readZipEntries} from './zip-reader';
 
 const FIXTURES = join(__dirname, '../../../../../test/fixtures/file-import');
 const fixture = (name: string) => readFileSync(join(FIXTURES, name)).toString('latin1');
@@ -311,12 +312,24 @@ describe('bank CSV layouts', () => {
 		expect(refusal(text.replace(from, to))).toEqual({code: 'layout_unknown', layout: null});
 	});
 
+	it('leaves a file with a known header and a quoted field left open to the other readers', () => {
+		const text = `${fixture('knab-synthetic.csv')}\n"Example Shop`;
+
+		expect(refusal(text)).toEqual({code: 'unsupported_format', layout: null});
+	});
+
 	it.each([
 		{
 			name: 'any CSV with as many columns',
 			text: `${Array.from({length: 19}, (_, index) => `c${index}`).join(',')}\n`,
 		},
 		{name: 'a file without rows', text: '\n\n'},
+		{
+			name: 'a table wider than any layout',
+			text: Array.from({length: 2}, (_, row) =>
+				Array.from({length: MAX_LAYOUT_COLUMNS + 1}, (_, column) => `${row}${column}`).join(','),
+			).join('\n'),
+		},
 	])('leaves $name to no layout', ({text}) => {
 		expect(refusal(text)).toEqual({code: 'unsupported_format', layout: null});
 	});
@@ -397,6 +410,16 @@ const WORKBOOK_ROWS: Array<Array<string | number | null>> = [
 	[46083, 'Example Shop', -12.5],
 	['04/03/2026', 'Example Employer', '2500.00'],
 ];
+const writtenWorkbook = (rows: Array<Array<string | number | null>>, written: Record<string, string>) =>
+	createZip(
+		readZipEntries(createWorkbook(rows)).map(({name, content}) => ({
+			name,
+			content: Object.entries(written).reduce(
+				(xml, [from, to]) => xml.replace(`<v>${from}</v>`, `<v>${to}</v>`),
+				content.toString('utf8'),
+			),
+		})),
+	);
 const ROWS_OF = (layout: CsvLayout, text: string | Buffer, today = '2026-11-13') =>
 	readCsvLayout(typeof text === 'string' ? file(text) : text, [layout], {owned: true, today})?.statements.map(
 		({accountIban, bank, accountCurrency, rows}) => ({
@@ -458,10 +481,55 @@ describe("an owner's saved layouts", () => {
 		expect(ROWS_OF(WORKBOOK, createWorkbook(rows1904, {date1904: true}))).toEqual([statement]);
 	});
 
-	it('skip the rows a status column marks as not booked yet, and count them', () => {
+	it('read a workbook number cell as the digits written in it, rounded half up to eight places', () => {
+		const workbook = writtenWorkbook(
+			[
+				['Example statement'],
+				['Date', 'Details', 'Amount'],
+				['02/03/2026', 'Example Employer', 98765432.1],
+				['03/03/2026', 'Example Shop', 0.123456785],
+				['04/03/2026', 'Example Shop', -2.000000005],
+				['05/03/2026', 'Example Shop', 100000000.01],
+			],
+			{'100000000.01': '1.0000000001E8'},
+		);
+
+		expect(ROWS_OF(WORKBOOK, workbook)?.[0].rows.map(([, amount]) => amount)).toEqual([
+			'98765432.10',
+			'0.12345679',
+			'-2.00000001',
+			'100000000.01',
+		]);
+	});
+
+	it.each([
+		{name: 'an amount of a quadrillion', type: 'C', amount: '1000000000000000'},
+		{name: 'an amount that rounds up to a quadrillion', type: 'C', amount: '999999999999999.999999995'},
+		{name: 'a negative amount where the type column gives the sign', type: 'D', amount: '-4.5'},
+	])('refuse a workbook with $name', ({type, amount}) => {
+		const layout: CsvLayout = {
+			...WORKBOOK,
+			recognize: {header: ['Date', 'Details', 'Type', 'Amount']},
+			amount: {kind: 'direction', column: 3, directionColumn: 2, debit: 'D', credit: 'C'},
+		};
+		const rows = [
+			['Example statement'],
+			['Date', 'Details', 'Type', 'Amount'],
+			['02/03/2026', 'Example Shop', 'D', 12.5],
+			['03/03/2026', 'Example Shop', type, 7],
+		];
+
+		expect(ROWS_OF(layout, createWorkbook(rows))?.[0].rows).toHaveLength(2);
+		expect(refusal(writtenWorkbook(rows, {'7': amount}), [layout])).toEqual({
+			code: 'layout_not_recognized',
+			layout: 'learned-workbook',
+		});
+	});
+
+	it('skip the rows a layout marks as not booked yet, and count them', () => {
 		// Barclaycard: in its workbook, a payment not booked yet says vorgemerkt and has no second date.
 		const workbook = readFileSync(join(FIXTURES, 'barclaycard-pending-synthetic.xlsx'));
-		const layout: CsvLayout = {
+		const card: CsvLayout = {
 			id: 'learned-card',
 			bank: 'Example Bank',
 			recognize: {
@@ -495,18 +563,19 @@ describe("an owner's saved layouts", () => {
 			counterpartyName: 4,
 			description: [14],
 		};
-		const read = (pendingColumn?: number) =>
-			readCsvLayout(workbook, [{...layout, ...(pendingColumn === undefined ? {} : {pendingColumn})}], {
+		const read = (statement: string | Buffer, readBy: CsvLayout) =>
+			readCsvLayout(typeof statement === 'string' ? file(statement) : statement, [readBy], {
 				owned: true,
 				today: '2026-11-13',
 			})?.statements.map(({entriesSkipped, rows}) => [entriesSkipped, rows.map(({amount}) => amount)]);
 
-		expect(read(6)).toEqual([[1, ['-12.50', '-41.25', '60.00']]]);
-		expect(refusal(workbook, [layout])).toEqual({code: 'layout_not_recognized', layout: 'learned-card'});
-	});
+		expect(read(workbook, {...card, pendingColumn: 6})).toEqual([[1, ['-12.50', '-41.25', '60.00']]]);
+		expect(read(workbook, {...card, bookedWords: {column: 6, words: ['Abgerechnet']}})).toEqual([
+			[1, ['-12.50', '-41.25', '60.00']],
+		]);
+		expect(refusal(workbook, [card])).toEqual({code: 'layout_not_recognized', layout: 'learned-card'});
 
-	it('skip the rows a date column marks as not booked yet', () => {
-		const layout: CsvLayout = {
+		const dated: CsvLayout = {
 			id: 'learned-pending',
 			bank: 'Example Bank',
 			recognize: {
@@ -528,16 +597,19 @@ describe("an owner's saved layouts", () => {
 		};
 		const text = fixture('comdirect-pending-synthetic.csv');
 
-		expect(ROWS_OF(layout, text)?.[0].rows.map(([, amount]) => amount)).toEqual(['-62.10', '2100.00']);
-		const booked = {...layout};
+		expect(read(text, dated)).toEqual([[1, ['-62.10', '2100.00']]]);
+		expect(read(text.replace('Example bill"', 'Example bill transakcja nierozliczona"'), dated)).toEqual([
+			[2, ['2100.00']],
+		]);
+		const booked = {...dated};
 		delete booked.pendingColumn;
 		expect(ownedRefusal(text, [booked])).toEqual({code: 'layout_not_recognized', layout: 'learned-pending'});
-		expect(ownedRefusal(text.replace('"-41,25";', '"-41,25";"x";"y";'), [layout])).toEqual({
+		expect(ownedRefusal(text.replace('"-41,25";', '"-41,25";"x";"y";'), [dated])).toEqual({
 			code: 'layout_not_recognized',
 			layout: 'learned-pending',
 		});
 		expect(
-			ownedRefusal(text.replace('Example bill";"-62,10";', 'Example bill";"1,00";"-62,10";'), [layout]),
+			ownedRefusal(text.replace('Example bill";"-62,10";', 'Example bill";"1,00";"-62,10";'), [dated]),
 		).toEqual({
 			code: 'layout_not_recognized',
 			layout: 'learned-pending',

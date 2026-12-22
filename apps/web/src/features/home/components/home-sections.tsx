@@ -7,7 +7,6 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
 import {accountName} from '@/features/banking/utils/bank-account-name';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
-import {useCurrentAccount} from '@/hooks/use-current-account';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 
@@ -42,9 +41,7 @@ export function HomeSections({
   search: HomeSearch;
 }) {
   const today = useLocalDate();
-  const [layout, setLayout] = useSectionLayout(
-    useCurrentAccount({skipFetch: true}).currentAccount?.id,
-  );
+  const [layout, setLayout] = useSectionLayout();
   const now = useNow();
   const [counts] = useState(readSectionCounts);
   const accepted = useFiguresCurrencyAccepted();

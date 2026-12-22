@@ -2,10 +2,12 @@ import {InjectQueue} from '@nestjs/bullmq';
 import {Injectable, Logger, OnModuleInit} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import {Queue} from 'bullmq';
-import {DataSource, Repository} from 'typeorm';
+import {DataSource, IsNull, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {rawQuery} from '@core/database/raw-query';
 import {EmailService} from '@core/email/email.service';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
 import {
@@ -69,9 +71,6 @@ const DUE_SQL = `
 
 const longDate = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
 
-const inactiveAccountWarningSubject = (deleteOn: string) =>
-	`Your Wisp account will be deleted on ${longDate.format(new Date(`${deleteOn}T00:00:00Z`))}`;
-
 @Injectable()
 export class InactiveAccountService implements OnModuleInit {
 	private readonly logger = new Logger(InactiveAccountService.name);
@@ -100,7 +99,7 @@ export class InactiveAccountService implements OnModuleInit {
 
 	async run(): Promise<void> {
 		const today = dateInAppTimeZone(this.clock.now());
-		const due = await this.dataSource.query<DueRow[]>(DUE_SQL, [today, null]);
+		const {rows: due} = await rawQuery<DueRow>(this.dataSource.manager, DUE_SQL, [today, null]);
 		let warned = 0;
 		let deleted = 0;
 		for (const row of due) {
@@ -114,17 +113,23 @@ export class InactiveAccountService implements OnModuleInit {
 	}
 
 	private async warn(row: DueRow, step: 'first' | 'second', today: string): Promise<boolean> {
-		const [, claimed] = await this.dataSource.query<[unknown, number]>(
-			`UPDATE accounts SET
-				"inactivityFirstWarningOn" = CASE WHEN $2 = 'first' THEN $3::date ELSE "inactivityFirstWarningOn" END,
-				"inactivitySecondWarningOn" = CASE WHEN $2 = 'first' THEN NULL ELSE $3::date END
-			WHERE "id" = $1 AND "lastVisitOn" IS NOT DISTINCT FROM $4::date
-				AND "inactivityFirstWarningOn" IS NOT DISTINCT FROM $5::date
-				AND "inactivitySecondWarningOn" IS NOT DISTINCT FROM $6::date`,
-			[row.id, step, today, row.lastVisitOn, row.firstWarningOn, row.secondWarningOn],
+		const {affected} = await this.accountRepository.update(
+			{
+				id: row.id,
+				lastVisitOn: row.lastVisitOn ?? IsNull(),
+				inactivityFirstWarningOn: row.firstWarningOn ?? IsNull(),
+				inactivitySecondWarningOn: row.secondWarningOn ?? IsNull(),
+			},
+			{
+				...KEEP_UPDATED_AT,
+				...(step === 'first'
+					? {inactivityFirstWarningOn: today, inactivitySecondWarningOn: null}
+					: {inactivitySecondWarningOn: today}),
+			},
 		);
-		if (claimed === 0) return false;
-		const subject = inactiveAccountWarningSubject(row.deleteOn);
+		if (affected === 0) return false;
+		const deleteOn = longDate.format(new Date(`${row.deleteOn}T00:00:00Z`));
+		const subject = `Your Wisp account will be deleted on ${deleteOn}`;
 		try {
 			await this.emailService.send(
 				{
@@ -134,7 +139,7 @@ export class InactiveAccountService implements OnModuleInit {
 					context: {
 						subject,
 						email: row.email,
-						deleteOn: longDate.format(new Date(`${row.deleteOn}T00:00:00Z`)),
+						deleteOn,
 						loginUrl: createWebUrl('/login', this.configurationService.get('WEB_BASE_URL')),
 						last: step === 'second',
 					},
@@ -144,18 +149,20 @@ export class InactiveAccountService implements OnModuleInit {
 			);
 			return true;
 		} catch {
-			await this.dataSource.query(
-				`UPDATE accounts SET "inactivityFirstWarningOn" = $2::date, "inactivitySecondWarningOn" = $3::date
-				WHERE "id" = $1`,
-				[row.id, row.firstWarningOn, row.secondWarningOn],
-			);
+			await this.accountRepository.update(row.id, {
+				...KEEP_UPDATED_AT,
+				inactivityFirstWarningOn: row.firstWarningOn,
+				inactivitySecondWarningOn: row.secondWarningOn,
+			});
 			this.logger.warn(`The inactive-account warning for account ${row.id} could not be queued.`);
 			return false;
 		}
 	}
 
 	private async delete(accountId: string, today: string): Promise<boolean> {
-		const [still] = await this.dataSource.query<DueRow[]>(DUE_SQL, [today, accountId]);
+		const {
+			rows: [still],
+		} = await rawQuery<DueRow>(this.dataSource.manager, DUE_SQL, [today, accountId]);
 		if (still?.step !== 'delete') return false;
 		const account = await this.accountRepository.findOneBy({id: accountId});
 		if (!account) return false;

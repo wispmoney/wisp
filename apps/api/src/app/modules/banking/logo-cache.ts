@@ -1,3 +1,5 @@
+import {StreamableFile} from '@nestjs/common';
+import {Response} from 'express';
 import Redis from 'ioredis';
 
 const TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -18,28 +20,51 @@ redis.call('EXPIRE', KEYS[2], ARGV[2])
 return 1
 `;
 
+export async function shareInFlight<T>(
+	inFlight: Map<string, Promise<T>>,
+	key: string,
+	start: () => Promise<T>,
+): Promise<T> {
+	const pending = inFlight.get(key);
+	if (pending) return pending;
+	const work = start();
+	inFlight.set(key, work);
+	try {
+		return await work;
+	} finally {
+		inFlight.delete(key);
+	}
+}
+
+export function immutablePng(response: Response, image: Buffer): StreamableFile {
+	response.set({
+		'Cache-Control': 'private, max-age=31536000, immutable',
+		'Cross-Origin-Resource-Policy': 'same-site',
+	});
+	return new StreamableFile(image, {type: 'image/png', length: image.length});
+}
+
 export class LogoCache {
 	private readonly inFlight = new Map<string, Promise<Buffer>>();
 	constructor(private readonly redis: Redis) {}
 
-	async getOrCreate(prefix: string, version: string, create: () => Promise<Buffer>): Promise<Buffer> {
-		const key = prefix + version;
-		const pending = this.inFlight.get(key);
-		if (pending) return pending;
-		const work = this.loadOrCreate(prefix, key, create);
-		this.inFlight.set(key, work);
-		try {
-			return await work;
-		} finally {
-			this.inFlight.delete(key);
-		}
+	get(prefix: string, hash: string): Promise<Buffer | null> {
+		return this.redis.getBuffer(prefix + hash);
 	}
 
-	private async loadOrCreate(prefix: string, key: string, create: () => Promise<Buffer>) {
-		const cached = await this.redis.getBuffer(key);
+	async has(prefix: string, hash: string): Promise<boolean> {
+		return (await this.redis.exists(prefix + hash)) > 0;
+	}
+
+	getOrCreate(prefix: string, hash: string, create: () => Promise<Buffer>): Promise<Buffer> {
+		return shareInFlight(this.inFlight, prefix + hash, () => this.loadOrCreate(prefix, hash, create));
+	}
+
+	private async loadOrCreate(prefix: string, hash: string, create: () => Promise<Buffer>) {
+		const cached = await this.get(prefix, hash);
 		if (cached) return cached;
 		const bytes = await create();
-		await this.redis.eval(STORE_IMAGE, 2, key, `${prefix}index`, bytes, TTL_SECONDS, MAX_ENTRIES);
+		await this.redis.eval(STORE_IMAGE, 2, prefix + hash, `${prefix}index`, bytes, TTL_SECONDS, MAX_ENTRIES);
 		return bytes;
 	}
 }
