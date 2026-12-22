@@ -45,6 +45,11 @@ export class EmailUtils {
 		return (await this.messagesTo(recipientEmail, apiUrl)).reverse();
 	}
 
+	static async headersOf(message: {ID: string}, apiUrl: string) {
+		const res = await fetch(`${apiUrl}/api/v1/message/${message.ID}/headers`);
+		return (await res.json()) as Record<string, string[]>;
+	}
+
 	private static async messagesTo(recipientEmail: string, apiUrl: string) {
 		await this.waitForEmailQueue();
 		const res = await fetch(`${apiUrl}/api/v1/messages`);
