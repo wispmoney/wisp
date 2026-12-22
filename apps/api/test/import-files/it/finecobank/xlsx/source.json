@@ -1,0 +1,18 @@
+{
+	"bank": "finecobank",
+	"format": "xlsx",
+	"exportYear": "2024",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/frankIT/ofxstatement-fineco",
+			"commit": "0b6bfcefb5008d2ed0cf89e32ade4cd94ee1a139",
+			"path": "tests/movements.xlsx"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The account, holder and period lines above the header, numbers for Entrate and Uscite (negative), Stato."
+}

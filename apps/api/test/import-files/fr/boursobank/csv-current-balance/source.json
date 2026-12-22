@@ -1,0 +1,23 @@
+{
+	"bank": "boursobank",
+	"format": "csv",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/dz9oo/griffe",
+			"commit": "87ae30bc2a05d20a6349b081bd8c994c5bfebd90",
+			"path": "crates/griffe-core/src/billing/fixtures/boursorama.csv"
+		},
+		{
+			"link": "https://github.com/firefly-iii/import-configurations",
+			"commit": null,
+			"path": "fr/boursorama/default.json"
+		}
+	],
+	"licence": "none stated (facts only); CC BY-SA 4.0 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Boursorama, now BoursoBank: `accountbalance` repeating the balance at export on every row."
+}

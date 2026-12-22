@@ -5,7 +5,8 @@ import {LayoutMapperError} from '@modules/file-import/mapper/layout-mapper';
 
 import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
 import {addBankAccount, importTables, missesOf} from '../../utils/bank-import-data';
-import {debit, localAccountStatement, statementFile} from '../../utils/bank-import-files';
+import {debit, localAccountStatement} from '../../utils/bank-import-files';
+import {statementFile} from '../../utils/import-files';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {ANSWER, BALANCE_CSV, CARD_CSV, DEBIT_CREDIT_CSV, accountNamesFile} from '../../utils/layout-answers';
 import {
@@ -415,7 +416,7 @@ describe('Bank import column mapper', () => {
 		},
 		{
 			name: 'last line, cut short, looks',
-			lines: statementFile('starling-cut-last-line-synthetic.csv').toString('utf8').trimEnd().split('\n'),
+			lines: statementFile('gb/starling/csv-cut-last-line').toString('utf8').trimEnd().split('\n'),
 		},
 	])('refuses to work out the columns of a file whose $name like rows, without a call', async ({lines}) => {
 		const {id: ownerId, agent} = await createOwner();

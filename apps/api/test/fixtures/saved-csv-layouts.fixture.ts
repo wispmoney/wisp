@@ -1,14 +1,13 @@
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-
 import type {CsvLayout, CsvTextTable} from '@modules/file-import/parsers/csv-layout';
 import {readCsvLayout} from '@modules/file-import/parsers/csv-layout-reader';
 import {parseFile} from '@modules/file-import/parsers/parse-file';
 import {ParseRefusal} from '@modules/file-import/parsers/parse-result';
 
+import {statementFile} from '../utils/import-files';
+
 export const file = (text: string) => Buffer.from(text, 'latin1');
 
-export const fixture = (name: string) => readFileSync(join(__dirname, 'file-import', name)).toString('latin1');
+export const fixture = (id: string) => statementFile(id).toString('latin1');
 
 export function refusal(text: string | Buffer, owned: CsvLayout[] = []): {code: string; layout: string | null} {
 	try {

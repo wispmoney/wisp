@@ -1,0 +1,56 @@
+{
+	"format": "mt940",
+	"statements": [
+		{
+			"accountIban": "PL61109010140000071219812874",
+			"accountOtherId": null,
+			"accountCurrency": "PLN",
+			"sequenceNumber": "7",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-10-08",
+				"amount": "-877.33"
+			},
+			"closingBalance": {
+				"date": "2026-10-08",
+				"amount": "-827.33"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-10-08",
+					"valueDate": "2026-10-08",
+					"transactionDate": null,
+					"amount": "-50.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "PLN",
+					"balanceAfter": "-927.33",
+					"bankReference": "1",
+					"counterpartyName": "EXAMPLE PAYEE SP. Z O.O. EXAMPLE CITY",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "OBCIAZENIE;Numer ref:1000000001;Data operacji:2026-10-08;Kwota:-50,00; Waluta:PLN;Odbiorca:EXAMPLE PAYEE SP. Z O.O. EXAMPLE CITY;Rachunek odbiorcy:12100000000000000000001234;Tytul:Example title;",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-08",
+					"valueDate": "2026-10-08",
+					"transactionDate": null,
+					"amount": "100.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "PLN",
+					"balanceAfter": "-827.33",
+					"bankReference": "2",
+					"counterpartyName": "EXAMPLE SENDER SP Z O.O. EXAMPLE TOWN",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "UZNANIE;Numer ref:1000000002;Data operacji:2026-10-08;Kwota: 100,00; Waluta:PLN;Rachunek nadawcy:12100000000000000000005678; Nadawca:EXAMPLE SENDER SP Z O.O. EXAMPLE TOWN;Adresat:EXAMPLE OWNER; Tytul:Example fee;",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

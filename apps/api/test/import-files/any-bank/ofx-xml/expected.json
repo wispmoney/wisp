@@ -1,0 +1,54 @@
+{
+	"format": "ofx",
+	"statements": [
+		{
+			"layout": null,
+			"accountIban": null,
+			"accountOtherId": "000000000 000123456789",
+			"accountCurrency": "USD",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": {
+				"date": "2026-03-05",
+				"amount": "958.00"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-42.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "USD",
+					"balanceAfter": null,
+					"bankReference": "EX-XML-0001",
+					"counterpartyName": "Example Market",
+					"counterpartyIban": null,
+					"remittanceInformation": "Groceries <weekly>",
+					"description": null,
+					"bankTransactionCode": "POS",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-05",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "1000.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "USD",
+					"balanceAfter": null,
+					"bankReference": "EX-XML-0002",
+					"counterpartyName": "Example Employer Inc",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": null,
+					"bankTransactionCode": "DIRECTDEP",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

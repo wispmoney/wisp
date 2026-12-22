@@ -1,0 +1,18 @@
+{
+	"bank": "postbank",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee",
+			"commit": "dab9f4745487f5769641bf54a82733c80221747b",
+			"path": "vorlagen/bank-csv/postbank.csv"
+		}
+	],
+	"licence": "AGPL-3.0 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Lines padded to 18 columns, the IBAN on the account line above the table, unpadded day numbers (`2.10.2026`)."
+}

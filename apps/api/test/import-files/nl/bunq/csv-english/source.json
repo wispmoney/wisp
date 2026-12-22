@@ -1,0 +1,23 @@
+{
+	"bank": "bunq",
+	"format": "csv",
+	"exportYear": "2018 and 2019",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "test/test-data/2018-04-14_10-52-13_bunq-transactieoverzicht.csv"
+		},
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "test/test-data/2019-03-02_11-50-46_bunq-statement.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The sources and years are those of the Dutch and the English case together."
+}

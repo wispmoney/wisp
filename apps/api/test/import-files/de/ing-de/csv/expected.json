@@ -1,0 +1,68 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "ing-de",
+			"accountIban": "DE89370400440532013000",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-10-05",
+					"valueDate": "2026-10-05",
+					"transactionDate": null,
+					"amount": "-1023.45",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "VISA EXAMPLE SHOP",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Lastschrift NR XXXX 1234 EXAMPLESTADT KAUFUMSATZ 03.10",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-02",
+					"valueDate": "2026-10-01",
+					"transactionDate": null,
+					"amount": "2500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Employer GmbH",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Gehalt/Rente Gehalt Oktober",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-01",
+					"valueDate": "2026-10-01",
+					"transactionDate": null,
+					"amount": "-850.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Landlord",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Dauerauftrag / Terminueberweisung Miete Oktober",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

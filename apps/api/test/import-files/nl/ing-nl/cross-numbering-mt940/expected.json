@@ -1,0 +1,229 @@
+{
+	"format": "mt940",
+	"statements": [
+		{
+			"accountIban": "NL69INGB0123456789",
+			"accountOtherId": null,
+			"servicerBic": "INGBNL2A",
+			"accountCurrency": "EUR",
+			"sequenceNumber": "101",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-10-05",
+				"amount": "1000.00"
+			},
+			"closingBalance": {
+				"date": "2026-10-05",
+				"amount": "3408.20"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-10-05",
+					"valueDate": "2026-10-05",
+					"transactionDate": null,
+					"amount": "2500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": "3500.00",
+					"bankReference": "100050016202",
+					"counterpartyName": "Example Employer BV",
+					"counterpartyIban": "NL20INGB0001234567",
+					"remittanceInformation": "Salary October 2026",
+					"description": "E2E-0001 NL20INGB0001234567 INGBNL2A Example Employer BV AMSTERDAM Salary October 2026",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "E2E-0001"
+				},
+				{
+					"bookingDate": "2026-10-05",
+					"valueDate": "2026-10-05",
+					"transactionDate": null,
+					"amount": "-45.90",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "3454.10",
+					"bankReference": "200050016202",
+					"counterpartyName": "Example Shop Utrecht",
+					"counterpartyIban": null,
+					"remittanceInformation": "Card payment 05.10.2026 Example Shop Utrecht",
+					"description": "E2E-0002 Example Shop Utrecht AMSTERDAM Card payment 05.10.2026 Example Shop Utrecht",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "E2E-0002"
+				},
+				{
+					"bookingDate": "2026-10-05",
+					"valueDate": "2026-10-05",
+					"transactionDate": null,
+					"amount": "-45.90",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "3408.20",
+					"bankReference": "300050016202",
+					"counterpartyName": "Example Shop Utrecht",
+					"counterpartyIban": null,
+					"remittanceInformation": "Card payment 05.10.2026 Example Shop Utrecht",
+					"description": "E2E-0003 Example Shop Utrecht AMSTERDAM Card payment 05.10.2026 Example Shop Utrecht",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "E2E-0003"
+				}
+			]
+		},
+		{
+			"accountIban": "NL69INGB0123456789",
+			"accountOtherId": null,
+			"servicerBic": "INGBNL2A",
+			"accountCurrency": "EUR",
+			"sequenceNumber": "102",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-10-06",
+				"amount": "3408.20"
+			},
+			"closingBalance": {
+				"date": "2026-10-06",
+				"amount": "2208.20"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-10-06",
+					"valueDate": "2026-10-06",
+					"transactionDate": null,
+					"amount": "-1200.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "2208.20",
+					"bankReference": "400060016202",
+					"counterpartyName": "Example Housing",
+					"counterpartyIban": "NL39RABO0300065264",
+					"remittanceInformation": "Rent October 2026 contract 4711 apartment 3B and the parking space in the garage",
+					"description": "E2E-0004 NL39RABO0300065264 INGBNL2A Example Housing AMSTERDAM Rent October 2026 contract 4711 apartment 3B and the parking space in the garage",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "E2E-0004"
+				},
+				{
+					"bookingDate": "2026-10-06",
+					"valueDate": "2026-10-06",
+					"transactionDate": null,
+					"amount": "-89.99",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "2118.21",
+					"bankReference": "500060016202",
+					"counterpartyName": "Example Telecom GmbH",
+					"counterpartyIban": "DE75512108001245126199",
+					"remittanceInformation": "Invoice 2026-0815 customer 4711",
+					"description": "E2E-0005 DE75512108001245126199 INGBNL2A Example Telecom GmbH AMSTERDAM Invoice 2026-0815 customer 4711",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "E2E-0005"
+				},
+				{
+					"bookingDate": "2026-10-06",
+					"valueDate": "2026-10-06",
+					"transactionDate": null,
+					"amount": "89.99",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": "2208.20",
+					"bankReference": "600060016202",
+					"counterpartyName": "Example Telecom GmbH",
+					"counterpartyIban": "DE75512108001245126199",
+					"remittanceInformation": "Return of direct debit invoice 2026-0815",
+					"description": "E2E-0006 DE75512108001245126199 INGBNL2A Example Telecom GmbH AMSTERDAM Return of direct debit invoice 2026-0815",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "E2E-0006"
+				}
+			]
+		},
+		{
+			"accountIban": "NL69INGB0123456789",
+			"accountOtherId": null,
+			"servicerBic": "INGBNL2A",
+			"accountCurrency": "EUR",
+			"sequenceNumber": "103",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-10-07",
+				"amount": "2208.20"
+			},
+			"closingBalance": {
+				"date": "2026-10-07",
+				"amount": "1890.53"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-10-07",
+					"valueDate": "2026-10-07",
+					"transactionDate": null,
+					"amount": "-32.17",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "2176.03",
+					"bankReference": "700070016202",
+					"counterpartyName": "Example Café NYC",
+					"counterpartyIban": null,
+					"remittanceInformation": "Card payment USD 35.00 rate 1.0880",
+					"description": "E2E-0007 Example Café NYC AMSTERDAM Card payment USD 35.00 rate 1.0880",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "E2E-0007"
+				},
+				{
+					"bookingDate": "2026-10-07",
+					"valueDate": "2026-10-07",
+					"transactionDate": null,
+					"amount": "-300.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "1876.03",
+					"bankReference": "800070016202",
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": "Batch of 3 transfers",
+					"description": "E2E-0008 Batch of 3 transfers",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "E2E-0008"
+				},
+				{
+					"bookingDate": "2026-10-07",
+					"valueDate": "2026-10-07",
+					"transactionDate": null,
+					"amount": "15.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": "1891.03",
+					"bankReference": "900070016202",
+					"counterpartyName": "Jörg Müller",
+					"counterpartyIban": "DE89370400440532013000",
+					"remittanceInformation": "Geld zurück für Pizza",
+					"description": "E2E-0009 DE89370400440532013000 INGBNL2A Jörg Müller AMSTERDAM Geld zurück für Pizza",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "E2E-0009"
+				},
+				{
+					"bookingDate": "2026-10-07",
+					"valueDate": "2026-10-07",
+					"transactionDate": null,
+					"amount": "-0.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "1890.53",
+					"bankReference": "010070016202",
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": "Monthly account fee",
+					"description": "E2E-0010 Monthly account fee",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "E2E-0010"
+				}
+			]
+		}
+	]
+}

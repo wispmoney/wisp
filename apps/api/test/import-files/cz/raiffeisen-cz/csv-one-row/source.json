@@ -1,0 +1,18 @@
+{
+	"bank": "raiffeisen-cz",
+	"format": "csv",
+	"exportYear": "2018",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "test/test-data/Movements_1234512345_201805271848.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "19 columns with Windows-1250 headers, an account number with a bank code (no IBAN) in a one-row export."
+}

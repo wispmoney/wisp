@@ -1,0 +1,18 @@
+{
+	"bank": "nationwide",
+	"format": "csv",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/Duncan-Haywood/oss-monorepo",
+			"commit": "00ead62279f73c9f9ee90f4d6d9414fa82a2d07e",
+			"path": "ventures/ai-bookkeeper/fixtures/nationwide-current.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "`05 Oct 2026` dates, `£` amounts, a preamble of balances."
+}

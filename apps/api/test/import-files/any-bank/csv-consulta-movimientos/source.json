@@ -1,0 +1,18 @@
+{
+	"bank": null,
+	"format": "csv",
+	"exportYear": "2022",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/hansv/auto-sheet",
+			"commit": "29f862ed9952362f7e08c3aba303ce7011c882ca",
+			"path": "test-files/bank-1.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "A Spanish bank's \"Consulta de movimientos\", the bank not named: a padded preamble naming the account, the last column optional."
+}

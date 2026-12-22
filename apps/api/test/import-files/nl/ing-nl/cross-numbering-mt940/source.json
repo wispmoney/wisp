@@ -1,0 +1,12 @@
+{
+	"bank": "ing-nl",
+	"format": "mt940",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [],
+	"licence": "own",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Written for Wisp: one ING account's 5 to 9 October in MT940, numbering the payments of the cross-numbering-camt case (`AcctSvcrRef` references) in another scheme."
+}

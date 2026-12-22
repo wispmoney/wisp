@@ -1,0 +1,36 @@
+{
+	"format": "ofx",
+	"statements": [
+		{
+			"accountIban": null,
+			"accountOtherId": "20041 01005 0500013M026",
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": {
+				"date": "2026-10-06",
+				"amount": "87.50"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-10-05",
+					"valueDate": null,
+					"transactionDate": "2026-10-04",
+					"amount": "-12.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "EXAMPLE-1",
+					"counterpartyName": "EXAMPLE BAKERY",
+					"counterpartyIban": null,
+					"remittanceInformation": "CARTE 04/10",
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

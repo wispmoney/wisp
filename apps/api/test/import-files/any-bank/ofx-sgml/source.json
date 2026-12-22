@@ -1,0 +1,23 @@
+{
+	"bank": null,
+	"format": "ofx",
+	"exportYear": "2019 and 2022",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/actualbudget/actual",
+			"commit": "435750e0c16b0119d8c9d1749a530b3bbe7d32af",
+			"path": "packages/loot-core/src/mocks/files/data.ofx"
+		},
+		{
+			"link": "https://github.com/actualbudget/actual",
+			"commit": "435750e0c16b0119d8c9d1749a530b3bbe7d32af",
+			"path": "packages/loot-core/src/mocks/files/1252.qfx"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": null
+}

@@ -1,0 +1,18 @@
+{
+	"bank": null,
+	"format": "ofx",
+	"exportYear": "2023",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/actualbudget/actual",
+			"commit": null,
+			"path": "packages/loot-core/src/mocks/files/credit-card.ofx"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": null
+}

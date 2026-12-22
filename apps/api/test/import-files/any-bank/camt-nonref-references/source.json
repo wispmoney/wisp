@@ -1,0 +1,23 @@
+{
+	"bank": null,
+	"format": "camt053",
+	"exportYear": "2025 and 2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/kedder/ofxstatement-iso20022",
+			"commit": "d808c42d57146eb4d499b7293ddd1c648baeceb9",
+			"path": "tests/samples/camt052.xml"
+		},
+		{
+			"link": "https://github.com/hbci4j/hbci4java",
+			"commit": "7482dcdb85b1e6e879501f87e23c3264adc393c3",
+			"path": null
+		}
+	],
+	"licence": "none stated (facts only); LGPL-2.1 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "`AcctSvcrRef` written as `NONREF` on every entry, as in `tests/samples/camt052.xml` of kedder/ofxstatement-iso20022 and the camt.052 test files of hbci4j/hbci4java."
+}
