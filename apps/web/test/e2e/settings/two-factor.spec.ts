@@ -10,6 +10,7 @@ import {readFile} from 'node:fs/promises';
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
+  addDataSheet,
   expect,
   home,
   loginForm,
@@ -261,7 +262,7 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(turnOffButton).toBeFocused();
   });
 
-  test('once it is on, login asks for a code from the app and refuses a wrong one', async ({
+  test('once it is on, login asks for a code from the app, refuses a wrong one and goes on to the page asked for', async ({
     page,
     freshAccount,
   }) => {
@@ -274,7 +275,8 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(page).toHaveURL('/login');
     await expect(loginForm(page).email).toBeVisible();
     await page.setViewportSize({width: 390, height: 800});
-    await loginForm(page).logIn(freshAccount.email, freshAccount.password);
+    await page.goto('/import');
+    await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
     const twoFactorCode = page.getByLabel('Code from your authenticator app', {exact: true});
     await expect(twoFactorCode).toBeFocused();
     await expect(twoFactorCode).toHaveAttribute('inputmode', 'numeric');
@@ -291,7 +293,9 @@ test.describe('Settings: two-factor authentication', () => {
     await twoFactorCode.clear();
     await twoFactorCode.fill(authenticatorCode(secret, 1));
     await loginForm(page).submit.click();
-    await home(page).arrived();
+    await expect(
+      addDataSheet(page).root.getByRole('heading', {name: 'Which bank is the file from?'}),
+    ).toBeVisible();
   });
 
   test('turning it off takes a backup code saved during setup in place of the app, refuses a wrong password, and shows it off', async ({

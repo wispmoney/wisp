@@ -9,7 +9,8 @@ nothing of it (Add data then opens Connect a bank alone). Add data opens the she
 account without bank sync has the import alone, so Add data opens it directly, and a bank's answer
 to a connection started before bank sync was taken away opens nothing.
 On Accounts, **Import a file** and **Import a newer file** (empty page, stale bank, account panel)
-open the sheet at the import's first step. No copy calls import a fallback or assumes a bank is connected.
+open the sheet at the import's first step. `/import`, for links in emails, opens it once over Home.
+No copy calls import a fallback or assumes a bank is connected.
 
 - **Bank picker.** Import a file starts at "Which bank is the file from?", built from Connect a
   bank's picker parts over the shared bank list (`BANK_LIST` in `@wisp/contracts`). The country
@@ -35,9 +36,8 @@ open the sheet at the import's first step. No copy calls import a fallback or as
 - **First run.** While the empty Home shows, Add data opens the same steps in a centred dialog (a
   bottom sheet on phones). The dialog closes on the filled Home once the account list has the new
   accounts, and the summary arrives as the toast.
-- **One sheet.** Every step of the import is a step of the Add data sheet, with a footer that stays
-  in reach. Closing it does not cancel an upload; the outcome then arrives as a toast, and Add data
-  reopens at a running import or a refusal that kept its files.
+- **One sheet.** The footer stays in reach on every step. Closing the sheet does not cancel an upload; the outcome
+  then arrives as a toast, and Add data reopens at a running import or a refusal that kept its files.
 - **Refusals.** A drop is all or nothing, so a refusal is a `destructive` `Alert` whose description
   ends with "Nothing was imported." and names the refused file when the drop held several. Offers
   and answers from working out a file's columns are `default` Alerts; the footer carries the
