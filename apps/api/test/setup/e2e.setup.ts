@@ -207,6 +207,7 @@ beforeAll(async () => {
 	if (aiCategorizationWebSearchEnabled) process.env.BRAVE_SEARCH_API_KEY = 'test-only-placeholder';
 	else delete process.env.BRAVE_SEARCH_API_KEY;
 
+	await emptyRedis();
 	const [{seedAccounts}, {AppModule}] = await Promise.all([
 		import('../../scripts/seed-data/seed-accounts'),
 		import('../../src/app.module'),
@@ -239,7 +240,6 @@ beforeAll(async () => {
 	await app.init();
 
 	await clearQueues();
-	await clearBankCatalogs();
 	await seedAccounts(app);
 	if (queuedJobsEnabled) app.get(ConfigService).set('NODE_ENV', 'development');
 	// Jest: a hook times out after 5 s by default.
@@ -268,10 +268,15 @@ export async function clearQueues(): Promise<void> {
 	);
 }
 
-async function clearBankCatalogs(): Promise<void> {
-	const redis = app.get(REDIS);
-	const keys = await redis.keys('banking:aspsp-catalog:*');
-	if (keys.length > 0) await redis.del(...keys);
+async function emptyRedis(): Promise<void> {
+	const url = process.env.REDIS_URL;
+	if (!url) throw new Error('REDIS_URL is not set: run E2E tests with `npm run test:e2e`');
+	const redis = new Redis(url);
+	try {
+		await redis.flushdb();
+	} finally {
+		redis.disconnect();
+	}
 }
 
 export function registeredQueues(): Queue[] {
