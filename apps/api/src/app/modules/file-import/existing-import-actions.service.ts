@@ -362,8 +362,6 @@ function existingImportLocks(
 	};
 }
 
-// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": an import locks the connection
-// before the import record.
 async function lockConnectionThenImport(
 	{ownerId, manager, fileConnection}: AccountHistoryWrite,
 	read: BankImport,
@@ -386,8 +384,6 @@ async function lockConnectionThenImport(
 	return record;
 }
 
-// apps/api/docs/banking-invariants.md, "Connection removal and sync coordination": a write whose accounts moved after
-// it read them is `account_busy`.
 async function refuseAccountsMovedSinceRead(
 	manager: EntityManager,
 	ownerId: Account['id'],

@@ -29,8 +29,6 @@ import {toMatchRow} from './statement-chain';
 
 const PREVIEW_ROWS_PER_FILE = 2;
 const MAX_PREVIEW_ROWS = 10;
-// apps/api/docs/file-import.md, "Which account": a guessed account must match at least half of its overlapping rows,
-// once 5 overlap.
 const UNCONFIRMED_ACCOUNT_MIN_OVERLAP_ROWS = 5;
 const UNCONFIRMED_ACCOUNT_MIN_MATCH_SHARE = {numerator: 1, denominator: 2} as const;
 
