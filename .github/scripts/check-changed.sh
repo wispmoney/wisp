@@ -9,17 +9,19 @@ if [[ $commit != "$(git -C "$root" rev-parse HEAD)" ]]; then
 fi
 base=$(git -C "$root" merge-base HEAD origin/main)
 status=0
+refuse_uncommitted() {
+	[[ -n $(git -C "$root" status --porcelain "$@") ]] || return 0
+	echo "check-changed: commit or set aside these uncommitted changes first:" >&2
+	git -C "$root" status --short "$@" >&2
+	status=1
+	return 1
+}
 check() {
 	local app=$1 lint=$2 format=$3 file lint_count=0 format_count=0
 	local -a lint_files=() format_files=()
 	git -C "$root" diff --quiet "$base" HEAD -- "apps/$app" packages/contracts && return 0
 	# Prettier: an untracked config file in a folder changes how the folder's files format.
-	if [[ -n $(git -C "$root" status --porcelain --untracked-files=all -- "apps/$app" packages/contracts .github/scripts) ]]; then
-		echo "check-changed: commit or set aside these uncommitted changes first:" >&2
-		git -C "$root" status --short --untracked-files=all -- "apps/$app" packages/contracts .github/scripts >&2
-		status=1
-		return
-	fi
+	refuse_uncommitted --untracked-files=all -- "apps/$app" packages/contracts .github/scripts || return 0
 	while IFS= read -r -d '' file; do
 		file=$(sed -E "s#^apps/$app/##; s#^packages/#../../packages/#" <<<"$file")
 		! grep -qE "$lint" <<<"$file" || lint_files[lint_count++]=$file
@@ -45,17 +47,12 @@ check() {
 	) || status=1
 }
 check web '^((src|test)/.*\.tsx?|public/browser-check\.js)$' '^(src|test)/.*\.(js|jsx|ts|tsx)$'
-check api '^(src|test|eslint-rules)/.*\.ts$' '^((src|test)/.*\.ts|eslint-rules/.*\.(js|ts)|\.\./\.\./packages/contracts/(src/.*\.ts|[^/]*\.json))$'
+check api '^((src|test|eslint-rules)|\.\./\.\./packages/contracts/src)/.*\.ts$' '^((src|test)/.*\.ts|eslint-rules/.*\.(js|ts)|\.\./\.\./packages/contracts/(src/.*\.ts|[^/]*\.json))$'
 check_repository() {
 	local web_bin=$root/apps/web/node_modules/.bin file
 	local -a markdown=()
-	git -C "$root" diff --quiet "$base" HEAD && return 0
-	if [[ -n $(git -C "$root" status --porcelain --untracked-files=no) ]]; then
-		echo "check-changed: commit or set aside these uncommitted changes first:" >&2
-		git -C "$root" status --short --untracked-files=no >&2
-		status=1
-		return
-	fi
+	[[ $base != "$(git -C "$root" rev-parse HEAD)" ]] || return 0
+	refuse_uncommitted --untracked-files=no || return 0
 	(
 		cd "$root"
 		rc=0
