@@ -1,4 +1,5 @@
 import {jest} from '@jest/globals';
+import {Logger} from '@nestjs/common';
 import Redis from 'ioredis';
 import {randomUUID} from 'node:crypto';
 import {DataSource, In} from 'typeorm';
@@ -271,9 +272,44 @@ describe('Connecting a bank', () => {
 		expect(listed.body).toEqual([]);
 	});
 
-	it('rejects an expired authorization state', async () => {
+	it.each([
+		{failure: 'the refusal cannot be saved at once', updateFails: false, status: 'FAILED'},
+		{
+			failure: 'neither the refusal nor the failed attempt can be saved',
+			updateFails: true,
+			status: 'PENDING_AUTHORIZATION',
+		},
+	] as const)(
+		'keeps the refused close of a bank that shares no accounts when $failure',
+		async ({updateFails, status}) => {
+			const {id: ownerId, agent} = await createOwner();
+			const sessionId = `provider-session-unsaved-${status}`;
+			const state = await authorizeBank(agent, provider);
+			provider.deleteSession.mockImplementation(async (closed) => {
+				if (closed === sessionId) throw new EnableBankingClientError('provider_unavailable', 503);
+			});
+			provider.createSession.mockImplementationOnce(async () => {
+				const unavailable = new Error('lock timeout');
+				jest.spyOn(getApp().get(DataSource), 'transaction').mockRejectedValueOnce(unavailable);
+				if (updateFails) jest.spyOn(connectionRows, 'update').mockRejectedValueOnce(unavailable);
+				return bankSession(sessionId, [{identificationHash: 'hash-without-uid', currency: 'EUR'}]);
+			});
+
+			await returnFromBank({state, code: 'no-accounts-code'}, 'no_accounts');
+
+			expect(provider.deleteSession.mock.calls.map(([closed]) => closed)).toEqual([sessionId]);
+			expect(await pendingProviderDeletes(getApp(), sessionId)).toHaveLength(1);
+			expect(await connectionRows.findBy({accountId: ownerId})).toEqual([
+				expect.objectContaining({status, providerSessionId: null}),
+			]);
+		},
+	);
+
+	it('rejects an expired authorization state and leaves a newer authorization pending', async () => {
 		const {id: ownerId, agent} = await createOwner();
 		const state = await authorizeBank(agent, provider);
+		await authorizeBank(agent, provider);
+		const [expired, newer] = await connectionsOf(ownerId, 'PENDING_AUTHORIZATION');
 
 		await redis.expire(`banking:authorization:${state}`, 1);
 		await waitFor(
@@ -284,11 +320,11 @@ describe('Connecting a bank', () => {
 		await returnFromBank({state, code: 'expired-provider-code'}, 'error');
 		expect(provider.createSession).not.toHaveBeenCalledWith('expired-provider-code');
 
-		const expiredConnection = await connectionRows.findOne({
-			where: {account: {id: ownerId}},
-			order: {createdAt: 'DESC'},
+		expect(await connectionRows.findOneByOrFail({id: expired.id})).toMatchObject({
+			status: 'FAILED',
+			authorizationStateHash: null,
 		});
-		expect(expiredConnection?.status).toBe('FAILED');
+		expect(await connectionRows.findOneByOrFail({id: newer.id})).toEqual(newer);
 	});
 
 	it('reports a state the callback consumed before the authorization id was stored as consumed', async () => {
@@ -329,18 +365,27 @@ describe('Connecting a bank', () => {
 		expect(ttl).toBeLessThanOrEqual(120);
 	});
 
-	it('marks provider failures as failed without leaking provider details', async () => {
+	it.each([
+		{code: 'ASPSP_ERROR', logged: 'ASPSP_ERROR'},
+		{code: 'invalid_provider_response', logged: 'invalid_provider_response'},
+		{code: 'secret-provider-error', logged: 'provider_failed'},
+		{code: 'Invalid account for user@example.com', logged: 'provider_failed'},
+	])('marks a connection failed when the bank refuses its session with $code, logged as $logged', async (refused) => {
 		const {id: ownerId, agent} = await createOwner();
 		const state = await authorizeBank(agent, provider);
-		provider.createSession.mockRejectedValueOnce(new EnableBankingClientError('secret-provider-error'));
+		provider.createSession.mockRejectedValueOnce(new EnableBankingClientError(refused.code, 400));
+		const warn = jest.spyOn(Logger.prototype, 'warn');
 
 		await returnFromBank({state, code: 'provider-failure-code'}, 'error');
 
-		const connection = await connectionRows.findOne({
-			where: {account: {id: ownerId}},
-			order: {createdAt: 'DESC'},
-		});
-		expect(connection?.status).toBe('FAILED');
+		const connections = await connectionRows.findBy({accountId: ownerId});
+		expect(connections).toEqual([
+			expect.objectContaining({status: 'FAILED', authorizationStateHash: null, providerSessionId: null}),
+		]);
+		const logged = warn.mock.calls
+			.map(([message]) => String(message))
+			.filter((message) => message.startsWith('Enable Banking authorization failed'));
+		expect(logged).toEqual([`Enable Banking authorization failed: ${refused.logged}`]);
 	});
 
 	it('rolls back the connection transaction when bank-account persistence fails', async () => {
