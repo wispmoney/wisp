@@ -8,7 +8,7 @@ import type {
 
 import {API_URL, expect, rowParts, transactionDetails, transactionList} from '../fixtures';
 import {loseConnection, loseReplies} from './api-mocks';
-import {boxOf} from './layout';
+import {boxOf, scrollPlace} from './layout';
 import {recordSavedCategoryWrites} from './transaction-category';
 import {chooseCategory} from './transaction-details';
 
@@ -110,12 +110,7 @@ export const places = ({undo, close, amount, category, tags}: Details, first: Lo
 
 export async function messageFit({message, title}: Details) {
   const [text, name] = [await boxOf(message), await boxOf(title)];
-  const sideways = await message.evaluate((element) => {
-    let scroller = element.parentElement!;
-    while (!['auto', 'scroll'].includes(getComputedStyle(scroller).overflowY))
-      scroller = scroller.parentElement!;
-    return scroller.scrollWidth - scroller.clientWidth;
-  });
+  const {sideways} = await scrollPlace(message);
   return {sideways, coversName: text.y + text.height > name.y};
 }
 

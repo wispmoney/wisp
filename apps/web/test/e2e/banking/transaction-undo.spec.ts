@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import type {BankTransactionOwnTransferUpdate} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
@@ -9,6 +9,7 @@ import {
   boxOf,
   isInScroller,
   layoutShifts,
+  scrollPlace,
   wheelDown,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
@@ -37,6 +38,11 @@ const isUnderMessage = (element: Element) => {
   const box = element.getBoundingClientRect();
   return !element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + 4));
 };
+
+async function tabTo(page: Page, key: 'Tab' | 'Shift+Tab', control: Locator) {
+  while (!(await control.evaluate((element) => element.matches(':focus'))))
+    await page.keyboard.press(key);
+}
 
 const EXPIRED = {
   status: 410,
@@ -79,7 +85,14 @@ test('a correction made while Undo is still reading the transaction back stays',
   expect(await details.category.textContent()).toContain('Eating out');
 });
 
-for (const {outcome, prepare, text} of [
+for (const {outcome, prepare, text, afterRefresh, category} of [
+  {
+    outcome: 'that the change is undone',
+    prepare: () => Promise.resolve(),
+    text: 'Undone.',
+    afterRefresh: {message: [], announced: 'Change undone'},
+    category: 'Choose category',
+  },
   {
     outcome: 'that it left alone a transaction changed since',
     prepare: (page: Page, second: string) =>
@@ -88,11 +101,21 @@ for (const {outcome, prepare, text} of [
         data: {override: 'MARKED'} satisfies BankTransactionOwnTransferUpdate,
       }),
     text: 'Undone, except 1 transaction that changed since.',
+    afterRefresh: {
+      message: ['Undone, except 1 transaction that changed since.'],
+      announced: 'Undone, except 1 transaction that changed since.',
+    },
+    category: 'Choose category',
   },
   {
     outcome: "that the change can't be undone any more",
     prepare: (page: Page) => errorReply(page, UNDO_URL, EXPIRED),
     text: "This change can't be undone any more.",
+    afterRefresh: {
+      message: ["This change can't be undone any more."],
+      announced: "This change can't be undone any more.",
+    },
+    category: 'Groceries',
   },
 ])
   test(`Undo says ${outcome}, also while the list can't be refreshed, and Try again refreshes it`, async ({
@@ -117,9 +140,10 @@ for (const {outcome, prepare, text} of [
 
     failing = false;
     await details.button('Try again').click();
-    await expect(details.message).toHaveText(text);
-    await expect(details.root.getByRole('status')).toHaveText(text);
     await expect(details.button('Try again')).toBeHidden();
+    await expect(details.message).toHaveText(afterRefresh.message);
+    await expect(details.root.getByRole('status')).toHaveText(afterRefresh.announced);
+    await expect(details.category).toContainText(category);
   });
 
 for (const viewport of [
@@ -132,27 +156,29 @@ for (const viewport of [
   }) => {
     await page.setViewportSize(viewport);
     const {ids, details} = await reviewWithSecondTicked(page, bankData);
+    await rateLimited(page, LIST_URL);
     await details.button('Update 2 transactions').click();
     await expect(details.category).toContainText('Groceries');
     await openBankDetails(page);
     await animationsSettled(details.root);
     await wheelDown(page, await boxOf(details.root));
-    await expect
-      .poll(() => details.button('Mark as own transfer').evaluate(isInScroller))
-      .toBe(true);
-    await expect.poll(() => details.title.evaluate(isInScroller)).toBe(false);
+    await expect.poll(() => isInScroller(details.button('Mark as own transfer'))).toBe(true);
+    await expect.poll(() => isInScroller(details.title)).toBe(false);
     const place = await places(details);
     await errorReply(page, UNDO_URL, EXPIRED);
     await errorReply(page, UNDO_URL, {...REFUSED, times: 1});
     await details.undo.click();
-    await expect(details.message).toHaveText("Couldn't undo the change.");
-    await expect(details.root.getByRole('status')).toHaveText("Couldn't undo the change.");
-    expect(await details.message.evaluate(isInScroller)).toBe(true);
+    const failed = "Couldn't undo the change. Couldn't refresh the rest.";
+    await expect(details.message).toHaveText(failed);
+    await expect(details.root.getByRole('status')).toHaveText(failed);
+    expect(await isInScroller(details.message)).toBe(true);
     expect(layoutShifts(place, await places(details))).toEqual([]);
 
     await details.undo.click();
-    await expect(details.message).toHaveText("This change can't be undone any more.");
-    expect(await details.message.evaluate(isInScroller)).toBe(true);
+    await expect(details.message).toHaveText(
+      "This change can't be undone any more. Couldn't refresh the rest.",
+    );
+    expect(await isInScroller(details.message)).toBe(true);
     await expect(details.undo).toBeHidden();
     expect(layoutShifts(place.slice(1), (await places(details, details.close)).slice(1))).toEqual(
       [],
@@ -160,11 +186,15 @@ for (const viewport of [
     await expect(details.category).toContainText('Groceries');
     expect(await stored(page, ids.slice(0, 2))).toEqual([MANUAL, FOLLOWED]);
 
+    const {scrolled} = await scrollPlace(details.message);
+    await details.close.focus();
+    await tabTo(page, 'Tab', details.button('Try again'));
+    expect((await scrollPlace(details.message)).scrolled).toBe(scrolled);
+
     await details.button('Mark as own transfer').focus();
     const underMessage: boolean[] = [];
     for (const field of [details.bankDetails, details.inTotals, details.note, details.tags]) {
-      while (!(await field.evaluate((element) => element.matches(':focus'))))
-        await page.keyboard.press('Shift+Tab');
+      await tabTo(page, 'Shift+Tab', field);
       underMessage.push(await field.evaluate(isUnderMessage));
     }
     expect(underMessage).toEqual([false, false, false, false]);

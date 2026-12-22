@@ -37,7 +37,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Corners are rounder on phones and tighter on desktop.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
-- Layout changes once, at 1000 px. On a touch screen every control takes presses across 44 px or more, and its focus ring traces that area. Option rows and fields grow to 44 px; other controls keep their drawn size.
+- Layout changes once, at 1000 px. On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. Only option rows and fields grow.
 
 ## Finding your way
 

@@ -135,10 +135,7 @@ function PinnedMessage({
 }) {
   return (
     <div className='pointer-events-none absolute -inset-x-1.5 inset-y-0 z-10'>
-      <div
-        data-pinned-message
-        className='pointer-events-auto sticky top-0 grid items-center bg-paper px-1.5 text-center text-detail leading-tight text-ink-soft'
-      >
+      <div className='pointer-events-auto sticky top-0 grid items-center bg-paper px-1.5 text-center text-message text-ink-soft'>
         <span className={cn(MARK_SPACE, 'invisible col-start-1 row-start-1')}>
           <span className={IDENTITY_MARK} />
         </span>
@@ -148,7 +145,7 @@ function PinnedMessage({
             {message.refreshFailure && ` ${message.refreshFailure}`}
           </p>
           {message.refreshFailure && (
-            <Button variant='text' className='mx-0 -my-3.5' busy={retrying} onClick={onRetry}>
+            <Button variant='inline' busy={retrying} onClick={onRetry}>
               Try again
             </Button>
           )}
@@ -193,96 +190,100 @@ export function DetailsStep({
           onRetry={() => void correction.retryRefresh()}
         />
       )}
-      <div className={IDENTITY}>
-        <div className={MARK_SPACE}>
-          <span className={cn('flex', message && 'invisible')}>
-            <IdentityMark transaction={transaction} />
-          </span>
+      <div className={cn('flex flex-col', message && '**:scroll-mt-20')}>
+        <div className={IDENTITY}>
+          <div className={MARK_SPACE}>
+            <span className={cn('flex', message && 'invisible')}>
+              <IdentityMark transaction={transaction} />
+            </span>
+          </div>
+          <h3 className='line-clamp-2 font-display text-identity wrap-anywhere text-ink'>
+            {title}
+          </h3>
+          <p className='mt-0.5 text-identity-meta wrap-anywhere text-ink-quiet'>
+            {[formatBankTransactionDate(transaction.date), account].filter(Boolean).join(' · ')}
+          </p>
+          <p
+            data-testid='transaction-amount'
+            className={cn(
+              'my-5 font-display whitespace-nowrap tabular-nums',
+              FIGURE_SIZE[figureLength(amount)],
+              Number(transaction.amount) > 0 && !movement ? 'text-positive' : 'text-ink',
+            )}
+          >
+            {amount}
+          </p>
         </div>
-        <h3 className='line-clamp-2 font-display text-identity wrap-anywhere text-ink'>{title}</h3>
-        <p className='mt-0.5 text-identity-meta wrap-anywhere text-ink-quiet'>
-          {[formatBankTransactionDate(transaction.date), account].filter(Boolean).join(' · ')}
-        </p>
-        <p
-          data-testid='transaction-amount'
-          className={cn(
-            'my-5 font-display whitespace-nowrap tabular-nums',
-            FIGURE_SIZE[figureLength(amount)],
-            Number(transaction.amount) > 0 && !movement ? 'text-positive' : 'text-ink',
+        <div className={PROPERTIES}>
+          {movement ? (
+            <>
+              <Field label='Type' value={exchange ? 'Currency exchange' : 'Own transfer'} />
+              <OtherSide transaction={transaction} onOpen={onOpenTransaction} />
+            </>
+          ) : (
+            <Field
+              label={flash ?? 'Category'}
+              testId='transaction-category'
+              value={
+                <>
+                  <CategoryMark transaction={transaction} size='cell' />
+                  {categoryValue(transaction)}
+                </>
+              }
+              busy={correction.undo.kind === 'undoing'}
+              onClick={() => onStep('category')}
+            />
           )}
-        >
-          {amount}
-        </p>
-      </div>
-      <div className={PROPERTIES}>
-        {movement ? (
-          <>
-            <Field label='Type' value={exchange ? 'Currency exchange' : 'Own transfer'} />
-            <OtherSide transaction={transaction} onOpen={onOpenTransaction} />
-          </>
-        ) : (
           <Field
-            label={flash ?? 'Category'}
-            testId='transaction-category'
-            value={
-              <>
-                <CategoryMark transaction={transaction} size='cell' />
-                {categoryValue(transaction)}
-              </>
-            }
-            busy={correction.undo.kind === 'undoing'}
-            onClick={() => onStep('category')}
+            label='Tags'
+            testId='transaction-tags'
+            value={transaction.tags.map(({name}) => name).join(', ') || 'Add tag'}
+            onClick={() => onStep('tags')}
+          />
+          <Field
+            label='Note'
+            testId='transaction-note'
+            value={<span className='truncate'>{transaction.note || 'Add note'}</span>}
+            onClick={() => onStep('note')}
+          />
+          <Field
+            label='In totals'
+            testId='transaction-in-totals'
+            value={inTotalsLabel(transaction)}
+            onClick={exchange || transaction.bankAccountHidden ? undefined : () => onStep('totals')}
+          />
+        </div>
+        {!movement && <RecurringRow transaction={transaction} />}
+        {!movement && transaction.merchantGroupId && (
+          <MerchantHistoryRow
+            merchantGroupId={transaction.merchantGroupId}
+            onOpen={() => onStep('history')}
           />
         )}
-        <Field
-          label='Tags'
-          testId='transaction-tags'
-          value={transaction.tags.map(({name}) => name).join(', ') || 'Add tag'}
-          onClick={() => onStep('tags')}
-        />
-        <Field
-          label='Note'
-          testId='transaction-note'
-          value={<span className='truncate'>{transaction.note || 'Add note'}</span>}
-          onClick={() => onStep('note')}
-        />
-        <Field
-          label='In totals'
-          testId='transaction-in-totals'
-          value={inTotalsLabel(transaction)}
-          onClick={exchange || transaction.bankAccountHidden ? undefined : () => onStep('totals')}
-        />
+        <button
+          type='button'
+          aria-expanded={bankDetails}
+          aria-controls={bankDetailsId}
+          onClick={() => setBankDetails(!bankDetails)}
+          className={FOLD}
+        >
+          Bank details
+          <ChevronRight
+            aria-hidden
+            className={cn(
+              'size-4 icon-stroke text-ink-quiet transition-transform duration-change ease-settle motion-reduce:transition-none',
+              bankDetails && 'rotate-90',
+            )}
+          />
+        </button>
+        {bankDetails && (
+          <BankDetails
+            id={bankDetailsId}
+            transaction={transaction}
+            onTransfer={() => onStep('transfer')}
+          />
+        )}
       </div>
-      {!movement && <RecurringRow transaction={transaction} />}
-      {!movement && transaction.merchantGroupId && (
-        <MerchantHistoryRow
-          merchantGroupId={transaction.merchantGroupId}
-          onOpen={() => onStep('history')}
-        />
-      )}
-      <button
-        type='button'
-        aria-expanded={bankDetails}
-        aria-controls={bankDetailsId}
-        onClick={() => setBankDetails(!bankDetails)}
-        className={FOLD}
-      >
-        Bank details
-        <ChevronRight
-          aria-hidden
-          className={cn(
-            'size-4 icon-stroke text-ink-quiet transition-transform duration-change ease-settle motion-reduce:transition-none',
-            bankDetails && 'rotate-90',
-          )}
-        />
-      </button>
-      {bankDetails && (
-        <BankDetails
-          id={bankDetailsId}
-          transaction={transaction}
-          onTransfer={() => onStep('transfer')}
-        />
-      )}
     </>
   );
 }

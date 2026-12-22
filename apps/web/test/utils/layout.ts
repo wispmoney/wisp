@@ -303,14 +303,22 @@ export function effectiveOpacity(locator: Locator) {
   });
 }
 
-export function isInScroller(element: Element) {
-  let scroller = element.parentElement;
-  while (scroller && !['auto', 'scroll'].includes(getComputedStyle(scroller).overflowY))
-    scroller = scroller.parentElement;
-  const area = (scroller ?? document.documentElement).getBoundingClientRect();
-  const box = element.getBoundingClientRect();
-  return box.top >= area.top - 1 && box.bottom <= area.bottom + 1;
-}
+export const scrollPlace = (locator: Locator) =>
+  locator.evaluate((element) => {
+    let scroller = element.parentElement;
+    while (scroller && !['auto', 'scroll'].includes(getComputedStyle(scroller).overflowY))
+      scroller = scroller.parentElement;
+    const {scrollTop, scrollWidth, clientWidth} = scroller ?? document.documentElement;
+    const area = (scroller ?? document.documentElement).getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    return {
+      inView: box.top >= area.top - 1 && box.bottom <= area.bottom + 1,
+      scrolled: scrollTop,
+      sideways: scrollWidth - clientWidth,
+    };
+  });
+
+export const isInScroller = async (locator: Locator) => (await scrollPlace(locator)).inView;
 
 export async function atLargeText(page: Page, check: () => Promise<void>) {
   await page.addStyleTag({content: 'html { font-size: 150%; }'});
