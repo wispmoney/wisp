@@ -1,7 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import type {OperatorAiSpend, OperatorBanks} from '@wisp/contracts';
-import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource, Repository} from 'typeorm';
 
@@ -9,35 +8,33 @@ import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 
 import {getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {signedInOperator} from '../../utils/operator-utils';
+import {createOwner} from '../../utils/owner';
 
 const NOW = new Date('2026-03-15T10:00:00.000Z');
 
 describe('Operator panels', () => {
-	jest.setTimeout(60_000);
-
 	let app: INestApplication;
-	let httpServer: Server;
 	let dataSource: DataSource;
 	let operator: TestAgent;
 	let now: jest.SpyInstance<Date, []>;
 
-	beforeAll(async () => {
+	beforeAll(() => {
 		app = getApp();
-		httpServer = app.getHttpServer();
 		dataSource = app.get(DataSource);
+	});
+
+	beforeEach(async () => {
 		operator = (await signedInOperator(app)).agent;
 		now = jest.spyOn(app.get(Clock), 'now').mockReturnValue(NOW);
 	});
 
-	afterAll(() => {
+	afterEach(() => {
 		now.mockRestore();
 	});
 
 	async function account(notCounted = false): Promise<string> {
-		const {id} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const {id} = await createOwner();
 		if (notCounted) await app.get<Repository<Account>>(getRepositoryToken(Account)).update({id}, {notCounted});
 		return id;
 	}
@@ -128,10 +125,12 @@ describe('Operator panels', () => {
 		});
 	});
 
-	it('refuses the panels to an account that is not the operator', async () => {
-		const {agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		for (const path of ['/operator/ai-spend', '/operator/banks']) {
+	it.each(['/operator/ai-spend', '/operator/banks'])(
+		'refuses %s to an account that is not the operator',
+		async (path) => {
+			const {agent} = await createOwner();
+
 			expect((await agent.get(path).expect(403)).body.code).toBe('not_operator');
-		}
-	});
+		},
+	);
 });

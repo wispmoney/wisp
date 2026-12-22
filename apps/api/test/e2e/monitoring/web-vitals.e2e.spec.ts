@@ -5,13 +5,13 @@ import {DataSource} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
-import {Account} from '@modules/account/account.entity';
-import {WebVitalsService} from '@modules/web-vitals/web-vitals.service';
+import {DELETE_OLD_WEB_VITALS_JOB, WEB_VITALS_QUEUE} from '@modules/web-vitals/web-vitals-queue.constants';
 
 import {getApp, webOrigin} from '../../setup/e2e.setup';
-import {createVerifiedAccount, expectInvalidField} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
-import {authenticatorCode, enableTwoFactor} from '../../utils/two-factor-utils';
+import {expectInvalidField} from '../../utils/auth-utils';
+import {runJob} from '../../utils/job-utils';
+import {signedInOperator} from '../../utils/operator-utils';
+import {createOwner} from '../../utils/owner';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -20,27 +20,15 @@ describe('Web vitals', () => {
 	let dataSource: DataSource;
 	let agent: TestAgent;
 
-	beforeAll(async () => {
+	beforeAll(() => {
 		httpServer = getApp().getHttpServer();
 		dataSource = getApp().get(DataSource);
-		({agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL));
 	});
 
 	beforeEach(async () => {
 		await dataSource.query(`DELETE FROM "web_vital_samples"`);
+		({agent} = await createOwner());
 	});
-
-	async function signedInOperator(): Promise<TestAgent> {
-		const {id, credentials, agent: own} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		await dataSource.getRepository(Account).update({id}, {isOperator: true, notCounted: true});
-		const {secret} = await enableTwoFactor(own, credentials.password);
-		const signedIn = request.agent(httpServer).set('Origin', webOrigin());
-		await signedIn
-			.post('/auth/login')
-			.send({...credentials, twoFactorCode: authenticatorCode(secret, 1)})
-			.expect(200);
-		return signedIn;
-	}
 
 	const storedSamples = () =>
 		dataSource.query<Record<string, unknown>[]>(
@@ -95,7 +83,7 @@ describe('Web vitals', () => {
 	});
 
 	it('gives the operator each route and metric at the 75th percentile over the last 28 days, and deletes older samples', async () => {
-		const operator = await signedInOperator();
+		const {agent: operator} = await signedInOperator(getApp());
 		const now = jest.spyOn(getApp().get(Clock), 'now');
 		const asOf = new Date(`${dateInAppTimeZone(new Date())}T11:00:00.000Z`);
 		const daysAgo = (days: number) => new Date(asOf.getTime() - days * DAY_MS);
@@ -128,7 +116,7 @@ describe('Web vitals', () => {
 				],
 			});
 
-			await getApp().get(WebVitalsService).deleteOld();
+			await runJob({queue: WEB_VITALS_QUEUE, job: DELETE_OLD_WEB_VITALS_JOB});
 			const days = await dataSource.query<{day: string}[]>(`SELECT "day"::text FROM "web_vital_samples"`);
 			expect(days.map(({day}) => day).sort()[0]).toBe(dateInAppTimeZone(daysAgo(27)));
 			expect(days).toHaveLength(6);

@@ -7,16 +7,15 @@ import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
-import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {importFile} from '../../utils/import-utils';
+import {signedInOperator} from '../../utils/operator-utils';
+import {createOwner} from '../../utils/owner';
 import {authenticatorCode, enableTwoFactor} from '../../utils/two-factor-utils';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -33,18 +32,19 @@ describe('Operator stats', () => {
 	let httpServer: Server;
 	let accounts: Repository<Account>;
 	let imports: Repository<BankImport>;
-	let fixtures: BankingFixtures;
 	let now: jest.SpyInstance<Date, []>;
 	let operator: TestAgent;
 
-	beforeAll(async () => {
+	beforeAll(() => {
 		app = getApp();
 		httpServer = app.getHttpServer();
 		accounts = app.get(getRepositoryToken(Account));
 		imports = app.get(getRepositoryToken(BankImport));
-		fixtures = new BankingFixtures(app);
 		now = jest.spyOn(app.get(Clock), 'now').mockImplementation(() => new Date());
-		operator = await signedInOperator();
+	});
+
+	beforeEach(async () => {
+		operator = (await signedInOperator(app)).agent;
 	});
 
 	afterEach(() => {
@@ -55,47 +55,20 @@ describe('Operator stats', () => {
 		now.mockRestore();
 	});
 
-	async function signedInOperator(): Promise<TestAgent> {
-		const {id, credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		await accounts.update({id}, {isOperator: true, notCounted: true});
-		const {secret} = await enableTwoFactor(agent, credentials.password);
-		const signedIn = request.agent(httpServer).set('Origin', webOrigin());
-		await signedIn
-			.post('/auth/login')
-			.send({...credentials, twoFactorCode: authenticatorCode(secret, 1)})
-			.expect(200);
-		return signedIn;
-	}
-
 	async function signUp(ref: string) {
-		const created = await createVerifiedAccount(httpServer, MAILPIT_API_URL, {ref});
+		const created = await createOwner({signup: {ref}});
 		await accounts.update({id: created.id}, {createdAt: onDay(-3)});
 		return created;
 	}
 
-	async function activate(accountId: string, day: number) {
-		await recordImport(accountId, day);
-		await accounts.update({id: accountId}, {firstImportOn: dateInAppTimeZone(onDay(day))});
-	}
-
-	async function recordImport(accountId: string, day: number, values: Partial<BankImport> = {}) {
-		const connection =
-			(await fixtures.connections.findOneBy({accountId, provider: 'file'})) ??
-			(await fixtures.createConnection({id: accountId}, {provider: 'file', aspspName: 'Imported files'}));
-		await imports.save({
-			accountId,
-			bankConnectionId: connection.id,
-			fileHash: randomUUID().replaceAll('-', '').padEnd(64, '0'),
-			format: 'camt053',
-			filesCount: 1,
-			rowsParsed: 2,
-			rowsAdded: 2,
-			rowsAlreadyPresent: 0,
-			bankAccountIds: [],
-			createdBankAccountIds: [],
-			createdAt: onDay(day),
-			...values,
-		});
+	async function importRow(agent: TestAgent, day: number, amount: string, file = camt053) {
+		now.mockReturnValue(ACTIVATION);
+		const {body} = await importFile(
+			agent,
+			Buffer.from(file([{entries: [{amount, indicator: 'DBIT', bookingDate: '2026-02-20'}]}])),
+		);
+		await imports.update({id: body.id}, {createdAt: onDay(day)});
+		return body as {id: string; rowsAdded: number};
 	}
 
 	async function visit(agent: TestAgent, day: number) {
@@ -110,7 +83,7 @@ describe('Operator stats', () => {
 	}
 
 	it('gives the stats only to an operator whose session passed two-factor authentication', async () => {
-		const {id, credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const {id, credentials, agent} = await createOwner();
 		const notOperator = await agent.get('/operator/stats').expect(403);
 		expect(notOperator.body.code).toBe('not_operator');
 		expect((await agent.get('/accounts/me').expect(200)).body.isOperator).toBe(false);
@@ -138,17 +111,13 @@ describe('Operator stats', () => {
 	it('activates an account on its first completed import and keeps that day after the import and its account are removed', async () => {
 		const ref = `activation-${randomUUID().slice(0, 8)}`;
 		const {id, agent} = await signUp(ref);
-		const drop = (day: number, amount: string) => {
-			now.mockReturnValue(onDay(day));
-			const file = camt053([{entries: [{amount, indicator: 'DBIT', bookingDate: '2026-02-20'}]}]);
-			return agent.post('/bank-imports').attach('files', Buffer.from(file), 'statement.xml').expect(201);
-		};
-		const first = await drop(0, '5.00');
-		const second = await drop(3, '6.00');
-		await agent.delete(`/bank-imports/${second.body.id}`).expect(204);
-		await agent.delete(`/bank-imports/${first.body.id}`).expect(204);
-		const files = await fixtures.connections.findOneByOrFail({accountId: id, provider: 'file'});
-		await agent.delete(`/bank-connections/${files.id}`).send({confirmation: 'DELETE'}).expect(204);
+		const first = await importRow(agent, 0, '5.00');
+		const second = await importRow(agent, 3, '6.00');
+		await agent.delete(`/bank-imports/${second.id}`).expect(204);
+		await agent.delete(`/bank-imports/${first.id}`).expect(204);
+		const {body: connections} = await agent.get('/bank-connections').expect(200);
+		expect(connections).toHaveLength(1);
+		await agent.delete(`/bank-connections/${connections[0].id}`).send({confirmation: 'DELETE'}).expect(204);
 		expect(await imports.countBy({accountId: id})).toBe(0);
 		await visit(agent, 21);
 
@@ -167,19 +136,20 @@ describe('Operator stats', () => {
 	it('counts returning accounts by a later kept import or a recent visit, each at least 21 days after activation', async () => {
 		const ref = `returning-${randomUUID().slice(0, 8)}`;
 		const keptImportDay21 = await signUp(ref);
-		await activate(keptImportDay21.id, 0);
-		await recordImport(keptImportDay21.id, 21);
+		await importRow(keptImportDay21.agent, 0, '5.00');
+		await importRow(keptImportDay21.agent, 21, '6.00');
 		const keptImportDay20 = await signUp(ref);
-		await activate(keptImportDay20.id, 0);
-		await recordImport(keptImportDay20.id, 20);
+		await importRow(keptImportDay20.agent, 0, '5.00');
+		await importRow(keptImportDay20.agent, 20, '6.00');
 		const nothingAdded = await signUp(ref);
-		await activate(nothingAdded.id, 0);
-		await recordImport(nothingAdded.id, 25, {rowsAdded: 0, rowsAlreadyPresent: 2});
+		await importRow(nothingAdded.agent, 0, '5.00');
+		const repeated = await importRow(nothingAdded.agent, 25, '5.00', (statements) => `${camt053(statements)}\n`);
+		expect(repeated.rowsAdded).toBe(0);
 		const visitDay21 = await signUp(ref);
-		await activate(visitDay21.id, 0);
+		await importRow(visitDay21.agent, 0, '5.00');
 		await visit(visitDay21.agent, 21);
 		const visitDay20 = await signUp(ref);
-		await activate(visitDay20.id, 0);
+		await importRow(visitDay20.agent, 0, '5.00');
 		await visit(visitDay20.agent, 20);
 
 		expect(await countsFor(ref, 45)).toMatchObject({activated: 5, returning: 2});
@@ -189,12 +159,12 @@ describe('Operator stats', () => {
 	it('leaves not-counted accounts out and keeps deleted accounts through the anonymous tally', async () => {
 		const ref = `tally-${randomUUID().slice(0, 8)}`;
 		const notCounted = await signUp(ref);
-		await activate(notCounted.id, 0);
+		await importRow(notCounted.agent, 0, '5.00');
 		await visit(notCounted.agent, 25);
 		await accounts.update({id: notCounted.id}, {notCounted: true});
 
 		const deleted = await signUp(ref);
-		await activate(deleted.id, 0);
+		await importRow(deleted.agent, 0, '5.00');
 		await visit(deleted.agent, 25);
 		now.mockReturnValue(onDay(30));
 		await deleted.agent.delete('/accounts/me').send({password: deleted.credentials.password}).expect(204);
@@ -221,11 +191,9 @@ describe('Operator stats', () => {
 
 	it('splits every count by the sign-up source, with untagged accounts as direct', async () => {
 		const referred = `site-${randomUUID().slice(0, 8)}.example`;
-		const viaSite = await createVerifiedAccount(httpServer, MAILPIT_API_URL, {
-			referrer: `https://${referred}/a-post`,
-		});
-		await activate(viaSite.id, 0);
-		const direct = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const viaSite = await createOwner({signup: {referrer: `https://${referred}/a-post`}});
+		await importRow(viaSite.agent, 0, '5.00');
+		const direct = await createOwner();
 
 		now.mockReturnValue(new Date());
 		const {body} = await operator.get('/operator/stats').expect(200);
