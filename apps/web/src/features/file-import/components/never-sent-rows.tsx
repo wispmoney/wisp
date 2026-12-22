@@ -151,7 +151,7 @@ function NeverSentList({
   return (
     <div className='grid grid-cols-1'>
       <p className='px-4 pt-3 pb-2 text-body-small text-muted-foreground'>{copy.intro}</p>
-      <ul aria-label={copy.list} className='grid grid-cols-1 divide-y border-t'>
+      <ul aria-label={copy.list} className='flex flex-col divide-y border-t'>
         {groups.slice(0, shown).map((group) => (
           <Group
             key={group.key}
@@ -192,8 +192,9 @@ function Group({
     adding.length > 1 &&
     adding.every((id) => group.rows.some((row) => row.id === id));
   const rows = all ? group.rows : group.rows.slice(0, GROUP_ROWS);
+  // WebKit: lays out border-box grids nested in each other again and again, so a long list freezes the page.
   return (
-    <li className='grid grid-cols-1'>
+    <li className='flex flex-col'>
       <div className='grid min-h-15 grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2'>
         <span aria-hidden='true' className={IMPORT_TILE}>
           <FileX strokeWidth={2} />
@@ -227,7 +228,7 @@ function Group({
           <span />
         )}
       </div>
-      <ul className='grid grid-cols-1 divide-y divide-border/60'>
+      <ul className='flex flex-col divide-y divide-border/60'>
         {rows.map((row) => (
           <Row
             key={row.id}
