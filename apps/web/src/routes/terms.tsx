@@ -118,9 +118,7 @@ function Terms() {
           You can end the agreement at any time by deleting your account. It ends when your account
           is deleted.
         </p>
-        <p>
-          An account with no visit and no import for 24 months is deleted, after two warning emails.
-        </p>
+        <p>An account unused for 24 months is deleted, after two warning emails.</p>
         <p>
           Wisp can close an account that breaks these terms. It emails you the reason first and
           gives you a chance to reply, unless the account is a danger to other users or to the
