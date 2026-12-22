@@ -131,15 +131,8 @@ describe('AuthController - Signup', () => {
 			await signUp({email, password}).expect(204);
 
 			const emails = await EmailUtils.findEmailsByRecipient(email, mailpitApiUrl);
-			const headers = await Promise.all(emails.map((message) => EmailUtils.headersOf(message, mailpitApiUrl)));
-
-			expect(headers).toHaveLength(2);
-			for (const header of headers) {
-				expect(header['References']).toEqual([expect.stringMatching(/^<[^<>\s]+@[^<>\s]+>$/)]);
-				expect(header['Auto-Submitted']).toEqual(['auto-generated']);
-				expect(header['X-Auto-Response-Suppress']).toEqual(['OOF, AutoReply']);
-			}
-			expect(headers[0]['References']).not.toEqual(headers[1]['References']);
+			expect(emails).toHaveLength(2);
+			await EmailUtils.expectSeparateConversationsWithoutAutoReplies(emails, mailpitApiUrl);
 		});
 
 		it("answers alike when an address turns out to be taken only as its account is saved, and uses one of the day's sign-ups", async () => {

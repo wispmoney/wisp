@@ -54,7 +54,17 @@ export class EmailUtils {
 		return (await this.messagesTo(recipientEmail, apiUrl)).reverse();
 	}
 
-	static async headersOf(message: {ID: string}, apiUrl: string) {
+	static async expectSeparateConversationsWithoutAutoReplies(messages: {ID: string}[], apiUrl: string) {
+		const headers = await Promise.all(messages.map((message) => this.headersOf(message, apiUrl)));
+		for (const header of headers) {
+			expect(header['References']).toEqual([expect.stringMatching(/^<[^<>\s]+@[^<>\s]+>$/)]);
+			expect(header['Auto-Submitted']).toEqual(['auto-generated']);
+			expect(header['X-Auto-Response-Suppress']).toEqual(['OOF, AutoReply']);
+		}
+		expect(new Set(headers.map((header) => header['References'][0])).size).toBe(messages.length);
+	}
+
+	private static async headersOf(message: {ID: string}, apiUrl: string) {
 		const res = await fetch(`${apiUrl}/api/v1/message/${message.ID}/headers`);
 		return (await res.json()) as Record<string, string[]>;
 	}
