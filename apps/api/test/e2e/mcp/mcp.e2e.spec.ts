@@ -885,7 +885,7 @@ describe('Hosted MCP', () => {
 	});
 
 	it.each(['/mcp', '/mcp/', '/MCP', '/McP/?example=1'])(
-		'%s refuses cookie-only and malformed credentials without reading sessions',
+		'%s refuses missing, malformed and unknown credentials without reading sessions',
 		async (path) => {
 			await isolated(async () => {
 				for (const sessionCookie of [cookie, staleCookie]) {
