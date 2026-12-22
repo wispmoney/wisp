@@ -132,8 +132,8 @@ function DetailsSession({
     };
   }, [visit, step, draft, open]);
   const isShown = (from: number) => latest.current.open && latest.current.visit === from;
-  const finish = (from: number, saved: Draft) => {
-    if (latest.current.visit === from && latest.current.draft === saved) goTo('details');
+  const finish = (from: number) => {
+    if (latest.current.visit === from) goTo('details');
   };
   const changeIn = (from: number) => (next: DraftChange) => {
     if (latest.current.visit === from) change(next);
@@ -273,7 +273,7 @@ function DetailsSession({
           <TotalsStep
             transaction={transaction}
             isShown={() => isShown(visit)}
-            onDone={() => finish(visit, draft)}
+            onDone={() => finish(visit)}
           />
         );
       case 'transfer':
@@ -281,7 +281,7 @@ function DetailsSession({
           <TransferStep
             transaction={transaction}
             isShown={() => isShown(visit)}
-            onDone={() => finish(visit, draft)}
+            onDone={() => finish(visit)}
             onHint={(text) => latest.current.open && setHint(text)}
           />
         );

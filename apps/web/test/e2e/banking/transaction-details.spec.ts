@@ -508,30 +508,56 @@ for (const {step, open, save, message, leave} of [
     await expect(toasts(page)).toHaveText(`${message}${COFFEE}`);
   });
 
-test('a note refused after Back is kept, and Try again saves it', async ({page, bankData}) => {
-  await createDailySpending(bankData);
-  await page.goto('/transactions');
-  await transactionRow(page, COFFEE).open.click();
-  const details = transactionDetails(page);
-  await details.note.click();
-  await details.noteText.fill('Two coffees');
-  const release = await holdRequests(page, '**/bank-transactions/*/note', {
-    times: 1,
-    then: (route) => fulfillError(route, 500),
+for (const {setting, confirm, shown} of [
+  {
+    setting: 'In totals',
+    confirm: async ({inTotals, button}: Details) => {
+      await inTotals.click();
+      await button('Leave out of totals').click();
+    },
+    shown: 'In totalsLeft out',
+  },
+  {
+    setting: 'Own transfer',
+    confirm: async ({bankDetails, button}: Details) => {
+      await bankDetails.click();
+      await button('Mark as own transfer').click();
+      await button('Mark as own transfer').click();
+    },
+    shown: 'In totalsOwn transfer',
+  },
+])
+  test(`a note refused after Back is kept for Try again, and ${setting} confirmed meanwhile closes on its saved value`, async ({
+    page,
+    bankData,
+  }) => {
+    await createDailySpending(bankData);
+    await page.goto('/transactions');
+    await transactionRow(page, COFFEE).open.click();
+    const details = transactionDetails(page);
+    await details.note.click();
+    await details.noteText.fill('Two coffees');
+    const release = await holdRequests(page, '**/bank-transactions/*/note', {
+      times: 1,
+      then: (route) => fulfillError(route, 500),
+    });
+    try {
+      await details.button('Save note').click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await details.back.click();
+      await confirm(details);
+      await expect(details.button(/Saving…/)).toBeVisible();
+    } finally {
+      release();
+    }
+    await expect(toasts(page)).toHaveText(`Couldn't save the note. Try again.${COFFEE}`);
+    await expect(details.step).toHaveText('Transaction');
+    await expect(details.inTotals).toHaveText(shown);
+    await details.note.click();
+    await expect(details.noteText).toHaveValue('Two coffees');
+    await details.button("Couldn't save · Try again").click();
+    await expect(details.note).toHaveText('NoteTwo coffees');
   });
-  try {
-    await details.button('Save note').click();
-    await expect.poll(() => release.held.length).toBe(1);
-    await details.back.click();
-  } finally {
-    release();
-  }
-  await expect(toasts(page)).toHaveText(`Couldn't save the note. Try again.${COFFEE}`);
-  await details.note.click();
-  await expect(details.noteText).toHaveValue('Two coffees');
-  await details.button("Couldn't save · Try again").click();
-  await expect(details.note).toHaveText('NoteTwo coffees');
-});
 
 test('a note refused after the window crossed 1000 px while it saved says so on its button', async ({
   page,
