@@ -25,7 +25,13 @@ import {latestWindow} from '@/features/dashboard/utils/period-window';
 import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchantPeriods} from '@/features/merchants/api/use-get-merchant-periods';
-import {countLabel, countedSoFar, receivesOnly} from '@/features/merchants/utils/merchant-format';
+import {
+  countLabel,
+  countedSoFar,
+  merchantSummary,
+  receivesOnly,
+  sinceMonth,
+} from '@/features/merchants/utils/merchant-format';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
 import {besideList} from '@/hooks/use-bank-transaction-inspector';
 import {useLocalDate} from '@/hooks/use-local-date';
@@ -254,21 +260,24 @@ function MerchantRow({
   onPaymentHistory: (merchantGroupId: string, from: HTMLElement) => void;
 }) {
   const {merchant, isError} = useGetMerchant(merchantGroupId);
-  const figuresCurrency = useFiguresCurrency(merchant);
+  const accepted = useFiguresCurrencyAccepted();
   const detail = () => {
     if (isError) return null;
     if (!merchant) return <TextBone className='w-[12em]' />;
-    const currency = figuresCurrency(merchant.baseCurrency);
-    const incoming = receivesOnly(merchant);
-    const paid = currency && merchant.paymentCount > 0;
-    const count = paid ? merchant.paymentCount : merchant.count;
-    const amount =
-      currency &&
-      (paid || incoming) &&
-      `${incoming ? '+' : ''}${formatCurrency(Math.abs(Number(incoming ? merchant.received : merchant.paid)), currency)}`;
-    const since =
-      merchant.firstDate && ` since ${formatMonth(merchant.firstDate.slice(0, 7), 'MMM yyyy')}`;
-    return `${[countLabel(count, 'payment'), amount].filter(Boolean).join(' · ')}${since || ''}`;
+    const {baseCurrency, count, firstDate} = merchant;
+    if (!baseCurrency || !accepted(baseCurrency))
+      return [countLabel(count, 'payment'), sinceMonth(firstDate)].filter(Boolean).join(' ');
+    const {kind, payments, since} = merchantSummary(merchant);
+    const converted = merchant.excluded.missingBaseAmount === 0;
+    const money = (value: string) => formatCurrency(Number(value), baseCurrency);
+    const withAmount = (amount: string) => (converted ? `${payments} · ${amount}` : payments);
+    const total = {
+      uncounted: payments,
+      income: withAmount(`+${money(merchant.received)}`),
+      refund: converted ? `+${money(merchant.refunded)} refunded` : 'Refunded',
+      spending: withAmount(money(merchant.paid)),
+    }[kind];
+    return [total, since].filter(Boolean).join(' ');
   };
   return (
     <button
@@ -485,6 +494,7 @@ function MonthChart({
     asOf,
   );
   if (merchant && merchant.count < MIN_MONTHS_FOR_BARS) return null;
+  if (merchant && merchant.excluded.leftOutOrHidden === merchant.count) return null;
   if (isError)
     return (
       <LoadErrorState
