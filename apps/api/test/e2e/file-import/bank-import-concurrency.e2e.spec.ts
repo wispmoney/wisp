@@ -9,7 +9,7 @@ import {BankingConnectionLockService} from '@modules/banking/sync/banking-connec
 
 import {EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
-import {startListening, stopListening} from '../../utils/auth-utils';
+import {stopListening} from '../../utils/auth-utils';
 import {
 	addBankAccount,
 	addNeverSentRows,
@@ -21,6 +21,7 @@ import {
 	setBalance,
 } from '../../utils/bank-import-data';
 import {STATEMENT_FILES, ofOtherAccount} from '../../utils/bank-import-files';
+import {listenOnLoopback} from '../../utils/http-server';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
@@ -31,7 +32,7 @@ enableFileImportE2e();
 describe('Bank imports alongside other writes', () => {
 	jest.setTimeout(60_000);
 
-	beforeEach(() => startListening(getApp().getHttpServer()));
+	beforeEach(() => listenOnLoopback());
 	afterEach(() => stopListening(getApp().getHttpServer()));
 
 	const hold = (table: string, id: string) => holdRow(getApp().get(DataSource), table, id);

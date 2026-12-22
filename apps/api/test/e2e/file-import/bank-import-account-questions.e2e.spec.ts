@@ -6,7 +6,6 @@ import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statemen
 import {enableFileImportE2e} from '../../setup/e2e.setup';
 import {
 	addBankAccount,
-	addBankData,
 	balanceFields,
 	fileConnection,
 	importTables,
@@ -16,7 +15,7 @@ import {
 } from '../../utils/bank-import-data';
 import {OTHER_STATEMENT, type RevolutRow, STATEMENT_FILES, revolutStatement} from '../../utils/bank-import-files';
 import {importFile, importFiles} from '../../utils/import-utils';
-import {createOwner} from '../../utils/owner';
+import {createOwner, storeBankData} from '../../utils/owner';
 
 enableFileImportE2e();
 
@@ -58,7 +57,7 @@ describe('Bank import account questions', () => {
 		});
 		const {
 			bankAccounts: [synced],
-		} = await addBankData(agent, {
+		} = await storeBankData(agent, {
 			bankName: 'Revolut',
 			accounts: [
 				syncedRevolut({alias: 'Example spending', cashAccountType: 'CACC', maskedIdentifier: '*4300'}),
@@ -236,7 +235,7 @@ describe('Bank import account questions', () => {
 			{name: 'Example EUR one', currency: 'EUR'},
 			syncedRevolut({name: 'Example GBP', currency: 'GBP'}),
 		];
-		const {bankAccounts} = await addBankData(agent, {bankName: 'Revolut', accounts: inputs});
+		const {bankAccounts} = await storeBankData(agent, {bankName: 'Revolut', accounts: inputs});
 		const [two, three, one, pound] = bankAccounts.map(({id}, index) => ({...inputs[index], id}));
 		const euroAccounts = [one, three, two];
 		const statement = revolutStatement([

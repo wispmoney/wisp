@@ -4,7 +4,7 @@ import TestAgent from 'supertest/lib/agent';
 import {LayoutMapperError} from '@modules/file-import/mapper/layout-mapper';
 
 import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
-import {addBankAccount, addBankData, importTables, missesOf} from '../../utils/bank-import-data';
+import {addBankAccount, importTables, missesOf} from '../../utils/bank-import-data';
 import {debit, localAccountStatement, statementFile} from '../../utils/bank-import-files';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {ANSWER, BALANCE_CSV, CARD_CSV, DEBIT_CREDIT_CSV, accountNamesFile} from '../../utils/layout-answers';
@@ -19,7 +19,7 @@ import {
 	saveLayout,
 } from '../../utils/layout-proposal-utils';
 import {ORIGIN} from '../../utils/origin';
-import {createOwner} from '../../utils/owner';
+import {createOwner, storeBankData} from '../../utils/owner';
 
 enableFileImportMapperE2e();
 
@@ -144,7 +144,7 @@ describe('Bank import column mapper', () => {
 		for (const status of ['PENDING_AUTHORIZATION', 'CANCELLED', 'FAILED'] as const)
 			await addBankAccount(agent, {}, {bankName: `Example ${status} Bank`, bankCountry: 'NL', status});
 		await addBankAccount(agent, {}, {bankName: `Example ${'Long '.repeat(12)}Bank`, bankCountry: 'NL'});
-		await addBankData(agent, {
+		await storeBankData(agent, {
 			statementFiles: true,
 			accounts: [{bankName: 'Knab'}, {bankName: 'example credit union'}, {bankName: 'Revolut'}],
 		});

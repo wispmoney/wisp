@@ -6,7 +6,6 @@ import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statemen
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {
 	addBankAccount,
-	addBankData,
 	createTag,
 	doubtfulRowsOf,
 	editRow,
@@ -14,9 +13,9 @@ import {
 	removeImport,
 	resolveRow,
 } from '../../utils/bank-import-data';
-import {bookedPayment, openBankSession} from '../../utils/bank-sync-utils';
+import {bookedPayment, openDeliveringBank} from '../../utils/bank-sync-utils';
 import {importFiles} from '../../utils/import-utils';
-import {createOwner} from '../../utils/owner';
+import {createOwner, storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
@@ -39,7 +38,7 @@ describe('Bank sync over imported rows', () => {
 		const {
 			connectionId,
 			bankAccounts: [account, plainAccount],
-		} = await addBankData(agent, {
+		} = await storeBankData(agent, {
 			accounts: [
 				{iban: EXAMPLE_IBAN},
 				{iban: OTHER_EXAMPLE_IBAN, transactions: [{amount: '-60.00', bookingDate: '2026-03-21'}]},
@@ -148,7 +147,7 @@ describe('Bank sync over imported rows', () => {
 				valueDateFilled: true,
 			}),
 		];
-		const bank = await openBankSession(connectionId);
+		const bank = await openDeliveringBank(connectionId);
 		bank.deliver(account.id, delivered, {unparseableCount: 1});
 		bank.deliver(plainAccount.id, [bookedPayment('provider-plain-1', '60.00', '2026-03-23', 'Example Market')]);
 
@@ -408,7 +407,7 @@ describe('Bank sync over imported rows', () => {
 		const imported = await importFiles(agent, [
 			Buffer.from(camt053([{entries: [{amount: '1.00', bookingDate: '2026-05-01', info: 'Example Shop'}]}])),
 		]).expect(201);
-		const bank = await openBankSession(account.connectionId);
+		const bank = await openDeliveringBank(account.connectionId);
 		bank.deliver(account.id, [
 			bookedPayment('provider-pending-equal', '44.00', '2026-05-04', 'Example Bakery', {
 				entryReference: 'PROVIDER-PENDING-EQUAL',
@@ -455,7 +454,7 @@ describe('Bank sync over imported rows', () => {
 				]),
 			),
 		]).expect(201);
-		const bank = await openBankSession(account.connectionId);
+		const bank = await openDeliveringBank(account.connectionId);
 		bank.deliver(
 			account.id,
 			payments.map(({amount, bookingDate}, day) =>

@@ -5,16 +5,16 @@ import {DataSource, In} from 'typeorm';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {BankingEncryptionService} from '@modules/banking/connections/banking-encryption.service';
 import {BankSyncRun} from '@modules/banking/sync/bank-sync-run.entity';
 import {
 	BANK_CONNECTION_SYNC_QUEUE,
 	DISPATCH_BANK_CONNECTION_SYNCS_JOB,
 } from '@modules/banking/sync/banking-sync-queue.constants';
-import {EnableBankingClient} from '@modules/banking/sync/enable-banking.client';
 import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 
 import {getApp} from '../setup/e2e.setup';
+import {BankProvider, mockBankProvider, openBankSession} from './bank-provider';
+import {fetchedTransactions} from './banking-utils';
 import {runJob} from './job-utils';
 import {waitFor} from './wait-utils';
 
@@ -22,29 +22,20 @@ const SYNC_TIMEOUT_MS = 20_000;
 
 type Fetched = {transactions: EnableBankingTransaction[]; unparseableCount: number};
 
-const spies: jest.SpyInstance[] = [];
-afterEach(() => spies.splice(0).forEach((spy) => spy.mockRestore()));
+let provider: BankProvider | undefined;
+afterEach(() => {
+	for (const mocked of Object.values(provider ?? {})) if ('mockRestore' in mocked) mocked.mockRestore();
+	provider = undefined;
+});
 
-export async function openBankSession(connectionId: string) {
-	const app = getApp();
-	const database = app.get(DataSource);
-	await database.getRepository(BankConnection).update(connectionId, {
-		providerSessionId: app.get(BankingEncryptionService).encrypt(`example-session-${connectionId}`),
-	});
+export async function openDeliveringBank(connectionId: string) {
+	const database = getApp().get(DataSource);
+	provider = await mockBankProvider();
+	await openBankSession(provider, connectionId, {due: false});
 	const accounts = await database.getRepository(BankAccount).findBy({bankConnection: {id: connectionId}});
 	const answers = new Map<string, Fetched>();
-	const client = app.get(EnableBankingClient);
-	spies.push(
-		jest.spyOn(client, 'getSessionAccounts').mockResolvedValue({
-			status: 'AUTHORIZED',
-			accountIds: accounts.map(({providerAccountId}) => providerAccountId),
-		}),
-		jest.spyOn(client, 'getAccountBalances').mockResolvedValue([]),
-		jest
-			.spyOn(client, 'getAccountTransactions')
-			.mockImplementation(
-				async (providerAccountId) => answers.get(providerAccountId) ?? {transactions: [], unparseableCount: 0},
-			),
+	provider.getAccountTransactions.mockImplementation(
+		async (providerAccountId) => answers.get(providerAccountId) ?? fetchedTransactions([]),
 	);
 	return {
 		deliver: (

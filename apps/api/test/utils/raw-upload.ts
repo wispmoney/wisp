@@ -2,7 +2,7 @@ import {request as httpRequest} from 'node:http';
 import {AddressInfo, Server} from 'node:net';
 
 import {getApp} from '../setup/e2e.setup';
-import {startListening} from './auth-utils';
+import {listenOnLoopback} from './http-server';
 import {ORIGIN} from './origin';
 
 type RawReply = {status: number; body: Record<string, unknown> | null};
@@ -10,7 +10,7 @@ type RawReply = {status: number; body: Record<string, unknown> | null};
 /** Node.js: sends a body without a Content-Length chunked. */
 export async function openUpload(cookie: string, files: Buffer[], {declareLength = true} = {}) {
 	const httpServer = getApp().getHttpServer() as Server;
-	await startListening(httpServer);
+	await listenOnLoopback();
 	const boundary = 'example-e2e-boundary';
 	const partHeader = (index: number) =>
 		Buffer.from(

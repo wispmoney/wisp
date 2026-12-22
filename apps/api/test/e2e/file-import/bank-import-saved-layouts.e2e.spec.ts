@@ -3,13 +3,13 @@ import TestAgent from 'supertest/lib/agent';
 import {createZip} from '../../fixtures/statement-file.fixture';
 import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
 import {expectInvalidField} from '../../utils/auth-utils';
-import {addBankAccount, addBankData, importTables, ownerRows} from '../../utils/bank-import-data';
+import {addBankAccount, importTables, ownerRows} from '../../utils/bank-import-data';
 import {debit, localAccountStatement} from '../../utils/bank-import-files';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {ANSWER, BALANCE_CSV, HEADERLESS_CSV, WORKBOOK} from '../../utils/layout-answers';
 import {confirm, layoutRefusal, mapLayout, propose, saveLayout} from '../../utils/layout-proposal-utils';
 import {ORIGIN} from '../../utils/origin';
-import {createOwner} from '../../utils/owner';
+import {createOwner, storeBankData} from '../../utils/owner';
 
 enableFileImportMapperE2e();
 
@@ -225,7 +225,7 @@ describe('Bank import with saved layouts', () => {
 	it('asks which account a file without a header or account goes to, with its rows as read and every account in its currency, and imports it where the owner chooses', async () => {
 		const {id: ownerId, agent} = await createOwner();
 		await saveLayout(agent, HEADERLESS_CSV, ANSWER.headerless, {bankName: 'Example Bank'});
-		const {bankAccounts: atExampleBank} = await addBankData(agent, {
+		const {bankAccounts: atExampleBank} = await storeBankData(agent, {
 			bankName: 'Example Bank',
 			accounts: ['Example travel', 'Example savings', 'Example joint', 'Example everyday'].map((name) => ({
 				name,
@@ -361,7 +361,7 @@ describe('Bank import with saved layouts', () => {
 
 		const {
 			bankAccounts: [first, second],
-		} = await addBankData(agent, {bankName: 'Example Bank', accounts: [{currency: 'HRK'}, {currency: 'HRK'}]});
+		} = await storeBankData(agent, {bankName: 'Example Bank', accounts: [{currency: 'HRK'}, {currency: 'HRK'}]});
 		const refused = await importFiles(agent, [BALANCE_CSV]).expect(409);
 		expect(refused.body).toMatchObject({
 			code: 'ambiguous_target_account',

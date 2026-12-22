@@ -8,6 +8,7 @@ import {DataSource} from 'typeorm';
 import {SessionService} from '@core/session/session.service';
 
 import {getApp, webOrigin} from '../setup/e2e.setup';
+import {listenOnLoopback} from './http-server';
 import {TestOwner, createOwner} from './owner';
 
 export {createAccountCredentials, uniqueEmail, uniqueName, uniquePassword} from './owner';
@@ -49,7 +50,7 @@ export async function startLoginPausedAfterPasswordCheck(
 	httpServer: Server,
 	credentials: Pick<SignUpRequest, 'email' | 'password'>,
 ): Promise<{agent: TestAgent; finish: () => Promise<number>}> {
-	await startListening(httpServer);
+	await listenOnLoopback();
 	const sessions = getApp().get(SessionService);
 	const initialize = sessions.initializeSessionMetadata.bind(sessions);
 	let paused!: () => void;
@@ -75,11 +76,6 @@ export async function startLoginPausedAfterPasswordCheck(
 			return done;
 		},
 	};
-}
-
-/** supertest: starts a server per request on an app that isn't listening, so overlapping requests need one listener. */
-export async function startListening(httpServer: Server): Promise<void> {
-	if (!httpServer.listening) await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
 }
 
 export async function stopListening(httpServer: Server): Promise<void> {

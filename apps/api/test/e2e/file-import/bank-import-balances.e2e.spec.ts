@@ -88,6 +88,21 @@ describe('Imported account balances', () => {
 		expect(await marchBalances(agent)).toEqual([]);
 	});
 
+	it.each([['2570.561'], ['2,570.56'], ['1e3'], [''], ['+5.00'], [2570.56], [null]])(
+		'refuses %j as the balance of an imported account',
+		async (amount) => {
+			const {id: ownerId, agent} = await createOwner();
+			const imported = await importFile(agent, exampleStatement([{amount: '-10.00', bookingDate: '2026-03-14'}]));
+			const accountId = (imported.body as BankImportSummary).accounts[0].id;
+			const connectionId = (await fileConnection(ownerId))!.id;
+
+			const refused = await setBalance(agent, connectionId, accountId, amount).expect(400);
+
+			expectValidationMessage(refused, /at most two decimals/);
+			expect(await balanceFields(accountId)).toMatchObject({currentBalanceAmount: null});
+		},
+	);
+
 	it('derives the same balance history from statements without balances once the owner enters the balance of today', async () => {
 		const withBalances = await createOwner();
 		await importFile(withBalances.agent, ARCHIVE);
@@ -117,10 +132,6 @@ describe('Imported account balances', () => {
 		expect(await accountReply(agent, accountId)).toMatchObject({balanceSource: null});
 		expect(await marchBalances(agent)).toEqual([]);
 		const connectionId = (await fileConnection(ownerId))!.id;
-		for (const amount of ['2570.561', '2,570.56', '1e3', '', '+5.00', 2570.56, null]) {
-			const refused = await setBalance(agent, connectionId, accountId, amount).expect(400);
-			expectValidationMessage(refused, /at most two decimals/);
-		}
 		await setBalance(other.agent, connectionId, accountId, '1.00').expect(
 			404,
 			refusal(404, 'bank_account_not_found'),

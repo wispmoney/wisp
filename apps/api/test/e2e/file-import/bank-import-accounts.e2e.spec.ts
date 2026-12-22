@@ -15,7 +15,6 @@ import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {
 	accountReply,
 	addBankAccount,
-	addBankData,
 	fileConnection,
 	importTables,
 	setProviderFields,
@@ -34,7 +33,7 @@ import {
 } from '../../utils/bank-import-files';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {ORIGIN} from '../../utils/origin';
-import {createOwner} from '../../utils/owner';
+import {createOwner, storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 
 enableFileImportE2e();
@@ -120,7 +119,7 @@ describe('Accounts bank imports go to', () => {
 		// IBAN: FR1420041010050500013M02606 is a published example: bank 20041, branch 01005, account 0500013M026, key 06.
 		const {
 			bankAccounts: [frAccount, frSavings],
-		} = await addBankData(agent, {
+		} = await storeBankData(agent, {
 			bankName: 'Example Bank FR',
 			accounts: [
 				{
@@ -136,7 +135,7 @@ describe('Accounts bank imports go to', () => {
 		});
 		const {
 			bankAccounts: [namelessSavings, deAccount],
-		} = await addBankData(agent, {
+		} = await storeBankData(agent, {
 			bankName: 'Example Bank DE',
 			accounts: [
 				{cashAccountType: 'SVGS'},

@@ -11,7 +11,7 @@ import {camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {addBankAccount, fileConnection, importTables, ownerRows} from '../../utils/bank-import-data';
 import {ARCHIVE, ARCHIVE_ROWS, OTHER_STATEMENT, debit, ofOtherAccount} from '../../utils/bank-import-files';
-import {openBankSession} from '../../utils/bank-sync-utils';
+import {openDeliveringBank} from '../../utils/bank-sync-utils';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {runJob} from '../../utils/job-utils';
 import {ORIGIN} from '../../utils/origin';
@@ -43,7 +43,7 @@ describe('The imported-files connection', () => {
 		const consentValidUntil = new Date(Date.now() + 60 * 60 * 1000);
 		const bankAccount = await addBankAccount(agent, {}, {consentValidUntil: consentValidUntil.toISOString()});
 		await forceDueWithConsent([connection.id, bankAccount.connectionId], consentValidUntil);
-		const bank = await openBankSession(bankAccount.connectionId);
+		const bank = await openDeliveringBank(bankAccount.connectionId);
 
 		expect(await bank.sync()).toMatchObject({status: 'SUCCEEDED'});
 		await runJob({queue: BANK_CONNECTION_ALERT_QUEUE, job: SCAN_BANK_CONNECTION_ALERTS_JOB});

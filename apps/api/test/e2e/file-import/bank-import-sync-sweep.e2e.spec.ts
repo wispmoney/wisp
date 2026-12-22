@@ -19,7 +19,7 @@ import {
 	resolveRow,
 } from '../../utils/bank-import-data';
 import {ofOtherAccount} from '../../utils/bank-import-files';
-import {bookedPayment, openBankSession} from '../../utils/bank-sync-utils';
+import {bookedPayment, openDeliveringBank} from '../../utils/bank-sync-utils';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
@@ -110,7 +110,7 @@ describe('Bank sync sweeps of imported rows', () => {
 				entryReference: 'PROVIDER-SWEEP-PENDING',
 			}),
 		];
-		const bank = await openBankSession(account.connectionId);
+		const bank = await openDeliveringBank(account.connectionId);
 		const openQuestions = async () =>
 			(await doubtfulRowsOf(agent, importId)).map(({importedTransactionId}) => importedTransactionId);
 
@@ -287,7 +287,7 @@ describe('Bank sync sweeps of imported rows', () => {
 		const fileAccount = (imported.body as BankImportSummary).accounts.find(({id}) => id !== account.id)!;
 		const bankB = await addBankAccount(agent, {}, {bankName: 'Example Bank'});
 		await moveToConnection(account.id, bankB.connectionId);
-		const bank = await openBankSession(bankB.connectionId);
+		const bank = await openDeliveringBank(bankB.connectionId);
 		bank.deliver(account.id, [
 			bookedPayment('provider-race-salary', '900.00', '2026-03-01', 'Example Employer', {
 				creditDebitIndicator: 'CRDT',

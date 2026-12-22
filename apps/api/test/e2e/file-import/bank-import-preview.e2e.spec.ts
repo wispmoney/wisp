@@ -15,7 +15,7 @@ import {
 import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
 import {addBankAccount, fileConnection, importTables, ownerRows} from '../../utils/bank-import-data';
 import {ARCHIVE, CAMT_FILES, MT940_FILE, REVOLUT_CSV, TXT_FILE} from '../../utils/bank-import-files';
-import {bookedPayment, openBankSession} from '../../utils/bank-sync-utils';
+import {bookedPayment, openDeliveringBank} from '../../utils/bank-sync-utils';
 import {importFile, importFiles, sendFiles} from '../../utils/import-utils';
 import {saveLayout} from '../../utils/layout-proposal-utils';
 import {ORIGIN} from '../../utils/origin';
@@ -241,7 +241,7 @@ describe('Bank import preview', () => {
 		const preview = (await previewFiles(agent, [file]).expect(200)).body as BankImportPreview;
 		expect(preview).toMatchObject({rowsAdded: 2, rowsAlreadyPresent: 1});
 
-		const bank = await openBankSession(synced.connectionId);
+		const bank = await openDeliveringBank(synced.connectionId);
 		bank.deliver(synced.id, [bookedPayment('example-1', '12.00', '2026-12-03', 'Example Shop')], {
 			unparseableCount: 1,
 		});

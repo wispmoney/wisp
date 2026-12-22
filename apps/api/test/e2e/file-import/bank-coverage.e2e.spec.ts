@@ -30,7 +30,29 @@ describe('Bank requests and coverage', () => {
 
 	const bankRequests = () => getApp().get(DataSource).getRepository(BankRequest);
 
-	it('keeps a "Tell us your bank" request as plain text with its time, at most 5 a day, and refuses one it cannot keep', async () => {
+	it.each([
+		{field: 'bankName', problem: 'an empty name', change: {bankName: ''}},
+		{field: 'bankName', problem: 'a name of control characters', change: {bankName: ' \u0007 '}},
+		{field: 'bankName', problem: 'a name over 60 characters', change: {bankName: 'x'.repeat(61)}},
+		{field: 'country', problem: 'an unknown country', change: {country: 'XX'}},
+		{field: 'country', problem: 'a lowercase country', change: {country: 'de'}},
+		{field: 'fileTypes', problem: 'no file type', change: {fileTypes: []}},
+		{field: 'fileTypes', problem: 'a repeated file type', change: {fileTypes: ['csv', 'csv']}},
+		{field: 'fileTypes.0', problem: 'an unknown file type', change: {fileTypes: ['docx']}},
+	])('refuses a "Tell us your bank" request with $problem, naming $field', async ({field, change}) => {
+		const {id: ownerId, agent} = await createOwner();
+
+		const refused = await agent
+			.post('/bank-imports/bank-requests')
+			.set('Origin', ORIGIN)
+			.send({bankName: 'Example Bank', country: 'DE', fileTypes: ['csv'], ...change})
+			.expect(400);
+
+		expectInvalidField(refused, field);
+		expect(await bankRequests().countBy({accountId: ownerId})).toBe(0);
+	});
+
+	it('keeps a "Tell us your bank" request as plain text with its time, at most 5 a day', async () => {
 		const {id: ownerId, agent} = await createOwner();
 		const ask = (body: Record<string, unknown>) =>
 			agent.post('/bank-imports/bank-requests').set('Origin', ORIGIN).send(body);
@@ -42,18 +64,6 @@ describe('Bank requests and coverage', () => {
 		const [stored] = await bankRequests().findBy({accountId: ownerId});
 		expect(stored).toMatchObject({bankName: name, country: 'DE', fileTypes: ['csv', 'pdf']});
 		expect(stored.createdAt.getTime()).toBeGreaterThan(Date.now() - 60_000);
-		for (const [body, field] of [
-			[{bankName: '', country: 'DE', fileTypes: ['csv']}, 'bankName'],
-			[{bankName: ' \u0007 ', country: 'DE', fileTypes: ['csv']}, 'bankName'],
-			[{bankName: 'x'.repeat(61), country: 'DE', fileTypes: ['csv']}, 'bankName'],
-			[{bankName: 'Example Bank', country: 'XX', fileTypes: ['csv']}, 'country'],
-			[{bankName: 'Example Bank', country: 'de', fileTypes: ['csv']}, 'country'],
-			[{bankName: 'Example Bank', country: 'DE', fileTypes: []}, 'fileTypes'],
-			[{bankName: 'Example Bank', country: 'DE', fileTypes: ['csv', 'csv']}, 'fileTypes'],
-			[{bankName: 'Example Bank', country: 'DE', fileTypes: ['docx']}, 'fileTypes.0'],
-		] as const)
-			expectInvalidField(await ask(body).expect(400), field);
-		expect(await bankRequests().countBy({accountId: ownerId})).toBe(1);
 
 		for (let sentToday = 1; sentToday < BANK_REQUEST_MAX_PER_DAY; sentToday++)
 			await ask({bankName: 'Example Bank', country: 'NL', fileTypes: ['other']}).expect(204);

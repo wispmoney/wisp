@@ -28,7 +28,7 @@ import {
 	TXT_FILE,
 	statementFile,
 } from '../../utils/bank-import-files';
-import {bookedPayment, openBankSession} from '../../utils/bank-sync-utils';
+import {bookedPayment, openDeliveringBank} from '../../utils/bank-sync-utils';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {createOwner} from '../../utils/owner';
 
@@ -196,7 +196,7 @@ describe('Bank import formats', () => {
 		const account = await addBankAccount(agent, {
 			iban: EXAMPLE_IBAN,
 		});
-		const bank = await openBankSession(account.connectionId);
+		const bank = await openDeliveringBank(account.connectionId);
 		bank.deliver(
 			account.id,
 			MARCH_ROWS.map(({bookingDate, valueDate, amount, entryReference, balanceAfterAmount}, index) =>

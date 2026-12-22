@@ -9,36 +9,35 @@ import type {
 	Tag,
 	TestBankAccountInput,
 	TestBankDataRequest,
-	TestBankDataResponse,
 } from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 import {EntityTarget, In, ObjectLiteral, Repository} from 'typeorm';
 
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {BankAccount} from '@modules/banking/bank-account.entity';
-import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankImportDoubtfulRow} from '@modules/file-import/bank-import-doubtful-row.entity';
 import {BankImportLayoutMiss} from '@modules/file-import/bank-import-layout-miss.entity';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
 import {getApp} from '../setup/e2e.setup';
+import {bankingRepositories} from './banking-repositories';
 import {ORIGIN} from './origin';
+import {storeBankData} from './owner';
 
 const repository = <T extends ObjectLiteral>(entity: EntityTarget<T>): Repository<T> =>
 	getApp().get(getRepositoryToken(entity as never));
 
-export const importTables = () => ({
-	connections: repository(BankConnection),
-	bankAccounts: repository(BankAccount),
-	transactions: repository(BankTransaction),
-	imports: repository(BankImport),
-	doubtfulRows: repository(BankImportDoubtfulRow),
-	misses: repository(BankImportLayoutMiss),
-});
-
-export async function addBankData(agent: TestAgent, data: TestBankDataRequest): Promise<TestBankDataResponse> {
-	return (await agent.post('/test-data/bank-connections').send(data).expect(201)).body as TestBankDataResponse;
+export function importTables() {
+	const {connectionRows, accountRows, transactionRows} = bankingRepositories();
+	return {
+		connections: connectionRows,
+		bankAccounts: accountRows,
+		transactions: transactionRows,
+		imports: repository(BankImport),
+		doubtfulRows: repository(BankImportDoubtfulRow),
+		misses: repository(BankImportLayoutMiss),
+	};
 }
 
 export async function addBankAccount(
@@ -46,7 +45,7 @@ export async function addBankAccount(
 	account: TestBankAccountInput = {},
 	connection: Omit<TestBankDataRequest, 'accounts'> = {},
 ): Promise<{id: string; connectionId: string; transactionIds: string[]}> {
-	const {connectionId, bankAccounts} = await addBankData(agent, {...connection, accounts: [account]});
+	const {connectionId, bankAccounts} = await storeBankData(agent, {...connection, accounts: [account]});
 	return {...bankAccounts[0], connectionId};
 }
 

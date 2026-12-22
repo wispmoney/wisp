@@ -23,6 +23,8 @@ const invalidRequest = (field: string, rule: string) => ({
 	fields: [{field, rule}],
 });
 
+const UNKNOWN_BANK = invalidRequest('bankId', 'bankId must name a bank of the list, or other.');
+
 describe('Bank import uploads', () => {
 	jest.setTimeout(60_000);
 
@@ -126,19 +128,28 @@ describe('Bank import uploads', () => {
 		expect(refused.body).toEqual(invalidRequest('files', 'Choose at least one file to import.'));
 	});
 
-	it('refuses text fields next to the files, and a picked bank the list does not name', async () => {
+	it.each(['example-bank', 'ING', ''])(
+		'refuses the picked bank "%s", which the list does not name',
+		async (bankId) => {
+			const {id: ownerId, agent} = await createOwner();
+
+			const refused = await importFiles(agent, [ARCHIVE], {bankId}).expect(400);
+
+			expect(refused.body).toEqual(UNKNOWN_BANK);
+			expect(await importTables().imports.countBy({accountId: ownerId})).toBe(0);
+		},
+	);
+
+	it('refuses text fields next to the files, and a layout proposal for a bank the list does not name', async () => {
 		const {id: ownerId, agent} = await createOwner();
 
 		expect((await importFiles(agent, [ARCHIVE]).field('note', 'example').expect(400)).body).toEqual(
 			invalidRequest('note', 'Unexpected field.'),
 		);
-		const unknownBank = invalidRequest('bankId', 'bankId must name a bank of the list, or other.');
-		for (const bankId of ['example-bank', 'ING', ''])
-			expect((await importFiles(agent, [ARCHIVE], {bankId}).expect(400)).body).toEqual(unknownBank);
 		const propose = () => agent.post('/bank-imports/layout-proposals').set('Origin', ORIGIN);
 		const proposal = await propose().field('bankId', 'example-bank').attach('files', ARCHIVE, 'upload-0.bin');
 		expect(proposal.status).toBe(400);
-		expect(proposal.body).toEqual(unknownBank);
+		expect(proposal.body).toEqual(UNKNOWN_BANK);
 		const twoFiles = await propose()
 			.attach('files', ARCHIVE, 'upload-0.bin')
 			.attach('files', ARCHIVE, 'upload-1.bin');
