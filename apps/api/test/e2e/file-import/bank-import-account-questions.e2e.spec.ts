@@ -90,11 +90,37 @@ describe('Bank import account questions', () => {
 		expect(await importTables().imports.countBy({accountId: ownerId})).toBe(1);
 		expect(await ownerRows(ownerId)).toEqual(storedBefore);
 		expect(await importTables().bankAccounts.countBy({bankConnection: {accountId: ownerId}})).toBe(accountsBefore);
+		expect(await ownerRows(other.id)).toEqual([]);
+	});
+
+	it.each([
+		{
+			problem: 'names an account and answers a question',
+			fields: (accountId: string) => ({
+				bankAccountId: accountId,
+				accountChoices: JSON.stringify({'Revolut:EUR': accountId}),
+			}),
+			refusal: invalidRequest('accountChoices', 'Send bankAccountId or accountChoices, not both.'),
+		},
+		{
+			problem: 'carries a column mapping',
+			fields: () => ({mapping: '{}'}),
+			refusal: invalidRequest('mapping', 'Unexpected field.'),
+		},
+	])('refuses an import that $problem, writing nothing', async ({fields, refusal: expected}) => {
+		const {id: ownerId, agent} = await createOwner();
+		const synced = await addBankAccount(agent, syncedRevolut(), {bankName: 'Revolut'});
+		const storedBefore = await ownerRows(ownerId);
+
+		const refused = await importFiles(agent, [statementWithoutAccount]).field(fields(synced.id)).expect(400);
+
+		expect(refused.body).toEqual(expected);
+		expect(await importTables().imports.countBy({accountId: ownerId})).toBe(0);
+		expect(await ownerRows(ownerId)).toEqual(storedBefore);
 	});
 
 	it('refuses a statement that names no account when it overlaps the synced account of its bank without one stored row, and imports it where the owner chooses', async () => {
 		const {id: ownerId, agent} = await createOwner();
-		const other = await createOwner();
 		await importFile(agent, STATEMENT_FILES[0]);
 		const fileAccount = await importTables().bankAccounts.findOneByOrFail({
 			bankConnection: {accountId: ownerId, provider: 'file'},
@@ -110,7 +136,6 @@ describe('Bank import account questions', () => {
 		});
 		await setProviderFields(synced.id, {details: 'Example details'});
 		await addBankAccount(agent, {currency: 'USD'});
-		const othersAccount = await addBankAccount(other.agent);
 		const statement = revolutStatement([
 			...UNSTORED_EUR_ROWS,
 			['2026-03-20', '-3.60', 'EUR'],
@@ -159,25 +184,9 @@ describe('Bank import account questions', () => {
 				},
 			],
 		});
-		const expectNothingWritten = async () => {
-			expect(await importTables().imports.countBy({accountId: ownerId})).toBe(1);
-			expect(await ownerRows(ownerId)).toEqual(storedBefore);
-			expect(await importTables().bankAccounts.countBy({bankConnection: {accountId: ownerId}})).toBe(
-				accountsBefore,
-			);
-		};
-		await expectNothingWritten();
-
-		const combined = await importFiles(agent, [statement])
-			.field('bankAccountId', synced.id)
-			.field('accountChoices', JSON.stringify({'Revolut:EUR': synced.id}))
-			.expect(400);
-		expect(combined.body).toEqual(
-			invalidRequest('accountChoices', 'Send bankAccountId or accountChoices, not both.'),
-		);
-		const corrected = await importFiles(agent, [statement]).field('mapping', '{}').expect(400);
-		expect(corrected.body).toEqual(invalidRequest('mapping', 'Unexpected field.'));
-		await expectNothingWritten();
+		expect(await importTables().imports.countBy({accountId: ownerId})).toBe(1);
+		expect(await ownerRows(ownerId)).toEqual(storedBefore);
+		expect(await importTables().bankAccounts.countBy({bankConnection: {accountId: ownerId}})).toBe(accountsBefore);
 
 		const syncedRowsBefore = await importTables().transactions.find({
 			where: {bankAccountId: synced.id},
@@ -202,7 +211,6 @@ describe('Bank import account questions', () => {
 		expect(await importTables().transactions.find({where: {bankAccountId: synced.id}, order: {id: 'ASC'}})).toEqual(
 			syncedRowsBefore,
 		);
-		expect(await importTables().transactions.countBy({bankAccountId: othersAccount.id})).toBe(0);
 	});
 
 	it('refuses a statement that names no account when only a coincidental few of its rows within the dates the synced account holds are stored there, also when bank sync has stopped reporting that account', async () => {

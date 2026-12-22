@@ -16,6 +16,7 @@ import {waitFor} from '../../utils/wait-utils';
 
 enableFileImportE2e();
 
+const EXAMPLE_ACCOUNT_ID = '00000000-0000-4000-8000-000000000001';
 const UNKNOWN_BANK = invalidRequest('bankId', 'bankId must name a bank of the list, or other.');
 
 describe('Bank import uploads', () => {
@@ -134,24 +135,45 @@ describe('Bank import uploads', () => {
 		},
 	);
 
-	it('refuses text fields next to the files, and a layout proposal for a bank the list does not name', async () => {
+	it.each([
+		{
+			problem: 'an import with a text field it does not know',
+			path: '/bank-imports',
+			field: ['note', 'example'],
+			files: 1,
+			refusal: invalidRequest('note', 'Unexpected field.'),
+		},
+		{
+			problem: 'a layout proposal for a bank the list does not name',
+			path: '/bank-imports/layout-proposals',
+			field: ['bankId', 'example-bank'],
+			files: 1,
+			refusal: UNKNOWN_BANK,
+		},
+		{
+			problem: 'a layout proposal for two files',
+			path: '/bank-imports/layout-proposals',
+			field: ['bankId', OTHER_BANK_ID],
+			files: 2,
+			refusal: invalidRequest('files', 'Send exactly one file.'),
+		},
+		{
+			problem: 'a layout proposal that names an account',
+			path: '/bank-imports/layout-proposals',
+			field: ['bankAccountId', EXAMPLE_ACCOUNT_ID],
+			files: 1,
+			refusal: invalidRequest('bankAccountId', 'Unexpected field.'),
+		},
+	])('refuses $problem, writing nothing', async ({path, field: [name, value], files, refusal}) => {
 		const {id: ownerId, agent} = await createOwner();
+		const request = agent.post(path).set('Origin', ORIGIN).field(name, value);
+		for (let index = 0; index < files; index++) request.attach('files', ARCHIVE, `upload-${index}.bin`);
 
-		expect((await importFiles(agent, [ARCHIVE]).field('note', 'example').expect(400)).body).toEqual(
-			invalidRequest('note', 'Unexpected field.'),
-		);
-		const propose = () => agent.post('/bank-imports/layout-proposals').set('Origin', ORIGIN);
-		const proposal = await propose().field('bankId', 'example-bank').attach('files', ARCHIVE, 'upload-0.bin');
-		expect(proposal.status).toBe(400);
-		expect(proposal.body).toEqual(UNKNOWN_BANK);
-		const twoFiles = await propose()
-			.attach('files', ARCHIVE, 'upload-0.bin')
-			.attach('files', ARCHIVE, 'upload-1.bin');
-		expect(twoFiles.body).toEqual(invalidRequest('files', 'Send exactly one file.'));
-		const accountField = await propose().field('bankAccountId', ownerId).attach('files', ARCHIVE, 'upload-0.bin');
-		expect(accountField.body).toEqual(invalidRequest('bankAccountId', 'Unexpected field.'));
+		const refused = await request.expect(400);
 
+		expect(refused.body).toEqual(refusal);
 		expect(await importTables().imports.countBy({accountId: ownerId})).toBe(0);
+		expect(await layoutTables().proposals.countBy({accountId: ownerId})).toBe(0);
 		expect(await missesOf(ownerId)).toEqual([]);
 	});
 
