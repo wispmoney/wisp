@@ -173,7 +173,6 @@ export async function repairFollowUps(): Promise<void> {
 	await getApp().get(DataSource).query('DROP FUNCTION IF EXISTS fail_follow_up CASCADE');
 }
 
-/** Holds the lock a reporting-currency change takes, as one that is still running does. */
 export async function holdReportingCurrencyChange(ownerId: string): Promise<() => Promise<void>> {
 	const change = getApp().get(DataSource).createQueryRunner();
 	await change.startTransaction();
@@ -194,7 +193,6 @@ export async function deleteRow(id: string): Promise<void> {
 	await bankingRepositories().transactionRows.delete(id);
 }
 
-/** Makes the database refuse the row's follow-up until `repairFollowUps` or a retry, so the save queues it as a job. */
 export async function refuseFollowUpOf(id: string) {
 	const dataSource = getApp().get(DataSource);
 	await dataSource.query(`CREATE FUNCTION fail_follow_up() RETURNS trigger LANGUAGE plpgsql AS

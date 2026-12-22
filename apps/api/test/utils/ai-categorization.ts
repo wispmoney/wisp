@@ -30,7 +30,6 @@ export function categorizeJob(transactionIds: readonly string[]): JobRef {
 	};
 }
 
-/** Pauses the queues while `store` runs, then drops the jobs it added, so the stored rows wait until the test sends them. */
 export async function withoutSending<T>(
 	store: () => Promise<T>,
 	queueNames: readonly string[] = [BANK_TRANSACTION_CATEGORIZATION_QUEUE],
