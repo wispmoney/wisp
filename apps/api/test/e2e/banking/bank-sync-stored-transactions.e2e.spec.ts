@@ -1,4 +1,5 @@
 import {jest} from '@jest/globals';
+import type {BankTransaction as BankTransactionResponse} from '@wisp/contracts';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
@@ -49,11 +50,13 @@ describe('Transactions a bank sync finds again', () => {
 		const pendingAi = {
 			...pending,
 			entry_reference: 'pending-booked-ai-entry',
+			transaction_date: '2026-08-23',
 			remittance_information: ['Example Bakery card payment'],
 		};
 		const pendingSkipped = {
 			...pending,
 			entry_reference: 'pending-booked-skipped-entry',
+			transaction_date: '2026-08-22',
 			remittance_information: ['Example Kiosk card payment'],
 		};
 		expect(
@@ -81,6 +84,24 @@ describe('Transactions a bank sync finds again', () => {
 			valueDate: '2026-08-24',
 			valueDateFilled: true,
 		});
+		const datesReply = async () =>
+			(await agent.get(`/bank-transactions/${stored.id}`).expect(200)).body as BankTransactionResponse;
+		expect(await datesReply()).toMatchObject({
+			date: '2026-08-24',
+			transactionDate: '2026-08-24',
+			bookingDate: null,
+			valueDate: null,
+		});
+		const connectionDates = async () =>
+			(
+				(await agent.get(`/bank-connections/${connection.id}/transactions`).expect(200)).body
+					.transactions as BankTransactionResponse[]
+			).map(({id, bookingDate, valueDate}) => ({id, bookingDate, valueDate}));
+		expect(await connectionDates()).toEqual([
+			{id: stored.id, bookingDate: null, valueDate: null},
+			{id: storedAi.id, bookingDate: null, valueDate: null},
+			{id: storedSkipped.id, bookingDate: null, valueDate: null},
+		]);
 		await agent.patch(`/bank-transactions/${stored.id}/category`).send({category: 'GROCERIES'}).expect(200);
 		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the categorization job is off in tests, so its results are set here.
 		await transactionRows.update(storedAi.id, {
@@ -91,8 +112,8 @@ describe('Transactions a bank sync finds again', () => {
 		});
 		await transactionRows.update(storedSkipped.id, {category: null, categoryStatus: 'SKIPPED'});
 		const booked = {...pending, status: 'BOOK', booking_date: '2026-08-26', value_date: '2026-08-27'};
-		const bookedAi = {...pendingAi, status: 'BOOK', booking_date: '2026-08-26', value_date: '2026-08-27'};
-		const bookedSkipped = {...pendingSkipped, status: 'BOOK', booking_date: '2026-08-26', value_date: '2026-08-27'};
+		const bookedAi = {...pendingAi, status: 'BOOK', booking_date: '2026-08-28'};
+		const bookedSkipped = {...pendingSkipped, status: 'BOOK', value_date: '2026-08-27'};
 		expect(await synchronizeProviderRows(provider, connection.id, [booked, bookedAi, bookedSkipped])).toMatchObject(
 			{
 				status: 'SUCCEEDED',
@@ -120,20 +141,30 @@ describe('Transactions a bank sync finds again', () => {
 			categorySource: 'MANUAL',
 			categoryStatus: 'COMPLETED',
 		});
-		expect(byId.get(storedAi.id)).toMatchObject({
+		expect(await datesReply()).toMatchObject({
+			date: '2026-08-24',
+			transactionDate: '2026-08-24',
 			bookingDate: '2026-08-26',
+			valueDate: '2026-08-27',
+		});
+		expect(byId.get(storedAi.id)).toMatchObject({
+			bookingDate: '2026-08-28',
 			category: 'GROCERIES',
 			categorySource: 'AI',
 			categoryStatus: 'COMPLETED',
 			categoryInputHash: storedAi.categoryInputHash,
 		});
 		expect(byId.get(storedSkipped.id)).toMatchObject({category: null, categoryStatus: 'SKIPPED'});
-		const response = await agent.get(`/bank-connections/${connection.id}/transactions`).expect(200);
-		expect(response.body.transactions.map(({id}: {id: string}) => id).sort()).toEqual(
-			[stored.id, storedAi.id, storedSkipped.id].sort(),
-		);
+		expect(await connectionDates()).toEqual([
+			{id: stored.id, bookingDate: '2026-08-26', valueDate: '2026-08-27'},
+			{id: storedAi.id, bookingDate: '2026-08-28', valueDate: null},
+			{id: storedSkipped.id, bookingDate: null, valueDate: '2026-08-27'},
+		]);
 
-		const described = (row: typeof booked) => ({...row, remittance_information: ['Example Pharmacy card payment']});
+		const described = (row: typeof pending) => ({
+			...row,
+			remittance_information: ['Example Pharmacy card payment'],
+		});
 		await synchronizeProviderRows(provider, connection.id, [
 			described(booked),
 			described(bookedAi),

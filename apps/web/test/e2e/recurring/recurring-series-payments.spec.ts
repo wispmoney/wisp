@@ -19,6 +19,7 @@ import {
   row,
   showView,
 } from '../../utils/recurring';
+import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
 const AS_OF = '2026-10-15';
 
@@ -236,6 +237,34 @@ test('a long history states its yearly cost and charts its last 12 payments', as
   await expect(detail(page).getByRole('img', {name: /^12 payments from/})).toBeVisible();
   await expect(monthLabels(page)).toHaveText(['Dec', 'Feb', 'Apr', 'Jun', 'Aug', 'Oct']);
   await expectMonthLabelsApart(page);
+});
+
+test('a varying bill from a statement file that gives only value dates charts every payment', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  const dated = alternating(monthsFrom(2026, 5, 10, 6), ['-80.00', '-110.00']);
+  await importStatements(page.request, [
+    statementFile(
+      'statement.xml',
+      camt053({
+        entries: dated.map(([day, amount]) => ({
+          amount,
+          day,
+          valueDateOnly: true,
+          info: longHistory,
+        })),
+      }),
+    ),
+  ]);
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  await page.goto('/recurring');
+  await showView(page, 'All');
+  await openSeries(page, longHistory);
+  await expect(listedPayments(page, longHistory)).toHaveCount(dated.length);
+  await expect(
+    detail(page).getByRole('img', {name: /^6 payments from 10 May to 10 Oct,/}),
+  ).toBeVisible();
 });
 
 test('a long history lists its newest ten payments and loads the rest page by page', async ({
