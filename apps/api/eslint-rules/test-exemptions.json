@@ -1,6 +1,0 @@
-{
-	"src/app/modules/banking/connections/banking-encryption.service.spec.ts": ["jest/no-conditional-expect"],
-	"src/app/modules/banking/merchant-logos/merchant-logo-mask.spec.ts": ["jest/no-conditional-expect"],
-	"src/app/modules/banking/recurring/recurring-payee-identity.spec.ts": ["jest/no-conditional-expect"],
-	"src/app/modules/banking/reports/calendar.spec.ts": ["jest/no-conditional-expect"]
-}
