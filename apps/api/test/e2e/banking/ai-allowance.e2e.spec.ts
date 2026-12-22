@@ -24,9 +24,11 @@ import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@modules/banking/categoriza
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 import {LogoDevClient} from '@modules/banking/merchant-logos/logo-dev.client';
 import {
+	CHECK_MERCHANT_SITES_JOB,
 	IDENTIFY_MERCHANTS_JOB,
 	MERCHANT_LOGO_QUEUE,
 } from '@modules/banking/merchant-logos/merchant-logo-queue.constants';
+import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
 import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site-fetcher';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 
@@ -90,6 +92,10 @@ const identify = jest
 		})),
 	);
 
+const checkSites = jest
+	.spyOn(ClaudeBankTransactionCategorizationProvider.prototype, 'checkMerchantSites')
+	.mockImplementation(async (inputs) => inputs.map(({correlationId}) => ({correlationId, verdict: 'SAME'})));
+
 describe('AI allowance', () => {
 	jest.setTimeout(30_000);
 
@@ -112,6 +118,7 @@ describe('AI allowance', () => {
 	beforeEach(() => {
 		categorize.mockClear();
 		identify.mockClear();
+		checkSites.mockClear();
 		now.mockImplementation(() => new Date());
 	});
 
@@ -463,7 +470,7 @@ describe('AI allowance', () => {
 		expect(await merchants.findOneByOrFail({id: merchant.id})).toMatchObject({status: 'NONE'});
 	});
 
-	it("identifies no free account's merchant while the free pool is used up, and identifies it in the next credit period", async () => {
+	it("identifies no free account's merchant and checks no site for it while the free pool is used up, and does both in the next credit period", async () => {
 		// apps/api/docs/ai-limits.md, "Free pool": free accounts share one pool per calendar month, so this test spends in a month of its own.
 		now.mockImplementation(() => new Date('2025-12-15T12:00:00Z'));
 		const {id, agent} = await createOwner();
@@ -495,5 +502,30 @@ describe('AI allowance', () => {
 
 		expect(identify).toHaveBeenCalledTimes(1);
 		expect(await merchants.findOneByOrFail({id: merchant.id})).toMatchObject({status: 'NONE'});
+
+		const logo = await app
+			.get<Repository<MerchantLogo>>(getRepositoryToken(MerchantLogo))
+			.save({domain: 'shop.example.test', status: 'READY', siteTextVersion: 'read'});
+		await merchants.update(merchant.id, {
+			status: 'IDENTIFIED',
+			brand: 'Example Shop',
+			domain: logo.domain,
+			logoId: logo.id,
+		});
+		const checkJob: JobRef = {
+			queue: MERCHANT_LOGO_QUEUE,
+			job: CHECK_MERCHANT_SITES_JOB,
+			data: {accountId: id},
+		};
+		now.mockImplementation(() => new Date('2025-12-15T12:00:00Z'));
+		await runJob(checkJob);
+
+		expect(checkSites).not.toHaveBeenCalled();
+
+		now.mockImplementation(() => new Date('2026-01-01T12:00:00Z'));
+		await runJob(checkJob);
+
+		expect(checkSites).toHaveBeenCalledTimes(1);
+		expect(await merchants.findOneByOrFail({id: merchant.id})).toMatchObject({siteVerdict: 'SAME'});
 	});
 });

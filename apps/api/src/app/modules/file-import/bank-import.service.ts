@@ -15,7 +15,12 @@ import type {
 	BankImportSummary,
 	ResolveBankImportDoubtfulRowRequest,
 } from '@wisp/contracts';
-import {BANK_IMPORT_MAX_IMPORTED_ACCOUNTS, UNKNOWN_BANK, bankNameKey} from '@wisp/contracts';
+import {
+	BANK_IMPORT_MAX_IMPORTED_ACCOUNTS,
+	BANK_IMPORT_NEVER_SENT_KINDS,
+	UNKNOWN_BANK,
+	bankNameKey,
+} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {Between, DataSource, EntityManager, FindOperator, FindOptionsSelect, In, IsNull, Not} from 'typeorm';
 
@@ -70,7 +75,7 @@ import {
 } from '@modules/banking/transactions/bank-transaction-persistence.service';
 import {answerImportReminders} from '@modules/import-reminders/import-reminder.service';
 
-import {BANK_IMPORT_NEVER_SENT_ROW_KINDS, BankImportDoubtfulRow} from './bank-import-doubtful-row.entity';
+import {BankImportDoubtfulRow} from './bank-import-doubtful-row.entity';
 import {BankImportLayoutService, previewOfRows, previewRow} from './bank-import-layout.service';
 import {BankImportRefusalError} from './bank-import-refusal.error';
 import {importRequestError} from './bank-import-request.error';
@@ -690,7 +695,7 @@ export class BankImportService {
 	async findNeverSentRows(ownerId: Account['id'], importId: BankImport['id']): Promise<BankImportNeverSentRow[]> {
 		const record = await this.findOwnedImport(ownerId, importId);
 		const rows = await this.dataSource.getRepository(BankImportDoubtfulRow).find({
-			where: {importId: record.id, kind: In([...BANK_IMPORT_NEVER_SENT_ROW_KINDS]), resolution: IsNull()},
+			where: {importId: record.id, kind: In([...BANK_IMPORT_NEVER_SENT_KINDS]), resolution: IsNull()},
 			order: {id: 'ASC'},
 		});
 		return rows
@@ -712,7 +717,7 @@ export class BankImportService {
 		const ids = [...new Set(rowIds)];
 		const found = await this.dataSource.getRepository(BankImportDoubtfulRow).find({
 			select: {id: true, bankAccountId: true},
-			where: {id: In(ids), importId: owned.id, kind: In([...BANK_IMPORT_NEVER_SENT_ROW_KINDS])},
+			where: {id: In(ids), importId: owned.id, kind: In([...BANK_IMPORT_NEVER_SENT_KINDS])},
 		});
 		if (found.length !== ids.length) throw importRequestError(404, 'row_not_found');
 		const accounts = await this.findOwnedAccounts(
@@ -737,7 +742,7 @@ export class BankImportService {
 				await refuseAccountsMovedSinceRead(manager, ownerId, accounts);
 				const rows = manager.getRepository(BankImportDoubtfulRow);
 				const current = await rows.find({
-					where: {id: In(ids), importId: record.id, kind: In([...BANK_IMPORT_NEVER_SENT_ROW_KINDS])},
+					where: {id: In(ids), importId: record.id, kind: In([...BANK_IMPORT_NEVER_SENT_KINDS])},
 					order: {id: 'ASC'},
 					lock: {mode: 'pessimistic_write'},
 				});

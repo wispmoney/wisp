@@ -6,6 +6,11 @@ import {Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {
+	BankTransactionCategorizationProviderError,
+	BankTransactionCategorizationUnavailableError,
+} from '@modules/banking/categorization/bank-transaction-categorization.provider';
+import {
+	CHECK_MERCHANT_SITES_JOB,
 	FETCH_MERCHANT_LOGO_JOB,
 	MERCHANT_LOGO_QUEUE,
 	RECONCILE_MERCHANT_LOGOS_JOB,
@@ -304,10 +309,33 @@ describe('Merchant logos', () => {
 		expect(await logos.findOneByOrFail({id: logo.id})).toMatchObject({status: 'PENDING', attempts: 1});
 	});
 
-	it('shows a logo only when the named website calls itself the brand, has the brand’s address and names it in its text, or the model was sure of a site that would not load', async () => {
+	it('hides a stored logo once its homepage’s script leads to a domain sale page, and keeps it while the script leads to the site’s own page', async () => {
+		const {agent} = await createOwner();
+		const {ids} = await storeNamedRows(agent, {
+			purchase: bankRow('2026-10-01', '-12.40', {description: 'Example Moved', transactionType: 'CARD_PAYMENT'}),
+		});
+		expect(await logoUrlOf(agent, ids.purchase)).toMatch(/^\/merchant-logos\//);
+		const logo = await logos.findOneByOrFail({domain: 'moved.example.test'});
+		expect(logo).toMatchObject({status: 'READY', homepageLoaded: true});
+
+		sources.outages.redirects.set(
+			'https://moved.example.test/start',
+			'https://forsale.example.test/forsale/moved.example.test?source=start',
+		);
+		sources.findLogo.mockClear();
+		await logos.update(logo.id, {retryAfter: new Date()});
+		await runJob({queue: MERCHANT_LOGO_QUEUE, job: FETCH_MERCHANT_LOGO_JOB, data: {logoId: logo.id}});
+
+		expect((await detailOf(agent, ids.purchase)).merchantLogoUrl).toBeNull();
+		expect(await logos.findOneByOrFail({id: logo.id})).toMatchObject({status: 'MISSING', attempts: 0});
+		expect(sources.findLogo).not.toHaveBeenCalled();
+	});
+
+	it('asks about each site that does not settle whose it is, and shows only the logos the answer confirms', async () => {
 		const {id, agent} = await createOwner();
 		sources.outages.hosts.add('exampleshop.test');
 		sources.outages.homepages.add('walled.example.test');
+		sources.verdicts.set('Example Tearoom', 'SAME').set('Other Example Shop', 'DIFFERENT');
 		const {ids} = await storeNamedRows(agent, {
 			unrelated: bankRow('2026-10-02', '-8.00', {
 				description: 'BEA, Betaalpas Other Example Shop,PAS123 NR:XX002, 02.10.26/09:00 Example City',
@@ -341,6 +369,34 @@ describe('Merchant logos', () => {
 			(logo) => logo?.status === 'READY',
 		);
 
+		await waitForIdleQueue(MERCHANT_LOGO_QUEUE);
+		const asked = sources.checkSites.mock.calls.flatMap(([inputs, askedFor]) => {
+			expect(askedFor).toBe(id);
+			return inputs.map(({correlationId: _merchant, ...input}) => input);
+		});
+		expect(asked.sort((a, b) => a.brand.localeCompare(b.brand))).toEqual([
+			{
+				name: 'Example Tearoom',
+				brand: 'Example Tearoom',
+				domain: 'exampletearoom.test',
+				place: 'Example City',
+				site: {names: ['Become a franchisee'], description: null, language: null},
+			},
+			{
+				name: 'Exampleshop',
+				brand: 'Exampleshop',
+				domain: 'exampleshop.test',
+				place: 'Example City',
+				site: {names: [], description: null, language: null},
+			},
+			{
+				name: 'Other Example Shop',
+				brand: 'Other Example Shop',
+				domain: 'other.example.test',
+				place: 'Example City',
+				site: {names: ['Unrelated Business'], description: 'Rolled steel for industry', language: 'de'},
+			},
+		]);
 		expect((await detailOf(agent, ids.unrelated)).merchantLogoUrl).toBeNull();
 		expect(sources.fetch).toHaveBeenCalledWith('https://other.example.test/', expect.anything());
 		expect(await logos.findOneByOrFail({domain: 'walled.example.test'})).toMatchObject({
@@ -366,6 +422,112 @@ describe('Merchant logos', () => {
 		expect(await logos.countBy({domain: 'example-shop-example-pay.deep.example.test'})).toBe(0);
 		expect(requestedAddresses().filter((value) => value.includes('deep.example.test'))).toEqual([]);
 		expect((await detailOf(agent, ids.deep)).merchantLogoUrl).toBeNull();
+	});
+
+	it('asks about a site again only when its words change, and shows the earlier answer until the new one arrives', async () => {
+		const {id, agent} = await createOwner();
+		const page = (description: string) =>
+			sources.setPage(
+				'https://mill.example.test/',
+				`<html lang="en"><title>Example Mill</title><meta property="og:description" content="${description}">`,
+			);
+		page('Flour and bread');
+		sources.verdicts.set('Example Mill', 'SAME');
+		const {ids} = await storeNamedRows(agent, {
+			purchase: bankRow('2026-10-01', '-12.40', {description: 'Example Mill', transactionType: 'CARD_PAYMENT'}),
+		});
+		const shownUrl = await logoUrlOf(agent, ids.purchase);
+		const logo = await logos.findOneByOrFail({domain: 'mill.example.test'});
+		const merchant = () => merchants.findOneByOrFail({accountId: id, key: 'example mill'});
+		const refresh = async () => {
+			await logos.update(logo.id, {retryAfter: new Date()});
+			await runJob({queue: MERCHANT_LOGO_QUEUE, job: FETCH_MERCHANT_LOGO_JOB, data: {logoId: logo.id}});
+			await waitForIdleQueue(MERCHANT_LOGO_QUEUE);
+			return (await detailOf(agent, ids.purchase)).merchantLogoUrl;
+		};
+		const reconcile = async () => {
+			await runJob({queue: MERCHANT_LOGO_QUEUE, job: RECONCILE_MERCHANT_LOGOS_JOB});
+			await waitForIdleQueue(MERCHANT_LOGO_QUEUE);
+		};
+		sources.checkSites.mockClear();
+
+		expect(await refresh()).toBe(shownUrl);
+		await reconcile();
+		expect(sources.checkSites).not.toHaveBeenCalled();
+
+		page('Rolled steel for industry');
+		sources.verdicts.set('Example Mill', 'DIFFERENT');
+		sources.outages.siteChecks = new BankTransactionCategorizationUnavailableError();
+		expect(await refresh()).toBe(shownUrl);
+		expect(sources.checkSites).toHaveBeenCalledTimes(1);
+		expect(await merchant()).toMatchObject({attempts: 0, retryAfter: null});
+
+		sources.outages.siteChecks = new BankTransactionCategorizationProviderError('unusable answer', true);
+		await reconcile();
+		expect(await merchant()).toMatchObject({siteVerdict: 'SAME', attempts: 1});
+		expect((await merchant()).retryAfter!.getTime()).toBeGreaterThan(Date.now() + DAY_MS / 2);
+		await reconcile();
+		expect(sources.checkSites).toHaveBeenCalledTimes(2);
+
+		sources.outages.siteChecks = null;
+		await merchants.update({accountId: id}, {retryAfter: new Date()});
+		await reconcile();
+		expect((await detailOf(agent, ids.purchase)).merchantLogoUrl).toBeNull();
+		expect(await merchant()).toMatchObject({siteVerdict: 'DIFFERENT', attempts: 0, retryAfter: null});
+
+		page('Bricks and tiles');
+		sources.outages.logoDevAnswers.set('mill.example.test', {status: 'none'});
+		sources.outages.siteChecks = new BankTransactionCategorizationProviderError('unusable answer', true);
+		await merchants.update({accountId: id}, {attempts: 2});
+		await refresh();
+		await reconcile();
+		expect(sources.checkSites).toHaveBeenCalledTimes(4);
+		expect(await merchant()).toMatchObject({siteVerdict: 'DIFFERENT', attempts: 0, retryAfter: null});
+
+		sources.outages.siteChecks = null;
+		sources.verdicts.set('Example Mill', 'SAME');
+		const {agent: other} = await createOwner();
+		const {ids: otherIds} = await storeNamedRows(other, {
+			purchase: bankRow('2026-10-01', '-9.00', {description: 'Example Mill', transactionType: 'CARD_PAYMENT'}),
+		});
+		expect(await logoUrlOf(other, otherIds.purchase)).toBe(shownUrl);
+	});
+
+	it('asks about the site of a merchant without payments once a payment to it arrives', async () => {
+		const {id: accountId, agent} = await createOwner();
+		const logo = await logos.save(
+			logos.create({
+				domain: 'returning.example.test',
+				status: 'READY',
+				version: 'a'.repeat(64),
+				siteTextVersion: 'read',
+				retryAfter: new Date(Date.now() + DAY_MS),
+			}),
+		);
+		await merchants.save({
+			accountId,
+			key: 'example returning',
+			status: 'IDENTIFIED',
+			brand: 'Example Returning',
+			domain: logo.domain,
+			logoId: logo.id,
+		});
+		sources.verdicts.set('Example Returning', 'SAME');
+		const check = () => runJob({queue: MERCHANT_LOGO_QUEUE, job: CHECK_MERCHANT_SITES_JOB, data: {accountId}});
+
+		await check();
+		expect(sources.checkSites).not.toHaveBeenCalled();
+
+		const {ids} = await storeNamedRows(agent, {
+			purchase: bankRow('2026-10-01', '-9.00', {
+				description: 'Example Returning',
+				transactionType: 'CARD_PAYMENT',
+			}),
+		});
+		await check();
+		expect((await detailOf(agent, ids.purchase)).merchantLogoUrl).toBe(
+			`/merchant-logos/${logo.id}/${logo.version}`,
+		);
 	});
 
 	it('gives up on a stored logo whose domain is not one a merchant may name, without requesting it', async () => {

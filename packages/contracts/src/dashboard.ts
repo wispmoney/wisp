@@ -155,16 +155,7 @@ export const BREAKDOWN_DIMENSIONS = ['category', 'source', 'allCategories'] as c
 export type BreakdownDimension = (typeof BREAKDOWN_DIMENSIONS)[number];
 
 /** `GET /bank-transactions/breakdown` query. */
-export type BankTransactionBreakdownQuery = {
-	interval: BreakdownInterval;
-	by: BreakdownDimension;
-	/** Any day in the first period; the period starts on the first day of its week, month, quarter or year. */
-	from: string;
-	/** The last day to count, on or before `asOf`. */
-	to: string;
-	/** The client's local date. A period is complete only once it has ended before this day. */
-	asOf: string;
-};
+export type BankTransactionBreakdownQuery = BankTransactionCashFlowQuery & {by: BreakdownDimension};
 
 export type BankTransactionBreakdownPart = {
 	/** The category (`UNCATEGORIZED` for a row with none or one the AI could not place), or for income the source: its merchant group, else its merchant key or display name, which the list's `incomeSource` filter takes. */
@@ -220,12 +211,7 @@ export const SPENDING_COMPARISONS = ['usual', 'previous', 'lastYear'] as const;
 export type SpendingComparison = (typeof SPENDING_COMPARISONS)[number];
 
 /** `GET /bank-transactions/period-spending` query. */
-export type PeriodSpendingQuery = {
-	interval: PeriodInterval;
-	/** Any day in the period; the first day of a custom range. */
-	period: string;
-	/** The last day of a custom range, on or after `period`; only with `custom`. */
-	to?: string;
+export type PeriodSpendingQuery = ReportPeriodQuery & {
 	/** The client's local date, on or after the period's first day. */
 	asOf: string;
 };
@@ -737,9 +723,6 @@ export const scopableBreakdownQuerySchema = periodScopable<BankTransactionBreakd
 	RANGE_KEYS,
 ) satisfies z.ZodType<PeriodScopable<BankTransactionBreakdownQuery, 'from' | 'to'>>;
 
-export const periodSpendingQuerySchema = withCustomPeriodEnd(
-	reportPeriodQueryObject,
-) satisfies z.ZodType<PeriodSpendingQuery>;
 export const scopablePeriodSpendingQuerySchema = periodScopableReportQuery<PeriodSpendingQuery>(
 	reportPeriodQueryObject,
 ) satisfies z.ZodType<PeriodScopable<PeriodSpendingQuery, keyof ReportPeriodQuery>>;

@@ -20,11 +20,11 @@ How `src/app/modules/banking/merchant-logos/` finds, trusts, stores and serves a
 
 One `merchant-logos` queue, concurrency 1.
 
-1. A sync adds the merchants of the rows it wrote without ever failing on it; the hourly reconcile adds those of all rows and retries due logos.
+1. A sync adds the merchants of the rows it wrote without ever failing on it; the hourly reconcile adds those of all rows and retries due logos and site checks.
 2. Rows of explicit transfer text (`isTransferDescriptionMerchantKey`) are excluded before choosing evidence rows, so older business evidence still counts; a key with only those rows becomes `NONE` without AI. Identification sends one user's merchants per call (`src/app/modules/banking/categorization/providers/claude-merchant-contract.json`) with no amounts, dates or references; a business or payment service with a brand becomes `IDENTIFIED`, the rest `NONE`. Every answer also stores the model's `kind` (`MERCHANT_KINDS`), so a person and an unclear name, both `NONE`, stay apart for recurring detection. A returned domain is kept only when `toMerchantDomain` accepts it (a registrable domain or one short label below it; `src/app/modules/banking/merchant-logos/merchant-domain.spec.ts`). Anything else is stored as no domain, with no lookup, fetch, logo.dev or favicon request: a crafted payment description could otherwise make the model answer a hostname whose labels carry the owner's other merchant names to an attacker's name server. A business also gets its `company`: the business that sells the brand. A payment service's company is always its brand, so money it moved never joins another business's group. A business brand keeps the first company recorded for it per user: the model can name another for a second key, which would split its spending.
 3. Fetch per domain (below). Failures retry a few times, then become `MISSING` with a recheck; `READY` logos refresh too (schedule in `src/app/modules/banking/merchant-logos/merchant-logo.service.ts`).
 
-Identification calls the Anthropic API under categorization's failure rule (`docs/categorization.md` § Calls and failure handling). An unavailable API leaves merchants pending without an attempt; any other failure, including an unusable answer, counts as an attempt. Every billed reply writes a usage record under the merchants' account, as categorization's calls do. A merchant whose every row waits for its owner's AI allowance stays pending, unsent, until one of them leaves the wait (`docs/ai-limits.md`).
+Identification and the site check call the Anthropic API under categorization's failure rule (`docs/categorization.md` § Calls and failure handling). An unavailable API leaves merchants waiting without an attempt; any other failure, including an unusable answer, counts as an attempt. Every billed reply writes a usage record under the merchants' account, as categorization's calls do. A merchant whose every row waits for its owner's AI allowance stays pending, unsent, until one of them leaves the wait (`docs/ai-limits.md`).
 
 ## Choosing the image
 
@@ -42,20 +42,19 @@ Handled traps; keep them tested:
 - Icon URLs that return HTML with 200 fail to decode and the next candidate runs. Blank results (white mark on transparency), animations and tiny sources are rejected.
 - logo.dev can return a site's large link-preview picture as its logo. `isAdvertPicture` rejects a wide picture whose corners are filled and whose whole area has many colours: the filled wide signs measured had 60 at most, the one advert 420. A refresh never keeps a stored one.
 - BMP-only ICOs use the encoder's own decoder; sharp reads none.
-- A parked or for-sale homepage ends as `MISSING` (hiding any stored logo) and skips logo.dev.
+- A parked or for-sale homepage ends as `MISSING` (hiding any stored logo) and skips logo.dev. A page that only redirects by script is followed one step to tell. Sale pages can refuse the fetcher, so another site's sale address for the domain is enough (`isDomainSaleAddress`).
 
 ## Trust rules
 
-The model can name a plausible domain that belongs to someone else, so only the site's own words confirm it (`chooseMerchantLogos`, `siteMatchesBrand`):
+The model can name a domain that belongs to someone else, such as a namesake company (`needsSiteCheck`, `chooseMerchantLogos`):
 
-- Site names come from the same homepage fetch as the image.
-- If the site states names, one must spell the brand in whole tokens: a run of consecutive tokens, joined, equals the brand's joined tokens, or for a brand of six or more characters its trailing-s variant ("Example Shop" matches "ExampleShop Online", "Example Mart" not "Example Martin Plumbing"). Never prefix or substring matching (`src/app/modules/banking/merchant-logos/merchant-site.spec.ts`).
-- Site whose names leave the brand out ("Become a franchisee"): the domain's first label spells the whole brand and the page text spells that label in whole tokens (`textNamesDomain`). A lapsed domain passes the first while it serves spam; addresses in the text don't count.
-- Sub-brand on a parent's site: confident domain and a site name spelling the domain's **first** label, joined or as initials; later labels can be a public suffix (`co` in `.co.uk`) that any two-word name's initials spell.
-- Product on its company's site: the merchant's `company` spells (joined tokens) the brand of another merchant whose own rules confirmed the same logo, however the product's own check went. A company whose merchant points at another site lends nothing.
-- Loaded, no names: hostname spelling or a confident domain. Homepage not loaded: confident domain only. Otherwise a site naming itself something else never confirms, however confident the domain (a lapsed domain serving spam).
+- A merchant is clear when the model was sure of the domain and the site's names spell the brand, or the site states none or did not load.
+- A name spells the brand in whole tokens (`siteMatchesBrand`): a run of consecutive tokens, joined, equals the brand's joined tokens, or for a brand of six or more characters its trailing-s variant ("Example Shop" matches "ExampleShop Online", "Example Mart" not "Example Martin Plumbing").
+- Every other merchant is doubtful, even when a guessed site spells the brand. The site check (`checkSites`, `src/app/modules/banking/categorization/providers/claude-merchant-site-contract.json`) asks the AI whose site it is, sending only the payee name, brand, domain, place and the site's names, description and language. Only `SAME` shows a logo, even when the brand has one elsewhere.
+- `checkedSiteTextVersion` is the `siteTextVersion` a merchant was judged on. When a refresh changes the site's words, Wisp asks again; the earlier answer holds until then.
+- Product on its company's site: the merchant's `company` spells (joined tokens) the brand of another merchant whose own logo on that site shows, whatever the product's own answer. A company on another site lends nothing.
 - Token-run scans stop once no spelling starts with the run, or a long title costs quadratic time on the event loop.
-- A refresh without the homepage keeps the stored logo and its confirming names (never an error page's), replacing it only with one at least as sharp.
+- A refresh without the homepage keeps the stored logo and the site's words (never an error page's), replacing it only with one at least as sharp.
 - Merchants of one brand (joined tokens) show its best trusted logo: colour before `monochrome`, then larger source; on a tie a merchant keeps its own.
 
 ## Fetching and rendering safety

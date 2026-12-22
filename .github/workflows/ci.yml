@@ -26,7 +26,6 @@ jobs:
             web: ${{ steps.paths.outputs.web }}
             ops: ${{ steps.paths.outputs.ops }}
             e2e: ${{ steps.paths.outputs.e2e }}
-            corpus: ${{ steps.paths.outputs.corpus }}
             api_image: ${{ steps.paths.outputs.api_image }}
             api_main: ${{ steps.paths.outputs.api_main }}
         steps:
@@ -67,7 +66,6 @@ jobs:
                   api=$(touched "$api_base" '^(apps/api|packages/contracts)/|^\.dockerignore$')
                   web=$(touched "$web_base" '^(apps/web|packages/contracts)/|^\.dockerignore$')
                   ops=$(touched "$ops_base" '^ops/')
-                  corpus=$(touched "$api_base" '^apps/api/src/app/modules/file-import/|^apps/api/src/app/modules/banking/(bank-transaction-matcher|file-account-balance|banking\.utils)\.ts$|^apps/api/test/corpus/|^packages/contracts/src/banks\.ts$')
                   e2e=false
                   if [[ $api == true || $web == true ]]; then e2e=true; fi
                   api_image=$api api_main=''
@@ -79,7 +77,7 @@ jobs:
                           api_image=true api_main=''
                       fi
                   fi
-                  printf 'api=%s\nweb=%s\nops=%s\ne2e=%s\ncorpus=%s\napi_image=%s\napi_main=%s\n' "$api" "$web" "$ops" "$e2e" "$corpus" "$api_image" "$api_main" | tee -a "$GITHUB_OUTPUT"
+                  printf 'api=%s\nweb=%s\nops=%s\ne2e=%s\napi_image=%s\napi_main=%s\n' "$api" "$web" "$ops" "$e2e" "$api_image" "$api_main" | tee -a "$GITHUB_OUTPUT"
 
     docs:
         name: Docs check
@@ -119,8 +117,8 @@ jobs:
             - name: Check repository rules
               run: node .github/scripts/check-repo.mjs
 
-            - name: Test the comment check
-              run: node --test .github/scripts/check-comments.test.mjs
+            - name: Test the comment check and the output the checks share
+              run: node --test .github/scripts/check-comments.test.mjs .github/scripts/checker.test.mjs
 
             - name: Check comments
               run: node .github/scripts/check-comments.mjs
@@ -186,7 +184,7 @@ jobs:
 
             - name: Check deploy scripts and Compose files
               run: |
-                  shellcheck -x ops/deploy.sh ops/install.sh ops/backup.sh ops/targets/*.env ops/staging/wisp-staging-refresh.sh ops/ghcr-retention.sh ops/sync-pins.sh ops/wisp-api-egress.sh ops/restore-drill.sh ops/failure-email.sh ops/wisp-staging-copy.sh ops/wisp-staging-copy-serve.sh ops/wizard.sh ops/release-trigger.sh ops/test-deploy.sh ops/test-sync-pins.sh ops/test-backup.sh ops/test-release-trigger.sh ops/test-staging-compose.sh .github/scripts/check-changed.sh apps/web/scripts/e2e-compose.sh .github/scripts/move-tag.sh .github/scripts/move-tag.test.sh .github/scripts/released-revision.sh .github/scripts/last-passed-main.sh .github/scripts/released-digest.sh .github/scripts/released-is-current.sh .github/scripts/released-is-current.test.sh .github/scripts/secret-scan-range.sh .github/scripts/secret-scan-range.test.sh .github/scripts/select-api-image.sh
+                  shellcheck -x ops/deploy.sh ops/install.sh ops/backup.sh ops/targets/*.env ops/staging/wisp-staging-refresh.sh ops/ghcr-retention.sh ops/sync-pins.sh ops/wisp-api-egress.sh ops/restore-drill.sh ops/failure-email.sh ops/wisp-staging-copy.sh ops/wisp-staging-copy-serve.sh ops/wizard.sh ops/release-trigger.sh ops/test-helpers.sh ops/test-deploy.sh ops/test-sync-pins.sh ops/test-backup.sh ops/test-release-trigger.sh ops/test-staging-compose.sh .github/scripts/check-changed.sh apps/web/scripts/e2e-compose.sh .github/scripts/move-tag.sh .github/scripts/move-tag.test.sh .github/scripts/released-revision.sh .github/scripts/last-passed-main.sh .github/scripts/released-digest.sh .github/scripts/ghcr.sh .github/scripts/released-image.test.sh .github/scripts/released-is-current.sh .github/scripts/released-is-current.test.sh .github/scripts/secret-scan-range.sh .github/scripts/secret-scan-range.test.sh .github/scripts/select-api-image.sh
                   export WISP_API_IMAGE=api WISP_WEB_IMAGE=web DB_USERNAME=u DB_PASSWORD=p DB_NAME=d WISP_PRODUCTION_ENV_FILE=/dev/null ENABLE_BANKING_PRIVATE_KEY_HOST_PATH=/dev/null
                   docker compose -f ops/production.compose.yml config -q
                   docker run --rm -v "$PWD/ops/Caddyfile:/etc/caddy/Caddyfile:ro" "$(docker compose -f ops/production.compose.yml config --images caddy)" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
@@ -202,6 +200,7 @@ jobs:
                   ops/test-release-trigger.sh
                   .github/scripts/move-tag.test.sh
                   .github/scripts/released-is-current.test.sh
+                  .github/scripts/released-image.test.sh
                   .github/scripts/secret-scan-range.test.sh
 
     api-lint-format:
@@ -296,7 +295,7 @@ jobs:
         name: API real-file corpus
         runs-on: ubuntu-latest
         needs: [changes]
-        if: needs.changes.outputs.corpus == 'true'
+        if: needs.changes.outputs.api == 'true'
         env:
             HAS_KEY: ${{ secrets.CORPUS_DEPLOY_KEY != '' }}
             NO_SECRETS: ${{ github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.actor == 'dependabot[bot]') }}

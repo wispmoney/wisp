@@ -62,3 +62,17 @@ export type MerchantIdentification = {
 	domain: string | null;
 	domainConfident: boolean;
 };
+
+export const MERCHANT_SITE_VERDICTS = ['SAME', 'DIFFERENT', 'UNCLEAR'] as const;
+export type MerchantSiteVerdict = (typeof MERCHANT_SITE_VERDICTS)[number];
+
+export type MerchantSiteCheckInput = {
+	correlationId: string;
+	name: string;
+	brand: string;
+	domain: string;
+	place: string | null;
+	site: {names: readonly string[]; description: string | null; language: string | null};
+};
+
+export type MerchantSiteCheck = {correlationId: string; verdict: MerchantSiteVerdict};

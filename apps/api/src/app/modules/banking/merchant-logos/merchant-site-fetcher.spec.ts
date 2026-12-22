@@ -112,6 +112,19 @@ describe('MerchantSiteFetcher', () => {
 		expect(other.send).toHaveBeenCalledTimes(1);
 	});
 
+	it('names the address that refused the request after a redirect', async () => {
+		const fake = network([
+			{status: 302, headers: {location: 'https://forsale.example.test/forsale/shop.example.test'}},
+			{status: 403},
+		]);
+		await expect(
+			new MerchantSiteFetcher(fake).fetch('https://shop.example.test/', fetchOptions),
+		).rejects.toMatchObject({
+			code: 'fetch_failed',
+			url: 'https://forsale.example.test/forsale/shop.example.test',
+		});
+	});
+
 	it('bounds redirect chains', async () => {
 		const fake = network(Array.from({length: 6}, () => ({status: 302, headers: {location: '/loop'}})));
 		await expect(
