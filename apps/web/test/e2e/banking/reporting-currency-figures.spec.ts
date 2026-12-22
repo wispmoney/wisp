@@ -17,6 +17,7 @@ import {
 import {API_URL, APP_ORIGIN_HEADERS, expect, home, test} from '../../fixtures';
 import {fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
+import {skipClock} from '../../utils/clock';
 import {leftOverFigure, spentFigure} from '../../utils/insights';
 
 const QUESTION = 'Which currency should totals use?';
@@ -296,7 +297,7 @@ test.describe('Home and Insights figures while the main currency changes', () =>
 
     const changed = await chooseElsewhere(page, 'USD');
     expect(((await changed.json()) as ReportingCurrency).recalculating).toBe(true);
-    await page.clock.fastForward(5 * 60_000 + 1_000);
+    await skipClock(page, 5 * 60_000 + 1_000);
 
     await expect(page.getByRole('heading', {name: 'Recalculating totals in USD'})).toBeVisible();
     await expect(home(page).monthBand).toBeHidden();

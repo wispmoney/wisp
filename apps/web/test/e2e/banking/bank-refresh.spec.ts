@@ -38,6 +38,7 @@ import {
   reopenTab,
   watchConnections,
 } from '../../utils/bank-refresh';
+import {runClock} from '../../utils/clock';
 import {createHookHarness} from '../../utils/hook-harness';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -301,7 +302,7 @@ test.describe('refreshing banks while the app is used', () => {
     }
     await page.clock.resume();
     await expect(page.getByRole('status').filter({hasText: /^Offline/})).toHaveCount(0);
-    await page.clock.runFor(60_000);
+    await runClock(page, 60_000);
     expect(requests).toBe(1);
     await reopenTab(page);
     await expect.poll(() => requests).toBe(2);

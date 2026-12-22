@@ -14,6 +14,7 @@ import {
   holdRequests,
   mockApi,
 } from '../../utils/api-mocks';
+import {skipClock} from '../../utils/clock';
 import {boxOf} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -199,7 +200,7 @@ test.describe('Connect a bank from Add data', () => {
     await errorReply(page, '**/bank-connections/aspsps', {
       body: {statusCode: 500, message: 'Unavailable'},
     });
-    await page.clock.fastForward('01:01:00');
+    await skipClock(page, '01:01:00');
     const refresh = page.waitForResponse('**/bank-connections/aspsps');
     await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
     expect((await refresh).status()).toBe(500);
