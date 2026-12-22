@@ -7,9 +7,9 @@ import {DataSource} from 'typeorm';
 
 import {McpController} from '@modules/banking/api/mcp.controller';
 
-import {getApp, getSessionCookie, webOrigin, withRequestLimitsE2e} from '../../setup/e2e.setup';
+import {getApp, webOrigin, withRequestLimitsE2e} from '../../setup/e2e.setup';
 import {listenOnLoopback} from '../../utils/http-server';
-import {createAccessToken, mcpUrl} from '../../utils/mcp-utils';
+import {createAccessToken, mcpUrl, sessionCookieOf} from '../../utils/mcp-utils';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
 import {expectSessionsUntouched} from '../../utils/session-monitor';
@@ -26,16 +26,8 @@ describe('Hosted MCP requests', () => {
 	beforeAll(listenOnLoopback);
 
 	async function signedInCaller() {
-		const [owner, {credentials}] = [await createOwner(), await createOwner()];
-		const logIn = async () => {
-			const response = await request(getApp().getHttpServer())
-				.post('/auth/login')
-				.set('Origin', webOrigin())
-				.send({email: credentials.email, password: credentials.password})
-				.expect(200);
-			return getSessionCookie(response)!.split(';')[0];
-		};
-		const [cookie, staleCookie] = [await logIn(), await logIn()];
+		const [owner, other] = [await createOwner(), await createOwner()];
+		const [cookie, staleCookie] = [await sessionCookieOf(other), await sessionCookieOf(other)];
 		await request(getApp().getHttpServer())
 			.post('/auth/logout')
 			.set('Origin', webOrigin())

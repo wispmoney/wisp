@@ -7,7 +7,7 @@ import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
-import {countWrites} from '../../utils/migration-utils';
+import {rerunAndCountWrites} from '../../utils/migration-utils';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 describe('StoreSkippedCategorizationStatus migration', () => {
@@ -71,18 +71,13 @@ describe('StoreSkippedCategorizationStatus migration', () => {
 		];
 		expect(await rows()).toEqual(migrated);
 		expect(await fingerprints()).toEqual(untouched);
-		const rerunner = dataSource.createQueryRunner();
-		await rerunner.startTransaction();
-		try {
-			expect(
-				await countWrites(rerunner, ['bank_transactions'], () =>
-					new StoreSkippedCategorizationStatus20261207090000().up(rerunner),
-				),
-			).toBe(0);
-		} finally {
-			await rerunner.rollbackTransaction();
-			await rerunner.release();
-		}
+		expect(
+			await rerunAndCountWrites(
+				dataSource,
+				['bank_transactions'],
+				new StoreSkippedCategorizationStatus20261207090000(),
+			),
+		).toBe(0);
 
 		await run('down');
 		expect(await rows()).toEqual(before);

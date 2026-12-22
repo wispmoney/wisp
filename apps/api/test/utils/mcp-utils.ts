@@ -3,8 +3,9 @@ import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/st
 import {CallToolResultSchema} from '@modelcontextprotocol/sdk/types.js';
 import type {CreatedPersonalAccessToken} from '@wisp/contracts';
 import {AddressInfo} from 'node:net';
+import request from 'supertest';
 
-import {getApp} from '../setup/e2e.setup';
+import {getApp, getSessionCookie, webOrigin} from '../setup/e2e.setup';
 import {ORIGIN} from './origin';
 import {TestOwner} from './owner';
 
@@ -15,6 +16,15 @@ type Arguments = Record<string, unknown>;
 
 export function mcpUrl(): URL {
 	return new URL(`http://127.0.0.1:${(getApp().getHttpServer().address() as AddressInfo).port}/mcp`);
+}
+
+export async function sessionCookieOf({credentials}: Pick<TestOwner, 'credentials'>): Promise<string> {
+	const response = await request(getApp().getHttpServer())
+		.post('/auth/login')
+		.set('Origin', webOrigin())
+		.send({email: credentials.email, password: credentials.password})
+		.expect(200);
+	return getSessionCookie(response)!.split(';')[0];
 }
 
 export async function createAccessToken({

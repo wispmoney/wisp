@@ -16,12 +16,12 @@ import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {addDays} from '@modules/banking/banking.utils';
 
 import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
-import {getApp, getSessionCookie, webOrigin} from '../../setup/e2e.setup';
+import {getApp} from '../../setup/e2e.setup';
 import {connectBank, mockBankProvider, synchronizeQueued} from '../../utils/bank-provider';
 import {listenOnLoopback} from '../../utils/http-server';
-import {connectMcpClient, createAccessToken} from '../../utils/mcp-utils';
+import {connectMcpClient, createAccessToken, sessionCookieOf} from '../../utils/mcp-utils';
 import {md5} from '../../utils/md5';
-import {TestOwner, createOwner} from '../../utils/owner';
+import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 import {expectSessionsUntouched} from '../../utils/session-monitor';
 
@@ -176,15 +176,6 @@ describe('Hosted MCP tools', () => {
 				({name}: {name: string}) => name === 'Example Other Subscription',
 			).key as string,
 		};
-	}
-
-	async function sessionCookieOf({credentials}: TestOwner) {
-		const response = await request(getApp().getHttpServer())
-			.post('/auth/login')
-			.set('Origin', webOrigin())
-			.send({email: credentials.email, password: credentials.password})
-			.expect(200);
-		return getSessionCookie(response)!.split(';')[0];
 	}
 
 	async function readTools(

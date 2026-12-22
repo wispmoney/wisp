@@ -9,7 +9,7 @@ import {RecurringSnapshot} from '@modules/banking/recurring/recurring-snapshot.e
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
-import {countWrites} from '../../utils/migration-utils';
+import {rerunAndCountWrites} from '../../utils/migration-utils';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const descriptionOnly = (bookingDate: string, description: string, merchantKey: string) =>
@@ -72,18 +72,13 @@ describe('RefreshBankTransactionMerchantKeysForDescriptionLegalForms migration',
 			}
 		};
 		await run();
-		const rerunner = dataSource.createQueryRunner();
-		await rerunner.startTransaction();
-		try {
-			expect(
-				await countWrites(rerunner, ['bank_transactions', 'merchants'], () =>
-					new RefreshBankTransactionMerchantKeysForDescriptionLegalForms20261219230000().up(rerunner),
-				),
-			).toBe(0);
-		} finally {
-			await rerunner.rollbackTransaction();
-			await rerunner.release();
-		}
+		expect(
+			await rerunAndCountWrites(
+				dataSource,
+				['bank_transactions', 'merchants'],
+				new RefreshBankTransactionMerchantKeysForDescriptionLegalForms20261219230000(),
+			),
+		).toBe(0);
 		expect(await unrelatedTables()).toEqual(unrelatedBefore);
 
 		const rows = await transactions.find({

@@ -7,7 +7,7 @@ import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
-import {countWrites} from '../../utils/migration-utils';
+import {rerunAndCountWrites} from '../../utils/migration-utils';
 
 const card = (name: string, reference: string) =>
 	`BEA, Google Pay ${name},PAS123 NR:${reference}, 06.01.26/22:30 EXAMPLETOWN`;
@@ -40,18 +40,13 @@ describe('RefreshBankTransactionMerchantKeysForGluedTerminalNumbers migration', 
 			}
 		};
 		await run();
-		const rerunner = app.get(DataSource).createQueryRunner();
-		await rerunner.startTransaction();
-		try {
-			expect(
-				await countWrites(rerunner, ['bank_transactions'], () =>
-					new RefreshBankTransactionMerchantKeysForGluedTerminalNumbers20261122120000().up(rerunner),
-				),
-			).toBe(0);
-		} finally {
-			await rerunner.rollbackTransaction();
-			await rerunner.release();
-		}
+		expect(
+			await rerunAndCountWrites(
+				app.get(DataSource),
+				['bank_transactions'],
+				new RefreshBankTransactionMerchantKeysForGluedTerminalNumbers20261122120000(),
+			),
+		).toBe(0);
 
 		expect(await transactions.findOneByOrFail({id: glued.id})).toMatchObject({
 			merchantKey: 'EXPENSE:example burger',

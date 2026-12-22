@@ -62,7 +62,7 @@ describe('Operator stats', () => {
 	}
 
 	async function importRow(agent: TestAgent, day: number, amount: string, file = camt053) {
-		now.mockReturnValue(ACTIVATION);
+		now.mockReturnValue(onDay(day));
 		const {body} = await importFile(
 			agent,
 			Buffer.from(file([{entries: [{amount, indicator: 'DBIT', bookingDate: '2026-02-20'}]}])),
