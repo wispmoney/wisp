@@ -27,7 +27,11 @@ import {type ReportingOwner, totalsCurrency} from '../amount-conversion/reportin
 import {CARD_PREFIX_PATTERN, normalizeBankTransactionText} from '../bank-transaction-display';
 import {BankTransaction} from '../bank-transaction.entity';
 import {addDays} from '../banking.utils';
-import {getBankTransactionMerchantKey, getMerchantKeyName} from '../categorization/bank-transaction-merchant-key';
+import {
+	getBankTransactionMerchantKey,
+	getMerchantKeyName,
+	stripTillCode,
+} from '../categorization/bank-transaction-merchant-key';
 import {merchantError} from '../errors/banking.error';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
 import {MERCHANT_STATUSES, Merchant} from '../merchant-logos/merchant.entity';
@@ -406,6 +410,7 @@ export class MerchantSpendingService {
 			.select(`${SQL_MERCHANT_KEY_NAME} COLLATE "C"`, 'key')
 			.addSelect('"transaction"."counterpartyName"', 'payee')
 			.addSelect(displayName, 'displayName')
+			.addSelect('"transaction"."transactionType"', 'transactionType')
 			.addSelect('COUNT(*)::int', 'count')
 			.andWhere(`"transaction"."merchantKey" IS NOT NULL AND NOT ${SQL_INTERNAL}`)
 			.andWhere(`("transaction"."counterpartyName" IS NOT NULL OR ${displayName} IS NOT NULL)`)
@@ -417,7 +422,8 @@ export class MerchantSpendingService {
 			)
 			.groupBy('1')
 			.addGroupBy('2')
-			.addGroupBy('3');
+			.addGroupBy('3')
+			.addGroupBy('4');
 		applyBankTransactionFilters(payees, filters);
 		if (shownAccountsOnly) payees.andWhere(`NOT ${SQL_HIDDEN_ACCOUNT}`);
 		// PostgreSQL: a key compared in the default collation can use the merchants key index.
@@ -590,7 +596,13 @@ function toGroup(
 // JavaScript: `\s` matches these spaces; PostgreSQL's `\s` doesn't.
 const JS_WHITESPACE = '[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]';
 
-type PayeeRow = {key: string; payee: string | null; displayName: string | null; count: number};
+type PayeeRow = {
+	key: string;
+	payee: string | null;
+	displayName: string | null;
+	transactionType: string | null;
+	count: number;
+};
 
 function countPayeeNames(rows: PayeeRow[]): Map<string, Map<string, number>> {
 	const byKey = new Map<string, Map<string, number>>();
@@ -607,8 +619,14 @@ function countPayeeNames(rows: PayeeRow[]): Map<string, Map<string, number>> {
 function getPayeeName(row: PayeeRow): string | null {
 	const counterparty = normalizeBankTransactionText(row.payee);
 	const key =
-		counterparty && getBankTransactionMerchantKey({counterpartyName: counterparty, creditDebitIndicator: 'DBIT'});
-	if (counterparty && getMerchantKeyName(key) === row.key) return counterparty;
+		counterparty &&
+		getBankTransactionMerchantKey({
+			counterpartyName: counterparty,
+			transactionType: row.transactionType,
+			creditDebitIndicator: 'DBIT',
+		});
+	if (counterparty && getMerchantKeyName(key) === row.key)
+		return stripTillCode(counterparty, {transactionType: row.transactionType});
 	return normalizeBankTransactionText(row.displayName);
 }
 

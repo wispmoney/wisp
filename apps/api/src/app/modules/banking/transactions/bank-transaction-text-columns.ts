@@ -5,6 +5,7 @@ import {getBankTransactionMerchantKey} from '../categorization/bank-transaction-
 type BankTransactionText = {
 	description?: string | null;
 	counterpartyName?: string | null;
+	transactionType?: string | null;
 	creditDebitIndicator: CreditDebitIndicator;
 };
 
