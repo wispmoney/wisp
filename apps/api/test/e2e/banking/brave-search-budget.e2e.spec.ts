@@ -1,17 +1,13 @@
 import {type MessageCreateParamsNonStreaming, Messages} from '@anthropic-ai/sdk/resources/messages';
-import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {BankTransaction as BankTransactionResponse} from '@wisp/contracts';
-import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
 import {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
 import {Clock} from '@core/time/clock';
-import {Account} from '@modules/account/account.entity';
 import {BraveWebSearchClient} from '@modules/banking/categorization/providers/brave-web-search.client';
 
-import {camt053} from '../../fixtures/statement-file.fixture';
+import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
 import {
 	enableAiCategorizationE2e,
 	enableAiCategorizationWebSearchE2e,
@@ -20,8 +16,15 @@ import {
 	limitBraveSearchesE2e,
 	startNewAccountsFileFirstE2e,
 } from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {
+	allCompleted,
+	completedOrWaiting,
+	importEntries,
+	listedRows,
+	modelSpend,
+	setBankSync,
+} from '../../utils/ai-categorization';
+import {createOwner} from '../../utils/owner';
 import {waitFor} from '../../utils/wait-utils';
 
 enableAiCategorizationE2e();
@@ -64,16 +67,12 @@ const search = jest.spyOn(BraveWebSearchClient.prototype, 'search').mockResolved
 describe('Brave search budgets', () => {
 	jest.setTimeout(30_000);
 
-	let app: INestApplication<Server>;
-	let accounts: Repository<Account>;
 	let usageRecords: Repository<AiUsageRecord>;
 	let now: jest.SpyInstance<Date, []>;
 
 	beforeAll(() => {
-		app = getApp();
-		accounts = app.get<Repository<Account>>(getRepositoryToken(Account));
-		usageRecords = app.get<Repository<AiUsageRecord>>(getRepositoryToken(AiUsageRecord));
-		now = jest.spyOn(app.get(Clock), 'now');
+		usageRecords = getApp().get<Repository<AiUsageRecord>>(getRepositoryToken(AiUsageRecord));
+		now = jest.spyOn(getApp().get(Clock), 'now');
 	});
 
 	beforeEach(() => {
@@ -87,38 +86,23 @@ describe('Brave search budgets', () => {
 		now.mockImplementation(() => new Date(`${day}T12:00:00Z`));
 	}
 
-	async function createOwner({bankSync = false} = {}): Promise<TestAgent> {
-		return (await createAccount({bankSync})).agent;
-	}
-
-	async function createAccount({bankSync = false} = {}): Promise<{id: string; agent: TestAgent}> {
-		const {id, agent} = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		if (bankSync) await accounts.update(id, {bankSyncEnabled: true});
-		return {id, agent};
-	}
-
-	async function importMerchants(agent: TestAgent, iban: string, names: readonly string[]): Promise<void> {
-		const entries = names.map((info, index) => ({
-			amount: '10.00',
-			indicator: 'DBIT' as const,
-			bookingDate: `2026-02-${String(index + 10)}`,
-			info,
-		}));
-		await agent
-			.post('/bank-imports')
-			.attach('files', Buffer.from(camt053([{iban, entries}])), 'statement.xml')
-			.expect(201);
-	}
-
-	async function transactions(agent: TestAgent): Promise<BankTransactionResponse[]> {
-		return ((await agent.get('/bank-transactions').expect(200)).body as {transactions: BankTransactionResponse[]})
-			.transactions;
+	function importMerchants(agent: TestAgent, iban: string, names: readonly string[]): Promise<void> {
+		return importEntries(
+			agent,
+			iban,
+			names.map((info, index) => ({
+				amount: '10.00',
+				indicator: 'DBIT',
+				bookingDate: `2026-02-${String(index + 10)}`,
+				info,
+			})),
+		);
 	}
 
 	async function categorized(agent: TestAgent, count: number): Promise<void> {
 		await waitFor(
-			() => transactions(agent),
-			(rows) => rows.length === count && rows.every(({categoryStatus}) => categoryStatus === 'COMPLETED'),
+			() => listedRows(agent),
+			(rows) => rows.length === count && allCompleted(rows),
 		);
 	}
 
@@ -127,12 +111,12 @@ describe('Brave search budgets', () => {
 
 	it("searches for free accounts' lookups until the month's free budget is used, then keeps the first answer without a search", async () => {
 		setToday('2026-03-15');
-		const first = await createOwner();
-		const second = await createOwner();
+		const {agent: first} = await createOwner();
+		const {agent: second} = await createOwner();
 
-		await importMerchants(first, 'NL91ABNA0417164300', ['Example Bookshop', 'Example Bakery']);
+		await importMerchants(first, EXAMPLE_IBAN, ['Example Bookshop', 'Example Bakery']);
 		await categorized(first, 2);
-		await importMerchants(second, 'DE89370400440532013000', ['Example Florist', 'Example Cafe']);
+		await importMerchants(second, OTHER_EXAMPLE_IBAN, ['Example Florist', 'Example Cafe']);
 		await categorized(second, 2);
 
 		expect(search).toHaveBeenCalledTimes(2);
@@ -142,14 +126,15 @@ describe('Brave search budgets', () => {
 
 	it("searches for an account with bank sync up to the subscriber budget, after free accounts' budget is used", async () => {
 		setToday('2026-04-15');
-		const free = await createOwner();
-		await importMerchants(free, 'NL91ABNA0417164300', ['Example Bookshop', 'Example Bakery', 'Example Florist']);
+		const {agent: free} = await createOwner();
+		await importMerchants(free, EXAMPLE_IBAN, ['Example Bookshop', 'Example Bakery', 'Example Florist']);
 		await categorized(free, 3);
 		expect(search).toHaveBeenCalledTimes(2);
 		search.mockClear();
 
-		const subscriber = await createOwner({bankSync: true});
-		await importMerchants(subscriber, 'DE89370400440532013000', [
+		const {id: subscriberId, agent: subscriber} = await createOwner();
+		await setBankSync(subscriberId, true);
+		await importMerchants(subscriber, OTHER_EXAMPLE_IBAN, [
 			'Example Bookshop',
 			'Example Bakery',
 			'Example Florist',
@@ -162,14 +147,14 @@ describe('Brave search budgets', () => {
 
 	it('counts searches again from the first day of a new month', async () => {
 		setToday('2026-05-31');
-		const owner = await createOwner();
-		await importMerchants(owner, 'NL91ABNA0417164300', ['Example Bookshop', 'Example Bakery', 'Example Florist']);
+		const {agent: owner} = await createOwner();
+		await importMerchants(owner, EXAMPLE_IBAN, ['Example Bookshop', 'Example Bakery', 'Example Florist']);
 		await categorized(owner, 3);
 		expect(search).toHaveBeenCalledTimes(2);
 		search.mockClear();
 
 		setToday('2026-06-01');
-		await importMerchants(owner, 'DE89370400440532013000', ['Example Cafe', 'Example Gadgets', 'Example Garage']);
+		await importMerchants(owner, OTHER_EXAMPLE_IBAN, ['Example Cafe', 'Example Gadgets', 'Example Garage']);
 		await categorized(owner, 6);
 
 		expect(search).toHaveBeenCalledTimes(2);
@@ -177,32 +162,17 @@ describe('Brave search budgets', () => {
 
 	it("starts no further model call in a free account's job once free spend reaches the pool, and lets the rest wait for the next credit period", async () => {
 		setToday('2026-07-15');
-		const {id, agent} = await createAccount();
+		const {id, agent} = await createOwner();
 		create.mockImplementationOnce((async (request: MessageCreateParamsNonStreaming) => {
-			await usageRecords.insert({
-				accountId: id,
-				kind: 'CATEGORIZE',
-				model: 'claude-haiku-5-5',
-				inputTokens: 0,
-				cacheReadTokens: 0,
-				cacheWriteTokens: 0,
-				outputTokens: 0,
-				searches: 0,
-				costUsd: '1.00',
-				createdAt: new Date('2026-07-15T12:00:00Z'),
-			});
+			await usageRecords.insert(modelSpend(id, '1.00', new Date('2026-07-15T12:00:00Z')));
 			return answer(request);
 		}) as never);
 
-		await importMerchants(agent, 'NL91ABNA0417164300', ['Example Bookshop', 'Example Bakery']);
+		await importMerchants(agent, EXAMPLE_IBAN, ['Example Bookshop', 'Example Bakery']);
 
 		const rows = await waitFor(
-			() => transactions(agent),
-			(found) =>
-				found.length === 2 &&
-				found.every(
-					({categoryStatus, categoryWaitingUntil}) => categoryStatus === 'COMPLETED' || categoryWaitingUntil,
-				),
+			() => listedRows(agent),
+			(found) => found.length === 2 && completedOrWaiting(found),
 		);
 		expect(
 			rows.map(({categoryStatus, categoryWaitingUntil}) => [categoryStatus, categoryWaitingUntil]).sort(),

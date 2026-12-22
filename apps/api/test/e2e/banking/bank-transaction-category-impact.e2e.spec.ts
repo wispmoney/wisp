@@ -1,138 +1,97 @@
-import {INestApplication} from '@nestjs/common';
 import {randomUUID} from 'node:crypto';
-import {Server} from 'node:net';
-import TestAgent from 'supertest/lib/agent';
-import {DataSource, DeepPartial} from 'typeorm';
+import {DataSource} from 'typeorm';
 
-import {ConfigurationService} from '@core/config/config.service';
-import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {ManualCategoryService} from '@modules/banking/categorization/manual-category.service';
+import {
+	APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB,
+	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
+} from '@modules/banking/categorization/categorization-queue.constants';
 
-import {BankingFixtures, CURRENCY_EXCHANGE_EVENT, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
+import {EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
 import {getApp} from '../../setup/e2e.setup';
 import {expectValidationMessage} from '../../utils/auth-utils';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {bankRow, named} from '../../utils/bank-rows';
+import {runJob} from '../../utils/job-utils';
+import {categoryState, storeNamedRows, storedRow} from '../../utils/named-rows';
+import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 
-const EXAMPLE_PAYEE = {description: 'Transfer to ALEX-SAM EXAMPLE', counterpartyName: null};
-const EXAMPLE_CAFE = {description: 'Example Cafe', counterpartyName: 'Example Cafe'};
+const EXAMPLE_PAYEE = {description: 'Transfer to ALEX-SAM EXAMPLE'};
+const EXAMPLE_CAFE = named('Example Cafe');
 
-function categorizedRow(bookingDate: string | null, amount: string, overrides: DeepPartial<BankTransaction> = {}) {
-	return bookedRow(bookingDate, amount, {...EXAMPLE_PAYEE, categoryInputHash: `hash-${randomUUID()}`, ...overrides});
+const OWNER_ROWS = {
+	corrected: bankRow('2026-09-10', '-10.00', EXAMPLE_PAYEE),
+	pendingSibling: bankRow('2026-09-11', '-9.00', {
+		...EXAMPLE_PAYEE,
+		bookingDate: null,
+		transactionDate: '2026-09-11',
+		pending: true,
+	}),
+	aiSibling: bankRow('2026-09-08', '-11.00', {
+		description: 'Example payment',
+		counterpartyName: 'Alex-Sam Exämple',
+	}),
+	differentPerson: bankRow('2026-09-08', '-21.00', {description: 'Transfer to ALEX-JO EXAMPLE'}),
+	shortenedName: bankRow('2026-09-08', '-22.00', {counterpartyName: 'Alex Example'}),
+	historySibling: bankRow('2026-09-09', '-12.00', {
+		...EXAMPLE_PAYEE,
+		category: 'EATING_OUT',
+		categorySource: 'HISTORY',
+	}),
+	failedSibling: bankRow('2026-09-07', '-13.00', {
+		...EXAMPLE_PAYEE,
+		category: null,
+		categoryStatus: 'FAILED',
+	}),
+	manual: bankRow('2026-09-06', '-14.00', {...EXAMPLE_PAYEE, category: 'TRAVEL', categorySource: 'MANUAL'}),
+	alreadyApplied: bankRow('2026-09-05', '-15.00', {
+		...EXAMPLE_PAYEE,
+		category: 'TRAVEL',
+		categorySource: 'HISTORY',
+	}),
+	aiSameCategory: bankRow('2026-09-05', '-23.00', {...EXAMPLE_PAYEE, category: 'TRAVEL'}),
+	processing: bankRow('2026-09-04', '-16.00', {...EXAMPLE_PAYEE, categoryStatus: 'PROCESSING'}),
+	ownTransfer: bankRow('2026-09-03', '-17.00', {...EXAMPLE_PAYEE, counterpartyIban: EXAMPLE_IBAN}),
+	exchange: bankRow('2026-09-02', '-18.00', {...EXAMPLE_PAYEE, bankTransactionDescription: 'Exchange'}),
+	income: bankRow('2026-09-01', '19.00', EXAMPLE_PAYEE),
+	cafeCorrected: bankRow('2026-09-10', '-3.00', EXAMPLE_CAFE),
+	cafeSibling: bankRow('2026-09-09', '-4.00', EXAMPLE_CAFE),
+};
+
+async function seed() {
+	const exchangedCredit = bankRow('2026-09-02', '15.50', {category: null, bankTransactionDescription: 'Exchange'});
+	const {id: ownerId, agent} = await createOwner();
+	const {ids} = await storeNamedRows(agent, OWNER_ROWS, {}, [
+		{iban: EXAMPLE_IBAN},
+		{currency: 'GBP', transactions: [exchangedCredit]},
+	]);
+	const other = await createOwner();
+	const {ids: otherIds} = await storeNamedRows(other.agent, {
+		otherOwner: bankRow('2026-09-08', '-20.00', EXAMPLE_PAYEE),
+	});
+	const rows = {...ids, ...otherIds};
+	const reload = (name: keyof typeof rows) => storedRow(rows[name]);
+	expect(await reload('ownTransfer')).toMatchObject({ownTransferEvidence: 'IBAN'});
+	expect(await reload('exchange')).toMatchObject({financialEventType: 'CURRENCY_EXCHANGE'});
+	expect((await reload('otherOwner')).merchantKey).toBe((await reload('corrected')).merchantKey);
+	const impactPath = (name: keyof typeof rows, category: string) =>
+		`/bank-transactions/${rows[name]}/category-impact?category=${category}`;
+	return {ownerId, ownerAgent: agent, otherAgent: other.agent, rows, reload, impactPath};
 }
 
 describe('Bank transaction category impact', () => {
-	let app: INestApplication<Server>;
-	let fixtures: BankingFixtures;
-	let ownerAgent: TestAgent;
-	let ownerId: string;
-	let otherAgent: TestAgent;
-	let rows: Record<string, BankTransaction>;
-
-	const reload = async (name: string) => fixtures.transactions.findOneByOrFail({id: rows[name].id});
-	const impactPath = (name: string, category: string) =>
-		`/bank-transactions/${rows[name].id}/category-impact?category=${category}`;
-
-	beforeAll(async () => {
-		app = getApp();
-		const config = app.get(ConfigurationService);
-		expect(config.get('AI_CATEGORIZATION_ENABLED')).toBe(false);
-		fixtures = new BankingFixtures(app);
-
-		const owner = await createBankingOwner(app, {baseCurrency: null});
-		const other = await createBankingOwner(app, {baseCurrency: null});
-		ownerAgent = owner.agent;
-		ownerId = owner.owner.id;
-		otherAgent = other.agent;
-
-		const ownerAccount = owner.bankAccount;
-		const otherAccount = other.bankAccount;
-
-		const create = fixtures.createTransaction.bind(fixtures);
-		rows = {
-			corrected: await create(ownerAccount, categorizedRow('2026-09-10', '-10.00')),
-			pendingSibling: await create(
-				ownerAccount,
-				categorizedRow(null, '-9.00', {transactionDate: '2026-09-11', transactionStatus: 'PDNG'}),
-			),
-			aiSibling: await create(
-				ownerAccount,
-				categorizedRow('2026-09-08', '-11.00', {
-					description: 'Example payment',
-					counterpartyName: 'Alex-Sam Exämple',
-				}),
-			),
-			differentPerson: await create(
-				ownerAccount,
-				categorizedRow('2026-09-08', '-21.00', {
-					description: 'Transfer to ALEX-JO EXAMPLE',
-				}),
-			),
-			shortenedName: await create(
-				ownerAccount,
-				categorizedRow('2026-09-08', '-22.00', {
-					description: null,
-					counterpartyName: 'Alex Example',
-				}),
-			),
-			historySibling: await create(
-				ownerAccount,
-				categorizedRow('2026-09-09', '-12.00', {
-					bookingDateFilled: true,
-					category: 'EATING_OUT',
-					categorySource: 'HISTORY',
-				}),
-			),
-			failedSibling: await create(
-				ownerAccount,
-				categorizedRow('2026-09-07', '-13.00', {
-					category: null,
-					categoryStatus: 'FAILED',
-					categorySource: null,
-				}),
-			),
-			manual: await create(
-				ownerAccount,
-				categorizedRow('2026-09-06', '-14.00', {category: 'TRAVEL', categorySource: 'MANUAL'}),
-			),
-			alreadyApplied: await create(
-				ownerAccount,
-				categorizedRow('2026-09-05', '-15.00', {category: 'TRAVEL', categorySource: 'HISTORY'}),
-			),
-			aiSameCategory: await create(
-				ownerAccount,
-				categorizedRow('2026-09-05', '-23.00', {category: 'TRAVEL', categorySource: 'AI'}),
-			),
-			processing: await create(
-				ownerAccount,
-				categorizedRow('2026-09-04', '-16.00', {categoryStatus: 'PROCESSING'}),
-			),
-			ownTransfer: await create(
-				ownerAccount,
-				categorizedRow('2026-09-03', '-17.00', {ownTransferEvidence: 'IBAN'}),
-			),
-			exchange: await create(ownerAccount, categorizedRow('2026-09-02', '-18.00', CURRENCY_EXCHANGE_EVENT)),
-			income: await create(ownerAccount, categorizedRow('2026-09-01', '19.00')),
-			otherOwner: await create(otherAccount, categorizedRow('2026-09-08', '-20.00')),
-			cafeCorrected: await create(ownerAccount, categorizedRow('2026-09-10', '-3.00', EXAMPLE_CAFE)),
-			cafeSibling: await create(ownerAccount, categorizedRow('2026-09-09', '-4.00', EXAMPLE_CAFE)),
-		};
-		expect(rows.income.merchantKey).not.toBe(rows.corrected.merchantKey);
-		expect(rows.otherOwner.merchantKey).toBe(rows.corrected.merchantKey);
-	});
-
 	it('stores canonical full-name merchant keys without changing other transaction fields', async () => {
-		const ds = app.get(DataSource);
+		const {rows} = await seed();
+		const ds = getApp().get(DataSource);
 		const runner = ds.createQueryRunner();
 		await runner.startTransaction();
 		try {
 			await runner.query('UPDATE bank_transactions SET "merchantKey" = $1 WHERE id = $2', [
 				'EXPENSE:transfer to alex-sam example',
-				rows.corrected.id,
+				rows.corrected,
 			]);
 			await runner.query('UPDATE bank_transactions SET "merchantKey" = $1 WHERE id = $2', [
 				'EXPENSE:alex-sam exämple',
-				rows.aiSibling.id,
+				rows.aiSibling,
 			]);
 			const snapshot = async (omitKey = false) =>
 				runner.query(
@@ -145,7 +104,7 @@ describe('Bank transaction category impact', () => {
 			await migration!.up(runner);
 			expect(
 				await runner.query('SELECT DISTINCT "merchantKey" FROM bank_transactions WHERE id = ANY($1::uuid[])', [
-					[rows.corrected.id, rows.aiSibling.id],
+					[rows.corrected, rows.aiSibling],
 				]),
 			).toEqual([{merchantKey: 'EXPENSE:alex-sam example'}]);
 			expect(await snapshot(true)).toEqual(before);
@@ -159,6 +118,7 @@ describe('Bank transaction category impact', () => {
 	});
 
 	it('lists exactly the rows the correction would change, without saving anything', async () => {
+		const {ownerAgent, rows, reload, impactPath} = await seed();
 		const response = await ownerAgent.get(impactPath('corrected', 'TRAVEL')).expect(200);
 
 		expect(response.body).toEqual({
@@ -166,9 +126,13 @@ describe('Bank transaction category impact', () => {
 			category: 'TRAVEL',
 			total: 4,
 			transactions: [
-				expect.objectContaining({id: rows.pendingSibling.id, transactionDate: '2026-09-11', bookingDate: null}),
+				expect.objectContaining({
+					id: rows.pendingSibling,
+					transactionDate: '2026-09-11',
+					bookingDate: '2026-09-11',
+				}),
 				{
-					id: rows.historySibling.id,
+					id: rows.historySibling,
 					transactionDate: null,
 					bookingDate: '2026-09-09',
 					displayDescription: 'Transfer to ALEX-SAM EXAMPLE',
@@ -178,24 +142,30 @@ describe('Bank transaction category impact', () => {
 					categoryStatus: 'COMPLETED',
 					categorySource: 'HISTORY',
 				},
-				expect.objectContaining({id: rows.aiSibling.id, category: 'SHOPPING', categorySource: 'AI'}),
-				expect.objectContaining({id: rows.failedSibling.id, category: null, categoryStatus: 'FAILED'}),
+				expect.objectContaining({id: rows.aiSibling, category: 'SHOPPING', categorySource: 'AI'}),
+				expect.objectContaining({id: rows.failedSibling, category: null, categoryStatus: 'FAILED'}),
 			],
 		});
 		expect(await reload('corrected')).toMatchObject({category: 'SHOPPING', categorySource: 'AI'});
 	});
 
 	it('leaves selected rows unchanged when a queued retry names an obsolete merchant key', async () => {
+		const {ownerId, reload} = await seed();
 		const before = await reload('aiSibling');
-		await app.get(ManualCategoryService).processManualCategoryFollowUp({
-			accountId: ownerId,
-			merchantKey: 'EXPENSE:transfer to alex-sam example',
-			transactionIds: [before.id],
+		await runJob({
+			queue: BANK_TRANSACTION_CATEGORIZATION_QUEUE,
+			job: APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB,
+			data: {
+				accountId: ownerId,
+				merchantKey: 'EXPENSE:transfer to alex-sam example',
+				transactionIds: [before.id],
+			},
 		});
 		expect(await reload('aiSibling')).toEqual(before);
 	});
 
 	it('lists nothing when the correction would leave the owner without one consistent choice', async () => {
+		const {ownerAgent, impactPath} = await seed();
 		const response = await ownerAgent.get(impactPath('corrected', 'SHOPPING')).expect(200);
 
 		expect(response.body).toEqual({action: null, category: null, total: 0, transactions: []});
@@ -205,33 +175,37 @@ describe('Bank transaction category impact', () => {
 		['to NEEDS_REVIEW', 'corrected', 'NEEDS_REVIEW'],
 		['on an own transfer', 'ownTransfer', 'SHOPPING'],
 		['on a currency exchange', 'exchange', 'SHOPPING'],
-	])('does not count a correction %s as a choice', async (_, name, category) => {
+	] as const)('does not count a correction %s as a choice', async (_, name, category) => {
+		const {ownerAgent, impactPath} = await seed();
 		const response = await ownerAgent.get(impactPath(name, category)).expect(200);
 
 		expect(response.body).toMatchObject({action: 'APPLY', category: 'TRAVEL'});
 	});
 
 	it('rejects other owners and unknown categories', async () => {
+		const {ownerAgent, otherAgent, impactPath} = await seed();
 		await otherAgent.get(impactPath('corrected', 'TRAVEL')).expect(404, refusal(404, 'transaction_not_found'));
 		const response = await ownerAgent.get(impactPath('corrected', 'NOT_A_CATEGORY')).expect(400);
 		expectValidationMessage(response, /category/);
 	});
 
 	it('changes only the corrected row when no other row is selected', async () => {
+		const {ownerAgent, rows, reload, impactPath} = await seed();
 		await ownerAgent
-			.patch(`/bank-transactions/${rows.cafeCorrected.id}/category`)
+			.patch(`/bank-transactions/${rows.cafeCorrected}/category`)
 			.send({category: 'EATING_OUT'})
 			.expect(200);
 
 		expect(await reload('cafeCorrected')).toMatchObject({category: 'EATING_OUT', categorySource: 'MANUAL'});
 		expect(await reload('cafeSibling')).toMatchObject({category: 'SHOPPING', categorySource: 'AI'});
 		const response = await ownerAgent.get(impactPath('cafeCorrected', 'EATING_OUT')).expect(200);
-		expect(response.body.transactions.map(({id}: {id: string}) => id)).toEqual([rows.cafeSibling.id]);
+		expect(response.body.transactions.map(({id}: {id: string}) => id)).toEqual([rows.cafeSibling]);
 	});
 
 	it('rejects a selection that is not a list of ids', async () => {
+		const {ownerAgent, rows, reload} = await seed();
 		const response = await ownerAgent
-			.patch(`/bank-transactions/${rows.corrected.id}/category`)
+			.patch(`/bank-transactions/${rows.corrected}/category`)
 			.send({category: 'TRAVEL', applyToTransactionIds: ['not-a-uuid']})
 			.expect(400);
 		expectValidationMessage(response, /applyToTransactionIds/);
@@ -239,6 +213,7 @@ describe('Bank transaction category impact', () => {
 	});
 
 	it('applies the correction only to selected rows the preview would list', async () => {
+		const {ownerAgent, rows, reload} = await seed();
 		const ineligible = [
 			'differentPerson',
 			'shortenedName',
@@ -251,14 +226,14 @@ describe('Bank transaction category impact', () => {
 			'income',
 			'otherOwner',
 			'cafeSibling',
-		];
+		] as const;
 		const before = new Map(await Promise.all(ineligible.map(async (name) => [name, await reload(name)] as const)));
 
 		await ownerAgent
-			.patch(`/bank-transactions/${rows.corrected.id}/category`)
+			.patch(`/bank-transactions/${rows.corrected}/category`)
 			.send({
 				category: 'TRAVEL',
-				applyToTransactionIds: [rows.aiSibling.id, ...ineligible.map((name) => rows[name].id), randomUUID()],
+				applyToTransactionIds: [rows.aiSibling, ...ineligible.map((name) => rows[name]), randomUUID()],
 			})
 			.expect(200);
 
@@ -271,11 +246,7 @@ describe('Bank transaction category impact', () => {
 		expect(await reload('pendingSibling')).toMatchObject({category: 'SHOPPING', categorySource: 'AI'});
 		for (const name of ineligible) {
 			const row = await reload(name);
-			expect({name, ...pickCategory(row)}).toEqual({name, ...pickCategory(before.get(name)!)});
+			expect({name, ...categoryState(row)}).toEqual({name, ...categoryState(before.get(name)!)});
 		}
 	});
 });
-
-function pickCategory({category, categorySource, categoryStatus, categoryUpdatedAt}: BankTransaction) {
-	return {category, categorySource, categoryStatus, categoryUpdatedAt};
-}

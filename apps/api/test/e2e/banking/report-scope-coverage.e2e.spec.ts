@@ -13,8 +13,8 @@ import {DataSource} from 'typeorm';
 
 import {getApp} from '../../setup/e2e.setup';
 import {HOLDER, TO_OWN_ACCOUNT, bankRow, createOwnerReportingIn} from '../../utils/bank-rows';
-import {bankingRepositories} from '../../utils/banking-repositories';
 import {md5} from '../../utils/md5';
+import {deleteStoredRow} from '../../utils/named-rows';
 import {aroundQuery} from '../../utils/query-utils';
 import {
 	AS_OF,
@@ -46,11 +46,6 @@ async function createReportAccounts(...accounts: TestBankAccountInput[]) {
 		transactionIds: bankAccounts.map(({transactionIds}) => transactionIds),
 	};
 }
-
-// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": no request deletes a single transaction.
-const deleteTransaction = async (id: string) => {
-	await bankingRepositories().transactionRows.delete(id);
-};
 
 const get = <T>(path: string, query: object, person: TestAgent) => reportReader(person).get<T>(path, query);
 const summaryOf = (person: TestAgent, month: string, asOf = AS_OF) =>
@@ -310,7 +305,7 @@ describe('Report scope over partly covered months', () => {
 			aroundQuery(STORED_PERIODS, {
 				after: async (rows) => {
 					found = rows;
-					await deleteTransaction(only);
+					await deleteStoredRow(only);
 				},
 			});
 
@@ -327,7 +322,7 @@ describe('Report scope over partly covered months', () => {
 			{...syncedDays('2026-06-20', '2026-06-25'), transactions: [bankRow('2026-07-05', '-10.00', MARKET)]},
 			{transactionsFetchedThrough: AS_OF, transactions: [bankRow('2026-09-01', '-6.00', MARKET)]},
 		);
-		const before = jest.fn(() => deleteTransaction(only));
+		const before = jest.fn(() => deleteStoredRow(only));
 		aroundQuery(STORED_PERIODS, {before});
 
 		const history = await get<ScopedMerchantGroupPeriods>(
@@ -354,7 +349,7 @@ describe('Report scope over partly covered months', () => {
 				...syncedDays('2026-09-01', AS_OF),
 				transactions: [bankRow('2026-10-03', '-10.00', MARKET)],
 			});
-			const after = jest.fn(() => deleteTransaction(payment));
+			const after = jest.fn(() => deleteStoredRow(payment));
 			aroundQuery(sqlPart, {after});
 
 			const history = await get<ScopedMerchantGroupPeriods>(
