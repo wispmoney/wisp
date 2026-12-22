@@ -197,6 +197,23 @@ test('selects every row the filters match, past the loaded ones, and changes the
     await expect(rowParts(bookshop).line).toHaveText('Entertainment');
 });
 
+test('a change that more than 500 others could follow says the oldest one stays as it is', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await openList(page, bankData, {path: '/transactions?search=Example%20Bookshop', bookshops: 502});
+  const first = rowParts(transactionList(page).rows.first());
+  await first.root.hover();
+  await first.select.click();
+  await selectionDock(page).category.click();
+  await page.getByRole('option', {name: 'Entertainment'}).click();
+  const step = changeStep(page);
+  await expect(step).toContainText('501 more from Example Bookshop can change too:');
+  await expect(step).toContainText('The 1 older one stays as it is.');
+  await expect(step.getByRole('button', {name: 'Just this one'})).toBeVisible();
+});
+
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true});
 
@@ -328,7 +345,7 @@ test.describe('on a phone', () => {
     await expectOnCard(sheet);
     await sheet.getByRole('button', {name: 'Eating out'}).tap();
     const step = changeStep(page);
-    await step.getByRole('button', {name: /^Just these|^Change 1$/}).tap();
+    await step.getByRole('button', {name: 'Just this one'}).tap();
     try {
       await swipeDrawerDown(page, page.getByRole('dialog'));
       await expect(step).toBeHidden();

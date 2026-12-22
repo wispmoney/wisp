@@ -71,7 +71,7 @@ import {
   useWaitingNoteDismissed,
 } from '@/features/banking/use-waiting-note-dismissed';
 import {isFilterSet} from '@/features/banking/utils/drill-filters';
-import {WAITING_MEANWHILE, formatWaitingNote} from '@/features/banking/utils/formatters';
+import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/utils/formatters';
 import {readBankTransactionSearch} from '@/features/banking/utils/transaction-address';
 import {useSettingsView} from '@/features/settings/utils/settings-address';
 import {TEXT_LINK} from '@/features/support/constants';
@@ -496,7 +496,7 @@ function TransactionsPage() {
                 {formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.
               </AlertTitle>{' '}
               <AlertDescription>
-                {WAITING_MEANWHILE}.{' '}
+                {formatWaitingMeanwhile(reviewCounts.waiting)}.{' '}
                 <Link to='/settings/categories' className={TEXT_LINK}>
                   AI allowance
                 </Link>

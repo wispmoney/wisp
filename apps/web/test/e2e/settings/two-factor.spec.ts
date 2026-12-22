@@ -20,14 +20,13 @@ import {expectAccessible} from '../../utils/accessibility';
 import {MALFORMED_REQUEST, errorReply, holdRequests} from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
 import {expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
+import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts} from '../../utils/toasts';
 import {authenticatorCode} from '../../utils/two-factor';
 
 async function expectWrongPasswordOnce(form: Locator) {
   const message = 'That password is wrong. Enter your current password.';
-  const page = form.page();
-  await expect(form.getByText(message, {exact: true})).toBeVisible();
-  expect(await countAfterToasts(page, page.getByText(message, {exact: true}))).toBe(1);
+  await expectAskedAgain(form.getByLabel('Current password', {exact: true}), message);
 }
 
 const scrollsSideways = (dialog: Locator) =>
@@ -196,11 +195,10 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
     await code.fill('000000');
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
-    await expect(
-      setup.getByText("That code didn't work. Enter a new code from your authenticator app.", {
-        exact: true,
-      }),
-    ).toBeVisible();
+    await expectAskedAgain(
+      code,
+      "That code didn't work. Enter a new code from your authenticator app.",
+    );
     await code.clear();
     await code.fill(authenticatorCode(secret));
     await errorReply(page, '**/auth/two-factor/enable', {status: 400, body: MALFORMED_REQUEST});
@@ -286,11 +284,10 @@ test.describe('Settings: two-factor authentication', () => {
     await expectNoHorizontalOverflow(page);
     await twoFactorCode.fill('000000');
     await loginForm(page).submit.click();
-    await expect(
-      page.getByText(
-        "That code didn't work. Enter a new code from your authenticator app or an unused backup code.",
-      ),
-    ).toBeVisible();
+    await expectAskedAgain(
+      twoFactorCode,
+      "That code didn't work. Enter a new code from your authenticator app or an unused backup code.",
+    );
     await twoFactorCode.clear();
     await twoFactorCode.fill(authenticatorCode(secret, 1));
     await loginForm(page).submit.click();

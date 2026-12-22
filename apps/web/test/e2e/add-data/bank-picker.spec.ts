@@ -188,9 +188,7 @@ test.describe('the bank picker in Add data', () => {
       statementFile('export.csv', UNKNOWN_TABLE),
     ]);
     await sheet.getByRole('button', {name: 'Work out the columns'}).click();
-    await expect(sheet.getByRole('alert')).toContainText(
-      "Wisp couldn't work out this file's columns",
-    );
+    await expect(sheet.getByRole('alert')).toContainText("Couldn't work out this file's columns");
     expect(sentForm(await preview).fields).toEqual({bankId: 'other'});
     expect(proposals).toEqual(['other']);
 

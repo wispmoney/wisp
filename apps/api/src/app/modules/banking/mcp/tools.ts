@@ -95,7 +95,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	const server = new McpServer(
 		{name: 'wisp', version: '0.1.0'},
 		{
-			instructions: `Combined money figures are in the response's baseCurrency, the owner's main currency. When baseCurrency is null, the owner has no main currency yet or Wisp is still converting amounts into a new one. Do not present those figures as totals. Amounts with their own currency field are always in that currency. ${BANK_DATA_NOTICE}`,
+			instructions: `Combined money figures are in the response's baseCurrency, the owner's main currency. When baseCurrency is null, the owner has no main currency yet or amounts are still being converted into a new one. Do not present those figures as totals. Amounts with their own currency field are always in that currency. ${BANK_DATA_NOTICE}`,
 		},
 	);
 	const annotations = {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true};

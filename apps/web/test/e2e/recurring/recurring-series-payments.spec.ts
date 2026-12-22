@@ -19,7 +19,9 @@ import {
   row,
   showView,
 } from '../../utils/recurring';
+import {recordQueries} from '../../utils/requests';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
+import {countAfterToasts} from '../../utils/toasts';
 
 const AS_OF = '2026-10-15';
 
@@ -454,18 +456,18 @@ test('opens a series as a removable filter on the transactions list', async ({pa
   await expect(list.rows).toHaveCount(3 + otherActivity.length);
 });
 
-test('lets a drill be cleared when its series is no longer found', async ({page, bankData}) => {
+test('a series that no longer exists fails at once, and its filter can be cleared', async ({
+  page,
+  bankData,
+}) => {
   await bankData(fetchedThrough(AS_OF, otherActivity));
-  await page.clock.install({time: new Date(`${AS_OF}T10:00:00Z`)});
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  const lists = recordQueries(page, /\/bank-transactions$/);
   await page.goto(`/transactions?recurringSeriesKey=${'a'.repeat(32)}`);
-  await expect(page.getByText('Loading transactions')).toBeVisible();
-  const failed = page.getByText("Couldn't load transactions");
-  await expect
-    .poll(async () => {
-      await page.clock.runFor(2_000);
-      return failed.isVisible();
-    })
-    .toBe(true);
+  const failure = page.getByText("Couldn't load transactions");
+  await expect(failure).toBeVisible();
+  expect(await countAfterToasts(page, failure)).toBe(1);
+  expect(lists.all, 'a missing series is asked for once').toHaveLength(1);
 
   await page.getByRole('button', {name: 'Clear filters'}).click();
   await expect(page).not.toHaveURL(/recurringSeriesKey/);
