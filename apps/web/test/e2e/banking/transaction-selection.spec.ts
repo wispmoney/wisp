@@ -28,8 +28,6 @@ import {
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
-const HOLD_MS = 450;
-
 test.use({timezoneId: 'Europe/Amsterdam'});
 
 async function openHistory(page: Page, bankData: BankData) {
@@ -240,7 +238,7 @@ test.describe('on a phone', () => {
     await expect(dock).toBeVisible();
     const before = await boxOf(row(1).root);
     await finger.down(await finger.middleOf(row(1).open));
-    await page.clock.runFor(HOLD_MS - 50);
+    await page.clock.runFor(400);
     await expect(bulk.bar).toHaveCount(0);
     await page.clock.runFor(100);
     await expect(row(1).select).toBeChecked();
@@ -273,7 +271,7 @@ test.describe('on a phone', () => {
     const finger = await fingerOn(page);
     const at = await finger.middleOf(row(1).open);
     const expectNothingPicked = async (what: string) => {
-      await page.clock.runFor(HOLD_MS + 150);
+      await page.clock.runFor(600);
       await nextFrames(page);
       await expect(bulk.bar, what).toHaveCount(0);
     };

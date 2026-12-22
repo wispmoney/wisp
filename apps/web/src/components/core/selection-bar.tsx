@@ -4,7 +4,7 @@ import type {ComponentProps, ReactNode, Ref} from 'react';
 import {cn} from '@/utils/cn';
 
 const BAR_BUTTON = cn(
-  'inline-flex min-h-touch cursor-pointer items-center justify-center gap-bar-gap rounded-bar-action px-bar-pad font-text text-bar text-ink',
+  'inline-flex min-h-touch cursor-pointer items-center justify-center gap-bar-gap rounded-bar-action font-text text-bar text-ink',
   'hit-area transition-[background-color,color,opacity] duration-press hover-fill disabled:cursor-default aria-disabled:cursor-default',
   '[&_svg]:size-bar-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
 );
@@ -22,7 +22,7 @@ export function BarAction({icon, busy = false, children, className, ...props}: B
       aria-busy={busy || undefined}
       className={cn(
         BAR_BUTTON,
-        'flex-1 whitespace-nowrap disabled:text-ink-quiet [&_svg]:text-action disabled:[&_svg]:text-ink-quiet',
+        'flex-1 px-bar-pad whitespace-nowrap disabled:text-ink-quiet [&_svg]:text-action disabled:[&_svg]:text-ink-quiet',
         className,
       )}
       {...props}
@@ -41,6 +41,7 @@ type SelectionBarProps = {
   instead?: ReactNode;
   children: ReactNode;
   cancelRef?: Ref<HTMLButtonElement>;
+  className?: string;
 };
 
 export function SelectionBar({
@@ -51,10 +52,11 @@ export function SelectionBar({
   instead,
   children,
   cancelRef,
+  className,
 }: SelectionBarProps) {
   const replaced = Boolean(instead);
   return (
-    <div role='group' aria-label={label} data-selection-bar className='selection-bar z-20'>
+    <div role='group' aria-label={label} className={cn('selection-bar z-20', className)}>
       <div className='flex items-center wide:gap-1'>
         <button
           ref={cancelRef}
@@ -62,7 +64,7 @@ export function SelectionBar({
           aria-label={cancel.label}
           disabled={cancel.disabled}
           onClick={cancel.onPress}
-          className={cn(BAR_BUTTON, 'min-w-touch px-0 disabled:opacity-50')}
+          className={cn(BAR_BUTTON, 'min-w-touch disabled:opacity-50')}
         >
           <X aria-hidden />
         </button>
@@ -74,7 +76,7 @@ export function SelectionBar({
           onClick={more.onPress}
           className={cn(
             BAR_BUTTON,
-            'text-action underline-offset-3 [--color-row-hover:transparent] hover:underline wide:mx-1',
+            'px-bar-pad text-action underline-offset-3 [--color-row-hover:transparent] hover:underline wide:mx-1',
             replaced && 'invisible',
           )}
         >

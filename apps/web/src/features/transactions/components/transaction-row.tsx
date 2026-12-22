@@ -225,7 +225,7 @@ export function TransactionRow({
             className={cn(
               QUICK_PICK,
               isPicked ? 'text-paper [&_svg]:fill-action' : 'text-ink-quiet',
-              picking.active && (isPicked ? '[&_svg]:p-1' : '[&_svg]:p-1.75'),
+              picking.active && (isPicked ? '[&_svg]:p-picked-inset' : '[&_svg]:p-unpicked-inset'),
               picking.active ? '[&_svg]:size-full' : '[&_svg]:size-glyph',
               !picking.active &&
                 'opacity-0 focus-visible:opacity-100 pointer-coarse:hidden pointer-fine:group-hover/item:opacity-100',

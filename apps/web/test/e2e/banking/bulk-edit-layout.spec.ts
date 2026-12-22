@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 
 import {bulkEditing, expect, notice, rowParts, test, transactionList} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
+import {loseReplies} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
@@ -13,7 +14,8 @@ import {
 } from '../../utils/layout';
 import {openWorstDays} from '../../utils/worst-case';
 
-test.use({timezoneId: 'Europe/Amsterdam'});
+// Playwright: page.route misses requests a service worker answers.
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 const ROWS = 4;
 const HOUSING = 'Housing and utilities';
@@ -97,8 +99,15 @@ for (const {width, hasTouch} of [
         await atLargeText(page, async () => {
           await expectBarFits(page, width);
           await throughEverySheet(page, width, async () => {});
+          await loseReplies(page, '**/bank-transactions/bulk-left-out-of-totals', {times: 2});
           await bulk.totals.click();
           await bulk.save.click();
+          await expect(bulk.save).toHaveAccessibleName("Couldn't confirm · Check again");
+          await expectSheetFits(page, width);
+          await page.keyboard.press('Escape');
+          await expect(bulk.sheet).toHaveCount(0);
+          await expectBarFits(page, width);
+          await bulk.checkAgain.click();
           const toast = notice(page).root;
           await expect(toast).toContainText('transactions left out of totals');
           await animationsSettled(toast);

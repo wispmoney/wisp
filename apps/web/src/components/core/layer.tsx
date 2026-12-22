@@ -116,7 +116,9 @@ export function LayerHeader({
         tabIndex={-1}
         className={cn(
           'min-w-0 truncate font-text text-ink outline-none',
-          presentation === 'panel' ? 'flex-1 text-panel-title' : 'px-12 text-sheet-title',
+          presentation === 'panel'
+            ? 'flex-1 text-panel-title'
+            : 'px-[calc(var(--spacing-layer-button)+--spacing(3))] text-sheet-title',
         )}
       >
         {title}

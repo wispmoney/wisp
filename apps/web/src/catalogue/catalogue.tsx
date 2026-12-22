@@ -5,20 +5,23 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  CircleSlash2,
   House,
   Inbox,
   ReceiptText,
   RotateCcw,
   Scale,
   Search,
+  Shapes,
   ShoppingBasket,
   SlidersHorizontal,
+  Tag,
   TrainFront,
   UserRound,
   Wallet,
   X,
 } from 'lucide-react';
-import {Fragment, useLayoutEffect, useState} from 'react';
+import {type ComponentProps, Fragment, useLayoutEffect, useState} from 'react';
 
 import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
@@ -33,9 +36,11 @@ import {IconButton, IconLink} from '@/components/core/icon-button';
 import {ListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark} from '@/components/core/mark';
 import {PageColumns} from '@/components/core/page-columns';
+import {PreviewRow} from '@/components/core/preview-row';
 import {Row, RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {SectionHeading} from '@/components/core/section-heading';
+import {BarAction, SelectionBar} from '@/components/core/selection-bar';
 import {Total} from '@/components/core/total';
 import {BankDot, NavItemContent} from '@/components/shell/nav-item';
 import {NAV, NAV_ITEM, PROFILE, PROFILE_MARK} from '@/components/shell/nav-look';
@@ -50,6 +55,25 @@ const SPENT = [
   950, 950, 950, 991.2, 1011.2, 1011.2, 1011.2, 1040.1, 1040.1, 1040.1, 1104.1, 1089.1, 1109.09,
   1109.09,
 ];
+
+function SampleBar({
+  sample,
+  ...props
+}: Pick<ComponentProps<typeof SelectionBar>, 'count' | 'instead' | 'children'> & {
+  sample?: string;
+}) {
+  return (
+    <div data-sample={sample}>
+      <SelectionBar
+        label='Sample selection'
+        cancel={{label: 'Cancel selection', onPress: () => undefined}}
+        more={{label: 'All 1,284', onPress: () => undefined}}
+        className='static!'
+        {...props}
+      />
+    </div>
+  );
+}
 
 function chartDays({missing = [] as number[], through = 14, usual = true} = {}): SpendingDay[] {
   return Array.from({length: 19}, (_, index) => {
@@ -856,6 +880,22 @@ export function Catalogue() {
           <Specimen state='Group heading, long title'>
             <GroupHeading title={LONG_NAME} value='+€1,234,567.89' />
           </Specimen>
+          <Specimen state='Row in a preview of a change'>
+            <div data-sample='preview-row'>
+              <PreviewRow
+                leading={<Mark size='preview' icon={<ShoppingBasket />} />}
+                title='Example Shop'
+                detail='18 Jun 2026 · Groceries'
+                value='−€11.71'
+              />
+            </div>
+            <PreviewRow
+              leading={<Mark size='preview' icon={<ShoppingBasket />} />}
+              title={LONG_NAME}
+              detail={UNBROKEN}
+              value='−€1,234,567.89'
+            />
+          </Specimen>
           <Specimen state='Dated row'>
             <Row
               data-sample='row-dated'
@@ -992,6 +1032,52 @@ export function Catalogue() {
                 />
               </div>
             </div>
+          </Specimen>
+        </Specimens>
+      </Chapter>
+
+      <Chapter id='selection' title='Selection bar'>
+        <Specimens>
+          <Specimen state='Rows picked, with a hovered, a focused and a pressed action'>
+            <SampleBar sample='bar' count='3 selected'>
+              <BarAction icon={<Shapes />} data-sample='bar-action' data-force='hover'>
+                Category
+              </BarAction>
+              <BarAction icon={<Tag />} data-sample='bar-focus' data-force='focus'>
+                Tag
+              </BarAction>
+              <BarAction icon={<CircleSlash2 />} data-force='hover press'>
+                Leave out
+              </BarAction>
+            </SampleBar>
+          </Specimen>
+          <Specimen state='Nothing picked yet'>
+            <SampleBar count='0 selected'>
+              <BarAction icon={<Shapes />} data-sample='bar-disabled' disabled>
+                Category
+              </BarAction>
+              <BarAction icon={<Tag />} disabled>
+                Tag
+              </BarAction>
+              <BarAction icon={<CircleSlash2 />} disabled>
+                Leave out
+              </BarAction>
+            </SampleBar>
+          </Specimen>
+          <Specimen state='Saving, with a long count'>
+            <SampleBar
+              sample='bar-saving'
+              count='1,234,567 selected'
+              instead={
+                <BarAction icon={<RotateCcw />} busy>
+                  Saving…
+                </BarAction>
+              }
+            >
+              <BarAction icon={<Shapes />}>Category</BarAction>
+              <BarAction icon={<Tag />}>Tag</BarAction>
+              <BarAction icon={<CircleSlash2 />}>Leave out</BarAction>
+            </SampleBar>
           </Specimen>
         </Specimens>
       </Chapter>

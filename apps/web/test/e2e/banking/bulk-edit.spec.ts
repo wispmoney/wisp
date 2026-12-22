@@ -1,6 +1,5 @@
 import type {Page} from '@playwright/test';
 import type {
-  BankTransactionCategory,
   BankTransactionNoteUpdate,
   TestBankDataRequest,
   TestBankDataResponse,
@@ -20,7 +19,7 @@ import {
   transactionList,
   transactionsMenu,
 } from '../../fixtures';
-import {skipClock} from '../../utils/clock';
+import {runClock, skipClock} from '../../utils/clock';
 import {saveNote} from '../../utils/transaction-details';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
@@ -76,14 +75,6 @@ async function openCafes(
   };
 }
 
-async function addTag(page: Page, name: string) {
-  const created = await page.request.post(`${API_URL}/tags`, {
-    headers: APP_ORIGIN_HEADERS,
-    data: {name},
-  });
-  expect(created.ok()).toBe(true);
-}
-
 async function pickFirstTwo(page: Page, rows: ReturnType<typeof rowParts>[]) {
   const {start, count} = bulkEditing(page);
   await start.click();
@@ -106,7 +97,6 @@ for (const {device, use} of [
       const {rows} = await openCafes(page, bankData);
       const bulk = bulkEditing(page);
       await pickFirstTwo(page, rows);
-      if (use === PHONE) await expect(dock(page)).toBeHidden();
       await bulk.chooseCategory('Eating out');
       await expect(bulk.sheet).toContainText('Eating out');
       await expect(bulk.sheet).toContainText('2 selected transactions');
@@ -121,6 +111,7 @@ for (const {device, use} of [
       const toast = notice(page);
       await expect(toast.root).toContainText('4 transactions changed to Eating out');
       await expect(bulk.bar).toHaveCount(0);
+      await expect(bulk.start).toBeFocused();
       await expect(dock(page)).toBeVisible();
       for (const index of [0, 1, 3, 4]) await expect(rows[index].line).toHaveText('Eating out');
 
@@ -154,14 +145,14 @@ for (const {device, use} of [
       await expect(rows[1].open).toHaveAccessibleName(/tagged Example trip/);
 
       await toast.root.hover();
-      await page.clock.runFor(20_000);
+      await runClock(page, 20_000);
       await expect(toast.root).toBeVisible();
       await page.mouse.move(0, 0);
       await page.keyboard.press('F6');
       await page.keyboard.press('Tab');
       await page.keyboard.press('Tab');
       await expect(toast.undo).toBeFocused();
-      await page.clock.runFor(20_000);
+      await runClock(page, 20_000);
       await expect(toast.root).toBeVisible();
       await list.title.focus();
       await page.clock.runFor(6_100);
@@ -261,6 +252,60 @@ for (const {device, use} of [
       for (const line of lines) expect(line).toContain('Example Bookshop');
     });
   });
+
+test.describe('on a computer', () => {
+  test.use(DESKTOP);
+
+  test('rows that are all left out count again', async ({page, bankData}) => {
+    const leftOutOfTotals = true;
+    const {rows} = await openCafes(page, bankData, [{leftOutOfTotals}, {leftOutOfTotals}]);
+    const bulk = bulkEditing(page);
+    await pickFirstTwo(page, rows);
+    await bulk.totals.click();
+    await expect(bulk.sheet).toContainText('Count in totals again?');
+    await bulk.save.click();
+    await expect(notice(page).root).toContainText('2 transactions counted in totals again');
+    for (const {leftOut} of rows.slice(0, 2)) await expect(leftOut).toHaveCount(0);
+  });
+
+  test('when more than 500 similar transactions could follow, the review says the oldest one stays as it is', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({
+      accounts: [
+        {
+          transactions: Array.from({length: 502}, (_, index) =>
+            payment(index === 0 ? '2026-12-08' : '2026-11-10', '-12.00', 'Example Bookshop'),
+          ),
+        },
+      ],
+    });
+    await page.goto('/transactions');
+    const bulk = bulkEditing(page);
+    await bulk.start.click();
+    await rowParts(transactionList(page).rows.first()).open.click();
+    await bulk.chooseCategory('Entertainment');
+    await expect(bulk.sheet).toContainText('501 more from Example Bookshop');
+    await bulk.similar.click();
+    await expect(bulk.sheet).toContainText('1 older one stays as it is.');
+    await expect(bulk.save).toHaveAccessibleName('Update 501 transactions');
+  });
+
+  test('a new tag can be made while tagging', async ({page, bankData}) => {
+    const {rows} = await openCafes(page, bankData);
+    const bulk = bulkEditing(page);
+    await pickFirstTwo(page, rows);
+    await bulk.tag.click();
+    await page.getByRole('combobox', {name: 'Find or add a tag'}).fill('Example trip');
+    await bulk.sheet.getByRole('button', {name: 'Add "Example trip"'}).click();
+    await expect(bulk.option('Example trip')).toHaveAttribute('aria-selected', 'true');
+    await bulk.save.click();
+    await expect(notice(page).root).toContainText('2 transactions tagged with Example trip');
+    for (const {open} of rows.slice(0, 2))
+      await expect(open).toHaveAccessibleName(/tagged Example trip/);
+  });
+});
 
 test.describe('Undo last bulk edit in the menu', () => {
   test.use(DESKTOP);

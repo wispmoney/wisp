@@ -364,7 +364,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           aria-label={`Dates: ${scope}`}
           disabled={picking}
           onClick={(event) => openLayer(event.currentTarget, 'date')}
-          className='hit-area -mx-1 inline-flex min-h-touch items-center gap-0.75 rounded-focus px-1 font-text text-scope text-ink-soft enabled:hover:text-action wide:min-h-control'
+          className='hit-area -mx-1 inline-flex min-h-touch items-center gap-0.75 rounded-focus px-1 font-text text-scope text-ink-soft enabled:hover:text-action disabled:opacity-50 wide:min-h-control'
         >
           {scope}
           <ChevronDown aria-hidden className='size-4 icon-stroke' />
@@ -529,7 +529,10 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   };
 
   const totalsSide = !transactionId && !isEmpty && !isError && !noMatches && (
-    <div inert={picking || undefined} className={cn(picking && 'opacity-80')}>
+    <div
+      inert={picking || undefined}
+      className={cn(picking && '[&_:is(li,p,button:not(li_*))]:opacity-50')}
+    >
       <ViewTotals
         totals={totalsFailed ? undefined : totals}
         settling={totalsPlaceholder}

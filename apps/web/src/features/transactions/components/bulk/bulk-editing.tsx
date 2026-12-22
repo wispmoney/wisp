@@ -23,6 +23,7 @@ function SaveState({save, isSheetOpen}: {save: BulkSave; isSheetOpen: boolean}) 
     <>
       <BarAction
         icon={<RotateCw aria-hidden />}
+        className='text-balance whitespace-normal'
         busy={busy}
         aria-disabled={busy || undefined}
         disabled={!busy && !online}
@@ -79,53 +80,55 @@ export function BulkEditing({
   return (
     <>
       {isPicking && (
-        <SelectionBar
-          label='Selected transactions'
-          count={`${count.toLocaleString()} selected`}
-          cancelRef={cancelRef}
-          cancel={{
-            label: 'Cancel selection',
-            disabled: save.sent !== null && save.phase !== 'unreachable',
-            onPress: () => {
-              save.giveUp();
-              onEnd();
-            },
-          }}
-          more={
-            isAllMatching
-              ? {label: 'Clear', onPress: onNone}
-              : {label: `All ${total.toLocaleString()}`, onPress: onAll}
-          }
-          instead={save.sent && <SaveState save={save} isSheetOpen={isSheetOpen} />}
-        >
-          <BarAction
-            icon={<Shapes aria-hidden />}
-            disabled={disabled}
-            aria-haspopup='dialog'
-            onClick={(event) => open('category', event.currentTarget)}
+        <div data-selection-bar className='contents'>
+          <SelectionBar
+            label='Selected transactions'
+            count={`${count.toLocaleString()} selected`}
+            cancelRef={cancelRef}
+            cancel={{
+              label: 'Cancel selection',
+              disabled: save.sent !== null && save.phase !== 'unreachable',
+              onPress: () => {
+                save.giveUp();
+                onEnd();
+              },
+            }}
+            more={
+              isAllMatching
+                ? {label: 'Clear', onPress: onNone}
+                : {label: `All ${total.toLocaleString()}`, onPress: onAll}
+            }
+            instead={save.sent && <SaveState save={save} isSheetOpen={isSheetOpen} />}
           >
-            Category
-          </BarAction>
-          <BarAction
-            icon={<Tag aria-hidden />}
-            disabled={disabled}
-            aria-haspopup='dialog'
-            onClick={(event) => open('tags', event.currentTarget)}
-          >
-            Tag
-          </BarAction>
-          <BarAction
-            icon={countAgain ? <CircleCheck aria-hidden /> : <CircleSlash2 aria-hidden />}
-            disabled={disabled}
-            aria-haspopup='dialog'
-            onClick={(event) => open('totals', event.currentTarget)}
-          >
-            <span className='grid justify-items-center *:col-start-1 *:row-start-1'>
-              <span className={countAgain ? undefined : 'invisible'}>Count again</span>
-              <span className={countAgain ? 'invisible' : undefined}>Leave out</span>
-            </span>
-          </BarAction>
-        </SelectionBar>
+            <BarAction
+              icon={<Shapes aria-hidden />}
+              disabled={disabled}
+              aria-haspopup='dialog'
+              onClick={(event) => open('category', event.currentTarget)}
+            >
+              Category
+            </BarAction>
+            <BarAction
+              icon={<Tag aria-hidden />}
+              disabled={disabled}
+              aria-haspopup='dialog'
+              onClick={(event) => open('tags', event.currentTarget)}
+            >
+              Tag
+            </BarAction>
+            <BarAction
+              icon={countAgain ? <CircleCheck aria-hidden /> : <CircleSlash2 aria-hidden />}
+              disabled={disabled}
+              aria-haspopup='dialog'
+              onClick={(event) => open('totals', event.currentTarget)}
+            >
+              <span className='grid justify-items-start *:col-start-1 *:row-start-1'>
+                <span className={countAgain ? undefined : 'invisible'}>Count again</span>
+                <span className={countAgain ? 'invisible' : undefined}>Leave out</span>
+              </span>
+            </BarAction>
+          </SelectionBar>
+        </div>
       )}
       {sheet && (
         <BulkSheet

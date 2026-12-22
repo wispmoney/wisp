@@ -921,6 +921,61 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
   ],
 
+  'Selection bar': [
+    {
+      sample: 'bar',
+      part: '.selection-bar',
+      both: {
+        height: 107,
+        borderRadius: '26px',
+        borderTopWidth: 1,
+        paddingTop: 4,
+        paddingLeft: 10,
+        paddingBottom: 8,
+      },
+      wide: {height: 60, borderRadius: '38px', paddingTop: 7, paddingLeft: 7},
+    },
+    {
+      sample: 'bar',
+      part: '[role=status]',
+      both: {fontSize: 14.4, fontWeight: '555', lineHeight: 17.71},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'bar-action',
+      both: {height: 44, fontSize: 14.08, fontWeight: '520', columnGap: 7, paddingLeft: 10},
+      wide: {paddingLeft: 13},
+      ...paint('color', INK),
+    },
+    {sample: 'bar-action', part: 'svg', both: {width: 19, height: 19}, ...paint('color', ACTION)},
+    {sample: 'bar-action', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
+    {
+      sample: 'bar-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, borderRadius: '24px'},
+    },
+    {sample: 'bar-disabled', ...paint('color', INK_QUIET)},
+    {sample: 'bar-saving', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
+  ],
+  'Preview row': [
+    {sample: 'preview-row', part: 'div', both: {height: 56, columnGap: 10}},
+    {sample: 'preview-row', part: '[aria-hidden]', both: {width: 33, height: 33}},
+    {
+      sample: 'preview-row',
+      part: 'span:last-child',
+      both: {fontSize: 12.8, fontWeight: '420', lineHeight: 17.28},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'preview-row',
+      part: 'div > span:last-child',
+      both: {fontSize: 14.4, fontWeight: '535', lineHeight: 17.71},
+      wide: {fontSize: 13.44, lineHeight: 16.53},
+      ...paint('color', INK),
+    },
+  ],
+
   'Side panel': [
     {
       sample: SHEET,

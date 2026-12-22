@@ -582,6 +582,8 @@
   --spacing-bar-lift: 12px;
   --spacing-bar-room: 58px;
   --spacing-bar-clearance: 66px;
+  --spacing-picked-inset: 4px;
+  --spacing-unpicked-inset: 7px;
   --spacing-preview-row: 56px;
   --spacing-preview-mark: 33px;
   --spacing-mast: 74px;
@@ -796,7 +798,7 @@
   bottom: calc(var(--spacing-bar-lift) + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  width: min(100% - 2 * var(--spacing-dock-gap), var(--spacing-bar-max));
+  width: min(100% - --spacing(6), var(--spacing-bar-max));
   margin-inline: auto;
   padding: --spacing(1) --spacing(2.5) --spacing(2);
   border: var(--spacing-hairline) solid var(--color-bar-rule);

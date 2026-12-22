@@ -11,7 +11,13 @@ import {
   transactionList,
   transactionsMenu,
 } from '../../fixtures';
-import {errorReply, holdRequests, loseConnection, loseReplies} from '../../utils/api-mocks';
+import {
+  errorReply,
+  fulfillError,
+  holdRequests,
+  loseConnection,
+  loseReplies,
+} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {boxOf, layoutShifts} from '../../utils/layout';
 import {offlineStatus} from '../../utils/saved-data';
@@ -42,6 +48,7 @@ const CATEGORY = {
   url: '**/bank-transactions/bulk-category',
   choose: (bulk: Bulk) => bulk.chooseCategory('Groceries'),
   saved: '2 transactions changed to Groceries',
+  staying: 2,
 };
 const TAG = {
   change: 'tag',
@@ -49,6 +56,7 @@ const TAG = {
   url: '**/bank-transactions/bulk-tag',
   choose: (bulk: Bulk) => bulk.chooseTag('Example trip'),
   saved: '2 transactions tagged with Example trip',
+  staying: 4,
 };
 const TOTALS = {
   change: 'leaving out of totals under the Spending filter',
@@ -56,11 +64,12 @@ const TOTALS = {
   url: '**/bank-transactions/bulk-left-out-of-totals',
   choose: (bulk: Bulk) => bulk.totals.click(),
   saved: '2 transactions left out of totals',
+  staying: 2,
 };
 const CHANGES = [CATEGORY, TAG, TOTALS];
 
 async function chooseForTwo(page: Page, bankData: BankData, {address, choose}: typeof CATEGORY) {
-  await bakery(page, bankData, {});
+  const ids = await bakery(page, bankData, {});
   const created = await page.request.post(`${API_URL}/tags`, {
     headers: APP_ORIGIN_HEADERS,
     data: {name: 'Example trip'},
@@ -72,7 +81,7 @@ async function chooseForTwo(page: Page, bankData: BankData, {address, choose}: t
   for (const amount of ['-€12.40', '-€8.10']) await row(page, amount).open.click();
   await choose(bulk);
   await expect(bulk.save).toBeEnabled();
-  return bulk;
+  return {...bulk, ids};
 }
 
 async function readListAgain(page: Page) {
@@ -107,7 +116,7 @@ for (const {device, use} of [
 
         const before = await boxOf(bulk.bar);
         await readListAgain(page);
-        if (change !== TAG) await expect(transactionList(page).rows).toHaveCount(2);
+        await expect(transactionList(page).rows).toHaveCount(change.staying);
         await expect(bulk.count).toHaveText('2 selected');
         await expect(bulk.all).toHaveCount(0);
         await expect(bulk.category).toHaveCount(0);
@@ -257,7 +266,7 @@ test.describe('failures', () => {
   }) => {
     const bulk = await chooseForTwo(page, bankData, TOTALS);
     const release = await holdRequests(page, TOTALS.url, {
-      then: (route) => route.fulfill({status: 422, json: REFUSED.body}),
+      then: (route) => fulfillError(route, 422),
     });
     try {
       await bulk.save.click();
@@ -312,13 +321,12 @@ test.describe('failures', () => {
     await bulk.chooseTag('Example trip');
     await bulk.save.click();
     await expect(toast.undo).toBeVisible();
-    const id = (await row(page, '-€6.30').root.getAttribute('data-testid'))!.slice(-36);
     const elsewhere = await page.request.patch(
       `${API_URL}/bank-transactions/bulk-left-out-of-totals`,
       {
         headers: APP_ORIGIN_HEADERS,
         data: {
-          transactionIds: [id],
+          transactionIds: [bulk.ids[2]],
           leftOutOfTotals: true,
         } satisfies BankTransactionLeftOutOfTotalsUpdate & {transactionIds: string[]},
       },
