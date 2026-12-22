@@ -24,7 +24,6 @@ export async function lockWaits(dataSource: DataSource): Promise<number> {
 	return waiting;
 }
 
-/** Locks one row as an update in progress does, until the returned function is called. */
 export async function holdRow(dataSource: DataSource, table: string, id: string): Promise<() => Promise<void>> {
 	const runner = dataSource.createQueryRunner();
 	await runner.startTransaction();

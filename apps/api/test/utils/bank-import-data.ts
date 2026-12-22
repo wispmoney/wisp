@@ -82,7 +82,6 @@ type RowEdits = {
 	tagIds?: string[];
 };
 
-/** Makes the owner's own changes to a transaction through the routes the app uses. */
 export async function editRow(agent: TestAgent, id: string, edits: RowEdits) {
 	const row = `/bank-transactions/${id}`;
 	if (edits.category) await agent.patch(`${row}/category`).send({category: edits.category}).expect(200);
@@ -105,7 +104,6 @@ export async function doubtfulRowsOf(agent: TestAgent, importId: string): Promis
 	return (await agent.get(`/bank-imports/${importId}/doubtful-rows`).expect(200)).body;
 }
 
-/** The values of one field, in the order the transaction list shows the rows. */
 export async function listedValues(agent: TestAgent, field: 'entryReference' | 'amount') {
 	const page = await agent.get('/bank-transactions').expect(200);
 	const ids: string[] = page.body.transactions.map(({id}: {id: string}) => id);
