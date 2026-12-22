@@ -28,7 +28,7 @@ export class HttpError extends Error {
 }
 
 export class NetworkError extends HttpError {
-  constructor() {
+  constructor(public wispAnswers = false) {
     super(0, "Can't reach Wisp. Try again when the connection returns.");
   }
 }
@@ -79,11 +79,11 @@ export async function checkWispAnswers(signal?: AbortSignal): Promise<boolean> {
 
 let checkAfterFailure: Promise<boolean> | undefined;
 
-async function goOfflineUnlessWispAnswers() {
+function wispStillAnswers() {
   checkAfterFailure ??= checkWispAnswers().finally(() => {
     checkAfterFailure = undefined;
   });
-  if (!(await checkAfterFailure)) onlineManager.setOnline(false);
+  return checkAfterFailure;
 }
 
 let connectionLosses = 0;
@@ -239,13 +239,15 @@ async function request<T = unknown>(
   }).catch(async (error: unknown) => {
     if (init?.signal?.aborted && error instanceof DOMException && error.name === 'AbortError')
       throw error;
-    if (init?.neededByWholeApp) onlineManager.setOnline(false);
-    else await goOfflineUnlessWispAnswers();
-    if (!isWrite || init?.quiet) throw new NetworkError();
+    const wispAnswers = !init?.neededByWholeApp && (await wispStillAnswers());
+    init?.signal?.throwIfAborted();
+    if (!wispAnswers) onlineManager.setOnline(false);
+    const unanswered = new NetworkError(wispAnswers);
+    if (!isWrite || init?.quiet) throw unanswered;
     toast.error(
       "Can't reach Wisp, so your change wasn't confirmed. Check whether it saved before you try again.",
     );
-    throw toasted(new NetworkError());
+    throw toasted(unanswered);
   });
   init?.signal?.throwIfAborted();
   if (lossesWhenSent === connectionLosses) onlineManager.setOnline(true);
