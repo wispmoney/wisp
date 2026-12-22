@@ -3,7 +3,9 @@
 	"format": "csv",
 	"exportYear": "2018",
 	"origin": "hand-made",
-	"read": "saved-mapping",
+	"read": {
+		"refused": "layout_unknown"
+	},
 	"publicSources": [
 		{
 			"link": "https://github.com/bank2ynab/bank2ynab",
@@ -14,5 +16,5 @@
 	"licence": "MIT",
 	"originalSha256": null,
 	"repair": null,
-	"note": "No header, `10 Feb 18` dates."
+	"note": "No header, `10 Feb 18` dates. A column mapping is refused too: without a header, date and amount alone are not enough to recognize it."
 }
