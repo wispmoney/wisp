@@ -88,7 +88,7 @@ for (const template of templates) {
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
         );
         expect(overflow, `sideways overflow, ${where}`).toBe(0);
-        for (const button of await page.locator('.email-button').all())
+        for (const button of await page.locator('.email-button a').all())
           expect(
             (await button.boundingBox())!.height,
             `button height, ${where}`,
