@@ -53,6 +53,7 @@ import {
 	chooseMerchantLogos,
 	encodeMerchantLogo,
 	iconCandidates,
+	isAdvertPicture,
 	isPlatformDefaultIcon,
 	parseHomepage,
 	parseManifestIcons,
@@ -82,11 +83,11 @@ const WAITING = 'WAITING';
 const {READY, MISSING} = MERCHANT_LOGO_STATUSES;
 
 function failedFetchStatus(
-	logo: Pick<MerchantLogo, 'status'>,
+	keepStored: boolean,
 	parked: boolean | undefined,
 	exhausted: boolean | undefined,
 ): MerchantLogo['status'] {
-	if (logo.status === READY && !parked) return READY;
+	if (keepStored && !parked) return READY;
 	return exhausted ? MISSING : PENDING;
 }
 
@@ -240,7 +241,11 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 
 	async fetchLogo(logoId: string): Promise<void> {
 		if (!this.canAcquire()) return;
-		const logo = await this.logos.findOneBy({id: logoId});
+		const logo = await this.logos
+			.createQueryBuilder('logo')
+			.addSelect('logo.image')
+			.where('logo.id = :logoId', {logoId})
+			.getOne();
 		if (!logo || (logo.retryAfter && logo.retryAfter > new Date())) return;
 		if (!toMerchantDomain(logo.domain)) {
 			await this.logos.update(logo.id, {status: MISSING, attempts: 0, retryAfter: null});
@@ -250,10 +255,11 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		const homepage = await this.fetcher
 			.fetch(origin, {accept: 'text/html,application/xhtml+xml', maxBytes: HOMEPAGE_BYTES, truncate: true})
 			.then(
-				(page) => parseHomepage(page.bytes.toString('utf8'), page.url),
+				(page) => parseHomepage(page.bytes.toString('utf8'), page.url, logo.domain),
 				() => null,
 			);
-		const keepConfirmed = !homepage && logo.status === READY && logo.homepageLoaded;
+		const keepStored = logo.status === READY && !(logo.image && (await isAdvertPicture(logo.image)));
+		const keepConfirmed = !homepage && keepStored && logo.homepageLoaded;
 		let icon: SourcedIcon | null = null;
 		let askLogoDevAfterMs: number | null = null;
 		if (!homepage?.parked) {
@@ -287,6 +293,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 				monochrome: icon.monochrome,
 				homepageLoaded: !!homepage || keepConfirmed,
 				siteNames: homepage?.names ?? (keepConfirmed ? logo.siteNames : []),
+				textNamesDomain: homepage?.textNamesDomain ?? (keepConfirmed && logo.textNamesDomain),
 				attempts: 0,
 				fetchedAt: now,
 				retryAfter: new Date(now.getTime() + refreshMs),
@@ -296,7 +303,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		const attempts = logo.attempts + 1;
 		const exhausted = attempts >= MAX_ATTEMPTS || homepage?.parked;
 		await this.logos.update(logo.id, {
-			status: failedFetchStatus(logo, homepage?.parked, exhausted),
+			status: failedFetchStatus(keepStored, homepage?.parked, exhausted),
 			attempts: exhausted ? 0 : attempts,
 			fetchedAt: now,
 			retryAfter: new Date(

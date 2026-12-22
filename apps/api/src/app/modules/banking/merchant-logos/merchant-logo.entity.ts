@@ -18,6 +18,9 @@ export class MerchantLogo {
 	@Column({type: 'jsonb', default: () => "'[]'"})
 	siteNames: string[];
 
+	@Column({type: 'boolean', default: false})
+	textNamesDomain: boolean;
+
 	@Column({type: 'bytea', nullable: true, select: false})
 	image: Buffer | null;
 

@@ -15,9 +15,9 @@ import {chunkArray, safeErrorName} from '../banking.utils';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {BankTransactionCategorizationUnavailableError} from './bank-transaction-categorization.provider';
 import {CLAIMABLE_CATEGORIZATION_STATUSES} from './bank-transaction-categorization.types';
+import {QueuedRow, batchByMerchant} from './categorization-batches';
 import {
 	APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB,
-	BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE,
 	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
 	BANK_TRANSACTION_CATEGORIZATION_RECONCILE_SCHEDULER_ID,
 	CATEGORIZE_BANK_TRANSACTIONS_JOB,
@@ -117,8 +117,8 @@ export class CategorizationScheduler implements OnApplicationBootstrap {
 		if (categorizationIds.length === 0) return;
 		const {first, later} = await this.limits.admit(categorizationIds);
 		if (first.length === 0 && later.length === 0) return;
-		const jobs = (ids: string[], priority: number) =>
-			chunkArray(ids, BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE).map((batch) => ({
+		const jobs = (rows: readonly QueuedRow[], priority: number) =>
+			batchByMerchant(rows).map((batch) => ({
 				name: CATEGORIZE_BANK_TRANSACTIONS_JOB,
 				data: {transactionIds: batch},
 				opts: {jobId: createJobId(batch, inputHashes, requestId), priority, ...CATEGORIZE_JOB_OPTIONS},

@@ -30,7 +30,7 @@ import {
 	MERCHANT_KINDS,
 } from '../bank-transaction-categorization.types';
 import type {BraveSearchBudget} from '../limits/brave-search-budget.service';
-import {type BraveWebSearchClient, BraveWebSearchError} from './brave-web-search.client';
+import {BraveWebSearchClient, BraveWebSearchError} from './brave-web-search.client';
 import {ClaudeBankTransactionCategorizationProvider} from './claude-bank-transaction-categorization.provider';
 import contract from './claude-categorization-contract.json';
 import merchantContract from './claude-merchant-contract.json';
@@ -493,23 +493,64 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 		}
 	});
 
-	it('searches worldwide when the group holds rows from banks in different countries', async () => {
-		const {provider, create, search} = claudeProvider();
-		search.mockResolvedValue(SEARCH_RESULTS);
-		create
-			.mockResolvedValueOnce(
-				response([classification(), classification({correlationId: '1'})], {lookUpMerchant: true}),
-			)
-			.mockResolvedValueOnce(response([classification(), classification({correlationId: '1'})]));
-		await provider.categorize(
+	it.each([
+		[
+			'the bank country when every payment is in its currency',
 			[
-				{...input('transaction-1'), ownerBank: {name: 'Example Bank', country: 'NL'}},
-				{...input('transaction-2'), ownerBank: {name: 'Example Bank', country: 'DE'}},
+				['NL', 'EUR'],
+				['NL', 'EUR'],
 			],
-			BANK_TRANSACTION_CATEGORY_DEFINITIONS,
-			{accountId: ACCOUNT_ID, searchQuery: SEARCH_QUERY},
-		);
-		expect(search.mock.calls).toEqual([[SEARCH_QUERY, undefined]]);
+			'NL',
+		],
+		['the bank country outside the euro area', [['SE', 'SEK']], 'SE'],
+		['the bank country in the United Kingdom', [['GB', 'GBP']], 'GB'],
+		['worldwide when the payment is in a foreign currency', [['NL', 'RON']], 'ALL'],
+		['worldwide when a bank outside the euro area pays in euros', [['SE', 'EUR']], 'ALL'],
+		[
+			'worldwide when only some payments are in the bank country currency',
+			[
+				['NL', 'EUR'],
+				['NL', 'RON'],
+			],
+			'ALL',
+		],
+		[
+			'worldwide when the banks are in different countries',
+			[
+				['NL', 'EUR'],
+				['DE', 'EUR'],
+			],
+			'ALL',
+		],
+		['worldwide when the currency of the bank country is not listed', [['US', 'USD']], 'ALL'],
+	])('searches %s', async (_case, payments, country) => {
+		const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({web: {results: []}}));
+		try {
+			const {provider, create, search} = claudeProvider();
+			const webSearch = new BraveWebSearchClient({get: () => 'synthetic-brave-key'} as never);
+			search.mockImplementation((query: string, from?: string) => webSearch.search(query, from));
+			create.mockResolvedValue(
+				response(
+					payments.map((_, index) => classification({correlationId: String(index)})),
+					{lookUpMerchant: true},
+				),
+			);
+			await provider.categorize(
+				payments.map(([bankCountry, currency], index) => ({
+					...input(`transaction-${index}`),
+					currency,
+					ownerBank: {name: 'Example Bank', country: bankCountry},
+				})),
+				BANK_TRANSACTION_CATEGORY_DEFINITIONS,
+				{accountId: ACCOUNT_ID, searchQuery: SEARCH_QUERY},
+			);
+			expect(fetchSpy).toHaveBeenCalledTimes(1);
+			const [url] = fetchSpy.mock.calls[0] as [URL];
+			expect(url.searchParams.get('q')).toBe(SEARCH_QUERY);
+			expect(url.searchParams.get('country')).toBe(country);
+		} finally {
+			fetchSpy.mockRestore();
+		}
 	});
 
 	it('fails the group when the call after a search fails, keeping nothing from the first answer', async () => {

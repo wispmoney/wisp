@@ -8,23 +8,36 @@ export const MIN_ICON_SIZE = 32;
 const MAX_INPUT_PIXELS = 4096 * 4096;
 const MAX_SITE_NAME_LENGTH = 200;
 const MAX_ICON_CANDIDATES = 10;
+const ADVERT_MIN_ASPECT = 1.5;
+const ADVERT_MIN_COLOURS = 256;
+const WHITE = 250;
+const BLURRED_EDGE = 2;
 // iOS: an apple-touch-icon is made for home screens, a favicon for tabs.
 const APPLE_TOUCH_ICON_SIZE = 180;
 const FAVICON_SIZE = 32;
 
 export type SiteIcon = {url: string; size: number};
-export type Homepage = {names: string[]; icons: SiteIcon[]; manifest: string | null; parked: boolean};
+export type Homepage = {
+	names: string[];
+	icons: SiteIcon[];
+	manifest: string | null;
+	parked: boolean;
+	textNamesDomain: boolean;
+};
 export type MerchantLogoImage = {png: Buffer; size: number; monochrome: boolean};
 
 type Element = DefaultTreeAdapterMap['element'];
 
-export function parseHomepage(html: string, pageUrl: string): Homepage {
+const UNREAD_ELEMENTS = new Set(['head', 'title', 'script', 'style', 'noscript', 'template']);
+
+export function parseHomepage(html: string, pageUrl: string, domain: string): Homepage {
 	const names: string[] = [];
 	const icons: SiteIcon[] = [];
 	let manifest: string | null = null;
 	let base = pageUrl;
 	const elements: {element: Element; attributes: Map<string, string>}[] = [];
-	const nodes: DefaultTreeAdapterMap['node'][] = [parse(html)];
+	const document = parse(html);
+	const nodes: DefaultTreeAdapterMap['node'][] = [document];
 	while (nodes.length) {
 		const node = nodes.pop()!;
 		if ('childNodes' in node) nodes.push(...[...node.childNodes].reverse());
@@ -77,7 +90,29 @@ export function parseHomepage(html: string, pageUrl: string): Homepage {
 		parked: /\b(?:this domain (?:name )?(?:is|may be) for sale|buy this domain|domain (?:is )?parked|parked (?:free|domain))\b/i.test(
 			text,
 		),
+		textNamesDomain: spellsAny(tokens(pageText(document)), [firstLabel(domain)]),
 	};
+}
+
+function pageText(document: DefaultTreeAdapterMap['document']): string {
+	const words: string[] = [];
+	const nodes: DefaultTreeAdapterMap['node'][] = [document];
+	while (nodes.length) {
+		const node = nodes.pop()!;
+		if ('tagName' in node && UNREAD_ELEMENTS.has(node.tagName)) continue;
+		if ('childNodes' in node) nodes.push(...[...node.childNodes].reverse());
+		if (node.nodeName === '#text' && 'value' in node)
+			for (const word of node.value.split(/\s+/)) if (!isWebAddress(word)) words.push(word);
+	}
+	return words.join(' ');
+}
+
+function isWebAddress(word: string): boolean {
+	return /[\p{L}\p{N}]\.\p{L}{2}|@/u.test(word);
+}
+
+function firstLabel(domain: string): string {
+	return domain.split('.')[0].replace(/-/g, '');
 }
 
 // Web App Manifest: monochrome icons are meant to be tinted.
@@ -160,7 +195,7 @@ export function isPlatformDefaultIcon(url: string): boolean {
 }
 
 function namesFirstLabel(name: string, domain: string): boolean {
-	const label = domain.split('.')[0].replace(/-/g, '');
+	const label = firstLabel(domain);
 	if (label.length < 2) return false;
 	const words = tokens(name);
 	return (
@@ -172,16 +207,20 @@ function namesFirstLabel(name: string, domain: string): boolean {
 	);
 }
 
+function brandSpellings(brand: string): string[] {
+	const compact = tokens(brand).join('');
+	if (!compact) return [];
+	return compact.length >= 6 ? [compact, compact.endsWith('s') ? compact.slice(0, -1) : `${compact}s`] : [compact];
+}
+
 export function siteMatchesBrand(brand: string, domain: string, siteNames: readonly string[]): boolean {
-	const brandTokens = tokens(brand);
-	const compact = brandTokens.join('');
-	if (!compact) return false;
-	const spellings =
-		compact.length >= 6 ? [compact, compact.endsWith('s') ? compact.slice(0, -1) : `${compact}s`] : [compact];
+	const spellings = brandSpellings(brand);
+	if (!spellings.length) return false;
 	if (siteNames.length) return siteNames.some((name) => spellsAny(tokens(name), spellings));
 	const labels = domain.split('.').slice(0, -1);
+	const brandTokens = tokens(brand);
 	return (
-		labels.some((label) => label.replace(/-/g, '') === compact) ||
+		labels.some((label) => label.replace(/-/g, '') === brandTokens.join('')) ||
 		(brandTokens.length > 1 && brandTokens.every((token) => labels.includes(token)))
 	);
 }
@@ -208,7 +247,26 @@ export async function encodeMerchantLogo(bytes: Buffer): Promise<MerchantLogoIma
 		.toBuffer();
 	const {channels} = await sharp(png).stats();
 	if (channels.every(({mean, stdev}) => mean > 250 && stdev < 1)) throw new Error('Blank icon.');
+	if (await isAdvertPicture(png)) throw new Error('Advert picture.');
 	return {png, size, monochrome: await isMonochrome(png)};
+}
+
+export async function isAdvertPicture(png: Buffer): Promise<boolean> {
+	const {data, info} = await sharp(png)
+		.trim({background: '#ffffff', threshold: 255 - WHITE})
+		.removeAlpha()
+		.raw()
+		.toBuffer({resolveWithObject: true});
+	const {width, height} = info;
+	if (height <= 2 * BLURRED_EDGE || width < ADVERT_MIN_ASPECT * height) return false;
+	const isWhite = (x: number, y: number) =>
+		data.subarray((y * width + x) * 3, (y * width + x) * 3 + 3).every((value) => value >= WHITE);
+	const insideEdges = (length: number) => [BLURRED_EDGE, length - 1 - BLURRED_EDGE];
+	if (insideEdges(width).some((x) => insideEdges(height).some((y) => isWhite(x, y)))) return false;
+	const colours = new Set<number>();
+	for (let index = 0; index < data.length; index += 3)
+		colours.add(((data[index] >> 4) << 8) | ((data[index + 1] >> 4) << 4) | (data[index + 2] >> 4));
+	return colours.size > ADVERT_MIN_COLOURS;
 }
 
 async function isMonochrome(png: Buffer): Promise<boolean> {
@@ -226,11 +284,16 @@ function isConfirmed(
 	brand: string,
 	domain: string,
 	domainConfident: boolean,
-	{homepageLoaded, siteNames}: {homepageLoaded: boolean; siteNames: string[]},
+	{
+		homepageLoaded,
+		siteNames,
+		textNamesDomain,
+	}: {homepageLoaded: boolean; siteNames: string[]; textNamesDomain: boolean},
 ): boolean {
 	if (homepageLoaded && siteNames.length)
 		return (
 			siteMatchesBrand(brand, domain, siteNames) ||
+			(textNamesDomain && brandSpellings(brand).includes(firstLabel(domain))) ||
 			(domainConfident && siteNames.some((name) => namesFirstLabel(name, domain)))
 		);
 	return domainConfident || (homepageLoaded && siteMatchesBrand(brand, domain, []));
@@ -247,6 +310,7 @@ export type MerchantLogoCandidate = {
 		status: string;
 		version: string | null;
 		siteNames: string[];
+		textNamesDomain: boolean;
 		homepageLoaded: boolean;
 		sourceSize: number | null;
 		monochrome: boolean;

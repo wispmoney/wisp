@@ -16,6 +16,7 @@ import {Account} from '@modules/account/account.entity';
 import {BankTransaction} from '../../bank-transaction.entity';
 import {buildPostgresValuesList, chunkArray} from '../../banking.utils';
 import {ownedBankAccountSql} from '../../owned-rows-sql';
+import {QueuedRow} from '../categorization-batches';
 import {claimableCondition, modelCategorizableSql} from '../category-fields';
 import {AiPlan, AllowanceSize, aiPlanOf, allowanceOn, refillDateFor} from './ai-allowance';
 
@@ -23,11 +24,11 @@ const STAMP_CHUNK_SIZE = 1000;
 
 type OwnerAllowance = Pick<Account, 'bankSyncEnabled' | 'aiAllowanceBalance' | 'aiAllowanceUpdatedOn'>;
 
-type RankedRow = {id: string; accountId: string; rerun: boolean};
+type RankedRow = QueuedRow & {accountId: string; rerun: boolean};
 
 type FreePool = {spentUsd: number; resetOn: string};
 
-type AdmittedRows = {first: string[]; later: string[]};
+type AdmittedRows = {first: QueuedRow[]; later: QueuedRow[]};
 
 // apps/api/docs/ai-limits.md, "AI allowance": a row reaches the model only within its account's allowance and the free pool.
 @Injectable()
@@ -52,7 +53,7 @@ export class AiLimitsService {
 			this.freePool(today),
 		]);
 
-		const admitted: string[] = [];
+		const admitted: QueuedRow[] = [];
 		const waiting: Array<{id: string; until: string}> = [];
 		const left = new Map<string, {available: number; position: number}>();
 		for (const row of rows) {
@@ -69,15 +70,17 @@ export class AiLimitsService {
 			}
 			if (!row.rerun) state.available -= 1;
 			if (poolResetOn) waiting.push({id: row.id, until: poolResetOn});
-			else admitted.push(row.id);
+			else admitted.push(row);
 		}
 		await this.stampWaiting(waiting);
 		return {
 			first: [
-				...transactionIds.filter((id) => !candidateIds.has(id)),
-				...admitted.filter((id) => newest.has(id)),
+				...transactionIds
+					.filter((id) => !candidateIds.has(id))
+					.map((id) => ({id, accountId: null, merchantKey: null})),
+				...admitted.filter(({id}) => newest.has(id)),
 			],
-			later: admitted.filter((id) => !newest.has(id)),
+			later: admitted.filter(({id}) => !newest.has(id)),
 		};
 	}
 
@@ -235,6 +238,7 @@ export class AiLimitsService {
 			.innerJoin('bankAccount.bankConnection', 'connection')
 			.select('transaction.id', 'id')
 			.addSelect('connection.accountId', 'accountId')
+			.addSelect('transaction.merchantKey', 'merchantKey')
 			.addSelect('transaction.categoryRerunAt IS NOT NULL', 'rerun')
 			.where(
 				`(transaction.id = ANY(CAST(:ids AS uuid[])) OR (transaction."categoryWaitingUntil" IS NOT NULL AND ${ownedBankAccountSql(

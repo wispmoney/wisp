@@ -95,7 +95,7 @@
     },
     {
       "pattern": "apps/api/docs/categorization.md",
-      "words": 2332
+      "words": 2420
     },
     {
       "pattern": "apps/api/docs/derived-data-writes.md",
@@ -115,7 +115,7 @@
     },
     {
       "pattern": "apps/api/docs/merchant-logos.md",
-      "words": 1576
+      "words": 1671
     },
     {
       "pattern": "apps/api/docs/migrations-and-image.md",
