@@ -106,7 +106,7 @@ describe('AuthController - Login', () => {
 			expect(response.body).toEqual({
 				statusCode: 400,
 				code: 'invalid_request',
-				message: "Wisp can't accept this request. Each entry in fields names a field and the rule it breaks.",
+				message: "Can't accept this request. Each entry in fields names a field and the rule it breaks.",
 				fields: [{field, rule}],
 			});
 		});

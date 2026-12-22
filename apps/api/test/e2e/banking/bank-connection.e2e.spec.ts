@@ -4187,7 +4187,7 @@ describe('BankConnectionController', () => {
 		try {
 			await expect(app.get(BankingSyncService).synchronizeAutomatically(connection.id)).rejects.toMatchObject({
 				status: 500,
-				message: "Wisp couldn't save this sync.",
+				message: "Couldn't save this sync.",
 			});
 			expect(
 				(await bankTransactionRepository.findBy({id: In([debit.id, credit.id])})).map(

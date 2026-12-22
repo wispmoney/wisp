@@ -109,7 +109,7 @@ test.describe('Add data', () => {
 
     const sheet = addDataSheet(page).root;
     const alert = sheet.getByRole('alert');
-    await expect(alert).toContainText("Wisp can't read this file");
+    await expect(alert).toContainText("Can't read this file");
     await expect(alert).toContainText('Nothing was imported.');
     await sheet.getByRole('button', {name: 'Close'}).click();
 

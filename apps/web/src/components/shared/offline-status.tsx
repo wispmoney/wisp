@@ -32,7 +32,7 @@ export function OfflineStatus() {
   return (
     <p
       role='status'
-      title="Wisp is unreachable. It can't save changes until the connection returns."
+      title="Can't reach Wisp. Changes can't be saved until the connection returns."
       className='ml-auto flex shrink-0 items-center gap-1.5 text-body-small whitespace-nowrap text-muted-foreground'
     >
       <CloudOff className='size-3.5' aria-hidden />

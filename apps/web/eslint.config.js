@@ -261,6 +261,10 @@ export default [
     },
   },
   {
+    files: ['src/routes/{terms,privacy}.tsx'],
+    rules: {'copy/text': ['error', {namesWisp: true}]},
+  },
+  {
     files: ['test/**/*.{ts,tsx}'],
     plugins: {'wisp-playwright': playwright},
     rules: {

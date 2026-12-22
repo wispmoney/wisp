@@ -574,5 +574,5 @@ export const BANK_TRANSACTION_ERROR_COPY = {
 
 export const BANK_TRANSACTION_ERROR_MESSAGES: Record<BankTransactionErrorCode, string> = {
 	...errorMessages(BANK_TRANSACTION_ERROR_COPY),
-	change_not_found: "Wisp couldn't find this change.",
+	change_not_found: "Couldn't find this change.",
 };

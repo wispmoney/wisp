@@ -24,7 +24,7 @@ export const NEVER_SENT_COPY: Record<
   not_in_bank: {
     line: (count) => (count === 0 ? 'Added every row' : `${plural(count, 'row')} not added`),
     intro:
-      "Your bank's own records for these days don't include these rows, so Wisp didn't add them. Add any you know happened.",
+      "Your bank's own records for these days don't include these rows, so they weren't added. Add any you know happened.",
     loading: 'Loading the rows not added',
     list: 'Rows not added',
     add: 'Add',
@@ -39,7 +39,7 @@ export const NEVER_SENT_COPY: Record<
         ? 'Added back every removed transaction'
         : `${plural(count, 'transaction')} removed`,
     intro:
-      "Your bank's own records for these days don't include these, so Wisp removed them. Add back any you know happened.",
+      "Your bank's own records for these days don't include these, so the bank sync removed them. Add back any you know happened.",
     loading: 'Loading the removed transactions',
     list: 'Removed transactions',
     add: 'Add back',

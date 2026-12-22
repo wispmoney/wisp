@@ -720,9 +720,7 @@ describe('Hosted MCP', () => {
 				try {
 					expect(await client.callTool({name: 'list_accounts', arguments: {}})).toMatchObject({
 						isError: true,
-						content: [
-							{type: 'text', text: "Wisp API HTTP 500: Wisp couldn't read this data. Try again later."},
-						],
+						content: [{type: 'text', text: "Wisp API HTTP 500: Couldn't read this data. Try again later."}],
 					});
 					expect(log).toHaveBeenCalledTimes(1);
 					expect(log).toHaveBeenCalledWith(

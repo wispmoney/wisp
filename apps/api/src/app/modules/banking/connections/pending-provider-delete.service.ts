@@ -19,7 +19,7 @@ import {
 import {PendingProviderDelete, ProviderDeleteKind} from './pending-provider-delete.entity';
 
 export const BANK_DISCONNECT_ATTEMPTS = 12;
-export const BANK_DISCONNECT_FAILED_SUBJECT = 'A bank disconnect failed and Wisp stopped retrying';
+export const BANK_DISCONNECT_FAILED_SUBJECT = "A bank disconnect failed and won't be tried again";
 const SWEEP_INTERVAL_MS = 60_000;
 const SWEEP_BATCH_SIZE = 50;
 
@@ -189,9 +189,9 @@ export class PendingProviderDeleteService implements OnModuleInit {
 			kind: 'bank-disconnect-failed',
 			subject: BANK_DISCONNECT_FAILED_SUBJECT,
 			text: [
-				"Wisp couldn't close a bank consent it no longer keeps. It has stopped trying.",
+				"Couldn't close a bank consent that is no longer kept. It won't be tried again.",
 				'The API log names the last failure.',
-				'Each reference Wisp stopped retrying stays in the pending_provider_deletes table, encrypted, with "givenUpAt" set. A read-only query finds them.',
+				'Each reference that is given up stays in the pending_provider_deletes table, encrypted, with "givenUpAt" set. A read-only query finds them.',
 				'To revoke one by hand, decrypt it with the banking encryption key. Then delete it at the provider.',
 			].join('\n\n'),
 		});

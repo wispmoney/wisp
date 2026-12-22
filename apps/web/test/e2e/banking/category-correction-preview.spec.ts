@@ -510,9 +510,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         await expect(transactionDetails(page).root).toBeHidden();
         await page.clock.runFor(11_000);
         await expect(
-          page.getByTitle(
-            "Wisp is unreachable. It can't save changes until the connection returns.",
-          ),
+          page.getByTitle("Can't reach Wisp. Changes can't be saved until the connection returns."),
         ).toHaveCount(0);
         expect(healthReads).toBe(0);
         const response = page.waitForResponse(preview);

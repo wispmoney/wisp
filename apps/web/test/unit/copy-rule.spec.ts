@@ -33,6 +33,25 @@ ruleTester.run('copy/text', copy.rules.text, {
       name: 'a failure that names what failed',
       code: `const a = "Couldn't load the list of banks.";`,
     },
+    {
+      name: 'Wisp as the app itself',
+      code: `const a = <h1>Log in to Wisp</h1>; const b = "Can't reach Wisp"; const c = 'Wisp is busy right now';`,
+    },
+    {
+      name: 'Wisp as the one that failed on a page that may name it',
+      code: `const a = <p>Wisp can&apos;t promise it.</p>;`,
+      options: [{namesWisp: true}],
+    },
+    {
+      name: 'a log line',
+      code: 'this.logger.warn(`Bank synchronization${run ? ` run ${run.id}` : ""} failed`);',
+    },
+    {name: 'a regular expression source', code: 'const a = new RegExp(`^[a-z’]+${tail}`);'},
+    {name: 'a raw regular expression part', code: 'const a = String.raw`\\d+[’]`;'},
+    {
+      name: 'an SQL query',
+      code: 'rawQuery(manager, `SELECT 1 -- may pick another rate`); runner.query(`SELECT 1 -- pick`);',
+    },
   ],
   invalid: [
     {
@@ -99,6 +118,27 @@ ruleTester.run('copy/text', copy.rules.text, {
       name: 'unable to',
       code: `const a = 'Unable to load the list of banks.';`,
       errors: [{messageId: 'unable'}],
+    },
+    ...["couldn't", "can't", "didn't", "doesn't", "hasn't", "isn't", "won't"].map((failure) => ({
+      name: `Wisp ${failure}`,
+      code: `const a = "Wisp ${failure} read this file.";`,
+      errors: [{messageId: 'wispFailed'}],
+    })),
+    {
+      name: 'Wisp as the one that failed across a line break in JSX text',
+      code: '<p>If a file is new, Wisp\n  can&apos;t read it.</p>;',
+      errors: [{messageId: 'wispFailed'}],
+    },
+    {
+      name: 'another wording problem on a page that may name Wisp',
+      code: `const a = <p>Wisp can&apos;t reach it. Please try again.</p>;`,
+      options: [{namesWisp: true}],
+      errors: [{messageId: 'please'}],
+    },
+    {
+      name: 'text built for a call that is not a log line, a pattern or a query',
+      code: 'fail(`Bank synchronization failed for ${name}`); this.logger.warn(() => show("Pick one"));',
+      errors: [{messageId: 'term'}, {messageId: 'term'}],
     },
   ],
 });

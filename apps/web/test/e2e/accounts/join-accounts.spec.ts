@@ -140,7 +140,7 @@ for (const width of [1440, 390]) {
     const {dialog, entries, into} = joinDialog(page);
     await expect(dialog).toContainText(
       `Joining turns the two into one account. Your imported transactions stay, and new ones come from ${BANK}. ` +
-        `For days that are in both, Wisp keeps ${BANK}'s transactions, with your categories, notes and tags.`,
+        `For days that are in both, the transactions from ${BANK} are kept, with your categories, notes and tags.`,
     );
     expect(await countAfterToasts(page, page.getByText('Bank connection added'))).toBe(0);
     await expect(entries).toHaveCount(3);
@@ -160,7 +160,7 @@ for (const width of [1440, 390]) {
     await expect(into.getByRole('radio')).toHaveCount(3);
     await expect(into.getByRole('radio', {name: 'Keep apart'})).toBeChecked();
     await expect(dialog).toContainText(
-      "Joining can't be undone. Accounts you leave unticked stay apart, and Wisp won't ask about them again.",
+      "Joining can't be undone. Accounts you leave unticked stay apart, and you won't be asked about them again.",
     );
     await expectNoHorizontalOverflow(page);
     await dialog.getByRole('button', {name: 'Not now'}).click();

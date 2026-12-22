@@ -82,7 +82,7 @@ for (const {state, data, answer, says} of [
       ],
     },
     answer: (settings: ReportingCurrency) => settings,
-    says: 'Which currency should Wisp use for totals?',
+    says: 'Which currency should totals use?',
   },
   {
     state: 'amounts are being converted',

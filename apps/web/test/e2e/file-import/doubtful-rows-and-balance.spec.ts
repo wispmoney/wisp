@@ -451,7 +451,7 @@ test.describe('possible duplicates and balances', () => {
     const field = prompt.getByLabel(`Balance of ${ACCOUNT} today`);
     await expect(field).toBeVisible();
     await expect(
-      prompt.getByText('Wisp works out earlier balances from your transactions.'),
+      prompt.getByText('Earlier balances are worked out from your transactions.'),
     ).toBeVisible();
     await expectCurrencyInside(field, 'EUR');
     const [fieldBox, saveBox] = await Promise.all([

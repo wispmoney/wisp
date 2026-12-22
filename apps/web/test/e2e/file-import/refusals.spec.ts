@@ -149,7 +149,7 @@ test.describe('files an import refuses', () => {
     await files.open();
     await files.fileInput.setInputFiles([statementFile('transactions.csv', UNKNOWN_TABLE)]);
 
-    await expect(files.alert.getByText("Wisp doesn't know this file's layout yet")).toBeVisible();
+    await expect(files.alert.getByText("This file's layout isn't known yet")).toBeVisible();
     await expect(files.alert).toContainText(
       'Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.',
     );

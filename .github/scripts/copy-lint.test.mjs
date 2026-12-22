@@ -32,6 +32,14 @@ test('a template names each problem with its file', () => {
   ]);
 });
 
+test('a template may name Wisp as the app, but not as the one that failed', () => {
+  assert.deepEqual(checkFiles([file('<h1>Your Wisp password was changed</h1>')]), []);
+  const target = file("<h1>Wisp can't sync {{bankName}}</h1>");
+  assert.deepEqual(checkFiles([target]), [
+    `${target}: "Wisp can't": leave Wisp out and start with what failed, such as "Couldn't …" or "Can't …" (docs/wording.md).`,
+  ]);
+});
+
 test('run on files, it fails with a problem and passes without one', () => {
   const bad = spawnSync(process.execPath, [script, file('Don’t wait')], {encoding: 'utf8'});
   assert.equal(bad.status, 1);

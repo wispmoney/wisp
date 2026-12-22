@@ -410,7 +410,7 @@ function PreviewStep({
   return (
     <Frame
       title='Check the columns'
-      description='These are the first and last transactions of your file, as Wisp would import them.'
+      description='These are the first and last transactions of your file, as they would be imported.'
       body={
         <LayoutPreview
           proposal={proposal}

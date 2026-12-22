@@ -35,7 +35,7 @@ for (const {width, openContents} of VIEWPORTS) {
         await expect(page).toHaveTitle('Help · Wisp');
         const main = page.getByRole('main');
         await expect(main.getByRole('heading', {level: 1})).toHaveText('Help');
-        await expect(main).toContainText('Wisp replies within 3 working days.');
+        await expect(main).toContainText('You get a reply within 3 working days.');
         await expect(
           main.getByRole('link', {name: 'support@wispmoney.com'}).first(),
         ).toHaveAttribute('href', 'mailto:support@wispmoney.com');

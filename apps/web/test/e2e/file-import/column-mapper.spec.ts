@@ -127,9 +127,9 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const {api, dialog} = await dropUnknownLayout(page, {held});
 
     const alert = dialog.getByRole('alert');
-    await expect(alert.getByText("Wisp doesn't know this file's layout yet")).toBeVisible();
+    await expect(alert.getByText("This file's layout isn't known yet")).toBeVisible();
     await expect(alert).toContainText(
-      'export-example.csv: Wisp can work out which column is which. It sends the column names and a masked sample of rows to the AI. Nothing was imported.',
+      'export-example.csv: The columns can still be worked out. That sends the column names and a masked sample of rows to the AI. Nothing was imported.',
     );
     await expect(
       dialog.getByRole('list', {name: 'Chosen files'}).getByRole('listitem'),
@@ -275,13 +275,13 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       alert.getByText("This file doesn't look the way Rabobank's exports usually do"),
     ).toBeVisible();
     await expect(alert).toContainText(
-      'Try exporting it again, or use CAMT.053 or MT940 if your bank offers them. Wisp can also work out which column is which.',
+      'Try exporting it again, or use CAMT.053 or MT940 if your bank offers them. The columns can also be worked out.',
     );
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
     const preview = dialog.getByRole('group', {name: 'Preview'});
     await expect(preview.getByRole('note', {name: 'Date check'})).toContainText(
-      'Wisp read 03/04/2026 as 3 April 2026',
+      '03/04/2026 was read as 3 April 2026',
     );
     await expect(preview).toContainText('Amount: column 7, positive for money out');
     const confirm = dialog.getByRole('button', {name: 'Looks right'});
@@ -441,7 +441,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByRole('button', {name: 'Cancel'}).click();
 
     await expect(
-      dialog.getByRole('alert').getByText("Wisp doesn't know this file's layout yet"),
+      dialog.getByRole('alert').getByText("This file's layout isn't known yet"),
     ).toBeVisible();
     await expect(dialog.getByRole('list', {name: 'Chosen files'})).toContainText(
       'transactions.csv',
@@ -452,7 +452,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await expect(dialog).toBeHidden();
     dialog = await reopenImport(page);
     await expect(
-      dialog.getByRole('alert').getByText("Wisp doesn't know this file's layout yet"),
+      dialog.getByRole('alert').getByText("This file's layout isn't known yet"),
     ).toBeVisible();
     await expect(dialog.getByRole('list', {name: 'Chosen files'})).toContainText(
       'transactions.csv',
@@ -461,7 +461,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByRole('button', {name: 'Not right'}).click();
 
     const alert = dialog.getByRole('alert');
-    await expect(alert.getByText("Wisp didn't import anything")).toBeVisible();
+    await expect(alert.getByText('Nothing was imported')).toBeVisible();
     await expect(alert).toContainText("This layout isn't supported yet.");
     await expect(dialog.getByRole('list', {name: 'Chosen files'})).toHaveCount(0);
     expect(api.rejects).toEqual([layoutProposal().id]);
@@ -520,7 +520,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
     const alert = dialog.getByRole('alert');
-    await expect(alert.getByText("Wisp can't work out columns right now")).toBeVisible();
+    await expect(alert.getByText("Can't work out columns right now")).toBeVisible();
     await expect(alert).toContainText(
       'Try again later. Each try counts towards the 5 allowed in 24 hours. Nothing was imported.',
     );
@@ -529,7 +529,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     );
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 
-    await expect(alert.getByText("Wisp couldn't work out this file's columns")).toBeVisible();
+    await expect(alert.getByText("Couldn't work out this file's columns")).toBeVisible();
     await expect(alert).toContainText(
       'Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.',
     );

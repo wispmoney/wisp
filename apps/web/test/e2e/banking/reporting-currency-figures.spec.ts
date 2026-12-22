@@ -19,7 +19,7 @@ import {fulfillJson, holdRequests, worstCaseReply} from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
 import {leftOverFigure, spentFigure} from '../../utils/insights';
 
-const QUESTION = 'Which currency should Wisp use for totals?';
+const QUESTION = 'Which currency should totals use?';
 
 const stall = () => new Promise<void>(() => {});
 

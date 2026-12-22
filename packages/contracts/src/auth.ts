@@ -216,7 +216,7 @@ export const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
 	two_factor_setup_expired: 'This setup expired. Start again to get a new QR code.',
 	two_factor_setup_code_invalid: "That code didn't work. Enter a new code from your authenticator app.",
 	current_session: "This is the device you're using. Use Log out instead.",
-	account_not_found: "Wisp couldn't find your account.",
+	account_not_found: "Couldn't find your account.",
 };
 
 /** `DELETE /auth/sessions/:sessionId`: the id of one entry of `GET /auth/sessions`. */

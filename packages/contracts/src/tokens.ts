@@ -38,5 +38,5 @@ export type PersonalAccessTokenCreateRequest = z.input<typeof personalAccessToke
 export type PersonalAccessTokenErrorCode = 'access_token_not_found';
 
 export const PERSONAL_ACCESS_TOKEN_ERROR_MESSAGES: Record<PersonalAccessTokenErrorCode, string> = {
-	access_token_not_found: "Wisp couldn't find this access token. It may already be revoked.",
+	access_token_not_found: "Couldn't find this access token. It may already be revoked.",
 };

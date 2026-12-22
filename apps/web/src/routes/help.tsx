@@ -35,14 +35,14 @@ const ANSWERS: Answer[] = [
     link: {label: 'Open Accounts', to: '/accounts'},
   },
   {
-    question: "Wisp couldn't read my file",
+    question: "My file couldn't be read",
     answer: (
       <>
         Most banking apps can&apos;t export a statement, so download the file from your bank&apos;s
-        website. If Wisp still can&apos;t read it, choose <Name>Tell us your bank</Name> in the
-        import and give your bank&apos;s name, its country and the files it lets you download. Wisp
-        reads every request to decide which banks to add next, but doesn&apos;t reply. Your request
-        doesn&apos;t include your file.
+        website. If that file can&apos;t be read either, choose <Name>Tell us your bank</Name> in
+        the import and give your bank&apos;s name, its country and the files it lets you download.
+        Every request is read to decide which banks to add next, but you won&apos;t get a reply.
+        Your request doesn&apos;t include your file.
       </>
     ),
     link: {label: 'Open Accounts', to: '/accounts'},
@@ -50,7 +50,7 @@ const ANSWERS: Answer[] = [
   {
     question: 'A transaction has the wrong category',
     answer:
-      'Open the transaction and choose the right category. Wisp uses your choice for later payments to the same merchant.',
+      'Open the transaction and choose the right category. Your choice is used for later payments to the same merchant.',
     link: {label: 'Open Transactions', to: '/transactions'},
   },
   {
@@ -95,8 +95,8 @@ const ANSWERS: Answer[] = [
     question: 'How do I change my email address?',
     answer: (
       <>
-        Change it in <Name>Profile</Name>. Wisp sends a link to the new address, and the change
-        takes effect when you open it.
+        Change it in <Name>Profile</Name>. A link goes to the new address, and the change takes
+        effect when you open it.
       </>
     ),
     link: {label: 'Open Profile', to: '/settings/profile'},
@@ -127,7 +127,7 @@ const ANSWERS: Answer[] = [
     answer: (
       <>
         Choose <Name>Delete account</Name> in <Name>Your data</Name>. This ends your bank
-        connections and deletes your data. Wisp deletes the backups that still hold it within 30
+        connections and deletes your data. The backups that still hold it are deleted within 30
         days.
       </>
     ),
@@ -145,7 +145,7 @@ function Help() {
     <DocumentLayout
       current='/help'
       title='Help'
-      intro={<p>Each answer links to the screen in Wisp where you do it.</p>}
+      intro={<p>Each answer links to the screen where you do it.</p>}
     >
       <SupportBanner />
       {ANSWERS.map(({question, answer, link: {label, ...to}}) => (
@@ -164,7 +164,7 @@ function Help() {
           <a href={`mailto:${SUPPORT_EMAIL}`} className={TEXT_LINK}>
             {SUPPORT_EMAIL}
           </a>
-          . Wisp replies within 3 working days.
+          . You get a reply within 3 working days.
         </p>
         <p>Wisp works in {SUPPORTED_BROWSERS}.</p>
       </PageSection>

@@ -35,7 +35,7 @@ const SCAN_INTERVAL_MS = 60 * 60 * 1000;
 const EMAIL_SUBJECTS: Record<BankConnectionAlert, (bankName: string) => string> = {
 	[BANK_CONNECTION_ALERTS.CONSENT_EXPIRING]: (bankName) => `Your ${bankName} connection to Wisp ends soon`,
 	[BANK_CONNECTION_ALERTS.CONSENT_FINAL]: (bankName) => `Last day to reconnect ${bankName} in Wisp`,
-	[BANK_CONNECTION_ALERTS.SYNC_BROKEN]: (bankName) => `Wisp can't sync ${bankName}`,
+	[BANK_CONNECTION_ALERTS.SYNC_BROKEN]: (bankName) => `Can't sync ${bankName}`,
 };
 const MARKER_UPDATES: Record<BankConnectionAlert, (episode: Date) => QueryDeepPartialEntity<BankConnection>> = {
 	// PostgreSQL: a timestamp keeps microseconds that a JavaScript Date loses.

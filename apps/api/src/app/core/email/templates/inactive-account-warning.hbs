@@ -3,7 +3,7 @@
     preheader="Log in before then to keep it."
 }}
   <h1>Your Wisp account will be deleted on {{deleteOn}}</h1>
-  <p>Your Wisp account for <strong>{{email}}</strong> has had no visit and no import for almost 24 months. Wisp deletes an account after 24 months without either.</p>
+  <p>Your Wisp account for <strong>{{email}}</strong> has had no visit and no import for almost 24 months. An account is deleted after 24 months without either.</p>
   <p>To keep your account and its data, log in before {{deleteOn}}.</p>
   {{> button
       url=loginUrl
@@ -11,7 +11,7 @@
       bgColor="#8F4032"
       textColor="#F6F1E8"
   }}
-  <p>If you no longer need it, you don't have to do anything. On {{deleteOn}}, Wisp deletes the account and all its data. This can't be undone.</p>
+  <p>If you no longer need it, you don't have to do anything. On {{deleteOn}}, the account and all its data are deleted. This can't be undone.</p>
   {{#if last}}
   <p>This is the last warning.</p>
   {{/if}}

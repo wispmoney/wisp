@@ -1545,7 +1545,7 @@ describe('Bank imports', () => {
 			statusCode: 409,
 			code: 'account_limit_reached',
 			message:
-				"Couldn't add more than 100 imported accounts. That's the most Wisp keeps. Remove accounts you no longer need on Accounts, then import again. Nothing was imported.",
+				"Couldn't add more than 100 imported accounts. That's the most you can have. Remove accounts you no longer need on Accounts, then import again. Nothing was imported.",
 			file: null,
 		});
 		expect(await held()).toBe(99);
@@ -4649,7 +4649,7 @@ describe('Bank imports', () => {
 			status: 415,
 			code: 'unsupported_format',
 			message:
-				"Wisp can't read this file. It isn't a statement format Wisp knows yet. Supported files lists the formats it reads. Nothing was imported.",
+				"Can't read this file. It isn't a supported statement format yet. Supported files lists the formats you can import. Nothing was imported.",
 			file: 2,
 		},
 		{
@@ -4658,7 +4658,7 @@ describe('Bank imports', () => {
 			status: 422,
 			code: 'layout_unknown',
 			message:
-				"Wisp doesn't know this file's layout yet. Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.",
+				"This file's layout isn't known yet. Try another export format from your bank, such as CAMT.053 or MT940. Nothing was imported.",
 			file: 2,
 		},
 		{
