@@ -1,4 +1,3 @@
-import {getRepositoryToken} from '@nestjs/typeorm';
 import type {
 	BankTransactionTotals,
 	ReportingCurrency,
@@ -6,19 +5,19 @@ import type {
 	TestBankTransactionInput,
 } from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
-import {In, Repository} from 'typeorm';
+import {In} from 'typeorm';
 
 import {
 	BANK_TRANSACTION_AMOUNT_CONVERSION_JOB,
 	BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE,
 } from '@modules/banking/amount-conversion/bank-transaction-amount-conversion-queue.constants';
-import {BankTransactionFxRate} from '@modules/banking/amount-conversion/bank-transaction-fx-rate.entity';
 import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
 
 import {syntheticEcbCsv} from '../../fixtures/ecb-rates.fixture';
 import {getApp} from '../../setup/e2e.setup';
 import {bankRow, createOwnerReportingIn, rowVersions} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
+import {fxRates, haveRates} from '../../utils/fx-rates';
 import {runJob} from '../../utils/job-utils';
 import {createOwner} from '../../utils/owner';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
@@ -69,16 +68,6 @@ async function convertAt(now: Date): Promise<void> {
 	} finally {
 		jest.useRealTimers();
 	}
-}
-
-const fxRates = () => getApp().get<Repository<BankTransactionFxRate>>(getRepositoryToken(BankTransactionFxRate));
-
-// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the route stores no exchange rates, so the ones an earlier run fetched are set here.
-async function haveRates(currency: string, rates: Record<string, string>): Promise<void> {
-	await fxRates().upsert(
-		Object.entries(rates).map(([rateDate, rateToEur]) => ({currency, rateDate, rateToEur, provider: 'ECB'})),
-		['currency', 'rateDate'],
-	);
 }
 
 async function stored(...ids: string[]) {
@@ -530,6 +519,7 @@ describe('Amount conversion', () => {
 			const {accountRows, connectionRows, transactionRows} = bankingRepositories();
 			const bankAccount = await accountRows.findOneByOrFail({id: foreignAccountId});
 			const connection = await connectionRows.findOneByOrFail({id: connectionId});
+			// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": no request can hold a sync open between its write and its commit.
 			const writer = getApp().get(AccountHistoryWriterService);
 			let commitSync!: () => void;
 			const syncHolds = new Promise<void>((resolve) => (commitSync = resolve));

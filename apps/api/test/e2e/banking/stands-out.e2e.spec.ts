@@ -9,10 +9,17 @@ import type {
 } from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
-import {HOLDER, TO_OWN_ACCOUNT, bankRow, createOwnerReportingIn, named} from '../../utils/bank-rows';
+import {
+	HOLDER,
+	TO_OWN_ACCOUNT,
+	bankRow,
+	createOwnerReportingIn,
+	createOwnerWithoutMainCurrency,
+	named,
+} from '../../utils/bank-rows';
 import {createOwner, storeBankData} from '../../utils/owner';
+import {STANDS_OUT} from '../../utils/report-utils';
 
-const STANDS_OUT = '/bank-transactions/stands-out';
 const AS_OF = '2026-10-25';
 const THIS_MONTH = '2026-10';
 const MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
@@ -495,9 +502,7 @@ describe('Stands out this month', () => {
 
 	it('names nothing while there is no main currency', async () => {
 		const transactions = [START, ...RENT, ...spend('GROCERIES', six(300), 480)];
-		const {agent} = await createOwner({
-			bankData: [{accounts: [{transactionsFetchedThrough: AS_OF, transactions}, {currency: 'GBP'}]}],
-		});
+		const {agent} = await createOwnerWithoutMainCurrency({transactionsFetchedThrough: AS_OF, transactions});
 
 		expect(await read(agent)).toMatchObject({baseCurrency: null, month: THIS_MONTH, items: []});
 		await agent.get(STANDS_OUT).query({asOf: 'today'}).expect(400);

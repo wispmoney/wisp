@@ -6,8 +6,8 @@ import {HOLDER, bankRow} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
 import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
+import {LIST} from '../../utils/report-utils';
 
-const LIST = '/bank-transactions';
 const OUTGOING = {
 	description: `SEPA Overboeking Naam: ${HOLDER} Omschrijving: Travel`,
 	counterpartyName: HOLDER,

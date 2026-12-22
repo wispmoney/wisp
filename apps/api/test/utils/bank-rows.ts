@@ -1,4 +1,9 @@
-import type {TestBankDataRequest, TestBankDataResponse, TestBankTransactionInput} from '@wisp/contracts';
+import type {
+	TestBankAccountInput,
+	TestBankDataRequest,
+	TestBankDataResponse,
+	TestBankTransactionInput,
+} from '@wisp/contracts';
 
 import {bankingRepositories} from './banking-repositories';
 import {type TestOwner, createOwner, storeBankData} from './owner';
@@ -32,6 +37,10 @@ export async function createOwnerReportingIn(
 	const stored: TestBankDataResponse[] = [];
 	for (const data of bankData) stored.push(await storeBankData(owner.agent, data));
 	return {...owner, bankData: stored};
+}
+
+export function createOwnerWithoutMainCurrency(account: TestBankAccountInput) {
+	return createOwner({bankData: [{accounts: [account, {currency: 'GBP'}]}]});
 }
 
 // PostgreSQL: every write to a row gives it a new `xmin`.

@@ -1,28 +1,11 @@
 import type {BankBalanceTrend} from '@wisp/contracts';
-import {DataSource} from 'typeorm';
 
-import {BankTransactionFxRate} from '@modules/banking/amount-conversion/bank-transaction-fx-rate.entity';
-
-import {getApp} from '../../setup/e2e.setup';
-import {bankRow, createOwnerReportingIn} from '../../utils/bank-rows';
+import {bankRow, createOwnerReportingIn, createOwnerWithoutMainCurrency} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
+import {haveRates} from '../../utils/fx-rates';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {BALANCE_TREND as TREND} from '../../utils/report-utils';
 import {removeDates, undatedRow} from '../../utils/summary-household';
-
-// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the rates job fetches recent days only, and these are rates it stored in 2019.
-async function haveKronaRatesOf2019(): Promise<void> {
-	await getApp()
-		.get(DataSource)
-		.getRepository(BankTransactionFxRate)
-		.upsert(
-			[
-				{currency: 'SEK', rateDate: '2019-02-28', rateToEur: '10', provider: 'ECB'},
-				{currency: 'SEK', rateDate: '2019-03-29', rateToEur: '11', provider: 'ECB'},
-			],
-			['currency', 'rateDate'],
-		);
-}
 
 // apps/api/docs/e2e-and-seeding.md, "Reusing test setup": no request can date an account's creation.
 async function addedAt(bankAccountId: string, createdAt: string): Promise<void> {
@@ -30,7 +13,7 @@ async function addedAt(bankAccountId: string, createdAt: string): Promise<void> 
 }
 
 async function createEuroKronaOwner() {
-	await haveKronaRatesOf2019();
+	await haveRates('SEK', {'2019-02-28': '10', '2019-03-29': '11'});
 	const {agent, bankData} = await createOwnerReportingIn('EUR', [
 		{
 			accounts: [
@@ -278,6 +261,26 @@ describe('Balance trend', () => {
 			id: kronaAccountId,
 			balance: null,
 			ownBalance: '10000.00',
+		});
+	});
+
+	it('has no total for an owner without a main currency, only each account’s own balance', async () => {
+		const {agent, bankData} = await createOwnerWithoutMainCurrency({
+			balance: '40.00',
+			transactionsFetchedThrough: '2019-12-31',
+			transactions: [bankRow('2019-05-01', '-1.00')],
+		});
+
+		const {body} = await agent
+			.get(TREND)
+			.query({interval: 'year', from: '2019-01-01', to: '2019-12-31', asOf: '2026-10-18'})
+			.expect(200);
+
+		expect(body).toMatchObject({baseCurrency: null, periods: [{total: null}]});
+		expect((body as BankBalanceTrend).periods[0].accounts).toContainEqual({
+			id: bankData[0].bankAccounts[0].id,
+			balance: null,
+			ownBalance: '40.00',
 		});
 	});
 

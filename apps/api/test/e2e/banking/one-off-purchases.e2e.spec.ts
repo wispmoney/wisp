@@ -1,10 +1,17 @@
 import type {ScopedOneOffPurchases, TestBankTransactionInput} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
-import {HOLDER, TO_OWN_ACCOUNT, bankRow, createOwnerReportingIn, named} from '../../utils/bank-rows';
+import {
+	HOLDER,
+	TO_OWN_ACCOUNT,
+	bankRow,
+	createOwnerReportingIn,
+	createOwnerWithoutMainCurrency,
+	named,
+} from '../../utils/bank-rows';
 import {createOwner} from '../../utils/owner';
+import {ONE_OFFS} from '../../utils/report-utils';
 
-const ONE_OFFS = '/bank-transactions/one-off-purchases';
 const AS_OF = '2026-10-18';
 const YEAR_OF_MONTHS = ['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'];
 
@@ -167,9 +174,7 @@ describe('One-off purchases', () => {
 
 	it('names none while there is no main currency', async () => {
 		const cafe = bankRow('2026-10-02', '-15.00', named('Example Cafe'));
-		const {agent} = await createOwner({
-			bankData: [{accounts: [{currency: 'EUR', transactions: [cafe]}, {currency: 'GBP'}]}],
-		});
+		const {agent} = await createOwnerWithoutMainCurrency({transactions: [cafe]});
 
 		expect(await read(agent, {interval: 'month', period: '2026-10-01'})).toMatchObject({
 			baseCurrency: null,

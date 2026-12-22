@@ -1,7 +1,7 @@
 import type {BankTransactionReviewCounts, BankTransactionsResponse} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
-import {bankRow} from '../../utils/bank-rows';
+import {bankRow, createOwnerWithoutMainCurrency} from '../../utils/bank-rows';
 import {createOwner} from '../../utils/owner';
 import {LIST, SUMMARY, TOTALS, cents, createReportOwner, euros} from '../../utils/report-utils';
 import {
@@ -229,6 +229,20 @@ describe('Bank transaction summary', () => {
 		expect(body).toEqual({
 			baseCurrency: 'EUR',
 			days: [{date: '2026-10-02', spending: '999.00', income: '0.00', net: '-999.00'}],
+		});
+	});
+
+	it('names no currency for the day totals of an owner without a main currency', async () => {
+		const {agent} = await createOwnerWithoutMainCurrency({transactions: [bankRow('2026-10-02', '-9.00')]});
+
+		const {body} = await agent
+			.get(DAY_TOTALS)
+			.query({'filter[date][from]': '2026-10-01', 'filter[date][to]': '2026-10-09'})
+			.expect(200);
+
+		expect(body).toEqual({
+			baseCurrency: null,
+			days: [{date: '2026-10-02', spending: '0.00', income: '0.00', net: '0.00'}],
 		});
 	});
 
