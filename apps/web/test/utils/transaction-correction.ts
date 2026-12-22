@@ -100,12 +100,24 @@ export const FOLLOWED = {category: 'GROCERIES', source: 'HISTORY'};
 export const UNCATEGORIZED = {category: null, source: null};
 export const REFUSED = {status: 422, body: {statusCode: 422, message: 'Unprocessable Entity'}};
 export const UNDO_URL = '**/bank-transactions/undo/*';
+export const LIST_URL = /\/bank-transactions\?/;
 export const BREAKDOWN_URL = '**/bank-transactions/breakdown?*';
 export const correctionUrl = (id: string) => `**/bank-transactions/${id}/category`;
 export const impactUrl = (id: string) => `**/bank-transactions/${id}/category-impact?*`;
 
 export const places = ({undo, close, amount, category, tags}: Details, first: Locator = undo) =>
   Promise.all([first, close, amount, category, tags].map(boxOf));
+
+export async function messageFit({message, title}: Details) {
+  const [text, name] = [await boxOf(message), await boxOf(title)];
+  const sideways = await message.evaluate((element) => {
+    let scroller = element.parentElement!;
+    while (!['auto', 'scroll'].includes(getComputedStyle(scroller).overflowY))
+      scroller = scroller.parentElement!;
+    return scroller.scrollWidth - scroller.clientWidth;
+  });
+  return {sideways, coversName: text.y + text.height > name.y};
+}
 
 export async function dropConnectionAfter(page: Page, url: string) {
   let returned = false;

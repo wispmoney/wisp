@@ -30,6 +30,7 @@ import {
   detailsMessage,
   inTotalsLabel,
   isMovement,
+  messageText,
 } from '../../utils/details';
 import {categoryOf, signedAmount} from '../../utils/lines';
 import {CategoryMark} from '../transaction-row';
@@ -42,7 +43,7 @@ const FIELD =
 const FOLD =
   'row-surface flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule text-left font-text text-fold text-ink-soft';
 const IDENTITY = '@container flex flex-col items-center text-center';
-const MARK_SPACE = 'relative flex w-full justify-center pt-2 pb-3';
+const MARK_SPACE = 'flex w-full justify-center pt-2 pb-3';
 const PROPERTIES = 'flex flex-col border-t border-rule py-2.5';
 const FIELD_LABEL = 'shrink-0 text-property text-ink-quiet';
 const FIELD_VALUE =
@@ -123,34 +124,36 @@ function categoryValue(transaction: BankTransaction) {
   return kind === 'uncategorized' ? 'Choose category' : label;
 }
 
-function MarkOrMessage({
-  transaction,
+function PinnedMessage({
   message,
   retrying,
   onRetry,
 }: {
-  transaction: BankTransaction;
-  message: DetailsMessage | null;
+  message: DetailsMessage;
   retrying: boolean;
   onRetry: () => void;
 }) {
   return (
-    <div className={MARK_SPACE}>
-      <span className={cn('flex', message && 'invisible')}>
-        <IdentityMark transaction={transaction} />
-      </span>
-      {message && (
-        <div className='absolute inset-0 flex items-center justify-center gap-6 text-detail text-ink-soft'>
-          <p aria-hidden className={cn('min-w-0 text-balance', message.failed && 'text-negative')}>
-            {message.text}
+    <div className='pointer-events-none absolute -inset-x-1.5 inset-y-0 z-10'>
+      <div
+        data-pinned-message
+        className='pointer-events-auto sticky top-0 grid items-center bg-paper px-1.5 text-center text-detail leading-tight text-ink-soft'
+      >
+        <span className={cn(MARK_SPACE, 'invisible col-start-1 row-start-1')}>
+          <span className={IDENTITY_MARK} />
+        </span>
+        <div className='col-start-1 row-start-1 text-balance'>
+          <p aria-hidden className='inline'>
+            <span className={cn(message.failed && 'text-negative')}>{message.text}</span>
+            {message.refreshFailure && ` ${message.refreshFailure}`}
           </p>
-          {message.retriesRefresh && (
-            <Button variant='text' className='shrink-0' busy={retrying} onClick={onRetry}>
+          {message.refreshFailure && (
+            <Button variant='text' className='mx-0 -my-3.5' busy={retrying} onClick={onRetry}>
               Try again
             </Button>
           )}
         </div>
-      )}
+      </div>
     </div>
   );
 }
@@ -181,15 +184,21 @@ export function DetailsStep({
   return (
     <>
       <p role='status' className='sr-only'>
-        {message?.text ?? announced}
+        {message ? messageText(message) : announced}
       </p>
-      <div className={IDENTITY}>
-        <MarkOrMessage
-          transaction={transaction}
+      {message && (
+        <PinnedMessage
           message={message}
           retrying={correction.refresh === 'retrying'}
           onRetry={() => void correction.retryRefresh()}
         />
+      )}
+      <div className={IDENTITY}>
+        <div className={MARK_SPACE}>
+          <span className={cn('flex', message && 'invisible')}>
+            <IdentityMark transaction={transaction} />
+          </span>
+        </div>
         <h3 className='line-clamp-2 font-display text-identity wrap-anywhere text-ink'>{title}</h3>
         <p className='mt-0.5 text-identity-meta wrap-anywhere text-ink-quiet'>
           {[formatBankTransactionDate(transaction.date), account].filter(Boolean).join(' · ')}

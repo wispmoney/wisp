@@ -57,7 +57,7 @@ function Body({content, presentation}: {content: HTMLElement; presentation: Pres
   return (
     <ScrollArea
       className={cn('min-h-0 flex-1 rounded-focus', BLEED[presentation].area)}
-      viewportClassName='focus-ring'
+      viewportClassName='focus-ring has-data-pinned-message:scroll-pt-20'
     >
       <div ref={host} className={cn('pb-2', BLEED[presentation].content)} />
     </ScrollArea>

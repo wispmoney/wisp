@@ -310,7 +310,7 @@ function DetailsSession({
       }
       footer={footer}
     >
-      <div data-testid='transaction-details' className='flex flex-col'>
+      <div data-testid='transaction-details' className='relative flex flex-col'>
         {body()}
       </div>
     </Layer>

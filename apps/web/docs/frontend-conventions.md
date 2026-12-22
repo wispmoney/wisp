@@ -16,15 +16,15 @@ How frontend code is written: rules the code follows but does not state. What sc
 
 ## Feedback: one message per event
 
-Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
+Each outcome is reported once: an `Alert`, a toast, or neither.
 
 - Errors: an `Alert` when the surface the failure belongs to stays open and is where the retry happens (a dialog, form, page or import step). A toast when that surface has closed or never existed (inline edits, background saves, a dialog that closed while saving). A row that failed may carry its own short line instead of a toast when the line says which row failed.
-- Failures the `api` wrapper (`src/utils/api.ts`) already toasted get no `Alert` or toast at the call site: check `wasToasted(error)` and leave the control ready to retry. A loading toast goes through `toastRequest` (`src/utils/toast-request.ts`). A write Wisp makes without a user action passes `quiet: true`, so it throws without the wrapper's toast. A rate-limited read is reported where it failed; a read an action awaits (`fetchQuery`) gets the toast (`src/query-client.ts`) unless it passes `meta: {background: true}`.
+- Failures the `api` wrapper (`src/utils/api.ts`) already toasted get no `Alert` or toast at the call site: check `wasToasted(error)` and leave the control ready to retry. A loading toast goes through `toastRequest` (`src/utils/toast-request.ts`). A write Wisp makes without a user action passes `quiet: true`. A rate-limited read is reported where it failed; a read an action awaits (`fetchQuery`) gets the toast (`src/query-client.ts`) unless it passes `meta: {background: true}`.
 - Warnings: an `Alert` for a lasting state that needs action (a bank needing attention). A toast only for a passing condition with no place on screen (offline storage unavailable, keep Wisp open until logout is confirmed).
-- Info: neither by default. A toast only to explain a redirect (email already verified, log in to finish).
+- Info: neither by default. A toast only to explain a redirect.
 - Success: neither when the screen shows the result where it was made. A toast for outcomes the screen does not show: email sent, session logged out, effects elsewhere, saves that can finish after a dialog closes.
 - A write shows as saved once the server confirms it. Refreshing the rest may fail on its own without calling the save failed. After a lost connection, find out if it arrived before offering another: a correction resends itself under the same save id, locked as sent until answered (`useCorrectionAttempt`).
-- An edit whose result shows where it was made shows progress and outcome on the control and its status line.
+- An edit whose result shows where it was made shows progress and outcome on the control and its status line. In transaction details it covers the mark, pinned while scrolling: outcome first, then a failed refresh.
 - A flow that can fail asserts its failure message appears exactly once.
 - One corrected transaction offers Undo in its open details, without a toast, until the API's end time. A bulk edit offers it in a toast and then in the Transactions menu. Every other reversible choice (hide, unlink, dismiss) also needs a lasting way back on the affected row (for a hidden account, its page).
 - Stepped sheets use `StepFrame` (`src/components/shared/step-frame.tsx`). The Add data sheet loads on first use, then stays mounted.

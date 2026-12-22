@@ -68,7 +68,14 @@ export function undoMessage(undo: UndoState) {
   return `Undone, except ${undo.skipped} ${undo.skipped === 1 ? 'transaction' : 'transactions'} that changed since.`;
 }
 
-export type DetailsMessage = {text: string; failed?: boolean; retriesRefresh?: boolean};
+const undoReason = (undo: UndoState) =>
+  undo.kind === 'unknown' ? `${undoMessage(undo)} Press Undo again.` : undoMessage(undo);
+
+export type DetailsMessage = {
+  text: string;
+  failed: boolean;
+  refreshFailure: string | null;
+};
 
 export function detailsMessage({
   undo,
@@ -81,12 +88,19 @@ export function detailsMessage({
   online: boolean;
   hint: string | null;
 }): DetailsMessage | null {
-  if (!online && canUndo(undo)) return {text: 'Connect to the internet to undo.'};
-  if (undo.kind === 'unknown')
-    return {text: `${undoMessage(undo)} Press Undo again.`, failed: true};
-  if (undo.kind === 'failed') return {text: undoMessage(undo)!, failed: true};
-  if (refresh === 'failed' || refresh === 'retrying')
-    return {text: "Saved. Couldn't refresh the rest.", retriesRefresh: true};
-  const text = undoMessage(undo) ?? hint;
-  return text === null ? null : {text};
+  const notRefreshed = refresh === 'failed' || refresh === 'retrying';
+  const outcome = undo.kind === 'done' ? 'Undone.' : 'Saved.';
+  const offline = !online && canUndo(undo);
+  const text = offline
+    ? 'Connect to the internet to undo.'
+    : (undoReason(undo) ?? (notRefreshed ? outcome : hint));
+  if (text === null) return null;
+  return {
+    text,
+    failed: !offline && (undo.kind === 'failed' || undo.kind === 'unknown'),
+    refreshFailure: notRefreshed ? "Couldn't refresh the rest." : null,
+  };
 }
+
+export const messageText = ({text, refreshFailure}: DetailsMessage) =>
+  [text, refreshFailure].filter(Boolean).join(' ');
