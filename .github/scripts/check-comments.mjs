@@ -1,15 +1,12 @@
 #!/usr/bin/env node
 
-import {execFileSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
 
 import {codeSegments} from './check-docs.mjs';
+import {runChecker} from './checker.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const ts = createRequire(path.join(here, '../../apps/web/package.json'))('typescript');
+const ts = createRequire(new URL('../../apps/web/package.json', import.meta.url))('typescript');
 
 const NAMES_FILE = '.github/scripts/comment-names.json';
 const FORMS =
@@ -247,37 +244,16 @@ export function checkComments({tracked, read, paths}) {
   return problems;
 }
 
-function main(argv) {
-  const root = execFileSync('git', ['rev-parse', '--show-toplevel'], {encoding: 'utf8'}).trim();
-  const tracked = execFileSync('git', ['ls-files', '-z'], {cwd: root, encoding: 'utf8'})
-    .split('\0')
-    .filter(Boolean);
-  const paths =
-    argv.length > 0 ? argv.map((arg) => path.relative(root, path.resolve(arg)) || '.') : undefined;
-  const problems = checkComments({
-    tracked,
-    read: (file) => readFileSync(path.join(root, file), 'utf8'),
-    paths: paths?.includes('.') ? undefined : paths,
+if (import.meta.main) {
+  runChecker({
+    name: 'check-comments',
+    passed: 'every comment is in a checked form',
+    check: ({root, tracked, read}) => {
+      const paths = process.argv
+        .slice(2)
+        .map((arg) => path.relative(root, path.resolve(arg)) || '.');
+      const wholeTree = paths.length === 0 || paths.includes('.');
+      return checkComments({tracked, read, paths: wholeTree ? undefined : paths});
+    },
   });
-  const annotate = process.env.GITHUB_ACTIONS === 'true';
-  const escapeData = (value) =>
-    String(value).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
-  const escapeProperty = (value) => escapeData(value).replaceAll(':', '%3A').replaceAll(',', '%2C');
-  for (const {file, line, message} of problems) {
-    console.error(
-      annotate
-        ? `::error file=${escapeProperty(file)},line=${line}::${escapeData(message)}`
-        : `${file}:${line}: ${message}`,
-    );
-  }
-  if (problems.length > 0) {
-    console.error(`check-comments: ${problems.length} problem(s)`);
-    process.exitCode = 1;
-  } else {
-    console.log('check-comments: every comment is in a checked form');
-  }
-}
-
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main(process.argv.slice(2));
 }
