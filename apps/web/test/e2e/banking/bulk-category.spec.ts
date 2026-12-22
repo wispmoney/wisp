@@ -328,7 +328,7 @@ test.describe('on a phone', () => {
     test.skip(browserName !== 'chromium', 'Touch gestures are sent with Chromium DevTools.');
     const release = await holdRequests(page, `${API_URL}/bank-transactions/bulk-category`, {
       method: 'PATCH',
-      then: (route) => fulfillError(route, 500),
+      then: (route) => fulfillError(route, 422),
     });
     await storeTheme(page, 'light');
     const {cafeToCheck} = await openList(page, bankData);

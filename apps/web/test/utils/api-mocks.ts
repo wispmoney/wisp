@@ -117,6 +117,20 @@ export function loseConnection(
   return routeMatching(scope, url, match, (route) => route.abort(error));
 }
 
+export async function loseReplies(
+  scope: MockScope,
+  url: MockUrl,
+  {arrives = true, ...match}: MockMatch & {arrives?: boolean} = {},
+) {
+  const lost: Request[] = [];
+  await routeMatching(scope, url, match, async (route) => {
+    if (arrives) await route.fetch();
+    lost.push(route.request());
+    await route.abort('internetdisconnected');
+  });
+  return lost;
+}
+
 export function failChunkLoad(
   scope: MockScope,
   url: MockUrl,

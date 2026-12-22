@@ -33,6 +33,7 @@ import {
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {recordSavedCategoryWrites} from '../../utils/transaction-category';
+import {REFUSED} from '../../utils/transaction-correction';
 import {
   filterChip,
   showUncategorized,
@@ -76,15 +77,18 @@ async function offerRecheck(page: Page) {
       total: others.length,
       transactions: others.map((other) => ({
         id: other.id,
+        date: other.date,
         transactionDate: other.transactionDate,
         bookingDate: other.bookingDate,
         displayDescription: other.displayDescription,
         amount: other.amount,
         currency: other.currency,
+        amountInBaseCurrency: other.amountInBaseCurrency,
         category: other.category,
         categoryStatus: other.categoryStatus,
         categorySource: other.categorySource,
         leftOutOfTotals: other.leftOutOfTotals,
+        bankAccountHidden: other.bankAccountHidden,
       })),
     });
   });
@@ -550,10 +554,7 @@ test('on a phone, a failed save from the other-payments step is toasted once, an
 }) => {
   const ids = idsOf(await bankData({accounts: [{transactions: sameMerchantHistory()}]}));
   const writes = recordSavedCategoryWrites(page);
-  await errorReply(page, /\/bank-transactions\/[\da-f-]{36}\/category$/, {
-    body: {statusCode: 500, message: 'Internal server error'},
-    times: 1,
-  });
+  await errorReply(page, /\/bank-transactions\/[\da-f-]{36}\/category$/, {...REFUSED, times: 1});
   const walk = await openWalkOnPhone(page);
   await walk.categories.getByRole('button', {name: 'Groceries'}).click();
   const question = walk.question('Move the other Example Shop 2 payment to Groceries too?');

@@ -93,11 +93,12 @@ export function ReviewStep({
             <Checkbox
               key={row.id}
               checked={ticked.includes(row.id)}
+              disabled={phase === 'checking' || phase === 'unreachable'}
               onCheckedChange={(on) => toggle(row.id, on)}
             >
               <span className='flex min-w-0 items-baseline gap-3'>
                 <span className='min-w-0 flex-1 truncate'>
-                  {shortDate(row.transactionDate ?? row.bookingDate, true)} ·{' '}
+                  {shortDate(row.date, true)} ·{' '}
                   {row.category ? formatBankTransactionCategory(row.category) : 'Uncategorized'}
                 </span>
                 <span className='shrink-0 tabular-nums'>
@@ -152,11 +153,9 @@ export function UpdateButton({
 
 type Move = {amount: number; from: string | null; to: string | null};
 
-const counted = (transaction: BankTransaction) =>
-  !transaction.leftOutOfTotals &&
-  !transaction.bankAccountHidden &&
-  transaction.cashFlowTreatment !== 'INTERNAL' &&
-  transaction.amountInBaseCurrency !== null;
+const counted = (
+  row: Pick<BankTransaction, 'leftOutOfTotals' | 'bankAccountHidden' | 'amountInBaseCurrency'>,
+) => !row.leftOutOfTotals && !row.bankAccountHidden && row.amountInBaseCurrency !== null;
 
 function spendingKey(amount: number, category: string | null) {
   if (amount >= 0 && category !== 'REFUND') return null;
@@ -181,21 +180,11 @@ function EffectPreview({
 }) {
   const {breakdown, failed, refetch, month, from, covers} = useMonthSpending(transaction);
   const currency = breakdown?.baseCurrency;
-  const own =
-    counted(transaction) && covers(transaction.date)
-      ? [move(Number(transaction.amountInBaseCurrency), transaction.category, category)]
-      : [];
-  const moves = [
-    ...own,
-    ...others
-      .filter(
-        (row) =>
-          !row.leftOutOfTotals &&
-          (!currency || row.currency === currency) &&
-          covers(row.transactionDate ?? row.bookingDate),
-      )
-      .map((row) => move(Number(row.amount), row.category, category)),
-  ].filter((row) => row.from !== row.to);
+  const own = transaction.cashFlowTreatment === 'INTERNAL' ? [] : [transaction];
+  const moves = [...own, ...others]
+    .filter((row) => counted(row) && covers(row.date))
+    .map((row) => move(Number(row.amountInBaseCurrency), row.category, category))
+    .filter((row) => row.from !== row.to);
   if (moves.length === 0) return null;
 
   const period = breakdown?.periods.find((candidate) => candidate.start === from);

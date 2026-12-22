@@ -1,53 +1,52 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
-import type {
-  BankTransaction,
-  BankTransactionCategory,
-  BankTransactionCategoryUpdate,
-} from '@wisp/contracts';
-import {toast} from 'sonner';
+import type {BankTransaction} from '@wisp/contracts';
 
-import {HttpError, api, wasToasted} from '@/utils/api';
+import {wasToasted} from '@/utils/api';
 
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
+import {
+  type CategoryCorrection,
+  correctedIds,
+  sendCategoryCorrection,
+} from './send-category-correction';
 import {writeTransactions} from './transaction-writes';
+import {
+  type CorrectionAttempt,
+  toastSaveFailure,
+  useCorrectionAttempt,
+} from './use-correction-attempt';
 
-type UpdateBankTransactionCategoryInput = {
-  id: BankTransaction['id'];
-  category: BankTransactionCategory;
-  applyToTransactionIds?: BankTransaction['id'][];
-};
+type CategoryChange = CategoryCorrection & {id: BankTransaction['id']};
 
 export const useUpdateBankTransactionCategory = () => {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation<
     BankTransaction,
-    HttpError,
-    UpdateBankTransactionCategoryInput
+    Error,
+    CorrectionAttempt<CategoryChange>
   >({
-    mutationFn: ({id, category, applyToTransactionIds}) =>
-      writeTransactions(queryClient, {
+    mutationFn: async (attempt) => {
+      const {transaction} = await writeTransactions(queryClient, {
         kind: 'category',
-        ids: [id, ...(applyToTransactionIds ?? [])],
-        send: () =>
-          api.patch<BankTransaction>(`/bank-transactions/${id}/category`, {
-            category,
-            applyToTransactionIds,
-          } satisfies BankTransactionCategoryUpdate),
-        stored: (updated) => updated,
-      }),
+        ids: correctedIds(attempt.id, attempt),
+        send: () => sendCategoryCorrection(attempt.id, attempt),
+        stored: (saved) => saved.transaction,
+      });
+      return transaction;
+    },
     onSuccess: (_, {id}) => invalidateBankDerivedData(queryClient, {exceptTransactionId: id}),
   });
+  const {save, end, unconfirmed} = useCorrectionAttempt(mutateAsync);
 
-  const updateBankTransactionCategory = async (input: UpdateBankTransactionCategoryInput) => {
+  const updateBankTransactionCategory = async (change: CategoryChange) => {
     try {
-      return await mutateAsync(input);
+      return await save(change);
     } catch (error) {
-      if (!wasToasted(error)) {
-        toast.error("Couldn't save the transaction category. Try again.");
-      }
+      if (!wasToasted(error))
+        toastSaveFailure(error, "Couldn't save the transaction category. Try again.");
       throw error;
     }
   };
 
-  return {updateBankTransactionCategory, isPending};
+  return {updateBankTransactionCategory, endAttempt: end, unconfirmed, isPending};
 };

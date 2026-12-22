@@ -3,7 +3,7 @@ import type {BankTransactionOwnTransferUpdate} from '@wisp/contracts';
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {animationsSettled, atLargeText, boxOf, layoutShifts} from '../../utils/layout';
-import {toasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 import {
   BAKERY,
   type Details,
@@ -158,6 +158,7 @@ test('when only the answer to Undo is lost, Wisp says it is unsure, and Undo aga
     release();
   }
   await expect(details.message).toHaveText("Couldn't confirm the undo. Press Undo again.");
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
   await page.context().setOffline(true);
   await expect(details.message).toHaveText('Connect to the internet to undo.');
   await page.context().setOffline(false);

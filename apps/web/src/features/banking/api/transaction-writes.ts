@@ -3,7 +3,13 @@ import type {BankTransaction} from '@wisp/contracts';
 import {useSyncExternalStore} from 'react';
 
 import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
-import {SessionChangedError, getSessionSignal} from '@/utils/api';
+import {
+  HttpError,
+  NetworkError,
+  SessionChangedError,
+  getSessionSignal,
+  isReportedElsewhere,
+} from '@/utils/api';
 
 import {dashboardQueryKeys} from './aggregate-query-keys';
 import {matchesBankTransactionFilters, replaceListedTransaction} from './listed-transactions';
@@ -115,6 +121,10 @@ export async function writeTransactions<Result>(
     settle();
   }
 }
+
+export const mayHaveArrived = (error: unknown) =>
+  !isReportedElsewhere(error) &&
+  (error instanceof NetworkError || !(error instanceof HttpError) || error.status >= 500);
 
 export function useIsWritingTransaction(kind: WriteKind, id: TransactionId) {
   const record = recordOf(useQueryClient());

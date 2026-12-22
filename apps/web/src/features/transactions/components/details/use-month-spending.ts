@@ -15,7 +15,9 @@ export function useMonthSpending(transaction: BankTransaction) {
     ...breakdownQueryOptions('month', 'category', from, through, today),
     enabled: from <= today,
   });
-  const covers = (date: string | null) => date !== null && date >= from && date <= through;
+  const countedThrough = data ? data.scope.through : through;
+  const covers = (date: string | null) =>
+    date !== null && countedThrough !== null && date >= from && date <= countedThrough;
   const unconfirmed = isPending || isError || !isFetchedAfterMount;
   const loading = isFetching && unconfirmed;
   const failed = !loading && (isError || (isPaused && unconfirmed) || !data?.baseCurrency);

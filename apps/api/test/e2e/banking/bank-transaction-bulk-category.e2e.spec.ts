@@ -8,6 +8,7 @@ import {categoryState, storeNamedRows, storedRow} from '../../utils/named-rows';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 import {holdSyncLease, syncLeaseHeld, syncLeaseRequested} from '../../utils/sync-lease';
+import {UNDOABLE} from '../../utils/undoable';
 import {holdRow, waitForLocks} from '../../utils/wait-utils';
 
 const EXAMPLE_CAFE = named('Example Cafe');
@@ -85,15 +86,18 @@ describe('Bulk category', () => {
 			transactions: [
 				{
 					id: rows.bakeryOther,
+					date: '2026-09-11',
 					transactionDate: null,
 					bookingDate: '2026-09-11',
 					displayDescription: 'Example Bakery',
 					amount: '-9.00000000',
 					currency: 'EUR',
+					amountInBaseCurrency: '-9.00',
 					category: 'TRAVEL',
 					categoryStatus: 'COMPLETED',
 					categorySource: 'HISTORY',
 					leftOutOfTotals: false,
+					bankAccountHidden: false,
 					action: 'APPLY',
 					appliedCategory: 'EATING_OUT',
 				},
@@ -112,7 +116,7 @@ describe('Bulk category', () => {
 			.send({transactionIds: selection, category: 'EATING_OUT', scope: 'SELECTED'})
 			.expect(200);
 
-		expect(response.body).toEqual({updated: 4, undoId: expect.any(String)});
+		expect(response.body).toEqual({updated: 4, ...UNDOABLE});
 		const inputHashes = new Map<string, string | null>();
 		for (const name of ['cafeA', 'cafeB', 'bakery', 'shop'] as const) {
 			const row = await reload(name);
@@ -162,7 +166,7 @@ describe('Bulk category', () => {
 
 			const response = await update;
 			expect(response.status).toBe(200);
-			expect(response.body).toEqual({updated: 6, undoId: expect.any(String)});
+			expect(response.body).toEqual({updated: 6, ...UNDOABLE});
 		} finally {
 			await releaseFollowUpRow();
 			await releaseSecondBank();
@@ -207,7 +211,7 @@ describe('Bulk category', () => {
 
 		const response = await agent.patch(UPDATE_PATH).send({filter, category: 'SHOPPING', scope: 'ALL'}).expect(200);
 
-		expect(response.body).toEqual({updated: 4, undoId: expect.any(String)});
+		expect(response.body).toEqual({updated: 4, ...UNDOABLE});
 		for (const name of ['cafeA', 'cafeB', 'cafeOther'] as const) {
 			expect({name, ...(await reload(name))}).toMatchObject({
 				name,
@@ -250,7 +254,7 @@ describe('Bulk category', () => {
 			.send({filter: {recurringSeriesKey: series.key}, category: 'HEALTH', scope: 'SELECTED'})
 			.expect(200);
 
-		expect(seriesChange.body).toEqual({updated: 4, undoId: expect.any(String)});
+		expect(seriesChange.body).toEqual({updated: 4, ...UNDOABLE});
 		for (const id of gym) {
 			expect(await storedRow(id)).toMatchObject({
 				category: 'HEALTH',

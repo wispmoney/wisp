@@ -10,6 +10,7 @@ import TestAgent from 'supertest/lib/agent';
 
 import {bankRow} from '../../utils/bank-rows';
 import {createOwner} from '../../utils/owner';
+import {UNDOABLE} from '../../utils/undoable';
 
 describe('Notes and tags', () => {
 	async function seed() {
@@ -91,7 +92,7 @@ describe('Notes and tags', () => {
 			.patch('/bank-transactions/bulk-tag')
 			.send({transactionIds: [hotel, train], tagId: holiday.id})
 			.expect(200);
-		expect(bulk.body).toEqual({updated: 2, undoId: expect.any(String)});
+		expect(bulk.body).toEqual({updated: 2, ...UNDOABLE});
 		expect(
 			(
 				await agent
@@ -260,7 +261,7 @@ describe('Notes and tags', () => {
 			.send({filter: {categories: ['TRAVEL', 'TRANSPORTATION']}, tagId: trip.id})
 			.expect(200);
 
-		expect(bulk.body).toEqual({updated: 2, undoId: expect.any(String)});
+		expect(bulk.body).toEqual({updated: 2, ...UNDOABLE});
 		const tagged = await listed(agent, {'filter[tagIds][]': trip.id});
 		expect(tagged.transactions.map(({id}) => id).sort()).toEqual([hotel, train].sort());
 	});

@@ -1,4 +1,4 @@
-import {useMutation, useQueryClient} from '@tanstack/react-query';
+import {useMutation} from '@tanstack/react-query';
 import type {
   BankTransactionBulkCategoryPreview,
   BankTransactionBulkCategoryPreviewRequest,
@@ -9,7 +9,7 @@ import type {
 import {HttpError, api} from '@/utils/api';
 
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
-import {writeTransactions} from './transaction-writes';
+import {useBulkCorrection} from './use-correction-attempt';
 
 export const usePreviewBulkCategory = () => {
   const {mutate, isPending} = useMutation<
@@ -26,21 +26,10 @@ export const usePreviewBulkCategory = () => {
   return {previewBulkCategory: mutate, isPending};
 };
 
-export const useUpdateBulkCategory = () => {
-  const queryClient = useQueryClient();
-  const {mutateAsync, isPending} = useMutation<
-    BankTransactionBulkCategoryResult,
-    HttpError,
-    BankTransactionBulkCategoryUpdate
-  >({
-    mutationFn: (body) =>
-      writeTransactions(queryClient, {
-        kind: 'category',
-        ids: (body.scope === 'SELECTED' && body.transactionIds) || 'any',
-        send: () =>
-          api.patch<BankTransactionBulkCategoryResult>('/bank-transactions/bulk-category', body),
-      }),
-    onSuccess: () => invalidateBankDerivedData(queryClient),
+export const useUpdateBulkCategory = () =>
+  useBulkCorrection<BankTransactionBulkCategoryUpdate, BankTransactionBulkCategoryResult>({
+    path: '/bank-transactions/bulk-category',
+    kind: 'category',
+    ids: ({scope, transactionIds}) => (scope === 'SELECTED' && transactionIds) || 'any',
+    refresh: invalidateBankDerivedData,
   });
-  return {updateBulkCategory: mutateAsync, isPending};
-};

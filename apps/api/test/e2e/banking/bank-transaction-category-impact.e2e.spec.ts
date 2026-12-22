@@ -12,7 +12,7 @@ import {expectValidationMessage} from '../../utils/auth-utils';
 import {bankRow, named} from '../../utils/bank-rows';
 import {runJob} from '../../utils/job-utils';
 import {categoryState, storeNamedRows, storedRow} from '../../utils/named-rows';
-import {createOwner} from '../../utils/owner';
+import {createOwner, storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 
 const EXAMPLE_PAYEE = {description: 'Transfer to ALEX-SAM EXAMPLE'};
@@ -133,21 +133,61 @@ describe('Bank transaction category impact', () => {
 				}),
 				{
 					id: rows.historySibling,
+					date: '2026-09-09',
 					transactionDate: null,
 					bookingDate: '2026-09-09',
 					displayDescription: 'Transfer to ALEX-SAM EXAMPLE',
 					amount: '-12.00000000',
 					currency: 'EUR',
+					amountInBaseCurrency: null,
 					category: 'EATING_OUT',
 					categoryStatus: 'COMPLETED',
 					categorySource: 'HISTORY',
 					leftOutOfTotals: false,
+					bankAccountHidden: false,
 				},
 				expect.objectContaining({id: rows.aiSibling, category: 'SHOPPING', categorySource: 'AI'}),
 				expect.objectContaining({id: rows.failedSibling, category: null, categoryStatus: 'FAILED'}),
 			],
 		});
 		expect(await reload('corrected')).toMatchObject({category: 'SHOPPING', categorySource: 'AI'});
+	});
+
+	it('says of each similar row, alone or in bulk, which day it counts on, its amount in the main currency and whether totals count it', async () => {
+		const {agent} = await createOwner();
+		const {connectionId, bankAccounts} = await storeBankData(agent, {
+			accounts: [
+				{
+					transactions: [
+						bankRow('2026-09-10', '-10.00', EXAMPLE_CAFE),
+						bankRow('2026-09-09', '-11.00', {...EXAMPLE_CAFE, bookingDate: null, valueDate: '2026-09-09'}),
+						bankRow('2026-09-08', '-12.00', {...EXAMPLE_CAFE, leftOutOfTotals: true}),
+					],
+				},
+				{transactions: [bankRow('2026-09-07', '-13.00', EXAMPLE_CAFE)]},
+			],
+		});
+		const [[corrected, valueDated, leftOut], [hidden]] = bankAccounts.map(({transactionIds}) => transactionIds);
+		await agent
+			.patch(`/bank-connections/${connectionId}/accounts/${bankAccounts[1].id}`)
+			.send({isHidden: true})
+			.expect(200);
+		const counted = {leftOutOfTotals: false, bankAccountHidden: false};
+		const similar = [
+			{...counted, id: valueDated, date: '2026-09-09', bookingDate: null, amountInBaseCurrency: '-11.00'},
+			{...counted, id: leftOut, date: '2026-09-08', amountInBaseCurrency: '-12.00', leftOutOfTotals: true},
+			{...counted, id: hidden, date: '2026-09-07', amountInBaseCurrency: '-13.00', bankAccountHidden: true},
+		];
+
+		const alone = await agent.get(`/bank-transactions/${corrected}/category-impact?category=TRAVEL`).expect(200);
+		const inBulk = await agent
+			.post('/bank-transactions/bulk-category/preview')
+			.send({transactionIds: [corrected], category: 'TRAVEL'})
+			.expect(200);
+
+		const byDate = (rows: {date: string}[]) => rows.sort((one, other) => (one.date < other.date ? 1 : -1));
+		expect(byDate(alone.body.transactions)).toMatchObject(similar);
+		expect(byDate(inBulk.body.transactions)).toMatchObject(similar);
 	});
 
 	it('leaves selected rows unchanged when a queued retry names an obsolete merchant key', async () => {

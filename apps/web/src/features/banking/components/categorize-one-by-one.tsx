@@ -265,7 +265,12 @@ function CheckCard({
 }) {
   const {previewBankTransactionCategory, isPending: isChecking} =
     useFreshBankTransactionCategoryPreview();
-  const {updateBankTransactionCategory, isPending: isSaving} = useUpdateBankTransactionCategory();
+  const {
+    updateBankTransactionCategory,
+    endAttempt,
+    unconfirmed,
+    isPending: isSaving,
+  } = useUpdateBankTransactionCategory();
   const [picked, setPicked] = useState<BankTransactionCategory | null>(given ?? null);
   const [asked, setAsked] = useState<CategoryDraft | null>(null);
   const title = resolveBankTransactionDisplayTitle(transaction);
@@ -293,6 +298,8 @@ function CheckCard({
       return;
     }
     setPicked(category);
+    if (unconfirmed?.category === category) return void saveAlone(category);
+    endAttempt();
     previewBankTransactionCategory(
       {id: transaction.id, category},
       {

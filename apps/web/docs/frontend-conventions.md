@@ -23,11 +23,10 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 - Warnings: an `Alert` for a lasting state that needs action (a bank needing attention). A toast only for a passing condition with no place on screen (offline storage unavailable, keep Wisp open until logout is confirmed).
 - Info: neither by default. A toast only to explain a redirect (email already verified, log in to finish).
 - Success: neither when the screen shows the result where it was made. A toast for outcomes the screen does not show: email sent, session logged out, effects elsewhere, saves that can finish after a dialog closes.
-- Retry copy says what failed and "Try again", without "Please".
-- A write shows as saved once the server confirms it. Refreshing the rest is separate and may fail on its own without calling the save failed. After a lost connection, find out whether the write arrived before offering another try.
-- An edit whose result shows where it was made (category select, inline fields) shows progress and outcome on the control and its status line.
+- A write shows as saved once the server confirms it. Refreshing the rest may fail on its own without calling the save failed. After a lost connection, find out if it arrived before offering another: a correction resends itself under the same save id, locked as sent until answered (`useCorrectionAttempt`).
+- An edit whose result shows where it was made shows progress and outcome on the control and its status line.
 - A flow that can fail asserts its failure message appears exactly once.
-- One corrected transaction offers Undo in its open details, without a toast. A bulk edit offers it in a toast and then in the Transactions menu. Every other reversible choice (hide, unlink, dismiss) also needs a lasting way back on the affected row (for a hidden account, its page).
+- One corrected transaction offers Undo in its open details, without a toast, until the API's end time. A bulk edit offers it in a toast and then in the Transactions menu. Every other reversible choice (hide, unlink, dismiss) also needs a lasting way back on the affected row (for a hidden account, its page).
 - Stepped sheets use `StepFrame` (`src/components/shared/step-frame.tsx`). The Add data sheet loads on first use, then stays mounted.
 
 ## Merchant logo tiles

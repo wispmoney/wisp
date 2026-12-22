@@ -78,6 +78,7 @@ import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
+import {correctionSave} from '../corrections/correction-save.service';
 import {CorrectionUndoService} from '../corrections/correction-undo.service';
 import {BankTransactionSummaryService} from '../reports/bank-transaction-summary.service';
 import {OneOffPurchaseService} from '../reports/one-off-purchase.service';
@@ -289,7 +290,13 @@ export class BankTransactionController {
 		@CurrentAccount() account: Account,
 		@Body(new ZodValidationPipe(bankTransactionBulkCategoryUpdateSchema)) dto: BankTransactionBulkCategoryUpdate,
 	): Promise<BankTransactionBulkCategoryResult> {
-		return this.bulkCategoryService.update(account.id, toBulkSelection(dto), dto.category, dto.scope);
+		return this.bulkCategoryService.update(
+			account.id,
+			toBulkSelection(dto),
+			dto.category,
+			dto.scope,
+			correctionSave('bulk-category', dto),
+		);
 	}
 
 	@Patch('bulk-left-out-of-totals')
@@ -302,6 +309,7 @@ export class BankTransactionController {
 			account.id,
 			toBulkSelection(dto),
 			dto.leftOutOfTotals,
+			correctionSave('bulk-left-out-of-totals', dto),
 		);
 	}
 
@@ -310,7 +318,12 @@ export class BankTransactionController {
 		@CurrentAccount() account: Account,
 		@Body(new ZodValidationPipe(bankTransactionBulkTagUpdateSchema)) dto: BankTransactionBulkTagUpdate,
 	): Promise<BankTransactionBulkTagResult> {
-		return this.bankTransactionService.tagBulk(account.id, toBulkSelection(dto), dto.tagId);
+		return this.bankTransactionService.tagBulk(
+			account.id,
+			toBulkSelection(dto),
+			dto.tagId,
+			correctionSave('bulk-tag', dto),
+		);
 	}
 
 	@Post('undo/:undoId')
@@ -356,7 +369,13 @@ export class BankTransactionController {
 		@Param('id', UUID_PIPE) id: string,
 		@Body(new ZodValidationPipe(bankTransactionCategoryUpdateSchema)) dto: BankTransactionCategoryUpdate,
 	): Promise<BankTransactionCategoryUpdateResult> {
-		return this.bankTransactionService.updateCategory(account.id, id, dto.category, dto.applyToTransactionIds);
+		return this.bankTransactionService.updateCategory(
+			account.id,
+			id,
+			dto.category,
+			dto.applyToTransactionIds,
+			correctionSave('category', {...dto, id}),
+		);
 	}
 
 	@Patch(':id/left-out-of-totals')

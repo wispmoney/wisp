@@ -16,6 +16,13 @@ import {ScrollArea} from '@/components/ui/scroll-area';
 import {wasToasted} from '@/utils/api';
 
 import {useUpdateBulkCategory} from '../api/use-bulk-category';
+import {
+  NO_CHANGES,
+  UNCONFIRMED_SAVE,
+  UnconfirmedSaveError,
+  toastSaveFailure,
+  useSettleOnReconnect,
+} from '../api/use-correction-attempt';
 import {useEscapeBeforeSheet} from '../use-escape-before-sheet';
 import {formatBankTransactionCategory, formatBankTransactionCompactDate} from '../utils/formatters';
 import {MerchantLogoTile} from './merchant-logo-tile';
@@ -42,8 +49,8 @@ export function BulkCategoryStep({
   onDone: () => void;
   onCancel: () => void;
 }) {
-  const {updateBulkCategory, isPending} = useUpdateBulkCategory();
-  const [failed, setFailed] = useState(false);
+  const {unconfirmed, save, isPending} = useUpdateBulkCategory();
+  const [refused, setRefused] = useState(false);
   const [saving, setSaving] = useState<BankTransactionBulkCategoryScope | null>(null);
   const titleId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -64,20 +71,23 @@ export function BulkCategoryStep({
   const older = preview.total - rows.length;
 
   const apply = async (scope: BankTransactionBulkCategoryScope) => {
-    setFailed(false);
+    setRefused(false);
     setSaving(scope);
     try {
-      const {updated} = await updateBulkCategory({...selection, category, scope});
-      toast.success(`Changed ${updated} to ${label}`);
+      const {updated} = await save({...selection, category, scope});
+      toast.success(updated > 0 ? `Changed ${updated} to ${label}` : NO_CHANGES);
       onDone();
     } catch (error) {
       if (wasToasted(error)) return;
-      if (shownRef.current) setFailed(true);
-      else toast.error("Couldn't save the categories. Nothing changed. Try again.");
+      if (shownRef.current) setRefused(!(error instanceof UnconfirmedSaveError));
+      else toastSaveFailure(error, "Couldn't save the categories. Nothing changed. Try again.");
     } finally {
       setSaving(null);
     }
   };
+  useSettleOnReconnect(unconfirmed, ({scope}) => void apply(scope));
+  const isLocked = (scope: BankTransactionBulkCategoryScope) =>
+    isPending || (unconfirmed !== null && unconfirmed.scope !== scope);
   const busy = (scope: BankTransactionBulkCategoryScope) =>
     isPending && saving === scope ? <PendingLabel>Saving…</PendingLabel> : null;
 
@@ -132,7 +142,7 @@ export function BulkCategoryStep({
                       </span>
                     </span>
                     <span className='block text-body-small text-muted-foreground'>
-                      {formatBankTransactionCompactDate(row.transactionDate ?? row.bookingDate)} ·{' '}
+                      {formatBankTransactionCompactDate(row.date)} ·{' '}
                       {formatBankTransactionCategory(row.category)}
                       {row.action === 'RECHECK' && ' · AI re-checks'}
                     </span>
@@ -149,16 +159,24 @@ export function BulkCategoryStep({
         )}
       </ScrollArea>
       <footer className='grid shrink-0 gap-2 border-t p-5'>
-        {failed && (
+        {(refused || (unconfirmed && !isPending)) && (
           <Alert variant='destructive' role='alert'>
             <CircleAlert aria-hidden='true' />
-            <AlertTitle>Couldn&apos;t save the categories</AlertTitle>
-            <AlertDescription>Nothing changed. Try again.</AlertDescription>
+            <AlertTitle>
+              {unconfirmed ? UNCONFIRMED_SAVE : "Couldn't save the categories"}
+            </AlertTitle>
+            <AlertDescription>
+              {unconfirmed ? 'Try again.' : 'Nothing changed. Try again.'}
+            </AlertDescription>
           </Alert>
         )}
         {rows.length > 0 ? (
           <div className='grid grid-cols-2 gap-2'>
-            <Button variant='outline' disabled={isPending} onClick={() => void apply('SELECTED')}>
+            <Button
+              variant='outline'
+              disabled={isLocked('SELECTED')}
+              onClick={() => void apply('SELECTED')}
+            >
               {busy('SELECTED') ?? (
                 <span>
                   {selected === 1 ? (
@@ -171,7 +189,7 @@ export function BulkCategoryStep({
                 </span>
               )}
             </Button>
-            <Button disabled={isPending} onClick={() => void apply('ALL')}>
+            <Button disabled={isLocked('ALL')} onClick={() => void apply('ALL')}>
               {busy('ALL') ?? (
                 <span>
                   Change all <span className='numeric'>{all}</span>

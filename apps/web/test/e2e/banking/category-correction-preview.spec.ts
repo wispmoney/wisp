@@ -3,7 +3,14 @@ import type {BankTransaction, BankTransactionCategoryImpact} from '@wisp/contrac
 import {randomUUID} from 'node:crypto';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, paymentDetails, test} from '../../fixtures';
-import {aiReply, errorReply, fulfillJson, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {
+  aiReply,
+  errorReply,
+  fulfillJson,
+  holdRequests,
+  loseReplies,
+  rateLimited,
+} from '../../utils/api-mocks';
 import {
   OTHERS,
   SHOP,
@@ -23,8 +30,9 @@ import {
   storeTheme,
   swipe,
 } from '../../utils/layout';
-import {countAfterToasts, toasts} from '../../utils/toasts';
+import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 import {pickTransactionCategory} from '../../utils/transaction-category';
+import {REFUSED, correctionUrl, dropConnectionAfter} from '../../utils/transaction-correction';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block'});
@@ -46,15 +54,18 @@ async function impactRow(page: Page, id: string): Promise<ImpactRow> {
   const row = await storedRow(page, id);
   return {
     id: row.id,
+    date: row.date,
     transactionDate: row.transactionDate,
     bookingDate: row.bookingDate,
     displayDescription: row.displayDescription,
     amount: row.amount,
     currency: row.currency,
+    amountInBaseCurrency: row.amountInBaseCurrency,
     category: row.category,
     categoryStatus: row.categoryStatus,
     categorySource: row.categorySource,
     leftOutOfTotals: row.leftOutOfTotals,
+    bankAccountHidden: row.bankAccountHidden,
   };
 }
 
@@ -70,6 +81,7 @@ async function offerRecheck(page: Page, id: string, rows: ImpactRow[], total = r
   );
 }
 
+const UNCONFIRMED = "Couldn't confirm whether the change was saved. Try again.";
 const PREVIEW_FAILED = "Couldn't preview the category changes. Nothing was saved. Try again.";
 const outside = (scope: Locator) =>
   scope.evaluate((root) =>
@@ -434,15 +446,18 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
           ...(await Promise.all(others.map((other) => impactRow(page, other)))),
           ...Array.from({length: 497}, () => ({
             id: randomUUID(),
+            date: '2026-08-01',
             transactionDate: '2026-08-01',
             bookingDate: '2026-08-01',
             displayDescription: SHOP,
             amount: '-12.00000000',
             currency: 'EUR',
+            amountInBaseCurrency: '-12.00',
             category: 'SHOPPING' as const,
             categoryStatus: 'COMPLETED' as const,
             categorySource: 'HISTORY' as const,
             leftOutOfTotals: false,
+            bankAccountHidden: false,
           })),
         ];
         await offerRecheck(page, id, shown, total);
@@ -568,10 +583,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         bankData,
       }) => {
         const {id, others, writes} = await openCorrection(page, bankData);
-        await failSave(page, `**/bank-transactions/${id}/category`, {
-          body: {statusCode: 500, message: 'Internal server error'},
-          times: 1,
-        });
+        await failSave(page, `**/bank-transactions/${id}/category`, {...REFUSED, times: 1});
         await pickTransactionCategory(page, 'Travel');
         const step = impactStep(page);
         const food = step.getByRole('checkbox', {name: 'Eating out to Travel', exact: true});
@@ -590,5 +602,68 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         expect(await categoriesOf(page, others)).toEqual(['TRAVEL', 'EATING_OUT', 'TRAVEL']);
       });
     }
+
+    test('while a lost save is unconfirmed the other payments stay as sent, and trying again sends the same save', async ({
+      page,
+      bankData,
+    }) => {
+      const {id, others} = await openCorrection(page, bankData);
+      const lost = await loseReplies(page, correctionUrl(id), {times: 2});
+      await pickTransactionCategory(page, 'Travel');
+      const step = impactStep(page);
+      const food = step.getByRole('checkbox', {name: 'Eating out to Travel', exact: true});
+      await food.uncheck();
+      const move = step.getByRole('button', {name: 'Move 2 to Travel', exact: true});
+      await move.click();
+      await expect(toasts(page)).toHaveText(UNCONFIRMED);
+      expect(await countAfterToasts(page, toasts(page))).toBe(1);
+      await expect(food).toBeDisabled();
+      await expect(step.getByRole('button', {name: 'Just this one'})).toBeDisabled();
+
+      const again = page.waitForRequest(correctionUrl(id));
+      await move.click();
+      expect((await again).postDataJSON()).toEqual(lost[0].postDataJSON());
+      await expect(step).toBeHidden();
+      expect(await categoriesOf(page, others)).toEqual(['TRAVEL', 'EATING_OUT', 'TRAVEL']);
+    });
+
+    test('a save made as the connection dropped keeps its step when it returns, and the next try finds it', async ({
+      page,
+      bankData,
+    }) => {
+      const {id, others} = await openCorrection(page, bankData);
+      const {lost, reconnect} = await dropConnectionAfter(page, correctionUrl(id));
+      await pickTransactionCategory(page, 'Travel');
+      const step = impactStep(page);
+      const move = step.getByRole('button', {name: 'Move all 3 to Travel'});
+      await move.click();
+      await expect(page.getByText(UNCONFIRMED)).toBeVisible();
+      await setToastsPaused(page, true);
+      const read = page.waitForResponse(/recurring/);
+      await reconnect();
+      await read;
+      const again = page.waitForRequest(correctionUrl(id));
+      await move.click();
+      expect((await again).postDataJSON()).toEqual(lost[0].postDataJSON());
+      await expect(step).toBeHidden();
+      await expect(page.getByText(UNCONFIRMED)).toHaveCount(0);
+      expect(await categoriesOf(page, others)).toEqual(['TRAVEL', 'TRAVEL', 'TRAVEL']);
+    });
+
+    test('a payment alone whose save is unconfirmed is saved again as the same change when its category is picked again', async ({
+      page,
+      bankData,
+    }) => {
+      const {id} = await openCorrection(page, bankData, []);
+      const lost = await loseReplies(page, correctionUrl(id), {times: 2});
+      await pickTransactionCategory(page, 'Travel');
+      await expect(toasts(page)).toHaveText(UNCONFIRMED);
+      expect(await countAfterToasts(page, toasts(page))).toBe(1);
+
+      const again = page.waitForRequest(correctionUrl(id));
+      await pickTransactionCategory(page, 'Travel');
+      expect((await again).postDataJSON()).toEqual(lost[0].postDataJSON());
+      await expect(paymentDetails(page).category).toContainText('Travel');
+    });
   });
 }

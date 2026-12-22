@@ -130,6 +130,7 @@ test('the dock changes the picked rows’ category once a pop-up confirms it', a
       transactionIds: expect.arrayContaining(ids.slice(0, 4)) as unknown,
       category: 'HOUSING_AND_UTILITIES',
       scope: 'SELECTED',
+      saveId: expect.any(String) as unknown,
     },
   ]);
   expect((writes[0] as {transactionIds: string[]}).transactionIds).toHaveLength(4);

@@ -207,6 +207,7 @@ type RequestOptions = RequestInit & {
   parseJson?: boolean;
   expectUnauthorized?: boolean | string;
   quiet?: boolean;
+  quietIfUnanswered?: boolean;
   neededByWholeApp?: boolean;
 };
 type WriteOptions = Omit<RequestOptions, 'body'>;
@@ -249,7 +250,7 @@ async function request<T = unknown>(
     if (isCancelled(init?.signal)) init?.signal?.throwIfAborted();
     if (!wispAnswers) onlineManager.setOnline(false);
     const unanswered = new NetworkError(wispAnswers);
-    if (!isWrite || init?.quiet) throw unanswered;
+    if (!isWrite || init?.quiet || init?.quietIfUnanswered) throw unanswered;
     toast.error(
       "Can't reach Wisp, so your change wasn't confirmed. Check whether it saved before you try again.",
     );

@@ -26,6 +26,7 @@ import {dashboardQueryKeys} from './aggregate-query-keys';
 import {bankQueryKeys} from './query-keys';
 import {writeTransactions} from './transaction-writes';
 import {listTotalsQueryOptions} from './use-bank-transaction-ledger';
+import {type AttemptScreen, useBulkCorrection} from './use-correction-attempt';
 
 const tagQueryKeys = {all: ['tags'] as const};
 
@@ -129,23 +130,11 @@ export const useUpdateTransactionTags = () => {
   return {updateTransactionTags: mutateAsync, isPending};
 };
 
-export const useBulkTag = () => {
-  const queryClient = useQueryClient();
-  const {mutateAsync, isPending} = useMutation<
-    BankTransactionBulkTagResult,
-    HttpError,
-    BankTransactionBulkTagUpdate
-  >({
-    mutationFn: (body) =>
-      writeTransactions(queryClient, {
-        kind: 'tags',
-        ids: body.transactionIds ?? 'any',
-        send: () => api.patch<BankTransactionBulkTagResult>('/bank-transactions/bulk-tag', body),
-      }),
-    onSuccess: () => refreshTagged(queryClient),
-  });
-  return {bulkTag: mutateAsync, isPending};
-};
+export const useBulkTag = (screen: AttemptScreen) =>
+  useBulkCorrection<BankTransactionBulkTagUpdate, BankTransactionBulkTagResult>(
+    {path: '/bank-transactions/bulk-tag', kind: 'tags', refresh: refreshTagged},
+    screen,
+  );
 
 export const tagNameTaken = (error: unknown) => errorCode(error, ['tag_name_taken']);
 

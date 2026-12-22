@@ -27,20 +27,24 @@ import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {DEFAULT_PAGE_INDEX, DEFAULT_PAGE_SIZE} from '@core/pagination/pagination.constants';
 import {Account} from '@modules/account/account.entity';
 
+import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {transactionBank} from '../bank-identity';
 import {toBankTransactionDirection} from '../bank-transaction-direction';
-import {getBankTransactionCashFlowTreatment} from '../bank-transaction-row-rules';
+import {getBankTransactionCashFlowTreatment, sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
 import {BankTransaction} from '../bank-transaction.entity';
 import {ManualCategoryService} from '../categorization/manual-category.service';
 import {findOwnedConnection} from '../connections/find-owned-connection';
 import {
 	type Correction,
+	type CorrectionSave,
+	type SavedCorrection,
 	leaveEditedRowsOutOfUndo,
 	lockOwnerCorrections,
 	recordCorrection,
 } from '../corrections/correction-records';
+import {CorrectionSaveService} from '../corrections/correction-save.service';
 import {transactionNotFound} from '../errors/banking.error';
 import {findExportedTransactions, toTransactionsCsv} from '../export/transactions-csv';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';
@@ -83,6 +87,7 @@ export class BankTransactionService {
 		private readonly tagService: TagService,
 		private readonly accountHistoryWriter: AccountHistoryWriterService,
 		private readonly reportScopeService: ReportScopeService,
+		private readonly correctionSaves: CorrectionSaveService,
 	) {}
 
 	async findScoped(
@@ -222,7 +227,11 @@ export class BankTransactionService {
 		return {
 			action: followUp?.action ?? null,
 			category: followUp?.action === 'APPLY' ? followUp.category : null,
-			transactions: transactions.map(toCategoryImpactTransaction),
+			transactions: await toCategoryImpactTransactions(
+				this.bankTransactionRepository.manager,
+				accountId,
+				transactions,
+			),
 			total,
 		};
 	}
@@ -232,17 +241,20 @@ export class BankTransactionService {
 		id: BankTransaction['id'],
 		category: BankTransactionCategory,
 		applyToTransactionIds: readonly string[] = [],
+		save?: CorrectionSave,
 	): Promise<BankTransactionCategoryUpdateResult> {
 		const transaction = await this.findOwnedTransaction(accountId, id);
-		const saved = await this.manualCategoryService.setManualCategory(
+		const written = await this.manualCategoryService.setManualCategory(
 			accountId,
 			transaction,
 			category,
 			applyToTransactionIds,
+			save,
 		);
-		if (!saved) throw transactionNotFound();
-		const [response] = await this.toResponses(accountId, [transaction]);
-		return {...response, undoId: saved.undoId};
+		if (!written) throw transactionNotFound();
+		const row = written.repeated ? await this.findOwnedTransaction(accountId, id) : transaction;
+		const [response] = await this.toResponses(accountId, [row]);
+		return {...response, ...written.saved};
 	}
 
 	async updateOwnTransferOverride(
@@ -273,12 +285,14 @@ export class BankTransactionService {
 		accountId: Account['id'],
 		selection: BulkSelection,
 		leftOutOfTotals: boolean,
+		save?: CorrectionSave,
 	): Promise<BankTransactionBulkLeftOutOfTotalsResult> {
 		return this.correctSelection(
 			accountId,
 			selection,
 			{kind: 'LEFT_OUT_OF_TOTALS', leftOutOfTotals},
 			(manager, ids) => writeLeftOutOfTotals(manager, accountId, ids, leftOutOfTotals),
+			{save},
 		);
 	}
 
@@ -313,10 +327,14 @@ export class BankTransactionService {
 		accountId: Account['id'],
 		selection: BulkSelection,
 		tagId: string,
+		save?: CorrectionSave,
 	): Promise<BankTransactionBulkTagResult> {
-		await this.tagService.assertOwned(accountId, [tagId]);
-		return this.correctSelection(accountId, selection, {kind: 'TAG', tagId}, (manager, ids) =>
-			this.tagService.tagTransactions(manager, accountId, ids, tagId),
+		return this.correctSelection(
+			accountId,
+			selection,
+			{kind: 'TAG', tagId},
+			(manager, ids) => this.tagService.tagTransactions(manager, accountId, ids, tagId),
+			{save, assertAllowed: () => this.tagService.assertOwned(accountId, [tagId])},
 		);
 	}
 
@@ -326,25 +344,33 @@ export class BankTransactionService {
 		selection: BulkSelection,
 		correction: Correction,
 		write: (manager: EntityManager, transactionIds: readonly string[]) => Promise<string[]>,
-	): Promise<{updated: number; undoId?: string}> {
-		const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
-		await findSelectedTransactions(this.bankTransactionRepository.manager, accountId, resolved);
+		{save, assertAllowed}: {save?: CorrectionSave; assertAllowed?: () => Promise<void>},
+	): Promise<SavedCorrection> {
+		const reads = this.bankTransactionRepository.manager;
+		const planned = await this.correctionSaves.chooseUnlessSaved(reads, accountId, save, async () => {
+			await assertAllowed?.();
+			const resolved = await resolveBulkSelection(this.recurringSeriesService, accountId, selection);
+			await findSelectedTransactions(reads, accountId, resolved);
+			return resolved;
+		});
+		if (planned.saved) return planned.saved;
+		const resolved = planned.chosen;
 		return this.accountHistoryWriter.write(accountId, {}, async ({manager}) => {
 			await lockOwnerCorrections(manager, accountId);
+			const savedBefore = await this.correctionSaves.findSaved(manager, accountId, save);
+			if (savedBefore) return savedBefore;
 			const selected = await findSelectedTransactions(manager, accountId, resolved);
 			const changedIds = await write(
 				manager,
 				selected.map(({id}) => id),
 			);
-			return {
-				updated: changedIds.length,
-				undoId: await recordCorrection(
-					manager,
-					accountId,
-					correction,
-					changedIds.map((transactionId) => ({transactionId})),
-				),
-			};
+			return recordCorrection(
+				manager,
+				accountId,
+				correction,
+				changedIds.map((transactionId) => ({transactionId})),
+				{save},
+			);
 		});
 	}
 
@@ -527,17 +553,32 @@ async function writeChangedColumn<Column extends 'note' | 'leftOutOfTotals'>(
 	return (result.raw as Array<{id: string}>).map(({id}) => id);
 }
 
-export function toCategoryImpactTransaction(row: BankTransaction): BankTransactionCategoryImpactTransaction {
-	return {
+export async function toCategoryImpactTransactions(
+	manager: EntityManager,
+	accountId: Account['id'],
+	rows: readonly BankTransaction[],
+): Promise<BankTransactionCategoryImpactTransaction[]> {
+	const hiddenAccounts = await manager
+		.getRepository(BankAccount)
+		.createQueryBuilder('bankAccount')
+		.select('bankAccount.id')
+		.where(ownedBankAccountSql(':accountId', '"bankAccount"."id"'), {accountId})
+		.andWhere(sqlHiddenAccount('"bankAccount"'))
+		.getMany();
+	const hiddenIds = new Set(hiddenAccounts.map(({id}) => id));
+	return rows.map((row) => ({
 		id: row.id,
+		date: row.date,
 		transactionDate: row.transactionDate,
 		bookingDate: row.bookingDate,
 		displayDescription: row.displayDescription,
 		amount: row.amount,
 		currency: row.currency,
+		amountInBaseCurrency: row.amountInBaseCurrency,
 		leftOutOfTotals: row.leftOutOfTotals,
+		bankAccountHidden: hiddenIds.has(row.bankAccountId),
 		...toCategorizationFields(row),
-	};
+	}));
 }
 
 function toCategorizationFields(
