@@ -97,8 +97,16 @@ describe('Bank sync capability', () => {
 		await openBankSession(provider, connectionId, {sessionId: 'session-to-close', due: false});
 		expect((await agent.get('/accounts/me').expect(200)).body.bankSyncEnabled).toBe(true);
 		await agent.get('/bank-connections/aspsps').expect(200);
+		const stateKeys = [
+			`banking:authorization:${await authorizeBank(agent, provider)}`,
+			`banking:authorization:${await authorizeBank(agent, provider)}`,
+			`banking:authorization-index:account:${id}`,
+		];
+		expect(await app.get<Redis>(REDIS).exists(...stateKeys)).toBe(3);
 
 		await capability.setBankSync(id, false);
+
+		expect(await app.get<Redis>(REDIS).exists(...stateKeys)).toBe(0);
 
 		expect(provider.deleteSession.mock.calls.map(([sessionId]) => sessionId)).toEqual(['session-to-close']);
 		expect(await pendingProviderDeletes(app, 'session-to-close')).toEqual([]);
@@ -125,6 +133,7 @@ describe('Bank sync capability', () => {
 
 		await capability.setBankSync(id, true);
 		expect((await agent.get('/accounts/me').expect(200)).body.bankSyncEnabled).toBe(true);
+		provider.startAuthorization.mockClear();
 		await agent.post('/bank-connections/authorize').send(CONNECT).expect(201);
 		expect(provider.startAuthorization).toHaveBeenCalledTimes(1);
 	});
