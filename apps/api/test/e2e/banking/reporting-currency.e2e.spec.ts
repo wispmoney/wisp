@@ -1,118 +1,162 @@
-import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import {REPORTING_CURRENCIES, REPORTING_CURRENCY_ERROR_MESSAGES, type ReportingCurrency} from '@wisp/contracts';
+import {
+	REPORTING_CURRENCIES,
+	REPORTING_CURRENCY_ERROR_MESSAGES,
+	type ReportingCurrency,
+	type TestBankAccountInput,
+	type TestBankTransactionInput,
+} from '@wisp/contracts';
+import {randomUUID} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
-import {ReportingCurrencyService} from '@modules/banking/amount-conversion/reporting-currency.service';
 import {addDays} from '@modules/banking/banking.utils';
 import {McpReaderService} from '@modules/banking/mcp/mcp-reader.service';
 
-import {BankingFixtures, CURRENCY_EXCHANGE_EVENT} from '../../../scripts/seed-data/banking-fixtures';
-import {getApp} from '../../setup/e2e.setup';
+import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {expectValidationMessage} from '../../utils/auth-utils';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {bankSession, connectThroughBank, mockBankProvider} from '../../utils/bank-provider';
+import {HOLDER, TO_OWN_ACCOUNT, bankRow} from '../../utils/bank-rows';
+import {bankingRepositories} from '../../utils/banking-repositories';
+import {fetchedTransactions} from '../../utils/banking-utils';
+import {createOwner, storeBankData} from '../../utils/owner';
+import {waitFor} from '../../utils/wait-utils';
 
-const CURRENCY_UNSUPPORTED = {
-	statusCode: 400,
-	code: 'currency_unsupported',
-	message: REPORTING_CURRENCY_ERROR_MESSAGES.currency_unsupported,
-};
+enableFileImportE2e();
 
 const ROUTE = '/reporting-currency';
+const SAME_CURRENCY = {amountInBaseCurrency: '-4.20', baseAmountMethod: 'SAME'};
+
+const optionsStartingWith = (...first: string[]) => [
+	...first,
+	...REPORTING_CURRENCIES.filter((code) => !first.includes(code)),
+];
+
+const UNSET = {
+	currency: null,
+	confirmed: false,
+	setupRequired: false,
+	currencyUnavailable: false,
+	suggestion: null,
+	connectedCurrencies: ['EUR', 'GBP'],
+	options: optionsStartingWith('EUR', 'GBP'),
+	recalculating: false,
+};
+
+const accounts = () => getApp().get<Repository<Account>>(getRepositoryToken(Account));
+const stored = (id: string) => bankingRepositories().transactionRows.findOneByOrFail({id});
+
+async function read(agent: TestAgent): Promise<ReportingCurrency> {
+	return (await agent.get(ROUTE).expect(200)).body as ReportingCurrency;
+}
 
 describe('Reporting currency', () => {
-	let app: INestApplication;
-	let fixtures: BankingFixtures;
-	let accounts: Repository<Account>;
-	let service: ReportingCurrencyService;
 	let today: string;
-
-	beforeAll(() => {
-		app = getApp();
-		fixtures = new BankingFixtures(app);
-		accounts = app.get(getRepositoryToken(Account));
-		service = app.get(ReportingCurrencyService);
-	});
 
 	beforeEach(() => {
 		today = dateInAppTimeZone(new Date());
 	});
 
-	async function ownerWithAccounts(...currencies: string[]) {
-		const {owner, agent, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: null});
-		await fixtures.bankAccounts.delete({id: bankAccount.id});
-		const bankAccounts = await fixtures.createBankAccounts(
-			connection,
-			currencies.map((currency) => ({currency})),
+	afterEach(() => jest.restoreAllMocks());
+
+	function booked(
+		daysAgo: number,
+		count: number,
+		{amount = '-4.20', ...row}: Partial<TestBankTransactionInput> = {},
+	): TestBankTransactionInput[] {
+		return Array.from({length: count}, () => bankRow(addDays(today, -daysAgo), amount, row));
+	}
+
+	const ownerWith = (...bankAccounts: TestBankAccountInput[]) =>
+		createOwner({bankData: [{bankName: 'Example First Bank', accounts: bankAccounts}]});
+
+	async function ownerWithRow(currency: string) {
+		const {id, agent, bankData} = await ownerWith({currency, transactions: booked(1, 1)});
+		return {id, agent, rowId: bankData[0].bankAccounts[0].transactionIds[0]};
+	}
+
+	async function connectWithHistoryOnItsWay(agent: TestAgent, ...currencies: string[]) {
+		const provider = await mockBankProvider();
+		let sendHistory!: () => void;
+		const historySent = new Promise<void>((resolve) => (sendHistory = resolve));
+		provider.getAccountTransactions.mockImplementation(async () => {
+			await historySent;
+			return fetchedTransactions([]);
+		});
+		const sessionId = `session-${randomUUID()}`;
+		await connectThroughBank(
+			agent,
+			provider,
+			bankSession(
+				sessionId,
+				currencies.map((currency) => ({
+					uid: `${sessionId}-${currency}`,
+					identificationHash: `stable-${sessionId}-${currency}`,
+					currency,
+				})),
+			),
 		);
-		return {owner, agent, connection, bankAccounts};
+		return sendHistory;
 	}
 
-	async function read(agent: TestAgent): Promise<ReportingCurrency> {
-		return (await agent.get(ROUTE).expect(200)).body as ReportingCurrency;
-	}
+	const askedIn = (agent: TestAgent) =>
+		waitFor(
+			() => read(agent),
+			({setupRequired}) => setupRequired,
+		);
 
-	function booked(daysAgo: number, count: number, overrides: Record<string, unknown> = {}) {
-		return Array.from({length: count}, () => ({bookingDate: addDays(today, -daysAgo), ...overrides}));
-	}
+	it('asks an owner with accounts in several currencies to choose once their history is in', async () => {
+		const {agent} = await createOwner();
+		const sendHistory = await connectWithHistoryOnItsWay(agent, 'EUR', 'GBP');
+		expect(await read(agent)).toEqual(UNSET);
 
-	it('asks an owner with accounts in several currencies to choose once their history is in, suggesting the one most recent payments on shown accounts use, and saves the choice', async () => {
-		const {owner, agent, connection, bankAccounts} = await ownerWithAccounts('EUR', 'GBP');
-		const [eurAccount, gbpAccount] = bankAccounts;
-		const hiddenEurAccount = await fixtures.createBankAccount(connection, {currency: 'EUR', isHidden: true});
-		await fixtures.createTransactions(hiddenEurAccount, booked(1, 4));
-		await fixtures.createTransactions(gbpAccount, [
-			...booked(3, 3, {currency: 'GBP'}),
-			...booked(91, 4, {currency: 'GBP'}),
-		]);
-		await fixtures.createTransactions(eurAccount, [
-			...booked(1, 2),
-			...booked(0, 3, {transactionStatus: 'PDNG'}),
-			...booked(2, 2, {ownTransferEvidence: 'IBAN'}),
-			...booked(2, 2, CURRENCY_EXCHANGE_EVENT),
-			...booked(5, 1, {instructedAmount: '1.00', instructedCurrency: 'GBP'}),
-		]);
-		const unset = {
-			currency: null,
-			confirmed: false,
-			setupRequired: false,
-			currencyUnavailable: false,
-			suggestion: null,
-			connectedCurrencies: ['EUR', 'GBP'],
-			options: ['EUR', 'GBP', ...REPORTING_CURRENCIES.filter((code) => code !== 'EUR' && code !== 'GBP')],
-			recalculating: false,
-		};
-		expect(await read(agent)).toEqual(unset);
+		sendHistory();
 
-		await service.reconcileSafely(owner.id, {historySettled: false});
-		expect(await read(agent)).toEqual(unset);
+		expect(await askedIn(agent)).toEqual({...UNSET, setupRequired: true});
+	});
 
-		await fixtures.createTransactions(gbpAccount, booked(4, 1, {currency: 'GBP'}));
-		await service.reconcileSafely(owner.id, {historySettled: true});
-		expect(await read(agent)).toEqual({...unset, setupRequired: true, suggestion: 'GBP'});
-		expect(await accounts.findOneByOrFail({id: owner.id})).toMatchObject({baseCurrency: null});
+	it('suggests the currency most recent payments on shown accounts use, and keeps the owner’s choice when an account in another one appears', async () => {
+		const exchanged = {description: 'Exchanged to GBP', category: null};
+		const {id, agent} = await ownerWith(
+			{
+				currency: 'EUR',
+				name: HOLDER,
+				transactions: [
+					...booked(1, 2),
+					...booked(0, 3, {pending: true}),
+					...booked(2, 2, TO_OWN_ACCOUNT),
+					...booked(2, 1, exchanged),
+					...booked(6, 1, exchanged),
+					...booked(5, 1, {instructedAmount: '1.00', instructedCurrency: 'GBP'}),
+					...booked(91, 4),
+				],
+			},
+			{
+				currency: 'GBP',
+				transactions: [
+					...booked(3, 4),
+					...booked(2, 1, {...exchanged, amount: '3.50'}),
+					...booked(6, 1, {...exchanged, amount: '3.50'}),
+				],
+			},
+			{currency: 'EUR', hidden: true, transactions: booked(1, 4)},
+		);
+		expect(await read(agent)).toEqual({...UNSET, setupRequired: true, suggestion: 'GBP'});
+		expect(await accounts().findOneByOrFail({id})).toMatchObject({baseCurrency: null});
 
 		const chosen = (await agent.put(ROUTE).send({currency: 'USD'}).expect(200)).body as ReportingCurrency;
-		const usd = {...unset, currency: 'USD', confirmed: true, recalculating: true};
+		const usd = {...UNSET, currency: 'USD', confirmed: true, recalculating: true};
 		expect(chosen).toEqual(usd);
 		expect(await read(agent)).toEqual(usd);
 
-		await fixtures.createBankAccount(await fixtures.createConnection(owner, {aspspName: 'Example Second Bank'}), {
-			currency: 'CHF',
-		});
-		await service.reconcileSafely(owner.id, {historySettled: true});
+		await storeBankData(agent, {bankName: 'Example Second Bank', accounts: [{currency: 'CHF'}]});
 		expect(await read(agent)).toEqual({
 			...usd,
+			recalculating: false,
 			connectedCurrencies: ['CHF', 'EUR', 'GBP'],
-			options: [
-				'CHF',
-				'EUR',
-				'GBP',
-				...REPORTING_CURRENCIES.filter((code) => !['CHF', 'EUR', 'GBP'].includes(code)),
-			],
+			options: optionsStartingWith('CHF', 'EUR', 'GBP'),
 		});
 	});
 
@@ -120,46 +164,35 @@ describe('Reporting currency', () => {
 		['the currencies tie', [3, 3]],
 		['there is no recent history', [0, 0]],
 	])('suggests no currency when %s', async (_case, [eurRows, gbpRows]) => {
-		const {owner, agent, bankAccounts} = await ownerWithAccounts('EUR', 'GBP');
-		await fixtures.createTransactions(bankAccounts[0], booked(1, eurRows));
-		await fixtures.createTransactions(bankAccounts[1], booked(1, gbpRows, {currency: 'GBP'}));
-
-		await service.reconcileSafely(owner.id, {historySettled: true});
+		const {agent} = await ownerWith(
+			{currency: 'EUR', transactions: booked(1, eurRows)},
+			{currency: 'GBP', transactions: booked(1, gbpRows)},
+		);
 
 		expect(await read(agent)).toMatchObject({currency: null, setupRequired: true, suggestion: null});
 	});
 
-	it('uses the only currency of the accounts right away and asks once a second one appears', async () => {
-		const {owner, agent, connection} = await ownerWithAccounts('EUR');
-		const [account] = await fixtures.bankAccounts.find({where: {bankConnection: {id: connection.id}}});
-		const [row] = await fixtures.createTransactions(account, booked(1, 1, {amount: '-4.20'}));
-
-		await service.reconcileSafely(owner.id, {historySettled: false});
+	it('uses the only currency of the accounts right away and asks once the history of one in another currency is in', async () => {
+		const {agent, rowId} = await ownerWithRow('EUR');
 		const automatic = {currency: 'EUR', confirmed: false, setupRequired: false, recalculating: false};
 		expect(await read(agent)).toMatchObject(automatic);
-		const converted = {amountInBaseCurrency: '-4.20', baseAmountMethod: 'SAME'};
-		expect(await fixtures.transactions.findOneByOrFail({id: row.id})).toMatchObject(converted);
+		expect(await stored(rowId)).toMatchObject(SAME_CURRENCY);
 
-		await fixtures.createBankAccount(connection, {currency: 'GBP'});
-		await service.reconcileSafely(owner.id, {historySettled: false});
-		expect(await read(agent)).toMatchObject(automatic);
+		const sendHistory = await connectWithHistoryOnItsWay(agent, 'GBP');
+		expect(await read(agent)).toMatchObject({...automatic, connectedCurrencies: ['EUR', 'GBP']});
 
-		await service.reconcileSafely(owner.id, {historySettled: true});
-		expect(await read(agent)).toMatchObject({...automatic, setupRequired: true, suggestion: null});
+		sendHistory();
+		expect(await askedIn(agent)).toMatchObject({...automatic, setupRequired: true, suggestion: null});
 
 		expect((await agent.put(ROUTE).send({currency: 'EUR'}).expect(200)).body).toMatchObject({
 			...automatic,
 			confirmed: true,
 		});
-		expect(await fixtures.transactions.findOneByOrFail({id: row.id})).toMatchObject(converted);
+		expect(await stored(rowId)).toMatchObject(SAME_CURRENCY);
 	});
 
 	it('uses a currency the ECB does not publish while every account is in it, and asks once an account in another one appears', async () => {
-		const {owner, agent, connection} = await ownerWithAccounts('AED');
-		const [account] = await fixtures.bankAccounts.find({where: {bankConnection: {id: connection.id}}});
-		const [row] = await fixtures.createTransactions(account, booked(1, 1, {currency: 'AED', amount: '-4.20'}));
-
-		await service.reconcileSafely(owner.id, {historySettled: true});
+		const {agent, rowId} = await ownerWithRow('AED');
 		expect(await read(agent)).toMatchObject({
 			currency: 'AED',
 			confirmed: false,
@@ -168,47 +201,39 @@ describe('Reporting currency', () => {
 			suggestion: null,
 			connectedCurrencies: ['AED'],
 		});
-		expect(await fixtures.transactions.findOneByOrFail({id: row.id})).toMatchObject({
-			amountInBaseCurrency: '-4.20',
-			baseAmountMethod: 'SAME',
-		});
+		expect(await stored(rowId)).toMatchObject(SAME_CURRENCY);
 
-		await fixtures.createBankAccount(connection, {currency: 'EUR'});
-		await service.reconcileSafely(owner.id, {historySettled: true});
+		await storeBankData(agent, {accounts: [{currency: 'EUR'}]});
 		const asked = await read(agent);
 		expect(asked).toMatchObject({currency: 'AED', setupRequired: true, currencyUnavailable: true});
 		expect(asked.options).not.toContain('AED');
 	});
 
 	it('stops asking once accounts in one currency are left, and follows that currency until the owner chooses', async () => {
-		const {owner, agent, bankAccounts} = await ownerWithAccounts('EUR', 'GBP');
+		const {agent, bankData} = await createOwner({
+			bankData: [{statementFiles: true, accounts: [{currency: 'EUR'}, {currency: 'GBP'}]}],
+		});
+		const [{connectionId, bankAccounts}] = bankData;
 		const [eurAccount, gbpAccount] = bankAccounts;
-		await service.reconcileSafely(owner.id, {historySettled: true});
+		const removeAccount = (id: string) =>
+			agent.delete(`/bank-connections/${connectionId}/accounts/${id}`).send({confirmation: 'DELETE'}).expect(204);
 		expect(await read(agent)).toMatchObject({currency: null, setupRequired: true});
 
-		await fixtures.bankAccounts.update({id: gbpAccount.id}, {isActive: false});
-		await service.reconcileSafely(owner.id, {historySettled: false});
+		await removeAccount(gbpAccount.id);
 		const automatic = {confirmed: false, setupRequired: false, suggestion: null, recalculating: false};
 		expect(await read(agent)).toMatchObject({...automatic, currency: 'EUR', connectedCurrencies: ['EUR']});
 
-		await fixtures.bankAccounts.update({id: eurAccount.id}, {isActive: false});
-		await fixtures.createBankAccount(await fixtures.createConnection(owner, {aspspName: 'Example Second Bank'}), {
-			currency: 'CHF',
-		});
-		await service.reconcileSafely(owner.id, {historySettled: false});
+		await storeBankData(agent, {accounts: [{currency: 'CHF'}]});
+		expect(await read(agent)).toMatchObject({currency: 'EUR', setupRequired: true});
+		await removeAccount(eurAccount.id);
 		expect(await read(agent)).toMatchObject({...automatic, currency: 'CHF', connectedCurrencies: ['CHF']});
 	});
 
 	it('stops asking once no accounts are left to ask about', async () => {
-		const {owner, agent, bankAccounts} = await ownerWithAccounts('EUR', 'GBP');
-		await service.reconcileSafely(owner.id, {historySettled: true});
+		const {agent, bankData} = await ownerWith({currency: 'EUR'}, {currency: 'GBP'});
 		expect(await read(agent)).toMatchObject({currency: null, setupRequired: true});
 
-		await fixtures.bankAccounts.update(
-			bankAccounts.map(({id}) => id),
-			{isActive: false},
-		);
-		await service.reconcileSafely(owner.id, {historySettled: false});
+		await agent.delete(`/bank-connections/${bankData[0].connectionId}`).send({confirmation: 'DELETE'}).expect(204);
 
 		expect(await read(agent)).toMatchObject({
 			currency: null,
@@ -220,41 +245,26 @@ describe('Reporting currency', () => {
 	});
 
 	it('is ready at once when the owner goes back to a currency every amount is in before the conversion ran', async () => {
-		const {owner, agent, connection} = await ownerWithAccounts('EUR');
-		const [account] = await fixtures.bankAccounts.find({where: {bankConnection: {id: connection.id}}});
-		const [row] = await fixtures.createTransactions(account, booked(1, 1, {amount: '-4.20'}));
-		await service.reconcileSafely(owner.id, {historySettled: false});
-		const another = await ownerWithAccounts('EUR');
-		const [anotherRow] = await fixtures.createTransactions(
-			another.bankAccounts[0],
-			booked(1, 1, {amount: '-4.20'}),
-		);
-		await service.reconcileSafely(another.owner.id, {historySettled: false});
-		const sameCurrency = {amountInBaseCurrency: '-4.20', baseAmountMethod: 'SAME'};
+		const {agent, rowId} = await ownerWithRow('EUR');
+		const another = await ownerWithRow('EUR');
 
 		await agent.put(ROUTE).send({currency: 'GBP'}).expect(200);
 		expect(await read(agent)).toMatchObject({currency: 'GBP', recalculating: true});
-		expect(await fixtures.transactions.findOneByOrFail({id: row.id})).toMatchObject({
-			amountInBaseCurrency: null,
-			baseAmountMethod: null,
-		});
-		expect(await fixtures.transactions.findOneByOrFail({id: anotherRow.id})).toMatchObject(sameCurrency);
+		expect(await stored(rowId)).toMatchObject({amountInBaseCurrency: null, baseAmountMethod: null});
+		expect(await stored(another.rowId)).toMatchObject(SAME_CURRENCY);
 
 		expect((await agent.put(ROUTE).send({currency: 'EUR'}).expect(200)).body).toMatchObject({
 			currency: 'EUR',
 			confirmed: true,
 			recalculating: false,
 		});
-		expect(await fixtures.transactions.findOneByOrFail({id: row.id})).toMatchObject(sameCurrency);
+		expect(await stored(rowId)).toMatchObject(SAME_CURRENCY);
 	});
 
 	it('names no currency for amounts read across a change of it', async () => {
-		const {owner, agent, connection} = await ownerWithAccounts('GBP');
-		const [account] = await fixtures.bankAccounts.find({where: {bankConnection: {id: connection.id}}});
-		await fixtures.createTransactions(account, booked(1, 1, {currency: 'GBP', amount: '-4.20'}));
-		await service.reconcileSafely(owner.id, {historySettled: false});
-		const authenticated = await accounts.findOneByOrFail({id: owner.id});
-		const reader = app.get(McpReaderService).forAccount(authenticated);
+		const {id, agent} = await ownerWithRow('GBP');
+		const authenticated = await accounts().findOneByOrFail({id});
+		const reader = getApp().get(McpReaderService).forAccount(authenticated);
 		expect(await reader.transactionTotals({filters: {}})).toMatchObject({baseCurrency: 'GBP', spending: '4.20'});
 
 		await agent.put(ROUTE).send({currency: 'EUR'}).expect(200);
@@ -264,10 +274,9 @@ describe('Reporting currency', () => {
 	});
 
 	it('asks again for a chosen currency the ECB has stopped publishing, and refuses it', async () => {
-		const {owner, agent, bankAccounts} = await ownerWithAccounts('EUR', 'USD');
-		await accounts.update({id: owner.id}, {baseCurrency: 'BGN', baseCurrencyState: 'CONFIRMED'});
-		const usdAccount = bankAccounts.find((bankAccount) => bankAccount.currency === 'USD')!;
-		await fixtures.createTransactions(usdAccount, booked(3, 2, {currency: 'USD'}));
+		const {id, agent} = await ownerWith({currency: 'EUR'}, {currency: 'USD', transactions: booked(3, 2)});
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": no request can choose a currency the ECB stopped publishing after the choice.
+		await accounts().update({id}, {baseCurrency: 'BGN', baseCurrencyState: 'CONFIRMED'});
 
 		const asked = await read(agent);
 		expect(asked).toMatchObject({
@@ -279,33 +288,33 @@ describe('Reporting currency', () => {
 		});
 		expect(asked.options).not.toContain('BGN');
 		const response = await agent.put(ROUTE).send({currency: 'BGN'}).expect(400);
-		expect(response.body).toEqual(CURRENCY_UNSUPPORTED);
+		expect(response.body).toEqual({
+			statusCode: 400,
+			code: 'currency_unsupported',
+			message: REPORTING_CURRENCY_ERROR_MESSAGES.currency_unsupported,
+		});
+		expect(await read(agent)).toEqual(asked);
 
 		await agent.put(ROUTE).send({currency: 'EUR'}).expect(200);
 		expect(await read(agent)).toMatchObject({currency: 'EUR', setupRequired: false, currencyUnavailable: false});
 	});
 
 	it.each([
-		['a currency Wisp cannot convert into', 'BGN', CURRENCY_UNSUPPORTED],
-		['a code in lower case', 'gbp', /three-letter currency code/],
-		['no currency', undefined, /three-letter currency code/],
-	])('refuses %s and changes nothing', async (_case, currency, message) => {
-		const {owner, agent} = await ownerWithAccounts('EUR', 'GBP');
-		await service.reconcileSafely(owner.id, {historySettled: true});
+		['a code in lower case', 'gbp'],
+		['no currency', undefined],
+	])('refuses %s and changes nothing', async (_case, currency) => {
+		const {agent} = await ownerWith({currency: 'EUR'}, {currency: 'GBP'});
 		const before = await read(agent);
 
 		const response = await agent.put(ROUTE).send({currency}).expect(400);
 
-		if (!(message instanceof RegExp)) expect(response.body).toEqual(message);
-		else expectValidationMessage(response, message);
+		expectValidationMessage(response, /three-letter currency code/);
 		expect(await read(agent)).toEqual(before);
 	});
 
 	it("reads and changes only the signed-in owner's currency", async () => {
-		const first = await ownerWithAccounts('EUR', 'GBP');
-		const second = await ownerWithAccounts('EUR', 'GBP');
-		await service.reconcileSafely(first.owner.id, {historySettled: true});
-		await service.reconcileSafely(second.owner.id, {historySettled: true});
+		const first = await ownerWith({currency: 'EUR'}, {currency: 'GBP'});
+		const second = await ownerWith({currency: 'EUR'}, {currency: 'GBP'});
 
 		await first.agent.put(ROUTE).send({currency: 'GBP'}).expect(200);
 
