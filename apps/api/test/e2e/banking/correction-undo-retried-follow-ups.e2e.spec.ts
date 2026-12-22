@@ -1,7 +1,9 @@
+import {Logger} from '@nestjs/common';
 import {isDeepStrictEqual} from 'node:util';
 import {DataSource} from 'typeorm';
 
 import {Clock} from '@core/time/clock';
+import {APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB} from '@modules/banking/categorization/categorization-queue.constants';
 
 import {enableAiCategorizationE2e, getApp} from '../../setup/e2e.setup';
 import {bankingRepositories} from '../../utils/banking-repositories';
@@ -18,6 +20,7 @@ import {
 } from '../../utils/correction-undo-utils';
 import {listenOnLoopback} from '../../utils/http-server';
 import {createOwner} from '../../utils/owner';
+import {failRedisWrites} from '../../utils/redis-hold';
 import {refusal} from '../../utils/refusal';
 import {holdSyncLease} from '../../utils/sync-lease';
 import {holdRow, waitForLocks} from '../../utils/wait-utils';
@@ -71,6 +74,31 @@ describe('Undo a correction whose follow-up is retried', () => {
 			follower: answeredRow('2026-09-09', '-11.00'),
 			shop: answeredRow('2026-09-08', '-12.00', EXAMPLE_SHOP),
 		});
+
+	it.each([
+		{problem: 'refuses', answers: true, reason: 'Error'},
+		{problem: 'does not answer', answers: false, reason: 'EnqueueTimeout'},
+	])('saves a correction whose follow-up fails while Redis $problem its retry', async ({answers, reason}) => {
+		const {agent, ids, read, stored} = await seedFollowUp();
+		const before = await stored();
+		await refuseFollowUpOf(ids.follower);
+		const warn = jest.spyOn(Logger.prototype, 'warn');
+		const fault = failRedisWrites((written) => written.includes(APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB), {answers});
+
+		try {
+			await agent
+				.patch(`/bank-transactions/${ids.corrected}/category`)
+				.send({category: 'HEALTH', applyToTransactionIds: [ids.follower]})
+				.expect(200);
+			expect(warn).toHaveBeenCalledWith(`Manual category follow-up enqueue failed: ${reason}`);
+		} finally {
+			fault.restore();
+			warn.mockRestore();
+		}
+
+		expect(await read('corrected')).toMatchObject({category: 'HEALTH', categorySource: 'MANUAL'});
+		expect(await read('follower')).toEqual(before.follower);
+	});
 
 	it('takes back a retried follow-up of a save that changed nothing itself', async () => {
 		const {agent, ids, read, stored} = await seedFollowUp();

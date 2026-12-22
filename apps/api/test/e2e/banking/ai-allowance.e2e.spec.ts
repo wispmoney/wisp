@@ -5,7 +5,7 @@ import type {AiAllowance, BankTransaction as BankTransactionResponse} from '@wis
 import {Queue} from 'bullmq';
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
-import {In, Repository} from 'typeorm';
+import {DataSource, In, Repository} from 'typeorm';
 
 import {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
 import {ConfigurationService} from '@core/config/config.service';
@@ -42,16 +42,20 @@ import {
 	HOURLY_SWEEP,
 	allCompleted,
 	categorizationOf,
+	categorizeJob,
 	completedOrWaiting,
 	importShopRows,
 	listedRows,
 	modelSpend,
 	runStartUpSweep,
 	setBankSync,
+	withoutSending,
 } from '../../utils/ai-categorization';
 import {type JobRef, runJob, waitForIdleQueue} from '../../utils/job-utils';
+import {storedRow} from '../../utils/named-rows';
 import {createOwner} from '../../utils/owner';
-import {waitFor} from '../../utils/wait-utils';
+import {aroundQuery} from '../../utils/query-utils';
+import {holdRow, waitFor, waitForLocks} from '../../utils/wait-utils';
 
 enableAiCategorizationE2e();
 enableMerchantLogosE2e();
@@ -398,6 +402,41 @@ describe('AI allowance', () => {
 				categoryWaitingUntil: addDays(today(), 1),
 			},
 		]);
+	});
+
+	it('gives back the allowance of only the row whose answer could not be saved, and fails the job for a retry', async () => {
+		const {agent} = await createOwner();
+		await withoutSending(() => importShopRows(agent, EXAMPLE_IBAN, ['2026-10-01', '2026-10-02']));
+		const [saved, unsaved] = (await listedRows(agent)).map(({id}) => id);
+		const dataSource = app.get(DataSource);
+		let releaseSaved = async () => {};
+		const answer = categorize.getMockImplementation()!;
+		categorize.mockImplementationOnce(async (...call) => {
+			releaseSaved = await holdRow(dataSource, 'bank_transactions', saved);
+			return answer(...call);
+		});
+		aroundQuery('"categoryModel" =', {
+			parameter: unsaved,
+			before: async () => {
+				throw new Error('Synthetic connection loss');
+			},
+		});
+
+		const job = runJob({...categorizeJob([saved, unsaved]), attempts: 1}).then(
+			() => 'completed',
+			() => 'failed',
+		);
+		try {
+			await waitForLocks(dataSource, 1);
+		} finally {
+			await releaseSaved();
+		}
+
+		expect(await job).toBe('failed');
+		expect(categorize).toHaveBeenCalledTimes(1);
+		expect(await storedRow(saved)).toMatchObject({category: 'SHOPPING', categoryStatus: 'COMPLETED'});
+		expect(await storedRow(unsaved)).toMatchObject({category: null, categoryStatus: 'PROCESSING'});
+		expect(await allowance(agent)).toEqual({left: 2, max: 3, dailyRefill: 2});
 	});
 
 	it("identifies a waiting row's merchant only once one of its rows is categorized", async () => {
