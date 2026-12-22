@@ -1,21 +1,15 @@
 import {INestApplication} from '@nestjs/common';
 import type {AccountUpdateRequest} from '@wisp/contracts';
 import {Server} from 'node:net';
-import TestAgent from 'supertest/lib/agent';
+import request from 'supertest';
 import {DataSource} from 'typeorm';
 
 import {supportedTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 
-import {
-	UNVERIFIED_ACCOUNT_EMAIL,
-	UNVERIFIED_ACCOUNT_PASSWORD,
-	VERIFIED_ACCOUNT_EMAIL,
-	VERIFIED_ACCOUNT_PASSWORD,
-} from '../../../scripts/seed-data/seed.constants';
-import {getApp, loginAgent} from '../../setup/e2e.setup';
-import {createVerifiedAccount, expectValidationMessage, uniqueName} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
+import {createAccountCredentials, expectValidationMessage, uniqueName} from '../../utils/auth-utils';
+import {createOwner} from '../../utils/owner';
 
 describe('Account controller - /me', () => {
 	let httpServer: Server;
@@ -28,32 +22,35 @@ describe('Account controller - /me', () => {
 
 	describe('GET /accounts/me', () => {
 		it('should return the current VERIFIED authenticated account', async () => {
-			const agent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
+			const {agent, credentials} = await createOwner({signup: {timeZone: 'Europe/Lisbon'}});
+			await agent.patch('/accounts/me').send({name: 'Example Name'}).expect(200);
 
 			const response = await agent.get('/accounts/me').expect(200);
 
 			const account: Account = response.body;
 			expect(account).toBeDefined();
 			expect(account.id).toBeDefined();
-			expect(account.email).toEqual(VERIFIED_ACCOUNT_EMAIL);
-			expect(account.name).toEqual('Verified Account');
+			expect(account.email).toEqual(credentials.email);
+			expect(account.name).toEqual('Example Name');
 			expect(account.isEmailVerified).toBe(true);
-			expect(account.timeZone).toBe('Europe/Amsterdam');
+			expect(account.timeZone).toBe('Europe/Lisbon');
 			expect(account.bankSyncEnabled).toBe(true);
 			expect(account.createdAt).toBeDefined();
 			expect(account.password).toBeUndefined();
 		});
 
 		it('should return the current UNVERIFIED authenticated account', async () => {
-			const agent = await loginAgent(httpServer, UNVERIFIED_ACCOUNT_EMAIL, UNVERIFIED_ACCOUNT_PASSWORD);
+			const credentials = createAccountCredentials();
+			await request(httpServer).post('/auth/signup').set('Origin', webOrigin()).send(credentials).expect(204);
+			const agent = await loginAgent(httpServer, credentials.email, credentials.password);
 
 			const response = await agent.get('/accounts/me').expect(200);
 
 			const account: Account = response.body;
 			expect(account).toBeDefined();
 			expect(account.id).toBeDefined();
-			expect(account.email).toEqual(UNVERIFIED_ACCOUNT_EMAIL);
-			expect(account.name).toEqual('Unverified Account');
+			expect(account.email).toEqual(credentials.email);
+			expect(account.name).toBe('');
 			expect(account.isEmailVerified).toBe(false);
 			expect(account.createdAt).toBeDefined();
 			expect(account.password).toBeUndefined();
@@ -61,43 +58,39 @@ describe('Account controller - /me', () => {
 	});
 
 	describe('PATCH /accounts/me', () => {
-		let verifiedAgent: TestAgent;
-
-		beforeAll(async () => {
-			verifiedAgent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
-		});
-
 		it('should update the name for an authenticated VERIFIED account', async () => {
+			const {agent, credentials} = await createOwner();
 			const newName = uniqueName();
 			const updateDto: AccountUpdateRequest = {name: newName};
 
-			const patchResponse = await verifiedAgent.patch('/accounts/me').send(updateDto).expect(200);
+			const patchResponse = await agent.patch('/accounts/me').send(updateDto).expect(200);
 
 			const updatedAccount: Account = patchResponse.body;
 			expect(updatedAccount).toBeDefined();
 			expect(updatedAccount.name).toEqual(newName);
-			expect(updatedAccount.email).toEqual(VERIFIED_ACCOUNT_EMAIL);
+			expect(updatedAccount.email).toEqual(credentials.email);
 			expect(updatedAccount.isEmailVerified).toBe(true);
 			expect(updatedAccount.password).toBeUndefined();
 
-			const getResponse = await verifiedAgent.get('/accounts/me').expect(200);
+			const getResponse = await agent.get('/accounts/me').expect(200);
 			expect(getResponse.body.name).toEqual(newName);
 		});
 
 		it('should strip disallowed fields and update the name for an authenticated VERIFIED account', async () => {
-			await verifiedAgent
+			const {agent, credentials} = await createOwner();
+			await agent
 				.patch('/accounts/me')
 				.send({name: 'Valid name Again', email: 'takeover@example.test', isEmailVerified: false})
 				.expect(200)
 				.expect((res) => {
 					expect(res.body.name).toEqual('Valid name Again');
-					expect(res.body.email).toEqual(VERIFIED_ACCOUNT_EMAIL);
+					expect(res.body.email).toEqual(credentials.email);
 					expect(res.body.isEmailVerified).toBe(true);
 				});
 		});
 
 		it('should update the time zone alone, keeping the name', async () => {
-			const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+			const owner = await createOwner();
 			await owner.agent.patch('/accounts/me').send({name: 'Example Name'}).expect(200);
 
 			const {body: updated} = await owner.agent
@@ -138,7 +131,7 @@ describe('Account controller - /me', () => {
 			['the time zone is null', {timeZone: null}, /timeZone: Invalid input: expected string/],
 			['the time zone is not a string', {timeZone: 12345}, /timeZone: Invalid input: expected string/],
 		])('should return 400 Bad Request and keep the time zone if %s', async (_case, body, message) => {
-			const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL, {timeZone: 'Europe/Lisbon'});
+			const owner = await createOwner({signup: {timeZone: 'Europe/Lisbon'}});
 
 			const response = await owner.agent.patch('/accounts/me').send(body).expect(400);
 			expectValidationMessage(response, message);
@@ -146,7 +139,7 @@ describe('Account controller - /me', () => {
 		});
 
 		it('should update the month start day alone, keeping the time zone', async () => {
-			const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL, {timeZone: 'Europe/Lisbon'});
+			const owner = await createOwner({signup: {timeZone: 'Europe/Lisbon'}});
 			expect((await owner.agent.get('/accounts/me').expect(200)).body.monthStartDay).toBe(1);
 
 			const {body: updated} = await owner.agent.patch('/accounts/me').send({monthStartDay: 31}).expect(200);
@@ -163,7 +156,7 @@ describe('Account controller - /me', () => {
 		])(
 			'should return 400 Bad Request and keep the month start day if it %s',
 			async (_case, monthStartDay, message) => {
-				const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+				const owner = await createOwner();
 				await owner.agent.patch('/accounts/me').send({monthStartDay: 25}).expect(200);
 
 				const response = await owner.agent.patch('/accounts/me').send({monthStartDay}).expect(400);
@@ -178,7 +171,8 @@ describe('Account controller - /me', () => {
 			['name is too long', {name: 'a'.repeat(101)}, /name: Must contain 1 to 100 characters/],
 			['name is not a string', {name: 12345}, /name: Invalid input: expected string/],
 		])('should return 400 Bad Request if %s', async (_case, body, message) => {
-			const response = await verifiedAgent.patch('/accounts/me').send(body).expect(400);
+			const {agent} = await createOwner();
+			const response = await agent.patch('/accounts/me').send(body).expect(400);
 			expectValidationMessage(response, message);
 		});
 	});

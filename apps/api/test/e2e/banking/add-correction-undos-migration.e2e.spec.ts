@@ -1,8 +1,7 @@
 import {DataSource} from 'typeorm';
 
-import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {createOwner} from '../../utils/owner';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddCorrectionUndos20261217090000';
@@ -11,12 +10,21 @@ describe('AddCorrectionUndos migration', () => {
 	it('adds the undo tables as the entities describe them, changes no other table, and runs again without a write', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const fixtures = new BankingFixtures(app);
-		const {owner, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const [shop, cafe] = await fixtures.createTransactions(bankAccount, [
-			bookedRow('2026-08-12', '-50.00'),
-			bookedRow('2026-08-13', '-20.00'),
-		]);
+		const owner = await createOwner({
+			bankData: [
+				{
+					accounts: [
+						{
+							transactions: [
+								{bookingDate: '2026-08-12', amount: '-50.00'},
+								{bookingDate: '2026-08-13', amount: '-20.00'},
+							],
+						},
+					],
+				},
+			],
+		});
+		const [shopId, cafeId] = owner.bankData[0].bankAccounts[0].transactionIds;
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();
 		const runner = ds.createQueryRunner();
@@ -43,9 +51,9 @@ describe('AddCorrectionUndos migration', () => {
 			)) as Array<{id: string}>;
 			await runner.query(
 				`INSERT INTO "correction_undo_rows" ("undoId", "transactionId") VALUES ($1, $2), ($1, $3)`,
-				[id, shop.id, cafe.id],
+				[id, shopId, cafeId],
 			);
-			expect(await recorded()).toEqual([shop.id, cafe.id].sort());
+			expect(await recorded()).toEqual([shopId, cafeId].sort());
 			return id;
 		};
 		await runner.startTransaction();
@@ -80,8 +88,8 @@ describe('AddCorrectionUndos migration', () => {
 			expect(await fingerprintUndos()).toEqual(undos);
 			expect(await fingerprintOthers()).toEqual(others);
 
-			await runner.query(`DELETE FROM "bank_transactions" WHERE "id" = $1`, [shop.id]);
-			expect(await recorded()).toEqual([cafe.id]);
+			await runner.query(`DELETE FROM "bank_transactions" WHERE "id" = $1`, [shopId]);
+			expect(await recorded()).toEqual([cafeId]);
 			await runner.query(`DELETE FROM "correction_undos" WHERE "id" = $1`, [undoId]);
 			expect(await recorded()).toEqual([]);
 		} finally {

@@ -1,8 +1,7 @@
 import {DataSource, QueryRunner} from 'typeorm';
 
 import {getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {createOwner} from '../../utils/owner';
 
 const MIGRATION_NAME = 'AddSignUpLimits20261202120000';
 const TABLES = ['accounts', 'operator_settings', 'sign_up_days'];
@@ -28,7 +27,7 @@ describe('AddSignUpLimits migration', () => {
 	it('builds the schema the entities describe, keeps existing accounts untagged, and runs again without change', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const existing = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const existing = await createOwner();
 
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();

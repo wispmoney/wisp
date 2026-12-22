@@ -14,6 +14,7 @@ describe('ClearAccountHolderCounterpartyNames migration', () => {
 	it('clears wrong-party holder names and copied descriptions, re-derives identity and keeps everything else', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the current writer never stores the wrong names and keys this migration repairs.
 		const fixtures = new BankingFixtures(app);
 		const {owner, connection} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const [bank, otherBank] = await fixtures.createBankAccounts(connection, [
@@ -162,7 +163,6 @@ describe('ClearAccountHolderCounterpartyNames migration', () => {
 			await runner.rollbackTransaction();
 			await runner.release();
 			await hides.delete(hide.id);
-			await fixtures.connections.delete(connection.id);
 		}
 	});
 });

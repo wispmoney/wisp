@@ -89,4 +89,4 @@ The import runs inside the upload request: an immediate result, no job state or 
 
 ## Testing
 
-`test/e2e/file-import/bank-import.e2e.spec.ts` and `test/e2e/file-import/bank-import-preview.e2e.spec.ts` cover the routes with the model mocked (`provider-testing.md`). Fixtures are synthetic; real exports never enter the repository.
+The specs in `test/e2e/file-import/`, one per flow, cover the routes with the model mocked (`provider-testing.md`). Fixtures are synthetic; real exports never enter the repository.

@@ -9,6 +9,7 @@ import {RecurringSnapshot} from '@modules/banking/recurring/recurring-snapshot.e
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {rerunAndCountWrites} from '../../utils/migration-utils';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const descriptionOnly = (bookingDate: string, description: string, merchantKey: string) =>
@@ -20,6 +21,7 @@ describe('RefreshBankTransactionMerchantKeysForDescriptionLegalForms migration',
 		const dataSource = app.get(DataSource);
 		const transactions: Repository<BankTransaction> = app.get(getRepositoryToken(BankTransaction));
 		const merchants: Repository<Merchant> = app.get(getRepositoryToken(Merchant));
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the current writer never stores the old merchant keys this migration refreshes.
 		const fixtures = new BankingFixtures(app);
 		const {owner, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const [shopDescription, shopCounterparty, cafe, fee, mixedCaseName, allCapsName] =
@@ -70,15 +72,13 @@ describe('RefreshBankTransactionMerchantKeysForDescriptionLegalForms migration',
 			}
 		};
 		await run();
-		// PostgreSQL: xmin changes on every write to a row.
-		const rowVersions = () =>
-			transactions.query(
-				`SELECT 'transaction' AS "table", "id", xmin::text FROM "bank_transactions"
-				UNION ALL SELECT 'merchant', "id", xmin::text FROM "merchants" ORDER BY "table", "id"`,
-			) as Promise<unknown[]>;
-		const versionsAfterFirstRun = await rowVersions();
-		await run();
-		expect(await rowVersions()).toEqual(versionsAfterFirstRun);
+		expect(
+			await rerunAndCountWrites(
+				dataSource,
+				['bank_transactions', 'merchants'],
+				new RefreshBankTransactionMerchantKeysForDescriptionLegalForms20261219230000(),
+			),
+		).toBe(0);
 		expect(await unrelatedTables()).toEqual(unrelatedBefore);
 
 		const rows = await transactions.find({

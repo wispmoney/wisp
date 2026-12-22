@@ -3,76 +3,98 @@ import {BANK_CONNECTION_ERROR_MESSAGES} from '@wisp/contracts';
 import type {
 	BankBalanceTrend,
 	BankConnection as BankConnectionResponse,
+	BankTransactionCategory,
 	BankTransaction as BankTransactionResponse,
 	BankTransactionsResponse,
 } from '@wisp/contracts';
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
+import {DataSource} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
-import {BankAccount} from '@modules/banking/bank-account.entity';
 import {McpReaderService} from '@modules/banking/mcp/mcp-reader.service';
 
-import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 
 const AS_OF = '2026-08-31';
 const AUGUST = {'filter[date][from]': '2026-08-01', 'filter[date][to]': '2026-08-31'};
-const GYM = {description: 'Example Gym', counterpartyName: 'Example Gym', category: 'HEALTH'};
+const MAIN_IBAN = 'NL91ABNA0417164300';
+const CARD_IBAN = 'DE89370400440532013000';
 const GYM_MONTHS = ['2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08'];
-const REPORTED = new Date('2026-08-31T12:00:00Z');
+
+const categorized = (bookingDate: string, amount: string, category: BankTransactionCategory) =>
+	({amount, bookingDate, category, categoryStatus: 'COMPLETED', categorySource: 'AI'}) as const;
 
 describe('Bank account settings', () => {
 	let app: INestApplication<Server>;
-	let fixtures: BankingFixtures;
 
 	beforeAll(() => {
 		app = getApp();
-		fixtures = new BankingFixtures(app);
 	});
 
-	async function seed() {
-		const owner = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		await fixtures.bankAccounts.update(
-			{id: owner.bankAccount.id},
-			{currentBalanceAmount: '1500.00', balanceUpdatedAt: REPORTED, transactionsFetchedThrough: AS_OF},
-		);
-		const card = await fixtures.createBankAccount(owner.connection, {
-			name: 'Card account',
-			currentBalanceAmount: '200.00',
-			balanceUpdatedAt: REPORTED,
-			transactionsFetchedThrough: AS_OF,
+	async function createSettingsOwner({transferReceived = false}: {transferReceived?: boolean} = {}) {
+		const received = {
+			...categorized('2026-08-15', '100.00', 'TRANSFER_IN'),
+			description: 'Example Savings',
+			counterpartyIban: CARD_IBAN,
+		};
+		const {id, agent, bankData} = await createOwner({
+			bankData: [
+				{
+					syncedAt: '2026-08-31T12:00:00.000Z',
+					accounts: [
+						{
+							iban: MAIN_IBAN,
+							balance: '1500.00',
+							transactionsFetchedThrough: AS_OF,
+							transactions: [
+								{
+									...categorized('2026-08-20', '-20.00', 'GROCERIES'),
+									description: 'Example Market',
+									counterpartyName: 'Example Market',
+								},
+								{
+									...categorized('2026-08-25', '2000.00', 'INCOME'),
+									description: 'Example Employer',
+									counterpartyName: 'Example Employer',
+								},
+								...(transferReceived ? [received] : []),
+							],
+						},
+						{
+							name: 'Card account',
+							iban: CARD_IBAN,
+							balance: '200.00',
+							transactionsFetchedThrough: AS_OF,
+							transactions: [
+								...GYM_MONTHS.map((month) => ({
+									...categorized(`${month}-05`, '-30.00', 'HEALTH'),
+									description: 'Example Gym',
+									counterpartyName: 'Example Gym',
+								})),
+								{
+									...categorized('2026-08-12', '-50.00', 'SHOPPING'),
+									description: 'Example Shop',
+									counterpartyName: 'Example Shop',
+								},
+								{
+									...categorized('2026-08-15', '-100.00', 'TRANSFER_OUT'),
+									description: 'Example Savings',
+									counterpartyName: 'Example Savings',
+									counterpartyIban: MAIN_IBAN,
+								},
+							],
+						},
+					],
+				},
+			],
 		});
-		const [market, salary] = await fixtures.createTransactions(owner.bankAccount, [
-			bookedRow('2026-08-20', '-20.00', {
-				description: 'Example Market',
-				counterpartyName: 'Example Market',
-				category: 'GROCERIES',
-			}),
-			bookedRow('2026-08-25', '2000.00', {
-				description: 'Example Employer',
-				counterpartyName: 'Example Employer',
-				category: 'INCOME',
-			}),
-		]);
-		const gym = await fixtures.createTransactions(
-			card,
-			GYM_MONTHS.map((month) => bookedRow(`${month}-05`, '-30.00', GYM)),
-		);
-		const [shop, transfer] = await fixtures.createTransactions(card, [
-			bookedRow('2026-08-12', '-50.00', {description: 'Example Shop', counterpartyName: 'Example Shop'}),
-			bookedRow('2026-08-15', '-100.00', {
-				description: 'Example Savings',
-				counterpartyName: 'Example Savings',
-				category: 'TRANSFER_OUT',
-				ownTransferEvidence: 'IBAN',
-			}),
-		]);
-		const other = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const othersRow = await fixtures.createTransaction(other.bankAccount, bookedRow('2026-08-12', '-9.00'));
-		return {owner, card, market, salary, gym, shop, transfer, other, othersRow};
+		const [{connectionId, bankAccounts}] = bankData;
+		const [main, card] = bankAccounts;
+		const [transferId, shopId, newestGymId] = [...card.transactionIds].reverse();
+		return {id, agent, connectionId, main, card, transferId, shopId, newestGymId};
 	}
 
 	async function reads(agent: TestAgent) {
@@ -107,6 +129,7 @@ describe('Bank account settings', () => {
 		};
 	}
 
+	const accountRow = (id: string) => app.get(DataSource).getRepository(Account).findOneByOrFail({id});
 	const connectionsOf = async (agent: TestAgent) =>
 		(await agent.get('/bank-connections').expect(200)).body as BankConnectionResponse[];
 	const accountOf = async (agent: TestAgent, id: string) =>
@@ -118,19 +141,12 @@ describe('Bank account settings', () => {
 		(await agent.get(`/bank-transactions/${id}/recurring`).query({asOf: AS_OF}).expect(200)).body as unknown;
 
 	it('names the account as the owner renamed it in every account read, and goes back to the bank’s name', async () => {
-		const {owner, card, shop, transfer} = await seed();
-		const {agent} = owner;
-		const [received] = await fixtures.createTransactions(owner.bankAccount, [
-			bookedRow('2026-08-15', '100.00', {
-				creditDebitIndicator: 'CRDT',
-				description: 'Example Savings',
-				ownTransferEvidence: 'IBAN',
-				ownTransferCounterpartId: transfer.id,
-			}),
-		]);
+		const {id, agent, connectionId, main, card, shopId, transferId} = await createSettingsOwner({
+			transferReceived: true,
+		});
 
 		const response = await agent
-			.patch(`/bank-connections/${owner.connection.id}/accounts/${card.id}`)
+			.patch(`/bank-connections/${connectionId}/accounts/${card.id}`)
 			.send({alias: '  Holiday card  '})
 			.expect(200);
 
@@ -141,60 +157,56 @@ describe('Bank account settings', () => {
 			isHidden: false,
 		});
 		expect(await accountOf(agent, card.id)).toMatchObject({alias: 'Holiday card'});
-		expect(await accountOf(agent, owner.bankAccount.id)).toMatchObject({alias: null});
-		expect((await listed(agent, AUGUST)).find(({id}) => id === shop.id)).toMatchObject({
+		expect(await accountOf(agent, main.id)).toMatchObject({alias: null});
+		expect((await listed(agent, AUGUST)).find(({id}) => id === shopId)).toMatchObject({
 			bankAccountName: 'Card account',
 			bankAccountAlias: 'Holiday card',
 		});
 		const detail = async (id: string) =>
 			(await agent.get(`/bank-transactions/${id}`).expect(200)).body as BankTransactionResponse;
-		expect(await detail(shop.id)).toMatchObject({bankAccountAlias: 'Holiday card'});
-		expect((await detail(received.id)).ownTransfer?.counterpart).toMatchObject({
-			id: transfer.id,
+		expect(await detail(shopId)).toMatchObject({bankAccountAlias: 'Holiday card'});
+		expect((await detail(main.transactionIds[2])).ownTransfer?.counterpart).toMatchObject({
+			id: transferId,
 			bankAccountAlias: 'Holiday card',
 		});
-		const assistant = await app.get(McpReaderService).forAccount(owner.owner).listAccounts();
+		const assistant = await app
+			.get(McpReaderService)
+			.forAccount(await accountRow(id))
+			.listAccounts();
 		expect(assistant.flatMap(({bankAccounts}) => bankAccounts).find(({id}) => id === card.id)).toMatchObject({
 			alias: 'Holiday card',
 		});
 
-		await agent
-			.patch(`/bank-connections/${owner.connection.id}/accounts/${card.id}`)
-			.send({alias: '   '})
-			.expect(200);
+		await agent.patch(`/bank-connections/${connectionId}/accounts/${card.id}`).send({alias: '   '}).expect(200);
 		expect(await accountOf(agent, card.id)).toMatchObject({name: 'Card account', alias: null});
 		await agent
-			.patch(`/bank-connections/${owner.connection.id}/accounts/${card.id}`)
+			.patch(`/bank-connections/${connectionId}/accounts/${card.id}`)
 			.send({alias: 'Holiday card'})
 			.expect(200);
-		await agent
-			.patch(`/bank-connections/${owner.connection.id}/accounts/${card.id}`)
-			.send({alias: null})
-			.expect(200);
+		await agent.patch(`/bank-connections/${connectionId}/accounts/${card.id}`).send({alias: null}).expect(200);
 		expect(await accountOf(agent, card.id)).toMatchObject({alias: null});
 
 		await agent
-			.patch(`/bank-connections/${owner.connection.id}/accounts/${card.id}`)
+			.patch(`/bank-connections/${connectionId}/accounts/${card.id}`)
 			.send({alias: 'x'.repeat(101)})
 			.expect(400);
 		expect(await accountOf(agent, card.id)).toMatchObject({alias: null});
 	});
 
 	it('takes a hidden account’s rows out of every total and the AI assistant’s reads, keeps them listed and its balance, and puts them back when shown', async () => {
-		const {owner, card, gym, shop} = await seed();
-		const {agent} = owner;
+		const {id, agent, connectionId, main, card, shopId, newestGymId} = await createSettingsOwner();
 		const before = await reads(agent);
 		expect(before.totals).toMatchObject({spending: '100.00', income: '2000.00'});
 		expect(before.summary).toMatchObject({totals: {spending: '100.00', ownTransfers: '100.00'}});
-		expect(await recurringOf(agent, gym.at(-1)!.id)).not.toBeNull();
+		expect(await recurringOf(agent, newestGymId)).not.toBeNull();
 
 		const response = await agent
-			.patch(`/bank-connections/${owner.connection.id}/accounts/${card.id}`)
+			.patch(`/bank-connections/${connectionId}/accounts/${card.id}`)
 			.send({isHidden: true})
 			.expect(200);
 
 		expect(response.body).toMatchObject({id: card.id, isHidden: true, currentBalanceAmount: '200.00000000'});
-		expect(await accountOf(agent, owner.bankAccount.id)).toMatchObject({isHidden: false});
+		expect(await accountOf(agent, main.id)).toMatchObject({isHidden: false});
 		const after = await reads(agent);
 		expect(after.totals).toMatchObject({spending: '20.00', income: '2000.00', count: 5});
 		expect(after.summary).toMatchObject({totals: {spending: '20.00', income: '2000.00', ownTransfers: '0.00'}});
@@ -218,7 +230,7 @@ describe('Bank account settings', () => {
 		expect(spentAt(before.merchants, 'Example Gym')).toBe('180.00');
 		expect(spentAt(after.merchants, 'Example Gym') ?? '0.00').toBe('0.00');
 		expect(spentAt(after.merchants, 'Example Market')).toBe('20.00');
-		expect(await recurringOf(agent, gym.at(-1)!.id)).toBeNull();
+		expect(await recurringOf(agent, newestGymId)).toBeNull();
 		expect(after.recurring).not.toEqual(before.recurring);
 		const august = (body: unknown) => (body as BankBalanceTrend).periods.at(-1)!;
 		expect(august(before.balanceTrend)).toMatchObject({total: '1700.00'});
@@ -234,7 +246,7 @@ describe('Bank account settings', () => {
 			accounts: expect.arrayContaining([{id: card.id, balance: '500.00', ownBalance: '500.00'}]),
 		});
 
-		const reader = app.get(McpReaderService).forAccount(owner.owner);
+		const reader = app.get(McpReaderService).forAccount(await accountRow(id));
 		expect(await reader.transactionTotals({filters: {date: {from: '2026-08-01', to: '2026-08-31'}}})).toEqual(
 			after.totals,
 		);
@@ -242,49 +254,42 @@ describe('Bank account settings', () => {
 		expect(await reader.listRecurring({asOf: AS_OF})).toEqual(after.recurring);
 
 		const rows = await listed(agent, AUGUST);
-		expect(rows.find(({id}) => id === shop.id)).toMatchObject({bankAccountHidden: true, leftOutOfTotals: false});
-		expect(rows.filter(({bankAccountId}) => bankAccountId === owner.bankAccount.id)).toEqual(
+		expect(rows.find(({id}) => id === shopId)).toMatchObject({bankAccountHidden: true, leftOutOfTotals: false});
+		expect(rows.filter(({bankAccountId}) => bankAccountId === main.id)).toEqual(
 			expect.arrayContaining([expect.objectContaining({bankAccountHidden: false})]),
 		);
-		expect(
-			rows.some(
-				({bankAccountId, bankAccountHidden}) => bankAccountId === owner.bankAccount.id && bankAccountHidden,
-			),
-		).toBe(false);
+		expect(rows.some(({bankAccountId, bankAccountHidden}) => bankAccountId === main.id && bankAccountHidden)).toBe(
+			false,
+		);
 
-		await agent
-			.patch(`/bank-connections/${owner.connection.id}/accounts/${card.id}`)
-			.send({isHidden: false})
-			.expect(200);
+		await agent.patch(`/bank-connections/${connectionId}/accounts/${card.id}`).send({isHidden: false}).expect(200);
 
 		expect(await reads(agent)).toEqual(before);
-		expect(await recurringOf(agent, gym.at(-1)!.id)).not.toBeNull();
+		expect(await recurringOf(agent, newestGymId)).not.toBeNull();
 	});
 
 	it("refuses another owner's account, or one named under another connection, for rename, hide and remove, and changes nothing", async () => {
-		const {owner, card, other} = await seed();
-		const bankAccounts = fixtures.bankAccounts;
-		const state = async () =>
-			(await bankAccounts.findBy([{id: card.id}, {id: other.bankAccount.id}]))
-				.sort((left, right) => left.id.localeCompare(right.id))
-				.map(({id, alias, isHidden}: BankAccount) => ({id, alias, isHidden}));
+		const owner = await createSettingsOwner();
+		const other = await createSettingsOwner();
+		const {agent, connectionId, card} = owner;
+		const state = async () => ({
+			owner: await connectionsOf(owner.agent),
+			other: await connectionsOf(other.agent),
+			ownerRows: await listed(owner.agent, {}),
+			otherRows: await listed(other.agent, {}),
+		});
 		const before = await state();
-		const rows = async (account: Pick<Account, 'id'>) =>
-			fixtures.transactions.count({where: {bankAccount: {bankConnection: {accountId: account.id}}}});
-		const rowsBefore = {owner: await rows(owner.owner), other: await rows(other.owner)};
-		const otherPath = `/bank-connections/${other.connection.id}/accounts/${other.bankAccount.id}`;
-		const crossedPath = `/bank-connections/${other.connection.id}/accounts/${card.id}`;
+		expect(before).toMatchObject({ownerRows: {length: 10}, otherRows: {length: 10}});
+		const otherPath = `/bank-connections/${other.connectionId}/accounts/${other.card.id}`;
+		const crossedPath = `/bank-connections/${other.connectionId}/accounts/${card.id}`;
 
 		for (const path of [otherPath, crossedPath]) {
-			await owner.agent.patch(path).send({alias: 'Taken'}).expect(404, refusal(404, 'bank_account_not_found'));
-			await owner.agent.patch(path).send({isHidden: true}).expect(404, refusal(404, 'bank_account_not_found'));
-			await owner.agent
-				.delete(path)
-				.send({confirmation: 'DELETE'})
-				.expect(404, refusal(404, 'bank_account_not_found'));
+			await agent.patch(path).send({alias: 'Taken'}).expect(404, refusal(404, 'bank_account_not_found'));
+			await agent.patch(path).send({isHidden: true}).expect(404, refusal(404, 'bank_account_not_found'));
+			await agent.delete(path).send({confirmation: 'DELETE'}).expect(404, refusal(404, 'bank_account_not_found'));
 		}
-		const refused = await owner.agent
-			.delete(`/bank-connections/${owner.connection.id}/accounts/${card.id}`)
+		const refused = await agent
+			.delete(`/bank-connections/${connectionId}/accounts/${card.id}`)
 			.send({confirmation: 'DELETE'})
 			.expect(409);
 		expect(refused.body).toEqual({
@@ -292,15 +297,11 @@ describe('Bank account settings', () => {
 			code: 'synced_account_removal',
 			message: BANK_CONNECTION_ERROR_MESSAGES.synced_account_removal,
 		});
-		await owner.agent.delete(`/bank-connections/${owner.connection.id}/accounts/${card.id}`).send({}).expect(400);
+		await agent.delete(`/bank-connections/${connectionId}/accounts/${card.id}`).send({}).expect(400);
 		for (const isHidden of ['yes', null]) {
-			await owner.agent
-				.patch(`/bank-connections/${owner.connection.id}/accounts/${card.id}`)
-				.send({isHidden})
-				.expect(400);
+			await agent.patch(`/bank-connections/${connectionId}/accounts/${card.id}`).send({isHidden}).expect(400);
 		}
 
 		expect(await state()).toEqual(before);
-		expect({owner: await rows(owner.owner), other: await rows(other.owner)}).toEqual(rowsBefore);
 	});
 });
