@@ -1,11 +1,12 @@
 import {Link, createFileRoute} from '@tanstack/react-router';
+import {IMPORT_REMINDER_ERROR_COPY, INVALID_REQUEST_CODE, errorMessage} from '@wisp/contracts';
 import {useEffect, useRef, useState} from 'react';
 
 import {Button} from '@/components/ui/button';
 import {AuthLayout} from '@/features/auth/components/auth-layout';
 import {useTurnOffReminderByLink} from '@/features/notifications/api/use-import-reminders';
 import {TEXT_LINK} from '@/features/support/constants';
-import {HttpError} from '@/utils/api';
+import {errorCode} from '@/utils/api';
 import {pageHead} from '@/utils/page-title';
 
 // https://www.rfc-editor.org/rfc/rfc3986#section-3.5: a browser never sends the fragment after `#` to the server.
@@ -28,7 +29,8 @@ function ReminderOff() {
   }, [mutate, token]);
 
   const linkBroken =
-    !token || (turnOff.error instanceof HttpError && [400, 404].includes(turnOff.error.status));
+    !token ||
+    errorCode(turnOff.error, ['reminder_link_invalid', INVALID_REQUEST_CODE]) !== undefined;
   const settings = (
     <Link to='/settings/notifications' className={TEXT_LINK}>
       Notifications
@@ -36,7 +38,14 @@ function ReminderOff() {
   );
   const outcome = () => {
     if (linkBroken)
-      return <p>This link doesn&apos;t work. Log in and turn the reminder off in {settings}.</p>;
+      return (
+        <>
+          <p>{errorMessage(IMPORT_REMINDER_ERROR_COPY.reminder_link_invalid)}</p>
+          <Button asChild>
+            <Link to='/settings/notifications'>Open Notifications</Link>
+          </Button>
+        </>
+      );
     if (turnOff.isSuccess)
       return (
         <p>

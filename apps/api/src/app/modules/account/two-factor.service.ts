@@ -23,7 +23,7 @@ const BACKUP_CODE_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
 const BACKUP_CODE_LENGTH = 10;
 const APP_CODE = /^\d{6}$/;
 
-const twoFactorError = (code: TwoFactorErrorCode, status: 400 | 401) => authError(status, code);
+const twoFactorRefused = (code: TwoFactorErrorCode) => authError(401, code);
 
 @Injectable()
 export class TwoFactorService {
@@ -66,7 +66,7 @@ export class TwoFactorService {
 		if (!pending) throw authError(400, 'two_factor_setup_expired');
 		const secret = this.decrypt(pending);
 		const step = this.matchingStep(secret, account.email, code.trim());
-		if (step === null) throw twoFactorError('two_factor_invalid', 400);
+		if (step === null) throw authError(400, 'two_factor_setup_code_invalid');
 
 		const backupCodes = Array.from({length: BACKUP_CODE_COUNT}, newBackupCode);
 		const result = await this.accountRepository.update(
@@ -99,11 +99,11 @@ export class TwoFactorService {
 	async checkCode(account: Account, code: string | undefined): Promise<void> {
 		if (!this.isEnabled(account)) return;
 		const submitted = code?.trim() ?? '';
-		if (!submitted) throw twoFactorError('two_factor_required', 401);
+		if (!submitted) throw twoFactorRefused('two_factor_required');
 		const accepted = APP_CODE.test(submitted)
 			? await this.useAppCode(account, submitted)
 			: await this.useBackupCode(account, submitted);
-		if (!accepted) throw twoFactorError('two_factor_invalid', 401);
+		if (!accepted) throw twoFactorRefused('two_factor_invalid');
 	}
 
 	private async useAppCode(account: Account, code: string): Promise<boolean> {

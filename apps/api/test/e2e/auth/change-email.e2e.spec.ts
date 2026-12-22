@@ -30,10 +30,10 @@ import {createVerifiedAccount, expectValidationMessage, uniqueEmail, uniquePassw
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
-const VERIFICATION_CODE_INVALID = {
+const EMAIL_CHANGE_LINK_INVALID = {
 	statusCode: 400,
-	code: 'verification_code_invalid',
-	message: AUTH_ERROR_MESSAGES.verification_code_invalid,
+	code: 'email_change_link_invalid',
+	message: AUTH_ERROR_MESSAGES.email_change_link_invalid,
 };
 
 const TEST_WEB_BASE_URL = 'https://app.example.test';
@@ -376,7 +376,7 @@ describe('AuthController - Change email', () => {
 
 			expect(await pendingChange(agent)).toBeNull();
 			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(400);
-			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
+			expect(response.body).toEqual(EMAIL_CHANGE_LINK_INVALID);
 			await expectAccountEmail(accountEmail);
 			await agent.delete('/auth/change-email').set('Origin', webOrigin).expect(204);
 		});
@@ -428,7 +428,7 @@ describe('AuthController - Change email', () => {
 
 		it('should fail with 400 Bad Request for an invalid token', async () => {
 			const response = await verifyChange(agent, {token: randomUUID(), email: newEmailAddress}).expect(400);
-			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
+			expect(response.body).toEqual(EMAIL_CHANGE_LINK_INVALID);
 		});
 
 		it('should fail with 400 Bad Request if the token has already been used', async () => {
@@ -438,7 +438,7 @@ describe('AuthController - Change email', () => {
 
 			const agentWithNewEmail = await loginAgent(httpServer, newEmailAddress, EMAIL_CHANGE_ACCOUNT_PASSWORD);
 			const response = await verifyChange(agentWithNewEmail, dto).expect(400);
-			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
+			expect(response.body).toEqual(EMAIL_CHANGE_LINK_INVALID);
 		});
 
 		it.each([
@@ -457,7 +457,7 @@ describe('AuthController - Change email', () => {
 			const newerToken = await EmailUtils.getToken(newerEmail, mailpitApiUrl);
 
 			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(400);
-			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
+			expect(response.body).toEqual(EMAIL_CHANGE_LINK_INVALID);
 			await expectAccountEmail(accountEmail);
 
 			await verifyChange(agent, {token: newerToken, email: newerEmail}).expect(204);
@@ -469,7 +469,7 @@ describe('AuthController - Change email', () => {
 			const otherAccount = await createVerifiedAccount(httpServer, mailpitApiUrl);
 
 			const response = await verifyChange(otherAccount.agent, {token, email: newEmailAddress}).expect(400);
-			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
+			expect(response.body).toEqual(EMAIL_CHANGE_LINK_INVALID);
 			const otherMe = await otherAccount.agent.get('/accounts/me').expect(200);
 			expect(otherMe.body.email).toBe(otherAccount.credentials.email);
 
@@ -483,7 +483,7 @@ describe('AuthController - Change email', () => {
 				token,
 				email: uniqueEmail(),
 			}).expect(400);
-			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
+			expect(response.body).toEqual(EMAIL_CHANGE_LINK_INVALID);
 			await expectAccountEmail(accountEmail);
 		});
 
@@ -502,7 +502,7 @@ describe('AuthController - Change email', () => {
 
 			expect(responses.map((response) => response.status).sort()).toEqual([204, 400]);
 			const refused = responses.find((response) => response.status === 400);
-			expect(refused?.body).toEqual(VERIFICATION_CODE_INVALID);
+			expect(refused?.body).toEqual(EMAIL_CHANGE_LINK_INVALID);
 			if (responses[0].status === 204) accountEmail = newEmailAddress;
 		});
 
@@ -517,7 +517,7 @@ describe('AuthController - Change email', () => {
 			await verifyChange(otherAccount.agent, {token: otherToken, email: newEmailAddress}).expect(204);
 
 			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(400);
-			expect(response.body).toEqual(VERIFICATION_CODE_INVALID);
+			expect(response.body).toEqual(EMAIL_CHANGE_LINK_INVALID);
 			await expectAccountEmail(accountEmail);
 		});
 	});

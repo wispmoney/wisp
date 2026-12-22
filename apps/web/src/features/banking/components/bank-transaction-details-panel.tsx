@@ -1,4 +1,4 @@
-import {BankTransaction} from '@wisp/contracts';
+import {BANK_TRANSACTION_ERROR_COPY, BankTransaction} from '@wisp/contracts';
 import {ArrowLeftRight, FileQuestion} from 'lucide-react';
 import {type MouseEvent, type ReactNode, useEffect, useRef, useState} from 'react';
 
@@ -12,7 +12,7 @@ import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {MerchantPanel} from '@/features/merchants/components/merchant-panel';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useCurrentAccountId} from '@/hooks/use-current-account';
-import {HttpError} from '@/utils/api';
+import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -105,7 +105,7 @@ export function BankTransactionDetailsPanel({
     setDraft(next);
   };
 
-  const isNotFound = error instanceof HttpError && error.status === 404;
+  const refusal = errorCode(error, ['transaction_not_found']);
   const isLoading = isPending || (isFetching && !transaction);
   const title = transaction
     ? resolveBankTransactionDisplayTitle(transaction)
@@ -152,13 +152,13 @@ export function BankTransactionDetailsPanel({
   const detailsBody = () => {
     if (isLoading) return <BankTransactionDetailsSkeleton />;
     if (!transaction || (isError && isOnline)) {
-      if (isNotFound)
+      if (refusal)
         return (
           <StateMessage
             size='section'
             icon={FileQuestion}
-            title='Transaction not found'
-            description='It may have been removed, or the link is out of date.'
+            title={BANK_TRANSACTION_ERROR_COPY[refusal].title}
+            description={BANK_TRANSACTION_ERROR_COPY[refusal].description}
           >
             <Button variant='outline' size='sm' onClick={onClose}>
               Close

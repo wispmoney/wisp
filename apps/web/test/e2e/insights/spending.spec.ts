@@ -497,7 +497,7 @@ test('a category whose spending is rate-limited while its history fails says how
   });
   await page.goto('/insights/categories/GROCERIES');
   await expect(page.getByRole('main').getByRole('alert')).toContainText(
-    "Couldn't load this categoryToo many requests for now. Try again in about 30 seconds.",
+    "Couldn't load this categoryToo many requests. Try again in about 30 seconds.",
     {timeout: 15_000},
   );
   expect(await countAfterToasts(page, page.getByText("Couldn't load this category"))).toBe(1);

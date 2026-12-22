@@ -131,7 +131,7 @@ test('a rate-limited read is reported once, in its place, with the wait, and not
   });
   await page.goto('/');
   await expect(home(page).monthBand.getByRole('alert')).toContainText(
-    "Couldn't load this month's spendingToo many requests for now. Try again in about 1 minute.",
+    "Couldn't load this month's spendingToo many requests. Try again in about 1 minute.",
   );
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
 

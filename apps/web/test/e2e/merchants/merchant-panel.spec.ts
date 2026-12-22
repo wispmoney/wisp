@@ -251,7 +251,7 @@ test('a merchant without transactions shows not found', async ({page, bankData})
   await bankData(fetchedToday(burgerYear()));
   await page.goto(`/insights?merchant=${UNKNOWN_MERCHANT}`);
   const panel = merchantPanel(page).root;
-  await expect(panel.getByRole('heading', {name: 'Merchant not found'})).toBeVisible();
+  await expect(panel.getByRole('heading', {name: "Couldn't find this merchant"})).toBeVisible();
   await panel.getByRole('button', {name: 'Close', exact: true}).click();
   await expect(page).toHaveURL('/insights');
   await expect(page.getByRole('region', {name: 'By category'})).toBeVisible();

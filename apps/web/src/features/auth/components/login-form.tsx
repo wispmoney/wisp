@@ -1,5 +1,6 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {Link} from '@tanstack/react-router';
+import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import {Loader} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {useForm} from 'react-hook-form';
@@ -9,6 +10,7 @@ import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
 import {Input} from '@/components/ui/input';
 import {PasswordInputField} from '@/components/ui/password-input-field';
+import {errorCode} from '@/utils/api';
 import {reauthFailure, twoFactorCodeOrNothing} from '@/utils/reauth';
 
 import {useLogIn} from '../api/use-login';
@@ -64,9 +66,10 @@ export function LogInForm({redirectTo, defaultEmail}: LogInFormProps) {
             setAsksForCode(true);
             return;
           }
-          if (error.status === 401) {
+          const refusal = errorCode(error, ['invalid_credentials']);
+          if (refusal) {
             form.setError('email', {message: ''});
-            form.setError('password', {message: 'The email or password is wrong.'});
+            form.setError('password', {message: AUTH_ERROR_MESSAGES[refusal]});
             setHasUnauthorizedError(true);
           }
         },

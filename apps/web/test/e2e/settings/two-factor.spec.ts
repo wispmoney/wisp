@@ -1,5 +1,10 @@
 import type {Locator, Page} from '@playwright/test';
-import type {TwoFactorEnableRequest, TwoFactorSetup, TwoFactorSetupRequest} from '@wisp/contracts';
+import {
+  AUTH_ERROR_MESSAGES,
+  type TwoFactorEnableRequest,
+  type TwoFactorSetup,
+  type TwoFactorSetupRequest,
+} from '@wisp/contracts';
 import {readFile} from 'node:fs/promises';
 
 import {
@@ -12,14 +17,14 @@ import {
   test,
 } from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {errorReply, holdRequests} from '../../utils/api-mocks';
+import {MALFORMED_REQUEST, errorReply, holdRequests} from '../../utils/api-mocks';
 import {recordCopies} from '../../utils/clipboard';
 import {expectNoHorizontalOverflow, expectTheme, storeTheme} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 import {authenticatorCode} from '../../utils/two-factor';
 
 async function expectWrongPasswordOnce(form: Locator) {
-  const message = 'That password is wrong. Try again.';
+  const message = 'That password is wrong. Enter your current password.';
   const page = form.page();
   await expect(form.getByText(message, {exact: true})).toBeVisible();
   expect(await countAfterToasts(page, page.getByText(message, {exact: true}))).toBe(1);
@@ -191,10 +196,27 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
     await code.fill('000000');
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
-    await expect(setup.getByText("That code didn't work. Enter a new one.")).toBeVisible();
+    await expect(
+      setup.getByText("That code didn't work. Enter a new code from your authenticator app.", {
+        exact: true,
+      }),
+    ).toBeVisible();
     await code.clear();
     await code.fill(authenticatorCode(secret));
-    await errorReply(page, '**/auth/two-factor/enable');
+    await errorReply(page, '**/auth/two-factor/enable', {status: 400, body: MALFORMED_REQUEST});
+    await errorReply(page, '**/auth/two-factor/enable', {
+      status: 400,
+      times: 1,
+      body: {
+        statusCode: 400,
+        code: 'two_factor_setup_expired',
+        message: AUTH_ERROR_MESSAGES.two_factor_setup_expired,
+      },
+    });
+    await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
+    await expect(setup.getByRole('alert')).toHaveText(
+      'This setup expired. Start again to get a new QR code.',
+    );
     await setup.getByRole('button', {name: 'Turn on', exact: true}).click();
     const failure = "Couldn't turn on two-factor authentication. Try again.";
     await expect(setup.getByRole('alert')).toHaveText(failure);
@@ -264,7 +286,11 @@ test.describe('Settings: two-factor authentication', () => {
     await expectNoHorizontalOverflow(page);
     await twoFactorCode.fill('000000');
     await loginForm(page).submit.click();
-    await expect(page.getByText("That code didn't work. Enter a new one.")).toBeVisible();
+    await expect(
+      page.getByText(
+        "That code didn't work. Enter a new code from your authenticator app or an unused backup code.",
+      ),
+    ).toBeVisible();
     await twoFactorCode.clear();
     await twoFactorCode.fill(authenticatorCode(secret, 1));
     await loginForm(page).submit.click();

@@ -26,6 +26,7 @@ import {
   importStatements,
   statementFile,
 } from '../../utils/statement-files';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const CARD_IBAN = 'GB82WEST12345698765432';
 
@@ -154,6 +155,33 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toContainText('1 file · nothing new');
     await expect(rows.filter({hasText: '2 files · 5 new'})).toHaveCount(0);
+  });
+
+  test('removing an import that is already gone says so and drops it from the list', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const gone = await importStatements(page.request, [
+      statement('current.xml', {entries: [shopping('2026-10-01')]}),
+    ]);
+    await page.goto('/settings/data');
+    await importRows(page).first().click();
+    await page
+      .getByRole('dialog', {name: 'Imported 1 file'})
+      .getByRole('button', {name: 'Remove import'})
+      .click();
+    const removed = await page.request.delete(`${API_URL}/bank-imports/${gone.id}`, {
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(removed.ok()).toBe(true);
+    const confirm = page.getByRole('dialog', {name: 'Remove this import?'});
+    await confirm.getByRole('button', {name: 'Remove import'}).click();
+
+    const notFound = toasts(page).filter({hasText: "Couldn't find this import"});
+    await expect(notFound).toContainText('It may already have been removed.');
+    expect(await countAfterToasts(page, notFound)).toBe(1);
+    await expect(confirm).toBeHidden();
+    await expect(importRows(page)).toHaveCount(0);
   });
 
   test("an import's summary opens its possible duplicates", async ({page, bankData}) => {

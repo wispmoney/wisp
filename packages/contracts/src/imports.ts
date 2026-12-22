@@ -1,7 +1,7 @@
 import {z} from 'zod';
 
 import {ECB_CURRENCIES} from './ecb-currencies.js';
-import type {ErrorResponse} from './errors.js';
+import {type ErrorCopy, type ErrorResponse, errorMessage, errorMessages} from './errors.js';
 import {characterText} from './request-fields.js';
 
 /**
@@ -610,9 +610,6 @@ export function bankNameKey(name: string): string {
 	return bankNameSpelling(name).toLowerCase();
 }
 
-/** What a refusal says: a title without a full stop, then the cause and what the owner can do. */
-export type BankImportRefusalCopy = {title: string; description: string};
-
 export const BANK_IMPORT_NOTHING_IMPORTED = 'Nothing was imported.';
 
 const {MAX_FILE_BYTES, MAX_FILES_PER_DROP, MAX_DROP_BYTES, MAX_ARCHIVE_ENTRIES, MAX_ROWS_PER_DROP} =
@@ -620,10 +617,7 @@ const {MAX_FILE_BYTES, MAX_FILES_PER_DROP, MAX_DROP_BYTES, MAX_ARCHIVE_ENTRIES, 
 
 const megabytes = (bytes: number) => `${bytes / (1024 * 1024)} MB`;
 
-const REFUSAL_COPY: Record<
-	Exclude<BankImportErrorCode, 'layout_not_recognized' | 'too_many_files'>,
-	BankImportRefusalCopy
-> = {
+const REFUSAL_COPY: Record<Exclude<BankImportErrorCode, 'layout_not_recognized' | 'too_many_files'>, ErrorCopy> = {
 	unsupported_format: {
 		title: "Wisp can't read this file",
 		description: "It isn't a statement format Wisp knows yet. Supported files lists the formats it reads.",
@@ -728,7 +722,7 @@ const REFUSAL_COPY: Record<
 export function bankImportRefusalCopy(
 	refusal: Pick<BankImportError, 'code' | 'file'>,
 	bank: string | null = null,
-): BankImportRefusalCopy {
+): ErrorCopy {
 	if (refusal.code === 'layout_not_recognized')
 		return {
 			title: `This file doesn't look the way ${bank ? `${bank}'s` : "your bank's"} exports usually do`,
@@ -749,8 +743,7 @@ export function bankImportRefusalCopy(
 
 /** `BankImportError.message`: the refusal's title and description as one text. */
 export function bankImportRefusalMessage(refusal: Pick<BankImportError, 'code' | 'file'>): string {
-	const {title, description} = bankImportRefusalCopy(refusal);
-	return `${title}. ${description} ${BANK_IMPORT_NOTHING_IMPORTED}`;
+	return `${errorMessage(bankImportRefusalCopy(refusal))} ${BANK_IMPORT_NOTHING_IMPORTED}`;
 }
 
 /**
@@ -769,8 +762,15 @@ export type BankImportRequestErrorCode =
 	| 'not_a_candidate'
 	| 'upload_closed';
 
+export const BANK_IMPORT_REQUEST_ERROR_COPY = {
+	import_not_found: {
+		title: "Couldn't find this import",
+		description: 'It may already have been removed.',
+	},
+} satisfies Partial<Record<BankImportRequestErrorCode, ErrorCopy>>;
+
 export const BANK_IMPORT_REQUEST_ERROR_MESSAGES: Record<BankImportRequestErrorCode, string> = {
-	import_not_found: "Wisp couldn't find this import.",
+	...errorMessages(BANK_IMPORT_REQUEST_ERROR_COPY),
 	row_not_found: "Wisp couldn't find this row.",
 	import_not_saved: "Couldn't save the import. Try again.",
 	row_answered: 'You already answered this row.',

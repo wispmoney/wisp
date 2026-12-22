@@ -1,4 +1,5 @@
 import {
+  AUTH_ERROR_MESSAGES,
   type OperatorChange,
   type OperatorControl,
   type OperatorControlSettings,
@@ -14,7 +15,6 @@ import {Button} from '@/components/ui/button';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '@/components/ui/card';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
-import {SIGN_UP_REFUSAL_MESSAGES} from '@/features/auth/utils/sign-up-refusal';
 import {wasToasted} from '@/utils/api';
 
 import {
@@ -173,7 +173,7 @@ function DailyLimitControl({saved}: {saved: OperatorControlSettings}) {
     <Control
       id={id}
       title='Daily sign-up limit'
-      description={`Once a day's sign-ups reach the limit, sign-up shows "${SIGN_UP_REFUSAL_MESSAGES.sign_up_paused}" until midnight, Amsterdam time, and you get an email. A limit of 0 closes sign-up at once.`}
+      description={`Once a day's sign-ups reach the limit, sign-up shows "${AUTH_ERROR_MESSAGES.sign_up_paused}" until midnight, Amsterdam time, and you get an email. A limit of 0 closes sign-up at once.`}
       status={status}
     >
       <form

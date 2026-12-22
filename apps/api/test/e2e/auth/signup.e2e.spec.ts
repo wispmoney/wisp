@@ -1,9 +1,4 @@
-import {
-	AUTH_ERROR_MESSAGES,
-	type SignUpRequest,
-	TOO_MANY_REQUESTS_CODE,
-	type TooManyRequestsError,
-} from '@wisp/contracts';
+import {type SignUpRequest, TOO_MANY_REQUESTS_CODE, type TooManyRequestsError} from '@wisp/contracts';
 import {Server} from 'node:net';
 import request from 'supertest';
 import {DataSource} from 'typeorm';
@@ -46,7 +41,7 @@ import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 const VERIFICATION_CODE_INVALID = {
 	statusCode: 400,
 	code: 'verification_code_invalid',
-	message: AUTH_ERROR_MESSAGES.verification_code_invalid,
+	message: 'The code or password is wrong, or the code has expired. Check both, or ask for a new code.',
 };
 
 configureEmailSenderE2e();

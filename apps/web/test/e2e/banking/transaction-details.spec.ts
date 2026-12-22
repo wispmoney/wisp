@@ -512,7 +512,9 @@ test('a shared address of a transaction that no longer exists says so', async ({
   await createDailySpending(bankData);
   await page.goto(`/transactions?transactionId=${randomUUID()}`);
   const details = transactionDetails(page);
-  await expect(details.root.getByRole('heading', {name: 'Transaction not found'})).toBeVisible();
+  await expect(
+    details.root.getByRole('heading', {name: "Couldn't find this transaction"}),
+  ).toBeVisible();
   await expect(details.close).toBeVisible();
 });
 

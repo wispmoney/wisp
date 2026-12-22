@@ -212,8 +212,8 @@ describe('Import reminders', () => {
 			request(httpServer).post('/import-reminders/unsubscribe').set('Origin', webOrigin()).send(body);
 		expect((await unsubscribe({token: 'A'.repeat(43)}).expect(404)).body).toEqual({
 			statusCode: 404,
-			code: 'import_reminder_not_found',
-			message: IMPORT_REMINDER_ERROR_MESSAGES.import_reminder_not_found,
+			code: 'reminder_link_invalid',
+			message: IMPORT_REMINDER_ERROR_MESSAGES.reminder_link_invalid,
 		});
 		expectInvalidField(await unsubscribe({}).expect(400), 'token');
 		await unsubscribe({token}).expect(204);
