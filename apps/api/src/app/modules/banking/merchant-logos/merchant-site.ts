@@ -117,7 +117,7 @@ function hasReadableText(document: DefaultTreeAdapterMap['document']): boolean {
 	while (nodes.length) {
 		const node = nodes.pop()!;
 		if ('tagName' in node && UNREAD_ELEMENTS.has(node.tagName)) continue;
-		if ('childNodes' in node) nodes.push(...[...node.childNodes].reverse());
+		if ('childNodes' in node) nodes.push(...node.childNodes);
 		if (node.nodeName === '#text' && 'value' in node)
 			if (node.value.split(/\s+/).some((word) => word && !isWebAddress(word))) return true;
 	}

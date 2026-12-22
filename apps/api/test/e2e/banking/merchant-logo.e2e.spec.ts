@@ -10,6 +10,7 @@ import {
 	BankTransactionCategorizationUnavailableError,
 } from '@modules/banking/categorization/bank-transaction-categorization.provider';
 import {
+	CHECK_MERCHANT_SITES_JOB,
 	FETCH_MERCHANT_LOGO_JOB,
 	MERCHANT_LOGO_QUEUE,
 	RECONCILE_MERCHANT_LOGOS_JOB,
@@ -490,24 +491,43 @@ describe('Merchant logos', () => {
 			purchase: bankRow('2026-10-01', '-9.00', {description: 'Example Mill', transactionType: 'CARD_PAYMENT'}),
 		});
 		expect(await logoUrlOf(other, otherIds.purchase)).toBe(shownUrl);
+	});
 
-		const returning = await createOwner();
+	it('asks about the site of a merchant without payments once a payment to it arrives', async () => {
+		const {id: accountId, agent} = await createOwner();
+		const logo = await logos.save(
+			logos.create({
+				domain: 'returning.example.test',
+				status: 'READY',
+				version: 'a'.repeat(64),
+				siteTextVersion: 'read',
+				retryAfter: new Date(Date.now() + DAY_MS),
+			}),
+		);
 		await merchants.save({
-			accountId: returning.id,
-			key: 'example mill',
+			accountId,
+			key: 'example returning',
 			status: 'IDENTIFIED',
-			brand: 'Example Mill',
+			brand: 'Example Returning',
 			domain: logo.domain,
 			logoId: logo.id,
 		});
-		sources.checkSites.mockClear();
-		await reconcile();
+		sources.verdicts.set('Example Returning', 'SAME');
+		const check = () => runJob({queue: MERCHANT_LOGO_QUEUE, job: CHECK_MERCHANT_SITES_JOB, data: {accountId}});
+
+		await check();
 		expect(sources.checkSites).not.toHaveBeenCalled();
-		const {ids: returningIds} = await storeNamedRows(returning.agent, {
-			purchase: bankRow('2026-10-01', '-9.00', {description: 'Example Mill', transactionType: 'CARD_PAYMENT'}),
+
+		const {ids} = await storeNamedRows(agent, {
+			purchase: bankRow('2026-10-01', '-9.00', {
+				description: 'Example Returning',
+				transactionType: 'CARD_PAYMENT',
+			}),
 		});
-		await reconcile();
-		expect(await logoUrlOf(returning.agent, returningIds.purchase)).toBe(shownUrl);
+		await check();
+		expect((await detailOf(agent, ids.purchase)).merchantLogoUrl).toBe(
+			`/merchant-logos/${logo.id}/${logo.version}`,
+		);
 	});
 
 	it('gives up on a stored logo whose domain is not one a merchant may name, without requesting it', async () => {
