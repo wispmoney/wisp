@@ -12,12 +12,21 @@ const RENEWAL_INTERVAL_MS = 5 * 60 * 1000;
 
 const leaseKey = (connectionId: BankConnection['id']) => `banking:sync:${connectionId}`;
 
+const heldLeases = new Set<() => Promise<void>>();
+
+afterEach(async () => {
+	for (const release of heldLeases) await release();
+});
+
 export async function holdSyncLease(connectionId: BankConnection['id']): Promise<() => Promise<void>> {
 	const lease = await getApp().get(BankingConnectionLockService).acquire(connectionId);
-	return async () => {
+	const release = async () => {
+		if (!heldLeases.delete(release)) return;
 		lease.stop();
 		await lease.release();
 	};
+	heldLeases.add(release);
+	return release;
 }
 
 export async function syncLeaseHeld(connectionId: BankConnection['id']): Promise<boolean> {

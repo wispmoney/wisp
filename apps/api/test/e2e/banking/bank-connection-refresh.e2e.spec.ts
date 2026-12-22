@@ -219,7 +219,7 @@ describe('Refreshing a bank connection', () => {
 	it('hides manual refresh lease state from another owner', async () => {
 		const {agent, connection} = await connectBank(provider);
 		const other = await createOwner();
-		const release = await holdSyncLease(connection.id);
+		await holdSyncLease(connection.id);
 		const response = await other.agent.post(`/bank-connections/${connection.id}/refresh`).expect(404);
 		expect(response.body).toEqual({
 			statusCode: 404,
@@ -230,7 +230,6 @@ describe('Refreshing a bank connection', () => {
 		expect(await syncRuns.countBy({bankConnection: {id: connection.id}})).toBe(0);
 		await agent.post('/bank-connections/not-a-uuid/refresh').expect(400);
 		await agent.post(`/bank-connections/${randomUUID()}/refresh`).expect(404);
-		await release();
 	});
 
 	it.each([

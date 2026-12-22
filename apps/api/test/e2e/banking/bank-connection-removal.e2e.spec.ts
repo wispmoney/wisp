@@ -60,22 +60,18 @@ describe('Removing a bank connection', () => {
 	it('rejects destructive removal while synchronization owns the connection lock', async () => {
 		const {agent, connection} = await connectBank(provider);
 		const other = await createOwner();
-		const release = await holdSyncLease(connection.id);
+		await holdSyncLease(connection.id);
 
-		try {
-			await other.agent
-				.delete(`/bank-connections/${connection.id}`)
-				.send({confirmation: 'DELETE'})
-				.expect(404, refusal(404, 'connection_not_found'));
-			await agent
-				.delete(`/bank-connections/${connection.id}`)
-				.send({confirmation: 'DELETE'})
-				.expect(409, refusal(409, 'sync_running'));
-			expect(await connectionRows.findOneBy({id: connection.id})).not.toBeNull();
-			expect(provider.deleteSession).not.toHaveBeenCalled();
-		} finally {
-			await release();
-		}
+		await other.agent
+			.delete(`/bank-connections/${connection.id}`)
+			.send({confirmation: 'DELETE'})
+			.expect(404, refusal(404, 'connection_not_found'));
+		await agent
+			.delete(`/bank-connections/${connection.id}`)
+			.send({confirmation: 'DELETE'})
+			.expect(409, refusal(409, 'sync_running'));
+		expect(await connectionRows.findOneBy({id: connection.id})).not.toBeNull();
+		expect(provider.deleteSession).not.toHaveBeenCalled();
 	});
 
 	it('keeps the connection, its pending re-authorization and a free sync lease when the deletion fails', async () => {
