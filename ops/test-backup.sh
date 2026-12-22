@@ -1,21 +1,16 @@
 #!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR
 set -Eeuo pipefail
 
-OPS_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
-ROOT=$(mktemp -d "${TMPDIR:-/tmp}/wisp-test-backup.XXXXXX")
-trap 'rm -rf -- "$ROOT"' EXIT
+# shellcheck source=test-helpers.sh
+source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/test-helpers.sh"
 
-failures=0
-SB=''
-
-new_sandbox() {
-    SB=$(mktemp -d "$ROOT/case.XXXXXX")
-    mkdir -p "$SB/bin" "$SB/ops/targets" "$SB/backups" "$SB/fake/live" "$SB/fake/drill" "$SB/tmp"
+fill_sandbox() {
+    mkdir -p "$SB/ops/targets" "$SB/backups" "$SB/fake/live" "$SB/fake/drill" "$SB/tmp"
     cp -- "$OPS_DIR/backup.sh" "$OPS_DIR/restore-drill.sh" "$OPS_DIR/failure-email.sh" "$SB/ops/"
     echo 120 >"$SB/fake/live/public.users"
     echo 48210 >"$SB/fake/live/public.transactions"
     echo 7 >"$SB/fake/live/public.bank_connections"
-    : >"$SB/events.log"
     write_stubs
 }
 
@@ -124,35 +119,19 @@ done
     echo 'backup.sh[812]: 2026-01-02 06:30:01 FAIL pg_dump failed for database wisp'
 } | tail -n "$lines"
 EOF
-    chmod +x "$SB/bin/"*
 }
 
 run() {
-    local script=$1 start
+    local script=$1
     shift
-    start=$(wc -l <"$SB/events.log")
-    status=0
     # shellcheck disable=SC2086 # EXTRA_ENV holds extra NAME=value words
-    env -i HOME="$SB" PATH="$SB/bin:/usr/local/bin:/usr/bin:/bin" FAKE="$SB/fake" TMPDIR="$SB/tmp" \
-        BACKUP_DIR="$SB/backups" KEEP=4 UPLOAD=true \
+    run_sandboxed TMPDIR="$SB/tmp" BACKUP_DIR="$SB/backups" KEEP=4 UPLOAD=true \
         RESTIC_REPOSITORY=sftp:u000000@u000000.your-storagebox.de:wisp RESTIC_PASSWORD=synthetic-test-password \
         DRILL_ROW_TOLERANCE_PERCENT=10 DRILL_ROW_TOLERANCE_ROWS=100 \
-        ${EXTRA_ENV:-} bash "$SB/ops/$script" "$@" >"$SB/out" 2>&1 || status=$?
-    tail -n +"$((start + 1))" "$SB/events.log" >"$SB/run.log"
+        ${EXTRA_ENV:-} bash "$SB/ops/$script" "$@"
 }
 
-fail() {
-    echo "  FAIL: $*" >&2
-    echo "  --- output ---" >&2
-    sed 's/^/  | /' "$SB/out" >&2 2>/dev/null || true
-    echo "  --- events ---" >&2
-    sed 's/^/  | /' "$SB/run.log" >&2 2>/dev/null || true
-    exit 1
-}
-expect_status() { [[ $status == "$1" ]] || fail "exit status $status, expected $1"; }
-expect_output() { grep -qF -- "$1" "$SB/out" || fail "output lacks: $1"; }
 expect_event() { grep -qF -- "$1" "$SB/run.log" || fail "no event: $1"; }
-expect_no_event() { ! grep -qE -- "$1" "$SB/run.log" || fail "unexpected event matching: $1"; }
 local_dumps() { find "$SB/backups" -name 'wisp-*.dump' | wc -l; }
 
 test_backup_uploads_the_dump_and_applies_retention() {
@@ -341,15 +320,4 @@ test_every_server_unit_sends_a_failure_email() {
     [[ -z $missing ]] || fail "units without the failure email:$missing"
 }
 
-tests=$(declare -F | awk '$3 ~ /^test_/ { print $3 }')
-for test in $tests; do
-    new_sandbox
-    if ("$test"); then
-        echo "ok   ${test#test_}"
-    else
-        echo "FAIL ${test#test_}"
-        failures=$((failures + 1))
-    fi
-done
-((failures == 0)) || { echo "$failures backup test(s) failed" >&2; exit 1; }
-echo 'all backup tests passed'
+run_tests backup
