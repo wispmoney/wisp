@@ -276,9 +276,9 @@ function Privacy() {
         <ul>
           <li>Your data stays until you delete your account.</li>
           <li>
-            An account unused for 24 months is deleted. Opening Wisp, importing a file or an AI
-            assistant reading your data counts as use. Wisp emails you at 23 months and again at 23
-            and a half months first.
+            An account unused for 24 months is deleted. Opening Wisp or an AI assistant reading your
+            data counts as use. Wisp emails you at 23 months and again at 23 and a half months
+            first.
           </li>
           <li>An account whose email address is never confirmed is deleted after 7 days.</li>
           <li>Encrypted backups are deleted within 30 days.</li>
