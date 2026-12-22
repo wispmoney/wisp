@@ -59,7 +59,7 @@ export function App() {
             title={rateLimitMessage ? "Couldn't open Wisp" : "Can't reach Wisp"}
             description={
               navigator.onLine
-                ? (rateLimitMessage ?? "Wisp isn't answering right now. Try again in a moment.")
+                ? (rateLimitMessage ?? "It isn't answering right now. Try again in a moment.")
                 : "You're offline. Connect to the internet, then try again."
             }
           >

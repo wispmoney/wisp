@@ -499,7 +499,7 @@ test('a waiting row given a category in the rail leaves the waiting list, and th
   await page.getByRole('option', {name: 'Groceries', exact: true}).click();
   await expect(list.rows).toHaveCount(1);
   await expect(note).toContainText(
-    '1 transaction is over the AI limit and will be categorized from 15 Jan 2027. You can choose their categories yourself now. AI allowance',
+    '1 transaction is over the AI limit and will be categorized from 15 Jan 2027. You can choose its category yourself now. AI allowance',
   );
 });
 
@@ -528,7 +528,7 @@ test('a closed waiting note stays closed over reloads while the rows it counted 
   await addWaiting('Example Waiting Last', '2027-03-01');
   await page.reload();
   await expect(note).toContainText(
-    '1 transaction is over the AI limit and will be categorized from 1 Mar 2027. You can choose their categories yourself now. AI allowance',
+    '1 transaction is over the AI limit and will be categorized from 1 Mar 2027. You can choose its category yourself now. AI allowance',
   );
 });
 

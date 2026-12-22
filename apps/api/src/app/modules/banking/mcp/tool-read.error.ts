@@ -5,7 +5,7 @@ export class ToolReadError extends Error {
 		super(
 			body
 				? `Wisp API HTTP ${body.statusCode}: ${JSON.stringify(body)}`
-				: "Wisp API HTTP 500: Wisp couldn't read this data. Try again later.",
+				: "Wisp API HTTP 500: Couldn't read this data. Try again later.",
 		);
 	}
 }

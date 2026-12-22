@@ -1,4 +1,10 @@
-import {INVALID_REQUEST_CODE, INVALID_REQUEST_MESSAGE, type InvalidField, type SignUpRequest} from '@wisp/contracts';
+import {
+	INVALID_REQUEST_CODE,
+	INVALID_REQUEST_MESSAGE,
+	type InvalidField,
+	PERSONAL_ACCESS_TOKEN_ERROR_MESSAGES,
+	type SignUpRequest,
+} from '@wisp/contracts';
 import {Server as HttpServer} from 'node:http';
 import {Server} from 'node:net';
 import request, {Response} from 'supertest';
@@ -11,6 +17,12 @@ import {getApp, webOrigin} from '../setup/e2e.setup';
 import {TestOwner, createOwner} from './owner';
 
 export {createAccountCredentials, uniqueEmail, uniqueName, uniquePassword} from './owner';
+
+export const ACCESS_TOKEN_REFUSED_BODY = {
+	statusCode: 401,
+	code: 'access_token_refused',
+	message: PERSONAL_ACCESS_TOKEN_ERROR_MESSAGES.access_token_refused,
+};
 
 export async function clearSignUpCounts(): Promise<void> {
 	await getApp().get(DataSource).query('DELETE FROM sign_up_days');

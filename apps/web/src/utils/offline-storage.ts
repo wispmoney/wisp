@@ -109,7 +109,7 @@ export function createOfflinePersistence(
       .sort((a, b) => a.state.dataUpdatedAt - b.state.dataUpdatedAt)[0];
     if (!oldest) {
       if (!saveFailed)
-        toast.warning("Wisp can't save data for offline use", {
+        toast.warning("Can't save data for offline use", {
           id: SAVE_FAILED_TOAST,
           description: 'The browser refused to store it. What you open now may not work offline.',
           duration: Infinity,
