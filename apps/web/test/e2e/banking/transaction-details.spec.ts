@@ -19,19 +19,23 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {errorReply, holdRequests} from '../../utils/api-mocks';
+import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  layoutShifts,
   pageScroller,
   swipeDrawerDown,
   wheelPage,
 } from '../../utils/layout';
+import {countAfterToasts, toasts} from '../../utils/toasts';
+import {openBankDetails} from '../../utils/transaction-details';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block'});
 
+type Details = ReturnType<typeof transactionDetails>;
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 const NOW = new Date('2026-10-01T12:00:00.000Z');
@@ -87,11 +91,6 @@ async function createDailySpending(bankData: BankData) {
   });
   return bankAccounts[0].transactionIds[0];
 }
-
-const bankDetailsFold = async (page: Page) => {
-  const details = transactionDetails(page);
-  return details.root.locator(`#${await details.bankDetails.getAttribute('aria-controls')}`);
-};
 
 const writeCategory = async (page: Page, id: string, category: BankTransactionCategory) =>
   expect(
@@ -176,22 +175,13 @@ test.describe('the transaction list and its details', () => {
     await expect(details.root).toBeVisible();
     await expect(details.heading(COFFEE)).toBeVisible();
     await expect(details.amount).toHaveText('-€4.50');
-    await expect(details.root.getByRole('term')).toContainText([
-      'Category',
-      'Paid from',
-      'Date',
-      'Type',
-      'Note',
-      'Tags',
-    ]);
-    await expect(details.leaveOut).toBeVisible();
-    await expect(details.ownTransfer).toBeVisible();
-    await expect(details.property('Paid from')).toContainText(/^Paid from.*Daily spending/);
-    await expect(details.root.getByText('Card Payment', {exact: true})).toBeVisible();
+    await expect(details.facts).toHaveText('24 Aug 2026 · Daily spending');
+    await expect(details.category).toContainText('Categorizing…');
+    await expect(details.tags).toContainText('Add tag');
+    await expect(details.note).toContainText('Add note');
+    await expect(details.inTotals).toContainText('Spending');
     await expect(details.bankDetails).toHaveAttribute('aria-expanded', 'false');
     await expect(details.root.getByText('Original description', {exact: true})).toBeHidden();
-    await expect(details.categoryControl).toBeVisible();
-    await expect(details.categoryStatus).toHaveText('Categorizing…');
 
     await details.close.click();
     await expect(details.root).toBeHidden();
@@ -204,24 +194,22 @@ test.describe('the transaction list and its details', () => {
     await page.goto(`/transactions?transactionId=${coffeeId}`);
     const details = transactionDetails(page);
     await expect(details.heading(COFFEE)).toBeVisible();
-    await details.bankDetails.click();
-    await expect(details.bankDetails).toHaveAttribute('aria-expanded', 'true');
-    const fold = await bankDetailsFold(page);
-    await expect(fold.getByText('Original description', {exact: true}).locator('..')).toContainText(
-      COFFEE,
-    );
-    await expect(fold.getByText('Merchant category code')).toBeVisible();
-    await expect(fold.getByText('Transaction date')).toBeVisible();
-    await expect(fold.getByText('Provider classification')).toBeVisible();
-    await expect(details.root.getByText('100.50 EUR')).toBeVisible();
-    await expect(details.root.getByText('4.50 USD')).toBeVisible();
-    await expect(details.root.getByText('1 USD ≈ 0.9234 EUR (SPOT)', {exact: true})).toBeVisible();
-    await expect(
-      details.root.getByText('0.923400000000000000 USD (SPOT)', {exact: true}),
-    ).toBeHidden();
-    await expect(details.root.getByText('reference-coffee (RF)')).toBeVisible();
-    await expect(details.categoryControl).toBeVisible();
-    await expect(details.categoryStatus).toHaveText('Categorizing…');
+    await openBankDetails(page);
+    for (const [label, value] of [
+      ['Original description', COFFEE],
+      ['Transaction date', '24 Aug 2026'],
+      ['Booking date', '26 Aug 2026'],
+      ['Other party', 'Cafe'],
+      ['Transaction type', 'Card Payment'],
+      ['Account', 'Daily spending'],
+      ['Merchant category code', '5814'],
+      ['Provider classification', 'Card payment'],
+      ['Balance after transaction', '100.50 EUR'],
+      ['Instructed amount', '4.50 USD'],
+      ['Exchange rate', '1 USD ≈ 0.9234 EUR · SPOT'],
+      ['Payment reference', 'reference-coffee · RF'],
+    ])
+      await expect(details.bankFact(label)).toHaveText(value);
   });
 });
 
@@ -288,6 +276,7 @@ test('reopens a transaction from the list and from its shareable address with wh
   const details = transactionDetails(page);
   const scroller = pageScroller(page);
   const lastRow = list.rows.last();
+  await expect(list.totalsCount).toHaveText('12 transactions');
   await expect(lastRow).not.toBeInViewport();
   await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
   await expect(lastRow).toBeInViewport();
@@ -320,12 +309,12 @@ test('reopens a transaction from the list and from its shareable address with wh
   await writeCategory(page, coffeeId, 'EATING_OUT');
   await page.goto('/transactions');
   await coffee.open.click();
-  await expect(details.category).toHaveText('Eating out');
+  await expect(details.category).toHaveText('CategoryEating out');
 
   await writeCategory(page, coffeeId, 'GROCERIES');
   await page.goto(sharedUrl);
   await expect(details.root).toBeVisible();
-  await expect(details.category).toHaveText('Groceries');
+  await expect(details.category).toHaveText('CategoryGroceries');
   expect(new URL(page.url()).searchParams.get('transactionId')).toBe(coffeeId);
   await scroller.evaluate((element) =>
     element.scrollTo(0, element.scrollHeight - element.clientHeight - 250),
@@ -346,23 +335,20 @@ test('reopens a transaction from the list and from its shareable address with wh
   expect((await boxOf(firstInView)).y).toBeCloseTo(sharedCloseTop, 0);
 });
 
-for (const {viewport, dialogs, closeMoves, close} of [
+for (const {viewport, dialogs, close} of [
   {
     viewport: {width: 1440, height: 900},
     dialogs: 0,
-    closeMoves: false,
     close: (page: Page) => transactionDetails(page).close.click(),
   },
   {
     viewport: {width: 393, height: 852},
     dialogs: 1,
-    closeMoves: true,
     close: (page: Page) => swipeDrawerDown(page, transactionDetails(page).root),
   },
   {
     viewport: {width: 320, height: 852},
     dialogs: 1,
-    closeMoves: true,
     close: (page: Page) => swipeDrawerDown(page, transactionDetails(page).root),
   },
 ]) {
@@ -384,51 +370,35 @@ for (const {viewport, dialogs, closeMoves, close} of [
     expect(new URL(page.url()).searchParams.get('transactionId')).toBe(coffeeId);
     await expect(details.root.and(page.getByRole('dialog'))).toHaveCount(dialogs);
     await expect(details.heading(COFFEE)).toBeVisible();
-    await expect(details.categoryControl).toBeVisible();
-    await expect(details.property('Paid from')).toContainText('Daily spending');
-    await expect(details.bankDetails).toHaveAttribute('aria-expanded', 'false');
-    await details.bankDetails.click();
-    await expect(details.bankDetails).toHaveAttribute('aria-expanded', 'true');
-    await expect(details.root.getByText('Original description', {exact: true})).toBeVisible();
-    await expect(details.root.getByText('Transaction date', {exact: true})).toBeVisible();
+    await expect(details.category).toBeVisible();
+    await expect(details.facts).toContainText('Daily spending');
     await expect(details.amount).toBeVisible();
-
-    const fields = (await bankDetailsFold(page)).locator('dl');
+    const facts = await openBankDetails(page);
     expect(
-      await fields.evaluate(
-        (element) => getComputedStyle(element).gridTemplateColumns.split(' ').length,
-      ),
+      await facts
+        .locator('dl')
+        .evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length),
     ).toBe(1);
     await expectNoHorizontalOverflow(page);
     expect((await boxOf(details.root)).width).toBeLessThanOrEqual(viewport.width);
   });
 
-  test(`at ${viewport.width}px, a transaction’s details scroll under a ${closeMoves ? 'moving' : 'pinned'} close button, and close back to the row`, async ({
+  test(`at ${viewport.width}px, a transaction’s details scroll under a pinned Close button, and close back to the row`, async ({
     page,
     bankData,
   }) => {
     const {coffee, details} = await openCoffee(page, bankData);
     await animationsSettled(details.root);
-    await details.bankDetails.click();
-    await expect(details.bankDetails).toHaveAttribute('aria-expanded', 'true');
-    const body = details.root.locator('[data-radix-scroll-area-viewport]');
-    await expect(body).toHaveCount(1);
-    expect(await body.evaluate((element) => element.scrollHeight)).toBeGreaterThan(
-      await body.evaluate((element) => element.clientHeight),
-    );
-    const [closeBeforeScroll, amountBeforeScroll] = await Promise.all([
+    await openBankDetails(page);
+    const [closeBefore, amountBefore] = await Promise.all([
       boxOf(details.close),
       boxOf(details.amount),
     ]);
-    await body.hover();
+    await details.title.hover();
     await page.mouse.wheel(0, 500);
-    await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-    // Browsers: a first nonzero scrollTop can come before a wheel's scroll carries the content.
-    await expect
-      .poll(async () => (await boxOf(details.amount)).y)
-      .toBeLessThan(amountBeforeScroll.y);
-    expect((await boxOf(details.close)).y < closeBeforeScroll.y - 0.5).toBe(closeMoves);
-    await expect(details.ownTransfer).toBeVisible();
+    // Browsers: a first scroll event can come before a wheel's scroll carries the content.
+    await expect.poll(async () => (await boxOf(details.amount)).y).toBeLessThan(amountBefore.y);
+    expect((await boxOf(details.close)).y).toBeCloseTo(closeBefore.y, 0);
 
     await close(page);
     await expect(details.root).toBeHidden();
@@ -438,51 +408,183 @@ for (const {viewport, dialogs, closeMoves, close} of [
 }
 
 for (const viewport of [
+  {width: 390, height: 844},
   {width: 1440, height: 900},
-  {width: 393, height: 852},
-]) {
-  test(`while a transaction loads at ${viewport.width}px, its placeholders sit where its header, fields and switches land`, async ({
+])
+  test(`at ${viewport.width}px, a transaction says it is loading in the shape its details take`, async ({
     page,
     bankData,
   }) => {
-    const coffeeId = await createDailySpending(bankData);
     await page.setViewportSize(viewport);
-    const release = await holdRequests(page, `**/bank-transactions/${coffeeId}`);
+    const coffeeId = await createDailySpending(bankData);
+    const release = await holdRequests(page, /\/bank-transactions(\?|\/[^/]+$)/);
     const details = transactionDetails(page);
-    const loading = details.root.getByRole('status', {name: 'Loading bank transaction'});
-    const parts = () =>
-      details.root.evaluate((root) => {
-        const top = root.getBoundingClientRect().top;
-        const properties = root.querySelector('dl')!.parentElement!;
-        return [
-          ...root.querySelectorAll('header > *'),
-          ...properties.querySelectorAll(
-            ':scope dl > div, :scope > div, :scope > p, :scope > section',
-          ),
-        ].map((element) => {
-          const {y, height} = element.getBoundingClientRect();
-          return {y: y - top, height};
-        });
-      });
-    let before;
+    const loading = details.root.getByRole('status', {name: 'Loading transaction'});
     try {
       await page.goto(`/transactions?transactionId=${coffeeId}`);
       await expect(loading).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
-      before = await parts();
+      await animationsSettled(details.root);
+      const expected = await Promise.all(
+        [
+          details.root,
+          loading.locator('span > span').first(),
+          loading.locator('> :last-child'),
+        ].map(boxOf),
+      );
+      release();
+      await expect(details.amount).toHaveText('-€4.50');
+      await expect(details.merchantHistory).toBeVisible();
+      await expect(loading).toHaveCount(0);
+      const mark = details.title.locator('xpath=preceding-sibling::*[1]/*[1]');
+      const arrived = await Promise.all([details.root, mark, details.bankDetails].map(boxOf));
+      expect(layoutShifts(expected, arrived)).toEqual([]);
     } finally {
       release();
     }
-    await expect(details.amount).not.toBeEmpty();
-    await expect(loading).toHaveCount(0);
-    const after = await parts();
-    expect(after).toHaveLength(before.length);
-    after.forEach((part, index) => {
-      expect(Math.abs(part.y - before[index].y)).toBeLessThanOrEqual(1);
-      expect(Math.abs(part.height - before[index].height)).toBeLessThanOrEqual(1);
-    });
   });
-}
+
+for (const {step, open, save, message, leave} of [
+  {
+    step: 'note',
+    open: async ({note, noteText}: Details) => {
+      await note.click();
+      await noteText.fill('Two coffees');
+    },
+    save: 'Save note',
+    message: "Couldn't save the note. Try again.",
+    leave: 'Back',
+  },
+  {
+    step: 'tags',
+    open: async ({tags, findTag, option, button}: Details) => {
+      await tags.click();
+      await findTag.fill('Example trip');
+      await button('Add "Example trip"').click();
+      await expect(option('Example trip')).toHaveAttribute('aria-selected', 'true');
+    },
+    save: 'Save tags',
+    message: "Couldn't save the tags. Choose them again.",
+    leave: 'Close',
+  },
+  {
+    step: 'In totals',
+    open: ({inTotals}: Details) => inTotals.click(),
+    save: 'Leave out of totals',
+    message: "Couldn't save whether it counts in totals. Try again.",
+    leave: 'Close',
+  },
+  {
+    step: 'own-transfer',
+    open: async ({bankDetails, button}: Details) => {
+      await bankDetails.click();
+      await button('Mark as own transfer').click();
+    },
+    save: 'Mark as own transfer',
+    message: "Couldn't save the own-transfer setting. Try again.",
+    leave: 'Back',
+  },
+])
+  test(`a refused ${step} change is reported once when ${leave} was pressed while it saved`, async ({
+    page,
+    bankData,
+  }) => {
+    await createDailySpending(bankData);
+    await page.goto('/transactions');
+    await transactionRow(page, COFFEE).open.click();
+    const details = transactionDetails(page);
+    await open(details);
+    const release = await holdRequests(page, '**/bank-transactions/*/*', {
+      when: (request) => ['PATCH', 'PUT'].includes(request.method()),
+      then: (route) => fulfillError(route, 500),
+    });
+    try {
+      await details.button(save).click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await details.button(leave).click();
+      await expect(details.button(/^Saving…/)).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(toasts(page)).toHaveText(`${message}${COFFEE}`);
+  });
+
+for (const {setting, confirm, shown} of [
+  {
+    setting: 'In totals',
+    confirm: async ({inTotals, button}: Details) => {
+      await inTotals.click();
+      await button('Leave out of totals').click();
+    },
+    shown: 'In totalsLeft out',
+  },
+  {
+    setting: 'Own transfer',
+    confirm: async ({bankDetails, button}: Details) => {
+      await bankDetails.click();
+      await button('Mark as own transfer').click();
+      await button('Mark as own transfer').click();
+    },
+    shown: 'In totalsOwn transfer',
+  },
+])
+  test(`a note refused after Back is kept for Try again, and ${setting} confirmed meanwhile closes on its saved value`, async ({
+    page,
+    bankData,
+  }) => {
+    await createDailySpending(bankData);
+    await page.goto('/transactions');
+    await transactionRow(page, COFFEE).open.click();
+    const details = transactionDetails(page);
+    await details.note.click();
+    await details.noteText.fill('Two coffees');
+    const release = await holdRequests(page, '**/bank-transactions/*/note', {
+      times: 1,
+      then: (route) => fulfillError(route, 500),
+    });
+    try {
+      await details.button('Save note').click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await details.back.click();
+      await confirm(details);
+      await expect(details.button(/Saving…/)).toBeVisible();
+    } finally {
+      release();
+    }
+    await expect(toasts(page)).toHaveText(`Couldn't save the note. Try again.${COFFEE}`);
+    await expect(details.step).toHaveText('Transaction');
+    await expect(details.inTotals).toHaveText(shown);
+    await details.note.click();
+    await expect(details.noteText).toHaveValue('Two coffees');
+    await details.button("Couldn't save · Try again").click();
+    await expect(details.note).toHaveText('NoteTwo coffees');
+  });
+
+test('a note refused after the window crossed 1000 px while it saved says so on its button', async ({
+  page,
+  bankData,
+}) => {
+  await createDailySpending(bankData);
+  await page.goto('/transactions');
+  await transactionRow(page, COFFEE).open.click();
+  const details = transactionDetails(page);
+  await details.note.click();
+  await details.noteText.fill('Two coffees');
+  const release = await holdRequests(page, '**/bank-transactions/*/note', {
+    then: (route) => fulfillError(route, 500),
+  });
+  try {
+    await details.button('Save note').click();
+    await expect.poll(() => release.held.length).toBe(1);
+    await page.setViewportSize({width: 900, height: 900});
+    await expect(details.button(/Saving…/)).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(details.button("Couldn't save · Try again")).toBeVisible();
+  await expect(details.root.getByRole('alert')).toHaveText("Couldn't save the note.");
+  await expect(details.noteText).toHaveValue('Two coffees');
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
+});
 
 test('a transaction that fails to load shows a retryable error in its details', async ({
   page,
@@ -531,45 +633,42 @@ test('categorizes a transaction from its details, and the list shows the new cat
   await row.open.click();
 
   const details = transactionDetails(page);
-  await expect(details.category).toBeVisible();
   await details.category.click();
   await expect(page.getByRole('option')).toHaveText([
-    'Housing and utilities',
-    'Home improvement',
-    'Groceries',
+    'Cash withdrawal',
     'Eating out',
-    'Transportation',
-    'Shopping',
-    'Health and fitness',
-    'Personal care',
-    'Entertainment',
-    'Travel',
-    'Services',
     'Education',
+    'Entertainment',
+    'Fees',
+    'Gifts and donations',
+    'Groceries',
+    'Health and fitness',
+    'Home improvement',
+    'Housing and utilities',
+    'Income',
     'Insurance',
     'Loans and debt',
-    'Fees',
-    'Taxes and government',
-    'Gifts and donations',
-    'Cash withdrawal',
-    'Income',
+    'Personal care',
     'Refund',
+    'Services',
+    'Shopping',
+    'Taxes and government',
     'Transfer in',
     'Transfer out',
+    'Transportation',
+    'Travel',
   ]);
   await expect(page.getByRole('option').filter({has: page.locator('svg')})).toHaveCount(22);
-  const services = page.getByRole('option', {name: 'Services', exact: true});
-  await expect(
-    services.locator('span[aria-hidden="true"]', {has: page.locator('svg')}).first(),
-  ).toHaveAttribute('style', colour);
+  const services = details.option('Services');
+  await expect(services.locator('svg').first().locator('..')).toHaveAttribute('style', colour);
   await services.click();
+  await details.update.click();
 
-  await expect(details.category).toHaveText('Services');
+  await expect(details.category).toContainText('Services');
   await expect(details.category.locator('svg.lucide-handshake').locator('..')).toHaveAttribute(
     'style',
     colour,
   );
-  await expect(details.categoryStatus).toHaveText('Manual');
 
   await details.close.click();
   await expect(details.root).toBeHidden();
@@ -577,6 +676,5 @@ test('categorizes a transaction from its details, and the list shows the new cat
   await expect(row.categoryMark).toHaveAttribute('style', colour);
   await row.open.click();
   await expect(details.root).toBeVisible();
-  await expect(details.category).toHaveText('Services');
-  await expect(details.categoryStatus).toHaveText('Manual');
+  await expect(details.category).toHaveText('CategoryServices');
 });

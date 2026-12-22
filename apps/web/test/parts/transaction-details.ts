@@ -1,51 +1,48 @@
 import type {Page} from '@playwright/test';
 
+const STEP =
+  /^(Transaction|Category|Review changes|Note|Tags|In totals|Own transfer|Merchant history)$/;
+
 export function transactionDetails(page: Page) {
-  const root = page
-    .getByRole('complementary', {name: 'Transaction details'})
-    .or(
-      page
-        .getByRole('dialog')
-        .filter({has: page.getByText('Payment summary and editable transaction details')}),
-    );
-  const category = root.getByRole('combobox', {name: 'Transaction category'});
-  const categoryControl = root
-    .getByRole('definition')
-    .filter({has: page.getByRole('combobox', {name: 'Transaction category'})});
-  const history = root.getByRole('region', {name: 'History', exact: true});
-  const leaveOut = root.getByRole('switch', {name: 'Leave out of totals'});
-  const ownTransfer = root.getByRole('switch', {name: 'Own transfer'});
+  const root = page.getByRole('complementary', {name: 'Transaction details'}).or(
+    page.getByRole('dialog', {name: STEP}).filter({
+      hasNot: page.getByRole('button', {name: /^Show ([\d,]+ )?transactions?$/}),
+    }),
+  );
+  const title = root.getByRole('heading', {level: 3}).first();
+  const button = (name: string | RegExp) =>
+    root.getByRole('button', {name, exact: typeof name === 'string'});
+  const field = (label: string) => root.getByText(label, {exact: true}).locator('xpath=..');
   return {
     root,
     heading: (name: string) => root.getByRole('heading', {name, exact: true}),
-    title: root.getByRole('heading', {level: 2}).first(),
-    close: root.getByRole('button', {name: 'Close transaction details'}),
-    amount: root.locator('header').getByRole('paragraph').nth(1),
-    category,
-    categoryControl,
-    categoryRow: categoryControl.locator('xpath=..'),
-    categoryStatus: categoryControl.getByRole('status'),
-    property: (label: string) =>
-      root
-        .locator('div')
-        .filter({has: page.getByRole('term').getByText(label, {exact: true})})
-        .last(),
-    note: root.getByRole('textbox', {name: 'Note'}),
-    addTag: root.getByRole('button', {name: 'Add tag'}),
-    tags: root.getByRole('list', {name: 'Tags'}),
-    bankDetails: root.getByRole('button', {name: 'Bank details', exact: true}),
-    leaveOut,
-    leftOutSetting: leaveOut.locator('xpath=..'),
-    ownTransfer,
-    ownTransferSetting: ownTransfer.locator('xpath=..'),
-    merchant: root.getByRole('button', {name: /^Merchant /}),
-    series: root.getByRole('link', {name: /^Recurring payment /}),
-    otherSide: root.getByRole('link', {name: /^Open the other side: /}),
-    history,
-    months: history.getByRole('table'),
-    readout: history
-      .getByRole('heading', {name: 'History', exact: true})
-      .locator('xpath=following-sibling::div[1]/p'),
-    paymentsAround: history.getByRole('list', {name: 'Payments around this one'}),
+    title,
+    step: root.getByRole('heading', {level: 2}),
+    message: root.locator('p[aria-hidden]'),
+    facts: title.locator('xpath=following-sibling::p[1]'),
+    amount: title.locator('xpath=following-sibling::p[2]'),
+    button,
+    close: button('Close'),
+    back: button('Back'),
+    undo: button('Undo'),
+    field,
+    category: button(/^(Category|Updated|\d+ updated|Undone)/),
+    tags: button(/^Tags/),
+    note: button(/^Note/),
+    inTotals: button(/^In totals/),
+    otherSide: button(/^Other side/),
+    series: root.getByRole('link', {name: /^Recurring payment/}),
+    merchantHistory: button(/^Merchant history/),
+    bankDetails: button('Bank details'),
+    bankFact: (label: string) =>
+      root.getByRole('term').getByText(label, {exact: true}).locator('xpath=following-sibling::dd'),
+    findCategory: root.getByRole('combobox', {name: 'Find category'}),
+    option: (name: string) => root.getByRole('option', {name, exact: true}),
+    similar: root.getByRole('group', {name: /similar transactions?$/}),
+    effect: root.getByRole('region', {name: / · All visible accounts$/}),
+    update: button(/^Update \d+ transactions?$/),
+    noteText: root.getByRole('textbox', {name: /^Note for /}),
+    findTag: root.getByRole('combobox', {name: 'Find or add a tag'}),
+    history: root.getByRole('list', {name: 'Merchant transactions'}).getByRole('listitem'),
   };
 }

@@ -7,17 +7,14 @@ import {Row} from '@/components/core/row';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {BANK_TRANSACTION_CATEGORY_META} from '@/features/banking/utils/bank-transaction-category-meta';
 import {
-  formatBankTransactionActivity,
-  formatBankTransactionCategory,
   isPendingBankTransaction,
-  isUncategorized,
   resolveBankTransactionDisplayTitle,
   toBankTransactionCategory,
 } from '@/features/banking/utils/formatters';
 import {useLongPress} from '@/hooks/use-long-press';
 import {cn} from '@/utils/cn';
 
-import {shortDate, signedAmount} from '../utils/lines';
+import {categoryOf, shortDate, signedAmount} from '../utils/lines';
 
 export type RowPicking = {
   active: boolean;
@@ -36,36 +33,19 @@ type TransactionRowProps = {
 
 const leftOutLabel = (hiddenAccount: boolean) => (hiddenAccount ? 'Hidden account' : 'Left out');
 
-function categoryOf(transaction: BankTransaction) {
-  const activity = formatBankTransactionActivity(transaction);
-  if (activity) return {label: activity, kind: 'activity' as const};
-  if (isUncategorized(transaction)) return {label: 'Uncategorized', kind: 'uncategorized' as const};
-  if (transaction.categoryWaitingUntil !== null)
-    return {
-      label: transaction.category
-        ? `${formatBankTransactionCategory(transaction.category)} · Waiting`
-        : 'Waiting',
-      kind: 'waiting' as const,
-    };
-  if (!transaction.category && ['PENDING', 'PROCESSING'].includes(transaction.categoryStatus))
-    return {label: 'Categorizing…', kind: 'waiting' as const};
-  return {
-    label: formatBankTransactionCategory(transaction.category),
-    kind: 'category' as const,
-  };
-}
-
 type MarkSize = 'row' | 'dated' | 'cell';
 const MARK_SIZE = {row: 'size-mark', dated: 'size-dated-mark'} as const;
 
-function CategoryMark({
+export function CategoryMark({
   transaction,
   size,
   testId,
+  className,
 }: {
   transaction: BankTransaction;
   size: MarkSize;
   testId?: string;
+  className?: string;
 }) {
   const internal = transaction.cashFlowTreatment === 'INTERNAL';
   const category = internal ? null : toBankTransactionCategory(transaction.category);
@@ -77,11 +57,18 @@ function CategoryMark({
       tone={meta ? (meta.color as `var(--color-${string})`) : undefined}
       size={size}
       data-testid={testId}
+      className={className}
     />
   );
 }
 
-function Leading({transaction, size}: {transaction: BankTransaction; size: 'row' | 'dated'}) {
+export function Leading({
+  transaction,
+  size,
+}: {
+  transaction: BankTransaction;
+  size: 'row' | 'dated';
+}) {
   if (transaction.merchantLogoUrl)
     return (
       <MerchantLogoTile transaction={transaction} className={cn(MARK_SIZE[size], 'border-0')} />

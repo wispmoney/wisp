@@ -6,7 +6,7 @@ import type {
   TestBankTransactionInput,
 } from '@wisp/contracts';
 
-import {API_URL, APP_ORIGIN_HEADERS, expect, test, transactionDetails} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect, paymentDetails, test} from '../../fixtures';
 import {mockApi} from '../../utils/api-mocks';
 import {
   animationsSettled,
@@ -15,6 +15,7 @@ import {
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
+import {paymentPath} from '../../utils/payment-details';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -108,7 +109,7 @@ async function mockLogos(page: Page) {
 }
 
 const movementPanel = (page: Page) =>
-  transactionDetails(page).root.getByRole('region', {name: 'Internal movement'});
+  paymentDetails(page).root.getByRole('region', {name: 'Internal movement'});
 const ownSide = (panel: Locator) => panel.getByRole('group', {name: /^(From|To): /});
 const logoImage = (side: Locator) => side.getByTestId('bank-logo').locator('img');
 
@@ -122,8 +123,8 @@ for (const width of [1440, 768, 390, 320]) {
     }) => {
       const ids = await createExchange(bankData);
       await mockLogos(page);
-      await page.goto(`/transactions?transactionId=${ids.out}`);
-      const details = transactionDetails(page);
+      await page.goto(await paymentPath(page, bankData, ids.out));
+      const details = paymentDetails(page);
       const panel = movementPanel(page);
       await expect(panel).toBeVisible();
       await expect(panel).toContainText('1 EUR ≈ 1.1499 USD');
@@ -150,7 +151,7 @@ for (const width of [1440, 768, 390, 320]) {
       await expect(to).toContainText('$91.99');
       await expectNoHorizontalOverflow(page);
       await to.click();
-      await expect(page).toHaveURL(new RegExp(`transactionId=${ids.in}`));
+      await expect(page).toHaveURL(new RegExp(`payment=${ids.in}`));
       await expect(details.amount).toContainText('$91.99');
       await expect(panel).toContainText('1 EUR ≈ 1.1499 USD');
       await details.bankDetails.click();
@@ -165,8 +166,8 @@ for (const width of [1440, 768, 390, 320]) {
     }) => {
       const ids = await createOwnTransfer(bankData);
       await mockLogos(page);
-      await page.goto(`/transactions?transactionId=${ids.out}`);
-      const details = transactionDetails(page);
+      await page.goto(await paymentPath(page, bankData, ids.out));
+      const details = paymentDetails(page);
       const panel = movementPanel(page);
       await expect(panel.getByRole('heading', {name: 'Own transfer'})).toBeVisible();
       await animationsSettled(details.root);
@@ -193,7 +194,7 @@ for (const width of [1440, 768, 390, 320]) {
       await expect(to).toHaveAccessibleName(`Open the other side: ${BETA}, €80.00`);
       await expectNoHorizontalOverflow(page);
       await to.click();
-      await expect(page).toHaveURL(new RegExp(`transactionId=${ids.in}`));
+      await expect(page).toHaveURL(new RegExp(`payment=${ids.in}`));
       await expect(details.amount).toContainText('€80.00');
     });
   });
@@ -253,7 +254,7 @@ test.describe('the Own transfer switch', () => {
     const [marked, unmarked, plain] = bankAccounts[0].transactionIds;
     await setOverride(page, marked, 'MARKED');
     await setOverride(page, unmarked, 'UNMARKED');
-    const details = transactionDetails(page);
+    const details = paymentDetails(page);
     const toggle = details.ownTransfer;
     const setting = details.ownTransferSetting;
     for (const {id, ownTransfer, leaveOut} of [
@@ -262,7 +263,7 @@ test.describe('the Own transfer switch', () => {
       {id: paired.out, ownTransfer: true, leaveOut: 0},
       {id: plain, ownTransfer: false, leaveOut: 1},
     ]) {
-      await page.goto(`/transactions?transactionId=${id}`);
+      await page.goto(await paymentPath(page, bankData, id));
       await expect(toggle).toBeChecked({checked: ownTransfer});
       await expect(setting).toHaveText('Own transfer');
       await expect(details.leaveOut).toHaveCount(leaveOut);
@@ -289,7 +290,7 @@ test.describe('the Own transfer switch', () => {
       {bookingDate: '2026-10-20', leftOutOfTotals: true},
       'DE89370400440532013000',
     );
-    await page.goto(`/transactions?transactionId=${leftOut.out}`);
+    await page.goto(await paymentPath(page, bankData, leftOut.out));
     await expect(details.otherSide).toBeVisible();
     await expect(details.leaveOut).toBeChecked();
     await expect(details.leftOutSetting).toHaveText('Leave out of totals');
@@ -335,10 +336,10 @@ for (const theme of ['light', 'dark'] as const) {
           },
         ],
       });
-      await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+      await page.goto(await paymentPath(page, bankData, bankAccounts[0].transactionIds[0]));
       await expectTheme(page, theme);
 
-      const details = transactionDetails(page);
+      const details = paymentDetails(page);
       const panel = movementPanel(page);
       await expect(panel.getByRole('heading', {name: 'One currency to another'})).toBeVisible();
       await expect(details.amount).toHaveText('-€12,345,678.90');

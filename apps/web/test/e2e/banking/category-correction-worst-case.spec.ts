@@ -2,11 +2,13 @@ import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {expect, test} from '../../fixtures';
-import {impactStep, openCorrection, otherPayment, swipe} from '../../utils/category-correction';
+import {impactStep, openCorrection, otherPayment} from '../../utils/category-correction';
 import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  scrollUnderFinger,
+  wheelDown,
   wheelIntoView,
 } from '../../utils/layout';
 import {pickTransactionCategory} from '../../utils/transaction-category';
@@ -22,7 +24,7 @@ const withinItsRow = (element: HTMLElement) => {
   return box.left >= row.left && box.right <= row.right;
 };
 
-async function openWorstCasePreview(page: Page, bankData: BankData) {
+async function openWorstCasePreview(page: Page, bankData: BankData, largeActionHeight: number) {
   const rows = Array.from({length: 100}, (_, index) => {
     const day = new Date(Date.UTC(2026, 8, 9) - index * 86_400_000).toISOString().slice(0, 10);
     if (index === 2) return otherPayment(day, 'SHOPPING', {description: LONG_NAME});
@@ -54,7 +56,7 @@ async function openWorstCasePreview(page: Page, bankData: BankData) {
         async (button) => (await boxOf(button)).height,
       ),
     );
-  await expect.poll(actionHeights).toEqual([72, 72]);
+  await expect.poll(actionHeights).toEqual(Array(2).fill(largeActionHeight));
   const longRow = step.getByRole('checkbox', {
     name: `${LONG_NAME}, 7 Sep 2026, -€12.00`,
     exact: true,
@@ -93,26 +95,17 @@ async function expectActionsInReachAndMoveAll(page: Page, step: Locator, move: L
   await expect(step).toBeHidden();
 }
 
-type Area = {x: number; y: number; width: number; height: number};
-
-async function wheelDown(page: Page, area: Area) {
-  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
-  await page.mouse.wheel(0, 4000);
-}
-
-async function scrollUnderFinger(page: Page, area: Area, browserName: string) {
-  // Playwright: only Chromium's DevTools protocol can send touches.
-  if (browserName !== 'chromium') return wheelDown(page, area);
-  await swipe(page, area.x + area.width / 2, area.y + area.height - 20, area.y + 20);
-}
-
 test('on a desktop, a long worst-case preview names its category in full, scrolls in place, and keeps its actions in reach', async ({
   page,
   bankData,
 }) => {
   test.slow();
   await page.setViewportSize({width: 1440, height: 900});
-  const {id, others, writes, step, move, headingTop} = await openWorstCasePreview(page, bankData);
+  const {id, others, writes, step, move, headingTop} = await openWorstCasePreview(
+    page,
+    bankData,
+    48,
+  );
   const list = step.getByTestId('category-impact-body');
   const listViewport = list.locator('> [data-radix-scroll-area-viewport]');
   await wheelDown(page, await boxOf(listViewport));
@@ -148,7 +141,11 @@ test('on a phone, a long worst-case preview names its category in full, scrolls 
 }) => {
   test.slow();
   await page.setViewportSize({width: 320, height: 640});
-  const {id, others, writes, step, move, headingTop} = await openWorstCasePreview(page, bankData);
+  const {id, others, writes, step, move, headingTop} = await openWorstCasePreview(
+    page,
+    bankData,
+    72,
+  );
   const list = step.getByTestId('category-impact-body');
   await scrollUnderFinger(page, await boxOf(list), browserName);
   await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(100);
@@ -165,7 +162,7 @@ test('on a phone, a long worst-case preview names its category in full, scrolls 
       ),
     );
   expect(await scrollers()).toEqual([native, native]);
-  await page.setViewportSize({width: 900, height: 640});
+  await page.setViewportSize({width: 760, height: 640});
   expect(await scrollers()).toEqual([native, native]);
   await page.setViewportSize({width: 667, height: 300});
   await expectActionsInReachAndMoveAll(page, step, move);

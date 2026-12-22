@@ -7,6 +7,7 @@ const SIZES = {
   choice: 'size-choice-mark',
   cell: 'size-cell-mark',
   dated: 'size-dated-mark',
+  effect: 'size-effect-mark',
 } as const;
 
 type MarkProps = ComponentProps<'span'> & {

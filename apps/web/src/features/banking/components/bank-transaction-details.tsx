@@ -2,6 +2,7 @@ import {Link} from '@tanstack/react-router';
 import {BankTransaction, BankTransactionCounterpart} from '@wisp/contracts';
 import {ArrowDown, Check, ChevronRight} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
+import {toast} from 'sonner';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
 import {FoldButton} from '@/components/shared/fold-button';
@@ -9,8 +10,10 @@ import {PROPERTY_VALUE_HEIGHT, PropertyList, PropertyRow} from '@/components/sha
 import {SwitchRow} from '@/components/shared/switch-row';
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {besideList} from '@/hooks/use-bank-transaction-inspector';
+import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
+import {toastRequest} from '@/utils/toast-request';
 
 import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
 import {bankLogoKey, useBankLogos} from '../api/use-bank-logos';
@@ -389,6 +392,13 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
   const {updateLeftOutOfTotals, isPending, pendingValue} = useUpdateLeftOutOfTotals();
   const leftOut =
     isPending && pendingValue !== undefined ? pendingValue : transaction.leftOutOfTotals;
+  const save = async (leftOutOfTotals: boolean) => {
+    try {
+      await updateLeftOutOfTotals({id: transaction.id, leftOutOfTotals});
+    } catch (error) {
+      if (!wasToasted(error)) toast.error("Couldn't save whether it counts in totals. Try again.");
+    }
+  };
   return (
     <SwitchRow
       flush
@@ -396,13 +406,26 @@ function LeftOutSetting({transaction}: {transaction: BankTransaction}) {
       label='Leave out of totals'
       checked={leftOut}
       disabled={isPending}
-      onCheckedChange={(next) => updateLeftOutOfTotals({id: transaction.id, leftOutOfTotals: next})}
+      onCheckedChange={(next) => void save(next)}
     />
   );
 }
 
 function TransferSetting({transaction}: {transaction: BankTransaction}) {
-  const {updateBankTransactionOwnTransfer, isPending} = useUpdateBankTransactionOwnTransfer();
+  const {updateBankTransactionOwnTransfer, describeOwnTransfer, isPending} =
+    useUpdateBankTransactionOwnTransfer();
+  const save = (next: boolean) => {
+    const change = {
+      id: transaction.id,
+      override: next ? 'MARKED' : 'UNMARKED',
+      counterpartId: transaction.ownTransfer?.counterpart?.id,
+    } as const;
+    return toastRequest(updateBankTransactionOwnTransfer(change), {
+      loading: 'Saving…',
+      success: () => describeOwnTransfer(change),
+      error: "Couldn't save the own-transfer setting. Try again.",
+    });
+  };
   return (
     <SwitchRow
       flush
@@ -410,13 +433,7 @@ function TransferSetting({transaction}: {transaction: BankTransaction}) {
       label='Own transfer'
       checked={Boolean(transaction.ownTransfer)}
       disabled={isPending}
-      onCheckedChange={(next) =>
-        void updateBankTransactionOwnTransfer({
-          id: transaction.id,
-          override: next ? 'MARKED' : 'UNMARKED',
-          counterpartId: transaction.ownTransfer?.counterpart?.id,
-        }).catch(ignoreReportedError)
-      }
+      onCheckedChange={(next) => void save(next).catch(ignoreReportedError)}
     />
   );
 }

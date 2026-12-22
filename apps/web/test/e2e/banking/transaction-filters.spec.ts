@@ -84,12 +84,12 @@ test('shows a currency exchange as internal activity, not a category, and filter
   await exchange.open.click();
   const details = transactionDetails(page);
   await expect(details.root).toBeVisible();
-  await expect(details.root.getByText('Currency exchange', {exact: true}).first()).toBeVisible();
-  const movement = details.root.getByRole('region', {name: 'Internal movement'});
-  await expect(movement.getByRole('heading', {name: 'One currency to another'})).toBeVisible();
-  await expect(movement).toContainText('Excluded from income and spending');
+  await expect(details.field('Type')).toContainText('Currency exchange');
+  await expect(details.field('In totals')).toContainText('Currency exchange');
   await expect(details.category).toHaveCount(0);
-  await expect(movement.getByText('Exchange rate unavailable', {exact: true})).toBeVisible();
+  await details.bankDetails.click();
+  await expect(details.bankFact('Original description')).toHaveText('Exchanged to GBP');
+  await expect(details.bankFact('Exchange rate')).toHaveCount(0);
   await details.close.click();
 
   const filters = filterPanel(page);

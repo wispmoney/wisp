@@ -443,6 +443,17 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'text-busy-label', part: ':scope > span > span:nth-child(2)', both: {opacity: '1'}},
   ],
+  'Header button': [
+    {sample: 'header', both: {height: 44}, wide: {height: 36}, ...paint('color', ACTION)},
+    {sample: 'header-disabled', ...paint('color', INK_QUIET)},
+    {sample: 'header-busy', part: 'svg', both: {width: 16, height: 16}, ...paint('color', ACTION)},
+    {
+      sample: 'header-busy',
+      part: ':scope > span > span:last-child',
+      both: {justifyItems: 'center', position: 'absolute'},
+    },
+    {sample: 'header-busy', part: ':scope > span > span:first-child', both: {opacity: '0'}},
+  ],
   'Icon button': [
     {
       sample: 'icon',
@@ -741,7 +752,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: 'filters-open',
-      part: 'header button:last-child',
+      part: 'header > button:last-child',
       both: {width: 36, height: 36},
       wide: {borderRadius: '8px'},
       ...paint('backgroundColor', SURFACE),
@@ -922,10 +933,17 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: 'panel-row-shop',
-      part: 'header button:last-child',
+      part: 'header > button:last-child',
       both: {width: 36, height: 36},
       wide: {borderRadius: '8px'},
       ...paint('backgroundColor', SURFACE),
+    },
+    {
+      sample: 'panel-undo',
+      opener: 'panel-row-shop',
+      both: {height: 44, fontSize: 14.8, fontWeight: '535'},
+      wide: {height: 36, fontSize: 13.44, fontWeight: '530'},
+      ...paint('color', ACTION),
     },
   ],
   Dialog: [

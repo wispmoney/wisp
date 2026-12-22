@@ -9,7 +9,10 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {boxOf, visibleText} from '../../utils/layout';
+import {errorReply, holdRequests} from '../../utils/api-mocks';
+import {animationsSettled, boxOf, layoutShifts, visibleText} from '../../utils/layout';
+import {countAfterToasts, toasts} from '../../utils/toasts';
+import {setInTotals} from '../../utils/transaction-details';
 
 const payee = (name: string) => ({description: name, counterpartyName: name});
 
@@ -63,18 +66,52 @@ test('leaves a row out from its details, marks it and drops the totals', async (
 
   await cafe.open.click();
   const details = transactionDetails(page);
-  const setting = details.leftOutSetting;
-  await expect(details.leaveOut).not.toBeChecked();
-  await expect(setting).toHaveText('Leave out of totals');
-  const heightBefore = (await boxOf(setting)).height;
-  await details.leaveOut.click();
-  await expect(details.leaveOut).toBeChecked();
-  await expect(setting).toHaveText('Leave out of totals');
-  expect((await boxOf(setting)).height).toBe(heightBefore);
+  await expect(details.inTotals).toContainText('Spending');
+  await setInTotals(page, 'Leave out of totals');
+  await expect(details.inTotals).toContainText('Left out');
   await expect(cafe.leftOut).toHaveText('Left out');
   await expect(cafe.amount).toHaveCSS('text-decoration-line', 'line-through');
   await details.close.click();
   await expect.poll(() => visibleText(list.totals)).toContain('Spending €35.40');
+});
+
+test('a refused In totals change says so once on its button, which stays in place, and Try again saves it without waiting for the list', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(fourPayments());
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/transactions');
+  const cafe = transactionRow(page, 'Example Cafe');
+  await cafe.open.click();
+  const details = transactionDetails(page);
+  await errorReply(page, '**/left-out-of-totals', {
+    body: {statusCode: 500, message: 'Internal server error'},
+    times: 1,
+  });
+  await details.inTotals.click();
+  await animationsSettled(details.root);
+  const place = await boxOf(details.button('Leave out of totals'));
+  await details.button('Leave out of totals').click();
+  await expect(details.root.getByRole('alert')).toHaveText(
+    "Couldn't save whether it counts in totals.",
+  );
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
+
+  const retry = details.button("Couldn't save · Try again");
+  expect(layoutShifts(place, await boxOf(retry))).toEqual([]);
+
+  const release = await holdRequests(page, /\/bank-transactions\?/);
+  try {
+    await retry.click();
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await expect(details.step).toHaveText('Transaction');
+    await expect(details.inTotals).toContainText('Left out');
+    await details.close.click();
+    await expect(cafe.leftOut).toHaveText('Left out');
+  } finally {
+    release();
+  }
 });
 
 test('leaves two rows out from the bulk bar', async ({page, bankData}) => {

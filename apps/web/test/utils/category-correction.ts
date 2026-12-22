@@ -6,7 +6,8 @@ import type {
   TestBankTransactionInput,
 } from '@wisp/contracts';
 
-import {expect, transactionDetails} from '../fixtures';
+import {expect, paymentDetails} from '../fixtures';
+import {paymentPath} from './payment-details';
 import {recordSavedCategoryWrites} from './transaction-category';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
@@ -57,24 +58,9 @@ export async function openCorrection(
   });
   const [id, ...otherIds] = bankAccounts[0].transactionIds;
   const writes = recordSavedCategoryWrites(page);
-  await page.goto(`/transactions?transactionId=${id}`);
-  await expect(transactionDetails(page).category).toBeVisible();
+  await page.goto(await paymentPath(page, bankData, id));
+  await expect(paymentDetails(page).category).toBeVisible();
   return {id, others: otherIds, writes};
-}
-
-export async function swipe(page: Page, x: number, from: number, to: number) {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setTouchEmulationEnabled', {enabled: true});
-  await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y: from}]});
-  for (let move = 1; move <= 10; move++) {
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [{x, y: from + ((to - from) * move) / 10}],
-    });
-    await page.evaluate(() => new Promise(requestAnimationFrame));
-  }
-  await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-  await cdp.send('Emulation.setTouchEmulationEnabled', {enabled: false});
 }
 
 export const impactStep = (page: Page, name = `Move other ${SHOP} payments to Travel too?`) =>

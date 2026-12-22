@@ -282,22 +282,24 @@ function expectMaskLogos(
   ).toBe(true);
 }
 
-const headerTile = (page: Page) =>
-  transactionDetails(page).title.locator('xpath=preceding-sibling::*[1]');
+const identityMark = (page: Page) =>
+  transactionDetails(page).title.locator('xpath=preceding-sibling::*[1]/*[1]/*[1]');
 
 test.beforeEach(async ({bankData}) => addPayments(bankData));
 
-for (const {width, listSize, dayRowSize, expectCategoryCell} of [
+for (const {width, listSize, dayRowSize, identitySize, expectCategoryCell} of [
   {
     width: 1440,
     listSize: {row: 51, tile: 32},
     dayRowSize: {row: 51, tile: 32},
+    identitySize: 42,
     expectCategoryCell: (mark: Locator) => expectMark(mark, GROCERIES_MARK),
   },
   {
     width: 390,
     listSize: {row: 64, tile: 32},
     dayRowSize: {row: 64, tile: 39},
+    identitySize: 53,
     expectCategoryCell: (mark: Locator) => expect(mark).toBeHidden(),
   },
 ]) {
@@ -370,7 +372,7 @@ for (const {width, listSize, dayRowSize, expectCategoryCell} of [
         });
       });
 
-      test("a payment's details show its logo beside the title, and closing them returns to the list they opened over", async ({
+      test("a payment's details show its logo above the title, and closing them returns to the list they opened over", async ({
         page,
       }) => {
         const LOGO = await logoUrl(page, 'Example Market');
@@ -380,22 +382,24 @@ for (const {width, listSize, dayRowSize, expectCategoryCell} of [
         const details = transactionDetails(page);
         const transactionTrigger = transactionRow(page, 'Example Market').open;
         await transactionTrigger.click();
-        await expect(details.categoryRow.getByRole('term')).toHaveText('Category');
-        await expect(details.categoryStatus).toHaveText('Suggested by AI');
-        await expectLogo(headerTile(page), theme, LOGO);
+        await expect(details.category).toHaveText('CategoryGroceries');
+        await expectLogo(identityMark(page), theme, LOGO);
         await animationsSettled(details.root);
-        await expectTintedPixels(headerTile(page), theme);
-        expect(await boxOf(headerTile(page))).toMatchObject({width: 28, height: 28});
+        await expectTintedPixels(identityMark(page), theme);
+        expect(await boxOf(identityMark(page))).toMatchObject({
+          width: identitySize,
+          height: identitySize,
+        });
         await test.info().attach(`inspector-${width}-${theme}`, {
           body: await page.screenshot({fullPage: true}),
           contentType: 'image/png',
         });
         const [tileBox, titleBox] = await Promise.all([
-          boxOf(headerTile(page)),
+          boxOf(identityMark(page)),
           boxOf(details.heading('Example Market')),
         ]);
-        expect(tileBox.x + tileBox.width).toBeLessThanOrEqual(titleBox.x);
-        expect(tileBox.y + tileBox.height / 2).toBeCloseTo(titleBox.y + titleBox.height / 2, 0);
+        expect(tileBox.y + tileBox.height).toBeLessThanOrEqual(titleBox.y);
+        expect(tileBox.x + tileBox.width / 2).toBeCloseTo(titleBox.x + titleBox.width / 2, 0);
         await details.close.click();
         await expect(details.root).toBeHidden();
         await expect(page).toHaveURL(listUrl);
@@ -479,7 +483,7 @@ for (const {width, listSize, dayRowSize, expectCategoryCell} of [
         expectMaskLogos(images, LOGO, BROKEN_LOGO);
       });
 
-      test("a transfer's other side opens in its details, through Back and Forward too, and closing it returns to the list", async ({
+      test("a transfer's other side opens in its details in place, so Back leads to the list and Forward to the other side", async ({
         page,
       }) => {
         const {allUrl, transfer} = await openAllTransactions(page);
@@ -488,7 +492,8 @@ for (const {width, listSize, dayRowSize, expectCategoryCell} of [
         await details.otherSide.click();
         await expect(details.heading('Example Savings top-up')).toBeVisible();
         await page.goBack();
-        await expect(details.heading('Example Savings')).toBeVisible();
+        await expect(details.root).toBeHidden();
+        await expect(page).toHaveURL(allUrl);
         await page.goForward();
         await expect(details.heading('Example Savings top-up')).toBeVisible();
         await details.close.click();
@@ -505,7 +510,6 @@ for (const {width, listSize, dayRowSize, expectCategoryCell} of [
         await transfer.open.click();
         await details.otherSide.click();
         const reopenTopUp = async () => {
-          await page.goForward();
           await page.goForward();
           await expect(details.heading('Example Savings top-up')).toBeVisible();
         };

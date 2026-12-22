@@ -1,11 +1,16 @@
 import type {Page, Request} from '@playwright/test';
-import type {TestBankTransactionInput} from '@wisp/contracts';
+import type {
+  TestBankDataRequest,
+  TestBankDataResponse,
+  TestBankTransactionInput,
+} from '@wisp/contracts';
 
 import {TODAY} from '../../data/test-bank-data.data';
 import {STUDIO} from '../../data/transaction-worst-case.data';
-import {expect, test, transactionDetails, transactionList} from '../../fixtures';
+import {expect, paymentDetails, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
+import {paymentPath} from '../../utils/payment-details';
 import {rowTint} from '../../utils/row-state';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -38,21 +43,30 @@ const studioPayments = (): TestBankTransactionInput[] => [
 
 const TOO_MANY_REQUESTS = {statusCode: 429, message: 'Too Many Requests'};
 
-async function openStudioPayment(page: Page, at: Date = TODAY) {
-  await page.clock.setFixedTime(at);
+type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
+
+async function studioPaymentPath(
+  page: Page,
+  bankData: BankData,
+  request: TestBankDataRequest,
+  {index = 0, at = TODAY}: {index?: number; at?: Date} = {},
+) {
+  const {bankAccounts} = await bankData(request);
+  return paymentPath(page, bankData, bankAccounts[0].transactionIds[index], at);
+}
+
+async function openStudioPayment(page: Page, bankData: BankData, request: TestBankDataRequest) {
+  const path = await studioPaymentPath(page, bankData, request);
+  await page.clock.setFixedTime(TODAY);
   await page.setViewportSize({width: 1440, height: 900});
-  await page.goto('/transactions');
-  await transactionList(page).rows.first().getByRole('button').first().click();
-  return transactionDetails(page);
+  await page.goto(path);
+  return paymentDetails(page);
 }
 
 test('a merchant’s history that fails to load says so once in History, keeps the payments around it, and loads on Try again', async ({
   page,
   bankData,
 }) => {
-  await bankData({
-    accounts: [{transactionsFetchedThrough: '2026-11-10', transactions: studioPayments()}],
-  });
   let failing = true;
   let monthsFailed = 0;
   page.on('request', (request) => {
@@ -60,7 +74,9 @@ test('a merchant’s history that fails to load says so once in History, keeps t
   });
   await rateLimited(page, MERCHANT, {body: TOO_MANY_REQUESTS, when: () => failing});
   await rateLimited(page, MONTHS, {body: TOO_MANY_REQUESTS, when: () => failing});
-  const {history, months, merchant, paymentsAround} = await openStudioPayment(page);
+  const {history, months, merchant, paymentsAround} = await openStudioPayment(page, bankData, {
+    accounts: [{transactionsFetchedThrough: '2026-11-10', transactions: studioPayments()}],
+  });
   await expect(history.getByRole('alert')).toHaveCount(1);
   expect(monthsFailed).toBeGreaterThan(0);
   await expect(history.getByRole('alert')).toHaveCount(1);
@@ -77,12 +93,11 @@ test('a merchant’s months that fail to load say so once under its totals, and 
   page,
   bankData,
 }) => {
-  await bankData({
-    accounts: [{transactionsFetchedThrough: '2026-11-10', transactions: studioPayments()}],
-  });
   let failing = true;
   await rateLimited(page, MONTHS, {body: TOO_MANY_REQUESTS, when: () => failing});
-  const {history, months, merchant, paymentsAround} = await openStudioPayment(page);
+  const {history, months, merchant, paymentsAround} = await openStudioPayment(page, bankData, {
+    accounts: [{transactionsFetchedThrough: '2026-11-10', transactions: studioPayments()}],
+  });
   const alert = history.getByRole('alert');
   await expect(alert).toHaveCount(1);
   await expect(alert).toContainText("Couldn't load this merchant's months");
@@ -98,8 +113,9 @@ test('a merchant’s first payment says so in History, with no months, and its m
   page,
   bankData,
 }) => {
-  await bankData({accounts: [{transactions: [studioPayment('2026-11-10', '-12345678.90')]}]});
-  const {history, months, merchant, paymentsAround} = await openStudioPayment(page);
+  const {history, months, merchant, paymentsAround} = await openStudioPayment(page, bankData, {
+    accounts: [{transactions: [studioPayment('2026-11-10', '-12345678.90')]}],
+  });
   await expect(history.getByRole('heading', {name: `First payment to ${STUDIO}`})).toBeVisible();
   await expect(history).toContainText('Later ones will show up here.');
   await expect(months).toHaveCount(0);
@@ -112,13 +128,14 @@ test('while a merchant’s totals fail to load, its months wait under the one al
   page,
   bankData,
 }) => {
-  await bankData({accounts: [{transactions: studioPayments()}]});
+  const {history, months, paymentsAround} = await openStudioPayment(page, bankData, {
+    accounts: [{transactions: studioPayments()}],
+  });
   await errorReply(page, MERCHANT, {body: {statusCode: 500, message: 'Internal Server Error'}});
   let monthsRead = 0;
   page.on('request', (request) => {
     if (MONTHS.test(request.url())) monthsRead++;
   });
-  const {history, months, paymentsAround} = await openStudioPayment(page);
   await expect(history.getByRole('alert')).toHaveCount(1);
   expect(monthsRead).toBeGreaterThan(0);
   await expect(months).toHaveCount(0);
@@ -130,21 +147,25 @@ test('past midnight into a new month, a merchant’s months in History wait for 
   page,
   bankData,
 }) => {
-  await bankData({
-    accounts: [
-      {
-        transactionsFetchedThrough: '2026-12-01',
-        transactions: [...studioPayments(), studioPayment('2026-12-01', '-45.00')],
-      },
-    ],
-  });
-  await page.clock.install({time: new Date('2026-11-30T23:59:30+01:00')});
+  const at = new Date('2026-11-30T23:59:30+01:00');
+  const path = await studioPaymentPath(
+    page,
+    bankData,
+    {
+      accounts: [
+        {
+          transactionsFetchedThrough: '2026-12-01',
+          transactions: [...studioPayments(), studioPayment('2026-12-01', '-45.00')],
+        },
+      ],
+    },
+    {at},
+  );
+  await page.clock.install({time: at});
   await page.setViewportSize({width: 1440, height: 900});
   const release = await holdRequests(page, MONTHS, {when: inNewMonth});
-  await page.goto('/transactions');
-  const list = transactionList(page);
-  await list.rows.filter({hasText: '-€12,345,678.90'}).getByRole('button').first().click();
-  const {history, months} = transactionDetails(page);
+  await page.goto(path);
+  const {history, months} = paymentDetails(page);
   await expect(months.getByRole('row')).toHaveCount(13);
   try {
     await page.clock.fastForward(60_000);
@@ -174,20 +195,24 @@ test.describe('on a touch tablet with a keyboard', () => {
     page,
     bankData,
   }) => {
-    await bankData({
-      accounts: [
-        {
-          transactions: [
-            ...studioPayments().slice(0, 2),
-            studioPayment('2026-09-15', '-45.00', {category: 'NEEDS_REVIEW'}),
-          ],
-        },
-      ],
-    });
+    const path = await studioPaymentPath(
+      page,
+      bankData,
+      {
+        accounts: [
+          {
+            transactions: [
+              ...studioPayments().slice(0, 2),
+              studioPayment('2026-09-15', '-45.00', {category: 'NEEDS_REVIEW'}),
+            ],
+          },
+        ],
+      },
+      {index: 2},
+    );
     await page.clock.setFixedTime(TODAY);
-    await page.goto('/transactions');
-    await transactionList(page).rows.nth(2).getByRole('button').first().click();
-    await transactionDetails(page).category.click();
+    await page.goto(path);
+    await paymentDetails(page).category.click();
     const search = page.getByPlaceholder('Search categories…');
     await expect(search).not.toBeFocused();
     const marked = page.getByRole('option', {selected: true});

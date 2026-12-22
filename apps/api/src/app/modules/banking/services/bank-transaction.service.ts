@@ -527,6 +527,7 @@ export function toCategoryImpactTransaction(row: BankTransaction): BankTransacti
 		displayDescription: row.displayDescription,
 		amount: row.amount,
 		currency: row.currency,
+		leftOutOfTotals: row.leftOutOfTotals,
 		...toCategorizationFields(row),
 	};
 }

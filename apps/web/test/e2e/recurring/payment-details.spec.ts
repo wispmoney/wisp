@@ -1,0 +1,278 @@
+import type {Locator, Page, Request} from '@playwright/test';
+import {
+  TAG_NAME_MAX_LENGTH,
+  type TagSaveRequest,
+  type TestBankDataRequest,
+  type TestBankDataResponse,
+  type TestBankTransactionInput,
+} from '@wisp/contracts';
+
+import {TODAY, history} from '../../data/test-bank-data.data';
+import {API_URL, APP_ORIGIN_HEADERS, expect, paymentDetails, test} from '../../fixtures';
+import {expectAccessible} from '../../utils/accessibility';
+import {holdRequests} from '../../utils/api-mocks';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  expectOnCard,
+  expectTheme,
+  layoutShifts,
+  storeTheme,
+} from '../../utils/layout';
+import {paymentPath} from '../../utils/payment-details';
+
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
+
+type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
+
+const RAILWAYS: TestBankTransactionInput = {
+  amount: '-60.50',
+  bookingDate: '2026-10-11',
+  description: 'Example Railways',
+};
+const LONG_TAG = 'A rather long tag name for work';
+
+async function openPayment(page: Page, bankData: BankData, transaction = RAILWAYS) {
+  const {bankAccounts} = await bankData({accounts: [{transactions: [transaction]}]});
+  const [id] = bankAccounts[0].transactionIds;
+  await page.clock.setFixedTime(TODAY);
+  await page.goto(await paymentPath(page, bankData, id, TODAY));
+  return paymentDetails(page);
+}
+
+function recordTagSaves(page: Page) {
+  const saves: ('sent' | 'finished')[] = [];
+  const isTagSave = (request: Request) =>
+    request.method() !== 'GET' && /\/bank-transactions\/[^/]+\/tags$/.test(request.url());
+  page.on('request', (request) => {
+    if (isTagSave(request)) saves.push('sent');
+  });
+  page.on('requestfinished', (request) => {
+    if (isTagSave(request)) saves.push('finished');
+  });
+  return saves;
+}
+
+const optionFits = (option: Locator) =>
+  option.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return element.scrollWidth <= element.clientWidth && box.right <= 320;
+  });
+
+for (const viewport of [
+  {width: 1440, height: 900},
+  {width: 393, height: 852},
+]) {
+  test(`while a payment loads at ${viewport.width}px, its placeholders sit where its header, fields and switches land`, async ({
+    page,
+    bankData,
+  }) => {
+    const {bankAccounts} = await bankData({accounts: [{transactions: [RAILWAYS]}]});
+    const [id] = bankAccounts[0].transactionIds;
+    const path = await paymentPath(page, bankData, id, TODAY);
+    await page.clock.setFixedTime(TODAY);
+    await page.setViewportSize(viewport);
+    const release = await holdRequests(page, `**/bank-transactions/${id}`);
+    const details = paymentDetails(page);
+    const loading = details.root.getByRole('status', {name: 'Loading bank transaction'});
+    const parts = () =>
+      details.root.evaluate((root) => {
+        const top = root.getBoundingClientRect().top;
+        const properties = root.querySelector('header ~ div dl')!.parentElement!;
+        return [
+          ...root.querySelectorAll('header > *'),
+          ...properties.querySelectorAll(
+            ':scope dl > div, :scope > div, :scope > p, :scope > section',
+          ),
+        ].map((element) => {
+          const {y, height} = element.getBoundingClientRect();
+          return {y: y - top, height};
+        });
+      });
+    let before;
+    try {
+      await page.goto(path);
+      await expect(loading).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await animationsSettled(details.root);
+      before = await parts();
+    } finally {
+      release();
+    }
+    await expect(details.amount).not.toBeEmpty();
+    await expect(loading).toHaveCount(0);
+    const after = await parts();
+    expect(after).toHaveLength(before.length);
+    after.forEach((part, index) => {
+      expect(Math.abs(part.y - before[index].y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(part.height - before[index].height)).toBeLessThanOrEqual(1);
+    });
+  });
+}
+
+for (const {state, transaction, category, status} of [
+  {
+    state: 'whose re-check failed keeps its category and says so',
+    transaction: {category: 'GROCERIES', categoryStatus: 'FAILED', categorySource: 'AI'},
+    category: 'Groceries',
+    status: 'Categorization failed. Choose a category.',
+  },
+  {
+    state: 'skipped with AI categorization off shows its source',
+    transaction: {category: 'GROCERIES', categoryStatus: 'SKIPPED', categorySource: 'AI'},
+    category: 'Groceries',
+    status: 'Suggested by AI',
+  },
+  {
+    state: 'skipped without a category is uncategorized',
+    transaction: {category: null, categoryStatus: 'SKIPPED', categorySource: null},
+    category: 'Choose a category',
+    status: 'Uncategorized',
+  },
+  {
+    state: 'past the AI allowance says until when it waits',
+    transaction: {
+      category: null,
+      categoryStatus: 'PENDING',
+      categorySource: null,
+      categoryWaitingUntil: '2026-12-03',
+    },
+    category: 'Uncategorized',
+    status: 'Waiting until 3 Dec',
+  },
+] as const) {
+  test(`a payment ${state}`, async ({page, bankData}) => {
+    await page.setViewportSize({width: 1440, height: 900});
+    const details = await openPayment(page, bankData, {...history()[2], ...transaction});
+    await expect(details.category).toHaveText(category);
+    await expect(details.categoryStatus).toHaveText(status);
+  });
+}
+
+test('a long category status sits under its field, wide enough to read', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const details = await openPayment(page, bankData, {
+    ...history()[2],
+    category: 'GROCERIES',
+    categoryStatus: 'FAILED',
+  });
+  await expect(details.categoryStatus).toHaveText('Categorization failed. Choose a category.');
+  await animationsSettled(details.root);
+  const [status, field] = await Promise.all([
+    boxOf(details.categoryStatus),
+    boxOf(details.category),
+  ]);
+  expect(status.y).toBeGreaterThanOrEqual(field.y + field.height);
+  expect(status.width).toBeGreaterThan(100);
+});
+
+test('a note typed in a payment on a phone saves on leaving the field without moving its label', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const {root, note} = await openPayment(page, bankData);
+  const noteRow = note.locator('xpath=ancestor::div[contains(@class, "border-b")][1]');
+  const rowHeight = () => noteRow.evaluate((row) => row.getBoundingClientRect().height);
+  await animationsSettled(root);
+  await note.fill('Two nights');
+  const typedHeight = await rowHeight();
+  const label = root.getByText('Note', {exact: true});
+  const before = await label.boundingBox();
+  await note.blur();
+  await expect(noteRow.getByRole('status')).toHaveText('Saved');
+  expect(layoutShifts(before, await label.boundingBox())).toEqual([]);
+  expect(layoutShifts(typedHeight, await rowHeight())).toEqual([]);
+  await expectAccessible(page);
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`a payment's tag picker on a 320 px phone in ${colorScheme}`, () => {
+    const openTagPicker = async (page: Page, bankData: BankData) => {
+      const longest = 'W'.repeat(TAG_NAME_MAX_LENGTH);
+      const created = await Promise.all(
+        [longest, 'Example trip'].map((name) =>
+          page.request.post(`${API_URL}/tags`, {
+            data: {name} satisfies TagSaveRequest,
+            headers: APP_ORIGIN_HEADERS,
+          }),
+        ),
+      );
+      const statuses = created.map((response) => response.status());
+      await storeTheme(page, colorScheme);
+      await page.setViewportSize({width: 320, height: 640});
+      const details = await openPayment(page, bankData);
+      await expectTheme(page, colorScheme);
+      await details.addTag.click();
+      const picker = page.getByRole('dialog', {name: 'Tags'});
+      await expect(picker.getByRole('heading', {name: 'Tags'})).toBeVisible();
+      return {statuses, longest, details, picker};
+    };
+
+    test('fits the longest tag and a new one without sideways scroll', async ({page, bankData}) => {
+      const {statuses, longest, picker} = await openTagPicker(page, bankData);
+      expect(statuses).toEqual([201, 201]);
+      await animationsSettled(picker);
+      await expectOnCard(picker);
+      const search = picker.getByPlaceholder('Search or create a tag…');
+      await expect(search).not.toBeFocused();
+      const longestOption = picker.getByRole('option', {name: longest, exact: true});
+      await expect(longestOption).toBeVisible();
+      expect(await optionFits(longestOption)).toBe(true);
+
+      await search.fill(LONG_TAG);
+      await picker.getByRole('option', {name: /^Create/}).click();
+      const newTag = picker.getByRole('option', {name: LONG_TAG, exact: true});
+      await expect(newTag).toBeVisible();
+      expect(await optionFits(newTag)).toBe(true);
+      await expectNoHorizontalOverflow(page);
+      await expectAccessible(page);
+    });
+
+    test('saves one tag at a time and lines the tags up with the other values', async ({
+      page,
+      bankData,
+    }) => {
+      const {statuses, longest, details, picker} = await openTagPicker(page, bankData);
+      expect(statuses).toEqual([201, 201]);
+      const saves = recordTagSaves(page);
+      await picker.getByPlaceholder('Search or create a tag…').fill(LONG_TAG);
+      await picker.getByRole('option', {name: /^Create/}).click();
+      await expect(picker.getByRole('option', {name: LONG_TAG, exact: true})).toBeVisible();
+      const releaseFirstSave = await holdRequests(page, '**/bank-transactions/*/tags', {times: 1});
+      try {
+        await picker.getByRole('option', {name: longest, exact: true}).click();
+        await picker.getByRole('option', {name: 'Example trip', exact: true}).click();
+      } finally {
+        releaseFirstSave();
+      }
+      await picker.getByRole('button', {name: 'Done'}).click();
+      await expect(picker).toBeHidden();
+      await expect(details.addTag).toBeFocused();
+      const {tags} = details;
+      await expect(tags.getByRole('button', {name: /^Remove tag/})).toHaveCount(3);
+      await expect.poll(() => saves.join(' ')).toMatch(/^sent finished( sent finished)+$/);
+      for (const name of [LONG_TAG, longest, 'Example trip'])
+        await expect(tags.getByRole('button', {name: `Remove tag ${name}`})).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      const box = await boxOf(tags);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+      const value = await boxOf(details.property('Paid from').getByRole('definition'));
+      const dot = await boxOf(tags.locator('li').first().locator('[aria-hidden]').first());
+      expect(Math.abs(dot.x - value.x), "a tag's dot lines up with the values").toBeLessThan(1);
+    });
+
+    test('closes on Escape and leaves the payment open', async ({page, bankData}) => {
+      const {statuses, details, picker} = await openTagPicker(page, bankData);
+      expect(statuses).toEqual([201, 201]);
+      await animationsSettled(picker);
+      await page.keyboard.press('Escape');
+      await expect(picker).toBeHidden();
+      await expect(details.root).toBeVisible();
+    });
+  });
+}

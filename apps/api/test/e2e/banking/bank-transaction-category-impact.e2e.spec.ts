@@ -173,6 +173,7 @@ describe('Bank transaction category impact', () => {
 					category: 'EATING_OUT',
 					categoryStatus: 'COMPLETED',
 					categorySource: 'HISTORY',
+					leftOutOfTotals: false,
 				},
 				expect.objectContaining({id: rows.aiSibling.id, category: 'SHOPPING', categorySource: 'AI'}),
 				expect.objectContaining({id: rows.failedSibling.id, category: null, categoryStatus: 'FAILED'}),

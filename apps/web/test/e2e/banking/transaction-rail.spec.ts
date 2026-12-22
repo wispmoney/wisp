@@ -24,6 +24,7 @@ import {
   visibleText,
 } from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
+import {chooseCategory} from '../../utils/transaction-details';
 import {
   filterChip,
   showUncategorized,
@@ -52,12 +53,6 @@ function recordWrites(page: Page) {
   });
   return writes;
 }
-
-const categoryStatus = (page: Page) =>
-  transactionDetails(page)
-    .root.getByRole('definition')
-    .filter({has: page.getByRole('combobox', {name: 'Transaction category'})})
-    .getByRole('status');
 
 const idsOf = (data: TestBankDataResponse) => data.bankAccounts[0].transactionIds;
 
@@ -162,30 +157,25 @@ test('the uncategorized count under the search line lists the uncategorized rows
     await expect(rowParts(row).line).toHaveText('Uncategorized');
 });
 
-test('picking a category for an uncategorized row in the rail moves its other payment too, and the row leaves the list once the list is read again', async ({
+test('a category chosen for an uncategorized row in the rail, with its similar transaction ticked, saves both, and they leave the list once the list is read again', async ({
   page,
   bankData,
 }) => {
-  const {ids, list, writes, rail, details} = await uncategorizedHistory(page, bankData);
+  const {ids, list, writes, details} = await uncategorizedHistory(page, bankData);
   await openList(page, '/transactions?uncategorized=true');
   await transactionRow(page, 'Example Shop 2').root.first().getByRole('button').click();
-  const category = details.category;
-  await expect(category).toHaveText('Choose a category');
-  await expect(categoryStatus(page)).toHaveText('Uncategorized');
-  await expect(page.getByRole('button', {name: /Looks right|Mark checked/})).toHaveCount(0);
-  await category.click();
-  await expect(category).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('option', {name: 'Uncategorized'})).toHaveCount(0);
-  await page.getByPlaceholder('Search categories…').fill('groc');
+  await expect(details.category).toHaveText('CategoryChoose category');
+  await details.category.click();
+  await expect(details.option('Uncategorized')).toHaveCount(0);
+  await details.findCategory.fill('groc');
   await expect(page.getByRole('option')).toHaveText(['Groceries']);
-  await page.getByRole('option', {name: 'Groceries', exact: true}).click();
-  const step = rail.getByRole('region', {
-    name: 'Move the other Example Shop 2 payment to Groceries too?',
-  });
+  await details.option('Groceries').click();
+  await expect(details.similar.getByRole('checkbox')).toHaveCount(1);
+  await details.similar.getByRole('checkbox').click();
   const release = await holdRequests(page, /\/bank-transactions\?/, {
     when: () => writes.length > 0,
   });
-  await step.getByRole('button', {name: 'Move both to Groceries', exact: true}).click();
+  await details.button('Update 2 transactions').click();
   try {
     await expect.poll(() => writes.length).toBe(1);
     await expect(transactionRow(page, 'Example Shop 2').root).toHaveCount(1);
@@ -193,8 +183,7 @@ test('picking a category for an uncategorized row in the rail moves its other pa
     release();
   }
   await expect(transactionRow(page, 'Example Shop 2').root).toHaveCount(0);
-  await expect(step).toBeHidden();
-  await expect(category).toHaveText('Groceries');
+  await expect(details.category).toContainText('Groceries');
   expect(writes).toEqual([
     {id: ids[1], body: {category: 'GROCERIES', applyToTransactionIds: [ids[4]]}},
   ]);
@@ -350,40 +339,6 @@ test('with every transaction categorized, the list says so in place of a count, 
   await expect(list.rows).toHaveCount(0);
 });
 
-test('a row that keeps its category says when its re-check failed; a row skipped with AI categorization off shows its source, or Uncategorized without a category', async ({
-  page,
-  bankData,
-}) => {
-  const rows = history();
-  const kept = {category: 'GROCERIES', categoryStatus: 'FAILED', categorySource: 'AI'} as const;
-  rows[2] = {...rows[2], ...kept};
-  rows[3] = {...rows[3], ...kept, categoryStatus: 'SKIPPED'};
-  rows[6] = {...rows[6], category: null, categoryStatus: 'SKIPPED', categorySource: null};
-  await bankData({accounts: [{transactions: rows}]});
-  const details = transactionDetails(page);
-  await openList(page);
-
-  await transactionRow(page, 'Example Shop 3').open.click();
-  await expect(details.category).toHaveText('Groceries');
-  await expect(categoryStatus(page)).toHaveText('Categorization failed. Choose a category.');
-  await animationsSettled(details.root);
-  const [statusBox, fieldBox] = [await boxOf(categoryStatus(page)), await boxOf(details.category)];
-  expect(statusBox.y).toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height);
-  expect(statusBox.width).toBeGreaterThan(100);
-
-  await transactionRow(page, 'Example Shop 4').open.click();
-  await expect(details.heading('Example Shop 4')).toBeVisible();
-  await expect(details.category).toHaveText('Groceries');
-  await expect(categoryStatus(page)).toHaveText('Suggested by AI');
-
-  const skipped = transactionRow(page, 'Example Shop 7');
-  await expect(skipped.root).not.toContainText('Categorization failed');
-  await skipped.open.click();
-  await expect(details.heading('Example Shop 7')).toBeVisible();
-  await expect(categoryStatus(page)).toHaveText('Uncategorized');
-  await expect(details.root).not.toContainText('Categorization failed');
-});
-
 async function waitingHistory(page: Page, bankData: BankData) {
   const rows = history();
   const waiting = (index: number, categoryWaitingUntil: string) => ({
@@ -495,9 +450,9 @@ test('a waiting row given a category in the rail leaves the waiting list, and th
   await openList(page, '/transactions?waiting=true');
   await row('Example Shop 3').open.click();
   const details = transactionDetails(page);
-  await expect(categoryStatus(page)).toHaveText('Waiting until 3 Dec');
-  await details.category.click();
-  await page.getByRole('option', {name: 'Groceries', exact: true}).click();
+  await expect(details.category).toContainText('Waiting');
+  await chooseCategory(page, 'Groceries');
+  await details.update.click();
   await expect(list.rows).toHaveCount(1);
   await expect(note.getByRole('heading')).toHaveText(
     '1 transaction is over the AI limit and will be categorized from 15 Jan 2027.',

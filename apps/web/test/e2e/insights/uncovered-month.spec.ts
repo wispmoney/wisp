@@ -1,9 +1,11 @@
 import type {Locator} from '@playwright/test';
 import type {TestBankTransactionInput} from '@wisp/contracts';
 
-import {expect, merchantDetails, test, transactionDetails} from '../../fixtures';
+import {payments} from '../../data/recurring-bank-data.data';
+import {expect, merchantDetails, paymentDetails, test} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
 import {panelChart} from '../../utils/panel-chart';
+import {openedPaymentPath} from '../../utils/payment-details';
 
 const marketPayment = (bookingDate: string, amount: string): TestBankTransactionInput => ({
   amount,
@@ -29,9 +31,17 @@ test('a month no account covers says the data doesn’t cover it, and the mercha
     accounts: [
       {
         transactionsFetchedThrough: '2026-06-30',
-        transactions: ['2026-04-05', '2026-05-05', '2026-06-05'].map((day) =>
-          marketPayment(day, '-40.00'),
-        ),
+        transactions: [
+          ...payments(
+            'Example Landlord',
+            'HOUSING_AND_UTILITIES',
+            ['2026-06-01', '2026-05-01', '2026-04-01', '2026-03-01'].map((day) => [
+              day,
+              '-1150.00',
+            ]),
+          ),
+          ...['2026-04-05', '2026-05-05', '2026-06-05'].map((day) => marketPayment(day, '-40.00')),
+        ],
       },
       {
         transactionsFetchedThrough: '2026-09-30',
@@ -48,8 +58,15 @@ test('a month no account covers says the data doesn’t cover it, and the mercha
     "Your data doesn't cover these days.",
   );
 
-  await page.goto(`/transactions?transactionId=${bankAccounts[1].transactionIds[3]}`);
-  const details = transactionDetails(page);
+  await page.goto(
+    await openedPaymentPath(
+      page,
+      bankAccounts[0].transactionIds[0],
+      bankAccounts[1].transactionIds[3],
+      '2026-10-01',
+    ),
+  );
+  const details = paymentDetails(page);
   await expect(monthCells(details.months, /^July 2026/)).toHaveText([
     'July 2026',
     '—',

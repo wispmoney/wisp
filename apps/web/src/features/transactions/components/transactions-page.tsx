@@ -58,7 +58,6 @@ import {
   type BulkCategoryDraft,
   BulkCategoryStep,
 } from '@/features/banking/components/bank-transaction-bulk-category-step';
-import {BankTransactionDetailsPanel} from '@/features/banking/components/bank-transaction-details-panel';
 import {CategorizeOneByOne} from '@/features/banking/components/categorize-one-by-one';
 import {
   BANK_TRANSACTION_FILTER_KEYS,
@@ -80,7 +79,6 @@ import {
 } from '@/hooks/use-bank-transaction-filter-labels';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
-import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useRowSelection} from '@/hooks/use-row-selection';
 import {wasToasted} from '@/utils/api';
@@ -92,6 +90,7 @@ import {savedDataStatus} from '@/utils/query-status';
 import {useExportView} from '../hooks/use-export-view';
 import {type Chip, chipsOf} from '../utils/chips';
 import type {Facet} from '../utils/facets';
+import {TransactionDetails} from './details/transaction-details';
 import {FilterChips} from './filter-chips';
 import {FiltersLayer} from './filters-layer';
 import {TransactionList} from './transaction-list';
@@ -123,10 +122,8 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const wide = useWide();
   const today = useLocalDate();
   const transactionId = searchParams.transactionId;
-  const {openTransaction, closeTransaction} = useBankTransactionInspector();
-  const [detailsEscapeRef, detailsEscapeToTopmost] = useEscapeToTopmost(() =>
-    closeTransaction(false),
-  );
+  const {openTransaction, closeTransaction, detailsOpener} = useBankTransactionInspector();
+  const [detailsHost, setDetailsHost] = useState<HTMLDivElement | null>(null);
   const {
     pages,
     transactions,
@@ -163,11 +160,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   };
   const onEscape = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
-    if (wide && transactionId) {
-      closeTransaction(false);
-      return;
-    }
-    if (!picking) return;
+    if (!picking || transactionId) return;
     if (
       event.target instanceof Element &&
       event.target.closest('input, textarea, [contenteditable]')
@@ -441,7 +434,13 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
 
   const header = (
     <header className='flex flex-wrap items-center justify-between gap-x-3 pt-6 wide:pt-8'>
-      <h1 className='pt-display-top font-display text-title text-ink'>Transactions</h1>
+      <h1
+        tabIndex={-1}
+        data-details-fallback
+        className='pt-display-top font-display text-title text-ink outline-none'
+      >
+        Transactions
+      </h1>
       <div className='ml-auto flex items-center gap-1'>
         <button
           type='button'
@@ -625,34 +624,26 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     );
   };
 
-  const side =
-    wide && transactionId ? (
+  const totalsSide = !transactionId && !isEmpty && !isError && !noMatches && (
+    <ViewTotals
+      totals={totalsFailed ? undefined : totals}
+      settling={totalsPlaceholder}
+      filters={filters}
+      sortLabel={sortLabel(sort)}
+      onSort={(opener) => openLayer(opener, 'sort')}
+      onFlow={showFlow}
+    />
+  );
+  const side = wide && (
+    <>
       <div
+        ref={setDetailsHost}
         data-testid='bank-transaction-inspector'
-        className='flex min-h-0 flex-1 flex-col overflow-hidden'
-      >
-        <BankTransactionDetailsPanel
-          key={transactionId}
-          transactionId={transactionId}
-          onClose={() => closeTransaction(false)}
-          focusOnOpen
-          onPaper
-        />
-      </div>
-    ) : (
-      !isEmpty &&
-      !isError &&
-      !noMatches && (
-        <ViewTotals
-          totals={totalsFailed ? undefined : totals}
-          settling={totalsPlaceholder}
-          filters={filters}
-          sortLabel={sortLabel(sort)}
-          onSort={(opener) => openLayer(opener, 'sort')}
-          onFlow={showFlow}
-        />
-      )
-    );
+        className={transactionId ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}
+      />
+      {totalsSide}
+    </>
+  );
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -660,7 +651,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <PageColumns
         main={main()}
         side={side || undefined}
-        sideLabel={wide && transactionId ? 'Transaction details' : 'In this view'}
+        sideLabel={transactionId ? 'Transaction details' : 'In this view'}
       />
       <FiltersLayer
         key={layer.run}
@@ -673,28 +664,13 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         onApply={applyLayer}
         onClose={closeLayer}
       />
-      {!wide && (
-        <Drawer open={Boolean(transactionId)} onOpenChange={closeTransaction}>
-          <DrawerContent
-            ref={detailsEscapeRef}
-            onEscapeKeyDown={detailsEscapeToTopmost}
-            data-testid='bank-transaction-inspector'
-            className='max-h-[90dvh] gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
-          >
-            <DrawerDescription className='sr-only'>
-              Payment summary and editable transaction details
-            </DrawerDescription>
-            {transactionId && (
-              <BankTransactionDetailsPanel
-                transactionId={transactionId}
-                onClose={() => closeTransaction(false)}
-                renderTitle={(title) => <DrawerTitle asChild>{title}</DrawerTitle>}
-                pinClose={false}
-              />
-            )}
-          </DrawerContent>
-        </Drawer>
-      )}
+      <TransactionDetails
+        transactionId={transactionId}
+        panel={detailsHost}
+        opener={detailsOpener}
+        onClose={() => closeTransaction(false)}
+        onOpenTransaction={(id) => openTransaction(id, null)}
+      />
       {!wide && (
         <Drawer open={Boolean(bulkStep)} onOpenChange={(open) => !open && setBulkDraft(null)}>
           <DrawerContent className='max-h-[90dvh] gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'>
