@@ -72,8 +72,8 @@ export class StandsOutService {
 		const month = start.slice(0, 7);
 		const baseCurrency = totalsCurrency(owner);
 		if (baseCurrency === null || through === null) return {baseCurrency, month, items: []};
-		const bills = await this.recurringSeriesService.findBills(owner.id, through);
-		const active = await this.recurringSeriesService.paidLatestFrom(owner.id, bills.active, bankAccountIds);
+		const bills = await this.recurringSeriesService.findBills(owner.id, through, bankAccountIds);
+		const active = bills.activeInAccounts;
 
 		const priceRises = active.flatMap((entry) => {
 			const rise = recentPriceRise(entry.priceHistory ?? [], through);
