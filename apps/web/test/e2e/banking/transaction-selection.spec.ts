@@ -237,25 +237,31 @@ test.describe('on a computer', () => {
     await expect(bulk.cancel).toBeFocused();
   });
 
-  test('the bar keeps its size and place when All and Clear change what is picked', async ({
-    page,
-    bankData,
-  }) => {
-    const {bulk, row} = await openHistory(page, bankData);
-    await bulk.start.click();
-    await row(0).open.click();
-    await animationsSettled(bulk.bar);
-    const parts = [bulk.bar, bulk.cancel, bulk.category, bulk.tag, bulk.totals];
-    const before = await Promise.all(parts.map(boxOf));
-    const [category, tag, totals] = before.slice(2);
-    expect([tag.width, totals.width]).toEqual([category.width, category.width]);
-    await bulk.all.click();
-    await expect(bulk.count).toHaveText('120 selected');
-    expect(layoutShifts(before, await Promise.all(parts.map(boxOf)))).toEqual([]);
-    await bulk.clear.click();
-    await expect(bulk.count).toHaveText('0 selected');
-    expect(layoutShifts(before, await Promise.all(parts.map(boxOf)))).toEqual([]);
-  });
+  for (const {matches, search} of [
+    {matches: 120, search: ''},
+    {matches: 2, search: 'Shop 12'},
+  ])
+    test(`with ${matches} matches, the bar keeps its size and place when All and Clear change what is picked`, async ({
+      page,
+      bankData,
+    }) => {
+      const {bulk, row, list} = await openHistory(page, bankData);
+      await list.search.fill(search);
+      await expect(list.rows).toHaveCount(Math.min(50, matches));
+      await bulk.start.click();
+      await row(0).open.click();
+      await animationsSettled(bulk.bar);
+      const parts = [bulk.bar, bulk.cancel, bulk.category, bulk.tag, bulk.totals];
+      const before = await Promise.all(parts.map(boxOf));
+      const [category, tag, totals] = before.slice(2);
+      expect([tag.width, totals.width]).toEqual([category.width, category.width]);
+      await bulk.all.click();
+      await expect(bulk.count).toHaveText(`${matches} selected`);
+      expect(layoutShifts(before, await Promise.all(parts.map(boxOf)))).toEqual([]);
+      await bulk.clear.click();
+      await expect(bulk.count).toHaveText('0 selected');
+      expect(layoutShifts(before, await Promise.all(parts.map(boxOf)))).toEqual([]);
+    });
 });
 
 async function fingerOn(page: Page) {
