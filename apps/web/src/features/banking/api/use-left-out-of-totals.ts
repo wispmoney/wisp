@@ -5,33 +5,32 @@ import type {
   BankTransactionBulkLeftOutOfTotalsUpdate,
   BankTransactionLeftOutOfTotalsUpdate,
 } from '@wisp/contracts';
-import {toast} from 'sonner';
 
-import {HttpError, api, wasToasted} from '@/utils/api';
+import {HttpError, api} from '@/utils/api';
 
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
-import {bankQueryKeys} from './query-keys';
+import {writeTransactions} from './transaction-writes';
 
 export const useUpdateLeftOutOfTotals = () => {
   const queryClient = useQueryClient();
-  const {mutate, isPending, variables} = useMutation<
+  const {mutateAsync, isPending, variables} = useMutation<
     BankTransaction,
     HttpError,
     BankTransactionLeftOutOfTotalsUpdate & {id: BankTransaction['id']}
   >({
     mutationFn: ({id, leftOutOfTotals}) =>
-      api.patch<BankTransaction>(`/bank-transactions/${id}/left-out-of-totals`, {
-        leftOutOfTotals,
-      } satisfies BankTransactionLeftOutOfTotalsUpdate),
-    onSuccess: async (updated, {id}) => {
-      queryClient.setQueryData(bankQueryKeys.transaction(id), updated);
-      await invalidateBankDerivedData(queryClient, {exceptTransactionId: id});
-    },
-    onError: (error) => {
-      if (!wasToasted(error)) toast.error("Couldn't save whether it counts in totals. Try again.");
-    },
+      writeTransactions(queryClient, {
+        kind: 'totals',
+        ids: [id],
+        send: () =>
+          api.patch<BankTransaction>(`/bank-transactions/${id}/left-out-of-totals`, {
+            leftOutOfTotals,
+          } satisfies BankTransactionLeftOutOfTotalsUpdate),
+        stored: (updated) => updated,
+        refresh: () => invalidateBankDerivedData(queryClient, {exceptTransactionId: id}),
+      }),
   });
-  return {updateLeftOutOfTotals: mutate, isPending, pendingValue: variables?.leftOutOfTotals};
+  return {updateLeftOutOfTotals: mutateAsync, isPending, pendingValue: variables?.leftOutOfTotals};
 };
 
 export const useUpdateBulkLeftOutOfTotals = () => {
@@ -42,10 +41,15 @@ export const useUpdateBulkLeftOutOfTotals = () => {
     BankTransactionBulkLeftOutOfTotalsUpdate
   >({
     mutationFn: (body) =>
-      api.patch<BankTransactionBulkLeftOutOfTotalsResult>(
-        '/bank-transactions/bulk-left-out-of-totals',
-        body,
-      ),
+      writeTransactions(queryClient, {
+        kind: 'totals',
+        ids: body.transactionIds ?? 'any',
+        send: () =>
+          api.patch<BankTransactionBulkLeftOutOfTotalsResult>(
+            '/bank-transactions/bulk-left-out-of-totals',
+            body,
+          ),
+      }),
     onSuccess: () => invalidateBankDerivedData(queryClient),
   });
   return {updateBulkLeftOutOfTotals: mutateAsync, isPending};

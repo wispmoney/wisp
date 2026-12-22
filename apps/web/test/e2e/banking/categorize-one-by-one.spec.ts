@@ -15,6 +15,7 @@ import {
   categorizeWalk,
   expect,
   test,
+  transactionDetails,
   transactionList,
   transactionRow,
 } from '../../fixtures';
@@ -26,6 +27,7 @@ import {
   brokenAmounts,
   expectNoHorizontalOverflow,
   expectOnCard,
+  expectOnPaper,
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
@@ -82,6 +84,7 @@ async function offerRecheck(page: Page) {
         category: other.category,
         categoryStatus: other.categoryStatus,
         categorySource: other.categorySource,
+        leftOutOfTotals: other.leftOutOfTotals,
       })),
     });
   });
@@ -299,18 +302,18 @@ test('on a phone, a row opens in a drawer that a reload keeps, in both themes, a
   await expect(page.getByRole('complementary')).toHaveCount(0);
 
   await transactionRow(page, 'Example Shop 3').open.click();
-  const sheet = page.getByRole('dialog', {name: 'Example Shop 3'});
-  await expect(sheet).toBeVisible();
-  await animationsSettled(sheet);
-  await expectOnCard(sheet);
+  const details = transactionDetails(page);
+  await expect(details.heading('Example Shop 3')).toBeVisible();
+  await animationsSettled(details.root);
+  await expectOnPaper(details.root);
   await storeTheme(page, 'dark');
   await page.reload();
-  await expect(sheet).toBeVisible();
+  await expect(details.heading('Example Shop 3')).toBeVisible();
   await expectTheme(page, 'dark');
-  await animationsSettled(sheet);
-  await expectOnCard(sheet);
+  await animationsSettled(details.root);
+  await expectOnPaper(details.root);
   await page.keyboard.press('Escape');
-  await expect(sheet).toBeHidden();
+  await expect(details.root).toBeHidden();
   await expect(page).not.toHaveURL(/transactionId/);
 });
 

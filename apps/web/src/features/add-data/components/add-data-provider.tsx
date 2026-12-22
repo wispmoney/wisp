@@ -26,6 +26,7 @@ const AddDataSheet = lazy(() =>
 export function AddDataProvider({children}: {children: ReactNode}) {
   const imports = useBankImports();
   const importOn = imports.state === 'on';
+  const importSettled = imports.state !== 'unknown' || imports.isError;
   const bankSync = useBankSync();
   const {connect, isStarting} = useConnectBank();
   const [wanted, setWanted] = useState(false);
@@ -56,6 +57,7 @@ export function AddDataProvider({children}: {children: ReactNode}) {
     () => ({
       openMenu: (event?: Opener) => ask({kind: 'menu'}, event),
       openImport: (event?: Opener) => ask({kind: 'import'}, event),
+      openImportFromAddress: () => ask({kind: 'import', fromAddress: true}),
       openConnect: (event?: Opener) => ask({kind: 'connect'}, event),
       showImport: (step: ImportStep, event?: Opener) => ask({kind: 'show', step}, event),
       connectReturned: (result: ConnectResult) => {
@@ -77,12 +79,14 @@ export function AddDataProvider({children}: {children: ReactNode}) {
   const value = useMemo<AddData>(
     () => ({
       ...actions,
+      sheetOpen: sheet.open,
       dropEnabled: !sheet.open && !sheet.busy,
       importOn,
+      importSettled,
       bankSync,
       isStarting,
     }),
-    [actions, bankSync, importOn, isStarting, sheet],
+    [actions, bankSync, importOn, importSettled, isStarting, sheet],
   );
 
   return (

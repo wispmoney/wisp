@@ -238,6 +238,11 @@ function PanelDemo() {
         opener={opener}
         panel={host}
         onClose={() => pop()}
+        action={
+          <Button variant='header' data-sample='panel-undo'>
+            Undo
+          </Button>
+        }
       >
         <TransactionBody key={openId} />
       </Layer>

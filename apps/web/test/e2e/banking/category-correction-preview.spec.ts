@@ -2,7 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 import type {BankTransaction, BankTransactionCategoryImpact} from '@wisp/contracts';
 import {randomUUID} from 'node:crypto';
 
-import {API_URL, APP_ORIGIN_HEADERS, expect, test, transactionDetails} from '../../fixtures';
+import {API_URL, APP_ORIGIN_HEADERS, expect, paymentDetails, test} from '../../fixtures';
 import {aiReply, errorReply, fulfillJson, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {
   OTHERS,
@@ -11,7 +11,6 @@ import {
   impactStep,
   openCorrection,
   otherPayment,
-  swipe,
 } from '../../utils/category-correction';
 import {
   animationsSettled,
@@ -22,6 +21,7 @@ import {
   expectTheme,
   isInScroller,
   storeTheme,
+  swipe,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {pickTransactionCategory} from '../../utils/transaction-category';
@@ -54,6 +54,7 @@ async function impactRow(page: Page, id: string): Promise<ImpactRow> {
     category: row.category,
     categoryStatus: row.categoryStatus,
     categorySource: row.categorySource,
+    leftOutOfTotals: row.leftOutOfTotals,
   };
 }
 
@@ -89,7 +90,7 @@ test.describe('on a touch phone', () => {
     await storeTheme(page, 'dark');
     await openCorrection(page, bankData);
     await expectTheme(page, 'dark');
-    const details = transactionDetails(page);
+    const details = paymentDetails(page);
     const sheet = page.getByRole('dialog', {name: 'Transaction category'});
     await animationsSettled(details.root);
     await details.category.click();
@@ -126,7 +127,7 @@ test.describe('on a phone', () => {
     bankData,
   }) => {
     await openCorrection(page, bankData);
-    const details = transactionDetails(page);
+    const details = paymentDetails(page);
     await details.category.click();
     const sheet = page.getByRole('dialog', {name: 'Transaction category'});
     const lastChoice = sheet.getByRole('listitem').last();
@@ -213,7 +214,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       bankData,
     }) => {
       const {id, others, writes} = await openCorrection(page, bankData);
-      const details = transactionDetails(page);
+      const details = paymentDetails(page);
       await pickTransactionCategory(page, 'Travel');
       const step = impactStep(page);
       const shopping = step.getByRole('checkbox', {name: 'Shopping to Travel', exact: true});
@@ -261,7 +262,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         bankData,
       }) => {
         const {id, writes} = await openCorrection(page, bankData);
-        const details = transactionDetails(page);
+        const details = paymentDetails(page);
         await pickTransactionCategory(page, 'Travel');
         const step = impactStep(page);
         await expect(step).toBeVisible();
@@ -390,7 +391,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       bankData,
     }) => {
       const {id, writes} = await openCorrection(page, bankData, []);
-      const details = transactionDetails(page);
+      const details = paymentDetails(page);
       const releaseSave = await holdRequests(page, `**/bank-transactions/${id}/category`);
       const hint = details.category.locator('[data-text]').first();
       try {
@@ -434,6 +435,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
           category: 'SHOPPING' as const,
           categoryStatus: 'COMPLETED' as const,
           categorySource: 'HISTORY' as const,
+          leftOutOfTotals: false,
         })),
       ];
       await offerRecheck(page, id, shown, 600);
@@ -469,7 +471,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         `${PREVIEW_FAILED}Too many requests for now. Try again in a moment.`,
       );
       expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
-      await expect(transactionDetails(page).category).toHaveText('Uncategorized');
+      await expect(paymentDetails(page).category).toHaveText('Uncategorized');
       expect(writes).toEqual([]);
     });
 
@@ -506,8 +508,8 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         const requested = page.waitForRequest(preview);
         await pickTransactionCategory(page, 'Travel');
         await requested;
-        await transactionDetails(page).close.click();
-        await expect(transactionDetails(page).root).toBeHidden();
+        await paymentDetails(page).close.click();
+        await expect(paymentDetails(page).root).toBeHidden();
         await page.clock.runFor(11_000);
         await expect(
           page.getByTitle(
@@ -532,7 +534,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
     }) => {
       test.setTimeout(30_000);
       const {id, writes} = await openCorrection(page, bankData);
-      const details = transactionDetails(page);
+      const details = paymentDetails(page);
       const releasePreview = await holdRequests(
         page,
         `**/bank-transactions/${id}/category-impact?**`,

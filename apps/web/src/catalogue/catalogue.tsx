@@ -324,7 +324,7 @@ export function Catalogue() {
       </Chapter>
 
       <Chapter id='buttons' title='Buttons'>
-        <h3 className='pb-3 text-row'>Primary</h3>
+        <h3 className='pb-3 font-text text-row'>Primary</h3>
         <Specimens>
           <Specimen state='Default'>
             <Button data-sample='primary'>Show 6 transactions</Button>
@@ -377,7 +377,7 @@ export function Catalogue() {
           </Specimen>
         </Specimens>
 
-        <h3 className='pt-8 pb-3 text-row'>Negative</h3>
+        <h3 className='pt-8 pb-3 font-text text-row'>Negative</h3>
         <Specimens>
           <Specimen state='Default'>
             <Button data-sample='negative' variant='negative'>
@@ -406,7 +406,7 @@ export function Catalogue() {
           </Specimen>
         </Specimens>
 
-        <h3 className='pt-8 pb-3 text-row'>Soft</h3>
+        <h3 className='pt-8 pb-3 font-text text-row'>Soft</h3>
         <Specimens>
           <Specimen state='Default'>
             <Button data-sample='soft' variant='soft' trailingIcon={<ChevronDown />}>
@@ -451,7 +451,7 @@ export function Catalogue() {
           </Specimen>
         </Specimens>
 
-        <h3 className='pt-8 pb-3 text-row'>Text link</h3>
+        <h3 className='pt-8 pb-3 font-text text-row'>Text link</h3>
         <Specimens>
           <Specimen state='Default'>
             <TextLink data-sample='link-text' to='/'>
@@ -476,7 +476,7 @@ export function Catalogue() {
           </Specimen>
         </Specimens>
 
-        <h3 className='pt-8 pb-3 text-row'>Text</h3>
+        <h3 className='pt-8 pb-3 font-text text-row'>Text</h3>
         <Specimens>
           <Specimen state='Default'>
             <Button data-sample='text' variant='text'>
@@ -525,6 +525,25 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Long label'>
             <Button variant='text'>Clear the search and every filter on this page</Button>
+          </Specimen>
+        </Specimens>
+
+        <h3 className='pt-8 pb-3 font-text text-row'>Header</h3>
+        <Specimens>
+          <Specimen state='Default'>
+            <Button data-sample='header' variant='header'>
+              Undo
+            </Button>
+          </Specimen>
+          <Specimen state='Disabled'>
+            <Button data-sample='header-disabled' disabled variant='header'>
+              Undo
+            </Button>
+          </Specimen>
+          <Specimen state='Waiting'>
+            <Button data-sample='header-busy' busy variant='header'>
+              Undo
+            </Button>
           </Specimen>
         </Specimens>
       </Chapter>

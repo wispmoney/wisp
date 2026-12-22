@@ -24,7 +24,13 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {holdRequests, mockApi} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  boxOf,
+  expectNoHorizontalOverflow,
+} from '../../utils/layout';
+import {openBankDetails} from '../../utils/transaction-details';
 import {filterChip} from '../../utils/transaction-filters';
 
 // Playwright: page.route misses requests a service worker answers.
@@ -118,13 +124,13 @@ test('on a phone, closing a transaction from a later page with Escape or Back la
   await expect(list.rows).toHaveCount(50);
   await list.loadRows(100);
   const far = transactionRow(page, 'Example Shop 65').open;
-  const sheet = page.getByRole('dialog', {name: 'Example Shop 65'});
+  const details = transactionDetails(page);
   for (const close of [() => page.keyboard.press('Escape'), () => page.goBack()]) {
     await far.click();
-    await expect(sheet).toBeVisible();
-    await animationsSettled(sheet);
+    await expect(details.heading('Example Shop 65')).toBeVisible();
+    await animationsSettled(details.root);
     await close();
-    await expect(sheet).toBeHidden();
+    await expect(details.root).toBeHidden();
     await expect(far).toBeFocused();
     await expect(far).toBeInViewport({ratio: 1});
   }
@@ -334,6 +340,7 @@ const outsideDetails = (page: Page) =>
   transactionDetails(page).root.evaluate((element) => {
     const edge = element.getBoundingClientRect().right;
     return [...element.querySelectorAll('*')]
+      .filter((node) => node.childElementCount === 0 && node.textContent)
       .filter((node) => node.getBoundingClientRect().right > edge + 1)
       .map((node) => node.textContent?.slice(0, 70));
   });
@@ -414,7 +421,7 @@ test('keeps worst-case amounts readable and pending rows marked at every width',
       await animationsSettled(details.root);
       const [detailsBox, amountBox] = await Promise.all([
         boxOf(details.root),
-        boxOf(details.amount.locator('span')),
+        boxOf(details.amount),
       ]);
       expect(amountBox.x + amountBox.width).toBeLessThanOrEqual(
         detailsBox.x + detailsBox.width - 16,
@@ -438,6 +445,55 @@ test('keeps worst-case amounts readable and pending rows marked at every width',
   const [detailsBox, titleBox] = await Promise.all([boxOf(details.root), boxOf(title)]);
   expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(detailsBox.x + detailsBox.width);
 });
+
+for (const width of [390, 320])
+  test(`at 150% text on a ${width} px phone, a worst-case transaction keeps its amount, properties and bank details inside the sheet`, async ({
+    page,
+    bankData,
+  }) => {
+    const {bankAccounts} = await bankData({
+      bankName: 'ExampleInternationalCooperativeBankNameWithoutAnySpaces',
+      accounts: [
+        {
+          alias: 'ExampleUnbreakableTravelAccountNameWithoutAnySpacesAtAll',
+          transactions: [
+            {
+              amount: '-12345678.90',
+              bookingDate: '2026-08-24',
+              description: LONG_REFERENCE,
+              note: 'ExampleUnbreakableNoteWithoutAnySpacesAtAllThatGoesOnAndOn',
+              tags: [{name: 'ExampleUnbreakableTagWithoutSpaces', color: 'blue'}],
+              category: 'HOUSING_AND_UTILITIES',
+              categoryStatus: 'COMPLETED',
+              referenceNumber: 'EXAMPLEREFERENCE2026000123456789012345678901234567890',
+            },
+          ],
+        },
+      ],
+    });
+    await page.setViewportSize({width, height: 852});
+    await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+    const details = transactionDetails(page);
+    await expect(details.amount).toHaveText('-€12,345,678.90');
+    await animationsSettled(details.root);
+    await openBankDetails(page);
+    await atLargeText(page, async () => {
+      expect(await outsideDetails(page)).toEqual([]);
+      expect(await details.amount.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      for (const property of [details.category, details.tags, details.note, details.inTotals]) {
+        const [label, value] = await property.locator('> span').all();
+        const [row, labelBox, valueBox] = await Promise.all([
+          boxOf(property),
+          boxOf(label),
+          boxOf(value),
+        ]);
+        expect(valueBox.x).toBeGreaterThanOrEqual(labelBox.x + labelBox.width);
+        expect(valueBox.x + valueBox.width).toBeLessThanOrEqual(row.x + row.width);
+        expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      }
+      await expectNoHorizontalOverflow(page);
+    });
+  });
 
 test('an account without transactions says none are here yet once the list has loaded, and points to connecting a bank', async ({
   page,

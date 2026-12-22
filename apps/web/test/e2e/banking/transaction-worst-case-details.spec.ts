@@ -1,5 +1,11 @@
 import type {Locator, Page} from '@playwright/test';
+import type {
+  BankTransactionsResponse,
+  TestBankDataRequest,
+  TestBankDataResponse,
+} from '@wisp/contracts';
 
+import {TODAY} from '../../data/test-bank-data.data';
 import {
   BANK_NAME_LINE,
   CAFE,
@@ -8,7 +14,7 @@ import {
   UNCONVERTED,
   WORST_ALIAS,
 } from '../../data/transaction-worst-case.data';
-import {expect, test, transactionDetails, transactionRow} from '../../fixtures';
+import {API_URL, expect, paymentDetails, test} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
@@ -26,14 +32,16 @@ import {
   panelChart,
   themeColour,
 } from '../../utils/panel-chart';
+import {paymentPath} from '../../utils/payment-details';
 import {openWorstDays} from '../../utils/worst-case';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
 const MONTHS = /\/merchants\/[^/?]+\/periods\?/;
+type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 const CLEAR = 'rgba(0, 0, 0, 0)';
 
-type Details = ReturnType<typeof transactionDetails>;
+type Details = ReturnType<typeof paymentDetails>;
 
 const warningColour = (field: Locator) =>
   field.evaluate((element) => {
@@ -45,9 +53,18 @@ const warningColour = (field: Locator) =>
     return {edge: getComputedStyle(element).borderTopColor, warning: colour};
   });
 
-async function openRow(page: Page, title: string, figure: string, width: number) {
-  await transactionRow(page, title).open.click();
-  const details = transactionDetails(page);
+async function openRow(
+  page: Page,
+  bankData: BankData,
+  title: string,
+  figure: string,
+  width: number,
+) {
+  const response = await page.request.get(`${API_URL}/bank-transactions?pagination[pageSize]=100`);
+  const {transactions} = (await response.json()) as BankTransactionsResponse;
+  const {id} = transactions.find((row) => row.displayDescription === title)!;
+  await page.goto(await paymentPath(page, bankData, id, TODAY));
+  const details = paymentDetails(page);
   await expect(details.amount).toHaveText(figure);
   await animationsSettled(details.root);
   const [panel, heading, lineHeight] = await Promise.all([
@@ -101,7 +118,7 @@ async function closeRow(page: Page, details: Details, figure: string, width: num
 
 async function leaveRow(page: Page) {
   await page.keyboard.press('Escape');
-  await expect(page).not.toHaveURL(/transactionId/);
+  await expect(page).not.toHaveURL(/payment=/);
 }
 
 async function expectStudioAccount(details: Details, width: number) {
@@ -216,7 +233,7 @@ async function expectStudioMonths(page: Page, details: Details, figure: string) 
 }
 
 async function scrollStudioDetails(page: Page, details: Details) {
-  const body = details.root.locator('[data-radix-scroll-area-viewport]').first();
+  const body = details.scroller;
   await body.hover();
   await page.mouse.wheel(0, 2000);
   await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(80);
@@ -300,7 +317,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     const releaseMonths = await holdRequests(page, MONTHS);
     try {
-      const studio = await openRow(page, STUDIO, '-€12,345,678.90', width);
+      const studio = await openRow(page, bankData, STUDIO, '-€12,345,678.90', width);
       await expectQuietField(studio.details, STUDIO, width);
       const loading = studio.details.history.getByRole('status', {name: 'Loading months'});
       const kept = (await boxOf(loading)).height;
@@ -333,7 +350,7 @@ for (const theme of ['light', 'dark'] as const) {
       releaseMonths();
     }
 
-    const payroll = await openRow(page, PAYROLL_REFERENCE, '+€98,765,432.10', width);
+    const payroll = await openRow(page, bankData, PAYROLL_REFERENCE, '+€98,765,432.10', width);
     await expectQuietField(payroll.details, PAYROLL_REFERENCE, width);
     for (const control of [
       payroll.details.category,
@@ -355,7 +372,7 @@ for (const theme of ['light', 'dark'] as const) {
     leftOut.push(await closeRow(page, payroll.details, '+€98,765,432.10', width));
     await leaveRow(page);
 
-    const unconverted = await openRow(page, UNCONVERTED, '-CHF 12,345,678.90', width);
+    const unconverted = await openRow(page, bankData, UNCONVERTED, '-CHF 12,345,678.90', width);
     await expectUncategorizedField(unconverted.details, width);
     await expectUnconvertedMonths(unconverted.details);
     await expectHistoryInPanel(page, unconverted.details, unconverted.panel);
@@ -364,7 +381,7 @@ for (const theme of ['light', 'dark'] as const) {
     await atLargeText(page, () => expectUnconvertedLinedUp(unconverted.details, width));
     await leaveRow(page);
 
-    const cafe = await openRow(page, CAFE, '-SEK 1,234,567.89', width);
+    const cafe = await openRow(page, bankData, CAFE, '-SEK 1,234,567.89', width);
     await expectQuietField(cafe.details, CAFE, width);
     await expectFirstCafePayment(cafe.details, cafe.panel);
     await expectTagAndIconLinedUp(cafe.details, width);
@@ -384,7 +401,7 @@ for (const theme of ['light', 'dark'] as const) {
       await openWorstDays(page, bankData, width, theme);
       const leftOut: number[] = [];
 
-      const studio = await openRow(page, STUDIO, '-€12,345,678.90', width);
+      const studio = await openRow(page, bankData, STUDIO, '-€12,345,678.90', width);
       await expectQuietField(studio.details, STUDIO, width);
       await expect(studio.details.months).toBeVisible();
       await expectStudioMonths(page, studio.details, '-€12,345,678.90');
@@ -396,7 +413,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expectBankDetailsAlias(studio.details);
       await leaveRow(page);
 
-      const payroll = await openRow(page, PAYROLL_REFERENCE, '+€98,765,432.10', width);
+      const payroll = await openRow(page, bankData, PAYROLL_REFERENCE, '+€98,765,432.10', width);
       await expectQuietField(payroll.details, PAYROLL_REFERENCE, width);
       for (const control of [
         payroll.details.category,
@@ -410,7 +427,7 @@ for (const theme of ['light', 'dark'] as const) {
       leftOut.push(await closeRow(page, payroll.details, '+€98,765,432.10', width));
       await leaveRow(page);
 
-      const unconverted = await openRow(page, UNCONVERTED, '-CHF 12,345,678.90', width);
+      const unconverted = await openRow(page, bankData, UNCONVERTED, '-CHF 12,345,678.90', width);
       await expectUncategorizedField(unconverted.details, width);
       await expectUnconvertedMonths(unconverted.details);
       await expectHistoryInPanel(page, unconverted.details, unconverted.panel);
@@ -419,7 +436,7 @@ for (const theme of ['light', 'dark'] as const) {
       await atLargeText(page, () => expectUnconvertedLinedUp(unconverted.details, width));
       await leaveRow(page);
 
-      const cafe = await openRow(page, CAFE, '-SEK 1,234,567.89', width);
+      const cafe = await openRow(page, bankData, CAFE, '-SEK 1,234,567.89', width);
       await expectQuietField(cafe.details, CAFE, width);
       await expectFirstCafePayment(cafe.details, cafe.panel);
       await expectTagAndIconLinedUp(cafe.details, width);

@@ -7,7 +7,7 @@ import {
   fetchedToday,
   unbrokenYear,
 } from '../../data/merchant-bank-data.data';
-import {expect, merchantDetails, test, transactionDetails, transactionList} from '../../fixtures';
+import {expect, merchantDetails, paymentDetails, test} from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
@@ -25,12 +25,12 @@ import {
   panelChart,
   themeColour,
 } from '../../utils/panel-chart';
+import {paymentPath} from '../../utils/payment-details';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
 
 type Opened = {
   francs: string;
-  row: RegExp;
   index: number;
   around: RegExp[];
   listed: string;
@@ -38,14 +38,12 @@ type Opened = {
 
 const PENDING: Opened = {
   francs: '-5.00',
-  row: /-€8\.00/,
   index: 1,
   around: [/^15 Oct 2026/, /^14 Oct 2026This payment-€8\.00$/, /^13 Oct 2026/],
   listed: '14 Oct · Pending · This payment',
 };
 const LARGE: Opened = {
   francs: '-12345678.90',
-  row: /12,345,678\.90/,
   index: 2,
   around: [/^14 Oct 2026/, /^13 Oct 2026This payment-CHF/, /^6 Oct 2026/],
   listed: '13 Oct · This payment',
@@ -101,11 +99,12 @@ async function activate(target: Locator, scenario: Scenario) {
   await target.page().keyboard.press('Enter');
 }
 
-async function cornerLine(inspector: Locator, panel: Locator, kind: Locator, back: boolean) {
+async function cornerLine(inspector: Locator, panel: Locator, kind: Locator) {
   await animationsSettled(inspector);
-  let icons = kind.locator('svg').or(panel.getByRole('button', {name: /^Close/}).locator('svg'));
-  if (back) icons = icons.or(panel.getByRole('button', {name: /^Back to/}).locator('svg'));
-  await expect(icons).toHaveCount(back ? 3 : 2);
+  const icons = kind
+    .locator('svg')
+    .or(panel.getByRole('button', {name: /^(Close|Back to)/}).locator('svg'));
+  await expect(icons).toHaveCount(3);
   const [panelBox, ...iconBoxes] = await inspector.or(icons).evaluateAll((elements) =>
     elements.map((element) => {
       const {top, height} = element.getBoundingClientRect();
@@ -177,20 +176,15 @@ async function openTransaction(
   await page.clock.setFixedTime(MERCHANTS_NOW);
   await page.setViewportSize({width: scenario.width, height: 844});
   await storeTheme(page, scenario.theme);
-  const sort = encodeURIComponent('{"by":"amount","order":"DESC"}');
-  await page.goto(`/transactions?search=Burger&sort=${sort}`);
+  const ids = bankAccounts[0].transactionIds;
+  await page.goto(await paymentPath(page, bankData, ids[scenario.opened.index], MERCHANTS_NOW));
   await expectTheme(page, scenario.theme);
-  await transactionList(page)
-    .rows.filter({hasText: scenario.opened.row})
-    .getByRole('button')
-    .first()
-    .click();
-  const details = transactionDetails(page);
+  const details = paymentDetails(page);
   await expect(details.merchant).toHaveText(`Merchant${UNBROKEN}28 payments since Oct 2025`);
-  return {ids: bankAccounts[0].transactionIds, details};
+  return {ids, details};
 }
 
-async function openMerchant(details: ReturnType<typeof transactionDetails>, scenario: Scenario) {
+async function openMerchant(details: ReturnType<typeof paymentDetails>, scenario: Scenario) {
   await enlarge(details.root, scenario.scale);
   await animationsSettled(details.root);
   await activate(details.merchant, scenario);
@@ -202,7 +196,7 @@ async function openMerchant(details: ReturnType<typeof transactionDetails>, scen
 
 for (const scenario of scenarios) {
   test.describe(`on ${scenario.name}`, () => {
-    test('transaction details list the payments around this one and the merchant’s months, at an address that keeps the search', async ({
+    test('transaction details list the payments around this one and the merchant’s months', async ({
       page,
       bankData,
     }) => {
@@ -217,9 +211,6 @@ for (const scenario of scenarios) {
       );
       await expect(details.history.getByRole('status', {name: 'Loading months'})).toHaveCount(0);
       await expect(details.months.getByRole('row')).toHaveCount(13);
-      const listView = new URL(page.url()).search;
-      expect(listView).toContain('search=Burger');
-      expect(listView).toContain('amount');
     });
 
     test('transaction details stack the amount, date, type and merchant inside the panel', async ({
@@ -229,7 +220,7 @@ for (const scenario of scenarios) {
       const {details} = await openTransaction(page, bankData, scenario);
       const {root: inspector, merchant: history, amount} = details;
       const kind = inspector.locator('header').getByText('Transaction', {exact: true});
-      await cornerLine(inspector, inspector, kind, false);
+      await cornerLine(inspector, inspector, kind);
       await expect(details.months.getByRole('row')).toHaveCount(13);
       await enlarge(inspector, scenario.scale);
       await animationsSettled(inspector);
@@ -263,13 +254,13 @@ for (const scenario of scenarios) {
       const {root: inspector} = details;
       const kind = inspector.locator('header').getByText('Transaction', {exact: true});
       await expect(details.months.getByRole('row')).toHaveCount(13);
-      const transactionLine = await cornerLine(inspector, inspector, kind, false);
+      const transactionLine = await cornerLine(inspector, inspector, kind);
       const listView = new URL(page.url()).search;
       const {region, merchant} = await openMerchant(details, scenario);
       await expect(merchant.kind).toBeVisible();
       await expect(region).toBeFocused();
       expect(
-        Math.abs((await cornerLine(inspector, region, merchant.kind, true)) - transactionLine),
+        Math.abs((await cornerLine(inspector, region, merchant.kind)) - transactionLine),
       ).toBeLessThanOrEqual(0.5);
       expect(new URL(page.url()).search).toBe(listView);
       await expect(kind).toBeHidden();
@@ -402,9 +393,8 @@ for (const scenario of scenarios) {
       await enlarge(region, scenario.scale);
       await animationsSettled(inspector);
       const current = merchant.rows.nth(scenario.opened.index);
-      await expect(current).toHaveAttribute('aria-current', 'page');
       await expect(current).toContainText(scenario.opened.listed);
-      await expect(merchant.rows.first()).not.toHaveAttribute('aria-current');
+      await expect(merchant.rows.filter({hasText: 'This payment'})).toHaveCount(1);
     });
 
     test('Back from the end of the merchant’s list returns focus to the merchant line, in view, and reopening it lists the first ten', async ({
@@ -469,13 +459,13 @@ for (const scenario of scenarios) {
       expect(await pageScroller(page).evaluate((element) => element.scrollTop)).toBe(listTop);
       await restoreHeight(page, scenario);
       await expect(details.title).toBeFocused();
-      const opened = new URLSearchParams(listView).get('transactionId')!;
+      const opened = new URLSearchParams(listView).get('payment')!;
       expect(new URL(page.url()).search).toBe(listView.replace(opened, ids[3]));
       await page.keyboard.press('Escape');
       await expect(inspector).toHaveCount(0);
-      expect(new URL(page.url()).search).toBe(listView.replace(`&transactionId=${opened}`, ''));
+      await expect(page).toHaveURL(/\/upcoming$/);
       await page.goBack();
-      expect(page.url()).not.toContain('/transactions');
+      expect(page.url()).not.toContain('/upcoming');
     });
   });
 }

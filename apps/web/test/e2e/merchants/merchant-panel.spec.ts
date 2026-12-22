@@ -7,7 +7,7 @@ import {
   burgerYear,
   fetchedToday,
 } from '../../data/merchant-bank-data.data';
-import {expect, merchantDetails, merchantPanel, test, transactionDetails} from '../../fixtures';
+import {expect, merchantDetails, merchantPanel, paymentDetails, test} from '../../fixtures';
 import {
   expectFailedPageRetried,
   failLaterPages,
@@ -22,6 +22,7 @@ import {
   isInScroller,
 } from '../../utils/layout';
 import {barFills, chartBars, inspectBar, panelChart, themeColour} from '../../utils/panel-chart';
+import {paymentPath} from '../../utils/payment-details';
 import {countAfterToasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
 
@@ -334,8 +335,10 @@ test.describe('on a touch phone', () => {
 
   test('a finger scrolls a merchant opened from transaction details', async ({page, bankData}) => {
     const {bankAccounts} = await bankData(fetchedToday(burgerYear()));
-    await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
-    await transactionDetails(page).merchant.click();
-    await expectFingerScrollsToLast(page, transactionDetails(page).root);
+    await page.goto(
+      await paymentPath(page, bankData, bankAccounts[0].transactionIds[0], MERCHANTS_NOW),
+    );
+    await paymentDetails(page).merchant.click();
+    await expectFingerScrollsToLast(page, paymentDetails(page).root);
   });
 });

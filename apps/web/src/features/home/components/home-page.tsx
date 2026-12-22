@@ -7,6 +7,7 @@ import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {SectionSkeleton} from '@/components/shared/page-section';
 import {AddDataButton, ProfileButton} from '@/components/shell/app-nav';
+import {useAskedImport} from '@/features/add-data/use-asked-import';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {
@@ -48,7 +49,9 @@ export function HomePage() {
 function HomeBody() {
   const search = route.useSearch();
   const reporting = useReportingCurrency();
-  const {bankConnections, isError, error, fetchStatus, refetch} = useGetAllBankConnections();
+  const {bankConnections, isPending, isError, error, fetchStatus, refetch} =
+    useGetAllBankConnections();
+  useAskedImport({isHomeSettled: !isPending});
   const connections = bankConnections?.filter(isConnectedBank);
   const failure = useHeldFailure(
     {isError, error, isFetching: fetchStatus === 'fetching', refetch},

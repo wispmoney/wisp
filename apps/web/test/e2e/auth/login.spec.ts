@@ -16,9 +16,9 @@ import {
   verifyEmailForm,
 } from '../../fixtures';
 import {holdRequests} from '../../utils/api-mocks';
-import {CORRECTED, OTHERS, SHOP, impactStep} from '../../utils/category-correction';
+import {CORRECTED, OTHERS, SHOP} from '../../utils/category-correction';
 import {recordAuthPageEntrances} from '../../utils/layout';
-import {pickTransactionCategory} from '../../utils/transaction-category';
+import {chooseCategory} from '../../utils/transaction-details';
 
 const WAITING: TestBankTransactionInput[] = ['2026-12-03', '2027-01-15'].map(
   (categoryWaitingUntil, index) => ({
@@ -133,7 +133,7 @@ test.describe('Login', () => {
       const transactionUrl = `/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`;
       const details = transactionDetails(page);
       const note = transactionList(page).waitingNote;
-      const correction = impactStep(page);
+      const correction = details.heading('Review changes');
       const showsProfileOf = async (email: string) => {
         await sidebar(page).settings.click();
         await expect(profileSettings(page).email).toContainText(email);
@@ -143,7 +143,7 @@ test.describe('Login', () => {
       await expect(details.heading(SHOP)).toBeVisible();
       await note.getByRole('button', {name: 'Close'}).click();
       await expect(note).toBeHidden();
-      await pickTransactionCategory(page, 'Travel');
+      await chooseCategory(page, 'Travel');
       await expect(correction).toBeVisible();
 
       const signedIn = page.waitForResponse(

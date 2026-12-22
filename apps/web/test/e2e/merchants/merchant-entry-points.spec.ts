@@ -6,8 +6,9 @@ import {
   burgerYear,
   fetchedToday,
 } from '../../data/merchant-bank-data.data';
-import {expect, merchantDetails, test, transactionDetails} from '../../fixtures';
+import {expect, merchantDetails, paymentDetails, test} from '../../fixtures';
 import {errorReply} from '../../utils/api-mocks';
+import {paymentPath} from '../../utils/payment-details';
 import {openSeries} from '../../utils/recurring';
 
 test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
@@ -26,8 +27,10 @@ test('a merchant that fails to load says so once and goes back to the transactio
   const {bankAccounts} = await bankData(fetchedToday(burgerYear()));
   await errorReply(page, MERCHANT, {body: {statusCode: 500, message: 'Internal server error'}});
   await page.setViewportSize({width: 390, height: 844});
-  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
-  const details = transactionDetails(page);
+  await page.goto(
+    await paymentPath(page, bankData, bankAccounts[0].transactionIds[0], MERCHANTS_NOW),
+  );
+  const details = paymentDetails(page);
   await details.merchant.click();
   const merchant = details.root.getByRole('region', {name: 'Merchant', exact: true});
   await expect(merchant.getByText("Couldn't load this merchant", {exact: true})).toHaveCount(1);
@@ -86,8 +89,10 @@ test('a refund’s details open its merchant, whose total is what was paid less 
       burgerPayment('2025-03-10', '-60.00', BURGER_NL, {...outfitter, category: 'SHOPPING'}),
     ]),
   );
-  await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
-  const details = transactionDetails(page);
+  await page.goto(
+    await paymentPath(page, bankData, bankAccounts[0].transactionIds[0], MERCHANTS_NOW),
+  );
+  const details = paymentDetails(page);
   await expect(details.amount).toHaveText('+€20.00');
   await expect(details.heading(OUTFITTER)).toBeVisible();
   await expect(details.merchant).toContainText(OUTFITTER);

@@ -223,6 +223,21 @@ const panelSurface = (panel: Locator) =>
     return {fill: fill === card ? 'card' : fill, bands};
   });
 
+export async function expectOnPaper(panel: Locator) {
+  await expect
+    .poll(() =>
+      panel.evaluate((element) => {
+        const probe = document.createElement('div');
+        probe.style.backgroundColor = 'var(--color-paper)';
+        element.append(probe);
+        const paper = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return getComputedStyle(element).backgroundColor === paper;
+      }),
+    )
+    .toBe(true);
+}
+
 export async function expectOnCard(panel: Locator) {
   await expect.poll(() => panelSurface(panel)).toEqual({fill: 'card', bands: []});
 }
@@ -463,4 +478,32 @@ export async function capturePolish(target: Page | Locator, file: string, fullPa
 
 export async function expectPhoneTargets(page: Page, width: number) {
   if (width < 640) expect.soft(await smallTargets(page.getByRole('main'))).toEqual([]);
+}
+
+export async function swipe(page: Page, x: number, from: number, to: number) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', {enabled: true});
+  await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y: from}]});
+  for (let move = 1; move <= 10; move++) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{x, y: from + ((to - from) * move) / 10}],
+    });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+  }
+  await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  await cdp.send('Emulation.setTouchEmulationEnabled', {enabled: false});
+}
+
+type Area = {x: number; y: number; width: number; height: number};
+
+export async function wheelDown(page: Page, area: Area) {
+  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+  await page.mouse.wheel(0, 4000);
+}
+
+export async function scrollUnderFinger(page: Page, area: Area, browserName: string) {
+  // Playwright: only Chromium's DevTools protocol can send touches.
+  if (browserName !== 'chromium') return wheelDown(page, area);
+  await swipe(page, area.x + area.width / 2, area.y + area.height - 20, area.y + 20);
 }

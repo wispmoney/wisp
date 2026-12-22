@@ -1,7 +1,15 @@
 import type {BankTransactionCategoryUpdate, TestBankTransactionInput} from '@wisp/contracts';
 
-import {API_URL, APP_ORIGIN_HEADERS, expect, sidebar, test} from '../../fixtures';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  expect,
+  sidebar,
+  test,
+  transactionDetails,
+} from '../../fixtures';
 import {boxOf, expectTheme, storeTheme} from '../../utils/layout';
+import {chooseCategory} from '../../utils/transaction-details';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -88,9 +96,10 @@ test.describe('the Transactions count away from Home', () => {
     await page.goto(`/transactions?transactionId=${transactionId}`);
     const nav = page.getByRole('navigation', {name: 'Primary'}).first();
     await expect(nav.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
-    await page.getByRole('combobox', {name: 'Transaction category'}).click();
-    await page.getByRole('option', {name: 'Travel', exact: true}).click();
-    await expect(page.getByRole('combobox', {name: 'Transaction category'})).toHaveText('Travel');
+    await chooseCategory(page, 'Travel');
+    const details = transactionDetails(page);
+    await details.update.click();
+    await expect(details.category).toContainText('Travel');
     await page.keyboard.press('Escape');
     await expect(nav.getByRole('link', {name: 'Transactions, 2 uncategorized'})).toBeVisible();
   });
