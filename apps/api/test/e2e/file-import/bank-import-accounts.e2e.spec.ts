@@ -86,7 +86,7 @@ describe('Accounts bank imports go to', () => {
 			statusCode: 409,
 			code: 'account_limit_reached',
 			message:
-				"Couldn't add more than 100 imported accounts. That's the most Wisp keeps. Remove accounts you no longer need on Accounts, then import again. Nothing was imported.",
+				"Couldn't add more than 100 imported accounts. That's the most you can have. Remove accounts you no longer need on Accounts, then import again. Nothing was imported.",
 			file: null,
 		});
 		expect(await held()).toBe(99);

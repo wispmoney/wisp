@@ -1,6 +1,7 @@
 import type {Locator, Page} from '@playwright/test';
 import type {
   MerchantGroupsResponse,
+  RecurringSeriesLists,
   TestBankDataRequest,
   TestBankDataResponse,
   TestBankTransactionInput,
@@ -465,12 +466,20 @@ test('shows every filter in force as a removable chip, Home drills included, and
   page,
   bankData,
 }) => {
-  await bankData({accounts: [{transactions: history()}]});
+  const rent = [5, 6, 7, 8, 9, 10].map((month) => ({
+    amount: '-650.00',
+    bookingDate: `2026-${String(month).padStart(2, '0')}-03`,
+    description: 'Example Housing',
+  }));
+  await bankData({accounts: [{transactions: [...history(), ...rent]}]});
+  const recurring = (await (
+    await page.request.get(`${API_URL}/recurring-series`, {params: {asOf: '2026-11-10'}})
+  ).json()) as RecurringSeriesLists;
   const list = recordQueries(page, /\/bank-transactions$/);
   const params = new URLSearchParams({
     merchantGroup: `k_${'a'.repeat(32)}`,
     incomeSource: 'Example Employer',
-    recurringSeriesKey: 'b'.repeat(32),
+    recurringSeriesKey: recurring.expenses.series[0].key,
     categoryStatuses: JSON.stringify(['FAILED']),
     categories: JSON.stringify(['GROCERIES', 'SHOPPING', 'HEALTH']),
     date: JSON.stringify({from: '2026-10-03', to: '2026-10-20'}),

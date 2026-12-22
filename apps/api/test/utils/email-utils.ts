@@ -162,7 +162,7 @@ ${emailFooterText(webUrl)}`;
 
 	static getPasswordChangedBody(email: Account['email'], webUrl: string) {
 		return `Your Wisp password was changed
-The password for ${email} was changed, and Wisp logged out your other devices.
+The password for ${email} was changed, and your other devices were logged out.
 If you didn't make this change, reset your password and email support@wispmoney.com right away.
 ${emailFooterText(webUrl)}`;
 	}

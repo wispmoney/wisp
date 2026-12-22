@@ -41,7 +41,7 @@ const OWNER_TIME_ZONE = 'Europe/Helsinki';
 const TEST_TIMEOUT_FOR_SEVERAL_EMAIL_DELIVERIES = 30_000;
 const ENDS_SOON = `Your ${BANK_NAME} connection to Wisp ends soon`;
 const LAST_DAY = `Last day to reconnect ${BANK_NAME} in Wisp`;
-const CANNOT_SYNC = `Wisp can't sync ${BANK_NAME}`;
+const CANNOT_SYNC = `Can't sync ${BANK_NAME}`;
 
 const ownerTime = (instant: Date) =>
 	new Intl.DateTimeFormat('en-GB', {

@@ -15,6 +15,7 @@ import {
   atLargeText,
   boxOf,
   brokenAmounts,
+  expectLoaded,
   expectNoHorizontalOverflow,
   fieldTextStart,
   wheelIntoView,
@@ -252,6 +253,8 @@ async function expectUnconvertedMonths(details: Details) {
 }
 
 async function expectUnconvertedLinedUp(details: Details, width: number) {
+  await expect(details.merchant).toContainText('3 payments since Sep 2026');
+  await expectLoaded(details.root);
   await animationsSettled(details.root);
   const value = (await boxOf(details.property('Paid from').getByRole('definition'))).x;
   const plus = details.addTag.locator('svg path');
@@ -261,6 +264,11 @@ async function expectUnconvertedLinedUp(details: Details, width: number) {
     ['Add tag', (await boxOf(plus.first())).x],
   ] as const)
     expect(Math.abs(x - value), `${what} text at ${width}px`).toBeLessThan(1);
+  for (const part of [details.merchant, details.merchant.getByText(/since Sep 2026$/)])
+    expect(
+      await part.evaluate((element) => element.scrollWidth <= element.clientWidth),
+      `merchant row at ${width}px`,
+    ).toBe(true);
 }
 
 async function expectUncategorizedField(details: Details, width: number) {
