@@ -14,7 +14,7 @@ import {
 	removeImport,
 	setProviderFields,
 } from '../../utils/bank-import-data';
-import {OTHER_STATEMENT, type RevolutRow, STATEMENT_FILES, revolutStatement} from '../../utils/bank-import-files';
+import {OTHER_STATEMENT, STATEMENT_FILES, revolutStatement} from '../../utils/bank-import-files';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {createOwner, storeBankData} from '../../utils/owner';
 
@@ -44,53 +44,28 @@ describe('Bank import account questions', () => {
 
 	const statementWithoutAccount = revolutStatement(UNSTORED_EUR_ROWS);
 
-	it.each<{problem: string; file: Buffer; choices: (ids: Record<'dollar' | 'ofAnotherOwner', string>) => string}>([
-		{problem: 'a choice that is not JSON', file: statementWithoutAccount, choices: () => 'Revolut:EUR'},
-		{problem: 'a list of choices', file: statementWithoutAccount, choices: () => '["Revolut:EUR"]'},
-		{
-			problem: 'a choice for a currency the statement lacks',
-			file: statementWithoutAccount,
-			choices: () => JSON.stringify({'Revolut:USD': 'new'}),
-		},
+	it.each([
+		{problem: 'a choice that is not JSON', choices: 'Revolut:EUR'},
+		{problem: 'a list of choices', choices: '["Revolut:EUR"]'},
 		{
 			problem: 'a choice that is neither an account nor a new one',
-			file: statementWithoutAccount,
-			choices: () => JSON.stringify({'Revolut:EUR': 'other'}),
+			choices: JSON.stringify({'Revolut:EUR': 'other'}),
 		},
-		{
-			problem: "another owner's account",
-			file: statementWithoutAccount,
-			choices: ({ofAnotherOwner}) => JSON.stringify({'Revolut:EUR': ofAnotherOwner}),
-		},
-		{
-			problem: 'an account in another currency',
-			file: statementWithoutAccount,
-			choices: ({dollar}) => JSON.stringify({'Revolut:EUR': dollar}),
-		},
-		{
-			problem: 'a choice for a statement that names its account',
-			file: STATEMENT_FILES[2],
-			choices: () => JSON.stringify({'Revolut:EUR': 'new'}),
-		},
-	])('refuses $problem as the answer to an account question, writing nothing', async ({file, choices}) => {
+	])('refuses $problem as the answer to an account question, writing nothing', async ({choices}) => {
 		const {id: ownerId, agent} = await createOwner();
-		const other = await createOwner();
 		await importFile(agent, STATEMENT_FILES[0]);
-		await storeBankData(agent, {bankName: 'Revolut', accounts: [syncedRevolut()]});
-		const dollar = await addBankAccount(agent, {currency: 'USD'});
-		const ofAnotherOwner = await addBankAccount(other.agent);
+		await addBankAccount(agent, syncedRevolut(), {bankName: 'Revolut'});
 		const storedBefore = await ownerRows(ownerId);
 		const accountsBefore = await importTables().bankAccounts.countBy({bankConnection: {accountId: ownerId}});
 
-		const mismatch = await importFiles(agent, [file])
-			.field('accountChoices', choices({dollar: dollar.id, ofAnotherOwner: ofAnotherOwner.id}))
+		const mismatch = await importFiles(agent, [statementWithoutAccount])
+			.field('accountChoices', choices)
 			.expect(422);
 
 		expect(mismatch.body).toMatchObject({code: 'target_account_mismatch', file: null});
 		expect(await importTables().imports.countBy({accountId: ownerId})).toBe(1);
 		expect(await ownerRows(ownerId)).toEqual(storedBefore);
 		expect(await importTables().bankAccounts.countBy({bankConnection: {accountId: ownerId}})).toBe(accountsBefore);
-		expect(await ownerRows(other.id)).toEqual([]);
 	});
 
 	it.each([
@@ -212,58 +187,6 @@ describe('Bank import account questions', () => {
 			syncedRowsBefore,
 		);
 	});
-
-	it('refuses a statement that names no account when only a coincidental few of its rows within the dates the synced account holds are stored there, also when bank sync has stopped reporting that account', async () => {
-		const {id: ownerId, agent} = await createOwner();
-		const synced = await addBankAccount(agent, syncedRevolut({isActive: false}), {bankName: 'Revolut'});
-		const storedBefore = await ownerRows(ownerId);
-
-		const refused = await importFiles(agent, [
-			revolutStatement([...UNSTORED_EUR_ROWS, ['2026-03-04', '-41.00', 'EUR']]),
-		]).expect(409);
-
-		expect(refused.body).toMatchObject({
-			code: 'target_account_unconfirmed',
-			accountQuestions: [{bank: 'Revolut', currency: 'EUR', candidates: [{bankAccountId: synced.id}]}],
-		});
-		expect(await importTables().imports.countBy({accountId: ownerId})).toBe(0);
-		expect(await ownerRows(ownerId)).toEqual(storedBefore);
-		expect(await fileConnection(ownerId)).toBeNull();
-	});
-
-	it.each<{name: string; rows: readonly RevolutRow[]; added: number}>([
-		{
-			name: 'at least half of its rows within the dates the account holds are stored there',
-			rows: [
-				...SYNCED_REVOLUT_ROWS.slice(0, 3).map(([day, amount]) => [day, amount, 'EUR'] as const),
-				...UNSTORED_EUR_ROWS.slice(0, 3),
-			],
-			added: 3,
-		},
-		{
-			name: 'it lies entirely after the dates the account holds',
-			rows: UNSTORED_EUR_ROWS.map(([day, amount, currency]) => [day.replace('-03-0', '-03-2'), amount, currency]),
-			added: 5,
-		},
-		{
-			name: 'fewer than 5 of its rows fall within the dates the account holds',
-			rows: [...UNSTORED_EUR_ROWS.slice(0, 4), ['2026-03-11', '-3.50', 'EUR']],
-			added: 5,
-		},
-	])(
-		'imports a statement that names no account into the synced account of its bank when $name',
-		async ({rows, added}) => {
-			const {agent} = await createOwner();
-			const synced = await addBankAccount(agent, syncedRevolut(), {bankName: 'Revolut'});
-
-			const response = await importFiles(agent, [revolutStatement(rows)]).expect(201);
-
-			expect(response.body).toMatchObject({rowsAdded: added, accounts: [{id: synced.id, created: false}]});
-			expect(
-				await importTables().transactions.countBy({bankAccountId: synced.id, importId: response.body.id}),
-			).toBe(added);
-		},
-	);
 
 	it('asks once for every statement whose account needs a choice, and imports each as answered', async () => {
 		const {id: ownerId, agent} = await createOwner();

@@ -11,8 +11,9 @@ import {
 	matchDay,
 	matchFor,
 } from '@modules/banking/transactions/bank-transaction-matcher';
+import {groupByAccount} from '@modules/file-import/account-rows';
 import {buildLayout} from '@modules/file-import/bank-import-layout.service';
-import {groupByAccount, statementNumbering} from '@modules/file-import/bank-import.service';
+import {statementNumbering} from '@modules/file-import/bank-import.service';
 import {
 	LAYOUT_ANSWER_JSON_SCHEMA,
 	LAYOUT_MAPPER_INSTRUCTIONS,

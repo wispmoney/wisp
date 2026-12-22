@@ -24,6 +24,7 @@ import {BankRequestService} from './bank-request.service';
 import {ImportedRowRecordsService} from './imported-row-records.service';
 import {LayoutMapper} from './mapper/layout-mapper';
 import {ParseRunnerService} from './runner/parse-runner.service';
+import {StatementPlacementService} from './statement-placement.service';
 
 @Module({
 	imports: [
@@ -51,6 +52,7 @@ import {ParseRunnerService} from './runner/parse-runner.service';
 		BankRequestService,
 		BankCoverageDigestService,
 		BankCoverageDigestProcessor,
+		StatementPlacementService,
 	],
 	controllers: [BankImportController],
 })
