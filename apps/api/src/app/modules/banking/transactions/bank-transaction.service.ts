@@ -320,7 +320,7 @@ export class BankTransactionService {
 		);
 	}
 
-	// apps/api/docs/corrections-and-undo.md, "Locks": owner edits other than undo take no sync lease, so they never wait for a sync.
+	// apps/api/docs/corrections-and-undo.md, "Locks": owner edits other than undo and bulk category take no sync lease, so they never wait for a sync.
 	private async correctSelection(
 		accountId: Account['id'],
 		selection: BulkSelection,

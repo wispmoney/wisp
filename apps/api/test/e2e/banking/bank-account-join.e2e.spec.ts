@@ -30,6 +30,7 @@ import {
 	rowsOf,
 	saveNeverSentRow,
 } from '../../utils/account-join';
+import {undoPath} from '../../utils/correction-undo-utils';
 import {importFile} from '../../utils/import-utils';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
@@ -70,7 +71,7 @@ describe('Joining imported accounts into synced ones', () => {
 		return Buffer.from([REVOLUT_HEADER, ...lines, ''].join('\r\n'));
 	}
 
-	it('offers an imported account with the IBAN and currency of a newly synced one, joins it with the bank’s rows winning, the owner’s edits kept and nothing asked about look-alikes on days sync covers, keeps their shared import with the account left behind, and never offers a pair kept apart again', async () => {
+	it('offers an imported account with the IBAN and currency of a newly synced one, joins it with the bank’s rows winning, the owner’s edits kept, also when a change to a bank’s row from before is undone, and nothing asked about look-alikes on days sync covers, keeps their shared import with the account left behind, and never offers a pair kept apart again', async () => {
 		const owner = await createOwner();
 		const {agent} = owner;
 		const {
@@ -127,6 +128,10 @@ describe('Joining imported accounts into synced ones', () => {
 		});
 		const synced = bank.bankAccounts[0];
 		const [bankMarketId, bankRentId] = synced.transactionIds;
+		const {body: taggedBefore} = await agent
+			.patch('/bank-transactions/bulk-tag')
+			.send({transactionIds: [bankMarketId, bankRentId], tagId: tag.id})
+			.expect(200);
 		const revolut = await storeBankData(agent, {...REVOLUT, accounts: [{}]});
 		const revolutSynced = revolut.bankAccounts[0];
 		const other = await createOwner();
@@ -180,6 +185,7 @@ describe('Joining imported accounts into synced ones', () => {
 		expect(joined[1]).toMatchObject({id: bankMarketId, category: 'GROCERIES', note: 'Weekly shop'});
 		expect(joined[1].categorySource).toBe('MANUAL');
 		expect(joined[2]).toMatchObject({id: bankRentId, note: null});
+		await agent.post(undoPath(taggedBefore.undoId)).expect(200, {restored: 1, skipped: 1});
 		const tagged = (await agent.get(`/bank-transactions/${bankMarketId}`).expect(200)).body as {
 			tags: Array<{id: string}>;
 		};

@@ -49,6 +49,7 @@ import {BATCH_WRITE_CHUNK_SIZE, addDays, chunkArray} from '@modules/banking/bank
 import {isManualCategorySource} from '@modules/banking/categorization/bank-transaction-categorization.types';
 import {FileAccountBalanceService} from '@modules/banking/connections/file-account-balance.service';
 import {fileAccountProviderId} from '@modules/banking/connections/file-connection';
+import {lockOwnerCorrections} from '@modules/banking/corrections/correction-records';
 import {DerivedDataRefreshService} from '@modules/banking/derived-data-refresh.service';
 import {AccountHistoryWriteBusyError} from '@modules/banking/errors/account-history-write-busy.error';
 import {isIbanIdentificationHash, verifyIbanAgainstIdentificationHash} from '@modules/banking/own-transfer/iban';
@@ -624,6 +625,7 @@ export class BankImportService {
 			existingImportLocks([account], owned, recordedUnderFiles),
 			async (write) => {
 				const {manager, fileConnection} = write;
+				if (doubtful.importedTransactionId) await lockOwnerCorrections(manager, ownerId);
 				const record = await this.lockConnectionThenImport(write, ownerId, owned, recordedUnderFiles);
 				if (toFiles && fileConnection?.id !== connection.id) {
 					throw importRequestError(404, 'row_not_found');

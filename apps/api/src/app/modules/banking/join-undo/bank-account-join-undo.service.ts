@@ -100,7 +100,7 @@ export class BankAccountJoinUndoService {
 				'correctionRows', COALESCE((
 					SELECT jsonb_agg(to_jsonb(recorded)) FROM "correction_undo_rows" recorded
 					JOIN "bank_transactions" transaction ON transaction."id" = recorded."transactionId"
-					WHERE transaction."bankAccountId" = $2 AND ${ownedBankAccountSql('$1', 'transaction."bankAccountId"')}
+					WHERE transaction."bankAccountId" IN ($2, $3) AND ${ownedBankAccountSql('$1', 'transaction."bankAccountId"')}
 				), '[]'::jsonb)
 			)
 			RETURNING "id"`,
@@ -127,7 +127,17 @@ export class BankAccountJoinUndoService {
 		);
 		await rawQuery(
 			manager,
-			`UPDATE "bank_account_join_undos" SET "fingerprint" = $3, "before" = "before" || jsonb_build_object('seriesHides', $4::jsonb)
+			`UPDATE "bank_account_join_undos" SET "fingerprint" = $3, "before" = "before" || jsonb_build_object(
+				'seriesHides', $4::jsonb,
+				'correctionRows', COALESCE((
+					SELECT jsonb_agg(to_jsonb(earlier))
+					FROM jsonb_populate_recordset(NULL::"correction_undo_rows", "before"->'correctionRows') earlier
+					WHERE NOT EXISTS (
+						SELECT 1 FROM "correction_undo_rows" recorded
+						WHERE recorded."undoId" = earlier."undoId" AND recorded."transactionId" = earlier."transactionId"
+					)
+				), '[]'::jsonb)
+			)
 			WHERE "id" = $1 AND "accountId" = $2`,
 			[
 				undoId,
@@ -396,7 +406,9 @@ async function restore(
 	await restoreRows(manager, {
 		table: 'correction_undo_rows',
 		rowsAsEarlier: `jsonb_populate_recordset(NULL::"correction_undo_rows", $1::jsonb) earlier`,
-		where: `earlier."undoId" IN (SELECT "id" FROM "correction_undos" WHERE "accountId" = $2)
+		where: `earlier."undoId" IN (
+				SELECT "id" FROM "correction_undos" WHERE "accountId" = $2 AND "replacedAt" IS NULL AND "restored" IS NULL
+			)
 			AND ${ownedTransactionSql('$2', 'earlier."transactionId"')}`,
 		onConflict: 'keep',
 		params: [JSON.stringify(correctionRows), ownerId],
