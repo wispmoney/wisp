@@ -13,11 +13,11 @@ import {layoutBank} from './supported-files';
 
 const {MAX_FILE_BYTES, MAX_FILES_PER_DROP, MAX_DROP_BYTES} = BANK_IMPORT_DROP_LIMITS;
 
-const MAPPER_SENDS = 'That sends the column names and a masked sample of rows to the AI.';
+const MAPPER_SENDS = 'This sends the column names and a masked sample of rows to the AI.';
 
 export const MAPPER_COPY: ErrorCopy = {
   title: bankImportRefusalCopy({code: 'layout_unknown', file: null}).title,
-  description: `The columns can still be worked out. ${MAPPER_SENDS}`,
+  description: `You can still work out the columns. ${MAPPER_SENDS}`,
 };
 
 export const LAYOUT_DISCARDED_COPY: ErrorCopy = {
@@ -81,7 +81,7 @@ function refusalCopy(refusal: BankImportError, mappable: boolean): ErrorCopy {
   if (mappable && refusal.code === 'layout_not_recognized')
     return {
       ...copy,
-      description: `${copy.description} The columns can also be worked out. ${MAPPER_SENDS}`,
+      description: `${copy.description} You can also work out the columns. ${MAPPER_SENDS}`,
     };
   if (refusal.code === 'mapper_limit_reached')
     return {

@@ -47,8 +47,8 @@ ruleTester.run('copy/text', copy.rules.text, {
       code: 'this.logger.warn(`Bank synchronization${run ? ` run ${run.id}` : ""} failed`);',
     },
     {
-      name: 'a message handed over with the logger',
-      code: `releaseSafely(lock, this.logger, 'Synchronization lock release failed');`,
+      name: 'the log line of a lock release',
+      code: `releaseLockSafely(lock, this.logger, 'Synchronization lock release failed');`,
     },
     {name: 'a regular expression source', code: 'const a = new RegExp(`^[a-z’]+${tail}`);'},
     {name: 'a raw regular expression part', code: 'const a = String.raw`\\d+[’]`;'},
@@ -143,6 +143,11 @@ ruleTester.run('copy/text', copy.rules.text, {
       name: 'text built for a call that is not a log line, a pattern or a query',
       code: 'fail(`Bank synchronization failed for ${name}`); this.logger.warn(show("Pick one"));',
       errors: [{messageId: 'term'}, {messageId: 'term'}],
+    },
+    {
+      name: 'text handed over beside a logger',
+      code: `sendEmail(this.logger, "Wisp couldn't sync this bank.");`,
+      errors: [{messageId: 'wispFailed'}],
     },
   ],
 });

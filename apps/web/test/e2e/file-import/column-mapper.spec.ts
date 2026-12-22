@@ -129,7 +129,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const alert = dialog.getByRole('alert');
     await expect(alert.getByText("This file's layout isn't known yet")).toBeVisible();
     await expect(alert).toContainText(
-      'export-example.csv: The columns can still be worked out. That sends the column names and a masked sample of rows to the AI. Nothing was imported.',
+      'export-example.csv: You can still work out the columns. This sends the column names and a masked sample of rows to the AI. Nothing was imported.',
     );
     await expect(
       dialog.getByRole('list', {name: 'Chosen files'}).getByRole('listitem'),
@@ -275,7 +275,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       alert.getByText("This file doesn't look the way Rabobank's exports usually do"),
     ).toBeVisible();
     await expect(alert).toContainText(
-      'Try exporting it again, or use CAMT.053 or MT940 if your bank offers them. The columns can also be worked out.',
+      'Try exporting it again, or use CAMT.053 or MT940 if your bank offers them. You can also work out the columns.',
     );
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
 

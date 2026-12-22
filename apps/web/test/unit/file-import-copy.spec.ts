@@ -84,7 +84,7 @@ test('a table in no layout Wisp knows is offered to have its columns worked out,
     code: 'layout_unknown',
     title: "This file's layout isn't known yet",
     description:
-      'export.csv: The columns can still be worked out. That sends the column names and a masked sample of rows to the AI. Nothing was imported.',
+      'export.csv: You can still work out the columns. This sends the column names and a masked sample of rows to the AI. Nothing was imported.',
     retry: false,
     mapFile: 2,
   });
@@ -95,7 +95,7 @@ test('a table in no layout Wisp knows is offered to have its columns worked out,
   ).toMatchObject({
     title: "This file doesn't look the way ING's exports usually do",
     description:
-      'statement-april.xml: Try exporting it again, or use CAMT.053 or MT940 if your bank offers them. The columns can also be worked out. That sends the column names and a masked sample of rows to the AI. Nothing was imported.',
+      'statement-april.xml: Try exporting it again, or use CAMT.053 or MT940 if your bank offers them. You can also work out the columns. This sends the column names and a masked sample of rows to the AI. Nothing was imported.',
     mapFile: 1,
   });
   expect(describeRefusal(refusal({code: 'layout_unknown', file: 1}), ['export.csv'])).toMatchObject(

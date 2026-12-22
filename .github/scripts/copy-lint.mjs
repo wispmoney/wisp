@@ -1,4 +1,3 @@
-
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -28,20 +27,21 @@ const NON_TEXT_ATTRIBUTE =
   /^(?:id|key|className|htmlFor|href|to|name|type|role|data-.*|aria-(?:controls|labelledby|describedby|owns))$/;
 
 const CODE_CONSTRUCTORS = ["Error", "RegExp"];
+const CODE_FUNCTIONS = ["rawQuery", "releaseLockSafely"];
 
 function nameOf(expression) {
   if (expression.type === "Identifier") return expression.name;
-  if (expression.type === "MemberExpression") return nameOf(expression.property);
+  if (expression.type === "MemberExpression")
+    return nameOf(expression.property);
   return undefined;
 }
 
 function takesCode(call) {
   const { callee } = call;
-  if (call.arguments.some((argument) => nameOf(argument) === "logger"))
-    return true;
   if (call.type === "NewExpression")
     return CODE_CONSTRUCTORS.includes(nameOf(callee));
-  if (callee.type !== "MemberExpression") return nameOf(callee) === "rawQuery";
+  if (callee.type !== "MemberExpression")
+    return CODE_FUNCTIONS.includes(nameOf(callee));
   return nameOf(callee) === "query" || nameOf(callee.object) === "logger";
 }
 
@@ -151,7 +151,9 @@ export default { rules: { text } };
 
 export function checkFiles(paths) {
   return paths.flatMap((file) =>
-    copyProblems(readFileSync(file, "utf8")).map(({ messageId, data = {} }) => {
+    copyProblems(
+      readFileSync(file, "utf8").replace(/&(?:#39|apos);/g, "'"),
+    ).map(({ messageId, data = {} }) => {
       const message = text.meta.messages[messageId].replace(
         /\{\{(\w+)\}\}/g,
         (_, key) => data[key],

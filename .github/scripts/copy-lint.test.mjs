@@ -38,6 +38,7 @@ test('a template may name Wisp as the app, but not as the one that failed', () =
   assert.deepEqual(checkFiles([target]), [
     `${target}: "Wisp can't": leave Wisp out and start with what failed, such as "Couldn't …" or "Can't …" (docs/wording.md).`,
   ]);
+  assert.equal(checkFiles([file('Wisp can&#39;t sync'), file('Wisp can&apos;t sync')]).length, 2);
 });
 
 test('run on files, it fails with a problem and passes without one', () => {
