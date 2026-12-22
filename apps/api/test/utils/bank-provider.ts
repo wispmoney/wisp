@@ -1,6 +1,7 @@
 import {jest} from '@jest/globals';
+import type {TestBankDataRequest} from '@wisp/contracts';
 import Redis from 'ioredis';
-import {randomUUID} from 'node:crypto';
+import {generateKeyPairSync, randomUUID} from 'node:crypto';
 import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
@@ -20,8 +21,11 @@ import type {
 
 import {getApp} from '../setup/e2e.setup';
 import {fetchedTransactions} from './banking-utils';
+import {TestOwner, createOwner, storeBankData} from './owner';
 
 export const PROVIDER_BANK = {name: 'ABN AMRO', country: 'NL'};
+
+const PROVIDER_API_URL = 'https://provider.example.test';
 
 export type BankProvider = Awaited<ReturnType<typeof mockBankProvider>>;
 
@@ -57,6 +61,43 @@ export async function mockBankProvider() {
 	};
 }
 
+export function enableBankProviderHttpE2e(): void {
+	process.env.ENABLE_BANKING_API_URL = PROVIDER_API_URL;
+	process.env.ENABLE_BANKING_APPLICATION_ID = 'test-only-placeholder';
+	process.env.ENABLE_BANKING_PRIVATE_KEY_B64 = Buffer.from(
+		generateKeyPairSync('rsa', {modulusLength: 2048}).privateKey.export({type: 'pkcs8', format: 'pem'}),
+	).toString('base64');
+}
+
+export function answerTransactionPages(provider: BankProvider, pageAt: (continuationKey: string | null) => object) {
+	const client = getApp().get(EnableBankingClient);
+	provider.getAccountTransactions.mockImplementation((...args) =>
+		EnableBankingClient.prototype.getAccountTransactions.call(client, ...args),
+	);
+	return jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+		const {origin, pathname, searchParams} = new URL(String(url));
+		if (origin !== PROVIDER_API_URL || !pathname.endsWith('/transactions'))
+			throw new Error('Unexpected provider request');
+		return new Response(JSON.stringify(pageAt(searchParams.get('continuation_key'))), {status: 200});
+	});
+}
+
+export function providerRequests(transport: jest.SpiedFunction<typeof fetch>) {
+	return transport.mock.calls.filter(([url]) => new URL(String(url)).origin === PROVIDER_API_URL);
+}
+
+export function refuseSessionClose(provider: BankProvider, body: object, status: number) {
+	const client = getApp().get(EnableBankingClient);
+	provider.deleteSession.mockImplementation((...args) =>
+		EnableBankingClient.prototype.deleteSession.call(client, ...args),
+	);
+	return jest.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+		if (new URL(String(url)).origin !== PROVIDER_API_URL || init?.method !== 'DELETE')
+			throw new Error('Unexpected provider request');
+		return new Response(JSON.stringify(body), {status});
+	});
+}
+
 export async function authorizeBank(agent: TestAgent, provider: BankProvider): Promise<string> {
 	const {name: aspspName, country: aspspCountry} = PROVIDER_BANK;
 	await agent.post('/bank-connections/authorize').send({aspspName, aspspCountry}).expect(201);
@@ -70,6 +111,8 @@ export function returnFromBank(query: Record<string, string | undefined>, result
 		.expect(302)
 		.expect('Location', `http://localhost:5173/accounts?result=${result}`);
 }
+
+type ConnectBankOptions = Partial<TestBankDataRequest> & {owner?: TestOwner; sessionId?: string; due?: boolean};
 
 export async function openBankSession(
 	provider: BankProvider,
@@ -90,12 +133,56 @@ export async function openBankSession(
 	return {sessionId, providerAccountIds};
 }
 
+export async function connectBank(provider: BankProvider, {owner, sessionId, due, ...data}: ConnectBankOptions = {}) {
+	const {id: ownerId, agent, credentials} = owner ?? (await createOwner());
+	const stored = await storeBankData(agent, {syncedAt: null, accounts: [{}], ...data});
+	const session = await openBankSession(provider, stored.connectionId, {sessionId, due});
+	const dataSource = getApp().get(DataSource);
+	const connection = await dataSource.getRepository(BankConnection).findOneByOrFail({id: stored.connectionId});
+	const bankAccounts = await Promise.all(
+		stored.bankAccounts.map(({id}) => dataSource.getRepository(BankAccount).findOneByOrFail({id})),
+	);
+	return {
+		owner: {id: ownerId, agent, credentials},
+		agent,
+		connection,
+		bankAccounts,
+		bankAccount: bankAccounts[0],
+		sessionId: session.sessionId,
+		transactionIds: stored.bankAccounts.map(({transactionIds}) => transactionIds),
+	};
+}
+
 export async function synchronizeDue(connectionId: BankConnection['id']) {
 	await getApp()
 		.get(DataSource)
 		.getRepository(BankConnection)
 		.update(connectionId, {nextSyncAt: new Date(Date.now() - 1), syncStatus: 'QUEUED'});
 	return getApp().get(BankingSyncService).synchronizeAutomatically(connectionId);
+}
+
+export function synchronizeQueued(
+	provider: BankProvider,
+	connectionId: BankConnection['id'],
+	transactions: EnableBankingTransaction[],
+) {
+	provider.getAccountBalances.mockResolvedValueOnce(sampleBalances());
+	provider.getAccountTransactions.mockResolvedValueOnce(fetchedTransactions(transactions));
+	return synchronizeDue(connectionId);
+}
+
+export async function synchronizeProviderRows(
+	provider: BankProvider,
+	connectionId: BankConnection['id'],
+	rows: Array<Record<string, unknown>>,
+) {
+	provider.getAccountBalances.mockResolvedValueOnce(sampleBalances());
+	const transport = answerTransactionPages(provider, () => ({transactions: rows}));
+	try {
+		return await synchronizeDue(connectionId);
+	} finally {
+		transport.mockRestore();
+	}
 }
 
 export function sampleBalances(): EnableBankingBalance[] {
