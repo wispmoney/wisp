@@ -20,6 +20,7 @@ import {
   transactionList,
 } from '../../fixtures';
 import {fulfillJson, mockApi, worstCaseReply} from '../../utils/api-mocks';
+import {skipClock} from '../../utils/clock';
 import {spentFigure} from '../../utils/insights';
 import {boxOf} from '../../utils/layout';
 
@@ -139,7 +140,7 @@ test.describe('saved Home', () => {
       .getByRole('navigation', {name: 'Primary'})
       .getByRole('link', {name: 'Accounts', exact: true})
       .click();
-    await page.clock.fastForward('02:00:00');
+    await skipClock(page, '02:00:00');
     await reviewBadge(page, 3).click();
     await expect(page).toHaveURL(/\/transactions/);
     await expect

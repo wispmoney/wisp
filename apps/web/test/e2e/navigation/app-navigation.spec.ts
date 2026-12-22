@@ -1,6 +1,7 @@
 import type {BankTransactionCategoryUpdate, TestBankTransactionInput} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
+import {runClock} from '../../utils/clock';
 import {boxOf, layoutShifts} from '../../utils/layout';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -71,10 +72,10 @@ test.describe('the Transactions count away from Home', () => {
       },
     );
     expect(categorized.status()).toBe(200);
-    await page.clock.runFor(4 * 60_000);
+    await runClock(page, 4 * 60_000);
     expect(reads).toBe(1);
     await expect(nav.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
-    await page.clock.runFor(61_000);
+    await runClock(page, 61_000);
     await page.clock.resume();
     const refreshed = nav.getByRole('link', {name: 'Transactions, 2 uncategorized'});
     await expect(refreshed.getByText('2', {exact: true})).toBeVisible();
