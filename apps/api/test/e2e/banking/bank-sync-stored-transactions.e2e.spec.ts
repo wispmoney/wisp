@@ -1,118 +1,43 @@
 import {jest} from '@jest/globals';
-import {INestApplication} from '@nestjs/common';
-import Redis from 'ioredis';
-import {generateKeyPairSync, randomUUID} from 'node:crypto';
-import {Server} from 'node:net';
-import TestAgent from 'supertest/lib/agent';
-import {DataSource, Repository} from 'typeorm';
 
-import {REDIS} from '@core/redis/redis.constants';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
-import {Account} from '@modules/account/account.entity';
-import {AccountService} from '@modules/account/account.service';
-import {BankAccount} from '@modules/banking/bank-account.entity';
-import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
-import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {addDays} from '@modules/banking/banking.utils';
-import {BankingEncryptionService} from '@modules/banking/connections/banking-encryption.service';
-import {BankingSyncService} from '@modules/banking/sync/banking-sync.service';
-import {EnableBankingClient} from '@modules/banking/sync/enable-banking.client';
-import {EnableBankingBalance, EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
+import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
-import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
-import {enableFileImportE2e, enableOperatorAlertsE2e, getApp, loginAgent} from '../../setup/e2e.setup';
+import {
+	BankProvider,
+	connectBank,
+	enableBankProviderHttpE2e,
+	mockBankProvider,
+	sampleBalances,
+	sampleTransactions,
+	synchronizeDue,
+	synchronizeProviderRows,
+	synchronizeQueued,
+} from '../../utils/bank-provider';
+import {BankingRepositories, bankingRepositories} from '../../utils/banking-repositories';
 import {fetchedTransactions} from '../../utils/banking-utils';
+import {storeBankData} from '../../utils/owner';
 
-enableFileImportE2e();
-enableOperatorAlertsE2e();
+enableBankProviderHttpE2e();
 
-process.env.ENABLE_BANKING_API_URL = 'https://provider.example.test';
-process.env.ENABLE_BANKING_APPLICATION_ID = 'test-only-placeholder';
-process.env.ENABLE_BANKING_PRIVATE_KEY_B64 = Buffer.from(
-	generateKeyPairSync('rsa', {modulusLength: 2048}).privateKey.export({type: 'pkcs8', format: 'pem'}),
-).toString('base64');
+describe('Transactions a bank sync finds again', () => {
+	let provider: BankProvider;
+	let accountRows: BankingRepositories['accountRows'];
+	let transactionRows: BankingRepositories['transactionRows'];
 
-describe('BankConnectionController', () => {
-	let app: INestApplication;
-	let httpServer: Server;
-	let verifiedAgent: TestAgent;
-	let account: Account;
-	let fixtures: BankingFixtures;
-	let bankConnectionRepository: Repository<BankConnection>;
-	let bankAccountRepository: Repository<BankAccount>;
-	let bankTransactionRepository: Repository<BankTransaction>;
-	let redis: Redis;
-	let enableBankingClient: EnableBankingClient;
-	let getAspsps: jest.SpiedFunction<EnableBankingClient['getAspsps']>;
-	let startAuthorization: jest.SpiedFunction<EnableBankingClient['startAuthorization']>;
-	let getSessionAccounts: jest.SpiedFunction<EnableBankingClient['getSessionAccounts']>;
-	let getAccountBalances: jest.SpiedFunction<EnableBankingClient['getAccountBalances']>;
-	let getAccountTransactions: jest.SpiedFunction<EnableBankingClient['getAccountTransactions']>;
-	const sessionAccountIdsBySession = new Map<string, string[]>();
-
-	beforeAll(async () => {
-		app = getApp();
-		httpServer = app.getHttpServer();
-		const seededAccount = await app.get(AccountService).findByEmail(VERIFIED_ACCOUNT_EMAIL);
-		if (!seededAccount) throw new Error('Test account was not seeded.');
-		account = seededAccount;
-
-		fixtures = new BankingFixtures(app);
-		bankConnectionRepository = fixtures.connections;
-		bankAccountRepository = fixtures.bankAccounts;
-		bankTransactionRepository = fixtures.transactions;
-		redis = app.get<Redis>(REDIS);
-		enableBankingClient = app.get(EnableBankingClient);
-		getAspsps = jest.spyOn(enableBankingClient, 'getAspsps');
-		startAuthorization = jest.spyOn(enableBankingClient, 'startAuthorization');
-		jest.spyOn(enableBankingClient, 'createSession');
-		getSessionAccounts = jest.spyOn(enableBankingClient, 'getSessionAccounts');
-		getSessionAccounts.mockImplementation(async (sessionId) => ({
-			status: 'AUTHORIZED',
-			accountIds: sessionAccountIdsBySession.get(sessionId) ?? [],
-		}));
-		getAccountBalances = jest.spyOn(enableBankingClient, 'getAccountBalances');
-		getAccountTransactions = jest.spyOn(enableBankingClient, 'getAccountTransactions');
-		jest.spyOn(enableBankingClient, 'deleteSession').mockResolvedValue(undefined);
-
-		getAspsps.mockResolvedValue([
-			{
-				name: 'ABN AMRO',
-				country: 'NL',
-				maximumConsentValiditySeconds: 60 * 60 * 24 * 90,
-			},
-		]);
-		startAuthorization.mockResolvedValue({
-			url: 'https://auth.example.test/authorize',
-			authorizationId: randomUUID(),
-		});
-
-		verifiedAgent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
-
-		await bankConnectionRepository
-			.createQueryBuilder()
-			.delete()
-			.where('accountId = :accountId', {accountId: account.id})
-			.execute();
+	beforeAll(() => {
+		({accountRows, transactionRows} = bankingRepositories());
 	});
 
 	beforeEach(async () => {
-		await redis.del('banking:aspsp-catalog:NL');
-	});
-
-	afterAll(async () => {
-		await bankConnectionRepository
-			.createQueryBuilder()
-			.delete()
-			.where('accountId = :accountId', {accountId: account.id})
-			.execute();
 		jest.restoreAllMocks();
+		provider = await mockBankProvider();
 	});
 
 	it('books a pending payment into the same row and keeps its category; only a changed description sets an AI or skipped row back to waiting for the model', async () => {
-		const {connection, bankAccount} = await createAuthorizedConnection('pending-booked-session');
+		const {agent, connection, bankAccount} = await connectBank(provider);
 		const pending = {
 			entry_reference: 'pending-booked-entry',
 			transaction_amount: {amount: '12.50', currency: 'EUR'},
@@ -131,19 +56,21 @@ describe('BankConnectionController', () => {
 			entry_reference: 'pending-booked-skipped-entry',
 			remittance_information: ['Example Kiosk card payment'],
 		};
-		expect(await synchronizeProviderRows(connection.id, [pending, pendingAi, pendingSkipped])).toMatchObject({
+		expect(
+			await synchronizeProviderRows(provider, connection.id, [pending, pendingAi, pendingSkipped]),
+		).toMatchObject({
 			status: 'SUCCEEDED',
 			transactionsAdded: 3,
 		});
-		const stored = await bankTransactionRepository.findOneByOrFail({
+		const stored = await transactionRows.findOneByOrFail({
 			bankAccountId: bankAccount.id,
 			entryReference: pending.entry_reference,
 		});
-		const storedAi = await bankTransactionRepository.findOneByOrFail({
+		const storedAi = await transactionRows.findOneByOrFail({
 			bankAccountId: bankAccount.id,
 			entryReference: pendingAi.entry_reference,
 		});
-		const storedSkipped = await bankTransactionRepository.findOneByOrFail({
+		const storedSkipped = await transactionRows.findOneByOrFail({
 			bankAccountId: bankAccount.id,
 			entryReference: pendingSkipped.entry_reference,
 		});
@@ -154,30 +81,31 @@ describe('BankConnectionController', () => {
 			valueDate: '2026-08-24',
 			valueDateFilled: true,
 		});
-		await bankTransactionRepository.update(stored.id, {
-			category: 'GROCERIES',
-			categorySource: 'MANUAL',
-			categoryStatus: 'COMPLETED',
-		});
-		await bankTransactionRepository.update(storedAi.id, {
+		await agent.patch(`/bank-transactions/${stored.id}/category`).send({category: 'GROCERIES'}).expect(200);
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the categorization job is off in tests, so its results are set here.
+		await transactionRows.update(storedAi.id, {
 			category: 'GROCERIES',
 			categorySource: 'AI',
 			categoryStatus: 'COMPLETED',
 			categoryAppliedInputHash: storedAi.categoryInputHash,
 		});
-		await bankTransactionRepository.update(storedSkipped.id, {category: null, categoryStatus: 'SKIPPED'});
+		await transactionRows.update(storedSkipped.id, {category: null, categoryStatus: 'SKIPPED'});
 		const booked = {...pending, status: 'BOOK', booking_date: '2026-08-26', value_date: '2026-08-27'};
 		const bookedAi = {...pendingAi, status: 'BOOK', booking_date: '2026-08-26', value_date: '2026-08-27'};
 		const bookedSkipped = {...pendingSkipped, status: 'BOOK', booking_date: '2026-08-26', value_date: '2026-08-27'};
-		expect(await synchronizeProviderRows(connection.id, [booked, bookedAi, bookedSkipped])).toMatchObject({
-			status: 'SUCCEEDED',
-			transactionsAdded: 0,
-		});
-		expect(await synchronizeProviderRows(connection.id, [booked, bookedAi, bookedSkipped])).toMatchObject({
-			status: 'SUCCEEDED',
-			transactionsAdded: 0,
-		});
-		const rows = await bankTransactionRepository.findBy({bankAccountId: bankAccount.id});
+		expect(await synchronizeProviderRows(provider, connection.id, [booked, bookedAi, bookedSkipped])).toMatchObject(
+			{
+				status: 'SUCCEEDED',
+				transactionsAdded: 0,
+			},
+		);
+		expect(await synchronizeProviderRows(provider, connection.id, [booked, bookedAi, bookedSkipped])).toMatchObject(
+			{
+				status: 'SUCCEEDED',
+				transactionsAdded: 0,
+			},
+		);
+		const rows = await transactionRows.findBy({bankAccountId: bankAccount.id});
 		expect(rows).toHaveLength(3);
 		const byId = new Map(rows.map((row) => [row.id, row]));
 		expect(byId.get(stored.id)).toMatchObject({
@@ -200,25 +128,25 @@ describe('BankConnectionController', () => {
 			categoryInputHash: storedAi.categoryInputHash,
 		});
 		expect(byId.get(storedSkipped.id)).toMatchObject({category: null, categoryStatus: 'SKIPPED'});
-		const response = await verifiedAgent.get(`/bank-connections/${connection.id}/transactions`).expect(200);
+		const response = await agent.get(`/bank-connections/${connection.id}/transactions`).expect(200);
 		expect(response.body.transactions.map(({id}: {id: string}) => id).sort()).toEqual(
 			[stored.id, storedAi.id, storedSkipped.id].sort(),
 		);
 
 		const described = (row: typeof booked) => ({...row, remittance_information: ['Example Pharmacy card payment']});
-		await synchronizeProviderRows(connection.id, [
+		await synchronizeProviderRows(provider, connection.id, [
 			described(booked),
 			described(bookedAi),
 			described(bookedSkipped),
 		]);
-		const rechecked = await bankTransactionRepository.findOneByOrFail({id: storedAi.id});
+		const rechecked = await transactionRows.findOneByOrFail({id: storedAi.id});
 		expect(rechecked).toMatchObject({category: 'GROCERIES', categorySource: 'AI', categoryStatus: 'PENDING'});
 		expect(rechecked.categoryInputHash).not.toBe(storedAi.categoryInputHash);
-		expect(await bankTransactionRepository.findOneByOrFail({id: storedSkipped.id})).toMatchObject({
+		expect(await transactionRows.findOneByOrFail({id: storedSkipped.id})).toMatchObject({
 			category: null,
 			categoryStatus: 'PENDING',
 		});
-		expect(await bankTransactionRepository.findOneByOrFail({id: stored.id})).toMatchObject({
+		expect(await transactionRows.findOneByOrFail({id: stored.id})).toMatchObject({
 			category: 'GROCERIES',
 			categorySource: 'MANUAL',
 			categoryStatus: 'COMPLETED',
@@ -226,15 +154,8 @@ describe('BankConnectionController', () => {
 	});
 
 	it('leaves a row the categorization worker holds unchanged on re-sync unless it becomes a currency exchange', async () => {
-		const {connection, bankAccounts} = await createAuthorizedConnectionFixture('held-categorization-session', [
-			{providerAccountId: 'sync-provider-account', identificationHash: 'hash-held-categorization'},
-			{
-				providerAccountId: 'sync-provider-account-gbp',
-				identificationHash: 'hash-held-categorization-gbp',
-				currency: 'GBP',
-			},
-		]);
-		const [payment, exchange, added] = makeTransactions('held-categorization').map((transaction) => ({
+		const {connection, bankAccounts} = await connectBank(provider, {accounts: [{}, {currency: 'GBP'}]});
+		const [payment, exchange, added] = sampleTransactions('held-categorization').map((transaction) => ({
 			...transaction,
 			creditDebitIndicator: 'DBIT' as const,
 		}));
@@ -250,15 +171,16 @@ describe('BankConnectionController', () => {
 			eurTransactions: EnableBankingTransaction[],
 			gbpTransactions: EnableBankingTransaction[],
 		) => {
-			getAccountBalances.mockResolvedValue([]);
-			answerTransactionsByAccount({
-				'sync-provider-account': eurTransactions,
-				'sync-provider-account-gbp': gbpTransactions,
-			});
+			provider.getAccountTransactions.mockImplementation(async (accountId) =>
+				fetchedTransactions(
+					accountId === bankAccounts[0].providerAccountId ? eurTransactions : gbpTransactions,
+				),
+			);
 			return synchronizeDue(connection.id);
 		};
 		expect(await synchronize([payment, exchange], [])).toMatchObject({status: 'SUCCEEDED', transactionsAdded: 2});
-		await bankTransactionRepository.update(
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the categorization job is off in tests, so its claim on the rows is set here.
+		await transactionRows.update(
 			{bankAccountId: bankAccounts[0].id},
 			{categoryStatus: 'PROCESSING', categoryUpdatedAt: new Date()},
 		);
@@ -274,7 +196,7 @@ describe('BankConnectionController', () => {
 			),
 		).toMatchObject({status: 'SUCCEEDED', transactionsAdded: 2});
 
-		const rows = await bankTransactionRepository.findBy({bankAccountId: bankAccounts[0].id});
+		const rows = await transactionRows.findBy({bankAccountId: bankAccounts[0].id});
 		expect(rows).toHaveLength(3);
 		expect(rows.find(({entryReference}) => entryReference === payment.entryReference)).toMatchObject({
 			description: payment.description,
@@ -293,28 +215,25 @@ describe('BankConnectionController', () => {
 		['missing-reference stale pending input', undefined],
 		['same-reference stale pending input', 'payment-a'],
 	])('reserves the booked owner identity key for %s', async (_scenario, entryReference) => {
-		const {connection, bankAccount} = await createAuthorizedConnection('reserved-booked-key-session');
+		const {agent, connection, bankAccount} = await connectBank(provider);
 		const pending: EnableBankingTransaction = {
-			...makeTransactions('reserved-booked-key')[0],
+			...sampleTransactions('reserved-booked-key')[0],
 			providerTransactionId: undefined,
 			entryReference: 'payment-a',
 			transactionDate: undefined,
 			valueDate: undefined,
 			status: 'PDNG',
 		};
-		const synchronize = (transaction: EnableBankingTransaction) => synchronizeQueued(connection.id, [transaction]);
+		const synchronize = (transaction: EnableBankingTransaction) =>
+			synchronizeQueued(provider, connection.id, [transaction]);
 		expect(await synchronize(pending)).toMatchObject({status: 'SUCCEEDED', transactionsAdded: 1});
-		const stored = await bankTransactionRepository.findOneByOrFail({bankAccountId: bankAccount.id});
-		await bankTransactionRepository.update(stored.id, {
-			category: 'GROCERIES',
-			categorySource: 'MANUAL',
-			categoryStatus: 'COMPLETED',
-		});
+		const stored = await transactionRows.findOneByOrFail({bankAccountId: bankAccount.id});
+		await agent.patch(`/bank-transactions/${stored.id}/category`).send({category: 'GROCERIES'}).expect(200);
 		expect(await synchronize({...pending, status: 'BOOK', valueDate: '2026-08-27'})).toMatchObject({
 			status: 'SUCCEEDED',
 			transactionsAdded: 0,
 		});
-		const booked = await bankTransactionRepository.findOneByOrFail({id: stored.id});
+		const booked = await transactionRows.findOneByOrFail({id: stored.id});
 		expect(booked).toMatchObject({
 			stableIdentityKey: stored.stableIdentityKey,
 			transactionStatus: 'BOOK',
@@ -329,9 +248,9 @@ describe('BankConnectionController', () => {
 			status: 'SUCCEEDED',
 			transactionsAdded: 1,
 		});
-		const rows = await bankTransactionRepository.findBy({bankAccountId: bankAccount.id});
+		const rows = await transactionRows.findBy({bankAccountId: bankAccount.id});
 		expect(rows).toHaveLength(2);
-		expect(await bankTransactionRepository.findOneByOrFail({id: stored.id})).toEqual(booked);
+		expect(await transactionRows.findOneByOrFail({id: stored.id})).toEqual(booked);
 		const newPending = rows.find(({id}) => id !== stored.id)!;
 		expect(newPending).toMatchObject({
 			entryReference: entryReference ?? null,
@@ -344,35 +263,35 @@ describe('BankConnectionController', () => {
 			status: 'SUCCEEDED',
 			transactionsAdded: 0,
 		});
-		expect(await bankTransactionRepository.countBy({bankAccountId: bankAccount.id})).toBe(2);
-		expect(await bankTransactionRepository.findOneByOrFail({id: stored.id})).toEqual(booked);
+		expect(await transactionRows.countBy({bankAccountId: bankAccount.id})).toBe(2);
+		expect(await transactionRows.findOneByOrFail({id: stored.id})).toEqual(booked);
 	});
 
 	it('keeps the repeated pending payment the bank still sends when its twin books', async () => {
-		const {connection, bankAccount} = await createAuthorizedConnection('ambiguous-pending-session');
+		const {connection, bankAccount} = await connectBank(provider);
 		const pending: EnableBankingTransaction = {
-			...makeTransactions('ambiguous-pending')[0],
+			...sampleTransactions('ambiguous-pending')[0],
 			providerTransactionId: undefined,
 			transactionDate: undefined,
 			valueDate: undefined,
 			status: 'PDNG',
 		};
-		getAccountBalances.mockResolvedValueOnce(makeBalances());
-		getAccountTransactions.mockResolvedValueOnce(fetchedTransactions([pending, pending]));
-		expect(await app.get(BankingSyncService).synchronizeAutomatically(connection.id)).toMatchObject({
+		provider.getAccountBalances.mockResolvedValueOnce(sampleBalances());
+		provider.getAccountTransactions.mockResolvedValueOnce(fetchedTransactions([pending, pending]));
+		expect(await synchronizeDue(connection.id)).toMatchObject({
 			status: 'SUCCEEDED',
 			transactionsAdded: 2,
 		});
-		const stored = await bankTransactionRepository.findBy({bankAccountId: bankAccount.id});
-		getAccountBalances.mockResolvedValueOnce(makeBalances());
-		getAccountTransactions.mockResolvedValueOnce(
+		const stored = await transactionRows.findBy({bankAccountId: bankAccount.id});
+		provider.getAccountBalances.mockResolvedValueOnce(sampleBalances());
+		provider.getAccountTransactions.mockResolvedValueOnce(
 			fetchedTransactions([{...pending, status: 'BOOK', valueDate: '2026-08-27'}, pending]),
 		);
 		expect(await synchronizeDue(connection.id)).toMatchObject({
 			status: 'SUCCEEDED',
 			transactionsAdded: 1,
 		});
-		const rows = await bankTransactionRepository.findBy({bankAccountId: bankAccount.id});
+		const rows = await transactionRows.findBy({bankAccountId: bankAccount.id});
 		expect(rows.map(({transactionStatus}) => transactionStatus).sort()).toEqual(['BOOK', 'PDNG']);
 		const stillPending = rows.find(({transactionStatus}) => transactionStatus === 'PDNG')!;
 		expect(stored.map(({id}) => id)).toContain(stillPending.id);
@@ -382,37 +301,25 @@ describe('BankConnectionController', () => {
 	});
 
 	it('removes pending rows missing from a complete fetch and keeps pending own transfers out of totals, so totals count each payment once', async () => {
-		const {connection, bankAccount} = await createAuthorizedConnection('pending-lifecycle-session');
+		const {agent, connection, bankAccount} = await connectBank(provider);
 		const firstDay = addDays(dateInAppTimeZone(new Date()), -30);
 		const day = (offset: number) => addDays(firstDay, offset);
 		const savingsIban = 'GB33BUKB20201555555555';
 		const holderName = 'Example Savings Holder';
-		const {connection: savingsConnection, bankAccounts: savingsAccounts} = await createAuthorizedConnectionFixture(
-			'pending-lifecycle-savings-session',
-			[
+		const savings = await storeBankData(agent, {
+			bankName: 'Example Savings Bank',
+			accounts: [
 				{
-					providerAccountId: 'pending-lifecycle-savings',
-					identificationHash: 'hash-pending-lifecycle-savings',
 					iban: savingsIban,
 					name: holderName,
+					transactions: [
+						{amount: '40.00', bookingDate: day(1)},
+						{amount: '60.00', bookingDate: day(1)},
+					],
 				},
 			],
-			'Example Savings Bank',
-		);
-		const savingsLeg = await fixtures.createTransaction(savingsAccounts[0], {
-			providerTransactionId: 'pending-lifecycle-savings-leg',
-			amount: '40.00',
-			creditDebitIndicator: 'CRDT',
-			bookingDate: day(1),
-			description: null,
 		});
-		const savingsReleasedLeg = await fixtures.createTransaction(savingsAccounts[0], {
-			providerTransactionId: 'pending-lifecycle-savings-released-leg',
-			amount: '60.00',
-			creditDebitIndicator: 'CRDT',
-			bookingDate: day(1),
-			description: null,
-		});
+		const [savingsLegId, savingsReleasedLegId] = savings.bankAccounts[0].transactionIds;
 		const row = (
 			reference: string,
 			amount: string,
@@ -457,7 +364,7 @@ describe('BankConnectionController', () => {
 		});
 		const ownTransferState = async () =>
 			Object.fromEntries(
-				(await bankTransactionRepository.findBy({bankAccountId: bankAccount.id}))
+				(await transactionRows.findBy({bankAccountId: bankAccount.id}))
 					.filter(({entryReference}) => entryReference !== null && /transfer|card/.test(entryReference))
 					.map(({entryReference, transactionStatus, ownTransferEvidence, ownTransferCounterpartId}) => [
 						entryReference,
@@ -466,145 +373,131 @@ describe('BankConnectionController', () => {
 			);
 		const totals = async () =>
 			(
-				await verifiedAgent
+				await agent
 					.get('/bank-transactions/totals')
 					.query({'filter[bankAccountIds][]': bankAccount.id})
 					.expect(200)
 			).body;
-		const accounts = app.get(DataSource).getRepository(Account);
-		await accounts.update({id: account.id}, {baseCurrency: 'EUR'});
-		try {
-			const firstFetch = [
-				booked,
-				hold,
-				tipPending,
-				transferPending,
-				releasedTransferPending,
-				namedTransferPending,
-				cardPending,
-			];
-			const firstRun = await synchronizeProviderRows(connection.id, firstFetch);
-			expect(firstRun).toMatchObject({status: 'SUCCEEDED', transactionsAdded: 7});
-			const coverage = async () => {
-				const {syncCoveredFrom, syncCoveredThrough} = await bankAccountRepository.findOneByOrFail({
-					id: bankAccount.id,
-				});
-				return [syncCoveredFrom, syncCoveredThrough];
-			};
-			expect(await coverage()).toEqual([day(1), firstRun!.requestedTo]);
-			expect(await totals()).toMatchObject({count: 7, spending: '85.00', income: '0.00'});
-			const releasedTransfer = await bankTransactionRepository.findOneByOrFail({
-				bankAccountId: bankAccount.id,
-				entryReference: 'lifecycle-released-transfer',
+		const firstFetch = [
+			booked,
+			hold,
+			tipPending,
+			transferPending,
+			releasedTransferPending,
+			namedTransferPending,
+			cardPending,
+		];
+		const firstRun = await synchronizeProviderRows(provider, connection.id, firstFetch);
+		expect(firstRun).toMatchObject({status: 'SUCCEEDED', transactionsAdded: 7});
+		const coverage = async () => {
+			const {syncCoveredFrom, syncCoveredThrough} = await accountRows.findOneByOrFail({
+				id: bankAccount.id,
 			});
-			const pendingTransfer = await bankTransactionRepository.findOneByOrFail({
-				bankAccountId: bankAccount.id,
-				entryReference: 'lifecycle-transfer',
-			});
-			expect(await ownTransferState()).toEqual({
-				'lifecycle-transfer': {
-					transactionStatus: 'PDNG',
-					ownTransferEvidence: 'IBAN',
-					ownTransferCounterpartId: savingsLeg.id,
-				},
-				'lifecycle-released-transfer': {
-					transactionStatus: 'PDNG',
-					ownTransferEvidence: 'IBAN',
-					ownTransferCounterpartId: savingsReleasedLeg.id,
-				},
-				'lifecycle-named-transfer': {
-					transactionStatus: 'PDNG',
-					ownTransferEvidence: 'NAME',
-					ownTransferCounterpartId: null,
-				},
-				'lifecycle-card': {
-					transactionStatus: 'PDNG',
-					ownTransferEvidence: null,
-					ownTransferCounterpartId: null,
-				},
-			});
-			expect(await bankTransactionRepository.findOneByOrFail({id: savingsLeg.id})).toMatchObject({
+			return [syncCoveredFrom, syncCoveredThrough];
+		};
+		expect(await coverage()).toEqual([day(1), firstRun!.requestedTo]);
+		expect(await totals()).toMatchObject({count: 7, spending: '85.00', income: '0.00'});
+		const releasedTransfer = await transactionRows.findOneByOrFail({
+			bankAccountId: bankAccount.id,
+			entryReference: 'lifecycle-released-transfer',
+		});
+		const pendingTransfer = await transactionRows.findOneByOrFail({
+			bankAccountId: bankAccount.id,
+			entryReference: 'lifecycle-transfer',
+		});
+		expect(await ownTransferState()).toEqual({
+			'lifecycle-transfer': {
+				transactionStatus: 'PDNG',
 				ownTransferEvidence: 'IBAN',
-				ownTransferCounterpartId: pendingTransfer.id,
-			});
-			expect(await bankTransactionRepository.findOneByOrFail({id: savingsReleasedLeg.id})).toMatchObject({
+				ownTransferCounterpartId: savingsLegId,
+			},
+			'lifecycle-released-transfer': {
+				transactionStatus: 'PDNG',
 				ownTransferEvidence: 'IBAN',
-				ownTransferCounterpartId: releasedTransfer.id,
-			});
-
-			const unreadable = {entry_reference: 'lifecycle-unreadable', transaction_amount: {currency: 'EUR'}};
-			await bankAccountRepository.update(bankAccount.id, {syncCoveredThrough: day(10)});
-			expect(await synchronizeProviderRows(connection.id, [booked, unreadable])).toMatchObject({
-				status: 'PARTIAL',
-				transactionsAdded: 0,
-			});
-			expect(await totals()).toMatchObject({count: 7, spending: '85.00'});
-			expect(await coverage()).toEqual([day(1), day(10)]);
-
-			expect(
-				await synchronizeProviderRows(connection.id, [
-					booked,
-					tipBooked,
-					transferBooked,
-					namedTransferBooked,
-					cardPending,
-				]),
-			).toMatchObject({
-				status: 'SUCCEEDED',
-				transactionsAdded: 2,
-			});
-			expect(getAccountTransactions.mock.lastCall?.[1]).toMatchObject({dateFrom: firstDay});
-			expect(await coverage()).toEqual([firstDay, firstRun!.requestedTo]);
-			const rows = await bankTransactionRepository.findBy({bankAccountId: bankAccount.id});
-			expect(rows.map(({amount, transactionStatus}) => [amount, transactionStatus]).sort()).toEqual([
-				['-10.00000000', 'BOOK'],
-				['-15.00000000', 'BOOK'],
-				['-23.00000000', 'BOOK'],
-				['-40.00000000', 'BOOK'],
-				['-5.00000000', 'PDNG'],
-			]);
-			const bookedTransfer = rows.find(({entryReference}) => entryReference === 'lifecycle-transfer-booked')!;
-			expect(await ownTransferState()).toEqual({
-				'lifecycle-transfer-booked': {
-					transactionStatus: 'BOOK',
-					ownTransferEvidence: 'IBAN',
-					ownTransferCounterpartId: savingsLeg.id,
-				},
-				'lifecycle-named-transfer': {
-					transactionStatus: 'BOOK',
-					ownTransferEvidence: 'NAME',
-					ownTransferCounterpartId: null,
-				},
-				'lifecycle-card': {
-					transactionStatus: 'PDNG',
-					ownTransferEvidence: null,
-					ownTransferCounterpartId: null,
-				},
-			});
-			expect(await bankTransactionRepository.findOneByOrFail({id: savingsLeg.id})).toMatchObject({
-				ownTransferEvidence: 'IBAN',
-				ownTransferCounterpartId: bookedTransfer.id,
-			});
-			expect(await bankTransactionRepository.findOneByOrFail({id: savingsReleasedLeg.id})).toMatchObject({
+				ownTransferCounterpartId: savingsReleasedLegId,
+			},
+			'lifecycle-named-transfer': {
+				transactionStatus: 'PDNG',
+				ownTransferEvidence: 'NAME',
+				ownTransferCounterpartId: null,
+			},
+			'lifecycle-card': {
+				transactionStatus: 'PDNG',
 				ownTransferEvidence: null,
 				ownTransferCounterpartId: null,
-			});
-			expect(await totals()).toMatchObject({count: 5, spending: '38.00'});
-		} finally {
-			await accounts.update({id: account.id}, {baseCurrency: null});
-			await bankConnectionRepository.delete({id: savingsConnection.id});
-		}
+			},
+		});
+		expect(await transactionRows.findOneByOrFail({id: savingsLegId})).toMatchObject({
+			ownTransferEvidence: 'IBAN',
+			ownTransferCounterpartId: pendingTransfer.id,
+		});
+		expect(await transactionRows.findOneByOrFail({id: savingsReleasedLegId})).toMatchObject({
+			ownTransferEvidence: 'IBAN',
+			ownTransferCounterpartId: releasedTransfer.id,
+		});
+
+		const unreadable = {entry_reference: 'lifecycle-unreadable', transaction_amount: {currency: 'EUR'}};
+		await accountRows.update(bankAccount.id, {syncCoveredThrough: day(10)});
+		expect(await synchronizeProviderRows(provider, connection.id, [booked, unreadable])).toMatchObject({
+			status: 'PARTIAL',
+			transactionsAdded: 0,
+		});
+		expect(await totals()).toMatchObject({count: 7, spending: '85.00'});
+		expect(await coverage()).toEqual([day(1), day(10)]);
+
+		expect(
+			await synchronizeProviderRows(provider, connection.id, [
+				booked,
+				tipBooked,
+				transferBooked,
+				namedTransferBooked,
+				cardPending,
+			]),
+		).toMatchObject({
+			status: 'SUCCEEDED',
+			transactionsAdded: 2,
+		});
+		expect(provider.getAccountTransactions.mock.lastCall?.[1]).toMatchObject({dateFrom: firstDay});
+		expect(await coverage()).toEqual([firstDay, firstRun!.requestedTo]);
+		const rows = await transactionRows.findBy({bankAccountId: bankAccount.id});
+		expect(rows.map(({amount, transactionStatus}) => [amount, transactionStatus]).sort()).toEqual([
+			['-10.00000000', 'BOOK'],
+			['-15.00000000', 'BOOK'],
+			['-23.00000000', 'BOOK'],
+			['-40.00000000', 'BOOK'],
+			['-5.00000000', 'PDNG'],
+		]);
+		const bookedTransfer = rows.find(({entryReference}) => entryReference === 'lifecycle-transfer-booked')!;
+		expect(await ownTransferState()).toEqual({
+			'lifecycle-transfer-booked': {
+				transactionStatus: 'BOOK',
+				ownTransferEvidence: 'IBAN',
+				ownTransferCounterpartId: savingsLegId,
+			},
+			'lifecycle-named-transfer': {
+				transactionStatus: 'BOOK',
+				ownTransferEvidence: 'NAME',
+				ownTransferCounterpartId: null,
+			},
+			'lifecycle-card': {
+				transactionStatus: 'PDNG',
+				ownTransferEvidence: null,
+				ownTransferCounterpartId: null,
+			},
+		});
+		expect(await transactionRows.findOneByOrFail({id: savingsLegId})).toMatchObject({
+			ownTransferEvidence: 'IBAN',
+			ownTransferCounterpartId: bookedTransfer.id,
+		});
+		expect(await transactionRows.findOneByOrFail({id: savingsReleasedLegId})).toMatchObject({
+			ownTransferEvidence: null,
+			ownTransferCounterpartId: null,
+		});
+		expect(await totals()).toMatchObject({count: 5, spending: '38.00'});
 	});
 
 	it('keeps stored transaction ids when a re-sync adds rows, changes a reference or edits look-alike rows', async () => {
-		const {connection, bankAccounts} = await createAuthorizedConnectionFixture('stable-id-session', [
-			{
-				providerAccountId: 'stable-id-account',
-				identificationHash: 'hash-stable-id-account',
-				currency: 'EUR',
-				name: 'Jane Example',
-			},
-		]);
+		const {agent, connection, bankAccounts} = await connectBank(provider, {accounts: [{name: 'Jane Example'}]});
 		const storedPayment: EnableBankingTransaction = {
 			providerTransactionId: 'stable-id-stored',
 			entryReference: 'entry-stable-id-stored',
@@ -639,205 +532,70 @@ describe('BankConnectionController', () => {
 			counterpartyName,
 		}));
 
-		try {
-			getAccountBalances.mockResolvedValue([]);
-			getAccountTransactions.mockResolvedValueOnce(fetchedTransactions([storedPayment, ...lookAlikes]));
-			await app.get(BankingSyncService).synchronizeAutomatically(connection.id);
-			const {id, createdAt} = await bankTransactionRepository.findOneByOrFail({
-				providerTransactionId: storedPayment.providerTransactionId,
-			});
-			const lookAlikeIds = new Map(
-				(await bankTransactionRepository.findBy({bankAccountId: bankAccounts[0].id, amount: '-3.50'})).map(
-					(row) => [row.counterpartyName, row.id],
+		provider.getAccountTransactions.mockResolvedValueOnce(fetchedTransactions([storedPayment, ...lookAlikes]));
+		await synchronizeDue(connection.id);
+		const {id, createdAt} = await transactionRows.findOneByOrFail({
+			bankAccountId: bankAccounts[0].id,
+			providerTransactionId: storedPayment.providerTransactionId,
+		});
+		const lookAlikeIds = new Map(
+			(await transactionRows.findBy({bankAccountId: bankAccounts[0].id, amount: '-3.50'})).map((row) => [
+				row.counterpartyName,
+				row.id,
+			]),
+		);
+		// Enable Banking: sends no time of day.
+		const sameDayOrder = async () => {
+			const listed = await agent.get(`/bank-connections/${connection.id}/transactions?limit=10`).expect(200);
+			return (listed.body.transactions as Array<{id: string}>).flatMap(({id}) =>
+				[...lookAlikeIds].flatMap(([counterpartyName, lookAlikeId]) =>
+					lookAlikeId === id ? [counterpartyName] : [],
 				),
 			);
-			// Enable Banking: sends no time of day.
-			const sameDayOrder = async () => {
-				const listed = await verifiedAgent
-					.get(`/bank-connections/${connection.id}/transactions?limit=10`)
-					.expect(200);
-				return (listed.body.transactions as Array<{id: string}>).flatMap(({id}) =>
-					[...lookAlikeIds].flatMap(([counterpartyName, lookAlikeId]) =>
-						lookAlikeId === id ? [counterpartyName] : [],
-					),
-				);
-			};
-			const bankOrder = lookAlikes.map(({counterpartyName}) => counterpartyName);
-			expect(await sameDayOrder()).toEqual(bankOrder);
+		};
+		const bankOrder = lookAlikes.map(({counterpartyName}) => counterpartyName);
+		expect(await sameDayOrder()).toEqual(bankOrder);
 
-			// Enable Banking: lists the newest booking first.
-			getAccountTransactions.mockResolvedValueOnce(
-				fetchedTransactions([newPayment, storedPayment, ...lookAlikes]),
-			);
-			await expect(synchronizeDue(connection.id)).resolves.toMatchObject({
-				status: 'SUCCEEDED',
-				transactionsAdded: 1,
+		// Enable Banking: lists the newest booking first.
+		provider.getAccountTransactions.mockResolvedValueOnce(
+			fetchedTransactions([newPayment, storedPayment, ...lookAlikes]),
+		);
+		await expect(synchronizeDue(connection.id)).resolves.toMatchObject({
+			status: 'SUCCEEDED',
+			transactionsAdded: 1,
+		});
+
+		expect(
+			await transactionRows.findOneByOrFail({
+				bankAccountId: bankAccounts[0].id,
+				providerTransactionId: storedPayment.providerTransactionId,
+			}),
+		).toMatchObject({id, createdAt});
+		const storedCount = await transactionRows.countBy({bankAccountId: bankAccounts[0].id});
+
+		provider.getAccountTransactions.mockResolvedValueOnce(
+			fetchedTransactions([
+				newPayment,
+				{...storedPayment, entryReference: 'entry-stable-id-renamed'},
+				...lookAlikes.toReversed().map((lookAlike) => ({
+					...lookAlike,
+					description: `${lookAlike.counterpartyName} 22.08 Exampletown`,
+				})),
+			]),
+		);
+		await expect(synchronizeDue(connection.id)).resolves.toMatchObject({
+			status: 'SUCCEEDED',
+			transactionsAdded: 0,
+		});
+		const rows = await transactionRows.findBy({bankAccountId: bankAccounts[0].id});
+		expect(rows).toHaveLength(storedCount);
+		expect(rows.find(({id: rowId}) => rowId === id)).toMatchObject({entryReference: 'entry-stable-id-renamed'});
+		for (const [counterpartyName, lookAlikeId] of lookAlikeIds) {
+			expect(rows.find(({id: rowId}) => rowId === lookAlikeId)).toMatchObject({
+				counterpartyName,
+				description: `${counterpartyName} 22.08 Exampletown`,
 			});
-
-			expect(
-				await bankTransactionRepository.findOneByOrFail({
-					providerTransactionId: storedPayment.providerTransactionId,
-				}),
-			).toMatchObject({id, createdAt});
-			const storedCount = await bankTransactionRepository.countBy({bankAccountId: bankAccounts[0].id});
-
-			getAccountTransactions.mockResolvedValueOnce(
-				fetchedTransactions([
-					newPayment,
-					{...storedPayment, entryReference: 'entry-stable-id-renamed'},
-					...lookAlikes.toReversed().map((lookAlike) => ({
-						...lookAlike,
-						description: `${lookAlike.counterpartyName} 22.08 Exampletown`,
-					})),
-				]),
-			);
-			await expect(synchronizeDue(connection.id)).resolves.toMatchObject({
-				status: 'SUCCEEDED',
-				transactionsAdded: 0,
-			});
-			const rows = await bankTransactionRepository.findBy({bankAccountId: bankAccounts[0].id});
-			expect(rows).toHaveLength(storedCount);
-			expect(rows.find(({id: rowId}) => rowId === id)).toMatchObject({entryReference: 'entry-stable-id-renamed'});
-			for (const [counterpartyName, lookAlikeId] of lookAlikeIds) {
-				expect(rows.find(({id: rowId}) => rowId === lookAlikeId)).toMatchObject({
-					counterpartyName,
-					description: `${counterpartyName} 22.08 Exampletown`,
-				});
-			}
-			expect(await sameDayOrder()).toEqual(bankOrder);
-		} finally {
-			await bankConnectionRepository.delete(connection.id);
 		}
+		expect(await sameDayOrder()).toEqual(bankOrder);
 	});
-
-	type BankAccountFixture = {
-		providerAccountId: string;
-		identificationHash: string;
-		details?: string;
-		currency?: string;
-		iban?: string;
-		name?: string;
-	};
-
-	async function synchronizeQueued(connectionId: string, transactions: EnableBankingTransaction[]) {
-		getAccountBalances.mockResolvedValueOnce(makeBalances());
-		getAccountTransactions.mockResolvedValueOnce(fetchedTransactions(transactions));
-		return synchronizeDue(connectionId);
-	}
-
-	async function synchronizeProviderRows(connectionId: string, rows: Array<Record<string, unknown>>) {
-		getAccountBalances.mockResolvedValueOnce(makeBalances());
-		const transport = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-			const parsed = new URL(String(url));
-			if (parsed.origin !== 'https://provider.example.test' || !parsed.pathname.endsWith('/transactions'))
-				throw new Error('Unexpected provider request');
-			return new Response(JSON.stringify({transactions: rows}), {status: 200});
-		});
-		getAccountTransactions.mockImplementationOnce((...args) =>
-			EnableBankingClient.prototype.getAccountTransactions.call(enableBankingClient, ...args),
-		);
-		try {
-			return await synchronizeDue(connectionId);
-		} finally {
-			transport.mockRestore();
-		}
-	}
-
-	async function synchronizeDue(connectionId: string) {
-		await bankConnectionRepository.update(connectionId, {
-			nextSyncAt: new Date(Date.now() - 1),
-			syncStatus: 'QUEUED',
-		});
-		return app.get(BankingSyncService).synchronizeAutomatically(connectionId);
-	}
-
-	async function createAuthorizedConnection(providerSessionId: string) {
-		const {connection, bankAccounts} = await createAuthorizedConnectionFixture(providerSessionId, [
-			{
-				providerAccountId: 'sync-provider-account',
-				identificationHash: `hash-${providerSessionId}`,
-				details: 'Test account',
-			},
-		]);
-		return {connection, bankAccount: bankAccounts[0]};
-	}
-
-	function answerTransactionsByAccount(transactionsByAccount: Record<string, EnableBankingTransaction[]>) {
-		const answer = async (accountId: string) => fetchedTransactions(transactionsByAccount[accountId]);
-		Object.keys(transactionsByAccount).forEach(() => getAccountTransactions.mockImplementationOnce(answer));
-	}
-
-	async function createAuthorizedConnectionFixture(
-		providerSessionId: string,
-		bankAccountFixtures: BankAccountFixture[],
-		aspspName = 'ABN AMRO',
-		owner: Pick<Account, 'id'> = account,
-	) {
-		const connection = await fixtures.createConnection(owner, {
-			aspspName,
-			providerSessionId: app.get(BankingEncryptionService).encrypt(providerSessionId),
-			consentValidUntil: new Date(Date.now() + 60 * 60 * 1000),
-			nextSyncAt: new Date(Date.now() - 60 * 1000),
-		});
-		const bankAccounts = await fixtures.createBankAccounts(
-			connection,
-			bankAccountFixtures.map((bankAccount) => ({name: 'Sync account', ...bankAccount})),
-		);
-		sessionAccountIdsBySession.set(
-			providerSessionId,
-			bankAccounts.map((bankAccount) => bankAccount.providerAccountId),
-		);
-		return {connection, bankAccounts};
-	}
 });
-
-function makeBalances(): EnableBankingBalance[] {
-	return [
-		{
-			name: 'Available balance',
-			balanceType: 'AVAILABLE',
-			amount: '123.45',
-			currency: 'EUR',
-			lastChangeDateTime: '2026-08-26T12:00:00.000Z',
-			referenceDate: '2026-08-26',
-			lastCommittedTransaction: 'provider-entry-sync-last',
-		},
-		{
-			name: 'Booked balance',
-			balanceType: 'BOOKED',
-			amount: '120.00',
-			currency: 'EUR',
-			referenceDate: '2026-08-26',
-		},
-	];
-}
-
-function makeTransactions(prefix: string): EnableBankingTransaction[] {
-	return Array.from({length: 5}, (_, index) => ({
-		providerTransactionId: `provider-transaction-${prefix}-${index}`,
-		entryReference: `provider-entry-${prefix}-${index}`,
-		merchantCategoryCode: '5411',
-		amount: index === 0 ? '12.50' : '4.00',
-		currency: 'EUR',
-		creditDebitIndicator: index === 0 ? 'DBIT' : 'CRDT',
-		status: 'BOOK',
-		bookingDate: `2026-08-${String(26 - index).padStart(2, '0')}`,
-		valueDate: `2026-08-${String(26 - index).padStart(2, '0')}`,
-		description: `Provider description ${index}`,
-		counterpartyName: `Counterparty ${index}`,
-		remittanceInformation: `Payment ${index}`,
-		transactionDate: index === 0 ? '2026-08-24' : `2026-08-${String(26 - index).padStart(2, '0')}`,
-		bankTransactionCode: index === 0 ? 'PMNT' : undefined,
-		bankTransactionSubCode: index === 0 ? 'CARD' : undefined,
-		bankTransactionDescription: index === 0 ? 'Card payment' : undefined,
-		balanceAfterAmount: index === 0 ? '110.95' : undefined,
-		balanceAfterCurrency: index === 0 ? 'EUR' : undefined,
-		instructedAmount: index === 0 ? '12.00' : undefined,
-		instructedCurrency: index === 0 ? 'USD' : undefined,
-		exchangeRate: index === 0 ? '0.9234' : undefined,
-		exchangeRateUnitCurrency: index === 0 ? 'USD' : undefined,
-		exchangeRateType: index === 0 ? 'SPOT' : undefined,
-		referenceNumber: index === 0 ? 'reference-sync-0' : undefined,
-		referenceNumberScheme: index === 0 ? 'RF' : undefined,
-	}));
-}
