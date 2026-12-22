@@ -3,9 +3,13 @@ import {DataSource, type QueryResult} from 'typeorm';
 
 import {getApp} from '../setup/e2e.setup';
 
-type AroundQuery = {before?: () => Promise<void>; after?: (rows: unknown[]) => Promise<void>};
+type AroundQuery = {
+	parameter?: string;
+	before?: () => Promise<void>;
+	after?: (rows: unknown[]) => Promise<void>;
+};
 
-export function aroundQuery(sqlPart: string, {before, after}: AroundQuery): void {
+export function aroundQuery(sqlPart: string, {parameter = '', before, after}: AroundQuery): void {
 	const dataSource = getApp().get(DataSource);
 	const createQueryRunner = dataSource.createQueryRunner.bind(dataSource);
 	let reached = false;
@@ -13,7 +17,8 @@ export function aroundQuery(sqlPart: string, {before, after}: AroundQuery): void
 		const runner = createQueryRunner(mode);
 		const query = runner.query.bind(runner) as (...args: unknown[]) => Promise<unknown>;
 		jest.spyOn(runner, 'query').mockImplementation(async (...args: unknown[]) => {
-			if (reached || !String(args[0]).includes(sqlPart)) return query(...args);
+			const matches = String(args[0]).includes(sqlPart) && JSON.stringify(args[1] ?? []).includes(parameter);
+			if (reached || !matches) return query(...args);
 			reached = true;
 			await before?.();
 			const result = await query(...args);

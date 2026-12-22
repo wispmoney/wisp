@@ -1,6 +1,5 @@
 import {jest} from '@jest/globals';
 import {getQueueToken} from '@nestjs/bullmq';
-import {ConfigService} from '@nestjs/config';
 import {Queue} from 'bullmq';
 import Redis from 'ioredis';
 
@@ -30,7 +29,7 @@ import {
 	synchronizeDue,
 } from '../../utils/bank-provider';
 import {BankingRepositories, bankingRepositories} from '../../utils/banking-repositories';
-import {runJob} from '../../utils/job-utils';
+import {runJob, startedOutsideTests} from '../../utils/job-utils';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 
@@ -115,13 +114,7 @@ describe('With bank sync turned off for the whole app', () => {
 			{every: 600_000},
 			{name: DISPATCH_BANK_CONNECTION_SYNCS_JOB},
 		);
-		const config = getApp().get(ConfigService);
-		config.set('NODE_ENV', 'development');
-		try {
-			await getApp().get(BankingSyncQueueService).onModuleInit();
-		} finally {
-			config.set('NODE_ENV', 'test');
-		}
+		await startedOutsideTests(() => getApp().get(BankingSyncQueueService).onModuleInit());
 
 		expect(await queue.getJobSchedulers()).toEqual([]);
 	});
