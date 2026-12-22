@@ -4,7 +4,7 @@ import type {BankTransaction as BankTransactionResponse} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
-import {DataSource} from 'typeorm';
+import {DataSource, In} from 'typeorm';
 
 import {BankTransactionCategorizationUnavailableError} from '@modules/banking/categorization/bank-transaction-categorization.provider';
 import type {BankTransactionCategorizationResult} from '@modules/banking/categorization/bank-transaction-categorization.types';
@@ -12,13 +12,15 @@ import {
 	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
 	CATEGORIZE_BANK_TRANSACTIONS_JOB,
 } from '@modules/banking/categorization/categorization-queue.constants';
-import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 
-import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
+import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
 import {enableAiCategorizationE2e, enableFileImportE2e, getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {HOURLY_SWEEP, allCompleted, importEntries, listedRows, runStartUpSweep} from '../../utils/ai-categorization';
+import {rowVersions} from '../../utils/bank-rows';
+import {bankingRepositories} from '../../utils/banking-repositories';
+import {runJob} from '../../utils/job-utils';
+import {createOwner} from '../../utils/owner';
 import {waitFor} from '../../utils/wait-utils';
 
 enableAiCategorizationE2e();
@@ -45,17 +47,15 @@ describe('AI categorization switch', () => {
 	jest.setTimeout(30_000);
 
 	let app: INestApplication<Server>;
-	let httpServer: Server;
 
 	beforeAll(() => {
 		app = getApp();
-		httpServer = app.getHttpServer();
 	});
 
 	afterAll(() => categorizeSpy.mockRestore());
 
 	it('with AI categorization off, leaves waiting and imported rows uncategorized without a model call, and sends only that owner’s skipped rows once it is turned back on', async () => {
-		const {agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const {agent} = await createOwner();
 		const account = await agent.get('/accounts/me').expect(200);
 		expect(account.body.aiCategorizationEnabled).toBe(true);
 		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
@@ -64,12 +64,11 @@ describe('AI categorization switch', () => {
 				.transactions as BankTransactionResponse[];
 
 		unavailable = true;
-		await importStatement(agent, EXAMPLE_IBAN, [
+		await importEntries(agent, EXAMPLE_IBAN, [
 			{amount: '12.40', indicator: 'DBIT', bookingDate: '2026-10-05', info: 'Example Bakery'},
 			{amount: '30.00', indicator: 'DBIT', bookingDate: '2026-10-06', info: 'Example Garage'},
 		]);
-		const imported = (await agent.get('/bank-transactions').expect(200)).body
-			.transactions as BankTransactionResponse[];
+		const imported = await listedRows(agent);
 		const [retry] = await waitFor(
 			async () =>
 				(await queue.getJobs(['delayed'])).filter(
@@ -91,7 +90,7 @@ describe('AI categorization switch', () => {
 			(response) => response.status === 200 && response.body.uncategorized === 2,
 		);
 
-		await importStatement(agent, EXAMPLE_IBAN, [
+		await importEntries(agent, EXAMPLE_IBAN, [
 			{amount: '8.10', indicator: 'DBIT', bookingDate: '2026-10-07', info: 'Example Kiosk'},
 		]);
 		const counts = await waitFor(
@@ -103,19 +102,19 @@ describe('AI categorization switch', () => {
 			Array(3).fill({category: null, categoryStatus: 'SKIPPED'}),
 		);
 		expect(categorizeSpy).not.toHaveBeenCalled();
-		const stored = await app.get(DataSource).query(`SELECT "categoryLastError" FROM "bank_transactions"`);
-		expect(stored).toEqual(Array(3).fill({categoryLastError: null}));
+		const ids = (await listedRows(agent)).map(({id}) => id);
+		const stored = await bankingRepositories().transactionRows.findBy({id: In(ids)});
+		expect(stored.map(({categoryLastError}) => categoryLastError)).toEqual([null, null, null]);
 
-		const scheduler = app.get(CategorizationScheduler);
-		// PostgreSQL: xmin changes on every write to a row.
-		const rowVersions = () =>
-			app.get(DataSource).query(`SELECT "id", xmin::text FROM "bank_transactions" ORDER BY "id"`) as Promise<
-				unknown[]
-			>;
-		const versions = await rowVersions();
-		await scheduler.reconcilePendingTransactions();
-		expect(await rowVersions()).toEqual(versions);
-		expect(await queue.getJobCounts('waiting', 'active', 'delayed')).toEqual({waiting: 0, active: 0, delayed: 0});
+		const versions = await rowVersions(ids);
+		await runStartUpSweep();
+		expect(await rowVersions(ids)).toEqual(versions);
+		expect(await queue.getJobCounts('waiting', 'prioritized', 'active', 'delayed')).toEqual({
+			waiting: 0,
+			prioritized: 0,
+			active: 0,
+			delayed: 0,
+		});
 
 		const other = await ownerWithSkippedRow(OTHER_EXAMPLE_IBAN, 'Example Cafe');
 		await turnOnWithoutSending(other.id);
@@ -131,35 +130,38 @@ describe('AI categorization switch', () => {
 
 	it('saving the switch unchanged or turning it off sends nothing', async () => {
 		const off = await ownerWithSkippedRow(EXAMPLE_IBAN, 'Example Deli');
-		const on = await ownerWithSkippedRow(OTHER_EXAMPLE_IBAN, 'Example Cafe');
+		const on = await ownerWithSkippedRow(EXAMPLE_IBAN, 'Example Cafe');
+		const turnedOff = await ownerWithSkippedRow(EXAMPLE_IBAN, 'Example Bakery');
+		const turnedOn = await ownerWithSkippedRow(EXAMPLE_IBAN, 'Example Kiosk');
 		await turnOnWithoutSending(on.id);
-		const send = jest.spyOn(app.get(CategorizationScheduler), 'enqueueSkippedForAccount');
+		await turnOnWithoutSending(turnedOff.id);
+		categorizeSpy.mockClear();
 
 		await off.agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
 		await on.agent.patch('/accounts/me').send({aiCategorizationEnabled: true}).expect(200);
-		await on.agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
+		await turnedOff.agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
+		await turnedOn.agent.patch('/accounts/me').send({aiCategorizationEnabled: true}).expect(200);
 
-		expect(send).not.toHaveBeenCalled();
-		send.mockRestore();
+		await categorizedRows(turnedOn.agent);
+		expect(categorizeSpy).toHaveBeenCalledTimes(1);
 		expect(await statuses(off.agent)).toEqual(['SKIPPED']);
 		expect(await statuses(on.agent)).toEqual(['SKIPPED']);
+		expect(await statuses(turnedOff.agent)).toEqual(['SKIPPED']);
 	});
 
 	it('the hourly sweep sends the skipped rows of an owner whose switch is on', async () => {
 		const owner = await ownerWithSkippedRow(EXAMPLE_IBAN, 'Example Deli');
 		await turnOnWithoutSending(owner.id);
 
-		await app.get(CategorizationScheduler).reconcilePendingTransactions({includeFailed: false});
+		await runJob(HOURLY_SWEEP);
 
 		expect((await categorizedRows(owner.agent)).map(({category}) => category)).toEqual([AI_CATEGORY]);
 	});
 
 	async function ownerWithSkippedRow(iban: string, info: string) {
-		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const owner = await createOwner();
 		await owner.agent.patch('/accounts/me').send({aiCategorizationEnabled: false}).expect(200);
-		await importStatement(owner.agent, iban, [
-			{amount: '5.00', indicator: 'DBIT', bookingDate: '2026-10-08', info},
-		]);
+		await importEntries(owner.agent, iban, [{amount: '5.00', indicator: 'DBIT', bookingDate: '2026-10-08', info}]);
 		await waitFor(
 			() => owner.agent.get('/bank-transactions/review-counts'),
 			(response) => response.status === 200 && response.body.uncategorized === 1,
@@ -174,27 +176,10 @@ describe('AI categorization switch', () => {
 	}
 });
 
-async function transactions(agent: TestAgent) {
-	return (await agent.get('/bank-transactions').expect(200)).body.transactions as BankTransactionResponse[];
-}
-
 async function statuses(agent: TestAgent) {
-	return (await transactions(agent)).map(({categoryStatus}) => categoryStatus);
+	return (await listedRows(agent)).map(({categoryStatus}) => categoryStatus);
 }
 
 function categorizedRows(agent: TestAgent) {
-	return waitFor(
-		() => transactions(agent),
-		(rows) => rows.every(({categoryStatus}) => categoryStatus === 'COMPLETED'),
-	);
-}
-
-type StatementEntries = Parameters<typeof camt053>[0][number]['entries'];
-
-function importStatement(agent: TestAgent, iban: string, entries: StatementEntries) {
-	return agent
-		.post('/bank-imports')
-		.set('Origin', 'http://localhost:5173')
-		.attach('files', Buffer.from(camt053([{iban, entries}])), 'upload-0.bin')
-		.expect(201);
+	return waitFor(() => listedRows(agent), allCompleted);
 }

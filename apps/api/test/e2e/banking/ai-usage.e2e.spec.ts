@@ -3,23 +3,20 @@ import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import type {AiCallKind} from '@wisp/contracts';
 import {Server} from 'node:net';
+import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
 import {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
-import {Account} from '@modules/account/account.entity';
-import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {BankTransactionCategorizationUnavailableError} from '@modules/banking/categorization/bank-transaction-categorization.provider';
-import {CategorizationPipeline} from '@modules/banking/categorization/categorization-pipeline.service';
-import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
+import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@modules/banking/categorization/categorization-queue.constants';
 import {BraveWebSearchClient} from '@modules/banking/categorization/providers/brave-web-search.client';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 import {LogoDevClient} from '@modules/banking/merchant-logos/logo-dev.client';
+import {MERCHANT_LOGO_QUEUE} from '@modules/banking/merchant-logos/merchant-logo-queue.constants';
 import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site-fetcher';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 import {LayoutMapper} from '@modules/file-import/mapper/layout-mapper';
 import {LayoutAnswer} from '@modules/file-import/mapper/layout-mapper.contract';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {camt053} from '../../fixtures/statement-file.fixture';
 import {
 	enableAiCategorizationE2e,
@@ -29,8 +26,12 @@ import {
 	getApp,
 	useAiCategorizationModelE2e,
 } from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {categorizeJob, withoutSending} from '../../utils/ai-categorization';
+import {named} from '../../utils/bank-rows';
+import {importFile} from '../../utils/import-utils';
+import {runJob} from '../../utils/job-utils';
+import {storedRow} from '../../utils/named-rows';
+import {createOwner, storeBankData} from '../../utils/owner';
 import {waitFor} from '../../utils/wait-utils';
 
 enableAiCategorizationE2e();
@@ -126,14 +127,10 @@ describe('AI usage records', () => {
 
 	let app: INestApplication<Server>;
 	let records: Repository<AiUsageRecord>;
-	let transactions: Repository<BankTransaction>;
-	let fixtures: BankingFixtures;
 
 	beforeAll(() => {
 		app = getApp();
 		records = app.get<Repository<AiUsageRecord>>(getRepositoryToken(AiUsageRecord));
-		transactions = app.get<Repository<BankTransaction>>(getRepositoryToken(BankTransaction));
-		fixtures = new BankingFixtures(app);
 		(app.get(ClaudeBankTransactionCategorizationProvider) as unknown as {client: unknown}).client = {
 			messages: {create},
 		};
@@ -150,27 +147,18 @@ describe('AI usage records', () => {
 
 	afterAll(() => jest.restoreAllMocks());
 
-	async function createOwner() {
-		const fresh = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		const accounts = app.get<Repository<Account>>(getRepositoryToken(Account));
-		await accounts.update(fresh.id, {baseCurrency: 'EUR', baseCurrencyState: 'CONFIRMED'});
-		return {owner: await accounts.findOneByOrFail({id: fresh.id}), agent: fresh.agent};
-	}
-
-	async function seedRows(owner: Account, names: readonly string[]): Promise<string[]> {
-		const connection = await fixtures.createConnection(owner);
-		const bankAccount = await fixtures.createBankAccount(connection);
-		const rows = await fixtures.createTransactions(
-			bankAccount,
-			names.map((name) => ({
-				transactionType: 'CARD_PAYMENT',
-				amount: '-12.00',
-				description: name,
-				counterpartyName: name,
-				categoryStatus: 'PENDING' as const,
-			})),
+	async function storeUnsentRows(agent: TestAgent, names: readonly string[]): Promise<string[]> {
+		const transactions = names.map((name) => ({
+			...named(name),
+			amount: '-12.00',
+			bookingDate: '2026-03-02',
+			transactionType: 'CARD_PAYMENT' as const,
+		}));
+		const {bankAccounts} = await withoutSending(
+			() => storeBankData(agent, {accounts: [{transactions}]}),
+			[BANK_TRANSACTION_CATEGORIZATION_QUEUE, MERCHANT_LOGO_QUEUE],
 		);
-		return rows.map(({id}) => id);
+		return bankAccounts[0].transactionIds;
 	}
 
 	function recordsOf(accountId: string, kind?: AiCallKind) {
@@ -187,7 +175,7 @@ describe('AI usage records', () => {
 	}
 
 	it("records each call of an import's categorization and merchant identification under the importing account, with the reply's counts and the list-price cost", async () => {
-		const {owner, agent} = await createOwner();
+		const {id, agent} = await createOwner();
 		const statement = camt053([
 			{
 				entries: [
@@ -196,38 +184,35 @@ describe('AI usage records', () => {
 				],
 			},
 		]);
-		await agent.post('/bank-imports').attach('files', Buffer.from(statement), 'statement.xml').expect(201);
+		await importFile(agent, Buffer.from(statement));
 
 		const merchants = app.get<Repository<Merchant>>(getRepositoryToken(Merchant));
 		await waitFor(
-			() => merchants.findBy({accountId: owner.id}),
+			() => merchants.findBy({accountId: id}),
 			(rows) => rows.length > 0 && rows.every(({status}) => status !== 'PENDING'),
 		);
 		const categorized = await waitFor(
-			() => recordsOf(owner.id, 'CATEGORIZE'),
+			() => recordsOf(id, 'CATEGORIZE'),
 			(rows) => rows.length === categorizeCalls().length && rows.length > 0,
 		);
 		expect(categorized).toEqual(categorizeCalls().map(() => expect.objectContaining({...HAIKU_ROW, searches: 0})));
-		const identified = await recordsOf(owner.id, 'MERCHANT_IDENTIFICATION');
+		const identified = await recordsOf(id, 'MERCHANT_IDENTIFICATION');
 		const identifyCalls = create.mock.calls.filter(([request]) => !request.tools);
 		expect(identifyCalls.length).toBeGreaterThan(0);
 		expect(identified).toEqual(identifyCalls.map(() => expect.objectContaining({...SONNET_ROW, searches: 0})));
-		expect(await recordsOf(owner.id)).toHaveLength(categorized.length + identified.length);
-		expectNoMerchantText(await recordsOf(owner.id));
+		expect(await recordsOf(id)).toHaveLength(categorized.length + identified.length);
+		expectNoMerchantText(await recordsOf(id));
 	});
 
 	it("records a batch holding two accounts' rows as one call per account, each under its own account", async () => {
 		const first = await createOwner();
 		const second = await createOwner();
-		const firstIds = await seedRows(first.owner, ['Example Flower Stall']);
-		const secondIds = await seedRows(second.owner, ['Example Flower Stall']);
+		const firstIds = await storeUnsentRows(first.agent, ['Example Flower Stall']);
+		const secondIds = await storeUnsentRows(second.agent, ['Example Flower Stall']);
 
-		await app.get(CategorizationScheduler).enqueueForTransactions([...firstIds, ...secondIds]);
+		await runJob(categorizeJob([...firstIds, ...secondIds]));
 
-		const [firstRecords, secondRecords] = await waitFor(
-			() => Promise.all([recordsOf(first.owner.id), recordsOf(second.owner.id)]),
-			(both) => both.every((rows) => rows.length === 1),
-		);
+		const [firstRecords, secondRecords] = await Promise.all([recordsOf(first.id), recordsOf(second.id)]);
 		expect(firstRecords).toEqual([expect.objectContaining({...HAIKU_ROW, kind: 'CATEGORIZE', searches: 0})]);
 		expect(secondRecords).toEqual([expect.objectContaining({...HAIKU_ROW, kind: 'CATEGORIZE', searches: 0})]);
 		const callsForTheseRows = categorizeCalls()
@@ -238,25 +223,22 @@ describe('AI usage records', () => {
 
 	it('records the second call after a merchant lookup as its own kind, with the search it read', async () => {
 		lookUpMerchant = true;
-		const {owner} = await createOwner();
-		const [id] = await seedRows(owner, ['Example Gadgets']);
+		const {id, agent} = await createOwner();
+		const [rowId] = await storeUnsentRows(agent, ['Example Gadgets']);
 
-		await app.get(CategorizationScheduler).enqueueForTransactions([id]);
+		await runJob(categorizeJob([rowId]));
 
-		const rows = await waitFor(
-			() => recordsOf(owner.id),
-			(found) => found.length === 2,
-		);
+		const rows = await recordsOf(id);
 		expect(rows).toEqual([
 			expect.objectContaining({...HAIKU_ROW, kind: 'CATEGORIZE', searches: 0}),
 			expect.objectContaining({...HAIKU_ROW, kind: 'CATEGORIZE_AFTER_LOOKUP', searches: 1}),
 		]);
-		expect(await transactions.findOneByOrFail({id})).toMatchObject({categoryStatus: 'COMPLETED'});
+		expect(await storedRow(rowId)).toMatchObject({categoryStatus: 'COMPLETED'});
 		expectNoMerchantText(rows);
 	});
 
 	it("records a column-mapper proposal under the uploader's account", async () => {
-		const {owner, agent} = await createOwner();
+		const {id, agent} = await createOwner();
 		const file = Buffer.from(
 			['Date,Description,Type,Amount,Balance', '02/03/2026,Example Cafe,DEB,-4.50,995.50', ''].join('\n'),
 		);
@@ -264,29 +246,26 @@ describe('AI usage records', () => {
 		await agent.post('/bank-imports/layout-proposals').attach('files', file, 'statement.csv').expect(201);
 
 		expect(mapperCreate).toHaveBeenCalledTimes(1);
-		const rows = await recordsOf(owner.id);
+		const rows = await recordsOf(id);
 		expect(rows).toEqual([expect.objectContaining({...SONNET_ROW, kind: 'COLUMN_MAPPER', searches: 0})]);
 		expectNoMerchantText(rows);
 	});
 
 	it('records the usage of a billed reply that failed, and nothing for a call the API refused', async () => {
-		const {owner} = await createOwner();
-		const [id] = await seedRows(owner, ['Example Florist']);
-		const pipeline = app.get(CategorizationPipeline);
+		const {id, agent} = await createOwner();
+		const [rowId] = await storeUnsentRows(agent, ['Example Florist']);
 		const cutOff = {stop_reason: 'max_tokens', usage: USAGE, content: []} as unknown as Message;
 		create.mockResolvedValueOnce(cutOff as never);
 
-		await expect(pipeline.processTransactionJob([id])).rejects.toThrow();
+		await expect(runJob({...categorizeJob([rowId]), attempts: 1})).rejects.toThrow('ended failed');
 
-		expect(await transactions.findOneByOrFail({id})).toMatchObject({categoryStatus: 'FAILED'});
-		expect(await recordsOf(owner.id)).toEqual([
-			expect.objectContaining({...HAIKU_ROW, kind: 'CATEGORIZE', searches: 0}),
-		]);
+		expect(await storedRow(rowId)).toMatchObject({categoryStatus: 'FAILED'});
+		expect(await recordsOf(id)).toEqual([expect.objectContaining({...HAIKU_ROW, kind: 'CATEGORIZE', searches: 0})]);
 
 		create.mockRejectedValueOnce(Object.assign(new Error('Synthetic overload'), {status: 529}));
-		await expect(pipeline.processTransactionJob([id])).rejects.toBeInstanceOf(
-			BankTransactionCategorizationUnavailableError,
-		);
-		expect(await recordsOf(owner.id)).toHaveLength(1);
+		await expect(runJob({...categorizeJob([rowId]), attempts: 1})).rejects.toThrow('ended failed');
+		expect(create).toHaveBeenCalledTimes(2);
+		expect(await storedRow(rowId)).toMatchObject({categoryStatus: 'PENDING'});
+		expect(await recordsOf(id)).toHaveLength(1);
 	});
 });
