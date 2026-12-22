@@ -25,7 +25,7 @@ import {
 import {BankTransactionService} from '../transactions/bank-transaction.service';
 import {periodEndIn, periodGrid} from './calendar';
 import {ONE_OFF_PERCENTILE, oneOffBar, oneOffWindowStart} from './one-off-purchases';
-import type {Report} from './report-scope';
+import {type Report, isKnown} from './report-scope';
 import {
 	type PeriodKeys,
 	type ReportOwner,
@@ -77,7 +77,14 @@ export class OneOffPurchaseService {
 						bankAccountIds,
 					});
 		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const {through} = report.count({start, end});
+		const counted = report.count({start, end});
+		const stored =
+			counted.through !== null && !counted.covered
+				? await this.reportScopeService.findStoredPeriods(owner.id, report, [
+						{from: start, to: counted.through},
+					])
+				: new Set<string>();
+		const through = isKnown(counted, stored.has(start)) ? counted.through : null;
 		return {
 			baseCurrency,
 			interval,
