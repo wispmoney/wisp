@@ -6,6 +6,7 @@ import {DataSource, EntityManager, IsNull, Not, Repository} from 'typeorm';
 import {ConfigurationService} from '@core/config/config.service';
 import {rawQuery} from '@core/database/raw-query';
 import {EmailService} from '@core/email/email.service';
+import {PersonalAccessToken} from '@core/personal-access-token/personal-access-token.entity';
 import {REDIS} from '@core/redis/redis.constants';
 import {SessionService} from '@core/session/session.service';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
@@ -32,6 +33,14 @@ function connectionsWithSession(repository: Repository<BankConnection>, accountI
 
 function lockAccount(manager: EntityManager, accountId: Account['id']) {
 	return rawQuery(manager, 'SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
+}
+
+function lockAccessTokens(manager: EntityManager, accountId: Account['id']) {
+	return manager.find(PersonalAccessToken, {
+		select: {id: true},
+		where: {accountId},
+		lock: {mode: 'pessimistic_write'},
+	});
 }
 
 @Injectable()
@@ -81,11 +90,16 @@ export class AccountDeletionService {
 	async removeIf(accountId: Account['id'], stillDue: (manager: EntityManager) => Promise<boolean>): Promise<boolean> {
 		const sessionsToClose = await this.dataSource.transaction(async (manager) => {
 			await lockAccount(manager, accountId);
+			await lockAccessTokens(manager, accountId);
 			return (await stillDue(manager)) ? this.deleteLocked(manager, accountId, []) : null;
 		});
 		if (!sessionsToClose) return false;
 		void this.pendingProviderDeletes.closeRecorded(sessionsToClose);
-		await this.sessionService.revokeAllCredentials(accountId, null);
+		try {
+			await this.sessionService.revokeAllCredentials(accountId, null);
+		} catch {
+			this.logger.warn("Failed to end the account's sessions during account deletion.");
+		}
 		await this.removeLeftovers(accountId);
 		return true;
 	}

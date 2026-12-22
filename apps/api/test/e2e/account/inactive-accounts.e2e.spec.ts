@@ -5,9 +5,10 @@ import {getRepositoryToken} from '@nestjs/typeorm';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
 import request from 'supertest';
-import {DataSource, Repository} from 'typeorm';
+import {DataSource, EntityManager, Repository} from 'typeorm';
 
 import {PersonalAccessToken} from '@core/personal-access-token/personal-access-token.entity';
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {ACCOUNT_CLEANUP_QUEUE, CLEAN_UP_INACTIVE_ACCOUNTS_JOB} from '@modules/account/account-cleanup-queue.constants';
 import {Account} from '@modules/account/account.entity';
@@ -218,35 +219,44 @@ describe('Inactive accounts', () => {
 		expect(first.length + second.length).toBe(1);
 	}, 60_000);
 
-	it('keeps an account used while its deletion starts, with its access token and bank connection', async () => {
-		const owner = await unusedAccount();
-		const sessionId = 'used-while-deleting';
-		await connectBank(provider, {owner, sessionId, due: false});
-		const token = await addTokenLastUsed(owner, null);
-		const deleteOn = monthsAfterUse(24);
-		await runOn(monthsAfterUse(23), owner.credentials.email);
-		await runOn(addDays(deleteOn, -15), owner.credentials.email);
+	it.each<[string, (manager: EntityManager, accountId: string, day: string) => Promise<unknown>]>([
+		['a visit', (manager, id, day) => manager.update(Account, {id}, {lastVisitOn: day})],
+		[
+			'an access token use',
+			(manager, accountId, day) => manager.update(PersonalAccessToken, {accountId}, {lastUsedAt: at(day)}),
+		],
+	])(
+		'keeps an account, its access token and its bank connection when %s arrives as its deletion starts',
+		async (kind, recordUse) => {
+			const owner = await unusedAccount();
+			const sessionId = `used-while-deleting: ${kind}`;
+			await connectBank(provider, {owner, sessionId, due: false});
+			const token = await addTokenLastUsed(owner, null);
+			const deleteOn = monthsAfterUse(24);
+			await runOn(monthsAfterUse(23), owner.credentials.email);
+			await runOn(addDays(deleteOn, -15), owner.credentials.email);
 
-		now.mockReturnValue(at(deleteOn));
-		const use = dataSource.createQueryRunner();
-		await use.startTransaction();
-		await use.query('SELECT 1 FROM accounts WHERE "id" = $1 FOR UPDATE', [owner.id]);
-		await use.manager.getRepository(PersonalAccessToken).update({id: token.id}, {lastUsedAt: at(deleteOn)});
-		const deletion = runJob({queue: ACCOUNT_CLEANUP_QUEUE, job: CLEAN_UP_INACTIVE_ACCOUNTS_JOB});
-		await waitForLocks(dataSource, 1);
-		await use.commitTransaction();
-		await use.release();
-		await deletion;
+			now.mockReturnValue(at(deleteOn));
+			const use = dataSource.createQueryRunner();
+			await use.startTransaction();
+			await recordUse(use.manager, owner.id, deleteOn);
+			const deletion = runJob({queue: ACCOUNT_CLEANUP_QUEUE, job: CLEAN_UP_INACTIVE_ACCOUNTS_JOB});
+			await waitForLocks(dataSource, 1);
+			await use.commitTransaction();
+			await use.release();
+			await deletion;
 
-		await request(app.getHttpServer()).get('/bank-connections').auth(token.token, {type: 'bearer'}).expect(200);
-		await owner.agent.get('/accounts/me').expect(200);
-		expect(provider.deleteSession).not.toHaveBeenCalledWith(sessionId, expect.anything());
-	}, 60_000);
+			await request(app.getHttpServer()).get('/bank-connections').auth(token.token, {type: 'bearer'}).expect(200);
+			await owner.agent.get('/accounts/me').expect(200);
+			expect(provider.deleteSession).not.toHaveBeenCalledWith(sessionId, expect.anything());
+		},
+		60_000,
+	);
 
 	it('keeps an account with a login newer than its stored last use, and alerts the operator once', async () => {
 		const owner = await createOwner();
 		const email = owner.credentials.email;
-		const today = new Date().toISOString().slice(0, 10);
+		const today = dateInAppTimeZone(new Date());
 		const unusedSince = firstOfMonthAfter(today, -30);
 		await lastVisited(owner.id, {lastVisitOn: unusedSince, inactivityCountsFrom: unusedSince});
 		expect(await runOn(today, email)).toHaveLength(0);

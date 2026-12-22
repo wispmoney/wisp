@@ -73,7 +73,7 @@ An owner's monthly email for one of their imported-files accounts, off until the
 _Avoid_: statement reminder, nudge, digest
 
 **Inactive account**:
-An account unused for 24 months: no visit and no request with an access token. An import needs a visit, so import records count only as a backup for a visit that failed to save. Token use is not a visit, so it changes no account counts. Wisp emails its owner at 23 months and again 15 days before the deletion day, then deletes it the normal way, leaving its **anonymous tally**. The deletion day is always at least a month after the first email and 14 days after the second, and any use voids both emails. The **operator** and **not-counted** accounts are never deleted this way. Accounts made before the rule count their unused time from the day it began, since no visit was stored before.
+An account unused for 24 months: no visit and no request with an access token. An import needs a visit, so import records count only as a backup for a visit that failed to save. A login seen after the stored last use is another: it keeps the account and stops its warnings. Token use is not a visit, so it changes no account counts. Wisp emails its owner at 23 months and again 15 days before the deletion day, then deletes it the normal way, leaving its **anonymous tally**. The deletion day is always at least a month after the first email and 14 days after the second, and any use voids both emails. The **operator** and **not-counted** accounts are never deleted this way. Accounts made before the rule count their unused time from the day it began, since no visit was stored before.
 _Avoid_: dormant, abandoned, expired
 
 **Internal movement**:

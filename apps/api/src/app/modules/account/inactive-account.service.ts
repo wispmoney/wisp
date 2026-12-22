@@ -117,7 +117,7 @@ export class InactiveAccountService implements OnModuleInit {
 			if (step === 'delete') {
 				const removed = await this.accountDeletionService.removeIf(
 					id,
-					async (manager) => (await this.confirmDue(manager, today, id))?.step === 'delete',
+					async (manager) => (await this.findDueOrAlert(manager, today, id))?.step === 'delete',
 				);
 				if (removed) deleted++;
 			} else if (step) {
@@ -131,7 +131,11 @@ export class InactiveAccountService implements OnModuleInit {
 		return (await rawQuery<DueRow>(manager, DUE_SQL, [today, accountId])).rows;
 	}
 
-	private async confirmDue(manager: EntityManager, today: string, accountId: Account['id']): Promise<DueRow | null> {
+	private async findDueOrAlert(
+		manager: EntityManager,
+		today: string,
+		accountId: Account['id'],
+	): Promise<DueRow | null> {
 		const [row] = await this.due(manager, today, accountId);
 		if (!row?.step) return null;
 		const lastSeenAt = await this.sessionService.lastSeenAt(accountId);
@@ -149,7 +153,7 @@ export class InactiveAccountService implements OnModuleInit {
 	}
 
 	private async warn(accountId: Account['id'], today: string): Promise<boolean> {
-		const row = await this.confirmDue(this.dataSource.manager, today, accountId);
+		const row = await this.findDueOrAlert(this.dataSource.manager, today, accountId);
 		if (!row || row.step === 'delete') return false;
 		const deleteOn = longDate.format(new Date(`${row.deleteOn}T00:00:00Z`));
 		const subject = `Your Wisp account will be deleted on ${deleteOn}`;
