@@ -79,7 +79,13 @@ const REAL_SCROLL = {
   message:
     'Scroll with the mouse wheel or a touch swipe, as people do: this scrolls by script and passes where real scrolling is broken.',
 };
-const TEST_RULES = [NO_STILL_TEST_NAME, REAL_SCROLL];
+const LONG_CLOCK_JUMP = {
+  selector:
+    "CallExpression[callee.object.property.name='clock'][callee.property.name=/^(runFor|fastForward)$/]:not([arguments.0.value<15000])",
+  message:
+    'Use runClock or skipClock (test/utils/clock.ts): a jump of 15 seconds or more times out requests still open, and the app goes offline.',
+};
+const TEST_RULES = [NO_STILL_TEST_NAME, REAL_SCROLL, LONG_CLOCK_JUMP];
 const THEME_HELPERS =
   'Set the theme with storeTheme and assert it with expectTheme (test/utils/layout.ts).';
 const THEME_MECHANISM_FILES = ['test/utils/layout.ts', 'test/e2e/settings/theme.spec.ts'];
@@ -300,6 +306,10 @@ export default [
   {
     files: THEME_MECHANISM_FILES,
     rules: {'no-restricted-syntax': ['error', ...TEST_RULES]},
+  },
+  {
+    files: ['test/utils/clock.ts'],
+    rules: {'no-restricted-syntax': 'off'},
   },
   {
     files: ['test/e2e/**/*.{ts,tsx}'],

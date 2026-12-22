@@ -15,6 +15,7 @@ import {
 } from '../../fixtures';
 import {errorReply} from '../../utils/api-mocks';
 import {panelRow} from '../../utils/bank-connections';
+import {skipClock} from '../../utils/clock';
 import {expectCurrencyInside, expectInsideViewport} from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {overSettings} from '../../utils/settings';
@@ -313,7 +314,7 @@ test.describe('imports in Settings and on Accounts', () => {
       headers: APP_ORIGIN_HEADERS,
     });
     expect(removed.ok()).toBe(true);
-    await page.clock.fastForward('10:00');
+    await skipClock(page, '10:00');
     const reread = page.waitForResponse(
       (response) => new URL(response.url()).pathname === '/bank-imports',
     );
