@@ -316,5 +316,8 @@ describe('the app lint config', () => {
     expect(await restrictedSyntaxReports('await context.clock.fastForward(60_000);')).toBe(1);
     expect(await restrictedSyntaxReports('await page.clock.runFor(14_999);')).toBe(0);
     expect(await restrictedSyntaxReports('await runClock(page, 60_000);')).toBe(0);
+    expect(await ruleIds('await page.clock.runFor(60_000);', 'test/utils/clock.ts')).not.toContain(
+      'no-restricted-syntax',
+    );
   });
 });
