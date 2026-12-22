@@ -12,6 +12,7 @@ import {Request, Response} from 'express';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {authError} from '@core/errors/wisp.error';
+import {accessTokenError} from '@core/personal-access-token/access-token.error';
 import {isMcpOriginAllowed} from '@core/personal-access-token/mcp-origin.middleware';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
 import {isTokenRequest} from '@core/personal-access-token/token-request';
@@ -26,6 +27,7 @@ import {isWebOriginRequest} from './web-origin';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 const emailNotVerified = () => authError(403, EMAIL_NOT_VERIFIED_CODE);
+const tokenRefused = () => accessTokenError(401, 'access_token_refused');
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -47,7 +49,7 @@ export class AuthGuard implements CanActivate {
 			await this.tokens.recordUse(token.id);
 			return true;
 		}
-		if (mcpTokenOnly) throw new UnauthorizedException();
+		if (mcpTokenOnly) throw tokenRefused();
 		const isPublic = this.flag(context, IS_PUBLIC_KEY);
 		if (isPublic) {
 			if (!SAFE_METHODS.has(request.method)) {
@@ -82,14 +84,14 @@ export class AuthGuard implements CanActivate {
 		const token = await this.tokens.authenticate(request.headers.authorization ?? '');
 		if (token) return token;
 		context.switchToHttp().getResponse<Response>().setHeader('WWW-Authenticate', 'Bearer');
-		throw new UnauthorizedException();
+		throw tokenRefused();
 	}
 
 	private async authenticateReader(context: ExecutionContext, request: Request) {
 		const token = await this.tokens.authenticate(request.headers.authorization ?? '');
-		if (!token) throw new UnauthorizedException();
+		if (!token) throw tokenRefused();
 		const readable = this.flag(context, TOKEN_READABLE_KEY);
-		if (request.method !== 'GET' || !readable) throw new ForbiddenException();
+		if (request.method !== 'GET' || !readable) throw accessTokenError(403, 'access_token_not_allowed');
 		return token;
 	}
 
