@@ -528,7 +528,7 @@ describe('Hosted MCP tools', () => {
 	});
 
 	it("answers another owner's transaction, merchant and recurring series like missing ones", async () => {
-		await readTools(async ({callTool, other}) => {
+		await readTools(async ({callTool, ledger, other}) => {
 			const missingKey = 'f'.repeat(32);
 			const lookups = [
 				['get_transaction', (id: string) => ({id}), other.transactionId, randomUUID(), 'transaction_not_found'],
@@ -554,9 +554,14 @@ describe('Hosted MCP tools', () => {
 			for (const [name, args, foreignId, missingId, code] of lookups) {
 				const {statusCode, ...body} = refusal(404, code);
 				const refused = {isError: true, content: [{type: 'text', text: refusalText(statusCode, body)}]};
-				expect(await callTool(name, args(foreignId))).toMatchObject(refused);
-				expect(await callTool(name, args(missingId))).toMatchObject(refused);
+				const foreign = await callTool(name, args(foreignId));
+				expect(foreign).toMatchObject(refused);
+				expect(await callTool(name, args(missingId))).toEqual(foreign);
 			}
+			await request(getApp().getHttpServer())
+				.get(`/merchants/${other.merchantId}`)
+				.auth(ledger.token.token, {type: 'bearer'})
+				.expect(404);
 		});
 	});
 
