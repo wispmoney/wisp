@@ -194,11 +194,7 @@ export class BankConnectionAlertService implements OnModuleInit {
 				bankConnectionsUrl: createWebUrl('/accounts', this.configurationService.get('WEB_BASE_URL')),
 				...(isSyncAlert
 					? {
-							reason: describeSyncProblem(connection),
-							nextStep:
-								connection.status === BANK_CONNECTION_STATUSES.EXPIRED
-									? 'Reconnect the bank to sync again.'
-									: 'Open your bank connections to see if you need to reconnect.',
+							...describeSyncProblem(connection),
 							lastSyncDescription: connection.lastSuccessfulSyncAt
 								? `The last successful sync was on ${formatDateTime(connection.lastSuccessfulSyncAt, account.timeZone)}.`
 								: "It hasn't synced since you connected it.",
@@ -209,12 +205,16 @@ export class BankConnectionAlertService implements OnModuleInit {
 	}
 }
 
-function describeSyncProblem(connection: BankConnection): string {
+function describeSyncProblem(connection: BankConnection): {reason: string; nextStep: string} {
 	if (connection.status === BANK_CONNECTION_STATUSES.EXPIRED) {
-		return `The access you gave Wisp to ${connection.aspspName} has ended.`;
+		return {
+			reason: `The access you gave Wisp to ${connection.aspspName} has ended.`,
+			nextStep: 'Reconnect the bank to sync again.',
+		};
 	}
+	const nextStep = 'Open your bank connections to see if you need to reconnect.';
 	if (connection.syncStatus === BANK_SYNC_STATUSES.RATE_LIMITED) {
-		return `${connection.aspspName} is limiting how often Wisp can fetch data.`;
+		return {reason: `${connection.aspspName} is limiting how often Wisp can fetch data.`, nextStep};
 	}
-	return 'Recent syncs failed.';
+	return {reason: 'Recent syncs failed.', nextStep};
 }

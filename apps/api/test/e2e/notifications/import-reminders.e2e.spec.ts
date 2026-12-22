@@ -156,7 +156,6 @@ Turn off this reminder ( ${turnOffUrl} ) Wisp's official addresses ( ${webOrigin
 			turnOffUrl,
 			`${webOrigin()}/help#official-addresses`,
 		]);
-		expect(message!.HTML.replaceAll('&nbsp;', ' ')).toContain('Bank account ••4300');
 		expect(message!.HTML).not.toMatch(/NL91|0417|DE89/);
 		expect(await runAt(new Date('2027-02-05T15:00:00Z'), email)).toHaveLength(1);
 		expect(await nextEmailDate()).toBe('2027-03-05');

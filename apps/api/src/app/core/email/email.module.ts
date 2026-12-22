@@ -33,12 +33,8 @@ const PLAIN_TEXT_OPTIONS: HtmlToTextOptions = {
 	],
 };
 
-const LONGEST_TITLE_END = 16;
-
 const keepTitleEndTogether = (html: string) =>
-	html.replace(/(\S+)\s+(\S+)(?=<\/h1>)/, (end, beforeLast: string, last: string) =>
-		beforeLast.length + last.length < LONGEST_TITLE_END ? `${beforeLast}&nbsp;${last}` : end,
-	);
+	html.replace(/[^\s<>]+\s+[^\s<>]+(?=<\/h1>)/, '<span style="display:inline-block;">$&</span>');
 
 // Handlebars: the mailer's adapter reads `template` and `context`, and fills `html` with the rendered template.
 type TemplatedMail = {data: {template?: string; context?: object; html?: string; text?: string}};

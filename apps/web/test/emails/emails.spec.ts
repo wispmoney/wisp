@@ -157,6 +157,27 @@ for (const template of TEMPLATES_WITH_COPY_LINK) {
   });
 }
 
+test('no title leaves its last word alone on a line on a phone', async ({page, openEmail}) => {
+  await page.setViewportSize({width: WIDTHS.phone, height: 900});
+  for (const template of templates) {
+    await openEmail(template, 'typical');
+    const lines = await page.getByRole('heading', {level: 1}).evaluate((title) => {
+      const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+      const lineTops: number[] = [];
+      while (walker.nextNode()) {
+        for (const word of walker.currentNode.textContent!.matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(walker.currentNode, word.index);
+          range.setEnd(walker.currentNode, word.index + word[0].length);
+          lineTops.push(range.getBoundingClientRect().top);
+        }
+      }
+      return lineTops.slice(-2);
+    });
+    expect(lines[0], template).toBe(lines[1]);
+  }
+});
+
 test('the sign-up code copies as six digits without a space', async ({page, openEmail}) => {
   await openEmail('welcome', 'typical');
   expect(await copied(page, '.email-code')).toBe('482913');

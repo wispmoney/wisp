@@ -192,6 +192,7 @@ describe('Export all data', () => {
 			DATA_EXPORT_READY_SUBJECT,
 		);
 		expect(email?.Text).toContain(`${ORIGIN}/settings/data`);
+		expect(email?.Text).toContain("If you didn't ask for this, reset your password from the login page.");
 
 		const download = await owner.agent
 			.get(`/data-exports/${ready.id}/file`)
