@@ -19,10 +19,6 @@ describe('bank logo delivery', () => {
 	let getAspsps: jest.SpyInstance;
 	beforeAll(async () => {
 		app = getApp();
-		const redis = app.get<Redis>(REDIS);
-		const keys = await redis.keys('bank-logo:*');
-		await redis.del('banking:aspsp-catalog:XX');
-		if (keys.length) await redis.del(...keys);
 		const png = await sharp({create: {width: 40, height: 20, channels: 4, background: '#00145a'}})
 			.png()
 			.toBuffer();
