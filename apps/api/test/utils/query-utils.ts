@@ -5,7 +5,6 @@ import {getApp} from '../setup/e2e.setup';
 
 type AroundQuery = {before?: () => Promise<void>; after?: (rows: unknown[]) => Promise<void>};
 
-/** Runs `before` or `after` around the first query whose SQL holds `sqlPart`, while the request that sent it waits. */
 export function aroundQuery(sqlPart: string, {before, after}: AroundQuery): void {
 	const dataSource = getApp().get(DataSource);
 	const createQueryRunner = dataSource.createQueryRunner.bind(dataSource);

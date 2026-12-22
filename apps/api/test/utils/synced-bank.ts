@@ -8,7 +8,6 @@ import {fetchedTransactions} from './banking-utils';
 
 type SyncedAccount = TestBankAccountInput & {sent?: EnableBankingTransaction[]};
 
-/** Connects a bank and syncs the rows it sends for each account; the ids come back in the order sent. */
 export async function connectSyncedBank(provider: BankProvider, accounts: SyncedAccount[]) {
 	const connected = await connectBank(provider, {accounts: accounts.map(({sent: _sent, ...account}) => account)});
 	const {connection, bankAccounts} = connected;

@@ -26,7 +26,6 @@ export const undatedRow = (amount: string): TestBankTransactionInput => ({
 	pending: true,
 });
 
-/** An owner with rows from July to October 2026 in euros and pounds, own transfers, an exchange and hidden accounts. */
 export async function createHousehold(more: TestBankTransactionInput[] = []) {
 	const {agent, bankData} = await createOwnerReportingIn('EUR', [
 		{
@@ -94,7 +93,6 @@ export async function createHousehold(more: TestBankTransactionInput[] = []) {
 	return {agent, moreIds: transactionIds.slice(transactionIds.length - more.length)};
 }
 
-/** An owner whose bank data starts in September 2026. */
 export async function createSeptemberOwner(more: TestBankTransactionInput[] = []) {
 	const {agent, bankData} = await createOwner({
 		bankData: [
