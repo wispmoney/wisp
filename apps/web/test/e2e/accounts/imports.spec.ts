@@ -287,7 +287,7 @@ test.describe('imports in Settings and on Accounts', () => {
 
     await rows.nth(0).click();
     await dialog.getByRole('button', {name: '4 rows not added'}).click();
-    await expect(dialog).toContainText("so Wisp didn't add them");
+    await expect(dialog).toContainText("so they weren't added");
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
@@ -471,7 +471,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await addWallet.click();
     await expect(dialog.getByRole('heading', {name: 'Add balance'})).toBeVisible();
     await expect(
-      dialog.getByText('Wisp works out earlier balances from your transactions.'),
+      dialog.getByText('Earlier balances are worked out from your transactions.'),
     ).toBeVisible();
     const field = dialog.getByLabel('Balance of Example Wallet today');
     await animationsSettled(dialog);

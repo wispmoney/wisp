@@ -1,4 +1,4 @@
-import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
+import {AUTH_ERROR_MESSAGES, PERSONAL_ACCESS_TOKEN_ERROR_MESSAGES} from '@wisp/contracts';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
 import request from 'supertest';
@@ -15,6 +15,7 @@ import {
 	VERIFIED_ACCOUNT_PASSWORD,
 } from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
+import {ACCESS_TOKEN_REFUSED_BODY} from '../../utils/auth-utils';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
 import {registeredRoutes, routeFor} from '../../utils/registered-routes';
@@ -281,18 +282,31 @@ describe('AuthGuard - protected routes', () => {
 		const response = await send(request(httpServer)[method](path).auth(token, {type: 'bearer'}), method).expect(
 			403,
 		);
+		expect(response.body).toEqual(
+			replyBody(method, {
+				statusCode: 403,
+				code: 'access_token_not_allowed',
+				message: PERSONAL_ACCESS_TOKEN_ERROR_MESSAGES.access_token_not_allowed,
+			}),
+		);
 		expect(response.headers['set-cookie']).toBeUndefined();
 	});
 
 	it.each(TOKEN_DENIED_ROUTES)('%s %s rejects an invalid personal token with 401', async (method, path) => {
-		await send(request(httpServer)[method](path).auth('wisp_pat_invalid', {type: 'bearer'}), method).expect(401);
+		const response = await send(
+			request(httpServer)[method](path).auth('wisp_pat_invalid', {type: 'bearer'}),
+			method,
+		).expect(401);
+		expect(response.body).toEqual(replyBody(method, ACCESS_TOKEN_REFUSED_BODY));
+		expect(response.headers['set-cookie']).toBeUndefined();
 	});
 
 	it.each([...SESSION_ROUTES, ...VERIFIED_ROUTES, ...MCP_TOKEN_ROUTES])(
 		'%s %s rejects an unauthenticated request with 401',
 		async (method, path) => {
 			const response = await send(request(httpServer)[method](path), method).expect(401);
-			expect(response.body).toEqual(replyBody(method, expect.objectContaining({message: 'Unauthorized'})));
+			const refused = path === '/mcp' ? ACCESS_TOKEN_REFUSED_BODY : {statusCode: 401, message: 'Unauthorized'};
+			expect(response.body).toEqual(replyBody(method, refused));
 			expect(response.headers['www-authenticate']).toBe(path === '/mcp' ? 'Bearer' : undefined);
 		},
 	);

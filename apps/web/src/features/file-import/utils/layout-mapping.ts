@@ -72,7 +72,7 @@ export function dateCheckCopy({written, date}: {written: string; date: string}) 
     year: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(`${date}T00:00:00Z`));
-  return `Wisp read ${written} as ${read}`;
+  return `${written} was read as ${read}`;
 }
 
 export const OTHER_BANK = '\u0000other';

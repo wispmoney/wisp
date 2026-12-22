@@ -237,5 +237,5 @@ export const MERCHANT_ERROR_COPY = {
 
 export const MERCHANT_ERROR_MESSAGES: Record<MerchantErrorCode, string> = {
 	...errorMessages(MERCHANT_ERROR_COPY),
-	merchant_logo_not_found: "Wisp couldn't find this merchant's logo.",
+	merchant_logo_not_found: "Couldn't find this merchant's logo.",
 };

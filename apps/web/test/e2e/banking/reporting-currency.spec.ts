@@ -38,7 +38,7 @@ const currencyPicker = (setup: Locator) =>
 const searchCurrencies = (list: Locator) =>
   list.getByRole('searchbox', {name: 'Search currencies'});
 
-const QUESTION = 'Which currency should Wisp use for totals?';
+const QUESTION = 'Which currency should totals use?';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -258,7 +258,7 @@ test.describe('choosing the main currency', () => {
 
     const setup = page.getByRole('region', {name: QUESTION});
     await expect(setup).toContainText(
-      "Wisp can't convert amounts into RUB, because the European Central Bank doesn't publish its exchange rates.",
+      "Can't convert amounts into RUB, because the European Central Bank doesn't publish its exchange rates.",
     );
     await expect(currencyPicker(setup)).toHaveText('EUR · Euro');
     await expect(setup.getByText('Suggested from your recent transactions.')).toBeVisible();

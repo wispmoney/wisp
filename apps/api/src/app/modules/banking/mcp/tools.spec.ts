@@ -356,7 +356,7 @@ describe('MCP tool registration', () => {
 		const body = {
 			statusCode: 400,
 			code: 'invalid_request',
-			message: "Wisp can't accept this request. Each entry in fields names a field and the rule it breaks.",
+			message: "Can't accept this request. Each entry in fields names a field and the rule it breaks.",
 			fields: [{field: 'asOf', rule: 'asOf must be a valid ISO 8601 date string'}],
 		};
 		respond = async () => {
@@ -367,7 +367,7 @@ describe('MCP tool registration', () => {
 			content: [
 				{
 					type: 'text',
-					text: 'Wisp API HTTP 400: {"statusCode":400,"code":"invalid_request","message":"Wisp can\'t accept this request. Each entry in fields names a field and the rule it breaks.","fields":[{"field":"asOf","rule":"asOf must be a valid ISO 8601 date string"}]}',
+					text: 'Wisp API HTTP 400: {"statusCode":400,"code":"invalid_request","message":"Can\'t accept this request. Each entry in fields names a field and the rule it breaks.","fields":[{"field":"asOf","rule":"asOf must be a valid ISO 8601 date string"}]}',
 				},
 			],
 		});
@@ -381,7 +381,7 @@ describe('MCP tool registration', () => {
 		try {
 			expect(await call('list_accounts')).toEqual({
 				isError: true,
-				content: [{type: 'text', text: "Wisp API HTTP 500: Wisp couldn't read this data. Try again later."}],
+				content: [{type: 'text', text: "Wisp API HTTP 500: Couldn't read this data. Try again later."}],
 			});
 			expect(log).toHaveBeenCalledTimes(1);
 			expect(log).toHaveBeenCalledWith(

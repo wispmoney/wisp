@@ -14,8 +14,10 @@ import {AuthenticatorCodeInput} from '@/components/shared/two-factor-code-field'
 import {Alert, AlertDescription} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
+import {useFocusRefusedField} from '@/hooks/use-focus-refused-field';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {errorCode, wasToasted} from '@/utils/api';
+import {refuseField} from '@/utils/reauth';
 import {saveFile} from '@/utils/save-file';
 
 import {useEnableTwoFactor, useStartTwoFactorSetup} from '../../api/use-two-factor';
@@ -51,7 +53,7 @@ export function TwoFactorSetupForm() {
     } catch (error) {
       const refusal = invalidCode(error);
       if (refusal) {
-        form.setError('code', {message: AUTH_ERROR_MESSAGES[refusal]}, {shouldFocus: true});
+        refuseField(form, 'code', AUTH_ERROR_MESSAGES[refusal]);
       }
     } finally {
       hold(false);
@@ -143,6 +145,7 @@ function AuthenticatorStep({
   onCancel: () => void;
 }) {
   const first = useFocusOnMount<HTMLHeadingElement>();
+  useFocusRefusedField(form, 'code', enable.isPending);
   const isPhone = useIsMobile();
   const [qrShown, setQrShown] = useState(false);
   const setupClosed = errorCode(enable.error, [

@@ -613,7 +613,7 @@ describe('Hosted MCP tools', () => {
 
 		expect(await callTool('list_accounts')).toMatchObject({
 			isError: true,
-			content: [{type: 'text', text: "Wisp API HTTP 500: Wisp couldn't read this data. Try again later."}],
+			content: [{type: 'text', text: "Wisp API HTTP 500: Couldn't read this data. Try again later."}],
 		});
 		expect(log).toHaveBeenCalledTimes(1);
 		expect(log).toHaveBeenCalledWith(expect.stringMatching(/^MCP read failed unexpectedly: TypeError\n\s+at /));

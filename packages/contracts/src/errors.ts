@@ -36,7 +36,7 @@ export type InvalidField = {field: string; rule: string};
 export type InvalidRequestError = ErrorResponse<typeof INVALID_REQUEST_CODE> & {fields: InvalidField[]};
 
 export const INVALID_REQUEST_MESSAGE =
-	"Wisp can't accept this request. Each entry in fields names a field and the rule it breaks.";
+	"Can't accept this request. Each entry in fields names a field and the rule it breaks.";
 
 /** Why a request answered 429: it went over a request limit. Every 429 carries `retryAfterSeconds`. */
 export const TOO_MANY_REQUESTS_CODE = 'too_many_requests';
