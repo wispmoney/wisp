@@ -1,0 +1,10 @@
+{{#> layout
+    subject="An access token was created for your Wisp account"
+    preheader="If you didn't create it, revoke it, reset your password and email support@wispmoney.com."
+}}
+  <h1>An access token was created</h1>
+  <p>The access token <strong>{{tokenName}}</strong> can read the data in your Wisp account. {{#if expiresOn}}It expires on {{expiresOn}}.{{else}}It doesn't expire.{{/if}}</p>
+  {{> moment }}
+  {{> button url=accessTokensUrl text="View access tokens" }}
+  <p class="email-note">If you didn't create it, revoke it, reset your password and email support@wispmoney.com right away.</p>
+{{/layout}}

@@ -4,7 +4,6 @@ import {Session} from 'express-session';
 import * as geoip from 'fast-geoip';
 import Redis from 'ioredis';
 import ms from 'ms';
-import {IResult, UAParser} from 'ua-parser-js';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {authError} from '@core/errors/wisp-error';
@@ -15,6 +14,7 @@ import {Account} from '@modules/account/account.entity';
 import {AuthenticatedSession} from './authenticated-session.interface';
 import {PRIVATE_NETWORK, isNonPublicIp} from './non-public-ip';
 import {SessionResponseDto, UNKNOWN} from './session-response.dto';
+import {describeUserAgent} from './user-agent';
 
 export const LAST_SEEN_UPDATE_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -150,7 +150,7 @@ export class SessionService {
 		const userAgent = request.headers['user-agent'];
 		const now = new Date().toISOString();
 
-		const {name, deviceType, browserType} = this._parseUserAgent(userAgent);
+		const {name, deviceType, browserType} = describeUserAgent(userAgent);
 		const location = await this._getLocationByIp(request.ip);
 
 		session.metadata = {
@@ -229,45 +229,6 @@ export class SessionService {
 
 	private _generationKey(accountId: Account['id']) {
 		return sessionGenerationKey(this.REDIS_KEY, accountId);
-	}
-
-	private _parseUserAgent(userAgent?: string) {
-		if (!userAgent) {
-			return {
-				name: UNKNOWN,
-				deviceType: UNKNOWN,
-				browserType: UNKNOWN,
-			};
-		}
-
-		const parser = new UAParser(userAgent);
-		const result: IResult = parser.getResult();
-
-		const browserName = result.browser?.name;
-		const osName = result.os?.name;
-		const osVersion = result.os?.version;
-
-		const deviceType = result.device?.type ?? 'desktop';
-		const browserType = browserName ?? UNKNOWN;
-
-		const osPart = osName ? `${osName}${osVersion ? ` ${osVersion}` : ''}` : '';
-		const nameParts = [browserName, osPart].filter(Boolean);
-		let name: string;
-
-		switch (nameParts.length) {
-			case 2:
-				name = `${nameParts[0]} on ${nameParts[1]}`;
-				break;
-			case 1:
-				name = nameParts[0]!;
-				break;
-			default:
-				name = deviceType.charAt(0).toUpperCase() + deviceType.slice(1);
-				if (!name) name = UNKNOWN;
-				break;
-		}
-
-		return {name, deviceType, browserType};
 	}
 
 	private async _getLocationByIp(ip?: string) {

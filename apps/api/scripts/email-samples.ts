@@ -9,6 +9,15 @@ const LONG_BANK = 'Example Landesgenossenschaftszentralbank of Upper and Lower E
 
 const linkWith = (path: string, params: Record<string, string>) => `${APP}${path}?${new URLSearchParams(params)}`;
 
+const moment = {time: '12 January 2030 at 09:30 CET', browser: 'Firefox on Linux'};
+const longMoment = {time: '12 September 2030 at 09:30 GMT+5:45', browser: 'Samsung Internet on Android 16.0.1'};
+
+const accessToken = (tokenName: string, expiresOn: string | null) => ({
+	tokenName,
+	expiresOn,
+	accessTokensUrl: `${APP}/settings/integrations`,
+});
+
 const consent = (bankName: string, consentEndsOn: string) => ({
 	subject: `Your ${bankName} connection to Wisp ends soon`,
 	bankName,
@@ -52,6 +61,10 @@ const welcome = (name: string | null, email: string) => ({
 });
 
 export const EMAIL_SAMPLES: Record<string, EmailSample> = {
+	'access-token-created': {
+		typical: {...accessToken('Example laptop', '12 April 2030 at 10:30 CEST'), ...moment},
+		long: {...accessToken('W'.repeat(100), null), ...longMoment},
+	},
 	'account-deleted': {typical: {name: 'Alex'}, long: {name: LONG_NAME}},
 	'bank-consent-expiring': {
 		typical: consent('Example Bank', '12 January 2030 at 09:30 CET'),
@@ -67,20 +80,30 @@ export const EMAIL_SAMPLES: Record<string, EmailSample> = {
 	},
 	'email-change-attempt': {typical: {email: EMAIL}, long: {email: LONG_EMAIL}},
 	'email-changed': {
-		typical: {name: 'Alex', oldEmail: EMAIL, newEmail: 'alex.new@example.test'},
-		long: {name: LONG_NAME, oldEmail: LONG_EMAIL, newEmail: `new.${LONG_EMAIL}`},
+		typical: {name: 'Alex', oldEmail: EMAIL, newEmail: 'alex.new@example.test', ...moment},
+		long: {name: LONG_NAME, oldEmail: LONG_EMAIL, newEmail: `new.${LONG_EMAIL}`, ...longMoment},
 	},
 	'inactive-account-warning': {
 		typical: inactive(EMAIL, '12 January 2030', false),
 		long: inactive(LONG_EMAIL, '12 September 2030', true),
 	},
-	'password-changed': {typical: {email: EMAIL}, long: {email: LONG_EMAIL}},
+	'password-changed': {
+		typical: {email: EMAIL, ...moment},
+		long: {email: LONG_EMAIL, ...longMoment},
+	},
 	'reset-password': {typical: reset('Alex', EMAIL), long: reset(LONG_NAME, LONG_EMAIL)},
 	'sign-up-attempt': {
 		typical: {email: EMAIL, loginUrl: `${APP}/login`},
 		long: {email: LONG_EMAIL, loginUrl: `${APP}/login`},
 	},
-	'two-factor-turned-off': {typical: {email: EMAIL}, long: {email: LONG_EMAIL}},
+	'two-factor-turned-off': {
+		typical: {email: EMAIL, ...moment},
+		long: {email: LONG_EMAIL, ...longMoment},
+	},
+	'two-factor-turned-on': {
+		typical: {email: EMAIL, ...moment},
+		long: {email: LONG_EMAIL, ...longMoment},
+	},
 	'verify-new-email': {typical: newEmail('Alex', EMAIL), long: newEmail(LONG_NAME, LONG_EMAIL)},
 	welcome: {typical: welcome('Alex', EMAIL), long: welcome(LONG_NAME, LONG_EMAIL)},
 };

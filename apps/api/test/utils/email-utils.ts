@@ -17,6 +17,12 @@ const PENDING_EMAIL_STATES = ['waiting', 'active', 'delayed', 'prioritized', 'wa
 
 const SLOW_EMAIL_QUEUE_MS = 1_000;
 
+export const FIREFOX_ON_LINUX = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0';
+export const CHROME_ON_WINDOWS =
+	'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+export const UNKNOWN_BROWSER = 'ExampleClient/1.0 (X11; Linux x86_64)';
+export const SECURITY_EMAIL_TIME_ZONE = 'Asia/Kathmandu';
+
 const isEmpty = (counts: Record<string, number>) => Object.values(counts).every((count) => count === 0);
 
 /** Mailpit: derives the plain-text part from the HTML. */
@@ -131,6 +137,17 @@ export class EmailUtils {
 		return cleaned.trim();
 	}
 
+	/** The line naming when and in which browser, once its time is checked against `since` and now. */
+	static expectMoment(text: string | undefined, since: number, browser: string | null) {
+		const moment = /^This happened on (.+) GMT\+5:45\b/m;
+		expect(this.normalizeEmailText(text)).toMatch(moment);
+		const time = moment.exec(this.normalizeEmailText(text))![1];
+		const at = Date.parse(`${time.replace(' at ', ' ')} GMT+0545`);
+		expect(at).toBeGreaterThan(since - 60_000);
+		expect(at).toBeLessThanOrEqual(Date.now());
+		return `This happened on ${time} GMT+5:45${browser ? ` in ${browser}` : ''}.`;
+	}
+
 	static getWelcomeEmailBody(
 		email: Account['email'],
 		name: Account['name'],
@@ -165,17 +182,36 @@ If you didn't ask for this, you can ignore this email.
 ${emailFooterText(webUrl)}`;
 	}
 
-	static getPasswordChangedBody(email: Account['email'], webUrl: string) {
+	static getPasswordChangedBody(email: Account['email'], webUrl: string, moment: string) {
 		return `Your Wisp password was changed
 The password for ${email} was changed, and your other devices were logged out.
+${moment}
 If you didn't make this change, reset your password and email support@wispmoney.com right away.
 ${emailFooterText(webUrl)}`;
 	}
 
-	static getTwoFactorTurnedOffBody(email: Account['email'], webUrl: string) {
+	static getTwoFactorTurnedOffBody(email: Account['email'], webUrl: string, moment: string) {
 		return `Two-factor authentication was turned off
 Logging in to ${email} now asks only for the password.
+${moment}
 If you didn't make this change, reset your password and email support@wispmoney.com right away.
+${emailFooterText(webUrl)}`;
+	}
+
+	static getTwoFactorTurnedOnBody(email: Account['email'], webUrl: string, moment: string) {
+		return `Two-factor authentication was turned on
+Logging in to ${email} now asks for a code as well as the password.
+${moment}
+If you didn't make this change, reset your password and email support@wispmoney.com right away.
+${emailFooterText(webUrl)}`;
+	}
+
+	static getAccessTokenCreatedBody(name: string, expiry: string, webUrl: string, moment: string) {
+		return `An access token was created
+The access token ${name} can read the data in your Wisp account. ${expiry}
+${moment}
+View access tokens ( ${webUrl}/settings/integrations )
+If you didn't create it, revoke it, reset your password and email support@wispmoney.com right away.
 ${emailFooterText(webUrl)}`;
 	}
 
@@ -184,9 +220,11 @@ ${emailFooterText(webUrl)}`;
 		oldEmail: Account['email'],
 		newEmail: Account['email'],
 		webUrl: string,
+		moment: string,
 	) {
 		return `Your Wisp email was changed, ${name}
 You now log in with ${newEmail} instead of ${oldEmail}.
+${moment}
 If you didn't make this change, reset your password and email support@wispmoney.com right away.
 ${emailFooterText(webUrl)}`;
 	}

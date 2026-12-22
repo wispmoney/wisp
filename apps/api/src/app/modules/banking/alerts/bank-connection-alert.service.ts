@@ -13,6 +13,7 @@ import {
 	BANK_CONNECTION_ALERT_SCHEDULER_ID,
 	SCAN_BANK_CONNECTION_ALERTS_JOB,
 } from '@core/queue/queue.constants';
+import {formatDateTime} from '@core/time/format-date-time';
 import {Account} from '@modules/account/account.entity';
 import {PushNotificationService} from '@modules/notifications/push-notification.service';
 
@@ -47,7 +48,6 @@ const MARKER_UPDATES: Record<BankConnectionAlert, (episode: Date) => QueryDeepPa
 	[BANK_CONNECTION_ALERTS.CONSENT_FINAL]: () => ({consentFinalAlertFor: () => '"consentValidUntil"'}),
 	[BANK_CONNECTION_ALERTS.SYNC_BROKEN]: (episode) => ({syncAlertFor: episode}),
 };
-const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
 
 @Injectable()
 export class BankConnectionAlertService implements OnModuleInit {
@@ -213,22 +213,4 @@ function describeSyncProblem(connection: BankConnection): string {
 		return `${connection.aspspName} is limiting how often Wisp can fetch data.`;
 	}
 	return 'Recent syncs failed.';
-}
-
-function formatDateTime(value: Date, timeZone: Account['timeZone']): string {
-	let format = dateTimeFormats.get(timeZone);
-	if (!format) {
-		format = new Intl.DateTimeFormat('en-GB', {
-			timeZone,
-			day: 'numeric',
-			month: 'long',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit',
-			hourCycle: 'h23',
-			timeZoneName: 'short',
-		});
-		dateTimeFormats.set(timeZone, format);
-	}
-	return format.format(value);
 }
