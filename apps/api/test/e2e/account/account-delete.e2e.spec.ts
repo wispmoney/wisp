@@ -1,12 +1,16 @@
 import {jest} from '@jest/globals';
+import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication, Logger} from '@nestjs/common';
 import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
+import {Queue} from 'bullmq';
 import Redis from 'ioredis';
 import {Server} from 'node:net';
 import request from 'supertest';
 import {DataSource, EntityManager, In, IsNull} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {EmailJobData, EmailService} from '@core/email/email.service';
+import {EMAIL_QUEUE} from '@core/queue/queue.constants';
 import {REDIS} from '@core/redis/redis.constants';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {ACCOUNT_DELETED_EMAIL_SUBJECT} from '@modules/account/account-deletion.service';
@@ -372,6 +376,51 @@ describe('AccountController - DELETE /accounts/me', () => {
 		expect(farewellEmail?.Subject).toEqual(ACCOUNT_DELETED_EMAIL_SUBJECT);
 		expect(await EmailUtils.findEmailsByRecipient(OPERATOR_ALERT_E2E_EMAIL, MAILPIT_API_URL)).toEqual([]);
 	}, 30_000);
+
+	it('drops the emails still waiting for a deleted account, and sends the farewell', async () => {
+		const {credentials, agent} = await createOwner();
+		const {email, password} = credentials;
+		await EmailUtils.clearEmails(MAILPIT_API_URL);
+		const emailQueue = app.get<Queue<EmailJobData>>(getQueueToken(EMAIL_QUEUE));
+		await emailQueue.pause();
+		try {
+			await request(httpServer)
+				.post('/auth/reset-password/request')
+				.set('Origin', webOrigin())
+				.send({email})
+				.expect(204);
+			expect((await emailQueue.getWaiting()).map(({data}) => data.to)).toEqual([email]);
+
+			await agent.delete('/accounts/me').send({password}).expect(204);
+		} finally {
+			await emailQueue.resume();
+		}
+
+		const sent = await EmailUtils.findEmailsByRecipient(email, MAILPIT_API_URL);
+		expect(sent.map(({Subject}) => Subject)).toEqual([ACCOUNT_DELETED_EMAIL_SUBJECT]);
+	});
+
+	it('deletes the account when removing its Redis keys and queueing the farewell email fail', async () => {
+		const {id: accountId, credentials, agent} = await createOwner();
+		const {email, password} = credentials;
+		const {emailChange} = accountRedisKeys(app.get(ConfigurationService), accountId);
+		const removeKeys = redis.del.bind(redis) as (...keys: unknown[]) => Promise<number>;
+		let refusedRemovals = 0;
+		jest.spyOn(redis, 'del').mockImplementation((async (...keys: unknown[]) => {
+			if (!keys.includes(emailChange)) return removeKeys(...keys);
+			refusedRemovals++;
+			throw new Error('Synthetic Redis failure');
+		}) as never);
+		const send = jest.spyOn(app.get(EmailService), 'send').mockRejectedValue(new Error('Synthetic queue failure'));
+
+		await agent.delete('/accounts/me').send({password}).expect(204);
+
+		expect(refusedRemovals).toBe(1);
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(await dataSource.getRepository(Account).countBy({id: accountId})).toBe(0);
+		await agent.get('/accounts/me').expect(401);
+		await request(httpServer).post('/auth/login').set('Origin', webOrigin()).send({email, password}).expect(401);
+	});
 
 	it('keeps retrying a bank disconnect the provider refuses, then gives it up, keeps it and tells the operator once', async () => {
 		const {
