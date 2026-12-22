@@ -95,7 +95,9 @@ describe('Bank authorizations that overlap', () => {
 			await firstSyncFinishes;
 			return {status: 'AUTHORIZED', accountIds: ['account-session-first']};
 		});
-		const leases = jest.spyOn(getApp().get<Redis>(REDIS), 'set');
+		const redis = getApp().get<Redis>(REDIS);
+		const setKey = redis.set.bind(redis) as (...args: unknown[]) => Promise<string | null>;
+		const leases = jest.spyOn(redis, 'set');
 		const leaseRequests = (key: string) =>
 			leases.mock.calls.filter(([requested]) => String(requested).startsWith(`banking:sync:${key}`)).length;
 		const callback = (state: string, code: string) =>
@@ -109,6 +111,10 @@ describe('Bank authorizations that overlap', () => {
 				async () => leaseRequests('authorization:'),
 				(requests) => requests > 1,
 			);
+			leases.mockImplementation((async (...args: unknown[]) => {
+				if (String(args[0]).startsWith('banking:sync:authorization:')) await firstSyncStarted;
+				return setKey(...args);
+			}) as typeof redis.set);
 			await releaseOwner();
 			await firstSyncStarted;
 			const [connection] = await connectionsOf(ownerId, 'AUTHORIZED');
