@@ -283,7 +283,7 @@ function expectMaskLogos(
 }
 
 const identityMark = (page: Page) =>
-  transactionDetails(page).title.locator('xpath=preceding-sibling::*[1]');
+  transactionDetails(page).title.locator('xpath=preceding-sibling::*[1]/*[1]/*[1]');
 
 test.beforeEach(async ({bankData}) => addPayments(bankData));
 
