@@ -10,6 +10,7 @@ import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/cate
 import {LogoDevClient, type LogoDevResult} from '@modules/banking/merchant-logos/logo-dev.client';
 import {MerchantSiteFetcher, type MerchantSiteResponse} from '@modules/banking/merchant-logos/merchant-site-fetcher';
 
+import {gradientPicture} from '../fixtures/gradient-picture.fixture';
 import {getApp} from '../setup/e2e.setup';
 
 export const FAVICON_SERVICE = 'https://icons.duckduckgo.com/ip3/';
@@ -51,6 +52,13 @@ const IDENTITIES: Record<string, Omit<MerchantIdentification, 'correlationId'>> 
 		brand: 'Exampleshop',
 		company: 'Exampleshop',
 		domain: 'exampleshop.test',
+		domainConfident: false,
+	},
+	'Example Tearoom': {
+		kind: 'BUSINESS',
+		brand: 'Example Tearoom',
+		company: 'Example Tearoom',
+		domain: 'exampletearoom.test',
 		domainConfident: false,
 	},
 	'Deep Example': {
@@ -138,6 +146,7 @@ export async function mockMerchantSources() {
 	const icon = await plainArtwork(180, '#cc3322');
 	const smallIcon = await plainArtwork(32, '#2233cc');
 	const largeIcon = await markedArtwork('#22aa33');
+	const advert = await gradientPicture(1200, 600);
 	const outages = {
 		identification: false,
 		hosts: new Set<string>(),
@@ -150,6 +159,7 @@ export async function mockMerchantSources() {
 		[`${LOGO_DEV_ASSET}walled?format=png&size=256`]: {url: `${LOGO_DEV_ASSET}walled`, bytes: largeIcon},
 		[`${LOGO_DEV_ASSET}renewal?format=png&size=256`]: {url: `${LOGO_DEV_ASSET}renewal`, bytes: largeIcon},
 		[`${LOGO_DEV_ASSET}renewal-new?format=png&size=256`]: {url: `${LOGO_DEV_ASSET}renewal-new`, bytes: icon},
+		[`${LOGO_DEV_ASSET}advert?format=png&size=256`]: {url: `${LOGO_DEV_ASSET}advert`, bytes: advert},
 		'https://shop.example.test/': {
 			url: 'https://www.shop.example.test/',
 			bytes: Buffer.from(
@@ -181,6 +191,14 @@ export async function mockMerchantSources() {
 		'https://other.example.test/': {
 			url: 'https://other.example.test/',
 			bytes: Buffer.from('<title>Unrelated Business</title>'),
+		},
+		'https://exampletearoom.test/': {
+			url: 'https://franchise.example.test/',
+			bytes: Buffer.from('<title>Become a franchisee</title><p>Open your own Example Tearoom</p>'),
+		},
+		'https://exampletearoom.test/favicon.ico': {
+			url: 'https://exampletearoom.test/favicon.ico',
+			bytes: icon,
 		},
 		'https://other.example.test/favicon.ico': {
 			url: 'https://other.example.test/favicon.ico',

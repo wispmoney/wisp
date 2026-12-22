@@ -57,6 +57,13 @@ export class SessionService {
 		);
 	}
 
+	async lastSeenAt(accountId: Account['id']): Promise<Date | null> {
+		const seen = (await this._findStoredSessions(accountId)).flatMap(({data}) =>
+			data.metadata ? [Date.parse(data.metadata.lastSeenAt)] : [],
+		);
+		return seen.length > 0 ? new Date(Math.max(...seen)) : null;
+	}
+
 	async findActiveSessionIds(accountId: Account['id'], sessionIds: readonly string[]): Promise<Set<string>> {
 		if (sessionIds.length === 0) return new Set();
 		const values = await this.redisClient.mget(sessionIds.map((sessionId) => this._sessionKey(sessionId)));

@@ -40,6 +40,7 @@ Handled traps; keep them tested:
 - `isPlatformDefaultIcon` rejects CMS stand-ins (`/wp-includes/images/`).
 - A walled homepage still gets the conventional paths tried; many serve large icons anyway.
 - Icon URLs that return HTML with 200 fail to decode and the next candidate runs. Blank results (white mark on transparency), animations and tiny sources are rejected.
+- logo.dev can return a site's large link-preview picture as its logo. `isAdvertPicture` rejects a wide picture whose corners are filled and whose whole area has many colours: the filled wide signs measured had 60 at most, the one advert 420. A refresh never keeps a stored one.
 - BMP-only ICOs use the encoder's own decoder; sharp reads none.
 - A parked or for-sale homepage ends as `MISSING` (hiding any stored logo) and skips logo.dev.
 
@@ -49,9 +50,10 @@ The model can name a plausible domain that belongs to someone else, so only the 
 
 - Site names come from the same homepage fetch as the image.
 - If the site states names, one must spell the brand in whole tokens: a run of consecutive tokens, joined, equals the brand's joined tokens, or for a brand of six or more characters its trailing-s variant ("Example Shop" matches "ExampleShop Online", "Example Mart" not "Example Martin Plumbing"). Never prefix or substring matching (`src/app/modules/banking/merchant-logos/merchant-site.spec.ts`).
+- Site whose names leave the brand out ("Become a franchisee"): the domain's first label spells the whole brand and the page text spells that label in whole tokens (`textNamesDomain`). A lapsed domain passes the first while it serves spam; addresses in the text don't count.
 - Sub-brand on a parent's site: confident domain and a site name spelling the domain's **first** label, joined or as initials; later labels can be a public suffix (`co` in `.co.uk`) that any two-word name's initials spell.
 - Product on its company's site: the merchant's `company` spells (joined tokens) the brand of another merchant whose own rules confirmed the same logo, however the product's own check went. A company whose merchant points at another site lends nothing.
-- Loaded, no names: hostname spelling or a confident domain. Homepage not loaded: confident domain only. A site naming itself something else never confirms, however confident the domain (a lapsed domain serving spam).
+- Loaded, no names: hostname spelling or a confident domain. Homepage not loaded: confident domain only. Otherwise a site naming itself something else never confirms, however confident the domain (a lapsed domain serving spam).
 - Token-run scans stop once no spelling starts with the run, or a long title costs quadratic time on the event loop.
 - A refresh without the homepage keeps the stored logo and its confirming names (never an error page's), replacing it only with one at least as sharp.
 - Merchants of one brand (joined tokens) show its best trusted logo: colour before `monochrome`, then larger source; on a tie a merchant keeps its own.

@@ -13,6 +13,7 @@ import {
 import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 
+import {gradientPicture} from '../../fixtures/gradient-picture.fixture';
 import {EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
 import {enableMerchantLogosE2e, getApp} from '../../setup/e2e.setup';
 import {bankRow} from '../../utils/bank-rows';
@@ -283,7 +284,27 @@ describe('Merchant logos', () => {
 		);
 	});
 
-	it('shows a logo only when the named website calls itself the brand, or the model was sure of a site that would not load', async () => {
+	it('stops showing a stored advert picture when its refresh finds no logo', async () => {
+		const {agent} = await createOwner();
+		const {ids} = await storeNamedRows(agent, {
+			purchase: bankRow('2026-10-01', '-12.40', {
+				description: 'Example Renewal',
+				transactionType: 'CARD_PAYMENT',
+			}),
+		});
+		await logoUrlOf(agent, ids.purchase);
+		const logo = await logos.findOneByOrFail({domain: 'renewal.example.test'});
+		await logos.update(logo.id, {image: await gradientPicture(1200, 600), sourceSize: 600, retryAfter: new Date()});
+		sources.outages.hosts.add('renewal.example.test');
+		sources.outages.logoDevAnswers.set('renewal.example.test', {status: 'none'});
+
+		await runJob({queue: MERCHANT_LOGO_QUEUE, job: FETCH_MERCHANT_LOGO_JOB, data: {logoId: logo.id}});
+
+		expect((await detailOf(agent, ids.purchase)).merchantLogoUrl).toBeNull();
+		expect(await logos.findOneByOrFail({id: logo.id})).toMatchObject({status: 'PENDING', attempts: 1});
+	});
+
+	it('shows a logo only when the named website calls itself the brand, has the brand’s address and names it in its text, or the model was sure of a site that would not load', async () => {
 		const {id, agent} = await createOwner();
 		sources.outages.hosts.add('exampleshop.test');
 		sources.outages.homepages.add('walled.example.test');
@@ -300,13 +321,17 @@ describe('Merchant logos', () => {
 				description: 'BEA, Betaalpas Walled Example,PAS123 NR:XX007, 04.10.26/09:00 Example City',
 				transactionType: 'CARD_PAYMENT',
 			}),
+			tearoom: bankRow('2026-10-06', '-5.00', {
+				description: 'BEA, Betaalpas Example Tearoom,PAS123 NR:XX009, 06.10.26/09:00 Example City',
+				transactionType: 'CARD_PAYMENT',
+			}),
 			deep: bankRow('2026-10-05', '-7.00', {
 				description: 'BEA, Betaalpas Deep Example,PAS123 NR:XX008, 05.10.26/09:00 Example City',
 				transactionType: 'CARD_PAYMENT',
 			}),
 		});
 
-		expect(await logoUrlOf(agent, ids.walled)).toMatch(/^\/merchant-logos\//);
+		for (const id of [ids.walled, ids.tearoom]) expect(await logoUrlOf(agent, id)).toMatch(/^\/merchant-logos\//);
 		await waitFor(
 			() => logos.findOneBy({domain: 'other.example.test'}),
 			(logo) => logo?.status === 'READY',
@@ -352,8 +377,13 @@ describe('Merchant logos', () => {
 		expect(requestedAddresses().filter((value) => value.includes('a.b.example.test'))).toEqual([]);
 	});
 
-	it('tries the page icons and the favicon service when a homepage links its manifest on another port, and waits for the retry time', async () => {
+	it('tries the page icons and the favicon service when logo.dev has an advert picture or nothing, and waits for the retry time', async () => {
 		const {agent} = await createOwner();
+		sources.outages.logoDevAnswers.set('touch.example.test', {
+			status: 'found',
+			url: `${LOGO_DEV_ASSET}advert?format=png&size=256`,
+			size: 600,
+		});
 		const {ids} = await storeNamedRows(agent, {
 			touch: bankRow('2026-10-02', '-8.00', {description: 'Example Touch', transactionType: 'CARD_PAYMENT'}),
 			plain: bankRow('2026-10-03', '-9.00', {description: 'Example Plain', transactionType: 'CARD_PAYMENT'}),

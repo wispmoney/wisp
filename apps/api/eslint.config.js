@@ -99,6 +99,7 @@ const SPY_SEAMS = {
 		'LogoDevClient',
 		'MerchantSiteFetcher',
 		'WebPushSender',
+		'MailerService',
 		'globalThis.fetch',
 	],
 	clocks: ['Clock', 'DateConstructor'],
