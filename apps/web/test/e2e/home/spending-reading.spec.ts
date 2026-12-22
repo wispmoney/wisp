@@ -14,7 +14,6 @@ import {camt053, importStatements, statementFile} from '../../utils/statement-fi
 const spentSummary = (page: Page) => transactionList(page).summary;
 const listed = (page: Page, name: string) => transactionRow(page, name).root;
 const opened = (page: Page) => new URL(page.url()).searchParams;
-const amsterdamDay = (day: string) => new Date(`${day}T00:00:00+02:00`).toISOString();
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -95,8 +94,8 @@ for (const {device, viewport} of [
       await onlyDay.click();
       await expect(page).toHaveURL(/\/transactions\?/);
       expect(JSON.parse(opened(page).get('date')!)).toEqual({
-        from: amsterdamDay('2026-10-12'),
-        to: amsterdamDay('2026-10-12'),
+        from: '2026-10-12',
+        to: '2026-10-12',
       });
       await expect(spentSummary(page)).toContainText('-€15.00');
     });
@@ -116,8 +115,8 @@ for (const {device, viewport} of [
       await row('5 October').getByRole('link', {name: '€1,011.20'}).click();
       await expect(page).toHaveURL(/\/transactions\?/);
       expect(JSON.parse(opened(page).get('date')!)).toEqual({
-        from: amsterdamDay('2026-10-01'),
-        to: amsterdamDay('2026-10-05'),
+        from: '2026-10-01',
+        to: '2026-10-05',
       });
       await expect(spentSummary(page)).toContainText('€1,011.20');
       expect(await page.evaluate(() => window.history.length)).toBe(history + 1);
@@ -146,8 +145,8 @@ for (const {device, viewport} of [
 
       await expect(page).toHaveURL(/\/transactions\?/);
       expect(JSON.parse(opened(page).get('date')!)).toEqual({
-        from: amsterdamDay('2026-10-01'),
-        to: amsterdamDay('2026-10-13'),
+        from: '2026-10-01',
+        to: '2026-10-13',
       });
       expect(JSON.parse(opened(page).get('cashFlows')!)).toEqual(['SPENDING']);
       expect(opened(page).get('baseAmount')).toBe('PRESENT');

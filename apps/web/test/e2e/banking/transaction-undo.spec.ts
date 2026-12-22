@@ -157,8 +157,10 @@ test('when only the answer to Undo is lost, Wisp says it is unsure, and Undo aga
   } finally {
     release();
   }
+  await expect(details.message).toHaveText("Couldn't confirm the undo. Press Undo again.");
+  await page.context().setOffline(true);
   await expect(details.message).toHaveText('Connect to the internet to undo.');
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.context().setOffline(false);
   await expect(details.message).toHaveText("Couldn't confirm the undo. Press Undo again.");
   await details.undo.click();
   await expect(details.root.getByRole('status')).toHaveText('Change undone');
