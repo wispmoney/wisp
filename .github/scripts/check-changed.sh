@@ -9,17 +9,19 @@ if [[ $commit != "$(git -C "$root" rev-parse HEAD)" ]]; then
 fi
 base=$(git -C "$root" merge-base HEAD origin/main)
 status=0
+refuse_uncommitted() {
+	[[ -n $(git -C "$root" status --porcelain "$@") ]] || return 0
+	echo "check-changed: commit or set aside these uncommitted changes first:" >&2
+	git -C "$root" status --short "$@" >&2
+	status=1
+	return 1
+}
 check() {
 	local app=$1 lint=$2 format=$3 file lint_count=0 format_count=0
 	local -a lint_files=() format_files=()
 	git -C "$root" diff --quiet "$base" HEAD -- "apps/$app" packages/contracts && return 0
 	# Prettier: an untracked config file in a folder changes how the folder's files format.
-	if [[ -n $(git -C "$root" status --porcelain --untracked-files=all -- "apps/$app" packages/contracts .github/scripts) ]]; then
-		echo "check-changed: commit or set aside these uncommitted changes first:" >&2
-		git -C "$root" status --short --untracked-files=all -- "apps/$app" packages/contracts .github/scripts >&2
-		status=1
-		return
-	fi
+	refuse_uncommitted --untracked-files=all -- "apps/$app" packages/contracts .github/scripts || return 0
 	while IFS= read -r -d '' file; do
 		file=$(sed -E "s#^apps/$app/##; s#^packages/#../../packages/#" <<<"$file")
 		! grep -qE "$lint" <<<"$file" || lint_files[lint_count++]=$file
@@ -45,6 +47,35 @@ check() {
 	) || status=1
 }
 check web '^((src|test)/.*\.tsx?|public/browser-check\.js)$' '^(src|test)/.*\.(js|jsx|ts|tsx)$'
-check api '^(src|test|eslint-rules)/.*\.ts$' '^((src|test)/.*\.ts|eslint-rules/.*\.(js|ts)|\.\./\.\./packages/contracts/(src/.*\.ts|[^/]*\.json))$'
-((status == 0)) || echo "check-changed: fix the files above (npm run format, npm run lint in the app) before pushing" >&2
+check api '^((src|test|eslint-rules)|\.\./\.\./packages/contracts/src)/.*\.ts$' '^((src|test)/.*\.ts|eslint-rules/.*\.(js|ts)|\.\./\.\./packages/contracts/(src/.*\.ts|[^/]*\.json))$'
+check_repository() {
+	local web_bin=$root/apps/web/node_modules/.bin file
+	local -a markdown=()
+	[[ $base != "$(git -C "$root" rev-parse HEAD)" ]] || return 0
+	refuse_uncommitted --untracked-files=no || return 0
+	(
+		cd "$root"
+		rc=0
+		node .github/scripts/check-docs.mjs || rc=1
+		node .github/scripts/check-repo.mjs || rc=1
+		node .github/scripts/copy-lint.mjs apps/api/src/app/core/email/templates/*.hbs apps/api/src/app/core/email/templates/partials/*.hbs || rc=1
+		if [[ -d $root/apps/web/node_modules ]]; then
+			node .github/scripts/check-comments.mjs || rc=1
+			while IFS= read -r -d '' file; do markdown+=("$file"); done < <(git diff -z --name-only --diff-filter=d "$base" HEAD -- '*.md')
+			# Bash: 3.2 under `set -u` treats an empty array as unset.
+			((${#markdown[@]} == 0)) || "$web_bin/prettier" --check --no-config --embedded-language-formatting=off "${markdown[@]}" || rc=1
+		else
+			echo "check-changed: apps/web has no node_modules, so comments and Markdown formatting are left to CI" >&2
+		fi
+		if command -v gitleaks >/dev/null; then
+			# gitleaks: `--redact` keeps a found key out of the output.
+			gitleaks git --redact --verbose --no-banner --config .gitleaks.toml --log-opts="$base..HEAD" . || rc=1
+		else
+			echo "check-changed: gitleaks is not installed, so the secret scan is left to CI" >&2
+		fi
+		exit $rc
+	) || status=1
+}
+check_repository
+((status == 0)) || echo "check-changed: fix the problems above before pushing (npm run format and npm run lint in the app fix most code)" >&2
 exit $status
