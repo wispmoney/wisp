@@ -130,6 +130,20 @@ const EXPECTED_V3: Record<string, string> = {
 	edgespokes: '81a9ec1bbf2a27d883f392834a613dcc938407b2159f1579857b8c157d233903',
 };
 const EXPECTED = {'mask-v1': EXPECTED_V1, 'mask-v2': EXPECTED_V2, 'mask-v3': EXPECTED_V3} as const;
+type MaskVersion = keyof typeof EXPECTED;
+const MASK_VERSIONS = Object.keys(EXPECTED) as MaskVersion[];
+
+const artworkPng = (name: string) =>
+	sharp(artwork(name), {raw: {width: 128, height: 128, channels: 3}})
+		.png()
+		.toBuffer();
+
+async function decodedMask(source: Buffer, version: MaskVersion) {
+	const png = await createMerchantLogoMask(source, version);
+	return sharp(png!).ensureAlpha().raw().toBuffer({resolveWithObject: true});
+}
+
+const opacities = (pixels: Buffer) => Array.from({length: 128 * 128}, (_, i) => pixels[i * 4 + 3]);
 
 describe('merchant logo mask', () => {
 	it.each([
@@ -216,30 +230,33 @@ describe('merchant logo mask', () => {
 
 	it.each(
 		Object.entries(EXPECTED).flatMap(([version, digests]) =>
-			Object.entries(digests).map(([name, digest]) => [version as keyof typeof EXPECTED, name, digest] as const),
+			Object.entries(digests).map(([name, digest]) => [version as MaskVersion, name, digest] as const),
 		),
 	)('%s preserves the approved decoded pixels for synthetic %s artwork', async (version, name, digest) => {
-		const source = await sharp(artwork(name), {raw: {width: 128, height: 128, channels: 3}})
-			.png()
-			.toBuffer();
+		const source = await artworkPng(name);
 		const original = Buffer.from(source);
-		const png = await createMerchantLogoMask(source, version);
-		expect(png).not.toBeNull();
-		const {data, info} = await sharp(png!).ensureAlpha().raw().toBuffer({resolveWithObject: true});
+		const {data, info} = await decodedMask(source, version);
 		expect(info).toMatchObject({width: 128, height: 128, channels: 4});
-		const opacity = Array.from({length: 128 * 128}, (_, i) => data[i * 4 + 3]);
-		if (name === 'shading') {
-			expect(new Set(opacity).size).toBeGreaterThan(30);
-			const visible = opacity.flatMap((a, i) => (a ? [i] : []));
-			expect([
-				Math.min(...visible.map((i) => i % 128)),
-				Math.min(...visible.map((i) => Math.floor(i / 128))),
-				Math.max(...visible.map((i) => i % 128)) + 1,
-				Math.max(...visible.map((i) => Math.floor(i / 128))) + 1,
-			]).toEqual([12, 12, 116, 116]);
-		}
-		if (name === 'antialias') expect(new Set(opacity.filter((a) => a > 0 && a < 255)).size).toBeGreaterThan(10);
 		expect(createHash('sha256').update(data).digest('hex')).toBe(digest);
 		expect(source).toEqual(original);
+	});
+
+	it.each(MASK_VERSIONS)('%s keeps the whole of a shaded mark, in many opacities', async (version) => {
+		const {data} = await decodedMask(await artworkPng('shading'), version);
+		const opacity = opacities(data);
+		const visible = opacity.flatMap((a, i) => (a ? [i] : []));
+		expect(new Set(opacity).size).toBeGreaterThan(30);
+		expect([
+			Math.min(...visible.map((i) => i % 128)),
+			Math.min(...visible.map((i) => Math.floor(i / 128))),
+			Math.max(...visible.map((i) => i % 128)) + 1,
+			Math.max(...visible.map((i) => Math.floor(i / 128))) + 1,
+		]).toEqual([12, 12, 116, 116]);
+	});
+
+	it.each(MASK_VERSIONS)('%s keeps the soft edge of an antialiased mark', async (version) => {
+		const {data} = await decodedMask(await artworkPng('antialias'), version);
+		const partial = opacities(data).filter((a) => a > 0 && a < 255);
+		expect(new Set(partial).size).toBeGreaterThan(10);
 	});
 });
