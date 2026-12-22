@@ -1,4 +1,4 @@
-import type {BankImportDoubtfulDecision} from '@wisp/contracts';
+import type {BankImportDoubtfulDecision, BankImportNeverSentKind} from '@wisp/contracts';
 import {
 	Column,
 	CreateDateColumn,
@@ -17,8 +17,7 @@ import type {OwnerEdits} from '@modules/banking/transactions/bank-transaction-pe
 import {BankImport} from './bank-import.entity';
 import {NormalizedRow} from './parsers/parse-result';
 
-export const BANK_IMPORT_ROW_KINDS = ['doubtful', 'not_in_bank', 'removed_by_sync'] as const;
-export type BankImportRowKind = (typeof BANK_IMPORT_ROW_KINDS)[number];
+export type BankImportRowKind = 'doubtful' | BankImportNeverSentKind;
 
 @Entity('bank_import_doubtful_rows')
 @Index('idx_bank_import_doubtful_rows_import', ['importId'])
