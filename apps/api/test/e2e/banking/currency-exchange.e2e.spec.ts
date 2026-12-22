@@ -1,345 +1,303 @@
-import {INestApplication} from '@nestjs/common';
-import {DataSource, DeepPartial} from 'typeorm';
+import type {BankImportSummary, TestBankAccountInput, TestBankTransactionInput} from '@wisp/contracts';
+import TestAgent from 'supertest/lib/agent';
 
-import {Account} from '@modules/account/account.entity';
-import {AccountService} from '@modules/account/account.service';
-import {bicBankIdentity, nameBankIdentity} from '@modules/banking/bank-identity';
+import {
+	BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE,
+	RECOMPUTE_OWN_TRANSFERS_JOB,
+} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion-queue.constants';
 import {
 	BANK_TRANSACTION_FINANCIAL_EVENT_RULE_VERSION,
 	BANK_TRANSACTION_FINANCIAL_EVENT_TYPES,
 } from '@modules/banking/bank-transaction-financial-event';
-import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {recomputeCurrencyExchanges} from '@modules/banking/currency-exchange/currency-exchange-recompute';
+import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
-import {SESSION_TEST_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_EMAIL} from '../../../scripts/seed-data/seed.constants';
-import {getApp} from '../../setup/e2e.setup';
+import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
+import {enableFileImportE2e} from '../../setup/e2e.setup';
+import {BankProvider, connectBank, mockBankProvider, synchronizeDue} from '../../utils/bank-provider';
+import {bankRow} from '../../utils/bank-rows';
+import {bankingRepositories} from '../../utils/banking-repositories';
+import {fetchedTransactions} from '../../utils/banking-utils';
+import {importFile} from '../../utils/import-utils';
+import {runJob} from '../../utils/job-utils';
+import {createOwner, storeBankData} from '../../utils/owner';
 
-describe('Currency exchange recompute', () => {
-	let app: INestApplication;
-	let fixtures: BankingFixtures;
-	let owner: Account;
-	let otherOwner: Account;
-	let dataSource: DataSource;
-	const recompute = (ownerId: string) =>
-		dataSource.transaction((manager) => recomputeCurrencyExchanges(manager, ownerId));
-	const recomputeCount = async (ownerId: string) => (await recompute(ownerId)).transactionsChanged;
+enableFileImportE2e();
 
-	beforeAll(async () => {
-		app = getApp();
-		fixtures = new BankingFixtures(app);
-		dataSource = app.get(DataSource);
-		const accounts = app.get(AccountService);
-		owner = (await accounts.findByEmail(VERIFIED_ACCOUNT_EMAIL))!;
-		otherOwner = (await accounts.findByEmail(SESSION_TEST_ACCOUNT_EMAIL))!;
-	});
+type Row = Partial<TestBankTransactionInput>;
 
-	beforeEach(async () => {
-		await fixtures.connections.createQueryBuilder().delete().execute();
-	});
+const DAY = '2026-01-10';
+const MARKED = {description: 'Exchanged to USD'};
+const CATEGORIZED = {category: 'SHOPPING', categoryStatus: 'COMPLETED', categorySource: 'AI'};
+const NOT_AN_EXCHANGE = {financialEventType: null, currencyExchangeCounterpartId: null};
+const exchangeWith = (counterpartId: string) => ({
+	financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,
+	currencyExchangeCounterpartId: counterpartId,
+});
 
-	type Leg = DeepPartial<BankTransaction>;
-	const categorized = {category: 'SHOPPING', categoryStatus: 'COMPLETED', categorySource: 'AI'} as const;
+const euroAccount = (row: Row, account: Partial<TestBankAccountInput> = {}): TestBankAccountInput => ({
+	currency: 'EUR',
+	transactions: [bankRow(DAY, '-10.00', row)],
+	...account,
+});
+const dollarAccount = (row: Row, account: Partial<TestBankAccountInput> = {}): TestBankAccountInput => ({
+	currency: 'USD',
+	transactions: [bankRow(DAY, '12.00', row)],
+	...account,
+});
 
-	async function createLegs(account: Account, debit: Leg, credit: Leg) {
-		const connection = await fixtures.createConnection(account, {aspspName: 'Synthetic Bank'});
-		const [eurAccount, usdAccount] = await fixtures.createBankAccounts(connection, [
-			{currency: 'EUR'},
-			{currency: 'USD'},
-		]);
-		return [
-			await fixtures.createTransaction(eurAccount, {
-				amount: '-10.00',
-				currency: 'EUR',
-				creditDebitIndicator: 'DBIT',
-				bookingDate: '2026-01-10',
-				...categorized,
-				...debit,
-			}),
-			await fixtures.createTransaction(usdAccount, {
-				amount: '12.00',
-				currency: 'USD',
-				creditDebitIndicator: 'CRDT',
-				bookingDate: '2026-01-10',
-				...categorized,
-				...credit,
-			}),
-		] as const;
-	}
+const stored = (id: string) => bankingRepositories().transactionRows.findOneByOrFail({id});
 
-	const createExchange = (account: Account, description = 'Exchanged to USD') =>
-		createLegs(account, {description}, {description});
+describe('Currency exchanges', () => {
+	afterEach(() => jest.restoreAllMocks());
 
-	async function createFileLegs(debitBank: string | null, creditBank: string | null) {
-		const files = await fixtures.createConnection(owner, {
-			provider: 'file',
-			aspspName: 'Imported files',
-			aspspCountry: 'ZZ',
+	async function legsAtOneBank(debit: Row, credit: Row) {
+		const {bankData} = await createOwner({
+			bankData: [{bankName: 'Synthetic Bank', accounts: [euroAccount(debit), dollarAccount(credit)]}],
 		});
-		const [eurAccount, usdAccount] = await fixtures.createBankAccounts(files, [
-			{currency: 'EUR', bankIdentity: debitBank},
-			{currency: 'USD', bankIdentity: creditBank},
-		]);
-		return [
-			await fixtures.createTransaction(eurAccount, {
-				amount: '-20.00',
-				currency: 'EUR',
-				creditDebitIndicator: 'DBIT',
-				bookingDate: '2026-01-10',
-				description: 'Exchanged to USD',
-				...categorized,
-			}),
-			await fixtures.createTransaction(usdAccount, {
-				amount: '900.00',
-				currency: 'USD',
-				creditDebitIndicator: 'CRDT',
-				bookingDate: '2026-01-10',
-				description: 'Exchanged to USD',
-				...categorized,
-			}),
-		] as const;
+		return bankData[0].bankAccounts.map(({transactionIds}) => transactionIds[0]);
 	}
 
-	const stored = (id: string) => fixtures.transactions.findOneByOrFail({id});
+	async function importLeg(agent: TestAgent, leg: 'debit' | 'credit', servicerBic: string) {
+		const statement =
+			leg === 'debit'
+				? {iban: EXAMPLE_IBAN, currency: 'EUR', amount: '20.00', indicator: 'DBIT' as const}
+				: {iban: OTHER_EXAMPLE_IBAN, currency: 'USD', amount: '900.00', indicator: 'CRDT' as const};
+		const {iban, currency, amount, indicator} = statement;
+		const file = camt053([
+			{iban, currency, servicerBic, entries: [{amount, indicator, bookingDate: DAY, info: MARKED.description}]},
+		]);
+		const imported = (await importFile(agent, Buffer.from(file))).body as BankImportSummary;
+		const {id} = await bankingRepositories().transactionRows.findOneByOrFail({importId: imported.id});
+		return {importId: imported.id, id};
+	}
 
-	it('recognizes the exchange description at any bank once both legs answer each other', async () => {
-		const [debit, credit] = await createExchange(owner);
+	async function bankWithCurrencyAccounts(provider: BankProvider) {
+		const {connection, bankAccounts} = await connectBank(provider, {
+			accounts: [{currency: 'EUR'}, {currency: 'USD'}],
+		});
+		const leg = (
+			id: string,
+			amount: string,
+			currency: string,
+			creditDebitIndicator: 'DBIT' | 'CRDT',
+			sent: Partial<EnableBankingTransaction>,
+		): EnableBankingTransaction => ({
+			providerTransactionId: `${id}-${connection.id}`,
+			amount,
+			currency,
+			creditDebitIndicator,
+			status: 'BOOK',
+			bookingDate: DAY,
+			valueDate: DAY,
+			...sent,
+		});
+		return async (debit: Partial<EnableBankingTransaction>, credit: Partial<EnableBankingTransaction>) => {
+			const sent = new Map([
+				[bankAccounts[0].providerAccountId, leg('debit', '10.00', 'EUR', 'DBIT', debit)],
+				[bankAccounts[1].providerAccountId, leg('credit', '12.00', 'USD', 'CRDT', credit)],
+			]);
+			provider.getAccountTransactions.mockImplementation(async (providerAccountId) =>
+				fetchedTransactions([sent.get(providerAccountId)!]),
+			);
+			await synchronizeDue(connection.id);
+			return Promise.all(
+				bankAccounts.map(({id}) => bankingRepositories().transactionRows.findOneByOrFail({bankAccountId: id})),
+			);
+		};
+	}
 
-		await expect(recomputeCount(owner.id)).resolves.toBe(2);
+	it('recognizes the exchange description at any bank once both legs answer each other, and a later run writes nothing', async () => {
+		const [debit, credit] = await legsAtOneBank(MARKED, MARKED);
 
 		for (const [leg, counterpart] of [
 			[debit, credit],
 			[credit, debit],
 		]) {
-			expect(await stored(leg.id)).toMatchObject({
-				financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,
+			expect(await stored(leg)).toMatchObject({
+				...exchangeWith(counterpart),
 				financialEventSource: 'RULE',
 				financialEventRuleVersion: BANK_TRANSACTION_FINANCIAL_EVENT_RULE_VERSION,
-				currencyExchangeCounterpartId: counterpart.id,
 				category: null,
 				categorySource: null,
 				categoryStatus: 'NOT_APPLICABLE',
 			});
 		}
+
+		// PostgreSQL: every write to a row gives it a new `xmin`.
+		const rowVersions = () =>
+			bankingRepositories()
+				.transactionRows.createQueryBuilder('row')
+				.select(['row.id AS "id"', 'row.xmin::text AS "version"'])
+				.whereInIds([debit, credit])
+				.orderBy('row.id')
+				.getRawMany();
+		const before = await rowVersions();
+		expect(before).toHaveLength(2);
+		await runJob({queue: BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE, job: RECOMPUTE_OWN_TRANSFERS_JOB});
+		expect(await rowVersions()).toEqual(before);
 	});
 
-	it('recognizes legs whose only marker is the ISO 20022 foreign exchange spot code', async () => {
-		const [debit, credit] = await createLegs(
-			owner,
+	it.each([
+		[
+			'the ISO 20022 foreign exchange spot code',
 			{description: 'Conversion', bankTransactionCode: 'SPOT'},
 			{description: 'Conversion', bankTransactionCode: 'FORX-SPOT'},
-		);
-
-		await recomputeCount(owner.id);
-
-		expect(await stored(debit.id)).toMatchObject({
-			financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,
-			currencyExchangeCounterpartId: credit.id,
-		});
-		expect(await stored(credit.id)).toMatchObject({
-			financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,
-			currencyExchangeCounterpartId: debit.id,
-		});
-	});
-
-	it('recognizes legs whose only marker is the bank exchange word in the code label or proprietary code', async () => {
-		const [debit, credit] = await createLegs(
-			owner,
+		],
+		[
+			'the bank exchange word in the code label or proprietary code',
 			{description: 'Conversion', bankTransactionDescription: 'Exchange'},
 			{description: 'Conversion', bankTransactionCode: 'EXCHANGE'},
-		);
+		],
+	])('recognizes synced legs whose only marker is %s', async (_marker, debitSent, creditSent) => {
+		const syncLegs = await bankWithCurrencyAccounts(await mockBankProvider());
 
-		await expect(recomputeCount(owner.id)).resolves.toBe(2);
+		const [debit, credit] = await syncLegs(debitSent, creditSent);
 
-		expect(await stored(debit.id)).toMatchObject({
-			financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,
-			currencyExchangeCounterpartId: credit.id,
-			categoryStatus: 'NOT_APPLICABLE',
-		});
-		expect(await stored(credit.id)).toMatchObject({
-			financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,
-			currencyExchangeCounterpartId: debit.id,
-			categoryStatus: 'NOT_APPLICABLE',
-		});
+		expect(debit).toMatchObject({...exchangeWith(credit.id), categoryStatus: 'NOT_APPLICABLE'});
+		expect(credit).toMatchObject({...exchangeWith(debit.id), categoryStatus: 'NOT_APPLICABLE'});
 	});
 
-	it('never hides a leg marked only by the exchange word when no other leg answers it', async () => {
-		const [debit, credit] = await createLegs(
-			owner,
-			{description: 'Transfer', bankTransactionDescription: 'Transfer'},
-			{description: 'Conversion', bankTransactionDescription: 'Exchange'},
-		);
+	it('does not read the exchange word inside remittance text or another code as a marker', async () => {
+		const syncLegs = await bankWithCurrencyAccounts(await mockBankProvider());
 
-		await expect(recomputeCount(owner.id)).resolves.toBe(0);
-
-		for (const leg of [debit, credit]) {
-			expect(await stored(leg.id)).toMatchObject({financialEventType: null, ...categorized});
-		}
-	});
-
-	it('does not read the exchange word inside remittance text as a marker', async () => {
-		const [debit, credit] = await createLegs(
-			owner,
-			{description: 'Book exchange club'},
+		const legs = await syncLegs(
+			{description: 'Book exchange club', bankTransactionDescription: 'Exchange'},
 			{description: 'Exchange of keys', bankTransactionCode: 'CURRENCY_EXCHANGE'},
 		);
 
-		await expect(recomputeCount(owner.id)).resolves.toBe(0);
-
-		for (const leg of [debit, credit]) {
-			expect(await stored(leg.id)).toMatchObject({financialEventType: null, ...categorized});
-		}
+		for (const leg of legs) expect(leg).toMatchObject({...NOT_AN_EXCHANGE, categoryStatus: 'PENDING'});
 	});
 
-	it('never hides a marked leg that no other leg answers', async () => {
-		const [debit, credit] = await createLegs(
-			owner,
-			{description: 'Card payment'},
-			{description: 'Exchanged to USD'},
-		);
-
-		await expect(recomputeCount(owner.id)).resolves.toBe(0);
-
-		for (const leg of [debit, credit]) {
-			expect(await stored(leg.id)).toMatchObject({
-				financialEventType: null,
-				currencyExchangeCounterpartId: null,
-				...categorized,
-			});
-		}
-	});
-
-	it('does not treat an unmarked same-day pair in two currencies as an exchange', async () => {
-		const [debit, credit] = await createLegs(owner, {description: 'Transfer'}, {description: 'Transfer'});
-
-		await expect(recomputeCount(owner.id)).resolves.toBe(0);
-
-		expect(await stored(debit.id)).toMatchObject({financialEventType: null, ...categorized});
-		expect(await stored(credit.id)).toMatchObject({financialEventType: null, ...categorized});
-	});
-
-	it('keeps a manual category on a leg that becomes an exchange', async () => {
-		const [debit] = await createLegs(
-			owner,
-			{description: 'Exchanged to USD', category: 'TRAVEL', categorySource: 'MANUAL'},
-			{description: 'Exchanged to USD'},
-		);
-
-		await recomputeCount(owner.id);
-
-		expect(await stored(debit.id)).toMatchObject({
-			financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,
-			category: 'TRAVEL',
-			categorySource: 'MANUAL',
-			categoryStatus: 'COMPLETED',
-		});
-	});
-
-	it('returns both legs to categorization, stamped with the reset time, when one loses its marker', async () => {
-		const [debit, credit] = await createExchange(owner);
-		await recomputeCount(owner.id);
-		await fixtures.transactions.update(debit.id, {description: 'Corrected provider description'});
-		await fixtures.transactions.update([debit.id, credit.id], {
-			categoryUpdatedAt: new Date(Date.now() - 3_600_000),
-		});
-		const resetAfter = new Date(Date.now() - 1000);
-
-		const {reclassifiedIds, requeuedIds} = await recompute(owner.id);
-
-		expect(reclassifiedIds.sort()).toEqual([debit.id, credit.id].sort());
-		expect(requeuedIds.sort()).toEqual([debit.id, credit.id].sort());
-		for (const leg of [debit, credit]) {
-			expect(await stored(leg.id)).toMatchObject({
-				financialEventType: null,
-				financialEventSource: null,
-				financialEventRuleVersion: null,
-				currencyExchangeCounterpartId: null,
-				categoryStatus: 'PENDING',
-			});
-			expect((await stored(leg.id)).categoryUpdatedAt?.getTime()).toBeGreaterThanOrEqual(resetAfter.getTime());
-		}
+	it.each<[string, Row, Row]>([
+		[
+			'a leg marked only by the exchange word when no other leg answers it',
+			{description: 'Transfer', bankTransactionDescription: 'Transfer'},
+			{description: 'Conversion', bankTransactionDescription: 'Exchange'},
+		],
+		['a marked leg that no other leg answers', {description: 'Card payment'}, MARKED],
+		['an unmarked same-day pair in two currencies', {description: 'Transfer'}, {description: 'Transfer'}],
+	])('keeps %s as spending and income with its category', async (_case, debitRow, creditRow) => {
+		for (const leg of await legsAtOneBank(debitRow, creditRow))
+			expect(await stored(leg)).toMatchObject({...NOT_AN_EXCHANGE, ...CATEGORIZED});
 	});
 
 	it('uses the same normalized description as exchange classification', async () => {
-		const [debit, credit] = await createExchange(owner, '  Exchanged\t to  usd\n');
+		const description = '  Exchanged\t to  usd\n';
 
-		await expect(recomputeCount(owner.id)).resolves.toBe(2);
+		const [debit, credit] = await legsAtOneBank({description}, {description});
 
-		expect((await stored(debit.id)).currencyExchangeCounterpartId).toBe(credit.id);
-		expect((await stored(credit.id)).currencyExchangeCounterpartId).toBe(debit.id);
+		expect(await stored(debit)).toMatchObject(exchangeWith(credit));
+		expect(await stored(credit)).toMatchObject(exchangeWith(debit));
+	});
+
+	it('keeps a manual category on a leg that becomes an exchange', async () => {
+		const bankName = 'Example Bank';
+		const manual = {...MARKED, category: 'TRAVEL', categorySource: 'MANUAL'} as const;
+		const {agent, bankData} = await createOwner({
+			bankData: [{statementFiles: true, accounts: [euroAccount(manual, {bankName})]}],
+		});
+		const [debit] = bankData[0].bankAccounts[0].transactionIds;
+		const chosen = {category: 'TRAVEL', categorySource: 'MANUAL', categoryStatus: 'COMPLETED'};
+		expect(await stored(debit)).toMatchObject({...NOT_AN_EXCHANGE, ...chosen});
+
+		const answer = await storeBankData(agent, {
+			statementFiles: true,
+			accounts: [dollarAccount(MARKED, {bankName})],
+		});
+
+		const [credit] = answer.bankAccounts[0].transactionIds;
+		expect(await stored(debit)).toMatchObject({...exchangeWith(credit), ...chosen});
+	});
+
+	it('returns both legs to categorization, stamped with the reset time, when the bank corrects the marker of one', async () => {
+		const syncLegs = await bankWithCurrencyAccounts(await mockBankProvider());
+		const exchanged = await syncLegs(MARKED, MARKED);
+		expect(exchanged[0]).toMatchObject(exchangeWith(exchanged[1].id));
+
+		const corrected = await syncLegs({description: 'Corrected provider description'}, MARKED);
+
+		for (const [index, leg] of corrected.entries()) {
+			expect(leg).toMatchObject({
+				...NOT_AN_EXCHANGE,
+				id: exchanged[index].id,
+				financialEventSource: null,
+				financialEventRuleVersion: null,
+				categoryStatus: 'PENDING',
+			});
+			expect(leg.categoryUpdatedAt!.getTime()).toBeGreaterThan(exchanged[index].categoryUpdatedAt!.getTime());
+		}
 	});
 
 	it.each([
-		['different banks', nameBankIdentity('Example Bank A'), nameBankIdentity('Example Bank B')],
-		['different BICs', bicBankIdentity('EXMPDEFF'), bicBankIdentity('EXMPNL2A')],
-		['no recorded bank', null, null],
-		['a bank name and a BIC', nameBankIdentity('ABN AMRO'), bicBankIdentity('ABNANL2A')],
-	])(
-		'on the imported-files connection, leaves marked legs of accounts with %s spending and income',
-		async (_caseName, debitBank, creditBank) => {
-			const [debit, credit] = await createFileLegs(debitBank, creditBank);
-
-			await expect(recomputeCount(owner.id)).resolves.toBe(0);
-
-			for (const leg of [debit, credit]) {
-				expect(await stored(leg.id)).toMatchObject({
-					financialEventType: null,
-					currencyExchangeCounterpartId: null,
-					categoryStatus: 'COMPLETED',
-				});
-			}
-		},
-	);
-
-	it.each([
-		['the same BIC', bicBankIdentity('EXMPDEFF'), bicBankIdentity('EXMPDEFF')],
-		[
-			'the bank an owner typed and the same bank as named elsewhere',
-			nameBankIdentity('  ing '),
-			nameBankIdentity('ING'),
-		],
-	])('on the imported-files connection, pairs the legs of accounts recording %s', async (_caseName, ...banks) => {
-		const [debit, credit] = await createFileLegs(...banks);
-
-		await expect(recomputeCount(owner.id)).resolves.toBe(2);
-
-		expect(await stored(debit.id)).toMatchObject({
-			financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,
-			currencyExchangeCounterpartId: credit.id,
+		['different banks', 'Example Bank A', 'Example Bank B'],
+		['no recorded bank', undefined, undefined],
+	])('leaves marked legs of imported accounts with %s spending and income', async (_case, debitBank, creditBank) => {
+		const {bankData} = await createOwner({
+			bankData: [
+				{
+					statementFiles: true,
+					accounts: [
+						euroAccount(MARKED, {bankName: debitBank}),
+						dollarAccount(MARKED, {bankName: creditBank}),
+					],
+				},
+			],
 		});
-		expect(await stored(credit.id)).toMatchObject({
-			financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,
-			currencyExchangeCounterpartId: debit.id,
-		});
+
+		for (const {transactionIds} of bankData[0].bankAccounts)
+			expect(await stored(transactionIds[0])).toMatchObject({...NOT_AN_EXCHANGE, ...CATEGORIZED});
 	});
 
-	it('recomputes only the requested owner and leaves unchanged rows alone', async () => {
-		const [debit, credit] = await createExchange(owner);
-		const [otherDebit, otherCredit] = await createExchange(otherOwner);
-
-		await expect(recomputeCount(owner.id)).resolves.toBe(2);
-		await expect(recomputeCount(owner.id)).resolves.toBe(0);
-
-		expect((await stored(debit.id)).currencyExchangeCounterpartId).toBe(credit.id);
-		expect((await stored(credit.id)).currencyExchangeCounterpartId).toBe(debit.id);
-		expect(await stored(otherDebit.id)).toMatchObject({
-			financialEventType: null,
-			currencyExchangeCounterpartId: null,
+	it('leaves marked legs of imported accounts with different BICs, or a bank name and a BIC, spending and income', async () => {
+		const {agent} = await createOwner();
+		const debit = await importLeg(agent, 'debit', 'EXMPDEFF');
+		const credit = await importLeg(agent, 'credit', 'ABNANL2A');
+		const named = await storeBankData(agent, {
+			statementFiles: true,
+			accounts: [euroAccount(MARKED, {bankName: 'ABN AMRO'})],
 		});
-		expect(await stored(otherCredit.id)).toMatchObject({
-			financialEventType: null,
-			currencyExchangeCounterpartId: null,
-		});
+
+		for (const id of [debit.id, credit.id, named.bankAccounts[0].transactionIds[0]])
+			expect(await stored(id)).toMatchObject(NOT_AN_EXCHANGE);
 	});
 
-	it('returns the surviving leg to categorization when its counterpart is deleted', async () => {
-		const [debit, credit] = await createExchange(owner);
-		await recomputeCount(owner.id);
+	it('pairs the legs of imported accounts at one bank as the owner typed its name, in any case and spacing', async () => {
+		const {bankData} = await createOwner({
+			bankData: [
+				{
+					statementFiles: true,
+					accounts: [euroAccount(MARKED, {bankName: '  ing '}), dollarAccount(MARKED, {bankName: 'ING'})],
+				},
+			],
+		});
+		const [debit, credit] = bankData[0].bankAccounts.map(({transactionIds}) => transactionIds[0]);
 
-		await fixtures.transactions.delete(credit.id);
+		expect(await stored(debit)).toMatchObject(exchangeWith(credit));
+		expect(await stored(credit)).toMatchObject(exchangeWith(debit));
+	});
 
-		expect((await stored(debit.id)).currencyExchangeCounterpartId).toBeNull();
-		await expect(recomputeCount(owner.id)).resolves.toBe(1);
-		expect(await stored(debit.id)).toMatchObject({financialEventType: null, categoryStatus: 'PENDING'});
+	it('pairs the legs of imported accounts with the same BIC, and returns one to categorization when the other’s import is removed', async () => {
+		const {agent} = await createOwner();
+		const debit = await importLeg(agent, 'debit', 'EXMPDEFF');
+		const credit = await importLeg(agent, 'credit', 'EXMPDEFF');
+		expect(await stored(debit.id)).toMatchObject(exchangeWith(credit.id));
+		expect(await stored(credit.id)).toMatchObject(exchangeWith(debit.id));
+
+		await agent.delete(`/bank-imports/${credit.importId}`).expect(204);
+
+		expect(await stored(debit.id)).toMatchObject({...NOT_AN_EXCHANGE, categoryStatus: 'PENDING'});
+	});
+
+	it('never answers one owner’s leg with another owner’s at the same bank', async () => {
+		const bankName = 'Example Bank';
+		const {bankData: debitData} = await createOwner({
+			bankData: [{statementFiles: true, accounts: [euroAccount(MARKED, {bankName})]}],
+		});
+		const {bankData: creditData} = await createOwner({
+			bankData: [{statementFiles: true, accounts: [dollarAccount(MARKED, {bankName})]}],
+		});
+
+		for (const {bankAccounts} of [...debitData, ...creditData])
+			expect(await stored(bankAccounts[0].transactionIds[0])).toMatchObject({...NOT_AN_EXCHANGE, ...CATEGORIZED});
 	});
 });

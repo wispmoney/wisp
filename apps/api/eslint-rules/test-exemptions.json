@@ -47,7 +47,6 @@
 		"no-restricted-imports"
 	],
 	"test/e2e/banking/correction-undo.e2e.spec.ts": ["jest/no-conditional-expect", "max-lines", "wisp/spy-seams"],
-	"test/e2e/banking/currency-exchange.e2e.spec.ts": ["no-restricted-imports"],
 	"test/e2e/banking/merchant-logo.e2e.spec.ts": ["jest/no-standalone-expect", "max-lines", "wisp/spy-seams"],
 	"test/e2e/banking/merchant-spending.e2e.spec.ts": ["wisp/spy-seams"],
 	"test/e2e/banking/processor-collected-business-identity.e2e.spec.ts": ["no-restricted-imports"],
