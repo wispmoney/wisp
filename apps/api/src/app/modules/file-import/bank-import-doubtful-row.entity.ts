@@ -20,11 +20,6 @@ import {NormalizedRow} from './parsers/parse-result';
 export const BANK_IMPORT_ROW_KINDS = ['doubtful', 'not_in_bank', 'removed_by_sync'] as const;
 export type BankImportRowKind = (typeof BANK_IMPORT_ROW_KINDS)[number];
 
-export const BANK_IMPORT_NEVER_SENT_ROW_KINDS = [
-	'not_in_bank',
-	'removed_by_sync',
-] as const satisfies readonly BankImportRowKind[];
-
 @Entity('bank_import_doubtful_rows')
 @Index('idx_bank_import_doubtful_rows_import', ['importId'])
 @Index('idx_bank_import_doubtful_rows_imported_transaction', ['importedTransactionId'])
