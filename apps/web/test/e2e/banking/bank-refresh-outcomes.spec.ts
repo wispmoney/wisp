@@ -11,6 +11,7 @@ import {
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
 import {watchConnections} from '../../utils/bank-refresh';
+import {runClock} from '../../utils/clock';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const BANK = 'Example Bank';
@@ -62,7 +63,7 @@ test.describe('refreshing a bank on opening', () => {
       await page.goto('/accounts');
       await expect.poll(() => connections.reads > readsAtRefresh).toBe(true);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
-      await page.clock.runFor(60_000);
+      await runClock(page, 60_000);
       expect(requests).toBe(1);
     });
   }
@@ -88,7 +89,7 @@ test.describe('refreshing a bank on opening', () => {
     await expect(page.getByRole('status').filter({hasText: /^Offline/})).toBeVisible();
     unreachable = false;
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await page.clock.runFor(60_000);
+    await runClock(page, 60_000);
     expect(requests).toBe(1);
     await page.reload();
     await expect.poll(() => requests).toBe(2);
@@ -206,7 +207,7 @@ test.describe('refreshing a bank on opening', () => {
       await page.goto('/accounts');
       await expect.poll(() => connections.reads > readsAtRefresh).toBe(true);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
-      await page.clock.runFor(180_000);
+      await runClock(page, 180_000);
       expect(requests).toBe(1);
     });
   }

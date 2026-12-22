@@ -24,6 +24,7 @@ import {
   stackSetting,
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
+import {runClock} from '../../utils/clock';
 import {sentForm} from '../../utils/file-import';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {
@@ -150,10 +151,10 @@ test.describe('importing statement files', () => {
     return async () => {
       for (let retry = 1; retry <= 3; retry += 1) {
         await expect.poll(() => answered).toBe(retry);
-        await page.clock.runFor(5_000);
+        await runClock(page, 5_000);
       }
       await expect.poll(() => answered).toBe(4);
-      await page.clock.runFor(1_000);
+      await runClock(page, 1_000);
       return answered;
     };
   }

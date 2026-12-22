@@ -3,6 +3,7 @@ import type {Page} from '@playwright/test';
 import {fetchedThrough, onDay, payments} from '../../data/recurring-bank-data.data';
 import {expect, test} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
+import {skipClock} from '../../utils/clock';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {barChart, detail, figureOf, row, section, showView} from '../../utils/recurring';
 
@@ -165,7 +166,7 @@ for (const width of [1280, 390]) {
 }
 
 for (const {when, crossMidnight} of [
-  {when: 'after midnight', crossMidnight: (page: Page) => page.clock.fastForward(15_000)},
+  {when: 'after midnight', crossMidnight: (page: Page) => skipClock(page, 15_000)},
   {
     when: 'when waking next day',
     crossMidnight: async (page: Page) => {
