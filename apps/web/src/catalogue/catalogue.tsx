@@ -120,6 +120,7 @@ const TEXT_STYLES = [
   ['copy', 'font-text text-copy', 'Spending through 18 June, compared with usual.'],
   ['row', 'font-text text-row', 'Example Shop'],
   ['detail', 'font-text text-detail', 'Groceries · 18 Jun'],
+  ['message', 'font-text text-message', "Couldn't undo the change."],
   ['amount', 'font-text text-amount tabular-nums', '−€11.71'],
   ['link', 'font-text text-link', 'See all'],
   ['control', 'font-text text-control', '1 – 18 Jun'],
@@ -525,6 +526,58 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Long label'>
             <Button variant='text'>Clear the search and every filter on this page</Button>
+          </Specimen>
+        </Specimens>
+
+        <h3 className='pt-8 pb-3 font-text text-row'>Inside a sentence</h3>
+        <Specimens>
+          <Specimen state='Default'>
+            <p className='text-message text-ink-soft'>
+              Not everything is up to date.
+              <Button data-sample='inline' variant='inline'>
+                Try again
+              </Button>
+            </p>
+          </Specimen>
+          <Specimen state='Hover'>
+            <p className='text-message text-ink-soft'>
+              Not everything is up to date.
+              <Button data-sample='inline-hover' data-force='hover' variant='inline'>
+                Try again
+              </Button>
+            </p>
+          </Specimen>
+          <Specimen state='Focus'>
+            <p className='text-message text-ink-soft'>
+              Not everything is up to date.
+              <Button data-sample='inline-focus' data-force='focus' variant='inline'>
+                Try again
+              </Button>
+            </p>
+          </Specimen>
+          <Specimen state='Pressed'>
+            <p className='text-message text-ink-soft'>
+              Not everything is up to date.
+              <Button data-force='press' variant='inline'>
+                Try again
+              </Button>
+            </p>
+          </Specimen>
+          <Specimen state='Disabled'>
+            <p className='text-message text-ink-soft'>
+              Not everything is up to date.
+              <Button data-sample='inline-disabled' disabled variant='inline'>
+                Try again
+              </Button>
+            </p>
+          </Specimen>
+          <Specimen state='Waiting'>
+            <p className='text-message text-ink-soft'>
+              Not everything is up to date.
+              <Button data-sample='inline-busy' busy variant='inline'>
+                Try again
+              </Button>
+            </p>
           </Specimen>
         </Specimens>
 

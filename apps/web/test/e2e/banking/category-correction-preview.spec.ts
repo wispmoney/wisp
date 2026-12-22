@@ -118,7 +118,7 @@ test.describe('on a touch phone', () => {
     await expectOnCard(sheet);
     const frame = await boxOf(sheet);
     const last = sheet.getByRole('listitem').last();
-    const lastInSheet = () => last.evaluate(isInScroller);
+    const lastInSheet = () => isInScroller(last);
     expect(await lastInSheet()).toBe(false);
 
     await expect(async () => {
@@ -145,7 +145,7 @@ test.describe('on a phone', () => {
     const lastChoice = sheet.getByRole('listitem').last();
     await animationsSettled(sheet);
     await expect(sheet.getByRole('listitem').first().getByRole('button')).toBeFocused();
-    const lastInSheet = () => lastChoice.evaluate(isInScroller);
+    const lastInSheet = () => isInScroller(lastChoice);
     expect(await lastInSheet()).toBe(false);
     await sheet.getByRole('listitem').first().hover();
     await expect(async () => {

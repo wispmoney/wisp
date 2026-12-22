@@ -216,7 +216,7 @@ test.describe('a merchant opened from Trends on a phone', () => {
     await expectNoHorizontalOverflow(page);
     await animationsSettled(details.root);
     expect(await rowAndTile(rows)).toEqual({row: 60, tile: [36, 36]});
-    const lastInDrawer = () => rows.last().evaluate(isInScroller);
+    const lastInDrawer = () => isInScroller(rows.last());
     expect(await lastInDrawer()).toBe(false);
     await name.hover();
     await expect(async () => {
@@ -485,7 +485,7 @@ async function expectFingerScrollsToLast(page: Page, sheet: Locator) {
   await expect(transactionCount).toHaveText('12 transactions');
   await animationsSettled(sheet);
   const box = await boxOf(sheet);
-  const lastInSheet = () => rows.last().evaluate(isInScroller);
+  const lastInSheet = () => isInScroller(rows.last());
 
   const cdp = await page.context().newCDPSession(page);
   const x = box.x + box.width / 2;
