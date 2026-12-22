@@ -175,7 +175,8 @@ export function formatWaitingNote(count: number, until: string) {
   return `${count.toLocaleString()} ${rows} over the AI limit and will be categorized from ${formatBankTransactionCompactDate(until).replace(/ /g, '\u00a0')}`;
 }
 
-export const WAITING_MEANWHILE = 'You can choose their categories yourself now';
+export const formatWaitingMeanwhile = (count: number) =>
+  `You can choose ${count === 1 ? 'its category' : 'their categories'} yourself now`;
 
 export function formatBankTransactionCategoryStatus(
   value: BankTransactionCategorizationStatus | null | undefined,

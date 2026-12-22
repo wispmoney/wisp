@@ -420,41 +420,48 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       expect(writes).toEqual([{id, category: 'TRAVEL', applyToTransactionIds: []}]);
     });
 
-    test('previews AI rechecks, including the capped-result notice', async ({page, bankData}) => {
-      const {id, others, writes} = await openCorrection(page, bankData);
-      const shown = [
-        ...(await Promise.all(others.map((other) => impactRow(page, other)))),
-        ...Array.from({length: 497}, () => ({
-          id: randomUUID(),
-          transactionDate: '2026-08-01',
-          bookingDate: '2026-08-01',
-          displayDescription: SHOP,
-          amount: '-12.00000000',
-          currency: 'EUR',
-          category: 'SHOPPING' as const,
-          categoryStatus: 'COMPLETED' as const,
-          categorySource: 'HISTORY' as const,
-        })),
-      ];
-      await offerRecheck(page, id, shown, 600);
-      await pickTransactionCategory(page, 'Travel');
-      const step = impactStep(
+    for (const {total, notice} of [
+      {total: 600, notice: 'The 100 older payments stay as they are.'},
+      {total: 501, notice: 'The 1 older payment stays as it is.'},
+    ])
+      test(`previews AI rechecks of the newest 500 of ${total}, and says the rest stay as they are`, async ({
         page,
-        `Let AI re-check the newest 500 of 600 other ${SHOP} payments?`,
-      );
-      await expect(step).toContainText('Each can end up in a different category.');
-      await expect(step).toContainText('The 100 older payments stay as they are.');
-      await expect(
-        step.getByRole('checkbox', {name: 'Shopping to AI re-checks', exact: true}),
-      ).toBeChecked();
-      await expect(step.getByText('AI re-checks', {exact: true})).toHaveCount(2);
-      await expect(step.locator('svg.lucide-arrow-right')).toHaveCount(1);
-      await step.getByRole('button', {name: 'Re-check newest 500', exact: true}).click();
-      await expect(step).toBeHidden();
-      expect(writes).toEqual([
-        {id, category: 'TRAVEL', applyToTransactionIds: shown.map((row) => row.id)},
-      ]);
-    });
+        bankData,
+      }) => {
+        const {id, others, writes} = await openCorrection(page, bankData);
+        const shown = [
+          ...(await Promise.all(others.map((other) => impactRow(page, other)))),
+          ...Array.from({length: 497}, () => ({
+            id: randomUUID(),
+            transactionDate: '2026-08-01',
+            bookingDate: '2026-08-01',
+            displayDescription: SHOP,
+            amount: '-12.00000000',
+            currency: 'EUR',
+            category: 'SHOPPING' as const,
+            categoryStatus: 'COMPLETED' as const,
+            categorySource: 'HISTORY' as const,
+          })),
+        ];
+        await offerRecheck(page, id, shown, total);
+        await pickTransactionCategory(page, 'Travel');
+        const step = impactStep(
+          page,
+          `Let AI re-check the newest 500 of ${total} other ${SHOP} payments?`,
+        );
+        await expect(step).toContainText('Each can end up in a different category.');
+        await expect(step).toContainText(notice);
+        await expect(
+          step.getByRole('checkbox', {name: 'Shopping to AI re-checks', exact: true}),
+        ).toBeChecked();
+        await expect(step.getByText('AI re-checks', {exact: true})).toHaveCount(2);
+        await expect(step.locator('svg.lucide-arrow-right')).toHaveCount(1);
+        await step.getByRole('button', {name: 'Re-check newest 500', exact: true}).click();
+        await expect(step).toBeHidden();
+        expect(writes).toEqual([
+          {id, category: 'TRAVEL', applyToTransactionIds: shown.map((row) => row.id)},
+        ]);
+      });
 
     test('does not save after a preview failure, and says when it was rate-limited', async ({
       page,
