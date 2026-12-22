@@ -210,12 +210,13 @@ describe('Connecting a bank', () => {
 			.send({aspspName: 'ABN AMRO', aspspCountry: 'NL'})
 			.expect(201);
 		const successfulState = provider.startAuthorization.mock.calls.at(-1)?.[0].state;
-		answerSession(provider, 'replay-test-code', {
-			sessionId: 'provider-session-replay-test',
-			consentValidUntil: '2030-01-01T00:00:00.000Z',
-			aspsp: {name: 'ABN AMRO', country: 'NL'},
-			accounts: [{uid: 'provider-account-replay-test', identificationHash: 'hash-replay-test', currency: 'EUR'}],
-		});
+		answerSession(
+			provider,
+			'replay-test-code',
+			bankSession('provider-session-replay-test', [
+				{uid: 'provider-account-replay-test', identificationHash: 'hash-replay-test', currency: 'EUR'},
+			]),
+		);
 
 		await returnFromBank({state: successfulState, code: 'replay-test-code'}, 'connected');
 
@@ -247,12 +248,11 @@ describe('Connecting a bank', () => {
 				throw new EnableBankingClientError('provider_unavailable', 503);
 		});
 		const state = await authorizeBank(owner.agent, provider);
-		answerSession(provider, 'no-accounts-code', {
-			sessionId: 'provider-session-no-accounts',
-			consentValidUntil: '2030-01-01T00:00:00.000Z',
-			aspsp: {name: 'ABN AMRO', country: 'NL'},
-			accounts: [{identificationHash: 'hash-without-uid', currency: 'EUR'}],
-		});
+		answerSession(
+			provider,
+			'no-accounts-code',
+			bankSession('provider-session-no-accounts', [{identificationHash: 'hash-without-uid', currency: 'EUR'}]),
+		);
 
 		await returnFromBank({state, code: 'no-accounts-code'}, 'no_accounts');
 
@@ -346,11 +346,8 @@ describe('Connecting a bank', () => {
 	it('rolls back the connection transaction when bank-account persistence fails', async () => {
 		const {id: ownerId, agent} = await createOwner();
 		const state = await authorizeBank(agent, provider);
-		provider.createSession.mockResolvedValueOnce({
-			sessionId: 'provider-session-rollback-test',
-			consentValidUntil: '2030-01-01T00:00:00.000Z',
-			aspsp: {name: 'ABN AMRO', country: 'NL'},
-			accounts: [
+		provider.createSession.mockResolvedValueOnce(
+			bankSession('provider-session-rollback-test', [
 				{
 					uid: 'provider-account-before-failure',
 					identificationHash: 'stable-account-before-failure',
@@ -361,8 +358,8 @@ describe('Connecting a bank', () => {
 					identificationHash: 'stable-account-invalid',
 					currency: 'USDD',
 				},
-			],
-		});
+			]),
+		);
 
 		await returnFromBank({state, code: 'rollback-test-code'}, 'error');
 
@@ -503,12 +500,7 @@ describe('Connecting a bank', () => {
 		const failedState = await authorizeBank(owner.agent, provider);
 		await returnFromBank({state: failedState, error: 'server_error'}, 'error');
 		const noAccountsState = await authorizeBank(owner.agent, provider);
-		answerSession(provider, 'reauth-no-accounts-code', {
-			sessionId: 'provider-session-reauth-no-accounts',
-			consentValidUntil: '2031-01-01T00:00:00.000Z',
-			aspsp: {name: 'ABN AMRO', country: 'NL'},
-			accounts: [],
-		});
+		answerSession(provider, 'reauth-no-accounts-code', bankSession('provider-session-reauth-no-accounts', []));
 		await returnFromBank({state: noAccountsState, code: 'reauth-no-accounts-code'}, 'no_accounts');
 		expect(provider.deleteSession).toHaveBeenCalledWith(
 			'provider-session-reauth-no-accounts',

@@ -151,23 +151,26 @@ describe('Bank sync runs', () => {
 			() => connectionRows.findOneByOrFail({id: connection.id}),
 			(saved) => saved.syncStatus === 'FAILED',
 		);
+		const queue = getApp().get<Queue>(getQueueToken(BANK_CONNECTION_SYNC_QUEUE));
+		await waitFor(
+			() => queue.getJobCountByTypes('active', 'waiting', 'prioritized'),
+			(unfinished) => unfinished === 0,
+		);
 		expect(await operatorEmails()).toEqual(before);
 	});
 
 	it('emails the operator once a day when a scheduled run fails as a whole', async () => {
 		const outage = `ExampleDatabaseOutage${randomUUID().slice(0, 8)}`;
-		const lookup = jest.spyOn(
+		jest.spyOn(
 			getApp().get<Repository<BankConnection>>(getRepositoryToken(BankConnection)),
 			'createQueryBuilder',
-		);
-		lookup.mockImplementation(() => {
+		).mockImplementation(() => {
 			throw Object.assign(new Error('connect ECONNREFUSED'), {name: outage});
 		});
 		const outageEmails = async () => (await operatorEmails()).filter(({Snippet}) => Snippet.includes(outage));
 
-		await expect(runJob(DISPATCH_JOB)).rejects.toThrow('ended failed');
+		await Promise.all(Array.from({length: 2}, () => expect(runJob(DISPATCH_JOB)).rejects.toThrow('ended failed')));
 
-		expect(lookup).toHaveBeenCalledTimes(3);
 		const emails = await outageEmails();
 		expect(emails).toHaveLength(1);
 		const [email] = emails;

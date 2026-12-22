@@ -114,18 +114,16 @@ describe('Reading bank connections', () => {
 		await agent.get('/bank-connections/not-a-uuid/transactions').expect(400);
 	});
 
-	it('validates representative transaction limits', async () => {
+	it.each([
+		{limit: '1', status: 200},
+		{limit: '100', status: 200},
+		{limit: '10oops', status: 400},
+		{limit: '0', status: 400},
+		{limit: '101', status: 400},
+	])('answers a transaction limit of $limit with $status', async ({limit, status}) => {
 		const {agent, connection} = await connectBank(provider);
 
-		for (const [limit, expectedStatus] of [
-			['1', 200],
-			['100', 200],
-			['10oops', 400],
-			['0', 400],
-			['101', 400],
-		] as const) {
-			await agent.get(`/bank-connections/${connection.id}/transactions`).query({limit}).expect(expectedStatus);
-		}
+		await agent.get(`/bank-connections/${connection.id}/transactions`).query({limit}).expect(status);
 	});
 
 	it('uses the default transaction limit when omitted', async () => {

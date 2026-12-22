@@ -22,6 +22,7 @@ import {
 	BankProvider,
 	PROVIDER_BANK,
 	authorizeBank,
+	bankSession,
 	mockBankProvider,
 	openBankSession,
 	returnFromBank,
@@ -212,12 +213,9 @@ describe('Bank sync capability', () => {
 		const state = await authorizeBank(agent, provider);
 		provider.createSession.mockImplementationOnce(async () => {
 			await capability.setBankSync(id, false);
-			return {
-				sessionId: 'session-given-too-late',
-				consentValidUntil: '2031-06-01T00:00:00.000Z',
-				aspsp: PROVIDER_BANK,
-				accounts: [{uid: 'late-account', identificationHash: 'late-hash', currency: 'EUR'}],
-			};
+			return bankSession('session-given-too-late', [
+				{uid: 'late-account', identificationHash: 'late-hash', currency: 'EUR'},
+			]);
 		});
 
 		await returnFromBank({state, code: 'authorization-code'}, 'error');
