@@ -13,6 +13,7 @@ import {
 	CORRECTION_UNDO_QUEUE,
 	DELETE_OLD_CORRECTION_UNDOS_JOB,
 } from '@modules/banking/corrections/correction-undo-queue.constants';
+import {RecurringSeriesHide} from '@modules/banking/recurring/recurring-series-hide.entity';
 import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
 import {BankImport} from '@modules/file-import/bank-import.entity';
@@ -100,6 +101,24 @@ describe('Undoing a join of an imported account into a synced one', () => {
 		);
 	}
 
+	function hideUndetectedSeries(ownerId: Account['id'], transactionIds: string[]) {
+		return app
+			.get(DataSource)
+			.getRepository(RecurringSeriesHide)
+			.insert({accountId: ownerId, seriesKey: 'example-series', transactionIds});
+	}
+
+	function keepApartPairNotOnOffer(
+		ownerId: Account['id'],
+		importedBankAccountId: string,
+		syncedBankAccountId: string,
+	) {
+		return app
+			.get(DataSource)
+			.getRepository(BankAccountKeptApart)
+			.insert({accountId: ownerId, importedBankAccountId, syncedBankAccountId});
+	}
+
 	async function joinedOwner() {
 		const owner = await createOwner();
 		const {agent} = owner;
@@ -131,13 +150,7 @@ describe('Undoing a join of an imported account into a synced one', () => {
 			.patch('/bank-transactions/bulk-left-out-of-totals')
 			.send({transactionIds: [cafe.id], leftOutOfTotals: true})
 			.expect(200);
-		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": hiding a series needs months of detected payments, so the hide is stored here.
-		await app
-			.get(DataSource)
-			.query(
-				`INSERT INTO "recurring_series_hides" ("accountId", "seriesKey", "transactionIds") VALUES ($1, 'example-series', $2)`,
-				[owner.id, [bakery.id, market.id]],
-			);
+		await hideUndetectedSeries(owner.id, [bakery.id, market.id]);
 		const files = await connections.findOneByOrFail({accountId: owner.id, provider: 'file'});
 		await agent
 			.patch(`/bank-connections/${files.id}/accounts/${importedId}`)
@@ -166,12 +179,7 @@ describe('Undoing a join of an imported account into a synced one', () => {
 			.put(`/bank-transactions/${otherBank.transactionIds[0]}/tags`)
 			.send({tagIds: [tag.id]})
 			.expect(200);
-		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the join request keeps only pairs on offer apart, and this account has lost the IBAN that once made it one.
-		await app.get<Repository<BankAccountKeptApart>>(getRepositoryToken(BankAccountKeptApart)).insert({
-			accountId: owner.id,
-			importedBankAccountId: importedId,
-			syncedBankAccountId: otherBank.id,
-		});
+		await keepApartPairNotOnOffer(owner.id, importedId, otherBank.id);
 		const beforeJoin = await stateOf(owner.id);
 		await requestJoin(agent, {join: [{importedAccountId: importedId, syncedAccountId: synced.id}]}).expect(204);
 		const {joinUndo} = await accountOf(agent, synced.id);
