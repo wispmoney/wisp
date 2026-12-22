@@ -93,7 +93,7 @@ export function ReviewStep({
             <Checkbox
               key={row.id}
               checked={ticked.includes(row.id)}
-              disabled={phase === 'unreachable'}
+              disabled={phase === 'checking' || phase === 'unreachable'}
               onCheckedChange={(on) => toggle(row.id, on)}
             >
               <span className='flex min-w-0 items-baseline gap-3'>

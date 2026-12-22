@@ -128,7 +128,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
         refresh: () => refreshAfter(),
       }),
   });
-  const {unconfirmed, start, repeat, end} = useCorrectionAttempt(correct.mutateAsync);
+  const {unconfirmed, save: sendNew, repeat, end} = useCorrectionAttempt(correct.mutateAsync);
 
   const restore = useMutation({
     mutationFn: ({undoId, ids}: UndoReference) =>
@@ -179,7 +179,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
 
   const save = (correction: CategoryCorrection) => {
     setPhase('saving');
-    return settleAfter(start(correction), correctedIds(transactionId, correction));
+    return settleAfter(sendNew(correction), correctedIds(transactionId, correction));
   };
   const check = async () => {
     if (!unconfirmed) return;

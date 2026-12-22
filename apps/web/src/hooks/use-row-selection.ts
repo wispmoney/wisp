@@ -41,6 +41,7 @@ export function useRowSelection(listedIds: readonly string[], key: string) {
   const clear = () => setSelection(emptySelection(key));
 
   return {
+    choice: JSON.stringify([key, current.allMatching, [...current.ids]]),
     selectedIds,
     isSelected: (id: string) => current.allMatching || current.ids.has(id),
     allSelected,

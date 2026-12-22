@@ -43,7 +43,11 @@ import {useAddData} from '@/features/add-data/use-add-data';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
 import {usePreviewBulkCategory} from '@/features/banking/api/use-bulk-category';
-import {NO_CHANGES, saveFailure} from '@/features/banking/api/use-correction-attempt';
+import {
+  NO_CHANGES,
+  toastSaveFailure,
+  useSettleOnReconnect,
+} from '@/features/banking/api/use-correction-attempt';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useHasNoBankAccounts} from '@/features/banking/api/use-has-no-bank-accounts';
@@ -151,12 +155,19 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const tooMany = !selection.allMatching && picked > BANK_TRANSACTION_BULK_MAX_IDS;
   const [selectMode, setSelectMode] = useState(false);
   const picking = selectMode || picked > 0;
-  const [bulkDraft, setBulkDraft] = useState<BulkCategoryDraft | null>(null);
+  const [bulkDraft, setBulkDraft] = useState<(BulkCategoryDraft & {choice: string}) | null>(null);
   const {previewBulkCategory, isPending: isCheckingBulk} = usePreviewBulkCategory();
   const endSelection = () => {
     selection.clear();
     setSelectMode(false);
     setBulkDraft(null);
+  };
+  const latestChoice = useRef(selection.choice);
+  useEffect(() => {
+    latestChoice.current = selection.choice;
+  });
+  const endSavedSelection = () => {
+    if (latestChoice.current === selection.choice) endSelection();
   };
   const onEscape = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
@@ -194,8 +205,11 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       onSelect: selection.selectAllMatching,
     };
   };
+  const activeDraft = bulkDraft?.choice === selection.choice ? bulkDraft : null;
+  const dockCount = activeDraft ? activeDraft.preview.selected : picked;
+  if (bulkDraft && !activeDraft) setBulkDraft(null);
   const selectionSummary = {
-    label: summaryLabel(selection.allMatching, picked),
+    label: summaryLabel(selection.allMatching, dockCount),
     detail: tooMany ? `Up to ${BANK_TRANSACTION_BULK_MAX_IDS} at once` : selectedTotal(),
     selectMore: selectMore(),
   };
@@ -208,7 +222,8 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     previewBulkCategory(
       {...picks, category},
       {
-        onSuccess: (preview) => setBulkDraft({selection: picks, category, preview}),
+        onSuccess: (preview) =>
+          setBulkDraft({selection: picks, category, preview, choice: selection.choice}),
         onError: (error) => {
           if (!wasToasted(error)) {
             toast.error("Couldn't check the other transactions. Nothing was saved. Try again.");
@@ -217,40 +232,54 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       },
     );
   };
-  const shownSelection = transactionId ? null : JSON.stringify([bulkSelection(), picked]);
-  const bulkLeftOut = useUpdateBulkLeftOutOfTotals(shownSelection);
+  const attemptScreen = {
+    personsChoice: JSON.stringify([selection.choice, transactionId]),
+    rowsCoveredNow: picked,
+    isControlShown: picked > 0 && !transactionId,
+  };
+  const bulkLeftOut = useUpdateBulkLeftOutOfTotals(attemptScreen);
   const leftOutIds = new Set(rows.filter((row) => row.leftOutOfTotals).map(({id}) => id));
-  const allLeftOut = selection.allMatching
+  const pickedAreLeftOut = selection.allMatching
     ? rows.length > 0 && rows.every((row) => row.leftOutOfTotals)
     : picked > 0 && selection.selectedIds.every((id) => leftOutIds.has(id));
-  const applyLeftOut = async (leftOutOfTotals: boolean) => {
+  const allLeftOut = bulkLeftOut.unconfirmed
+    ? !bulkLeftOut.unconfirmed.leftOutOfTotals
+    : pickedAreLeftOut;
+  const applyLeftOut = async (
+    leftOutOfTotals: boolean,
+    sent = bulkLeftOut.save({...bulkSelection(), leftOutOfTotals}),
+  ) => {
     try {
-      const {unconfirmed, repeat, start} = bulkLeftOut;
-      const {updated} = await (unconfirmed?.leftOutOfTotals === leftOutOfTotals
-        ? repeat(unconfirmed)
-        : start({...bulkSelection(), leftOutOfTotals}));
+      const {updated} = await sent;
       const outcome = leftOutOfTotals ? 'left out of totals' : 'counted in totals again';
       toast.success(updated > 0 ? `${updated} ${outcome}` : NO_CHANGES);
-      endSelection();
+      endSavedSelection();
     } catch (error) {
       if (!wasToasted(error))
-        toast.error(saveFailure(error, "Couldn't change what counts in totals. Try again."));
+        toastSaveFailure(error, "Couldn't change what counts in totals. Try again.");
     }
   };
-  const bulkTag = useBulkTag(shownSelection);
+  useSettleOnReconnect(
+    bulkLeftOut.unconfirmed,
+    (attempt) => void applyLeftOut(attempt.leftOutOfTotals, bulkLeftOut.repeat(attempt)),
+  );
+  const bulkTag = useBulkTag(attemptScreen);
+  const sentTag = useRef<Tag>(null);
   const {createTag, isPending: isCreatingTag} = useCreateTag();
-  const applyTag = async (tag: Tag) => {
+  const applyTag = async (tag: Tag, sent = bulkTag.save({...bulkSelection(), tagId: tag.id})) => {
+    sentTag.current = tag;
     try {
-      const {unconfirmed, repeat, start} = bulkTag;
-      const {updated} = await (unconfirmed?.tagId === tag.id
-        ? repeat(unconfirmed)
-        : start({...bulkSelection(), tagId: tag.id}));
+      const {updated} = await sent;
       toast.success(updated > 0 ? `Tagged ${updated} with ${tag.name}` : NO_CHANGES);
-      endSelection();
+      endSavedSelection();
     } catch (error) {
-      if (!wasToasted(error)) toast.error(saveFailure(error, "Couldn't add the tag. Try again."));
+      if (!wasToasted(error)) toastSaveFailure(error, "Couldn't add the tag. Try again.");
     }
   };
+  useSettleOnReconnect(
+    bulkTag.unconfirmed,
+    (attempt) => void applyTag(sentTag.current!, bulkTag.repeat(attempt)),
+  );
   const createAndApplyTag = async (name: string) => {
     try {
       await applyTag(await createTag({name}));
@@ -259,18 +288,10 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       if (failure) toast.error(failure);
     }
   };
-  const isDraftSelection = ({selection: {transactionIds}}: BulkCategoryDraft) =>
-    transactionIds
-      ? !selection.allMatching &&
-        transactionIds.length === picked &&
-        transactionIds.every((id) => selection.isSelected(id))
-      : selection.allMatching;
-  const activeDraft = bulkDraft && isDraftSelection(bulkDraft) ? bulkDraft : null;
-  if (bulkDraft && !activeDraft) setBulkDraft(null);
   const bulkStep = activeDraft && (
     <BulkCategoryStep
       draft={activeDraft}
-      onDone={endSelection}
+      onDone={endSavedSelection}
       onCancel={() => setBulkDraft(null)}
     />
   );
@@ -593,7 +614,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         )}
         <GroupTop of={groupTop}>{list()}</GroupTop>
         <PhoneFrameBottom>
-          {picked > 0 && (
+          {dockCount > 0 && (
             <SelectionDock
               aria-label='Selected transactions'
               summary={selectionSummary}

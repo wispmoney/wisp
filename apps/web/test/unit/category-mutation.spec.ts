@@ -20,6 +20,7 @@ function mutationHarness(response: Record<string, unknown>, reject = false) {
       api: {patch: request, delete: request},
       getSessionSignal: () => new AbortController().signal,
     },
+    '@/hooks/use-connection': {useIsOnline: () => true},
     sonner: {
       toast: {loading: () => 'toast', success: () => undefined, error: () => undefined},
     },

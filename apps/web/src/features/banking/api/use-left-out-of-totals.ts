@@ -10,7 +10,7 @@ import {HttpError, api} from '@/utils/api';
 
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
 import {writeTransactions} from './transaction-writes';
-import {useBulkCorrection} from './use-correction-attempt';
+import {type AttemptScreen, useBulkCorrection} from './use-correction-attempt';
 
 export const useUpdateLeftOutOfTotals = () => {
   const queryClient = useQueryClient();
@@ -34,7 +34,7 @@ export const useUpdateLeftOutOfTotals = () => {
   return {updateLeftOutOfTotals: mutateAsync, isPending, pendingValue: variables?.leftOutOfTotals};
 };
 
-export const useUpdateBulkLeftOutOfTotals = (selection: string | null) =>
+export const useUpdateBulkLeftOutOfTotals = (screen: AttemptScreen) =>
   useBulkCorrection<
     BankTransactionBulkLeftOutOfTotalsUpdate,
     BankTransactionBulkLeftOutOfTotalsResult
@@ -44,5 +44,5 @@ export const useUpdateBulkLeftOutOfTotals = (selection: string | null) =>
       kind: 'totals',
       refresh: invalidateBankDerivedData,
     },
-    selection,
+    screen,
   );

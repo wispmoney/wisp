@@ -30,9 +30,9 @@ import {
   storeTheme,
   swipe,
 } from '../../utils/layout';
-import {countAfterToasts, toasts} from '../../utils/toasts';
+import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 import {pickTransactionCategory} from '../../utils/transaction-category';
-import {REFUSED, correctionUrl} from '../../utils/transaction-correction';
+import {REFUSED, correctionUrl, dropConnectionAfter} from '../../utils/transaction-correction';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block'});
@@ -625,6 +625,29 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       expect((await again).postDataJSON()).toEqual(lost[0].postDataJSON());
       await expect(step).toBeHidden();
       expect(await categoriesOf(page, others)).toEqual(['TRAVEL', 'EATING_OUT', 'TRAVEL']);
+    });
+
+    test('a save made as the connection dropped keeps its step when it returns, and the next try finds it', async ({
+      page,
+      bankData,
+    }) => {
+      const {id, others} = await openCorrection(page, bankData);
+      const {lost, reconnect} = await dropConnectionAfter(page, correctionUrl(id));
+      await pickTransactionCategory(page, 'Travel');
+      const step = impactStep(page);
+      const move = step.getByRole('button', {name: 'Move all 3 to Travel'});
+      await move.click();
+      await expect(page.getByText(UNCONFIRMED)).toBeVisible();
+      await setToastsPaused(page, true);
+      const read = page.waitForResponse(/recurring/);
+      await reconnect();
+      await read;
+      const again = page.waitForRequest(correctionUrl(id));
+      await move.click();
+      expect((await again).postDataJSON()).toEqual(lost[0].postDataJSON());
+      await expect(step).toBeHidden();
+      await expect(page.getByText(UNCONFIRMED)).toHaveCount(0);
+      expect(await categoriesOf(page, others)).toEqual(['TRAVEL', 'TRAVEL', 'TRAVEL']);
     });
 
     test('a payment alone whose save is unconfirmed is saved again as the same change when its category is picked again', async ({

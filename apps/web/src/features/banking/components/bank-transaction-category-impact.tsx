@@ -302,16 +302,13 @@ export function BankTransactionCategoryImpactStep({
   onSaved,
   onCancel,
 }: BankTransactionCategoryImpactStepProps) {
-  const {updateBankTransactionCategory, repeatUpdate, unconfirmed, isPending} =
+  const {updateBankTransactionCategory, unconfirmed, isPending} =
     useUpdateBankTransactionCategory();
   const titleId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const onConfirm = (applyToTransactionIds: string[]) =>
-    (unconfirmed
-      ? repeatUpdate(unconfirmed)
-      : updateBankTransactionCategory({id: transaction.id, category, applyToTransactionIds})
-    )
-      .then(() => onSaved(unconfirmed?.applyToTransactionIds ?? applyToTransactionIds))
+    updateBankTransactionCategory({id: transaction.id, category, applyToTransactionIds})
+      .then(() => onSaved(applyToTransactionIds))
       .catch(ignoreReportedError);
   const triedAlone = unconfirmed?.applyToTransactionIds.length === 0;
   const triedWithOthers = unconfirmed !== null && !triedAlone;

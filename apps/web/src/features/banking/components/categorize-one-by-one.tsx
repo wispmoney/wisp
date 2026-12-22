@@ -267,7 +267,6 @@ function CheckCard({
     useFreshBankTransactionCategoryPreview();
   const {
     updateBankTransactionCategory,
-    repeatUpdate,
     endAttempt,
     unconfirmed,
     isPending: isSaving,
@@ -282,13 +281,11 @@ function CheckCard({
 
   const saveAlone = async (category: BankTransactionCategory) => {
     try {
-      if (unconfirmed?.category === category) await repeatUpdate(unconfirmed);
-      else
-        await updateBankTransactionCategory({
-          id: transaction.id,
-          category,
-          applyToTransactionIds: [],
-        });
+      await updateBankTransactionCategory({
+        id: transaction.id,
+        category,
+        applyToTransactionIds: [],
+      });
       onSorted([transaction.id], category, []);
     } catch {
       setPicked(given ?? null);

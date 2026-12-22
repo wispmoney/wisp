@@ -20,7 +20,8 @@ import {
   NO_CHANGES,
   UNCONFIRMED_SAVE,
   UnconfirmedSaveError,
-  saveFailure,
+  toastSaveFailure,
+  useSettleOnReconnect,
 } from '../api/use-correction-attempt';
 import {useEscapeBeforeSheet} from '../use-escape-before-sheet';
 import {formatBankTransactionCategory, formatBankTransactionCompactDate} from '../utils/formatters';
@@ -48,7 +49,7 @@ export function BulkCategoryStep({
   onDone: () => void;
   onCancel: () => void;
 }) {
-  const {unconfirmed, repeat, start, isPending} = useUpdateBulkCategory();
+  const {unconfirmed, save, isPending} = useUpdateBulkCategory();
   const [refused, setRefused] = useState(false);
   const [saving, setSaving] = useState<BankTransactionBulkCategoryScope | null>(null);
   const titleId = useId();
@@ -73,22 +74,18 @@ export function BulkCategoryStep({
     setRefused(false);
     setSaving(scope);
     try {
-      const {updated} = await (unconfirmed
-        ? repeat(unconfirmed)
-        : start({...selection, category, scope}));
+      const {updated} = await save({...selection, category, scope});
       toast.success(updated > 0 ? `Changed ${updated} to ${label}` : NO_CHANGES);
       onDone();
     } catch (error) {
       if (wasToasted(error)) return;
       if (shownRef.current) setRefused(!(error instanceof UnconfirmedSaveError));
-      else
-        toast.error(
-          saveFailure(error, "Couldn't save the categories. Nothing changed. Try again."),
-        );
+      else toastSaveFailure(error, "Couldn't save the categories. Nothing changed. Try again.");
     } finally {
       setSaving(null);
     }
   };
+  useSettleOnReconnect(unconfirmed, ({scope}) => void apply(scope));
   const isLocked = (scope: BankTransactionBulkCategoryScope) =>
     isPending || (unconfirmed !== null && unconfirmed.scope !== scope);
   const busy = (scope: BankTransactionBulkCategoryScope) =>

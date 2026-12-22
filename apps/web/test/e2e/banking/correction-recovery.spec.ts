@@ -10,10 +10,11 @@ import {
   test,
   transactionDetails,
 } from '../../fixtures';
-import {errorReply, loseConnection, loseReplies} from '../../utils/api-mocks';
+import {errorReply, holdRequests, loseConnection, loseReplies} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {skipClock} from '../../utils/clock';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
-import {countAfterToasts, toasts} from '../../utils/toasts';
+import {countAfterToasts, setToastsPaused, toasts} from '../../utils/toasts';
 import {
   FOLLOWED,
   MANUAL,
@@ -23,6 +24,7 @@ import {
   UNDO_URL,
   bakery,
   correctionUrl,
+  dropConnectionAfter,
   impactUrl,
   openFirst,
   payment,
@@ -134,14 +136,21 @@ test('while a lost correction is unconfirmed its ticked rows stay as sent, so th
   const similar = details.similar.getByRole('checkbox', {name: /-€8\.10/});
   const {x, y, height} = await boxOf(similar);
   await page.mouse.click(x + height / 2, y + height / 2);
-  await check.click();
+  const release = await holdRequests(page, correctionUrl(ids[0]));
+  try {
+    await check.click();
+    await expect(details.button('Checking…')).toBeVisible();
+    await expect(similar).toBeDisabled();
+  } finally {
+    release();
+  }
   await expect(details.root.getByRole('status')).toHaveText('2 transactions updated');
   await details.undo.click();
   await expect(details.root.getByRole('status')).toHaveText('Change undone');
   expect(await stored(page, ids.slice(0, 2))).toEqual(BEFORE);
 });
 
-test('a correction found saved after a newer one took its Undo still says how many transactions changed', async ({
+test('a correction found saved after a newer one took its Undo says how many transactions changed', async ({
   page,
   bankData,
 }) => {
@@ -189,11 +198,13 @@ test('an Undo whose answer is lost can be pressed again until the hour is over',
   await loseReplies(page, UNDO_URL, {times: 1, arrives: false});
   await details.undo.click();
   await expect(details.message).toHaveText("Couldn't confirm the undo. Press Undo again.");
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
   await skipClock(page, 58 * MINUTE);
   await expect(details.undo).toBeVisible();
   await skipClock(page, 3 * MINUTE);
   await expect(details.undo).toHaveCount(0);
   await expect(details.message).toHaveText(NO_LONGER_UNDOABLE);
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
   expect(await stored(page, [first])).toEqual([MANUAL]);
 });
 
@@ -253,6 +264,12 @@ async function selectBakeryRows(page: Page) {
 const leaveOut = (page: Page) =>
   selectionDock(page).root.getByRole('button', {name: 'Leave out'}).click();
 
+async function readListAgain(page: Page) {
+  const read = page.waitForResponse(/\/bank-transactions\?/);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
+  await read;
+}
+
 const BULK_CHANGES = [
   {
     change: 'category',
@@ -304,14 +321,18 @@ for (const {change, url, apply, send, saved, locked} of BULK_CHANGES)
     const lost = await loseReplies(page, url, {times: 2});
     await send(page);
     await expect(page.getByText(BULK_UNCONFIRMED)).toBeVisible();
+    await setToastsPaused(page, true);
     expect(await countAfterToasts(page, page.getByText(/Couldn't/))).toBe(1);
     for (const name of locked) await expect(page.getByRole('button', {name})).toBeDisabled();
     await expect(page.getByText(/Nothing changed/)).toHaveCount(0);
 
+    await readListAgain(page);
+    await nextFrames(page);
     const again = page.waitForRequest(url);
     await send(page);
     expect((await again).postDataJSON()).toEqual(lost[0].postDataJSON());
     await expect(page.getByText(saved)).toBeVisible();
+    await expect(page.getByText(BULK_UNCONFIRMED)).toHaveCount(0);
     await expect(selectionDock(page).root).toBeHidden();
   });
 
@@ -392,6 +413,59 @@ test('in Categorize, picking the category of an unconfirmed save again sends the
   await expect(walk.progress).toHaveText(/^2 of 4$/);
 });
 
+test('a new tag goes to the rows picked when it was made, and a lost answer is not offered as a retry for other rows', async ({
+  page,
+  bankData,
+}) => {
+  const ids = await bakery(page, bankData, {});
+  await page.goto('/transactions');
+  await selectBakeryRows(page);
+  const release = await holdRequests(page, '**/tags', {method: 'POST'});
+  const lost = await loseReplies(page, '**/bank-transactions/bulk-tag', {times: 2});
+  try {
+    await selectionDock(page).tag.click();
+    await page.getByPlaceholder('Search or create a tag…').fill('Example trip');
+    await page.getByRole('option', {name: 'Create "Example trip"'}).click();
+    await expect.poll(() => release.held.length).toBe(1);
+    await row(page, '-€48.00').select.click();
+  } finally {
+    release();
+  }
+  await expect(toasts(page)).toHaveText(`${BULK_UNCONFIRMED}. Check it before you try again.`);
+  expect(lost[0].postDataJSON()).toMatchObject({
+    transactionIds: expect.arrayContaining(ids.slice(0, 2)),
+  });
+  await expect(selectionDock(page).summary).toHaveText(/^3 selected/);
+  await selectionDock(page).tag.click();
+  await page.getByRole('option', {name: 'Example trip'}).click();
+  await expect(page.getByText('Tagged 1 with Example trip')).toBeVisible();
+});
+
+test('in Categorize, a save made as the connection dropped keeps its row when it returns, and the next try finds it', async ({
+  page,
+  bankData,
+}) => {
+  const [, , , alone] = await bakery(page, bankData, {});
+  const url = correctionUrl(alone);
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/transactions?uncategorized=true&oneByOne=true');
+  const walk = categorizeWalk(page);
+  const groceries = walk.categories.getByRole('button', {name: 'Groceries'});
+  const {lost, reconnect} = await dropConnectionAfter(page, url);
+  await groceries.click();
+  await expect(page.getByText(BULK_UNCONFIRMED)).toBeVisible();
+  await setToastsPaused(page, true);
+  const listRead = page.waitForResponse(/\/bank-transactions\?/);
+  await reconnect();
+  await listRead;
+  await expect(walk.progress).toHaveText(/^1 of 4$/);
+  const again = page.waitForRequest(url);
+  await groceries.click();
+  expect((await again).postDataJSON()).toEqual(lost[0].postDataJSON());
+  await expect(walk.progress).toHaveText(/^2 of 4$/);
+  await expect(page.getByText(BULK_UNCONFIRMED)).toHaveCount(0);
+});
+
 test('leaving out every matching row again after a sync added one leaves the new one out too', async ({
   page,
   bankData,
@@ -412,12 +486,67 @@ test('leaving out every matching row again after a sync added one leaves the new
   await expect(page.getByText(BULK_UNCONFIRMED)).toBeVisible();
 
   await bankData(rows(1));
-  await page.context().setOffline(true);
-  await page.context().setOffline(false);
+  await readListAgain(page);
   await expect(summary).toContainText('52');
   await leaveOut(page);
   await expect(page.getByText('1 left out of totals', {exact: true})).toBeVisible();
 });
+
+for (const {when, address, change, saved} of [
+  {
+    when: 'leave-out',
+    address: '/transactions',
+    change: 'leaving out of totals',
+    saved: '2 left out of totals',
+  },
+  {
+    when: 'leave-out under the Spending filter',
+    address: '/transactions?cashFlows=%5B%22SPENDING%22%5D',
+    change: 'leaving out of totals',
+    saved: '2 left out of totals',
+  },
+  {when: 'tag', address: '/transactions', change: 'tag', saved: 'Tagged 2 with Example trip'},
+  {
+    when: 'category under Uncategorized',
+    address: '/transactions?uncategorized=true',
+    change: 'category',
+    saved: 'Changed 2 to Groceries',
+  },
+])
+  test(`a bulk ${when} saved as the connection dropped is found by itself when it returns, and says how many it changed`, async ({
+    page,
+    bankData,
+  }) => {
+    const {url, apply, send} = BULK_CHANGES.find((bulk) => bulk.change === change)!;
+    await bakery(page, bankData, {});
+    const created = await page.request.post(`${API_URL}/tags`, {
+      headers: APP_ORIGIN_HEADERS,
+      data: {name: 'Example trip'},
+    });
+    expect(created.ok()).toBe(true);
+    await page.goto(address);
+    await selectBakeryRows(page);
+    await apply(page);
+    const {lost, reconnect} = await dropConnectionAfter(page, url);
+    await send(page);
+    await expect(page.getByText(BULK_UNCONFIRMED)).toBeVisible();
+    await setToastsPaused(page, true);
+    const release = await holdRequests(page, url);
+    const listRead = page.waitForResponse(/\/bank-transactions\?/);
+    try {
+      await reconnect();
+      await listRead;
+      await expect.poll(() => release.held.length).toBe(1);
+      expect(release.held[0].postDataJSON()).toEqual(lost[0].postDataJSON());
+      await nextFrames(page);
+    } finally {
+      release();
+    }
+    await expect(page.getByText(saved)).toBeVisible();
+    await expect(page.getByText(BULK_UNCONFIRMED)).toHaveCount(0);
+    expect(await countAfterToasts(page, toasts(page))).toBe(1);
+    await expect(selectionDock(page).root).toBeHidden();
+  });
 
 test('a refused bulk category says that nothing changed', async ({page, bankData}) => {
   await bakery(page, bankData, {});

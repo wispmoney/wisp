@@ -1,6 +1,5 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {BankTransaction} from '@wisp/contracts';
-import {toast} from 'sonner';
 
 import {wasToasted} from '@/utils/api';
 
@@ -11,19 +10,13 @@ import {
   sendCategoryCorrection,
 } from './send-category-correction';
 import {writeTransactions} from './transaction-writes';
-import {type CorrectionAttempt, saveFailure, useCorrectionAttempt} from './use-correction-attempt';
+import {
+  type CorrectionAttempt,
+  toastSaveFailure,
+  useCorrectionAttempt,
+} from './use-correction-attempt';
 
 type CategoryChange = CategoryCorrection & {id: BankTransaction['id']};
-
-async function reportFailure<Answer>(sent: Promise<Answer>) {
-  try {
-    return await sent;
-  } catch (error) {
-    if (!wasToasted(error))
-      toast.error(saveFailure(error, "Couldn't save the transaction category. Try again."));
-    throw error;
-  }
-}
 
 export const useUpdateBankTransactionCategory = () => {
   const queryClient = useQueryClient();
@@ -43,13 +36,17 @@ export const useUpdateBankTransactionCategory = () => {
     },
     onSuccess: (_, {id}) => invalidateBankDerivedData(queryClient, {exceptTransactionId: id}),
   });
-  const {unconfirmed, start, repeat, end} = useCorrectionAttempt(mutateAsync);
+  const {save, end, unconfirmed} = useCorrectionAttempt(mutateAsync);
 
-  return {
-    updateBankTransactionCategory: (change: CategoryChange) => reportFailure(start(change)),
-    repeatUpdate: (attempt: CorrectionAttempt<CategoryChange>) => reportFailure(repeat(attempt)),
-    endAttempt: end,
-    unconfirmed,
-    isPending,
+  const updateBankTransactionCategory = async (change: CategoryChange) => {
+    try {
+      return await save(change);
+    } catch (error) {
+      if (!wasToasted(error))
+        toastSaveFailure(error, "Couldn't save the transaction category. Try again.");
+      throw error;
+    }
   };
+
+  return {updateBankTransactionCategory, endAttempt: end, unconfirmed, isPending};
 };

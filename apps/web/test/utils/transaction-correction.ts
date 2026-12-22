@@ -7,6 +7,7 @@ import type {
 } from '@wisp/contracts';
 
 import {API_URL, expect, rowParts, transactionDetails, transactionList} from '../fixtures';
+import {loseConnection, loseReplies} from './api-mocks';
 import {boxOf} from './layout';
 import {recordSavedCategoryWrites} from './transaction-category';
 import {chooseCategory} from './transaction-details';
@@ -105,3 +106,16 @@ export const impactUrl = (id: string) => `**/bank-transactions/${id}/category-im
 
 export const places = ({undo, close, amount, category, tags}: Details, first: Locator = undo) =>
   Promise.all([first, close, amount, category, tags].map(boxOf));
+
+export async function dropConnectionAfter(page: Page, url: string) {
+  let returned = false;
+  const lost = await loseReplies(page, url, {times: 1});
+  await loseConnection(page, '**/health', {when: () => lost.length > 0 && !returned});
+  return {
+    lost,
+    reconnect: () => {
+      returned = true;
+      return page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    },
+  };
+}
