@@ -7,6 +7,7 @@ import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {rerunAndCountWrites} from '../../utils/migration-utils';
 
 const card = (name: string, reference: string) =>
 	`BEA, Google Pay ${name},PAS123 NR:${reference}, 06.01.26/22:30 EXAMPLETOWN`;
@@ -15,6 +16,7 @@ describe('RefreshBankTransactionMerchantKeysForGluedTerminalNumbers migration', 
 	it('gives a card row with a glued store number its merchant key, keeps its category and writes nothing on a rerun', async () => {
 		const app = getApp();
 		const transactions: Repository<BankTransaction> = app.get(getRepositoryToken(BankTransaction));
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the current writer never stores the old merchant key this migration refreshes.
 		const fixtures = new BankingFixtures(app);
 		const {bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const [glued, spaced, shortCode] = await fixtures.createTransactions(bankAccount, [
@@ -38,12 +40,13 @@ describe('RefreshBankTransactionMerchantKeysForGluedTerminalNumbers migration', 
 			}
 		};
 		await run();
-		// PostgreSQL: xmin changes on every write to a row.
-		const rowVersions = () =>
-			transactions.query(`SELECT "id", xmin::text FROM "bank_transactions" ORDER BY "id"`) as Promise<unknown[]>;
-		const versionsAfterFirstRun = await rowVersions();
-		await run();
-		expect(await rowVersions()).toEqual(versionsAfterFirstRun);
+		expect(
+			await rerunAndCountWrites(
+				app.get(DataSource),
+				['bank_transactions'],
+				new RefreshBankTransactionMerchantKeysForGluedTerminalNumbers20261122120000(),
+			),
+		).toBe(0);
 
 		expect(await transactions.findOneByOrFail({id: glued.id})).toMatchObject({
 			merchantKey: 'EXPENSE:example burger',

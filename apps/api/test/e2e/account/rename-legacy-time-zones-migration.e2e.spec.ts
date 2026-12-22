@@ -1,10 +1,7 @@
 import {DataSource} from 'typeorm';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {createBankingOwner} from '../../utils/banking-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {createOwner} from '../../utils/owner';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'RenameLegacyAccountTimeZones20261219150000';
@@ -21,10 +18,9 @@ describe('RenameLegacyAccountTimeZones migration', () => {
 		const ds = app.get(DataSource);
 		const ids: string[] = [];
 		for (const {renamed} of CASES) {
-			ids.push((await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL, {timeZone: renamed})).id);
+			ids.push((await createOwner({signup: {timeZone: renamed}})).id);
 		}
-		const {bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		await new BankingFixtures(app).createTransaction(bankAccount);
+		await createOwner({bankData: [{accounts: [{transactions: [{bookingDate: '2026-08-12', amount: '-1.00'}]}]}]});
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();
 		const runner = ds.createQueryRunner();

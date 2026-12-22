@@ -8,7 +8,7 @@ import TestAgent from 'supertest/lib/agent';
 import {DataSource, Repository} from 'typeorm';
 
 import {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
-import {Account} from '@modules/account/account.entity';
+import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 import {LogoDevClient} from '@modules/banking/merchant-logos/logo-dev.client';
 import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
@@ -22,7 +22,6 @@ import {LayoutMapper} from '@modules/file-import/mapper/layout-mapper';
 import {LayoutAnswer} from '@modules/file-import/mapper/layout-mapper.contract';
 import {WebPushSender} from '@modules/notifications/web-push.sender';
 
-import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {camt053} from '../../fixtures/statement-file.fixture';
 import {
 	enableFileImportMapperE2e,
@@ -32,9 +31,9 @@ import {
 	loginAgent,
 	registeredQueues,
 } from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {createOwner} from '../../utils/owner';
 import {registeredRoutes} from '../../utils/registered-routes';
+import {waitFor} from '../../utils/wait-utils';
 import {CROSS_ACCOUNT_CALLS, CrossAccountCall, PUSH_KEYS, SeededOwner, layoutFile} from './cross-account-routes';
 
 enableFileImportMapperE2e();
@@ -110,12 +109,9 @@ const MONTHS = ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'
 type Owner = SeededOwner & {agent: TestAgent; token: string};
 
 describe('Cross-account access', () => {
-	jest.setTimeout(60_000);
-
 	let app: INestApplication;
 	let httpServer: Server;
 	let dataSource: DataSource;
-	let fixtures: BankingFixtures;
 	let owner: Owner;
 	let other: Owner;
 	let ownerRowsBefore: Record<string, string[]>;
@@ -125,7 +121,6 @@ describe('Cross-account access', () => {
 		app = getApp();
 		httpServer = app.getHttpServer();
 		dataSource = app.get(DataSource);
-		fixtures = new BankingFixtures(app);
 		mapLayout.mockResolvedValue(LAYOUT_ANSWER);
 		jest.spyOn(app.get(WebPushSender), 'send').mockResolvedValue(undefined);
 		jest.spyOn(app.get(ClaudeBankTransactionCategorizationProvider), 'identifyMerchants').mockImplementation(
@@ -168,21 +163,41 @@ describe('Cross-account access', () => {
 					.filter((value) => value.length >= 8 && !otherValues.has(value) && Number.isNaN(Date.parse(value))),
 			),
 		];
-	});
+	}, 60_000);
 
 	afterAll(() => jest.restoreAllMocks());
 
 	async function seedOwner(label: string): Promise<Owner> {
-		const fresh = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		const agent = fresh.agent;
-		const accounts = app.get<Repository<Account>>(getRepositoryToken(Account));
-		await accounts.update(fresh.id, {baseCurrency: 'EUR', baseCurrencyState: 'CONFIRMED'});
-		const account = await accounts.findOneByOrFail({id: fresh.id});
+		const {
+			id: accountId,
+			agent,
+			credentials,
+			bankData: [bank],
+		} = await createOwner({
+			bankData: [
+				{
+					bankName: `${label} Example Bank`,
+					accounts: [
+						{
+							name: `${label} Example Account`,
+							balance: '100.00',
+							transactions: [
+								{bookingDate: '2026-10-01', amount: '-12.00', description: `${label} Example Shop`},
+							],
+						},
+					],
+				},
+			],
+		});
+		const {
+			connectionId,
+			bankAccounts: [{id: bankAccountId}],
+		} = bank;
 
 		const token = (
 			await agent
 				.post('/personal-access-tokens')
-				.send({name: `${label} example client`, password: fresh.credentials.password})
+				.send({name: `${label} example client`, password: credentials.password})
 				.expect(201)
 		).body;
 		await agent.patch('/notifications/preferences').send({bankConnections: false}).expect(200);
@@ -198,14 +213,6 @@ describe('Cross-account access', () => {
 			.post('/bank-imports/bank-requests')
 			.send({bankName: `${label} Example Bank`, country: 'NL', fileTypes: ['csv']})
 			.expect(204);
-
-		const connection = await fixtures.createConnection(account, {aspspName: `${label} Example Bank`});
-		const bankAccount = await fixtures.createBankAccount(connection, {name: `${label} Example Account`});
-		await fixtures.createBalances(bankAccount, await fixtures.createSyncRun(connection), [{}]);
-		await fixtures.createTransaction(
-			bankAccount,
-			bookedRow('2026-10-01', '-12.00', {description: `${label} Example Shop`}),
-		);
 
 		const imported = (
 			await agent
@@ -235,13 +242,11 @@ describe('Cross-account access', () => {
 			.get(DataSource)
 			.query(
 				`INSERT INTO "bank_account_kept_apart" ("accountId", "importedBankAccountId", "syncedBankAccountId") VALUES ($1, $2, $3)`,
-				[account.id, fileBankAccountId, bankAccount.id],
+				[accountId, fileBankAccountId, bankAccountId],
 			);
-		const fileConnectionId = (await fixtures.bankAccounts.findOneOrFail({
-			where: {id: fileBankAccountId},
-			relations: {bankConnection: true},
-		}))!.bankConnection.id;
-		const [transaction] = await fixtures.transactions.find({
+		const {body: connections} = await agent.get('/bank-connections').expect(200);
+		const fileConnectionId: string = connections.find(({id}: {id: string}) => id !== connectionId).id;
+		const transaction = await dataSource.getRepository(BankTransaction).findOneOrFail({
 			where: {bankAccountId: fileBankAccountId},
 			order: {bookingDate: 'ASC'},
 		});
@@ -295,9 +300,9 @@ describe('Cross-account access', () => {
 		const proposalId = await propose(`${label} Example Grocer`);
 		await app
 			.get<Repository<BankImportLayoutMiss>>(getRepositoryToken(BankImportLayoutMiss))
-			.save({accountId: account.id, bankId: 'abn-amro', outcome: 'mapper'});
+			.save({accountId, bankId: 'abn-amro', outcome: 'mapper'});
 		await app.get<Repository<AiUsageRecord>>(getRepositoryToken(AiUsageRecord)).save({
-			accountId: account.id,
+			accountId,
 			kind: 'COLUMN_MAPPER',
 			model: 'claude-sonnet-5-5',
 			inputTokens: 900,
@@ -312,7 +317,7 @@ describe('Cross-account access', () => {
 		const seriesKey: string = recurring.expenses.series.find(({name}: {name: string}) => name.includes(label)).key;
 		await agent.patch(`/recurring-series/${seriesKey}/hidden`).send({hidden: true}).expect(204);
 		await app.get<Repository<RecurringContinuationUnlink>>(getRepositoryToken(RecurringContinuationUnlink)).save({
-			accountId: account.id,
+			accountId,
 			olderTransactionIds: [transaction.id],
 			newerTransactionIds: [transaction.id],
 		});
@@ -342,7 +347,7 @@ describe('Cross-account access', () => {
 			`INSERT INTO "bank_account_join_undos" ("accountId", "importedBankAccountId", "syncedBankAccountId", "fingerprint",
 				"before")
 			VALUES ($1, gen_random_uuid(), $2, md5(''), '{}'::jsonb) RETURNING "id"`,
-			[account.id, bankAccount.id],
+			[accountId, bankAccountId],
 		);
 		await app.get(DataSource).query(
 			`INSERT INTO "bank_account_join_undo_rows" ("undoId", "transactionId", "before", "tagIds")
@@ -365,28 +370,24 @@ describe('Cross-account access', () => {
 		});
 		await app
 			.get<Repository<Merchant>>(getRepositoryToken(Merchant))
-			.update(
-				{accountId: account.id},
-				{status: 'IDENTIFIED', domain: logo.domain, domainConfident: true, logoId: logo.id},
-			);
+			.update({accountId}, {status: 'IDENTIFIED', domain: logo.domain, domainConfident: true, logoId: logo.id});
 
-		const exportId: string = (
-			await agent.post('/data-exports').send({password: fresh.credentials.password}).expect(202)
-		).body.id;
+		const exportId: string = (await agent.post('/data-exports').send({password: credentials.password}).expect(202))
+			.body.id;
 		await settle();
 
 		const sessionId: string = (await agent.get('/auth/sessions').expect(200)).body[0].id;
 		return {
-			accountId: account.id,
-			email: fresh.credentials.email,
-			password: fresh.credentials.password,
+			accountId,
+			email: credentials.email,
+			password: credentials.password,
 			agent,
 			token: token.token,
 			tokenId: token.id,
 			sessionId,
 			pushEndpoint,
-			connectionId: connection.id,
-			bankAccountId: bankAccount.id,
+			connectionId,
+			bankAccountId,
 			fileConnectionId,
 			fileBankAccountId,
 			transactionId: transaction.id,
@@ -406,16 +407,12 @@ describe('Cross-account access', () => {
 	}
 
 	async function settle() {
-		for (const queue of registeredQueues()) {
-			const deadline = Date.now() + 20_000;
-			for (;;) {
-				const counts = await queue.getJobCounts('active', 'waiting', 'prioritized');
-				if (Object.values(counts).every((count) => count === 0)) break;
-				if (Date.now() > deadline)
-					throw new Error(`Queue ${queue.name} did not settle: ${JSON.stringify(counts)}`);
-				await new Promise((resolve) => setTimeout(resolve, 100));
-			}
-		}
+		for (const queue of registeredQueues())
+			await waitFor(
+				() => queue.getJobCounts('active', 'waiting', 'prioritized'),
+				(counts) => Object.values(counts).every((count) => count === 0),
+				20_000,
+			);
 	}
 
 	async function ownedRows(accountId: string): Promise<Record<string, string[]>> {

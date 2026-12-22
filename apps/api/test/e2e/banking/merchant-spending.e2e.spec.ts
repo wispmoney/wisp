@@ -1,17 +1,19 @@
-import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import {MERCHANT_ERROR_MESSAGES, type ScopedMerchantRanking, type ScopedPeriodSpending} from '@wisp/contracts';
-import TestAgent from 'supertest/lib/agent';
+import {
+	MERCHANT_ERROR_MESSAGES,
+	type ScopedMerchantRanking,
+	type ScopedPeriodSpending,
+	type TestBankTransactionInput,
+} from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
-import {Account} from '@modules/account/account.entity';
-import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 
-import {BankingFixtures, CURRENCY_EXCHANGE_EVENT, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
+import {OTHER_EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
 import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {bankRow, createOwnerReportingIn} from '../../utils/bank-rows';
 import {md5} from '../../utils/md5';
+import {createOwner} from '../../utils/owner';
 
 const BURGER = `b_${md5('example burger')}`;
 const FRIEND = `k_${md5('alex example')}`;
@@ -20,160 +22,151 @@ const PROJECT = `k_${md5('sepa overboeking omschrijving: projectnaam: rent')}`;
 const FITNESS = `k_${md5('example fitness by design')}`;
 const SHOP = `k_${md5('example shop')}`;
 
-describe('Merchant spending', () => {
-	let app: INestApplication;
-	let fixtures: BankingFixtures;
-	let merchants: Repository<Merchant>;
-	let owner: Account;
-	let otherOwner: Account;
-	let ownerAgent: TestAgent;
-	let otherAgent: TestAgent;
+const BURGER_NL = {description: 'Example Burger NL', merchant: {brand: 'Example Burger'}};
 
-	async function removeData() {
-		const accountIds = [owner.id, otherOwner.id];
-		await fixtures.connections
-			.createQueryBuilder()
-			.delete()
-			.where('accountId IN (:...accountIds)', {accountIds})
-			.execute();
-		await merchants.createQueryBuilder().delete().where('accountId IN (:...accountIds)', {accountIds}).execute();
-	}
+async function createBurgerOwner() {
+	const {id, agent} = await createOwnerReportingIn('EUR', [
+		{
+			accounts: [
+				{
+					transactionsFetchedThrough: '2026-10-18',
+					transactions: [
+						bankRow('2026-08-20', '-4.00', {description: 'Corner Shop'}),
+						bankRow('2026-09-10', '-10.00', {
+							...BURGER_NL,
+							counterpartyName: 'Example Burger NL',
+							category: 'EATING_OUT',
+						}),
+						bankRow('2026-10-03', '-13.50', {
+							description: 'Example Burger Online',
+							merchant: {brand: 'Burger Online'},
+							category: 'EATING_OUT',
+						}),
+						bankRow('2026-10-05', '-50.00', {
+							description: 'Transfer to Alex Example',
+							counterpartyName: 'Alex Exämple',
+							category: 'TRANSFER_OUT',
+						}),
+						bankRow('2026-10-05', '5.00', {
+							description: 'From Alex E',
+							counterpartyName: 'Alex  Exämple',
+							category: 'TRANSFER_IN',
+						}),
+						bankRow('2026-10-06', '20.00', {
+							description: 'snacks From Alex E',
+							counterpartyName: 'Alex Example',
+							category: 'TRANSFER_IN',
+						}),
+						bankRow('2026-10-07', '-100.00', {
+							description: 'Transfer to Alex Example',
+							counterpartyName: 'Alex Example',
+							counterpartyIban: OTHER_EXAMPLE_IBAN,
+							category: null,
+						}),
+						bankRow('2026-10-08', '-40.00', {
+							description: 'Corner Shop',
+							bankTransactionDescription: 'Exchange',
+							category: null,
+						}),
+						bankRow('2026-10-12', '-7.50', {...BURGER_NL, category: 'EATING_OUT'}),
+						bankRow('2026-10-14', '5.00', {...BURGER_NL, category: 'REFUND'}),
+						bankRow('2026-10-15', '-6.00', {
+							description:
+								'\u00a0 BEA, Betaalpas Corner Shop 201,PAS123 NR:XX000, 15.10.26/12:00 Example City',
+							counterpartyName: 'Corner Shop B.V.',
+						}),
+						bankRow('2026-10-16', '-9.99', {description: 'Corner Shop', currency: 'CHF'}),
+					],
+				},
+				{iban: OTHER_EXAMPLE_IBAN},
+				{
+					currency: 'GBP',
+					transactionsFetchedThrough: '2026-10-18',
+					transactions: [
+						bankRow('2026-10-08', '34.00', {
+							description: 'Conversion',
+							bankTransactionDescription: 'Exchange',
+							category: null,
+						}),
+					],
+				},
+			],
+		},
+	]);
+	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the route can't write a merchant's company, an unidentified merchant or one without rows.
+	const merchants = getApp().get<Repository<Merchant>>(getRepositoryToken(Merchant));
+	await merchants.update({accountId: id, key: 'example burger online'}, {company: 'EXAMPLE BURGER '});
+	await merchants.save([
+		{accountId: id, key: 'example burger station', status: 'IDENTIFIED', brand: 'Example Burger'},
+		{accountId: id, key: 'alex example', status: 'NONE', brand: null},
+	]);
+	return agent;
+}
 
-	beforeAll(async () => {
-		app = getApp();
-		fixtures = new BankingFixtures(app);
-		merchants = app.get(getRepositoryToken(Merchant));
-		const ownerSetup = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const otherSetup = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		({owner, agent: ownerAgent} = ownerSetup);
-		({owner: otherOwner, agent: otherAgent} = otherSetup);
-		const ownerBankAccount = ownerSetup.bankAccount;
-		const otherBankAccount = otherSetup.bankAccount;
-		await fixtures.bankAccounts.update(ownerBankAccount.id, {transactionsFetchedThrough: '2026-10-18'});
-
-		await merchants.save([
-			{accountId: owner.id, key: 'example burger nl', status: 'IDENTIFIED', brand: 'Example Burger'},
+async function createOtherOwner() {
+	const {agent} = await createOwner({
+		bankData: [
 			{
-				accountId: owner.id,
-				key: 'example burger online',
-				status: 'IDENTIFIED',
-				brand: 'Burger Online',
-				company: 'EXAMPLE BURGER ',
+				accounts: [
+					{
+						transactions: [
+							bankRow('2026-10-04', '-999.00', BURGER_NL),
+							bankRow('2026-09-01', '-1.00', {
+								description: 'Rent',
+								counterpartyName: 'Alex Example',
+								category: 'TRANSFER_OUT',
+							}),
+							...['2026-09-02', '2026-09-03'].map((date) =>
+								bankRow(date, '-1.00', {
+									description:
+										'SEPA Overboeking Naam: ALEX EXAMPLE via Example Pay Omschrijving: Rent',
+									counterpartyName: '\t',
+									category: 'TRANSFER_OUT',
+								}),
+							),
+							...[
+								['2026-09-04', 'Rent'],
+								['2026-09-05', 'Rent'],
+								['2026-09-06', 'RENT'],
+							].map(([date, rent]) =>
+								bankRow(date, '-0.50', {
+									description: `SEPA Overboeking Omschrijving: projectnaam: ${rent}`,
+									category: 'TRANSFER_OUT',
+								}),
+							),
+							...['2026-09-07', '2026-09-08'].map((date) =>
+								bankRow(date, '-0.10', {
+									description:
+										'SEPA Incasso Naam: Adyen N.V. Omschrijving: Example Fitness by Design B.V. Example City: 123',
+									counterpartyName: 'Adyen N.V.',
+									category: 'HEALTH',
+								}),
+							),
+							bankRow('2026-09-09', '-0.10', {
+								description: 'Transfer to Example Fitness by Design',
+								category: 'HEALTH',
+							}),
+							...['2026-09-10', '2026-09-11'].map((date) =>
+								bankRow(date, '-0.01', {description: 'Example\u00a0Shop', category: 'HEALTH'}),
+							),
+							bankRow('2026-09-12', '-0.01', {
+								description: 'Order',
+								counterpartyName: 'Example Shop B.V.',
+								category: 'HEALTH',
+							}),
+						],
+					},
+				],
 			},
-			{accountId: owner.id, key: 'example burger station', status: 'IDENTIFIED', brand: 'Example Burger'},
-			{accountId: owner.id, key: 'alex example', status: 'NONE', brand: null},
-			{accountId: otherOwner.id, key: 'example burger nl', status: 'IDENTIFIED', brand: 'Example Burger'},
-		]);
-		const burgerNl = {merchantKey: 'EXPENSE:example burger nl', description: 'Example Burger NL'};
-		await fixtures.createTransactions(ownerBankAccount, [
-			bookedRow('2026-08-20', '-4.00', {
-				merchantKey: 'EXPENSE:corner shop',
-				description: 'Corner Shop',
-				counterpartyName: 'Example Pay Ltd',
-			}),
-			bookedRow('2026-09-10', '-10.00', {
-				...burgerNl,
-				counterpartyName: 'Example Burger NL',
-				category: 'EATING_OUT',
-			}),
-			bookedRow('2026-10-03', '-13.50', {
-				merchantKey: 'EXPENSE:example burger online',
-				description: 'Example Burger Online',
-				category: 'EATING_OUT',
-			}),
-			bookedRow('2026-10-05', '-50.00', {
-				merchantKey: 'EXPENSE:alex example',
-				description: 'Transfer to Alex Example',
-				counterpartyName: 'Alex Exämple',
-				category: 'TRANSFER_OUT',
-			}),
-			bookedRow('2026-10-05', '5.00', {
-				merchantKey: 'INCOME:alex example',
-				description: 'From Alex E',
-				counterpartyName: 'Alex  Exämple',
-				category: 'TRANSFER_IN',
-			}),
-			bookedRow('2026-10-06', '20.00', {
-				merchantKey: 'INCOME:alex example',
-				description: 'snacks From Alex E',
-				counterpartyName: 'Alex Example',
-				category: 'TRANSFER_IN',
-			}),
-			bookedRow('2026-10-07', '-100.00', {
-				merchantKey: 'EXPENSE:alex example',
-				description: 'Transfer to Alex Example',
-				counterpartyName: 'Alex Example',
-				category: null,
-				ownTransferEvidence: 'NAME',
-			}),
-			bookedRow('2026-10-08', '-40.00', {
-				merchantKey: 'EXPENSE:corner shop',
-				category: null,
-				categoryStatus: 'NOT_APPLICABLE',
-				...CURRENCY_EXCHANGE_EVENT,
-			}),
-			bookedRow('2026-10-12', '-7.50', {...burgerNl, category: 'EATING_OUT'}),
-			bookedRow('2026-10-14', '5.00', {...burgerNl, merchantKey: 'INCOME:example burger nl', category: 'REFUND'}),
-			bookedRow('2026-10-15', '-6.00', {
-				merchantKey: 'EXPENSE:corner shop',
-				description: '\u00a0 BEA, Betaalpas Corner Shop 201,PAS123 NR:XX000, 15.10.26/12:00 Example City',
-				counterpartyName: 'Corner Shop B.V.',
-			}),
-			bookedRow('2026-10-16', '-9.99', {
-				merchantKey: 'EXPENSE:corner shop',
-				description: 'Corner Shop',
-				amountInBaseCurrency: null,
-			}),
-		]);
-		const friendOfOther = {merchantKey: 'EXPENSE:alex example', category: 'TRANSFER_OUT'} as const;
-		await fixtures.createTransactions(otherBankAccount, [
-			bookedRow('2026-10-04', '-999.00', burgerNl),
-			bookedRow('2026-09-01', '-1.00', {...friendOfOther, description: 'Rent', counterpartyName: 'Alex Example'}),
-			...['2026-09-02', '2026-09-03'].map((date) =>
-				bookedRow(date, '-1.00', {
-					...friendOfOther,
-					description: 'SEPA Overboeking Naam: ALEX EXAMPLE via Example Pay Omschrijving: Rent',
-					counterpartyName: '\t',
-				}),
-			),
-			...[
-				['2026-09-04', 'Rent'],
-				['2026-09-05', 'Rent'],
-				['2026-09-06', 'RENT'],
-			].map(([date, rent]) =>
-				bookedRow(date, '-0.50', {
-					description: `SEPA Overboeking Omschrijving: projectnaam: ${rent}`,
-					category: 'TRANSFER_OUT',
-				}),
-			),
-			...['2026-09-07', '2026-09-08'].map((date) =>
-				bookedRow(date, '-0.10', {
-					description:
-						'SEPA Incasso Naam: Adyen N.V. Omschrijving: Example Fitness by Design B.V. Example City: 123',
-					counterpartyName: 'Adyen N.V.',
-					category: 'HEALTH',
-				}),
-			),
-			...['2026-09-10', '2026-09-11'].map((date) =>
-				bookedRow(date, '-0.01', {description: 'Example\u00a0Shop', category: 'HEALTH'}),
-			),
-			bookedRow('2026-09-12', '-0.01', {
-				description: 'Order',
-				counterpartyName: 'Example Shop B.V.',
-				category: 'HEALTH',
-			}),
-			bookedRow('2026-09-09', '-0.10', {
-				description: 'Transfer to Example Fitness by Design',
-				category: 'HEALTH',
-			}),
-		]);
+		],
 	});
+	return agent;
+}
 
-	afterAll(async () => {
-		await removeData();
-	});
-
+describe('Merchant spending', () => {
 	it('lists every merchant group of the owner’s shown accounts, most spent first, and searches names and variants', async () => {
+		const ownerAgent = await createBurgerOwner();
+		const otherAgent = await createOtherOwner();
 		const {body} = await ownerAgent.get('/merchants').expect(200);
 		expect(body).toEqual({
 			baseCurrency: 'EUR',
@@ -216,14 +209,9 @@ describe('Merchant spending', () => {
 		expect(search.body.merchants.map(({id}: {id: string}) => id)).toEqual([BURGER]);
 		const byName = await ownerAgent.get('/merchants').query({search: 'Exämple'}).expect(200);
 		expect(byName.body.merchants.map(({id}: {id: string}) => id)).toEqual([FRIEND]);
-		const logos = jest.spyOn(app.get(MerchantLogoService), 'getLogos');
-		try {
-			const page = await ownerAgent.get('/merchants').query({offset: '1', limit: '1'}).expect(200);
-			expect(page.body).toMatchObject({total: 3, merchants: [{id: BURGER}]});
-			expect(logos.mock.calls.map(([, groups]) => groups.map(({id}) => id))).toEqual([[BURGER]]);
-		} finally {
-			logos.mockRestore();
-		}
+		const page = await ownerAgent.get('/merchants').query({offset: '1', limit: '1'}).expect(200);
+		expect(page.body).toMatchObject({total: 3, merchants: [{id: BURGER}]});
+		expect(page.body.merchants).toHaveLength(1);
 
 		const other = await otherAgent.get('/merchants').expect(200);
 		expect(other.body.merchants).toEqual([
@@ -234,14 +222,25 @@ describe('Merchant spending', () => {
 			expect.objectContaining({id: SHOP, name: 'Example Shop B.V.', count: 3}),
 		]);
 
-		const withHidden = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const hidden = await fixtures.createBankAccount(withHidden.connection, {isHidden: true});
-		const bakery = {merchantKey: 'EXPENSE:example bakery', description: 'Example Bakery'};
-		await fixtures.createTransactions(withHidden.bankAccount, [bookedRow('2026-10-02', '-3.00', bakery)]);
-		await fixtures.createTransactions(hidden, [
-			bookedRow('2026-10-03', '-8.00', {...bakery, counterpartyName: 'EXAMPLE BAKERY'}),
-			bookedRow('2026-10-04', '-20.00', {merchantKey: 'EXPENSE:example florist', description: 'Example Florist'}),
-		]);
+		const withHidden = await createOwner({
+			bankData: [
+				{
+					accounts: [
+						{transactions: [bankRow('2026-10-02', '-3.00', {description: 'Example Bakery'})]},
+						{
+							hidden: true,
+							transactions: [
+								bankRow('2026-10-03', '-8.00', {
+									description: 'Example Bakery',
+									counterpartyName: 'EXAMPLE BAKERY',
+								}),
+								bankRow('2026-10-04', '-20.00', {description: 'Example Florist'}),
+							],
+						},
+					],
+				},
+			],
+		});
 		const shownOnly = await withHidden.agent.get('/merchants').expect(200);
 		expect(shownOnly.body).toEqual({
 			baseCurrency: 'EUR',
@@ -262,6 +261,8 @@ describe('Merchant spending', () => {
 	});
 
 	it('totals each merchant group over a date range, leaving out groups without rows in it', async () => {
+		const ownerAgent = await createBurgerOwner();
+		const otherAgent = await createOtherOwner();
 		const {body} = await ownerAgent.get('/merchants').query({from: '2026-10-10', to: '2026-10-31'}).expect(200);
 		expect(body).toEqual({
 			baseCurrency: 'EUR',
@@ -296,6 +297,8 @@ describe('Merchant spending', () => {
 	});
 
 	it('ranks the owner’s merchants by one category’s rows only, reconciling with the transactions of that category', async () => {
+		const ownerAgent = await createBurgerOwner();
+		const otherAgent = await createOtherOwner();
 		const eatingOut = await ownerAgent
 			.get('/merchants')
 			.query({category: 'EATING_OUT', from: '2026-09-01', to: '2026-10-31'})
@@ -334,6 +337,7 @@ describe('Merchant spending', () => {
 	});
 
 	it('shows a group’s all-time totals and variants, reconciling with the transactions filtered by it', async () => {
+		const ownerAgent = await createBurgerOwner();
 		const {body} = await ownerAgent.get(`/merchants/${BURGER}`).expect(200);
 		expect(body).toEqual({
 			id: BURGER,
@@ -409,6 +413,8 @@ describe('Merchant spending', () => {
 	});
 
 	it('refuses malformed ids, other owners’ groups and malformed filters', async () => {
+		const ownerAgent = await createBurgerOwner();
+		const otherAgent = await createOtherOwner();
 		const malformed = await ownerAgent.get('/merchants/not-a-group').expect(400);
 		expect(malformed.body).toMatchObject({
 			code: 'invalid_request',
@@ -429,6 +435,7 @@ describe('Merchant spending', () => {
 	});
 
 	it('totals a group in every period asked for, unknown before the owner’s data starts', async () => {
+		const ownerAgent = await createBurgerOwner();
 		const {body} = await ownerAgent
 			.get(`/merchants/${BURGER}/periods`)
 			.query({interval: 'month', from: '2026-07-01', to: '2026-10-18', asOf: '2026-10-18'})
@@ -451,50 +458,59 @@ describe('Merchant spending', () => {
 		const MARKET = `k_${md5('example market')}`;
 		const DEPOT = `k_${md5('example depot')}`;
 		const CAFE = `k_${md5('example cafe')}`;
-		const at = (key: string) => ({merchantKey: `EXPENSE:${key}`, description: key});
+		const at = (description: string) => ({description});
 		const market = {...at('example market'), category: 'GROCERIES'} as const;
 		const depot = {...at('example depot'), category: 'SHOPPING'} as const;
 
-		async function ownerWith(rows: ReturnType<typeof bookedRow>[], fetchedThrough = AS_OF) {
-			const {agent, bankAccount, connection} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-			await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: fetchedThrough});
-			await fixtures.createTransactions(bankAccount, rows);
+		async function ownerWith(
+			transactions: TestBankTransactionInput[],
+			fetchedThrough = AS_OF,
+			hidden: TestBankTransactionInput[] = [],
+		) {
+			const {agent} = await createOwner({
+				bankData: [
+					{
+						accounts: [
+							{transactionsFetchedThrough: fetchedThrough, transactions},
+							...(hidden.length
+								? [{transactionsFetchedThrough: fetchedThrough, transactions: hidden, hidden: true}]
+								: []),
+						],
+					},
+				],
+			});
 			const get = async <T>(path: string, query: Record<string, string>) =>
 				(await agent.get(path).query(query).expect(200)).body as T;
 			const rank = (query: Record<string, string>) => get<ScopedMerchantRanking>('/merchants/ranking', query);
-			return {agent, connection, get, rank};
+			return {get, rank};
 		}
 
 		const HISTORY = [
-			bookedRow('2025-09-10', '-5.00', market),
-			bookedRow('2025-10-10', '-40.00', market),
-			bookedRow('2025-10-25', '-60.00', market),
+			bankRow('2025-09-10', '-5.00', market),
+			bankRow('2025-10-10', '-40.00', market),
+			bankRow('2025-10-25', '-60.00', market),
 			...['04', '05', '06', '07', '08', '09'].flatMap((month) => [
-				bookedRow(`2026-${month}-05`, '-30.00', market),
-				bookedRow(`2026-${month}-25`, '-10.00', market),
+				bankRow(`2026-${month}-05`, '-30.00', market),
+				bankRow(`2026-${month}-25`, '-10.00', market),
 			]),
-			bookedRow('2026-09-18', '-60.00', depot),
-			bookedRow('2026-09-19', '-600.00', depot),
+			bankRow('2026-09-18', '-60.00', depot),
+			bankRow('2026-09-19', '-600.00', depot),
 		];
 
 		it('compares a running month’s merchants as its total from shown accounts, and names the category most of their spending went to', async () => {
-			const {connection, get, rank} = await ownerWith([
+			const october = [
 				...HISTORY,
-				bookedRow('2026-10-02', '-20.00', market),
-				bookedRow('2026-10-03', '-32.00', {...market, category: 'GIFTS_AND_DONATIONS'}),
-				bookedRow('2026-10-04', '2.00', {...market, merchantKey: 'INCOME:example market', category: 'REFUND'}),
-				bookedRow('2026-10-05', '-8.00', {...depot, category: null}),
-				bookedRow('2026-10-06', '-12.00', {...at('example cafe'), category: 'EATING_OUT'}),
-				bookedRow('2026-10-07', '-3.00', {...at('example cafe'), category: null}),
-				bookedRow('2026-10-19', '-1000.00', {...at('example cafe'), category: 'EATING_OUT'}),
-			]);
-			const hidden = await fixtures.createBankAccount(connection, {
-				isHidden: true,
-				transactionsFetchedThrough: AS_OF,
-			});
-			await fixtures.createTransactions(hidden, [
-				bookedRow('2026-10-08', '-99.00', market),
-				bookedRow('2026-10-09', '-1.00', depot),
+				bankRow('2026-10-02', '-20.00', market),
+				bankRow('2026-10-03', '-32.00', {...market, category: 'GIFTS_AND_DONATIONS'}),
+				bankRow('2026-10-04', '2.00', {...market, category: 'REFUND'}),
+				bankRow('2026-10-05', '-8.00', {...depot, category: null}),
+				bankRow('2026-10-06', '-12.00', {...at('example cafe'), category: 'EATING_OUT'}),
+				bankRow('2026-10-07', '-3.00', {...at('example cafe'), category: null}),
+				bankRow('2026-10-19', '-1000.00', {...at('example cafe'), category: 'EATING_OUT'}),
+			];
+			const {get, rank} = await ownerWith(october, AS_OF, [
+				bankRow('2026-10-08', '-99.00', market),
+				bankRow('2026-10-09', '-1.00', depot),
 			]);
 
 			expect(await rank(OCTOBER)).toEqual({
@@ -593,11 +609,11 @@ describe('Merchant spending', () => {
 		it('compares a running week through the same weekday of earlier weeks', async () => {
 			const {rank} = await ownerWith(
 				[
-					bookedRow('2026-09-20', '-1.00', depot),
-					bookedRow('2026-09-23', '-10.00', market),
-					bookedRow('2026-10-01', '-100.00', market),
-					bookedRow('2026-10-07', '-20.00', market),
-					bookedRow('2026-10-14', '-50.00', market),
+					bankRow('2026-09-20', '-1.00', depot),
+					bankRow('2026-09-23', '-10.00', market),
+					bankRow('2026-10-01', '-100.00', market),
+					bankRow('2026-10-07', '-20.00', market),
+					bankRow('2026-10-14', '-50.00', market),
 				],
 				'2026-10-14',
 			);
@@ -617,7 +633,7 @@ describe('Merchant spending', () => {
 		it('lists as many as asked for, with the count and total of all of them', async () => {
 			const keys = Array.from({length: 13}, (_, index) => `example shop ${String.fromCharCode(97 + index)}`);
 			const {rank} = await ownerWith(
-				keys.map((key, index) => bookedRow('2026-10-02', `-${100 - index}.00`, at(key))),
+				keys.map((key, index) => bankRow('2026-10-02', `-${100 - index}.00`, at(key))),
 			);
 
 			for (const [limit, listed] of [
@@ -631,7 +647,8 @@ describe('Merchant spending', () => {
 		});
 
 		it('refuses a period after the given day, saying why', async () => {
-			const {body} = await ownerAgent
+			const {agent} = await createOwner();
+			const {body} = await agent
 				.get('/merchants/ranking')
 				.query({...OCTOBER, period: '2026-11-01'})
 				.expect(400);

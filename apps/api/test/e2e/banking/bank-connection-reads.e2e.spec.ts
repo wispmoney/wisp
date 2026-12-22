@@ -1,10 +1,7 @@
 import {jest} from '@jest/globals';
-import {DataSource} from 'typeorm';
 
-import {BankTransactionFxRate} from '@modules/banking/amount-conversion/bank-transaction-fx-rate.entity';
-
-import {getApp} from '../../setup/e2e.setup';
 import {BankProvider, connectBank, mockBankProvider} from '../../utils/bank-provider';
+import {haveRates} from '../../utils/fx-rates';
 import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 
@@ -39,16 +36,8 @@ describe('Reading bank connections', () => {
 		});
 		const [{connectionId, bankAccounts}] = bankData;
 		const [euro, dollar, pound, franc, unknown] = bankAccounts;
-		await getApp()
-			.get(DataSource)
-			.getRepository(BankTransactionFxRate)
-			.save([
-				{currency: 'USD', rateDate: '2026-09-01', rateToEur: '1.2', provider: 'ECB'},
-				{currency: 'USD', rateDate: '2026-09-02', rateToEur: '1.25', provider: 'ECB'},
-				{currency: 'USD', rateDate: '2999-01-01', rateToEur: '9', provider: 'ECB'},
-				{currency: 'GBP', rateDate: '2026-09-01', rateToEur: '0.8', provider: 'ECB'},
-				{currency: 'GBP', rateDate: '2026-09-03', rateToEur: '0.85', provider: 'ECB'},
-			]);
+		await haveRates('USD', {'2026-09-01': '1.2', '2026-09-02': '1.25', '2999-01-01': '9'});
+		await haveRates('GBP', {'2026-09-01': '0.8', '2026-09-03': '0.85'});
 		const balancesOf = async () => {
 			const response = await agent.get('/bank-connections').expect(200);
 			const listed = response.body.find(({id}: {id: string}) => id === connectionId);

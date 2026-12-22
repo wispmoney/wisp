@@ -9,8 +9,9 @@ import {encryptAes256Gcm} from '@core/crypto/aes-256-gcm';
 import {TWO_FACTOR_TURNED_OFF_SUBJECT} from '@modules/account/security-email.service';
 
 import {getApp, getSessionCookie, loginAgent, webOrigin} from '../../setup/e2e.setup';
-import {createVerifiedAccount, expectInvalidField, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
+import {expectInvalidField, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 import {authenticatorCode, enableTwoFactor} from '../../utils/two-factor-utils';
 
@@ -31,7 +32,7 @@ describe('Two-factor authentication', () => {
 	}
 
 	it('turns on with the password and a code from the app, then login takes an app code or each backup code once', async () => {
-		const {credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const {credentials, agent} = await createOwner();
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(false);
 
 		expectInvalidField(await agent.post('/auth/two-factor/setup').send({}).expect(400), 'password');
@@ -119,7 +120,7 @@ describe('Two-factor authentication', () => {
 	});
 
 	it('refuses app codes for a secret another server’s key encrypted, and signs in with a backup code', async () => {
-		const {credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const {credentials, agent} = await createOwner();
 		const {secret, backupCodes} = await enableTwoFactor(agent, credentials.password);
 		await getApp()
 			.get(DataSource)
@@ -135,7 +136,7 @@ describe('Two-factor authentication', () => {
 	});
 
 	it('turns off only with the password and a code, then login takes the password alone and the account is emailed', async () => {
-		const {credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const {credentials, agent} = await createOwner();
 		const {secret, backupCodes} = await enableTwoFactor(agent, credentials.password);
 
 		const wrongPassword = await agent
@@ -227,7 +228,7 @@ describe('Two-factor authentication', () => {
 			},
 		],
 	])('asks for the password and a code again before %s', async (_action, {method, path, status, body}) => {
-		const {credentials, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const {credentials, agent} = await createOwner();
 		const {secret} = await enableTwoFactor(agent, credentials.password);
 		const code = authenticatorCode(secret, 1);
 

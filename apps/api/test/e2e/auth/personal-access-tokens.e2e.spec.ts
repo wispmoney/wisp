@@ -7,18 +7,11 @@ import {DataSource} from 'typeorm';
 import {ConfigurationService} from '@core/config/config.service';
 import {PersonalAccessToken} from '@core/personal-access-token/personal-access-token.entity';
 import {REDIS} from '@core/redis/redis.constants';
-import {Account} from '@modules/account/account.entity';
 
-import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
-import {
-	SESSION_TEST_ACCOUNT_EMAIL,
-	SESSION_TEST_ACCOUNT_PASSWORD,
-	VERIFIED_ACCOUNT_EMAIL,
-	VERIFIED_ACCOUNT_PASSWORD,
-} from '../../../scripts/seed-data/seed.constants';
-import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
+import {getApp, webOrigin} from '../../setup/e2e.setup';
 import {expectInvalidField} from '../../utils/auth-utils';
 import {ORIGIN} from '../../utils/origin';
+import {createOwner} from '../../utils/owner';
 
 const PATH = '/personal-access-tokens';
 
@@ -80,48 +73,43 @@ describe('Personal access tokens', () => {
 			await runner.release();
 		}
 	});
+
 	it('reads only the token owner ledger without creating or touching a supplied session', async () => {
 		const app = getApp();
 		const server = app.getHttpServer();
 		const ds = app.get(DataSource);
-		const owner = await ds.getRepository(Account).findOneByOrFail({email: VERIFIED_ACCOUNT_EMAIL});
-		const otherOwner = await ds.getRepository(Account).findOneByOrFail({email: SESSION_TEST_ACCOUNT_EMAIL});
-		const fixtures = new BankingFixtures(app);
-		const otherConnection = await fixtures.createConnection(otherOwner, {aspspName: 'Example Other Bank'});
-		const otherBankAccount = await fixtures.createBankAccount(otherConnection, {
-			currentBalanceAmount: '999999.00',
-			balanceUpdatedAt: new Date(),
+		const bankData = (amount: string, balance: string) => [
+			{accounts: [{balance, transactions: [{bookingDate: '2026-01-04', amount}]}]},
+		];
+		const {agent, credentials, bankData: ownerData} = await createOwner({bankData: bankData('-3.25', '123.00')});
+		const {agent: otherAgent, bankData: otherData} = await createOwner({
+			bankData: bankData('-9999.00', '999999.00'),
 		});
-		const otherRow = await fixtures.createTransaction(otherBankAccount, bookedRow('2026-01-04', '-9999.00'));
-		const connection = await fixtures.createConnection(owner, {aspspName: 'Example Bank'});
-		const bankAccount = await fixtures.createBankAccount(connection, {
-			currentBalanceAmount: '123.00',
-			balanceUpdatedAt: new Date(),
-		});
-		const row = await fixtures.createTransaction(bankAccount, bookedRow('2026-01-04', '-3.25'));
-		const agent = await loginAgent(server, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
+		const [bankAccount] = ownerData[0].bankAccounts;
+		const [otherBankAccount] = otherData[0].bankAccounts;
+		const [rowId] = bankAccount.transactionIds;
+		const [otherRowId] = otherBankAccount.transactionIds;
 		const {body: created} = await agent
 			.post(PATH)
 			.set('Origin', ORIGIN)
-			.send({name: 'Example read client', password: VERIFIED_ACCOUNT_PASSWORD})
+			.send({name: 'Example read client', password: credentials.password})
 			.expect(201);
-		const otherAgent = await loginAgent(server, SESSION_TEST_ACCOUNT_EMAIL, SESSION_TEST_ACCOUNT_PASSWORD);
 		const redis = app.get<Redis>(REDIS);
 		const prefix = app.get(ConfigurationService).get('SESSION_REDIS_KEY');
 		const sessionKeys = (await redis.keys(`${prefix}:*`)).sort();
 		const before = await redis.mget(sessionKeys);
 		const ttlBefore = await Promise.all(sessionKeys.map((key) => redis.pttl(key)));
 		const read = await request(server)
-			.get(`/bank-transactions/${row.id}`)
+			.get(`/bank-transactions/${rowId}`)
 			.auth(created.token, {type: 'bearer'})
 			.expect(200);
-		expect(read.body.id).toBe(row.id);
+		expect(read.body.id).toBe(rowId);
 		expect(read.headers['set-cookie']).toBeUndefined();
 		const cookieRead = await otherAgent.get('/bank-transactions').auth(created.token, {type: 'bearer'}).expect(200);
-		expect(cookieRead.body.transactions.map(({id}: {id: string}) => id)).toContain(row.id);
+		expect(cookieRead.body.transactions.map(({id}: {id: string}) => id)).toContain(rowId);
 		expect(cookieRead.headers['set-cookie']).toBeUndefined();
-		expect(cookieRead.body.transactions.map(({id}: {id: string}) => id)).not.toContain(otherRow.id);
-		await otherAgent.get(`/bank-transactions/${otherRow.id}`).auth(created.token, {type: 'bearer'}).expect(404);
+		expect(cookieRead.body.transactions.map(({id}: {id: string}) => id)).not.toContain(otherRowId);
+		await otherAgent.get(`/bank-transactions/${otherRowId}`).auth(created.token, {type: 'bearer'}).expect(404);
 		const totals = await otherAgent
 			.get('/bank-transactions/totals')
 			.auth(created.token, {type: 'bearer'})
@@ -140,7 +128,7 @@ describe('Personal access tokens', () => {
 			.post('/auth/login')
 			.set('Origin', webOrigin())
 			.auth(created.token, {type: 'bearer'})
-			.send({email: VERIFIED_ACCOUNT_EMAIL, password: VERIFIED_ACCOUNT_PASSWORD})
+			.send({email: credentials.email, password: credentials.password})
 			.expect(403);
 		await otherAgent.get(PATH).auth(created.token, {type: 'bearer'}).expect(403);
 		expect((await redis.keys(`${prefix}:*`)).sort()).toEqual(sessionKeys);
@@ -176,8 +164,8 @@ describe('Personal access tokens', () => {
 		expect(revokedResponse.headers['set-cookie']).toBeUndefined();
 		expect(invalidResponse.headers['set-cookie']).toBeUndefined();
 		expect(await redis.mget(sessionKeys)).toEqual(revokedSnapshot);
-		await fixtures.connections.delete([connection.id, otherConnection.id]);
 	});
+
 	it.each([
 		[{}, 'name'],
 		[{name: ''}, 'name'],
@@ -188,19 +176,19 @@ describe('Personal access tokens', () => {
 		[{name: 'Example client', expiresInDays: '90'}, 'expiresInDays'],
 		[{name: 'Example client', expiresInDays: 0}, 'expiresInDays'],
 	])('rejects an invalid token name or lifetime %j', async (body, field) => {
-		const agent = await loginAgent(getApp().getHttpServer(), VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
+		const {agent, credentials} = await createOwner();
 		const refused = await agent
 			.post(PATH)
 			.set('Origin', ORIGIN)
-			.send({password: VERIFIED_ACCOUNT_PASSWORD, ...body})
+			.send({password: credentials.password, ...body})
 			.expect(400);
 		expectInvalidField(refused, field);
 	});
 
 	it('requires the configured web origin for token creation and revocation', async () => {
-		const agent = await loginAgent(getApp().getHttpServer(), VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
+		const {agent, credentials} = await createOwner();
 		for (const origin of [undefined, 'null', 'https://untrusted.example.test']) {
-			const create = agent.post(PATH).send({name: 'Example denied client', password: VERIFIED_ACCOUNT_PASSWORD});
+			const create = agent.post(PATH).send({name: 'Example denied client', password: credentials.password});
 			if (origin) create.set('Origin', origin);
 			else create.unset('Origin');
 			await create.expect(403);
@@ -208,7 +196,7 @@ describe('Personal access tokens', () => {
 		const {body: created} = await agent
 			.post(PATH)
 			.set('Origin', ORIGIN)
-			.send({name: 'x'.repeat(100), password: VERIFIED_ACCOUNT_PASSWORD})
+			.send({name: 'x'.repeat(100), password: credentials.password})
 			.expect(201);
 		for (const origin of [undefined, 'null', 'https://untrusted.example.test']) {
 			const remove = agent.delete(`${PATH}/${created.id}`);
@@ -222,11 +210,11 @@ describe('Personal access tokens', () => {
 
 	it('creates a read-only wisp_pat_ secret once, lists active metadata and revokes it', async () => {
 		const app = getApp();
-		const agent = await loginAgent(app.getHttpServer(), VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
+		const {agent, credentials} = await createOwner();
 		const {body: created} = await agent
 			.post(PATH)
 			.set('Origin', ORIGIN)
-			.send({name: '  Example client  ', password: VERIFIED_ACCOUNT_PASSWORD})
+			.send({name: '  Example client  ', password: credentials.password})
 			.expect(201);
 		expect(created).toMatchObject({name: 'Example client', scopes: ['read'], lastUsedAt: null});
 		expect(Object.keys(created).sort()).toEqual(
@@ -234,11 +222,7 @@ describe('Personal access tokens', () => {
 		);
 		const lifetime = new Date(created.expiresAt).getTime() - new Date(created.createdAt).getTime();
 		expect(Math.abs(lifetime - 90 * 86_400_000)).toBeLessThan(60_000);
-		const otherAgent = await loginAgent(
-			app.getHttpServer(),
-			SESSION_TEST_ACCOUNT_EMAIL,
-			SESSION_TEST_ACCOUNT_PASSWORD,
-		);
+		const {agent: otherAgent} = await createOwner();
 		expect((await otherAgent.get(PATH).expect(200)).body).toEqual([]);
 		const notTheirs = await otherAgent.delete(`${PATH}/${created.id}`).set('Origin', ORIGIN).expect(404);
 		expect(notTheirs.body).toEqual({
@@ -260,32 +244,27 @@ describe('Personal access tokens', () => {
 		await agent.delete(`${PATH}/${created.id}`).set('Origin', ORIGIN).expect(204);
 		expect((await agent.get(PATH).expect(200)).body).toEqual([]);
 	});
+
 	it('refuses a stored token with the tempo_pat_ prefix', async () => {
 		const app = getApp();
-		const agent = await loginAgent(app.getHttpServer(), VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
-		const {body: created} = await agent
-			.post(PATH)
-			.set('Origin', ORIGIN)
-			.send({name: 'Example client', password: VERIFIED_ACCOUNT_PASSWORD})
-			.expect(201);
-		await agent.delete(`${PATH}/${created.id}`).set('Origin', ORIGIN).expect(204);
+		const {id: accountId} = await createOwner();
 		const oldToken = `tempo_pat_${'A'.repeat(43)}`;
 		const tokens = app.get(DataSource).getRepository(PersonalAccessToken);
-		const saved = await tokens.save(
+		await tokens.save(
 			tokens.create({
-				accountId: (await tokens.findOneByOrFail({id: created.id})).accountId,
+				accountId,
 				name: 'Example old client',
 				tokenHash: createHash('sha256').update(oldToken).digest('hex'),
 				prefix: oldToken.slice(0, 20),
 			}),
 		);
 		await request(app.getHttpServer()).get('/bank-transactions').auth(oldToken, {type: 'bearer'}).expect(401);
-		await tokens.delete(saved.id);
 	});
+
 	it('expires a token after its chosen lifetime, keeping it listed until revoked', async () => {
 		const app = getApp();
 		const server = app.getHttpServer();
-		const agent = await loginAgent(server, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
+		const {agent, credentials} = await createOwner();
 		const create = async (expiresInDays: number | null) =>
 			(
 				await agent
@@ -294,7 +273,7 @@ describe('Personal access tokens', () => {
 					.send({
 						name: `Example ${expiresInDays ?? 'lasting'} client`,
 						expiresInDays,
-						password: VERIFIED_ACCOUNT_PASSWORD,
+						password: credentials.password,
 					})
 					.expect(201)
 			).body;
@@ -318,7 +297,5 @@ describe('Personal access tokens', () => {
 		await request(server).get('/bank-connections').auth(lasting.token, {type: 'bearer'}).expect(200);
 		const listed: Array<{id: string; expiresAt: string | null}> = (await agent.get(PATH).expect(200)).body;
 		expect(listed.find(({id}) => id === month.id)?.expiresAt).toEqual(expect.any(String));
-		for (const {id} of [month, year, lasting])
-			await agent.delete(`${PATH}/${id}`).set('Origin', ORIGIN).expect(204);
 	});
 });
