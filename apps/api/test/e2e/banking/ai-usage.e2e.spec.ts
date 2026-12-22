@@ -48,7 +48,7 @@ const USAGE = {
 };
 /** Anthropic: USAGE at Haiku 5.5's list price is 1200 × 0.10 + 3000 × 0.01 + 500 × 0.125 + 400 × 0.50 USD per million tokens. */
 const HAIKU_COST = '0.000412500';
-/** Anthropic: USAGE at Sonnet 5.5's list price is 1200 × 2 + 3000 × 0.10 + 500 × 2.50 + 400 × 10 USD per million tokens. */
+/** Anthropic: USAGE at Sonnet 5.6's list price is 1200 × 2 + 3000 × 0.10 + 500 × 2.50 + 400 × 10 USD per million tokens. */
 const SONNET_COST = '0.007950000';
 const HAIKU_ROW = {
 	model: 'claude-haiku-5-5',
@@ -58,7 +58,7 @@ const HAIKU_ROW = {
 	outputTokens: 400,
 	costUsd: HAIKU_COST,
 };
-const SONNET_ROW = {...HAIKU_ROW, model: 'claude-sonnet-5-5', costUsd: SONNET_COST};
+const SONNET_ROW = {...HAIKU_ROW, model: 'claude-sonnet-5-6', costUsd: SONNET_COST};
 const SEARCH_RESULTS = [{title: 'Example Gadgets', hostname: 'example.test', snippet: 'A synthetic gadget shop.'}];
 const LAYOUT_ANSWER: LayoutAnswer = {
 	bankName: null,
