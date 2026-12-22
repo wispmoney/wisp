@@ -557,7 +557,7 @@ test.describe('when accounts or Wisp cannot load', () => {
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
     await expect(page.locator('body')).toContainText(
-      "Wisp isn't answering right now. Try again in a moment.",
+      "It isn't answering right now. Try again in a moment.",
     );
     await expect(page.locator('body')).not.toContainText(/session/i);
   });
@@ -606,7 +606,7 @@ test.describe('when accounts or Wisp cannot load', () => {
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
     await expect(
-      page.getByText("Wisp isn't answering right now. Try again in a moment."),
+      page.getByText("It isn't answering right now. Try again in a moment."),
     ).toBeVisible();
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(page.getByRole('heading', {name: "Couldn't load accounts"})).toBeVisible();

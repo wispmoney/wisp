@@ -67,7 +67,7 @@ export class SignUpLimitsService {
 					subject: SIGN_UP_PAUSED_ALERT_SUBJECT,
 					text: [
 						`Today's sign-ups reached the daily limit of ${signUpDailyLimit}.`,
-						'Wisp refuses new sign-ups until midnight, Amsterdam time.',
+						'New sign-ups are refused until midnight, Amsterdam time.',
 					].join('\n'),
 				},
 				now,

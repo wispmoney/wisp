@@ -260,9 +260,11 @@ function MerchantRow({
     if (!merchant) return <TextBone className='w-[12em]' />;
     const currency = figuresCurrency(merchant.baseCurrency);
     const incoming = receivesOnly(merchant);
-    const count = currency && !incoming ? merchant.paymentCount : merchant.count;
+    const paid = currency && merchant.paymentCount > 0;
+    const count = paid ? merchant.paymentCount : merchant.count;
     const amount =
       currency &&
+      (paid || incoming) &&
       `${incoming ? '+' : ''}${formatCurrency(Math.abs(Number(incoming ? merchant.received : merchant.paid)), currency)}`;
     const since =
       merchant.firstDate && ` since ${formatMonth(merchant.firstDate.slice(0, 7), 'MMM yyyy')}`;

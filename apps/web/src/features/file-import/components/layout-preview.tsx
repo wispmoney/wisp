@@ -61,7 +61,7 @@ export function LayoutPreview({
     <div role='group' aria-label='Preview' className='grid grid-cols-1 gap-5'>
       <section aria-labelledby='bank-import-layout-columns' className='grid grid-cols-1 gap-1.5'>
         <h3 id='bank-import-layout-columns' className='text-label text-muted-foreground'>
-          How Wisp reads it
+          How this file is read
         </h3>
         <p className='text-body text-pretty wrap-anywhere'>{mappingInWords(mapping).join(' · ')}</p>
       </section>
