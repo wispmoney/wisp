@@ -35,19 +35,7 @@
 		"no-restricted-imports",
 		"wisp/spy-seams"
 	],
-	"test/e2e/banking/recurring-detection.e2e.spec.ts": [
-		"jest/no-conditional-expect",
-		"max-lines",
-		"no-restricted-imports",
-		"wisp/spy-seams"
-	],
 	"test/e2e/banking/recurring-expected-payments.e2e.spec.ts": [
-		"jest/no-conditional-expect",
-		"max-lines",
-		"no-restricted-imports",
-		"wisp/spy-seams"
-	],
-	"test/e2e/banking/recurring-hide.e2e.spec.ts": [
 		"jest/no-conditional-expect",
 		"max-lines",
 		"no-restricted-imports",
