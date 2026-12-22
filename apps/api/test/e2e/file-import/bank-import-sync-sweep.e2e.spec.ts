@@ -65,7 +65,7 @@ describe('Bank sync sweeps of imported rows', () => {
 							entry('15.00', '2026-03-18', 'Example Kiosk', 'FILE-SWEEP-6'),
 							entry('15.00', '2026-03-18', 'Example Kiosk Corner', 'FILE-SWEEP-7'),
 							entry('40.00', '2026-03-20', 'Example Pharmacy', 'FILE-SWEEP-8'),
-							entry('0.40', '2026-03-22', 'Example Pocket'),
+							{amount: '0.40', bookingDate: null, valueDate: '2026-03-22', info: 'Example Pocket'},
 							entry('5.00', '2026-03-26', 'Example Late', 'FILE-SWEEP-10'),
 							entry('5.00', '2026-03-26', 'Example Late', 'FILE-SWEEP-12'),
 						],
@@ -189,9 +189,9 @@ describe('Bank sync sweeps of imported rows', () => {
 			['removed_by_sync', '2026-03-10', '-9.50', 'FILE-SWEEP-4'],
 			['removed_by_sync', '2026-03-18', '-15.00', 'FILE-SWEEP-6'],
 			['removed_by_sync', '2026-03-20', '-40.00', 'FILE-SWEEP-8'],
-			['removed_by_sync', '2026-03-22', '-0.40', null],
+			['removed_by_sync', null, '-0.40', null],
 		]);
-		expect(removedRows.map(({row}) => row.bookingDate)).toEqual([
+		expect(removedRows.map(({row}) => row.bookingDate ?? row.valueDate)).toEqual([
 			'2026-03-10',
 			'2026-03-18',
 			'2026-03-20',
@@ -224,8 +224,12 @@ describe('Bank sync sweeps of imported rows', () => {
 			leftOutOfTotals: true,
 		});
 		const pocketBack = await importTables().transactions.findOneByOrFail({importId, amount: '-0.40000000'});
-		expect(pocketBack).toMatchObject({leftOutOfTotals: true, note: 'Example note'});
-		expect((await agent.get(`/bank-transactions/${pocketBack.id}`).expect(200)).body.tags).toEqual([keptTag]);
+		expect(pocketBack).toMatchObject({bookingDate: '2026-03-22', leftOutOfTotals: true, note: 'Example note'});
+		expect((await agent.get(`/bank-transactions/${pocketBack.id}`).expect(200)).body).toMatchObject({
+			bookingDate: null,
+			valueDate: '2026-03-22',
+			tags: [keptTag],
+		});
 		expect((await neverSentRowsOf(agent, importId)).map(({row}) => row.bankReference)).toEqual([
 			'FILE-SWEEP-4',
 			'FILE-SWEEP-6',
