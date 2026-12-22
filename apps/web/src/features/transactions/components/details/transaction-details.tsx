@@ -83,6 +83,7 @@ function DetailsSession({
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open && !saving) {
+      setVisit((current) => current + 1);
       setStep('details');
       setDraft(EMPTY_DRAFT);
       correction.reset();
@@ -108,6 +109,9 @@ function DetailsSession({
   }, [visit, draft]);
   const finish = (from: number, saved: Draft) => {
     if (latest.current.visit === from && latest.current.draft === saved) goTo('details');
+  };
+  const changeIn = (from: number) => (next: DraftChange) => {
+    if (latest.current.visit === from) change(next);
   };
 
   const update = async (current: BankTransaction) => {
@@ -204,7 +208,14 @@ function DetailsSession({
       case 'note':
         return <NoteStep transaction={transaction} draft={draft} onChange={change} />;
       case 'tags':
-        return <TagsStep transaction={transaction} draft={draft} onChange={change} />;
+        return (
+          <TagsStep
+            key={visit}
+            transaction={transaction}
+            draft={draft}
+            onChange={changeIn(visit)}
+          />
+        );
       case 'totals':
         return <TotalsStep transaction={transaction} onDone={() => finish(visit, draft)} />;
       case 'transfer':

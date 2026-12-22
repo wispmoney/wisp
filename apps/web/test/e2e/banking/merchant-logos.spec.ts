@@ -483,7 +483,7 @@ for (const {width, listSize, dayRowSize, identitySize, expectCategoryCell} of [
         expectMaskLogos(images, LOGO, BROKEN_LOGO);
       });
 
-      test("a transfer's other side opens in its details, through Back and Forward too, and closing it returns to the list", async ({
+      test("a transfer's other side opens in its details in place, so Back leads to the list and Forward to the other side", async ({
         page,
       }) => {
         const {allUrl, transfer} = await openAllTransactions(page);
@@ -492,7 +492,8 @@ for (const {width, listSize, dayRowSize, identitySize, expectCategoryCell} of [
         await details.otherSide.click();
         await expect(details.heading('Example Savings top-up')).toBeVisible();
         await page.goBack();
-        await expect(details.heading('Example Savings')).toBeVisible();
+        await expect(details.root).toBeHidden();
+        await expect(page).toHaveURL(allUrl);
         await page.goForward();
         await expect(details.heading('Example Savings top-up')).toBeVisible();
         await details.close.click();
@@ -509,7 +510,6 @@ for (const {width, listSize, dayRowSize, identitySize, expectCategoryCell} of [
         await transfer.open.click();
         await details.otherSide.click();
         const reopenTopUp = async () => {
-          await page.goForward();
           await page.goForward();
           await expect(details.heading('Example Savings top-up')).toBeVisible();
         };

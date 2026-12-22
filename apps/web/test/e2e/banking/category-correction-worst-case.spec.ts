@@ -2,11 +2,13 @@ import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
 import {expect, test} from '../../fixtures';
-import {impactStep, openCorrection, otherPayment, swipe} from '../../utils/category-correction';
+import {impactStep, openCorrection, otherPayment} from '../../utils/category-correction';
 import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  scrollUnderFinger,
+  wheelDown,
   wheelIntoView,
 } from '../../utils/layout';
 import {pickTransactionCategory} from '../../utils/transaction-category';
@@ -91,19 +93,6 @@ async function expectActionsInReachAndMoveAll(page: Page, step: Locator, move: L
   const box = await boxOf(move);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(step).toBeHidden();
-}
-
-type Area = {x: number; y: number; width: number; height: number};
-
-async function wheelDown(page: Page, area: Area) {
-  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
-  await page.mouse.wheel(0, 4000);
-}
-
-async function scrollUnderFinger(page: Page, area: Area, browserName: string) {
-  // Playwright: only Chromium's DevTools protocol can send touches.
-  if (browserName !== 'chromium') return wheelDown(page, area);
-  await swipe(page, area.x + area.width / 2, area.y + area.height - 20, area.y + 20);
 }
 
 test('on a desktop, a long worst-case preview names its category in full, scrolls in place, and keeps its actions in reach', async ({

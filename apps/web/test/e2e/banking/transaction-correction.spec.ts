@@ -2,6 +2,7 @@ import type {Locator, Page} from '@playwright/test';
 import type {
   BankTransaction,
   BankTransactionCategoryImpact,
+  BankTransactionsResponse,
   TestBankDataRequest,
   TestBankDataResponse,
   TestBankTransactionInput,
@@ -16,7 +17,7 @@ import {
   loseConnection,
   rateLimited,
 } from '../../utils/api-mocks';
-import {boxOf} from '../../utils/layout';
+import {boxOf, scrollUnderFinger} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {recordSavedCategoryWrites} from '../../utils/transaction-category';
 import {chooseCategory} from '../../utils/transaction-details';
@@ -168,6 +169,42 @@ for (const {name, viewport} of [
     });
   });
 }
+
+test('a correction made while Undo is still reading the transaction back stays', async ({
+  page,
+  bankData,
+}) => {
+  const {ids, details} = await reviewWithSecondTicked(page, bankData);
+  await details.button('Update 2 transactions').click();
+  await expect(details.undo).toBeVisible();
+  const release = await holdRequests(page, `**/bank-transactions/${ids[0]}`, {serverFirst: true});
+  const readBack = page.waitForResponse((response) =>
+    response.url().endsWith(`/bank-transactions/${ids[0]}`),
+  );
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') sent.push(request.url());
+  });
+  try {
+    await details.undo.click();
+    await expect(details.root.getByRole('status')).toHaveText('Change undone');
+    await expect.poll(() => release.held.length).toBe(1);
+    await chooseCategory(page, 'Eating out');
+    await details.update.click();
+    await expect(details.button(/Saving…/)).toHaveAttribute('aria-busy', 'true');
+    expect(await stored(page, ids.slice(0, 1))).toEqual([UNCATEGORIZED]);
+    expect(sent).toEqual([]);
+  } finally {
+    release();
+  }
+  await (await readBack).finished();
+  await expect(details.undo).toBeVisible();
+  expect(await stored(page, ids.slice(0, 2))).toEqual([
+    {category: 'EATING_OUT', source: 'MANUAL'},
+    UNCATEGORIZED,
+  ]);
+  expect(await details.category.textContent()).toContain('Eating out');
+});
 
 test('an unfinished correction survives crossing 1000 px both ways and turning the phone, and nothing is written before it is confirmed', async ({
   page,
@@ -370,15 +407,49 @@ test('a corrected transaction opened again offers no Undo', async ({page, bankDa
   await expect(details.undo).toHaveCount(0);
 });
 
-test('a ticked similar transaction that is left out of totals moves no spending in the preview', async ({
+for (const {reason, second} of [
+  {reason: 'is left out of totals', second: {leftOutOfTotals: true}},
+  {reason: 'is dated after today', second: {bookingDate: '2026-12-20'}},
+])
+  test(`a ticked similar transaction that ${reason} moves no spending in the preview`, async ({
+    page,
+    bankData,
+  }) => {
+    const {details} = await reviewWithSecondTicked(page, bankData, second);
+    await expect(details.button('Update 2 transactions')).toBeVisible();
+    await expect(details.effect).toContainText(
+      'Uncategorized€66.70 → becomes €54.30Groceries€0.00 → becomes €12.40',
+    );
+  });
+
+test('a correction to a transaction dated after today shows no effect on spending', async ({
   page,
   bankData,
 }) => {
-  const {details} = await reviewWithSecondTicked(page, bankData, {leftOutOfTotals: true});
-  await expect(details.button('Update 2 transactions')).toBeVisible();
-  await expect(details.effect).toContainText(
-    'Uncategorized€66.70 → becomes €54.30Groceries€0.00 → becomes €12.40',
-  );
+  await bakery(page, bankData, {bookingDate: '2026-12-20'});
+  await page.goto('/transactions');
+  await row(page, '-€8.10').open.click();
+  const details = transactionDetails(page);
+  await expect(details.amount).toHaveText('-€8.10');
+  await chooseCategory(page, 'Groceries');
+  await expect(details.update).toBeVisible();
+  await expect(details.effect).toHaveCount(0);
+});
+
+test("when the month's spending can't load, a correction says so and still saves", async ({
+  page,
+  bankData,
+}) => {
+  const {ids, details} = await openFirst(page, bankData);
+  await rateLimited(page, '**/bank-transactions/breakdown?*');
+  await chooseCategory(page, 'Groceries');
+  await expect(
+    details.root.getByText("Couldn't load this month's spending, so its effect isn't shown."),
+  ).toBeVisible();
+  await expect(details.effect).toHaveCount(0);
+  await details.update.click();
+  await expect(details.undo).toBeVisible();
+  expect(await stored(page, ids.slice(0, 1))).toEqual([MANUAL]);
 });
 
 test('until the similar transactions load, a correction offers Try again and saves nothing', async ({
@@ -432,15 +503,32 @@ test('a correction that sends similar transactions back to automatic categorizat
   await expect(details.root.getByText('Showing the newest 2 of 640.')).toBeVisible();
 });
 
-test('merchant history lists every transaction at the merchant, loads more on scrolling, and opens one', async ({
+function recordMerchantPages(page: Page) {
+  const pages: Promise<string[]>[] = [];
+  page.on('response', (response) => {
+    if (new URL(response.url()).searchParams.has('filter[merchantGroup]'))
+      pages.push(
+        response
+          .json()
+          .then(({transactions}: BankTransactionsResponse) => transactions.map(({id}) => id)),
+      );
+  });
+  return pages;
+}
+
+test('merchant history lists every transaction at the merchant, loads more under a finger, and opens one', async ({
   page,
   bankData,
+  browserName,
 }) => {
-  await bankData({
+  const {bankAccounts} = await bankData({
     accounts: [
       {
-        transactions: Array.from({length: 14}, (_, index) =>
-          payment(`2026-11-${String(index + 1).padStart(2, '0')}`, `-${index + 1}.00`),
+        transactions: Array.from({length: 45}, (_, index) =>
+          payment(
+            new Date(Date.UTC(2026, 9, 1 + index)).toISOString().slice(0, 10),
+            `-${index + 1}.00`,
+          ),
         ),
       },
     ],
@@ -448,18 +536,22 @@ test('merchant history lists every transaction at the merchant, loads more on sc
   await page.clock.setFixedTime(NOW);
   await page.setViewportSize({width: 390, height: 844});
   await page.goto('/transactions');
-  await row(page, '-€14.00').open.click();
+  await row(page, '-€45.00').open.click();
   const details = transactionDetails(page);
-  await expect(details.merchantHistory).toContainText('14 transactions');
+  await expect(details.merchantHistory).toContainText('45 transactions');
+  const ids = bankAccounts[0].transactionIds;
+  const pages = recordMerchantPages(page);
   await details.merchantHistory.click();
   await expect(details.step).toHaveText('Merchant history');
-  await expect(details.history).toHaveCount(10);
-  const box = await boxOf(details.history.first());
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.wheel(0, 3000);
-  await expect(details.history).toHaveCount(14);
-  await expect(details.root.getByText('All 14 transactions')).toBeVisible();
-  expect(new Set(await details.history.allTextContents()).size).toBe(14);
+  await expect(details.history).toHaveCount(30);
+  await expect(async () => {
+    await scrollUnderFinger(page, await boxOf(details.root), browserName);
+    await expect(details.history).toHaveCount(45, {timeout: 1000});
+  }).toPass();
+  await expect(details.root.getByText('All 45 transactions')).toBeVisible();
+  const listed = (await Promise.all(pages)).flat();
+  expect(listed).toHaveLength(45);
+  expect(new Set(listed)).toEqual(new Set(ids));
 
   await details.history.filter({hasText: '-€1.00'}).getByRole('button').click();
   await expect(details.step).toHaveText('Transaction');

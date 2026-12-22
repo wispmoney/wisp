@@ -222,10 +222,11 @@ function EffectPreview({
   spending: Spending;
   others: BankTransactionCategoryImpact['transactions'];
 }) {
-  const {breakdown, isPending, isError, refetch, month, from, end} = spending;
-  const own = counted(transaction)
-    ? [move(Number(transaction.amountInBaseCurrency), transaction.category, category)]
-    : [];
+  const {breakdown, isPending, isError, refetch, month, from, covers} = spending;
+  const own =
+    counted(transaction) && covers(transaction.date)
+      ? [move(Number(transaction.amountInBaseCurrency), transaction.category, category)]
+      : [];
   if (own.every((row) => row.from === row.to) && others.length === 0) return null;
   if (isPending) return <RowBones count={2} />;
   if (isError || !breakdown?.baseCurrency)
@@ -241,16 +242,12 @@ function EffectPreview({
   const moves = [
     ...own,
     ...others
-      .filter((row) => {
-        const date = row.transactionDate ?? row.bookingDate;
-        return (
+      .filter(
+        (row) =>
           !row.leftOutOfTotals &&
           row.currency === currency &&
-          date !== null &&
-          date >= from &&
-          date <= end
-        );
-      })
+          covers(row.transactionDate ?? row.bookingDate),
+      )
       .map((row) => move(Number(row.amount), row.category, category)),
   ].filter((row) => row.from !== row.to);
   if (moves.length === 0) return null;

@@ -80,7 +80,7 @@ export function IdentityMark({transaction}: {transaction: BankTransaction}) {
 const FIGURE_SIZE = {
   short: 'text-figure wide:text-figure-wide',
   long: 'text-figure-wide',
-  longest: 'text-target',
+  longest: 'text-figure-small',
 } as const;
 
 function figureLength(amount: string): keyof typeof FIGURE_SIZE {
@@ -158,12 +158,12 @@ export function DetailsStep({
       {!online && canUndo(correction.undo) && (
         <OfflineNote>{"You're offline. Connect to the internet to undo this change."}</OfflineNote>
       )}
-      <div className='flex flex-col items-center pt-2 text-center'>
+      <div className='@container flex flex-col items-center pt-2 text-center'>
         <IdentityMark transaction={transaction} />
         <h3 className='mt-3 line-clamp-2 font-display text-identity wrap-anywhere text-ink'>
           {title}
         </h3>
-        <p className='mt-0.5 text-identity-meta text-ink-quiet'>
+        <p className='mt-0.5 text-identity-meta wrap-anywhere text-ink-quiet'>
           {[formatBankTransactionDate(transaction.date), account].filter(Boolean).join(' · ')}
         </p>
         <p
@@ -377,7 +377,7 @@ function BankDetails({
   ];
   return (
     <div id={id} data-testid='bank-details' className='flex flex-col gap-3 pb-3'>
-      <dl className='grid grid-cols-1 gap-x-6 gap-y-3 @md:grid-cols-2'>
+      <dl className='grid grid-cols-1 gap-y-3'>
         {facts
           .filter((fact): fact is [string, string] => Boolean(fact[1]))
           .map(([label, value]) => (

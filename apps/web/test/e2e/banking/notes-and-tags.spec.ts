@@ -177,6 +177,44 @@ test.describe('notes and tags', () => {
       await expect(rowButton(page, 'Example Bakery')).toHaveAccessibleName(/tagged Italy/);
     });
 
+    for (const {name, leave} of [
+      {name: 'going Back', leave: (page: Page) => transactionDetails(page).back.click()},
+      {
+        name: 'closing the transaction and opening it again',
+        leave: async (page: Page) => {
+          await transactionDetails(page).close.click();
+          await rowButton(page, 'Example Museum').click();
+        },
+      },
+    ])
+      test(`a tag created after ${name} stays out of the next edit`, async ({page, bankData}) => {
+        await addPayments(bankData, {'Example Hotel': [ROME_TRIP]});
+        await page.goto('/transactions');
+        const details = transactionDetails(page);
+        await rowButton(page, 'Example Museum').click();
+        await details.tags.click();
+        await details.findTag.fill('Italy');
+        const release = await holdRequests(page, '**/tags', {
+          when: (request) => request.method() === 'POST',
+        });
+        const created = page.waitForResponse(
+          (response) => response.request().method() === 'POST' && response.url().endsWith('/tags'),
+        );
+        try {
+          await details.button('Add "Italy"').click();
+          await expect.poll(() => release.held.length).toBe(1);
+          await leave(page);
+          await expect(details.step).toHaveText('Transaction');
+        } finally {
+          release();
+        }
+        await (await created).finished();
+        expect((await savedTags(page)).map((tag) => tag.name)).toContain('Italy');
+        await details.tags.click();
+        await expect(details.option('Italy')).toHaveAttribute('aria-selected', 'false');
+        await expect(details.button('Save tags')).toBeDisabled();
+      });
+
     test('filters by a tag with its total, and keeps the filter after a reload', async ({
       page,
       bankData,

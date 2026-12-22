@@ -98,6 +98,7 @@ export function useBankTransactionInspector() {
     const {state} = router.history.location;
     const opener = isOpen ? state.transactionOpenedAt : state.__TSR_index + 1;
     void navigate({
+      replace: isOpen,
       resetScroll: false,
       search: (prev) => ({...prev, transactionId: selectedTransactionId}),
       state: {transactionOpenedAt: opener},

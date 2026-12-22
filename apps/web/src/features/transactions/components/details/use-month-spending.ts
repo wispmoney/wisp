@@ -9,13 +9,15 @@ export function useMonthSpending(transaction: BankTransaction | undefined, enabl
   const month = parseISO(transaction?.date ?? today);
   const from = format(startOfMonth(month), 'yyyy-MM-dd');
   const end = format(endOfMonth(month), 'yyyy-MM-dd');
+  const through = end < today ? end : today;
   const query = useGetBankTransactionBreakdown(
     'month',
     'category',
     from,
-    end < today ? end : today,
+    through,
     today,
     enabled && transaction !== undefined,
   );
-  return {...query, month, from, end};
+  const covers = (date: string | null) => date !== null && date >= from && date <= through;
+  return {...query, month, from, covers};
 }

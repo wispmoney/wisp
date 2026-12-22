@@ -11,7 +11,6 @@ import {
   impactStep,
   openCorrection,
   otherPayment,
-  swipe,
 } from '../../utils/category-correction';
 import {
   animationsSettled,
@@ -22,6 +21,7 @@ import {
   expectTheme,
   isInScroller,
   storeTheme,
+  swipe,
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {pickTransactionCategory} from '../../utils/transaction-category';
