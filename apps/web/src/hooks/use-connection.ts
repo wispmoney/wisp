@@ -1,8 +1,7 @@
 import {onlineManager} from '@tanstack/react-query';
 import {useEffect, useSyncExternalStore} from 'react';
 
-import {anySignal} from '@/utils/any-signal';
-import {completePendingLogout} from '@/utils/api';
+import {checkWispAnswers, completePendingLogout} from '@/utils/api';
 
 onlineManager.setOnline(navigator.onLine);
 const subscribe = (listener: () => void) => onlineManager.subscribe(listener);
@@ -24,17 +23,9 @@ export function useConnection() {
     const check = async () => {
       if (checking || !navigator.onLine) return;
       checking = true;
-      try {
-        const response = await fetch(`${import.meta.env.VITE_API_URL}/health`, {
-          cache: 'no-store',
-          signal: anySignal([controller.signal, AbortSignal.timeout(5000)]),
-        });
-        if (response.ok && !controller.signal.aborted) onlineManager.setOnline(true);
-      } catch {
-        return;
-      } finally {
-        checking = false;
-      }
+      const answers = await checkWispAnswers(controller.signal);
+      checking = false;
+      if (answers && !controller.signal.aborted) onlineManager.setOnline(true);
     };
     const probe = () => void check();
     const timer = window.setInterval(probe, 10000);
