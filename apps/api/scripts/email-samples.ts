@@ -2,6 +2,7 @@ type EmailSample = {typical: object; long: object};
 
 const APP = 'https://app.example.test';
 const RESET_TOKEN = '3f2b8c1e-7a54-4d0b-9c66-1e8f0a5d2b47';
+const REMINDER_TOKEN = 'x'.repeat(43);
 const EMAIL = 'alex@example.test';
 const LONG_EMAIL = 'maximiliana-alexandrina.featherstonehaugh.household.accounts@mail.department.example.test';
 const LONG_NAME = 'Maximiliana Wolfeschlegelsteinhausenbergerdorff';
@@ -60,6 +61,14 @@ const welcome = (name: string | null, email: string) => ({
 	expiration: '1 hour',
 });
 
+const importReminder = (account: string, day: number) => ({
+	subject: 'Time to import your bank statement',
+	account,
+	day,
+	importUrl: `${APP}/import`,
+	turnOffUrl: `${APP}/reminder-off#${REMINDER_TOKEN}`,
+});
+
 export const EMAIL_SAMPLES: Record<string, EmailSample> = {
 	'access-token-created': {
 		typical: {...accessToken('Example laptop', '12 April 2030 at 10:30 CEST'), ...moment},
@@ -82,6 +91,13 @@ export const EMAIL_SAMPLES: Record<string, EmailSample> = {
 	'email-changed': {
 		typical: {name: 'Alex', oldEmail: EMAIL, newEmail: 'alex.new@example.test', ...moment},
 		long: {name: LONG_NAME, oldEmail: LONG_EMAIL, newEmail: `new.${LONG_EMAIL}`, ...longMoment},
+	},
+	'import-reminder': {
+		typical: importReminder('Example Savings', 18),
+		long: importReminder(
+			'Household savings at Exampleshire Landesgenossenschaftszentralbank for Maximiliana and Alexandrina',
+			28,
+		),
 	},
 	'inactive-account-warning': {
 		typical: inactive(EMAIL, '12 January 2030', false),
