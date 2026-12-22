@@ -115,10 +115,13 @@ describe('Import reminders', () => {
 	}, 30_000);
 
 	it.each([0, 29, 1.5, '5', undefined])('refuses %p as a reminder day, saving nothing', async (day) => {
-		const owner = await ownerWithTwoAccounts();
+		const {agent, bankData} = await createOwner({
+			bankData: [{statementFiles: true, accounts: [{importedAt: IMPORTED_AT.toISOString()}]}],
+		});
+		const [{id}] = bankData[0].bankAccounts;
 
-		expectInvalidField(await owner.agent.put(`/import-reminders/${owner.first}`).send({day}).expect(400), 'day');
-		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: null});
+		expectInvalidField(await agent.put(`/import-reminders/${id}`).send({day}).expect(400), 'day');
+		expect(await reminderOf(agent, id)).toMatchObject({day: null});
 	});
 
 	it('emails on the picked day unless an import came in the 14 days before, never for an account left off, and stops after two with no import until the next import', async () => {
@@ -186,12 +189,13 @@ describe('Import reminders', () => {
 
 	it('names the day of the next email by the last hourly run on a clock offset by half an hour', async () => {
 		await EmailUtils.clearEmails(MAILPIT_API_URL);
-		const owner = await ownerWithTwoAccounts('America/St_Johns');
-		await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 5}).expect(200);
+		const owner = await createOwner({signup: {timeZone: 'America/St_Johns'}});
 		const lateImport = new Date('2027-01-23T02:50:00Z');
 		await importFileAt(owner.agent, statement(EXAMPLE_IBAN, '2027-01-20', 'Example Market'), lateImport);
+		const [{bankAccountId}] = (await listOf(owner.agent)).reminders;
+		await owner.agent.put(`/import-reminders/${bankAccountId}`).send({day: 5}).expect(200);
 		now.mockReturnValue(lateImport);
-		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({nextEmailDate: '2027-02-05'});
+		expect(await reminderOf(owner.agent, bankAccountId)).toMatchObject({nextEmailDate: '2027-02-05'});
 
 		expect(await runAt(new Date('2027-02-06T02:05:00Z'), owner.credentials.email)).toHaveLength(0);
 		expect(await runAt(new Date('2027-02-06T03:05:00Z'), owner.credentials.email)).toHaveLength(1);
