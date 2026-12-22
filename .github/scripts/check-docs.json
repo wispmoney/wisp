@@ -185,7 +185,8 @@
       "paths": [
         "**/coverage/**",
         "**/test-results/**",
-        "**/playwright-report/**"
+        "**/playwright-report/**",
+        "**/rendered-emails/**"
       ],
       "reason": "test output, git-ignored"
     },

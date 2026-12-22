@@ -29,6 +29,7 @@
 		"db:schema": "ts-node -r tsconfig-paths/register ./scripts/schema.ts",
 		"contract:input": "ts-node -r tsconfig-paths/register ./scripts/contract-input.ts",
 		"contracts:build": "tsc -p ../../packages/contracts && node scripts/mark-contracts-commonjs.mjs",
+		"emails:render": "ts-node -r tsconfig-paths/register ./scripts/render-emails.ts",
 		"disposable-domains:refresh": "node scripts/refresh-disposable-email-domains.mjs",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"pretypecheck": "npm run contracts:build",
@@ -41,6 +42,7 @@
 		"precontract:input": "npm run contracts:build",
 		"pretest:e2e": "node scripts/check-installed.mjs && npm run contracts:build",
 		"pretest:e2e:cov": "node scripts/check-installed.mjs && npm run contracts:build",
+		"preemails:render": "npm run contracts:build",
 		"prelint": "npm run contracts:build",
 		"prelint:check": "npm run contracts:build",
 		"prepare": "node scripts/link-contracts-peers.mjs"

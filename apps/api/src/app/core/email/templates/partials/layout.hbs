@@ -1,118 +1,134 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="light dark">
     <meta name="supported-color-schemes" content="light dark">
     <title>{{subject}}</title>
-    <style type="text/css">
+    <style>
       :root { color-scheme: light dark; supported-color-schemes: light dark; }
-      h1, h2, p { margin-top: 0; }
+
+      .email-page { background-color: {{@light.paper}}; }
+      .email-logo { color: {{@light.ink}}; font: 700 28px/48px Georgia, serif; }
+      .email-message, .email-footer { border-top: 1px solid {{@light.rule}}; }
+
       h1 {
-        color: #28252B;
-        font-size: 24px;
-        font-weight: 600;
-        line-height: 1.25;
-        margin-bottom: 24px;
-      }
-      h2 {
-        color: #28252B;
-        font-size: 18px;
-        font-weight: 600;
-        line-height: 1.35;
-        margin-bottom: 16px;
+        margin: 0 0 16px;
+        color: {{@light.ink}};
+        font: 500 34px/38px Georgia, serif;
+        letter-spacing: -0.7px;
+        word-break: break-word;
       }
       p {
-        color: #28252B;
-        font-size: 16px;
-        line-height: 1.5;
-        margin-bottom: 16px;
+        margin: 0 0 16px;
+        color: {{@light.inkSoft}};
+        font: 400 16px/25px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+        word-break: break-word;
       }
-      p:last-of-type { margin-bottom: 0; }
+      p.email-note { color: {{@light.inkQuiet}}; font-size: 14px; line-height: 22px; }
+      p.email-small { color: {{@light.inkQuiet}}; font-size: 13px; line-height: 20px; }
+      p.email-copy-link { margin-top: 24px; }
+      a.email-quiet-link { color: {{@light.inkQuiet}}; text-decoration: underline; }
+      .email-copy-link a { word-break: break-all; }
+
+      .email-button {
+        padding: 8px 24px;
+        border-radius: 999px;
+        background-color: {{@light.action}};
+      }
+      .email-button a {
+        display: block;
+        color: {{@light.onAction}};
+        font: 600 16px/34px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+        text-align: center;
+        text-decoration: none;
+      }
+      .email-code {
+        padding: 14px 20px;
+        border-radius: 14px;
+        background-color: {{@light.surface}};
+        color: {{@light.ink}};
+        font: 600 28px/36px Menlo, Consolas, monospace;
+        letter-spacing: 3px;
+        text-align: center;
+      }
 
       @media (prefers-color-scheme: dark) {
-        h1, h2, p, .email-text { color: #F0EBE2 !important; }
-        .email-card { background-color: #201E24 !important; border-color: #3A363E !important; }
-        .email-code { background-color: #2A272E !important; border-color: #3A363E !important; color: #F0EBE2 !important; }
-        .email-button { background-color: #E59A7B !important; color: #17161B !important; }
-        a.email-link { color: #E59A7B !important; }
-        p.email-muted { color: #B5AFA6 !important; }
+        .email-page { background-color: {{@dark.paper}} !important; }
+        .email-message, .email-footer { border-color: {{@dark.rule}} !important; }
+        .email-button { background-color: {{@dark.action}} !important; }
+        .email-code { background-color: {{@dark.surface}} !important; color: {{@dark.ink}} !important; }
+        .email-logo, h1 { color: {{@dark.ink}} !important; }
+        p { color: {{@dark.inkSoft}} !important; }
+        p.email-note, p.email-small, a.email-quiet-link { color: {{@dark.inkQuiet}} !important; }
+        .email-button a { color: {{@dark.onAction}} !important; }
       }
 
-      [data-ogsc] h1, [data-ogsc] h2, [data-ogsc] p, [data-ogsc] .email-text { color: #F0EBE2 !important; }
-      [data-ogsb] .email-card { background-color: #201E24 !important; border-color: #3A363E !important; }
-      [data-ogsb] .email-code { background-color: #2A272E !important; border-color: #3A363E !important; }
-      [data-ogsc] .email-code { color: #F0EBE2 !important; }
-      [data-ogsb] .email-button { background-color: #E59A7B !important; }
-      [data-ogsc] .email-button { color: #17161B !important; }
-      [data-ogsc] a.email-link { color: #E59A7B !important; }
-      [data-ogsc] p.email-muted { color: #B5AFA6 !important; }
+      [data-ogsb] .email-page { background-color: {{@dark.paper}} !important; }
+      [data-ogsb] .email-message, [data-ogsb] .email-footer { border-color: {{@dark.rule}} !important; }
+      [data-ogsb] .email-button { background-color: {{@dark.action}} !important; }
+      [data-ogsb] .email-code { background-color: {{@dark.surface}} !important; }
+      [data-ogsc] .email-code, [data-ogsc] .email-logo, [data-ogsc] h1 { color: {{@dark.ink}} !important; }
+      [data-ogsc] p { color: {{@dark.inkSoft}} !important; }
+      [data-ogsc] p.email-note, [data-ogsc] p.email-small, [data-ogsc] a.email-quiet-link { color: {{@dark.inkQuiet}} !important; }
+      [data-ogsc] .email-button a { color: {{@dark.onAction}} !important; }
     </style>
+    <!--[if mso]>
+      <style>
+        p, a, strong { font-family: Arial, sans-serif !important; }
+        h1 { font-family: Georgia, serif !important; }
+        .email-code { font-family: Consolas, monospace !important; }
+      </style>
+    <![endif]-->
   </head>
-  <body
-    style="margin:0;padding:0;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#28252B;"
-  >
-    <div
-      class="email-preheader"
-      style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;mso-hide:all;"
-    >
-      {{preheader}}
-      <!-- Email clients: fill the inbox preview with body text unless padding follows the preheader. -->
-      &#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;
+  <body class="email-page" style="margin:0;padding:0;">
+    <div lang="en">
+      <div
+        class="email-preheader"
+        style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;mso-hide:all;"
+      >
+        {{preheader}}
+        <!-- Email clients: fill the inbox preview with body text unless padding follows the preheader. -->
+        &#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;
+      </div>
+      <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" bgcolor="{{@light.paper}}" class="email-page">
+        <tr>
+          <td align="center" style="padding:28px 13px;">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="478" style="width:100%;max-width:478px;">
+              <tr>
+                <td align="left" style="padding-bottom:16px;">
+                  <img
+                    src="{{@headerImageUrl}}"
+                    alt="Wisp"
+                    width="127"
+                    height="48"
+                    class="email-logo"
+                    style="display:block;width:127px;height:48px;border:0;"
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td align="left" style="padding:0 7px;">
+                  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+                    <tr>
+                      <td class="email-message" style="padding:28px 0 12px;">
+                        {{> @partial-block }}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td class="email-footer" style="padding-top:18px;">
+                        <p class="email-small">Wisp sent this email about your account. Questions? Email support@wispmoney.com.</p>
+                        <p class="email-small"><a href="{{@officialAddressesUrl}}" class="email-quiet-link">Wisp's official addresses</a></p>
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
     </div>
-    <table
-      role="presentation"
-      border="0"
-      cellpadding="0"
-      cellspacing="0"
-      width="100%"
-      style="width:100%;border-collapse:collapse;"
-    >
-      <tr>
-        <td align="center" style="padding:32px 16px;">
-          <table
-            role="presentation"
-            border="0"
-            cellpadding="0"
-            cellspacing="0"
-            width="500"
-            align="center"
-            bgcolor="#FBF8F1"
-            class="email-card"
-            style="width:100%;max-width:500px;border:1px solid #D0C8B9;border-collapse:collapse;background-color:#FBF8F1;"
-          >
-            <tr>
-              <td style="padding:24px 24px 0;">
-                <img
-                  src="{{@headerImageUrl}}"
-                  alt="Wisp"
-                  width="127"
-                  height="48"
-                  style="display:block;width:127px;height:48px;border:0;outline:none;text-decoration:none;font-size:24px;font-weight:800;line-height:48px;color:#232B66;"
-                >
-              </td>
-            </tr>
-            <tr>
-              <td class="email-text" style="padding:24px;line-height:1.5;color:#28252B;">
-                {{> @partial-block }}
-              </td>
-            </tr>
-          </table>
-          <p
-            class="email-muted"
-            style="max-width:500px;margin:16px auto 0;font-size:12px;line-height:1.5;color:#6E675E;text-align:center;"
-          >
-            Wisp sent this email about your account. Questions? Email support@wispmoney.com.
-          </p>
-          <p
-            class="email-muted"
-            style="max-width:500px;margin:8px auto 0;font-size:12px;line-height:1.5;color:#6E675E;text-align:center;"
-          >
-            <a href="{{@officialAddressesUrl}}" class="email-link" style="color:#8F4032;">Wisp's official addresses</a>
-          </p>
-        </td>
-      </tr>
-    </table>
   </body>
 </html>

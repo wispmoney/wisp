@@ -5,12 +5,7 @@
   <h1>You already have a Wisp account</h1>
   <p>Someone tried to sign up with <strong>{{email}}</strong>. That email already has an account. Nothing changed.</p>
   <p>If it was you, log in.</p>
-  {{> button
-      url=loginUrl
-      text="Log in"
-      bgColor="#8F4032"
-      textColor="#F6F1E8"
-  }}
-  <p>Forgot your password? Reset it from the login page.</p>
-  <p>If it wasn't you, you can ignore this email.</p>
+  {{> button url=loginUrl text="Log in" }}
+  <p class="email-note">Forgot your password? Reset it from the login page.</p>
+  <p class="email-note">If it wasn't you, you can ignore this email.</p>
 {{/layout}}

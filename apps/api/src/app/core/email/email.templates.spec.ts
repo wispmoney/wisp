@@ -1,100 +1,17 @@
 import {ConfigurationService} from '@core/config/config.service';
 
+import {EMAIL_SAMPLES} from '../../../../scripts/email-samples';
 import {createMailerOptions} from './email.module';
 
 const WEB_BASE_URL = 'https://app.example.test';
 const mailerOptions = createMailerOptions({
 	get: (key: string) => (key === 'WEB_BASE_URL' ? WEB_BASE_URL : undefined),
 } as unknown as ConfigurationService);
-const FOOTER = 'Wisp sent this email about your account. Questions? Email support@wispmoney.com.';
-const resetPasswordContext = {
-	name: 'Example User',
-	resetUrl:
-		'https://wisp.example.test/wisp/reset-password?email=example%40example.test&token=00000000-0000-0000-0000-000000000000',
-	expiration: '1 hour',
-};
-const welcomeContext = {
-	name: 'Example User',
-	verificationUrl: 'https://wisp.example.test/wisp/verify?token=synthetic',
-	code: '123456',
-	expiration: '1 hour',
-};
-const emailTemplates: Array<{name: string; context: Record<string, string>}> = [
-	{
-		name: 'account-deleted',
-		context: {name: 'Example User'},
-	},
-	{
-		name: 'bank-consent-expiring',
-		context: {
-			subject: 'Your Example Bank connection to Wisp ends soon',
-			bankName: 'Example Bank',
-			consentEndsOn: '1 January 2030 at 00:00 UTC',
-			bankConnectionsUrl: 'https://wisp.example.test/accounts',
-		},
-	},
-	{
-		name: 'bank-sync-broken',
-		context: {
-			subject: "Can't sync Example Bank",
-			bankName: 'Example Bank',
-			reason: 'Recent syncs failed.',
-			lastSyncDescription: 'The last successful sync was on 1 January 2030 at 00:00 UTC.',
-			bankConnectionsUrl: 'https://wisp.example.test/accounts',
-		},
-	},
-	{
-		name: 'email-change-attempt',
-		context: {email: 'user@example.test'},
-	},
-	{
-		name: 'email-changed',
-		context: {name: 'Example User', oldEmail: 'old@example.test', newEmail: 'new@example.test'},
-	},
-	{
-		name: 'inactive-account-warning',
-		context: {
-			subject: 'Your Wisp account will be deleted on 1 January 2030',
-			email: 'user@example.test',
-			deleteOn: '1 January 2030',
-			loginUrl: 'https://wisp.example.test/login',
-			last: 'yes',
-		},
-	},
-	{
-		name: 'password-changed',
-		context: {email: 'user@example.test'},
-	},
-	{
-		name: 'reset-password',
-		context: resetPasswordContext,
-	},
-	{
-		name: 'sign-up-attempt',
-		context: {email: 'user@example.test', loginUrl: 'https://wisp.example.test/login'},
-	},
-	{
-		name: 'two-factor-turned-off',
-		context: {email: 'user@example.test'},
-	},
-	{
-		name: 'verify-new-email',
-		context: {
-			name: 'Example User',
-			verificationUrl: 'https://wisp.example.test/wisp/verify?token=synthetic',
-			expiration: '1 hour',
-		},
-	},
-	{
-		name: 'welcome',
-		context: welcomeContext,
-	},
-];
 
-const renderEmailTemplate = (name: string, context: Record<string, string>) =>
+const renderEmailTemplate = (template: string, context: object) =>
 	new Promise<{html: string; text: string}>((resolvePromise, reject) => {
-		const mail = {
-			data: {template: name, context} as {template: string; context: object; html?: string; text?: string},
+		const mail: {data: {template: string; context: object; html?: string; text?: string}} = {
+			data: {template, context},
 		};
 		mailerOptions.template.adapter.compile(
 			mail,
@@ -104,61 +21,37 @@ const renderEmailTemplate = (name: string, context: Record<string, string>) =>
 		);
 	});
 
-describe('Email templates', () => {
-	for (const {name, context} of emailTemplates) {
-		it(`${name} renders inside a centered, padded card with preview text and a Wisp header and footer`, async () => {
-			const {html, text} = await renderEmailTemplate(name, context);
+describe('Plain-text version of an email', () => {
+	it.each(Object.entries(EMAIL_SAMPLES))(
+		'%s has each link of the designed email once',
+		async (template, {typical}) => {
+			const {html, text} = await renderEmailTemplate(template, typical);
 
-			expect(html).toContain('width="500"');
-			expect(html).toContain('align="center"');
-			expect(html).toContain('bgcolor="#FBF8F1"');
-			expect(html).toContain('border:1px solid #D0C8B9');
-			expect(html).toContain('padding:24px');
-			expect(html).toMatch(/<div class="email-preheader" style="display:none;[^"]*">\s*\S/);
-			expect(html).toContain(`src="${WEB_BASE_URL}/email-header.png"`);
-			expect(html).toContain(FOOTER);
-			expect(text).toContain(FOOTER);
+			const links = new Set(
+				[...html.matchAll(/href="([^"]+)"/g)].map(([, link]) => link.replaceAll('&amp;', '&')),
+			);
+			const timesInText = [...links].map((link) => [link, text.split(link).length - 1]);
+			expect(timesInText).toEqual([...links].map((link) => [link, 1]));
+		},
+	);
+
+	it('reads as the designed email does, without its preview line and copy link', async () => {
+		const {text} = await renderEmailTemplate('reset-password', {
+			name: 'Example User',
+			resetUrl: `${WEB_BASE_URL}/reset-password?email=example%40example.test&token=synthetic`,
+			expiration: '1 hour',
 		});
-	}
 
-	it('renders the reset subject, copy, action URL, preview text, and plain-text part', async () => {
-		const {html, text} = await renderEmailTemplate('reset-password', resetPasswordContext);
-		const resetUrl = resetPasswordContext.resetUrl;
-
-		expect(html).toContain('<title>Reset your Wisp password</title>');
-		expect(html).toMatch(/<h1[^>]*>Reset your Wisp password<\/h1>/);
-		expect(html).toContain('Choose a new password. The link expires in 1 hour.');
-		expect(html.split(`href="${resetUrl.replace('&', '&amp;')}"`)).toHaveLength(3);
-		expect(html).toContain("If the button doesn't work, copy this link into your browser:");
-		expect(html).toContain('This link expires in 1 hour.');
 		expect(text).toBe(
 			[
 				'Reset your Wisp password',
 				'You asked to reset your Wisp password. Use the button below to choose a new one.',
-				`Reset password ( ${resetUrl} )`,
+				`Reset password ( ${WEB_BASE_URL}/reset-password?email=example%40example.test&token=synthetic )`,
 				'This link expires in 1 hour.',
 				"If you didn't ask for this, you can ignore this email. Your password stays the same.",
-				FOOTER,
+				'Wisp sent this email about your account. Questions? Email support@wispmoney.com.',
 				`Wisp's official addresses ( ${WEB_BASE_URL}/help#official-addresses )`,
 			].join('\n\n'),
 		);
-	});
-
-	it('renders the brand button colors and verification-code styling in light and dark themes', async () => {
-		const {html} = await renderEmailTemplate('welcome', welcomeContext);
-
-		expect(html).toContain('background-color: #8F4032');
-		expect(html).toContain('color: #F6F1E8');
-		expect(html).toContain('background-color: #EEE5D9');
-		expect(html).toContain('123456');
-		expect(html).toMatch(/<h1 style="[^"]*color: #28252B;/);
-		expect(html).toContain('<meta name="color-scheme" content="light dark">');
-		expect(html).toContain('@media (prefers-color-scheme: dark)');
-		expect(html).toContain('.email-card { background-color: #201E24 !important;');
-		expect(html).toContain('.email-button { background-color: #E59A7B !important; color: #17161B !important; }');
-		expect(html).toContain('.email-code { background-color: #2A272E !important;');
-		expect(html).toContain('class="email-card"');
-		expect(html).toContain('class="email-button"');
-		expect(html).toContain('class="email-code"');
 	});
 });

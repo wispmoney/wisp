@@ -5,11 +5,6 @@
   <h1>Can't sync {{bankName}}</h1>
   <p>{{reason}} {{lastSyncDescription}}</p>
   <p>Open your bank connections in Wisp to check it, and reconnect the bank if you're asked to.</p>
-  {{> button
-      url=bankConnectionsUrl
-      text="View bank connections"
-      bgColor="#8F4032"
-      textColor="#F6F1E8"
-  }}
-  <p>You won't get this email again for this connection until it completes a sync.</p>
+  {{> button url=bankConnectionsUrl text="View bank connections" }}
+  <p class="email-note">You won't get this email again for this connection until it completes a sync.</p>
 {{/layout}}

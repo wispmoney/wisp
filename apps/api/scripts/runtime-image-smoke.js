@@ -33,6 +33,7 @@ for (const template of [
 	'welcome.hbs',
 	'partials/button.hbs',
 	'partials/code-block.hbs',
+	'partials/copy-link.hbs',
 	'partials/layout.hbs',
 ]) {
 	const templatePath = path.join(emailTemplatesDirectory, template);

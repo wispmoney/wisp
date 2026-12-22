@@ -9,6 +9,7 @@ import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
 import {EMAIL_QUEUE} from '@core/queue/queue.constants';
 
+import {EMAIL_COLOURS} from './email-colours';
 import {EmailProcessor} from './email.processor';
 import {EmailService} from './email.service';
 
@@ -27,7 +28,7 @@ const PLAIN_TEXT_OPTIONS: HtmlToTextOptions = {
 		{selector: 'tr', format: 'block'},
 		{selector: 'td', format: 'block'},
 		{selector: '.email-preheader', format: 'skip'},
-		{selector: '.email-fallback', format: 'skip'},
+		{selector: '.email-copy-link', format: 'skip'},
 		{selector: 'img', format: 'skip'},
 	],
 };
@@ -84,6 +85,7 @@ export const createMailerOptions = (config: ConfigurationService) => {
 				options: {strict: true},
 			},
 			data: {
+				...EMAIL_COLOURS,
 				headerImageUrl: createWebUrl(EMAIL_HEADER_IMAGE_PATH, webBaseUrl),
 				officialAddressesUrl: createWebUrl(OFFICIAL_ADDRESSES_PATH, webBaseUrl),
 			},

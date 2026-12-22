@@ -1,0 +1,86 @@
+type EmailSample = {typical: object; long: object};
+
+const APP = 'https://app.example.test';
+const RESET_TOKEN = '3f2b8c1e-7a54-4d0b-9c66-1e8f0a5d2b47';
+const EMAIL = 'alex@example.test';
+const LONG_EMAIL = 'maximiliana-alexandrina.featherstonehaugh.household.accounts@mail.department.example.test';
+const LONG_NAME = 'Maximiliana Wolfeschlegelsteinhausenbergerdorff';
+const LONG_BANK = 'Example Landesgenossenschaftszentralbank of Upper and Lower Exampleshire';
+
+const linkWith = (path: string, params: Record<string, string>) => `${APP}${path}?${new URLSearchParams(params)}`;
+
+const consent = (bankName: string, consentEndsOn: string) => ({
+	subject: `Your ${bankName} connection to Wisp ends soon`,
+	bankName,
+	consentEndsOn,
+	bankConnectionsUrl: `${APP}/accounts`,
+});
+
+const syncBroken = (bankName: string, lastSyncDescription: string) => ({
+	subject: `Can't sync ${bankName}`,
+	bankName,
+	reason: 'Recent syncs failed.',
+	lastSyncDescription,
+	bankConnectionsUrl: `${APP}/accounts`,
+});
+
+const inactive = (email: string, deleteOn: string, last: boolean) => ({
+	subject: `Your Wisp account will be deleted on ${deleteOn}`,
+	email,
+	deleteOn,
+	loginUrl: `${APP}/login`,
+	last,
+});
+
+const reset = (name: string, email: string) => ({
+	name,
+	resetUrl: linkWith('/reset-password', {email, token: RESET_TOKEN}),
+	expiration: '1 hour',
+});
+
+const newEmail = (name: string, email: string) => ({
+	name,
+	verificationUrl: linkWith('/verify-email-change', {email, token: RESET_TOKEN}),
+	expiration: '1 hour',
+});
+
+const welcome = (name: string | null, email: string) => ({
+	name,
+	verificationUrl: linkWith('/verify-email', {email, code: '482913'}),
+	code: '482913',
+	expiration: '1 hour',
+});
+
+export const EMAIL_SAMPLES: Record<string, EmailSample> = {
+	'account-deleted': {typical: {name: 'Alex'}, long: {name: LONG_NAME}},
+	'bank-consent-expiring': {
+		typical: consent('Example Bank', '12 January 2030 at 09:30 CET'),
+		long: consent(LONG_BANK, '12 September 2030 at 09:30 GMT+5:45'),
+	},
+	'bank-sync-broken': {
+		typical: syncBroken('Example Bank', 'The last successful sync was on 12 January 2030 at 09:30 CET.'),
+		long: syncBroken(LONG_BANK, "It hasn't completed a sync since you connected it."),
+	},
+	'data-export-ready': {
+		typical: {downloadUrl: `${APP}/settings/data`},
+		long: {downloadUrl: `${APP}/settings/data`},
+	},
+	'email-change-attempt': {typical: {email: EMAIL}, long: {email: LONG_EMAIL}},
+	'email-changed': {
+		typical: {name: 'Alex', oldEmail: EMAIL, newEmail: 'alex.new@example.test'},
+		long: {name: LONG_NAME, oldEmail: LONG_EMAIL, newEmail: `new.${LONG_EMAIL}`},
+	},
+	'inactive-account-warning': {
+		typical: inactive(EMAIL, '12 January 2030', false),
+		long: inactive(LONG_EMAIL, '12 September 2030', true),
+	},
+	'password-changed': {typical: {email: EMAIL}, long: {email: LONG_EMAIL}},
+	'reset-password': {typical: reset('Alex', EMAIL), long: reset(LONG_NAME, LONG_EMAIL)},
+	'sign-up-attempt': {
+		typical: {email: EMAIL, loginUrl: `${APP}/login`},
+		long: {email: LONG_EMAIL, loginUrl: `${APP}/login`},
+	},
+	'two-factor-turned-off': {typical: {email: EMAIL}, long: {email: LONG_EMAIL}},
+	'verify-new-email': {typical: newEmail('Alex', EMAIL), long: newEmail(LONG_NAME, LONG_EMAIL)},
+	welcome: {typical: welcome('Alex', EMAIL), long: welcome(LONG_NAME, LONG_EMAIL)},
+};
