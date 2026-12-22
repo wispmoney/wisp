@@ -1,8 +1,7 @@
 import {DataSource} from 'typeorm';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {createOwner} from '../../utils/owner';
 
 const MIGRATION_NAME = 'AddBankAccountHidden20261127150000';
 
@@ -10,9 +9,8 @@ describe('AddBankAccountHidden migration', () => {
 	it('shows every existing account, keeps its other fields, and takes the owner’s choice', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const fixtures = new BankingFixtures(app);
-		const {connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const second = await fixtures.createBankAccount(connection, {name: 'Second account'});
+		const {bankData} = await createOwner({bankData: [{accounts: [{}, {name: 'Second account'}]}]});
+		const [bankAccount, second] = bankData[0].bankAccounts;
 
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();
@@ -45,7 +43,6 @@ describe('AddBankAccountHidden migration', () => {
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();
-			await fixtures.connections.delete(connection.id);
 		}
 	});
 });

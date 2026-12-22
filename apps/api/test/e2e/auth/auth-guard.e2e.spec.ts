@@ -15,8 +15,9 @@ import {
 	VERIFIED_ACCOUNT_PASSWORD,
 } from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
-import {ACCESS_TOKEN_REFUSED_BODY, createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {ACCESS_TOKEN_REFUSED_BODY} from '../../utils/auth-utils';
+import {ORIGIN} from '../../utils/origin';
+import {createOwner} from '../../utils/owner';
 import {registeredRoutes, routeFor} from '../../utils/registered-routes';
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete' | 'head';
@@ -195,9 +196,19 @@ const PUBLIC_CHANGE_ROUTES: [path: string, body: object, status: number][] = [
 	['/import-reminders/unsubscribe', {}, 400],
 ];
 
+const EMAIL_NOT_VERIFIED = {
+	statusCode: 403,
+	code: 'email_not_verified',
+	message: AUTH_ERROR_MESSAGES.email_not_verified,
+};
+
 // HTTP: a HEAD request carries no body, and its response omits it.
 function send(test: request.Test, method: Method) {
 	return method === 'head' ? test : test.send({});
+}
+
+function replyBody(method: Method, body: object) {
+	return method === 'head' ? {} : body;
 }
 
 describe('AuthGuard - protected routes', () => {
@@ -210,12 +221,12 @@ describe('AuthGuard - protected routes', () => {
 	beforeAll(async () => {
 		httpServer = getApp().getHttpServer();
 		unverifiedAgent = await loginAgent(httpServer, UNVERIFIED_ACCOUNT_EMAIL, UNVERIFIED_ACCOUNT_PASSWORD);
-		ownerAgent = (await createVerifiedAccount(httpServer, MAILPIT_API_URL)).agent;
+		ownerAgent = (await createOwner()).agent;
 		const agent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
 		token = (
 			await agent
 				.post('/personal-access-tokens')
-				.set('Origin', 'http://localhost:5173')
+				.set('Origin', ORIGIN)
 				.send({name: 'Example route guard client', password: VERIFIED_ACCOUNT_PASSWORD})
 				.expect(201)
 		).body.token;
@@ -256,12 +267,7 @@ describe('AuthGuard - protected routes', () => {
 			request(httpServer)[method](path).auth(unverifiedToken, {type: 'bearer'}),
 			method,
 		).expect(403);
-		if (method !== 'head')
-			expect(response.body).toEqual({
-				statusCode: 403,
-				code: 'email_not_verified',
-				message: AUTH_ERROR_MESSAGES.email_not_verified,
-			});
+		expect(response.body).toEqual(replyBody(method, EMAIL_NOT_VERIFIED));
 		expect(response.headers['set-cookie']).toBeUndefined();
 	});
 
@@ -276,12 +282,13 @@ describe('AuthGuard - protected routes', () => {
 		const response = await send(request(httpServer)[method](path).auth(token, {type: 'bearer'}), method).expect(
 			403,
 		);
-		if (method !== 'head')
-			expect(response.body).toEqual({
+		expect(response.body).toEqual(
+			replyBody(method, {
 				statusCode: 403,
 				code: 'access_token_not_allowed',
 				message: PERSONAL_ACCESS_TOKEN_ERROR_MESSAGES.access_token_not_allowed,
-			});
+			}),
+		);
 		expect(response.headers['set-cookie']).toBeUndefined();
 	});
 
@@ -290,7 +297,7 @@ describe('AuthGuard - protected routes', () => {
 			request(httpServer)[method](path).auth('wisp_pat_invalid', {type: 'bearer'}),
 			method,
 		).expect(401);
-		if (method !== 'head') expect(response.body).toEqual(ACCESS_TOKEN_REFUSED_BODY);
+		expect(response.body).toEqual(replyBody(method, ACCESS_TOKEN_REFUSED_BODY));
 		expect(response.headers['set-cookie']).toBeUndefined();
 	});
 
@@ -298,11 +305,9 @@ describe('AuthGuard - protected routes', () => {
 		'%s %s rejects an unauthenticated request with 401',
 		async (method, path) => {
 			const response = await send(request(httpServer)[method](path), method).expect(401);
-			if (method !== 'head')
-				expect(response.body).toEqual(
-					path === '/mcp' ? ACCESS_TOKEN_REFUSED_BODY : {statusCode: 401, message: 'Unauthorized'},
-				);
-			if (path === '/mcp') expect(response.headers['www-authenticate']).toBe('Bearer');
+			const refused = path === '/mcp' ? ACCESS_TOKEN_REFUSED_BODY : {statusCode: 401, message: 'Unauthorized'};
+			expect(response.body).toEqual(replyBody(method, refused));
+			expect(response.headers['www-authenticate']).toBe(path === '/mcp' ? 'Bearer' : undefined);
 		},
 	);
 
@@ -346,17 +351,12 @@ describe('AuthGuard - protected routes', () => {
 			}
 
 			const response = await request(httpServer).post(path).set('Origin', webOrigin()).send(body).expect(status);
-			if (status === 200) expect(response.headers['set-cookie']).toBeDefined();
+			expect(response.headers['set-cookie'] !== undefined).toBe(status === 200);
 		},
 	);
 
 	it.each(VERIFIED_ROUTES)('%s %s rejects an unverified account with 403', async (method, path) => {
 		const response = await send(unverifiedAgent[method](path), method).expect(403);
-		if (method !== 'head')
-			expect(response.body).toEqual({
-				statusCode: 403,
-				code: 'email_not_verified',
-				message: AUTH_ERROR_MESSAGES.email_not_verified,
-			});
+		expect(response.body).toEqual(replyBody(method, EMAIL_NOT_VERIFIED));
 	});
 });

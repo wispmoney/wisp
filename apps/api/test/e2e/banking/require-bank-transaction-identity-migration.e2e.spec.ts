@@ -12,6 +12,7 @@ describe('RequireBankTransactionIdentity migration', () => {
 	it('completes missing identities as sync assigns them, then requires them and drops the dedupe key', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the current writer never stores the clashing identity keys this migration completes.
 		const fixtures = new BankingFixtures(app);
 		const {connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const otherBankAccount = await fixtures.createBankAccount(connection);
@@ -129,7 +130,6 @@ describe('RequireBankTransactionIdentity migration', () => {
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();
-			await fixtures.connections.delete(connection.id);
 		}
 	});
 });

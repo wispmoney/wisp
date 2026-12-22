@@ -1,8 +1,7 @@
 import {DataSource} from 'typeorm';
 
 import {getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {createOwner} from '../../utils/owner';
 
 const MIGRATION_NAME = 'AddAccountTwoFactor20261202160000';
 const COLUMNS = ['twoFactorSecret', 'twoFactorBackupCodeHashes', 'twoFactorLastStep'];
@@ -11,7 +10,7 @@ describe('AddAccountTwoFactor migration', () => {
 	it('starts every existing account with two-factor authentication off and keeps its other fields', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const existing = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const existing = await createOwner();
 
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();
