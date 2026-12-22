@@ -223,6 +223,7 @@ beforeAll(async () => {
 	await app.init();
 
 	await clearQueues();
+	await clearBankCatalogs();
 	await seedAccounts(app);
 	if (queuedJobsEnabled) app.get(ConfigService).set('NODE_ENV', 'development');
 	// Jest: a hook times out after 5 s by default.
@@ -249,6 +250,12 @@ export async function clearQueues(): Promise<void> {
 		(reads) => reads >= EMPTY_READS_TO_SETTLE,
 		20_000,
 	);
+}
+
+async function clearBankCatalogs(): Promise<void> {
+	const redis = app.get(REDIS);
+	const keys = await redis.keys('banking:aspsp-catalog:*');
+	if (keys.length > 0) await redis.del(...keys);
 }
 
 export function registeredQueues(): Queue[] {
