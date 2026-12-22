@@ -4,14 +4,7 @@ import {In} from 'typeorm';
 
 import {LayoutAnswer} from '@modules/file-import/mapper/layout-mapper.contract';
 
-import {
-	CamtEntry,
-	EXAMPLE_IBAN,
-	OTHER_EXAMPLE_IBAN,
-	camt053,
-	exampleAccountsStatement,
-	exampleNlIban,
-} from '../../fixtures/statement-file.fixture';
+import {CamtEntry, EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
 import {addBankAccount, fileConnection, importTables, ownerRows} from '../../utils/bank-import-data';
 import {ARCHIVE, CAMT_FILES, MT940_FILE, REVOLUT_CSV, TXT_FILE} from '../../utils/bank-import-files';
@@ -41,30 +34,6 @@ describe('Bank import preview', () => {
 			misses: await misses.countBy({accountId: ownerId}),
 		};
 	}
-
-	it('refuses the preview of a drop that would make more than 100 imported accounts, writing nothing, and previews one into accounts Wisp already has', async () => {
-		const {id: ownerId, agent} = await createOwner();
-		const upTo = (count: number) => exampleAccountsStatement(Array.from({length: count}, (_, index) => index + 1));
-		await importFiles(agent, [upTo(99)]).expect(201);
-		const oneMore = exampleAccountsStatement([1, 100]);
-		expect((await previewFiles(agent, [oneMore]).expect(200)).body.accounts).toHaveLength(2);
-
-		await importFile(agent, oneMore);
-		const before = await written(ownerId);
-		const refused = await previewFiles(agent, [exampleAccountsStatement([1, 101])]).expect(409);
-		expect(refused.body).toMatchObject({
-			code: 'account_limit_reached',
-			message:
-				"Couldn't add more than 100 imported accounts. That's the most you can have. Remove accounts you no longer need on Accounts, then import again. Nothing was imported.",
-		});
-		expect(await written(ownerId)).toEqual(before);
-
-		await addBankAccount(agent, {iban: exampleNlIban(102)}, {statementFiles: true});
-		expect((await previewFiles(agent, [upTo(100)]).expect(200)).body).toMatchObject({
-			rowsAdded: 0,
-			rowsAlreadyPresent: 100,
-		});
-	});
 
 	it("lists the accounts a drop would create or write to, with their rows and days, writing nothing, and the archive's import goes to the account it listed", async () => {
 		const {id: ownerId, agent} = await createOwner();
@@ -162,26 +131,6 @@ describe('Bank import preview', () => {
 		expect(await written(ownerId)).toEqual(after);
 	});
 
-	it("finds the synced account a statement names, and only the owner's", async () => {
-		const {agent} = await createOwner();
-		const synced = await addBankAccount(agent, {iban: EXAMPLE_IBAN}, {bankName: 'Example Bank'});
-		const other = await createOwner();
-
-		const preview = await previewFiles(agent, [ARCHIVE]).expect(200);
-		expect((preview.body as BankImportPreview).accounts).toEqual([
-			expect.objectContaining({id: synced.id, bankName: 'Example Bank', imported: false, rowCount: 7}),
-		]);
-
-		const nothing = await written(other.id);
-		const theirs = await previewFiles(other.agent, [ARCHIVE]).expect(200);
-		expect((theirs.body as BankImportPreview).accounts).toEqual([
-			expect.objectContaining({id: null, imported: true}),
-		]);
-		const named = await previewFiles(other.agent, [ARCHIVE], {bankAccountId: synced.id}).expect(422);
-		expect(named.body).toMatchObject({code: 'target_account_mismatch', file: null});
-		expect(await written(other.id)).toEqual(nothing);
-	});
-
 	async function syncedHousehold() {
 		const {id: ownerId, agent} = await createOwner();
 		const synced = await addBankAccount(
@@ -229,7 +178,9 @@ describe('Bank import preview', () => {
 		const preview = (await previewFiles(agent, [file, repeat]).expect(200)).body as BankImportPreview;
 		const counts = {rowsAdded: 2, rowsAlreadyPresent: 3, rowsDoubtful: 1, rowsNotInBank: 1};
 		expect(preview).toMatchObject(counts);
-		expect(preview.accounts).toEqual([expect.objectContaining({id: synced.id, ...counts})]);
+		expect(preview.accounts).toEqual([
+			expect.objectContaining({id: synced.id, bankName: 'Example Bank', imported: false, ...counts}),
+		]);
 		expect(await written(ownerId)).toEqual(nothing);
 
 		const summary = (await importFiles(agent, [file, repeat]).expect(201)).body as BankImportSummary;

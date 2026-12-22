@@ -41,7 +41,7 @@ const ACCOUNT_BANK_EXCEPTIONS = {
 		`${FILE_IMPORT}/api/create-bank-request.dto.ts`,
 		`${FILE_IMPORT}/bank-coverage-digest.service.ts`,
 		`${FILE_IMPORT}/bank-import-layout.service.ts`,
-		`${FILE_IMPORT}/bank-import.service.ts`,
+		`${FILE_IMPORT}/statement-placement.service.ts`,
 	],
 	'operator names': ['src/app/modules/operator/operator-panels.service.ts'],
 };

@@ -176,6 +176,10 @@ _Avoid_: campaign, UTM, attribution
 What is unusual for the owner this month, or in a scoped report's period, shown on Home as at most four lines: a category well above or below what they spent by the same day in earlier periods of the same kind, a **recurring payment** that went up, a new recurring payment, or a **one-off purchase**. It is always measured against the owner's own spending, never a fixed amount. Recurring payments are left out of the category comparison.
 _Avoid_: anomaly, alert, insight
 
+**Statement placement**:
+Which account each statement in an import goes to: the one the owner chose, a **synced account** it fits, or an **imported account**, made when there is none yet. When Wisp cannot tell, it asks the owner before anything is saved. The preview and the import place a statement by the same rules.
+_Avoid_: target, routing, account matching
+
 **Support banner**:
 One line of text the **operator** sets for every owner and visitor when something is broken or the operator is away. It shows on Help and at the top of Settings; empty means none. Owners whose data is affected are also emailed.
 _Avoid_: announcement, status message, incident notice

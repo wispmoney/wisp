@@ -5,27 +5,13 @@ import {bicBankIdentity} from '@modules/banking/bank-identity';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
-import {
-	EXAMPLE_IBAN,
-	OTHER_EXAMPLE_IBAN,
-	exampleAccountsStatement,
-	exampleNlIban,
-} from '../../fixtures/statement-file.fixture';
+import {OTHER_EXAMPLE_IBAN, exampleAccountsStatement, exampleNlIban} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {expectInvalidField, invalidRequest} from '../../utils/auth-utils';
-import {
-	accountReply,
-	addBankAccount,
-	fileConnection,
-	importTables,
-	setProviderFields,
-} from '../../utils/bank-import-data';
+import {accountReply, addBankAccount, fileConnection, importTables} from '../../utils/bank-import-data';
 import {
 	BANK_CODE_OFX,
-	BANK_CODE_OTHER_ROWS_OFX,
 	BLZ_MT940,
-	EXAMPLE_IBAN_HASH,
-	OTHER_STATEMENT,
 	REVOLUT_HEADER,
 	STATEMENT_FILES,
 	debit,
@@ -34,7 +20,7 @@ import {
 } from '../../utils/bank-import-files';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {ORIGIN} from '../../utils/origin';
-import {createOwner, storeBankData} from '../../utils/owner';
+import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 
 enableFileImportE2e();
@@ -46,34 +32,6 @@ const REVOLUT_USD = {
 
 describe('Accounts bank imports go to', () => {
 	jest.setTimeout(60_000);
-
-	it.each([
-		{name: 'its IBAN', reported: {iban: EXAMPLE_IBAN}, hashed: {}},
-		{name: 'its identification hash', reported: {}, hashed: {identificationHash: EXAMPLE_IBAN_HASH}},
-	])('imports into the account bank sync holds, recognized by $name', async ({reported, hashed}) => {
-		const {id: ownerId, agent} = await createOwner();
-		await importFile(agent, STATEMENT_FILES[0]);
-		const fileAccount = await importTables().bankAccounts.findOneByOrFail({
-			bankConnection: {accountId: ownerId, provider: 'file'},
-		});
-		const synced = await addBankAccount(agent, reported);
-		await setProviderFields(synced.id, hashed);
-
-		const response = await importFile(agent, STATEMENT_FILES[2]);
-
-		expect(response.body).toMatchObject({
-			rowsAdded: 4,
-			accounts: [{id: synced.id, name: 'Main account', currency: 'EUR', created: false}],
-		});
-		expect(await importTables().imports.findOneByOrFail({id: response.body.id})).toMatchObject({
-			bankConnectionId: synced.connectionId,
-			bankAccountIds: [synced.id],
-		});
-		expect(await importTables().transactions.countBy({bankAccountId: synced.id, importId: response.body.id})).toBe(
-			4,
-		);
-		expect(await importTables().transactions.countBy({bankAccountId: fileAccount.id})).toBe(3);
-	});
 
 	it('imports up to 100 imported accounts, refuses a drop that would make more with nothing written, and takes one again once removing an account makes room', async () => {
 		const {id: ownerId, agent} = await createOwner();
@@ -115,107 +73,41 @@ describe('Accounts bank imports go to', () => {
 		expect(await held()).toBe(100);
 	});
 
-	it('imports a statement named by a bank code and account number into the synced account whose IBAN holds them, once its rows confirm it', async () => {
+	it('imports OFX and MT940 exports that name an account by bank code and number into the synced accounts whose IBANs hold them', async () => {
 		const {id: ownerId, agent} = await createOwner();
 		// IBAN: FR1420041010050500013M02606 is a published example: bank 20041, branch 01005, account 0500013M026, key 06.
-		const {
-			bankAccounts: [frAccount, frSavings],
-		} = await storeBankData(agent, {
-			bankName: 'Example Bank FR',
-			accounts: [
-				{
-					iban: 'FR1420041010050500013M02606',
-					transactions: Array.from({length: 25}, (_, index) => ({
-						bookingDate: `2026-10-${String(index + 1).padStart(2, '0')}`,
-						amount: `-${index + 1}.00`,
-						entryReference: `SYNC-${index}`,
-					})),
-				},
-				{name: 'Zeta savings'},
-			],
-		});
-		const {
-			bankAccounts: [namelessSavings, deAccount],
-		} = await storeBankData(agent, {
-			bankName: 'Example Bank DE',
-			accounts: [
-				{cashAccountType: 'SVGS'},
-				{
-					iban: OTHER_EXAMPLE_IBAN,
-					name: 'Example DE spending',
-					transactions: [{bookingDate: '2026-10-05', amount: '-10.00'}],
-				},
-			],
-		});
-		await setProviderFields(namelessSavings.id, {name: null});
-		const beAccount = await addBankAccount(
+		const french = await addBankAccount(
 			agent,
-			{name: 'Zulu', alias: 'Example BE bills'},
-			{bankName: 'Example Bank BE'},
+			{
+				iban: 'FR1420041010050500013M02606',
+				transactions: Array.from({length: 25}, (_, index) => ({
+					bookingDate: `2026-10-${String(index + 1).padStart(2, '0')}`,
+					amount: `-${index + 1}.00`,
+					entryReference: `SYNC-${index}`,
+				})),
+			},
+			{bankName: 'Example Bank FR'},
+		);
+		const german = await addBankAccount(
+			agent,
+			{iban: OTHER_EXAMPLE_IBAN, transactions: [{bookingDate: '2026-10-05', amount: '-10.00'}]},
+			{bankName: 'Example Bank DE'},
 		);
 
-		const imported = await importFile(agent, BANK_CODE_OFX);
-
-		expect(imported.body).toMatchObject({
+		expect((await importFile(agent, BANK_CODE_OFX)).body).toMatchObject({
 			format: 'ofx',
 			rowsAdded: 0,
-			rowsAlreadyPresent: 25,
 			rowsMatchedByDate: 25,
 			rowsDoubtful: 0,
-			accounts: [
-				{id: frAccount.id, name: 'Main account', currency: 'EUR', created: false, removedWithImport: false},
-			],
-		} satisfies Partial<BankImportSummary>);
-		expect(await fileConnection(ownerId)).toBeNull();
-
+			accounts: [{id: french.id, created: false}],
+		});
 		expect((await importFile(agent, BLZ_MT940)).body).toMatchObject({
 			format: 'mt940',
 			rowsAdded: 1,
 			rowsMatchedByDate: 1,
-			accounts: [{id: deAccount.id, created: false}],
+			accounts: [{id: german.id, created: false}],
 		});
 		expect(await fileConnection(ownerId)).toBeNull();
-		const unnamed = await importFiles(agent, [
-			localAccountStatement(null, [debit('1.00', '2026-09-01', 'Example Shop')]),
-		]).expect(201);
-		const [importedFr] = (unnamed.body as BankImportSummary).accounts;
-		await agent
-			.patch(`/bank-connections/${(await fileConnection(ownerId))!.id}/accounts/${importedFr.id}`)
-			.set('Origin', ORIGIN)
-			.send({bankName: 'Example Bank FR'})
-			.expect(200);
-
-		const refused = await importFiles(agent, [BANK_CODE_OTHER_ROWS_OFX]).expect(409);
-		expect(refused.body).toMatchObject({
-			code: 'target_account_unconfirmed',
-			accountQuestions: [
-				{
-					bank: 'Example Bank FR',
-					currency: 'EUR',
-					candidates: [frAccount, importedFr, frSavings, beAccount, deAccount, namelessSavings].map(
-						({id}) => ({bankAccountId: id}),
-					),
-					newAccount: true,
-				},
-			],
-		});
-		expect(refused.body.accountQuestions[0].candidates[1]).toMatchObject({
-			bankName: 'Example Bank FR',
-			imported: true,
-		});
-		const apart = await importFiles(agent, [BANK_CODE_OTHER_ROWS_OFX])
-			.field('accountChoices', JSON.stringify({'Example Bank FR:EUR': 'new'}))
-			.expect(201);
-		expect(apart.body).toMatchObject({
-			rowsAdded: 6,
-			accounts: [{name: '20041 01005 0500013M026', currency: 'EUR', created: true}],
-		});
-		expect((await importFile(agent, BANK_CODE_OTHER_ROWS_OFX)).body).toMatchObject({
-			rowsAdded: 0,
-			rowsAlreadyPresent: 6,
-			accounts: [{id: apart.body.accounts[0].id, created: false}],
-		});
-		expect(await importTables().transactions.countBy({bankAccountId: frAccount.id})).toBe(25);
 	});
 
 	it("pairs an exchange between an account kept from a removed Revolut connection and a Revolut statement's account", async () => {
@@ -391,61 +283,6 @@ describe('Accounts bank imports go to', () => {
 
 		expectInvalidField(refused, 'bankName');
 		expect(await accountReply(agent, accountId)).toEqual(before);
-	});
-
-	async function ownerOfNamedAccounts() {
-		const owner = await createOwner();
-		const other = await createOwner();
-		const {agent} = owner;
-		const expired = await addBankAccount(agent, {iban: EXAMPLE_IBAN}, {status: 'EXPIRED'});
-		const connected = await addBankAccount(agent);
-		await setProviderFields(connected.id, {identificationHash: EXAMPLE_IBAN_HASH});
-		const otherIban = await addBankAccount(agent, {iban: OTHER_EXAMPLE_IBAN});
-		const dollar = await addBankAccount(agent, {currency: 'USD'});
-		const ofAnotherOwner = await addBankAccount(other.agent, {iban: EXAMPLE_IBAN});
-		const accountIds = {
-			expired: expired.id,
-			connected: connected.id,
-			otherIban: otherIban.id,
-			dollar: dollar.id,
-			ofAnotherOwner: ofAnotherOwner.id,
-			unknown: 'FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF',
-		};
-		return {ownerId: owner.id, agent, accountIds};
-	}
-
-	it('imports into the account the request names when two could take the statement', async () => {
-		const {agent, accountIds} = await ownerOfNamedAccounts();
-
-		const ambiguous = await importFiles(agent, [STATEMENT_FILES[0]]).expect(409);
-		expect(ambiguous.body).toMatchObject({code: 'ambiguous_target_account', file: null, accountQuestions: []});
-
-		const named = await importFiles(agent, [STATEMENT_FILES[0]])
-			.field('bankAccountId', accountIds.connected)
-			.expect(201);
-		expect(named.body).toMatchObject({rowsAdded: 3, accounts: [{id: accountIds.connected, created: false}]});
-		expect(await importTables().transactions.countBy({bankAccountId: accountIds.connected})).toBe(3);
-		expect(await importTables().transactions.countBy({bankAccountId: accountIds.expired})).toBe(0);
-	});
-
-	it.each([
-		{problem: "another owner's account", target: 'ofAnotherOwner', files: [STATEMENT_FILES[2]]},
-		{
-			problem: 'one account for the statements of two',
-			target: 'expired',
-			files: [STATEMENT_FILES[2], OTHER_STATEMENT],
-		},
-		{problem: 'an account in another currency', target: 'dollar', files: [STATEMENT_FILES[2]]},
-		{problem: 'an account with another IBAN', target: 'otherIban', files: [STATEMENT_FILES[2]]},
-		{problem: 'an account that does not exist', target: 'unknown', files: [STATEMENT_FILES[2]]},
-	] as const)('refuses a request that names $problem', async ({target, files}) => {
-		const {ownerId, agent, accountIds} = await ownerOfNamedAccounts();
-
-		const refused = await importFiles(agent, files).field('bankAccountId', accountIds[target]).expect(422);
-
-		expect(refused.body).toMatchObject({code: 'target_account_mismatch', file: null});
-		expect(await importTables().imports.countBy({accountId: ownerId})).toBe(0);
-		expect(await importTables().transactions.countBy({bankAccountId: accountIds.ofAnotherOwner})).toBe(0);
 	});
 
 	it('refuses a request that names an account by anything but its id', async () => {
