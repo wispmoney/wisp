@@ -17,7 +17,7 @@ import {
 	VERIFIED_ACCOUNT_PASSWORD,
 } from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
-import {expectInvalidField} from '../../utils/auth-utils';
+import {ACCESS_TOKEN_REFUSED_BODY, expectInvalidField} from '../../utils/auth-utils';
 import {ORIGIN} from '../../utils/origin';
 
 const PATH = '/personal-access-tokens';
@@ -169,12 +169,13 @@ describe('Personal access tokens', () => {
 			.get('/bank-transactions')
 			.auth(created.token, {type: 'bearer'})
 			.expect(401);
-		const invalidResponse = await otherAgent
-			.get('/bank-transactions')
-			.auth('wisp_pat_invalid', {type: 'bearer'})
-			.expect(401);
+		expect(revokedResponse.body).toEqual(ACCESS_TOKEN_REFUSED_BODY);
 		expect(revokedResponse.headers['set-cookie']).toBeUndefined();
-		expect(invalidResponse.headers['set-cookie']).toBeUndefined();
+		for (const wrongToken of [`wisp_pat_${'A'.repeat(43)}`, 'wisp_pat_malformed']) {
+			const response = await otherAgent.get('/bank-transactions').auth(wrongToken, {type: 'bearer'}).expect(401);
+			expect(response.body).toEqual(ACCESS_TOKEN_REFUSED_BODY);
+			expect(response.headers['set-cookie']).toBeUndefined();
+		}
 		expect(await redis.mget(sessionKeys)).toEqual(revokedSnapshot);
 		await fixtures.connections.delete([connection.id, otherConnection.id]);
 	});
@@ -314,6 +315,7 @@ describe('Personal access tokens', () => {
 				[month.id],
 			);
 		const expired = await request(server).get('/bank-connections').auth(month.token, {type: 'bearer'}).expect(401);
+		expect(expired.body).toEqual(ACCESS_TOKEN_REFUSED_BODY);
 		expect(expired.headers['set-cookie']).toBeUndefined();
 		await request(server).get('/bank-connections').auth(lasting.token, {type: 'bearer'}).expect(200);
 		const listed: Array<{id: string; expiresAt: string | null}> = (await agent.get(PATH).expect(200)).body;

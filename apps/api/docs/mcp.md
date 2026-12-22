@@ -20,7 +20,7 @@ Descriptions, counterparty names, remittance text, merchant and account names co
 
 ## Tokens
 
-Tokens are created, listed and revoked from a verified browser session (Settings → Integrations, or `src/app/modules/auth/api/personal-access-token.controller.ts`), never with a bearer token; the secret is shown once. Expired tokens are refused and stay listed until revoked. Password changes and resets revoke every personal token, because a token outliving a compromised password would keep the attacker's access; logout and session revocation leave tokens unchanged.
+Tokens are created, listed and revoked from a verified browser session (Settings → Integrations, or `src/app/modules/auth/api/personal-access-token.controller.ts`), never with a bearer token; the secret is shown once. Expired tokens stay listed until revoked. Every refused token gets one identical 401, so a reply never reveals whether it once existed; `/mcp` also gives it when no token is sent. On other addresses, what tokens can't do answers 403. Password changes and resets revoke every personal token, because a token outliving a compromised password would keep the attacker's access; logout and session revocation leave tokens unchanged.
 
 Keep the token in the client's secret store, its process or user environment, or a private file only its owner reads; never in Git, a prompt, a command argument, or a file that is shared or synced. Restart clients after replacing a token.
 

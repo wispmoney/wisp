@@ -1,4 +1,3 @@
-import {UnauthorizedException} from '@nestjs/common';
 import {Reflector} from '@nestjs/core';
 import {ExecutionContextHost} from '@nestjs/core/helpers/execution-context-host';
 import type {Request} from 'express';
@@ -35,7 +34,7 @@ describe('AuthGuard', () => {
 			TokenOnlyController.prototype.handle,
 		);
 
-		await expect(guard.canActivate(context)).rejects.toThrow(UnauthorizedException);
+		await expect(guard.canActivate(context)).rejects.toMatchObject({status: 401, code: 'access_token_refused'});
 		expect(authenticate).not.toHaveBeenCalled();
 	});
 });

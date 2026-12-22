@@ -30,7 +30,7 @@ import {BankConnectionQueryService} from '@modules/banking/connections/bank-conn
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
 import {getApp, getSessionCookie, webOrigin, withRequestLimitsE2e} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
+import {ACCESS_TOKEN_REFUSED_BODY, createVerifiedAccount} from '../../utils/auth-utils';
 import {createBankingOwner} from '../../utils/banking-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
 import {md5} from '../../utils/md5';
@@ -893,12 +893,14 @@ describe('Hosted MCP', () => {
 						undefined,
 						'Basic example',
 						'Bearer wisp_pat_invalid',
+						`Bearer wisp_pat_${'A'.repeat(43)}`,
 						'Bearer',
 						`Bearer ${token} extra`,
 					]) {
 						const req = http('post', path).set('Cookie', sessionCookie).send(INITIALIZE);
 						if (authorization) req.set('Authorization', authorization);
 						const response = await req.expect(401);
+						expect(response.body).toEqual(ACCESS_TOKEN_REFUSED_BODY);
 						expect(response.headers['www-authenticate']).toBe('Bearer');
 						expect(response.headers['set-cookie']).toBeUndefined();
 					}
@@ -939,6 +941,7 @@ describe('Hosted MCP', () => {
 				for (const method of METHODS) {
 					const req = http(method).auth(created.token, {type: 'bearer'}).set('Cookie', cookie);
 					const response = await (method === 'post' ? req.send(INITIALIZE) : req).expect(401);
+					if (method !== 'head') expect(response.body).toEqual(ACCESS_TOKEN_REFUSED_BODY);
 					expect(response.headers['www-authenticate']).toBe('Bearer');
 					expect(response.headers['set-cookie']).toBeUndefined();
 				}
