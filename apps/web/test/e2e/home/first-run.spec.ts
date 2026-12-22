@@ -137,9 +137,10 @@ test.describe('First run', () => {
     freshAccount: _account,
   }) => {
     await openHome(page);
-    await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).click();
+    await page.getByRole('main').getByRole('button', {name: 'Choose your bank'}).press('Enter');
     const sheet = addDataSheet(page).root;
     await expect(sheet.getByRole('heading', {name: 'Which bank is the file from?'})).toBeVisible();
+    await expect(sheet.getByRole('button', {name: 'Close'})).toBeFocused();
     await expectAccessible(page);
     await pickAbnAmro(sheet);
     await expect(sheet.getByRole('note', {name: 'What Wisp sends to the AI'})).toBeVisible();
