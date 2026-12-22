@@ -59,6 +59,7 @@ export function AddDataSheet({
 }) {
   const [view, setView] = useState<View>('import');
   const [fromMenu, setFromMenu] = useState(false);
+  const fromAddressRef = useRef(false);
   const showImportSteps = useCallback(() => {
     setView('import');
     setFromMenu(false);
@@ -126,6 +127,7 @@ export function AddDataSheet({
           setOpen(true);
           return;
         case 'import':
+          fromAddressRef.current = ask.fromAddress === true;
           return openImport();
         case 'connect':
           return openConnect();
@@ -209,9 +211,15 @@ export function AddDataSheet({
         ownScroll
         data-testid='add-data-sheet'
         className={cn(
-          'flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 md:w-full md:max-w-lg',
+          'flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 outline-none md:w-full md:max-w-lg',
           firstRun ? 'md:max-h-[min(90dvh,--spacing(180))]' : 'md:max-h-none',
         )}
+        onOpenAutoFocus={(event) => {
+          if (!fromAddressRef.current) return;
+          fromAddressRef.current = false;
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus();
+        }}
         onCloseAutoFocus={(event) => {
           if (!openerRef.current?.isConnected) return;
           event.preventDefault();

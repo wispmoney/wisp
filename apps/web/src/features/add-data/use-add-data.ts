@@ -12,7 +12,7 @@ export type Opener = {currentTarget: EventTarget | null};
 
 export type AddDataAsk =
   | {kind: 'menu'}
-  | {kind: 'import'}
+  | {kind: 'import'; fromAddress?: boolean}
   | {kind: 'connect'}
   | {kind: 'show'; step: ImportStep}
   | {kind: 'drop'; files: File[]}
@@ -23,6 +23,7 @@ export type SheetState = {open: boolean; busy: boolean};
 export type AddData = {
   openMenu: (opener?: Opener) => void;
   openImport: (opener?: Opener) => void;
+  openImportFromAddress: () => void;
   openConnect: (opener?: Opener) => void;
   showImport: (step: ImportStep, opener?: Opener) => void;
   connectReturned: (result: ConnectResult) => void;
@@ -30,6 +31,7 @@ export type AddData = {
   importSettled: boolean;
   bankSync: boolean;
   isStarting: boolean;
+  sheetOpen: boolean;
   dropEnabled: boolean;
   importDropped: (files: File[]) => void;
   setFirstRun: (shown: boolean) => void;

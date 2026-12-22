@@ -256,9 +256,7 @@ test.describe('Settings: two-factor authentication', () => {
     await expect(loginForm(page).email).toBeVisible();
     await page.setViewportSize({width: 390, height: 800});
     await page.goto('/import');
-    await loginForm(page).email.fill(freshAccount.email);
-    await loginForm(page).password.fill(freshAccount.password);
-    await loginForm(page).submit.click();
+    await loginForm(page).submitWith(freshAccount.email, freshAccount.password);
     const twoFactorCode = page.getByLabel('Code from your authenticator app', {exact: true});
     await expect(twoFactorCode).toBeFocused();
     await expect(twoFactorCode).toHaveAttribute('inputmode', 'numeric');

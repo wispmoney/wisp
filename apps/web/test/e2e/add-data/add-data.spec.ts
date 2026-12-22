@@ -13,7 +13,8 @@ import {
   statementImport,
   test,
 } from '../../fixtures';
-import {holdRequests, mockFileImportOff} from '../../utils/api-mocks';
+import {holdRequests, mockFileImportOff, rateLimited} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
 import {boxOf, expectLoaded} from '../../utils/layout';
 import {importStatements, statementFile} from '../../utils/statement-files';
 
@@ -37,6 +38,8 @@ const STATEMENT = [
   '</Stmt></BkToCstmrStmt></Document>',
 ].join('');
 
+const IMPORT_LIST = `${API_URL}/bank-imports`;
+
 const ONE_TRANSACTION: TestBankDataRequest = {
   accounts: [{transactions: [{amount: '-4.00', bookingDate: '2026-09-01'}]}],
 };
@@ -54,20 +57,42 @@ const openWithImportOn = (page: Page, path: string) => withImportOn(page, () => 
 const importStart = (page: Page) =>
   addDataSheet(page).root.getByRole('heading', {name: 'Which bank is the file from?'});
 
+async function expectImportFromAddress(page: Page) {
+  const sheet = page.getByRole('dialog', {name: 'Which bank is the file from?'});
+  await expect(sheet).toBeFocused();
+  await expect(sheet).toHaveCSS('outline-style', 'none');
+  await expect(page).toHaveURL('/');
+  await page.keyboard.press('Tab');
+  await expect(sheet.getByRole('button', {name: 'Close'})).toBeFocused();
+}
+
 async function closeImport(page: Page) {
-  await expect(importStart(page)).toBeVisible();
   const {root: sheet} = addDataSheet(page);
   await sheet.getByRole('button', {name: 'Close'}).click();
   await expect(sheet).toBeHidden();
 }
 
-async function expectNothingOpenOnHome(page: Page) {
+async function goToAccountsWithNothingOpen(page: Page) {
   await home(page).arrived();
   await expectLoaded(page);
   await sidebar(page).link('Accounts').click();
   await expect(page.getByRole('heading', {name: 'Accounts', level: 1})).toBeVisible();
   await expectLoaded(page);
   await expect(addDataSheet(page).root).toHaveCount(0);
+}
+
+async function whileImportListWaits(page: Page, act: () => Promise<unknown>) {
+  const release = await holdRequests(page, IMPORT_LIST, {method: 'GET'});
+  const importList = page.waitForResponse(IMPORT_LIST);
+  try {
+    await page.goto('/import');
+    await home(page).arrived();
+    await act();
+  } finally {
+    release();
+  }
+  await importList;
+  await nextFrames(page);
 }
 
 test.describe('Add data', () => {
@@ -160,18 +185,15 @@ test.describe('The import address', () => {
   // Playwright: page.route misses requests a service worker answers.
   test.use({serviceWorkers: 'block', viewport: {width: 1440, height: 900}});
 
-  for (const {device, viewport} of [
-    {device: 'a phone', viewport: {width: 390, height: 844}},
-    {device: 'desktop', viewport: {width: 1440, height: 900}},
-  ]) {
-    test(`opens the import over Home on ${device}`, async ({page, bankData}) => {
-      await page.setViewportSize(viewport);
-      await bankData(ONE_TRANSACTION);
-      await page.goto('/import');
-      await expect(importStart(page)).toBeVisible();
-      await expect(page).toHaveURL('/');
-    });
-  }
+  test('opens the import over Home on a phone, with the sheet itself focused', async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await bankData(ONE_TRANSACTION);
+    await page.goto('/import');
+    await expectImportFromAddress(page);
+  });
 
   test('Back after closing the import leads to Home, then to the page before it', async ({
     page,
@@ -180,12 +202,13 @@ test.describe('The import address', () => {
     await bankData(ONE_TRANSACTION);
     await openWithImportOn(page, '/trends');
     await page.goto('/import');
+    await expect(importStart(page)).toBeVisible();
     await closeImport(page);
 
     await sidebar(page).link('Accounts').click();
     await expect(page).toHaveURL('/accounts');
     await page.goBack();
-    await expectNothingOpenOnHome(page);
+    await goToAccountsWithNothingOpen(page);
 
     await page.goBack();
     await home(page).arrived();
@@ -193,13 +216,17 @@ test.describe('The import address', () => {
     await expect(page).toHaveURL('/trends');
   });
 
-  test('a reload after closing the import shows Home alone', async ({page, bankData}) => {
+  test('opens the import over Home on desktop, and a reload after closing it shows Home alone', async ({
+    page,
+    bankData,
+  }) => {
     await bankData(ONE_TRANSACTION);
     await page.goto('/import');
+    await expectImportFromAddress(page);
     await closeImport(page);
 
     await withImportOn(page, () => page.reload());
-    await expectNothingOpenOnHome(page);
+    await goToAccountsWithNothingOpen(page);
   });
 
   test('logged out, asks to log in, then opens a new account at the import in the middle of its empty Home', async ({
@@ -208,10 +235,7 @@ test.describe('The import address', () => {
   }) => {
     const account = await createVerifiedAccount(request);
     await page.goto('/import');
-    const login = loginForm(page);
-    await login.email.fill(account.email);
-    await login.password.fill(account.password);
-    await login.submit.click();
+    await loginForm(page).submitWith(account.email, account.password);
 
     await expect(importStart(page)).toBeVisible();
     const sheet = addDataSheet(page).root;
@@ -228,10 +252,55 @@ test.describe('The import address', () => {
     freshAccount: _account,
   }) => {
     await mockFileImportOff(page, API_URL);
-    const importList = page.waitForResponse(`${API_URL}/bank-imports`);
+    const importList = page.waitForResponse(IMPORT_LIST);
     await page.goto('/import');
     await importList;
     await expect(home(page).emptyStateTitle).toBeVisible();
-    await expectNothingOpenOnHome(page);
+    await goToAccountsWithNothingOpen(page);
+  });
+
+  test('shows Home alone when Wisp could not check whether importing is on, also once it can', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(ONE_TRANSACTION);
+    await rateLimited(page, IMPORT_LIST, {method: 'GET', times: 1});
+    const refused = page.waitForResponse(IMPORT_LIST);
+    await page.goto('/import');
+    expect((await refused).status()).toBe(429);
+    await home(page).arrived();
+    await expectLoaded(page);
+
+    await withImportOn(page, () =>
+      page.evaluate(() => window.dispatchEvent(new Event('visibilitychange'))),
+    );
+    await goToAccountsWithNothingOpen(page);
+  });
+
+  test('keeps the Add data sheet a person opened before Wisp knew whether importing is on', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(ONE_TRANSACTION);
+    const connect = addDataSheet(page).root.getByRole('heading', {name: 'Connect a bank'});
+    await whileImportListWaits(page, async () => {
+      await sidebar(page).addData.click();
+      await expect(connect).toBeVisible();
+    });
+    await expect(connect).toBeVisible();
+  });
+
+  test('stays closed, on Back too, for a person who chose another month before Wisp knew whether importing is on', async ({
+    page,
+    bankData,
+  }) => {
+    await bankData(ONE_TRANSACTION);
+    await whileImportListWaits(page, async () => {
+      await home(page).monthButton.click();
+      await page.getByRole('menuitemradio').nth(1).click();
+      await expect(page).toHaveURL(/period=/);
+    });
+    await page.goBack();
+    await goToAccountsWithNothingOpen(page);
   });
 });
