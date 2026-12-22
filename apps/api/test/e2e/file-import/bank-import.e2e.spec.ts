@@ -8,6 +8,7 @@ import {BankAccount} from '@modules/banking/bank-account.entity';
 import {EXAMPLE_IBAN, camt053, createZip, exampleNlIban} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {
+	accountReply,
 	addBankAccount,
 	balanceFields,
 	fileConnection,
@@ -220,8 +221,12 @@ describe('Bank imports', () => {
 		}
 	});
 
-	it('says which accounts removing an import leaves empty, then removes exactly the rows it inserted and those accounts, keeping the rows and accounts of another', async () => {
+	it('says which accounts removing an import leaves empty, then removes exactly the rows it inserted and those accounts, keeping the rows of another and every other account', async () => {
 		const {id: ownerId, agent} = await createOwner();
+		const emptyAccount = await addBankAccount(agent, {name: 'Example savings', balance: '120.00'});
+		await agent.delete(`/bank-connections/${emptyAccount.connectionId}`).send({keepAccounts: true}).expect(204);
+		const emptyAccountReply = await accountReply(agent, emptyAccount.id);
+		expect(emptyAccountReply).toMatchObject({name: 'Example savings', currentBalanceAmount: '120.00000000'});
 		const archive = await importFile(agent, ARCHIVE);
 		const extraEntry = Buffer.from(
 			camt053([
@@ -265,6 +270,7 @@ describe('Bank imports', () => {
 		expect(rows.every(({importId}) => importId === archive.body.id)).toBe(true);
 		expect(await importTables().bankAccounts.findOneBy({id: otherAccount.id})).toBeNull();
 		expect(await importTables().bankAccounts.findOneBy({id: archiveAccount.id})).not.toBeNull();
+		expect(await accountReply(agent, emptyAccount.id)).toEqual(emptyAccountReply);
 		expect(await importTables().imports.findOneBy({id: overlapping.body.id})).toBeNull();
 		const [left] = ((await agent.get('/bank-imports').expect(200)).body as BankImportList).imports;
 		expect(left.accounts).toEqual([expect.objectContaining({id: archiveAccount.id, removedWithImport: true})]);

@@ -503,6 +503,8 @@ export class BankImportService {
 			const fileConnection = lockedFileConnection?.id === fileConnectionId ? lockedFileConnection : null;
 			const record = await this.lockConnectionThenImport(write, ownerId, owned, recordedUnderFiles);
 			await refuseAccountsMovedSinceRead(manager, ownerId, ownedAccounts);
+			const removedWith = await findRemovedWithImports(manager, ownerId, [record.id]);
+			const removedAccountIds = record.bankAccountIds.filter((id) => removedWith.has(`${record.id}:${id}`));
 			await manager
 				.createQueryBuilder()
 				.delete()
@@ -516,20 +518,8 @@ export class BankImportService {
 					.createQueryBuilder()
 					.delete()
 					.from(BankAccount)
-					.where('"bankConnectionId" = :connectionId', {connectionId: fileConnection.id})
+					.where({id: In(removedAccountIds)})
 					.andWhere(ownedBankAccountSql(':ownerId', '"id"'), {ownerId})
-					.andWhere(
-						`NOT EXISTS (
-							SELECT 1 FROM "bank_transactions" bank_transaction
-							WHERE bank_transaction."bankAccountId" = "bank_accounts"."id"
-						)`,
-					)
-					.andWhere(
-						`NOT EXISTS (
-							SELECT 1 FROM "bank_import_doubtful_rows" doubtful
-							WHERE doubtful."bankAccountId" = "bank_accounts"."id" AND doubtful."resolution" IS NULL
-						)`,
-					)
 					.execute();
 				for (const account of ownedAccounts) {
 					if (account.bankConnection.id !== fileConnection.id) continue;
