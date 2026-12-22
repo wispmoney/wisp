@@ -28,3 +28,8 @@ export function storedRow(id: string): Promise<BankTransaction> {
 export function categoryState({category, categorySource, categoryStatus, categoryUpdatedAt}: BankTransaction) {
 	return {category, categorySource, categoryStatus, categoryUpdatedAt};
 }
+
+// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": no request deletes a single transaction.
+export async function deleteStoredRow(id: string): Promise<void> {
+	await bankingRepositories().transactionRows.delete(id);
+}

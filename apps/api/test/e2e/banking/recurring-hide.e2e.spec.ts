@@ -34,7 +34,6 @@ describe('Hide a recurring series', () => {
 
 	async function storeEarlierHides(accountId: string, parts: string[][]): Promise<void> {
 		for (const transactionIds of parts)
-			// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": earlier detection rules listed these parts as a series of their own, so no request hides one now.
 			await hides().insert({accountId, seriesKey: await keyFrom(transactionIds[0]), transactionIds});
 	}
 

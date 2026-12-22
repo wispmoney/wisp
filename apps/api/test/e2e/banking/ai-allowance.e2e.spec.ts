@@ -293,7 +293,6 @@ describe('AI allowance', () => {
 		await waitFor(() => categorizationOf(agent), completedOrWaiting);
 		const rowId = (await listedRows(agent))[0].id;
 		await useAllowance(id, 0, today());
-		// apps/api/docs/ai-limits.md, "AI allowance": a categorized row whose re-check waits keeps its category.
 		await transactions.update(rowId, {categoryStatus: 'PENDING', categoryWaitingUntil: addDays(today(), 1)});
 
 		const [row] = await listedRows(agent);

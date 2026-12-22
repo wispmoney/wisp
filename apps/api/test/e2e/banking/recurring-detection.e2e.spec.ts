@@ -286,7 +286,7 @@ describe('Recurring series detection', () => {
 			rent('2026-09', {counterpartyName: 'Alex-Sam Exämple', description: 'rent'}),
 		]);
 		const {transactionRows} = bankingRepositories();
-		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": these are rows from before the migration, with merchant keys and statuses no writer stores now.
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": these are rows from before the migration, with merchant keys no writer stores now.
 		await transactionRows.update(owner.ids, {merchantKey: 'EXPENSE:transfer to alex-sam example'});
 		await transactionRows.update(owner.ids.slice(0, 4), {transactionStatus: 'COMPLETED'});
 		await transactionRows.update(owner.ids[0], {transactionStatus: null});

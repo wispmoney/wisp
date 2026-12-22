@@ -12,7 +12,6 @@ import {
 	answeredRow,
 	chosenRow,
 	deleteOldCorrections,
-	deleteRow,
 	failedRow,
 	followingRow,
 	mockCategorizationModel,
@@ -21,7 +20,7 @@ import {
 } from '../../utils/correction-undo-utils';
 import {listenOnLoopback} from '../../utils/http-server';
 import {runJob} from '../../utils/job-utils';
-import {storeNamedRows} from '../../utils/named-rows';
+import {deleteStoredRow, storeNamedRows} from '../../utils/named-rows';
 import {storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 import {waitFor} from '../../utils/wait-utils';
@@ -110,7 +109,7 @@ describe('Undo a category correction', () => {
 			accounts: [{iban: SAVINGS_IBAN, transactions: [bankRow('2026-09-09', '11.00')]}],
 		});
 		expect((await read('ownTransfer')).ownTransferEvidence).toBe('IBAN');
-		await deleteRow(ids.deleted);
+		await deleteStoredRow(ids.deleted);
 
 		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 2});
 

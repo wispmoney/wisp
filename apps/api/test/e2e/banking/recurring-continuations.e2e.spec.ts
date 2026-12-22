@@ -16,8 +16,8 @@ import {ReportScopeService} from '@modules/banking/reports/report-scope.service'
 import {getApp} from '../../setup/e2e.setup';
 import {bankRow} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
-import {deleteRow} from '../../utils/correction-undo-utils';
 import {listenOnLoopback} from '../../utils/http-server';
+import {deleteStoredRow} from '../../utils/named-rows';
 import {createOwner} from '../../utils/owner';
 import {
 	bills,
@@ -311,7 +311,7 @@ describe('Recurring series continuations', () => {
 			expect(conflicted.series.filter(({continuation}) => continuation !== null)).toEqual([]);
 			expect(await unlinksOf(owner.id)).toEqual(saved);
 			await owner.link(current.key, true).expect(404, refusal(404, 'recurring_not_found'));
-			await deleteRow(conflict);
+			await deleteStoredRow(conflict);
 			expect(await owner.expenses(asOf)).toEqual(split);
 
 			const app = getApp();

@@ -139,7 +139,7 @@ describe('Payment history sent to the categorization model', () => {
 				single: {...toHousemate, bookingDate: '2026-09-29', amount: '-12.00'},
 			}),
 		);
-		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the route has no remittance text, which only a bank fetch stores.
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the route has no remittance text.
 		await bankingRepositories().transactionRows.update(Object.values(ids), {remittanceInformation: 'To Example H'});
 		await bankingRepositories().transactionRows.update(ids.withNote, {
 			remittanceInformation: 'rent july IBAN NL91ABNA0417164300',

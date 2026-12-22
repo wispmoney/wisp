@@ -136,7 +136,7 @@ describe('Category eligibility', () => {
 		});
 		const [{id: bankAccountId, transactionIds}] = bankData[0].bankAccounts;
 		const {transactionRows} = bankingRepositories();
-		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the categorization worker and the detection rules set these states, some only while a worker runs, so they are stored here.
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": some of these states last only while a worker runs.
 		for (const [index, {values}] of ROWS.entries()) await transactionRows.update(transactionIds[index], values);
 		const stored = await transactionRows.findBy({bankAccountId});
 		const byId = new Map(stored.map((row) => [row.id, row]));

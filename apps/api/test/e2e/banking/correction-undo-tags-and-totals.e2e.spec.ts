@@ -1,11 +1,6 @@
 import {enableAiCategorizationE2e} from '../../setup/e2e.setup';
-import {
-	answeredRow,
-	deleteRow,
-	mockCategorizationModel,
-	recordedCorrection,
-	undoPath,
-} from '../../utils/correction-undo-utils';
+import {answeredRow, mockCategorizationModel, recordedCorrection, undoPath} from '../../utils/correction-undo-utils';
+import {deleteStoredRow} from '../../utils/named-rows';
 
 enableAiCategorizationE2e();
 
@@ -40,7 +35,7 @@ describe('Undo a bulk tag or leaving out of totals', () => {
 		await setTags(ids.addedAgainSince, []);
 		await setTags(ids.addedAgainSince, [tag.id]);
 		await setTags(ids.tagged, [other.id, tag.id]);
-		await deleteRow(ids.deletedSince);
+		await deleteStoredRow(ids.deletedSince);
 		expect(await recordedCorrection(saved.body.undoId)).toMatchObject({rows: 1});
 
 		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 1, skipped: 3});

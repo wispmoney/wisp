@@ -24,7 +24,6 @@ import {
 import {getApp} from '../setup/e2e.setup';
 import {categorizeJob, withoutSending} from './ai-categorization';
 import {bankRow, named} from './bank-rows';
-import {bankingRepositories} from './banking-repositories';
 import {runJob} from './job-utils';
 import {storeNamedRows, storedRow} from './named-rows';
 import {type TestOwner, createOwner} from './owner';
@@ -186,11 +185,6 @@ export async function holdReportingCurrencyChange(ownerId: string): Promise<() =
 
 export function deleteOldCorrections(): Promise<void> {
 	return runJob({queue: CORRECTION_UNDO_QUEUE, job: DELETE_OLD_CORRECTION_UNDOS_JOB});
-}
-
-export async function deleteRow(id: string): Promise<void> {
-	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": only a sync that finds a row gone deletes it, and no owner action does.
-	await bankingRepositories().transactionRows.delete(id);
 }
 
 export async function refuseFollowUpOf(id: string) {

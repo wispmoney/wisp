@@ -311,7 +311,7 @@ describe('Bank transaction categorization', () => {
 			}),
 		);
 		const claimedMinutesAgo = (id: string, minutes: number) =>
-			// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": a worker sets the time of its claim, and an abandoned one is 15 minutes old.
+			// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": a worker sets the time of its claim.
 			bankingRepositories().transactionRows.update(id, {
 				categoryUpdatedAt: new Date(Date.now() - minutes * 60_000),
 			});

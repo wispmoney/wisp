@@ -32,6 +32,10 @@ import {waitFor, waitForLocks} from '../../utils/wait-utils';
 
 enableAiCategorizationE2e();
 
+function runOnSecondWorker(ids: string[]): Promise<void> {
+	return getApp().get(CategorizationPipeline).processTransactionJob(ids);
+}
+
 describe('Undo a correction while the model or a sync works on its rows', () => {
 	jest.setTimeout(30_000);
 
@@ -89,8 +93,7 @@ describe('Undo a correction while the model or a sync works on its rows', () => 
 			waiting: unansweredRow('2026-09-10', '-10.00'),
 		});
 		const late = model.pauseCallFor(ids.waiting, 'HEALTH');
-		// BullMQ: this process runs one worker for the queue, so the second worker is called directly.
-		const otherWorker = getApp().get(CategorizationPipeline).processTransactionJob([ids.waiting]);
+		const otherWorker = runOnSecondWorker([ids.waiting]);
 		await late.calling;
 		const saved = await agent
 			.patch(`/bank-transactions/${ids.waiting}/category`)

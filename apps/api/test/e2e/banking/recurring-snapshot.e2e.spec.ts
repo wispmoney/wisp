@@ -19,9 +19,9 @@ import {ReportScopeService} from '@modules/banking/reports/report-scope.service'
 
 import {getApp} from '../../setup/e2e.setup';
 import {bankingRepositories} from '../../utils/banking-repositories';
-import {deleteRow} from '../../utils/correction-undo-utils';
 import {listenOnLoopback} from '../../utils/http-server';
 import {runJob} from '../../utils/job-utils';
+import {deleteStoredRow} from '../../utils/named-rows';
 import {aroundQuery} from '../../utils/query-utils';
 import {
 	AS_OF,
@@ -54,8 +54,10 @@ describe('Recurring detection snapshot', () => {
 		return row.version;
 	}
 
-	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": each column has writers of its own, and this writes one at a time to show which ones detection follows.
-	async function writeColumns(id: string, values: Partial<Record<keyof BankTransaction, unknown>>): Promise<void> {
+	async function writeStoredColumns(
+		id: string,
+		values: Partial<Record<keyof BankTransaction, unknown>>,
+	): Promise<void> {
 		await bankingRepositories().transactionRows.update(id, values as QueryDeepPartialEntity<BankTransaction>);
 	}
 
@@ -76,7 +78,7 @@ describe('Recurring detection snapshot', () => {
 		const [after] = await owner.named(name, '2026-08-20');
 		expect(after.transactionCount).toBe(4);
 		expect(await owner.drill(after.key)).toEqual([...owner.ids, ...paid].sort());
-		await deleteRow(paid[0]);
+		await deleteStoredRow(paid[0]);
 		const [again] = await owner.named(name, '2026-08-20');
 		expect(again.transactionCount).toBe(3);
 		expect(await owner.drill(again.key)).toEqual([...owner.ids].sort());
@@ -267,7 +269,8 @@ describe('Recurring detection snapshot', () => {
 		];
 
 		const followed: typeof inputs = [];
-		for (const input of inputs) if (await detectsAfter(() => writeColumns(probe, input))) followed.push(input);
+		for (const input of inputs)
+			if (await detectsAfter(() => writeStoredColumns(probe, input))) followed.push(input);
 
 		expect(followed).toEqual(inputs);
 		expect(
@@ -282,7 +285,7 @@ describe('Recurring detection snapshot', () => {
 		).toBe(true);
 		expect(
 			await detectsAfter(() =>
-				writeColumns(other, {
+				writeStoredColumns(other, {
 					categoryStatus: 'FAILED',
 					categoryLastError: 'Example failure',
 					categoryUpdatedAt: new Date(),
@@ -332,7 +335,7 @@ describe('Recurring detection snapshot', () => {
 					{bankAccountId: pick(accountIds)},
 					{categoryStatus: pick(['PENDING', 'DONE'])},
 				]);
-				await writeColumns(pick(ids), write);
+				await writeStoredColumns(pick(ids), write);
 			}
 			const stored = await owner.lists();
 			await snapshots().delete({accountId: owner.id});
@@ -353,7 +356,7 @@ describe('Recurring detection snapshot', () => {
 			return count;
 		};
 		for (let write = 0; (await notes()) <= 32; write++)
-			await writeColumns(first, {amount: write % 2 ? '-25.00' : '-25.01'});
+			await writeStoredColumns(first, {amount: write % 2 ? '-25.00' : '-25.01'});
 
 		const folded = await owner.lists();
 
@@ -362,7 +365,7 @@ describe('Recurring detection snapshot', () => {
 		expect(await owner.lists()).toEqual(folded);
 		expect(await storedDetection(owner.id)).toBe(stored);
 
-		for (const amount of ['-25.02', '-25.03', '-25.00']) await writeColumns(second, {amount});
+		for (const amount of ['-25.02', '-25.03', '-25.00']) await writeStoredColumns(second, {amount});
 		const beforeDaily = await owner.lists();
 		expect(await notes()).toBe(4);
 		const storedBeforeDaily = await storedDetection(owner.id);
@@ -371,7 +374,7 @@ describe('Recurring detection snapshot', () => {
 		expect(await owner.lists()).toEqual(beforeDaily);
 		expect(await storedDetection(owner.id)).toBe(storedBeforeDaily);
 
-		await writeColumns(second, {amount: '-25.04'});
+		await writeStoredColumns(second, {amount: '-25.04'});
 		await owner.lists();
 		expect(await storedDetection(owner.id)).not.toBe(storedBeforeDaily);
 	});
