@@ -2,6 +2,7 @@ import {RouterProvider} from '@tanstack/react-router';
 import {CloudOff, RotateCw, WifiOff} from 'lucide-react';
 import React, {useEffect} from 'react';
 
+import {NoticeProvider} from '@/components/core/notice';
 import {rateLimitDescription} from '@/components/shared/load-failure';
 import {StateMessage} from '@/components/shared/state-message';
 import {Button} from '@/components/ui/button';
@@ -80,7 +81,7 @@ export function App() {
 
   return (
     <ThemeProvider storageKey='vite-ui-theme'>
-      {screen()}
+      <NoticeProvider>{screen()}</NoticeProvider>
       <Toaster
         offset={inShell ? {bottom: SHELL_TOAST_OFFSET} : undefined}
         mobileOffset={inShell ? {bottom: SHELL_TOAST_OFFSET} : undefined}

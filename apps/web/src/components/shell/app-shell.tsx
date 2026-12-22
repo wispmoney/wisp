@@ -3,7 +3,7 @@ import type {ReactNode} from 'react';
 
 import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
-import {AppPhoneFooter, AppPhoneHeader} from '@/components/shared/layout/phone-frame';
+import {AppPhoneHeader} from '@/components/shared/layout/phone-frame';
 import {OfflineStatus} from '@/components/shared/offline-status';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {PAGE_END_INSET} from '@/utils/page-scroller';
@@ -58,7 +58,6 @@ export function AppShell({children}: {children: ReactNode}) {
         >
           {children}
         </ScrollArea>
-        <AppPhoneFooter />
       </main>
     </div>
   );

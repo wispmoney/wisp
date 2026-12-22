@@ -713,7 +713,10 @@ function NoticeDemo() {
         data-sample='notice-open'
         variant='soft'
         onClick={() =>
-          notice('12 transactions changed to Groceries', () => notice('Change undone'))
+          notice('12 transactions changed to Groceries', {
+            label: 'Undo',
+            run: () => notice('Change undone'),
+          })
         }
       >
         Show a notice with Undo

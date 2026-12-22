@@ -1,6 +1,6 @@
 import type {BankTransaction} from '@wisp/contracts';
 import {ArrowLeftRight, Circle, CircleCheck, CircleHelp, StickyNote} from 'lucide-react';
-import {Fragment, type MouseEvent} from 'react';
+import {Fragment, type KeyboardEvent, type MouseEvent} from 'react';
 
 import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
@@ -18,8 +18,9 @@ import {categoryOf, shortDate, signedAmount} from '../utils/lines';
 
 export type RowPicking = {
   active: boolean;
+  isLocked: boolean;
   isPicked: (id: string) => boolean;
-  toggle: (id: string, options?: {range?: boolean}) => void;
+  toggle: (id: string, options?: {range?: boolean; from?: HTMLElement}) => void;
 };
 
 type TransactionRowProps = {
@@ -33,8 +34,12 @@ type TransactionRowProps = {
 
 const leftOutLabel = (hiddenAccount: boolean) => (hiddenAccount ? 'Hidden account' : 'Left out');
 
-type MarkSize = 'row' | 'dated' | 'cell';
-const MARK_SIZE = {row: 'size-mark', dated: 'size-dated-mark'} as const;
+type MarkSize = 'row' | 'dated' | 'cell' | 'preview';
+const MARK_SIZE = {
+  row: 'size-mark',
+  dated: 'size-dated-mark',
+  preview: 'size-preview-mark',
+} as const;
 
 export function CategoryMark({
   transaction,
@@ -67,7 +72,7 @@ export function Leading({
   size,
 }: {
   transaction: BankTransaction;
-  size: 'row' | 'dated';
+  size: keyof typeof MARK_SIZE;
 }) {
   if (transaction.merchantLogoUrl)
     return (
@@ -77,7 +82,7 @@ export function Leading({
 }
 
 const QUICK_PICK =
-  'hit-area pointer-events-auto grid size-full cursor-pointer place-items-center rounded-full [&_svg]:size-glyph [&_svg]:icon-stroke';
+  'hit-area pointer-events-auto grid size-full cursor-pointer place-items-center rounded-full [&_svg]:icon-stroke';
 
 export function TransactionRow({
   transaction,
@@ -97,7 +102,7 @@ export function TransactionRow({
   const isPicked = picking?.isPicked(transaction.id) ?? false;
   const picked = picking?.active ? isPicked : undefined;
   const date = dated ? shortDate(transaction.date, dated.withYear) : null;
-  const longPress = useLongPress(() => picking?.toggle(transaction.id));
+  const longPress = useLongPress((row) => picking?.toggle(transaction.id, {from: row}));
   const notes = [
     transaction.note ? 'with a note' : null,
     transaction.tags.length > 0
@@ -120,18 +125,29 @@ export function TransactionRow({
     if (picking?.active) picking.toggle(transaction.id, {range: event.shiftKey});
     else onOpen(transaction.id, event.currentTarget);
   };
+  const pickWithKeys = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (!picking || !event.shiftKey || event.key !== ' ') return;
+    event.preventDefault();
+    if (event.type === 'keydown' && !event.repeat)
+      picking.toggle(transaction.id, {range: picking.active, from: event.currentTarget});
+  };
 
   return (
     <li
       data-testid={`bank-transaction-row-${transaction.id}`}
-      className='group/item relative pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]'
+      data-picked-row={picked || undefined}
+      className='group/item relative data-picked-row:has-[+_[data-picked-row]]:[--fill-radius-bottom:0px] pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] [[data-picked-row]+&]:data-picked-row:[--fill-radius-top:0px]'
       {...longPress.handlers}
     >
       <Row
         selected={open}
         aria-pressed={picked}
         data-picked={picked || undefined}
+        aria-disabled={picking?.isLocked || undefined}
+        aria-keyshortcuts={picking ? 'Shift+Space' : undefined}
         onClick={click}
+        onKeyDown={pickWithKeys}
+        onKeyUp={pickWithKeys}
         lead={date === null ? undefined : <span aria-hidden>{date}</span>}
         leading={
           <span
@@ -200,13 +216,17 @@ export function TransactionRow({
             role='checkbox'
             aria-checked={isPicked}
             aria-label={`Select ${title}`}
+            aria-disabled={picking.isLocked || undefined}
             onClick={(event) => {
               if (longPress.endsLongPress()) return;
-              picking.toggle(transaction.id, {range: event.shiftKey});
+              const row = event.currentTarget.closest('li')!.querySelector('button')!;
+              picking.toggle(transaction.id, {range: event.shiftKey, from: row});
             }}
             className={cn(
               QUICK_PICK,
-              isPicked ? 'text-action' : 'text-ink-quiet',
+              isPicked ? 'text-paper [&_svg]:fill-action' : 'text-ink-quiet',
+              picking.active && (isPicked ? '[&_svg]:p-1' : '[&_svg]:p-1.75'),
+              picking.active ? '[&_svg]:size-full' : '[&_svg]:size-glyph',
               !picking.active &&
                 'opacity-0 focus-visible:opacity-100 pointer-coarse:hidden pointer-fine:group-hover/item:opacity-100',
             )}

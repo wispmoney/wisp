@@ -14,7 +14,7 @@ export function NoticeProvider({children}: {children: ReactNode}) {
       <Toast.Portal>
         <Toast.Viewport
           data-notices
-          className='fixed inset-x-3 bottom-[calc(var(--spacing-notice-lift)+env(safe-area-inset-bottom))] z-50 flex justify-center wide:inset-x-auto wide:right-6.5 wide:bottom-5.5'
+          className='fixed inset-x-3 bottom-[calc(var(--spacing-notice-lift)+env(safe-area-inset-bottom))] z-50 flex justify-center wide:inset-x-auto wide:right-6.5'
         >
           <Notices />
         </Toast.Viewport>
@@ -35,7 +35,7 @@ function Notices() {
       <Toast.Title className='mr-1.5 min-w-0' />
       <Toast.Action
         render={({children, ...props}) => (
-          <Button variant='text' {...props}>
+          <Button variant='text' busy={toast.type === 'loading'} {...props}>
             {children}
           </Button>
         )}

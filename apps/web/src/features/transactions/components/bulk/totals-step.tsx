@@ -1,0 +1,71 @@
+import {PreviewRow} from '@/components/core/preview-row';
+import {Tabs} from '@/components/core/tabs';
+import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
+
+import {shortDate, signedAmount} from '../../utils/lines';
+import {Leading} from '../transaction-row';
+import {type BulkDraft, mayDifferInTotals} from './bulk-draft';
+
+const EXAMPLES = 3;
+
+export function BulkTotalsStep({
+  draft,
+  onChange,
+}: {
+  draft: BulkDraft;
+  onChange: (leaveOut: boolean) => void;
+}) {
+  const {leaveOut, rows, selected} = draft;
+  const one = selected === 1;
+  const effect = () => {
+    if (leaveOut)
+      return one
+        ? "It stays in your transactions, but income and spending don't count it."
+        : "They stay in your transactions, but income and spending don't count them.";
+    return one
+      ? 'It counts toward income or spending again.'
+      : 'They count toward income or spending again.';
+  };
+  const hasMovements = rows.some(({cashFlowTreatment}) => cashFlowTreatment === 'INTERNAL');
+  return (
+    <div className='flex flex-col'>
+      {mayDifferInTotals(draft) && (
+        <div className='pb-3'>
+          <Tabs
+            label='In totals'
+            value={leaveOut ? 'out' : 'in'}
+            onValueChange={(value) => onChange(value === 'out')}
+            items={[
+              {value: 'out', label: 'Leave out'},
+              {value: 'in', label: 'Count again'},
+            ]}
+          />
+        </div>
+      )}
+      <h3 className='font-display text-target text-ink'>
+        {leaveOut ? 'Leave out of income and spending?' : 'Count in totals again?'}
+      </h3>
+      <p className='pt-2 pb-1.5 text-detail text-ink-quiet'>
+        {effect()}
+        {!leaveOut && hasMovements && " Own transfers and currency exchanges still don't count."}
+      </p>
+      <ul aria-label='Transactions to change'>
+        {rows.slice(0, EXAMPLES).map((row) => (
+          <li key={row.id}>
+            <PreviewRow
+              leading={<Leading transaction={row} size='preview' />}
+              title={resolveBankTransactionDisplayTitle(row)}
+              detail={[shortDate(row.date, true), row.bankName].filter(Boolean).join(' · ')}
+              value={signedAmount(Number(row.amount), row.currency)}
+            />
+          </li>
+        ))}
+      </ul>
+      {selected > EXAMPLES && (
+        <p className='pt-1 text-detail text-ink-quiet'>
+          and {(selected - EXAMPLES).toLocaleString()} more
+        </p>
+      )}
+    </div>
+  );
+}

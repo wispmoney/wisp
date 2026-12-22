@@ -11,15 +11,12 @@ import {formatMoney, toCents} from '@/features/dashboard/utils/money';
 import {missingAmountsLabel} from '@/features/reporting-currency/utils/currency-names';
 
 import {useExportView} from '../hooks/use-export-view';
-import {signedAmount} from '../utils/lines';
+import {countLabel, signedAmount} from '../utils/lines';
 
 type Totals = Pick<
   BankTransactionTotals,
   'spending' | 'income' | 'net' | 'count' | 'baseCurrency' | 'excluded'
 >;
-
-const countLabel = (count: number) =>
-  `${count.toLocaleString()} ${count === 1 ? 'transaction' : 'transactions'}`;
 
 export function MissingAmounts({totals}: {totals: Totals}) {
   const missing = totals.excluded.missingBaseAmount;

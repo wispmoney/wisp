@@ -12,6 +12,7 @@ import {
 } from '@/utils/api';
 
 import {dashboardQueryKeys} from './aggregate-query-keys';
+import {forgetLastBulkEdit} from './last-bulk-edit';
 import {matchesBankTransactionFilters, replaceListedTransaction} from './listed-transactions';
 import {bankQueryKeys} from './query-keys';
 import {recurringQueryKeys} from './recurring-query-keys';
@@ -83,6 +84,22 @@ async function dropReadsInFlight(queryClient: QueryClient, ids: WrittenIds) {
   return dropped;
 }
 
+async function sendAsNewestChange<Result>(
+  queryClient: QueryClient,
+  kind: WriteKind,
+  send: () => Promise<Result>,
+) {
+  const replacesBulkUndo = kind !== 'undo';
+  try {
+    const result = await send();
+    if (replacesBulkUndo) forgetLastBulkEdit(queryClient);
+    return result;
+  } catch (error) {
+    if (replacesBulkUndo && mayHaveArrived(error)) forgetLastBulkEdit(queryClient);
+    throw error;
+  }
+}
+
 export async function writeTransactions<Result>(
   queryClient: QueryClient,
   {kind, ids, send, stored, refresh}: TransactionWrite<Result>,
@@ -96,7 +113,7 @@ export async function writeTransactions<Result>(
   try {
     await Promise.all(earlier.map(({settled}) => settled));
     if (session.aborted) throw new SessionChangedError('Session changed');
-    const result = await send();
+    const result = await sendAsNewestChange(queryClient, kind, send);
     const updated = stored?.(result);
     const dropped = await dropReadsInFlight(queryClient, ids);
     if (updated) {
