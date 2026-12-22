@@ -40,6 +40,7 @@ import {
 	MerchantIdentificationInput,
 } from '../bank-transaction-categorization.types';
 import {BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE} from '../categorization-queue.constants';
+import {CURRENCY_BY_COUNTRY} from '../country-currency';
 import {BraveSearchBudget} from '../limits/brave-search-budget.service';
 import {BraveWebSearchClient, BraveWebSearchError} from './brave-web-search.client';
 import contract from './claude-categorization-contract.json';
@@ -181,7 +182,7 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 				!first.results.some(({category}) => PERSON_TRANSFER_CATEGORIES.has(category));
 			const merchantSearch =
 				lookUp && (await (followUpAllowed?.() ?? true)) && (await this.searchBudget.take(accountId))
-					? await this.searchMerchant(searchQuery, this.sharedOwnerCountry(transactions))
+					? await this.searchMerchant(searchQuery, this.searchCountry(transactions))
 					: undefined;
 			if (!merchantSearch) return first.results;
 			const second = await this.callCategorize(
@@ -226,9 +227,13 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		return this.parseResults(answer, transactions, searchTrace);
 	}
 
-	private sharedOwnerCountry(transactions: readonly BankTransactionCategorizationInput[]): string | undefined {
-		const countries = new Set(transactions.map(({ownerBank}) => ownerBank?.country));
-		return countries.size === 1 ? [...countries][0] : undefined;
+	private searchCountry(transactions: readonly BankTransactionCategorizationInput[]): string | undefined {
+		const country = transactions[0]?.ownerBank?.country;
+		if (!country) return undefined;
+		const ownCurrency = CURRENCY_BY_COUNTRY.get(country);
+		return transactions.every(({ownerBank, currency}) => ownerBank?.country === country && currency === ownCurrency)
+			? country
+			: undefined;
 	}
 
 	private async searchMerchant(query: string, country?: string): Promise<MerchantSearch | undefined> {
