@@ -2,6 +2,7 @@ import {jest} from '@jest/globals';
 import {Logger} from '@nestjs/common';
 import {BANK_CONNECTION_ERROR_MESSAGES, BankImportSummary} from '@wisp/contracts';
 import Redis from 'ioredis';
+import {Repository} from 'typeorm';
 
 import {REDIS} from '@core/redis/redis.constants';
 import {dateInAppTimeZone, dateInTimeZone} from '@core/time/app-time-zone';
@@ -32,7 +33,7 @@ import {fetchedTransactions, pendingProviderDeletes, sweepPendingProviderDeletes
 import {importFile} from '../../utils/import-utils';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
-import {holdSyncLease} from '../../utils/sync-lease';
+import {holdSyncLease, syncLeaseHeld} from '../../utils/sync-lease';
 
 enableFileImportE2e();
 enableBankProviderHttpE2e();
@@ -58,15 +59,33 @@ describe('Removing a bank connection', () => {
 
 	it('rejects destructive removal while synchronization owns the connection lock', async () => {
 		const {agent, connection} = await connectBank(provider);
-		const release = await holdSyncLease(connection.id);
+		const other = await createOwner();
+		await holdSyncLease(connection.id);
 
+		await other.agent
+			.delete(`/bank-connections/${connection.id}`)
+			.send({confirmation: 'DELETE'})
+			.expect(404, refusal(404, 'connection_not_found'));
 		await agent
 			.delete(`/bank-connections/${connection.id}`)
 			.send({confirmation: 'DELETE'})
 			.expect(409, refusal(409, 'sync_running'));
 		expect(await connectionRows.findOneBy({id: connection.id})).not.toBeNull();
 		expect(provider.deleteSession).not.toHaveBeenCalled();
-		await release();
+	});
+
+	it('keeps the connection, its pending re-authorization and a free sync lease when the deletion fails', async () => {
+		const {owner, agent, connection} = await connectBank(provider);
+		const state = await authorizeBank(agent, provider);
+		const [pendingConnection] = await connectionsOf(owner.id, 'PENDING_AUTHORIZATION');
+		jest.spyOn(Repository.prototype, 'remove').mockRejectedValueOnce(new Error('deletion failed'));
+
+		await agent.delete(`/bank-connections/${connection.id}`).send({confirmation: 'DELETE'}).expect(500);
+
+		expect(await connectionRows.findOneByOrFail({id: connection.id})).toEqual(connection);
+		expect(await connectionRows.findOneByOrFail({id: pendingConnection.id})).toEqual(pendingConnection);
+		expect(await redis.exists(`banking:authorization:${state}`)).toBe(1);
+		expect(await syncLeaseHeld(connection.id)).toBe(false);
 	});
 
 	it('cancels pending reauthorization before removing its existing connection', async () => {
@@ -109,6 +128,7 @@ describe('Removing a bank connection', () => {
 		});
 		expect(await connectionsOf(owner.id, 'AUTHORIZED')).toEqual([]);
 		expect(await accountRows.count({where: {providerAccountId: 'provider-account-superseded'}})).toBe(0);
+		expect(await redis.exists(`banking:authorization:${state}:consumed`)).toBe(1);
 	});
 
 	it('cleans all pending reauthorizations when removing an existing connection', async () => {
@@ -116,6 +136,8 @@ describe('Removing a bank connection', () => {
 		const states = [await authorizeBank(agent, provider), await authorizeBank(agent, provider)];
 		const pendingConnections = await connectionsOf(owner.id, 'PENDING_AUTHORIZATION');
 		expect(pendingConnections).toHaveLength(2);
+		const indexes = pendingConnections.map(({id}) => `banking:authorization-index:connection:${id}`);
+		expect(await redis.exists(...indexes)).toBe(2);
 
 		await agent.delete(`/bank-connections/${connection.id}`).send({confirmation: 'DELETE'}).expect(204);
 
@@ -127,6 +149,7 @@ describe('Removing a bank connection', () => {
 			});
 		}
 		for (const state of states) expect(await redis.exists(`banking:authorization:${state}`)).toBe(0);
+		expect(await redis.exists(...indexes)).toBe(0);
 	});
 
 	it('removes owned incomplete connections without allowing unauthorized data deletion', async () => {

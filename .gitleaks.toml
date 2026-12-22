@@ -9,5 +9,6 @@ regexes = [
     '''^c3ludGhldGlj[A-Za-z0-9+/]*=*$''',
     '''^dGVtcG8td2ViLWUyZS1zeW50aGV0aWMta2V5LTAwMzI=$''',
     '''^d2lzcC13ZWItZTJlLXR3by1zdGVwLWtleS0wMDAwMzI=$''',
+    '''^Synthetic-stage-passphrase-42$''',
     '''^[A-Z][A-Z0-9_]*$''',
 ]

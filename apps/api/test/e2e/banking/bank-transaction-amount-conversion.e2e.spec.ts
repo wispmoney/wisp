@@ -26,6 +26,7 @@ import {lockWaits, waitFor} from '../../utils/wait-utils';
 const NOW = new Date('2026-09-09T15:00:00.000Z');
 const BEFORE_PUBLICATION = new Date('2026-09-09T08:00:00.000Z');
 
+const ECB_ORIGIN = 'https://data-api.ecb.europa.eu';
 const ECB_PATH = /\/D\.([A-Z]{3})\./;
 const WITHOUT_ECB_RATE = 'CHF';
 const AT_THE_DOLLAR_RATE = ['AUD', 'CAD', 'NZD'];
@@ -103,6 +104,12 @@ describe('Amount conversion', () => {
 			const url = new URL(input instanceof Request ? input.url : input);
 			const currency = ECB_PATH.exec(url.pathname)?.[1];
 			if (!currency) return network(input, init);
+			if (
+				url.origin !== ECB_ORIGIN ||
+				url.searchParams.get('format') !== 'csvdata' ||
+				new Headers(init?.headers).get('Accept') !== 'text/csv'
+			)
+				return new Response('Not Acceptable', {status: 406});
 			const from = url.searchParams.get('startPeriod')!;
 			const to = url.searchParams.get('endPeriod')!;
 			ecbRequests.push({currency, from, to});
@@ -144,7 +151,7 @@ describe('Amount conversion', () => {
 
 			expect(requestsFor('SEK')).toEqual([{currency: 'SEK', from: '2026-09-01', to: '2026-09-09'}]);
 			const latest = await fxRates().findOneByOrFail({currency: 'SEK', rateDate: '2026-09-09'});
-			expect(latest.rateToEur).toBe('0.800000000000');
+			expect(latest).toMatchObject({rateToEur: '0.800000000000', provider: 'ECB'});
 		});
 
 		it('fetches a recent window for a currency without any stored rate', async () => {

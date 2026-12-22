@@ -11,6 +11,7 @@ import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
 import webPush from 'web-push';
 
+import type {Config} from '@core/config/config.schema';
 import {ConfigurationService} from '@core/config/config.service';
 import {mcpOriginMiddleware} from '@core/personal-access-token/mcp-origin.middleware';
 import {throttlerOptions} from '@core/rate-limit/rate-limit.module';
@@ -32,6 +33,7 @@ let webPushEnabled = false;
 let fileImportEnabled = false;
 let fileImportMapperEnabled = false;
 let bankSyncDefault = true;
+let bankingIntegrationOff = false;
 let operatorAlertsEnabled = false;
 let emailSenderConfigured = false;
 let requestLimits = false;
@@ -77,6 +79,11 @@ export function enableFileImportMapperE2e(): void {
 export function startNewAccountsFileFirstE2e(): void {
 	bankSyncDefault = false;
 	fileImportEnabled = true;
+}
+
+export function turnBankingIntegrationOffE2e(): void {
+	startNewAccountsFileFirstE2e();
+	bankingIntegrationOff = true;
 }
 
 export function enableOperatorAlertsE2e(): void {
@@ -204,7 +211,7 @@ beforeAll(async () => {
 		import('../../scripts/seed-data/seed-accounts'),
 		import('../../src/app.module'),
 	]);
-	const moduleFixture = await Test.createTestingModule({imports: [AppModule, DiscoveryModule]})
+	const testingModule = Test.createTestingModule({imports: [AppModule, DiscoveryModule]})
 		.overrideProvider(getOptionsToken())
 		.useFactory({
 			factory: (config: ConfigurationService, redis: Redis) => ({
@@ -212,8 +219,17 @@ beforeAll(async () => {
 				skipIf: () => !requestLimits,
 			}),
 			inject: [ConfigurationService, REDIS],
-		})
-		.compile();
+		});
+	if (bankingIntegrationOff) {
+		testingModule.overrideProvider(ConfigurationService).useFactory({
+			factory: (config: ConfigService<Config, true>) => {
+				config.set('BANKING_INTEGRATION_ENABLED', false);
+				return new ConfigurationService(config);
+			},
+			inject: [ConfigService],
+		});
+	}
+	const moduleFixture = await testingModule.compile();
 	app = moduleFixture.createNestApplication({forceCloseConnections: true, bodyParser: false});
 	(app as NestExpressApplication).useBodyParser('json');
 	(app as NestExpressApplication).set('query parser', 'extended');

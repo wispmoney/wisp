@@ -5,7 +5,7 @@ import {DataSource} from 'typeorm';
 
 import {installSchemaExtras} from '@core/database/synchronized-schema-extras';
 
-import {getApp} from '../../setup/e2e.setup';
+import {createDisposableDatabase, dropDisposableDatabase} from '../../utils/disposable-database';
 
 const COPY_DATABASE = 'wisp_staging_copy';
 const FILTER_SQL = readFileSync(join(__dirname, '../../../wisp-staging-copy.sql'), 'utf8');
@@ -32,19 +32,8 @@ describe('Staging copy filter', () => {
 	let allRows: Snapshot;
 
 	beforeEach(async () => {
-		const testDataSource = getApp().get(DataSource);
 		await copy?.destroy();
-		await testDataSource.query(`DROP DATABASE IF EXISTS "${COPY_DATABASE}"`);
-		await testDataSource.query(`CREATE DATABASE "${COPY_DATABASE}"`);
-		copy = new DataSource({
-			...testDataSource.options,
-			database: COPY_DATABASE,
-			synchronize: false,
-			dropSchema: false,
-			migrationsRun: false,
-		} as typeof testDataSource.options);
-		await copy.initialize();
-		await copy.synchronize();
+		copy = await createDisposableDatabase(COPY_DATABASE);
 		await installSchemaExtras(copy);
 
 		await copy.query(
@@ -73,7 +62,7 @@ describe('Staging copy filter', () => {
 
 	afterAll(async () => {
 		await copy?.destroy();
-		await getApp().get(DataSource).query(`DROP DATABASE IF EXISTS "${COPY_DATABASE}" WITH (FORCE)`);
+		await dropDisposableDatabase(COPY_DATABASE);
 	});
 
 	it('keeps exactly the configured account, its rows, the logos its merchants use and all reference data', async () => {

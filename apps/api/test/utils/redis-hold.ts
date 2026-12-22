@@ -40,3 +40,18 @@ export function holdRedisCommand(
 		},
 	};
 }
+
+export function failRedisWrites(
+	matches: (written: string) => boolean,
+	{answers = true, times = Infinity}: {answers?: boolean; times?: number} = {},
+): {restore: () => void} {
+	const send = Redis.prototype.sendCommand;
+	let left = times;
+	const spy = jest.spyOn(Redis.prototype, 'sendCommand').mockImplementation(function (this: Redis, command, stream) {
+		if (left === 0 || !matches(command.args.map(String).join(' '))) return send.call(this, command, stream);
+		left -= 1;
+		if (answers) command.reject(new Error('Synthetic Redis failure'));
+		return command.promise;
+	});
+	return {restore: () => spy.mockRestore()};
+}
