@@ -8,11 +8,66 @@ import type {
 import TestAgent from 'supertest/lib/agent';
 
 import {bankRow} from './bank-rows';
+import {md5} from './md5';
 import {createOwner} from './owner';
 
 export const LIST = '/bank-transactions';
+export const SUMMARY = `${LIST}/summary`;
+export const PACE = `${LIST}/spending-pace`;
+export const BREAKDOWN = `${LIST}/breakdown`;
+export const TOTALS = `${LIST}/totals`;
+export const CASH_FLOW = `${LIST}/cash-flow`;
+export const PERIOD_SPENDING = `${LIST}/period-spending`;
+export const RANKING = '/merchants/ranking';
+export const TAG_SPENDING = '/tags/spending';
+export const ONE_OFFS = `${LIST}/one-off-purchases`;
+export const STANDS_OUT = `${LIST}/stands-out`;
+export const BALANCE_TREND = `${LIST}/balance-trend`;
+export const RECURRING = '/recurring-series';
 export const AS_OF = '2026-10-18';
 export const COMMON_COVERED_DAY = {'scope[countThrough]': 'commonCoveredDay'};
+
+export const SCOPED_READS = [
+	['summary', `${SUMMARY}?month=2026-10&asOf=${AS_OF}`],
+	['spending pace', `${PACE}?asOf=${AS_OF}`],
+	['breakdown', `${BREAKDOWN}?interval=month&by=category&from=2026-10-01&to=${AS_OF}&asOf=${AS_OF}`],
+	['transaction list', `${LIST}?asOf=${AS_OF}`],
+	['cash flow', `${CASH_FLOW}?interval=month&from=2026-10-01&to=${AS_OF}&asOf=${AS_OF}`],
+	['balance trend', `${BALANCE_TREND}?interval=month&from=2026-10-01&to=${AS_OF}&asOf=${AS_OF}`],
+	['period spending', `${PERIOD_SPENDING}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
+	['merchant ranking', `${RANKING}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
+	[
+		'merchant history',
+		`/merchants/k_${md5('example market')}/periods?interval=month&from=2026-10-01&to=${AS_OF}&asOf=${AS_OF}`,
+	],
+	['tag spending', `${TAG_SPENDING}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
+	['stands out', `${STANDS_OUT}?asOf=${AS_OF}`],
+	['one-off purchases', `${ONE_OFFS}?interval=month&period=2026-10-01&asOf=${AS_OF}`],
+	['recurring payments', `${RECURRING}?asOf=${AS_OF}`],
+	['recurring summary', `${RECURRING}/summary?asOf=${AS_OF}`],
+	['expected recurring payments', `${RECURRING}/expected?asOf=${AS_OF}&from=${AS_OF}&to=2026-11-30`],
+];
+
+export const NO_TOTALS = {spending: null, income: null, net: null, ownTransfers: null};
+
+/** superagent: writes a list of one without its brackets. */
+export const scopeTo = (...bankAccountIds: string[]) => ({
+	...COMMON_COVERED_DAY,
+	...(bankAccountIds.length > 0 && {'scope[bankAccountIds][]': bankAccountIds}),
+});
+
+export const cents = (amount: string) => Math.round(Number(amount) * 100);
+export const euros = (value: number) => (value / 100).toFixed(2);
+
+const sum = (rows: BankTransaction[], counted: (amount: number) => boolean) =>
+	euros(
+		rows
+			.map(({amountInBaseCurrency}) => cents(amountInBaseCurrency ?? '0'))
+			.filter(counted)
+			.reduce((total, amount) => total + Math.abs(amount), 0),
+	);
+export const spent = (rows: BankTransaction[]) => sum(rows, (amount) => amount < 0);
+export const received = (rows: BankTransaction[]) => sum(rows, (amount) => amount > 0);
 
 export function reportReader(agent: TestAgent) {
 	async function get<T>(path: string, query: object): Promise<T> {
@@ -27,11 +82,7 @@ export function reportReader(agent: TestAgent) {
 				pagination: {pageIndex, pageSize: 5},
 			});
 			rows.push(...page.transactions);
-			if (rows.length >= page.total) {
-				const cents = rows.map(({amountInBaseCurrency}) => Math.round(Number(amountInBaseCurrency) * 100));
-				const spent = -cents.filter((amount) => amount < 0).reduce((total, amount) => total + amount, 0);
-				return {spent: (spent / 100).toFixed(2), scope: page.scope};
-			}
+			if (rows.length >= page.total) return {spent: spent(rows), scope: page.scope};
 		}
 	}
 
