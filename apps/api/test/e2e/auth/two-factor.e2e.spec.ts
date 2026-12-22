@@ -82,7 +82,7 @@ describe('Two-factor authentication', () => {
 			EmailUtils.getTwoFactorTurnedOnBody(
 				credentials.email,
 				webUrl(),
-				EmailUtils.expectMoment(turnedOn?.Text, enabledFrom, 'Firefox on Linux'),
+				EmailUtils.expectMomentLineSince(turnedOn?.Text, enabledFrom, 'Firefox on Linux'),
 			),
 		);
 		expect(enabled.backupCodes).toHaveLength(10);
@@ -207,7 +207,7 @@ describe('Two-factor authentication', () => {
 			EmailUtils.getTwoFactorTurnedOffBody(
 				credentials.email,
 				webUrl(),
-				EmailUtils.expectMoment(notice?.Text, disabledFrom, 'Firefox on Linux'),
+				EmailUtils.expectMomentLineSince(notice?.Text, disabledFrom, 'Firefox on Linux'),
 			),
 		);
 	});

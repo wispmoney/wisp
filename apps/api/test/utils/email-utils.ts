@@ -137,8 +137,7 @@ export class EmailUtils {
 		return cleaned.trim();
 	}
 
-	/** The line naming when and in which browser, once its time is checked against `since` and now. */
-	static expectMoment(text: string | undefined, since: number, browser: string | null) {
+	static expectMomentLineSince(text: string | undefined, since: number, browser: string | null) {
 		const moment = /^This happened on (.+) GMT\+5:45\b/m;
 		expect(this.normalizeEmailText(text)).toMatch(moment);
 		const time = moment.exec(this.normalizeEmailText(text))![1];

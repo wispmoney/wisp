@@ -79,7 +79,7 @@ describe('AuthController - Change password', () => {
 				EmailUtils.getPasswordChangedBody(
 					PW_CHANGE_ACCOUNT_EMAIL,
 					getApp().get(ConfigurationService).get('WEB_BASE_URL'),
-					EmailUtils.expectMoment(notice?.Text, changedFrom, 'Firefox on Linux'),
+					EmailUtils.expectMomentLineSince(notice?.Text, changedFrom, 'Firefox on Linux'),
 				),
 			);
 			const resetResponse = await request(httpServer)

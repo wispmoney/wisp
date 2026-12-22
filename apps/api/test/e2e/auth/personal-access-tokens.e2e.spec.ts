@@ -303,7 +303,7 @@ describe('Personal access tokens', () => {
 				'<b>Example</b> & client',
 				`It expires on ${expiry} GMT+5:45.`,
 				webUrl,
-				EmailUtils.expectMoment(text, from, 'Firefox on Linux'),
+				EmailUtils.expectMomentLineSince(text, from, 'Firefox on Linux'),
 			),
 		);
 
@@ -313,7 +313,7 @@ describe('Personal access tokens', () => {
 				'Example lasting client',
 				"It doesn't expire.",
 				webUrl,
-				EmailUtils.expectMoment(lasting.email?.Text, from, null),
+				EmailUtils.expectMomentLineSince(lasting.email?.Text, from, null),
 			),
 		);
 	});

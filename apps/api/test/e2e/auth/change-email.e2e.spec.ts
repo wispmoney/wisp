@@ -286,7 +286,7 @@ describe('AuthController - Change email', () => {
 					previousEmail,
 					newEmailAddress,
 					webUrl,
-					EmailUtils.expectMoment(notice?.Text, changedFrom, 'Firefox on Linux'),
+					EmailUtils.expectMomentLineSince(notice?.Text, changedFrom, 'Firefox on Linux'),
 				),
 			);
 		});

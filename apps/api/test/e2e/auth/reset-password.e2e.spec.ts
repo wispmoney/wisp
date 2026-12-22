@@ -165,7 +165,7 @@ describe('AuthController - Reset Password', () => {
 				EmailUtils.getPasswordChangedBody(
 					PW_RESET_ACCOUNT_EMAIL,
 					webUrl,
-					EmailUtils.expectMoment(notice?.Text, resetFrom, 'Chrome on Windows 10'),
+					EmailUtils.expectMomentLineSince(notice?.Text, resetFrom, 'Chrome on Windows 10'),
 				),
 			);
 
