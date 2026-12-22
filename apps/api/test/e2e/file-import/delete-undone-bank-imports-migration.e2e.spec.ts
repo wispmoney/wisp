@@ -4,24 +4,21 @@ import {DeleteUndoneBankImports20261210090000} from '@core/database/migrations/2
 import {BankImportDoubtfulRow} from '@modules/file-import/bank-import-doubtful-row.entity';
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {createOwner} from '../../utils/owner';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 describe('DeleteUndoneBankImports migration', () => {
 	it('deletes the undone import records with their answered rows, keeps the others whole, applies nothing on a rerun, and reverts', async () => {
 		const app = getApp();
 		const dataSource = app.get(DataSource);
-		const owner = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		const fixtures = new BankingFixtures(app);
-		const files = await fixtures.createConnection({id: owner.id}, {provider: 'file'});
-		const bankAccount = await fixtures.createBankAccount(files);
+		const owner = await createOwner({bankData: [{statementFiles: true, accounts: [{}]}]});
+		const [{connectionId, bankAccounts}] = owner.bankData;
+		const [bankAccount] = bankAccounts;
 		const imports = dataSource.getRepository(BankImport);
 		const anImport = (hash: string) => ({
 			accountId: owner.id,
-			bankConnectionId: files.id,
+			bankConnectionId: connectionId,
 			fileHash: hash.repeat(64),
 			format: 'camt053' as const,
 			filesCount: 1,

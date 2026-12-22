@@ -7,6 +7,7 @@ import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {countWrites} from '../../utils/migration-utils';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 describe('StoreSkippedCategorizationStatus migration', () => {
@@ -14,6 +15,7 @@ describe('StoreSkippedCategorizationStatus migration', () => {
 		const app = getApp();
 		const dataSource = app.get(DataSource);
 		const transactions: Repository<BankTransaction> = app.get(getRepositoryToken(BankTransaction));
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the route can't store the job's error text this migration reads.
 		const fixtures = new BankingFixtures(app);
 		const {bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const [skipped, keptCategory, failed] = await fixtures.createTransactions(bankAccount, [
@@ -53,9 +55,6 @@ describe('StoreSkippedCategorizationStatus migration', () => {
 					return {category, categoryStatus, categoryLastError};
 				}),
 			);
-		// PostgreSQL: xmin changes on every write to a row.
-		const rowVersions = () =>
-			dataSource.query(`SELECT "id", xmin::text FROM "bank_transactions" ORDER BY "id"`) as Promise<unknown[]>;
 		const before = await rows();
 		const fingerprints = await fingerprinterOverPreMigrationColumns(
 			dataSource,
@@ -72,9 +71,18 @@ describe('StoreSkippedCategorizationStatus migration', () => {
 		];
 		expect(await rows()).toEqual(migrated);
 		expect(await fingerprints()).toEqual(untouched);
-		const versions = await rowVersions();
-		await run('up');
-		expect(await rowVersions()).toEqual(versions);
+		const rerunner = dataSource.createQueryRunner();
+		await rerunner.startTransaction();
+		try {
+			expect(
+				await countWrites(rerunner, ['bank_transactions'], () =>
+					new StoreSkippedCategorizationStatus20261207090000().up(rerunner),
+				),
+			).toBe(0);
+		} finally {
+			await rerunner.rollbackTransaction();
+			await rerunner.release();
+		}
 
 		await run('down');
 		expect(await rows()).toEqual(before);

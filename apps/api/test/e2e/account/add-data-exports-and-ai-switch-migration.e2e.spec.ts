@@ -1,8 +1,7 @@
 import {DataSource} from 'typeorm';
 
 import {getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {createOwner} from '../../utils/owner';
 
 const MIGRATION_NAME = 'AddDataExportsAndAiSwitch20261204090000';
 
@@ -10,7 +9,7 @@ describe('AddDataExportsAndAiSwitch migration', () => {
 	it('keeps AI categorization on for every existing account, and adds exports that go with their account', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const existing = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const existing = await createOwner();
 
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();

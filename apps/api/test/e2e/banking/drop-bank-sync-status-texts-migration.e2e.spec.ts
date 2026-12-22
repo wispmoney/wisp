@@ -1,8 +1,7 @@
 import {DataSource} from 'typeorm';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {createOwner} from '../../utils/owner';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'DropBankSyncStatusTexts20261221200000';
@@ -11,8 +10,8 @@ describe('DropBankSyncStatusTexts migration', () => {
 	it('drops both texts, keeps every other value, runs again without a change and rolls back to empty columns', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const fixtures = new BankingFixtures(app);
-		const {connection} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const {bankData} = await createOwner({bankData: [{syncedAt: null, accounts: [{}]}]});
+		const [{connectionId}] = bankData;
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();
 		const runner = ds.createQueryRunner();
@@ -27,7 +26,7 @@ describe('DropBankSyncStatusTexts migration', () => {
 				`SELECT connection."lastSyncError", run."errorMessage" FROM "bank_sync_runs" run
 				JOIN "bank_connections" connection ON connection."id" = run."bankConnectionId"
 				WHERE connection."id" = $1`,
-				[connection.id],
+				[connectionId],
 			);
 		const restored = [
 			{
@@ -49,7 +48,7 @@ describe('DropBankSyncStatusTexts migration', () => {
 		try {
 			await runner.query(
 				`INSERT INTO "bank_sync_runs" ("bankConnectionId", "status", "transactionsFetched") VALUES ($1, 'FAILED', 3)`,
-				[connection.id],
+				[connectionId],
 			);
 			const fingerprint = await fingerprinterOverPreMigrationColumns(
 				runner,
@@ -61,7 +60,7 @@ describe('DropBankSyncStatusTexts migration', () => {
 			await migration!.down(runner);
 			expect(await textColumns()).toEqual(restored);
 			await runner.query(`UPDATE "bank_connections" SET "lastSyncError" = 'Example text' WHERE "id" = $1`, [
-				connection.id,
+				connectionId,
 			]);
 			await runner.query(`UPDATE "bank_sync_runs" SET "errorMessage" = 'Example text'`);
 
@@ -80,7 +79,6 @@ describe('DropBankSyncStatusTexts migration', () => {
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();
-			await fixtures.connections.delete(connection.id);
 		}
 	});
 });

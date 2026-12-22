@@ -4,15 +4,15 @@ import {AddMerchantKind20261209090000} from '@core/database/migrations/202612090
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 
 import {getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {countWrites} from '../../utils/migration-utils';
+import {createOwner} from '../../utils/owner';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 describe('AddMerchantKind migration', () => {
 	it('adds an empty kind to existing merchants that identification can then store, applies nothing on a rerun, and reverts', async () => {
 		const app = getApp();
 		const dataSource = app.get(DataSource);
-		const account = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const account = await createOwner();
 		const merchants = dataSource.getRepository(Merchant);
 		const {id} = await merchants.save(
 			merchants.create({accountId: account.id, key: 'example shop', status: 'IDENTIFIED', brand: 'Example Shop'}),
@@ -33,10 +33,6 @@ describe('AddMerchantKind migration', () => {
 				])
 			)[0] as Record<string, unknown>;
 
-		// PostgreSQL: xmin changes on every write to a row.
-		const rowVersions = () =>
-			dataSource.query(`SELECT "id", xmin::text FROM "merchants" ORDER BY "id"`) as Promise<unknown[]>;
-
 		await run('down');
 		const before = await stored();
 		expect(before).not.toHaveProperty('kind');
@@ -53,9 +49,16 @@ describe('AddMerchantKind migration', () => {
 		await merchants.update({id, accountId: account.id}, {kind: 'BUSINESS'});
 		const written = await stored();
 		expect(written).toMatchObject({kind: 'BUSINESS', brand: 'Example Shop'});
-		const versions = await rowVersions();
-		await run('up');
-		expect(await rowVersions()).toEqual(versions);
+		const rerunner = dataSource.createQueryRunner();
+		await rerunner.startTransaction();
+		try {
+			expect(
+				await countWrites(rerunner, ['merchants'], () => new AddMerchantKind20261209090000().up(rerunner)),
+			).toBe(0);
+		} finally {
+			await rerunner.rollbackTransaction();
+			await rerunner.release();
+		}
 		expect(await stored()).toEqual(written);
 
 		await run('down');

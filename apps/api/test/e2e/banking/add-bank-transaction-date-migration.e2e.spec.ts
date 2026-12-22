@@ -10,8 +10,9 @@ describe('AddBankTransactionDate migration', () => {
 	it('dates every row by its transaction date, else its booking date, else its value date, and keeps it current', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the route gives every row equal booking and value dates, and this migration reads rows where they differ or are missing.
 		const fixtures = new BankingFixtures(app);
-		const {connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const {bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
 		const [paidEarlier, bookedOnly, valueOnly] = await fixtures.createTransactions(bankAccount, [
 			{transactionDate: '2026-08-29', bookingDate: '2026-09-01', valueDate: '2026-09-01', amount: '-12.50'},
 			{transactionDate: null, bookingDate: '2026-09-02', valueDate: '2026-09-03', amount: '-7.00'},
@@ -59,7 +60,6 @@ describe('AddBankTransactionDate migration', () => {
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();
-			await fixtures.connections.delete(connection.id);
 		}
 	});
 });

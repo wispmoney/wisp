@@ -2,8 +2,8 @@ import type {TagWithCount} from '@wisp/contracts';
 import {DataSource} from 'typeorm';
 
 import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
 import {countWrites} from '../../utils/migration-utils';
+import {createOwner} from '../../utils/owner';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddTagColors20261207100000';
@@ -12,8 +12,8 @@ describe('AddTagColors migration', () => {
 	it('gives each owner’s existing tags the colours in order of creation, lets a colourless insert through, and changes nothing else', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const first = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const second = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const first = await createOwner();
+		const second = await createOwner();
 		const create = async (agent: typeof first.agent, name: string) =>
 			(await agent.post('/tags').send({name}).expect(201)).body as TagWithCount;
 		const [zoo, apple, mango] = [

@@ -1,7 +1,7 @@
 import {DataSource} from 'typeorm';
 
 import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {createOwner} from '../../utils/owner';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddAccountMonthStartDay20261218130000';
@@ -10,7 +10,7 @@ describe('AddAccountMonthStartDay migration', () => {
 	it('starts every account’s months on the 1st, keeps the day within a month, changes nothing else, runs again without a write and rolls back', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const {owner} = await createBankingOwner(app, {baseCurrency: 'EUR'});
+		const owner = await createOwner({bankData: [{accounts: [{}]}]});
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();
 		const runner = ds.createQueryRunner();

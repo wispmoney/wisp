@@ -1,8 +1,7 @@
 import {DataSource} from 'typeorm';
 
-import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {createOwner} from '../../utils/owner';
 
 const MIGRATION_NAME = 'AddNotesAndTags20261203140000';
 
@@ -10,12 +9,21 @@ describe('AddNotesAndTags migration', () => {
 	it('adds an empty note to every row without noting a history change, and tags that go with their row and tag', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const fixtures = new BankingFixtures(app);
-		const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const [shop, salary] = await fixtures.createTransactions(bankAccount, [
-			bookedRow('2026-08-12', '-50.00'),
-			bookedRow('2026-08-25', '2000.00', {category: 'INCOME'}),
-		]);
+		const owner = await createOwner({
+			bankData: [
+				{
+					accounts: [
+						{
+							transactions: [
+								{bookingDate: '2026-08-12', amount: '-50.00'},
+								{bookingDate: '2026-08-25', amount: '2000.00', category: 'INCOME'},
+							],
+						},
+					],
+				},
+			],
+		});
+		const [shopId, salaryId] = owner.bankData[0].bankAccounts[0].transactionIds;
 
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();
@@ -62,7 +70,7 @@ describe('AddNotesAndTags migration', () => {
 			)) as Array<{id: string}>;
 			await runner.query(
 				`INSERT INTO "bank_transaction_tags" ("transactionId", "tagId") VALUES ($1, $3), ($2, $3)`,
-				[shop.id, salary.id, tag.id],
+				[shopId, salaryId, tag.id],
 			);
 			const tagged = async () =>
 				(
@@ -71,8 +79,8 @@ describe('AddNotesAndTags migration', () => {
 					}>
 				).map(({transactionId}) => transactionId);
 
-			await runner.query(`DELETE FROM "bank_transactions" WHERE "id" = $1`, [shop.id]);
-			expect(await tagged()).toEqual([salary.id]);
+			await runner.query(`DELETE FROM "bank_transactions" WHERE "id" = $1`, [shopId]);
+			expect(await tagged()).toEqual([salaryId]);
 			await runner.query(`DELETE FROM "tags" WHERE "id" = $1`, [tag.id]);
 			expect(await tagged()).toEqual([]);
 
@@ -81,7 +89,6 @@ describe('AddNotesAndTags migration', () => {
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();
-			await fixtures.connections.delete(connection.id);
 		}
 	});
 });

@@ -1,8 +1,7 @@
 import {DataSource, QueryRunner} from 'typeorm';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {createOwner} from '../../utils/owner';
 
 const MIGRATION_NAME = 'RequireBankTransactionCreditDebitIndicator20261119120000';
 
@@ -10,12 +9,21 @@ describe('RequireBankTransactionCreditDebitIndicator migration', () => {
 	it('requires every row to be a credit or a debit and leaves the rows unchanged', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const fixtures = new BankingFixtures(app);
-		const {connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const [debit] = await fixtures.createTransactions(bankAccount, [
-			{bookingDate: '2026-09-01', amount: '-12.50', creditDebitIndicator: 'DBIT'},
-			{bookingDate: '2026-09-02', amount: '7.00', creditDebitIndicator: 'CRDT'},
-		]);
+		const {bankData} = await createOwner({
+			bankData: [
+				{
+					accounts: [
+						{
+							transactions: [
+								{bookingDate: '2026-09-01', amount: '-12.50'},
+								{bookingDate: '2026-09-02', amount: '7.00'},
+							],
+						},
+					],
+				},
+			],
+		});
+		const [debitId] = bankData[0].bankAccounts[0].transactionIds;
 
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();
@@ -36,7 +44,7 @@ describe('RequireBankTransactionCreditDebitIndicator migration', () => {
 				await expect(
 					runner.query('UPDATE bank_transactions SET "creditDebitIndicator" = $1 WHERE id = $2', [
 						value,
-						debit.id,
+						debitId,
 					]),
 				).rejects.toThrow(/violates (not-null|check) constraint/);
 				await runner.query('ROLLBACK TO SAVEPOINT write_indicator');
@@ -47,7 +55,6 @@ describe('RequireBankTransactionCreditDebitIndicator migration', () => {
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();
-			await fixtures.connections.delete(connection.id);
 		}
 	});
 });
