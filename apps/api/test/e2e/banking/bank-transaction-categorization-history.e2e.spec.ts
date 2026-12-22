@@ -201,14 +201,12 @@ describe('Calls and payment history sent to the categorization model', () => {
 				fourth: chosen('2026-08-04', '-5.50'),
 				third: chosen('2026-08-05', '-1.23456789'),
 				second: chosen('2026-08-06', '-12.345'),
-				newest: chosen('2026-08-07', '-1.00'),
+				newest: {...chosen('2026-08-07', '-1.00'), counterpartyName: 'Example Shop', description: undefined},
 				oneOff: chosen('2026-08-08', '-3.00', 'TRANSPORTATION'),
 				inReview: chosen('2026-08-09', '-4.00', 'NEEDS_REVIEW'),
 				next: {...shop, bookingDate: '2026-09-09', amount: '-17.00'},
 			}),
 		);
-		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the route stores every row with a text.
-		await bankingRepositories().transactionRows.update(ids.newest, {description: null});
 
 		await runJob(categorizeJob([ids.next]));
 

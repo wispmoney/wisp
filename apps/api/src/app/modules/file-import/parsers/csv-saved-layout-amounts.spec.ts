@@ -180,7 +180,7 @@ describe("an owner's saved layouts", () => {
 	});
 
 	it("read the other party from the payer's columns on money in and the payee's on money out", () => {
-		// Oberbank: payer and payee each with a name and an account; the holder fills one side of every row.
+		// Oberbank: payer and payee each with a name and an account.
 		const layout: CsvLayout = {
 			id: 'learned-payer-payee',
 			bank: 'Example Bank',
