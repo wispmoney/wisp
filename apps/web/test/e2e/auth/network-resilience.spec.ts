@@ -9,6 +9,7 @@ import {
   loseConnection,
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
+import {skipClock} from '../../utils/clock';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {
   SAVED_DATA_KEY,
@@ -321,7 +322,7 @@ test.describe('saved app', () => {
     await expect(offlineStatus(page)).toBeVisible();
     const savedAt = Date.now();
 
-    await context.clock.fastForward('25:00:00');
+    await skipClock(online, '25:00:00');
     await expect(unreachableHeading(page)).toBeVisible();
     await expect(page.getByText('Coffee shop')).toBeHidden();
     await flushPersistence(online);

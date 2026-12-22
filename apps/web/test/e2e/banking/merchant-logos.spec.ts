@@ -15,6 +15,7 @@ import {
   transactionDetails,
   transactionRow,
 } from '../../fixtures';
+import {skipClock} from '../../utils/clock';
 import {
   animationsSettled,
   boxOf,
@@ -544,7 +545,7 @@ for (const {width, listSize} of [
         });
         const RECOVERED_LOGO = await logoUrl(page, 'Example Cafe');
         expect(RECOVERED_LOGO).not.toBe(BROKEN_LOGO);
-        await page.clock.fastForward(30_000);
+        await skipClock(page, 30_000);
         await expectLogo(cafe.tile, RECOVERED_LOGO);
         await expect(cafe.root).toHaveAttribute('data-mounted-row', 'same');
         await test.info().attach(`category-${width}-${theme}`, {
