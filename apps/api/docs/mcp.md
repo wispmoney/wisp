@@ -16,7 +16,7 @@ Descriptions, counterparty names, remittance text, merchant and account names co
 
 ## Tests
 
-`test/e2e/mcp/mcp-tools.e2e.spec.ts` drives every tool through the real `StreamableHTTPClientTransport` over loopback and pins ownership, REST output parity and the bank-data wrapper; `test/e2e/mcp/mcp-requests.e2e.spec.ts` pins auth, Origin, body cap and throttling. Both check that no MCP request touches a Redis session.
+`test/e2e/mcp/mcp-tools.e2e.spec.ts` pins every tool's ownership, REST parity and bank-data wrapper through the real `StreamableHTTPClientTransport`; `test/e2e/mcp/mcp-requests.e2e.spec.ts` pins auth, Origin, body cap and throttling. Both check Redis sessions stay untouched.
 
 ## Tokens
 
