@@ -53,13 +53,5 @@
 	"test/e2e/banking/reporting-currency.e2e.spec.ts": ["jest/no-conditional-expect"],
 	"test/e2e/file-import/bank-import-disabled.e2e.spec.ts": ["no-restricted-imports"],
 	"test/e2e/file-import/bank-import-mapper.e2e.spec.ts": ["max-lines"],
-	"test/e2e/file-import/bank-import.e2e.spec.ts": ["max-lines", "wisp/spy-seams"],
-	"test/e2e/mcp/mcp.e2e.spec.ts": [
-		"jest/no-conditional-expect",
-		"max-lines",
-		"no-restricted-imports",
-		"wisp/spy-seams"
-	],
-	"test/e2e/monitoring/error-tracking.e2e.spec.ts": ["wisp/spy-seams"],
-	"test/e2e/notifications/import-reminders.e2e.spec.ts": ["wisp/spy-seams"]
+	"test/e2e/file-import/bank-import.e2e.spec.ts": ["max-lines", "wisp/spy-seams"]
 }
