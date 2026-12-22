@@ -39,7 +39,6 @@
 		"no-restricted-imports"
 	],
 	"test/e2e/banking/bank-transaction-category-impact.e2e.spec.ts": ["jest/no-standalone-expect"],
-	"test/e2e/banking/bank-transaction-summary.e2e.spec.ts": ["max-lines", "no-restricted-imports"],
 	"test/e2e/banking/correction-undo.e2e.spec.ts": ["jest/no-conditional-expect", "max-lines", "wisp/spy-seams"],
 	"test/e2e/banking/merchant-logo.e2e.spec.ts": ["jest/no-standalone-expect", "max-lines", "wisp/spy-seams"],
 	"test/e2e/banking/processor-collected-business-identity.e2e.spec.ts": ["no-restricted-imports"],
