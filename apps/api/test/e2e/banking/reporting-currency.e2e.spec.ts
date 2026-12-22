@@ -54,12 +54,16 @@ async function read(agent: TestAgent): Promise<ReportingCurrency> {
 
 describe('Reporting currency', () => {
 	let today: string;
+	let releaseHistory: (() => void) | undefined;
 
 	beforeEach(() => {
 		today = dateInAppTimeZone(new Date());
 	});
 
-	afterEach(() => jest.restoreAllMocks());
+	afterEach(() => {
+		releaseHistory?.();
+		jest.restoreAllMocks();
+	});
 
 	function booked(
 		daysAgo: number,
@@ -81,6 +85,7 @@ describe('Reporting currency', () => {
 		const provider = await mockBankProvider();
 		let sendHistory!: () => void;
 		const historySent = new Promise<void>((resolve) => (sendHistory = resolve));
+		releaseHistory = sendHistory;
 		provider.getAccountTransactions.mockImplementation(async () => {
 			await historySent;
 			return fetchedTransactions([]);

@@ -102,6 +102,7 @@ describe('Amount conversion', () => {
 	let ecbRequests: Array<{currency: string; from: string; to: string}>;
 	let publishedThrough: string | null;
 	let holidays: Set<string>;
+	let release: (() => void) | undefined;
 	let beforeAnswer: (request: {currency: string; from: string}) => Promise<void>;
 
 	beforeEach(() => {
@@ -130,7 +131,10 @@ describe('Amount conversion', () => {
 		});
 	});
 
-	afterEach(() => jest.restoreAllMocks());
+	afterEach(() => {
+		release?.();
+		jest.restoreAllMocks();
+	});
 
 	const requestsFor = (...currencies: string[]) => ecbRequests.filter(({currency}) => currencies.includes(currency));
 
@@ -522,6 +526,7 @@ describe('Amount conversion', () => {
 			const writer = getApp().get(AccountHistoryWriterService);
 			let commitSync!: () => void;
 			const syncHolds = new Promise<void>((resolve) => (commitSync = resolve));
+			release = commitSync;
 			let written!: () => void;
 			const rowWritten = new Promise<void>((resolve) => (written = resolve));
 			const sync = writer.write(id, {}, async (write) => {
@@ -569,6 +574,7 @@ describe('Amount conversion', () => {
 			const {agent, ids} = await eurOwnerWithHistoryIn('CNY');
 			let answerEcb!: () => void;
 			const ecbAnswered = new Promise<void>((resolve) => (answerEcb = resolve));
+			release = answerEcb;
 			let asked!: () => void;
 			const ecbAsked = new Promise<void>((resolve) => (asked = resolve));
 			beforeAnswer = async ({currency, from}) => {
