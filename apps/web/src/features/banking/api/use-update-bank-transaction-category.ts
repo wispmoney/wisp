@@ -1,18 +1,11 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
-import {
-  BANK_TRANSACTION_UNCATEGORIZED,
-  BankTransaction,
-  BankTransactionCategory,
-} from '@wisp/contracts';
+import type {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
 import {toast} from 'sonner';
 
 import {HttpError, api, wasToasted} from '@/utils/api';
 
-import {BankTransactionFilterParams} from '../types/bank-transaction';
-import {isUncategorized} from '../utils/formatters';
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
-import {replaceListedTransaction} from './listed-transactions';
-import {bankQueryKeys} from './query-keys';
+import {writeTransactions} from './transaction-writes';
 
 type UpdateBankTransactionCategoryInput = {
   id: BankTransaction['id'];
@@ -27,19 +20,18 @@ export const useUpdateBankTransactionCategory = () => {
     HttpError,
     UpdateBankTransactionCategoryInput
   >({
-    mutationFn: async ({id, category, applyToTransactionIds}) => {
-      return await api.patch<BankTransaction>(`/bank-transactions/${id}/category`, {
-        category,
-        applyToTransactionIds,
-      });
-    },
-    onSuccess: async (updatedTransaction, {id}) => {
-      queryClient.setQueryData(bankQueryKeys.transaction(id), updatedTransaction);
-      replaceListedTransaction(queryClient, updatedTransaction, (filters) =>
-        matchesBankTransactionFilters(updatedTransaction, filters),
-      );
-      await invalidateBankDerivedData(queryClient, {exceptTransactionId: id});
-    },
+    mutationFn: ({id, category, applyToTransactionIds}) =>
+      writeTransactions(queryClient, {
+        kind: 'category',
+        ids: [id, ...(applyToTransactionIds ?? [])],
+        send: () =>
+          api.patch<BankTransaction>(`/bank-transactions/${id}/category`, {
+            category,
+            applyToTransactionIds,
+          }),
+        stored: (updated) => updated,
+      }),
+    onSuccess: (_, {id}) => invalidateBankDerivedData(queryClient, {exceptTransactionId: id}),
   });
 
   const updateBankTransactionCategory = async (input: UpdateBankTransactionCategoryInput) => {
@@ -55,30 +47,3 @@ export const useUpdateBankTransactionCategory = () => {
 
   return {updateBankTransactionCategory, isPending};
 };
-
-export function matchesBankTransactionFilters(
-  transaction: BankTransaction,
-  filters: BankTransactionFilterParams | undefined,
-) {
-  if (filters?.uncategorized && !isUncategorized(transaction)) return false;
-  const categories = filters?.categories;
-  if (
-    categories &&
-    categories.length > 0 &&
-    !categories.some((category) => {
-      if (category === BANK_TRANSACTION_UNCATEGORIZED) {
-        return transaction.category === null;
-      }
-      return transaction.category === category;
-    })
-  ) {
-    return false;
-  }
-
-  const categorySources = filters?.categorySources;
-  return (
-    !categorySources ||
-    categorySources.length === 0 ||
-    categorySources.includes(transaction.categorySource as (typeof categorySources)[number])
-  );
-}

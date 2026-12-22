@@ -104,25 +104,21 @@ function Tags({transaction}: {transaction: BankTransaction}) {
   const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => setOpen(false));
   const [wanted, setWanted] = useState<string[] | null>(null);
   const latest = useRef<string[] | null>(null);
-  const queue = useRef(Promise.resolve());
   const ids = wanted ?? transaction.tags.map(({id}) => id);
   const current = () => latest.current ?? transaction.tags.map(({id}) => id);
 
-  const save = (tagIds: string[]) => {
+  const save = async (tagIds: string[]) => {
     latest.current = tagIds;
     setWanted(tagIds);
-    queue.current = queue.current.then(async () => {
-      try {
-        await updateTransactionTags({id: transaction.id, tagIds});
-      } catch (error) {
-        if (!wasToasted(error)) toast.error("Couldn't save the tags. Try again.");
-      }
-      if (latest.current === tagIds) {
-        latest.current = null;
-        setWanted(null);
-      }
-    });
-    return queue.current;
+    try {
+      await updateTransactionTags({id: transaction.id, tagIds});
+    } catch (error) {
+      if (!wasToasted(error)) toast.error("Couldn't save the tags. Try again.");
+    }
+    if (latest.current === tagIds) {
+      latest.current = null;
+      setWanted(null);
+    }
   };
   const toggle = (tag: Tag) => {
     const now = current();

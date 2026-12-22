@@ -16,7 +16,9 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
+import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {boxOf} from '../../utils/layout';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 import {openBankDetails, setOwnTransfer} from '../../utils/transaction-details';
 
 const HOLDER = 'Jane Example';
@@ -151,6 +153,32 @@ test.describe('own transfers', () => {
     await expect(details.category).toHaveCount(0);
     await expect(await openBankDetails(page)).toContainText('Marked by you');
     await expect(coincidenceRow).toHaveText('Own transfer');
+  });
+
+  test('a refused own-transfer change says so once under its button, and Try again saves it without waiting for the list', async ({
+    page,
+  }) => {
+    const {details} = await openTransfer(page, ids.coincidenceOutgoing);
+    await errorReply(page, '**/own-transfer', {
+      body: {statusCode: 500, message: 'Internal server error'},
+      times: 1,
+    });
+    await (await openBankDetails(page)).getByRole('button', {name: 'Mark as own transfer'}).click();
+    await details.button('Mark as own transfer').click();
+    await expect(details.root.getByRole('alert')).toHaveText(
+      "Couldn't save the own-transfer setting.",
+    );
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
+
+    const release = await holdRequests(page, /\/bank-transactions\?/);
+    try {
+      await details.button('Try again').click();
+      await expect.poll(() => release.held.length).toBeGreaterThan(0);
+      await expect(details.step).toHaveText('Transaction');
+      await expect(details.field('Type')).toContainText('Own transfer');
+    } finally {
+      release();
+    }
   });
 
   test('Unmark own transfer counts a payment marked by hand toward income or spending again', async ({

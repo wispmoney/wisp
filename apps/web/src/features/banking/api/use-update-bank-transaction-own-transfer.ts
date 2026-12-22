@@ -1,11 +1,14 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
-import {BankTransaction, OwnTransferOverride} from '@wisp/contracts';
+import type {
+  BankTransaction,
+  BankTransactionOwnTransferUpdate,
+  OwnTransferOverride,
+} from '@wisp/contracts';
 
 import {HttpError, api} from '@/utils/api';
-import {toastRequest} from '@/utils/toast-request';
 
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
-import {bankQueryKeys} from './query-keys';
+import {writeTransactions} from './transaction-writes';
 import {bankTransactionQueryOptions} from './use-get-bank-transaction';
 
 type UpdateBankTransactionOwnTransferInput = {
@@ -23,13 +26,17 @@ export const useUpdateBankTransactionOwnTransfer = () => {
     HttpError,
     UpdateBankTransactionOwnTransferInput
   >({
-    mutationFn: async ({id, override}) => {
-      return await api.patch<BankTransaction>(`/bank-transactions/${id}/own-transfer`, {override});
-    },
-    onSuccess: async (updatedTransaction, {id}) => {
-      queryClient.setQueryData(bankQueryKeys.transaction(id), updatedTransaction);
-      await invalidateBankDerivedData(queryClient, {exceptTransactionId: id});
-    },
+    mutationFn: ({id, override, counterpartId}) =>
+      writeTransactions(queryClient, {
+        kind: 'transfer',
+        ids: counterpartId ? [id, counterpartId] : [id],
+        send: () =>
+          api.patch<BankTransaction>(`/bank-transactions/${id}/own-transfer`, {
+            override,
+          } satisfies BankTransactionOwnTransferUpdate),
+        stored: (updated) => updated,
+        refresh: () => invalidateBankDerivedData(queryClient, {exceptTransactionId: id}),
+      }),
   });
 
   const describeUnmarked = async (counterpartId: BankTransaction['id'] | null | undefined) => {
@@ -47,15 +54,10 @@ export const useUpdateBankTransactionOwnTransfer = () => {
     }
   };
 
-  const updateBankTransactionOwnTransfer = (input: UpdateBankTransactionOwnTransferInput) =>
-    toastRequest(mutateAsync(input), {
-      loading: 'Saving…',
-      success: () =>
-        input.override === 'MARKED'
-          ? 'Marked as own transfer. It no longer counts toward income or spending.'
-          : describeUnmarked(input.counterpartId),
-      error: "Couldn't save the own-transfer setting. Try again.",
-    });
+  const describeOwnTransfer = ({override, counterpartId}: UpdateBankTransactionOwnTransferInput) =>
+    override === 'MARKED'
+      ? 'Marked as own transfer. It no longer counts toward income or spending.'
+      : describeUnmarked(counterpartId);
 
-  return {updateBankTransactionOwnTransfer, isPending};
+  return {updateBankTransactionOwnTransfer: mutateAsync, describeOwnTransfer, isPending};
 };

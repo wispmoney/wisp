@@ -21,13 +21,14 @@ const updated = (changed: number) =>
   `${changed} ${changed === 1 ? 'transaction' : 'transactions'} updated`;
 
 export function correctionAnnouncement(undo: UndoState) {
-  if (undo.kind === 'ready') return updated(undo.changed);
+  if (undo.kind === 'ready') return updated(undo.ids.length);
   if (undo.kind === 'done' && undo.skipped === 0) return 'Change undone';
   return null;
 }
 
 export function correctionFlash(undo: UndoState) {
-  if (undo.kind === 'ready') return undo.changed === 1 ? 'Updated' : `${undo.changed} updated`;
+  if (undo.kind === 'ready')
+    return undo.ids.length === 1 ? 'Updated' : `${undo.ids.length} updated`;
   if (undo.kind === 'done' && undo.skipped === 0) return 'Undone';
   return null;
 }

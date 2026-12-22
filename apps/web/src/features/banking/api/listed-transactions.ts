@@ -1,7 +1,12 @@
 import type {InfiniteData, QueryClient} from '@tanstack/react-query';
-import type {BankTransaction, BankTransactionsResponse} from '@wisp/contracts';
+import {
+  BANK_TRANSACTION_UNCATEGORIZED,
+  type BankTransaction,
+  type BankTransactionsResponse,
+} from '@wisp/contracts';
 
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
+import {isUncategorized} from '../utils/formatters';
 import {bankQueryKeys} from './query-keys';
 
 export type CachedTransactionList =
@@ -52,4 +57,31 @@ export function replaceListedTransaction(
       ),
     );
   }
+}
+
+export function matchesBankTransactionFilters(
+  transaction: BankTransaction,
+  filters: BankTransactionFilterParams | undefined,
+) {
+  if (filters?.uncategorized && !isUncategorized(transaction)) return false;
+  const categories = filters?.categories;
+  if (
+    categories &&
+    categories.length > 0 &&
+    !categories.some((category) => {
+      if (category === BANK_TRANSACTION_UNCATEGORIZED) {
+        return transaction.category === null;
+      }
+      return transaction.category === category;
+    })
+  ) {
+    return false;
+  }
+
+  const categorySources = filters?.categorySources;
+  return (
+    !categorySources ||
+    categorySources.length === 0 ||
+    categorySources.includes(transaction.categorySource as (typeof categorySources)[number])
+  );
 }

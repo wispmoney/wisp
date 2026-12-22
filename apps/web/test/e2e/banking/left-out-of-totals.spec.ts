@@ -9,7 +9,9 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
+import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {visibleText} from '../../utils/layout';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 import {setInTotals} from '../../utils/transaction-details';
 
 const payee = (name: string) => ({description: name, counterpartyName: name});
@@ -71,6 +73,39 @@ test('leaves a row out from its details, marks it and drops the totals', async (
   await expect(cafe.amount).toHaveCSS('text-decoration-line', 'line-through');
   await details.close.click();
   await expect.poll(() => visibleText(list.totals)).toContain('Spending €35.40');
+});
+
+test('a refused In totals change says so once under its button, and Try again saves it without waiting for the list', async ({
+  page,
+  bankData,
+}) => {
+  await bankData(fourPayments());
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/transactions');
+  const cafe = transactionRow(page, 'Example Cafe');
+  await cafe.open.click();
+  const details = transactionDetails(page);
+  await errorReply(page, '**/left-out-of-totals', {
+    body: {statusCode: 500, message: 'Internal server error'},
+    times: 1,
+  });
+  await details.inTotals.click();
+  await details.button('Leave out of totals').click();
+  await expect(details.root.getByRole('alert')).toHaveText(
+    "Couldn't save whether it counts in totals.",
+  );
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
+
+  const release = await holdRequests(page, /\/bank-transactions\?/);
+  try {
+    await details.button('Try again').click();
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await expect(details.step).toHaveText('Transaction');
+    await expect(details.inTotals).toContainText('Left out');
+    await expect(cafe.leftOut).toHaveText('Left out');
+  } finally {
+    release();
+  }
 });
 
 test('leaves two rows out from the bulk bar', async ({page, bankData}) => {
