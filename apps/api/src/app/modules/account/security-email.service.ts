@@ -38,9 +38,8 @@ export class SecurityEmailService {
 		});
 	}
 
-	emailChanged(previous: Recipient & Pick<Account, 'name'>, newEmail: string, userAgent: string | undefined) {
+	emailChanged(previous: Recipient, newEmail: string, userAgent: string | undefined) {
 		return this.send(previous, userAgent, EMAIL_CHANGED_SUBJECT, 'email-changed', {
-			name: previous.name,
 			oldEmail: previous.email,
 			newEmail,
 		});

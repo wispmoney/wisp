@@ -2,8 +2,8 @@
     subject="Your Wisp email was changed"
     preheader=(concat "You now log in to Wisp with " newEmail ".")
 }}
-  <h1>Your Wisp email was changed{{#if name}}, {{name}}{{/if}}</h1>
+  <h1>Your Wisp email was changed</h1>
   <p>You now log in with <strong>{{newEmail}}</strong> instead of <strong>{{oldEmail}}</strong>.</p>
   {{> moment }}
-  <p>If you didn't make this change, email support@wispmoney.com right away.</p>
+  <p>If this wasn't you, email support@wispmoney.com.</p>
 {{/layout}}

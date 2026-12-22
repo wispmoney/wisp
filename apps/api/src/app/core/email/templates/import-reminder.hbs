@@ -1,10 +1,10 @@
 {{#> layout
     subject=subject
-    preheader=(concat "Import the newest statement for " account ".")
+    preheader="Download the newest one from your bank's website first."
     footerActionUrl=turnOffUrl
     footerActionText="Turn off this reminder"
 }}
-  <h1>Time to import {{account}}</h1>
+  <h1>Import a statement for {{account}}</h1>
   <p>Download your newest statement file from your bank's website, then import it.</p>
   {{> button url=importUrl text="Import a statement" }}
   <p class="email-note">This reminder comes on day {{day}} of each month. It stops after two reminders in a row with no import, and starts again with your next import.</p>

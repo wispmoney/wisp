@@ -33,6 +33,13 @@ const PLAIN_TEXT_OPTIONS: HtmlToTextOptions = {
 	],
 };
 
+const LONGEST_TITLE_END = 16;
+
+const keepTitleEndTogether = (html: string) =>
+	html.replace(/(\S+)\s+(\S+)(?=<\/h1>)/, (end, beforeLast: string, last: string) =>
+		beforeLast.length + last.length < LONGEST_TITLE_END ? `${beforeLast}&nbsp;${last}` : end,
+	);
+
 // Handlebars: the mailer's adapter reads `template` and `context`, and fills `html` with the rendered template.
 type TemplatedMail = {data: {template?: string; context?: object; html?: string; text?: string}};
 
@@ -45,6 +52,7 @@ class EmailTemplateAdapter extends HandlebarsAdapter {
 				if (!failure && mail.data.html) {
 					try {
 						mail.data.text = convert(mail.data.html, PLAIN_TEXT_OPTIONS);
+						mail.data.html = keepTitleEndTogether(mail.data.html);
 					} catch (conversionError) {
 						failure = conversionError as Error;
 					}

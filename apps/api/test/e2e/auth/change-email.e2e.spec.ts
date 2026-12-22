@@ -19,7 +19,6 @@ import {
 
 import {
 	EMAIL_CHANGE_ACCOUNT_EMAIL,
-	EMAIL_CHANGE_ACCOUNT_NAME,
 	EMAIL_CHANGE_ACCOUNT_PASSWORD,
 	VERIFIED_ACCOUNT_EMAIL,
 	VERIFIED_ACCOUNT_PASSWORD,
@@ -282,7 +281,6 @@ describe('AuthController - Change email', () => {
 			const notice = await EmailUtils.findEmailByRecipient(previousEmail, mailpitApiUrl, EMAIL_CHANGED_SUBJECT);
 			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(
 				EmailUtils.getEmailChangedBody(
-					EMAIL_CHANGE_ACCOUNT_NAME,
 					previousEmail,
 					newEmailAddress,
 					webUrl,

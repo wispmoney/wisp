@@ -100,7 +100,7 @@ export class AccountDeletionService {
 					to: account.email,
 					subject: ACCOUNT_DELETED_EMAIL_SUBJECT,
 					template: 'account-deleted',
-					context: {name: account.name},
+					context: {},
 				},
 				account.id,
 			);

@@ -27,6 +27,7 @@ const consent = (bankName: string, consentEndsOn: string) => ({
 });
 
 const syncBroken = (bankName: string, lastSyncDescription: string) => ({
+	nextStep: 'Open your bank connections to see if you need to reconnect.',
 	subject: `Can't sync ${bankName}`,
 	bankName,
 	reason: 'Recent syncs failed.',
@@ -74,14 +75,14 @@ export const EMAIL_SAMPLES: Record<string, EmailSample> = {
 		typical: {...accessToken('Example laptop', '12 April 2030 at 10:30 CEST'), ...moment},
 		long: {...accessToken('W'.repeat(100), null), ...longMoment},
 	},
-	'account-deleted': {typical: {name: 'Alex'}, long: {name: LONG_NAME}},
+	'account-deleted': {typical: {}, long: {}},
 	'bank-consent-expiring': {
 		typical: consent('Example Bank', '12 January 2030 at 09:30 CET'),
 		long: consent(LONG_BANK, '12 September 2030 at 09:30 GMT+5:45'),
 	},
 	'bank-sync-broken': {
 		typical: syncBroken('Example Bank', 'The last successful sync was on 12 January 2030 at 09:30 CET.'),
-		long: syncBroken(LONG_BANK, "It hasn't completed a sync since you connected it."),
+		long: syncBroken(LONG_BANK, "It hasn't synced since you connected it."),
 	},
 	'data-export-ready': {
 		typical: {downloadUrl: `${APP}/settings/data`},
@@ -89,8 +90,8 @@ export const EMAIL_SAMPLES: Record<string, EmailSample> = {
 	},
 	'email-change-attempt': {typical: {email: EMAIL}, long: {email: LONG_EMAIL}},
 	'email-changed': {
-		typical: {name: 'Alex', oldEmail: EMAIL, newEmail: 'alex.new@example.test', ...moment},
-		long: {name: LONG_NAME, oldEmail: LONG_EMAIL, newEmail: `new.${LONG_EMAIL}`, ...longMoment},
+		typical: {oldEmail: EMAIL, newEmail: 'alex.new@example.test', ...moment},
+		long: {oldEmail: LONG_EMAIL, newEmail: `new.${LONG_EMAIL}`, ...longMoment},
 	},
 	'import-reminder': {
 		typical: importReminder('Example Savings', 18),

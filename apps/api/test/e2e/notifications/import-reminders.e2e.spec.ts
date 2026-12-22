@@ -144,7 +144,7 @@ describe('Import reminders', () => {
 		const message = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, IMPORT_REMINDER_SUBJECT);
 		const [turnOffUrl] = message!.Text.match(new RegExp(`${webOrigin()}/reminder-off#[A-Za-z0-9_-]{43}`))!;
 		expect(EmailUtils.normalizeEmailText(message!.Text)).toBe(
-			`Time to import Bank account ••4300
+			`Import a statement for Bank account ••4300
 Download your newest statement file from your bank's website, then import it.
 Import a statement ( ${webOrigin()}/import )
 This reminder comes on day 5 of each month. It stops after two reminders in a row with no import, and starts again with your next import.
@@ -156,7 +156,7 @@ Turn off this reminder ( ${turnOffUrl} ) Wisp's official addresses ( ${webOrigin
 			turnOffUrl,
 			`${webOrigin()}/help#official-addresses`,
 		]);
-		expect(message!.HTML).toContain('Bank account ••4300');
+		expect(message!.HTML.replaceAll('&nbsp;', ' ')).toContain('Bank account ••4300');
 		expect(message!.HTML).not.toMatch(/NL91|0417|DE89/);
 		expect(await runAt(new Date('2027-02-05T15:00:00Z'), email)).toHaveLength(1);
 		expect(await nextEmailDate()).toBe('2027-03-05');
@@ -170,7 +170,7 @@ Turn off this reminder ( ${turnOffUrl} ) Wisp's official addresses ( ${webOrigin
 			.expect(200);
 		expect(await runAt(at('2027-03-05'), email)).toHaveLength(2);
 		const renamed = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, IMPORT_REMINDER_SUBJECT);
-		expect(EmailUtils.normalizeEmailText(renamed?.Text)).toMatch(/^Time to import Rent & bills\n/);
+		expect(EmailUtils.normalizeEmailText(renamed?.Text)).toMatch(/^Import a statement for Rent & bills\n/);
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5, paused: true, nextEmailDate: null});
 		expect(await runAt(at('2027-04-05'), email)).toHaveLength(2);
 		const moved = await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 6}).expect(200);

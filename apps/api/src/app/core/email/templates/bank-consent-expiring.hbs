@@ -2,9 +2,9 @@
     subject=subject
     preheader=(concat "Reconnect " bankName " before " consentEndsOn " to keep it syncing.")
 }}
-  <h1>Your {{bankName}} connection needs renewing</h1>
+  <h1>Your {{bankName}} connection ends soon</h1>
   <p>The access you gave Wisp to {{bankName}} ends on {{consentEndsOn}}. After that, this bank stops syncing.</p>
   <p>Reconnect the bank in Wisp before then to keep your data up to date.</p>
   {{> button url=bankConnectionsUrl text="Reconnect bank" }}
-  <p class="email-note">You get this email at most twice for each consent period: a week before the access ends and on the last day.</p>
+  <p class="email-note">You get this email at most twice: a week before the access ends and on the last day.</p>
 {{/layout}}

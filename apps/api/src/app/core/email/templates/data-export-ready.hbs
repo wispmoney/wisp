@@ -6,5 +6,5 @@
   <p>The file holds your transactions as a CSV you can import again, and everything else in your account as JSON.</p>
   {{> button url=downloadUrl text="Open Your data" }}
   <p class="email-note">Download it while logged in, within 24 hours. After that, the file is deleted.</p>
-  <p class="email-note">If you didn't ask for this, reset your password and email support@wispmoney.com right away.</p>
+  {{> reset-password-advice note=true }}
 {{/layout}}

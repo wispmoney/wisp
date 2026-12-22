@@ -1,8 +1,8 @@
 {{#> layout
-    subject="Someone tried to use your email on another Wisp account"
-    preheader="That email belongs to your account. Nothing changed."
+    subject="This email already has a Wisp account"
+    preheader="Someone tried to use it for another account. Nothing changed."
 }}
-  <h1>Someone tried to use your email</h1>
-  <p>Someone tried to change the email on another Wisp account to <strong>{{email}}</strong>. That email belongs to your account. Nothing changed.</p>
-  <p>You don't need to do anything.</p>
+  <h1>This email already has a Wisp account</h1>
+  <p>Someone tried to change another Wisp account's email to <strong>{{email}}</strong>. It already belongs to your account, so nothing changed.</p>
+  <p>If it was you, use a different email for the other account. If it wasn't, you can ignore this email.</p>
 {{/layout}}

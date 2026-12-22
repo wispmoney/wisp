@@ -56,18 +56,32 @@ describe('Plain-text version of an email', () => {
 	});
 });
 
+describe('Title of an email', () => {
+	it('keeps its last two words on one line, with a plain space in the plain-text version', async () => {
+		const {html, text} = await renderEmailTemplate('password-changed', EMAIL_SAMPLES['password-changed'].typical);
+
+		expect(html).toMatch(/<h1[^>]*>Your Wisp password was&nbsp;changed<\/h1>/);
+		expect(text).toMatch(/^Your Wisp password was changed\n/);
+	});
+
+	it('lets its last two words break when they are too long for a phone', async () => {
+		const {html} = await renderEmailTemplate('import-reminder', {
+			...EMAIL_SAMPLES['import-reminder'].typical,
+			account: 'Example Landesgenossenschaftsbank',
+		});
+
+		expect(html).toMatch(/<h1[^>]*>Import a statement for Example Landesgenossenschaftsbank<\/h1>/);
+	});
+});
+
 describe('Security email queued without a time or browser', () => {
 	it.each([
 		['password-changed', {email: 'example@example.test'}, 'and your other devices were logged out.'],
 		['two-factor-turned-off', {email: 'example@example.test'}, 'now asks only for the password.'],
-		[
-			'email-changed',
-			{name: 'Example User', oldEmail: 'old@example.test', newEmail: 'new@example.test'},
-			'instead of old@example.test.',
-		],
+		['email-changed', {oldEmail: 'old@example.test', newEmail: 'new@example.test'}, 'instead of old@example.test.'],
 	])('%s says what happened and leaves both out', async (template, context, whatHappened) => {
 		const {text} = await renderEmailTemplate(template, context);
 
-		expect(text).toContain(`${whatHappened}\n\nIf you didn't make this change`);
+		expect(text).toContain(`${whatHappened}\n\nIf this wasn't you`);
 	});
 });

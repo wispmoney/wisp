@@ -4,7 +4,9 @@
 }}
   <h1>Can't sync {{bankName}}</h1>
   <p>{{reason}} {{lastSyncDescription}}</p>
-  <p>Open your bank connections in Wisp to check it, and reconnect the bank if you're asked to.</p>
+  {{#if nextStep}}
+  <p>{{nextStep}}</p>
+  {{/if}}
   {{> button url=bankConnectionsUrl text="View bank connections" }}
-  <p class="email-note">You won't get this email again for this connection until it completes a sync.</p>
+  <p class="email-note">You won't get this email again until this bank syncs.</p>
 {{/layout}}

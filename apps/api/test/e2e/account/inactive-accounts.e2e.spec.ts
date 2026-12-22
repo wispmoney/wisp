@@ -108,7 +108,7 @@ describe('Inactive accounts', () => {
 		const firstMessage = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, first.Subject);
 		expect(firstMessage?.Text).toContain(`log in before ${longDate.format(new Date(deleteOn))}`);
 		expect(firstMessage?.Text).toContain(`${webOrigin()}/login`);
-		expect(firstMessage?.Text).not.toContain('last warning');
+		expect(firstMessage?.Text).not.toContain('last email');
 
 		expect(await runOn(addDays(deleteOn, -16), email)).toHaveLength(1);
 		const warnings = await runOn(addDays(deleteOn, -15), email);
@@ -117,7 +117,7 @@ describe('Inactive accounts', () => {
 		const secondMessage = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, first.Subject);
 		expect(secondMessage?.ID).not.toBe(firstMessage?.ID);
 		expect(secondMessage?.Text).toContain(`${webOrigin()}/login`);
-		expect(secondMessage?.Text).toContain('This is the last warning.');
+		expect(secondMessage?.Text).toContain('This is the last email before then.');
 
 		expect(await runOn(addDays(deleteOn, -1), email)).toHaveLength(2);
 		expect(await accounts.existsBy({id: owner.id})).toBe(true);

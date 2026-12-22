@@ -24,7 +24,7 @@ export const verificationCodeInvalid = () => authError(400, 'verification_code_i
 
 export const EMAIL_CHANGE_VERIFICATION_SUBJECT = 'Confirm your new Wisp email';
 export const SIGN_UP_ATTEMPT_SUBJECT = 'You already have a Wisp account';
-export const EMAIL_CHANGE_ATTEMPT_SUBJECT = 'Someone tried to use your email on another Wisp account';
+export const EMAIL_CHANGE_ATTEMPT_SUBJECT = 'This email already has a Wisp account';
 
 const ADDRESS_IN_USE_NOTICE_WINDOWS = [
 	{limit: 1, windowMs: 60 * 60 * 1000},

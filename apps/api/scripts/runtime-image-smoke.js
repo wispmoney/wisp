@@ -36,6 +36,7 @@ for (const template of [
 	'partials/copy-link.hbs',
 	'partials/layout.hbs',
 	'partials/moment.hbs',
+	'partials/reset-password-advice.hbs',
 ]) {
 	const templatePath = path.join(emailTemplatesDirectory, template);
 	assert.ok(fs.existsSync(templatePath), `Email template missing from runtime image: ${templatePath}`);

@@ -32,6 +32,9 @@ Wisp's official addresses ( ${webUrl}/help#official-addresses )`;
 
 const expiresIn = (expiration: string) => ms(ms(expiration as ms.StringValue), {long: true});
 
+const RESET_PASSWORD_ADVICE =
+	"If this wasn't you, reset your password from the login page. That logs out all your devices and revokes all access tokens.";
+
 export class EmailUtils {
 	static async clearEmails(apiUrl: string) {
 		await fetch(`${apiUrl}/api/v1/messages`, {method: 'DELETE'});
@@ -185,7 +188,7 @@ ${emailFooterText(webUrl)}`;
 		return `Your Wisp password was changed
 The password for ${email} was changed, and your other devices were logged out.
 ${moment}
-If you didn't make this change, reset your password and email support@wispmoney.com right away.
+${RESET_PASSWORD_ADVICE}
 ${emailFooterText(webUrl)}`;
 	}
 
@@ -193,7 +196,7 @@ ${emailFooterText(webUrl)}`;
 		return `Two-factor authentication was turned off
 Logging in to ${email} now asks only for the password.
 ${moment}
-If you didn't make this change, reset your password and email support@wispmoney.com right away.
+${RESET_PASSWORD_ADVICE}
 ${emailFooterText(webUrl)}`;
 	}
 
@@ -201,7 +204,7 @@ ${emailFooterText(webUrl)}`;
 		return `Two-factor authentication was turned on
 Logging in to ${email} now asks for a code as well as the password.
 ${moment}
-If you didn't make this change, reset your password and email support@wispmoney.com right away.
+If this wasn't you, reset your password from the login page, then email support@wispmoney.com to turn it off.
 ${emailFooterText(webUrl)}`;
 	}
 
@@ -210,21 +213,15 @@ ${emailFooterText(webUrl)}`;
 The access token ${name} can read the data in your Wisp account. ${expiry}
 ${moment}
 View access tokens ( ${webUrl}/settings/integrations )
-If you didn't create it, revoke it, reset your password and email support@wispmoney.com right away.
+${RESET_PASSWORD_ADVICE}
 ${emailFooterText(webUrl)}`;
 	}
 
-	static getEmailChangedBody(
-		name: Account['name'],
-		oldEmail: Account['email'],
-		newEmail: Account['email'],
-		webUrl: string,
-		moment: string,
-	) {
-		return `Your Wisp email was changed, ${name}
+	static getEmailChangedBody(oldEmail: Account['email'], newEmail: Account['email'], webUrl: string, moment: string) {
+		return `Your Wisp email was changed
 You now log in with ${newEmail} instead of ${oldEmail}.
 ${moment}
-If you didn't make this change, email support@wispmoney.com right away.
+If this wasn't you, email support@wispmoney.com.
 ${emailFooterText(webUrl)}`;
 	}
 
@@ -239,9 +236,9 @@ ${emailFooterText(webUrl)}`;
 	}
 
 	static getEmailChangeAttemptBody(email: Account['email'], webUrl: string) {
-		return `Someone tried to use your email
-Someone tried to change the email on another Wisp account to ${email}. That email belongs to your account. Nothing changed.
-You don't need to do anything.
+		return `This email already has a Wisp account
+Someone tried to change another Wisp account's email to ${email}. It already belongs to your account, so nothing changed.
+If it was you, use a different email for the other account. If it wasn't, you can ignore this email.
 ${emailFooterText(webUrl)}`;
 	}
 }

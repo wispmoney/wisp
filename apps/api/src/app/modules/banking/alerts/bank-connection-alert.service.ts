@@ -195,9 +195,13 @@ export class BankConnectionAlertService implements OnModuleInit {
 				...(isSyncAlert
 					? {
 							reason: describeSyncProblem(connection),
+							nextStep:
+								connection.status === BANK_CONNECTION_STATUSES.EXPIRED
+									? 'Reconnect the bank to sync again.'
+									: 'Open your bank connections to see if you need to reconnect.',
 							lastSyncDescription: connection.lastSuccessfulSyncAt
 								? `The last successful sync was on ${formatDateTime(connection.lastSuccessfulSyncAt, account.timeZone)}.`
-								: "It hasn't completed a sync since you connected it.",
+								: "It hasn't synced since you connected it.",
 						}
 					: {consentEndsOn: formatDateTime(connection.consentValidUntil as Date, account.timeZone)}),
 			},
