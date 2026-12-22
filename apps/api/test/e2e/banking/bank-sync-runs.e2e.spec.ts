@@ -169,9 +169,7 @@ describe('Bank sync runs', () => {
 		});
 		const outageEmails = async () => (await operatorEmails()).filter(({Snippet}) => Snippet.includes(outage));
 
-		await Promise.all(
-			Array.from({length: 2}, () => expect(runJob(DISPATCH_JOB)).rejects.toThrow('ended failed')),
-		);
+		await Promise.all(Array.from({length: 2}, () => expect(runJob(DISPATCH_JOB)).rejects.toThrow('ended failed')));
 
 		const emails = await outageEmails();
 		expect(emails).toHaveLength(1);
