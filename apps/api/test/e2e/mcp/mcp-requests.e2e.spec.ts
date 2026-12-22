@@ -8,6 +8,7 @@ import {DataSource} from 'typeorm';
 import {McpController} from '@modules/banking/api/mcp.controller';
 
 import {getApp, webOrigin, withRequestLimitsE2e} from '../../setup/e2e.setup';
+import {ACCESS_TOKEN_REFUSED_BODY} from '../../utils/auth-utils';
 import {listenOnLoopback} from '../../utils/http-server';
 import {createAccessToken, mcpUrl, sessionCookieOf} from '../../utils/mcp-utils';
 import {ORIGIN} from '../../utils/origin';
@@ -131,7 +132,7 @@ describe('Hosted MCP requests', () => {
 	});
 
 	it.each(['/mcp', '/mcp/', '/MCP', '/McP/?example=1'])(
-		'%s refuses cookie-only and malformed credentials without reading sessions',
+		'%s refuses missing, malformed and unknown credentials without reading sessions',
 		async (path) => {
 			const {token, cookie, staleCookie} = await signedInCaller();
 			await expectSessionsUntouched(async () => {
@@ -140,12 +141,14 @@ describe('Hosted MCP requests', () => {
 						undefined,
 						'Basic example',
 						'Bearer wisp_pat_invalid',
+						`Bearer wisp_pat_${'A'.repeat(43)}`,
 						'Bearer',
 						`Bearer ${token} extra`,
 					]) {
 						const req = http('post', path).set('Cookie', sessionCookie).send(INITIALIZE);
 						if (authorization) req.set('Authorization', authorization);
 						const response = await req.expect(401);
+						expect(response.body).toEqual(ACCESS_TOKEN_REFUSED_BODY);
 						expect(response.headers['www-authenticate']).toBe('Bearer');
 						expect(response.headers['set-cookie']).toBeUndefined();
 					}
@@ -186,6 +189,7 @@ describe('Hosted MCP requests', () => {
 				for (const method of METHODS) {
 					const req = http(method).auth(created.token, {type: 'bearer'}).set('Cookie', cookie);
 					const response = await (method === 'post' ? req.send(INITIALIZE) : req).expect(401);
+					expect(response.body).toEqual(method === 'head' ? {} : ACCESS_TOKEN_REFUSED_BODY);
 					expect(response.headers['www-authenticate']).toBe('Bearer');
 					expect(response.headers['set-cookie']).toBeUndefined();
 				}
