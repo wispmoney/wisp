@@ -191,6 +191,16 @@ export const TEXT_STYLES: Expectation[] = [
     },
   },
   {
+    sample: 'text-message',
+    both: {
+      fontFamily: GEIST,
+      fontSize: 12.8,
+      fontWeight: '420',
+      lineHeight: 16,
+      letterSpacing: -0.128,
+    },
+  },
+  {
     sample: 'text-amount',
     both: {
       fontFamily: GEIST,
@@ -442,6 +452,30 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {position: 'absolute'},
     },
     {sample: 'text-busy-label', part: ':scope > span > span:nth-child(2)', both: {opacity: '1'}},
+  ],
+  'Button inside a sentence': [
+    {
+      sample: 'inline',
+      both: {
+        height: 22,
+        paddingLeft: 6,
+        marginRight: 6,
+        fontSize: 14.8,
+        textDecorationLine: 'none',
+      },
+      wide: {fontSize: 13.84},
+      ...paint('color', ACTION),
+    },
+    {sample: 'inline-hover', both: {textDecorationLine: 'underline'}},
+    {sample: 'inline-disabled', ...paint('color', INK_QUIET)},
+    {
+      sample: 'inline-focus',
+      ...FOCUS,
+      both: {...FOCUS.both, outlineOffset: -2, borderRadius: '8px'},
+      wide: {outlineOffset: -2, borderRadius: '6px'},
+    },
+    {sample: 'inline-focus', part: '::after', both: {outlineStyle: 'none'}},
+    {sample: 'inline-busy', part: 'svg', both: {width: 16, height: 16}, ...paint('color', ACTION)},
   ],
   'Header button': [
     {sample: 'header', both: {height: 44}, wide: {height: 36}, ...paint('color', ACTION)},

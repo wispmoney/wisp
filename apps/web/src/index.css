@@ -289,6 +289,10 @@
   --text-detail--line-height: 1.35;
   --text-detail--letter-spacing: -0.01em;
   --text-detail--font-weight: 420;
+  --text-message: var(--text-detail);
+  --text-message--line-height: 1.25;
+  --text-message--letter-spacing: -0.01em;
+  --text-message--font-weight: 420;
   --text-amount: 0.96rem;
   --text-amount--line-height: 1.23;
   --text-amount--letter-spacing: -0.025em;
@@ -509,6 +513,7 @@
   --spacing-row-gap: 12px;
   --spacing-soft-gap: 6px;
   --spacing-link-gap: 4px;
+  --spacing-inline-action: 22px;
   --spacing-glyph: 21px;
   --spacing-soft-glyph: 14px;
   --spacing-focus-offset: 2px;
@@ -689,10 +694,10 @@
       inset: min(var(--hit-border, 0px) * -1, (100% - var(--spacing-touch)) / 2);
     }
   }
-  &:focus-visible {
+  &:focus-visible:not([data-variant='inline']) {
     outline: none;
   }
-  &:focus-visible::after {
+  &:focus-visible:not([data-variant='inline'])::after {
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-offset);
   }

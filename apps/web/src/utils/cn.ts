@@ -15,7 +15,17 @@ const twMerge = extendTailwindMerge({
       ],
       text: [
         ...['page-title', 'section-title', 'card-title', 'body', 'body-small', 'label', 'caption'],
-        ...['total', 'title', 'heading', 'subheading', 'copy', 'row', 'detail', 'amount'],
+        ...[
+          'total',
+          'title',
+          'heading',
+          'subheading',
+          'copy',
+          'row',
+          'detail',
+          'message',
+          'amount',
+        ],
         ...['link', 'control', 'button', 'cents', 'sheet-title', 'panel-title', 'option'],
         ...[
           'choice',

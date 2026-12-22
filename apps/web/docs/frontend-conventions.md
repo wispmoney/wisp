@@ -7,16 +7,15 @@ How frontend code is written: rules the code follows but does not state. What sc
 - Wisp owns every component and there is one per job. A screen that needs something new extends the component or adds a variant in its file, never a one-off override at the place of use.
 - Base UI supplies behaviour only: focus, dismissal, keyboard and positioning. Lint keeps it inside `src/components/core`.
 - Every colour, size, space, corner, shadow and duration is a named value from `src/index.css`.
-- A control's hit area, hover or press fill and focus ring are one shape: `hit-area` in `src/index.css`, or the row's own fill. Standalone text buttons pad 12 px each side inside an equal negative margin, so the label stays put.
+- A control's hit area, hover or press fill and focus ring are one shape: `hit-area` in `src/index.css`, or the row's own fill. An `inline` button rings its line. Standalone text buttons pad 12 px each side inside an equal negative margin, so the label stays put.
 - A component arrives with all its states on the catalogue page and its expected measurements, in the same change.
 - A phone sheet and a desktop panel or popover render the same content component. Unfinished input lives above both, so crossing 1000 px keeps it, and is dropped when the signed-in person changes.
-- Until a named value is in the code, the first change that needs it adds it.
 - `cn` (`src/utils/cn.ts`) must list every named type style, or merging drops it.
 - Parts in `src/components/ui` built on Radix, vaul, cmdk or sonner serve screens that aren't rebuilt yet. Don't use them in new work, and delete each with its last user. Their traps are under "Older parts" below.
 
 ## Feedback: one message per event
 
-Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
+Each outcome is reported once: an `Alert`, a toast, or neither.
 
 - Errors: an `Alert` when the surface the failure belongs to stays open and is where the retry happens (a dialog, form, page or import step). A toast when that surface has closed or never existed (inline edits, background saves, a dialog that closed while saving). A row that failed may carry its own short line instead of a toast when the line says which row failed.
 - Failures the `api` wrapper (`src/utils/api.ts`) already toasted get no `Alert` or toast at the call site: check `wasToasted(error)` and leave the control ready to retry. A loading toast goes through `toastRequest` (`src/utils/toast-request.ts`). A write Wisp makes without a user action passes `quiet: true`, so it throws without the wrapper's toast. A rate-limited read is reported where it failed; a read an action awaits (`fetchQuery`) gets the toast (`src/query-client.ts`) unless it passes `meta: {background: true}`.
@@ -24,7 +23,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 - Info: neither by default. A toast only to explain a redirect (email already verified, log in to finish).
 - Success: neither when the screen shows the result where it was made. A toast for outcomes the screen does not show: email sent, session logged out, effects elsewhere, saves that can finish after a dialog closes.
 - A write shows as saved once the server confirms it. Refreshing the rest may fail on its own without calling the save failed. After a lost connection, find out if it arrived before offering another: a correction resends itself under the same save id, locked as sent until answered (`useCorrectionAttempt`).
-- An edit whose result shows where it was made shows progress and outcome on the control and its status line.
+- An edit whose result shows where it was made shows progress and outcome on the control and its status line. In transaction details it is pinned over the mark: outcome, then failed refresh.
 - A flow that can fail asserts its failure message appears exactly once.
 - One corrected transaction offers Undo in its open details, without a toast, until the API's end time. A bulk edit offers it in a toast, then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Every other reversible choice (hide, unlink, dismiss) also needs a lasting way back on the affected row (for a hidden account, its page).
 - Stepped sheets use `StepFrame` (`src/components/shared/step-frame.tsx`). The Add data sheet loads on first use, then stays mounted.
