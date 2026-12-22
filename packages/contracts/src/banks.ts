@@ -624,7 +624,7 @@ export const BANK_LIST: readonly Bank[] = [
 				'In easy eBanking, go to "Finanzübersicht" (financial overview).',
 				'Open "Umsatzanzeige" (transaction view) and search or filter the period.',
 				'Export as CSV. The file holds every transaction the search finds, not only those on screen.',
-				"Wisp also reads an easybank credit card's CSV file; easybank's help does not describe its download.",
+				"You can also import an easybank credit card's CSV file; easybank's help does not describe its download.",
 			],
 			file: 'CSV',
 		},
@@ -641,7 +641,7 @@ export const BANK_LIST: readonly Bank[] = [
 				'In KBC Touch, go to "Betalen" (payments), then "Zoeken en Rapporten" (search and reports).',
 				"Search the account's transactions for the period you want.",
 				'Click "Downloaden" (download) and choose CSV, not PDF.',
-				"Wisp also reads a KBC credit card's CSV file; KBC's pages do not describe its download.",
+				"You can also import a KBC credit card's CSV file; KBC's pages do not describe its download.",
 			],
 			file: 'CSV',
 		},
@@ -883,7 +883,7 @@ export const BANK_LIST: readonly Bank[] = [
 
 /** What to look for at a bank the list does not name. */
 export const OTHER_BANK_EXPORT_TEXT =
-	'Look first for a download named CAMT (camt.053), MT940 or OFX: Wisp reads those most reliably. If your bank offers only CSV or Excel, choose CSV, or Excel saved as .xlsx; old .xls files are not read. Never choose PDF. In the website or app, open your account, then its transaction list, set the widest date range the bank allows, and look for a Download or Export button, usually above the list. If you cannot find one, search the help section for "export" or "download transactions".';
+	'Look first for a download named CAMT (camt.053), MT940 or OFX: those are read most reliably. If your bank offers only CSV or Excel, choose CSV, or Excel saved as .xlsx; old .xls files are not read. Never choose PDF. In the website or app, open your account, then its transaction list, set the widest date range the bank allows, and look for a Download or Export button, usually above the list. If you cannot find one, search the help section for "export" or "download transactions".';
 
 /** The pick for a bank the list does not name ("Another bank"); no bank in `BANK_LIST` takes this id. */
 export const OTHER_BANK_ID = 'other';
@@ -930,5 +930,5 @@ export type CreateBankRequest = z.output<typeof createBankRequestSchema>;
 export type BankLogoErrorCode = 'bank_logo_not_found';
 
 export const BANK_LOGO_ERROR_MESSAGES: Record<BankLogoErrorCode, string> = {
-	bank_logo_not_found: "Wisp couldn't find this bank's logo.",
+	bank_logo_not_found: "Couldn't find this bank's logo.",
 };

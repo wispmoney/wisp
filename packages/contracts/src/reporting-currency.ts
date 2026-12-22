@@ -59,5 +59,5 @@ export const reportingCurrencyUpdateRequestSchema = z.object({
 export type ReportingCurrencyErrorCode = 'currency_unsupported';
 
 export const REPORTING_CURRENCY_ERROR_MESSAGES: Record<ReportingCurrencyErrorCode, string> = {
-	currency_unsupported: "Wisp can't convert amounts into this currency.",
+	currency_unsupported: "Can't convert amounts into this currency.",
 };

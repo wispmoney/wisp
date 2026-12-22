@@ -425,9 +425,7 @@ describe('BankingSyncService synchronization lock', () => {
 	it('records a retryable failure when loading accounts throws after RUNNING is persisted', async () => {
 		bankAccountRepository.find.mockRejectedValueOnce(new Error('database read failed'));
 
-		await expect(service.synchronizeAutomatically('connection-id')).rejects.toThrow(
-			"Wisp couldn't save this sync.",
-		);
+		await expect(service.synchronizeAutomatically('connection-id')).rejects.toThrow("Couldn't save this sync.");
 
 		expect(bankConnectionRepository.update).toHaveBeenCalledWith(
 			expect.objectContaining({

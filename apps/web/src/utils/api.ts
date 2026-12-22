@@ -133,7 +133,7 @@ export async function completePendingLogout() {
         throw new NetworkError();
       });
       if (!response.ok && response.status !== 401) {
-        throw new HttpError(response.status, 'Wisp could not confirm the logout.');
+        throw new HttpError(response.status, "Couldn't confirm the logout.");
       }
       writeStorage('local', PENDING_LOGOUT_KEY, null);
       unpersistedLogout = false;
@@ -198,7 +198,7 @@ async function request<T = unknown>(
   const isWrite = !['GET', 'HEAD'].includes(init?.method ?? 'GET');
   if (isWrite && !onlineManager.isOnline()) {
     if (init?.quiet) throw new NetworkError();
-    toast.error("Wisp can't save changes while it's unreachable.");
+    toast.error("Can't save changes while Wisp is unreachable.");
     throw toasted(new NetworkError());
   }
   const response = await fetch(url, {
