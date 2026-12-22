@@ -54,7 +54,6 @@
 		"no-restricted-imports",
 		"wisp/spy-seams"
 	],
-	"test/e2e/banking/report-periods.e2e.spec.ts": ["max-lines"],
 	"test/e2e/banking/report-scope.e2e.spec.ts": ["jest/no-conditional-expect", "max-lines", "wisp/spy-seams"],
 	"test/e2e/file-import/bank-import-disabled.e2e.spec.ts": ["no-restricted-imports"],
 	"test/e2e/file-import/bank-import-mapper.e2e.spec.ts": ["max-lines"],
