@@ -1,4 +1,4 @@
-import {type BankImportLayoutErrorCode, type BankImportLayoutProposal, INVALID_REQUEST_MESSAGE} from '@wisp/contracts';
+import {type BankImportLayoutErrorCode, type BankImportLayoutProposal} from '@wisp/contracts';
 
 import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
 import {invalidRequest} from '../../utils/auth-utils';
@@ -209,7 +209,31 @@ describe('Bank import column corrections', () => {
 		expect(await layoutTables().proposals.findOneByOrFail({id: proposed.id})).toEqual(before);
 	});
 
-	it('clears and sets an optional column, and refuses a correction with another file, without one or with a column used twice', async () => {
+	it.each([
+		{
+			problem: 'with another file',
+			file: CARD_CSV,
+			body: refusal('other_file', 'Choose the file these columns were worked out for.'),
+		},
+		{problem: 'without a file', file: null, body: invalidRequest('files', 'Send exactly one file.')},
+	])('refuses a correction $problem and keeps the proposal as it was', async ({file, body}) => {
+		const {agent} = await createOwner();
+		mapLayout.mockResolvedValueOnce(ANSWER.settlement);
+		const proposed = (await propose(agent, SETTLEMENT_CSV).expect(201)).body as BankImportLayoutProposal;
+		const before = await layoutTables().proposals.findOneByOrFail({id: proposed.id});
+		const request = agent
+			.post(`/bank-imports/layout-proposals/${proposed.id}/correct`)
+			.set('Origin', ORIGIN)
+			.field('mapping', JSON.stringify(proposed.mapping));
+		if (file) request.attach('files', file, 'upload-0.bin');
+
+		const refused = await request.expect(400);
+
+		expect(refused.body).toEqual(body);
+		expect(await layoutTables().proposals.findOneByOrFail({id: proposed.id})).toEqual(before);
+	});
+
+	it('clears and sets an optional column', async () => {
 		const {agent} = await createOwner();
 		mapLayout.mockResolvedValueOnce(ANSWER.settlement);
 		const settled = (await propose(agent, SETTLEMENT_CSV).expect(201)).body as BankImportLayoutProposal;
@@ -219,31 +243,6 @@ describe('Bank import column corrections', () => {
 			{field: 'amount', column: 4, header: 'Amount'},
 			{field: 'counterparty', column: 3, header: 'Merchant'},
 		]);
-		const settledBefore = await layoutTables().proposals.findOneByOrFail({id: settled.id});
-		const otherFile = await correct(agent, settled.id, CARD_CSV, settled.mapping).expect(400);
-		expect(otherFile.body).toEqual(refusal('other_file', 'Choose the file these columns were worked out for.'));
-		const withoutFile = await agent
-			.post(`/bank-imports/layout-proposals/${settled.id}/correct`)
-			.set('Origin', ORIGIN)
-			.field('mapping', JSON.stringify(CARD_MAPPING))
-			.expect(400);
-		expect(withoutFile.body).toEqual({
-			statusCode: 400,
-			code: 'invalid_request',
-			message: INVALID_REQUEST_MESSAGE,
-			fields: [{field: 'files', rule: 'Send exactly one file.'}],
-		});
-		const refused = await correct(agent, settled.id, SETTLEMENT_CSV, {
-			...settled.mapping,
-			columns: [...settled.mapping.columns, {field: 'description', column: 2}],
-		}).expect(400);
-		expect(refused.body).toEqual({
-			statusCode: 400,
-			code: 'column_used_twice',
-			column: 2,
-			message: 'Column 2 is chosen twice. Choose one thing for each column.',
-		});
-		expect(await layoutTables().proposals.findOneByOrFail({id: settled.id})).toEqual(settledBefore);
 		const withoutSettlement = settled.mapping.columns.filter(({field}) => field !== 'settlementDate');
 		const cleared = await correct(agent, settled.id, SETTLEMENT_CSV, {
 			...settled.mapping,

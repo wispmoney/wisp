@@ -2,12 +2,11 @@ import TestAgent from 'supertest/lib/agent';
 
 import {createZip} from '../../fixtures/statement-file.fixture';
 import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
-import {expectInvalidField} from '../../utils/auth-utils';
 import {addBankAccount, importTables, ownerRows} from '../../utils/bank-import-data';
 import {debit, localAccountStatement} from '../../utils/bank-import-files';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {ANSWER, BALANCE_CSV, HEADERLESS_CSV, WORKBOOK} from '../../utils/layout-answers';
-import {confirm, layoutRefusal, mapLayout, propose, saveLayout} from '../../utils/layout-proposal-utils';
+import {confirm, mapLayout, propose, saveLayout} from '../../utils/layout-proposal-utils';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner, storeBankData} from '../../utils/owner';
 
@@ -344,19 +343,6 @@ describe('Bank import with saved layouts', () => {
 			dateCheck: {written: '02/03/2026', date: '2026-03-02'},
 			preview: {accounts: [], totals: [{currency: 'EUR', moneyIn: '1800.00', moneyOut: '677.60'}]},
 		});
-		await confirm(agent, proposed.body.id, {bankName: 'Example Bank'}).expect(
-			400,
-			layoutRefusal(400, 'currency_needed'),
-		);
-		expectInvalidField(
-			await confirm(agent, proposed.body.id, {bankName: '', currency: 'HRK'}).expect(400),
-			'bankName',
-		);
-		expectInvalidField(
-			await confirm(agent, proposed.body.id, {bankName: 'Example Bank', currency: 'hrk'}).expect(400),
-			'currency',
-		);
-		await confirm(agent, proposed.body.id, {bankName: `Example  ${'B'.repeat(52)}`, currency: 'HRK'}).expect(400);
 		await confirm(agent, proposed.body.id, {bankName: 'Example Bank', currency: 'HRK'}).expect(201);
 
 		const {

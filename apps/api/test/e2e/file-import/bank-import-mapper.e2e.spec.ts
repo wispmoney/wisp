@@ -186,9 +186,24 @@ describe('Bank import column mapper', () => {
 			{code: 'invalid_request', fields: [{field: 'bankName', rule: 'Must contain 1 to 60 characters.'}]},
 		],
 		[
+			'with an empty bank name',
+			{bankName: '', currency: 'HRK'},
+			{code: 'invalid_request', fields: [{field: 'bankName', rule: 'Must contain 1 to 60 characters.'}]},
+		],
+		[
+			'under a name one character too long with its double space',
+			{bankName: `Example  ${'B'.repeat(52)}`, currency: 'HRK'},
+			{code: 'invalid_request', fields: [{field: 'bankName', rule: 'Must contain 1 to 60 characters.'}]},
+		],
+		[
 			'under a name longer than Wisp stores',
 			{bankName: '\u2708\ufe0f'.repeat(31), currency: 'EUR'},
 			{code: 'invalid_request', fields: [{field: 'bankName', rule: 'Must contain 1 to 60 characters.'}]},
+		],
+		[
+			'in a currency written in lower case',
+			{bankName: 'Example Card', currency: 'hrk'},
+			{code: 'invalid_request', fields: [{field: 'currency', rule: expect.any(String)}]},
 		],
 		[
 			'in a currency that does not exist',
@@ -514,7 +529,7 @@ describe('Bank import column mapper', () => {
 		{bankName: 'Ｒｅｖｏｌｕｔ', bank: 'Revolut'},
 		{bankName: 'rabobank', bank: 'Rabobank'},
 	])(
-		"refuses the bank name $bankName for a layout without accounts, since $bank's own files name no account",
+		"refuses the bank name $bankName for a layout without accounts, since $bank's own files name no account, and takes another name",
 		async ({bankName, bank}) => {
 			const {id: ownerId, agent} = await createOwner();
 			mapLayout.mockResolvedValueOnce(ANSWER.balance);
@@ -529,17 +544,16 @@ describe('Bank import column mapper', () => {
 				message: `${bank}'s own exports already import into your ${bank} accounts. Name this bank differently.`,
 			});
 			expect(await layoutTables().layouts.countBy({accountId: ownerId})).toBe(0);
+			await confirm(agent, proposed.body.id, {bankName: `${bank} Example`, currency: 'GBP'}).expect(201);
 		},
 	);
 
-	it('saves a layout under a name that only contains a reserved one, and one whose file names its account under any name', async () => {
+	it("saves a layout under a reserved bank's name when its file names its account", async () => {
 		const {agent} = await createOwner();
-		mapLayout.mockResolvedValueOnce(ANSWER.balance);
-		const proposed = await propose(agent, BALANCE_CSV).expect(201);
-		await confirm(agent, proposed.body.id, {bankName: 'Revolut Example', currency: 'GBP'}).expect(201);
 		mapLayout.mockResolvedValueOnce(ANSWER.debitCredit);
-		const named = await propose(agent, DEBIT_CREDIT_CSV).expect(201);
-		await confirm(agent, named.body.id, {bankName: 'Rabobank'}).expect(201);
+		const proposed = await propose(agent, DEBIT_CREDIT_CSV).expect(201);
+
+		await confirm(agent, proposed.body.id, {bankName: 'Rabobank'}).expect(201);
 	});
 
 	it('refuses to save a layout too large to send to the file reader with the others', async () => {
