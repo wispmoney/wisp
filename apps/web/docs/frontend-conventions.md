@@ -26,7 +26,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 - A write shows as saved once the server confirms it. Refreshing the rest may fail on its own without calling the save failed. After a lost connection, find out if it arrived before offering another: a correction resends itself under the same save id, locked as sent until answered (`useCorrectionAttempt`).
 - An edit whose result shows where it was made shows progress and outcome on the control and its status line.
 - A flow that can fail asserts its failure message appears exactly once.
-- One corrected transaction offers Undo in its open details, without a toast, until the API's end time. A bulk edit offers it in a toast and then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Every other reversible choice (hide, unlink, dismiss) also needs a lasting way back on the affected row (for a hidden account, its page).
+- One corrected transaction offers Undo in its open details, without a toast, until the API's end time. A bulk edit offers it in a toast, then in the Transactions menu (`src/features/banking/api/last-bulk-edit.ts`). Every other reversible choice (hide, unlink, dismiss) also needs a lasting way back on the affected row (for a hidden account, its page).
 - Stepped sheets use `StepFrame` (`src/components/shared/step-frame.tsx`). The Add data sheet loads on first use, then stays mounted.
 
 ## Merchant logo tiles
