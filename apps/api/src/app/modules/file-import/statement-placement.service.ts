@@ -23,6 +23,7 @@ import {previewOfRows, previewRow} from './bank-import-layout.service';
 import {BankImportRefusalError} from './bank-import-refusal.error';
 import {importRequestError} from './bank-import-request.error';
 import {findMatchCandidates} from './match-candidates';
+import {findOwnedAccounts, isFileAccount} from './owned-records';
 import {NormalizedRow, NormalizedStatement} from './parsers/parse-result';
 import {toMatchRow} from './statement-chain';
 
@@ -363,23 +364,6 @@ function inSyncedAccount(rows: AccountRows, account: BankAccount, known: boolean
 function inFileAccount(rows: AccountRows, account: BankAccount | null, filedUnder = rows): PlannedStatement {
 	const namedByReader = filedUnder.iban !== null && filedUnder.learnedBank === null;
 	return {rows, account, filedUnder, matching: namedByReader ? 'statementBetweenNumberings' : 'plainStatement'};
-}
-
-function isFileAccount({bankConnection}: BankAccount): boolean {
-	return bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE;
-}
-
-async function findOwnedAccounts(
-	manager: EntityManager,
-	ownerId: Account['id'],
-	ids: readonly BankAccount['id'][],
-): Promise<Map<BankAccount['id'], BankAccount>> {
-	if (ids.length === 0) return new Map();
-	const accounts = await manager.getRepository(BankAccount).find({
-		where: {id: In([...new Set(ids)]), bankConnection: {accountId: ownerId}},
-		relations: {bankConnection: true},
-	});
-	return new Map(accounts.map((account) => [account.id, account]));
 }
 
 async function createAccount(

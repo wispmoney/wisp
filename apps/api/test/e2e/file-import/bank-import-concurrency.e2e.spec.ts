@@ -1,5 +1,6 @@
 import type {BankImportSummary} from '@wisp/contracts';
 import Redis from 'ioredis';
+import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
 import {REDIS} from '@core/redis/redis.constants';
@@ -17,6 +18,7 @@ import {
 	fileConnection,
 	importTables,
 	moveToConnection,
+	removeImport,
 	resolveRow,
 	setBalance,
 } from '../../utils/bank-import-data';
@@ -266,6 +268,49 @@ describe('Bank imports alongside other writes', () => {
 		expect(await importTables().imports.findOneBy({id: importId})).not.toBeNull();
 		expect(await importTables().transactions.countBy({importId})).toBe(1);
 		expect(await importTables().doubtfulRows.findOneByOrFail({id: doubtfulId})).toMatchObject({resolution: null});
+	});
+
+	const removeFiles = (agent: TestAgent, fileConnectionId: string) =>
+		agent.delete(`/bank-connections/${fileConnectionId}`).send({confirmation: 'DELETE'}).expect(204);
+
+	it.each(['answer', 'add'] as const)(
+		'says the row is not found when the imported files are removed while the %s waits for its locks, its account by then back at its bank',
+		async (action) => {
+			const {agent, synced, fileAccountId, fileConnectionId, importId, doubtfulId, removedId, addBack} =
+				await keptAccountWithRemovedRow();
+			const filesRemoved = watchLeaseAttempts(synced.connectionId, async () => {
+				await moveToConnection(fileAccountId, synced.connectionId);
+				await removeFiles(agent, fileConnectionId);
+			});
+			try {
+				const reply =
+					action === 'add'
+						? await addBack()
+						: await resolveRow(agent, importId, doubtfulId, {decision: 'new'});
+				expect(reply.body).toMatchObject({code: 'row_not_found'});
+				expect(reply.status).toBe(404);
+			} finally {
+				filesRemoved.stop();
+			}
+			const kept = await importTables().doubtfulRows.findOneByOrFail({
+				id: action === 'add' ? removedId : doubtfulId,
+			});
+			expect(kept).toMatchObject({resolution: null});
+			expect(await importTables().transactions.countBy({bankAccountId: fileAccountId})).toBe(2);
+		},
+	);
+
+	it('removes the rows an import added to a synced account when the imported files are removed while the removal waits for its locks', async () => {
+		const {agent, synced, fileConnectionId, importId} = await keptAccountWithRemovedRow();
+		expect(await importTables().transactions.countBy({bankAccountId: synced.id})).toBe(1);
+		const filesRemoved = watchLeaseAttempts(synced.connectionId, () => removeFiles(agent, fileConnectionId));
+		try {
+			await removeImport(agent, importId);
+		} finally {
+			filesRemoved.stop();
+		}
+		expect(await importTables().imports.findOneBy({id: importId})).toBeNull();
+		expect(await importTables().transactions.countBy({bankAccountId: synced.id})).toBe(0);
 	});
 
 	it('waits for a running sync of the account and refuses an import or its removal while it keeps running', async () => {

@@ -21,6 +21,7 @@ import {BankImport} from './bank-import.entity';
 import {BankImportService} from './bank-import.service';
 import {BankRequest} from './bank-request.entity';
 import {BankRequestService} from './bank-request.service';
+import {ExistingImportActionsService} from './existing-import-actions.service';
 import {ImportedRowRecordsService} from './imported-row-records.service';
 import {LayoutMapper} from './mapper/layout-mapper';
 import {ParseRunnerService} from './runner/parse-runner.service';
@@ -45,6 +46,7 @@ import {StatementPlacementService} from './statement-placement.service';
 	providers: [
 		BankImportService,
 		BankImportLayoutService,
+		ExistingImportActionsService,
 		ImportedRowRecordsService,
 		LayoutMapper,
 		ParseRunnerService,

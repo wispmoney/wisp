@@ -6,7 +6,6 @@ import {rawQuery} from '@core/database/raw-query';
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
-import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
 import {BATCH_WRITE_CHUNK_SIZE, chunkArray} from '@modules/banking/banking.utils';
 import {restoreRows, whileTransactionExistsSql} from '@modules/banking/join-undo/restore-rows';
@@ -25,7 +24,7 @@ import {BankImportDoubtfulRow} from './bank-import-doubtful-row.entity';
 import {importRequestError} from './bank-import-request.error';
 import {BankImport} from './bank-import.entity';
 import {ownedImportSql} from './owned-import-sql';
-import type {NormalizedRow} from './parsers/parse-result';
+import {toImportedRowSnapshot} from './row-conversion';
 
 @Injectable()
 export class ImportedRowRecordsService implements ImportedRowRecords {
@@ -474,27 +473,6 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 			[ownerId, from, into],
 		);
 	}
-}
-
-function toImportedRowSnapshot(transaction: BankTransaction): NormalizedRow {
-	const decimal = (value: string | null) => value?.replace(/^(-?\d+\.\d{2}\d*?)0+$/, '$1') ?? null;
-	return {
-		bookingDate: transaction.bookingDateFilled ? null : transaction.bookingDate,
-		valueDate: transaction.valueDate,
-		transactionDate: transaction.transactionDate,
-		amount: decimal(transaction.amount)!,
-		creditDebitIndicator: transaction.creditDebitIndicator === 'CRDT' ? 'CRDT' : 'DBIT',
-		currency: transaction.currency,
-		balanceAfter: decimal(transaction.balanceAfterAmount),
-		bankReference: transaction.entryReference,
-		counterpartyName: transaction.counterpartyName,
-		counterpartyIban: transaction.counterpartyIban,
-		remittanceInformation: transaction.remittanceInformation,
-		description: transaction.description,
-		bankTransactionCode: transaction.bankTransactionCode,
-		bankTransactionSubCode: transaction.bankTransactionSubCode,
-		referenceNumber: transaction.referenceNumber,
-	};
 }
 
 async function findImportsWithOtherFileAccounts(
