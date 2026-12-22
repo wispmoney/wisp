@@ -232,4 +232,5 @@ test('More lists Select transactions and Export this view as 44px items', async 
   await select.tap();
   await expect(menu).toBeHidden();
   await expect(bulkEditing(page).count).toHaveText('0 selected');
+  await expect(bulkEditing(page).cancel).toBeFocused();
 });

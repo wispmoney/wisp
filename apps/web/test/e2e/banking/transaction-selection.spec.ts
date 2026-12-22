@@ -15,6 +15,7 @@ import {
   test,
   transactionDetails,
   transactionList,
+  transactionsMenu,
 } from '../../fixtures';
 import {nextFrames} from '../../utils/bank-refresh';
 import {
@@ -150,6 +151,12 @@ test.describe('on a computer', () => {
     await page.keyboard.press('Enter');
     await expect(bulk.bar).toHaveCount(0);
     await expect(bulk.start).toBeFocused();
+
+    const menu = transactionsMenu(page);
+    await menu.open();
+    await menu.select.click();
+    await expect(menu.select).toHaveCount(0);
+    await expect(bulk.cancel).toBeFocused();
   });
 
   test('while rows are picked, a row focused at the bottom of the page stays above the bar', async ({

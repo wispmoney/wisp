@@ -76,7 +76,8 @@ test('while the list of another filter loads nothing can be selected, and then A
     await expect(list.rows).toHaveCount(3);
     await expect(bulk.start).toBeDisabled();
     await rowParts(list.rows.first()).root.hover();
-    await rowParts(list.rows.first()).select.click();
+    const circle = await boxOf(rowParts(list.rows.first()).select);
+    await page.mouse.click(circle.x + circle.width / 2, circle.y + circle.height / 2);
     await rowParts(list.rows.first()).open.focus();
     await page.keyboard.press('Shift+Space');
     await menu.open();

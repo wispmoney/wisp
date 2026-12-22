@@ -159,7 +159,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     flushSync(selection.selectNone);
     const cancel = cancelPicking.current!;
     cancel.focus({preventScroll: true});
-    requestAnimationFrame(() => cancel.focus({preventScroll: true}));
     if (transactionId) closeTransaction(false, cancel);
   };
   const sayTooMany = () =>
@@ -385,7 +384,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           isEmpty={rows.length === 0}
           canSelect={isListCurrent}
           disabled={picking}
-          onSelect={() => pickNone(startButton.current)}
+          onSelect={() => requestAnimationFrame(() => pickNone(startButton.current))}
         />
       </div>
     </header>
