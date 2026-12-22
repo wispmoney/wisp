@@ -22,7 +22,13 @@ import {
 	uniqueEmail,
 	uniquePassword,
 } from '../../utils/auth-utils';
-import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {
+	CHROME_ON_WINDOWS,
+	EmailUtils,
+	FIREFOX_ON_LINUX,
+	MAILPIT_API_URL,
+	SECURITY_EMAIL_TIME_ZONE,
+} from '../../utils/email-utils';
 
 describe('AuthController - Reset Password', () => {
 	let mailpitApiUrl: string;
@@ -130,6 +136,9 @@ describe('AuthController - Reset Password', () => {
 
 		it('resets the password, ends sessions, logins in progress and personal access tokens, and emails the account with a valid reset token', async () => {
 			const agent = await loginAgent(httpServer, PW_RESET_ACCOUNT_EMAIL, currentPassword);
+			await agent.patch('/accounts/me').send({timeZone: SECURITY_EMAIL_TIME_ZONE}).expect(200);
+			await requestReset(PW_RESET_ACCOUNT_EMAIL).set('User-Agent', FIREFOX_ON_LINUX).expect(204);
+			resetToken = await EmailUtils.getToken(PW_RESET_ACCOUNT_EMAIL, mailpitApiUrl);
 			const {body: pat} = await agent
 				.post('/personal-access-tokens')
 				.set('Origin', 'http://localhost:5173')
@@ -142,7 +151,7 @@ describe('AuthController - Reset Password', () => {
 			const newPassword = uniquePassword();
 			const resetFrom = Date.now();
 
-			await verifyReset({token: resetToken, newPassword}).expect(204);
+			await verifyReset({token: resetToken, newPassword}).set('User-Agent', CHROME_ON_WINDOWS).expect(204);
 			expect(await lateLogin.finish()).toBe(200);
 			await agent.get('/accounts/me').expect(401);
 			await lateLogin.agent.get('/accounts/me').expect(401);
@@ -153,7 +162,11 @@ describe('AuthController - Reset Password', () => {
 				PASSWORD_CHANGED_SUBJECT,
 			);
 			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(
-				EmailUtils.getPasswordChangedBody(PW_RESET_ACCOUNT_EMAIL, webUrl),
+				EmailUtils.getPasswordChangedBody(
+					PW_RESET_ACCOUNT_EMAIL,
+					webUrl,
+					EmailUtils.expectMomentLineSince(notice?.Text, resetFrom, 'Chrome on Windows 10'),
+				),
 			);
 
 			await login(currentPassword).expect(401);

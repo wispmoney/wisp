@@ -18,7 +18,7 @@ import {
 	stopListening,
 	uniquePassword,
 } from '../../utils/auth-utils';
-import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {EmailUtils, FIREFOX_ON_LINUX, MAILPIT_API_URL, SECURITY_EMAIL_TIME_ZONE} from '../../utils/email-utils';
 
 describe('AuthController - Change password', () => {
 	let httpServer: Server;
@@ -60,9 +60,14 @@ describe('AuthController - Change password', () => {
 				currentPassword: PW_CHANGE_ACCOUNT_PASSWORD,
 				newPassword: newPassword,
 			};
+			await agent.patch('/accounts/me').send({timeZone: SECURITY_EMAIL_TIME_ZONE}).expect(200);
 			const changedFrom = Date.now();
 
-			await agent.post('/auth/change-password').send(changePasswordDto).expect(204);
+			await agent
+				.post('/auth/change-password')
+				.set('User-Agent', FIREFOX_ON_LINUX)
+				.send(changePasswordDto)
+				.expect(204);
 
 			await request(httpServer).get('/bank-transactions').auth(pat.token, {type: 'bearer'}).expect(401);
 			const notice = await EmailUtils.findEmailByRecipient(
@@ -74,6 +79,7 @@ describe('AuthController - Change password', () => {
 				EmailUtils.getPasswordChangedBody(
 					PW_CHANGE_ACCOUNT_EMAIL,
 					getApp().get(ConfigurationService).get('WEB_BASE_URL'),
+					EmailUtils.expectMomentLineSince(notice?.Text, changedFrom, 'Firefox on Linux'),
 				),
 			);
 			const resetResponse = await request(httpServer)

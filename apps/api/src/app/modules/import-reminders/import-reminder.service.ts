@@ -31,6 +31,7 @@ import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.
 
 export const IMPORT_REMINDER_SUBJECT = 'Time to import your bank statement';
 const reminderNotFound = () => WispError.family(IMPORT_REMINDER_ERROR_MESSAGES)(404, 'import_reminder_not_found');
+const IMPORT_PATH = '/import';
 const REMINDER_OFF_PATH = '/reminder-off';
 const SEND_FROM_HOUR = 9;
 const SEND_MINUTE = 5;
@@ -227,7 +228,7 @@ export class ImportReminderService implements OnModuleInit {
 			if (affected === 0) continue;
 			try {
 				await this.emailService.send(
-					{to: row.email, subject: IMPORT_REMINDER_SUBJECT, text: this.reminderText(row)},
+					this.reminderEmail(row),
 					row.accountId,
 					`import-reminder:${row.id}:${today}`,
 				);
@@ -276,20 +277,19 @@ export class ImportReminderService implements OnModuleInit {
 		};
 	}
 
-	private reminderText(row: DueRow): string {
+	private reminderEmail(row: DueRow) {
 		const webBaseUrl = this.configurationService.get('WEB_BASE_URL');
-		const account = accountName(row);
-		return [
-			`It's time to import the newest statement for ${account}.`,
-			'',
-			`Download the statement file from your bank's website and add it in Wisp:`,
-			createWebUrl('/', webBaseUrl),
-			'',
-			`This reminder comes on day ${row.day} of each month. It stops after two reminders in a row with no import, and starts again with your next import.`,
-			'',
-			'Turn off this reminder:',
-			`${createWebUrl(REMINDER_OFF_PATH, webBaseUrl)}#${row.token}`,
-			'',
-		].join('\n');
+		return {
+			to: row.email,
+			subject: IMPORT_REMINDER_SUBJECT,
+			template: 'import-reminder',
+			context: {
+				subject: IMPORT_REMINDER_SUBJECT,
+				account: accountName(row),
+				day: row.day,
+				importUrl: createWebUrl(IMPORT_PATH, webBaseUrl),
+				turnOffUrl: `${createWebUrl(REMINDER_OFF_PATH, webBaseUrl)}#${row.token}`,
+			},
+		};
 	}
 }

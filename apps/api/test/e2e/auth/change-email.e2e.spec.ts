@@ -10,8 +10,8 @@ import {DataSource} from 'typeorm';
 import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
 import {AccountService} from '@modules/account/account.service';
+import {EMAIL_CHANGED_SUBJECT} from '@modules/account/security-email.service';
 import {
-	EMAIL_CHANGED_SUBJECT,
 	EMAIL_CHANGE_ATTEMPT_SUBJECT,
 	EMAIL_CHANGE_VERIFICATION_SUBJECT,
 	EmailVerifierService,
@@ -19,7 +19,6 @@ import {
 
 import {
 	EMAIL_CHANGE_ACCOUNT_EMAIL,
-	EMAIL_CHANGE_ACCOUNT_NAME,
 	EMAIL_CHANGE_ACCOUNT_PASSWORD,
 	VERIFIED_ACCOUNT_EMAIL,
 	VERIFIED_ACCOUNT_PASSWORD,
@@ -27,7 +26,7 @@ import {
 import {getApp, loginAgent} from '../../setup/e2e.setup';
 import {UUID_REGEX} from '../../types/regex.constants';
 import {createVerifiedAccount, expectValidationMessage, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
-import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {EmailUtils, FIREFOX_ON_LINUX, MAILPIT_API_URL, SECURITY_EMAIL_TIME_ZONE} from '../../utils/email-utils';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 const VERIFICATION_CODE_INVALID = {
@@ -261,7 +260,13 @@ describe('AuthController - Change email', () => {
 			expect(expiresIn).toBeGreaterThan(0);
 			expect(expiresIn).toBeLessThanOrEqual(ms(emailVerificationExpiration as ms.StringValue));
 
-			await verifyChange(agent, {token, email: newEmailAddress}).expect(204);
+			await agent
+				.patch('/accounts/me')
+				.set('Origin', webOrigin)
+				.send({timeZone: SECURITY_EMAIL_TIME_ZONE})
+				.expect(200);
+			const changedFrom = Date.now();
+			await verifyChange(agent, {token, email: newEmailAddress}).set('User-Agent', FIREFOX_ON_LINUX).expect(204);
 
 			await expectAccountEmail(newEmailAddress);
 			accountEmail = newEmailAddress;
@@ -275,7 +280,12 @@ describe('AuthController - Change email', () => {
 
 			const notice = await EmailUtils.findEmailByRecipient(previousEmail, mailpitApiUrl, EMAIL_CHANGED_SUBJECT);
 			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(
-				EmailUtils.getEmailChangedBody(EMAIL_CHANGE_ACCOUNT_NAME, previousEmail, newEmailAddress, webUrl),
+				EmailUtils.getEmailChangedBody(
+					previousEmail,
+					newEmailAddress,
+					webUrl,
+					EmailUtils.expectMomentLineSince(notice?.Text, changedFrom, 'Firefox on Linux'),
+				),
 			);
 		});
 
@@ -288,7 +298,7 @@ describe('AuthController - Change email', () => {
 			const newerEmail = uniqueEmail();
 			const check = pauseEmailCheck(accounts);
 			try {
-				const confirming = verifier.verifyEmailChange(account!, token, newEmailAddress);
+				const confirming = verifier.verifyEmailChange(account!, token, newEmailAddress, undefined);
 				await check.entered;
 				let requestCompleted = false;
 				const requesting = verifier

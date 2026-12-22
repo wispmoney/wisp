@@ -1,4 +1,4 @@
-import {Inject, Injectable, Logger} from '@nestjs/common';
+import {Inject, Injectable} from '@nestjs/common';
 import type {PendingEmailChange as PendingEmailChangeResponse} from '@wisp/contracts';
 import Redis from 'ioredis';
 import ms from 'ms';
@@ -13,6 +13,7 @@ import {REDIS} from '@core/redis/redis.constants';
 import {Account} from '@modules/account/account.entity';
 import {AccountService, isUniqueViolation} from '@modules/account/account.service';
 import {addressInUseNoticesKey, emailChangeKey, hashSecret, signupCodeKey} from '@modules/account/auth-secret-keys';
+import {SecurityEmailService} from '@modules/account/security-email.service';
 import {TwoFactorService} from '@modules/account/two-factor.service';
 
 import {PasswordResetService} from './password-reset.service';
@@ -22,9 +23,8 @@ type PendingEmailChange = {tokenHash: string; email: Account['email']};
 export const verificationCodeInvalid = () => authError(400, 'verification_code_invalid');
 
 export const EMAIL_CHANGE_VERIFICATION_SUBJECT = 'Confirm your new Wisp email';
-export const EMAIL_CHANGED_SUBJECT = 'Your Wisp email was changed';
 export const SIGN_UP_ATTEMPT_SUBJECT = 'You already have a Wisp account';
-export const EMAIL_CHANGE_ATTEMPT_SUBJECT = 'Someone tried to use your email on another Wisp account';
+export const EMAIL_CHANGE_ATTEMPT_SUBJECT = 'This email already has a Wisp account';
 
 const ADDRESS_IN_USE_NOTICE_WINDOWS = [
 	{limit: 1, windowMs: 60 * 60 * 1000},
@@ -48,7 +48,6 @@ return 0
 
 @Injectable()
 export class EmailVerifierService {
-	private readonly logger = new Logger(EmailVerifierService.name);
 	private readonly EXPIRATION_SECONDS: number;
 	private readonly EXPIRATION_TEXT: string;
 	private readonly REDIS_KEY;
@@ -63,6 +62,7 @@ export class EmailVerifierService {
 		private readonly passwordResetService: PasswordResetService,
 		private readonly limiter: SlidingWindowLimiter,
 		private readonly twoFactorService: TwoFactorService,
+		private readonly securityEmailService: SecurityEmailService,
 	) {
 		const expirationMs = ms(this.configService.get('EMAIL_VERIFICATION_EXPIRATION') as ms.StringValue);
 		this.EXPIRATION_SECONDS = Math.floor(expirationMs / 1000);
@@ -169,7 +169,12 @@ export class EmailVerifierService {
 		);
 	}
 
-	async verifyEmailChange(account: Account, token: string, newEmail: Account['email']): Promise<void> {
+	async verifyEmailChange(
+		account: Account,
+		token: string,
+		newEmail: Account['email'],
+		userAgent: string | undefined,
+	): Promise<void> {
 		const previousAccount = await this.accountService.withLockedAccount(account.id, async (current, repository) => {
 			const key = emailChangeKey(this.REDIS_KEY, account.id);
 			const pending = await this._getPendingEmailChange(key);
@@ -192,20 +197,9 @@ export class EmailVerifierService {
 
 		await this.passwordResetService.revokeForAccount(account.id);
 
-		try {
-			await this.emailService.send(
-				{
-					to: previousAccount.email,
-					subject: EMAIL_CHANGED_SUBJECT,
-					template: 'email-changed',
-					context: {name: previousAccount.name, oldEmail: previousAccount.email, newEmail},
-				},
-				account.id,
-			);
-		} catch {
-			this.logger.warn('Email changed, but the old-address notification could not be queued.');
-		}
+		await this.securityEmailService.emailChanged(previousAccount, newEmail, userAgent);
 	}
+
 	async findPendingEmailChange(accountId: Account['id']): Promise<PendingEmailChangeResponse> {
 		const key = emailChangeKey(this.REDIS_KEY, accountId);
 		const pending = await this._getPendingEmailChange(key);

@@ -246,6 +246,16 @@ test('the same forms pass and fail in CSS, `#` languages, SQL, HTML and Handleba
   );
 });
 
+test("accepts Outlook's conditional markup and still checks the comments beside it", () => {
+  assert.deepEqual(
+    run({
+      'emails/layout.hbs':
+        '<!--[if mso]>\n<style>p { color: red; }</style>\n<![endif]-->\n<!-- Adds one. -->\n',
+    }).map((problem) => problem.split(': ')[0]),
+    ['emails/layout.hbs:4'],
+  );
+});
+
 test('accepts shebangs, shellcheck directives and the version after a pinned action', () => {
   assert.deepEqual(
     run({

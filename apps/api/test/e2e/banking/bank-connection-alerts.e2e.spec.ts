@@ -188,7 +188,7 @@ describe('Bank connection email alerts', () => {
 		await scanAndDeliver();
 
 		const [message] = await expectMessages(OWNER_EMAIL, 1);
-		expect(message.Subject).toBe(`Wisp can't sync ${BANK_NAME}`);
+		expect(message.Subject).toBe(`Can't sync ${BANK_NAME}`);
 		expect((await connections.findOneByOrFail({id: connection.id})).syncAlertFor).toEqual(lastSyncedAt);
 	});
 
@@ -212,10 +212,10 @@ describe('Bank connection email alerts', () => {
 		await scanAndDeliver();
 
 		const [message] = await expectMessages(OWNER_EMAIL, 1);
-		expect(message.Subject).toBe(`Wisp can't sync ${BANK_NAME}`);
+		expect(message.Subject).toBe(`Can't sync ${BANK_NAME}`);
 		expect(message.Text).toContain(`The access you gave Wisp to ${BANK_NAME} has ended.`);
 		expect(oneLine(message.Text)).toContain(
-			`The last successful sync was on ${ownerTime(connection.lastSyncedAt!)}.`,
+			`The last successful sync was on ${ownerTime(connection.lastSyncedAt!)}. Reconnect the bank to sync again.`,
 		);
 	});
 
@@ -229,7 +229,9 @@ describe('Bank connection email alerts', () => {
 		await scanAndDeliver();
 
 		const [message] = await expectMessages(OWNER_EMAIL, 1);
-		expect(message.Text).toContain("It hasn't completed a sync since you connected it.");
+		expect(oneLine(message.Text)).toContain(
+			"It hasn't synced since you connected it. Open your bank connections to see if you need to reconnect.",
+		);
 	});
 
 	it('alerts about a new broken-sync episode only after a successful sync', async () => {
@@ -295,7 +297,7 @@ describe('Bank connection email alerts', () => {
 		await scanAndDeliver();
 		await scanAndDeliver();
 		const [message] = await expectMessages(OWNER_EMAIL, 1);
-		expect(message.Subject).toBe(`Wisp can't sync ${BANK_NAME}`);
+		expect(message.Subject).toBe(`Can't sync ${BANK_NAME}`);
 	});
 
 	it('retries only the alert whose email could not be queued', async () => {
@@ -315,7 +317,7 @@ describe('Bank connection email alerts', () => {
 
 		const messages = await expectMessages(OWNER_EMAIL, 2);
 		expect(messages.map((message) => message.Subject).sort()).toEqual([
-			`Wisp can't sync ${BANK_NAME}`,
+			`Can't sync ${BANK_NAME}`,
 			`Your ${BANK_NAME} connection to Wisp ends soon`,
 		]);
 	});
