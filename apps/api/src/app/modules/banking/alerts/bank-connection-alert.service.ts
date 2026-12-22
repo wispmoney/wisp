@@ -8,6 +8,7 @@ import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
 import {EmailService} from '@core/email/email.service';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
+import {formatDateTime} from '@core/time/format-date-time';
 import {Account} from '@modules/account/account.entity';
 import {PushNotificationService} from '@modules/notifications/push-notification.service';
 
@@ -43,7 +44,6 @@ const MARKER_UPDATES: Record<BankConnectionAlert, (episode: Date) => QueryDeepPa
 	[BANK_CONNECTION_ALERTS.CONSENT_FINAL]: () => ({consentFinalAlertFor: () => '"consentValidUntil"'}),
 	[BANK_CONNECTION_ALERTS.SYNC_BROKEN]: (episode) => ({syncAlertFor: episode}),
 };
-const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
 
 @Injectable()
 export class BankConnectionAlertService implements OnModuleInit {
@@ -190,10 +190,10 @@ export class BankConnectionAlertService implements OnModuleInit {
 				bankConnectionsUrl: createWebUrl('/accounts', this.configurationService.get('WEB_BASE_URL')),
 				...(isSyncAlert
 					? {
-							reason: describeSyncProblem(connection),
+							...describeSyncProblem(connection),
 							lastSyncDescription: connection.lastSuccessfulSyncAt
 								? `The last successful sync was on ${formatDateTime(connection.lastSuccessfulSyncAt, account.timeZone)}.`
-								: "It hasn't completed a sync since you connected it.",
+								: "It hasn't synced since you connected it.",
 						}
 					: {consentEndsOn: formatDateTime(connection.consentValidUntil as Date, account.timeZone)}),
 			},
@@ -201,30 +201,16 @@ export class BankConnectionAlertService implements OnModuleInit {
 	}
 }
 
-function describeSyncProblem(connection: BankConnection): string {
+function describeSyncProblem(connection: BankConnection): {reason: string; nextStep: string} {
 	if (connection.status === BANK_CONNECTION_STATUSES.EXPIRED) {
-		return `The access you gave Wisp to ${connection.aspspName} has ended.`;
+		return {
+			reason: `The access you gave Wisp to ${connection.aspspName} has ended.`,
+			nextStep: 'Reconnect the bank to sync again.',
+		};
 	}
+	const nextStep = 'Open your bank connections to see if you need to reconnect.';
 	if (connection.syncStatus === BANK_SYNC_STATUSES.RATE_LIMITED) {
-		return `${connection.aspspName} is limiting how often Wisp can fetch data.`;
+		return {reason: `${connection.aspspName} is limiting how often Wisp can fetch data.`, nextStep};
 	}
-	return 'Recent syncs failed.';
-}
-
-function formatDateTime(value: Date, timeZone: Account['timeZone']): string {
-	let format = dateTimeFormats.get(timeZone);
-	if (!format) {
-		format = new Intl.DateTimeFormat('en-GB', {
-			timeZone,
-			day: 'numeric',
-			month: 'long',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit',
-			hourCycle: 'h23',
-			timeZoneName: 'short',
-		});
-		dateTimeFormats.set(timeZone, format);
-	}
-	return format.format(value);
+	return {reason: 'Recent syncs failed.', nextStep};
 }

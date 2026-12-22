@@ -60,7 +60,7 @@ export class PasswordResetService {
 		);
 	}
 
-	async resetPassword(password: Account['password'], token: string): Promise<void> {
+	async resetPassword(password: Account['password'], token: string, userAgent: string | undefined): Promise<void> {
 		const tokenKey = passwordResetTokenKey(this.REDIS_KEY, hashSecret(token));
 		const accountId = await this.redisClient.get(tokenKey);
 		if (!accountId) {
@@ -77,7 +77,7 @@ export class PasswordResetService {
 		await this.accountService.updateFields(accountId, {password: hash, passwordChangedAt: new Date()});
 		await this.revokeForAccount(accountId);
 		await this.sessionService.revokeAllCredentials(accountId, null);
-		await this.securityEmailService.passwordChanged(account);
+		await this.securityEmailService.passwordChanged(account, userAgent);
 	}
 
 	revokeForAccount(accountId: Account['id']) {

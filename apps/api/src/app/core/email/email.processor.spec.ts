@@ -18,6 +18,9 @@ describe('EmailProcessor', () => {
 
 		await processor.process(job);
 
-		expect(mailerService.sendMail).toHaveBeenCalledWith({to: 'account@test.com', subject: 'Subject'});
+		expect(mailerService.sendMail).toHaveBeenCalledWith(
+			expect.objectContaining({to: 'account@test.com', subject: 'Subject'}),
+		);
+		expect(mailerService.sendMail).not.toHaveBeenCalledWith(expect.objectContaining({accountId: 'account-id'}));
 	});
 });

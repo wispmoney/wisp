@@ -18,7 +18,13 @@ import {
 	uniqueEmail,
 	uniquePassword,
 } from '../../utils/auth-utils';
-import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {
+	CHROME_ON_WINDOWS,
+	EmailUtils,
+	FIREFOX_ON_LINUX,
+	MAILPIT_API_URL,
+	SECURITY_EMAIL_TIME_ZONE,
+} from '../../utils/email-utils';
 import {listenOnLoopback} from '../../utils/http-server';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
@@ -126,8 +132,10 @@ describe('AuthController - Reset Password', () => {
 		});
 
 		it('resets the password, ends sessions, logins in progress and personal access tokens, and emails the account with a valid reset token', async () => {
-			const {agent, credentials, token} = await ownerWithResetLink();
+			const {agent, credentials} = await createOwner({signup: {timeZone: SECURITY_EMAIL_TIME_ZONE}});
 			const {email, password} = credentials;
+			await requestReset(email).set('User-Agent', FIREFOX_ON_LINUX).expect(204);
+			const token = await EmailUtils.getToken(email, MAILPIT_API_URL);
 			const {body: pat} = await agent
 				.post('/personal-access-tokens')
 				.set('Origin', ORIGIN)
@@ -137,13 +145,19 @@ describe('AuthController - Reset Password', () => {
 			const newPassword = uniquePassword();
 			const resetFrom = Date.now();
 
-			await verifyReset({token, newPassword}).expect(204);
+			await verifyReset({token, newPassword}).set('User-Agent', CHROME_ON_WINDOWS).expect(204);
 			expect(await lateLogin.finish()).toBe(200);
 			await agent.get('/accounts/me').expect(401);
 			await lateLogin.agent.get('/accounts/me').expect(401);
 			await request(httpServer).get('/bank-transactions').auth(pat.token, {type: 'bearer'}).expect(401);
 			const notice = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, PASSWORD_CHANGED_SUBJECT);
-			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(EmailUtils.getPasswordChangedBody(email, webUrl));
+			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(
+				EmailUtils.getPasswordChangedBody(
+					email,
+					webUrl,
+					EmailUtils.expectMomentLineSince(notice?.Text, resetFrom, 'Chrome on Windows 10'),
+				),
+			);
 
 			await login(email, password).expect(401);
 			const {body: me} = await (await loginAgent(httpServer, email, newPassword)).get('/accounts/me').expect(200);

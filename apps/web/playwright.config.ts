@@ -80,6 +80,7 @@ export default defineConfig({
       testMatch: catalogueSpecs,
       use: {...devices['Desktop Chrome'], baseURL: catalogueUrl},
     },
+    {name: 'emails', testMatch: 'emails/**/*.spec.ts', use: {...devices['Desktop Chrome']}},
     {
       name: 'chromium',
       // Chromium: the headless shell never restores pages from the back-forward cache.

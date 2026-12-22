@@ -5,11 +5,20 @@ import request from 'supertest';
 import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {EmailService} from '@core/email/email.service';
 import {PersonalAccessToken} from '@core/personal-access-token/personal-access-token.entity';
 import {REDIS} from '@core/redis/redis.constants';
+import {ACCESS_TOKEN_CREATED_SUBJECT} from '@modules/account/security-email.service';
 
 import {getApp, webOrigin} from '../../setup/e2e.setup';
 import {ACCESS_TOKEN_REFUSED_BODY, expectInvalidField} from '../../utils/auth-utils';
+import {
+	EmailUtils,
+	FIREFOX_ON_LINUX,
+	MAILPIT_API_URL,
+	SECURITY_EMAIL_TIME_ZONE,
+	UNKNOWN_BROWSER,
+} from '../../utils/email-utils';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
 
@@ -244,6 +253,72 @@ describe('Personal access tokens', () => {
 		expect(JSON.stringify(listed)).not.toContain(stored.tokenHash);
 		await agent.delete(`${PATH}/${created.id}`).set('Origin', ORIGIN).expect(204);
 		expect((await agent.get(PATH).expect(200)).body).toEqual([]);
+	});
+
+	it('emails the owner each new token’s name and expiry, never the token itself', async () => {
+		const app = getApp();
+		const webUrl = app.get(ConfigurationService).get('WEB_BASE_URL');
+		const {credentials, agent} = await createOwner({signup: {timeZone: SECURITY_EMAIL_TIME_ZONE}});
+		const createAndReadEmail = async (name: string, expiresInDays: number | null, userAgent: string) => {
+			await EmailUtils.clearEmails(MAILPIT_API_URL);
+			const {body: created} = await agent
+				.post(PATH)
+				.set('Origin', ORIGIN)
+				.set('User-Agent', userAgent)
+				.send({name, expiresInDays, password: credentials.password})
+				.expect(201);
+			const email = await EmailUtils.findEmailByRecipient(
+				credentials.email,
+				MAILPIT_API_URL,
+				ACCESS_TOKEN_CREATED_SUBJECT,
+			);
+			expect(JSON.stringify(email)).not.toContain(created.token);
+			return {created, email};
+		};
+
+		const from = Date.now();
+		const month = await createAndReadEmail('<b>Example</b> & client', 30, FIREFOX_ON_LINUX);
+		const text = EmailUtils.normalizeEmailText(month.email?.Text);
+		const expiry = /It expires on (.+) GMT\+5:45\./.exec(text)?.[1] ?? '';
+		const expiresAt = Date.parse(month.created.expiresAt);
+		expect(Date.parse(`${expiry.replace(' at ', ' ')} GMT+0545`)).toBe(expiresAt - (expiresAt % 60_000));
+		expect(text).toBe(
+			EmailUtils.getAccessTokenCreatedBody(
+				'<b>Example</b> & client',
+				`It expires on ${expiry} GMT+5:45.`,
+				webUrl,
+				EmailUtils.expectMomentLineSince(text, from, 'Firefox on Linux'),
+			),
+		);
+
+		const lasting = await createAndReadEmail('Example lasting client', null, UNKNOWN_BROWSER);
+		expect(EmailUtils.normalizeEmailText(lasting.email?.Text)).toBe(
+			EmailUtils.getAccessTokenCreatedBody(
+				'Example lasting client',
+				"It doesn't expire.",
+				webUrl,
+				EmailUtils.expectMomentLineSince(lasting.email?.Text, from, null),
+			),
+		);
+	});
+
+	it('creates the token when its email can’t be queued', async () => {
+		const app = getApp();
+		const {credentials, agent} = await createOwner();
+		const send = jest.spyOn(app.get(EmailService), 'send').mockRejectedValueOnce(new Error('Queue unavailable'));
+		try {
+			const {body: created} = await agent
+				.post(PATH)
+				.set('Origin', ORIGIN)
+				.send({name: 'Example client', password: credentials.password})
+				.expect(201);
+			await request(app.getHttpServer())
+				.get('/bank-connections')
+				.auth(created.token, {type: 'bearer'})
+				.expect(200);
+		} finally {
+			send.mockRestore();
+		}
 	});
 
 	it('refuses a stored token with the tempo_pat_ prefix', async () => {
