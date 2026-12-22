@@ -43,8 +43,8 @@ export const MERCHANT_RANKING_MAX_LIMIT = 50_000;
 
 /**
  * Money with one merchant group in the owner's base currency, as decimal strings with two places. Own transfers and
- * currency exchanges never belong to a group; rows without a base amount or direction are left out and counted in
- * `excluded`.
+ * currency exchanges never belong to a group; rows without a base amount or direction, left out of totals or on a
+ * hidden account are not in it.
  */
 export type MerchantGroupListItem = {
 	id: string;
@@ -91,6 +91,8 @@ export type MerchantGroupVariant = {
 	spent: string;
 	received: string;
 	count: number;
+	/** Rows of `count` that totals count. */
+	counted: number;
 	lastDate: string | null;
 };
 
@@ -109,7 +111,17 @@ export type MerchantGroup = MerchantGroupListItem & {
 	/** The first and latest day money went out to the merchant; refunds and money received never move them. */
 	firstPaymentDate: string | null;
 	lastPaymentDate: string | null;
-	excluded: {missingBaseAmount: number};
+	/**
+	 * The first and latest day of the payments in `paymentCount`; without any, of the refunds and money received that
+	 * totals count. Null when no total counts a row.
+	 */
+	firstCountedDate: string | null;
+	lastCountedDate: string | null;
+	/**
+	 * Rows of `count`, refunds and money received included, that are in no total, each under one reason:
+	 * `leftOutOrHidden` when the owner left them out of totals or hid their account, else `missingBaseAmount`.
+	 */
+	excluded: {missingBaseAmount: number; leftOutOrHidden: number};
 	/** Most spent first. */
 	variants: MerchantGroupVariant[];
 };
