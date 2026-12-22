@@ -528,7 +528,7 @@ export class ImportedRowRecordsService implements ImportedRowRecords {
 function toImportedRowSnapshot(transaction: BankTransaction): NormalizedRow {
 	const decimal = (value: string | null) => value?.replace(/^(-?\d+\.\d{2}\d*?)0+$/, '$1') ?? null;
 	return {
-		bookingDate: transaction.bookingDate,
+		bookingDate: transaction.bookingDateFilled ? null : transaction.bookingDate,
 		valueDate: transaction.valueDate,
 		transactionDate: transaction.transactionDate,
 		amount: decimal(transaction.amount)!,
