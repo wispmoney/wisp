@@ -46,5 +46,39 @@ check() {
 }
 check web '^((src|test)/.*\.tsx?|public/browser-check\.js)$' '^(src|test)/.*\.(js|jsx|ts|tsx)$'
 check api '^(src|test|eslint-rules)/.*\.ts$' '^((src|test)/.*\.ts|eslint-rules/.*\.(js|ts)|\.\./\.\./packages/contracts/(src/.*\.ts|[^/]*\.json))$'
-((status == 0)) || echo "check-changed: fix the files above (npm run format, npm run lint in the app) before pushing" >&2
+check_repository() {
+	local web_bin=$root/apps/web/node_modules/.bin file
+	local -a markdown=()
+	git -C "$root" diff --quiet "$base" HEAD && return 0
+	if [[ -n $(git -C "$root" status --porcelain --untracked-files=no) ]]; then
+		echo "check-changed: commit or set aside these uncommitted changes first:" >&2
+		git -C "$root" status --short --untracked-files=no >&2
+		status=1
+		return
+	fi
+	(
+		cd "$root"
+		rc=0
+		node .github/scripts/check-docs.mjs || rc=1
+		node .github/scripts/check-repo.mjs || rc=1
+		node .github/scripts/copy-lint.mjs apps/api/src/app/core/email/templates/*.hbs apps/api/src/app/core/email/templates/partials/*.hbs || rc=1
+		if [[ -d $root/apps/web/node_modules ]]; then
+			node .github/scripts/check-comments.mjs || rc=1
+			while IFS= read -r -d '' file; do markdown+=("$file"); done < <(git diff -z --name-only --diff-filter=d "$base" HEAD -- '*.md')
+			# Bash: 3.2 under `set -u` treats an empty array as unset.
+			((${#markdown[@]} == 0)) || "$web_bin/prettier" --check --no-config --embedded-language-formatting=off "${markdown[@]}" || rc=1
+		else
+			echo "check-changed: apps/web has no node_modules, so comments and Markdown formatting are left to CI" >&2
+		fi
+		if command -v gitleaks >/dev/null; then
+			# gitleaks: `--redact` keeps a found key out of the output.
+			gitleaks git --redact --verbose --no-banner --config .gitleaks.toml --log-opts="$base..HEAD" . || rc=1
+		else
+			echo "check-changed: gitleaks is not installed, so the secret scan is left to CI" >&2
+		fi
+		exit $rc
+	) || status=1
+}
+check_repository
+((status == 0)) || echo "check-changed: fix the problems above before pushing (npm run format and npm run lint in the app fix most code)" >&2
 exit $status
