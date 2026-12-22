@@ -68,7 +68,7 @@ export function BulkSheet({
 }: {
   draft: BulkDraft;
   open: boolean;
-  opener: HTMLElement | null;
+  opener: HTMLElement;
   save: BulkSave;
   onChange: (change: Partial<BulkDraft>) => void;
   onClose: () => void;

@@ -933,7 +933,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
         paddingLeft: 10,
         paddingBottom: 8,
       },
-      wide: {height: 60, borderRadius: '38px', paddingTop: 7, paddingLeft: 7},
+      wide: {
+        height: 60,
+        borderRadius: '38px',
+        paddingTop: 7,
+        paddingLeft: 7,
+        paddingBottom: 7,
+      },
     },
     {
       sample: 'bar',

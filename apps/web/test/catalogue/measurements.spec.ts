@@ -262,77 +262,80 @@ type Hit = {
 
 // Chromium: clientWidth and clientHeight round to whole pixels, so the padding box comes from the fractional border box.
 async function hitAreas(page: Page) {
-  return page.locator('button, a').evaluateAll((controls) =>
-    controls
-      .filter((control) => control.getClientRects().length > 0)
-      .map((control): Hit => {
-        control.scrollIntoView({block: 'center'});
-        const box = control.getBoundingClientRect();
-        const hit = {left: box.left, right: box.right, top: box.top, bottom: box.bottom};
-        const border = getComputedStyle(control);
-        const padding = {
-          left: box.left + parseFloat(border.borderLeftWidth),
-          right: box.right - parseFloat(border.borderRightWidth),
-          top: box.top + parseFloat(border.borderTopWidth),
-          bottom: box.bottom - parseFloat(border.borderBottomWidth),
-        };
-        for (const pseudo of ['::before', '::after']) {
-          const style = getComputedStyle(control, pseudo);
-          if (style.content === 'none' || style.position !== 'absolute') continue;
-          hit.left = Math.min(hit.left, padding.left + parseFloat(style.left));
-          hit.right = Math.max(hit.right, padding.right - parseFloat(style.right));
-          hit.top = Math.min(hit.top, padding.top + parseFloat(style.top));
-          hit.bottom = Math.max(hit.bottom, padding.bottom - parseFloat(style.bottom));
-        }
-        let clippedBy: string | undefined;
-        if (hit.left < 0 || hit.right > document.documentElement.clientWidth)
-          clippedBy = 'the screen';
-        for (
-          let parent = control.parentElement;
-          parent && !clippedBy;
-          parent = parent.parentElement
-        ) {
-          const {overflowX, overflowY} = getComputedStyle(parent);
-          if (overflowX === 'visible' && overflowY === 'visible') continue;
-          const edge = parent.getBoundingClientRect();
-          if (
-            hit.left < edge.left ||
-            hit.right > edge.right ||
-            hit.top < edge.top ||
-            hit.bottom > edge.bottom
-          )
-            clippedBy = parent.tagName;
-        }
-        const shrunkByPress = control.matches('[data-force~="press"]');
-        const middle = {x: (hit.left + hit.right) / 2, y: (hit.top + hit.bottom) / 2};
-        const edges = {
-          top: [middle.x, hit.top + 1],
-          bottom: [middle.x, hit.bottom - 1],
-          left: [hit.left + 1, middle.y],
-          right: [hit.right - 1, middle.y],
-        };
-        const missedAt = shrunkByPress
-          ? []
-          : Object.entries(edges)
-              .filter(([, [x, y]]) => !control.contains(document.elementFromPoint(x, y)))
-              .map(([edge]) => edge);
-        const name =
-          control.dataset.sample ??
-          control.getAttribute('aria-label') ??
-          control.textContent?.trim().slice(0, 30) ??
-          '';
-        return {
-          name,
-          left: hit.left + scrollX,
-          right: hit.right + scrollX,
-          top: hit.top + scrollY,
-          bottom: hit.bottom + scrollY,
-          shrunkByPress,
-          clippedBy,
-          missedAt,
-        };
-      }),
-  );
+  return page
+    .locator('button, a')
+    .filter({visible: true})
+    .evaluateAll((controls) =>
+      controls
+        .filter((control) => control.getClientRects().length > 0)
+        .map((control): Hit => {
+          control.scrollIntoView({block: 'center'});
+          const box = control.getBoundingClientRect();
+          const hit = {left: box.left, right: box.right, top: box.top, bottom: box.bottom};
+          const border = getComputedStyle(control);
+          const padding = {
+            left: box.left + parseFloat(border.borderLeftWidth),
+            right: box.right - parseFloat(border.borderRightWidth),
+            top: box.top + parseFloat(border.borderTopWidth),
+            bottom: box.bottom - parseFloat(border.borderBottomWidth),
+          };
+          for (const pseudo of ['::before', '::after']) {
+            const style = getComputedStyle(control, pseudo);
+            if (style.content === 'none' || style.position !== 'absolute') continue;
+            hit.left = Math.min(hit.left, padding.left + parseFloat(style.left));
+            hit.right = Math.max(hit.right, padding.right - parseFloat(style.right));
+            hit.top = Math.min(hit.top, padding.top + parseFloat(style.top));
+            hit.bottom = Math.max(hit.bottom, padding.bottom - parseFloat(style.bottom));
+          }
+          let clippedBy: string | undefined;
+          if (hit.left < 0 || hit.right > document.documentElement.clientWidth)
+            clippedBy = 'the screen';
+          for (
+            let parent = control.parentElement;
+            parent && !clippedBy;
+            parent = parent.parentElement
+          ) {
+            const {overflowX, overflowY} = getComputedStyle(parent);
+            if (overflowX === 'visible' && overflowY === 'visible') continue;
+            const edge = parent.getBoundingClientRect();
+            if (
+              hit.left < edge.left ||
+              hit.right > edge.right ||
+              hit.top < edge.top ||
+              hit.bottom > edge.bottom
+            )
+              clippedBy = parent.tagName;
+          }
+          const shrunkByPress = control.matches('[data-force~="press"]');
+          const middle = {x: (hit.left + hit.right) / 2, y: (hit.top + hit.bottom) / 2};
+          const edges = {
+            top: [middle.x, hit.top + 1],
+            bottom: [middle.x, hit.bottom - 1],
+            left: [hit.left + 1, middle.y],
+            right: [hit.right - 1, middle.y],
+          };
+          const missedAt = shrunkByPress
+            ? []
+            : Object.entries(edges)
+                .filter(([, [x, y]]) => !control.contains(document.elementFromPoint(x, y)))
+                .map(([edge]) => edge);
+          const name =
+            control.dataset.sample ??
+            control.getAttribute('aria-label') ??
+            control.textContent?.trim().slice(0, 30) ??
+            '';
+          return {
+            name,
+            left: hit.left + scrollX,
+            right: hit.right + scrollX,
+            top: hit.top + scrollY,
+            bottom: hit.bottom + scrollY,
+            shrunkByPress,
+            clippedBy,
+            missedAt,
+          };
+        }),
+    );
 }
 
 async function openCatalogue(page: Page, theme: Theme = 'light') {

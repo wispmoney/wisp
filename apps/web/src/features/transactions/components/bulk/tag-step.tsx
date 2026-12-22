@@ -1,9 +1,10 @@
 import type {Tag} from '@wisp/contracts';
 import {Plus} from 'lucide-react';
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {SearchList} from '@/components/core/search-list';
+import {useNotice} from '@/components/core/use-notice';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {tagSaveFailure, useCreateTag, useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {TagDot} from '@/features/banking/components/tag-pill';
@@ -21,6 +22,14 @@ export function BulkTagStep({draft, onChoose}: {draft: BulkDraft; onChoose: (tag
   const online = useIsOnline();
   const [query, setQuery] = useState('');
   const [failure, setFailure] = useState<{name: string; text: string} | null>(null);
+  const notice = useNotice();
+  const isShown = useRef(false);
+  useEffect(() => {
+    isShown.current = true;
+    return () => {
+      isShown.current = false;
+    };
+  }, []);
   const name = query.trim();
   if (isError)
     return (
@@ -39,8 +48,10 @@ export function BulkTagStep({draft, onChoose}: {draft: BulkDraft; onChoose: (tag
     try {
       onChoose(await createTag({name}));
     } catch (caught) {
-      if (!isReportedElsewhere(caught))
-        setFailure({name, text: tagSaveFailure(caught, COULD_NOT_CREATE)!});
+      if (isReportedElsewhere(caught)) return;
+      const text = tagSaveFailure(caught, COULD_NOT_CREATE)!;
+      if (isShown.current) setFailure({name, text});
+      else notice(text);
     }
   };
   const failed = failure?.name === name ? failure.text : null;

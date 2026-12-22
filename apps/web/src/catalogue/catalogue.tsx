@@ -1037,7 +1037,7 @@ export function Catalogue() {
       </Chapter>
 
       <Chapter id='selection' title='Selection bar'>
-        <Specimens>
+        <div className='grid gap-6'>
           <Specimen state='Rows picked, with a hovered, a focused and a pressed action'>
             <SampleBar sample='bar' count='3 selected'>
               <BarAction icon={<Shapes />} data-sample='bar-action' data-force='hover'>
@@ -1079,7 +1079,7 @@ export function Catalogue() {
               <BarAction icon={<CircleSlash2 />}>Leave out</BarAction>
             </SampleBar>
           </Specimen>
-        </Specimens>
+        </div>
       </Chapter>
 
       <Chapter id='loading' title='Loading'>

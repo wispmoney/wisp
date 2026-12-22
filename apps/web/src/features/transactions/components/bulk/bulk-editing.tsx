@@ -1,5 +1,5 @@
 import {CircleCheck, CircleSlash2, RotateCw, Shapes, Tag} from 'lucide-react';
-import {type Ref, useState} from 'react';
+import type {Dispatch, Ref, SetStateAction} from 'react';
 
 import {BarAction, SelectionBar} from '@/components/core/selection-bar';
 import {useIsOnline} from '@/hooks/use-connection';
@@ -9,7 +9,12 @@ import {correctionFailure} from '../../utils/details';
 import {type BulkDraft, type BulkPicks, type BulkStep, allLeftOut, newDraft} from './bulk-draft';
 import {BulkSheet} from './bulk-sheet';
 
-export type BulkSheetState = {open: boolean; draft: BulkDraft; opener: HTMLElement | null};
+export type BulkSheetState = {
+  visit: number;
+  open: boolean;
+  draft: BulkDraft;
+  opener: HTMLElement;
+};
 
 function SaveState({save, isSheetOpen}: {save: BulkSave; isSheetOpen: boolean}) {
   const online = useIsOnline();
@@ -25,7 +30,6 @@ function SaveState({save, isSheetOpen}: {save: BulkSave; isSheetOpen: boolean}) 
         icon={<RotateCw aria-hidden />}
         className='text-balance whitespace-normal'
         busy={busy}
-        aria-disabled={busy || undefined}
         disabled={!busy && !online}
         onClick={busy ? undefined : save.check}
       >
@@ -59,7 +63,7 @@ export function BulkEditing({
   isAllMatching: boolean;
   save: BulkSave;
   sheet: BulkSheetState | null;
-  onSheet: (sheet: BulkSheetState | null) => void;
+  onSheet: Dispatch<SetStateAction<BulkSheetState | null>>;
   onAll: () => void;
   onNone: () => void;
   onEnd: () => void;
@@ -67,12 +71,17 @@ export function BulkEditing({
 }) {
   const online = useIsOnline();
   const isSheetOpen = sheet?.open ?? false;
-  const [visit, setVisit] = useState(0);
   const open = (step: BulkStep, opener: HTMLElement) => {
     save.forgetFailure();
-    setVisit((current) => current + 1);
-    onSheet({open: true, draft: newDraft(picks, step), opener});
+    onSheet((last) => ({
+      visit: (last?.visit ?? 0) + 1,
+      open: true,
+      draft: newDraft(picks, step),
+      opener,
+    }));
   };
+  const changeSheet = (visit: number, change: (now: BulkSheetState) => Partial<BulkSheetState>) =>
+    onSheet((now) => (now?.visit === visit ? {...now, ...change(now)} : now));
   const count = save.sent?.selected ?? (isSheetOpen ? sheet!.draft.selected : picks.selected);
   const nothingPicked = picks.selected === 0;
   const disabled = nothingPicked || !online;
@@ -132,13 +141,15 @@ export function BulkEditing({
       )}
       {sheet && (
         <BulkSheet
-          key={visit}
+          key={sheet.visit}
           draft={sheet.draft}
           open={sheet.open}
           opener={sheet.opener}
           save={save}
-          onChange={(change) => onSheet({...sheet, draft: {...sheet.draft, ...change}})}
-          onClose={() => onSheet({...sheet, open: false})}
+          onChange={(change) =>
+            changeSheet(sheet.visit, ({draft}) => ({draft: {...draft, ...change}}))
+          }
+          onClose={() => changeSheet(sheet.visit, () => ({open: false}))}
         />
       )}
     </>

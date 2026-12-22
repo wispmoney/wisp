@@ -430,12 +430,29 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     );
   };
 
+  const bulkEditing = (
+    <BulkEditing
+      isPicking={picking}
+      picks={picks}
+      total={total}
+      isAllMatching={selection.allMatching}
+      save={bulk}
+      sheet={bulkSheet}
+      onSheet={setBulkSheet}
+      onAll={selection.selectAllMatching}
+      onNone={selection.selectNone}
+      onEnd={endPicking}
+      cancelRef={cancelPicking}
+    />
+  );
+
   const main = () => {
     if (isError)
       return (
         <>
           {header}
           {searchLine}
+          {bulkEditing}
           <LoadFailed
             error={pages.error}
             onRetry={() => pages.refetch()}
@@ -510,19 +527,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
             }
           />
         )}
-        <BulkEditing
-          isPicking={picking}
-          picks={picks}
-          total={total}
-          isAllMatching={selection.allMatching}
-          save={bulk}
-          sheet={bulkSheet}
-          onSheet={setBulkSheet}
-          onAll={selection.selectAllMatching}
-          onNone={selection.selectNone}
-          onEnd={endPicking}
-          cancelRef={cancelPicking}
-        />
+        {bulkEditing}
         <GroupTop of={groupTop}>{list()}</GroupTop>
       </>
     );

@@ -5,7 +5,7 @@ import {cn} from '@/utils/cn';
 
 const BAR_BUTTON = cn(
   'inline-flex min-h-touch cursor-pointer items-center justify-center gap-bar-gap rounded-bar-action font-text text-bar text-ink',
-  'hit-area transition-[background-color,color,opacity] duration-press hover-fill disabled:cursor-default aria-disabled:cursor-default',
+  'hit-area press transition-[background-color,color,scale,opacity] duration-press hover-fill disabled:cursor-default aria-disabled:cursor-default',
   '[&_svg]:size-bar-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
 );
 
@@ -20,6 +20,7 @@ export function BarAction({icon, busy = false, children, className, ...props}: B
     <button
       type='button'
       aria-busy={busy || undefined}
+      aria-disabled={busy || undefined}
       className={cn(
         BAR_BUTTON,
         'flex-1 px-bar-pad whitespace-nowrap disabled:text-ink-quiet [&_svg]:text-action disabled:[&_svg]:text-ink-quiet',
