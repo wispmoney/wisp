@@ -4,30 +4,25 @@ import ms from 'ms';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
 import request from 'supertest';
-import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
-import {AccountService} from '@modules/account/account.service';
+import {Account} from '@modules/account/account.entity';
+import {emailChangeKey} from '@modules/account/auth-secret-keys';
 import {
 	EMAIL_CHANGED_SUBJECT,
 	EMAIL_CHANGE_ATTEMPT_SUBJECT,
 	EMAIL_CHANGE_VERIFICATION_SUBJECT,
-	EmailVerifierService,
 } from '@modules/auth/services/email-verifier.service';
 
-import {
-	EMAIL_CHANGE_ACCOUNT_EMAIL,
-	EMAIL_CHANGE_ACCOUNT_NAME,
-	EMAIL_CHANGE_ACCOUNT_PASSWORD,
-	VERIFIED_ACCOUNT_EMAIL,
-	VERIFIED_ACCOUNT_PASSWORD,
-} from '../../../scripts/seed-data/seed.constants';
-import {getApp, loginAgent} from '../../setup/e2e.setup';
+import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {UUID_REGEX} from '../../types/regex.constants';
-import {createVerifiedAccount, expectValidationMessage, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
+import {expectValidationMessage, stopListening, uniqueEmail, uniqueName, uniquePassword} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {listenOnLoopback} from '../../utils/http-server';
+import {TestOwner, createOwner} from '../../utils/owner';
+import {holdRedisCommand} from '../../utils/redis-hold';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 const EMAIL_CHANGE_LINK_INVALID = {
@@ -51,32 +46,20 @@ const REJECTED_ORIGINS: [kind: string, origin: string | undefined][] = [
 ];
 
 describe('AuthController - Change email', () => {
-	let mailpitApiUrl: string;
 	let webUrl: string;
-	let webOrigin: string;
 	let emailVerificationExpiration: string;
 	let httpServer: Server;
-	let verifiedAgent: TestAgent;
-	let existingEmail: string;
 
-	beforeAll(async () => {
-		const app = getApp();
-
-		const config = app.get(ConfigurationService);
-		mailpitApiUrl = MAILPIT_API_URL;
+	beforeAll(() => {
+		const config = getApp().get(ConfigurationService);
 		webUrl = config.get('WEB_BASE_URL');
-		webOrigin = new URL(webUrl).origin;
-		expect(webOrigin).toBe(TEST_WEB_BASE_URL);
 		emailVerificationExpiration = config.get('EMAIL_VERIFICATION_EXPIRATION');
-		httpServer = app.getHttpServer();
-
-		existingEmail = (await createVerifiedAccount(httpServer, mailpitApiUrl)).credentials.email;
-
-		verifiedAgent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
+		httpServer = getApp().getHttpServer();
 	});
 
-	beforeEach(async () => {
-		await EmailUtils.clearEmails(mailpitApiUrl);
+	afterEach(async () => {
+		jest.restoreAllMocks();
+		await stopListening(httpServer);
 	});
 
 	function sendWithOrigin(test: request.Test, origin: string | undefined, body: object) {
@@ -85,60 +68,34 @@ describe('AuthController - Change email', () => {
 		return test.type('form').send(body);
 	}
 
-	function requestChange(agent: TestAgent, body: object) {
-		return agent.post('/auth/change-email/request').set('Origin', webOrigin).send(body);
+	function requestChange({agent, credentials}: TestOwner, body: object) {
+		return agent.post('/auth/change-email/request').send({currentPassword: credentials.password, ...body});
 	}
 
-	function requestVerifiedChange(body: object) {
-		return requestChange(verifiedAgent, {currentPassword: VERIFIED_ACCOUNT_PASSWORD, ...body});
-	}
-
-	function verifyChange(agent: TestAgent, body: object) {
-		return agent.post('/auth/change-email/verify').set('Origin', webOrigin).send(body);
-	}
-
-	function pauseEmailCheck(accounts: AccountService) {
-		let entered!: () => void;
-		let release!: () => void;
-		const reached = new Promise<void>((resolve) => {
-			entered = resolve;
-		});
-		const released = new Promise<void>((resolve) => {
-			release = resolve;
-		});
-		const emailExists = accounts.emailExists.bind(accounts);
-		const spy = jest.spyOn(accounts, 'emailExists').mockImplementationOnce(async (...args) => {
-			const exists = await emailExists(...args);
-			entered();
-			await released;
-			return exists;
-		});
-		return {
-			entered: reached,
-			release,
-			restore: () => {
-				release();
-				spy.mockRestore();
-			},
-		};
+	function verifyChange({agent}: TestOwner, body: object) {
+		return agent.post('/auth/change-email/verify').send(body);
 	}
 
 	it('has no route that checks whether an address is taken', async () => {
-		await verifiedAgent.head(`/auth/change-email/check?email=${encodeURIComponent(existingEmail)}`).expect(404);
+		const {agent, credentials} = await createOwner();
+
+		await agent.head(`/auth/change-email/check?email=${encodeURIComponent(credentials.email)}`).expect(404);
 	});
 
 	describe('POST /auth/change-email/request', () => {
 		it('should send a verification email to the new email address for a verified account', async () => {
+			const owner = await createOwner();
 			const newEmail = uniqueEmail();
 
-			await requestVerifiedChange({newEmail}).expect(204);
+			await requestChange(owner, {newEmail}).expect(204);
 
-			const verificationEmail = await EmailUtils.findEmailByRecipient(newEmail, mailpitApiUrl);
+			const verificationEmail = await EmailUtils.findEmailByRecipient(newEmail, MAILPIT_API_URL);
 			const body = EmailUtils.normalizeEmailText(verificationEmail?.Text);
 			const token = EmailUtils.extractToken(body);
 
 			expect(verificationEmail?.To[0].Address).toEqual(newEmail);
 			expect(verificationEmail?.Subject).toBe(EMAIL_CHANGE_VERIFICATION_SUBJECT);
+			expect(webUrl).toBe(TEST_WEB_BASE_URL);
 			expect(body).toBe(EmailUtils.getVerifyNewEmailBody(newEmail, webUrl, token, emailVerificationExpiration));
 			expect(token).toMatch(UUID_REGEX);
 		});
@@ -146,298 +103,265 @@ describe('AuthController - Change email', () => {
 		it.each(REJECTED_ORIGINS)(
 			'should reject an email change request with a %s Origin before sending email',
 			async (_kind, origin) => {
+				const {agent, credentials} = await createOwner();
 				const attackerEmail = `takeover-${randomUUID()}@attacker.example.test`;
 
-				await sendWithOrigin(verifiedAgent.post('/auth/change-email/request'), origin, {
+				await sendWithOrigin(agent.post('/auth/change-email/request'), origin, {
 					newEmail: attackerEmail,
-					currentPassword: VERIFIED_ACCOUNT_PASSWORD,
+					currentPassword: credentials.password,
 				}).expect(403);
 
-				expect(await EmailUtils.findEmailByRecipient(attackerEmail, mailpitApiUrl)).toBeUndefined();
+				expect(await EmailUtils.findEmailByRecipient(attackerEmail, MAILPIT_API_URL)).toBeUndefined();
 			},
 		);
 
 		it('should send the verification link to the normalized new email', async () => {
 			const newEmail = uniqueEmail();
 
-			await requestVerifiedChange({newEmail: ` ${newEmail.toUpperCase()} `}).expect(204);
+			await requestChange(await createOwner(), {newEmail: ` ${newEmail.toUpperCase()} `}).expect(204);
 
-			const verificationEmail = await EmailUtils.findEmailByRecipient(newEmail, mailpitApiUrl);
+			const verificationEmail = await EmailUtils.findEmailByRecipient(newEmail, MAILPIT_API_URL);
 			expect(verificationEmail?.To[0].Address).toBe(newEmail);
 		});
 
 		it('answers a taken address like a free one, tells its owner, and sends no link', async () => {
-			await requestVerifiedChange({newEmail: uniqueEmail()}).expect(204);
-			await EmailUtils.clearEmails(mailpitApiUrl);
+			const owner = await createOwner();
+			const {credentials: taken} = await createOwner();
+			const existingEmail = taken.email;
+			await EmailUtils.clearEmails(MAILPIT_API_URL);
+			await requestChange(owner, {newEmail: uniqueEmail()}).expect(204);
 
-			await requestVerifiedChange({newEmail: existingEmail.toUpperCase()}).expect(204);
+			await requestChange(owner, {newEmail: existingEmail.toUpperCase()}).expect(204);
 
-			const emails = await EmailUtils.findEmailsByRecipient(existingEmail, mailpitApiUrl);
+			const emails = await EmailUtils.findEmailsByRecipient(existingEmail, MAILPIT_API_URL);
 			expect(emails.map((email) => email.Subject)).toEqual([EMAIL_CHANGE_ATTEMPT_SUBJECT]);
-			const notice = await EmailUtils.findEmailByRecipient(existingEmail, mailpitApiUrl);
+			const notice = await EmailUtils.findEmailByRecipient(existingEmail, MAILPIT_API_URL);
 			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(
 				EmailUtils.getEmailChangeAttemptBody(existingEmail, webUrl),
 			);
 		});
 
 		it('should refuse a wrong password with 401 before sending email', async () => {
+			const owner = await createOwner();
 			const newEmail = `takeover-${randomUUID()}@attacker.example.test`;
 
-			const response = await requestChange(verifiedAgent, {newEmail, currentPassword: 'wrong-password'}).expect(
-				401,
-			);
+			const response = await requestChange(owner, {newEmail, currentPassword: 'wrong-password'}).expect(401);
 			expect(response.body).toMatchObject({
 				code: 'invalid_password',
 				message: AUTH_ERROR_MESSAGES.invalid_password,
 			});
 
-			expect(await EmailUtils.findEmailByRecipient(newEmail, mailpitApiUrl)).toBeUndefined();
-			await verifiedAgent.get('/accounts/me').expect(200);
+			expect(await EmailUtils.findEmailByRecipient(newEmail, MAILPIT_API_URL)).toBeUndefined();
+			await owner.agent.get('/accounts/me').expect(200);
 		});
 
 		it.each([
-			[
-				'newEmail is not a valid email format',
-				{newEmail: 'not-an-email', currentPassword: VERIFIED_ACCOUNT_PASSWORD},
-				/newEmail: Must be an email address/,
-			],
-			[
-				'newEmail is missing',
-				{currentPassword: VERIFIED_ACCOUNT_PASSWORD},
-				/newEmail: Invalid input: expected string, received undefined/,
-			],
+			['newEmail is not a valid email format', {newEmail: 'not-an-email'}, /newEmail: Must be an email address/],
+			['newEmail is missing', {}, /newEmail: Invalid input: expected string, received undefined/],
 			[
 				'currentPassword is missing',
-				{newEmail: 'missing-password@example.test'},
+				{newEmail: 'missing-password@example.test', currentPassword: undefined},
 				/currentPassword: Invalid input: expected string, received undefined/,
 			],
 		])('should fail with 400 Bad Request if %s', async (_case, body, message) => {
-			const response = await requestChange(verifiedAgent, body).expect(400);
+			const response = await requestChange(await createOwner(), body).expect(400);
 			expectValidationMessage(response, message);
 		});
 	});
 
 	describe('POST /auth/change-email/verify', () => {
-		let accountEmail = EMAIL_CHANGE_ACCOUNT_EMAIL;
-		let agent: TestAgent;
-		let token: string;
-		let newEmailAddress: string;
+		async function startChange() {
+			const owner = await createOwner();
+			const newEmail = uniqueEmail();
+			return {owner, newEmail, token: await requestLink(owner, newEmail)};
+		}
 
-		beforeEach(async () => {
-			agent = await loginAgent(httpServer, accountEmail, EMAIL_CHANGE_ACCOUNT_PASSWORD);
+		async function requestLink(owner: TestOwner, newEmail: string) {
+			await requestChange(owner, {newEmail}).expect(204);
+			return EmailUtils.getToken(newEmail, MAILPIT_API_URL);
+		}
 
-			newEmailAddress = uniqueEmail();
-			await requestChange(agent, {
-				newEmail: newEmailAddress,
-				currentPassword: EMAIL_CHANGE_ACCOUNT_PASSWORD,
-			}).expect(204);
-			token = await EmailUtils.getToken(newEmailAddress, mailpitApiUrl);
-
-			await EmailUtils.clearEmails(mailpitApiUrl);
-		});
-
-		async function expectAccountEmail(email: string) {
+		async function expectAccountEmail({agent}: TestOwner, email: string) {
 			const meResponse = await agent.get('/accounts/me').expect(200);
 			expect(meResponse.body.email).toBe(email);
 		}
 
-		async function pendingChange(person: TestAgent) {
-			return ((await person.get('/auth/change-email').expect(200)).body as PendingEmailChange).pending;
+		async function pendingChange({agent}: TestOwner) {
+			return ((await agent.get('/auth/change-email').expect(200)).body as PendingEmailChange).pending;
 		}
 
+		async function confirmHeldAtLinkCheck({owner, newEmail, token}: Awaited<ReturnType<typeof startChange>>) {
+			await listenOnLoopback();
+			const key = emailChangeKey(
+				getApp().get(ConfigurationService).get('EMAIL_VERIFICATION_REDIS_KEY'),
+				owner.id,
+			);
+			const check = holdRedisCommand('get', ([read]) => read === key);
+			const confirming = verifyChange(owner, {token, email: newEmail}).then(({status}) => status);
+			await check.reached;
+			return {confirming, release: check.release};
+		}
+
+		const requestWaitsOnLock = () =>
+			waitFor(
+				() => lockWaits(getApp().get(DataSource)),
+				(waiting) => waiting === 1,
+			);
+
 		it('should change the email with a valid token and end the reset link sent to the old address', async () => {
-			const previousEmail = accountEmail;
+			const {owner, newEmail, token} = await startChange();
+			const previousEmail = owner.credentials.email;
+			const name = uniqueName();
+			await owner.agent.patch('/accounts/me').send({name}).expect(200);
 			await request(httpServer)
 				.post('/auth/reset-password/request')
-				.set('Origin', webOrigin)
+				.set('Origin', webOrigin())
 				.send({email: previousEmail})
 				.expect(204);
-			const resetToken = await EmailUtils.getToken(previousEmail, mailpitApiUrl);
-			await EmailUtils.clearEmails(mailpitApiUrl);
+			const resetToken = await EmailUtils.getToken(previousEmail, MAILPIT_API_URL);
 
-			const pending = await pendingChange(agent);
-			expect(pending).toEqual({email: newEmailAddress, expiresAt: expect.any(String)});
+			const pending = await pendingChange(owner);
+			expect(pending).toEqual({email: newEmail, expiresAt: expect.any(String)});
 			const expiresIn = Date.parse(pending!.expiresAt) - Date.now();
 			expect(expiresIn).toBeGreaterThan(0);
 			expect(expiresIn).toBeLessThanOrEqual(ms(emailVerificationExpiration as ms.StringValue));
 
-			await verifyChange(agent, {token, email: newEmailAddress}).expect(204);
+			await verifyChange(owner, {token, email: newEmail}).expect(204);
 
-			await expectAccountEmail(newEmailAddress);
-			accountEmail = newEmailAddress;
-			expect(await pendingChange(agent)).toBeNull();
+			await expectAccountEmail(owner, newEmail);
+			expect(await pendingChange(owner)).toBeNull();
 			const resetResponse = await request(httpServer)
 				.post('/auth/reset-password/verify')
-				.set('Origin', webOrigin)
+				.set('Origin', webOrigin())
 				.send({token: resetToken, newPassword: uniquePassword()})
 				.expect(400);
 			expect(resetResponse.body.message).toBe(AUTH_ERROR_MESSAGES.invalid_token);
 
-			const notice = await EmailUtils.findEmailByRecipient(previousEmail, mailpitApiUrl, EMAIL_CHANGED_SUBJECT);
+			const notice = await EmailUtils.findEmailByRecipient(previousEmail, MAILPIT_API_URL, EMAIL_CHANGED_SUBJECT);
 			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(
-				EmailUtils.getEmailChangedBody(EMAIL_CHANGE_ACCOUNT_NAME, previousEmail, newEmailAddress, webUrl),
+				EmailUtils.getEmailChangedBody(name, previousEmail, newEmail, webUrl),
 			);
 		});
 
 		it('should preserve a new request made during an in-flight confirmation', async () => {
-			const app = getApp();
-			const accounts = app.get(AccountService);
-			const verifier = app.get(EmailVerifierService);
-			const account = await accounts.findByEmail(accountEmail);
-			expect(account).not.toBeNull();
+			const change = await startChange();
+			const {owner} = change;
 			const newerEmail = uniqueEmail();
-			const check = pauseEmailCheck(accounts);
-			try {
-				const confirming = verifier.verifyEmailChange(account!, token, newEmailAddress);
-				await check.entered;
-				let requestCompleted = false;
-				const requesting = verifier
-					.requestEmailChange(account!, newerEmail, EMAIL_CHANGE_ACCOUNT_PASSWORD, undefined)
-					.then(() => {
-						requestCompleted = true;
-					});
+			const confirmation = await confirmHeldAtLinkCheck(change);
+			const requesting = requestChange(owner, {newEmail: newerEmail}).then(({status}) => status);
+			await requestWaitsOnLock();
+			confirmation.release();
 
-				let waitingOnLock = false;
-				for (let attempt = 0; attempt < 100 && !requestCompleted && !waitingOnLock; attempt++) {
-					const [result] = await app
-						.get(DataSource)
-						.query(
-							"SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock') AS waiting",
-						);
-					waitingOnLock = result.waiting;
-					if (!requestCompleted && !waitingOnLock) await new Promise((resolve) => setTimeout(resolve, 10));
-				}
-				expect(requestCompleted || waitingOnLock).toBe(true);
-				check.release();
-				await Promise.all([confirming, requesting]);
-				accountEmail = newEmailAddress;
-				const newerToken = await EmailUtils.getToken(newerEmail, mailpitApiUrl);
-				await verifyChange(agent, {token: newerToken, email: newerEmail}).expect(204);
-				await expectAccountEmail(newerEmail);
-				accountEmail = newerEmail;
-			} finally {
-				check.restore();
-			}
+			expect(await confirmation.confirming).toBe(204);
+			expect(await requesting).toBe(204);
+			const newerToken = await EmailUtils.getToken(newerEmail, MAILPIT_API_URL);
+			await verifyChange(owner, {token: newerToken, email: newerEmail}).expect(204);
+			await expectAccountEmail(owner, newerEmail);
 		});
 
 		it('should consume a token only once under concurrent confirmations', async () => {
+			const {owner, newEmail, token} = await startChange();
+			await listenOnLoopback();
 			const responses = await Promise.all([
-				verifyChange(agent, {token, email: newEmailAddress}),
-				verifyChange(agent, {token, email: newEmailAddress}),
+				verifyChange(owner, {token, email: newEmail}),
+				verifyChange(owner, {token, email: newEmail}),
 			]);
 			expect(responses.map((response) => response.status).sort()).toEqual([204, 400]);
-			await expectAccountEmail(newEmailAddress);
-			accountEmail = newEmailAddress;
+			await expectAccountEmail(owner, newEmail);
 		});
 
 		it('should report success if the old-address notice cannot be queued after the change', async () => {
-			const send = jest
-				.spyOn(getApp().get(EmailService), 'send')
-				.mockRejectedValueOnce(new Error('Queue unavailable'));
-			try {
-				await verifyChange(agent, {token, email: newEmailAddress}).expect(204);
-				await expectAccountEmail(newEmailAddress);
-				accountEmail = newEmailAddress;
-			} finally {
-				send.mockRestore();
-			}
+			const {owner, newEmail, token} = await startChange();
+			jest.spyOn(getApp().get(EmailService), 'send').mockRejectedValueOnce(new Error('Queue unavailable'));
+
+			await verifyChange(owner, {token, email: newEmail}).expect(204);
+
+			await expectAccountEmail(owner, newEmail);
 		});
 
 		it('should not notify the old address when verification fails', async () => {
-			await verifyChange(agent, {token: randomUUID(), email: newEmailAddress}).expect(400);
+			const {owner, newEmail} = await startChange();
+			await verifyChange(owner, {token: randomUUID(), email: newEmail}).expect(400);
 
 			expect(
-				await EmailUtils.findEmailByRecipient(accountEmail, mailpitApiUrl, EMAIL_CHANGED_SUBJECT),
+				await EmailUtils.findEmailByRecipient(owner.credentials.email, MAILPIT_API_URL, EMAIL_CHANGED_SUBJECT),
 			).toBeUndefined();
 		});
 
 		it.each(REJECTED_ORIGINS)(
 			'should reject email verification with a %s Origin without changing the email or consuming its token',
 			async (_kind, origin) => {
-				await sendWithOrigin(agent.post('/auth/change-email/verify'), origin, {
+				const {owner, newEmail, token} = await startChange();
+				await sendWithOrigin(owner.agent.post('/auth/change-email/verify'), origin, {
 					token,
-					email: newEmailAddress,
+					email: newEmail,
 				}).expect(403);
-				await expectAccountEmail(accountEmail);
+				await expectAccountEmail(owner, owner.credentials.email);
 
-				await verifyChange(agent, {token, email: newEmailAddress}).expect(204);
-				await expectAccountEmail(newEmailAddress);
-				accountEmail = newEmailAddress;
+				await verifyChange(owner, {token, email: newEmail}).expect(204);
+				await expectAccountEmail(owner, newEmail);
 			},
 		);
 
 		it('cancels a change waiting for confirmation, shown only to its owner: its link stops working and the address stays', async () => {
-			const otherAccount = await createVerifiedAccount(httpServer, mailpitApiUrl);
-			expect(await pendingChange(otherAccount.agent)).toBeNull();
-			await otherAccount.agent.delete('/auth/change-email').set('Origin', webOrigin).expect(204);
-			expect(await pendingChange(agent)).toMatchObject({email: newEmailAddress});
+			const {owner, newEmail, token} = await startChange();
+			const otherAccount = await createOwner();
+			expect(await pendingChange(otherAccount)).toBeNull();
+			await otherAccount.agent.delete('/auth/change-email').set('Origin', webOrigin()).expect(204);
+			expect(await pendingChange(owner)).toMatchObject({email: newEmail});
 
-			await agent.delete('/auth/change-email').set('Origin', webOrigin).expect(204);
+			await owner.agent.delete('/auth/change-email').set('Origin', webOrigin()).expect(204);
 
-			expect(await pendingChange(agent)).toBeNull();
-			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(400);
+			expect(await pendingChange(owner)).toBeNull();
+			const response = await verifyChange(owner, {token, email: newEmail}).expect(400);
 			expect(response.body).toEqual(EMAIL_CHANGE_LINK_INVALID);
-			await expectAccountEmail(accountEmail);
-			await agent.delete('/auth/change-email').set('Origin', webOrigin).expect(204);
+			await expectAccountEmail(owner, owner.credentials.email);
+			await owner.agent.delete('/auth/change-email').set('Origin', webOrigin()).expect(204);
 		});
 
 		it('answers a cancel sent while a confirmation is checking the link once the change is made', async () => {
-			const app = getApp();
-			const accounts = app.get(AccountService);
-			if (!httpServer.listening) await app.listen(0, '127.0.0.1');
-			const check = pauseEmailCheck(accounts);
-			try {
-				const confirming = verifyChange(agent, {token, email: newEmailAddress}).then(({status}) => status);
-				await check.entered;
-				const cancelling = agent
-					.delete('/auth/change-email')
-					.set('Origin', webOrigin)
-					.then(async ({status}) => ({
-						status,
-						changed: (await accounts.findByEmail(newEmailAddress)) !== null,
-					}));
-				await waitFor(
-					() => lockWaits(app.get(DataSource)),
-					(waiting) => waiting === 1,
-				);
-				check.release();
+			const change = await startChange();
+			const {owner, newEmail} = change;
+			const accounts = getApp().get(DataSource).getRepository(Account);
+			const confirmation = await confirmHeldAtLinkCheck(change);
+			const cancelling = owner.agent
+				.delete('/auth/change-email')
+				.then(async ({status}) => ({status, changed: await accounts.existsBy({email: newEmail})}));
+			await requestWaitsOnLock();
+			confirmation.release();
 
-				expect(await confirming).toBe(204);
-				expect(await cancelling).toEqual({status: 204, changed: true});
-				accountEmail = newEmailAddress;
-				expect(await pendingChange(agent)).toBeNull();
-			} finally {
-				check.restore();
-				await new Promise((resolve) => httpServer.close(resolve));
-			}
+			expect(await confirmation.confirming).toBe(204);
+			expect(await cancelling).toEqual({status: 204, changed: true});
+			expect(await pendingChange(owner)).toBeNull();
 		});
 
 		it.each(REJECTED_ORIGINS)(
 			'refuses to cancel the change with a %s Origin and keeps its link',
 			async (_kind, origin) => {
-				const cancel = agent.delete('/auth/change-email');
+				const {owner, newEmail, token} = await startChange();
+				const cancel = owner.agent.delete('/auth/change-email');
 				if (origin === undefined) cancel.unset('Origin');
 				else cancel.set('Origin', origin);
 				await cancel.expect(403);
 
-				expect(await pendingChange(agent)).toMatchObject({email: newEmailAddress});
-				await verifyChange(agent, {token, email: newEmailAddress}).expect(204);
-				accountEmail = newEmailAddress;
+				expect(await pendingChange(owner)).toMatchObject({email: newEmail});
+				await verifyChange(owner, {token, email: newEmail}).expect(204);
 			},
 		);
 
 		it('should fail with 400 Bad Request for an invalid token', async () => {
-			const response = await verifyChange(agent, {token: randomUUID(), email: newEmailAddress}).expect(400);
+			const {owner, newEmail} = await startChange();
+			const response = await verifyChange(owner, {token: randomUUID(), email: newEmail}).expect(400);
 			expect(response.body).toEqual(EMAIL_CHANGE_LINK_INVALID);
 		});
 
 		it('should fail with 400 Bad Request if the token has already been used', async () => {
-			const dto = {token, email: newEmailAddress};
-			await verifyChange(agent, dto).expect(204);
-			accountEmail = newEmailAddress;
+			const {owner, newEmail, token} = await startChange();
+			const dto = {token, email: newEmail};
+			await verifyChange(owner, dto).expect(204);
 
-			const agentWithNewEmail = await loginAgent(httpServer, newEmailAddress, EMAIL_CHANGE_ACCOUNT_PASSWORD);
-			const response = await verifyChange(agentWithNewEmail, dto).expect(400);
+			const agent = await loginAgent(httpServer, newEmail, owner.credentials.password);
+			const response = await verifyChange({...owner, agent}, dto).expect(400);
 			expect(response.body).toEqual(EMAIL_CHANGE_LINK_INVALID);
 		});
 
@@ -445,80 +369,69 @@ describe('AuthController - Change email', () => {
 			['an invalid token (not UUID)', {token: '12345'}, /token: Invalid UUID/],
 			['a missing token', {}, /token: Invalid input: expected string, received undefined/],
 		])('should fail with 400 Bad Request for %s', async (_case, body, message) => {
-			const response = await verifyChange(agent, body).expect(400);
+			const response = await verifyChange(await createOwner(), body).expect(400);
 			expectValidationMessage(response, message);
 		});
 
 		it('should reject an older link once a newer change has been requested', async () => {
+			const {owner, newEmail, token} = await startChange();
 			const newerEmail = uniqueEmail();
-			await requestChange(agent, {newEmail: newerEmail, currentPassword: EMAIL_CHANGE_ACCOUNT_PASSWORD}).expect(
-				204,
-			);
-			const newerToken = await EmailUtils.getToken(newerEmail, mailpitApiUrl);
+			const newerToken = await requestLink(owner, newerEmail);
 
-			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(400);
+			const response = await verifyChange(owner, {token, email: newEmail}).expect(400);
 			expect(response.body).toEqual(EMAIL_CHANGE_LINK_INVALID);
-			await expectAccountEmail(accountEmail);
+			await expectAccountEmail(owner, owner.credentials.email);
 
-			await verifyChange(agent, {token: newerToken, email: newerEmail}).expect(204);
-			await expectAccountEmail(newerEmail);
-			accountEmail = newerEmail;
+			await verifyChange(owner, {token: newerToken, email: newerEmail}).expect(204);
+			await expectAccountEmail(owner, newerEmail);
 		});
 
 		it("should not let another account redeem this account's link", async () => {
-			const otherAccount = await createVerifiedAccount(httpServer, mailpitApiUrl);
+			const {owner, newEmail, token} = await startChange();
+			const otherAccount = await createOwner();
 
-			const response = await verifyChange(otherAccount.agent, {token, email: newEmailAddress}).expect(400);
+			const response = await verifyChange(otherAccount, {token, email: newEmail}).expect(400);
 			expect(response.body).toEqual(EMAIL_CHANGE_LINK_INVALID);
 			const otherMe = await otherAccount.agent.get('/accounts/me').expect(200);
 			expect(otherMe.body.email).toBe(otherAccount.credentials.email);
 
-			await verifyChange(agent, {token, email: newEmailAddress}).expect(204);
-			await expectAccountEmail(newEmailAddress);
-			accountEmail = newEmailAddress;
+			await verifyChange(owner, {token, email: newEmail}).expect(204);
+			await expectAccountEmail(owner, newEmail);
 		});
 
 		it('should reject a link whose email does not match the requested one', async () => {
-			const response = await verifyChange(agent, {
-				token,
-				email: uniqueEmail(),
-			}).expect(400);
+			const {owner, token} = await startChange();
+			const response = await verifyChange(owner, {token, email: uniqueEmail()}).expect(400);
 			expect(response.body).toEqual(EMAIL_CHANGE_LINK_INVALID);
-			await expectAccountEmail(accountEmail);
+			await expectAccountEmail(owner, owner.credentials.email);
 		});
 
 		it('lets one of two accounts confirming the same address at once take it, and refuses the other', async () => {
-			const otherAccount = await createVerifiedAccount(httpServer, mailpitApiUrl);
-			await requestChange(otherAccount.agent, {
-				newEmail: newEmailAddress,
-				currentPassword: otherAccount.credentials.password,
-			}).expect(204);
-			const otherToken = await EmailUtils.getToken(newEmailAddress, mailpitApiUrl);
+			const {owner, newEmail, token} = await startChange();
+			const otherAccount = await createOwner();
+			const otherToken = await requestLink(otherAccount, newEmail);
+			await listenOnLoopback();
 
 			const responses = await Promise.all([
-				verifyChange(agent, {token, email: newEmailAddress}),
-				verifyChange(otherAccount.agent, {token: otherToken, email: newEmailAddress}),
+				verifyChange(owner, {token, email: newEmail}),
+				verifyChange(otherAccount, {token: otherToken, email: newEmail}),
 			]);
 
 			expect(responses.map((response) => response.status).sort()).toEqual([204, 400]);
 			const refused = responses.find((response) => response.status === 400);
 			expect(refused?.body).toEqual(EMAIL_CHANGE_LINK_INVALID);
-			if (responses[0].status === 204) accountEmail = newEmailAddress;
 		});
 
 		it('refuses a link whose address another account has taken since', async () => {
-			const otherAccount = await createVerifiedAccount(httpServer, mailpitApiUrl);
-			await requestChange(otherAccount.agent, {
-				newEmail: newEmailAddress,
-				currentPassword: otherAccount.credentials.password,
-			}).expect(204);
-			const otherToken = await EmailUtils.getToken(newEmailAddress, mailpitApiUrl);
+			const {owner, newEmail, token} = await startChange();
+			const otherAccount = await createOwner();
+			const otherToken = await requestLink(otherAccount, newEmail);
 			expect(otherToken).not.toEqual(token);
-			await verifyChange(otherAccount.agent, {token: otherToken, email: newEmailAddress}).expect(204);
+			await verifyChange(otherAccount, {token: otherToken, email: newEmail}).expect(204);
 
-			const response = await verifyChange(agent, {token, email: newEmailAddress}).expect(400);
+			const response = await verifyChange(owner, {token, email: newEmail}).expect(400);
 			expect(response.body).toEqual(EMAIL_CHANGE_LINK_INVALID);
-			await expectAccountEmail(accountEmail);
+			await expectAccountEmail(owner, owner.credentials.email);
 		});
 	});
 });

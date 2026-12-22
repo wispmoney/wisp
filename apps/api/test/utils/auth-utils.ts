@@ -5,10 +5,10 @@ import request, {Response} from 'supertest';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
-import {SessionService} from '@core/session/session.service';
-
 import {getApp, webOrigin} from '../setup/e2e.setup';
+import {listenOnLoopback} from './http-server';
 import {TestOwner, createOwner} from './owner';
+import {holdRedisCommand, sessionKeyPrefix} from './redis-hold';
 
 export {createAccountCredentials, uniqueEmail, uniqueName, uniquePassword} from './owner';
 
@@ -49,29 +49,23 @@ export async function startLoginPausedAfterPasswordCheck(
 	httpServer: Server,
 	credentials: Pick<SignUpRequest, 'email' | 'password'>,
 ): Promise<{agent: TestAgent; finish: () => Promise<number>}> {
-	if (!httpServer.listening) await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
-	const sessions = getApp().get(SessionService);
-	const initialize = sessions.initializeSessionMetadata.bind(sessions);
-	let paused!: () => void;
-	const reachedSession = new Promise<void>((resolve) => (paused = resolve));
-	let release!: () => void;
-	const released = new Promise<void>((resolve) => (release = resolve));
-	jest.spyOn(sessions, 'initializeSessionMetadata').mockImplementationOnce(async (req) => {
-		paused();
-		await released;
-		return initialize(req);
-	});
+	await listenOnLoopback();
+	const prefix = sessionKeyPrefix();
+	const save = holdRedisCommand(
+		'set',
+		([key, session]) => String(key).startsWith(prefix) && String(session).includes('"metadata"'),
+	);
 
 	const agent = request.agent(httpServer).set('Origin', webOrigin());
 	const done = agent
 		.post('/auth/login')
 		.send({email: credentials.email, password: credentials.password})
 		.then((res) => res.status);
-	await reachedSession;
+	await save.reached;
 	return {
 		agent,
 		finish: () => {
-			release();
+			save.release();
 			return done;
 		},
 	};

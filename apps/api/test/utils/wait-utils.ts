@@ -23,3 +23,14 @@ export async function lockWaits(dataSource: DataSource): Promise<number> {
 	);
 	return waiting;
 }
+
+export async function holdRow(dataSource: DataSource, table: string, id: string): Promise<() => Promise<void>> {
+	const runner = dataSource.createQueryRunner();
+	await runner.startTransaction();
+	await runner.query(`SELECT 1 FROM "${table}" WHERE "id" = $1 FOR NO KEY UPDATE`, [id]);
+	return async () => {
+		if (runner.isReleased) return;
+		await runner.commitTransaction();
+		await runner.release();
+	};
+}

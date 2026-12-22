@@ -1,14 +1,15 @@
 import {type SignUpRequest, TOO_MANY_REQUESTS_CODE, type TooManyRequestsError} from '@wisp/contracts';
+import Redis from 'ioredis';
 import {Server} from 'node:net';
 import request from 'supertest';
 import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {CODE_RESEND_DAY_WINDOW, CODE_RESEND_MINUTE_WINDOW, DEFAULT_WINDOW} from '@core/rate-limit/rate-limit.module';
-import {SessionService} from '@core/session/session.service';
+import {REDIS} from '@core/redis/redis.constants';
+import {sessionGenerationKey} from '@core/session/session.service';
+import {ACCOUNT_CLEANUP_QUEUE, DELETE_UNCONFIRMED_ACCOUNTS_JOB} from '@modules/account/account-cleanup-queue.constants';
 import {Account} from '@modules/account/account.entity';
-import {AccountService} from '@modules/account/account.service';
-import {UnconfirmedAccountCleanupService} from '@modules/account/unconfirmed-account-cleanup.service';
 import {SIGNUP_CODE_MAX_ATTEMPTS, SIGN_UP_ATTEMPT_SUBJECT} from '@modules/auth/services/email-verifier.service';
 
 import {
@@ -29,7 +30,6 @@ import {
 } from '../../setup/e2e.setup';
 import {
 	createAccountCredentials,
-	createVerifiedAccount,
 	expectValidationMessage,
 	startLoginPausedAfterPasswordCheck,
 	stopListening,
@@ -37,6 +37,11 @@ import {
 	uniquePassword,
 } from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {listenOnLoopback} from '../../utils/http-server';
+import {runJob} from '../../utils/job-utils';
+import {createOwner} from '../../utils/owner';
+import {holdRedisCommand, sessionKeyPrefix} from '../../utils/redis-hold';
+import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 const VERIFICATION_CODE_INVALID = {
 	statusCode: 400,
@@ -97,7 +102,7 @@ describe('AuthController - Signup', () => {
 		it('answers a new, an unconfirmed and a confirmed address alike, without a session', async () => {
 			const unconfirmed = createAccountCredentials();
 			await signUp(unconfirmed);
-			const confirmed = await createVerifiedAccount(httpServer, mailpitApiUrl);
+			const confirmed = await createOwner();
 			await EmailUtils.clearEmails(mailpitApiUrl);
 
 			const replies = await Promise.all(
@@ -132,10 +137,26 @@ describe('AuthController - Signup', () => {
 					)[0].total,
 				);
 			const before = await signUpsToday();
-			await signUp({email, password: uniquePassword()}).expect(204);
-			jest.spyOn(getApp().get(AccountService), 'findByEmail').mockResolvedValueOnce(null);
-
-			await signUp({email, password: uniquePassword()}).expect(204);
+			await listenOnLoopback();
+			const saves = dataSource.createQueryRunner();
+			try {
+				await saves.startTransaction();
+				await saves.query('LOCK TABLE "accounts" IN SHARE MODE');
+				const replies = [1, 2].map(() =>
+					signUp({email, password: uniquePassword()}).then(({status}) => status),
+				);
+				await waitFor(
+					() => lockWaits(dataSource),
+					(waiting) => waiting === replies.length,
+				);
+				expect(await signUpsToday()).toBe(before + 2);
+				await saves.commitTransaction();
+				expect(await Promise.all(replies)).toEqual([204, 204]);
+			} finally {
+				if (saves.isTransactionActive) await saves.rollbackTransaction();
+				await saves.release();
+				await stopListening(httpServer);
+			}
 
 			expect(await dataSource.getRepository(Account).countBy({email})).toBe(1);
 			expect(await signUpsToday()).toBe(before + 1);
@@ -343,34 +364,38 @@ describe('AuthController - Signup', () => {
 			return confirm(credentials.email, code, password);
 		}
 
+		async function storedSessionKeys(accountId: string) {
+			const redis = getApp().get<Redis>(REDIS);
+			const keys = await redis.keys(`${sessionKeyPrefix()}*`);
+			const sessions = keys.length === 0 ? [] : await redis.mget(keys);
+			return keys.filter((_key, index) => sessions[index]?.includes(accountId));
+		}
+
 		it('a second sign-up with an unconfirmed address replaces its password and code, and ends the sessions and logins in progress with the old password before its reply', async () => {
 			const firstCode = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
 			const firstSession = await loginAgent(httpServer, credentials.email, credentials.password);
+			await loginAgent(httpServer, credentials.email, credentials.password);
 			const lateLogin = await startLoginPausedAfterPasswordCheck(httpServer, credentials);
 			await EmailUtils.clearEmails(mailpitApiUrl);
 			const newPassword = uniquePassword();
-			const accounts = getApp().get(AccountService);
-			const replace = accounts.replaceUnconfirmedPassword.bind(accounts);
-			let oldCodeRightAfterReplacing: number | undefined;
-			jest.spyOn(accounts, 'replaceUnconfirmedPassword').mockImplementationOnce(async (id, password) => {
-				const replaced = await replace(id, password);
-				oldCodeRightAfterReplacing = (await verify(firstCode, newPassword)).status;
-				return replaced;
-			});
-			const sessions = getApp().get(SessionService);
-			const cleanUp = sessions.revokeEndedCredentials.bind(sessions);
-			let releaseCleanup!: () => void;
-			const cleanupReleased = new Promise<void>((resolve) => (releaseCleanup = resolve));
-			let cleanupDone!: Promise<unknown>;
-			jest.spyOn(sessions, 'revokeEndedCredentials').mockImplementationOnce((id) => {
-				cleanupDone = cleanupReleased.then(() => cleanUp(id));
-				return cleanupDone as ReturnType<typeof cleanUp>;
-			});
+			const account = await storedAccount(credentials.email);
+			const oldSessionKeys = await storedSessionKeys(account.id);
+			expect(oldSessionKeys).toHaveLength(3);
+			const generationKey = sessionGenerationKey(
+				getApp().get(ConfigurationService).get('SESSION_REDIS_KEY'),
+				account.id,
+			);
+			const endingSessions = holdRedisCommand('eval', (args) => args.includes(generationKey));
+			const cleanup = holdRedisCommand('scan', (args) => args.includes(`${sessionKeyPrefix()}*`));
 
 			const replacedFrom = Date.now();
-			await signUp({email: credentials.email, password: newPassword}).expect(204);
+			const replacing = signUp({email: credentials.email, password: newPassword}).then(({status}) => status);
+			await endingSessions.reached;
+			expect((await storedAccount(credentials.email)).password).not.toBe(account.password);
+			await verify(firstCode, newPassword).expect(400);
+			endingSessions.release();
 
-			expect(oldCodeRightAfterReplacing).toBe(400);
+			expect(await replacing).toBe(204);
 			expect((await storedAccount(credentials.email)).passwordChangedAt!.getTime()).toBeGreaterThanOrEqual(
 				replacedFrom,
 			);
@@ -378,8 +403,15 @@ describe('AuthController - Signup', () => {
 			await firstSession.get('/accounts/me').expect(401);
 			await lateLogin.agent.get('/accounts/me').expect(401);
 			const laterSession = await loginAgent(httpServer, credentials.email, newPassword);
-			releaseCleanup();
-			await cleanupDone;
+			await cleanup.reached;
+			cleanup.release();
+			await waitFor(
+				() =>
+					getApp()
+						.get<Redis>(REDIS)
+						.exists(...oldSessionKeys),
+				(kept) => kept === 0,
+			);
 			await laterSession.get('/accounts/me').expect(200);
 			const newCode = await EmailUtils.getVerificationCode(credentials.email, mailpitApiUrl);
 			expect((await verify(firstCode, newPassword).expect(400)).body).toEqual(VERIFICATION_CODE_INVALID);
@@ -397,7 +429,7 @@ describe('AuthController - Signup', () => {
 
 		it('deletes accounts still unconfirmed seven days after the first sign-up', async () => {
 			const accounts = getApp().get(DataSource).getRepository(Account);
-			const confirmed = await createVerifiedAccount(httpServer, mailpitApiUrl);
+			const confirmed = await createOwner();
 			const recent = createAccountCredentials();
 			await signUp(recent).expect(204);
 			const signedUpAt = (daysAgo: number) => new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000 - 60_000);
@@ -408,7 +440,7 @@ describe('AuthController - Signup', () => {
 			await EmailUtils.findEmailsByRecipient(credentials.email, mailpitApiUrl);
 			await EmailUtils.clearEmails(mailpitApiUrl);
 
-			await getApp().get(UnconfirmedAccountCleanupService).deleteUnconfirmed();
+			await runJob({queue: ACCOUNT_CLEANUP_QUEUE, job: DELETE_UNCONFIRMED_ACCOUNTS_JOB});
 
 			expect(await accounts.existsBy({email: credentials.email})).toBe(false);
 			expect(await EmailUtils.findEmailByRecipient(credentials.email, mailpitApiUrl)).toBeUndefined();
@@ -448,7 +480,7 @@ describe('AuthController - Signup', () => {
 			}));
 
 		it("tells a confirmed address's owner of sign-up attempts at most once an hour and three times a day", async () => {
-			const confirmed = await createVerifiedAccount(httpServer, mailpitApiUrl);
+			const confirmed = await createOwner();
 			const noticesAfter = async (offsetsMinutes: number[]) => {
 				for (const minutes of offsetsMinutes) {
 					clockOffsetMs = minutes * 60_000;
