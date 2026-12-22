@@ -8,14 +8,10 @@ import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
 import {PASSWORD_CHANGED_SUBJECT} from '@modules/account/security-email.service';
 
-import {
-	PW_RESET_ACCOUNT_EMAIL,
-	PW_RESET_ACCOUNT_PASSWORD,
-	UNVERIFIED_ACCOUNT_EMAIL,
-} from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {UUID_VALIDATION_REGEX} from '../../types/regex.constants';
 import {
+	createAccountCredentials,
 	expectValidationMessage,
 	startLoginPausedAfterPasswordCheck,
 	stopListening,
@@ -23,25 +19,21 @@ import {
 	uniquePassword,
 } from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {listenOnLoopback} from '../../utils/http-server';
+import {ORIGIN} from '../../utils/origin';
+import {createOwner} from '../../utils/owner';
 
 describe('AuthController - Reset Password', () => {
-	let mailpitApiUrl: string;
 	let passwordResetExpiration: string;
 	let webUrl: string;
 	let httpServer: Server;
-	let currentPassword = PW_RESET_ACCOUNT_PASSWORD;
 
 	beforeAll(async () => {
 		const app = getApp();
 		const config = app.get(ConfigurationService);
-		mailpitApiUrl = MAILPIT_API_URL;
 		passwordResetExpiration = config.get('PASSWORD_RESET_EXPIRATION');
 		webUrl = config.get('WEB_BASE_URL');
 		httpServer = app.getHttpServer();
-	});
-
-	beforeEach(async () => {
-		await EmailUtils.clearEmails(mailpitApiUrl);
 	});
 
 	function requestReset(email: string) {
@@ -52,40 +44,51 @@ describe('AuthController - Reset Password', () => {
 		return request(httpServer).post('/auth/reset-password/verify').set('Origin', webOrigin()).send(body);
 	}
 
-	function login(password: string) {
-		return request(httpServer)
-			.post('/auth/login')
-			.set('Origin', webOrigin())
-			.send({email: PW_RESET_ACCOUNT_EMAIL, password});
+	function login(email: string, password: string) {
+		return request(httpServer).post('/auth/login').set('Origin', webOrigin()).send({email, password});
+	}
+
+	async function ownerWithResetLink() {
+		const {agent, credentials} = await createOwner();
+		return {agent, credentials, token: await requestLink(credentials.email)};
+	}
+
+	async function requestLink(email: string) {
+		await requestReset(email).expect(204);
+		return EmailUtils.getToken(email, MAILPIT_API_URL);
 	}
 
 	describe('POST /auth/reset-password/request', () => {
 		it('should send a password reset email for an existing account', async () => {
-			await requestReset(PW_RESET_ACCOUNT_EMAIL).expect(204);
+			const {email} = (await createOwner()).credentials;
+			await requestReset(email).expect(204);
 
-			const resetEmail = await EmailUtils.findEmailByRecipient(PW_RESET_ACCOUNT_EMAIL, mailpitApiUrl);
+			const resetEmail = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL);
 			const body = EmailUtils.normalizeEmailText(resetEmail?.Text);
 			const token = EmailUtils.extractToken(body);
 
-			expect(resetEmail?.To[0].Address).toEqual(PW_RESET_ACCOUNT_EMAIL);
+			expect(resetEmail?.To[0].Address).toEqual(email);
 			expect(token).toMatch(UUID_VALIDATION_REGEX);
 			expect(resetEmail?.Subject).toBe('Reset your Wisp password');
-			expect(body).toBe(
-				EmailUtils.getPasswordResetEmailBody(PW_RESET_ACCOUNT_EMAIL, webUrl, token, passwordResetExpiration),
-			);
+			expect(body).toBe(EmailUtils.getPasswordResetEmailBody(email, webUrl, token, passwordResetExpiration));
 		});
 
 		it('answers every address alike without a session, and sends a link only to one with an account', async () => {
 			const stranger = uniqueEmail();
+			const confirmed = (await createOwner()).credentials.email;
+			const unconfirmed = createAccountCredentials();
+			await request(httpServer).post('/auth/signup').set('Origin', webOrigin()).send(unconfirmed).expect(204);
 
-			for (const email of [stranger, UNVERIFIED_ACCOUNT_EMAIL, PW_RESET_ACCOUNT_EMAIL]) {
+			for (const email of [stranger, unconfirmed.email, confirmed]) {
 				const reply = await requestReset(email).expect(204);
 				expect(reply.headers['set-cookie']).toBeUndefined();
 			}
 
-			for (const email of [UNVERIFIED_ACCOUNT_EMAIL, PW_RESET_ACCOUNT_EMAIL])
-				expect(await EmailUtils.findEmailByRecipient(email, mailpitApiUrl)).toBeDefined();
-			expect(await EmailUtils.findEmailByRecipient(stranger, mailpitApiUrl)).toBeUndefined();
+			for (const email of [unconfirmed.email, confirmed])
+				expect(
+					await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, 'Reset your Wisp password'),
+				).toBeDefined();
+			expect(await EmailUtils.findEmailByRecipient(stranger, MAILPIT_API_URL)).toBeUndefined();
 		});
 
 		it.each([
@@ -102,68 +105,49 @@ describe('AuthController - Reset Password', () => {
 	});
 
 	describe('POST /auth/reset-password/verify', () => {
-		let resetToken: string;
-
 		afterEach(async () => {
 			jest.restoreAllMocks();
 			await stopListening(httpServer);
 		});
 
-		beforeEach(async () => {
-			await requestReset(PW_RESET_ACCOUNT_EMAIL).expect(204);
-			resetToken = await EmailUtils.getToken(PW_RESET_ACCOUNT_EMAIL, mailpitApiUrl);
-		});
-
 		it('refuses the current password and keeps the link usable for a new one', async () => {
-			const response = await verifyReset({token: resetToken, newPassword: currentPassword}).expect(400);
+			const {credentials, token} = await ownerWithResetLink();
+			const {email, password} = credentials;
+			const response = await verifyReset({token, newPassword: password}).expect(400);
 			expect(response.body).toMatchObject({
 				message: AUTH_ERROR_MESSAGES.password_unchanged,
 				code: 'password_unchanged',
 			});
-			await login(currentPassword).expect(200);
+			await login(email, password).expect(200);
 
 			const newPassword = uniquePassword();
-			await verifyReset({token: resetToken, newPassword}).expect(204);
-			currentPassword = newPassword;
-			await login(newPassword).expect(200);
+			await verifyReset({token, newPassword}).expect(204);
+			await login(email, newPassword).expect(200);
 		});
 
 		it('resets the password, ends sessions, logins in progress and personal access tokens, and emails the account with a valid reset token', async () => {
-			const agent = await loginAgent(httpServer, PW_RESET_ACCOUNT_EMAIL, currentPassword);
+			const {agent, credentials, token} = await ownerWithResetLink();
+			const {email, password} = credentials;
 			const {body: pat} = await agent
 				.post('/personal-access-tokens')
-				.set('Origin', 'http://localhost:5173')
-				.send({name: 'Example reset client', password: currentPassword})
+				.set('Origin', ORIGIN)
+				.send({name: 'Example reset client', password})
 				.expect(201);
-			const lateLogin = await startLoginPausedAfterPasswordCheck(httpServer, {
-				email: PW_RESET_ACCOUNT_EMAIL,
-				password: currentPassword,
-			});
+			const lateLogin = await startLoginPausedAfterPasswordCheck(httpServer, credentials);
 			const newPassword = uniquePassword();
 			const resetFrom = Date.now();
 
-			await verifyReset({token: resetToken, newPassword}).expect(204);
+			await verifyReset({token, newPassword}).expect(204);
 			expect(await lateLogin.finish()).toBe(200);
 			await agent.get('/accounts/me').expect(401);
 			await lateLogin.agent.get('/accounts/me').expect(401);
 			await request(httpServer).get('/bank-transactions').auth(pat.token, {type: 'bearer'}).expect(401);
-			const notice = await EmailUtils.findEmailByRecipient(
-				PW_RESET_ACCOUNT_EMAIL,
-				mailpitApiUrl,
-				PASSWORD_CHANGED_SUBJECT,
-			);
-			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(
-				EmailUtils.getPasswordChangedBody(PW_RESET_ACCOUNT_EMAIL, webUrl),
-			);
+			const notice = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, PASSWORD_CHANGED_SUBJECT);
+			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(EmailUtils.getPasswordChangedBody(email, webUrl));
 
-			await login(currentPassword).expect(401);
-			const {body: me} = await (
-				await loginAgent(httpServer, PW_RESET_ACCOUNT_EMAIL, newPassword)
-			)
-				.get('/accounts/me')
-				.expect(200);
+			await login(email, password).expect(401);
+			const {body: me} = await (await loginAgent(httpServer, email, newPassword)).get('/accounts/me').expect(200);
 			expect(Date.parse(me.passwordChangedAt)).toBeGreaterThanOrEqual(resetFrom);
-			currentPassword = newPassword;
 		});
 
 		it('should fail with 400 Bad Request for a non-existent token', async () => {
@@ -179,47 +163,45 @@ describe('AuthController - Reset Password', () => {
 		});
 
 		it('accepts one of two concurrent submissions of the same link', async () => {
+			const {credentials, token} = await ownerWithResetLink();
 			const passwords = [uniquePassword(), uniquePassword()];
+			await listenOnLoopback();
 
-			const responses = await Promise.all(
-				passwords.map((newPassword) => verifyReset({token: resetToken, newPassword})),
-			);
+			const responses = await Promise.all(passwords.map((newPassword) => verifyReset({token, newPassword})));
 
 			expect(responses.map((response) => response.status).sort()).toEqual([204, 400]);
 			const winner = passwords[responses.findIndex((response) => response.status === 204)];
-			currentPassword = winner;
-			await login(winner).expect(200);
+			await login(credentials.email, winner).expect(200);
 		});
 
 		it('ends the earlier link when a newer one is requested', async () => {
-			await EmailUtils.clearEmails(mailpitApiUrl);
-			await requestReset(PW_RESET_ACCOUNT_EMAIL).expect(204);
-			const newerToken = await EmailUtils.getToken(PW_RESET_ACCOUNT_EMAIL, mailpitApiUrl);
-			expect(newerToken).not.toBe(resetToken);
+			const {credentials, token} = await ownerWithResetLink();
+			const newerToken = await requestLink(credentials.email);
+			expect(newerToken).not.toBe(token);
 
-			const response = await verifyReset({token: resetToken, newPassword: uniquePassword()}).expect(400);
+			const response = await verifyReset({token, newPassword: uniquePassword()}).expect(400);
 			expect(response.body).toMatchObject({message: AUTH_ERROR_MESSAGES.invalid_token, code: 'invalid_token'});
 
 			const newPassword = uniquePassword();
 			await verifyReset({token: newerToken, newPassword}).expect(204);
-			currentPassword = newPassword;
 		});
 
 		it('stores only a hash of the emailed token', async () => {
+			const {token} = await ownerWithResetLink();
 			const redis = getApp().get<Redis>(REDIS);
 			const resetKeys = await redis.keys(
 				`${getApp().get(ConfigurationService).get('PASSWORD_RESET_REDIS_KEY')}:*`,
 			);
 			expect(resetKeys.length).toBeGreaterThan(0);
-			expect(resetKeys.join(' ')).not.toContain(resetToken);
-			expect(await redis.mget(resetKeys)).not.toContain(resetToken);
+			expect(resetKeys.join(' ')).not.toContain(token);
+			expect(await redis.mget(resetKeys)).not.toContain(token);
 		});
 
 		it('should fail with 400 Bad Request if the token has already been used', async () => {
-			const verifyDto = {token: resetToken, newPassword: uniquePassword()};
+			const {token} = await ownerWithResetLink();
+			const verifyDto = {token, newPassword: uniquePassword()};
 
 			await verifyReset(verifyDto).expect(204);
-			currentPassword = verifyDto.newPassword;
 
 			const response = await verifyReset(verifyDto).expect(400);
 			expect(response.body).toMatchObject({message: AUTH_ERROR_MESSAGES.invalid_token, code: 'invalid_token'});
@@ -247,7 +229,7 @@ describe('AuthController - Reset Password', () => {
 				/newPassword: Invalid input: expected string, received undefined/,
 			],
 		])('should fail with 400 Bad Request if %s', async (_case, buildBody, message) => {
-			const response = await verifyReset(buildBody(resetToken)).expect(400);
+			const response = await verifyReset(buildBody((await ownerWithResetLink()).token)).expect(400);
 			expectValidationMessage(response, message);
 		});
 	});

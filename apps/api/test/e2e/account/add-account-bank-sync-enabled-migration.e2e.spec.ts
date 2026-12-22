@@ -1,8 +1,7 @@
 import {DataSource} from 'typeorm';
 
 import {getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {createOwner} from '../../utils/owner';
 
 const MIGRATION_NAME = 'AddAccountBankSyncEnabled20261202090000';
 
@@ -10,7 +9,7 @@ describe('AddAccountBankSyncEnabled migration', () => {
 	it('keeps bank sync for every existing account, keeps its other fields, and starts new accounts without it', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const existing = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
+		const existing = await createOwner();
 
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();

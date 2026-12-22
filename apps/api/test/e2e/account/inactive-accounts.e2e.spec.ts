@@ -7,17 +7,15 @@ import {DataSource, Repository} from 'typeorm';
 
 import {EmailService} from '@core/email/email.service';
 import {Clock} from '@core/time/clock';
+import {ACCOUNT_CLEANUP_QUEUE, CLEAN_UP_INACTIVE_ACCOUNTS_JOB} from '@modules/account/account-cleanup-queue.constants';
 import {Account} from '@modules/account/account.entity';
-import {InactiveAccountService} from '@modules/account/inactive-account.service';
-import {BankingEncryptionService} from '@modules/banking/connections/banking-encryption.service';
-import {EnableBankingClient} from '@modules/banking/sync/enable-banking.client';
-import {BankImport} from '@modules/file-import/bank-import.entity';
+import {addDays} from '@modules/banking/banking.utils';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
-import {EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp, webOrigin} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
+import {BankProvider, connectBank, mockBankProvider} from '../../utils/bank-provider';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {runJob} from '../../utils/job-utils';
+import {createOwner, storeBankData} from '../../utils/owner';
 
 enableFileImportE2e();
 
@@ -29,34 +27,22 @@ function firstOfMonthAfter(day: string, months: number): string {
 	return new Date(Date.UTC(year, month - 1 + months, 1)).toISOString().slice(0, 10);
 }
 
-function addDays(day: string, days: number): string {
-	const value = new Date(`${day}T00:00:00Z`);
-	value.setUTCDate(value.getUTCDate() + days);
-	return value.toISOString().slice(0, 10);
-}
-
 const at = (day: string) => new Date(`${day}T11:00:00Z`);
 
 describe('Inactive accounts', () => {
 	let app: INestApplication<Server>;
-	let httpServer: Server;
 	let accounts: Repository<Account>;
-	let imports: Repository<BankImport>;
 	let dataSource: DataSource;
-	let inactiveAccounts: InactiveAccountService;
 	let now: jest.SpiedFunction<Clock['now']>;
-	let deleteSession: jest.SpiedFunction<EnableBankingClient['deleteSession']>;
+	let provider: BankProvider;
 	let lastUsedOn: string;
 
-	beforeAll(() => {
+	beforeAll(async () => {
 		app = getApp();
-		httpServer = app.getHttpServer();
 		accounts = app.get(getRepositoryToken(Account));
-		imports = app.get(getRepositoryToken(BankImport));
 		dataSource = app.get(DataSource);
-		inactiveAccounts = app.get(InactiveAccountService);
 		now = jest.spyOn(app.get(Clock), 'now').mockImplementation(() => new Date());
-		deleteSession = jest.spyOn(app.get(EnableBankingClient), 'deleteSession').mockResolvedValue(undefined);
+		provider = await mockBankProvider();
 		lastUsedOn = firstOfMonthAfter(new Date().toISOString().slice(0, 10), 2);
 	});
 
@@ -70,17 +56,19 @@ describe('Inactive accounts', () => {
 	const monthsAfterUse = (months: number) => firstOfMonthAfter(lastUsedOn, months);
 
 	async function unusedAccount(changes: Partial<Account> = {}) {
-		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL, {
-			ref: `inactive-${randomUUID().slice(0, 8)}`,
-		});
-		await accounts.update({id: owner.id}, {lastVisitOn: lastUsedOn, ...changes});
+		const owner = await createOwner({signup: {ref: `inactive-${randomUUID().slice(0, 8)}`}});
+		await lastVisited(owner.id, changes);
 		return owner;
+	}
+
+	async function lastVisited(accountId: Account['id'], changes: Partial<Account> = {}) {
+		await accounts.update({id: accountId}, {lastVisitOn: lastUsedOn, ...changes});
 	}
 
 	async function runOn(day: string, email: string) {
 		now.mockReturnValue(at(day));
-		await inactiveAccounts.run();
-		await inactiveAccounts.run();
+		await runJob({queue: ACCOUNT_CLEANUP_QUEUE, job: CLEAN_UP_INACTIVE_ACCOUNTS_JOB});
+		await runJob({queue: ACCOUNT_CLEANUP_QUEUE, job: CLEAN_UP_INACTIVE_ACCOUNTS_JOB});
 		return (await EmailUtils.findEmailsByRecipient(email, MAILPIT_API_URL)).filter(({Subject}) =>
 			Subject.startsWith(WARNING_SUBJECT),
 		);
@@ -96,10 +84,8 @@ describe('Inactive accounts', () => {
 		const owner = await unusedAccount({firstImportOn: lastUsedOn});
 		const email = owner.credentials.email;
 		const source = owner.credentials.ref!;
-		await new BankingFixtures(app).createConnection(
-			{id: owner.id},
-			{providerSessionId: app.get(BankingEncryptionService).encrypt('inactive-account-session')},
-		);
+		await connectBank(provider, {owner, sessionId: 'inactive-account-session', due: false});
+		await lastVisited(owner.id);
 		const deleteOn = monthsAfterUse(24);
 
 		expect(await runOn(addDays(monthsAfterUse(23), -1), email)).toHaveLength(0);
@@ -126,7 +112,7 @@ describe('Inactive accounts', () => {
 		await runOn(deleteOn, email);
 		expect(await accounts.existsBy({id: owner.id})).toBe(false);
 		await owner.agent.get('/accounts/me').expect(401);
-		expect(deleteSession).toHaveBeenCalledWith('inactive-account-session', expect.anything());
+		expect(provider.deleteSession).toHaveBeenCalledWith('inactive-account-session', expect.anything());
 		expect(await tallies(source)).toEqual([{activationWeek: expect.any(String)}]);
 	}, 60_000);
 
@@ -154,17 +140,11 @@ describe('Inactive accounts', () => {
 	it('starts the 24 months again from an import', async () => {
 		const owner = await unusedAccount();
 		const email = owner.credentials.email;
-		const statement = camt053([
-			{
-				iban: EXAMPLE_IBAN,
-				entries: [{amount: '12.40', indicator: 'DBIT', bookingDate: '2026-11-20', info: 'Example Bakery'}],
-			},
-		]);
-		const {id} = (
-			await owner.agent.post('/bank-imports').attach('files', Buffer.from(statement), 'statement.xml').expect(201)
-		).body;
-		await imports.update({id}, {createdAt: at(monthsAfterUse(2))});
-		await accounts.update({id: owner.id}, {lastVisitOn: lastUsedOn});
+		await storeBankData(owner.agent, {
+			statementFiles: true,
+			accounts: [{importedAt: at(monthsAfterUse(2)).toISOString()}],
+		});
+		await lastVisited(owner.id);
 
 		expect(await runOn(monthsAfterUse(23), email)).toHaveLength(0);
 		expect(await runOn(monthsAfterUse(25), email)).toHaveLength(1);

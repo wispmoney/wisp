@@ -13,20 +13,30 @@ import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
 import {Clock} from '@core/time/clock';
-import {BankTransaction as BankTransactionRow} from '@modules/banking/bank-transaction.entity';
-import {DATA_EXPORT_READY_SUBJECT, DataExportService} from '@modules/data-export/data-export.service';
+import {DATA_EXPORT_QUEUE, REMOVE_EXPIRED_DATA_EXPORTS_JOB} from '@modules/data-export/data-export-queue.constants';
+import {DataExport as DataExportRow} from '@modules/data-export/data-export.entity';
+import {DATA_EXPORT_READY_SUBJECT} from '@modules/data-export/data-export.service';
 import {END_OF_CENTRAL_DIRECTORY, LOCAL_FILE_HEADER} from '@modules/file-import/parsers/zip-format';
 import {readZipEntries} from '@modules/file-import/parsers/zip-reader';
 
 import {camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount, expectInvalidField} from '../../utils/auth-utils';
+import {expectInvalidField} from '../../utils/auth-utils';
+import {
+	connectBank,
+	enableBankProviderHttpE2e,
+	mockBankProvider,
+	synchronizeProviderRows,
+} from '../../utils/bank-provider';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {importFile} from '../../utils/import-utils';
+import {runJob} from '../../utils/job-utils';
 import {ORIGIN} from '../../utils/origin';
+import {createOwner} from '../../utils/owner';
 import {waitFor} from '../../utils/wait-utils';
 
 enableFileImportE2e();
+enableBankProviderHttpE2e();
 
 function binary(response: request.Response, callback: (error: Error | null, body: Buffer) => void) {
 	const chunks: Buffer[] = [];
@@ -102,8 +112,8 @@ describe('Export all data', () => {
 
 	it('builds the export after the password check, for the owner only and for 24 hours, and its CSV imports again', async () => {
 		await EmailUtils.clearEmails(MAILPIT_API_URL);
-		const owner = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		const other = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const owner = await createOwner();
+		const other = await createOwner();
 		await importFile(
 			owner.agent,
 			Buffer.from(
@@ -276,55 +286,35 @@ describe('Export all data', () => {
 			message: DATA_EXPORT_ERROR_MESSAGES.data_export_not_found,
 		});
 		expect((await owner.agent.get('/data-exports/latest').expect(200)).body).toEqual({export: null});
-		expect(await app.get(DataExportService).removeExpired()).toBe(1);
+		await runJob({queue: DATA_EXPORT_QUEUE, job: REMOVE_EXPIRED_DATA_EXPORTS_JOB});
+		expect(await app.get(DataSource).getRepository(DataExportRow).existsBy({id: ready.id})).toBe(false);
 	}, 60_000);
-	it('exports the rows a Transactions filter matches as the same CSV, oldest first, with a pending row’s booking date only when one is stored', async () => {
-		const {agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
-		const gymMonths = ['06', '07', '08', '09'];
-		await importFile(
-			agent,
-			Buffer.from(
-				camt053([
-					{
-						iban: 'NL91ABNA0417164300',
-						entries: [
-							...gymMonths.map((month) => ({
-								amount: '20.00',
-								indicator: 'DBIT' as const,
-								bookingDate: `2026-${month}-12`,
-								info: 'Example Gym',
-							})),
-							{amount: '12.40', indicator: 'DBIT', bookingDate: '2026-10-05', info: 'Example Bakery'},
-							{amount: '30.00', indicator: 'DBIT', bookingDate: '2026-10-06', info: 'Example Garage'},
-							{amount: '8.10', indicator: 'DBIT', bookingDate: '2026-10-08', info: 'Example Bakery'},
-							{amount: '9.20', indicator: 'DBIT', bookingDate: '2026-10-10', info: 'Example Bakery'},
-							{amount: '10.30', indicator: 'DBIT', bookingDate: '2026-10-12', info: 'Example Bakery'},
-						],
-					},
-				]),
-			),
-		);
 
-		const rows = app.get(DataSource).getRepository(BankTransactionRow);
-		await rows.update({bookingDate: '2026-10-05'}, {bookingDate: null, valueDate: '2026-10-05'});
-		await rows.update(
-			{bookingDate: '2026-10-08'},
-			{category: 'NEEDS_REVIEW', transactionStatus: 'PDNG', bookingDate: null, valueDate: '2026-10-08'},
-		);
-		await rows.update(
-			{bookingDate: '2026-10-10'},
-			{transactionDate: '2026-10-09', valueDate: '2026-10-09', valueDateFilled: true},
-		);
-		await rows.update(
-			{bookingDate: '2026-10-12'},
-			{
-				transactionDate: '2026-10-12',
-				transactionStatus: 'PDNG',
-				bookingDateFilled: true,
-				valueDate: '2026-10-12',
-				valueDateFilled: true,
-			},
-		);
+	it('exports the rows a Transactions filter matches as the same CSV, oldest first, with a pending row’s booking date only when one is stored', async () => {
+		const provider = await mockBankProvider();
+		const {agent, connection} = await connectBank(provider);
+		const gymMonths = ['06', '07', '08', '09'];
+		const row = (name: string, amount: string, status: 'BOOK' | 'PDNG', dates: Record<string, string>) => ({
+			transaction_id: `example-${name}-${Object.values(dates)[0]}`,
+			transaction_amount: {amount, currency: 'EUR'},
+			credit_debit_indicator: 'DBIT',
+			status,
+			remittance_information: [name],
+			...dates,
+		});
+		await synchronizeProviderRows(provider, connection.id, [
+			...gymMonths.map((month) => {
+				const day = `2026-${month}-12`;
+				return row('Example Gym', '20.00', 'BOOK', {booking_date: day, value_date: day});
+			}),
+			row('Example Garage', '30.00', 'BOOK', {booking_date: '2026-10-06', value_date: '2026-10-06'}),
+			row('Example Bakery', '12.40', 'BOOK', {value_date: '2026-10-05'}),
+			row('Example Bakery', '8.10', 'PDNG', {value_date: '2026-10-08'}),
+			row('Example Bakery', '9.20', 'BOOK', {booking_date: '2026-10-10', transaction_date: '2026-10-09'}),
+			row('Example Bakery', '10.30', 'PDNG', {transaction_date: '2026-10-12'}),
+		]);
+		const unknown = (await transactionsOf(agent)).find(({amount}) => Number(amount) === -8.1)!;
+		await agent.patch(`/bank-transactions/${unknown.id}/category`).send({category: 'NEEDS_REVIEW'}).expect(200);
 
 		const response = await agent
 			.get('/bank-transactions/export?filter[search]=Bakery')

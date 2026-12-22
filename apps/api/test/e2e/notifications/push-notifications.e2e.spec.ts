@@ -2,14 +2,15 @@ import {jest} from '@jest/globals';
 import {getQueueToken} from '@nestjs/bullmq';
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
+import type {TestBankDataRequest} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 import {Server} from 'node:net';
 import TestAgent from 'supertest/lib/agent';
-import {DeepPartial, Repository} from 'typeorm';
+import {Repository} from 'typeorm';
 import {WebPushError} from 'web-push';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {APP_TIME_ZONE} from '@core/time/app-time-zone';
+import {APP_TIME_ZONE, dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 import {BankConnectionAlertService} from '@modules/banking/alerts/bank-connection-alert.service';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
@@ -21,11 +22,12 @@ import {
 import {PushSubscription} from '@modules/notifications/push-subscription.entity';
 import {WebPushSender} from '@modules/notifications/web-push.sender';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
+import {EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
 import {enableWebPushE2e, getApp, loginAgent} from '../../setup/e2e.setup';
-import {createVerifiedAccount, expectInvalidField} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {expectInvalidField} from '../../utils/auth-utils';
+import {mockBankProvider, openBankSession, synchronizeDue} from '../../utils/bank-provider';
 import {ORIGIN} from '../../utils/origin';
+import {createOwner, storeBankData} from '../../utils/owner';
 import {waitFor} from '../../utils/wait-utils';
 
 enableWebPushE2e();
@@ -33,6 +35,7 @@ enableWebPushE2e();
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const BANK_NAME = 'Example Bank';
+const ACCOUNT_NAME = 'Example Savings';
 const P256DH = 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM';
 const AUTH = 'tBHItJI5svbpez7KI4CCXg';
 
@@ -45,29 +48,23 @@ function registration(name: string) {
 }
 
 describe('Push notifications', () => {
-	jest.setTimeout(30_000);
-
 	let app: INestApplication;
 	let httpServer: Server;
-	let fixtures: BankingFixtures;
 	let accounts: Repository<Account>;
 	let subscriptions: Repository<PushSubscription>;
 	let pushQueue: Queue;
 	let bankAlerts: BankConnectionAlertService;
 	let send: jest.SpiedFunction<WebPushSender['send']>;
-	let mailpitUrl: string;
 	let webBaseUrl: string;
 
 	beforeAll(async () => {
 		app = getApp();
 		httpServer = app.getHttpServer();
-		fixtures = new BankingFixtures(app);
 		accounts = app.get(getRepositoryToken(Account));
 		subscriptions = app.get(getRepositoryToken(PushSubscription));
 		pushQueue = app.get(getQueueToken(PUSH_NOTIFICATION_QUEUE));
 		bankAlerts = app.get(BankConnectionAlertService);
 		const config = app.get(ConfigurationService);
-		mailpitUrl = MAILPIT_API_URL;
 		webBaseUrl = config.get('WEB_BASE_URL');
 		send = jest.spyOn(app.get(WebPushSender), 'send').mockResolvedValue(undefined);
 	});
@@ -79,7 +76,7 @@ describe('Push notifications', () => {
 	});
 
 	async function subscribedOwner(name: string, timeZone?: string) {
-		const owner = await createVerifiedAccount(httpServer, mailpitUrl, {timeZone});
+		const owner = await createOwner({signup: {timeZone}});
 		await subscribe(owner.agent, name);
 		return owner;
 	}
@@ -104,42 +101,42 @@ describe('Push notifications', () => {
 
 	const daytime = () => pushAlertDeliveryTime(new Date(), APP_TIME_ZONE);
 
-	async function createBrokenConnection(accountId: string, overrides: DeepPartial<BankConnection> = {}) {
-		const connection = await fixtures.createConnection(
-			{id: accountId},
-			{
-				aspspName: BANK_NAME,
-				consentValidUntil: new Date(Date.now() + 90 * DAY),
-				lastSyncedAt: new Date(Date.now() - 25 * HOUR),
-				syncStatus: 'FAILED',
-				...overrides,
-			},
-		);
-		await fixtures.createSyncRun(connection, {finishedAt: connection.lastSyncedAt!});
-		return connection;
-	}
-
-	async function addAccountWithReviewRow(connection: BankConnection) {
-		const account = {name: 'Synthetic Savings', iban: 'NL91ABNA0417164300'};
-		const row = {amount: '-987.65', counterpartyName: 'Example Shop'};
-		await fixtures.createTransaction(await fixtures.createBankAccount(connection, account), {
-			...row,
-			category: 'NEEDS_REVIEW',
+	function storeBrokenConnection(agent: TestAgent, overrides: Partial<TestBankDataRequest> = {}) {
+		return storeBankData(agent, {
+			bankName: BANK_NAME,
+			consentValidUntil: new Date(Date.now() + 90 * DAY).toISOString(),
+			syncedAt: new Date(Date.now() - 25 * HOUR).toISOString(),
+			syncStatus: 'FAILED',
+			accounts: [
+				{
+					name: ACCOUNT_NAME,
+					iban: EXAMPLE_IBAN,
+					transactions: [
+						{
+							bookingDate: dateInAppTimeZone(new Date()),
+							amount: '-987.65',
+							counterpartyName: 'Example Shop',
+							category: 'NEEDS_REVIEW',
+						},
+					],
+				},
+			],
+			...overrides,
 		});
-		return [
-			BANK_NAME,
-			account.name,
-			account.iban,
-			account.iban.slice(-10),
-			row.counterpartyName,
-			row.amount.replace(/^-|\.\d+$/g, ''),
-			connection.id,
-		];
 	}
 
-	function expectPushesOmit(privateValues: string[]) {
+	function expectNoBankDetails(connectionId: string) {
 		const serialized = JSON.stringify(sentPushes());
-		for (const privateValue of privateValues) expect(serialized).not.toContain(privateValue);
+		for (const detail of [
+			BANK_NAME,
+			ACCOUNT_NAME,
+			EXAMPLE_IBAN,
+			EXAMPLE_IBAN.slice(-10),
+			'Example Shop',
+			'987',
+			connectionId,
+		])
+			expect(serialized).not.toContain(detail);
 	}
 
 	function nextNight(): Date {
@@ -150,7 +147,7 @@ describe('Push notifications', () => {
 
 	describe('subscriptions and preferences', () => {
 		it('registers this browser, saves the bank alert choice and removes the subscription again', async () => {
-			const owner = await createVerifiedAccount(httpServer, mailpitUrl);
+			const owner = await createOwner();
 
 			const {body: initial} = await owner.agent.get('/notifications').expect(200);
 			expect(initial).toEqual({
@@ -196,7 +193,7 @@ describe('Push notifications', () => {
 			['missing keys', {endpoint: endpoint('x')}, 'keys'],
 			['malformed keys', {...registration('x'), keys: {p256dh: 'not base64!', auth: AUTH}}, 'keys.p256dh'],
 		])('refuses a subscription with %s', async (_case, body, field) => {
-			const owner = await createVerifiedAccount(httpServer, mailpitUrl);
+			const owner = await createOwner();
 			const refused = await owner.agent
 				.put('/notifications/subscriptions')
 				.set('Origin', ORIGIN)
@@ -210,7 +207,7 @@ describe('Push notifications', () => {
 			['null', {bankConnections: null}],
 			['a string', {bankConnections: 'yes'}],
 		])('refuses an alert choice that is %s', async (_case, body) => {
-			const owner = await createVerifiedAccount(httpServer, mailpitUrl);
+			const owner = await createOwner();
 			expectInvalidField(
 				await owner.agent.patch('/notifications/preferences').set('Origin', ORIGIN).send(body).expect(400),
 				'bankConnections',
@@ -221,7 +218,7 @@ describe('Push notifications', () => {
 		});
 
 		it('refuses changes from another origin', async () => {
-			const owner = await createVerifiedAccount(httpServer, mailpitUrl);
+			const owner = await createOwner();
 			await owner.agent
 				.put('/notifications/subscriptions')
 				.set('Origin', 'https://attacker.example.test')
@@ -237,7 +234,7 @@ describe('Push notifications', () => {
 
 		it("keeps each owner's subscriptions to that owner", async () => {
 			const owner = await subscribedOwner('owner-device');
-			const other = await createVerifiedAccount(httpServer, mailpitUrl);
+			const other = await createOwner();
 
 			await other.agent
 				.delete('/notifications/subscriptions')
@@ -282,8 +279,7 @@ describe('Push notifications', () => {
 	describe('bank connection alerts', () => {
 		it('pushes once per episode, next to the email, with vague text and the badge count', async () => {
 			const owner = await subscribedOwner('bank-once');
-			const connection = await createBrokenConnection(owner.id);
-			const privateValues = await addAccountWithReviewRow(connection);
+			const {connectionId} = await storeBrokenConnection(owner.agent);
 
 			await bankAlerts.scan(daytime());
 			await bankAlerts.scan(daytime());
@@ -301,21 +297,21 @@ describe('Push notifications', () => {
 					},
 				},
 			]);
-			expectPushesOmit(privateValues);
+			expectNoBankDetails(connectionId);
 		});
 
 		it('says when consent is ending and when it is the last day', async () => {
 			const owner = await subscribedOwner('consent');
-			const connection = await createBrokenConnection(owner.id, {
-				consentValidUntil: new Date(Date.now() + 3 * DAY),
-				lastSyncedAt: new Date(),
+			const {connectionId} = await storeBrokenConnection(owner.agent, {
+				consentValidUntil: new Date(Date.now() + 3 * DAY).toISOString(),
+				syncedAt: new Date().toISOString(),
 				syncStatus: 'SUCCEEDED',
 			});
-			const privateValues = await addAccountWithReviewRow(connection);
 
 			await bankAlerts.scan(daytime());
 			await deliverDuePushes();
-			await app.get(getRepositoryToken(BankConnection)).update(connection.id, {
+			// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the route can't change a stored connection, so its consent is moved to its last day here.
+			await app.get(getRepositoryToken(BankConnection)).update(connectionId, {
 				consentValidUntil: new Date(Date.now() + 20 * HOUR),
 			});
 			await bankAlerts.scan(daytime());
@@ -325,12 +321,12 @@ describe('Push notifications', () => {
 				'A bank needs reconnecting soon',
 				'Last day to reconnect a bank',
 			]);
-			expectPushesOmit(privateValues);
+			expectNoBankDetails(connectionId);
 		});
 
 		it('holds a night alert until 09:00 and queues it once', async () => {
 			const owner = await subscribedOwner('night');
-			await createBrokenConnection(owner.id);
+			await storeBrokenConnection(owner.agent);
 			const night = nextNight();
 
 			await bankAlerts.scan(night);
@@ -352,8 +348,8 @@ describe('Push notifications', () => {
 		it("times alerts in each owner's time zone", async () => {
 			const lisbon = await subscribedOwner('lisbon', 'Europe/Lisbon');
 			const helsinki = await subscribedOwner('helsinki', 'Europe/Helsinki');
-			await createBrokenConnection(lisbon.id);
-			await createBrokenConnection(helsinki.id);
+			await storeBrokenConnection(lisbon.agent);
+			await storeBrokenConnection(helsinki.agent);
 			const instant = nextWallTime('Europe/Lisbon', '20:30');
 			expect(alertTime(instant, 'Europe/Helsinki')).toBe('22:30');
 
@@ -370,10 +366,12 @@ describe('Push notifications', () => {
 
 		it('drops an alert whose problem is resolved before it is delivered', async () => {
 			const owner = await subscribedOwner('recovered');
-			const connection = await createBrokenConnection(owner.id);
+			const {connectionId} = await storeBrokenConnection(owner.agent);
+			const provider = await mockBankProvider();
+			await openBankSession(provider, connectionId, {due: false});
 			await bankAlerts.scan(nextNight());
 
-			await fixtures.createSyncRun(connection, {finishedAt: new Date()});
+			await synchronizeDue(connectionId);
 			const [held] = (await pushQueue.getJobs(['delayed'])).filter((job) => job.data.accountId === owner.id);
 			await held.promote();
 			await deliverDuePushes();
@@ -384,7 +382,7 @@ describe('Push notifications', () => {
 		it('pushes nothing when the owner turned bank alerts off', async () => {
 			const owner = await subscribedOwner('bank-off');
 			await owner.agent.patch('/notifications/preferences').set('Origin', ORIGIN).send({bankConnections: false});
-			await createBrokenConnection(owner.id);
+			await storeBrokenConnection(owner.agent);
 
 			await bankAlerts.scan(daytime());
 			await deliverDuePushes();
@@ -403,7 +401,7 @@ describe('Push notifications', () => {
 			send.mockImplementation(async ({endpoint: target}) => {
 				if (target === endpoint('gone')) throw new WebPushError('Gone', 410, {}, '', target);
 			});
-			await createBrokenConnection(owner.id);
+			await storeBrokenConnection(third);
 
 			try {
 				await bankAlerts.scan(daytime());

@@ -8,7 +8,7 @@ import {DataSource} from 'typeorm';
 import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
 import {SessionResponseDto} from '@core/session/session-response.dto';
-import {LAST_SEEN_UPDATE_INTERVAL_MS, SessionService} from '@core/session/session.service';
+import {LAST_SEEN_UPDATE_INTERVAL_MS} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
 
 import {
@@ -18,8 +18,11 @@ import {
 	VERIFIED_ACCOUNT_PASSWORD,
 } from '../../../scripts/seed-data/seed.constants';
 import {getApp, loginAgent} from '../../setup/e2e.setup';
-import {createVerifiedAccount, expectValidationMessage} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {expectValidationMessage, stopListening} from '../../utils/auth-utils';
+import {listenOnLoopback} from '../../utils/http-server';
+import {ORIGIN} from '../../utils/origin';
+import {createOwner} from '../../utils/owner';
+import {holdRedisCommand, sessionKeyPrefix} from '../../utils/redis-hold';
 
 describe('AuthController - Sessions', () => {
 	let httpServer: Server;
@@ -29,7 +32,7 @@ describe('AuthController - Sessions', () => {
 	beforeAll(async () => {
 		httpServer = getApp().getHttpServer();
 		redis = getApp().get<Redis>(REDIS);
-		sessionPrefix = `${getApp().get(ConfigurationService).get('SESSION_REDIS_KEY')}:`;
+		sessionPrefix = sessionKeyPrefix();
 	});
 
 	const readCurrentSessionId = async (agent: TestAgent) => {
@@ -108,7 +111,7 @@ describe('AuthController - Sessions', () => {
 
 	describe('authenticated requests', () => {
 		it('keeps a session saved without a generation signed in until its account ends its sessions', async () => {
-			const {credentials, agent: caller} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+			const {credentials, agent: caller} = await createOwner();
 			const agent = await loginAgent(httpServer, credentials.email, credentials.password);
 			const sessionId = await readCurrentSessionId(agent);
 			const key = sessionPrefix + sessionId;
@@ -123,7 +126,7 @@ describe('AuthController - Sessions', () => {
 		});
 
 		it('refuses a session whose account is gone', async () => {
-			const {agent, credentials} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+			const {agent, credentials} = await createOwner();
 			await getApp().get(DataSource).getRepository(Account).delete({email: credentials.email});
 
 			const refused = await agent.get('/accounts/me').expect(401);
@@ -163,7 +166,7 @@ describe('AuthController - Sessions', () => {
 		let verifiedAgent1: TestAgent;
 		let verifiedAgent2: TestAgent;
 		let verifiedAgent3: TestAgent;
-		let currentSessionIdAgent1: string | null = null;
+		let currentSessionIdAgent1: string;
 
 		beforeEach(async () => {
 			verifiedAgent1 = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
@@ -172,17 +175,13 @@ describe('AuthController - Sessions', () => {
 
 			verifiedAgent3 = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
 
-			const response = await verifiedAgent1.get('/auth/sessions').expect(200);
-			const sessions: SessionResponseDto[] = response.body;
-			const currentSession = sessions.find((s) => s.isCurrent);
-			expect(currentSession).toBeDefined();
-			currentSessionIdAgent1 = currentSession!.id;
+			currentSessionIdAgent1 = await readCurrentSessionId(verifiedAgent1);
 		});
 
 		it('revokes other sessions of the authenticated account and keeps its personal access tokens working', async () => {
 			const {body: pat} = await verifiedAgent1
 				.post('/personal-access-tokens')
-				.set('Origin', 'http://localhost:5173')
+				.set('Origin', ORIGIN)
 				.send({name: 'Example client', password: VERIFIED_ACCOUNT_PASSWORD})
 				.expect(201);
 			await request(httpServer).get('/bank-transactions').auth(pat.token, {type: 'bearer'}).expect(200);
@@ -227,32 +226,21 @@ describe('AuthController - Sessions', () => {
 
 	describe('DELETE /auth/sessions/:sessionId', () => {
 		let verifiedAgent1: TestAgent;
-		let sessionToRevokeId: string | null = null;
-		let currentSessionId: string | null = null;
+		let sessionToRevokeId: string;
+		let currentSessionId: string;
 
 		beforeEach(async () => {
 			verifiedAgent1 = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
 
-			await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
-
-			const response = await verifiedAgent1.get('/auth/sessions').expect(200);
-			const sessions: SessionResponseDto[] = response.body;
-
-			const currentSession = sessions.find((s) => s.isCurrent);
-			const nonCurrentSession = sessions.find((s) => !s.isCurrent);
-
-			expect(currentSession).toBeDefined();
-			expect(nonCurrentSession).toBeDefined();
-
-			currentSessionId = currentSession!.id;
-			sessionToRevokeId = nonCurrentSession!.id;
+			const otherAgent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
+			currentSessionId = await readCurrentSessionId(verifiedAgent1);
+			sessionToRevokeId = await readCurrentSessionId(otherAgent);
 		});
 
 		it('revokes another session for the authenticated account and keeps its personal access tokens', async () => {
-			expect(sessionToRevokeId).toBeDefined();
 			const {body: pat} = await verifiedAgent1
 				.post('/personal-access-tokens')
-				.set('Origin', 'http://localhost:5173')
+				.set('Origin', ORIGIN)
 				.send({name: 'Example single-session client', password: VERIFIED_ACCOUNT_PASSWORD})
 				.expect(201);
 
@@ -271,35 +259,24 @@ describe('AuthController - Sessions', () => {
 			const victimId = await readCurrentSessionId(victim);
 			await storeLastSeenAt(victimId, staleLastSeenAt(), 600);
 
-			const sessionService = getApp().get(SessionService);
-			const getSessions = sessionService.getSessions.bind(sessionService);
-			let release!: () => void;
-			const released = new Promise<void>((resolve) => (release = resolve));
-			let entered!: () => void;
-			const inHandler = new Promise<void>((resolve) => (entered = resolve));
-			const spy = jest.spyOn(sessionService, 'getSessions').mockImplementationOnce(async (...args) => {
-				entered();
-				await released;
-				return getSessions(...args);
-			});
+			await listenOnLoopback();
+			const listing = holdRedisCommand('scan', (args) => args.includes(`${sessionPrefix}*`));
 
 			try {
-				const inFlight = victim.get('/auth/sessions').then((response) => response);
-				await inHandler;
+				const inFlight = victim.get('/auth/sessions').then(({status}) => status);
+				await listing.reached;
 				await verifiedAgent1.delete(`/auth/sessions/${victimId}`).expect(204);
-				release();
-				await inFlight;
+				listing.release();
+				expect(await inFlight).toBe(200);
 			} finally {
-				release();
-				spy.mockRestore();
+				listing.release();
+				await stopListening(httpServer);
 			}
 
 			await victim.get('/accounts/me').expect(401);
 		});
 
 		it('should fail with 409 Conflict when trying to revoke the current session', async () => {
-			expect(currentSessionId).toBeDefined();
-
 			await verifiedAgent1
 				.delete(`/auth/sessions/${currentSessionId}`)
 				.expect(409)

@@ -2,9 +2,8 @@ import {DataSource} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
-import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {createOwner} from '../../utils/owner';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddBankAccountJoinUndos20261218150000';
@@ -13,9 +12,11 @@ describe('AddBankAccountJoinUndos migration', () => {
 	it('adds the join undo tables as the entities describe them, changes no other table, and runs again without a write', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const fixtures = new BankingFixtures(app);
-		const {owner, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const [shop] = await fixtures.createTransactions(bankAccount, [bookedRow('2026-08-12', '-50.00')]);
+		const owner = await createOwner({
+			bankData: [{accounts: [{transactions: [{bookingDate: '2026-08-12', amount: '-50.00'}]}]}],
+		});
+		const [bankAccount] = owner.bankData[0].bankAccounts;
+		const [shopId] = bankAccount.transactionIds;
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();
 		const runner = ds.createQueryRunner();
@@ -44,9 +45,9 @@ describe('AddBankAccountJoinUndos migration', () => {
 			await runner.query(
 				`INSERT INTO "bank_account_join_undo_rows" ("undoId", "transactionId", "before", "tagIds")
 				VALUES ($1, $2, '{}'::jsonb, '{}')`,
-				[id, shop.id],
+				[id, shopId],
 			);
-			expect(await kept()).toEqual([shop.id]);
+			expect(await kept()).toEqual([shopId]);
 			return id;
 		};
 		await runner.startTransaction();
