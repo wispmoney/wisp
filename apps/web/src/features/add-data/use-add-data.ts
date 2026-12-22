@@ -27,6 +27,7 @@ export type AddData = {
   showImport: (step: ImportStep, opener?: Opener) => void;
   connectReturned: (result: ConnectResult) => void;
   importOn: boolean;
+  importSettled: boolean;
   bankSync: boolean;
   isStarting: boolean;
   dropEnabled: boolean;

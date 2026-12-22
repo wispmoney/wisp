@@ -26,6 +26,7 @@ const AddDataSheet = lazy(() =>
 export function AddDataProvider({children}: {children: ReactNode}) {
   const imports = useBankImports();
   const importOn = imports.state === 'on';
+  const importSettled = imports.state !== 'unknown' || imports.isError;
   const bankSync = useBankSync();
   const {connect, isStarting} = useConnectBank();
   const [wanted, setWanted] = useState(false);
@@ -79,10 +80,11 @@ export function AddDataProvider({children}: {children: ReactNode}) {
       ...actions,
       dropEnabled: !sheet.open && !sheet.busy,
       importOn,
+      importSettled,
       bankSync,
       isStarting,
     }),
-    [actions, bankSync, importOn, isStarting, sheet],
+    [actions, bankSync, importOn, importSettled, isStarting, sheet],
   );
 
   return (
