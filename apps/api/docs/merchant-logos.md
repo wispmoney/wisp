@@ -40,7 +40,7 @@ Handled traps; keep them tested:
 - `isPlatformDefaultIcon` rejects CMS stand-ins (`/wp-includes/images/`).
 - A walled homepage still gets the conventional paths tried; many serve large icons anyway.
 - Icon URLs that return HTML with 200 fail to decode and the next candidate runs. Blank results (white mark on transparency), animations and tiny sources are rejected.
-- logo.dev can return a site's large link-preview picture as its logo. `isAdvertPicture` rejects a wide picture that fills its corners with more colours than a drawn sign has.
+- logo.dev can return a site's large link-preview picture as its logo. `isAdvertPicture` rejects a wide picture whose corners are filled and whose whole area has many colours: the filled wide signs measured had 60 at most, the one advert 420. A refresh never keeps a stored one.
 - BMP-only ICOs use the encoder's own decoder; sharp reads none.
 - A parked or for-sale homepage ends as `MISSING` (hiding any stored logo) and skips logo.dev.
 

@@ -1,6 +1,6 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-const LINK_PREVIEW_HEIGHTS = [600, 630];
+const LINK_PREVIEW_HEIGHT_RANGE = [600, 630];
 
 export class AddMerchantLogoTextNamesDomain20261222180000 implements MigrationInterface {
 	name = 'AddMerchantLogoTextNamesDomain20261222180000';
@@ -22,7 +22,7 @@ export class AddMerchantLogoTextNamesDomain20261222180000 implements MigrationIn
 					) > 0
 				))
 			)`,
-			LINK_PREVIEW_HEIGHTS,
+			LINK_PREVIEW_HEIGHT_RANGE,
 		);
 	}
 

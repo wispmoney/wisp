@@ -13,6 +13,7 @@ import {
 import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 
+import {gradientPicture} from '../../fixtures/gradient-picture.fixture';
 import {EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
 import {enableMerchantLogosE2e, getApp} from '../../setup/e2e.setup';
 import {bankRow} from '../../utils/bank-rows';
@@ -281,6 +282,26 @@ describe('Merchant logos', () => {
 		expect((await detailOf(agent, ids.purchase)).merchantLogoUrl).toBe(
 			`/merchant-logos/${logo.id}/${renewed.version}`,
 		);
+	});
+
+	it('stops showing a stored advert picture when its refresh finds no logo', async () => {
+		const {agent} = await createOwner();
+		const {ids} = await storeNamedRows(agent, {
+			purchase: bankRow('2026-10-01', '-12.40', {
+				description: 'Example Renewal',
+				transactionType: 'CARD_PAYMENT',
+			}),
+		});
+		await logoUrlOf(agent, ids.purchase);
+		const logo = await logos.findOneByOrFail({domain: 'renewal.example.test'});
+		await logos.update(logo.id, {image: await gradientPicture(1200, 600), sourceSize: 600, retryAfter: new Date()});
+		sources.outages.hosts.add('renewal.example.test');
+		sources.outages.logoDevAnswers.set('renewal.example.test', {status: 'none'});
+
+		await runJob({queue: MERCHANT_LOGO_QUEUE, job: FETCH_MERCHANT_LOGO_JOB, data: {logoId: logo.id}});
+
+		expect((await detailOf(agent, ids.purchase)).merchantLogoUrl).toBeNull();
+		expect(await logos.findOneByOrFail({id: logo.id})).toMatchObject({status: 'PENDING', attempts: 1});
 	});
 
 	it('shows a logo only when the named website calls itself the brand, has the brand’s address and names it in its text, or the model was sure of a site that would not load', async () => {

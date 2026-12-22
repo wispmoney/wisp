@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 
+import {gradientPicture} from '../../../../../test/fixtures/gradient-picture.fixture';
 import {
 	MerchantLogoCandidate,
 	chooseMerchantLogos,
@@ -64,23 +65,6 @@ function bitmap(size: number, [red, green, blue]: [number, number, number]): Buf
 	// BMP: stores rows bottom-up, so the image's top row is the last mask row.
 	data[40 + stride * size + (size - 1) * maskStride] = 0x80;
 	return data;
-}
-
-function gradient(
-	width: number,
-	height: number,
-	inside: (x: number, y: number) => boolean = () => true,
-): Promise<Buffer> {
-	const pixels = Buffer.alloc(width * height * 4);
-	for (let y = 0; y < height; y++)
-		for (let x = 0; x < width; x++)
-			pixels.set(
-				[(x * 230) / width, (y * 230) / height, ((x + y) * 230) / (width + height), inside(x, y) ? 255 : 0],
-				(y * width + x) * 4,
-			);
-	return sharp(pixels, {raw: {width, height, channels: 4}})
-		.png()
-		.toBuffer();
 }
 
 describe('parseHomepage', () => {
@@ -178,10 +162,11 @@ describe('parseHomepage', () => {
 		);
 	});
 
-	it('reads the text of a page without spaces in linear time', () => {
+	it('reads the longest page text, without spaces or all short words, in linear time', () => {
 		const started = Date.now();
-		parseHomepage(`<p>${'a.'.repeat(256_000)}</p>`, 'https://shop.example.test/', 'shop.example.test');
-		expect(Date.now() - started).toBeLessThan(1000);
+		for (const text of ['a.'.repeat(256_000), 'a '.repeat(256_000)])
+			parseHomepage(`<p>${text}</p>`, 'https://shop.example.test/', 'shop.example.test');
+		expect(Date.now() - started).toBeLessThan(2000);
 	});
 
 	it('recognizes a parked domain page', () => {
@@ -350,7 +335,7 @@ describe('encodeMerchantLogo (real sharp)', () => {
 	}, 15_000);
 
 	it('rejects a wide advert picture, also when the source padded it to a square', async () => {
-		const advert = await gradient(1200, 600);
+		const advert = await gradientPicture(1200, 600);
 		const padded = await sharp(advert)
 			.resize(256, 256, {fit: 'contain', background: {r: 0, g: 0, b: 0, alpha: 0}})
 			.png()
@@ -360,16 +345,16 @@ describe('encodeMerchantLogo (real sharp)', () => {
 		await expect(encodeMerchantLogo(padded)).rejects.toThrow('Advert picture.');
 	});
 
-	it('keeps a square picture of many colours, a wide plain sign and a wide colourful oval', async () => {
+	it('keeps a square or tall picture of many colours, a wide plain sign and a wide colourful oval', async () => {
 		const sign = await sharp({create: {width: 600, height: 300, channels: 3, background: '#cc071e'}})
 			.composite([
 				{input: {create: {width: 400, height: 100, channels: 3, background: 'white'}}, left: 100, top: 100},
 			])
 			.png()
 			.toBuffer();
-		const oval = await gradient(600, 300, (x, y) => ((x - 300) / 300) ** 2 + ((y - 150) / 150) ** 2 <= 1);
+		const oval = await gradientPicture(600, 300, (x, y) => ((x - 300) / 300) ** 2 + ((y - 150) / 150) ** 2 <= 1);
 
-		for (const logo of [await gradient(400, 400), sign, oval])
+		for (const logo of [await gradientPicture(400, 400), await gradientPicture(300, 600), sign, oval])
 			expect(await encodeMerchantLogo(logo)).toMatchObject({monochrome: false});
 	});
 

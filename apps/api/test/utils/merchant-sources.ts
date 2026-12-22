@@ -10,6 +10,7 @@ import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/cate
 import {LogoDevClient, type LogoDevResult} from '@modules/banking/merchant-logos/logo-dev.client';
 import {MerchantSiteFetcher, type MerchantSiteResponse} from '@modules/banking/merchant-logos/merchant-site-fetcher';
 
+import {gradientPicture} from '../fixtures/gradient-picture.fixture';
 import {getApp} from '../setup/e2e.setup';
 
 export const FAVICON_SERVICE = 'https://icons.duckduckgo.com/ip3/';
@@ -141,25 +142,11 @@ export async function markedArtwork(background: string): Promise<Buffer> {
 		.toBuffer();
 }
 
-function advertPicture(): Promise<Buffer> {
-	const [width, height] = [1200, 600];
-	const pixels = Buffer.alloc(width * height * 3);
-	for (let y = 0; y < height; y++)
-		for (let x = 0; x < width; x++)
-			pixels.set(
-				[(x * 230) / width, (y * 230) / height, ((x + y) * 230) / (width + height)],
-				(y * width + x) * 3,
-			);
-	return sharp(pixels, {raw: {width, height, channels: 3}})
-		.png()
-		.toBuffer();
-}
-
 export async function mockMerchantSources() {
 	const icon = await plainArtwork(180, '#cc3322');
 	const smallIcon = await plainArtwork(32, '#2233cc');
 	const largeIcon = await markedArtwork('#22aa33');
-	const advert = await advertPicture();
+	const advert = await gradientPicture(1200, 600);
 	const outages = {
 		identification: false,
 		hosts: new Set<string>(),

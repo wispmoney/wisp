@@ -101,9 +101,10 @@ function pageText(document: DefaultTreeAdapterMap['document']): string {
 		const node = nodes.pop()!;
 		if ('tagName' in node && UNREAD_ELEMENTS.has(node.tagName)) continue;
 		if ('childNodes' in node) nodes.push(...[...node.childNodes].reverse());
-		if (node.nodeName === '#text' && 'value' in node) words.push(...node.value.split(/\s+/));
+		if (node.nodeName === '#text' && 'value' in node)
+			for (const word of node.value.split(/\s+/)) if (!isWebAddress(word)) words.push(word);
 	}
-	return words.filter((word) => !isWebAddress(word)).join(' ');
+	return words.join(' ');
 }
 
 function isWebAddress(word: string): boolean {
@@ -213,14 +214,13 @@ function brandSpellings(brand: string): string[] {
 }
 
 export function siteMatchesBrand(brand: string, domain: string, siteNames: readonly string[]): boolean {
-	const brandTokens = tokens(brand);
-	const compact = brandTokens.join('');
-	if (!compact) return false;
 	const spellings = brandSpellings(brand);
+	if (!spellings.length) return false;
 	if (siteNames.length) return siteNames.some((name) => spellsAny(tokens(name), spellings));
 	const labels = domain.split('.').slice(0, -1);
+	const brandTokens = tokens(brand);
 	return (
-		labels.some((label) => label.replace(/-/g, '') === compact) ||
+		labels.some((label) => label.replace(/-/g, '') === brandTokens.join('')) ||
 		(brandTokens.length > 1 && brandTokens.every((token) => labels.includes(token)))
 	);
 }
@@ -251,15 +251,14 @@ export async function encodeMerchantLogo(bytes: Buffer): Promise<MerchantLogoIma
 	return {png, size, monochrome: await isMonochrome(png)};
 }
 
-async function isAdvertPicture(png: Buffer): Promise<boolean> {
+export async function isAdvertPicture(png: Buffer): Promise<boolean> {
 	const {data, info} = await sharp(png)
 		.trim({background: '#ffffff', threshold: 255 - WHITE})
 		.removeAlpha()
 		.raw()
 		.toBuffer({resolveWithObject: true});
 	const {width, height} = info;
-	if (Math.min(width, height) <= 2 * BLURRED_EDGE) return false;
-	if (Math.max(width, height) < ADVERT_MIN_ASPECT * Math.min(width, height)) return false;
+	if (height <= 2 * BLURRED_EDGE || width < ADVERT_MIN_ASPECT * height) return false;
 	const isWhite = (x: number, y: number) =>
 		data.subarray((y * width + x) * 3, (y * width + x) * 3 + 3).every((value) => value >= WHITE);
 	const insideEdges = (length: number) => [BLURRED_EDGE, length - 1 - BLURRED_EDGE];
