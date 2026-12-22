@@ -14,6 +14,7 @@ import {DataSource} from 'typeorm';
 import {SessionService} from '@core/session/session.service';
 
 import {getApp, webOrigin} from '../setup/e2e.setup';
+import {listenOnLoopback} from './http-server';
 import {TestOwner, createOwner} from './owner';
 
 export {createAccountCredentials, uniqueEmail, uniqueName, uniquePassword} from './owner';
@@ -40,6 +41,15 @@ export function expectValidationMessage(response: Response, pattern: RegExp): vo
 	);
 }
 
+export function invalidRequest(field: string, rule: unknown) {
+	return {
+		statusCode: 400,
+		code: INVALID_REQUEST_CODE,
+		message: INVALID_REQUEST_MESSAGE,
+		fields: [{field, rule}],
+	};
+}
+
 export function expectInvalidField(response: Response, field: string): void {
 	expect(response.body).toEqual({
 		statusCode: 400,
@@ -61,7 +71,7 @@ export async function startLoginPausedAfterPasswordCheck(
 	httpServer: Server,
 	credentials: Pick<SignUpRequest, 'email' | 'password'>,
 ): Promise<{agent: TestAgent; finish: () => Promise<number>}> {
-	if (!httpServer.listening) await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
+	await listenOnLoopback();
 	const sessions = getApp().get(SessionService);
 	const initialize = sessions.initializeSessionMetadata.bind(sessions);
 	let paused!: () => void;
