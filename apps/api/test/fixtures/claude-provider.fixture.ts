@@ -6,7 +6,7 @@ import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/cate
 
 export const ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1';
 
-export function setup(overrides: Record<string, unknown> = {}) {
+export function claudeProvider(overrides: Record<string, unknown> = {}) {
 	const create = jest.fn();
 	const search = jest.fn();
 	const config = {

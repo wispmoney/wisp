@@ -1,23 +1,12 @@
-import {ConfigurationService} from '@core/config/config.service';
-
-import {EnableBankingClient} from './enable-banking.client';
+import {enableBankingClient} from '../../../../../test/fixtures/enable-banking-client.fixture';
+import type {EnableBankingClient} from './enable-banking.client';
 
 describe('EnableBankingClient', () => {
 	let client: EnableBankingClient;
 	let fetchMock: jest.SpyInstance;
 
 	beforeEach(() => {
-		const values: Record<string, string> = {
-			ENABLE_BANKING_API_URL: 'https://api.example.test',
-			ENABLE_BANKING_APPLICATION_ID: 'application-id',
-			ENABLE_BANKING_PRIVATE_KEY_B64: Buffer.from('test-key').toString('base64'),
-		};
-		const config = {
-			get: (key: string) => values[key],
-		} as unknown as ConfigurationService;
-		client = new EnableBankingClient(config);
-		jest.spyOn(client as unknown as {createJwt: () => string}, 'createJwt').mockReturnValue('test.jwt');
-		fetchMock = jest.spyOn(globalThis, 'fetch');
+		({client, fetchMock} = enableBankingClient());
 	});
 
 	afterEach(() => {

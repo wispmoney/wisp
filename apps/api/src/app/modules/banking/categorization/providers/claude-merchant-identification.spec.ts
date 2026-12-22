@@ -5,7 +5,7 @@ import {
 	ACCOUNT_ID,
 	CREDIT_BALANCE_TOO_LOW,
 	apiError,
-	setup,
+	claudeProvider,
 } from '../../../../../../test/fixtures/claude-provider.fixture';
 import {
 	toBankTransactionCategorizationInput,
@@ -35,7 +35,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 		});
 
 		it('sends only merchant names with the merchant contract on its own model and effort, and keeps a well-formed official domain and a business’s company', async () => {
-			const {provider, create} = setup({
+			const {provider, create} = claudeProvider({
 				MERCHANT_IDENTIFICATION_MODEL: 'claude-opus-5-5',
 				MERCHANT_IDENTIFICATION_EFFORT: 'medium',
 			});
@@ -115,7 +115,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 		});
 
 		it('sends the name and place of a payment in a foreign currency without its amount, rate or fees', async () => {
-			const {provider, create} = setup();
+			const {provider, create} = claudeProvider();
 			create.mockResolvedValue(
 				merchantResponse([
 					{
@@ -158,7 +158,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			['the API refuses the key', {status: 401}],
 			['the connection never opens', new Anthropic.APIConnectionError({message: 'synthetic'})],
 		])('leaves merchants pending when %s', async (_case, error) => {
-			const {provider, create} = setup();
+			const {provider, create} = claudeProvider();
 			create.mockRejectedValue(error);
 			await expect(provider.identifyMerchants([merchant()], ACCOUNT_ID)).rejects.toBeInstanceOf(
 				BankTransactionCategorizationUnavailableError,
@@ -170,7 +170,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			['the API fails after accepting the request', {status: 500}],
 			['the request times out', new Anthropic.APIConnectionTimeoutError({message: 'synthetic'})],
 		])('counts an attempt when %s', async (_case, error) => {
-			const {provider, create} = setup();
+			const {provider, create} = claudeProvider();
 			create.mockRejectedValue(error);
 			const failure = await provider
 				.identifyMerchants([merchant()], ACCOUNT_ID)
@@ -180,7 +180,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 		});
 
 		it('counts an attempt when the model answers for an unknown merchant', async () => {
-			const {provider, create} = setup();
+			const {provider, create} = claudeProvider();
 			create.mockResolvedValue(
 				merchantResponse([
 					{

@@ -47,8 +47,3 @@ export function propose(file: string | Buffer, answer: Partial<LayoutAnswer>) {
 }
 
 export const lines = (...rows: string[]) => [...rows, ''].join('\n');
-
-export const rowsOf = (proposed: ReturnType<typeof propose>) =>
-	proposed.rows?.map(({bookingDate, amount, description}) => [bookingDate, amount, description]);
-export const ROWS = (descriptions: string[], amounts = ['-12.50', '2500.00', '-62.10']) =>
-	['2026-10-02', '2026-10-05', '2026-10-09'].map((date, index) => [date, amounts[index], descriptions[index]]);

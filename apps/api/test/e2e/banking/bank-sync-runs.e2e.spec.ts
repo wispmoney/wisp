@@ -167,6 +167,28 @@ describe('Bank sync runs', () => {
 		expect(await syncRuns.countBy({bankConnection: {id: In(ids)}})).toBe(0);
 	});
 
+	it('tries a dispatched sync once, leaving the retry to the next sync time', async () => {
+		const {connection} = await connectBank(provider);
+		const find = accountRows.find.bind(accountRows);
+		jest.spyOn(accountRows, 'find').mockImplementation(async (options) => {
+			if (JSON.stringify(options).includes(connection.id)) throw new Error('database read failed');
+			return find(options);
+		});
+		const queue = getApp().get<Queue>(getQueueToken(BANK_CONNECTION_SYNC_QUEUE));
+
+		await runJob(DISPATCH_JOB);
+		const {nextSyncAt} = await waitFor(
+			() => connectionRows.findOneByOrFail({id: connection.id}),
+			({syncStatus}) => syncStatus === 'FAILED',
+		);
+
+		expect(nextSyncAt!.getTime()).toBeGreaterThan(Date.now());
+		await waitFor(
+			() => queue.getJobState(syncJobId(connection.id)),
+			(state) => state === 'failed',
+		);
+	});
+
 	it('runs no sync for a job whose connection is gone or not due, or for a job of another name', async () => {
 		const {connection} = await connectBank(provider);
 		const {connection: notDue} = await connectBank(provider);

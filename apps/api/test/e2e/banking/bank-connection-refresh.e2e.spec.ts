@@ -1,12 +1,15 @@
 import {jest} from '@jest/globals';
 import {BANK_CONNECTION_ERROR_MESSAGES, TOO_MANY_REQUESTS_CODE, type TooManyRequestsError} from '@wisp/contracts';
 import {randomUUID} from 'node:crypto';
-import {Not} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {resolveDurationMs} from '@modules/banking/banking-sync.constants';
 import {addDays} from '@modules/banking/banking.utils';
-import {BANK_CONNECTION_SYNC_QUEUE, SYNC_BANK_CONNECTION_JOB} from '@modules/banking/sync/banking-sync-queue.constants';
+import {
+	BANK_CONNECTION_SYNC_QUEUE,
+	DISPATCH_BANK_CONNECTION_SYNCS_JOB,
+	SYNC_BANK_CONNECTION_JOB,
+} from '@modules/banking/sync/banking-sync-queue.constants';
 import {BankingSyncService} from '@modules/banking/sync/banking-sync.service';
 import {EnableBankingClientError} from '@modules/banking/sync/enable-banking.client';
 
@@ -16,6 +19,7 @@ import {
 	answerTransactionPages,
 	connectBank,
 	enableBankProviderHttpE2e,
+	finishedSyncs,
 	mockBankProvider,
 	providerRequests,
 	sampleBalances,
@@ -33,6 +37,8 @@ import {waitFor} from '../../utils/wait-utils';
 
 enableBankProviderHttpE2e();
 enableQueuedJobsE2e();
+
+const DISPATCH_JOB = {queue: BANK_CONNECTION_SYNC_QUEUE, job: DISPATCH_BANK_CONNECTION_SYNCS_JOB};
 
 describe('Refreshing a bank connection', () => {
 	let provider: BankProvider;
@@ -463,7 +469,7 @@ describe('Refreshing a bank connection', () => {
 			connectionRows.update(id, {
 				syncStatus: 'RUNNING',
 				syncStartedAt: new Date(Date.now() - runningTimeoutMs - ms),
-				nextSyncAt: new Date(Date.now() - 1),
+				nextSyncAt: new Date(Date.now() + 6 * 60 * 60 * 1000),
 			});
 		await startedBeforeTimeout(-60_000);
 		return {...connected, crashedRunId: crashedRun.id, startedBeforeTimeout};
@@ -504,7 +510,7 @@ describe('Refreshing a bank connection', () => {
 		await expectTakenOver(connection.id, crashedRunId, run.body.id);
 	});
 
-	it('takes over a sync left RUNNING by a crashed process in an automatic sync only once the run outlasts the running timeout, finishing it as interrupted', async () => {
+	it('dispatches a sync left RUNNING by a crashed process, ahead of its next sync, only once the run outlasts the running timeout, finishing it as interrupted', async () => {
 		const {connection, crashedRunId, startedBeforeTimeout} = await crashedSync();
 		const syncJob = {
 			queue: BANK_CONNECTION_SYNC_QUEUE,
@@ -513,15 +519,16 @@ describe('Refreshing a bank connection', () => {
 		};
 
 		await runJob(syncJob);
+		await runJob(DISPATCH_JOB);
 		expect(await syncRuns.findBy({bankConnection: {id: connection.id}})).toEqual([
 			expect.objectContaining({id: crashedRunId, status: 'RUNNING', finishedAt: null}),
 		]);
 		expect(await connectionRows.findOneByOrFail({id: connection.id})).toMatchObject({syncStatus: 'RUNNING'});
 
 		await startedBeforeTimeout(60_000);
-		await runJob(syncJob);
+		await runJob(DISPATCH_JOB);
 
-		const run = await syncRuns.findOneByOrFail({bankConnection: {id: connection.id}, id: Not(crashedRunId)});
+		const [run] = await finishedSyncs(connection.id);
 		await expectTakenOver(connection.id, crashedRunId, run.id);
 	});
 

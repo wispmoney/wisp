@@ -1,4 +1,4 @@
-import {ANSWER, ROWS, fixture, lines, propose, rowsOf} from '../../../../test/fixtures/proposed-layout.fixture';
+import {ANSWER, fixture, lines, propose} from '../../../../test/fixtures/proposed-layout.fixture';
 import {MAX_SAVED_LAYOUTS, MAX_SAVED_LAYOUT_BYTES, buildLayout} from './bank-import-layout.service';
 import {LayoutAnswer, layoutAnswerSchema} from './mapper/layout-mapper.contract';
 import {validateCsvLayout} from './parsers/csv-layout';
@@ -6,6 +6,11 @@ import {readCsvLayout} from './parsers/csv-layout-reader';
 import {parseFile} from './parsers/parse-file';
 import {sampleTable} from './parsers/table-sample';
 import {MAX_REQUEST_BYTES} from './runner/parse-runner.protocol';
+
+const rowsOf = (proposed: ReturnType<typeof propose>) =>
+	proposed.rows?.map(({bookingDate, amount, description}) => [bookingDate, amount, description]);
+const rowsNamed = (descriptions: string[], amounts = ['-12.50', '2500.00', '-62.10']) =>
+	['2026-10-02', '2026-10-05', '2026-10-09'].map((date, index) => [date, amounts[index], descriptions[index]]);
 
 describe('saved layout limits', () => {
 	it("keep an owner's every saved layout inside one request to the file reader", () => {
@@ -246,7 +251,7 @@ describe('buildLayout', () => {
 				counterpartyName: 3,
 				description: [4],
 			},
-			rows: ROWS(['Example card payment', 'Example salary', 'Example bill']),
+			rows: rowsNamed(['Example card payment', 'Example salary', 'Example bill']),
 		},
 		{
 			name: 'Intesa Sanpaolo, padded and with empty lines around the table',
@@ -258,7 +263,7 @@ describe('buildLayout', () => {
 				currency: {column: 6},
 				description: [1, 2],
 			},
-			rows: ROWS(['Pagamento Example Shop', 'Stipendio Example Employer', 'Addebito Example Energy']),
+			rows: rowsNamed(['Pagamento Example Shop', 'Stipendio Example Employer', 'Addebito Example Energy']),
 		},
 		{
 			name: 'UniCredit, a padded balance preamble and footer',
@@ -270,7 +275,7 @@ describe('buildLayout', () => {
 				currency: {code: 'EUR'},
 				description: [3],
 			},
-			rows: ROWS(['Example Shop', 'Example Employer', 'Example Energy']),
+			rows: rowsNamed(['Example Shop', 'Example Employer', 'Example Energy']),
 		},
 		{
 			name: 'a Spanish bank, a padded preamble naming the account',
@@ -285,7 +290,7 @@ describe('buildLayout', () => {
 				description: [1],
 				account: {line: 2},
 			},
-			rows: ROWS(['Example Shop', 'Example Employer', 'Example Energy']),
+			rows: rowsNamed(['Example Shop', 'Example Employer', 'Example Energy']),
 		},
 		{
 			name: 'Sparda-Bank, a summary line of values above its header',
@@ -299,7 +304,7 @@ describe('buildLayout', () => {
 				currency: {column: 4},
 				description: [2],
 			},
-			rows: ROWS(['Example Shop', 'Example Employer', 'Example Energy']),
+			rows: rowsNamed(['Example Shop', 'Example Employer', 'Example Energy']),
 		},
 		{
 			name: 'mBank, windows-1250 with a totals line above its header',
@@ -312,7 +317,7 @@ describe('buildLayout', () => {
 				currency: {code: 'PLN'},
 				description: [1],
 			},
-			rows: ROWS(['Żabka Example Wrocław', 'Example Pracodawca Sp. z o.o.', 'Example Energia Łódź']),
+			rows: rowsNamed(['Żabka Example Wrocław', 'Example Pracodawca Sp. z o.o.', 'Example Energia Łódź']),
 		},
 		{
 			name: 'PKO BP, windows-1250',
@@ -325,7 +330,7 @@ describe('buildLayout', () => {
 				balance: {column: 5, when: 'after'},
 				description: [6],
 			},
-			rows: ROWS(['Żabka Example Ślężna', 'Example Księgarnia Częstochowa', 'Example Energia Łódź']),
+			rows: rowsNamed(['Żabka Example Ślężna', 'Example Księgarnia Częstochowa', 'Example Energia Łódź']),
 		},
 		{
 			name: "Erste Bank's George, UTF-16LE",
@@ -341,7 +346,7 @@ describe('buildLayout', () => {
 				counterpartyAccount: 4,
 				description: [8],
 			},
-			rows: ROWS(['Example card payment', 'Example salary', 'Example bill']),
+			rows: rowsNamed(['Example card payment', 'Example salary', 'Example bill']),
 		},
 		{
 			name: 'Nationwide, month names and pound signs',
@@ -353,7 +358,7 @@ describe('buildLayout', () => {
 				balance: {column: 5, when: 'after'},
 				description: [2],
 			},
-			rows: ROWS(['Example Shop', 'Example Employer Ltd', 'Example Energy']),
+			rows: rowsNamed(['Example Shop', 'Example Employer Ltd', 'Example Energy']),
 		},
 		{
 			name: 'Erste Bank (HU), dates ending in a dot',
@@ -382,7 +387,7 @@ describe('buildLayout', () => {
 				currency: {column: 3},
 				description: [8],
 			},
-			rows: ROWS(['EXAMPLE SHOP', 'EXAMPLE EMPLOYER', 'EXAMPLE ENERGY']),
+			rows: rowsNamed(['EXAMPLE SHOP', 'EXAMPLE EMPLOYER', 'EXAMPLE ENERGY']),
 		},
 		{
 			name: 'Crédit Agricole Italia, amounts after an apostrophe',
@@ -394,7 +399,7 @@ describe('buildLayout', () => {
 				currency: {column: 5},
 				description: [3],
 			},
-			rows: ROWS(['Example Shop', 'Example Employer', 'Example Energy']),
+			rows: rowsNamed(['Example Shop', 'Example Employer', 'Example Energy']),
 		},
 	])('reads $name with the layout its answer builds', ({fixture: name, answer, rows}) => {
 		const proposed = propose(fixture(name), answer);

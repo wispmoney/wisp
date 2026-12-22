@@ -11,7 +11,7 @@ import {
 	ACCOUNT_ID,
 	CREDIT_BALANCE_TOO_LOW,
 	apiError,
-	setup,
+	claudeProvider,
 } from '../../../../../../test/fixtures/claude-provider.fixture';
 import {toBankTransactionCategorizationInput} from '../bank-transaction-categorization-input';
 import {toInputContract} from '../bank-transaction-categorization-input.schema';
@@ -143,7 +143,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 		['claude-sonnet-5-5', 'high'],
 		['claude-opus-5-5', 'medium'],
 	])('uses the configured %s model at %s effort and maps compact IDs back to the caller', async (model, effort) => {
-		const {provider, create} = setup({AI_CATEGORIZATION_MODEL: model, AI_CATEGORIZATION_EFFORT: effort});
+		const {provider, create} = claudeProvider({AI_CATEGORIZATION_MODEL: model, AI_CATEGORIZATION_EFFORT: effort});
 		create.mockResolvedValue(response([classification()]));
 		const transaction = {
 			...input(),
@@ -218,7 +218,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 	});
 
 	it('sends a byte-identical cached prefix on every categorizing call and logs its cache use', async () => {
-		const {provider, create} = setup({
+		const {provider, create} = claudeProvider({
 			AI_CATEGORIZATION_MODEL: 'claude-sonnet-5-5',
 			AI_CATEGORIZATION_EFFORT: 'medium',
 		});
@@ -290,7 +290,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 	});
 
 	it('sends the shared contract prompt and schema with only the StructuredOutput tool when no search query is given', async () => {
-		const {provider, create} = setup();
+		const {provider, create} = claudeProvider();
 		create.mockResolvedValue(response([classification()]));
 		const [result] = await categorizeOn(provider, 'plain');
 		expect(result).not.toHaveProperty('searchTrace');
@@ -303,7 +303,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 	});
 
 	it('looks up a merchant the first answer asks for: the search gets only the query, a second call decides with the results', async () => {
-		const {provider, create, search} = setup();
+		const {provider, create, search} = claudeProvider();
 		search.mockResolvedValue(SEARCH_RESULTS);
 		create
 			.mockResolvedValueOnce(
@@ -396,7 +396,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 	});
 
 	it('returns up to three categories the model lists for a row it leaves in review, most likely first', async () => {
-		const {provider, create} = setup();
+		const {provider, create} = claudeProvider();
 		create.mockResolvedValue(
 			response([
 				classification({
@@ -414,14 +414,14 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 	});
 
 	it('returns no suggestions for a row the model categorizes', async () => {
-		const {provider, create} = setup();
+		const {provider, create} = claudeProvider();
 		create.mockResolvedValue(response([classification({category: 'EATING_OUT', suggestions: ['GROCERIES']})]));
 		const [result] = await categorizeOn(provider, 'plain');
 		expect(result).not.toHaveProperty('suggestions');
 	});
 
 	it('looks up the merchant when the first answer leaves an outgoing card payment in review without asking for a lookup', async () => {
-		const {provider, create, search} = setup();
+		const {provider, create, search} = claudeProvider();
 		search.mockResolvedValue(SEARCH_RESULTS);
 		create
 			.mockResolvedValueOnce(response([classification({category: 'NEEDS_REVIEW', evidenceType: 'INSUFFICIENT'})]))
@@ -451,7 +451,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 		],
 	] as const)('keeps the first answer without searching when %s', async (_case, testCase) => {
 		const {lookUpMerchant, kind, category} = testCase;
-		const {provider, create, search} = setup();
+		const {provider, create, search} = claudeProvider();
 		create.mockResolvedValue(response([classification({category})], {lookUpMerchant}));
 		const [result] = await provider.categorize(
 			[
@@ -477,7 +477,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 	])('keeps the first answer without a trace when %s', async (_case, outcome, logged) => {
 		const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 		try {
-			const {provider, create, search} = setup();
+			const {provider, create, search} = claudeProvider();
 			search.mockImplementation(outcome);
 			create.mockResolvedValue(response([classification({category: 'NEEDS_REVIEW'})], {lookUpMerchant: true}));
 			const [result] = await categorizeOn(provider, 'search');
@@ -494,7 +494,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 	});
 
 	it('searches worldwide when the group holds rows from banks in different countries', async () => {
-		const {provider, create, search} = setup();
+		const {provider, create, search} = claudeProvider();
 		search.mockResolvedValue(SEARCH_RESULTS);
 		create
 			.mockResolvedValueOnce(
@@ -513,7 +513,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 	});
 
 	it('fails the group when the call after a search fails, keeping nothing from the first answer', async () => {
-		const {provider, create, search} = setup();
+		const {provider, create, search} = claudeProvider();
 		search.mockResolvedValue(SEARCH_RESULTS);
 		create
 			.mockResolvedValueOnce(response([classification()], {lookUpMerchant: true}))
@@ -534,14 +534,14 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			['missing suggestions', [classification({suggestions: undefined})]],
 			['unknown suggestion', [classification({suggestions: ['UNKNOWN']})]],
 		])('fails %s without inventing a category', async (_name, classifications) => {
-			const {provider, create} = setup();
+			const {provider, create} = claudeProvider();
 			create.mockResolvedValue(response(classifications));
 			await expect(outcomeOf(provider, 'plain')).resolves.toBe('failed');
 		});
 		it.each(['max_tokens', 'pause_turn', 'refusal', 'end_turn'])(
 			'fails a %s response that did not stop to call the tool',
 			async (stopReason) => {
-				const {provider, create} = setup();
+				const {provider, create} = claudeProvider();
 				create.mockResolvedValue({...response([classification()]), stop_reason: stopReason});
 				await expect(outcomeOf(provider, 'plain')).resolves.toBe('failed');
 			},
@@ -561,12 +561,12 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			],
 			['passes a tool input that is not an object', [structuredOutput(JSON.stringify({classifications: []}))]],
 		])('fails a reply that %s', async (_case, content) => {
-			const {provider, create} = setup();
+			const {provider, create} = claudeProvider();
 			create.mockResolvedValue({...response([]), content});
 			await expect(outcomeOf(provider, 'plain')).resolves.toBe('failed');
 		});
 		it('reads the tool call when the reply also holds text', async () => {
-			const {provider, create} = setup();
+			const {provider, create} = claudeProvider();
 			const reply = response([classification({category: 'SHOPPING'})]);
 			create.mockResolvedValue({
 				...reply,
@@ -575,7 +575,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			await expect(categorizeOn(provider, 'plain')).resolves.toMatchObject([{category: 'SHOPPING'}]);
 		});
 		it('does not dispatch invalid or oversized input batches', async () => {
-			const {provider, create} = setup();
+			const {provider, create} = claudeProvider();
 			await expect(
 				provider.categorize([input(), input()], BANK_TRANSACTION_CATEGORY_DEFINITIONS, {accountId: ACCOUNT_ID}),
 			).rejects.toThrow();
@@ -591,7 +591,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 	});
 
 	it('serializes only sanitized semantic fields on the API boundary', async () => {
-		const {provider, create} = setup();
+		const {provider, create} = claudeProvider();
 		create.mockResolvedValue(response([classification({category: 'SHOPPING'})]));
 		const transaction = toBankTransactionCategorizationInput({
 			...input(),
@@ -616,7 +616,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			['the API fails after accepting the request', 500, 'failed'],
 		] as const)('ends a call where %s (%s) as %s', async (_case, status, expected) => {
 			for (const kind of ['plain', 'search'] as const) {
-				const {provider, create} = setup();
+				const {provider, create} = claudeProvider();
 				create.mockRejectedValue({status, message: 'secret raw input'});
 				await expect(outcomeOf(provider, kind)).resolves.toBe(expected);
 				expect(create).toHaveBeenCalledTimes(1);
@@ -646,7 +646,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			['the model does not exist', apiError(404, 'not_found_error', 'synthetic model'), 'failed'],
 		] as const)('ends a call where %s as %s', async (_case, error, expected) => {
 			for (const kind of ['plain', 'search'] as const) {
-				const {provider, create} = setup();
+				const {provider, create} = claudeProvider();
 				create.mockRejectedValue(error);
 				await expect(outcomeOf(provider, kind)).resolves.toBe(expected);
 			}
@@ -654,7 +654,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 
 		it('fails a categorizing reply that ran a web search, keeping nothing from it', async () => {
 			for (const kind of ['plain', 'search'] as const) {
-				const {provider, create} = setup();
+				const {provider, create} = claudeProvider();
 				create.mockResolvedValueOnce(searchedResponse('Example Cafe menu'));
 				await expect(outcomeOf(provider, kind)).resolves.toBe('failed');
 				expect(create).toHaveBeenCalledTimes(1);
@@ -666,7 +666,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 				response([{correlationId: '0', category: 'SHOPPING'}]),
 				response([{correlationId: '0'}]),
 			]) {
-				const {provider, create} = setup();
+				const {provider, create} = claudeProvider();
 				create.mockResolvedValue(reply);
 				await expect(outcomeOf(provider, 'search')).resolves.toBe('failed');
 			}
@@ -718,7 +718,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 	});
 
 	it('returns a sanitized pending-retry error when the API is unavailable', async () => {
-		const {provider, create} = setup();
+		const {provider, create} = claudeProvider();
 		create.mockRejectedValue({status: 429, message: 'synthetic-api-key raw transaction'});
 		await expect(
 			provider.categorize([input()], BANK_TRANSACTION_CATEGORY_DEFINITIONS, {accountId: ACCOUNT_ID}),

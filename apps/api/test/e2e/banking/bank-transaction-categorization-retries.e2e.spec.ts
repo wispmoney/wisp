@@ -160,9 +160,13 @@ describe('Bank transaction categorization retries', () => {
 
 	it('fails only the rows of a merchant whose call failed, with their category kept, and sends only those again', async () => {
 		const model = mockModelAnswers();
-		model.answerWith();
-		model.categorize.mockRejectedValueOnce(new BankTransactionCategorizationProviderError(INVALID_RESPONSE, true));
 		const {ids, given} = await storeCategorizedRows({sameInput: 'Example Cafe', olderInput: 'Example Cafe'});
+		const refusedOnce = new Set([ids.sameInput]);
+		model.categorize.mockImplementation(async (inputs) => {
+			if (refusedOnce.delete(inputs[0].correlationId))
+				throw new BankTransactionCategorizationProviderError(INVALID_RESPONSE, true);
+			return answersFor(inputs);
+		});
 		const before = await given();
 		const failing = [ids.sameInput, ids.olderInput];
 		const job = {...categorizeJob([...failing, ids.working]), attempts: 1};
