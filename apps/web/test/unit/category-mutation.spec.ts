@@ -22,7 +22,12 @@ function mutationHarness(response: Record<string, unknown>, reject = false) {
     },
     '@/hooks/use-connection': {useIsOnline: () => true},
     sonner: {
-      toast: {loading: () => 'toast', success: () => undefined, error: () => undefined},
+      toast: {
+        loading: () => 'toast',
+        success: () => undefined,
+        error: () => undefined,
+        dismiss: () => undefined,
+      },
     },
   });
   const hook = <T>(filename: string, exportName: string) =>
