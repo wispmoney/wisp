@@ -37,7 +37,7 @@ enableFileImportE2e();
 describe('Bank import formats', () => {
 	jest.setTimeout(60_000);
 
-	it("imports one account's rows once across CAMT.053, MT940 and TXT, dropped in either order or all at once", async () => {
+	it("imports one account's rows once when its TXT and MT940 exports follow its CAMT.053 files", async () => {
 		const camtFirst = await createOwner();
 		expect((await importFiles(camtFirst.agent, CAMT_FILES).expect(201)).body).toMatchObject({
 			format: 'camt053',
@@ -60,15 +60,25 @@ describe('Bank import formats', () => {
 				dateTo: '2026-03-05',
 			});
 		}
-		const camtRows = await ownerRows(camtFirst.id);
-		expect(camtRows).toHaveLength(8);
+		expect(await ownerRows(camtFirst.id)).toHaveLength(8);
+	});
 
+	const recordedBank = async (summary: BankImportSummary) =>
+		(await importTables().bankAccounts.findOneByOrFail({id: summary.accounts[0].id})).bankIdentity;
+
+	it("imports one account's rows once when its CAMT.053 files follow its TXT export", async () => {
 		const txtFirst = await createOwner();
 		expect((await importFile(txtFirst.agent, TXT_FILE)).body).toMatchObject({rowsAdded: 8});
 		const camtAfter = await importFiles(txtFirst.agent, CAMT_FILES).expect(201);
 		expect(camtAfter.body).toMatchObject({rowsAdded: 0, rowsAlreadyPresent: 8, rowsDoubtful: 0});
 		expect(await ownerRows(txtFirst.id)).toHaveLength(8);
+		expect(await recordedBank(camtAfter.body)).toBe('name:abn amro');
+	});
 
+	it("imports one account's rows once from its CAMT.053, MT940 and TXT exports dropped together, as its CAMT.053 files alone store them", async () => {
+		const camtOnly = await createOwner();
+		await importFiles(camtOnly.agent, CAMT_FILES).expect(201);
+		const camtRows = await ownerRows(camtOnly.id);
 		const allAtOnce = await createOwner();
 		const mixed = await importFiles(allAtOnce.agent, [TXT_FILE, MT940_FILE, ...CAMT_FILES]).expect(201);
 		expect(mixed.body).toMatchObject({
@@ -80,10 +90,7 @@ describe('Bank import formats', () => {
 			rowsDoubtful: 0,
 		});
 		expect((await ownerRows(allAtOnce.id)).map(rowContent)).toEqual(camtRows.map(rowContent));
-		const recordedBank = async (summary: {accounts: Array<{id: string}>}) =>
-			(await importTables().bankAccounts.findOneByOrFail({id: summary.accounts[0].id})).bankIdentity;
-		expect(await recordedBank(mixed.body as BankImportSummary)).toBe('name:abn amro');
-		expect(await recordedBank(camtAfter.body as BankImportSummary)).toBe('name:abn amro');
+		expect(await recordedBank(mixed.body)).toBe('name:abn amro');
 	});
 
 	it('matches the MT940 export of rows a CAMT.053 file added under other references, and asks about a row whose reference changed', async () => {

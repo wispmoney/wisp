@@ -14,6 +14,7 @@ import type {
 import TestAgent from 'supertest/lib/agent';
 import {EntityTarget, In, ObjectLiteral, Repository} from 'typeorm';
 
+import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
@@ -62,7 +63,10 @@ export async function setSyncCoverage(
 	syncCoveredFrom: string | null,
 	syncCoveredThrough: string | null,
 ) {
-	await importTables().bankAccounts.update({id: bankAccountId}, {syncCoveredFrom, syncCoveredThrough});
+	await importTables().bankAccounts.update(
+		{id: bankAccountId},
+		{syncCoveredFrom, syncCoveredThrough, ...KEEP_UPDATED_AT},
+	);
 }
 
 // apps/api/docs/e2e-and-seeding.md, "Reusing test setup": only an authorization at the bank moves an account to another connection.
