@@ -248,6 +248,11 @@ describe('Hosted MCP', () => {
 					merchantKey: 'EXPENSE:example shop',
 					providerTransactionId: 'example-private-transaction',
 					counterpartyIban: 'NL91ABNA0417164300',
+					...(index === 5 && {
+						transactionDate: '2026-01-06',
+						bookingDateFilled: true,
+						valueDateFilled: true,
+					}),
 				}),
 			),
 		);
@@ -369,6 +374,15 @@ describe('Hosted MCP', () => {
 				expect(search.total).toBe(6);
 				expect(search.transactions).toHaveLength(5);
 				expect(search.transactions.every(({id}) => rows.some((row) => row.id === id))).toBe(true);
+				const withoutBankDates = {
+					id: rows[5].id,
+					date: '2026-01-06',
+					transactionDate: '2026-01-06',
+					bookingDate: null,
+					valueDate: null,
+				};
+				expect(search.transactions[0]).toMatchObject(withoutBankDates);
+				expect(await call('get_transaction', {id: rows[5].id})).toMatchObject(withoutBankDates);
 				expect(await call('transaction_totals', {filters})).toEqual({
 					baseCurrency: 'EUR',
 					count: 6,

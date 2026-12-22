@@ -460,7 +460,7 @@ export class BankTransactionService {
 			bankAccountAlias: counterpart.bankAccount.alias,
 			amount: counterpart.amount,
 			currency: counterpart.currency,
-			bookingDate: counterpart.bookingDate,
+			bookingDate: datesFromBank(counterpart).bookingDate,
 		};
 	}
 
@@ -468,8 +468,7 @@ export class BankTransactionService {
 		const direction = toBankTransactionDirection(transaction.creditDebitIndicator);
 		return {
 			id: transaction.id,
-			bookingDate: transaction.bookingDate,
-			valueDate: transaction.valueDate,
+			...datesFromBank(transaction),
 			amount: transaction.amount,
 			currency: transaction.currency,
 			creditDebitIndicator: transaction.creditDebitIndicator,
@@ -489,6 +488,15 @@ export class BankTransactionService {
 			remittanceInformation: transaction.remittanceInformation,
 		};
 	}
+}
+
+function datesFromBank(
+	transaction: Pick<BankTransaction, 'bookingDate' | 'bookingDateFilled' | 'valueDate' | 'valueDateFilled'>,
+): Pick<BankTransactionResponse, 'bookingDate' | 'valueDate'> {
+	return {
+		bookingDate: transaction.bookingDateFilled ? null : transaction.bookingDate,
+		valueDate: transaction.valueDateFilled ? null : transaction.valueDate,
+	};
 }
 
 function writeLeftOutOfTotals(

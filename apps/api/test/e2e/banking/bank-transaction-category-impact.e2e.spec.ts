@@ -77,7 +77,11 @@ describe('Bank transaction category impact', () => {
 			),
 			historySibling: await create(
 				ownerAccount,
-				categorizedRow('2026-09-09', '-12.00', {category: 'EATING_OUT', categorySource: 'HISTORY'}),
+				categorizedRow('2026-09-09', '-12.00', {
+					bookingDateFilled: true,
+					category: 'EATING_OUT',
+					categorySource: 'HISTORY',
+				}),
 			),
 			failedSibling: await create(
 				ownerAccount,
