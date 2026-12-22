@@ -110,7 +110,7 @@ export async function authorizeBank(agent: TestAgent, provider: BankProvider): P
 export function bankSession(
 	sessionId: string,
 	accounts: EnableBankingSession['accounts'],
-	consentValidUntil = '2030-01-01T00:00:00.000Z',
+	consentValidUntil = new Date(Date.now() + 90 * 86_400_000).toISOString(),
 ): EnableBankingSession {
 	return {sessionId, consentValidUntil, aspsp: PROVIDER_BANK, accounts};
 }
