@@ -53,6 +53,13 @@ const IDENTITIES: Record<string, Omit<MerchantIdentification, 'correlationId'>> 
 		domain: 'exampleshop.test',
 		domainConfident: false,
 	},
+	'Example Tearoom': {
+		kind: 'BUSINESS',
+		brand: 'Example Tearoom',
+		company: 'Example Tearoom',
+		domain: 'exampletearoom.test',
+		domainConfident: false,
+	},
 	'Deep Example': {
 		kind: 'BUSINESS',
 		brand: 'Deep Example',
@@ -134,10 +141,25 @@ export async function markedArtwork(background: string): Promise<Buffer> {
 		.toBuffer();
 }
 
+function advertPicture(): Promise<Buffer> {
+	const [width, height] = [1200, 600];
+	const pixels = Buffer.alloc(width * height * 3);
+	for (let y = 0; y < height; y++)
+		for (let x = 0; x < width; x++)
+			pixels.set(
+				[(x * 230) / width, (y * 230) / height, ((x + y) * 230) / (width + height)],
+				(y * width + x) * 3,
+			);
+	return sharp(pixels, {raw: {width, height, channels: 3}})
+		.png()
+		.toBuffer();
+}
+
 export async function mockMerchantSources() {
 	const icon = await plainArtwork(180, '#cc3322');
 	const smallIcon = await plainArtwork(32, '#2233cc');
 	const largeIcon = await markedArtwork('#22aa33');
+	const advert = await advertPicture();
 	const outages = {
 		identification: false,
 		hosts: new Set<string>(),
@@ -150,6 +172,7 @@ export async function mockMerchantSources() {
 		[`${LOGO_DEV_ASSET}walled?format=png&size=256`]: {url: `${LOGO_DEV_ASSET}walled`, bytes: largeIcon},
 		[`${LOGO_DEV_ASSET}renewal?format=png&size=256`]: {url: `${LOGO_DEV_ASSET}renewal`, bytes: largeIcon},
 		[`${LOGO_DEV_ASSET}renewal-new?format=png&size=256`]: {url: `${LOGO_DEV_ASSET}renewal-new`, bytes: icon},
+		[`${LOGO_DEV_ASSET}advert?format=png&size=256`]: {url: `${LOGO_DEV_ASSET}advert`, bytes: advert},
 		'https://shop.example.test/': {
 			url: 'https://www.shop.example.test/',
 			bytes: Buffer.from(
@@ -181,6 +204,14 @@ export async function mockMerchantSources() {
 		'https://other.example.test/': {
 			url: 'https://other.example.test/',
 			bytes: Buffer.from('<title>Unrelated Business</title>'),
+		},
+		'https://exampletearoom.test/': {
+			url: 'https://franchise.example.test/',
+			bytes: Buffer.from('<title>Become a franchisee</title><p>Open your own Example Tearoom</p>'),
+		},
+		'https://exampletearoom.test/favicon.ico': {
+			url: 'https://exampletearoom.test/favicon.ico',
+			bytes: icon,
 		},
 		'https://other.example.test/favicon.ico': {
 			url: 'https://other.example.test/favicon.ico',

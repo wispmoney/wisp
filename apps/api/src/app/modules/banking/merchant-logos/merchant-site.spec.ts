@@ -66,6 +66,23 @@ function bitmap(size: number, [red, green, blue]: [number, number, number]): Buf
 	return data;
 }
 
+function gradient(
+	width: number,
+	height: number,
+	inside: (x: number, y: number) => boolean = () => true,
+): Promise<Buffer> {
+	const pixels = Buffer.alloc(width * height * 4);
+	for (let y = 0; y < height; y++)
+		for (let x = 0; x < width; x++)
+			pixels.set(
+				[(x * 230) / width, (y * 230) / height, ((x + y) * 230) / (width + height), inside(x, y) ? 255 : 0],
+				(y * width + x) * 4,
+			);
+	return sharp(pixels, {raw: {width, height, channels: 4}})
+		.png()
+		.toBuffer();
+}
+
 describe('parseHomepage', () => {
 	it('reads the site names, icons and manifest; icons are tried largest first, vector first', () => {
 		const homepage = parseHomepage(
@@ -83,6 +100,7 @@ describe('parseHomepage', () => {
 				<link rel="manifest" href="/site.webmanifest">
 			</head><body>Welcome</body></html>`,
 			'https://shop.example.test/',
+			'shop.example.test',
 		);
 		expect(homepage).toEqual({
 			names: ['Example Shop | Groceries online', 'Example Shop', 'Example'],
@@ -95,6 +113,7 @@ describe('parseHomepage', () => {
 			],
 			manifest: 'https://cdn.example.test/site.webmanifest',
 			parked: false,
+			textNamesDomain: false,
 		});
 		const manifestIcons = parseManifestIcons(
 			JSON.stringify({
@@ -146,11 +165,31 @@ describe('parseHomepage', () => {
 		expect(isPlatformDefaultIcon(url)).toBe(expected);
 	});
 
+	it.each([
+		['<title>Franchise</title><p>Open your own <b>Example Tearoom</b> today</p>', true],
+		['<title>Franchise</title><p>EXAMPLE-TEAROOM</p>', true],
+		['<title>Example Tearoom</title><p>Welcome</p>', false],
+		['<title>Slots</title><p>Play at exampletearoom.test or mail win@exampletearoom.test</p>', false],
+		['<title>Slots</title><script>"Example Tearoom"</script><style>.example-tearoom{}</style>', false],
+		['<title>Slots</title><p>Example Tearooms and tea, example of a tearoom</p>', false],
+	])('reads whether the page text of %s spells the domain: %s', (html, expected) => {
+		expect(parseHomepage(html, 'https://www.franchise.test/', 'exampletearoom.test').textNamesDomain).toBe(
+			expected,
+		);
+	});
+
+	it('reads the text of a page without spaces in linear time', () => {
+		const started = Date.now();
+		parseHomepage(`<p>${'a.'.repeat(256_000)}</p>`, 'https://shop.example.test/', 'shop.example.test');
+		expect(Date.now() - started).toBeLessThan(1000);
+	});
+
 	it('recognizes a parked domain page', () => {
 		expect(
 			parseHomepage(
 				'<title>shop.example.test</title><h1>This domain is for sale</h1>',
 				'https://shop.example.test/',
+				'shop.example.test',
 			).parked,
 		).toBe(true);
 	});
@@ -310,6 +349,30 @@ describe('encodeMerchantLogo (real sharp)', () => {
 		expect(Date.now() - started).toBeLessThan(8000);
 	}, 15_000);
 
+	it('rejects a wide advert picture, also when the source padded it to a square', async () => {
+		const advert = await gradient(1200, 600);
+		const padded = await sharp(advert)
+			.resize(256, 256, {fit: 'contain', background: {r: 0, g: 0, b: 0, alpha: 0}})
+			.png()
+			.toBuffer();
+
+		await expect(encodeMerchantLogo(advert)).rejects.toThrow('Advert picture.');
+		await expect(encodeMerchantLogo(padded)).rejects.toThrow('Advert picture.');
+	});
+
+	it('keeps a square picture of many colours, a wide plain sign and a wide colourful oval', async () => {
+		const sign = await sharp({create: {width: 600, height: 300, channels: 3, background: '#cc071e'}})
+			.composite([
+				{input: {create: {width: 400, height: 100, channels: 3, background: 'white'}}, left: 100, top: 100},
+			])
+			.png()
+			.toBuffer();
+		const oval = await gradient(600, 300, (x, y) => ((x - 300) / 300) ** 2 + ((y - 150) / 150) ** 2 <= 1);
+
+		for (const logo of [await gradient(400, 400), sign, oval])
+			expect(await encodeMerchantLogo(logo)).toMatchObject({monochrome: false});
+	});
+
 	it('rejects an icon too small to show', async () => {
 		await expect(encodeMerchantLogo(await png(8))).rejects.toThrow('Unusable icon.');
 	});
@@ -333,6 +396,7 @@ describe('chooseMerchantLogos', () => {
 			status: 'READY',
 			version: `v-${key}`,
 			siteNames: [brand ?? ''],
+			textNamesDomain: false,
 			homepageLoaded: true,
 			sourceSize: 32,
 			monochrome: false,
@@ -359,6 +423,21 @@ describe('chooseMerchantLogos', () => {
 			'chain ro': {id: 'logo-chain com', version: 'v-chain com'},
 			'chain com': {id: 'logo-chain com', version: 'v-chain com'},
 		});
+	});
+
+	it('shows a logo when the domain spells the brand and the page text names it, whatever the site calls itself', () => {
+		const franchise = {siteNames: ['Become a franchisee'], textNamesDomain: true};
+		const chosen = chooseMerchantLogos([
+			{...merchant('tearoom', 'Example Tearoom', franchise), domain: 'example-tearoom.test'},
+			{...merchant('tearooms', 'Example Tearooms', franchise), domain: 'exampletearoom.co.test'},
+			{...merchant('part', 'Example', franchise), domain: 'exampletearoom.test'},
+			{...merchant('later label', 'Example Bakery', franchise), domain: 'shop.examplebakery.test'},
+			{
+				...merchant('unnamed', 'Example Florist', {...franchise, textNamesDomain: false}),
+				domain: 'exampleflorist.test',
+			},
+		]);
+		expect([...chosen.keys()]).toEqual(['tearoom', 'tearooms']);
 	});
 
 	it('shows a logo only when the homepage named the brand, named nothing against it, or named a sure domain', () => {

@@ -250,7 +250,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		const homepage = await this.fetcher
 			.fetch(origin, {accept: 'text/html,application/xhtml+xml', maxBytes: HOMEPAGE_BYTES, truncate: true})
 			.then(
-				(page) => parseHomepage(page.bytes.toString('utf8'), page.url),
+				(page) => parseHomepage(page.bytes.toString('utf8'), page.url, logo.domain),
 				() => null,
 			);
 		const keepConfirmed = !homepage && logo.status === READY && logo.homepageLoaded;
@@ -287,6 +287,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 				monochrome: icon.monochrome,
 				homepageLoaded: !!homepage || keepConfirmed,
 				siteNames: homepage?.names ?? (keepConfirmed ? logo.siteNames : []),
+				textNamesDomain: homepage?.textNamesDomain ?? (keepConfirmed && logo.textNamesDomain),
 				attempts: 0,
 				fetchedAt: now,
 				retryAfter: new Date(now.getTime() + refreshMs),

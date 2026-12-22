@@ -283,7 +283,7 @@ describe('Merchant logos', () => {
 		);
 	});
 
-	it('shows a logo only when the named website calls itself the brand, or the model was sure of a site that would not load', async () => {
+	it('shows a logo only when the named website calls itself the brand, has the brand’s address and names it in its text, or the model was sure of a site that would not load', async () => {
 		const {id, agent} = await createOwner();
 		sources.outages.hosts.add('exampleshop.test');
 		sources.outages.homepages.add('walled.example.test');
@@ -300,13 +300,17 @@ describe('Merchant logos', () => {
 				description: 'BEA, Betaalpas Walled Example,PAS123 NR:XX007, 04.10.26/09:00 Example City',
 				transactionType: 'CARD_PAYMENT',
 			}),
+			tearoom: bankRow('2026-10-06', '-5.00', {
+				description: 'BEA, Betaalpas Example Tearoom,PAS123 NR:XX009, 06.10.26/09:00 Example City',
+				transactionType: 'CARD_PAYMENT',
+			}),
 			deep: bankRow('2026-10-05', '-7.00', {
 				description: 'BEA, Betaalpas Deep Example,PAS123 NR:XX008, 05.10.26/09:00 Example City',
 				transactionType: 'CARD_PAYMENT',
 			}),
 		});
 
-		expect(await logoUrlOf(agent, ids.walled)).toMatch(/^\/merchant-logos\//);
+		for (const id of [ids.walled, ids.tearoom]) expect(await logoUrlOf(agent, id)).toMatch(/^\/merchant-logos\//);
 		await waitFor(
 			() => logos.findOneBy({domain: 'other.example.test'}),
 			(logo) => logo?.status === 'READY',
@@ -352,8 +356,13 @@ describe('Merchant logos', () => {
 		expect(requestedAddresses().filter((value) => value.includes('a.b.example.test'))).toEqual([]);
 	});
 
-	it('tries the page icons and the favicon service when a homepage links its manifest on another port, and waits for the retry time', async () => {
+	it('tries the page icons and the favicon service when logo.dev has an advert picture or nothing, and waits for the retry time', async () => {
 		const {agent} = await createOwner();
+		sources.outages.logoDevAnswers.set('touch.example.test', {
+			status: 'found',
+			url: `${LOGO_DEV_ASSET}advert?format=png&size=256`,
+			size: 600,
+		});
 		const {ids} = await storeNamedRows(agent, {
 			touch: bankRow('2026-10-02', '-8.00', {description: 'Example Touch', transactionType: 'CARD_PAYMENT'}),
 			plain: bankRow('2026-10-03', '-9.00', {description: 'Example Plain', transactionType: 'CARD_PAYMENT'}),
