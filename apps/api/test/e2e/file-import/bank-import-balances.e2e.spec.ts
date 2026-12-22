@@ -161,6 +161,9 @@ describe('Imported account balances', () => {
 		});
 	});
 
+	const backdateEnteredBalance = (accountId: string, statedBalanceDate: string) =>
+		importTables().bankAccounts.update({id: accountId}, {statedBalanceDate});
+
 	it('moves an entered balance by exactly the rows booked after the day it was entered, until a statement dated after it states one', async () => {
 		const {id: ownerId, agent} = await createOwner();
 		const first = await importFiles(agent, [
@@ -169,7 +172,7 @@ describe('Imported account balances', () => {
 		const accountId = (first.body as BankImportSummary).accounts[0].id;
 		const connectionId = (await fileConnection(ownerId))!.id;
 		await setBalance(agent, connectionId, accountId, '100.00').expect(200);
-		await importTables().bankAccounts.update({id: accountId}, {statedBalanceDate: '2026-03-10'});
+		await backdateEnteredBalance(accountId, '2026-03-10');
 
 		await importFiles(agent, [
 			exampleStatement([{amount: '-2.00', bookingDate: '2026-03-05', reference: 'R-2'}]),

@@ -34,7 +34,7 @@ import {EXAMPLE_IBAN_HASH, NONREF_CAMT, TYPE_CODE_MT940} from '../../utils/bank-
 import {importFile, importFiles} from '../../utils/import-utils';
 import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
-import {lockWaits, waitFor} from '../../utils/wait-utils';
+import {waitForLocks} from '../../utils/wait-utils';
 
 enableFileImportE2e();
 
@@ -546,10 +546,7 @@ describe('Bank import duplicates', () => {
 		await changeLocked;
 		const addingNew = addNeverSentRows(agent, final.body.id, [notSentNew.id]).then((reply) => reply);
 		try {
-			await waitFor(
-				() => lockWaits(dataSource),
-				(waiting) => waiting === 1,
-			);
+			await waitForLocks(dataSource, 1);
 		} finally {
 			commitChange();
 		}

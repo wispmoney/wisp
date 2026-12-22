@@ -1,6 +1,7 @@
 import {type BankImportLayoutErrorCode, type BankImportLayoutProposal, INVALID_REQUEST_MESSAGE} from '@wisp/contracts';
 
 import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
+import {invalidRequest} from '../../utils/auth-utils';
 import {importTables} from '../../utils/bank-import-data';
 import {importFile} from '../../utils/import-utils';
 import {ANSWER, CARD_CSV, SETTLEMENT_CSV} from '../../utils/layout-answers';
@@ -101,12 +102,7 @@ describe('Bank import column corrections', () => {
 		columns: entries.map(([field, column, onlyFor]) => ({field, column, onlyFor})),
 	});
 	const refusal = (code: BankImportLayoutErrorCode, message: string) => ({statusCode: 400, code, message});
-	const malformed = (field: string, rule: unknown = expect.any(String)) => ({
-		statusCode: 400,
-		code: 'invalid_request',
-		message: INVALID_REQUEST_MESSAGE,
-		fields: [{field: `mapping${field}`, rule}],
-	});
+	const malformed = (field: string, rule: unknown = expect.any(String)) => invalidRequest(`mapping${field}`, rule);
 	const UNREADABLE = refusal(
 		'layout_unreadable',
 		"Some dates or amounts don't read with these columns. Check the date and amount columns and how dates are written.",

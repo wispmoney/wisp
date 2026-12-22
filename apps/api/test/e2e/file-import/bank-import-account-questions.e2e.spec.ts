@@ -1,9 +1,10 @@
-import {type BankImportSummary, INVALID_REQUEST_MESSAGE, type TestBankAccountInput} from '@wisp/contracts';
+import {type BankImportSummary, type TestBankAccountInput} from '@wisp/contracts';
 
 import {BankAccount} from '@modules/banking/bank-account.entity';
 
 import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
+import {invalidRequest} from '../../utils/auth-utils';
 import {
 	addBankAccount,
 	balanceFields,
@@ -33,19 +34,62 @@ const UNSTORED_EUR_ROWS = [
 	['2026-03-08', '-3.50', 'EUR'],
 ] as const;
 
-const invalidRequest = (field: string, rule: string) => ({
-	statusCode: 400,
-	code: 'invalid_request',
-	message: INVALID_REQUEST_MESSAGE,
-	fields: [{field, rule}],
-});
-
 describe('Bank import account questions', () => {
 	jest.setTimeout(60_000);
 
 	const syncedRevolut = (account: TestBankAccountInput = {}): TestBankAccountInput => ({
 		...account,
 		transactions: SYNCED_REVOLUT_ROWS.map(([bookingDate, amount]) => ({bookingDate, amount})),
+	});
+
+	const statementWithoutAccount = revolutStatement(UNSTORED_EUR_ROWS);
+
+	it.each<{problem: string; file: Buffer; choices: (ids: Record<'dollar' | 'ofAnotherOwner', string>) => string}>([
+		{problem: 'a choice that is not JSON', file: statementWithoutAccount, choices: () => 'Revolut:EUR'},
+		{problem: 'a list of choices', file: statementWithoutAccount, choices: () => '["Revolut:EUR"]'},
+		{
+			problem: 'a choice for a currency the statement lacks',
+			file: statementWithoutAccount,
+			choices: () => JSON.stringify({'Revolut:USD': 'new'}),
+		},
+		{
+			problem: 'a choice that is neither an account nor a new one',
+			file: statementWithoutAccount,
+			choices: () => JSON.stringify({'Revolut:EUR': 'other'}),
+		},
+		{
+			problem: "another owner's account",
+			file: statementWithoutAccount,
+			choices: ({ofAnotherOwner}) => JSON.stringify({'Revolut:EUR': ofAnotherOwner}),
+		},
+		{
+			problem: 'an account in another currency',
+			file: statementWithoutAccount,
+			choices: ({dollar}) => JSON.stringify({'Revolut:EUR': dollar}),
+		},
+		{
+			problem: 'a choice for a statement that names its account',
+			file: STATEMENT_FILES[2],
+			choices: () => JSON.stringify({'Revolut:EUR': 'new'}),
+		},
+	])('refuses $problem as the answer to an account question, writing nothing', async ({file, choices}) => {
+		const {id: ownerId, agent} = await createOwner();
+		const other = await createOwner();
+		await importFile(agent, STATEMENT_FILES[0]);
+		await storeBankData(agent, {bankName: 'Revolut', accounts: [syncedRevolut()]});
+		const dollar = await addBankAccount(agent, {currency: 'USD'});
+		const ofAnotherOwner = await addBankAccount(other.agent);
+		const storedBefore = await ownerRows(ownerId);
+		const accountsBefore = await importTables().bankAccounts.countBy({bankConnection: {accountId: ownerId}});
+
+		const mismatch = await importFiles(agent, [file])
+			.field('accountChoices', choices({dollar: dollar.id, ofAnotherOwner: ofAnotherOwner.id}))
+			.expect(422);
+
+		expect(mismatch.body).toMatchObject({code: 'target_account_mismatch', file: null});
+		expect(await importTables().imports.countBy({accountId: ownerId})).toBe(1);
+		expect(await ownerRows(ownerId)).toEqual(storedBefore);
+		expect(await importTables().bankAccounts.countBy({bankConnection: {accountId: ownerId}})).toBe(accountsBefore);
 	});
 
 	it('refuses a statement that names no account when it overlaps the synced account of its bank without one stored row, and imports it where the owner chooses', async () => {
@@ -65,7 +109,7 @@ describe('Bank import account questions', () => {
 			],
 		});
 		await setProviderFields(synced.id, {details: 'Example details'});
-		const dollarAccount = await addBankAccount(agent, {currency: 'USD'});
+		await addBankAccount(agent, {currency: 'USD'});
 		const othersAccount = await addBankAccount(other.agent);
 		const statement = revolutStatement([
 			...UNSTORED_EUR_ROWS,
@@ -124,20 +168,6 @@ describe('Bank import account questions', () => {
 		};
 		await expectNothingWritten();
 
-		for (const [files, choices] of [
-			[[statement], 'Revolut:EUR'],
-			[[statement], '["Revolut:EUR"]'],
-			[[statement], '{"Revolut:USD": "new"}'],
-			[[statement], JSON.stringify({'Revolut:EUR': 'other'})],
-			[[statement], JSON.stringify({'Revolut:EUR': othersAccount.id})],
-			[[statement], JSON.stringify({'Revolut:EUR': dollarAccount.id})],
-			[[STATEMENT_FILES[2]], JSON.stringify({'Revolut:EUR': 'new'})],
-		] as const) {
-			const mismatch = await importFiles(agent, [...files])
-				.field('accountChoices', choices)
-				.expect(422);
-			expect(mismatch.body).toMatchObject({code: 'target_account_mismatch', file: null});
-		}
 		const combined = await importFiles(agent, [statement])
 			.field('bankAccountId', synced.id)
 			.field('accountChoices', JSON.stringify({'Revolut:EUR': synced.id}))

@@ -508,26 +508,34 @@ describe('Bank import column mapper', () => {
 		},
 	);
 
-	it("refuses a bank name of Wisp's own files that name no account, so a layout never shares their accounts", async () => {
-		const {id: ownerId, agent} = await createOwner();
-		mapLayout.mockResolvedValueOnce(ANSWER.balance);
-		const proposed = await propose(agent, BALANCE_CSV).expect(201);
+	it.each([
+		{bankName: ' revolut ', bank: 'Revolut'},
+		{bankName: 'REVOLUT', bank: 'Revolut'},
+		{bankName: 'Ｒｅｖｏｌｕｔ', bank: 'Revolut'},
+		{bankName: 'rabobank', bank: 'Rabobank'},
+	])(
+		"refuses the bank name $bankName for a layout without accounts, since $bank's own files name no account",
+		async ({bankName, bank}) => {
+			const {id: ownerId, agent} = await createOwner();
+			mapLayout.mockResolvedValueOnce(ANSWER.balance);
+			const proposed = await propose(agent, BALANCE_CSV).expect(201);
 
-		for (const [bankName, bank] of [
-			[' revolut ', 'Revolut'],
-			['REVOLUT', 'Revolut'],
-			['Ｒｅｖｏｌｕｔ', 'Revolut'],
-			['rabobank', 'Rabobank'],
-		]) {
 			const refused = await confirm(agent, proposed.body.id, {bankName, currency: 'GBP'}).expect(400);
+
 			expect(refused.body).toEqual({
 				statusCode: 400,
 				code: 'bank_name_reserved',
 				bank,
 				message: `${bank}'s own exports already import into your ${bank} accounts. Name this bank differently.`,
 			});
-		}
-		expect(await layoutTables().layouts.countBy({accountId: ownerId})).toBe(0);
+			expect(await layoutTables().layouts.countBy({accountId: ownerId})).toBe(0);
+		},
+	);
+
+	it('saves a layout under a name that only contains a reserved one, and one whose file names its account under any name', async () => {
+		const {agent} = await createOwner();
+		mapLayout.mockResolvedValueOnce(ANSWER.balance);
+		const proposed = await propose(agent, BALANCE_CSV).expect(201);
 		await confirm(agent, proposed.body.id, {bankName: 'Revolut Example', currency: 'GBP'}).expect(201);
 		mapLayout.mockResolvedValueOnce(ANSWER.debitCredit);
 		const named = await propose(agent, DEBIT_CREDIT_CSV).expect(201);

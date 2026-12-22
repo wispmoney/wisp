@@ -25,7 +25,7 @@ import {listenOnLoopback} from '../../utils/http-server';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
-import {holdRow, lockWaits, waitFor} from '../../utils/wait-utils';
+import {holdRow, lockWaits, waitFor, waitForLocks} from '../../utils/wait-utils';
 
 enableFileImportE2e();
 
@@ -36,12 +36,6 @@ describe('Bank imports alongside other writes', () => {
 	afterEach(() => stopListening(getApp().getHttpServer()));
 
 	const hold = (table: string, id: string) => holdRow(getApp().get(DataSource), table, id);
-	const waitForLocks = (count: number) =>
-		waitFor(
-			() => lockWaits(getApp().get(DataSource)),
-			(waiting) => waiting === count,
-		);
-
 	function watchLeaseAttempts(connectionId: string, beforeFirst: () => Promise<unknown> = () => Promise.resolve()) {
 		const redis = getApp().get<Redis>(REDIS);
 		const set = redis.set.bind(redis) as (...args: unknown[]) => Promise<'OK' | null>;
@@ -90,9 +84,9 @@ describe('Bank imports alongside other writes', () => {
 		const releaseSave = await hold('bank_accounts', fileAccountId);
 		try {
 			const save = setBalance(agent, fileConnectionId, fileAccountId, '50.00').then((reply) => reply);
-			await waitForLocks(1);
+			await waitForLocks(getApp().get(DataSource), 1);
 			const resolution = resolve(row.id);
-			await waitForLocks(2);
+			await waitForLocks(getApp().get(DataSource), 2);
 			await releaseSave();
 
 			expect((await save).status).toBe(200);
@@ -113,7 +107,7 @@ describe('Bank imports alongside other writes', () => {
 					]),
 				),
 			]).then((reply) => reply);
-			await waitForLocks(1);
+			await waitForLocks(getApp().get(DataSource), 1);
 			const importAttempts = leases.count();
 			const resolution = resolve(otherRow.id);
 			await waitFor(
@@ -192,9 +186,9 @@ describe('Bank imports alongside other writes', () => {
 		const releaseSave = await hold('bank_accounts', fileAccountId);
 		try {
 			const save = setBalance(agent, fileConnectionId, fileAccountId, '60.00').then((reply) => reply);
-			await waitForLocks(1);
+			await waitForLocks(getApp().get(DataSource), 1);
 			const addedBack = addBack();
-			await waitForLocks(2);
+			await waitForLocks(getApp().get(DataSource), 2);
 			await releaseSave();
 
 			expect((await save).status).toBe(200);

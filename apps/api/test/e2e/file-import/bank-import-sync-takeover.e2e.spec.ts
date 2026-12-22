@@ -295,7 +295,7 @@ describe('Bank sync over imported rows', () => {
 			note: 'Example note',
 			tagIds: [trip.id],
 		});
-		await editRow(agent, pharmacy.id, {category: 'SHOPPING'});
+		await editRow(agent, pharmacy.id, {category: 'SHOPPING', ownTransfer: 'MARKED'});
 		const before = await importTables().imports.findOneByOrFail({id: imported.body.id});
 		await resolve(lookAlikes[0].id, {decision: 'duplicate', transactionId: pendingSynced.id}).expect(400);
 		const readImported = Repository.prototype.findOne;
@@ -360,7 +360,7 @@ describe('Bank sync over imported rows', () => {
 						category: 'HEALTH',
 						categorySource: 'MANUAL',
 						categoryStatus: 'COMPLETED',
-						ownTransferOverride: 'MARKED',
+						ownTransferOverride: 'UNMARKED',
 					},
 				);
 			}
@@ -375,7 +375,7 @@ describe('Bank sync over imported rows', () => {
 		expect(await importTables().transactions.findOneByOrFail({id: pendingSynced.id})).toMatchObject({
 			category: 'HEALTH',
 			categorySource: 'MANUAL',
-			ownTransferOverride: 'MARKED',
+			ownTransferOverride: 'UNMARKED',
 		});
 		await resolve(pharmacy.id, {decision: 'new'}).expect(409, refusal(409, 'row_answered'));
 		expect(await questions()).toEqual([]);

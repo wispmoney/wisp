@@ -24,7 +24,7 @@ import {importFile, importFiles} from '../../utils/import-utils';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
-import {holdRow, lockWaits, waitFor} from '../../utils/wait-utils';
+import {holdRow, waitForLocks} from '../../utils/wait-utils';
 
 enableFileImportE2e();
 
@@ -309,12 +309,6 @@ describe('Bank sync sweeps of imported rows', () => {
 		};
 	}
 
-	const waitForLocks = (count: number) =>
-		waitFor(
-			() => lockWaits(getApp().get(DataSource)),
-			(waiting) => waiting === count,
-		);
-
 	it("lets a sync take over and sweep rows of another bank's import while that bank is removed, the removal waiting for the sync", async () => {
 		const {importId, shopId, bakeryId, syncBankB, removeBankA} = await rowsOfAnotherBanksImport({
 			deliversTwin: true,
@@ -322,9 +316,9 @@ describe('Bank sync sweeps of imported rows', () => {
 		const releaseSweep = await holdRow(getApp().get(DataSource), 'bank_imports', importId);
 		try {
 			const sync = syncBankB();
-			await waitForLocks(1);
+			await waitForLocks(getApp().get(DataSource), 1);
 			const removal = removeBankA();
-			await waitForLocks(2);
+			await waitForLocks(getApp().get(DataSource), 2);
 			await releaseSweep();
 
 			expect(await sync).toMatchObject({status: 'SUCCEEDED'});
@@ -348,9 +342,9 @@ describe('Bank sync sweeps of imported rows', () => {
 		const releaseRemoval = await holdRow(getApp().get(DataSource), 'bank_accounts', fileAccountId);
 		try {
 			const removal = removeBankA();
-			await waitForLocks(1);
+			await waitForLocks(getApp().get(DataSource), 1);
 			const sync = syncBankB();
-			await waitForLocks(2);
+			await waitForLocks(getApp().get(DataSource), 2);
 			await releaseRemoval();
 
 			expect((await removal).status).toBe(204);

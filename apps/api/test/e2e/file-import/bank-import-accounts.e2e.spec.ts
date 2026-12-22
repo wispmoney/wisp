@@ -1,4 +1,4 @@
-import {type BankImportSummary, type BankTransactionsResponse, INVALID_REQUEST_MESSAGE} from '@wisp/contracts';
+import {type BankImportSummary, type BankTransactionsResponse} from '@wisp/contracts';
 
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {bicBankIdentity} from '@modules/banking/bank-identity';
@@ -12,6 +12,7 @@ import {
 	exampleNlIban,
 } from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
+import {invalidRequest} from '../../utils/auth-utils';
 import {
 	accountReply,
 	addBankAccount,
@@ -374,46 +375,69 @@ describe('Accounts bank imports go to', () => {
 		expect(await accountReply(agent, syncedAccount.id)).toMatchObject({bankName: 'Example Bank'});
 	});
 
-	it('imports into the account the request names, and refuses an account the drop does not belong to', async () => {
-		const {id: ownerId, agent} = await createOwner();
+	async function ownerOfNamedAccounts() {
+		const owner = await createOwner();
 		const other = await createOwner();
-		const oldAccount = await addBankAccount(agent, {iban: EXAMPLE_IBAN}, {status: 'EXPIRED'});
-		const newAccount = await addBankAccount(agent);
-		await setProviderFields(newAccount.id, {identificationHash: EXAMPLE_IBAN_HASH});
-		const otherIbanAccount = await addBankAccount(agent, {iban: OTHER_EXAMPLE_IBAN});
-		const dollarAccount = await addBankAccount(agent, {currency: 'USD'});
-		const othersAccount = await addBankAccount(other.agent, {iban: EXAMPLE_IBAN});
+		const {agent} = owner;
+		const expired = await addBankAccount(agent, {iban: EXAMPLE_IBAN}, {status: 'EXPIRED'});
+		const connected = await addBankAccount(agent);
+		await setProviderFields(connected.id, {identificationHash: EXAMPLE_IBAN_HASH});
+		const otherIban = await addBankAccount(agent, {iban: OTHER_EXAMPLE_IBAN});
+		const dollar = await addBankAccount(agent, {currency: 'USD'});
+		const ofAnotherOwner = await addBankAccount(other.agent, {iban: EXAMPLE_IBAN});
+		const accountIds = {
+			expired: expired.id,
+			connected: connected.id,
+			otherIban: otherIban.id,
+			dollar: dollar.id,
+			ofAnotherOwner: ofAnotherOwner.id,
+			unknown: 'FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF',
+		};
+		return {ownerId: owner.id, agent, accountIds};
+	}
+
+	it('imports into the account the request names when two could take the statement', async () => {
+		const {agent, accountIds} = await ownerOfNamedAccounts();
 
 		const ambiguous = await importFiles(agent, [STATEMENT_FILES[0]]).expect(409);
 		expect(ambiguous.body).toMatchObject({code: 'ambiguous_target_account', file: null, accountQuestions: []});
 
-		const named = await importFiles(agent, [STATEMENT_FILES[0]]).field('bankAccountId', newAccount.id).expect(201);
-		expect(named.body).toMatchObject({rowsAdded: 3, accounts: [{id: newAccount.id, created: false}]});
-		expect(await importTables().transactions.countBy({bankAccountId: newAccount.id})).toBe(3);
-		expect(await importTables().transactions.countBy({bankAccountId: oldAccount.id})).toBe(0);
+		const named = await importFiles(agent, [STATEMENT_FILES[0]])
+			.field('bankAccountId', accountIds.connected)
+			.expect(201);
+		expect(named.body).toMatchObject({rowsAdded: 3, accounts: [{id: accountIds.connected, created: false}]});
+		expect(await importTables().transactions.countBy({bankAccountId: accountIds.connected})).toBe(3);
+		expect(await importTables().transactions.countBy({bankAccountId: accountIds.expired})).toBe(0);
+	});
 
-		for (const [bankAccountId, files] of [
-			[othersAccount.id, [STATEMENT_FILES[2]]],
-			[oldAccount.id, [STATEMENT_FILES[2], OTHER_STATEMENT]],
-			[dollarAccount.id, [STATEMENT_FILES[2]]],
-			[otherIbanAccount.id, [STATEMENT_FILES[2]]],
-			['FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF', [STATEMENT_FILES[2]]],
-		] as const) {
-			const refused = await importFiles(agent, [...files])
-				.field('bankAccountId', bankAccountId)
-				.expect(422);
-			expect(refused.body).toMatchObject({code: 'target_account_mismatch', file: null});
-		}
+	it.each([
+		{problem: "another owner's account", target: 'ofAnotherOwner', files: [STATEMENT_FILES[2]]},
+		{
+			problem: 'one account for the statements of two',
+			target: 'expired',
+			files: [STATEMENT_FILES[2], OTHER_STATEMENT],
+		},
+		{problem: 'an account in another currency', target: 'dollar', files: [STATEMENT_FILES[2]]},
+		{problem: 'an account with another IBAN', target: 'otherIban', files: [STATEMENT_FILES[2]]},
+		{problem: 'an account that does not exist', target: 'unknown', files: [STATEMENT_FILES[2]]},
+	] as const)('refuses a request that names $problem', async ({target, files}) => {
+		const {ownerId, agent, accountIds} = await ownerOfNamedAccounts();
+
+		const refused = await importFiles(agent, files).field('bankAccountId', accountIds[target]).expect(422);
+
+		expect(refused.body).toMatchObject({code: 'target_account_mismatch', file: null});
+		expect(await importTables().imports.countBy({accountId: ownerId})).toBe(0);
+		expect(await importTables().transactions.countBy({bankAccountId: accountIds.ofAnotherOwner})).toBe(0);
+	});
+
+	it('refuses a request that names an account by anything but its id', async () => {
+		const {id: ownerId, agent} = await createOwner();
+
 		const malformed = await importFiles(agent, [STATEMENT_FILES[2]])
 			.field('bankAccountId', 'not-a-uuid')
 			.expect(400);
-		expect(malformed.body).toEqual({
-			statusCode: 400,
-			code: 'invalid_request',
-			message: INVALID_REQUEST_MESSAGE,
-			fields: [{field: 'bankAccountId', rule: 'bankAccountId must be a UUID.'}],
-		});
-		expect(await importTables().imports.countBy({accountId: ownerId})).toBe(1);
-		expect(await importTables().transactions.countBy({bankAccountId: othersAccount.id})).toBe(0);
+
+		expect(malformed.body).toEqual(invalidRequest('bankAccountId', 'bankAccountId must be a UUID.'));
+		expect(await importTables().imports.countBy({accountId: ownerId})).toBe(0);
 	});
 });

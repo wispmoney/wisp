@@ -1,10 +1,10 @@
-import {INVALID_REQUEST_MESSAGE, OTHER_BANK_ID} from '@wisp/contracts';
+import {OTHER_BANK_ID} from '@wisp/contracts';
 
 import {BankImportUploadQueue} from '@modules/file-import/api/bank-import-upload-queue';
 import {MAX_DROP_BYTES} from '@modules/file-import/parsers/parse-limits';
 
 import {enableFileImportE2e, getApp, getSessionCookie} from '../../setup/e2e.setup';
-import {stopListening} from '../../utils/auth-utils';
+import {invalidRequest, stopListening} from '../../utils/auth-utils';
 import {fileConnection, importTables, missesOf, ownerRows} from '../../utils/bank-import-data';
 import {ARCHIVE, CAMT_FILES, MT940_FILE, STATEMENT_FILES, TXT_FILE} from '../../utils/bank-import-files';
 import {importFile, importFiles} from '../../utils/import-utils';
@@ -15,13 +15,6 @@ import {openUpload} from '../../utils/raw-upload';
 import {waitFor} from '../../utils/wait-utils';
 
 enableFileImportE2e();
-
-const invalidRequest = (field: string, rule: string) => ({
-	statusCode: 400,
-	code: 'invalid_request',
-	message: INVALID_REQUEST_MESSAGE,
-	fields: [{field, rule}],
-});
 
 const UNKNOWN_BANK = invalidRequest('bankId', 'bankId must name a bank of the list, or other.');
 
@@ -137,6 +130,7 @@ describe('Bank import uploads', () => {
 
 			expect(refused.body).toEqual(UNKNOWN_BANK);
 			expect(await importTables().imports.countBy({accountId: ownerId})).toBe(0);
+			expect(await missesOf(ownerId)).toEqual([]);
 		},
 	);
 

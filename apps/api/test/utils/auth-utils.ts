@@ -29,6 +29,15 @@ export function expectValidationMessage(response: Response, pattern: RegExp): vo
 	);
 }
 
+export function invalidRequest(field: string, rule: unknown) {
+	return {
+		statusCode: 400,
+		code: INVALID_REQUEST_CODE,
+		message: INVALID_REQUEST_MESSAGE,
+		fields: [{field, rule}],
+	};
+}
+
 export function expectInvalidField(response: Response, field: string): void {
 	expect(response.body).toEqual({
 		statusCode: 400,
