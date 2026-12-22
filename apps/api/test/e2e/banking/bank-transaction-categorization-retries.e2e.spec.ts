@@ -15,6 +15,7 @@ import {
 
 import {enableAiCategorizationE2e, enableAiCategorizationWebSearchE2e, getApp} from '../../setup/e2e.setup';
 import {HOURLY_SWEEP, categorizeJob, runStartUpSweep, withoutSending} from '../../utils/ai-categorization';
+import {connectBank, mockBankProvider, synchronizeQueued} from '../../utils/bank-provider';
 import {bankRow, named} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
 import {MODEL_ANSWER, mockModelAnswers} from '../../utils/categorization-model';
@@ -326,6 +327,40 @@ describe('Bank transaction categorization retries', () => {
 		});
 		await waitForIdleQueue(BANK_TRANSACTION_CATEGORIZATION_QUEUE);
 		expect(create).toHaveBeenCalledTimes(2);
+	});
+
+	it('sends a row waiting for a retry at once when the bank changes its text', async () => {
+		const model = mockModelAnswers();
+		model.categorize.mockRejectedValue(new BankTransactionCategorizationUnavailableError());
+		const provider = await mockBankProvider();
+		const {connection, bankAccount} = await connectBank(provider);
+		const sync = (description: string) =>
+			synchronizeQueued(provider, connection.id, [
+				{
+					providerTransactionId: 'example-waiting-purchase',
+					bookingDate: '2026-09-02',
+					valueDate: '2026-09-02',
+					amount: '12.00',
+					currency: 'EUR',
+					creditDebitIndicator: 'DBIT',
+					status: 'BOOK',
+					description,
+				},
+			]);
+		await sync('Example Shop');
+		await waitFor(
+			() => queue().getJobs(['delayed']),
+			(jobs) => jobs.some(({name}) => name === CATEGORIZE_BANK_TRANSACTIONS_JOB),
+		);
+		model.answerWith();
+
+		await sync('Example Bakery');
+
+		await waitFor(
+			() => bankingRepositories().transactionRows.findOneByOrFail({bankAccountId: bankAccount.id}),
+			({categoryStatus}) => categoryStatus === 'COMPLETED',
+		);
+		expect([...model.inputs().values()].map(({description}) => description)).toEqual(['Example Bakery']);
 	});
 
 	it.each([
