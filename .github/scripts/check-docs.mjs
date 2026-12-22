@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+
+import {runChecker} from './checker.mjs';
 
 const posix = path.posix;
 
@@ -38,7 +38,7 @@ export function countWords(text) {
   return text.split(/[ \t\n\v\f\r]+/).filter(Boolean).length;
 }
 
-export function validateConfig(config) {
+function validateConfig(config) {
   const errors = [];
   if (!Array.isArray(config.docs) || config.docs.length === 0) {
     errors.push('`docs` must list the globs of the living docs');
@@ -73,12 +73,12 @@ export function validateConfig(config) {
   return errors;
 }
 
-export function baseBudget(file, config) {
+function baseBudget(file, config) {
   const rule = (config.budgets ?? []).find((budget) => globToRegExp(budget.pattern).test(file));
   return rule ? rule.words : config.defaultBudget;
 }
 
-export function isSkippedToken(token) {
+function isSkippedToken(token) {
   return (
     /\s/.test(token) ||
     token.includes('<') ||
@@ -89,7 +89,7 @@ export function isSkippedToken(token) {
   );
 }
 
-export function isOutsideRepo(token) {
+function isOutsideRepo(token) {
   return (
     /^[/~$]/.test(token) ||
     /^@[\w.-]+\/[\w.-]+$/.test(token) ||
@@ -97,13 +97,13 @@ export function isOutsideRepo(token) {
   );
 }
 
-export function isPathToken(token, extensions) {
+function isPathToken(token, extensions) {
   if (isSkippedToken(token) || isOutsideRepo(token)) return false;
   if (token.includes('/')) return true;
   return extensions.some((extension) => token.endsWith(extension) && token !== extension);
 }
 
-export function callName(token) {
+function callName(token) {
   return /^([A-Za-z_$][\w$]*)\([^\s`]*\)$/.exec(token)?.[1] ?? null;
 }
 
@@ -134,7 +134,7 @@ export function* codeSegments(text) {
   }
 }
 
-export function* npmScripts(text) {
+function* npmScripts(text) {
   const command =
     /\bnpm((?:\s+(?:--prefix(?:=|\s+)\S+|-{1,2}[\w-]+(?:=\S+)?))*)\s+run(?:-script)?\s+([^\s`'"]+)/g;
   for (const match of text.matchAll(command)) {
@@ -275,40 +275,15 @@ export function checkDocs({tracked, read, config}) {
   return problems;
 }
 
-function main(argv) {
+if (import.meta.main) {
+  const argv = process.argv.slice(2);
   const configIndex = argv.indexOf('--config');
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  const configPath = configIndex >= 0 ? argv[configIndex + 1] : path.join(here, 'check-docs.json');
+  const configPath =
+    configIndex >= 0 ? argv[configIndex + 1] : path.join(import.meta.dirname, 'check-docs.json');
   const config = JSON.parse(readFileSync(configPath, 'utf8'));
-  const root = execFileSync('git', ['rev-parse', '--show-toplevel'], {encoding: 'utf8'}).trim();
-  const tracked = execFileSync('git', ['ls-files', '-z'], {cwd: root, encoding: 'utf8'})
-    .split('\0')
-    .filter(Boolean);
-  const problems = checkDocs({
-    tracked,
-    read: (file) => readFileSync(path.join(root, file), 'utf8'),
-    config,
+  runChecker({
+    name: 'check-docs',
+    passed: 'living docs match the repository and their budgets',
+    check: ({tracked, read}) => checkDocs({tracked, read, config}),
   });
-  const annotate = process.env.GITHUB_ACTIONS === 'true';
-  // GitHub Actions: workflow commands escape `%`, CR and LF in data, and also `:` and `,` in properties.
-  const escapeData = (value) =>
-    String(value).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
-  const escapeProperty = (value) => escapeData(value).replaceAll(':', '%3A').replaceAll(',', '%2C');
-  for (const {file, line, message} of problems) {
-    console.error(
-      annotate
-        ? `::error file=${escapeProperty(file)},line=${line}::${escapeData(message)}`
-        : `${file}:${line}: ${message}`,
-    );
-  }
-  if (problems.length > 0) {
-    console.error(`check-docs: ${problems.length} problem(s)`);
-    process.exitCode = 1;
-  } else {
-    console.log('check-docs: living docs match the repository and their budgets');
-  }
-}
-
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main(process.argv.slice(2));
 }
