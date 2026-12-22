@@ -11,10 +11,13 @@ const FILES = filesWispReads().map((file) => [file.id, file] as const);
 const FILES_SHOWING_DAMAGE = filesWispReads().filter(statementShowingDamage);
 const UNSEEN_DAMAGE: Record<string, Partial<Record<Damage, string>>> = {
 	'nl/abn-amro/txt': {
-		'removed row': 'the reader checks a row by its own two balances, never by the row before it',
 		'cut mid-row': 'the cut falls in the closing text, and no closing balance shows the missing rows',
 	},
 };
+const LAYOUTS_WITH_CLOSING_LINE = CSV_LAYOUTS.filter(({skipAfter}) => skipAfter).map(({id}) => id);
+const FILES_WITH_CLOSING_LINE = filesWispReads().filter(({expected}) =>
+	LAYOUTS_WITH_CLOSING_LINE.includes(expected.statements[0].layout ?? ''),
+);
 const REFUSED_FILES = importFileIds()
 	.map(loadImportFile)
 	.flatMap(({id, bytes, source: {read}}) =>
@@ -96,6 +99,25 @@ describe('parseFile', () => {
 			});
 
 			expect(accepted.map(({damage}) => damage)).toEqual(Object.keys(UNSEEN_DAMAGE[file.id] ?? {}));
+		},
+	);
+
+	it.each(FILES_WITH_CLOSING_LINE)(
+		'refuses $id without its closing line, and wherever else it is cut before its last row is whole',
+		({bytes, expected}) => {
+			const rowsUpTo = (end: number) => {
+				try {
+					return parseFile(bytes.subarray(0, end)).statements.flatMap(({rows}) => rows).length;
+				} catch (error) {
+					if (error instanceof ParseRefusal) return error.code;
+					throw error;
+				}
+			};
+			const closingLine = bytes.lastIndexOf('\n', bytes.length - 2) + 1;
+			const read = Array.from(bytes, (_, end) => rowsUpTo(end)).filter((rows) => typeof rows === 'number');
+
+			expect(rowsUpTo(closingLine)).toBe('parse_failed');
+			expect(new Set(read)).toEqual(new Set([expected.statements[0].rows.length]));
 		},
 	);
 
