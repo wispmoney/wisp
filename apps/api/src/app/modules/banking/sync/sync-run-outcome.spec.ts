@@ -159,6 +159,39 @@ describe('decideSyncRunOutcome', () => {
 		});
 	});
 
+	it.each([
+		{retryAfter: 'inside the window', code: 'ASPSP_RATE_LIMIT_EXCEEDED', status: 429, given: 7_200, waits: 7_200},
+		{retryAfter: 'left out', code: 'ASPSP_RATE_LIMIT_EXCEEDED', status: 400, given: undefined, waits: 21_600},
+		{retryAfter: 'of zero', code: 'ASPSP_RATE_LIMIT_EXCEEDED', status: 400, given: 0, waits: 900},
+		{
+			retryAfter: 'beyond a day',
+			code: 'ASPSP_RATE_LIMIT_EXCEEDED',
+			status: 429,
+			given: 8_000_000_000_000,
+			waits: 86_400,
+		},
+		{
+			retryAfter: 'under another code',
+			code: 'provider_temporarily_unavailable',
+			status: 429,
+			given: 120,
+			waits: 900,
+		},
+	])(
+		'a rate limit with a Retry-After $retryAfter waits $waits seconds, whatever the background interval',
+		({code, status, given, waits}) => {
+			const outcome = decideSyncRunOutcome(
+				{calls: [session(), balances(providerError(code, status, given))]},
+				false,
+				previous,
+				{...timing, backgroundIntervalMs: HOUR_MS},
+			);
+
+			expect(outcome.rateLimit).toEqual({source: 'enable-banking', retryAfterSeconds: waits});
+			expect(outcome.connection).toMatchObject({syncStatus: 'RATE_LIMITED', nextSyncAt: after(waits * 1000)});
+		},
+	);
+
 	it('caps the backoff at the background interval', () => {
 		const outcome = decideSyncRunOutcome(
 			{calls: [session(providerError('ASPSP_ERROR', 503))]},

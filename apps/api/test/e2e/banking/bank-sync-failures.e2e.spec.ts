@@ -3,9 +3,12 @@ import {Logger} from '@nestjs/common';
 import {In} from 'typeorm';
 
 import {addDays} from '@modules/banking/banking.utils';
+import {BankSyncCapabilityService} from '@modules/banking/connections/bank-sync-capability.service';
+import {BankingSyncService} from '@modules/banking/sync/banking-sync.service';
 import {EnableBankingClientError} from '@modules/banking/sync/enable-banking.client';
 
 import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
+import {getApp} from '../../setup/e2e.setup';
 import {
 	BankProvider,
 	answerTransactionPages,
@@ -19,6 +22,7 @@ import {
 import {BankingRepositories, bankingRepositories} from '../../utils/banking-repositories';
 import {fetchedTransactions} from '../../utils/banking-utils';
 import {storeBankData} from '../../utils/owner';
+import {onSyncLeaseRequest} from '../../utils/sync-lease';
 
 enableBankProviderHttpE2e();
 
@@ -57,6 +61,97 @@ describe('Bank sync failures and retries', () => {
 			syncStatus: 'EXPIRED',
 		});
 		expect(await syncRuns.count({where: {bankConnection: {id: connection.id}}})).toBe(0);
+	});
+
+	it.each([
+		{skipped: 'is not due yet', status: 'AUTHORIZED', dueInMs: 60_000},
+		{skipped: 'has no scheduled sync', status: 'AUTHORIZED', dueInMs: null},
+		{skipped: 'is not authorized', status: 'EXPIRED', dueInMs: -60_000},
+	] as const)('skips a connection that $skipped', async ({status, dueInMs}) => {
+		const {connection} = await connectBank(provider, {status});
+		await connectionRows.update(connection.id, {
+			nextSyncAt: dueInMs === null ? null : new Date(Date.now() + dueInMs),
+		});
+		const before = await connectionRows.findOneByOrFail({id: connection.id});
+
+		expect(await getApp().get(BankingSyncService).synchronizeAutomatically(connection.id)).toBeNull();
+
+		expect(await connectionRows.findOneByOrFail({id: connection.id})).toEqual(before);
+		expect(await syncRuns.countBy({bankConnection: {id: connection.id}})).toBe(0);
+		expect(provider.getSessionAccounts).not.toHaveBeenCalled();
+	});
+
+	it('answers 404 for a connection deleted while its sync waited to start', async () => {
+		const {connection} = await connectBank(provider);
+		onSyncLeaseRequest(connection.id, async () => {
+			await connectionRows.delete(connection.id);
+		});
+
+		await expect(synchronizeDue(connection.id)).rejects.toMatchObject({
+			status: 404,
+			code: 'connection_not_found',
+		});
+
+		expect(provider.getSessionAccounts).not.toHaveBeenCalled();
+	});
+
+	it('answers 409 and starts no run when bank sync is switched off just before the run is claimed', async () => {
+		const {owner, connection} = await connectBank(provider);
+		await connectionRows.update(connection.id, {nextSyncAt: new Date(Date.now() - 1)});
+		const update = connectionRows.update.bind(connectionRows);
+		jest.spyOn(connectionRows, 'update').mockImplementationOnce(async (...claim) => {
+			await getApp().get(BankSyncCapabilityService).setBankSync(owner.id, false);
+			return update(...claim);
+		});
+
+		await expect(getApp().get(BankingSyncService).synchronizeAutomatically(connection.id)).rejects.toMatchObject({
+			status: 409,
+			message: 'The bank connection changed during the sync. Try again.',
+		});
+
+		expect(await connectionRows.findOneByOrFail({id: connection.id})).toMatchObject({
+			status: 'EXPIRED',
+			syncStatus: 'EXPIRED',
+			nextSyncAt: null,
+		});
+		expect(await syncRuns.countBy({bankConnection: {id: connection.id}})).toBe(0);
+		expect(provider.getSessionAccounts).not.toHaveBeenCalled();
+	});
+
+	it('schedules a retry when the accounts cannot be loaded after the run is claimed', async () => {
+		const {connection} = await connectBank(provider);
+		jest.spyOn(accountRows, 'find').mockRejectedValueOnce(new Error('database read failed'));
+
+		await expect(synchronizeDue(connection.id)).rejects.toMatchObject({
+			status: 500,
+			message: "Wisp couldn't save this sync.",
+		});
+
+		const saved = await connectionRows.findOneByOrFail({id: connection.id});
+		expect(saved).toMatchObject({
+			status: 'AUTHORIZED',
+			syncStatus: 'FAILED',
+			syncStartedAt: null,
+			syncFailureCount: 1,
+		});
+		expect(saved.nextSyncAt!.getTime()).toBeGreaterThan(Date.now());
+		expect(provider.getSessionAccounts).not.toHaveBeenCalled();
+	});
+
+	it('waits out a rate limit on the session check without asking for any account', async () => {
+		const {connection} = await connectBank(provider);
+		provider.getSessionAccounts.mockRejectedValueOnce(
+			new EnableBankingClientError('ASPSP_RATE_LIMIT_EXCEEDED', 400, 1_800),
+		);
+
+		const response = await synchronizeDue(connection.id);
+
+		expect(response).toMatchObject({rateLimitSource: 'enable-banking', retryAfterSeconds: 1_800});
+		expect(provider.getAccountBalances).not.toHaveBeenCalled();
+		expect(provider.getAccountTransactions).not.toHaveBeenCalled();
+		const saved = await connectionRows.findOneByOrFail({id: connection.id});
+		expect(saved).toMatchObject({status: 'AUTHORIZED', syncStatus: 'RATE_LIMITED'});
+		expect(saved.nextSyncAt!.getTime() - new Date(response!.finishedAt!).getTime()).toBe(1_800_000);
 	});
 
 	it('stops the run on HTTP 429 with any code and waits at least the minimum cooldown', async () => {

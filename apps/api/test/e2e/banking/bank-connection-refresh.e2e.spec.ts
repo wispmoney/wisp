@@ -257,6 +257,28 @@ describe('Refreshing a bank connection', () => {
 		expect(await syncRuns.countBy({bankConnection: {id: connection.id}})).toBe(0);
 	});
 
+	it.each([{ipAddress: ''}, {ipAddress: 'not-an-ip'}, {ipAddress: '192.0.2.42, 192.0.2.43'}])(
+		'refuses a manual refresh whose derived IP address is $ipAddress',
+		async ({ipAddress}) => {
+			const {owner, connection} = await connectBank(provider);
+
+			await expect(
+				getApp()
+					.get(BankingSyncService)
+					.synchronizeManually(
+						owner.id,
+						connection.id,
+						{ipAddress, userAgent: 'ExampleBrowser/1.0'},
+						new AbortController().signal,
+					),
+			).rejects.toMatchObject({status: 400, code: 'browser_details_needed'});
+
+			expect(await connectionRows.findOneByOrFail({id: connection.id})).toEqual(connection);
+			expect(await syncRuns.countBy({bankConnection: {id: connection.id}})).toBe(0);
+			expect(provider.getSessionAccounts).not.toHaveBeenCalled();
+		},
+	);
+
 	it('cancels a disconnected manual refresh without importing data or replaying presence', async () => {
 		await listenOnLoopback();
 		const {agent, connection, bankAccount} = await connectBank(provider);
