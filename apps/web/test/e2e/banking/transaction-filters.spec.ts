@@ -168,7 +168,7 @@ test('says in the filters when bank accounts cannot be loaded and how long to wa
   try {
     await refocus(page);
     await expect.poll(() => releaseRefetch.held.length).toBe(1);
-    await expect(alert).toContainText('Too many requests for now. Try again in about 30 seconds.');
+    await expect(alert).toContainText('Too many requests. Try again in about 30 seconds.');
     await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
 
     available = true;
