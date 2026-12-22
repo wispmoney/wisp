@@ -21,13 +21,19 @@ export async function syncLeaseHeld(connectionId: BankConnection['id']): Promise
 	return (await getApp().get<Redis>(REDIS).exists(leaseKey(connectionId))) === 1;
 }
 
-export function syncLeaseRequested(connectionId: BankConnection['id']): Promise<void> {
+export function onSyncLeaseRequest(connectionId: BankConnection['id'], work: () => Promise<void>): void {
 	const redis = getApp().get<Redis>(REDIS);
 	const set = redis.set.bind(redis) as (...args: unknown[]) => Promise<string | null>;
-	return new Promise((resolve) => {
-		jest.spyOn(redis, 'set').mockImplementation(((...args: unknown[]) => {
-			if (args[0] === leaseKey(connectionId)) resolve();
-			return set(...args);
-		}) as typeof redis.set);
-	});
+	let requested = false;
+	jest.spyOn(redis, 'set').mockImplementation((async (...args: unknown[]) => {
+		if (!requested && args[0] === leaseKey(connectionId)) {
+			requested = true;
+			await work();
+		}
+		return set(...args);
+	}) as typeof redis.set);
+}
+
+export function syncLeaseRequested(connectionId: BankConnection['id']): Promise<void> {
+	return new Promise((resolve) => onSyncLeaseRequest(connectionId, async () => resolve()));
 }

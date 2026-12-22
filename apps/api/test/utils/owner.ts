@@ -39,12 +39,13 @@ export async function createOwner({signup, bankData = [], jobs = []}: OwnerOptio
 > {
 	const owner = await signUpOwner(signup);
 	const stored: TestBankDataResponse[] = [];
-	for (const data of bankData) {
-		const {body} = await owner.agent.post('/test-data/bank-connections').send(data).expect(201);
-		stored.push(body);
-	}
+	for (const data of bankData) stored.push(await storeBankData(owner.agent, data));
 	for (const job of jobs) await runJob(job);
 	return {...owner, bankData: stored};
+}
+
+export async function storeBankData(agent: TestAgent, data: TestBankDataRequest): Promise<TestBankDataResponse> {
+	return (await agent.post('/test-data/bank-connections').send(data).expect(201)).body as TestBankDataResponse;
 }
 
 async function signUpOwner(signup: OwnerOptions['signup']): Promise<TestOwner> {
