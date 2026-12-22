@@ -1,5 +1,6 @@
 import {jest} from '@jest/globals';
 import {getQueueToken} from '@nestjs/bullmq';
+import {ConfigService} from '@nestjs/config';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {Queue} from 'bullmq';
 import Redis from 'ioredis';
@@ -9,9 +10,11 @@ import {In, Repository} from 'typeorm';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {
 	BANK_CONNECTION_SYNC_QUEUE,
+	BANK_CONNECTION_SYNC_SCHEDULER_ID,
 	DISPATCH_BANK_CONNECTION_SYNCS_JOB,
 	SYNC_BANK_CONNECTION_JOB,
 } from '@modules/banking/sync/banking-sync-queue.constants';
+import {BankingSyncQueueService} from '@modules/banking/sync/banking-sync-queue.service';
 import {EnableBankingClientError} from '@modules/banking/sync/enable-banking.client';
 
 import {OPERATOR_ALERT_E2E_EMAIL, enableOperatorAlertsE2e, getApp} from '../../setup/e2e.setup';
@@ -19,6 +22,7 @@ import {BankProvider, connectBank, finishedSyncs, mockBankProvider, synchronizeD
 import {BankingRepositories, bankingRepositories} from '../../utils/banking-repositories';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {runJob} from '../../utils/job-utils';
+import {holdSyncLease} from '../../utils/sync-lease';
 import {waitFor} from '../../utils/wait-utils';
 
 enableOperatorAlertsE2e();
@@ -133,8 +137,107 @@ describe('Bank sync runs', () => {
 			syncStatus: 'QUEUED',
 			nextSyncAt: longAgo,
 		});
+		await getApp().get(BankingSyncQueueService).enqueueInitialSync(owned);
 		expect(await ownedJob.getState()).toBe('delayed');
 		expect(await connectionRows.findOneByOrFail({id: owned})).toMatchObject({syncStatus: 'SUCCEEDED'});
+	});
+
+	it('leaves connections that are not due, not authorized or held by a running sync out of the dispatch', async () => {
+		const past = new Date(Date.now() - 60 * 60 * 1000);
+		const rows = [
+			{status: 'AUTHORIZED', nextSyncAt: new Date(Date.now() + 60 * 60 * 1000), syncStatus: 'SUCCEEDED'},
+			{status: 'PENDING_AUTHORIZATION', nextSyncAt: past, syncStatus: 'IDLE'},
+			{status: 'AUTHORIZED', nextSyncAt: past, syncStatus: 'RUNNING', syncStartedAt: past},
+		] as const;
+		const ids: string[] = [];
+		for (const {status, ...schedule} of rows) {
+			const {connection} = await connectBank(provider, {status});
+			await connectionRows.update(connection.id, schedule);
+			ids.push(connection.id);
+		}
+		const release = await holdSyncLease(ids[2]);
+		try {
+			const connections = () => connectionRows.find({where: {id: In(ids)}, order: {createdAt: 'ASC'}});
+			const before = await connections();
+			const queue = getApp().get<Queue>(getQueueToken(BANK_CONNECTION_SYNC_QUEUE));
+
+			await runJob(DISPATCH_JOB);
+
+			expect(await connections()).toEqual(before);
+			for (const id of ids) expect(await queue.getJob(syncJobId(id))).toBeUndefined();
+			expect(await syncRuns.countBy({bankConnection: {id: In(ids)}})).toBe(0);
+		} finally {
+			await release();
+		}
+	});
+
+	it('runs no sync for a job whose connection is gone or not due, or for a job of another name', async () => {
+		const {connection} = await connectBank(provider);
+		const {connection: notDue} = await connectBank(provider);
+		await connectionRows.update(notDue.id, {nextSyncAt: new Date(Date.now() + 60 * 60 * 1000)});
+		const syncJob = {queue: BANK_CONNECTION_SYNC_QUEUE, job: SYNC_BANK_CONNECTION_JOB};
+
+		await runJob({...syncJob, data: {connectionId: randomUUID()}});
+		await runJob({...syncJob, data: {connectionId: notDue.id}});
+		await runJob({...syncJob, job: 'unrelated-job', data: {connectionId: connection.id}});
+
+		expect(await syncRuns.countBy({bankConnection: {id: In([connection.id, notDue.id])}})).toBe(0);
+		expect(provider.getSessionAccounts).not.toHaveBeenCalled();
+	});
+
+	describe('at start-up', () => {
+		let queue: Queue;
+
+		beforeEach(() => {
+			queue = getApp().get(getQueueToken(BANK_CONNECTION_SYNC_QUEUE));
+		});
+
+		afterEach(async () => {
+			await queue.removeJobScheduler(BANK_CONNECTION_SYNC_SCHEDULER_ID);
+		});
+
+		async function startOutsideTests() {
+			const config = getApp().get(ConfigService);
+			config.set('NODE_ENV', 'development');
+			try {
+				await getApp().get(BankingSyncQueueService).onModuleInit();
+			} finally {
+				config.set('NODE_ENV', 'test');
+			}
+		}
+
+		const notInstalledEmails = async () =>
+			(await operatorEmails()).filter(({Subject}) => Subject === 'Wisp: scheduled bank sync could not start');
+
+		it('schedules one dispatch every ten minutes, however often the app starts', async () => {
+			await startOutsideTests();
+			await startOutsideTests();
+
+			expect(await queue.getJobSchedulers()).toEqual([
+				expect.objectContaining({
+					key: BANK_CONNECTION_SYNC_SCHEDULER_ID,
+					name: DISPATCH_BANK_CONNECTION_SYNCS_JOB,
+					every: 600_000,
+				}),
+			]);
+			expect(await notInstalledEmails()).toEqual([]);
+		});
+
+		it('emails the operator when Redis refuses the schedule', async () => {
+			const send = Redis.prototype.sendCommand;
+			jest.spyOn(Redis.prototype, 'sendCommand').mockImplementation(function (this: Redis, command, stream) {
+				if (!command.args.map(String).join(' ').includes(BANK_CONNECTION_SYNC_SCHEDULER_ID))
+					return send.call(this, command, stream);
+				command.reject(new Error('Redis unavailable'));
+				return command.promise;
+			});
+
+			await startOutsideTests();
+			jest.restoreAllMocks();
+
+			expect(await notInstalledEmails()).toHaveLength(1);
+			expect(await queue.getJobSchedulers()).toEqual([]);
+		});
 	});
 
 	it('sends the operator nothing when a scheduled run fails for one connection only', async () => {
