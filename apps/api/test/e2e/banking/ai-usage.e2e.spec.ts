@@ -270,17 +270,15 @@ describe('AI usage records', () => {
 	});
 
 	it('categorizes a row whose usage record cannot be stored', async () => {
-		const {owner} = await createOwner();
-		const [id] = await seedRows(owner, ['Example Florist']);
+		const {id, agent} = await createOwner();
+		const [rowId] = await storeUnsentRows(agent, ['Example Florist']);
 		const insert = jest.spyOn(records, 'insert').mockRejectedValueOnce(new Error('Synthetic storage failure'));
 
-		await app.get(CategorizationPipeline).processTransactionJob([id]);
+		await runJob(categorizeJob([rowId]));
 
 		expect(insert).toHaveBeenCalledTimes(1);
-		expect(await transactions.findOneByOrFail({id})).toMatchObject({
-			category: 'SHOPPING',
-			categoryStatus: 'COMPLETED',
-		});
-		expect(await recordsOf(owner.id)).toEqual([]);
+		insert.mockRestore();
+		expect(await storedRow(rowId)).toMatchObject({category: 'SHOPPING', categoryStatus: 'COMPLETED'});
+		expect(await recordsOf(id)).toEqual([]);
 	});
 });
