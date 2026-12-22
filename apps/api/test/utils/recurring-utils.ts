@@ -11,6 +11,7 @@ import {randomUUID} from 'node:crypto';
 import type TestAgent from 'supertest/lib/agent';
 import {In} from 'typeorm';
 
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 
 import {connectBank, mockBankProvider, synchronizeDue} from './bank-provider';
@@ -20,6 +21,8 @@ import {fetchedTransactions} from './banking-utils';
 
 export const AS_OF = '2026-10-17';
 export const MONTHS = ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10'];
+
+const SYNCED_SINCE = '2010-01-01';
 
 type Row = TestBankTransactionInput;
 
@@ -99,13 +102,16 @@ export async function createRecurringOwner(...accounts: Array<Row[] | TestBankAc
 	};
 }
 
-/** An owner whose later payments arrive by bank sync: `pay` syncs rows into one of the accounts and returns their ids. */
 export async function createSyncedRecurringOwner(...accounts: Row[][]) {
 	const provider = await mockBankProvider();
 	const owner = await createOwnerReportingIn('EUR');
 	const {connection, bankAccounts, transactionIds} = await connectBank(provider, {
 		owner,
-		accounts: accounts.map((transactions) => ({transactions})),
+		accounts: accounts.map((transactions) => ({
+			transactions,
+			syncCoveredFrom: SYNCED_SINCE,
+			syncCoveredThrough: dateInAppTimeZone(new Date()),
+		})),
 	});
 
 	async function pay(rows: readonly Row[], accountIndex = 0): Promise<string[]> {
@@ -119,11 +125,15 @@ export async function createSyncedRecurringOwner(...accounts: Row[][]) {
 			bankAccountId,
 			providerTransactionId: In(sent.map(({providerTransactionId}) => providerTransactionId!)),
 		});
-		return sent.map(({providerTransactionId}) => {
+		const ids = sent.map(({providerTransactionId}) => {
 			const row = stored.find((found) => found.providerTransactionId === providerTransactionId);
 			if (!row) throw new Error(`The sync stored no row for ${providerTransactionId}.`);
 			return row.id;
 		});
+		for (const [index, {category}] of rows.entries())
+			if (category)
+				await owner.agent.patch(`/bank-transactions/${ids[index]}/category`).send({category}).expect(200);
+		return ids;
 	}
 
 	return {
@@ -152,7 +162,6 @@ function syncedRow(row: Row): EnableBankingTransaction {
 	};
 }
 
-/** The stored rows without what a correction or a derived refresh may touch: the bank's own data and the owner's choices. */
 export async function storedRows(ids: readonly string[]) {
 	return bankingRepositories().transactionRows.find({where: {id: In([...ids])}, order: {id: 'ASC'}});
 }
