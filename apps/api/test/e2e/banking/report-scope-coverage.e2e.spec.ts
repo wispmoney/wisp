@@ -47,7 +47,7 @@ async function createReportAccounts(...accounts: TestBankAccountInput[]) {
 	};
 }
 
-// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": a request can't be timed to delete a row between two reads of another one.
+// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": no request deletes a single transaction.
 const deleteTransaction = async (id: string) => {
 	await bankingRepositories().transactionRows.delete(id);
 };

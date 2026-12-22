@@ -1,28 +1,11 @@
 import type {BankBalanceTrend} from '@wisp/contracts';
-import {DataSource} from 'typeorm';
 
-import {BankTransactionFxRate} from '@modules/banking/amount-conversion/bank-transaction-fx-rate.entity';
-
-import {getApp} from '../../setup/e2e.setup';
 import {bankRow, createOwnerReportingIn} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
+import {haveRates} from '../../utils/fx-rates';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {BALANCE_TREND as TREND} from '../../utils/report-utils';
 import {removeDates, undatedRow} from '../../utils/summary-household';
-
-// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the rates job fetches recent days only, and these are rates it stored in 2019.
-async function haveKronaRatesOf2019(): Promise<void> {
-	await getApp()
-		.get(DataSource)
-		.getRepository(BankTransactionFxRate)
-		.upsert(
-			[
-				{currency: 'SEK', rateDate: '2019-02-28', rateToEur: '10', provider: 'ECB'},
-				{currency: 'SEK', rateDate: '2019-03-29', rateToEur: '11', provider: 'ECB'},
-			],
-			['currency', 'rateDate'],
-		);
-}
 
 // apps/api/docs/e2e-and-seeding.md, "Reusing test setup": no request can date an account's creation.
 async function addedAt(bankAccountId: string, createdAt: string): Promise<void> {
@@ -30,7 +13,7 @@ async function addedAt(bankAccountId: string, createdAt: string): Promise<void> 
 }
 
 async function createEuroKronaOwner() {
-	await haveKronaRatesOf2019();
+	await haveRates('SEK', {'2019-02-28': '10', '2019-03-29': '11'});
 	const {agent, bankData} = await createOwnerReportingIn('EUR', [
 		{
 			accounts: [
