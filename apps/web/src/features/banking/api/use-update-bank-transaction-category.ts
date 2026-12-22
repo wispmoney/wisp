@@ -10,39 +10,46 @@ import {
   correctedIds,
   sendCategoryCorrection,
 } from './send-category-correction';
-import {saveFailure, writeTransactions} from './transaction-writes';
+import {writeTransactions} from './transaction-writes';
+import {type CorrectionAttempt, saveFailure, useCorrectionAttempt} from './use-correction-attempt';
 
-type UpdateBankTransactionCategoryInput = CategoryCorrection & {id: BankTransaction['id']};
+type CategoryChange = CategoryCorrection & {id: BankTransaction['id']};
+
+async function reportFailure<Answer>(sent: Promise<Answer>) {
+  try {
+    return await sent;
+  } catch (error) {
+    if (!wasToasted(error))
+      toast.error(saveFailure(error, "Couldn't save the transaction category. Try again."));
+    throw error;
+  }
+}
 
 export const useUpdateBankTransactionCategory = () => {
   const queryClient = useQueryClient();
   const {mutateAsync, isPending} = useMutation<
     BankTransaction,
     Error,
-    UpdateBankTransactionCategoryInput
+    CorrectionAttempt<CategoryChange>
   >({
-    mutationFn: async ({id, ...correction}) => {
+    mutationFn: async (attempt) => {
       const {transaction} = await writeTransactions(queryClient, {
         kind: 'category',
-        ids: correctedIds(id, correction),
-        send: () => sendCategoryCorrection(queryClient, id, correction),
+        ids: correctedIds(attempt.id, attempt),
+        send: () => sendCategoryCorrection(attempt.id, attempt),
         stored: (saved) => saved.transaction,
       });
       return transaction;
     },
     onSuccess: (_, {id}) => invalidateBankDerivedData(queryClient, {exceptTransactionId: id}),
   });
+  const {unconfirmed, start, repeat, end} = useCorrectionAttempt(mutateAsync);
 
-  const updateBankTransactionCategory = async (input: UpdateBankTransactionCategoryInput) => {
-    try {
-      return await mutateAsync(input);
-    } catch (error) {
-      if (!wasToasted(error)) {
-        toast.error(saveFailure(error, "Couldn't save the transaction category. Try again."));
-      }
-      throw error;
-    }
+  return {
+    updateBankTransactionCategory: (change: CategoryChange) => reportFailure(start(change)),
+    repeatUpdate: (attempt: CorrectionAttempt<CategoryChange>) => reportFailure(repeat(attempt)),
+    endAttempt: end,
+    unconfirmed,
+    isPending,
   };
-
-  return {updateBankTransactionCategory, isPending};
 };

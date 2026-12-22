@@ -15,8 +15,13 @@ import {Button} from '@/components/ui/button';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {wasToasted} from '@/utils/api';
 
-import {NO_CHANGES, UnconfirmedSaveError, saveFailure} from '../api/transaction-writes';
 import {useUpdateBulkCategory} from '../api/use-bulk-category';
+import {
+  NO_CHANGES,
+  UNCONFIRMED_SAVE,
+  UnconfirmedSaveError,
+  saveFailure,
+} from '../api/use-correction-attempt';
 import {useEscapeBeforeSheet} from '../use-escape-before-sheet';
 import {formatBankTransactionCategory, formatBankTransactionCompactDate} from '../utils/formatters';
 import {MerchantLogoTile} from './merchant-logo-tile';
@@ -43,8 +48,8 @@ export function BulkCategoryStep({
   onDone: () => void;
   onCancel: () => void;
 }) {
-  const {updateBulkCategory, isPending} = useUpdateBulkCategory();
-  const [failure, setFailure] = useState<'refused' | 'unconfirmed' | null>(null);
+  const {unconfirmed, repeat, start, isPending} = useUpdateBulkCategory();
+  const [refused, setRefused] = useState(false);
   const [saving, setSaving] = useState<BankTransactionBulkCategoryScope | null>(null);
   const titleId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -65,16 +70,17 @@ export function BulkCategoryStep({
   const older = preview.total - rows.length;
 
   const apply = async (scope: BankTransactionBulkCategoryScope) => {
-    setFailure(null);
+    setRefused(false);
     setSaving(scope);
     try {
-      const {updated} = await updateBulkCategory({...selection, category, scope});
+      const {updated} = await (unconfirmed
+        ? repeat(unconfirmed)
+        : start({...selection, category, scope}));
       toast.success(updated > 0 ? `Changed ${updated} to ${label}` : NO_CHANGES);
       onDone();
     } catch (error) {
       if (wasToasted(error)) return;
-      if (shownRef.current)
-        setFailure(error instanceof UnconfirmedSaveError ? 'unconfirmed' : 'refused');
+      if (shownRef.current) setRefused(!(error instanceof UnconfirmedSaveError));
       else
         toast.error(
           saveFailure(error, "Couldn't save the categories. Nothing changed. Try again."),
@@ -83,6 +89,8 @@ export function BulkCategoryStep({
       setSaving(null);
     }
   };
+  const isLocked = (scope: BankTransactionBulkCategoryScope) =>
+    isPending || (unconfirmed !== null && unconfirmed.scope !== scope);
   const busy = (scope: BankTransactionBulkCategoryScope) =>
     isPending && saving === scope ? <PendingLabel>Saving…</PendingLabel> : null;
 
@@ -154,24 +162,24 @@ export function BulkCategoryStep({
         )}
       </ScrollArea>
       <footer className='grid shrink-0 gap-2 border-t p-5'>
-        {failure && (
+        {(refused || (unconfirmed && !isPending)) && (
           <Alert variant='destructive' role='alert'>
             <CircleAlert aria-hidden='true' />
             <AlertTitle>
-              {failure === 'unconfirmed'
-                ? "Couldn't confirm the change"
-                : "Couldn't save the categories"}
+              {unconfirmed ? UNCONFIRMED_SAVE : "Couldn't save the categories"}
             </AlertTitle>
             <AlertDescription>
-              {failure === 'unconfirmed'
-                ? 'Try again to check whether it was saved.'
-                : 'Nothing changed. Try again.'}
+              {unconfirmed ? 'Try again.' : 'Nothing changed. Try again.'}
             </AlertDescription>
           </Alert>
         )}
         {rows.length > 0 ? (
           <div className='grid grid-cols-2 gap-2'>
-            <Button variant='outline' disabled={isPending} onClick={() => void apply('SELECTED')}>
+            <Button
+              variant='outline'
+              disabled={isLocked('SELECTED')}
+              onClick={() => void apply('SELECTED')}
+            >
               {busy('SELECTED') ?? (
                 <span>
                   {selected === 1 ? (
@@ -184,7 +192,7 @@ export function BulkCategoryStep({
                 </span>
               )}
             </Button>
-            <Button disabled={isPending} onClick={() => void apply('ALL')}>
+            <Button disabled={isLocked('ALL')} onClick={() => void apply('ALL')}>
               {busy('ALL') ?? (
                 <span>
                   Change all <span className='numeric'>{all}</span>

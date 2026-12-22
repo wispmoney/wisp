@@ -18,7 +18,7 @@ After a lost connection the client can't tell a save that failed from one that l
 - A repeat reads the rows as they are and writes nothing, even when the owner changed them since. `updated` can be higher than in the first answer once a failed follow-up was retried.
 - A save that changed nothing is stored too, as already undone with nothing restored. It replaces no other correction, and a retry of it can't undo what the owner did in between.
 - The id is unique per account and looked up only within it, so another account's id behaves as one never used.
-- The web app keeps the id of an unconfirmed save until a change to the same rows is answered (`sendCorrection` in `apps/web/src/features/banking/api/transaction-writes.ts`), so making the same change again from a reopened screen is still recognized.
+- In the web app an id belongs to one attempt (`useCorrectionAttempt` in `apps/web/src/features/banking/api/use-correction-attempt.ts`). While it is unconfirmed the screen keeps it as sent, and trying again sends exactly that. Leaving the screen, changing the selection or an answer ends it, so the same change made later is a new save. Reusing an id because two changes look alike would replay an old result over edits made since.
 - The id is forgotten with the record, a day after the undo hour. A retry after that is a new save.
 
 ## Edits after a correction

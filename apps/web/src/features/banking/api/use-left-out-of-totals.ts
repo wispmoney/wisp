@@ -9,7 +9,8 @@ import type {
 import {HttpError, api} from '@/utils/api';
 
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
-import {sendCorrection, writeTransactions} from './transaction-writes';
+import {writeTransactions} from './transaction-writes';
+import {useBulkCorrection} from './use-correction-attempt';
 
 export const useUpdateLeftOutOfTotals = () => {
   const queryClient = useQueryClient();
@@ -33,27 +34,15 @@ export const useUpdateLeftOutOfTotals = () => {
   return {updateLeftOutOfTotals: mutateAsync, isPending, pendingValue: variables?.leftOutOfTotals};
 };
 
-export const useUpdateBulkLeftOutOfTotals = () => {
-  const queryClient = useQueryClient();
-  const {mutateAsync, isPending} = useMutation<
-    BankTransactionBulkLeftOutOfTotalsResult,
-    HttpError,
-    BankTransactionBulkLeftOutOfTotalsUpdate
-  >({
-    mutationFn: (body) => {
-      const ids = body.transactionIds ?? 'any';
-      return writeTransactions(queryClient, {
-        kind: 'totals',
-        ids,
-        send: () =>
-          sendCorrection(queryClient, {
-            path: '/bank-transactions/bulk-left-out-of-totals',
-            ids,
-            body,
-          }),
-      });
+export const useUpdateBulkLeftOutOfTotals = (selection: string | null) =>
+  useBulkCorrection<
+    BankTransactionBulkLeftOutOfTotalsUpdate,
+    BankTransactionBulkLeftOutOfTotalsResult
+  >(
+    {
+      path: '/bank-transactions/bulk-left-out-of-totals',
+      kind: 'totals',
+      refresh: invalidateBankDerivedData,
     },
-    onSuccess: () => invalidateBankDerivedData(queryClient),
-  });
-  return {updateBulkLeftOutOfTotals: mutateAsync, isPending};
-};
+    selection,
+  );

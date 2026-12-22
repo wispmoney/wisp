@@ -302,13 +302,19 @@ export function BankTransactionCategoryImpactStep({
   onSaved,
   onCancel,
 }: BankTransactionCategoryImpactStepProps) {
-  const {updateBankTransactionCategory, isPending} = useUpdateBankTransactionCategory();
+  const {updateBankTransactionCategory, repeatUpdate, unconfirmed, isPending} =
+    useUpdateBankTransactionCategory();
   const titleId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const onConfirm = (applyToTransactionIds: string[]) =>
-    updateBankTransactionCategory({id: transaction.id, category, applyToTransactionIds})
-      .then(() => onSaved(applyToTransactionIds))
+    (unconfirmed
+      ? repeatUpdate(unconfirmed)
+      : updateBankTransactionCategory({id: transaction.id, category, applyToTransactionIds})
+    )
+      .then(() => onSaved(unconfirmed?.applyToTransactionIds ?? applyToTransactionIds))
       .catch(ignoreReportedError);
+  const triedAlone = unconfirmed?.applyToTransactionIds.length === 0;
+  const triedWithOthers = unconfirmed !== null && !triedAlone;
   useEffect(() => headingRef.current?.focus({preventScroll: true}), []);
   useEscapeBeforeSheet(onCancel, isPending);
   const [from] = useState(transaction.category);
@@ -422,7 +428,7 @@ export function BankTransactionCategoryImpactStep({
             )}
             <ListScroller>
               <div className='@container pb-5'>
-                <fieldset disabled={isPending} className='min-w-0'>
+                <fieldset disabled={isPending || unconfirmed !== null} className='min-w-0'>
                   <legend className='sr-only'>Other {noun(2)} to change</legend>
                   <ul className={ROWS}>
                     {ungrouped
@@ -467,7 +473,7 @@ export function BankTransactionCategoryImpactStep({
       </StepScroller>
       <footer className='grid shrink-0 auto-rows-[1fr] gap-2 border-t p-5'>
         <Button
-          disabled={isPending || count === 0}
+          disabled={isPending || count === 0 || triedAlone}
           className={FOOTER_BUTTON}
           onClick={() => void onConfirm(rows.filter(({id}) => selected.has(id)).map(({id}) => id))}
         >
@@ -475,7 +481,7 @@ export function BankTransactionCategoryImpactStep({
         </Button>
         <Button
           variant='outline'
-          disabled={isPending}
+          disabled={isPending || triedWithOthers}
           className={FOOTER_BUTTON}
           onClick={() => void onConfirm([])}
         >

@@ -5,6 +5,7 @@ import type {
   RefreshState,
   UndoState,
 } from '@/features/banking/api/use-category-correction';
+import {NO_CHANGES} from '@/features/banking/api/use-correction-attempt';
 
 export const isMovement = (transaction: BankTransaction) =>
   transaction.financialEventType === 'CURRENCY_EXCHANGE' || Boolean(transaction.ownTransfer);
@@ -37,18 +38,24 @@ export const canUndo = (undo: UndoState) =>
   undo.kind === 'failed' ||
   undo.kind === 'unknown';
 
+const isSaved = (undo: UndoState) => undo.kind === 'ready' || undo.kind === 'unavailable';
+
 const updated = (changed: number) =>
-  `${changed} ${changed === 1 ? 'transaction' : 'transactions'} updated`;
+  changed === 0
+    ? NO_CHANGES
+    : `${changed} ${changed === 1 ? 'transaction' : 'transactions'} updated`;
 
 export function correctionAnnouncement(undo: UndoState) {
-  if (undo.kind === 'ready' && undo.updated > 0) return updated(undo.updated);
+  if (isSaved(undo)) return updated(undo.updated);
   if (undo.kind === 'done' && undo.skipped === 0) return 'Change undone';
   return null;
 }
 
 export function correctionFlash(undo: UndoState) {
-  if (undo.kind === 'ready' && undo.updated > 0)
+  if (isSaved(undo)) {
+    if (undo.updated === 0) return 'No change';
     return undo.updated > 1 && undo.updated < 100 ? `${undo.updated} updated` : 'Updated';
+  }
   if (undo.kind === 'done' && undo.skipped === 0) return 'Undone';
   return null;
 }

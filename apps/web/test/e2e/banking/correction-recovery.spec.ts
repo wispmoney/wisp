@@ -4,6 +4,7 @@ import type {BankTransactionCategoryUpdate} from '@wisp/contracts';
 import {
   API_URL,
   APP_ORIGIN_HEADERS,
+  categorizeWalk,
   expect,
   selectionDock,
   test,
@@ -11,21 +12,26 @@ import {
 } from '../../fixtures';
 import {errorReply, loseConnection, loseReplies} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
-import {animationsSettled, layoutShifts} from '../../utils/layout';
+import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {
   FOLLOWED,
   MANUAL,
+  NOW,
   REFUSED,
   UNCATEGORIZED,
+  UNDO_URL,
   bakery,
   correctionUrl,
+  impactUrl,
+  openFirst,
+  payment,
   places,
   reviewWithSecondTicked,
   row,
   stored,
 } from '../../utils/transaction-correction';
-import {chooseCategory} from '../../utils/transaction-details';
+import {chooseCategory, setInTotals} from '../../utils/transaction-details';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block', viewport: {width: 1280, height: 900}});
@@ -33,6 +39,8 @@ test.use({serviceWorkers: 'block', viewport: {width: 1280, height: 900}});
 const MINUTE = 60_000;
 const NO_LONGER_UNDOABLE = "This change can't be undone any more.";
 const UNCONFIRMED = "Can't reach Wisp to check whether the change was saved.";
+const BULK_UNCONFIRMED = "Couldn't confirm whether the change was saved";
+const LEAVE_OUT_URL = '**/bank-transactions/bulk-left-out-of-totals';
 const BEFORE = [UNCATEGORIZED, UNCATEGORIZED];
 
 const sendAgain = (page: Page, request: Request) =>
@@ -114,6 +122,81 @@ test('the message after saving counts the transactions that changed, not the one
   await expect(details.root.getByRole('status')).toHaveText('1 transaction updated');
 });
 
+test('while a lost correction is unconfirmed its ticked rows stay as sent, so the check finds all of it', async ({
+  page,
+  bankData,
+}) => {
+  const {ids, details} = await reviewWithSecondTicked(page, bankData);
+  await loseReplies(page, correctionUrl(ids[0]), {times: 2});
+  await details.button('Update 2 transactions').click();
+  const check = details.button("Couldn't confirm · Check again");
+  await expect(check).toBeVisible();
+  const similar = details.similar.getByRole('checkbox', {name: /-€8\.10/});
+  const {x, y, height} = await boxOf(similar);
+  await page.mouse.click(x + height / 2, y + height / 2);
+  await check.click();
+  await expect(details.root.getByRole('status')).toHaveText('2 transactions updated');
+  await details.undo.click();
+  await expect(details.root.getByRole('status')).toHaveText('Change undone');
+  expect(await stored(page, ids.slice(0, 2))).toEqual(BEFORE);
+});
+
+test('a correction found saved after a newer one took its Undo still says how many transactions changed', async ({
+  page,
+  bankData,
+}) => {
+  const {ids, details} = await reviewWithSecondTicked(page, bankData);
+  await loseReplies(page, correctionUrl(ids[0]), {times: 2});
+  await details.button('Update 2 transactions').click();
+  const check = details.button("Couldn't confirm · Check again");
+  await expect(check).toBeVisible();
+  const newer = await page.request.patch(`${API_URL}/bank-transactions/${ids[3]}/category`, {
+    headers: APP_ORIGIN_HEADERS,
+    data: {category: 'SHOPPING'} satisfies BankTransactionCategoryUpdate,
+  });
+  expect(newer.status()).toBe(200);
+  await check.click();
+  await expect(details.root.getByRole('status')).toHaveText('2 transactions updated');
+  await expect(details.category).toContainText('2 updated');
+  await expect(details.undo).toHaveCount(0);
+});
+
+test('saving the category a transaction already has by hand says that nothing changed', async ({
+  page,
+  bankData,
+}) => {
+  const {details} = await openFirst(page, bankData);
+  await chooseCategory(page, 'Groceries');
+  await details.update.click();
+  await expect(details.root.getByRole('status')).toHaveText('1 transaction updated');
+  await chooseCategory(page, 'Groceries');
+  await details.update.click();
+  await expect(details.root.getByRole('status')).toHaveText('No transactions changed');
+  await expect(details.category).toContainText('No change');
+});
+
+test('an Undo whose answer is lost can be pressed again until the hour is over', async ({
+  page,
+  bankData,
+}) => {
+  const [first] = await bakery(page, bankData, {});
+  await page.clock.install({time: new Date()});
+  await page.goto('/transactions');
+  await row(page, '-€12.40').open.click();
+  const details = transactionDetails(page);
+  await chooseCategory(page, 'Groceries');
+  await details.update.click();
+  await loseReplies(page, UNDO_URL, {times: 1, arrives: false});
+  await details.undo.click();
+  await expect(details.message).toHaveText("Couldn't confirm the undo. Press Undo again.");
+  await skipClock(page, 58 * MINUTE);
+  await expect(details.undo).toBeVisible();
+  await skipClock(page, 3 * MINUTE);
+  await expect(details.undo).toHaveCount(0);
+  await expect(details.message).toHaveText(NO_LONGER_UNDOABLE);
+  expect(await stored(page, [first])).toEqual([MANUAL]);
+});
+
 test('Undo goes an hour after the change was saved, also when Wisp confirmed it later, and says so without moving anything', async ({
   page,
   bankData,
@@ -163,6 +246,13 @@ test('on a device whose clock is wrong, Undo stays for an hour', async ({page, b
   await expect(details.undo).toHaveCount(0);
 });
 
+async function selectBakeryRows(page: Page) {
+  for (const amount of ['-€12.40', '-€8.10']) await row(page, amount).select.click();
+}
+
+const leaveOut = (page: Page) =>
+  selectionDock(page).root.getByRole('button', {name: 'Leave out'}).click();
+
 const BULK_CHANGES = [
   {
     change: 'category',
@@ -173,7 +263,7 @@ const BULK_CHANGES = [
     },
     send: (page: Page) => page.getByRole('button', {name: 'Just these 2'}).click(),
     saved: 'Changed 1 to Groceries',
-    unconfirmed: "Couldn't confirm the change",
+    locked: ['Change all 3'],
   },
   {
     change: 'tag',
@@ -184,19 +274,19 @@ const BULK_CHANGES = [
       await page.getByRole('option', {name: 'Example trip'}).click();
     },
     saved: 'Tagged 1 with Example trip',
-    unconfirmed: "Couldn't confirm whether the change was saved. Try again.",
+    locked: [],
   },
   {
     change: 'leaving out of totals',
-    url: '**/bank-transactions/bulk-left-out-of-totals',
+    url: LEAVE_OUT_URL,
     apply: async () => {},
-    send: (page: Page) => selectionDock(page).root.getByRole('button', {name: 'Leave out'}).click(),
+    send: leaveOut,
     saved: '1 left out of totals',
-    unconfirmed: "Couldn't confirm whether the change was saved. Try again.",
+    locked: [],
   },
 ];
 
-for (const {change, url, apply, send, saved, unconfirmed} of BULK_CHANGES)
+for (const {change, url, apply, send, saved, locked} of BULK_CHANGES)
   test(`a bulk ${change} whose answers are lost is not called unsaved, and Try again finds it and counts what it changed`, async ({
     page,
     bankData,
@@ -209,11 +299,13 @@ for (const {change, url, apply, send, saved, unconfirmed} of BULK_CHANGES)
       tags: [{name: 'Example trip', color: 'blue'}],
     });
     await page.goto('/transactions');
-    for (const amount of ['-€12.40', '-€8.10']) await row(page, amount).select.click();
+    await selectBakeryRows(page);
     await apply(page);
     const lost = await loseReplies(page, url, {times: 2});
     await send(page);
-    await expect(page.getByText(unconfirmed)).toBeVisible();
+    await expect(page.getByText(BULK_UNCONFIRMED)).toBeVisible();
+    expect(await countAfterToasts(page, page.getByText(/Couldn't/))).toBe(1);
+    for (const name of locked) await expect(page.getByRole('button', {name})).toBeDisabled();
     await expect(page.getByText(/Nothing changed/)).toHaveCount(0);
 
     const again = page.waitForRequest(url);
@@ -222,6 +314,110 @@ for (const {change, url, apply, send, saved, unconfirmed} of BULK_CHANGES)
     await expect(page.getByText(saved)).toBeVisible();
     await expect(selectionDock(page).root).toBeHidden();
   });
+
+for (const {when, before, countAgain, retry} of [
+  {
+    when: 'afterwards',
+    before: async () => {},
+    countAgain: async (page: Page) => {
+      await selectionDock(page).clear.click();
+      await row(page, '-€12.40').open.click();
+      await setInTotals(page, 'Count in totals');
+      await selectBakeryRows(page);
+    },
+    retry: 'Try again.',
+  },
+  {
+    when: 'in its details, open beside the selection',
+    before: (page: Page) => row(page, '-€12.40').open.click(),
+    countAgain: async (page: Page) => {
+      await setInTotals(page, 'Leave out of totals');
+      await setInTotals(page, 'Count in totals');
+    },
+    retry: 'Check it before you try again.',
+  },
+])
+  test(`after an unconfirmed leaving out of two rows and counting one again ${when}, leaving both out changes that one`, async ({
+    page,
+    bankData,
+  }) => {
+    await bakery(page, bankData, {});
+    await page.goto('/transactions');
+    await before(page);
+    await selectBakeryRows(page);
+    await loseReplies(page, LEAVE_OUT_URL, {times: 2});
+    await leaveOut(page);
+    await expect(toasts(page)).toHaveText(`${BULK_UNCONFIRMED}. ${retry}`);
+    expect(await countAfterToasts(page, toasts(page))).toBe(1);
+
+    await countAgain(page);
+    await expect(transactionDetails(page).inTotals).toContainText('Spending');
+    await leaveOut(page);
+    await expect(page.getByText('1 left out of totals', {exact: true})).toBeVisible();
+    for (const amount of ['-€12.40', '-€8.10'])
+      await expect(row(page, amount).leftOut).toHaveText('Left out');
+  });
+
+test('in Categorize, picking the category of an unconfirmed save again sends the same save, unless another was picked in between', async ({
+  page,
+  bankData,
+}) => {
+  const [, , , alone] = await bakery(page, bankData, {});
+  const url = correctionUrl(alone);
+  const lost = await loseReplies(page, url, {times: 4});
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/transactions?uncategorized=true&oneByOne=true');
+  const walk = categorizeWalk(page);
+  const pick = async (name: string) => {
+    await walk.categories.getByRole('button', {name}).click();
+    await expect(walk.categories.getByRole('button', {name})).toBeEnabled();
+  };
+  await pick('Groceries');
+  await expect(toasts(page)).toHaveText(
+    "Couldn't confirm whether the change was saved. Try again.",
+  );
+  expect(await countAfterToasts(page, toasts(page))).toBe(1);
+  await expect(walk.progress).toHaveText(/^\d of 4$/);
+  const [groceries] = lost.map((request) => request.postDataJSON() as unknown);
+  await errorReply(page, impactUrl(alone), {...REFUSED, times: 1});
+  await pick('Eating out');
+  await pick('Groceries');
+  await expect.poll(() => lost.length).toBe(4);
+  expect(lost[2].postDataJSON()).not.toEqual(groceries);
+
+  await errorReply(page, impactUrl(alone), REFUSED);
+  const again = page.waitForRequest(url);
+  await walk.categories.getByRole('button', {name: 'Groceries'}).click();
+  expect((await again).postDataJSON()).toEqual(lost[2].postDataJSON());
+  await expect(walk.progress).toHaveText(/^2 of 4$/);
+});
+
+test('leaving out every matching row again after a sync added one leaves the new one out too', async ({
+  page,
+  bankData,
+}) => {
+  await page.clock.setFixedTime(NOW);
+  const rows = (length: number) => ({
+    accounts: [{transactions: Array.from({length}, () => payment('2026-12-02', '-1.00'))}],
+  });
+  await bankData(rows(51));
+  await page.goto('/transactions?search=bakery');
+  const dock = selectionDock(page);
+  const summary = page.getByRole('status').filter({hasText: /selected/});
+  await row(page, '-€1.00').select.first().click();
+  await dock.root.getByRole('button', {name: 'Select 50 shown'}).click();
+  await dock.root.getByRole('button', {name: 'Select all 51'}).click();
+  await loseReplies(page, LEAVE_OUT_URL, {times: 2});
+  await leaveOut(page);
+  await expect(page.getByText(BULK_UNCONFIRMED)).toBeVisible();
+
+  await bankData(rows(1));
+  await page.context().setOffline(true);
+  await page.context().setOffline(false);
+  await expect(summary).toContainText('52');
+  await leaveOut(page);
+  await expect(page.getByText('1 left out of totals', {exact: true})).toBeVisible();
+});
 
 test('a refused bulk category says that nothing changed', async ({page, bankData}) => {
   await bakery(page, bankData, {});
@@ -232,4 +428,5 @@ test('a refused bulk category says that nothing changed', async ({page, bankData
   await errorReply(page, '**/bank-transactions/bulk-category', REFUSED);
   await page.getByRole('button', {name: 'Change 1'}).click();
   await expect(page.getByRole('alert')).toContainText('Nothing changed. Try again.');
+  expect(await countAfterToasts(page, page.getByText(/Couldn't/))).toBe(1);
 });

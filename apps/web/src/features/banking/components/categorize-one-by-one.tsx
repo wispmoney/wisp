@@ -265,7 +265,13 @@ function CheckCard({
 }) {
   const {previewBankTransactionCategory, isPending: isChecking} =
     useFreshBankTransactionCategoryPreview();
-  const {updateBankTransactionCategory, isPending: isSaving} = useUpdateBankTransactionCategory();
+  const {
+    updateBankTransactionCategory,
+    repeatUpdate,
+    endAttempt,
+    unconfirmed,
+    isPending: isSaving,
+  } = useUpdateBankTransactionCategory();
   const [picked, setPicked] = useState<BankTransactionCategory | null>(given ?? null);
   const [asked, setAsked] = useState<CategoryDraft | null>(null);
   const title = resolveBankTransactionDisplayTitle(transaction);
@@ -276,11 +282,13 @@ function CheckCard({
 
   const saveAlone = async (category: BankTransactionCategory) => {
     try {
-      await updateBankTransactionCategory({
-        id: transaction.id,
-        category,
-        applyToTransactionIds: [],
-      });
+      if (unconfirmed?.category === category) await repeatUpdate(unconfirmed);
+      else
+        await updateBankTransactionCategory({
+          id: transaction.id,
+          category,
+          applyToTransactionIds: [],
+        });
       onSorted([transaction.id], category, []);
     } catch {
       setPicked(given ?? null);
@@ -293,6 +301,8 @@ function CheckCard({
       return;
     }
     setPicked(category);
+    if (unconfirmed?.category === category) return void saveAlone(category);
+    endAttempt();
     previewBankTransactionCategory(
       {id: transaction.id, category},
       {

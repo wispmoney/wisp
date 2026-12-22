@@ -7,6 +7,8 @@ import type {BankTransactionFilterParams} from '../../src/features/banking/types
 import * as apiModule from '../../src/utils/api';
 import {createHookHarness} from '../utils/hook-harness';
 
+type CategoryInput = {id: string; category: string; applyToTransactionIds: string[]};
+
 function mutationHarness(response: Record<string, unknown>, reject = false) {
   const request = () =>
     reject
@@ -69,9 +71,13 @@ for (const filters of [
     });
     try {
       const mutation = hook<{
-        updateBankTransactionCategory: (input: {id: string; category: string}) => Promise<unknown>;
+        updateBankTransactionCategory: (input: CategoryInput) => Promise<unknown>;
       }>('use-update-bank-transaction-category.ts', 'useUpdateBankTransactionCategory');
-      await mutation.updateBankTransactionCategory({id: 'example-transaction', category: 'REFUND'});
+      await mutation.updateBankTransactionCategory({
+        id: 'example-transaction',
+        category: 'REFUND',
+        applyToTransactionIds: [],
+      });
       await expect
         .poll(() => client.getQueryData(key))
         .toEqual(pagesOf({transactions: [], total: 0}));
@@ -94,9 +100,13 @@ test('category save refreshes a drill that did not previously contain the transa
   const unsubscribe = observeList(client, key, () => ({transactions: [updated], total: 1}));
   try {
     const mutation = hook<{
-      updateBankTransactionCategory: (input: {id: string; category: string}) => Promise<unknown>;
+      updateBankTransactionCategory: (input: CategoryInput) => Promise<unknown>;
     }>('use-update-bank-transaction-category.ts', 'useUpdateBankTransactionCategory');
-    await mutation.updateBankTransactionCategory({id: updated.id, category: updated.category});
+    await mutation.updateBankTransactionCategory({
+      id: updated.id,
+      category: updated.category,
+      applyToTransactionIds: [],
+    });
     expect(client.getQueryData(key)).toEqual(pagesOf({transactions: [updated], total: 1}));
   } finally {
     unsubscribe();
@@ -118,9 +128,13 @@ test('category-only and source-only lists update immediately and are refetched',
     );
   try {
     const mutation = hook<{
-      updateBankTransactionCategory: (input: {id: string; category: string}) => Promise<unknown>;
+      updateBankTransactionCategory: (input: CategoryInput) => Promise<unknown>;
     }>('use-update-bank-transaction-category.ts', 'useUpdateBankTransactionCategory');
-    await mutation.updateBankTransactionCategory({id: updated.id, category: updated.category});
+    await mutation.updateBankTransactionCategory({
+      id: updated.id,
+      category: updated.category,
+      applyToTransactionIds: [],
+    });
     expect(client.getQueryData(removedKey)).toEqual(
       pagesOf({transactions: [other], total: 1}, {transactions: [], total: 1}),
     );
@@ -139,7 +153,7 @@ for (const [filename, exportName, method, input] of [
     'use-update-bank-transaction-category.ts',
     'useUpdateBankTransactionCategory',
     'updateBankTransactionCategory',
-    {id: 'example-transaction', category: 'SHOPPING'},
+    {id: 'example-transaction', category: 'SHOPPING', applyToTransactionIds: []},
   ],
   [
     'use-update-bank-transaction-own-transfer.ts',

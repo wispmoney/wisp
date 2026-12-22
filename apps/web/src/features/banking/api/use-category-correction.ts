@@ -16,15 +16,16 @@ import {invalidateBankDerivedData, refreshBankDerivedData} from './invalidate-ba
 import {bankQueryKeys} from './query-keys';
 import {
   type CategoryCorrection,
+  type SavedCategory,
   correctedIds,
   sendCategoryCorrection,
 } from './send-category-correction';
+import {mayHaveArrived, useIsWritingTransaction, writeTransactions} from './transaction-writes';
 import {
+  type CorrectionAttempt,
   UnconfirmedSaveError,
-  mayHaveArrived,
-  useIsWritingTransaction,
-  writeTransactions,
-} from './transaction-writes';
+  useCorrectionAttempt,
+} from './use-correction-attempt';
 
 export const categoryImpactQueryOptions = (
   id: BankTransaction['id'],
@@ -59,6 +60,7 @@ type UndoReference = {
 };
 export type UndoState =
   | {kind: 'none'}
+  | {kind: 'unavailable'; updated: number}
   | ({kind: 'ready'} & UndoReference)
   | ({kind: 'undoing'} & UndoReference)
   | ({kind: 'failed'} & UndoReference)
@@ -66,7 +68,6 @@ export type UndoState =
   | {kind: 'done'; skipped: number}
   | {kind: 'gone'};
 
-type Correction = Required<CategoryCorrection>;
 type TakenBack = BankTransactionUndoResult & {transaction?: BankTransaction};
 
 const read = (id: BankTransaction['id']) => api.get<BankTransaction>(`/bank-transactions/${id}`);
@@ -80,7 +81,8 @@ function undoDeadline(undoableUntil: string) {
 
 function useUndo() {
   const [undo, setUndo] = useState<UndoState>({kind: 'none'});
-  const deadline = undo.kind === 'ready' || undo.kind === 'failed' ? undo.deadline : null;
+  const canExpire = undo.kind === 'ready' || undo.kind === 'failed' || undo.kind === 'unknown';
+  const deadline = canExpire ? undo.deadline : null;
   useEffect(() => {
     if (deadline === null) return;
     const end = () => setUndo({kind: 'gone'});
@@ -113,12 +115,12 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
   };
 
   const correct = useMutation({
-    mutationFn: (correction: Correction) =>
+    mutationFn: (attempt: CorrectionAttempt<CategoryCorrection>) =>
       writeTransactions(queryClient, {
         kind: 'category',
-        ids: correctedIds(transactionId, correction),
+        ids: correctedIds(transactionId, attempt),
         send: () =>
-          sendCategoryCorrection(queryClient, transactionId, correction, {
+          sendCategoryCorrection(transactionId, attempt, {
             quiet: true,
             onLost: () => setPhase('checking'),
           }),
@@ -126,6 +128,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
         refresh: () => refreshAfter(),
       }),
   });
+  const {unconfirmed, start, repeat, end} = useCorrectionAttempt(correct.mutateAsync);
 
   const restore = useMutation({
     mutationFn: ({undoId, ids}: UndoReference) =>
@@ -149,19 +152,17 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
       }),
   });
 
-  const send = async (
-    correction: Correction,
-    started: 'saving' | 'checking',
+  const settleAfter = async (
+    sent: Promise<SavedCategory>,
+    ids: BankTransaction['id'][],
   ): Promise<CorrectionOutcome> => {
-    setPhase(started);
     setRefresh('idle');
     try {
-      const {updated, undoId, undoableUntil} = await correct.mutateAsync(correction);
-      const ids = correctedIds(transactionId, correction);
+      const {updated, undoId, undoableUntil} = await sent;
       setUndo(
         undoId && undoableUntil
           ? {kind: 'ready', undoId, ids, updated, deadline: undoDeadline(undoableUntil)}
-          : {kind: 'none'},
+          : {kind: 'unavailable', updated},
       );
       setPhase('idle');
       return 'saved';
@@ -176,8 +177,19 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
     }
   };
 
-  const save = (correction: Correction) => send(correction, 'saving');
-  const check = (correction: Correction) => send(correction, 'checking');
+  const save = (correction: CategoryCorrection) => {
+    setPhase('saving');
+    return settleAfter(start(correction), correctedIds(transactionId, correction));
+  };
+  const check = async () => {
+    if (!unconfirmed) return;
+    setPhase('checking');
+    return settleAfter(repeat(unconfirmed), correctedIds(transactionId, unconfirmed));
+  };
+  const leaveReview = () => {
+    end();
+    setPhase('idle');
+  };
 
   const takeBack = async (): Promise<UndoState | undefined> => {
     if (undo.kind !== 'ready' && undo.kind !== 'failed' && undo.kind !== 'unknown')
@@ -204,7 +216,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
 
   const reset = () => {
     if (phase === 'saving' || phase === 'checking') return;
-    setPhase('idle');
+    leaveReview();
     setRefresh('idle');
     setUndo({kind: 'none'});
   };
@@ -217,7 +229,7 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
     check,
     takeBack,
     retryRefresh: () => refreshAfter(true, true),
-    settle: () => setPhase('idle'),
+    leaveReview,
     reset,
   };
 }

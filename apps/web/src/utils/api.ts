@@ -206,7 +206,8 @@ const isCancelled = (signal?: AbortSignal | null) =>
 type RequestOptions = RequestInit & {
   parseJson?: boolean;
   expectUnauthorized?: boolean | string;
-  quiet?: boolean | 'unanswered';
+  quiet?: boolean;
+  quietIfUnanswered?: boolean;
   neededByWholeApp?: boolean;
 };
 type WriteOptions = Omit<RequestOptions, 'body'>;
@@ -233,7 +234,7 @@ async function request<T = unknown>(
   const epoch = sessionEpoch;
   const isWrite = !['GET', 'HEAD'].includes(init?.method ?? 'GET');
   if (isWrite && !onlineManager.isOnline()) {
-    if (init?.quiet === true) throw new NetworkError();
+    if (init?.quiet) throw new NetworkError();
     toast.error("Can't save changes while Wisp is unreachable.");
     throw toasted(new NetworkError());
   }
@@ -249,7 +250,7 @@ async function request<T = unknown>(
     if (isCancelled(init?.signal)) init?.signal?.throwIfAborted();
     if (!wispAnswers) onlineManager.setOnline(false);
     const unanswered = new NetworkError(wispAnswers);
-    if (!isWrite || init?.quiet) throw unanswered;
+    if (!isWrite || init?.quiet || init?.quietIfUnanswered) throw unanswered;
     toast.error(
       "Can't reach Wisp, so your change wasn't confirmed. Check whether it saved before you try again.",
     );
@@ -279,7 +280,7 @@ async function request<T = unknown>(
           undefined,
           code,
         );
-      if (init?.quiet === true || signedOut)
+      if (init?.quiet || signedOut)
         throw new SessionExpiredError(response.status, response.statusText);
       const {title, description} = AUTH_ERROR_COPY.session_expired;
       toast.error(title, {description, id: 'session-expired'});
@@ -299,7 +300,7 @@ async function request<T = unknown>(
         }
       }
       const limited = new HttpError(response.status, response.statusText, retryAfterSeconds, code);
-      if (!isWrite || init?.quiet === true) throw limited;
+      if (!isWrite || init?.quiet) throw limited;
       throw reportRateLimit(limited);
     }
     if (response.status >= 500) {

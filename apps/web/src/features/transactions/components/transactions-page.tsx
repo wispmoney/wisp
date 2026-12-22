@@ -41,9 +41,9 @@ import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/component
 import {TooltipProvider} from '@/components/ui/tooltip';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
-import {NO_CHANGES, saveFailure} from '@/features/banking/api/transaction-writes';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
 import {usePreviewBulkCategory} from '@/features/banking/api/use-bulk-category';
+import {NO_CHANGES, saveFailure} from '@/features/banking/api/use-correction-attempt';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useHasNoBankAccounts} from '@/features/banking/api/use-has-no-bank-accounts';
@@ -217,14 +217,18 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       },
     );
   };
-  const {updateBulkLeftOutOfTotals, isPending: isSavingLeftOut} = useUpdateBulkLeftOutOfTotals();
+  const shownSelection = transactionId ? null : JSON.stringify([bulkSelection(), picked]);
+  const bulkLeftOut = useUpdateBulkLeftOutOfTotals(shownSelection);
   const leftOutIds = new Set(rows.filter((row) => row.leftOutOfTotals).map(({id}) => id));
   const allLeftOut = selection.allMatching
     ? rows.length > 0 && rows.every((row) => row.leftOutOfTotals)
     : picked > 0 && selection.selectedIds.every((id) => leftOutIds.has(id));
   const applyLeftOut = async (leftOutOfTotals: boolean) => {
     try {
-      const {updated} = await updateBulkLeftOutOfTotals({...bulkSelection(), leftOutOfTotals});
+      const {unconfirmed, repeat, start} = bulkLeftOut;
+      const {updated} = await (unconfirmed?.leftOutOfTotals === leftOutOfTotals
+        ? repeat(unconfirmed)
+        : start({...bulkSelection(), leftOutOfTotals}));
       const outcome = leftOutOfTotals ? 'left out of totals' : 'counted in totals again';
       toast.success(updated > 0 ? `${updated} ${outcome}` : NO_CHANGES);
       endSelection();
@@ -233,11 +237,14 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         toast.error(saveFailure(error, "Couldn't change what counts in totals. Try again."));
     }
   };
-  const {bulkTag, isPending: isTagging} = useBulkTag();
+  const bulkTag = useBulkTag(shownSelection);
   const {createTag, isPending: isCreatingTag} = useCreateTag();
   const applyTag = async (tag: Tag) => {
     try {
-      const {updated} = await bulkTag({...bulkSelection(), tagId: tag.id});
+      const {unconfirmed, repeat, start} = bulkTag;
+      const {updated} = await (unconfirmed?.tagId === tag.id
+        ? repeat(unconfirmed)
+        : start({...bulkSelection(), tagId: tag.id}));
       toast.success(updated > 0 ? `Tagged ${updated} with ${tag.name}` : NO_CHANGES);
       endSelection();
     } catch (error) {
@@ -606,14 +613,14 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
               <BulkLeftOutAction
                 tooMany={tooMany}
                 allLeftOut={allLeftOut}
-                isSaving={isSavingLeftOut}
+                isSaving={bulkLeftOut.isPending}
                 onApply={(leftOutOfTotals) => void applyLeftOut(leftOutOfTotals)}
               />
               <BulkTagAction
                 count={picked}
                 tooMany={tooMany}
                 sheet={!wide}
-                isSaving={isTagging || isCreatingTag}
+                isSaving={bulkTag.isPending || isCreatingTag}
                 onPick={(tag) => void applyTag(tag)}
                 onCreate={(name) => void createAndApplyTag(name)}
               />

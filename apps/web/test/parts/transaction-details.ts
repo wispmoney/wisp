@@ -26,7 +26,7 @@ export function transactionDetails(page: Page) {
     back: button('Back'),
     undo: button('Undo'),
     field,
-    category: button(/^(Category|Updated|\d+ updated|Undone)/),
+    category: button(/^(Category|Updated|\d+ updated|No change|Undone)/),
     tags: button(/^Tags/),
     note: button(/^Note/),
     inTotals: button(/^In totals/),

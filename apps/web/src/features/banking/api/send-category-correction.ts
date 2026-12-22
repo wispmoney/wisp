@@ -1,4 +1,3 @@
-import type {QueryClient} from '@tanstack/react-query';
 import type {
   BankTransaction,
   BankTransactionCategoryUpdate,
@@ -7,11 +6,10 @@ import type {
   BankTransactionUndoReference,
 } from '@wisp/contracts';
 
-import {sendCorrection} from './transaction-writes';
+import {type CorrectionAttempt, type SendOptions, sendCorrection} from './use-correction-attempt';
 
-export type CategoryCorrection = Omit<
-  BankTransactionCategoryUpdate,
-  keyof BankTransactionSaveReference
+export type CategoryCorrection = Required<
+  Omit<BankTransactionCategoryUpdate, keyof BankTransactionSaveReference>
 >;
 
 export type SavedCategory = {
@@ -21,21 +19,21 @@ export type SavedCategory = {
 
 export const correctedIds = (
   id: BankTransaction['id'],
-  {applyToTransactionIds = []}: CategoryCorrection,
+  {applyToTransactionIds}: CategoryCorrection,
 ) => [id, ...applyToTransactionIds];
 
 export async function sendCategoryCorrection(
-  queryClient: QueryClient,
   id: BankTransaction['id'],
-  correction: CategoryCorrection,
-  options?: {quiet: boolean; onLost: () => void},
+  {category, applyToTransactionIds, saveId}: CorrectionAttempt<CategoryCorrection>,
+  options?: SendOptions,
 ): Promise<SavedCategory> {
-  const {updated, undoId, undoableUntil, ...transaction} =
-    await sendCorrection<BankTransactionCategoryUpdateResult>(queryClient, {
-      path: `/bank-transactions/${id}/category`,
-      ids: correctedIds(id, correction),
-      body: correction,
-      ...options,
-    });
+  const {updated, undoId, undoableUntil, ...transaction} = await sendCorrection<
+    BankTransactionCategoryUpdateResult,
+    BankTransactionCategoryUpdate
+  >(
+    `/bank-transactions/${id}/category`,
+    {category, applyToTransactionIds, saveId} satisfies BankTransactionCategoryUpdate,
+    options,
+  );
   return {transaction, updated, undoId, undoableUntil};
 }

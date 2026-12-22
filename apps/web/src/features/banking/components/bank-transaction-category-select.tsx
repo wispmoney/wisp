@@ -35,7 +35,8 @@ type BankTransactionCategorySelectProps = {
 };
 
 export function BankTransactionCategorySelect({transaction}: BankTransactionCategorySelectProps) {
-  const {updateBankTransactionCategory, isPending} = useUpdateBankTransactionCategory();
+  const {updateBankTransactionCategory, repeatUpdate, endAttempt, unconfirmed, isPending} =
+    useUpdateBankTransactionCategory();
   const {previewBankTransactionCategory, isPending: isChecking} =
     useFreshBankTransactionCategoryPreview();
   const startDraft = useStartCategoryDraft();
@@ -95,7 +96,13 @@ export function BankTransactionCategorySelect({transaction}: BankTransactionCate
 
   const pick = (category: BankTransactionCategory) => {
     setOpen(false);
-    if (category !== selectedCategory) handleValueChange(category);
+    if (category === selectedCategory) return;
+    if (unconfirmed?.category === category) {
+      void repeatUpdate(unconfirmed).catch(ignoreReportedError);
+      return;
+    }
+    endAttempt();
+    handleValueChange(category);
   };
   const triggerValue = () => {
     if (selectedCategory)

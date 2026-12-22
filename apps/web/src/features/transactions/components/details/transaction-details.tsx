@@ -115,7 +115,7 @@ function DetailsSession({
   const change = (next: DraftChange) =>
     setDraft((current) => ({...current, ...(typeof next === 'function' ? next(current) : next)}));
   const back = (to: Step) => {
-    correction.settle();
+    correction.leaveReview();
     setStep(to);
   };
   const goTo = (next: Step) => {
@@ -170,14 +170,14 @@ function DetailsSession({
     if (unchanged && latest.current.visit === visit) goTo('details');
   };
 
-  const correct = async (current: BankTransaction, send: 'save' | 'check') => {
-    if (!draft.category) return;
-    const outcome = await correction[send]({
-      category: draft.category,
-      applyToTransactionIds: draft.ticked,
-    });
+  const finishCorrection = async (
+    current: BankTransaction,
+    sent: ReturnType<typeof correction.check>,
+  ) => {
+    const outcome = await sent;
+    if (!outcome || outcome === 'reported') return;
     if (outcome === 'saved') return goTo('details');
-    if (outcome !== 'reported' && !latest.current.open)
+    if (!latest.current.open)
       toastFailure(resolveBankTransactionDisplayTitle(current), correctionFailure(outcome)!);
   };
 
@@ -205,8 +205,13 @@ function DetailsSession({
         <UpdateButton
           count={1 + draft.ticked.length}
           phase={correction.phase}
-          onUpdate={() => void correct(transaction, 'save')}
-          onCheck={() => void correct(transaction, 'check')}
+          onUpdate={() =>
+            void finishCorrection(
+              transaction,
+              correction.save({category: draft.category!, applyToTransactionIds: draft.ticked}),
+            )
+          }
+          onCheck={() => void finishCorrection(transaction, correction.check())}
         />
       );
     if (step === 'note' || step === 'tags')

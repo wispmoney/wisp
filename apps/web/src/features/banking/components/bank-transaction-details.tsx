@@ -308,7 +308,7 @@ function Movement({
       </div>
       {isExchange && transaction.categorySource === 'MANUAL' && (
         <PropertyList className='px-4'>
-          <BankTransactionCategorySelect transaction={transaction} />
+          <BankTransactionCategorySelect key={transaction.id} transaction={transaction} />
         </PropertyList>
       )}
     </section>
