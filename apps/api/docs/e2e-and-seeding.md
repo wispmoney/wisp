@@ -54,8 +54,6 @@
 - `jest.spyOn` works only on `SPY_SEAMS`: outside providers (`docs/provider-testing.md`), clocks, database and Redis faults, loggers. For any other service, assert what it causes: a reply, a stored row, a queued job, an email.
 - Only the sign-in specs in `SEEDED_ACCOUNT_SPECS` import seeded accounts.
 
-`eslint-rules/test-exemptions.json` lists older specs and the rules they break. Entries are only removed; CI fails on a new one. A moved spec takes its entry along, a spec split from it gets none.
-
 ## Web E2E against this API
 
 Web E2E (`apps/web`) runs an API image and seeds it inside the container. In CI that image is built from the same commit whenever the change touches `apps/api`, so a seed or route change here reaches web E2E in the same PR.
