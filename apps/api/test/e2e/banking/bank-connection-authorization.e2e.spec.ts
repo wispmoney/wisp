@@ -451,7 +451,7 @@ describe('Connecting a bank', () => {
 					{uid: 'provider-account-dormant', identificationHash: 'stable-account-dormant', currency: 'EUR'},
 					{uid: 'provider-account-added', identificationHash: 'stable-account-added', currency: 'EUR'},
 				],
-				'2031-01-01T00:00:00.000Z',
+				new Date(Date.now() + 180 * 86_400_000).toISOString(),
 			),
 		);
 		await finishedSyncs(originalConnection.id, 2);
@@ -539,18 +539,21 @@ describe('Connecting a bank', () => {
 		const state = await authorizeBank(owner.agent, provider);
 		const {connection: addedConnection} = await createExpiredConnection();
 		const consentValidUntil = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
-		answerSession(provider, 'revive-code', {
-			sessionId: 'provider-session-revived',
-			consentValidUntil: consentValidUntil.toISOString(),
-			aspsp: {name: 'ABN AMRO', country: 'NL'},
-			accounts: [
-				{
-					uid: 'provider-account-revived',
-					identificationHash: newestAccount.identificationHash,
-					currency: 'EUR',
-				},
-			],
-		});
+		answerSession(
+			provider,
+			'revive-code',
+			bankSession(
+				'provider-session-revived',
+				[
+					{
+						uid: 'provider-account-revived',
+						identificationHash: newestAccount.identificationHash,
+						currency: 'EUR',
+					},
+				],
+				consentValidUntil.toISOString(),
+			),
+		);
 		const untouchedBankAccounts = () =>
 			accountRows.find({
 				where: {bankConnection: {id: In([olderConnection.id, addedConnection.id])}},
