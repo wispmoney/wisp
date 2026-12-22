@@ -210,8 +210,6 @@ describe('Bank import duplicates', () => {
 			code: 'not_a_candidate',
 			message: BANK_IMPORT_REQUEST_ERROR_MESSAGES.not_a_candidate,
 		});
-		expectInvalidField(await resolve(asDuplicate.id, {decision: 'duplicate'}).expect(400), 'transactionId');
-		expectInvalidField(await resolve(asDuplicate.id, {decision: 'later'}).expect(400), 'decision');
 		const afterNew = await resolve(asNew.id, {decision: 'new'}).expect(200);
 		expect(afterNew.body).toMatchObject({rowsAdded: 3, rowsAlreadyPresent: 4, rowsDoubtful: 2});
 		const [addedAsNew] = await importTables().transactions.findBy({
@@ -472,6 +470,28 @@ describe('Bank import duplicates', () => {
 		await removeImport(agent, byHash.body.id);
 	});
 
+	const UNKNOWN_ROW_ID = '00000000-0000-4000-8000-000000000001';
+
+	it.each([
+		{problem: 'names no transaction', answer: {decision: 'duplicate'}, field: 'transactionId'},
+		{problem: 'is neither a duplicate nor new', answer: {decision: 'later'}, field: 'decision'},
+	])('refuses an answer about a doubtful row that $problem', async ({answer, field}) => {
+		const {agent} = await createOwner();
+		const imported = await importFiles(agent, [aprilStatement((day) => `FILE-${day}`)]).expect(201);
+
+		expectInvalidField(await resolveRow(agent, imported.body.id, UNKNOWN_ROW_ID, answer).expect(400), field);
+	});
+
+	it.each([
+		{problem: 'names no row', rowIds: [], field: 'rowIds'},
+		{problem: 'names a row by anything but its id', rowIds: ['not-a-uuid'], field: 'rowIds.0'},
+	])('refuses a request to add rows the bank never sent that $problem', async ({rowIds, field}) => {
+		const {agent} = await createOwner();
+		const imported = await importFiles(agent, [aprilStatement((day) => `FILE-${day}`)]).expect(201);
+
+		expectInvalidField(await addNeverSentRows(agent, imported.body.id, rowIds).expect(400), field);
+	});
+
 	it('sets aside rows the bank never sent on days its sync is final for, and adds those the owner chooses in the reporting currency an ongoing change commits', async () => {
 		const {id: ownerId, agent} = await createOwner();
 		const dataSource = getApp().get(DataSource);
@@ -504,8 +524,6 @@ describe('Bank import duplicates', () => {
 			},
 		]);
 		const [notSentNext, notSentNew] = neverSent;
-		expectInvalidField(await addNeverSentRows(agent, final.body.id, []).expect(400), 'rowIds');
-		expectInvalidField(await addNeverSentRows(agent, final.body.id, ['not-a-uuid']).expect(400), 'rowIds.0');
 		await resolveRow(agent, final.body.id, notSentNew.id, {decision: 'new'}).expect(
 			404,
 			refusal(404, 'row_not_found'),

@@ -12,7 +12,7 @@ import {
 	exampleNlIban,
 } from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
-import {invalidRequest} from '../../utils/auth-utils';
+import {expectInvalidField, invalidRequest} from '../../utils/auth-utils';
 import {
 	accountReply,
 	addBankAccount,
@@ -365,14 +365,32 @@ describe('Accounts bank imports go to', () => {
 			]),
 		);
 
-		await setBank(eur.id, '   ').expect(400);
-		await setBank(eur.id, 'x'.repeat(101)).expect(400);
 		await setBank(syncedAccount.id, 'Revolut', syncedAccount.connectionId).expect(
 			409,
 			refusal(409, 'bank_from_connection'),
 		);
 		expect(await accountReply(agent, eur.id)).toMatchObject({bankName: 'revolut'});
 		expect(await accountReply(agent, syncedAccount.id)).toMatchObject({bankName: 'Example Bank'});
+	});
+
+	it.each([
+		{problem: 'blank', bankName: '   '},
+		{problem: 'longer than 100 characters', bankName: 'x'.repeat(101)},
+	])('refuses a bank name that is $problem for an imported account', async ({bankName}) => {
+		const {id: ownerId, agent} = await createOwner();
+		const imported = await importFiles(agent, [STATEMENT_FILES[0]]).expect(201);
+		const [{id: accountId}] = (imported.body as BankImportSummary).accounts;
+		const connection = (await fileConnection(ownerId))!;
+		const before = await accountReply(agent, accountId);
+
+		const refused = await agent
+			.patch(`/bank-connections/${connection.id}/accounts/${accountId}`)
+			.set('Origin', ORIGIN)
+			.send({bankName})
+			.expect(400);
+
+		expectInvalidField(refused, 'bankName');
+		expect(await accountReply(agent, accountId)).toEqual(before);
 	});
 
 	async function ownerOfNamedAccounts() {
