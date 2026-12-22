@@ -73,9 +73,9 @@ updates:
       # TanStack Table: v9 rewrites the table API.
       - dependency-name: '@tanstack/react-table'
         versions: ['9.x.x']
-      # Playwright: 1.66's WebKit freezes on a long list of rows.
+      # Playwright: the WebKit in 1.66.0 and 1.66.1 freezes on a long list of rows.
       - dependency-name: '@playwright/test'
-        versions: ['1.66.x']
+        versions: ['1.66.0', '1.66.1']
 
   - package-ecosystem: npm
     directory: /apps/web/lighthouse

@@ -55,7 +55,7 @@ if (!dir) {
 		);
 
 		if (process.env[MAPPER_ENV] === 'subscription') {
-			const model = process.env.FILE_IMPORT_MAPPER_MODEL ?? 'claude-sonnet-5-5';
+			const model = process.env.FILE_IMPORT_MAPPER_MODEL ?? 'claude-sonnet-5-6';
 			it.each(entries.filter(({file}) => file.endsWith('.csv')).map(({id}) => id))(
 				'the column mapper maps %s as its truth',
 				(id) => {
