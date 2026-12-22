@@ -11,8 +11,6 @@
 	"src/app/modules/banking/sync/enable-banking.client.spec.ts": ["max-lines"],
 	"src/app/modules/file-import/bank-import-layout.service.spec.ts": ["max-lines"],
 	"src/app/modules/file-import/parsers/csv-layout-reader.spec.ts": ["max-lines"],
-	"test/e2e/account/account-delete.e2e.spec.ts": ["no-restricted-imports", "wisp/spy-seams"],
-	"test/e2e/account/account.e2e.spec.ts": ["no-restricted-imports"],
 	"test/e2e/banking/account-history-writer.e2e.spec.ts": ["max-lines", "wisp/spy-seams"],
 	"test/e2e/banking/ai-categorization-switch.e2e.spec.ts": ["wisp/spy-seams"],
 	"test/e2e/banking/bank-account-join.e2e.spec.ts": ["max-lines", "wisp/spy-seams"],

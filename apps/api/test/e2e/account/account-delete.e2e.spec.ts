@@ -1,13 +1,14 @@
 import {jest} from '@jest/globals';
-import {INestApplication} from '@nestjs/common';
+import {INestApplication, Logger} from '@nestjs/common';
 import {AUTH_ERROR_MESSAGES} from '@wisp/contracts';
 import Redis from 'ioredis';
 import {Server} from 'node:net';
 import request from 'supertest';
-import {DataSource, EntityManager, IsNull} from 'typeorm';
+import {DataSource, EntityManager, In, IsNull} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {REDIS} from '@core/redis/redis.constants';
+import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {ACCOUNT_DELETED_EMAIL_SUBJECT} from '@modules/account/account-deletion.service';
 import {accountRedisKeys} from '@modules/account/account-redis-keys';
 import {Account} from '@modules/account/account.entity';
@@ -15,7 +16,7 @@ import {signupCodeKey} from '@modules/account/auth-secret-keys';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {BankingAuthorizationStateService} from '@modules/banking/connections/banking-authorization-state.service';
+import {addDays} from '@modules/banking/banking.utils';
 import {CONSENT_REVOCATION_TIMEOUT_MS} from '@modules/banking/connections/banking-consent-revocation.service';
 import {BankingEncryptionService} from '@modules/banking/connections/banking-encryption.service';
 import {PendingProviderDelete} from '@modules/banking/connections/pending-provider-delete.entity';
@@ -23,21 +24,20 @@ import {
 	BANK_DISCONNECT_ATTEMPTS,
 	BANK_DISCONNECT_FAILED_SUBJECT,
 } from '@modules/banking/connections/pending-provider-delete.service';
-import {DerivedDataRefreshService} from '@modules/banking/derived-data-refresh.service';
 import {BankingSyncOwnershipLostError} from '@modules/banking/errors/banking-sync-ownership-lost.error';
 import {BankAccountBalance} from '@modules/banking/sync/bank-account-balance.entity';
 import {BankingSyncService} from '@modules/banking/sync/banking-sync.service';
-import {EnableBankingClient, EnableBankingClientError} from '@modules/banking/sync/enable-banking.client';
-import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
+import {EnableBankingClientError} from '@modules/banking/sync/enable-banking.client';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
-import {seedBankingData} from '../../../scripts/seed-data/seed-banking-data';
-import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
 import {OPERATOR_ALERT_E2E_EMAIL, enableOperatorAlertsE2e, getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
-import {createVerifiedAccount, expectValidationMessage} from '../../utils/auth-utils';
+import {expectValidationMessage, stopListening} from '../../utils/auth-utils';
+import {BankProvider, authorizeBank, connectBank, mockBankProvider} from '../../utils/bank-provider';
 import {fetchedTransactions, pendingProviderDeletes, sweepPendingProviderDeletes} from '../../utils/banking-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
-import {lockWaits, waitFor} from '../../utils/wait-utils';
+import {listenOnLoopback} from '../../utils/http-server';
+import {ORIGIN} from '../../utils/origin';
+import {createOwner} from '../../utils/owner';
+import {holdRow, lockWaits, waitFor} from '../../utils/wait-utils';
 
 enableOperatorAlertsE2e();
 
@@ -168,79 +168,107 @@ async function insertAccountRows(
 describe('AccountController - DELETE /accounts/me', () => {
 	let app: INestApplication;
 	let httpServer: Server;
-	let mailpitApiUrl: string;
 	let dataSource: DataSource;
 	let connectionRepository: ReturnType<DataSource['getRepository']>;
 	let bankAccountRepository: ReturnType<DataSource['getRepository']>;
 	let balanceRepository: ReturnType<DataSource['getRepository']>;
 	let transactionRepository: ReturnType<DataSource['getRepository']>;
 	let redis: Redis;
-	let fixtures: BankingFixtures;
 	let encryption: BankingEncryptionService;
-	let enableBankingClient: EnableBankingClient;
-	let deleteSession: jest.SpiedFunction<EnableBankingClient['deleteSession']>;
+	let provider: BankProvider;
+	let deleteSession: BankProvider['deleteSession'];
 
 	beforeAll(async () => {
 		app = getApp();
 		httpServer = app.getHttpServer();
-		mailpitApiUrl = MAILPIT_API_URL;
 		dataSource = app.get(DataSource);
 		connectionRepository = dataSource.getRepository(BankConnection);
 		bankAccountRepository = dataSource.getRepository(BankAccount);
 		balanceRepository = dataSource.getRepository(BankAccountBalance);
 		transactionRepository = dataSource.getRepository(BankTransaction);
 		redis = app.get<Redis>(REDIS);
-		fixtures = new BankingFixtures(app);
 		encryption = app.get(BankingEncryptionService);
-		enableBankingClient = app.get(EnableBankingClient);
-		deleteSession = jest.spyOn(enableBankingClient, 'deleteSession');
 	});
 
 	beforeEach(async () => {
-		await EmailUtils.clearEmails(mailpitApiUrl);
-		deleteSession.mockReset();
-		deleteSession.mockResolvedValue(undefined);
+		await EmailUtils.clearEmails(MAILPIT_API_URL);
+		provider = await mockBankProvider();
+		({deleteSession} = provider);
 	});
 
-	afterAll(() => {
+	afterEach(async () => {
 		jest.restoreAllMocks();
+		await stopListening(httpServer);
 	});
+
+	function waitForLockWaits(count: number) {
+		return waitFor(
+			() => lockWaits(dataSource),
+			(waiting) => waiting === count,
+		);
+	}
+
+	function bookedToday() {
+		return fetchedTransactions([
+			{
+				amount: '10.00',
+				currency: 'EUR',
+				creditDebitIndicator: 'DBIT',
+				bookingDate: dateInAppTimeZone(new Date()),
+			},
+		]);
+	}
+
+	function startSync(connectionId: BankConnection['id']) {
+		return app
+			.get(BankingSyncService)
+			.synchronizeAutomatically(connectionId)
+			.then(
+				() => 'finished',
+				(error: unknown) => error,
+			);
+	}
 
 	async function countOwnedAccounts(repository: ReturnType<DataSource['getRepository']>, accountId: string) {
 		return repository.count({where: {account: {id: accountId}}});
 	}
 
 	it('deletes a verified account with password confirmation, revokes its bank consents and leaves no row or Redis key that names it', async () => {
+		const owner = await createOwner();
 		const {
 			id: accountId,
 			credentials: {email, password},
 			agent,
-		} = await createVerifiedAccount(httpServer, mailpitApiUrl);
+		} = owner;
 
 		const {body: pat} = await agent
 			.post('/personal-access-tokens')
-			.set('Origin', 'http://localhost:5173')
+			.set('Origin', ORIGIN)
 			.send({name: 'Example deletion client', password})
 			.expect(201);
-		await seedBankingData(app, {accountEmail: email});
-		await connectionRepository.update(
-			{accountId},
-			{providerSessionId: encryption.encrypt('account-delete-session-one')},
-		);
-		const secondConnection = await fixtures.createConnection(
-			{id: accountId},
-			{aspspName: 'Example Bank', providerSessionId: encryption.encrypt('account-delete-session-two')},
-		);
-		await fixtures.createConnection({id: accountId}, {status: 'PENDING_AUTHORIZATION', providerSessionId: null});
+		const accounts = [
+			{
+				balance: '125.00',
+				transactions: [{amount: '-12.50', bookingDate: addDays(dateInAppTimeZone(new Date()), -3)}],
+			},
+		];
+		const first = await connectBank(provider, {owner, sessionId: 'account-delete-session-one', accounts});
+		const second = await connectBank(provider, {owner, sessionId: 'account-delete-session-two', accounts});
+		const ownedStateKey = `banking:authorization:${await authorizeBank(agent, provider)}`;
+		const otherStateKey = `banking:authorization:${await authorizeBank((await createOwner()).agent, provider)}`;
+		const bankAccountIds = [first.bankAccount.id, second.bankAccount.id];
+		const countBankRows = () =>
+			Promise.all([
+				bankAccountRepository.countBy({id: In(bankAccountIds)}),
+				balanceRepository.countBy({bankAccount: {id: In(bankAccountIds)}}),
+				transactionRepository.countBy({bankAccountId: In(bankAccountIds)}),
+			]);
 		expect(await countOwnedAccounts(connectionRepository, accountId)).toBe(3);
-		const [synced] = await bankAccountRepository.find({where: {bankConnection: {account: {id: accountId}}}});
-		const imported = await fixtures.createBankAccount(secondConnection, {
-			providerAccountId: 'account-delete-imported',
-		});
+		expect(await countBankRows()).toEqual([2, 2, 2]);
 		const {aiUsageId, operatorChangeId} = await insertAccountRows(dataSource, accountId, {
-			connectionId: secondConnection.id,
-			importedId: imported.id,
-			syncedId: synced.id,
+			connectionId: second.connection.id,
+			importedId: second.bankAccount.id,
+			syncedId: first.bankAccount.id,
 		});
 		const columns = await accountColumns(dataSource);
 		expect(
@@ -264,27 +292,9 @@ describe('AccountController - DELETE /accounts/me', () => {
 		const secondSessionAgent = await loginAgent(httpServer, email, password);
 		await secondSessionAgent.get('/accounts/me').expect(200);
 
-		const authorizationStates = app.get(BankingAuthorizationStateService);
-		const ownedState = await authorizationStates.create({
-			accountId,
-			connectionId: 'e2e-connection',
-			aspspName: 'ABN AMRO',
-			aspspCountry: 'NL',
-			replacesConnectionId: null,
-		});
-		const otherState = await authorizationStates.create({
-			accountId: 'someone-else',
-			connectionId: 'e2e-connection-2',
-			aspspName: 'Rabobank',
-			aspspCountry: 'NL',
-			replacesConnectionId: null,
-		});
-		const ownedStateKey = `banking:authorization:${ownedState}`;
-		const otherStateKey = `banking:authorization:${otherState}`;
-
 		await agent
 			.post('/auth/change-email/request')
-			.set('Origin', new URL(app.get(ConfigurationService).get('WEB_BASE_URL')).origin)
+			.set('Origin', webOrigin())
 			.send({newEmail: `pending-${accountId}@example.test`, currentPassword: password})
 			.expect(204);
 		await request(httpServer)
@@ -292,7 +302,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 			.set('Origin', webOrigin())
 			.send({email})
 			.expect(204);
-		const resetEmail = await EmailUtils.findEmailByRecipient(email, mailpitApiUrl, 'Reset your Wisp password');
+		const resetEmail = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, 'Reset your Wisp password');
 		const resetToken = EmailUtils.extractToken(resetEmail?.Text);
 		await agent.post('/auth/two-factor/setup').send({password}).expect(201);
 		const accountKeys = accountRedisKeys(app.get(ConfigurationService), accountId);
@@ -346,16 +356,9 @@ describe('AccountController - DELETE /accounts/me', () => {
 		expect(await redisKeysHoldingAccount(redis, accountId)).toEqual([]);
 
 		expect(await countOwnedAccounts(connectionRepository, accountId)).toBe(0);
-		expect(await bankAccountRepository.count({where: {bankConnection: {account: {id: accountId}}}})).toBe(0);
-		expect(
-			await balanceRepository.count({where: {bankAccount: {bankConnection: {account: {id: accountId}}}}}),
-		).toBe(0);
-		expect(
-			await transactionRepository.count({where: {bankAccount: {bankConnection: {account: {id: accountId}}}}}),
-		).toBe(0);
+		expect(await countBankRows()).toEqual([0, 0, 0]);
 
 		expect(await redis.get(otherStateKey)).not.toBeNull();
-		await redis.del(otherStateKey);
 		const resetResponse = await request(httpServer)
 			.post('/auth/reset-password/verify')
 			.set('Origin', webOrigin())
@@ -370,23 +373,19 @@ describe('AccountController - DELETE /accounts/me', () => {
 
 		const farewellEmail = await EmailUtils.findEmailByRecipient(
 			email,
-			mailpitApiUrl,
+			MAILPIT_API_URL,
 			ACCOUNT_DELETED_EMAIL_SUBJECT,
 		);
 		expect(farewellEmail?.Subject).toEqual(ACCOUNT_DELETED_EMAIL_SUBJECT);
-		expect(await EmailUtils.findEmailsByRecipient(OPERATOR_ALERT_E2E_EMAIL, mailpitApiUrl)).toEqual([]);
+		expect(await EmailUtils.findEmailsByRecipient(OPERATOR_ALERT_E2E_EMAIL, MAILPIT_API_URL)).toEqual([]);
 	}, 30_000);
 
 	it('keeps retrying a bank disconnect the provider refuses, then gives it up, keeps it and tells the operator once', async () => {
 		const {
-			id: accountId,
-			credentials: {password},
+			owner: {credentials},
 			agent,
-		} = await createVerifiedAccount(httpServer, mailpitApiUrl);
-		await fixtures.createConnection(
-			{id: accountId},
-			{providerSessionId: encryption.encrypt('account-delete-lasting-failure')},
-		);
+		} = await connectBank(provider, {sessionId: 'account-delete-lasting-failure'});
+		const {password} = credentials;
 		deleteSession.mockImplementation(async (sessionId) => {
 			if (sessionId === 'account-delete-lasting-failure') throw new EnableBankingClientError('ASPSP_ERROR', 503);
 		});
@@ -418,7 +417,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 			() =>
 				EmailUtils.findEmailByRecipient(
 					OPERATOR_ALERT_E2E_EMAIL,
-					mailpitApiUrl,
+					MAILPIT_API_URL,
 					BANK_DISCONNECT_FAILED_SUBJECT,
 				),
 			(email) => email !== undefined && email !== null,
@@ -426,20 +425,18 @@ describe('AccountController - DELETE /accounts/me', () => {
 		);
 		expect(alert?.Text).toContain('pending_provider_deletes');
 		expect(alert?.Text).not.toContain('account-delete-lasting-failure');
-		const alerts = await EmailUtils.findEmailsByRecipient(OPERATOR_ALERT_E2E_EMAIL, mailpitApiUrl);
+		const alerts = await EmailUtils.findEmailsByRecipient(OPERATOR_ALERT_E2E_EMAIL, MAILPIT_API_URL);
 		expect(alerts.filter(({Subject}) => Subject === BANK_DISCONNECT_FAILED_SUBJECT)).toHaveLength(1);
 	}, 30_000);
 
 	it('keeps a refused bank consent close and closes the session a reconnection saved while the account was being deleted', async () => {
 		const {
-			id: accountId,
-			credentials: {password},
+			owner: {id: accountId, credentials},
 			agent,
-		} = await createVerifiedAccount(httpServer, mailpitApiUrl);
-		const connection = await fixtures.createConnection(
-			{id: accountId},
-			{providerSessionId: encryption.encrypt('account-delete-closed-first')},
-		);
+			connection,
+		} = await connectBank(provider, {sessionId: 'account-delete-closed-first'});
+		const {password} = credentials;
+		await listenOnLoopback();
 		const callback = dataSource.createQueryRunner();
 		deleteSession.mockImplementation(async (sessionId) => {
 			if (sessionId !== 'account-delete-closed-first') return;
@@ -457,10 +454,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 				.delete('/accounts/me')
 				.send({password})
 				.then((response) => response.status);
-			await waitFor(
-				() => lockWaits(dataSource),
-				(waiting) => waiting === 1,
-			);
+			await waitForLockWaits(1);
 			await callback.commitTransaction();
 			expect(await deletion).toBe(204);
 		} finally {
@@ -528,43 +522,27 @@ describe('AccountController - DELETE /accounts/me', () => {
 
 	it('deletes the account while a bank sync is running, and the sync writes nothing back', async () => {
 		const {
-			id: accountId,
-			credentials: {password},
+			owner: {credentials},
 			agent,
-		} = await createVerifiedAccount(httpServer, mailpitApiUrl);
-		const connection = await fixtures.createConnection(
-			{id: accountId},
-			{providerSessionId: encryption.encrypt('account-delete-sync-session'), nextSyncAt: new Date(0)},
-		);
-		const bankAccount = await fixtures.createBankAccount(connection, {providerAccountId: 'account-delete-sync'});
+			connection,
+			bankAccount,
+		} = await connectBank(provider, {sessionId: 'account-delete-sync-session'});
 		let fetchStarted!: () => void;
 		const started = new Promise<void>((resolve) => (fetchStarted = resolve));
 		let releaseFetch!: () => void;
 		const released = new Promise<void>((resolve) => (releaseFetch = resolve));
-		const syncSpies = [
-			jest
-				.spyOn(enableBankingClient, 'getSessionAccounts')
-				.mockResolvedValue({status: 'AUTHORIZED', accountIds: ['account-delete-sync']}),
-			jest.spyOn(enableBankingClient, 'getAccountBalances').mockResolvedValue([]),
-			jest.spyOn(enableBankingClient, 'getAccountTransactions').mockImplementation(async () => {
-				fetchStarted();
-				await released;
-				return fetchedTransactions([
-					{amount: '10.00', currency: 'EUR', creditDebitIndicator: 'DBIT', bookingDate: '2026-08-20'},
-				]);
-			}),
-		];
+		provider.getAccountTransactions.mockImplementation(async () => {
+			fetchStarted();
+			await released;
+			return bookedToday();
+		});
 
 		try {
-			const sync = app.get(BankingSyncService).synchronizeAutomatically(connection.id);
-			const syncOutcome = sync.then(
-				() => 'finished',
-				(error: unknown) => error,
-			);
+			const syncOutcome = startSync(connection.id);
 			await started;
 			expect(await redis.exists(`banking:sync:${connection.id}`)).toBe(1);
 
-			await agent.delete('/accounts/me').send({password}).expect(204);
+			await agent.delete('/accounts/me').send({password: credentials.password}).expect(204);
 			expect(deleteSession).toHaveBeenCalledWith('account-delete-sync-session', expect.any(AbortSignal));
 			releaseFetch();
 
@@ -575,93 +553,51 @@ describe('AccountController - DELETE /accounts/me', () => {
 			expect(await redis.exists(`banking:sync:${connection.id}`)).toBe(0);
 		} finally {
 			releaseFetch();
-			for (const spy of syncSpies) spy.mockRestore();
 		}
 	}, 30_000);
 
 	it('holds the account deletion until a sync write that started first commits, then deletes what it wrote', async () => {
 		const {
-			id: accountId,
-			credentials: {password},
+			owner: {credentials},
 			agent,
-		} = await createVerifiedAccount(httpServer, mailpitApiUrl);
-		const connection = await fixtures.createConnection(
-			{id: accountId},
-			{providerSessionId: encryption.encrypt('account-delete-write-session'), nextSyncAt: new Date(0)},
-		);
-		const bankAccount = await fixtures.createBankAccount(connection, {
-			providerAccountId: 'account-delete-write',
-			isActive: false,
-		});
-		const writer = app.get(AccountHistoryWriterService);
-		const recordBankFetch = writer.recordBankFetch.bind(writer);
-		let fetchReached!: () => void;
-		const reachedFetch = new Promise<void>((resolve) => (fetchReached = resolve));
-		let releaseWrite!: () => void;
-		const released = new Promise<void>((resolve) => (releaseWrite = resolve));
-		const refresh = jest.spyOn(app.get(DerivedDataRefreshService), 'refresh');
-		const syncSpies = [
-			refresh,
-			jest
-				.spyOn(enableBankingClient, 'getSessionAccounts')
-				.mockResolvedValue({status: 'AUTHORIZED', accountIds: ['account-delete-write']}),
-			jest.spyOn(enableBankingClient, 'getAccountBalances').mockResolvedValue([]),
-			jest
-				.spyOn(enableBankingClient, 'getAccountTransactions')
-				.mockResolvedValue(
-					fetchedTransactions([
-						{amount: '10.00', currency: 'EUR', creditDebitIndicator: 'DBIT', bookingDate: '2026-08-20'},
-					]),
-				),
-			jest.spyOn(writer, 'recordBankFetch').mockImplementation(async (write, fetch) => {
-				fetchReached();
-				await released;
-				return recordBankFetch(write, fetch);
-			}),
-		];
+			connection,
+			bankAccount,
+		} = await connectBank(provider, {sessionId: 'account-delete-write-session', accounts: [{isActive: false}]});
+		provider.getAccountTransactions.mockResolvedValue(bookedToday());
+		const warnings = jest.spyOn(Logger.prototype, 'warn');
+		await listenOnLoopback();
+		const releaseBankAccount = await holdRow(dataSource, 'bank_accounts', bankAccount.id);
 
 		try {
-			const sync = app.get(BankingSyncService).synchronizeAutomatically(connection.id);
-			const syncOutcome = sync.then(
-				() => 'finished',
-				(error: unknown) => error,
-			);
-			await Promise.race([reachedFetch, syncOutcome]);
+			const syncOutcome = startSync(connection.id);
+			await waitForLockWaits(1);
 			const deletion = agent
 				.delete('/accounts/me')
-				.send({password})
-				.then((response) => response);
-			await waitFor(
-				() => lockWaits(dataSource),
-				(waiting) => waiting > 0,
-			);
-			releaseWrite();
+				.send({password: credentials.password})
+				.then(({status}) => status);
+			await waitForLockWaits(2);
+			await releaseBankAccount();
 
 			expect(await syncOutcome).toBeInstanceOf(BankingSyncOwnershipLostError);
-			expect((await deletion).status).toBe(204);
-			expect(
-				refresh.mock.calls.filter(([ownerId]) => ownerId === accountId).map(([, change]) => change.kind),
-			).toEqual(['sync-write']);
+			expect(await deletion).toBe(204);
+			expect(warnings).toHaveBeenCalledWith(
+				expect.stringMatching(/^Bank synchronization run \S+ could not be reported: /),
+			);
 			expect(await connectionRepository.countBy({id: connection.id})).toBe(0);
 			expect(await bankAccountRepository.countBy({id: bankAccount.id})).toBe(0);
 			expect(await transactionRepository.countBy({bankAccountId: bankAccount.id})).toBe(0);
 		} finally {
-			releaseWrite();
-			for (const spy of syncSpies) spy.mockRestore();
+			await releaseBankAccount();
 		}
 	}, 30_000);
 
 	it('makes a sync write wait for an account deletion still in progress, then refuses it as not the run owner', async () => {
 		const {
-			id: accountId,
-			credentials: {password},
+			owner: {credentials},
 			agent,
-		} = await createVerifiedAccount(httpServer, mailpitApiUrl);
-		const connection = await fixtures.createConnection(
-			{id: accountId},
-			{providerSessionId: encryption.encrypt('account-delete-first-session'), nextSyncAt: new Date(0)},
-		);
-		const bankAccount = await fixtures.createBankAccount(connection, {providerAccountId: 'account-delete-first'});
+			connection,
+			bankAccount,
+		} = await connectBank(provider, {sessionId: 'account-delete-first-session'});
 		let fetchStarted!: () => void;
 		const started = new Promise<void>((resolve) => (fetchStarted = resolve));
 		let releaseFetch!: () => void;
@@ -671,63 +607,48 @@ describe('AccountController - DELETE /accounts/me', () => {
 		let releaseDeletion!: () => void;
 		const deletionReleased = new Promise<void>((resolve) => (releaseDeletion = resolve));
 		const deleteRows = EntityManager.prototype.delete;
-		const spies = [
-			jest
-				.spyOn(enableBankingClient, 'getSessionAccounts')
-				.mockResolvedValue({status: 'AUTHORIZED', accountIds: ['account-delete-first']}),
-			jest.spyOn(enableBankingClient, 'getAccountBalances').mockResolvedValue([]),
-			jest.spyOn(enableBankingClient, 'getAccountTransactions').mockImplementation(async () => {
-				fetchStarted();
-				await fetchReleased;
-				return fetchedTransactions([
-					{amount: '10.00', currency: 'EUR', creditDebitIndicator: 'DBIT', bookingDate: '2026-08-20'},
-				]);
-			}),
-			jest.spyOn(EntityManager.prototype, 'delete').mockImplementation(async function (
-				this: EntityManager,
-				...args: Parameters<EntityManager['delete']>
-			) {
-				const result = await deleteRows.apply(this, args);
-				if (args[0] === Account) {
-					accountDeleted();
-					await deletionReleased;
-				}
-				return result;
-			}),
-		];
+		provider.getAccountTransactions.mockImplementation(async () => {
+			fetchStarted();
+			await fetchReleased;
+			return bookedToday();
+		});
+		jest.spyOn(EntityManager.prototype, 'delete').mockImplementation(async function (
+			this: EntityManager,
+			...args: Parameters<EntityManager['delete']>
+		) {
+			const result = await deleteRows.apply(this, args);
+			if (args[0] === Account) {
+				accountDeleted();
+				await deletionReleased;
+			}
+			return result;
+		});
+		await listenOnLoopback();
 
 		try {
-			const sync = app.get(BankingSyncService).synchronizeAutomatically(connection.id);
-			const syncOutcome = sync.then(
-				() => 'finished',
-				(error: unknown) => error,
-			);
+			const syncOutcome = startSync(connection.id);
 			await Promise.race([started, syncOutcome]);
 			const deletion = agent
 				.delete('/accounts/me')
-				.send({password})
-				.then((response) => response);
+				.send({password: credentials.password})
+				.then(({status}) => status);
 			await Promise.race([deleted, deletion]);
 			releaseFetch();
-			await waitFor(
-				() => lockWaits(dataSource),
-				(waiting) => waiting > 0,
-			);
+			await waitForLockWaits(1);
 			releaseDeletion();
 
-			expect((await deletion).status).toBe(204);
+			expect(await deletion).toBe(204);
 			expect(await syncOutcome).toBeInstanceOf(BankingSyncOwnershipLostError);
 			expect(await bankAccountRepository.countBy({id: bankAccount.id})).toBe(0);
 			expect(await transactionRepository.countBy({bankAccountId: bankAccount.id})).toBe(0);
 		} finally {
 			releaseFetch();
 			releaseDeletion();
-			for (const spy of spies) spy.mockRestore();
 		}
 	}, 30_000);
 
 	it('returns 400 Bad Request if the password is missing', async () => {
-		const agent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
+		const {agent} = await createOwner();
 
 		await agent
 			.delete('/accounts/me')
