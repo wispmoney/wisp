@@ -2,6 +2,7 @@ import {Processor, WorkerHost} from '@nestjs/bullmq';
 import {Job} from 'bullmq';
 
 import {
+	CHECK_MERCHANT_SITES_JOB,
 	FETCH_MERCHANT_LOGO_JOB,
 	FILL_MERCHANT_LOGO_COLORS_JOB,
 	IDENTIFY_MERCHANTS_JOB,
@@ -9,6 +10,7 @@ import {
 	RECONCILE_MERCHANT_LOGOS_JOB,
 } from './merchant-logo-queue.constants';
 import {
+	CheckMerchantSitesJobData,
 	FetchMerchantLogoJobData,
 	IdentifyMerchantsJobData,
 	MerchantLogoJobData,
@@ -28,6 +30,9 @@ export class MerchantLogoProcessor extends WorkerHost {
 				return;
 			case FETCH_MERCHANT_LOGO_JOB:
 				await this.merchantLogoService.fetchLogo((job.data as FetchMerchantLogoJobData).logoId);
+				return;
+			case CHECK_MERCHANT_SITES_JOB:
+				await this.merchantLogoService.checkSites((job.data as CheckMerchantSitesJobData).accountId);
 				return;
 			case FILL_MERCHANT_LOGO_COLORS_JOB:
 				await this.merchantLogoService.fillColors();

@@ -21,7 +21,7 @@ How many of an account's transactions the AI may categorize: it holds a maximum 
 _Avoid_: quota, credits, AI limit
 
 **AI usage record**:
-What one billed model call cost: its account, its kind (categorizing, categorizing again after a merchant lookup, identifying merchants, mapping a file's columns), the model, its token counts, the searches it read and its cost at list price. It holds no transaction, merchant or file content. A deleted account's records stay without the account, because the money was spent.
+What one billed model call cost: its account, its kind (categorizing, categorizing again after a merchant lookup, identifying merchants, checking merchant websites, mapping a file's columns), the model, its token counts, the searches it read and its cost at list price. It holds no transaction, merchant or file content. A deleted account's records stay without the account, because the money was spent.
 _Avoid_: AI log, call log, spend row
 
 **Anonymous tally**:

@@ -26,6 +26,7 @@ const KIND_LABELS: Record<AiCallKind, string> = {
   CATEGORIZE: 'Categorizing',
   CATEGORIZE_AFTER_LOOKUP: 'Categorizing after a merchant lookup',
   MERCHANT_IDENTIFICATION: 'Identifying merchants',
+  MERCHANT_SITE_CHECK: 'Checking merchant websites',
   COLUMN_MAPPER: "Reading a file's columns",
 };
 
