@@ -3,7 +3,14 @@ import type {BankTransaction} from '@wisp/contracts';
 import {useSyncExternalStore} from 'react';
 
 import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
-import {SessionChangedError, getSessionSignal} from '@/utils/api';
+import {
+  HttpError,
+  NetworkError,
+  SessionChangedError,
+  api,
+  getSessionSignal,
+  isReportedElsewhere,
+} from '@/utils/api';
 
 import {dashboardQueryKeys} from './aggregate-query-keys';
 import {matchesBankTransactionFilters, replaceListedTransaction} from './listed-transactions';
@@ -25,6 +32,7 @@ export type TransactionWrite<Result> = {
 
 function createRecord() {
   let inFlight: readonly Write[] = [];
+  const unconfirmedSaves = new Map<string, {ids: WrittenIds; saveId: string}>();
   const listeners = new Set<() => void>();
   const change = (next: readonly Write[]) => {
     inFlight = next;
@@ -33,6 +41,7 @@ function createRecord() {
   return {
     inFlight: () => inFlight,
     add: (write: Write) => change([...inFlight, write]),
+    unconfirmedSaves,
     remove: (write: Write) => change(inFlight.filter((other) => other !== write)),
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -113,6 +122,64 @@ export async function writeTransactions<Result>(
   } finally {
     record.remove(write);
     settle();
+  }
+}
+
+export const mayHaveArrived = (error: unknown) =>
+  !isReportedElsewhere(error) &&
+  (error instanceof NetworkError || !(error instanceof HttpError) || error.status >= 500);
+
+const NOTHING_SAVED_STATUSES = [400, 404, 422];
+
+const saysNothingWasSaved = (error: unknown) =>
+  error instanceof HttpError && NOTHING_SAVED_STATUSES.includes(error.status);
+
+export class UnconfirmedSaveError extends Error {}
+
+const UNCONFIRMED_SAVE = "Couldn't confirm whether the change was saved. Try again.";
+
+export const saveFailure = (error: unknown, nothingSaved: string) =>
+  error instanceof UnconfirmedSaveError ? UNCONFIRMED_SAVE : nothingSaved;
+
+export const NO_CHANGES = 'No transactions changed';
+
+type SentCorrection = {
+  path: string;
+  ids: WrittenIds;
+  body: object;
+  quiet?: boolean;
+  onLost?: () => void;
+};
+
+export async function sendCorrection<Result>(
+  queryClient: QueryClient,
+  {path, ids, body, quiet = false, onLost}: SentCorrection,
+): Promise<Result> {
+  const {unconfirmedSaves} = recordOf(queryClient);
+  const request = JSON.stringify([path, body]);
+  const saveId = unconfirmedSaves.get(request)?.saveId ?? crypto.randomUUID();
+  const send = (silence: true | 'unanswered') =>
+    api.patch<Result>(path, {...body, saveId}, {quiet: silence});
+  const sendUntilAnswered = async () => {
+    try {
+      return await send(quiet || 'unanswered');
+    } catch (error) {
+      if (!mayHaveArrived(error)) throw error;
+      unconfirmedSaves.set(request, {ids, saveId});
+      onLost?.();
+      return send(true);
+    }
+  };
+  try {
+    const answer = await sendUntilAnswered();
+    for (const [other, save] of unconfirmedSaves)
+      if (overlap(save.ids, ids)) unconfirmedSaves.delete(other);
+    return answer;
+  } catch (error) {
+    if (!unconfirmedSaves.has(request) || isReportedElsewhere(error)) throw error;
+    if (!saysNothingWasSaved(error)) throw new UnconfirmedSaveError(UNCONFIRMED_SAVE);
+    unconfirmedSaves.delete(request);
+    throw error;
   }
 }
 

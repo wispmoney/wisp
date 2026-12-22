@@ -5,6 +5,7 @@ import {TypeOrmModule} from '@nestjs/typeorm';
 import {AiUsageModule} from '@core/anthropic/ai-usage.module';
 
 import {BankTransaction} from '../bank-transaction.entity';
+import {CorrectionSaveService} from '../corrections/correction-save.service';
 import {AccountHistoryModule} from '../transactions/account-history.module';
 import {BankTransactionCategorizationProcessor} from './bank-transaction-categorization.processor';
 import {BANK_TRANSACTION_CATEGORIZATION_PROVIDER} from './bank-transaction-categorization.provider';
@@ -36,6 +37,7 @@ import {ClaudeBankTransactionCategorizationProvider} from './providers/claude-ba
 		CategorizationScheduler,
 		CategorizationRowStore,
 		CategorizationContextLoader,
+		CorrectionSaveService,
 		ManualCategoryService,
 		CategorizationPipeline,
 		BankTransactionCategorizationProcessor,
@@ -43,6 +45,7 @@ import {ClaudeBankTransactionCategorizationProvider} from './providers/claude-ba
 	exports: [
 		AiLimitsService,
 		CategorizationScheduler,
+		CorrectionSaveService,
 		ManualCategoryService,
 		ClaudeBankTransactionCategorizationProvider,
 	],

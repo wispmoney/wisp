@@ -9,6 +9,8 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {safeErrorName} from '../banking.utils';
 import {
 	type CorrectedCategoryRow,
+	type CorrectionSave,
+	type SavedCorrection,
 	addCorrectedRows,
 	canBeUndone,
 	correctedCategoryRow,
@@ -18,6 +20,7 @@ import {
 	lockOwnerCorrections,
 	recordCorrection,
 } from '../corrections/correction-records';
+import {CorrectionSaveService} from '../corrections/correction-save.service';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {AccountHistoryWriterService} from '../transactions/account-history-writer.service';
 import {createBankTransactionCategorizationInputHash} from './bank-transaction-categorization-input';
@@ -44,12 +47,11 @@ type ManualCategoryPreview = {
 };
 
 type WrittenFollowUp = {
-	matched: number;
 	rows: CorrectedCategoryRow[];
 	recheckIds: string[];
 };
 
-const NO_FOLLOW_UP: WrittenFollowUp = {matched: 0, rows: [], recheckIds: []};
+const NO_FOLLOW_UP: WrittenFollowUp = {rows: [], recheckIds: []};
 const NO_PREVIEW: ManualCategoryPreview = {followUp: null, transactions: [], total: 0};
 
 @Injectable()
@@ -62,6 +64,7 @@ export class ManualCategoryService {
 		private readonly contextLoader: CategorizationContextLoader,
 		private readonly scheduler: CategorizationScheduler,
 		private readonly accountHistoryWriter: AccountHistoryWriterService,
+		private readonly correctionSaves: CorrectionSaveService,
 		private readonly clock: Clock,
 	) {}
 
@@ -84,11 +87,14 @@ export class ManualCategoryService {
 		})
 			.select([
 				'transaction.id',
+				'transaction.bankAccountId',
+				'transaction.date',
 				'transaction.transactionDate',
 				'transaction.bookingDate',
 				'transaction.displayDescription',
 				'transaction.amount',
 				'transaction.currency',
+				'transaction.amountInBaseCurrency',
 				'transaction.category',
 				'transaction.categoryStatus',
 				'transaction.categorySource',
@@ -136,11 +142,13 @@ export class ManualCategoryService {
 				'transaction.id',
 				'transaction.bankAccountId',
 				'transaction.merchantKey',
+				'transaction.date',
 				'transaction.transactionDate',
 				'transaction.bookingDate',
 				'transaction.displayDescription',
 				'transaction.amount',
 				'transaction.currency',
+				'transaction.amountInBaseCurrency',
 				'transaction.category',
 				'transaction.categoryStatus',
 				'transaction.categorySource',
@@ -159,13 +167,15 @@ export class ManualCategoryService {
 		selected: readonly BankTransaction[],
 		category: BankTransactionCategory,
 		followUpIds: readonly string[],
-	): Promise<{updated: number; recheckIds: string[]; undoId?: string}> {
+		save?: CorrectionSave,
+	): Promise<{saved: SavedCorrection; recheckIds: string[]}> {
 		const choices = await this.writeChoices(manager, accountId, selected, category);
 		const followed = await this.writeBulkFollowUps(manager, accountId, selected, category, followUpIds);
 		return {
-			updated: selected.length + followed.matched,
+			saved: await recordCorrection(manager, accountId, {kind: 'CATEGORY'}, [...choices, ...followed.rows], {
+				save,
+			}),
 			recheckIds: followed.recheckIds,
-			undoId: await recordCorrection(manager, accountId, {kind: 'CATEGORY'}, [...choices, ...followed.rows]),
 		};
 	}
 
@@ -223,7 +233,6 @@ export class ManualCategoryService {
 			}),
 		);
 		return {
-			matched: applied.matched + rechecked.matched,
 			rows: [...applied.rows, ...rechecked.rows],
 			recheckIds: rechecked.recheckIds,
 		};
@@ -279,7 +288,6 @@ export class ManualCategoryService {
 		if (!apply) write.andWhere(`"categoryStatus" IS DISTINCT FROM 'PENDING'`);
 		const writtenIds = await returnIds(write);
 		return {
-			matched: matched.length,
 			rows: locked
 				.filter(({id}) => writtenIds.has(id))
 				.map((row) =>
@@ -297,11 +305,14 @@ export class ManualCategoryService {
 		transaction: BankTransaction,
 		category: BankTransactionCategory,
 		followUpTransactionIds: readonly string[],
-	): Promise<{undoId?: string} | null> {
+		save?: CorrectionSave,
+	): Promise<{saved: SavedCorrection; repeated: boolean} | null> {
 		const {merchantKey} = transaction;
 		const transactionIds = [...new Set(followUpTransactionIds)].filter((id) => id !== transaction.id);
-		const saved = await this.accountHistoryWriter.write(accountId, {}, async ({manager}) => {
+		const written = await this.accountHistoryWriter.write(accountId, {}, async ({manager}) => {
 			await lockOwnerCorrections(manager, accountId);
+			const savedBefore = await this.correctionSaves.findSaved(manager, accountId, save);
+			if (savedBefore) return {saved: savedBefore, repeated: true as const};
 			const selected = await lockOwnedTransactions(manager, accountId, [transaction.id]);
 			if (selected.length === 0) return null;
 			const choices = await this.writeChoices(manager, accountId, selected, category);
@@ -309,30 +320,30 @@ export class ManualCategoryService {
 				merchantKey && transactionIds.length > 0
 					? await this.tryMerchantFollowUp(manager, accountId, merchantKey, transactionIds)
 					: NO_FOLLOW_UP;
-			const undoId = await recordCorrection(
+			const saved = await recordCorrection(
 				manager,
 				accountId,
 				{kind: 'CATEGORY'},
 				[...choices, ...(followed?.rows ?? [])],
-				{changesFollow: followed === null},
+				{changesFollow: followed === null, save},
 			);
-			return {undoId, followed};
+			return {saved, repeated: false as const, followed};
 		});
-		if (!saved) return null;
+		if (!written || written.repeated) return written;
 		Object.assign(
 			transaction,
 			manualCategoryValues(category, createBankTransactionCategorizationInputHash(transaction)),
 		);
-		const {undoId, followed} = saved;
+		const {saved, followed} = written;
 		if (followed) await this.enqueueRechecked(followed.recheckIds);
 		else
 			await this.scheduler.enqueueManualCategoryFollowUp({
 				accountId,
 				merchantKey: merchantKey!,
 				transactionIds,
-				undoId,
+				undoId: saved.undoId,
 			});
-		return {undoId};
+		return {saved, repeated: false};
 	}
 
 	// PostgreSQL: a failed statement aborts the whole transaction.

@@ -146,7 +146,7 @@ describe('Undo a category correction', () => {
 		expect(await read('follower')).toMatchObject({category: 'GIFTS_AND_DONATIONS', categorySource: 'MANUAL'});
 	});
 
-	it('writes no row when the same category is saved again, and answers as for a change', async () => {
+	it('writes no row when the same category is saved again, and counts none as changed', async () => {
 		const {agent, ids, stored} = await model.seed({
 			chosen: chosenRow('2026-09-10', '-10.00', 'HEALTH'),
 			otherChoice: chosenRow('2026-09-09', '-11.00', 'TRAVEL'),
@@ -159,12 +159,12 @@ describe('Undo a category correction', () => {
 			.patch(`/bank-transactions/${ids.chosen}/category`)
 			.send({category: 'HEALTH'})
 			.expect(200);
-		expect(one.body).toMatchObject({id: ids.chosen, category: 'HEALTH', categorySource: 'MANUAL'});
+		expect(one.body).toMatchObject({id: ids.chosen, category: 'HEALTH', categorySource: 'MANUAL', updated: 0});
 		expect(one.body).not.toHaveProperty('undoId');
 		await agent
 			.patch('/bank-transactions/bulk-category')
 			.send({transactionIds: [ids.chosen], category: 'HEALTH', scope: 'ALL'})
-			.expect(200, {updated: 2});
+			.expect(200, {updated: 0});
 
 		await answer.calling;
 		expect(await stored()).toMatchObject(before);

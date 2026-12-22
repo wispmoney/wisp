@@ -41,6 +41,7 @@ import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/component
 import {TooltipProvider} from '@/components/ui/tooltip';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
+import {NO_CHANGES, saveFailure} from '@/features/banking/api/transaction-writes';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
 import {usePreviewBulkCategory} from '@/features/banking/api/use-bulk-category';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
@@ -223,24 +224,24 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     : picked > 0 && selection.selectedIds.every((id) => leftOutIds.has(id));
   const applyLeftOut = async (leftOutOfTotals: boolean) => {
     try {
-      await updateBulkLeftOutOfTotals({...bulkSelection(), leftOutOfTotals});
-      toast.success(
-        leftOutOfTotals ? `${picked} left out of totals` : `${picked} counted in totals again`,
-      );
+      const {updated} = await updateBulkLeftOutOfTotals({...bulkSelection(), leftOutOfTotals});
+      const outcome = leftOutOfTotals ? 'left out of totals' : 'counted in totals again';
+      toast.success(updated > 0 ? `${updated} ${outcome}` : NO_CHANGES);
       endSelection();
     } catch (error) {
-      if (!wasToasted(error)) toast.error("Couldn't change what counts in totals. Try again.");
+      if (!wasToasted(error))
+        toast.error(saveFailure(error, "Couldn't change what counts in totals. Try again."));
     }
   };
   const {bulkTag, isPending: isTagging} = useBulkTag();
   const {createTag, isPending: isCreatingTag} = useCreateTag();
   const applyTag = async (tag: Tag) => {
     try {
-      await bulkTag({...bulkSelection(), tagId: tag.id});
-      toast.success(`Tagged ${picked} with ${tag.name}`);
+      const {updated} = await bulkTag({...bulkSelection(), tagId: tag.id});
+      toast.success(updated > 0 ? `Tagged ${updated} with ${tag.name}` : NO_CHANGES);
       endSelection();
     } catch (error) {
-      if (!wasToasted(error)) toast.error("Couldn't add the tag. Try again.");
+      if (!wasToasted(error)) toast.error(saveFailure(error, "Couldn't add the tag. Try again."));
     }
   };
   const createAndApplyTag = async (name: string) => {

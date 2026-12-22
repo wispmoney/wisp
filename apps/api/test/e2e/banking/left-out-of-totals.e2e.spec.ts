@@ -11,6 +11,7 @@ import {getApp} from '../../setup/e2e.setup';
 import {HOLDER, TO_OWN_ACCOUNT, bankRow, named} from '../../utils/bank-rows';
 import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
+import {UNDOABLE} from '../../utils/undoable';
 
 const AS_OF = '2026-08-31';
 const AUGUST = {'filter[date][from]': '2026-08-01', 'filter[date][to]': '2026-08-31'};
@@ -202,7 +203,7 @@ describe('Leave out of totals', () => {
 			.send({transactionIds: [shop, market, transfer], leftOutOfTotals: true})
 			.expect(200);
 
-		expect(picked.body).toEqual({updated: 3, undoId: expect.any(String)});
+		expect(picked.body).toEqual({updated: 3, ...UNDOABLE});
 		expect(await totals()).toMatchObject({spending: '30.00', income: '2000.00'});
 		expect(await ownTransfers()).toBe('0.00');
 		await agent
@@ -214,14 +215,14 @@ describe('Leave out of totals', () => {
 			.patch('/bank-transactions/bulk-left-out-of-totals')
 			.send({filter: {search: 'Example Gym'}, leftOutOfTotals: true})
 			.expect(200);
-		expect(filtered.body).toEqual({updated: gym.length, undoId: expect.any(String)});
+		expect(filtered.body).toEqual({updated: gym.length, ...UNDOABLE});
 		expect(await totals()).toMatchObject({spending: '0.00', income: '2000.00'});
 
 		const countedAgain = await agent
 			.patch('/bank-transactions/bulk-left-out-of-totals')
 			.send({filter: {cashFlows: ['LEFT_OUT']}, leftOutOfTotals: false})
 			.expect(200);
-		expect(countedAgain.body).toEqual({updated: gym.length + 3, undoId: expect.any(String)});
+		expect(countedAgain.body).toEqual({updated: gym.length + 3, ...UNDOABLE});
 		expect(await totals()).toEqual(before);
 		expect(await ownTransfers()).toBe('100.00');
 	});

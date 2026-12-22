@@ -9,6 +9,18 @@ Constraints behind `src/app/modules/banking/corrections/` and the undo of a join
 - A tag merge locks the rows carrying the merged tag before both tags, the order a row's tag write takes them, then locks those rows again to hold any an import tagged while it waited.
 - Undo takes the sync leases of the rows' banks, as a bulk category does, and answers 409 when a sync holds one too long. Undo checks the banks again once it has locked the rows: a retry may have recorded rows at another bank, or an account join moved one there, while it waited. It then starts again with that bank's lease too. The lock order stays leases, owner account row, transaction rows. The other corrections take none, so they don't wait for a running sync.
 
+## A correction sent again
+
+After a lost connection the client can't tell a save that failed from one that landed or still will. So it gives each save an id (`saveId`) and sends the same id with every retry (`src/app/modules/banking/corrections/correction-save.service.ts`).
+
+- The id is stored on the correction's own record, with a hash of the request, in the write that changes the rows. No other answer to "did it land?" is safe: rows alone can't tell a retry from a new save, and a retry treated as new replaces the first undo, or changes the next 500 follow-ups of a bulk category.
+- The id is looked up again under the owner's lock, so of two copies sent at once the second finds the first. A bulk correction also looks before it chooses its rows, since a filter such as Uncategorized no longer matches what the first try changed, and once more when choosing answers 404, since the first try may have just committed.
+- A repeat reads the rows as they are and writes nothing, even when the owner changed them since. `updated` can be higher than in the first answer once a failed follow-up was retried.
+- A save that changed nothing is stored too, as already undone with nothing restored. It replaces no other correction, and a retry of it can't undo what the owner did in between.
+- The id is unique per account and looked up only within it, so another account's id behaves as one never used.
+- The web app keeps the id of an unconfirmed save until a change to the same rows is answered (`sendCorrection` in `apps/web/src/features/banking/api/transaction-writes.ts`), so making the same change again from a reopened screen is still recognized.
+- The id is forgotten with the record, a day after the undo hour. A retry after that is a new save.
+
 ## Edits after a correction
 
 Undo leaves alone a row the owner edited since, in any field, even back to the value the correction set, which the row alone can't show. So every owner write takes each row it changed out of the recorded correction in the same transaction, including rows a recompute changed with it (unmarking one leg of an own transfer changes the other), and a new one must do the same. Every category picked by hand is a correction itself and replaces the one before. Changes from the bank don't count: a row whose description a sync changed is still put back.
@@ -26,7 +38,7 @@ Undo leaves alone a row the owner edited since, in any field, even back to the v
 
 ## Retention
 
-A replaced or undone correction keeps only its owner, counts and times; one past its hour keeps its payload until the hourly cleanup clears it. Each is kept for a day after its hour, so its reference is answered with the reason instead of 404.
+A replaced or undone correction keeps only its owner, counts, times and save id; one past its hour keeps its payload until the hourly cleanup clears it. Each is kept for a day after its hour, so its reference is answered with the reason instead of 404.
 
 ## Undoing a join
 

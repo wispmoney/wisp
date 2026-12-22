@@ -49,8 +49,7 @@ const tickState = (ticked: number, total: number): boolean | 'indeterminate' => 
   return 'indeterminate';
 };
 
-const rowDate = (row: ImpactRow) =>
-  formatBankTransactionDate(row.transactionDate ?? row.bookingDate);
+const rowDate = (row: ImpactRow) => formatBankTransactionDate(row.date);
 
 function CategoryChip({category, quiet = false}: {category: string | null; quiet?: boolean}) {
   return (

@@ -9,7 +9,7 @@ import type {
 import {HttpError, api} from '@/utils/api';
 
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
-import {writeTransactions} from './transaction-writes';
+import {sendCorrection, writeTransactions} from './transaction-writes';
 
 export const usePreviewBulkCategory = () => {
   const {mutate, isPending} = useMutation<
@@ -33,13 +33,15 @@ export const useUpdateBulkCategory = () => {
     HttpError,
     BankTransactionBulkCategoryUpdate
   >({
-    mutationFn: (body) =>
-      writeTransactions(queryClient, {
+    mutationFn: (body) => {
+      const ids = (body.scope === 'SELECTED' && body.transactionIds) || 'any';
+      return writeTransactions(queryClient, {
         kind: 'category',
-        ids: (body.scope === 'SELECTED' && body.transactionIds) || 'any',
+        ids,
         send: () =>
-          api.patch<BankTransactionBulkCategoryResult>('/bank-transactions/bulk-category', body),
-      }),
+          sendCorrection(queryClient, {path: '/bank-transactions/bulk-category', ids, body}),
+      });
+    },
     onSuccess: () => invalidateBankDerivedData(queryClient),
   });
   return {updateBulkCategory: mutateAsync, isPending};

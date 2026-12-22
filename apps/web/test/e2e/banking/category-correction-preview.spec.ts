@@ -25,6 +25,7 @@ import {
 } from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {pickTransactionCategory} from '../../utils/transaction-category';
+import {REFUSED} from '../../utils/transaction-correction';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block'});
@@ -46,15 +47,18 @@ async function impactRow(page: Page, id: string): Promise<ImpactRow> {
   const row = await storedRow(page, id);
   return {
     id: row.id,
+    date: row.date,
     transactionDate: row.transactionDate,
     bookingDate: row.bookingDate,
     displayDescription: row.displayDescription,
     amount: row.amount,
     currency: row.currency,
+    amountInBaseCurrency: row.amountInBaseCurrency,
     category: row.category,
     categoryStatus: row.categoryStatus,
     categorySource: row.categorySource,
     leftOutOfTotals: row.leftOutOfTotals,
+    bankAccountHidden: row.bankAccountHidden,
   };
 }
 
@@ -434,15 +438,18 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
           ...(await Promise.all(others.map((other) => impactRow(page, other)))),
           ...Array.from({length: 497}, () => ({
             id: randomUUID(),
+            date: '2026-08-01',
             transactionDate: '2026-08-01',
             bookingDate: '2026-08-01',
             displayDescription: SHOP,
             amount: '-12.00000000',
             currency: 'EUR',
+            amountInBaseCurrency: '-12.00',
             category: 'SHOPPING' as const,
             categoryStatus: 'COMPLETED' as const,
             categorySource: 'HISTORY' as const,
             leftOutOfTotals: false,
+            bankAccountHidden: false,
           })),
         ];
         await offerRecheck(page, id, shown, total);
@@ -568,10 +575,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
         bankData,
       }) => {
         const {id, others, writes} = await openCorrection(page, bankData);
-        await failSave(page, `**/bank-transactions/${id}/category`, {
-          body: {statusCode: 500, message: 'Internal server error'},
-          times: 1,
-        });
+        await failSave(page, `**/bank-transactions/${id}/category`, {...REFUSED, times: 1});
         await pickTransactionCategory(page, 'Travel');
         const step = impactStep(page);
         const food = step.getByRole('checkbox', {name: 'Eating out to Travel', exact: true});

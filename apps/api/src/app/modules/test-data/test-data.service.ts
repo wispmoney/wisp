@@ -400,7 +400,7 @@ function fetchedTransaction(row: TestBankTransactionInput, accountCurrency: stri
 		...fillMissingDates({
 			transactionDate,
 			bookingDate: bookingDate ?? undefined,
-			valueDate: bookingDate ?? undefined,
+			valueDate: row.valueDate ?? bookingDate ?? undefined,
 		}),
 		...(transactionType === undefined || transactionType === BANK_TRANSACTION_TYPES.OTHER
 			? {}

@@ -1,4 +1,8 @@
-import type {BankTransactionCategory} from '@wisp/contracts';
+import {
+	BANK_TRANSACTION_UNDO_WINDOW_MS,
+	type BankTransactionCategory,
+	type BankTransactionUndoReference,
+} from '@wisp/contracts';
 import {type EntityManager, IsNull} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
@@ -15,16 +19,28 @@ import {CorrectionUndo} from './correction-undo.entity';
 export type Correction =
 	{kind: 'CATEGORY'} | {kind: 'TAG'; tagId: string} | {kind: 'LEFT_OUT_OF_TOTALS'; leftOutOfTotals: boolean};
 
-export const UNDO_WINDOW_MS = 60 * 60 * 1000;
+export const UNDO_WINDOW_MS = BANK_TRANSACTION_UNDO_WINDOW_MS;
 
 export const REFERENCE_KEPT_MS = 24 * 60 * 60 * 1000;
 
+export function undoWindowEnd(createdAt: Date): Date {
+	return new Date(createdAt.getTime() + UNDO_WINDOW_MS);
+}
+
 export function undoWindowEnded(createdAt: Date, now: Date): boolean {
-	return createdAt.getTime() + UNDO_WINDOW_MS <= now.getTime();
+	return undoWindowEnd(createdAt) <= now;
 }
 
 export function canBeUndone({restored, replacedAt, createdAt}: CorrectionUndo, now: Date): boolean {
 	return restored === null && replacedAt === null && !undoWindowEnded(createdAt, now);
+}
+
+export type CorrectionSave = {id: string; hash: string};
+
+export type SavedCorrection = {updated: number} & BankTransactionUndoReference;
+
+export function undoReference({id, createdAt}: Pick<CorrectionUndo, 'id' | 'createdAt'>) {
+	return {undoId: id, undoableUntil: undoWindowEnd(createdAt).toISOString()};
 }
 
 export type CorrectedRowRole = 'CHOICE' | 'APPLIED' | 'RECHECKED';
@@ -80,17 +96,23 @@ export async function recordCorrection(
 	ownerId: Account['id'],
 	correction: Correction,
 	rows: ReadonlyArray<CorrectedRow | CorrectedCategoryRow>,
-	{changesFollow = false}: {changesFollow?: boolean} = {},
-): Promise<CorrectionUndo['id'] | undefined> {
-	if (rows.length === 0 && !changesFollow) return undefined;
+	{changesFollow = false, save}: {changesFollow?: boolean; save?: CorrectionSave} = {},
+): Promise<SavedCorrection> {
+	const saved = {saveId: save?.id, saveHash: save?.hash};
+	if (rows.length === 0 && !changesFollow) {
+		if (save) await manager.getRepository(CorrectionUndo).insert({accountId: ownerId, restored: 0, ...saved});
+		return {updated: 0};
+	}
 	await deleteRecordedRows(manager, ownerId);
 	await manager
 		.getRepository(CorrectionUndo)
 		.update({accountId: ownerId, replacedAt: IsNull()}, {replacedAt: () => 'now()', correction: null});
-	const {identifiers} = await manager.getRepository(CorrectionUndo).insert({accountId: ownerId, correction});
-	const [{id}] = identifiers as Array<Pick<CorrectionUndo, 'id'>>;
-	await addCorrectedRows(manager, ownerId, id, rows);
-	return id;
+	const {generatedMaps} = await manager
+		.getRepository(CorrectionUndo)
+		.insert({accountId: ownerId, correction, ...saved});
+	const [recorded] = generatedMaps as Array<Pick<CorrectionUndo, 'id' | 'createdAt'>>;
+	const updated = await addCorrectedRows(manager, ownerId, recorded.id, rows);
+	return {updated, ...undoReference(recorded)};
 }
 
 export async function addCorrectedRows(
@@ -98,8 +120,8 @@ export async function addCorrectedRows(
 	ownerId: Account['id'],
 	undoId: CorrectionUndo['id'],
 	rows: ReadonlyArray<CorrectedRow | CorrectedCategoryRow>,
-): Promise<void> {
-	if (rows.length === 0) return;
+): Promise<number> {
+	if (rows.length === 0) return 0;
 	const {rows: added} = await rawQuery(
 		manager,
 		`INSERT INTO "correction_undo_rows" ("undoId", "transactionId", "role", "category", "inputHash", "before")
@@ -118,6 +140,7 @@ export async function addCorrectedRows(
 		.where({id: undoId, accountId: ownerId})
 		.setParameters({added: added.length})
 		.execute();
+	return added.length;
 }
 
 export async function findCorrection(

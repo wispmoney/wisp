@@ -185,7 +185,14 @@ test('a category chosen for an uncategorized row in the rail, with its similar t
   await expect(transactionRow(page, 'Example Shop 2').root).toHaveCount(0);
   await expect(details.category).toContainText('Groceries');
   expect(writes).toEqual([
-    {id: ids[1], body: {category: 'GROCERIES', applyToTransactionIds: [ids[4]]}},
+    {
+      id: ids[1],
+      body: {
+        category: 'GROCERIES',
+        applyToTransactionIds: [ids[4]],
+        saveId: expect.any(String) as unknown,
+      },
+    },
   ]);
   await expect(list.rows).toHaveCount(1);
   await expect(transactionsUncategorized(page, 1)).toBeVisible();
@@ -518,7 +525,12 @@ test.describe('on a touch phone', () => {
       .tap();
     await expect(list.rows).toHaveCount(0);
     expect(writes.filter(({id}) => id === 'bulk-category').map(({body}) => body)).toEqual([
-      {transactionIds: [last], category: 'GROCERIES', scope: 'SELECTED'},
+      {
+        transactionIds: [last],
+        category: 'GROCERIES',
+        scope: 'SELECTED',
+        saveId: expect.any(String) as unknown,
+      },
     ]);
   });
 });

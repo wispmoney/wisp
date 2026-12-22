@@ -5,6 +5,7 @@ import {createOwner} from '../../utils/owner';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddCorrectionUndos20261217090000';
+const LATER_COLUMNS_MIGRATION = 'AddCorrectionSaves20261222090000';
 
 describe('AddCorrectionUndos migration', () => {
 	it('adds the undo tables as the entities describe them, changes no other table, and runs again without a write', async () => {
@@ -58,6 +59,7 @@ describe('AddCorrectionUndos migration', () => {
 		};
 		await runner.startTransaction();
 		try {
+			await ds.migrations.find(({name}) => name === LATER_COLUMNS_MIGRATION)!.down(runner);
 			const fromEntities = await schema();
 			const fingerprintOthers = await fingerprinterOverPreMigrationColumns(
 				runner,

@@ -24,7 +24,7 @@ import {HttpError, api, errorCode, wasToasted} from '@/utils/api';
 import type {BankTransactionFilterParams} from '../types/bank-transaction';
 import {dashboardQueryKeys} from './aggregate-query-keys';
 import {bankQueryKeys} from './query-keys';
-import {writeTransactions} from './transaction-writes';
+import {sendCorrection, writeTransactions} from './transaction-writes';
 import {listTotalsQueryOptions} from './use-bank-transaction-ledger';
 
 const tagQueryKeys = {all: ['tags'] as const};
@@ -136,12 +136,14 @@ export const useBulkTag = () => {
     HttpError,
     BankTransactionBulkTagUpdate
   >({
-    mutationFn: (body) =>
-      writeTransactions(queryClient, {
+    mutationFn: (body) => {
+      const ids = body.transactionIds ?? 'any';
+      return writeTransactions(queryClient, {
         kind: 'tags',
-        ids: body.transactionIds ?? 'any',
-        send: () => api.patch<BankTransactionBulkTagResult>('/bank-transactions/bulk-tag', body),
-      }),
+        ids,
+        send: () => sendCorrection(queryClient, {path: '/bank-transactions/bulk-tag', ids, body}),
+      });
+    },
     onSuccess: () => refreshTagged(queryClient),
   });
   return {bulkTag: mutateAsync, isPending};

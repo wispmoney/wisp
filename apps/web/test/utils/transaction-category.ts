@@ -1,4 +1,5 @@
 import type {Page} from '@playwright/test';
+import type {BankTransactionCategoryUpdate} from '@wisp/contracts';
 
 import {expect} from '../fixtures';
 
@@ -22,11 +23,11 @@ export function recordSavedCategoryWrites(page: Page) {
     const match = new URL(response.url()).pathname.match(
       /\/bank-transactions\/([\da-f-]{36})\/category$/,
     );
-    if (response.request().method() === 'PATCH' && match && response.ok())
-      writes.push({
-        id: match[1],
-        ...(response.request().postDataJSON() as Omit<CategoryWrite, 'id'>),
-      });
+    if (response.request().method() !== 'PATCH' || !match || !response.ok()) return;
+    const {category, applyToTransactionIds} = response
+      .request()
+      .postDataJSON() as BankTransactionCategoryUpdate;
+    writes.push({id: match[1], category, applyToTransactionIds});
   });
   return writes;
 }

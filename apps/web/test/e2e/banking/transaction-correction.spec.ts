@@ -12,7 +12,6 @@ import {
   errorReply,
   fulfillJson,
   holdRequests,
-  loseConnection,
   rateLimited,
 } from '../../utils/api-mocks';
 import {animationsSettled, boxOf, layoutShifts, scrollUnderFinger} from '../../utils/layout';
@@ -262,83 +261,6 @@ test('a refused correction keeps the draft, says once that nothing changed, and 
   expect(await stored(page, ids.slice(0, 2))).toEqual([MANUAL, FOLLOWED]);
 });
 
-test('when the connection drops before a correction arrives, Wisp says nothing was changed and keeps the draft', async ({
-  page,
-  bankData,
-}) => {
-  const {ids, details} = await reviewWithSecondTicked(page, bankData);
-  await loseConnection(page, correctionUrl(ids[0]));
-  await details.button('Update 2 transactions').click();
-  await expect(details.root.getByRole('alert')).toHaveText(
-    "Couldn't save the change. Nothing was changed.",
-  );
-  await expect(details.similar.getByRole('checkbox', {name: /-€8\.10/})).toBeChecked();
-});
-
-test('when only the answer to a correction is lost, Wisp finds it saved', async ({
-  page,
-  bankData,
-}) => {
-  const {ids, details} = await reviewWithSecondTicked(page, bankData);
-  const release = await holdRequests(page, correctionUrl(ids[0]), {
-    serverFirst: true,
-    then: (route) => route.abort('internetdisconnected'),
-  });
-  try {
-    await details.button('Update 2 transactions').click();
-    await expect.poll(() => release.held.length).toBe(1);
-  } finally {
-    release();
-  }
-  await expect(details.step).toHaveText('Transaction');
-  await expect(details.category).toContainText('Groceries');
-  expect(await stored(page, ids.slice(0, 1))).toEqual([MANUAL]);
-});
-
-test('when checking on a lost correction fails too, Wisp keeps offering to check until it finds it saved', async ({
-  page,
-  bankData,
-}) => {
-  const {ids, details} = await reviewWithSecondTicked(page, bankData);
-  let failing = true;
-  let wispAnswers = false;
-  await loseConnection(page, `**/bank-transactions/${ids[0]}`, {when: () => failing});
-  await loseConnection(page, '**/health', {when: () => !wispAnswers});
-  const release = await holdRequests(page, correctionUrl(ids[0]), {
-    serverFirst: true,
-    then: (route) => route.abort('internetdisconnected'),
-  });
-  const alert = details.root.getByRole('alert');
-  const unknown = "Can't reach Wisp to check whether the change was saved.";
-  const reconnect = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  const check = details.button("Couldn't confirm · Check again");
-  try {
-    await details.button('Update 2 transactions').click();
-    await expect.poll(() => release.held.length).toBe(1);
-  } finally {
-    release();
-  }
-  await expect(alert).toHaveText(unknown);
-  await expect(details.button('Offline · Connect to check')).toBeDisabled();
-  await expect(details.button('Offline · Connect to check')).toHaveCSS('opacity', '1');
-  wispAnswers = true;
-  await reconnect();
-  const failedCheck = page.waitForEvent('requestfailed', (request) =>
-    request.url().endsWith(`/bank-transactions/${ids[0]}`),
-  );
-  await check.click();
-  await failedCheck;
-  await expect(check).toBeEnabled();
-  await expect(alert).toHaveText(unknown);
-  expect(await countAfterToasts(page, toasts(page))).toBe(0);
-
-  failing = false;
-  await check.click();
-  await expect(details.step).toHaveText('Transaction');
-  await expect(details.category).toContainText('Groceries');
-  expect(await stored(page, ids.slice(0, 2))).toEqual([MANUAL, FOLLOWED]);
-});
-
 const NOT_REFRESHED = "Saved. Couldn't refresh the rest.";
 
 test('a saved correction shows as saved even when refreshing the list fails, and Try again refreshes it', async ({
@@ -371,21 +293,6 @@ test('a corrected transaction opened again offers no Undo', async ({page, bankDa
   await expect(details.category).toHaveText('CategoryGroceries');
   await expect(details.undo).toHaveCount(0);
 });
-
-for (const {reason, second} of [
-  {reason: 'is left out of totals', second: {leftOutOfTotals: true}},
-  {reason: 'is dated after today', second: {bookingDate: '2026-12-20'}},
-])
-  test(`a ticked similar transaction that ${reason} moves no spending in the preview`, async ({
-    page,
-    bankData,
-  }) => {
-    const {details} = await reviewWithSecondTicked(page, bankData, second);
-    await expect(details.button('Update 2 transactions')).toBeVisible();
-    await expect(details.effect).toContainText(
-      'Uncategorized€66.70 becomes €54.30Groceries€0.00 becomes €12.40',
-    );
-  });
 
 for (const {when, bookingDate} of [
   {when: 'later this month', bookingDate: '2026-12-20'},
@@ -514,15 +421,18 @@ test('a correction that sends similar transactions back to automatic categorizat
       total: 640,
       transactions: ids.slice(1, 3).map((id, index) => ({
         id,
+        date: '2026-12-05',
         transactionDate: null,
         bookingDate: '2026-12-05',
         displayDescription: BAKERY,
         amount: `-${index + 5}.00000000`,
         currency: 'EUR',
+        amountInBaseCurrency: `-${index + 5}.00`,
         category: 'GROCERIES',
         categoryStatus: 'COMPLETED',
         categorySource: 'HISTORY',
         leftOutOfTotals: false,
+        bankAccountHidden: false,
       })),
     }),
   );

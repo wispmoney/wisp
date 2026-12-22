@@ -335,15 +335,18 @@ export type BankTransactionCategoryImpactQuery = {category: BankTransactionCateg
 export type BankTransactionCategoryImpactTransaction = Pick<
 	BankTransaction,
 	| 'id'
+	| 'date'
 	| 'transactionDate'
 	| 'bookingDate'
 	| 'displayDescription'
 	| 'amount'
 	| 'currency'
+	| 'amountInBaseCurrency'
 	| 'category'
 	| 'categoryStatus'
 	| 'categorySource'
 	| 'leftOutOfTotals'
+	| 'bankAccountHidden'
 >;
 
 export const MANUAL_CATEGORY_FOLLOW_UP_ACTIONS = ['APPLY', 'RECHECK'] as const;
@@ -364,12 +367,24 @@ export type BankTransactionCategoryImpact = {
 	total: number;
 };
 
+/** How long the owner's newest correction can be undone. */
+export const BANK_TRANSACTION_UNDO_WINDOW_MS = 60 * 60 * 1000;
+
 /**
- * In the answer of a correction that can be undone: send `undoId` to `POST /bank-transactions/undo/:undoId` to take the
- * whole correction back. Absent when the request changed nothing and nothing is left to change; present while follow-ups
- * wait for a retry, even when no transaction changed yet. Only the owner's newest correction can be undone, for one hour.
+ * In the answer of a correction that can be undone: send `undoId` to `POST /bank-transactions/undo/:undoId` before
+ * `undoableUntil` (ISO 8601) to take the whole correction back. Both absent when the request changed nothing and nothing
+ * is left to change; present while follow-ups wait for a retry, even when no transaction changed yet. Only the owner's
+ * newest correction can be undone.
  */
-export type BankTransactionUndoReference = {undoId?: string};
+export type BankTransactionUndoReference = {undoId?: string; undoableUntil?: string};
+
+/**
+ * In the body of a correction that can be undone: an id the client makes for one save and sends again with every retry
+ * of it. A repeat changes nothing and answers with the first save's result, without the undo reference once that change
+ * was undone, replaced or is past its hour. Remembered for a day after that hour. The same id with a different request
+ * is refused (409, `save_id_reused`). Without one, every request is a new save.
+ */
+export type BankTransactionSaveReference = {saveId?: string};
 
 /**
  * `POST /bank-transactions/undo/:undoId`: how many of the transactions the correction changed are back to what they were,
@@ -393,10 +408,13 @@ export type BankTransactionCategoryUpdate = {
 	category: BankTransactionCategory;
 	/** The category-impact rows the owner confirmed should follow the correction. */
 	applyToTransactionIds?: string[];
-};
+} & BankTransactionSaveReference;
 
-/** `PATCH /bank-transactions/:id/category`: the updated row. Undoing also takes back the rows that followed it. */
-export type BankTransactionCategoryUpdateResult = BankTransaction & BankTransactionUndoReference;
+/**
+ * `PATCH /bank-transactions/:id/category`: the row as it is now, and how many rows the save changed, the ones that
+ * followed it included. Undoing also takes those back.
+ */
+export type BankTransactionCategoryUpdateResult = BankTransaction & {updated: number} & BankTransactionUndoReference;
 
 /** Most picked rows one bulk action takes; a selection by the list's filter has no limit. */
 export const BANK_TRANSACTION_BULK_MAX_IDS = 500;
@@ -437,9 +455,12 @@ export type BankTransactionBulkCategoryScope = (typeof BANK_TRANSACTION_BULK_CAT
 /** `PATCH /bank-transactions/bulk-category` body. */
 export type BankTransactionBulkCategoryUpdate = BankTransactionBulkCategoryPreviewRequest & {
 	scope: BankTransactionBulkCategoryScope;
-};
+} & BankTransactionSaveReference;
 
-/** `PATCH /bank-transactions/bulk-category`: how many rows the write changed, the selection included. */
+/**
+ * `PATCH /bank-transactions/bulk-category`: how many rows the write changed, selected or following. A row that already
+ * carries the category as the owner's choice is not.
+ */
 export type BankTransactionBulkCategoryResult = {updated: number} & BankTransactionUndoReference;
 
 /** `PATCH /bank-transactions/:id/own-transfer` body; `null` clears the owner's override. */
@@ -450,7 +471,8 @@ export type BankTransactionLeftOutOfTotalsUpdate = {leftOutOfTotals: boolean};
 
 /** `PATCH /bank-transactions/bulk-left-out-of-totals` body: leaves the selected rows out of totals, or counts them again. */
 export type BankTransactionBulkLeftOutOfTotalsUpdate = BankTransactionBulkSelection &
-	BankTransactionLeftOutOfTotalsUpdate;
+	BankTransactionLeftOutOfTotalsUpdate &
+	BankTransactionSaveReference;
 
 /** `PATCH /bank-transactions/bulk-left-out-of-totals`: how many selected rows the write changed; rows already so are not. */
 export type BankTransactionBulkLeftOutOfTotalsResult = {updated: number} & BankTransactionUndoReference;
@@ -474,7 +496,9 @@ export const BANK_TRANSACTION_MAX_TAGS = 20;
 export type BankTransactionTagsUpdate = {tagIds: string[]};
 
 /** `PATCH /bank-transactions/bulk-tag` body: adds one of the owner's tags to the selected rows. */
-export type BankTransactionBulkTagUpdate = BankTransactionBulkSelection & {tagId: string};
+export type BankTransactionBulkTagUpdate = BankTransactionBulkSelection & {
+	tagId: string;
+} & BankTransactionSaveReference;
 
 /** `PATCH /bank-transactions/bulk-tag`: how many selected rows the write tagged; rows carrying the tag already are not. */
 export type BankTransactionBulkTagResult = {updated: number} & BankTransactionUndoReference;
@@ -502,7 +526,9 @@ export const REUSABLE_MANUAL_CATEGORIES = BANK_TRANSACTION_CATEGORIES.filter(
 	(category): category is Exclude<BankTransactionCategory, 'NEEDS_REVIEW'> => category !== 'NEEDS_REVIEW',
 );
 
-export const bankTransactionCategoryUpdateSchema = z.object({
+const saveReferenceFields = z.object({saveId: nullAsMissing(z.uuidv4())});
+
+export const bankTransactionCategoryUpdateSchema = saveReferenceFields.extend({
 	category: z.enum(BANK_TRANSACTION_CATEGORIES),
 	applyToTransactionIds: nullAsMissing(z.array(z.uuidv4()).max(MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS)),
 }) satisfies z.ZodType<BankTransactionCategoryUpdate>;
@@ -533,7 +559,10 @@ export const bankTransactionBulkCategoryPreviewRequestSchema = withOneSelection(
 ) satisfies z.ZodType<BankTransactionBulkCategoryPreviewRequest>;
 
 export const bankTransactionBulkCategoryUpdateSchema = withOneSelection(
-	bulkCategoryFields.extend({scope: z.enum(BANK_TRANSACTION_BULK_CATEGORY_SCOPES)}),
+	bulkCategoryFields.extend({
+		scope: z.enum(BANK_TRANSACTION_BULK_CATEGORY_SCOPES),
+		...saveReferenceFields.shape,
+	}),
 ) satisfies z.ZodType<BankTransactionBulkCategoryUpdate>;
 
 export const bankTransactionOwnTransferUpdateSchema = z.object({
@@ -545,7 +574,7 @@ export const bankTransactionLeftOutOfTotalsUpdateSchema = z.object({
 }) satisfies z.ZodType<BankTransactionLeftOutOfTotalsUpdate>;
 
 export const bankTransactionBulkLeftOutOfTotalsUpdateSchema = withOneSelection(
-	bulkSelectionFields.extend(bankTransactionLeftOutOfTotalsUpdateSchema.shape),
+	bulkSelectionFields.extend({...bankTransactionLeftOutOfTotalsUpdateSchema.shape, ...saveReferenceFields.shape}),
 ) satisfies z.ZodType<BankTransactionBulkLeftOutOfTotalsUpdate>;
 
 export const bankTransactionNoteUpdateSchema = z.object({
@@ -562,11 +591,14 @@ export const bankTransactionTagsUpdateSchema = z.object({
 }) satisfies z.ZodType<BankTransactionTagsUpdate>;
 
 export const bankTransactionBulkTagUpdateSchema = withOneSelection(
-	bulkSelectionFields.extend({tagId: z.uuidv4()}),
+	bulkSelectionFields.extend({tagId: z.uuidv4(), ...saveReferenceFields.shape}),
 ) satisfies z.ZodType<BankTransactionBulkTagUpdate>;
 
-/** Why a transaction request answered 404: a transaction, or the change to undo, isn't the owner's. */
-export type BankTransactionErrorCode = 'transaction_not_found' | 'change_not_found';
+/**
+ * Why a transaction request was refused: a transaction, or the change to undo, isn't the owner's (404), or a `saveId`
+ * came back with a different request (409).
+ */
+export type BankTransactionErrorCode = 'transaction_not_found' | 'change_not_found' | 'save_id_reused';
 
 export const BANK_TRANSACTION_ERROR_COPY = {
 	transaction_not_found: {
@@ -578,4 +610,5 @@ export const BANK_TRANSACTION_ERROR_COPY = {
 export const BANK_TRANSACTION_ERROR_MESSAGES: Record<BankTransactionErrorCode, string> = {
 	...errorMessages(BANK_TRANSACTION_ERROR_COPY),
 	change_not_found: "Couldn't find this change.",
+	save_id_reused: 'This saveId belongs to a different request. Send a new saveId with each new change.',
 };

@@ -41,14 +41,14 @@ const updated = (changed: number) =>
   `${changed} ${changed === 1 ? 'transaction' : 'transactions'} updated`;
 
 export function correctionAnnouncement(undo: UndoState) {
-  if (undo.kind === 'ready') return updated(undo.ids.length);
+  if (undo.kind === 'ready' && undo.updated > 0) return updated(undo.updated);
   if (undo.kind === 'done' && undo.skipped === 0) return 'Change undone';
   return null;
 }
 
 export function correctionFlash(undo: UndoState) {
-  if (undo.kind === 'ready')
-    return undo.ids.length > 1 && undo.ids.length < 100 ? `${undo.ids.length} updated` : 'Updated';
+  if (undo.kind === 'ready' && undo.updated > 0)
+    return undo.updated > 1 && undo.updated < 100 ? `${undo.updated} updated` : 'Updated';
   if (undo.kind === 'done' && undo.skipped === 0) return 'Undone';
   return null;
 }

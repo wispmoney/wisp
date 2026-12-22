@@ -4,15 +4,18 @@ import {expect, test} from 'vitest';
 import {dashboardQueryKeys} from '../../src/features/banking/api/aggregate-query-keys';
 import {bankQueryKeys} from '../../src/features/banking/api/query-keys';
 import type {BankTransactionFilterParams} from '../../src/features/banking/types/bank-transaction';
+import * as apiModule from '../../src/utils/api';
 import {createHookHarness} from '../utils/hook-harness';
 
 function mutationHarness(response: Record<string, unknown>, reject = false) {
   const request = () =>
-    reject ? Promise.reject(new Error('Synthetic mutation failure')) : Promise.resolve(response);
+    reject
+      ? Promise.reject(new apiModule.HttpError(422, 'Synthetic mutation failure'))
+      : Promise.resolve(response);
   const {client, renderHook} = createHookHarness({
     '@/utils/api': {
+      ...apiModule,
       api: {patch: request, delete: request},
-      wasToasted: () => false,
       getSessionSignal: () => new AbortController().signal,
     },
     sonner: {

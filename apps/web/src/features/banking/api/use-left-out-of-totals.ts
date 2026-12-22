@@ -9,7 +9,7 @@ import type {
 import {HttpError, api} from '@/utils/api';
 
 import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
-import {writeTransactions} from './transaction-writes';
+import {sendCorrection, writeTransactions} from './transaction-writes';
 
 export const useUpdateLeftOutOfTotals = () => {
   const queryClient = useQueryClient();
@@ -40,16 +40,19 @@ export const useUpdateBulkLeftOutOfTotals = () => {
     HttpError,
     BankTransactionBulkLeftOutOfTotalsUpdate
   >({
-    mutationFn: (body) =>
-      writeTransactions(queryClient, {
+    mutationFn: (body) => {
+      const ids = body.transactionIds ?? 'any';
+      return writeTransactions(queryClient, {
         kind: 'totals',
-        ids: body.transactionIds ?? 'any',
+        ids,
         send: () =>
-          api.patch<BankTransactionBulkLeftOutOfTotalsResult>(
-            '/bank-transactions/bulk-left-out-of-totals',
+          sendCorrection(queryClient, {
+            path: '/bank-transactions/bulk-left-out-of-totals',
+            ids,
             body,
-          ),
-      }),
+          }),
+      });
+    },
     onSuccess: () => invalidateBankDerivedData(queryClient),
   });
   return {updateBulkLeftOutOfTotals: mutateAsync, isPending};

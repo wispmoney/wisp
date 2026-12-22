@@ -15,6 +15,7 @@ import {Button} from '@/components/ui/button';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {wasToasted} from '@/utils/api';
 
+import {NO_CHANGES, UnconfirmedSaveError, saveFailure} from '../api/transaction-writes';
 import {useUpdateBulkCategory} from '../api/use-bulk-category';
 import {useEscapeBeforeSheet} from '../use-escape-before-sheet';
 import {formatBankTransactionCategory, formatBankTransactionCompactDate} from '../utils/formatters';
@@ -43,7 +44,7 @@ export function BulkCategoryStep({
   onCancel: () => void;
 }) {
   const {updateBulkCategory, isPending} = useUpdateBulkCategory();
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<'refused' | 'unconfirmed' | null>(null);
   const [saving, setSaving] = useState<BankTransactionBulkCategoryScope | null>(null);
   const titleId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -64,16 +65,20 @@ export function BulkCategoryStep({
   const older = preview.total - rows.length;
 
   const apply = async (scope: BankTransactionBulkCategoryScope) => {
-    setFailed(false);
+    setFailure(null);
     setSaving(scope);
     try {
       const {updated} = await updateBulkCategory({...selection, category, scope});
-      toast.success(`Changed ${updated} to ${label}`);
+      toast.success(updated > 0 ? `Changed ${updated} to ${label}` : NO_CHANGES);
       onDone();
     } catch (error) {
       if (wasToasted(error)) return;
-      if (shownRef.current) setFailed(true);
-      else toast.error("Couldn't save the categories. Nothing changed. Try again.");
+      if (shownRef.current)
+        setFailure(error instanceof UnconfirmedSaveError ? 'unconfirmed' : 'refused');
+      else
+        toast.error(
+          saveFailure(error, "Couldn't save the categories. Nothing changed. Try again."),
+        );
     } finally {
       setSaving(null);
     }
@@ -132,7 +137,7 @@ export function BulkCategoryStep({
                       </span>
                     </span>
                     <span className='block text-body-small text-muted-foreground'>
-                      {formatBankTransactionCompactDate(row.transactionDate ?? row.bookingDate)} ·{' '}
+                      {formatBankTransactionCompactDate(row.date)} ·{' '}
                       {formatBankTransactionCategory(row.category)}
                       {row.action === 'RECHECK' && ' · AI re-checks'}
                     </span>
@@ -149,11 +154,19 @@ export function BulkCategoryStep({
         )}
       </ScrollArea>
       <footer className='grid shrink-0 gap-2 border-t p-5'>
-        {failed && (
+        {failure && (
           <Alert variant='destructive' role='alert'>
             <CircleAlert aria-hidden='true' />
-            <AlertTitle>Couldn&apos;t save the categories</AlertTitle>
-            <AlertDescription>Nothing changed. Try again.</AlertDescription>
+            <AlertTitle>
+              {failure === 'unconfirmed'
+                ? "Couldn't confirm the change"
+                : "Couldn't save the categories"}
+            </AlertTitle>
+            <AlertDescription>
+              {failure === 'unconfirmed'
+                ? 'Try again to check whether it was saved.'
+                : 'Nothing changed. Try again.'}
+            </AlertDescription>
           </Alert>
         )}
         {rows.length > 0 ? (
