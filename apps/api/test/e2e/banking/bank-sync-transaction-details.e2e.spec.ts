@@ -418,5 +418,12 @@ describe('Transaction details from a bank sync', () => {
 			categorySource: 'AI',
 			categoryStatus: 'COMPLETED',
 		});
+		const described = {description: 'A'.repeat(81), displayDescription: 'Updated Counterparty'};
+		const detail = await agent.get(`/bank-transactions/${firstPersistedTransaction.id}`).expect(200);
+		expect(detail.body).toMatchObject(described);
+		const summaries = await agent.get(`/bank-connections/${connection.id}/transactions?limit=5`).expect(200);
+		expect(
+			summaries.body.transactions.find(({id}: {id: string}) => id === firstPersistedTransaction.id),
+		).toMatchObject(described);
 	});
 });
