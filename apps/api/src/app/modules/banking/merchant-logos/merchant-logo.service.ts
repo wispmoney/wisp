@@ -22,6 +22,8 @@ import {BankTransactionCategorizationUnavailableError} from '../categorization/b
 import {
 	MerchantIdentification,
 	MerchantIdentificationInput,
+	MerchantSiteCheckInput,
+	MerchantSiteVerdict,
 } from '../categorization/bank-transaction-categorization.types';
 import {
 	getMerchantKeyName,
@@ -31,12 +33,14 @@ import {
 import {AiLimitsService} from '../categorization/limits/ai-limits.service';
 import {ClaudeBankTransactionCategorizationProvider} from '../categorization/providers/claude-bank-transaction-categorization.provider';
 import merchantContract from '../categorization/providers/claude-merchant-contract.json';
+import siteContract from '../categorization/providers/claude-merchant-site-contract.json';
 import {merchantLogoNotFound} from '../errors/banking.error';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {LogoDevClient} from './logo-dev.client';
 import {toMerchantDomain} from './merchant-domain';
 import {findLogoColor} from './merchant-logo-color';
 import {
+	CHECK_MERCHANT_SITES_JOB,
 	FETCH_MERCHANT_LOGO_JOB,
 	FILL_MERCHANT_LOGO_COLORS_JOB,
 	IDENTIFY_MERCHANTS_JOB,
@@ -56,6 +60,7 @@ import {
 	isAdvertPicture,
 	isDomainSaleAddress,
 	isPlatformDefaultIcon,
+	needsSiteCheck,
 	parseHomepage,
 	parseManifestIcons,
 } from './merchant-site';
@@ -64,7 +69,9 @@ import {MERCHANT_STATUSES, Merchant} from './merchant.entity';
 
 export type IdentifyMerchantsJobData = {merchantIds: string[]};
 export type FetchMerchantLogoJobData = {logoId: string};
-export type MerchantLogoJobData = IdentifyMerchantsJobData | FetchMerchantLogoJobData | Record<string, never>;
+export type CheckMerchantSitesJobData = {accountId: string};
+export type MerchantLogoJobData =
+	IdentifyMerchantsJobData | FetchMerchantLogoJobData | CheckMerchantSitesJobData | Record<string, never>;
 
 const BATCH_SIZE = merchantContract.maxMerchants;
 const COLOR_BATCH_SIZE = 20;
@@ -89,10 +96,25 @@ function failedFetchStatus(keepStored: boolean, parked: boolean, exhausted: bool
 }
 
 type OpenedPage = {homepage: Homepage | null; parked: boolean};
+type SiteText = Pick<MerchantLogo, 'siteNames' | 'siteDescription' | 'siteLanguage'>;
 type SourcedIcon = MerchantLogoImage & {source: string};
 
 function largerIcon(current: SourcedIcon | null, candidate: SourcedIcon | null): SourcedIcon | null {
 	return candidate && candidate.size > (current?.size ?? 0) ? candidate : current;
+}
+
+function siteTextOf(homepage: Homepage | null): SiteText {
+	return {
+		siteNames: homepage?.names ?? [],
+		siteDescription: homepage?.description ?? null,
+		siteLanguage: homepage?.language ?? null,
+	};
+}
+
+function siteTextVersion({siteNames, siteDescription, siteLanguage}: SiteText): string {
+	return createHash('sha256')
+		.update(JSON.stringify([siteNames, siteDescription, siteLanguage]))
+		.digest('hex');
 }
 
 function oneAccountPerCall(merchants: Merchant[]): Merchant[] {
@@ -168,6 +190,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			take: 200,
 		});
 		for (const {id} of due) await this.enqueueLogo(id);
+		await this.enqueueDueSiteChecks();
 		await this.enqueueSafely(FILL_MERCHANT_LOGO_COLORS_JOB);
 	}
 
@@ -221,6 +244,9 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 						domain,
 						domainConfident: !!domain && result.domainConfident,
 						logoId: logo?.id ?? null,
+						siteVerdict: null,
+						checkedSiteTextVersion: null,
+						attempts: 0,
 						retryAfter: null,
 					},
 				);
@@ -234,7 +260,17 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 						.execute();
 			});
 			if (logo?.status === PENDING) await this.enqueueLogo(logo.id);
+			if (logo?.status === READY) await this.enqueueDueSiteChecks(logo.id);
 		}
+	}
+
+	async checkSites(accountId: string): Promise<void> {
+		if (!this.canAcquire()) return;
+		const due = await this.dueSiteChecks().andWhere('merchant.accountId = :accountId', {accountId}).getMany();
+		for (const clear of due.filter((merchant) => !needsSiteCheck(merchant)))
+			await this.settleSiteCheck(clear, null);
+		for (const batch of chunkArray(due.filter(needsSiteCheck), siteContract.maxMerchants))
+			if (!(await this.askAboutSites(accountId, batch))) return;
 	}
 
 	async fetchLogo(logoId: string): Promise<void> {
@@ -272,6 +308,14 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 			}
 		}
 		const now = new Date();
+		const siteText = keepConfirmed ? logo : siteTextOf(homepage);
+		const site = {
+			homepageLoaded: !!homepage || keepConfirmed,
+			siteNames: siteText.siteNames,
+			siteDescription: siteText.siteDescription,
+			siteLanguage: siteText.siteLanguage,
+			siteTextVersion: siteTextVersion(siteText),
+		};
 		if (icon) {
 			const refreshMs = askLogoDevAfterMs ?? (homepage ? READY_REFRESH_MS : MISSING_RECHECK_MS);
 			const version = createHash('sha256').update(icon.png).digest('hex');
@@ -284,18 +328,18 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 				sourceUrl: icon.source,
 				sourceSize: icon.size,
 				monochrome: icon.monochrome,
-				homepageLoaded: !!homepage || keepConfirmed,
-				siteNames: homepage?.names ?? (keepConfirmed ? logo.siteNames : []),
-				textNamesDomain: homepage?.textNamesDomain ?? (keepConfirmed && logo.textNamesDomain),
+				...site,
 				attempts: 0,
 				fetchedAt: now,
 				retryAfter: new Date(now.getTime() + refreshMs),
 			});
+			await this.enqueueDueSiteChecks(logo.id);
 			return;
 		}
 		const attempts = logo.attempts + 1;
 		const exhausted = attempts >= MAX_ATTEMPTS || parked;
 		await this.logos.update(logo.id, {
+			...site,
 			status: failedFetchStatus(keepStored, parked, exhausted),
 			attempts: exhausted ? 0 : attempts,
 			fetchedAt: now,
@@ -303,6 +347,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 				now.getTime() + (askLogoDevAfterMs ?? (exhausted ? MISSING_RECHECK_MS : RETRY_DELAYS_MS[attempts - 1])),
 			),
 		});
+		await this.enqueueDueSiteChecks(logo.id);
 	}
 
 	async fillColors(): Promise<void> {
@@ -438,6 +483,82 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 		}
 	}
 
+	private dueSiteChecks() {
+		return this.merchants
+			.createQueryBuilder('merchant')
+			.innerJoinAndSelect('merchant.logo', 'logo')
+			.where('merchant.status = :identified AND logo.status = :ready', {identified: IDENTIFIED, ready: READY})
+			.andWhere('logo.siteTextVersion IS DISTINCT FROM merchant.checkedSiteTextVersion')
+			.andWhere('(merchant.retryAfter IS NULL OR merchant.retryAfter <= :now)', {now: new Date()});
+	}
+
+	private async enqueueDueSiteChecks(logoId?: string): Promise<void> {
+		const due = this.dueSiteChecks().select('DISTINCT merchant.accountId', 'accountId');
+		if (logoId) due.andWhere('logo.id = :logoId', {logoId});
+		for (const {accountId} of await due.getRawMany<{accountId: string}>())
+			await this.queue.add(
+				CHECK_MERCHANT_SITES_JOB,
+				{accountId},
+				{jobId: `sites-${accountId}`, removeOnComplete: true, removeOnFail: true},
+			);
+	}
+
+	private async askAboutSites(accountId: string, merchants: readonly Merchant[]): Promise<boolean> {
+		if (await this.aiLimits.freePoolStopped(accountId)) return false;
+		const evidence = await this.evidenceRows(merchants);
+		const inputs: MerchantSiteCheckInput[] = [];
+		for (const merchant of merchants) {
+			const input = this.toIdentificationInput(merchant, evidence.get(merchant.key) ?? []);
+			if (input === WAITING) continue;
+			if (!input) {
+				await this.settleSiteCheck(merchant, null);
+				continue;
+			}
+			const {siteNames: names, siteDescription: description, siteLanguage: language} = merchant.logo!;
+			inputs.push({
+				correlationId: merchant.id,
+				name: input.name,
+				brand: merchant.brand!,
+				domain: merchant.domain!,
+				place: input.location,
+				site: {names, description, language},
+			});
+		}
+		if (!inputs.length) return true;
+		const byId = new Map(merchants.map((merchant) => [merchant.id, merchant]));
+		let results;
+		try {
+			results = await this.provider.checkMerchantSites(inputs, accountId);
+		} catch (error) {
+			if (error instanceof BankTransactionCategorizationUnavailableError) return false;
+			for (const {correlationId} of inputs) await this.recordFailedSiteCheck(byId.get(correlationId)!);
+			return true;
+		}
+		for (const {correlationId, verdict} of results) await this.settleSiteCheck(byId.get(correlationId)!, verdict);
+		return true;
+	}
+
+	private async settleSiteCheck(merchant: Merchant, verdict: MerchantSiteVerdict | null): Promise<void> {
+		await this.merchants.update(
+			{id: merchant.id, accountId: merchant.accountId},
+			{
+				...(verdict && {siteVerdict: verdict}),
+				checkedSiteTextVersion: merchant.logo!.siteTextVersion,
+				attempts: 0,
+				retryAfter: null,
+			},
+		);
+	}
+
+	private async recordFailedSiteCheck(merchant: Merchant): Promise<void> {
+		const attempts = merchant.attempts + 1;
+		if (attempts >= MAX_ATTEMPTS) return this.settleSiteCheck(merchant, null);
+		await this.merchants.update(
+			{id: merchant.id, accountId: merchant.accountId},
+			{attempts, retryAfter: new Date(Date.now() + RETRY_DELAYS_MS[attempts - 1])},
+		);
+	}
+
 	private async openHomepage(origin: string, domain: string): Promise<OpenedPage> {
 		const opened = await this.openPage(origin, domain);
 		const next = opened.homepage?.scriptRedirect;
@@ -452,7 +573,7 @@ export class MerchantLogoService implements OnApplicationBootstrap {
 				maxBytes: HOMEPAGE_BYTES,
 				truncate: true,
 			});
-			const homepage = parseHomepage(page.bytes.toString('utf8'), page.url, domain);
+			const homepage = parseHomepage(page.bytes.toString('utf8'), page.url);
 			return {homepage, parked: homepage.parked || isDomainSaleAddress(page.url, domain)};
 		} catch (error) {
 			const reached = error instanceof MerchantSiteError ? error.url : undefined;

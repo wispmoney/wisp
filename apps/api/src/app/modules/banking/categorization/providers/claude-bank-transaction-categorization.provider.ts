@@ -36,8 +36,11 @@ import {
 	BankTransactionCategorizationResult,
 	BankTransactionCategorizationSearchTrace,
 	MERCHANT_KINDS,
+	MERCHANT_SITE_VERDICTS,
 	MerchantIdentification,
 	MerchantIdentificationInput,
+	MerchantSiteCheck,
+	MerchantSiteCheckInput,
 } from '../bank-transaction-categorization.types';
 import {BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE} from '../categorization-queue.constants';
 import {CURRENCY_BY_COUNTRY} from '../country-currency';
@@ -45,6 +48,7 @@ import {BraveSearchBudget} from '../limits/brave-search-budget.service';
 import {BraveWebSearchClient, BraveWebSearchError} from './brave-web-search.client';
 import contract from './claude-categorization-contract.json';
 import merchantContract from './claude-merchant-contract.json';
+import siteContract from './claude-merchant-site-contract.json';
 
 const categorizationResponseSchema = z
 	.object({
@@ -107,12 +111,24 @@ const merchantIdentificationResponseSchema = z
 	})
 	.strict();
 
+const merchantSiteCheckResponseSchema = z
+	.object({
+		results: z.array(
+			z.object({correlationId: z.string().min(1), verdict: z.enum(MERCHANT_SITE_VERDICTS)}).strict(),
+		),
+	})
+	.strict();
+
 const {instructions: CATEGORIZATION_INSTRUCTIONS, schema: categorizationResponseJsonSchema} = contract;
 const CLAUDE_API = 'claude-api';
 type SearchTrace = Omit<BankTransactionCategorizationSearchTrace, 'evidenceType'>;
 
 type ClaudeClient = Pick<Anthropic, 'messages'>;
-type ApiCall = {kind: 'categorize' | 'merchant identification'; items: number; usage: AiUsageCall};
+type ApiCall = {
+	kind: 'categorize' | 'merchant identification' | 'merchant site check';
+	items: number;
+	usage: AiUsageCall;
+};
 type RequestInput = {correlationId: string};
 type ClaudeEffort = NonNullable<NonNullable<MessageCreateParamsNonStreaming['output_config']>['effort']>;
 const API_TIMEOUT_MS = 90_000;
@@ -277,6 +293,47 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 				}),
 			);
 			return this.parseMerchants(this.parseJson(text), merchants);
+		} catch (error) {
+			throw this.callFailed(error);
+		}
+	}
+
+	async checkMerchantSites(
+		merchants: readonly MerchantSiteCheckInput[],
+		accountId: string,
+	): Promise<readonly MerchantSiteCheck[]> {
+		if (merchants.length > siteContract.maxMerchants) throw this.invalidResponseError();
+		this.assertUniqueCorrelationIds(merchants);
+		if (!merchants.length) return [];
+		const input = {
+			merchants: merchants.map(({name, brand, domain, place, site}, index) => ({
+				correlationId: String(index),
+				name,
+				brand,
+				domain,
+				place,
+				site: {names: site.names, description: site.description, language: site.language},
+			})),
+		};
+		try {
+			const text = await this.callApi(
+				{
+					kind: 'merchant site check',
+					items: merchants.length,
+					usage: {accountId, kind: 'MERCHANT_SITE_CHECK'},
+				},
+				this.createRequest(siteContract.instructions, input, siteContract.schema, 16384, {
+					model: this.merchantModel,
+					effort: this.merchantEffort,
+				}),
+			);
+			const validation = merchantSiteCheckResponseSchema.safeParse(this.parseJson(text));
+			if (!validation.success) throw this.invalidResponseError();
+			this.assertAnswersEach(merchants, validation.data.results);
+			return validation.data.results.map(({correlationId, verdict}) => ({
+				correlationId: merchants[Number(correlationId)].correlationId,
+				verdict,
+			}));
 		} catch (error) {
 			throw this.callFailed(error);
 		}
@@ -476,13 +533,7 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 		const validation = merchantIdentificationResponseSchema.safeParse(parsed);
 		if (!validation.success) throw this.invalidResponseError();
 		const items = validation.data.merchants;
-		const ids = new Set(items.map(({correlationId}) => correlationId));
-		if (
-			items.length !== merchants.length ||
-			ids.size !== items.length ||
-			merchants.some((_, index) => !ids.has(String(index)))
-		)
-			throw this.invalidResponseError();
+		this.assertAnswersEach(merchants, items);
 		return items.map((item) => {
 			const named = item.kind === 'BUSINESS' || item.kind === 'PAYMENT_SERVICE';
 			const brand = named ? this.toBrandName(item.brand) : null;
@@ -522,6 +573,16 @@ export class ClaudeBankTransactionCategorizationProvider implements BankTransact
 				cache_control: {type: 'ephemeral'},
 			},
 		];
+	}
+
+	private assertAnswersEach(sent: readonly RequestInput[], answers: readonly RequestInput[]): void {
+		const ids = new Set(answers.map(({correlationId}) => correlationId));
+		if (
+			answers.length !== sent.length ||
+			ids.size !== answers.length ||
+			sent.some((_, index) => !ids.has(String(index)))
+		)
+			throw this.invalidResponseError();
 	}
 
 	private assertUniqueCorrelationIds(transactions: readonly RequestInput[]): void {

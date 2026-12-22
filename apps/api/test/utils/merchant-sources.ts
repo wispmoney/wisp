@@ -5,6 +5,8 @@ import {BankTransactionCategorizationUnavailableError} from '@modules/banking/ca
 import type {
 	MerchantIdentification,
 	MerchantIdentificationInput,
+	MerchantSiteCheckInput,
+	MerchantSiteVerdict,
 } from '@modules/banking/categorization/bank-transaction-categorization.types';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 import {LogoDevClient, type LogoDevResult} from '@modules/banking/merchant-logos/logo-dev.client';
@@ -114,6 +116,13 @@ const IDENTITIES: Record<string, Omit<MerchantIdentification, 'correlationId'>> 
 		domain: 'moved.example.test',
 		domainConfident: true,
 	},
+	'Example Mill': {
+		kind: 'BUSINESS',
+		brand: 'Example Mill',
+		company: 'Example Mill',
+		domain: 'mill.example.test',
+		domainConfident: false,
+	},
 	'Example Touch': {
 		kind: 'BUSINESS',
 		brand: 'Example Touch',
@@ -134,6 +143,7 @@ const LOGO_DEV: Record<string, LogoDevResult> = {
 	'shop.example.test': {status: 'found', url: `${LOGO_DEV_ASSET}shop?format=png&size=256`, size: 512},
 	'renewal.example.test': {status: 'found', url: `${LOGO_DEV_ASSET}renewal?format=png&size=256`, size: 512},
 	'moved.example.test': {status: 'found', url: `${LOGO_DEV_ASSET}shop?format=png&size=256`, size: 512},
+	'mill.example.test': {status: 'found', url: `${LOGO_DEV_ASSET}shop?format=png&size=256`, size: 512},
 	'walled.example.test': {status: 'found', url: `${LOGO_DEV_ASSET}walled?format=png&size=256`, size: 48},
 	'exampleshop.test': {status: 'later', retryAfterMs: DAY_MS},
 };
@@ -161,6 +171,7 @@ export async function mockMerchantSources() {
 	const advert = await gradientPicture(1200, 600);
 	const outages = {
 		identification: false,
+		siteChecks: null as Error | null,
 		hosts: new Set<string>(),
 		homepages: new Set<string>(),
 		redirects: new Map<string, string>(),
@@ -213,7 +224,9 @@ export async function mockMerchantSources() {
 		},
 		'https://other.example.test/': {
 			url: 'https://other.example.test/',
-			bytes: Buffer.from('<title>Unrelated Business</title>'),
+			bytes: Buffer.from(
+				'<html lang="de"><title>Unrelated Business</title><meta name="description" content="Rolled steel for industry">',
+			),
 		},
 		'https://exampletearoom.test/': {
 			url: 'https://franchise.example.test/',
@@ -240,6 +253,8 @@ export async function mockMerchantSources() {
 		},
 	};
 
+	const setPage = (url: string, html: string) => (sites[url] = {url, bytes: Buffer.from(html)});
+
 	const identify = jest
 		.spyOn(getApp().get(ClaudeBankTransactionCategorizationProvider), 'identifyMerchants')
 		.mockImplementation(async (inputs: readonly MerchantIdentificationInput[]) => {
@@ -254,6 +269,13 @@ export async function mockMerchantSources() {
 					domainConfident: false,
 				}),
 			}));
+		});
+	const verdicts = new Map<string, MerchantSiteVerdict>();
+	const checkSites = jest
+		.spyOn(getApp().get(ClaudeBankTransactionCategorizationProvider), 'checkMerchantSites')
+		.mockImplementation(async (inputs: readonly MerchantSiteCheckInput[]) => {
+			if (outages.siteChecks) throw outages.siteChecks;
+			return inputs.map(({correlationId, brand}) => ({correlationId, verdict: verdicts.get(brand) ?? 'UNCLEAR'}));
 		});
 	const findLogo = jest
 		.spyOn(getApp().get(LogoDevClient), 'findLogo')
@@ -272,14 +294,16 @@ export async function mockMerchantSources() {
 
 	function reset(): void {
 		outages.identification = false;
+		outages.siteChecks = null;
+		verdicts.clear();
 		outages.hosts.clear();
 		outages.homepages.clear();
 		outages.redirects.clear();
 		outages.logoDevAnswers.clear();
-		for (const spy of [identify, findLogo, fetch]) spy.mockClear();
+		for (const spy of [identify, checkSites, findLogo, fetch]) spy.mockClear();
 	}
 
-	return {identify, findLogo, fetch, outages, reset};
+	return {identify, checkSites, findLogo, fetch, outages, verdicts, setPage, reset};
 }
 
 export type MerchantSources = Awaited<ReturnType<typeof mockMerchantSources>>;

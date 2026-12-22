@@ -85,7 +85,6 @@ describe('parseHomepage', () => {
 				<link rel="manifest" href="/site.webmanifest">
 			</head><body>Welcome</body></html>`,
 			'https://shop.example.test/',
-			'shop.example.test',
 		);
 		expect(homepage).toEqual({
 			names: ['Example Shop | Groceries online', 'Example Shop', 'Example'],
@@ -99,7 +98,8 @@ describe('parseHomepage', () => {
 			manifest: 'https://cdn.example.test/site.webmanifest',
 			parked: false,
 			scriptRedirect: null,
-			textNamesDomain: false,
+			description: null,
+			language: null,
 		});
 		const manifestIcons = parseManifestIcons(
 			JSON.stringify({
@@ -152,22 +152,23 @@ describe('parseHomepage', () => {
 	});
 
 	it.each([
-		['<title>Franchise</title><p>Open your own <b>Example Tearoom</b> today</p>', true],
-		['<title>Franchise</title><p>EXAMPLE-TEAROOM</p>', true],
-		['<title>Example Tearoom</title><p>Welcome</p>', false],
-		['<title>Slots</title><p>Play at exampletearoom.test or mail win@exampletearoom.test</p>', false],
-		['<title>Slots</title><script>"Example Tearoom"</script><style>.example-tearoom{}</style>', false],
-		['<title>Slots</title><p>Example Tearooms and tea, example of a tearoom</p>', false],
-	])('reads whether the page text of %s spells the domain: %s', (html, expected) => {
-		expect(parseHomepage(html, 'https://www.franchise.test/', 'exampletearoom.test').textNamesDomain).toBe(
-			expected,
-		);
+		['<html lang="nl"><meta name="description" content=" Bread \n and  rolls ">', 'Bread and rolls', 'nl'],
+		['<meta property="og:description" content="Bread"><meta name="description" content="Rolls">', 'Bread', null],
+		[
+			'<html lang=""><meta name="description" content=" "><meta property="og:description" content="Rolls">',
+			'Rolls',
+			null,
+		],
+		[`<meta name="description" content="${'a'.repeat(500)}">`, 'a'.repeat(240), null],
+		['<title>Example Shop</title>', null, null],
+	])('reads the site’s own description and language: %s', (html, description, language) => {
+		expect(parseHomepage(html, 'https://shop.example.test/')).toMatchObject({description, language});
 	});
 
 	it('reads the longest page text, without spaces or all short words, in linear time', () => {
 		const started = Date.now();
 		for (const text of ['a.'.repeat(256_000), 'a '.repeat(256_000)])
-			parseHomepage(`<p>${text}</p>`, 'https://shop.example.test/', 'shop.example.test');
+			parseHomepage(`<p>${text}</p>`, 'https://shop.example.test/');
 		expect(Date.now() - started).toBeLessThan(2000);
 	});
 
@@ -185,7 +186,7 @@ describe('parseHomepage', () => {
 		['<title>Example Shop</title><script>location.href="/nl"</script>', null],
 		['<script>location.href="/nl"</script><p>Welcome</p>', null],
 	])('reads where a page that only redirects by script leads: %s', (html, expected) => {
-		expect(parseHomepage(html, 'https://shop.example.test/', 'shop.example.test').scriptRedirect).toBe(expected);
+		expect(parseHomepage(html, 'https://shop.example.test/').scriptRedirect).toBe(expected);
 	});
 
 	it.each([
@@ -203,7 +204,6 @@ describe('parseHomepage', () => {
 			parseHomepage(
 				'<title>shop.example.test</title><h1>This domain is for sale</h1>',
 				'https://shop.example.test/',
-				'shop.example.test',
 			).parked,
 		).toBe(true);
 	});
@@ -211,24 +211,19 @@ describe('parseHomepage', () => {
 
 describe('siteMatchesBrand', () => {
 	it.each([
-		['Example Shop', 'shop.test', ['Welcome to Example Shop'], true],
-		['Example Shop', 'shop.test', ['Groceries', 'EXAMPLE-SHOP Online'], true],
-		['Exampleshop', 'shop.test', ['Example Shop | Groceries'], true],
-		['Example Shop', 'shop.test', ['ExampleShop Online'], true],
-		['Example Mart', 'plumber.test', ['Example Martin Plumbing'], false],
-		['Café Example', 'brand.test', ['Cafe Example | Coffee'], true],
-		['Example Shop', 'exampleshop.test', ['Another Business'], false],
-		['Ex', 'brand.test', ['Expert Cleaning'], false],
-		['Example Shop', 'example-shop.test', [], true],
-		['Example Shop', 'examples.test', [], false],
-		['Examplers', 'brand.test', ['Welcome to J D Exampler'], true],
-		['Exampler', 'brand.test', ["Examplers' Pubs"], true],
-		['Bar', 'brand.test', ['Bars of the World'], false],
-		['Example Play', 'play.example.test', [], true],
-		['Example Play', 'example.test', [], false],
-		['Example', 'play.example.test', [], true],
-	])('%s at %s named %j matches: %s', (brand, domain, names, expected) => {
-		expect(siteMatchesBrand(brand, domain, names)).toBe(expected);
+		['Example Shop', ['Welcome to Example Shop'], true],
+		['Example Shop', ['Groceries', 'EXAMPLE-SHOP Online'], true],
+		['Exampleshop', ['Example Shop | Groceries'], true],
+		['Example Shop', ['ExampleShop Online'], true],
+		['Example Mart', ['Example Martin Plumbing'], false],
+		['Café Example', ['Cafe Example | Coffee'], true],
+		['Example Shop', ['Another Business'], false],
+		['Ex', ['Expert Cleaning'], false],
+		['Examplers', ['Welcome to J D Exampler'], true],
+		['Exampler', ["Examplers' Pubs"], true],
+		['Bar', ['Bars of the World'], false],
+	])('%s matches a site named %j: %s', (brand, names, expected) => {
+		expect(siteMatchesBrand(brand, names)).toBe(expected);
 	});
 });
 
@@ -397,7 +392,7 @@ describe('chooseMerchantLogos', () => {
 		key: string,
 		brand: string | null,
 		logo: Partial<NonNullable<MerchantLogoCandidate['logo']>> | null,
-		domainConfident = false,
+		domainConfident = true,
 		company: string | null = null,
 	): MerchantLogoCandidate => ({
 		key,
@@ -405,13 +400,12 @@ describe('chooseMerchantLogos', () => {
 		company,
 		domain: logo ? `${key.replace(/\W/g, '')}.test` : null,
 		domainConfident,
+		siteVerdict: null,
 		logo: logo && {
 			id: `logo-${key}`,
 			status: 'READY',
 			version: `v-${key}`,
 			siteNames: [brand ?? ''],
-			textNamesDomain: false,
-			homepageLoaded: true,
 			sourceSize: 32,
 			monochrome: false,
 			...logo,
@@ -439,71 +433,52 @@ describe('chooseMerchantLogos', () => {
 		});
 	});
 
-	it('shows a logo when the domain spells the brand and the page text names it, whatever the site calls itself', () => {
-		const franchise = {siteNames: ['Become a franchisee'], textNamesDomain: true};
+	it('shows a sure domain’s logo when its site names the brand or states no names, and every other logo only once its site is confirmed as the merchant’s', () => {
+		const verdicts = ['SAME', 'DIFFERENT', 'UNCLEAR', null] as const;
+		const doubtful = (key: string, siteNames: string[], domainConfident: boolean) =>
+			verdicts.map((siteVerdict) => ({
+				...merchant(`${key} ${siteVerdict}`, `${key} ${siteVerdict}`, {siteNames}, domainConfident),
+				siteVerdict,
+			}));
 		const chosen = chooseMerchantLogos([
-			{...merchant('tearoom', 'Example Tearoom', franchise), domain: 'example-tearoom.test'},
-			{...merchant('tearooms', 'Example Tearooms', franchise), domain: 'exampletearoom.co.test'},
-			{...merchant('part', 'Example', franchise), domain: 'exampletearoom.test'},
-			{...merchant('later label', 'Example Bakery', franchise), domain: 'shop.examplebakery.test'},
-			{
-				...merchant('unnamed', 'Example Florist', {...franchise, textNamesDomain: false}),
-				domain: 'exampleflorist.test',
-			},
-		]);
-		expect([...chosen.keys()]).toEqual(['tearoom', 'tearooms']);
-	});
-
-	it('shows a logo only when the homepage named the brand, named nothing against it, or named a sure domain', () => {
-		const chosen = chooseMerchantLogos([
-			merchant('unnamed sure', 'Unnamed Shop Plus', {siteNames: []}, true),
-			merchant('unnamed guess', 'Guessed Plus', {siteNames: []}, false),
-			merchant('unnamedhost', 'Unnamedhost', {siteNames: []}, false),
-			merchant('sure but other', 'Sure Shop', {siteNames: ['Unrelated Business']}, true),
-			merchant('mismatch', 'Example Shop', {siteNames: ['Unrelated Business']}),
-			merchant('blocked sure', 'Blocked Shop', {homepageLoaded: false, siteNames: []}, true),
-			merchant('blocked guess', 'Guessed Shop', {homepageLoaded: false, siteNames: []}, false),
+			merchant('named', 'Example Shop', {siteNames: ['Example Shop | Groceries']}),
+			merchant('unnamed', 'Unnamed Shop', {siteNames: []}),
 			merchant('pending', 'Pending Shop', {status: 'PENDING', version: null}),
 			merchant('person', null, null),
-			merchant('egroup', 'EG to go', {siteNames: ['Egroup: groceries']}, true),
-			{...merchant('eg', 'EG Express', {siteNames: ['Example Group: groceries']}, true), domain: 'eg.test'},
-			{...merchant('xyz', 'Xyz Bikes', {siteNames: ['Xavier Yellow Zebra']}, true), domain: 'xyz.gov.test'},
-			{...merchant('eg guess', 'EG Market', {siteNames: ['Example Group']}, false), domain: 'eg.test'},
-			{...merchant('suffix', 'Sure Shop', {siteNames: ['Casino Online']}, true), domain: 'unrelated.co.test'},
-			{...merchant('maker', 'Maker', {homepageLoaded: false, siteNames: []}, true), domain: 'maker.test'},
-			{
-				...merchant(
-					'maker plus',
-					'Maker Plus',
-					{id: 'logo-maker', version: 'v-maker', homepageLoaded: false, siteNames: []},
-					false,
-					'MAKER',
-				),
-				domain: 'maker.test',
-			},
-			merchant('maker elsewhere', 'Maker Go', {homepageLoaded: false, siteNames: []}, false, 'Maker'),
-			{...merchant('guess', 'Guess', {homepageLoaded: false, siteNames: []}), domain: 'guess.test'},
-			{
-				...merchant(
-					'guess plus',
-					'Guess Plus',
-					{id: 'logo-guess', version: 'v-guess', homepageLoaded: false, siteNames: []},
-					false,
-					'Guess',
-				),
-				domain: 'guess.test',
-			},
+			...doubtful('sure but other', ['Unrelated Business'], true),
+			...doubtful('guess', ['Guess SAME, Guess DIFFERENT, Guess UNCLEAR, Guess null'], false),
+			...doubtful('unread guess', [], false),
 		]);
 		expect([...chosen.keys()]).toEqual([
-			'unnamed sure',
-			'unnamedhost',
-			'blocked sure',
-			'egroup',
-			'eg',
-			'xyz',
-			'maker',
-			'maker plus',
+			'named',
+			'unnamed',
+			'sure but other SAME',
+			'guess SAME',
+			'unread guess SAME',
 		]);
-		expect(chosen.get('maker plus')).toEqual({id: 'logo-maker', version: 'v-maker'});
+	});
+
+	it('shows a doubtful merchant’s own site or nothing, whatever logo its brand has elsewhere', () => {
+		const chosen = chooseMerchantLogos([
+			merchant('mill', 'Example Mill', {}),
+			{...merchant('mill abroad', 'Example Mill', {}, false), siteVerdict: 'DIFFERENT'},
+			merchant('mill branch', 'Example Mill', null),
+		]);
+		expect([...chosen.keys()]).toEqual(['mill', 'mill branch']);
+	});
+
+	it('lends a company’s confirmed logo to its product on the same site', () => {
+		const site = {id: 'logo-maker', version: 'v-maker', siteNames: ['Maker']};
+		const chosen = chooseMerchantLogos([
+			merchant('maker', 'Maker', site),
+			merchant('maker plus', 'Example Plus', site, false, 'MAKER'),
+			merchant('maker elsewhere', 'Example Go', {siteNames: ['Maker']}, false, 'Maker'),
+			merchant('guess', 'Guess', {id: 'logo-guess', siteNames: []}, false),
+			merchant('guess plus', 'Guess Plus', {id: 'logo-guess', siteNames: []}, false, 'Guess'),
+		]);
+		expect(Object.fromEntries(chosen)).toEqual({
+			maker: {id: 'logo-maker', version: 'v-maker'},
+			'maker plus': {id: 'logo-maker', version: 'v-maker'},
+		});
 	});
 });
