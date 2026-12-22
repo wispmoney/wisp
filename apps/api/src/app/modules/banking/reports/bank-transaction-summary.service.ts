@@ -83,14 +83,12 @@ import {
 	dayOfPeriod,
 	monthStart,
 	periodEndIn,
-	periodGrid,
 	periodLength,
 } from './calendar';
 import {
 	type ComparedStarts,
 	type Report,
 	averagedPeriods,
-	compareReportPeriod,
 	countWindow,
 	isKnown,
 	knownComparedStarts,
@@ -99,9 +97,7 @@ import {
 	type PeriodKeys,
 	type ReportOwner,
 	ReportScopeService,
-	askedPeriod,
 	chartRange,
-	futurePeriodRefusal,
 	rangeRefusal,
 	reportCalendar,
 	reportPeriod,
@@ -111,10 +107,9 @@ import {
 	type ComparisonPeriods,
 	NO_BASELINE_CATEGORIES,
 	NO_COMPARISONS,
+	addUpSpending,
 	averageSpending,
 	compareSpending,
-	comparedStarts,
-	isCompared,
 	periodCoverage,
 } from './spending-comparison';
 import {buildHomePace, buildSpendingPace, comparedPaces, summarizeBaseline} from './spending-pace';
@@ -220,36 +215,29 @@ export class BankTransactionSummaryService {
 
 	async getPeriodSpending(
 		owner: ReportingOwner & ReportOwner,
-		{scope, ...own}: PeriodScopable<PeriodSpendingQuery, PeriodKeys>,
+		query: PeriodScopable<PeriodSpendingQuery, PeriodKeys>,
 	): Promise<ScopedPeriodSpending> {
-		const query = askedPeriod(own, scope);
-		const {period, asOf} = query;
-		const grid = periodGrid(query, reportCalendar(owner, scope));
-		const start = grid.startOf(period);
-		if (start > asOf) throw futurePeriodRefusal(scope);
-		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const {bankAccountIds} = report;
+		const period = await this.reportScopeService.askedPeriod(owner, query);
+		const {start, bankAccountIds} = period;
 		const readRows = async () => {
-			const {known, ...compared} = await compareReportPeriod(report, {grid, period, asOf}, (periods) =>
-				this.reportScopeService.findStoredPeriods(owner.id, report, periods),
-			);
+			const compared = await period.compare();
 			const {from, through} = compared;
 			const rows = through ? await this.findDayRows(owner.id, from, through, bankAccountIds) : [];
-			return {known, compared, rows};
+			return {compared, rows};
 		};
-		const [{known, compared, rows}, history] = await Promise.all([
+		const [{compared, rows}, history] = await Promise.all([
 			readRows(),
 			this.findSpendingHistory(owner.id, start, bankAccountIds),
 		]);
-		const spending = this.buildPeriodSpending(owner, compared, rows, report.lastCoveredDay, history);
+		const spending = this.buildPeriodSpending(owner, compared, rows, period.lastCoveredDay, history);
 		const missingBaseAmount = rows
 			.filter((row) => row.date >= start)
 			.reduce((count, row) => count + row.missingSpendingBaseAmount, 0);
 		return {
 			...spending,
-			...(!known && {total: {spending: null, usual: null, previous: null, lastYear: null}}),
+			...(!compared.through && {total: {spending: null, usual: null, previous: null, lastYear: null}}),
 			excluded: {missingBaseAmount},
-			scope: report.describe({start, end: compared.end}, compared.from),
+			scope: period.describe(compared.from),
 		};
 	}
 
@@ -262,32 +250,29 @@ export class BankTransactionSummaryService {
 	): PeriodSpending {
 		const {interval, grid, start, end, through, periods} = compared;
 
-		const categories = new Map<BankTransactionCategoryFilterValue, CategoryTotal>();
-		const earlier = new Map<BankTransactionCategoryFilterValue, Map<string, bigint>>();
+		const spent = rows.flatMap(({flow, category, date, amount, count}) =>
+			flow === 'SPENDING' ? [{key: category, date, cents: -parseCents(amount), count}] : [],
+		);
+		const {current, earlier} = addUpSpending(compared, spent);
 		const comparedTotal = new Map<string, bigint>();
+		for (const byPeriod of earlier.values()) {
+			for (const [from, cents] of byPeriod) addTo(comparedTotal, from, cents);
+		}
+		const counts = new Map<BankTransactionCategoryFilterValue, number>();
 		const whole = new Map<string, bigint>();
-		const comparedPeriods = comparedStarts(periods);
-		let spending = 0n;
-		for (const row of rows) {
-			if (row.flow !== 'SPENDING') continue;
-			const cents = -parseCents(row.amount);
-			const {date} = row;
-			if (date >= start) {
-				const total = categories.get(row.category) ?? {cents: 0n, count: 0};
-				categories.set(row.category, {cents: total.cents + cents, count: total.count + row.count});
-				spending += cents;
-				continue;
-			}
-			const from = grid.startOf(date);
-			addTo(whole, from, cents);
-			if (!comparedPeriods.has(from) || !isCompared(compared, date)) continue;
-			addTo(comparedTotal, from, cents);
-			earlier.set(row.category, addTo(earlier.get(row.category) ?? new Map<string, bigint>(), from, cents));
+		for (const {key, date, cents, count} of spent) {
+			if (date >= start) counts.set(key, (counts.get(key) ?? 0) + count);
+			else addTo(whole, grid.startOf(date), cents);
 		}
 
-		const spentOn = [...categories.entries()].filter(([, {cents}]) => cents !== 0n);
-		const unspent = [...earlier.entries()].filter(
-			([category]) => !NO_BASELINE_CATEGORIES.has(category) && !categories.get(category)?.cents,
+		const spentOn = [...current]
+			.filter(([, cents]) => cents !== 0n)
+			.map(([category, cents]): [BankTransactionCategoryFilterValue, CategoryTotal] => [
+				category,
+				{cents, count: counts.get(category)!},
+			]);
+		const unspent = [...earlier].filter(
+			([category]) => !NO_BASELINE_CATEGORIES.has(category) && !current.get(category),
 		);
 		return {
 			baseCurrency: totalsCurrency(owner),
@@ -298,7 +283,7 @@ export class BankTransactionSummaryService {
 			firstDate,
 			lastCoveredDay,
 			comparisons: describeComparisons(periods, whole),
-			total: compareSpending(spending, periods, comparedTotal),
+			total: compareSpending(sumCents(current.values()), periods, comparedTotal),
 			categories: spentOn.sort(compareCategories).map(([category, {cents, count}]): PeriodSpendingCategory => ({
 				category,
 				count,
