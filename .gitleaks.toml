@@ -9,5 +9,6 @@ regexes = [
     '''^c3ludGhldGlj[A-Za-z0-9+/]*=*$''',
     '''^dGVtcG8td2ViLWUyZS1zeW50aGV0aWMta2V5LTAwMzI=$''',
     '''^d2lzcC13ZWItZTJlLXR3by1zdGVwLWtleS0wMDAwMzI=$''',
+    '''^3f2b8c1e-7a54-4d0b-9c66-1e8f0a5d2b47$''',
     '''^[A-Z][A-Z0-9_]*$''',
 ]
