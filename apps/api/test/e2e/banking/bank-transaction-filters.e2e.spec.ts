@@ -13,10 +13,8 @@ import {mockBankProvider} from '../../utils/bank-provider';
 import {HOLDER, TO_OWN_ACCOUNT, bankRow, createOwnerReportingIn} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
 import {createOwner} from '../../utils/owner';
+import {LIST, TOTALS} from '../../utils/report-utils';
 import {connectSyncedBank} from '../../utils/synced-bank';
-
-const LIST = '/bank-transactions';
-const TOTALS = `${LIST}/totals`;
 
 const COFFEE = bankRow('2026-08-26', '-4.50', {
 	transactionDate: '2026-08-24',

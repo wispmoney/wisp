@@ -5,11 +5,10 @@ import {enableMerchantLogosE2e} from '../../setup/e2e.setup';
 import {bankRow, createOwnerReportingIn} from '../../utils/bank-rows';
 import {md5} from '../../utils/md5';
 import {createOwner} from '../../utils/owner';
+import {BREAKDOWN, CASH_FLOW, cents} from '../../utils/report-utils';
 
 enableMerchantLogosE2e();
 
-const BREAKDOWN = '/bank-transactions/breakdown';
-const CASH_FLOW = '/bank-transactions/cash-flow';
 const ASOF = '2026-03-10';
 const EMPLOYER = {brand: 'Example Employer BV', logo: Buffer.from('synthetic logo').toString('base64')};
 const PROCESSOR = 'Adyen';
@@ -211,11 +210,11 @@ describe('Bank transaction history', () => {
 								: {'filter[incomeSource]': part.key}),
 						})
 						.expect(200);
-					const cents = (list as BankTransactionsResponse).transactions.reduce(
-						(sum, row) => sum + Math.round(Number(row.amountInBaseCurrency) * 100),
+					const listed = (list as BankTransactionsResponse).transactions.reduce(
+						(sum, row) => sum + cents(row.amountInBaseCurrency ?? '0'),
 						0,
 					);
-					expect([part.key, cents]).toEqual([part.key, Math.round(Number(part.amount) * 100)]);
+					expect([part.key, listed]).toEqual([part.key, cents(part.amount)]);
 					if (!part.merchantGroupId) continue;
 					const {body: merchant} = await agent.get(`/merchants/${part.merchantGroupId}`).expect(200);
 					expect(merchant).toMatchObject({name: part.label, logoUrl: part.merchantLogoUrl});

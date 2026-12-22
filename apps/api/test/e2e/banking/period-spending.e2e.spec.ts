@@ -2,8 +2,8 @@ import type {ScopedPeriodSpending, TestBankAccountInput, TestBankTransactionInpu
 
 import {HOLDER, TO_OWN_ACCOUNT, bankRow} from '../../utils/bank-rows';
 import {createOwner} from '../../utils/owner';
+import {PERIOD_SPENDING} from '../../utils/report-utils';
 
-const PERIOD_SPENDING = '/bank-transactions/period-spending';
 const AS_OF = '2026-10-18';
 const OCTOBER = {interval: 'month', period: '2026-10-01', asOf: AS_OF};
 const USUAL_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];

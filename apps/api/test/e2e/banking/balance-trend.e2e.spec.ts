@@ -1,6 +1,6 @@
 import type {BankBalanceTrend} from '@wisp/contracts';
 
-import {bankRow, createOwnerReportingIn} from '../../utils/bank-rows';
+import {bankRow, createOwnerReportingIn, createOwnerWithoutMainCurrency} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
 import {haveRates} from '../../utils/fx-rates';
 import {createOwner, storeBankData} from '../../utils/owner';
@@ -261,6 +261,26 @@ describe('Balance trend', () => {
 			id: kronaAccountId,
 			balance: null,
 			ownBalance: '10000.00',
+		});
+	});
+
+	it('has no total for an owner without a main currency, only each account’s own balance', async () => {
+		const {agent, bankData} = await createOwnerWithoutMainCurrency({
+			balance: '40.00',
+			transactionsFetchedThrough: '2019-12-31',
+			transactions: [bankRow('2019-05-01', '-1.00')],
+		});
+
+		const {body} = await agent
+			.get(TREND)
+			.query({interval: 'year', from: '2019-01-01', to: '2019-12-31', asOf: '2026-10-18'})
+			.expect(200);
+
+		expect(body).toMatchObject({baseCurrency: null, periods: [{total: null}]});
+		expect((body as BankBalanceTrend).periods[0].accounts).toContainEqual({
+			id: bankData[0].bankAccounts[0].id,
+			balance: null,
+			ownBalance: '40.00',
 		});
 	});
 

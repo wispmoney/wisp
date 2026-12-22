@@ -512,6 +512,7 @@ describe('Amount conversion', () => {
 			const {accountRows, connectionRows, transactionRows} = bankingRepositories();
 			const bankAccount = await accountRows.findOneByOrFail({id: foreignAccountId});
 			const connection = await connectionRows.findOneByOrFail({id: connectionId});
+			// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": no request can hold a sync open between its write and its commit.
 			const writer = getApp().get(AccountHistoryWriterService);
 			let commitSync!: () => void;
 			const syncHolds = new Promise<void>((resolve) => (commitSync = resolve));

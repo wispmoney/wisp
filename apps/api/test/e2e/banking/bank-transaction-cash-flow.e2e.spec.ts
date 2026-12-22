@@ -1,6 +1,6 @@
 import type {PeriodCoverage} from '@wisp/contracts';
 
-import {bankRow} from '../../utils/bank-rows';
+import {bankRow, createOwnerWithoutMainCurrency} from '../../utils/bank-rows';
 import {createOwner} from '../../utils/owner';
 import {CASH_FLOW, SUMMARY, cents, createReportOwner, euros} from '../../utils/report-utils';
 import {createHousehold, createSeptemberOwner, listedAmount} from '../../utils/summary-household';
@@ -172,6 +172,22 @@ describe('Cash flow', () => {
 				unknown('2025-01-01', '2025-12-31'),
 				period('2026-01-01', '2026-10-18', false, '1039.00', '25.00'),
 			],
+		});
+	});
+
+	it('names no currency and counts the unconverted rows of an owner without a main currency', async () => {
+		const {agent} = await createOwnerWithoutMainCurrency({
+			transactionsFetchedThrough: '2026-10-18',
+			transactions: [bankRow('2026-10-02', '-9.00')],
+		});
+		const {body} = await agent
+			.get(CASH_FLOW)
+			.query({interval: 'year', from: '2026-01-01', to: '2026-10-18', asOf: '2026-10-18'})
+			.expect(200);
+
+		expect(body).toMatchObject({
+			baseCurrency: null,
+			periods: [{start: '2026-01-01', spending: '0.00', income: '0.00', excluded: {missingBaseAmount: 1}}],
 		});
 	});
 

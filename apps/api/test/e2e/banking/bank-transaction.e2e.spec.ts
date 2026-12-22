@@ -11,9 +11,8 @@ import {bankRow} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
+import {LIST} from '../../utils/report-utils';
 import {connectSyncedBank} from '../../utils/synced-bank';
-
-const LIST = '/bank-transactions';
 
 const COFFEE = bankRow('2026-08-26', '-4.50', {
 	transactionDate: '2026-08-24',

@@ -17,6 +17,7 @@ import {
 	LIST,
 	type ReportReader,
 	COMMON_COVERED_DAY as SCOPE,
+	cents,
 	createOwnerWithMonthsFromThe25th,
 } from '../../utils/report-utils';
 
@@ -104,11 +105,10 @@ describe('Reports with the period in the scope', () => {
 			expected.map(({start, end}) => ({start, end})),
 		);
 		expect(cashFlow.scope).toMatchObject(QUARTER_SCOPE);
-		const cents = (amount: string | null) => Math.round(Number(amount) * 100);
 		for (const [index, period] of trend.periods.entries()) {
 			if (index === 0) continue;
-			const change = cents(period.total) - cents(trend.periods[index - 1].total);
-			expect(change).toBe(cents(cashFlow.periods[index].net));
+			const change = cents(period.total!) - cents(trend.periods[index - 1].total!);
+			expect(change).toBe(cents(cashFlow.periods[index].net!));
 		}
 	});
 

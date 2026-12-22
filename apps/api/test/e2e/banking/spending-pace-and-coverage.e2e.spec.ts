@@ -25,10 +25,10 @@ import {mockBankProvider, openBankSession, synchronizeDue} from '../../utils/ban
 import {HOLDER, TO_OWN_ACCOUNT, bankRow} from '../../utils/bank-rows';
 import {importFile} from '../../utils/import-utils';
 import {createOwner} from '../../utils/owner';
+import {PACE} from '../../utils/report-utils';
 
 enableFileImportE2e();
 
-const PACE = '/bank-transactions/spending-pace';
 const COVERAGE = '/bank-connections/coverage';
 const AS_OF = '2026-10-18';
 const USUAL_MONTHS = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'];
