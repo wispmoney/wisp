@@ -79,7 +79,17 @@ const REAL_SCROLL = {
   message:
     'Scroll with the mouse wheel or a touch swipe, as people do: this scrolls by script and passes where real scrolling is broken.',
 };
-const TEST_RULES = [NO_STILL_TEST_NAME, REAL_SCROLL];
+const LONG_CLOCK_JUMP = {
+  selector:
+    "CallExpression[callee.object.property.name='clock'][callee.property.name=/^(runFor|fastForward)$/]:not([arguments.0.value<15000])",
+  message:
+    'Jump the clock with runClock or skipClock (test/utils/clock.ts), or write a jump under 15 seconds as plain milliseconds (apps/web/docs/e2e-helpers.md, "Helpers").',
+};
+const SHARED_TEST_RULES = [NO_STILL_TEST_NAME, REAL_SCROLL];
+const TEST_RULES = [...SHARED_TEST_RULES, LONG_CLOCK_JUMP];
+const CLOCK_JUMP_FILES = {
+  'waits for open requests before it moves the clock': ['test/utils/clock.ts'],
+};
 const THEME_HELPERS =
   'Set the theme with storeTheme and assert it with expectTheme (test/utils/layout.ts).';
 const THEME_MECHANISM_FILES = ['test/utils/layout.ts', 'test/e2e/settings/theme.spec.ts'];
@@ -304,6 +314,10 @@ export default [
   {
     files: THEME_MECHANISM_FILES,
     rules: {'no-restricted-syntax': ['error', ...TEST_RULES]},
+  },
+  {
+    files: Object.values(CLOCK_JUMP_FILES).flat(),
+    rules: {'no-restricted-syntax': ['error', ...SHARED_TEST_RULES, ...THEME_SYNTAX]},
   },
   {
     files: ['test/e2e/**/*.{ts,tsx}'],
