@@ -159,10 +159,10 @@ export function BulkEditing({
           save={save}
           saveState={saveState}
           onChange={(change) =>
-            changeSheet(sheet.visit, (now) => ({draft: {...now.draft, ...change(now.draft)}}))
+            changeSheet(sheet.visit, (now) => ({draft: {...now.draft, ...change}}))
           }
           onSave={(edit) => {
-            changeSheet(sheet.visit, () => ({draft}));
+            changeSheet(sheet.visit, () => ({draft: {...draft, saves: draft.saves + 1}}));
             save.save(edit);
           }}
           onClose={() => changeSheet(sheet.visit, () => ({open: false}))}

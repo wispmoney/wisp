@@ -5,6 +5,7 @@ import {
   API_URL,
   bulkEditing,
   expect,
+  messages,
   notice,
   rowParts,
   test,
@@ -21,6 +22,7 @@ import type {BankData} from '../../utils/transaction-correction';
 test.use({serviceWorkers: 'block', viewport: {width: 1280, height: 900}});
 
 const TRIP = {name: 'Example trip', color: 'blue'} as const;
+const REFUSED = "Couldn't save · Try again";
 const WORK = {name: 'Example work', color: 'teal'} as const;
 
 const payments = (
@@ -250,44 +252,56 @@ test('a new tag whose answer is slow does not replace the tag chosen meanwhile',
   await expect(notice(page).root).toContainText('1 transaction tagged with Example work');
 });
 
-test('a new tag that is ready only after the save was pressed changes nothing about that save', async ({
-  page,
-  bankData,
-}) => {
-  await withTransactions(
+for (const {when, ready} of [
+  {when: 'while it is saving', ready: async () => {}},
+  {
+    when: 'after it was refused',
+    ready: async (save: Locator, refuse: () => void) => {
+      refuse();
+      await expect(save).toHaveAccessibleName(REFUSED);
+    },
+  },
+])
+  test(`a new tag that is ready ${when} changes nothing about the save pressed before it`, async ({
+    page,
     bankData,
-    payments(3, 'Example Cafe', (index) => ({tags: index === 2 ? [WORK] : []})),
-  );
-  await page.goto('/transactions');
-  const bulk = bulkEditing(page);
-  await bulk.start.click();
-  await rowParts(transactionList(page).rows.first()).open.click();
-  await bulk.chooseTag(WORK.name);
-  const creating = await holdRequests(page, '**/tags', {method: 'POST'});
-  const saving = await holdRequests(page, '**/bulk-tag', {
-    times: 1,
-    then: (route) => fulfillError(route, 422),
-  });
-  const created = page.waitForResponse(
-    (response) => response.url().endsWith('/tags') && response.request().method() === 'POST',
-  );
-  try {
-    await page.getByRole('combobox', {name: 'Find or add a tag'}).fill('Example trip');
-    await bulk.sheet.getByRole('button', {name: 'Add "Example trip"'}).click();
-    await expect.poll(() => creating.held.length).toBe(1);
+  }) => {
+    await withTransactions(
+      bankData,
+      payments(3, 'Example Cafe', (index) => ({tags: index === 2 ? [WORK] : []})),
+    );
+    await page.goto('/transactions');
+    const bulk = bulkEditing(page);
+    await bulk.start.click();
+    await rowParts(transactionList(page).rows.first()).open.click();
+    await bulk.chooseTag(WORK.name);
+    const creating = await holdRequests(page, '**/tags', {method: 'POST'});
+    const saving = await holdRequests(page, '**/bulk-tag', {
+      times: 1,
+      then: (route) => fulfillError(route, 422),
+    });
+    const created = page.waitForResponse(
+      (response) => response.url().endsWith('/tags') && response.request().method() === 'POST',
+    );
+    try {
+      await page.getByRole('combobox', {name: 'Find or add a tag'}).fill('Example trip');
+      await bulk.sheet.getByRole('button', {name: 'Add "Example trip"'}).click();
+      await expect.poll(() => creating.held.length).toBe(1);
+      await bulk.save.click();
+      await expect.poll(() => saving.held.length).toBe(1);
+      await ready(bulk.save, saving);
+      creating();
+      await created;
+      await expect(bulk.option('Example trip')).toHaveAttribute('aria-selected', 'false');
+    } finally {
+      creating();
+      saving();
+    }
+    await expect(bulk.save).toHaveAccessibleName(REFUSED);
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
     await bulk.save.click();
-    await expect.poll(() => saving.held.length).toBe(1);
-    creating();
-    await created;
-    await expect(bulk.option('Example trip')).toHaveAttribute('aria-selected', 'false');
-  } finally {
-    creating();
-    saving();
-  }
-  await expect(bulk.save).toHaveAccessibleName("Couldn't save · Try again");
-  await bulk.save.click();
-  await expect(notice(page).root).toContainText('1 transaction tagged with Example work');
-});
+    await expect(notice(page).root).toContainText('1 transaction tagged with Example work');
+  });
 
 const placesIn =
   (sheet: Locator, ...parts: Locator[]) =>
@@ -327,6 +341,43 @@ for (const width of [320, 390, 1280])
       }
       await expect(bulk.similar).toBeEnabled();
       expect(layoutShifts(loading, await places())).toEqual([]);
+    });
+
+    test('when the similar transactions to change are read again, and nothing can be saved meanwhile', async ({
+      page,
+      bankData,
+    }) => {
+      const uncategorized = {category: null, categoryStatus: 'FAILED'} as const;
+      await withTransactions(bankData, [
+        ...payments(2, 'Example Cafe', () => uncategorized),
+        ...payments(2, 'Example Cafe'),
+      ]);
+      await page.goto('/transactions?uncategorized=true');
+      const bulk = bulkEditing(page);
+      await bulk.start.click();
+      await bulk.all.click();
+      await bulk.chooseCategory('Groceries');
+      await bulk.similar.click();
+      await expect(bulk.save).toHaveAccessibleName('Update 4 transactions');
+      const places = placesIn(bulk.sheet, bulk.save, bulk.similarRows.last());
+      const before = await places();
+      const release = await holdRequests(page, '**/bulk-category/preview');
+      try {
+        await withTransactions(
+          bankData,
+          payments(1, 'Example Cafe', () => uncategorized),
+        );
+        await readListAgain(page);
+        await expect.poll(() => release.held.length).toBe(1);
+        await expect(bulk.save).toBeDisabled();
+        await expect(bulk.similarRows).toHaveCount(2);
+        expect(layoutShifts(before, await places())).toEqual([]);
+      } finally {
+        release();
+      }
+      await expect(bulk.save).toHaveAccessibleName('Update 5 transactions');
+      await expect(bulk.save).toBeEnabled();
+      expect(layoutShifts(before, await places())).toEqual([]);
     });
 
     test('when the way to count changes', async ({page, bankData}) => {
@@ -380,30 +431,39 @@ for (const width of [320, 390, 1000, 1440])
       });
     });
 
-for (const {width, category, count} of [
-  {width: 390, category: 84, count: 77},
-  {width: 1440, category: 71, count: 69},
+const fromTop = async (sheet: Locator, text: string) => {
+  await animationsSettled(sheet);
+  return (await boxOf(sheet.getByText(text).first())).y - (await boxOf(sheet)).y;
+};
+
+for (const {width, category, count, size} of [
+  {width: 390, category: 84, count: 77, size: '14.4px'},
+  {width: 1440, category: 71, count: 69, size: '13.76px'},
 ])
-  test(`at ${width}px, the category to review and the count to tag start at their set height under the title`, async ({
-    page,
-    bankData,
-  }) => {
-    await page.setViewportSize({width, height: 900});
-    await withTransactions(bankData, payments(2, 'Example Cafe'));
-    await page.goto('/transactions');
-    const bulk = bulkEditing(page);
-    const fromTop = async (layer: Locator, text: string) => {
-      await animationsSettled(layer);
-      return (await boxOf(layer.getByText(text).first())).y - (await boxOf(layer)).y;
+  test.describe(`at ${width}px, under the sheet's title`, () => {
+    test.use({viewport: {width, height: 900}});
+
+    const selectOne = async (page: Page, bankData: BankData) => {
+      await withTransactions(bankData, payments(2, 'Example Cafe'));
+      await page.goto('/transactions');
+      const bulk = bulkEditing(page);
+      await bulk.start.click();
+      await rowParts(transactionList(page).rows.first()).open.click();
+      return bulk;
     };
-    await bulk.start.click();
-    await rowParts(transactionList(page).rows.first()).open.click();
-    await bulk.chooseCategory('Groceries');
-    expect(Math.abs((await fromTop(bulk.sheet, 'Groceries')) - category)).toBeLessThan(1);
-    await bulk.closeSheet();
-    await bulk.tag.click();
-    const line = bulk.sheet.getByText('1 selected transaction');
-    expect(Math.abs((await fromTop(bulk.sheet, '1 selected transaction')) - count)).toBeLessThan(1);
-    await expect(line).toHaveCSS('font-weight', '450');
-    await expect(line).toHaveCSS('font-size', width < 1000 ? '14.4px' : '13.76px');
+
+    test('the category to review starts at its set height', async ({page, bankData}) => {
+      const bulk = await selectOne(page, bankData);
+      await bulk.chooseCategory('Groceries');
+      expect(Math.abs((await fromTop(bulk.sheet, 'Groceries')) - category)).toBeLessThan(1);
+    });
+
+    test('the count to tag starts at its set height, in its set size', async ({page, bankData}) => {
+      const bulk = await selectOne(page, bankData);
+      await bulk.tag.click();
+      const line = '1 selected transaction';
+      expect(Math.abs((await fromTop(bulk.sheet, line)) - count)).toBeLessThan(1);
+      await expect(bulk.sheet.getByText(line)).toHaveCSS('font-weight', '450');
+      await expect(bulk.sheet.getByText(line)).toHaveCSS('font-size', size);
+    });
   });

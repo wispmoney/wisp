@@ -1,6 +1,14 @@
 import type {Page} from '@playwright/test';
 
-import {bulkEditing, expect, notice, rowParts, test, transactionList} from '../../fixtures';
+import {
+  bulkEditing,
+  expect,
+  messages,
+  notice,
+  rowParts,
+  test,
+  transactionList,
+} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {loseReplies} from '../../utils/api-mocks';
 import {
@@ -12,6 +20,7 @@ import {
   outside,
   smallTargets,
 } from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {openWorstDays} from '../../utils/worst-case';
 
 // Playwright: page.route misses requests a service worker answers.
@@ -103,6 +112,7 @@ for (const {width, hasTouch} of [
           await bulk.totals.click();
           await bulk.save.click();
           await expect(bulk.save).toHaveAccessibleName("Couldn't confirm · Check again");
+          expect(await countAfterToasts(page, messages(page))).toBe(1);
           await expectSheetFits(page, width);
           await page.keyboard.press('Escape');
           await expect(bulk.sheet).toHaveCount(0);

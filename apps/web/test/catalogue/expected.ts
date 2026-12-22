@@ -686,6 +686,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-incoming', part: ':scope > span:last-child', ...paint('color', COLOURS.positive)},
     {sample: 'row-long', both: {height: 64}, wide: {height: 51}},
     {
+      sample: 'mark-target',
+      both: {width: 37, height: 37},
+      wide: {width: 32, height: 32},
+    },
+    {
       sample: 'mark-tone',
       light: {backgroundColor: '#e1ebe8', color: '#0b5246'},
       dark: {backgroundColor: '#1a2522', color: '#9ee2ce'},

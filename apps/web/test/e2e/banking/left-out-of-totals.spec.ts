@@ -88,6 +88,7 @@ test('a refused In totals change says so once on its button, which stays in plac
   await expect(details.root.getByRole('alert')).toHaveText(
     "Couldn't save whether it counts in totals.",
   );
+  expect(await countAfterToasts(page, details.root.getByRole('alert'))).toBe(1);
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
   const retry = details.button("Couldn't save · Try again");

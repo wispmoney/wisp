@@ -166,6 +166,7 @@ test.describe('notes and tags', () => {
       await expect(details.root.getByRole('alert')).toHaveText(
         "Couldn't create the tag. Try again.",
       );
+      expect(await countAfterToasts(page, details.root.getByRole('alert'))).toBe(1);
       expect((await boxOf(retry)).y).toBe(place.y);
       expect(await countAfterToasts(page, toasts(page))).toBe(0);
       await retry.click();
@@ -199,6 +200,7 @@ test.describe('notes and tags', () => {
         release();
       }
       await expect(toasts(page)).toHaveText("Couldn't create the tag. Try again.Italy");
+      expect(await countAfterToasts(page, toasts(page))).toBe(1);
     });
 
     test('tags a row from its details with a tag another row has', async ({page, bankData}) => {
@@ -500,6 +502,7 @@ test.describe('notes and tags', () => {
         const {dialog, confirm} = await openMerge(page);
         await confirm.click();
         await expect(dialog.getByRole('alert')).toHaveText('Choose a tag.');
+        expect(await countAfterToasts(page, page.getByText('Choose a tag.'))).toBe(1);
         await dialog.getByRole('combobox', {name: 'Merge into'}).click();
         await expect(page.getByRole('option', {name: 'Italy'})).toBeVisible();
         await expect(page.getByRole('option', {name: 'Rome 2026'})).toBeHidden();
@@ -520,6 +523,7 @@ test.describe('notes and tags', () => {
           .toBe(1);
         await expect(confirm).toBeEnabled();
         await expect(result).toContainText('Italy');
+        expect(await countAfterToasts(page, page.getByText(/^Couldn't count/))).toBe(1);
         await expect(result).not.toContainText('transaction');
         await page.unroute('**/bank-transactions/totals*');
         await countFailure.getByRole('button', {name: 'Try again'}).click();
@@ -621,6 +625,7 @@ test.describe('notes and tags', () => {
     await expect(form.getByRole('radio', {name: 'Blue'})).toBeChecked();
     await create.click();
     await expect(form.getByRole('alert')).toHaveText('Enter a name.');
+    expect(await countAfterToasts(page, page.getByText('Enter a name.'))).toBe(1);
     await expectAccessible(page);
 
     await name.fill('Example trip');
@@ -659,6 +664,9 @@ test.describe('notes and tags', () => {
     await name.fill('example TRIP');
     await create.click();
     await expect(form.getByRole('alert')).toHaveText('You already have a tag with this name.');
+    expect(
+      await countAfterToasts(page, page.getByText('You already have a tag with this name.')),
+    ).toBe(1);
     await form.getByRole('button', {name: 'Cancel'}).click();
     await expect(form).toBeHidden();
     await expect(settings.getByRole('listitem').filter({hasText: 'transactions'})).toHaveCount(1);

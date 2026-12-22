@@ -944,6 +944,9 @@ export function Catalogue() {
           <Specimen state='Group heading, long title'>
             <GroupHeading title={LONG_NAME} value='+€1,234,567.89' />
           </Specimen>
+          <Specimen state='Mark of a chosen category'>
+            <Mark data-sample='mark-target' size='target' icon={<ShoppingBasket />} />
+          </Specimen>
           <Specimen state='Row in a preview of a change'>
             <div data-sample='preview-row'>
               <PreviewRow

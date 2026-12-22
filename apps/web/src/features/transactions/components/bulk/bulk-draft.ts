@@ -24,6 +24,7 @@ export type BulkDraft = BulkPicks & {
   includesSimilar: boolean;
   tag: Tag | null;
   leaveOut: boolean;
+  saves: number;
 };
 
 export const knowsEveryRow = ({rows, selected}: BulkPicks) => rows.length === selected;
@@ -50,4 +51,5 @@ export const newDraft = (picks: BulkPicks, step: BulkStep): BulkDraft => ({
   includesSimilar: false,
   tag: null,
   leaveOut: !allLeftOut(picks),
+  saves: 0,
 });

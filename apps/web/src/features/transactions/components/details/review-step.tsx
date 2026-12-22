@@ -9,6 +9,7 @@ import {ArrowRight} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
+import {LineBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
 import {LoadErrorState} from '@/components/shared/state-message';
 import type {CorrectionPhase} from '@/features/banking/api/use-category-correction';
@@ -231,7 +232,7 @@ function EffectPreview({
                       </span>
                     </span>
                   ) : (
-                    <span className='h-3 w-28 shrink-0 rounded-full bg-surface motion-safe:animate-breathe' />
+                    <LineBone className='h-3 w-28' />
                   )}
                 </span>
                 <span

@@ -1,4 +1,6 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
+
+import {toasts} from '../utils/toasts';
 
 const STEPS = /^(Change category|Review changes|Add a tag|In totals)$/;
 
@@ -63,3 +65,6 @@ export function notice(page: Page) {
     close: root.getByRole('button', {name: 'Close', exact: true}),
   };
 }
+
+export const messages = (page: Page): Locator =>
+  page.getByRole('alert').or(toasts(page)).or(notice(page).root);

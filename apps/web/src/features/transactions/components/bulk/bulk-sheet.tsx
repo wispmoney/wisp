@@ -69,27 +69,27 @@ export function BulkSheet({
   opener: HTMLElement;
   save: BulkSave;
   saveState: RefObject<HTMLButtonElement | null>;
-  onChange: (change: (now: BulkDraft) => Partial<BulkDraft>) => void;
+  onChange: (change: Partial<BulkDraft>) => void;
   onSave: (edit: BulkEdit) => void;
   onClose: () => void;
 }) {
   const {phase} = save;
   const isLocked = save.sent !== null;
   const {step, category, selection, selected} = draft;
-  const now = useRef({isShown: false, isLocked: false});
+  const now = useRef({isShown: false, draft});
   useEffect(() => {
-    now.current = {isShown: open, isLocked};
+    now.current = {isShown: open, draft};
     return () => {
       now.current.isShown = false;
     };
-  }, [open, isLocked]);
+  }, [open, draft]);
   const preview = useBulkCategoryPreview(
     step === 'review' && category ? {...selection, category} : null,
     selected,
   );
   const change = (next: Partial<BulkDraft>) => {
     save.forgetFailure();
-    onChange(() => next);
+    onChange(next);
   };
   const next = pending(draft, preview.data);
   const isRetry = phase === 'failed' || phase === 'unreachable';
@@ -118,12 +118,8 @@ export function BulkSheet({
         return (
           <BulkTagStep
             draft={draft}
-            isShown={() => now.current.isShown}
-            onChange={(next) => {
-              if (now.current.isLocked) return;
-              save.forgetFailure();
-              onChange(next);
-            }}
+            latest={() => now.current}
+            onChoose={(chosen) => change({tag: chosen})}
           />
         );
       case 'totals':

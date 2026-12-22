@@ -12,6 +12,7 @@ import {
   APP_ORIGIN_HEADERS,
   bulkEditing,
   expect,
+  messages,
   notice,
   rowParts,
   test,
@@ -21,6 +22,7 @@ import {
 } from '../../fixtures';
 import {runClock, skipClock} from '../../utils/clock';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 import {saveNote} from '../../utils/transaction-details';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
@@ -206,6 +208,7 @@ for (const {device, use} of [
       await menu.open();
       await menu.undo.click();
       await expect(toast.root).toHaveText('Undone, except 1 transaction that changed since.');
+      expect(await countAfterToasts(page, messages(page))).toBe(1);
       await expect(rows[1].leftOut).toHaveText('Left out');
       await expect(rows[2].leftOut).toHaveCount(0);
     });

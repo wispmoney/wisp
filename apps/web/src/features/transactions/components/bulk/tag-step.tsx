@@ -16,19 +16,18 @@ function taggedNote(count: number | undefined) {
 
 export function BulkTagStep({
   draft,
-  isShown,
-  onChange,
+  latest,
+  onChoose,
 }: {
   draft: BulkDraft;
-  isShown: () => boolean;
-  onChange: (change: (now: BulkDraft) => Partial<BulkDraft>) => void;
+  latest: () => {isShown: boolean; draft: BulkDraft};
+  onChoose: (tag: Tag) => void;
 }) {
   const {tags} = useGetTags();
   const notice = useNotice();
-  const {tag, filters, matching} = draft;
+  const {tag, filters, matching, saves} = draft;
   const isKnown = knowsEveryRow(draft);
   const counted = useTaggedCount(isKnown ? null : filters, matching, tag?.id);
-  const choose = (next: Tag) => onChange(() => ({tag: next}));
   return (
     <div className='flex flex-col pt-1.25 wide:pt-2.5'>
       <p className='text-selection text-ink-quiet'>
@@ -39,9 +38,12 @@ export function BulkTagStep({
       </p>
       <FindOrAddTag
         value={tag?.id ?? null}
-        onValueChange={(id) => choose(tags!.find((known) => known.id === id)!)}
-        onCreated={(created) => onChange((now) => (now.tag === tag ? {tag: created} : {}))}
-        isShown={isShown}
+        onValueChange={(id) => onChoose(tags!.find((known) => known.id === id)!)}
+        onCreated={(created) => {
+          const now = latest().draft;
+          if (now.tag === tag && now.saves === saves) onChoose(created);
+        }}
+        isShown={() => latest().isShown}
         onUnseenFailure={(_name, text) => notice(text)}
       />
     </div>

@@ -4,6 +4,8 @@ import {type ComponentProps, type ReactNode, useRef} from 'react';
 import {cn} from '@/utils/cn';
 import {selectionHaptic} from '@/utils/haptics';
 
+import {LineBone} from './line-bone';
+
 export const CHOICE =
   'row-surface flex min-h-choice w-full cursor-pointer items-center gap-3 text-left font-text text-choice text-ink outline-none [--fill-inset:var(--inset-choice)] [--fill-radius:var(--radius-choice)] disabled:cursor-default disabled:opacity-50';
 
@@ -29,7 +31,7 @@ export function ChoiceBones({label, count}: {label: string; count: number}) {
       <span className='sr-only font-text'>{label}</span>
       {Array.from({length: count}, (_, index) => (
         <span key={index} className='flex min-h-choice items-center'>
-          <span className='h-3 w-28 rounded-full bg-surface motion-safe:animate-breathe' />
+          <LineBone className='h-3 w-28' />
         </span>
       ))}
     </div>

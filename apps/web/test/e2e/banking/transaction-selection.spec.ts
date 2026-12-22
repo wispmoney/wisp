@@ -10,6 +10,7 @@ import {
   bulkEditing,
   expect,
   filterPanel,
+  messages,
   notice,
   rowParts,
   test,
@@ -26,6 +27,7 @@ import {
   layoutShifts,
   pageScroller,
 } from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -207,6 +209,7 @@ test.describe('on a computer', () => {
     await page.keyboard.press('Shift+Space');
     await rowParts(list.rows.nth(count - 1)).open.click({modifiers: ['Shift']});
     await expect(notice(page).root).toHaveText('Select up to 500, or all 502 at once');
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
     await expect(bulk.count).toHaveText('1 selected');
     await rowParts(list.rows.nth(count - 3)).open.click({modifiers: ['Shift']});
     await expect(bulk.count).toHaveText('500 selected');
@@ -216,6 +219,7 @@ test.describe('on a computer', () => {
     await rowParts(list.rows.nth(count - 1)).open.click();
     await expect(bulk.count).toHaveText('501 selected');
     await expect(notice(page).root).toHaveText('Select up to 500, or all 502 at once');
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
     await expect(bulk.totals).toBeDisabled();
     await rowParts(list.rows.nth(count - 2)).open.click();
     await expect(bulk.count).toHaveText('500 selected');

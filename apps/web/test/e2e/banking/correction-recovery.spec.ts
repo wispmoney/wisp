@@ -81,6 +81,7 @@ test('while Wisp cannot confirm a lost correction it only offers to check again,
   const check = details.button("Couldn't confirm · Check again");
   await details.button('Update 2 transactions').click();
   await expect(alert).toHaveText(UNCONFIRMED);
+  expect(await countAfterToasts(page, alert)).toBe(1);
   await expect(details.button('Offline · Connect to check')).toBeDisabled();
   await expect(details.button('Offline · Connect to check')).toHaveCSS('opacity', '1');
   wispAnswers = true;
@@ -92,6 +93,7 @@ test('while Wisp cannot confirm a lost correction it only offers to check again,
   await failedCheck;
   await expect(check).toBeEnabled();
   await expect(alert).toHaveText(UNCONFIRMED);
+  expect(await countAfterToasts(page, alert)).toBe(1);
   await expect(details.button(/Try again/)).toHaveCount(0);
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
@@ -233,6 +235,7 @@ test('Undo goes an hour after the change was saved, also when Wisp confirmed it 
   await expect(details.undo).toHaveCount(0);
   await expect(details.message).toHaveText(NO_LONGER_UNDOABLE);
   await expect(details.root.getByRole('status')).toHaveText(NO_LONGER_UNDOABLE);
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
   expect(layoutShifts(before, await places(details, details.close))).toEqual([]);
   expect(await stored(page, [first])).toEqual([MANUAL]);
 });

@@ -6,6 +6,7 @@ import {
   APP_ORIGIN_HEADERS,
   bulkEditing,
   expect,
+  messages,
   notice,
   test,
   transactionDetails,
@@ -22,7 +23,7 @@ import {
 import {nextFrames} from '../../utils/bank-refresh';
 import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {offlineStatus} from '../../utils/saved-data';
-import {countAfterToasts, toasts} from '../../utils/toasts';
+import {countAfterToasts} from '../../utils/toasts';
 import {
   type BankData,
   REFUSED,
@@ -92,9 +93,6 @@ async function readListAgain(page: Page) {
   await nextFrames(page);
 }
 
-const messages = (page: Page): Locator =>
-  page.getByRole('alert').or(toasts(page)).or(notice(page).root);
-
 async function retryInPlace(page: Page, layer: Locator, url: string) {
   const again = layer.getByRole('button', {name: 'Try again'});
   const before = await boxOf(again);
@@ -137,6 +135,7 @@ for (const {device, use} of [
         await bulk.save.click();
         await expect(bulk.save).toHaveAccessibleName(CHECK_AGAIN);
         await expect(messages(page)).toHaveText(UNCONFIRMED);
+        expect(await countAfterToasts(page, messages(page))).toBe(1);
         await bulk.sheet.getByRole('button', {name: 'Close'}).click();
         await expect(bulk.sheet).toHaveCount(0);
 
@@ -147,6 +146,7 @@ for (const {device, use} of [
         await expect(bulk.all).toHaveCount(0);
         await expect(bulk.category).toHaveCount(0);
         await expect(messages(page)).toHaveText(UNCONFIRMED);
+        expect(await countAfterToasts(page, messages(page))).toBe(1);
 
         const release = await holdRequests(page, change.url);
         try {
@@ -180,6 +180,7 @@ test.describe('when the connection drops', () => {
       await bulk.save.click();
       await expect(bulk.save).toHaveAccessibleName('Offline · Connect to check');
       await expect(messages(page)).toHaveText(UNCONFIRMED);
+      expect(await countAfterToasts(page, messages(page))).toBe(1);
       const release = await holdRequests(page, change.url);
       try {
         await reconnect();
@@ -203,6 +204,7 @@ test.describe('when the connection drops', () => {
     const {reconnect} = await dropConnectionAfter(page, TOTALS.url);
     await bulk.save.click();
     await expect(messages(page)).toHaveText(UNCONFIRMED);
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
     await page.keyboard.press('Escape');
     await expect(bulk.sheet).toHaveCount(0);
     const lostAgain = await loseReplies(page, TOTALS.url, {times: 2});
@@ -281,6 +283,7 @@ test.describe('failures', () => {
     await bulk.save.click();
     await expect(bulk.save).toHaveAccessibleName("Couldn't save · Try again");
     await expect(messages(page)).toHaveText("Couldn't save the change. Nothing was changed.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
     expect(layoutShifts(before, await boxOf(bulk.save))).toEqual([]);
     await bulk.save.click();
     await expect(notice(page).root).toContainText(CATEGORY.saved);
@@ -304,6 +307,7 @@ test.describe('failures', () => {
       release();
     }
     await expect(messages(page)).toHaveText("Couldn't save the change. Nothing was changed.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
     await expect(bulk.count).toHaveText('2 selected');
     await expect(bulk.totals).toBeEnabled();
   });
@@ -326,6 +330,7 @@ test.describe('failures', () => {
     await expect(messages(page)).toHaveText(
       "Couldn't confirm whether the change was saved. Check it before you try again.",
     );
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
   });
 
   test('an Undo whose answer is lost can be tried again from its toast', async ({
@@ -364,6 +369,7 @@ test.describe('failures', () => {
     expect(elsewhere.ok()).toBe(true);
     await toast.undo.click();
     await expect(toast.root).toHaveText("This change can't be undone any more.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
     const menu = transactionsMenu(page);
     await menu.open();
     await expect(menu.select).toBeVisible();
@@ -384,6 +390,7 @@ test.describe('failures', () => {
     await expect(messages(page)).toHaveText(
       "Couldn't confirm whether the change was saved. Check it before you try again.",
     );
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
   });
 
   test('similar transactions that can’t be found say so once in their place, and Try again waits there and finds them', async ({
@@ -439,6 +446,7 @@ test.describe('failures', () => {
     });
     await readListAgain(page);
     await expect(messages(page)).toHaveText("Couldn't find similar transactions.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
     await expect(bulk.similarRows).toHaveCount(0);
     await expect(bulk.save).toHaveAccessibleName('Update 4 transactions');
     const saved = page.waitForRequest(
@@ -569,6 +577,7 @@ test.describe('keyboard focus when the sheet closes during a save', () => {
     reachable = true;
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(messages(page)).toHaveText("Couldn't save the change. Nothing was changed.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
     await expect(bulk.totals).toBeFocused();
   });
 
@@ -580,5 +589,7 @@ test.describe('keyboard focus when the sheet closes during a save', () => {
     await page.keyboard.press('Escape');
     await expect(bulk.sheet).toHaveCount(0);
     await expect(bulk.checkAgain).toBeFocused();
+    await expect(messages(page)).toHaveText(UNCONFIRMED);
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
   });
 });
