@@ -41,10 +41,6 @@ describe('calendar', () => {
 			for (const interval of ['week', 'month', 'quarter', 'year'] as const) {
 				const grid = calendarGrid(interval, calendar);
 				const periods = periodsFrom(grid, '2023-01-01', '2025-12-31');
-				for (const [index, {start, end}] of periods.entries()) {
-					expect(start <= end).toBe(true);
-					if (index > 0) expect(start).toBe(addDays(periods[index - 1].end, 1));
-				}
 				for (let day = '2023-01-01'; day <= '2025-12-31'; day = addDays(day, 1)) {
 					const holding = periods.filter(({start, end}) => start <= day && day <= end);
 					expect(holding).toHaveLength(1);

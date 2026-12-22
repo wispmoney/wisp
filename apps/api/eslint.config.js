@@ -4,7 +4,6 @@ const prettierConfig = require('eslint-config-prettier/flat');
 const jest = require('eslint-plugin-jest');
 const copy = require('../../.github/scripts/copy-lint.mjs').default;
 
-const testExemptions = require('./eslint-rules/test-exemptions.json');
 const wisp = require('./eslint-rules/wisp');
 
 const bankingImportMessage = 'Banking never imports from file import; file import maps its rows to banking types.';
@@ -344,9 +343,5 @@ module.exports = [
 			],
 		},
 	},
-	...Object.entries(testExemptions).map(([file, rules]) => ({
-		files: [file],
-		rules: Object.fromEntries(rules.map((rule) => [rule, 'off'])),
-	})),
 	prettierConfig,
 ];
