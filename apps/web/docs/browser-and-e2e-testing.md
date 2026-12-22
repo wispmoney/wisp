@@ -56,7 +56,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 ## Route mocks
 
 - Mock only the API request, never the document navigation to the same path. `routeBankConnectionsApi` in `test/utils/api-mocks.ts` shows the pattern. A JSON body replacing the SPA is a harness error.
-- The query client retries non-final errors (`src/query-client.ts`), so a mocked 500 can keep a query retrying past the 10 s test timeout. Mock 429 for a generic error state (401 is also final but signs out), unless the hook sets `retry: false`. A 429 on a write, or on a read an action waits on, shows the shared rate-limit toast, though, so a test of a mutation's own failure toast mocks a 500 (mutations never retry).
+- The query client retries non-final errors (`src/query-client.ts`), so a mocked 500 can keep a query retrying past the 10 s test timeout. Mock 429 for a generic error state (404 is final too, but some screens show "not found"; 401 signs out), unless the hook sets `retry: false`. A 429 on a write, or on a read an action waits on, shows the shared rate-limit toast, though, so a test of a mutation's own failure toast mocks a 500 (mutations never retry).
 - Later routes run first. To hold a request on top of a stateful mock, call `holdRequests` after the mock; release in `finally` so a failed assertion does not leave the request hanging. For several held writes, queue the resolvers and poll the queue length before each release; a single `let release` races.
 - `route.fetch()` goes straight to the network; other `page.route` handlers do not intercept it.
 - Chromium loads a `route.fulfill` image even when the real response would be blocked by `Cross-Origin-Resource-Policy`. For cross-origin image behaviour (bank logos load with `crossOrigin = 'anonymous'`), serve the image from a test-owned loopback HTTP server with the API's headers instead.
@@ -85,7 +85,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 - Check stays-in-place at phone width when the measured part, or anything beside or above it, sizes per phone (`max-sm:`, `pointer-coarse:`).
 - Phone screenshots are viewport shots: `fullPage` paints the dock mid-list.
 - Wait out open animations with `animationsSettled` (`test/utils/layout.ts`) before screenshots or measuring; a mid-fade dialog looks transparent. Check the computed `backgroundColor`/`opacity` at rest before changing styles.
-- Theme: set it with `storeTheme` and assert the rendered theme with `expectTheme` (`test/utils/layout.ts`); ESLint rejects an emulated scheme or a hand-written `vite-ui-theme` write outside the theme's own specs.
+- Theme: set it with `storeTheme` and assert the rendered theme with `expectTheme` (`test/utils/layout.ts`); ESLint rejects an emulated scheme, a hand-written `vite-ui-theme` write or an edit of the page's theme class outside the theme's own specs. Change an open page's theme in Settings.
 - The Transactions filters are drafts until **Show N transactions** applies them; Escape leaves without applying. `filterPanel(page).open(...)` and `.close()` in `test/parts/filter-panel.ts` open a filter and apply the drafts on either layout.
 
 ## Merchant logo rendering
@@ -120,13 +120,13 @@ Every iPhone browser is WebKit, so `playwright.config.ts` runs the specs a secon
 - Tailwind `outline-hidden` sets `--tw-outline-style: none`. Overriding only outline width or colour (for example on the Recharts surface in `src/components/ui/chart.tsx`) shows nothing; add `outline-solid` locally and check the computed style.
 - Select Recharts 3 axis labels by `.recharts-cartesian-axis-tick-value`; tick-group selectors match nothing.
 - A plain block `Card` ignores `gap-*` unless its caller makes it a grid or flex container.
-- For colour contracts, compare the element's computed colour with a temporary `<span class="text-<token>">` probe in the page instead of hard-coding RGB.
+- For colour contracts, compare the element's computed colour with `themeColour` (`test/utils/panel-chart.ts`), never hard-coded RGB.
 
 ## URL-backed search limits
 
 To change the transaction search cap (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`, see `docs/frontend-conventions.md`):
 
-1. The cap is enforced by the input, the route schema and the contract's `bankTransactionFilterSchema`, which the API checks with. Raising one alone leaves the router error or turns it into an API rejection; change them in the same PR.
+1. The input and the contract's `bankTransactionFilterSchema`, which the API checks requests and the web reads the address with, enforce the cap from that one constant.
 2. Percent-encoded three-byte characters cost nine request-line bytes each. `nginx/wisp.conf` sizes `large_client_header_buffers` for the current cap, and `scripts/wisp-web-security-headers-test.sh` sends 1000 `€` through both the SPA route and the API proxy. Update both with the cap.
 3. In the existing search journey, type exactly the maximum, check it survives request, URL and reload, and that one more character is refused.
 

@@ -3,7 +3,7 @@ import Redis from 'ioredis';
 import {ConfigurationService} from '@core/config/config.service';
 import {sessionGenerationKey} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';
-import {bankAuthorizationAccountIndexKey} from '@modules/banking/services/banking-authorization-state.service';
+import {bankAuthorizationAccountIndexKey} from '@modules/banking/connections/banking-authorization-state.service';
 
 import {
 	emailChangeKey,

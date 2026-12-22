@@ -1,13 +1,12 @@
 import {Job} from 'bullmq';
 
+import {BankTransactionCategorizationProcessor} from './bank-transaction-categorization.processor';
+import {CategorizationPipeline} from './categorization-pipeline.service';
 import {
 	APPLY_MANUAL_CATEGORY_TO_MERCHANT_JOB,
 	CATEGORIZE_BANK_TRANSACTIONS_JOB,
 	RECONCILE_BANK_TRANSACTION_CATEGORIZATION_JOB,
-} from '@core/queue/queue.constants';
-
-import {BankTransactionCategorizationProcessor} from './bank-transaction-categorization.processor';
-import {CategorizationPipeline} from './categorization-pipeline.service';
+} from './categorization-queue.constants';
 import {
 	BankTransactionCategorizationJobData,
 	BankTransactionCategorizationQueueData,

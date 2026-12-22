@@ -1,12 +1,13 @@
 import {
   BURGER,
   BURGER_NL,
+  BURGER_ONLINE,
   MERCHANTS_NOW,
   burgerPayment,
   burgerYear,
   fetchedToday,
 } from '../../data/merchant-bank-data.data';
-import {expect, merchantDetails, paymentDetails, test} from '../../fixtures';
+import {expect, merchantDetails, paymentDetails, test, transactionDetails} from '../../fixtures';
 import {errorReply} from '../../utils/api-mocks';
 import {paymentPath} from '../../utils/payment-details';
 import {openSeries} from '../../utils/recurring';
@@ -112,3 +113,89 @@ test('a refund’s details open its merchant, whose total is what was paid less 
     await merchant.root.evaluate((element) => element.scrollWidth <= element.clientWidth),
   ).toBe(true);
 });
+
+test('a payment on a hidden account opens a merchant with a count and no total, and one on a shown account totals only the shown ones and counts the others', async ({
+  page,
+  bankData,
+}) => {
+  const outfitter = {counterpartyName: OUTFITTER, description: OUTFITTER, merchant: undefined};
+  const {bankAccounts} = await bankData({
+    syncedAt: '2026-10-18T09:00:00.000Z',
+    accounts: [
+      {
+        hidden: true,
+        transactionsFetchedThrough: '2026-10-18',
+        transactions: [
+          burgerPayment('2026-10-12', '-20.00', BURGER_NL, outfitter),
+          burgerPayment('2026-09-14', '-15.00', BURGER_NL, outfitter),
+          burgerPayment('2026-09-10', '-15.00', BURGER_NL, outfitter),
+          burgerPayment('2026-10-09', '-12.40', BURGER_ONLINE),
+          burgerPayment('2026-10-02', '-12.40', BURGER_ONLINE),
+          burgerPayment('2026-09-09', '-12.40', BURGER_ONLINE),
+        ],
+      },
+      {
+        transactionsFetchedThrough: '2026-10-18',
+        transactions: [burgerPayment('2026-10-05', '-8.00')],
+      },
+    ],
+  });
+  const [hidden, shown] = bankAccounts.map(({transactionIds}) => transactionIds[0]);
+  const {merchant: row} = paymentDetails(page);
+  const merchant = merchantDetails(page.getByRole('region', {name: 'Merchant', exact: true}));
+  const address = await paymentPath(page, bankData, hidden, MERCHANTS_NOW);
+  await page.goto(address);
+  await expect(row).toHaveText(`Merchant${OUTFITTER}3 payments since Sep 2026`);
+  await row.click();
+  await expect(merchant.total).toHaveText('3 payments');
+  await expect(merchant.caption).toHaveText('Not in totals · since Sep 2026');
+  await expect(merchant.transactionCount).toHaveText('3 transactions');
+  await expect(merchant.factLabels).toHaveCount(0);
+  await expect(merchant.overTime).toHaveCount(0);
+
+  await page.goto(address.replace(hidden, shown));
+  await expect(row).toHaveText(`Merchant${BURGER}1 payment · €8.00 since Oct 2026`);
+  await row.click();
+  await expect(merchant.total).toHaveText('€8.00');
+  await expect(merchant.caption).toHaveText('Spent across 1 payment since Oct 2026');
+  await expect(merchant.factLabels).toHaveText(['Average', 'Paid on', 'Not in totals']);
+  await expect(merchant.factValues).toHaveText(['€8.00', '5 Oct 2026', '3 transactions']);
+  await expect(merchant.transactionCount).toHaveText('4 transactions');
+  await expect(merchant.overTime).toBeVisible();
+  await merchant.foldNames.click();
+  await expect(merchant.names).toHaveText([
+    `${BURGER_ONLINE}3 payments · last 9 Oct`,
+    `${BURGER_NL}1 payment · last 5 Oct€8.00`,
+  ]);
+});
+
+for (const {what, leftOut, facts} of [
+  {
+    what: 'some',
+    leftOut: ['2026-10-02'],
+    facts: '3 transactions · All accounts · €16.00 spent · 1 not in totals',
+  },
+  {
+    what: 'all',
+    leftOut: ['2026-10-12', '2026-10-05', '2026-10-02'],
+    facts: '3 transactions · All accounts · Not in totals',
+  },
+])
+  test(`a transaction’s merchant history says when ${what} of its transactions are not in totals`, async ({
+    page,
+    bankData,
+  }) => {
+    const {bankAccounts} = await bankData(
+      fetchedToday(
+        ['2026-10-12', '2026-10-05', '2026-10-02'].map((date) =>
+          burgerPayment(date, '-8.00', BURGER_NL, {leftOutOfTotals: leftOut.includes(date)}),
+        ),
+      ),
+    );
+    await page.goto(`/transactions?transactionId=${bankAccounts[0].transactionIds[0]}`);
+    const details = transactionDetails(page);
+    await details.merchantHistory.click();
+    await expect(details.step).toHaveText('Merchant history');
+    await expect(details.root.getByText(facts, {exact: true})).toBeVisible();
+    await expect(details.history).toHaveCount(3);
+  });

@@ -1,6 +1,7 @@
 import {Link} from '@tanstack/react-router';
 import {
   BANK_ACCOUNT_ALIAS_MAX_LENGTH,
+  BANK_CONNECTION_ERROR_COPY,
   type BankAccount,
   type BankConnection,
   type BankImportSummary,
@@ -101,8 +102,8 @@ export function AccountPanel({pinClose, onClose, entry, ...props}: AccountPanelP
             <StateMessage
               size='section'
               icon={FileQuestion}
-              title='Account not found'
-              description='It was removed, or its bank or import was removed.'
+              title={BANK_CONNECTION_ERROR_COPY.bank_account_not_found.title}
+              description={BANK_CONNECTION_ERROR_COPY.bank_account_not_found.description}
             >
               <Button variant='outline' size='sm' onClick={onClose}>
                 Close

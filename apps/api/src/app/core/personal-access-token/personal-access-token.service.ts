@@ -8,7 +8,7 @@ import type {
 import {createHash, randomBytes} from 'node:crypto';
 import {IsNull, Repository} from 'typeorm';
 
-import {accessTokenError} from './access-token-error';
+import {accessTokenError} from './access-token.error';
 import {PersonalAccessToken} from './personal-access-token.entity';
 
 function hashToken(token: string) {

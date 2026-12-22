@@ -3,7 +3,7 @@ import {
   type BankTransactionSortParams,
   isAmountBound,
 } from '@/features/banking/types/bank-transaction';
-import {toAmountBound} from '@/features/banking/utils/amount-filter';
+import {isExactAmount, toAmountBound} from '@/features/banking/utils/amount-filter';
 
 export type Sort = NonNullable<BankTransactionSortParams>;
 export type Filters = BankTransactionFilterParams;
@@ -20,12 +20,8 @@ const canBecomeAmount = (text: string) =>
   toAmountBound(text) !== null || isAmountBound(`0${text.trim().replace(',', '.')}0`);
 
 export const amountTextOf = (filters: Filters): AmountText => {
-  const {min, max} = filters.amount ?? {};
-  return {
-    exact: min !== undefined && min === max,
-    min: min === undefined ? '' : String(min),
-    max: max === undefined ? '' : String(max),
-  };
+  const {min = '', max = ''} = filters.amount ?? {};
+  return {exact: isExactAmount(filters.amount ?? {}), min, max};
 };
 
 export type AmountRead = {
@@ -43,7 +39,7 @@ export function readAmountText(text: AmountText): AmountRead {
     const halfTyped = canBecomeAmount(text.min) && (text.exact || canBecomeAmount(text.max));
     return {error, shown: halfTyped ? undefined : error};
   }
-  if (min !== undefined && max !== undefined && min > max) {
+  if (min !== undefined && max !== undefined && Number(min) > Number(max)) {
     const error = 'The lowest amount is above the highest.';
     return {error, shown: error, waitsForTyping: true};
   }

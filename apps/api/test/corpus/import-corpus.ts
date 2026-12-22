@@ -3,9 +3,14 @@ import {existsSync, readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
-import {MATCH_WINDOW_DAYS, MatchExistingRow, matchDay, matchFor} from '@modules/banking/bank-transaction-matcher';
 import {addDays} from '@modules/banking/banking.utils';
-import {findFileAnchor} from '@modules/banking/file-account-balance';
+import {findFileAnchor} from '@modules/banking/connections/file-account-balance';
+import {
+	MATCH_WINDOW_DAYS,
+	MatchExistingRow,
+	matchDay,
+	matchFor,
+} from '@modules/banking/transactions/bank-transaction-matcher';
 import {buildLayout} from '@modules/file-import/bank-import-layout.service';
 import {groupByAccount, statementNumbering} from '@modules/file-import/bank-import.service';
 import {

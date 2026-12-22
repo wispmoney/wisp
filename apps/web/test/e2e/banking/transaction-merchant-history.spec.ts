@@ -9,6 +9,7 @@ import {TODAY} from '../../data/test-bank-data.data';
 import {STUDIO} from '../../data/transaction-worst-case.data';
 import {expect, paymentDetails, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {skipClock} from '../../utils/clock';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {paymentPath} from '../../utils/payment-details';
 import {rowTint} from '../../utils/row-state';
@@ -168,7 +169,7 @@ test('past midnight into a new month, a merchant’s months in History wait for 
   const {history, months} = paymentDetails(page);
   await expect(months.getByRole('row')).toHaveCount(13);
   try {
-    await page.clock.fastForward(60_000);
+    await skipClock(page, 60_000);
     await expect.poll(() => release.held.length).toBe(1);
     expect(new URL(release.held[0].url()).searchParams.get('from')).toBe('2026-01-01');
     await expect(history.getByRole('status', {name: 'Loading months'})).toBeVisible();

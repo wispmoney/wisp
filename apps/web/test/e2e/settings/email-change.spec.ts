@@ -1,4 +1,3 @@
-import {faker} from '@faker-js/faker';
 import type {Page} from '@playwright/test';
 
 import {
@@ -13,6 +12,7 @@ import {
 import {errorReply, holdRequests} from '../../utils/api-mocks';
 import {EmailUtils} from '../../utils/email-utils';
 import {animationsSettled, boxOf} from '../../utils/layout';
+import {expectAskedAgain} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const emailForm = (page: Page) =>
@@ -23,7 +23,7 @@ test.describe('Account Settings: Email change', () => {
     page,
     freshAccount,
   }) => {
-    const newEmail = faker.internet.email().toLowerCase();
+    const newEmail = EmailUtils.uniqueAddress().toLowerCase();
     const form = emailForm(page);
 
     await page.goto('/settings/profile');
@@ -44,7 +44,7 @@ test.describe('Account Settings: Email change', () => {
     page,
     freshAccount,
   }) => {
-    const newEmail = faker.internet.email().toLowerCase();
+    const newEmail = EmailUtils.uniqueAddress().toLowerCase();
     await profileSettings(page).requestEmailChange(newEmail, freshAccount.password);
     await expect(profileSettings(page).emailForm.getByText(newEmail, {exact: true})).toBeVisible();
     await profileSettings(page).emailForm.getByRole('button', {name: 'Done'}).click();
@@ -63,7 +63,7 @@ test.describe('Account Settings: Email change', () => {
     page,
     freshAccount,
   }) => {
-    const newEmail = faker.internet.email().toLowerCase();
+    const newEmail = EmailUtils.uniqueAddress().toLowerCase();
     await profileSettings(page).requestEmailChange(newEmail, freshAccount.password);
     await expect(profileSettings(page).emailForm.getByText(newEmail, {exact: true})).toBeVisible();
 
@@ -83,7 +83,7 @@ test.describe('Account Settings: Email change', () => {
   });
 
   test('should go back to the form with "Use a different email"', async ({page, freshAccount}) => {
-    const newEmail = faker.internet.email().toLowerCase();
+    const newEmail = EmailUtils.uniqueAddress().toLowerCase();
     await page.goto('/settings/profile');
     await profileSettings(page).changeEmail.click();
     await profileSettings(page).newEmail.fill(newEmail);
@@ -204,12 +204,6 @@ test.describe('Account Settings: Email change', () => {
         error: 'Please enter a valid email address.',
       },
       {
-        name: 'the current password is wrong',
-        email: () => 'wrong-password@example.com',
-        password: () => 'not-the-password',
-        error: 'That password is wrong. Try again.',
-      },
-      {
         name: 'the current password is missing',
         email: () => 'missing-password@example.com',
         password: () => '',
@@ -225,6 +219,22 @@ test.describe('Account Settings: Email change', () => {
         await expect(profileSettings(page).emailSent).toBeHidden();
       });
     }
+
+    test('a wrong current password is reported once and asked for again, and the right one sends the link', async ({
+      page,
+      freshAccount,
+    }) => {
+      const profile = profileSettings(page);
+      const wrong = 'That password is wrong. Enter your current password.';
+      const newEmail = EmailUtils.uniqueAddress().toLowerCase();
+      await profile.requestEmailChange(newEmail, 'example-wrong-password');
+      await expectAskedAgain(profile.currentPassword, wrong);
+      await expect(profile.newEmail).toHaveValue(newEmail);
+
+      await profile.currentPassword.fill(freshAccount.password);
+      await profile.sendLink.click();
+      await expect(profile.emailSent).toBeVisible();
+    });
 
     test('shows one error and keeps the form when sending the link fails', async ({
       page,

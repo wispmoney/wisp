@@ -82,8 +82,9 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 ## Routing and URL state
 
 - Dialog state that Back closes lives in the host route's search schema (close/back rule and test: `docs/browser-and-e2e-testing.md`).
-- An opened item (a transaction, a merchant) lives in the search: a push from another page, `replace` when switching items.
-- Input limits that reach the URL use one exported constant for the schema and the input's `maxLength` (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`).
+- An opened item (a transaction, a merchant) lives in search: push from another page, `replace` when switching.
+- Input limits that reach the URL: one constant for schema and `maxLength` (`BANK_TRANSACTION_SEARCH_MAX_LENGTH`).
+- Transactions ignores an address's broken part (`src/features/banking/utils/transaction-address.ts`).
 - A renamed search key: the schema reads the old name, and the route strips it with `stripSearchParams` (`src/routes/transactions/index.tsx`), or the router re-applies it.
 - Start-up without a saved account checks the session before loading the first page (`src/main.tsx`), so a signed-out browser shows login at once; any other answer is dropped and `App` checks again, as with a saved account.
 
@@ -98,7 +99,7 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 - Writes to a transaction go through `writeTransactions` (`src/features/banking/api/transaction-writes.ts`), one at a time per transaction; reads begun before an answer are read again. The server decides membership and totals.
 - `useCurrentAccount` reads only query fields that change with the account: TanStack Query re-renders per field read, so `isFetching` would push the stale account into the router context while navigating.
 - `keepPreviousData` is set per query. Where a period label or a total is shown, gate on `isPlaceholderData`, as the Transactions page does (`src/features/transactions/components/transactions-page.tsx`), so old figures never stand under a new label.
-- A Transactions filter that reaches the API is an entry in `BANK_TRANSACTION_FILTER_KEYS` (`src/features/banking/types/bank-transaction.ts`); a param outside misses the request, Clear filters and chips. The Filters count leaves out the date, which the title's scope button shows.
+- A Transactions filter that reaches the API is a `bankTransactionFilterSchema` field, listed by `BANK_TRANSACTION_FILTER_KEYS` (`src/features/banking/types/bank-transaction.ts`); others miss the request, Clear filters and chips. The Filters count leaves out the date, which the title's scope button shows.
 
 ## Older parts
 

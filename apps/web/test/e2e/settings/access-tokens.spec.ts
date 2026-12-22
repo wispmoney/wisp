@@ -17,7 +17,7 @@ import {
 import {recordCopies} from '../../utils/clipboard';
 import {createHookHarness} from '../../utils/hook-harness';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
-import {tokenRequests} from '../../utils/settings';
+import {expectAskedAgain, tokenRequests} from '../../utils/settings';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const tokenMetadata: PersonalAccessToken = {
@@ -497,9 +497,8 @@ test('a failed creation preserves the name for retry and clears the error when d
   );
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
   expect(((await (await refusal).json()) as ErrorResponse).code).toBe('invalid_password');
-  const wrongPassword = 'That password is wrong. Try again.';
-  await expect(dialog.getByText(wrongPassword, {exact: true})).toBeVisible();
-  expect(await countAfterToasts(page, page.getByText(wrongPassword, {exact: true}))).toBe(1);
+  const wrongPassword = 'That password is wrong. Enter your current password.';
+  await expectAskedAgain(password, wrongPassword);
   fail = 'refused';
   await dialog.getByRole('button', {name: 'Create token', exact: true}).click();
   await expect(dialog.getByRole('alert')).toContainText("Couldn't create your token");

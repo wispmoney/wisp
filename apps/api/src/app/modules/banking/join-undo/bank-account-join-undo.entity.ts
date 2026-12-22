@@ -2,7 +2,7 @@ import {Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryG
 
 import {Account} from '@modules/account/account.entity';
 
-import type {AccountRecordsCopy} from '../services/imported-row-records';
+import type {AccountRecordsCopy} from '../transactions/imported-row-records';
 
 export type JoinedRowsBefore = {
 	account: Record<string, unknown>;

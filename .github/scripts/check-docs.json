@@ -47,7 +47,7 @@
     },
     {
       "pattern": "**/PRODUCT.md",
-      "words": 1200
+      "words": 1215
     },
     {
       "pattern": "apps/web/docs/frontend-conventions.md",
@@ -59,7 +59,7 @@
     },
     {
       "pattern": "apps/web/docs/pwa.md",
-      "words": 1186
+      "words": 1258
     },
     {
       "pattern": "apps/web/docs/env-boundaries.md",
@@ -103,7 +103,7 @@
     },
     {
       "pattern": "apps/api/docs/e2e-and-seeding.md",
-      "words": 1325
+      "words": 1425
     },
     {
       "pattern": "apps/api/docs/file-import-formats.md",

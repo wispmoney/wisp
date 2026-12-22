@@ -1,96 +1,68 @@
-import {INestApplication} from '@nestjs/common';
 import {randomUUID} from 'node:crypto';
-import {Server} from 'node:net';
-import {DataSource, DeepPartial} from 'typeorm';
+import {DataSource} from 'typeorm';
 
-import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {BankingConnectionLockService} from '@modules/banking/services/banking-connection-lock.service';
-
-import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {expectValidationMessage} from '../../utils/auth-utils';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {bankRow, named} from '../../utils/bank-rows';
+import {categoryState, storeNamedRows, storedRow} from '../../utils/named-rows';
+import {createOwner, storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
-import {lockWaits, waitFor} from '../../utils/wait-utils';
+import {holdSyncLease, syncLeaseHeld, syncLeaseRequested} from '../../utils/sync-lease';
+import {holdRow, waitForLocks} from '../../utils/wait-utils';
 
-const EXAMPLE_CAFE = {description: 'Example Cafe', counterpartyName: 'Example Cafe'};
-const EXAMPLE_BAKERY = {description: 'Example Bakery', counterpartyName: 'Example Bakery'};
-const EXAMPLE_SHOP = {description: 'Example Shop', counterpartyName: 'Example Shop'};
+const EXAMPLE_CAFE = named('Example Cafe');
+const EXAMPLE_BAKERY = named('Example Bakery');
+const EXAMPLE_SHOP = named('Example Shop');
 
 const PREVIEW_PATH = '/bank-transactions/bulk-category/preview';
 const UPDATE_PATH = '/bank-transactions/bulk-category';
 
-function categorizedRow(bookingDate: string, amount: string, overrides: DeepPartial<BankTransaction> = {}) {
-	return bookedRow(bookingDate, amount, {categoryInputHash: `hash-${randomUUID()}`, ...overrides});
-}
-
-function pickCategory({category, categorySource, categoryStatus, categoryUpdatedAt}: BankTransaction) {
-	return {category, categorySource, categoryStatus, categoryUpdatedAt};
-}
-
 describe('Bulk category', () => {
-	let app: INestApplication<Server>;
-	let fixtures: BankingFixtures;
-
-	beforeAll(() => {
-		app = getApp();
-		fixtures = new BankingFixtures(app);
-	});
+	type Seed = Awaited<ReturnType<typeof seed>>;
 
 	async function seed() {
-		const owner = await createBankingOwner(app, {baseCurrency: null});
-		const other = await createBankingOwner(app, {baseCurrency: null});
-		const create = (account: typeof owner.bankAccount, overrides: DeepPartial<BankTransaction>) =>
-			fixtures.createTransaction(account, overrides);
-		const rows = {
-			cafeA: await create(owner.bankAccount, categorizedRow('2026-09-10', '-3.00', EXAMPLE_CAFE)),
-			cafeB: await create(owner.bankAccount, categorizedRow('2026-09-08', '-4.00', EXAMPLE_CAFE)),
-			cafeOther: await create(owner.bankAccount, categorizedRow('2026-09-09', '-5.00', EXAMPLE_CAFE)),
-			cafeSame: await create(
-				owner.bankAccount,
-				categorizedRow('2026-09-07', '-6.00', {...EXAMPLE_CAFE, category: 'EATING_OUT'}),
-			),
-			bakery: await create(owner.bankAccount, categorizedRow('2026-09-06', '-7.00', EXAMPLE_BAKERY)),
-			bakeryChoice: await create(
-				owner.bankAccount,
-				categorizedRow('2026-09-05', '-8.00', {
-					...EXAMPLE_BAKERY,
-					category: 'EATING_OUT',
-					categorySource: 'MANUAL',
-				}),
-			),
-			bakeryOther: await create(
-				owner.bankAccount,
-				categorizedRow('2026-09-11', '-9.00', {
-					...EXAMPLE_BAKERY,
-					category: 'TRAVEL',
-					categorySource: 'HISTORY',
-				}),
-			),
-			shop: await create(owner.bankAccount, categorizedRow('2026-09-04', '-10.00', EXAMPLE_SHOP)),
-			shopChoice: await create(
-				owner.bankAccount,
-				categorizedRow('2026-09-03', '-11.00', {...EXAMPLE_SHOP, categorySource: 'MANUAL'}),
-			),
-			shopOther: await create(owner.bankAccount, categorizedRow('2026-09-02', '-12.00', EXAMPLE_SHOP)),
-			otherOwnersCafe: await create(other.bankAccount, categorizedRow('2026-09-09', '-13.00', EXAMPLE_CAFE)),
-		};
-		expect(rows.otherOwnersCafe.merchantKey).toBe(rows.cafeA.merchantKey);
-		const selection = [rows.cafeA.id, rows.cafeB.id, rows.bakery.id, rows.shop.id];
-		const reload = async (name: keyof typeof rows) => fixtures.transactions.findOneByOrFail({id: rows[name].id});
+		const {agent} = await createOwner();
+		const other = await createOwner();
+		const {ids} = await storeNamedRows(agent, {
+			cafeA: bankRow('2026-09-10', '-3.00', EXAMPLE_CAFE),
+			cafeB: bankRow('2026-09-08', '-4.00', EXAMPLE_CAFE),
+			cafeSame: bankRow('2026-09-07', '-6.00', {...EXAMPLE_CAFE, category: 'EATING_OUT'}),
+			bakery: bankRow('2026-09-06', '-7.00', EXAMPLE_BAKERY),
+			bakeryChoice: bankRow('2026-09-05', '-8.00', {
+				...EXAMPLE_BAKERY,
+				category: 'EATING_OUT',
+				categorySource: 'MANUAL',
+			}),
+			bakeryOther: bankRow('2026-09-11', '-9.00', {
+				...EXAMPLE_BAKERY,
+				category: 'TRAVEL',
+				categorySource: 'HISTORY',
+			}),
+			shop: bankRow('2026-09-04', '-10.00', EXAMPLE_SHOP),
+			shopChoice: bankRow('2026-09-03', '-11.00', {...EXAMPLE_SHOP, categorySource: 'MANUAL'}),
+			shopOther: bankRow('2026-09-02', '-12.00', EXAMPLE_SHOP),
+		});
+		const secondBank = await storeNamedRows(agent, {
+			cafeOther: bankRow('2026-09-09', '-5.00', EXAMPLE_CAFE),
+		});
+		const {ids: otherIds} = await storeNamedRows(other.agent, {
+			otherOwnersCafe: bankRow('2026-09-09', '-13.00', EXAMPLE_CAFE),
+		});
+		const rows = {...ids, ...secondBank.ids, ...otherIds};
+		const reload = (name: keyof typeof rows) => storedRow(rows[name]);
+		expect((await reload('otherOwnersCafe')).merchantKey).toBe((await reload('cafeA')).merchantKey);
+		const selection = [rows.cafeA, rows.cafeB, rows.bakery, rows.shop];
 		const snapshot = async () =>
 			Object.fromEntries(
 				await Promise.all(
 					(Object.keys(rows) as (keyof typeof rows)[]).map(
-						async (name) => [name, pickCategory(await reload(name))] as const,
+						async (name) => [name, categoryState(await reload(name))] as const,
 					),
 				),
 			);
 		return {
-			owner: owner.owner,
-			bankAccount: owner.bankAccount,
-			agent: owner.agent,
-			otherAgent: other.agent,
+			agent,
+			secondBankId: secondBank.connectionId,
 			rows,
 			selection,
 			reload,
@@ -112,7 +84,7 @@ describe('Bulk category', () => {
 			total: 2,
 			transactions: [
 				{
-					id: rows.bakeryOther.id,
+					id: rows.bakeryOther,
 					transactionDate: null,
 					bookingDate: '2026-09-11',
 					displayDescription: 'Example Bakery',
@@ -125,7 +97,7 @@ describe('Bulk category', () => {
 					action: 'APPLY',
 					appliedCategory: 'EATING_OUT',
 				},
-				expect.objectContaining({id: rows.cafeOther.id, action: 'APPLY', appliedCategory: 'EATING_OUT'}),
+				expect.objectContaining({id: rows.cafeOther, action: 'APPLY', appliedCategory: 'EATING_OUT'}),
 			],
 		});
 		expect(await snapshot()).toEqual(before);
@@ -162,60 +134,39 @@ describe('Bulk category', () => {
 			expect({name, ...after[name]}).toEqual({name, ...before[name]});
 		}
 		const impact = await agent
-			.get(`/bank-transactions/${rows.cafeOther.id}/category-impact?category=SHOPPING`)
+			.get(`/bank-transactions/${rows.cafeOther}/category-impact?category=SHOPPING`)
 			.expect(200);
 		expect(impact.body).toMatchObject({action: null, total: 0});
 	});
 
 	it('changes all rows from the selected payees that the preview lists, in one write under the sync lease of each bank', async () => {
-		const {owner, agent, rows, selection, reload, snapshot} = await seed();
-		const savingsConnection = await fixtures.createConnection(owner);
-		await fixtures.transactions.update(rows.cafeOther.id, {
-			bankAccountId: (await fixtures.createBankAccount(savingsConnection)).id,
-		});
+		const {agent, secondBankId, rows, selection, reload, snapshot} = await seed();
 		const before = await snapshot();
-		const dataSource = app.get(DataSource);
-		const leases = app.get(BankingConnectionLockService);
-		const heldSavingsLease = await leases.acquire(savingsConnection.id);
-		const acquire = leases.acquire.bind(leases);
-		let savingsLeaseRequested!: () => void;
-		const savingsLeaseAsked = new Promise<'waits'>((resolve) => (savingsLeaseRequested = () => resolve('waits')));
-		const acquireSpy = jest.spyOn(leases, 'acquire').mockImplementation(async (connectionId, options) => {
-			if (connectionId === savingsConnection.id) savingsLeaseRequested();
-			return acquire(connectionId, options);
-		});
-		const followUpLock = dataSource.createQueryRunner();
+		const releaseSecondBank = await holdSyncLease(secondBankId);
+		const releaseFollowUpRow = await holdRow(getApp().get(DataSource), 'bank_transactions', rows.cafeOther);
+		const secondBankAsked = syncLeaseRequested(secondBankId).then(() => 'waits');
+		const update = agent
+			.patch(UPDATE_PATH)
+			.send({transactionIds: selection, category: 'EATING_OUT', scope: 'ALL'})
+			.then((response) => response);
 		try {
-			await followUpLock.startTransaction();
-			await followUpLock.query(`SELECT 1 FROM "bank_transactions" WHERE "id" = $1 FOR UPDATE`, [
-				rows.cafeOther.id,
-			]);
-			const update = agent
-				.patch(UPDATE_PATH)
-				.send({transactionIds: selection, category: 'EATING_OUT', scope: 'ALL'})
-				.then((response) => response);
 			const answered = update.then(() => 'answers');
-			const blocksOnFollowUpRow = waitFor(
-				() => lockWaits(dataSource),
-				(waiting) => waiting === 1,
-			).then(() => 'blocks');
-			await expect(Promise.race([savingsLeaseAsked, blocksOnFollowUpRow, answered])).resolves.toBe('waits');
+			const blocksOnFollowUpRow = waitForLocks(getApp().get(DataSource), 1).then(() => 'blocks');
+			await expect(Promise.race([secondBankAsked, blocksOnFollowUpRow, answered])).resolves.toBe('waits');
 			expect(await snapshot()).toEqual(before);
-			heldSavingsLease.stop();
-			await heldSavingsLease.release();
+			await releaseSecondBank();
 			await expect(Promise.race([blocksOnFollowUpRow, answered])).resolves.toBe('blocks');
-			expect(await leases.isHeld(savingsConnection.id)).toBe(true);
-			await followUpLock.commitTransaction();
+			expect(await syncLeaseHeld(secondBankId)).toBe(true);
+			expect(await snapshot()).toEqual(before);
+			await releaseFollowUpRow();
 
 			const response = await update;
 			expect(response.status).toBe(200);
 			expect(response.body).toEqual({updated: 6, undoId: expect.any(String)});
 		} finally {
-			if (followUpLock.isTransactionActive) await followUpLock.rollbackTransaction();
-			await followUpLock.release();
-			heldSavingsLease.stop();
-			await heldSavingsLease.release();
-			acquireSpy.mockRestore();
+			await releaseFollowUpRow();
+			await releaseSecondBank();
+			jest.restoreAllMocks();
 		}
 		for (const name of ['cafeA', 'cafeB', 'bakery', 'shop'] as const) {
 			expect({name, ...(await reload(name))}).toMatchObject({
@@ -241,7 +192,7 @@ describe('Bulk category', () => {
 	});
 
 	it('changes every row of the owner’s that the filter matches, and the rows its preview lists', async () => {
-		const {bankAccount, agent, rows, reload, snapshot} = await seed();
+		const {agent, rows, reload, snapshot} = await seed();
 		const before = await snapshot();
 		const filter = {search: 'Example Cafe', date: {from: '2026-09-08'}};
 
@@ -250,9 +201,7 @@ describe('Bulk category', () => {
 		expect(preview.body).toEqual({
 			selected: 3,
 			total: 1,
-			transactions: [
-				expect.objectContaining({id: rows.cafeSame.id, action: 'APPLY', appliedCategory: 'SHOPPING'}),
-			],
+			transactions: [expect.objectContaining({id: rows.cafeSame, action: 'APPLY', appliedCategory: 'SHOPPING'})],
 		});
 		expect(await snapshot()).toEqual(before);
 
@@ -280,18 +229,19 @@ describe('Bulk category', () => {
 			expect({name, ...after[name]}).toEqual({name, ...before[name]});
 		}
 
-		const gym = await fixtures.createTransactions(
-			bankAccount,
-			['05', '06', '07', '08'].map((month) =>
-				categorizedRow(`2026-${month}-12`, '-20.00', {
-					description: 'Example Gym',
-					counterpartyName: 'Example Gym',
-					category: 'SERVICES',
-				}),
-			),
-		);
+		const {
+			bankAccounts: [{transactionIds: gym}],
+		} = await storeBankData(agent, {
+			accounts: [
+				{
+					transactions: ['05', '06', '07', '08'].map((month) =>
+						bankRow(`2026-${month}-12`, '-20.00', {...named('Example Gym'), category: 'SERVICES'}),
+					),
+				},
+			],
+		});
 		const {body: series} = await agent
-			.get(`/bank-transactions/${gym[0].id}/recurring`)
+			.get(`/bank-transactions/${gym[0]}/recurring`)
 			.query({asOf: '2026-08-20'})
 			.expect(200);
 
@@ -301,8 +251,8 @@ describe('Bulk category', () => {
 			.expect(200);
 
 		expect(seriesChange.body).toEqual({updated: 4, undoId: expect.any(String)});
-		for (const {id} of gym) {
-			expect(await fixtures.transactions.findOneByOrFail({id})).toMatchObject({
+		for (const id of gym) {
+			expect(await storedRow(id)).toMatchObject({
 				category: 'HEALTH',
 				categorySource: 'MANUAL',
 			});
@@ -310,38 +260,39 @@ describe('Bulk category', () => {
 		expect(await snapshot()).toEqual(after);
 	});
 
-	it('refuses a selection holding another owner’s transaction or an unknown id, and writes nothing', async () => {
-		const {agent, otherAgent, rows, selection, snapshot} = await seed();
+	it.each([
+		{
+			selection: 'another owner’s transaction among the owner’s',
+			body: ({selection, rows}: Seed) => ({transactionIds: [...selection, rows.otherOwnersCafe]}),
+		},
+		{
+			selection: 'an unknown id among the owner’s',
+			body: ({selection}: Seed) => ({transactionIds: [...selection, randomUUID()]}),
+		},
+		{
+			selection: 'only another owner’s transactions',
+			body: ({rows}: Seed) => ({transactionIds: [rows.otherOwnersCafe]}),
+		},
+		{
+			selection: 'a filter that matches nothing',
+			body: () => ({filter: {search: 'Example Bakery', date: {to: '2026-09-01'}}}),
+		},
+	])('refuses $selection, and writes nothing', async ({body}) => {
+		const seeded = await seed();
+		const {agent, snapshot} = seeded;
 		const before = await snapshot();
+		const selection = body(seeded);
 
-		for (const transactionIds of [
-			[...selection, rows.otherOwnersCafe.id],
-			[...selection, randomUUID()],
-		]) {
-			await agent
-				.post(PREVIEW_PATH)
-				.send({transactionIds, category: 'EATING_OUT'})
-				.expect(404, refusal(404, 'transaction_not_found'));
-			for (const scope of ['SELECTED', 'ALL']) {
-				await agent
-					.patch(UPDATE_PATH)
-					.send({transactionIds, category: 'EATING_OUT', scope})
-					.expect(404, refusal(404, 'transaction_not_found'));
-			}
-		}
-		await otherAgent
-			.patch(UPDATE_PATH)
-			.send({transactionIds: selection, category: 'EATING_OUT', scope: 'ALL'})
-			.expect(404, refusal(404, 'transaction_not_found'));
-		const filter = {search: 'Example Bakery', date: {to: '2026-09-01'}};
 		await agent
 			.post(PREVIEW_PATH)
-			.send({filter, category: 'EATING_OUT'})
+			.send({...selection, category: 'EATING_OUT'})
 			.expect(404, refusal(404, 'transaction_not_found'));
-		await agent
-			.patch(UPDATE_PATH)
-			.send({filter, category: 'EATING_OUT', scope: 'ALL'})
-			.expect(404, refusal(404, 'transaction_not_found'));
+		for (const scope of ['SELECTED', 'ALL']) {
+			await agent
+				.patch(UPDATE_PATH)
+				.send({...selection, category: 'EATING_OUT', scope})
+				.expect(404, refusal(404, 'transaction_not_found'));
+		}
 
 		expect(await snapshot()).toEqual(before);
 	});
@@ -380,7 +331,9 @@ describe('Bulk category', () => {
 			/categories/,
 		],
 	])('rejects %s', async (_, body, message) => {
-		const {agent} = await seed();
+		const {agent, snapshot} = await seed();
+		const before = await snapshot();
 		expectValidationMessage(await agent.patch(UPDATE_PATH).send(body).expect(400), message);
+		expect(await snapshot()).toEqual(before);
 	});
 });

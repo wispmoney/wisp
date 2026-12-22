@@ -6,7 +6,7 @@ import {
 	type BankTransactionCategory,
 } from './categories.js';
 import {type ReportScope, type ReportScopeQuery, reportScopeQuerySchema} from './dashboard.js';
-import type {ErrorResponse} from './errors.js';
+import {type ErrorCopy, type ErrorResponse, errorMessages} from './errors.js';
 import {MERCHANT_GROUP_ID_PATTERN} from './merchants.js';
 import {queryDecoded, queryNumber} from './query.js';
 import {calendarDate, characterText, nullAsMissing} from './request-fields.js';
@@ -143,6 +143,7 @@ export type BankTransaction = {
 	/** The day the payment happened, which the list, its filter and every total date it by: the transaction date, else the booking date, else the value date. */
 	date: string | null;
 	transactionDate: string | null;
+	/** When the bank sent none: null in transaction replies, the date Wisp filled in for category previews and recurring payments. */
 	bookingDate: string | null;
 	valueDate: string | null;
 	description: string | null;
@@ -567,7 +568,14 @@ export const bankTransactionBulkTagUpdateSchema = withOneSelection(
 /** Why a transaction request answered 404: a transaction, or the change to undo, isn't the owner's. */
 export type BankTransactionErrorCode = 'transaction_not_found' | 'change_not_found';
 
+export const BANK_TRANSACTION_ERROR_COPY = {
+	transaction_not_found: {
+		title: "Couldn't find this transaction",
+		description: 'It may have been removed, or it comes from an old link or list.',
+	},
+} satisfies Partial<Record<BankTransactionErrorCode, ErrorCopy>>;
+
 export const BANK_TRANSACTION_ERROR_MESSAGES: Record<BankTransactionErrorCode, string> = {
-	transaction_not_found: "Wisp couldn't find this transaction.",
-	change_not_found: "Wisp couldn't find this change.",
+	...errorMessages(BANK_TRANSACTION_ERROR_COPY),
+	change_not_found: "Couldn't find this change.",
 };

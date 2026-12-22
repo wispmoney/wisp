@@ -1,11 +1,12 @@
 import {REGEXP_ONLY_DIGITS} from 'input-otp';
 import {useState} from 'react';
-import {Control, FieldPath, FieldValues} from 'react-hook-form';
+import {Control, FieldPath, FieldValues, useFormContext} from 'react-hook-form';
 
 import {Button} from '@/components/ui/button';
 import {FormControl, FormField, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
 import {Input} from '@/components/ui/input';
 import {InputOTP, InputOTPGroup, InputOTPSlot} from '@/components/ui/input-otp';
+import {useFocusRefusedField} from '@/hooks/use-focus-refused-field';
 
 type AuthenticatorCodeInputProps = Omit<
   React.ComponentPropsWithoutRef<typeof InputOTP>,
@@ -53,6 +54,7 @@ export function TwoFactorCodeField<T extends FieldValues>({
 }: TwoFactorCodeFieldProps<T>) {
   const [usesBackupCode, setUsesBackupCode] = useState(false);
   const [switched, setSwitched] = useState(false);
+  useFocusRefusedField(useFormContext<T>(), name, disabled);
 
   return (
     <FormField

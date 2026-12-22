@@ -1,5 +1,6 @@
 import {z} from 'zod';
 
+import {type ErrorCopy, errorMessages} from './errors.js';
 import {characterText} from './request-fields.js';
 
 /** Which alerts the owner's devices receive. Bank alerts are on until the owner turns them off. */
@@ -82,11 +83,19 @@ export const importReminderUnsubscribeSchema = z.object({token: z.string().regex
 export type ImportReminderUnsubscribe = z.output<typeof importReminderUnsubscribeSchema>;
 
 /**
- * Why an import reminder request answered 404: the account is no shown imported-files account of the owner's, or no
- * reminder has the unsubscribe link's code.
+ * Why an import reminder request answered 404: the account is no shown imported-files account of the owner's
+ * (`import_reminder_not_found`), or no reminder has the unsubscribe link's code (`reminder_link_invalid`).
  */
-export type ImportReminderErrorCode = 'import_reminder_not_found';
+export type ImportReminderErrorCode = 'import_reminder_not_found' | 'reminder_link_invalid';
+
+export const IMPORT_REMINDER_ERROR_COPY = {
+	reminder_link_invalid: {
+		title: "This link doesn't work",
+		description: 'Log in and turn the reminder off in Settings › Notifications.',
+	},
+} satisfies Partial<Record<ImportReminderErrorCode, ErrorCopy>>;
 
 export const IMPORT_REMINDER_ERROR_MESSAGES: Record<ImportReminderErrorCode, string> = {
+	...errorMessages(IMPORT_REMINDER_ERROR_COPY),
 	import_reminder_not_found: 'This reminder no longer exists.',
 };

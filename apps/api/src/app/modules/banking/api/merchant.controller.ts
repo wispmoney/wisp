@@ -20,7 +20,7 @@ import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 import {TokenReadable} from '@modules/auth/decorators/token-readable.decorator';
 
-import {MerchantSpendingService} from '../services/merchant-spending.service';
+import {MerchantSpendingService} from '../reports/merchant-spending.service';
 import {BROWSING_THROTTLE} from './constants/throttle.constants';
 import {MerchantGroupIdPipe} from './pipes/merchant-group-id.pipe';
 import {TotalsCurrencyInterceptor} from './totals-currency.interceptor';

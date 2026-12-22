@@ -13,12 +13,12 @@ import type {
 import {INVALID_REQUEST_CODE} from '@wisp/contracts';
 import sharp from 'sharp';
 
-import type {EnableBankingTransaction} from '@modules/banking/enable-banking.types';
-import {BankSyncCapabilityService} from '@modules/banking/services/bank-sync-capability.service';
-import {BankTransactionAmountConversionService} from '@modules/banking/services/bank-transaction-amount-conversion.service';
-import {BankingEncryptionService} from '@modules/banking/services/banking-encryption.service';
-import {BankingSyncService} from '@modules/banking/services/banking-sync.service';
-import {EnableBankingClient} from '@modules/banking/services/enable-banking.client';
+import {BankTransactionAmountConversionService} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion.service';
+import {BankSyncCapabilityService} from '@modules/banking/connections/bank-sync-capability.service';
+import {BankingEncryptionService} from '@modules/banking/connections/banking-encryption.service';
+import {BankingSyncService} from '@modules/banking/sync/banking-sync.service';
+import {EnableBankingClient} from '@modules/banking/sync/enable-banking.client';
+import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {camt053} from '../../fixtures/statement-file.fixture';
@@ -385,7 +385,7 @@ describe('Test-mode bank data', () => {
 		expect(byId.get(unconverted)).toMatchObject({currency: 'CHF', amountInBaseCurrency: null});
 		expect(byId.get(unbooked)).toMatchObject({
 			date: '2026-11-10',
-			bookingDate: '2026-11-10',
+			bookingDate: null,
 			transactionStatus: 'PDNG',
 		});
 	});

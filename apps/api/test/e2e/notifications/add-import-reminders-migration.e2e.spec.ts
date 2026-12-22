@@ -1,8 +1,7 @@
 import {DataSource} from 'typeorm';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {createOwner} from '../../utils/owner';
 
 const MIGRATION_NAME = 'AddImportReminders20261205090000';
 const COLUMNS = ['importReminderDay', 'importRemindersUnanswered', 'importReminderSentAt', 'importReminderToken'];
@@ -11,9 +10,8 @@ describe('AddImportReminders migration', () => {
 	it('leaves every existing reminder off and the reminder step out of older accounts’ setup, keeps the other fields, and refuses a code two reminders share', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const fixtures = new BankingFixtures(app);
-		const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const second = await fixtures.createBankAccount(connection, {name: 'Second account'});
+		const owner = await createOwner({bankData: [{accounts: [{}, {name: 'Second account'}]}]});
+		const [bankAccount, second] = owner.bankData[0].bankAccounts;
 
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();
@@ -75,7 +73,6 @@ describe('AddImportReminders migration', () => {
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();
-			await fixtures.connections.delete(connection.id);
 		}
 	});
 });

@@ -2,7 +2,7 @@ import {ExecutionContext, Injectable} from '@nestjs/common';
 import {ThrottlerGuard, ThrottlerLimitDetail, ThrottlerRequest} from '@nestjs/throttler';
 import {THROTTLER_TTL} from '@nestjs/throttler/dist/throttler.constants';
 
-import {WispError} from '@core/errors/wisp-error';
+import {WispError} from '@core/errors/wisp.error';
 
 import {DEFAULT_WINDOW} from './rate-limit.module';
 

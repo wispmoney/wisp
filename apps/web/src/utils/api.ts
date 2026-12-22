@@ -1,7 +1,13 @@
 import {onlineManager} from '@tanstack/react-query';
-import {EMAIL_NOT_VERIFIED_CODE, TWO_FACTOR_ERROR_CODES, formatRetryAfter} from '@wisp/contracts';
+import {
+  AUTH_ERROR_COPY,
+  EMAIL_NOT_VERIFIED_CODE,
+  TWO_FACTOR_ERROR_CODES,
+  tooManyRequestsCopy,
+} from '@wisp/contracts';
 import {toast} from 'sonner';
 
+import {anySignal} from './any-signal';
 import {parseRetryAfter} from './retry-after';
 import {saveFile} from './save-file';
 import {readStorage, writeStorage} from './storage';
@@ -22,7 +28,7 @@ export class HttpError extends Error {
 }
 
 export class NetworkError extends HttpError {
-  constructor() {
+  constructor(public wispAnswers = false) {
     super(0, "Can't reach Wisp. Try again when the connection returns.");
   }
 }
@@ -46,10 +52,8 @@ export const isReportedElsewhere = (error: unknown) =>
   wasToasted(error) || isAuthError(error) || error instanceof SessionChangedError;
 
 export function reportRateLimit<E extends HttpError>(error: E): E {
-  toast.error('Too many requests', {
-    description: formatRetryAfter(error.retryAfterSeconds),
-    id: 'rate-limit-exceeded',
-  });
+  const {title, description} = tooManyRequestsCopy(error.retryAfterSeconds);
+  toast.error(title, {description, id: 'rate-limit-exceeded'});
   return toasted(error);
 }
 
@@ -62,6 +66,33 @@ const isTwoFactorErrorCode = (code: string | undefined) =>
   TWO_FACTOR_ERROR_CODES.some((twoFactorCode) => twoFactorCode === code);
 
 const API_BASE_URL = import.meta.env.VITE_API_URL;
+
+export async function checkWispAnswers(signal?: AbortSignal): Promise<boolean> {
+  const timeout = AbortSignal.timeout(5000);
+  try {
+    const response = await fetch(`${API_BASE_URL}/health`, {
+      cache: 'no-store',
+      signal: signal ? anySignal([signal, timeout]) : timeout,
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+let checkAfterFailure: Promise<boolean> | undefined;
+
+function wispStillAnswers() {
+  checkAfterFailure ??= checkWispAnswers().finally(() => {
+    checkAfterFailure = undefined;
+  });
+  return checkAfterFailure;
+}
+
+let connectionLosses = 0;
+onlineManager.subscribe((isOnline) => {
+  if (!isOnline) connectionLosses++;
+});
 
 let sessionEpoch = 0;
 let sessionController = new AbortController();
@@ -133,7 +164,7 @@ export async function completePendingLogout() {
         throw new NetworkError();
       });
       if (!response.ok && response.status !== 401) {
-        throw new HttpError(response.status, 'Wisp could not confirm the logout.');
+        throw new HttpError(response.status, "Couldn't confirm the logout.");
       }
       writeStorage('local', PENDING_LOGOUT_KEY, null);
       unpersistedLogout = false;
@@ -168,10 +199,15 @@ function assertSameSession(epoch: number) {
   if (epoch !== sessionEpoch) throw new SessionChangedError('Session changed');
 }
 
+const isCancelled = (signal?: AbortSignal | null) =>
+  !!signal?.aborted &&
+  !(signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError');
+
 type RequestOptions = RequestInit & {
   parseJson?: boolean;
   expectUnauthorized?: boolean | string;
   quiet?: boolean;
+  neededByWholeApp?: boolean;
 };
 type WriteOptions = Omit<RequestOptions, 'body'>;
 
@@ -198,26 +234,29 @@ async function request<T = unknown>(
   const isWrite = !['GET', 'HEAD'].includes(init?.method ?? 'GET');
   if (isWrite && !onlineManager.isOnline()) {
     if (init?.quiet) throw new NetworkError();
-    toast.error("Wisp can't save changes while it's unreachable.");
+    toast.error("Can't save changes while Wisp is unreachable.");
     throw toasted(new NetworkError());
   }
+  const lossesWhenSent = connectionLosses;
   const response = await fetch(url, {
     headers,
     credentials: 'include',
     ...init,
     signal: init?.signal ?? (!isWrite ? AbortSignal.timeout(15000) : undefined),
-  }).catch((error: unknown) => {
-    if (init?.signal?.aborted && error instanceof DOMException && error.name === 'AbortError')
-      throw error;
-    onlineManager.setOnline(false);
-    if (!isWrite || init?.quiet) throw new NetworkError();
+  }).catch(async (error: unknown) => {
+    if (isCancelled(init?.signal)) throw error;
+    const wispAnswers = !init?.neededByWholeApp && (await wispStillAnswers());
+    if (isCancelled(init?.signal)) init?.signal?.throwIfAborted();
+    if (!wispAnswers) onlineManager.setOnline(false);
+    const unanswered = new NetworkError(wispAnswers);
+    if (!isWrite || init?.quiet) throw unanswered;
     toast.error(
       "Can't reach Wisp, so your change wasn't confirmed. Check whether it saved before you try again.",
     );
-    throw toasted(new NetworkError());
+    throw toasted(unanswered);
   });
   init?.signal?.throwIfAborted();
-  onlineManager.setOnline(true);
+  if (lossesWhenSent === connectionLosses) onlineManager.setOnline(true);
   assertSameSession(epoch);
 
   if (!response.ok) {
@@ -242,10 +281,8 @@ async function request<T = unknown>(
         );
       if (init?.quiet || signedOut)
         throw new SessionExpiredError(response.status, response.statusText);
-      toast.error('Your session has expired', {
-        description: 'Log in again to keep using Wisp.',
-        id: 'session-expired',
-      });
+      const {title, description} = AUTH_ERROR_COPY.session_expired;
+      toast.error(title, {description, id: 'session-expired'});
       throw toasted(new SessionExpiredError(response.status, response.statusText));
     }
     if (response.status === 429) {
@@ -281,10 +318,8 @@ async function request<T = unknown>(
     }
     const error = (body ?? {message: response.statusText}) as {message: string};
     if (response.status === 403 && code === EMAIL_NOT_VERIFIED_CODE) {
-      toast.error('Email not verified', {
-        description: 'Verify your email to keep using Wisp.',
-        id: 'email-not-verified',
-      });
+      const {title, description} = AUTH_ERROR_COPY.email_not_verified;
+      toast.error(title, {description, id: 'email-not-verified'});
       throw toasted(new EmailNotVerifiedError(response.status, error.message, undefined, code));
     }
     const httpError = new HttpError(response.status, error.message, undefined, code);

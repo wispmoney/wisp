@@ -11,38 +11,31 @@ import {Repository} from 'typeorm';
 import {Account} from '@modules/account/account.entity';
 
 import {getApp, webOrigin} from '../../setup/e2e.setup';
-import {
-	clearSignUpCounts,
-	createAccountCredentials,
-	createVerifiedAccount,
-	expectInvalidField,
-} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {clearSignUpCounts, expectInvalidField} from '../../utils/auth-utils';
 import {signedInOperator} from '../../utils/operator-utils';
+import {createAccountCredentials, createOwner} from '../../utils/owner';
 
 describe('Operator controls', () => {
-	jest.setTimeout(60_000);
-
 	let app: INestApplication;
 	let httpServer: Server;
 	let accounts: Repository<Account>;
 	let operator: TestAgent;
 	let operatorEmail: string;
 
-	beforeAll(async () => {
+	beforeAll(() => {
 		app = getApp();
 		httpServer = app.getHttpServer();
 		accounts = app.get(getRepositoryToken(Account));
-		const signedIn = await signedInOperator(app);
-		operator = signedIn.agent;
-		operatorEmail = signedIn.credentials.email;
 	});
 
 	beforeEach(async () => {
+		const signedIn = await signedInOperator(app);
+		operator = signedIn.agent;
+		operatorEmail = signedIn.credentials.email;
 		await clearSignUpCounts();
 	});
 
-	afterAll(async () => {
+	afterEach(async () => {
 		await operator.patch('/operator/settings').send({supportBanner: '', signUpDailyLimit: 100}).expect(200);
 	});
 
@@ -56,7 +49,7 @@ describe('Operator controls', () => {
 	}
 
 	it('refuses every control to an account that is not the operator, and to an operator without two-factor authentication', async () => {
-		const {id, agent} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const {id, agent} = await createOwner();
 		const calls = [
 			() => agent.get('/operator/settings'),
 			() => agent.patch('/operator/settings').send({supportBanner: 'Example takeover'}),
@@ -133,7 +126,7 @@ describe('Operator controls', () => {
 
 	it('marks the account with an email as not counted and counted again, saying only whether the email matched', async () => {
 		const ref = `not-counted-${randomUUID().slice(0, 8)}`;
-		const {credentials} = await createVerifiedAccount(httpServer, MAILPIT_API_URL, {ref});
+		const {credentials} = await createOwner({signup: {ref}});
 		const sourceCounts = async () => {
 			const {body} = await operator.get('/operator/stats').expect(200);
 			return (body as OperatorStats).sources.find(({source}) => source === ref);

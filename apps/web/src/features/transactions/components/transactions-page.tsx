@@ -6,7 +6,6 @@ import {
   type BankTransactionCategory,
   type Tag,
 } from '@wisp/contracts';
-import {parseISO} from 'date-fns';
 import {
   ChevronDown,
   CircleCheck,
@@ -70,7 +69,7 @@ import {
 import {isConnectedBank} from '@/features/banking/utils/bank-sync-status';
 import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transaction-sort';
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
-import {WAITING_MEANWHILE, formatWaitingNote} from '@/features/banking/utils/formatters';
+import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/utils/formatters';
 import {useSettingsView} from '@/features/settings/utils/settings-address';
 import {TEXT_LINK} from '@/features/support/constants';
 import {
@@ -323,7 +322,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const onlyUncategorized = Boolean(filters.uncategorized) && countOtherFilters(filters) === 0;
   const byDay = sort.by === 'date' && !DAY_GROUPS_OFF.some((key) => isFilterSet(filters[key]));
   const scope =
-    filters.date?.from || filters.date?.to ? dateLabel(filters.date, parseISO(today)) : 'All time';
+    filters.date?.from || filters.date?.to ? dateLabel(filters.date, today) : 'All time';
 
   const categorizeList = filters.waiting ? 'waiting' : 'uncategorized';
   const toCategorize = filters.waiting ? (reviewCounts?.waiting ?? 0) : uncategorized;
@@ -560,7 +559,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
             title={`${formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.`}
             detail={
               <>
-                {WAITING_MEANWHILE}.{' '}
+                {formatWaitingMeanwhile(reviewCounts.waiting)}.{' '}
                 <Link to='/settings/categories' className={TEXT_LINK}>
                   AI allowance
                 </Link>

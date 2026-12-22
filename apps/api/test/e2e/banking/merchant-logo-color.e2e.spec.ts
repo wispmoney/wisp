@@ -10,13 +10,20 @@ import {DataSource, Repository} from 'typeorm';
 import {AddMerchantLogoColor20261215090000} from '@core/database/migrations/20261215090000-add-merchant-logo-color';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 import {LogoDevClient} from '@modules/banking/merchant-logos/logo-dev.client';
+import {
+	FETCH_MERCHANT_LOGO_JOB,
+	FILL_MERCHANT_LOGO_COLORS_JOB,
+	MERCHANT_LOGO_QUEUE,
+	RECONCILE_MERCHANT_LOGOS_JOB,
+} from '@modules/banking/merchant-logos/merchant-logo-queue.constants';
 import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
 import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
 import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site-fetcher';
 
-import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {enableMerchantLogosE2e, getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {bankRow, named} from '../../utils/bank-rows';
+import {runJob} from '../../utils/job-utils';
+import {createOwner} from '../../utils/owner';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 import {waitFor} from '../../utils/wait-utils';
 
@@ -48,14 +55,12 @@ describe('Merchant logo colours', () => {
 	jest.setTimeout(30_000);
 
 	let app: INestApplication<Server>;
-	let fixtures: BankingFixtures;
 	let logos: Repository<MerchantLogo>;
 	let outside: jest.SpyInstance[];
 	const icons = new Map<string, Buffer>();
 
 	beforeAll(() => {
 		app = getApp();
-		fixtures = new BankingFixtures(app);
 		logos = app.get(getRepositoryToken(MerchantLogo));
 		const identify = jest.spyOn(app.get(ClaudeBankTransactionCategorizationProvider), 'identifyMerchants');
 		identify.mockImplementation(async (inputs) =>
@@ -81,17 +86,23 @@ describe('Merchant logo colours', () => {
 	});
 
 	async function ownerOf(labels: readonly string[]) {
-		const {owner, agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: OCTOBER.asOf});
-		await fixtures.createTransactions(
-			bankAccount,
-			labels.map((label) =>
-				bookedRow('2026-10-02', '-12.00', {
-					counterpartyName: `Example ${label}`,
-					transactionType: 'CARD_PAYMENT',
-				}),
-			),
-		);
+		const {agent} = await createOwner({
+			bankData: [
+				{
+					accounts: [
+						{
+							transactionsFetchedThrough: OCTOBER.asOf,
+							transactions: labels.map((label) =>
+								bankRow('2026-10-02', '-12.00', {
+									...named(`Example ${label}`),
+									transactionType: 'CARD_PAYMENT',
+								}),
+							),
+						},
+					],
+				},
+			],
+		});
 		const ranked = async () => {
 			const {body} = await agent.get('/merchants/ranking').query(OCTOBER).expect(200);
 			return new Map(
@@ -101,7 +112,7 @@ describe('Merchant logo colours', () => {
 				]),
 			);
 		};
-		return {owner, ranked};
+		return ranked;
 	}
 
 	it('ranks each merchant with the main colour of its stored logo, and none for a logo without enough colour', async () => {
@@ -110,8 +121,7 @@ describe('Merchant logo colours', () => {
 		icons.set('clear', await artwork('#00000000', {colour: '#22aa33', size: 64}));
 		icons.set('grey', await artwork('#8c8c8c', {colour: '#202020', size: 64}));
 		icons.set('speck', await artwork('#ffffff', {colour: '#cc3322', size: 24}));
-		const {owner, ranked} = await ownerOf(['solid', 'marked', 'clear', 'grey', 'speck', 'unknown']);
-		await app.get(MerchantLogoService).enqueueForOwnerSafely(owner.id);
+		const ranked = await ownerOf(['solid', 'marked', 'clear', 'grey', 'speck', 'unknown']);
 		const merchants = await waitFor(ranked, (rows) => [...icons.keys()].every((label) => rows.get(label)?.logoUrl));
 
 		expect(merchants.get('solid')!.logoColor).toBe('#cc3322');
@@ -124,7 +134,7 @@ describe('Merchant logo colours', () => {
 		icons.set('solid', await artwork('#8833bb'));
 		const {id} = await logos.findOneByOrFail({domain: 'solid.example.test'});
 		await logos.update(id, {retryAfter: new Date()});
-		await app.get(MerchantLogoService).fetchLogo(id);
+		await runJob({queue: MERCHANT_LOGO_QUEUE, job: FETCH_MERCHANT_LOGO_JOB, data: {logoId: id}});
 		const replaced = (await ranked()).get('solid')!;
 		expect(replaced.logoUrl).not.toBe(merchants.get('solid')!.logoUrl);
 		expect(replaced.logoColor).toBe('#8833bb');
@@ -132,7 +142,6 @@ describe('Merchant logo colours', () => {
 
 	it('fills in the colours of logos stored before it on the next start, with no outside calls, writes nothing on a second one, and rolls back after use', async () => {
 		const config = app.get(ConfigService);
-		const service = app.get(MerchantLogoService);
 		const dataSource = app.get(DataSource);
 		const migrate = async (direction: 'up' | 'down') => {
 			const queryRunner = dataSource.createQueryRunner();
@@ -146,7 +155,7 @@ describe('Merchant logo colours', () => {
 			config.set('NODE_ENV', 'development');
 			config.set('MERCHANT_LOGOS_CACHED_ONLY', true);
 			try {
-				await service.onApplicationBootstrap();
+				await app.get(MerchantLogoService).onApplicationBootstrap();
 			} finally {
 				config.set('NODE_ENV', 'test');
 			}
@@ -167,8 +176,7 @@ describe('Merchant logo colours', () => {
 
 		icons.set('stored', await artwork('#cc3322'));
 		icons.set('broken', await artwork('#2255cc'));
-		const {owner, ranked} = await ownerOf(['stored', 'broken']);
-		await service.enqueueForOwnerSafely(owner.id);
+		const ranked = await ownerOf(['stored', 'broken']);
 		await waitFor(ranked, (rows) => ['stored', 'broken'].every((label) => rows.get(label)?.logoUrl));
 
 		await migrate('down');
@@ -206,13 +214,13 @@ describe('Merchant logo colours', () => {
 			expect(await logos.findOneByOrFail({domain: 'old-44.example.test'})).toMatchObject({mainColor: '#cc332c'});
 
 			const versions = await rowVersions();
-			await service.fillColors();
+			await runJob({queue: MERCHANT_LOGO_QUEUE, job: FILL_MERCHANT_LOGO_COLORS_JOB});
 			expect(await rowVersions()).toEqual(versions);
 
 			await storeImage('stored.example.test', await artwork('#8833bb'));
 			expect((await ranked()).get('stored')!.logoColor).toBeNull();
 			config.set('MERCHANT_LOGOS_CACHED_ONLY', false);
-			await service.reconcile();
+			await runJob({queue: MERCHANT_LOGO_QUEUE, job: RECONCILE_MERCHANT_LOGOS_JOB});
 			await waitFor(waiting, (rows) => rows.length === 0);
 			expect((await ranked()).get('stored')!.logoColor).toBe('#8833bb');
 			expect(outside.map(({mock}) => mock.calls.length)).toEqual(calls);

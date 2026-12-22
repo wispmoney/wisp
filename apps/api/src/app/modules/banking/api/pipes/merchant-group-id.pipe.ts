@@ -1,7 +1,7 @@
 import {ArgumentMetadata, Injectable, PipeTransform} from '@nestjs/common';
 import {MERCHANT_GROUP_ID_PATTERN} from '@wisp/contracts';
 
-import {invalidRequest} from '@core/errors/wisp-error';
+import {invalidRequest} from '@core/errors/wisp.error';
 
 const PATTERN = new RegExp(MERCHANT_GROUP_ID_PATTERN);
 

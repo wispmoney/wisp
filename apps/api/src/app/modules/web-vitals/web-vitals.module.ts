@@ -2,11 +2,10 @@ import {BullModule} from '@nestjs/bullmq';
 import {Module} from '@nestjs/common';
 import {TypeOrmModule} from '@nestjs/typeorm';
 
-import {WEB_VITALS_QUEUE} from '@core/queue/queue.constants';
-
 import {WebVitalsController} from './api/web-vitals.controller';
 import {WebVitalSample} from './web-vital-sample.entity';
 import {WebVitalsCleanupProcessor} from './web-vitals-cleanup.processor';
+import {WEB_VITALS_QUEUE} from './web-vitals-queue.constants';
 import {WebVitalsService} from './web-vitals.service';
 
 @Module({

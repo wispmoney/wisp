@@ -5,13 +5,13 @@ import {createHash} from 'node:crypto';
 
 import {REDIS} from '@core/redis/redis.constants';
 
-import {EnableBankingAspsp} from '../enable-banking.types';
-import {bankLogoError} from '../errors/banking-errors';
-import {LogoCache, shareInFlight} from '../logo-cache';
+import {AspspCatalogService} from '../connections/aspsp-catalog.service';
+import {bankLogoError} from '../errors/banking.error';
 import {MerchantSiteFetcher} from '../merchant-logos/merchant-site-fetcher';
-import {AspspCatalogService} from '../services/aspsp-catalog.service';
+import {EnableBankingAspsp} from '../sync/enable-banking.types';
 import {BANK_LOGO_VERSION, convertBankLogo} from './bank-logo';
 import {bankLogoReference} from './bank-logo-reference';
+import {LogoCache, shareInFlight} from './logo-cache';
 
 const DAY = 86400;
 const PREFIX = `bank-logo:${BANK_LOGO_VERSION}:`;

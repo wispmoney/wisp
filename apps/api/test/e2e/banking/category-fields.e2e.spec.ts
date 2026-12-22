@@ -1,7 +1,13 @@
-import {INestApplication} from '@nestjs/common';
-import {DeepPartial} from 'typeorm';
+import {getQueueToken} from '@nestjs/bullmq';
+import {Queue} from 'bullmq';
+import type {QueryDeepPartialEntity} from 'typeorm';
 
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
+import {
+	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
+	BANK_TRANSACTION_CATEGORIZATION_RECONCILE_SCHEDULER_ID,
+} from '@modules/banking/categorization/categorization-queue.constants';
+import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
 import {
 	claimableCondition,
 	counterpartyPaymentSql,
@@ -10,15 +16,18 @@ import {
 	modelCategorizableSql,
 } from '@modules/banking/categorization/category-fields';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {HOURLY_SWEEP, runStartUpSweep} from '../../utils/ai-categorization';
+import {bankingRepositories} from '../../utils/banking-repositories';
+import {startedOutsideTests} from '../../utils/job-utils';
+import {storedRow} from '../../utils/named-rows';
+import {createOwner} from '../../utils/owner';
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000);
 
 const ROWS: Array<{
 	name: string;
-	values: DeepPartial<BankTransaction>;
+	values: QueryDeepPartialEntity<BankTransaction>;
 	counterparty: boolean;
 	categorizable: boolean;
 	claimable: boolean;
@@ -119,28 +128,73 @@ const ROWS: Array<{
 	},
 ];
 
-describe('Category eligibility', () => {
-	let app: INestApplication;
+describe('With AI categorization off for the app', () => {
+	let queue: Queue;
 
 	beforeAll(() => {
-		app = getApp();
+		queue = getApp().get(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
 	});
 
-	it('decides the same rows in code and in SQL', async () => {
-		const fixtures = new BankingFixtures(app);
-		const {bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const created = await fixtures.createTransactions(
-			bankAccount,
-			ROWS.map(({name, values}) => ({description: `Example ${name}`, amount: '-4.20', ...values})),
+	it('queues no waiting row when it is stored, at start or when asked to send it', async () => {
+		await queue.pause();
+		try {
+			const {bankData} = await createOwner({
+				bankData: [{accounts: [{transactions: [{amount: '-4.20', bookingDate: '2026-09-10'}]}]}],
+			});
+			const [id] = bankData[0].bankAccounts[0].transactionIds;
+
+			await runStartUpSweep();
+			await getApp().get(CategorizationScheduler).enqueueForTransactions([id]);
+
+			expect(await queue.getJobs(['waiting', 'prioritized', 'delayed'])).toEqual([]);
+			expect(await storedRow(id)).toMatchObject({category: null, categoryStatus: 'PENDING'});
+		} finally {
+			await queue.resume();
+		}
+	});
+
+	it('removes the hourly sweep an earlier start installed', async () => {
+		await queue.upsertJobScheduler(
+			BANK_TRANSACTION_CATEGORIZATION_RECONCILE_SCHEDULER_ID,
+			{every: 60 * 60 * 1000},
+			{name: HOURLY_SWEEP.job},
 		);
-		const stored = await fixtures.transactions.findBy(created.map(({id}) => ({id})));
+
+		await startedOutsideTests(() => getApp().get(CategorizationScheduler).onApplicationBootstrap());
+
+		expect(await queue.getJobSchedulers()).toEqual([]);
+	});
+});
+
+describe('Category eligibility', () => {
+	it('decides the same rows in code and in SQL', async () => {
+		const {bankData} = await createOwner({
+			bankData: [
+				{
+					accounts: [
+						{
+							transactions: ROWS.map(({name}) => ({
+								amount: '-4.20',
+								bookingDate: '2026-09-10',
+								description: `Example ${name}`,
+							})),
+						},
+					],
+				},
+			],
+		});
+		const [{id: bankAccountId, transactionIds}] = bankData[0].bankAccounts;
+		const {transactionRows} = bankingRepositories();
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": some of these states last only while a worker runs.
+		for (const [index, {values}] of ROWS.entries()) await transactionRows.update(transactionIds[index], values);
+		const stored = await transactionRows.findBy({bankAccountId});
 		const byId = new Map(stored.map((row) => [row.id, row]));
 
 		const selectIds = async (sql: string, parameters: Record<string, unknown> = {}) => {
-			const rows = await fixtures.transactions
+			const rows = await transactionRows
 				.createQueryBuilder('transaction')
 				.select('transaction.id', 'id')
-				.where('transaction."bankAccountId" = :bankAccountId', {bankAccountId: bankAccount.id})
+				.where('transaction."bankAccountId" = :bankAccountId', {bankAccountId})
 				.andWhere(sql, parameters)
 				.getRawMany<{id: string}>();
 			return new Set(rows.map(({id}) => id));
@@ -151,7 +205,7 @@ describe('Category eligibility', () => {
 		const claimableIds = await selectIds(claimable.sql, claimable.parameters);
 
 		const decisions = ROWS.map(({name}, index) => {
-			const row = byId.get(created[index].id)!;
+			const row = byId.get(transactionIds[index])!;
 			return {
 				name,
 				counterparty: isCounterpartyPayment(row),

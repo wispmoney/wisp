@@ -1,9 +1,10 @@
+import {getRepositoryToken} from '@nestjs/typeorm';
 import {Server} from 'node:net';
 import {hostname} from 'node:os';
 import request from 'supertest';
+import {Repository, SelectQueryBuilder} from 'typeorm';
 
-import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
-import {WebVitalsService} from '@modules/web-vitals/web-vitals.service';
+import {WebVitalSample} from '@modules/web-vitals/web-vital-sample.entity';
 
 import {
 	IMAGE_REVISION_E2E,
@@ -14,17 +15,19 @@ import {
 	receivedErrors,
 	webOrigin,
 } from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {createOwner} from '../../utils/owner';
 
 enableErrorTrackingE2e();
 
 describe('Error tracking', () => {
-	jest.setTimeout(30_000);
 	let httpServer: Server;
 
 	beforeAll(() => {
 		httpServer = getApp().getHttpServer();
+	});
+
+	afterEach(() => {
+		jest.restoreAllMocks();
 	});
 
 	it('gives the web app its error tracking address without a login', async () => {
@@ -32,7 +35,7 @@ describe('Error tracking', () => {
 	});
 
 	it("sends a request's unexpected error with its route template and release, and nothing from the request or account", async () => {
-		const {id, credentials} = await createVerifiedAccount(httpServer, MAILPIT_API_URL);
+		const {id, credentials} = await createOwner();
 		const login = await request(httpServer)
 			.post('/auth/login')
 			.set('Origin', webOrigin())
@@ -40,7 +43,10 @@ describe('Error tracking', () => {
 			.expect(200);
 		const sessionCookie = getSessionCookie(login)!.split(';')[0];
 		const marker = 'Example failure while saving speed samples';
-		jest.spyOn(getApp().get(WebVitalsService), 'record').mockRejectedValueOnce(new Error(marker));
+		jest.spyOn(
+			getApp().get<Repository<WebVitalSample>>(getRepositoryToken(WebVitalSample)),
+			'insert',
+		).mockRejectedValueOnce(new Error(marker));
 
 		await request(httpServer)
 			.post('/web-vitals?email=query-user%40example.test&note=query-secret-value')
@@ -84,7 +90,7 @@ describe('Error tracking', () => {
 
 	it("sends an MCP request's unexpected error and answers it with the MCP error body", async () => {
 		const marker = 'Example failure while reading a token';
-		jest.spyOn(getApp().get(PersonalAccessTokenService), 'authenticate').mockRejectedValueOnce(new Error(marker));
+		jest.spyOn(SelectQueryBuilder.prototype, 'getOne').mockRejectedValueOnce(new Error(marker));
 
 		await request(httpServer)
 			.post('/mcp')

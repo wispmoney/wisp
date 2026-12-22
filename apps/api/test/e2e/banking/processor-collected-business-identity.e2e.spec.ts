@@ -1,17 +1,14 @@
 import {DataSource, DeepPartial} from 'typeorm';
 
-import {Account} from '@modules/account/account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {RecurringContinuationUnlink} from '@modules/banking/recurring/recurring-continuation-unlink.entity';
 import {RecurringSeriesHide} from '@modules/banking/recurring/recurring-series-hide.entity';
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
-import {
-	SESSION_TEST_ACCOUNT_EMAIL,
-	VERIFIED_ACCOUNT_EMAIL,
-	VERIFIED_ACCOUNT_PASSWORD,
-} from '../../../scripts/seed-data/seed.constants';
-import {getApp, loginAgent} from '../../setup/e2e.setup';
+import {getApp} from '../../setup/e2e.setup';
+import {storedRow} from '../../utils/named-rows';
+import {createOwner} from '../../utils/owner';
+import {createSyncedRecurringOwner} from '../../utils/recurring-utils';
 
 const MIGRATION_NAME = 'RefreshProcessorCollectedBusinessIdentity20261026120000';
 const PROCESSOR = 'Adyen N.V.';
@@ -25,8 +22,9 @@ describe('Processor-collected business identity', () => {
 	it('refreshes only evidenced derived identity, preserving ledger data and owner decisions through a repeatable migration cycle', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": rows stored before the migration hold identity the current writer no longer produces, so they are stored directly.
 		const fixtures = new BankingFixtures(app);
-		const owner = await ds.getRepository(Account).findOneByOrFail({email: VERIFIED_ACCOUNT_EMAIL});
+		const owner = await createOwner();
 		const connection = await fixtures.createConnection(owner, {aspspName: 'Example Bank'});
 		const bank = await fixtures.createBankAccount(connection);
 		const syncRun = await fixtures.createSyncRun(connection);
@@ -82,12 +80,12 @@ describe('Processor-collected business identity', () => {
 		]);
 		const hides = ds.getRepository(RecurringSeriesHide);
 		const unlinks = ds.getRepository(RecurringContinuationUnlink);
-		const hide = await hides.save({
+		await hides.save({
 			accountId: owner.id,
 			seriesKey: 'example-hidden-series',
 			transactionIds: [targets[0].id],
 		});
-		const unlink = await unlinks.save({
+		await unlinks.save({
 			accountId: owner.id,
 			olderTransactionIds: [targets[0].id],
 			newerTransactionIds: [targets[1].id],
@@ -159,23 +157,16 @@ describe('Processor-collected business identity', () => {
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();
-			await hides.delete(hide.id);
-			await unlinks.delete(unlink.id);
-			await fixtures.connections.delete(connection.id);
 		}
 	});
 
 	it('uses backfilled and fresh business identity for separate recurring histories and owner-scoped category previews', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": rows stored before the migration hold identity the current writer no longer produces, so they are stored directly.
 		const fixtures = new BankingFixtures(app);
-		const owner = await ds.getRepository(Account).findOneByOrFail({email: VERIFIED_ACCOUNT_EMAIL});
-		const other = await ds.getRepository(Account).findOneByOrFail({email: SESSION_TEST_ACCOUNT_EMAIL});
-		const agent = await loginAgent(app.getHttpServer(), VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
-		const connection = await fixtures.createConnection(owner, {aspspName: 'Example Bank'});
-		const otherConnection = await fixtures.createConnection(other, {aspspName: 'Example Other Bank'});
-		const bank = await fixtures.createBankAccount(connection);
-		const otherBank = await fixtures.createBankAccount(otherConnection);
+		const {agent, bankAccounts, pay} = await createSyncedRecurringOwner([]);
+		const [bank] = bankAccounts;
 		const businesses = [BUSINESS, 'Example Music B.V.'];
 		const rawRow = (business: string, month: string) =>
 			bookedRow(`${month}-03`, '-12.00', {
@@ -185,81 +176,83 @@ describe('Processor-collected business identity', () => {
 				category: 'ENTERTAINMENT',
 				categoryInputHash: 'example-input-hash',
 			});
+		const histories = await Promise.all(
+			businesses.map((business) =>
+				fixtures.createTransactions(
+					bank,
+					['2026-05', '2026-06', '2026-07', '2026-08'].map((month, index) => ({
+						...rawRow(business, month),
+						counterpartyName: index % 2 ? null : PROCESSOR,
+						categorySource: index === 0 ? 'MANUAL' : 'AI',
+						merchantKey: null,
+						displayDescription: PROCESSOR,
+					})),
+				),
+			),
+		);
+		const collected = (business: string, bookingDate: string) => ({
+			bookingDate,
+			amount: '-12.00',
+			description: collectedDescription(business),
+			counterpartyName: PROCESSOR,
+			transactionType: 'DIRECT_DEBIT' as const,
+		});
+		await createOwner({bankData: [{accounts: [{transactions: [collected(BUSINESS, '2026-08-03')]}]}]});
+		const readSeries = async () =>
+			(await agent.get('/recurring-series').query({asOf: '2026-09-04'}).expect(200)).body.expenses
+				.series as Array<{
+				key: string;
+				name: string;
+				cadence: string;
+				transactionCount: number;
+			}>;
+		expect(await readSeries()).toEqual([]);
+		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
+		expect(migration).toBeDefined();
+		const runner = ds.createQueryRunner();
 		try {
-			const histories = await Promise.all(
-				businesses.map((business) =>
-					fixtures.createTransactions(
-						bank,
-						['2026-05', '2026-06', '2026-07', '2026-08'].map((month, index) => ({
-							...rawRow(business, month),
-							counterpartyName: index % 2 ? null : PROCESSOR,
-							categorySource: index === 0 ? 'MANUAL' : 'AI',
-							merchantKey: null,
-							displayDescription: PROCESSOR,
-						})),
-					),
-				),
-			);
-			await fixtures.createTransaction(otherBank, rawRow(BUSINESS, '2026-08'));
-			const readSeries = async () =>
-				(await agent.get('/recurring-series').query({asOf: '2026-09-04'}).expect(200)).body.expenses
-					.series as Array<{
-					key: string;
-					name: string;
-					cadence: string;
-					transactionCount: number;
-				}>;
-			expect(await readSeries()).toEqual([]);
-			const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
-			expect(migration).toBeDefined();
-			const runner = ds.createQueryRunner();
-			try {
-				await migration!.up(runner);
-			} finally {
-				await runner.release();
-			}
-			expect(await readSeries()).toEqual(
-				expect.arrayContaining(
-					businesses.map((name) => expect.objectContaining({name, cadence: 'MONTHLY', transactionCount: 4})),
-				),
-			);
-			const fresh = await Promise.all(
-				businesses.map((business) => fixtures.createTransaction(bank, rawRow(business, '2026-09'))),
-			);
-			expect(fresh.map(({merchantKey, displayDescription}) => ({merchantKey, displayDescription}))).toEqual([
-				{merchantKey: 'EXPENSE:example fitness', displayDescription: BUSINESS},
-				{merchantKey: 'EXPENSE:example music', displayDescription: businesses[1]},
-			]);
-			const series = await readSeries();
-			expect(series).toHaveLength(2);
-			for (const [index, name] of businesses.entries()) {
-				const entry = series.find((entry) => entry.name === name)!;
-				expect(entry).toMatchObject({name, cadence: 'MONTHLY', transactionCount: 5});
-				const expectedIds = [...histories[index], fresh[index]].map(({id}) => id).sort();
-				const {body: drill} = await agent
-					.get('/bank-transactions')
-					.query({filter: {recurringSeriesKey: entry.key}, pagination: {pageIndex: 0, pageSize: 50}})
-					.expect(200);
-				expect(drill.transactions.map(({id}: {id: string}) => id).sort()).toEqual(expectedIds);
-				const {body: detail} = await agent.get(`/bank-transactions/${histories[index][0].id}`).expect(200);
-				expect(detail).toMatchObject({
-					description: collectedDescription(name),
-					counterpartyName: PROCESSOR,
-					displayDescription: name,
-					category: 'ENTERTAINMENT',
-					categorySource: 'MANUAL',
-				});
-				const {body: impact} = await agent
-					.get(`/bank-transactions/${histories[index][0].id}/category-impact`)
-					.query({category: 'EDUCATION'})
-					.expect(200);
-				expect(impact).toMatchObject({action: 'APPLY', category: 'EDUCATION', total: 4});
-				expect(impact.transactions.map(({id}: {id: string}) => id).sort()).toEqual(
-					expectedIds.filter((id) => id !== histories[index][0].id),
-				);
-			}
+			await migration!.up(runner);
 		} finally {
-			await fixtures.connections.delete([connection.id, otherConnection.id]);
+			await runner.release();
+		}
+		expect(await readSeries()).toEqual(
+			expect.arrayContaining(
+				businesses.map((name) => expect.objectContaining({name, cadence: 'MONTHLY', transactionCount: 4})),
+			),
+		);
+		const freshIds = await pay(businesses.map((business) => collected(business, '2026-09-03')));
+		const fresh = await Promise.all(freshIds.map(storedRow));
+		expect(fresh.map(({merchantKey, displayDescription}) => ({merchantKey, displayDescription}))).toEqual([
+			{merchantKey: 'EXPENSE:example fitness', displayDescription: BUSINESS},
+			{merchantKey: 'EXPENSE:example music', displayDescription: businesses[1]},
+		]);
+		const series = await readSeries();
+		expect(series).toHaveLength(2);
+		for (const [index, name] of businesses.entries()) {
+			const entry = series.find((entry) => entry.name === name)!;
+			expect(entry).toMatchObject({name, cadence: 'MONTHLY', transactionCount: 5});
+			const expectedIds = [...histories[index], fresh[index]].map(({id}) => id).sort();
+			const {body: drill} = await agent
+				.get('/bank-transactions')
+				.query({filter: {recurringSeriesKey: entry.key}, pagination: {pageIndex: 0, pageSize: 50}})
+				.expect(200);
+			expect(drill.transactions.map(({id}: {id: string}) => id).sort()).toEqual(expectedIds);
+			const {body: detail} = await agent.get(`/bank-transactions/${histories[index][0].id}`).expect(200);
+			expect(detail).toMatchObject({
+				description: collectedDescription(name),
+				counterpartyName: PROCESSOR,
+				displayDescription: name,
+				category: 'ENTERTAINMENT',
+				categorySource: 'MANUAL',
+			});
+			const {body: impact} = await agent
+				.get(`/bank-transactions/${histories[index][0].id}/category-impact`)
+				.query({category: 'EDUCATION'})
+				.expect(200);
+			expect(impact).toMatchObject({action: 'APPLY', category: 'EDUCATION', total: 4});
+			expect(impact.transactions.map(({id}: {id: string}) => id).sort()).toEqual(
+				expectedIds.filter((id) => id !== histories[index][0].id),
+			);
 		}
 	});
 });

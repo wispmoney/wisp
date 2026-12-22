@@ -1,8 +1,7 @@
 import {Processor, WorkerHost} from '@nestjs/bullmq';
 import {Job} from 'bullmq';
 
-import {IMPORT_REMINDER_QUEUE, SEND_IMPORT_REMINDERS_JOB} from '@core/queue/queue.constants';
-
+import {IMPORT_REMINDER_QUEUE, SEND_IMPORT_REMINDERS_JOB} from './import-reminder-queue.constants';
 import {ImportReminderService} from './import-reminder.service';
 
 @Processor(IMPORT_REMINDER_QUEUE)

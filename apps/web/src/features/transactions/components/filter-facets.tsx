@@ -4,7 +4,6 @@ import {
   BANK_TRANSACTION_UNCATEGORIZED,
   MERCHANT_SEARCH_MAX_LENGTH,
 } from '@wisp/contracts';
-import {format, parseISO} from 'date-fns';
 import {CircleHelp, Landmark, Tag} from 'lucide-react';
 import {useState} from 'react';
 
@@ -47,39 +46,32 @@ import {type AmountText, type Filters, type Sort, datesError} from '../utils/dra
 
 type PaneProps = {filters: Filters; onChange: (patch: Partial<Filters>) => void};
 
-const DAY = 'yyyy-MM-dd';
 const ALL_TIME = 'all';
 
 const toggled = <T,>(values: readonly T[] | undefined, value: T) =>
   values?.includes(value) ? values.filter((item) => item !== value) : [...(values ?? []), value];
 const orNone = <T,>(values: T[]) => (values.length > 0 ? values : undefined);
 
-const dayOf = (date: Date | undefined) => (date ? format(date, DAY) : '');
-
 export function DatesPane({filters, onChange, today}: PaneProps & {today: string}) {
-  const now = parseISO(today);
   const presets = [
     {value: ALL_TIME, label: 'All time', from: '', to: ''},
-    ...DATE_FILTER_PRESETS.map((preset) => {
-      const range = preset.getRange(now);
-      return {
-        value: preset.label,
-        label: preset.label,
-        from: dayOf(range.from),
-        to: dayOf(range.to),
-      };
-    }),
+    ...DATE_FILTER_PRESETS.map(({label, getRange}) => ({
+      value: label,
+      label,
+      ...getRange(today),
+    })),
   ];
   const range = filters.date;
   const [value, setValue] = useState<DateRangeValue>(() => ({
-    preset: range?.from || range?.to ? (findDateFilterPreset(range, now)?.label ?? null) : ALL_TIME,
-    from: dayOf(range?.from),
-    to: dayOf(range?.to),
+    preset:
+      range?.from || range?.to ? (findDateFilterPreset(range, today)?.label ?? null) : ALL_TIME,
+    from: range?.from ?? '',
+    to: range?.to ?? '',
   }));
   const change = (next: DateRangeValue) => {
     setValue(next);
-    const from = next.from ? parseISO(next.from) : undefined;
-    const to = next.to ? parseISO(next.to) : undefined;
+    const from = next.from || undefined;
+    const to = next.to || undefined;
     onChange({date: from || to ? {from, to} : undefined});
   };
   return (
@@ -228,6 +220,15 @@ function PaneFailed({
   onRetry: () => Promise<unknown>;
 }) {
   const failure = describeFailure(error);
+  const [retrying, setRetrying] = useState(false);
+  const retry = async () => {
+    setRetrying(true);
+    try {
+      await onRetry();
+    } finally {
+      setRetrying(false);
+    }
+  };
   return (
     <div role='alert' className='flex flex-col items-start gap-1 py-3 font-text'>
       <h3 className='text-choice text-ink'>{title}</h3>
@@ -236,7 +237,7 @@ function PaneFailed({
         {failure.code && `${failure.code} · `}
         <FailedAt />
       </p>
-      <Button variant='text' onClick={() => void onRetry()}>
+      <Button variant='text' busy={retrying} busyLabel='Trying again…' onClick={() => void retry()}>
         Try again
       </Button>
     </div>

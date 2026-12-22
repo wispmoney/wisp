@@ -2,7 +2,7 @@ import {Injectable} from '@nestjs/common';
 import {BANK_REQUEST_MAX_PER_DAY, CreateBankRequest} from '@wisp/contracts';
 import {DataSource} from 'typeorm';
 
-import {WispError} from '@core/errors/wisp-error';
+import {WispError} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
 
 import {BankRequest} from './bank-request.entity';

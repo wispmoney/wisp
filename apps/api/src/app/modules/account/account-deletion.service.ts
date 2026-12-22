@@ -12,9 +12,9 @@ import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
-import {BankingConsentRevocationService} from '@modules/banking/services/banking-consent-revocation.service';
-import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/services/banking-sync.constants';
-import {PendingProviderDeleteService} from '@modules/banking/services/pending-provider-delete.service';
+import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
+import {BankingConsentRevocationService} from '@modules/banking/connections/banking-consent-revocation.service';
+import {PendingProviderDeleteService} from '@modules/banking/connections/pending-provider-delete.service';
 
 import {writeAccountTally} from './account-counts';
 import {removeAccountRedisKeys} from './account-redis-keys';

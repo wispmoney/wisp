@@ -34,6 +34,13 @@ const FAILURE = 'text-detail text-negative';
 const CREATE_FAILURE = "Couldn't create the tag. Try again.";
 
 export function NoteStep({transaction, draft, onChange}: StepProps) {
+  const saved = transaction.note ?? '';
+  const edit = (value: string) =>
+    onChange(({sent}) =>
+      value === saved && sent.note !== 'sent'
+        ? {note: null, sent: {...sent, note: undefined}}
+        : {note: value},
+    );
   return (
     <label className='flex flex-col gap-1.5 font-text'>
       <span className='text-field-label text-ink-quiet'>
@@ -42,9 +49,9 @@ export function NoteStep({transaction, draft, onChange}: StepProps) {
       <textarea
         rows={4}
         maxLength={BANK_TRANSACTION_NOTE_MAX_LENGTH}
-        value={draft.note ?? transaction.note ?? ''}
+        value={draft.note ?? saved}
         placeholder='What was this for?'
-        onChange={(event) => onChange({note: event.target.value})}
+        onChange={(event) => edit(event.target.value)}
         className='min-h-28 w-full resize-none rounded-field bg-surface px-3 py-2.5 text-field text-ink field-ring outline-none placeholder:text-ink-quiet'
       />
     </label>

@@ -19,6 +19,9 @@ import {
   row,
   showView,
 } from '../../utils/recurring';
+import {recordQueries} from '../../utils/requests';
+import {camt053, importStatements, statementFile} from '../../utils/statement-files';
+import {countAfterToasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
 
 const AS_OF = '2026-10-15';
@@ -239,6 +242,34 @@ test('a long history states its yearly cost and charts its last 12 payments', as
   await expectMonthLabelsApart(page);
 });
 
+test('a varying bill from a statement file that gives only value dates charts every payment', async ({
+  page,
+  freshAccount: _account,
+}) => {
+  const dated = alternating(monthsFrom(2026, 5, 10, 6), ['-80.00', '-110.00']);
+  await importStatements(page.request, [
+    statementFile(
+      'statement.xml',
+      camt053({
+        entries: dated.map(([day, amount]) => ({
+          amount,
+          day,
+          valueDateOnly: true,
+          info: longHistory,
+        })),
+      }),
+    ),
+  ]);
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  await page.goto('/upcoming');
+  await showView(page, 'All');
+  await openSeries(page, longHistory);
+  await expect(listedPayments(page, longHistory)).toHaveCount(dated.length);
+  await expect(
+    detail(page).getByRole('img', {name: /^6 payments from 10 May to 10 Oct,/}),
+  ).toBeVisible();
+});
+
 test('a long history lists its newest ten payments and loads the rest page by page', async ({
   page,
   bankData,
@@ -426,21 +457,18 @@ test('opens a series as a removable filter on the transactions list', async ({pa
   await expect(list.rows).toHaveCount(3 + otherActivity.length);
 });
 
-test('keeps the search line and the drill chip when its series is no longer found, and lets it be cleared', async ({
+test('a series that no longer exists fails at once, keeping the search line and its filter, which can be cleared', async ({
   page,
   bankData,
 }) => {
   await bankData(fetchedThrough(AS_OF, otherActivity));
-  await page.clock.install({time: new Date(`${AS_OF}T10:00:00Z`)});
+  await page.clock.setFixedTime(new Date(`${AS_OF}T10:00:00Z`));
+  const lists = recordQueries(page, /\/bank-transactions$/);
   await page.goto(`/transactions?recurringSeriesKey=${'a'.repeat(32)}`);
-  await expect(page.getByText('Loading transactions')).toBeVisible();
-  const failed = page.getByText("Couldn't load transactions");
-  await expect
-    .poll(async () => {
-      await page.clock.runFor(2_000);
-      return failed.isVisible();
-    })
-    .toBe(true);
+  const failure = page.getByText("Couldn't load transactions");
+  await expect(failure).toBeVisible();
+  expect(await countAfterToasts(page, failure)).toBe(1);
+  expect(lists.all, 'a missing series is asked for once').toHaveLength(1);
   await expect(transactionList(page).search).toBeVisible();
   await expect(filterChip(page, 'One recurring payment')).toBeVisible();
 

@@ -1,9 +1,9 @@
 import {INestApplicationContext} from '@nestjs/common';
 import {DataSource} from 'typeorm';
 
+import {copySameCurrencyAmounts} from '@modules/banking/amount-conversion/converted-amounts';
+import {lockReportingCurrencyForAmountWrites} from '@modules/banking/amount-conversion/reporting-currency';
 import {BANK_TRANSACTION_TYPES} from '@modules/banking/bank-transaction-type';
-import {copySameCurrencyAmounts} from '@modules/banking/converted-amounts';
-import {lockReportingCurrencyForAmountWrites} from '@modules/banking/reporting-currency';
 
 import {BankingFixtures} from './banking-fixtures';
 import {confirmSeededEuroAccount} from './seed-accounts';

@@ -899,6 +899,7 @@ function RecurringSkeleton({view, asOf}: {view: View; asOf: string}) {
     <div
       role='status'
       aria-label='Loading recurring payments'
+      aria-busy='true'
       className='grid grid-cols-1 gap-8 max-sm:gap-6'
     >
       <div aria-hidden='true' data-placeholder='summary'>

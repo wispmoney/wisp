@@ -9,7 +9,7 @@ import type {
 	CreditDebitIndicator,
 } from './transactions.js';
 import type {BankTransactionCategory} from './categories.js';
-import type {ErrorResponse} from './errors.js';
+import {type ErrorCopy, type ErrorResponse, errorMessages} from './errors.js';
 import {queryNumber} from './query.js';
 import {characterText, nullAsMissing} from './request-fields.js';
 
@@ -88,13 +88,23 @@ export type BankConnectionErrorCode =
 	| 'connection_unreadable'
 	| 'sync_not_saved';
 
+export const BANK_CONNECTION_ERROR_COPY = {
+	balance_from_bank: {
+		title: "This account's balance comes from its bank",
+		description: 'It updates with every sync.',
+	},
+	bank_account_not_found: {
+		title: "Couldn't find this account",
+		description: 'It may have been removed, for example with its bank or import.',
+	},
+} satisfies Partial<Record<BankConnectionErrorCode, ErrorCopy>>;
+
 export const BANK_CONNECTION_ERROR_MESSAGES: Record<BankConnectionErrorCode, string> = {
+	...errorMessages(BANK_CONNECTION_ERROR_COPY),
 	file_connection_not_syncable: 'Imported files are not synced with a bank.',
-	balance_from_bank: "This account's balance comes from its bank.",
 	bank_sync_not_enabled: "This account doesn't have bank sync. Import a statement file instead.",
-	connection_not_found: "Wisp couldn't find this bank connection.",
-	bank_account_not_found: "Wisp couldn't find this account.",
-	join_not_found: "Wisp couldn't find this join.",
+	connection_not_found: "Couldn't find this bank connection.",
+	join_not_found: "Couldn't find this join.",
 	connection_not_removable: "This bank connection can't be removed in its current state.",
 	removal_unconfirmed: 'Type DELETE to remove this bank connection.',
 	bank_from_connection: "A synced account's bank comes from its connection.",
@@ -109,12 +119,12 @@ export const BANK_CONNECTION_ERROR_MESSAGES: Record<BankConnectionErrorCode, str
 	bank_access_ended: "Wisp's access to this bank has ended. Reconnect the bank.",
 	sync_running: 'A bank sync is already running.',
 	connection_changed: 'The bank connection changed during the sync. Try again.',
-	sync_failed: "Wisp couldn't sync this bank.",
+	sync_failed: "Couldn't sync this bank.",
 	wisp_busy: 'Wisp is busy right now. Try again in a moment.',
 	banks_unavailable: "Couldn't load the list of banks.",
 	connect_failed: "Couldn't start connecting the bank.",
 	connection_unreadable: "Couldn't process the bank connection.",
-	sync_not_saved: "Wisp couldn't save this sync.",
+	sync_not_saved: "Couldn't save this sync.",
 };
 
 export type BankLogoReference = {metadataUrl: string};

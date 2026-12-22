@@ -3,7 +3,12 @@ import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {test as base, expect, paymentDetails} from '../../fixtures';
 import {rateLimited} from '../../utils/api-mocks';
-import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  animationsSettled,
+  boxOf,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+} from '../../utils/layout';
 import {openedPaymentPath} from '../../utils/payment-details';
 import {rowTint} from '../../utils/row-state';
 import {countAfterToasts} from '../../utils/toasts';
@@ -50,6 +55,8 @@ test.beforeEach(async ({bankData, fetchedThrough}) => {
   const [october, september, august, july] = bankAccounts[0].transactionIds;
   ids = {october, september, august, july};
 });
+
+const across = ({x, width}: {x: number; width: number}) => ({x, width});
 
 async function openPayment(page: Page, id: string, asOf = '2026-11-02') {
   await page.goto(await openedPaymentPath(page, ids.october, id, asOf));
@@ -152,9 +159,7 @@ for (const width of [320, 390, 1440]) {
       await expect(current).not.toHaveAttribute('href');
       await expect(current).toHaveAttribute('aria-current', 'true');
       await expect(fold.getByRole('link')).toHaveCount(2);
-      const after = await boxOf(category);
-      expect(after.x).toBe(before.x);
-      expect(after.width).toBe(before.width);
+      expect(layoutShifts(across(before), across(await boxOf(category)))).toEqual([]);
     });
 
     test('the open bank details of a series payment scroll to the last one', async ({page}) => {
@@ -265,9 +270,7 @@ for (const width of [320, 390, 1440]) {
       const details = paymentDetails(page);
       const alert = details.root.getByRole('alert');
       await expect(alert.getByRole('heading')).toHaveText("Couldn't load recurring details");
-      await expect(alert).toContainText(
-        'Too many requests for now. Try again in about 30 seconds.',
-      );
+      await expect(alert).toContainText('Too many requests. Try again in about 30 seconds.');
       await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
       expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
       await expect(details.amount).toContainText('12.99');

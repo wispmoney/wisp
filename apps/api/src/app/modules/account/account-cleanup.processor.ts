@@ -5,8 +5,7 @@ import {
 	ACCOUNT_CLEANUP_QUEUE,
 	CLEAN_UP_INACTIVE_ACCOUNTS_JOB,
 	DELETE_UNCONFIRMED_ACCOUNTS_JOB,
-} from '@core/queue/queue.constants';
-
+} from './account-cleanup-queue.constants';
 import {InactiveAccountService} from './inactive-account.service';
 import {UnconfirmedAccountCleanupService} from './unconfirmed-account-cleanup.service';
 

@@ -1,6 +1,6 @@
 import type {RecurringPriceChange} from '@wisp/contracts';
 
-import {formatCents, parseCents} from '../summary/bank-transaction-summary';
+import {formatCents, parseCents} from '../reports/bank-transaction-summary';
 import type {PriceRun} from './recurring-series-detection';
 
 export type PriceChangeWithin = {priceChange: RecurringPriceChange; amount: string};

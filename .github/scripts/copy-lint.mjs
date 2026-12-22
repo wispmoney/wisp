@@ -1,4 +1,3 @@
-
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -28,15 +27,43 @@ const TERMS = [
 const NON_TEXT_ATTRIBUTE =
   /^(?:id|key|className|htmlFor|href|to|name|type|role|data-.*|aria-(?:controls|labelledby|describedby|owns))$/;
 
+const CODE_CONSTRUCTORS = ["Error", "RegExp"];
+const CODE_FUNCTIONS = ["rawQuery", "releaseLockSafely"];
+
+function nameOf(expression) {
+  if (expression.type === "Identifier") return expression.name;
+  if (expression.type === "MemberExpression")
+    return nameOf(expression.property);
+  return undefined;
+}
+
+function takesCode(call) {
+  const { callee } = call;
+  if (call.type === "NewExpression")
+    return CODE_CONSTRUCTORS.includes(nameOf(callee));
+  if (callee.type !== "MemberExpression")
+    return CODE_FUNCTIONS.includes(nameOf(callee));
+  return nameOf(callee) === "query" || nameOf(callee.object) === "logger";
+}
+
+const COMPOSES_TEXT =
+  /^(?:TemplateLiteral|(?:Conditional|Binary|Logical)Expression)$/;
+
 function isCodeOnly(node) {
-  const parent = node.parent;
+  let child = node;
+  let parent = node.parent;
   if (parent?.type === "JSXAttribute")
     return NON_TEXT_ATTRIBUTE.test(String(parent.name.name));
-  return (
-    parent?.type === "NewExpression" &&
-    parent.callee.type === "Identifier" &&
-    parent.callee.name === "Error"
-  );
+  while (parent && COMPOSES_TEXT.test(parent.type)) {
+    child = parent;
+    parent = parent.parent;
+  }
+  if (parent?.type === "TaggedTemplateExpression")
+    return (
+      parent.tag.type === "MemberExpression" &&
+      nameOf(parent.tag.object) === "String"
+    );
+  return Boolean(parent?.arguments?.includes(child)) && takesCode(parent);
 }
 
 const CURLY = /[‘’“”]/;
@@ -44,13 +71,21 @@ const CURLY = /[‘’“”]/;
 const THREE_DOTS = /(?<!\(:)\.\.\./;
 const PLEASE_RETRY = /\bplease,? try again\b/i;
 const UNABLE = /\bunable to\b/i;
+const WISP_FAILED =
+  /\bWisp\s+(?:couldn't|can't|didn't|doesn't|hasn't|isn't|won't)\b/;
 
-function copyProblems(value) {
+function copyProblems(value, { namesWisp = false } = {}) {
   const problems = [];
   if (CURLY.test(value)) problems.push({ messageId: "curly" });
   if (THREE_DOTS.test(value)) problems.push({ messageId: "ellipsis" });
   if (PLEASE_RETRY.test(value)) problems.push({ messageId: "please" });
   if (UNABLE.test(value)) problems.push({ messageId: "unable" });
+  const wispFailed = !namesWisp && value.match(WISP_FAILED);
+  if (wispFailed)
+    problems.push({
+      messageId: "wispFailed",
+      data: { found: wispFailed[0].replace(/\s+/, " ") },
+    });
   for (const { avoid, use } of TERMS) {
     const found = value.match(avoid);
     if (found)
@@ -67,18 +102,26 @@ const text = {
       description:
         'UI text uses straight quotes, "…" and one name per term (docs/wording.md).',
     },
-    schema: [],
+    schema: [
+      {
+        type: "object",
+        properties: { namesWisp: { type: "boolean" } },
+        additionalProperties: false,
+      },
+    ],
     messages: {
       curly: "Use straight quotes and apostrophes in UI text.",
       ellipsis: 'Use "…" (one character) instead of "...".',
       please: 'Retry copy says "Try again", without "Please".',
       unable: 'A failure reads "Couldn\'t …", not "Unable to".',
+      wispFailed:
+        '"{{found}}": leave Wisp out and start with what failed, such as "Couldn\'t …" or "Can\'t …" (docs/wording.md).',
       term: '"{{found}}": the UI calls this "{{use}}" (docs/wording.md).',
     },
   },
   create(context) {
     function check(node, value) {
-      for (const problem of copyProblems(value))
+      for (const problem of copyProblems(value, context.options[0]))
         context.report({ node, ...problem });
     }
 
@@ -95,7 +138,7 @@ const text = {
         check(node, node.value);
       },
       TemplateElement(node) {
-        if (isCodeOnly(node.parent)) return;
+        if (isCodeOnly(node)) return;
         check(node, node.value.cooked ?? node.value.raw);
       },
       JSXText(node) {
@@ -109,7 +152,9 @@ export default { rules: { text } };
 
 export function checkFiles(paths) {
   return paths.flatMap((file) =>
-    copyProblems(readFileSync(file, "utf8")).map(({ messageId, data = {} }) => {
+    copyProblems(
+      readFileSync(file, "utf8").replace(/&(?:#39|apos);/g, "'"),
+    ).map(({ messageId, data = {} }) => {
       const message = text.meta.messages[messageId].replace(
         /\{\{(\w+)\}\}/g,
         (_, key) => data[key],

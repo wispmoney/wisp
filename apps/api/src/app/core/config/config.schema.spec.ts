@@ -214,8 +214,8 @@ describe('AI categorization configuration', () => {
 		expect(parsed.AI_CATEGORIZATION_ENABLED).toBe(false);
 		expect(parsed.AI_CATEGORIZATION_MODEL).toBe('claude-haiku-5-5');
 		expect(parsed.AI_CATEGORIZATION_EFFORT).toBe('xhigh');
-		expect(parsed.MERCHANT_IDENTIFICATION_MODEL).toBe('claude-sonnet-5-5');
-		expect(parsed.MERCHANT_IDENTIFICATION_EFFORT).toBe('high');
+		expect(parsed.MERCHANT_IDENTIFICATION_MODEL).toBe('claude-sonnet-5-6');
+		expect(parsed.MERCHANT_IDENTIFICATION_EFFORT).toBe('medium');
 	});
 
 	it('accepts only the effort levels Claude supports', () => {
@@ -296,10 +296,10 @@ describe('categorization web-search configuration', () => {
 });
 
 describe('file import column mapper configuration', () => {
-	it('defaults the mapper off, with the categorization model', () => {
+	it('defaults the mapper off, on Sonnet', () => {
 		expect(configSchema.parse(baseConfig)).toMatchObject({
 			FILE_IMPORT_MAPPER_ENABLED: false,
-			FILE_IMPORT_MAPPER_MODEL: 'claude-sonnet-5-5',
+			FILE_IMPORT_MAPPER_MODEL: 'claude-sonnet-5-6',
 		});
 	});
 

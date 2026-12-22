@@ -1,10 +1,10 @@
-import {DataSource, QueryRunner} from 'typeorm';
+import {DataSource} from 'typeorm';
 
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {countWrites} from '../../utils/migration-utils';
+import {createOwner} from '../../utils/owner';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddBankAccountBankIdentity20261121090000';
@@ -14,18 +14,17 @@ describe('AddBankAccountBankIdentity migration', () => {
 	it("records each bank connection's institution name on its accounts and leaves imported-files accounts without one", async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const fixtures = new BankingFixtures(app);
-		const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const savings = await fixtures.createBankAccount(connection, {currency: 'USD'});
-		const otherBank = await fixtures.createConnection(owner, {aspspName: ' Example  Bank', aspspCountry: 'DE'});
-		const otherAccount = await fixtures.createBankAccount(otherBank);
-		const files = await fixtures.createConnection(owner, {
-			provider: 'file',
-			aspspName: 'Imported files',
-			aspspCountry: 'ZZ',
+		const {bankData} = await createOwner({
+			bankData: [
+				{
+					bankName: 'ABN AMRO',
+					accounts: [{transactions: [{bookingDate: '2026-09-01', amount: '-12.50'}]}, {currency: 'USD'}],
+				},
+				{bankName: ' Example  Bank', bankCountry: 'DE', accounts: [{}]},
+				{statementFiles: true, accounts: [{}]},
+			],
 		});
-		const fileAccount = await fixtures.createBankAccount(files, {providerAccountId: 'file:NL91ABNA0417164300:EUR'});
-		await fixtures.createTransaction(bankAccount, {amount: '-12.50', bookingDate: '2026-09-01'});
+		const [bankAccount, savings, otherAccount, fileAccount] = bankData.flatMap(({bankAccounts}) => bankAccounts);
 
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();
@@ -70,38 +69,30 @@ describe('AddBankAccountBankIdentity migration', () => {
 			await migration!.up(runner);
 			expect(await identities()).toEqual(migrated);
 
-			const writes = await countWrites(runner, () => migration!.up(runner));
+			const writes = await countWrites(runner, ['bank_accounts'], () => migration!.up(runner));
 			expect(writes).toBe(0);
 			expect(await identities()).toEqual(migrated);
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();
-			await fixtures.connections.delete([connection.id, otherBank.id, files.id]);
 		}
 	});
 
 	it('lets an upgrade from before exchange pairing pair the existing history before the column exists', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const fixtures = new BankingFixtures(app);
-		const {connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const usd = await fixtures.createBankAccount(connection, {currency: 'USD'});
-		const [debit, credit] = [
-			await fixtures.createTransaction(bankAccount, {
-				amount: '-10.00',
-				currency: 'EUR',
-				creditDebitIndicator: 'DBIT',
-				bookingDate: '2026-01-10',
-				description: 'Exchanged to USD',
-			}),
-			await fixtures.createTransaction(usd, {
-				amount: '12.00',
-				currency: 'USD',
-				creditDebitIndicator: 'CRDT',
-				bookingDate: '2026-01-10',
-				description: 'Exchanged to USD',
-			}),
-		];
+		const exchange = {bookingDate: '2026-01-10', description: 'Exchanged to USD'};
+		const {bankData} = await createOwner({
+			bankData: [
+				{
+					accounts: [
+						{transactions: [{...exchange, amount: '-10.00'}]},
+						{currency: 'USD', transactions: [{...exchange, amount: '12.00'}]},
+					],
+				},
+			],
+		});
+		const [debitId, creditId] = bankData[0].bankAccounts.map(({transactionIds}) => transactionIds[0]);
 		const identity = ds.migrations.find(({name}) => name === MIGRATION_NAME)!;
 		const pairing = ds.migrations.find(({name}) => name === EXCHANGE_PAIRING_MIGRATION_NAME)!;
 		const runner = ds.createQueryRunner();
@@ -116,18 +107,18 @@ describe('AddBankAccountBankIdentity migration', () => {
 			const legs = (await runner.query(
 				`SELECT "id", "financialEventType", "currencyExchangeCounterpartId" FROM "bank_transactions"
 				WHERE "id" = ANY($1) ORDER BY "currency"`,
-				[[debit.id, credit.id]],
+				[[debitId, creditId]],
 			)) as Array<{id: string; financialEventType: string | null; currencyExchangeCounterpartId: string | null}>;
 			expect(legs).toEqual([
 				{
-					id: debit.id,
+					id: debitId,
 					financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,
-					currencyExchangeCounterpartId: credit.id,
+					currencyExchangeCounterpartId: creditId,
 				},
 				{
-					id: credit.id,
+					id: creditId,
 					financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,
-					currencyExchangeCounterpartId: debit.id,
+					currencyExchangeCounterpartId: debitId,
 				},
 			]);
 			await identity.up(runner);
@@ -135,24 +126,6 @@ describe('AddBankAccountBankIdentity migration', () => {
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();
-			await fixtures.connections.delete(connection.id);
 		}
 	});
 });
-
-async function countWrites(runner: QueryRunner, work: () => Promise<void>): Promise<number> {
-	await runner.query(`CREATE TABLE "migration_test_writes" ("id" uuid)`);
-	await runner.query(
-		`CREATE FUNCTION "migration_test_count_write"() RETURNS trigger LANGUAGE plpgsql AS $$
-		BEGIN INSERT INTO "migration_test_writes" VALUES (NEW."id"); RETURN NEW; END $$`,
-	);
-	await runner.query(
-		`CREATE TRIGGER "migration_test_count_write" BEFORE UPDATE ON "bank_accounts"
-		FOR EACH ROW EXECUTE FUNCTION "migration_test_count_write"()`,
-	);
-	await work();
-	const [{count}] = (await runner.query(`SELECT count(*)::int AS "count" FROM "migration_test_writes"`)) as Array<{
-		count: number;
-	}>;
-	return count;
-}

@@ -1,7 +1,7 @@
 import {ArgumentMetadata, Injectable, PipeTransform} from '@nestjs/common';
 import {RECURRING_SERIES_KEY_PATTERN} from '@wisp/contracts';
 
-import {invalidRequest} from '@core/errors/wisp-error';
+import {invalidRequest} from '@core/errors/wisp.error';
 
 const SERIES_KEY = new RegExp(RECURRING_SERIES_KEY_PATTERN);
 

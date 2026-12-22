@@ -457,7 +457,7 @@ test('a waiting row given a category in the rail leaves the waiting list, and th
   await expect(note.getByRole('heading')).toHaveText(
     '1 transaction is over the AI limit and will be categorized from 15 Jan 2027.',
   );
-  await expect(note).toContainText('You can choose their categories yourself now. AI allowance');
+  await expect(note).toContainText('You can choose its category yourself now. AI allowance');
 });
 
 test('a closed waiting note stays closed over reloads while the rows it counted are categorized, and shows again for a row that waits later', async ({
@@ -487,35 +487,40 @@ test('a closed waiting note stays closed over reloads while the rows it counted 
   await expect(note.getByRole('heading')).toHaveText(
     '1 transaction is over the AI limit and will be categorized from 1 Mar 2027.',
   );
-  await expect(note).toContainText('You can choose their categories yourself now. AI allowance');
+  await expect(note).toContainText('You can choose its category yourself now. AI allowance');
 });
 
-test('on a phone, a waiting row categorized from the selection dock leaves the list', async ({
-  page,
-  bankData,
-}) => {
-  const {ids, writes, list, row, categorize, addWaiting} = await waitingHistory(page, bankData);
-  for (const id of [ids[2], ids[3]]) expect((await categorize(id)).status()).toBe(200);
-  const last = await addWaiting('Example Waiting Last', '2027-03-01');
-  await openList(page, '/transactions?waiting=true');
-  await page.setViewportSize({width: 390, height: 844});
-  await expect(row('Example Waiting Last').line).toHaveText(/^Waiting( · |$)/);
-  await expectNoHorizontalOverflow(page);
-  await row('Example Waiting Last').select.click();
-  const dock = selectionDock(page);
-  await dock.category.click();
-  await page
-    .getByRole('dialog', {name: /^Category for/})
-    .getByRole('button', {name: 'Groceries'})
-    .click();
-  await page
-    .getByRole('region', {name: /^Change 1 to Groceries/})
-    .getByRole('button', {name: 'Change 1'})
-    .click();
-  await expect(list.rows).toHaveCount(0);
-  expect(writes.filter(({id}) => id === 'bulk-category').map(({body}) => body)).toEqual([
-    {transactionIds: [last], category: 'GROCERIES', scope: 'SELECTED'},
-  ]);
+test.describe('on a touch phone', () => {
+  test.use({hasTouch: true});
+
+  test('a waiting row categorized from the selection dock leaves the list', async ({
+    page,
+    bankData,
+  }) => {
+    const {ids, writes, list, row, categorize, addWaiting} = await waitingHistory(page, bankData);
+    for (const id of [ids[2], ids[3]]) expect((await categorize(id)).status()).toBe(200);
+    const last = await addWaiting('Example Waiting Last', '2027-03-01');
+    await openList(page, '/transactions?waiting=true');
+    await page.setViewportSize({width: 390, height: 844});
+    await expect(row('Example Waiting Last').line).toHaveText(/^Waiting( · |$)/);
+    await expectNoHorizontalOverflow(page);
+    const dock = selectionDock(page);
+    await dock.startOnPhone();
+    await row('Example Waiting Last').open.tap();
+    await dock.category.tap();
+    await page
+      .getByRole('dialog', {name: /^Category for/})
+      .getByRole('button', {name: 'Groceries'})
+      .tap();
+    await page
+      .getByRole('region', {name: /^Change 1 to Groceries/})
+      .getByRole('button', {name: 'Change 1'})
+      .tap();
+    await expect(list.rows).toHaveCount(0);
+    expect(writes.filter(({id}) => id === 'bulk-category').map(({body}) => body)).toEqual([
+      {transactionIds: [last], category: 'GROCERIES', scope: 'SELECTED'},
+    ]);
+  });
 });
 
 test('the Waiting chip clears the filter', async ({page, bankData}) => {

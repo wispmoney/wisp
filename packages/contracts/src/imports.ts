@@ -1,7 +1,7 @@
 import {z} from 'zod';
 
 import {ECB_CURRENCIES} from './ecb-currencies.js';
-import type {ErrorResponse} from './errors.js';
+import {type ErrorCopy, type ErrorResponse, errorMessage, errorMessages} from './errors.js';
 import {characterText} from './request-fields.js';
 
 /**
@@ -610,9 +610,6 @@ export function bankNameKey(name: string): string {
 	return bankNameSpelling(name).toLowerCase();
 }
 
-/** What a refusal says: a title without a full stop, then the cause and what the owner can do. */
-export type BankImportRefusalCopy = {title: string; description: string};
-
 export const BANK_IMPORT_NOTHING_IMPORTED = 'Nothing was imported.';
 
 const {MAX_FILE_BYTES, MAX_FILES_PER_DROP, MAX_DROP_BYTES, MAX_ARCHIVE_ENTRIES, MAX_ROWS_PER_DROP} =
@@ -620,20 +617,17 @@ const {MAX_FILE_BYTES, MAX_FILES_PER_DROP, MAX_DROP_BYTES, MAX_ARCHIVE_ENTRIES, 
 
 const megabytes = (bytes: number) => `${bytes / (1024 * 1024)} MB`;
 
-const REFUSAL_COPY: Record<
-	Exclude<BankImportErrorCode, 'layout_not_recognized' | 'too_many_files'>,
-	BankImportRefusalCopy
-> = {
+const REFUSAL_COPY: Record<Exclude<BankImportErrorCode, 'layout_not_recognized' | 'too_many_files'>, ErrorCopy> = {
 	unsupported_format: {
-		title: "Wisp can't read this file",
-		description: "It isn't a statement format Wisp knows yet. Supported files lists the formats it reads.",
+		title: "Can't read this file",
+		description: "It isn't a supported statement format yet. Supported files lists the formats you can import.",
 	},
 	layout_unknown: {
-		title: "Wisp doesn't know this file's layout yet",
+		title: "This file's layout isn't known yet",
 		description: 'Try another export format from your bank, such as CAMT.053 or MT940.',
 	},
 	mapper_unavailable: {
-		title: "Wisp can't work out columns right now",
+		title: "Can't work out columns right now",
 		description: `Try again later. Each try counts towards the ${BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY} allowed in 24 hours.`,
 	},
 	mapper_limit_reached: {
@@ -641,7 +635,7 @@ const REFUSAL_COPY: Record<
 		description: 'Every try at working out columns counts, even one that failed or was cancelled.',
 	},
 	layout_not_mappable: {
-		title: "Wisp couldn't work out this file's columns",
+		title: "Couldn't work out this file's columns",
 		description: 'Try another export format from your bank, such as CAMT.053 or MT940.',
 	},
 	several_accounts: {
@@ -658,7 +652,7 @@ const REFUSAL_COPY: Record<
 	},
 	account_limit_reached: {
 		title: `Couldn't add more than ${BANK_IMPORT_MAX_IMPORTED_ACCOUNTS} imported accounts`,
-		description: "That's the most Wisp keeps. Remove accounts you no longer need on Accounts, then import again.",
+		description: "That's the most you can have. Remove accounts you no longer need on Accounts, then import again.",
 	},
 	legacy_xls_not_supported: {
 		title: "Old Excel files aren't supported",
@@ -728,7 +722,7 @@ const REFUSAL_COPY: Record<
 export function bankImportRefusalCopy(
 	refusal: Pick<BankImportError, 'code' | 'file'>,
 	bank: string | null = null,
-): BankImportRefusalCopy {
+): ErrorCopy {
 	if (refusal.code === 'layout_not_recognized')
 		return {
 			title: `This file doesn't look the way ${bank ? `${bank}'s` : "your bank's"} exports usually do`,
@@ -749,8 +743,7 @@ export function bankImportRefusalCopy(
 
 /** `BankImportError.message`: the refusal's title and description as one text. */
 export function bankImportRefusalMessage(refusal: Pick<BankImportError, 'code' | 'file'>): string {
-	const {title, description} = bankImportRefusalCopy(refusal);
-	return `${title}. ${description} ${BANK_IMPORT_NOTHING_IMPORTED}`;
+	return `${errorMessage(bankImportRefusalCopy(refusal))} ${BANK_IMPORT_NOTHING_IMPORTED}`;
 }
 
 /**
@@ -769,9 +762,16 @@ export type BankImportRequestErrorCode =
 	| 'not_a_candidate'
 	| 'upload_closed';
 
+export const BANK_IMPORT_REQUEST_ERROR_COPY = {
+	import_not_found: {
+		title: "Couldn't find this import",
+		description: 'It may already have been removed.',
+	},
+} satisfies Partial<Record<BankImportRequestErrorCode, ErrorCopy>>;
+
 export const BANK_IMPORT_REQUEST_ERROR_MESSAGES: Record<BankImportRequestErrorCode, string> = {
-	import_not_found: "Wisp couldn't find this import.",
-	row_not_found: "Wisp couldn't find this row.",
+	...errorMessages(BANK_IMPORT_REQUEST_ERROR_COPY),
+	row_not_found: "Couldn't find this row.",
 	import_not_saved: "Couldn't save the import. Try again.",
 	row_answered: 'You already answered this row.',
 	row_added: 'You already added one of these rows.',
@@ -820,15 +820,15 @@ export function bankImportLayoutErrorMessage({
 }: Pick<BankImportLayoutError, 'code' | 'column' | 'bank'>): string {
 	switch (code) {
 		case 'preview_not_found':
-			return "Wisp couldn't find this preview.";
+			return "Couldn't find this preview.";
 		case 'layout_not_found':
-			return "Wisp couldn't find this layout.";
+			return "Couldn't find this layout.";
 		case 'preview_pending':
-			return "Wisp hasn't worked out this file's columns yet.";
+			return "This file's columns aren't worked out yet.";
 		case 'preview_closed':
 			return 'This preview is no longer open.';
 		case 'preview_unusable':
-			return "Wisp can't use this preview anymore. Work out the columns again.";
+			return "Can't use this preview anymore. Work out the columns again.";
 		case 'other_file':
 			return 'Choose the file these columns were worked out for.';
 		case 'column_not_in_file':

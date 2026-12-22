@@ -15,6 +15,7 @@ import {
 } from '../../fixtures';
 import {errorReply} from '../../utils/api-mocks';
 import {panelRow} from '../../utils/bank-connections';
+import {skipClock} from '../../utils/clock';
 import {expectCurrencyInside, expectInsideViewport} from '../../utils/file-import';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {overSettings} from '../../utils/settings';
@@ -26,6 +27,7 @@ import {
   importStatements,
   statementFile,
 } from '../../utils/statement-files';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const CARD_IBAN = 'GB82WEST12345698765432';
 
@@ -156,6 +158,33 @@ test.describe('imports in Settings and on Accounts', () => {
     await expect(rows.filter({hasText: '2 files · 5 new'})).toHaveCount(0);
   });
 
+  test('removing an import that is already gone says so and drops it from the list', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const gone = await importStatements(page.request, [
+      statement('current.xml', {entries: [shopping('2026-10-01')]}),
+    ]);
+    await page.goto('/settings/data');
+    await importRows(page).first().click();
+    await page
+      .getByRole('dialog', {name: 'Imported 1 file'})
+      .getByRole('button', {name: 'Remove import'})
+      .click();
+    const removed = await page.request.delete(`${API_URL}/bank-imports/${gone.id}`, {
+      headers: APP_ORIGIN_HEADERS,
+    });
+    expect(removed.ok()).toBe(true);
+    const confirm = page.getByRole('dialog', {name: 'Remove this import?'});
+    await confirm.getByRole('button', {name: 'Remove import'}).click();
+
+    const notFound = toasts(page).filter({hasText: "Couldn't find this import"});
+    await expect(notFound).toContainText('It may already have been removed.');
+    expect(await countAfterToasts(page, notFound)).toBe(1);
+    await expect(confirm).toBeHidden();
+    await expect(importRows(page)).toHaveCount(0);
+  });
+
   test("an import's summary opens its possible duplicates", async ({page, bankData}) => {
     await bankData({
       bankName: 'Example Bank',
@@ -259,7 +288,7 @@ test.describe('imports in Settings and on Accounts', () => {
 
     await rows.nth(0).click();
     await dialog.getByRole('button', {name: '4 rows not added'}).click();
-    await expect(dialog).toContainText("so Wisp didn't add them");
+    await expect(dialog).toContainText("so they weren't added");
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
@@ -285,7 +314,7 @@ test.describe('imports in Settings and on Accounts', () => {
       headers: APP_ORIGIN_HEADERS,
     });
     expect(removed.ok()).toBe(true);
-    await page.clock.fastForward('10:00');
+    await skipClock(page, '10:00');
     const reread = page.waitForResponse(
       (response) => new URL(response.url()).pathname === '/bank-imports',
     );
@@ -443,7 +472,7 @@ test.describe('imports in Settings and on Accounts', () => {
     await addWallet.click();
     await expect(dialog.getByRole('heading', {name: 'Add balance'})).toBeVisible();
     await expect(
-      dialog.getByText('Wisp works out earlier balances from your transactions.'),
+      dialog.getByText('Earlier balances are worked out from your transactions.'),
     ).toBeVisible();
     const field = dialog.getByLabel('Balance of Example Wallet today');
     await animationsSettled(dialog);

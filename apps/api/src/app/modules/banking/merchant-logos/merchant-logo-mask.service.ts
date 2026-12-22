@@ -4,8 +4,8 @@ import {createHash} from 'node:crypto';
 
 import {REDIS} from '@core/redis/redis.constants';
 
-import {merchantLogoNotFound} from '../errors/banking-errors';
-import {LogoCache} from '../logo-cache';
+import {LogoCache} from '../bank-logos/logo-cache';
+import {merchantLogoNotFound} from '../errors/banking.error';
 import {MERCHANT_LOGO_MASK_VERSION, MerchantLogoMaskVersion, createMerchantLogoMask} from './merchant-logo-mask';
 
 @Injectable()

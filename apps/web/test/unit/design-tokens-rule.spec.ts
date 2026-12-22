@@ -357,4 +357,15 @@ describe('the app lint config', () => {
     expect(await restrictedSyntaxReports('await row.scrollIntoViewIfNeeded();')).toBe(1);
     expect(await restrictedSyntaxReports('await wheelIntoView(page, row);')).toBe(0);
   });
+
+  test('a clock jump long enough to time out a request goes through the clock helpers', async () => {
+    for (const jump of ['15_000', '4 * 60_000', "'10:00'", 'wait'])
+      expect(await restrictedSyntaxReports(`await page.clock.runFor(${jump});`), jump).toBe(1);
+    expect(await restrictedSyntaxReports('await context.clock.fastForward(60_000);')).toBe(1);
+    expect(await restrictedSyntaxReports('await page.clock.runFor(14_999);')).toBe(0);
+    expect(await restrictedSyntaxReports('await runClock(page, 60_000);')).toBe(0);
+    expect(await ruleIds('await page.clock.runFor(60_000);', 'test/utils/clock.ts')).not.toContain(
+      'no-restricted-syntax',
+    );
+  });
 });

@@ -13,7 +13,7 @@ import {
 
 import {Account} from '@modules/account/account.entity';
 
-import type {BankSyncRetryCall} from './bank-sync-failure';
+import type {BankSyncRetryCall} from './sync/bank-sync-failure';
 
 @Entity('bank_connections')
 @Index('idx_bank_connections_account_id', ['account'])

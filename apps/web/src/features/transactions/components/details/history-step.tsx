@@ -1,4 +1,4 @@
-import type {BankTransaction} from '@wisp/contracts';
+import type {BankTransaction, MerchantGroup} from '@wisp/contracts';
 
 import {ListEnd} from '@/components/core/list-end';
 import {Row} from '@/components/core/row';
@@ -11,6 +11,7 @@ import {
 } from '@/features/banking/utils/formatters';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchantTransactions} from '@/features/merchants/api/use-get-merchant-transactions';
+import {countLabel, merchantSummary} from '@/features/merchants/utils/merchant-format';
 import {formatCurrency} from '@/utils/format-currency';
 
 import {shortDate, signedAmount} from '../../utils/lines';
@@ -18,6 +19,20 @@ import {Leading} from '../transaction-row';
 import {IdentityMark} from './details-step';
 
 const PAGE_SIZE = 10;
+
+function merchantFacts(merchant: MerchantGroup) {
+  const {baseCurrency, count, spent} = merchant;
+  const {notInTotals} = merchantSummary(merchant);
+  return [
+    countLabel(count, 'transaction'),
+    'All accounts',
+    baseCurrency && Number(spent) > 0 && `${formatCurrency(Number(spent), baseCurrency)} spent`,
+    notInTotals === count && 'Not in totals',
+    notInTotals > 0 && notInTotals < count && `${notInTotals.toLocaleString()} not in totals`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
 
 export function HistoryStep({
   transaction,
@@ -40,13 +55,7 @@ export function HistoryStep({
             {merchant?.name ?? resolveBankTransactionDisplayTitle(transaction)}
           </h3>
           {merchant && (
-            <span className='block text-detail text-ink-quiet'>
-              {merchant.count} {merchant.count === 1 ? 'transaction' : 'transactions'} · All
-              accounts
-              {merchant.baseCurrency &&
-                Number(merchant.spent) > 0 &&
-                ` · ${formatCurrency(Number(merchant.spent), merchant.baseCurrency)} spent`}
-            </span>
+            <span className='block text-detail text-ink-quiet'>{merchantFacts(merchant)}</span>
           )}
         </span>
       </div>

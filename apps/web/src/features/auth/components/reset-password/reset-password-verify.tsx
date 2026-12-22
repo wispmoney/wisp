@@ -1,13 +1,13 @@
 import {zodResolver} from '@hookform/resolvers/zod';
 import {Link} from '@tanstack/react-router';
-import type {Account, PasswordResetErrorCode} from '@wisp/contracts';
+import {AUTH_ERROR_COPY, AUTH_ERROR_MESSAGES, type Account} from '@wisp/contracts';
 import {Loader} from 'lucide-react';
 import {useForm} from 'react-hook-form';
 
 import {Button} from '@/components/ui/button';
 import {Form, FormField} from '@/components/ui/form';
 import {PasswordInputField} from '@/components/ui/password-input-field';
-import {HttpError} from '@/utils/api';
+import {errorCode, wasToasted} from '@/utils/api';
 
 import {usePasswordResetVerify} from '../../api/use-password-reset-verify';
 import {
@@ -30,7 +30,7 @@ export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
   });
 
   const {verifyPasswordReset, isPending, isSuccess, error} = usePasswordResetVerify();
-  const isInvalidToken = error?.code === ('invalid_token' satisfies PasswordResetErrorCode);
+  const isInvalidToken = errorCode(error, ['invalid_token']) !== undefined;
 
   async function onSubmit(formData: PasswordResetVerifyDto) {
     form.clearErrors('newPassword');
@@ -38,15 +38,14 @@ export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
     try {
       await verifyPasswordReset(formData);
     } catch (submitError) {
-      if (submitError instanceof HttpError && submitError.status === 400) {
-        form.setError('newPassword', {
-          type: 'server',
-          message:
-            submitError.code === ('password_unchanged' satisfies PasswordResetErrorCode)
-              ? 'Choose a different password from your current one.'
-              : "We couldn't reset your password. Try again.",
-        });
-      }
+      const refusal = errorCode(submitError, ['invalid_token', 'password_unchanged']);
+      if (refusal === 'invalid_token' || wasToasted(submitError)) return;
+      form.setError('newPassword', {
+        type: 'server',
+        message: refusal
+          ? AUTH_ERROR_MESSAGES[refusal]
+          : "Couldn't reset your password. Try again.",
+      });
     }
   }
 
@@ -74,7 +73,7 @@ export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
 
   if (isInvalidToken) {
     return (
-      <AuthLayout title='Invalid or expired link'>
+      <AuthLayout title={AUTH_ERROR_COPY.invalid_token.title}>
         <FadeSwitch
           viewKey='error-view-fade'
           role='alert'
@@ -82,7 +81,7 @@ export function ResetPasswordVerify({token, email}: ResetPasswordVerifyProps) {
           className='flex w-full flex-col gap-4 text-body'
         >
           <p className='leading-6 text-muted-foreground'>
-            This reset link is no longer valid. Request a new link to choose another password.
+            {AUTH_ERROR_COPY.invalid_token.description}
           </p>
           <Button asChild className='w-full'>
             <Link to='/reset-password' data-testid='request-new-link'>

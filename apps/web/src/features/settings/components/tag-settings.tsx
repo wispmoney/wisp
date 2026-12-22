@@ -24,6 +24,7 @@ import {Input} from '@/components/ui/input';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
 import {
+  tagNameTaken,
   tagSaveFailure,
   useCreateTag,
   useDeleteTag,
@@ -42,7 +43,7 @@ import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {useKnownSize} from '@/hooks/use-known-size';
 import {useMounted} from '@/hooks/use-mounted';
-import {HttpError, wasToasted} from '@/utils/api';
+import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
 import {ListBones} from './list-bones';
@@ -160,7 +161,7 @@ function TagCreateForm() {
       const message = tagSaveFailure(error, "Couldn't create the tag. Try again.");
       if (!message) return;
       if (!mounted.current) toast.error(message);
-      else if (error instanceof HttpError && error.status === 409) setNameProblem(message);
+      else if (tagNameTaken(error)) setNameProblem(message);
       else setFailure(message);
     }
   };
@@ -256,7 +257,7 @@ function TagEditForm({
       const message = tagSaveFailure(error, "Couldn't save the tag. Try again.");
       if (!message) return;
       if (!mounted.current) toast.error(message);
-      else if (error instanceof HttpError && error.status === 409) setNameProblem(message);
+      else if (tagNameTaken(error)) setNameProblem(message);
       else setFailure(message);
     }
   };

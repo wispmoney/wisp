@@ -16,7 +16,6 @@ import {z} from 'zod';
 import {AiUsageCall, AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
 import {formatClaudeUsage} from '@core/anthropic/claude-usage';
 import {ConfigurationService} from '@core/config/config.service';
-import {BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE} from '@core/queue/queue.constants';
 
 import {normalizeBankTransactionText} from '../../bank-transaction-display';
 import {BANK_TRANSACTION_TYPES} from '../../bank-transaction-type';
@@ -40,6 +39,7 @@ import {
 	MerchantIdentification,
 	MerchantIdentificationInput,
 } from '../bank-transaction-categorization.types';
+import {BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE} from '../categorization-queue.constants';
 import {BraveSearchBudget} from '../limits/brave-search-budget.service';
 import {BraveWebSearchClient, BraveWebSearchError} from './brave-web-search.client';
 import contract from './claude-categorization-contract.json';

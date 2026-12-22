@@ -35,11 +35,11 @@ import {
 import {chooseDeleteEverything} from '../../utils/bank-connections';
 import {
   nextFrames,
-  openApiReads,
   refreshedConnection,
   reopenTab,
   watchConnections,
 } from '../../utils/bank-refresh';
+import {runClock} from '../../utils/clock';
 import {createHookHarness} from '../../utils/hook-harness';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 
@@ -285,7 +285,6 @@ test.describe('refreshing banks while the app is used', () => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'onLine', {value: false, configurable: true});
     });
-    const openReads = openApiReads(page, API_URL);
     const release = await holdRequests(page, `${API_URL}/accounts/me`);
     await page.reload();
     await expect(card).toBeVisible();
@@ -304,9 +303,7 @@ test.describe('refreshing banks while the app is used', () => {
     }
     await page.clock.resume();
     await expect(page.getByRole('status').filter({hasText: /^Offline/})).toHaveCount(0);
-    // Playwright: its clock also runs `AbortSignal.timeout`, so moving time on aborts reads still in flight.
-    await expect.poll(openReads).toBe(0);
-    await page.clock.runFor(60_000);
+    await runClock(page, 60_000);
     expect(requests).toBe(1);
     await reopenTab(page);
     await expect.poll(() => requests).toBe(2);

@@ -11,7 +11,7 @@ import {
   sidebar,
   test,
 } from '../../fixtures';
-import {countAfterToasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 
 const confirmation = (page: Page) => page.getByRole('dialog', {name: /^Log out /});
 
@@ -57,6 +57,20 @@ test.describe('Account Settings: Sessions', () => {
     await page2.reload();
     await expect(page2).toHaveURL('/login');
     await expect(loginForm(page2).email).toBeVisible();
+  });
+
+  test('logging out a device that already logged out says so and drops it from the list', async ({
+    page,
+  }) => {
+    await settingsDialog(page2).logOut();
+    await expect(page2).toHaveURL('/login');
+
+    await securitySettings(page).logOutDevice(securitySettings(page).otherDevices.first());
+
+    const notFound = toasts(page).filter({hasText: "Couldn't find that device"});
+    await expect(notFound).toContainText('It may already be logged out.');
+    expect(await countAfterToasts(page, notFound)).toBe(1);
+    await expect(securitySettings(page).devices).toHaveCount(1);
   });
 
   test('lists this device first and logs out every other device after a confirmation', async ({

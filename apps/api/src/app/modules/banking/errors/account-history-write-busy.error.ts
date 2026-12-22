@@ -1,7 +1,7 @@
 import {HttpStatus} from '@nestjs/common';
 import {BANK_CONNECTION_ERROR_MESSAGES} from '@wisp/contracts';
 
-import {WispError} from '@core/errors/wisp-error';
+import {WispError} from '@core/errors/wisp.error';
 
 export class AccountHistoryWriteBusyError extends WispError {
 	constructor() {

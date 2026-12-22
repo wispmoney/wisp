@@ -1,10 +1,11 @@
-import {DataSource, QueryRunner} from 'typeorm';
+import {DataSource} from 'typeorm';
 
 import {BankImport} from '@modules/file-import/bank-import.entity';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {countWrites} from '../../utils/migration-utils';
+import {createOwner} from '../../utils/owner';
 import {fingerprinterOverPreMigrationColumns} from '../../utils/table-fingerprints';
 
 const MIGRATION_NAME = 'AddBankNamesAndJoins20261213090000';
@@ -13,20 +14,15 @@ describe('AddBankNamesAndJoins migration', () => {
 	it("spells each named bank from the owner's connections, the built-in banks, the owner's layouts or its key, and records each account's last day of an import", async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const fixtures = new BankingFixtures(app);
-		const {owner, connection} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const bank = await fixtures.createConnection(owner, {aspspName: ' Example  Bank', aspspCountry: 'DE'});
-		const synced = await fixtures.createBankAccount(bank);
-		const files = await fixtures.createConnection(owner, {
-			provider: 'file',
-			aspspName: 'Imported files',
-			aspspCountry: 'ZZ',
+		const owner = await createOwner({
+			bankData: [
+				{bankName: ' Example  Bank', bankCountry: 'DE', accounts: [{}]},
+				{statementFiles: true, accounts: Array.from({length: 6}, () => ({}))},
+			],
 		});
-		const [fromConnection, builtIn, fromLayout, fromKey, byBic, unnamed] = await Promise.all(
-			['a', 'b', 'c', 'd', 'e', 'f'].map((suffix) =>
-				fixtures.createBankAccount(files, {providerAccountId: `file-bank:${suffix}:EUR`}),
-			),
-		);
+		const [bank, files] = owner.bankData;
+		const [synced] = bank.bankAccounts;
+		const [fromConnection, builtIn, fromLayout, fromKey, byBic, unnamed] = files.bankAccounts;
 		const identities: Array<[string, string | null]> = [
 			[synced.id, 'name:example bank'],
 			[fromConnection.id, 'name:example bank'],
@@ -47,7 +43,7 @@ describe('AddBankNamesAndJoins migration', () => {
 		const importOf = (bankAccountIds: string[], hash: string) =>
 			imports.save({
 				accountId: owner.id,
-				bankConnectionId: files.id,
+				bankConnectionId: files.connectionId,
 				fileHash: hash.repeat(64),
 				format: 'csv',
 				filesCount: 1,
@@ -61,6 +57,8 @@ describe('AddBankNamesAndJoins migration', () => {
 			});
 		const twoAccounts = await importOf([fromConnection.id, builtIn.id], 'a');
 		const oneAccount = await importOf([fromKey.id], 'b');
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the route stores one import per account, and this migration dates an import that wrote two.
+		const fixtures = new BankingFixtures(app);
 		for (const [bankAccount, bookingDate, importId] of [
 			[fromConnection, '2026-03-02', twoAccounts.id],
 			[fromConnection, '2026-03-09', twoAccounts.id],
@@ -126,32 +124,12 @@ describe('AddBankNamesAndJoins migration', () => {
 			expect(await fingerprints()).toEqual(before);
 			expect(await runner.hasTable('bank_account_kept_apart')).toBe(true);
 
-			const writes = await countWrites(runner, () => migration!.up(runner));
+			const writes = await countWrites(runner, ['bank_accounts', 'bank_imports'], () => migration!.up(runner));
 			expect(writes).toBe(0);
 			expect(await read()).toEqual(migrated);
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();
-			await fixtures.connections.delete([connection.id, bank.id, files.id]);
 		}
 	});
 });
-
-async function countWrites(runner: QueryRunner, work: () => Promise<void>): Promise<number> {
-	await runner.query(`CREATE TABLE "migration_test_writes" ("id" uuid)`);
-	await runner.query(
-		`CREATE FUNCTION "migration_test_count_write"() RETURNS trigger LANGUAGE plpgsql AS $$
-		BEGIN INSERT INTO "migration_test_writes" VALUES (NEW."id"); RETURN NEW; END $$`,
-	);
-	for (const table of ['bank_accounts', 'bank_imports']) {
-		await runner.query(
-			`CREATE TRIGGER "migration_test_count_write" BEFORE UPDATE ON "${table}"
-			FOR EACH ROW EXECUTE FUNCTION "migration_test_count_write"()`,
-		);
-	}
-	await work();
-	const [{count}] = (await runner.query(`SELECT count(*)::int AS "count" FROM "migration_test_writes"`)) as Array<{
-		count: number;
-	}>;
-	return count;
-}

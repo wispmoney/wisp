@@ -1,381 +1,175 @@
-import {getQueueToken} from '@nestjs/bullmq';
-import {INestApplication} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import {MERCHANT_ERROR_MESSAGES} from '@wisp/contracts';
-import type {RecurringSeriesLists} from '@wisp/contracts';
-import {Queue} from 'bullmq';
-import Redis from 'ioredis';
-import {createHash} from 'node:crypto';
-import {Server} from 'node:net';
-import sharp from 'sharp';
-import request from 'supertest';
+import type {BankTransaction} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
-import {In, Repository} from 'typeorm';
+import {Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {
-	FILL_MERCHANT_LOGO_COLORS_JOB,
+	FETCH_MERCHANT_LOGO_JOB,
 	MERCHANT_LOGO_QUEUE,
-	MERCHANT_LOGO_RECONCILE_SCHEDULER_ID,
-} from '@core/queue/queue.constants';
-import {REDIS} from '@core/redis/redis.constants';
-import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {BankTransactionCategorizationUnavailableError} from '@modules/banking/categorization/bank-transaction-categorization.provider';
-import {
-	MerchantIdentification,
-	MerchantIdentificationInput,
-} from '@modules/banking/categorization/bank-transaction-categorization.types';
-import {getMerchantKeyName} from '@modules/banking/categorization/bank-transaction-merchant-key';
-import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
-import {LogoDevClient, LogoDevResult} from '@modules/banking/merchant-logos/logo-dev.client';
-import * as maskConversion from '@modules/banking/merchant-logos/merchant-logo-mask';
-import {MerchantLogoMaskService} from '@modules/banking/merchant-logos/merchant-logo-mask.service';
+	RECONCILE_MERCHANT_LOGOS_JOB,
+} from '@modules/banking/merchant-logos/merchant-logo-queue.constants';
 import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
-import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
-import {MerchantSiteFetcher, MerchantSiteResponse} from '@modules/banking/merchant-logos/merchant-site-fetcher';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 
-import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
+import {EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
 import {enableMerchantLogosE2e, getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {createBankingOwner} from '../../utils/banking-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {bankRow} from '../../utils/bank-rows';
+import {runJob, waitForIdleQueue} from '../../utils/job-utils';
+import {
+	DAY_MS,
+	FAVICON_SERVICE,
+	LOGO_DEV_ASSET,
+	type MerchantSources,
+	mockMerchantSources,
+} from '../../utils/merchant-sources';
+import {storeNamedRows, storedRow} from '../../utils/named-rows';
+import {createOwner, storeBankData} from '../../utils/owner';
 import {waitFor} from '../../utils/wait-utils';
 
 enableMerchantLogosE2e();
 
-const IDENTITIES: Record<string, Omit<MerchantIdentification, 'correlationId'>> = {
-	'Example Shop': {
-		kind: 'BUSINESS',
-		brand: 'Example Shop',
-		company: 'Example Shop',
-		domain: 'shop.example.test',
-		domainConfident: true,
-	},
-	'Example Shop Station': {
-		kind: 'BUSINESS',
-		brand: 'Example Shop',
-		company: 'Example Shop',
-		domain: null,
-		domainConfident: false,
-	},
-	'Example Pay': {
-		kind: 'PAYMENT_SERVICE',
-		brand: 'Example Pay',
-		company: 'Example Pay',
-		domain: 'pay.example.test',
-		domainConfident: true,
-	},
-	'Other Example Shop': {
-		kind: 'BUSINESS',
-		brand: 'Other Example Shop',
-		company: 'Other Example Shop',
-		domain: 'other.example.test',
-		domainConfident: true,
-	},
-	'Jane Example': {kind: 'PERSON', brand: null, company: null, domain: null, domainConfident: false},
-	Exampleshop: {
-		kind: 'BUSINESS',
-		brand: 'Exampleshop',
-		company: 'Exampleshop',
-		domain: 'exampleshop.test',
-		domainConfident: false,
-	},
-	'Deep Example': {
-		kind: 'BUSINESS',
-		brand: 'Deep Example',
-		company: 'Deep Example',
-		domain: 'example-shop-example-pay.deep.example.test',
-		domainConfident: true,
-	},
-	'Walled Example': {
-		kind: 'BUSINESS',
-		brand: 'Walled Example',
-		company: 'Walled Example',
-		domain: 'walled.example.test',
-		domainConfident: true,
-	},
-	'Example Tunes': {
-		kind: 'BUSINESS',
-		brand: 'Example Tunes',
-		company: 'Example Media',
-		domain: null,
-		domainConfident: false,
-	},
-	'Example Tunes Pay': {
-		kind: 'PAYMENT_SERVICE',
-		brand: 'Example Tunes',
-		company: 'Example Tunes',
-		domain: null,
-		domainConfident: false,
-	},
-	'Example Tunes Online': {
-		kind: 'BUSINESS',
-		brand: 'Example Tunes',
-		company: 'Example Tunes',
-		domain: null,
-		domainConfident: false,
-	},
-};
-
-const FAVICON_SERVICE = 'https://icons.duckduckgo.com/ip3/';
-const LOGO_DEV_ASSET = 'https://img.logo.dev/assets/';
-const DAY_MS = 24 * 60 * 60 * 1000;
-const MASK_CACHE_PREFIX = 'merchant-logo:mask-v3:';
-const maskKey = (source: Buffer, prefix = MASK_CACHE_PREFIX) =>
-	prefix + createHash('sha256').update(source).digest('hex');
-function getPng(agent: TestAgent, url: string) {
-	return agent
-		.get(url)
-		.buffer(true)
-		.parse((response, callback) => {
-			const chunks: Buffer[] = [];
-			response.on('data', (chunk: Buffer) => chunks.push(chunk));
-			response.on('end', () => callback(null, Buffer.concat(chunks)));
-		});
-}
-
-const LOGO_DEV: Record<string, LogoDevResult> = {
-	'shop.example.test': {status: 'found', url: `${LOGO_DEV_ASSET}shop?format=png&size=256`, size: 512},
-	'walled.example.test': {status: 'found', url: `${LOGO_DEV_ASSET}walled?format=png&size=256`, size: 48},
-	'exampleshop.test': {status: 'later', retryAfterMs: DAY_MS},
-};
-
 describe('Merchant logos', () => {
 	jest.setTimeout(30_000);
 
-	let app: INestApplication<Server>;
-	let fixtures: BankingFixtures;
 	let merchants: Repository<Merchant>;
 	let logos: Repository<MerchantLogo>;
-	let owner: {id: string; agent: TestAgent};
-	let other: {id: string; agent: TestAgent};
-	let icon: Buffer;
-	let smallIcon: Buffer;
-	let largeIcon: Buffer;
-	let identifySpy: jest.SpyInstance;
-	let fetchSpy: jest.SpyInstance;
-	let logoDevSpy: jest.SpyInstance;
-	let queue: Queue;
-	let routesUnavailable = false;
-	const unreachable = new Set<string>();
-	const walledHomepages = new Set<string>();
-	const logoDevNow = new Map<string, LogoDevResult>();
+	let sources: MerchantSources;
 
 	beforeAll(async () => {
-		app = getApp();
-		const config = app.get(ConfigurationService);
-		expect(config.get('MERCHANT_LOGOS_ENABLED')).toBe(true);
-		fixtures = new BankingFixtures(app);
-		merchants = app.get(getRepositoryToken(Merchant));
-		logos = app.get(getRepositoryToken(MerchantLogo));
-		queue = app.get(getQueueToken(MERCHANT_LOGO_QUEUE));
-		owner = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		other = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		icon = await sharp({create: {width: 180, height: 180, channels: 4, background: '#cc3322'}})
-			.png()
-			.toBuffer();
-		largeIcon = await sharp({create: {width: 256, height: 256, channels: 4, background: '#22aa33'}})
-			.composite([
-				{
-					input: await sharp({create: {width: 96, height: 128, channels: 4, background: 'white'}})
-						.png()
-						.toBuffer(),
-					left: 80,
-					top: 64,
-				},
-			])
-			.png()
-			.toBuffer();
-		smallIcon = await sharp({create: {width: 32, height: 32, channels: 4, background: '#2233cc'}})
-			.png()
-			.toBuffer();
-
-		identifySpy = jest
-			.spyOn(app.get(ClaudeBankTransactionCategorizationProvider), 'identifyMerchants')
-			.mockImplementation(async (inputs: readonly MerchantIdentificationInput[]) => {
-				if (routesUnavailable) throw new BankTransactionCategorizationUnavailableError();
-				return inputs.map(({correlationId, name}) => ({
-					correlationId,
-					...(IDENTITIES[name.replace(/\s+\d+$/, '')] ?? {
-						kind: 'UNCLEAR',
-						brand: null,
-						company: null,
-						domain: null,
-						domainConfident: false,
-					}),
-				}));
-			});
-		logoDevSpy = jest
-			.spyOn(app.get(LogoDevClient), 'findLogo')
-			.mockImplementation(
-				async (domain: string) => logoDevNow.get(domain) ?? LOGO_DEV[domain] ?? {status: 'none'},
-			);
-		const sites: Record<string, MerchantSiteResponse> = {
-			// logo.dev: enlarges a download to the requested size whatever the original's.
-			[`${LOGO_DEV_ASSET}shop?format=png&size=256`]: {url: `${LOGO_DEV_ASSET}shop`, bytes: largeIcon},
-			[`${LOGO_DEV_ASSET}walled?format=png&size=256`]: {url: `${LOGO_DEV_ASSET}walled`, bytes: largeIcon},
-			[`${LOGO_DEV_ASSET}shop-new?format=png&size=256`]: {url: `${LOGO_DEV_ASSET}shop-new`, bytes: icon},
-			'https://shop.example.test/': {
-				url: 'https://www.shop.example.test/',
-				bytes: Buffer.from(
-					'<title>Example Shop | Groceries</title><link rel="apple-touch-icon" href="/touch.png">',
-				),
-			},
-			'https://www.shop.example.test/touch.png': {
-				url: 'https://www.shop.example.test/touch.png',
-				bytes: icon,
-			},
-			'https://pay.example.test/': {
-				url: 'https://pay.example.test/',
-				bytes: Buffer.from('<title>Example Pay</title>'),
-			},
-			'https://pay.example.test/favicon.ico': {url: 'https://pay.example.test/favicon.ico', bytes: icon},
-			[`${FAVICON_SERVICE}exampleshop.test.ico`]: {url: `${FAVICON_SERVICE}exampleshop.test.ico`, bytes: icon},
-			[`${FAVICON_SERVICE}walled.example.test.ico`]: {
-				url: `${FAVICON_SERVICE}walled.example.test.ico`,
-				bytes: smallIcon,
-			},
-			'https://walled.example.test/apple-touch-icon.png': {
-				url: 'https://walled.example.test/apple-touch-icon.png',
-				bytes: icon,
-			},
-			'https://other.example.test/': {
-				url: 'https://other.example.test/',
-				bytes: Buffer.from('<title>Unrelated Business</title>'),
-			},
-			'https://other.example.test/favicon.ico': {
-				url: 'https://other.example.test/favicon.ico',
-				bytes: icon,
-			},
-		};
-		fetchSpy = jest.spyOn(app.get(MerchantSiteFetcher), 'fetch').mockImplementation(async (url: string) => {
-			const site = sites[url];
-			const {hostname, pathname} = new URL(url);
-			if (!site || unreachable.has(hostname) || (pathname === '/' && walledHomepages.has(hostname)))
-				throw new Error('not found');
-			return site;
-		});
+		merchants = getApp().get(getRepositoryToken(Merchant));
+		logos = getApp().get(getRepositoryToken(MerchantLogo));
+		sources = await mockMerchantSources();
 	});
 
-	afterEach(() => {
-		routesUnavailable = false;
-		unreachable.clear();
-		walledHomepages.clear();
-		logoDevNow.clear();
-	});
+	beforeEach(() => sources.reset());
 
-	it('shows a synced merchant’s official logo on its purchases and refunds, to its owner only', async () => {
-		const connection = await fixtures.createConnection({id: owner.id});
-		const bankAccount = await fixtures.createBankAccount(connection);
-		const [purchase, refund, person, ownTransfer, branch, payment, personOut, personIn, businessTransfer] =
-			await fixtures.createTransactions(bankAccount, [
-				bookedRow('2026-10-01', '-12.40', {
+	afterAll(() => jest.restoreAllMocks());
+
+	async function detailOf(agent: TestAgent, id: string): Promise<BankTransaction> {
+		return (await agent.get(`/bank-transactions/${id}`).expect(200)).body as BankTransaction;
+	}
+
+	async function logoUrlOf(agent: TestAgent, id: string): Promise<string> {
+		const {merchantLogoUrl} = await waitFor(
+			() => detailOf(agent, id),
+			(row) => row.merchantLogoUrl !== null,
+		);
+		return merchantLogoUrl!;
+	}
+
+	it('shows a synced merchant’s official logo on its purchases and refunds, and none on people and own transfers', async () => {
+		expect(getApp().get(ConfigurationService).get('MERCHANT_LOGOS_ENABLED')).toBe(true);
+		const owner = await createOwner();
+		const {connectionId, ids} = await storeNamedRows(
+			owner.agent,
+			{
+				purchase: bankRow('2026-10-01', '-12.40', {
 					description: 'BEA, Betaalpas Example Shop 01,PAS123 NR:XX000, 01.10.26/12:00 Example City',
 					transactionType: 'CARD_PAYMENT',
 				}),
-				bookedRow('2026-10-03', '12.40', {
+				refund: bankRow('2026-10-03', '12.40', {
 					description: 'BEA, Betaalpas Example Shop 02,PAS123 NR:XX001, 03.10.26/12:00 Example City',
 					transactionType: 'REFUND',
 				}),
-				bookedRow('2026-10-04', '-20.00', {counterpartyName: 'Jane Example', transactionType: 'TRANSFER'}),
-				bookedRow('2026-10-05', '-50.00', {
-					counterpartyName: 'Example Shop',
+				person: bankRow('2026-10-04', '-20.00', {
+					counterpartyName: 'Jane Example',
 					transactionType: 'TRANSFER',
-					ownTransferEvidence: 'IBAN',
 				}),
-				bookedRow('2026-10-06', '-4.10', {
+				ownTransfer: bankRow('2026-10-05', '-50.00', {
+					counterpartyName: 'Example Shop',
+					counterpartyIban: EXAMPLE_IBAN,
+					transactionType: 'TRANSFER',
+				}),
+				branch: bankRow('2026-10-06', '-4.10', {
 					description: 'BEA, Betaalpas Example Shop Station,PAS123 NR:XX005, 06.10.26/07:00 Example City',
 					transactionType: 'CARD_PAYMENT',
 				}),
-				bookedRow('2026-10-07', '-15.00', {
+				payment: bankRow('2026-10-07', '-15.00', {
 					description: 'BEA, Betaalpas Example Pay,PAS123 NR:XX006, 07.10.26/10:00 Example City',
 					transactionType: 'CARD_PAYMENT',
 				}),
-				bookedRow('2026-10-08', '-30.00', {
+				personOut: bankRow('2026-10-08', '-30.00', {
 					description: 'Transfer to Alex Example',
 					transactionType: 'TRANSFER',
 					category: 'HOUSING_AND_UTILITIES',
 				}),
-				bookedRow('2026-10-09', '30.00', {
+				personIn: bankRow('2026-10-09', '30.00', {
 					description: 'Transfer from Alex Example',
 					transactionType: 'TRANSFER',
 				}),
-				bookedRow('2026-10-10', '-10.00', {
+				businessTransfer: bankRow('2026-10-10', '-10.00', {
 					description: 'Transfer to Example Pay',
 					counterpartyName: 'Example Pay',
 					transactionType: 'TRANSFER',
 				}),
-			]);
-		await fixtures.createTransactions(
-			bankAccount,
-			Array.from({length: 21}, () =>
-				bookedRow('2026-10-11', '-2.00', {
-					description: 'Transfer to Example Shop',
-					transactionType: 'TRANSFER',
-				}),
-			),
+				...Object.fromEntries(
+					Array.from({length: 21}, (_, index) => [
+						`shopTransfer${index}`,
+						bankRow('2026-10-11', '-2.00', {
+							description: 'Transfer to Example Shop',
+							transactionType: 'TRANSFER',
+						}),
+					]),
+				),
+			},
+			{},
+			[{iban: EXAMPLE_IBAN}],
 		);
-		expect(purchase.merchantKey).toBe('EXPENSE:example shop');
-		expect(refund.merchantKey).toBe('INCOME:example shop');
-		expect(ownTransfer.merchantKey).toBe('EXPENSE:example shop');
-
-		await app.get(MerchantLogoService).enqueueForOwnerSafely(owner.id);
-		await waitFor(
-			() => merchants.findBy({accountId: owner.id}),
-			(rows) => rows.length === 5 && rows.every(({status}) => status !== 'PENDING'),
-		);
-		expect(JSON.stringify(identifySpy.mock.calls)).not.toContain('Alex Example');
+		expect((await storedRow(ids.purchase)).merchantKey).toBe('EXPENSE:example shop');
+		expect((await storedRow(ids.refund)).merchantKey).toBe('INCOME:example shop');
+		expect(await storedRow(ids.ownTransfer)).toMatchObject({
+			merchantKey: 'EXPENSE:example shop',
+			ownTransferEvidence: 'IBAN',
+		});
 
 		const listed = await waitFor(
-			() =>
-				owner.agent
-					.get('/bank-transactions')
-					.query({pagination: {pageSize: 50}})
-					.expect(200),
-			(response) =>
-				[purchase.id, businessTransfer.id].every(
-					(id) =>
-						typeof response.body.transactions.find((row: BankTransaction) => row.id === id)
-							?.merchantLogoUrl === 'string',
-				),
+			async () =>
+				(
+					await owner.agent
+						.get('/bank-transactions')
+						.query({pagination: {pageSize: 50}})
+						.expect(200)
+				).body.transactions as BankTransaction[],
+			(rows) =>
+				[ids.purchase, ids.businessTransfer].every((id) => rows.find((row) => row.id === id)?.merchantLogoUrl),
 		);
-		const logoOf = (id: string) =>
-			listed.body.transactions.find((row: BankTransaction & {merchantLogoUrl: string | null}) => row.id === id)
-				?.merchantLogoUrl;
-		const logoUrl: string = logoOf(purchase.id);
+		const logoOf = (id: string) => listed.find((row) => row.id === id)!.merchantLogoUrl;
+		const logoUrl = logoOf(ids.purchase)!;
 		expect(logoUrl).toMatch(/^\/merchant-logos\/[0-9a-f-]{36}\/[0-9a-f]{64}$/);
-		expect(logoOf(refund.id)).toBe(logoUrl);
-		expect(logoOf(person.id)).toBeNull();
-		expect(logoOf(personOut.id)).toBeNull();
-		expect(logoOf(personIn.id)).toBeNull();
-		expect(logoOf(ownTransfer.id)).toBeNull();
-		expect(await fixtures.transactions.findOneByOrFail({id: personOut.id})).toMatchObject({
-			category: 'HOUSING_AND_UTILITIES',
-			categorySource: 'AI',
-		});
-		expect(logoOf(branch.id)).toBe(logoUrl);
-		await waitFor(
-			() => owner.agent.get(`/bank-transactions/${payment.id}`).expect(200),
-			(response) => response.body.merchantLogoUrl !== null,
-		);
-		const paymentLogo = (await owner.agent.get(`/bank-transactions/${payment.id}`).expect(200)).body
-			.merchantLogoUrl;
+		expect(logoOf(ids.refund)).toBe(logoUrl);
+		expect(logoOf(ids.branch)).toBe(logoUrl);
+		for (const id of [ids.person, ids.personOut, ids.personIn, ids.ownTransfer]) expect(logoOf(id)).toBeNull();
+		expect(await storedRow(ids.personOut)).toMatchObject({category: 'HOUSING_AND_UTILITIES', categorySource: 'AI'});
+		const paymentLogo = logoOf(ids.payment);
 		expect(paymentLogo).toMatch(/^\/merchant-logos\//);
 		expect(paymentLogo).not.toBe(logoUrl);
-		expect(logoOf(businessTransfer.id)).toBe(paymentLogo);
+		expect(logoOf(ids.businessTransfer)).toBe(paymentLogo);
 
-		expect(identifySpy).toHaveBeenCalledTimes(1);
-		expect(JSON.stringify(identifySpy.mock.calls)).not.toMatch(/12\.40|PAS123|XX000/);
-		expect(identifySpy.mock.calls[0][0]).toEqual(
+		expect((await detailOf(owner.agent, ids.purchase)).merchantLogoUrl).toBe(logoUrl);
+		const connectionRows = await owner.agent
+			.get(`/bank-connections/${connectionId}/transactions`)
+			.query({limit: 50})
+			.expect(200);
+		expect(connectionRows.body.transactions).toEqual(
+			expect.arrayContaining([expect.objectContaining({id: ids.purchase, merchantLogoUrl: logoUrl})]),
+		);
+
+		expect(sources.identify).toHaveBeenCalledTimes(1);
+		const [sent] = sources.identify.mock.calls[0];
+		expect(JSON.stringify(sent)).not.toContain('Alex Example');
+		expect(JSON.stringify(sent)).not.toMatch(/12\.40|PAS123|XX000/);
+		expect(sent).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({name: 'Example Shop 02', location: 'Example City', direction: 'INCOME'}),
 				expect.objectContaining({name: 'Jane Example', location: null}),
 				expect.objectContaining({name: 'Example Pay', direction: 'EXPENSE'}),
 			]),
 		);
-		expect(await merchants.findBy({accountId: owner.id})).toEqual(
+		const found = await merchants.findBy({accountId: owner.id});
+		expect(found).toHaveLength(5);
+		expect(found).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({
 					key: 'example shop',
@@ -399,21 +193,6 @@ describe('Merchant logos', () => {
 				}),
 			]),
 		);
-		expect(await merchants.countBy({accountId: owner.id})).toBe(5);
-		const [synced, unsynced] = await fixtures.createTransactions(bankAccount, [
-			bookedRow('2026-10-12', '-3.00', {description: 'Example Bakery', transactionType: 'CARD_PAYMENT'}),
-			bookedRow('2026-10-12', '-6.00', {description: 'Example Florist', transactionType: 'CARD_PAYMENT'}),
-		]);
-		await app.get(MerchantLogoService).enqueueForOwnerSafely(owner.id, [synced.id]);
-		const keys = [synced, unsynced].map(({merchantKey}) => getMerchantKeyName(merchantKey)!);
-		const added = await merchants.findBy({accountId: owner.id, key: In(keys)});
-		expect(added.map(({key}) => key)).toEqual([keys[0]]);
-		expect(
-			await waitFor(
-				() => merchants.findOneByOrFail({id: added[0].id, accountId: owner.id}),
-				({status}) => status !== 'PENDING',
-			),
-		).toMatchObject({status: 'NONE', kind: 'UNCLEAR'});
 		expect(await logos.findOneByOrFail({domain: 'shop.example.test'})).toMatchObject({
 			sourceUrl: `${LOGO_DEV_ASSET}shop`,
 			sourceSize: 512,
@@ -423,362 +202,136 @@ describe('Merchant logos', () => {
 			sourceUrl: 'https://pay.example.test/favicon.ico',
 			sourceSize: 180,
 		});
+	});
 
-		const detail = await owner.agent.get(`/bank-transactions/${purchase.id}`).expect(200);
-		expect(detail.body.merchantLogoUrl).toBe(logoUrl);
-		const connectionRows = await owner.agent
-			.get(`/bank-connections/${connection.id}/transactions`)
-			.query({limit: 50})
-			.expect(200);
-		expect(connectionRows.body.transactions).toEqual(
-			expect.arrayContaining([expect.objectContaining({id: purchase.id, merchantLogoUrl: logoUrl})]),
-		);
-
-		const image = await getPng(owner.agent, logoUrl)
-			.expect(200)
-			.expect('Content-Type', 'image/png')
-			.expect('Cache-Control', 'private, max-age=31536000, immutable');
-		expect(await sharp(image.body as Buffer).metadata()).toMatchObject({format: 'png', width: 128, height: 128});
-		const sourceBefore = Buffer.from(image.body as Buffer);
-		const metadataBefore = await logos.findOneByOrFail({domain: 'shop.example.test'});
-		const maskUrl = `${logoUrl}/mask-v3`;
-		const mask = await getPng(owner.agent, maskUrl)
-			.expect(200)
-			.expect('Content-Type', 'image/png')
-			.expect('Cache-Control', 'private, max-age=31536000, immutable')
-			.expect('Cross-Origin-Resource-Policy', 'same-site');
-		const {data: rgba, info} = await sharp(mask.body as Buffer)
-			.ensureAlpha()
-			.raw()
-			.toBuffer({resolveWithObject: true});
-		expect(info).toMatchObject({width: 128, height: 128, channels: 4});
-		const alpha = Array.from(rgba).filter((_, i) => i % 4 === 3);
-		expect(Math.max(...alpha)).toBe(255);
-		expect(alpha[0]).toBe(0);
-		expect(alpha.some((a) => a > 0 && a < 255)).toBe(true);
-		const redis = app.get<Redis>(REDIS);
-		expect(await redis.getBuffer(maskKey(sourceBefore))).toEqual(mask.body);
-		expect(await redis.ttl(maskKey(sourceBefore))).toBeGreaterThan(0);
-		expect(await redis.ttl(maskKey(sourceBefore))).toBeLessThanOrEqual(7 * 24 * 60 * 60);
-		expect((await getPng(owner.agent, maskUrl).expect(200)).body).toEqual(mask.body);
-		for (const algorithm of ['mask-v1', 'mask-v2']) {
-			const previous = await getPng(owner.agent, `${logoUrl}/${algorithm}`)
-				.expect(200)
-				.expect('Cache-Control', 'private, max-age=31536000, immutable');
-			expect(await redis.getBuffer(maskKey(sourceBefore, `merchant-logo:${algorithm}:`))).toEqual(previous.body);
-		}
-		expect((await getPng(owner.agent, logoUrl).expect(200)).body).toEqual(sourceBefore);
-		expect(await logos.findOneByOrFail({domain: 'shop.example.test'})).toEqual(metadataBefore);
-
-		const lookup = jest.spyOn(redis, 'getBuffer');
-		try {
-			for (const [agent, url] of [
-				[other.agent, maskUrl],
-				[owner.agent, `${logoUrl.replace(/[0-9a-f]{64}$/, 'b'.repeat(64))}/mask-v3`],
-				[owner.agent, `${logoUrl}/mask-v4`],
-			] as const) {
-				expect((await agent.get(url).expect(404)).headers).not.toHaveProperty('cache-control');
-			}
-			app.get(ConfigService).set('MERCHANT_LOGOS_ENABLED', false);
-			expect((await owner.agent.get(maskUrl).expect(404)).headers).not.toHaveProperty('cache-control');
-			app.get(ConfigService).set('MERCHANT_LOGOS_ENABLED', true);
-			await logos.update(metadataBefore.id, {status: 'MISSING'});
-			expect((await owner.agent.get(maskUrl).expect(404)).headers).not.toHaveProperty('cache-control');
-			expect(lookup).not.toHaveBeenCalled();
-		} finally {
-			app.get(ConfigService).set('MERCHANT_LOGOS_ENABLED', true);
-			await logos.update(metadataBefore.id, {status: 'READY'});
-			lookup.mockRestore();
-		}
-		const emptySource = (await getPng(owner.agent, paymentLogo).expect(200)).body as Buffer;
-		const emptyConversion = jest.spyOn(maskConversion, 'createMerchantLogoMask');
-		try {
-			for (let attempt = 0; attempt < 2; attempt++)
-				expect((await owner.agent.get(`${paymentLogo}/mask-v3`).expect(404)).headers).not.toHaveProperty(
-					'cache-control',
-				);
-			expect(emptyConversion).toHaveBeenCalledTimes(2);
-		} finally {
-			emptyConversion.mockRestore();
-		}
-		expect(await redis.exists(maskKey(emptySource))).toBe(0);
-
-		const refused = await other.agent.get(logoUrl).expect(404);
-		expect(refused.headers).not.toHaveProperty('cache-control');
-		expect(refused.body).toEqual({
-			statusCode: 404,
-			code: 'merchant_logo_not_found',
-			message: MERCHANT_ERROR_MESSAGES.merchant_logo_not_found,
+	it('identifies after a sync only the merchants of the rows that sync wrote', async () => {
+		const {id, agent} = await createOwner();
+		const card = (description: string) => ({
+			accounts: [
+				{
+					transactions: [
+						bankRow('2026-10-12', '-3.00', {description, transactionType: 'CARD_PAYMENT' as const}),
+					],
+				},
+			],
 		});
-		await owner.agent.get(logoUrl.replace(/[0-9a-f]{64}$/, 'b'.repeat(64))).expect(404);
-		await request(app.getHttpServer()).get(logoUrl).expect(401);
+		const config = getApp().get(ConfigService);
+		config.set('MERCHANT_LOGOS_CACHED_ONLY', true);
+		try {
+			await storeBankData(agent, card('Example Florist'));
+		} finally {
+			config.set('MERCHANT_LOGOS_CACHED_ONLY', false);
+		}
+		await storeBankData(agent, card('Example Bakery'));
 
-		const logo = await logos.findOneByOrFail({domain: 'shop.example.test'});
-		const due = () => logos.update(logo.id, {retryAfter: new Date()});
-		await due();
-		unreachable.add('www.shop.example.test');
-		unreachable.add('shop.example.test');
-		logoDevNow.set('shop.example.test', {status: 'later', retryAfterMs: 7 * DAY_MS});
-		await app.get(MerchantLogoService).fetchLogo(logo.id);
-		const kept = await logos.findOneByOrFail({id: logo.id});
+		const added = await waitFor(
+			() => merchants.findBy({accountId: id}),
+			(rows) => rows.length > 0 && rows.every(({status}) => status !== 'PENDING'),
+		);
+		expect(added).toEqual([expect.objectContaining({key: 'example bakery', status: 'NONE', kind: 'UNCLEAR'})]);
+	});
+
+	it('keeps a stored logo when a refresh finds nothing sharper, and shows the new one once it does', async () => {
+		const {agent} = await createOwner();
+		const {ids} = await storeNamedRows(agent, {
+			purchase: bankRow('2026-10-01', '-12.40', {
+				description: 'Example Renewal',
+				transactionType: 'CARD_PAYMENT',
+			}),
+		});
+		await logoUrlOf(agent, ids.purchase);
+		const logo = await logos.findOneByOrFail({domain: 'renewal.example.test'});
+		const refresh = async () => {
+			await logos.update(logo.id, {retryAfter: new Date()});
+			await runJob({queue: MERCHANT_LOGO_QUEUE, job: FETCH_MERCHANT_LOGO_JOB, data: {logoId: logo.id}});
+			return logos.findOneByOrFail({id: logo.id});
+		};
+		sources.outages.hosts.add('renewal.example.test');
+		sources.outages.logoDevAnswers.set('renewal.example.test', {status: 'later', retryAfterMs: 7 * DAY_MS});
+
+		const kept = await refresh();
+
 		expect(kept).toMatchObject({
 			status: 'READY',
 			version: logo.version,
-			siteNames: ['Example Shop | Groceries'],
+			siteNames: ['Example Renewal | Groceries'],
 			attempts: 1,
 		});
 		expect(kept.retryAfter!.getTime() - kept.fetchedAt!.getTime()).toBe(7 * DAY_MS);
-		await due();
-		logoDevNow.set('shop.example.test', {
-			status: 'found',
-			url: `${LOGO_DEV_ASSET}shop-new?format=png&size=256`,
-			size: 256,
-		});
-		await app.get(MerchantLogoService).fetchLogo(logo.id);
-		expect(await logos.findOneByOrFail({id: logo.id})).toMatchObject({
+
+		const url = `${LOGO_DEV_ASSET}renewal-new?format=png&size=256`;
+		sources.outages.logoDevAnswers.set('renewal.example.test', {status: 'found', url, size: 256});
+		expect(await refresh()).toMatchObject({
 			status: 'READY',
 			version: logo.version,
-			sourceUrl: `${LOGO_DEV_ASSET}shop`,
+			sourceUrl: `${LOGO_DEV_ASSET}renewal`,
 			attempts: 2,
 		});
-		await due();
-		logoDevNow.set('shop.example.test', {
-			status: 'found',
-			url: `${LOGO_DEV_ASSET}shop-new?format=png&size=256`,
-			size: 512,
-		});
-		await app.get(MerchantLogoService).fetchLogo(logo.id);
-		const renewed = await logos.findOneByOrFail({id: logo.id});
+
+		sources.outages.logoDevAnswers.set('renewal.example.test', {status: 'found', url, size: 512});
+		const renewed = await refresh();
 		expect(renewed).toMatchObject({
 			status: 'READY',
-			sourceUrl: `${LOGO_DEV_ASSET}shop-new`,
+			sourceUrl: `${LOGO_DEV_ASSET}renewal-new`,
 			homepageLoaded: true,
-			siteNames: ['Example Shop | Groceries'],
+			siteNames: ['Example Renewal | Groceries'],
 			attempts: 0,
 		});
 		expect(renewed.version).not.toBe(logo.version);
-		const refreshed = await owner.agent.get(`/bank-transactions/${purchase.id}`).expect(200);
-		expect(refreshed.body.merchantLogoUrl).toBe(`/merchant-logos/${logo.id}/${renewed.version}`);
-	});
-
-	it('leaves two equal yearly payments to a payee identified as a person out of recurring payments', async () => {
-		const {owner: payer, agent, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		await fixtures.createTransactions(
-			bankAccount,
-			['2025-03-10', '2026-03-12'].map((date) =>
-				bookedRow(date, '-120.00', {counterpartyName: 'Jane Example', category: 'LOANS_AND_DEBT'}),
-			),
+		expect((await detailOf(agent, ids.purchase)).merchantLogoUrl).toBe(
+			`/merchant-logos/${logo.id}/${renewed.version}`,
 		);
-		const neighbour = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		await merchants.save(
-			merchants.create({accountId: neighbour.id, key: 'jane example', status: 'NONE', kind: 'PERSON'}),
-		);
-		const expenses = async () =>
-			(
-				(await agent.get('/recurring-series').query({asOf: '2026-10-17'}).expect(200))
-					.body as RecurringSeriesLists
-			).expenses.series;
-		expect(await expenses()).toEqual([expect.objectContaining({name: 'Jane Example', cadence: 'YEARLY'})]);
-
-		await app.get(MerchantLogoService).enqueueForOwnerSafely(payer.id);
-		expect(
-			await waitFor(
-				() => merchants.findOneByOrFail({accountId: payer.id, key: 'jane example'}),
-				({status}) => status !== 'PENDING',
-			),
-		).toMatchObject({status: 'NONE', kind: 'PERSON'});
-		expect(await expenses()).toEqual([]);
-	});
-
-	it('serves cached logos with acquisition and identification disabled', async () => {
-		const config = app.get(ConfigService);
-		const service = app.get(MerchantLogoService);
-		const account = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		const connection = await fixtures.createConnection({id: account.id});
-		const bankAccount = await fixtures.createBankAccount(connection);
-		const [purchase] = await fixtures.createTransactions(bankAccount, [
-			bookedRow('2026-10-12', '-3.00', {counterpartyName: 'Example Shop', transactionType: 'CARD_PAYMENT'}),
-			bookedRow('2026-10-12', '-4.00', {counterpartyName: 'Example Pending', transactionType: 'CARD_PAYMENT'}),
-			bookedRow('2026-10-12', '-5.00', {counterpartyName: 'Example Unseen', transactionType: 'CARD_PAYMENT'}),
-		]);
-		const original = await sharp(largeIcon).resize(128, 128).png().toBuffer();
-		const logo = await logos.save(
-			logos.create({
-				domain: 'cached.example.test',
-				status: 'READY',
-				image: original,
-				version: createHash('sha256').update(original).digest('hex'),
-				siteNames: ['Example Shop'],
-				homepageLoaded: true,
-				sourceSize: 256,
-				retryAfter: new Date(0),
-			}),
-		);
-		await merchants.save(
-			merchants.create({
-				accountId: account.id,
-				key: 'example shop',
-				status: 'IDENTIFIED',
-				brand: 'Example Shop',
-				domain: logo.domain,
-				domainConfident: true,
-				logoId: logo.id,
-			}),
-		);
-		const pending = await merchants.save(merchants.create({accountId: account.id, key: 'example pending'}));
-		const readMerchants = () => merchants.find({where: {accountId: account.id}, order: {id: 'ASC'}});
-		const before = await readMerchants();
-		const logoBefore = await logos.findOneByOrFail({id: logo.id});
-		const callsBefore = [
-			identifySpy.mock.calls.length,
-			fetchSpy.mock.calls.length,
-			jest.mocked(app.get(LogoDevClient).findLogo).mock.calls.length,
-		];
-		await queue.pause();
-		config.set('MERCHANT_LOGOS_CACHED_ONLY', true);
-		try {
-			const detail = await account.agent.get(`/bank-transactions/${purchase.id}`).expect(200);
-			expect(detail.body.merchantLogoUrl).toBe(`/merchant-logos/${logo.id}/${logo.version}`);
-			await getPng(account.agent, `${detail.body.merchantLogoUrl}/mask-v3`).expect(200);
-			for (const operation of [
-				() => service.enqueueForOwnerSafely(account.id),
-				() => service.reconcile(),
-				() => service.identifyMerchants([pending.id]),
-				() => service.fetchLogo(logo.id),
-			]) {
-				await operation();
-				expect(await readMerchants()).toEqual(before);
-				expect(await logos.findOneByOrFail({id: logo.id})).toEqual(logoBefore);
-				expect([
-					identifySpy.mock.calls.length,
-					fetchSpy.mock.calls.length,
-					jest.mocked(app.get(LogoDevClient).findLogo).mock.calls.length,
-				]).toEqual(callsBefore);
-			}
-			config.set('NODE_ENV', 'development');
-			await service.onApplicationBootstrap();
-			expect(await queue.getJobSchedulers()).toEqual([]);
-			const jobs = await queue.getJobs(['waiting', 'active', 'delayed']);
-			expect(jobs.map(({name}) => name)).toEqual([FILL_MERCHANT_LOGO_COLORS_JOB]);
-		} finally {
-			config.set('NODE_ENV', 'test');
-			config.set('MERCHANT_LOGOS_CACHED_ONLY', false);
-			await queue.removeJobScheduler(MERCHANT_LOGO_RECONCILE_SCHEDULER_ID);
-			await queue.drain(true);
-			await queue.resume();
-		}
-	});
-
-	it('deduplicates concurrent mask conversions and bounds the expiring source-hash cache', async () => {
-		const redis = app.get<Redis>(REDIS);
-		const masks = app.get(MerchantLogoMaskService);
-		const source = await sharp(largeIcon).resize(128, 128).png().toBuffer();
-		const key = maskKey(source);
-		await redis.del(key);
-		const conversion = jest.spyOn(maskConversion, 'createMerchantLogoMask');
-		try {
-			const images = await Promise.all(Array.from({length: 8}, () => masks.getImage(source)));
-			expect(conversion).toHaveBeenCalledTimes(1);
-			for (const image of images) expect(image).toEqual(images[0]);
-			expect(await masks.getImage(source)).toEqual(images[0]);
-			expect(conversion).toHaveBeenCalledTimes(1);
-			expect(await redis.getBuffer(key)).toEqual(images[0]);
-			const index = MASK_CACHE_PREFIX + 'index';
-			const old = await redis.zrange(index, 0, -1);
-			if (old.length) await redis.del(...old);
-			await redis.del(index, key);
-			const keys = Array.from(
-				{length: 256},
-				(_, i) => MASK_CACHE_PREFIX + createHash('sha256').update(`synthetic-${i}`).digest('hex'),
-			);
-			const pipeline = redis.multi();
-			for (const [i, entry] of keys.entries()) {
-				pipeline.set(entry, images[0], 'EX', 60);
-				pipeline.zadd(index, i, entry);
-			}
-			await pipeline.exec();
-			await masks.getImage(source);
-			expect(await redis.zcard(index)).toBe(256);
-			expect(await redis.exists(keys[0])).toBe(0);
-			expect(await redis.exists(key)).toBe(1);
-			expect(await redis.ttl(index)).toBeGreaterThan(0);
-			for (const operation of ['getBuffer', 'eval'] as const) {
-				await redis.del(key);
-				const fault = jest.spyOn(redis, operation).mockRejectedValueOnce(new Error('Synthetic cache failure'));
-				try {
-					await expect(masks.getImage(source)).rejects.toThrow('Synthetic cache failure');
-					expect(await masks.getImage(source)).toEqual(images[0]);
-				} finally {
-					fault.mockRestore();
-				}
-			}
-		} finally {
-			conversion.mockRestore();
-		}
 	});
 
 	it('shows a logo only when the named website calls itself the brand, or the model was sure of a site that would not load', async () => {
-		const connection = await fixtures.createConnection({id: other.id});
-		const bankAccount = await fixtures.createBankAccount(connection);
-		const transaction = await fixtures.createTransaction(
-			bankAccount,
-			bookedRow('2026-10-02', '-8.00', {
+		const {id, agent} = await createOwner();
+		sources.outages.hosts.add('exampleshop.test');
+		sources.outages.homepages.add('walled.example.test');
+		const {ids} = await storeNamedRows(agent, {
+			unrelated: bankRow('2026-10-02', '-8.00', {
 				description: 'BEA, Betaalpas Other Example Shop,PAS123 NR:XX002, 02.10.26/09:00 Example City',
 				transactionType: 'CARD_PAYMENT',
 			}),
-		);
+			guessed: bankRow('2026-10-03', '-9.00', {
+				description: 'BEA, Betaalpas Exampleshop,PAS123 NR:XX004, 03.10.26/09:00 Example City',
+				transactionType: 'CARD_PAYMENT',
+			}),
+			walled: bankRow('2026-10-04', '-6.00', {
+				description: 'BEA, Betaalpas Walled Example,PAS123 NR:XX007, 04.10.26/09:00 Example City',
+				transactionType: 'CARD_PAYMENT',
+			}),
+			deep: bankRow('2026-10-05', '-7.00', {
+				description: 'BEA, Betaalpas Deep Example,PAS123 NR:XX008, 05.10.26/09:00 Example City',
+				transactionType: 'CARD_PAYMENT',
+			}),
+		});
 
-		await app.get(MerchantLogoService).enqueueForOwnerSafely(other.id);
+		expect(await logoUrlOf(agent, ids.walled)).toMatch(/^\/merchant-logos\//);
 		await waitFor(
 			() => logos.findOneBy({domain: 'other.example.test'}),
 			(logo) => logo?.status === 'READY',
 		);
-
-		const response = await other.agent.get(`/bank-transactions/${transaction.id}`).expect(200);
-		expect(response.body.merchantLogoUrl).toBeNull();
-		expect(fetchSpy).toHaveBeenCalledWith('https://other.example.test/', expect.anything());
-
-		const [guessed, walled, deep] = await fixtures.createTransactions(bankAccount, [
-			bookedRow('2026-10-03', '-9.00', {
-				description: 'BEA, Betaalpas Exampleshop,PAS123 NR:XX004, 03.10.26/09:00 Example City',
-				transactionType: 'CARD_PAYMENT',
-			}),
-			bookedRow('2026-10-04', '-6.00', {
-				description: 'BEA, Betaalpas Walled Example,PAS123 NR:XX007, 04.10.26/09:00 Example City',
-				transactionType: 'CARD_PAYMENT',
-			}),
-			bookedRow('2026-10-05', '-7.00', {
-				description: 'BEA, Betaalpas Deep Example,PAS123 NR:XX008, 05.10.26/09:00 Example City',
-				transactionType: 'CARD_PAYMENT',
-			}),
-		]);
-		unreachable.add('exampleshop.test');
-		walledHomepages.add('walled.example.test');
-		await app.get(MerchantLogoService).enqueueForOwnerSafely(other.id);
-		const walledResponse = await waitFor(
-			() => other.agent.get(`/bank-transactions/${walled.id}`).expect(200),
-			(result) => result.body.merchantLogoUrl !== null,
+		const guessedLogo = await waitFor(
+			() => logos.findOneBy({domain: 'exampleshop.test'}),
+			(logo) => logo?.status === 'READY',
 		);
-		expect(walledResponse.body.merchantLogoUrl).toMatch(/^\/merchant-logos\//);
+
+		expect((await detailOf(agent, ids.unrelated)).merchantLogoUrl).toBeNull();
+		expect(sources.fetch).toHaveBeenCalledWith('https://other.example.test/', expect.anything());
 		expect(await logos.findOneByOrFail({domain: 'walled.example.test'})).toMatchObject({
 			homepageLoaded: false,
 			sourceUrl: 'https://walled.example.test/apple-touch-icon.png',
 			sourceSize: 180,
 		});
-		const guessedLogo = await waitFor(
-			() => logos.findOneBy({domain: 'exampleshop.test'}),
-			(row) => row?.status === 'READY',
-		);
 		expect(guessedLogo).toMatchObject({
 			homepageLoaded: false,
 			siteNames: [],
 			sourceUrl: `${FAVICON_SERVICE}exampleshop.test.ico`,
 		});
 		expect(guessedLogo!.retryAfter!.getTime() - guessedLogo!.fetchedAt!.getTime()).toBe(DAY_MS);
-		const guessedResponse = await other.agent.get(`/bank-transactions/${guessed.id}`).expect(200);
-		expect(guessedResponse.body.merchantLogoUrl).toBeNull();
+		expect((await detailOf(agent, ids.guessed)).merchantLogoUrl).toBeNull();
 
-		expect(await merchants.findOneByOrFail({accountId: other.id, key: 'deep example'})).toMatchObject({
+		expect(await merchants.findOneByOrFail({accountId: id, key: 'deep example'})).toMatchObject({
 			status: 'IDENTIFIED',
 			brand: 'Deep Example',
 			domain: null,
@@ -786,141 +339,49 @@ describe('Merchant logos', () => {
 			logoId: null,
 		});
 		expect(await logos.countBy({domain: 'example-shop-example-pay.deep.example.test'})).toBe(0);
-		const requested = [...fetchSpy.mock.calls, ...logoDevSpy.mock.calls].map(([value]) => String(value));
-		expect(requested.filter((value) => value.includes('deep.example.test'))).toEqual([]);
-		const deepResponse = await other.agent.get(`/bank-transactions/${deep.id}`).expect(200);
-		expect(deepResponse.body.merchantLogoUrl).toBeNull();
+		expect(requestedAddresses().filter((value) => value.includes('deep.example.test'))).toEqual([]);
+		expect((await detailOf(agent, ids.deep)).merchantLogoUrl).toBeNull();
+	});
 
+	it('gives up on a stored logo whose domain is not one a merchant may name, without requesting it', async () => {
 		const stored = await logos.save(logos.create({domain: 'a.b.example.test'}));
-		await app.get(MerchantLogoService).fetchLogo(stored.id);
+
+		await runJob({queue: MERCHANT_LOGO_QUEUE, job: FETCH_MERCHANT_LOGO_JOB, data: {logoId: stored.id}});
+
 		expect(await logos.findOneByOrFail({id: stored.id})).toMatchObject({status: 'MISSING', retryAfter: null});
-		const storedRequests = [...fetchSpy.mock.calls, ...logoDevSpy.mock.calls].map(([value]) => String(value));
-		expect(storedRequests.filter((value) => value.includes('a.b.example.test'))).toEqual([]);
+		expect(requestedAddresses().filter((value) => value.includes('a.b.example.test'))).toEqual([]);
 	});
 
-	it('keeps merchants pending while both model routes are unavailable, identifies them once one recovers, and records the company of each business', async () => {
-		const account = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		const connection = await fixtures.createConnection({id: account.id});
-		const bankAccount = await fixtures.createBankAccount(connection);
-		const transaction = await fixtures.createTransaction(
-			bankAccount,
-			bookedRow('2026-10-06', '-3.10', {
-				description: 'BEA, Betaalpas Example Shop,PAS123 NR:XX003, 06.10.26/08:00 Example City',
-				transactionType: 'CARD_PAYMENT',
-			}),
-		);
-		routesUnavailable = true;
-		identifySpy.mockClear();
-
-		await app.get(MerchantLogoService).enqueueForOwnerSafely(account.id);
-		await waitFor(
-			async () => identifySpy.mock.calls.length,
-			(calls) => calls === 1,
-		);
-		await waitFor(
-			() => queue.getJobCounts('waiting', 'active', 'delayed', 'prioritized'),
-			(counts) => Object.values(counts).every((count) => count === 0),
-		);
-		expect(await merchants.findOneByOrFail({accountId: account.id})).toMatchObject({
-			status: 'PENDING',
-			attempts: 0,
+	it('tries the page icons and the favicon service when a homepage links its manifest on another port, and waits for the retry time', async () => {
+		const {agent} = await createOwner();
+		const {ids} = await storeNamedRows(agent, {
+			touch: bankRow('2026-10-02', '-8.00', {description: 'Example Touch', transactionType: 'CARD_PAYMENT'}),
+			plain: bankRow('2026-10-03', '-9.00', {description: 'Example Plain', transactionType: 'CARD_PAYMENT'}),
 		});
+		const lookups = () => sources.findLogo.mock.calls.map(([domain]) => domain).sort();
 
-		const neighbour = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		await fixtures.createTransaction(
-			await fixtures.createBankAccount(await fixtures.createConnection({id: neighbour.id})),
-			bookedRow('2026-10-06', '-5.00', {description: 'Example Pay', transactionType: 'CARD_PAYMENT'}),
-		);
-		identifySpy.mockClear();
-		await app.get(MerchantLogoService).enqueueForOwnerSafely(neighbour.id);
-		await waitFor(
-			() => queue.getJobCounts('waiting', 'active', 'delayed', 'prioritized'),
-			(counts) => Object.values(counts).every((count) => count === 0),
-		);
-		expect(
-			identifySpy.mock.calls.map(([inputs]: [MerchantIdentificationInput[]]) => inputs.map(({name}) => name)),
-		).toEqual([['Example Pay']]);
+		await logoUrlOf(agent, ids.touch);
+		await waitForIdleQueue(MERCHANT_LOGO_QUEUE);
+		const found = await logos.findOneByOrFail({domain: 'touch.example.test'});
+		expect(found).toMatchObject({
+			status: 'READY',
+			sourceUrl: 'https://touch.example.test/touch.png',
+			homepageLoaded: true,
+		});
+		expect(found.retryAfter!.getTime() - found.fetchedAt!.getTime()).toBe(180 * DAY_MS);
+		const missed = await logos.findOneByOrFail({domain: 'plain.example.test'});
+		expect(missed).toMatchObject({status: 'PENDING', attempts: 1});
+		expect(missed.retryAfter!.getTime() - missed.fetchedAt!.getTime()).toBe(DAY_MS);
+		expect(sources.fetch).toHaveBeenCalledWith(`${FAVICON_SERVICE}plain.example.test.ico`, expect.anything());
+		expect(lookups()).toEqual(['plain.example.test', 'touch.example.test']);
 
-		const [mine, theirs] = await Promise.all([
-			merchants.findOneByOrFail({accountId: account.id}),
-			merchants.findOneByOrFail({accountId: neighbour.id}),
-		]);
-		identifySpy.mockClear();
-		await app.get(MerchantLogoService).identifyMerchants([mine.id, theirs.id]);
-		expect(identifySpy).toHaveBeenCalledTimes(1);
-		expect(identifySpy.mock.calls[0][0]).toHaveLength(1);
-		await merchants.update(theirs.id, {retryAfter: new Date(Date.now() + DAY_MS)});
-		identifySpy.mockClear();
-		await app.get(MerchantLogoService).identifyMerchants([theirs.id]);
-		expect(identifySpy).not.toHaveBeenCalled();
-		await merchants.update(theirs.id, {retryAfter: null});
-
-		routesUnavailable = false;
-		identifySpy.mockClear();
-		await app.get(MerchantLogoService).reconcile();
-		const response = await waitFor(
-			() => account.agent.get(`/bank-transactions/${transaction.id}`).expect(200),
-			(result) => result.body.merchantLogoUrl !== null,
-		);
-		await waitFor(
-			() => merchants.findOneBy({accountId: neighbour.id}),
-			(merchant) => merchant?.status === 'IDENTIFIED',
-		);
-		const pendingOwners = await Promise.all(
-			identifySpy.mock.calls.map(async ([inputs]: [MerchantIdentificationInput[]]) => {
-				const rows = await merchants.findBy({id: In(inputs.map(({correlationId}) => correlationId))});
-				return [...new Set(rows.map(({accountId}) => accountId))];
-			}),
-		);
-		expect(pendingOwners.flat()).toEqual(expect.arrayContaining([account.id, neighbour.id]));
-		expect(pendingOwners.every((owners) => owners.length === 1)).toBe(true);
-		expect(response.body.merchantLogoUrl).toMatch(/^\/merchant-logos\//);
-		expect(await logos.countBy({domain: 'shop.example.test'})).toBe(1);
-
-		await fixtures.createTransaction(
-			bankAccount,
-			bookedRow('2026-10-07', '-9.99', {description: 'Example Tunes', transactionType: 'CARD_PAYMENT'}),
-		);
-		await app.get(MerchantLogoService).enqueueForOwnerSafely(account.id);
-		const tunes = await waitFor(
-			() => merchants.findOneBy({accountId: account.id, key: 'example tunes'}),
-			(merchant) => merchant?.status === 'IDENTIFIED',
-		);
-		expect(tunes).toMatchObject({brand: 'Example Tunes', company: 'Example Media'});
-
-		const later = await merchants.save(
-			merchants.create({
-				accountId: account.id,
-				key: 'example tunes store',
-				status: 'IDENTIFIED',
-				brand: 'Example Tunes',
-				company: 'Example Records',
-			}),
-		);
-		await merchants.query(`UPDATE merchants SET "updatedAt" = "createdAt" + interval '1 hour' WHERE id = $1`, [
-			tunes!.id,
-		]);
-		expect(later.createdAt.getTime()).toBeGreaterThan(tunes!.createdAt.getTime());
-		await fixtures.createTransaction(
-			bankAccount,
-			bookedRow('2026-10-08', '-4.99', {description: 'Example Tunes Online', transactionType: 'CARD_PAYMENT'}),
-		);
-		await app.get(MerchantLogoService).enqueueForOwnerSafely(account.id);
-		const online = await waitFor(
-			() => merchants.findOneBy({accountId: account.id, key: 'example tunes online'}),
-			(merchant) => merchant?.status === 'IDENTIFIED',
-		);
-		expect(online).toMatchObject({brand: 'Example Tunes', company: 'Example Media'});
-
-		await fixtures.createTransaction(
-			bankAccount,
-			bookedRow('2026-10-09', '25.00', {description: 'Example Tunes Pay', transactionType: 'CARD_PAYMENT'}),
-		);
-		await app.get(MerchantLogoService).enqueueForOwnerSafely(account.id);
-		const pay = await waitFor(
-			() => merchants.findOneBy({accountId: account.id, key: 'example tunes pay'}),
-			(merchant) => merchant?.status === 'IDENTIFIED',
-		);
-		expect(pay).toMatchObject({brand: 'Example Tunes', company: 'Example Tunes'});
+		await runJob({queue: MERCHANT_LOGO_QUEUE, job: RECONCILE_MERCHANT_LOGOS_JOB});
+		await waitForIdleQueue(MERCHANT_LOGO_QUEUE);
+		expect(lookups()).toEqual(['plain.example.test', 'touch.example.test']);
+		expect(await logos.findOneByOrFail({id: missed.id})).toEqual(missed);
 	});
+
+	function requestedAddresses(): string[] {
+		return [...sources.fetch.mock.calls, ...sources.findLogo.mock.calls].map(([value]) => String(value));
+	}
 });

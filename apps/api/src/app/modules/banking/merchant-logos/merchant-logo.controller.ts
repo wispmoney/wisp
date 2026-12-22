@@ -6,8 +6,8 @@ import {UuidPipe} from '@core/validation/uuid.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 
-import {merchantLogoNotFound} from '../errors/banking-errors';
-import {immutablePng} from '../logo-cache';
+import {immutablePng} from '../bank-logos/logo-cache';
+import {merchantLogoNotFound} from '../errors/banking.error';
 import {MERCHANT_LOGO_MASK_VERSIONS, MerchantLogoMaskVersion} from './merchant-logo-mask';
 import {MerchantLogoMaskService} from './merchant-logo-mask.service';
 import {MerchantLogoService} from './merchant-logo.service';

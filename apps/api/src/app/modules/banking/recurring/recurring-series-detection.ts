@@ -14,7 +14,7 @@ import {createHash} from 'node:crypto';
 
 import {BANK_TRANSACTION_DIRECTIONS, type BankTransactionDirection} from '../bank-transaction-direction';
 import {parseMerchantKey} from '../categorization/bank-transaction-merchant-key';
-import {divideRounded, formatCents, medianCents} from '../summary/bank-transaction-summary';
+import {divideRounded, formatCents, medianCents} from '../reports/bank-transaction-summary';
 import {isOrdinaryRetailCategory} from './recurring-series-eligibility';
 
 export type RecurringCandidate = {
@@ -187,15 +187,11 @@ export function earlierPaymentDay(entry: Pick<UndatedRecurringSeries, 'cadence' 
 }
 
 export function expectedDatesThrough(entry: UndatedRecurringSeries, until: string): string[] {
-	return datesFromNext(entry, Number(entry.nextExpectedDate.slice(8, 10)), entry.nextExpectedDate, until);
+	return expectedDatesBetween(entry, entry.nextExpectedDate, until);
 }
 
-export function expectedDatesBetween(entry: UndatedRecurringSeries, from: string, to: string): string[] {
+export function expectedDatesBetween(entry: UndatedRecurringSeries, from: string, until: string): string[] {
 	const anchorDay = entry.anchorDay ?? Number(entry.nextExpectedDate.slice(8, 10));
-	return datesFromNext(entry, anchorDay, from, to);
-}
-
-function datesFromNext(entry: UndatedRecurringSeries, anchorDay: number, from: string, until: string): string[] {
 	const rule = cadenceRule(entry.cadence);
 	const dates: string[] = [];
 	const [year, month] = entry.nextExpectedDate.split('-').map(Number);

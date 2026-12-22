@@ -3,7 +3,7 @@ import {InjectDataSource} from '@nestjs/typeorm';
 import {DataSource} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
-import {authError} from '@core/errors/wisp-error';
+import {authError} from '@core/errors/wisp.error';
 import {OperatorAlertService} from '@core/operator-alert/operator-alert.service';
 import {OperatorSettingsService} from '@core/operator-settings/operator-settings.service';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
@@ -67,7 +67,7 @@ export class SignUpLimitsService {
 					subject: SIGN_UP_PAUSED_ALERT_SUBJECT,
 					text: [
 						`Today's sign-ups reached the daily limit of ${signUpDailyLimit}.`,
-						'Wisp refuses new sign-ups until midnight, Amsterdam time.',
+						'New sign-ups are refused until midnight, Amsterdam time.',
 					].join('\n'),
 				},
 				now,

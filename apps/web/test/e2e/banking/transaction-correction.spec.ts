@@ -301,7 +301,9 @@ test('when checking on a lost correction fails too, Wisp keeps offering to check
 }) => {
   const {ids, details} = await reviewWithSecondTicked(page, bankData);
   let failing = true;
+  let wispAnswers = false;
   await loseConnection(page, `**/bank-transactions/${ids[0]}`, {when: () => failing});
+  await loseConnection(page, '**/health', {when: () => !wispAnswers});
   const release = await holdRequests(page, correctionUrl(ids[0]), {
     serverFirst: true,
     then: (route) => route.abort('internetdisconnected'),
@@ -319,14 +321,18 @@ test('when checking on a lost correction fails too, Wisp keeps offering to check
   await expect(alert).toHaveText(unknown);
   await expect(details.button('Offline · Connect to check')).toBeDisabled();
   await expect(details.button('Offline · Connect to check')).toHaveCSS('opacity', '1');
+  wispAnswers = true;
   await reconnect();
+  const failedCheck = page.waitForEvent('requestfailed', (request) =>
+    request.url().endsWith(`/bank-transactions/${ids[0]}`),
+  );
   await check.click();
-  await expect(details.button('Offline · Connect to check')).toBeDisabled();
+  await failedCheck;
+  await expect(check).toBeEnabled();
   await expect(alert).toHaveText(unknown);
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
   failing = false;
-  await reconnect();
   await check.click();
   await expect(details.step).toHaveText('Transaction');
   await expect(details.category).toContainText('Groceries');

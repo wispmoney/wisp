@@ -416,14 +416,14 @@ test.describe('on a phone', () => {
         open: async () => {
           await startSelecting(page);
           await rowParts(transactionList(page).rows.nth(0)).select.tap();
-          await dock.tag.click();
+          await dock.tag.tap();
         },
         search: bulkTagSheet(page).getByRole('combobox'),
         top: 16,
         layers: 1,
       },
       {
-        open: () => dock.category.click(),
+        open: () => dock.category.tap(),
         search: page.getByRole('searchbox', {name: 'Search categories'}),
         top: 16,
         layers: 1,

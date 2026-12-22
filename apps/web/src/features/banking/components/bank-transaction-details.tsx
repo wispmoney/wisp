@@ -48,7 +48,7 @@ export function BankTransactionDetails({
     ? transaction.currencyExchangeCounterpart
     : transaction.ownTransfer?.counterpart;
 
-  const date = transaction.transactionDate || transaction.bookingDate;
+  const {date} = transaction;
 
   return (
     <div

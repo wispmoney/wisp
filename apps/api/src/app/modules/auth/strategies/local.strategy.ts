@@ -5,7 +5,7 @@ import {Request} from 'express';
 import {randomBytes} from 'node:crypto';
 import {Strategy} from 'passport-local';
 
-import {authError} from '@core/errors/wisp-error';
+import {authError} from '@core/errors/wisp.error';
 import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {AccountService} from '@modules/account/account.service';

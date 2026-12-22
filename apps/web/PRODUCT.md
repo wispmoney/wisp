@@ -68,7 +68,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 - Words before percentages: "€40 more than usual".
 - Each figure appears once on a screen. Headline words match how the figure is computed.
 - Weekly comparisons use the median of earlier full weeks, because one week with rent distorts an average.
-- A row left out of totals stays listed, muted and labelled. Balances still count it.
+- A row left out of totals stays listed, muted and labelled. Balances still count it. A merchant counts its transactions not in totals, and with nothing in totals shows no amount.
 - The amount filter compares size in the main currency, whichever way the money went. A transaction without an exchange rate never matches.
 - Recurring payments keep who was paid apart from which series it is. No guessing by similar names, no rules for one merchant.
 

@@ -2,7 +2,6 @@ import {Inject, Injectable} from '@nestjs/common';
 import {BANK_TRANSACTION_CATEGORY_DEFINITIONS} from '@wisp/contracts';
 
 import {ConfigurationService} from '@core/config/config.service';
-import {BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE} from '@core/queue/queue.constants';
 
 import {toCategorizationSearch} from './bank-transaction-categorization-input';
 import {BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION} from './bank-transaction-categorization.constants';
@@ -17,6 +16,7 @@ import {
 	CLAIMABLE_CATEGORIZATION_STATUSES,
 } from './bank-transaction-categorization.types';
 import {CategorizationContextLoader} from './categorization-context-loader.service';
+import {BANK_TRANSACTION_CATEGORIZATION_BATCH_SIZE} from './categorization-queue.constants';
 import {CategorizationRowStore, ClaimedTransaction} from './categorization-row-store.service';
 import {CategorizationScheduler} from './categorization-scheduler.service';
 import {AiLimitsService} from './limits/ai-limits.service';

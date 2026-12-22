@@ -1,7 +1,6 @@
 import {Processor, WorkerHost} from '@nestjs/bullmq';
 
-import {WEB_VITALS_QUEUE} from '@core/queue/queue.constants';
-
+import {WEB_VITALS_QUEUE} from './web-vitals-queue.constants';
 import {WebVitalsService} from './web-vitals.service';
 
 @Processor(WEB_VITALS_QUEUE)

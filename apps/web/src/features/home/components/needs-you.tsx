@@ -19,7 +19,10 @@ import {Button} from '@/components/ui/button';
 import {useConnectBank} from '@/features/accounts/api/use-connect-bank';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {useDismissWaitingNote} from '@/features/banking/use-waiting-note-dismissed';
-import {WAITING_MEANWHILE, formatWaitingTransactions} from '@/features/banking/utils/formatters';
+import {
+  formatWaitingMeanwhile,
+  formatWaitingTransactions,
+} from '@/features/banking/utils/formatters';
 import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallCardDismissed, useInstallWay} from '@/features/install/use-install';
 import {countLabel} from '@/features/merchants/utils/merchant-format';
@@ -144,7 +147,7 @@ function WaitingRow({need}: {need: Extract<Need, {kind: 'waiting'}>}) {
     <Row
       icon={Clock}
       title={formatWaitingTransactions(need.count, need.until)}
-      detail={WAITING_MEANWHILE}
+      detail={formatWaitingMeanwhile(need.count)}
       action={
         <TextAction asChild>
           <Link to='/transactions' search={{waiting: true}}>

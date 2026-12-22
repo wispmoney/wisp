@@ -33,11 +33,14 @@ import {
   rateLimited,
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
+import {expectLogoPlate} from '../../utils/bank-connections';
 import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  expectTheme,
   pageScroller,
+  storeTheme,
   wheelPage,
 } from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
@@ -132,22 +135,14 @@ test('lists accounts by bank with the total, how current each is, and the bankâ€
   await expect(freshness).toHaveAttribute('data-tone', 'warning');
 
   const bankLogo = region.getByTestId('account-bank-logo');
-  await page.evaluate(() => document.documentElement.classList.remove('dark'));
-  await expect(bankLogo.locator('img:visible')).toHaveAttribute('src', LOGO_URL);
-  await expect(bankLogo).toHaveCSS('width', '28px');
-  await expect(bankLogo).toHaveCSS('height', '28px');
-  for (const theme of ['light', 'dark']) {
-    await page.evaluate(
-      (value) => document.documentElement.classList.toggle('dark', value === 'dark'),
-      theme,
-    );
-    await expect(bankLogo.locator('img')).toHaveAttribute('src', LOGO_URL);
-    await expect(bankLogo).toHaveCSS(
-      'background-color',
-      theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(239, 239, 241)',
-    );
-    await expect(bankLogo).toHaveCSS('border-top-width', '1px');
-    await expect(bankLogo).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
+  for (const theme of ['light', 'dark'] as const) {
+    await storeTheme(page, theme);
+    await page.reload();
+    await expectTheme(page, theme);
+    await expect(bankLogo.locator('img:visible')).toHaveAttribute('src', LOGO_URL);
+    await expect(bankLogo).toHaveCSS('width', '28px');
+    await expect(bankLogo).toHaveCSS('height', '28px');
+    await expectLogoPlate(bankLogo);
   }
 });
 
@@ -539,7 +534,9 @@ test('says an account that is not among the ownerâ€™s is not found, and closes b
   await bankData({bankName: BANK, accounts: [checking, savings]});
   await page.goto('/accounts/00000000-0000-4000-8000-0000000000ff');
   const accounts = accountsPage(page);
-  await expect(accounts.panel.getByRole('heading', {name: 'Account not found'})).toBeVisible();
+  await expect(
+    accounts.panel.getByRole('heading', {name: "Couldn't find this account"}),
+  ).toBeVisible();
   await expect(accounts.accounts).toHaveCount(2);
   await accounts.panel.getByRole('button', {name: 'Close', exact: true}).click();
   await expect(page).toHaveURL(/\/accounts$/);
@@ -561,7 +558,7 @@ test.describe('when accounts or Wisp cannot load', () => {
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
     await expect(page.locator('body')).toContainText(
-      "Wisp isn't answering right now. Try again in a moment.",
+      "It isn't answering right now. Try again in a moment.",
     );
     await expect(page.locator('body')).not.toContainText(/session/i);
   });
@@ -610,7 +607,7 @@ test.describe('when accounts or Wisp cannot load', () => {
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {name: "Can't reach Wisp"})).toBeVisible();
     await expect(
-      page.getByText("Wisp isn't answering right now. Try again in a moment."),
+      page.getByText("It isn't answering right now. Try again in a moment."),
     ).toBeVisible();
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(page.getByRole('heading', {name: "Couldn't load accounts"})).toBeVisible();
@@ -624,9 +621,7 @@ test.describe('when accounts or Wisp cannot load', () => {
     await rateLimited(page, '**/accounts/me');
     await page.goto('/accounts');
     await expect(page.getByRole('heading', {level: 1})).toHaveText("Couldn't open Wisp");
-    await expect(
-      page.getByText('Too many requests for now. Try again in about 30 seconds.'),
-    ).toBeVisible();
+    await expect(page.getByText('Too many requests. Try again in about 30 seconds.')).toBeVisible();
     expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
   });
 });

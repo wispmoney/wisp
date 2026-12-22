@@ -9,7 +9,7 @@ import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 
-import {ReportingCurrencyService} from '../services/reporting-currency.service';
+import {ReportingCurrencyService} from '../amount-conversion/reporting-currency.service';
 
 @Controller('reporting-currency')
 export class ReportingCurrencyController {

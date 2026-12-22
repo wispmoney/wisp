@@ -14,12 +14,8 @@ export function parseCalendarDate(value: string) {
   return parse(value, 'yyyy-MM-dd', new Date());
 }
 
-function dateRange(from: string, to: string) {
-  return {from: parseCalendarDate(from), to: parseCalendarDate(to)};
-}
-
 export function periodDrill(from: string, to: string): BankTransactionDrillSearch {
-  return {date: dateRange(from, to)};
+  return {date: {from, to}};
 }
 
 function onlyRowsInTotals(hasMissingBaseAmounts: boolean): BankTransactionDrillSearch {

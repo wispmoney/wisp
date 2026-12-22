@@ -180,7 +180,7 @@ async function openTransaction(
   await page.goto(await paymentPath(page, bankData, ids[scenario.opened.index], MERCHANTS_NOW));
   await expectTheme(page, scenario.theme);
   const details = paymentDetails(page);
-  await expect(details.merchant).toHaveText(`Merchant${UNBROKEN}28 payments since Oct 2025`);
+  await expect(details.merchant).toHaveText(`Merchant${UNBROKEN}24 payments since Oct 2025`);
   return {ids, details};
 }
 

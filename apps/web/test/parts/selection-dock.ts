@@ -12,11 +12,11 @@ export function selectionDock(page: Page) {
     clear: root.getByRole('button', {name: 'Clear the selection'}),
     done: page.getByRole('button', {name: 'Done', exact: true}),
     startOnPhone: async () => {
-      await page.getByRole('button', {name: 'More', exact: true}).click();
+      await page.getByRole('button', {name: 'More', exact: true}).tap();
       await page
         .getByRole('dialog', {name: 'Transactions'})
         .getByRole('button', {name: 'Select', exact: true})
-        .click();
+        .tap();
     },
   };
 }

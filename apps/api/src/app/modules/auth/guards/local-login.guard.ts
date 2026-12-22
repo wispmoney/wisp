@@ -3,7 +3,7 @@ import {AuthGuard} from '@nestjs/passport';
 import {logInRequestSchema} from '@wisp/contracts';
 import {Request} from 'express';
 
-import {authError} from '@core/errors/wisp-error';
+import {authError} from '@core/errors/wisp.error';
 import {AuthenticatedSession} from '@core/session/authenticated-session.interface';
 import {SessionService} from '@core/session/session.service';
 import {Account} from '@modules/account/account.entity';

@@ -1,7 +1,15 @@
 import type {Page, Request, Route} from '@playwright/test';
 import type {BankConnection, TestBankDataRequest} from '@wisp/contracts';
 
-import {API_URL, expect, filterPanel, securitySettings, sidebar, test} from '../../fixtures';
+import {
+  API_URL,
+  expect,
+  filterPanel,
+  securitySettings,
+  sidebar,
+  test,
+  transactionRow,
+} from '../../fixtures';
 import {
   fulfillError,
   fulfillJson,
@@ -9,6 +17,7 @@ import {
   loseConnection,
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
+import {runClock, skipClock} from '../../utils/clock';
 import {expectNoHorizontalOverflow} from '../../utils/layout';
 import {
   SAVED_DATA_KEY,
@@ -21,6 +30,7 @@ import {
   waitForOfflineShell,
 } from '../../utils/saved-data';
 import {countAfterToasts, toasts} from '../../utils/toasts';
+import {saveNote} from '../../utils/transaction-details';
 
 const COFFEE: TestBankDataRequest = {
   accounts: [
@@ -68,6 +78,19 @@ async function bankConnectionsFailWhen(page: Page, failing: () => boolean) {
   await routeBankConnectionsApi(page, (route) =>
     failing() ? fulfillError(route, 503, 'Unavailable') : route.fallback(),
   );
+}
+
+async function leaveHomeOpen(page: Page, dropped: string[]) {
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().startsWith(`${API_URL}/`)) requests.push(new URL(request.url()).pathname);
+  });
+  for (const endpoint of dropped) await loseConnection(page, `${API_URL}/${endpoint}`);
+  await page.clock.install();
+  await page.goto('/');
+  await expect(sidebar(page).navigation).toBeVisible();
+  for (let second = 0; second < 30; second++) await runClock(page, 1000);
+  return (path: string) => requests.filter((asked) => asked === path).length;
 }
 
 test('does not send an unreachable session check to login', async ({page}) => {
@@ -150,9 +173,44 @@ test.describe('saved app', () => {
     await expect(page.getByText('Coffee shop')).toBeVisible();
   });
 
-  test('keeps loaded bank connections visible when a refresh fails', async ({page, bankData}) => {
+  test('opened offline, bank accounts that never loaded keep their error until they load on reconnect', async ({
+    page,
+    bankData,
+  }) => {
+    test.setTimeout(25000);
+    await bankData(TWO_ACCOUNTS);
+    let unavailable = true;
+    await routeBankConnectionsApi(page, (route) =>
+      unavailable ? route.abort('failed') : route.fallback(),
+    );
+    await saveTransactions(page);
+    for (const endpoint of ['accounts/me', 'health']) {
+      await loseConnection(page, `**/${endpoint}`, {when: () => unavailable});
+    }
+    await page.reload();
+    await expect(offlineStatus(page)).toBeVisible();
+    const filters = await filterPanel(page).open('Account');
+    const failure = filters.getByRole('alert').getByRole('heading');
+    await expect(failure).toBeVisible();
+
+    const releaseRead = await holdRequests(page, `${API_URL}/bank-connections`);
+    try {
+      unavailable = false;
+      await expect.poll(() => releaseRead.held.length, {timeout: 15000}).toBeGreaterThan(0);
+      await expect(failure).toHaveText("Couldn't load bank accounts");
+    } finally {
+      releaseRead();
+    }
+    await expect(filters.getByRole('button', {name: /Secondary spending/})).toBeVisible();
+  });
+
+  test('keeps loaded bank connections visible when a refresh fails and Wisp stops answering', async ({
+    page,
+    bankData,
+  }) => {
     await bankData(COFFEE);
     const requests = await syncingThenFailing(page, (route) => route.abort('failed'));
+    await loseConnection(page, `${API_URL}/health`);
     await page.clock.install();
     await page.goto('/accounts');
     const bank = page.getByRole('region', {name: 'ABN AMRO'});
@@ -176,6 +234,60 @@ test.describe('saved app', () => {
     await expect.poll(requests).toBeGreaterThan(1);
     await expect(page.getByRole('heading', {name: "Couldn't load accounts"})).toBeVisible();
     await expect(offlineStatus(page)).toBeHidden();
+  });
+
+  test.describe('when one address keeps failing', () => {
+    test.use({serviceWorkers: 'block'});
+
+    test('it shows its own error, and the rest of the app works and saves', async ({
+      page,
+      bankData,
+    }) => {
+      test.setTimeout(30_000);
+      await bankData(COFFEE);
+      const requestsTo = await leaveHomeOpen(page, ['bank-connections']);
+      await expect(offlineStatus(page)).toBeHidden();
+      expect(requestsTo('/bank-connections')).toBeLessThanOrEqual(8);
+
+      await page.goto('/transactions');
+      const filters = await filterPanel(page).open('Account');
+      await expect
+        .poll(async () => {
+          await page.clock.runFor(1000);
+          return filters.getByRole('alert').getByRole('heading').allTextContents();
+        })
+        .toEqual(["Couldn't load bank accounts"]);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await expect(filters).toBeHidden();
+      await transactionRow(page, 'Coffee shop').open.click();
+      await saveNote(page, 'With a friend');
+      await expect(offlineStatus(page)).toBeHidden();
+    });
+
+    test('a refresh of loaded accounts that fails says so', async ({page, bankData}) => {
+      await bankData(COFFEE);
+      const requests = await syncingThenFailing(page, (route) => route.abort('failed'));
+      await page.clock.install();
+      await page.goto('/accounts');
+      await expect(page.getByRole('region', {name: 'ABN AMRO'})).toBeVisible();
+      await page.clock.runFor(5_000);
+      await expect.poll(requests).toBeGreaterThan(1);
+      await expect(page.getByRole('heading', {name: "Couldn't load accounts"})).toBeVisible();
+      await expect(offlineStatus(page)).toBeHidden();
+    });
+
+    test('the app goes offline without repeating requests when the health check fails too', async ({
+      page,
+      bankData,
+    }) => {
+      test.setTimeout(30_000);
+      await bankData(COFFEE);
+      const requestsTo = await leaveHomeOpen(page, ['bank-connections', 'health']);
+      await expect(offlineStatus(page)).toBeVisible();
+      expect(requestsTo('/bank-connections')).toBeLessThanOrEqual(3);
+      expect(requestsTo('/accounts/me')).toBeLessThanOrEqual(3);
+    });
   });
 
   test.describe('when Wisp stops answering', () => {
@@ -293,7 +405,7 @@ test.describe('saved app', () => {
     await expect(offlineStatus(page)).toBeVisible();
     const savedAt = Date.now();
 
-    await context.clock.fastForward('25:00:00');
+    await skipClock(online, '25:00:00');
     await expect(unreachableHeading(page)).toBeVisible();
     await expect(page.getByText('Coffee shop')).toBeHidden();
     await flushPersistence(online);

@@ -216,6 +216,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
               with:
+                  fetch-depth: 2
                   persist-credentials: false
 
             - name: Setup Node.js 26.x
@@ -230,6 +231,9 @@ jobs:
 
             - name: Run lint check
               run: npm run lint:check
+
+            - name: Check that no test exemption was added
+              run: node scripts/check-test-exemptions.mjs
 
             - name: Run format check
               run: npm run format:check
@@ -351,10 +355,16 @@ jobs:
               run: npm run test:corpus
 
     api-e2e-test:
-        name: API E2E tests
+        name: API E2E tests ${{ matrix.shard }}/${{ matrix.total }}
+        timeout-minutes: 30
         runs-on: ubuntu-latest
         needs: [changes]
         if: needs.changes.outputs.api == 'true'
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [1, 2, 3]
+                total: [3]
         defaults:
             run:
                 working-directory: apps/api
@@ -375,7 +385,9 @@ jobs:
               run: npm ci
 
             - name: Run E2E tests
-              run: npm run test:e2e:cov
+              env:
+                  SHARD: ${{ matrix.shard }}/${{ matrix.total }}
+              run: npm run test:e2e -- --shard="$SHARD"
 
     api-image:
         name: API image

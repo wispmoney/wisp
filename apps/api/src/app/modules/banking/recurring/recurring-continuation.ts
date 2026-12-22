@@ -1,5 +1,5 @@
 import {parseMerchantKey} from '../categorization/bank-transaction-merchant-key';
-import {parseCents} from '../summary/bank-transaction-summary';
+import {parseCents} from '../reports/bank-transaction-summary';
 import {normalizedPayeeName} from './recurring-payee-identity';
 import {
 	type RecurringCandidate,

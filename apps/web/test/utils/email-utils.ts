@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import {loadEnv} from 'vite';
 
 type Message = {
@@ -7,6 +8,10 @@ type Message = {
 
 export class EmailUtils {
   static readonly EMAIL_UI_URL = loadEnv('development', process.cwd(), '').VITE_EMAIL_UI_URL;
+
+  static uniqueAddress() {
+    return `Test-${randomUUID()}@example.com`;
+  }
 
   static async findEmailByRecipient(
     recipientEmail: string,

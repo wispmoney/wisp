@@ -1,3 +1,4 @@
+import {MERCHANT_ERROR_COPY} from '@wisp/contracts';
 import {ArrowLeft, FileQuestion, Store} from 'lucide-react';
 
 import {PropertyHeader, PropertyList, PropertyRow} from '@/components/shared/property-list';
@@ -7,7 +8,7 @@ import {Skeleton} from '@/components/ui/skeleton';
 import {TextBone, TileRowsSkeleton} from '@/features/dashboard/components/loading';
 import {PANEL_CHART_HEIGHTS} from '@/features/dashboard/utils/panel-chart-heights';
 import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
-import {HttpError} from '@/utils/api';
+import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
 import {useGetMerchant} from '../api/use-get-merchant';
@@ -87,13 +88,14 @@ export function MerchantPanel({
         </div>
       </div>
     );
-  if (error instanceof HttpError && error.status === 404)
+  const refusal = errorCode(error, ['merchant_not_found']);
+  if (refusal)
     return (
       <StateMessage
         size='section'
         icon={FileQuestion}
-        title='Merchant not found'
-        description='There are no transactions with this merchant, or its name changed.'
+        title={MERCHANT_ERROR_COPY[refusal].title}
+        description={MERCHANT_ERROR_COPY[refusal].description}
       >
         {back}
         {close}

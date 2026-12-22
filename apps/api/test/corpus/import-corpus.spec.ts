@@ -14,8 +14,9 @@ import {
 const dir = corpusDir();
 
 if (!dir) {
-	describe('the real-file import corpus', () => {
-		it(`is skipped: ${CORPUS_ENV} is not set`, () => {
+	describe('the real-file import corpus without a folder', () => {
+		it(`checks nothing when ${CORPUS_ENV} is unset`, () => {
+			expect(process.env[CORPUS_ENV]).toBeFalsy();
 			process.stdout.write(`Real-file corpus check skipped: set ${CORPUS_ENV} to the corpus folder.\n`);
 		});
 	});
@@ -54,7 +55,7 @@ if (!dir) {
 		);
 
 		if (process.env[MAPPER_ENV] === 'subscription') {
-			const model = process.env.FILE_IMPORT_MAPPER_MODEL ?? 'claude-sonnet-5-5';
+			const model = process.env.FILE_IMPORT_MAPPER_MODEL ?? 'claude-sonnet-5-6';
 			it.each(entries.filter(({file}) => file.endsWith('.csv')).map(({id}) => id))(
 				'the column mapper maps %s as its truth',
 				(id) => {

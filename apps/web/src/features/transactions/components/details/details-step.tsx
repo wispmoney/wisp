@@ -1,5 +1,5 @@
 import {Link} from '@tanstack/react-router';
-import type {BankTransaction} from '@wisp/contracts';
+import {BANK_TRANSACTION_ERROR_COPY, type BankTransaction} from '@wisp/contracts';
 import {ChevronRight, FileQuestion} from 'lucide-react';
 import {type ReactNode, useEffect, useId, useState} from 'react';
 
@@ -20,7 +20,7 @@ import {
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useIsOnline} from '@/hooks/use-connection';
 import {useLocalDate} from '@/hooks/use-local-date';
-import {HttpError} from '@/utils/api';
+import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
 import {
@@ -441,13 +441,14 @@ export function DetailsUnavailable({
   error: unknown;
   onRetry: () => void;
 }) {
-  if (error instanceof HttpError && error.status === 404)
+  const refusal = errorCode(error, ['transaction_not_found']);
+  if (refusal)
     return (
       <StateMessage
         size='section'
         icon={FileQuestion}
-        title='Transaction not found'
-        description='It may have been removed, or the link is out of date.'
+        title={BANK_TRANSACTION_ERROR_COPY[refusal].title}
+        description={BANK_TRANSACTION_ERROR_COPY[refusal].description}
       />
     );
   if (failed)

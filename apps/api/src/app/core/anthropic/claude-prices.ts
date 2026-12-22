@@ -7,6 +7,7 @@ type ClaudePrice = {input: number; cacheRead: number; cacheWrite: number; output
 const CLAUDE_PRICES: Readonly<Record<string, ClaudePrice>> = {
 	'claude-haiku-5-5': {input: 0.1, cacheRead: 0.01, cacheWrite: 0.125, output: 0.5},
 	'claude-sonnet-5-5': {input: 2, cacheRead: 0.1, cacheWrite: 2.5, output: 10},
+	'claude-sonnet-5-6': {input: 2, cacheRead: 0.1, cacheWrite: 2.5, output: 10},
 };
 
 const TOKENS_PER_PRICED_UNIT = 1_000_000;

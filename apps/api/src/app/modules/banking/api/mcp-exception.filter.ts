@@ -2,8 +2,8 @@ import {ArgumentsHost, Catch, HttpException} from '@nestjs/common';
 import {Request} from 'express';
 import {STATUS_CODES} from 'node:http';
 
-import {WispError} from '@core/errors/wisp-error';
 import {WispExceptionFilter} from '@core/errors/wisp-exception.filter';
+import {WispError} from '@core/errors/wisp.error';
 import {isMcpRequest} from '@core/personal-access-token/mcp-request';
 
 // NestJS: body parser failures happen before a controller filter can run and may carry the raw request body.

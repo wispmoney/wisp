@@ -29,6 +29,8 @@ import {
   swipeDrawerDown,
   wheelPage,
 } from '../../utils/layout';
+import {recordQueries} from '../../utils/requests';
+import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {openBankDetails} from '../../utils/transaction-details';
 
@@ -134,7 +136,9 @@ test.describe('the transaction list and its details', () => {
     const list = transactionList(page);
     const coffee = transactionRow(page, COFFEE);
     await expect(coffee.root).toBeVisible();
+    const searches = recordQueries(page, /\/bank-transactions$/);
     await list.search.fill('does not exist');
+    await expect.poll(() => searches.last()?.get('filter[search]')).toBe('does not exist');
     await expect(page.getByRole('heading', {name: 'No matches', exact: true})).toBeVisible();
     await expect(page.getByText('Try a merchant, note or exact amount.')).toBeVisible();
     await expect(list.totals).toHaveCount(0);
@@ -211,6 +215,53 @@ test.describe('the transaction list and its details', () => {
     ])
       await expect(details.bankFact(label)).toHaveText(value);
   });
+});
+
+test("a transaction's details show its date, and in the bank details only the dates its bank sent", async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [
+      {
+        transactions: [
+          {
+            amount: '-4.50',
+            transactionDate: '2026-08-24',
+            bookingDate: null,
+            pending: true,
+            description: 'Example Kiosk',
+          },
+        ],
+      },
+    ],
+  });
+  await importStatements(page.request, [
+    statementFile(
+      'statement.xml',
+      camt053({
+        entries: [
+          {amount: '-9.10', day: '2026-08-20', valueDateOnly: true, info: 'Example Florist'},
+        ],
+      }),
+    ),
+  ]);
+
+  await page.goto('/transactions');
+  const details = transactionDetails(page);
+  for (const {name, date, sent} of [
+    {name: 'Example Kiosk', date: '24 Aug 2026', sent: 'Transaction date'},
+    {name: 'Example Florist', date: '20 Aug 2026', sent: 'Value date'},
+  ]) {
+    await transactionRow(page, name).open.click();
+    await expect(details.heading(name)).toBeVisible();
+    await expect(details.facts).toContainText(date);
+    const fold = await openBankDetails(page);
+    await expect(fold.getByRole('term').filter({hasText: / date$/})).toHaveText([sent]);
+    await expect(fold.getByRole('definition').filter({hasText: date})).toHaveCount(1);
+    await details.close.click();
+    await expect(details.root).toBeHidden();
+  }
 });
 
 test('names each row by its concise payee and keeps the bank’s description in its details', async ({
@@ -610,7 +661,9 @@ test('a shared address of a transaction that no longer exists says so', async ({
   await createDailySpending(bankData);
   await page.goto(`/transactions?transactionId=${randomUUID()}`);
   const details = transactionDetails(page);
-  await expect(details.root.getByRole('heading', {name: 'Transaction not found'})).toBeVisible();
+  await expect(
+    details.root.getByRole('heading', {name: "Couldn't find this transaction"}),
+  ).toBeVisible();
   await expect(details.close).toBeVisible();
 });
 

@@ -1,4 +1,5 @@
 import {INestApplication} from '@nestjs/common';
+import {ConfigService} from '@nestjs/config';
 import {DiscoveryModule, DiscoveryService} from '@nestjs/core';
 import {NestExpressApplication} from '@nestjs/platform-express';
 import {Test} from '@nestjs/testing';
@@ -10,6 +11,7 @@ import request from 'supertest';
 import TestAgent from 'supertest/lib/agent';
 import webPush from 'web-push';
 
+import type {Config} from '@core/config/config.schema';
 import {ConfigurationService} from '@core/config/config.service';
 import {mcpOriginMiddleware} from '@core/personal-access-token/mcp-origin.middleware';
 import {throttlerOptions} from '@core/rate-limit/rate-limit.module';
@@ -31,10 +33,12 @@ let webPushEnabled = false;
 let fileImportEnabled = false;
 let fileImportMapperEnabled = false;
 let bankSyncDefault = true;
+let bankingIntegrationOff = false;
 let operatorAlertsEnabled = false;
 let emailSenderConfigured = false;
 let requestLimits = false;
 let errorTrackingEnabled = false;
+let queuedJobsEnabled = false;
 let errorTrackingReceiver: ErrorTrackingReceiver | undefined;
 let aiAllowances: AiAllowancesE2e | undefined;
 let aiFreePool: AiFreePoolE2e | undefined;
@@ -77,6 +81,11 @@ export function startNewAccountsFileFirstE2e(): void {
 	fileImportEnabled = true;
 }
 
+export function turnBankingIntegrationOffE2e(): void {
+	startNewAccountsFileFirstE2e();
+	bankingIntegrationOff = true;
+}
+
 export function enableOperatorAlertsE2e(): void {
 	operatorAlertsEnabled = true;
 }
@@ -108,6 +117,10 @@ export function enableWebPushE2e(): void {
 
 export function enableErrorTrackingE2e(): void {
 	errorTrackingEnabled = true;
+}
+
+export function enableQueuedJobsE2e(): void {
+	queuedJobsEnabled = true;
 }
 
 export function limitAiAllowancesE2e(allowances: AiAllowancesE2e): void {
@@ -198,7 +211,7 @@ beforeAll(async () => {
 		import('../../scripts/seed-data/seed-accounts'),
 		import('../../src/app.module'),
 	]);
-	const moduleFixture = await Test.createTestingModule({imports: [AppModule, DiscoveryModule]})
+	const testingModule = Test.createTestingModule({imports: [AppModule, DiscoveryModule]})
 		.overrideProvider(getOptionsToken())
 		.useFactory({
 			factory: (config: ConfigurationService, redis: Redis) => ({
@@ -206,8 +219,17 @@ beforeAll(async () => {
 				skipIf: () => !requestLimits,
 			}),
 			inject: [ConfigurationService, REDIS],
-		})
-		.compile();
+		});
+	if (bankingIntegrationOff) {
+		testingModule.overrideProvider(ConfigurationService).useFactory({
+			factory: (config: ConfigService<Config, true>) => {
+				config.set('BANKING_INTEGRATION_ENABLED', false);
+				return new ConfigurationService(config);
+			},
+			inject: [ConfigService],
+		});
+	}
+	const moduleFixture = await testingModule.compile();
 	app = moduleFixture.createNestApplication({forceCloseConnections: true, bodyParser: false});
 	(app as NestExpressApplication).useBodyParser('json');
 	(app as NestExpressApplication).set('query parser', 'extended');
@@ -217,7 +239,9 @@ beforeAll(async () => {
 	await app.init();
 
 	await clearQueues();
+	await clearBankCatalogs();
 	await seedAccounts(app);
+	if (queuedJobsEnabled) app.get(ConfigService).set('NODE_ENV', 'development');
 	// Jest: a hook times out after 5 s by default.
 }, 60_000);
 
@@ -230,11 +254,7 @@ afterAll(async () => {
 
 export async function clearQueues(): Promise<void> {
 	if (!app) return;
-	const queues = app
-		.get(DiscoveryService)
-		.getProviders()
-		.map(({instance}) => instance)
-		.filter((instance): instance is Queue => instance instanceof Queue);
+	const queues = registeredQueues();
 	const drainAndCount = async () => {
 		await Promise.all(queues.map((queue) => queue.drain(true)));
 		const counts = await Promise.all(queues.map((queue) => queue.getJobCountByTypes(...PENDING_JOB_STATES)));
@@ -246,6 +266,20 @@ export async function clearQueues(): Promise<void> {
 		(reads) => reads >= EMPTY_READS_TO_SETTLE,
 		20_000,
 	);
+}
+
+async function clearBankCatalogs(): Promise<void> {
+	const redis = app.get(REDIS);
+	const keys = await redis.keys('banking:aspsp-catalog:*');
+	if (keys.length > 0) await redis.del(...keys);
+}
+
+export function registeredQueues(): Queue[] {
+	return app
+		.get(DiscoveryService)
+		.getProviders()
+		.map(({instance}) => instance)
+		.filter((instance): instance is Queue => instance instanceof Queue);
 }
 
 const PENDING_JOB_STATES = ['active', 'waiting', 'prioritized', 'delayed'] as const;

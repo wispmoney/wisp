@@ -7,6 +7,7 @@ import type {
   BankImportDoubtfulRow,
   BankImportError,
   BankImportLayout,
+  BankImportLayoutError,
   BankImportList,
   BankImportNeverSentRow,
   BankImportPreview,
@@ -282,9 +283,9 @@ export async function mockFileImport(
     const request = route.request().postDataJSON() as ConfirmBankImportLayoutProposalRequest;
     api.confirms.push(request);
     if (request.bankName.trim().toLowerCase() === 'revolut')
-      return fulfillJson<ErrorResponse>(
+      return fulfillJson<BankImportLayoutError>(
         route,
-        {statusCode: 400, message: RESERVED_BANK_NAME, error: 'Bad Request'},
+        {statusCode: 400, message: RESERVED_BANK_NAME, code: 'bank_name_reserved', bank: 'Revolut'},
         400,
       );
     const layout = {id: LAYOUT_ID, bankName: request.bankName, createdAt: TODAY.toISOString()};

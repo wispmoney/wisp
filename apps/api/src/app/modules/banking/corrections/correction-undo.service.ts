@@ -8,25 +8,20 @@ import {ConfigurationService} from '@core/config/config.service';
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {rawQuery} from '@core/database/raw-query';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
-import {
-	CORRECTION_UNDO_CLEANUP_SCHEDULER_ID,
-	CORRECTION_UNDO_QUEUE,
-	DELETE_OLD_CORRECTION_UNDOS_JOB,
-} from '@core/queue/queue.constants';
 import {Clock} from '@core/time/clock';
 import type {Account} from '@modules/account/account.entity';
 
 import {BankTransaction} from '../bank-transaction.entity';
+import {BANK_CONNECTION_PROVIDERS} from '../banking-sync.constants';
 import {safeErrorName} from '../banking.utils';
 import {createBankTransactionCategorizationInputHash} from '../categorization/bank-transaction-categorization-input';
 import {isManualCategorySource} from '../categorization/bank-transaction-categorization.types';
 import {CategorizationScheduler} from '../categorization/categorization-scheduler.service';
 import {restoredCategorySql} from '../categorization/category-fields';
-import {transactionError} from '../errors/banking-errors';
+import {transactionError} from '../errors/banking.error';
 import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
-import {AccountHistoryWriterService} from '../services/account-history-writer.service';
-import {createOwnerScopedQuery} from '../services/bank-transaction-filters';
-import {BANK_CONNECTION_PROVIDERS} from '../services/banking-sync.constants';
+import {AccountHistoryWriterService} from '../transactions/account-history-writer.service';
+import {createOwnerScopedQuery} from '../transactions/bank-transaction-filters';
 import {
 	type Correction,
 	REFERENCE_KEPT_MS,
@@ -36,7 +31,12 @@ import {
 	lockOwnerCorrections,
 	undoWindowEnded,
 } from './correction-records';
-import {CorrectionUndoRefusedException} from './correction-undo-refused.exception';
+import {
+	CORRECTION_UNDO_CLEANUP_SCHEDULER_ID,
+	CORRECTION_UNDO_QUEUE,
+	DELETE_OLD_CORRECTION_UNDOS_JOB,
+} from './correction-undo-queue.constants';
+import {CorrectionUndoRefusedError} from './correction-undo-refused.error';
 import {CorrectionUndoRow} from './correction-undo-row.entity';
 import {CorrectionUndo} from './correction-undo.entity';
 
@@ -173,8 +173,8 @@ export class CorrectionUndoService implements OnModuleInit {
 
 	private answered({changed, restored, replacedAt, createdAt}: CorrectionUndo): BankTransactionUndoResult | null {
 		if (restored !== null) return toResult(changed, restored);
-		if (replacedAt) throw new CorrectionUndoRefusedException('undo_replaced');
-		if (undoWindowEnded(createdAt, this.clock.now())) throw new CorrectionUndoRefusedException('undo_expired');
+		if (replacedAt) throw new CorrectionUndoRefusedError('undo_replaced');
+		if (undoWindowEnded(createdAt, this.clock.now())) throw new CorrectionUndoRefusedError('undo_expired');
 		return null;
 	}
 

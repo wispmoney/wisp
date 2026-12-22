@@ -89,7 +89,7 @@ test.describe('auth errors during a session', () => {
     });
     await page.getByRole('searchbox', {name: 'Search transactions'}).fill('coffee');
 
-    const prompt = page.getByText('Email not verified', {exact: true});
+    const prompt = page.getByText("Your email isn't verified yet", {exact: true});
     await expect(prompt).toBeVisible();
     expect(await countAfterToasts(page, prompt)).toBe(1);
     await expect(page).toHaveURL(/\/verify-email$/);

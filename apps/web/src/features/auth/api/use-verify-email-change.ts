@@ -1,9 +1,9 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
-import type {Account, EmailChangeVerifyRequest} from '@wisp/contracts';
+import {AUTH_ERROR_COPY, type Account, type EmailChangeVerifyRequest} from '@wisp/contracts';
 import {toast} from 'sonner';
 
 import {CURRENT_ACCOUNT_KEY} from '@/hooks/use-current-account';
-import {HttpError, api, wasToasted} from '@/utils/api';
+import {HttpError, api, errorCode, wasToasted} from '@/utils/api';
 
 const TOAST_ID = 'verify-email-change';
 
@@ -36,10 +36,11 @@ export const useVerifyEmailChange = () => {
         toast.dismiss(TOAST_ID);
         return;
       }
-      toast.error("This verification link doesn't work or has expired.", {
-        id: TOAST_ID,
-        description: 'Use Change email to send a new one.',
-      });
+      const refusal = errorCode(error, ['email_change_link_invalid']);
+      const {title, description} = refusal
+        ? AUTH_ERROR_COPY[refusal]
+        : {title: "Couldn't confirm your new email", description: 'Open the link again.'};
+      toast.error(title, {id: TOAST_ID, description});
     },
   });
 

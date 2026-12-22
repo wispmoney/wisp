@@ -1,12 +1,7 @@
-import {getRepositoryToken} from '@nestjs/typeorm';
-import {DataSource, QueryRunner, Repository} from 'typeorm';
+import {DataSource, QueryRunner} from 'typeorm';
 
-import {BankImport} from '@modules/file-import/bank-import.entity';
-
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
-import {createVerifiedAccount} from '../../utils/auth-utils';
-import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {createOwner} from '../../utils/owner';
 
 const MIGRATION_NAME = 'AddAccountCounting20261202200000';
 const TABLES = ['accounts', 'account_tallies'];
@@ -32,25 +27,15 @@ describe('AddAccountCounting migration', () => {
 	it('builds the schema the entities describe, starts existing accounts counted, dates their first import, and runs again without change', async () => {
 		const app = getApp();
 		const ds = app.get(DataSource);
-		const existing = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		const neverImported = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
-		const files = await new BankingFixtures(app).createConnection({id: existing.id}, {provider: 'file'});
-		const imports = app.get<Repository<BankImport>>(getRepositoryToken(BankImport));
-		for (const [index, createdAt] of ['2026-03-05T10:00:00.000Z', '2026-03-02T23:30:00.000Z'].entries()) {
-			await imports.save({
-				accountId: existing.id,
-				bankConnectionId: files.id,
-				fileHash: String(index).repeat(64),
-				format: 'camt053',
-				filesCount: 1,
-				rowsParsed: 1,
-				rowsAdded: 1,
-				rowsAlreadyPresent: 0,
-				bankAccountIds: [],
-				createdBankAccountIds: [],
-				createdAt: new Date(createdAt),
-			});
-		}
+		const existing = await createOwner({
+			bankData: [
+				{
+					statementFiles: true,
+					accounts: [{importedAt: '2026-03-05T10:00:00.000Z'}, {importedAt: '2026-03-02T23:30:00.000Z'}],
+				},
+			],
+		});
+		const neverImported = await createOwner();
 
 		const migration = ds.migrations.find(({name}) => name === MIGRATION_NAME);
 		expect(migration).toBeDefined();

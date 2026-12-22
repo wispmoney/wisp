@@ -18,11 +18,13 @@ import {
   rateLimited,
   routeBankConnectionsApi,
 } from '../../utils/api-mocks';
-import {expectBankConnectionLine} from '../../utils/bank-connections';
+import {expectBankConnectionLine, expectLogoPlate} from '../../utils/bank-connections';
 import {
+  animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
   expectTheme,
+  layoutShifts,
   storeTheme,
   wheelIntoView,
 } from '../../utils/layout';
@@ -180,11 +182,17 @@ async function expectCenteredLogo(slot: Locator) {
 }
 
 test.describe('Connect a bank', () => {
-  for (const width of [1440, 390, 320]) {
-    test.describe(`connecting a bank at ${width}px`, () => {
+  for (const {width, theme} of [
+    {width: 1440, theme: 'light'},
+    {width: 390, theme: 'dark'},
+    {width: 320, theme: 'light'},
+  ] as const) {
+    test.describe(`connecting a bank at ${width}px in ${theme}`, () => {
       test.use({viewport: {width, height: 700}});
 
-      test("lists the likely country's banks where the loading sheet showed them, with framed wordmarks in both themes and logos loaded as they scroll in", async ({
+      test.beforeEach(async ({page}) => storeTheme(page, theme));
+
+      test("lists the likely country's banks where the loading sheet showed them, with framed wordmarks and logos loaded as they scroll in", async ({
         page,
         bankData,
       }) => {
@@ -211,6 +219,7 @@ test.describe('Connect a bank', () => {
           expect(await picker.getByRole('status').ariaSnapshot()).toBe('- status: Loading banks…');
           const skeleton = picker.getByTestId('bank-step-skeleton');
           await expect(skeleton.locator('li')).not.toHaveCount(0);
+          await animationsSettled(picker);
           skeletonBoxes = await Promise.all([
             boxOf(skeleton.locator(':scope > div').first()),
             boxOf(skeleton.locator('input')),
@@ -220,7 +229,6 @@ test.describe('Connect a bank', () => {
         } finally {
           releaseBanks();
         }
-        const [skeletonCountry, skeletonSearch, skeletonRow] = skeletonBoxes;
         const country = picker.getByRole('button', {name: /Change$/});
         await expect(country).toHaveText('NetherlandsChange');
         await expectFlag(country);
@@ -229,11 +237,13 @@ test.describe('Connect a bank', () => {
         const search = picker.getByRole('searchbox', {name: 'Search banks in Netherlands'});
         await expect(search).toHaveAttribute('placeholder', 'Search 15 banks');
         await expectListRows(picker);
-        expect(await boxOf(country)).toEqual(skeletonCountry);
-        expect(await boxOf(search)).toEqual(skeletonSearch);
-        expect(await boxOf(picker.getByRole('list').getByRole('button').first())).toEqual(
-          skeletonRow,
-        );
+        expect(
+          layoutShifts(skeletonBoxes, [
+            await boxOf(country),
+            await boxOf(search),
+            await boxOf(picker.getByRole('list').getByRole('button').first()),
+          ]),
+        ).toEqual([]);
         expect(releaseBanks.held).toHaveLength(1);
         await expect(picker.getByTestId('bank-wordmark').first()).toBeVisible();
         expect(await boxOf(picker.getByTestId('bank-wordmark').first())).toMatchObject({
@@ -248,29 +258,9 @@ test.describe('Connect a bank', () => {
           'src',
           /example-bank-light.svg$/,
         );
-        const wordmarks = picker.getByTestId('bank-wordmark');
-        const shown = await wordmarks.count();
-        for (const [theme, background] of [
-          ['light', 'rgb(255, 255, 255)'],
-          ['dark', 'rgb(239, 239, 241)'],
-        ]) {
-          await page.evaluate(
-            (value) => document.documentElement.classList.toggle('dark', value === 'dark'),
-            theme,
-          );
-          await expect
-            .poll(() =>
-              wordmarks.evaluateAll((slots) =>
-                slots.map((slot) => {
-                  const style = getComputedStyle(slot);
-                  return [style.backgroundColor, style.borderTopWidth, style.borderTopColor];
-                }),
-              ),
-            )
-            .toEqual(Array.from({length: shown}, () => [background, '1px', 'rgb(212, 212, 217)']));
-          await expectCenteredLogo(exampleLogo);
-        }
-        await page.evaluate(() => document.documentElement.classList.remove('dark'));
+        await expectTheme(page, theme);
+        await expectLogoPlate(picker.getByTestId('bank-wordmark'));
+        await expectCenteredLogo(exampleLogo);
 
         expect(metadataRequests.length).toBeLessThan(12);
         await wheelIntoView(
@@ -373,7 +363,7 @@ test.describe('Connect a bank', () => {
       test.describe('in en-FI', () => {
         test.use({locale: 'en-FI'});
 
-        test("shows a bank's confirmation step with its framed wordmark in both themes, in a sheet that keeps its height", async ({
+        test("shows a bank's confirmation step with its framed wordmark, in a sheet that keeps its height", async ({
           page,
           freshAccount: _account,
         }) => {
@@ -395,21 +385,10 @@ test.describe('Connect a bank', () => {
             width: 192,
             height: 56,
           });
-          for (const theme of ['light', 'dark']) {
-            await page.evaluate(
-              (value) => document.documentElement.classList.toggle('dark', value === 'dark'),
-              theme,
-            );
-            const slot = picker.getByTestId('bank-wordmark');
-            await expect(slot).toHaveCSS(
-              'background-color',
-              theme === 'light' ? 'rgb(255, 255, 255)' : 'rgb(239, 239, 241)',
-            );
-            await expect(slot).toHaveCSS('border-top-width', '1px');
-            await expect(slot).toHaveCSS('border-top-color', 'rgb(212, 212, 217)');
-            await expectCenteredLogo(slot);
-          }
-          await page.evaluate(() => document.documentElement.classList.remove('dark'));
+          const slot = picker.getByTestId('bank-wordmark');
+          await expectTheme(page, theme);
+          await expectLogoPlate(slot);
+          await expectCenteredLogo(slot);
           await expect(picker.getByText('Finland', {exact: true})).toBeVisible();
           await expect(
             picker.getByText('You approve access at Esimerkki Pankki, then come back here.'),
@@ -536,7 +515,7 @@ test.describe('Connect a bank', () => {
     const picker = await addDataSheet(page).openConnect();
     const alert = picker.getByRole('alert');
     await expect(alert.getByRole('heading')).toHaveText("Couldn't load banks");
-    await expect(alert).toContainText('Too many requests for now. Try again in about 30 seconds.');
+    await expect(alert).toContainText('Too many requests. Try again in about 30 seconds.');
     await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
     expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
     const height = await sheetHeight(picker);
