@@ -1521,6 +1521,10 @@ describe('RecurringSeries', () => {
 					.body as RecurringExpectedPayments;
 			const range = {asOf: '2027-02-01', from: '2027-02-01', to: '2027-04-01'};
 			const {expenses} = await lists(fresh.agent, range.asOf);
+			expect(byName(expenses.series, 'Example Power')[0]).toMatchObject({
+				thisMonth: {paid: [], due: [{date: '2027-02-28', amount: '40.00', late: false}]},
+				nextMonth: {paid: [], due: [{date: '2027-03-31', amount: '40.00', late: false}]},
+			});
 			await hide(fresh.agent, byName(expenses.series, 'Example Internet')[0].key).expect(204);
 
 			const answer = await expected(range);

@@ -155,7 +155,9 @@ test.describe('Login', () => {
       await context.setOffline(true);
       await context.setOffline(false);
       await signedIn;
-      await expect(page.getByRole('heading', {name: 'Transaction not found'})).toBeVisible();
+      await expect(
+        page.getByRole('heading', {name: "Couldn't find this transaction"}),
+      ).toBeVisible();
       await expect(correction).toBeHidden();
       await expect(note).toBeVisible();
       await showsProfileOf(otherAccount.email);
@@ -174,7 +176,9 @@ test.describe('Login', () => {
       await loginForm(page).logIn(otherAccount.email, otherAccount.password);
       await home(page).arrived();
       await page.goto(transactionUrl);
-      await expect(page.getByRole('heading', {name: 'Transaction not found'})).toBeVisible();
+      await expect(
+        page.getByRole('heading', {name: "Couldn't find this transaction"}),
+      ).toBeVisible();
       await expect(note).toBeVisible();
     });
 

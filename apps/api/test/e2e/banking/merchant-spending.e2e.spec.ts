@@ -1,7 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {MERCHANT_ERROR_MESSAGES, type ScopedMerchantRanking, type ScopedPeriodSpending} from '@wisp/contracts';
-import {createHash} from 'node:crypto';
 import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
@@ -12,8 +11,8 @@ import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 import {BankingFixtures, CURRENCY_EXCHANGE_EVENT, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
 import {createBankingOwner} from '../../utils/banking-utils';
+import {md5} from '../../utils/md5';
 
-const md5 = (value: string) => createHash('md5').update(value).digest('hex');
 const BURGER = `b_${md5('example burger')}`;
 const FRIEND = `k_${md5('alex example')}`;
 const CORNER = `k_${md5('corner shop')}`;

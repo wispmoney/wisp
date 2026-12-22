@@ -539,7 +539,7 @@ test('in Categorize, a rate-limited category preview is toasted once with the wa
   await walk.categories.getByRole('button', {name: 'Groceries'}).click();
 
   await expect(toasts(page)).toContainText(
-    "Couldn't preview the category changes. Nothing was saved. Try again.Too many requests for now. Try again in about 30 seconds.",
+    "Couldn't preview the category changes. Nothing was saved. Try again.Too many requests. Try again in about 30 seconds.",
   );
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
   await expect(walk.progress).toHaveText('1 of 3');

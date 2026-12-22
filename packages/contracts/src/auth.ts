@@ -1,5 +1,6 @@
 import {z} from 'zod';
 
+import {type ErrorCopy, errorMessages} from './errors.js';
 import {characterText, emailAddress, nullAsMissing, passwordText} from './request-fields.js';
 
 const droppedUnlessText = () => z.string().optional().catch(undefined);
@@ -138,19 +139,23 @@ export type PasswordResetErrorCode = 'invalid_token' | 'password_unchanged';
 
 /**
  * Why an account or session request was refused: a wrong email or password at login (`invalid_credentials`, 401), a
- * session whose account can't be loaded (`session_expired`, 401), a wrong or expired emailed code or link (`verification_code_invalid`, 400), an address already verified
+ * session whose account can't be loaded (`session_expired`, 401), a wrong or expired sign-up code or a wrong password
+ * with it (`verification_code_invalid`, 400), an email change link that is unknown, used, replaced or expired, or
+ * whose address can't be used (`email_change_link_invalid`, 400), an address already verified
  * (`email_already_verified`, 400), two-factor authentication already on (`two_factor_already_on`, 409), a two-factor
- * setup that expired (`two_factor_setup_expired`, 400), a device that isn't logged in (`session_not_found`, 404), or
- * the device the request came from (`current_session`, 409), or an account that no longer exists
- * (`account_not_found`, 404).
+ * setup that expired (`two_factor_setup_expired`, 400), a wrong code while turning it on
+ * (`two_factor_setup_code_invalid`, 400), a device that isn't logged in (`session_not_found`, 404), the device the
+ * request came from (`current_session`, 409), or an account that no longer exists (`account_not_found`, 404).
  */
 export type AccountAccessErrorCode =
 	| 'invalid_credentials'
 	| 'session_expired'
 	| 'verification_code_invalid'
+	| 'email_change_link_invalid'
 	| 'email_already_verified'
 	| 'two_factor_already_on'
 	| 'two_factor_setup_expired'
+	| 'two_factor_setup_code_invalid'
 	| 'session_not_found'
 	| 'current_session'
 	| 'account_not_found';
@@ -163,22 +168,53 @@ export type AuthErrorCode =
 	| PasswordResetErrorCode
 	| AccountAccessErrorCode;
 
+/**
+ * The wording of `verification_code_invalid`. The API never says whether the code or the password was wrong; a screen
+ * that asks for the code alone leaves the password out.
+ */
+export function verificationCodeInvalidMessage({asksPassword}: {asksPassword: boolean}): string {
+	return asksPassword
+		? 'The code or password is wrong, or the code has expired. Check both, or ask for a new code.'
+		: 'This code is wrong or has expired. Check it, or ask for a new one.';
+}
+
+export const AUTH_ERROR_COPY = {
+	email_not_verified: {
+		title: "Your email isn't verified yet",
+		description: 'Verify it to continue.',
+	},
+	invalid_token: {
+		title: "This link doesn't work or has expired",
+		description: 'Ask for a new password reset link to choose another password.',
+	},
+	session_expired: {
+		title: 'Your session has expired',
+		description: 'Log in again to continue.',
+	},
+	email_change_link_invalid: {
+		title: "This verification link doesn't work or has expired",
+		description: 'Change your email again in Settings › Profile to get a new link.',
+	},
+	session_not_found: {
+		title: "Couldn't find that device",
+		description: 'It may already be logged out.',
+	},
+} satisfies Partial<Record<AuthErrorCode, ErrorCopy>>;
+
 export const AUTH_ERROR_MESSAGES: Record<AuthErrorCode, string> = {
+	...errorMessages(AUTH_ERROR_COPY),
 	disposable_email: "This looks like a disposable email address. Sign up with an address you'll keep.",
 	sign_up_paused: 'Sign-ups are paused for today. Try again tomorrow.',
 	two_factor_required: 'Enter the code from your authenticator app or a backup code.',
 	two_factor_invalid: "That code didn't work. Enter a new code from your authenticator app or an unused backup code.",
 	invalid_password: 'That password is wrong. Enter your current password.',
-	email_not_verified: "Your email isn't verified yet. Verify it to keep using Wisp.",
-	invalid_token: "This password reset link doesn't work or has expired. Ask for a new one.",
 	password_unchanged: 'This is your current password. Choose a new one.',
 	invalid_credentials: 'The email or password is wrong.',
-	session_expired: 'Your session has expired. Log in again.',
-	verification_code_invalid: 'This verification code is wrong or has expired. Ask for a new one.',
+	verification_code_invalid: verificationCodeInvalidMessage({asksPassword: true}),
 	email_already_verified: 'Your email is already verified.',
 	two_factor_already_on: 'Two-factor authentication is already on.',
 	two_factor_setup_expired: 'This setup expired. Start again to get a new QR code.',
-	session_not_found: "Wisp couldn't find that device. It may already be logged out.",
+	two_factor_setup_code_invalid: "That code didn't work. Enter a new code from your authenticator app.",
 	current_session: "This is the device you're using. Use Log out instead.",
 	account_not_found: "Wisp couldn't find your account.",
 };

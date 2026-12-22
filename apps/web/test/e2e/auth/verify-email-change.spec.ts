@@ -1,5 +1,4 @@
-import {faker} from '@faker-js/faker';
-
+import {UNKNOWN_TOKEN} from '../../data/auth.data';
 import {invalidEmailChangeVerifySearchParams} from '../../data/verify-email-change-params.data';
 import {
   createVerifiedAccount,
@@ -22,11 +21,14 @@ test.describe('Email Change Verification', () => {
         freshAccount: _account,
       }) => {
         await page.goto(
-          verifyEmailChangeUrl({email: EmailUtils.uniqueAddress(), token: faker.string.uuid()}),
+          verifyEmailChangeUrl({email: EmailUtils.uniqueAddress(), token: UNKNOWN_TOKEN}),
         );
 
         await expect(
-          page.getByText("This verification link doesn't work or has expired."),
+          page.getByText("This verification link doesn't work or has expired"),
+        ).toBeVisible();
+        await expect(
+          page.getByText('Change your email again in Settings › Profile to get a new link.'),
         ).toBeVisible();
         await expect(page).toHaveURL('/settings/profile');
       });
@@ -60,7 +62,7 @@ test.describe('Email Change Verification', () => {
       test('should ask to log in and keep the link to resume afterwards', async ({page}) => {
         const params = {
           email: EmailUtils.uniqueAddress().toLowerCase(),
-          token: faker.string.uuid(),
+          token: UNKNOWN_TOKEN,
         };
         await page.goto(verifyEmailChangeUrl(params));
 

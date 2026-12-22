@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 import type {ErrorResponse, TestBankTransactionInput} from '@wisp/contracts';
 
 import {
+  API_URL,
   expect,
   filterPanel,
   rowParts,
@@ -10,9 +11,15 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {TOO_MANY_REQUESTS, fulfillJson, routeBankConnectionsApi} from '../../utils/api-mocks';
+import {
+  TOO_MANY_REQUESTS,
+  fulfillJson,
+  holdRequests,
+  routeBankConnectionsApi,
+} from '../../utils/api-mocks';
 import {animationsSettled, boxOf, expectNoHorizontalOverflow} from '../../utils/layout';
 import {rowTint} from '../../utils/row-state';
+import {refocus} from '../../utils/saved-data';
 import {countAfterToasts} from '../../utils/toasts';
 import {filterChip} from '../../utils/transaction-filters';
 
@@ -138,7 +145,7 @@ for (const {accounts, kind} of [
   });
 }
 
-test('says in the filters when bank accounts cannot be loaded and how long to wait, and loads them on Try again', async ({
+test('says in the filters when bank accounts cannot be loaded and how long to wait, through a refetch, and loads them on Try again', async ({
   page,
   bankData,
 }) => {
@@ -153,12 +160,25 @@ test('says in the filters when bank accounts cannot be loaded and how long to wa
   const filters = await filterPanel(page).open('Bank accounts');
   const alert = filters.getByRole('alert');
   await expect(alert.getByRole('heading')).toHaveText("Couldn't load bank accounts");
-  await expect(alert).toContainText('Too many requests for now. Try again in about 30 seconds.');
+  await expect(alert).toContainText('Too many requests. Try again in about 30 seconds.');
   await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
   expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
 
-  available = true;
-  await alert.getByRole('button', {name: 'Try again'}).click();
+  const releaseRefetch = await holdRequests(page, `${API_URL}/bank-connections`);
+  try {
+    await refocus(page);
+    await expect.poll(() => releaseRefetch.held.length).toBe(1);
+    await expect(alert).toContainText('Too many requests for now. Try again in about 30 seconds.');
+    await expect(alert).toContainText(/429 · \d{2}:\d{2}/);
+
+    available = true;
+    await alert.getByRole('button', {name: 'Try again'}).press('Enter');
+    const retrying = alert.getByRole('button', {name: 'Trying again…'});
+    await expect(retrying).toBeDisabled();
+    await expect(retrying).toBeFocused();
+  } finally {
+    releaseRefetch();
+  }
   await expect(filters.getByRole('button', {name: /^Cash flow/})).toBeVisible();
   await expect(filters.getByRole('button', {name: /^Bank accounts/})).toHaveCount(0);
 });

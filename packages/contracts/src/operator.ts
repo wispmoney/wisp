@@ -1,16 +1,28 @@
 import {z} from 'zod';
 
+import {type ErrorCopy, errorMessages} from './errors.js';
 import {characterText, emailAddress} from './request-fields.js';
 
 /** Why `/operator/*` refused a signed-in account. */
 export const OPERATOR_ERROR_CODES = ['not_operator', 'operator_two_factor_off', 'operator_two_factor_session'] as const;
 export type OperatorErrorCode = (typeof OPERATOR_ERROR_CODES)[number];
 
-export const OPERATOR_ERROR_MESSAGES: Record<OperatorErrorCode, string> = {
-	not_operator: 'Only the operator can open this page.',
-	operator_two_factor_off: 'Turn on two-factor authentication in Settings › Security to open the stats page.',
-	operator_two_factor_session: 'Log in again with your authenticator code to open the stats page.',
+export const OPERATOR_ERROR_COPY: Record<OperatorErrorCode, ErrorCopy> = {
+	not_operator: {
+		title: 'Only the operator can open this page',
+		description: 'Log in with an operator account to open it.',
+	},
+	operator_two_factor_off: {
+		title: 'Two-factor authentication is off',
+		description: 'Turn it on in Settings › Security to open the stats page.',
+	},
+	operator_two_factor_session: {
+		title: 'Log in again with your code',
+		description: 'The stats page opens after a login with a code from your authenticator app or a backup code.',
+	},
 };
+
+export const OPERATOR_ERROR_MESSAGES: Record<OperatorErrorCode, string> = errorMessages(OPERATOR_ERROR_COPY);
 
 /** Sign-ups and activations in one week, Monday to Sunday in Amsterdam time. */
 export type OperatorWeekCounts = {

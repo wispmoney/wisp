@@ -2,7 +2,7 @@ import type {Page, Route} from '@playwright/test';
 import type {BankImportError, BankImportLayoutProposal} from '@wisp/contracts';
 
 import {API_URL, expect, test} from '../../fixtures';
-import {fulfillJson, holdRequests} from '../../utils/api-mocks';
+import {MALFORMED_REQUEST, errorReply, fulfillJson, holdRequests} from '../../utils/api-mocks';
 import {
   KNOWN_BANKS,
   LAYOUT_ID,
@@ -322,6 +322,25 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       {bankName: 'Revolut', currency: 'EUR'},
       {bankName: 'Example Savings Bank', currency: 'GBP'},
     ]);
+  });
+
+  test('a layout that could not be saved says so in a toast, and saves on a second try', async ({
+    page,
+  }) => {
+    const {dialog, preview} = await workOutColumns(page);
+    await errorReply(page, `${API_URL}/bank-imports/layout-proposals/*/confirm`, {
+      status: 400,
+      times: 1,
+      body: MALFORMED_REQUEST,
+    });
+    const confirm = dialog.getByRole('button', {name: 'Looks right'});
+    await confirm.click();
+    await expect(toasts(page)).toContainText("Couldn't save this layout");
+    await expect(preview.getByRole('alert')).toHaveCount(0);
+
+    await confirm.click();
+    await importFound(dialog);
+    await expect(dialog.getByRole('heading', {name: 'Imported 2 files'})).toBeVisible();
   });
 
   test("a failed load of the owner's banks says so in the picker's place, and Try again brings the picker back", async ({

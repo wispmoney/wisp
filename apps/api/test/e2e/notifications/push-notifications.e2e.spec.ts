@@ -25,13 +25,13 @@ import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {enableWebPushE2e, getApp, loginAgent} from '../../setup/e2e.setup';
 import {createVerifiedAccount, expectInvalidField} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {ORIGIN} from '../../utils/origin';
 import {waitFor} from '../../utils/wait-utils';
 
 enableWebPushE2e();
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
-const ORIGIN = 'http://localhost:5173';
 const BANK_NAME = 'Example Bank';
 const P256DH = 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM';
 const AUTH = 'tBHItJI5svbpez7KI4CCXg';

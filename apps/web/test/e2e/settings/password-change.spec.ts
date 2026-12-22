@@ -64,7 +64,7 @@ test.describe('Account Settings: Password change', () => {
     freshAccount,
   }) => {
     const security = securitySettings(page);
-    const wrong = 'That password is wrong. Try again.';
+    const wrong = 'That password is wrong. Enter your current password.';
     await security.changePasswordTo('example-wrong-password', 'newSecurePassword123');
     await expectAskedAgain(security.currentPassword, wrong);
 

@@ -1,8 +1,7 @@
-import {faker} from '@faker-js/faker';
-
 import {TokenSearchParams} from '@/features/auth/types/token.dto';
 
 import {EmailUtils} from '../utils/email-utils';
+import {UNKNOWN_TOKEN} from './auth.data';
 
 type Params = {
   name: string;
@@ -18,7 +17,7 @@ export const invalidResetPasswordSearchParams: Array<Params> = [
   },
   {
     name: 'email is missing from URL',
-    params: {token: faker.string.uuid()},
+    params: {token: UNKNOWN_TOKEN},
   },
   {
     name: 'token is not a valid UUID in URL',
@@ -26,7 +25,7 @@ export const invalidResetPasswordSearchParams: Array<Params> = [
   },
   {
     name: 'email format is invalid in URL',
-    params: {token: faker.string.uuid(), email: 'not-an-email-address'},
+    params: {token: UNKNOWN_TOKEN, email: 'not-an-email-address'},
   },
   {
     name: 'token is empty in URL',
@@ -34,7 +33,7 @@ export const invalidResetPasswordSearchParams: Array<Params> = [
   },
   {
     name: 'email is empty in URL',
-    params: {token: faker.string.uuid(), email: ''},
+    params: {token: UNKNOWN_TOKEN, email: ''},
   },
   {
     name: 'no params (navigating to /reset-password)',

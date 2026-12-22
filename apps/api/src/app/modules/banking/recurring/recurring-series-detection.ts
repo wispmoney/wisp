@@ -187,15 +187,11 @@ export function earlierPaymentDay(entry: Pick<UndatedRecurringSeries, 'cadence' 
 }
 
 export function expectedDatesThrough(entry: UndatedRecurringSeries, until: string): string[] {
-	return datesFromNext(entry, Number(entry.nextExpectedDate.slice(8, 10)), entry.nextExpectedDate, until);
+	return expectedDatesBetween(entry, entry.nextExpectedDate, until);
 }
 
-export function expectedDatesBetween(entry: UndatedRecurringSeries, from: string, to: string): string[] {
+export function expectedDatesBetween(entry: UndatedRecurringSeries, from: string, until: string): string[] {
 	const anchorDay = entry.anchorDay ?? Number(entry.nextExpectedDate.slice(8, 10));
-	return datesFromNext(entry, anchorDay, from, to);
-}
-
-function datesFromNext(entry: UndatedRecurringSeries, anchorDay: number, from: string, until: string): string[] {
 	const rule = cadenceRule(entry.cadence);
 	const dates: string[] = [];
 	const [year, month] = entry.nextExpectedDate.split('-').map(Number);

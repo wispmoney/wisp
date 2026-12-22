@@ -13,6 +13,20 @@ export type ErrorResponse<Code extends string = never> = {
 	retryAfterSeconds?: number;
 } & ([Code] extends [never] ? {code?: string} : {code: Code});
 
+/** An error's wording in two parts: a title without a full stop, then the cause and what the person can do. */
+export type ErrorCopy = {title: string; description: string};
+
+/** `ErrorResponse.message` of an error worded in two parts. */
+export function errorMessage({title, description}: ErrorCopy): string {
+	return `${title}. ${description}`;
+}
+
+export function errorMessages<Code extends string>(copy: Readonly<Record<Code, ErrorCopy>>): Record<Code, string> {
+	return Object.fromEntries(
+		Object.entries<ErrorCopy>(copy).map(([code, parts]) => [code, errorMessage(parts)]),
+	) as Record<Code, string>;
+}
+
 /** Why a request answered 400 before anything ran: a field is missing, has the wrong type or breaks a rule. */
 export const INVALID_REQUEST_CODE = 'invalid_request';
 
@@ -29,8 +43,12 @@ export const TOO_MANY_REQUESTS_CODE = 'too_many_requests';
 
 export type TooManyRequestsError = ErrorResponse<typeof TOO_MANY_REQUESTS_CODE> & {retryAfterSeconds: number};
 
-export function tooManyRequestsMessage(retryAfterSeconds: number): string {
-	return `Too many requests. ${formatRetryAfter(retryAfterSeconds)}`;
+export function tooManyRequestsCopy(retryAfterSeconds: number | null | undefined): ErrorCopy {
+	return {title: 'Too many requests', description: formatRetryAfter(retryAfterSeconds)};
+}
+
+export function tooManyRequestsMessage(retryAfterSeconds: number | null | undefined): string {
+	return errorMessage(tooManyRequestsCopy(retryAfterSeconds));
 }
 
 export function formatRetryAfter(seconds: number | null | undefined): string {

@@ -26,5 +26,5 @@ The one currency every combined total is in, and how amounts are converted into 
 
 ## Conversion jobs
 
-- A change queues a conversion pass at once; the 15-minute run and the boot backfill pick up one that was lost. Passes are deduplicated by job id, and BullMQ silently ignores a job added under the id of a retained failed one, so queueing a pass removes a failed job with that id first. Conversion runs while bank sync or file import is enabled. Tests run neither and call the job themselves.
+- A change queues a conversion pass at once; the 15-minute run and the boot backfill pick up one that was lost. Passes are deduplicated by job id, and BullMQ silently ignores a job added under the id of a retained failed one, so queueing a pass removes a failed job with that id first. Conversion runs while bank sync or file import is enabled. A spec opts in to a pass (`docs/e2e-and-seeding.md`).
 - The boot backfill's job id carries a version (`BACKFILL_JOB_ID`); a migration that clears stored amounts raises it, so they convert again on deploy rather than at the next 15-minute run.

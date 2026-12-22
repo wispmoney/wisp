@@ -15,6 +15,7 @@ import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statemen
 import {enableFileImportE2e, getApp, webOrigin} from '../../setup/e2e.setup';
 import {createVerifiedAccount, expectInvalidField} from '../../utils/auth-utils';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {importFile} from '../../utils/import-utils';
 
 enableFileImportE2e();
 
@@ -53,9 +54,9 @@ describe('Import reminders', () => {
 		return {...owner, first: list[0].bankAccountId, second: list[1].bankAccountId};
 	}
 
-	async function importFile(agent: TestAgent, file: Buffer, importedAt?: Date) {
-		const {id} = (await agent.post('/bank-imports').attach('files', file, 'statement.xml').expect(201)).body;
-		if (importedAt) await imports.update({id}, {createdAt: importedAt});
+	async function importFileAt(agent: TestAgent, file: Buffer, importedAt: Date) {
+		const {id} = (await importFile(agent, file)).body;
+		await imports.update({id}, {createdAt: importedAt});
 	}
 
 	async function listOf(agent: TestAgent): Promise<ImportReminderList> {
@@ -93,7 +94,7 @@ describe('Import reminders', () => {
 		now.mockReturnValue(at('2027-02-09'));
 		expect((await listOf(owner.agent)).reminders.map(({outOfDate}) => outOfDate)).toEqual([true, true]);
 
-		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2027-01-31', 'Example Market'), at('2027-02-09'));
+		await importFileAt(owner.agent, statement(EXAMPLE_IBAN, '2027-01-31', 'Example Market'), at('2027-02-09'));
 		expect((await listOf(owner.agent)).reminders.map(({outOfDate}) => outOfDate)).toEqual([false, true]);
 
 		for (const day of [0, 29, 1.5, '5', undefined]) {
@@ -152,7 +153,7 @@ describe('Import reminders', () => {
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({day: 5, paused: true});
 
 		const lateImport = new Date('2027-04-21T21:30:00Z');
-		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2027-04-20', 'Example Market'), lateImport);
+		await importFileAt(owner.agent, statement(EXAMPLE_IBAN, '2027-04-20', 'Example Market'), lateImport);
 		now.mockReturnValue(lateImport);
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({
 			day: 5,
@@ -186,7 +187,7 @@ describe('Import reminders', () => {
 		const owner = await ownerWithTwoAccounts('America/St_Johns');
 		await owner.agent.put(`/import-reminders/${owner.first}`).send({day: 5}).expect(200);
 		const lateImport = new Date('2027-01-23T02:50:00Z');
-		await importFile(owner.agent, statement(EXAMPLE_IBAN, '2027-01-20', 'Example Market'), lateImport);
+		await importFileAt(owner.agent, statement(EXAMPLE_IBAN, '2027-01-20', 'Example Market'), lateImport);
 		now.mockReturnValue(lateImport);
 		expect(await reminderOf(owner.agent, owner.first)).toMatchObject({nextEmailDate: '2027-02-05'});
 
@@ -211,8 +212,8 @@ describe('Import reminders', () => {
 			request(httpServer).post('/import-reminders/unsubscribe').set('Origin', webOrigin()).send(body);
 		expect((await unsubscribe({token: 'A'.repeat(43)}).expect(404)).body).toEqual({
 			statusCode: 404,
-			code: 'import_reminder_not_found',
-			message: IMPORT_REMINDER_ERROR_MESSAGES.import_reminder_not_found,
+			code: 'reminder_link_invalid',
+			message: IMPORT_REMINDER_ERROR_MESSAGES.reminder_link_invalid,
 		});
 		expectInvalidField(await unsubscribe({}).expect(400), 'token');
 		await unsubscribe({token}).expect(204);

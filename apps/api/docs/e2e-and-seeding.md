@@ -29,28 +29,30 @@
 
 ## Seeded data
 
-- API E2E setup boots the application and runs `seedAccounts` for each spec file. It empties every queue before seeding and after each test, so leftover jobs never reach later mocks. It does not load the full banking dataset: create the rows a spec depends on with `BankingFixtures`.
-- `scripts/seed-data/seed.constants.ts` holds the synthetic accounts. Among E2E specs, only the sign-in ones use them ("Test lint").
+- Each spec file's start-up boots the application, recreates the schema and runs `seedAccounts` (about 3 s). Every queue is emptied before seeding and after each test, so leftover jobs never reach later mocks.
+- `scripts/seed-data/seed.constants.ts` holds the synthetic accounts.
 - `npm run db:seed`, web E2E and Lighthouse run the full seed (`scripts/seed.ts`): API E2E accounts, development data, Lighthouse's owners (`apps/web/lighthouse/sign-in.cjs`) and web E2E's lifted sign-up limit.
-- `seedBankingData` is a full synthetic dataset with fixed row IDs, not a fixture factory: assert nothing on its exact contents.
+- `seedBankingData` is a full synthetic dataset with fixed row IDs: assert nothing on its exact contents.
 - Data a test counts as a whole goes under its own user (as in `scripts/seed-data/seed-recurring-data.ts`), so default pagination fixtures keep their counts.
 
 ## Reusing test setup
 
 - Helpers live in `test/setup/e2e.setup.ts` (the app, `loginAgent`, feature opt-ins called at module scope) and `test/utils/`. `lockWaits` (`test/utils/wait-utils.ts`) lets a race test wait until a request reaches a lock; Mailpit reads wait for the email queue to drain, so an absent email is really absent.
-- Use `BankingFixtures` (`scripts/seed-data/banking-fixtures.ts`, valid defaults; pass only the fields a test depends on) for persisted connections, accounts and transactions. Use `test/fixtures/bank-transaction.fixture.ts` for an in-memory entity in unit tests; it does not set up database relationships or replace persisted fixtures.
-- Use `createBankingOwner` (`test/utils/banking-utils.ts`) for an isolated user with real signup, verification and login, plus one connection and an empty bank account. Pass the base currency explicitly and keep scenario rows local.
-- Share repeated setup mechanics and required record fields, not the inputs and assertions that explain a scenario. Keep dates, amounts, category states and ownership explicit when the behavior depends on them.
-- Keep a helper in its spec until several specs need the same contract, then move it into `test/utils` or `test/fixtures`; build no generic repository or provider mocks.
-- Split a spec only when the setup gets clearer: each file boots its own application and schema, so splitting doesn't speed tests.
+- Every test makes its own owner with `createOwner` (`test/utils/owner.ts`): real signup and verification, then its `bankData` through the route web tests use ("Web E2E against this API"). The route runs a sync's follow-up, so a spec never does. Copy `test/e2e/banking/own-transfer.e2e.spec.ts`; `createVerifiedAccount` and `createBankingOwner` are wrappers older specs call.
+- Under `NODE_ENV=test` no repeating job is scheduled, and a reporting currency change enqueues no conversion. For a repeating job's result, name it in the builder's `jobs` (run after `bankData`) or call `runJob` later. A spec about an enqueued job calls `enableQueuedJobsE2e()` at module scope, as `test/e2e/banking/reporting-currency-change.e2e.spec.ts` does; repeating schedules and boot-time jobs stay off.
+- `BankingFixtures` (`scripts/seed-data/banking-fixtures.ts`) is for the seed and rows the route can't write, such as fields a job or outside provider fills in; the spec says why in a test name or its setup.
+- `test/fixtures/bank-transaction.fixture.ts` makes in-memory unit-test entities.
+- Share setup mechanics, not the inputs and assertions explaining a scenario: keep dates, amounts, category states and ownership explicit when the behavior depends on them.
+- Move a helper into `test/utils` or `test/fixtures` once several specs need it; build no generic mocks.
+- Split a spec only when the setup gets clearer: each file adds a start-up, so splitting doesn't speed tests.
 - A test of what a categorization sweep sends runs in its own spec file, so no other test's waiting rows are in the database.
 
 ## Test lint
 
 `eslint.config.js` holds the spec rules. Two shape how an E2E spec is written:
 
-- `jest.spyOn` works only on `SPY_SEAMS`: outside providers, clocks, database and Redis faults, loggers. For any other service, assert what it causes: a reply, a stored row, a queued job, an email.
-- Only the sign-in specs in `SEEDED_ACCOUNT_SPECS` import seeded accounts. Other specs make a fresh owner.
+- `jest.spyOn` works only on `SPY_SEAMS`: outside providers (`docs/provider-testing.md`), clocks, database and Redis faults, loggers. For any other service, assert what it causes: a reply, a stored row, a queued job, an email.
+- Only the sign-in specs in `SEEDED_ACCOUNT_SPECS` import seeded accounts.
 
 `eslint-rules/test-exemptions.json` lists older specs and the rules they break. Entries are only removed; CI fails on a new one. A moved spec takes its entry along, a spec split from it gets none.
 

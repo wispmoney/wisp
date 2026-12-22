@@ -225,7 +225,7 @@ test.describe('Account Settings: Email change', () => {
       freshAccount,
     }) => {
       const profile = profileSettings(page);
-      const wrong = 'That password is wrong. Try again.';
+      const wrong = 'That password is wrong. Enter your current password.';
       const newEmail = EmailUtils.uniqueAddress().toLowerCase();
       await profile.requestEmailChange(newEmail, 'example-wrong-password');
       await expectAskedAgain(profile.currentPassword, wrong);

@@ -473,7 +473,7 @@ for (const {viewport, narrow, actionHeight} of LAYOUTS) {
       });
       await pickTransactionCategory(page, 'Travel');
       await expect(toasts(page)).toContainText(
-        `${PREVIEW_FAILED}Too many requests for now. Try again in a moment.`,
+        `${PREVIEW_FAILED}Too many requests. Try again later.`,
       );
       expect(await countAfterToasts(page, page.getByText(/Too many requests/))).toBe(1);
       await expect(transactionDetails(page).category).toHaveText('Uncategorized');

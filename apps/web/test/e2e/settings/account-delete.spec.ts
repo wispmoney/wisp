@@ -43,8 +43,13 @@ test.describe('Account Settings: Delete account', () => {
     await accountDeletion(page).open.click();
     await accountDeletion(page).password.fill('wrong-password');
     await accountDeletion(page).confirm.click();
-    await expect(page.getByText('That password is wrong. Try again.')).toBeVisible();
-    await expectAskedAgain(accountDeletion(page).password, 'That password is wrong. Try again.');
+    await expect(
+      page.getByText('That password is wrong. Enter your current password.'),
+    ).toBeVisible();
+    await expectAskedAgain(
+      accountDeletion(page).password,
+      'That password is wrong. Enter your current password.',
+    );
 
     await accountDeletion(page).password.fill(password);
     await accountDeletion(page).confirm.click();

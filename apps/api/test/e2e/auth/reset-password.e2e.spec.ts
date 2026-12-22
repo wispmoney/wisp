@@ -174,7 +174,7 @@ describe('AuthController - Reset Password', () => {
 			expect(response.body).toEqual({
 				statusCode: 400,
 				code: 'invalid_token',
-				message: "This password reset link doesn't work or has expired. Ask for a new one.",
+				message: AUTH_ERROR_MESSAGES.invalid_token,
 			});
 		});
 

@@ -1,4 +1,5 @@
 import {zodResolver} from '@hookform/resolvers/zod';
+import {verificationCodeInvalidMessage} from '@wisp/contracts';
 import {REGEXP_ONLY_DIGITS} from 'input-otp';
 import {CircleAlert} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
@@ -10,7 +11,7 @@ import {Button} from '@/components/ui/button';
 import {Form, FormControl, FormField, FormItem, FormMessage} from '@/components/ui/form';
 import {InputOTP, InputOTPGroup, InputOTPSlot} from '@/components/ui/input-otp';
 import {PasswordInputField} from '@/components/ui/password-input-field';
-import {wasToasted} from '@/utils/api';
+import {errorCode, wasToasted} from '@/utils/api';
 
 import {useVerifyEmail} from '../../api/use-verify-email';
 import {EmailVerifyForm, emailVerifyFormSchema} from '../../types/email-verify.dto';
@@ -38,12 +39,8 @@ export function VerifyEmailForm({email, linkCode, rememberedPassword}: VerifyEma
       {email, code, password, quiet},
       {
         onError: (error) => {
-          if (error.status === 400) {
-            setFailure(
-              asksPassword
-                ? 'The code or password is wrong, or the code has expired.'
-                : 'This code is wrong or has expired.',
-            );
+          if (errorCode(error, ['verification_code_invalid'])) {
+            setFailure(verificationCodeInvalidMessage({asksPassword}));
           } else if (!wasToasted(error)) {
             setFailure("Couldn't confirm your email. Try again.");
           }

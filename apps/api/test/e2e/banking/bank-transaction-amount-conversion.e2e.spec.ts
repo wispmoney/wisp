@@ -18,10 +18,9 @@ import {
 	VERIFIED_ACCOUNT_EMAIL,
 	VERIFIED_ACCOUNT_PASSWORD,
 } from '../../../scripts/seed-data/seed.constants';
+import {syntheticEcbCsv} from '../../fixtures/ecb-rates.fixture';
 import {getApp, loginAgent} from '../../setup/e2e.setup';
 
-// ECB: quotes units of currency per 1 EUR.
-const SYNTHETIC_RATES: Readonly<Record<string, string>> = {GBP: '0.800000', USD: '1.250000', RON: '5.000000'};
 // ECB: publishes a day's rates around 16:00 Berlin time.
 const NOW = new Date('2026-09-09T15:00:00.000Z');
 const BEFORE_PUBLICATION = new Date('2026-09-09T08:00:00.000Z');
@@ -435,14 +434,6 @@ describe('BankTransactionAmountConversionService', () => {
 			});
 		}
 
-		async function transactionsThemselves(ids: string[]) {
-			const rows = await fixtures.transactions.find({where: {id: In(ids)}, order: {id: 'ASC'}});
-			return rows.map(
-				({amountInBaseCurrency: _a, baseAmountMethod: _m, baseAmountRateDate: _d, updatedAt: _u, ...row}) =>
-					row,
-			);
-		}
-
 		async function readiness() {
 			const {currency, recalculating} = (await agent.get('/reporting-currency').expect(200))
 				.body as ReportingCurrency;
@@ -466,46 +457,6 @@ describe('BankTransactionAmountConversionService', () => {
 			await service.backfill(NOW);
 			return {eurAccount, gbpAccount, ids: [eurDebit.id, gbpDebit.id, gbpCredit.id, chfDebit.id]};
 		}
-
-		it('converts every amount again into the new currency while the transactions stay as they are', async () => {
-			const {ids} = await eurOwnerWithHistory();
-			expect(await readiness()).toMatchObject({
-				currency: 'EUR',
-				recalculating: false,
-				totals: {baseCurrency: 'EUR', spending: '22.50', income: '25.00', excluded: {missingBaseAmount: 1}},
-			});
-			const transactions = await transactionsThemselves(ids);
-			ecbRequests = [];
-
-			await agent.put('/reporting-currency').send({currency: 'USD'}).expect(200);
-
-			expect(await readiness()).toMatchObject({
-				currency: 'USD',
-				recalculating: true,
-				totals: {baseCurrency: null},
-			});
-			expect(await storedAmounts(ids)).toEqual([UNCONVERTED, UNCONVERTED, UNCONVERTED, UNCONVERTED]);
-
-			await service.backfill(NOW);
-
-			expect(ecbRequests).toContainEqual(expect.objectContaining({currency: 'USD'}));
-			expect(await storedAmounts(ids)).toEqual([
-				ecb('-12.50', '2026-09-04'),
-				ecb('-15.63', '2026-09-04'),
-				ecb('31.25', '2026-09-04'),
-				UNCONVERTED,
-			]);
-			expect(await readiness()).toMatchObject({
-				currency: 'USD',
-				recalculating: false,
-				totals: {baseCurrency: 'USD', spending: '28.13', income: '31.25', excluded: {missingBaseAmount: 1}},
-			});
-			expect(await transactionsThemselves(ids)).toEqual(transactions);
-
-			await agent.put('/reporting-currency').send({currency: 'USD'}).expect(200);
-			expect(await readiness()).toMatchObject({currency: 'USD', recalculating: false});
-			expect((await storedAmounts(ids))[0]).toEqual(ecb('-12.50', '2026-09-04'));
-		});
 
 		it('finishes a change after one pass even while ECB is unavailable, and converts the rest once it is back', async () => {
 			const {ids} = await eurOwnerWithHistory();
@@ -612,18 +563,3 @@ describe('BankTransactionAmountConversionService', () => {
 		});
 	});
 });
-
-function syntheticEcbCsv(currency: string, from: string, to: string, holidays: ReadonlySet<string>): string {
-	const rows = ['KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE'];
-	const rate = SYNTHETIC_RATES[currency];
-	for (let date = new Date(`${from}T00:00:00.000Z`); date <= new Date(`${to}T00:00:00.000Z`);) {
-		const weekday = date.getUTCDay();
-		if (rate && weekday !== 0 && weekday !== 6 && !holidays.has(date.toISOString().slice(0, 10))) {
-			rows.push(
-				`EXR.D.${currency}.EUR.SP00.A,D,${currency},EUR,SP00,A,${date.toISOString().slice(0, 10)},${rate}`,
-			);
-		}
-		date.setUTCDate(date.getUTCDate() + 1);
-	}
-	return `${rows.join('\n')}\n`;
-}

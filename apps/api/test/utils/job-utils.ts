@@ -1,0 +1,21 @@
+import {getQueueToken} from '@nestjs/bullmq';
+import {Queue} from 'bullmq';
+
+import {getApp} from '../setup/e2e.setup';
+import {waitFor} from './wait-utils';
+
+const JOB_TIMEOUT_MS = 20_000;
+
+export type JobRef = {queue: string; job: string};
+
+export async function runJob({queue, job: name}: JobRef): Promise<void> {
+	const job = await getApp()
+		.get<Queue>(getQueueToken(queue))
+		.add(name, {}, {removeOnComplete: 100, removeOnFail: 100});
+	const state = await waitFor(
+		() => job.getState(),
+		(current) => current === 'completed' || current === 'failed',
+		JOB_TIMEOUT_MS,
+	);
+	if (state !== 'completed') throw new Error(`The ${name} job ended ${state}.`);
+}

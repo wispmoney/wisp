@@ -1,6 +1,6 @@
-import {faker} from '@faker-js/faker';
 import type {Page} from '@playwright/test';
 
+import {OTHER_PASSWORD, UNKNOWN_TOKEN} from '../../data/auth.data';
 import {invalidResetPasswordSearchParams} from '../../data/reset-password-params.data';
 import {
   createVerifiedAccount,
@@ -76,18 +76,17 @@ test.describe('Password Reset', () => {
 
       await resetPassword(page).setNewPassword(account.password);
       await expect(
-        page.getByText('Choose a different password from your current one.'),
+        page.getByText('This is your current password. Choose a new one.'),
       ).toBeVisible();
       await expectVerifyForm(page);
 
-      const newPassword = faker.internet.password();
-      await resetPassword(page).setNewPassword(newPassword);
+      await resetPassword(page).setNewPassword(OTHER_PASSWORD);
       await expect(page.getByText('Password reset successful')).toBeVisible();
 
       await page.getByRole('link', {name: 'Go to log in'}).click();
       await expect(page).toHaveURL('/login');
       await expect(loginForm(page).email).toBeVisible();
-      await loginForm(page).logIn(account.email, newPassword);
+      await loginForm(page).logIn(account.email, OTHER_PASSWORD);
       await home(page).arrived();
       await sidebar(page).settings.click();
       await expect(page).toHaveURL(/\/settings\/profile$/);
@@ -167,19 +166,24 @@ test.describe('Password Reset', () => {
   });
 
   test.describe('Invalid Search Params', () => {
-    test('should show "Invalid or expired link" for a validly formatted but incorrect email/token combination', async ({
+    test("says the link doesn't work for a validly formatted but incorrect email/token combination", async ({
       page,
     }) => {
       await page.goto(
         withSearchParams('/reset-password', {
           email: EmailUtils.uniqueAddress(),
-          token: faker.string.uuid(),
+          token: UNKNOWN_TOKEN,
         }),
       );
       await expectVerifyForm(page);
 
-      await resetPassword(page).setNewPassword(faker.internet.password());
-      await expect(page.getByText('Invalid or expired link')).toBeVisible();
+      await resetPassword(page).setNewPassword(OTHER_PASSWORD);
+      await expect(
+        page.getByRole('heading', {name: "This link doesn't work or has expired"}),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Ask for a new password reset link to choose another password.'),
+      ).toBeVisible();
       await page.getByRole('link', {name: 'Request a new link'}).click();
       await expectRequestForm(page);
     });

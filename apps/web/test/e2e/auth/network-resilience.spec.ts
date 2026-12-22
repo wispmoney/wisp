@@ -150,6 +150,37 @@ test.describe('saved app', () => {
     await expect(page.getByText('Coffee shop')).toBeVisible();
   });
 
+  test('opened offline, bank accounts that never loaded keep their error until they load on reconnect', async ({
+    page,
+    bankData,
+  }) => {
+    test.setTimeout(25000);
+    await bankData(TWO_ACCOUNTS);
+    let unavailable = true;
+    await routeBankConnectionsApi(page, (route) =>
+      unavailable ? route.abort('failed') : route.fallback(),
+    );
+    await saveTransactions(page);
+    for (const endpoint of ['accounts/me', 'health']) {
+      await loseConnection(page, `**/${endpoint}`, {when: () => unavailable});
+    }
+    await page.reload();
+    await expect(offlineStatus(page)).toBeVisible();
+    const filters = await filterPanel(page).open('Bank accounts');
+    const failure = filters.getByRole('alert').getByRole('heading');
+    await expect(failure).toBeVisible();
+
+    const releaseRead = await holdRequests(page, `${API_URL}/bank-connections`);
+    try {
+      unavailable = false;
+      await expect.poll(() => releaseRead.held.length, {timeout: 15000}).toBeGreaterThan(0);
+      await expect(failure).toHaveText("Couldn't load bank accounts");
+    } finally {
+      releaseRead();
+    }
+    await expect(filters.getByRole('option', {name: /Secondary spending/})).toBeVisible();
+  });
+
   test('keeps loaded bank connections visible when a refresh fails', async ({page, bankData}) => {
     await bankData(COFFEE);
     const requests = await syncingThenFailing(page, (route) => route.abort('failed'));

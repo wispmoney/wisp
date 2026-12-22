@@ -7,6 +7,7 @@ import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import apiErrorText from './eslint-rules/api-error-text.js';
 import copy from './eslint-rules/copy.js';
 import design from './eslint-rules/design.js';
 import playwright, {SEED_IMPORTS, SPEC_LINES} from './eslint-rules/playwright.js';
@@ -82,6 +83,10 @@ const TEST_RULES = [NO_STILL_TEST_NAME, REAL_SCROLL];
 const THEME_HELPERS =
   'Set the theme with storeTheme and assert it with expectTheme (test/utils/layout.ts).';
 const THEME_MECHANISM_FILES = ['test/utils/layout.ts', 'test/e2e/settings/theme.spec.ts'];
+
+const SHARED_WITH_API_ERRORS = {
+  'the short wait any failure may name (docs/wording.md)': ['Try again in a moment.'],
+};
 
 export const THEME_SYNTAX = [
   {selector: "ObjectExpression > Property[key.name='colorScheme']", message: THEME_HELPERS},
@@ -249,8 +254,11 @@ export default [
     // docs/wording.md, "Checking": tests are left out, since they quote the text they look for.
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/routeTree.gen.ts'],
-    plugins: {copy},
-    rules: {'copy/text': 'error'},
+    plugins: {copy, 'api-error-text': apiErrorText},
+    rules: {
+      'copy/text': 'error',
+      'api-error-text/from-contracts': ['error', {reasons: SHARED_WITH_API_ERRORS}],
+    },
   },
   {
     files: ['test/**/*.{ts,tsx}'],

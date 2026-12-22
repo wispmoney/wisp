@@ -63,8 +63,9 @@ By kind of text:
 ## API errors: two audiences
 
 - An error about the person's situation, such as a wrong password, a limit or a refused file, has one plain wording plus a code. People and AI agents read the same wording, and clients branch on the code. Both live in `packages/contracts`.
+- A text a screen shows in two parts has a title and a description (`ErrorCopy` in `packages/contracts/src/errors.ts`). `message` is the two joined. Word both so they fit a screen, an API client and an AI tool. The web app chooses the text by code and words only lost connections and general fallbacks itself.
 - An error about a malformed call, such as a missing field, a wrong type or a broken rule, is for whoever wrote the call. It names the field and the rule exactly and may use technical words.
 
 ## Checking
 
-Both apps' lint and CI's email check run `.github/scripts/copy-lint.mjs`, which checks part of this guide. A newly settled name goes into its `TERMS` and into this file or `GLOSSARY.md`. The lint covers `apps/web/src`, the API files `apps/api/eslint.config.js` lists and `packages/contracts/src`, never tests: they quote the text they look for, old wording included. The rest is checked in review, so read new text against this file before opening a PR.
+Both apps' lint and CI's email check run `.github/scripts/copy-lint.mjs`, which checks part of this guide. A newly settled name goes into its `TERMS` and into this file or `GLOSSARY.md`. The lint covers `apps/web/src`, the API files `apps/api/eslint.config.js` lists and `packages/contracts/src`, never tests: they quote the text they look for, old wording included. The web app's lint also refuses an API error's text written in `apps/web/src` (`apps/web/eslint-rules/api-error-text.js`). The rest is checked in review, so read new text against this file before opening a PR.

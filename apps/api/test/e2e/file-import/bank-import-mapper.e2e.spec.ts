@@ -27,6 +27,7 @@ import {createWorkbook, createZip} from '../../fixtures/statement-file.fixture';
 import {enableFileImportMapperE2e, getApp} from '../../setup/e2e.setup';
 import {createVerifiedAccount, expectInvalidField} from '../../utils/auth-utils';
 import {MAILPIT_API_URL} from '../../utils/email-utils';
+import {ORIGIN} from '../../utils/origin';
 
 const layoutRefusal = (
 	statusCode: number,
@@ -42,7 +43,6 @@ const layoutRefusal = (
 enableFileImportMapperE2e();
 const mapLayout = jest.spyOn(LayoutMapper.prototype, 'mapLayout');
 
-const ORIGIN = 'http://localhost:5173';
 const FIXTURES = join(__dirname, '../../fixtures/file-import');
 const DEBIT_CREDIT_CSV = readFileSync(join(FIXTURES, 'debit-credit-synthetic.csv'));
 const BALANCE_CSV = readFileSync(join(FIXTURES, 'balance-synthetic.csv'));
