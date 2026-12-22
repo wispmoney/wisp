@@ -254,14 +254,28 @@ describe('Leave out of totals', () => {
 			.patch('/bank-transactions/bulk-left-out-of-totals')
 			.send({filter: {search: 'Example Shop'}, leftOutOfTotals: true})
 			.expect(404, refusal(404, 'transaction_not_found'));
-		await agent
-			.patch('/bank-transactions/bulk-left-out-of-totals')
-			.send({transactionIds: [shop], filter: {search: 'Example Shop'}, leftOutOfTotals: true})
-			.expect(400);
-		await agent.patch(`/bank-transactions/${shop}/left-out-of-totals`).send({}).expect(400);
 
 		expect(await flags()).toEqual(before);
 		expect(before).toHaveLength(2);
 		expect(before.every(({leftOutOfTotals}) => !leftOutOfTotals)).toBe(true);
+	});
+
+	it.each<[string, (shop: string) => [string, object]]>([
+		[
+			'a selection given both by ids and by filter',
+			(shop) => [
+				'/bank-transactions/bulk-left-out-of-totals',
+				{transactionIds: [shop], filter: {search: 'Example Shop'}, leftOutOfTotals: true},
+			],
+		],
+		['a change without a choice', (shop) => [`/bank-transactions/${shop}/left-out-of-totals`, {}]],
+	])('refuses %s and writes nothing', async (_case, requestFor) => {
+		const {agent, shop} = await seed();
+		const before = await reads(agent);
+		const [path, body] = requestFor(shop);
+
+		await agent.patch(path).send(body).expect(400);
+
+		expect(await reads(agent)).toEqual(before);
 	});
 });
