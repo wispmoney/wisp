@@ -443,6 +443,17 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'text-busy-label', part: ':scope > span > span:nth-child(2)', both: {opacity: '1'}},
   ],
+  'Header button': [
+    {sample: 'header', both: {height: 44}, wide: {height: 36}, ...paint('color', ACTION)},
+    {sample: 'header-disabled', ...paint('color', INK_QUIET)},
+    {sample: 'header-busy', part: 'svg', both: {width: 16, height: 16}, ...paint('color', ACTION)},
+    {
+      sample: 'header-busy',
+      part: ':scope > span > span:last-child',
+      both: {justifyItems: 'center', position: 'absolute'},
+    },
+    {sample: 'header-busy', part: ':scope > span > span:first-child', both: {opacity: '0'}},
+  ],
   'Icon button': [
     {
       sample: 'icon',

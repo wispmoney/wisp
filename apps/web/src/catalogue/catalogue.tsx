@@ -527,6 +527,25 @@ export function Catalogue() {
             <Button variant='text'>Clear the search and every filter on this page</Button>
           </Specimen>
         </Specimens>
+
+        <h3 className='pt-8 pb-3 text-row'>Header</h3>
+        <Specimens>
+          <Specimen state='Default'>
+            <Button data-sample='header' variant='header'>
+              Undo
+            </Button>
+          </Specimen>
+          <Specimen state='Disabled'>
+            <Button data-sample='header-disabled' disabled variant='header'>
+              Undo
+            </Button>
+          </Specimen>
+          <Specimen state='Waiting'>
+            <Button data-sample='header-busy' busy variant='header'>
+              Undo
+            </Button>
+          </Specimen>
+        </Specimens>
       </Chapter>
 
       <Chapter id='icon-buttons' title='Icon buttons'>
