@@ -1,0 +1,12 @@
+{
+	"bank": "rabobank",
+	"format": "csv",
+	"exportYear": "July 2020",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": null,
+	"licence": "none stated (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Rabobank's Formaatbeschrijving CSV Creditcard v2.01, not a current export of the bank."
+}

@@ -1,0 +1,73 @@
+{
+	"format": "mt940",
+	"statements": [
+		{
+			"accountIban": "NL91ABNA0417164300",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": "1",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-03-11",
+				"amount": "2000.00"
+			},
+			"closingBalance": {
+				"date": "2026-04-27",
+				"amount": "776.00"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-03-12",
+					"valueDate": "2026-03-12",
+					"transactionDate": null,
+					"amount": "-17.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "1983.00",
+					"bankReference": "6000 IT-A06",
+					"counterpartyName": "EXAMPLE SHOP",
+					"counterpartyIban": null,
+					"remittanceInformation": "CARD PAYMENT",
+					"description": "CARD PAYMENT EXAMPLE SHOP?AMSTERDAM",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "000000000001"
+				},
+				{
+					"bookingDate": "2026-03-13",
+					"valueDate": "2026-03-13",
+					"transactionDate": null,
+					"amount": "-7.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "1976.00",
+					"bankReference": "6000 IT-A06",
+					"counterpartyName": "EXAMPLE CAFE",
+					"counterpartyIban": null,
+					"remittanceInformation": "CARD PAYMENT",
+					"description": "CARD PAYMENT EXAMPLE CAFE?AMSTERDAM",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "000000000002"
+				},
+				{
+					"bookingDate": "2026-04-27",
+					"valueDate": "2026-04-27",
+					"transactionDate": null,
+					"amount": "-1200.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "776.00",
+					"bankReference": "6091 BGINB",
+					"counterpartyName": "EXAMPLE HOUSING",
+					"counterpartyIban": null,
+					"remittanceInformation": "RENT APRIL",
+					"description": "RENT APRIL EXAMPLE HOUSING?AMSTERDAM",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "000000000003"
+				}
+			]
+		}
+	]
+}

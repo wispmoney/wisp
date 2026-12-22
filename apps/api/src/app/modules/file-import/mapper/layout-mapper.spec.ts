@@ -1,13 +1,12 @@
 import Anthropic from '@anthropic-ai/sdk';
 import {Logger} from '@nestjs/common';
-import {readFileSync} from 'node:fs';
 import {createServer} from 'node:http';
-import {join} from 'node:path';
 
 import type {AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
 import {ConfigurationService} from '@core/config/config.service';
 
 import {createWorkbook} from '../../../../../test/fixtures/statement-file.fixture';
+import {statementFile} from '../../../../../test/utils/import-files';
 import {sampleTable} from '../parsers/table-sample';
 import {LAYOUT_MAPPER_TIMEOUT_MS, LayoutMapper, LayoutMapperError} from './layout-mapper';
 import {
@@ -17,7 +16,7 @@ import {
 	toMapperInput,
 } from './layout-mapper.contract';
 
-const FIXTURE = readFileSync(join(__dirname, '../../../../../test/fixtures/file-import/debit-credit-synthetic.csv'));
+const FIXTURE = statementFile('any-bank/csv-debit-credit');
 const FIXTURE_CONTENT = [
 	'Example',
 	'Beispiel',
@@ -121,9 +120,7 @@ describe('LayoutMapper', () => {
 	it('sends a card statement workbook masked, its total line, holder and card number included', async () => {
 		const {mapper, create} = setup();
 		create.mockResolvedValue(reply(JSON.stringify(ANSWER)));
-		const workbook = readFileSync(
-			join(__dirname, '../../../../../test/fixtures/file-import/sj-prio-total-row-synthetic.xlsx'),
-		);
+		const workbook = statementFile('se/sj-prio/xlsx-total-row');
 
 		await mapper.mapLayout(toMapperInput(sampleTable(workbook)!), ACCOUNT_ID);
 
@@ -142,9 +139,7 @@ describe('LayoutMapper', () => {
 	it('sends text that spills past the header masked, in every cell it fills', async () => {
 		const {mapper, create} = setup();
 		create.mockResolvedValue(reply(JSON.stringify(ANSWER)));
-		const file = readFileSync(
-			join(__dirname, '../../../../../test/fixtures/file-import/livebank-spilling-text-synthetic.csv'),
-		);
+		const file = statementFile('at/livebank/csv-spilling-text');
 
 		await mapper.mapLayout(toMapperInput(sampleTable(file)!), ACCOUNT_ID);
 
@@ -266,21 +261,20 @@ describe('LayoutMapper', () => {
 });
 
 describe('LAYOUT_MAPPER_INSTRUCTIONS', () => {
-	const sent = (name: string) =>
-		toMapperInput(sampleTable(readFileSync(join(__dirname, '../../../../../test/fixtures/file-import', name)))!);
+	const sent = (id: string) => toMapperInput(sampleTable(statementFile(id))!);
 
 	it.each([
 		{
 			rule: 'labelled cells are description',
 			says: /cell that carries its own label before a colon[^.]*\) is description, never counterpartyName or counterpartyAccount\./,
-			fixture: 'pko-labelled-cells-synthetic.csv',
+			fixture: 'pl/pko-bp/csv-labelled-cells',
 			cue: (input: ReturnType<typeof sent>) => [input.header?.[7], input.rows[0][7]],
 			shows: ['', 'Aaaaa aaaaaaaa: Aaaaaaa Aaaaaaa'],
 		},
 		{
 			rule: "source and target account columns are not the holder's account",
 			says: /Source and target account columns, between which the holder's account moves with the direction[^:]*: neither is account\./,
-			fixture: 'pekao-source-target-synthetic.csv',
+			fixture: 'pl/pekao/csv-source-target',
 			cue: (input: ReturnType<typeof sent>) => [...(input.header?.slice(4, 6) ?? []), input.columns[5].sameValue],
 			shows: ['Rachunek źródłowy', 'Rachunek docelowy', false],
 		},

@@ -1,0 +1,56 @@
+{
+	"format": "mt940",
+	"statements": [
+		{
+			"accountIban": null,
+			"accountOtherId": "37040044/0532013000",
+			"accountCurrency": "EUR",
+			"sequenceNumber": "1",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-10-05",
+				"amount": "100.00"
+			},
+			"closingBalance": {
+				"date": "2026-10-06",
+				"amount": "78.00"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-10-05",
+					"valueDate": "2026-10-05",
+					"transactionDate": null,
+					"amount": "-10.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "90.00",
+					"bankReference": "NONREF",
+					"counterpartyName": "EXAMPLE SHOP",
+					"counterpartyIban": null,
+					"remittanceInformation": "Example Shop",
+					"description": "KARTENZAHLUNG Example Shop",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-06",
+					"valueDate": "2026-10-06",
+					"transactionDate": null,
+					"amount": "-12.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "78.00",
+					"bankReference": "NONREF",
+					"counterpartyName": "EXAMPLE CAFE",
+					"counterpartyIban": null,
+					"remittanceInformation": "Example Cafe",
+					"description": "KARTENZAHLUNG Example Cafe",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

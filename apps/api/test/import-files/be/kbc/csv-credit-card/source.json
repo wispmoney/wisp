@@ -1,0 +1,18 @@
+{
+	"bank": "kbc",
+	"format": "csv",
+	"exportYear": "2020",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "test/test-data/export_KBC-Mastercard Business Essential_20200204_1604.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Purchase date (`datum verrichting`) and settlement date (`Datum verrekening`); also the example of the `kbc-be-creditcard` layout."
+}

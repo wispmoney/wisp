@@ -1,0 +1,68 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "targobank",
+			"accountIban": "DE02300209000106531065",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-10-03",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-12.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Echtzeitüberweisung   EXAMPLE FRIEND   DE02120300000000202051   Pizza",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-02",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "2500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Gutschrift   EXAMPLE EMPLOYER GMBH   Gehalt Oktober",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-01",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-1060.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Lastschrift   EXAMPLE ENERGY AG   Abschlag Oktober",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

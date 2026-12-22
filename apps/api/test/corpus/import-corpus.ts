@@ -270,7 +270,7 @@ function compareRows(rows: FlatRow[], truth: Truth): string[] {
 	return [...problems].map(([field, count]) => `${field}: ${count} row(s)`);
 }
 
-function compareBalances(balances: Map<string, string | null>, closing: Record<string, string>) {
+export function compareBalances(balances: Map<string, string | null>, closing: Record<string, string>) {
 	const wrong: string[] = [];
 	for (const [key, expected] of Object.entries(closing)) {
 		const [account, currency] = splitKey(key);
@@ -284,7 +284,7 @@ function compareBalances(balances: Map<string, string | null>, closing: Record<s
 	return {checked: Object.keys(closing).length, wrong};
 }
 
-const TRUTH_NO_ACCOUNT = 'None';
+export const TRUTH_NO_ACCOUNT = 'None';
 
 function splitKey(key: string): [string, string] {
 	const at = key.lastIndexOf('|');
@@ -293,7 +293,7 @@ function splitKey(key: string): [string, string] {
 
 type StoredRow = MatchExistingRow & {bookingDate: string | null; numbering: string; importId: string};
 
-class AccountStore {
+export class AccountStore {
 	private readonly accounts = new Map<string, {rows: StoredRow[]; closings: StatementBalance[]}>();
 	private imports = 0;
 

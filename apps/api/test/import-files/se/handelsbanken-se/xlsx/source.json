@@ -1,0 +1,18 @@
+{
+	"bank": "handelsbanken-se",
+	"format": "xlsx",
+	"exportYear": "2025",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/gurkodil/ofxstatement-handelsbanken",
+			"commit": "c7c7aa0ad7e1cc4670a000e6cf74a4c0b16cb966",
+			"path": "tests/transactions.xlsx"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Five lines above the header, dates as text, amounts and balances as numbers."
+}

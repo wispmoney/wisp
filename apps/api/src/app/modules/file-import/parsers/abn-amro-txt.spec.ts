@@ -1,10 +1,8 @@
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-
+import {statementFile} from '../../../../../test/utils/import-files';
 import {parseAbnAmroTxt} from './abn-amro-txt';
 import {ParseRefusal} from './parse-result';
 
-const FILE = readFileSync(join(__dirname, '../../../../../test/fixtures/file-import/TXT260305120000.TAB'));
+const FILE = statementFile('nl/abn-amro/txt');
 
 describe('parseAbnAmroTxt', () => {
 	it('refuses a row whose balance before plus its amount is not its balance after', () => {

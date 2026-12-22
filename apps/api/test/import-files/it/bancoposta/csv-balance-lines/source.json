@@ -1,0 +1,18 @@
+{
+	"bank": "bancoposta",
+	"format": "csv",
+	"exportYear": "2018",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/lorenzogiudici5/ofxstatement-bancoposta",
+			"commit": "5b14fb1d26a45ce4f0101bf53c4744f615472dcc",
+			"path": "tests/samples/bancoposta.csv"
+		}
+	],
+	"licence": "GPL-3.0 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The opening and closing balance as the table's first and last lines, without a value date."
+}

@@ -1,0 +1,195 @@
+{
+	"format": "mt940",
+	"statements": [
+		{
+			"accountIban": "NL91ABNA0417164300",
+			"accountOtherId": null,
+			"servicerBic": "ABNANL2A",
+			"accountCurrency": "EUR",
+			"sequenceNumber": "6101",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-03-01",
+				"amount": "1000.00"
+			},
+			"closingBalance": {
+				"date": "2026-03-02",
+				"amount": "2637.50"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": "2026-03-01",
+					"transactionDate": null,
+					"amount": "-12.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "987.50",
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "BEA, BETAALPAS                   BAKKERIJ VOORBEELD,PAS001        NR:TEST01, 01.03.26/09:14        EXAMPLESTAD",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": "2026-03-02",
+					"transactionDate": null,
+					"amount": "-850.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "137.50",
+					"bankReference": null,
+					"counterpartyName": "VERHUURDER VOORBEELD BV",
+					"counterpartyIban": "NL44RABO0123456789",
+					"remittanceInformation": "HUUR MAART",
+					"description": "/TRTP/SEPA OVERBOEKING/IBAN/NL44RABO0123456789/BIC/RABONL2U/NAME/VERHUURDER VOORBEELD BV/REMI/HUUR MAART/EREF/NOTPROVIDED",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": "2026-03-02",
+					"transactionDate": null,
+					"amount": "2500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": "2637.50",
+					"bankReference": null,
+					"counterpartyName": "WERKGEVER EXAMPLE NV",
+					"counterpartyIban": "NL39RABO0300065264",
+					"remittanceInformation": "SALARIS FEBRUARI & BONUS",
+					"description": "/TRTP/SEPA OVERBOEKING/IBAN/NL39RABO0300065264/BIC/RABONL2U/NAME/WERKGEVER EXAMPLE NV/REMI/SALARIS FEBRUARI & BONUS/EREF/SAL-2026-02",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "SAL-2026-02"
+				}
+			]
+		},
+		{
+			"accountIban": "NL91ABNA0417164300",
+			"accountOtherId": null,
+			"servicerBic": "ABNANL2A",
+			"accountCurrency": "EUR",
+			"sequenceNumber": "6102",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-03-02",
+				"amount": "2637.50"
+			},
+			"closingBalance": {
+				"date": "2026-03-04",
+				"amount": "2570.56"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-03-04",
+					"valueDate": "2026-03-03",
+					"transactionDate": null,
+					"amount": "-12.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "2625.00",
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "BEA, BETAALPAS                   BAKKERIJ VOORBEELD,PAS001        NR:TEST01, 03.03.26/09:20        EXAMPLESTAD",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-04",
+					"valueDate": "2026-03-03",
+					"transactionDate": null,
+					"amount": "-12.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "2612.50",
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "BEA, BETAALPAS                   BAKKERIJ VOORBEELD,PAS001        NR:TEST01, 03.03.26/09:20        EXAMPLESTAD",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-04",
+					"valueDate": "2026-03-04",
+					"transactionDate": null,
+					"amount": "-39.99",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "2572.51",
+					"bankReference": null,
+					"counterpartyName": "SPORTSCHOOL EXAMPLE",
+					"counterpartyIban": "NL93RABO0987654321",
+					"remittanceInformation": "CONTRIBUTIE MAART",
+					"description": "/TRTP/SEPA INCASSO ALGEMEEN DOORLOPEND/CSID/NL00ZZZ000000000000/NAME/SPORTSCHOOL EXAMPLE/MARF/TEST-MANDATE-1/REMI/CONTRIBUTIE MAART/IBAN/NL93RABO0987654321/BIC/RABONL2U/EREF/E2E-TEST-0003",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "E2E-TEST-0003"
+				},
+				{
+					"bookingDate": "2026-03-04",
+					"valueDate": "2026-03-04",
+					"transactionDate": null,
+					"amount": "-1.95",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "2570.56",
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "ABN AMRO BANK N.V.               BASIC PACKAGE          1,95",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		},
+		{
+			"accountIban": "NL91ABNA0417164300",
+			"accountOtherId": null,
+			"servicerBic": "ABNANL2A",
+			"accountCurrency": "EUR",
+			"sequenceNumber": "6103",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-03-04",
+				"amount": "2570.56"
+			},
+			"closingBalance": {
+				"date": "2026-03-05",
+				"amount": "2545.61"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-03-05",
+					"valueDate": "2026-03-05",
+					"transactionDate": null,
+					"amount": "-24.95",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "2545.61",
+					"bankReference": null,
+					"counterpartyName": "WEBWINKEL VOORBEELD VIA BETAALDIENST",
+					"counterpartyIban": "NL20INGB0001234567",
+					"remittanceInformation": "BESTELLING 1001 EXAMPLE.TEST",
+					"description": "SEPA IDEAL                       IBAN: NL20INGB0001234567        BIC: INGBNL2A                    NAAM: WEBWINKEL VOORBEELD VIA BETAALDIENST                         OMSCHRIJVING: BESTELLING 1001 EXAMPLE.TEST         KENMERK: 05-03-2026 10:15 0000000000000001",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

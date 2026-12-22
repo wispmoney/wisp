@@ -1,0 +1,23 @@
+{
+	"bank": "handelsbanken-se",
+	"format": "mt940",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://www.handelsbanken.com/tron/xgpu/info/contents/v1/document/",
+			"commit": null,
+			"path": "72-111418 to 72-111449"
+		},
+		{
+			"link": "https://www.handelsbanken.com/tron/xgpu/info/contents/v1/document/",
+			"commit": null,
+			"path": "72-111415"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Handelsbanken's single-slash `/ORDP/name?city` on credits and `/BENM/name?account` on debits, one field starting `REMI/` without its slash, as in Handelsbanken's MT940E and MT940XS example files (SE, NO, NL, UK; documents 72-111418 to 72-111449) and its MT940E guide (72-111415); the account is the published example `SE4550000000058398257466`."
+}

@@ -1,30 +1,25 @@
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
 
 import {CamtEntry, CamtStatement, EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../fixtures/statement-file.fixture';
+import {statementFile} from './import-files';
 
-export const statementFile = (name: string) => readFileSync(join(__dirname, '../fixtures/file-import', name));
-
-export const ARCHIVE = statementFile('camt053-synthetic.zip');
-export const STATEMENT_FILES = ['020326', '030326', '040326'].map((day) =>
-	statementFile(`0417164300_99999999_${day}000000.xml`),
-);
-export const CAMT_FILES = [...STATEMENT_FILES, statementFile('0417164300_99999999_050326000000.xml')];
-export const MT940_FILE = statementFile('MT940260305120000.STA');
-export const TXT_FILE = statementFile('TXT260305120000.TAB');
-export const REVOLUT_CSV = statementFile('account-statement_2026-03-01_2026-03-05_en-gb_a0b1c2.csv');
-export const REVOLUT_XLSX = statementFile('account-statement_2026-03-01_2026-03-05_en-gb_a0b1c2.xlsx');
-export const RABOBANK_CSV = statementFile('rabobank-synthetic.csv');
-export const OFX_FILE = statementFile('ofx-sgml-synthetic.ofx');
-export const ING_CSV = statementFile('ing-synthetic.csv');
-export const CROSS_NUMBERING_CAMT = statementFile('cross-numbering-camt-synthetic.xml');
-export const CROSS_NUMBERING_MT940 = statementFile('cross-numbering-mt940-synthetic.sta');
-export const NONREF_CAMT = statementFile('nonref-camt-synthetic.xml');
-export const TYPE_CODE_MT940 = statementFile('type-code-reference-mt940-synthetic.sta');
-export const BANK_CODE_OFX = statementFile('bank-code-account-ofx-synthetic.ofx');
-export const BANK_CODE_OTHER_ROWS_OFX = statementFile('bank-code-account-other-rows-ofx-synthetic.ofx');
-export const BLZ_MT940 = statementFile('blz-account-mt940-synthetic.sta');
+export const ARCHIVE = statementFile('nl/abn-amro/camt-archive');
+export const STATEMENT_FILES = ['02', '03', '04'].map((day) => statementFile(`nl/abn-amro/camt-2026-03-${day}`));
+export const CAMT_FILES = [...STATEMENT_FILES, statementFile('nl/abn-amro/camt-2026-03-05')];
+export const MT940_FILE = statementFile('nl/abn-amro/mt940');
+export const TXT_FILE = statementFile('nl/abn-amro/txt');
+export const REVOLUT_CSV = statementFile('lt/revolut/csv');
+export const REVOLUT_XLSX = statementFile('lt/revolut/xlsx');
+export const RABOBANK_CSV = statementFile('nl/rabobank/csv');
+export const OFX_FILE = statementFile('any-bank/ofx-sgml');
+export const ING_CSV = statementFile('nl/ing-nl/csv-9-columns');
+export const CROSS_NUMBERING_CAMT = statementFile('nl/ing-nl/cross-numbering-camt');
+export const CROSS_NUMBERING_MT940 = statementFile('nl/ing-nl/cross-numbering-mt940');
+export const NONREF_CAMT = statementFile('any-bank/camt-nonref-references');
+export const TYPE_CODE_MT940 = statementFile('any-bank/mt940-type-code-references');
+export const BANK_CODE_OFX = statementFile('any-bank/ofx-bank-code-account');
+export const BANK_CODE_OTHER_ROWS_OFX = statementFile('any-bank/ofx-bank-code-account-other-rows');
+export const BLZ_MT940 = statementFile('any-bank/mt940-blz-account');
 
 // Enable Banking: hashes an IBAN account's identification in this shape.
 export const EXAMPLE_IBAN_HASH = [

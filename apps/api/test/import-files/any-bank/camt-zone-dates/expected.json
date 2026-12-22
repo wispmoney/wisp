@@ -1,0 +1,56 @@
+{
+	"format": "camt053",
+	"statements": [
+		{
+			"accountIban": "CH9300762011623852957",
+			"accountOtherId": null,
+			"accountCurrency": "CHF",
+			"sequenceNumber": "7",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-10-01",
+				"amount": "0.95"
+			},
+			"closingBalance": {
+				"date": "2026-10-01",
+				"amount": "100.64"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-10-01",
+					"valueDate": "2026-10-01",
+					"transactionDate": null,
+					"amount": "-0.21",
+					"creditDebitIndicator": "DBIT",
+					"currency": "CHF",
+					"balanceAfter": null,
+					"bankReference": "EXAMPLE-REF-1",
+					"counterpartyName": "Example Bank Fees",
+					"counterpartyIban": null,
+					"remittanceInformation": "Account fee",
+					"description": null,
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-01",
+					"valueDate": "2026-10-01",
+					"transactionDate": null,
+					"amount": "99.90",
+					"creditDebitIndicator": "CRDT",
+					"currency": "CHF",
+					"balanceAfter": null,
+					"bankReference": "EXAMPLE-REF-2",
+					"counterpartyName": "Example Customer AG",
+					"counterpartyIban": null,
+					"remittanceInformation": "Invoice 1001",
+					"description": null,
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,18 @@
+{
+	"bank": "finecobank",
+	"format": "csv",
+	"exportYear": "2021",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/BananaAccounting/Italia",
+			"commit": "ff4c44ca1ba7a9e1f27b84076308b16aa076baed",
+			"path": "ImportExtensions/finecobank/test/testcases/ch.banana.filter.import.finecobank#example_01.csv"
+		}
+	],
+	"licence": "Apache-2.0 (file headers; facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Tab-separated, account lines above the header among lines of a space, Entrate and Uscite (negative), Stato and Moneymap."
+}

@@ -1,0 +1,40 @@
+{
+	"format": "camt053",
+	"statements": [
+		{
+			"accountIban": "NL91ABNA0417164300",
+			"accountOtherId": null,
+			"servicerBic": "ABNANL2A",
+			"accountCurrency": "EUR",
+			"sequenceNumber": "64",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-03-05",
+				"amount": "2570.56"
+			},
+			"closingBalance": {
+				"date": "2026-03-05",
+				"amount": "2545.61"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-03-05",
+					"valueDate": "2026-03-05",
+					"transactionDate": null,
+					"amount": "-24.95",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "2545.61",
+					"bankReference": "6064000000000001",
+					"counterpartyName": "Webwinkel Voorbeeld via Betaaldienst",
+					"counterpartyIban": "NL20INGB0001234567",
+					"remittanceInformation": "Bestelling 1001 example.test",
+					"description": "SEPA iDEAL                       IBAN: NL20INGB0001234567        BIC: INGBNL2A                    Naam: Webwinkel Voorbeeld via Betaaldienst                         Omschrijving: Bestelling 1001 example.test         Kenmerk: 05-03-2026 10:15 0000000000000001",
+					"bankTransactionCode": "ICDT",
+					"bankTransactionSubCode": "ESCT",
+					"referenceNumber": "05-03-2026 10:15 0000000000000001"
+				}
+			]
+		}
+	]
+}

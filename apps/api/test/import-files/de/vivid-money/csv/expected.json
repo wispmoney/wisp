@@ -1,0 +1,82 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "vivid",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-10-01",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-23.40",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Shop",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Card payment 1234",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-02",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "2500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Employer GmbH",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Gehalt Oktober",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			],
+			"bank": "Vivid Money"
+		},
+		{
+			"layout": "vivid",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "USD",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-10-05",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-4.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "USD",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Cafe",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Card payment 1234",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			],
+			"bank": "Vivid Money"
+		}
+	]
+}

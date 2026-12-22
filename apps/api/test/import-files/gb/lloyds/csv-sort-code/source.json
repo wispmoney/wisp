@@ -1,0 +1,18 @@
+{
+	"bank": "lloyds",
+	"format": "csv",
+	"exportYear": "2017",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/adept/full-fledged-hledger",
+			"commit": "49b40c4b02b21fd7dee83ce2c25496aabe581d05",
+			"path": "08-mortgage/import/lloyds/in/99966633_20171223_1844.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Sort code and account number in two columns, no IBAN."
+}
