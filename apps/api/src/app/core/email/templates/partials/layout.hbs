@@ -30,6 +30,7 @@
       p.email-small { color: {{@light.inkQuiet}}; font-size: 13px; line-height: 20px; }
       p.email-copy-link { margin-top: 24px; }
       a.email-quiet-link { color: {{@light.inkQuiet}}; text-decoration: underline; }
+      a.email-action-link { color: {{@light.action}}; margin-right: 12px; text-decoration: underline; }
       .email-copy-link a { word-break: break-all; }
 
       .email-button {
@@ -63,6 +64,7 @@
         .email-logo, h1 { color: {{@dark.ink}} !important; }
         p { color: {{@dark.inkSoft}} !important; }
         p.email-note, p.email-small, a.email-quiet-link { color: {{@dark.inkQuiet}} !important; }
+        a.email-action-link { color: {{@dark.action}} !important; }
         .email-button a { color: {{@dark.onAction}} !important; }
       }
 
@@ -73,6 +75,7 @@
       [data-ogsc] .email-code, [data-ogsc] .email-logo, [data-ogsc] h1 { color: {{@dark.ink}} !important; }
       [data-ogsc] p { color: {{@dark.inkSoft}} !important; }
       [data-ogsc] p.email-note, [data-ogsc] p.email-small, [data-ogsc] a.email-quiet-link { color: {{@dark.inkQuiet}} !important; }
+      [data-ogsc] a.email-action-link { color: {{@dark.action}} !important; }
       [data-ogsc] .email-button a { color: {{@dark.onAction}} !important; }
     </style>
     <!--[if mso]>
@@ -120,7 +123,7 @@
                     <tr>
                       <td class="email-footer" style="padding-top:18px;">
                         <p class="email-small">Wisp sent this email about your account. Questions? Email support@wispmoney.com.</p>
-                        <p class="email-small"><a href="{{@officialAddressesUrl}}" class="email-quiet-link">Wisp's official addresses</a></p>
+                        <p class="email-small">{{#if footerActionUrl}}<a href="{{footerActionUrl}}" class="email-action-link">{{footerActionText}}</a> {{/if}}<a href="{{@officialAddressesUrl}}" class="email-quiet-link">Wisp's official addresses</a></p>
                       </td>
                     </tr>
                   </table>
