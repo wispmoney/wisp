@@ -67,7 +67,7 @@ import {savedDataStatus} from '@/utils/query-status';
 
 import {useBulkEdit} from '../hooks/use-bulk-edit';
 import {useExportView} from '../hooks/use-export-view';
-import {useMenuUndo} from '../hooks/use-undo-bulk-edit';
+import {UNDO_LAST_BULK_EDIT, useMenuUndo} from '../hooks/use-undo-bulk-edit';
 import {type Chip, chipsOf} from '../utils/chips';
 import type {Facet} from '../utils/facets';
 import type {BulkPicks} from './bulk/bulk-draft';
@@ -651,7 +651,7 @@ function MoreMenu({
           disabled={!online || lastBulkEdit.isUndoing}
           onSelect={lastBulkEdit.undo}
         >
-          Undo last bulk edit
+          {UNDO_LAST_BULK_EDIT}
         </MenuItem>
       )}
       <MenuItem icon={<ListChecks />} disabled={isEmpty || !canSelect} onSelect={onSelect}>

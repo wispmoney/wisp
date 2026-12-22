@@ -77,7 +77,7 @@ function SampleBar({
         onAll={() => setIsAll(true)}
         onNone={() => setIsAll(false)}
         onCancel={() => undefined}
-        className='static!'
+        isFloating={false}
         {...props}
       >
         {children ?? <BarAction icon={<Shapes />}>Category</BarAction>}

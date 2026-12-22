@@ -3,6 +3,7 @@ import {CircleCheck, CircleSlash2, RotateCw, Shapes, Tag} from 'lucide-react';
 import {type Dispatch, type Ref, type SetStateAction, useEffect, useRef} from 'react';
 
 import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
+import {WidestLabel} from '@/components/core/widest-label';
 import {useIsOnline} from '@/hooks/use-connection';
 
 import type {BulkSave} from '../../hooks/use-bulk-edit';
@@ -16,19 +17,6 @@ export type BulkSheetState = {
   draft: BulkDraft;
   opener: HTMLElement;
 };
-
-function shareBarHeight(wrapper: HTMLDivElement) {
-  const {style} = document.body;
-  const bar = wrapper.firstElementChild as HTMLElement;
-  const observer = new ResizeObserver(() =>
-    style.setProperty('--spacing-bar-height', `${bar.offsetHeight}px`),
-  );
-  observer.observe(bar);
-  return () => {
-    observer.disconnect();
-    style.removeProperty('--spacing-bar-height');
-  };
-}
 
 function SaveState({
   save,
@@ -131,41 +119,36 @@ export function BulkEditing({
   return (
     <>
       {isPicking && (
-        <div ref={shareBarHeight} data-selection-bar className='contents'>
-          <SelectionBar
-            label='Selected transactions'
-            selected={save.sent?.selected ?? shown.selected}
-            matching={shown.matching}
-            isAll={picks.filters !== null}
-            onAll={onAll}
-            onNone={onNone}
-            cancelRef={cancelRef}
-            isCancelDisabled={isLocked && save.phase !== 'unreachable'}
-            onCancel={() => {
-              save.giveUp();
-              onEnd();
-            }}
-            instead={
-              isLocked && <SaveState ref={saveState} save={save} isSheetOpen={isSheetOpen} />
-            }
+        <SelectionBar
+          label='Selected transactions'
+          selected={save.sent?.selected ?? shown.selected}
+          matching={shown.matching}
+          isAll={picks.filters !== null}
+          onAll={onAll}
+          onNone={onNone}
+          cancelRef={cancelRef}
+          isCancelDisabled={isLocked && save.phase !== 'unreachable'}
+          onCancel={() => {
+            save.giveUp();
+            onEnd();
+          }}
+          instead={isLocked && <SaveState ref={saveState} save={save} isSheetOpen={isSheetOpen} />}
+        >
+          <BarAction icon={<Shapes aria-hidden />} {...action('category')}>
+            Category
+          </BarAction>
+          <BarAction icon={<Tag aria-hidden />} {...action('tags')}>
+            Tag
+          </BarAction>
+          <BarAction
+            icon={countAgain ? <CircleCheck aria-hidden /> : <CircleSlash2 aria-hidden />}
+            {...action('totals')}
           >
-            <BarAction icon={<Shapes aria-hidden />} {...action('category')}>
-              Category
-            </BarAction>
-            <BarAction icon={<Tag aria-hidden />} {...action('tags')}>
-              Tag
-            </BarAction>
-            <BarAction
-              icon={countAgain ? <CircleCheck aria-hidden /> : <CircleSlash2 aria-hidden />}
-              {...action('totals')}
-            >
-              <span className='grid justify-items-start *:col-start-1 *:row-start-1'>
-                <span className={countAgain ? undefined : 'invisible'}>Count again</span>
-                <span className={countAgain ? 'invisible' : undefined}>Leave out</span>
-              </span>
-            </BarAction>
-          </SelectionBar>
-        </div>
+            <WidestLabel labels={['Leave out', 'Count again']} className='justify-items-start'>
+              {countAgain ? 'Count again' : 'Leave out'}
+            </WidestLabel>
+          </BarAction>
+        </SelectionBar>
       )}
       {sheet && draft && (
         <BulkSheet

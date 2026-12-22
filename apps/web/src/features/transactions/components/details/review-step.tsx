@@ -24,7 +24,7 @@ import {formatCurrency} from '@/utils/format-currency';
 
 import {correctionFailure} from '../../utils/details';
 import {shortDate, signedAmount} from '../../utils/lines';
-import {CategoryChoiceMark} from './category-step';
+import {CategoryChoiceMark, ChosenCategory} from './category-step';
 import {CommitButton} from './commit-button';
 import {useMonthSpending} from './use-month-spending';
 
@@ -53,18 +53,10 @@ export function ReviewStep({
     onTick(on ? [...ticked, id] : ticked.filter((other) => other !== id));
   return (
     <div className='flex flex-col gap-5' inert={busy || undefined}>
-      <div className='flex items-center gap-3 pt-1'>
-        <CategoryChoiceMark category={category} size='row' />
-        <span className='min-w-0'>
-          <span className='block font-display text-target text-ink'>
-            {formatBankTransactionCategory(category)}
-          </span>
-          <span className='mt-0.5 block truncate text-detail text-ink-quiet'>
-            {resolveBankTransactionDisplayTitle(transaction)} ·{' '}
-            {formatBankTransactionDate(transaction.date)}
-          </span>
-        </span>
-      </div>
+      <ChosenCategory category={category}>
+        {resolveBankTransactionDisplayTitle(transaction)} ·{' '}
+        {formatBankTransactionDate(transaction.date)}
+      </ChosenCategory>
       <EffectPreview
         transaction={transaction}
         category={category}

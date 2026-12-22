@@ -6,11 +6,12 @@ import {PreviewRow} from '@/components/core/preview-row';
 import {Switch} from '@/components/core/switch';
 import {loadFailureText} from '@/components/shared/load-failure';
 import {formatBankTransactionCategory} from '@/features/banking/utils/formatters';
+import {useReadFailure} from '@/hooks/use-read-failure';
 import {cn} from '@/utils/cn';
 
 import {shortDate, signedAmount} from '../../utils/lines';
-import {CategoryChoiceMark} from '../details/category-step';
-import type {BulkDraft} from './bulk-draft';
+import {CategoryChoiceMark, ChosenCategory} from '../details/category-step';
+import {type BulkDraft, similarToChange} from './bulk-draft';
 import {Scope} from './scope';
 
 type Similar = BankTransactionBulkCategoryPreview['transactions'];
@@ -39,42 +40,38 @@ export function BulkReviewStep({
 }) {
   const {transactions: similar = [], total = 0} = preview.data ?? {};
   const older = total - similar.length;
+  const changing = similarToChange(draft, preview.data);
+  const failure = useReadFailure(preview);
   return (
     <div className='flex flex-col'>
-      <div className='flex items-center gap-3 pt-1 pb-3'>
-        <CategoryChoiceMark category={draft.category} size='row' />
-        <span className='min-w-0'>
-          <span className='block font-display text-target text-ink'>
-            {formatBankTransactionCategory(draft.category)}
-          </span>
-          <Scope draft={draft} selected={preview.data?.selected} />
-        </span>
-      </div>
-      <div className='grid border-t border-rule *:col-start-1 *:row-start-1'>
+      <ChosenCategory category={draft.category}>
+        <Scope draft={draft} selected={preview.data?.selected} />
+      </ChosenCategory>
+      <div className='mt-2 grid border-t border-rule *:col-start-1 *:row-start-1'>
         <div
-          className={cn(preview.isError && 'invisible')}
-          inert={preview.isError || undefined}
+          className={cn(failure && 'invisible')}
+          inert={failure !== null || undefined}
           aria-busy={preview.isPending || undefined}
         >
           <Switch
             label='Include similar transactions'
             detail={preview.isPending ? LOOKING : similarDetail(similar, total)}
-            checked={draft.includesSimilar}
+            checked={draft.includesSimilar && (preview.isPending || similar.length > 0)}
             disabled={similar.length === 0}
             onCheckedChange={onIncludeSimilar}
           />
         </div>
-        {preview.isError && (
+        {failure && (
           <FailedRead
-            text={loadFailureText("Couldn't find similar transactions", preview.error)}
+            text={loadFailureText("Couldn't find similar transactions", failure)}
             onRetry={() => preview.refetch()}
           />
         )}
       </div>
-      {draft.includesSimilar && similar.length > 0 && (
+      {changing.length > 0 && (
         <>
           <ul aria-label='Similar transactions'>
-            {similar.map((row) => (
+            {changing.map((row) => (
               <li key={row.id}>
                 <PreviewRow
                   leading={<CategoryChoiceMark category={row.category} size='preview' />}

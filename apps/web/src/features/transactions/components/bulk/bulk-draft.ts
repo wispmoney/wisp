@@ -1,5 +1,6 @@
 import type {
   BankTransaction,
+  BankTransactionBulkCategoryPreview,
   BankTransactionBulkSelection,
   BankTransactionCategory,
   Tag,
@@ -36,6 +37,11 @@ export const mayDifferInTotals = (picks: BulkPicks) =>
 
 export const taggedRows = ({rows}: BulkPicks, tag: Tag) =>
   rows.filter(({tags}) => tags.some(({id}) => id === tag.id)).length;
+
+export const similarToChange = (
+  {includesSimilar}: BulkDraft,
+  preview: BankTransactionBulkCategoryPreview | undefined,
+) => (includesSimilar && preview ? preview.transactions : []);
 
 export const newDraft = (picks: BulkPicks, step: BulkStep): BulkDraft => ({
   ...picks,

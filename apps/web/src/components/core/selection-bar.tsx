@@ -3,6 +3,8 @@ import type {ComponentProps, ReactNode, Ref} from 'react';
 
 import {cn} from '@/utils/cn';
 
+import {WidestLabel} from './widest-label';
+
 const BAR_BUTTON = cn(
   'inline-flex min-h-touch cursor-pointer items-center justify-center gap-bar-gap rounded-bar-action text-bar text-ink',
   'hit-area press transition-[background-color,color,scale,opacity] duration-press hover-fill disabled:cursor-default aria-disabled:cursor-default',
@@ -68,8 +70,17 @@ export function BarState({
   );
 }
 
-const WIDEST =
-  'grid before:invisible before:col-start-1 before:row-start-1 before:h-0 before:content-[attr(data-widest)] after:invisible after:col-start-1 after:row-start-1 after:h-0 after:content-[attr(data-other)] *:col-start-1 *:row-start-1';
+function shareHeight(bar: HTMLDivElement) {
+  const {style} = document.body;
+  const observer = new ResizeObserver(() =>
+    style.setProperty('--spacing-bar-height', `${bar.offsetHeight}px`),
+  );
+  observer.observe(bar);
+  return () => {
+    observer.disconnect();
+    style.removeProperty('--spacing-bar-height');
+  };
+}
 
 type SelectionBarProps = {
   label: string;
@@ -83,7 +94,7 @@ type SelectionBarProps = {
   instead?: ReactNode;
   children: ReactNode;
   cancelRef?: Ref<HTMLButtonElement>;
-  className?: string;
+  isFloating?: boolean;
 };
 
 export function SelectionBar({
@@ -98,15 +109,17 @@ export function SelectionBar({
   instead,
   children,
   cancelRef,
-  className,
+  isFloating = true,
 }: SelectionBarProps) {
   const replaced = Boolean(instead);
   const all = `All ${matching.toLocaleString()}`;
   return (
     <div
+      ref={isFloating ? shareHeight : undefined}
+      data-selection-bar={isFloating ? '' : undefined}
       role='group'
       aria-label={label}
-      className={cn('selection-bar z-20 font-text text-ink', className)}
+      className={cn('selection-bar z-20 font-text text-ink', !isFloating && 'static!')}
     >
       <div className='flex items-center wide:gap-1'>
         <button
@@ -119,12 +132,10 @@ export function SelectionBar({
         >
           <X aria-hidden />
         </button>
-        <span
-          role='status'
-          data-widest={`${Math.max(matching, selected).toLocaleString()} selected`}
-          className={cn(WIDEST, 'mr-auto text-bar-count tabular-nums')}
-        >
-          <span>{selected.toLocaleString()} selected</span>
+        <span role='status' className='mr-auto text-bar-count tabular-nums'>
+          <WidestLabel labels={[`${Math.max(matching, selected).toLocaleString()} selected`]}>
+            {selected.toLocaleString()} selected
+          </WidestLabel>
         </span>
         <button
           type='button'
@@ -135,13 +146,12 @@ export function SelectionBar({
             replaced && 'invisible',
           )}
         >
-          <span
-            data-widest={all}
-            data-other='Clear'
-            className={cn(WIDEST, 'justify-items-end wide:justify-items-center')}
+          <WidestLabel
+            labels={[all, 'Clear']}
+            className='justify-items-end wide:justify-items-center'
           >
-            <span>{isAll ? 'Clear' : all}</span>
-          </span>
+            {isAll ? 'Clear' : all}
+          </WidestLabel>
         </button>
       </div>
       <div className='grid border-rule max-wide:border-t max-wide:pt-1 wide:border-l wide:pl-2.5'>

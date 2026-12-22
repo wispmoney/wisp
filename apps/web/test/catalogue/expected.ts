@@ -856,6 +856,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'search-list', part: 'input', both: {fontSize: 16}, wide: {fontSize: 14.72}},
     {sample: 'search-list', part: 'label svg', both: {width: 18, height: 18}},
+    {
+      sample: 'search-loading',
+      part: '[role=status] > span:last-child',
+      both: {height: 51},
+      wide: {height: 44},
+    },
   ],
   Fields: [
     {

@@ -9,6 +9,7 @@ const SIZES = {
   dated: 'size-dated-mark',
   effect: 'size-effect-mark',
   preview: 'size-preview-mark',
+  target: 'size-target-mark',
 } as const;
 
 type MarkProps = ComponentProps<'span'> & {

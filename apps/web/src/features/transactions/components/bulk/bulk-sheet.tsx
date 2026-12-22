@@ -10,7 +10,7 @@ import {correctionFailure} from '../../utils/details';
 import {countLabel} from '../../utils/lines';
 import {CategoryStep} from '../details/category-step';
 import {CommitButton} from '../details/commit-button';
-import type {BulkDraft, BulkStep} from './bulk-draft';
+import {type BulkDraft, type BulkStep, similarToChange} from './bulk-draft';
 import {BulkReviewStep} from './review-step';
 import {BulkTagStep} from './tag-step';
 import {BulkTotalsStep} from './totals-step';
@@ -22,32 +22,26 @@ const TITLES: Record<BulkStep, string> = {
   totals: 'In totals',
 };
 
-function reviewed(
-  {selected, includesSimilar}: BulkDraft,
-  preview: BankTransactionBulkCategoryPreview | undefined,
-) {
-  const picked = preview?.selected ?? selected;
-  return includesSimilar && preview ? picked + preview.transactions.length : picked;
-}
-
 function pending(
   draft: BulkDraft,
   preview: BankTransactionBulkCategoryPreview | undefined,
 ): {label: string; edit: BulkEdit} | null {
-  const {selection, selected, step, category, includesSimilar, tag, leaveOut} = draft;
+  const {selection, selected, step, category, tag, leaveOut} = draft;
   const count = countLabel(selected);
+  const picked = preview?.selected ?? selected;
+  const similar = similarToChange(draft, preview).length;
   switch (step) {
     case 'category':
       return null;
     case 'review':
       return {
-        label: `Update ${countLabel(reviewed(draft, preview))}`,
+        label: `Update ${countLabel(picked + similar)}`,
         edit: {
           kind: 'category',
           selection,
-          selected: preview?.selected ?? selected,
+          selected: picked,
           category: category!,
-          scope: includesSimilar ? 'ALL' : 'SELECTED',
+          scope: similar > 0 ? 'ALL' : 'SELECTED',
         },
       };
     case 'tags':
@@ -82,13 +76,13 @@ export function BulkSheet({
   const {phase} = save;
   const isLocked = save.sent !== null;
   const {step, category, selection, selected} = draft;
-  const isShown = useRef(false);
+  const now = useRef({isShown: false, isLocked: false});
   useEffect(() => {
-    isShown.current = open;
+    now.current = {isShown: open, isLocked};
     return () => {
-      isShown.current = false;
+      now.current.isShown = false;
     };
-  }, [open]);
+  }, [open, isLocked]);
   const preview = useBulkCategoryPreview(
     step === 'review' && category ? {...selection, category} : null,
     selected,
@@ -124,8 +118,9 @@ export function BulkSheet({
         return (
           <BulkTagStep
             draft={draft}
-            isShown={() => isShown.current}
+            isShown={() => now.current.isShown}
             onChange={(next) => {
+              if (now.current.isLocked) return;
               save.forgetFailure();
               onChange(next);
             }}

@@ -21,9 +21,10 @@ import {type MouseEvent, useEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
-import {Choice} from '@/components/core/choice';
+import {Choice, ChoiceBones} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
 import {Dialog} from '@/components/core/dialog';
+import {FailedRead} from '@/components/core/failed-read';
 import {DateField, SearchField, TextField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
 import {Layer} from '@/components/core/layer';
@@ -388,6 +389,33 @@ function ListDemos() {
             onValueChange={() => undefined}
           />
         </div>
+      </Specimen>
+      <Specimen state='Loading'>
+        <div data-sample='search-loading'>
+          <SearchList
+            label='Find or add a tag'
+            empty={NO_MATCHES}
+            instead={<ChoiceBones label='Loading your tags' count={3} />}
+            items={[]}
+            value={null}
+            onValueChange={() => undefined}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Failed to load'>
+        <SearchList
+          label='Find or add a tag'
+          empty={NO_MATCHES}
+          instead={
+            <FailedRead
+              text="Couldn't load your tags."
+              onRetry={() => new Promise((resolve) => setTimeout(resolve, 1000))}
+            />
+          }
+          items={[]}
+          value={null}
+          onValueChange={() => undefined}
+        />
       </Specimen>
     </Specimens>
   );

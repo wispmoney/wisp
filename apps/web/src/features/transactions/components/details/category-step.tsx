@@ -1,5 +1,6 @@
 import type {BankTransactionCategory} from '@wisp/contracts';
 import {CircleHelp} from 'lucide-react';
+import type {ReactNode} from 'react';
 
 import {Mark} from '@/components/core/mark';
 import {SearchList} from '@/components/core/search-list';
@@ -15,7 +16,7 @@ export function CategoryChoiceMark({
   className,
 }: {
   category: BankTransactionCategory | null;
-  size?: 'choice' | 'row' | 'effect' | 'preview';
+  size?: 'choice' | 'effect' | 'preview' | 'target';
   className?: string;
 }) {
   const meta = category ? BANK_TRANSACTION_CATEGORY_META[category] : null;
@@ -27,6 +28,26 @@ export function CategoryChoiceMark({
       icon={<Icon />}
       tone={meta ? (meta.color as `var(--color-${string})`) : undefined}
     />
+  );
+}
+
+export function ChosenCategory({
+  category,
+  children,
+}: {
+  category: BankTransactionCategory;
+  children: ReactNode;
+}) {
+  return (
+    <div className='flex items-center gap-2.5 pt-3'>
+      <CategoryChoiceMark category={category} size='target' />
+      <span className='min-w-0'>
+        <span className='block font-display text-target text-ink'>
+          {formatBankTransactionCategory(category)}
+        </span>
+        <span className='mt-0.5 block truncate text-detail text-ink-quiet'>{children}</span>
+      </span>
+    </div>
   );
 }
 

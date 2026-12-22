@@ -23,6 +23,19 @@ export function Tick({checked}: {checked: boolean}) {
   );
 }
 
+export function ChoiceBones({label, count}: {label: string; count: number}) {
+  return (
+    <div role='status'>
+      <span className='sr-only font-text'>{label}</span>
+      {Array.from({length: count}, (_, index) => (
+        <span key={index} className='flex min-h-choice items-center'>
+          <span className='h-3 w-28 rounded-full bg-surface motion-safe:animate-breathe' />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function ChoiceLabel({
   mark,
   checked,

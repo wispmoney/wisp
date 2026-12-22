@@ -8,6 +8,7 @@ import {
   expect,
   notice,
   test,
+  transactionDetails,
   transactionList,
   transactionsMenu,
 } from '../../fixtures';
@@ -19,7 +20,7 @@ import {
   loseReplies,
 } from '../../utils/api-mocks';
 import {nextFrames} from '../../utils/bank-refresh';
-import {boxOf, layoutShifts} from '../../utils/layout';
+import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {offlineStatus} from '../../utils/saved-data';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {
@@ -94,6 +95,31 @@ async function readListAgain(page: Page) {
 const messages = (page: Page): Locator =>
   page.getByRole('alert').or(toasts(page)).or(notice(page).root);
 
+async function retryInPlace(page: Page, layer: Locator, url: string) {
+  const again = layer.getByRole('button', {name: 'Try again'});
+  const before = await boxOf(again);
+  const release = await holdRequests(page, url);
+  try {
+    await again.focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => release.held.length).toBe(1);
+    await expect(again).toHaveAttribute('aria-busy', 'true');
+    await expect(again).toBeFocused();
+    expect(layoutShifts([before], [await boxOf(again)])).toEqual([]);
+  } finally {
+    release();
+  }
+}
+
+async function addTrip(page: Page) {
+  const bulk = bulkEditing(page);
+  await bulk.start.click();
+  await row(page, '-€12.40').open.click();
+  await bulk.tag.click();
+  await page.getByRole('combobox', {name: 'Find or add a tag'}).fill('Example trip');
+  await bulk.sheet.getByRole('button', {name: 'Add "Example trip"'}).click();
+}
+
 for (const {device, use} of [
   {device: 'a phone', use: PHONE},
   {device: 'a computer', use: DESKTOP},
@@ -134,7 +160,7 @@ for (const {device, use} of [
           release();
         }
         await expect(notice(page).root).toContainText(change.saved);
-        await expect(messages(page)).toHaveCount(1);
+        expect(await countAfterToasts(page, messages(page))).toBe(1);
         await expect(bulk.bar).toHaveCount(0);
         await notice(page).undo.click();
         await expect(notice(page).root).toHaveText('Change undone');
@@ -164,7 +190,7 @@ test.describe('when the connection drops', () => {
         release();
       }
       await expect(notice(page).root).toContainText(change.saved);
-      await expect(messages(page)).toHaveCount(1);
+      expect(await countAfterToasts(page, messages(page))).toBe(1);
       await expect(bulk.bar).toHaveCount(0);
       expect(release.held).toHaveLength(1);
     });
@@ -187,7 +213,7 @@ test.describe('when the connection drops', () => {
     expect(await countAfterToasts(page, messages(page))).toBe(1);
     await bulk.checkAgain.click();
     await expect(notice(page).root).toContainText(TOTALS.saved);
-    await expect(messages(page)).toHaveCount(1);
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
   });
 
   test('while the person is already checking again, the change is sent and reported once', async ({
@@ -208,7 +234,7 @@ test.describe('when the connection drops', () => {
     });
     await reconnect();
     await expect(notice(page).root).toContainText(TOTALS.saved);
-    await expect(messages(page)).toHaveCount(1);
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
     expect(sent).toHaveLength(1);
   });
 
@@ -237,7 +263,7 @@ test.describe('when the connection drops', () => {
       release();
     }
     await expect(notice(page).root).toContainText(TOTALS.saved);
-    await expect(messages(page)).toHaveCount(1);
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
     expect(release.held).toHaveLength(1);
   });
 });
@@ -312,7 +338,7 @@ test.describe('failures', () => {
     await loseReplies(page, UNDO_URL, {times: 1});
     await toast.undo.click();
     await expect(toast.root).toContainText("Couldn't confirm the undo.");
-    await expect(messages(page)).toHaveCount(1);
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
     await toast.tryAgain.click();
     await expect(toast.root).toHaveText('Change undone');
   });
@@ -360,7 +386,7 @@ test.describe('failures', () => {
     );
   });
 
-  test('similar transactions that can’t be found say so once in their place, and Try again finds them', async ({
+  test('similar transactions that can’t be found say so once in their place, and Try again waits there and finds them', async ({
     page,
     bankData,
   }) => {
@@ -371,63 +397,143 @@ test.describe('failures', () => {
     await row(page, '-€12.40').open.click();
     await errorReply(page, '**/bulk-category/preview', {times: 1});
     await bulk.chooseCategory('Groceries');
-    const failure = page.getByText(/^Couldn't find similar transactions\./);
-    await expect(failure).toHaveText("Couldn't find similar transactions.Try again");
-    await expect(messages(page)).toHaveCount(1);
+    await expect(messages(page)).toHaveText("Couldn't find similar transactions.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
     await expect(bulk.save).toBeEnabled();
     const before = await boxOf(bulk.sheet);
-    await bulk.sheet.getByRole('button', {name: 'Try again'}).click();
+    await retryInPlace(page, bulk.sheet, '**/bulk-category/preview');
     await expect(bulk.similar).toBeEnabled();
-    await expect(failure).toHaveCount(0);
+    await expect(messages(page)).toHaveCount(0);
     expect(layoutShifts(before, await boxOf(bulk.sheet))).toEqual([]);
   });
 
-  test('tags that can’t load say so once, and Try again loads them', async ({page, bankData}) => {
-    await bakery(page, bankData, {tags: [{name: 'Example trip', color: 'blue'}]});
-    let failing = true;
-    await errorReply(page, '**/tags', {method: 'GET', status: 422, when: () => failing});
-    await page.goto('/transactions');
+  test('similar transactions included before a second preview fails are neither shown nor changed', async ({
+    page,
+    bankData,
+  }) => {
+    await bakery(page, bankData, {category: 'SHOPPING', categoryStatus: 'COMPLETED'});
+    await page.goto('/transactions?uncategorized=true');
     const bulk = bulkEditing(page);
     await bulk.start.click();
-    await row(page, '-€12.40').open.click();
-    await bulk.tag.click();
-    const failure = page.getByText(/^Couldn't load your tags\./);
-    await expect(failure).toHaveText("Couldn't load your tags.Try again", {timeout: 9000});
-    await expect(messages(page)).toHaveCount(1);
-    failing = false;
-    await bulk.sheet.getByRole('button', {name: 'Try again'}).click();
-    await expect(bulk.option('Example trip')).toBeVisible();
+    await bulk.all.click();
+    await bulk.chooseCategory('Groceries');
+    await bulk.similar.click();
+    await expect(bulk.similarRows).toHaveCount(1);
+    await expect(bulk.save).toHaveAccessibleName('Update 4 transactions');
+    await errorReply(page, '**/bulk-category/preview', {times: 1});
+    await bankData({
+      accounts: [
+        {
+          transactions: [
+            {
+              amount: '-3.00',
+              bookingDate: '2026-08-01',
+              description: 'Example Kiosk',
+              counterpartyName: 'Example Kiosk',
+              category: null,
+              categoryStatus: 'FAILED',
+            },
+          ],
+        },
+      ],
+    });
+    await readListAgain(page);
+    await expect(messages(page)).toHaveText("Couldn't find similar transactions.");
+    await expect(bulk.similarRows).toHaveCount(0);
+    await expect(bulk.save).toHaveAccessibleName('Update 4 transactions');
+    const saved = page.waitForRequest(
+      (request) => request.method() === 'PATCH' && request.url().endsWith('/bulk-category'),
+    );
+    await bulk.save.click();
+    expect((await saved).postDataJSON()).toMatchObject({scope: 'SELECTED'});
+    await expect(notice(page).root).toContainText('4 transactions changed to Groceries');
   });
 
-  test('a new tag that can’t be made says so once on its button, or in a toast once the sheet is closed', async ({
+  for (const {where, open} of [
+    {
+      where: 'a bulk edit',
+      open: async (page: Page) => {
+        const bulk = bulkEditing(page);
+        await bulk.start.click();
+        await row(page, '-€12.40').open.click();
+        await bulk.tag.click();
+        return bulk.sheet;
+      },
+    },
+    {
+      where: 'the details',
+      open: async (page: Page) => {
+        const details = transactionDetails(page);
+        await row(page, '-€12.40').open.click();
+        await details.tags.click();
+        return details.root;
+      },
+    },
+  ])
+    test(`in ${where}, tags that load slowly or can’t load keep their room, say so once, and Try again waits there`, async ({
+      page,
+      bankData,
+    }) => {
+      test.slow();
+      await bakery(page, bankData, {tags: [{name: 'Example trip', color: 'blue'}]});
+      let failing = true;
+      const answer = await holdRequests(page, '**/tags', {
+        method: 'GET',
+        then: (route) => (failing ? fulfillError(route, 422) : route.fallback()),
+      });
+      await page.setViewportSize(PHONE.viewport);
+      await page.goto('/transactions');
+      const layer = await open(page);
+      const search = layer.getByRole('combobox', {name: 'Find or add a tag'});
+      const footer = layer.getByRole('button', {name: /^(Choose a tag|Save tags)$/});
+      const places = async () => {
+        await animationsSettled(layer);
+        return Promise.all([layer, search, footer].map(boxOf));
+      };
+      await expect(layer.getByText('Loading your tags')).toBeAttached();
+      await expect(layer.getByText('No tags yet')).toHaveCount(0);
+      const loading = await places();
+      answer();
+      await expect(messages(page)).toHaveText("Couldn't load your tags.", {timeout: 9000});
+      expect(await countAfterToasts(page, messages(page))).toBe(1);
+      expect(layoutShifts(loading, await places())).toEqual([]);
+      failing = false;
+      await retryInPlace(page, layer, '**/tags');
+      await expect(layer.getByRole('option', {name: 'Example trip'})).toBeVisible();
+      expect(layoutShifts(loading, await places())).toEqual([]);
+    });
+
+  test('a new tag that can’t be made says so once on its button', async ({page, bankData}) => {
+    await bakery(page, bankData, {});
+    await page.goto('/transactions');
+    const bulk = bulkEditing(page);
+    await errorReply(page, '**/tags', {method: 'POST', times: 1});
+    await addTrip(page);
+    await expect(bulk.sheet.getByRole('button', {name: "Couldn't add · Try again"})).toBeVisible();
+    await expect(messages(page)).toHaveText("Couldn't create the tag. Try again.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+  });
+
+  test('a new tag that can’t be made says so once in a toast when the sheet is closed', async ({
     page,
     bankData,
   }) => {
     await bakery(page, bankData, {});
     await page.goto('/transactions');
     const bulk = bulkEditing(page);
-    await bulk.start.click();
-    await row(page, '-€12.40').open.click();
-    await bulk.tag.click();
-    await errorReply(page, '**/tags', {method: 'POST', times: 1});
-    await page.getByRole('combobox', {name: 'Find or add a tag'}).fill('Example trip');
-    await bulk.sheet.getByRole('button', {name: 'Add "Example trip"'}).click();
-    const again = bulk.sheet.getByRole('button', {name: "Couldn't add · Try again"});
-    await expect(again).toBeVisible();
-    await expect(messages(page)).toHaveText("Couldn't create the tag. Try again.");
-
     const later = await holdRequests(page, '**/tags', {
       method: 'POST',
       then: (route) => fulfillError(route, 500),
     });
     try {
-      await again.click();
+      await addTrip(page);
       await expect.poll(() => later.held.length).toBe(1);
       await bulk.closeSheet();
     } finally {
       later();
     }
     await expect(messages(page)).toHaveText("Couldn't create the tag. Try again.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
   });
 });
 

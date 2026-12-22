@@ -20,6 +20,7 @@ import {
   transactionsMenu,
 } from '../../fixtures';
 import {runClock, skipClock} from '../../utils/clock';
+import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
 import {saveNote} from '../../utils/transaction-details';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
@@ -138,7 +139,7 @@ for (const {device, use} of [
       await bulk.tag.click();
       await expect(bulk.save).toBeDisabled();
       await bulk.option('Example trip').click();
-      await expect(bulk.sheet).toContainText('2 selected transactions · 1 already has this tag');
+      await expect(bulk.sheet.getByText('1 already has this tag', {exact: true})).toBeVisible();
       await expect(bulk.save).toHaveAccessibleName('Tag 2 transactions');
       await bulk.save.click();
       await expect(toast.root).toContainText('1 transaction tagged with Example trip');
@@ -177,8 +178,12 @@ for (const {device, use} of [
       const toast = notice(page);
       const menu = transactionsMenu(page);
       await bulk.start.click();
+      await animationsSettled(bulk.bar);
+      const barParts = [bulk.bar, bulk.category, bulk.tag, bulk.totals];
+      const before = await Promise.all(barParts.map(boxOf));
       await rows[0].open.click();
       await expect(bulk.totals).toHaveAccessibleName('Count again');
+      expect(layoutShifts(before, await Promise.all(barParts.map(boxOf)))).toEqual([]);
       for (const {open} of rows.slice(1, 4)) await open.click();
       await bulk.totals.click();
       await expect(bulk.sheet).toContainText("income and spending don't count them");
