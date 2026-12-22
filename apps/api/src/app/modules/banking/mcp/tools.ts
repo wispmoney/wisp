@@ -248,7 +248,7 @@ export function createToolServer(reader: ToolReader, timeZone: string, now: () =
 	);
 	dataTool(
 		'get_merchant',
-		"Read one merchant's all-time figures: what was paid and refunded, the average payment, and the first and last dates. variants lists the names the merchant goes by on statements. Pass an id from list_merchants, merchant_ranking or a transaction's merchantGroupId.",
+		"Read one merchant's all-time figures: what was paid and refunded, the average payment, and the first and last dates. count is the number of transactions with the merchant. These figures leave some of them out. excluded.leftOutOrHidden is the number left out of totals or on a hidden account. excluded.missingBaseAmount is the number with no amount in the main currency yet. variants lists the names the merchant goes by on statements. For each name, counted is the number of transactions these figures include. Pass an id from list_merchants, merchant_ranking or a transaction's merchantGroupId.",
 		z.strictObject({id: merchantId}),
 		({id}) => reader.getMerchant(id),
 	);
