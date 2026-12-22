@@ -104,6 +104,6 @@ export const tagMergeRequestSchema = z.object({intoTagId: z.uuidv4()}) satisfies
 export type TagErrorCode = 'tag_not_found' | 'tag_name_taken';
 
 export const TAG_ERROR_MESSAGES: Record<TagErrorCode, string> = {
-	tag_not_found: "Wisp couldn't find this tag.",
+	tag_not_found: "Couldn't find this tag.",
 	tag_name_taken: 'You already have a tag with this name.',
 };

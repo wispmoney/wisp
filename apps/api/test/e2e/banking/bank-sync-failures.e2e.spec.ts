@@ -124,7 +124,7 @@ describe('Bank sync failures and retries', () => {
 
 		await expect(synchronizeDue(connection.id)).rejects.toMatchObject({
 			status: 500,
-			message: "Wisp couldn't save this sync.",
+			message: "Couldn't save this sync.",
 		});
 
 		const saved = await connectionRows.findOneByOrFail({id: connection.id});
@@ -530,7 +530,7 @@ describe('Bank sync failures and retries', () => {
 
 		await expect(synchronizeDue(connection.id)).rejects.toMatchObject({
 			status: 500,
-			message: "Wisp couldn't save this sync.",
+			message: "Couldn't save this sync.",
 		});
 		expect(
 			(await transactionRows.findBy({id: In(legIds)})).map(({ownTransferEvidence}) => ownTransferEvidence),

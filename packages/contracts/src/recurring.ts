@@ -323,6 +323,6 @@ export const recurringContinuationUpdateSchema = z.object({
 export type RecurringErrorCode = 'recurring_not_found' | 'recurring_changed';
 
 export const RECURRING_ERROR_MESSAGES: Record<RecurringErrorCode, string> = {
-	recurring_not_found: "Wisp couldn't find this recurring payment.",
+	recurring_not_found: "Couldn't find this recurring payment.",
 	recurring_changed: 'This recurring payment changed. Try again.',
 };

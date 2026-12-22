@@ -1,11 +1,18 @@
 import {Eye, EyeOff} from 'lucide-react';
 import {useState} from 'react';
-import {ControllerFieldState, ControllerRenderProps, FieldPath, FieldValues} from 'react-hook-form';
+import {
+  ControllerFieldState,
+  ControllerRenderProps,
+  FieldPath,
+  FieldValues,
+  useFormContext,
+} from 'react-hook-form';
 
 import {Button} from '@/components/ui/button';
 import {FormControl, FormDescription, FormItem, FormLabel, FormMessage} from '@/components/ui/form';
 import {Input} from '@/components/ui/input';
 import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from '@/components/ui/tooltip';
+import {useFocusRefusedField} from '@/hooks/use-focus-refused-field';
 import {cn} from '@/utils/cn';
 
 type PasswordInputFieldProps<T extends FieldValues, K extends FieldPath<T>> = {
@@ -30,6 +37,7 @@ export function PasswordInputField<T extends FieldValues, K extends FieldPath<T>
   ...inputProps
 }: PasswordInputFieldProps<T, K>) {
   const [isPasswordVisible, setIsPasswordVisible] = useState<boolean>(false);
+  useFocusRefusedField(useFormContext<T>(), field.name, disabled);
 
   return (
     <FormItem>

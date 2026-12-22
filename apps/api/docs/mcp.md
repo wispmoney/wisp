@@ -16,11 +16,11 @@ Descriptions, counterparty names, remittance text, merchant and account names co
 
 ## Tests
 
-`test/e2e/mcp/mcp-tools.e2e.spec.ts` drives every tool through the real `StreamableHTTPClientTransport` over loopback and pins ownership, REST output parity and the bank-data wrapper; `test/e2e/mcp/mcp-requests.e2e.spec.ts` pins auth, Origin, body cap and throttling. Both check that no MCP request touches a Redis session.
+`test/e2e/mcp/mcp-tools.e2e.spec.ts` pins every tool's ownership, REST parity and bank-data wrapper through the real `StreamableHTTPClientTransport`; `test/e2e/mcp/mcp-requests.e2e.spec.ts` pins auth, Origin, body cap and throttling. Both check Redis sessions stay untouched.
 
 ## Tokens
 
-Tokens are created, listed and revoked from a verified browser session (Settings → Integrations, or `src/app/modules/auth/api/personal-access-token.controller.ts`), never with a bearer token; the secret is shown once. Expired tokens are refused and stay listed until revoked. Password changes and resets revoke every personal token, because a token outliving a compromised password would keep the attacker's access; logout and session revocation leave tokens unchanged.
+Tokens are created, listed and revoked from a verified browser session (Settings → Integrations, or `src/app/modules/auth/api/personal-access-token.controller.ts`), never with a bearer token; the secret is shown once. Expired tokens stay listed until revoked. Every refused token gets one identical 401, so a reply never reveals whether it once existed; `/mcp` also gives it without a token. Elsewhere, what tokens can't do answers 403. Password changes and resets revoke every personal token, because a token outliving a compromised password would keep the attacker's access; logout and session revocation leave tokens unchanged.
 
 Keep the token in the client's secret store, its process or user environment, or a private file only its owner reads; never in Git, a prompt, a command argument, or a file that is shared or synced. Restart clients after replacing a token.
 
