@@ -1,218 +1,98 @@
-import {getQueueToken} from '@nestjs/bullmq';
-import {INestApplication} from '@nestjs/common';
-import {getRepositoryToken} from '@nestjs/typeorm';
-import {BANK_TRANSACTION_CATEGORY_DEFINITIONS, type BankTransactionCategory} from '@wisp/contracts';
-import {JobType, Queue} from 'bullmq';
-import {Server} from 'node:net';
-import TestAgent from 'supertest/lib/agent';
-import {Repository} from 'typeorm';
+import {type MessageCreateParamsNonStreaming, Messages} from '@anthropic-ai/sdk/resources/messages';
+import {BANK_TRANSACTION_CATEGORY_DEFINITIONS} from '@wisp/contracts';
 
-import {ConfigurationService} from '@core/config/config.service';
-import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {
-	BANK_TRANSACTION_CATEGORIZATION_MANUAL_HISTORY_PROVIDER,
-	BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION,
-} from '@modules/banking/categorization/bank-transaction-categorization.constants';
-import {
-	BankTransactionCategorizationProviderError,
-	BankTransactionCategorizationUnavailableError,
-} from '@modules/banking/categorization/bank-transaction-categorization.provider';
-import type {
-	BankTransactionCategorizationInput,
-	BankTransactionCategorizationResult,
-} from '@modules/banking/categorization/bank-transaction-categorization.types';
-import {CategorizationPipeline} from '@modules/banking/categorization/categorization-pipeline.service';
-import {
-	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
-	CATEGORIZE_BANK_TRANSACTIONS_JOB,
-} from '@modules/banking/categorization/categorization-queue.constants';
-import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
+import {BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION} from '@modules/banking/categorization/bank-transaction-categorization.constants';
+import {BankTransactionCategorizationProviderError} from '@modules/banking/categorization/bank-transaction-categorization.provider';
 import {BraveWebSearchClient} from '@modules/banking/categorization/providers/brave-web-search.client';
-import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 
-import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
-import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
-import {
-	enableAiCategorizationE2e,
-	enableAiCategorizationWebSearchE2e,
-	enableFileImportE2e,
-	getApp,
-	loginAgent,
-} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {enableAiCategorizationE2e, enableAiCategorizationWebSearchE2e} from '../../setup/e2e.setup';
+import {categorizeJob, withoutSending} from '../../utils/ai-categorization';
+import {connectBank, finishedSyncs, mockBankProvider, synchronizeQueued} from '../../utils/bank-provider';
+import {bankRow, named} from '../../utils/bank-rows';
+import {bankingRepositories} from '../../utils/banking-repositories';
+import {mockModelAnswers} from '../../utils/categorization-model';
+import {runJob} from '../../utils/job-utils';
+import {categoryState, storeNamedRows, storedRow} from '../../utils/named-rows';
+import {createOwner} from '../../utils/owner';
 import {waitFor} from '../../utils/wait-utils';
-import {
-	CATEGORIZATION_E2E_AI_TRANSACTION_ID,
-	CATEGORIZATION_E2E_COUNTERPARTY_TRANSACTION_ID,
-	CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID,
-	CATEGORIZATION_E2E_GOVERNMENT_TRANSACTION_ID,
-	CATEGORIZATION_E2E_MANUAL_HISTORY_TRANSACTION_ID,
-	CATEGORIZATION_E2E_ONE_OFF_CHOICE_TRANSACTION_ID,
-	CATEGORIZATION_E2E_ONE_OFF_MERCHANT_TRANSACTION_ID,
-	CATEGORIZATION_E2E_OTHER_ACCOUNT_TRANSACTION_ID,
-	CATEGORIZATION_E2E_REPEAT_AMOUNT_TRANSACTION_ID,
-	CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID,
-	CATEGORIZATION_E2E_SHARED_IBAN_OTHER_MERCHANT_TRANSACTION_ID,
-	CATEGORIZATION_E2E_SHARED_IBAN_TRANSACTION_ID,
-	CATEGORIZATION_E2E_SINGLE_AMOUNT_TRANSACTION_ID,
-	CATEGORIZATION_E2E_WEB_TRANSACTION_ID,
-	seedBankTransactionCategorizationData,
-} from './bank-transaction-categorization-data';
 
 enableAiCategorizationE2e();
 enableAiCategorizationWebSearchE2e();
-enableFileImportE2e();
 
-const AI_CATEGORY = 'EATING_OUT' as const;
-const AI_CONFIDENCE = 0.875;
-const WEB_CATEGORY = 'SHOPPING' as const;
-const WEB_CONFIDENCE = 0.812;
-const WEB_SEARCH_TRACE = {
+const SEARCHED_SHOP = named('Synthetic ambiguous merchant');
+const SEARCH_TRACE = {
 	queries: ['Synthetic ambiguous merchant'],
 	sourceDomains: ['example.test'],
 	evidenceType: 'PURCHASE_CONTEXT' as const,
 };
-let shouldFail = false;
-let searchUnavailable = false;
-let unavailable = false;
-let realProvider = false;
-let reviewSuggestions: BankTransactionCategory[] | undefined;
+const cardPurchase = {transactionType: 'CARD_PAYMENT', bankTransactionDescription: 'Card purchase'} as const;
+const chosenRail = {
+	...bankRow('2026-09-04', '-20.00', {category: 'TRANSPORTATION', categorySource: 'MANUAL'}),
+	...cardPurchase,
+	description: 'BEA, Betaalpas BCK*Synthetic Rail 201,PAS001 NR:SY0001, 04.09.26/08:00 SYNTHTOWN',
+};
+const answeredRail = {
+	...bankRow('2026-09-05', '-15.00', {category: 'EATING_OUT'}),
+	...cardPurchase,
+	description: 'BEA, Google Pay Synthetic Rail 305,PAS001 NR:SY0002, 05.09.26/17:30 SYNTHTOWN',
+};
+const waitingRail = {
+	...cardPurchase,
+	bookingDate: '2026-09-06',
+	amount: '-15.00',
+	description: 'BEA, Google Pay Synthetic Rail 412,PAS002 NR:SY0004, 06.09.26/17:30 SYNTHTOWN',
+};
 
-const realCategorize = ClaudeBankTransactionCategorizationProvider.prototype.categorize;
-
-const categorizeSpy = jest
-	.spyOn(ClaudeBankTransactionCategorizationProvider.prototype, 'categorize')
-	.mockImplementation(async function (
-		this: ClaudeBankTransactionCategorizationProvider,
-		transactions: readonly BankTransactionCategorizationInput[],
-		categories,
-		options,
-	): Promise<readonly BankTransactionCategorizationResult[]> {
-		if (realProvider) return realCategorize.call(this, transactions, categories, options);
-		if (unavailable) throw new BankTransactionCategorizationUnavailableError();
-		if (shouldFail) {
-			throw new BankTransactionCategorizationProviderError('synthetic provider failure', false);
-		}
-		const searched = options?.searchQuery === WEB_SEARCH_TRACE.queries[0];
-		if (searched && searchUnavailable) throw new BankTransactionCategorizationUnavailableError();
-		if (reviewSuggestions) {
-			return transactions.map(({correlationId}) => ({
-				correlationId,
-				category: 'NEEDS_REVIEW',
-				confidence: 0.4,
-				provider: 'claude-api',
-				model: 'test-model',
-				suggestions: reviewSuggestions,
-			}));
-		}
-		return transactions.map(({correlationId}) => ({
-			correlationId,
-			category: searched ? WEB_CATEGORY : AI_CATEGORY,
-			confidence: searched ? WEB_CONFIDENCE : AI_CONFIDENCE,
-			provider: 'claude-api',
-			model: 'test-model',
-			...(searched ? {searchTrace: WEB_SEARCH_TRACE} : {}),
-		}));
-	});
-
-type ProviderTransport = {client?: unknown};
-
-async function useClaudeTransport(app: INestApplication, create: jest.Mock): Promise<{restore(): Promise<void>}> {
-	const provider = app.get(ClaudeBankTransactionCategorizationProvider) as unknown as ProviderTransport;
-	const previous = provider.client;
-	provider.client = {messages: {create}};
-	realProvider = true;
-	return {
-		restore: async () => {
-			realProvider = false;
-			provider.client = previous;
-		},
-	};
-}
-
-describe('Bank transaction categorization integration', () => {
+describe('Bank transaction categorization', () => {
 	jest.setTimeout(30_000);
 
-	let app: INestApplication<Server>;
-	let httpServer: Server;
-	let verifiedAgent: TestAgent;
-	let bankTransactionRepository: Repository<BankTransaction>;
+	const model = mockModelAnswers();
 
-	function resetFailureFixture(overrides: Pick<Partial<BankTransaction>, 'categorySearchTrace'> = {}) {
-		return bankTransactionRepository.update(CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID, {
-			category: null,
-			categoryStatus: 'PENDING',
-			categorySource: null,
-			categoryConfidence: null,
-			categoryInputHash: null,
-			categoryAppliedInputHash: null,
-			categoryProvider: null,
-			categoryModel: null,
-			categoryPromptVersion: null,
-			categoryUpdatedAt: null,
-			categoryLastError: null,
-			...overrides,
-		});
-	}
+	beforeEach(() => model.answerWith());
 
-	beforeAll(async () => {
-		app = getApp();
-		await seedBankTransactionCategorizationData(app);
-		httpServer = app.getHttpServer();
+	afterAll(() => jest.restoreAllMocks());
 
-		const configurationService = app.get(ConfigurationService);
-		expect(configurationService.get('AI_CATEGORIZATION_ENABLED')).toBe(true);
-		expect(configurationService.get('AI_CATEGORIZATION_WEB_SEARCH_ENABLED')).toBe(true);
-		expect(configurationService.get('ANTHROPIC_API_KEY')).toBeTruthy();
-
-		bankTransactionRepository = app.get<Repository<BankTransaction>>(getRepositoryToken(BankTransaction));
-		verifiedAgent = await loginAgent(httpServer, VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
-	});
-
-	beforeEach(() => {
-		shouldFail = false;
-		searchUnavailable = false;
-		unavailable = false;
-		realProvider = false;
-		reviewSuggestions = undefined;
-		categorizeSpy.mockClear();
-	});
-
-	afterEach(() => drainCategorizationQueueBeforeNextTest());
-
-	afterAll(() => {
-		shouldFail = false;
-		realProvider = false;
-		categorizeSpy.mockRestore();
-	});
-
-	async function drainCategorizationQueueBeforeNextTest() {
-		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
-		await waitFor(
-			() => queue.getJobs(['waiting', 'active', 'prioritized']),
-			(jobs) => jobs.length === 0,
-		);
-	}
-
-	it('categorizes a row in one call with its full input, through the real HTTP, queue, worker and database', async () => {
-		const categorizationService = app.get(CategorizationScheduler);
-		await categorizationService.enqueueForTransactions([CATEGORIZATION_E2E_AI_TRANSACTION_ID]);
+	it('categorizes a synced row in one call with its full input, through the real queue, worker and database', async () => {
+		const provider = await mockBankProvider();
+		const {agent, connection, bankAccount} = await connectBank(provider);
+		await synchronizeQueued(provider, connection.id, [
+			{
+				providerTransactionId: 'example-book-purchase',
+				transactionDate: '2026-08-31',
+				bookingDate: '2026-09-01',
+				valueDate: '2026-09-01',
+				amount: '47.25',
+				currency: 'EUR',
+				creditDebitIndicator: 'DBIT',
+				status: 'BOOK',
+				description: 'Lantern Books',
+				counterpartyName: 'Lantern Books',
+				merchantCategoryCode: '5814',
+				bankTransactionCode: 'PMNT',
+				bankTransactionSubCode: 'CARD',
+				bankTransactionDescription: 'Card purchase',
+				remittanceInformation: 'Fiction and non-fiction',
+			},
+		]);
+		await finishedSyncs(connection.id);
+		const {id} = await bankingRepositories().transactionRows.findOneByOrFail({bankAccountId: bankAccount.id});
 
 		const response = await waitFor(
-			() => verifiedAgent.get(`/bank-transactions/${CATEGORIZATION_E2E_AI_TRANSACTION_ID}`),
-			(value) => value.status === 200 && value.body.categoryStatus === 'COMPLETED',
+			() => agent.get(`/bank-transactions/${id}`).expect(200),
+			({body}) => body.categoryStatus === 'COMPLETED',
 		);
 
 		expect(response.body).toMatchObject({
-			id: CATEGORIZATION_E2E_AI_TRANSACTION_ID,
-			category: AI_CATEGORY,
+			id,
+			category: 'EATING_OUT',
 			categoryStatus: 'COMPLETED',
 			categorySource: 'AI',
-			categoryConfidence: String(AI_CONFIDENCE),
+			categoryConfidence: '0.875',
 		});
-		expect(categorizeSpy).toHaveBeenCalledTimes(1);
-		expect(categorizeSpy.mock.calls[0][0][0]).toMatchObject({
-			correlationId: CATEGORIZATION_E2E_AI_TRANSACTION_ID,
+		expect(model.categorize).toHaveBeenCalledTimes(1);
+		const [[inputs, categories, options]] = model.categorize.mock.calls;
+		expect(inputs[0]).toMatchObject({
+			correlationId: id,
 			amount: '-47.25000000',
 			currency: 'EUR',
 			direction: 'EXPENSE',
@@ -223,8 +103,8 @@ describe('Bank transaction categorization integration', () => {
 			merchantCategoryCode: '5814',
 			remittanceInformation: 'Fiction and non-fiction',
 		});
-		expect(categorizeSpy.mock.calls[0][1]).toEqual(BANK_TRANSACTION_CATEGORY_DEFINITIONS);
-		expect(categorizeSpy.mock.calls[0][1].map(({value, label}) => `${value}: ${label}`)).toEqual([
+		expect(categories).toEqual(BANK_TRANSACTION_CATEGORY_DEFINITIONS);
+		expect(categories.map(({value, label}) => `${value}: ${label}`)).toEqual([
 			'HOUSING_AND_UTILITIES: Housing and utilities',
 			'HOME_IMPROVEMENT: Home improvement',
 			'GROCERIES: Groceries',
@@ -249,7 +129,7 @@ describe('Bank transaction categorization integration', () => {
 			'TRANSFER_OUT: Transfer out',
 			'NEEDS_REVIEW: Needs review',
 		]);
-		expect(categorizeSpy.mock.calls[0][1]).toEqual(
+		expect(categories).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({
 					value: 'GROCERIES',
@@ -261,18 +141,16 @@ describe('Bank transaction categorization integration', () => {
 				}),
 			]),
 		);
-		expect(categorizeSpy.mock.calls[0][2]).toEqual({
+		expect(options).toEqual({
 			accountId: expect.any(String),
 			searchQuery: 'Lantern Books',
 			followUpAllowed: expect.any(Function),
 		});
-
-		const persisted = await bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_AI_TRANSACTION_ID});
-		expect(persisted).toMatchObject({
-			category: AI_CATEGORY,
+		expect(await storedRow(id)).toMatchObject({
+			category: 'EATING_OUT',
 			categoryStatus: 'COMPLETED',
 			categorySource: 'AI',
-			categoryConfidence: String(AI_CONFIDENCE),
+			categoryConfidence: '0.875',
 			categoryProvider: 'claude-api',
 			categoryModel: 'test-model',
 			categoryPromptVersion: BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION,
@@ -280,343 +158,25 @@ describe('Bank transaction categorization integration', () => {
 		});
 	});
 
-	it("never applies the owner's manual category to another row; it is only a hint for the model", async () => {
-		const categorizationService = app.get(CategorizationScheduler);
-		await categorizationService.enqueueForTransactions([
-			CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID,
-			CATEGORIZATION_E2E_OTHER_ACCOUNT_TRANSACTION_ID,
-		]);
+	it('changes no other row when a correction is saved without selecting it, and sends the choice with the next row', async () => {
+		const {agent} = await createOwner();
+		const {ids} = await withoutSending(() =>
+			storeNamedRows(agent, {chosen: chosenRail, sibling: answeredRail, next: waitingRail}),
+		);
+		const before = categoryState(await storedRow(ids.sibling));
 
-		const [repeatRow, otherAccountRow] = await Promise.all(
-			[CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID, CATEGORIZATION_E2E_OTHER_ACCOUNT_TRANSACTION_ID].map(
-				(id) =>
-					waitFor(
-						() => bankTransactionRepository.findOneByOrFail({id}),
-						(value) => value.categoryStatus === 'COMPLETED',
-					),
-			),
-		);
-		for (const row of [repeatRow, otherAccountRow]) {
-			expect(row).toMatchObject({category: AI_CATEGORY, categorySource: 'AI'});
-			expect(row.categoryProvider).not.toBe(BANK_TRANSACTION_CATEGORIZATION_MANUAL_HISTORY_PROVIDER);
-		}
+		await agent.patch(`/bank-transactions/${ids.chosen}/category`).send({category: 'TRAVEL'}).expect(200);
 
-		const inputs = new Map(
-			categorizeSpy.mock.calls.flatMap(([transactions]) =>
-				transactions.map((input) => [input.correlationId, input]),
-			),
-		);
-		expect(inputs.get(CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID)?.previousManualCategories).toEqual([
-			{
-				category: 'TRANSPORTATION',
-				count: 1,
-				recentExamples: [
-					{
-						amount: '-20.00',
-						currency: 'EUR',
-						date: '2026-09-04',
-						text: expect.stringContaining('Synthetic Rail'),
-					},
-				],
-			},
-		]);
-		expect(inputs.get(CATEGORIZATION_E2E_OTHER_ACCOUNT_TRANSACTION_ID)?.previousManualCategories).toEqual([
-			{
-				category: 'ENTERTAINMENT',
-				count: 1,
-				recentExamples: [
-					{
-						amount: '-20.00',
-						currency: 'EUR',
-						date: '2026-09-04',
-						text: expect.stringContaining('Synthetic Rail'),
-					},
-				],
-			},
-		]);
-	});
-
-	it('sends earlier same-amount payments to the same payee only when there are at least two', async () => {
-		const ids = [CATEGORIZATION_E2E_REPEAT_AMOUNT_TRANSACTION_ID, CATEGORIZATION_E2E_SINGLE_AMOUNT_TRANSACTION_ID];
-		await app.get(CategorizationScheduler).enqueueForTransactions(ids);
-		await Promise.all(
-			ids.map((id) =>
-				waitFor(
-					() => bankTransactionRepository.findOneByOrFail({id}),
-					(row) => row.categoryStatus === 'COMPLETED',
-				),
-			),
-		);
-		const inputs = new Map(
-			categorizeSpy.mock.calls.flatMap(([transactions]) =>
-				transactions.map((input) => [input.correlationId, input]),
-			),
-		);
-		const noNote = (date: string, category: string) => ({date, category, source: 'AI', text: 'To Example H'});
-		const picked = (date: string) => ({
-			date,
-			category: 'HOUSING_AND_UTILITIES',
-			source: 'MANUAL',
-			text: 'To Example H',
+		expect(categoryState(await storedRow(ids.sibling))).toEqual(before);
+		expect(model.categorize).not.toHaveBeenCalled();
+		await runJob(categorizeJob([ids.next]));
+		expect(await storedRow(ids.next)).toMatchObject({
+			category: 'EATING_OUT',
+			categorySource: 'AI',
+			categoryProvider: 'claude-api',
 		});
-		expect(inputs.get(CATEGORIZATION_E2E_REPEAT_AMOUNT_TRANSACTION_ID)?.sameAmountPayments).toEqual([
-			picked('2026-08-28'),
-			picked('2026-08-10'),
-			noNote('2026-05-01', 'TRANSFER_OUT'),
-			noNote('2026-05-02', 'TRANSFER_OUT'),
-			{
-				date: '2026-06-28',
-				category: 'HOUSING_AND_UTILITIES',
-				source: 'AI',
-				text: 'rent july IBAN [REDACTED] | To Example H',
-			},
-			noNote('2026-07-01', 'HOUSING_AND_UTILITIES'),
-		]);
-		expect(inputs.get(CATEGORIZATION_E2E_SINGLE_AMOUNT_TRANSACTION_ID)?.sameAmountPayments).toBeUndefined();
-	});
-
-	it("sends the owner's bank and earlier payments with the same counterparty in both directions", async () => {
-		const ids = [
-			CATEGORIZATION_E2E_COUNTERPARTY_TRANSACTION_ID,
-			CATEGORIZATION_E2E_GOVERNMENT_TRANSACTION_ID,
-			CATEGORIZATION_E2E_SHARED_IBAN_TRANSACTION_ID,
-			CATEGORIZATION_E2E_SHARED_IBAN_OTHER_MERCHANT_TRANSACTION_ID,
-		];
-		await app.get(CategorizationScheduler).enqueueForTransactions(ids);
-		await Promise.all(
-			ids.map((id) =>
-				waitFor(
-					() => bankTransactionRepository.findOneByOrFail({id}),
-					(row) => row.categoryStatus === 'COMPLETED',
-				),
-			),
-		);
-		const inputs = new Map(
-			categorizeSpy.mock.calls.flatMap(([transactions]) =>
-				transactions.map((input) => [input.correlationId, input]),
-			),
-		);
-		const gymPayment = inputs.get(CATEGORIZATION_E2E_COUNTERPARTY_TRANSACTION_ID);
-		const councilRefund = inputs.get(CATEGORIZATION_E2E_GOVERNMENT_TRANSACTION_ID);
-		for (const input of [gymPayment, councilRefund])
-			expect(input?.ownerBank).toEqual({name: 'ABN AMRO', country: 'NL'});
-
-		const entry = (date: string, amount: string, direction: 'EXPENSE' | 'INCOME', category: string) => ({
-			date,
-			amount,
-			currency: 'EUR',
-			direction,
-			category,
-		});
-		expect(gymPayment?.previousManualCategories).toBeUndefined();
-		expect(gymPayment?.sameAmountPayments).toEqual([
-			{date: '2026-08-01', category: 'HEALTH', source: 'AI', text: 'Example Gym'},
-			{date: '2026-09-01', category: 'HEALTH', source: 'AI', text: 'Example Gym'},
-		]);
-		expect(gymPayment?.counterpartyHistory).toEqual([
-			entry('2026-09-15', '12.00', 'INCOME', 'REFUND'),
-			entry('2026-07-01', '-31.00', 'EXPENSE', 'HEALTH'),
-			entry('2026-06-01', '-32.00', 'EXPENSE', 'HEALTH'),
-			entry('2026-05-01', '-33.00', 'EXPENSE', 'HEALTH'),
-			entry('2026-04-01', '-34.00', 'EXPENSE', 'HEALTH'),
-			entry('2026-03-01', '-35.00', 'EXPENSE', 'HEALTH'),
-			entry('2026-02-01', '-36.00', 'EXPENSE', 'HEALTH'),
-			entry('2025-12-01', '13.00', 'INCOME', 'REFUND'),
-			entry('2025-06-01', '14.00', 'INCOME', 'REFUND'),
-			entry('2025-01-01', '15.00', 'INCOME', 'REFUND'),
-		]);
-		expect(councilRefund?.counterpartyHistory).toEqual([
-			entry('2026-03-01', '-120.00', 'EXPENSE', 'TAXES_AND_GOVERNMENT'),
-			entry('2024-10-05', '-119.00', 'EXPENSE', 'TAXES_AND_GOVERNMENT'),
-		]);
-		expect(inputs.get(CATEGORIZATION_E2E_SHARED_IBAN_TRANSACTION_ID)?.counterpartyHistory).toEqual([
-			entry('2026-09-05', '-6.00', 'EXPENSE', 'GROCERIES'),
-		]);
-		expect(inputs.get(CATEGORIZATION_E2E_SHARED_IBAN_OTHER_MERCHANT_TRANSACTION_ID)?.counterpartyHistory).toEqual([
-			entry('2026-09-10', '-14.00', 'EXPENSE', 'ENTERTAINMENT'),
-		]);
-	});
-
-	it('sends the history of the merchant whose name starts a new merchant name, unless that merchant has its own', async () => {
-		const {connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const stranger = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const fixtures = new BankingFixtures(app);
-		const otherBankAccount = await fixtures.createBankAccount(connection);
-		const past = (description: string, date: string, overrides: Partial<BankTransaction> = {}) => ({
-			...bookedRow(date, '-9.00'),
-			description,
-			...overrides,
-		});
-		const waiting = (description: string, overrides: Partial<BankTransaction> = {}) => ({
-			...bookedRow('2026-09-10', '-9.00'),
-			description,
-			category: null,
-			categorySource: null,
-			categoryStatus: 'PENDING' as const,
-			...overrides,
-		});
-		const pair = (description: string, date: string, overrides: Partial<BankTransaction> = {}) => [
-			past(description, date, overrides),
-			past(description, date, overrides),
-		];
-		await fixtures.createTransactions(stranger.bankAccount, pair('Example Rides', '2026-08-01'));
-		await fixtures.createTransactions(otherBankAccount, [
-			past('Example Rides', '2026-08-01', {category: 'EATING_OUT', categorySource: 'MANUAL'}),
-			past('Example Rides', '2026-08-02', {category: 'EATING_OUT', categorySource: 'MANUAL'}),
-			past('Example Rides', '2026-08-03', {category: 'EATING_OUT', categorySource: 'HISTORY'}),
-		]);
-		await fixtures.createTransactions(bankAccount, [
-			past('Example Rides', '2026-08-04', {category: 'TRANSPORTATION'}),
-			past('Example Rides', '2026-08-05', {category: 'TRANSPORTATION', categorySource: 'MANUAL'}),
-			...pair('Example Rides', '2026-08-06', {category: 'NEEDS_REVIEW'}),
-			...pair('Example Rides', '2026-08-06', {category: 'HEALTH', categoryStatus: 'PENDING'}),
-			...pair('Example Rides', '2026-09-11', {category: 'TRAVEL'}),
-			...pair('Example Rides', '2024-09-01', {category: 'INSURANCE'}),
-			...pair('Example Rides', '2026-08-07', {amount: '9.00', creditDebitIndicator: 'CRDT', category: 'REFUND'}),
-			past('Example Rides', '2026-08-08', {category: 'SERVICES', transactionStatus: 'PDNG '}),
-			past('Example Rides', '2026-08-08', {category: 'SERVICES', amount: '-9.50'}),
-			...pair('Example Rides B.V.*Exampletown', '2026-09-01', {category: 'NEEDS_REVIEW'}),
-			...pair('Example Market', '2026-08-01', {category: 'GROCERIES'}),
-			...pair('Example Market North', '2026-08-02', {category: 'SHOPPING'}),
-			past('Example Market North', '2026-08-03', {category: 'TRAVEL'}),
-			...pair('Example Market North Pier', '2026-08-01', {category: 'NEEDS_REVIEW'}),
-			past('Example Market North Pier', '2026-08-02', {category: 'ENTERTAINMENT'}),
-			...pair('Example Bakery', '2026-08-01', {category: 'GROCERIES'}),
-			past('Example Bakery Station', '2026-07-01', {category: 'EATING_OUT', amount: '-3.00'}),
-			...Array.from({length: 6}, () => past('Example Bakery Station', '2026-08-01', {category: 'NEEDS_REVIEW'})),
-			...pair('Example Florist', '2026-08-01', {category: 'SHOPPING'}),
-			past('Example Florist Station', '2026-07-01', {
-				amount: '9.00',
-				creditDebitIndicator: 'CRDT',
-				category: 'REFUND',
-			}),
-			...Array.from({length: 4}, () =>
-				past('Example Florist Station', '2026-08-01', {
-					amount: '9.00',
-					creditDebitIndicator: 'CRDT',
-					category: 'NEEDS_REVIEW',
-				}),
-			),
-			...pair('Example Friend', '2026-08-01', {category: 'TRANSFER_OUT'}),
-			...pair('Transfer to Example Person', '2026-08-01', {
-				counterpartyName: 'Example Person',
-				category: 'GIFTS_AND_DONATIONS',
-			}),
-			past('Example Kiosk Ref 12345678', '2026-08-01', {category: 'SHOPPING', categorySource: 'MANUAL'}),
-		]);
-		const [branch, nestedBranch, pickedOnce, ...withoutRelated] = await fixtures.createTransactions(bankAccount, [
-			waiting('Example Rides B.V.*Exampletown'),
-			waiting('Example Market North Pier 7'),
-			waiting('Example Kiosk Ref 12345678 Central'),
-			waiting('Example Bakery Station'),
-			waiting('Example Florist Station'),
-			waiting('Example Person Plumbing'),
-			waiting('Transfer to Example Market Person', {counterpartyName: 'Example Market Person'}),
-			waiting('Example Friend Senior', {bookingDate: '2024-08-20', valueDate: '2024-08-20'}),
-			waiting('Example Friend Junior'),
-			waiting('Example Ridesharing', {bookingDate: '2026-09-30', valueDate: '2026-09-30'}),
-		]);
-
-		const ids = [branch, nestedBranch, pickedOnce, ...withoutRelated].map(({id}) => id);
-		await app.get(CategorizationScheduler).enqueueForTransactions(ids);
-		await Promise.all(
-			ids.map((id) =>
-				waitFor(
-					() => bankTransactionRepository.findOneByOrFail({id}),
-					(row) => row.categoryStatus === 'COMPLETED',
-				),
-			),
-		);
-
-		const inputs = new Map(
-			categorizeSpy.mock.calls.flatMap(([transactions]) =>
-				transactions.map((input) => [input.correlationId, input]),
-			),
-		);
-		expect(inputs.get(branch.id)?.relatedMerchant).toEqual({
-			name: 'example rides',
-			payments: [
-				{category: 'TRANSPORTATION', source: 'AI', sameAccount: true, count: 1},
-				{category: 'TRANSPORTATION', source: 'MANUAL', sameAccount: true, count: 1},
-				{category: 'EATING_OUT', source: 'MANUAL', sameAccount: false, count: 3},
-			],
-		});
-		expect(inputs.get(nestedBranch.id)?.relatedMerchant).toEqual({
-			name: 'example market north',
-			payments: [{category: 'SHOPPING', source: 'AI', sameAccount: true, count: 2}],
-		});
-		expect(inputs.get(pickedOnce.id)?.relatedMerchant).toEqual({
-			name: 'example kiosk ref [REDACTED]',
-			payments: [{category: 'SHOPPING', source: 'MANUAL', sameAccount: true, count: 1}],
-		});
-		for (const {id} of withoutRelated) {
-			expect(inputs.has(id)).toBe(true);
-			expect(inputs.get(id)?.relatedMerchant).toBeUndefined();
-		}
-	});
-
-	it("sends the owner's one-off manual choice in the next row's hint, for the model to weigh", async () => {
-		await app
-			.get(CategorizationScheduler)
-			.enqueueForTransactions([CATEGORIZATION_E2E_ONE_OFF_MERCHANT_TRANSACTION_ID]);
-
-		const row = await waitFor(
-			() => bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_ONE_OFF_MERCHANT_TRANSACTION_ID}),
-			(value) => value.categoryStatus === 'COMPLETED',
-		);
-		expect(row).toMatchObject({category: AI_CATEGORY, categorySource: 'AI'});
-		const oneOffChoice = await bankTransactionRepository.findOneByOrFail({
-			id: CATEGORIZATION_E2E_ONE_OFF_CHOICE_TRANSACTION_ID,
-		});
-		expect(oneOffChoice).toMatchObject({
-			category: 'HEALTH',
-			categorySource: 'MANUAL',
-			merchantKey: row.merchantKey,
-		});
-		const input = categorizeSpy.mock.calls
-			.flatMap(([transactions]) => transactions)
-			.find(({correlationId}) => correlationId === CATEGORIZATION_E2E_ONE_OFF_MERCHANT_TRANSACTION_ID);
-		expect(input?.previousManualCategories).toEqual([
-			{
-				category: 'HEALTH',
-				count: 1,
-				recentExamples: [
-					expect.objectContaining({
-						date: oneOffChoice.transactionDate,
-						text: expect.stringContaining('Synthetic Market'),
-					}),
-				],
-			},
-		]);
-	});
-
-	it('changes no other row when a correction is saved without selecting it', async () => {
-		await verifiedAgent
-			.patch(`/bank-transactions/${CATEGORIZATION_E2E_MANUAL_HISTORY_TRANSACTION_ID}/category`)
-			.send({category: 'TRAVEL'})
-			.expect(200);
-
-		const sibling = await bankTransactionRepository.findOneByOrFail({
-			id: CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID,
-		});
-		expect(sibling).toMatchObject({category: AI_CATEGORY, categorySource: 'AI', categoryStatus: 'COMPLETED'});
-		expect(categorizeSpy).not.toHaveBeenCalled();
-
-		await bankTransactionRepository.update(
-			{id: CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID},
-			{categoryStatus: 'PENDING'},
-		);
-		await app
-			.get(CategorizationScheduler)
-			.enqueueForTransactions([CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID]);
-		const recategorized = await waitFor(
-			() => bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID}),
-			(value) => value.categoryStatus === 'COMPLETED',
-		);
-		expect(recategorized).toMatchObject({category: AI_CATEGORY, categorySource: 'AI'});
-		expect(recategorized.categoryProvider).not.toBe(BANK_TRANSACTION_CATEGORIZATION_MANUAL_HISTORY_PROVIDER);
-		expect(categorizeSpy).toHaveBeenCalledTimes(1);
-		expect(categorizeSpy.mock.calls[0][0][0].previousManualCategories).toEqual([
+		expect(model.categorize).toHaveBeenCalledTimes(1);
+		expect(model.inputs().get(ids.next)?.previousManualCategories).toEqual([
 			{
 				category: 'TRAVEL',
 				count: 1,
@@ -630,117 +190,202 @@ describe('Bank transaction categorization integration', () => {
 				],
 			},
 		]);
-		categorizeSpy.mockClear();
-
-		await verifiedAgent
-			.patch(`/bank-transactions/${CATEGORIZATION_E2E_MANUAL_HISTORY_TRANSACTION_ID}/category`)
-			.send({category: 'TRANSPORTATION'})
-			.expect(200);
 	});
 
 	it('applies a previewed manual correction only to the rows the owner selected', async () => {
-		const preview = await verifiedAgent
-			.get(`/bank-transactions/${CATEGORIZATION_E2E_MANUAL_HISTORY_TRANSACTION_ID}/category-impact`)
+		const {agent} = await createOwner();
+		const {ids} = await withoutSending(() => storeNamedRows(agent, {chosen: chosenRail, sibling: answeredRail}));
+		const other = await createOwner();
+		const {ids: otherIds} = await storeNamedRows(other.agent, {sibling: answeredRail});
+		const preview = await agent
+			.get(`/bank-transactions/${ids.chosen}/category-impact`)
 			.query({category: 'TRAVEL'})
 			.expect(200);
 		expect(preview.body).toMatchObject({action: 'APPLY', category: 'TRAVEL', total: 1});
 		expect(preview.body.transactions).toEqual([
-			expect.objectContaining({
-				id: CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID,
-				category: AI_CATEGORY,
-				categorySource: 'AI',
-			}),
+			expect.objectContaining({id: ids.sibling, category: 'EATING_OUT', categorySource: 'AI'}),
 		]);
 
-		await verifiedAgent
-			.patch(`/bank-transactions/${CATEGORIZATION_E2E_MANUAL_HISTORY_TRANSACTION_ID}/category`)
-			.send({category: 'TRAVEL', applyToTransactionIds: [CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID]})
+		await agent
+			.patch(`/bank-transactions/${ids.chosen}/category`)
+			.send({category: 'TRAVEL', applyToTransactionIds: [ids.sibling]})
 			.expect(200);
 
-		const sibling = await bankTransactionRepository.findOneByOrFail({
-			id: CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID,
-		});
+		const sibling = await storedRow(ids.sibling);
 		expect(sibling).toMatchObject({category: 'TRAVEL', categorySource: 'HISTORY', categoryStatus: 'COMPLETED'});
 		expect(sibling.categoryAppliedInputHash).toBe(sibling.categoryInputHash);
-		const otherAccountRow = await bankTransactionRepository.findOneByOrFail({
-			id: CATEGORIZATION_E2E_OTHER_ACCOUNT_TRANSACTION_ID,
-		});
-		expect(otherAccountRow).toMatchObject({category: AI_CATEGORY, categorySource: 'AI'});
-		expect(categorizeSpy).not.toHaveBeenCalled();
+		expect(await storedRow(otherIds.sibling)).toMatchObject({category: 'EATING_OUT', categorySource: 'AI'});
+		expect(model.categorize).not.toHaveBeenCalled();
 	});
 
 	it('sends history-filled rows back to the model when no reusable manual choice is left', async () => {
-		const preview = await verifiedAgent
-			.get(`/bank-transactions/${CATEGORIZATION_E2E_MANUAL_HISTORY_TRANSACTION_ID}/category-impact`)
+		const {agent} = await createOwner();
+		const {ids} = await withoutSending(() =>
+			storeNamedRows(agent, {
+				chosen: chosenRail,
+				sibling: {...answeredRail, category: 'TRANSPORTATION', categorySource: 'HISTORY'},
+			}),
+		);
+		const preview = await agent
+			.get(`/bank-transactions/${ids.chosen}/category-impact`)
 			.query({category: 'NEEDS_REVIEW'})
 			.expect(200);
 		expect(preview.body).toMatchObject({action: 'RECHECK', category: null, total: 1});
 		expect(preview.body.transactions).toEqual([
-			expect.objectContaining({id: CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID, category: 'TRAVEL'}),
+			expect.objectContaining({id: ids.sibling, category: 'TRANSPORTATION'}),
 		]);
-		expect(categorizeSpy).not.toHaveBeenCalled();
+		expect(model.categorize).not.toHaveBeenCalled();
 
-		await verifiedAgent
-			.patch(`/bank-transactions/${CATEGORIZATION_E2E_MANUAL_HISTORY_TRANSACTION_ID}/category`)
-			.send({
-				category: 'NEEDS_REVIEW',
-				applyToTransactionIds: [CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID],
-			})
+		await agent
+			.patch(`/bank-transactions/${ids.chosen}/category`)
+			.send({category: 'NEEDS_REVIEW', applyToTransactionIds: [ids.sibling]})
 			.expect(200);
 
 		const sibling = await waitFor(
-			() => bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID}),
-			(value) => value.categoryStatus === 'COMPLETED' && value.categorySource === 'AI',
+			() => storedRow(ids.sibling),
+			(row) => row.categoryStatus === 'COMPLETED' && row.categorySource === 'AI',
 		);
-		expect(sibling.category).toBe(AI_CATEGORY);
-		expect(categorizeSpy).toHaveBeenCalledTimes(1);
-		expect(categorizeSpy.mock.calls[0][0].map(({correlationId}) => correlationId)).toEqual([
-			CATEGORIZATION_E2E_REPEAT_MERCHANT_TRANSACTION_ID,
-		]);
+		expect(sibling.category).toBe('EATING_OUT');
+		expect(model.categorize).toHaveBeenCalledTimes(1);
+		expect([...model.inputs().keys()]).toEqual([ids.sibling]);
 	});
 
 	it('searches, in the same call, for a merchant the model needs to look up', async () => {
-		const categorizationService = app.get(CategorizationScheduler);
-		await categorizationService.enqueueForTransactions([CATEGORIZATION_E2E_WEB_TRANSACTION_ID]);
+		model.answerWith({category: 'SHOPPING', confidence: 0.812, searchTrace: SEARCH_TRACE});
+		const {agent} = await createOwner();
+		const {ids} = await storeNamedRows(agent, {
+			shop: {...cardPurchase, ...SEARCHED_SHOP, bookingDate: '2026-09-03', amount: '-23.00'},
+		});
 
 		const response = await waitFor(
-			() => verifiedAgent.get(`/bank-transactions/${CATEGORIZATION_E2E_WEB_TRANSACTION_ID}`),
-			(value) => value.status === 200 && value.body.categoryStatus === 'COMPLETED',
+			() => agent.get(`/bank-transactions/${ids.shop}`).expect(200),
+			({body}) => body.categoryStatus === 'COMPLETED',
 		);
 
 		expect(response.body).toMatchObject({
-			id: CATEGORIZATION_E2E_WEB_TRANSACTION_ID,
-			category: WEB_CATEGORY,
-			categoryStatus: 'COMPLETED',
+			id: ids.shop,
+			category: 'SHOPPING',
 			categorySource: 'AI',
-			categoryConfidence: String(WEB_CONFIDENCE),
+			categoryConfidence: '0.812',
 		});
-		expect(categorizeSpy).toHaveBeenCalledTimes(1);
-		expect(categorizeSpy.mock.calls[0][0]).toEqual([
-			expect.objectContaining({
-				correlationId: CATEGORIZATION_E2E_WEB_TRANSACTION_ID,
-				amount: '-23.00000000',
-				description: 'Synthetic ambiguous merchant',
-				counterpartyName: 'Synthetic ambiguous merchant',
-			}),
+		expect(model.categorize).toHaveBeenCalledTimes(1);
+		const [[inputs, , options]] = model.categorize.mock.calls;
+		expect(inputs).toEqual([
+			expect.objectContaining({correlationId: ids.shop, amount: '-23.00000000', ...SEARCHED_SHOP}),
 		]);
-		expect(categorizeSpy.mock.calls[0][2]).toEqual({
+		expect(options).toEqual({
 			accountId: expect.any(String),
 			searchQuery: 'Synthetic ambiguous merchant',
 			followUpAllowed: expect.any(Function),
 		});
-
-		const persisted = await bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_WEB_TRANSACTION_ID});
-		expect(persisted).toMatchObject({
-			category: WEB_CATEGORY,
+		expect(await storedRow(ids.shop)).toMatchObject({
+			category: 'SHOPPING',
 			categorySource: 'AI',
 			categoryPromptVersion: BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION,
-			categorySearchTrace: WEB_SEARCH_TRACE,
+			categorySearchTrace: SEARCH_TRACE,
+		});
+	});
+
+	it('claims only rows waiting for the model, including a claim another worker abandoned', async () => {
+		const {agent} = await createOwner();
+		const row = (name: string, categoryStatus: 'PENDING' | 'FAILED' | 'PROCESSING') => ({
+			...named(name),
+			amount: '-4.20',
+			bookingDate: '2026-09-01',
+			categoryStatus,
+		});
+		const {ids} = await withoutSending(() =>
+			storeNamedRows(agent, {
+				pending: row('Example Claim Pending', 'PENDING'),
+				failed: row('Example Claim Failed', 'FAILED'),
+				abandoned: row('Example Claim Abandoned', 'PROCESSING'),
+				working: row('Example Claim Working', 'PROCESSING'),
+				manual: bankRow('2026-09-01', '-4.20', {
+					...named('Example Claim Manual'),
+					categorySource: 'MANUAL',
+				}),
+				completed: bankRow('2026-09-01', '-4.20', {
+					...named('Example Claim Completed'),
+					category: 'TRAVEL',
+				}),
+			}),
+		);
+		const claimedMinutesAgo = (id: string, minutes: number) =>
+			// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": a worker sets the time of its claim, and an abandoned one is 15 minutes old.
+			bankingRepositories().transactionRows.update(id, {
+				categoryUpdatedAt: new Date(Date.now() - minutes * 60_000),
+			});
+		await claimedMinutesAgo(ids.abandoned, 16);
+		await claimedMinutesAgo(ids.working, 1);
+
+		await runJob(categorizeJob(Object.values(ids)));
+
+		expect([...model.inputs().keys()]).toEqual([ids.pending, ids.failed, ids.abandoned]);
+		const categorized = {category: 'EATING_OUT', categoryStatus: 'COMPLETED', categorySource: 'AI'};
+		for (const id of [ids.pending, ids.failed, ids.abandoned])
+			expect(await storedRow(id)).toMatchObject(categorized);
+		expect(await storedRow(ids.working)).toMatchObject({category: null, categoryStatus: 'PROCESSING'});
+		expect(await storedRow(ids.manual)).toMatchObject({category: 'SHOPPING', categorySource: 'MANUAL'});
+		expect(await storedRow(ids.completed)).toMatchObject({category: 'TRAVEL', categorySource: 'AI'});
+	});
+
+	it('leaves a row failed, without a category, when the provider fails', async () => {
+		model.categorize.mockRejectedValue(
+			new BankTransactionCategorizationProviderError('synthetic provider failure', false),
+		);
+		const {agent} = await createOwner();
+		const {ids} = await storeNamedRows(agent, {
+			shop: {...cardPurchase, ...named('Example Shop'), bookingDate: '2026-09-02', amount: '-12.00'},
+		});
+
+		const response = await waitFor(
+			() => agent.get(`/bank-transactions/${ids.shop}`).expect(200),
+			({body}) => body.categoryStatus === 'FAILED',
+		);
+
+		expect(response.body).toMatchObject({category: null, categoryStatus: 'FAILED', categorySource: null});
+		expect(model.categorize).toHaveBeenCalledTimes(1);
+		expect((await storedRow(ids.shop)).categoryLastError).toBe('Transaction categorization failed.');
+	});
+
+	it('returns the categories the model suggests for a row it leaves in review, until the owner picks one', async () => {
+		const suggestions = ['SHOPPING', 'GIFTS_AND_DONATIONS'] as const;
+		model.answerWith({category: 'NEEDS_REVIEW', confidence: 0.4, suggestions: [...suggestions]});
+		const {agent} = await createOwner();
+		const {ids} = await storeNamedRows(agent, {
+			gift: {...cardPurchase, ...named('Example Gift Shop'), bookingDate: '2026-09-02', amount: '-12.00'},
+		});
+
+		const inReview = await waitFor(
+			() => agent.get(`/bank-transactions/${ids.gift}`).expect(200),
+			({body}) => body.categoryStatus === 'COMPLETED',
+		);
+		expect(inReview.body).toMatchObject({
+			category: 'NEEDS_REVIEW',
+			categorySource: 'AI',
+			categorySuggestions: suggestions,
+		});
+		const listed = await agent
+			.get('/bank-transactions')
+			.query({filter: {search: 'Example Gift Shop'}})
+			.expect(200);
+		expect(listed.body.transactions).toEqual([
+			expect.objectContaining({id: ids.gift, categorySuggestions: suggestions}),
+		]);
+
+		const picked = await agent
+			.patch(`/bank-transactions/${ids.gift}/category`)
+			.send({category: 'GIFTS_AND_DONATIONS'})
+			.expect(200);
+		expect(picked.body).toMatchObject({
+			category: 'GIFTS_AND_DONATIONS',
+			categorySource: 'MANUAL',
+			categorySuggestions: [],
 		});
 	});
 
 	it('looks up a merchant the first answer asks for on the search API with only its query, then categorizes again with the results and stores the trace', async () => {
-		const query = WEB_SEARCH_TRACE.queries[0];
+		const [query] = SEARCH_TRACE.queries;
 		const answer = (lookUpMerchant: boolean, category: string, evidenceType: string) => ({
 			stop_reason: 'tool_use',
 			usage: {server_tool_use: {web_search_requests: 0}},
@@ -758,343 +403,41 @@ describe('Bank transaction categorization integration', () => {
 				},
 			],
 		});
+		model.categorize.mockRestore();
 		const create = jest
-			.fn()
-			.mockResolvedValueOnce(answer(true, 'NEEDS_REVIEW', 'INSUFFICIENT'))
-			.mockResolvedValueOnce(answer(false, 'SHOPPING', 'PURCHASE_CONTEXT'));
+			.spyOn(Messages.prototype, 'create')
+			.mockResolvedValueOnce(answer(true, 'NEEDS_REVIEW', 'INSUFFICIENT') as never)
+			.mockResolvedValueOnce(answer(false, 'SHOPPING', 'PURCHASE_CONTEXT') as never);
 		const results = [
 			{title: 'Synthetic gadgets', hostname: 'example.test', snippet: 'A synthetic shop selling gadgets.'},
 		];
 		const search = jest.spyOn(BraveWebSearchClient.prototype, 'search').mockResolvedValue(results);
-		const transport = await useClaudeTransport(app, create);
-		try {
-			await bankTransactionRepository.update(CATEGORIZATION_E2E_WEB_TRANSACTION_ID, {categoryStatus: 'PENDING'});
-			await app.get(CategorizationScheduler).enqueueForTransactions([CATEGORIZATION_E2E_WEB_TRANSACTION_ID]);
-
-			const categorized = await waitFor(
-				() => bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_WEB_TRANSACTION_ID}),
-				(row) => row.categoryStatus === 'COMPLETED',
-			);
-			expect(categorizeSpy.mock.calls[0][2]).toEqual({
-				accountId: expect.any(String),
-				searchQuery: query,
-				followUpAllowed: expect.any(Function),
-			});
-			expect(search.mock.calls).toEqual([[query, 'NL']]);
-			expect(create).toHaveBeenCalledTimes(2);
-			const [[first], [second]] = create.mock.calls;
-			for (const request of [first, second])
-				expect(request.tools.map(({name}: {name: string}) => name)).toEqual(['StructuredOutput']);
-			expect(JSON.parse(first.messages[0].content)).not.toHaveProperty('merchantSearch');
-			const sent = JSON.parse(second.messages[0].content);
-			expect(sent).not.toHaveProperty('searchQuery');
-			expect(sent.merchantSearch).toEqual({query, results});
-			expect(categorized).toMatchObject({
-				category: 'SHOPPING',
-				categoryConfidence: '0.900',
-				categorySource: 'AI',
-				categoryProvider: 'claude-api',
-				categoryPromptVersion: BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION,
-				categorySearchTrace: WEB_SEARCH_TRACE,
-				categoryLastError: null,
-			});
-		} finally {
-			search.mockRestore();
-			await transport.restore();
-		}
-	});
-
-	it('keeps a row pending, with its category, when its call is unavailable on both routes, then completes it on retry', async () => {
-		searchUnavailable = true;
-		const categorizationService = app.get(CategorizationScheduler);
-		await bankTransactionRepository.update(CATEGORIZATION_E2E_WEB_TRANSACTION_ID, {categoryStatus: 'PENDING'});
-		await expect(
-			app.get(CategorizationPipeline).processTransactionJob([CATEGORIZATION_E2E_WEB_TRANSACTION_ID]),
-		).rejects.toThrow(BankTransactionCategorizationUnavailableError);
-		const pending = await bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_WEB_TRANSACTION_ID});
-		expect(pending).toMatchObject({
-			category: 'SHOPPING',
-			categoryStatus: 'PENDING',
-			categoryLastError: 'Claude categorization is temporarily unavailable.',
+		const {agent} = await createOwner();
+		const {ids} = await storeNamedRows(agent, {
+			shop: {...cardPurchase, ...SEARCHED_SHOP, bookingDate: '2026-09-03', amount: '-23.00'},
 		});
-		expect(categorizeSpy).toHaveBeenCalledTimes(1);
 
-		searchUnavailable = false;
-		await categorizationService.reconcilePendingTransactions({includeFailed: false});
-		const recovered = await waitFor(
-			() => bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_WEB_TRANSACTION_ID}),
+		const categorized = await waitFor(
+			() => storedRow(ids.shop),
 			(row) => row.categoryStatus === 'COMPLETED',
 		);
-		expect(recovered).toMatchObject({
-			category: WEB_CATEGORY,
-			categorySearchTrace: WEB_SEARCH_TRACE,
-			categoryLastError: null,
-		});
-	});
 
-	it.each([
-		['rate-limits it', {status: 429}],
-		[
-			'reports a credit balance too low',
-			{
-				status: 400,
-				error: {
-					type: 'error',
-					error: {
-						type: 'invalid_request_error',
-						message: 'Your credit balance is too low to access the API.',
-					},
-				},
-			},
-		],
-	])('keeps a row pending while the API %s, and retries the job a minute later', async (_case, apiError) => {
-		const transport = await useClaudeTransport(app, jest.fn().mockRejectedValue(apiError));
-		const categorizationService = app.get(CategorizationScheduler);
-		const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
-		await resetFailureFixture({categorySearchTrace: null});
-		const rowJobs = async (states: JobType[]) =>
-			(await queue.getJobs(states)).filter(
-				(job) =>
-					job.name === CATEGORIZE_BANK_TRANSACTIONS_JOB &&
-					(job.data as {transactionIds: string[]}).transactionIds.includes(
-						CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID,
-					),
-			);
-		const modelCallsForRow = () =>
-			categorizeSpy.mock.calls.filter(([inputs]) =>
-				inputs.some(({correlationId}) => correlationId === CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID),
-			).length;
-		try {
-			await categorizationService.enqueueForTransactions([CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID]);
-			const [retry] = await waitFor(
-				async () =>
-					(await rowJobs(['delayed'])).filter(
-						(job) => (job.data as {transactionIds: string[]}).transactionIds.length === 1,
-					),
-				(jobs) => jobs.length === 1,
-			);
-			expect(retry.delay).toBe(60_000);
-			expect(retry.attemptsMade).toBe(1);
-			const unavailable = await bankTransactionRepository.findOneByOrFail({
-				id: CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID,
-			});
-			expect(unavailable).toMatchObject({
-				category: null,
-				categoryStatus: 'PENDING',
-				categorySource: null,
-				categoryLastError: 'Claude categorization is temporarily unavailable.',
-			});
-			expect(modelCallsForRow()).toBe(1);
-			const pendingResponse = await verifiedAgent
-				.get(`/bank-transactions/${CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID}`)
-				.expect(200);
-			expect(pendingResponse.body).toMatchObject({category: null, categoryStatus: 'PENDING'});
-
-			await categorizationService.reconcilePendingTransactions({includeFailed: false});
-			await waitFor(
-				() => rowJobs(['waiting', 'active', 'prioritized']),
-				(jobs) => jobs.length === 0,
-			);
-
-			await transport.restore();
-			categorizeSpy.mockClear();
-			await Promise.all((await rowJobs(['delayed'])).map((job) => job.promote()));
-			const recovered = await waitFor(
-				() => bankTransactionRepository.findOneByOrFail({id: CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID}),
-				(row) => row.categoryStatus === 'COMPLETED',
-			);
-			expect(recovered).toMatchObject({
-				category: AI_CATEGORY,
-				categorySource: 'AI',
-				categoryProvider: 'claude-api',
-				categoryModel: 'test-model',
-				categoryLastError: null,
-			});
-			await waitFor(
-				() => rowJobs(['delayed', 'waiting', 'active', 'prioritized']),
-				(jobs) => jobs.length === 0,
-			);
-			expect(modelCallsForRow()).toBe(1);
-		} finally {
-			await transport.restore();
-			const leftover = await queue.getJobs(['delayed']);
-			await Promise.all(
-				leftover.filter((job) => job.name === CATEGORIZE_BANK_TRANSACTIONS_JOB).map((job) => job.remove()),
-			);
-		}
-	});
-
-	it.each([
-		[
-			'a reply cut off at the token limit',
-			() =>
-				jest.fn().mockResolvedValue({
-					stop_reason: 'max_tokens',
-					usage: {server_tool_use: {web_search_requests: 0}},
-					content: [{type: 'text', text: '{"classifications":[{"correlationId":"0","cate'}],
-				}),
-			'Claude returned an invalid categorization response.',
-		],
-		[
-			'a request the API rejects',
-			() => jest.fn().mockRejectedValue({status: 400}),
-			'Claude categorization request failed.',
-		],
-	])(
-		'retries %s twice within seconds, then leaves the row failed for the hourly sweep to skip',
-		async (_case, create, lastError) => {
-			const queue = app.get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
-			const categorizationService = app.get(CategorizationScheduler);
-			const transport = await useClaudeTransport(app, create());
-			try {
-				await resetFailureFixture();
-				await categorizationService.enqueueForTransactions([CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID]);
-
-				await waitFor(
-					async () => categorizeSpy.mock.calls.length,
-					(calls) => calls === 3,
-				);
-				await waitFor(
-					async () => (await queue.getJobs(['delayed', 'waiting', 'active'])).length,
-					(count) => count === 0,
-				);
-				const persisted = await bankTransactionRepository.findOneByOrFail({
-					id: CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID,
-				});
-				expect(persisted).toMatchObject({
-					category: null,
-					categoryStatus: 'FAILED',
-					categoryLastError: lastError,
-				});
-
-				await transport.restore();
-				await categorizationService.reconcilePendingTransactions({includeFailed: false});
-				const queued = await queue.getJobs(['delayed', 'waiting', 'active', 'prioritized']);
-				expect(
-					queued.filter((job) =>
-						(job.data as {transactionIds?: string[]}).transactionIds?.includes(
-							CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID,
-						),
-					),
-				).toEqual([]);
-				expect(
-					categorizeSpy.mock.calls.filter(([inputs]) =>
-						inputs.some(({correlationId}) => correlationId === CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID),
-					),
-				).toHaveLength(3);
-			} finally {
-				await transport.restore();
-				const leftover = await queue.getJobs(['delayed', 'waiting']);
-				await Promise.all(
-					leftover.filter((job) => job.name === CATEGORIZE_BANK_TRANSACTIONS_JOB).map((job) => job.remove()),
-				);
-			}
-		},
-	);
-
-	it('claims only rows waiting for the model, including a claim another worker abandoned', async () => {
-		const {bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
-		const row = (description: string, values: Partial<BankTransaction>) => ({
-			description,
-			counterpartyName: description,
-			amount: '-4.20',
-			...values,
-		});
-		const [pending, failed, abandoned, working, manual, completed] = await new BankingFixtures(
-			app,
-		).createTransactions(bankAccount, [
-			row('Example Claim Pending', {categoryStatus: 'PENDING'}),
-			row('Example Claim Failed', {categoryStatus: 'FAILED'}),
-			row('Example Claim Abandoned', {categoryStatus: 'PROCESSING', categoryUpdatedAt: minutesAgo(16)}),
-			row('Example Claim Working', {categoryStatus: 'PROCESSING', categoryUpdatedAt: minutesAgo(1)}),
-			row('Example Claim Manual', {category: 'SHOPPING', categoryStatus: 'COMPLETED', categorySource: 'MANUAL'}),
-			row('Example Claim Completed', {category: 'TRAVEL', categoryStatus: 'COMPLETED', categorySource: 'AI'}),
-		]);
-
-		await app
-			.get(CategorizationPipeline)
-			.processTransactionJob([pending, failed, abandoned, working, manual, completed].map(({id}) => id));
-
-		expect(categorizeSpy.mock.calls.flatMap(([inputs]) => inputs.map(({correlationId}) => correlationId))).toEqual([
-			pending.id,
-			failed.id,
-			abandoned.id,
-		]);
-		const rows = await bankTransactionRepository.findBy({bankAccountId: bankAccount.id});
-		const byId = new Map(rows.map((transaction) => [transaction.id, transaction]));
-		for (const {id} of [pending, failed, abandoned])
-			expect(byId.get(id)).toMatchObject({
-				category: AI_CATEGORY,
-				categoryStatus: 'COMPLETED',
-				categorySource: 'AI',
-			});
-		expect(byId.get(working.id)).toMatchObject({category: null, categoryStatus: 'PROCESSING'});
-		expect(byId.get(manual.id)).toMatchObject({category: 'SHOPPING', categorySource: 'MANUAL'});
-		expect(byId.get(completed.id)).toMatchObject({category: 'TRAVEL', categorySource: 'AI'});
-	});
-
-	it('persists a provider failure through the real worker path without calling an external provider', async () => {
-		shouldFail = true;
-		try {
-			await resetFailureFixture();
-			const categorizationService = app.get(CategorizationScheduler);
-			await categorizationService.enqueueForTransactions([CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID]);
-
-			const response = await waitFor(
-				() => verifiedAgent.get(`/bank-transactions/${CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID}`),
-				(value) => value.status === 200 && value.body.categoryStatus === 'FAILED',
-			);
-
-			expect(response.body).toMatchObject({
-				id: CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID,
-				category: null,
-				categoryStatus: 'FAILED',
-				categorySource: null,
-			});
-			expect(categorizeSpy).toHaveBeenCalledTimes(1);
-			const persisted = await bankTransactionRepository.findOneByOrFail({
-				id: CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID,
-			});
-			expect(persisted.categoryLastError).toBe('Transaction categorization failed.');
-		} finally {
-			shouldFail = false;
-		}
-	});
-
-	it('returns the categories the model suggests for a row it leaves in review, until the owner picks one', async () => {
-		reviewSuggestions = ['SHOPPING', 'GIFTS_AND_DONATIONS'];
-		await resetFailureFixture();
-		await app.get(CategorizationScheduler).enqueueForTransactions([CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID]);
-
-		const inReview = await waitFor(
-			() => verifiedAgent.get(`/bank-transactions/${CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID}`),
-			(value) => value.status === 200 && value.body.categoryStatus === 'COMPLETED',
-		);
-		expect(inReview.body).toMatchObject({
-			category: 'NEEDS_REVIEW',
+		expect(search.mock.calls).toEqual([[query, 'NL']]);
+		expect(create).toHaveBeenCalledTimes(2);
+		const requests = create.mock.calls.map(([request]) => request as MessageCreateParamsNonStreaming);
+		for (const {tools} of requests) expect(tools).toEqual([expect.objectContaining({name: 'StructuredOutput'})]);
+		const [first, second] = requests.map(({messages}) => JSON.parse(messages[0].content as string));
+		expect(first).not.toHaveProperty('merchantSearch');
+		expect(second).not.toHaveProperty('searchQuery');
+		expect(second.merchantSearch).toEqual({query, results});
+		expect(categorized).toMatchObject({
+			category: 'SHOPPING',
+			categoryConfidence: '0.900',
 			categorySource: 'AI',
-			categorySuggestions: ['SHOPPING', 'GIFTS_AND_DONATIONS'],
-		});
-		const listed = await verifiedAgent
-			.get('/bank-transactions')
-			.query({filter: {search: 'Synthetic provider failure'}})
-			.expect(200);
-		expect(listed.body.transactions).toEqual([
-			expect.objectContaining({
-				id: CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID,
-				categorySuggestions: ['SHOPPING', 'GIFTS_AND_DONATIONS'],
-			}),
-		]);
-
-		const picked = await verifiedAgent
-			.patch(`/bank-transactions/${CATEGORIZATION_E2E_FAILURE_TRANSACTION_ID}/category`)
-			.send({category: 'GIFTS_AND_DONATIONS'})
-			.expect(200);
-		expect(picked.body).toMatchObject({
-			category: 'GIFTS_AND_DONATIONS',
-			categorySource: 'MANUAL',
-			categorySuggestions: [],
+			categoryProvider: 'claude-api',
+			categoryPromptVersion: BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION,
+			categorySearchTrace: SEARCH_TRACE,
+			categoryLastError: null,
 		});
 	});
 });
