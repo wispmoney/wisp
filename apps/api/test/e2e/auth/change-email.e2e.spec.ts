@@ -10,16 +10,16 @@ import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
 import {Account} from '@modules/account/account.entity';
 import {emailChangeKey} from '@modules/account/auth-secret-keys';
+import {EMAIL_CHANGED_SUBJECT} from '@modules/account/security-email.service';
 import {
-	EMAIL_CHANGED_SUBJECT,
 	EMAIL_CHANGE_ATTEMPT_SUBJECT,
 	EMAIL_CHANGE_VERIFICATION_SUBJECT,
 } from '@modules/auth/services/email-verifier.service';
 
 import {getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {UUID_REGEX} from '../../types/regex.constants';
-import {expectValidationMessage, stopListening, uniqueEmail, uniqueName, uniquePassword} from '../../utils/auth-utils';
-import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {expectValidationMessage, stopListening, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
+import {EmailUtils, FIREFOX_ON_LINUX, MAILPIT_API_URL, SECURITY_EMAIL_TIME_ZONE} from '../../utils/email-utils';
 import {listenOnLoopback} from '../../utils/http-server';
 import {TestOwner, createOwner} from '../../utils/owner';
 import {holdRedisCommand} from '../../utils/redis-hold';
@@ -207,8 +207,7 @@ describe('AuthController - Change email', () => {
 		it('should change the email with a valid token and end the reset link sent to the old address', async () => {
 			const {owner, newEmail, token} = await startChange();
 			const previousEmail = owner.credentials.email;
-			const name = uniqueName();
-			await owner.agent.patch('/accounts/me').send({name}).expect(200);
+			await owner.agent.patch('/accounts/me').send({timeZone: SECURITY_EMAIL_TIME_ZONE}).expect(200);
 			await request(httpServer)
 				.post('/auth/reset-password/request')
 				.set('Origin', webOrigin())
@@ -222,7 +221,8 @@ describe('AuthController - Change email', () => {
 			expect(expiresIn).toBeGreaterThan(0);
 			expect(expiresIn).toBeLessThanOrEqual(ms(emailVerificationExpiration as ms.StringValue));
 
-			await verifyChange(owner, {token, email: newEmail}).expect(204);
+			const changedFrom = Date.now();
+			await verifyChange(owner, {token, email: newEmail}).set('User-Agent', FIREFOX_ON_LINUX).expect(204);
 
 			await expectAccountEmail(owner, newEmail);
 			expect(await pendingChange(owner)).toBeNull();
@@ -235,7 +235,12 @@ describe('AuthController - Change email', () => {
 
 			const notice = await EmailUtils.findEmailByRecipient(previousEmail, MAILPIT_API_URL, EMAIL_CHANGED_SUBJECT);
 			expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(
-				EmailUtils.getEmailChangedBody(name, previousEmail, newEmail, webUrl),
+				EmailUtils.getEmailChangedBody(
+					previousEmail,
+					newEmail,
+					webUrl,
+					EmailUtils.expectMomentLineSince(notice?.Text, changedFrom, 'Firefox on Linux'),
+				),
 			);
 		});
 

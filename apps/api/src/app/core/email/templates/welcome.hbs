@@ -3,14 +3,9 @@
     preheader=(concat "Your Wisp code is " code ". It expires in " expiration ".")
 }}
   <h1>Welcome to Wisp{{#if name}}, {{name}}{{/if}}</h1>
-  <p>Confirm your email address to finish signing up.</p>
-  {{> button
-      url=verificationUrl
-      text="Confirm email"
-      bgColor="#8F4032"
-      textColor="#F6F1E8"
-  }}
-  <p>The link and code expire in {{expiration}}. You can also enter the code below.</p>
+  <p>Confirm your email address to finish signing up. Use the button or enter the code below it.</p>
+  {{> button url=verificationUrl text="Confirm email" }}
   {{> code-block code=code }}
-  <p>If you didn't sign up for Wisp, you can ignore this email.</p>
+  <p class="email-note">The link and code expire in {{expiration}}.</p>
+  <p class="email-note">If you didn't sign up for Wisp, you can ignore this email.</p>
 {{/layout}}

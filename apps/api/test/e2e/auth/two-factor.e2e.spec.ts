@@ -6,11 +6,12 @@ import {DataSource} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {encryptAes256Gcm} from '@core/crypto/aes-256-gcm';
-import {TWO_FACTOR_TURNED_OFF_SUBJECT} from '@modules/account/security-email.service';
+import {EmailService} from '@core/email/email.service';
+import {TWO_FACTOR_TURNED_OFF_SUBJECT, TWO_FACTOR_TURNED_ON_SUBJECT} from '@modules/account/security-email.service';
 
 import {getApp, getSessionCookie, loginAgent, webOrigin} from '../../setup/e2e.setup';
 import {expectInvalidField, uniqueEmail, uniquePassword} from '../../utils/auth-utils';
-import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
+import {EmailUtils, FIREFOX_ON_LINUX, MAILPIT_API_URL, SECURITY_EMAIL_TIME_ZONE} from '../../utils/email-utils';
 import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 import {authenticatorCode, enableTwoFactor} from '../../utils/two-factor-utils';
@@ -31,8 +32,8 @@ describe('Two-factor authentication', () => {
 			.send({email, password, ...(twoFactorCode !== undefined && {twoFactorCode})});
 	}
 
-	it('turns on with the password and a code from the app, then login takes an app code or each backup code once', async () => {
-		const {credentials, agent} = await createOwner();
+	it('turns on with the password and a code from the app, then login takes an app code or each backup code once, and the account is emailed', async () => {
+		const {credentials, agent} = await createOwner({signup: {timeZone: SECURITY_EMAIL_TIME_ZONE}});
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(false);
 
 		expectInvalidField(await agent.post('/auth/two-factor/setup').send({}).expect(400), 'password');
@@ -66,8 +67,25 @@ describe('Two-factor authentication', () => {
 			.expect(400, refusal(400, 'two_factor_setup_code_invalid'));
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(false);
 
+		const notice = () =>
+			EmailUtils.findEmailByRecipient(credentials.email, MAILPIT_API_URL, TWO_FACTOR_TURNED_ON_SUBJECT);
+		expect(await notice()).toBeUndefined();
+
 		const enableCode = authenticatorCode(setup.secret);
-		const {body: enabled} = await agent.post('/auth/two-factor/enable').send({code: enableCode}).expect(200);
+		const enabledFrom = Date.now();
+		const {body: enabled} = await agent
+			.post('/auth/two-factor/enable')
+			.set('User-Agent', FIREFOX_ON_LINUX)
+			.send({code: enableCode})
+			.expect(200);
+		const turnedOn = await notice();
+		expect(EmailUtils.normalizeEmailText(turnedOn?.Text)).toBe(
+			EmailUtils.getTwoFactorTurnedOnBody(
+				credentials.email,
+				webUrl(),
+				EmailUtils.expectMomentLineSince(turnedOn?.Text, enabledFrom, 'Firefox on Linux'),
+			),
+		);
 		expect(enabled.backupCodes).toHaveLength(10);
 		expect(new Set(enabled.backupCodes).size).toBe(10);
 		enabled.backupCodes.forEach((code: string) => expect(code).toMatch(/^[a-z2-9]{5}-[a-z2-9]{5}$/));
@@ -119,6 +137,20 @@ describe('Two-factor authentication', () => {
 		await logIn(credentials.email, credentials.password, enabled.backupCodes[1]).expect(200);
 	});
 
+	it('turns on and shows the backup codes when its email can’t be queued', async () => {
+		const {credentials, agent} = await createOwner();
+		const send = jest
+			.spyOn(getApp().get(EmailService), 'send')
+			.mockRejectedValueOnce(new Error('Queue unavailable'));
+		try {
+			const {backupCodes} = await enableTwoFactor(agent, credentials.password);
+			expect(backupCodes).toHaveLength(10);
+			expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(true);
+		} finally {
+			send.mockRestore();
+		}
+	});
+
 	it('refuses app codes for a secret another server’s key encrypted, and signs in with a backup code', async () => {
 		const {credentials, agent} = await createOwner();
 		const {secret, backupCodes} = await enableTwoFactor(agent, credentials.password);
@@ -136,7 +168,7 @@ describe('Two-factor authentication', () => {
 	});
 
 	it('turns off only with the password and a code, then login takes the password alone and the account is emailed', async () => {
-		const {credentials, agent} = await createOwner();
+		const {credentials, agent} = await createOwner({signup: {timeZone: SECURITY_EMAIL_TIME_ZONE}});
 		const {secret, backupCodes} = await enableTwoFactor(agent, credentials.password);
 
 		const wrongPassword = await agent
@@ -156,8 +188,10 @@ describe('Two-factor authentication', () => {
 		expect(wrongCode.body.code).toBe('two_factor_invalid');
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(true);
 
+		const disabledFrom = Date.now();
 		await agent
 			.post('/auth/two-factor/disable')
+			.set('User-Agent', FIREFOX_ON_LINUX)
 			.send({password: credentials.password, twoFactorCode: authenticatorCode(secret, 1)})
 			.expect(204);
 		expect((await agent.get('/accounts/me').expect(200)).body.twoFactorEnabled).toBe(false);
@@ -169,7 +203,11 @@ describe('Two-factor authentication', () => {
 			TWO_FACTOR_TURNED_OFF_SUBJECT,
 		);
 		expect(EmailUtils.normalizeEmailText(notice?.Text)).toBe(
-			EmailUtils.getTwoFactorTurnedOffBody(credentials.email, webUrl()),
+			EmailUtils.getTwoFactorTurnedOffBody(
+				credentials.email,
+				webUrl(),
+				EmailUtils.expectMomentLineSince(notice?.Text, disabledFrom, 'Firefox on Linux'),
+			),
 		);
 	});
 

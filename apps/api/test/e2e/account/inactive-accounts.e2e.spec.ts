@@ -3,9 +3,11 @@ import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {randomUUID} from 'node:crypto';
 import {Server} from 'node:net';
+import request from 'supertest';
 import {DataSource, Repository} from 'typeorm';
 
 import {EmailService} from '@core/email/email.service';
+import {PersonalAccessToken} from '@core/personal-access-token/personal-access-token.entity';
 import {Clock} from '@core/time/clock';
 import {ACCOUNT_CLEANUP_QUEUE, CLEAN_UP_INACTIVE_ACCOUNTS_JOB} from '@modules/account/account-cleanup-queue.constants';
 import {Account} from '@modules/account/account.entity';
@@ -15,7 +17,8 @@ import {enableFileImportE2e, getApp, webOrigin} from '../../setup/e2e.setup';
 import {BankProvider, connectBank, mockBankProvider} from '../../utils/bank-provider';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {runJob} from '../../utils/job-utils';
-import {createOwner, storeBankData} from '../../utils/owner';
+import {createAccessToken} from '../../utils/mcp-utils';
+import {TestOwner, createOwner, storeBankData} from '../../utils/owner';
 
 enableFileImportE2e();
 
@@ -74,6 +77,17 @@ describe('Inactive accounts', () => {
 		);
 	}
 
+	async function addTokenLastUsed(owner: TestOwner, lastUsedAt: Date | null) {
+		const created = await createAccessToken(owner);
+		await setTokenLastUse(created.id, lastUsedAt);
+		await lastVisited(owner.id);
+		return created;
+	}
+
+	async function setTokenLastUse(id: PersonalAccessToken['id'], lastUsedAt: Date | null) {
+		await dataSource.getRepository(PersonalAccessToken).update({id}, {lastUsedAt});
+	}
+
 	const tallies = (source: string) =>
 		dataSource.query<{activationWeek: string | null}[]>(
 			`SELECT "activationWeek"::text FROM account_tallies WHERE "source" = $1`,
@@ -85,6 +99,8 @@ describe('Inactive accounts', () => {
 		const email = owner.credentials.email;
 		const source = owner.credentials.ref!;
 		await connectBank(provider, {owner, sessionId: 'inactive-account-session', due: false});
+		await addTokenLastUsed(owner, null);
+		await addTokenLastUsed(owner, at(lastUsedOn));
 		await lastVisited(owner.id);
 		const deleteOn = monthsAfterUse(24);
 
@@ -94,7 +110,7 @@ describe('Inactive accounts', () => {
 		const firstMessage = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, first.Subject);
 		expect(firstMessage?.Text).toContain(`log in before ${longDate.format(new Date(deleteOn))}`);
 		expect(firstMessage?.Text).toContain(`${webOrigin()}/login`);
-		expect(firstMessage?.Text).not.toContain('last warning');
+		expect(firstMessage?.Text).not.toContain('last email');
 
 		expect(await runOn(addDays(deleteOn, -16), email)).toHaveLength(1);
 		const warnings = await runOn(addDays(deleteOn, -15), email);
@@ -103,7 +119,7 @@ describe('Inactive accounts', () => {
 		const secondMessage = await EmailUtils.findEmailByRecipient(email, MAILPIT_API_URL, first.Subject);
 		expect(secondMessage?.ID).not.toBe(firstMessage?.ID);
 		expect(secondMessage?.Text).toContain(`${webOrigin()}/login`);
-		expect(secondMessage?.Text).toContain('This is the last warning.');
+		expect(secondMessage?.Text).toContain('This is the last email before then.');
 
 		expect(await runOn(addDays(deleteOn, -1), email)).toHaveLength(2);
 		expect(await accounts.existsBy({id: owner.id})).toBe(true);
@@ -148,6 +164,68 @@ describe('Inactive accounts', () => {
 
 		expect(await runOn(monthsAfterUse(23), email)).toHaveLength(0);
 		expect(await runOn(monthsAfterUse(25), email)).toHaveLength(1);
+	}, 60_000);
+
+	it('starts the 24 months again from the latest use of an access token, even one revoked since', async () => {
+		const owner = await unusedAccount();
+		const email = owner.credentials.email;
+		const token = await addTokenLastUsed(owner, null);
+		await addTokenLastUsed(owner, at(lastUsedOn));
+		expect(await runOn(monthsAfterUse(23), email)).toHaveLength(1);
+
+		await request(app.getHttpServer()).get('/bank-connections').auth(token.token, {type: 'bearer'}).expect(200);
+		await owner.agent.delete(`/personal-access-tokens/${token.id}`).expect(204);
+		await setTokenLastUse(token.id, new Date(`${addDays(monthsAfterUse(24), -1)}T23:30:00Z`));
+		await lastVisited(owner.id);
+
+		expect(await runOn(monthsAfterUse(25), email)).toHaveLength(1);
+		expect(await accounts.existsBy({id: owner.id})).toBe(true);
+		expect(await runOn(addDays(monthsAfterUse(47), -1), email)).toHaveLength(1);
+		const warnings = await runOn(monthsAfterUse(47), email);
+		expect(warnings.map(({Subject}) => Subject)).toContain(
+			`${WARNING_SUBJECT}${longDate.format(new Date(monthsAfterUse(48)))}`,
+		);
+		expect(warnings).toHaveLength(2);
+	}, 60_000);
+
+	it('sends no warning to an account whose access token is used while the job runs', async () => {
+		const owners = [await unusedAccount(), await unusedAccount()];
+		const tokens = [await addTokenLastUsed(owners[0], null), await addTokenLastUsed(owners[1], null)];
+		const emails = owners.map(({credentials}) => credentials.email);
+		const emailService = app.get(EmailService);
+		const queue = emailService.send.bind(emailService);
+		const send = jest.spyOn(emailService, 'send').mockImplementation(async (options, ...rest) => {
+			const warned = emails.indexOf(String(options.to));
+			if (warned >= 0) await setTokenLastUse(tokens[1 - warned].id, at(monthsAfterUse(23)));
+			return queue(options, ...rest);
+		});
+
+		const first = await runOn(monthsAfterUse(23), emails[0]);
+		const second = await runOn(monthsAfterUse(23), emails[1]);
+		send.mockRestore();
+		expect(first.length + second.length).toBe(1);
+	}, 60_000);
+
+	it('keeps an account whose access token is used while the job deletes another', async () => {
+		const owners = [await unusedAccount(), await unusedAccount()];
+		const sessionIds = ['used-while-deleting-1', 'used-while-deleting-2'];
+		const tokens: string[] = [];
+		for (const [index, owner] of owners.entries()) {
+			await connectBank(provider, {owner, sessionId: sessionIds[index], due: false});
+			tokens.push((await addTokenLastUsed(owner, null)).id);
+		}
+		const deleteOn = monthsAfterUse(24);
+		await runOn(monthsAfterUse(23), owners[0].credentials.email);
+		await runOn(addDays(deleteOn, -15), owners[0].credentials.email);
+		provider.deleteSession.mockImplementation(async (sessionId) => {
+			const deleting = sessionIds.indexOf(sessionId);
+			if (deleting >= 0) await setTokenLastUse(tokens[1 - deleting], at(deleteOn));
+		});
+
+		await runOn(deleteOn, owners[0].credentials.email);
+		provider.deleteSession.mockResolvedValue(undefined);
+		const kept = await Promise.all(owners.map(({id}) => accounts.existsBy({id})));
+		expect(kept.filter(Boolean)).toHaveLength(1);
 	}, 60_000);
 
 	it('never warns or deletes the operator or a not-counted account', async () => {

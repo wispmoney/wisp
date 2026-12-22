@@ -116,6 +116,7 @@ export class AuthService {
 		account: Account,
 		dto: PasswordChangeRequest,
 		currentSession: Request['session'],
+		userAgent: string | undefined,
 	): Promise<void> {
 		await this.twoFactorService.confirmIdentity(account, dto.currentPassword, dto.twoFactorCode);
 
@@ -123,6 +124,6 @@ export class AuthService {
 		await this.accountService.updateFields(account.id, {password: hash, passwordChangedAt: new Date()});
 		await this.passwordResetService.revokeForAccount(account.id);
 		await this.sessionService.revokeAllCredentials(account.id, currentSession);
-		await this.securityEmailService.passwordChanged(account);
+		await this.securityEmailService.passwordChanged(account, userAgent);
 	}
 }

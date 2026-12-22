@@ -14,7 +14,7 @@ npm run test:e2e:specs -- <spec> --project=chromium
 
 A mocked spec is a UI integration test, not full-stack coverage: report it separately from stack runs, and prove backend behaviour in the stack suite or in `apps/api`.
 
-Catalogue specs (`test/catalogue`, the `catalogue` project) measure the catalogue page and need no API.
+`test/catalogue` (project `catalogue`) and `test/emails` (`emails`, after `npm ci` in `apps/api`) need no stack.
 
 ## Parallel workers
 

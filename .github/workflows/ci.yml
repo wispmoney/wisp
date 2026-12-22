@@ -116,6 +116,12 @@ jobs:
             - name: Check email copy
               run: node .github/scripts/copy-lint.mjs apps/api/src/app/core/email/templates/*.hbs apps/api/src/app/core/email/templates/partials/*.hbs
 
+            - name: Test the email colour check
+              run: node --test .github/scripts/check-email-colours.test.mjs
+
+            - name: Check email colours
+              run: node .github/scripts/check-email-colours.mjs
+
             - name: Check repository rules
               run: node .github/scripts/check-repo.mjs
 
@@ -702,13 +708,22 @@ jobs:
                   docker compose -f docker-compose.e2e.yml up -d --wait
                   npm run db:seed:e2e
 
+            - name: Render the emails with the API image
+              env:
+                  IMAGE: ${{ steps.api-image.outputs.image }}
+              run: |
+                  mkdir -p ../api/rendered-emails
+                  docker run --rm --user "$(id -u):$(id -g)" \
+                      -v "$GITHUB_WORKSPACE/apps/api/rendered-emails:/emails" \
+                      "$IMAGE" node dist/scripts/render-emails.js /emails
+
             - name: Run E2E tests
               env:
                   PLAYWRIGHT_IMAGE: ${{ steps.playwright.outputs.image }}
                   SHARD: ${{ matrix.shard }}/${{ matrix.total }}
               run: |
                   set -euo pipefail
-                  if [[ $WEB_CHANGED == true ]]; then set --; else set -- --project=chromium; fi
+                  if [[ $WEB_CHANGED == true ]]; then set --; else set -- --project=chromium --project=emails; fi
                   node_home=$(dirname "$(dirname "$(command -v node)")")
                   docker run --rm --network host --ipc host \
                       --user "$(id -u):$(id -g)" \

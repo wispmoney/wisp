@@ -1,4 +1,4 @@
-import {Body, Controller, Delete, Get, HttpCode, Param, Post, Req, Res, UseGuards} from '@nestjs/common';
+import {Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Req, Res, UseGuards} from '@nestjs/common';
 import {Throttle, minutes} from '@nestjs/throttler';
 import {
 	type Account as AccountResponse,
@@ -142,8 +142,9 @@ export class AuthController {
 	async verifyEmailChange(
 		@CurrentAccount() account: Account,
 		@Body(new ZodValidationPipe(emailChangeVerifyRequestSchema)) dto: EmailChangeVerifyRequest,
+		@Headers('user-agent') userAgent: string | undefined,
 	): Promise<void> {
-		await this.emailVerifierService.verifyEmailChange(account, dto.token, dto.email);
+		await this.emailVerifierService.verifyEmailChange(account, dto.token, dto.email, userAgent);
 	}
 
 	@Post('change-password')
@@ -153,8 +154,9 @@ export class AuthController {
 		@CurrentAccount() account: Account,
 		@Body(new ZodValidationPipe(passwordChangeRequestSchema)) dto: PasswordChangeRequest,
 		@Req() request: Request,
+		@Headers('user-agent') userAgent: string | undefined,
 	): Promise<void> {
-		await this.authService.changePassword(account, dto, request.session);
+		await this.authService.changePassword(account, dto, request.session, userAgent);
 	}
 
 	@Public()
@@ -173,8 +175,9 @@ export class AuthController {
 	@Throttle({default: {limit: 5, ttl: minutes(1)}})
 	async resetPassword(
 		@Body(new ZodValidationPipe(passwordResetVerifyRequestSchema)) dto: PasswordResetVerifyRequest,
+		@Headers('user-agent') userAgent: string | undefined,
 	): Promise<void> {
-		await this.passwordResetService.resetPassword(dto.newPassword, dto.token);
+		await this.passwordResetService.resetPassword(dto.newPassword, dto.token, userAgent);
 	}
 
 	@Get('sessions')
