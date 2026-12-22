@@ -115,7 +115,8 @@ export type OperatorChanges = {
  * What a model call was for: categorizing rows, categorizing them again with a merchant lookup's results, naming the
  * business behind merchants, checking that a website is the merchant's, or working out an unknown file's columns.
  */
-export type AiCallKind = 'CATEGORIZE' | 'CATEGORIZE_AFTER_LOOKUP' | 'MERCHANT_IDENTIFICATION' | 'MERCHANT_SITE_CHECK' | 'COLUMN_MAPPER';
+export type AiCallKind =
+	'CATEGORIZE' | 'CATEGORIZE_AFTER_LOOKUP' | 'MERCHANT_IDENTIFICATION' | 'MERCHANT_SITE_CHECK' | 'COLUMN_MAPPER';
 
 export type OperatorAiSpendByKind = {
 	kind: AiCallKind;
