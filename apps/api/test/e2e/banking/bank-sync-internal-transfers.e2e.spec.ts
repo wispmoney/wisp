@@ -175,6 +175,25 @@ describe('Own transfers and currency exchanges in a bank sync', () => {
 		expect(storedSource.currencyExchangeCounterpartId).toBe(storedTarget.id);
 		expect(storedTarget.currencyExchangeCounterpartId).toBe(storedSource.id);
 		const detailResponse = await agent.get(`/bank-transactions/${storedSource.id}`).expect(200);
+		const internalExchange = {
+			financialEventType: 'CURRENCY_EXCHANGE',
+			financialEventSource: 'RULE',
+			financialEventRuleVersion: BANK_TRANSACTION_FINANCIAL_EVENT_RULE_VERSION,
+			cashFlowTreatment: 'INTERNAL',
+		};
+		expect(detailResponse.body).toMatchObject(internalExchange);
+		const summaries = (await agent.get(`/bank-connections/${connection.id}/transactions`).expect(200)).body
+			.transactions as Array<{id: string}>;
+		expect(summaries.find(({id}) => id === storedTarget.id)).toMatchObject(internalExchange);
+		const categorized = await agent
+			.patch(`/bank-transactions/${storedSource.id}/category`)
+			.send({category: 'SHOPPING'})
+			.expect(200);
+		expect(categorized.body).toMatchObject({
+			...internalExchange,
+			category: 'SHOPPING',
+			categorySource: 'MANUAL',
+		});
 		expect(detailResponse.body.currencyExchangeCounterpart).toEqual({
 			id: storedTarget.id,
 			bankName: 'Synthetic Bank',

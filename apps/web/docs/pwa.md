@@ -16,6 +16,10 @@ Routes set their tab title with `pageHead` (`src/utils/page-title.ts`); one with
 
 `index.html` also carries the link-preview tags. Link-preview crawlers need an absolute `og:image` address, so it is built from `VITE_APP_URL` (`docs/env-boundaries.md`); `public/social-preview.png` is rendered from the logo masters' lockup.
 
+## Offline state
+
+A request that gets no answer takes the app offline only if the health check fails too (`src/utils/api.ts`), so one blocked address costs only its own part of the screen. The session check and an unfinished logout, which every request needs, do so at once. An answer to a request sent before going offline doesn't bring the app back: each return reloads everything, so the failing request would loop.
+
 ## Offline shell
 
 `config/offline-shell.ts` emits `sw.js` at build time only and names what it caches. A new file in `public/` fails the build until it is cached (`config/app-icons.ts`, or `PAGE_SCRIPTS` in `config/offline-shell.ts`) or listed in that file's `NOT_OFFLINE`. The bank picker's country flags stay out: the browser fetches only the flags shown, and connecting a bank needs the network.

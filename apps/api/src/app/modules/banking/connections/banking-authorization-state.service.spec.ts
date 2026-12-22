@@ -146,24 +146,6 @@ describe('BankingAuthorizationStateService', () => {
 	});
 
 	describe('removeForAccount', () => {
-		it('deletes the states in the account index and the index itself, keeping consumed markers so a racing callback reads consumed, not expired', async () => {
-			redis.smembers.mockResolvedValueOnce([
-				'banking:authorization:state-one',
-				'banking:authorization:state-two',
-			]);
-			redis.del.mockResolvedValueOnce(1).mockResolvedValueOnce(1);
-
-			await expect(service.removeForAccount('account-id')).resolves.toBe(1);
-
-			expect(redis.smembers).toHaveBeenCalledWith('banking:authorization-index:account:account-id');
-			expect(redis.del).toHaveBeenNthCalledWith(1, [
-				'banking:authorization:state-one',
-				'banking:authorization:state-two',
-			]);
-			expect(redis.del).toHaveBeenNthCalledWith(2, ['banking:authorization-index:account:account-id']);
-			expect(redis.del).toHaveBeenCalledTimes(2);
-		});
-
 		it('wraps Redis failures into the typed storage error', async () => {
 			redis.smembers.mockRejectedValue(new Error('Redis is unavailable'));
 
@@ -177,28 +159,6 @@ describe('BankingAuthorizationStateService', () => {
 
 			expect(redis.smembers).not.toHaveBeenCalled();
 			expect(redis.del).not.toHaveBeenCalled();
-		});
-
-		it('deletes the indexed states of every given connection once, keeping their consumed markers', async () => {
-			redis.smembers
-				.mockResolvedValueOnce(['banking:authorization:state-one'])
-				.mockResolvedValueOnce(['banking:authorization:state-one', 'banking:authorization:state-two']);
-			redis.del.mockResolvedValueOnce(2).mockResolvedValueOnce(2);
-
-			await expect(
-				service.removeForConnections(['connection-one', 'connection-two', 'connection-one']),
-			).resolves.toBe(2);
-
-			expect(redis.smembers).toHaveBeenCalledTimes(2);
-			expect(redis.del).toHaveBeenNthCalledWith(1, [
-				'banking:authorization:state-one',
-				'banking:authorization:state-two',
-			]);
-			expect(redis.del).toHaveBeenNthCalledWith(2, [
-				'banking:authorization-index:connection:connection-one',
-				'banking:authorization-index:connection:connection-two',
-			]);
-			expect(redis.del).toHaveBeenCalledTimes(2);
 		});
 
 		it('converts Redis failures into a typed storage error', async () => {

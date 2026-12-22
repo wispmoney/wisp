@@ -1,13 +1,18 @@
+import {getQueueToken} from '@nestjs/bullmq';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import type {BankTransactionTotals, ReportingCurrency} from '@wisp/contracts';
+import {Queue} from 'bullmq';
+import {isDeepStrictEqual} from 'node:util';
 import TestAgent from 'supertest/lib/agent';
-import {In, Repository} from 'typeorm';
+import {DataSource, In, Repository} from 'typeorm';
 
+import {BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion-queue.constants';
+import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 
 import {syntheticEcbCsv} from '../../fixtures/ecb-rates.fixture';
 import {enableQueuedJobsE2e, getApp} from '../../setup/e2e.setup';
-import {createOwner} from '../../utils/owner';
+import {createOwner, storeBankData} from '../../utils/owner';
 import {waitFor} from '../../utils/wait-utils';
 
 enableQueuedJobsE2e();
@@ -125,4 +130,39 @@ describe('A change of reporting currency', () => {
 		expect(await readiness(agent)).toMatchObject({currency: 'USD', recalculating: false});
 		expect((await storedRows(ids))[0].converted).toEqual(ecb('-12.50'));
 	}, 60_000);
+
+	it('converts new rows in a pass that follows a failed one', async () => {
+		const {id: ownerId, agent} = await createOwner({bankData: [{accounts: [{currency: 'EUR'}]}]});
+		await agent.put('/reporting-currency').send({currency: 'EUR'}).expect(200);
+		await waitFor(
+			() => readiness(agent),
+			({recalculating}) => !recalculating,
+		);
+		const bankAccounts = getApp().get(DataSource).getRepository(BankAccount);
+		const find = bankAccounts.find.bind(bankAccounts);
+		const passFails = jest.spyOn(bankAccounts, 'find').mockImplementation(async (options) => {
+			if (isDeepStrictEqual(options?.where, {isActive: true})) throw new Error('database read failed');
+			return find(options);
+		});
+		const storeForeignRow = () =>
+			storeBankData(agent, {
+				accounts: [{currency: 'RON', transactions: [{amount: '-10.00', bookingDate: '2026-09-04'}]}],
+			});
+		const [failedRow] = (await storeForeignRow()).bankAccounts[0].transactionIds;
+		const queue = getApp().get<Queue>(getQueueToken(BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE));
+		await waitFor(
+			async () => (await queue.getJob(`reporting-currency-${ownerId}-rows`))?.getState(),
+			(state) => state === 'failed',
+		);
+		passFails.mockRestore();
+		expect((await storedRows([failedRow]))[0].converted).toEqual(UNCONVERTED);
+
+		const [newRow] = (await storeForeignRow()).bankAccounts[0].transactionIds;
+
+		const rows = await waitFor(
+			() => storedRows([failedRow, newRow]),
+			(stored) => stored.every(({converted}) => converted.amountInBaseCurrency !== null),
+		);
+		expect(rows.map(({converted}) => converted)).toEqual([ecb('-2.00'), ecb('-2.00')]);
+	});
 });

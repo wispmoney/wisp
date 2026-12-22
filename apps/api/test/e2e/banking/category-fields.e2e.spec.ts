@@ -1,6 +1,13 @@
+import {getQueueToken} from '@nestjs/bullmq';
+import {Queue} from 'bullmq';
 import type {QueryDeepPartialEntity} from 'typeorm';
 
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
+import {
+	BANK_TRANSACTION_CATEGORIZATION_QUEUE,
+	BANK_TRANSACTION_CATEGORIZATION_RECONCILE_SCHEDULER_ID,
+} from '@modules/banking/categorization/categorization-queue.constants';
+import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
 import {
 	claimableCondition,
 	counterpartyPaymentSql,
@@ -9,7 +16,11 @@ import {
 	modelCategorizableSql,
 } from '@modules/banking/categorization/category-fields';
 
+import {getApp} from '../../setup/e2e.setup';
+import {HOURLY_SWEEP, runStartUpSweep} from '../../utils/ai-categorization';
 import {bankingRepositories} from '../../utils/banking-repositories';
+import {startedOutsideTests} from '../../utils/job-utils';
+import {storedRow} from '../../utils/named-rows';
 import {createOwner} from '../../utils/owner';
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000);
@@ -116,6 +127,44 @@ const ROWS: Array<{
 		claimable: false,
 	},
 ];
+
+describe('With AI categorization off for the app', () => {
+	let queue: Queue;
+
+	beforeAll(() => {
+		queue = getApp().get(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
+	});
+
+	it('queues no waiting row when it is stored, at start or when asked to send it', async () => {
+		await queue.pause();
+		try {
+			const {bankData} = await createOwner({
+				bankData: [{accounts: [{transactions: [{amount: '-4.20', bookingDate: '2026-09-10'}]}]}],
+			});
+			const [id] = bankData[0].bankAccounts[0].transactionIds;
+
+			await runStartUpSweep();
+			await getApp().get(CategorizationScheduler).enqueueForTransactions([id]);
+
+			expect(await queue.getJobs(['waiting', 'prioritized', 'delayed'])).toEqual([]);
+			expect(await storedRow(id)).toMatchObject({category: null, categoryStatus: 'PENDING'});
+		} finally {
+			await queue.resume();
+		}
+	});
+
+	it('removes the hourly sweep an earlier start installed', async () => {
+		await queue.upsertJobScheduler(
+			BANK_TRANSACTION_CATEGORIZATION_RECONCILE_SCHEDULER_ID,
+			{every: 60 * 60 * 1000},
+			{name: HOURLY_SWEEP.job},
+		);
+
+		await startedOutsideTests(() => getApp().get(CategorizationScheduler).onApplicationBootstrap());
+
+		expect(await queue.getJobSchedulers()).toEqual([]);
+	});
+});
 
 describe('Category eligibility', () => {
 	it('decides the same rows in code and in SQL', async () => {

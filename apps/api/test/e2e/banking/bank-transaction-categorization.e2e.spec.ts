@@ -1,8 +1,11 @@
 import {type MessageCreateParamsNonStreaming, Messages} from '@anthropic-ai/sdk/resources/messages';
 import {BANK_TRANSACTION_CATEGORY_DEFINITIONS} from '@wisp/contracts';
+import type {QueryDeepPartialEntity} from 'typeorm';
 
+import type {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION} from '@modules/banking/categorization/bank-transaction-categorization.constants';
 import {BankTransactionCategorizationProviderError} from '@modules/banking/categorization/bank-transaction-categorization.provider';
+import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@modules/banking/categorization/categorization-queue.constants';
 import {BraveWebSearchClient} from '@modules/banking/categorization/providers/brave-web-search.client';
 
 import {enableAiCategorizationE2e, enableAiCategorizationWebSearchE2e} from '../../setup/e2e.setup';
@@ -10,8 +13,8 @@ import {categorizeJob, withoutSending} from '../../utils/ai-categorization';
 import {connectBank, finishedSyncs, mockBankProvider, synchronizeQueued} from '../../utils/bank-provider';
 import {bankRow, named} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
-import {mockModelAnswers} from '../../utils/categorization-model';
-import {runJob} from '../../utils/job-utils';
+import {MODEL_ANSWER, mockModelAnswers} from '../../utils/categorization-model';
+import {runJob, waitForIdleQueue} from '../../utils/job-utils';
 import {categoryState, storeNamedRows, storedRow} from '../../utils/named-rows';
 import {createOwner} from '../../utils/owner';
 import {waitFor} from '../../utils/wait-utils';
@@ -26,6 +29,16 @@ const SEARCH_TRACE = {
 	evidenceType: 'PURCHASE_CONTEXT' as const,
 };
 const cardPurchase = {transactionType: 'CARD_PAYMENT', bankTransactionDescription: 'Card purchase'} as const;
+const ON_SECOND = {bookingDate: '2026-09-02', amount: '-12.00'} as const;
+const SYNCED_PURCHASE = {
+	transactionDate: '2026-08-31',
+	bookingDate: '2026-09-01',
+	valueDate: '2026-09-01',
+	amount: '47.25',
+	currency: 'EUR',
+	creditDebitIndicator: 'DBIT',
+	status: 'BOOK',
+} as const;
 const chosenRail = {
 	...bankRow('2026-09-04', '-20.00', {category: 'TRANSPORTATION', categorySource: 'MANUAL'}),
 	...cardPurchase,
@@ -42,6 +55,8 @@ const waitingRail = {
 	amount: '-15.00',
 	description: 'BEA, Google Pay Synthetic Rail 412,PAS002 NR:SY0004, 06.09.26/17:30 SYNTHTOWN',
 };
+// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": a worker sets the time of its claim.
+const claimedMinutesAgo = (minutes: number) => ({categoryUpdatedAt: new Date(Date.now() - minutes * 60_000)});
 
 describe('Bank transaction categorization', () => {
 	jest.setTimeout(30_000);
@@ -57,14 +72,8 @@ describe('Bank transaction categorization', () => {
 		const {agent, connection, bankAccount} = await connectBank(provider);
 		await synchronizeQueued(provider, connection.id, [
 			{
+				...SYNCED_PURCHASE,
 				providerTransactionId: 'example-book-purchase',
-				transactionDate: '2026-08-31',
-				bookingDate: '2026-09-01',
-				valueDate: '2026-09-01',
-				amount: '47.25',
-				currency: 'EUR',
-				creditDebitIndicator: 'DBIT',
-				status: 'BOOK',
 				description: 'Lantern Books',
 				counterpartyName: 'Lantern Books',
 				merchantCategoryCode: '5814',
@@ -156,6 +165,28 @@ describe('Bank transaction categorization', () => {
 			categoryPromptVersion: BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION,
 			categorySearchTrace: null,
 		});
+	});
+
+	it("reads a bank's own numeric code as the payment type it stands for at that bank", async () => {
+		const provider = await mockBankProvider();
+		const {connection} = await connectBank(provider);
+
+		await synchronizeQueued(provider, connection.id, [
+			{
+				...SYNCED_PURCHASE,
+				providerTransactionId: 'example-numeric-code',
+				description: 'Example Shop',
+				bankTransactionCode: '426',
+			},
+		]);
+
+		await waitFor(
+			async () => model.categorize.mock.calls.length,
+			(calls) => calls === 1,
+		);
+		expect([...model.inputs().values()]).toEqual([
+			expect.objectContaining({bankTransactionCode: '426', transactionType: 'CARD_PAYMENT'}),
+		]);
 	});
 
 	it('changes no other row when a correction is saved without selecting it, and sends the choice with the next row', async () => {
@@ -286,6 +317,52 @@ describe('Bank transaction categorization', () => {
 		});
 	});
 
+	it("sends each merchant's rows in one call that may search for its name, and rows without a name in one that may not", async () => {
+		model.categorize.mockImplementation(async (inputs, _categories, options) =>
+			inputs.map(({correlationId}) => ({
+				...MODEL_ANSWER,
+				correlationId,
+				...(options.searchQuery === 'Example Cafe' ? {searchTrace: SEARCH_TRACE} : {category: 'SHOPPING'}),
+			})),
+		);
+		const {id: accountId, agent} = await createOwner();
+		const {ids} = await withoutSending(() =>
+			storeNamedRows(agent, {
+				lunch: {...ON_SECOND, ...named('Example Cafe')},
+				shop: {...ON_SECOND, ...named('Example Shop')},
+				dinner: {...ON_SECOND, ...named('Example Cafe')},
+				unnamed: ON_SECOND,
+			}),
+		);
+
+		await runJob(categorizeJob([ids.lunch, ids.shop, ids.dinner, ids.unnamed]));
+
+		const mayLookUp = (searchQuery: string) => ({accountId, searchQuery, followUpAllowed: expect.any(Function)});
+		expect(
+			model.categorize.mock.calls.map(([inputs, , options]) => ({
+				rows: inputs.map(({correlationId}) => correlationId),
+				options,
+			})),
+		).toEqual([
+			{rows: [ids.lunch, ids.dinner], options: mayLookUp('Example Cafe')},
+			{rows: [ids.shop], options: mayLookUp('Example Shop')},
+			{rows: [ids.unnamed], options: {accountId}},
+		]);
+		const completed = {categoryPromptVersion: BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION};
+		for (const id of [ids.lunch, ids.dinner])
+			expect(await storedRow(id)).toMatchObject({
+				...completed,
+				category: 'EATING_OUT',
+				categorySearchTrace: SEARCH_TRACE,
+			});
+		for (const id of [ids.shop, ids.unnamed])
+			expect(await storedRow(id)).toMatchObject({
+				...completed,
+				category: 'SHOPPING',
+				categorySearchTrace: null,
+			});
+	});
+
 	it('claims only rows waiting for the model, including a claim another worker abandoned', async () => {
 		const {agent} = await createOwner();
 		const row = (name: string, categoryStatus: 'PENDING' | 'FAILED' | 'PROCESSING') => ({
@@ -308,15 +385,21 @@ describe('Bank transaction categorization', () => {
 					...named('Example Claim Completed'),
 					category: 'TRAVEL',
 				}),
+				exchange: row('Example Claim Exchange', 'PENDING'),
+				ownTransfer: row('Example Claim Own Transfer', 'PENDING'),
 			}),
 		);
-		const claimedMinutesAgo = (id: string, minutes: number) =>
-			// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": a worker sets the time of its claim.
-			bankingRepositories().transactionRows.update(id, {
-				categoryUpdatedAt: new Date(Date.now() - minutes * 60_000),
-			});
-		await claimedMinutesAgo(ids.abandoned, 16);
-		await claimedMinutesAgo(ids.working, 1);
+		const {transactionRows} = bankingRepositories();
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": labelling a row ends its wait, so a job that took it before is stored directly.
+		await transactionRows.update(ids.exchange, {
+			financialEventType: 'CURRENCY_EXCHANGE',
+			financialEventSource: 'RULE',
+		});
+		await transactionRows.update(ids.ownTransfer, {ownTransferEvidence: 'NAME'});
+		const unsent = async () => [await storedRow(ids.exchange), await storedRow(ids.ownTransfer)];
+		const unsentBefore = await unsent();
+		await transactionRows.update(ids.abandoned, claimedMinutesAgo(16));
+		await transactionRows.update(ids.working, claimedMinutesAgo(1));
 
 		await runJob(categorizeJob(Object.values(ids)));
 
@@ -327,6 +410,75 @@ describe('Bank transaction categorization', () => {
 		expect(await storedRow(ids.working)).toMatchObject({category: null, categoryStatus: 'PROCESSING'});
 		expect(await storedRow(ids.manual)).toMatchObject({category: 'SHOPPING', categorySource: 'MANUAL'});
 		expect(await storedRow(ids.completed)).toMatchObject({category: 'TRAVEL', categorySource: 'AI'});
+		expect(await unsent()).toEqual(unsentBefore);
+	});
+
+	it.each<{change: string; values: QueryDeepPartialEntity<BankTransaction>}>([
+		{change: 'new input', values: {categoryInputHash: 'newer-input'}},
+		{
+			change: 'a currency exchange label',
+			values: {financialEventType: 'CURRENCY_EXCHANGE', financialEventSource: 'RULE'},
+		},
+	])('leaves a row alone that gets $change while a job prepares it', async ({values}) => {
+		const {agent} = await createOwner();
+		const {ids} = await withoutSending(() =>
+			storeNamedRows(agent, {shop: {...cardPurchase, ...named('Example Shop'), ...ON_SECOND}}),
+		);
+		const {transactionRows} = bankingRepositories();
+		await transactionRows.update(ids.shop, {categoryInputHash: 'older-input'});
+		const update = transactionRows.update.bind(transactionRows);
+		const refresh = jest.spyOn(transactionRows, 'update').mockImplementationOnce(async (criteria, refreshed) => {
+			await update(ids.shop, values);
+			return update(criteria, refreshed);
+		});
+
+		await runJob(categorizeJob([ids.shop]));
+
+		expect(refresh).toHaveBeenCalledTimes(1);
+		refresh.mockRestore();
+		expect(model.categorize).not.toHaveBeenCalled();
+		expect(await storedRow(ids.shop)).toMatchObject({
+			categoryInputHash: 'older-input',
+			...values,
+			category: null,
+			categoryStatus: 'PENDING',
+		});
+	});
+
+	it('refuses an answer for text the bank changed during the call, and asks with the new text once that claim runs out', async () => {
+		const provider = await mockBankProvider();
+		const {connection, bankAccount} = await connectBank(provider);
+		const {transactionRows} = bankingRepositories();
+		// apps/api/docs/banking-invariants.md, "Totals and financial events": only text with an exchange marker replaces a row the worker holds.
+		const sync = (description: string) =>
+			synchronizeQueued(provider, connection.id, [
+				{...SYNCED_PURCHASE, providerTransactionId: 'example-changing-purchase', description},
+			]);
+		await withoutSending(() => sync('Example Shop'));
+		const {id} = await transactionRows.findOneByOrFail({bankAccountId: bankAccount.id});
+		model.categorize.mockImplementationOnce(async ([{correlationId}]) => {
+			await sync('Exchanged to USD');
+			return [{...MODEL_ANSWER, correlationId, category: 'HEALTH'}];
+		});
+
+		await runJob(categorizeJob([id]));
+
+		await waitForIdleQueue(BANK_TRANSACTION_CATEGORIZATION_QUEUE);
+		expect(await storedRow(id)).toMatchObject({
+			description: 'Exchanged to USD',
+			category: null,
+			categorySource: null,
+			categoryStatus: 'PROCESSING',
+		});
+
+		await transactionRows.update(id, claimedMinutesAgo(16));
+		await runJob(categorizeJob([id]));
+
+		expect(await storedRow(id)).toMatchObject({category: 'EATING_OUT', categoryStatus: 'COMPLETED'});
+		expect(model.categorize.mock.calls.map(([[{description}]]) => description)).toEqual([
+			'Example Shop',
+			'Exchanged to USD',
+		]);
 	});
 
 	it('leaves a row failed, without a category, when the provider fails', async () => {
@@ -344,6 +496,7 @@ describe('Bank transaction categorization', () => {
 		);
 
 		expect(response.body).toMatchObject({category: null, categoryStatus: 'FAILED', categorySource: null});
+		await waitForIdleQueue(BANK_TRANSACTION_CATEGORIZATION_QUEUE);
 		expect(model.categorize).toHaveBeenCalledTimes(1);
 		expect((await storedRow(ids.shop)).categoryLastError).toBe('Transaction categorization failed.');
 	});

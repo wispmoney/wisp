@@ -1,11 +1,16 @@
 import type {TestBankTransactionInput} from '@wisp/contracts';
 
-import {enableAiCategorizationE2e} from '../../setup/e2e.setup';
+import {addDays} from '@modules/banking/banking.utils';
+import {BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION} from '@modules/banking/categorization/bank-transaction-categorization.constants';
+import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@modules/banking/categorization/categorization-queue.constants';
+import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
+
+import {enableAiCategorizationE2e, getApp} from '../../setup/e2e.setup';
 import {categorizeJob, withoutSending} from '../../utils/ai-categorization';
 import {bankRow, named} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
 import {mockModelAnswers} from '../../utils/categorization-model';
-import {runJob} from '../../utils/job-utils';
+import {runJob, waitForIdleQueue} from '../../utils/job-utils';
 import {storeNamedRows, storedRow} from '../../utils/named-rows';
 import {createOwner, storeBankData} from '../../utils/owner';
 
@@ -15,7 +20,7 @@ type Row = TestBankTransactionInput;
 
 const cardPurchase = {transactionType: 'CARD_PAYMENT', bankTransactionDescription: 'Card purchase'} as const;
 
-describe('Payment history sent to the categorization model', () => {
+describe('Calls and payment history sent to the categorization model', () => {
 	jest.setTimeout(30_000);
 
 	const model = mockModelAnswers();
@@ -23,6 +28,78 @@ describe('Payment history sent to the categorization model', () => {
 	beforeEach(() => model.answerWith());
 
 	afterAll(() => jest.restoreAllMocks());
+
+	const calls = () =>
+		model.categorize.mock.calls.map(([inputs, , options]) => ({
+			rows: inputs.map(({correlationId}) => correlationId),
+			options,
+		}));
+
+	it("sends each account's rows of a batch in one call that may not search, whatever their merchants", async () => {
+		const purchase = (name: string) => ({
+			...cardPurchase,
+			...named(name),
+			bookingDate: '2026-09-05',
+			amount: '-15.00',
+		});
+		const owner = await createOwner();
+		const other = await createOwner();
+		const {ids, otherIds} = await withoutSending(async () => ({
+			ids: (await storeNamedRows(owner.agent, {cafe: purchase('Example Cafe'), shop: purchase('Example Shop')}))
+				.ids,
+			otherIds: (await storeNamedRows(other.agent, {cafe: purchase('Example Cafe')})).ids,
+		}));
+
+		await runJob(categorizeJob([ids.cafe, otherIds.cafe, ids.shop]));
+
+		expect(calls()).toEqual([
+			{rows: [ids.cafe, ids.shop], options: {accountId: owner.id}},
+			{rows: [otherIds.cafe], options: {accountId: other.id}},
+		]);
+		for (const id of [ids.cafe, ids.shop, otherIds.cafe])
+			expect(await storedRow(id)).toMatchObject({
+				categoryStatus: 'COMPLETED',
+				categoryPromptVersion: BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION,
+			});
+	});
+
+	it.each([
+		{
+			given: 'queued rows, each once and newest first',
+			send: (ids: string[]) =>
+				getApp()
+					.get(CategorizationScheduler)
+					.enqueueForTransactions([...ids, ids[0]]),
+			sent: (ids: string[]) => ids.toReversed(),
+		},
+		{
+			given: 'the rows of one larger job',
+			send: (ids: string[]) => runJob(categorizeJob(ids)),
+			sent: (ids: string[]) => ids,
+		},
+	])('sends $given in calls of at most 50', async ({send, sent}) => {
+		const {agent} = await createOwner();
+		const {bankAccounts} = await withoutSending(() =>
+			storeBankData(agent, {
+				accounts: [
+					{
+						transactions: Array.from({length: 51}, (_, index) => ({
+							...named(`Example Shop ${index}`),
+							bookingDate: addDays('2026-07-01', index),
+							amount: '-15.00',
+						})),
+					},
+				],
+			}),
+		);
+		const ids = bankAccounts[0].transactionIds;
+
+		await send(ids);
+		await waitForIdleQueue(BANK_TRANSACTION_CATEGORIZATION_QUEUE);
+
+		const inOrder = sent(ids);
+		expect(calls().map(({rows}) => rows)).toEqual([inOrder.slice(0, 50), inOrder.slice(50)]);
+	});
 
 	it("never applies the owner's manual category to another row; it is only a hint for the model", async () => {
 		const ownerWith = async (category: 'TRANSPORTATION' | 'ENTERTAINMENT') => {
@@ -108,6 +185,50 @@ describe('Payment history sent to the categorization model', () => {
 					}),
 				],
 			},
+		]);
+	});
+
+	it("counts every manual choice for the merchant except the ones left in review, with each category's five newest as examples", async () => {
+		const shop = {...cardPurchase, ...named('Example Shop')};
+		const chosen = (bookingDate: string, amount: string, category: Row['category'] = 'SHOPPING') =>
+			bankRow(bookingDate, amount, {...shop, category, categorySource: 'MANUAL'});
+		const {agent} = await createOwner();
+		const {ids} = await withoutSending(() =>
+			storeNamedRows(agent, {
+				oldest: chosen('2026-08-01', '-7.00'),
+				older: chosen('2026-08-02', '-6.10'),
+				fifth: chosen('2026-08-03', '-100.00'),
+				fourth: chosen('2026-08-04', '-5.50'),
+				third: chosen('2026-08-05', '-1.23456789'),
+				second: chosen('2026-08-06', '-12.345'),
+				newest: {...chosen('2026-08-07', '-1.00'), counterpartyName: 'Example Shop', description: undefined},
+				oneOff: chosen('2026-08-08', '-3.00', 'TRANSPORTATION'),
+				inReview: chosen('2026-08-09', '-4.00', 'NEEDS_REVIEW'),
+				next: {...shop, bookingDate: '2026-09-09', amount: '-17.00'},
+			}),
+		);
+
+		await runJob(categorizeJob([ids.next]));
+
+		const example = (date: string, amount: string, text: string | null = 'Example Shop') => ({
+			amount,
+			currency: 'EUR',
+			date,
+			text,
+		});
+		expect(model.inputs().get(ids.next)?.previousManualCategories).toEqual([
+			{
+				category: 'SHOPPING',
+				count: 7,
+				recentExamples: [
+					example('2026-08-07', '-1.00', null),
+					example('2026-08-06', '-12.345'),
+					example('2026-08-05', '-1.23456789'),
+					example('2026-08-04', '-5.50'),
+					example('2026-08-03', '-100.00'),
+				],
+			},
+			{category: 'TRANSPORTATION', count: 1, recentExamples: [example('2026-08-08', '-3.00')]},
 		]);
 	});
 
