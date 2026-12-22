@@ -111,7 +111,7 @@ test.describe('rows a bank never sent', () => {
     await expect(line).toHaveAttribute('aria-expanded', 'true');
     await expect(
       files.sheet.getByText(
-        "Your bank's own records for these days don't include these rows, so Wisp didn't add them. Add any you know happened.",
+        "Your bank's own records for these days don't include these rows, so they weren't added. Add any you know happened.",
       ),
     ).toBeVisible();
     await expect(groups).toHaveCount(2);
@@ -442,7 +442,7 @@ test.describe('rows a bank never sent, against a mocked API', () => {
     await line.click();
     await expect(
       summaryBody.getByText(
-        "Your bank's own records for these days don't include these, so Wisp removed them. Add back any you know happened.",
+        "Your bank's own records for these days don't include these, so the bank sync removed them. Add back any you know happened.",
       ),
     ).toBeVisible();
     const groups = summaryBody.getByRole('listitem').filter({has: page.getByRole('list')});
