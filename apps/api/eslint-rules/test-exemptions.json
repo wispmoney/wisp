@@ -29,7 +29,6 @@
 		"no-restricted-imports",
 		"wisp/spy-seams"
 	],
-	"test/e2e/banking/bank-logo.e2e.spec.ts": ["no-restricted-imports"],
 	"test/e2e/banking/bank-sync-capability.e2e.spec.ts": ["wisp/spy-seams"],
 	"test/e2e/banking/bank-transaction-amount-conversion.e2e.spec.ts": ["no-restricted-imports"],
 	"test/e2e/banking/bank-transaction-bulk-category.e2e.spec.ts": ["wisp/spy-seams"],

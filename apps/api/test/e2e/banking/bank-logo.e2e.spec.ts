@@ -2,23 +2,19 @@ import {INestApplication} from '@nestjs/common';
 import {BANK_LOGO_ERROR_MESSAGES} from '@wisp/contracts';
 import Redis from 'ioredis';
 import sharp from 'sharp';
-import TestAgent from 'supertest/lib/agent';
 
 import {REDIS} from '@core/redis/redis.constants';
-import {AccountService} from '@modules/account/account.service';
 import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site-fetcher';
 import {EnableBankingClient} from '@modules/banking/sync/enable-banking.client';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
-import {VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD} from '../../../scripts/seed-data/seed.constants';
-import {getApp, loginAgent} from '../../setup/e2e.setup';
+import {getApp} from '../../setup/e2e.setup';
+import {createOwner} from '../../utils/owner';
 
 const SOURCE = 'https://enablebanking.com/brands/XX/Example/';
 const METADATA = '/bank-connections/aspsps/logos/XX/RXhhbXBsZSBCYW5rIEEvUyAmIMOJcGFyZ25l';
 
 describe('bank logo delivery', () => {
 	let app: INestApplication;
-	let agent: TestAgent;
 	let fetchImage: jest.SpyInstance;
 	let getAspsps: jest.SpyInstance;
 	beforeAll(async () => {
@@ -27,7 +23,6 @@ describe('bank logo delivery', () => {
 		const keys = await redis.keys('bank-logo:*');
 		await redis.del('banking:aspsp-catalog:XX');
 		if (keys.length) await redis.del(...keys);
-		agent = await loginAgent(app.getHttpServer(), VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
 		const png = await sharp({create: {width: 40, height: 20, channels: 4, background: '#00145a'}})
 			.png()
 			.toBuffer();
@@ -44,17 +39,14 @@ describe('bank logo delivery', () => {
 	afterAll(() => jest.restoreAllMocks());
 
 	it('lists a lazy metadata reference and serves versioned original-colour artwork with private caching', async () => {
+		const {agent, bankData} = await createOwner({
+			bankData: [{bankName: 'Example Bank A/S & Épargne', bankCountry: 'XX', accounts: [{}]}],
+		});
 		const list = await agent.get('/bank-connections/aspsps').expect(200);
 		expect(list.body[0].logo).toEqual({metadataUrl: METADATA});
 		expect(fetchImage).not.toHaveBeenCalled();
-		const owner = await app.get(AccountService).findByEmail(VERIFIED_ACCOUNT_EMAIL);
-		const fixtures = new BankingFixtures(app);
-		const connection = await fixtures.createConnection(owner!, {
-			aspspName: 'Example Bank A/S & Épargne',
-			aspspCountry: 'XX',
-		});
 		const connections = await agent.get('/bank-connections').expect(200);
-		expect(connections.body.find((item: {id: string}) => item.id === connection.id).logo).toEqual({
+		expect(connections.body.find((item: {id: string}) => item.id === bankData[0].connectionId).logo).toEqual({
 			metadataUrl: METADATA,
 		});
 		const metadata = await agent.get(METADATA).expect(200);
@@ -82,6 +74,7 @@ describe('bank logo delivery', () => {
 	});
 
 	it('refuses missing or undecodable logos without immutable error caching', async () => {
+		const {agent} = await createOwner();
 		await app.get<Redis>(REDIS).del('banking:aspsp-catalog:XX');
 		getAspsps.mockResolvedValueOnce([
 			{name: 'Invalid', country: 'XX', logoUrl: SOURCE + 'invalid', maximumConsentValiditySeconds: 86400},
