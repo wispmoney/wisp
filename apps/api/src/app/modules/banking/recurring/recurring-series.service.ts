@@ -102,7 +102,7 @@ export type RecurringBills = {
 	transactionIds: string[];
 	due: Array<{latestTransactionId: string; from: string}>;
 	shown: DetectedRecurringSeries[];
-	active: DetectedRecurringSeries[];
+	activeInAccounts: DetectedRecurringSeries[];
 };
 
 type Continuation = {
@@ -331,13 +331,22 @@ export class RecurringSeriesService {
 		return paid;
 	}
 
-	async findBills(accountId: Account['id'], judgedAt: string): Promise<RecurringBills> {
+	async findBills(
+		accountId: Account['id'],
+		judgedAt: string,
+		bankAccountIds?: Report['bankAccountIds'],
+	): Promise<RecurringBills> {
 		const {detected, hidesBySeries} = await this.readState(accountId);
 		const bills = detected.filter(({direction}) => direction === 'EXPENSE');
-		const dated = (await this.countedThrough(accountId, bills, judgedAt)).map((entry) => atDate(entry, judgedAt));
+		const [counted, chosen] = await Promise.all([
+			this.countedThrough(accountId, bills, judgedAt),
+			this.paidLatestFrom(accountId, bills, bankAccountIds),
+		]);
+		const dated = counted.map((entry) => atDate(entry, judgedAt));
 		const shown = dated
 			.filter((entry) => !isHiddenSeries(entry, hidesBySeries))
 			.sort((a, b) => compareDescending(a.monthlyEquivalent, b.monthlyEquivalent) || a.key.localeCompare(b.key));
+		const chosenKeys = new Set(chosen.map(({key}) => key));
 		return {
 			transactionIds: bills.flatMap(({transactionIds}) => transactionIds),
 			due: dated
@@ -347,15 +356,15 @@ export class RecurringSeriesService {
 					from: addDays(lastDate, Math.ceil((toDayNumber(nextExpectedDate) - toDayNumber(lastDate)) / 2)),
 				})),
 			shown,
-			active: shown.filter(({status}) => status === 'ACTIVE'),
+			activeInAccounts: shown.filter(({key, status}) => status === 'ACTIVE' && chosenKeys.has(key)),
 		};
 	}
 
-	async paidLatestFrom<Series extends Pick<UndatedRecurringSeries, 'transactionIds'>>(
+	private async paidLatestFrom(
 		accountId: Account['id'],
-		series: readonly Series[],
+		series: readonly UndatedRecurringSeries[],
 		bankAccountIds: Report['bankAccountIds'],
-	): Promise<Series[]> {
+	): Promise<UndatedRecurringSeries[]> {
 		if (!bankAccountIds || series.length === 0) return [...series];
 		if (bankAccountIds.length === 0) return [];
 		const rows = await createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
