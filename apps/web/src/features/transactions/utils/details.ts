@@ -1,6 +1,6 @@
 import type {BankTransaction} from '@wisp/contracts';
 
-import type {UndoState} from '@/features/banking/api/use-category-correction';
+import type {CorrectionPhase, UndoState} from '@/features/banking/api/use-category-correction';
 
 export const isMovement = (transaction: BankTransaction) =>
   transaction.financialEventType === 'CURRENCY_EXCHANGE' || Boolean(transaction.ownTransfer);
@@ -12,6 +12,12 @@ export function inTotalsLabel(transaction: BankTransaction) {
   if (transaction.ownTransfer) return 'Own transfer';
   if (Number(transaction.amount) < 0) return 'Spending';
   return transaction.category === 'REFUND' ? 'Refund' : 'Income';
+}
+
+export function correctionFailure(phase: CorrectionPhase) {
+  if (phase === 'failed') return "Couldn't save the change. Nothing was changed.";
+  if (phase === 'unreachable') return "Can't reach Wisp to check whether the change was saved.";
+  return null;
 }
 
 export const canUndo = (undo: UndoState) =>

@@ -5,7 +5,10 @@ import {type ReactNode, useEffect, useId, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
-import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
+import type {
+  UndoState,
+  useCategoryCorrection,
+} from '@/features/banking/api/use-category-correction';
 import {useGetBankTransactionRecurring} from '@/features/banking/api/use-get-bank-transaction-recurring';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
@@ -33,13 +36,16 @@ import {
 } from '../../utils/details';
 import {categoryOf, signedAmount} from '../../utils/lines';
 import {CategoryMark} from '../transaction-row';
-import {OfflineNote} from './offline-note';
 import type {Step} from './transaction-details';
 
 const NAV_ROW =
   'row-surface flex w-full items-center gap-3 border-t border-rule py-3.5 text-left font-text';
 const FIELD =
   'row-surface flex min-h-property w-full items-center justify-between gap-4 text-left font-text wide:pointer-fine:min-h-property-wide';
+const FOLD =
+  'row-surface flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule text-left font-text text-fold text-ink-soft';
+const IDENTITY = '@container flex flex-col items-center pt-2 text-center';
+const PROPERTIES = 'flex flex-col border-t border-rule py-2.5';
 const FIELD_LABEL = 'shrink-0 text-property text-ink-quiet';
 const FIELD_VALUE =
   'flex min-w-0 items-center gap-1.5 text-property-value text-action underline decoration-action/25 underline-offset-4';
@@ -48,11 +54,13 @@ function Field({
   label,
   value,
   onClick,
+  busy = false,
   testId,
 }: {
-  label: string;
+  label: ReactNode;
   value: ReactNode;
   onClick?: () => void;
+  busy?: boolean;
   testId?: string;
 }) {
   if (!onClick)
@@ -63,18 +71,25 @@ function Field({
       </div>
     );
   return (
-    <button type='button' data-testid={testId} className={FIELD} onClick={onClick}>
+    <button
+      type='button'
+      data-testid={testId}
+      aria-disabled={busy || undefined}
+      className={cn(FIELD, busy && 'cursor-default')}
+      onClick={busy ? undefined : onClick}
+    >
       <span className={FIELD_LABEL}>{label}</span>
       <span className={FIELD_VALUE}>{value}</span>
     </button>
   );
 }
 
+const IDENTITY_MARK = 'size-identity-mark wide:size-identity-mark-wide';
+
 export function IdentityMark({transaction}: {transaction: BankTransaction}) {
-  const size = 'size-identity-mark wide:size-identity-mark-wide';
   if (transaction.merchantLogoUrl)
-    return <MerchantLogoTile transaction={transaction} className={cn(size, 'border-0')} />;
-  return <CategoryMark transaction={transaction} size='row' className={size} />;
+    return <MerchantLogoTile transaction={transaction} className={cn(IDENTITY_MARK, 'border-0')} />;
+  return <CategoryMark transaction={transaction} size='row' className={IDENTITY_MARK} />;
 }
 
 const FIGURE_SIZE = {
@@ -110,6 +125,20 @@ function categoryValue(transaction: BankTransaction) {
   return kind === 'uncategorized' ? 'Choose category' : label;
 }
 
+function CategoryLabel({
+  undo,
+  offline,
+  flash,
+}: {
+  undo: UndoState;
+  offline: boolean;
+  flash: string | null;
+}) {
+  if (offline) return 'Connect to undo';
+  if (undo.kind === 'failed') return <span className='text-negative'>{"Couldn't undo"}</span>;
+  return flash ?? 'Category';
+}
+
 export function DetailsStep({
   transaction,
   correction,
@@ -131,13 +160,15 @@ export function DetailsStep({
   const notice = undoMessage(correction.undo);
   const announced = correctionAnnouncement(correction.undo);
   const flash = useFlash(correctionFlash(correction.undo));
-  const online = useIsOnline();
+  const offline = !useIsOnline() && canUndo(correction.undo);
   return (
     <>
       <p role='status' className='sr-only'>
-        {announced ?? notice}
+        {offline
+          ? "You're offline. Connect to the internet to undo this change."
+          : (announced ?? notice)}
       </p>
-      {notice && (
+      {notice && correction.undo.kind !== 'failed' && (
         <p aria-hidden className='text-detail text-ink-soft'>
           {notice}
         </p>
@@ -147,7 +178,6 @@ export function DetailsStep({
           {"Saved. Couldn't refresh the rest of your transactions."}
           <Button
             variant='text'
-            className='mx-0'
             busy={correction.refresh === 'retrying'}
             onClick={() => void correction.retryRefresh()}
           >
@@ -155,10 +185,7 @@ export function DetailsStep({
           </Button>
         </p>
       )}
-      {!online && canUndo(correction.undo) && (
-        <OfflineNote>{"You're offline. Connect to the internet to undo this change."}</OfflineNote>
-      )}
-      <div className='@container flex flex-col items-center pt-2 text-center'>
+      <div className={IDENTITY}>
         <IdentityMark transaction={transaction} />
         <h3 className='mt-3 line-clamp-2 font-display text-identity wrap-anywhere text-ink'>
           {title}
@@ -177,7 +204,7 @@ export function DetailsStep({
           {amount}
         </p>
       </div>
-      <div className='flex flex-col border-t border-rule py-2.5'>
+      <div className={PROPERTIES}>
         {movement ? (
           <>
             <Field label='Type' value={exchange ? 'Currency exchange' : 'Own transfer'} />
@@ -185,7 +212,7 @@ export function DetailsStep({
           </>
         ) : (
           <Field
-            label={flash ?? 'Category'}
+            label={<CategoryLabel undo={correction.undo} offline={offline} flash={flash} />}
             testId='transaction-category'
             value={
               <>
@@ -193,7 +220,8 @@ export function DetailsStep({
                 {categoryValue(transaction)}
               </>
             }
-            onClick={correction.undo.kind === 'undoing' ? undefined : () => onStep('category')}
+            busy={correction.undo.kind === 'undoing'}
+            onClick={() => onStep('category')}
           />
         )}
         <Field
@@ -227,7 +255,7 @@ export function DetailsStep({
         aria-expanded={bankDetails}
         aria-controls={bankDetailsId}
         onClick={() => setBankDetails(!bankDetails)}
-        className='row-surface flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule text-left font-text text-fold text-ink-soft'
+        className={FOLD}
       >
         Bank details
         <ChevronRight
@@ -430,15 +458,43 @@ export function DetailsUnavailable({
         onRetry={onRetry}
       />
     );
+  return <DetailsBones />;
+}
+
+function Bone({className}: {className: string}) {
   return (
-    <div
-      role='status'
-      aria-label='Loading transaction'
-      className='flex flex-col items-center gap-3 py-6'
-    >
-      <span className='size-identity-mark rounded-full bg-surface' />
-      <span className='h-6 w-40 rounded-focus bg-surface' />
-      <span className='h-10 w-32 rounded-focus bg-surface' />
+    <span className={cn('block', className)}>
+      <span className='inline-block h-[0.7em] w-full rounded-full bg-surface' />
+    </span>
+  );
+}
+
+function DetailsBones() {
+  return (
+    <div role='status' aria-label='Loading transaction' className='motion-safe:animate-breathe'>
+      <div className={IDENTITY}>
+        <span className={cn(IDENTITY_MARK, 'rounded-full bg-surface')} />
+        <Bone className='mt-3 w-40 text-identity' />
+        <Bone className='mt-0.5 w-32 text-identity-meta' />
+        <Bone className={cn('my-5 w-36', FIGURE_SIZE.short)} />
+      </div>
+      <div className={PROPERTIES}>
+        {['w-16', 'w-8', 'w-9', 'w-14'].map((label) => (
+          <div key={label} className={FIELD}>
+            <Bone className={cn('text-property', label)} />
+            <Bone className='w-20 text-property-value' />
+          </div>
+        ))}
+      </div>
+      <div className={NAV_ROW}>
+        <span>
+          <Bone className='w-32 text-nav-title' />
+          <Bone className='mt-0.5 w-40 text-detail' />
+        </span>
+      </div>
+      <div className={FOLD}>
+        <Bone className='w-20 text-fold' />
+      </div>
     </div>
   );
 }

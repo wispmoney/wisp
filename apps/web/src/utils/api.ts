@@ -42,6 +42,9 @@ export function errorCode<C extends string>(error: unknown, codes: readonly C[])
 
 export const wasToasted = (error: unknown) => error instanceof HttpError && error.toasted;
 
+export const isReportedElsewhere = (error: unknown) =>
+  wasToasted(error) || isAuthError(error) || error instanceof SessionChangedError;
+
 export function reportRateLimit<E extends HttpError>(error: E): E {
   toast.error('Too many requests', {
     description: formatRetryAfter(error.retryAfterSeconds),

@@ -2,13 +2,22 @@ import type {Locator, Page} from '@playwright/test';
 import type {
   BankTransaction,
   BankTransactionCategoryImpact,
+  BankTransactionOwnTransferUpdate,
   BankTransactionsResponse,
   TestBankDataRequest,
   TestBankDataResponse,
   TestBankTransactionInput,
 } from '@wisp/contracts';
 
-import {API_URL, expect, rowParts, test, transactionDetails, transactionList} from '../../fixtures';
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  expect,
+  rowParts,
+  test,
+  transactionDetails,
+  transactionList,
+} from '../../fixtures';
 import {
   aiReply,
   errorReply,
@@ -17,7 +26,7 @@ import {
   loseConnection,
   rateLimited,
 } from '../../utils/api-mocks';
-import {boxOf, scrollUnderFinger} from '../../utils/layout';
+import {animationsSettled, boxOf, layoutShifts, scrollUnderFinger} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {recordSavedCategoryWrites} from '../../utils/transaction-category';
 import {chooseCategory} from '../../utils/transaction-details';
@@ -25,6 +34,7 @@ import {chooseCategory} from '../../utils/transaction-details';
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block', viewport: {width: 1280, height: 900}});
 
+type Details = ReturnType<typeof transactionDetails>;
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 const NOW = new Date('2026-12-10T12:00:00.000Z');
@@ -106,6 +116,7 @@ async function stored(page: Page, ids: string[]) {
 const MANUAL = {category: 'GROCERIES', source: 'MANUAL'};
 const FOLLOWED = {category: 'GROCERIES', source: 'HISTORY'};
 const UNCATEGORIZED = {category: null, source: null};
+const UNDO_URL = '**/bank-transactions/undo/*';
 const correctionUrl = (id: string) => `**/bank-transactions/${id}/category`;
 const impactUrl = (id: string) => `**/bank-transactions/${id}/category-impact?*`;
 
@@ -134,19 +145,26 @@ for (const {name, viewport} of [
       await expect(details.similar.getByRole('checkbox', {checked: false})).toHaveCount(2);
       await expect(details.update).toHaveAccessibleName('Update 1 transaction');
       await expect(details.effect).toHaveAccessibleName('December 2026 · All visible accounts');
+      for (const heading of [details.similar, details.effect])
+        await expect(heading.getByRole('heading')).toHaveCSS('font-family', /^"?Geist/);
       await expect(details.effect).toContainText(
-        'Uncategorized€74.80 → becomes €62.40Groceries€0.00 → becomes €12.40',
+        'Uncategorized€74.80 becomes €62.40Groceries€0.00 becomes €12.40',
       );
       await details.similar.getByRole('checkbox', {name: /-€8\.10/}).click();
       await expect(details.effect).toContainText(
-        'Uncategorized€74.80 → becomes €54.30Groceries€0.00 → becomes €20.50',
+        'Uncategorized€74.80 becomes €54.30Groceries€0.00 becomes €20.50',
       );
       expect(writes).toEqual([]);
-      await details.button('Update 2 transactions').click();
-
-      await expect(details.category).toHaveText('2 updatedGroceries');
-      await expect(details.root.getByRole('status')).toHaveText('2 transactions updated');
-      await expect(details.undo).toBeVisible();
+      const release = await holdRequests(page, /\/bank-transactions\?/);
+      try {
+        await details.button('Update 2 transactions').click();
+        await expect.poll(() => release.held.length).toBeGreaterThan(0);
+        await expect(details.category).toHaveText('2 updatedGroceries');
+        await expect(details.root.getByRole('status')).toHaveText('2 transactions updated');
+        await expect(details.undo).toBeVisible();
+      } finally {
+        release();
+      }
       expect(writes).toEqual([{id: first, category: 'GROCERIES', applyToTransactionIds: [second]}]);
       expect(await stored(page, [first, second, third])).toEqual([MANUAL, FOLLOWED, UNCATEGORIZED]);
       await details.close.click();
@@ -157,7 +175,18 @@ for (const {name, viewport} of [
     test('Undo puts back every transaction a correction changed', async ({page, bankData}) => {
       const {ids, details} = await reviewWithSecondTicked(page, bankData);
       await details.button('Update 2 transactions').click();
-      await details.undo.click();
+      await expect(details.category).toHaveText('CategoryGroceries');
+      const value = details.category.getByText('Groceries');
+      const places = () => Promise.all([value, details.category, details.tags].map(boxOf));
+      const before = await places();
+      const release = await holdRequests(page, UNDO_URL);
+      try {
+        await details.undo.click();
+        await expect(details.category).toHaveAttribute('aria-disabled', 'true');
+        expect(layoutShifts(before, await places())).toEqual([]);
+      } finally {
+        release();
+      }
       await expect(details.root.getByRole('status')).toHaveText('Change undone');
       await expect(details.category).toHaveText('UndoneChoose category');
       await expect(details.undo).toBeHidden();
@@ -255,6 +284,10 @@ test('a correction works by keyboard alone, and closing it gives focus back to i
   await tabTo(details.button('Update 2 transactions'));
   await page.keyboard.press('Enter');
   await expect(details.undo).toBeVisible();
+  await details.undo.focus();
+  await page.keyboard.press('Enter');
+  await expect(details.undo).toBeHidden();
+  await expect(details.step).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(details.root).toBeHidden();
   await expect(opened).toBeFocused();
@@ -323,12 +356,15 @@ test('a refused correction keeps the draft, says once that nothing changed, and 
   page,
   bankData,
 }) => {
+  await page.setViewportSize({width: 390, height: 844});
   const {ids, details} = await reviewWithSecondTicked(page, bankData);
   await errorReply(page, correctionUrl(ids[0]), {
     status: 422,
     body: {statusCode: 422, message: 'Unprocessable Entity'},
     times: 1,
   });
+  await animationsSettled(details.root);
+  const place = await boxOf(details.button('Update 2 transactions'));
   await details.button('Update 2 transactions').click();
   await expect(details.root.getByRole('alert')).toHaveText(
     "Couldn't save the change. Nothing was changed.",
@@ -338,7 +374,9 @@ test('a refused correction keeps the draft, says once that nothing changed, and 
   await expect(details.similar.getByRole('checkbox', {name: /-€8\.10/})).toBeChecked();
   expect(await stored(page, ids.slice(0, 2))).toEqual([UNCATEGORIZED, UNCATEGORIZED]);
 
-  await details.button('Try again').click();
+  const retry = details.button("Couldn't save · Try again");
+  expect(layoutShifts(place, await boxOf(retry))).toEqual([]);
+  await retry.click();
   await expect(details.undo).toBeVisible();
   expect(await stored(page, ids.slice(0, 2))).toEqual([MANUAL, FOLLOWED]);
 });
@@ -375,6 +413,125 @@ test('when only the answer to a correction is lost, Wisp finds it saved', async 
   await expect(details.category).toContainText('Groceries');
   expect(await stored(page, ids.slice(0, 1))).toEqual([MANUAL]);
 });
+
+test('when checking on a lost correction fails too, Wisp keeps offering to check until it finds it saved', async ({
+  page,
+  bankData,
+}) => {
+  const {ids, details} = await reviewWithSecondTicked(page, bankData);
+  let failing = true;
+  await loseConnection(page, `**/bank-transactions/${ids[0]}`, {when: () => failing});
+  const release = await holdRequests(page, correctionUrl(ids[0]), {
+    serverFirst: true,
+    then: (route) => route.abort('internetdisconnected'),
+  });
+  const alert = details.root.getByRole('alert');
+  const unknown = "Can't reach Wisp to check whether the change was saved.";
+  const reconnect = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  const check = details.button("Couldn't confirm · Check again");
+  try {
+    await details.button('Update 2 transactions').click();
+    await expect.poll(() => release.held.length).toBe(1);
+  } finally {
+    release();
+  }
+  await expect(alert).toHaveText(unknown);
+  await expect(details.button('Connect to the internet to check')).toBeDisabled();
+  await reconnect();
+  await check.click();
+  await expect(details.button('Connect to the internet to check')).toBeDisabled();
+  await expect(alert).toHaveText(unknown);
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
+
+  failing = false;
+  await reconnect();
+  await check.click();
+  await expect(details.step).toHaveText('Transaction');
+  await expect(details.category).toContainText('Groceries');
+  expect(await stored(page, ids.slice(0, 2))).toEqual([MANUAL, FOLLOWED]);
+});
+
+test('Undo leaves alone a transaction changed since, and says so', async ({page, bankData}) => {
+  const {ids, details} = await reviewWithSecondTicked(page, bankData);
+  await details.button('Update 2 transactions').click();
+  await expect(details.undo).toBeVisible();
+  await page.request.patch(`${API_URL}/bank-transactions/${ids[1]}/own-transfer`, {
+    headers: APP_ORIGIN_HEADERS,
+    data: {override: 'MARKED'} satisfies BankTransactionOwnTransferUpdate,
+  });
+  await details.undo.click();
+  await expect(details.root.getByRole('status')).toHaveText(
+    'Change undone. 1 transaction was left alone because it changed since.',
+  );
+  await expect(details.category).toContainText('Choose category');
+  await expect(details.undo).toBeHidden();
+});
+
+test("Undo that failed can be tried again, and one whose hour has passed says it can't be undone any more", async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const {ids, details} = await reviewWithSecondTicked(page, bankData);
+  await details.button('Update 2 transactions').click();
+  await expect(details.category).toHaveText('CategoryGroceries');
+  await animationsSettled(details.root);
+  const place = await boxOf(details.undo);
+  await errorReply(page, UNDO_URL, {
+    status: 410,
+    body: {statusCode: 410, code: 'undo_expired', message: 'Gone'},
+  });
+  await errorReply(page, UNDO_URL, {
+    body: {statusCode: 500, message: 'Internal server error'},
+    times: 1,
+  });
+  await details.undo.click();
+  await expect(details.root.getByText("Couldn't undo", {exact: true})).toBeVisible();
+  await expect(details.root.getByRole('status')).toHaveText("Couldn't undo the change.");
+  expect(layoutShifts(place, await boxOf(details.undo))).toEqual([]);
+
+  await details.undo.click();
+  await expect(details.root.getByRole('status')).toHaveText(
+    "This change can't be undone any more.",
+  );
+  await expect(details.undo).toBeHidden();
+  await expect(details.category).toContainText('Groceries');
+  expect(await stored(page, ids.slice(0, 2))).toEqual([MANUAL, FOLLOWED]);
+});
+
+for (const {name, url, press, message} of [
+  {
+    name: 'a correction',
+    url: '**/bank-transactions/*/category',
+    press: ({button}: Details) => button('Update 2 transactions').click(),
+    message: "Couldn't save the change. Nothing was changed.",
+  },
+  {
+    name: 'an Undo',
+    url: UNDO_URL,
+    press: async ({button, undo}: Details) => {
+      await button('Update 2 transactions').click();
+      await undo.click();
+    },
+    message: "Couldn't undo the change.",
+  },
+])
+  test(`${name} refused after its details closed says so once, naming the transaction`, async ({
+    page,
+    bankData,
+  }) => {
+    const {details} = await reviewWithSecondTicked(page, bankData);
+    const release = await holdRequests(page, url, {then: (route) => route.fulfill({status: 422})});
+    try {
+      await press(details);
+      await expect.poll(() => release.held.length).toBe(1);
+      await details.close.click();
+      await expect(details.root).toBeHidden();
+    } finally {
+      release();
+    }
+    await expect(toasts(page)).toHaveText(`${message}${BAKERY}`);
+  });
 
 const NOT_REFRESHED = "Saved. Couldn't refresh the rest of your transactions.";
 
@@ -418,22 +575,52 @@ for (const {reason, second} of [
     const {details} = await reviewWithSecondTicked(page, bankData, second);
     await expect(details.button('Update 2 transactions')).toBeVisible();
     await expect(details.effect).toContainText(
-      'Uncategorized€66.70 → becomes €54.30Groceries€0.00 → becomes €12.40',
+      'Uncategorized€66.70 becomes €54.30Groceries€0.00 becomes €12.40',
     );
   });
 
-test('a correction to a transaction dated after today shows no effect on spending', async ({
+for (const {when, bookingDate} of [
+  {when: 'later this month', bookingDate: '2026-12-20'},
+  {when: 'next month', bookingDate: '2027-01-05'},
+])
+  test(`a correction to a transaction dated ${when} asks for no days after today and shows no effect on spending`, async ({
+    page,
+    bankData,
+  }) => {
+    await bakery(page, bankData, {bookingDate});
+    await page.goto('/transactions');
+    await row(page, '-€8.10').open.click();
+    const details = transactionDetails(page);
+    await expect(details.amount).toHaveText('-€8.10');
+    const asked: (string | null)[] = [];
+    page.on('request', (request) => {
+      const {pathname, searchParams} = new URL(request.url());
+      if (pathname.endsWith('/breakdown')) asked.push(searchParams.get('from'));
+    });
+    await chooseCategory(page, 'Groceries');
+    await expect(details.update).toBeVisible();
+    await expect(details.effect).toHaveCount(0);
+    expect(asked.filter((from) => from && from > '2026-12-10')).toEqual([]);
+  });
+
+test("Update is ready while the month's spending loads, and stays in place when the preview arrives", async ({
   page,
   bankData,
 }) => {
-  await bakery(page, bankData, {bookingDate: '2026-12-20'});
-  await page.goto('/transactions');
-  await row(page, '-€8.10').open.click();
-  const details = transactionDetails(page);
-  await expect(details.amount).toHaveText('-€8.10');
-  await chooseCategory(page, 'Groceries');
-  await expect(details.update).toBeVisible();
-  await expect(details.effect).toHaveCount(0);
+  const {details} = await openFirst(page, bankData);
+  const release = await holdRequests(page, '**/bank-transactions/breakdown?*');
+  try {
+    await chooseCategory(page, 'Groceries');
+    await expect(details.update).toBeEnabled();
+    await expect.poll(() => release.held.length).toBeGreaterThan(0);
+    await expect(details.effect).toHaveCount(0);
+    const place = await boxOf(details.update);
+    release();
+    await expect(details.effect).toBeVisible();
+    expect(layoutShifts(place, await boxOf(details.update))).toEqual([]);
+  } finally {
+    release();
+  }
 });
 
 test("when the month's spending can't load, a correction says so and still saves", async ({

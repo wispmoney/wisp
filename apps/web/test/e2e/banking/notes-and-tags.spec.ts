@@ -24,13 +24,14 @@ import {expectAccessible} from '../../utils/accessibility';
 import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
+  boxOf,
   expectNoHorizontalOverflow,
   expectTheme,
   storeTheme,
   visibleText,
 } from '../../utils/layout';
 import {overSettings} from '../../utils/settings';
-import {countAfterToasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 import {saveNote} from '../../utils/transaction-details';
 import {filterChip} from '../../utils/transaction-filters';
 
@@ -143,7 +144,7 @@ test.describe('notes and tags', () => {
       ]);
     });
 
-    test('tags a row from its details with a new tag in the next colour', async ({
+    test('tags a row from its details with a new tag in the next colour, on Try again after a refusal', async ({
       page,
       bankData,
     }) => {
@@ -154,7 +155,16 @@ test.describe('notes and tags', () => {
       await rowButton(page, 'Example Museum').click();
       await details.tags.click();
       await details.findTag.fill('Italy');
+      await errorReply(page, '**/tags', {method: 'POST', times: 1});
+      const place = await boxOf(details.button('Add "Italy"'));
       await details.button('Add "Italy"').click();
+      const retry = details.button("Couldn't add · Try again");
+      await expect(details.root.getByRole('alert')).toHaveText(
+        "Couldn't create the tag. Try again.",
+      );
+      expect((await boxOf(retry)).y).toBe(place.y);
+      expect(await countAfterToasts(page, toasts(page))).toBe(0);
+      await retry.click();
       await expect(details.option('Italy')).toHaveAttribute('aria-selected', 'true');
       await details.button('Save tags').click();
       await expect(details.tags).toHaveText('TagsItaly');

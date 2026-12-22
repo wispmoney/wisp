@@ -3,6 +3,7 @@ import type {BankTransaction} from '@wisp/contracts';
 import {useSyncExternalStore} from 'react';
 
 import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
+import {SessionChangedError, getSessionSignal} from '@/utils/api';
 
 import {dashboardQueryKeys} from './aggregate-query-keys';
 import {matchesBankTransactionFilters, replaceListedTransaction} from './listed-transactions';
@@ -84,9 +85,11 @@ export async function writeTransactions<Result>(
   const earlier = record.inFlight().filter((write) => overlap(write.ids, ids));
   let settle!: () => void;
   const write = {kind, ids, settled: new Promise<void>((resolve) => (settle = resolve))};
+  const session = getSessionSignal();
   record.add(write);
   try {
     await Promise.all(earlier.map(({settled}) => settled));
+    if (session.aborted) throw new SessionChangedError('Session changed');
     const result = await send();
     const updated = stored?.(result);
     const dropped = await dropReadsInFlight(queryClient, ids);

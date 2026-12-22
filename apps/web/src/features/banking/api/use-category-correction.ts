@@ -11,9 +11,17 @@ import {
 } from '@wisp/contracts';
 import {useState} from 'react';
 
-import {HttpError, NetworkError, api, errorCode, isAuthError, wasToasted} from '@/utils/api';
+import {
+  HttpError,
+  NetworkError,
+  SessionChangedError,
+  api,
+  errorCode,
+  isAuthError,
+  isReportedElsewhere,
+} from '@/utils/api';
 
-import {invalidateBankDerivedData} from './invalidate-bank-derived-data';
+import {refreshBankDerivedData} from './invalidate-bank-derived-data';
 import {bankQueryKeys} from './query-keys';
 import {useIsWritingTransaction, writeTransactions} from './transaction-writes';
 
@@ -40,6 +48,7 @@ export const useCategoryImpact = (
   });
 
 export type CorrectionPhase = 'idle' | 'saving' | 'checking' | 'failed' | 'unreachable';
+export type CorrectionOutcome = 'saved' | 'failed' | 'unreachable' | 'reported';
 export type RefreshState = 'idle' | 'refreshing' | 'retrying' | 'failed';
 type UndoReference = {undoId: string; ids: BankTransaction['id'][]};
 export type UndoState =
@@ -59,7 +68,8 @@ const arrived = (stored: BankTransaction, category: BankTransactionCategory) =>
   stored.category === category && stored.categorySource === 'MANUAL';
 
 const mayHaveArrived = (error: unknown) =>
-  error instanceof NetworkError || !(error instanceof HttpError) || error.status >= 500;
+  !(error instanceof SessionChangedError) &&
+  (error instanceof NetworkError || !(error instanceof HttpError) || error.status >= 500);
 
 const read = (id: BankTransaction['id']) => api.get<BankTransaction>(`/bank-transactions/${id}`);
 
@@ -70,7 +80,7 @@ async function readBack(id: BankTransaction['id'], category: BankTransactionCate
       ? ({kind: 'saved', transaction} as const)
       : ({kind: 'failed'} as const);
   } catch (error) {
-    if (isAuthError(error)) throw error;
+    if (isReportedElsewhere(error)) throw error;
     return {kind: 'unreachable'} as const;
   }
 }
@@ -84,15 +94,10 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
 
   const refreshAfter = async (includingOpen = false, retry = false) => {
     setRefresh(retry ? 'retrying' : 'refreshing');
-    try {
-      await invalidateBankDerivedData(queryClient, {
-        exceptTransactionId: includingOpen ? undefined : transactionId,
-        throwOnError: true,
-      });
-      setRefresh('idle');
-    } catch {
-      setRefresh('failed');
-    }
+    const outcome = await refreshBankDerivedData(queryClient, {
+      exceptTransactionId: includingOpen ? undefined : transactionId,
+    });
+    setRefresh(outcome === 'failed' ? 'failed' : 'idle');
   };
 
   const correct = useMutation({
@@ -128,20 +133,24 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
       }),
   });
 
-  const finish = async (correction: Correction, send: () => Promise<Outcome>) => {
+  const finish = async (
+    correction: Correction,
+    send: () => Promise<Outcome>,
+  ): Promise<CorrectionOutcome> => {
     try {
       const outcome = await correct.mutateAsync({correction, send});
       if (outcome.kind !== 'saved') {
         setPhase(outcome.kind);
-        return false;
+        return outcome.kind;
       }
       const ids = [transactionId, ...correction.applyToTransactionIds];
       setUndo(outcome.undoId ? {kind: 'ready', undoId: outcome.undoId, ids} : {kind: 'none'});
       setPhase('idle');
-      return true;
+      return 'saved';
     } catch (error) {
-      setPhase(isAuthError(error) || wasToasted(error) ? 'idle' : 'failed');
-      return false;
+      const outcome = isReportedElsewhere(error) ? 'reported' : 'failed';
+      setPhase(outcome === 'failed' ? 'failed' : 'idle');
+      return outcome;
     }
   };
 
@@ -169,17 +178,20 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
     });
   };
 
-  const takeBack = async () => {
-    if (undo.kind !== 'ready' && undo.kind !== 'failed') return;
+  const takeBack = async (): Promise<UndoState | undefined> => {
+    if (undo.kind !== 'ready' && undo.kind !== 'failed') return undefined;
     const {undoId, ids} = undo;
     setUndo({kind: 'undoing', undoId, ids});
     try {
-      await restore.mutateAsync({undoId, ids});
+      const {skipped} = await restore.mutateAsync({undoId, ids});
+      return {kind: 'done', skipped};
     } catch (error) {
       const gone =
         errorCode(error, BANK_TRANSACTION_UNDO_ERROR_CODES) ||
         (error instanceof HttpError && error.status === 404);
-      setUndo(gone ? {kind: 'gone'} : {kind: 'failed', undoId, ids});
+      const outcome: UndoState = gone ? {kind: 'gone'} : {kind: 'failed', undoId, ids};
+      setUndo(outcome);
+      return isReportedElsewhere(error) ? undefined : outcome;
     }
   };
 

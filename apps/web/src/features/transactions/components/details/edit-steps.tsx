@@ -1,7 +1,6 @@
 import {BANK_TRANSACTION_NOTE_MAX_LENGTH, type BankTransaction} from '@wisp/contracts';
 import {Plus} from 'lucide-react';
 import {useState} from 'react';
-import {toast} from 'sonner';
 
 import {Button} from '@/components/core/button';
 import {SearchList} from '@/components/core/search-list';
@@ -19,10 +18,10 @@ import {useUpdateBankTransactionOwnTransfer} from '@/features/banking/api/use-up
 import {TagDot} from '@/features/banking/components/tag-pill';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {useIsOnline} from '@/hooks/use-connection';
-import {wasToasted} from '@/utils/api';
-import {cn} from '@/utils/cn';
+import {isReportedElsewhere} from '@/utils/api';
 
-import {OfflineNote} from './offline-note';
+import {toastFailure} from '../../utils/toast-outcome';
+import {CommitButton} from './commit-button';
 import type {Draft, DraftChange} from './transaction-details';
 
 type StepProps = {
@@ -34,6 +33,7 @@ type StepProps = {
 const QUESTION = 'font-display text-target text-ink';
 const HINT = 'text-detail text-ink-quiet';
 const FAILURE = 'text-detail text-negative';
+const CREATE_FAILURE = "Couldn't create the tag. Try again.";
 
 export function NoteStep({transaction, draft, onChange}: StepProps) {
   return (
@@ -53,65 +53,64 @@ export function NoteStep({transaction, draft, onChange}: StepProps) {
   );
 }
 
+type IsShown = () => boolean;
+
 function SaveButton({
+  transaction,
   label,
   failure,
   saving,
-  disabled = false,
+  disabled,
   className,
+  isShown,
   onSave,
 }: {
+  transaction: BankTransaction;
   label: string;
   failure: string;
   saving: boolean;
   disabled?: boolean;
   className?: string;
+  isShown: IsShown;
   onSave: () => Promise<void>;
 }) {
-  const online = useIsOnline();
-  const [failures, setFailures] = useState(0);
+  const [failed, setFailed] = useState(false);
   const save = async () => {
+    setFailed(false);
     try {
       await onSave();
-      setFailures(0);
     } catch (error) {
-      if (!wasToasted(error)) setFailures((count) => count + 1);
+      if (isReportedElsewhere(error)) return;
+      if (isShown()) setFailed(true);
+      else toastFailure(transaction, `${failure} Try again.`);
     }
   };
   return (
-    <div className={cn('flex w-full flex-col gap-2', className)}>
-      <Button
-        className='w-full'
-        busy={saving}
-        busyLabel='Saving…'
-        disabled={disabled || !online}
-        onClick={() => void save()}
-      >
-        {failures > 0 ? 'Try again' : label}
-      </Button>
-      {!online && !saving ? (
-        <OfflineNote>{"You're offline. Connect to the internet to save this change."}</OfflineNote>
-      ) : (
-        failures > 0 && (
-          <p key={failures} role='alert' className={FAILURE}>
-            {failure}
-          </p>
-        )
-      )}
-    </div>
+    <CommitButton
+      className={className}
+      busy={saving}
+      disabled={disabled}
+      failure={failed ? failure : null}
+      onClick={() => void save()}
+    >
+      {failed ? "Couldn't save · Try again" : label}
+    </CommitButton>
   );
 }
 
 type SaveProps = {
   transaction: BankTransaction;
   draft: Draft;
+  isShown: IsShown;
   onSaved: (saved: Draft) => void;
 };
 
-export function SaveNote({transaction, draft, onSaved}: SaveProps) {
+export function SaveNote({transaction, draft, isShown, onSaved}: SaveProps) {
   const {updateNote} = useUpdateNote();
   return (
     <SaveButton
+      transaction={transaction}
+      isShown={isShown}
       label='Save note'
       failure="Couldn't save the note."
       saving={useIsWritingTransaction('note', transaction.id)}
@@ -124,12 +123,12 @@ export function SaveNote({transaction, draft, onSaved}: SaveProps) {
   );
 }
 
-export function TagsStep({transaction, draft, onChange}: StepProps) {
+export function TagsStep({transaction, draft, isShown, onChange}: StepProps & {isShown: IsShown}) {
   const {tags, isError, error, refetch} = useGetTags();
   const {createTag, isPending} = useCreateTag();
   const online = useIsOnline();
   const [query, setQuery] = useState('');
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{name: string; text: string} | null>(null);
   const chosen = draft.tags ?? transaction.tags.map(({id}) => id);
   const name = query.trim();
   if (isError)
@@ -153,11 +152,16 @@ export function TagsStep({transaction, draft, onChange}: StepProps) {
         tags: [...(current.tags ?? transaction.tags.map(({id}) => id)), tag.id],
       }));
     } catch (caught) {
-      setFailure(tagSaveFailure(caught, "Couldn't create the tag. Try again."));
+      if (isReportedElsewhere(caught)) return;
+      const text = tagSaveFailure(caught, CREATE_FAILURE)!;
+      if (isShown()) setFailure({name, text});
+      else toastFailure(transaction, text);
     }
   };
+  const failed = failure?.name === name ? failure.text : null;
+  const retry = failed === CREATE_FAILURE;
   return (
-    <div className='flex flex-col gap-2'>
+    <div className='relative flex flex-col gap-2'>
       <SearchList
         multiple
         label='Find or add a tag'
@@ -176,22 +180,24 @@ export function TagsStep({transaction, draft, onChange}: StepProps) {
           disabled={!online}
           onClick={() => void create()}
         >
-          {`Add "${name}"`}
+          {retry ? "Couldn't add · Try again" : `Add "${name}"`}
         </Button>
       )}
-      {failure && (
-        <p role='alert' className={FAILURE}>
-          {failure}
+      {failed && (
+        <p role='alert' className={retry ? 'sr-only' : FAILURE}>
+          {failed}
         </p>
       )}
     </div>
   );
 }
 
-export function SaveTags({transaction, draft, onSaved}: SaveProps) {
+export function SaveTags({transaction, draft, isShown, onSaved}: SaveProps) {
   const {updateTransactionTags} = useUpdateTransactionTags();
   return (
     <SaveButton
+      transaction={transaction}
+      isShown={isShown}
       label='Save tags'
       failure="Couldn't save the tags."
       saving={useIsWritingTransaction('tags', transaction.id)}
@@ -204,9 +210,9 @@ export function SaveTags({transaction, draft, onSaved}: SaveProps) {
   );
 }
 
-type SettingProps = {transaction: BankTransaction; onDone: () => void};
+type SettingProps = {transaction: BankTransaction; isShown: IsShown; onDone: () => void};
 
-export function TotalsStep({transaction, onDone}: SettingProps) {
+export function TotalsStep({transaction, isShown, onDone}: SettingProps) {
   const {updateLeftOutOfTotals} = useUpdateLeftOutOfTotals();
   const leaveOut = !transaction.leftOutOfTotals;
   return (
@@ -221,6 +227,8 @@ export function TotalsStep({transaction, onDone}: SettingProps) {
       </p>
       <SaveButton
         className='mt-2'
+        transaction={transaction}
+        isShown={isShown}
         label={leaveOut ? 'Leave out of totals' : 'Count in totals'}
         failure="Couldn't save whether it counts in totals."
         saving={useIsWritingTransaction('totals', transaction.id)}
@@ -233,9 +241,8 @@ export function TotalsStep({transaction, onDone}: SettingProps) {
   );
 }
 
-export function TransferStep({transaction, onDone}: SettingProps) {
-  const {updateBankTransactionOwnTransfer, describeOwnTransfer} =
-    useUpdateBankTransactionOwnTransfer();
+export function TransferStep({transaction, isShown, onDone}: SettingProps) {
+  const {updateBankTransactionOwnTransfer} = useUpdateBankTransactionOwnTransfer();
   const marked = Boolean(transaction.ownTransfer);
   return (
     <div className='flex flex-col gap-3'>
@@ -249,18 +256,18 @@ export function TransferStep({transaction, onDone}: SettingProps) {
       </p>
       <SaveButton
         className='mt-2'
+        transaction={transaction}
+        isShown={isShown}
         label={marked ? 'Unmark own transfer' : 'Mark as own transfer'}
         failure="Couldn't save the own-transfer setting."
         saving={useIsWritingTransaction('transfer', transaction.id)}
         onSave={async () => {
-          const change = {
+          await updateBankTransactionOwnTransfer({
             id: transaction.id,
             override: marked ? 'UNMARKED' : 'MARKED',
             counterpartId: transaction.ownTransfer?.counterpart?.id,
-          } as const;
-          await updateBankTransactionOwnTransfer(change);
+          });
           onDone();
-          toast.success(await describeOwnTransfer(change));
         }}
       />
     </div>

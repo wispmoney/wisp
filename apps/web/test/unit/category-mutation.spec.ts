@@ -10,7 +10,11 @@ function mutationHarness(response: Record<string, unknown>, reject = false) {
   const request = () =>
     reject ? Promise.reject(new Error('Synthetic mutation failure')) : Promise.resolve(response);
   const {client, renderHook} = createHookHarness({
-    '@/utils/api': {api: {patch: request, delete: request}, wasToasted: () => false},
+    '@/utils/api': {
+      api: {patch: request, delete: request},
+      wasToasted: () => false,
+      getSessionSignal: () => new AbortController().signal,
+    },
     sonner: {
       toast: {loading: () => 'toast', success: () => undefined, error: () => undefined},
     },

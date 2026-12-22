@@ -16,7 +16,7 @@ export function useMonthSpending(transaction: BankTransaction | undefined, enabl
     from,
     through,
     today,
-    enabled && transaction !== undefined,
+    enabled && transaction !== undefined && from <= today,
   );
   const covers = (date: string | null) => date !== null && date >= from && date <= through;
   return {...query, month, from, covers};

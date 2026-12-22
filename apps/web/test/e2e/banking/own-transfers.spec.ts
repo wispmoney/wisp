@@ -145,17 +145,15 @@ test.describe('own transfers', () => {
     await expect(coincidenceRow).not.toContainText('Own transfer');
 
     await setOwnTransfer(page, 'Mark as');
-    await expect(
-      page.getByText('Marked as own transfer. It no longer counts toward income or spending.'),
-    ).toBeVisible();
     await expect(details.field('Type')).toContainText('Own transfer');
+    expect(await countAfterToasts(page, toasts(page))).toBe(0);
     await expect(details.inTotals).toContainText('Own transfer');
     await expect(details.category).toHaveCount(0);
     await expect(await openBankDetails(page)).toContainText('Marked by you');
     await expect(coincidenceRow).toHaveText('Own transfer');
   });
 
-  test('a refused own-transfer change says so once under its button, and Try again saves it without waiting for the list', async ({
+  test('a refused own-transfer change says so once on its button, and Try again saves it without waiting for the list', async ({
     page,
   }) => {
     const {details} = await openTransfer(page, ids.coincidenceOutgoing);
@@ -172,7 +170,7 @@ test.describe('own transfers', () => {
 
     const release = await holdRequests(page, /\/bank-transactions\?/);
     try {
-      await details.button('Try again').click();
+      await details.button("Couldn't save · Try again").click();
       await expect.poll(() => release.held.length).toBeGreaterThan(0);
       await expect(details.step).toHaveText('Transaction');
       await expect(details.field('Type')).toContainText('Own transfer');
@@ -189,24 +187,17 @@ test.describe('own transfers', () => {
     await expect(coincidenceRow).toHaveText('Own transfer');
 
     await setOwnTransfer(page, 'Unmark');
-    await expect(
-      page.getByText('Unmarked. It counts toward income or spending again.'),
-    ).toBeVisible();
     await expect(details.category).toBeVisible();
     await expect(details.inTotals).toContainText('Spending');
     await expect(coincidenceRow).not.toContainText('Own transfer');
   });
 
-  test('unmarking one side of a recognized transfer says the other side still is one', async ({
+  test('unmarking one side of a recognized transfer leaves the other side an own transfer', async ({
     page,
   }) => {
     const {details} = await openTransfer(page, ids.ibanPairOutgoing);
     await setOwnTransfer(page, 'Unmark');
-    await expect(
-      page.getByText(
-        'Unmarked. The other side is still an own transfer. Unmark it too if neither is.',
-      ),
-    ).toBeVisible();
+    await expect(details.category).toBeVisible();
 
     await page.goto(`/transactions?transactionId=${ids.ibanPairIncoming}`);
     await expect(await openBankDetails(page)).toContainText('Matched by account holder name');

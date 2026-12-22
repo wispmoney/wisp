@@ -1,5 +1,9 @@
 import {useMutation, useQueryClient} from '@tanstack/react-query';
-import type {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
+import type {
+  BankTransaction,
+  BankTransactionCategory,
+  BankTransactionCategoryUpdate,
+} from '@wisp/contracts';
 import {toast} from 'sonner';
 
 import {HttpError, api, wasToasted} from '@/utils/api';
@@ -28,7 +32,7 @@ export const useUpdateBankTransactionCategory = () => {
           api.patch<BankTransaction>(`/bank-transactions/${id}/category`, {
             category,
             applyToTransactionIds,
-          }),
+          } satisfies BankTransactionCategoryUpdate),
         stored: (updated) => updated,
       }),
     onSuccess: (_, {id}) => invalidateBankDerivedData(queryClient, {exceptTransactionId: id}),

@@ -1,4 +1,4 @@
-import type {QueryClient} from '@tanstack/react-query';
+import type {Query, QueryClient} from '@tanstack/react-query';
 
 import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
 
@@ -6,26 +6,39 @@ import {dashboardQueryKeys} from './aggregate-query-keys';
 import {bankQueryKeys} from './query-keys';
 import {recurringQueryKeys} from './recurring-query-keys';
 
+const DERIVED_ROOTS: readonly unknown[] = [
+  dashboardQueryKeys.root,
+  bankQueryKeys.transactionsRoot,
+  bankQueryKeys.transactionRoot,
+  recurringQueryKeys.root,
+  merchantQueryKeys.root,
+  bankQueryKeys.reportingCurrency,
+].map(([root]) => root);
+
+type Refreshed = {exceptTransactionId?: string};
+
+const derivedExcept =
+  (transactionId: string | undefined) =>
+  ({queryKey: [root, id]}: Query) =>
+    DERIVED_ROOTS.includes(root) &&
+    !(root === bankQueryKeys.transactionRoot[0] && id === transactionId);
+
 export function invalidateBankDerivedData(
   queryClient: QueryClient,
-  {
-    exceptTransactionId,
-    throwOnError = false,
-  }: {exceptTransactionId?: string; throwOnError?: boolean} = {},
+  {exceptTransactionId}: Refreshed = {},
 ) {
-  const options = {throwOnError};
-  return Promise.all([
-    queryClient.invalidateQueries({queryKey: dashboardQueryKeys.root}, options),
-    queryClient.invalidateQueries({queryKey: bankQueryKeys.transactionsRoot}, options),
-    queryClient.invalidateQueries(
-      {
-        queryKey: bankQueryKeys.transactionRoot,
-        predicate: ({queryKey}) => queryKey[1] !== exceptTransactionId,
-      },
-      options,
-    ),
-    queryClient.invalidateQueries({queryKey: recurringQueryKeys.root}, options),
-    queryClient.invalidateQueries({queryKey: merchantQueryKeys.root}, options),
-    queryClient.invalidateQueries({queryKey: bankQueryKeys.reportingCurrency}, options),
-  ]);
+  return queryClient.invalidateQueries({predicate: derivedExcept(exceptTransactionId)});
+}
+
+export async function refreshBankDerivedData(
+  queryClient: QueryClient,
+  {exceptTransactionId}: Refreshed = {},
+): Promise<'refreshed' | 'failed'> {
+  const startedAt = Date.now();
+  await invalidateBankDerivedData(queryClient, {exceptTransactionId});
+  const failed = queryClient
+    .getQueryCache()
+    .findAll({type: 'active', predicate: derivedExcept(exceptTransactionId)})
+    .some(({state}) => state.status === 'error' && state.errorUpdatedAt >= startedAt);
+  return failed ? 'failed' : 'refreshed';
 }

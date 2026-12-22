@@ -6,12 +6,22 @@ import {bankQueryKeys} from '../../src/features/banking/api/query-keys';
 import type {TransactionWrite} from '../../src/features/banking/api/transaction-writes';
 import {createHookHarness} from '../utils/hook-harness';
 
-const {client, load} = createHookHarness({});
+class SessionChangedError extends Error {}
+let session = new AbortController();
+const {client, load} = createHookHarness({
+  '@/utils/api': {SessionChangedError, getSessionSignal: () => session.signal},
+});
 const {writeTransactions} = load('src/features/banking/api/transaction-writes.ts') as {
   writeTransactions: <Result>(
     queryClient: typeof client,
     write: TransactionWrite<Result>,
   ) => Promise<Result>;
+};
+
+const {refreshBankDerivedData} = load(
+  'src/features/banking/api/invalidate-bank-derived-data.ts',
+) as {
+  refreshBankDerivedData: (queryClient: typeof client) => Promise<'refreshed' | 'failed'>;
 };
 
 const FIRST = 'example-first';
@@ -75,6 +85,18 @@ test('writes to different transactions are sent at once', async () => {
   await Promise.all([one.saved, other.saved]);
 });
 
+test('a write still waiting when the signed-in account changes is never sent', async () => {
+  const sent: string[] = [];
+  const earlier = noteWrite([FIRST], sent, 'earlier');
+  const waiting = noteWrite('any', sent, 'waiting');
+  await expect.poll(() => sent).toEqual(['earlier']);
+  session.abort();
+  session = new AbortController();
+  earlier.reply(transaction(FIRST, 'earlier'));
+  await expect(waiting.saved).rejects.toThrow(SessionChangedError);
+  expect(sent).toEqual(['earlier']);
+});
+
 test('a refused write changes nothing and lets the next one through', async () => {
   const sent: string[] = [];
   client.setQueryData(bankQueryKeys.transaction(FIRST), transaction(FIRST, 'before'));
@@ -106,3 +128,28 @@ test('a read that began before a write was stored is read again instead of shown
   await expect.poll(() => noteOf(SECOND)).toBe('after');
   unsubscribe();
 });
+
+for (const {name, end, outcome} of [
+  {
+    name: 'a first load that a write dropped counts as refreshed',
+    end: () => void client.cancelQueries(),
+    outcome: 'refreshed',
+  },
+  {
+    name: 'a read that fails counts as a failed refresh',
+    end: (refuse: (error: Error) => void) => refuse(new Error('Synthetic refusal')),
+    outcome: 'failed',
+  },
+])
+  test(name, async () => {
+    const {answer, refuse} = held<BankTransaction>();
+    const read = vi.fn(() => answer);
+    const unsubscribe = new QueryObserver(client, {
+      queryKey: bankQueryKeys.transaction(FIRST),
+      queryFn: read,
+    }).subscribe(() => {});
+    const refreshed = refreshBankDerivedData(client);
+    end(refuse);
+    expect(await refreshed).toBe(outcome);
+    unsubscribe();
+  });

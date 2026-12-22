@@ -19,20 +19,23 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {errorReply, holdRequests} from '../../utils/api-mocks';
+import {errorReply, fulfillError, holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  layoutShifts,
   pageScroller,
   swipeDrawerDown,
   wheelPage,
 } from '../../utils/layout';
+import {toasts} from '../../utils/toasts';
 import {openBankDetails} from '../../utils/transaction-details';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block'});
 
+type Details = ReturnType<typeof transactionDetails>;
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 const NOW = new Date('2026-10-01T12:00:00.000Z');
@@ -404,20 +407,104 @@ for (const {viewport, dialogs, close} of [
   });
 }
 
-test('a transaction says it is loading until its details arrive', async ({page, bankData}) => {
-  const coffeeId = await createDailySpending(bankData);
-  const release = await holdRequests(page, `**/bank-transactions/${coffeeId}`);
-  const details = transactionDetails(page);
-  const loading = details.root.getByRole('status', {name: 'Loading transaction'});
-  try {
-    await page.goto(`/transactions?transactionId=${coffeeId}`);
-    await expect(loading).toBeVisible();
-  } finally {
-    release();
-  }
-  await expect(details.amount).toHaveText('-€4.50');
-  await expect(loading).toHaveCount(0);
-});
+for (const viewport of [
+  {width: 390, height: 844},
+  {width: 1440, height: 900},
+])
+  test(`at ${viewport.width}px, a transaction says it is loading in the shape its details take`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize(viewport);
+    const coffeeId = await createDailySpending(bankData);
+    const release = await holdRequests(page, /\/bank-transactions(\?|\/[^/]+$)/);
+    const details = transactionDetails(page);
+    const loading = details.root.getByRole('status', {name: 'Loading transaction'});
+    try {
+      await page.goto(`/transactions?transactionId=${coffeeId}`);
+      await expect(loading).toBeVisible();
+      await animationsSettled(details.root);
+      const expected = await Promise.all(
+        [details.root, loading.locator('span').first(), loading.locator('> :last-child')].map(
+          boxOf,
+        ),
+      );
+      release();
+      await expect(details.amount).toHaveText('-€4.50');
+      await expect(details.merchantHistory).toBeVisible();
+      await expect(loading).toHaveCount(0);
+      const mark = details.title.locator('xpath=preceding-sibling::*[1]');
+      const arrived = await Promise.all([details.root, mark, details.bankDetails].map(boxOf));
+      expect(layoutShifts(expected, arrived)).toEqual([]);
+    } finally {
+      release();
+    }
+  });
+
+for (const {step, open, save, message, leave} of [
+  {
+    step: 'note',
+    open: async ({note, noteText}: Details) => {
+      await note.click();
+      await noteText.fill('Two coffees');
+    },
+    save: 'Save note',
+    message: "Couldn't save the note. Try again.",
+    leave: 'Back',
+  },
+  {
+    step: 'tags',
+    open: async ({tags, findTag, option, button}: Details) => {
+      await tags.click();
+      await findTag.fill('Example trip');
+      await button('Add "Example trip"').click();
+      await expect(option('Example trip')).toHaveAttribute('aria-selected', 'true');
+    },
+    save: 'Save tags',
+    message: "Couldn't save the tags. Try again.",
+    leave: 'Close',
+  },
+  {
+    step: 'In totals',
+    open: ({inTotals}: Details) => inTotals.click(),
+    save: 'Leave out of totals',
+    message: "Couldn't save whether it counts in totals. Try again.",
+    leave: 'Close',
+  },
+  {
+    step: 'own-transfer',
+    open: async ({bankDetails, button}: Details) => {
+      await bankDetails.click();
+      await button('Mark as own transfer').click();
+    },
+    save: 'Mark as own transfer',
+    message: "Couldn't save the own-transfer setting. Try again.",
+    leave: 'Back',
+  },
+])
+  test(`a refused ${step} change is reported once when ${leave} was pressed while it saved`, async ({
+    page,
+    bankData,
+  }) => {
+    await createDailySpending(bankData);
+    await page.goto('/transactions');
+    await transactionRow(page, COFFEE).open.click();
+    const details = transactionDetails(page);
+    await open(details);
+    const release = await holdRequests(page, '**/bank-transactions/*/*', {
+      when: (request) => ['PATCH', 'PUT'].includes(request.method()),
+      then: (route) => fulfillError(route, 500),
+    });
+    try {
+      await details.button(save).click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await details.button(leave).click();
+      await expect(details.button(/^Saving…/)).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(toasts(page)).toHaveText(`${message}${COFFEE}`);
+  });
 
 test('a transaction that fails to load shows a retryable error in its details', async ({
   page,

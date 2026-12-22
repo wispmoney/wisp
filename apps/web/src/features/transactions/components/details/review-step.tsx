@@ -5,7 +5,7 @@ import type {
   BankTransactionCategoryImpact,
 } from '@wisp/contracts';
 import {format} from 'date-fns';
-import {useState} from 'react';
+import {ArrowRight} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
@@ -19,12 +19,13 @@ import {
   resolveBankTransactionDisplayTitle,
   toBankTransactionCategory,
 } from '@/features/banking/utils/formatters';
-import {useIsOnline} from '@/hooks/use-connection';
+import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
+import {correctionFailure} from '../../utils/details';
 import {shortDate, signedAmount} from '../../utils/lines';
 import {CategoryChoiceMark} from './category-step';
-import {OfflineNote} from './offline-note';
+import {CommitButton} from './commit-button';
 import type {useMonthSpending} from './use-month-spending';
 
 type Impact = UseQueryResult<BankTransactionCategoryImpact, Error>;
@@ -84,7 +85,7 @@ export function ReviewStep({
       )}
       {rows.length > 0 && (
         <div role='group' aria-labelledby='similar-heading' className='flex flex-col'>
-          <h3 id='similar-heading' className='text-group text-ink-quiet'>
+          <h3 id='similar-heading' className='font-text text-group text-ink-quiet'>
             {rows.length} similar {rows.length === 1 ? 'transaction' : 'transactions'}
           </h3>
           <p className='mt-0.5 mb-1.5 text-detail text-ink-quiet'>
@@ -120,38 +121,6 @@ export function ReviewStep({
   );
 }
 
-const PHASE_NOTES: Record<CorrectionPhase, string | null> = {
-  idle: null,
-  saving: null,
-  checking: null,
-  failed: "Couldn't save the change. Nothing was changed.",
-  unreachable: "Can't reach Wisp to check whether the change was saved.",
-};
-
-function PhaseNote({phase}: {phase: CorrectionPhase}) {
-  const busy = phase === 'saving' || phase === 'checking';
-  const [settled, setSettled] = useState(phase);
-  const [wasBusy, setWasBusy] = useState(busy);
-  const [attempt, setAttempt] = useState(0);
-  if (!busy && settled !== phase) setSettled(phase);
-  if (busy !== wasBusy) {
-    setWasBusy(busy);
-    if (!busy) setAttempt(attempt + 1);
-  }
-  return (
-    <>
-      <p role='status' className='sr-only'>
-        {phase === 'checking'
-          ? 'Lost the connection. Checking whether the change was saved…'
-          : null}
-      </p>
-      <p key={attempt} role='alert' className='text-detail text-negative empty:hidden'>
-        {PHASE_NOTES[busy ? settled : phase]}
-      </p>
-    </>
-  );
-}
-
 export function UpdateButton({
   count,
   phase,
@@ -163,31 +132,23 @@ export function UpdateButton({
   onUpdate: () => void;
   onCheck: () => void;
 }) {
-  const online = useIsOnline();
+  const unreachable = phase === 'unreachable';
   const label = `Update ${count} ${count === 1 ? 'transaction' : 'transactions'}`;
   return (
-    <div className='flex w-full flex-col gap-2'>
-      {phase === 'unreachable' ? (
-        <Button className='w-full' disabled={!online} onClick={onCheck}>
-          Check again
-        </Button>
-      ) : (
-        <Button
-          className='w-full'
-          disabled={!online && phase !== 'saving' && phase !== 'checking'}
-          busy={phase === 'saving' || phase === 'checking'}
-          busyLabel={phase === 'checking' ? 'Checking…' : 'Saving…'}
-          onClick={onUpdate}
-        >
-          {phase === 'failed' ? 'Try again' : label}
-        </Button>
-      )}
-      {!online && phase !== 'saving' && phase !== 'checking' ? (
-        <OfflineNote>{"You're offline. Connect to the internet to save this change."}</OfflineNote>
-      ) : (
-        <PhaseNote phase={phase} />
-      )}
-    </div>
+    <CommitButton
+      action={unreachable ? 'check' : 'save'}
+      busy={phase === 'saving' || phase === 'checking'}
+      busyLabel={phase === 'checking' ? 'Checking…' : 'Saving…'}
+      status={
+        phase === 'checking' ? 'Lost the connection. Checking whether the change was saved…' : null
+      }
+      failure={correctionFailure(phase)}
+      onClick={unreachable ? onCheck : onUpdate}
+    >
+      {unreachable && "Couldn't confirm · Check again"}
+      {phase === 'failed' && "Couldn't save · Try again"}
+      {!unreachable && phase !== 'failed' && label}
+    </CommitButton>
   );
 }
 
@@ -222,37 +183,27 @@ function EffectPreview({
   spending: Spending;
   others: BankTransactionCategoryImpact['transactions'];
 }) {
-  const {breakdown, isPending, isError, refetch, month, from, covers} = spending;
+  const {breakdown, isPending, refetch, month, from, covers} = spending;
+  const currency = breakdown?.baseCurrency;
+  const failed = !isPending && !currency;
   const own =
     counted(transaction) && covers(transaction.date)
       ? [move(Number(transaction.amountInBaseCurrency), transaction.category, category)]
       : [];
-  if (own.every((row) => row.from === row.to) && others.length === 0) return null;
-  if (isPending) return <RowBones count={2} />;
-  if (isError || !breakdown?.baseCurrency)
-    return (
-      <p className='flex flex-wrap items-center gap-x-3 border-t border-rule pt-4 text-detail text-ink-quiet'>
-        {"Couldn't load this month's spending, so its effect isn't shown."}
-        <Button variant='text' className='mx-0' onClick={() => void refetch()}>
-          Try again
-        </Button>
-      </p>
-    );
-  const currency = breakdown.baseCurrency;
   const moves = [
     ...own,
     ...others
       .filter(
         (row) =>
           !row.leftOutOfTotals &&
-          row.currency === currency &&
+          (!currency || row.currency === currency) &&
           covers(row.transactionDate ?? row.bookingDate),
       )
       .map((row) => move(Number(row.amount), row.category, category)),
   ].filter((row) => row.from !== row.to);
   if (moves.length === 0) return null;
 
-  const period = breakdown.periods.find((candidate) => candidate.start === from);
+  const period = breakdown?.periods.find((candidate) => candidate.start === from);
   const before = new Map(period?.parts.map((part) => [part.key, Number(part.amount)]));
   const after = new Map(before);
   for (const row of moves) {
@@ -265,57 +216,73 @@ function EffectPreview({
   ].filter((key, index, all) => all.indexOf(key) === index);
   const largest = Math.max(...keys.flatMap((key) => [before.get(key) ?? 0, after.get(key) ?? 0]));
   return (
-    <section
-      aria-labelledby='effect-heading'
-      className='flex flex-col gap-2.5 border-t border-rule pt-4'
-    >
-      <h3 id='effect-heading' className='text-effect-heading text-ink-quiet'>
-        {format(month, 'MMMM yyyy')} · All visible accounts
-      </h3>
-      {keys.map((key) => {
-        const was = before.get(key) ?? 0;
-        const will = after.get(key) ?? 0;
-        const meta =
-          key === UNCATEGORIZED
-            ? null
-            : BANK_TRANSACTION_CATEGORY_META[key as BankTransactionCategory];
-        return (
-          <div key={key} data-testid={`effect-${key}`} className='flex items-center gap-3'>
-            <CategoryChoiceMark
-              category={key === UNCATEGORIZED ? null : (key as BankTransactionCategory)}
-              size='effect'
-            />
-            <span className='flex min-w-0 flex-1 flex-col gap-1.5'>
-              <span className='flex items-baseline justify-between gap-3 text-choice'>
-                <span className='truncate'>
-                  {key === UNCATEGORIZED ? 'Uncategorized' : formatBankTransactionCategory(key)}
+    <div className='grid grid-cols-[minmax(0,1fr)] border-t border-rule pt-4'>
+      <section
+        aria-labelledby='effect-heading'
+        aria-hidden={!currency || undefined}
+        className={cn('col-start-1 row-start-1 flex flex-col gap-2.5', failed && 'invisible')}
+      >
+        <h3 id='effect-heading' className='font-text text-effect-heading text-ink-quiet'>
+          {format(month, 'MMMM yyyy')} · All visible accounts
+        </h3>
+        {keys.map((key) => {
+          const was = before.get(key) ?? 0;
+          const will = after.get(key) ?? 0;
+          const meta =
+            key === UNCATEGORIZED
+              ? null
+              : BANK_TRANSACTION_CATEGORY_META[key as BankTransactionCategory];
+          return (
+            <div key={key} data-testid={`effect-${key}`} className='flex items-center gap-3'>
+              <CategoryChoiceMark
+                category={key === UNCATEGORIZED ? null : (key as BankTransactionCategory)}
+                size='effect'
+              />
+              <span className='flex min-w-0 flex-1 flex-col gap-1.5'>
+                <span className='flex items-center justify-between gap-3'>
+                  <span className='truncate text-effect-name'>
+                    {key === UNCATEGORIZED ? 'Uncategorized' : formatBankTransactionCategory(key)}
+                  </span>
+                  {currency ? (
+                    <span className='flex shrink-0 items-center gap-1.5 tabular-nums'>
+                      <span className='text-effect-before text-ink-quiet'>
+                        {formatCurrency(was, currency)}
+                      </span>
+                      <ArrowRight aria-hidden className='size-3.5 icon-stroke text-ink-quiet' />
+                      <span className='sr-only'> becomes </span>
+                      <span className='text-effect-after text-ink'>
+                        {formatCurrency(will, currency)}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className='h-3 w-28 shrink-0 rounded-full bg-surface motion-safe:animate-breathe' />
+                  )}
                 </span>
-                <span className='shrink-0 tabular-nums'>
-                  <span className='text-effect-before text-ink-quiet'>
-                    {formatCurrency(was, currency)}
-                  </span>
-                  <span aria-hidden className='text-ink-quiet'>
-                    {' → '}
-                  </span>
-                  <span className='sr-only'> becomes </span>
-                  <span className='text-effect-after text-ink'>
-                    {formatCurrency(will, currency)}
-                  </span>
-                </span>
-              </span>
-              <span aria-hidden className='h-impact-track overflow-hidden rounded-full bg-surface'>
                 <span
-                  className='block h-full rounded-full'
-                  style={{
-                    width: `${largest > 0 ? (Math.max(0, will) / largest) * 100 : 0}%`,
-                    backgroundColor: meta?.color ?? 'var(--color-ink-quiet)',
-                  }}
-                />
+                  aria-hidden
+                  className='h-impact-track overflow-hidden rounded-full bg-surface'
+                >
+                  <span
+                    className='block h-full rounded-full'
+                    style={{
+                      width: `${currency && largest > 0 ? (Math.max(0, will) / largest) * 100 : 0}%`,
+                      backgroundColor: meta?.color ?? 'var(--color-ink-quiet)',
+                    }}
+                  />
+                </span>
               </span>
-            </span>
-          </div>
-        );
-      })}
-    </section>
+            </div>
+          );
+        })}
+      </section>
+      {failed && (
+        <p className='col-start-1 row-start-1 flex flex-wrap content-start items-center gap-x-3 text-detail text-ink-quiet'>
+          {"Couldn't load this month's spending, so its effect isn't shown."}
+          <Button variant='text' onClick={() => void refetch()}>
+            Try again
+          </Button>
+        </p>
+      )}
+    </div>
   );
 }

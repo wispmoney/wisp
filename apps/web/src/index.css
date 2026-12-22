@@ -458,7 +458,12 @@
   --text-fold--font-weight: 490;
   --text-effect-heading: 0.8rem;
   --text-effect-heading--line-height: 1.35;
+  --text-effect-heading--letter-spacing: -0.03em;
   --text-effect-heading--font-weight: 400;
+  --text-effect-name: 0.834rem;
+  --text-effect-name--line-height: 1.3;
+  --text-effect-name--letter-spacing: -0.03em;
+  --text-effect-name--font-weight: 540;
   --text-effect-before: 0.834rem;
   --text-effect-before--line-height: 1.3;
   --text-effect-before--font-weight: 450;

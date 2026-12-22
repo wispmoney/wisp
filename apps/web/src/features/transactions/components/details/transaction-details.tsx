@@ -9,7 +9,8 @@ import {
 import {useGetBankTransaction} from '@/features/banking/api/use-get-bank-transaction';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 
-import {canUndo} from '../../utils/details';
+import {canUndo, correctionFailure, undoMessage} from '../../utils/details';
+import {toastFailure, toastOutcome} from '../../utils/toast-outcome';
 import {CategoryStep} from './category-step';
 import {DetailsStep, DetailsUnavailable} from './details-step';
 import {NoteStep, SaveNote, SaveTags, TagsStep, TotalsStep, TransferStep} from './edit-steps';
@@ -103,10 +104,14 @@ function DetailsSession({
     setVisit((current) => current + 1);
     setStep(next);
   };
-  const latest = useRef({visit, draft});
+  const latest = useRef({visit, draft, open});
   useEffect(() => {
-    latest.current = {visit, draft};
-  }, [visit, draft]);
+    latest.current = {visit, draft, open};
+    return () => {
+      latest.current = {...latest.current, open: false};
+    };
+  }, [visit, draft, open]);
+  const isShown = (from: number) => latest.current.open && latest.current.visit === from;
   const finish = (from: number, saved: Draft) => {
     if (latest.current.visit === from && latest.current.draft === saved) goTo('details');
   };
@@ -114,22 +119,23 @@ function DetailsSession({
     if (latest.current.visit === from) change(next);
   };
 
-  const update = async (current: BankTransaction) => {
+  const correct = async (current: BankTransaction, send: 'save' | 'check') => {
     if (!draft.category) return;
-    const saved = await correction.save({
+    const outcome = await correction[send]({
       category: draft.category,
       applyToTransactionIds: draft.ticked,
     });
-    if (saved && current.id === transactionId) goTo('details');
+    if (outcome === 'saved') return goTo('details');
+    if (outcome !== 'reported' && !latest.current.open)
+      toastFailure(current, correctionFailure(outcome)!);
   };
 
-  const check = async (current: BankTransaction) => {
-    if (!draft.category) return;
-    const saved = await correction.check({
-      category: draft.category,
-      applyToTransactionIds: draft.ticked,
-    });
-    if (saved && current.id === transactionId) goTo('details');
+  const takeBack = async (current: BankTransaction) => {
+    const outcome = await correction.takeBack();
+    const message = outcome && undoMessage(outcome);
+    if (!message || latest.current.open) return;
+    if (outcome.kind === 'done') toastOutcome(current, message);
+    else toastFailure(current, message);
   };
 
   const backTo = () => {
@@ -142,13 +148,13 @@ function DetailsSession({
 
   const footer = (() => {
     if (!transaction) return undefined;
-    if (step === 'review' && impact.data && !spending.isPending)
+    if (step === 'review' && impact.data)
       return (
         <UpdateButton
           count={1 + draft.ticked.length}
           phase={correction.phase}
-          onUpdate={() => void update(transaction)}
-          onCheck={() => void check(transaction)}
+          onUpdate={() => void correct(transaction, 'save')}
+          onCheck={() => void correct(transaction, 'check')}
         />
       );
     if (step === 'note')
@@ -156,6 +162,7 @@ function DetailsSession({
         <SaveNote
           transaction={transaction}
           draft={draft}
+          isShown={() => isShown(visit)}
           onSaved={(saved) => finish(visit, saved)}
         />
       );
@@ -164,6 +171,7 @@ function DetailsSession({
         <SaveTags
           transaction={transaction}
           draft={draft}
+          isShown={() => isShown(visit)}
           onSaved={(saved) => finish(visit, saved)}
         />
       );
@@ -213,13 +221,26 @@ function DetailsSession({
             key={visit}
             transaction={transaction}
             draft={draft}
+            isShown={() => isShown(visit)}
             onChange={changeIn(visit)}
           />
         );
       case 'totals':
-        return <TotalsStep transaction={transaction} onDone={() => finish(visit, draft)} />;
+        return (
+          <TotalsStep
+            transaction={transaction}
+            isShown={() => isShown(visit)}
+            onDone={() => finish(visit, draft)}
+          />
+        );
       case 'transfer':
-        return <TransferStep transaction={transaction} onDone={() => finish(visit, draft)} />;
+        return (
+          <TransferStep
+            transaction={transaction}
+            isShown={() => isShown(visit)}
+            onDone={() => finish(visit, draft)}
+          />
+        );
       case 'history':
         return <HistoryStep transaction={transaction} onOpen={onOpenTransaction} />;
     }
@@ -234,8 +255,8 @@ function DetailsSession({
       onClose={onClose}
       onBack={onBack}
       action={
-        step === 'details' && canUndo(correction.undo) ? (
-          <UndoButton undo={correction.undo} onUndo={() => void correction.takeBack()} />
+        transaction && step === 'details' && canUndo(correction.undo) ? (
+          <UndoButton undo={correction.undo} onUndo={() => void takeBack(transaction)} />
         ) : undefined
       }
       footer={footer}

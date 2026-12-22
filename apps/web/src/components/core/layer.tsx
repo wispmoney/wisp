@@ -300,6 +300,23 @@ function Panel({
     if (target?.isConnected) target.focus({preventScroll: true});
   }, [open, onClosed, returnTo]);
   const aside = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const self = aside.current!;
+    let focused: Element | null = null;
+    const remember = (event: FocusEvent) => (focused = event.target as Element);
+    const observer = new MutationObserver(() => {
+      // eslint-disable-next-line no-restricted-properties -- asks whether focus was lost, not where to return it
+      if (!focused || focused.isConnected || document.activeElement !== document.body) return;
+      focused = null;
+      titleRef.current?.focus({preventScroll: true});
+    });
+    self.addEventListener('focusin', remember);
+    observer.observe(self, {childList: true, subtree: true});
+    return () => {
+      self.removeEventListener('focusin', remember);
+      observer.disconnect();
+    };
+  }, [titleRef]);
   const latestOnEscape = useRef(onEscape);
   useEffect(() => {
     latestOnEscape.current = onEscape;
