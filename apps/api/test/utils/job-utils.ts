@@ -6,12 +6,12 @@ import {waitFor} from './wait-utils';
 
 const JOB_TIMEOUT_MS = 20_000;
 
-export type JobRef = {queue: string; job: string};
+export type JobRef = {queue: string; job: string; data?: object};
 
-export async function runJob({queue, job: name}: JobRef): Promise<void> {
+export async function runJob({queue, job: name, data = {}}: JobRef): Promise<void> {
 	const job = await getApp()
 		.get<Queue>(getQueueToken(queue))
-		.add(name, {}, {removeOnComplete: 100, removeOnFail: 100});
+		.add(name, data, {removeOnComplete: 100, removeOnFail: 100});
 	const state = await waitFor(
 		() => job.getState(),
 		(current) => current === 'completed' || current === 'failed',

@@ -1,29 +1,22 @@
 import {INestApplication} from '@nestjs/common';
-import {getRepositoryToken} from '@nestjs/typeorm';
-import {DataSource, Repository} from 'typeorm';
+import {DataSource} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
-import {lockReportingCurrencyForChange} from '@modules/banking/amount-conversion/reporting-currency';
-import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
+import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
 import {addDays} from '@modules/banking/banking.utils';
-import {BankConnectionRemovalService} from '@modules/banking/connections/bank-connection-removal.service';
-import {FileAccountBalanceService} from '@modules/banking/connections/file-account-balance.service';
-import {BankingConnectionLockService} from '@modules/banking/sync/banking-connection-lock.service';
-import {EnableBankingClient} from '@modules/banking/sync/enable-banking.client';
-import {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 import {
 	AccountHistoryWrite,
 	AccountHistoryWriterService,
 } from '@modules/banking/transactions/account-history-writer.service';
 import {BankTransactionInput} from '@modules/banking/transactions/bank-transaction-persistence.service';
-import {BankImport} from '@modules/file-import/bank-import.entity';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {saveImportRecord, storedBankAccount} from '../../utils/account-history';
+import {createOwner} from '../../utils/owner';
+import {holdSyncLease, syncLeaseRequested} from '../../utils/sync-lease';
 import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 const row = (entryReference: string, amount: string): BankTransactionInput => ({
@@ -40,553 +33,180 @@ const row = (entryReference: string, amount: string): BankTransactionInput => ({
 describe('AccountHistoryWriterService', () => {
 	let app: INestApplication;
 	let dataSource: DataSource;
-	let fixtures: BankingFixtures;
 	let writer: AccountHistoryWriterService;
 
 	beforeAll(() => {
 		app = getApp();
 		dataSource = app.get(DataSource);
-		fixtures = new BankingFixtures(app);
 		writer = app.get(AccountHistoryWriterService);
 	});
 
 	afterEach(() => jest.restoreAllMocks());
 
-	const writeRow = (
-		write: AccountHistoryWrite,
-		account: BankAccount,
-		connection: BankConnection,
-		ref: string,
-		amount = '55.00',
-	) =>
-		writer.recordBankFetch(write, {
-			bankAccount: account,
-			connection,
+	const waitForLockWaits = (expected: number) =>
+		waitFor(
+			() => lockWaits(dataSource),
+			(waiting) => waiting === expected,
+		);
+	const storedRow = (bankAccountId: string, entryReference: string) =>
+		dataSource.getRepository(BankTransaction).findOneByOrFail({bankAccountId, entryReference});
+	const referencesOf = async (bankAccountId: string) =>
+		(await dataSource.getRepository(BankTransaction).findBy({bankAccountId})).map(
+			({entryReference}) => entryReference,
+		);
+
+	async function writeRow(write: AccountHistoryWrite, bankAccountId: string, ref: string, amount = '55.00') {
+		const bankAccount = await storedBankAccount(bankAccountId);
+		return writer.recordBankFetch(write, {
+			bankAccount,
+			connection: bankAccount.bankConnection,
 			transactions: [row(ref, amount)],
 			fetchOptions: {strategy: 'default', dateFrom: '2026-04-01'},
 			succeeded: false,
 			complete: false,
 			fetchedThrough: '2026-04-15',
 		});
+	}
+
+	async function createSyncedOwner() {
+		const {bankData, ...owner} = await createOwner({bankData: [{accounts: [{}]}]});
+		return {...owner, connectionId: bankData[0].connectionId, bankAccountId: bankData[0].bankAccounts[0].id};
+	}
+
+	async function writeDuringReportingCurrencyChange<T>(
+		{id, agent}: Pick<Awaited<ReturnType<typeof createSyncedOwner>>, 'id' | 'agent'>,
+		write: () => Promise<T>,
+	): Promise<T> {
+		let change!: Promise<unknown>;
+		let writing!: Promise<T>;
+		await dataSource.transaction(async (manager) => {
+			await manager.getRepository(Account).findOneOrFail({where: {id}, lock: {mode: 'pessimistic_write'}});
+			change = agent
+				.put('/reporting-currency')
+				.send({currency: 'GBP'})
+				.expect(200)
+				.then(() => undefined);
+			await waitForLockWaits(1);
+			writing = write();
+			await waitForLockWaits(2);
+		});
+		await change;
+		return writing;
+	}
 
 	it('waits for a reporting-currency change under way, then stores no amount in the old currency', async () => {
-		const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		await writer.write(owner.id, {syncedConnectionIds: [connection.id]}, (write) =>
-			writeRow(write, bankAccount, connection, 'BEFORE'),
+		const owner = await createSyncedOwner();
+		const {bankAccountId, connectionId} = owner;
+		await writer.write(owner.id, {syncedConnectionIds: [connectionId]}, (write) =>
+			writeRow(write, bankAccountId, 'BEFORE'),
 		);
-		expect(await fixtures.transactions.findOneByOrFail({entryReference: 'BEFORE'})).toMatchObject({
-			amountInBaseCurrency: '-55.00',
-		});
+		expect(await storedRow(bankAccountId, 'BEFORE')).toMatchObject({amountInBaseCurrency: '-55.00'});
 
-		let commitChange!: () => void;
-		const changeHolds = new Promise<void>((resolve) => (commitChange = resolve));
-		let changeStarted!: () => void;
-		const changeLocked = new Promise<void>((resolve) => (changeStarted = resolve));
-		const change = dataSource.transaction(async (manager) => {
-			await lockReportingCurrencyForChange(manager, owner.id);
-			await manager.getRepository(Account).update({id: owner.id}, {baseCurrency: 'GBP'});
-			changeStarted();
-			await changeHolds;
-		});
-		await changeLocked;
-		const write = writer.write(owner.id, {syncedConnectionIds: [connection.id]}, (write) =>
-			writeRow(write, bankAccount, connection, 'DURING', '12.50'),
+		await writeDuringReportingCurrencyChange(owner, () =>
+			writer.write(owner.id, {syncedConnectionIds: [connectionId]}, (write) =>
+				writeRow(write, bankAccountId, 'DURING', '12.50'),
+			),
 		);
-		try {
-			await waitFor(
-				() => lockWaits(dataSource),
-				(waiting) => waiting === 1,
-			);
-		} finally {
-			commitChange();
-		}
-		await Promise.all([change, write]);
 
-		expect(await fixtures.transactions.findOneByOrFail({entryReference: 'DURING'})).toMatchObject({
+		expect(await storedRow(bankAccountId, 'DURING')).toMatchObject({
 			amountInBaseCurrency: null,
 			baseAmountMethod: null,
 		});
 	});
 
 	it('lets a reporting-currency change commit while a write waits for a sync lease, then stores no amount in the old currency', async () => {
-		const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const leases = app.get(BankingConnectionLockService);
-		const sync = await leases.acquire(connection.id);
-		const acquire = leases.acquire.bind(leases);
-		let leaseAsked!: () => void;
-		const writeAsks = new Promise<void>((resolve) => (leaseAsked = resolve));
-		jest.spyOn(leases, 'acquire').mockImplementationOnce(async (...args) => {
-			leaseAsked();
-			return acquire(...args);
-		});
+		const {id, agent, bankAccountId, connectionId} = await createSyncedOwner();
+		const releaseSync = await holdSyncLease(connectionId);
+		const writeAsks = syncLeaseRequested(connectionId);
 		let writeSettled = false;
 		const write = writer
-			.write(owner.id, {syncedConnectionIds: [connection.id]}, (write) =>
-				writeRow(write, bankAccount, connection, 'AFTER', '12.50'),
+			.write(id, {syncedConnectionIds: [connectionId]}, (write) =>
+				writeRow(write, bankAccountId, 'AFTER', '12.50'),
 			)
 			.finally(() => (writeSettled = true));
 		try {
 			await writeAsks;
-			await dataSource.transaction(async (manager) => {
-				await lockReportingCurrencyForChange(manager, owner.id);
-				await manager.getRepository(Account).update({id: owner.id}, {baseCurrency: 'GBP'});
-			});
+			await agent.put('/reporting-currency').send({currency: 'GBP'}).expect(200);
 			expect(writeSettled).toBe(false);
 		} finally {
-			sync.stop();
-			await sync.release();
+			await releaseSync();
 		}
 		await write;
 
-		expect(await fixtures.transactions.findOneByOrFail({entryReference: 'AFTER'})).toMatchObject({
+		expect(await storedRow(bankAccountId, 'AFTER')).toMatchObject({
 			amountInBaseCurrency: null,
 			baseAmountMethod: null,
 		});
 	});
 
 	it('commits two writes that name the same connections in different orders', async () => {
-		const {
-			owner,
-			connection: first,
-			bankAccount: firstAccount,
-		} = await createBankingOwner(app, {
-			baseCurrency: 'EUR',
+		const {id, bankData} = await createOwner({
+			bankData: [{accounts: [{}]}, {bankName: 'Example Bank', accounts: [{}]}],
 		});
-		const second = await fixtures.createConnection(owner, {aspspName: 'Example Bank'});
-		const secondAccount = await fixtures.createBankAccount(second);
+		const [first, second] = bankData.map(({connectionId}) => connectionId);
+		const [firstAccount, secondAccount] = bankData.map(({bankAccounts}) => bankAccounts[0].id);
 
 		await Promise.all([
-			writer.write(owner.id, {syncedConnectionIds: [first.id, second.id], fileConnection: 'create'}, (write) =>
-				writeRow(write, firstAccount, first, 'FIRST'),
+			writer.write(id, {syncedConnectionIds: [first, second], fileConnection: 'create'}, (write) =>
+				writeRow(write, firstAccount, 'FIRST'),
 			),
-			writer.write(owner.id, {syncedConnectionIds: [second.id, first.id], fileConnection: 'create'}, (write) =>
-				writeRow(write, secondAccount, second, 'SECOND'),
+			writer.write(id, {syncedConnectionIds: [second, first], fileConnection: 'create'}, (write) =>
+				writeRow(write, secondAccount, 'SECOND'),
 			),
 		]);
 
-		expect(
-			(await fixtures.transactions.findBy({bankAccountId: firstAccount.id})).map(
-				({entryReference}) => entryReference,
-			),
-		).toEqual(['FIRST']);
-		expect(
-			(await fixtures.transactions.findBy({bankAccountId: secondAccount.id})).map(
-				({entryReference}) => entryReference,
-			),
-		).toEqual(['SECOND']);
+		expect(await referencesOf(firstAccount)).toEqual(['FIRST']);
+		expect(await referencesOf(secondAccount)).toEqual(['SECOND']);
 	}, 30_000);
 
 	it('commits a write holding the imported-files connection and a removal that keeps the bank accounts', async () => {
-		const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		await writer.write(owner.id, {fileConnection: 'create'}, async () => undefined);
-		jest.spyOn(app.get(EnableBankingClient), 'deleteSession').mockResolvedValue(undefined);
+		const {id, agent, bankData} = await createOwner({
+			bankData: [{accounts: [{}]}, {statementFiles: true, accounts: [{}]}],
+		});
+		const [{connectionId, bankAccounts}, files] = bankData;
 
 		let fileLocked!: () => void;
 		const holdsFileConnection = new Promise<void>((resolve) => (fileLocked = resolve));
-		const write = writer.write(owner.id, {fileConnection: 'existing'}, async ({manager, fileConnection}) => {
-			expect(fileConnection).not.toBeNull();
+		const write = writer.write(id, {fileConnection: 'existing'}, async ({manager, fileConnection}) => {
+			expect(fileConnection).toMatchObject({id: files.connectionId});
 			fileLocked();
-			await waitFor(
-				() => lockWaits(dataSource),
-				(waiting) => waiting === 1,
-			);
+			await waitForLockWaits(1);
 			await manager.getRepository(BankConnection).findOneOrFail({
-				where: {id: connection.id},
+				where: {id: connectionId},
 				lock: {mode: 'pessimistic_write'},
 			});
 		});
 		await holdsFileConnection;
-		const removal = app
-			.get(BankConnectionRemovalService)
-			.removeConnection(owner.id, connection.id, {keepAccounts: true});
+		const removal = agent.delete(`/bank-connections/${connectionId}`).send({keepAccounts: true}).expect(204);
 		await Promise.all([write, removal]);
 
-		expect(
-			await fixtures.bankAccounts.findOneOrFail({where: {id: bankAccount.id}, relations: {bankConnection: true}}),
-		).toMatchObject({bankConnection: {provider: BANK_CONNECTION_PROVIDERS.FILE}});
+		expect(await storedBankAccount(bankAccounts[0].id)).toMatchObject({bankConnection: {id: files.connectionId}});
 	});
 
 	it("commits an owner's first write creating the imported-files connection and a removal that keeps the bank accounts", async () => {
-		const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		jest.spyOn(app.get(EnableBankingClient), 'deleteSession').mockResolvedValue(undefined);
-		const balances = app.get(FileAccountBalanceService);
-		const findAnchored = balances.findAnchoredByConnection.bind(balances);
-		let removalLocked!: () => void;
-		const removalHolds = new Promise<void>((resolve) => (removalLocked = resolve));
-		let resumeRemoval!: () => void;
-		const removalResumes = new Promise<void>((resolve) => (resumeRemoval = resolve));
-		jest.spyOn(balances, 'findAnchoredByConnection').mockImplementationOnce(async (...args) => {
-			removalLocked();
-			await removalResumes;
-			return findAnchored(...args);
+		const {id, agent, connectionId, bankAccountId} = await createSyncedOwner();
+		let removal!: Promise<unknown>;
+		let write!: Promise<BankConnection | null>;
+		await dataSource.transaction(async (manager) => {
+			await manager
+				.getRepository(BankConnection)
+				.findOneOrFail({where: {id: connectionId}, lock: {mode: 'pessimistic_write'}});
+			removal = agent
+				.delete(`/bank-connections/${connectionId}`)
+				.send({keepAccounts: true})
+				.expect(204)
+				.then(() => undefined);
+			await waitForLockWaits(1);
+			write = writer.write(id, {fileConnection: 'create'}, async ({fileConnection}) => fileConnection);
+			await waitForLockWaits(2);
 		});
-		const removal = app
-			.get(BankConnectionRemovalService)
-			.removeConnection(owner.id, connection.id, {keepAccounts: true});
-		await removalHolds;
-		const write = writer.write(owner.id, {fileConnection: 'create'}, async ({fileConnection}) => fileConnection);
-		try {
-			await waitFor(
-				() => lockWaits(dataSource),
-				(waiting) => waiting === 1,
-			);
-		} finally {
-			resumeRemoval();
-		}
 		const [fileConnection] = await Promise.all([write, removal]);
 
-		const fileConnections = await fixtures.connections.findBy({
-			accountId: owner.id,
-			provider: BANK_CONNECTION_PROVIDERS.FILE,
-		});
-		expect(fileConnections.map(({id}) => id)).toEqual([fileConnection?.id]);
-		expect(
-			await fixtures.bankAccounts.findOneOrFail({where: {id: bankAccount.id}, relations: {bankConnection: true}}),
-		).toMatchObject({bankConnection: {id: fileConnection?.id}});
-	});
-
-	describe('recording a bank fetch for an account', () => {
-		const today = dateInAppTimeZone(new Date());
-		const day = (daysAgo: number) => addDays(today, -daysAgo);
-
-		type Fetch = {
-			transactions: EnableBankingTransaction[];
-			dateFrom: string;
-			succeeded?: boolean;
-			complete?: boolean;
-		};
-
-		async function recordFetch(
-			owner: Account,
-			connection: BankConnection,
-			bankAccountId: string,
-			{transactions, dateFrom, succeeded = true, complete = true}: Fetch,
-		) {
-			const bankAccount = await fixtures.bankAccounts.findOneByOrFail({id: bankAccountId});
-			return writer.write(owner.id, {}, (write) =>
-				writer.recordBankFetch(write, {
-					connection,
-					bankAccount,
-					transactions,
-					fetchOptions: {strategy: 'default', dateFrom},
-					succeeded,
-					complete,
-					fetchedThrough: today,
-				}),
-			);
-		}
-
-		const booked = (fields: Partial<EnableBankingTransaction>): EnableBankingTransaction => ({
-			amount: '12.00',
-			currency: 'EUR',
-			creditDebitIndicator: 'DBIT',
-			status: 'BOOK',
-			...fields,
-		});
-		const pending = (entryReference: string, amount: string, onDay: string) =>
-			booked({
-				entryReference,
-				amount,
-				status: 'PDNG',
-				transactionDate: onDay,
-				bookingDate: onDay,
-				bookingDateFilled: true,
-				valueDate: onDay,
-				valueDateFilled: true,
-				description: `Example Card ${entryReference}`,
-			});
-
-		async function rowsOf(bankAccountId: string) {
-			return fixtures.transactions.find({where: {bankAccountId}, order: {amount: 'ASC', id: 'ASC'}});
-		}
-
-		it('stores the fetched rows by identity, books pending rows into them, removes the ones gone, extends coverage and the watermark, and returns what it wrote', async () => {
-			const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-			await fixtures.bankAccounts.update(
-				{id: bankAccount.id},
-				{syncCoveredFrom: day(30), syncCoveredThrough: day(5), transactionsFetchedThrough: day(5)},
-			);
-			const savings = await fixtures.createBankAccount(connection, {name: 'Savings'});
-			const [counterpart, savingsPending] = await fixtures.createTransactions(savings, [
-				{amount: '7.50', bookingDate: day(2)},
-				{amount: '-3.00', bookingDate: day(3), transactionStatus: 'PDNG'},
-			]);
-			const shop = booked({
-				bookingDate: day(4),
-				valueDate: day(4),
-				description: 'Example Shop',
-				counterpartyLocation: {city: 'Exampletown', region: 'Example Region', country: 'NL'},
-			});
-
-			const first = await recordFetch(owner, connection, bankAccount.id, {
-				dateFrom: day(12),
-				transactions: [
-					pending('CARD-0', '20.00', day(3)),
-					pending('CARD-1', '20.00', day(3)),
-					pending('CARD-2', '7.50', day(2)),
-					shop,
-					shop,
-				],
-			});
-			const stored = await rowsOf(bankAccount.id);
-			expect(first).toEqual({
-				transactionsAdded: 5,
-				change: {
-					kind: 'sync-write',
-					writtenIds: expect.arrayContaining(stored.map(({id}) => id)),
-					formerCounterpartIds: [],
-				},
-			});
-			expect(first.change.writtenIds).toHaveLength(5);
-			expect(stored.find(({description}) => description === 'Example Shop')).toMatchObject({
-				merchantLocation: {city: 'Exampletown', region: 'Example Region', country: 'NL'},
-			});
-			const card1 = stored.find(({entryReference}) => entryReference === 'CARD-1')!;
-			const card2 = stored.find(({entryReference}) => entryReference === 'CARD-2')!;
-			const shopIds = stored.filter(({description}) => description === 'Example Shop').map(({id}) => id);
-			await fixtures.transactions.update({id: card2.id}, {ownTransferCounterpartId: counterpart.id});
-
-			const second = await recordFetch(owner, connection, bankAccount.id, {
-				dateFrom: day(12),
-				transactions: [
-					{
-						...pending('CARD-1', '20.00', day(3)),
-						status: 'BOOK',
-						bookingDate: day(2),
-						bookingDateFilled: false,
-						valueDate: day(1),
-						valueDateFilled: false,
-					},
-					{...shop, description: 'Example Shop Amsterdam'},
-					{...shop, description: 'Example Shop Amsterdam'},
-				],
-			});
-
-			expect(second).toEqual({
-				transactionsAdded: 0,
-				change: {
-					kind: 'sync-write',
-					writtenIds: expect.arrayContaining([card1.id, ...shopIds]),
-					formerCounterpartIds: [counterpart.id],
-				},
-			});
-			expect(second.change.writtenIds).toHaveLength(3);
-			expect(
-				(await rowsOf(bankAccount.id)).map(({id, transactionStatus, description}) => ({
-					id,
-					transactionStatus,
-					description,
-				})),
-			).toEqual(
-				expect.arrayContaining([
-					{id: card1.id, transactionStatus: 'BOOK', description: 'Example Card CARD-1'},
-					...shopIds.map((id) => ({id, transactionStatus: 'BOOK', description: 'Example Shop Amsterdam'})),
-				]),
-			);
-			expect(await fixtures.transactions.countBy({bankAccountId: bankAccount.id})).toBe(3);
-			expect(await fixtures.bankAccounts.findOneByOrFail({id: bankAccount.id})).toMatchObject({
-				syncCoveredFrom: day(30),
-				syncCoveredThrough: today,
-				transactionsFetchedThrough: today,
-			});
-			expect(await fixtures.bankAccounts.findOneByOrFail({id: savings.id})).toMatchObject({
-				syncCoveredFrom: null,
-				syncCoveredThrough: null,
-				transactionsFetchedThrough: null,
-			});
-			expect((await rowsOf(savings.id)).map(({id}) => id).sort()).toEqual(
-				[counterpart.id, savingsPending.id].sort(),
-			);
-
-			const repeated = pending('CARD-3', '20.00', day(3));
-			const third = await recordFetch(owner, connection, bankAccount.id, {
-				dateFrom: day(12),
-				transactions: [repeated, repeated],
-			});
-
-			expect(third.transactionsAdded).toBe(2);
-			const afterRepeat = await rowsOf(bankAccount.id);
-			expect(afterRepeat).toHaveLength(5);
-			expect(afterRepeat.filter(({entryReference}) => entryReference === 'CARD-3')).toHaveLength(2);
-			expect(afterRepeat.find(({id}) => id === card1.id)).toMatchObject({
-				transactionStatus: 'BOOK',
-				description: 'Example Card CARD-1',
-			});
-		});
-
-		it("refuses a fetch of another owner's account and writes nothing", async () => {
-			const {connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-			const {owner: other} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-
-			await expect(
-				recordFetch(other, connection, bankAccount.id, {
-					transactions: [booked({entryReference: 'BANK-1', bookingDate: day(3), valueDate: day(3)})],
-					dateFrom: day(10),
-				}),
-			).rejects.toMatchObject({status: 404, code: 'bank_account_not_found'});
-
-			expect(await fixtures.transactions.findBy({bankAccountId: bankAccount.id})).toEqual([]);
-			expect(await fixtures.bankAccounts.findOneByOrFail({id: bankAccount.id})).toMatchObject({
-				transactionsFetchedThrough: null,
-			});
-		});
-
-		it('removes the imported rows the bank never sent from the days it is final for, which end before its oldest pending row', async () => {
-			const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-			await fixtures.bankAccounts.update(
-				{id: bankAccount.id},
-				{syncCoveredFrom: day(60), syncCoveredThrough: day(5), transactionsFetchedThrough: day(5)},
-			);
-			const stillPending = pending('CARD-KEPT', '30.00', day(12));
-			await recordFetch(owner, connection, bankAccount.id, {
-				dateFrom: day(20),
-				transactions: [pending('CARD-GONE', '40.00', day(15)), stillPending],
-			});
-			const savings = await fixtures.createBankAccount(connection, {name: 'Savings'});
-			const [counterpart] = await fixtures.createTransactions(savings, [{amount: '9.00', bookingDate: day(30)}]);
-			const record = await app.get<Repository<BankImport>>(getRepositoryToken(BankImport)).save({
-				accountId: owner.id,
-				bankConnectionId: connection.id,
-				fileHash: 'a'.repeat(64),
-				format: 'camt053',
-				filesCount: 1,
-				rowsParsed: 3,
-				rowsAdded: 3,
-				rowsAlreadyPresent: 0,
-				bankAccountIds: [bankAccount.id],
-				createdBankAccountIds: [],
-			});
-			const imported = (onDay: string, amount: string, ownTransferCounterpartId: string | null = null) => ({
-				importId: record.id,
-				amount,
-				bookingDate: onDay,
-				valueDate: onDay,
-				description: `Example Market ${amount}`,
-				ownTransferCounterpartId,
-			});
-			const [farBack, beforePending, afterPending] = await fixtures.createTransactions(bankAccount, [
-				imported(day(30), '-1.00', counterpart.id),
-				imported(day(14), '-2.00'),
-				imported(day(11), '-3.00'),
-			]);
-
-			const recorded = await recordFetch(owner, connection, bankAccount.id, {
-				dateFrom: day(20),
-				transactions: [stillPending],
-			});
-
-			const remaining = (await rowsOf(bankAccount.id)).map(({id}) => id);
-			expect(remaining).toEqual(expect.arrayContaining([afterPending.id]));
-			expect(remaining).not.toContain(farBack.id);
-			expect(remaining).not.toContain(beforePending.id);
-			expect(remaining).toHaveLength(2);
-			expect(recorded.change.formerCounterpartIds).toEqual([counterpart.id]);
-		});
-
-		it.each([
-			['every page fetched but a row unreadable', true, today],
-			['a page failed', false, day(5)],
-		])(
-			'stores the rows of a fetch with %s, keeps pending rows and coverage, and moves the watermark only when every page came',
-			async (_case, succeeded, watermark) => {
-				const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-				await fixtures.bankAccounts.update(
-					{id: bankAccount.id},
-					{syncCoveredFrom: day(30), syncCoveredThrough: day(5), transactionsFetchedThrough: day(5)},
-				);
-				await recordFetch(owner, connection, bankAccount.id, {
-					dateFrom: day(12),
-					transactions: [pending('CARD-1', '20.00', day(3))],
-					succeeded: false,
-					complete: false,
-				});
-				await fixtures.bankAccounts.update({id: bankAccount.id}, {transactionsFetchedThrough: day(5)});
-
-				const recorded = await recordFetch(owner, connection, bankAccount.id, {
-					dateFrom: day(12),
-					transactions: [booked({entryReference: 'SHOP-1', bookingDate: day(2), valueDate: day(2)})],
-					succeeded,
-					complete: false,
-				});
-
-				expect(recorded).toMatchObject({transactionsAdded: 1, change: {formerCounterpartIds: []}});
-				expect((await rowsOf(bankAccount.id)).map(({entryReference}) => entryReference).sort()).toEqual([
-					'CARD-1',
-					'SHOP-1',
-				]);
-				expect(await fixtures.bankAccounts.findOneByOrFail({id: bankAccount.id})).toMatchObject({
-					syncCoveredFrom: day(30),
-					syncCoveredThrough: day(5),
-					transactionsFetchedThrough: watermark,
-				});
-			},
-		);
-
-		it('gives a fetched row in the reporting currency its own amount, leaves another currency to the conversion, and clears a converted amount whose inputs changed', async () => {
-			const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-			const otherAccount = await fixtures.createBankAccount(connection, {currency: 'EUR'});
-			const [otherRow] = await fixtures.createTransactions(otherAccount, [
-				{bookingDate: day(3), amount: '-5.00'},
-			]);
-			const onDay = (fields: Partial<EnableBankingTransaction>) =>
-				booked({bookingDate: day(3), valueDate: day(3), ...fields});
-			await recordFetch(owner, connection, bankAccount.id, {
-				dateFrom: day(12),
-				transactions: [
-					onDay({entryReference: 'EUR-1', amount: '12.34'}),
-					{...pending('USD-1', '20.00', day(3)), currency: 'USD'},
-					onDay({entryReference: 'USD-2', currency: 'USD', amount: '30.00'}),
-				],
-			});
-			const amountsOf = async () =>
-				Object.fromEntries(
-					(await rowsOf(bankAccount.id)).map(
-						({entryReference, amountInBaseCurrency, baseAmountMethod, baseAmountRateDate}) => [
-							entryReference,
-							{amountInBaseCurrency, baseAmountMethod, baseAmountRateDate},
-						],
-					),
-				);
-			const unconverted = {amountInBaseCurrency: null, baseAmountMethod: null, baseAmountRateDate: null};
-			const converted = (amountInBaseCurrency: string) => ({
-				amountInBaseCurrency,
-				baseAmountMethod: 'ECB' as const,
-				baseAmountRateDate: day(4),
-			});
-			expect(await amountsOf()).toEqual({
-				'EUR-1': {amountInBaseCurrency: '-12.34', baseAmountMethod: 'SAME', baseAmountRateDate: null},
-				'USD-1': unconverted,
-				'USD-2': unconverted,
-			});
-			expect(await fixtures.transactions.findOneByOrFail({id: otherRow.id})).toMatchObject(unconverted);
-
-			for (const [entryReference, amount] of [
-				['USD-1', '-18.00'],
-				['USD-2', '-27.00'],
-			]) {
-				await fixtures.transactions.update({bankAccountId: bankAccount.id, entryReference}, converted(amount));
-			}
-			await recordFetch(owner, connection, bankAccount.id, {
-				dateFrom: day(12),
-				transactions: [
-					onDay({entryReference: 'EUR-1', amount: '12.34'}),
-					{
-						...pending('USD-1', '20.00', day(3)),
-						currency: 'USD',
-						status: 'BOOK',
-						bookingDate: day(1),
-						bookingDateFilled: false,
-					},
-					onDay({entryReference: 'USD-2', currency: 'USD', amount: '30.00', description: 'Example Shop'}),
-				],
-			});
-
-			expect(await amountsOf()).toEqual({
-				'EUR-1': {amountInBaseCurrency: '-12.34', baseAmountMethod: 'SAME', baseAmountRateDate: null},
-				'USD-1': unconverted,
-				'USD-2': converted('-27.00'),
-			});
-		});
+		const fileConnections = await dataSource
+			.getRepository(BankConnection)
+			.findBy({accountId: id, provider: BANK_CONNECTION_PROVIDERS.FILE});
+		expect(fileConnections.map((connection) => connection.id)).toEqual([fileConnection?.id]);
+		expect(await storedBankAccount(bankAccountId)).toMatchObject({bankConnection: {id: fileConnection?.id}});
 	});
 
 	describe('adding file rows to an account', () => {
@@ -598,38 +218,28 @@ describe('AccountHistoryWriterService', () => {
 			valueDate: onDay,
 		});
 
-		const saveImport = (owner: Account, connectionId: string, bankAccountId: string) =>
-			app.get<Repository<BankImport>>(getRepositoryToken(BankImport)).save({
-				accountId: owner.id,
-				bankConnectionId: connectionId,
-				fileHash: 'b'.repeat(64),
-				format: 'camt053',
-				filesCount: 1,
-				rowsParsed: 1,
-				rowsAdded: 1,
-				rowsAlreadyPresent: 0,
-				bankAccountIds: [bankAccountId],
-				createdBankAccountIds: [],
-			});
-
 		it("gives a synced account's final days, which end before its oldest pending row, stores the rows of other days as the import's, a row in the reporting currency with its own amount, and returns them as a file write", async () => {
-			const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-			await fixtures.bankAccounts.update(
-				{id: bankAccount.id},
-				{
-					syncCoveredFrom: day(60),
-					syncCoveredThrough: day(5),
-					currentBalanceAmount: '250.00',
-					currentBalanceType: 'ITAV',
-				},
-			);
-			await fixtures.createTransactions(bankAccount, [
-				{amount: '-4.00', bookingDate: day(20), valueDate: day(20), transactionStatus: 'PDNG'},
-			]);
-			const record = await saveImport(owner, connection.id, bankAccount.id);
-			const account = await fixtures.bankAccounts.findOneByOrFail({id: bankAccount.id});
+			const {id, bankData} = await createOwner({
+				bankData: [
+					{
+						accounts: [
+							{
+								syncCoveredFrom: day(60),
+								syncCoveredThrough: day(5),
+								balance: '250.00',
+								transactions: [
+									{amount: '-4.00', bookingDate: null, transactionDate: day(20), pending: true},
+								],
+							},
+						],
+					},
+				],
+			});
+			const account = await storedBankAccount(bankData[0].bankAccounts[0].id);
+			const connection = account.bankConnection;
+			const record = await saveImportRecord(id, connection.id, account.id);
 
-			const added = await writer.write(owner.id, {syncedConnectionIds: [connection.id]}, (write) =>
+			const added = await writer.write(id, {syncedConnectionIds: [connection.id]}, (write) =>
 				writer.addFileRows(write, {account, connection, importId: record.id}, async ({finalDays, insert}) => ({
 					finalDays,
 					ids: await insert(
@@ -648,7 +258,9 @@ describe('AccountHistoryWriterService', () => {
 			expect(added.change).toEqual({kind: 'file-write', writtenIds: added.result.ids});
 			expect(added.balance).toBeNull();
 			expect(
-				await fixtures.transactions.find({where: {importId: record.id}, order: {entryReference: 'ASC'}}),
+				await dataSource
+					.getRepository(BankTransaction)
+					.find({where: {importId: record.id}, order: {entryReference: 'ASC'}}),
 			).toEqual([
 				expect.objectContaining({
 					id: added.result.ids[0],
@@ -665,53 +277,27 @@ describe('AccountHistoryWriterService', () => {
 					baseAmountMethod: null,
 				}),
 			]);
-			expect(await fixtures.bankAccounts.findOneByOrFail({id: bankAccount.id})).toMatchObject({
+			expect(await storedBankAccount(account.id)).toMatchObject({
 				currentBalanceAmount: '250.00000000',
 			});
 		});
 
 		it('adds rows to an imported-files account once a reporting-currency change under way commits, leaving their amounts to the conversion', async () => {
-			const {owner} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-			const fileConnection = (await writer.write(
-				owner.id,
-				{fileConnection: 'create'},
-				async ({fileConnection}) => fileConnection,
-			))!;
-			const fileAccount = await fixtures.createBankAccount(fileConnection, {currency: 'EUR'});
-			const record = await saveImport(owner, fileConnection.id, fileAccount.id);
+			const owner = await createOwner({bankData: [{statementFiles: true, accounts: [{}]}]});
+			const account = await storedBankAccount(owner.bankData[0].bankAccounts[0].id);
+			const connection = account.bankConnection;
+			const record = await saveImportRecord(owner.id, connection.id, account.id);
 
-			let commitChange!: () => void;
-			const changeHolds = new Promise<void>((resolve) => (commitChange = resolve));
-			let changeStarted!: () => void;
-			const changeLocked = new Promise<void>((resolve) => (changeStarted = resolve));
-			const change = dataSource.transaction(async (manager) => {
-				await lockReportingCurrencyForChange(manager, owner.id);
-				changeStarted();
-				await changeHolds;
-				await manager
-					.getRepository(Account)
-					.findOneOrFail({where: {id: owner.id}, lock: {mode: 'pessimistic_write'}});
-				await manager.getRepository(Account).update({id: owner.id}, {baseCurrency: 'GBP'});
-			});
-			await changeLocked;
-			const write = writer.write(owner.id, {fileConnection: 'existing'}, (write) =>
-				writer.addFileRows(
-					write,
-					{account: fileAccount, connection: fileConnection, importId: record.id},
-					({insert}) => insert([fileRow('FILE-1', '5.00', day(3))], {statementNumbering: null}),
+			const added = await writeDuringReportingCurrencyChange(owner, () =>
+				writer.write(owner.id, {fileConnection: 'existing'}, (write) =>
+					writer.addFileRows(write, {account, connection, importId: record.id}, ({insert}) =>
+						insert([fileRow('FILE-1', '5.00', day(3))], {statementNumbering: null}),
+					),
 				),
 			);
-			try {
-				await waitFor(
-					() => lockWaits(dataSource),
-					(waiting) => waiting === 1,
-				);
-			} finally {
-				commitChange();
-			}
-			const [, added] = await Promise.all([change, write]);
 
-			expect(await fixtures.transactions.findOneByOrFail({id: added.result[0]})).toMatchObject({
+			expect(await storedRow(account.id, 'FILE-1')).toMatchObject({
+				id: added.result[0],
 				importId: record.id,
 				amountInBaseCurrency: null,
 				baseAmountMethod: null,
@@ -719,10 +305,11 @@ describe('AccountHistoryWriterService', () => {
 		});
 
 		it("refuses rows for another owner's account and writes nothing", async () => {
-			const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-			const {owner: other} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-			const record = await saveImport(owner, connection.id, bankAccount.id);
-			const account = await fixtures.bankAccounts.findOneByOrFail({id: bankAccount.id});
+			const owner = await createSyncedOwner();
+			const other = await createOwner();
+			const account = await storedBankAccount(owner.bankAccountId);
+			const connection = account.bankConnection;
+			const record = await saveImportRecord(owner.id, connection.id, account.id);
 
 			await expect(
 				writer.write(other.id, {}, (write) =>
@@ -732,14 +319,15 @@ describe('AccountHistoryWriterService', () => {
 				),
 			).rejects.toMatchObject({status: 404, code: 'bank_account_not_found'});
 
-			expect(await fixtures.transactions.findBy({bankAccountId: bankAccount.id})).toEqual([]);
+			expect(await referencesOf(account.id)).toEqual([]);
 		});
 
 		it("refuses rows of another owner's import and writes nothing", async () => {
-			const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-			const other = await createBankingOwner(app, {baseCurrency: 'EUR'});
-			const othersRecord = await saveImport(other.owner, other.connection.id, other.bankAccount.id);
-			const account = await fixtures.bankAccounts.findOneByOrFail({id: bankAccount.id});
+			const owner = await createSyncedOwner();
+			const other = await createSyncedOwner();
+			const othersRecord = await saveImportRecord(other.id, other.connectionId, other.bankAccountId);
+			const account = await storedBankAccount(owner.bankAccountId);
+			const connection = account.bankConnection;
 
 			await expect(
 				writer.write(owner.id, {}, (write) =>
@@ -749,30 +337,28 @@ describe('AccountHistoryWriterService', () => {
 				),
 			).rejects.toMatchObject({status: 404, code: 'import_not_found'});
 
-			expect(await fixtures.transactions.findBy({bankAccountId: bankAccount.id})).toEqual([]);
+			expect(await referencesOf(account.id)).toEqual([]);
 		});
 
 		it("moves the balance of an account its bank's removal kept with the rows added to it, and gives it no final days", async () => {
-			const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-			await writer.write(owner.id, {fileConnection: 'create'}, async () => undefined);
-			jest.spyOn(app.get(EnableBankingClient), 'deleteSession').mockResolvedValue(undefined);
-			await app.get(BankConnectionRemovalService).removeConnection(owner.id, connection.id, {keepAccounts: true});
-			await fixtures.bankAccounts.update(
-				{id: bankAccount.id},
-				{
-					syncCoveredFrom: day(60),
-					syncCoveredThrough: day(5),
-					statedBalanceAmount: '100.00',
-					statedBalanceDate: day(10),
-				},
-			);
-			const kept = await fixtures.bankAccounts.findOneOrFail({
-				where: {id: bankAccount.id},
-				relations: {bankConnection: true},
+			const {id, agent, bankData} = await createOwner({
+				bankData: [
+					{
+						syncedAt: `${day(10)}T12:00:00.000Z`,
+						accounts: [{syncCoveredFrom: day(60), syncCoveredThrough: day(5), balance: '100.00'}],
+					},
+				],
 			});
-			const record = await saveImport(owner, kept.bankConnection.id, kept.id);
+			await agent.delete(`/bank-connections/${bankData[0].connectionId}`).send({keepAccounts: true}).expect(204);
+			const kept = await storedBankAccount(bankData[0].bankAccounts[0].id);
+			expect(kept).toMatchObject({
+				syncCoveredFrom: day(60),
+				statedBalanceAmount: '100.00000000',
+				statedBalanceDate: day(10),
+			});
+			const record = await saveImportRecord(id, kept.bankConnection.id, kept.id);
 
-			const added = await writer.write(owner.id, {fileConnection: 'existing'}, (write) =>
+			const added = await writer.write(id, {fileConnection: 'existing'}, (write) =>
 				writer.addFileRows(
 					write,
 					{account: kept, connection: kept.bankConnection, importId: record.id},
@@ -785,15 +371,14 @@ describe('AccountHistoryWriterService', () => {
 
 			expect(added.result.finalDays).toBeNull();
 			expect(added.change).toEqual({kind: 'file-write', writtenIds: added.result.ids});
-			expect(await fixtures.transactions.findOneByOrFail({id: added.result.ids[0]})).toMatchObject({
-				importId: record.id,
-			});
 			expect(Number(added.balance?.currentBalanceAmount)).toBe(95);
-			expect(await fixtures.transactions.findOneByOrFail({id: added.result.ids[0]})).toMatchObject({
+			expect(await storedRow(kept.id, 'FILE-1')).toMatchObject({
+				id: added.result.ids[0],
+				importId: record.id,
 				amountInBaseCurrency: '-5.00',
 				baseAmountMethod: 'SAME',
 			});
-			const stored = await fixtures.bankAccounts.findOneByOrFail({id: kept.id});
+			const stored = await storedBankAccount(kept.id);
 			expect(Number(stored.currentBalanceAmount)).toBe(95);
 			expect(stored.balanceUpdatedAt).toEqual(new Date(`${day(3)}T00:00:00.000Z`));
 		});

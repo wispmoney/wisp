@@ -41,7 +41,7 @@ import {listenOnLoopback} from '../../utils/http-server';
 import {runJob} from '../../utils/job-utils';
 import {createOwner} from '../../utils/owner';
 import {holdRedisCommand, sessionKeyPrefix} from '../../utils/redis-hold';
-import {lockWaits, waitFor} from '../../utils/wait-utils';
+import {waitFor, waitForLocks} from '../../utils/wait-utils';
 
 const VERIFICATION_CODE_INVALID = {
 	statusCode: 400,
@@ -145,10 +145,7 @@ describe('AuthController - Signup', () => {
 				const replies = [1, 2].map(() =>
 					signUp({email, password: uniquePassword()}).then(({status}) => status),
 				);
-				await waitFor(
-					() => lockWaits(dataSource),
-					(waiting) => waiting === replies.length,
-				);
+				await waitForLocks(dataSource, replies.length);
 				expect(await signUpsToday()).toBe(before + 2);
 				await saves.commitTransaction();
 				expect(await Promise.all(replies)).toEqual([204, 204]);

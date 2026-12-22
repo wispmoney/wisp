@@ -23,7 +23,7 @@ import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {listenOnLoopback} from '../../utils/http-server';
 import {TestOwner, createOwner} from '../../utils/owner';
 import {holdRedisCommand} from '../../utils/redis-hold';
-import {lockWaits, waitFor} from '../../utils/wait-utils';
+import {waitForLocks} from '../../utils/wait-utils';
 
 const EMAIL_CHANGE_LINK_INVALID = {
 	statusCode: 400,
@@ -202,11 +202,7 @@ describe('AuthController - Change email', () => {
 			return {confirming, release: check.release};
 		}
 
-		const requestWaitsOnLock = () =>
-			waitFor(
-				() => lockWaits(getApp().get(DataSource)),
-				(waiting) => waiting === 1,
-			);
+		const requestWaitsOnLock = () => waitForLocks(getApp().get(DataSource), 1);
 
 		it('should change the email with a valid token and end the reset link sent to the old address', async () => {
 			const {owner, newEmail, token} = await startChange();

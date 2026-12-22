@@ -37,7 +37,7 @@ import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {listenOnLoopback} from '../../utils/http-server';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
-import {holdRow, lockWaits, waitFor} from '../../utils/wait-utils';
+import {holdRow, waitFor, waitForLocks} from '../../utils/wait-utils';
 
 enableOperatorAlertsE2e();
 
@@ -200,13 +200,6 @@ describe('AccountController - DELETE /accounts/me', () => {
 		jest.restoreAllMocks();
 		await stopListening(httpServer);
 	});
-
-	function waitForLockWaits(count: number) {
-		return waitFor(
-			() => lockWaits(dataSource),
-			(waiting) => waiting === count,
-		);
-	}
 
 	function bookedToday() {
 		return fetchedTransactions([
@@ -454,7 +447,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 				.delete('/accounts/me')
 				.send({password})
 				.then((response) => response.status);
-			await waitForLockWaits(1);
+			await waitForLocks(dataSource, 1);
 			await callback.commitTransaction();
 			expect(await deletion).toBe(204);
 		} finally {
@@ -570,12 +563,12 @@ describe('AccountController - DELETE /accounts/me', () => {
 
 		try {
 			const syncOutcome = startSync(connection.id);
-			await waitForLockWaits(1);
+			await waitForLocks(dataSource, 1);
 			const deletion = agent
 				.delete('/accounts/me')
 				.send({password: credentials.password})
 				.then(({status}) => status);
-			await waitForLockWaits(2);
+			await waitForLocks(dataSource, 2);
 			await releaseBankAccount();
 
 			expect(await syncOutcome).toBeInstanceOf(BankingSyncOwnershipLostError);
@@ -634,7 +627,7 @@ describe('AccountController - DELETE /accounts/me', () => {
 				.then(({status}) => status);
 			await Promise.race([deleted, deletion]);
 			releaseFetch();
-			await waitForLockWaits(1);
+			await waitForLocks(dataSource, 1);
 			releaseDeletion();
 
 			expect(await deletion).toBe(204);
