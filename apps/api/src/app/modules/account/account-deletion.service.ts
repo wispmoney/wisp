@@ -1,7 +1,7 @@
 import {Inject, Injectable, Logger} from '@nestjs/common';
 import {InjectRepository} from '@nestjs/typeorm';
 import Redis from 'ioredis';
-import {DataSource, IsNull, Not, Repository} from 'typeorm';
+import {DataSource, EntityManager, IsNull, Not, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {rawQuery} from '@core/database/raw-query';
@@ -28,6 +28,10 @@ function connectionsWithSession(repository: Repository<BankConnection>, accountI
 		select: {id: true, providerSessionId: true},
 		where: {accountId, providerSessionId: Not(IsNull())},
 	});
+}
+
+function lockAccount(manager: EntityManager, accountId: Account['id']) {
+	return rawQuery(manager, 'SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
 }
 
 @Injectable()
@@ -63,22 +67,48 @@ export class AccountDeletionService {
 		const unconfirmed = await this.consentRevocationService.revokeSessions(withSession);
 
 		const savedSince = await this.dataSource.transaction(async (manager) => {
-			await rawQuery(manager, 'SELECT "id" FROM "accounts" WHERE "id" = $1 FOR UPDATE', [accountId]);
-			const tried = new Set(withSession.map(({providerSessionId}) => providerSessionId));
-			const current = await connectionsWithSession(manager.getRepository(BankConnection), accountId);
-			const named = new Set(current.map(({providerSessionId}) => providerSessionId));
-			await writeAccountTally(manager, accountId, dateInAppTimeZone(this.clock.now()));
-			await manager.delete(Account, {id: accountId});
+			await lockAccount(manager, accountId);
 			const provider = BANK_CONNECTION_PROVIDERS.ENABLE_BANKING;
 			await this.pendingProviderDeletes.record(manager, provider, 'session', unconfirmed);
-			return this.pendingProviderDeletes.record(
-				manager,
-				provider,
-				'session',
-				[...named].flatMap((reference) => (reference && !tried.has(reference) ? [reference] : [])),
-			);
+			return this.deleteLocked(manager, accountId, withSession);
 		});
 		void this.pendingProviderDeletes.closeRecorded(savedSince);
+		await this.removeLeftovers(accountId);
+
+		if (farewell) await this.sendFarewellEmail(account);
+	}
+
+	async removeIf(accountId: Account['id'], stillDue: (manager: EntityManager) => Promise<boolean>): Promise<boolean> {
+		const sessionsToClose = await this.dataSource.transaction(async (manager) => {
+			await lockAccount(manager, accountId);
+			return (await stillDue(manager)) ? this.deleteLocked(manager, accountId, []) : null;
+		});
+		if (!sessionsToClose) return false;
+		void this.pendingProviderDeletes.closeRecorded(sessionsToClose);
+		await this.sessionService.revokeAllCredentials(accountId, null);
+		await this.removeLeftovers(accountId);
+		return true;
+	}
+
+	private async deleteLocked(
+		manager: EntityManager,
+		accountId: Account['id'],
+		alreadyTried: readonly Pick<BankConnection, 'providerSessionId'>[],
+	) {
+		const tried = new Set(alreadyTried.map(({providerSessionId}) => providerSessionId));
+		const current = await connectionsWithSession(manager.getRepository(BankConnection), accountId);
+		const named = new Set(current.map(({providerSessionId}) => providerSessionId));
+		await writeAccountTally(manager, accountId, dateInAppTimeZone(this.clock.now()));
+		await manager.delete(Account, {id: accountId});
+		return this.pendingProviderDeletes.record(
+			manager,
+			BANK_CONNECTION_PROVIDERS.ENABLE_BANKING,
+			'session',
+			[...named].flatMap((reference) => (reference && !tried.has(reference) ? [reference] : [])),
+		);
+	}
+
+	private async removeLeftovers(accountId: Account['id']): Promise<void> {
 		try {
 			await removeAccountRedisKeys(this.redis, this.configService, accountId);
 		} catch {
@@ -89,8 +119,6 @@ export class AccountDeletionService {
 		} catch {
 			this.logger.warn('Failed to cancel pending emails during account deletion.');
 		}
-
-		if (farewell) await this.sendFarewellEmail(account);
 	}
 
 	private async sendFarewellEmail(account: Account): Promise<void> {

@@ -4,6 +4,7 @@ import {APP_INTERCEPTOR} from '@nestjs/core';
 import {TypeOrmModule} from '@nestjs/typeorm';
 
 import {EmailModule} from '@core/email/email.module';
+import {OperatorAlertModule} from '@core/operator-alert/operator-alert.module';
 import {RedisModule} from '@core/redis/redis.module';
 import {SessionModule} from '@core/session/session.module';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
@@ -29,6 +30,7 @@ import {UnconfirmedAccountCleanupService} from './unconfirmed-account-cleanup.se
 		TypeOrmModule.forFeature([Account, AccountTally, BankConnection]),
 		BullModule.registerQueue({name: ACCOUNT_CLEANUP_QUEUE}),
 		EmailModule,
+		OperatorAlertModule,
 		RedisModule,
 		SessionModule,
 		BankingAuthorizationStateModule,

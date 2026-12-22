@@ -1,4 +1,5 @@
 import {jest} from '@jest/globals';
+import {MailerService} from '@nestjs-modules/mailer';
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {randomUUID} from 'node:crypto';
@@ -6,21 +7,29 @@ import {Server} from 'node:net';
 import request from 'supertest';
 import {DataSource, Repository} from 'typeorm';
 
-import {EmailService} from '@core/email/email.service';
 import {PersonalAccessToken} from '@core/personal-access-token/personal-access-token.entity';
 import {Clock} from '@core/time/clock';
 import {ACCOUNT_CLEANUP_QUEUE, CLEAN_UP_INACTIVE_ACCOUNTS_JOB} from '@modules/account/account-cleanup-queue.constants';
 import {Account} from '@modules/account/account.entity';
+import {ACCOUNT_STILL_IN_USE_SUBJECT} from '@modules/account/inactive-account.service';
 import {addDays} from '@modules/banking/banking.utils';
 
-import {enableFileImportE2e, getApp, webOrigin} from '../../setup/e2e.setup';
+import {
+	OPERATOR_ALERT_E2E_EMAIL,
+	enableFileImportE2e,
+	enableOperatorAlertsE2e,
+	getApp,
+	webOrigin,
+} from '../../setup/e2e.setup';
 import {BankProvider, connectBank, mockBankProvider} from '../../utils/bank-provider';
 import {EmailUtils, MAILPIT_API_URL} from '../../utils/email-utils';
 import {runJob} from '../../utils/job-utils';
 import {createAccessToken} from '../../utils/mcp-utils';
 import {TestOwner, createOwner, storeBankData} from '../../utils/owner';
+import {waitFor, waitForLocks} from '../../utils/wait-utils';
 
 enableFileImportE2e();
+enableOperatorAlertsE2e();
 
 const WARNING_SUBJECT = 'Your Wisp account will be deleted on ';
 const longDate = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
@@ -128,7 +137,10 @@ describe('Inactive accounts', () => {
 		await runOn(deleteOn, email);
 		expect(await accounts.existsBy({id: owner.id})).toBe(false);
 		await owner.agent.get('/accounts/me').expect(401);
-		expect(provider.deleteSession).toHaveBeenCalledWith('inactive-account-session', expect.anything());
+		await waitFor(
+			async () => provider.deleteSession.mock.calls.map(([sessionId]) => sessionId),
+			(closed) => closed.includes('inactive-account-session'),
+		);
 		expect(await tallies(source)).toEqual([{activationWeek: expect.any(String)}]);
 	}, 60_000);
 
@@ -192,12 +204,12 @@ describe('Inactive accounts', () => {
 		const owners = [await unusedAccount(), await unusedAccount()];
 		const tokens = [await addTokenLastUsed(owners[0], null), await addTokenLastUsed(owners[1], null)];
 		const emails = owners.map(({credentials}) => credentials.email);
-		const emailService = app.get(EmailService);
-		const queue = emailService.send.bind(emailService);
-		const send = jest.spyOn(emailService, 'send').mockImplementation(async (options, ...rest) => {
+		const mailer = app.get(MailerService);
+		const deliver = mailer.sendMail.bind(mailer);
+		const send = jest.spyOn(mailer, 'sendMail').mockImplementation(async (options) => {
 			const warned = emails.indexOf(String(options.to));
 			if (warned >= 0) await setTokenLastUse(tokens[1 - warned].id, at(monthsAfterUse(23)));
-			return queue(options, ...rest);
+			return deliver(options);
 		});
 
 		const first = await runOn(monthsAfterUse(23), emails[0]);
@@ -206,26 +218,57 @@ describe('Inactive accounts', () => {
 		expect(first.length + second.length).toBe(1);
 	}, 60_000);
 
-	it('keeps an account whose access token is used while the job deletes another', async () => {
-		const owners = [await unusedAccount(), await unusedAccount()];
-		const sessionIds = ['used-while-deleting-1', 'used-while-deleting-2'];
-		const tokens: string[] = [];
-		for (const [index, owner] of owners.entries()) {
-			await connectBank(provider, {owner, sessionId: sessionIds[index], due: false});
-			tokens.push((await addTokenLastUsed(owner, null)).id);
-		}
+	it('keeps an account used while its deletion starts, with its access token and bank connection', async () => {
+		const owner = await unusedAccount();
+		const sessionId = 'used-while-deleting';
+		await connectBank(provider, {owner, sessionId, due: false});
+		const token = await addTokenLastUsed(owner, null);
 		const deleteOn = monthsAfterUse(24);
-		await runOn(monthsAfterUse(23), owners[0].credentials.email);
-		await runOn(addDays(deleteOn, -15), owners[0].credentials.email);
-		provider.deleteSession.mockImplementation(async (sessionId) => {
-			const deleting = sessionIds.indexOf(sessionId);
-			if (deleting >= 0) await setTokenLastUse(tokens[1 - deleting], at(deleteOn));
-		});
+		await runOn(monthsAfterUse(23), owner.credentials.email);
+		await runOn(addDays(deleteOn, -15), owner.credentials.email);
 
-		await runOn(deleteOn, owners[0].credentials.email);
-		provider.deleteSession.mockResolvedValue(undefined);
-		const kept = await Promise.all(owners.map(({id}) => accounts.existsBy({id})));
-		expect(kept.filter(Boolean)).toHaveLength(1);
+		now.mockReturnValue(at(deleteOn));
+		const use = dataSource.createQueryRunner();
+		await use.startTransaction();
+		await use.query('SELECT 1 FROM accounts WHERE "id" = $1 FOR UPDATE', [owner.id]);
+		await use.manager.getRepository(PersonalAccessToken).update({id: token.id}, {lastUsedAt: at(deleteOn)});
+		const deletion = runJob({queue: ACCOUNT_CLEANUP_QUEUE, job: CLEAN_UP_INACTIVE_ACCOUNTS_JOB});
+		await waitForLocks(dataSource, 1);
+		await use.commitTransaction();
+		await use.release();
+		await deletion;
+
+		await request(app.getHttpServer()).get('/bank-connections').auth(token.token, {type: 'bearer'}).expect(200);
+		await owner.agent.get('/accounts/me').expect(200);
+		expect(provider.deleteSession).not.toHaveBeenCalledWith(sessionId, expect.anything());
+	}, 60_000);
+
+	it('keeps an account with a login newer than its stored last use, and alerts the operator once', async () => {
+		const owner = await createOwner();
+		const email = owner.credentials.email;
+		const today = new Date().toISOString().slice(0, 10);
+		const unusedSince = firstOfMonthAfter(today, -30);
+		await lastVisited(owner.id, {lastVisitOn: unusedSince, inactivityCountsFrom: unusedSince});
+		expect(await runOn(today, email)).toHaveLength(0);
+
+		const warned = {
+			lastVisitOn: unusedSince,
+			inactivityFirstWarningOn: addDays(today, -60),
+			inactivitySecondWarningOn: addDays(today, -30),
+		};
+		await lastVisited(owner.id, warned);
+		await runOn(today, email);
+		expect(await accounts.existsBy({id: owner.id})).toBe(true);
+		const alerts = await waitFor(
+			() => EmailUtils.findEmailsByRecipient(OPERATOR_ALERT_E2E_EMAIL, MAILPIT_API_URL),
+			(found) => found.length > 0,
+		);
+		expect(alerts.map(({Subject}) => Subject)).toEqual([ACCOUNT_STILL_IN_USE_SUBJECT]);
+
+		await owner.agent.post('/auth/logout').expect(204);
+		await lastVisited(owner.id, warned);
+		await runOn(today, email);
+		expect(await accounts.existsBy({id: owner.id})).toBe(false);
 	}, 60_000);
 
 	it('never warns or deletes the operator or a not-counted account', async () => {
@@ -262,15 +305,15 @@ describe('Inactive accounts', () => {
 		expect(await accounts.existsBy({id: owner.id})).toBe(false);
 	}, 60_000);
 
-	it('sends a warning the email queue refused on the next day, and counts the month from then', async () => {
+	it('sends a warning the mail server refused on the next day, and counts the month from then', async () => {
 		const owner = await unusedAccount();
 		const email = owner.credentials.email;
-		const emailService = app.get(EmailService);
-		const queue = emailService.send.bind(emailService);
+		const mailer = app.get(MailerService);
+		const deliver = mailer.sendMail.bind(mailer);
 		const send = jest
-			.spyOn(emailService, 'send')
-			.mockImplementation((options, ...rest) =>
-				options.to === email ? Promise.reject(new Error('queue unavailable')) : queue(options, ...rest),
+			.spyOn(mailer, 'sendMail')
+			.mockImplementation((options) =>
+				options.to === email ? Promise.reject(new Error('mail server unavailable')) : deliver(options),
 			);
 
 		expect(await runOn(addDays(monthsAfterUse(30), -1), email)).toHaveLength(0);
