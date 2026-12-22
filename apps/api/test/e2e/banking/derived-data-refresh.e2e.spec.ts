@@ -5,6 +5,10 @@ import {JobType, Queue} from 'bullmq';
 import {DeepPartial, Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
+import {
+	BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE,
+	RECOMPUTE_OWN_TRANSFERS_JOB,
+} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion-queue.constants';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
@@ -26,7 +30,8 @@ import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {enableAiCategorizationE2e, enableMerchantLogosE2e, getApp} from '../../setup/e2e.setup';
-import {createBankingOwner} from '../../utils/banking-utils';
+import {runJob} from '../../utils/job-utils';
+import {createOwner} from '../../utils/owner';
 
 enableAiCategorizationE2e();
 enableMerchantLogosE2e();
@@ -81,10 +86,9 @@ describe('DerivedDataRefreshService', () => {
 		await Promise.all([categorizationQueue.pause(), logoQueue.pause()]);
 	});
 
-	afterEach(async () => {
+	afterEach(() => {
 		jest.restoreAllMocks();
 		stubProviders();
-		await Promise.all([categorizationQueue.drain(true), logoQueue.drain(true)]);
 	});
 
 	afterAll(async () => {
@@ -113,14 +117,15 @@ describe('DerivedDataRefreshService', () => {
 
 	const sortedIds = (...transactions: Array<{id: string}>) => transactions.map(({id}) => id).sort();
 
-	async function createOwner() {
-		const {owner, connection, bankAccount} = await createBankingOwner(app, {baseCurrency: null});
-		await fixtures.bankAccounts.update(bankAccount.id, {iban: EUR_IBAN, name: HOLDER, currency: 'EUR'});
-		const [savings, usd] = await fixtures.createBankAccounts(connection, [
+	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures writes only what the route can't: accounts and rows no refresh has seen, since the route ends with one.
+	async function createUnrefreshedOwner() {
+		const owner = await createOwner();
+		const connection = await fixtures.createConnection(owner);
+		const [current, savings, usd] = await fixtures.createBankAccounts(connection, [
+			{iban: EUR_IBAN, name: HOLDER, currency: 'EUR'},
 			{iban: SAVINGS_IBAN, name: HOLDER, currency: 'EUR'},
 			{iban: USD_IBAN, name: HOLDER, currency: 'USD'},
 		]);
-		const current = await fixtures.bankAccounts.findOneByOrFail({id: bankAccount.id});
 		return {owner, current, savings, usd};
 	}
 
@@ -200,7 +205,7 @@ describe('DerivedDataRefreshService', () => {
 	});
 
 	it('after a sync write, settles the reporting currency, labels the written rows and queues them for categorization and logos', async () => {
-		const {owner, current, savings, usd} = await createOwner();
+		const {owner, current, savings, usd} = await createUnrefreshedOwner();
 		const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 		const [writtenDebit, writtenCredit] = await createSavingsTransfer(current, savings, '25.00', '2026-01-12');
 		const [formerCounterpart, formerCounterpartPartner] = await createSavingsTransfer(
@@ -236,7 +241,7 @@ describe('DerivedDataRefreshService', () => {
 	});
 
 	it('after a sync write that unpaired an exchange, labels the leg it did not write as an own transfer and queues the other leg for categorization', async () => {
-		const {owner, current, savings, usd} = await createOwner();
+		const {owner, current, savings, usd} = await createUnrefreshedOwner();
 		const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 		await service.refresh(owner.id, {kind: 'failed-sync-write'});
 		const [untouchedDebit, untouchedCredit] = await createSavingsTransfer(current, savings, '55.00', '2026-01-16');
@@ -258,12 +263,12 @@ describe('DerivedDataRefreshService', () => {
 	});
 
 	it('after a file write, settles the reporting currency, labels the whole history and queues the written rows for categorization and the owner for logos', async () => {
-		const {owner, current, savings, usd} = await createOwner();
+		const {owner, current, savings, usd} = await createUnrefreshedOwner();
 		const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 		const [writtenDebit, writtenCredit] = await createSavingsTransfer(current, savings, '25.00', '2026-01-12');
 		const [untouchedDebit, untouchedCredit] = await createSavingsTransfer(current, savings, '55.00', '2026-01-16');
 		const writtenPurchase = await createPurchase(current, 'Example Shop', '2026-01-17');
-		const other = await createOwner();
+		const other = await createUnrefreshedOwner();
 		await createPurchase(other.current, 'Other Example Shop', '2026-01-17');
 		const writtenIds = [writtenDebit.id, writtenCredit.id, writtenPurchase.id];
 
@@ -288,7 +293,7 @@ describe('DerivedDataRefreshService', () => {
 	it.each(['authorization', 'removal'] as const)(
 		'after %s, labels exchanges and own transfers over the whole history and leaves a choice among several currencies for the sync',
 		async (kind) => {
-			const {owner, current, savings, usd} = await createOwner();
+			const {owner, current, savings, usd} = await createUnrefreshedOwner();
 			const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 			const [transferDebit, transferCredit] = await createSavingsTransfer(
 				current,
@@ -318,7 +323,7 @@ describe('DerivedDataRefreshService', () => {
 	] as const)(
 		'after %s, an exchange whose marker is gone is unpaired, its leg that is not an own transfer is queued for categorization and own transfers are labelled over the whole history',
 		async (_, changed) => {
-			const {owner, current, savings, usd} = await createOwner();
+			const {owner, current, savings, usd} = await createUnrefreshedOwner();
 			const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 			await service.refresh(owner.id, {kind: 'failed-sync-write'});
 			const [transferDebit, transferCredit] = await createSavingsTransfer(
@@ -343,7 +348,7 @@ describe('DerivedDataRefreshService', () => {
 	);
 
 	it('after converted amounts that changed no exchange label, leaves own transfers alone', async () => {
-		const {owner, current, savings, usd} = await createOwner();
+		const {owner, current, savings, usd} = await createUnrefreshedOwner();
 		const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 		await service.refresh(owner.id, {kind: 'failed-sync-write'});
 		const [transferDebit, transferCredit] = await createSavingsTransfer(current, savings, '55.00', '2026-01-16');
@@ -364,7 +369,7 @@ describe('DerivedDataRefreshService', () => {
 	});
 
 	it('after a conversion pass that changed nothing, recomputes nothing', async () => {
-		const {owner, current, savings, usd} = await createOwner();
+		const {owner, current, savings, usd} = await createUnrefreshedOwner();
 		const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 		const [transferDebit, transferCredit] = await createSavingsTransfer(current, savings, '55.00', '2026-01-16');
 
@@ -383,7 +388,7 @@ describe('DerivedDataRefreshService', () => {
 	});
 
 	it('after a failed sync write, labels exchanges and own transfers over the whole history', async () => {
-		const {owner, current, savings, usd} = await createOwner();
+		const {owner, current, savings, usd} = await createUnrefreshedOwner();
 		const [exchangeDebit, exchangeCredit] = await createExchange(current, usd);
 		const [transferDebit, transferCredit] = await createSavingsTransfer(current, savings, '55.00', '2026-01-16');
 
@@ -398,7 +403,7 @@ describe('DerivedDataRefreshService', () => {
 	});
 
 	it('daily, per owner labels exchanges, then own transfers over the whole history, and queues the former exchange leg that is not an own transfer', async () => {
-		const [first, second] = [await createOwner(), await createOwner()];
+		const [first, second] = [await createUnrefreshedOwner(), await createUnrefreshedOwner()];
 		const [exchangeDebit, exchangeCredit] = await createExchange(first.current, first.usd);
 		const [formerDebit, formerCredit] = await createExchange(second.current, second.usd);
 		await service.refresh(second.owner.id, {kind: 'failed-sync-write'});
@@ -416,7 +421,7 @@ describe('DerivedDataRefreshService', () => {
 			'2026-01-16',
 		);
 
-		await service.recomputeAllLabels();
+		await runJob({queue: BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE, job: RECOMPUTE_OWN_TRANSFERS_JOB});
 
 		expect(await labels(exchangeDebit, exchangeCredit, firstDebit, firstCredit, secondDebit, secondCredit)).toEqual(
 			[
