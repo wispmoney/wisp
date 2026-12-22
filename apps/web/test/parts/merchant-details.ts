@@ -11,6 +11,7 @@ export function merchantDetails(root: Locator) {
     name: (name: string) => root.getByRole('heading', {name, exact: true}),
     total: header.getByRole('paragraph').nth(1),
     caption: header.getByRole('paragraph').nth(2),
+    facts: root.getByRole('term').locator('..'),
     factLabels: root.getByRole('term'),
     factValues: root.getByRole('definition'),
     statementNames,

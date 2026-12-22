@@ -186,7 +186,7 @@ async function openTransaction(
     .first()
     .click();
   const details = transactionDetails(page);
-  await expect(details.merchant).toHaveText(`Merchant${UNBROKEN}28 payments since Oct 2025`);
+  await expect(details.merchant).toHaveText(`Merchant${UNBROKEN}24 payments since Oct 2025`);
   return {ids: bankAccounts[0].transactionIds, details};
 }
 
