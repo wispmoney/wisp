@@ -1001,7 +1001,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'bar-focus',
       part: '::after',
       ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '24px'},
+      both: {...FOCUS.both, outlineOffset: -2, borderRadius: '24px'},
+      wide: {outlineOffset: -2},
     },
     {
       sample: 'bar',

@@ -100,7 +100,7 @@ for (const {device, use} of [
       await bulk.chooseCategory('Eating out');
       await expect(bulk.sheet).toContainText('Eating out');
       await expect(bulk.sheet).toContainText('2 selected transactions');
-      await expect(bulk.sheet).toContainText('2 more from Example Cafe');
+      await expect(bulk.sheet).toContainText('2 more from this merchant');
       await expect(bulk.save).toHaveAccessibleName('Update 2 transactions');
       await bulk.similar.click();
       await expect(bulk.similarRows).toHaveCount(2);
@@ -286,7 +286,7 @@ test.describe('on a computer', () => {
     await bulk.start.click();
     await rowParts(transactionList(page).rows.first()).open.click();
     await bulk.chooseCategory('Entertainment');
-    await expect(bulk.sheet).toContainText('501 more from Example Bookshop');
+    await expect(bulk.sheet).toContainText('501 more from this merchant');
     await bulk.similar.click();
     await expect(bulk.sheet).toContainText('1 older one stays as it is.');
     await expect(bulk.save).toHaveAccessibleName('Update 501 transactions');

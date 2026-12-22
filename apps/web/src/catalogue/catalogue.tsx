@@ -1142,7 +1142,7 @@ export function Catalogue() {
               selected={3}
               instead={
                 <BarState icon={<RotateCcw />} onPress={() => undefined}>
-                  {"Couldn't confirm\u00a0· Check again"}
+                  {"Couldn't confirm\u00a0· Check\u00a0again"}
                 </BarState>
               }
             >

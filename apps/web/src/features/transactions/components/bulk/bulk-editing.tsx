@@ -44,7 +44,7 @@ function SaveState({
   const label = () => {
     if (save.phase === 'checking') return 'Checking…';
     if (busy) return 'Saving…';
-    return online ? "Couldn't confirm\u00a0· Check again" : 'Offline\u00a0· Connect to check';
+    return online ? "Couldn't confirm\u00a0· Check\u00a0again" : 'Offline\u00a0· Connect to check';
   };
   return (
     <>

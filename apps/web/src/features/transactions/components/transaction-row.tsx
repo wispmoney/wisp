@@ -143,7 +143,7 @@ export function TransactionRow({
         selected={open}
         aria-pressed={picked}
         data-picked={picked || undefined}
-        aria-disabled={picking?.isLocked || undefined}
+        aria-disabled={(picking?.active && picking.isLocked) || undefined}
         aria-keyshortcuts={picking ? 'Shift+Space' : undefined}
         onClick={click}
         onKeyDown={pickWithKeys}
