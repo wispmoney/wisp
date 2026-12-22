@@ -40,6 +40,7 @@ const twMerge = extendTailwindMerge({
           'nav-title',
           'fold',
           'effect-heading',
+          'button-long',
           'effect-name',
           'effect-before',
           'effect-after',

@@ -1,28 +1,26 @@
 import {BANK_TRANSACTION_NOTE_MAX_LENGTH, type BankTransaction} from '@wisp/contracts';
 import {Plus} from 'lucide-react';
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {SearchList} from '@/components/core/search-list';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {useIsWritingTransaction} from '@/features/banking/api/transaction-writes';
 import {useUpdateLeftOutOfTotals} from '@/features/banking/api/use-left-out-of-totals';
+import {tagSaveFailure, useCreateTag, useGetTags} from '@/features/banking/api/use-notes-and-tags';
 import {
-  tagSaveFailure,
-  useCreateTag,
-  useGetTags,
-  useUpdateNote,
-  useUpdateTransactionTags,
-} from '@/features/banking/api/use-notes-and-tags';
-import {useUpdateBankTransactionOwnTransfer} from '@/features/banking/api/use-update-bank-transaction-own-transfer';
+  OTHER_SIDE_MARKED,
+  useUpdateBankTransactionOwnTransfer,
+} from '@/features/banking/api/use-update-bank-transaction-own-transfer';
 import {TagDot} from '@/features/banking/components/tag-pill';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {useIsOnline} from '@/hooks/use-connection';
 import {isReportedElsewhere} from '@/utils/api';
 
+import {DRAFT_FAILURE} from '../../utils/details';
 import {toastFailure} from '../../utils/toast-outcome';
 import {CommitButton} from './commit-button';
-import type {Draft, DraftChange} from './transaction-details';
+import type {Draft, DraftChange, DraftKind} from './transaction-details';
 
 type StepProps = {
   transaction: BankTransaction;
@@ -55,13 +53,13 @@ export function NoteStep({transaction, draft, onChange}: StepProps) {
 
 type IsShown = () => boolean;
 
-function SaveButton({
+const COULD_NOT_SAVE = "Couldn't save · Try again";
+
+function SaveSetting({
   transaction,
   label,
   failure,
   saving,
-  disabled,
-  className,
   isShown,
   onSave,
 }: {
@@ -69,8 +67,6 @@ function SaveButton({
   label: string;
   failure: string;
   saving: boolean;
-  disabled?: boolean;
-  className?: string;
   isShown: IsShown;
   onSave: () => Promise<void>;
 }) {
@@ -82,44 +78,44 @@ function SaveButton({
     } catch (error) {
       if (isReportedElsewhere(error)) return;
       if (isShown()) setFailed(true);
-      else toastFailure(transaction, `${failure} Try again.`);
+      else toastFailure(resolveBankTransactionDisplayTitle(transaction), `${failure} Try again.`);
     }
   };
   return (
     <CommitButton
-      className={className}
+      className='mt-2'
       busy={saving}
-      disabled={disabled}
+      isRetry={failed}
       failure={failed ? failure : null}
       onClick={() => void save()}
     >
-      {failed ? "Couldn't save · Try again" : label}
+      {failed ? COULD_NOT_SAVE : label}
     </CommitButton>
   );
 }
 
-type SaveProps = {
-  transaction: BankTransaction;
+export function SaveDraft({
+  kind,
+  transactionId,
+  draft,
+  onSave,
+}: {
+  kind: DraftKind;
+  transactionId: BankTransaction['id'];
   draft: Draft;
-  isShown: IsShown;
-  onSaved: (saved: Draft) => void;
-};
-
-export function SaveNote({transaction, draft, isShown, onSaved}: SaveProps) {
-  const {updateNote} = useUpdateNote();
+  onSave: () => void;
+}) {
+  const failed = draft.sent[kind] === 'failed';
   return (
-    <SaveButton
-      transaction={transaction}
-      isShown={isShown}
-      label='Save note'
-      failure="Couldn't save the note."
-      saving={useIsWritingTransaction('note', transaction.id)}
-      disabled={draft.note === null}
-      onSave={async () => {
-        await updateNote({id: transaction.id, note: (draft.note ?? '').trim() || null});
-        onSaved(draft);
-      }}
-    />
+    <CommitButton
+      busy={useIsWritingTransaction(kind, transactionId)}
+      isRetry={failed}
+      disabled={draft[kind] === null}
+      failure={failed ? DRAFT_FAILURE[kind] : null}
+      onClick={onSave}
+    >
+      {failed ? COULD_NOT_SAVE : `Save ${kind}`}
+    </CommitButton>
   );
 }
 
@@ -128,6 +124,7 @@ export function TagsStep({transaction, draft, isShown, onChange}: StepProps & {i
   const {createTag, isPending} = useCreateTag();
   const online = useIsOnline();
   const [query, setQuery] = useState('');
+  const typed = useRef('');
   const [failure, setFailure] = useState<{name: string; text: string} | null>(null);
   const chosen = draft.tags ?? transaction.tags.map(({id}) => id);
   const name = query.trim();
@@ -154,8 +151,8 @@ export function TagsStep({transaction, draft, isShown, onChange}: StepProps & {i
     } catch (caught) {
       if (isReportedElsewhere(caught)) return;
       const text = tagSaveFailure(caught, CREATE_FAILURE)!;
-      if (isShown()) setFailure({name, text});
-      else toastFailure(transaction, text);
+      if (isShown() && typed.current === name) setFailure({name, text});
+      else toastFailure(name, text);
     }
   };
   const failed = failure?.name === name ? failure.text : null;
@@ -168,7 +165,10 @@ export function TagsStep({transaction, draft, isShown, onChange}: StepProps & {i
         items={items}
         empty={name ? 'No tag with this name yet' : 'No tags yet'}
         value={chosen}
-        onQueryChange={setQuery}
+        onQueryChange={(next) => {
+          typed.current = next.trim();
+          setQuery(next);
+        }}
         onValueChange={(next) => onChange({tags: next})}
       />
       {name && !exists && tags && (
@@ -192,25 +192,8 @@ export function TagsStep({transaction, draft, isShown, onChange}: StepProps & {i
   );
 }
 
-export function SaveTags({transaction, draft, isShown, onSaved}: SaveProps) {
-  const {updateTransactionTags} = useUpdateTransactionTags();
-  return (
-    <SaveButton
-      transaction={transaction}
-      isShown={isShown}
-      label='Save tags'
-      failure="Couldn't save the tags."
-      saving={useIsWritingTransaction('tags', transaction.id)}
-      disabled={draft.tags === null}
-      onSave={async () => {
-        await updateTransactionTags({id: transaction.id, tagIds: draft.tags ?? []});
-        onSaved(draft);
-      }}
-    />
-  );
-}
-
 type SettingProps = {transaction: BankTransaction; isShown: IsShown; onDone: () => void};
+type TransferProps = SettingProps & {onHint: (hint: string) => void};
 
 export function TotalsStep({transaction, isShown, onDone}: SettingProps) {
   const {updateLeftOutOfTotals} = useUpdateLeftOutOfTotals();
@@ -225,8 +208,7 @@ export function TotalsStep({transaction, isShown, onDone}: SettingProps) {
           ? "It stays in your transactions, but income and spending don't count it."
           : 'It counts toward income or spending again.'}
       </p>
-      <SaveButton
-        className='mt-2'
+      <SaveSetting
         transaction={transaction}
         isShown={isShown}
         label={leaveOut ? 'Leave out of totals' : 'Count in totals'}
@@ -241,9 +223,11 @@ export function TotalsStep({transaction, isShown, onDone}: SettingProps) {
   );
 }
 
-export function TransferStep({transaction, isShown, onDone}: SettingProps) {
-  const {updateBankTransactionOwnTransfer} = useUpdateBankTransactionOwnTransfer();
+export function TransferStep({transaction, isShown, onDone, onHint}: TransferProps) {
+  const {updateBankTransactionOwnTransfer, otherSideIsMarked} =
+    useUpdateBankTransactionOwnTransfer();
   const marked = Boolean(transaction.ownTransfer);
+  const counterpartId = transaction.ownTransfer?.counterpart?.id;
   return (
     <div className='flex flex-col gap-3'>
       <h3 className={QUESTION}>
@@ -254,8 +238,7 @@ export function TransferStep({transaction, isShown, onDone}: SettingProps) {
           ? 'It counts toward income or spending again.'
           : 'Own transfers are left out of income and spending.'}
       </p>
-      <SaveButton
-        className='mt-2'
+      <SaveSetting
         transaction={transaction}
         isShown={isShown}
         label={marked ? 'Unmark own transfer' : 'Mark as own transfer'}
@@ -265,9 +248,15 @@ export function TransferStep({transaction, isShown, onDone}: SettingProps) {
           await updateBankTransactionOwnTransfer({
             id: transaction.id,
             override: marked ? 'UNMARKED' : 'MARKED',
-            counterpartId: transaction.ownTransfer?.counterpart?.id,
+            counterpartId,
           });
           onDone();
+          if (
+            marked &&
+            counterpartId &&
+            (await otherSideIsMarked(counterpartId).catch(() => false))
+          )
+            onHint(OTHER_SIDE_MARKED);
         }}
       />
     </div>

@@ -21,7 +21,7 @@ import {
   isReportedElsewhere,
 } from '@/utils/api';
 
-import {refreshBankDerivedData} from './invalidate-bank-derived-data';
+import {invalidateBankDerivedData, refreshBankDerivedData} from './invalidate-bank-derived-data';
 import {bankQueryKeys} from './query-keys';
 import {useIsWritingTransaction, writeTransactions} from './transaction-writes';
 
@@ -56,6 +56,7 @@ export type UndoState =
   | ({kind: 'ready'} & UndoReference)
   | ({kind: 'undoing'} & UndoReference)
   | ({kind: 'failed'} & UndoReference)
+  | ({kind: 'unknown'} & UndoReference)
   | {kind: 'done'; skipped: number}
   | {kind: 'gone'};
 
@@ -179,7 +180,8 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
   };
 
   const takeBack = async (): Promise<UndoState | undefined> => {
-    if (undo.kind !== 'ready' && undo.kind !== 'failed') return undefined;
+    if (undo.kind !== 'ready' && undo.kind !== 'failed' && undo.kind !== 'unknown')
+      return undefined;
     const {undoId, ids} = undo;
     setUndo({kind: 'undoing', undoId, ids});
     try {
@@ -189,7 +191,11 @@ export function useCategoryCorrection(transactionId: BankTransaction['id']) {
       const gone =
         errorCode(error, BANK_TRANSACTION_UNDO_ERROR_CODES) ||
         (error instanceof HttpError && error.status === 404);
-      const outcome: UndoState = gone ? {kind: 'gone'} : {kind: 'failed', undoId, ids};
+      const unknown = !isAuthError(error) && mayHaveArrived(error);
+      const outcome: UndoState = gone
+        ? {kind: 'gone'}
+        : {kind: unknown ? 'unknown' : 'failed', undoId, ids};
+      if (unknown) void invalidateBankDerivedData(queryClient);
       setUndo(outcome);
       return isReportedElsewhere(error) ? undefined : outcome;
     }

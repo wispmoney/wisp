@@ -7,17 +7,25 @@ import {
   useCategoryImpact,
 } from '@/features/banking/api/use-category-correction';
 import {useGetBankTransaction} from '@/features/banking/api/use-get-bank-transaction';
+import {useUpdateNote, useUpdateTransactionTags} from '@/features/banking/api/use-notes-and-tags';
+import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {useCurrentAccount} from '@/hooks/use-current-account';
+import {isReportedElsewhere} from '@/utils/api';
 
-import {canUndo, correctionFailure, undoMessage} from '../../utils/details';
+import {
+  DRAFT_FAILURE,
+  MAKE_AGAIN,
+  canUndo,
+  correctionFailure,
+  undoMessage,
+} from '../../utils/details';
 import {toastFailure, toastOutcome} from '../../utils/toast-outcome';
 import {CategoryStep} from './category-step';
 import {DetailsStep, DetailsUnavailable} from './details-step';
-import {NoteStep, SaveNote, SaveTags, TagsStep, TotalsStep, TransferStep} from './edit-steps';
+import {NoteStep, SaveDraft, TagsStep, TotalsStep, TransferStep} from './edit-steps';
 import {HistoryStep} from './history-step';
 import {ReviewStep, UpdateButton} from './review-step';
 import {UndoButton} from './undo';
-import {useMonthSpending} from './use-month-spending';
 
 export type Step =
   'details' | 'category' | 'review' | 'note' | 'tags' | 'totals' | 'transfer' | 'history';
@@ -33,16 +41,26 @@ const TITLES: Record<Step, string> = {
   history: 'Merchant history',
 };
 
+export type DraftKind = 'note' | 'tags';
+
 export type Draft = {
   category: BankTransactionCategory | null;
   ticked: string[];
   note: string | null;
   tags: string[] | null;
+  sent: Partial<Record<DraftKind, 'sent' | 'failed'>>;
 };
 
 export type DraftChange = Partial<Draft> | ((current: Draft) => Partial<Draft>);
 
-const EMPTY_DRAFT: Draft = {category: null, ticked: [], note: null, tags: null};
+const EMPTY_DRAFT: Draft = {category: null, ticked: [], note: null, tags: null, sent: {}};
+
+const onlySent = ({note, tags, sent}: Draft): Draft => ({
+  ...EMPTY_DRAFT,
+  note: sent.note ? note : null,
+  tags: sent.tags ? tags : null,
+  sent,
+});
 
 type TransactionDetailsProps = {
   transactionId: string | undefined;
@@ -79,6 +97,7 @@ function DetailsSession({
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [wasOpen, setWasOpen] = useState(open);
   const [visit, setVisit] = useState(0);
+  const [hint, setHint] = useState<string | null>(null);
   const correction = useCategoryCorrection(transactionId);
   const saving = correction.phase === 'saving' || correction.phase === 'checking';
   if (open !== wasOpen) {
@@ -87,12 +106,12 @@ function DetailsSession({
       setVisit((current) => current + 1);
       setStep('details');
       setDraft(EMPTY_DRAFT);
+      setHint(null);
       correction.reset();
     }
   }
   const {transaction, isError, error, refetch} = useGetBankTransaction(transactionId);
   const impact = useCategoryImpact(transactionId, step === 'review' ? draft.category : null);
-  const spending = useMonthSpending(transaction, step === 'review');
   const change = (next: DraftChange) =>
     setDraft((current) => ({...current, ...(typeof next === 'function' ? next(current) : next)}));
   const back = (to: Step) => {
@@ -100,23 +119,55 @@ function DetailsSession({
     setStep(to);
   };
   const goTo = (next: Step) => {
-    if (next === 'details') setDraft(EMPTY_DRAFT);
+    if (next === 'details') setDraft(onlySent);
+    else setHint(null);
     setVisit((current) => current + 1);
     setStep(next);
   };
-  const latest = useRef({visit, draft, open});
+  const latest = useRef({visit, step, draft, open});
   useEffect(() => {
-    latest.current = {visit, draft, open};
+    latest.current = {visit, step, draft, open};
     return () => {
       latest.current = {...latest.current, open: false};
     };
-  }, [visit, draft, open]);
+  }, [visit, step, draft, open]);
   const isShown = (from: number) => latest.current.open && latest.current.visit === from;
   const finish = (from: number, saved: Draft) => {
     if (latest.current.visit === from && latest.current.draft === saved) goTo('details');
   };
   const changeIn = (from: number) => (next: DraftChange) => {
     if (latest.current.visit === from) change(next);
+  };
+
+  const {updateNote} = useUpdateNote();
+  const {updateTransactionTags} = useUpdateTransactionTags();
+  const saveDraft = async (kind: DraftKind, current: BankTransaction) => {
+    const {note, tags} = draft;
+    const mark = (state: 'sent' | 'failed') =>
+      setDraft((now) => (now[kind] === null ? now : {...now, sent: {...now.sent, [kind]: state}}));
+    mark('sent');
+    try {
+      if (kind === 'note') await updateNote({id: transactionId, note: note?.trim() || null});
+      else await updateTransactionTags({id: transactionId, tagIds: tags ?? []});
+    } catch (error) {
+      if (isReportedElsewhere(error)) return;
+      mark('failed');
+      const now = latest.current;
+      const kept = now.open && now.draft[kind] !== null;
+      if (kept && now.step === kind) return;
+      toastFailure(
+        resolveBankTransactionDisplayTitle(current),
+        `${DRAFT_FAILURE[kind]} ${kept ? 'Try again.' : MAKE_AGAIN[kind]}`,
+      );
+      return;
+    }
+    const unchanged = latest.current.draft[kind] === draft[kind];
+    setDraft((now) => ({
+      ...now,
+      [kind]: now[kind] === draft[kind] ? null : now[kind],
+      sent: {...now.sent, [kind]: undefined},
+    }));
+    if (unchanged && latest.current.visit === visit) goTo('details');
   };
 
   const correct = async (current: BankTransaction, send: 'save' | 'check') => {
@@ -127,15 +178,16 @@ function DetailsSession({
     });
     if (outcome === 'saved') return goTo('details');
     if (outcome !== 'reported' && !latest.current.open)
-      toastFailure(current, correctionFailure(outcome)!);
+      toastFailure(resolveBankTransactionDisplayTitle(current), correctionFailure(outcome)!);
   };
 
   const takeBack = async (current: BankTransaction) => {
     const outcome = await correction.takeBack();
     const message = outcome && undoMessage(outcome);
     if (!message || latest.current.open) return;
-    if (outcome.kind === 'done') toastOutcome(current, message);
-    else toastFailure(current, message);
+    const about = resolveBankTransactionDisplayTitle(current);
+    if (outcome.kind === 'done') toastOutcome(about, message);
+    else toastFailure(about, message);
   };
 
   const backTo = () => {
@@ -157,22 +209,13 @@ function DetailsSession({
           onCheck={() => void correct(transaction, 'check')}
         />
       );
-    if (step === 'note')
+    if (step === 'note' || step === 'tags')
       return (
-        <SaveNote
-          transaction={transaction}
+        <SaveDraft
+          kind={step}
+          transactionId={transactionId}
           draft={draft}
-          isShown={() => isShown(visit)}
-          onSaved={(saved) => finish(visit, saved)}
-        />
-      );
-    if (step === 'tags')
-      return (
-        <SaveTags
-          transaction={transaction}
-          draft={draft}
-          isShown={() => isShown(visit)}
-          onSaved={(saved) => finish(visit, saved)}
+          onSave={() => void saveDraft(step, transaction)}
         />
       );
     return undefined;
@@ -187,6 +230,7 @@ function DetailsSession({
           <DetailsStep
             transaction={transaction}
             correction={correction}
+            hint={hint}
             onStep={(next) => goTo(next)}
             onOpenTransaction={onOpenTransaction}
           />
@@ -207,7 +251,6 @@ function DetailsSession({
             transaction={transaction}
             category={draft.category!}
             impact={impact}
-            spending={spending}
             ticked={draft.ticked}
             phase={correction.phase}
             onTick={(ticked) => change({ticked})}
@@ -239,6 +282,7 @@ function DetailsSession({
             transaction={transaction}
             isShown={() => isShown(visit)}
             onDone={() => finish(visit, draft)}
+            onHint={(text) => latest.current.open && setHint(text)}
           />
         );
       case 'history':

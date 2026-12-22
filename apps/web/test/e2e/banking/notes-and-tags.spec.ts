@@ -173,6 +173,30 @@ test.describe('notes and tags', () => {
       expect((await savedTags(page)).find((tag) => tag.name === 'Italy')?.color).toBe('orange');
     });
 
+    test('a refused new tag says which one it was when the search text changed meanwhile', async ({
+      page,
+      bankData,
+    }) => {
+      await addPayments(bankData);
+      await page.goto('/transactions');
+      const details = transactionDetails(page);
+      await rowButton(page, 'Example Museum').click();
+      await details.tags.click();
+      await details.findTag.fill('Italy');
+      const release = await holdRequests(page, '**/tags', {
+        method: 'POST',
+        then: (route) => fulfillError(route, 500),
+      });
+      try {
+        await details.button('Add "Italy"').click();
+        await expect.poll(() => release.held.length).toBe(1);
+        await details.findTag.fill('It');
+      } finally {
+        release();
+      }
+      await expect(toasts(page)).toHaveText("Couldn't create the tag. Try again.Italy");
+    });
+
     test('tags a row from its details with a tag another row has', async ({page, bankData}) => {
       await addPayments(bankData, {'Example Museum': [ITALY]});
       await page.goto('/transactions');

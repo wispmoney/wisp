@@ -29,7 +29,7 @@ import {
   swipeDrawerDown,
   wheelPage,
 } from '../../utils/layout';
-import {toasts} from '../../utils/toasts';
+import {countAfterToasts, toasts} from '../../utils/toasts';
 import {openBankDetails} from '../../utils/transaction-details';
 
 // Playwright: page.route misses requests a service worker answers.
@@ -425,15 +425,17 @@ for (const viewport of [
       await expect(loading).toBeVisible();
       await animationsSettled(details.root);
       const expected = await Promise.all(
-        [details.root, loading.locator('span').first(), loading.locator('> :last-child')].map(
-          boxOf,
-        ),
+        [
+          details.root,
+          loading.locator('span > span').first(),
+          loading.locator('> :last-child'),
+        ].map(boxOf),
       );
       release();
       await expect(details.amount).toHaveText('-€4.50');
       await expect(details.merchantHistory).toBeVisible();
       await expect(loading).toHaveCount(0);
-      const mark = details.title.locator('xpath=preceding-sibling::*[1]');
+      const mark = details.title.locator('xpath=preceding-sibling::*[1]/*[1]');
       const arrived = await Promise.all([details.root, mark, details.bankDetails].map(boxOf));
       expect(layoutShifts(expected, arrived)).toEqual([]);
     } finally {
@@ -461,7 +463,7 @@ for (const {step, open, save, message, leave} of [
       await expect(option('Example trip')).toHaveAttribute('aria-selected', 'true');
     },
     save: 'Save tags',
-    message: "Couldn't save the tags. Try again.",
+    message: "Couldn't save the tags. Choose them again.",
     leave: 'Close',
   },
   {
@@ -505,6 +507,58 @@ for (const {step, open, save, message, leave} of [
     }
     await expect(toasts(page)).toHaveText(`${message}${COFFEE}`);
   });
+
+test('a note refused after Back is kept, and Try again saves it', async ({page, bankData}) => {
+  await createDailySpending(bankData);
+  await page.goto('/transactions');
+  await transactionRow(page, COFFEE).open.click();
+  const details = transactionDetails(page);
+  await details.note.click();
+  await details.noteText.fill('Two coffees');
+  const release = await holdRequests(page, '**/bank-transactions/*/note', {
+    times: 1,
+    then: (route) => fulfillError(route, 500),
+  });
+  try {
+    await details.button('Save note').click();
+    await expect.poll(() => release.held.length).toBe(1);
+    await details.back.click();
+  } finally {
+    release();
+  }
+  await expect(toasts(page)).toHaveText(`Couldn't save the note. Try again.${COFFEE}`);
+  await details.note.click();
+  await expect(details.noteText).toHaveValue('Two coffees');
+  await details.button("Couldn't save · Try again").click();
+  await expect(details.note).toHaveText('NoteTwo coffees');
+});
+
+test('a note refused after the window crossed 1000 px while it saved says so on its button', async ({
+  page,
+  bankData,
+}) => {
+  await createDailySpending(bankData);
+  await page.goto('/transactions');
+  await transactionRow(page, COFFEE).open.click();
+  const details = transactionDetails(page);
+  await details.note.click();
+  await details.noteText.fill('Two coffees');
+  const release = await holdRequests(page, '**/bank-transactions/*/note', {
+    then: (route) => fulfillError(route, 500),
+  });
+  try {
+    await details.button('Save note').click();
+    await expect.poll(() => release.held.length).toBe(1);
+    await page.setViewportSize({width: 900, height: 900});
+    await expect(details.button(/Saving…/)).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(details.button("Couldn't save · Try again")).toBeVisible();
+  await expect(details.root.getByRole('alert')).toHaveText("Couldn't save the note.");
+  await expect(details.noteText).toHaveValue('Two coffees');
+  expect(await countAfterToasts(page, toasts(page))).toBe(0);
+});
 
 test('a transaction that fails to load shows a retryable error in its details', async ({
   page,

@@ -18,6 +18,7 @@ export function transactionDetails(page: Page) {
     heading: (name: string) => root.getByRole('heading', {name, exact: true}),
     title,
     step: root.getByRole('heading', {level: 2}),
+    message: root.locator('p[aria-hidden]'),
     facts: title.locator('xpath=following-sibling::p[1]'),
     amount: title.locator('xpath=following-sibling::p[2]'),
     button,

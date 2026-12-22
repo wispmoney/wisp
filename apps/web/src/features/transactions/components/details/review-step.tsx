@@ -26,10 +26,9 @@ import {correctionFailure} from '../../utils/details';
 import {shortDate, signedAmount} from '../../utils/lines';
 import {CategoryChoiceMark} from './category-step';
 import {CommitButton} from './commit-button';
-import type {useMonthSpending} from './use-month-spending';
+import {useMonthSpending} from './use-month-spending';
 
 type Impact = UseQueryResult<BankTransactionCategoryImpact, Error>;
-type Spending = ReturnType<typeof useMonthSpending>;
 
 const UNCATEGORIZED = 'UNCATEGORIZED';
 
@@ -37,7 +36,6 @@ export function ReviewStep({
   transaction,
   category,
   impact,
-  spending,
   ticked,
   phase,
   onTick,
@@ -45,7 +43,6 @@ export function ReviewStep({
   transaction: BankTransaction;
   category: BankTransactionCategory;
   impact: Impact;
-  spending: Spending;
   ticked: string[];
   phase: CorrectionPhase;
   onTick: (ticked: string[]) => void;
@@ -71,7 +68,6 @@ export function ReviewStep({
       <EffectPreview
         transaction={transaction}
         category={category}
-        spending={spending}
         others={impact.data?.action === 'APPLY' ? rows.filter(({id}) => ticked.includes(id)) : []}
       />
       {impact.isPending && <RowBones count={2} />}
@@ -133,11 +129,13 @@ export function UpdateButton({
   onCheck: () => void;
 }) {
   const unreachable = phase === 'unreachable';
+  const retry = unreachable || phase === 'failed';
   const label = `Update ${count} ${count === 1 ? 'transaction' : 'transactions'}`;
   return (
     <CommitButton
       action={unreachable ? 'check' : 'save'}
       busy={phase === 'saving' || phase === 'checking'}
+      isRetry={retry}
       busyLabel={phase === 'checking' ? 'Checking…' : 'Saving…'}
       status={
         phase === 'checking' ? 'Lost the connection. Checking whether the change was saved…' : null
@@ -147,7 +145,7 @@ export function UpdateButton({
     >
       {unreachable && "Couldn't confirm · Check again"}
       {phase === 'failed' && "Couldn't save · Try again"}
-      {!unreachable && phase !== 'failed' && label}
+      {!retry && label}
     </CommitButton>
   );
 }
@@ -175,17 +173,14 @@ const move = (amount: number, current: string | null, target: BankTransactionCat
 function EffectPreview({
   transaction,
   category,
-  spending,
   others,
 }: {
   transaction: BankTransaction;
   category: BankTransactionCategory;
-  spending: Spending;
   others: BankTransactionCategoryImpact['transactions'];
 }) {
-  const {breakdown, isPending, refetch, month, from, covers} = spending;
+  const {breakdown, failed, refetch, month, from, covers} = useMonthSpending(transaction);
   const currency = breakdown?.baseCurrency;
-  const failed = !isPending && !currency;
   const own =
     counted(transaction) && covers(transaction.date)
       ? [move(Number(transaction.amountInBaseCurrency), transaction.category, category)]

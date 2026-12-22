@@ -1,24 +1,13 @@
 import type {Locator, Page} from '@playwright/test';
 import type {
-  BankTransaction,
   BankTransactionCategoryImpact,
-  BankTransactionOwnTransferUpdate,
   BankTransactionsResponse,
-  TestBankDataRequest,
-  TestBankDataResponse,
-  TestBankTransactionInput,
+  ErrorResponse,
 } from '@wisp/contracts';
 
+import {expect, test, transactionDetails, transactionList} from '../../fixtures';
 import {
-  API_URL,
-  APP_ORIGIN_HEADERS,
-  expect,
-  rowParts,
-  test,
-  transactionDetails,
-  transactionList,
-} from '../../fixtures';
-import {
+  TOO_MANY_REQUESTS,
   aiReply,
   errorReply,
   fulfillJson,
@@ -28,97 +17,29 @@ import {
 } from '../../utils/api-mocks';
 import {animationsSettled, boxOf, layoutShifts, scrollUnderFinger} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
-import {recordSavedCategoryWrites} from '../../utils/transaction-category';
+import {
+  BAKERY,
+  BREAKDOWN_URL,
+  FOLLOWED,
+  MANUAL,
+  NOW,
+  REFUSED,
+  UNCATEGORIZED,
+  UNDO_URL,
+  bakery,
+  correctionUrl,
+  impactUrl,
+  openFirst,
+  payment,
+  places,
+  reviewWithSecondTicked,
+  row,
+  stored,
+} from '../../utils/transaction-correction';
 import {chooseCategory} from '../../utils/transaction-details';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block', viewport: {width: 1280, height: 900}});
-
-type Details = ReturnType<typeof transactionDetails>;
-type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
-
-const NOW = new Date('2026-12-10T12:00:00.000Z');
-const BAKERY = 'Example Bakery';
-
-const payment = (
-  bookingDate: string,
-  amount: string,
-  overrides: Partial<TestBankTransactionInput> = {},
-): TestBankTransactionInput => ({
-  amount,
-  bookingDate,
-  description: BAKERY,
-  counterpartyName: BAKERY,
-  category: null,
-  categoryStatus: 'FAILED',
-  ...overrides,
-});
-
-async function bakery(page: Page, bankData: BankData, second: Partial<TestBankTransactionInput>) {
-  const {bankAccounts} = await bankData({
-    accounts: [
-      {
-        transactionsFetchedThrough: '2026-12-10',
-        transactions: [
-          payment('2026-12-02', '-12.40'),
-          payment('2026-12-05', '-8.10', second),
-          payment('2026-12-08', '-6.30'),
-          payment('2026-12-09', '-48.00', {
-            description: 'Example Hardware',
-            counterpartyName: 'Example Hardware',
-          }),
-        ],
-      },
-    ],
-  });
-  await page.clock.setFixedTime(NOW);
-  return bankAccounts[0].transactionIds;
-}
-
-const row = (page: Page, amount: string) =>
-  rowParts(transactionList(page).rows.filter({hasText: amount}));
-
-async function openFirst(
-  page: Page,
-  bankData: BankData,
-  second: Partial<TestBankTransactionInput> = {},
-) {
-  const ids = await bakery(page, bankData, second);
-  const writes = recordSavedCategoryWrites(page);
-  await page.goto('/transactions');
-  await row(page, '-€12.40').open.click();
-  const details = transactionDetails(page);
-  await expect(details.amount).toHaveText('-€12.40');
-  return {ids, writes, details};
-}
-
-async function reviewWithSecondTicked(
-  page: Page,
-  bankData: BankData,
-  second: Partial<TestBankTransactionInput> = {},
-) {
-  const opened = await openFirst(page, bankData, second);
-  await chooseCategory(page, 'Groceries');
-  await opened.details.similar.getByRole('checkbox', {name: /-€8\.10/}).click();
-  return opened;
-}
-
-async function stored(page: Page, ids: string[]) {
-  return Promise.all(
-    ids.map(async (id) => {
-      const response = await page.request.get(`${API_URL}/bank-transactions/${id}`);
-      const {category, categorySource} = (await response.json()) as BankTransaction;
-      return {category, source: categorySource};
-    }),
-  );
-}
-
-const MANUAL = {category: 'GROCERIES', source: 'MANUAL'};
-const FOLLOWED = {category: 'GROCERIES', source: 'HISTORY'};
-const UNCATEGORIZED = {category: null, source: null};
-const UNDO_URL = '**/bank-transactions/undo/*';
-const correctionUrl = (id: string) => `**/bank-transactions/${id}/category`;
-const impactUrl = (id: string) => `**/bank-transactions/${id}/category-impact?*`;
 
 async function tabTo(target: Locator, limit = 30) {
   for (let step = 0; step < limit; step++) {
@@ -175,7 +96,7 @@ for (const {name, viewport} of [
     test('Undo puts back every transaction a correction changed', async ({page, bankData}) => {
       const {ids, details} = await reviewWithSecondTicked(page, bankData);
       await details.button('Update 2 transactions').click();
-      await expect(details.category).toHaveText('CategoryGroceries');
+      await expect(details.category).toContainText('Groceries');
       const value = details.category.getByText('Groceries');
       const places = () => Promise.all([value, details.category, details.tags].map(boxOf));
       const before = await places();
@@ -198,42 +119,6 @@ for (const {name, viewport} of [
     });
   });
 }
-
-test('a correction made while Undo is still reading the transaction back stays', async ({
-  page,
-  bankData,
-}) => {
-  const {ids, details} = await reviewWithSecondTicked(page, bankData);
-  await details.button('Update 2 transactions').click();
-  await expect(details.undo).toBeVisible();
-  const release = await holdRequests(page, `**/bank-transactions/${ids[0]}`, {serverFirst: true});
-  const readBack = page.waitForResponse((response) =>
-    response.url().endsWith(`/bank-transactions/${ids[0]}`),
-  );
-  const sent: string[] = [];
-  page.on('request', (request) => {
-    if (request.method() === 'PATCH') sent.push(request.url());
-  });
-  try {
-    await details.undo.click();
-    await expect(details.root.getByRole('status')).toHaveText('Change undone');
-    await expect.poll(() => release.held.length).toBe(1);
-    await chooseCategory(page, 'Eating out');
-    await details.update.click();
-    await expect(details.button(/Saving…/)).toHaveAttribute('aria-busy', 'true');
-    expect(await stored(page, ids.slice(0, 1))).toEqual([UNCATEGORIZED]);
-    expect(sent).toEqual([]);
-  } finally {
-    release();
-  }
-  await (await readBack).finished();
-  await expect(details.undo).toBeVisible();
-  expect(await stored(page, ids.slice(0, 2))).toEqual([
-    {category: 'EATING_OUT', source: 'MANUAL'},
-    UNCATEGORIZED,
-  ]);
-  expect(await details.category.textContent()).toContain('Eating out');
-});
 
 test('an unfinished correction survives crossing 1000 px both ways and turning the phone, and nothing is written before it is confirmed', async ({
   page,
@@ -358,11 +243,7 @@ test('a refused correction keeps the draft, says once that nothing changed, and 
 }) => {
   await page.setViewportSize({width: 390, height: 844});
   const {ids, details} = await reviewWithSecondTicked(page, bankData);
-  await errorReply(page, correctionUrl(ids[0]), {
-    status: 422,
-    body: {statusCode: 422, message: 'Unprocessable Entity'},
-    times: 1,
-  });
+  await errorReply(page, correctionUrl(ids[0]), {...REFUSED, times: 1});
   await animationsSettled(details.root);
   const place = await boxOf(details.button('Update 2 transactions'));
   await details.button('Update 2 transactions').click();
@@ -436,10 +317,11 @@ test('when checking on a lost correction fails too, Wisp keeps offering to check
     release();
   }
   await expect(alert).toHaveText(unknown);
-  await expect(details.button('Connect to the internet to check')).toBeDisabled();
+  await expect(details.button('Offline · Connect to check')).toBeDisabled();
+  await expect(details.button('Offline · Connect to check')).toHaveCSS('opacity', '1');
   await reconnect();
   await check.click();
-  await expect(details.button('Connect to the internet to check')).toBeDisabled();
+  await expect(details.button('Offline · Connect to check')).toBeDisabled();
   await expect(alert).toHaveText(unknown);
   expect(await countAfterToasts(page, toasts(page))).toBe(0);
 
@@ -451,89 +333,7 @@ test('when checking on a lost correction fails too, Wisp keeps offering to check
   expect(await stored(page, ids.slice(0, 2))).toEqual([MANUAL, FOLLOWED]);
 });
 
-test('Undo leaves alone a transaction changed since, and says so', async ({page, bankData}) => {
-  const {ids, details} = await reviewWithSecondTicked(page, bankData);
-  await details.button('Update 2 transactions').click();
-  await expect(details.undo).toBeVisible();
-  await page.request.patch(`${API_URL}/bank-transactions/${ids[1]}/own-transfer`, {
-    headers: APP_ORIGIN_HEADERS,
-    data: {override: 'MARKED'} satisfies BankTransactionOwnTransferUpdate,
-  });
-  await details.undo.click();
-  await expect(details.root.getByRole('status')).toHaveText(
-    'Change undone. 1 transaction was left alone because it changed since.',
-  );
-  await expect(details.category).toContainText('Choose category');
-  await expect(details.undo).toBeHidden();
-});
-
-test("Undo that failed can be tried again, and one whose hour has passed says it can't be undone any more", async ({
-  page,
-  bankData,
-}) => {
-  await page.setViewportSize({width: 390, height: 844});
-  const {ids, details} = await reviewWithSecondTicked(page, bankData);
-  await details.button('Update 2 transactions').click();
-  await expect(details.category).toHaveText('CategoryGroceries');
-  await animationsSettled(details.root);
-  const place = await boxOf(details.undo);
-  await errorReply(page, UNDO_URL, {
-    status: 410,
-    body: {statusCode: 410, code: 'undo_expired', message: 'Gone'},
-  });
-  await errorReply(page, UNDO_URL, {
-    body: {statusCode: 500, message: 'Internal server error'},
-    times: 1,
-  });
-  await details.undo.click();
-  await expect(details.root.getByText("Couldn't undo", {exact: true})).toBeVisible();
-  await expect(details.root.getByRole('status')).toHaveText("Couldn't undo the change.");
-  expect(layoutShifts(place, await boxOf(details.undo))).toEqual([]);
-
-  await details.undo.click();
-  await expect(details.root.getByRole('status')).toHaveText(
-    "This change can't be undone any more.",
-  );
-  await expect(details.undo).toBeHidden();
-  await expect(details.category).toContainText('Groceries');
-  expect(await stored(page, ids.slice(0, 2))).toEqual([MANUAL, FOLLOWED]);
-});
-
-for (const {name, url, press, message} of [
-  {
-    name: 'a correction',
-    url: '**/bank-transactions/*/category',
-    press: ({button}: Details) => button('Update 2 transactions').click(),
-    message: "Couldn't save the change. Nothing was changed.",
-  },
-  {
-    name: 'an Undo',
-    url: UNDO_URL,
-    press: async ({button, undo}: Details) => {
-      await button('Update 2 transactions').click();
-      await undo.click();
-    },
-    message: "Couldn't undo the change.",
-  },
-])
-  test(`${name} refused after its details closed says so once, naming the transaction`, async ({
-    page,
-    bankData,
-  }) => {
-    const {details} = await reviewWithSecondTicked(page, bankData);
-    const release = await holdRequests(page, url, {then: (route) => route.fulfill({status: 422})});
-    try {
-      await press(details);
-      await expect.poll(() => release.held.length).toBe(1);
-      await details.close.click();
-      await expect(details.root).toBeHidden();
-    } finally {
-      release();
-    }
-    await expect(toasts(page)).toHaveText(`${message}${BAKERY}`);
-  });
-
-const NOT_REFRESHED = "Saved. Couldn't refresh the rest of your transactions.";
+const NOT_REFRESHED = "Saved. Couldn't refresh the rest.";
 
 test('a saved correction shows as saved even when refreshing the list fails, and Try again refreshes it', async ({
   page,
@@ -545,12 +345,14 @@ test('a saved correction shows as saved even when refreshing the list fails, and
   await details.button('Update 2 transactions').click();
   await expect(details.undo).toBeVisible();
   await expect(details.category).toContainText('Groceries');
-  await expect(details.root.getByText(NOT_REFRESHED)).toBeVisible();
+  await expect(details.message).toHaveText(NOT_REFRESHED);
+  const failed = await places(details);
   await expect(row(page, '-€8.10').line).toHaveText('Uncategorized');
 
   failing = false;
   await details.button('Try again').click();
-  await expect(details.root.getByText(NOT_REFRESHED)).toBeHidden();
+  await expect(details.message).toHaveCount(0);
+  expect(layoutShifts(failed, await places(details))).toEqual([]);
   await expect(row(page, '-€8.10').line).toHaveText('Groceries');
 });
 
@@ -608,7 +410,7 @@ test("Update is ready while the month's spending loads, and stays in place when 
   bankData,
 }) => {
   const {details} = await openFirst(page, bankData);
-  const release = await holdRequests(page, '**/bank-transactions/breakdown?*');
+  const release = await holdRequests(page, BREAKDOWN_URL);
   try {
     await chooseCategory(page, 'Groceries');
     await expect(details.update).toBeEnabled();
@@ -628,7 +430,7 @@ test("when the month's spending can't load, a correction says so and still saves
   bankData,
 }) => {
   const {ids, details} = await openFirst(page, bankData);
-  await rateLimited(page, '**/bank-transactions/breakdown?*');
+  await rateLimited(page, BREAKDOWN_URL);
   await chooseCategory(page, 'Groceries');
   await expect(
     details.root.getByText("Couldn't load this month's spending, so its effect isn't shown."),
@@ -637,6 +439,39 @@ test("when the month's spending can't load, a correction says so and still saves
   await details.update.click();
   await expect(details.undo).toBeVisible();
   expect(await stored(page, ids.slice(0, 1))).toEqual([MANUAL]);
+});
+
+test("an older copy of the month's spending is held back until it is read again, and the review says so when that fails", async ({
+  page,
+  bankData,
+}) => {
+  const {details} = await openFirst(page, bankData);
+  await chooseCategory(page, 'Groceries');
+  await expect(details.effect).toContainText('€74.80 becomes €62.40');
+  await details.back.click();
+  await details.back.click();
+  await page.clock.setFixedTime(new Date(NOW.getTime() + 60_000));
+
+  const release = await holdRequests(page, BREAKDOWN_URL, {
+    times: 1,
+    then: (route) => fulfillJson<ErrorResponse>(route, TOO_MANY_REQUESTS, 429),
+  });
+  try {
+    await chooseCategory(page, 'Groceries');
+    await expect.poll(() => release.held.length).toBe(1);
+    await expect(details.update).toBeEnabled();
+    await expect(details.root.getByText('€74.80')).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(
+    details.root.getByText("Couldn't load this month's spending, so its effect isn't shown."),
+  ).toBeVisible();
+  await expect(details.effect).toHaveCount(0);
+  await expect(details.update).toBeEnabled();
+
+  await details.button('Try again').click();
+  await expect(details.effect).toContainText('€74.80 becomes €62.40');
 });
 
 test('until the similar transactions load, a correction offers Try again and saves nothing', async ({

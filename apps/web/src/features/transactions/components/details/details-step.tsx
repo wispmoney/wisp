@@ -5,10 +5,7 @@ import {type ReactNode, useEffect, useId, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
-import type {
-  UndoState,
-  useCategoryCorrection,
-} from '@/features/banking/api/use-category-correction';
+import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
 import {useGetBankTransactionRecurring} from '@/features/banking/api/use-get-bank-transaction-recurring';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
@@ -27,12 +24,12 @@ import {HttpError} from '@/utils/api';
 import {cn} from '@/utils/cn';
 
 import {
-  canUndo,
+  type DetailsMessage,
   correctionAnnouncement,
   correctionFlash,
+  detailsMessage,
   inTotalsLabel,
   isMovement,
-  undoMessage,
 } from '../../utils/details';
 import {categoryOf, signedAmount} from '../../utils/lines';
 import {CategoryMark} from '../transaction-row';
@@ -41,10 +38,11 @@ import type {Step} from './transaction-details';
 const NAV_ROW =
   'row-surface flex w-full items-center gap-3 border-t border-rule py-3.5 text-left font-text';
 const FIELD =
-  'row-surface flex min-h-property w-full items-center justify-between gap-4 text-left font-text wide:pointer-fine:min-h-property-wide';
+  'row-surface flex min-h-property w-full items-center justify-between gap-2 text-left font-text wide:pointer-fine:min-h-property-wide';
 const FOLD =
   'row-surface flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule text-left font-text text-fold text-ink-soft';
-const IDENTITY = '@container flex flex-col items-center pt-2 text-center';
+const IDENTITY = '@container flex flex-col items-center text-center';
+const MARK_SPACE = 'relative flex w-full justify-center pt-2 pb-3';
 const PROPERTIES = 'flex flex-col border-t border-rule py-2.5';
 const FIELD_LABEL = 'shrink-0 text-property text-ink-quiet';
 const FIELD_VALUE =
@@ -57,7 +55,7 @@ function Field({
   busy = false,
   testId,
 }: {
-  label: ReactNode;
+  label: string;
   value: ReactNode;
   onClick?: () => void;
   busy?: boolean;
@@ -125,28 +123,48 @@ function categoryValue(transaction: BankTransaction) {
   return kind === 'uncategorized' ? 'Choose category' : label;
 }
 
-function CategoryLabel({
-  undo,
-  offline,
-  flash,
+function MarkOrMessage({
+  transaction,
+  message,
+  retrying,
+  onRetry,
 }: {
-  undo: UndoState;
-  offline: boolean;
-  flash: string | null;
+  transaction: BankTransaction;
+  message: DetailsMessage | null;
+  retrying: boolean;
+  onRetry: () => void;
 }) {
-  if (offline) return 'Connect to undo';
-  if (undo.kind === 'failed') return <span className='text-negative'>{"Couldn't undo"}</span>;
-  return flash ?? 'Category';
+  return (
+    <div className={MARK_SPACE}>
+      <span className={cn('flex', message && 'invisible')}>
+        <IdentityMark transaction={transaction} />
+      </span>
+      {message && (
+        <div className='absolute inset-0 flex items-center justify-center gap-6 text-detail text-ink-soft'>
+          <p aria-hidden className={cn('min-w-0 text-balance', message.failed && 'text-negative')}>
+            {message.text}
+          </p>
+          {message.retriesRefresh && (
+            <Button variant='text' className='shrink-0' busy={retrying} onClick={onRetry}>
+              Try again
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function DetailsStep({
   transaction,
   correction,
+  hint,
   onStep,
   onOpenTransaction,
 }: {
   transaction: BankTransaction;
   correction: ReturnType<typeof useCategoryCorrection>;
+  hint: string | null;
   onStep: (step: Step) => void;
   onOpenTransaction: (id: string) => void;
 }) {
@@ -157,39 +175,22 @@ export function DetailsStep({
   const title = resolveBankTransactionDisplayTitle(transaction);
   const account = resolveBankTransactionAccountLabel(transaction);
   const amount = signedAmount(Number(transaction.amount), transaction.currency);
-  const notice = undoMessage(correction.undo);
   const announced = correctionAnnouncement(correction.undo);
   const flash = useFlash(correctionFlash(correction.undo));
-  const offline = !useIsOnline() && canUndo(correction.undo);
+  const message = detailsMessage({...correction, online: useIsOnline(), hint});
   return (
     <>
       <p role='status' className='sr-only'>
-        {offline
-          ? "You're offline. Connect to the internet to undo this change."
-          : (announced ?? notice)}
+        {message?.text ?? announced}
       </p>
-      {notice && correction.undo.kind !== 'failed' && (
-        <p aria-hidden className='text-detail text-ink-soft'>
-          {notice}
-        </p>
-      )}
-      {(correction.refresh === 'failed' || correction.refresh === 'retrying') && (
-        <p role='alert' className='flex flex-wrap items-center gap-x-3 text-detail text-ink-soft'>
-          {"Saved. Couldn't refresh the rest of your transactions."}
-          <Button
-            variant='text'
-            busy={correction.refresh === 'retrying'}
-            onClick={() => void correction.retryRefresh()}
-          >
-            Try again
-          </Button>
-        </p>
-      )}
       <div className={IDENTITY}>
-        <IdentityMark transaction={transaction} />
-        <h3 className='mt-3 line-clamp-2 font-display text-identity wrap-anywhere text-ink'>
-          {title}
-        </h3>
+        <MarkOrMessage
+          transaction={transaction}
+          message={message}
+          retrying={correction.refresh === 'retrying'}
+          onRetry={() => void correction.retryRefresh()}
+        />
+        <h3 className='line-clamp-2 font-display text-identity wrap-anywhere text-ink'>{title}</h3>
         <p className='mt-0.5 text-identity-meta wrap-anywhere text-ink-quiet'>
           {[formatBankTransactionDate(transaction.date), account].filter(Boolean).join(' · ')}
         </p>
@@ -212,7 +213,7 @@ export function DetailsStep({
           </>
         ) : (
           <Field
-            label={<CategoryLabel undo={correction.undo} offline={offline} flash={flash} />}
+            label={flash ?? 'Category'}
             testId='transaction-category'
             value={
               <>
@@ -473,8 +474,10 @@ function DetailsBones() {
   return (
     <div role='status' aria-label='Loading transaction' className='motion-safe:animate-breathe'>
       <div className={IDENTITY}>
-        <span className={cn(IDENTITY_MARK, 'rounded-full bg-surface')} />
-        <Bone className='mt-3 w-40 text-identity' />
+        <span className={MARK_SPACE}>
+          <span className={cn(IDENTITY_MARK, 'rounded-full bg-surface')} />
+        </span>
+        <Bone className='w-40 text-identity' />
         <Bone className='mt-0.5 w-32 text-identity-meta' />
         <Bone className={cn('my-5 w-36', FIGURE_SIZE.short)} />
       </div>

@@ -192,12 +192,15 @@ test.describe('own transfers', () => {
     await expect(coincidenceRow).not.toContainText('Own transfer');
   });
 
-  test('unmarking one side of a recognized transfer leaves the other side an own transfer', async ({
+  test('unmarking one side of a recognized transfer says the other side still is one', async ({
     page,
   }) => {
     const {details} = await openTransfer(page, ids.ibanPairOutgoing);
     await setOwnTransfer(page, 'Unmark');
     await expect(details.category).toBeVisible();
+    await expect(details.message).toHaveText(
+      'The other side is still an own transfer. Unmark it too if neither is.',
+    );
 
     await page.goto(`/transactions?transactionId=${ids.ibanPairIncoming}`);
     await expect(await openBankDetails(page)).toContainText('Matched by account holder name');

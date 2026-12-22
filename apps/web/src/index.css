@@ -304,6 +304,10 @@
   --text-button--line-height: 1.5;
   --text-button--letter-spacing: -0.026em;
   --text-button--font-weight: 610;
+  --text-button-long: min(0.96rem, calc((100cqi - 1.25rem) / 14.5));
+  --text-button-long--line-height: 1.5;
+  --text-button-long--letter-spacing: -0.026em;
+  --text-button-long--font-weight: 610;
   --text-sheet-title: 1.09rem;
   --text-sheet-title--line-height: 1.15;
   --text-sheet-title--letter-spacing: -0.035em;
@@ -1643,6 +1647,7 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
       --text-link--font-weight: 530;
       --text-control--letter-spacing: -0.019em;
       --text-button: 0.90625rem;
+      --text-button-long: min(0.90625rem, calc((100cqi - 1.25rem) / 14.5));
       --text-button--letter-spacing: -0.018em;
 
       --spacing-edge: clamp(30px, 5vw, 86px);

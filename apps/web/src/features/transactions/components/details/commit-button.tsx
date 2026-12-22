@@ -7,6 +7,7 @@ import {cn} from '@/utils/cn';
 export function CommitButton({
   children,
   action = 'save',
+  isRetry,
   busy,
   busyLabel = 'Saving…',
   disabled = false,
@@ -17,6 +18,7 @@ export function CommitButton({
 }: {
   children: ReactNode;
   action?: 'save' | 'check';
+  isRetry: boolean;
   busy: boolean;
   busyLabel?: string;
   disabled?: boolean;
@@ -27,15 +29,19 @@ export function CommitButton({
 }) {
   const offline = !useIsOnline() && !busy;
   return (
-    <div className={cn('relative w-full', className)}>
+    <div className={cn('@container relative w-full', className)}>
       <Button
-        className='w-full'
+        className={cn(
+          'w-full',
+          (offline || isRetry) && 'px-2 text-button-long',
+          offline && 'bg-surface text-ink-soft disabled:opacity-100',
+        )}
         busy={busy}
         busyLabel={busyLabel}
         disabled={disabled || offline}
         onClick={onClick}
       >
-        {offline ? `Connect to the internet to ${action}` : children}
+        {offline ? `Offline · Connect to ${action}` : children}
       </Button>
       <p role='status' className='sr-only'>
         {offline ? "You're offline. Connect to the internet to save this change." : status}

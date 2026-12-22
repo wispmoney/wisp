@@ -17,6 +17,8 @@ type UpdateBankTransactionOwnTransferInput = {
   counterpartId?: BankTransaction['id'] | null;
 };
 
+export const OTHER_SIDE_MARKED =
+  'The other side is still an own transfer. Unmark it too if neither is.';
 const UNMARKED_ONE_SIDE = 'Unmarked. It counts toward income or spending again.';
 
 export const useUpdateBankTransactionOwnTransfer = () => {
@@ -39,15 +41,19 @@ export const useUpdateBankTransactionOwnTransfer = () => {
       }),
   });
 
+  const otherSideIsMarked = async (counterpartId: BankTransaction['id']) => {
+    const counterpart = await queryClient.fetchQuery({
+      ...bankTransactionQueryOptions(counterpartId),
+      staleTime: 0,
+    });
+    return Boolean(counterpart.ownTransfer);
+  };
+
   const describeUnmarked = async (counterpartId: BankTransaction['id'] | null | undefined) => {
     if (!counterpartId) return UNMARKED_ONE_SIDE;
     try {
-      const counterpart = await queryClient.fetchQuery({
-        ...bankTransactionQueryOptions(counterpartId),
-        staleTime: 0,
-      });
-      return counterpart.ownTransfer
-        ? 'Unmarked. The other side is still an own transfer. Unmark it too if neither is.'
+      return (await otherSideIsMarked(counterpartId))
+        ? `Unmarked. ${OTHER_SIDE_MARKED}`
         : 'Unmarked. Both sides count toward income or spending again.';
     } catch {
       return UNMARKED_ONE_SIDE;
@@ -59,5 +65,10 @@ export const useUpdateBankTransactionOwnTransfer = () => {
       ? 'Marked as own transfer. It no longer counts toward income or spending.'
       : describeUnmarked(counterpartId);
 
-  return {updateBankTransactionOwnTransfer: mutateAsync, describeOwnTransfer, isPending};
+  return {
+    updateBankTransactionOwnTransfer: mutateAsync,
+    otherSideIsMarked,
+    describeOwnTransfer,
+    isPending,
+  };
 };
