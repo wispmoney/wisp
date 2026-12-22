@@ -1,6 +1,7 @@
 {
 	"extends": "./tsconfig.json",
 	"compilerOptions": {
+		"allowJs": true,
 		"paths": {
 			"@core/*": ["./src/app/core/*"],
 			"@modules/*": ["./src/app/modules/*"],

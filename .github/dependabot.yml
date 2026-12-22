@@ -30,9 +30,6 @@ updates:
       # typescript-eslint: supports TypeScript below 6.1.
       - dependency-name: typescript
         versions: ['>= 6.1.0']
-      # parse5: ESM-only from version 8, which Jest loads only through a transform or --experimental-vm-modules.
-      - dependency-name: parse5
-        update-types: ['version-update:semver-major']
 
   - package-ecosystem: npm
     directory: /apps/web
