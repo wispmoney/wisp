@@ -172,6 +172,36 @@ describe('One-off purchases', () => {
 		expect(names(await read(enough.agent, {interval: 'month', period: '2026-10-01'}))).toEqual([]);
 	});
 
+	it('knows a month no account covers only from the transactions stored in it', async () => {
+		const {agent} = await createOwner({
+			bankData: [
+				{
+					accounts: [
+						{
+							syncCoveredFrom: '2026-05-01',
+							syncCoveredThrough: '2026-05-31',
+							transactions: [bankRow('2026-07-05', '-15.00', named('Example Cafe'))],
+						},
+						{
+							transactionsFetchedThrough: AS_OF,
+							transactions: [bankRow('2026-09-01', '-6.00', named('Example Market'))],
+						},
+					],
+				},
+			],
+		});
+
+		for (const [start, end, through, purchases] of [
+			['2026-04-01', '2026-04-30', null, []],
+			['2026-06-01', '2026-06-30', null, []],
+			['2026-07-01', '2026-07-31', '2026-07-31', ['Example Cafe']],
+		] as const) {
+			const month = await read(agent, {interval: 'month', period: start});
+			expect(month).toMatchObject({start, end, through, scope: {from: start, through: end}});
+			expect(names(month)).toEqual(purchases);
+		}
+	});
+
 	it('names none while there is no main currency', async () => {
 		const cafe = bankRow('2026-10-02', '-15.00', named('Example Cafe'));
 		const {agent} = await createOwnerWithoutMainCurrency({transactions: [cafe]});
