@@ -7,15 +7,8 @@ import {
 	RECOMPUTE_OWN_TRANSFERS_JOB,
 } from '@modules/banking/amount-conversion/bank-transaction-amount-conversion-queue.constants';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
-import {RecurringContinuationUnlink} from '@modules/banking/recurring/recurring-continuation-unlink.entity';
-import {RecurringSeriesHide} from '@modules/banking/recurring/recurring-series-hide.entity';
-import {
-	RECURRING_DETECTION_RULES_VERSION,
-	RecurringSeriesService,
-} from '@modules/banking/recurring/recurring-series.service';
+import {RECURRING_DETECTION_RULES_VERSION} from '@modules/banking/recurring/recurring-series.service';
 import {RecurringSnapshot} from '@modules/banking/recurring/recurring-snapshot.entity';
-import {ReportScopeService} from '@modules/banking/reports/report-scope.service';
 
 import {getApp} from '../../setup/e2e.setup';
 import {bankingRepositories} from '../../utils/banking-repositories';
@@ -30,6 +23,7 @@ import {
 	createRecurringOwner,
 	createSyncedRecurringOwner,
 	monthly,
+	restartedRecurringSeries,
 } from '../../utils/recurring-utils';
 
 const HISTORY_VERSION_READ = 'bank_history_changes';
@@ -128,14 +122,7 @@ describe('Recurring detection snapshot', () => {
 			...monthly('25', '2500.00', 'Example Employer', {category: 'INCOME'}),
 		]);
 		const app = getApp();
-		const restarted = new RecurringSeriesService(
-			bankingRepositories().transactionRows,
-			app.get(getRepositoryToken(RecurringSeriesHide)),
-			app.get(getRepositoryToken(RecurringContinuationUnlink)),
-			snapshots(),
-			app.get(MerchantLogoService),
-			app.get(ReportScopeService),
-		);
+		const restarted = restartedRecurringSeries();
 		const account = await app.get(DataSource).getRepository(Account).findOneByOrFail({id: owner.id});
 
 		const before = await owner.lists();

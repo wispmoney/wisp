@@ -6,7 +6,9 @@ import {RecurringSeriesHide} from '@modules/banking/recurring/recurring-series-h
 
 import {BankingFixtures, bookedRow} from '../../../scripts/seed-data/banking-fixtures';
 import {getApp} from '../../setup/e2e.setup';
+import {storedRow} from '../../utils/named-rows';
 import {createOwner} from '../../utils/owner';
+import {createSyncedRecurringOwner} from '../../utils/recurring-utils';
 
 const MIGRATION_NAME = 'RefreshProcessorCollectedBusinessIdentity20261026120000';
 const PROCESSOR = 'Adyen N.V.';
@@ -163,12 +165,8 @@ describe('Processor-collected business identity', () => {
 		const ds = app.get(DataSource);
 		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": rows stored before the migration hold identity the current writer no longer produces, so they are stored directly.
 		const fixtures = new BankingFixtures(app);
-		const {agent, ...owner} = await createOwner();
-		const other = await createOwner();
-		const connection = await fixtures.createConnection(owner, {aspspName: 'Example Bank'});
-		const otherConnection = await fixtures.createConnection(other, {aspspName: 'Example Other Bank'});
-		const bank = await fixtures.createBankAccount(connection);
-		const otherBank = await fixtures.createBankAccount(otherConnection);
+		const {agent, bankAccounts, pay} = await createSyncedRecurringOwner([]);
+		const [bank] = bankAccounts;
 		const businesses = [BUSINESS, 'Example Music B.V.'];
 		const rawRow = (business: string, month: string) =>
 			bookedRow(`${month}-03`, '-12.00', {
@@ -192,7 +190,14 @@ describe('Processor-collected business identity', () => {
 				),
 			),
 		);
-		await fixtures.createTransaction(otherBank, rawRow(BUSINESS, '2026-08'));
+		const collected = (business: string, bookingDate: string) => ({
+			bookingDate,
+			amount: '-12.00',
+			description: collectedDescription(business),
+			counterpartyName: PROCESSOR,
+			transactionType: 'DIRECT_DEBIT' as const,
+		});
+		await createOwner({bankData: [{accounts: [{transactions: [collected(BUSINESS, '2026-08-03')]}]}]});
 		const readSeries = async () =>
 			(await agent.get('/recurring-series').query({asOf: '2026-09-04'}).expect(200)).body.expenses
 				.series as Array<{
@@ -215,9 +220,8 @@ describe('Processor-collected business identity', () => {
 				businesses.map((name) => expect.objectContaining({name, cadence: 'MONTHLY', transactionCount: 4})),
 			),
 		);
-		const fresh = await Promise.all(
-			businesses.map((business) => fixtures.createTransaction(bank, rawRow(business, '2026-09'))),
-		);
+		const freshIds = await pay(businesses.map((business) => collected(business, '2026-09-03')));
+		const fresh = await Promise.all(freshIds.map(storedRow));
 		expect(fresh.map(({merchantKey, displayDescription}) => ({merchantKey, displayDescription}))).toEqual([
 			{merchantKey: 'EXPENSE:example fitness', displayDescription: BUSINESS},
 			{merchantKey: 'EXPENSE:example music', displayDescription: businesses[1]},

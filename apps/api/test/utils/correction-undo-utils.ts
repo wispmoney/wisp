@@ -133,7 +133,7 @@ export function mockCategorizationModel() {
 			categorize.mockRejectedValueOnce(new BankTransactionCategorizationProviderError('Example failure', false));
 			await runJob(categorizeJob(failed.map((name) => ids[name])));
 		}
-		const read = (name: Name) => withoutUpdatedAt(ids[name]);
+		const read = (name: Name) => storedRowWithoutUpdatedAt(ids[name]);
 		const stored = async () =>
 			Object.fromEntries(
 				await Promise.all(names.map(async (name) => [name, await read(name)] as const)),
@@ -151,7 +151,7 @@ export function mockCategorizationModel() {
 
 export type CategorizationModel = ReturnType<typeof mockCategorizationModel>;
 
-export async function withoutUpdatedAt(id: string): Promise<Omit<BankTransaction, 'updatedAt'>> {
+async function storedRowWithoutUpdatedAt(id: string): Promise<Omit<BankTransaction, 'updatedAt'>> {
 	const {updatedAt: _, ...row} = await storedRow(id);
 	return row;
 }
@@ -195,7 +195,7 @@ export async function refuseFollowUpOf(id: string) {
 		WHEN (NEW."id" = '${id}' AND NEW."categorySource" = 'HISTORY') EXECUTE FUNCTION fail_follow_up()`);
 	const queue = getApp().get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
 
-	async function startRetry(): Promise<string> {
+	async function refusedJob() {
 		const [job] = await waitFor(
 			async () =>
 				(await queue.getJobs(['delayed'])).filter(
@@ -203,6 +203,11 @@ export async function refuseFollowUpOf(id: string) {
 				),
 			(jobs) => jobs.length === 1,
 		);
+		return job;
+	}
+
+	async function startRetry(): Promise<string> {
+		const job = await refusedJob();
 		await repairFollowUps();
 		await job.promote();
 		return job.id!;
@@ -216,5 +221,5 @@ export async function refuseFollowUpOf(id: string) {
 		);
 	}
 
-	return {startRetry, retry};
+	return {refusedJob, startRetry, retry};
 }

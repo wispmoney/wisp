@@ -1,5 +1,6 @@
 import {DataSource} from 'typeorm';
 
+import {addDays} from '@modules/banking/banking.utils';
 import {RecurringSeriesHide} from '@modules/banking/recurring/recurring-series-hide.entity';
 
 import {getApp} from '../../setup/e2e.setup';
@@ -15,10 +16,6 @@ import {
 function monthsLater(date: string, months: number): string {
 	const [year, month, day] = date.split('-').map(Number);
 	return new Date(Date.UTC(year, month - 1 + months, day)).toISOString().slice(0, 10);
-}
-
-function daysLater(date: string, days: number): string {
-	return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 
 describe('Recurring series of a renamed payee', () => {
@@ -177,7 +174,7 @@ describe('Recurring series of a renamed payee', () => {
 			expect(after.monthlyTotal).toBe('0.00');
 			expect(await owner.drill(key)).toEqual([...ids, ...next].sort());
 
-			const afterGrace = daysLater(after.series[0].nextExpectedDate, 6);
+			const afterGrace = addDays(after.series[0].nextExpectedDate, 6);
 			const late = await owner.pay([payment(afterGrace, '-50.00', returnedName)]);
 			expect((await owner.expenses(afterGrace)).series).toEqual([
 				expect.objectContaining({key, hidden: false, status: 'ACTIVE', transactionCount: ids.length + 2}),

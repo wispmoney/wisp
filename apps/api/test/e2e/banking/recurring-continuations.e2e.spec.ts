@@ -1,21 +1,13 @@
-import {getRepositoryToken} from '@nestjs/typeorm';
 import type {RecurringSeries} from '@wisp/contracts';
 import {DataSource} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
-import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
 import {RecurringContinuationUnlink} from '@modules/banking/recurring/recurring-continuation-unlink.entity';
-import {RecurringSeriesHide} from '@modules/banking/recurring/recurring-series-hide.entity';
-import {
-	RECURRING_DETECTION_RULES_VERSION,
-	RecurringSeriesService,
-} from '@modules/banking/recurring/recurring-series.service';
+import {RECURRING_DETECTION_RULES_VERSION} from '@modules/banking/recurring/recurring-series.service';
 import {RecurringSnapshot} from '@modules/banking/recurring/recurring-snapshot.entity';
-import {ReportScopeService} from '@modules/banking/reports/report-scope.service';
 
 import {getApp} from '../../setup/e2e.setup';
 import {bankRow} from '../../utils/bank-rows';
-import {bankingRepositories} from '../../utils/banking-repositories';
 import {listenOnLoopback} from '../../utils/http-server';
 import {deleteStoredRow} from '../../utils/named-rows';
 import {createOwner} from '../../utils/owner';
@@ -27,6 +19,7 @@ import {
 	monthly,
 	paymentsOf,
 	recurringOf,
+	restartedRecurringSeries,
 	storedRows,
 } from '../../utils/recurring-utils';
 import {refusal} from '../../utils/refusal';
@@ -324,14 +317,7 @@ describe('Recurring series continuations', () => {
 				RECURRING_DETECTION_RULES_VERSION,
 			);
 			const account = await dataSource.getRepository(Account).findOneByOrFail({id: owner.id});
-			const restarted = new RecurringSeriesService(
-				bankingRepositories().transactionRows,
-				app.get(getRepositoryToken(RecurringSeriesHide)),
-				app.get(getRepositoryToken(RecurringContinuationUnlink)),
-				snapshots,
-				app.get(MerchantLogoService),
-				app.get(ReportScopeService),
-			);
+			const restarted = restartedRecurringSeries();
 			expect((await restarted.list(account, asOf)).expenses).toEqual(split);
 
 			const [next] = await owner.pay(rentUnderNewName([due]));

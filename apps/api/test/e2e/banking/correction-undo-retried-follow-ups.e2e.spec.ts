@@ -95,11 +95,12 @@ describe('Undo a correction whose follow-up is retried', () => {
 	])('changes nothing on a retry once the correction is $gone', async ({hoursLater, recorded}) => {
 		const {agent, ids, stored} = await seedFollowUp();
 		const before = await stored();
-		const {retry} = await refuseFollowUpOf(ids.follower);
+		const {refusedJob, retry} = await refuseFollowUpOf(ids.follower);
 		const saved = await agent
 			.patch(`/bank-transactions/${ids.corrected}/category`)
 			.send({category: 'TRAVEL', applyToTransactionIds: [ids.follower]})
 			.expect(200);
+		await refusedJob();
 		await agent.post(undoPath(saved.body.undoId)).expect(200, {restored: 0, skipped: 0});
 		const now = jest.spyOn(getApp().get(Clock), 'now');
 		try {
@@ -119,11 +120,12 @@ describe('Undo a correction whose follow-up is retried', () => {
 		{past: 'a newer correction of its merchant', newer: 'HEALTH', follower: 'HEALTH'},
 	] as const)('applies a retried follow-up, unrecorded, once $past is past its hour', async ({newer, follower}) => {
 		const {agent, ids, read} = await seedFollowUp();
-		const {retry} = await refuseFollowUpOf(ids.follower);
+		const {refusedJob, retry} = await refuseFollowUpOf(ids.follower);
 		const saved = await agent
 			.patch(`/bank-transactions/${ids.corrected}/category`)
 			.send({category: 'TRAVEL', applyToTransactionIds: [ids.follower]})
 			.expect(200);
+		await refusedJob();
 		if (newer)
 			await agent.patch(`/bank-transactions/${ids.corrected}/category`).send({category: newer}).expect(200);
 		const now = jest.spyOn(getApp().get(Clock), 'now');
@@ -144,11 +146,12 @@ describe('Undo a correction whose follow-up is retried', () => {
 	])('keeps a newer correction of $newer whole when an older follow-up is retried', async ({row, follower}) => {
 		const {agent, ids, read, stored} = await seedFollowUp();
 		const before = await stored();
-		const {retry} = await refuseFollowUpOf(ids.follower);
+		const {refusedJob, retry} = await refuseFollowUpOf(ids.follower);
 		await agent
 			.patch(`/bank-transactions/${ids.corrected}/category`)
 			.send({category: 'TRAVEL', applyToTransactionIds: [ids.follower]})
 			.expect(200);
+		await refusedJob();
 		const newer = await agent
 			.patch(`/bank-transactions/${ids[row]}/category`)
 			.send({category: 'HEALTH'})
@@ -172,11 +175,12 @@ describe('Undo a correction whose follow-up is retried', () => {
 	it('holds the sync lease of every bank it restores, at a bank where a retry recorded a row while it waited', async () => {
 		const {owner, agent, main, other, dataSource} = await ownerWithTwoBanks();
 		const before = {...(await main.stored()), ...(await other.stored())};
-		const {startRetry} = await refuseFollowUpOf(other.ids.follower);
+		const {refusedJob, startRetry} = await refuseFollowUpOf(other.ids.follower);
 		const saved = await agent
 			.patch(`/bank-transactions/${main.ids.corrected}/category`)
 			.send({category: 'TRAVEL', applyToTransactionIds: [other.ids.follower]})
 			.expect(200);
+		await refusedJob();
 		const endSync = await holdSyncLease(other.connectionId);
 		const releaseOwner = await holdRow(dataSource, 'accounts', owner.id);
 		try {

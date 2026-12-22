@@ -1,3 +1,4 @@
+import {getRepositoryToken} from '@nestjs/typeorm';
 import type {
 	BankTransactionRecurring,
 	RecurringExpectedPayments,
@@ -12,8 +13,15 @@ import type TestAgent from 'supertest/lib/agent';
 import {In} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {MerchantLogoService} from '@modules/banking/merchant-logos/merchant-logo.service';
+import {RecurringContinuationUnlink} from '@modules/banking/recurring/recurring-continuation-unlink.entity';
+import {RecurringSeriesHide} from '@modules/banking/recurring/recurring-series-hide.entity';
+import {RecurringSeriesService} from '@modules/banking/recurring/recurring-series.service';
+import {RecurringSnapshot} from '@modules/banking/recurring/recurring-snapshot.entity';
+import {ReportScopeService} from '@modules/banking/reports/report-scope.service';
 import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 
+import {getApp} from '../setup/e2e.setup';
 import {connectBank, mockBankProvider, synchronizeDue} from './bank-provider';
 import {bankRow, createOwnerReportingIn, named} from './bank-rows';
 import {bankingRepositories} from './banking-repositories';
@@ -172,4 +180,16 @@ export async function paymentsOf(ids: readonly string[]) {
 		const {id, transactionDate, bookingDate, amount, currency} = stored.find((row) => row.id === wanted)!;
 		return {id, transactionDate, bookingDate, amount, currency};
 	});
+}
+
+export function restartedRecurringSeries(): RecurringSeriesService {
+	const app = getApp();
+	return new RecurringSeriesService(
+		bankingRepositories().transactionRows,
+		app.get(getRepositoryToken(RecurringSeriesHide)),
+		app.get(getRepositoryToken(RecurringContinuationUnlink)),
+		app.get(getRepositoryToken(RecurringSnapshot)),
+		app.get(MerchantLogoService),
+		app.get(ReportScopeService),
+	);
 }
