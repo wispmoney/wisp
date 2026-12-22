@@ -7,10 +7,12 @@ import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
 import {REDIS} from '@core/redis/redis.constants';
+import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankConnectionCallbackResult} from '@modules/banking/connections/bank-connection-callback-result';
 import {BankingEncryptionService} from '@modules/banking/connections/banking-encryption.service';
+import {BankSyncRun} from '@modules/banking/sync/bank-sync-run.entity';
 import {BankingSyncService} from '@modules/banking/sync/banking-sync.service';
 import {EnableBankingClient} from '@modules/banking/sync/enable-banking.client';
 import type {
@@ -22,6 +24,7 @@ import type {
 import {getApp} from '../setup/e2e.setup';
 import {fetchedTransactions} from './banking-utils';
 import {TestOwner, createOwner, storeBankData} from './owner';
+import {waitFor} from './wait-utils';
 
 export const PROVIDER_BANK = {name: 'ABN AMRO', country: 'NL'};
 
@@ -102,6 +105,48 @@ export async function authorizeBank(agent: TestAgent, provider: BankProvider): P
 	const {name: aspspName, country: aspspCountry} = PROVIDER_BANK;
 	await agent.post('/bank-connections/authorize').send({aspspName, aspspCountry}).expect(201);
 	return provider.startAuthorization.mock.calls.at(-1)![0].state;
+}
+
+export function bankSession(
+	sessionId: string,
+	accounts: EnableBankingSession['accounts'],
+	consentValidUntil = '2030-01-01T00:00:00.000Z',
+): EnableBankingSession {
+	return {sessionId, consentValidUntil, aspsp: PROVIDER_BANK, accounts};
+}
+
+export function answerSession(provider: BankProvider, code: string, session: EnableBankingSession): void {
+	provider.sessionsByCode.set(code, session);
+	provider.accountIdsBySession.set(
+		session.sessionId,
+		session.accounts.flatMap(({uid}) => (uid ? [uid] : [])),
+	);
+}
+
+export async function connectThroughBank(agent: TestAgent, provider: BankProvider, session: EnableBankingSession) {
+	const state = await authorizeBank(agent, provider);
+	const code = `code-${session.sessionId}`;
+	answerSession(provider, code, session);
+	await returnFromBank({state, code}, 'connected');
+	return {state, code};
+}
+
+export function connectionsOf(accountId: Account['id'], status: BankConnection['status']) {
+	return getApp()
+		.get(DataSource)
+		.getRepository(BankConnection)
+		.find({where: {accountId, status}, order: {createdAt: 'ASC'}});
+}
+
+export function finishedSyncs(connectionId: BankConnection['id'], count = 1): Promise<BankSyncRun[]> {
+	return waitFor(
+		() =>
+			getApp()
+				.get(DataSource)
+				.getRepository(BankSyncRun)
+				.find({where: {bankConnection: {id: connectionId}, status: 'SUCCEEDED'}, order: {startedAt: 'ASC'}}),
+		(runs) => runs.length === count,
+	);
 }
 
 export function returnFromBank(query: Record<string, string | undefined>, result: BankConnectionCallbackResult) {
