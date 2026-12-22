@@ -14,7 +14,7 @@ import type {EnableBankingTransaction} from '@modules/banking/sync/enable-bankin
 import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
 import {BankProvider, connectBank, mockBankProvider, synchronizeDue} from '../../utils/bank-provider';
-import {bankRow} from '../../utils/bank-rows';
+import {bankRow, rowVersions} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
 import {fetchedTransactions} from '../../utils/banking-utils';
 import {importFile} from '../../utils/import-utils';
@@ -123,18 +123,10 @@ describe('Currency exchanges', () => {
 			});
 		}
 
-		// PostgreSQL: every write to a row gives it a new `xmin`.
-		const rowVersions = () =>
-			bankingRepositories()
-				.transactionRows.createQueryBuilder('row')
-				.select(['row.id AS "id"', 'row.xmin::text AS "version"'])
-				.whereInIds([debit, credit])
-				.orderBy('row.id')
-				.getRawMany();
-		const before = await rowVersions();
+		const before = await rowVersions([debit, credit]);
 		expect(before).toHaveLength(2);
 		await runJob({queue: BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE, job: RECOMPUTE_OWN_TRANSFERS_JOB});
-		expect(await rowVersions()).toEqual(before);
+		expect(await rowVersions([debit, credit])).toEqual(before);
 	});
 
 	it.each([

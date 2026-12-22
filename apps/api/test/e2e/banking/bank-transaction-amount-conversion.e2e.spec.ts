@@ -1,29 +1,35 @@
-import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {BankTransactionTotals, ReportingCurrency} from '@wisp/contracts';
+import type {
+	BankTransactionTotals,
+	ReportingCurrency,
+	TestBankAccountInput,
+	TestBankTransactionInput,
+} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
-import {DeepPartial, In, Repository} from 'typeorm';
+import {In, Repository} from 'typeorm';
 
-import {Account} from '@modules/account/account.entity';
-import {AccountService} from '@modules/account/account.service';
-import {BankTransactionAmountConversionService} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion.service';
+import {
+	BANK_TRANSACTION_AMOUNT_CONVERSION_JOB,
+	BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE,
+} from '@modules/banking/amount-conversion/bank-transaction-amount-conversion-queue.constants';
 import {BankTransactionFxRate} from '@modules/banking/amount-conversion/bank-transaction-fx-rate.entity';
-import {BankAccount} from '@modules/banking/bank-account.entity';
-import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
 
-import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
-import {
-	SESSION_TEST_ACCOUNT_EMAIL,
-	VERIFIED_ACCOUNT_EMAIL,
-	VERIFIED_ACCOUNT_PASSWORD,
-} from '../../../scripts/seed-data/seed.constants';
 import {syntheticEcbCsv} from '../../fixtures/ecb-rates.fixture';
-import {getApp, loginAgent} from '../../setup/e2e.setup';
+import {getApp} from '../../setup/e2e.setup';
+import {bankRow, createOwnerReportingIn, rowVersions} from '../../utils/bank-rows';
+import {bankingRepositories} from '../../utils/banking-repositories';
+import {runJob} from '../../utils/job-utils';
+import {createOwner} from '../../utils/owner';
+import {lockWaits, waitFor} from '../../utils/wait-utils';
 
 // ECB: publishes a day's rates around 16:00 Berlin time.
 const NOW = new Date('2026-09-09T15:00:00.000Z');
 const BEFORE_PUBLICATION = new Date('2026-09-09T08:00:00.000Z');
+
+const ECB_PATH = /\/D\.([A-Z]{3})\./;
+const WITHOUT_ECB_RATE = 'CHF';
+const AT_THE_DOLLAR_RATE = ['AUD', 'CAD', 'NZD'];
 
 const UNCONVERTED = {amountInBaseCurrency: null, baseAmountMethod: null, baseAmountRateDate: null};
 const same = (amountInBaseCurrency: string) => ({
@@ -37,445 +43,470 @@ const ecb = (amountInBaseCurrency: string, baseAmountRateDate: string) => ({
 	baseAmountRateDate,
 });
 
-describe('BankTransactionAmountConversionService', () => {
-	let app: INestApplication;
-	let fixtures: BankingFixtures;
-	let fxRates: Repository<BankTransactionFxRate>;
-	let accounts: Repository<Account>;
-	let owner: Account;
-	let otherOwner: Account;
-	let service: BankTransactionAmountConversionService;
-	let fetchSpy: jest.SpyInstance;
+async function convertAt(now: Date): Promise<void> {
+	jest.useFakeTimers({
+		now,
+		advanceTimers: true,
+		doNotFake: [
+			'clearImmediate',
+			'clearInterval',
+			'clearTimeout',
+			'hrtime',
+			'nextTick',
+			'performance',
+			'queueMicrotask',
+			'setImmediate',
+			'setInterval',
+			'setTimeout',
+		],
+	});
+	try {
+		await runJob({
+			queue: BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE,
+			job: BANK_TRANSACTION_AMOUNT_CONVERSION_JOB,
+		});
+	} finally {
+		jest.useRealTimers();
+	}
+}
+
+const fxRates = () => getApp().get<Repository<BankTransactionFxRate>>(getRepositoryToken(BankTransactionFxRate));
+
+// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the route stores no exchange rates, so the ones an earlier run fetched are set here.
+async function haveRates(currency: string, rates: Record<string, string>): Promise<void> {
+	await fxRates().upsert(
+		Object.entries(rates).map(([rateDate, rateToEur]) => ({currency, rateDate, rateToEur, provider: 'ECB'})),
+		['currency', 'rateDate'],
+	);
+}
+
+async function stored(...ids: string[]) {
+	const rows = await bankingRepositories().transactionRows.findBy({id: In(ids)});
+	return ids.map((id) => {
+		const {amountInBaseCurrency, baseAmountMethod, baseAmountRateDate} = rows.find((row) => row.id === id)!;
+		return {amountInBaseCurrency, baseAmountMethod, baseAmountRateDate};
+	});
+}
+
+async function createRows(
+	reportingCurrency: string,
+	account: Omit<TestBankAccountInput, 'transactions'>,
+	...transactions: TestBankTransactionInput[]
+): Promise<string[]> {
+	const {bankData} = await createOwnerReportingIn(reportingCurrency, [{accounts: [{...account, transactions}]}]);
+	return bankData[0].bankAccounts[0].transactionIds;
+}
+
+describe('Amount conversion', () => {
+	const network = globalThis.fetch;
 	let ecbRequests: Array<{currency: string; from: string; to: string}>;
 	let publishedThrough: string | null;
 	let holidays: Set<string>;
+	let beforeAnswer: (request: {currency: string; from: string}) => Promise<void>;
 
-	beforeAll(async () => {
-		app = getApp();
-		fixtures = new BankingFixtures(app);
-		fxRates = app.get(getRepositoryToken(BankTransactionFxRate));
-		accounts = app.get(getRepositoryToken(Account));
-		service = app.get(BankTransactionAmountConversionService);
-		const accountService = app.get(AccountService);
-		owner = (await accountService.findByEmail(VERIFIED_ACCOUNT_EMAIL))!;
-		otherOwner = (await accountService.findByEmail(SESSION_TEST_ACCOUNT_EMAIL))!;
-	});
-
-	beforeEach(async () => {
-		await fixtures.connections.createQueryBuilder().delete().execute();
-		await fxRates.clear();
-		await accounts
-			.createQueryBuilder()
-			.update()
-			.set({baseCurrency: null, baseCurrencyState: null, baseCurrencyRevision: 0, baseAmountsRevision: 0})
-			.execute();
+	beforeEach(() => {
 		ecbRequests = [];
 		publishedThrough = '2026-09-09';
 		holidays = new Set();
-		fetchSpy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-			const url = new URL(String(input));
-			const currency = url.pathname.split('/').at(-1)!.split('.')[1];
+		beforeAnswer = () => Promise.resolve();
+		jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+			const url = new URL(input instanceof Request ? input.url : input);
+			const currency = ECB_PATH.exec(url.pathname)?.[1];
+			if (!currency) return network(input, init);
 			const from = url.searchParams.get('startPeriod')!;
 			const to = url.searchParams.get('endPeriod')!;
 			ecbRequests.push({currency, from, to});
+			await beforeAnswer({currency, from});
 			if (!publishedThrough) return new Response('Service Unavailable', {status: 503});
+			const quoted = AT_THE_DOLLAR_RATE.includes(currency) ? 'USD' : 'GBP';
 			return new Response(
-				syntheticEcbCsv(currency, from, to < publishedThrough ? to : publishedThrough, holidays),
-				{
-					status: 200,
-				},
+				syntheticEcbCsv(
+					currency === WITHOUT_ECB_RATE ? currency : quoted,
+					from,
+					to < publishedThrough ? to : publishedThrough,
+					holidays,
+				),
 			);
 		});
 	});
 
-	afterEach(() => {
-		fetchSpy.mockRestore();
-	});
+	afterEach(() => jest.restoreAllMocks());
 
-	async function createBankAccount(account: Account, currency: string, overrides: Partial<BankAccount> = {}) {
-		const connection = await fixtures.createConnection(account);
-		return fixtures.createBankAccount(connection, {currency, ...overrides});
-	}
+	const requestsFor = (...currencies: string[]) => ecbRequests.filter(({currency}) => currencies.includes(currency));
 
-	function createRows(bankAccount: BankAccount, rows: DeepPartial<BankTransaction>[]) {
-		return fixtures.createTransactions(
-			bankAccount,
-			rows.map((row) => ({currency: bankAccount.currency, ...row})),
-		);
+	async function expectNothingLeftToConvert(currency: string, ids: string[]) {
+		const before = await rowVersions(ids);
+		ecbRequests = [];
+		await convertAt(NOW);
+		expect(await rowVersions(ids)).toEqual(before);
+		expect(requestsFor(currency)).toEqual([]);
 	}
 
 	describe('rate refresh for account currencies', () => {
 		it('fetches rates since the newest stored one for active foreign-currency accounts', async () => {
-			await createBankAccount(owner, 'EUR');
-			await createBankAccount(owner, 'USD');
-			await fxRates.save({currency: 'USD', rateDate: '2026-09-01', rateToEur: '1.2', provider: 'ECB'});
+			await createOwner({bankData: [{accounts: [{currency: 'EUR'}, {currency: 'SEK'}]}]});
+			await haveRates('SEK', {'2026-09-01': '1.2'});
 
-			await service.backfill(NOW);
+			await convertAt(NOW);
 
-			expect(ecbRequests).toEqual([{currency: 'USD', from: '2026-09-01', to: '2026-09-09'}]);
-			const latest = await fxRates.findOneByOrFail({currency: 'USD', rateDate: '2026-09-09'});
-			expect(latest.rateToEur).toBe('1.250000000000');
+			expect(requestsFor('SEK')).toEqual([{currency: 'SEK', from: '2026-09-01', to: '2026-09-09'}]);
+			const latest = await fxRates().findOneByOrFail({currency: 'SEK', rateDate: '2026-09-09'});
+			expect(latest.rateToEur).toBe('0.800000000000');
 		});
 
 		it('fetches a recent window for a currency without any stored rate', async () => {
-			await createBankAccount(otherOwner, 'GBP');
+			await createOwner({bankData: [{accounts: [{currency: 'NOK'}]}]});
 
-			await service.backfill(NOW);
+			await convertAt(NOW);
 
-			expect(ecbRequests).toEqual([{currency: 'GBP', from: '2026-09-02', to: '2026-09-09'}]);
+			expect(requestsFor('NOK')).toEqual([{currency: 'NOK', from: '2026-09-02', to: '2026-09-09'}]);
 		});
 
 		it('does not fetch for up-to-date, EUR-only or inactive accounts', async () => {
-			await createBankAccount(owner, 'EUR');
-			await createBankAccount(owner, 'USD');
-			await createBankAccount(owner, 'RON', {isActive: false});
-			await fxRates.save({currency: 'USD', rateDate: '2026-09-09', rateToEur: '1.2', provider: 'ECB'});
+			await createOwner({
+				bankData: [{accounts: [{currency: 'EUR'}, {currency: 'DKK'}, {currency: 'PLN', isActive: false}]}],
+			});
+			await haveRates('DKK', {'2026-09-09': '1.2'});
 
-			await service.backfill(NOW);
+			await convertAt(NOW);
 
-			expect(ecbRequests).toEqual([]);
+			expect(requestsFor('EUR', 'DKK', 'PLN')).toEqual([]);
 		});
 	});
 
 	describe('conversion', () => {
-		async function stored(id: string) {
-			const {amountInBaseCurrency, baseAmountMethod, baseAmountRateDate} =
-				await fixtures.transactions.findOneByOrFail({id});
-			return {amountInBaseCurrency, baseAmountMethod, baseAmountRateDate};
-		}
-
 		it('stores exact cents with how each amount was converted', async () => {
-			await accounts.update({id: owner.id}, {baseCurrency: 'EUR'});
-			const eurAccount = await createBankAccount(owner, 'EUR');
-			const gbpAccount = await createBankAccount(owner, 'GBP');
-			const [sameCurrency, instructed, weekday, saturday, transactionDateFirst, noRate, staleRate] =
-				await createRows(gbpAccount, [
-					{currency: 'EUR', amount: '-12.34500000', bookingDate: '2026-09-04'},
-					{amount: '-10.00', instructedAmount: '11.94', instructedCurrency: 'EUR', bookingDate: '2026-09-04'},
-					{amount: '-10.00', bookingDate: '2026-09-04'},
-					{amount: '-0.01', bookingDate: '2026-09-05'},
-					{amount: '20.00', transactionDate: '2026-09-05', bookingDate: '2026-09-07'},
-					{amount: '-10.00', currency: 'CHF', bookingDate: '2026-09-04'},
-					{amount: '-10.00', currency: 'NOK', bookingDate: '2026-09-04'},
-				]);
-			const [eurRow] = await createRows(eurAccount, [{amount: '-1.005', bookingDate: '2026-09-04'}]);
-			await fxRates.save({currency: 'NOK', rateDate: '2026-08-25', rateToEur: '11.5', provider: 'ECB'});
+			const {bankData} = await createOwnerReportingIn('EUR', [
+				{
+					accounts: [
+						{
+							currency: 'GBP',
+							transactions: [
+								bankRow('2026-09-04', '-12.34500000', {currency: 'EUR'}),
+								bankRow('2026-09-04', '-10.00', {instructedAmount: '11.94', instructedCurrency: 'EUR'}),
+								bankRow('2026-09-04', '-10.00'),
+								bankRow('2026-09-05', '-0.01'),
+								bankRow('2026-09-07', '20.00', {transactionDate: '2026-09-05'}),
+								bankRow('2026-09-04', '-10.00', {currency: WITHOUT_ECB_RATE}),
+							],
+						},
+						{currency: 'EUR', transactions: [bankRow('2026-09-04', '-1.005')]},
+					],
+				},
+			]);
 
-			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 8, converted: 6});
+			await convertAt(NOW);
 
-			expect(await stored(sameCurrency.id)).toEqual(same('-12.35'));
-			expect(await stored(eurRow.id)).toEqual(same('-1.01'));
-			expect(await stored(instructed.id)).toEqual({
-				amountInBaseCurrency: '-11.94',
-				baseAmountMethod: 'INSTRUCTED',
-				baseAmountRateDate: null,
-			});
-			expect(await stored(weekday.id)).toEqual(ecb('-12.50', '2026-09-04'));
-			expect(await stored(saturday.id)).toEqual(ecb('-0.01', '2026-09-04'));
-			expect(await stored(transactionDateFirst.id)).toEqual(ecb('25.00', '2026-09-04'));
-			expect(await stored(noRate.id)).toEqual(UNCONVERTED);
-			expect(await stored(staleRate.id)).toEqual(UNCONVERTED);
+			const [gbpAccount, eurAccount] = bankData[0].bankAccounts;
+			expect(await stored(...gbpAccount.transactionIds)).toEqual([
+				same('-12.35'),
+				{amountInBaseCurrency: '-11.94', baseAmountMethod: 'INSTRUCTED', baseAmountRateDate: null},
+				ecb('-12.50', '2026-09-04'),
+				ecb('-0.01', '2026-09-04'),
+				ecb('25.00', '2026-09-04'),
+				UNCONVERTED,
+			]);
+			expect(await stored(...eurAccount.transactionIds)).toEqual([same('-1.01')]);
+		});
+
+		it('leaves an amount unconverted while the newest rate is more than a week older than the row', async () => {
+			const [row] = await createRows('EUR', {currency: 'HUF'}, bankRow('2026-09-04', '-10.00'));
+			await haveRates('HUF', {'2026-08-25': '11.5'});
+			publishedThrough = null;
+
+			await convertAt(NOW);
+
+			expect(requestsFor('HUF')).not.toEqual([]);
+			expect(await stored(row)).toEqual([UNCONVERTED]);
 		});
 
 		it('links same-day currency exchanges once their amounts are converted', async () => {
-			await accounts.update({id: owner.id}, {baseCurrency: 'EUR'});
-			const connection = await fixtures.createConnection(owner, {aspspName: 'Revolut'});
-			const [eurAccount, usdAccount] = await fixtures.createBankAccounts(connection, [
-				{currency: 'EUR'},
-				{currency: 'USD'},
+			const exchanged = {description: 'Exchanged to CAD', category: null};
+			const {bankData} = await createOwnerReportingIn('EUR', [
+				{
+					accounts: [
+						{
+							currency: 'EUR',
+							transactions: [
+								bankRow('2026-09-04', '-100.00', exchanged),
+								bankRow('2026-09-04', '-20.00', exchanged),
+							],
+						},
+						{
+							currency: 'CAD',
+							transactions: [
+								bankRow('2026-09-04', '25.10', exchanged),
+								bankRow('2026-09-04', '124.50', exchanged),
+							],
+						},
+					],
+				},
 			]);
-			const exchange = {
-				bookingDate: '2026-09-04',
-				description: 'Exchanged to USD',
-				financialEventType: 'CURRENCY_EXCHANGE',
-				financialEventSource: 'RULE',
-			} as const;
-			const [largeDebit, smallDebit] = await createRows(eurAccount, [
-				{...exchange, amount: '-100.00', creditDebitIndicator: 'DBIT'},
-				{...exchange, amount: '-20.00', creditDebitIndicator: 'DBIT'},
-			]);
-			const [smallCredit, largeCredit] = await createRows(usdAccount, [
-				{...exchange, amount: '25.10', creditDebitIndicator: 'CRDT'},
-				{...exchange, amount: '124.50', creditDebitIndicator: 'CRDT'},
-			]);
-			const counterpartOf = async (id: string) =>
-				(await fixtures.transactions.findOneByOrFail({id})).currencyExchangeCounterpartId;
+			const [[largeDebit, smallDebit], [smallCredit, largeCredit]] = bankData[0].bankAccounts.map(
+				({transactionIds}) => transactionIds,
+			);
+			const counterparts = async () => {
+				const rows = await bankingRepositories().transactionRows.findBy({
+					id: In([largeDebit, smallDebit, smallCredit, largeCredit]),
+				});
+				return Object.fromEntries(rows.map((row) => [row.id, row.currencyExchangeCounterpartId]));
+			};
+			const linkedBySize = {
+				[largeDebit]: largeCredit,
+				[largeCredit]: largeDebit,
+				[smallDebit]: smallCredit,
+				[smallCredit]: smallDebit,
+			};
+			expect(await counterparts()).not.toEqual(linkedBySize);
 
-			await service.backfill(NOW);
+			await convertAt(NOW);
 
-			expect(await counterpartOf(largeDebit.id)).toBe(largeCredit.id);
-			expect(await counterpartOf(largeCredit.id)).toBe(largeDebit.id);
-			expect(await counterpartOf(smallDebit.id)).toBe(smallCredit.id);
-			expect(await counterpartOf(smallCredit.id)).toBe(smallDebit.id);
+			expect(await counterparts()).toEqual(linkedBySize);
 		});
 
 		it("converts through EUR into each owner's own base currency", async () => {
-			await accounts.update({id: owner.id}, {baseCurrency: 'EUR'});
-			await accounts.update({id: otherOwner.id}, {baseCurrency: 'USD'});
-			const [ownerRow] = await createRows(await createBankAccount(owner, 'GBP'), [
-				{amount: '-10.00', bookingDate: '2026-09-04'},
-			]);
-			const [otherRow] = await createRows(await createBankAccount(otherOwner, 'GBP'), [
-				{amount: '-10.00', bookingDate: '2026-09-04'},
-			]);
+			const row = bankRow('2026-09-04', '-10.00');
+			const [ownerRow] = await createRows('EUR', {currency: 'CZK'}, row);
+			const [otherRow] = await createRows('AUD', {currency: 'CZK'}, row);
 
-			await service.backfill(NOW);
+			await convertAt(NOW);
 
-			expect(await stored(ownerRow.id)).toEqual(ecb('-12.50', '2026-09-04'));
-			expect(await stored(otherRow.id)).toEqual(ecb('-15.63', '2026-09-04'));
+			expect(await stored(ownerRow, otherRow)).toEqual([
+				ecb('-12.50', '2026-09-04'),
+				ecb('-15.63', '2026-09-04'),
+			]);
 		});
 
 		it('leaves amounts unconverted while the owner has no reporting currency', async () => {
-			const connection = await fixtures.createConnection(otherOwner);
-			const [gbpAccount] = await fixtures.createBankAccounts(connection, [{currency: 'GBP'}, {currency: 'EUR'}]);
-			const [row] = await createRows(gbpAccount, [{amount: '-10.00', bookingDate: '2026-09-04'}]);
+			const {agent, bankData} = await createOwner({
+				bankData: [
+					{
+						accounts: [
+							{currency: 'TRY', transactions: [bankRow('2026-09-04', '-10.00')]},
+							{currency: 'EUR'},
+						],
+					},
+				],
+			});
 
-			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 0, converted: 0});
+			await convertAt(NOW);
 
-			expect((await accounts.findOneByOrFail({id: otherOwner.id})).baseCurrency).toBeNull();
-			expect(await stored(row.id)).toEqual(UNCONVERTED);
+			expect((await agent.get('/reporting-currency').expect(200)).body).toMatchObject({currency: null});
+			expect(await stored(...bankData[0].bankAccounts[0].transactionIds)).toEqual([UNCONVERTED]);
 		});
 
 		it("counts a row with the newest rate until its day's own is published, then converts it again", async () => {
-			await accounts.update({id: owner.id}, {baseCurrency: 'EUR'});
-			const [today, yesterday, saturday] = await createRows(await createBankAccount(owner, 'GBP'), [
-				{amount: '-10.00', bookingDate: '2026-09-09'},
-				{amount: '-10.00', bookingDate: '2026-09-08'},
-				{amount: '-10.00', bookingDate: '2026-09-05'},
-			]);
+			const ids = await createRows(
+				'EUR',
+				{currency: 'BRL'},
+				bankRow('2026-09-09', '-10.00'),
+				bankRow('2026-09-08', '-10.00'),
+				bankRow('2026-09-05', '-10.00'),
+			);
 			publishedThrough = '2026-09-08';
 
-			await expect(service.backfill(BEFORE_PUBLICATION)).resolves.toEqual({scanned: 3, converted: 3});
-			expect(await stored(today.id)).toEqual(ecb('-12.50', '2026-09-08'));
-			expect(await stored(yesterday.id)).toEqual(ecb('-12.50', '2026-09-08'));
-			expect(await stored(saturday.id)).toEqual(ecb('-12.50', '2026-09-04'));
+			await convertAt(BEFORE_PUBLICATION);
+			const standIn = [ecb('-12.50', '2026-09-08'), ecb('-12.50', '2026-09-08'), ecb('-12.50', '2026-09-04')];
+			expect(await stored(...ids)).toEqual(standIn);
 
 			ecbRequests = [];
-			await expect(service.backfill(BEFORE_PUBLICATION)).resolves.toEqual({scanned: 1, converted: 0});
-			expect(ecbRequests).toEqual([]);
+			const converted = await rowVersions(ids);
+			await convertAt(BEFORE_PUBLICATION);
+			expect(requestsFor('BRL')).toEqual([]);
+			expect(await rowVersions(ids)).toEqual(converted);
 
-			await fxRates.save({currency: 'GBP', rateDate: '2026-09-09', rateToEur: '0.5', provider: 'ECB'});
-			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 1, converted: 1});
-			expect(await stored(today.id)).toEqual(ecb('-20.00', '2026-09-09'));
-			expect(await stored(yesterday.id)).toEqual(ecb('-12.50', '2026-09-08'));
-			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 0, converted: 0});
+			await haveRates('BRL', {'2026-09-09': '0.5'});
+			await convertAt(NOW);
+			expect(await stored(...ids)).toEqual([ecb('-20.00', '2026-09-09'), ...standIn.slice(1)]);
+			await expectNothingLeftToConvert('BRL', ids);
 		});
 
 		it('counts a row with the newest stored rate while ECB is unavailable', async () => {
-			await accounts.update({id: owner.id}, {baseCurrency: 'EUR'});
-			const [row] = await createRows(await createBankAccount(owner, 'GBP'), [
-				{amount: '-10.00', bookingDate: '2026-09-05'},
-			]);
-			await fxRates.save({currency: 'GBP', rateDate: '2026-09-03', rateToEur: '0.8', provider: 'ECB'});
+			const [row] = await createRows('EUR', {currency: 'HKD'}, bankRow('2026-09-05', '-10.00'));
+			await haveRates('HKD', {'2026-09-03': '0.8'});
 			publishedThrough = null;
 
-			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 1, converted: 1});
-			expect(await stored(row.id)).toEqual(ecb('-12.50', '2026-09-03'));
+			await convertAt(NOW);
+
+			expect(await stored(row)).toEqual([ecb('-12.50', '2026-09-03')]);
 		});
 
 		it('corrects a row once either of its two rates is published, whichever came first', async () => {
-			await accounts.update({id: owner.id}, {baseCurrency: 'USD'});
-			await accounts.update({id: otherOwner.id}, {baseCurrency: 'GBP'});
-			const [gbpRow] = await createRows(await createBankAccount(owner, 'GBP'), [
-				{amount: '-10.00', bookingDate: '2026-09-09'},
-			]);
-			const [usdRow] = await createRows(await createBankAccount(otherOwner, 'USD'), [
-				{amount: '-10.00', bookingDate: '2026-09-09'},
-			]);
-			await fxRates.save([
-				{currency: 'GBP', rateDate: '2026-09-09', rateToEur: '0.8', provider: 'ECB'},
-				{currency: 'USD', rateDate: '2026-09-08', rateToEur: '1.25', provider: 'ECB'},
-			]);
+			const today = bankRow('2026-09-09', '-10.00');
+			const [ilsRow] = await createRows('NZD', {currency: 'ILS'}, today);
+			const [nzdRow] = await createRows('ILS', {currency: 'NZD'}, today);
+			await haveRates('ILS', {'2026-09-09': '0.8'});
+			await haveRates('NZD', {'2026-09-08': '1.25'});
 			publishedThrough = null;
 
-			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 2, converted: 2});
-			expect(await stored(gbpRow.id)).toEqual(ecb('-15.63', '2026-09-08'));
-			expect(await stored(usdRow.id)).toEqual(ecb('-6.40', '2026-09-08'));
-			await expect(service.backfill(NOW)).resolves.toMatchObject({converted: 0});
+			await convertAt(NOW);
+			const standIn = [ecb('-15.63', '2026-09-08'), ecb('-6.40', '2026-09-08')];
+			expect(await stored(ilsRow, nzdRow)).toEqual(standIn);
+			const converted = await rowVersions([ilsRow, nzdRow]);
+			await convertAt(NOW);
+			expect(await rowVersions([ilsRow, nzdRow])).toEqual(converted);
 
-			await fxRates.save({currency: 'USD', rateDate: '2026-09-09', rateToEur: '1.5', provider: 'ECB'});
-			await expect(service.backfill(NOW)).resolves.toMatchObject({converted: 2});
-			expect(await stored(gbpRow.id)).toEqual(ecb('-18.75', '2026-09-09'));
-			expect(await stored(usdRow.id)).toEqual(ecb('-5.33', '2026-09-09'));
-			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 0, converted: 0});
+			await haveRates('NZD', {'2026-09-09': '1.5'});
+			await convertAt(NOW);
+			expect(await stored(ilsRow, nzdRow)).toEqual([ecb('-18.75', '2026-09-09'), ecb('-5.33', '2026-09-09')]);
+			await expectNothingLeftToConvert('NZD', [ilsRow, nzdRow]);
 		});
 
 		it("corrects a stand-in once its day's rate is out, however old the row and also for an inactive account", async () => {
-			await accounts.update({id: owner.id}, {baseCurrency: 'EUR'});
-			const [row] = await createRows(await createBankAccount(owner, 'GBP', {isActive: false}), [
-				{amount: '-10.00', bookingDate: '2026-08-20'},
-			]);
-			await fxRates.save({currency: 'GBP', rateDate: '2026-08-19', rateToEur: '0.5', provider: 'ECB'});
+			const [row] = await createRows('EUR', {currency: 'KRW', isActive: false}, bankRow('2026-08-20', '-10.00'));
+			await haveRates('KRW', {'2026-08-19': '0.5'});
 			publishedThrough = null;
-			await expect(service.backfill(NOW)).resolves.toMatchObject({converted: 1});
-			expect(await stored(row.id)).toEqual(ecb('-20.00', '2026-08-19'));
+			await convertAt(NOW);
+			expect(await stored(row)).toEqual([ecb('-20.00', '2026-08-19')]);
 
 			publishedThrough = '2026-09-09';
-			await expect(service.backfill(NOW)).resolves.toMatchObject({converted: 1});
-			expect(await stored(row.id)).toEqual(ecb('-12.50', '2026-08-20'));
-			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 0, converted: 0});
+			await convertAt(NOW);
+			expect(await stored(row)).toEqual([ecb('-12.50', '2026-08-20')]);
+			await expectNothingLeftToConvert('KRW', [row]);
 		});
 
 		it('uses the previous publication for an ECB holiday once a later one is out', async () => {
-			await accounts.update({id: owner.id}, {baseCurrency: 'EUR'});
-			const [holiday, unpublished] = await createRows(await createBankAccount(owner, 'GBP'), [
-				{amount: '-10.00', bookingDate: '2026-09-03'},
-				{amount: '-10.00', bookingDate: '2026-09-08'},
-			]);
-			await fxRates.save(
-				['2026-08-31', '2026-09-01', '2026-09-02', '2026-09-04', '2026-09-07'].map((rateDate) => ({
-					currency: 'GBP',
-					rateDate,
-					rateToEur: rateDate === '2026-09-02' ? '0.5' : '0.8',
-					provider: 'ECB',
-				})),
+			const [holiday, unpublished] = await createRows(
+				'EUR',
+				{currency: 'MXN'},
+				bankRow('2026-09-03', '-10.00'),
+				bankRow('2026-09-08', '-10.00'),
 			);
+			await haveRates('MXN', {
+				'2026-08-31': '0.8',
+				'2026-09-01': '0.8',
+				'2026-09-02': '0.5',
+				'2026-09-04': '0.8',
+				'2026-09-07': '0.8',
+			});
 			publishedThrough = null;
 
-			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 2, converted: 2});
-			expect(await stored(holiday.id)).toEqual(ecb('-20.00', '2026-09-02'));
-			expect(await stored(unpublished.id)).toEqual(ecb('-12.50', '2026-09-07'));
-			await fxRates.save({currency: 'GBP', rateDate: '2026-09-08', rateToEur: '0.8', provider: 'ECB'});
-			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 1, converted: 1});
-			expect(await stored(holiday.id)).toEqual(ecb('-20.00', '2026-09-02'));
+			await convertAt(NOW);
+			expect(await stored(holiday, unpublished)).toEqual([
+				ecb('-20.00', '2026-09-02'),
+				ecb('-12.50', '2026-09-07'),
+			]);
+			const settled = await rowVersions([holiday]);
+
+			await haveRates('MXN', {'2026-09-08': '0.8'});
+			await convertAt(NOW);
+			expect(await stored(holiday, unpublished)).toEqual([
+				ecb('-20.00', '2026-09-02'),
+				ecb('-12.50', '2026-09-08'),
+			]);
+			expect(await rowVersions([holiday])).toEqual(settled);
 		});
 
 		it('does not fetch a range that is already stored without gaps', async () => {
-			await accounts.update({id: owner.id}, {baseCurrency: 'EUR'});
-			const [row] = await createRows(await createBankAccount(owner, 'GBP'), [
-				{amount: '-10.00', bookingDate: '2026-09-01'},
-			]);
+			const [row] = await createRows('EUR', {currency: 'SGD'}, bankRow('2026-09-01', '-10.00'));
 			const weekdays = [
 				...['2026-08-24', '2026-08-25', '2026-08-26', '2026-08-27', '2026-08-28'],
 				...['2026-08-31', '2026-09-01', '2026-09-02', '2026-09-03', '2026-09-04'],
 				...['2026-09-07', '2026-09-08', '2026-09-09'],
 			];
-			await fxRates.save(
-				weekdays.map((rateDate) => ({currency: 'GBP', rateDate, rateToEur: '0.8', provider: 'ECB'})),
-			);
+			await haveRates('SGD', Object.fromEntries(weekdays.map((rateDate) => [rateDate, '0.8'])));
 
-			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 1, converted: 1});
-			expect(ecbRequests).toEqual([]);
-			expect(await stored(row.id)).toMatchObject({amountInBaseCurrency: '-12.50'});
+			await convertAt(NOW);
+
+			expect(requestsFor('SGD')).toEqual([]);
+			expect(await stored(row)).toEqual([ecb('-12.50', '2026-09-01')]);
 		});
 
 		it('converts a holiday row in a currency the rate refresh does not cover', async () => {
-			await accounts.update({id: owner.id}, {baseCurrency: 'EUR'});
-			const [row] = await createRows(await createBankAccount(owner, 'GBP', {isActive: false}), [
-				{amount: '-10.00', bookingDate: '2026-09-03'},
-			]);
+			const [row] = await createRows('EUR', {currency: 'THB', isActive: false}, bankRow('2026-09-03', '-10.00'));
 			holidays = new Set(['2026-09-03']);
 
-			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 1, converted: 1});
-			expect(ecbRequests).toEqual([{currency: 'GBP', from: '2026-08-27', to: '2026-09-09'}]);
-			expect(await stored(row.id)).toEqual(ecb('-12.50', '2026-09-02'));
+			await convertAt(NOW);
+
+			expect(requestsFor('THB')).toEqual([{currency: 'THB', from: '2026-08-27', to: '2026-09-09'}]);
+			expect(await stored(row)).toEqual([ecb('-12.50', '2026-09-02')]);
 		});
 
 		it('fetches rates again when the stored history has a gap', async () => {
-			await accounts.update({id: owner.id}, {baseCurrency: 'EUR'});
-			const [row] = await createRows(await createBankAccount(owner, 'GBP'), [
-				{amount: '-10.00', bookingDate: '2026-09-01'},
-			]);
-			await fxRates.save([
-				{currency: 'GBP', rateDate: '2026-08-14', rateToEur: '0.5', provider: 'ECB'},
-				{currency: 'GBP', rateDate: '2026-09-09', rateToEur: '0.8', provider: 'ECB'},
-			]);
+			const [row] = await createRows('EUR', {currency: 'ZAR'}, bankRow('2026-09-01', '-10.00'));
+			await haveRates('ZAR', {'2026-08-14': '0.5', '2026-09-09': '0.8'});
 
-			await service.backfill(NOW);
+			await convertAt(NOW);
 
-			expect(ecbRequests).toEqual([{currency: 'GBP', from: '2026-08-25', to: '2026-09-08'}]);
-			expect(await stored(row.id)).toEqual(ecb('-12.50', '2026-09-01'));
+			expect(requestsFor('ZAR')).toEqual([{currency: 'ZAR', from: '2026-08-25', to: '2026-09-08'}]);
+			expect(await stored(row)).toEqual([ecb('-12.50', '2026-09-01')]);
 		});
 
 		it('reconverts amounts stored without provenance', async () => {
-			await accounts.update({id: owner.id}, {baseCurrency: 'EUR'});
-			const [row] = await createRows(await createBankAccount(owner, 'GBP'), [
-				{amount: '-10.00', bookingDate: '2026-09-04', amountInBaseCurrency: '-11.76'},
-			]);
+			const [row] = await createRows('EUR', {currency: 'PHP'}, bankRow('2026-09-04', '-10.00'));
+			// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": every writer stores how it converted an amount, so one without it is set here.
+			await bankingRepositories().transactionRows.update(row, {amountInBaseCurrency: '-11.76'});
+			expect(await stored(row)).toEqual([{...UNCONVERTED, amountInBaseCurrency: '-11.76'}]);
 
-			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 1, converted: 1});
-			expect(await stored(row.id)).toEqual(ecb('-12.50', '2026-09-04'));
+			await convertAt(NOW);
+
+			expect(await stored(row)).toEqual([ecb('-12.50', '2026-09-04')]);
 		});
 
 		it('leaves already converted rows untouched', async () => {
-			await accounts.update({id: owner.id}, {baseCurrency: 'EUR'});
-			const [row] = await createRows(await createBankAccount(owner, 'GBP'), [
-				{
-					amount: '-10.00',
-					bookingDate: '2026-09-04',
-					amountInBaseCurrency: '-11.00',
-					baseAmountMethod: 'INSTRUCTED',
-				},
-			]);
+			const [row] = await createRows('EUR', {currency: 'MYR'}, bankRow('2026-09-04', '-10.00'));
+			await convertAt(NOW);
+			expect(await stored(row)).toEqual([ecb('-12.50', '2026-09-04')]);
+			await haveRates('MYR', {'2026-09-04': '0.5'});
 
-			await expect(service.backfill(NOW)).resolves.toEqual({scanned: 0, converted: 0});
-			expect(await stored(row.id)).toEqual({
-				amountInBaseCurrency: '-11.00',
-				baseAmountMethod: 'INSTRUCTED',
-				baseAmountRateDate: null,
-			});
+			await expectNothingLeftToConvert('MYR', [row]);
+
+			expect(await stored(row)).toEqual([ecb('-12.50', '2026-09-04')]);
 		});
 	});
 
 	describe('a change of reporting currency', () => {
-		let agent: TestAgent;
-		let writer: AccountHistoryWriterService;
-
-		beforeAll(async () => {
-			agent = await loginAgent(app.getHttpServer(), VERIFIED_ACCOUNT_EMAIL, VERIFIED_ACCOUNT_PASSWORD);
-			writer = app.get(AccountHistoryWriterService);
-		});
-
-		async function storedAmounts(ids: string[]) {
-			const rows = await fixtures.transactions.findBy({id: In(ids)});
-			return ids.map((id) => {
-				const {amountInBaseCurrency, baseAmountMethod, baseAmountRateDate} = rows.find((row) => row.id === id)!;
-				return {amountInBaseCurrency, baseAmountMethod, baseAmountRateDate};
-			});
-		}
-
-		async function readiness() {
+		async function readiness(agent: TestAgent) {
 			const {currency, recalculating} = (await agent.get('/reporting-currency').expect(200))
 				.body as ReportingCurrency;
 			const totals = (await agent.get('/bank-transactions/totals').expect(200)).body as BankTransactionTotals;
 			return {currency, recalculating, totals};
 		}
 
-		async function eurOwnerWithHistory() {
-			await accounts.update({id: owner.id}, {baseCurrency: 'EUR', baseCurrencyState: 'CONFIRMED'});
-			const eurAccount = await createBankAccount(owner, 'EUR');
-			const gbpAccount = await createBankAccount(owner, 'GBP');
-			const categorized = {category: 'SHOPPING', categoryStatus: 'COMPLETED', categorySource: 'MANUAL'} as const;
-			const [eurDebit] = await createRows(eurAccount, [
-				{amount: '-10.00', bookingDate: '2026-09-04', ...categorized},
+		async function eurOwnerWithHistoryIn(currency: string) {
+			const {id, agent, bankData} = await createOwnerReportingIn('EUR', [
+				{
+					accounts: [
+						{currency: 'EUR', transactions: [bankRow('2026-09-04', '-10.00')]},
+						{
+							currency,
+							transactions: [
+								bankRow('2026-09-04', '-10.00'),
+								bankRow('2026-09-04', '20.00', {category: null}),
+								bankRow('2026-09-04', '-5.00', {currency: WITHOUT_ECB_RATE, category: null}),
+							],
+						},
+					],
+				},
 			]);
-			const [gbpDebit, gbpCredit, chfDebit] = await createRows(gbpAccount, [
-				{amount: '-10.00', bookingDate: '2026-09-04', ...categorized},
-				{amount: '20.00', creditDebitIndicator: 'CRDT', bookingDate: '2026-09-04'},
-				{amount: '-5.00', currency: 'CHF', bookingDate: '2026-09-04'},
-			]);
-			await service.backfill(NOW);
-			return {eurAccount, gbpAccount, ids: [eurDebit.id, gbpDebit.id, gbpCredit.id, chfDebit.id]};
+			const [{connectionId, bankAccounts}] = bankData;
+			return {
+				id,
+				agent,
+				connectionId,
+				foreignAccountId: bankAccounts[1].id,
+				ids: bankAccounts.flatMap(({transactionIds}) => transactionIds),
+			};
 		}
 
 		it('finishes a change after one pass even while ECB is unavailable, and converts the rest once it is back', async () => {
-			const {ids} = await eurOwnerWithHistory();
-			await fxRates.clear();
+			const {agent, ids} = await eurOwnerWithHistoryIn('INR');
 			publishedThrough = null;
 
-			await agent.put('/reporting-currency').send({currency: 'GBP'}).expect(200);
-			await service.backfill(NOW);
+			await agent.put('/reporting-currency').send({currency: 'INR'}).expect(200);
+			expect(await readiness(agent)).toMatchObject({currency: 'INR', recalculating: true});
+			await convertAt(NOW);
 
-			expect(await readiness()).toMatchObject({
-				currency: 'GBP',
+			expect(await readiness(agent)).toMatchObject({
+				currency: 'INR',
 				recalculating: false,
-				totals: {baseCurrency: 'GBP', spending: '10.00', income: '20.00', excluded: {missingBaseAmount: 2}},
+				totals: {baseCurrency: 'INR', spending: '10.00', income: '20.00', excluded: {missingBaseAmount: 2}},
 			});
 
 			publishedThrough = '2026-09-09';
-			await service.backfill(NOW);
+			await convertAt(NOW);
 
-			expect(await storedAmounts(ids)).toEqual([
+			expect(await stored(...ids)).toEqual([
 				ecb('-8.00', '2026-09-04'),
 				same('-10.00'),
 				same('20.00'),
@@ -484,18 +515,18 @@ describe('BankTransactionAmountConversionService', () => {
 		});
 
 		it('keeps a sync write that races a change from leaving amounts in the old currency', async () => {
-			const {gbpAccount} = await eurOwnerWithHistory();
+			const {id, agent, connectionId, foreignAccountId} = await eurOwnerWithHistoryIn('IDR');
+			const {accountRows, connectionRows, transactionRows} = bankingRepositories();
+			const bankAccount = await accountRows.findOneByOrFail({id: foreignAccountId});
+			const connection = await connectionRows.findOneByOrFail({id: connectionId});
+			const writer = getApp().get(AccountHistoryWriterService);
 			let commitSync!: () => void;
 			const syncHolds = new Promise<void>((resolve) => (commitSync = resolve));
 			let written!: () => void;
 			const rowWritten = new Promise<void>((resolve) => (written = resolve));
-			const {bankConnection: connection} = await fixtures.bankAccounts.findOneOrFail({
-				where: {id: gbpAccount.id},
-				relations: {bankConnection: true},
-			});
-			const sync = writer.write(owner.id, {}, async (write) => {
+			const sync = writer.write(id, {}, async (write) => {
 				await writer.recordBankFetch(write, {
-					bankAccount: gbpAccount,
+					bankAccount,
 					connection,
 					transactions: [
 						{
@@ -519,47 +550,45 @@ describe('BankTransactionAmountConversionService', () => {
 			let changed = false;
 			const change = agent
 				.put('/reporting-currency')
-				.send({currency: 'GBP'})
+				.send({currency: 'IDR'})
 				.expect(200)
 				.then(() => (changed = true));
-			await new Promise((resolve) => setTimeout(resolve, 300));
+			await waitFor(
+				() => lockWaits(transactionRows.manager.connection),
+				(waiting) => waiting > 0,
+			);
 			expect(changed).toBe(false);
 			commitSync();
 			await Promise.all([sync, change]);
 
-			const synced = await fixtures.transactions.findOneByOrFail({bankAccountId: gbpAccount.id, amount: '7.00'});
-			expect(await storedAmounts([synced.id])).toEqual([UNCONVERTED]);
+			const synced = await transactionRows.findOneByOrFail({bankAccountId: foreignAccountId, amount: '7.00'});
+			expect(await stored(synced.id)).toEqual([UNCONVERTED]);
 		});
 
 		it('discards a conversion pass that started before a change', async () => {
-			const {ids} = await eurOwnerWithHistory();
-			await fixtures.transactions.update({id: In(ids)}, {amountInBaseCurrency: null, baseAmountMethod: null});
+			const {agent, ids} = await eurOwnerWithHistoryIn('CNY');
 			let answerEcb!: () => void;
 			const ecbAnswered = new Promise<void>((resolve) => (answerEcb = resolve));
 			let asked!: () => void;
 			const ecbAsked = new Promise<void>((resolve) => (asked = resolve));
-			const respond = fetchSpy.getMockImplementation()!;
-			fetchSpy.mockImplementation(async (input: string) => {
-				if (new URL(input).searchParams.get('startPeriod')! < '2026-09-01') {
-					asked();
-					await ecbAnswered;
-				}
-				return respond(input);
-			});
-			await fxRates.clear();
+			beforeAnswer = async ({currency, from}) => {
+				if (currency !== 'CNY' || from >= '2026-09-01') return;
+				asked();
+				await ecbAnswered;
+			};
 
-			const pass = service.backfill(NOW);
+			const pass = convertAt(NOW);
 			await ecbAsked;
-			await agent.put('/reporting-currency').send({currency: 'GBP'}).expect(200);
+			await agent.put('/reporting-currency').send({currency: 'CNY'}).expect(200);
 			answerEcb();
 			await pass;
 
-			expect(await storedAmounts(ids)).toEqual([UNCONVERTED, same('-10.00'), same('20.00'), UNCONVERTED]);
-			expect(await readiness()).toMatchObject({currency: 'GBP', recalculating: true});
+			expect(await stored(...ids)).toEqual([UNCONVERTED, same('-10.00'), same('20.00'), UNCONVERTED]);
+			expect(await readiness(agent)).toMatchObject({currency: 'CNY', recalculating: true});
 
-			await service.backfill(NOW);
-			expect(await readiness()).toMatchObject({currency: 'GBP', recalculating: false});
-			expect((await storedAmounts(ids))[0]).toEqual(ecb('-8.00', '2026-09-04'));
+			await convertAt(NOW);
+			expect(await readiness(agent)).toMatchObject({currency: 'CNY', recalculating: false});
+			expect((await stored(...ids))[0]).toEqual(ecb('-8.00', '2026-09-04'));
 		});
 	});
 });
