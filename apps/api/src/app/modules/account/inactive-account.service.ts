@@ -50,6 +50,9 @@ const DUE_SQL = `
 	CROSS JOIN LATERAL (
 		SELECT GREATEST(a."lastVisitOn", a."inactivityCountsFrom", (
 			SELECT max((i."createdAt" AT TIME ZONE '${APP_TIME_ZONE}')::date) FROM bank_imports i WHERE i."accountId" = a."id"
+		), (
+			SELECT max((t."lastUsedAt" AT TIME ZONE '${APP_TIME_ZONE}')::date) FROM personal_access_tokens t
+			WHERE t."accountId" = a."id"
 		)) AS "unusedSince"
 	) u
 	CROSS JOIN LATERAL (
@@ -99,17 +102,22 @@ export class InactiveAccountService implements OnModuleInit {
 
 	async run(): Promise<void> {
 		const today = dateInAppTimeZone(this.clock.now());
-		const {rows: due} = await rawQuery<DueRow>(this.dataSource.manager, DUE_SQL, [today, null]);
 		let warned = 0;
 		let deleted = 0;
-		for (const row of due) {
-			if (row.step === 'delete') {
-				if (await this.delete(row.id, today)) deleted++;
-			} else if (row.step) {
+		for (const {id, step} of await this.due(today, null)) {
+			if (!step) continue;
+			const [row] = await this.due(today, id);
+			if (row?.step === 'delete') {
+				if (await this.delete(id)) deleted++;
+			} else if (row?.step) {
 				if (await this.warn(row, row.step, today)) warned++;
 			}
 		}
 		if (warned > 0 || deleted > 0) this.logger.log(`Warned ${warned} and deleted ${deleted} inactive accounts.`);
+	}
+
+	private async due(today: string, accountId: Account['id'] | null): Promise<DueRow[]> {
+		return (await rawQuery<DueRow>(this.dataSource.manager, DUE_SQL, [today, accountId])).rows;
 	}
 
 	private async warn(row: DueRow, step: 'first' | 'second', today: string): Promise<boolean> {
@@ -159,11 +167,7 @@ export class InactiveAccountService implements OnModuleInit {
 		}
 	}
 
-	private async delete(accountId: string, today: string): Promise<boolean> {
-		const {
-			rows: [still],
-		} = await rawQuery<DueRow>(this.dataSource.manager, DUE_SQL, [today, accountId]);
-		if (still?.step !== 'delete') return false;
+	private async delete(accountId: Account['id']): Promise<boolean> {
 		const account = await this.accountRepository.findOneBy({id: accountId});
 		if (!account) return false;
 		await this.accountDeletionService.remove(account, {farewell: false});
