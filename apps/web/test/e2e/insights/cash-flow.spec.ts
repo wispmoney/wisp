@@ -12,6 +12,7 @@ import {
 } from '../../data/home-bank-data.data';
 import {expect, test, transactionList} from '../../fixtures';
 import {holdRequests, rateLimited} from '../../utils/api-mocks';
+import {skipClock} from '../../utils/clock';
 import {
   choosePeriod,
   leftOverFigure,
@@ -641,7 +642,7 @@ test('past midnight into a new month, no figure of the month before stands under
     when: readsDecemberBalance,
   });
   try {
-    await page.clock.fastForward(60_000);
+    await skipClock(page, 60_000);
     await expect.poll(() => release.held.length).toBe(1);
     await expect(shownPeriod(page, 'December 2026')).toBeVisible();
     await expect(balanceSection).toHaveAttribute('aria-busy', 'true');
