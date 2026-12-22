@@ -421,33 +421,37 @@ describe('Merchant spending', () => {
 	});
 
 	it('counts a group’s transactions outside its totals once each: unconverted ones, and those left out or on a hidden account', async () => {
-		const {connection, bankAccount, agent} = await createBankingOwner(app, {baseCurrency: 'EUR'});
-		const hidden = await fixtures.createBankAccount(connection, {isHidden: true});
-		const bakery = {merchantKey: 'EXPENSE:example bakery', description: 'Example Bakery'};
-		const florist = {merchantKey: 'EXPENSE:example florist', description: 'Example Florist'};
-		const market = {merchantKey: 'EXPENSE:example market', description: 'Example Market'};
-		const income = {merchantKey: 'INCOME:example market', category: 'INCOME'} as const;
-		const refund = {merchantKey: 'INCOME:example bakery', category: 'REFUND'} as const;
-		await fixtures.createTransactions(bankAccount, [
-			bookedRow('2026-08-20', '-9.99', {...bakery, amountInBaseCurrency: null}),
-			bookedRow('2026-09-25', '4.00', {
-				...bakery,
-				...refund,
-				leftOutOfTotals: true,
-			}),
-			bookedRow('2026-10-02', '1.00', {...bakery, ...refund}),
-			bookedRow('2026-10-05', '-8.00', bakery),
-			bookedRow('2026-10-06', '-70.00', {...bakery, ownTransferEvidence: 'NAME'}),
-			bookedRow('2026-10-07', '-6.00', {...florist, leftOutOfTotals: true}),
-			bookedRow('2026-09-08', '50.00', {...market, ...income, leftOutOfTotals: true}),
-			bookedRow('2026-10-08', '100.00', {...market, ...income}),
-			bookedRow('2026-10-10', '12.00', {...market, ...income, category: 'REFUND'}),
-		]);
-		await fixtures.createTransactions(hidden, [
-			bookedRow('2026-09-02', '-20.00', {...bakery, leftOutOfTotals: true}),
-			bookedRow('2026-09-03', '-30.00', {...bakery, amountInBaseCurrency: null}),
-			bookedRow('2026-10-09', '-40.00', bakery),
-			bookedRow('2026-10-11', '-20.00', market),
+		const bakery = {description: 'Example Bakery'};
+		const florist = {description: 'Example Florist'};
+		const market = {description: 'Example Market'};
+		const {agent} = await createOwnerReportingIn('EUR', [
+			{
+				accounts: [
+					{
+						transactions: [
+							bankRow('2026-08-20', '-9.99', {...bakery, currency: 'CHF'}),
+							bankRow('2026-09-25', '4.00', {...bakery, category: 'REFUND', leftOutOfTotals: true}),
+							bankRow('2026-10-02', '1.00', {...bakery, category: 'REFUND'}),
+							bankRow('2026-10-05', '-8.00', bakery),
+							bankRow('2026-10-06', '-70.00', {...bakery, counterpartyIban: OTHER_EXAMPLE_IBAN}),
+							bankRow('2026-10-07', '-6.00', {...florist, leftOutOfTotals: true}),
+							bankRow('2026-09-08', '50.00', {...market, category: 'INCOME', leftOutOfTotals: true}),
+							bankRow('2026-10-08', '100.00', {...market, category: 'INCOME'}),
+							bankRow('2026-10-10', '12.00', {...market, category: 'REFUND'}),
+						],
+					},
+					{
+						iban: OTHER_EXAMPLE_IBAN,
+						hidden: true,
+						transactions: [
+							bankRow('2026-09-02', '-20.00', {...bakery, leftOutOfTotals: true}),
+							bankRow('2026-09-03', '-30.00', {...bakery, currency: 'CHF'}),
+							bankRow('2026-10-09', '-40.00', bakery),
+							bankRow('2026-10-11', '-20.00', market),
+						],
+					},
+				],
+			},
 		]);
 
 		const mixed = await agent.get(`/merchants/k_${md5('example bakery')}`).expect(200);
