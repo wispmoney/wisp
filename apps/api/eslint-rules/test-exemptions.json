@@ -73,11 +73,5 @@
 		"max-lines",
 		"no-restricted-imports",
 		"wisp/spy-seams"
-	],
-	"test/e2e/banking/bank-sync-runs.e2e.spec.ts": [
-		"jest/no-conditional-expect",
-		"max-lines",
-		"no-restricted-imports",
-		"wisp/spy-seams"
 	]
 }
