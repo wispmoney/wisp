@@ -1,6 +1,6 @@
 # E2E test helpers
 
-How a spec under `test/e2e` is written, and its shared helpers. Running specs, mocks and traps are in `docs/browser-and-e2e-testing.md`.
+Writing a spec under `test/e2e`, and its shared helpers. Running specs, mocks and traps: `docs/browser-and-e2e-testing.md`.
 
 ## Writing a spec
 
@@ -12,7 +12,7 @@ How a spec under `test/e2e` is written, and its shared helpers. Running specs, m
 - Find elements by role, label or text. A test id is allowed only for a reason `TEST_ID_REASONS` in `eslint.config.js` lists, such as a chart mark or a hidden file input.
 - Mock only what a test can't make on its own account, through the helper in `test/utils/api-mocks.ts` named for that state: `errorReply`, `rateLimited`, `holdRequests`, `slowReplies`, `loseConnection`, `failChunkLoad`, `bankProvider`, `bankSync`, `removedByLaterSync`, `aiReply`, `worstCaseReply`, `stackSetting`, `outsideService`. A body goes through `mockApi<Type>(page, url, body)` or, in a handler, `fulfillJson<Type>(route, body)`, typed from `@wisp/contracts` (errors: `ErrorResponse<Code>`, or `fulfillError(route, status)`); `fulfillJson<Type>(route, body, response)` keeps a fetched reply's headers. Watch requests with `page.on('request')`, `recordQueries` (`test/utils/requests.ts`) or, for an upload's form, `watchImportPosts`: Chromium hides unrouted upload bodies.
 - Find toasts with `toasts(page)` (`test/utils/toasts.ts`).
-- Keep a spec under 800 lines; split a longer one along its flows.
+- Split a spec over 800 lines along its flows.
 
 ESLint checks these rules, with Playwright's recommended set. Its `mock-helper` rule refuses a route in a spec; its `seeded-account` rule and the seed-import ban refuse an account the API seeds, which belongs to the API tests and Lighthouse.
 
@@ -26,16 +26,17 @@ A test's time limit (`timeout` in `playwright.config.ts`, unless it sets its own
 
 ## Helpers
 
-Look in `test/fixtures.ts`, `test/parts/`, `test/data/` (typed HTTP response fixtures, one module per contract) and `test/utils/` before writing a local helper. Fully mocked specs already get the defaults `test/fixtures.ts` registers; mock only what the scenario changes.
+Look in `test/fixtures.ts`, `test/parts/`, `test/data/` (typed responses, one module per contract) and `test/utils/` before writing a helper. Fully mocked specs already get the fixture defaults; mock only what the scenario changes.
 
 - Before measuring, wait for a loaded value, then `expectLoaded` (`test/utils/layout.ts`), which passes before rendering.
 - While loading, transaction details show the listed row.
-- Compare before-and-after positions with `layoutShifts` (`test/utils/layout.ts`): WebKit and drawer transforms shift boxes by fractions of a pixel.
-- To assert a message appears exactly once, use `countAfterToasts` (`test/utils/toasts.ts`), not a retrying `toHaveCount`.
+- Compare positions with `layoutShifts` (`test/utils/layout.ts`): WebKit and drawer transforms shift boxes by fractions of a pixel.
+- Jump the clock 15 seconds or more with `runClock` or `skipClock` (`test/utils/clock.ts`): a bare jump times out open requests.
+- To assert a message appears once, use `countAfterToasts` (`test/utils/toasts.ts`), not a retrying `toHaveCount`.
 
 ## Reusing fixtures
 
-- Tests that change account data or depend on an account having no bank data use `freshAccount`, so they do not depend on test order and stay safe to retry. A flow that needs stored bank data creates it for its `freshAccount` with `bankData`, which calls the API's test-mode data route (`test/e2e/banking/own-transfers.spec.ts`).
+- Tests that change account data or depend on an account having no bank data use `freshAccount`, so they stay safe to retry in any order. A flow that needs stored bank data creates it for its `freshAccount` with `bankData`, which calls the API's test-mode data route (`test/e2e/banking/own-transfers.spec.ts`).
 - Password changes and session revocation must not invalidate an identity another test or browser project reuses. Request `freshAccount` in the setup hook before navigating.
 - Keep meaningful dates, amounts, category states, conversion evidence and linked identities explicit in the spec, not in fixture defaults.
 - Do not cast incomplete responses to a contract type or share a mutable fixture between tests. Do not build HTTP mocks from API entity factories or database seeds: they represent different boundaries.
