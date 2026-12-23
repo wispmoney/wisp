@@ -5,21 +5,21 @@ import {serialDate} from '@modules/file-import/parsers/values/dates';
 
 import {readDate} from './dates';
 import {digitsOf, fold, isLong} from './personal-values';
-import {TextPart, textParts} from './text-parts';
+import {TextPart, TextRules, textParts} from './text-parts';
 
 const MIN_WORD_LETTERS = 3;
 const MIN_WHOLE_AMOUNT_DIGITS = 3;
 const GROUPED = String.raw`\d{1,3}(?:[.,' \u00a0\u202f]\d{3})+|\d+`;
 const AMOUNT = new RegExp(String.raw`(?<!\d)(${GROUPED})(?:[.,](\d{1,2})0*)?(?!\d)`, 'g');
 const COMPACT_DATES = [
-	{format: 'YYYYMMDD', lengths: [8, 12, 14]},
+	{format: 'YYYYMMDD', lengths: [8, 12, 14, 17]},
 	{format: 'DDMMYYYY', lengths: [8]},
 	{format: 'YYMMDD', lengths: [6, 10]},
 ];
 const MIN_CODE_CHARACTERS = 5;
 const MIN_COMMON_DIGITS = 7;
 const MIN_CERTAIN_COMMON_DIGITS = 12;
-const NO_RULES = {keep: [], textDates: [], textTimes: []};
+const RULES: TextRules = {keep: [], textDates: ['D.M.YYYY', 'D-M-YYYY', 'D/M/YYYY', 'YYYY.MM.DD'], textTimes: []};
 
 type Kind = 'amount' | 'number' | 'word';
 type Value = {kind: Kind; key: string; place: string; isCertain: boolean};
@@ -74,7 +74,9 @@ function placesIn(bytes: Buffer): Place[] {
 
 function withoutTags(text: string): string {
 	if (!/^\s*(?:<|OFXHEADER)/.test(text)) return text;
-	return text.replace(/<[^>]*>/g, (tag) => tag.replace(/[^\r\n]/g, '|'));
+	return text.replace(/<!\[CDATA\[([^]*?)\]\]>|<[^>]*>/g, (tag, content?: string) =>
+		content === undefined ? tag.replace(/[^\r\n]/g, '|') : `|${content}|`,
+	);
 }
 
 function numberCell(place: string, {value, isDate}: {value: number; isDate: boolean}): Value[] {
@@ -86,7 +88,7 @@ function numberCell(place: string, {value, isDate}: {value: number; isDate: bool
 }
 
 function textValues({place, text}: Place): Value[] {
-	const parts = textParts(text, NO_RULES);
+	const parts = textParts(text, RULES);
 	const words = parts.flatMap(({kind, text: word}) =>
 		kind === 'word' && word.length >= MIN_WORD_LETTERS ? [word] : [],
 	);
@@ -113,7 +115,7 @@ function amountsIn(text: string, place: string): Value[] {
 			if (!decimals)
 				return digits.length < MIN_WHOLE_AMOUNT_DIGITS || !Number(digits) ? [] : [whole(digits, place, false)];
 			const key = `${digits}${decimals.padEnd(2, '0')}`.replace(/^0+/, '');
-			return key ? [{kind: 'amount', key, place, isCertain: true}] : [];
+			return key ? [{kind: 'amount', key, place, isCertain: !isCompactDate(digits)}] : [];
 		}),
 	);
 }

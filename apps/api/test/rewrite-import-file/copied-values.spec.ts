@@ -72,11 +72,19 @@ describe('copiedValues', () => {
 		});
 	});
 
-	it('finds nothing when only dates and zero amounts are the same', () => {
-		expect(copiedValues(text('02.10.2026;0,00;Zöllner;-33,36'), text('02.10.2026;0,00;Example;-27,45'))).toEqual({
-			values: [],
-			toRead: [],
-		});
+	it.each(['02.10.2026', '2.10.2026', '2-1-2026', '2/10/2026', '2026.10.02.'])(
+		'finds nothing when only the date %s and a zero amount are the same',
+		(date) => {
+			const original = text(`${date};0,00;Zöllner;-33,36`);
+
+			expect(copiedValues(original, text(`${date};0,00;Example;-27,45`))).toEqual({values: [], toRead: []});
+		},
+	);
+
+	it('leaves an OFX time to be read', () => {
+		const ofx = text('<OFX><DTPOSTED>20261002120000.000[-5:EST]');
+
+		expect(copiedValues(ofx, ofx).values).toEqual([]);
 	});
 
 	it('compares the content of XML files, not their tags', () => {
@@ -85,6 +93,7 @@ describe('copiedValues', () => {
 
 		expect(copiedValues(xml('33.36'), xml('27.45'))).toEqual({values: [], toRead: []});
 		expect(copiedValues(xml('33.36'), xml('33.36')).values).toEqual(['line 2: an amount, 4 digits']);
+		expect(copiedValues(xml('33.36'), xml('<![CDATA[33.36]]>')).values).toEqual(['line 2: an amount, 4 digits']);
 	});
 
 	it('leaves a workbook date with a time to be read', () => {
