@@ -7,7 +7,6 @@ export type {
 	CounterpartyHistoryEntry,
 	PreviousManualCategory,
 	RelatedMerchant,
-	SameAmountPayment,
 } from './bank-transaction-categorization-input.schema';
 
 export const CLAIMABLE_CATEGORIZATION_STATUSES = ['PENDING', 'FAILED', 'SKIPPED'] as const;

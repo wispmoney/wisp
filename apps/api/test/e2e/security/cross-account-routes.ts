@@ -26,7 +26,7 @@ export type SeededOwner = {
 	logoPath: string;
 };
 
-export type CrossAccountRequest = {
+type CrossAccountRequest = {
 	path: string;
 	body?: object;
 	fields?: Record<string, string>;

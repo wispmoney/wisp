@@ -3,8 +3,7 @@ import {Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryG
 
 import {Account} from '@modules/account/account.entity';
 
-export const LAYOUT_MISS_OUTCOMES = ['mapper', 'saved_layout', 'other_reader', 'refused'] as const;
-export type LayoutMissOutcome = (typeof LAYOUT_MISS_OUTCOMES)[number];
+export type LayoutMissOutcome = 'mapper' | 'saved_layout' | 'other_reader' | 'refused';
 
 @Entity('bank_import_layout_misses')
 @Index('idx_bank_import_layout_misses_account_created', ['accountId', 'createdAt'])
