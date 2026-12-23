@@ -1,12 +1,8 @@
-import {type ReactNode, useState} from 'react';
+import type {ReactNode} from 'react';
 
-import {PickerSheetContent} from '@/components/shared/picker-sheet-content';
+import {PickerOverlay} from '@/components/shared/picker-overlay';
 import {PickerSaving, PickerTrigger, SavingAnnouncement} from '@/components/shared/picker-trigger';
 import {PropertyRow} from '@/components/shared/property-list';
-import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
-import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
-import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
-import {useIsMobile} from '@/hooks/use-is-mobile';
 
 export function SettingsPickerRow({
   id,
@@ -25,64 +21,28 @@ export function SettingsPickerRow({
   'data-testid'?: string;
   children: (close: () => void) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const isMobile = useIsMobile();
-  const [escapeRef, escapeToTopmost] = useEscapeToTopmost(() => setOpen(false));
   const fieldId = `${id}-field`;
-  const close = () => setOpen(false);
-
-  const trigger = (
-    <PickerTrigger
-      id={fieldId}
-      aria-expanded={open}
-      busy={saving}
-      data-testid={testId}
-      className='-ml-3.25 w-[calc(100%+--spacing(3.25))] max-sm:h-11 pointer-coarse:h-11'
-    >
-      {saving ? <PickerSaving /> : <span className='min-w-0 truncate'>{value}</span>}
-    </PickerTrigger>
-  );
-  const body = (
-    <div className='flex min-h-0 flex-1 flex-col gap-2 px-3 pb-3'>
-      {children(close)}
-      <p className='text-body-small text-muted-foreground'>{description}</p>
-    </div>
-  );
 
   return (
     <PropertyRow id={id} label={label} htmlFor={fieldId}>
       <SavingAnnouncement saving={saving} />
-      {isMobile ? (
-        <Drawer open={open} onOpenChange={setOpen}>
-          <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-          <PickerSheetContent
-            ref={escapeRef}
-            onEscapeKeyDown={escapeToTopmost}
-            title={label}
-            description={description}
-            onOpenAutoFocus={(event) => event.preventDefault()}
+      <PickerOverlay
+        title={label}
+        description={description}
+        trigger={(open) => (
+          <PickerTrigger
+            id={fieldId}
+            aria-expanded={open}
+            busy={saving}
+            data-testid={testId}
+            className='-ml-3.25 w-[calc(100%+--spacing(3.25))] max-sm:h-11 pointer-coarse:h-11'
           >
-            <div className='flex h-[78dvh] min-h-0 flex-col'>{body}</div>
-          </PickerSheetContent>
-        </Drawer>
-      ) : (
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-          <PopoverContent
-            ref={escapeRef}
-            onEscapeKeyDown={escapeToTopmost}
-            align='start'
-            aria-label={label}
-            onOpenAutoFocus={(event) => {
-              event.preventDefault();
-              (event.currentTarget as HTMLElement).focus();
-            }}
-            className='flex h-96 w-(--radix-popover-trigger-width) min-w-80 flex-col p-0'
-          >
-            {body}
-          </PopoverContent>
-        </Popover>
-      )}
+            {saving ? <PickerSaving /> : <span className='min-w-0 truncate'>{value}</span>}
+          </PickerTrigger>
+        )}
+      >
+        {children}
+      </PickerOverlay>
     </PropertyRow>
   );
 }

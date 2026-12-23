@@ -77,7 +77,7 @@ function TimeZoneChoices({current, onPick}: {current: string; onPick: (timeZone:
           No time zone called &quot;{query}&quot;
         </p>
       ) : (
-        <ScrollArea type='auto' className='-mx-3 min-h-0 flex-1'>
+        <ScrollArea key={query} type='auto' className='-mx-3 min-h-0 flex-1'>
           <ul ref={list} className={cn(CHOICE_LIST, 'px-1')} aria-label='Time zones'>
             {shown.map((option) => {
               const isCurrent = option.value === current;

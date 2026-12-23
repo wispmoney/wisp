@@ -11,7 +11,7 @@ import {DataSource, Repository} from 'typeorm';
 import {rawQuery} from '@core/database/raw-query';
 import {Account} from '@modules/account/account.entity';
 
-import {convertEcbAmountSql, newestEcbRatePairSql} from '../amount-conversion/bank-transaction-amount-conversion.utils';
+import {convertAmountSql, newestRatePairSql} from '../amount-conversion/bank-transaction-amount-conversion.utils';
 import {type ReportingOwner, totalsCurrency} from '../amount-conversion/reporting-currency';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
@@ -206,12 +206,12 @@ export class BankConnectionQueryService {
 			SELECT input."id",
 				CASE
 					WHEN input."currency" = $4 THEN ROUND(input."amount", 2)
-					ELSE ${convertEcbAmountSql('input."amount"', 'rate."source"', 'rate."base"')}
+					ELSE ${convertAmountSql('input."amount"', 'rate."source"', 'rate."base"')}
 				END::text AS "amount",
 				CASE WHEN input."currency" <> $4 THEN to_char(rate."rateDate", 'YYYY-MM-DD') END AS "rateDate"
 			FROM unnest($1::uuid[], $2::varchar[], $3::numeric[]) AS input("id", "currency", "amount")
 			-- CURRENT_DATE follows the session time zone; just after midnight that may pick yesterday's rate.
-			LEFT JOIN LATERAL (${newestEcbRatePairSql('input."currency"', '$4::varchar', 'CURRENT_DATE')}) rate ON TRUE`,
+			LEFT JOIN LATERAL (${newestRatePairSql('input."currency"', '$4::varchar', 'CURRENT_DATE')}) rate ON TRUE`,
 			[
 				balances.map(({id}) => id),
 				balances.map(({currency}) => currency),

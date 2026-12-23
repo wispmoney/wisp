@@ -306,11 +306,12 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     expect(await countAfterToasts(page, page.getByText("Couldn't save this layout"))).toBe(0);
     await bankName.fill('  Example Savings Bank ');
     await expect(preview.getByText(RESERVED_BANK_NAME)).toHaveCount(0);
-    await expect(preview.getByLabel('Currency')).toHaveText('EUR');
-    await preview.getByLabel('Currency').click();
-    // ECB: no longer publishes some currencies old statements are in, such as HRK.
-    await expect(page.getByRole('option', {name: 'HRK'})).toBeVisible();
-    await page.getByRole('option', {name: 'GBP'}).click();
+    const currency = preview.getByLabel('Currency');
+    await expect(currency).toHaveText('EUR · Euro');
+    await currency.click();
+    const currencies = page.getByRole('dialog', {name: 'Currency'});
+    await currencies.getByRole('button', {name: 'GBP British Pound'}).click();
+    await expect(currency).toHaveText('GBP · British Pound');
     await expect(preview.getByRole('group', {name: 'Totals'})).toContainText('£2,545.00');
     await expect(
       preview
@@ -584,6 +585,36 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     expect(api.removed).toEqual([LAYOUT_ID]);
   });
 
+  test('the currency of a file that names none is found by name or code, among currencies with and without current rates', async ({
+    page,
+  }) => {
+    await mockFileImport(page, {
+      mapper: true,
+      uploads: [refused({code: 'layout_unknown', file: 1})],
+      proposals: [proposed(layoutProposal({currencyNeeded: true}))],
+    });
+    await page.goto('/accounts');
+    const dialog = await openImport(page);
+    await dialog.getByTestId('bank-import-file-input').setInputFiles([statement('example.csv')]);
+    await dialog.getByRole('button', {name: 'Work out the columns'}).click();
+    const currency = dialog.getByLabel('Currency');
+    await currency.click();
+    const currencies = page.getByRole('dialog', {name: 'Currency'});
+    const search = currencies.getByRole('searchbox', {name: 'Search currencies'});
+
+    await expect(currencies.getByRole('button', {name: 'EUR Euro'})).toBeInViewport();
+    await search.fill('dollar');
+    await expect(currencies.getByRole('button', {name: 'AUD Australian Dollar'})).toBeInViewport();
+    await search.fill('dirham');
+    await expect(currencies.getByRole('listitem')).toHaveText([/^AED/, /^MAD/]);
+    // ECB: no longer publishes some currencies old statements are in, such as HRK.
+    await search.fill('hrk');
+    await currencies.getByRole('button', {name: 'HRK Croatian Kuna'}).click();
+    await expect(currencies).toBeHidden();
+    await expect(currency).toHaveText('HRK · Croatian Kuna');
+    await expect(dialog.getByRole('heading', {name: 'Check the columns'})).toBeVisible();
+  });
+
   test('keeps the column preview and Your layouts inside 390px and 320px with long names and amounts', async ({
     page,
   }) => {
@@ -654,6 +685,19 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       const confirm = dialog.getByRole('button', {name: 'Looks right'});
       await expect(confirm).toBeInViewport();
       expect((await boxOf(confirm)).height).toBeGreaterThanOrEqual(44);
+      const currency = dialog.getByLabel('Currency');
+      expect((await boxOf(currency)).height).toBeGreaterThanOrEqual(44);
+      await currency.click();
+      const currencies = page.getByRole('dialog', {name: 'Currency'});
+      await animationsSettled(currencies);
+      await expect(currencies).toBeFocused();
+      await expectNoHorizontalOverflow(page);
+      await currencies.getByRole('searchbox', {name: 'Search currencies'}).fill('aed');
+      const dirham = currencies.getByRole('button', {name: 'AED United Arab Emirates Dirham'});
+      expect((await boxOf(dirham)).height).toBeGreaterThanOrEqual(44);
+      await dirham.click();
+      await expect(currencies).toBeHidden();
+      await expect(currency).toHaveText('AED · United Arab Emirates Dirham');
     }
     await dialog.getByRole('button', {name: 'Not right'}).click();
     await dialog.getByRole('button', {name: 'Supported files'}).click();

@@ -186,9 +186,9 @@ export type BankAccount = {
 	maskedIdentifier: string | null;
 	currentBalanceAmount: string | null;
 	currentBalanceType: string | null;
-	/** Approximate: the current balance converted at `baseCurrencyRateDate`'s ECB rate, to the cent. */
+	/** Approximate: the current balance converted at `baseCurrencyRateDate`'s rate, to the cent. */
 	currentBalanceInBaseCurrency: string | null;
-	/** The ECB rate date used; null when no conversion was needed or possible. */
+	/** The day of the rate used; null when no conversion was needed or possible. */
 	baseCurrencyRateDate: string | null;
 	/** When the balance was reported; for an imported-files account midnight UTC of the day it applies to. */
 	balanceUpdatedAt: string | null;

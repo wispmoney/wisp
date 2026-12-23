@@ -14,6 +14,7 @@ import {
 import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
 
 import {syntheticEcbCsv} from '../../fixtures/ecb-rates.fixture';
+import {syntheticFrankfurterRates} from '../../fixtures/frankfurter-rates.fixture';
 import {getApp} from '../../setup/e2e.setup';
 import {bankRow, createOwnerReportingIn, rowVersions} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
@@ -27,6 +28,7 @@ const NOW = new Date('2026-09-09T15:00:00.000Z');
 const BEFORE_PUBLICATION = new Date('2026-09-09T08:00:00.000Z');
 
 const ECB_ORIGIN = 'https://data-api.ecb.europa.eu';
+const FRANKFURTER_ORIGIN = 'https://api.frankfurter.dev';
 const ECB_PATH = /\/D\.([A-Z]{3})\./;
 const WITHOUT_ECB_RATE = 'CHF';
 const AT_THE_DOLLAR_RATE = ['AUD', 'CAD', 'NZD'];
@@ -40,6 +42,11 @@ const same = (amountInBaseCurrency: string) => ({
 const ecb = (amountInBaseCurrency: string, baseAmountRateDate: string) => ({
 	amountInBaseCurrency,
 	baseAmountMethod: 'ECB',
+	baseAmountRateDate,
+});
+const frankfurter = (amountInBaseCurrency: string, baseAmountRateDate: string) => ({
+	amountInBaseCurrency,
+	baseAmountMethod: 'FRANKFURTER',
 	baseAmountRateDate,
 });
 
@@ -91,6 +98,7 @@ describe('Amount conversion', () => {
 	const network = globalThis.fetch;
 	let ecbRequests: Array<{currency: string; from: string; to: string}>;
 	let publishedThrough: string | null;
+	let frankfurterUp: boolean;
 	let holidays: Set<string>;
 	let release: (() => void) | undefined;
 	let beforeAnswer: (request: {currency: string; from: string}) => Promise<void>;
@@ -98,10 +106,12 @@ describe('Amount conversion', () => {
 	beforeEach(() => {
 		ecbRequests = [];
 		publishedThrough = '2026-09-09';
+		frankfurterUp = true;
 		holidays = new Set();
 		beforeAnswer = () => Promise.resolve();
 		jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
 			const url = new URL(input instanceof Request ? input.url : input);
+			if (url.origin === FRANKFURTER_ORIGIN) return frankfurterReply(url);
 			const currency = ECB_PATH.exec(url.pathname)?.[1];
 			if (!currency) return network(input, init);
 			if (
@@ -131,6 +141,15 @@ describe('Amount conversion', () => {
 		release?.();
 		jest.restoreAllMocks();
 	});
+
+	function frankfurterReply({pathname, searchParams}: URL): Response {
+		if (pathname !== '/v2/rates' || searchParams.get('base') !== 'EUR')
+			return new Response('Not Found', {status: 404});
+		if (!frankfurterUp) return new Response('Service Unavailable', {status: 503});
+		return Response.json(
+			syntheticFrankfurterRates(searchParams.get('quotes')!, searchParams.get('from')!, searchParams.get('to')!),
+		);
+	}
 
 	const requestsFor = (...currencies: string[]) => ecbRequests.filter(({currency}) => currencies.includes(currency));
 
@@ -275,6 +294,51 @@ describe('Amount conversion', () => {
 				ecb('-12.50', '2026-09-04'),
 				ecb('-15.63', '2026-09-04'),
 			]);
+		});
+
+		it('converts a currency the ECB does not publish at Frankfurter rates, a weekend row at the Friday one', async () => {
+			const rows = [bankRow('2026-09-04', '-10.00'), bankRow('2026-09-05', '-10.00')];
+			const intoEur = await createRows('EUR', {currency: 'AED'}, ...rows);
+			const fromGbp = await createRows('AED', {currency: 'GBP'}, ...rows);
+
+			await convertAt(NOW);
+
+			expect(await stored(...intoEur)).toEqual([
+				frankfurter('-2.50', '2026-09-04'),
+				frankfurter('-2.50', '2026-09-04'),
+			]);
+			expect(await stored(...fromGbp)).toEqual([
+				frankfurter('-50.00', '2026-09-04'),
+				frankfurter('-50.00', '2026-09-04'),
+			]);
+			await expectNothingLeftToConvert('AED', [...intoEur, ...fromGbp]);
+		});
+
+		it('converts a currency the ECB stopped publishing at ECB rates up to its last one, then at Frankfurter rates', async () => {
+			const ids = await createRows(
+				'EUR',
+				{currency: 'TWD'},
+				bankRow('2020-10-30', '-10.00'),
+				bankRow('2020-11-02', '-10.00'),
+			);
+
+			await convertAt(NOW);
+
+			expect(await stored(...ids)).toEqual([ecb('-12.50', '2020-10-30'), frankfurter('-2.50', '2020-11-02')]);
+		});
+
+		it('converts ECB currencies while Frankfurter is unavailable, and the others once it is back', async () => {
+			const row = bankRow('2026-09-04', '-10.00');
+			const [ecbRow] = await createRows('EUR', {currency: 'NOK'}, row);
+			const [otherRow] = await createRows('EUR', {currency: 'RSD'}, row);
+			frankfurterUp = false;
+
+			await convertAt(NOW);
+			expect(await stored(ecbRow, otherRow)).toEqual([ecb('-12.50', '2026-09-04'), UNCONVERTED]);
+
+			frankfurterUp = true;
+			await convertAt(NOW);
+			expect(await stored(otherRow)).toEqual([frankfurter('-2.50', '2026-09-04')]);
 		});
 
 		it('leaves amounts unconverted while the owner has no reporting currency', async () => {
