@@ -5,11 +5,7 @@ import {Drawer, DrawerTrigger} from '@/components/ui/drawer';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {useEscapeToTopmost} from '@/hooks/use-escape-to-topmost';
 import {useIsMobile} from '@/hooks/use-is-mobile';
-
-function focusOverlayNotSearch(event: Event) {
-  event.preventDefault();
-  (event.currentTarget as HTMLElement).focus();
-}
+import {focusSheetNotSearch} from '@/utils/focus-sheet-not-search';
 
 export function PickerOverlay({
   title,
@@ -42,7 +38,7 @@ export function PickerOverlay({
           onEscapeKeyDown={escapeToTopmost}
           title={title}
           description={description}
-          onOpenAutoFocus={focusOverlayNotSearch}
+          onOpenAutoFocus={focusSheetNotSearch}
         >
           <div className='flex h-[78dvh] min-h-0 flex-col'>{body}</div>
         </PickerSheetContent>
@@ -57,7 +53,7 @@ export function PickerOverlay({
         onEscapeKeyDown={escapeToTopmost}
         align='start'
         aria-label={title}
-        onOpenAutoFocus={focusOverlayNotSearch}
+        onOpenAutoFocus={focusSheetNotSearch}
         className='flex h-96 w-(--radix-popover-trigger-width) min-w-80 flex-col p-0'
       >
         {body}

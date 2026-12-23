@@ -78,7 +78,7 @@ export type OwnTransferOverride = (typeof OWN_TRANSFER_OVERRIDES)[number];
 
 /**
  * `ECB` and `FRANKFURTER` are conversions at daily rates: `ECB` at the ECB's only, `FRANKFURTER` when at least one of
- * the rates came from Frankfurter, for a currency or day the ECB publishes none for.
+ * the rates came from Frankfurter, for a currency the ECB never published or has stopped.
  */
 export const BANK_TRANSACTION_BASE_AMOUNT_METHODS = ['SAME', 'INSTRUCTED', 'ECB', 'FRANKFURTER'] as const;
 export type BankTransactionBaseAmountMethod = (typeof BANK_TRANSACTION_BASE_AMOUNT_METHODS)[number];

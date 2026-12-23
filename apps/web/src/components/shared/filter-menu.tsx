@@ -16,6 +16,7 @@ import {Popover, PopoverContent, PopoverSurface, PopoverTrigger} from '@/compone
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {cn} from '@/utils/cn';
+import {focusSheetNotSearch} from '@/utils/focus-sheet-not-search';
 
 import {CountBadge} from './count-badge';
 import {SearchInput} from './search-input';
@@ -133,11 +134,6 @@ function PaneSurface({
       <div className='flex min-h-0 flex-auto flex-col'>{item.pane}</div>
     </PopoverSurface>
   );
-}
-
-function focusSheetNotSearch(event: Event) {
-  event.preventDefault();
-  (event.currentTarget as HTMLElement | null)?.focus();
 }
 
 function FilterOverlay({

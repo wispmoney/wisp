@@ -19,7 +19,7 @@ const ECB_DATA_API_URL = 'https://data-api.ecb.europa.eu/service/data/EXR';
 const FRANKFURTER_RATES_URL = 'https://api.frankfurter.dev/v2/rates';
 const REQUEST_TIMEOUT_MS = 15_000;
 // ECB: at most 5 days pass between publications (Easter, or Christmas next to a weekend).
-const MAX_ECB_PUBLICATION_GAP_DAYS = 5;
+const MAX_RATE_GAP_DAYS = 5;
 
 class RateSourceError extends Error {
 	constructor(message: string) {
@@ -100,7 +100,7 @@ export class FxRateService {
 					"rateDate" - "previousDate" > $4 AND "rateDate" > $2::date AND "previousDate" < $3::date
 				), FALSE) AS "hasGap"
 			FROM stored`,
-			[currency, fromDate, toDate, MAX_ECB_PUBLICATION_GAP_DAYS],
+			[currency, fromDate, toDate, MAX_RATE_GAP_DAYS],
 		);
 		return Boolean(
 			coverage?.minimumDate &&

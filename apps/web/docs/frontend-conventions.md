@@ -32,7 +32,7 @@ Each outcome is reported once: an `Alert`, a toast, or neither. Never both.
 - Phones cannot hover: no information only in a `title` tooltip.
 - Calendar days fill their seven-column cells on narrow phones; do not force seven 44px columns into a 320px viewport.
 - Ordinary dialogs and drawers scroll all their content once the window is too short. A dialog that scrolls its own parts (a fixed header over a scrolling body) passes `ownScroll`. Drawer content hides vaul's below-sheet `::after` filler, which otherwise creates empty scroll space.
-- A sheet or dialog that opens on a search field focuses itself, not the field (`focusSheetNotSearch` in `src/components/shared/filter-menu.tsx`), so a phone keeps its keyboard closed until the field is tapped. The bank picker in file import relies on its host doing this.
+- A sheet or dialog that opens on a search field focuses itself, not the field (`src/utils/focus-sheet-not-search.ts`), so a phone keeps its keyboard closed until the field is tapped. The bank picker in file import relies on its host doing this.
 - Escape closes only the top dialog. Radix moves its Escape listener to a dialog opened over another one a render late, so `src/components/ui/responsive-dialog.tsx` makes the dialog beneath pass an early Escape to the top one instead of closing both. A `ResponsiveDialog` without an `open` prop keeps its open state there for that, and closes when it swaps between dialog and drawer.
 
 ## Scrolling and secondary disclosures

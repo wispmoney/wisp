@@ -3,7 +3,7 @@ import {readFileSync, writeFileSync} from 'node:fs';
 
 const LIST = new URL('../../packages/contracts/src/frankfurter-currencies.ts', import.meta.url);
 const SOURCE = 'https://api.frankfurter.dev/v2/currencies';
-const PUBLISHED_WITHIN_DAYS = 14;
+const PUBLISHED_WITHIN_DAYS = 7;
 const FEWEST_TRUSTED = 120;
 const NOT_HELD_IN_ACCOUNTS = new Set(['XDR']);
 
