@@ -374,14 +374,20 @@ test('on a phone, Categorize lists every category but Uncategorized, and a searc
   await expect(walk.categories.getByRole('listitem')).toHaveText(['Taxes and government']);
 });
 
-test('on a phone, Skip moves on to the next payment', async ({page, bankData}) => {
-  await bankData({accounts: [{transactions: sameMerchantHistory()}]});
+test('on a phone, Skip moves on to the next payment, shown with its account', async ({
+  page,
+  bankData,
+}) => {
+  await bankData({
+    accounts: [{name: 'A. Example', details: 'Joint savings', transactions: sameMerchantHistory()}],
+  });
   const walk = await openWalkOnPhone(page);
   await expect(walk.progress).toHaveText('1 of 3');
   await expect(walk.previous).toBeDisabled();
   await walk.skip.click();
   await expect(walk.progress).toHaveText('2 of 3');
   await expect(walk.card.getByRole('heading', {name: 'Example Shop 2'})).toBeVisible();
+  await expect(walk.card.getByText(/ · Joint savings$/)).toBeVisible();
 });
 
 const otherPaymentQuestion = (walk: ReturnType<typeof categorizeWalk>, category: string) =>

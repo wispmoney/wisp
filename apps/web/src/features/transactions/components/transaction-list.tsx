@@ -3,7 +3,7 @@ import {parseISO} from 'date-fns';
 
 import {GroupHeading} from '@/components/core/group-heading';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
-import {resolveBankTransactionAccountLabel} from '@/features/banking/utils/formatters';
+import {transactionAccountName} from '@/features/banking/utils/bank-account-name';
 import {cn} from '@/utils/cn';
 
 import {dayName, dayTitle, signedAmount} from '../utils/lines';
@@ -51,7 +51,7 @@ export function TransactionList({
   const account = (transaction: BankTransaction) => {
     if (accounts.length < 2) return null;
     return needsAccountName(transaction.bankAccountId)
-      ? resolveBankTransactionAccountLabel(transaction)
+      ? transactionAccountName(transaction)
       : transaction.bankName;
   };
   const withYear = transactions.some(

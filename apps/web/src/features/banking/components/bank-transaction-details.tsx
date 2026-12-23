@@ -15,16 +15,15 @@ import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 import {toastRequest} from '@/utils/toast-request';
 
-import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
 import {bankLogoKey, useBankLogos} from '../api/use-bank-logos';
 import {useUpdateLeftOutOfTotals} from '../api/use-left-out-of-totals';
 import {useUpdateBankTransactionOwnTransfer} from '../api/use-update-bank-transaction-own-transfer';
+import {transactionAccountName} from '../utils/bank-account-name';
 import {
   formatBankTransactionDate,
   formatBankTransactionExchangeRate,
   formatBankTransactionType,
   formatOwnTransferEvidence,
-  resolveBankTransactionAccountLabel,
 } from '../utils/formatters';
 import {ignoreReportedError} from '../utils/ignore-reported-error';
 import {type BankArtwork, BankLogo} from './bank-logo';
@@ -70,9 +69,7 @@ export function BankTransactionDetails({
                 data-testid='transaction-account'
               >
                 <span className='flex min-w-0 gap-1.5'>
-                  <span className='truncate'>
-                    {resolveBankTransactionAccountLabel(transaction)}
-                  </span>
+                  <span className='truncate'>{transactionAccountName(transaction)}</span>
                   <span className='max-w-1/2 shrink-0 truncate text-muted-foreground'>
                     · {transaction.bankName}
                   </span>
@@ -134,7 +131,7 @@ export function BankTransactionDetails({
                   label='Transaction type'
                   value={formatBankTransactionType(transaction.transactionType)}
                 />
-                <Detail label='Account' value={resolveBankTransactionAccountLabel(transaction)} />
+                <Detail label='Account' value={transactionAccountName(transaction)} />
                 <Detail
                   label='Bank'
                   value={`${transaction.bankName} (${transaction.bankCountry})`}
@@ -219,10 +216,6 @@ function Movement({
   const incoming = transaction.direction === 'INCOME';
   const isExchange = transaction.financialEventType === 'CURRENCY_EXCHANGE';
   const bankLogos = useBankLogos(true);
-  const {accounts, needsAccountName} = useActiveBankAccounts();
-  const sharesBankAndCurrency = (bankName: string, currency: string) =>
-    accounts.filter((account) => account.bankName === bankName && account.currency === currency)
-      .length > 1;
   const otherLogos = new Set(
     Object.entries(bankLogos)
       .filter(
@@ -238,10 +231,8 @@ function Movement({
         bankName: transaction.bankName,
         currency: transaction.currency,
         amount: transaction.amount,
-        alias: transaction.bankAccountAlias,
-        name: transaction.bankAccountName,
+        name: transactionAccountName(transaction),
       }}
-      showName={needsAccountName(transaction.bankAccountId)}
       showAmount={isExchange}
       artwork={bankLogos[bankLogoKey(transaction.bankName, transaction.bankCountry)]}
     />
@@ -260,10 +251,8 @@ function Movement({
           bankName: counterpart.bankName,
           currency: counterpart.currency,
           amount: counterpart.amount,
-          alias: counterpart.bankAccountAlias,
-          name: counterpart.bankAccountName,
+          name: transactionAccountName(counterpart),
         }}
-        showName={sharesBankAndCurrency(counterpart.bankName, counterpart.currency)}
         showAmount={isExchange}
         artwork={otherLogos.size === 1 ? otherLogos.values().next().value : undefined}
         trailing={
@@ -322,23 +311,20 @@ function treatmentLabel(treatment: BankTransaction['cashFlowTreatment']) {
 }
 
 function counterpartLabel(counterpart: BankTransactionCounterpart) {
-  const account = counterpart.bankAccountAlias || counterpart.bankName;
-  return `${account}, ${formatCurrency(Number(counterpart.amount), counterpart.currency)}`;
+  return `${transactionAccountName(counterpart)}, ${formatCurrency(Number(counterpart.amount), counterpart.currency)}`;
 }
 
 type MovementAccountParts = {
   bankName: string;
   currency: string;
   amount: string;
-  alias: string | null;
-  name: string | null;
+  name: string;
 };
 
 function MovementAccount({
   named = false,
   label,
   account,
-  showName,
   showAmount,
   artwork,
   trailing,
@@ -346,28 +332,25 @@ function MovementAccount({
   named?: boolean;
   label: 'From' | 'To';
   account: MovementAccountParts;
-  showName: boolean;
   showAmount: boolean;
   artwork?: BankArtwork;
   trailing?: ReactNode;
 }) {
-  const title = account.alias || account.bankName;
   const details = [
     label,
-    account.alias && account.alias !== account.bankName ? account.bankName : null,
-    !account.alias && showName ? account.name : null,
+    account.name !== account.bankName ? account.bankName : null,
     account.currency,
   ].filter(Boolean);
   return (
     <div
       role={named ? 'group' : undefined}
-      aria-label={named ? `${label}: ${title}` : undefined}
+      aria-label={named ? `${label}: ${account.name}` : undefined}
       className='grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3'
     >
       <BankLogo bank={{name: account.bankName, ...artwork}} className='size-10' />
       <span className='min-w-0'>
-        <span className='block truncate font-medium' title={title}>
-          {title}
+        <span className='block truncate font-medium' title={account.name}>
+          {account.name}
         </span>
         <span
           className='block truncate text-body-small text-muted-foreground'
