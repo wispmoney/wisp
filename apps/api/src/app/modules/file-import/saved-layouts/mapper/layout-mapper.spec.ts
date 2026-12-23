@@ -3,8 +3,8 @@ import {Logger} from '@nestjs/common';
 import {createServer} from 'node:http';
 
 import type {AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
-import {ConfigurationService} from '@core/config/config.service';
 
+import {configurationWith} from '../../../../../../test/fixtures/configuration.fixture';
 import {createWorkbook} from '../../../../../../test/fixtures/statement-file.fixture';
 import {statementFile} from '../../../../../../test/utils/import-files';
 import {sampleTable} from '../../parsers/tables/table-sample';
@@ -60,12 +60,10 @@ function reply(text: string, overrides: Record<string, unknown> = {}) {
 }
 
 function mapperConfig(apiKey: string | null = 'synthetic-api-key') {
-	return {
-		get: (key: string) =>
-			({ANTHROPIC_API_KEY: apiKey ?? undefined, FILE_IMPORT_MAPPER_MODEL: 'claude-sonnet-5-5'})[
-				key as 'ANTHROPIC_API_KEY'
-			],
-	} as unknown as ConfigurationService;
+	return configurationWith({
+		ANTHROPIC_API_KEY: apiKey ?? undefined,
+		FILE_IMPORT_MAPPER_MODEL: 'claude-sonnet-5-5',
+	});
 }
 
 function setup(apiKey?: string | null) {

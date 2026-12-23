@@ -3,8 +3,7 @@ import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
-import {ConfigurationService} from '@core/config/config.service';
-
+import {configurationWith} from '../../../../../test/fixtures/configuration.fixture';
 import {enableBankingClient} from '../../../../../test/fixtures/enable-banking-client.fixture';
 import {EnableBankingClient} from './enable-banking.client';
 
@@ -17,14 +16,11 @@ describe('EnableBankingClient', () => {
 	});
 
 	it('does not initialize or call the provider when banking integration is disabled', async () => {
-		const values: Record<string, string | boolean | undefined> = {
+		const disabledConfig = configurationWith({
 			BANKING_INTEGRATION_ENABLED: false,
 			ENABLE_BANKING_API_URL: 'https://disabled.invalid',
 			ENABLE_BANKING_APPLICATION_ID: 'disabled',
-		};
-		const disabledConfig = {
-			get: (key: string) => values[key],
-		} as unknown as ConfigurationService;
+		});
 
 		expect(() => new EnableBankingClient(disabledConfig)).not.toThrow();
 		const disabledClient = new EnableBankingClient(disabledConfig);
@@ -38,34 +34,33 @@ describe('EnableBankingClient', () => {
 	});
 
 	it('does not load the provider private key when banking integration is disabled', () => {
-		const config = {
-			get: (key: string) => {
-				if (key === 'BANKING_INTEGRATION_ENABLED') return false;
-				if (key === 'ENABLE_BANKING_PRIVATE_KEY_PATH' || key === 'ENABLE_BANKING_PRIVATE_KEY_B64') {
-					throw new Error('provider private key must not be read');
-				}
-				return {
-					ENABLE_BANKING_API_URL: 'https://api.example.test',
-					ENABLE_BANKING_APPLICATION_ID: 'application-id',
-				}[key];
+		const refuseRead = (): never => {
+			throw new Error('provider private key must not be read');
+		};
+		const config = configurationWith({
+			BANKING_INTEGRATION_ENABLED: false,
+			ENABLE_BANKING_API_URL: 'https://api.example.test',
+			ENABLE_BANKING_APPLICATION_ID: 'application-id',
+			get ENABLE_BANKING_PRIVATE_KEY_PATH() {
+				return refuseRead();
 			},
-		} as unknown as ConfigurationService;
+			get ENABLE_BANKING_PRIVATE_KEY_B64() {
+				return refuseRead();
+			},
+		});
 
 		expect(() => new EnableBankingClient(config)).not.toThrow();
 	});
 
 	it('reuses a JWT while it remains valid', () => {
 		const {privateKey} = generateKeyPairSync('rsa', {modulusLength: 2048});
-		const values: Record<string, string> = {
+		const config = configurationWith({
 			ENABLE_BANKING_API_URL: 'https://api.example.test',
 			ENABLE_BANKING_APPLICATION_ID: 'application-id',
 			ENABLE_BANKING_PRIVATE_KEY_B64: Buffer.from(
 				privateKey.export({type: 'pkcs8', format: 'pem'}).toString(),
 			).toString('base64'),
-		};
-		const config = {
-			get: (key: string) => values[key],
-		} as unknown as ConfigurationService;
+		});
 		const jwtClient = new EnableBankingClient(config);
 		const createJwt = (jwtClient as unknown as {createJwt: () => string}).createJwt.bind(jwtClient);
 		const now = jest.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);
@@ -86,14 +81,11 @@ describe('EnableBankingClient', () => {
 		const privateKeyPath = join(directory, 'private.key');
 		writeFileSync(privateKeyPath, privateKey.export({type: 'pkcs8', format: 'pem'}));
 
-		const values: Record<string, string | undefined> = {
+		const config = configurationWith({
 			ENABLE_BANKING_API_URL: 'https://api.example.test',
 			ENABLE_BANKING_APPLICATION_ID: 'application-id',
 			ENABLE_BANKING_PRIVATE_KEY_PATH: privateKeyPath,
-		};
-		const config = {
-			get: (key: string) => values[key],
-		} as unknown as ConfigurationService;
+		});
 		const jwtClient = new EnableBankingClient(config);
 		const createJwt = (jwtClient as unknown as {createJwt: () => string}).createJwt.bind(jwtClient);
 

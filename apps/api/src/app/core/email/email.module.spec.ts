@@ -1,5 +1,6 @@
-import {ConfigurationService} from '@core/config/config.service';
+import type {Config} from '@core/config/config.schema';
 
+import {configurationWith} from '../../../../test/fixtures/configuration.fixture';
 import {createMailerOptions} from './email.module';
 
 jest.mock('html-to-text', () => ({
@@ -8,20 +9,8 @@ jest.mock('html-to-text', () => ({
 	},
 }));
 
-type EmailConfig = {
-	EMAIL_HOST: string;
-	EMAIL_PORT: number;
-	EMAIL_SECURE: boolean;
-	EMAIL_REQUIRE_TLS: boolean;
-	EMAIL_USERNAME?: string;
-	EMAIL_PASSWORD?: string;
-	EMAIL_FROM?: string;
-};
-
-const makeConfig = (values: EmailConfig): ConfigurationService => {
-	const config = {WEB_BASE_URL: 'https://app.example.test', ...values};
-	return {get: (key: keyof typeof config) => config[key]} as unknown as ConfigurationService;
-};
+const makeConfig = (values: Partial<Config>) =>
+	configurationWith({WEB_BASE_URL: 'https://app.example.test', ...values});
 
 describe('EmailModule SMTP options', () => {
 	it('configures Gmail authentication, STARTTLS, and the selected sender', () => {

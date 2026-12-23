@@ -1,8 +1,8 @@
 import {Logger} from '@nestjs/common';
 
-import {ConfigurationService} from '@core/config/config.service';
 import {EmailService} from '@core/email/email.service';
 
+import {configurationWith} from '../../../../test/fixtures/configuration.fixture';
 import {OperatorAlertService} from './operator-alert.service';
 
 const alert = {kind: 'example-failure', subject: 'Example failure', text: 'Something failed.'};
@@ -10,7 +10,7 @@ const alert = {kind: 'example-failure', subject: 'Example failure', text: 'Somet
 function serviceWith(address: string | undefined, send: jest.Mock) {
 	return new OperatorAlertService(
 		{send} as unknown as EmailService,
-		{get: () => address} as unknown as ConfigurationService,
+		configurationWith({OPERATOR_ALERT_EMAIL: address}),
 	);
 }
 

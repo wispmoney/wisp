@@ -2,9 +2,9 @@ import {Request} from 'express';
 import * as geoip from 'fast-geoip';
 import Redis from 'ioredis';
 
-import {ConfigurationService} from '@core/config/config.service';
 import {PersonalAccessTokenService} from '@core/personal-access-token/personal-access-token.service';
 
+import {configurationWith} from '../../../../test/fixtures/configuration.fixture';
 import {AuthenticatedSession} from './authenticated-session.interface';
 import {SessionService} from './session.service';
 
@@ -15,9 +15,7 @@ const PUBLIC_IP = '8.8.8.8';
 type GeoData = Awaited<ReturnType<typeof geoip.lookup>>;
 
 function buildService() {
-	const config = {
-		get: (key: string) => ({SESSION_REDIS_KEY: 'wisp:session', SESSION_EXPIRATION: '7d'})[key],
-	} as unknown as ConfigurationService;
+	const config = configurationWith({SESSION_REDIS_KEY: 'wisp:session', SESSION_EXPIRATION: '7d'});
 	return new SessionService({} as Redis, config, {} as PersonalAccessTokenService);
 }
 

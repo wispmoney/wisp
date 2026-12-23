@@ -42,6 +42,7 @@
 - Under `NODE_ENV=test` no repeating job is scheduled, and a reporting currency change enqueues no conversion. For a repeating job's result, name it in the builder's `jobs` (run after `bankData`) or call `runJob` later. A spec about an enqueued job calls `enableQueuedJobsE2e()` at module scope, as `test/e2e/banking/reporting-currency-change.e2e.spec.ts` does; repeating schedules and boot-time jobs stay off.
 - `BankingFixtures` (`scripts/seed-data/banking-fixtures.ts`) is for the seed and rows the route can't write, such as fields a job or outside provider fills in; the spec says why in a test name or its setup.
 - `test/fixtures/bank-transaction.fixture.ts` makes in-memory unit-test entities.
+- `configurationWith({KEY: value})` (`test/fixtures/configuration.fixture.ts`) is the `ConfigurationService` for unit tests: `Config` checks its names and values, and a setting left out reads as `undefined`, without the schema default.
 - Share setup mechanics, not the inputs and assertions explaining a scenario: keep dates, amounts, category states and ownership explicit when the behavior depends on them.
 - Move a helper into `test/utils` or `test/fixtures` once several specs need it; build no generic mocks.
 - Split a spec only when the setup gets clearer: each file adds a start-up, so splitting doesn't speed tests.
