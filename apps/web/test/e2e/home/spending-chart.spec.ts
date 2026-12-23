@@ -6,6 +6,7 @@ import {
   homeBankData,
   lateSavingsHome,
   paid,
+  toCategorize,
 } from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
 import {atLargeText, boxOf, expectLoaded, layoutShifts, pageScroller} from '../../utils/layout';
@@ -145,13 +146,21 @@ for (const {width, height} of [
     bankData,
   }) => {
     await page.setViewportSize({width, height});
-    for (const bank of lateSavingsHome()) await bankData(bank);
+    const [current, savings] = lateSavingsHome();
+    current.accounts.push({
+      name: 'A. Example',
+      details: 'Example Joint Household Current Account for Rent and Utilities',
+      transactionsFetchedThrough: current.accounts[0].transactionsFetchedThrough,
+      transactions: [toCategorize('2026-10-13', '-3.00', 'Example Kiosk')],
+    });
+    await bankData(current);
+    await bankData(savings);
     await page.clock.setFixedTime(OCTOBER_NOW);
     await page.goto('/');
     const {chart, delta, dailyFigures, dailyTable, heldBack, scopeBand} = home(page);
     await heldBack.getByRole('button', {name: 'Leave out Savings'}).click();
     await expect(scopeBand).toBeVisible();
-    await expect(delta).toContainText('than usual');
+    await expect(delta).toContainText('Rent and Utilities counts from 13 Oct');
     await expectLoaded(page);
     await atLargeText(page, async () => {
       const top = (await boxOf(chart)).y;

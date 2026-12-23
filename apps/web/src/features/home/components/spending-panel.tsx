@@ -391,6 +391,9 @@ function Figure({
   );
 }
 
+const DELTA =
+  '-mt-1 flex min-h-control flex-wrap items-center justify-between gap-x-4 font-text text-delta text-ink-quiet tabular-nums wide:-mt-2 wide:justify-start';
+
 function Delta({
   pace,
   reading,
@@ -405,16 +408,47 @@ function Delta({
   names: Names;
 }) {
   const line = (children: ReactNode) => (
-    <p
-      data-testid='spending-delta'
-      className='-mt-1 flex min-h-control flex-wrap items-center justify-between gap-x-4 font-text text-delta text-ink-quiet tabular-nums wide:-mt-2 wide:justify-start @max-[17rem]:min-h-[2lh]'
-    >
+    <p data-testid='spending-delta' className={DELTA}>
       {children}
     </p>
   );
   if (!pace || !reading) return line(<span className='h-[1lh] w-48 rounded-focus bg-bone' />);
   if (!day) return line(`No data for ${monthName(pace.start, pace.end)} yet`);
-  if (!day.known) return line(`No data for ${longDayLabel(day.date)}`);
+  if (!day.known)
+    return (
+      <div className='grid grid-cols-1 *:col-start-1 *:row-start-1'>
+        {reading.counted && (
+          <div aria-hidden className={cn(DELTA, 'invisible')}>
+            <Comparison
+              pace={pace}
+              reading={reading}
+              day={reading.counted}
+              currency={currency}
+              names={names}
+            />
+          </div>
+        )}
+        {line(`No data for ${longDayLabel(day.date)}`)}
+      </div>
+    );
+  return line(
+    <Comparison pace={pace} reading={reading} day={day} currency={currency} names={names} />,
+  );
+}
+
+function Comparison({
+  pace,
+  reading,
+  day,
+  currency,
+  names,
+}: {
+  pace: ScopedSpendingPace;
+  reading: SpendingDays;
+  day: SpendingDay;
+  currency: string | null;
+  names: Names;
+}) {
   const compareFrom = [pace.start, ...(pace.usual?.periods ?? [])].sort()[0];
   const newAccounts = pace.scope.newAccounts
     .filter(({coveredFrom}) => coveredFrom >= compareFrom)
@@ -429,22 +463,22 @@ function Delta({
     const missing = pace.scope.missingDays
       .map((run) => `${names(run.bankAccountId)} has no data for ${rangeLabel(run.from, run.to)}`)
       .join('. ');
-    return line(
+    return (
       <>
         <span>Not compared with usual. {missing}</span> {joined}
-      </>,
+      </>
     );
   }
   if (reading.comparison !== 'usual' || day.usual === null || day.through === null || !currency)
-    return line(
+    return (
       <>
         <span>Not enough history to compare with usual</span> {joined}
-      </>,
+      </>
     );
   const difference = day.through - day.usual;
   const more = difference > 0;
   const Trend = more ? TrendingUp : TrendingDown;
-  return line(
+  return (
     <>
       <span
         className={cn(
@@ -465,7 +499,7 @@ function Delta({
         Usual {centsMoney(day.usual, currency)}
       </span>{' '}
       {joined}
-    </>,
+    </>
   );
 }
 
