@@ -1,11 +1,4 @@
-import {createHash, timingSafeEqual} from 'node:crypto';
-
 const IBAN_SHAPE = /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/;
-const SEPA_DESCRIPTION_IBAN = /^SEPA\b.*?\bIBAN:\s*([A-Z]{2}\d{2}[A-Z0-9]{11,30})\b/is;
-const IBAN_CURRENCY_HASH_HEADER = JSON.stringify([
-	['account', 'account_id', 'iban'],
-	['account', 'currency'],
-]);
 
 export function isValidIban(value: string): boolean {
 	if (!IBAN_SHAPE.test(value)) return false;
@@ -25,32 +18,4 @@ export function ibanRemainder(characters: string): number {
 export function normalizeIban(value: string | null | undefined): string | null {
 	const iban = value?.replace(/\s+/g, '').toUpperCase();
 	return iban && isValidIban(iban) ? iban : null;
-}
-
-export function parseSepaDescriptionIban(description: string | null | undefined): string | null {
-	const match = description?.trim().match(SEPA_DESCRIPTION_IBAN);
-	return normalizeIban(match?.[1]);
-}
-
-export function isIbanIdentificationHash(identificationHash: string): boolean {
-	const [headerSegment, digestSegment, ...rest] = identificationHash.split('.');
-	if (!headerSegment || !digestSegment || rest.length > 0) return false;
-	try {
-		const header = JSON.stringify(JSON.parse(Buffer.from(headerSegment, 'base64url').toString('utf8')));
-		return header === IBAN_CURRENCY_HASH_HEADER;
-	} catch {
-		return false;
-	}
-}
-
-// Enable Banking: the account identification hash format is observed, not documented.
-export function verifyIbanAgainstIdentificationHash(
-	identificationHash: string,
-	iban: string,
-	currency: string,
-): boolean {
-	if (!isIbanIdentificationHash(identificationHash)) return false;
-	const expectedDigest = Buffer.from(identificationHash.split('.')[1], 'base64url');
-	const candidateDigest = createHash('sha256').update(`[\n"${iban}",\n"${currency}"\n]`).digest();
-	return expectedDigest.length === candidateDigest.length && timingSafeEqual(expectedDigest, candidateDigest);
 }

@@ -6,9 +6,9 @@ import {rawQuery} from '@core/database/raw-query';
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {bankGroupOf} from '../bank-group';
-import {verifyIbanAgainstIdentificationHash} from '../bank-text/iban';
 import {BankTransaction} from '../bank-transaction.entity';
 import {BATCH_WRITE_CHUNK_SIZE, buildPostgresValuesList, chunkArray, sortInLockOrder} from '../banking.utils';
+import {verifyIbanAgainstIdentificationHash} from '../sync/enable-banking-identification-hash';
 import {OwnTransferAccount, OwnTransferTransaction, detectOwnTransfers} from './own-transfer-detection';
 
 export type OwnTransferRecomputeResult = {

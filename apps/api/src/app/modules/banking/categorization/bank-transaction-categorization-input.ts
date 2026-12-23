@@ -1,8 +1,9 @@
 import {createHash} from 'node:crypto';
 
 import {transactionBank} from '../bank-identity';
+import {extractProcessorCollectedBusinessName} from '../bank-text/dutch-sepa';
 import {toBankTransactionDirection} from '../bank-transaction-direction';
-import {extractProcessorCollectedBusinessName, getBankTransactionDisplayDescription} from '../bank-transaction-display';
+import {getBankTransactionDisplayDescription} from '../bank-transaction-display';
 import {formatBankTransactionLocation, normalizeBankTransactionLocation} from '../bank-transaction-location';
 import {normalizeBankTransactionType} from '../bank-transaction-type';
 import {BankTransaction} from '../bank-transaction.entity';

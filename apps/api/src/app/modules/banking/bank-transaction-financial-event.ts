@@ -6,7 +6,7 @@ import type {
 
 import {normalizeCurrency} from './amount-conversion/bank-transaction-amount-conversion.utils';
 import {type CreditDebitIndicator, isCreditDebitIndicator} from './bank-transaction-direction';
-import {normalizeBankTransactionText} from './bank-transaction-display';
+import {normalizeBankTransactionText} from './banking.utils';
 
 export type {BankTransactionFinancialEventSource, BankTransactionFinancialEventType};
 

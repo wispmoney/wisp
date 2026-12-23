@@ -87,6 +87,11 @@ export function normalizeBankCode(value: string): string {
 	return value.trim().toUpperCase();
 }
 
+export function normalizeBankTransactionText(value: string | null | undefined): string | null {
+	const normalizedValue = value?.replace(/\s+/g, ' ').trim();
+	return normalizedValue || null;
+}
+
 export function truncate(value: string | null | undefined, length: number): string | null {
 	return value ? value.slice(0, length) : null;
 }

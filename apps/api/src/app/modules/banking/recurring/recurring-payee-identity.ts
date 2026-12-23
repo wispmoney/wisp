@@ -1,8 +1,9 @@
 import {createHash} from 'node:crypto';
 
-import {normalizeIban, parseSepaDescriptionIban} from '../bank-text/iban';
+import {extractCardMerchantName} from '../bank-text/abn-amro';
+import {extractStructuredCounterpartyName, parseSepaDescriptionIban} from '../bank-text/dutch-sepa';
+import {normalizeIban} from '../bank-text/iban';
 import {BANK_TRANSACTION_DIRECTIONS, type BankTransactionDirection} from '../bank-transaction-direction';
-import {extractCardMerchantName, extractStructuredCounterpartyName} from '../bank-transaction-display';
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
 import type {MerchantKind} from '../categorization/bank-transaction-categorization.types';
 import {

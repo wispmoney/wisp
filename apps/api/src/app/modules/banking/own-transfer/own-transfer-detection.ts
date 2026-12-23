@@ -1,9 +1,10 @@
 import type {OwnTransferEvidence, OwnTransferOverride} from '@wisp/contracts';
 
 import type {BankGroup} from '../bank-group';
-import {extractStructuredCounterpartyName, normalizeBankTransactionText} from '../bank-transaction-display';
+import {extractStructuredCounterpartyName} from '../bank-text/dutch-sepa';
 import {isFinancialEvent, isPendingStatus} from '../bank-transaction-row-rules';
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
+import {normalizeBankTransactionText} from '../banking.utils';
 
 export type {OwnTransferEvidence, OwnTransferOverride};
 

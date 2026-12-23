@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 
 import {ConfigurationService} from '@core/config/config.service';
 
-import {normalizeIban, parseSepaDescriptionIban} from '../bank-text/iban';
+import {parseSepaDescriptionIban} from '../bank-text/dutch-sepa';
+import {normalizeIban} from '../bank-text/iban';
 import {isCreditDebitIndicator} from '../bank-transaction-direction';
 import {normalizeBankTransactionLocation} from '../bank-transaction-location';
 import {

@@ -17,8 +17,8 @@ import {AiUsageCall, AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.se
 import {formatClaudeUsage} from '@core/anthropic/claude-usage';
 import {ConfigurationService} from '@core/config/config.service';
 
-import {normalizeBankTransactionText} from '../../bank-transaction-display';
 import {BANK_TRANSACTION_TYPES} from '../../bank-transaction-type';
+import {normalizeBankTransactionText} from '../../banking.utils';
 import {isHostname, safeErrorName} from '../../banking.utils';
 import {type MerchantSearch, toCategorizationRequestTransaction} from '../bank-transaction-categorization-input.schema';
 import {

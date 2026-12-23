@@ -2,7 +2,7 @@ import {Injectable, Logger} from '@nestjs/common';
 
 import {ConfigurationService} from '@core/config/config.service';
 
-import {normalizeBankTransactionText} from '../../bank-transaction-display';
+import {normalizeBankTransactionText} from '../../banking.utils';
 import {isHostname, truncate} from '../../banking.utils';
 import {
 	MAX_MERCHANT_SEARCH_RESULTS,

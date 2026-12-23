@@ -1,5 +1,7 @@
 import type {BankTransactionType} from '@wisp/contracts';
 
+import {ABN_AMRO_CODE_TYPES} from './bank-text/abn-amro';
+
 export type {BankTransactionType};
 
 export const BANK_TRANSACTION_TYPES = {
@@ -54,11 +56,8 @@ const STRUCTURED_CODE_TYPES: Record<string, BankTransactionType> = {
 	WITHDRAWAL: BANK_TRANSACTION_TYPES.CASH_WITHDRAWAL,
 };
 
-// Enable Banking: numeric mutation codes are each bank's own.
 const ASPSP_CODE_TYPES: Record<string, Record<string, BankTransactionType>> = {
-	'ABN AMRO': {
-		'426': BANK_TRANSACTION_TYPES.CARD_PAYMENT,
-	},
+	'ABN AMRO': ABN_AMRO_CODE_TYPES,
 };
 
 export function normalizeBankTransactionType({

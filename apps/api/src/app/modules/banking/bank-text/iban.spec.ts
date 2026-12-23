@@ -1,6 +1,8 @@
 import {createHash} from 'node:crypto';
 
-import {isValidIban, normalizeIban, parseSepaDescriptionIban, verifyIbanAgainstIdentificationHash} from './iban';
+import {verifyIbanAgainstIdentificationHash} from '../sync/enable-banking-identification-hash';
+import {parseSepaDescriptionIban} from './dutch-sepa';
+import {isValidIban, normalizeIban} from './iban';
 
 const EXAMPLE_NL_IBAN = 'NL91ABNA0417164300';
 const EXAMPLE_GB_IBAN = 'GB82WEST12345698765432';
