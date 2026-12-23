@@ -30,6 +30,7 @@ async function createExchanges(bankData: BankData) {
       },
       {
         currency: 'USD',
+        alias: 'Dollars',
         transactions: [
           exchangeLeg('92.00', '2026-08-16', 'USD'),
           exchangeLeg('17.00', '2026-08-14', 'USD'),
@@ -59,7 +60,7 @@ test('links the other side of an exchange both ways', async ({page, bankData}) =
   await expect(details.category).toHaveCount(0);
   await expect(details.field('In totals')).toContainText('Currency exchange');
   await expect(details.inTotals).toHaveCount(0);
-  await expect(details.otherSide).toHaveText('Other sideExample Bank · +$92.00');
+  await expect(details.otherSide).toHaveText('Other sideDollars · +$92.00');
   const scroller = pageScroller(page);
   await expect(transactionList(page).rows.first()).toBeVisible();
   await scroller.evaluate((element) => element.scrollTo(0, element.scrollHeight));
@@ -70,7 +71,7 @@ test('links the other side of an exchange both ways', async ({page, bankData}) =
   await expect(page).toHaveURL(new RegExp(`transactionId=${incoming}`));
   await expect(details.amount).toContainText('92');
   expect(await scroller.evaluate((element) => element.scrollTop)).toBe(listTop);
-  await expect(details.otherSide).toHaveText('Other sideExample Bank · -€80.00');
+  await expect(details.otherSide).toHaveText('Other sideTravel · -€80.00');
   await details.otherSide.click();
   await expect(page).toHaveURL(new RegExp(`transactionId=${outgoing}`));
 });

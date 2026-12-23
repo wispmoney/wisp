@@ -1,32 +1,44 @@
+import {type FigureText, smallCents} from '@/utils/figure-text';
 import {getCurrencyFormatter} from '@/utils/format-currency';
+
+import {Figure} from './figure';
 
 type TotalProps = {
   amount: number | null;
   currency: string;
+  longest?: FigureText;
 };
 
 const joined = (parts: Intl.NumberFormatPart[]) => parts.map((part) => part.value).join('');
 
-export function Total({amount, currency}: TotalProps) {
-  const parts = amount === null ? [] : getCurrencyFormatter(currency).formatToParts(amount);
+export function SmallCents({amount, currency}: {amount: number; currency: string}) {
+  const parts = getCurrencyFormatter(currency).formatToParts(amount);
   const decimal = parts.findIndex((part) => part.type === 'decimal');
   const centsEnd = parts.findIndex((part) => part.type === 'fraction') + 1;
+  if (decimal < 0) return joined(parts);
   return (
-    <span className='inline-block pt-display-top font-display text-total text-[length:var(--text-total-fit)] whitespace-nowrap text-ink'>
-      {amount === null && (
+    <>
+      {joined(parts.slice(0, decimal))}
+      <span className='text-cents'>{joined(parts.slice(decimal, centsEnd))}</span>
+      {joined(parts.slice(centsEnd))}
+    </>
+  );
+}
+
+export function Total({amount, currency, longest}: TotalProps) {
+  return (
+    <Figure
+      size='total'
+      longest={longest ?? smallCents(amount ?? 0, currency)}
+      className='inline-block pt-display-top text-ink'
+    >
+      {amount === null ? (
         <span aria-hidden className='invisible'>
           0
         </span>
-      )}
-      {decimal < 0 ? (
-        joined(parts)
       ) : (
-        <>
-          {joined(parts.slice(0, decimal))}
-          <span className='text-cents'>{joined(parts.slice(decimal, centsEnd))}</span>
-          {joined(parts.slice(centsEnd))}
-        </>
+        <SmallCents amount={amount} currency={currency} />
       )}
-    </span>
+    </Figure>
   );
 }

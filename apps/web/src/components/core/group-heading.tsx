@@ -9,13 +9,15 @@ export function GroupHeading({title, value}: GroupHeadingProps) {
   return (
     <header
       data-group-heading
-      className='sticky top-(--group-top,0) z-10 flex h-group-head items-center justify-between gap-3 border-t border-rule bg-paper font-text'
+      className='sticky top-(--group-top,0) z-10 flex min-h-group-head flex-wrap content-center items-center justify-between gap-x-3 border-t border-rule bg-paper font-text'
     >
-      <h2 className='min-w-0 truncate pt-display-top font-display text-group-title text-ink'>
+      <h2 className='min-w-0 pt-display-top font-display text-group-title text-[length:var(--text-group-title-fit)] wrap-anywhere text-ink'>
         {title}
       </h2>
       {value && (
-        <span className='shrink-0 text-group-value text-ink-quiet tabular-nums'>{value}</span>
+        <span className='text-group-value whitespace-nowrap text-ink-quiet tabular-nums'>
+          {value}
+        </span>
       )}
     </header>
   );

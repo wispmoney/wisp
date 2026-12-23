@@ -25,7 +25,7 @@ import {SearchField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
 import {ListEnd} from '@/components/core/list-end';
 import {Menu, MenuItem} from '@/components/core/menu';
-import {PageColumns} from '@/components/core/page-columns';
+import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {RowBones} from '@/components/core/row-bones';
 import {useNotice} from '@/components/core/use-notice';
 import {useWide} from '@/components/core/use-wide';
@@ -69,6 +69,7 @@ import {useBulkEdit} from '../hooks/use-bulk-edit';
 import {useExportView} from '../hooks/use-export-view';
 import {UNDO_LAST_BULK_EDIT, useMenuUndo} from '../hooks/use-undo-bulk-edit';
 import {type Chip, chipsOf} from '../utils/chips';
+import {offlineReason} from '../utils/details';
 import type {Facet} from '../utils/facets';
 import type {BulkPicks} from './bulk/bulk-draft';
 import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
@@ -363,7 +364,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <h1
         tabIndex={-1}
         data-details-fallback
-        className='pt-display-top font-display text-title text-ink outline-none'
+        className='pt-display-top font-display text-title text-[length:var(--text-title-fit)] text-ink outline-none'
       >
         Transactions
       </h1>
@@ -374,7 +375,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           aria-label={`Dates: ${scope}`}
           disabled={picking}
           onClick={(event) => openLayer(event.currentTarget, 'date')}
-          className='hit-area -mx-1 inline-flex min-h-touch items-center gap-0.75 rounded-focus px-1 font-text text-scope text-ink-soft enabled:hover:text-action disabled:opacity-50 wide:min-h-control'
+          className='hit-area -mx-1 inline-flex min-h-touch items-center gap-0.75 rounded-focus px-1 font-text text-scope text-ink-soft focus-inside enabled:hover:text-action disabled:opacity-50 wide:min-h-control'
         >
           {scope}
           <ChevronDown aria-hidden className='size-4 icon-stroke' />
@@ -481,65 +482,67 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <>
         {header}
         {searchLine}
-        <div
-          inert={picking || undefined}
-          className={cn(
-            'flex min-h-meta flex-wrap items-center gap-x-3 font-text text-meta text-ink-quiet',
-            picking && 'opacity-80',
+        <GroupTop of={groupTop}>
+          <div
+            inert={picking || undefined}
+            className={cn(
+              '@container flex min-h-meta flex-wrap items-center gap-x-3 font-text text-meta text-ink-quiet [&_:is(a,button)]:scroll-mt-(--group-top)',
+              picking && 'opacity-80',
+            )}
+          >
+            {metaStart()}
+            {isFiltered &&
+              totals &&
+              !totalsPlaceholder &&
+              filters.baseAmount !== 'MISSING' &&
+              !wide && <MissingAmounts totals={totals} />}
+            {categorize}
+            {rows.length > 0 && (
+              <Button
+                variant='text'
+                className={cn('mr-0 ml-auto pr-0', picking && 'invisible')}
+                ref={startButton}
+                disabled={!isListCurrent}
+                onClick={(event) => pickNone(event.currentTarget)}
+              >
+                Select
+              </Button>
+            )}
+          </div>
+          {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
+            <Card
+              data-testid='waiting-note'
+              className='mb-2 [&_:is(a,button)]:scroll-mt-(--group-top)'
+              title={`${formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.`}
+              detail={
+                <>
+                  {formatWaitingMeanwhile(reviewCounts.waiting)}.{' '}
+                  <Link to='/settings/categories' className={TEXT_LINK}>
+                    AI allowance
+                  </Link>
+                </>
+              }
+              action={
+                <span className='flex items-center gap-1'>
+                  {!filters.waiting && (
+                    <Button variant='soft' onClick={showWaiting}>
+                      Show
+                    </Button>
+                  )}
+                  <IconButton
+                    label='Close'
+                    icon={<X />}
+                    onClick={() =>
+                      dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
+                    }
+                  />
+                </span>
+              }
+            />
           )}
-        >
-          {metaStart()}
-          {isFiltered &&
-            totals &&
-            !totalsPlaceholder &&
-            filters.baseAmount !== 'MISSING' &&
-            !wide && <MissingAmounts totals={totals} />}
-          {categorize}
-          {rows.length > 0 && (
-            <Button
-              variant='text'
-              className={cn('mr-0 ml-auto pr-0', picking && 'invisible')}
-              ref={startButton}
-              disabled={!isListCurrent}
-              onClick={(event) => pickNone(event.currentTarget)}
-            >
-              Select
-            </Button>
-          )}
-        </div>
-        {!filters.uncategorized && reviewCounts?.waitingUntil && !waitingClosed && (
-          <Card
-            data-testid='waiting-note'
-            className='mb-2'
-            title={`${formatWaitingNote(reviewCounts.waiting, reviewCounts.waitingUntil)}.`}
-            detail={
-              <>
-                {formatWaitingMeanwhile(reviewCounts.waiting)}.{' '}
-                <Link to='/settings/categories' className={TEXT_LINK}>
-                  AI allowance
-                </Link>
-              </>
-            }
-            action={
-              <span className='flex items-center gap-1'>
-                {!filters.waiting && (
-                  <Button variant='soft' onClick={showWaiting}>
-                    Show
-                  </Button>
-                )}
-                <IconButton
-                  label='Close'
-                  icon={<X />}
-                  onClick={() =>
-                    dismissWaitingNote(reviewCounts.waitingLast ?? reviewCounts.waitingUntil!)
-                  }
-                />
-              </span>
-            }
-          />
-        )}
-        {bulkEditing}
-        <GroupTop of={groupTop}>{list()}</GroupTop>
+          {bulkEditing}
+          {list()}
+        </GroupTop>
       </>
     );
   };
@@ -560,7 +563,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <div
         ref={setDetailsHost}
         data-testid='bank-transaction-inspector'
-        className={transactionId ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}
+        className={transactionId ? 'flex max-h-side-height min-h-0 flex-1 flex-col' : 'hidden'}
       />
       {totalsSide}
     </>
@@ -569,11 +572,13 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   return (
     <>
       <LoadingBar isPending={pages.isPlaceholderData} />
-      <PageColumns
-        main={main()}
-        side={side || undefined}
-        sideLabel={transactionId ? 'Transaction details' : 'In this view'}
-      />
+      <PageFrame>
+        <PageColumns
+          main={main()}
+          side={side || undefined}
+          sideLabel={transactionId ? 'Transaction details' : 'In this view'}
+        />
+      </PageFrame>
       <FiltersLayer
         key={layer.run}
         open={layer.open}
@@ -648,7 +653,8 @@ function MoreMenu({
       {lastBulkEdit && (
         <MenuItem
           icon={<Undo2 />}
-          disabled={!online || lastBulkEdit.isUndoing}
+          disabled={lastBulkEdit.isUndoing}
+          reason={online ? undefined : offlineReason('undo')}
           onSelect={lastBulkEdit.undo}
         >
           {UNDO_LAST_BULK_EDIT}

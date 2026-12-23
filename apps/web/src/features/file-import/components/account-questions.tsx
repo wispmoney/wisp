@@ -15,18 +15,20 @@ import {
   ImportedFilesTile,
 } from '@/features/banking/components/account-tiles';
 import {type BankArtwork, BankLogo} from '@/features/banking/components/bank-logo';
-import {accountName, accountSubline} from '@/features/banking/utils/bank-account-name';
+import {accountName, accountSubline, besideName} from '@/features/banking/utils/bank-account-name';
 import {cn} from '@/utils/cn';
 
 import {accountQuestionKey} from '../utils/refusal-copy';
 import {PreviewRows} from './layout-preview';
+import {useKnownAccounts} from './use-known-accounts';
 
 export const NEW_ACCOUNT = 'new';
 
-const candidateDetail = (candidate: BankImportAccountCandidate) =>
-  [accountSubline(candidate), candidate.imported ? 'Imported' : candidate.bankName]
-    .filter(Boolean)
-    .join(' · ');
+const candidateDetail = (candidate: BankImportAccountCandidate, name: string) =>
+  besideName(name, [
+    accountSubline(candidate, name),
+    candidate.imported ? 'Imported' : candidate.bankName,
+  ]);
 
 function useAccountBankArtwork() {
   const {data: connections} = useQuery({...bankConnectionsQueryOptions, enabled: false});
@@ -69,12 +71,16 @@ function CandidateTile({
   );
 }
 
-function questionHint(question: BankImportAccountQuestion, code: BankImportErrorCode) {
+function questionHint(
+  question: BankImportAccountQuestion,
+  code: BankImportErrorCode,
+  nameOf: (candidate: BankImportAccountCandidate) => string,
+) {
   const first = question.candidates[0];
   if (question.layoutPreview)
     return `This file has no header and names no account, so it may not be from ${question.bank}. Check the transactions below look right.`;
   if (code === 'target_account_unconfirmed' && first)
-    return `Few of these transactions match what's already in ${accountName(first)}.`;
+    return `Few of these transactions match what's already in ${nameOf(first)}.`;
   return 'You have more than one account this could be.';
 }
 
@@ -92,6 +98,9 @@ export function AccountQuestions({
   disabled?: boolean;
 }) {
   const artwork = useAccountBankArtwork();
+  const known = useKnownAccounts();
+  const nameOf = (candidate: BankImportAccountCandidate) =>
+    known.get(candidate.bankAccountId)?.name ?? accountName(candidate);
   return (
     <div className='grid grid-cols-1 gap-6'>
       {questions.map((question) => {
@@ -99,8 +108,8 @@ export function AccountQuestions({
         const options: Array<{value: string; title: string; detail: string; tile: ReactNode}> = [
           ...question.candidates.map((candidate) => ({
             value: candidate.bankAccountId,
-            title: accountName(candidate),
-            detail: candidateDetail(candidate),
+            title: nameOf(candidate),
+            detail: candidateDetail(candidate, nameOf(candidate)),
             tile: (
               <CandidateTile candidate={candidate} artwork={artwork.get(candidate.bankAccountId)} />
             ),
@@ -129,7 +138,9 @@ export function AccountQuestions({
             <legend className='mb-1 text-body font-medium'>
               {question.bank} · {question.currency}
             </legend>
-            <p className='text-body-small text-muted-foreground'>{questionHint(question, code)}</p>
+            <p className='text-body-small text-muted-foreground'>
+              {questionHint(question, code, nameOf)}
+            </p>
             {question.layoutPreview && (
               <PreviewRows preview={question.layoutPreview} currency={null} />
             )}

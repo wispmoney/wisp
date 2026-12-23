@@ -9,8 +9,8 @@ import {TextAction} from '@/components/shared/text-action';
 import {AddDataButton} from '@/components/shell/app-nav';
 import {Alert, AlertTitle} from '@/components/ui/alert';
 import {Button} from '@/components/ui/button';
+import {useAccountName} from '@/features/banking/api/use-account-names';
 import {ACCOUNT_TILE, AccountTypeIcon} from '@/features/banking/components/account-tiles';
-import {accountName} from '@/features/banking/utils/bank-account-name';
 import {
   isConnectedBank,
   isFileConnection,
@@ -371,13 +371,14 @@ function AccountRow({
   open: boolean;
   onOpen: (accountId: string) => void;
 }) {
-  const detail = account.isHidden ? 'Hidden' : accountDetail(account);
+  const name = useAccountName()(account);
+  const detail = account.isHidden ? 'Hidden' : accountDetail(account, name);
   const subline = (
     <>
       {detail}
       {label && (
         <>
-          {' · '}
+          {detail && ' · '}
           <span
             data-testid='row-freshness'
             data-tone={label.tone}
@@ -406,7 +407,7 @@ function AccountRow({
         <AccountTypeIcon type={account.cashAccountType} />
       </span>
       <span className='min-w-0'>
-        <span className='block truncate text-body'>{accountName(account)}</span>
+        <span className='block truncate text-body'>{name}</span>
         <span className='block truncate text-body-small text-muted-foreground @2xl:hidden'>
           {subline}
         </span>

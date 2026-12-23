@@ -1,4 +1,4 @@
-import type {ReactNode} from 'react';
+import type {ComponentProps, ReactNode} from 'react';
 
 export const LONG_NAME =
   'Example Supermarket Amsterdam Centraal Station Kiosk 4471 Northern Entrance';
@@ -26,4 +26,22 @@ export function Specimen({state, children}: {state: string; children: ReactNode}
 
 export function Specimens({children}: {children: ReactNode}) {
   return <div className='grid gap-6 wide:grid-cols-2'>{children}</div>;
+}
+
+export function FocusedWithin({
+  parts,
+  children,
+  ...props
+}: ComponentProps<'div'> & {parts: string}) {
+  return (
+    <div
+      ref={(sample) => {
+        for (const part of sample?.querySelectorAll<HTMLElement>(parts) ?? [])
+          part.dataset.force = 'focus';
+      }}
+      {...props}
+    >
+      {children}
+    </div>
+  );
 }

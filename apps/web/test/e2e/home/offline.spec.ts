@@ -22,7 +22,7 @@ import {
 import {fulfillJson, mockApi, worstCaseReply} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
 import {spentFigure} from '../../utils/insights';
-import {boxOf} from '../../utils/layout';
+import {atLargeText, atUsualText, boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -171,37 +171,49 @@ test.describe('saved Home', () => {
     await expect(purchases(page)).toContainText('Example Sofa');
   });
 
-  test('offline, a phone header says Offline beside its title or balance, as a word at 390px and on Home and as an icon at 320px', async ({
-    page,
-    context,
-    bankData,
-  }) => {
-    await openSavedHomeOffline(page, context, bankData);
-    await page.goto('/trends/categories/HOUSING_AND_UTILITIES');
-    await page.setViewportSize({width: 390, height: 844});
-    await expect(phoneHeader(page).getByRole('link', {name: 'Back to Trends'})).toBeVisible();
-    const phoneOffline = phoneHeader(page)
-      .getByRole('status')
-      .filter({hasText: /^Offline/});
-    await expect(phoneOffline).toBeVisible();
-    const title = phoneHeader(page).getByRole('heading', {name: 'Housing and utilities'});
-    const wide = await boxOf(title);
-    const labelled = await boxOf(phoneOffline);
-    expect(labelled.width).toBeGreaterThan(40);
-    expect(wide.x + wide.width).toBeLessThanOrEqual(labelled.x);
-    await page.setViewportSize({width: 320, height: 640});
-    const narrow = await boxOf(title);
-    const icon = await boxOf(phoneOffline);
-    expect(icon.width).toBeLessThan(20);
-    expect(narrow.x + narrow.width).toBeLessThanOrEqual(icon.x);
-    await page.goto('/');
-    const balance = await boxOf(home(page).phoneBalance);
-    const word = await boxOf(phoneOffline);
-    expect(word.width).toBeGreaterThan(40);
-    expect(word.width).toBeLessThan(80);
-    expect(balance.x + balance.width).toBeLessThanOrEqual(word.x);
-    expect(word.x + word.width).toBeLessThanOrEqual(320);
-  });
+  for (const {width, at, text, page: name, path} of [
+    {width: 250, at: atUsualText, text: 'usual', page: 'Home', path: '/'},
+    {width: 320, at: atLargeText, text: '150%', page: 'Home', path: '/'},
+    {width: 390, at: atUsualText, text: 'usual', page: 'Home', path: '/'},
+    {
+      width: 320,
+      at: atLargeText,
+      text: '150%',
+      page: 'a category',
+      path: '/trends/categories/HOUSING_AND_UTILITIES',
+    },
+  ])
+    test(`offline at ${width}px with ${text} text, a line under the header of ${name} says the day and time its data was saved, whole, and the header stays as it was`, async ({
+      page,
+      context,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height: 844});
+      await page.clock.setFixedTime(HOME_NOW);
+      await bankData(withPurchases());
+      await page.goto(path);
+      const header = phoneHeader(page);
+      await expect(header.getByRole('link').first()).toBeVisible();
+      await expectLoaded(page);
+      const check = async () => {
+        const inHeader = async () => {
+          const controls = await header.getByRole('link').or(header.getByRole('button')).all();
+          return Promise.all([header, ...controls].map(boxOf));
+        };
+        const before = await inHeader();
+        await page.clock.setFixedTime(new Date(HOME_NOW.getTime() + 2 * 86_400_000));
+        await context.setOffline(true);
+        const status = offlineStatus(page).filter({visible: true});
+        await expect(status).toHaveText(/^Offline · updated \d+ [A-Z][a-z]{2}, \d\d:\d\d$/);
+        expect(layoutShifts(before, await inHeader())).toEqual([]);
+        const line = await boxOf(status);
+        expect(line.y).toBeGreaterThanOrEqual(before[0].y + before[0].height);
+        expect(line.x).toBeGreaterThanOrEqual(0);
+        expect(line.x + line.width).toBeLessThanOrEqual(width);
+        expect(await status.evaluate((line) => line.scrollWidth <= line.clientWidth)).toBe(true);
+      };
+      await at(page, check);
+    });
 
   test('offline, Accounts shows the saved bank logo, and reconnecting refreshes the review count', async ({
     page,

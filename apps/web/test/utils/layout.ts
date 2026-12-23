@@ -259,21 +259,26 @@ export const brokenAmounts = (scope: Page | Locator) =>
     (root, wholePage) =>
       Array.from(
         root.querySelectorAll<HTMLElement>(
-          wholePage ? 'main .numeric, [role="dialog"] .numeric' : '.numeric',
+          wholePage
+            ? 'main .numeric, main .figure, [role="dialog"] .numeric, [role="dialog"] .figure'
+            : '.numeric, .figure',
         ),
       )
-        .filter((element) => element.offsetParent !== null && element.children.length === 0)
+        .filter(
+          (element) =>
+            element.offsetParent !== null &&
+            (element.children.length === 0 || element.matches('span.figure')),
+        )
         .filter((element) => !element.closest('svg'))
         // Browsers: a field's value scrolls inside it rather than wrapping.
         .filter((element) => !(element instanceof HTMLInputElement))
         .filter((element) => {
           const range = document.createRange();
           range.selectNodeContents(element);
-          // Browsers: text on more than one line has client rects at more than one height.
-          const lines = new Set(
-            Array.from(range.getClientRects()).map((rect) => Math.round(rect.bottom)),
-          );
-          if (lines.size > 1) return true;
+          // Browsers: text on more than one line has client rects one below the other.
+          const parts = Array.from(range.getClientRects()).filter((rect) => rect.width > 0);
+          const lowest = Math.max(...parts.map((rect) => rect.top));
+          if (parts.some((rect) => rect.bottom <= lowest + 1)) return true;
           const text = range.getBoundingClientRect();
           const outside = wholePage ? null : root.parentElement;
           for (let box: HTMLElement | null = element; box !== outside; box = box.parentElement) {
@@ -329,6 +334,8 @@ export async function atLargeText(page: Page, check: () => Promise<void>) {
   await check();
   await page.addStyleTag({content: 'html { font-size: 100%; }'});
 }
+
+export const atUsualText = (_page: Page, check: () => Promise<void>) => check();
 
 /** Chromium: sets the default font size only through DevTools. */
 export async function atLargeDefaultFont(page: Page, check: () => Promise<void>) {

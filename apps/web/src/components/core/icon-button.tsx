@@ -6,7 +6,7 @@ import {cn} from '@/utils/cn';
 const ICON_BUTTON = cn(
   'inline-grid shrink-0 cursor-pointer place-items-center rounded-round text-ink disabled:cursor-default',
   'transition-[background-color,color,scale,opacity] duration-press',
-  'hit-area press disabled:opacity-50 [&_svg]:icon-stroke',
+  'focus-inside hit-area press disabled:opacity-50 [&_svg]:icon-stroke',
 );
 
 const VARIANTS = {

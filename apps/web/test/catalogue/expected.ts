@@ -12,6 +12,7 @@ export type Measured = Partial<{
   paddingTop: number;
   paddingLeft: number;
   paddingBottom: number;
+  marginLeft: number;
   marginRight: number;
   backgroundSize: string;
   borderTopWidth: number;
@@ -334,8 +335,42 @@ const FOCUS = {
   wide: {outlineOffset: 1},
   ...paint('outlineColor', ACTION),
 };
+const FOCUS_INSIDE = {
+  ...FOCUS,
+  both: {...FOCUS.both, outlineOffset: -2},
+  wide: {outlineOffset: -2},
+};
 const OWN_CORNER = {both: {borderRadius: '999px'}, wide: {borderRadius: '8px'}};
 const PRESS = {both: {scale: '0.97', opacity: '1'}, wide: {scale: '1', opacity: '0.8'}};
+
+const FIGURE_SIZES = [
+  ['total', {rest: 56.16, wide: 61.6, fitted: 14.27}],
+  ['side-total', {rest: 40.32, wide: 40.32, fitted: 14.04}],
+  ['figure', {rest: 40.8, wide: 33.28, fitted: 14.04}],
+  ['portfolio', {rest: 18, wide: 18, fitted: 12.02}],
+  ['stat', {rest: 21.12, wide: 18.56, fitted: 12.02}],
+  ['amount', {rest: 15.36, wide: 13.76, fitted: 12.02}],
+  ['meta', {rest: 13.44, wide: 13.44, fitted: 12.02}],
+  ['control', {rest: 13.44, wide: 13.44, fitted: 12.02}],
+  ['body', {rest: 14, wide: 14, fitted: 12}],
+  ['body-small', {rest: 13, wide: 13, fitted: 12}],
+  ['delta', {rest: 12.32, wide: 13.52, fitted: 12.02}],
+  ['link', {rest: 14.8, wide: 13.84, fitted: 12.02}],
+  ['detail', {rest: 12.8, wide: 12.8, fitted: 12.02}],
+] as const;
+const figureSizes = FIGURE_SIZES.flatMap(([size, {rest, wide, fitted}]): Expectation[] => [
+  {sample: `figure-${size}`, both: {fontSize: rest}, wide: {fontSize: wide}},
+  {
+    sample: `figure-${size}-fitted`,
+    both: {fontSize: fitted},
+    wide: {fontSize: Math.min(wide, fitted)},
+  },
+]);
+const statLines = ['figure-stat', 'figure-stat-fitted'].map((sample) => ({
+  sample,
+  both: {lineHeight: 25.34},
+  wide: {lineHeight: 22.27},
+}));
 
 export const COMPONENTS: Record<string, Expectation[]> = {
   'Primary button': [
@@ -350,6 +385,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'primary-disabled', both: {opacity: '0.5'}},
     {
       sample: 'primary-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, ...OWN_CORNER.both},
+      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+    },
+    {
+      sample: 'primary-focus-outside',
       part: '::after',
       ...FOCUS,
       both: {...FOCUS.both, ...OWN_CORNER.both},
@@ -381,9 +423,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'soft-focus',
       part: '::after',
-      ...FOCUS,
-      both: {...FOCUS.both, ...OWN_CORNER.both},
-      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, ...OWN_CORNER.both},
+      wide: {...FOCUS_INSIDE.wide, ...OWN_CORNER.wide},
     },
     {sample: 'soft-press', ...PRESS},
     {
@@ -408,13 +450,19 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', ACTION),
     },
     {sample: 'link-text', part: 'svg', both: {width: 16, height: 16}},
+    {
+      sample: 'link-text-wrapped',
+      part: 'svg',
+      both: {width: 16, height: 16, marginLeft: 4},
+      wide: {marginLeft: 6},
+    },
     {sample: 'link-text-hover', both: {textDecorationLine: 'underline'}},
     {
       sample: 'link-text-focus',
       part: '::after',
-      ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '8px'},
-      wide: {...FOCUS.wide, borderRadius: '6px'},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '8px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '6px'},
     },
   ],
   'Text button': [
@@ -436,9 +484,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'text-focus',
       part: '::after',
-      ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '8px'},
-      wide: {...FOCUS.wide, borderRadius: '6px'},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '8px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '6px'},
     },
     {sample: 'text-busy', part: 'svg', both: {width: 16, height: 16}, ...paint('color', ACTION)},
     {
@@ -481,6 +529,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Header button': [
     {sample: 'header', both: {height: 44}, wide: {height: 36}, ...paint('color', ACTION)},
     {sample: 'header-disabled', ...paint('color', INK_QUIET)},
+    {
+      sample: 'header-focus',
+      part: '::after',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '8px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '6px'},
+    },
     {sample: 'header-busy', part: 'svg', both: {width: 16, height: 16}, ...paint('color', ACTION)},
     {
       sample: 'header-busy',
@@ -501,9 +556,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'icon-focus',
       part: '::after',
-      ...FOCUS,
-      both: {...FOCUS.both, ...OWN_CORNER.both},
-      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, ...OWN_CORNER.both},
+      wide: {...FOCUS_INSIDE.wide, ...OWN_CORNER.wide},
     },
     {sample: 'icon-press', ...PRESS},
     {sample: 'icon-press', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
@@ -517,9 +572,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'icon-link-focus',
       part: '::after',
-      ...FOCUS,
-      both: {...FOCUS.both, ...OWN_CORNER.both},
-      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, ...OWN_CORNER.both},
+      wide: {...FOCUS_INSIDE.wide, ...OWN_CORNER.wide},
     },
     {sample: 'icon-link-press', ...PRESS},
     {sample: 'icon-link-press', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
@@ -585,7 +640,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', COLOURS.tint), paint('color', ACTION)),
     },
     {sample: 'nav-hover', ...paint('color', ACTION)},
-    {sample: 'nav-focus', part: '::after', ...FOCUS},
+    {sample: 'nav-focus', part: '::after', ...FOCUS, wide: FOCUS_INSIDE.wide},
     {sample: 'nav-press', ...PRESS},
     {
       sample: 'profile-focus',
@@ -653,7 +708,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 37.89},
     },
     {sample: 'row-press', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
-    {sample: 'row-focus', part: '::before', ...FOCUS, both: {...FOCUS.both, borderRadius: '11px'}},
+    {
+      sample: 'row-focus',
+      part: '::before',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '11px'},
+    },
     {sample: 'row-disabled', both: {opacity: '0.5'}},
     {
       sample: 'row-disabled',
@@ -711,6 +771,53 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       part: ':scope > span > span',
       both: {fontSize: 38.19},
       wide: {fontSize: 41.89},
+    },
+    {
+      sample: 'total-fitted',
+      part: ':scope > span',
+      both: {width: 150.06, height: 31.92, fontSize: 27.53},
+    },
+    {
+      sample: 'figure-pair',
+      part: ':scope > :last-child',
+      both: {width: 154.59, paddingLeft: 20.16},
+    },
+    {
+      sample: 'figure-pair-wrapped',
+      part: ':scope > :last-child',
+      both: {width: 176, paddingLeft: 0},
+    },
+    ...figureSizes,
+    ...statLines,
+    {sample: 'figure-line', part: '.figure', both: {width: 148}},
+    {sample: 'figure-line-wrapped', part: '.figure', both: {width: 176}},
+    {sample: 'figure-column', part: ':scope > :last-child', both: {width: 88}},
+    {
+      sample: 'figure-column-wide',
+      part: ':scope > :last-child',
+      both: {width: 143.16},
+      wide: {width: 128.24},
+    },
+    {
+      sample: 'money-words',
+      part: '.figure',
+      both: {fontSize: 14.8},
+      wide: {fontSize: 13.84},
+    },
+    {sample: 'money-words-fitted', part: '.figure', both: {fontSize: 12.02}},
+    {sample: 'hold-room', both: {width: 176, height: 86.44}},
+    {
+      sample: 'hold-room-end',
+      part: ':scope > div',
+      both: {justifyItems: 'end', width: 117.16},
+      wide: {width: 119.61},
+    },
+    {
+      sample: 'scroll-focus',
+      part: ':scope > div::after',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '8px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '6px'},
     },
     {
       sample: 'section-heading',
@@ -824,8 +931,24 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: 'menu-open',
-      part: '[data-option]:is(:disabled, [data-disabled])',
+      part: '[data-option]:is(:disabled, [data-disabled]):not(:has(> span))',
       both: {opacity: '0.5'},
+    },
+    {
+      sample: SHEET,
+      opener: 'menu-open',
+      part: '[data-option]:is(:disabled, [data-disabled]):has(> span)',
+      both: {height: 53, opacity: '1'},
+      wide: {height: 50.88},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: SHEET,
+      opener: 'menu-focus-open',
+      part: '[data-force="focus"]',
+      wide: {...FOCUS_INSIDE.both, borderRadius: '6px'},
+      lightWide: {outlineColor: ACTION.lightWide},
+      darkWide: {outlineColor: ACTION.darkWide},
     },
   ],
   'Choice list': [
@@ -836,6 +959,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('color', INK), paint('backgroundColor', TRANSPARENT)),
     },
     {sample: 'choice-checked', part: ':scope > span', ...paint('color', ACTION)},
+    {
+      sample: 'choice-focus',
+      part: '::before',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '9px'},
+    },
     {sample: 'choice-hover', part: '::before', ...paint('backgroundColor', ROW_HOVER)},
     {
       sample: 'choice-many',
@@ -850,6 +979,20 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', TRANSPARENT),
     },
     {sample: 'choice-many', part: ':scope > span:first-child', both: {width: 32, height: 32}},
+    {sample: 'choice-long', both: {width: 256, height: 58.06}, wide: {height: 55.22}},
+    {
+      sample: 'choice-step',
+      both: {height: 51, fontSize: 15.36},
+      wide: {height: 44, fontSize: 14.4},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'choice-step',
+      part: ':scope > span > span:last-child',
+      both: {height: 17.27, fontSize: 12.8},
+      ...paint('color', ACTION),
+    },
+    {sample: 'choice-step-wrapped', both: {width: 256, height: 86.83}, wide: {height: 85.41}},
   ],
   'Search field': [
     {
@@ -915,8 +1058,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'switch-focus',
       part: '::before',
-      ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '11px'},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '11px'},
     },
     {sample: 'switch-disabled', both: {opacity: '0.5'}},
   ],
@@ -944,9 +1087,16 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'tab-focus',
       part: '::after',
-      ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '13px'},
-      wide: {...FOCUS.wide, borderRadius: '9px'},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '13px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '9px'},
+    },
+    {
+      sample: 'panel-focus',
+      part: '[role=tabpanel]',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '8px', paddingLeft: 6, marginLeft: -6},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '6px'},
     },
     {sample: 'tab-press', ...PRESS},
   ],
@@ -1041,6 +1191,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK_QUIET),
     },
     {sample: 'bar-saving', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
+    {
+      sample: 'bar-reason',
+      part: '[role=group] p',
+      both: {height: 44, fontSize: 14.08, columnGap: 7},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'bar-reason', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
   ],
   'Failed read': [
     {
@@ -1161,8 +1318,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'checkbox-focus',
       part: '::before',
-      ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '9px'},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '9px'},
     },
     {sample: 'checkbox-disabled', both: {opacity: '0.5'}},
   ],
@@ -1185,9 +1342,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'date-focus',
       part: ':has(> input)',
-      ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '16px'},
-      wide: {...FOCUS.wide, borderRadius: '12px'},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '16px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '12px'},
     },
     {sample: 'date-disabled', part: ':has(> input)', both: {opacity: '0.5'}},
   ],
@@ -1208,9 +1365,9 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'search-focus',
       part: 'label',
-      ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '16px'},
-      wide: {...FOCUS.wide, borderRadius: '12px'},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '16px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '12px'},
     },
     {sample: 'search-disabled', part: 'label', both: {opacity: '0.5'}},
   ],
@@ -1265,6 +1422,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {...FOCUS.both, ...OWN_CORNER.both},
       wide: {...FOCUS.wide, ...OWN_CORNER.wide},
     },
+    {
+      sample: 'negative-focus-outside',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, ...OWN_CORNER.both},
+      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+    },
   ],
   'List rows and group headings': [
     {sample: 'group-heading', both: {height: 46}, wide: {height: 42}},
@@ -1279,13 +1443,16 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'row-dated',
       part: ':scope > span:first-child',
-      both: {width: 37.28, fontSize: 12.08, fontWeight: '430'},
+      both: {width: 44.09, fontSize: 12.08, fontWeight: '430'},
       ...paint('color', INK_QUIET),
     },
     {sample: 'row-cells', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
     {sample: 'row-picked', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'row-line', part: ':scope > div', both: {height: 64}, wide: {height: 51}},
-    {sample: 'page-columns', part: ':scope > div', wide: {columnGap: 38.4}},
+    {sample: 'page-columns', part: ':scope > div > div', wide: {columnGap: 38.4}},
+    {sample: 'group-heading-wrapped', both: {height: 46.02}, wide: {height: 43.69}},
+    {sample: 'row-cells-long', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-cells-long', part: '[data-sample=row-account-long]', wide: {height: 33.59}},
   ],
   'Filter chip and filter button': [
     {
@@ -1294,6 +1461,27 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', COLOURS.tint), paint('color', ACTION)),
     },
     {sample: 'chip', part: 'button', both: {paddingLeft: 14, paddingTop: 6}},
+    {
+      sample: 'chip-focus',
+      part: 'button:first-child::after',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '22px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '22px'},
+    },
+    {
+      sample: 'chip-focus',
+      part: 'button:last-child::after',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '22px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '22px'},
+    },
+    {
+      sample: 'field-button-focus',
+      part: '::after',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '16px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '12px'},
+    },
     {
       sample: 'field-button',
       both: {width: 46, height: 46, borderRadius: '16px'},
@@ -1329,3 +1517,28 @@ export const RING_TRACES_FILL: [fill: string, ring: string][] = [
   ['primary', 'primary-focus'],
   ['soft', 'soft-focus'],
 ];
+
+export type Placed = [left: number, top: number, width: number, height: number];
+
+const narrowRow = (width: number, amount: number, date: number): Record<string, Placed> => ({
+  row: [0, 0, width, 64],
+  mark: [0, 13, 39, 39],
+  title: [47, 14, width - amount - 55, 18],
+  amount: [width - amount, 13, amount, 19],
+  date: [47, 36, date, 15],
+  detail: [53 + date, 35, width - 53 - date, 16],
+});
+
+export const NARROW_ROW = {
+  'row-dated': {250: narrowRow(218, 59, 44), 300: narrowRow(268, 59, 44)},
+  'row-dated-long': {
+    250: {
+      ...narrowRow(218, 113, 76),
+      title: [47, 4, 171, 18],
+      amount: [105, 22, 113, 19],
+      date: [47, 45, 76, 15],
+      detail: [129, 44, 89, 16],
+    },
+    300: narrowRow(268, 113, 76),
+  },
+};

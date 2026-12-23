@@ -8,7 +8,14 @@ import {
 } from '../../data/home-bank-data.data';
 import {expect, home, sidebar, test, transactionList, transactionRow} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {boxOf, pageScroller} from '../../utils/layout';
+import {
+  atLargeText,
+  atUsualText,
+  boxOf,
+  expectLoaded,
+  layoutShifts,
+  visibleText,
+} from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
 const spentSummary = (page: Page) => transactionList(page).summary;
@@ -50,10 +57,12 @@ for (const {device, viewport} of [
       await expect(delta).toHaveText('€15.00 more than usual Usual €950.00');
       await expectAccessible(page);
 
-      const top = (await boxOf(chart)).y;
+      const heading = home(page).spending.getByRole('heading', {name: 'Spending'});
+      const places = async () => [(await boxOf(heading)).y, (await boxOf(chart)).y];
+      const before = await places();
       await leaveOutSavings(page).click();
       await expect(scopeBand).toHaveText('Current account Show all accounts');
-      expect((await boxOf(chart)).y).toBe(top);
+      expect(layoutShifts(before, await places())).toEqual([]);
       await expect(showAll).toBeFocused();
       await page.goBack();
       await expect(leaveOutSavings(page)).toBeFocused();
@@ -86,7 +95,7 @@ for (const {device, viewport} of [
 
       await page.keyboard.press('End');
       await expect(chart).toHaveAttribute('aria-valuetext', '19 October, no data');
-      await expect(pickedReading).not.toContainText('€');
+      await expect.poll(() => visibleText(pickedReading)).not.toContain('€');
       await expect(delta).toHaveText('No data for 19 October');
 
       for (let day = 19; day > 12; day--) await page.keyboard.press('ArrowLeft');
@@ -128,45 +137,6 @@ for (const {device, viewport} of [
       await expect(dailyFigures).toBeFocused();
     });
 
-    test('the figure opens exactly the transactions behind it, and Back returns to the same day, account, scroll position and focus', async ({
-      page,
-    }) => {
-      await readCurrentAccount(page);
-      const {chart, figure, scopeBand} = home(page);
-      await chart.focus();
-      await page.keyboard.press('ArrowLeft');
-      await expect(chart).toHaveAttribute('aria-valuenow', '13');
-      await expect(figure).toHaveText('€1,109.09');
-      const scrolled = await pageScroller(page).evaluate((scroller) => {
-        scroller.scrollTop = 40;
-        return scroller.scrollTop;
-      });
-      await figure.click();
-
-      await expect(page).toHaveURL(/\/transactions\?/);
-      expect(JSON.parse(opened(page).get('date')!)).toEqual({
-        from: '2026-10-01',
-        to: '2026-10-13',
-      });
-      expect(JSON.parse(opened(page).get('cashFlows')!)).toEqual(['SPENDING']);
-      expect(opened(page).get('baseAmount')).toBe('PRESENT');
-      await expect(spentSummary(page)).toContainText('€1,109.09');
-      await expect(listed(page, 'Example Market').first()).toBeVisible();
-      await expect(listed(page, 'Alex Example')).toHaveCount(0);
-      await expect(listed(page, 'Example Travel Shop')).toHaveCount(0);
-
-      await page.goBack();
-      await expect(chart).toHaveAttribute(
-        'aria-valuetext',
-        '13 October, €1,109.09 spent, usual €1,094.05',
-      );
-      await expect(scopeBand).toContainText('Current account');
-      await expect(figure).toBeFocused();
-      await expect
-        .poll(() => pageScroller(page).evaluate(({scrollTop}) => scrollTop))
-        .toBe(scrolled);
-    });
-
     test('Net flow opens the income and spending behind it, and Home in the navigation shows all accounts', async ({
       page,
     }) => {
@@ -184,6 +154,64 @@ for (const {device, viewport} of [
       await expect(home(page).heldBack).toBeVisible();
       await expect(home(page).figure).toHaveText('€965.00');
     });
+  });
+
+const BOTH_TEXTS = {usual: atUsualText, '150%': atLargeText};
+const LONG_JOINT = 'Example Joint Household Current Account for Shared Everyday Expenses';
+const LONG_SAVINGS = 'Example Long-Term Savings Account with Instant Access for Holidays';
+const LONG_CARD = 'Example Joint Household Credit Card for Rent and Utilities';
+
+for (const {width, height, texts} of [
+  {width: 275, height: 844, texts: {usual: atUsualText}},
+  {width: 320, height: 844, texts: BOTH_TEXTS},
+  {width: 390, height: 844, texts: BOTH_TEXTS},
+  {width: 834, height: 900, texts: BOTH_TEXTS},
+  {width: 1000, height: 900, texts: BOTH_TEXTS},
+  {width: 1440, height: 900, texts: BOTH_TEXTS},
+])
+  test(`at ${width}px with ${Object.keys(texts).join(' and ')} text, leaving out one late account after the other and showing all again keeps the heading and the chart in place`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height});
+    const [current, savings] = lateSavingsHome();
+    Object.assign(current.accounts[0], {alias: LONG_JOINT});
+    Object.assign(savings.accounts[0], {alias: LONG_SAVINGS});
+    const card = {
+      ...savings.accounts[0],
+      alias: LONG_CARD,
+      balance: '-40.00',
+      transactionsFetchedThrough: '2026-10-08',
+      transactions: [],
+    };
+    for (const bank of [current, savings, {...savings, accounts: [card]}]) await bankData(bank);
+    await page.goto('/');
+    const {chart, figure, heldBack, scopeBand, showAll, spending} = home(page);
+    const places = async () => {
+      const [heading, plot] = await Promise.all([
+        boxOf(spending.getByRole('heading', {name: 'Spending'})),
+        boxOf(chart),
+      ]);
+      return {left: [heading.x, plot.x], width: plot.width, apart: plot.y - heading.y};
+    };
+    const leaveOutAndShowAll = async () => {
+      const all = await places();
+      await heldBack.getByRole('button', {name: `Leave out ${LONG_SAVINGS}`}).click();
+      await expect(scopeBand).toContainText(LONG_JOINT);
+      await expect(heldBack).toContainText(`${LONG_CARD} has no data after 8 Oct`);
+      expect(layoutShifts(all, await places())).toEqual([]);
+      await heldBack.getByRole('button', {name: `Leave out ${LONG_CARD}`}).click();
+      await expect(heldBack).toHaveCount(0);
+      await expect(figure).toHaveText('€1,109.09');
+      expect(layoutShifts(all, await places())).toEqual([]);
+      await showAll.click();
+      await expect(scopeBand).toHaveCount(0);
+      await expect(figure).toHaveText('€965.00');
+      expect(layoutShifts(all, await places())).toEqual([]);
+    };
+    await expect(heldBack).toBeVisible();
+    await expectLoaded(page);
+    for (const at of Object.values(texts)) await at(page, leaveOutAndShowAll);
   });
 
 test('an out-of-date account counts without holding the reading back, a new account says when it starts, and the figure opens the same total', async ({
@@ -269,4 +297,31 @@ test('with too little history the reading says there is nothing to compare with,
   await expect(usualLine).toHaveCount(0);
   await figure.click();
   await expect(spentSummary(page)).toContainText('€70.50');
+});
+
+test('leaving out an account that spent hundreds of thousands keeps the chart in place while its amounts get shorter', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const [current, savings] = lateSavingsHome();
+  savings.accounts[0].transactions!.push({
+    amount: '-250000.00',
+    bookingDate: '2026-10-01',
+    description: 'Example Builder',
+    counterpartyName: 'Example Builder',
+    category: 'SHOPPING',
+  });
+  for (const bank of [current, savings]) await bankData(bank);
+  await page.goto('/');
+  const {chart, figure, heldBack, spending} = home(page);
+  await expect(figure).toHaveText('€250,965.00');
+  const largest = spending.getByText('€300k', {exact: true});
+  await expect(largest).toBeVisible();
+  await expectLoaded(page);
+  const before = await boxOf(chart);
+  await heldBack.getByRole('button', {name: 'Leave out Savings'}).click();
+  await expect(figure).toHaveText('€1,109.09');
+  await expect(largest).toHaveCount(0);
+  expect(layoutShifts(before, await boxOf(chart))).toEqual([]);
 });

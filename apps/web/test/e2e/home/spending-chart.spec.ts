@@ -1,15 +1,81 @@
+import type {Locator} from '@playwright/test';
+
 import {
   HOME_NOW,
   OCTOBER_NOW,
   homeBankData,
   lateSavingsHome,
   paid,
+  toCategorize,
 } from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
-import {boxOf, pageScroller} from '../../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  atUsualText,
+  boxOf,
+  expectLoaded,
+  layoutShifts,
+  pageScroller,
+} from '../../utils/layout';
 
 const NOV_12 = new Date('2026-11-12T12:00:00.000Z');
 const SYNCED = '2026-11-12T11:00:00.000Z';
+
+const splitFigures = (scope: Locator) =>
+  scope.evaluate((root) => {
+    const figures = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, (text) =>
+      /^[-+]?€[\d,]+(\.\d\d)?$/.test(text.textContent!)
+        ? NodeFilter.FILTER_ACCEPT
+        : NodeFilter.FILTER_SKIP,
+    );
+    const split: string[] = [];
+    while (figures.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(figures.currentNode);
+      if (new Set([...range.getClientRects()].map(({bottom}) => Math.round(bottom))).size > 1)
+        split.push(figures.currentNode.textContent!);
+    }
+    return split;
+  });
+
+const touchingCells = (table: Locator) =>
+  table.getByRole('row').evaluateAll((rows) =>
+    rows.flatMap((row) => {
+      const cells = [...row.querySelectorAll('td, th[scope=col]')].map((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        return {text: cell.textContent, box: range.getBoundingClientRect()};
+      });
+      return cells
+        .slice(1)
+        .filter(({box}, index) => {
+          const before = cells[index].box;
+          return box.top < before.bottom - 4 && box.left - before.right < 4;
+        })
+        .map(({text}) => text);
+    }),
+  );
+
+const missedPresses = (area: Locator) =>
+  area.getByRole('link').evaluateAll((links) =>
+    links.flatMap((link) => {
+      link.scrollIntoView({block: 'center'});
+      const {left, top, width, height} = link.getBoundingClientRect();
+      return [0.2, 0.5, 0.8]
+        .filter((part) => {
+          const pressed = document.elementFromPoint(left + width / 2, top + height * part);
+          return !link.contains(pressed);
+        })
+        .map((part) => `${link.textContent} at ${part}`);
+    }),
+  );
+
+const gapBeforeArrow = (link: Locator) =>
+  link.evaluate((line) => {
+    const amount = line.querySelector('.figure')!.getBoundingClientRect();
+    return line.querySelector('svg')!.getBoundingClientRect().left - amount.right;
+  });
 
 test.use({timezoneId: 'Europe/Amsterdam', viewport: {width: 1440, height: 1000}});
 
@@ -101,8 +167,96 @@ test('pressing the chart or moving along it with the keys reads a day and the us
   await expect(reset).toHaveCount(0);
 });
 
+const visibleDates = (chart: Locator) =>
+  chart
+    .getByText(/^\d+ Oct$/)
+    .filter({visible: true})
+    .evaluateAll((labels) =>
+      labels
+        .filter((label) => !label.closest('[data-chart-pin]'))
+        .map((label) => {
+          const {left, right} = label.getBoundingClientRect();
+          return {text: label.textContent, left, right};
+        })
+        .sort((a, b) => a.left - b.left),
+    );
+
+for (const {width, height, at, text} of [
+  {width: 250, height: 844, at: atUsualText, text: 'usual'},
+  {width: 320, height: 844, at: atLargeText, text: '150%'},
+  {width: 390, height: 844, at: atLargeText, text: '150%'},
+  {width: 1000, height: 900, at: atLargeText, text: '150%'},
+])
+  test(`at ${text} text and ${width}px, reading a day without data keeps the chart still, every figure stays on one line, and nothing in Daily figures touches`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height});
+    const [current, savings] = lateSavingsHome();
+    current.accounts.push({
+      name: 'A. Example',
+      details: 'Example Joint Household Current Account for Rent and Utilities',
+      transactionsFetchedThrough: current.accounts[0].transactionsFetchedThrough,
+      transactions: [toCategorize('2026-10-13', '-3.00', 'Example Kiosk')],
+    });
+    await bankData(current);
+    await bankData(savings);
+    await page.clock.setFixedTime(OCTOBER_NOW);
+    await page.goto('/');
+    const {chart, delta, dailyFigures, dailyTable, heldBack, onlyDay, scopeBand} = home(page);
+    await heldBack.getByRole('button', {name: 'Leave out Savings'}).click();
+    await expect(scopeBand).toBeVisible();
+    await expect(delta).toContainText('Rent and Utilities counts from 13 Oct');
+    await expectLoaded(page);
+    await at(page, async () => {
+      await chart.focus();
+      const top = (await boxOf(chart)).y;
+      expect(await splitFigures(page.getByRole('main'))).toEqual([]);
+      const gap = await gapBeforeArrow(onlyDay);
+      expect(gap).toBeGreaterThan(2);
+      expect(gap).toBeLessThan(8);
+      const dates = await visibleDates(chart);
+      expect(dates.length).toBeGreaterThan(1);
+      expect(dates[0].text).toBe('1 Oct');
+      expect(dates[dates.length - 1].text).toBe('19 Oct');
+      for (const [index, date] of dates.slice(1).entries())
+        expect(date.left, date.text).toBeGreaterThan(dates[index].right + 6);
+      await page.keyboard.press('ArrowRight');
+      await expect(delta).toHaveText('No data for 15 October');
+      expect(layoutShifts(top, (await boxOf(chart)).y)).toEqual([]);
+      await dailyFigures.click();
+      await expect(dailyTable).toBeVisible();
+      expect(await splitFigures(dailyTable)).toEqual([]);
+      expect(await touchingCells(dailyTable)).toEqual([]);
+    });
+  });
+
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true});
+
+  for (const {width, at, text} of [
+    {width: 250, at: atUsualText, text: 'usual'},
+    {width: 320, at: atLargeText, text: '150%'},
+    {width: 390, at: atLargeText, text: '150%'},
+    {width: 1000, at: atLargeText, text: '150%'},
+  ])
+    test(`at ${width}px with ${text} text, the headings and short amounts in Daily figures stay apart, and a press anywhere on an amount reaches its own link`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height: 844});
+      await page.clock.setFixedTime(OCTOBER_NOW);
+      for (const bank of lateSavingsHome()) await bankData(bank);
+      await page.goto('/');
+      const {dailyFigures, dailyTable} = home(page);
+      await dailyFigures.click();
+      await expect(dailyTable.getByRole('link').first()).toBeVisible();
+      await animationsSettled(page.locator('body'));
+      await at(page, async () => {
+        expect(await touchingCells(dailyTable)).toEqual([]);
+        expect(await missedPresses(dailyTable)).toEqual([]);
+      });
+    });
 
   test('tapping the chart reads that day until Reset goes back to the latest day', async ({
     page,

@@ -300,11 +300,6 @@
       "count": 1
     }
   },
-  "src/features/banking/components/bank-account-label.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
   "src/features/banking/components/bank-logo.tsx": {
     "design/values": {
       "count": 5
@@ -590,7 +585,7 @@
   },
   "src/features/home/components/coming-up.tsx": {
     "design/values": {
-      "count": 10
+      "count": 9
     },
     "layers/imports": {
       "count": 1

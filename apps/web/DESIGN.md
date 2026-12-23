@@ -6,7 +6,7 @@ Why Wisp looks and behaves as it does, for anyone who changes a screen. It holds
 - **Components** live in `src/components/core`, each shown in every state on the catalogue page (`catalogue.html`), which only the development server serves.
 - **Expected measurements** (`test/catalogue`) are browser tests that compare both with what the browser draws, at phone and desktop width in both themes.
 
-Until a value or a component named here exists in code, follow this doc and add it with the first change that needs it. A screen that isn't built from these yet keeps its old components until it is rebuilt.
+If a value or component named here isn't in code yet, add it with the first change that needs it. Screens keep their old components until they are rebuilt.
 
 ## The idea
 
@@ -28,8 +28,8 @@ Components use the named roles only. A missing role is added there first, for bo
 
 - **Newsreader**, a serif, is for the few large totals. It gives money weight without colour or boxes.
 - **Geist** is for everything else. Controls and rows sit slightly heavier than body text, so they read as things to press.
-- Amounts in lists use figures of equal width and line up on the right. In a large total the cents are smaller on the same baseline; lists, tables and fields never shrink them. Screen readers always get the full amount.
-- Sizes adapt to the window inside the named values, never in a component. Fields on phones are at least 16 px, because iOS zooms into smaller ones.
+- Amounts in lists use figures of equal width and line up on the right. Only a large total shrinks its cents, on the same baseline. Screen readers always get the full amount.
+- Sizes adapt to the window inside the named values, never in a component. `Figure` fits an amount to its room by its length, then moves it to its own line. Amounts never break. Fields on phones are at least 16 px, because iOS zooms into smaller ones.
 
 ## Space and shape
 
@@ -37,7 +37,9 @@ Components use the named roles only. A missing role is added there first, for bo
 - Corners are rounder on phones and tighter on desktop.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
-- Layout changes once, at 1000 px. On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. Only option rows and fields grow.
+- Layout changes once, at 1000 px. Only a transaction row changes twice more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as does an amount too long for its line; from 1211 px (`roomy`) its account gets a column. Two controls on one line may wrap or stack to fit.
+- From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works, reads and stays on screen; small flaws are fine.
+- On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. Only option rows and fields grow.
 
 ## Finding your way
 
@@ -59,8 +61,8 @@ A phone sheet and a desktop panel or popover are two presentations of one conten
 
 - A view has one filled button: the action that finishes the task. Its label says the result ("Show 6 transactions").
 - Light actions such as Select and Clear are coloured text. Icon buttons have a soft fill and a spoken name.
-- Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Keyboard focus is one outline everywhere, apart from hover.
-- Pressing, hovering, focusing or loading never moves or resizes anything.
+- Hover is one neutral tint for rows, options and list items. An open row is tinted; a chosen option gets an action-coloured check. Keyboard focus is one uncovered outline, apart from hover.
+- Pressing, hovering, focusing or loading moves and resizes nothing.
 - Editable values in details are Mulberry with a faint underline, and the whole row is the button. Facts are in plain ink.
 
 ## Transactions
@@ -69,13 +71,13 @@ A transaction looks the same wherever it appears: round mark, name, one quiet se
 
 - Days group the list. Each active filter shows as its own chip that can be edited or removed.
 - Picking has a visible button, and a long press on touch. While picking, a press picks instead of opening.
-- Details start with merchant, amount and date, then what can be changed, then the rest.
+- Details start with merchant, amount and date, then what can change, then the rest.
 - A category change shows the effect before it is saved. Similar transactions are a separate choice.
 
 ## Charts
 
 - A solid line is what happened, a dashed line is usual, hatching is missing data. These never swap meaning.
-- Dragging along a chart reads it and changes nothing else; a separate action opens the transactions behind the point. The page still scrolls up and down under the finger. Arrow keys, Home and End do the same as dragging.
+- Dragging along a chart reads it and changes nothing else; a separate action opens the transactions behind the point. The page scrolls under the finger. Arrow keys, Home and End read it too.
 - Every chart has a table with the same figures and links.
 - Bars start at zero. Lines and round markers keep their thickness and shape at any size.
 - If a chart needs a sentence to explain it, the chart is wrong.
@@ -88,7 +90,7 @@ Every component and screen has a design for loading, refreshing, empty, no match
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
 - **Failed** says what failed and what to do, where it happened, and keeps what the person typed. A retry appears on the control that failed, in the same place and size.
 - **Unclear** (the connection dropped during a save) finds out what happened before it offers to try again.
-- **Offline** shows saved data with its date and switches off changes, with the reason.
+- **Offline** shows saved data with its date, under a phone's header, and switches off changes, with the reason in words.
 
 ## Motion, vibration and sound
 
@@ -105,7 +107,7 @@ Few. A sentence stays only if it helps someone choose, understand a consequence 
 
 ## Enforcement
 
-- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes, custom focus rings and the older colours, type styles and corners. Only `src/components/ui` may use older values; other older uses are listed in `eslint-suppressions.json`, which only shrinks. An exception is a disable comment with its reason. Which lengths are one-offs is in `isOneOff`; em and ch pass on size utilities, where they size a column to its text (`max-w-[60ch]`).
-- Browser tests check sizes, spacing, type and colours, sideways overflow, contrast and accessibility.
-- A deliberate change updates the value, the component, the catalogue and the expected measurement together.
-- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark` for dark). Its measurements run in the `catalogue` Playwright project, `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.
+- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes, custom focus rings and the older colours, type styles and corners. Only `src/components/ui` may use older values; other older uses are listed in `eslint-suppressions.json`, which only shrinks. An exception is a disable comment with its reason. Which lengths are one-offs is in `isOneOff`.
+- Browser tests check measurements, sideways overflow, contrast and accessibility.
+- A deliberate change updates value, component, catalogue and expected measurement together.
+- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark` for dark). Measurements: `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.

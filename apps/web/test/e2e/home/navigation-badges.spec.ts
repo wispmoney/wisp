@@ -219,7 +219,7 @@ test("on a phone, the dock counts what is uncategorized and Home's balance flags
   await expect(dock.getByRole('link', {name: 'Transactions, 3 uncategorized'})).toBeVisible();
   const accounts = home(page).phoneBalance;
   await expect(accounts).toHaveAccessibleName(
-    /^1 account · 5 Nov €24,300 ?, a bank needs attention$/,
+    /^1 account · 5 Nov €24,300\.00 ?, a bank needs attention$/,
   );
   await expect(accounts.locator('i')).toBeVisible();
   await accounts.click();

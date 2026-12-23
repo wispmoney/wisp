@@ -40,9 +40,9 @@ export function Switch({label, detail, checked, onCheckedChange, disabled, ...pr
       <span
         aria-hidden
         data-switch-track
-        className='h-switch-height w-switch-width shrink-0 rounded-full bg-ink-quiet p-0.75 transition-colors duration-change group-data-checked/switch:bg-action'
+        className='h-switch-height w-switch-width shrink-0 rounded-full bg-ink-quiet p-0.75 transition-colors duration-change group-data-checked/switch:bg-action forced-colors:outline-1 forced-colors:outline-forced-edge forced-colors:outline-solid'
       >
-        <BaseSwitch.Thumb className='block size-thumb rounded-full bg-thumb transition-transform duration-change ease-settle data-checked:translate-x-[calc(var(--spacing-switch-width)-var(--spacing-thumb)-2*--spacing(0.75))]' />
+        <BaseSwitch.Thumb className='block size-thumb rounded-full bg-thumb transition-transform duration-change ease-settle data-checked:translate-x-[calc(var(--spacing-switch-width)-var(--spacing-thumb)-2*--spacing(0.75))] forced-colors:bg-forced-edge' />
       </span>
     </BaseSwitch.Root>
   );

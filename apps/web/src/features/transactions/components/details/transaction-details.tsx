@@ -200,7 +200,7 @@ function DetailsSession({
 
   const footer = (() => {
     if (!transaction) return undefined;
-    if (step === 'review' && impact.data)
+    if (step === 'review' && (impact.data || impact.isPaused))
       return (
         <UpdateButton
           count={1 + draft.ticked.length}

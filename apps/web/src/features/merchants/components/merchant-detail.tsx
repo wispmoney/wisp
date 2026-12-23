@@ -449,11 +449,12 @@ function Transactions({
     }
     return (
       <>
-        <ul aria-label={`Transactions with ${merchant.name}`} className='-mx-3'>
+        <ul aria-label={`Transactions with ${merchant.name}`}>
           {transactions.map((transaction) => (
             <li key={transaction.id}>
               <TransactionListRow
                 transaction={transaction}
+                inset='bleed'
                 current={transaction.id === currentTransactionId}
                 link={
                   keepListView

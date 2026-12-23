@@ -1,5 +1,6 @@
 import {PreviewRow} from '@/components/core/preview-row';
 import {Tabs} from '@/components/core/tabs';
+import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {cn} from '@/utils/cn';
 
@@ -50,6 +51,7 @@ export function BulkTotalsStep({
   onChange: (leaveOut: boolean) => void;
 }) {
   const {leaveOut, rows, selected} = draft;
+  const {rowAccount} = useActiveBankAccounts();
   const canGoEitherWay = mayDifferInTotals(draft);
   const hasMovements = rows.some(({cashFlowTreatment}) => cashFlowTreatment === 'INTERNAL');
   return (
@@ -84,7 +86,7 @@ export function BulkTotalsStep({
             <PreviewRow
               leading={<Leading transaction={row} size='preview' />}
               title={resolveBankTransactionDisplayTitle(row)}
-              detail={[shortDate(row.date, true), row.bankName].filter(Boolean).join(' · ')}
+              detail={[shortDate(row.date, true), rowAccount(row)].filter(Boolean).join(' · ')}
               value={signedAmount(Number(row.amount), row.currency)}
             />
           </li>

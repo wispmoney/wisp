@@ -1,6 +1,7 @@
 import type {LucideIcon} from 'lucide-react';
 import type {ReactNode} from 'react';
 
+import {MoneyWords} from '@/components/core/figure';
 import {cn} from '@/utils/cn';
 
 export function NoteLine({
@@ -21,8 +22,10 @@ export function NoteLine({
   return (
     <>
       {tile}
-      <span className='min-w-0 break-words'>
-        <span className={cn('text-body', endsInName ? 'line-clamp-3' : 'block')}>{title}</span>
+      <span className='@container min-w-0 break-words'>
+        <span className={cn('text-body', endsInName ? 'line-clamp-3' : 'block')}>
+          {endsInName ? title : <MoneyWords size='body'>{title}</MoneyWords>}
+        </span>
         <span className='block text-body-small text-muted-foreground'>{detail}</span>
       </span>
       <Icon aria-hidden='true' className={cn('size-4', tone)} />

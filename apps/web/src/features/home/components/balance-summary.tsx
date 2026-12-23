@@ -2,14 +2,17 @@ import {Link} from '@tanstack/react-router';
 import type {BankConnection} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
 
+import {Figure, FigureRoom} from '@/components/core/figure';
+import {SmallCents} from '@/components/core/total';
 import {AddDataButton} from '@/components/shell/app-nav';
 import {BankDot} from '@/components/shell/nav-item';
 import {useAccountsBadge} from '@/components/shell/use-nav-badges';
 import {shortDate} from '@/features/accounts/utils/account-freshness';
 import {accountBalance, groupAccounts} from '@/features/accounts/utils/account-groups';
-import {accountName} from '@/features/banking/utils/bank-account-name';
-import {formatMoney, formatWholeMoney} from '@/features/dashboard/utils/money';
+import {useAccountNames} from '@/features/banking/api/use-account-names';
+import {formatMoney} from '@/features/dashboard/utils/money';
 import {useBankSync} from '@/hooks/use-current-account';
+import {type FigureText, smallCents} from '@/utils/figure-text';
 
 import {balanceDays} from '../utils/balance-day';
 import {type Failure, LoadFailed} from './load-failed';
@@ -20,10 +23,13 @@ type BalanceProps = {
   now: number;
 };
 
-const totalOf = (balance: ReturnType<typeof useBalance>, format: typeof formatMoney) => {
+const totalText = (balance: ReturnType<typeof useBalance>): FigureText =>
+  balance?.total ? smallCents(balance.total.amount, balance.total.currency) : {text: '—'};
+
+function BalanceTotal({balance}: {balance: ReturnType<typeof useBalance>}) {
   if (!balance) return ' ';
-  return balance.total ? format(balance.total.amount, balance.total.currency) : '—';
-};
+  return balance.total ? <SmallCents {...balance.total} /> : '—';
+}
 
 function useBalance(connections: BankConnection[] | undefined, now: number) {
   const bankSync = useBankSync();
@@ -36,26 +42,36 @@ function useBalance(connections: BankConnection[] | undefined, now: number) {
 export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>) {
   const balance = useBalance(connections, now);
   const badge = useAccountsBadge();
+  const total = totalText(balance);
   const count = balance?.accounts.length ?? 0;
-  const detail = balance && [
-    count === 1 ? '1 account' : `${count} accounts`,
-    balance.day && shortDate(balance.day, now),
-  ];
   return (
-    <Link
-      to='/accounts'
-      data-testid='balance'
-      className='hit-area relative flex min-h-control min-w-0 flex-col justify-center rounded-focus pr-3 font-text'
-    >
-      {badge && <BankDot className='absolute top-1.5 right-0' />}
-      <small className='truncate text-detail text-ink-quiet'>
-        {detail ? detail.filter(Boolean).join(' · ') : ' '}
-      </small>
-      <strong className='truncate text-portfolio text-ink tabular-nums'>
-        {totalOf(balance, formatWholeMoney)}
-        {badge && <span className='sr-only'>, {badge.label}</span>}
-      </strong>
-    </Link>
+    <FigureRoom longest={total} className='flex [--figure-beside:--spacing(3)]'>
+      <Link
+        to='/accounts'
+        data-testid='balance'
+        className='hit-area relative flex min-h-control min-w-0 flex-col justify-center rounded-focus pr-3 font-text focus-inside hit-side'
+      >
+        {badge && <BankDot className='absolute top-1.5 right-0' />}
+        <small className='flex text-detail text-ink-quiet'>
+          {balance ? (
+            <>
+              <span className='truncate'>{count === 1 ? '1 account' : `${count} accounts`}</span>
+              {balance.day && (
+                <span className='shrink-0 whitespace-pre'> · {shortDate(balance.day, now)}</span>
+              )}
+            </>
+          ) : (
+            ' '
+          )}
+        </small>
+        <strong className='flex text-ink'>
+          <Figure size='portfolio' longest={total}>
+            <BalanceTotal balance={balance} />
+          </Figure>
+          {badge && <span className='sr-only'>, {badge.label}</span>}
+        </strong>
+      </Link>
+    </FigureRoom>
   );
 }
 
@@ -76,16 +92,22 @@ export function BalanceColumn({connections, failure, now}: BalanceProps) {
 }
 
 function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; now: number}) {
+  const names = useAccountNames();
   return (
     <>
       <div className='flex items-start gap-3'>
-        <Link to='/accounts' className='group hit-area block min-w-0 flex-1 rounded-focus'>
+        <Link
+          to='/accounts'
+          className='group @container hit-area block min-w-0 flex-1 rounded-focus focus-inside hit-side'
+        >
           <h2 className='flex min-h-control items-center gap-1 font-text text-context text-ink-soft group-hover:text-action'>
             Total balance
             <ChevronRight aria-hidden className='size-4 icon-stroke' />
           </h2>
-          <p className='font-display text-side-total wrap-anywhere text-ink tabular-nums'>
-            {totalOf(balance, formatMoney)}
+          <p className='flex text-ink'>
+            <Figure size='side-total' longest={totalText(balance)}>
+              <BalanceTotal balance={balance} />
+            </Figure>
           </p>
         </Link>
         <AddDataButton />
@@ -96,17 +118,20 @@ function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; 
       <ul className='mt-4 border-t border-rule'>
         {balance?.accounts.map(({account}) => {
           const money = accountBalance(account);
+          const amount = money ? formatMoney(money.amount, money.currency) : '—';
           return (
-            <li key={account.id}>
+            <li key={account.id} className='flex min-h-row border-b border-rule'>
               <Link
                 to='/accounts'
                 search={{accountId: account.id}}
-                className='flex min-h-row items-center gap-3 border-b border-rule text-control text-ink hover:text-action'
+                className='@container hit-area flex min-w-0 flex-1 flex-wrap content-center items-center gap-x-3 rounded-focus py-1.5 text-control text-ink focus-inside hit-side hover:text-action'
               >
-                <span className='min-w-0 flex-1 truncate'>{accountName(account)}</span>
-                <span className='tabular-nums'>
-                  {money ? formatMoney(money.amount, money.currency) : '—'}
+                <span className='min-w-0 flex-[1_1_5rem] wrap-anywhere'>
+                  {names.get(account.id)}
                 </span>
+                <Figure size='control' longest={{text: amount}} className='ml-auto'>
+                  {amount}
+                </Figure>
               </Link>
             </li>
           );

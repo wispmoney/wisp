@@ -1,5 +1,5 @@
 import {BankTransactionCategory} from '@wisp/contracts';
-import {CircleAlert, RefreshCw, Tags} from 'lucide-react';
+import {RefreshCw} from 'lucide-react';
 
 import {cn} from '@/utils/cn';
 
@@ -26,8 +26,8 @@ export function BankTransactionCategoryIcon({
 }: BankTransactionCategoryIconProps) {
   const meta =
     !uncategorized && !activity && category ? BANK_TRANSACTION_CATEGORY_META[category] : null;
-  const neutralIcon = activity ? RefreshCw : Tags;
-  const Icon = uncategorized ? CircleAlert : (meta?.icon ?? neutralIcon);
+  const neutralIcon = activity ? RefreshCw : BANK_TRANSACTION_CATEGORY_META.NEEDS_REVIEW.icon;
+  const Icon = meta?.icon ?? neutralIcon;
 
   return (
     <span

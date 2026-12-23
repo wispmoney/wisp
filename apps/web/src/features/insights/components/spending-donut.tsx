@@ -2,6 +2,7 @@ import {type FocusEvent, type MouseEvent, type PointerEvent, useRef} from 'react
 
 import {signed, wholeCents} from '@/features/dashboard/utils/format';
 import {cn} from '@/utils/cn';
+import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {OTHER_SLICE, type SpendingSlice, shareLabel} from '../utils/spending-slices';
 import {SpendingChange} from './spending-change';
@@ -195,7 +196,7 @@ function Slice({
           onActive(slice.key);
           return;
         }
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (opensNewTab(event)) return;
         event.preventDefault();
         onOpen();
       }}

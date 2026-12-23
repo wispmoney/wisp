@@ -4,7 +4,7 @@ import {
   BANK_TRANSACTION_UNCATEGORIZED,
   MERCHANT_SEARCH_MAX_LENGTH,
 } from '@wisp/contracts';
-import {CircleHelp, Landmark, Tag} from 'lucide-react';
+import {Landmark, Tag} from 'lucide-react';
 import {useState} from 'react';
 
 import {Button} from '@/components/core/button';
@@ -24,10 +24,7 @@ import {
   isInternalMovementKind,
 } from '@/features/banking/types/bank-transaction';
 import {toAmountBound} from '@/features/banking/utils/amount-filter';
-import {
-  BANK_TRANSACTION_CATEGORY_META,
-  PICKABLE_CATEGORIES,
-} from '@/features/banking/utils/bank-transaction-category-meta';
+import {PICKABLE_CATEGORIES} from '@/features/banking/utils/bank-transaction-category-meta';
 import {SORTS, SORT_IDS, sortIdOf} from '@/features/banking/utils/bank-transaction-sort';
 import {
   DATE_FILTER_PRESETS,
@@ -43,6 +40,7 @@ import {cn} from '@/utils/cn';
 
 import {cashFlowChecked, toggledCashFlows} from '../utils/cash-flows';
 import {type AmountText, type Filters, type Sort, datesError} from '../utils/drafts';
+import {CategoryChoiceMark} from './details/category-step';
 
 type PaneProps = {filters: Filters; onChange: (patch: Partial<Filters>) => void};
 
@@ -121,28 +119,13 @@ const categoryLabel = (value: string) =>
     ? BANK_TRANSACTION_UNCATEGORIZED_LABEL
     : BANK_TRANSACTION_CATEGORY_LABELS[value as keyof typeof BANK_TRANSACTION_CATEGORY_LABELS];
 
-function CategoryChoiceMark({value}: {value: string}) {
-  const meta =
-    value === BANK_TRANSACTION_UNCATEGORIZED
-      ? null
-      : BANK_TRANSACTION_CATEGORY_META[value as keyof typeof BANK_TRANSACTION_CATEGORY_META];
-  const Icon = meta?.icon ?? CircleHelp;
-  return (
-    <Mark
-      size='choice'
-      icon={<Icon />}
-      tone={meta ? (meta.color as `var(--color-${string})`) : undefined}
-    />
-  );
-}
-
 export function CategoryPane({filters, onChange}: PaneProps) {
   const items = [...PICKABLE_CATEGORIES]
     .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b)))
     .map((value) => ({
       value,
       label: categoryLabel(value),
-      mark: <CategoryChoiceMark value={value} />,
+      mark: <CategoryChoiceMark category={value} />,
     }));
   return (
     <SearchList
@@ -174,7 +157,11 @@ export function AmountPane({
         label='Amount'
         value={text.exact ? 'exact' : 'range'}
         onValueChange={(value) =>
-          onTextChange({...text, exact: value === 'exact', max: value === 'exact' ? text.min : ''})
+          onTextChange({
+            ...text,
+            exact: value === 'exact',
+            max: value === 'exact' ? text.min : '',
+          })
         }
         items={[
           {value: 'range', label: 'Range'},
@@ -245,13 +232,11 @@ function PaneFailed({
 }
 
 export function AccountPane({filters, onChange}: PaneProps) {
-  const {accounts, needsAccountName, isPending, isError, error, refetch} = useActiveBankAccounts();
+  const {accounts, isPending, isError, error, refetch} = useActiveBankAccounts();
   if (isError)
     return <PaneFailed title="Couldn't load bank accounts" error={error} onRetry={refetch} />;
   if (isPending)
     return <p className='py-3 font-text text-detail text-ink-quiet'>Loading accounts…</p>;
-  const label = (account: (typeof accounts)[number]) =>
-    needsAccountName(account.id) ? account.name : `${account.bankName} · ${account.name}`;
   if (accounts.length > SEARCHED_ACCOUNTS)
     return (
       <SearchList
@@ -259,7 +244,8 @@ export function AccountPane({filters, onChange}: PaneProps) {
         label='Find account'
         items={accounts.map((account) => ({
           value: account.id,
-          label: label(account),
+          label: account.name,
+          keywords: account.bankName ?? undefined,
           mark: <Mark size='choice' icon={<Landmark />} />,
         }))}
         empty='No matching account'
@@ -279,7 +265,7 @@ export function AccountPane({filters, onChange}: PaneProps) {
             onChange({bankAccountIds: orNone(toggled(filters.bankAccountIds, account.id))})
           }
         >
-          {label(account)}
+          {account.name}
         </Choice>
       ))}
     </div>

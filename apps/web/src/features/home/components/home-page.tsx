@@ -2,8 +2,8 @@ import {getRouteApi} from '@tanstack/react-router';
 import type {BankConnection} from '@wisp/contracts';
 import type {ReactNode} from 'react';
 
+import {PageFrame} from '@/components/core/page-columns';
 import {DataOnItsWay} from '@/components/shared/data-on-its-way';
-import {AppBodyLayout} from '@/components/shared/layout/app-body';
 import {PageHeader} from '@/components/shared/layout/page-header';
 import {SectionSkeleton} from '@/components/shared/page-section';
 import {AddDataButton, ProfileButton} from '@/components/shell/app-nav';
@@ -34,15 +34,15 @@ export function HomePage() {
   const now = useNow();
   const {bankConnections} = useGetAllBankConnections();
   return (
-    <AppBodyLayout>
+    <PageFrame className='my-6 has-data-framed-title:mt-0'>
       <h1 className='sr-only'>Home</h1>
-      <PageHeader className='wide:hidden'>
+      <PageHeader wrap className='[--page-inset:var(--spacing-edge)] max-md:pt-0 wide:hidden'>
         <BalanceButton connections={bankConnections?.filter(isConnectedBank)} now={now} />
         <AddDataButton className='ml-auto' />
         <ProfileButton className='wide:hidden' />
       </PageHeader>
       <HomeBody />
-    </AppBodyLayout>
+    </PageFrame>
   );
 }
 

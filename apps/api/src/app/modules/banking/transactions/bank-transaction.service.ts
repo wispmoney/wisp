@@ -480,6 +480,7 @@ export class BankTransactionService {
 		if (!counterpart) return null;
 		return {
 			id: counterpart.id,
+			bankAccountId: counterpart.bankAccount.id,
 			bankName: transactionBank(counterpart) ?? UNKNOWN_BANK,
 			...toAccountNameFields(counterpart.bankAccount),
 			amount: counterpart.amount,

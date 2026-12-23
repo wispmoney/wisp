@@ -15,32 +15,32 @@ const LABEL_ALIGN = {
 } as const;
 
 const FILLED = cn(
-  'flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 text-center text-button text-on-action',
+  'focus-outside flex min-h-input w-full justify-center gap-2.5 rounded-action px-4 text-center text-button text-on-action',
   'enabled:not-aria-disabled:hover:brightness-93 disabled:opacity-50 [&_svg]:size-4.5',
 );
 
 const TEXT_LOOK =
-  '-mx-3 min-h-link gap-link-gap rounded-focus px-3 text-link text-action underline-offset-3 [&_svg]:size-4';
+  'focus-inside -mx-bleed min-h-link gap-link-gap rounded-focus px-bleed text-left text-link text-action underline-offset-3 [&_svg]:size-4';
 
 const VARIANTS = {
   primary: cn(FILLED, 'bg-action'),
   negative: cn(FILLED, 'bg-negative [--press-opacity:var(--press-opacity-negative)]'),
   soft: cn(
-    'min-h-control gap-soft-gap rounded-action bg-surface px-3.25 text-control text-ink',
+    'focus-inside min-h-control gap-soft-gap rounded-action bg-surface px-3.25 text-control text-ink',
     'wide:border-(length:--spacing-hairline) wide:border-rule wide:bg-paper wide:[--hit-border:var(--spacing-hairline)] wide:enabled:not-aria-disabled:hover:text-action',
     'disabled:opacity-50 [&_svg]:size-soft-glyph',
   ),
   field: cn(
-    'min-h-field min-w-field justify-center gap-2.25 rounded-field bg-surface text-scope text-ink wide:px-4',
+    'focus-inside min-h-field min-w-field justify-center rounded-field bg-surface text-scope text-ink wide:gap-2.25 wide:px-4',
     'data-active:bg-tint data-active:text-action enabled:hover:text-action disabled:opacity-50 [&_svg]:size-glyph',
   ),
   text: cn(TEXT_LOOK, 'enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet'),
   inline: cn(
-    'mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 text-link leading-none text-action underline-offset-3',
-    'focus-ring [--spacing-focus-offset:calc(var(--focus-width)*-1)] enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet [&_svg]:size-4',
+    'focus-inside mx-1.5 min-h-inline-action gap-link-gap rounded-focus px-1.5 text-link leading-none text-action underline-offset-3',
+    'focus-ring enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet [&_svg]:size-4',
   ),
   header: cn(
-    'min-h-control gap-link-gap rounded-focus px-2.5 text-link text-action underline-offset-3 [&_svg]:size-4',
+    'focus-inside min-h-control gap-link-gap rounded-focus px-2.5 text-link text-action underline-offset-3 [&_svg]:size-4',
     'wide:min-h-layer-button wide:text-control enabled:not-aria-disabled:hover:underline disabled:text-ink-quiet',
   ),
 } as const;
@@ -59,6 +59,15 @@ export function TextLink({className, ...props}: LinkComponentProps<'a'>) {
       )}
       {...props}
     />
+  );
+}
+
+export function LinkEnd({icon, children}: {icon: ReactNode; children: ReactNode}) {
+  return (
+    <span className='whitespace-nowrap [&_svg]:ml-link-gap [&_svg]:inline [&_svg]:align-[-0.19em]'>
+      {children}
+      {icon}
+    </span>
   );
 }
 

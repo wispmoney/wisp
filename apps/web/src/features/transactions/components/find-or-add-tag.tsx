@@ -13,6 +13,8 @@ import {useIsOnline} from '@/hooks/use-connection';
 import {useReadFailure} from '@/hooks/use-read-failure';
 import {isReportedElsewhere} from '@/utils/api';
 
+import {offlineReason} from '../utils/details';
+
 const CREATE_FAILURE = "Couldn't create the tag. Try again.";
 
 type FindOrAddTagProps = {
@@ -50,6 +52,7 @@ export function FindOrAddTag({onCreated, isShown, onUnseenFailure, ...choice}: F
   };
   const failed = failure?.name === name ? failure.text : null;
   const isRetry = failed === CREATE_FAILURE;
+  const addLabel = isRetry ? "Couldn't add · Try again" : `Add "${name}"`;
   const unread = readFailure ? (
     <FailedRead
       text={loadFailureText("Couldn't load your tags", readFailure)}
@@ -80,7 +83,7 @@ export function FindOrAddTag({onCreated, isShown, onUnseenFailure, ...choice}: F
           disabled={!online}
           onClick={() => void create()}
         >
-          {isRetry ? "Couldn't add · Try again" : `Add "${name}"`}
+          {online ? addLabel : offlineReason('add')}
         </Button>
       )}
       {failed && (

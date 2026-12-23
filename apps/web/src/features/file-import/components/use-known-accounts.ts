@@ -3,7 +3,7 @@ import type {BankAccount, BankConnection, BankImportSummary} from '@wisp/contrac
 import {useMemo} from 'react';
 
 import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
-import {accountName} from '@/features/banking/utils/bank-account-name';
+import {accountNames} from '@/features/banking/utils/bank-account-name';
 import {isFileConnection} from '@/features/banking/utils/bank-sync-status';
 
 export type KnownAccount = {
@@ -16,11 +16,12 @@ export type KnownAccount = {
 export function useKnownAccounts() {
   const {data: connections} = useQuery({...bankConnectionsQueryOptions, enabled: false});
   return useMemo(() => {
+    const names = accountNames((connections ?? []).flatMap(({bankAccounts}) => bankAccounts));
     const accounts = new Map<string, KnownAccount>();
     for (const connection of connections ?? []) {
       for (const account of connection.bankAccounts)
         accounts.set(account.id, {
-          name: accountName(account),
+          name: names.get(account.id)!,
           synced: !isFileConnection(connection),
           account,
           connection,

@@ -44,7 +44,7 @@ export function NoteStep({transaction, draft, onChange}: StepProps) {
         value={draft.note ?? saved}
         placeholder='What was this for?'
         onChange={(event) => edit(event.target.value)}
-        className='min-h-28 w-full resize-none rounded-field bg-surface px-3 py-2.5 text-field text-ink field-ring outline-none placeholder:text-ink-quiet'
+        className='min-h-28 w-full resize-none rounded-field bg-surface px-3 py-2.5 text-field text-ink focus-ring outline-none focus-inside placeholder:text-ink-quiet'
       />
     </label>
   );

@@ -12,8 +12,8 @@ import {SwitchRow} from '@/components/shared/switch-row';
 import {useBankArtwork} from '@/features/accounts/api/use-bank-artwork';
 import {BankMark} from '@/features/accounts/components/bank-mark';
 import {useImportReminders} from '@/features/banking/api/import-reminders';
+import {useAccountName} from '@/features/banking/api/use-account-names';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
-import {accountName} from '@/features/banking/utils/bank-account-name';
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {ActionBone, ListBones} from '@/features/settings/components/list-bones';
 import {ScrollingGroup} from '@/features/settings/components/pinned-settings';
@@ -97,6 +97,7 @@ export function ImportReminders() {
 
 function ReminderGroup({accounts}: {accounts: ImportReminderAccount[]}) {
   const update = useUpdateImportReminders();
+  const accountName = useAccountName();
   const artwork = useBankArtwork(accounts.map(({account}) => account.bankName));
   const on = accounts.flatMap(({reminder: {bankAccountId, day}}) =>
     day === null ? [] : [{bankAccountId, day}],

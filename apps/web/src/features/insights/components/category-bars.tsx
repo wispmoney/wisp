@@ -3,6 +3,7 @@ import {axisFormatter, axisTicks} from '@/features/dashboard/utils/chart-axis';
 import {wholeCents} from '@/features/dashboard/utils/format';
 import {useWidth} from '@/hooks/use-width';
 import {cn} from '@/utils/cn';
+import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {CategoryBar} from '../utils/category-figures';
 
@@ -100,8 +101,7 @@ export function CategoryBars({
                     <a
                       href={bar.href}
                       onClick={(event) => {
-                        if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)
-                          return;
+                        if (opensNewTab(event)) return;
                         event.preventDefault();
                         onOpen(bar);
                       }}

@@ -180,7 +180,8 @@ test('marks each row’s category: a coloured mark and tile, and grey for an own
     expect(await markOf(row(index).tile), label).toEqual(grey);
   }
   await expect(row(1).line).toHaveText('Uncategorized');
-  await expect(row(1).categoryMark.locator('svg')).toBeVisible();
+  expect(await markOf(row(1).categoryMark)).toEqual(grey);
+  expect(await row(1).categoryMark.innerHTML()).toBe(await row(3).categoryMark.innerHTML());
   expect((await boxOf(row(1).categoryMark)).width).toBe((await boxOf(row(0).categoryMark)).width);
 });
 

@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Page} from '@playwright/test';
 import type {
   BankTransactionCategoryImpact,
   BankTransactionsResponse,
@@ -14,7 +14,16 @@ import {
   holdRequests,
   rateLimited,
 } from '../../utils/api-mocks';
-import {animationsSettled, boxOf, layoutShifts, scrollUnderFinger} from '../../utils/layout';
+import {tabTo} from '../../utils/keyboard';
+import {
+  animationsSettled,
+  atLargeText,
+  atUsualText,
+  boxOf,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+  scrollUnderFinger,
+} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {
   BAKERY,
@@ -39,13 +48,6 @@ import {chooseCategory} from '../../utils/transaction-details';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block', viewport: {width: 1280, height: 900}});
-
-async function tabTo(target: Locator, limit = 30) {
-  for (let step = 0; step < limit; step++) {
-    if (await target.evaluate((element) => element === document.activeElement)) return;
-    await target.page().keyboard.press('Tab');
-  }
-}
 
 for (const {name, viewport} of [
   {name: 'phone', viewport: {width: 390, height: 844}},
@@ -143,6 +145,73 @@ test('an unfinished correction survives crossing 1000 px both ways and turning t
   await details.button('Update 2 transactions').click();
   await expect(details.undo).toBeVisible();
   expect(await stored(page, ids.slice(0, 3))).toEqual([MANUAL, UNCATEGORIZED, FOLLOWED]);
+});
+
+for (const {width, at, text} of [
+  {width: 250, at: atUsualText, text: 'usual'},
+  {width: 320, at: atLargeText, text: '150%'},
+  {width: 390, at: atLargeText, text: '150%'},
+])
+  test(`at ${text} text on a ${width}px phone, the review shows the date, the categories and the similar transactions whole`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    const {details} = await openFirst(page, bankData);
+    await chooseCategory(page, 'Groceries');
+    await expect(details.similar).toBeVisible();
+    await expect(details.effect).toContainText('Groceries€0.00 becomes €12.40');
+    await at(page, async () => {
+      const texts = details.root.getByText(/^(Uncategorized|Groceries|.*\d+ Dec\w* 2026.*)$/);
+      expect(await texts.count()).toBeGreaterThan(4);
+      const cut = await texts.evaluateAll((parts) =>
+        parts
+          .filter(
+            (part) =>
+              part.scrollWidth > part.clientWidth + 1 &&
+              getComputedStyle(part).display !== 'inline',
+          )
+          .map((part) => part.textContent),
+      );
+      expect(cut).toEqual([]);
+      const broken = await details.similar.getByText('Uncategorized').evaluateAll((lines) =>
+        lines.flatMap((line) =>
+          [...line.childNodes].filter((words) => {
+            const range = document.createRange();
+            range.selectNodeContents(words);
+            return words.textContent === 'Uncategorized' && range.getClientRects().length > 1;
+          }),
+        ),
+      );
+      expect(broken).toHaveLength(0);
+      await expectNoHorizontalOverflow(page);
+    });
+  });
+
+test('a category chosen while offline says a connection is needed to save, and can be saved once Wisp is back online', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  const {ids, writes, details} = await openFirst(page, bankData);
+  await context.setOffline(true);
+  await chooseCategory(page, 'Groceries');
+  await expect(details.button('Offline · Connect to save')).toBeDisabled();
+  await expect(details.root.getByRole('status')).toHaveText(
+    "You're offline. Connect to the internet to save this change.",
+  );
+  await expect(details.similar).toBeHidden();
+  await expect(
+    details.root.getByText("You're offline, so the effect on this month's spending isn't shown."),
+  ).toBeVisible();
+  await expect(details.button('Try again')).toHaveCount(0);
+  expect(writes).toEqual([]);
+
+  await context.setOffline(false);
+  await expect(details.similar).toHaveAccessibleName('2 similar transactions');
+  await details.button('Update 1 transaction').click();
+  await expect(details.undo).toBeVisible();
+  expect(await stored(page, ids.slice(0, 3))).toEqual([MANUAL, UNCATEGORIZED, UNCATEGORIZED]);
 });
 
 test('a correction works by keyboard alone, and closing it gives focus back to its row', async ({

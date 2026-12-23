@@ -1,21 +1,32 @@
+import {useQuery} from '@tanstack/react-query';
 import type {BankConnection} from '@wisp/contracts';
-import {Fragment, type ReactNode, useEffect, useState} from 'react';
+import {Fragment, type ReactNode, useEffect, useMemo, useState} from 'react';
 
+import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
 import {PageSection, SectionSkeleton} from '@/components/shared/page-section';
 import {LoadErrorState} from '@/components/shared/state-message';
+import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
-import {accountName} from '@/features/banking/utils/bank-account-name';
-import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {
+  useFiguresCurrencyAccepted,
+  useReportingCurrency,
+} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 
 import {useHeldFailure} from '../api/use-held-failure';
-import {useLatestTransactions, useStandsOut} from '../api/use-home-reads';
+import {
+  FRESHNESS,
+  dataCoverageQueryOptions,
+  useLatestTransactions,
+  useStandsOut,
+} from '../api/use-home-reads';
 import {useNeeds} from '../api/use-needs';
 import {useSpendingReading} from '../api/use-spending-reading';
 import {dueRowCount, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
+import {reachableNotes, startedInWindow} from '../utils/scope-notes';
 import {latestRows, readSectionCounts, rememberSectionCounts} from '../utils/section-counts';
 import {type HomeSectionKey, useSectionLayout} from '../utils/section-layout';
 import {ArrangeHome} from './arrange-home';
@@ -44,6 +55,7 @@ export function HomeSections({
   const [layout, setLayout] = useSectionLayout();
   const now = useNow();
   const [counts] = useState(readSectionCounts);
+  const {data: settings} = useReportingCurrency();
   const accepted = useFiguresCurrencyAccepted();
 
   const reading = useSpendingReading(today, {accounts: search.accounts, period: search.period});
@@ -65,8 +77,22 @@ export function HomeSections({
     !reading.pace,
     JSON.stringify([search.period, search.accounts]),
   );
+  const all = useSpendingReading(today, {accounts: undefined, period: search.period});
+  const coverage = useQuery({...dataCoverageQueryOptions(today), ...FRESHNESS});
+  const reachable = useMemo(
+    () => (coverage.data ? reachableNotes(coverage.data.accounts, search.accounts, today) : []),
+    [coverage.data, search.accounts, today],
+  );
+  const startedAccounts = useMemo(
+    () => (coverage.data ? startedInWindow(coverage.data) : []),
+    [coverage.data],
+  );
+  const fallbackCurrency = reading.shown?.baseCurrency ?? settings?.currency ?? 'EUR';
+  const hasRoom = [all, coverage].every(({isPending, isPaused}) => !isPending || isPaused);
   const pace =
-    known && reading.pace && accepted(reading.pace.baseCurrency) ? reading.pace : undefined;
+    known && hasRoom && reading.pace && accepted(reading.pace.baseCurrency)
+      ? reading.pace
+      : undefined;
   const standsOut =
     known && standsOutRead.data && accepted(standsOutRead.data.baseCurrency)
       ? standsOutRead.data
@@ -84,12 +110,8 @@ export function HomeSections({
 
   const latestCount = transactions?.length;
   const wide = useWide();
-  const names = (id: string) => {
-    const account = connections
-      ?.flatMap(({bankAccounts}) => bankAccounts)
-      .find((entry) => entry.id === id);
-    return account ? accountName(account) : 'An account';
-  };
+  const accountNames = useAccountNames();
+  const names = (id: string) => accountNames.get(id) ?? 'An account';
   useEffect(() => {
     if (dueRows !== undefined) rememberSectionCounts({due: dueRows});
   }, [dueRows]);
@@ -149,32 +171,39 @@ export function HomeSections({
   };
 
   return (
-    <div className='wide:grid wide:grid-cols-[minmax(0,1.75fr)_minmax(var(--spacing-split-side),1fr)] wide:gap-home-gap wide:pt-9'>
-      <div className='flex min-w-0 flex-col gap-8'>
-        {!wide && failure && !connections && (
-          <LoadFailed title="Couldn't load your balance" failure={failure} />
-        )}
-        {band ?? (
-          <SpendingPanel
-            today={today}
-            search={search}
-            pace={pace}
-            shown={known ? reading.shown : undefined}
-            failure={spendingFailure}
-            names={names}
-          />
-        )}
-        {layout.order
-          .filter((key) => !layout.hidden.includes(key))
-          .map((key) => (
-            <Fragment key={key}>{sections[key]}</Fragment>
-          ))}
-        <ArrangeHome layout={layout} onChange={setLayout} />
-      </div>
-      <aside className='max-wide:hidden wide:sticky wide:top-6 wide:self-start wide:border-l wide:border-rule wide:pl-home-gap'>
+    <PageColumns
+      className='wide:pt-3'
+      main={
+        <div className='flex flex-col gap-8 wide:pt-6'>
+          {!wide && failure && !connections && (
+            <LoadFailed title="Couldn't load your balance" failure={failure} />
+          )}
+          {band ?? (
+            <SpendingPanel
+              today={today}
+              search={search}
+              pace={pace}
+              shown={known ? reading.shown : undefined}
+              unscoped={search.accounts && all.pace}
+              reachable={reachable}
+              startedAccounts={startedAccounts}
+              fallbackCurrency={fallbackCurrency}
+              failure={spendingFailure}
+              names={names}
+            />
+          )}
+          {layout.order
+            .filter((key) => !layout.hidden.includes(key))
+            .map((key) => (
+              <Fragment key={key}>{sections[key]}</Fragment>
+            ))}
+          <ArrangeHome layout={layout} onChange={setLayout} />
+        </div>
+      }
+      side={
         <BalanceColumn connections={known ? connections : undefined} failure={failure} now={now} />
-      </aside>
-    </div>
+      }
+    />
   );
 }
 

@@ -58,7 +58,7 @@ export function useBankTransactionFilterLabels(
   filters: BankTransactionFilterParams,
   today: string,
 ) {
-  const {accounts, needsAccountName} = useActiveBankAccounts();
+  const {accounts} = useActiveBankAccounts();
   const reportingCurrency = useReportingCurrency().data?.currency;
   const currency = reportingCurrency ?? 'main currency';
   const {tags} = useGetTags();
@@ -98,7 +98,7 @@ export function useBankTransactionFilterLabels(
         'bankAccountIds',
         accounts
           .filter((account) => filters.bankAccountIds!.includes(account.id))
-          .map((account) => (needsAccountName(account.id) ? account.name : account.bankName)),
+          .map(({name}) => name),
         filters.bankAccountIds.length,
         ['bank account', 'bank accounts'],
       ),

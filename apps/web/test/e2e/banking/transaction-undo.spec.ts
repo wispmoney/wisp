@@ -1,8 +1,9 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Page} from '@playwright/test';
 import type {BankTransactionOwnTransferUpdate} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
+import {tabTo} from '../../utils/keyboard';
 import {
   animationsSettled,
   atLargeText,
@@ -38,11 +39,6 @@ const isUnderMessage = (element: Element) => {
   const box = element.getBoundingClientRect();
   return !element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + 4));
 };
-
-async function tabTo(page: Page, key: 'Tab' | 'Shift+Tab', control: Locator) {
-  while (!(await control.evaluate((element) => element.matches(':focus'))))
-    await page.keyboard.press(key);
-}
 
 const EXPIRED = {
   status: 410,
@@ -188,13 +184,13 @@ for (const viewport of [
 
     const {scrolled} = await scrollPlace(details.message);
     await details.close.focus();
-    await tabTo(page, 'Tab', details.button('Try again'));
+    await tabTo(details.button('Try again'));
     expect((await scrollPlace(details.message)).scrolled).toBe(scrolled);
 
     await details.button('Mark as own transfer').focus();
     const underMessage: boolean[] = [];
     for (const field of [details.bankDetails, details.inTotals, details.note, details.tags]) {
-      await tabTo(page, 'Shift+Tab', field);
+      await tabTo(field, 'Shift+Tab');
       underMessage.push(await field.evaluate(isUnderMessage));
     }
     expect(underMessage).toEqual([false, false, false, false]);

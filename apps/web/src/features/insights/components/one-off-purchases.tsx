@@ -17,9 +17,10 @@ export function OneOffPurchases({period, today}: {period: SpendingPeriod; today:
       rowClassName='min-h-15'
       failure={isError ? {error, retry: refetch} : undefined}
       rows={oneOffs?.purchases.map((transaction) => (
-        <li key={transaction.id} className='-mx-3'>
+        <li key={transaction.id}>
           <TransactionListRow
             transaction={transaction}
+            inset='bleed'
             link={{to: '/transactions', search: {transactionId: transaction.id}}}
             inMainCurrency={oneOffs.baseCurrency}
           />

@@ -148,13 +148,13 @@ for (const width of [1440, 390]) {
     await expect(entries.nth(0)).toContainText(
       'Example CurrentImported · 21 transactions, 3 Jan 2025 to 31 Oct 2025',
     );
-    await expect(entries.nth(0)).toContainText('••9012Synced');
+    await expect(entries.nth(0)).toContainText('K. Example · CardSynced · ••9012');
     await expect(entries.nth(0)).toContainText('Same IBAN');
     await expect(entries.nth(0).getByRole('checkbox')).toBeChecked();
     await expect(entries.nth(1)).toContainText(
       'Example WalletImported · 1 transaction, 1 Jun 2025',
     );
-    await expect(entries.nth(1)).toContainText('••5678Synced');
+    await expect(entries.nth(1)).toContainText('K. Example · SavingsSynced · ••5678');
     await expect(entries.nth(1)).toContainText('Same bank and currency');
     await expect(entries.nth(1).getByRole('checkbox')).not.toBeChecked();
     await expect(into.getByRole('radio')).toHaveCount(3);

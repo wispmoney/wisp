@@ -364,3 +364,21 @@ export const shortHistoryHome = (): TestBankDataRequest => ({
     },
   ],
 });
+
+export const inLargeForints = ({accounts, ...bank}: TestBankDataRequest): TestBankDataRequest => {
+  const forints = (amount: string | null | undefined) =>
+    amount && (Number(amount) * 80_000).toFixed(2);
+  return {
+    ...bank,
+    accounts: accounts.map((account) => ({
+      ...account,
+      currency: 'HUF',
+      balance: forints(account.balance) ?? undefined,
+      transactions: account.transactions?.map((row) => ({
+        ...row,
+        currency: 'HUF',
+        amount: forints(row.amount)!,
+      })),
+    })),
+  };
+};

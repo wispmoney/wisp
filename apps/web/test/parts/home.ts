@@ -27,6 +27,7 @@ export function home(page: Page) {
     missingDays: chart.locator('svg > rect'),
     dayPin: chart.locator('[data-chart-pin]'),
     onlyDay: spending.getByRole('link', {name: /^Only /}),
+    whatChanged: spending.getByRole('link', {name: 'What changed?'}),
     dailyFigures: spending.getByRole('button', {name: 'Daily figures'}),
     dailyTable: page.getByRole('table', {name: /^Spending by day/}),
     heldBack: line(/ha(s|ve) no data after .+Leave out /),

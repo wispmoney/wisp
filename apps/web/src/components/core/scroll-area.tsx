@@ -15,14 +15,23 @@ type ScrollAreaProps = {
 export function ScrollArea({className, viewportClassName, children}: ScrollAreaProps) {
   if (COARSE_POINTER)
     return (
-      <div className={cn('overflow-auto overscroll-contain', className, viewportClassName)}>
+      <div
+        className={cn(
+          'overflow-auto overscroll-contain focus-ring focus-inside',
+          className,
+          viewportClassName,
+        )}
+      >
         {children}
       </div>
     );
   return (
-    <BaseScrollArea.Root className={cn('relative flex flex-col', className)}>
+    <BaseScrollArea.Root className={cn('scroll-ring relative flex flex-col', className)}>
       <BaseScrollArea.Viewport
-        className={cn('min-h-0 flex-1 overscroll-contain rounded-[inherit]', viewportClassName)}
+        className={cn(
+          'min-h-0 flex-1 overscroll-contain rounded-[inherit] outline-none',
+          viewportClassName,
+        )}
       >
         {children}
       </BaseScrollArea.Viewport>

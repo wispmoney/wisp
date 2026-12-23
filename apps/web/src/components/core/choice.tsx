@@ -7,7 +7,7 @@ import {selectionHaptic} from '@/utils/haptics';
 import {LineBone} from './line-bone';
 
 export const CHOICE =
-  'row-surface flex min-h-choice w-full cursor-pointer items-center gap-3 text-left font-text text-choice text-ink outline-none [--fill-inset:var(--inset-choice)] [--fill-radius:var(--radius-choice)] disabled:cursor-default disabled:opacity-50';
+  'row-surface flex min-h-choice w-full cursor-pointer items-center gap-3 py-1.5 text-left font-text text-choice text-ink outline-none [--fill-inset:var(--inset-choice)] [--fill-radius:var(--radius-choice)] disabled:cursor-default disabled:opacity-50';
 
 export function Tick({checked}: {checked: boolean}) {
   return (
@@ -15,7 +15,7 @@ export function Tick({checked}: {checked: boolean}) {
       aria-hidden
       data-tick
       className={cn(
-        'ml-auto grid size-check shrink-0 place-items-center rounded-check transition-colors duration-press',
+        'ml-auto grid size-check shrink-0 place-items-center rounded-check transition-colors duration-press forced-colors:border forced-colors:border-forced-edge',
         checked ? 'bg-action text-on-action' : 'inset-ring inset-ring-ink-quiet',
         '[&_svg]:size-check-glyph [&_svg]:icon-stroke',
       )}
@@ -50,7 +50,9 @@ export function ChoiceLabel({
   return (
     <>
       {mark}
-      <span className={cn('min-w-0 flex-1 truncate', checked && 'text-action')}>{children}</span>
+      <span className={cn('min-w-0 flex-1 wrap-anywhere', checked && 'text-action')}>
+        {children}
+      </span>
     </>
   );
 }
@@ -126,14 +128,16 @@ export function ChoiceStep({icon, label, value, empty, className, ...props}: Cho
       {...props}
     >
       {icon}
-      <span className='shrink-0'>{label}</span>
-      <span
-        className={cn(
-          'ml-auto min-w-0 truncate text-right text-detail',
-          value ? 'text-action' : 'text-ink-quiet',
-        )}
-      >
-        {value ?? empty}
+      <span className='flex min-w-0 flex-1 flex-wrap items-center gap-x-3'>
+        <span>{label}</span>
+        <span
+          className={cn(
+            'ml-auto min-w-0 text-right text-detail wrap-anywhere',
+            value ? 'text-action' : 'text-ink-quiet',
+          )}
+        >
+          {value ?? empty}
+        </span>
       </span>
       <ChevronRight aria-hidden className='size-4 shrink-0 icon-stroke text-ink-quiet' />
     </button>

@@ -1,0 +1,76 @@
+import type {BankAccount} from '@wisp/contracts';
+import {expect, test} from 'vitest';
+
+import {accountNames, accountSubline} from '../../src/features/banking/utils/bank-account-name';
+
+type Named = Parameters<typeof accountNames>[0][number];
+
+const account = (id: string, fields: Partial<BankAccount> = {}): Named => ({
+  id,
+  alias: null,
+  details: null,
+  name: 'A. Example',
+  cashAccountType: 'CACC',
+  bankName: 'Example Bank',
+  currency: 'EUR',
+  maskedIdentifier: 'NL91 •••• 4300',
+  ...fields,
+});
+
+const names = (...accounts: Named[]) => [...accountNames(accounts).values()];
+
+test('an account keeps its plain name while no other account has it, whatever else they share', () => {
+  expect(
+    names(
+      account('a', {alias: 'Daily'}),
+      account('b', {bankName: null}),
+      account('c', {name: null}),
+      account('d', {name: null, cashAccountType: null, bankName: null}),
+    ),
+  ).toEqual(['Daily', 'A. Example', 'Current account', 'Bank account']);
+});
+
+test('accounts with one name are told apart by the first details that differ, and by no others', () => {
+  expect(names(account('a'), account('b', {bankName: 'Other Bank'}))).toEqual([
+    'Example Bank · A. Example',
+    'Other Bank · A. Example',
+  ]);
+  expect(names(account('a'), account('b', {currency: 'USD'}))).toEqual([
+    'A. Example · EUR',
+    'A. Example · USD',
+  ]);
+  expect(names(account('a'), account('b', {cashAccountType: 'SVGS'}))).toEqual([
+    'A. Example · Current account',
+    'A. Example · Savings',
+  ]);
+  expect(names(account('a'), account('b', {maskedIdentifier: 'NL20 •••• 1234'}))).toEqual([
+    'A. Example · ••4300',
+    'A. Example · ••1234',
+  ]);
+});
+
+test('each account among several with one name gets only the details it needs', () => {
+  expect(
+    names(
+      account('a', {alias: 'Current account'}),
+      account('b', {alias: 'current account ', currency: 'USD'}),
+      account('c', {alias: 'Current account', bankName: 'Other Bank'}),
+      account('d', {alias: 'Current account', bankName: null}),
+      account('e', {alias: 'Savings'}),
+    ),
+  ).toEqual([
+    'Example Bank · Current account · EUR',
+    'Example Bank · current account · USD',
+    'Other Bank · Current account',
+    'Current account',
+    'Savings',
+  ]);
+});
+
+test('the line below an account’s name gives its type and last digits, except those its name already shows', () => {
+  const daily = account('a', {alias: 'Daily'});
+  expect(accountSubline(daily)).toBe('Current account · ••4300');
+  expect(accountSubline(daily, 'Daily · Current account')).toBe('••4300');
+  expect(accountSubline(daily, 'Example Bank · Daily · ••4300')).toBe('Current account');
+  expect(accountSubline(account('b', {name: null}))).toBe('••4300');
+});

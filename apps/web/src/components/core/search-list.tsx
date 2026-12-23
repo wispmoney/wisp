@@ -2,12 +2,13 @@ import {Combobox} from '@base-ui/react/combobox';
 import {Check} from 'lucide-react';
 import {type ReactNode, useRef} from 'react';
 
+import {cn} from '@/utils/cn';
 import {selectionHaptic} from '@/utils/haptics';
 
 import {CHOICE, ChoiceLabel, Tick} from './choice';
 import {SearchField} from './field';
 
-export type SearchItem = {value: string; label: string; mark?: ReactNode};
+export type SearchItem = {value: string; label: string; keywords?: string; mark?: ReactNode};
 
 type Shared = {
   label: string;
@@ -48,7 +49,9 @@ export function SearchList(props: SearchListProps) {
       multiple={multiple}
       value={multiple ? selected : (selected[0] ?? null)}
       onValueChange={change}
-      itemToStringLabel={(item: SearchItem) => item.label}
+      itemToStringLabel={({label, keywords}: SearchItem) =>
+        keywords ? `${label} ${keywords}` : label
+      }
       isItemEqualToValue={(item: SearchItem, value: SearchItem) => item.value === value.value}
       highlightItemOnHover={false}
     >
@@ -81,7 +84,7 @@ export function SearchList(props: SearchListProps) {
                 value={item}
                 render={<button type='button' />}
                 nativeButton
-                className={CHOICE}
+                className={cn(CHOICE, 'scroll-mt-search-room')}
               >
                 <ChoiceLabel mark={item.mark} checked={checked}>
                   {item.label}

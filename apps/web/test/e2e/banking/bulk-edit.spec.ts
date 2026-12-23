@@ -171,6 +171,46 @@ for (const {device, use} of [
       await expect(menu.undo).toHaveCount(0);
     });
 
+    test('while offline the bar keeps its size and says in words that saving needs a connection, as do Undo in the menu and the unavailable actions', async ({
+      page,
+      context,
+      bankData,
+    }) => {
+      const {rows} = await openCafes(page, bankData);
+      const bulk = bulkEditing(page);
+      const menu = transactionsMenu(page);
+      await pickFirstTwo(page, rows);
+      await bulk.chooseCategory('Eating out');
+      await bulk.save.click();
+      await expect(notice(page).root).toBeVisible();
+      await bulk.start.click();
+      await animationsSettled(bulk.bar);
+      const online = await boxOf(bulk.bar);
+      const reason = bulk.bar.getByText('Offline · Connect to save');
+      await expect(bulk.category).toBeDisabled();
+      await expect(reason).toHaveCount(0);
+
+      await context.setOffline(true);
+      for (const {open} of rows.slice(0, 2)) await open.click();
+      await expect(bulk.count).toHaveText('2 selected');
+      await expect(reason).toBeVisible();
+      for (const action of [bulk.category, bulk.tag, bulk.totals]) {
+        await expect(action).toBeDisabled();
+        await expect(action).toHaveAccessibleDescription('Offline · Connect to save');
+      }
+      expect(layoutShifts(online, await boxOf(bulk.bar))).toEqual([]);
+      await bulk.cancel.click();
+      await menu.open();
+      await expect(menu.undo).toBeDisabled();
+      await expect(menu.undo).toHaveText('Undo last bulk editOffline · Connect to undo');
+      await page.keyboard.press('Escape');
+
+      await context.setOffline(false);
+      await menu.open();
+      await expect(menu.undo).toHaveText('Undo last bulk edit');
+      await expect(menu.undo).toBeEnabled();
+    });
+
     test('leaving out of totals asks which way for a mixed choice, shows the effect, and says how many Undo left alone', async ({
       page,
       bankData,

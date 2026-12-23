@@ -59,7 +59,7 @@ function Body({content, presentation}: {content: HTMLElement; presentation: Pres
   return (
     <ScrollArea
       className={cn('min-h-0 flex-1 rounded-focus', BLEED[presentation].area)}
-      viewportClassName='focus-ring'
+      viewportClassName='scroll-py-focus-room'
     >
       <div ref={host} className={cn('pb-2', BLEED[presentation].content)} />
     </ScrollArea>
@@ -140,7 +140,7 @@ export function LayerHeader({
 
 function Footer({children}: {children: ReactNode}) {
   return (
-    <footer className='flex shrink-0 items-center gap-5 border-t border-rule pt-3'>
+    <footer className='flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-t border-rule pt-3'>
       {children}
     </footer>
   );

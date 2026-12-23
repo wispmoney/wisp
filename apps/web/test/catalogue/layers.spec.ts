@@ -1,6 +1,7 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
+import {tabTo} from '../utils/keyboard';
 import {
   animationsSettled,
   atLargeText,
@@ -29,6 +30,9 @@ async function expectPressableAcross44px(page: Page) {
         const box = control.getBoundingClientRect();
         const middle = {x: box.left + box.width / 2, y: box.top + box.height / 2};
         if (!control.contains(document.elementFromPoint(middle.x, middle.y))) return [];
+        const footer = control.closest('[data-layer]')?.querySelector('footer');
+        const isCut = box.bottom > (footer?.getBoundingClientRect().top ?? Infinity);
+        if (isCut && !footer!.contains(control)) return [];
         const edges = [
           [middle.x - 21, middle.y],
           [middle.x + 21, middle.y],
@@ -68,6 +72,8 @@ async function swipeUntilNearTop(page: Page, last: Locator, from: {x: number; y:
   for (let i = 0; i < 6 && !((await last.isVisible()) && (await boxOf(last)).y < 700); i++)
     await dragFingerDown(page, from, -400);
 }
+
+const noticeWidths: Record<string, number[]> = {phone: [PHONE.width, 320], wide: [WIDE.width]};
 
 for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
   test.describe(`on a ${name} screen`, () => {
@@ -241,17 +247,25 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await expect(confirm).toBeInViewport({ratio: 1});
     });
 
-    test('a notice stands aside while a sheet or popover is open', async ({page}) => {
-      await openCatalogue(page);
-      await page.locator('[data-sample="notice-open"]').click();
-      const notice = page.locator('[data-notice]');
-      await expect(notice).toBeVisible();
-      await page.locator('[data-sample="filters-open"]').click();
-      await expect(layer(page)).toBeVisible();
-      await expect(notice).toBeHidden();
-      await page.keyboard.press('Escape');
-      await expect(layer(page)).toHaveCount(0);
-      await expect(notice).toBeVisible();
+    test('a notice stands aside while a sheet or popover is open, so every action in it can be pressed', async ({
+      page,
+    }) => {
+      for (const width of noticeWidths[name]) {
+        await page.setViewportSize({...viewport, width});
+        await openCatalogue(page);
+        await page.locator('[data-sample="notice-open"]').click();
+        const notice = page.locator('[data-notice]');
+        await expect(notice).toBeVisible();
+        await page.locator('[data-sample="filters-open"]').click();
+        await expect(layer(page)).toBeVisible();
+        await expect(notice).toBeHidden();
+        await animationsSettled(layer(page));
+        await expect(layer(page).locator('footer button').last()).toBeInViewport({ratio: 1});
+        await layer(page).locator('footer button').last().click({trial: true});
+        await page.keyboard.press('Escape');
+        await expect(layer(page)).toHaveCount(0);
+        await expect(notice).toBeVisible();
+      }
     });
 
     test('every layer and notice draws its text in its own font', async ({page}) => {
@@ -525,6 +539,22 @@ test.describe('on a touch phone', () => {
     const box = await boxOf(dialog);
     await dragFingerDown(page, {x: box.x + box.width / 2, y: box.y + box.height / 2}, -60);
     await expect(confirm).toBeInViewport({ratio: 1});
+  });
+
+  test('with a keyboard on a touch screen, the dialog draws the outline of its confirm button outside the fill', async ({
+    page,
+  }) => {
+    await openCatalogue(page);
+    await page.locator('[data-sample="dialog-open"]').tap();
+    const dialog = page.getByRole('alertdialog', {name: 'Delete this account?'});
+    const confirm = dialog.getByRole('button', {name: 'Delete account'});
+    await animationsSettled(dialog);
+    await tabTo(confirm);
+    const outline = await confirm.evaluate((button) => {
+      const {outlineStyle, outlineOffset} = getComputedStyle(button, '::after');
+      return {outlineStyle, outlineOffset};
+    });
+    expect(outline).toEqual({outlineStyle: 'solid', outlineOffset: '2px'});
   });
 
   test('a draft stays as the screen widens from sheet to panel and back', async ({page}) => {

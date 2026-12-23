@@ -3,17 +3,21 @@ import {type KeyboardEvent, type PointerEvent, useId, useLayoutEffect, useRef} f
 import {useWide} from '@/components/core/use-wide';
 import {cn} from '@/utils/cn';
 
+import {dateShift} from '../utils/chart-dates';
 import {PLOT_HEIGHT, PLOT_WIDTH, chartScale, runsOf, smoothPath} from '../utils/chart-scale';
 import type {SpendingDay} from '../utils/spending-days';
 import {axisMoney, dayLabel} from '../utils/spending-words';
+import {useChartDates} from './use-chart-dates';
 
 const HOLD_MS = 250;
 const MOVE_PX = 8;
+const SMALLEST_AXIS_CENTS = 150_000;
 
 type Gesture = {id: number; x: number; y: number; active: boolean; timer: number};
 
 type SpendingChartProps = {
   days: SpendingDay[];
+  roomFor?: SpendingDay[];
   at: number;
   currency: string;
   label: string;
@@ -24,6 +28,7 @@ type SpendingChartProps = {
 
 export function SpendingChart({
   days,
+  roomFor = [],
   at,
   currency,
   label,
@@ -41,6 +46,8 @@ export function SpendingChart({
   });
   const {ticks, x, y} = chartScale(days);
   const count = days.length;
+  const dates = useRef<HTMLDivElement>(null);
+  const shownDates = useChartDates(dates, days.map(({date}) => date).join(), wide ? 5 : 3);
   const day = days[at];
   const pick = (clientX: number) => {
     const box = plot.current!.getBoundingClientRect();
@@ -123,25 +130,20 @@ export function SpendingChart({
       .map((entry, offset) => ({index: run.from + offset, cents: value(entry) ?? 0}));
   const usualRuns = runsOf(days, (entry) => entry.usual !== null);
   const step = count <= 1 ? PLOT_WIDTH : PLOT_WIDTH / (count - 1);
-  const labelCount = Math.min(count, wide ? 6 : 4);
-  const labelled = Array.from({length: labelCount}, (_, i) =>
-    labelCount === 1 ? 0 : Math.round((i * (count - 1)) / (labelCount - 1)),
-  );
-  const edge = (i: number) => {
-    if (i === 0 && labelCount > 1) return '';
-    return i === labelCount - 1 ? '-translate-x-full' : '-translate-x-1/2';
-  };
   const left = (index: number) => `${(x(index) / PLOT_WIDTH) * 100}%`;
   const top = (cents: number) => `${(y(cents) / PLOT_HEIGHT) * 100}%`;
   const reading = day?.through ?? null;
-  const widest = ticks
-    .map((tick) => axisMoney(tick, currency, wide))
-    .reduce((a, b) => (b.length > a.length ? b : a), '');
+  const axisRoom = [...ticks, ...chartScale(roomFor).ticks, SMALLEST_AXIS_CENTS];
 
   return (
-    <div className='mb-chart-after grid h-chart grid-cols-[auto_minmax(0,1fr)] gap-chart-gap pr-chart-gap font-text'>
+    <div
+      data-testid='chart-room'
+      className='mb-chart-after grid h-chart grid-cols-[auto_minmax(0,1fr)] gap-chart-gap pr-chart-gap font-text'
+    >
       <div aria-hidden className='relative text-axis text-ink-quiet tabular-nums'>
-        <span className='invisible block h-0 overflow-hidden whitespace-nowrap'>{widest}</span>
+        <span className='invisible block h-0 overflow-hidden whitespace-pre-line'>
+          {axisRoom.map((tick) => axisMoney(tick, currency, wide)).join('\n')}
+        </span>
         {ticks.map((tick) => (
           <span
             key={tick}
@@ -163,7 +165,7 @@ export function SpendingChart({
         aria-valuetext={valueText}
         data-testid='spending-chart'
         data-home-focus='chart'
-        className='relative cursor-crosshair touch-pan-y touch-pinch-zoom rounded-focus select-none [-webkit-touch-callout:none] focus-visible:outline-(length:--focus-width) focus-visible:outline-offset-3 focus-visible:outline-action'
+        className='relative cursor-crosshair touch-pan-y touch-pinch-zoom rounded-focus focus-ring select-none [-webkit-touch-callout:none] focus-inside'
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -267,16 +269,24 @@ export function SpendingChart({
           ))}
         </svg>
         <div
+          ref={dates}
           aria-hidden
+          data-testid='chart-dates'
           className='absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] text-tick text-ink-quiet'
         >
-          {labelled.map((index, i) => (
+          {days.map(({date}, index) => (
             <span
-              key={index}
-              className={cn('absolute whitespace-nowrap', edge(i))}
-              style={{left: left(index)}}
+              key={date}
+              className={cn(
+                'absolute whitespace-nowrap',
+                !shownDates.includes(index) && 'invisible',
+              )}
+              style={{
+                left: left(index),
+                translate: `${-100 * dateShift(index, count)}%`,
+              }}
             >
-              {dayLabel(days[index].date)}
+              {dayLabel(date)}
             </span>
           ))}
         </div>

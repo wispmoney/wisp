@@ -7,6 +7,7 @@ import {
   COMPONENTS,
   type Expectation,
   type Measured,
+  NARROW_ROW,
   type Painted,
   RING_TRACES_FILL,
   ROW_FILL,
@@ -45,10 +46,10 @@ async function read(page: Page, {sample, part}: Expectation, properties: string[
   await expect(sampleBox).toBeVisible();
   return sampleBox.evaluate(
     (element, [part, properties]) => {
-      const pseudo = part === '::before' || part === '::after' ? part : null;
-      const target = part && !pseudo ? element.querySelector(part) : element;
+      const [, selector, pseudo] = /^(.*?)(::before|::after)?$/.exec(part)!;
+      const target = selector ? element.querySelector(selector) : element;
       if (!target) return null;
-      const style = getComputedStyle(target, pseudo);
+      const style = getComputedStyle(target, pseudo ?? null);
       const box = target.getBoundingClientRect();
       const values: Record<string, string> = {
         width: String(box.width),
@@ -213,6 +214,76 @@ for (const theme of THEMES) {
   });
 }
 
+for (const [sample, widths] of Object.entries(NARROW_ROW))
+  for (const [width, expected] of Object.entries(widths))
+    test(`${sample} at ${width}px: the title and the whole amount above the date and the detail`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width: Number(width), height: 900});
+      await openCatalogue(page);
+      const parts = await page.locator(located(sample)).evaluate((row) => {
+        const left = row.getBoundingClientRect().left;
+        const [date, main, amount] = row.children;
+        const [mark, text] = main.children;
+        const [title, detail] = text.children;
+        return Object.fromEntries(
+          Object.entries({row, mark, title, amount, date, detail}).map(([name, part]) => {
+            const box = part.getBoundingClientRect();
+            const top = box.top - row.getBoundingClientRect().top;
+            return [name, [box.left - left, top, box.width, box.height].map(Math.round)];
+          }),
+        );
+      });
+      expect(parts).toEqual(expected);
+    });
+
+test('an amount that does not fit beside its label goes whole on the next line', async ({page}) => {
+  await openCatalogue(page);
+  for (const sample of ['row-line-wrapped', 'group-heading-wrapped']) {
+    const [label, amount] = await page.locator(located(sample)).evaluate((line) =>
+      [...line.firstElementChild!.children].map((part) => {
+        const {top, bottom, height, width} = part.getBoundingClientRect();
+        return {top, bottom, height, width};
+      }),
+    );
+    expect(amount.top, sample).toBeGreaterThanOrEqual(label.bottom - 1);
+    expect(amount.height, sample).toBeLessThan(24);
+    expect(amount.width, sample).toBeLessThanOrEqual(176);
+  }
+});
+
+test('an icon whose label is hidden sits in the middle of its button', async ({page}) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({width, height: 900});
+    await openCatalogue(page);
+    const offCentre = await page.locator('button, a').evaluateAll((controls) => {
+      const alone = controls.filter(
+        (control) =>
+          control.querySelectorAll('svg').length === 1 &&
+          (control as HTMLElement).checkVisibility() &&
+          [...control.querySelectorAll('*'), control]
+            .filter((element) => !element.closest('svg'))
+            .every(
+              (element) =>
+                element.getBoundingClientRect().width <= 1 ||
+                ![...element.childNodes].some((node) => node.nodeType === 3),
+            ),
+      );
+      return {
+        checked: alone.length,
+        off: alone.flatMap((control) => {
+          const box = control.getBoundingClientRect();
+          const icon = control.querySelector('svg')!.getBoundingClientRect();
+          const gap = icon.left + icon.width / 2 - (box.left + box.width / 2);
+          return Math.abs(gap) > 0.6 ? [`${control.outerHTML.slice(0, 80)} by ${gap}px`] : [];
+        }),
+      };
+    });
+    expect(offCentre.checked).toBeGreaterThan(5);
+    expect(offCentre.off).toEqual([]);
+  }
+});
+
 test('a waiting button keeps focus, says it is busy and ignores presses', async ({page}) => {
   await page.goto('/catalogue.html');
   await page.evaluate(() => {
@@ -278,7 +349,11 @@ async function hitAreas(page: Page) {
     .filter({visible: true})
     .evaluateAll((controls) =>
       controls
-        .filter((control) => control.getClientRects().length > 0)
+        .filter(
+          (control) =>
+            control.getClientRects().length > 0 &&
+            getComputedStyle(control).pointerEvents !== 'none',
+        )
         .map((control): Hit => {
           control.scrollIntoView({block: 'center'});
           const box = control.getBoundingClientRect();
@@ -411,7 +486,7 @@ for (const width of [320, 390, 1280]) {
               name: control.textContent?.trim().slice(0, 20) || control.getAttribute('aria-label'),
               grows,
               across: `${box.left} ${box.width}`,
-              height: box.height,
+              height: Number(box.height.toFixed(2)),
             };
           }),
         );
@@ -498,3 +573,24 @@ for (const [input, device] of Object.entries(INPUTS)) {
     }
   }
 }
+
+test('with forced colours, an unticked box and a switch keep a visible edge', async ({page}) => {
+  await page.emulateMedia({forcedColors: 'active'});
+  await page.goto('/catalogue.html');
+  for (const control of [
+    page.locator('[data-sample="choice-many-off"] [data-tick]'),
+    page.locator('[data-sample="switch"] [data-switch-track]'),
+  ]) {
+    await expect(control).toBeVisible();
+    const edge = await control.evaluate((element) => {
+      const {borderTopWidth, borderTopColor, outlineWidth, outlineStyle, outlineColor} =
+        getComputedStyle(element);
+      const paper = getComputedStyle(document.body).backgroundColor;
+      const bordered = parseFloat(borderTopWidth) > 0 && borderTopColor !== paper;
+      const outlined =
+        outlineStyle !== 'none' && parseFloat(outlineWidth) > 0 && outlineColor !== paper;
+      return bordered || outlined;
+    });
+    expect(edge).toBe(true);
+  }
+});

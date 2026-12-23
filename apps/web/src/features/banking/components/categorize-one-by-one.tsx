@@ -22,9 +22,9 @@ import {useHasRail} from '@/hooks/use-has-rail';
 import {NativeScrollContext} from '@/hooks/use-native-scroll';
 import {api, wasToasted} from '@/utils/api';
 
+import {useActiveBankAccounts} from '../api/use-active-bank-accounts';
 import {useFreshBankTransactionCategoryPreview} from '../api/use-fresh-bank-transaction-category-preview';
 import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
-import {transactionAccountName} from '../utils/bank-account-name';
 import {
   formatBankTransactionCompactDate,
   resolveBankTransactionDisplayTitle,
@@ -273,6 +273,7 @@ function CheckCard({
   } = useUpdateBankTransactionCategory();
   const [picked, setPicked] = useState<BankTransactionCategory | null>(given ?? null);
   const [asked, setAsked] = useState<CategoryDraft | null>(null);
+  const {accountNameOf} = useActiveBankAccounts();
   const title = resolveBankTransactionDisplayTitle(transaction);
   const busy = isChecking || isSaving;
   const canBack = !busy && !!onBack && !asked;
@@ -357,8 +358,7 @@ function CheckCard({
               {title}
             </h2>
             <p className='truncate text-body-small text-muted-foreground'>
-              {formatBankTransactionCompactDate(transaction.date)} ·{' '}
-              {transactionAccountName(transaction)}
+              {formatBankTransactionCompactDate(transaction.date)} · {accountNameOf(transaction)}
             </p>
           </div>
           <span className='text-body'>

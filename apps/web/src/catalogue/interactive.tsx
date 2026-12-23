@@ -21,7 +21,7 @@ import {type MouseEvent, useEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
-import {Choice, ChoiceBones} from '@/components/core/choice';
+import {Choice, ChoiceBones, ChoiceStep} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
 import {Dialog} from '@/components/core/dialog';
 import {FailedRead} from '@/components/core/failed-read';
@@ -39,7 +39,7 @@ import {Tooltip} from '@/components/core/tooltip';
 import {useNotice} from '@/components/core/use-notice';
 import {PAGE_LOADED_AT} from '@/utils/saved-data';
 
-import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
+import {Chapter, FocusedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
 const TONES = [
   'var(--color-spending)',
@@ -290,10 +290,14 @@ function MenuDemo() {
       <MenuItem icon={<SquareCheck />} onSelect={() => undefined}>
         Select transactions
       </MenuItem>
-      <MenuItem icon={<Download />} onSelect={() => undefined}>
+      <MenuItem icon={<Download />} onSelect={() => undefined} disabled>
         Export 1,769 transactions
       </MenuItem>
-      <MenuItem icon={<RotateCcw />} onSelect={() => undefined} disabled>
+      <MenuItem
+        icon={<RotateCcw />}
+        onSelect={() => undefined}
+        reason={'Offline\u00a0· Connect to undo'}
+      >
         Undo last bulk edit
       </MenuItem>
       <MenuGroup label='Sort by'>
@@ -305,6 +309,32 @@ function MenuDemo() {
           ))}
         </MenuRadioGroup>
       </MenuGroup>
+    </Menu>
+  );
+}
+
+function FocusedMenuDemo() {
+  const {depth, push, pop} = useHistorySteps('focused-menu');
+  return (
+    <Menu
+      title='Actions'
+      open={depth > 0}
+      onOpenChange={(open) => (open ? push() : pop())}
+      trigger={
+        <Button data-sample='menu-focus-open' variant='soft'>
+          Open
+        </Button>
+      }
+    >
+      <span
+        hidden
+        ref={(content) => {
+          if (content) content.parentElement!.dataset.force = 'focus';
+        }}
+      />
+      <MenuItem icon={<SquareCheck />} onSelect={() => undefined}>
+        Select transactions
+      </MenuItem>
     </Menu>
   );
 }
@@ -470,9 +500,28 @@ function ChoiceStates() {
         </Choice>
       </Specimen>
       <Specimen state='Long text'>
-        <Choice many checked>
+        <Choice data-sample='choice-long' className='max-w-64' many checked>
           {UNBROKEN}
         </Choice>
+      </Specimen>
+      <Specimen state='Leads to more choices'>
+        <ChoiceStep
+          data-sample='choice-step'
+          icon={<ShoppingBasket />}
+          label='Category'
+          value='Groceries'
+          empty='Any'
+        />
+      </Specimen>
+      <Specimen state='Leads to more choices, long value'>
+        <ChoiceStep
+          data-sample='choice-step-wrapped'
+          className='max-w-64'
+          icon={<ShoppingBasket />}
+          label='Category'
+          value='Groceries, Eating out, Home improvement, Transportation, Shopping'
+          empty='Any'
+        />
       </Specimen>
     </Specimens>
   );
@@ -502,6 +551,20 @@ function TabsDemo() {
             </TabPanel>
           </Tabs>
         </div>
+      </Specimen>
+      <Specimen state='Focus on a panel'>
+        <FocusedWithin data-sample='panel-focus' parts='[role=tabpanel]'>
+          <Tabs
+            label='Figure in a focused panel'
+            value='spending'
+            onValueChange={() => undefined}
+            items={[{value: 'spending', label: 'Spending'}]}
+          >
+            <TabPanel value='spending'>
+              <p className='py-3 font-text text-copy text-ink-soft'>Spending through 18 June.</p>
+            </TabPanel>
+          </Tabs>
+        </FocusedWithin>
       </Specimen>
       <Specimen state='Four, long labels'>
         <Tabs
@@ -801,6 +864,9 @@ export function Interactive() {
         <Specimens>
           <Specimen state='Actions and a choice'>
             <MenuDemo />
+          </Specimen>
+          <Specimen state='Focus on the part of a menu that scrolls'>
+            <FocusedMenuDemo />
           </Specimen>
           <Specimen state='Select'>
             <SelectDemo />

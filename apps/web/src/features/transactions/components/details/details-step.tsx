@@ -4,12 +4,13 @@ import {ChevronRight, FileQuestion} from 'lucide-react';
 import {type ReactNode, useEffect, useId, useState} from 'react';
 
 import {Button} from '@/components/core/button';
+import {Figure} from '@/components/core/figure';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
+import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
 import {useGetBankTransactionRecurring} from '@/features/banking/api/use-get-bank-transaction-recurring';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
-import {transactionAccountName} from '@/features/banking/utils/bank-account-name';
 import {
   formatBankTransactionDate,
   formatBankTransactionExchangeRate,
@@ -39,34 +40,44 @@ import type {Step} from './transaction-details';
 const NAV_ROW =
   'row-surface flex w-full items-center gap-3 border-t border-rule py-3.5 text-left font-text';
 const FIELD =
-  'row-surface flex min-h-property w-full items-center justify-between gap-2 text-left font-text wide:pointer-fine:min-h-property-wide';
+  'row-surface flex min-h-property w-full flex-wrap content-center items-center gap-x-2 text-left font-text wide:pointer-fine:min-h-property-wide';
 const FOLD =
   'row-surface flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule text-left font-text text-fold text-ink-soft';
-const IDENTITY = '@container flex flex-col items-center text-center';
+const IDENTITY = 'flex flex-col items-center text-center';
 const MARK_SPACE = 'flex w-full justify-center pt-2 pb-3';
 const PROPERTIES = 'flex flex-col border-t border-rule py-2.5';
 const FIELD_LABEL = 'shrink-0 text-property text-ink-quiet';
 const FIELD_VALUE =
-  'flex min-w-0 items-center gap-1.5 text-property-value text-action underline decoration-action/25 underline-offset-4';
+  'flex min-w-0 grow basis-[min-content] items-center justify-end gap-1.5 text-right text-property-value wrap-break-word';
 
 function Field({
   label,
   value,
+  mark,
+  oneLine = false,
   onClick,
   busy = false,
   testId,
 }: {
   label: string;
-  value: ReactNode;
+  value: string;
+  mark?: ReactNode;
+  oneLine?: boolean;
   onClick?: () => void;
   busy?: boolean;
   testId?: string;
 }) {
+  const content = (
+    <>
+      {mark}
+      <span className={oneLine ? 'w-0 grow truncate' : 'min-w-0'}>{value}</span>
+    </>
+  );
   if (!onClick)
     return (
       <div data-testid={testId} className={cn(FIELD, 'cursor-default')}>
         <span className={FIELD_LABEL}>{label}</span>
-        <span className='min-w-0 truncate text-property-value'>{value}</span>
+        <span className={FIELD_VALUE}>{content}</span>
       </div>
     );
   return (
@@ -78,7 +89,11 @@ function Field({
       onClick={busy ? undefined : onClick}
     >
       <span className={FIELD_LABEL}>{label}</span>
-      <span className={FIELD_VALUE}>{value}</span>
+      <span
+        className={cn(FIELD_VALUE, 'text-action underline decoration-action/25 underline-offset-4')}
+      >
+        {content}
+      </span>
     </button>
   );
 }
@@ -89,17 +104,6 @@ export function IdentityMark({transaction}: {transaction: BankTransaction}) {
   if (transaction.merchantLogoUrl)
     return <MerchantLogoTile transaction={transaction} className={cn(IDENTITY_MARK, 'border-0')} />;
   return <CategoryMark transaction={transaction} size='row' className={IDENTITY_MARK} />;
-}
-
-const FIGURE_SIZE = {
-  short: 'text-figure wide:text-figure-wide',
-  long: 'text-figure-wide',
-  longest: 'text-figure-small',
-} as const;
-
-function figureLength(amount: string): keyof typeof FIGURE_SIZE {
-  if (amount.length > 15) return 'longest';
-  return amount.length > 11 ? 'long' : 'short';
 }
 
 const FLASH_MS = 2400;
@@ -173,7 +177,7 @@ export function DetailsStep({
   const movement = isMovement(transaction);
   const exchange = transaction.financialEventType === 'CURRENCY_EXCHANGE';
   const title = resolveBankTransactionDisplayTitle(transaction);
-  const account = transactionAccountName(transaction);
+  const account = useActiveBankAccounts().accountNameOf(transaction);
   const amount = signedAmount(Number(transaction.amount), transaction.currency);
   const announced = correctionAnnouncement(correction.undo);
   const flash = useFlash(correctionFlash(correction.undo));
@@ -203,15 +207,15 @@ export function DetailsStep({
           <p className='mt-0.5 text-identity-meta wrap-anywhere text-ink-quiet'>
             {[formatBankTransactionDate(transaction.date), account].filter(Boolean).join(' · ')}
           </p>
-          <p
-            data-testid='transaction-amount'
-            className={cn(
-              'my-5 font-display whitespace-nowrap tabular-nums',
-              FIGURE_SIZE[figureLength(amount)],
-              Number(transaction.amount) > 0 && !movement ? 'text-positive' : 'text-ink',
-            )}
-          >
-            {amount}
+          <p className='@container my-5 flex w-full max-w-figure justify-center'>
+            <Figure
+              size='figure'
+              longest={{text: amount}}
+              data-testid='transaction-amount'
+              className={Number(transaction.amount) > 0 && !movement ? 'text-positive' : 'text-ink'}
+            >
+              {amount}
+            </Figure>
           </p>
         </div>
         <div className={PROPERTIES}>
@@ -224,12 +228,8 @@ export function DetailsStep({
             <Field
               label={flash ?? 'Category'}
               testId='transaction-category'
-              value={
-                <>
-                  <CategoryMark transaction={transaction} size='cell' />
-                  {categoryValue(transaction)}
-                </>
-              }
+              mark={<CategoryMark transaction={transaction} size='cell' />}
+              value={categoryValue(transaction)}
               busy={correction.undo.kind === 'undoing'}
               onClick={() => onStep('category')}
             />
@@ -243,7 +243,8 @@ export function DetailsStep({
           <Field
             label='Note'
             testId='transaction-note'
-            value={<span className='truncate'>{transaction.note || 'Add note'}</span>}
+            value={transaction.note || 'Add note'}
+            oneLine
             onClick={() => onStep('note')}
           />
           <Field
@@ -295,6 +296,7 @@ function OtherSide({
   transaction: BankTransaction;
   onOpen: (id: string) => void;
 }) {
+  const {accountNameOf} = useActiveBankAccounts();
   const counterpart =
     transaction.financialEventType === 'CURRENCY_EXCHANGE'
       ? transaction.currencyExchangeCounterpart
@@ -314,14 +316,10 @@ function OtherSide({
     <Field
       label='Other side'
       testId='movement-counterpart'
-      value={
-        <span className='truncate'>
-          {[
-            counterpart.bankName,
-            signedAmount(Number(counterpart.amount), counterpart.currency),
-          ].join(' · ')}
-        </span>
-      }
+      value={[
+        accountNameOf(counterpart),
+        signedAmount(Number(counterpart.amount), counterpart.currency),
+      ].join(' · ')}
       onClick={() => onOpen(counterpart.id)}
     />
   );
@@ -384,6 +382,7 @@ function BankDetails({
   transaction: BankTransaction;
   onTransfer: () => void;
 }) {
+  const {accountNameOf} = useActiveBankAccounts();
   const exchangeRate = formatBankTransactionExchangeRate(transaction);
   const money = (amount: string | null, currency: string | null) =>
     amount && currency ? `${Number(amount).toFixed(2)} ${currency}` : null;
@@ -399,7 +398,7 @@ function BankDetails({
     ['Value date', transaction.valueDate && formatBankTransactionDate(transaction.valueDate)],
     ['Other party', transaction.counterpartyName],
     ['Transaction type', formatBankTransactionType(transaction.transactionType)],
-    ['Account', transactionAccountName(transaction)],
+    ['Account', accountNameOf(transaction)],
     ['Bank', [transaction.bankName, transaction.bankCountry].filter(Boolean).join(' · ')],
     ['Merchant category code', transaction.merchantCategoryCode],
     ['Provider classification', transaction.providerTransactionDescription],
@@ -490,13 +489,13 @@ function DetailsBones() {
         </span>
         <Bone className='w-40 text-identity' />
         <Bone className='mt-0.5 w-32 text-identity-meta' />
-        <Bone className={cn('my-5 w-36', FIGURE_SIZE.short)} />
+        <Bone className={'my-5 w-36 text-figure wide:text-figure-wide'} />
       </div>
       <div className={PROPERTIES}>
         {['w-16', 'w-8', 'w-9', 'w-14'].map((label) => (
           <div key={label} className={FIELD}>
             <Bone className={cn('text-property', label)} />
-            <Bone className='w-20 text-property-value' />
+            <Bone className='ml-auto w-20 text-property-value' />
           </div>
         ))}
       </div>

@@ -13,13 +13,14 @@ import {LineBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
 import {LoadErrorState} from '@/components/shared/state-message';
 import type {CorrectionPhase} from '@/features/banking/api/use-category-correction';
-import {BANK_TRANSACTION_CATEGORY_META} from '@/features/banking/utils/bank-transaction-category-meta';
+import {categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
 import {
   formatBankTransactionCategory,
   formatBankTransactionDate,
   resolveBankTransactionDisplayTitle,
   toBankTransactionCategory,
 } from '@/features/banking/utils/formatters';
+import {useIsOnline} from '@/hooks/use-connection';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
@@ -49,6 +50,7 @@ export function ReviewStep({
   onTick: (ticked: string[]) => void;
 }) {
   const rows = impact.data?.transactions.filter(({id}) => id !== transaction.id) ?? [];
+  const online = useIsOnline();
   const busy = phase === 'saving' || phase === 'checking';
   const toggle = (id: string, on: boolean) =>
     onTick(on ? [...ticked, id] : ticked.filter((other) => other !== id));
@@ -63,8 +65,8 @@ export function ReviewStep({
         category={category}
         others={impact.data?.action === 'APPLY' ? rows.filter(({id}) => ticked.includes(id)) : []}
       />
-      {impact.isPending && <RowBones count={2} />}
-      {impact.isError && (
+      {impact.isPending && !impact.isPaused && <RowBones count={2} />}
+      {impact.isError && online && (
         <LoadErrorState
           size='section'
           title="Couldn't find similar transactions"
@@ -89,12 +91,12 @@ export function ReviewStep({
               disabled={phase === 'checking' || phase === 'unreachable'}
               onCheckedChange={(on) => toggle(row.id, on)}
             >
-              <span className='flex min-w-0 items-baseline gap-3'>
-                <span className='min-w-0 flex-1 truncate'>
+              <span className='flex min-w-0 flex-wrap items-baseline justify-between gap-x-3'>
+                <span className='min-w-0 wrap-anywhere'>
                   {shortDate(row.date, true)} ·{' '}
                   {row.category ? formatBankTransactionCategory(row.category) : 'Uncategorized'}
                 </span>
-                <span className='shrink-0 tabular-nums'>
+                <span className='ml-auto whitespace-nowrap tabular-nums'>
                   {signedAmount(Number(row.amount), row.currency)}
                 </span>
               </span>
@@ -172,6 +174,7 @@ function EffectPreview({
   others: BankTransactionCategoryImpact['transactions'];
 }) {
   const {breakdown, failed, refetch, month, from, covers} = useMonthSpending(transaction);
+  const online = useIsOnline();
   const currency = breakdown?.baseCurrency;
   const own = transaction.cashFlowTreatment === 'INTERNAL' ? [] : [transaction];
   const moves = [...own, ...others]
@@ -205,23 +208,18 @@ function EffectPreview({
         {keys.map((key) => {
           const was = before.get(key) ?? 0;
           const will = after.get(key) ?? 0;
-          const meta =
-            key === UNCATEGORIZED
-              ? null
-              : BANK_TRANSACTION_CATEGORY_META[key as BankTransactionCategory];
+          const shown = key === UNCATEGORIZED ? 'NEEDS_REVIEW' : (key as BankTransactionCategory);
+          const {tone} = categoryMark(shown);
           return (
             <div key={key} data-testid={`effect-${key}`} className='flex items-center gap-3'>
-              <CategoryChoiceMark
-                category={key === UNCATEGORIZED ? null : (key as BankTransactionCategory)}
-                size='effect'
-              />
+              <CategoryChoiceMark category={shown} size='effect' />
               <span className='flex min-w-0 flex-1 flex-col gap-1.5'>
-                <span className='flex items-center justify-between gap-3'>
-                  <span className='truncate text-effect-name'>
-                    {key === UNCATEGORIZED ? 'Uncategorized' : formatBankTransactionCategory(key)}
+                <span className='flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5'>
+                  <span className='text-effect-name wrap-anywhere'>
+                    {formatBankTransactionCategory(shown)}
                   </span>
                   {currency ? (
-                    <span className='flex shrink-0 items-center gap-1.5 tabular-nums'>
+                    <span className='ml-auto flex shrink-0 items-center gap-1.5 tabular-nums'>
                       <span className='text-effect-before text-ink-quiet'>
                         {formatCurrency(was, currency)}
                       </span>
@@ -243,7 +241,7 @@ function EffectPreview({
                     className='block h-full rounded-full'
                     style={{
                       width: `${currency && largest > 0 ? (Math.max(0, will) / largest) * 100 : 0}%`,
-                      backgroundColor: meta?.color ?? 'var(--color-ink-quiet)',
+                      backgroundColor: tone ?? 'var(--color-ink-quiet)',
                     }}
                   />
                 </span>
@@ -254,10 +252,16 @@ function EffectPreview({
       </section>
       {failed && (
         <p className='col-start-1 row-start-1 flex flex-wrap content-start items-center gap-x-3 text-detail text-ink-quiet'>
-          {"Couldn't load this month's spending, so its effect isn't shown."}
-          <Button variant='text' onClick={() => void refetch()}>
-            Try again
-          </Button>
+          {online ? (
+            <>
+              {"Couldn't load this month's spending, so its effect isn't shown."}
+              <Button variant='text' onClick={() => void refetch()}>
+                Try again
+              </Button>
+            </>
+          ) : (
+            "You're offline, so the effect on this month's spending isn't shown."
+          )}
         </p>
       )}
     </div>

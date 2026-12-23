@@ -1,5 +1,5 @@
-import {LoaderCircle, X} from 'lucide-react';
-import type {ComponentProps, ReactNode, Ref} from 'react';
+import {CloudOff, LoaderCircle, X} from 'lucide-react';
+import {type ComponentProps, type ReactNode, type Ref, createContext, use, useId} from 'react';
 
 import {cn} from '@/utils/cn';
 
@@ -7,8 +7,8 @@ import {WidestLabel} from './widest-label';
 
 const BAR_BUTTON = cn(
   'inline-flex min-h-touch cursor-pointer items-center justify-center gap-bar-gap rounded-bar-action text-bar text-ink',
-  'hit-area press transition-[background-color,color,scale,opacity] duration-press hover-fill disabled:cursor-default aria-disabled:cursor-default',
-  '[--spacing-focus-offset:calc(var(--focus-width)*-1)] [&_svg]:size-bar-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
+  'focus-inside hit-area press transition-[background-color,color,scale,opacity] duration-press hover-fill disabled:cursor-default aria-disabled:cursor-default',
+  '[&_svg]:size-bar-glyph [&_svg]:shrink-0 [&_svg]:icon-stroke',
 );
 const ACTION = cn(
   BAR_BUTTON,
@@ -17,16 +17,27 @@ const ACTION = cn(
 );
 const UNAVAILABLE = 'text-ink-quiet [&_svg]:text-ink-quiet';
 
+const ReasonId = createContext<string | undefined>(undefined);
+
 type BarActionProps = Omit<ComponentProps<'button'>, 'children'> & {
   icon: ReactNode;
   unavailable?: boolean;
   children: ReactNode;
 };
 
-export function BarAction({icon, unavailable = false, children, ...props}: BarActionProps) {
+export function BarAction({
+  icon,
+  unavailable = false,
+  disabled,
+  children,
+  ...props
+}: BarActionProps) {
+  const reasonId = use(ReasonId);
   return (
     <button
       type='button'
+      disabled={disabled || reasonId !== undefined}
+      aria-describedby={reasonId}
       aria-disabled={unavailable || undefined}
       className={cn(ACTION, 'flex-1 whitespace-nowrap', unavailable && UNAVAILABLE)}
       {...props}
@@ -92,6 +103,7 @@ type SelectionBarProps = {
   onCancel: () => void;
   isCancelDisabled?: boolean;
   instead?: ReactNode;
+  reason?: string;
   children: ReactNode;
   cancelRef?: Ref<HTMLButtonElement>;
   isFloating?: boolean;
@@ -107,11 +119,14 @@ export function SelectionBar({
   onCancel,
   isCancelDisabled = false,
   instead,
+  reason,
   children,
   cancelRef,
   isFloating = true,
 }: SelectionBarProps) {
   const replaced = Boolean(instead);
+  const explained = !replaced && reason !== undefined;
+  const reasonId = useId();
   const all = `All ${matching.toLocaleString()}`;
   return (
     <div
@@ -159,10 +174,20 @@ export function SelectionBar({
           className={cn(
             'col-start-1 row-start-1 flex flex-wrap items-center wide:grid wide:auto-cols-fr wide:grid-flow-col wide:gap-1',
             replaced && 'invisible',
+            explained && 'pointer-events-none opacity-0',
           )}
         >
-          {children}
+          <ReasonId value={explained ? reasonId : undefined}>{children}</ReasonId>
         </div>
+        {explained && (
+          <p
+            id={reasonId}
+            className='col-start-1 row-start-1 flex items-center justify-center gap-bar-gap px-bar-pad text-bar text-ink-quiet'
+          >
+            <CloudOff aria-hidden className='size-bar-glyph shrink-0 icon-stroke' />
+            {reason}
+          </p>
+        )}
         {replaced && <div className='col-start-1 row-start-1 flex items-center'>{instead}</div>}
       </div>
     </div>

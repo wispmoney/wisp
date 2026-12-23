@@ -8,6 +8,10 @@ Wisp shows people their spending and income across the bank accounts they connec
 The one way a write to an owner's transaction history (a **sync**, an import, a doubtful or never-sent row, a removed import, a correction or its **undo**) starts: it takes the write's locks in one fixed order before any row is touched. Inside it, recording a bank fetch for an account, or adding file rows to an account, runs that account's steps in one fixed order too.
 _Avoid_: import transaction, sync transaction, lock helper
 
+**Account name**:
+What Wisp calls an account wherever it appears: the owner's own name for it, else the bank's description of it, else the holder's name, else its type. Accounts of one owner that share a name are told apart by as little as needed, in a fixed order: the bank before the name, then the currency, the type and the last digits after it. A bank never stands in for the name of its account.
+_Avoid_: bank account label, bank name (for an account)
+
 **Activated account**:
 An account that has completed a file import. Its activation day is the day of that first import, stored on the account and kept when the import or the account is removed. The account counts measure returning from it.
 _Avoid_: active user, onboarded
@@ -217,7 +221,7 @@ The page of expected bills and income: when each **recurring payment** is next d
 _Avoid_: Recurring (as a page name), bills, scheduled
 
 **Usual pace**:
-How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from its first to its last: after the first covered day, only **missing days** inside one account's own data break a month, and a month with neither a covered day nor a transaction stays out. This month's spending is compared with it up to the last covered day. An earlier month is compared with the six complete months before it, a week with six weeks, a quarter with four quarters and a year with three years, each the newest complete ones before it and shown once two exist; a month and a quarter also with the same one a year earlier. The summary and spending pace compare a custom range with the range as long just before it, and a year with the same dates of earlier years. They also compare a period, day by day, with the one before it and a month or quarter with the same one a year earlier, each only when complete.
+How much an owner usually has spent by each day of a month: the average, day by day, of their newest six complete months before this one, shown once two complete months exist. A month is complete when their data covers every day of it, from its first to its last: after the first covered day, only **missing days** inside one account's own data break a month, and a month with neither a covered day nor a transaction stays out. This month's spending is compared with it up to the **common covered day**. An earlier month is compared with the six complete months before it, a week with six weeks, a quarter with four quarters and a year with three years, each the newest complete ones before it and shown once two exist; a month and a quarter also with the same one a year earlier. The summary and spending pace compare a custom range with the range as long just before it, and a year with the same dates of earlier years. They also compare a period, day by day, with the one before it and a month or quarter with the same one a year earlier, each only when complete.
 _Avoid_: baseline, typical spending, average month
 
 **Verified bank**:

@@ -79,6 +79,26 @@ test.describe('on a computer', () => {
     await expect(row(2).tile).toBeHidden();
   });
 
+  test('a row’s circle sits exactly over its tile, in the list by day and in search results with their dates', async ({
+    page,
+    bankData,
+  }) => {
+    const {row} = await openHistory(page, bankData);
+    const middle = async (part: Locator) => {
+      const {x, y, width, height} = await boxOf(part);
+      return [x + width / 2, y + height / 2];
+    };
+    for (const path of ['/transactions', '/transactions?search=Example']) {
+      await page.goto(path);
+      await page.mouse.move(0, 0);
+      await expect(row(1).tile).toBeVisible();
+      const tile = await middle(row(1).tile);
+      await row(1).root.hover();
+      await expect(row(1).tile).toBeHidden();
+      expect(layoutShifts(tile, await middle(row(1).select)), path).toEqual([]);
+    }
+  });
+
   test('Shift picks a range, All takes every matching row and Clear drops them all', async ({
     page,
     bankData,

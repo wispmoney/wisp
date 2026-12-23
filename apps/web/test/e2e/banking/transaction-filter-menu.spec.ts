@@ -292,11 +292,11 @@ test('with more than eight bank accounts, Account narrows them from a search box
   await search.fill('account 7');
   await expect(panel.getByRole('option')).toHaveText([/Example account 7$/]);
   await search.fill('Example Bank');
-  await expect(panel.getByRole('option')).toHaveText([/^Example Bank/]);
+  await expect(panel.getByRole('option')).toHaveText(['Example Card']);
   await panel.getByRole('option').click();
   await filterPanel(page).close();
   await expect(page).toHaveURL(/bankAccountIds=/);
-  await expect(filterChip(page, 'Example Bank')).toBeVisible();
+  await expect(filterChip(page, 'Example Card')).toBeVisible();
 });
 
 test('a merchant picked in Filters is named on its row and its chip before its own lookup answers, and one set by a link once it has', async ({

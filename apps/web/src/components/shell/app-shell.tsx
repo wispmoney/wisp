@@ -17,7 +17,7 @@ function Wordmark() {
       to='/'
       {...PAGE_LINK}
       aria-label='Wisp home'
-      className='hit-area shrink-0 rounded-focus max-wide:hidden'
+      className='hit-area shrink-0 rounded-focus focus-inside hit-side max-wide:hidden'
       data-testid='wordmark'
     >
       <img src={wordmarkLight} alt='' className='h-wordmark w-auto dark:hidden' />
@@ -39,7 +39,7 @@ export function AppShell({children}: {children: ReactNode}) {
       </header>
       <main className='relative flex min-h-0 min-w-0 flex-1 flex-col transition-[margin] duration-change ease-settle motion-reduce:transition-none max-wide:pb-dock-band md:has-data-details-rail:mr-84 xl:has-data-details-rail:mr-108'>
         <AppPhoneHeader />
-        <div className='absolute top-2 right-4 z-10 max-md:hidden wide:hidden'>
+        <div className='flex shrink-0 px-edge py-1 not-has-[[role=status]]:hidden wide:hidden'>
           <OfflineStatus />
         </div>
         <ScrollArea
