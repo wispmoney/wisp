@@ -138,6 +138,8 @@ function cadenceRule(cadence: RecurringCadence): CadenceRule {
 	return CADENCE_RULES.find((rule) => rule.cadence === cadence)!;
 }
 
+// apps/api/docs/recurring-detection.md, "When a varying amount is one series": payments to a person and weekly spending
+// need a fixed amount.
 function variableAllowed(rule: CadenceRule, rows: readonly RecurringCandidate[], person: boolean): boolean {
 	if (person || rows.some(isPersonTransferCategory)) return false;
 	return (
@@ -166,6 +168,8 @@ const PERSON_TRANSFER_CATEGORIES: ReadonlySet<string> = new Set<BankTransactionC
 	'TRANSFER_IN',
 ]);
 
+// apps/api/docs/recurring-detection.md, "When the next payment is due": a series is late after its due date and ended
+// after GRACE_DAYS more.
 export function atDate(entry: UndatedRecurringSeries, today: string): DetectedRecurringSeries {
 	const status: RecurringSeriesStatus = today > addDays(entry.nextExpectedDate, GRACE_DAYS) ? 'ENDED' : 'ACTIVE';
 	const flags: RecurringSeriesFlag[] = [];
@@ -211,6 +215,8 @@ export function expectedDatesBetween(entry: UndatedRecurringSeries, from: string
 	}
 }
 
+// apps/api/docs/recurring-detection.md, "When the next payment is due": a payment a few days early belongs to the month
+// it was due in.
 export function paymentMonth(
 	entry: Pick<UndatedRecurringSeries, 'cadence' | 'anchorDay' | 'nextExpectedDate'>,
 	date: string,
@@ -237,6 +243,8 @@ export function detectRecurringSeries(
 	return detectUndatedRecurringSeries(candidates).map((entry) => atDate(entry, today));
 }
 
+// apps/api/docs/recurring-detection.md, "Which payments are compared": only payments of one account, merchant, currency
+// and direction are compared.
 export function detectUndatedRecurringSeries(candidates: readonly RecurringCandidate[]): UndatedRecurringSeries[] {
 	const byId = new Map(candidates.map((row) => [row.id, row]));
 	const namingPeriod = createNamingPeriodLookup(byId);
@@ -297,6 +305,8 @@ type RecognizedPartition = {
 	amountKind: RecurringAmountKind;
 };
 
+// apps/api/docs/recurring-detection.md, "When a price change stays one series": payments before a four-weekly price
+// count only as a series of their own.
 function qualifiedBillingHistory(rows: RecurringCandidate[], person: boolean): RecurringCandidate[] {
 	const firstPrice = priceRuns(rows).find((period) => matchCadence(period)?.cadence === 'FOUR_WEEKLY');
 	if (!firstPrice) return rows;
@@ -312,8 +322,12 @@ function qualifiedBillingHistory(rows: RecurringCandidate[], person: boolean): R
 	return earlierSupported ? rows : rows.slice(priceStart);
 }
 
+// apps/api/docs/recurring-detection.md, "How one merchant's payments become series": a run replaces the earlier result
+// unless a fixed series has more payments.
 function recognizePartition(rows: RecurringCandidate[], person: boolean): RecognizedPartition[] {
 	rows.sort(byDateThenId);
+	// apps/api/docs/recurring-detection.md, "When yearly payments count": two payments are yearly only at the same
+	// amount, and never for a person.
 	const cadenceOf = (chain: readonly RecurringCandidate[]) => {
 		const rule = matchCadence(chain);
 		if (rule?.cadence !== 'YEARLY') return rule;
@@ -361,6 +375,8 @@ function recognizePartition(rows: RecurringCandidate[], person: boolean): Recogn
 	return longerFixed ? recognized : [stream];
 }
 
+// apps/api/docs/recurring-detection.md, "Which payments are compared": a merchant's series on several accounts join
+// only when they read as one.
 function reconcileAccountSeries(
 	series: readonly UndatedRecurringSeries[],
 	byId: ReadonlyMap<string, RecurringCandidate>,
@@ -513,6 +529,8 @@ function createNamingPeriodLookup(byId: ReadonlyMap<string, RecurringCandidate>)
 	};
 }
 
+// apps/api/docs/recurring-detection.md, "What a linked series takes from its current name": the price and due date come
+// from the current name once its payments are a series by themselves.
 function latestNamingPeriod(
 	rows: readonly RecurringCandidate[],
 	byId: ReadonlyMap<string, RecurringCandidate>,
@@ -566,6 +584,8 @@ function isSameAmount(rows: readonly RecurringCandidate[]): boolean {
 	return rows.every(({amountCents}) => amountCents === rows[0].amountCents);
 }
 
+// apps/api/docs/recurring-detection.md, "When yearly payments count": too many other payments in between make a yearly
+// rhythm chance.
 function isCoincidentalYearlyChain(rows: readonly RecurringCandidate[], chain: readonly RecurringCandidate[]): boolean {
 	const first = chain[0].date;
 	const last = chain[chain.length - 1].date;
@@ -583,6 +603,8 @@ function isCoincidentalYearlyChain(rows: readonly RecurringCandidate[], chain: r
 	return repeatsPair || between.length > MAX_OTHER_PAYMENTS_IN_YEARLY_SPAN;
 }
 
+// apps/api/docs/recurring-detection.md, "When amounts are close enough": each amount is compared with the one before
+// it.
 function chainByAmount(rows: readonly RecurringCandidate[]): RecurringCandidate[][] {
 	const chains: RecurringCandidate[][] = [];
 	for (const row of rows) {
@@ -617,6 +639,8 @@ function chainByAmount(rows: readonly RecurringCandidate[]): RecurringCandidate[
 	return chains;
 }
 
+// apps/api/docs/recurring-detection.md, "When a price change stays one series": read by price, a new price joins only
+// the one price it follows by a cycle.
 function successivePriceChains(
 	chains: readonly RecurringCandidate[][],
 	cadenceOf: (rows: readonly RecurringCandidate[]) => CadenceRule | null,
@@ -662,6 +686,8 @@ function successivePriceChains(
 	return retainIsolatedPayments(result, chains, cadenceOf);
 }
 
+// apps/api/docs/recurring-detection.md, "When a price change stays one series": a single payment is added to changed
+// prices only when one series has an empty cycle for it.
 function retainIsolatedPayments(
 	groups: readonly RecurringCandidate[][],
 	chains: readonly RecurringCandidate[][],
@@ -707,6 +733,8 @@ function retainIsolatedPayments(
 	});
 }
 
+// apps/api/docs/recurring-detection.md, "When one merchant has two series": beside a varying series, the other payments
+// must all keep one fixed price.
 function rhythmStreams(
 	rows: readonly RecurringCandidate[],
 	cadenceOf: (rows: readonly RecurringCandidate[]) => CadenceRule | null,
@@ -722,6 +750,8 @@ function rhythmStreams(
 	return second?.amountKind === 'FIXED' && second.rows.length === outside.length ? [main, second] : [];
 }
 
+// apps/api/docs/recurring-detection.md, "When a varying amount is one series": a run on a rhythm among other payments
+// must not be chance.
 function rhythmStream(
 	rows: readonly RecurringCandidate[],
 	cadenceOf: (rows: readonly RecurringCandidate[]) => CadenceRule | null,
@@ -842,6 +872,8 @@ function priceRuns(rows: readonly RecurringCandidate[]): RecurringCandidate[][] 
 	return runs;
 }
 
+// apps/api/docs/recurring-detection.md, "When a varying amount is one series": the amount is fixed while the current
+// price, or the one before it, has held.
 function streamAmountKind(rows: readonly RecurringCandidate[], rule: CadenceRule): RecurringAmountKind {
 	const runs = priceRuns(rows);
 	const sustained = (run: readonly RecurringCandidate[]) => run.length >= rule.minCount;
@@ -852,6 +884,8 @@ function streamAmountKind(rows: readonly RecurringCandidate[], rule: CadenceRule
 	return settled + (changing ? current.length : 0) >= rows.length * MIN_REGULAR_GAP_SHARE ? 'FIXED' : 'VARIABLE';
 }
 
+// apps/api/docs/recurring-detection.md, "When a varying amount is one series": extra charges with a rhythm of their own
+// are another bill.
 function hasRecurringOverlap(rows: readonly RecurringCandidate[], rule: CadenceRule): boolean {
 	const overlapping = shortGapRows(rows, rule);
 	const followsCadence = (path: readonly RecurringCandidate[], lastIndex: number): boolean => {
@@ -879,6 +913,8 @@ function shortGapRows(rows: readonly RecurringCandidate[], rule: CadenceRule): R
 	);
 }
 
+// apps/api/docs/recurring-detection.md, "When a price change stays one series": prices that each hold, one after
+// another on one rhythm, are one series.
 function latestPricePeriod(
 	rows: readonly RecurringCandidate[],
 	chains: readonly RecurringCandidate[][],
@@ -928,6 +964,7 @@ function withinAmountTolerance(distance: bigint, reference: bigint): boolean {
 	return distance <= (percentTolerance > AMOUNT_TOLERANCE_CENTS ? percentTolerance : AMOUNT_TOLERANCE_CENTS);
 }
 
+// apps/api/docs/recurring-detection.md, "Which rhythm payments have": a skipped payment does not break a rhythm.
 function matchingCadences(rows: readonly RecurringCandidate[]): CadenceRule[] {
 	if (rows.length < 2) return [];
 	const days = rows.map((row) => toDayNumber(row.date));
@@ -946,6 +983,8 @@ function matchingCadences(rows: readonly RecurringCandidate[]): CadenceRule[] {
 	});
 }
 
+// apps/api/docs/recurring-detection.md, "Which rhythm payments have": between monthly and four-weekly, a steady day of
+// the month means monthly.
 function matchCadence(rows: readonly RecurringCandidate[]): CadenceRule | null {
 	const matches = matchingCadences(rows);
 	if (matches.length < 2) return matches[0] ?? null;
@@ -1134,6 +1173,8 @@ function fixedAmounts(
 	};
 }
 
+// apps/api/docs/recurring-detection.md, "Which amount is shown": a varying series shows the median of its recent
+// payments.
 function variableAmounts(
 	rows: readonly RecurringCandidate[],
 	rule: CadenceRule,
@@ -1171,6 +1212,7 @@ function maxCents(values: readonly bigint[]): bigint {
 	return values.reduce((high, amount) => (amount > high ? amount : high));
 }
 
+// apps/api/docs/recurring-detection.md, "Which amount is shown": a jump becomes the price only once it repeats.
 function shownPayment(rows: readonly RecurringCandidate[]): RecurringCandidate {
 	let shown = rows[0];
 	for (let index = 1; index < rows.length; index++) {
@@ -1193,6 +1235,7 @@ function exceeds(amount: bigint, price: bigint, {percent, cents}: Threshold): bo
 	return distance > cents && distance * 100n > price * percent;
 }
 
+// apps/api/docs/recurring-detection.md, "Which amount is shown": a one-off is no price change.
 function priceChange(rows: readonly RecurringCandidate[], shown: RecurringCandidate): RecurringPriceChange | null {
 	const latest = rows[rows.length - 1];
 	if (shown !== latest) return null;
@@ -1242,6 +1285,8 @@ export function seriesKey(merchantKey: string, currency: string, firstId: string
 	return createHash('sha256').update([merchantKey, currency, firstId].join('\u0000')).digest('hex').slice(0, 32);
 }
 
+// apps/api/docs/recurring-detection.md, "When the next payment is due": monthly, quarterly and yearly payments are due
+// on the usual day of the month.
 function addCycles(rows: readonly RecurringCandidate[], rule: CadenceRule, cycles: number): string {
 	const lastDate = rows[rows.length - 1].date;
 	if (rule.months === 0) return addDays(lastDate, rule.nominalDays * cycles);
@@ -1266,6 +1311,8 @@ function calendarPaymentDate(date: string, anchorDay: number): string {
 		);
 }
 
+// apps/api/docs/recurring-detection.md, "When the next payment is due": the billing day moves once half of the payments
+// are on the new day.
 function calendarAnchorDay(days: readonly number[], latestDay: number): number {
 	const unwrapped = unwrapAtLargestGap(days);
 	const middle = Math.floor(unwrapped.length / 2);

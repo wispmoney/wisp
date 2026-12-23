@@ -33,6 +33,8 @@ function joinContinuation(
 	return joined[0];
 }
 
+// apps/api/docs/recurring-detection.md, "When a series goes on under a new name": neither series may have a second
+// possible partner.
 export function findContinuationPairs(
 	series: readonly UndatedRecurringSeries[],
 	candidatesById: ReadonlyMap<string, RecurringCandidate>,
@@ -80,6 +82,8 @@ export function findContinuationPairs(
 	return pairs.filter(({older, newer}) => uses.get(older.key) === 1 && uses.get(newer.key) === 1);
 }
 
+// apps/api/docs/recurring-detection.md, "When a series goes on under a new name": a name with extra words in it
+// continues a monthly bill only at its settled price.
 function fixedMonthlyContinuation(
 	older: UndatedRecurringSeries,
 	newRows: readonly RecurringCandidate[],
