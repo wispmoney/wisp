@@ -308,7 +308,8 @@ function ChooseStep({
 const cannotReadBank = (failure: Extract<ImportFailure, {kind: 'refused'}>, bankId: PickedBankId) =>
   failure.code === 'layout_not_mappable' ||
   (failure.code === 'layout_unknown' && failure.mapFile === null) ||
-  (failure.code === 'pdf_not_supported' && pickedBank(bankId)?.status !== 'verified');
+  ((failure.code === 'pdf_not_supported' || failure.code === 'legacy_xls_not_supported') &&
+    pickedBank(bankId)?.status !== 'verified');
 
 const NO_BANKS: readonly string[] = [];
 

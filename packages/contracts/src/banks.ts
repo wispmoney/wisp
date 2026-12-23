@@ -804,6 +804,22 @@ export const BANK_LIST: readonly Bank[] = [
 		},
 	},
 	{
+		id: 'abanca',
+		name: 'Abanca',
+		country: 'ES',
+		status: 'unverified',
+		layouts: [],
+		formats: [],
+		exportSteps: {
+			steps: [
+				'On a computer, log in to your "banca electrónica" (online banking). The mobile app exports Excel instead.',
+				'Open "Cuentas" (accounts).',
+				'Choose the period, and "Microsoft Money OFX" as the format, then download.',
+			],
+			file: 'Microsoft Money OFX',
+		},
+	},
+	{
 		id: 'ing-slaski',
 		name: 'ING Bank Śląski',
 		country: 'PL',

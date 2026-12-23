@@ -6,6 +6,7 @@ import {statementFile} from './import-files';
 export const DEBIT_CREDIT_CSV = statementFile('any-bank/csv-debit-credit');
 export const BALANCE_CSV = statementFile('any-bank/csv-balance-column');
 export const HEADERLESS_CSV = statementFile('any-bank/csv-headerless');
+export const TYPOGRAPHIC_MINUS_WORKBOOK = statementFile('es/santander-es/xlsx-typographic-minus');
 export const WORKBOOK = createWorkbook([
 	['Example statement'],
 	['Date', 'Details', 'Amount'],
@@ -47,9 +48,26 @@ export function accountNamesFile(names: readonly string[]): Buffer {
 }
 
 export const ANSWER: Record<
-	'debitCredit' | 'balance' | 'headerless' | 'workbook' | 'accountNames' | 'card' | 'settlement',
+	'debitCredit' | 'balance' | 'headerless' | 'workbook' | 'accountNames' | 'card' | 'settlement' | 'typographicMinus',
 	LayoutAnswer
 > = {
+	typographicMinus: {
+		bankName: null,
+		dateFormat: 'DD/MM/YYYY',
+		bookingDate: 0,
+		valueDate: 1,
+		transactionDate: null,
+		pending: null,
+		amount: {kind: 'signed', column: 3},
+		decimalMark: ',',
+		thousandsSeparator: '.',
+		currency: {column: 5},
+		balance: {column: 4, when: 'after'},
+		counterpartyName: null,
+		counterpartyAccount: null,
+		description: [2],
+		account: {line: 1},
+	},
 	settlement: {
 		bankName: null,
 		dateFormat: 'DD/MM/YYYY',
