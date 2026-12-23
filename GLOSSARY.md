@@ -213,7 +213,7 @@ How much an owner usually has spent by each day of a month: the average, day by 
 _Avoid_: baseline, typical spending, average month
 
 **Verified bank**:
-A bank whose real export a built-in reader (a built-in CSV or XLSX layout, or the CAMT, MT940 or OFX reader) reads correctly, row for row. A real export is an owner's own, a public anonymised one of any year, or a bank-published example where the bank's help shows private customers can download that format. Hand-made samples and the column mapper never make a bank verified. The tests keep proving it on a file rewritten from such an export with invented values. The bank list (`packages/contracts/src/banks.ts`) names each verified bank's readers.
+A bank whose real export a built-in reader (a built-in CSV or XLSX layout, or the CAMT, MT940 or OFX reader) reads correctly, row for row. A real export is an owner's own, a public anonymised one of any year, or a bank-published example where the bank's help shows private customers can download that format. Hand-made samples and the column mapper never make a bank verified. The tests keep proving it on a file rewritten with invented values from a public export, or made by hand to the layout of a private one. The bank list (`packages/contracts/src/banks.ts`) names each verified bank's readers.
 _Avoid_: supported bank, working bank
 
 **Waiting**:

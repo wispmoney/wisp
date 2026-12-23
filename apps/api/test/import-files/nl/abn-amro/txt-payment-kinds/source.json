@@ -1,0 +1,12 @@
+{
+	"bank": "abn-amro",
+	"format": "abnAmroTxt",
+	"exportYear": null,
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [],
+	"licence": null,
+	"originalSha256": null,
+	"repair": null,
+	"note": "The same nine payments, one of each kind ABN AMRO words in its own way, as mt940-payment-kinds and camt-payment-kinds. Two weekend payments, whose value date this export also writes as the booking date."
+}

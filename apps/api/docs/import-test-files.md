@@ -1,8 +1,8 @@
 # Import test files
 
-Each file, hand-made or rewritten from a real export, has its own folder under `test/import-files/`: `<country>/<bank>/<case>/`, or `any-bank/<case>/` for one that belongs to no single bank. A bank in `BANK_LIST` uses its id and country (for a bank with no country, its `logoCountry`). Beside the file:
+Each file, hand-made or rewritten from a public export, has its own folder under `test/import-files/`: `<country>/<bank>/<case>/`, or `any-bank/<case>/` for one that belongs to no single bank. A bank in `BANK_LIST` uses its id and country (for a bank with no country, its `logoCountry`). Beside the file:
 
-- source.json: what the file is and which public sources its shape comes from. `null` means unknown; an empty `publicSources` means there is none. `exportYear` and `licence` are those of the sources. Licences other than MIT were read for their facts only: no public sample was copied as it is, and accounts, names, amounts and references are invented or published examples. `originalSha256` and `repair` are for a file made from a real one, which has `"origin": "rewritten"` (see "Rewriting a real file").
+- source.json: what the file is and which public sources its shape comes from. `null` means unknown; an empty `publicSources` means there is none. `exportYear` and `licence` are those of the sources. Licences other than MIT were read for their facts only: no public sample was copied as it is, and accounts, names, amounts and references are invented or published examples. `originalSha256` and `repair` are for a file made from a real one, which has `"origin": "rewritten"` (see "Rewriting a public file").
 - expected.json: every field Wisp reads, for a file its own readers read. Write it from the file, never from the reader's output (the rewriting tool does so for a rewritten file). A file without one needs a saved column mapping (`"read": "saved-mapping"`) or is refused with the code in `read`.
 - rewrite.json: only beside a rewritten file, the rules it was rewritten with.
 
@@ -19,7 +19,9 @@ A file modelled on a real or public export must share none of its values. Keep t
 
 It doesn't look at dates written with separators, zero, whole amounts under 100 written as text, words of one or two letters, tags of an XML or OFX file, or any sheet of a workbook after the first, and it can't see a reworded text. It refuses an archive: compare each file in it.
 
-## Rewriting a real file
+## Rewriting a public file
+
+Only a public export is rewritten, and source.json must link it. A rewritten file keeps the order, weekdays and word lengths of the original, and its dates move by a number of weeks anyone can work out from `originalSha256`. From a private export, make a file by hand with a few invented payments that show its quirks, and note no hash.
 
 A real export shows quirks nobody would invent, but holds someone's bank data, so only its shape comes into the repo. `test/rewrite-import-file/` keeps every byte that isn't a value (encoding, separators, quotes, line ends, spacing, codes) and invents the rest: names, texts, references, accounts, dates and amounts, with balances that add up. A name gets the same new name throughout a file; some are awkward on purpose, such as "Saldo". The same original and rules always give the same file.
 

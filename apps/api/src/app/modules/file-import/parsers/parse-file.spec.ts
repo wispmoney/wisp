@@ -13,10 +13,10 @@ import {sampleTable} from './tables/table-sample';
 
 const FILES = filesWispReads().map((file) => [file.id, file] as const);
 const FILES_SHOWING_DAMAGE = filesWispReads().filter(statementShowingDamage);
+const CUT_IN_CLOSING_TEXT = 'the cut falls in the closing text, and no closing balance shows the missing rows';
 const UNSEEN_DAMAGE: Record<string, Partial<Record<Damage, string>>> = {
-	'nl/abn-amro/txt': {
-		'cut mid-row': 'the cut falls in the closing text, and no closing balance shows the missing rows',
-	},
+	'nl/abn-amro/txt': {'cut mid-row': CUT_IN_CLOSING_TEXT},
+	'nl/abn-amro/txt-payment-kinds': {'cut mid-row': CUT_IN_CLOSING_TEXT},
 };
 const LAYOUTS_WITH_CLOSING_LINE = CSV_LAYOUTS.filter(({skipAfter}) => skipAfter).map(({id}) => id);
 const FILES_WITH_CLOSING_LINE = filesWispReads().filter(({expected}) =>

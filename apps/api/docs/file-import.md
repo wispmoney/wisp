@@ -87,7 +87,7 @@ Removing an import deletes the rows it inserted (never-sent rows the user added 
 
 Standard formats and the readers of single banks: `file-import-formats.md`. CSV files, workbooks and their layouts: `file-import-tables.md`.
 
-Test files, rewritten from real exports or hand-made: `import-test-files.md`.
+Test files, rewritten from public exports or hand-made: `import-test-files.md`.
 
 ## Balances
 

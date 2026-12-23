@@ -5,7 +5,7 @@ import {CSV_LAYOUTS} from './csv-layouts';
 import {WISP_EXPORT_LAYOUT} from './layouts/wisp-export';
 
 const VERIFIED_WITHOUT_REWRITTEN_FILE = {
-	revolut: "read from the owner's own exports, which stay private; its hand-made files follow their shape",
+	revolut: 'no public export to rewrite; its hand-made files follow the layout of a real one',
 };
 
 describe('the bank list and the built-in readers', () => {
@@ -51,7 +51,7 @@ describe('the bank list and the built-in readers', () => {
 		expect(layoutIds.filter((id) => !read.has(id))).toEqual([]);
 	});
 
-	it('gives every verified bank a file rewritten from its real export, read by one of its readers', () => {
+	it('gives every verified bank a file rewritten from a public export, read by one of its readers', () => {
 		const rewritten = filesWispReads().filter(({source}) => source.origin === 'rewritten');
 		const proven = ({id, layouts, formats}: (typeof verified)[number]) =>
 			rewritten.some(
