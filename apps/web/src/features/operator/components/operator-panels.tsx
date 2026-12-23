@@ -213,10 +213,17 @@ export function BanksPanel() {
               ) : (
                 <Table
                   label='Tell us your bank requests'
-                  head={['Bank', 'Countries', 'Requests', 'Accounts']}
+                  wide
+                  head={['Bank', 'Countries', 'Requests', 'Accounts', 'PDF only']}
                   rows={banks.requests.map((bank) => ({
                     key: bank.bank,
-                    cells: [bank.bank, bank.countries.join(', '), bank.requests, bank.accounts],
+                    cells: [
+                      bank.bank,
+                      bank.countries.join(', '),
+                      bank.requests,
+                      bank.accounts,
+                      bank.pdfOnlyAccounts,
+                    ],
                   }))}
                 />
               )}

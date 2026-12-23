@@ -136,6 +136,10 @@ test.describe('the bank picker in Add data', () => {
     await expect(sheet.getByText(UNTESTED)).toHaveCount(0);
 
     const files = statementImport(page);
+    await files.fileInput.setInputFiles([statementFile('statement.pdf', '%PDF-1.4\n%Example\n')]);
+    await expect(files.alert.getByText("PDF statements can't be read yet")).toBeVisible();
+    await expect(sheet.getByRole('button', {name: 'Tell us your bank'})).toHaveCount(0);
+
     const sent = await watchImportPosts(page);
     await files.fileInput.setInputFiles([
       statementFile(

@@ -904,6 +904,11 @@ export function isPickableBankId(id: string): boolean {
 export const BANK_REQUEST_FILE_TYPES = ['csv', 'excel', 'camt', 'mt940', 'ofx', 'qif', 'pdf', 'other'] as const;
 export type BankRequestFileType = (typeof BANK_REQUEST_FILE_TYPES)[number];
 
+/** Whether a request says PDF is the only file the bank offers. */
+export function isPdfOnly(fileTypes: readonly BankRequestFileType[]): boolean {
+	return fileTypes.length === 1 && fileTypes[0] === 'pdf';
+}
+
 /** The longest bank name a request may carry. */
 export const BANK_REQUEST_MAX_NAME_LENGTH = 60;
 /** The requests one user may send in 24 hours; more are refused with 429. */
