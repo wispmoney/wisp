@@ -1,17 +1,20 @@
+import {extractCardMerchantName} from '../bank-text/abn-amro';
+import {
+	ENTITY_WORD_PATTERN,
+	LEGAL_FORM_PATTERN,
+	SHORT_LEGAL_FORM_PATTERN,
+	TRUNCATED_LEGAL_FORM_PATTERN,
+} from '../bank-text/company-forms';
+import {extractProcessorCollectedBusinessName, extractStructuredCounterpartyName} from '../bank-text/dutch-sepa';
+import {isPaymentProcessorName} from '../bank-text/payment-processors';
 import {
 	BANK_TRANSACTION_DIRECTIONS,
 	type BankTransactionDirection,
 	type CreditDebitIndicator,
 	toBankTransactionDirection,
 } from '../bank-transaction-direction';
-import {
-	extractCardMerchantName,
-	extractProcessorCollectedBusinessName,
-	extractStructuredCounterpartyName,
-	isPaymentProcessorName,
-	normalizeBankTransactionText,
-} from '../bank-transaction-display';
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
+import {normalizeBankTransactionText} from '../banking.utils';
 
 type MerchantKeyText = {
 	description?: string | null;
@@ -30,14 +33,7 @@ const TILL_CODE_PATTERN = /(?<=\S)\s+c\d{1,2}$/i;
 // apps/api/docs/categorization.md, "Key normalization": banks cut a processor tail at varying lengths, so the whole tail goes.
 const PROCESSOR_SUFFIX_PATTERN = /([^\s,;])[\s,;]+(?:via|by)(?:\s[\s\S]*)?$/i;
 const MULTI_WORD_PATTERN = /\S\s+\S/;
-const LEGAL_FORM_PATTERN =
-	/([^\s,])[\s,]+(?:b\.?\s?v\.?|n\.\s?v\.|gmbh|ltd\.?|limited|s\.?\s?(?:a\.?\s?)?r\.?\s?l\.?|s\.?\s?c\.?\s?a\.?|inc\.?|llc|plc)$/i;
-const SHORT_LEGAL_FORM_PATTERN = /([^\s,])[\s,]+(?:NV|AB|AG|SA|SE|S A|A\.B\.|A\.G\.|S\.A\.)$/;
-const ENTITY_WORDS = '\\(?(?:eu|europe|benelux|nederland|netherlands|payments)\\)?';
-const ENTITY_WORD_PATTERN = new RegExp(`^${ENTITY_WORDS}$`, 'i');
 const NAME_SEPARATOR = /[\s,]/;
-// apps/api/docs/categorization.md, "Key normalization": a name cut mid-word can leave one letter of a legal form after an entity word.
-const TRUNCATED_LEGAL_FORM_PATTERN = new RegExp(`([^\\s,])[\\s,]+${ENTITY_WORDS}\\s+[bglns]\\.?$`, 'i');
 const TRAILING_SEPARATOR = /[\s,;]/;
 
 // apps/api/docs/categorization.md, "Merchant identity": a change to the key's output needs a migration that backfills stored keys.

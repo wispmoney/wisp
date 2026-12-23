@@ -253,7 +253,7 @@ module.exports = [
 				'error',
 				{
 					allow: [
-						'src/app/modules/banking/own-transfer/iban',
+						'src/app/modules/banking/bank-text/iban',
 						'src/app/modules/banking/export/wisp-export-header',
 					],
 				},

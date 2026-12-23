@@ -1,7 +1,7 @@
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
+import {extractProcessorCollectedBusinessName} from '../../../modules/banking/bank-text/dutch-sepa';
 import type {CreditDebitIndicator} from '../../../modules/banking/bank-transaction-direction';
-import {extractProcessorCollectedBusinessName} from '../../../modules/banking/bank-transaction-display';
 import {deriveBankTransactionTextColumns} from '../../../modules/banking/transactions/bank-transaction-text-columns';
 
 type CollectedBusinessRow = {
