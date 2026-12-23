@@ -1,0 +1,18 @@
+{
+	"bank": "banque-populaire",
+	"format": "ofx",
+	"exportYear": "2022",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/gpaulissen/ofxstatement-french",
+			"commit": "d2e51710e5e7e73e1cd275904badac295526ab37",
+			"path": "tests/samples/BPACA_OP_20220802.ofx"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": "6147d50e87ce9a0004114bda922cc5feb07f2f2aeb3540c8d26fe1cb761ef181",
+	"repair": null,
+	"note": "Two accounts with one account number, told apart by their bank codes; the newest rows have shorter references, padded with spaces, and are not in date order."
+}

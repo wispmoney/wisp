@@ -1,0 +1,18 @@
+{
+	"bank": "credit-agricole-it",
+	"format": "csv",
+	"exportYear": "2026",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/BananaAccounting/Italia",
+			"commit": "ff4c44ca1ba7a9e1f27b84076308b16aa076baed",
+			"path": "ImportExtensions/credit_agricole_bank_statement_xls/test/testcases/csv_creditagricole_example_format2_20260415.csv"
+		}
+	],
+	"licence": "Apache-2.0 (file headers; facts only)",
+	"originalSha256": "7fc628a0ed2148c7875a73d6c4777dc4cc63dbfd67ff3ff1254523c0e971bebb",
+	"repair": null,
+	"note": "An apostrophe before every negative amount. The descriptions are the bank's own words, as in the original, which names nobody."
+}

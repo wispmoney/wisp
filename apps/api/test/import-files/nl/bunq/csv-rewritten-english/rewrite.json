@@ -1,0 +1,55 @@
+{
+	"language": "nl",
+	"keep": [
+		"Date",
+		"Amount",
+		"Account",
+		"Counterparty",
+		"Name",
+		"Description",
+		"Refund:",
+		"US",
+		"USD",
+		"EUR",
+		"NL",
+		".COM",
+		"1 USD ="
+	],
+	"replace": [
+		{
+			"match": "(?<!\\p{L})\\p{Lu}{10}(?!\\p{L})",
+			"with": ["PENDINGWEB"],
+			"each": "text"
+		},
+		{
+			"match": "\\p{Lu}+\\.COM",
+			"with": ["FILMHUIS.COM"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=1 USD = )0\\.\\d{5}",
+			"with": ["0.8####"],
+			"each": "row"
+		},
+		{
+			"match": "(?<=1 USD = )1\\.\\d{15}",
+			"with": ["1.1##############"],
+			"each": "row"
+		}
+	],
+	"columns": {
+		"firstRow": 1,
+		"dateFormat": "YYYY-MM-DD",
+		"bookingDate": 0,
+		"accountColumn": 2,
+		"amount": 1,
+		"decimal": ",",
+		"currency": "EUR",
+		"counterpartyName": {
+			"moneyIn": 4,
+			"moneyOut": 4
+		},
+		"counterpartyIban": 3,
+		"description": [5]
+	}
+}

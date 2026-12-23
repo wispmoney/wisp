@@ -1,0 +1,18 @@
+{
+	"bank": "finecobank",
+	"format": "csv",
+	"exportYear": "2021",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/BananaAccounting/Italia",
+			"commit": "ff4c44ca1ba7a9e1f27b84076308b16aa076baed",
+			"path": "ImportExtensions/finecobank/test/testcases/ch.banana.filter.import.finecobank#example_01.csv"
+		}
+	],
+	"licence": "Apache-2.0 (file headers; facts only)",
+	"originalSha256": "99450b838646a607df1325feb2b336662cfe15b0bd7c43819b7321c4ae095ba5",
+	"repair": null,
+	"note": "Tab-separated, with amounts that leave out ending zeros, card names filled with blanks, and rows marked `Autorizzato`, which are not booked yet."
+}

@@ -1,0 +1,69 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "unicredit-it-two-line-header",
+			"bank": "UniCredit",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2023-10-03",
+					"valueDate": "2023-10-02",
+					"transactionDate": null,
+					"amount": "-5.66",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "IMPRENDO ONE CANONE SETTEMBRE 2023",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2023-10-03",
+					"valueDate": "2023-10-03",
+					"transactionDate": null,
+					"amount": "-7456.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "DISPOSIZIONE DI BONIFICO BONIFICO SEPA A: FERRAMENTA GRECO SRL PER: SALDO FATTURA 418 DEL 31/08/2023",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2023-10-03",
+					"valueDate": "2023-10-03",
+					"transactionDate": null,
+					"amount": "-2547.46",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "DISPOSIZIONE DI BONIFICO BONIFICO SEPA A: OFFICINA MARINI SNC PER: SALDO FATTURA 77 DEL 11/09/2023",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

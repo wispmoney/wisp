@@ -1,0 +1,130 @@
+{
+	"language": "nl",
+	"keep": [
+		"BV",
+		"AB",
+		"GMBH",
+		"STR.",
+		"WK",
+		"DER",
+		"ä4:",
+		"ICD",
+		"DTA",
+		"T",
+		"PU",
+		"IZ",
+		"MCI",
+		"G",
+		"BUTI",
+		"POSTBUS",
+		"Postbus",
+		"BOX",
+		"NL",
+		"RG.",
+		"V.",
+		"OUR ACC",
+		"DOC NO",
+		"SHA",
+		"EUR",
+		"BENB",
+		"NDEASESS"
+	],
+	"replace": [
+		{
+			"match": "^TESTCOMPANY ABC$",
+			"with": ["SALDO BOUW B.V."],
+			"each": "text"
+		},
+		{
+			"match": "^Testing \\(Europe\\) BV$",
+			"with": ["Kaashuis (Molen) BV"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^\\d{4} [A-Z]{2}  )\\p{L}+$",
+			"with": ["ZONNEVELD", "Molenwaard"],
+			"each": "text"
+		},
+		{
+			"match": "WK0\\d",
+			"with": ["WK0#"],
+			"each": "text"
+		},
+		{
+			"match": "^TEST GMBH$",
+			"with": ["MOOS GMBH"],
+			"each": "text"
+		},
+		{
+			"match": "^TESTING-STR\\.\\d$",
+			"with": ["BERGHOF-STR.#"],
+			"each": "text"
+		},
+		{
+			"match": "TEST CITY$",
+			"with": ["ALTENDORF"],
+			"each": "text"
+		},
+		{
+			"match": "^TESTAR COMPANY AB$",
+			"with": ["CYKEL & BAGERI AB"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^\\d{3} \\d\\d )\\p{Lu}+$",
+			"with": ["HAMRA"],
+			"each": "text"
+		},
+		{
+			"match": "^TESTING BOARD EUROPE,$",
+			"with": ["GARTENBAU LINDNER KG,"],
+			"each": "text"
+		},
+		{
+			"match": "^TESTINGLASSUNG DER TEST$",
+			"with": ["NIEDERLASSUNG DER STADT"],
+			"each": "text"
+		},
+		{
+			"match": "^TESTSTRASSE \\d\\d-\\d\\d$",
+			"with": ["BERGSTRASSE 21-23"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^\\d{4} )\\p{Lu}+$",
+			"with": ["GRAZ"],
+			"each": "text"
+		},
+		{
+			"match": "TESTBOLAGET AB",
+			"with": ["KIOSKTORGET AB"],
+			"each": "text"
+		},
+		{
+			"match": "TESTCOMPANY NL",
+			"with": ["DRUKKERIJEN NL"],
+			"each": "text"
+		},
+		{
+			"match": "NEDERLANDS TESTING BV",
+			"with": ["BOEKHANDEL PENDING BV"],
+			"each": "text"
+		},
+		{
+			"match": "R20\\d\\d(?=-)",
+			"with": ["R2006"],
+			"each": "text"
+		},
+		{
+			"match": "^TESTINGDIENST$",
+			"with": ["WATERSCHAPPEN"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}{9}$",
+			"with": ["MOLENDIJK"],
+			"each": "text"
+		}
+	],
+	"rowOrder": "oldest-first"
+}

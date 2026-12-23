@@ -33,4 +33,4 @@ Rules any layout follows (`src/app/modules/file-import/parsers/csv-layout.ts`):
 
 Not read: QIF, PDF, old binary `.xls` (ABN AMRO's Excel download; its CAMT.053 and TXT are read). The built-in CSV layouts rest on public descriptions and samples; none has been checked against a current export.
 
-Adding a bank's CSV export is a new entry in `src/app/modules/file-import/parsers/csv-layouts.ts` and its real file in the corpus (`real-file-corpus.md`), not a new parser; unit tests fail until the layout has a hand-made test file (`import-test-files.md`) and a `BANK_LIST` entry. Write a parser only where columns can't describe the file.
+Adding a bank's CSV export is a new entry in `src/app/modules/file-import/parsers/csv-layouts.ts` and a rewritten real file (`import-test-files.md`), not a new parser; unit tests fail until both exist and `BANK_LIST` names the layout. Write a parser only where columns can't describe the file.

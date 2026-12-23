@@ -1,0 +1,341 @@
+{
+	"language": "de",
+	"keep": [
+		"Buchungstag",
+		"Wert",
+		"Umsatzart",
+		"Begünstigter / Auftraggeber",
+		"Verwendungszweck",
+		"IBAN",
+		"BIC",
+		"Kundenreferenz",
+		"Mandatsreferenz ",
+		"Gläubiger ID",
+		"Fremde Gebühren",
+		"Betrag",
+		"Abweichender Empfänger",
+		"Abweichender Auftraggeber",
+		"Anzahl der Aufträge",
+		"Anzahl der Schecks",
+		"Soll",
+		"Haben",
+		"Währung",
+		"SEPA-Überweisung an",
+		"an KreditKarte",
+		"NTSBDEB1XXX",
+		"T",
+		"DE",
+		"EUR",
+		"Folgenr",
+		"Verfalld"
+	],
+	"sameAmounts": true,
+	"replace": [
+		{
+			"match": "^\\p{L}+.\\p{L}+ \\p{L}+.\\p{L}+ \\p{L}+ (?=\\(\\d\\d\\)$)",
+			"with": ["Umsätze Persönliches Konto "],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}+(?=: (?:\\d|\\p{Lu}+ \\p{Lu}))",
+			"with": ["Kundennummer"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}{6} \\p{Lu}\\p{Ll}{9}$",
+			"with": ["Letzter Kontostand"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}{9}$",
+			"with": ["Kontostand"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}+ \\p{Ll}+ .+ \\p{Ll}+ .\\p{Ll}+\\.$",
+			"with": ["Vorgemerkte und noch nicht gebuchte Umsätze sind nicht Bestandteil dieser Übersicht."],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}{3}$",
+			"with": ["EUR", "BIC", "EUR"],
+			"each": "text"
+		},
+		{
+			"match": "\\d{3} \\d{7}(?= \\d\\d |$)",
+			"with": ["427 3918560"],
+			"each": "text"
+		},
+		{
+			"column": 2,
+			"match": "^\\p{Lu}\\p{Ll}{12}$",
+			"with": ["Kartenzahlung"],
+			"each": "text"
+		},
+		{
+			"column": 2,
+			"match": "^\\p{Lu}{4}-\\p{Lu}\\p{Ll}+ \\p{Ll}+$",
+			"with": ["SEPA-Lastschrift von"],
+			"each": "text"
+		},
+		{
+			"column": 2,
+			"match": "^\\p{Lu}{4}-\\p{Lu}\\p{Ll}+ \\(.+$",
+			"with": ["SEPA-Lastschrift (ELV) von"],
+			"each": "text"
+		},
+		{
+			"column": 2,
+			"match": "^\\p{Lu}{4}-[^\\p{L}].+$",
+			"with": ["SEPA-Überweisung an"],
+			"each": "text"
+		},
+		{
+			"column": 3,
+			"match": "^.+$",
+			"with": [
+				"Stadtwerke Bad Bergheim-Neudorf eG",
+				"### HOFLADEN NEUDORF KG",
+				"Henrike Winkelmann",
+				"Dentallabor Neudorf UG",
+				"Lindner-Seifert Annika",
+				"VBG Dr. Petersen"
+			],
+			"each": "text"
+		},
+		{
+			"column": 5,
+			"match": "^.+$",
+			"with": [
+				"DE19370400440718264930",
+				"DE91100110012650917384",
+				"DE65500105175427190638",
+				"DE89430609671140837265",
+				"AT532011128746190352",
+				"DE10120300001083625947"
+			],
+			"each": "text"
+		},
+		{
+			"column": 6,
+			"match": "^.+$",
+			"with": ["COBADEFFXXX", "NTSBDEB1XXX", "INGDDEFFXXX", "GENODEM1GLS", "GIBAATWWXXX", "BYLADEM1001"],
+			"each": "text"
+		},
+		{
+			"column": 9,
+			"match": "^.+$",
+			"with": ["DE74ZZZ00048291736", "DE05ZZZ00091735204"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^.+?(?=//)",
+			"with": [
+				"Blumenwerk",
+				"hofcafe linde",
+				"Bar Nonna",
+				"SPA Wellness-Bergheim",
+				"Zur Alten Hofwirtin",
+				"SPORTHAUS WINKELMANN",
+				"HOTEL SEEBLICK",
+				"MOEBELHAUS PETERSEN",
+				"OPTIK SEIFERT UND SOHN",
+				"HOTEL BERGKRONE",
+				"Backhaus Neudorf",
+				"Backhaus Altstadt",
+				"Salon Henrike",
+				"BAR CENTRALE",
+				"### HOFMARK HOF IM WIESEN",
+				"2##### GROSSMARKT HOF I.W.",
+				"### HOFMARK MUELLRODE",
+				"CAFE ROTER MOHN",
+				"BIOHOF-NEUDORF",
+				"BAECKEREI H. U. SEIFERT",
+				"Drogerie Hof + Mehr",
+				"OBST + GEMUESE",
+				"BAR MARINA IM YACHTHAFEN",
+				"UHREN HARTWIG",
+				"APOTHEKE ZUR LINDE",
+				"KANTINE 21",
+				"EISDIELE",
+				"KIOSK Ufer Rodau bei Hof",
+				"N-ELEKTRO",
+				"WOLLE KNOPF LADEN",
+				"TANKHOF.3### C:#####",
+				"Restaurant Zum Adler",
+				"Hotel Alpenkrone",
+				"N.ELEKTRO",
+				"A ELEKTRO",
+				"FAHRRAD SALDO",
+				"MeinOb .Ticket Schalter",
+				"SCHREIBWAREN HOF"
+			],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^//.+?(?=/\\p{Lu}{2} )",
+			"with": [
+				"//Bergheim",
+				"//BERGHEIM",
+				"//Neudorf",
+				"//Altstadt",
+				"//MÜHLRODE",
+				"//SEEWALD",
+				"//HOF IM WIESEN",
+				"//HOF IM WIES",
+				"//MUELLRODE",
+				"//NEUDORF",
+				"//Rodau bei Hof",
+				"//SEEBRUCH",
+				"//ALTEN WINKEL",
+				"//NEU WINKEL",
+				"//Ostried",
+				"//NEUDORF-SUEDHOF",
+				"//Tannrode"
+			],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^/\\p{Lu}{2}(?= )",
+			"with": ["/CH", "/DE"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^\\p{Lu}{10,} \\d\\d-\\d\\d-\\d{4}\\p{Lu}\\d\\d :\\d\\d:\\d\\d",
+			"with": ["KARTENENTGELT {DD-MM-YYYY}T{HH:MM:SS}"],
+			"each": "row"
+		},
+		{
+			"column": 4,
+			"match": "\\d\\d-\\d\\d-(?!202[34])\\d{4}\\p{Lu}\\d\\d:\\d\\d:\\d\\d",
+			"with": ["{DD-MM-YYYY}T{HH:MM:SS}"],
+			"each": "row"
+		},
+		{
+			"column": 4,
+			"match": "\\p{Lu}\\p{Ll}{7}\\. \\d{4}$",
+			"with": ["Verfalld. 0427", "Verfalld. 1126", "Verfalld. 0928"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "\\p{Lu}\\p{Ll}{6}\\. \\d{2,3}(?= )",
+			"with": ["Folgenr. 002", "Folgenr. 004", "Folgenr. 001", "Folgenr. 003", "Folgenr. 005", "Folgenr. 006"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "\\p{Lu}\\p{Ll}{7}\\.(?= \\d{10,})",
+			"with": ["Kartennr."],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^\\p{Lu}{2}/\\p{Lu}\\p{Ll}+\\.(?= \\d{6} /)",
+			"with": ["RE/Kund."],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "\\p{L}+ \\p{L}+ \\p{Ll}{2} \\d\\d\\.\\d\\d\\.\\d{4}$",
+			"with": ["Unsere Rechnung vom {DD.MM.YYYY}"],
+			"each": "row"
+		},
+		{
+			"column": 4,
+			"match": "^\\p{Lu}{3}\\d{8} .+ \\d$",
+			"with": ["ELV######## {DD.MM} 12.34 MC6 SEEWALD ###### Neudorf 8"],
+			"each": "row"
+		},
+		{
+			"column": 4,
+			"match": "^\\p{Lu}\\p{Ll}(?= \\d{13}$)",
+			"with": ["Re"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^\\p{Lu}+/\\p{Lu}+/\\p{Lu}+ \\p{Lu}+/\\p{Lu}+: ",
+			"with": ["ZINSEN/DIVIDENDEN/ERTRAEGE DEP/POS: "],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^\\p{Lu}+ \\p{Lu}+/\\p{Lu}+/\\p{Lu}+ \\p{Lu}+/\\p{Lu}+: ",
+			"with": ["STORNO ZINSEN/DIV/ERTRAEGE DEP/POS: "],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^\\p{Lu}+ \\p{Lu}+/\\p{Lu}+: ",
+			"with": ["WERTPAPIERABRECHNUNG DEP/POS: "],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^\\d{3,4} \\p{Lu}{2}.*$",
+			"with": [
+				"### NORDLICHT EUROPA ANLEIHEN-A FONDS",
+				"#### WELTHANDEL AKTIEN-FONDS",
+				"### HAFEN-L.TERMIN.A NAMENS O.N.",
+				"### SEEWIND ENERG.NAM.A O.N.",
+				"### BERGBAHN TECHN. AG NAM. O.N.",
+				"2941 ROHSTOFFE GLOBAL AKTIEN- FONDS WKN###### ISIN:LU########## AUFTRAG. ########### ZU LASTEN: DEP ###/#########",
+				"2941 ROHSTOFFE GLOBAL AKTIEN- FONDS"
+			],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^\\p{Ll}{2} \\p{Lu}\\p{Ll}+\\p{Lu}\\p{Ll}+(?= $)",
+			"with": ["an KreditKarte"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "\\p{Lu}\\p{Ll}+ \\p{Ll}.\\p{Ll} \\p{Ll}+ \\p{Lu}\\p{Ll}+ \\d{4}$",
+			"with": ["Abrechnung für den Monat {MM/YYYY}"],
+			"each": "row"
+		},
+		{
+			"column": 4,
+			"match": "^.+ - .+ \\d{5} .+$",
+			"with": [
+				"Saldo der Abschlussposten Beratung - Filiale ##### Bergheim Kontoabschluss zum {DD.MM.YYYY} BasisKonto (Kontoführung) 11,90 S ## beleglose Posten"
+			],
+			"each": "row"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 5,
+		"lastRow": 120,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 0,
+		"valueDate": 1,
+		"amount": {
+			"moneyOut": 16,
+			"moneyIn": 17
+		},
+		"decimal": ",",
+		"currency": "EUR",
+		"counterpartyName": {
+			"moneyIn": 3,
+			"moneyOut": 3
+		},
+		"counterpartyIban": 5,
+		"description": [4],
+		"openingBalance": {
+			"line": 2,
+			"column": 4
+		},
+		"closingBalance": {
+			"line": 121,
+			"column": 4
+		}
+	}
+}

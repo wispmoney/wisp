@@ -1,0 +1,18 @@
+{
+	"bank": "credit-agricole-fr",
+	"format": "ofx",
+	"exportYear": "2006",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/MarcGuiot/budgetview",
+			"commit": "6d66cdb2",
+			"path": "budgetview/bv_desktop/dev/samples/creditagricole.ofx"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": "392db0856a2c1cd5ef1f7e4b1a099acef3a16e61580259e22aa396f687c107b6",
+	"repair": null,
+	"note": "An account and its card in a file without the OFX header lines, indented, newest row first; a point for an empty memo, months written as MM-YYYY and MMYYYY."
+}

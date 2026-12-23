@@ -3,6 +3,7 @@ import type {Account} from '@modules/account/account.entity';
 import type {BankImportLayoutService} from '../bank-import-layout.service';
 import type {BankImportService} from '../bank-import.service';
 import type {BankRequestService} from '../bank-request.service';
+import type {ExistingImportActionsService} from '../existing-import-actions.service';
 import {BankImportController} from './bank-import.controller';
 
 const INVALID_REQUEST = {status: 400, code: 'invalid_request'};
@@ -13,6 +14,7 @@ describe('BankImportController', () => {
 	const propose = jest.fn().mockResolvedValue({});
 	const controller = new BankImportController(
 		{importFiles} as unknown as BankImportService,
+		{} as ExistingImportActionsService,
 		{propose} as unknown as BankImportLayoutService,
 		{} as BankRequestService,
 	);

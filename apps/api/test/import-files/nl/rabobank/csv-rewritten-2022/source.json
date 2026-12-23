@@ -1,0 +1,18 @@
+{
+	"bank": "rabobank",
+	"format": "csv",
+	"exportYear": "2022",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/mvaerle/beancount-rabobank",
+			"commit": "82ffc104ac922e32c6a728517792af0ef94c31b1",
+			"path": "beancount_rabobank/test_files/CSV_A_NL00RABO1234567890_EUR_20220331_20220702.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": "2c74fbaa439d764b24832669014dfe1eab431be3d4cd87a4e317899df3bc081d",
+	"repair": "The check digits of the anonymised IBANs were recomputed.",
+	"note": "The rows of the 2020 file, exported later with lines ending in a carriage return and a line feed. The original's names and descriptions are placeholders, so those here are invented without a pattern to follow."
+}

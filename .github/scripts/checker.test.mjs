@@ -13,7 +13,7 @@ const synthetic = {
   'src/outside.ts': '// Safari: resets the scroll.\nexport const a = 1;\n',
   'apps/api/package.json': JSON.stringify({dependencies: zod, jest: {}}),
   'apps/api/test/jest-e2e.json': '{}',
-  'apps/api/test/jest-corpus.json': '{}',
+  'apps/api/test/jest-mapper-rerun.json': '{}',
   'apps/web/package.json': JSON.stringify({dependencies: zod}),
   'apps/web/.prettierrc': JSON.stringify({plugins: ['prettier-plugin-tailwindcss']}),
   'packages/contracts/package.json': JSON.stringify({peerDependencies: zod}),

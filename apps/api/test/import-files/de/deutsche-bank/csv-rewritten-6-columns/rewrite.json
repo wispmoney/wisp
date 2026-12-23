@@ -1,0 +1,78 @@
+{
+	"language": "de",
+	"keep": ["Buchungstag", "Wert", "Verwendungszweck", "Soll", "Haben", "Währung", "EUR", "KRANKENVERS"],
+	"sameAmounts": true,
+	"replace": [
+		{
+			"match": "^\\p{L}+.\\p{L}+ \\p{L}+.\\p{L}+ \\p{L}+ (?=\\(\\d\\d\\)$)",
+			"with": ["Umsätze Persönliches Konto "],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}+(?=: (?:\\d|\\p{Lu}+ \\p{Lu}))",
+			"with": ["Kundennummer"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}{6} \\p{Lu}\\p{Ll}{9}$",
+			"with": ["Letzter Kontostand"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}{9}$",
+			"with": ["Kontostand"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}+ \\p{Ll}+ .+ \\p{Ll}+ .\\p{Ll}+\\.$",
+			"with": ["Vorgemerkte und noch nicht gebuchte Umsätze sind nicht Bestandteil dieser Übersicht."],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^: )\\p{Lu}+ \\p{Lu}+$",
+			"with": ["XXX XXXXXXX"],
+			"each": "text"
+		},
+		{
+			"column": 2,
+			"match": "^\\p{Lu}+ \\p{Lu}+ \\p{Lu}+ \\p{Lu}+ \\p{Lu}$",
+			"with": ["AN HENRIKE V. SALDO"],
+			"each": "text"
+		},
+		{
+			"column": 2,
+			"match": "^\\p{Lu}+(?= \\d{4}/)",
+			"with": ["ERSTATTUNG"],
+			"each": "text"
+		},
+		{
+			"column": 2,
+			"match": "^\\p{Lu}+(?: \\*\\p{Lu}+\\*)?$",
+			"with": ["UMBUCHUNG", "UMBUCHUNG *STORNO*"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 5,
+		"lastRow": 9,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 0,
+		"valueDate": 1,
+		"amount": {
+			"moneyOut": 3,
+			"moneyIn": 4
+		},
+		"decimal": ",",
+		"currency": "EUR",
+		"description": [2],
+		"openingBalance": {
+			"line": 2,
+			"column": 4
+		},
+		"closingBalance": {
+			"line": 10,
+			"column": 4
+		}
+	}
+}

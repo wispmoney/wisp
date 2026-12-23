@@ -3,7 +3,9 @@ import type {
 	BankAccount as BankAccountResponse,
 	BankConnection as BankConnectionResponse,
 	BankImportDoubtfulRow as BankImportDoubtfulRowResponse,
+	BankImportList,
 	BankImportNeverSentRow,
+	BankImportSummary,
 	BankTransactionCategory,
 	OwnTransferOverride,
 	Tag,
@@ -93,6 +95,11 @@ export async function editRow(agent: TestAgent, id: string, edits: RowEdits) {
 
 export async function createTag(agent: TestAgent, name: string): Promise<Tag> {
 	return (await agent.post('/tags').send({name}).expect(201)).body;
+}
+
+export async function listedImport(agent: TestAgent, importId: string): Promise<BankImportSummary> {
+	const {imports} = (await agent.get('/bank-imports').expect(200)).body as BankImportList;
+	return imports.find(({id}) => id === importId)!;
 }
 
 export async function neverSentRowsOf(agent: TestAgent, importId: string): Promise<BankImportNeverSentRow[]> {

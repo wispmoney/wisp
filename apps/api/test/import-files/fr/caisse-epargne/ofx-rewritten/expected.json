@@ -1,0 +1,121 @@
+{
+	"format": "ofx",
+	"statements": [
+		{
+			"accountIban": null,
+			"accountOtherId": "49876 32534 81963493849",
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": {
+				"date": "2019-11-06",
+				"amount": "9026.53"
+			},
+			"rows": [
+				{
+					"bookingDate": "2019-11-05",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-59.49",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "36996841789290-50.40.34.723128",
+					"counterpartyName": "CB LE CAFE DU PORT FACT 041119",
+					"counterpartyIban": null,
+					"remittanceInformation": "CB LE CAFE DU PORT FACT 041119",
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2019-11-05",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-4.77",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "36996841789290-50.40.34.723128",
+					"counterpartyName": "PRLV LUMELIA",
+					"counterpartyIban": null,
+					"remittanceInformation": "Lumelia Ref Prlvt SEPA 89-4KTRBVM-08 88521024",
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2019-11-04",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-37.21",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "36996841789290-50.40.34.723128",
+					"counterpartyName": "CB 2817 EPICERIE   FACT 011119",
+					"counterpartyIban": null,
+					"remittanceInformation": "CB 2817 EPICERIE   FACT 011119",
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2019-11-04",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-9.31",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "36996841789290-50.40.34.723128",
+					"counterpartyName": "CB SALDO FLEURS    FACT 011119",
+					"counterpartyIban": null,
+					"remittanceInformation": "CB SALDO FLEURS    FACT 011119",
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2019-11-04",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "4.19",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "36996841789290-50.40.34.723128",
+					"counterpartyName": "VIR SEPA MME CLAIRE MOREAU",
+					"counterpartyIban": null,
+					"remittanceInformation": "_",
+					"description": null,
+					"bankTransactionCode": "CREDIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2019-11-04",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "66.19",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "6683233905236497-46.47.64.777447",
+					"counterpartyName": "VIR SEPA M PAUL DURAND",
+					"counterpartyIban": null,
+					"remittanceInformation": "_",
+					"description": null,
+					"bankTransactionCode": "CREDIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

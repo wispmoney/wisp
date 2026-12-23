@@ -1,0 +1,29 @@
+Boekingsdatum vanaf;
+
+Boekingsdatum tot en met;
+
+Bedrag vanaf;
+
+Bedrag tot en met;
+
+Rekeninguittrekselnummer vanaf;
+
+Rekeninguittrekselnummer tot en met;
+
+Mededeling;
+
+Naam tegenpartij bevat;
+
+Rekening tegenpartij;
+
+Laatste saldo;4.157,22 EUR
+
+Datum/uur van het laatste saldo;10/12/2018 12:10:31
+
+;
+
+Rekening;Boekingsdatum;Rekeninguittrekselnummer;Transactienummer;Rekening tegenpartij;Naam tegenpartij bevat;Straat en nummer;Postcode en plaats;Transactie;Valutadatum;Bedrag;Devies;BIC;Landcode;Mededelingen
+
+BE24 1542 1695 7338;08/12/2018;00004;96;BE94 3219 6034 5014;PENDING (BELGIUM) NV;MOLENSTRAAT 87;9238        HAVENVELD;STORTING VAN BE43 3212 9598 1001 PENDING (BELGIUM) NV /A/ Loon / wedde REF. : 00232343 NAAR                  BE50 1541 5434 1818 LOTTE VERMEER                   REF. : 866442350 VAL. 08-12;08/12/2018;3384,09;EUR;BBRUBEBB;BE;/A/ Loon / wedde
+
+BE24 1542 1695 7338;09/12/2018;00004;18;BE38 3250 7487 5372;waterland;;;OVERSCHRIJVING BELFIUS DIRECT NET NAAR waterland -    +++602/2895/30909+++                                   REF. : 0576704471P932 VAL. 09-12;09/12/2018;-72,49;EUR;GKCCBEBB;;+++602/2895/30909+++

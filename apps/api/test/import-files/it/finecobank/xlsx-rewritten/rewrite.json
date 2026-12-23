@@ -1,0 +1,63 @@
+{
+	"language": "it",
+	"keep": [
+		"Conto Corrente:",
+		"Intestazione Conto Corrente:",
+		"Periodo Dal:",
+		"Al:",
+		"Risultati Ricerca",
+		"Data",
+		"Entrate",
+		"Uscite",
+		"Descrizione",
+		"Stato",
+		"Contabilizzato",
+		"Autorizzato",
+		"Bonifico SEPA Italia",
+		"Descrizione_Completa",
+		"VISA DEBIT",
+		"LibreOffice",
+		"Linux_X86_64",
+		"LibreOffice_project/40$Build-2",
+		"FinecoBank S.p.A.",
+		"finecobank.com",
+		"en-US",
+		"Movimenti",
+		"T",
+		"Z"
+	],
+	"rowOrder": "newest-first",
+	"replace": [
+		{
+			"match": "(?<=^Intestazione Conto Corrente: )\\p{Lu}+ \\p{Lu}+$",
+			"with": ["MARINI ELENA"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}+(?: \\p{Ll}+){4}$",
+			"with": ["PANIFICIO GRECO      Milano"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}+(?: \\p{Ll}+){4}, .+$",
+			"with": ["Ord: FABBRI MARTA Info-Cli: quota regalo Claudia"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"firstRow": 7,
+		"dateFormat": "DD/MM/YYYY",
+		"bookingDate": 0,
+		"amount": {
+			"moneyIn": 1,
+			"moneyOut": 2
+		},
+		"notBooked": {
+			"column": 5,
+			"text": "Autorizzato"
+		},
+		"decimal": ".",
+		"currency": "EUR",
+		"description": [3, 4]
+	}
+}

@@ -1,0 +1,39 @@
+{
+	"language": "sv",
+	"keep": [
+		"Bokföringsdag",
+		"Belopp",
+		"Avsändare",
+		"Mottagare",
+		"Namn",
+		"Rubrik",
+		"Saldo",
+		"Valuta",
+		"SEK",
+		"Överföring",
+		"Kortköp"
+	],
+	"replace": [
+		{
+			"match": "\\d{6} \\p{Lu}+ \\p{Lu}+$",
+			"with": ["231004 BOKHANDELN HAMNTORG"],
+			"each": "text"
+		}
+	],
+	"rowOrder": "newest-first",
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 1,
+		"dateFormat": "YYYY/MM/DD",
+		"bookingDate": 0,
+		"amount": 1,
+		"decimal": ",",
+		"currency": "SEK",
+		"balance": 6,
+		"counterpartyName": {
+			"moneyIn": 4,
+			"moneyOut": 4
+		},
+		"description": [5]
+	}
+}

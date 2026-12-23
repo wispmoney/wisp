@@ -1,0 +1,18 @@
+{
+	"bank": "unicredit-it",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/BananaAccounting/Italia",
+			"commit": "ff4c44ca1ba7a9e1f27b84076308b16aa076baed",
+			"path": "ImportExtensions/unicredit_import_bank_statement/test/testcases/csv_unicredit_example_format2_20250225.csv"
+		}
+	],
+	"licence": "Apache-2.0 (file headers; facts only)",
+	"originalSha256": "49dd19e36e621d1fbb3e22881ea9c66e65448349bda5a60f0dcdeedc7f65cdc9",
+	"repair": null,
+	"note": "Descriptions in blocks of 50 characters: the collection, the creditor, its name, the mandate and the reason. The original masks parts of the numbers with X and puts XX in front of some names; here they are whole. One block is two characters too long."
+}

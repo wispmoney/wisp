@@ -1,0 +1,18 @@
+{
+	"bank": "banque-populaire",
+	"format": "ofx",
+	"exportYear": "2016",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/n8henrie/ofxy",
+			"commit": "ab35fab2",
+			"path": "tests/files/ofxparser/ofxdata-bpbfc.ofx"
+		}
+	],
+	"licence": "GPL-3.0 (facts only)",
+	"originalSha256": "9f4cf42001318e95f514e6a6e19b0c6b985cfb92c62a4328cbd728a56a45c09d",
+	"repair": null,
+	"note": "The layout of the bank's 2022 files, six years earlier. The original has placeholders for its texts and account numbers; the texts here follow the 2022 files."
+}

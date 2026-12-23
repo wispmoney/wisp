@@ -1,0 +1,44 @@
+{
+	"language": "it",
+	"keep": [
+		"Rapporto:",
+		"I",
+		"yyyyyy",
+		"Saldo Contabile:",
+		"Saldo Disponibile:",
+		"EUR A Credito",
+		"Data registrazione",
+		"Data Valuta",
+		"Causale",
+		"Descrizione",
+		"Importo (EUR)",
+		"ADDEBITO",
+		"Dati aggiornati alle:",
+		"del"
+	],
+	"rowOrder": "newest-first",
+	"replace": [
+		{
+			"match": "(?<= - )\\p{Lu}+ \\p{Lu}+$",
+			"with": ["BRUNO MARINI"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=: )\\d\\d\\.\\d{3},\\d\\d(?= EUR)",
+			"with": ["8.4##,##", "8.3##,##"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 5,
+		"lastRow": 6,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 0,
+		"valueDate": 1,
+		"amount": 4,
+		"decimal": ".",
+		"currency": "EUR",
+		"description": [3]
+	}
+}

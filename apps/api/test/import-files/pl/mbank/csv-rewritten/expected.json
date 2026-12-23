@@ -1,0 +1,35 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "mbank-pl",
+			"bank": "mBank",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "PLN",
+			"sequenceNumber": null,
+			"entriesSkipped": 1,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2022-10-15",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "31.75",
+					"creditDebitIndicator": "CRDT",
+					"currency": "PLN",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Zwrot za pizzę",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

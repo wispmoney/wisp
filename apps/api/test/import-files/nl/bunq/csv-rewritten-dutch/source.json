@@ -1,0 +1,18 @@
+{
+	"bank": "bunq",
+	"format": "csv",
+	"exportYear": "2018",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "test/test-data/2018-04-14_10-52-13_bunq-transactieoverzicht.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": "18e08e13e080d3d5347c56e34735e2bd3392b9a664d70529469c0563a3db72f3",
+	"repair": null,
+	"note": "Three rows: an invoice of the bank, a transfer, a card payment."
+}

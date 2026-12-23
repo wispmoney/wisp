@@ -1,0 +1,103 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "oberbank-at",
+			"bank": "Oberbank",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2016-11-09",
+					"valueDate": "2016-11-09",
+					"transactionDate": null,
+					"amount": "-58.64",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "RF80268279, Elektro Winkelmann, Lindengasse 4, 8160 Neudorf",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2016-11-09",
+					"valueDate": "2016-11-09",
+					"transactionDate": null,
+					"amount": "-49.34",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "608, Gärtnerei Saldo, Hofweg 52, 1966 Altstadt, Rechnung 2017/658, Lieferung Pflanzen, laut Angebot, 14 Tage netto",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2016-11-09",
+					"valueDate": "2016-11-09",
+					"transactionDate": null,
+					"amount": "-2.22",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "NOTPROVIDED, Tischlerei Hartwig, Am Markt 2, 7050 Bergheim",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2016-11-09",
+					"valueDate": "2016-11-09",
+					"transactionDate": null,
+					"amount": "36.66",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Henrike Seifert",
+					"counterpartyIban": "AT892050304892464851",
+					"remittanceInformation": null,
+					"description": "Verein Neue Gärten, SCOR, RF4048290317 SCOR RF4048290317",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2016-11-09",
+					"valueDate": "2016-11-09",
+					"transactionDate": null,
+					"amount": "33.84",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Udo & Jan Petersen OG",
+					"counterpartyIban": "AT892050304892464851",
+					"remittanceInformation": null,
+					"description": "Verein Neue Gärten, SCOR, RF4048290317 SCOR RF4048290317",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

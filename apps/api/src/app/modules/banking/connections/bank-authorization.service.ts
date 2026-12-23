@@ -6,7 +6,7 @@ import type {
 	BankConnectionStatus,
 } from '@wisp/contracts';
 import {createHash} from 'node:crypto';
-import {DataSource, EntityManager, In, Like, Not, Repository} from 'typeorm';
+import {DataSource, EntityManager, In, Not, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
@@ -47,7 +47,7 @@ import {
 import {BankingAuthorizationStateService} from './banking-authorization-state.service';
 import {BankingConsentRevocationService} from './banking-consent-revocation.service';
 import {BankingEncryptionService} from './banking-encryption.service';
-import {findLockedFileConnection} from './file-connection';
+import {fileIdentificationHashes, findLockedFileConnection} from './file-connection';
 import {PendingProviderDeleteService} from './pending-provider-delete.service';
 
 const PROVIDER = BANK_CONNECTION_PROVIDERS.ENABLE_BANKING;
@@ -412,7 +412,7 @@ export class BankAuthorizationService {
 										bankConnection: {id: fileConnection.id, accountId: ownerId},
 										iban: account.iban,
 										currency: values.currency,
-										identificationHash: Not(Like('file:%')),
+										identificationHash: Not(fileIdentificationHashes()),
 									},
 									order: {id: 'ASC'},
 								})

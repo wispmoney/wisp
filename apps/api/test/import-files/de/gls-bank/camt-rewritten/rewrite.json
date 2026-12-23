@@ -1,0 +1,84 @@
+{
+	"language": "de",
+	"keep": [
+		"NOTPROVIDED",
+		"EUR",
+		"DK",
+		"DE",
+		"T",
+		"Z",
+		"GENODEM1GLS",
+		"BYLADEM1WOR",
+		"INGDDEFFXXX",
+		"Überweisungsauftrag",
+		"Überweisungsgutschr.",
+		"Sammelüberweisung",
+		"Storno",
+		"Retouren",
+		"Retoure",
+		"Retoure aus SEPA Überweisung",
+		"Retoure SEPA",
+		"SEPA",
+		"Sammel-Ueberweisung mit 3 Ueberweisungen",
+		"Sammel-Ueberweisung mit 4 Ueberweisungen",
+		"MSG-ID",
+		"IBAN",
+		"IBAN fehlerhaft und ungültig"
+	],
+	"sameAmounts": true,
+	"replace": [
+		{
+			"match": "^\\p{Lu}\\p{Ll}+ \\p{Lu}\\p{Ll}+$",
+			"with": ["Jonas Winkelmann", "Henrike Saldo", "Udo Seifert", "Behrens Annika"],
+			"each": "text"
+		},
+		{
+			"match": "\\p{Lu}+(?:_\\p{Lu}+)+",
+			"with": [
+				"ZAHLLAUF-A7",
+				"ZAHLLAUF-B2",
+				"ZAHLLAUF-C9",
+				"ZAHLLAUF-D4",
+				"ZAHLLAUF-E1",
+				"ZAHLLAUF-F6",
+				"ZAHLLAUF-G3"
+			],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}+\\p{Lu}+\\d+$",
+			"with": ["RechnungNR4821"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Ll}+(?= \\d{4}-)",
+			"with": ["Vereinsbeitrag"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}+ \\p{Ll}{2}$",
+			"with": ["Kleine Spende"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}+ \\p{Ll}+ \\p{Ll}+ \\p{Ll}+ \\p{Ll}+ \\p{Ll}+$",
+			"with": ["Auslagen Werkstatt und Material Fest"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}+(?= [\\dA-Z]{50,})",
+			"with": ["Order"],
+			"each": "text"
+		},
+		{
+			"match": "\\p{Lu}\\p{Ll}+(?=\\.,-)",
+			"with": ["Kiosk"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Ll}+ \\p{Ll}+$",
+			"with": ["zweite Zeile"],
+			"each": "text"
+		}
+	]
+}

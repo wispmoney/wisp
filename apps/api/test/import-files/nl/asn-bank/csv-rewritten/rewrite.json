@@ -1,0 +1,152 @@
+{
+	"language": "nl",
+	"keep": [
+		"EUR",
+		"NGM",
+		"IDM",
+		"MSC",
+		"OVS",
+		"EIC",
+		"NGI",
+		"ASN Optimaalbeleggen",
+		"B V",
+		"BV",
+		"Betaling aan",
+		"Referentie:",
+		"DIVIDEND",
+		"DE",
+		"ABONNR",
+		"VANAF",
+		"KRANTEN INCL 9 PCT BTW",
+		"NL",
+		"ASNB",
+		"Kosten gebruik betaalrekening inclusief 1 betaalpas",
+		"Virement de Compte Commun",
+		"ET MME",
+		"M"
+	],
+	"replace": [
+		{
+			"match": "^X+ Z Z Z Z$",
+			"with": ["HOEKSTRA J A P"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{L}+ \\p{L}+ \\p{L}+ B V$",
+			"with": ["Kaartdiensten Pending B V"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=Betaling aan )\\p{Lu}{3}",
+			"with": ["KDP"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=\\d{11} )\\p{Lu}{3}(?= Referentie)",
+			"with": ["KDP"],
+			"each": "text"
+		},
+		{
+			"match": "^DE \\p{Lu}+(?= B V$)",
+			"with": ["DE HAVENBODE"],
+			"each": "text"
+		},
+		{
+			"match": "DE \\p{Lu}+(?= VANAF)",
+			"with": ["DE HAVENBODE"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{L}+(?= BV$)",
+			"with": ["Saldo"],
+			"each": "text"
+		},
+		{
+			"match": "X{9}",
+			"with": ["BEAUMONT"],
+			"each": "text"
+		},
+		{
+			"match": "Y{9}",
+			"with": ["LAMBERT"],
+			"each": "text"
+		},
+		{
+			"match": "^A{6}$",
+			"with": ["Travaux salle de bain"],
+			"each": "text"
+		},
+		{
+			"match": "NL43ASNB0{10}",
+			"with": ["NL35ASNB8806514326"],
+			"each": "text"
+		},
+		{
+			"match": "NL85ABNA0{10}",
+			"with": ["NL22ABNA0417302118"],
+			"each": "text"
+		},
+		{
+			"match": "NL55INGB0{10}",
+			"with": ["NL31INGB0004471938"],
+			"each": "text"
+		},
+		{
+			"match": "FR760{23}",
+			"with": ["FR7630004008230001042973128"],
+			"each": "text"
+		},
+		{
+			"match": "NL00(?=ASNB)",
+			"with": ["NL##"],
+			"each": "text"
+		},
+		{
+			"match": "(?<!\\d)0{33}(?!\\d)",
+			"with": ["#################################"],
+			"each": "row"
+		},
+		{
+			"match": "(?<!\\d)[01]{16}(?!\\d)",
+			"with": ["################"],
+			"each": "row"
+		},
+		{
+			"match": "(?<!\\d)0{15}(?!\\d)",
+			"with": ["###############"],
+			"each": "row"
+		},
+		{
+			"match": "(?<!\\d)[09]{11}(?!\\d)",
+			"with": ["###########"],
+			"each": "row"
+		},
+		{
+			"match": "(?<!\\d)0{8}(?!\\d)",
+			"with": ["########"],
+			"each": "row"
+		}
+	],
+	"rowOrder": "oldest-first",
+	"columns": {
+		"quote": "'",
+		"firstRow": 0,
+		"dateFormat": "DD-MM-YYYY",
+		"bookingDate": 11,
+		"valueDate": 12,
+		"transactionDate": 0,
+		"accountColumn": 1,
+		"balance": {
+			"before": 8
+		},
+		"amount": 10,
+		"decimal": ".",
+		"currency": "EUR",
+		"counterpartyName": {
+			"moneyIn": 3,
+			"moneyOut": 3
+		},
+		"counterpartyIban": 2,
+		"description": [16, 17]
+	}
+}

@@ -1,0 +1,68 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "bunq-nl",
+			"accountIban": "NL44BUNQ7890026609",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2017-11-09",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-4.19",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "bunq",
+					"counterpartyIban": "NL43BUNQ2953015590",
+					"remittanceInformation": null,
+					"description": "invoice 769799",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2017-11-17",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "457.32",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "H. HOEKSTRA EO",
+					"counterpartyIban": "NL31RABO0351225439",
+					"remittanceInformation": null,
+					"description": "Naar Bunq",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2017-11-17",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-86.38",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Saldo Bloemen",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Saldo Bloemen (HAVENVELD, NL)",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,11 @@
+
+"Umsätze Girokonto";"Zeitraum: 14.04.2023 - 19.05.2023";
+
+"Buchungstag";"Wertstellung (Valuta)";"Vorgang";"Buchungstext";"Umsatz in EUR";
+"offen";"--";"Kartenverfügung";"Kto/IBAN: 4419579722  Buchungstext: LINDNER HOFLADEN>NEUDORF DE        2023-05-19T12:08:56                 ";"-45,78";
+"19.05.2023";"19.05.2023";"Lastschrift / Belastung";"Auftraggeber: Pending Mobilfunk GmbH Buchungstext: PENDING MOBILFUNK Rechnung Tarif 2023-05-18T20:04:14 Ref. ANNIKA668325/7317";"-61,75";
+"18.05.2023";"18.05.2023";"Übertrag / Überweisung";"Auftraggeber: Werkstatt Behrens OHG Buchungstext: Lohn/Gehalt Personal-Nr. 1481 Ref. F3387984573/2";"8.672,12";
+"15.05.2023";"17.05.2023";"Übertrag / Überweisung";"Empfänger: Theodora SaldoKto/IBAN: DE72655528023964062 BLZ/BIC: GENODEF1NDF  Buchungstext: Miete Wohnung Ref. DE352808569/8";"-4.338,53";
+"17.04.2023";"17.04.2023";"Auszahlung GAA";"Auftraggeber: BANK AM MARKT Buchungstext: Bargeldauszahlung Bank am Markt//Neudorf/DE 2023-04-15T20:17:36 Karte 1 mit PIN Ref. MARKT63704/186";"-328,50";
+
+
