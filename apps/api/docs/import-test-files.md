@@ -1,6 +1,6 @@
 # Import test files
 
-Each file, hand-made or rewritten from a real export, has its own folder under `test/import-files/`: `<country>/<bank>/<case>/`, or `any-bank/<case>/` for one that belongs to no single bank. A bank in `BANK_LIST` uses its id and country (for a bank with no country, its `logoCountry`). Beside the file:
+Each file, hand-made or rewritten from a public export, has its own folder under `test/import-files/`: `<country>/<bank>/<case>/`, or `any-bank/<case>/` for one that belongs to no single bank. A bank in `BANK_LIST` uses its id and country (for a bank with no country, its `logoCountry`). Beside the file:
 
 - source.json: what the file is and which public sources its shape comes from. `null` means unknown; an empty `publicSources` means there is none. `exportYear` and `licence` are those of the sources. Licences other than MIT were read for their facts only: no public sample was copied as it is, and accounts, names, amounts and references are invented or published examples. `originalSha256` and `repair` are for a file made from a real one, which has `"origin": "rewritten"` (see "Rewriting a public file").
 - expected.json: every field Wisp reads, for a file its own readers read. Write it from the file, never from the reader's output (the rewriting tool does so for a rewritten file). A file without one needs a saved column mapping (`"read": "saved-mapping"`) or is refused with the code in `read`.
