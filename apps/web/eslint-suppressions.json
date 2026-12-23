@@ -114,11 +114,6 @@
       "count": 1
     }
   },
-  "src/components/shared/picker-overlay.tsx": {
-    "design/values": {
-      "count": 2
-    }
-  },
   "src/components/shared/picker-trigger.tsx": {
     "design/values": {
       "count": 8
