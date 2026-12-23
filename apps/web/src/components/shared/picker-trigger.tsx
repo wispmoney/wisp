@@ -6,7 +6,7 @@ import {fieldVariants} from '@/components/ui/field';
 import {cn} from '@/utils/cn';
 
 export const FIELD_AS_TEXT =
-  'relative z-10 h-7 w-fit gap-1.5 rounded-md border border-transparent bg-transparent px-2 text-body-small focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:bg-accent data-[state=open]:border-transparent max-sm:h-11 pointer-coarse:h-11';
+  'relative z-10 h-7 w-fit gap-1.5 rounded-md border border-transparent bg-transparent px-2 text-body-small focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=open]:border-transparent max-sm:h-11 pointer-coarse:h-11';
 
 export function PickerTrigger({
   busy,
