@@ -14,5 +14,5 @@
 	"licence": null,
 	"originalSha256": "0d85bc0b21e091e015e313a5e51dbd2d48739519ce337c5d61a8ff7e98a43dc2",
 	"repair": null,
-	"note": "The bank's own MT940XS example of the statement in its MT940E one: each code starts a line, and a space comes before the payee's account, so Wisp reads the account as part of the name. Wisp leaves the code `/BENB/` in the description of row 6."
+	"note": "The bank's own MT940XS example of the statement in its MT940E one: each code starts a line, and a space comes before the payee's account. Row 6 names the payee's bank by the code `/BENB/`."
 }

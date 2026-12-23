@@ -1,3 +1,5 @@
+import {isValidIban} from '@modules/banking/own-transfer/iban';
+
 import {Balance, Field, Piece, Row, Statement, StatementFile, decodeText, plain} from '../statement-file';
 
 const TAG = /^:(\d{2}[A-Z]?):/;
@@ -144,17 +146,24 @@ function codedInformation(values: CodedValue[], before: CodedValue[], row: numbe
 		{pieces, role: /^(?:BENM|ORDP)$/.test(code) ? 'name' : 'text', row},
 	]);
 	const coded = new Map(fields);
+	const beforeBank = (value: string | null) => value?.split(/\/+BENB\//)[0] ?? null;
 	return {
 		informationFields: [
 			...before.map(({pieces}): Field => ({pieces, role: 'text', row})),
 			...fields.map(([, field]) => field),
 		].filter(({pieces}) => pieces.length > 0),
-		texts: (read) => ({
-			counterpartyName: clean(read(coded.get('BENM') ?? coded.get('ORDP'))?.split('?')[0] ?? null),
-			counterpartyIban: null,
-			remittanceInformation: read(coded.get('REMI')),
-			description: clean(fields.map(([, field]) => read(field) ?? '').join(' ')),
-		}),
+		texts: (read) => {
+			const party = beforeBank(read(coded.get('BENM') ?? coded.get('ORDP'))) ?? '';
+			const ending = party.split(/[?\s]/).slice(1).at(-1) ?? '';
+			const counterpartyIban = isValidIban(ending) ? ending : null;
+			const name = counterpartyIban ? party.slice(0, -ending.length) : party;
+			return {
+				counterpartyName: clean(name.split('?')[0]),
+				counterpartyIban,
+				remittanceInformation: beforeBank(read(coded.get('REMI'))),
+				description: clean(fields.map(([, field]) => beforeBank(read(field)) ?? '').join(' ')),
+			};
+		},
 	};
 }
 
