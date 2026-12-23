@@ -46,10 +46,10 @@ async function read(page: Page, {sample, part}: Expectation, properties: string[
   await expect(sampleBox).toBeVisible();
   return sampleBox.evaluate(
     (element, [part, properties]) => {
-      const pseudo = part === '::before' || part === '::after' ? part : null;
-      const target = part && !pseudo ? element.querySelector(part) : element;
+      const [, selector, pseudo] = /^(.*?)(::before|::after)?$/.exec(part)!;
+      const target = selector ? element.querySelector(selector) : element;
       if (!target) return null;
-      const style = getComputedStyle(target, pseudo);
+      const style = getComputedStyle(target, pseudo ?? null);
       const box = target.getBoundingClientRect();
       const values: Record<string, string> = {
         width: String(box.width),

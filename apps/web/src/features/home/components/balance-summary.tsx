@@ -49,7 +49,7 @@ export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>)
       <Link
         to='/accounts'
         data-testid='balance'
-        className='hit-area relative flex min-h-control min-w-0 flex-col justify-center rounded-focus pr-3 font-text focus-inside'
+        className='hit-area relative flex min-h-control min-w-0 flex-col justify-center rounded-focus pr-3 font-text focus-inside hit-side'
       >
         {badge && <BankDot className='absolute top-1.5 right-0' />}
         <small className='flex text-detail text-ink-quiet'>
@@ -98,7 +98,7 @@ function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; 
       <div className='flex items-start gap-3'>
         <Link
           to='/accounts'
-          className='group @container hit-area block min-w-0 flex-1 rounded-focus'
+          className='group @container hit-area block min-w-0 flex-1 rounded-focus focus-inside hit-side'
         >
           <h2 className='flex min-h-control items-center gap-1 font-text text-context text-ink-soft group-hover:text-action'>
             Total balance
@@ -120,11 +120,11 @@ function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; 
           const money = accountBalance(account);
           const amount = money ? formatMoney(money.amount, money.currency) : '—';
           return (
-            <li key={account.id}>
+            <li key={account.id} className='flex min-h-row border-b border-rule'>
               <Link
                 to='/accounts'
                 search={{accountId: account.id}}
-                className='@container flex min-h-row flex-wrap content-center items-center gap-x-3 border-b border-rule py-1.5 text-control text-ink hover:text-action'
+                className='@container hit-area flex min-w-0 flex-1 flex-wrap content-center items-center gap-x-3 rounded-focus py-1.5 text-control text-ink focus-inside hit-side hover:text-action'
               >
                 <span className='min-w-0 flex-[1_1_5rem] wrap-anywhere'>
                   {names.get(account.id)}

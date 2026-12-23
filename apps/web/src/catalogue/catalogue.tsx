@@ -42,6 +42,7 @@ import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PreviewRow} from '@/components/core/preview-row';
 import {Row, RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
+import {ScrollArea} from '@/components/core/scroll-area';
 import {SectionHeading} from '@/components/core/section-heading';
 import {BarAction, BarState, SelectionBar} from '@/components/core/selection-bar';
 import {Total} from '@/components/core/total';
@@ -53,7 +54,7 @@ import {cn} from '@/utils/cn';
 import {longestOf} from '@/utils/figure-text';
 
 import {Interactive} from './interactive';
-import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
+import {Chapter, FocusedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
 const SPENT = [
   950, 950, 950, 991.2, 1011.2, 1011.2, 1011.2, 1040.1, 1040.1, 1040.1, 1104.1, 1089.1, 1109.09,
@@ -382,7 +383,7 @@ export function Catalogue() {
         <h1 className='font-display text-title'>Catalogue</h1>
         <a
           href={dark ? '?theme=light' : '?theme=dark'}
-          className='hit-area -mx-3 inline-flex min-h-link press items-center rounded-focus px-3 font-text text-link text-action'
+          className='hit-area -mx-3 inline-flex min-h-link press items-center rounded-focus px-3 font-text text-link text-action focus-inside'
         >
           {dark ? 'Light theme' : 'Dark theme'}
         </a>
@@ -477,6 +478,20 @@ export function Catalogue() {
               </HoldRoom>
             </div>
           </Specimen>
+          <Specimen state='Room held for longer text, at the end of a line'>
+            <div data-sample='hold-room-end' className='flex w-80 max-w-full font-text'>
+              <HoldRoom align='end' room={['The longest month']}>
+                <p>May</p>
+              </HoldRoom>
+            </div>
+          </Specimen>
+          <Specimen state='Focus on a part that scrolls'>
+            <FocusedWithin data-sample='scroll-focus' parts='[data-id$="viewport"]'>
+              <ScrollArea className='h-20 rounded-focus'>
+                <p className='p-3 font-text'>{LONG_NAME.repeat(4)}</p>
+              </ScrollArea>
+            </FocusedWithin>
+          </Specimen>
           <Specimen state='Section heading'>
             <div data-sample='section-heading'>
               <SectionHeading
@@ -565,6 +580,16 @@ export function Catalogue() {
             <Button data-sample='negative-focus' data-force='focus' variant='negative'>
               Delete account
             </Button>
+          </Specimen>
+          <Specimen state='Focus inside a part that draws its outlines inside'>
+            <div className='flex flex-col gap-3 focus-inside'>
+              <Button data-sample='primary-focus-outside' data-force='focus'>
+                Save changes
+              </Button>
+              <Button data-sample='negative-focus-outside' data-force='focus' variant='negative'>
+                Delete account
+              </Button>
+            </div>
           </Specimen>
           <Specimen state='Pressed'>
             <Button data-sample='negative-press' data-force='press' variant='negative'>
@@ -761,6 +786,11 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Disabled'>
             <Button data-sample='header-disabled' disabled variant='header'>
+              Undo
+            </Button>
+          </Specimen>
+          <Specimen state='Focus'>
+            <Button data-sample='header-focus' data-force='focus' variant='header'>
               Undo
             </Button>
           </Specimen>
@@ -1196,7 +1226,7 @@ export function Catalogue() {
               />
             </div>
           </Specimen>
-          <Specimen state='Filter chips: editable, remove only, hover and focus'>
+          <Specimen state='Filter chips: editable, remove only, focus on each part'>
             <div className='flex flex-wrap gap-x-1.5 gap-y-1'>
               <FilterChip
                 data-sample='chip'
@@ -1206,13 +1236,14 @@ export function Catalogue() {
                 onRemove={() => undefined}
               />
               <FilterChip label='Uncategorized' name='filter' onRemove={() => undefined} />
-              <FilterChip
-                data-force='hover'
-                label='Over €100'
-                name='amount'
-                onEdit={() => undefined}
-                onRemove={() => undefined}
-              />
+              <FocusedWithin data-sample='chip-focus' parts='button'>
+                <FilterChip
+                  label='Over €100'
+                  name='amount'
+                  onEdit={() => undefined}
+                  onRemove={() => undefined}
+                />
+              </FocusedWithin>
             </div>
           </Specimen>
           <Specimen state='Filter chip, long text'>
@@ -1238,6 +1269,14 @@ export function Catalogue() {
                 icon={<SlidersHorizontal />}
               >
                 <span className='max-wide:sr-only'>Filters · 2</span>
+              </Button>
+              <Button
+                data-sample='field-button-focus'
+                data-force='focus'
+                variant='field'
+                icon={<SlidersHorizontal />}
+              >
+                <span className='max-wide:sr-only'>Filters</span>
               </Button>
             </div>
           </Specimen>

@@ -384,6 +384,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {...FOCUS.both, ...OWN_CORNER.both},
       wide: {...FOCUS.wide, ...OWN_CORNER.wide},
     },
+    {
+      sample: 'primary-focus-outside',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, ...OWN_CORNER.both},
+      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+    },
     {sample: 'primary-busy-press', both: {scale: 'none', opacity: '1', filter: 'none'}},
     {sample: 'primary-busy', part: 'svg', both: {width: 18, height: 18}},
   ],
@@ -510,6 +517,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
   'Header button': [
     {sample: 'header', both: {height: 44}, wide: {height: 36}, ...paint('color', ACTION)},
     {sample: 'header-disabled', ...paint('color', INK_QUIET)},
+    {
+      sample: 'header-focus',
+      part: '::after',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '8px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '6px'},
+    },
     {sample: 'header-busy', part: 'svg', both: {width: 16, height: 16}, ...paint('color', ACTION)},
     {
       sample: 'header-busy',
@@ -780,6 +794,19 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'money-words-fitted', part: '.figure', both: {fontSize: 12.02}},
     {sample: 'hold-room', both: {width: 176, height: 86.44}},
     {
+      sample: 'hold-room-end',
+      part: ':scope > div',
+      both: {justifyItems: 'end', width: 117.16},
+      wide: {width: 119.61},
+    },
+    {
+      sample: 'scroll-focus',
+      part: ':scope > div::after',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '8px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '6px'},
+    },
+    {
       sample: 'section-heading',
       part: 'h2',
       both: {height: 30.3, fontSize: 22.8, paddingTop: 4.1},
@@ -901,6 +928,14 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {height: 53, opacity: '1'},
       wide: {height: 50.88},
       ...paint('color', INK_QUIET),
+    },
+    {
+      sample: SHEET,
+      opener: 'menu-focus-open',
+      part: '[data-force="focus"]',
+      wide: {...FOCUS_INSIDE.both, borderRadius: '6px'},
+      lightWide: {outlineColor: ACTION.lightWide},
+      darkWide: {outlineColor: ACTION.darkWide},
     },
   ],
   'Choice list': [
@@ -1367,6 +1402,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {...FOCUS.both, ...OWN_CORNER.both},
       wide: {...FOCUS.wide, ...OWN_CORNER.wide},
     },
+    {
+      sample: 'negative-focus-outside',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, ...OWN_CORNER.both},
+      wide: {...FOCUS.wide, ...OWN_CORNER.wide},
+    },
   ],
   'List rows and group headings': [
     {sample: 'group-heading', both: {height: 46}, wide: {height: 42}},
@@ -1399,6 +1441,27 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', COLOURS.tint), paint('color', ACTION)),
     },
     {sample: 'chip', part: 'button', both: {paddingLeft: 14, paddingTop: 6}},
+    {
+      sample: 'chip-focus',
+      part: 'button:first-child::after',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '22px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '22px'},
+    },
+    {
+      sample: 'chip-focus',
+      part: 'button:last-child::after',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '22px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '22px'},
+    },
+    {
+      sample: 'field-button-focus',
+      part: '::after',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '16px'},
+      wide: {...FOCUS_INSIDE.wide, borderRadius: '12px'},
+    },
     {
       sample: 'field-button',
       both: {width: 46, height: 46, borderRadius: '16px'},

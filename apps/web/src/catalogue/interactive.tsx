@@ -313,6 +313,32 @@ function MenuDemo() {
   );
 }
 
+function FocusedMenuDemo() {
+  const {depth, push, pop} = useHistorySteps('focused-menu');
+  return (
+    <Menu
+      title='Actions'
+      open={depth > 0}
+      onOpenChange={(open) => (open ? push() : pop())}
+      trigger={
+        <Button data-sample='menu-focus-open' variant='soft'>
+          Open
+        </Button>
+      }
+    >
+      <span
+        hidden
+        ref={(content) => {
+          if (content) content.parentElement!.dataset.force = 'focus';
+        }}
+      />
+      <MenuItem icon={<SquareCheck />} onSelect={() => undefined}>
+        Select transactions
+      </MenuItem>
+    </Menu>
+  );
+}
+
 function SelectDemo() {
   const {depth, push, pop} = useHistorySteps('select');
   const [period, setPeriod] = useState('june');
@@ -824,6 +850,9 @@ export function Interactive() {
         <Specimens>
           <Specimen state='Actions and a choice'>
             <MenuDemo />
+          </Specimen>
+          <Specimen state='Focus on the part of a menu that scrolls'>
+            <FocusedMenuDemo />
           </Specimen>
           <Specimen state='Select'>
             <SelectDemo />

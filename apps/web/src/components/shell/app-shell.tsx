@@ -17,7 +17,7 @@ function Wordmark() {
       to='/'
       {...PAGE_LINK}
       aria-label='Wisp home'
-      className='hit-area shrink-0 rounded-focus max-wide:hidden'
+      className='hit-area shrink-0 rounded-focus focus-inside hit-side max-wide:hidden'
       data-testid='wordmark'
     >
       <img src={wordmarkLight} alt='' className='h-wordmark w-auto dark:hidden' />

@@ -24,7 +24,7 @@ const ROW =
 const DAY = 'absolute top-2 left-0 text-left font-normal';
 const HEAD = 'w-max max-w-[calc(100%+(--spacing(7)))] justify-self-end text-right font-normal';
 const CELL = '@container text-right font-normal';
-const LINK = 'rounded-focus text-action hit-area hover:underline';
+const LINK = 'hit-area hit-side rounded-focus text-action focus-inside hover:underline';
 
 export function DailyFigures({
   open,

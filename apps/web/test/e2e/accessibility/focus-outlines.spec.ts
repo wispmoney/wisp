@@ -11,7 +11,7 @@ import {
   transactionList,
   transactionRow,
 } from '../../fixtures';
-import {hiddenOutlines} from '../../utils/focus';
+import {outlineFaults} from '../../utils/focus';
 import {
   animationsSettled,
   atLargeText,
@@ -19,6 +19,7 @@ import {
   expectTheme,
   storeTheme,
 } from '../../utils/layout';
+import {openBankDetails} from '../../utils/transaction-details';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -180,7 +181,7 @@ const SIZES = [320, 390, 834, 1440].flatMap((width) =>
 
 for (const {width, text, at} of SIZES)
   for (const [screen, {least, open}] of Object.entries(SCREENS))
-    test(`at ${width}px and ${text} text, every control on ${screen} shows its whole outline, at rest and after scrolling`, async ({
+    test(`at ${width}px and ${text} text, every control on ${screen} shows Wisp's whole outline, at rest and after scrolling`, async ({
       page,
       bankData,
     }) => {
@@ -192,8 +193,39 @@ for (const {width, text, at} of SIZES)
       await expectLoaded(page);
       await animationsSettled(page.locator('body'));
       await at(page, async () => {
-        const {seen, faults} = await hiddenOutlines(page, 40);
+        const {seen, faults} = await outlineFaults(page, 40);
         expect(faults).toEqual([]);
         expect(seen).toBeGreaterThanOrEqual(least);
       });
     });
+
+test.describe('with a touch screen and a keyboard', () => {
+  test.use({hasTouch: true, isMobile: true});
+
+  for (const {width, theme} of [
+    {width: 390, theme: 'dark'},
+    {width: 1180, theme: 'light'},
+  ] as const)
+    for (const [opener, save] of [
+      ['In totals', 'Leave out of totals'],
+      ['Mark as own transfer', 'Mark as own transfer'],
+    ])
+      test(`at ${width}px in ${theme}, ${save} in the details shows its outline outside its fill`, async ({
+        page,
+        bankData,
+      }) => {
+        await storeTheme(page, theme);
+        await page.setViewportSize({width, height: 820});
+        await page.clock.setFixedTime(OCTOBER_NOW);
+        for (const bank of lateSavingsHome()) await bankData(bank);
+        const details = await detailsOf(page);
+        await openBankDetails(page);
+        await details.root.getByRole('button', {name: opener}).click();
+        const button = details.button(save);
+        await expect(button).toHaveAttribute('data-variant', 'primary');
+        await animationsSettled(page.locator('body'));
+        const {seen, faults} = await outlineFaults(page, 10);
+        expect(faults).toEqual([]);
+        expect(seen).toBeGreaterThanOrEqual(3);
+      });
+});

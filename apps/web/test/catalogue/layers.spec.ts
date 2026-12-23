@@ -67,6 +67,12 @@ async function expectPanelFitsAtLargeText(page: Page, width: number) {
   await page.keyboard.press('Escape');
 }
 
+async function tabTo(page: Page, control: Locator) {
+  const isFocused = () => control.evaluate((element) => element === document.activeElement);
+  for (let i = 0; i < 6 && !(await isFocused()); i++) await page.keyboard.press('Tab');
+  await expect(control).toBeFocused();
+}
+
 async function swipeUntilNearTop(page: Page, last: Locator, from: {x: number; y: number}) {
   for (let i = 0; i < 6 && !((await last.isVisible()) && (await boxOf(last)).y < 700); i++)
     await dragFingerDown(page, from, -400);
@@ -538,6 +544,22 @@ test.describe('on a touch phone', () => {
     const box = await boxOf(dialog);
     await dragFingerDown(page, {x: box.x + box.width / 2, y: box.y + box.height / 2}, -60);
     await expect(confirm).toBeInViewport({ratio: 1});
+  });
+
+  test('with a keyboard on a touch screen, the dialog draws the outline of its confirm button outside the fill', async ({
+    page,
+  }) => {
+    await openCatalogue(page);
+    await page.locator('[data-sample="dialog-open"]').tap();
+    const dialog = page.getByRole('alertdialog', {name: 'Delete this account?'});
+    const confirm = dialog.getByRole('button', {name: 'Delete account'});
+    await animationsSettled(dialog);
+    await tabTo(page, confirm);
+    const outline = await confirm.evaluate((button) => {
+      const {outlineStyle, outlineOffset} = getComputedStyle(button, '::after');
+      return {outlineStyle, outlineOffset};
+    });
+    expect(outline).toEqual({outlineStyle: 'solid', outlineOffset: '2px'});
   });
 
   test('a draft stays as the screen widens from sheet to panel and back', async ({page}) => {

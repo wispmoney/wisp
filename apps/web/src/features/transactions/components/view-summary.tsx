@@ -29,7 +29,7 @@ export function MissingAmounts({totals}: {totals: Totals}) {
       to='/transactions'
       search={(prev) => ({...prev, baseAmount: 'MISSING' as const})}
       data-testid='missing-base-amounts-link'
-      className='rounded-focus text-ink-quiet underline-offset-4 hover:text-ink hover:underline'
+      className='hit-area rounded-focus text-ink-quiet underline-offset-4 focus-inside hit-side hover:text-ink hover:underline'
     >
       {missingAmountsLabel(missing, totals.baseCurrency)}
     </Link>

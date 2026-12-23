@@ -25,6 +25,8 @@ const focused = (page: Page) =>
       width: number;
       corner: number;
       insets: Record<Side, number>;
+      drawn: string;
+      onOwnColour: boolean;
     };
     const ringOf = (owner: Element, part?: '::before' | '::after'): Ring[] => {
       const style = getComputedStyle(owner, part);
@@ -36,6 +38,8 @@ const focused = (page: Page) =>
         SIDES.map((side) => [side, (part ? parseFloat(style[side]) : 0) - reach]),
       ) as Record<Side, number>;
       const corner = parseFloat(style.borderTopLeftRadius) || 0;
+      const isInside = SIDES.every((side) => (part ? parseFloat(style[side]) : 0) >= reach);
+      const fills = [style, getComputedStyle(owner)].map(({backgroundColor}) => backgroundColor);
       return [
         {
           owner: owner as HTMLElement,
@@ -44,6 +48,8 @@ const focused = (page: Page) =>
           width,
           corner,
           insets,
+          drawn: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`,
+          onOwnColour: isInside && fills.includes(style.outlineColor),
         },
       ];
     };
@@ -58,6 +64,18 @@ const focused = (page: Page) =>
       ...ringOf(owner, '::before'),
       ...ringOf(owner, '::after'),
     ]);
+
+    const probe = document.createElement('span');
+    document.body.append(probe);
+    const wispOutline = (colour: string) => {
+      probe.style.outline = `var(--focus-width) solid var(${colour})`;
+      const {outlineStyle, outlineWidth, outlineColor} = getComputedStyle(probe);
+      return `${outlineStyle} ${outlineWidth} ${outlineColor}`;
+    };
+    const outlines = {part: wispOutline('--color-action'), olderPart: wispOutline('--color-ring')};
+    probe.remove();
+    const isWisps = ({owner, drawn}: Ring) =>
+      drawn === outlines[owner.matches('.focus-visible\\:outline-ring') ? 'olderPart' : 'part'];
 
     const SCROLLBAR = '[class~="group/bar"]';
     const covers = (over: Element) => {
@@ -125,7 +143,11 @@ const focused = (page: Page) =>
 
     element.dataset.focusKey ??= String(document.querySelectorAll('[data-focus-key]').length);
     const hidden = [...new Set(rings.flatMap(hiddenSides))];
-    const faults = hidden.map((side) => `${side} hidden`);
+    const faults = [
+      ...hidden.map((side) => `${side} hidden`),
+      ...rings.filter((ring) => !isWisps(ring)).map(({drawn}) => `${drawn}, not Wisp's`),
+      ...rings.filter(({onOwnColour}) => onOwnColour).map(() => 'on its own colour'),
+    ];
     return {
       key: element.dataset.focusKey,
       name,
@@ -133,7 +155,7 @@ const focused = (page: Page) =>
     };
   });
 
-export async function hiddenOutlines(page: Page, stops: number) {
+export async function outlineFaults(page: Page, stops: number) {
   // Browsers: an element that ignores the pointer is left out of elementsFromPoint.
   const reachable = await page.addStyleTag({content: '* { pointer-events: auto !important; }'});
   const everSeen = new Set<string>();
