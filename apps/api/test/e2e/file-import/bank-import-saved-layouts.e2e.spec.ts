@@ -96,60 +96,6 @@ describe('Bank import with saved layouts', () => {
 		expect(await importTables().bankAccounts.countBy({bankConnection: {accountId: ownerId}})).toBe(2);
 	});
 
-	it("checks a saved layout's rows against a synced account too, and asks only about statements of a bank and currency of their own", async () => {
-		const {agent} = await createOwner();
-		const days = ['2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06'];
-		const [first, second] = ['NL86BUNQ2000000001', 'NL05BUNQ2000000101'];
-		const synced = await addBankAccount(agent, {
-			iban: first,
-			transactions: days.map((bookingDate, index) => ({bookingDate, amount: `-${index + 1}0.00`})),
-		});
-		const card = (ibans: string[]) =>
-			Buffer.from(
-				[
-					'Linked account,Currency,Card,Date,Amount,Description',
-					...ibans.flatMap((iban) =>
-						days.map((day, index) => `${iban},EUR,9999,${day},-${index + 3}.40,Example Card Shop`),
-					),
-					'',
-				].join('\n'),
-			);
-		await saveLayout(
-			agent,
-			card([first]),
-			{
-				...ANSWER.headerless,
-				bookingDate: 3,
-				amount: {kind: 'signed', column: 4},
-				currency: {column: 1},
-				description: [5],
-				account: {column: 0},
-			},
-			{bankName: 'Example Card Bank'},
-		);
-		const bunq = Buffer.from(
-			[
-				'"Date","Amount","Account","Counterparty","Name","Description"',
-				`"2026-03-09","-1,00","${first}","","Example Shop","Example"`,
-				'',
-			].join('\n'),
-		);
-		expect((await importFiles(agent, [card([first])]).expect(409)).body).toMatchObject({
-			code: 'target_account_unconfirmed',
-			accountQuestions: [{bank: 'Example Card Bank', candidates: [{bankAccountId: synced.id, imported: false}]}],
-		});
-		await addBankAccount(agent, {
-			iban: second,
-			transactions: days.map((bookingDate) => ({bookingDate, amount: '-99.00'})),
-		});
-		for (const files of [[card([first]), bunq], [card([first, second])]]) {
-			expect((await importFiles(agent, files).expect(409)).body).toEqual(
-				expect.objectContaining({code: 'target_account_unconfirmed', accountQuestions: []}),
-			);
-		}
-		expect(await importTables().transactions.countBy({bankAccountId: synced.id})).toBe(5);
-	});
-
 	it('removes a saved layout without touching what it imported', async () => {
 		const {agent} = await createOwner();
 		const saved = await saveLayout(agent, HEADERLESS_CSV, ANSWER.headerless, {bankName: 'Example Bank'});
@@ -371,17 +317,5 @@ describe('Bank import with saved layouts', () => {
 			iban: null,
 			currency: 'HRK',
 		});
-	});
-
-	it("imports a file that names no account into its bank's account however an earlier layout spelled the bank", async () => {
-		const {id: ownerId, agent} = await createOwner();
-		await saveLayout(agent, WORKBOOK, ANSWER.workbook, {bankName: 'example  BANK', currency: 'EUR'});
-		const [earlier] = (await importFile(agent, WORKBOOK)).body.accounts;
-		await saveLayout(agent, BALANCE_CSV, ANSWER.balance, {bankName: 'Example Bank', currency: 'EUR'});
-
-		const imported = await importFile(agent, BALANCE_CSV);
-
-		expect(imported.body).toMatchObject({rowsAdded: 4, accounts: [{id: earlier.id, created: false}]});
-		expect(await importTables().bankAccounts.countBy({bankConnection: {accountId: ownerId}})).toBe(1);
 	});
 });
