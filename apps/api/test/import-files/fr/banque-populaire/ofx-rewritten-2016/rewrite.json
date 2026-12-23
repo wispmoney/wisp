@@ -1,0 +1,53 @@
+{
+	"language": "fr",
+	"keep": [
+		"OFXHEADER:100",
+		"DATA:OFXSGML",
+		"VERSION:102",
+		"SECURITY:NONE",
+		"ENCODING:USASCII",
+		"CHARSET:1252",
+		"COMPRESSION:NONE",
+		"OLDFILEUID:NONE",
+		"NEWFILEUID:NONE",
+		"BD27",
+		"LE",
+		"DU"
+	],
+	"replace": [
+		{
+			"match": "^X{11}$",
+			"with": ["###########"],
+			"each": "text"
+		},
+		{
+			"match": "^X{5}$",
+			"with": ["#####"],
+			"each": "text"
+		},
+		{
+			"match": "^OPERATION NAME \\p{Lu}+$",
+			"with": [
+				"021215 CB****6207",
+				"011215 CB****6207",
+				"301115 CB****6207",
+				"281115 CB****6207",
+				"251115 CB****6207",
+				"251115 CB****6207"
+			],
+			"each": "row"
+		},
+		{
+			"match": "^OPERATION MEMO \\p{Lu}+$",
+			"with": [
+				"BRASSERIE SALDO25BESANCON",
+				"FOURNIL MOREAU 25BESANCON",
+				"LE PETIT COMPTO21DIJON",
+				"BUVETTE DU LAC 39DOUCIER",
+				"PARKING CENTRE 21DIJON",
+				"LIBRAIRIE DU MO90BELFORT"
+			],
+			"each": "row"
+		}
+	]
+}

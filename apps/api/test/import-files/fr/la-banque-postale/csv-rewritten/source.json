@@ -1,0 +1,18 @@
+{
+	"bank": "la-banque-postale",
+	"format": "csv",
+	"exportYear": "2003",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/Binnette/homebank-converter",
+			"commit": "fcbb1dd102490d1380b5fca6f8a12e25510cffbd",
+			"path": "data/tests/banquePostale.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": "862fcc3753dfc6e259cfbd6186610b01ae42769fe57f6e5c9b635c0330784040",
+	"repair": null,
+	"note": "Account lines above the header, amounts in euros and in francs, texts filled or cut to 21 characters; the balance in francs has a decimal point where the amounts have a comma. The names in the original are made up too. The franc amounts here are invented on their own, so they are not the euro amounts converted."
+}

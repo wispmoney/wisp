@@ -1,0 +1,71 @@
+{
+	"language": "fr",
+	"keep": [
+		"Rekeningnummer",
+		"Naam van de rekening",
+		"Rekening tegenpartij",
+		"Omzetnummer",
+		"Boekingsdatum",
+		"Valutadatum",
+		"Bedrag",
+		"Munteenheid",
+		"Omschrijving",
+		"Detail van de omzet",
+		"Bericht",
+		"EUR",
+		"Virement européen",
+		"De:",
+		"IBAN:",
+		"Communication :",
+		"Info personnelle:",
+		"CEC",
+		"Belgique",
+		"B",
+		"Rue du",
+		"cotisation",
+		"de"
+	],
+	"replace": [
+		{
+			"match": "^\\p{Lu}{9}$",
+			"with": ["ATELIER BOIS"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=De: )\\p{L}+ \\p{L}+(?=  )",
+			"with": ["Lambert Luc"],
+			"each": "text"
+		},
+		{
+			"match": "Rue du \\p{L}+-\\p{L}+",
+			"with": ["Rue du Moulin-Fleuri"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=\\d{4} )\\p{L}+-\\p{L}+(?=  )",
+			"with": ["Beaumont-Bas"],
+			"each": "text"
+		},
+		{
+			"match": "cotisation \\p{L}+ \\+ 1 \\p{L}+ de \\p{L}+",
+			"with": ["cotisation club + stage de yoga"],
+			"each": "text"
+		},
+		{
+			"match": "20\\d{6}(?=CEC)",
+			"with": ["20171128"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 1,
+		"dateFormat": "DD/MM/YYYY",
+		"bookingDate": 4,
+		"valueDate": 5,
+		"amount": 6,
+		"decimal": ",",
+		"currency": "EUR",
+		"description": [8, 9, 10]
+	}
+}

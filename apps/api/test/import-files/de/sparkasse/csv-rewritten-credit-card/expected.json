@@ -1,0 +1,35 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "sparkasse-creditcard",
+			"bank": "Sparkasse",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2017-11-14",
+					"valueDate": null,
+					"transactionDate": "2017-11-14",
+					"amount": "-1.07",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "LINDNER KAFFEEBAR DE 06595908477  DE",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

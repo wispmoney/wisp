@@ -1,0 +1,18 @@
+{
+	"bank": "kbc",
+	"format": "csv",
+	"exportYear": "2018",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "test/test-data/export_BE11123456789012_20180304_1422.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": "eeeaa109e22ee40584eff1760f78623a90e47b97d76a9d50411c7d7e9c72eeeb",
+	"repair": "The check digits of the anonymised IBANs were recomputed.",
+	"note": "One row, its cells padded with spaces."
+}

@@ -1,0 +1,52 @@
+{
+	"language": "it",
+	"keep": [
+		"Conti e Carte:",
+		"Conto",
+		"Finanziamento:",
+		"Investimenti e previdenza:",
+		"I movimenti selezionati sono:",
+		"3",
+		"Tipo operazione:",
+		"Tutti",
+		"Data inizio periodo:",
+		"Data",
+		"Operazione",
+		"Dettagli",
+		"Conto o carta",
+		"Contabilizzazione",
+		"Categoria",
+		"Valuta",
+		"Importo",
+		"Bonifico",
+		"Pagamento",
+		"CONTABILIZZATO",
+		"Bonifici ricevuti",
+		"Imposte sul reddito e tasse varie",
+		"EUR",
+		"Bonifici in uscita"
+	],
+	"rowOrder": "newest-first",
+	"replace": [
+		{
+			"match": "^Dettagli \\p{L}+$",
+			"with": [
+				"Bonifico Da Marini Elena Quota Affitto",
+				"F24 Web Delega Unificata",
+				"Bonifico Disposto A Favore Di Officina Greco Srl"
+			],
+			"each": "row"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 18,
+		"lastRow": 20,
+		"dateFormat": "DD/MM/YYYY",
+		"bookingDate": 0,
+		"amount": 7,
+		"decimal": ",",
+		"currency": "EUR",
+		"description": [1, 2]
+	}
+}

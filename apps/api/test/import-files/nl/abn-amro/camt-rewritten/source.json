@@ -1,0 +1,18 @@
+{
+	"bank": "abn-amro",
+	"format": "camt053",
+	"exportYear": "2013",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/moiristo/camt",
+			"commit": "d45139a3",
+			"path": "spec/sample_files/camt.xml"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": "1861b841b8d761bd740fbceeb37aa244249f6e2d694301dd0446f3ebf331c77c",
+	"repair": null,
+	"note": "One entry of each payment type, newest first, with batches and returns."
+}

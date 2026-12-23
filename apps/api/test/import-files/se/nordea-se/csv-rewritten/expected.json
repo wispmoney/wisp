@@ -1,0 +1,52 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "nordea-se",
+			"bank": "Nordea",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "SEK",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2023-10-05",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-705.36",
+					"creditDebitIndicator": "DBIT",
+					"currency": "SEK",
+					"balanceAfter": "61116.11",
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Kortköp 231004 BOKHANDELN HAMNTORG",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2023-10-06",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-3183.25",
+					"creditDebitIndicator": "DBIT",
+					"currency": "SEK",
+					"balanceAfter": "57932.86",
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Överföring 8892 00 14949",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

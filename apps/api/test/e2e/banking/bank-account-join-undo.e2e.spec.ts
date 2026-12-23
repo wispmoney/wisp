@@ -30,6 +30,7 @@ import {
 	rowsOf,
 	saveNeverSentRow,
 } from '../../utils/account-join';
+import {listedImport, neverSentRowsOf} from '../../utils/bank-import-data';
 import {undoPath as correctionUndoPath, recordedCorrection} from '../../utils/correction-undo-utils';
 import {runJob} from '../../utils/job-utils';
 import {createOwner, storeBankData} from '../../utils/owner';
@@ -137,6 +138,7 @@ describe('Undoing a join of an imported account into a synced one', () => {
 			},
 			{iban: OTHER_EXAMPLE_IBAN, entries: [debit('15.00', '2026-03-12', 'Example Books', 'R-D')]},
 		]);
+		await saveNeverSentRow(importId, importedId, '2026-02-20', '-12.00');
 		await saveNeverSentRow(importId, leftId, '2026-03-13', '-16.00');
 		const [bakery, market, cafe] = await rowsOf(importedId);
 		await agent.patch(`/bank-transactions/${market.id}/category`).send({category: 'GROCERIES'}).expect(200);
@@ -190,7 +192,9 @@ describe('Undoing a join of an imported account into a synced one', () => {
 		return {
 			owner,
 			agent,
+			importId,
 			importedId,
+			leftId,
 			bakeryId: bakery.id,
 			rentId: synced.transactionIds[1],
 			synced,
@@ -211,7 +215,8 @@ describe('Undoing a join of an imported account into a synced one', () => {
 	}
 
 	it('undoes a join within the hour, after a sync that changed nothing: the imported account, its import and every transaction with the owner’s edits come back as they were, the bank’s account keeps only its own, the pair is not offered again, undoing again changes nothing, and a change from before the join can still be undone', async () => {
-		const {owner, agent, importedId, synced, beforeJoin, joinUndo, leftOutUndoId} = await joinedOwner();
+		const {owner, agent, importId, importedId, leftId, synced, beforeJoin, joinUndo, leftOutUndoId} =
+			await joinedOwner();
 		expect(beforeJoin.bank_account_kept_apart).toHaveLength(1);
 		expect(beforeJoin.correction_undo_rows).toHaveLength(2);
 		expect(beforeJoin.bank_imports).toHaveLength(1);
@@ -224,8 +229,17 @@ describe('Undoing a join of an imported account into a synced one', () => {
 		expect(Date.parse(joinUndo.undoableUntil) - Date.now()).toBeLessThanOrEqual(60 * 60_000);
 		expect(await bankAccounts.findOneBy({id: importedId})).toBeNull();
 		await syncBank(owner.id, synced.id, []);
+		expect(await listedImport(agent, importId)).toMatchObject({rowsNotInBank: 2, rowsRemovedBySync: 1});
 
 		await agent.post(undoPath(joinUndo.undoId)).expect(204);
+
+		expect(await listedImport(agent, importId)).toMatchObject({rowsNotInBank: 2, rowsRemovedBySync: 0});
+		expect(
+			(await neverSentRowsOf(agent, importId)).map(({bankAccountId, row}) => [bankAccountId, row.amount]),
+		).toEqual([
+			[importedId, '-12.00'],
+			[leftId, '-16.00'],
+		]);
 
 		const undone = await stateOf(owner.id);
 		const withoutSync = (rows: Array<Record<string, unknown>>) =>

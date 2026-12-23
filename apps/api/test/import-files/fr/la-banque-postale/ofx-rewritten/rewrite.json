@@ -1,0 +1,69 @@
+{
+	"language": "fr",
+	"keep": [
+		"OFXHEADER:100",
+		"DATA:OFXSGML",
+		"VERSION:102",
+		"SECURITY:NONE",
+		"ENCODING:USASCII",
+		"CHARSET:1252",
+		"COMPRESSION:NONE",
+		"OLDFILEUID:NONE",
+		"NEWFILEUID:NONE",
+		"20041",
+		"id_mvt",
+		"ACHAT CB",
+		"CARTE MASTERCA",
+		"A",
+		"CHEQUE N.",
+		"REMISE DE CHEQUES DU",
+		"DU",
+		"ET CIE",
+		"SAS",
+		"LE"
+	],
+	"textDates": ["DD.MM.YY", "DD/MM/YYYY", "DD/MM/YY"],
+	"replace": [
+		{
+			"match": "(?<=^ACHAT CB )\\p{L}.*?(?=\\s+\\d\\d\\.)",
+			"with": [
+				"VELOCE",
+				"HYPER P LUNAIR",
+				"VAL JOLI MARCH",
+				"DR VETO DU LAC",
+				"SAS PHARE",
+				"LE ZINC BAR",
+				"EPICERIE DU MA",
+				"LAMBERT ET CIE"
+			],
+			"each": "text"
+		},
+		{
+			"match": "^id_mvt\\d+$",
+			"with": [
+				"id_mvt1",
+				"id_mvt2",
+				"id_mvt3",
+				"id_mvt4",
+				"id_mvt5",
+				"id_mvt6",
+				"id_mvt7",
+				"id_mvt8",
+				"id_mvt9",
+				"id_mvt10",
+				"id_mvt11",
+				"id_mvt12",
+				"id_mvt13",
+				"id_mvt14",
+				"id_mvt15",
+				"id_mvt16"
+			],
+			"each": "text"
+		},
+		{
+			"match": "\\d\\dH\\d\\d$",
+			"with": ["17H42"],
+			"each": "text"
+		}
+	]
+}

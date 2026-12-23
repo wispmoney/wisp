@@ -1,0 +1,18 @@
+{
+	"bank": "n26",
+	"format": "csv",
+	"exportYear": "2017",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "test/test-data/20171001-20171106.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": "2f11774d989f29f84e8836058176a8a69397d56bf92dbbc1027d3be9cd400ff6",
+	"repair": null,
+	"note": "German headers; one card payment without a purpose."
+}

@@ -1,0 +1,86 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "comdirect",
+			"bank": "comdirect",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 1,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2023-05-19",
+					"valueDate": "2023-05-19",
+					"transactionDate": null,
+					"amount": "-61.75",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Lastschrift / Belastung Auftraggeber: Pending Mobilfunk GmbH Buchungstext: PENDING MOBILFUNK Rechnung Tarif 2023-05-18T20:04:14 Ref. ANNIKA668325/7317",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2023-05-18",
+					"valueDate": "2023-05-18",
+					"transactionDate": null,
+					"amount": "8672.12",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Übertrag / Überweisung Auftraggeber: Werkstatt Behrens OHG Buchungstext: Lohn/Gehalt Personal-Nr. 1481 Ref. F3387984573/2",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2023-05-15",
+					"valueDate": "2023-05-17",
+					"transactionDate": null,
+					"amount": "-4338.53",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Übertrag / Überweisung Empfänger: Theodora SaldoKto/IBAN: DE72655528023964062 BLZ/BIC: GENODEF1NDF  Buchungstext: Miete Wohnung Ref. DE352808569/8",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2023-04-17",
+					"valueDate": "2023-04-17",
+					"transactionDate": null,
+					"amount": "-328.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Auszahlung GAA Auftraggeber: BANK AM MARKT Buchungstext: Bargeldauszahlung Bank am Markt//Neudorf/DE 2023-04-15T20:17:36 Karte 1 mit PIN Ref. MARKT63704/186",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

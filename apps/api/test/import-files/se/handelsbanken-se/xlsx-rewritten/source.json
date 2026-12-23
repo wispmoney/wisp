@@ -1,0 +1,18 @@
+{
+	"bank": "handelsbanken-se",
+	"format": "xlsx",
+	"exportYear": "2025",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/gurkodil/ofxstatement-handelsbanken",
+			"commit": "c7c7aa0ad7e1cc4670a000e6cf74a4c0b16cb966",
+			"path": "tests/transactions.xlsx"
+		}
+	],
+	"licence": null,
+	"originalSha256": "3a8ba0645aecb0c9d4bdf3427fb8805ac0bb53ea3f3e7800ac2031bfbd89ba79",
+	"repair": null,
+	"note": "The original has two rows, so a damaged middle row can not be shown."
+}

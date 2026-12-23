@@ -1,0 +1,123 @@
+{
+	"language": "nl",
+	"keep": [
+		"Dagafschrift CAMT.053 met de volgende transacties:",
+		"Inkomende domestic overboeking",
+		"Inkomende SCT Acceptgiro ongecomprimeerd",
+		"Inkomende SCT Acceptgiro gecomprimeerd",
+		"Inkomende SCT iDeal",
+		"Inkomende SCT",
+		"uitgaande losse SCT",
+		"Uitgaande SCT batch",
+		"Uitgaande SCT salarisbatch",
+		"Inkomende SDD (debet)",
+		"Uitgaande SDD batch algemeen met details",
+		"Uitgaande SDD batch algemeen zonder details",
+		"Inkomende SDD Reject",
+		"Inkomende SDD Return",
+		"NOTPROVIDED",
+		"TRTP",
+		"RTYP",
+		"IBAN",
+		"BIC",
+		"NAME",
+		"REMI",
+		"EREF",
+		"PREF",
+		"MARF",
+		"CSID",
+		"RTRN",
+		"PIND",
+		"BRUTO",
+		"SEPA OVERBOEKING",
+		"SEPA ACCEPTGIRO BATCH",
+		"SEPA ACCEPTGIRO",
+		"SEPA BATCH SALARIS",
+		"SEPA Incasso algemeen doorlopend",
+		"SEPA Incasso batch",
+		"SEPA Incasso niet uitgevoerd",
+		"SEPA Incasso terugboeking bank",
+		"Issuer: CUR Ref:",
+		"NRTX/10",
+		"NRTX/2",
+		"NRTX/7",
+		"MS03",
+		"ABNANL2A",
+		"INGBNL2A",
+		"SNSBNL2A",
+		"BBRUBEBB",
+		"ING Bank",
+		"Levering maand mei, zie nota",
+		"Uw klantnummer",
+		"REF",
+		"SEPA BATCH",
+		"Uitgaande SCT batch salaris",
+		"SEPA Incasso batch zonder details",
+		"XXmandaat"
+	],
+	"replace": [
+		{
+			"match": "Naam Adres \\d \\d+ Dorp",
+			"with": ["Bakkerij Saldo Molenweg 8 #### Zonneveld"],
+			"each": "text"
+		},
+		{
+			"match": "NAAM|Naam",
+			"with": ["H. VAN DER PENDING", "Fietsen & Zo Dekker"],
+			"each": "text"
+		},
+		{
+			"match": "Debtor",
+			"with": ["Hoekstra-Dijkstra, Annelies"],
+			"each": "text"
+		},
+		{
+			"match": "OMSCHRIJVING",
+			"with": ["Huur en servicekosten"],
+			"each": "text"
+		},
+		{
+			"match": "^Straat(?= \\d)",
+			"with": ["Havenweg"],
+			"each": "text"
+		},
+		{
+			"match": "Dorp$",
+			"with": ["Nieuwveld"],
+			"each": "text"
+		},
+		{
+			"match": "^SIT DRIVER.*$",
+			"with": [
+				"Contributie sportclub De Molen, seizoen 2011-2012: kleding, wedstrijdshirt en bijdrage kantine; vragen? Mail de penningmeester / kascommissie"
+			],
+			"each": "text"
+		},
+		{
+			"match": "SDD SIT (?=\\d)",
+			"with": ["Contributie "],
+			"each": "text"
+		},
+		{
+			"match": "R12 SDD SIT2",
+			"with": ["Verhoeven e/o Bloemen"],
+			"each": "text"
+		},
+		{
+			"match": "mandateref",
+			"with": ["Machtiging"],
+			"each": "text"
+		},
+		{
+			"match": "BATCHID",
+			"with": ["INCASSO####"],
+			"each": "text"
+		},
+		{
+			"match": "PMTIDPAIN(?=\\d)",
+			"with": ["STORNERING"],
+			"each": "text"
+		}
+	],
+	"rowOrder": "newest-first"
+}

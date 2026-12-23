@@ -1,0 +1,67 @@
+{
+	"format": "ofx",
+	"statements": [
+		{
+			"accountIban": null,
+			"accountOtherId": "30002 02716 036441F",
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2020-01-16",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "6966.05",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "887 160120  696605",
+					"counterpartyName": "VIR INST MME CLAIRE FOURNIER",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": null,
+					"bankTransactionCode": "SRVCHG",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2020-05-25",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-810.47",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "887 250520 -81047",
+					"counterpartyName": "CB  REMY             22/05/20",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2020-05-26",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-26.33",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "005 9199551",
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": null,
+					"bankTransactionCode": "CHECK",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

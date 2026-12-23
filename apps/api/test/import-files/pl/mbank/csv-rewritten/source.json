@@ -1,0 +1,18 @@
+{
+	"bank": "mbank",
+	"format": "csv",
+	"exportYear": "2023",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/Kartm/lunni",
+			"commit": "8e2315a1329761b44fbb8530791ac414de5b5a7f",
+			"path": "server/tests/resources/mbank_statement_file.csv"
+		}
+	],
+	"licence": "GPL-3.0",
+	"originalSha256": "3794b3f7a82ea18fcbdb5a89afab1da0ba9d848eb277414de50ff70c4540c25f",
+	"repair": null,
+	"note": "The bank's long preamble, amounts ending in their currency, two delimiters at the end of a row, and a card payment not settled yet."
+}

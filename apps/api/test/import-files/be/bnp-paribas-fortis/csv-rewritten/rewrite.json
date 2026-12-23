@@ -1,0 +1,94 @@
+{
+	"language": "nl",
+	"keep": [
+		"Volgnummer",
+		"Uitvoeringsdatum",
+		"Valutadatum",
+		"Bedrag",
+		"Valuta rekening",
+		"Rekeningnummer",
+		"Type verrichting",
+		"Tegenpartij",
+		"Naam van de tegenpartij",
+		"Mededeling",
+		"Details",
+		"Status",
+		"Reden van weigering",
+		"EUR",
+		"Betaling met bankkaart",
+		"BETALING MET BANKKAART",
+		"Overschrijving in euro",
+		"MET KAART",
+		"XXXX",
+		"XX",
+		"X",
+		"VALUTADATUM :",
+		"Geaccepteerd",
+		"BIC",
+		"MEDEDELING :",
+		"VIA PC BANKING",
+		"UITGEVOERD OP",
+		"KREDBEBB",
+		"NV",
+		"DE"
+	],
+	"replace": [
+		{
+			"match": "^20\\d\\d(?=-\\d{4}$)",
+			"with": ["2014"],
+			"each": "text"
+		},
+		{
+			"match": "EEN WINKEL",
+			"with": ["DE BOEKENMOLEN"],
+			"each": "text"
+		},
+		{
+			"match": "^NAAM VAN DE KLANT$",
+			"with": ["DEKKER EN DOCHTERS"],
+			"each": "text"
+		},
+		{
+			"match": "dit is een custom message",
+			"with": ["huur garage en berging, blok #"],
+			"each": "text"
+		},
+		{
+			"match": "^SOME SHOP$",
+			"with": ["SALDO & ZN"],
+			"each": "text"
+		},
+		{
+			"match": "\\p{Lu}{7}(?= NV$)",
+			"with": ["KABELAAR"],
+			"each": "text"
+		},
+		{
+			"match": "(?<![\\p{Lu}\\d])\\p{Lu}\\d\\d\\p{Lu}{4}\\d(?![\\p{Lu}\\d])",
+			"with": ["GKCCBEBB"],
+			"each": "text"
+		},
+		{
+			"match": "(?<![\\p{Lu}\\d])\\p{Lu}{6}\\d\\d(?![\\p{Lu}\\d])",
+			"with": ["BBRUBEBB"],
+			"each": "text"
+		}
+	],
+	"textDates": ["DD-MM"],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 2,
+		"dateFormat": "DD/MM/YYYY",
+		"bookingDate": 1,
+		"valueDate": 2,
+		"accountColumn": 5,
+		"amount": 3,
+		"decimal": ",",
+		"currency": "EUR",
+		"counterpartyName": {
+			"moneyIn": 8,
+			"moneyOut": 8
+		},
+		"description": [9, 10]
+	}
+}

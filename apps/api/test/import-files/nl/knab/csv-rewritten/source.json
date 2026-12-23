@@ -1,0 +1,18 @@
+{
+	"bank": "knab",
+	"format": "csv",
+	"exportYear": "2019",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/gpaulissen/ofxstatement-dutch",
+			"commit": "1f4d6877d8033362df9e7160424c38449aead460",
+			"path": "tests/samples/Knab_transactieoverzicht_ok.csv"
+		}
+	],
+	"licence": "GPL-3.0",
+	"originalSha256": "da7d1a3c11f46c7b2beb05fcc9b24c068a4f06e00d9115ef3b1f8d43a00fdb3d",
+	"repair": "The check digits of the anonymised IBANs were recomputed.",
+	"note": "A `KNAB EXPORT` line above the header, amounts without empty decimals, other parties by IBAN or by a plain account number."
+}

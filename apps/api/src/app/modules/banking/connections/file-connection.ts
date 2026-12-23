@@ -1,4 +1,5 @@
-import {EntityManager} from 'typeorm';
+import {createHash} from 'node:crypto';
+import {EntityManager, FindOperator, Like} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import {Account} from '@modules/account/account.entity';
@@ -61,6 +62,20 @@ export function findLockedFileConnection(
 	});
 }
 
+const FILE_ACCOUNT_PREFIX = 'file:';
+
 export function fileAccountProviderId(identifier: string, currency: string): string {
-	return `file:${identifier}:${currency}`;
+	return `${FILE_ACCOUNT_PREFIX}${identifier}:${currency}`;
+}
+
+export function fileIdentificationHash(seed: string): string {
+	return `${FILE_ACCOUNT_PREFIX}${createHash('sha256').update(seed).digest('hex')}`;
+}
+
+export function isFileIdentificationHash(identificationHash: string): boolean {
+	return identificationHash.startsWith(FILE_ACCOUNT_PREFIX);
+}
+
+export function fileIdentificationHashes(): FindOperator<string> {
+	return Like(`${FILE_ACCOUNT_PREFIX}%`);
 }

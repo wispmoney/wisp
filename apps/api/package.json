@@ -22,12 +22,13 @@
 		"test:watch": "jest --watch",
 		"test:cov": "jest --coverage",
 		"test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest",
-		"test:corpus": "jest --config ./test/jest-corpus.json",
+		"test:mapper-rerun": "jest --config ./test/jest-mapper-rerun.json --runInBand",
 		"test:e2e": "rimraf dist && node scripts/e2e-stack.mjs jest --config ./test/jest-e2e.json --verbose --runInBand",
 		"test:e2e:cov": "rimraf dist && node scripts/e2e-stack.mjs jest --config ./test/jest-e2e.json --verbose --coverage --runInBand",
 		"db:seed": "ts-node -r tsconfig-paths/register ./scripts/seed.ts",
 		"db:schema": "ts-node -r tsconfig-paths/register ./scripts/schema.ts",
 		"contract:input": "ts-node -r tsconfig-paths/register ./scripts/contract-input.ts",
+		"import-file:rewrite": "ts-node -r tsconfig-paths/register ./test/rewrite-import-file/cli.ts",
 		"contracts:build": "tsc -p ../../packages/contracts && node scripts/mark-contracts-commonjs.mjs",
 		"emails:render": "ts-node -r tsconfig-paths/register ./scripts/render-emails.ts",
 		"disposable-domains:refresh": "node scripts/refresh-disposable-email-domains.mjs",
@@ -40,6 +41,7 @@
 		"predb:seed": "npm run contracts:build",
 		"predb:schema": "npm run contracts:build",
 		"precontract:input": "npm run contracts:build",
+		"preimport-file:rewrite": "npm run contracts:build",
 		"pretest:e2e": "node scripts/check-installed.mjs && npm run contracts:build",
 		"pretest:e2e:cov": "node scripts/check-installed.mjs && npm run contracts:build",
 		"preemails:render": "npm run contracts:build",
@@ -139,7 +141,8 @@
 		"rootDir": ".",
 		"testMatch": [
 			"<rootDir>/src/**/*.spec.ts",
-			"<rootDir>/eslint-rules/*.spec.ts"
+			"<rootDir>/eslint-rules/*.spec.ts",
+			"<rootDir>/test/rewrite-import-file/*.spec.ts"
 		],
 		"transform": {
 			"^.+\\.(t|j)s$": [

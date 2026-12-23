@@ -1,0 +1,52 @@
+{
+	"language": "de",
+	"keep": [
+		"Buchungstag",
+		"Wertstellung",
+		"Umsatzart",
+		"Buchungstext",
+		"Betrag",
+		"Währung",
+		"Auftraggeberkonto",
+		"Bankleitzahl Auftraggeberkonto",
+		"IBAN Auftraggeberkonto",
+		"Zinsen/Entgelte",
+		"Lastschrift",
+		"EUR",
+		"Kartenzahlung",
+		"SAGT DANKE.",
+		"KFN",
+		"VJ",
+		"T",
+		"20040000"
+	],
+	"replace": [
+		{
+			"match": "\\p{Lu}+(?= SAGT DANKE)",
+			"with": ["HOFLADEN"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=//)\\p{Lu}\\p{Ll}+",
+			"with": ["Neudorf"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=VJ )\\d{4}",
+			"with": ["1912"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 1,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 0,
+		"valueDate": 1,
+		"amount": 4,
+		"decimal": ",",
+		"currency": "EUR",
+		"accountColumn": 8,
+		"description": [3]
+	}
+}

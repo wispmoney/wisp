@@ -1,0 +1,113 @@
+{
+	"language": "de",
+	"keep": [
+		"Bestellung",
+		"GmbH",
+		"AG",
+		"Auftragskonto",
+		"Buchungstag",
+		"Valutadatum",
+		"Buchungstext",
+		"Verwendungszweck",
+		"Glaeubiger ID",
+		"Mandatsreferenz",
+		"Kundenreferenz (End-to-End)",
+		"Sammlerreferenz",
+		"Lastschrift Ursprungsbetrag",
+		"Auslagenersatz Ruecklastschrift",
+		"Beguenstigter/Zahlungspflichtiger",
+		"Kontonummer",
+		"Kontonummer/IBAN",
+		"BIC (SWIFT-Code)",
+		"Betrag",
+		"Waehrung",
+		"Info",
+		"FOLGELASTSCHRIFT",
+		"ERSTLASTSCHRIFT",
+		"BUCHUNG",
+		"GUTSCHRIFT UEBERWEISUNG",
+		"ECHTZEIT-GUTSCHRIFT",
+		"Umsatz vorgemerkt",
+		"Umsatz gebucht",
+		"EUR",
+		"Sparkasse",
+		"KOSTEN KONTO QUARTAL",
+		"DE",
+		"ZZZ",
+		"KD",
+		"RE",
+		"RE-NR",
+		"REF",
+		"Lieferung",
+		"Rechnung",
+		"Beleg Nr.",
+		"Beleg",
+		"TUBDDEDDXXX",
+		"COBADEFFXXX",
+		"GENODEM1XXX",
+		"GENODEF1XXX",
+		"HASPDEHHXXX",
+		"SLZODE2XXXX"
+	],
+	"replace": [
+		{
+			"match": "^(?:Online-Shop|\\p{L}+(?: \\p{L}+)?) (?:GmbH|AG)$",
+			"with": [
+				"Buecher Lindner GmbH",
+				"Druck + Papier GmbH",
+				"Netzwerk Nord GmbH",
+				"Werkstatt Behrens GmbH",
+				"Umsatz & Betrag Beratung GmbH",
+				"Cafe am Markt GmbH",
+				"Gaertnerei Altstadt AG"
+			],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}+ \\p{Lu}\\p{Ll}+$",
+			"with": ["Henrike Lorenz", "Jan Vorgemerkt"],
+			"each": "row"
+		},
+		{
+			"match": "Online-Shop Bestellung",
+			"with": ["Bestellung Fachbuecher"],
+			"each": "text"
+		},
+		{
+			"match": "Domain-Provider",
+			"with": ["Webpaket M"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=Lieferung )\\p{Lu}\\p{Ll}+$",
+			"with": ["Mai"],
+			"each": "text"
+		},
+		{
+			"match": "MANDATREF\\d+",
+			"with": ["MB########"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 1,
+		"dateFormat": "DD.MM.YY",
+		"bookingDate": 1,
+		"valueDate": 2,
+		"decimal": ",",
+		"currency": "EUR",
+		"accountColumn": 0,
+		"amount": 14,
+		"counterpartyName": {
+			"moneyIn": 11,
+			"moneyOut": 11
+		},
+		"counterpartyIban": 12,
+		"description": [3, 4],
+		"notBooked": {
+			"column": 16,
+			"text": "Umsatz vorgemerkt"
+		}
+	}
+}

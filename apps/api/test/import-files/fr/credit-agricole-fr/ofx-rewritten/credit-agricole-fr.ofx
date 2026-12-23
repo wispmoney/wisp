@@ -1,0 +1,318 @@
+<OFX>
+  <SIGNONMSGSRSV1>
+    <SONRS>
+      <STATUS>
+        <CODE>0
+        <SEVERITY>INFO
+      </STATUS>
+      <DTSERVER>20060131180446
+      <LANGUAGE>FRA
+    </SONRS>
+  </SIGNONMSGSRSV1>
+  <BANKMSGSRSV1>
+    <STMTTRNRS>
+      <TRNUID>93610981781
+      <STATUS>
+        <CODE>0
+        <SEVERITY>INFO
+      </STATUS>
+      <STMTRS>
+        <CURDEF>EUR
+        <BANKACCTFROM>
+          <BANKID>13006
+          <BRANCHID>00087
+          <ACCTID>895577953391
+          <ACCTTYPE>CHECKING
+        </BANKACCTFROM>
+        <BANKTRANLIST>
+          <DTSTART>20051203000000
+          <DTEND>20060201235959
+          <STMTTRN>
+            <TRNTYPE>PAYMENT
+            <DTPOSTED>20060130
+            <TRNAMT>-87.15
+            <FITID>9644372168274
+            <NAME>Prel 183740 Lune Telecom
+            <MEMO>Lune Hautdebit 40922666
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>INT
+            <DTPOSTED>20060127
+            <TRNAMT>-6.65
+            <FITID>3397095359353
+            <NAME>Interets Debiteurs
+            <MEMO>De Decembre 2005
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DEP
+            <DTPOSTED>20060125
+            <TRNAMT>+3041.59
+            <FITID>7792928679491
+            <NAME>Remise 8752757
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060123
+            <TRNAMT>-152.70
+            <FITID>8128979890958
+            <CHECKNUM>0000627
+            <NAME>Cheque 0000627
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>REPEATPMT
+            <DTPOSTED>20060120
+            <TRNAMT>-218.84
+            <FITID>9578952792219
+            <NAME>Vir. Permanent
+            <MEMO>Sarl 3 Lm Conseil
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DIRECTDEBIT
+            <DTPOSTED>20060118
+            <TRNAMT>-8.82
+            <FITID>4278535919189
+            <NAME>Rbt Adi 01-2006/prets Contrat D
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>ATM
+            <DTPOSTED>20060117
+            <TRNAMT>-122.05
+            <FITID>3404598739440
+            <NAME>Retrait Dijon Liberte  16/01 705
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>SRVCHG
+            <DTPOSTED>20060117
+            <TRNAMT>-39.77
+            <FITID>9499934403966
+            <NAME>*cotis Csca Pro Non Soumis A Tva
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DIRECTDEBIT
+            <DTPOSTED>20060116
+            <TRNAMT>-823.69
+            <FITID>3157511387059
+            <NAME>Reglem Echeance Pret 615254774pr
+            <MEMO>012006 Capital            418,
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060113
+            <TRNAMT>-83.89
+            <FITID>3335522267228
+            <CHECKNUM>0000350
+            <NAME>Cheque 0000350
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060110
+            <TRNAMT>-448.81
+            <FITID>1455804042031
+            <CHECKNUM>0000114
+            <NAME>Cheque 0000114
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>PAYMENT
+            <DTPOSTED>20060106
+            <TRNAMT>-38.23
+            <FITID>3124047414013
+            <NAME>Tip Reseau Telecom Clermontf0033
+            <MEMO>013262t00000000078854334776836
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060104
+            <TRNAMT>-677.13
+            <FITID>6093903724501
+            <CHECKNUM>0000165
+            <NAME>Cheque 0000165
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060102
+            <TRNAMT>-112.13
+            <FITID>2039832902615
+            <CHECKNUM>0000655
+            <NAME>Cheque 0000655
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DEP
+            <DTPOSTED>20051229
+            <TRNAMT>+5854.68
+            <FITID>2732465845735
+            <NAME>Remise 6324694
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>INT
+            <DTPOSTED>20051229
+            <TRNAMT>-0.18
+            <FITID>1941884432301
+            <NAME>Interets Debiteurs
+            <MEMO>De Novembre 2005
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>PAYMENT
+            <DTPOSTED>20051228
+            <TRNAMT>-86.81
+            <FITID>7367609689414
+            <NAME>Prel 183740 Lune Telecom
+            <MEMO>Lune Hautdebit 33717050
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>POS
+            <DTPOSTED>20051228
+            <TRNAMT>-6134.69
+            <FITID>8969984237615
+            <NAME>Reg Releve Carte Bancaire 93705
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20051227
+            <TRNAMT>-1.10
+            <FITID>4619202757051
+            <CHECKNUM>0000502
+            <NAME>Cheque 0000502
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>REPEATPMT
+            <DTPOSTED>20051221
+            <TRNAMT>-926.91
+            <FITID>6659273732225
+            <NAME>Vir. Permanent
+            <MEMO>Sarl 3 Lm Conseil
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DIRECTDEBIT
+            <DTPOSTED>20051220
+            <TRNAMT>-8.84
+            <FITID>3864478857209
+            <NAME>Rbt Adi 12-2005/prets Contrat D
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DEP
+            <DTPOSTED>20051219
+            <TRNAMT>+368.28
+            <FITID>7853578922019
+            <NAME>Remise 8266176
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20051219
+            <TRNAMT>-938.08
+            <FITID>9387799189387
+            <CHECKNUM>0000922
+            <NAME>Cheque 0000922
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>SRVCHG
+            <DTPOSTED>20051219
+            <TRNAMT>-81.93
+            <FITID>8410942918508
+            <NAME>*cotis Csca Pro Non Soumis A Tva
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>DIRECTDEBIT
+            <DTPOSTED>20051216
+            <TRNAMT>-434.62
+            <FITID>8921535183916
+            <NAME>Reglem Echeance Pret 615254774pr
+            <MEMO>122005 Capital            417,
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20051212
+            <TRNAMT>-419.16
+            <FITID>6650492720353
+            <CHECKNUM>0000574
+            <NAME>Cheque 0000574
+            <MEMO>.
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20051205
+            <TRNAMT>-40.85
+            <FITID>2487464898138
+            <CHECKNUM>0000956
+            <NAME>Cheque 0000956
+            <MEMO>.
+          </STMTTRN>
+        </BANKTRANLIST>
+        <LEDGERBAL>
+          <BALAMT>+6648.71
+          <DTASOF>20060130
+        </LEDGERBAL>
+        <AVAILBAL>
+          <BALAMT>+8340.63
+          <DTASOF>20060130
+        </AVAILBAL>
+      </STMTRS>
+    </STMTTRNRS>
+  </BANKMSGSRSV1>
+  <CREDITCARDMSGSRSV1>
+    <CCSTMTTRNRS>
+      <TRNUID>3197439465493705
+      <STATUS>
+        <CODE>0
+        <SEVERITY>INFO
+      </STATUS>
+      <CCSTMTRS>
+        <CURDEF>EUR
+        <CCACCTFROM>
+          <ACCTID>3197439465493705
+        </CCACCTFROM>
+        <BANKTRANLIST>
+          <DTSTART>20051203000000
+          <DTEND>20060201235959
+          <STMTTRN>
+            <TRNTYPE>POS
+            <DTPOSTED>20060122
+            <TRNAMT>-677.08
+            <FITID>0370896746744
+            <NAME>Pixelbox
+            <MEMO>Lyon
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>POS
+            <DTPOSTED>20060127
+            <TRNAMT>-570.27
+            <FITID>0875898888289
+            <NAME>Railweb
+            <MEMO>Nantes
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>POS
+            <DTPOSTED>20060127
+            <TRNAMT>-449.73
+            <FITID>0601315774190
+            <NAME>Railweb
+            <MEMO>Nantes
+          </STMTTRN>
+        </BANKTRANLIST>
+        <LEDGERBAL>
+          <BALAMT>-51930.05
+          <DTASOF>20060130
+        </LEDGERBAL>
+        <AVAILBAL>
+          <BALAMT>+470397.48
+          <DTASOF>20060130
+        </AVAILBAL>
+      </CCSTMTRS>
+    </CCSTMTTRNRS>
+  </CREDITCARDMSGSRSV1>
+</OFX>

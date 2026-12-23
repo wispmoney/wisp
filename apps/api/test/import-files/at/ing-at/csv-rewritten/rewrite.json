@@ -1,0 +1,48 @@
+{
+	"language": "de",
+	"keep": [
+		"Kontonummer",
+		"Text",
+		"Datum",
+		"Währung",
+		"Soll",
+		"Haben",
+		"Habenzinsen",
+		"Kapitalertragsteuer",
+		"Eingang",
+		"Umbuchung von",
+		"Auszahlung",
+		"Prämie",
+		"EUR"
+	],
+	"replace": [
+		{
+			"match": "(?<=Eingang: )XXX",
+			"with": ["Annika Kontostand"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=Auszahlung - )XXX",
+			"with": ["Girokonto"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=Prämie )Foo",
+			"with": ["Neukunden"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 1,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 2,
+		"amount": {
+			"moneyOut": 4,
+			"moneyIn": 5
+		},
+		"decimal": ",",
+		"currency": "EUR",
+		"description": [1]
+	}
+}

@@ -1,0 +1,91 @@
+{
+	"language": "nl",
+	"keep": [
+		"Boekingsdatum vanaf",
+		"Boekingsdatum tot en met",
+		"Bedrag vanaf",
+		"Bedrag tot en met",
+		"Rekeninguittrekselnummer vanaf",
+		"Rekeninguittrekselnummer tot en met",
+		"Mededelingen",
+		"Mededeling",
+		"Naam tegenpartij bevat",
+		"Rekening tegenpartij",
+		"Laatste saldo",
+		"Datum/uur van het laatste saldo",
+		"Rekening",
+		"Boekingsdatum",
+		"Rekeninguittrekselnummer",
+		"Transactienummer",
+		"Straat en nummer",
+		"Postcode en plaats",
+		"Transactie",
+		"Valutadatum",
+		"Bedrag",
+		"Devies",
+		"BIC",
+		"Landcode",
+		"EUR",
+		"NV",
+		"(BELGIUM)",
+		"STORTING VAN",
+		"/A/ Loon / wedde",
+		"REF. :",
+		"NAAR",
+		"VAL.",
+		"BBRUBEBB",
+		"GKCCBEBB",
+		"BE",
+		"OVERSCHRIJVING BELFIUS DIRECT NET"
+	],
+	"replace": [
+		{
+			"match": "\\p{Lu}+(?= \\(BELGIUM\\) NV)",
+			"with": ["PENDING"],
+			"each": "text"
+		},
+		{
+			"match": "^STRAATNUMMER(?= )",
+			"with": ["MOLENSTRAAT"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^\\d{4} {8})\\p{Lu}+$",
+			"with": ["HAVENVELD"],
+			"each": "text"
+		},
+		{
+			"match": "\\p{Lu}{4} \\p{Lu}{7}(?= +REF)",
+			"with": ["LOTTE VERMEER"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Ll}{8}$",
+			"with": ["waterland"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=NAAR )\\p{Ll}{8}(?= )",
+			"with": ["waterland"],
+			"each": "text"
+		}
+	],
+	"textDates": ["DD-MM"],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 26,
+		"dateFormat": "DD/MM/YYYY",
+		"bookingDate": 1,
+		"valueDate": 9,
+		"accountColumn": 0,
+		"amount": 10,
+		"decimal": ",",
+		"currency": "EUR",
+		"counterpartyName": {
+			"moneyIn": 5,
+			"moneyOut": 5
+		},
+		"counterpartyIban": 4,
+		"description": [8, 14]
+	}
+}

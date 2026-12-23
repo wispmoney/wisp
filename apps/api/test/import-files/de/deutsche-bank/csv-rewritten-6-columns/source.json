@@ -1,0 +1,18 @@
+{
+	"bank": "deutsche-bank",
+	"format": "csv",
+	"exportYear": "2019",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/BananaAccounting/Germany",
+			"commit": "ff42561a7dbe2a70a7791bb9aba993eebdb48b98",
+			"path": "importApps/deutschebank_import_bank_statement_csv/test/testcases/csv_deutschebank_example_format1_20190904.csv"
+		}
+	],
+	"licence": "Apache-2.0 (file headers)",
+	"originalSha256": "ba3dbe9c845875a0bd72fde174d56a8ab82c913613d7c344a213ea50cf98344c",
+	"repair": "the header's umlauts written as the bank writes them",
+	"note": "Six columns and five rows, dated 2010 in a sample made public in 2019, with the last balance above the table and below it. Banana scrambled the words of the original into Latin-looking ones and lost its umlauts; the new texts are written in the bank's own wording."
+}

@@ -1,0 +1,18 @@
+{
+	"bank": "commerzbank",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee",
+			"commit": "dab9f4745487f5769641bf54a82733c80221747b",
+			"path": "vorlagen/bank-csv/commerzbank.csv"
+		}
+	],
+	"licence": "AGPL-3.0",
+	"originalSha256": "6c9f5d4170473e3f27358d3dcc7564e9557470453998b96a93eeff0231cc54b8",
+	"repair": "IBAN check digits recomputed",
+	"note": "Fees with the price and the account in the text, a row of 0 that states a balance, a row of 0 that only holds a notice, and texts with gaps where the bank wrapped its lines."
+}

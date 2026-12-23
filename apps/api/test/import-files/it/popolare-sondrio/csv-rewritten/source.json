@@ -1,0 +1,18 @@
+{
+	"bank": "popolare-sondrio",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/BananaAccounting/Italia",
+			"commit": "ff4c44ca1ba7a9e1f27b84076308b16aa076baed",
+			"path": "ImportExtensions/banca_popolare_sondrio_import_bank_statement/test/testcases/csv_bps_example_format2_20250610.csv"
+		}
+	],
+	"licence": "Apache-2.0 (file headers; facts only)",
+	"originalSha256": "28254d24231070ade7b804bf9c6d9a288f15c55fb59c50071fdcbb458e0f3f4c",
+	"repair": null,
+	"note": "Every cell in quotes, a plus before money in. 40 rows repeat an earlier row in full: the original has one placeholder word for all its descriptions, so the texts here are written to fit each row's reason and say nothing about how this bank words them."
+}

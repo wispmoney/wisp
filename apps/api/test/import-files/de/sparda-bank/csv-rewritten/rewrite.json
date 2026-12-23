@@ -1,0 +1,135 @@
+{
+	"language": "de",
+	"keep": [
+		"Kontoumsätze SpardaGiro Online",
+		"Kontoinhaber",
+		"Kundennummer",
+		"Umsätze ab",
+		"Enddatum",
+		"Kontonummer",
+		"Saldo",
+		"Währung",
+		"EUR",
+		"Weitere gewählte Suchoptionen",
+		"keine",
+		"Buchungstag",
+		"Wertstellungstag",
+		"Verwendungszweck",
+		"Umsatz",
+		"* noch nicht ausgeführte Umsätze",
+		"OFFLIN",
+		"EC",
+		"PAN",
+		"GIROCARD CICC/FPIN",
+		"nicht GIRO ECTL/NPIN",
+		"BS",
+		"DE",
+		"LU",
+		"ZZZ",
+		"SEPA-BASISLASTSCHRIFT",
+		"SEPA-BASISLASTSCHR IFT",
+		"SEPA-LOHN/GEHALT",
+		"SEPA-ÜBERWEISUNG",
+		"BASISLASTSCHRIFT",
+		"BASISLASTSCHR IFT",
+		"LOHN/GEHALT",
+		"ÜBERWEISUNG",
+		"SVWZ",
+		"EREF",
+		"MREF",
+		"CRED",
+		"ABWA",
+		"AB WA",
+		"KREF",
+		"IBAN",
+		"BIC",
+		"BESTELL UNG NR.",
+		"KDNR.",
+		"RGN",
+		"SALA Lohn/Gehalt Entgelt",
+		"Miete und Strom",
+		"Ihr Einkauf bei",
+		"GmbH",
+		"COBADEFFXXX",
+		"SOGEDEFFXXX",
+		"GENODED1SPE",
+		"Europe S.a.r.l. et Cie",
+		"AG"
+	],
+	"textDates": ["MM/YYYY", "MM.YYYY"],
+	"textTimes": ["HH.MM.SS"],
+	"replace": [
+		{
+			"match": "^.+?(?=SEPA-)",
+			"with": [
+				"Umsatz-Kontor OHG",
+				"Druckwerk Nord GmbH Filiale",
+				"TORSTEN WINKELMANN",
+				"J. Winkelmann",
+				"ZahlFix Europe S.a.r.l. et Cie"
+			],
+			"each": "text"
+		},
+		{
+			"match": "Max Mustermann",
+			"with": ["Sabine Pending"],
+			"each": "text"
+		},
+		{
+			"match": "MAX MUSTERMANN",
+			"with": ["SABINE PENDING"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=AB WA\\+ ).+$",
+			"with": ["Druckwerk Nord Personal GmbH"],
+			"each": "text"
+		},
+		{
+			"match": "\\d\\dNOVE MBER \\d{4}",
+			"with": ["02JU LI 2023"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=/\\. ).+?(?=, Ihr Einkauf)",
+			"with": ["Spielekiste Altstadt"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=Einkauf bei ).+?(?= EREF)",
+			"with": ["Spielekiste Altstadt"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}+ BANK(?= AG\\d)",
+			"with": ["DIREKTBANK"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=PAN \\d{19} )\\p{L}+ \\p{L}+ \\p{L}+/\\p{L}+(?=\\d)",
+			"with": ["Suppen Kontor Neudorf/Altsta"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=//)\\p{Lu}+(?=/DE)",
+			"with": ["NEUDORF"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 11,
+		"lastRow": 17,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 0,
+		"valueDate": 1,
+		"amount": 3,
+		"decimal": ",",
+		"currency": "EUR",
+		"closingBalance": {
+			"line": 6,
+			"column": 3
+		},
+		"description": [2]
+	}
+}

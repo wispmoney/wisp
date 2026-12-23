@@ -1,0 +1,107 @@
+{
+	"language": "de",
+	"keep": [
+		"Bezeichnung Auftragskonto",
+		"IBAN Auftragskonto",
+		"BIC Auftragskonto",
+		"Bankname Auftragskonto",
+		"Buchungstag",
+		"Valutadatum",
+		"Name Zahlungsbeteiligter",
+		"IBAN Zahlungsbeteiligter",
+		"BIC (SWIFT-Code) Zahlungsbeteiligter",
+		"Buchungstext",
+		"Verwendungszweck",
+		"Betrag",
+		"Waehrung",
+		"Saldo nach Buchung",
+		"Bemerkung",
+		"Gekennzeichneter Umsatz",
+		"Glaeubiger ID",
+		"Mandatsreferenz",
+		"GLS Konto Geschäft",
+		"GLS Gemeinschaftsbank eG",
+		"GENODEM1GLS",
+		"Basislastschrift",
+		"Kartenzahlung girocard",
+		"Überweisungsgutschr.",
+		"Überweisungsauftrag",
+		"EUR",
+		"Rechnung",
+		"Miete"
+	],
+	"rowOrder": "newest-first",
+	"replace": [
+		{
+			"match": "Max Mustermann(?= $)",
+			"with": [
+				"Stadtwerke Neudorf",
+				"Druckerei Seifert",
+				"Pending Software GmbH",
+				"Stadtwerke Neudorf",
+				"Bäckerei Krüger",
+				"Gärtnerei Saldo GmbH",
+				"Parkhaus Altstadt",
+				"Blumen Lindner",
+				"Bürobedarf Hartwig",
+				"Telefon Nord AG",
+				"Versicherung am Markt",
+				"Druckerei Seifert",
+				"Mobilfunk Bergheim",
+				"Pending Software GmbH",
+				"Theodora Winkelmann",
+				"Behrens Hausverwaltung",
+				"Jonas Petersen",
+				"Verlag Neue Zeit eG"
+			],
+			"each": "row"
+		},
+		{
+			"match": "^(?:Miete|Kauf|Rechnung|Verwendungszweck)$",
+			"with": [
+				"Abschlag Strom 10/25 Vertrag ######",
+				"RG ##### Visitenkarten",
+				"Lizenz ##-####",
+				"Abschlag Gas 10/25 Vertrag ######",
+				"BAECKEREI KRUEGER//NEUDORF/DE",
+				"Rechnung 2025-###",
+				"PARKHAUS ALTSTADT 0# DANKE",
+				"BLUMEN LINDNER//NEUDORF/DE",
+				"BUEROBEDARF HARTWIG//BERGHEIM/DE",
+				"Kd-Nr. ####### Rechnung Festnetz",
+				"Beitrag Vers.-Nr. ##.######.#",
+				"RG ##### Briefpapier",
+				"Rufnummer endet auf ###",
+				"Lizenz ##-####",
+				"Rechnung 2025-### Teilzahlung 1",
+				"Miete Büro 2. OG links",
+				"Auslagen Messe",
+				"Abo ###### Fachzeitschrift"
+			],
+			"each": "row"
+		},
+		{
+			"match": "GENx+",
+			"with": ["GENODEF1NDF"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 1,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 4,
+		"valueDate": 5,
+		"amount": 11,
+		"decimal": ",",
+		"currency": "EUR",
+		"balance": 13,
+		"accountColumn": 1,
+		"counterpartyName": {
+			"moneyIn": 6,
+			"moneyOut": 6
+		},
+		"counterpartyIban": 7,
+		"description": [9, 10]
+	}
+}
