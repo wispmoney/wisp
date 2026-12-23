@@ -5,8 +5,8 @@ import {randomUUID} from 'node:crypto';
 import {DataSource, In} from 'typeorm';
 
 import {REDIS} from '@core/redis/redis.constants';
+import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
-import {addDays} from '@modules/banking/banking.utils';
 import {BankingAuthorizationStateService} from '@modules/banking/connections/banking-authorization-state.service';
 import {BankingEncryptionService} from '@modules/banking/connections/banking-encryption.service';
 import {EnableBankingClientError} from '@modules/banking/sync/enable-banking.client';

@@ -1,4 +1,4 @@
-import {addDays} from '@modules/banking/banking.utils';
+import {addDays} from '@core/time/days';
 import type {RecurringCandidate} from '@modules/banking/recurring/recurring-series-detection';
 
 let nextId = 0;

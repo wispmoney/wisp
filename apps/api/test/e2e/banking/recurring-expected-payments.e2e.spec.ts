@@ -1,15 +1,14 @@
 import type {RecurringExpectedPayments} from '@wisp/contracts';
 
+import {addDays} from '@core/time/days';
+
 import {haveRates} from '../../utils/fx-rates';
 import {createOwner} from '../../utils/owner';
 import {AS_OF, MONTHS, bill, bills, byName, createRecurringOwner, monthly} from '../../utils/recurring-utils';
 
 const firstOf = (month: string) => `${month}-01`;
 
-const weekly = (start: string, count: number) =>
-	Array.from({length: count}, (_, week) =>
-		new Date(Date.parse(`${start}T00:00:00Z`) + week * 7 * 86_400_000).toISOString().slice(0, 10),
-	);
+const weekly = (start: string, count: number) => Array.from({length: count}, (_, week) => addDays(start, week * 7));
 
 describe('Recurring series amounts and expected payments', () => {
 	jest.setTimeout(30_000);

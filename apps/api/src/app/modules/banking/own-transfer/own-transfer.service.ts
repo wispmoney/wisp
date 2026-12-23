@@ -2,10 +2,10 @@ import {Injectable, Logger} from '@nestjs/common';
 import {DataSource, EntityManager} from 'typeorm';
 
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {Account} from '@modules/account/account.entity';
 
 import {BankTransaction} from '../bank-transaction.entity';
-import {safeErrorName} from '../banking.utils';
 import {CategorizationScheduler} from '../categorization/categorization-scheduler.service';
 import {leaveEditedRowsOutOfUndo, lockOwnerCorrections} from '../corrections/correction-records';
 import {ownedBankAccountSql} from '../owned-rows-sql';

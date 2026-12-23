@@ -2,7 +2,7 @@ import {getQueueToken} from '@nestjs/bullmq';
 import type {TestBankTransactionInput} from '@wisp/contracts';
 import {Queue} from 'bullmq';
 
-import {addDays} from '@modules/banking/banking.utils';
+import {addDays} from '@core/time/days';
 import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@modules/banking/categorization/categorization-queue.constants';
 import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
 

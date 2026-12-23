@@ -12,12 +12,12 @@ import {
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
+import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 
 import {type ReportingOwner, totalsCurrency} from '../amount-conversion/reporting-currency';
 import {sqlFinancialEvent} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
-import {addDays} from '../banking.utils';
 import {formatCents, parseCents, periodStarts, periodWindows, windowsFrom} from '../reports/bank-transaction-summary';
 import {MerchantSpendingService} from '../reports/merchant-spending.service';
 import {type Report, countWindow} from '../reports/report-scope';

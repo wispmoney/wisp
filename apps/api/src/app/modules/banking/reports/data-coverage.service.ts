@@ -2,12 +2,12 @@ import {Injectable} from '@nestjs/common';
 import {DATA_COVERAGE_DAYS, type DataCoverage, type DataCoverageSource, type DateRange} from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
 
+import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 
 import {BankAccount} from '../bank-account.entity';
 import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {BANK_CONNECTION_PROVIDERS, UNFINISHED_AUTHORIZATION_STATUSES} from '../banking-sync.constants';
-import {addDays} from '../banking.utils';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {ImportedRowRecordsRegistry} from '../transactions/imported-row-records';
 import {mergeRanges, withoutGaps} from './date-ranges';

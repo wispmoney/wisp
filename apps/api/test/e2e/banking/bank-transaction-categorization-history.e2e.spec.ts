@@ -1,6 +1,6 @@
 import type {TestBankTransactionInput} from '@wisp/contracts';
 
-import {addDays} from '@modules/banking/banking.utils';
+import {addDays} from '@core/time/days';
 import {BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION} from '@modules/banking/categorization/bank-transaction-categorization.constants';
 import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@modules/banking/categorization/categorization-queue.constants';
 import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';

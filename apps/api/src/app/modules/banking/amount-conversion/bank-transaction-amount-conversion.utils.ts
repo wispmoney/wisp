@@ -1,4 +1,6 @@
-import {addDays, normalizeBankCode} from '../banking.utils';
+import {addDays} from '@core/time/days';
+
+import {normalizeBankCode} from '../banking.utils';
 
 export const FX_RATE_MAX_AGE_DAYS = 7;
 

@@ -2,11 +2,11 @@ import {INestApplication} from '@nestjs/common';
 import {DataSource} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
-import {addDays} from '@modules/banking/banking.utils';
 import {
 	AccountHistoryWrite,
 	AccountHistoryWriterService,

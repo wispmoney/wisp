@@ -4,11 +4,11 @@ import {Job, Queue} from 'bullmq';
 import {DataSource, EntityManager} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {OperatorAlertService} from '@core/operator-alert/operator-alert.service';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
 import {Clock} from '@core/time/clock';
 
-import {safeErrorName} from '../banking.utils';
 import {isBankingIntegrationEnabled} from './bank-connection.utils';
 import {BankingConsentRevocationService, CONSENT_REVOCATION_TIMEOUT_MS} from './banking-consent-revocation.service';
 import {

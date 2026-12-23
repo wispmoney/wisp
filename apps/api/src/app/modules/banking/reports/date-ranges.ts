@@ -1,6 +1,6 @@
 import type {DateRange} from '@wisp/contracts';
 
-import {addDays} from '../banking.utils';
+import {addDays} from '@core/time/days';
 
 export function withoutGaps(ranges: readonly DateRange[], gaps: readonly DateRange[]): DateRange[] {
 	let left = [...ranges];
