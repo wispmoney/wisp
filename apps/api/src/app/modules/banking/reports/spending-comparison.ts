@@ -117,7 +117,7 @@ export function earliestStart(start: string, periods: ComparisonPeriods): string
 	return [...comparedStarts(periods)].reduce((earliest, day) => (day < earliest ? day : earliest), start);
 }
 
-export function comparedStarts(periods: ComparisonPeriods): Set<string> {
+function comparedStarts(periods: ComparisonPeriods): Set<string> {
 	return new Set(SPENDING_COMPARISONS.flatMap((comparison) => periods[comparison] ?? []));
 }
 

@@ -1,0 +1,69 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "handelsbanken-se",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "SEK",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"bank": "Handelsbanken",
+			"rows": [
+				{
+					"bookingDate": "2026-10-01",
+					"valueDate": null,
+					"transactionDate": "2026-09-30",
+					"amount": "-32.10",
+					"creditDebitIndicator": "DBIT",
+					"currency": "SEK",
+					"balanceAfter": "267.90",
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Swish EXEMPEL",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-02",
+					"valueDate": null,
+					"transactionDate": "2026-10-02",
+					"amount": "1500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "SEK",
+					"balanceAfter": "1767.90",
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Lön EXEMPEL AB",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-05",
+					"valueDate": null,
+					"transactionDate": "2026-10-04",
+					"amount": "-238.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "SEK",
+					"balanceAfter": "1529.40",
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Kortköp 261004 EXEMPEL BUTIK",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

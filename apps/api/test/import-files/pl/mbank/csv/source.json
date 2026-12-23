@@ -1,0 +1,23 @@
+{
+	"bank": "mbank",
+	"format": "csv",
+	"exportYear": "2023",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/Kartm/lunni",
+			"commit": "8e2315a1329761b44fbb8530791ac414de5b5a7f",
+			"path": "server/tests/resources/mbank_statement_file.csv"
+		},
+		{
+			"link": "https://github.com/leolabs/you-need-a-parser",
+			"commit": "cacad521",
+			"path": "packages/ynap-parsers/src/pl/mbank/mbank.spec.ts"
+		}
+	],
+	"licence": "GPL-3.0 (facts only); MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The 17 lines above the `#` header, amounts ending in `PLN`, rows ending in two delimiters; a card payment not settled yet ending its description with `transakcja nierozliczona`, as in the parser's spec."
+}

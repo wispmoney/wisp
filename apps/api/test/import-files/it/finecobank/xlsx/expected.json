@@ -1,0 +1,52 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "fineco-it-xlsx",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 1,
+			"openingBalance": null,
+			"closingBalance": null,
+			"bank": "FinecoBank",
+			"rows": [
+				{
+					"bookingDate": "2026-10-08",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-1204.10",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "SEPA Direct Debit EXAMPLE ENERGIA",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-05",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "2150.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Bonifico SEPA Italia Ord: ESEMPIO SRL Stipendio",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

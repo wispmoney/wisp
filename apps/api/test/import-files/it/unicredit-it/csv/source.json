@@ -1,0 +1,18 @@
+{
+	"bank": "unicredit-it",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/BananaAccounting/Italia",
+			"commit": "ff4c44ca1ba7a9e1f27b84076308b16aa076baed",
+			"path": "ImportExtensions/unicredit_import_bank_statement/test/testcases/csv_unicredit_example_format2_20250225.csv"
+		}
+	],
+	"licence": "Apache-2.0 (file headers; facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "4 columns and an empty fifth, padded descriptions."
+}

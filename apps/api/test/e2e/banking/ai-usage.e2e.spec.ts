@@ -11,7 +11,11 @@ import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@modules/banking/categoriza
 import {BraveWebSearchClient} from '@modules/banking/categorization/providers/brave-web-search.client';
 import {ClaudeBankTransactionCategorizationProvider} from '@modules/banking/categorization/providers/claude-bank-transaction-categorization.provider';
 import {LogoDevClient} from '@modules/banking/merchant-logos/logo-dev.client';
-import {MERCHANT_LOGO_QUEUE} from '@modules/banking/merchant-logos/merchant-logo-queue.constants';
+import {
+	CHECK_MERCHANT_SITES_JOB,
+	MERCHANT_LOGO_QUEUE,
+} from '@modules/banking/merchant-logos/merchant-logo-queue.constants';
+import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
 import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site-fetcher';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 import {LayoutMapper} from '@modules/file-import/mapper/layout-mapper';
@@ -29,7 +33,7 @@ import {
 import {categorizeJob, withoutSending} from '../../utils/ai-categorization';
 import {named} from '../../utils/bank-rows';
 import {importFile} from '../../utils/import-utils';
-import {runJob} from '../../utils/job-utils';
+import {runJob, waitForIdleQueue} from '../../utils/job-utils';
 import {storedRow} from '../../utils/named-rows';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {waitFor} from '../../utils/wait-utils';
@@ -106,7 +110,12 @@ const create = jest.fn(async (request: MessageCreateParamsNonStreaming) => {
 			],
 		};
 	}
-	const merchants = (input.merchants as {correlationId: string}[]).map(({correlationId}) => ({
+	const asked = input.merchants as {correlationId: string; site?: object}[];
+	if (asked[0].site) {
+		const results = asked.map(({correlationId}) => ({correlationId, verdict: 'UNCLEAR'}));
+		return {stop_reason: 'end_turn', usage: USAGE, content: [{type: 'text', text: JSON.stringify({results})}]};
+	}
+	const merchants = asked.map(({correlationId}) => ({
 		correlationId,
 		kind: 'UNCLEAR',
 		brand: null,
@@ -174,7 +183,7 @@ describe('AI usage records', () => {
 		for (const text of MERCHANT_TEXT) expect(stored).not.toContain(text);
 	}
 
-	it("records each call of an import's categorization and merchant identification under the importing account, with the reply's counts and the list-price cost", async () => {
+	it("records each call of an import's categorization, merchant identification and site check under the importing account, with the reply's counts and the list-price cost", async () => {
 		const {id, agent} = await createOwner();
 		const statement = camt053([
 			{
@@ -191,6 +200,7 @@ describe('AI usage records', () => {
 			() => merchants.findBy({accountId: id}),
 			(rows) => rows.length > 0 && rows.every(({status}) => status !== 'PENDING'),
 		);
+		await waitForIdleQueue(BANK_TRANSACTION_CATEGORIZATION_QUEUE);
 		const categorized = await waitFor(
 			() => recordsOf(id, 'CATEGORIZE'),
 			(rows) => rows.length === categorizeCalls().length && rows.length > 0,
@@ -201,6 +211,18 @@ describe('AI usage records', () => {
 		expect(identifyCalls.length).toBeGreaterThan(0);
 		expect(identified).toEqual(identifyCalls.map(() => expect.objectContaining({...SONNET_ROW, searches: 0})));
 		expect(await recordsOf(id)).toHaveLength(categorized.length + identified.length);
+
+		const {id: logoId} = await app
+			.get<Repository<MerchantLogo>>(getRepositoryToken(MerchantLogo))
+			.save({domain: 'bookshop.example.test', status: 'READY', siteTextVersion: 'read'});
+		await merchants.update(
+			{accountId: id, key: 'example bookshop'},
+			{status: 'IDENTIFIED', brand: 'Example Bookshop', domain: 'bookshop.example.test', logoId},
+		);
+		await runJob({queue: MERCHANT_LOGO_QUEUE, job: CHECK_MERCHANT_SITES_JOB, data: {accountId: id}});
+		expect(await recordsOf(id, 'MERCHANT_SITE_CHECK')).toEqual([
+			expect.objectContaining({...SONNET_ROW, searches: 0}),
+		]);
 		expectNoMerchantText(await recordsOf(id));
 	});
 

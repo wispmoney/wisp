@@ -1,0 +1,18 @@
+{
+	"bank": "barclaycard-de",
+	"format": "xlsx",
+	"exportYear": "2023",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/sercxanto/go-homebank-csv",
+			"commit": "2e7bb27f75b726252425085f92dfa1eebd7b4d76",
+			"path": "pkg/parser/testfiles/barclaycard/Umsaetze.xlsx"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "A `Status` column saying `vorgemerkt` for a payment not booked yet; the booked status word is invented."
+}

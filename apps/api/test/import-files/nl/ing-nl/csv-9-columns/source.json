@@ -1,0 +1,28 @@
+{
+	"bank": "ing-nl",
+	"format": "csv",
+	"exportYear": "2019 and 2020",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/gpaulissen/ofxstatement-dutch",
+			"commit": "1f4d6877d8033362df9e7160424c38449aead460",
+			"path": "tests/samples/ing_ok.csv"
+		},
+		{
+			"link": "https://github.com/gpaulissen/ofxstatement-dutch",
+			"commit": "1f4d6877d8033362df9e7160424c38449aead460",
+			"path": "src/ofxstatement/plugins/nl/ing.py"
+		},
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "bank2ynab/data/bank2ynab.conf"
+		}
+	],
+	"licence": "GPL-3.0 (facts only); MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The `[NL ING]` sections of `bank2ynab.conf`."
+}

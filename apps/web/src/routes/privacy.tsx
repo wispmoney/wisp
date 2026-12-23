@@ -157,7 +157,9 @@ function Privacy() {
           </li>
           <li>
             Finding merchants and their logos sends the merchant names and locations from your
-            payment texts, with no amounts or dates. When the AI can&apos;t tell a merchant from its
+            payment texts, with no amounts or dates. When it isn&apos;t clear that a website belongs
+            to a merchant, the AI also gets the name and location with the website&apos;s address
+            and what the website says about itself. When the AI can&apos;t tell a merchant from its
             name, it searches the web for the name through Brave Search.
           </li>
           <li>

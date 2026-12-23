@@ -1,0 +1,18 @@
+{
+	"bank": "targobank",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee",
+			"commit": "dab9f4745487f5769641bf54a82733c80221747b",
+			"path": "vorlagen/bank-csv/targobank-duesseldorf.csv"
+		}
+	],
+	"licence": "AGPL-3.0 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "No header, money out and in in two columns, the account's IBAN in single quotes; the account is the published example `DE02300209000106531065`."
+}

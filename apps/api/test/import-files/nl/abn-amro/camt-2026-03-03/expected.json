@@ -1,0 +1,22 @@
+{
+	"format": "camt053",
+	"statements": [
+		{
+			"accountIban": "NL91ABNA0417164300",
+			"accountOtherId": null,
+			"servicerBic": "ABNANL2A",
+			"accountCurrency": "EUR",
+			"sequenceNumber": "62",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-03-03",
+				"amount": "2637.50"
+			},
+			"closingBalance": {
+				"date": "2026-03-03",
+				"amount": "2637.50"
+			},
+			"rows": []
+		}
+	]
+}

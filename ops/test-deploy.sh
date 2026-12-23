@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR
 set -Eeuo pipefail
 
-OPS_DIR=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
-ROOT=$(mktemp -d "${TMPDIR:-/tmp}/wisp-test-deploy.XXXXXX")
-trap 'rm -rf -- "$ROOT"' EXIT
+# shellcheck source=test-helpers.sh
+source "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/test-helpers.sh"
 
-failures=0
-SB=''
-
-digest() { printf 'sha256:%s' "$(printf '%s' "$1" | sha256sum | cut -c1-64)"; }
 api_ref() { echo "ghcr.io/wispmoney/api@$(digest "api-$1")"; }
 web_ref() { echo "ghcr.io/wispmoney/web@$(digest "web-$1")"; }
 postgres_pin() { echo "postgres:17.11@$(digest "postgres-$1")"; }
@@ -20,9 +16,8 @@ publish() { digest "$1-$2" >"$SB/fake/tags/$1_${3:-$RELEASE_TAG}"; }
 pin() { sed -i -E "/^  $1:\$/,/image:/ s|image: .*|image: $2|" "$SB/etc/production.compose.yml"; }
 container() { cat "$SB/fake/containers/wisp-test-$1-1"; }
 
-new_sandbox() {
-    SB=$(mktemp -d "$ROOT/case.XXXXXX")
-    mkdir -p "$SB/bin" "$SB/ops/targets" "$SB/etc" "$SB/state" "$SB/fake/tags" "$SB/fake/containers"
+fill_sandbox() {
+    mkdir -p "$SB/ops/targets" "$SB/etc" "$SB/state" "$SB/fake/tags" "$SB/fake/containers"
     cp -- "$OPS_DIR/deploy.sh" "$SB/ops/deploy.sh"
     cat >"$SB/ops/targets/production.env" <<EOF
 COMPOSE_PROJECT=wisp-test
@@ -62,7 +57,6 @@ EOF
     done
     : >"$SB/fake/unhealthy"
     : >"$SB/fake/unreachable"
-    : >"$SB/events.log"
     write_stubs
 }
 
@@ -188,30 +182,11 @@ EOF
 echo backup >>"$FAKE/../events.log"
 [[ ! -e $FAKE/backup-fails ]] || { echo 'pg_dump: connection refused' >&2; exit 1; }
 EOF
-    chmod +x "$SB/bin/"*
 }
 
-deploy() {
-    local start
-    start=$(wc -l <"$SB/events.log")
-    status=0
-    env -i HOME="$SB" PATH="$SB/bin:/usr/local/bin:/usr/bin:/bin" FAKE="$SB/fake" \
-        bash "$SB/ops/deploy.sh" production >"$SB/out" 2>&1 || status=$?
-    tail -n +"$((start + 1))" "$SB/events.log" >"$SB/run.log"
-}
+deploy() { run_sandboxed bash "$SB/ops/deploy.sh" production; }
 
-fail() {
-    echo "  FAIL: $*" >&2
-    echo "  --- deploy output ---" >&2
-    sed 's/^/  | /' "$SB/out" >&2 2>/dev/null || true
-    echo "  --- events ---" >&2
-    sed 's/^/  | /' "$SB/run.log" >&2 2>/dev/null || true
-    exit 1
-}
-expect_status() { [[ $status == "$1" ]] || fail "exit status $status, expected $1"; }
-expect_output() { grep -qF -- "$1" "$SB/out" || fail "output lacks: $1"; }
 expect_event() { grep -qxF -- "$1" "$SB/run.log" || fail "no event: $1"; }
-expect_no_event() { ! grep -qE -- "$1" "$SB/run.log" || fail "unexpected event matching: $1"; }
 expect_events_in_order() {
     local expected
     expected=$(printf '%s\n' "$@")
@@ -385,15 +360,4 @@ test_failed_first_deploy_is_tried_again_from_scratch() {
     expect_equal "$(container web)" "$(web_ref 1)" 'running web image'
 }
 
-tests=$(declare -F | awk '$3 ~ /^test_/ { print $3 }')
-for test in $tests; do
-    new_sandbox
-    if ("$test"); then
-        echo "ok   ${test#test_}"
-    else
-        echo "FAIL ${test#test_}"
-        failures=$((failures + 1))
-    fi
-done
-((failures == 0)) || { echo "$failures deploy.sh test(s) failed" >&2; exit 1; }
-echo 'all deploy.sh tests passed'
+run_tests deploy.sh

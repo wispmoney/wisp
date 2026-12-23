@@ -1,0 +1,18 @@
+{
+	"bank": "easybank",
+	"format": "csv",
+	"exportYear": "2013",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nblock/ofxstatement-austrian",
+			"commit": "5ab80683ff76d6627de3d14f83a14e76467bce13",
+			"path": "src/ofxstatement/plugins/tests/samples/easybank-creditcard.csv"
+		}
+	],
+	"licence": "GPL-3.0 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "No header, the card number first, ` | `-separated text, CRLF."
+}

@@ -25,13 +25,14 @@ PostgreSQL is the record; BullMQ only schedules work.
 
 The counterparty name comes only from the party the direction names, never from the opposite party, which may be the account holder (`banking-invariants.md`, provider field normalization). So debits without a named payee (fees, cash withdrawals) are keyed by their bank text, less a trailing legal form.
 
-A change to the key's output needs a migration that backfills stored keys, or one merchant's old and new rows split.
+A change to the key's output needs a migration that backfills the stored keys of `bank_transactions` (reading `transactionType` too), `merchants` and `bank_account_join_undo_rows`, or one merchant's old and new rows split.
 
 ### Key normalization
 
 Bank text varies between rows of one merchant, so the key drops what varies:
 
 - Card terminals append their number, spaced ("Example Rail 201") or glued ("Example Burger00632"). Glued, only four or five digits right after a letter count, since shorter tails are often part of the name ("Example R10").
+- A card payment, by its type or card line, can end in a till code: a spaced C and one or two digits ("Example Market 0018 C21"). Web search and merchant identification drop it too.
 - Banks cut a processor tail ("Example Shop via Example Pay", "… by Example Pay") at varying lengths, so the whole tail goes.
 - Banks cut long names mid-word, which can leave one letter of a legal form after an entity word ("Europe S"); that letter goes with the form.
 - In an all-caps name a two-letter legal form ("SA") could be a surname ("MARIA SA"), so it goes only when at least two words remain.
@@ -69,9 +70,9 @@ Detail and the operator's re-run write: `docs/ai-limits.md`.
 
 ## Calls and failure handling
 
-- **Failure rule** (`callFailed`; each status in the provider spec): a call with no usable answer leaves its rows `PENDING` (the unavailable error) only when the API refused it before running, for a reason that clears without a code change (auth, rate limit, overload, credit balance, a connection that never opened). Anything that may have run or would fail the same way again (a truncated or invalid reply, a timeout, most 4xx and 5xx) is a retryable provider error. An exhausted credit balance therefore never fails a row or turns it into `NEEDS_REVIEW`. Merchant identification (`identifyMerchants`) uses the same rule.
+- **Failure rule** (`callFailed`; each status in the provider spec): a call with no usable answer leaves its rows `PENDING` (the unavailable error) only when the API refused it before running, for a reason that clears without a code change (auth, rate limit, overload, credit balance, a connection that never opened). Anything that may have run or would fail the same way again (a truncated or invalid reply, a timeout, most 4xx and 5xx) is a retryable provider error. An exhausted credit balance therefore never fails a row or turns it into `NEEDS_REVIEW`. The two merchant calls use the same rule.
 - The API cannot hold the model to the code-built query before a server-side search runs, and the full-context input could leak into a query the model writes itself, so the categorizing request offers no server tool and never carries the query; a reply that ran one anyway fails the call. Code runs the only search, with the code-built query.
-- The categorizing call returns its answer as the input of a `StructuredOutput` tool carrying the contract schema, which Wisp reads and never runs; the reply must stop with `tool_use` after exactly one call to it, and the input goes through the same validation. It does not use a strict `output_config.format` json_schema: with one, the model often skips thinking and sends well-known merchants to review. The tool choice is `auto` (with parallel calls off) and the tool description asks for one call: the API rejects a forced tool choice with adaptive thinking. Merchant identification keeps the json_schema format.
+- The categorizing call returns its answer as the input of a `StructuredOutput` tool carrying the contract schema, which Wisp reads and never runs; the reply must stop with `tool_use` after exactly one call to it, and the input goes through the same validation. It does not use a strict `output_config.format` json_schema: with one, the model often skips thinking and sends well-known merchants to review. The tool choice is `auto` (with parallel calls off) and the tool description asks for one call: the API rejects a forced tool choice with adaptive thinking. Both merchant calls keep the json_schema format.
 - A provider error marks that group's rows `FAILED` and the batch's other groups still run; the job then retries the failed rows twice within seconds, after which a row waits for the next start's sweep, never the hourly one. The provider validates every reply once and reports an invalid one as that retryable error; the pipeline trusts what it returns.
 - Once a call is unavailable, the batch's remaining groups are not sent: their rows stay `PENDING` and the job throws the unavailable error after completing the groups that answered, so the retry picks up just the pending ones. Categorize jobs retry an unavailable API for about 38 minutes (`UNAVAILABLE_RETRY_DELAYS_MS`); after that the hourly sweep takes over.
 - Adaptive thinking shares the output-token budget with the reply, and a reply cut off at the limit fails the group.
@@ -80,7 +81,7 @@ Detail and the operator's re-run write: `docs/ai-limits.md`.
 
 ## The contract
 
-`src/app/modules/banking/categorization/providers/claude-categorization-contract.json` holds the prompt, schemas, enums and limits. Merchant identification's prompt and schema are in `src/app/modules/banking/categorization/providers/claude-merchant-contract.json`; merchants store its `kind`. The provider imports both, so the build copies them into `dist/`.
+`src/app/modules/banking/categorization/providers/claude-categorization-contract.json` holds the prompt, schemas, enums and limits. The merchant calls have their own beside it. The provider imports them, so the build ships them in `dist/`.
 
 - A prompt change bumps `BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION`, which the provider spec pins to a hash of the requests it builds.
 - Category values, labels and the boundary descriptions the model reads live in `@wisp/contracts` (`packages/contracts/src/categories.ts`). `category` is a plain `varchar(32)` column, so a new category needs no migration, but changes the contract's enums: `npm run contract:input` regenerates them. The web app needs its label, icon and color tokens (`apps/web/src/features/banking/utils/bank-transaction-category-meta.ts`, `apps/web/src/index.css`). Stored rows keep their category until re-checked.

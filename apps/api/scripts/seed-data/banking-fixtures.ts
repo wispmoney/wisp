@@ -5,11 +5,6 @@ import {DeepPartial, Repository} from 'typeorm';
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
-import {
-	BANK_TRANSACTION_FINANCIAL_EVENT_RULE_VERSION,
-	BANK_TRANSACTION_FINANCIAL_EVENT_SOURCES,
-	BANK_TRANSACTION_FINANCIAL_EVENT_TYPES,
-} from '@modules/banking/bank-transaction-financial-event';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BankAccountBalance} from '@modules/banking/sync/bank-account-balance.entity';
 import {BankSyncRun} from '@modules/banking/sync/bank-sync-run.entity';
@@ -18,12 +13,6 @@ import {
 	createBankTransactionStableIdentityGroupKey,
 } from '@modules/banking/transactions/bank-transaction-identity';
 import {deriveBankTransactionTextColumns} from '@modules/banking/transactions/bank-transaction-text-columns';
-
-export const CURRENCY_EXCHANGE_EVENT = {
-	financialEventType: BANK_TRANSACTION_FINANCIAL_EVENT_TYPES.CURRENCY_EXCHANGE,
-	financialEventSource: BANK_TRANSACTION_FINANCIAL_EVENT_SOURCES.RULE,
-	financialEventRuleVersion: BANK_TRANSACTION_FINANCIAL_EVENT_RULE_VERSION,
-} as const;
 
 export function bookedRow(bookingDate: string | null, amount: string, overrides: DeepPartial<BankTransaction> = {}) {
 	return {

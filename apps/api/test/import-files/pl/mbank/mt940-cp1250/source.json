@@ -1,0 +1,23 @@
+{
+	"bank": "mbank",
+	"format": "mt940",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/ksdev-pl/mbank-mt940-parser",
+			"commit": "a1c60829",
+			"path": "tests/MT940_multiple_accounts.txt"
+		},
+		{
+			"link": "https://mbank.pl/pdf/msp-korporacje/bankowosc-elektroniczna/mbank-companynet-opis-formatu-pliku-eksportu-wyciagow-dziennych-mt940-v-1.3.pdf",
+			"commit": null,
+			"path": null
+		}
+	],
+	"licence": "MIT; none stated (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "mBank CompanyNet MT940 in a Central European 8-bit encoding (here Windows-1250) with `DLA:` and `OD:` naming the other party, as in the parser's sample and mBank's CompanyNet MT940 description; the account is the published example `PL61109010140000071219812874`."
+}

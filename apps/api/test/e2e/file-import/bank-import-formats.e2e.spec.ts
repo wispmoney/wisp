@@ -26,9 +26,9 @@ import {
 	REVOLUT_CSV,
 	REVOLUT_XLSX,
 	TXT_FILE,
-	statementFile,
 } from '../../utils/bank-import-files';
 import {bookedPayment, openDeliveringBank} from '../../utils/bank-sync-utils';
+import {statementFile} from '../../utils/import-files';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {createOwner} from '../../utils/owner';
 
@@ -304,7 +304,7 @@ describe('Bank import formats', () => {
 
 	it('lists a Revolut day whose two rows cancel out newest first, as Revolut lists its rows oldest first', async () => {
 		const {agent} = await createOwner();
-		const file = statementFile('revolut-one-day-cancelling-synthetic.csv');
+		const file = statementFile('lt/revolut/csv-one-day-cancelling');
 
 		const response = await importFile(agent, file);
 
@@ -369,7 +369,7 @@ describe('Bank import formats', () => {
 			rowsAlreadyPresent: 5,
 		});
 		const currentRows = await importTables().transactions.countBy({bankAccountId: current.id});
-		const card = await importFiles(agent, [statementFile('rabobank-creditcard-synthetic.csv')], {
+		const card = await importFiles(agent, [statementFile('nl/rabobank/csv-credit-card')], {
 			bankId: 'rabobank',
 		}).expect(201);
 		expect(card.body).toMatchObject({
@@ -383,7 +383,7 @@ describe('Bank import formats', () => {
 		});
 		expect(await importTables().transactions.countBy({bankAccountId: current.id})).toBe(currentRows);
 
-		const bunqDutch = statementFile('bunq-nl-synthetic.csv');
+		const bunqDutch = statementFile('nl/bunq/csv-dutch');
 		const bunqEnglish = Buffer.from(
 			bunqDutch
 				.toString('utf8')

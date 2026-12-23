@@ -1,0 +1,68 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "knab-nl",
+			"accountIban": "NL71KNAB0100000001",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-03-05",
+					"valueDate": "2026-03-05",
+					"transactionDate": "2026-03-05",
+					"amount": "-24.95",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Shop",
+					"counterpartyIban": "NL91ABNA0417164300",
+					"remittanceInformation": null,
+					"description": "Example Shop Examplestad",
+					"bankTransactionCode": "Betaalautomaat",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-04",
+					"valueDate": "2026-03-03",
+					"transactionDate": "2026-03-03",
+					"amount": "2500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Employer BV",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Salaris februari",
+					"bankTransactionCode": "Ontvangen betaling",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": "2026-03-02",
+					"transactionDate": "2026-03-02",
+					"amount": "-850.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Voorbeeld Verhuur BV",
+					"counterpartyIban": "DE89370400440532013000",
+					"remittanceInformation": null,
+					"description": "Huur maart",
+					"bankTransactionCode": "Overboeking",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

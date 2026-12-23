@@ -1,0 +1,23 @@
+{
+	"bank": "pko-bp",
+	"format": "csv",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/bartoszclapinski/Coffer",
+			"commit": "9ba4c1ae56b1797f55633d3165a06f0e34bdffb7",
+			"path": "tests/Coffer.Infrastructure.Tests/Parsing/Pko/Fixtures/pko-historia.golden.csv"
+		},
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": null,
+			"path": "bank2ynab/data/bank2ynab.conf"
+		}
+	],
+	"licence": "none stated (facts only); MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The `[PL PKO BP]` section of `bank2ynab.conf`; description cells that carry their own label (`Tytuł:`, `Nazwa odbiorcy:`, `Lokalizacja:`) under empty headings; the account is the published example `PL27114020040000300201355387`."
+}

@@ -15,7 +15,12 @@ import type {
 	BankImportSummary,
 	ResolveBankImportDoubtfulRowRequest,
 } from '@wisp/contracts';
-import {BANK_IMPORT_MAX_IMPORTED_ACCOUNTS, UNKNOWN_BANK, bankNameKey} from '@wisp/contracts';
+import {
+	BANK_IMPORT_MAX_IMPORTED_ACCOUNTS,
+	BANK_IMPORT_NEVER_SENT_KINDS,
+	UNKNOWN_BANK,
+	bankNameKey,
+} from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 import {Between, DataSource, EntityManager, FindOperator, FindOptionsSelect, In, IsNull, Not} from 'typeorm';
 
@@ -44,6 +49,7 @@ import {BATCH_WRITE_CHUNK_SIZE, addDays, chunkArray} from '@modules/banking/bank
 import {isManualCategorySource} from '@modules/banking/categorization/bank-transaction-categorization.types';
 import {FileAccountBalanceService} from '@modules/banking/connections/file-account-balance.service';
 import {fileAccountProviderId} from '@modules/banking/connections/file-connection';
+import {lockOwnerCorrections} from '@modules/banking/corrections/correction-records';
 import {DerivedDataRefreshService} from '@modules/banking/derived-data-refresh.service';
 import {AccountHistoryWriteBusyError} from '@modules/banking/errors/account-history-write-busy.error';
 import {isIbanIdentificationHash, verifyIbanAgainstIdentificationHash} from '@modules/banking/own-transfer/iban';
@@ -70,7 +76,7 @@ import {
 } from '@modules/banking/transactions/bank-transaction-persistence.service';
 import {answerImportReminders} from '@modules/import-reminders/import-reminder.service';
 
-import {BANK_IMPORT_NEVER_SENT_ROW_KINDS, BankImportDoubtfulRow} from './bank-import-doubtful-row.entity';
+import {BankImportDoubtfulRow} from './bank-import-doubtful-row.entity';
 import {BankImportLayoutService, previewOfRows, previewRow} from './bank-import-layout.service';
 import {BankImportRefusalError} from './bank-import-refusal.error';
 import {importRequestError} from './bank-import-request.error';
@@ -619,6 +625,7 @@ export class BankImportService {
 			existingImportLocks([account], owned, recordedUnderFiles),
 			async (write) => {
 				const {manager, fileConnection} = write;
+				if (doubtful.importedTransactionId) await lockOwnerCorrections(manager, ownerId);
 				const record = await this.lockConnectionThenImport(write, ownerId, owned, recordedUnderFiles);
 				if (toFiles && fileConnection?.id !== connection.id) {
 					throw importRequestError(404, 'row_not_found');
@@ -690,7 +697,7 @@ export class BankImportService {
 	async findNeverSentRows(ownerId: Account['id'], importId: BankImport['id']): Promise<BankImportNeverSentRow[]> {
 		const record = await this.findOwnedImport(ownerId, importId);
 		const rows = await this.dataSource.getRepository(BankImportDoubtfulRow).find({
-			where: {importId: record.id, kind: In([...BANK_IMPORT_NEVER_SENT_ROW_KINDS]), resolution: IsNull()},
+			where: {importId: record.id, kind: In([...BANK_IMPORT_NEVER_SENT_KINDS]), resolution: IsNull()},
 			order: {id: 'ASC'},
 		});
 		return rows
@@ -712,7 +719,7 @@ export class BankImportService {
 		const ids = [...new Set(rowIds)];
 		const found = await this.dataSource.getRepository(BankImportDoubtfulRow).find({
 			select: {id: true, bankAccountId: true},
-			where: {id: In(ids), importId: owned.id, kind: In([...BANK_IMPORT_NEVER_SENT_ROW_KINDS])},
+			where: {id: In(ids), importId: owned.id, kind: In([...BANK_IMPORT_NEVER_SENT_KINDS])},
 		});
 		if (found.length !== ids.length) throw importRequestError(404, 'row_not_found');
 		const accounts = await this.findOwnedAccounts(
@@ -737,7 +744,7 @@ export class BankImportService {
 				await refuseAccountsMovedSinceRead(manager, ownerId, accounts);
 				const rows = manager.getRepository(BankImportDoubtfulRow);
 				const current = await rows.find({
-					where: {id: In(ids), importId: record.id, kind: In([...BANK_IMPORT_NEVER_SENT_ROW_KINDS])},
+					where: {id: In(ids), importId: record.id, kind: In([...BANK_IMPORT_NEVER_SENT_KINDS])},
 					order: {id: 'ASC'},
 					lock: {mode: 'pessimistic_write'},
 				});

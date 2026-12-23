@@ -1,0 +1,114 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "rabobank-nl",
+			"accountIban": "NL38RABO0300000001",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": "2026-03-02",
+					"transactionDate": null,
+					"amount": "-12.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "987.50",
+					"bankReference": null,
+					"counterpartyName": "Example Cafe",
+					"counterpartyIban": "NL91ABNA0417164300",
+					"remittanceInformation": null,
+					"description": "Koffie",
+					"bankTransactionCode": "bc",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-03",
+					"valueDate": "2026-03-02",
+					"transactionDate": null,
+					"amount": "-250.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "737.50",
+					"bankReference": null,
+					"counterpartyName": "Test Persoon",
+					"counterpartyIban": "NL11RABO0300000002",
+					"remittanceInformation": null,
+					"description": "Sparen maart",
+					"bankTransactionCode": "tb",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-04",
+					"valueDate": "2026-03-04",
+					"transactionDate": null,
+					"amount": "2500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": "3237.50",
+					"bankReference": null,
+					"counterpartyName": "Example Employer BV",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Salaris februari",
+					"bankTransactionCode": "cb",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-05",
+					"valueDate": "2026-03-05",
+					"transactionDate": null,
+					"amount": "-39.99",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "3197.51",
+					"bankReference": null,
+					"counterpartyName": "Voorbeeld Café",
+					"counterpartyIban": "DE89370400440532013000",
+					"remittanceInformation": null,
+					"description": "Bestelling 1001",
+					"bankTransactionCode": "id",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		},
+		{
+			"layout": "rabobank-nl",
+			"accountIban": "NL11RABO0300000002",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": "2026-03-02",
+					"transactionDate": null,
+					"amount": "250.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": "5250.00",
+					"bankReference": null,
+					"counterpartyName": "Test Persoon",
+					"counterpartyIban": "NL38RABO0300000001",
+					"remittanceInformation": null,
+					"description": "Sparen maart",
+					"bankTransactionCode": "cb",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

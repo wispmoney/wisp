@@ -1,7 +1,5 @@
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-
 import {OTHER_EXAMPLE_IBAN} from '../../../../../test/fixtures/statement-file.fixture';
+import {statementFile} from '../../../../../test/utils/import-files';
 import {PARSE_TIMEOUT_MS} from '../runner/parse-runner';
 import {parseMt940} from './mt940';
 import {parseFile} from './parse-file';
@@ -9,9 +7,7 @@ import {MAX_FILE_BYTES, MAX_ROWS_PER_DROP} from './parse-limits';
 import {NormalizedRow, ParseRefusal} from './parse-result';
 
 const POLISH_IBAN = 'PL4910900000000000000000001234';
-const FIXTURES = join(__dirname, '../../../../../test/fixtures/file-import');
-const fixture = (name: string) => readFileSync(join(FIXTURES, name));
-const ABN_AMRO_FILE = fixture('MT940260305120000.STA');
+const ABN_AMRO_FILE = statementFile('nl/abn-amro/mt940');
 
 const statement = (entries: string[], closing: string, header: string[] = []) =>
 	[
@@ -284,7 +280,7 @@ describe('parseMt940', () => {
 	it.each([
 		{
 			name: "Handelsbanken's single-slash /ORDP/ and /BENM/ codes",
-			file: 'handelsbanken-ordp-benm-mt940-synthetic.sta',
+			file: 'se/handelsbanken-se/mt940-ordp-benm',
 			accountIban: 'SE4550000000058398257466',
 			expected: [
 				{counterpartyName: 'EXAMPLE COMPANY ONE AB', remittanceInformation: '57700?+719,00'},
@@ -294,7 +290,7 @@ describe('parseMt940', () => {
 		},
 		{
 			name: "mBank's second :86: field, after an account written with a slash",
-			file: 'mbank-retail-second-86-mt940-synthetic.sta',
+			file: 'pl/mbank/mt940-retail-second-86',
 			accountIban: 'PL61109010140000071219812874',
 			expected: [
 				{
@@ -306,7 +302,7 @@ describe('parseMt940', () => {
 		},
 		{
 			name: "Santander Bank Polska's Odbiorca: and Nadawca: keywords",
-			file: 'santander-pl-keywords-mt940-synthetic.sta',
+			file: 'pl/santander-pl/mt940-keywords',
 			accountIban: 'PL61109010140000071219812874',
 			expected: [
 				{counterpartyName: 'EXAMPLE PAYEE SP. Z O.O. EXAMPLE CITY', amount: '-50.00'},
@@ -315,7 +311,7 @@ describe('parseMt940', () => {
 		},
 		{
 			name: "mBank's DLA: and OD: keywords in Windows-1250",
-			file: 'mbank-cp1250-mt940-synthetic.sta',
+			file: 'pl/mbank/mt940-cp1250',
 			accountIban: 'PL61109010140000071219812874',
 			expected: [
 				{counterpartyName: 'ŁÓDZKA SPÓŁKA PRZYKŁADOWA ŚWIĘTOKRZYSKA 1 00-001 ŹRÓDŁO', amount: '-25.00'},
@@ -323,7 +319,7 @@ describe('parseMt940', () => {
 			],
 		},
 	])('reads the payees of a file in the shape of $name', ({file, accountIban, expected}) => {
-		const [statement] = parseFile(fixture(file)).statements;
+		const [statement] = parseFile(statementFile(file)).statements;
 
 		expect(statement.accountIban).toBe(accountIban);
 		expect(statement.rows).toMatchObject(expected);
@@ -381,7 +377,7 @@ describe('parseMt940', () => {
 	});
 
 	it("dates a balance on the 29th to 31st of a shorter month, as 30/360 interest statements do, on that month's last day", () => {
-		const [statement] = parseMt940(fixture('nov-31-balance-mt940-synthetic.sta'));
+		const [statement] = parseMt940(statementFile('any-bank/mt940-november-31'));
 
 		expect(statement).toMatchObject({
 			closingBalance: {date: '2026-11-30', amount: '105.00'},
@@ -666,7 +662,7 @@ describe('parseMt940', () => {
 		},
 		{
 			name: 'a file that ends inside the available balance after the closing balance',
-			file: fixture('cut-available-balance-mt940-synthetic.sta').toString('latin1'),
+			file: statementFile('any-bank/mt940-cut-available-balance').toString('latin1'),
 		},
 		{
 			name: 'a statement a SWIFT message starts inside, before its closing balance',

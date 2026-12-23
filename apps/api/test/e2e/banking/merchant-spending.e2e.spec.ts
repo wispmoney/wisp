@@ -21,6 +21,7 @@ const CORNER = `k_${md5('corner shop')}`;
 const PROJECT = `k_${md5('sepa overboeking omschrijving: projectnaam: rent')}`;
 const FITNESS = `k_${md5('example fitness by design')}`;
 const SHOP = `k_${md5('example shop')}`;
+const MARKET_STORE = `k_${md5('example market 0018')}`;
 
 const BURGER_NL = {description: 'Example Burger NL', merchant: {brand: 'Example Burger'}};
 
@@ -154,6 +155,14 @@ async function createOtherOwner() {
 								counterpartyName: 'Example Shop B.V.',
 								category: 'HEALTH',
 							}),
+							...['C21', 'C46'].map((till) =>
+								bankRow('2026-09-13', '-0.01', {
+									description: 'Card purchase',
+									counterpartyName: `Example Market 0018 ${till}`,
+									transactionType: 'CARD_PAYMENT',
+									category: 'HEALTH',
+								}),
+							),
 						],
 					},
 				],
@@ -220,6 +229,7 @@ describe('Merchant spending', () => {
 			expect.objectContaining({id: PROJECT, name: 'SEPA Overboeking Omschrijving: projectnaam: RENT'}),
 			expect.objectContaining({id: FITNESS, name: 'Example Fitness by Design B.V.', count: 3}),
 			expect.objectContaining({id: SHOP, name: 'Example Shop B.V.', count: 3}),
+			expect.objectContaining({id: MARKET_STORE, name: 'Example Market 0018', count: 2}),
 		]);
 
 		const withHidden = await createOwner({

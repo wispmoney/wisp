@@ -102,6 +102,7 @@ type ReadPolicy = {
 	refusal: 'atOnce' | 'afterEveryLayout';
 	headerlessSeveralAccounts: 'unclaimed' | 'refused';
 	skippedRows: 'unclaimedWithoutHeader' | 'refused';
+	rowAsClosingLine: 'refused' | 'unchecked';
 	namedBalanceRows: boolean;
 	plausibleOn: string | null;
 	dateCheck: boolean;
@@ -111,6 +112,7 @@ const BUILT_IN_POLICY: ReadPolicy = {
 	refusal: 'atOnce',
 	headerlessSeveralAccounts: 'unclaimed',
 	skippedRows: 'unclaimedWithoutHeader',
+	rowAsClosingLine: 'refused',
 	namedBalanceRows: false,
 	plausibleOn: null,
 	dateCheck: false,
@@ -122,6 +124,7 @@ function readPolicy({owned, today}: CsvLayoutReadOptions): ReadPolicy {
 		refusal: 'afterEveryLayout',
 		headerlessSeveralAccounts: 'refused',
 		skippedRows: 'refused',
+		rowAsClosingLine: 'unchecked',
 		namedBalanceRows: true,
 		plausibleOn: today ?? new Date().toISOString().slice(0, 10),
 		dateCheck: true,
@@ -389,6 +392,9 @@ function readTable(
 	if (!balances) return null;
 	const statements = readRows(body, balances, records.slice(0, layout.skipBefore ?? 0), layout, width);
 	if (!statements || statements === 'severalAccounts') return statements;
+	if (policy.rowAsClosingLine === 'refused' && records.slice(end).some((line) => startsLikeRow(line, layout))) {
+		throw new ParseRefusal('parse_failed');
+	}
 	if (policy.plausibleOn !== null && !plausible(statements, policy.plausibleOn)) return null;
 	if (statements.length > 0) statements[0].entriesSkipped = groups.length - entries.length;
 	return {
@@ -798,6 +804,12 @@ function dateOf(cell: TableCell, layout: CsvLayout): string | null {
 	return cell.number
 		? serialDate(Number(cell.text), cell.dateSystem)
 		: tryParseDate(cell.text.trim(), layout.dateFormat);
+}
+
+const DATE_OR_ITS_START = /^\d[\d./-]*$/;
+
+function startsLikeRow(cells: readonly TableCell[], layout: CsvLayout): boolean {
+	return DATE_OR_ITS_START.test(cells[layout.bookingDate]?.text.trim() ?? '');
 }
 
 function hasBookingDate(cells: readonly TableCell[], layout: CsvLayout): boolean {

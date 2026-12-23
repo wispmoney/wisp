@@ -1,0 +1,50 @@
+{
+	"format": "revolutCsv",
+	"statements": [
+		{
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "RON",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": "2026-03-02",
+					"transactionDate": null,
+					"amount": "10.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "RON",
+					"balanceAfter": "10.00",
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Exchanged to RON",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": "2026-03-02",
+					"transactionDate": null,
+					"amount": "-10.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "RON",
+					"balanceAfter": "0.00",
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Example Shop",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

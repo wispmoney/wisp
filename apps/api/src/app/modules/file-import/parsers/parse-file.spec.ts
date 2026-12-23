@@ -1,26 +1,30 @@
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-
 import {camt053, createZip} from '../../../../../test/fixtures/statement-file.fixture';
+import {Damage, damagedCopies, statementShowingDamage} from '../../../../../test/utils/damaged-copies';
+import {filesWispReads, importFileIds, loadImportFile, statementFile} from '../../../../../test/utils/import-files';
 import {readCsvLayout} from './csv-layout-reader';
 import {CSV_LAYOUTS} from './csv-layouts';
 import {parseFile} from './parse-file';
 import {MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_UNPACKED_BYTES} from './parse-limits';
-import {NormalizedStatement, ParseRefusal, StatementFormat} from './parse-result';
+import {ParseRefusal} from './parse-result';
 
-const FIXTURES = join(__dirname, '../../../../../test/fixtures/file-import');
-const fixture = (name: string) => readFileSync(join(FIXTURES, name));
-const EXPECTED = JSON.parse(fixture('expected.json').toString('utf8')) as Record<
-	string,
-	{
-		format: StatementFormat;
-		statements: (Omit<NormalizedStatement, 'format' | 'bank' | 'layout' | 'servicerBic'> & {
-			layout?: string | null;
-			bank?: string;
-			servicerBic?: string;
-		})[];
-	}
->;
+const FILES = filesWispReads().map((file) => [file.id, file] as const);
+const FILES_SHOWING_DAMAGE = filesWispReads().filter(statementShowingDamage);
+const UNSEEN_DAMAGE: Record<string, Partial<Record<Damage, string>>> = {
+	'nl/abn-amro/txt': {
+		'cut mid-row': 'the cut falls in the closing text, and no closing balance shows the missing rows',
+	},
+};
+const LAYOUTS_WITH_CLOSING_LINE = CSV_LAYOUTS.filter(({skipAfter}) => skipAfter).map(({id}) => id);
+const FILES_WITH_CLOSING_LINE = filesWispReads().filter(({expected}) =>
+	LAYOUTS_WITH_CLOSING_LINE.includes(expected.statements[0].layout ?? ''),
+);
+const REFUSED_FILES = importFileIds()
+	.map(loadImportFile)
+	.flatMap(({id, bytes, source: {read}}) =>
+		read === 'built-in'
+			? []
+			: [{id, bytes, code: read === 'saved-mapping' ? 'layout_unknown' : read.refused} as const],
+	);
 
 const statement = (reference: string, sequence: string) =>
 	camt053([{sequence, entries: [{amount: '1.00', reference}]}]);
@@ -32,11 +36,11 @@ describe('parseFile', () => {
 		expect(result).toMatchObject({files: 1, formats: ['camt053'], statements: [{sequenceNumber: '1'}]});
 	});
 
-	it.each(Object.entries(EXPECTED))('recognizes %s by its content and reads it field by field', (name, expected) => {
-		const result = parseFile(fixture(name));
+	it.each(FILES)('recognizes %s by its content and reads it field by field', (_id, {bytes, expected}) => {
+		const result = parseFile(bytes);
 
 		expect(result).toEqual({
-			files: 1,
+			files: expected.files ?? 1,
 			formats: [expected.format],
 			layouts: expected.format === 'csv' ? [expected.statements[0].layout] : [],
 			statements: expected.statements.map((statement) => ({
@@ -49,8 +53,12 @@ describe('parseFile', () => {
 		});
 	});
 
+	it.each(REFUSED_FILES)('refuses $id, which no built-in reader reads, with $code', ({bytes, code}) => {
+		expect(() => parseFile(bytes)).toThrow(new ParseRefusal(code));
+	});
+
 	it('skips a pending row of a file left with one booked row, whose trailing delimiters still read', () => {
-		const lines = fixture('mbank-pl-synthetic.csv').toString('utf8').split('\n');
+		const lines = statementFile('pl/mbank/csv').toString('utf8').split('\n');
 		const oneBooked = lines.filter((line) => !/^2026-10-0[25];/.test(line)).join('\n');
 
 		expect(
@@ -61,13 +69,13 @@ describe('parseFile', () => {
 		).toEqual([[1, ['-62.10']]]);
 	});
 
-	it.each(Object.entries(EXPECTED).filter(([, {format}]) => format === 'csv'))(
+	it.each(FILES.filter(([, {expected}]) => expected.format === 'csv'))(
 		"reads %s with no other bank's built-in layout",
-		(name, expected) => {
+		(_id, {bytes, expected}) => {
 			const own = CSV_LAYOUTS.find(({id}) => id === expected.statements[0].layout)!;
 			const claimedBy = CSV_LAYOUTS.filter((layout) => {
 				try {
-					return readCsvLayout(fixture(name), [layout]) !== null;
+					return readCsvLayout(bytes, [layout]) !== null;
 				} catch {
 					return false;
 				}
@@ -78,12 +86,47 @@ describe('parseFile', () => {
 		},
 	);
 
+	it.each(FILES_SHOWING_DAMAGE)(
+		'refuses $id with a middle row altered, removed or cut, except damage listed as unseen',
+		(file) => {
+			const accepted = damagedCopies(file).filter(({copy}) => {
+				try {
+					return parseFile(copy);
+				} catch (error) {
+					if (error instanceof ParseRefusal) return false;
+					throw error;
+				}
+			});
+
+			expect(accepted.map(({damage}) => damage)).toEqual(Object.keys(UNSEEN_DAMAGE[file.id] ?? {}));
+		},
+	);
+
+	it.each(FILES_WITH_CLOSING_LINE)(
+		'refuses $id without its closing line, and wherever else it is cut before its last row is whole',
+		({bytes, expected}) => {
+			const rowsUpTo = (end: number) => {
+				try {
+					return parseFile(bytes.subarray(0, end)).statements.flatMap(({rows}) => rows).length;
+				} catch (error) {
+					if (error instanceof ParseRefusal) return error.code;
+					throw error;
+				}
+			};
+			const closingLine = bytes.lastIndexOf('\n', bytes.length - 2) + 1;
+			const read = Array.from(bytes, (_, end) => rowsUpTo(end)).filter((rows) => typeof rows === 'number');
+
+			expect(rowsUpTo(closingLine)).toBe('parse_failed');
+			expect(new Set(read)).toEqual(new Set([expected.statements[0].rows.length]));
+		},
+	);
+
 	it('reads an archive holding statements in several formats', () => {
 		const archive = createZip([
-			{name: 'a', content: fixture('MT940260305120000.STA')},
-			{name: 'b', content: fixture('0417164300_99999999_050326000000.xml')},
-			{name: 'c', content: fixture('TXT260305120000.TAB')},
-			{name: 'd', content: fixture('account-statement_2026-03-01_2026-03-05_en-gb_a0b1c2.csv')},
+			{name: 'a', content: statementFile('nl/abn-amro/mt940')},
+			{name: 'b', content: statementFile('nl/abn-amro/camt-2026-03-05')},
+			{name: 'c', content: statementFile('nl/abn-amro/txt')},
+			{name: 'd', content: statementFile('lt/revolut/csv')},
 		]);
 
 		const result = parseFile(archive);
@@ -196,10 +239,7 @@ describe('parseFile', () => {
 		},
 		{
 			name: 'an archive holding a workbook',
-			file: () =>
-				createZip([
-					{name: 'a.xlsx', content: fixture('account-statement_2026-03-01_2026-03-05_en-gb_a0b1c2.xlsx')},
-				]),
+			file: () => createZip([{name: 'a.xlsx', content: statementFile('lt/revolut/xlsx')}]),
 			code: 'unsupported_format',
 		},
 		{name: 'an empty archive', file: () => createZip([]), code: 'unsupported_format'},
@@ -253,7 +293,7 @@ describe('parseFile', () => {
 		{
 			name: "a built-in layout's file whose amounts carry another currency than the layout reads",
 			file: () =>
-				Buffer.from(fixture('mbank-pl-synthetic.csv').toString('latin1').replace(/ PLN;/g, ' EUR;'), 'latin1'),
+				Buffer.from(statementFile('pl/mbank/csv').toString('latin1').replace(/ PLN;/g, ' EUR;'), 'latin1'),
 			code: 'layout_not_recognized',
 		},
 		{

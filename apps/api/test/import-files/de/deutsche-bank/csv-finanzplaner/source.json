@@ -1,0 +1,28 @@
+{
+	"bank": "deutsche-bank",
+	"format": "csv",
+	"exportYear": "2019 and 2024",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/BananaAccounting/Germany",
+			"commit": "ff42561a7dbe2a70a7791bb9aba993eebdb48b98",
+			"path": "importApps/deutschebank_import_bank_statement_csv/test/testcases/csv_deutschebank_example_format3_20240131.csv"
+		},
+		{
+			"link": "https://github.com/BananaAccounting/Germany",
+			"commit": "ff42561a7dbe2a70a7791bb9aba993eebdb48b98",
+			"path": "importApps/deutschebank_import_bank_statement_csv/test/testcases/csv_deutschebank_example_format1_20190904.csv"
+		},
+		{
+			"link": "https://github.com/BananaAccounting/Germany",
+			"commit": "ff42561a7dbe2a70a7791bb9aba993eebdb48b98",
+			"path": "importApps/deutschebank_import_bank_statement_csv/test/testcases/csv_deutschebank_example_format4_20240207.csv"
+		}
+	],
+	"licence": "Apache-2.0 (file headers; facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The sources and years are those of the three Deutsche Bank cases together: Kontoumsätze with a preamble naming no IBAN, `Soll` and `Haben` columns and a closing `Kontostand` line, and the Finanzplaner export naming each product's IBAN."
+}
