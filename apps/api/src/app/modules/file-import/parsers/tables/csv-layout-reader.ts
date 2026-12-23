@@ -68,6 +68,7 @@ const SWAPPED_DATE_FORMATS: Partial<Record<CsvDateFormat, CsvDateFormat>> = {
 	'MM/DD/YY': 'DD/MM/YY',
 };
 const EARLIEST_PLAUSIBLE_DATE = '1990-01-01';
+const TYPOGRAPHIC_MINUS = /\u2212/g;
 const STYLED_AMOUNT =
 	/^(?<open>\()?\s*(?<lead>[+-])?\s*(?:(?:[A-Z]{3}|\p{Sc})\s*)?(?<sign>[+-])?\s*(?<number>\d[\d.,'\s]*?)\s*(?:(?:[A-Z]{3}|\p{Sc})\s*)?(?<trail>-)?\s*(?<close>\))?$/u;
 /** IBAN: statements print one above the table grouped in blocks of four, or compact. */
@@ -765,7 +766,7 @@ function readAmount(cells: readonly TableCell[], layout: CsvLayout, debitsNegati
 
 function parseAmount(cell: TableCell, layout: CsvLayout, signed: boolean): Decimal {
 	// XLSX: a leading apostrophe marks a number kept as text (Crédit Agricole Italia).
-	const text = cell.text.trim().replace(/^'/, '');
+	const text = cell.text.trim().replace(/^'/, '').replace(TYPOGRAPHIC_MINUS, '-');
 	if (cell.number) {
 		const amount = parseWorkbookNumber(text);
 		if (!amount || (!signed && amount.units < 0n)) throw new RowProblem();

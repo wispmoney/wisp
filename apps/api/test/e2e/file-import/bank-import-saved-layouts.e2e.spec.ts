@@ -5,7 +5,7 @@ import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
 import {addBankAccount, importTables, ownerRows} from '../../utils/bank-import-data';
 import {debit, localAccountStatement} from '../../utils/bank-import-files';
 import {importFile, importFiles} from '../../utils/import-utils';
-import {ANSWER, BALANCE_CSV, HEADERLESS_CSV, WORKBOOK} from '../../utils/layout-answers';
+import {ANSWER, BALANCE_CSV, HEADERLESS_CSV, TYPOGRAPHIC_MINUS_WORKBOOK, WORKBOOK} from '../../utils/layout-answers';
 import {confirm, mapLayout, propose, saveLayout} from '../../utils/layout-proposal-utils';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner, storeBankData} from '../../utils/owner';
@@ -121,6 +121,39 @@ describe('Bank import with saved layouts', () => {
 			dateTo: '2026-03-03',
 			accounts: [{name: 'Example Workbook Bank EUR', created: true}],
 		});
+	});
+
+	it('stores text amounts and balances with a typographic minus as money out once, however often the workbook is uploaded', async () => {
+		const {id: ownerId, agent} = await createOwner();
+		await saveLayout(agent, TYPOGRAPHIC_MINUS_WORKBOOK, ANSWER.typographicMinus, {bankName: 'Example Minus Bank'});
+
+		const imported = await importFile(agent, TYPOGRAPHIC_MINUS_WORKBOOK);
+
+		expect(imported.body).toMatchObject({rowsParsed: 4, rowsAdded: 4, rowsDoubtful: 0});
+		const stored = async () =>
+			(await ownerRows(ownerId))
+				.map(({bookingDate, amount, creditDebitIndicator, balanceAfterAmount}) =>
+					[bookingDate, amount, creditDebitIndicator, balanceAfterAmount].join(' '),
+				)
+				.sort();
+		const rows = [
+			'2026-03-02 -42.50000000 DBIT 57.50000000',
+			'2026-03-03 -1120.00000000 DBIT -1062.50000000',
+			'2026-03-04 2000.00000000 CRDT 937.50000000',
+			'2026-03-05 -3.20000000 DBIT 934.30000000',
+		];
+		expect(await stored()).toEqual(rows);
+		expect(await importTables().bankAccounts.findOneByOrFail({id: imported.body.accounts[0].id})).toMatchObject({
+			currency: 'EUR',
+			currentBalanceAmount: '934.30000000',
+		});
+
+		expect((await importFile(agent, TYPOGRAPHIC_MINUS_WORKBOOK)).body).toMatchObject({
+			rowsAdded: 0,
+			rowsAlreadyPresent: 4,
+			rowsDoubtful: 0,
+		});
+		expect(await stored()).toEqual(rows);
 	});
 
 	it('reads a file without a header that names its account with the layout its owner confirmed, unasked', async () => {
