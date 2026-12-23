@@ -243,6 +243,74 @@ export type BankTransactionInput = {
 
 type BankTransactionValues = ReturnType<BankTransactionPersistenceService['toBankTransactionValues']>;
 
+type SyncedRowsWrite = {
+	repository: Repository<BankTransaction>;
+	ownerId: Account['id'];
+	bankAccount: BankAccount;
+	bankName: string;
+	syncCoverage: SyncCoverage | null;
+};
+
+type ImportTakeover = {
+	takenOverIds: string[];
+	adoptedTwins: BankTransaction[];
+	questions: Map<string, ImportQuestion>;
+};
+
+function nothingTakenOver(): ImportTakeover {
+	return {takenOverIds: [], adoptedTwins: [], questions: new Map()};
+}
+
+function countByGroup(rows: ReadonlyArray<{stableIdentityGroupKey: string}>): Map<string, number> {
+	const counts = new Map<string, number>();
+	for (const {stableIdentityGroupKey} of rows) {
+		counts.set(stableIdentityGroupKey, (counts.get(stableIdentityGroupKey) ?? 0) + 1);
+	}
+	return counts;
+}
+
+function keepPendingOffImportedRows(
+	identified: BankTransactionValues[],
+	incoming: BankTransactionValues[],
+	stored: readonly BankTransaction[],
+	occupiedKeys: ReadonlySet<string>,
+): BankTransactionValues[] {
+	const importedByKey = new Map(
+		stored.flatMap((row) => (row.importId ? [[row.stableIdentityKey, row] as const] : [])),
+	);
+	const kept = new Set<BankTransaction>();
+	let values = identified;
+	for (;;) {
+		const blocked = values.flatMap((value) => {
+			const row = isPendingStatus(value.transactionStatus) && importedByKey.get(value.stableIdentityKey);
+			return row ? [row] : [];
+		});
+		if (blocked.length === 0) return values;
+		blocked.forEach((row) => kept.add(row));
+		values = assignBankTransactionStableIdentityKeys(
+			incoming,
+			stored.filter((row) => !kept.has(row)),
+			new Set([...occupiedKeys, ...[...kept].map(({stableIdentityKey}) => stableIdentityKey)]),
+		);
+	}
+}
+
+function exchangeMarkerKeysOf(bankAccount: BankAccount, values: readonly BankTransactionValues[]): string[] {
+	return values
+		.filter((value) =>
+			detectCurrencyExchangeMarker({
+				accountCurrency: bankAccount.currency,
+				transactionCurrency: value.currency,
+				creditDebitIndicator: value.creditDebitIndicator,
+				description: value.description,
+				bankTransactionCode: value.bankTransactionCode,
+				bankTransactionSubCode: value.bankTransactionSubCode,
+				bankTransactionDescription: value.bankTransactionDescription,
+			}),
+		)
+		.map(({stableIdentityKey}) => stableIdentityKey);
+}
+
 const stampedRowsByTransaction = new WeakMap<QueryRunner, number>();
 
 function listedOrderCreatedAt(repository: Pick<Repository<BankTransaction>, 'manager'>, count: number) {
@@ -302,20 +370,40 @@ export class BankTransactionPersistenceService {
 		bankName: string,
 		syncCoverage: SyncCoverage | null,
 	): Promise<PersistTransactionsResult> {
-		const unassignedTransactionValues = transactions.map((transaction) =>
+		const write: SyncedRowsWrite = {repository, ownerId, bankAccount, bankName, syncCoverage};
+		const incoming = transactions.map((transaction) =>
 			this.toBankTransactionValues(bankAccount, transaction, bankName),
 		);
+		const stored = await this.findStoredRows(write, incoming);
+		const occupiedKeys = await this.findOccupiedKeysOfSyncedGroups(write, incoming, stored);
+		const identified = assignBankTransactionStableIdentityKeys(incoming, stored, occupiedKeys);
+		const values = keepPendingOffImportedRows(identified, incoming, stored, occupiedKeys);
+		const hasImportedRows = await this.lockImportsOfAccount(write);
+		const takeover = hasImportedRows ? await this.adoptImportedTwins(write, values, stored) : nothingTakenOver();
+		const previousRows = [...stored, ...takeover.adoptedTwins];
+		const exchangeMarkerKeys = exchangeMarkerKeysOf(bankAccount, values);
+		const {insertedIds, writtenIds} = await this.upsertRows(write, values, exchangeMarkerKeys);
+		if (hasImportedRows) await this.settleTakeover(write, takeover, writtenIds);
+		await this.recheckChangedCategories(write, previousRows, values);
+		return {
+			transactionsAdded: insertedIds.length,
+			persistedTransactionIds: await this.findPersistedIds(write, values),
+			takenOverImportedIds: takeover.takenOverIds,
+			previousRows,
+		};
+	}
+
+	private findStoredRows(
+		{repository, bankAccount}: SyncedRowsWrite,
+		incoming: readonly BankTransactionValues[],
+	): Promise<BankTransaction[]> {
 		const stableIdentityGroupKeys = [
-			...new Set(unassignedTransactionValues.map(({stableIdentityGroupKey}) => stableIdentityGroupKey)),
+			...new Set(incoming.map(({stableIdentityGroupKey}) => stableIdentityGroupKey)),
 		];
 		const entryReferences = [
-			...new Set(
-				unassignedTransactionValues.flatMap(({entryReference}) =>
-					entryReference?.trim() ? [entryReference] : [],
-				),
-			),
+			...new Set(incoming.flatMap(({entryReference}) => (entryReference?.trim() ? [entryReference] : []))),
 		];
-		const existingTransactions = await repository.find({
+		return repository.find({
 			select: {...STORED_ROW_SELECT, financialEventType: true},
 			where: entryReferences.length
 				? [
@@ -324,92 +412,55 @@ export class BankTransactionPersistenceService {
 					]
 				: {bankAccountId: bankAccount.id, stableIdentityGroupKey: In(stableIdentityGroupKeys)},
 		});
-		const countByGroup = (rows: ReadonlyArray<{stableIdentityGroupKey: string}>) =>
-			rows.reduce(
-				(counts, {stableIdentityGroupKey}) =>
-					counts.set(stableIdentityGroupKey, (counts.get(stableIdentityGroupKey) ?? 0) + 1),
-				new Map<string, number>(),
-			);
-		const newRowsByGroup = countByGroup(unassignedTransactionValues);
-		const storedRowsByGroup = countByGroup(existingTransactions);
-		const occupiedIdentityKeys = await this.findOccupiedTransactionIdentityKeys(
+	}
+
+	private findOccupiedKeysOfSyncedGroups(
+		{repository, ownerId, bankAccount}: SyncedRowsWrite,
+		incoming: readonly BankTransactionValues[],
+		stored: readonly BankTransaction[],
+	): Promise<Set<string>> {
+		const newRowsByGroup = countByGroup(incoming);
+		const storedRowsByGroup = countByGroup(stored);
+		return this.findOccupiedTransactionIdentityKeys(
 			repository,
 			ownerId,
 			bankAccount.id,
-			stableIdentityGroupKeys.map((groupKey) => ({
+			[...newRowsByGroup].map(([groupKey, newRows]) => ({
 				groupKey,
-				newRows: newRowsByGroup.get(groupKey) ?? 0,
+				newRows,
 				storedRows: storedRowsByGroup.get(groupKey) ?? 0,
 			})),
 		);
-		let transactionValues = assignBankTransactionStableIdentityKeys(
-			unassignedTransactionValues,
-			existingTransactions,
-			occupiedIdentityKeys,
-		);
-		const importedByKey = new Map(
-			existingTransactions.flatMap((row) => (row.importId ? [[row.stableIdentityKey, row] as const] : [])),
-		);
-		const kept = new Set<BankTransaction>();
-		for (;;) {
-			const blocked = transactionValues.flatMap((value) => {
-				const row = isPendingStatus(value.transactionStatus) && importedByKey.get(value.stableIdentityKey);
-				return row ? [row] : [];
-			});
-			if (blocked.length === 0) break;
-			blocked.forEach((row) => kept.add(row));
-			transactionValues = assignBankTransactionStableIdentityKeys(
-				unassignedTransactionValues,
-				existingTransactions.filter((row) => !kept.has(row)),
-				new Set([...occupiedIdentityKeys, ...[...kept].map(({stableIdentityKey}) => stableIdentityKey)]),
-			);
-		}
-		const stableIdentityKeys = transactionValues.map(({stableIdentityKey}) => stableIdentityKey);
+	}
+
+	private async lockImportsOfAccount({repository, ownerId, bankAccount}: SyncedRowsWrite): Promise<boolean> {
 		const importedRows = await repository
 			.createQueryBuilder('transaction')
 			.select('DISTINCT transaction.importId', 'importId')
 			.where('transaction.bankAccountId = :bankAccountId', {bankAccountId: bankAccount.id})
 			.andWhere('transaction.importId IS NOT NULL')
 			.getRawMany<{importId: string}>();
-		const hasImportedRows = importedRows.length > 0;
 		await this.importedRowRecords.records.lockImports(
 			repository.manager,
 			ownerId,
 			importedRows.map(({importId}) => importId),
 		);
-		const {takenOverIds, questions} = hasImportedRows
-			? await this.adoptImportedTwins(
-					repository,
-					bankAccount,
-					transactionValues,
-					existingTransactions,
-					syncCoverage,
-				)
-			: {takenOverIds: [], questions: new Map<string, ImportQuestion>()};
-		const exchangeMarkerKeys = transactionValues.flatMap((value) =>
-			detectCurrencyExchangeMarker({
-				accountCurrency: bankAccount.currency,
-				transactionCurrency: value.currency,
-				creditDebitIndicator: value.creditDebitIndicator,
-				description: value.description,
-				bankTransactionCode: value.bankTransactionCode,
-				bankTransactionSubCode: value.bankTransactionSubCode,
-				bankTransactionDescription: value.bankTransactionDescription,
-			})
-				? [value.stableIdentityKey]
-				: [],
-		);
+		return importedRows.length > 0;
+	}
 
+	private async upsertRows(
+		{repository}: SyncedRowsWrite,
+		values: readonly BankTransactionValues[],
+		exchangeMarkerKeys: readonly string[],
+	): Promise<{insertedIds: string[]; writtenIds: Set<string>}> {
 		const conflictColumns = ['bankAccountId', 'stableIdentityKey'];
-		const overwriteColumns = Object.keys(transactionValues[0]).filter(
-			(column) => !conflictColumns.includes(column),
-		);
-		const createdAt = listedOrderCreatedAt(repository, transactionValues.length);
-		const upsertResult = await repository
+		const overwriteColumns = Object.keys(values[0]).filter((column) => !conflictColumns.includes(column));
+		const createdAt = listedOrderCreatedAt(repository, values.length);
+		const result = await repository
 			.createQueryBuilder()
 			.insert()
 			.into(BankTransaction)
-			.values(transactionValues.map((value, position) => ({...value, createdAt: createdAt[position]})))
+			.values(values.map((value, position) => ({...value, createdAt: createdAt[position]})))
 			.orUpdate(overwriteColumns, conflictColumns, {
 				overwriteCondition: {
 					where: exchangeMarkerKeys.length
@@ -423,32 +474,36 @@ export class BankTransactionPersistenceService {
 			// TypeORM: rows the overwrite condition skips are missing from RETURNING, which `updateEntity` merges back by position.
 			.updateEntity(false)
 			.execute();
-		const insertedTransactionIds = this.getInsertedTransactionIds(upsertResult.raw);
-		const transactionsAdded = insertedTransactionIds.length;
-		const writtenIds = new Set((upsertResult.raw as Array<{id: string}>).map(({id}) => id));
+		return {
+			insertedIds: this.getInsertedTransactionIds(result.raw),
+			writtenIds: new Set((result.raw as Array<{id: string}>).map(({id}) => id)),
+		};
+	}
+
+	private async settleTakeover(
+		{repository, ownerId, bankAccount}: SyncedRowsWrite,
+		{takenOverIds, questions}: ImportTakeover,
+		writtenIds: ReadonlySet<string>,
+	): Promise<void> {
 		const adoptedIds = takenOverIds.filter((id) => writtenIds.has(id));
 		for (const ids of chunkArray(adoptedIds, BATCH_WRITE_CHUNK_SIZE)) {
 			await repository.update({id: In(ids)}, {importId: null, statementNumbering: null});
 		}
-		if (hasImportedRows)
-			await this.recordImportQuestions(repository, ownerId, bankAccount.id, questions, adoptedIds);
+		await this.recordImportQuestions(repository, ownerId, bankAccount.id, questions, adoptedIds);
+	}
 
-		const transactionByStableIdentityKey = new Map(
-			transactionValues.map((value) => [value.stableIdentityKey, value]),
-		);
-		const recheckIds: string[] = [];
-		for (const existingTransaction of existingTransactions) {
-			const currentValue = transactionByStableIdentityKey.get(existingTransaction.stableIdentityKey);
-			if (
-				!currentValue ||
-				(existingTransaction.categoryInputHash !== null &&
-					categoryInputHashOf(existingTransaction, bankName) === currentValue.categoryInputHash)
-			) {
-				continue;
-			}
-			recheckIds.push(existingTransaction.id);
-		}
-
+	private async recheckChangedCategories(
+		{repository, ownerId, bankAccount, bankName}: SyncedRowsWrite,
+		previousRows: readonly BankTransaction[],
+		values: readonly BankTransactionValues[],
+	): Promise<void> {
+		const valueByKey = new Map(values.map((value) => [value.stableIdentityKey, value]));
+		const recheckIds = previousRows.flatMap((row) => {
+			const value = valueByKey.get(row.stableIdentityKey);
+			const hasSameInput =
+				row.categoryInputHash !== null && categoryInputHashOf(row, bankName) === value?.categoryInputHash;
+			return value && !hasSameInput ? [row.id] : [];
+		});
 		for (const ids of chunkArray(recheckIds, BATCH_WRITE_CHUNK_SIZE)) {
 			await repository
 				.createQueryBuilder()
@@ -463,18 +518,20 @@ export class BankTransactionPersistenceService {
 				})
 				.execute();
 		}
+	}
 
-		const persistedRows = await repository.find({
+	private async findPersistedIds(
+		{repository, bankAccount}: SyncedRowsWrite,
+		values: readonly BankTransactionValues[],
+	): Promise<string[]> {
+		const rows = await repository.find({
 			select: {id: true},
-			where: {bankAccountId: bankAccount.id, stableIdentityKey: In(stableIdentityKeys)},
+			where: {
+				bankAccountId: bankAccount.id,
+				stableIdentityKey: In(values.map(({stableIdentityKey}) => stableIdentityKey)),
+			},
 		});
-
-		return {
-			transactionsAdded,
-			persistedTransactionIds: persistedRows.map(({id}) => id),
-			takenOverImportedIds: takenOverIds,
-			previousRows: existingTransactions,
-		};
+		return rows.map(({id}) => id);
 	}
 
 	async insertImportedTransactions(
@@ -488,10 +545,7 @@ export class BankTransactionPersistenceService {
 		const unassignedTransactionValues = transactions.map((transaction) =>
 			this.toBankTransactionValues(bankAccount, transaction, bankName),
 		);
-		const newRowsByGroup = new Map<string, number>();
-		for (const {stableIdentityGroupKey} of unassignedTransactionValues) {
-			newRowsByGroup.set(stableIdentityGroupKey, (newRowsByGroup.get(stableIdentityGroupKey) ?? 0) + 1);
-		}
+		const newRowsByGroup = countByGroup(unassignedTransactionValues);
 		const usedKeys = await this.findOccupiedTransactionIdentityKeys(
 			repository,
 			ownerId,
@@ -524,18 +578,17 @@ export class BankTransactionPersistenceService {
 	}
 
 	private async adoptImportedTwins(
-		repository: Repository<BankTransaction>,
-		bankAccount: BankAccount,
+		{repository, bankAccount, syncCoverage}: SyncedRowsWrite,
 		transactionValues: readonly BankTransactionValues[],
-		existingTransactions: BankTransaction[],
-		syncCoverage: SyncCoverage | null,
-	): Promise<{takenOverIds: string[]; questions: Map<string, ImportQuestion>}> {
+		existingTransactions: readonly BankTransaction[],
+	): Promise<ImportTakeover> {
 		const existingByIdentity = new Map(
 			existingTransactions.flatMap((transaction) =>
 				transaction.stableIdentityKey ? [[transaction.stableIdentityKey, transaction] as const] : [],
 			),
 		);
 		const takenOverIds = new Set<string>();
+		const adoptedTwins: BankTransaction[] = [];
 		const questions = new Map<string, ImportQuestion>();
 		const toAdopt: Array<(typeof transactionValues)[number]> = [];
 		const continued: Array<{value: (typeof transactionValues)[number]; stored: BankTransaction}> = [];
@@ -552,7 +605,7 @@ export class BankTransactionPersistenceService {
 			const day = matchDay(value);
 			return day ? [day] : [];
 		});
-		if (days.length === 0) return {takenOverIds: [...takenOverIds], questions};
+		if (days.length === 0) return {takenOverIds: [...takenOverIds], adoptedTwins, questions};
 		days.sort();
 
 		const imported = await repository.find({
@@ -591,7 +644,7 @@ export class BankTransactionPersistenceService {
 				{id: twin.id},
 				{stableIdentityKey: value.stableIdentityKey, stableIdentityGroupKey: value.stableIdentityGroupKey},
 			);
-			existingTransactions.push({
+			adoptedTwins.push({
 				...twin,
 				stableIdentityKey: value.stableIdentityKey,
 				stableIdentityGroupKey: value.stableIdentityGroupKey,
@@ -616,7 +669,7 @@ export class BankTransactionPersistenceService {
 					ask(candidatesById.get(id)!, {id: continued[index].stored.id});
 			}
 		}
-		return {takenOverIds: [...takenOverIds], questions};
+		return {takenOverIds: [...takenOverIds], adoptedTwins, questions};
 	}
 
 	private async recordImportQuestions(
