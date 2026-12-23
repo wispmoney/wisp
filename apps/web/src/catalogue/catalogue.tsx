@@ -31,12 +31,14 @@ import {Card} from '@/components/core/card';
 import {EmptyState} from '@/components/core/empty-state';
 import {FailedRead} from '@/components/core/failed-read';
 import {SearchField} from '@/components/core/field';
+import {Figure, FigureRoom} from '@/components/core/figure';
 import {FilterChip} from '@/components/core/filter-chip';
 import {GroupHeading} from '@/components/core/group-heading';
+import {HoldRoom} from '@/components/core/hold-room';
 import {IconButton, IconLink} from '@/components/core/icon-button';
 import {ListEnd, type NextPages} from '@/components/core/list-end';
 import {Mark} from '@/components/core/mark';
-import {PageColumns} from '@/components/core/page-columns';
+import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {PreviewRow} from '@/components/core/preview-row';
 import {Row, RowLine} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
@@ -48,6 +50,7 @@ import {NAV, NAV_ITEM, PROFILE, PROFILE_MARK} from '@/components/shell/nav-look'
 import {SpendingChart} from '@/features/home/components/spending-chart';
 import type {SpendingDay} from '@/features/home/utils/spending-days';
 import {cn} from '@/utils/cn';
+import {longestOf} from '@/utils/figure-text';
 
 import {Interactive} from './interactive';
 import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
@@ -291,6 +294,21 @@ const SAMPLE_NAV = [
   },
 ];
 
+function FigurePair({sample, figures}: {sample: string; figures: string[]}) {
+  const longest = longestOf(figures.map((text) => ({text})));
+  return (
+    <FigureRoom as='pair' longest={longest} data-sample={sample}>
+      {figures.map((text) => (
+        <div key={text}>
+          <Figure size='stat' longest={longest}>
+            {text}
+          </Figure>
+        </div>
+      ))}
+    </FigureRoom>
+  );
+}
+
 export function Catalogue() {
   const dark = document.documentElement.classList.contains('dark');
   return (
@@ -341,8 +359,33 @@ export function Catalogue() {
           <Specimen state='Large amount'>
             <Total amount={1234567.89} currency='EUR' />
           </Specimen>
+          <Specimen state='Large amount in a narrow place'>
+            <div data-sample='total-fitted' className='@container w-40'>
+              <Total amount={1234567.89} currency='EUR' />
+            </div>
+          </Specimen>
           <Specimen state='Unknown'>
             <Total amount={null} currency='EUR' />
+          </Specimen>
+          <Specimen state='Two figures side by side'>
+            <div className='@container w-72'>
+              <FigurePair sample='figure-pair' figures={['€2,826.01', '−€11.71']} />
+            </div>
+          </Specimen>
+          <Specimen state='Two figures under each other'>
+            <div className='@container w-44'>
+              <FigurePair
+                sample='figure-pair-wrapped'
+                figures={['€123,456,789.12', '−€123,456,789.12']}
+              />
+            </div>
+          </Specimen>
+          <Specimen state='Room held for longer text'>
+            <div data-sample='hold-room' className='w-44 font-text'>
+              <HoldRoom room={[LONG_NAME]}>
+                <p>Short text</p>
+              </HoldRoom>
+            </div>
           </Specimen>
           <Specimen state='Section heading'>
             <div data-sample='section-heading'>
@@ -947,6 +990,16 @@ export function Catalogue() {
           <Specimen state='Group heading, long title'>
             <GroupHeading title={LONG_NAME} value='+€1,234,567.89' />
           </Specimen>
+          <Specimen state='Group heading, total under the date'>
+            <div data-sample='group-heading-wrapped' className='w-44'>
+              <GroupHeading title='Mon 12 Oct' value='+€1,234,567.89' />
+            </div>
+          </Specimen>
+          <Specimen state='Line without an action, amount under the label'>
+            <div data-sample='row-line-wrapped' className='w-44'>
+              <RowLine title='Left over' value='−€1,234,567,890.12' />
+            </div>
+          </Specimen>
           <Specimen state='Mark of a chosen category'>
             <Mark data-sample='mark-target' size='target' icon={<ShoppingBasket />} />
           </Specimen>
@@ -967,15 +1020,17 @@ export function Catalogue() {
             />
           </Specimen>
           <Specimen state='Dated row'>
-            <Row
-              data-sample='row-dated'
-              className='[--lead-width:var(--spacing-date)]'
-              lead='18 Jun'
-              leading={<Mark icon={<ShoppingBasket />} />}
-              title='Example Shop'
-              detail='Groceries'
-              value='−€11.71'
-            />
+            <div className='@container/rows'>
+              <Row
+                data-sample='row-dated'
+                className='[--lead-width:var(--spacing-date)]'
+                lead='18 Jun'
+                leading={<Mark icon={<ShoppingBasket />} />}
+                title='Example Shop'
+                detail='Groceries'
+                value='−€11.71'
+              />
+            </div>
           </Specimen>
           <Specimen state='Row with category and account cells from 1000 px'>
             <Row
@@ -993,6 +1048,24 @@ export function Catalogue() {
               value='−€11.71'
             />
           </Specimen>
+          <Specimen state='Account on two lines from 1211 px'>
+            <Row
+              data-sample='row-cells-long'
+              leading={<Mark icon={<ShoppingBasket />} />}
+              title='Example Shop'
+              detail='Groceries'
+              cells={[
+                <Fragment key='category'>
+                  <Mark size='cell' icon={<ShoppingBasket />} />
+                  <span>Groceries</span>
+                </Fragment>,
+                <span key='account' data-sample='row-account-long'>
+                  {LONG_NAME}
+                </span>,
+              ]}
+              value='−€11.71'
+            />
+          </Specimen>
           <Specimen state='Line without an action'>
             <div data-sample='row-line'>
               <RowLine leading={<Mark icon={<Scale />} />} title='Left over' value='−€1,234.56' />
@@ -1000,11 +1073,13 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Page columns: side column from 1000 px'>
             <div data-sample='page-columns'>
-              <PageColumns
-                main={<GroupHeading title='Main column' value='−€42.10' />}
-                side={<GroupHeading title='Side column' value='+€12.00' />}
-                sideLabel='Side column'
-              />
+              <PageFrame>
+                <PageColumns
+                  main={<GroupHeading title='Main column' value='−€42.10' />}
+                  side={<GroupHeading title='Side column' value='+€12.00' />}
+                  sideLabel='Side column'
+                />
+              </PageFrame>
             </div>
           </Specimen>
           <Specimen state='Picked'>
@@ -1019,15 +1094,17 @@ export function Catalogue() {
             />
           </Specimen>
           <Specimen state='Dated row, long text'>
-            <Row
-              data-sample='row-dated-long'
-              className='[--lead-width:var(--spacing-date-year)]'
-              lead='18 Jun 2025'
-              leading={<Mark icon={<ShoppingBasket />} />}
-              title={LONG_NAME}
-              detail={UNBROKEN}
-              value='−€1,234,567.89'
-            />
+            <div className='@container/rows'>
+              <Row
+                data-sample='row-dated-long'
+                className='[--lead-width:var(--spacing-date-year)]'
+                lead='18 Jun 2025'
+                leading={<Mark icon={<ShoppingBasket />} />}
+                title={LONG_NAME}
+                detail={UNBROKEN}
+                value='−€1,234,567.89'
+              />
+            </div>
           </Specimen>
           <Specimen state='Filter chips: editable, remove only, hover and focus'>
             <div className='flex flex-wrap gap-x-1.5 gap-y-1'>

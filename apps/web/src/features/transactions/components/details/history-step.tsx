@@ -1,5 +1,6 @@
 import type {BankTransaction, MerchantGroup} from '@wisp/contracts';
 
+import {Figure} from '@/components/core/figure';
 import {ListEnd} from '@/components/core/list-end';
 import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
@@ -70,7 +71,7 @@ export function HistoryStep({
           onRetry={() => pages.refetch()}
         />
       )}
-      <ul aria-label='Merchant transactions' className='flex flex-col'>
+      <ul aria-label='Merchant transactions' className='@container/rows flex flex-col'>
         {rows.map((row) => (
           <li key={row.id}>
             <Row
@@ -80,7 +81,14 @@ export function HistoryStep({
               detail={[formatBankTransactionCategory(row.category), rowAccount(row)]
                 .filter(Boolean)
                 .join(' · ')}
-              value={signedAmount(Number(row.amount), row.currency)}
+              value={
+                <Figure
+                  size='amount'
+                  longest={{text: signedAmount(Number(row.amount), row.currency)}}
+                >
+                  {signedAmount(Number(row.amount), row.currency)}
+                </Figure>
+              }
               onClick={() => onOpen(row.id)}
             />
           </li>

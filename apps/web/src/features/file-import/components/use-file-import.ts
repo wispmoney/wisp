@@ -13,7 +13,7 @@ import {toast} from 'sonner';
 
 import {useUpdateBankAccount} from '@/features/accounts/api/use-bank-account-settings';
 import {bankConnectionsQueryOptions} from '@/features/banking/api/use-get-all-bank-connections';
-import {accountName} from '@/features/banking/utils/bank-account-name';
+import {accountName, accountNames} from '@/features/banking/utils/bank-account-name';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 import {HttpError, NetworkError, SessionChangedError, wasToasted} from '@/utils/api';
 
@@ -265,6 +265,7 @@ export function useFileImport({
         if (isCancelledError(error) || error instanceof SessionChangedError || wasToasted(error))
           return;
       }
+      const known = accountNames(connections.flatMap(({bankAccounts}) => bankAccounts));
       await Promise.all(
         renames.map(async ({account, accountId, alias}) => {
           const connection = connections.find(({bankAccounts}) =>
@@ -275,7 +276,8 @@ export function useFileImport({
             await updateBankAccount({connectionId: connection.id, accountId, alias});
           } catch (error) {
             if (error instanceof SessionChangedError || wasToasted(error)) return;
-            toast.error(`Couldn't rename ${accountName(account)}`, {
+            const name = known.get(accountId) ?? accountName(account);
+            toast.error(`Couldn't rename ${name}`, {
               description: 'The import is done. Rename the account on Accounts.',
               id: `bank-import-rename-${accountId}`,
             });

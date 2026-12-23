@@ -15,6 +15,8 @@ export function accountName(
   );
 }
 
+const SEPARATOR = ' · ';
+
 type NamedAccount = Pick<
   BankAccount,
   | 'id'
@@ -51,7 +53,7 @@ export function accountNames(accounts: readonly NamedAccount[]) {
       ...DETAILS.filter((detail) => detail !== bankOf).map(shown),
     ]
       .filter(Boolean)
-      .join(' · ');
+      .join(SEPARATOR);
   };
   return new Map(accounts.map((account) => [account.id, tellApart(account)]));
 }
@@ -72,8 +74,14 @@ export function transactionAccountName(
 
 export function accountSubline(
   account: Pick<BankAccount, 'alias' | 'details' | 'name' | 'cashAccountType' | 'maskedIdentifier'>,
+  name = accountName(account),
 ) {
-  return [typeOf(account), lastDigits(account)].filter(Boolean).join(' · ');
+  return besideName(name, [typeOf(account), lastDigits(account)]);
+}
+
+export function besideName(name: string, details: readonly (string | null | undefined | false)[]) {
+  const told = name.split(SEPARATOR);
+  return details.filter((detail) => detail && !told.includes(detail)).join(SEPARATOR);
 }
 
 function lastDigits({maskedIdentifier}: Pick<BankAccount, 'maskedIdentifier'>) {

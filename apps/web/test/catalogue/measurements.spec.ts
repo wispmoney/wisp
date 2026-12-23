@@ -216,7 +216,7 @@ for (const theme of THEMES) {
 
 for (const [sample, widths] of Object.entries(NARROW_ROW))
   for (const [width, expected] of Object.entries(widths))
-    test(`${sample} at ${width}px: title and amount on the first line, date and detail on the second`, async ({
+    test(`${sample} at ${width}px: the title and the whole amount above the date and the detail`, async ({
       page,
     }) => {
       await page.setViewportSize({width: Number(width), height: 900});
@@ -236,6 +236,21 @@ for (const [sample, widths] of Object.entries(NARROW_ROW))
       });
       expect(parts).toEqual(expected);
     });
+
+test('an amount that does not fit beside its label goes whole on the next line', async ({page}) => {
+  await openCatalogue(page);
+  for (const sample of ['row-line-wrapped', 'group-heading-wrapped']) {
+    const [label, amount] = await page.locator(located(sample)).evaluate((line) =>
+      [...line.firstElementChild!.children].map((part) => {
+        const {top, bottom, height, width} = part.getBoundingClientRect();
+        return {top, bottom, height, width};
+      }),
+    );
+    expect(amount.top, sample).toBeGreaterThanOrEqual(label.bottom - 1);
+    expect(amount.height, sample).toBeLessThan(24);
+    expect(amount.width, sample).toBeLessThanOrEqual(176);
+  }
+});
 
 test('an icon whose label is hidden sits in the middle of its button', async ({page}) => {
   for (const width of [320, 390]) {

@@ -2,6 +2,7 @@ import {Link} from '@tanstack/react-router';
 import type {BankConnection} from '@wisp/contracts';
 import {ChevronRight} from 'lucide-react';
 
+import {Figure, FigureRoom} from '@/components/core/figure';
 import {SmallCents} from '@/components/core/total';
 import {AddDataButton} from '@/components/shell/app-nav';
 import {BankDot} from '@/components/shell/nav-item';
@@ -11,7 +12,7 @@ import {accountBalance, groupAccounts} from '@/features/accounts/utils/account-g
 import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {formatMoney} from '@/features/dashboard/utils/money';
 import {useBankSync} from '@/hooks/use-current-account';
-import {cn} from '@/utils/cn';
+import {type FigureText, smallCents} from '@/utils/figure-text';
 
 import {balanceDays} from '../utils/balance-day';
 import {type Failure, LoadFailed} from './load-failed';
@@ -22,7 +23,8 @@ type BalanceProps = {
   now: number;
 };
 
-const LONG_TOTAL = 11;
+const totalText = (balance: ReturnType<typeof useBalance>): FigureText =>
+  balance?.total ? smallCents(balance.total.amount, balance.total.currency) : {text: '—'};
 
 function BalanceTotal({balance}: {balance: ReturnType<typeof useBalance>}) {
   if (!balance) return ' ';
@@ -40,36 +42,36 @@ function useBalance(connections: BankConnection[] | undefined, now: number) {
 export function BalanceButton({connections, now}: Omit<BalanceProps, 'failure'>) {
   const balance = useBalance(connections, now);
   const badge = useAccountsBadge();
-  const total = balance?.total ? formatMoney(balance.total.amount, balance.total.currency) : '';
+  const total = totalText(balance);
   const count = balance?.accounts.length ?? 0;
-  const detail = balance && [
-    count === 1 ? '1 account' : `${count} accounts`,
-    balance.day && shortDate(balance.day, now),
-  ];
   return (
-    <div className='@container flex min-w-0 flex-1'>
+    <FigureRoom longest={total} className='flex [--figure-beside:--spacing(3)]'>
       <Link
         to='/accounts'
         data-testid='balance'
         className='hit-area relative flex min-h-control min-w-0 flex-col justify-center rounded-focus pr-3 font-text'
       >
         {badge && <BankDot className='absolute top-1.5 right-0' />}
-        <small className='truncate text-detail text-ink-quiet'>
-          {detail ? detail.filter(Boolean).join(' · ') : ' '}
-        </small>
-        <strong
-          className={cn(
-            'text-portfolio whitespace-nowrap text-ink tabular-nums',
-            total.length > LONG_TOTAL
-              ? '[--text-portfolio:var(--text-portfolio-long-fit)]'
-              : '[--text-portfolio:var(--text-portfolio-fit)]',
+        <small className='flex text-detail text-ink-quiet'>
+          {balance ? (
+            <>
+              <span className='truncate'>{count === 1 ? '1 account' : `${count} accounts`}</span>
+              {balance.day && (
+                <span className='shrink-0 whitespace-pre'> · {shortDate(balance.day, now)}</span>
+              )}
+            </>
+          ) : (
+            ' '
           )}
-        >
-          <BalanceTotal balance={balance} />
+        </small>
+        <strong className='flex text-ink'>
+          <Figure size='portfolio' longest={total}>
+            <BalanceTotal balance={balance} />
+          </Figure>
           {badge && <span className='sr-only'>, {badge.label}</span>}
         </strong>
       </Link>
-    </div>
+    </FigureRoom>
   );
 }
 
@@ -102,8 +104,10 @@ function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; 
             Total balance
             <ChevronRight aria-hidden className='size-4 icon-stroke' />
           </h2>
-          <p className='font-display text-side-total text-[length:var(--text-side-total-fit)] wrap-anywhere text-ink tabular-nums'>
-            <BalanceTotal balance={balance} />
+          <p className='flex text-ink'>
+            <Figure size='side-total' longest={totalText(balance)}>
+              <BalanceTotal balance={balance} />
+            </Figure>
           </p>
         </Link>
         <AddDataButton />
@@ -114,17 +118,20 @@ function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; 
       <ul className='mt-4 border-t border-rule'>
         {balance?.accounts.map(({account}) => {
           const money = accountBalance(account);
+          const amount = money ? formatMoney(money.amount, money.currency) : '—';
           return (
             <li key={account.id}>
               <Link
                 to='/accounts'
                 search={{accountId: account.id}}
-                className='flex min-h-row items-center gap-3 border-b border-rule py-1.5 text-control text-ink hover:text-action'
+                className='@container flex min-h-row flex-wrap content-center items-center gap-x-3 border-b border-rule py-1.5 text-control text-ink hover:text-action'
               >
-                <span className='min-w-0 flex-1 wrap-anywhere'>{names.get(account.id)}</span>
-                <span className='tabular-nums'>
-                  {money ? formatMoney(money.amount, money.currency) : '—'}
+                <span className='min-w-0 flex-[1_1_5rem] wrap-anywhere'>
+                  {names.get(account.id)}
                 </span>
+                <Figure size='control' longest={{text: amount}} className='ml-auto'>
+                  {amount}
+                </Figure>
               </Link>
             </li>
           );

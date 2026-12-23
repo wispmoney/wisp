@@ -16,13 +16,13 @@ const GRID = {
   lead: 'grid-cols-[max-content_minmax(0,1fr)_max-content]',
   cells: cn(
     'grid-cols-[minmax(0,1fr)_max-content]',
-    'wide:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_var(--spacing-amount-narrow)]',
-    'roomy:grid-cols-[minmax(0,1.32fr)_minmax(0,1.1fr)_minmax(0,0.55fr)_var(--spacing-amount)]',
+    'wide:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_max(var(--spacing-amount-narrow),var(--figure-column,0px))]',
+    'roomy:grid-cols-[minmax(0,1.32fr)_minmax(0,1.1fr)_minmax(0,0.55fr)_max(var(--spacing-amount),var(--figure-column,0px))]',
   ),
   leadCells: cn(
     'grid-cols-[max-content_minmax(0,1fr)_max-content]',
-    'wide:grid-cols-[max-content_minmax(0,1.25fr)_minmax(0,1fr)_var(--spacing-amount-narrow)]',
-    'roomy:grid-cols-[max-content_minmax(0,1.32fr)_minmax(0,1.1fr)_minmax(0,0.55fr)_var(--spacing-amount)]',
+    'wide:grid-cols-[max-content_minmax(0,1.25fr)_minmax(0,1fr)_max(var(--spacing-amount-narrow),var(--figure-column,0px))]',
+    'roomy:grid-cols-[max-content_minmax(0,1.32fr)_minmax(0,1.1fr)_minmax(0,0.55fr)_max(var(--spacing-amount),var(--figure-column,0px))]',
   ),
 };
 
@@ -32,18 +32,23 @@ const LAYOUTS = [
 ] as const;
 
 const NARROW = {
-  row: 'max-phone:grid-cols-[max-content_minmax(0,1fr)_max-content] max-phone:content-center max-phone:gap-y-0',
-  text: 'max-phone:contents',
-  mark: 'max-phone:*:first:row-span-2 max-phone:*:first:grid',
-  title: 'max-phone:col-start-[-3] max-phone:row-start-1',
-  value: 'max-phone:col-start-[-2] max-phone:row-start-1',
-  second: 'max-phone:col-[-3/-1] max-phone:row-start-2 max-phone:self-baseline',
-  afterLead: 'max-phone:ml-soft-gap max-phone:pl-(--lead-width)',
+  row: cn(
+    '[--row-inset:calc(var(--row-mark,var(--spacing-mark))+var(--spacing-row-gap))] [--figure-beside:var(--row-inset)]',
+    '@max-phone/rows:flex @max-phone/rows:flex-wrap @max-phone/rows:content-center @max-phone/rows:items-baseline @max-phone/rows:gap-y-0 @max-phone/rows:py-1 @max-phone/rows:pl-(--row-inset)',
+    '@max-phone/rows:after:order-2 @max-phone/rows:after:basis-full',
+  ),
+  text: '@max-phone/rows:contents',
+  mark: '@max-phone/rows:*:first:absolute @max-phone/rows:*:first:top-1/2 @max-phone/rows:*:first:left-0 @max-phone/rows:*:first:grid @max-phone/rows:*:first:-translate-y-1/2',
+  title: '@max-phone/rows:flex-[1_1_5rem]',
+  value: '@max-phone/rows:order-1 @max-phone/rows:ml-auto',
+  lead: '@max-phone/rows:order-3',
+  detail: '@max-phone/rows:order-4 @max-phone/rows:min-w-0 @max-phone/rows:flex-1',
+  afterLead: '@max-phone/rows:ml-[calc(var(--spacing-soft-gap)-var(--spacing-row-gap))]',
 };
 
-const LINE =
-  'grid min-h-row w-full items-center gap-row-gap font-text text-row text-ink tabular-nums';
-const VALUE = 'text-right text-amount whitespace-nowrap';
+const LINE = 'min-h-row w-full items-center gap-x-row-gap font-text text-row text-ink tabular-nums';
+const ONE_LINE = 'flex flex-wrap content-center';
+const VALUE = 'ml-auto text-right text-amount whitespace-nowrap';
 
 export function RowLine({
   leading,
@@ -55,7 +60,7 @@ export function RowLine({
   value: ReactNode;
 }) {
   return (
-    <div className={cn(LINE, GRID.plain)}>
+    <div className={cn(LINE, ONE_LINE)}>
       <span className='flex min-w-0 items-center gap-3'>
         {leading}
         <span className='min-w-0 truncate'>{title}</span>
@@ -88,8 +93,7 @@ export function Row({
       aria-current={selected || undefined}
       className={cn(
         LINE,
-        GRID[layout],
-        detail && NARROW.row,
+        detail || cells ? ['grid', GRID[layout], detail && NARROW.row] : ONE_LINE,
         lead !== undefined && 'min-h-dated-row',
         'group/row row-surface cursor-pointer text-left disabled:cursor-default disabled:opacity-50',
         className,
@@ -100,7 +104,7 @@ export function Row({
         <span
           className={cn(
             'min-w-(--lead-width,auto) text-date whitespace-nowrap text-ink-quiet',
-            detail && NARROW.second,
+            detail && NARROW.lead,
           )}
         >
           {lead}
@@ -114,7 +118,7 @@ export function Row({
             <span
               className={cn(
                 'mt-0.75 block truncate text-detail text-ink-quiet group-[[aria-current=true]:active:enabled]/row:text-ink-soft',
-                NARROW.second,
+                NARROW.detail,
                 lead !== undefined && NARROW.afterLead,
                 cells && 'wide:hidden',
               )}

@@ -1,0 +1,36 @@
+import {expect, test} from 'vitest';
+
+import {chartDates, dateShift} from '../../src/features/home/utils/chart-dates';
+
+const GAP = 8;
+
+const drawn = (plot: number, labels: number[], shown: number[]) =>
+  shown.map((index) => {
+    const day = labels.length === 1 ? plot : (plot * index) / (labels.length - 1);
+    const left = day - dateShift(index, labels.length) * labels[index];
+    return {left, right: left + labels[index]};
+  });
+
+test('a month of any length shows the first and last day and as many between as keep a clear gap, at every width and text size', () => {
+  for (const plot of [180, 262, 330, 600, 960])
+    for (const width of [30, 45, 62])
+      for (let days = 1; days <= 31; days += 1) {
+        const labels = Array.from({length: days}, (_, index) => (index < 9 ? width : width + 8));
+        const shown = chartDates({plot, labels, gap: GAP}, 5);
+        const where = `${days} days, ${plot}px, ${width}px labels`;
+        expect(shown[shown.length - 1], where).toBe(days - 1);
+        expect(shown.length, where).toBeLessThanOrEqual(6);
+        const dates = drawn(plot, labels, shown);
+        dates.slice(1).forEach(({left}, index) => {
+          expect(left - dates[index].right, where).toBeGreaterThanOrEqual(GAP);
+        });
+        if (days > 1 && labels[0] + labels[days - 1] + GAP <= plot) expect(shown[0], where).toBe(0);
+      }
+});
+
+test('the days shown are spread over the month, fewer where the labels are wider', () => {
+  const month = (width: number) => Array.from({length: 31}, () => width);
+  expect(chartDates({plot: 600, labels: month(40), gap: GAP}, 5)).toEqual([0, 6, 12, 18, 24, 30]);
+  expect(chartDates({plot: 262, labels: month(60), gap: GAP}, 5)).toEqual([0, 15, 30]);
+  expect(chartDates({plot: 100, labels: month(60), gap: GAP}, 5)).toEqual([30]);
+});

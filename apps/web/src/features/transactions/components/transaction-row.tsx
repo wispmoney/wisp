@@ -2,6 +2,7 @@ import type {BankTransaction} from '@wisp/contracts';
 import {ArrowLeftRight, Circle, CircleCheck, StickyNote} from 'lucide-react';
 import {Fragment, type KeyboardEvent, type MouseEvent} from 'react';
 
+import {Figure} from '@/components/core/figure';
 import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
@@ -92,6 +93,7 @@ export function TransactionRow({
   const leftOut = transaction.leftOutOfTotals || transaction.bankAccountHidden;
   const hiddenAccount = transaction.bankAccountHidden && !transaction.leftOutOfTotals;
   const amount = Number(transaction.amount);
+  const shownAmount = signedAmount(amount, transaction.currency);
   const incoming = amount > 0 && transaction.cashFlowTreatment !== 'INTERNAL';
   const isPicked = picking?.isPicked(transaction.id) ?? false;
   const picked = picking?.active ? isPicked : undefined;
@@ -189,19 +191,26 @@ export function TransactionRow({
         ]}
         value={
           <span className={cn('flex flex-col items-end', leftOut && 'text-ink-quiet')}>
-            <span data-testid='ledger-row-amount' className={cn(leftOut && 'line-through')}>
-              {signedAmount(amount, transaction.currency)}
-            </span>
+            <Figure
+              size='amount'
+              longest={{text: shownAmount}}
+              data-testid='ledger-row-amount'
+              className={cn(leftOut && 'line-through')}
+            >
+              {shownAmount}
+            </Figure>
           </span>
         }
         incoming={incoming && !leftOut}
         data-transaction-row
+        className={cn(dated && '[--row-mark:var(--spacing-dated-mark)]')}
       />
       {picking && (
         <span
           className={cn(
             'pointer-events-none absolute top-1/2 left-0 grid -translate-y-1/2',
-            dated && 'text-date phone:left-[calc(var(--lead-width)+var(--spacing-row-gap))]',
+            dated &&
+              'text-date @min-phone/rows:left-[calc(var(--lead-width)+var(--spacing-row-gap))]',
             MARK_SIZE[dated ? 'dated' : 'row'],
           )}
         >

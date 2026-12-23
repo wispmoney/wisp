@@ -1,4 +1,4 @@
-import type {BankAccount, BankAccountJoinCandidate, BankConnection} from '@wisp/contracts';
+import type {BankAccountJoinCandidate, BankConnection} from '@wisp/contracts';
 import {ArrowDown, Link2} from 'lucide-react';
 import {type ReactNode, useState} from 'react';
 
@@ -17,10 +17,11 @@ import {
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
 import {ScrollArea} from '@/components/ui/scroll-area';
+import {useAccountName} from '@/features/banking/api/use-account-names';
 import {bankLogoKey, useBankLogos} from '@/features/banking/api/use-bank-logos';
 import {ImportedFilesTile} from '@/features/banking/components/account-tiles';
 import {BankLogo} from '@/features/banking/components/bank-logo';
-import {accountName, formatAccountType} from '@/features/banking/utils/bank-account-name';
+import {accountSubline} from '@/features/banking/utils/bank-account-name';
 import {plural} from '@/features/file-import/utils/import-format';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 import {wasToasted} from '@/utils/api';
@@ -142,6 +143,7 @@ function JoinStep({
   const [failed, setFailed] = useState(false);
   const {joinAccounts, isPending} = useJoinAccounts();
   const logos = useBankLogos(true);
+  const accountName = useAccountName();
   const accounts = new Map(
     connections.flatMap(({bankAccounts}) => bankAccounts.map((account) => [account.id, account])),
   );
@@ -193,8 +195,10 @@ function JoinStep({
             imageClassName='p-1'
           />
         }
-        name={account ? syncedName(account) : connection.aspspName}
-        detail='Synced'
+        name={account ? accountName(account) : connection.aspspName}
+        detail={['Synced', account && accountSubline(account, accountName(account))]
+          .filter(Boolean)
+          .join(' · ')}
       />
     );
   };
@@ -316,13 +320,6 @@ function JoinStep({
       </ResponsiveDialogFooter>
     </>
   );
-}
-
-function syncedName(account: BankAccount) {
-  const type = formatAccountType(account.cashAccountType);
-  if (!type) return accountName(account);
-  const digits = account.maskedIdentifier?.replace(/[^0-9A-Za-z]/g, '').slice(-4);
-  return digits ? `${type} ••${digits}` : type;
 }
 
 function AccountSide({tile, name, detail}: {tile: ReactNode; name: string; detail: string}) {

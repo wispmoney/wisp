@@ -17,7 +17,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
-import {accountName} from '@/features/banking/utils/bank-account-name';
+import {useAccountName} from '@/features/banking/api/use-account-names';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
@@ -230,7 +230,7 @@ export function AccountBalanceAction({
 }) {
   const [open, setOpen] = useState(false);
   const source = action === 'edit' ? 'stated' : null;
-  const name = accountName(account);
+  const name = useAccountName()(account);
 
   return (
     <>

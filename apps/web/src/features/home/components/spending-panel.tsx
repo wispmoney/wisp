@@ -13,6 +13,8 @@ import {
 import {type MouseEvent, type ReactNode, type RefObject, useEffect, useRef, useState} from 'react';
 
 import {Button, TextLink} from '@/components/core/button';
+import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
+import {HoldRoom} from '@/components/core/hold-room';
 import {Menu, MenuRadioGroup, MenuRadioItem} from '@/components/core/menu';
 import {Total} from '@/components/core/total';
 import {useWide} from '@/components/core/use-wide';
@@ -20,6 +22,8 @@ import {flowDrill} from '@/features/dashboard/utils/drill-links';
 import {toCents} from '@/features/dashboard/utils/money';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 import {cn} from '@/utils/cn';
+import {type FigureText, longestOf, smallCents} from '@/utils/figure-text';
+import {opensNewTab} from '@/utils/opens-new-tab';
 
 import type {HomeSearch} from '../utils/home-search';
 import {monthName, ownerMonthStarts} from '../utils/owner-months';
@@ -46,9 +50,6 @@ declare module '@tanstack/react-router' {
     homeOpener?: Opener;
   }
 }
-
-const newTab = (event: MouseEvent) =>
-  event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
 type SpendingPanelProps = {
   today: string;
@@ -131,7 +132,7 @@ function TitleRow({today, pace}: {today: string; pace: ScopedSpendingPace | unde
   const starts = ownerMonthStarts(today, startDay);
   const label = pace ? rangeLabel(pace.start, pace.scope.through ?? pace.end) : 'This month';
   return (
-    <div className='flex min-h-context flex-wrap items-center justify-between gap-x-3'>
+    <div className='flex min-h-context flex-wrap items-center justify-between gap-x-3 max-wide:[--spacing-focus-offset:var(--spacing-focus-inset)]'>
       <h2 className='font-text text-context text-ink wide:text-ink-soft'>Spending</h2>
       <Menu
         title='Month'
@@ -193,7 +194,7 @@ function Reading({
   const links = pace && day && spendingLinks(pace, day.date);
 
   const open = (opener: Opener, date: string, to: TransactionsSearch, event?: MouseEvent) => {
-    if (event && newTab(event)) return;
+    if (event && opensNewTab(event)) return;
     event?.preventDefault();
     void navigate({
       search: (previous) => ({...previous, day: date}),
@@ -205,9 +206,13 @@ function Reading({
 
   return (
     <>
-      <Figure
+      <SpendingFigure
         day={day}
         currency={currency}
+        longest={longestFigure(currency, [
+          ...days,
+          ...(unscoped ? spendingDays(unscoped).days : []),
+        ])}
         picked={picked !== null}
         href={day?.known && links ? links.through : undefined}
         onOpen={(to, event) => day && open('figure', day.date, to, event)}
@@ -246,7 +251,11 @@ function Reading({
                 data-home-focus='only'
                 data-testid='only-day-link'
               >
-                Only {dayLabel(day.date)}, {centsMoney(day.only, currency)}
+                <span>
+                  <MoneyWords size='link'>
+                    {`Only ${dayLabel(day.date)}, ${centsMoney(day.only, currency)}`}
+                  </MoneyWords>
+                </span>
                 <ChevronRight aria-hidden />
               </TextLink>
             ) : (
@@ -281,7 +290,7 @@ function Reading({
           days={days}
           currency={currency}
           onOpen={(date, to, event) => {
-            if (newTab(event)) return;
+            if (opensNewTab(event)) return;
             setTableOpen(false);
             open('daily', date, to, event);
           }}
@@ -326,9 +335,18 @@ function useFocusOpener(section: RefObject<HTMLElement | null>, search: HomeSear
   });
 }
 
-function Figure({
+function longestFigure(currency: string | null, days: SpendingDay[]): FigureText {
+  return longestOf(
+    days.flatMap(({through}) =>
+      through === null || !currency ? [] : [smallCents(through / 100, currency)],
+    ),
+  );
+}
+
+function SpendingFigure({
   day,
   currency,
+  longest,
   picked,
   href,
   onOpen,
@@ -336,6 +354,7 @@ function Figure({
 }: {
   day: SpendingDay | undefined;
   currency: string | null;
+  longest: FigureText;
   picked: boolean;
   href: TransactionsSearch | undefined;
   onOpen: (to: TransactionsSearch, event?: MouseEvent) => void;
@@ -343,39 +362,50 @@ function Figure({
 }) {
   const amount = day?.through ?? null;
   const total = (
-    <Total amount={amount === null ? null : amount / 100} currency={currency ?? 'EUR'} />
+    <Total
+      amount={amount === null ? null : amount / 100}
+      currency={currency ?? 'EUR'}
+      longest={longest}
+    />
   );
   return (
     <div
-      className='@container flex min-h-reading items-center gap-reading-gap'
+      className='flex min-h-reading flex-wrap items-center gap-x-reading-gap'
       data-testid='spending-reading'
     >
-      {href && day && currency ? (
-        <Link
-          data-home-focus='figure'
-          to='/transactions'
-          search={href}
-          onClick={(event) => onOpen(href, event)}
-          aria-label={`Spending through ${longDayLabel(day.date)}, ${centsMoney(day.through!, currency)}. Show these transactions`}
-          data-testid='spending-figure'
-          className='group hit-area inline-flex min-w-0 items-center gap-2.5 rounded-focus'
-        >
-          {total}
-          <ChevronRight
-            aria-hidden
-            className='size-4.5 shrink-0 icon-stroke text-ink-quiet group-hover:text-action'
-          />
-        </Link>
-      ) : (
-        <span data-testid='spending-figure' className='inline-flex min-w-0 items-center'>
-          {total}
-        </span>
-      )}
-      {picked && (
-        <Button variant='text' className='ml-auto' onClick={onReset}>
-          Reset
-        </Button>
-      )}
+      <FigureRoom
+        display
+        longest={longest}
+        className='min-h-total content-center [--figure-beside:--spacing(7)]'
+      >
+        {href && day && currency ? (
+          <Link
+            data-home-focus='figure'
+            to='/transactions'
+            search={href}
+            onClick={(event) => onOpen(href, event)}
+            aria-label={`Spending through ${longDayLabel(day.date)}, ${centsMoney(day.through!, currency)}. Show these transactions`}
+            data-testid='spending-figure'
+            className='group hit-area inline-flex max-w-full items-center gap-2.5 rounded-focus align-top'
+          >
+            {total}
+            <ChevronRight
+              aria-hidden
+              className='size-4.5 shrink-0 icon-stroke text-ink-quiet group-hover:text-action'
+            />
+          </Link>
+        ) : (
+          <span
+            data-testid='spending-figure'
+            className='inline-flex max-w-full items-center align-top'
+          >
+            {total}
+          </span>
+        )}
+      </FigureRoom>
+      <Button variant='text' className={cn('ml-auto', !picked && 'invisible')} onClick={onReset}>
+        Reset
+      </Button>
     </div>
   );
 }
@@ -417,14 +447,15 @@ function Delta({
     ...(unscoped ? roomOf(unscoped, spendingDays(unscoped)) : []),
   ];
   return (
-    <div className='grid grid-cols-1 *:col-start-1 *:row-start-1'>
-      {room.map((children, i) => (
-        <div key={i} aria-hidden className={cn(DELTA, 'invisible')}>
+    <HoldRoom
+      room={room.map((children, i) => (
+        <div key={i} className={DELTA}>
           {children}
         </div>
       ))}
+    >
       {line(day.known ? comparison(pace, reading, day) : `No data for ${longDayLabel(day.date)}`)}
-    </div>
+    </HoldRoom>
   );
 }
 
@@ -486,21 +517,27 @@ function Comparison({
     <>
       <span
         className={cn(
-          'inline-flex items-center gap-1',
+          'inline-flex max-w-full flex-wrap items-center gap-x-1',
           difference !== 0 && (more ? 'text-negative' : 'text-positive'),
         )}
       >
-        {difference !== 0 && <Trend aria-hidden className='size-3.75 icon-stroke' />}
-        <b className='font-semibold'>
-          {difference === 0
-            ? 'Same'
-            : `${centsMoney(Math.abs(difference), currency)} ${more ? 'more' : 'less'}`}
-        </b>{' '}
+        <span className='inline-flex min-w-0 items-center gap-1 [--figure-beside:--spacing(5)]'>
+          {difference !== 0 && <Trend aria-hidden className='size-3.75 shrink-0 icon-stroke' />}
+          <b className='min-w-0 font-semibold'>
+            <MoneyWords size='delta'>
+              {difference === 0
+                ? 'Same'
+                : `${centsMoney(Math.abs(difference), currency)} ${more ? 'more' : 'less'}`}
+            </MoneyWords>
+          </b>
+        </span>{' '}
         <span className='text-ink-quiet'>{difference === 0 ? 'as usual' : 'than usual'}</span>
       </span>{' '}
       <span className='inline-flex items-center gap-1.5'>
         <i aria-hidden className='w-4.25 border-t-2 border-dashed border-usual' />
-        Usual {centsMoney(day.usual, currency)}
+        <span>
+          <MoneyWords size='delta'>{`Usual ${centsMoney(day.usual, currency)}`}</MoneyWords>
+        </span>
       </span>{' '}
       {joined}
     </>
@@ -511,35 +548,35 @@ type StatProps = {
   label: string;
   icon: ReactNode;
   value: string | null;
+  longest: FigureText;
   search: TransactionsSearch | undefined;
-  className?: string;
 };
 
 const STAT =
-  'flex min-h-stat min-w-0 flex-1 flex-col justify-center rounded-focus font-text wide:flex-row wide:flex-wrap wide:items-center wide:justify-start wide:gap-x-3.5';
+  'flex min-h-stat flex-col justify-center rounded-focus font-text wide:flex-row wide:flex-wrap wide:items-center wide:justify-start wide:gap-x-3.5';
 
-function Stat({label, icon, value, search, className}: StatProps) {
+function Stat({label, icon, value, longest, search}: StatProps) {
   const content = (
     <>
       <span className='inline-flex items-center gap-1.5 text-control text-ink-quiet'>
         {icon}
         {label}
       </span>
-      <b className='mt-1.5 text-stat text-[length:var(--text-stat-fit)] wrap-anywhere text-ink tabular-nums wide:mt-0'>
+      <Figure size='stat' longest={longest} className='mt-1.5 text-ink wide:mt-0'>
         {value ?? <span className='invisible'>0</span>}
-      </b>
+      </Figure>
     </>
   );
-  return search && value !== null ? (
-    <Link
-      to='/transactions'
-      search={search}
-      className={cn(STAT, 'hit-area hover:text-action', className)}
-    >
-      {content}
-    </Link>
-  ) : (
-    <span className={cn(STAT, className)}>{content}</span>
+  return (
+    <div>
+      {search && value !== null ? (
+        <Link to='/transactions' search={search} className={cn(STAT, 'hit-area hover:text-action')}>
+          {content}
+        </Link>
+      ) : (
+        <span className={STAT}>{content}</span>
+      )}
+    </div>
   );
 }
 
@@ -551,21 +588,29 @@ function Stats({pace}: {pace: ScopedSpendingPace | undefined}) {
   const net = known ? income! - toCents(pace.spending!) : null;
   const rule = pace && {bankAccountIds: pace.scope.bankAccountIds};
   const flow = known && flowDrill('INCOME', pace.start, through, true);
+  const money = (cents: number | null) => (cents === null ? null : centsMoney(cents, currency!));
+  const longest = longestOf([income, net].map((cents) => ({text: money(cents) ?? ''})));
   return (
-    <div className='mt-1.5 flex border-b border-rule pt-1.75 pb-4.5' data-testid='spending-stats'>
+    <FigureRoom
+      as='pair'
+      longest={longest}
+      className='mt-1.5 border-b border-rule pt-1.75 pb-4.5'
+      data-testid='spending-stats'
+    >
       <Stat
         label='Income'
         icon={<ArrowDownLeft aria-hidden className='size-4 icon-stroke text-positive' />}
-        value={income === null ? null : centsMoney(income, currency!)}
+        value={money(income)}
+        longest={longest}
         search={flow ? {...flow, ...rule} : undefined}
       />
       <Stat
         label='Net flow'
         icon={<ArrowUpRight aria-hidden className='size-4 icon-stroke' />}
-        value={net === null ? null : centsMoney(net, currency!)}
+        value={money(net)}
+        longest={longest}
         search={flow ? {...flow, cashFlows: ['INCOME', 'SPENDING'], ...rule} : undefined}
-        className='rounded-l-none border-l border-rule pl-[7%]'
       />
-    </div>
+    </FigureRoom>
   );
 }

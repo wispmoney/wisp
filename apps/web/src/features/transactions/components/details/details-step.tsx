@@ -4,6 +4,7 @@ import {ChevronRight, FileQuestion} from 'lucide-react';
 import {type ReactNode, useEffect, useId, useState} from 'react';
 
 import {Button} from '@/components/core/button';
+import {Figure} from '@/components/core/figure';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
@@ -42,7 +43,7 @@ const FIELD =
   'row-surface flex min-h-property w-full items-center justify-between gap-2 text-left font-text wide:pointer-fine:min-h-property-wide';
 const FOLD =
   'row-surface flex min-h-fold w-full items-center justify-between gap-3 border-t border-rule text-left font-text text-fold text-ink-soft';
-const IDENTITY = '@container flex flex-col items-center text-center';
+const IDENTITY = 'flex flex-col items-center text-center';
 const MARK_SPACE = 'flex w-full justify-center pt-2 pb-3';
 const PROPERTIES = 'flex flex-col border-t border-rule py-2.5';
 const FIELD_LABEL = 'shrink-0 text-property text-ink-quiet';
@@ -89,17 +90,6 @@ export function IdentityMark({transaction}: {transaction: BankTransaction}) {
   if (transaction.merchantLogoUrl)
     return <MerchantLogoTile transaction={transaction} className={cn(IDENTITY_MARK, 'border-0')} />;
   return <CategoryMark transaction={transaction} size='row' className={IDENTITY_MARK} />;
-}
-
-const FIGURE_SIZE = {
-  short: 'text-figure wide:text-figure-wide',
-  long: 'text-figure-wide',
-  longest: 'text-figure-small',
-} as const;
-
-function figureLength(amount: string): keyof typeof FIGURE_SIZE {
-  if (amount.length > 15) return 'longest';
-  return amount.length > 11 ? 'long' : 'short';
 }
 
 const FLASH_MS = 2400;
@@ -203,15 +193,15 @@ export function DetailsStep({
           <p className='mt-0.5 text-identity-meta wrap-anywhere text-ink-quiet'>
             {[formatBankTransactionDate(transaction.date), account].filter(Boolean).join(' · ')}
           </p>
-          <p
-            data-testid='transaction-amount'
-            className={cn(
-              'my-5 font-display whitespace-nowrap tabular-nums',
-              FIGURE_SIZE[figureLength(amount)],
-              Number(transaction.amount) > 0 && !movement ? 'text-positive' : 'text-ink',
-            )}
-          >
-            {amount}
+          <p className='@container my-5 flex w-full max-w-figure justify-center'>
+            <Figure
+              size='figure'
+              longest={{text: amount}}
+              data-testid='transaction-amount'
+              className={Number(transaction.amount) > 0 && !movement ? 'text-positive' : 'text-ink'}
+            >
+              {amount}
+            </Figure>
           </p>
         </div>
         <div className={PROPERTIES}>
@@ -492,7 +482,7 @@ function DetailsBones() {
         </span>
         <Bone className='w-40 text-identity' />
         <Bone className='mt-0.5 w-32 text-identity-meta' />
-        <Bone className={cn('my-5 w-36', FIGURE_SIZE.short)} />
+        <Bone className={'my-5 w-36 text-figure wide:text-figure-wide'} />
       </div>
       <div className={PROPERTIES}>
         {['w-16', 'w-8', 'w-9', 'w-14'].map((label) => (

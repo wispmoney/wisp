@@ -259,10 +259,16 @@ export const brokenAmounts = (scope: Page | Locator) =>
     (root, wholePage) =>
       Array.from(
         root.querySelectorAll<HTMLElement>(
-          wholePage ? 'main .numeric, [role="dialog"] .numeric' : '.numeric',
+          wholePage
+            ? 'main .numeric, main .figure, [role="dialog"] .numeric, [role="dialog"] .figure'
+            : '.numeric, .figure',
         ),
       )
-        .filter((element) => element.offsetParent !== null && element.children.length === 0)
+        .filter(
+          (element) =>
+            element.offsetParent !== null &&
+            (element.children.length === 0 || element.matches('span.figure')),
+        )
         .filter((element) => !element.closest('svg'))
         // Browsers: a field's value scrolls inside it rather than wrapping.
         .filter((element) => !(element instanceof HTMLInputElement))

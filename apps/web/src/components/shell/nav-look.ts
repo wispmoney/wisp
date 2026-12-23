@@ -11,7 +11,7 @@ export const NAV_ITEM = cn(
   'relative flex min-w-0 cursor-pointer items-center justify-center font-text text-ink-quiet',
   'transition-[color,scale,opacity] duration-press hit-area press hover:text-action',
   'max-wide:h-tab max-wide:flex-col max-wide:gap-0.5 max-wide:rounded-tab max-wide:text-tab max-wide:[--text-tab:var(--text-tab-fit)]',
-  'wide:h-full wide:gap-2 wide:rounded-focus wide:text-nav wide:text-ink-soft',
+  'wide:h-full wide:[--spacing-focus-offset:var(--spacing-focus-inset)] wide:gap-2 wide:rounded-focus wide:text-nav wide:text-ink-soft',
   'aria-[current=page]:text-action max-wide:aria-[current=page]:bg-tab-current max-wide:aria-[current=page]:font-current',
   'wide:aria-[current=page]:before:absolute wide:aria-[current=page]:before:inset-x-0 wide:aria-[current=page]:before:-bottom-px wide:aria-[current=page]:before:h-0.5 wide:aria-[current=page]:before:rounded-xs wide:aria-[current=page]:before:bg-action',
 );

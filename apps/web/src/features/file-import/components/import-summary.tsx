@@ -12,7 +12,7 @@ import {
   ImportedFilesTile,
 } from '@/features/banking/components/account-tiles';
 import {BankLogo} from '@/features/banking/components/bank-logo';
-import {accountSubline} from '@/features/banking/utils/bank-account-name';
+import {accountSubline, besideName} from '@/features/banking/utils/bank-account-name';
 import {cn} from '@/utils/cn';
 
 import {
@@ -169,18 +169,15 @@ function ImportAccounts({
       {summary.accounts.map((account) => {
         const match = known.get(account.id);
         const name = importAccountName(account, known);
-        const subline = match ? accountSubline(match.account) : '';
-        const detail = [
+        const detail = besideName(name, [
           account.created && 'New account',
-          subline,
+          match && accountSubline(match.account, name),
           !nameEndsWithCurrency(name, account.currency) && account.currency,
           match &&
             (match.synced
               ? match.connection.aspspName
               : match.account.bankName?.trim() || UNKNOWN_BANK),
-        ]
-          .filter(Boolean)
-          .join(' · ');
+        ]);
         return (
           <li
             key={account.id}

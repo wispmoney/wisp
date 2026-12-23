@@ -590,7 +590,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('backgroundColor', COLOURS.tint), paint('color', ACTION)),
     },
     {sample: 'nav-hover', ...paint('color', ACTION)},
-    {sample: 'nav-focus', part: '::after', ...FOCUS},
+    {sample: 'nav-focus', part: '::after', ...FOCUS, wide: FOCUS_INSIDE.wide},
     {sample: 'nav-press', ...PRESS},
     {
       sample: 'profile-focus',
@@ -722,6 +722,22 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {fontSize: 38.19},
       wide: {fontSize: 41.89},
     },
+    {
+      sample: 'total-fitted',
+      part: ':scope > span',
+      both: {width: 150.06, height: 31.92, fontSize: 27.53},
+    },
+    {
+      sample: 'figure-pair',
+      part: ':scope > :last-child',
+      both: {width: 154.59, paddingLeft: 20.16},
+    },
+    {
+      sample: 'figure-pair-wrapped',
+      part: ':scope > :last-child',
+      both: {width: 176, paddingLeft: 0},
+    },
+    {sample: 'hold-room', both: {width: 176, height: 86.44}},
     {
       sample: 'section-heading',
       part: 'h2',
@@ -874,6 +890,20 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('backgroundColor', TRANSPARENT),
     },
     {sample: 'choice-many', part: ':scope > span:first-child', both: {width: 32, height: 32}},
+    {sample: 'choice-long', both: {width: 256, height: 58.06}, wide: {height: 55.22}},
+    {
+      sample: 'choice-step',
+      both: {height: 51, fontSize: 15.36},
+      wide: {height: 44, fontSize: 14.4},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'choice-step',
+      part: ':scope > span > span:last-child',
+      both: {height: 17.27, fontSize: 12.8},
+      ...paint('color', ACTION),
+    },
+    {sample: 'choice-step-wrapped', both: {width: 256, height: 86.83}, wide: {height: 85.41}},
   ],
   'Search field': [
     {
@@ -1316,7 +1346,10 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-cells', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
     {sample: 'row-picked', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
     {sample: 'row-line', part: ':scope > div', both: {height: 64}, wide: {height: 51}},
-    {sample: 'page-columns', part: ':scope > div', wide: {columnGap: 38.4}},
+    {sample: 'page-columns', part: ':scope > div > div', wide: {columnGap: 38.4}},
+    {sample: 'group-heading-wrapped', both: {height: 46.02}, wide: {height: 43.69}},
+    {sample: 'row-cells-long', both: {height: 64}, wide: {height: 51}},
+    {sample: 'row-cells-long', part: '[data-sample=row-account-long]', wide: {height: 33.59}},
   ],
   'Filter chip and filter button': [
     {
@@ -1363,16 +1396,25 @@ export const RING_TRACES_FILL: [fill: string, ring: string][] = [
 
 export type Placed = [left: number, top: number, width: number, height: number];
 
-const narrowRow = (width: number, amount: number): Record<string, Placed> => ({
+const narrowRow = (width: number, amount: number, date: number): Record<string, Placed> => ({
   row: [0, 0, width, 64],
   mark: [0, 13, 39, 39],
-  title: [47, 13, width - amount - 55, 18],
+  title: [47, 14, width - amount - 55, 18],
   amount: [width - amount, 13, amount, 19],
-  date: [47, 36, width - 47, 15],
-  detail: [53, 35, width - 53, 16],
+  date: [47, 36, date, 15],
+  detail: [53 + date, 35, width - 53 - date, 16],
 });
 
 export const NARROW_ROW = {
-  'row-dated': {250: narrowRow(218, 59), 300: narrowRow(268, 59)},
-  'row-dated-long': {250: narrowRow(218, 113), 300: narrowRow(268, 113)},
+  'row-dated': {250: narrowRow(218, 59, 44), 300: narrowRow(268, 59, 44)},
+  'row-dated-long': {
+    250: {
+      ...narrowRow(218, 113, 76),
+      title: [47, 4, 171, 18],
+      amount: [105, 22, 113, 19],
+      date: [47, 45, 76, 15],
+      detail: [129, 44, 89, 16],
+    },
+    300: narrowRow(268, 113, 76),
+  },
 };

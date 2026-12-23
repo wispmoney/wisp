@@ -226,11 +226,16 @@ const WIDTHS = [
 async function openWorstCase(
   page: Page,
   bankData: (data: TestBankDataRequest) => Promise<TestBankDataResponse>,
-  {width, theme, path = '/transactions'}: {width: number; theme: 'light' | 'dark'; path?: string},
+  {
+    width,
+    theme,
+    path = '/transactions',
+    now = TODAY,
+  }: {width: number; theme: 'light' | 'dark'; path?: string; now?: Date},
 ) {
   await storeTheme(page, theme);
   await seedWorstCase(page, bankData);
-  await page.clock.setFixedTime(TODAY);
+  await page.clock.setFixedTime(now);
   await page.setViewportSize({width, height: 900});
   await page.goto(path);
   await expectTheme(page, theme);
@@ -245,9 +250,14 @@ const cutOff = (totals: Element[]) =>
       const box = total.getBoundingClientRect();
       const heading = total.closest('[data-group-heading]')!.getBoundingClientRect();
       const title = total.closest('[data-group-heading]')!.querySelector('h2')!;
-      return box.right > heading.right + 0.5 || box.left < title.getBoundingClientRect().right;
+      const day = title.getBoundingClientRect();
+      const over = box.top < day.bottom - 1 && box.left < day.right;
+      return box.right > heading.right + 0.5 || over;
     })
     .map((total) => total.textContent);
+
+const cutDates = (days: Element[]) =>
+  days.filter((day) => day.scrollWidth > day.clientWidth + 1).map((day) => day.textContent);
 
 const totalsText = async ({totals}: ReturnType<typeof transactionList>) =>
   (await totals.count()) ? visibleText(totals) : '';
@@ -390,17 +400,74 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 for (const width of [390, 320])
-  test(`at ${width}px and 150% text the worst-case rows, their amounts and the day totals stay whole`, async ({
+  test(`at ${width}px and 150% text the worst-case rows, their amounts, the days and their totals stay whole`, async ({
     page,
     bankData,
   }) => {
     test.slow();
-    const list = await openWorstCase(page, bankData, {width, theme: 'light'});
+    const list = await openWorstCase(page, bankData, {
+      width,
+      theme: 'light',
+      now: new Date('2026-11-20T12:00:00.000Z'),
+    });
     await expect(list.dayTotals).toHaveText(['Day total +€86,419,753.20', 'Day total €0.00']);
+    await expect(list.dayHeadings).toHaveText([/10 Nov$/, /9 Nov$/]);
     await atLargeText(page, async () => {
       await expectNoHorizontalOverflow(page);
       expect(await list.dayTotals.evaluateAll(cutOff)).toEqual([]);
+      expect(await list.dayHeadings.evaluateAll(cutDates)).toEqual([]);
       for (const {fits, amountWhole} of await rowSizes(page))
         expect({fits, amountWhole}).toEqual({fits: true, amountWhole: true});
+    });
+  });
+
+for (const width of [390, 320])
+  test(`at ${width}px and 150% text a found row with a nine-digit amount shows its icon, name, category and whole amount apart`, async ({
+    page,
+    bankData,
+  }) => {
+    await bankData({
+      accounts: [
+        {
+          transactions: [
+            {
+              amount: '-123456789.12',
+              bookingDate: '2026-11-09',
+              description: 'Example Market',
+              category: 'GROCERIES',
+            },
+          ],
+        },
+      ],
+    });
+    await page.clock.setFixedTime(TODAY);
+    await page.setViewportSize({width, height: 900});
+    await page.goto('/transactions?search=Example');
+    const {root, open, tile, amount} = transactionRow(page, 'Example Market');
+    await expect(amount).toHaveText('-€123,456,789.12');
+    await atLargeText(page, async () => {
+      const parts = await Promise.all(
+        [
+          tile,
+          open.locator('.truncate').filter({hasText: 'Example Market'}).first(),
+          open.getByText('Groceries', {exact: true}).filter({visible: true}).first(),
+          amount,
+        ].map(boxOf),
+      );
+      const touching = parts.flatMap((a, index) =>
+        parts
+          .slice(index + 1)
+          .filter(
+            (b) =>
+              a.x < b.x + b.width &&
+              b.x < a.x + a.width &&
+              a.y < b.y + b.height - 2 &&
+              b.y < a.y + a.height - 2,
+          ),
+      );
+      expect(touching).toEqual([]);
+      for (const {width: shown} of parts) expect(shown).toBeGreaterThanOrEqual(30);
+      expect(await brokenAmounts(root)).toEqual([]);
+      await expectNoHorizontalOverflow(page);
     });
   });

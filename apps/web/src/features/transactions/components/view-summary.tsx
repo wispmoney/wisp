@@ -3,6 +3,7 @@ import type {BankTransactionTotals} from '@wisp/contracts';
 import {ArrowDownUp, ChevronDown, Download} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
+import {Figure} from '@/components/core/figure';
 import {IconButton} from '@/components/core/icon-button';
 import {Row, RowLine} from '@/components/core/row';
 import {SectionHeading} from '@/components/core/section-heading';
@@ -10,6 +11,7 @@ import type {BankTransactionFilterParams} from '@/features/banking/types/bank-tr
 import {formatMoney, toCents} from '@/features/dashboard/utils/money';
 import {missingAmountsLabel} from '@/features/reporting-currency/utils/currency-names';
 import {cn} from '@/utils/cn';
+import {longestOf} from '@/utils/figure-text';
 
 import {useExportView} from '../hooks/use-export-view';
 import {countLabel, signedAmount} from '../utils/lines';
@@ -45,9 +47,9 @@ export function MetaSummary({
   const only = cashFlows?.length === 1 ? cashFlows[0] : undefined;
   const figure = () => {
     if (!currency) return null;
-    if (only === 'SPENDING') return `Spent ${formatMoney(totals.spending, currency)}`;
-    if (only === 'INCOME') return `Received ${formatMoney(totals.income, currency)}`;
-    return `Left over ${signedAmount(Number(totals.net), currency)}`;
+    if (only === 'SPENDING') return {label: 'Spent', text: formatMoney(totals.spending, currency)};
+    if (only === 'INCOME') return {label: 'Received', text: formatMoney(totals.income, currency)};
+    return {label: 'Left over', text: signedAmount(Number(totals.net), currency)};
   };
   const money = figure();
   return (
@@ -56,7 +58,12 @@ export function MetaSummary({
       {money && (
         <>
           {' · '}
-          <b className='inline-block font-semibold whitespace-nowrap text-ink'>{money}</b>
+          <b className='font-semibold text-ink'>
+            {money.label}{' '}
+            <Figure size='meta' longest={money}>
+              {money.text}
+            </Figure>
+          </b>
         </>
       )}
     </span>
@@ -89,6 +96,17 @@ export function ViewTotals({
   const dimmed = inactive && 'opacity-50';
   const currency = totals?.baseCurrency ?? null;
   const money = (value: string) => (currency ? formatMoney(value, currency) : '');
+  const figures = totals && {
+    SPENDING: money(totals.spending),
+    INCOME: money(totals.income),
+    net: currency ? signedAmount(Number(totals.net), currency) : '',
+  };
+  const longest = longestOf(Object.values(figures ?? {}).map((text) => ({text})));
+  const figure = (key: 'SPENDING' | 'INCOME' | 'net') => (
+    <Figure size='amount' longest={longest}>
+      {figures?.[key]}
+    </Figure>
+  );
   return (
     <section
       aria-labelledby='view-totals-heading'
@@ -107,22 +125,19 @@ export function ViewTotals({
           />
         }
       />
-      <ul className={cn('flex flex-col', dimmed)}>
+      <ul className={cn('@container flex flex-col', dimmed)}>
         {FLOWS.map(({cashFlow, label}) => (
           <li key={cashFlow}>
             <Row
               onClick={() => onFlow(cashFlow)}
               title={label}
-              value={totals ? money(cashFlow === 'SPENDING' ? totals.spending : totals.income) : ''}
+              value={figure(cashFlow)}
               incoming={cashFlow === 'INCOME' && totals !== undefined && toCents(totals.income) > 0}
             />
           </li>
         ))}
         <li>
-          <RowLine
-            title='Left over'
-            value={totals && currency ? signedAmount(Number(totals.net), currency) : ''}
-          />
+          <RowLine title='Left over' value={figure('net')} />
         </li>
       </ul>
       {totals && (

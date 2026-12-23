@@ -41,7 +41,10 @@ const touchingFigures = (table: Locator) =>
       });
       return cells
         .slice(1)
-        .filter(({box}, index) => box.left - cells[index].box.right < 4)
+        .filter(({box}, index) => {
+          const before = cells[index].box;
+          return box.top < before.bottom - 4 && box.left - before.right < 4;
+        })
         .map(({text}) => text);
     }),
   );
@@ -178,6 +181,7 @@ for (const {width, height} of [
     await expect(delta).toContainText('Rent and Utilities counts from 13 Oct');
     await expectLoaded(page);
     await atLargeText(page, async () => {
+      await chart.focus();
       const top = (await boxOf(chart)).y;
       expect(await splitFigures(page.getByRole('main'))).toEqual([]);
       const dates = await visibleDates(chart);
@@ -185,8 +189,7 @@ for (const {width, height} of [
       expect(dates[0].text).toBe('1 Oct');
       expect(dates[dates.length - 1].text).toBe('19 Oct');
       for (const [index, date] of dates.slice(1).entries())
-        expect(date.left, date.text).toBeGreaterThan(dates[index].right + 2);
-      await chart.focus();
+        expect(date.left, date.text).toBeGreaterThan(dates[index].right + 6);
       await page.keyboard.press('ArrowRight');
       await expect(delta).toHaveText('No data for 15 October');
       expect(layoutShifts(top, (await boxOf(chart)).y)).toEqual([]);

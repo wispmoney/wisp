@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {type ReactNode, useLayoutEffect, useRef} from 'react';
 
+import {MoneyWords} from '@/components/core/figure';
 import {NoteLine} from '@/components/shared/note-line';
 import {PageSection, SectionRows} from '@/components/shared/page-section';
 import {SECTION_ROW_LINK} from '@/components/shared/section-heading';
@@ -53,7 +54,7 @@ export function StandsOut({standsOut, now}: {standsOut: StandsOutResponse; now: 
                   title={title}
                   detail={
                     <>
-                      {detail}
+                      <MoneyWords size='body-small'>{detail}</MoneyWords>
                       <OneOffCategory item={item} />
                     </>
                   }

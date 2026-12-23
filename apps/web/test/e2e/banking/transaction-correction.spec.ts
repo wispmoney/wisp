@@ -169,6 +169,16 @@ for (const width of [250, 320, 390])
           .map((part) => part.textContent),
       );
       expect(cut).toEqual([]);
+      const broken = await details.similar.getByText('Uncategorized').evaluateAll((lines) =>
+        lines.flatMap((line) =>
+          [...line.childNodes].filter((words) => {
+            const range = document.createRange();
+            range.selectNodeContents(words);
+            return words.textContent === 'Uncategorized' && range.getClientRects().length > 1;
+          }),
+        ),
+      );
+      expect(broken).toHaveLength(0);
       await expectNoHorizontalOverflow(page);
     });
   });

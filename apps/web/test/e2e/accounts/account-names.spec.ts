@@ -3,9 +3,11 @@ import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {OCTOBER_NOW} from '../../data/home-bank-data.data';
 import {
+  accountsPage,
   expect,
   filterPanel,
   home,
+  paymentDetails,
   rowParts,
   test,
   transactionDetails,
@@ -13,6 +15,7 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {atLargeText, expectLoaded} from '../../utils/layout';
+import {paymentPath} from '../../utils/payment-details';
 import {openBankDetails} from '../../utils/transaction-details';
 import {filterChip} from '../../utils/transaction-filters';
 
@@ -95,6 +98,53 @@ test('an account has one name on Home, its row, the filter, its chip and its det
   );
   await openBankDetails(page);
   await expect(transactionDetails(page).bankFact('Account')).toHaveText(NAMES['Example Shop 5']);
+});
+
+test('an account keeps that name on Accounts, its panel, the question before removing it, its import reminder and a payment in Upcoming, with nothing repeated below it', async ({
+  page,
+  bankData,
+}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const card = {name: HOLDER, bankName: 'Other Bank', maskedIdentifier: 'NL** **** **** 4317'};
+  await bankData({
+    statementFiles: true,
+    accounts: [
+      {...card, cashAccountType: 'CARD', importedAt: '2026-10-01T10:00:00.000Z'},
+      {
+        ...card,
+        cashAccountType: 'SVGS',
+        maskedIdentifier: 'NL** **** **** 4300',
+        importedAt: '2026-10-01T10:00:00.000Z',
+      },
+    ],
+  });
+  const {bankAccounts} = await bankData({
+    bankName: 'Example Bank',
+    accounts: [account('Example Shop 1', {cashAccountType: 'CARD'})],
+  });
+  const names = {
+    synced: 'Example Bank · A. Example',
+    card: 'Other Bank · A. Example · Card',
+    savings: 'Other Bank · A. Example · Savings',
+  };
+  await page.goto('/accounts');
+  const accounts = accountsPage(page);
+  const row = accounts.account(names.savings);
+  await expect(row).toContainText('••4300');
+  await expect(row.getByText(/Savings/).filter({visible: true})).toHaveCount(1);
+  await expect(accounts.account(names.synced)).toHaveText(/^Example Bank · A\. Example ?Card/);
+  await row.click();
+  await expect(accounts.panel.getByText(names.savings, {exact: true})).toBeVisible();
+  await accounts.panel.getByRole('button', {name: 'Remove account'}).click();
+  await expect(accounts.removal).toContainText(names.savings);
+
+  await page.goto('/settings/notifications');
+  const emails = page.getByRole('region', {name: 'Emails'});
+  for (const name of [names.card, names.savings])
+    await expect(emails.getByRole('switch', {name, exact: true})).toBeVisible();
+
+  await page.goto(await paymentPath(page, bankData, bankAccounts[0].transactionIds[0]));
+  await expect(paymentDetails(page).property('Paid from')).toHaveText(`Paid from${names.synced}`);
 });
 
 const cutChoices = (page: Page) =>

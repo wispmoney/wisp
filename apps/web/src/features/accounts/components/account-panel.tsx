@@ -27,6 +27,7 @@ import {Button} from '@/components/ui/button';
 import {fieldVariants} from '@/components/ui/field';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
+import {useAccountName} from '@/features/banking/api/use-account-names';
 import {useTransactionPages} from '@/features/banking/api/use-transaction-pages';
 import {ACCOUNT_TILE, AccountTypeIcon} from '@/features/banking/components/account-tiles';
 import {TransactionListRow} from '@/features/banking/components/transaction-list-row';
@@ -137,6 +138,8 @@ function AccountProperties({
   const balance = accountBalance(account);
   const figure = balance && formatCurrency(balance.amount, balance.currency);
   const bank = accountBankName(account);
+  const name = useAccountName()(account);
+  const detail = accountDetail(account, name);
   const transactions = useAccountTransactions(account.id);
   const own = (imports ?? []).filter((summary) =>
     summary.accounts.some(({id}) => id === account.id),
@@ -160,13 +163,13 @@ function AccountProperties({
             <AccountTypeIcon type={account.cashAccountType} />
           </span>
         }
-        title={renderTitle(<PropertyTitle>{accountName(account)}</PropertyTitle>)}
+        title={renderTitle(<PropertyTitle>{name}</PropertyTitle>)}
         caption={
           <span className='flex flex-wrap'>
             <span className='max-w-full truncate' title={bank}>
               {bank}
             </span>
-            <span>{`\u00a0· ${accountDetail(account)}`}</span>
+            {detail && <span>{`\u00a0· ${detail}`}</span>}
           </span>
         }
       />
@@ -345,7 +348,7 @@ function HideSetting({account, connection}: {account: BankAccount; connection: B
   const {updateBankAccount, isPending, variables} = useUpdateBankAccount();
   const hiding = isPending && variables?.isHidden !== undefined;
   const hidden = hiding ? !!variables?.isHidden : account.isHidden;
-  const name = accountName(account);
+  const name = useAccountName()(account);
   return (
     <SwitchRow
       flush
@@ -478,7 +481,7 @@ function RecentTransactions({
           <li key={transaction.id}>
             <TransactionListRow
               transaction={transaction}
-              flush
+              inset='flush'
               link={{
                 to: '/transactions',
                 search: {bankAccountIds: [account.id], transactionId: transaction.id},

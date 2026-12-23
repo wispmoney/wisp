@@ -91,12 +91,12 @@ export function ReviewStep({
               disabled={phase === 'checking' || phase === 'unreachable'}
               onCheckedChange={(on) => toggle(row.id, on)}
             >
-              <span className='flex min-w-0 items-baseline gap-3'>
-                <span className='min-w-0 flex-1 wrap-anywhere'>
+              <span className='flex min-w-0 flex-wrap items-baseline justify-between gap-x-3'>
+                <span className='min-w-0 wrap-anywhere'>
                   {shortDate(row.date, true)} ·{' '}
                   {row.category ? formatBankTransactionCategory(row.category) : 'Uncategorized'}
                 </span>
-                <span className='shrink-0 tabular-nums'>
+                <span className='ml-auto whitespace-nowrap tabular-nums'>
                   {signedAmount(Number(row.amount), row.currency)}
                 </span>
               </span>

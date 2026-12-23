@@ -36,7 +36,7 @@ export function HomePage() {
   return (
     <PageFrame className='my-6 has-data-framed-title:mt-0'>
       <h1 className='sr-only'>Home</h1>
-      <PageHeader className='[--page-inset:var(--spacing-edge)] wide:hidden'>
+      <PageHeader wrap className='[--page-inset:var(--spacing-edge)] max-md:pt-0 wide:hidden'>
         <BalanceButton connections={bankConnections?.filter(isConnectedBank)} now={now} />
         <AddDataButton className='ml-auto' />
         <ProfileButton className='wide:hidden' />

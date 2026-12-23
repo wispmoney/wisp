@@ -9,9 +9,10 @@ export function LatestTransactions({transactions}: {transactions: BankTransactio
     <PageSection title='Latest transactions' aside={<AllTransactionsLink />}>
       <SectionRows>
         {transactions.map((transaction) => (
-          <li key={transaction.id} className='-mx-bleed *:px-bleed'>
+          <li key={transaction.id}>
             <TransactionListRow
               transaction={transaction}
+              inset='bleed'
               link={{to: '/transactions', search: {transactionId: transaction.id}}}
             />
           </li>

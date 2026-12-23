@@ -25,7 +25,7 @@ import {SearchField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
 import {ListEnd} from '@/components/core/list-end';
 import {Menu, MenuItem} from '@/components/core/menu';
-import {PageColumns} from '@/components/core/page-columns';
+import {PageColumns, PageFrame} from '@/components/core/page-columns';
 import {RowBones} from '@/components/core/row-bones';
 import {useNotice} from '@/components/core/use-notice';
 import {useWide} from '@/components/core/use-wide';
@@ -485,7 +485,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         <div
           inert={picking || undefined}
           className={cn(
-            'flex min-h-meta flex-wrap items-center gap-x-3 font-text text-meta text-ink-quiet',
+            '@container flex min-h-meta flex-wrap items-center gap-x-3 font-text text-meta text-ink-quiet',
             picking && 'opacity-80',
           )}
         >
@@ -561,7 +561,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <div
         ref={setDetailsHost}
         data-testid='bank-transaction-inspector'
-        className={transactionId ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}
+        className={transactionId ? 'flex max-h-side-height min-h-0 flex-1 flex-col' : 'hidden'}
       />
       {totalsSide}
     </>
@@ -570,11 +570,13 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   return (
     <>
       <LoadingBar isPending={pages.isPlaceholderData} />
-      <PageColumns
-        main={main()}
-        side={side || undefined}
-        sideLabel={transactionId ? 'Transaction details' : 'In this view'}
-      />
+      <PageFrame>
+        <PageColumns
+          main={main()}
+          side={side || undefined}
+          sideLabel={transactionId ? 'Transaction details' : 'In this view'}
+        />
+      </PageFrame>
       <FiltersLayer
         key={layer.run}
         open={layer.open}

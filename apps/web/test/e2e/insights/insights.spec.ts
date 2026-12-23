@@ -108,6 +108,9 @@ test('a year’s spending adds up its transactions, and a category’s page open
     /^Uncategorized.*€42/,
     /^Eating out.*€4/,
   ]);
+  await expect(
+    categories.getByRole('listitem').nth(1).locator('svg.lucide-circle-question-mark'),
+  ).toHaveCount(1);
   await categories.getByRole('listitem').first().getByRole('link').click();
   await expect(page).toHaveURL('/trends/categories/GROCERIES?period=2026');
   const figures = page.getByRole('main').getByRole('definition');

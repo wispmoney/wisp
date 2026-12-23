@@ -27,6 +27,7 @@ import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils
 import {PANEL_CHART_HEIGHTS} from '@/features/dashboard/utils/panel-chart-heights';
 import {MerchantPanelButtons} from '@/features/merchants/components/merchant-detail';
 import {cn} from '@/utils/cn';
+import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
 import {useListedTransactions} from '../api/use-listed-transactions';
@@ -236,14 +237,7 @@ export function RecurringSeriesDetail({
             className='-mx-4 mt-1 divide-y divide-border/60'
             // TanStack Router: a Link skips its navigation for a click whose default is already prevented.
             onClickCapture={(event) => {
-              if (
-                event.button !== 0 ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              )
-                return;
+              if (opensNewTab(event)) return;
               const id =
                 event.target instanceof Element &&
                 event.target.closest('li')?.getAttribute('data-transaction-id');
@@ -256,7 +250,7 @@ export function RecurringSeriesDetail({
               <li key={transaction.id} data-transaction-id={transaction.id}>
                 <TransactionListRow
                   transaction={transaction}
-                  flush
+                  inset='flush'
                   link={{
                     to: '/transactions',
                     search: {recurringSeriesKey: series.key, transactionId: transaction.id},

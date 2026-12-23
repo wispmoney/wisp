@@ -2,6 +2,7 @@ import {useQuery} from '@tanstack/react-query';
 import type {BankConnection} from '@wisp/contracts';
 import {Fragment, type ReactNode, useEffect, useMemo, useState} from 'react';
 
+import {PageColumns} from '@/components/core/page-columns';
 import {useWide} from '@/components/core/use-wide';
 import {PageSection, SectionSkeleton} from '@/components/shared/page-section';
 import {LoadErrorState} from '@/components/shared/state-message';
@@ -161,34 +162,37 @@ export function HomeSections({
   };
 
   return (
-    <div className='wide:grid wide:grid-cols-[minmax(0,1.75fr)_minmax(var(--spacing-side),1fr)] wide:gap-columns wide:pt-9'>
-      <div className='flex min-w-0 flex-col gap-8'>
-        {!wide && failure && !connections && (
-          <LoadFailed title="Couldn't load your balance" failure={failure} />
-        )}
-        {band ?? (
-          <SpendingPanel
-            today={today}
-            search={search}
-            pace={pace}
-            shown={known ? reading.shown : undefined}
-            unscoped={search.accounts && all.pace}
-            reachable={reachable}
-            failure={spendingFailure}
-            names={names}
-          />
-        )}
-        {layout.order
-          .filter((key) => !layout.hidden.includes(key))
-          .map((key) => (
-            <Fragment key={key}>{sections[key]}</Fragment>
-          ))}
-        <ArrangeHome layout={layout} onChange={setLayout} />
-      </div>
-      <aside className='max-wide:hidden wide:sticky wide:top-6 wide:self-start wide:border-l wide:border-rule wide:pl-columns'>
+    <PageColumns
+      className='wide:pt-3'
+      main={
+        <div className='flex flex-col gap-8 wide:pt-6'>
+          {!wide && failure && !connections && (
+            <LoadFailed title="Couldn't load your balance" failure={failure} />
+          )}
+          {band ?? (
+            <SpendingPanel
+              today={today}
+              search={search}
+              pace={pace}
+              shown={known ? reading.shown : undefined}
+              unscoped={search.accounts && all.pace}
+              reachable={reachable}
+              failure={spendingFailure}
+              names={names}
+            />
+          )}
+          {layout.order
+            .filter((key) => !layout.hidden.includes(key))
+            .map((key) => (
+              <Fragment key={key}>{sections[key]}</Fragment>
+            ))}
+          <ArrangeHome layout={layout} onChange={setLayout} />
+        </div>
+      }
+      side={
         <BalanceColumn connections={known ? connections : undefined} failure={failure} now={now} />
-      </aside>
-    </div>
+      }
+    />
   );
 }
 

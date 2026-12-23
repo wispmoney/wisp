@@ -6,7 +6,7 @@ import {cn} from '@/utils/cn';
 import {PhoneFrameTop} from './phone-frame';
 
 const PAGE_HEADER =
-  'flex h-12 items-center gap-2 bg-background px-(--page-inset) max-md:min-w-0 max-md:flex-1 max-sm:gap-1 md:-mx-(--page-inset) md:-mt-2.75 md:border-b md:border-transparent md:pt-px';
+  'flex h-12 items-center gap-2 bg-background px-(--page-inset) max-md:min-w-0 max-md:flex-1 max-sm:gap-1 md:-mx-(--page-inset) md:-mt-2.75 md:border-b md:border-transparent md:pt-px max-md:[--spacing-focus-offset:var(--spacing-focus-inset)]';
 
 const PINNED_PAGE_HEADER =
   'transition-colors duration-200 motion-reduce:transition-none lg:sticky lg:top-0 lg:z-20 lg:data-stuck:border-border [@media(max-height:30rem)]:static';

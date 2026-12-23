@@ -15,7 +15,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from '@/components/ui/responsive-dialog';
-import {accountName} from '@/features/banking/utils/bank-account-name';
+import {useAccountName} from '@/features/banking/api/use-account-names';
 import {plural} from '@/features/file-import/utils/import-format';
 import {wasToasted} from '@/utils/api';
 
@@ -55,7 +55,7 @@ function RemoveStep({
   onRemoved,
   onClose,
 }: RemoveStepProps & {onClose: () => void}) {
-  const name = accountName(account);
+  const name = useAccountName()(account);
   const [failure, setFailure] = useState<'remove' | 'hide' | null>(null);
   const {removeBankAccount, isPending: isRemoving} = useRemoveBankAccount();
   const isPending =

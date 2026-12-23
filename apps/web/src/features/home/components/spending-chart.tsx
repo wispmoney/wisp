@@ -3,6 +3,8 @@ import {type KeyboardEvent, type PointerEvent, useId, useLayoutEffect, useRef} f
 import {useWide} from '@/components/core/use-wide';
 import {cn} from '@/utils/cn';
 
+import {useChartDates} from '../hooks/use-chart-dates';
+import {dateShift} from '../utils/chart-dates';
 import {PLOT_HEIGHT, PLOT_WIDTH, chartScale, runsOf, smoothPath} from '../utils/chart-scale';
 import type {SpendingDay} from '../utils/spending-days';
 import {axisMoney, dayLabel} from '../utils/spending-words';
@@ -44,6 +46,8 @@ export function SpendingChart({
   });
   const {ticks, x, y} = chartScale(days);
   const count = days.length;
+  const dates = useRef<HTMLDivElement>(null);
+  const shownDates = useChartDates(dates, days.map(({date}) => date).join(), wide ? 5 : 3);
   const day = days[at];
   const pick = (clientX: number) => {
     const box = plot.current!.getBoundingClientRect();
@@ -126,18 +130,6 @@ export function SpendingChart({
       .map((entry, offset) => ({index: run.from + offset, cents: value(entry) ?? 0}));
   const usualRuns = runsOf(days, (entry) => entry.usual !== null);
   const step = count <= 1 ? PLOT_WIDTH : PLOT_WIDTH / (count - 1);
-  const last = count - 1;
-  const spread = (gaps: number, className: string) =>
-    Array.from({length: Math.min(gaps, last) - 1}, (_, i) => ({
-      index: Math.round(((i + 1) * last) / Math.min(gaps, last)),
-      className: cn('-translate-x-1/2', className),
-    }));
-  const dates = [
-    {index: 0, className: last === 0 ? '-translate-x-full' : ''},
-    ...spread(wide ? 5 : 3, '@max-chart-dates:hidden'),
-    ...(wide ? [] : spread(2, 'hidden @min-chart-middle:@max-chart-dates:inline')),
-    ...(last > 0 ? [{index: last, className: '-translate-x-full'}] : []),
-  ];
   const left = (index: number) => `${(x(index) / PLOT_WIDTH) * 100}%`;
   const top = (cents: number) => `${(y(cents) / PLOT_HEIGHT) * 100}%`;
   const reading = day?.through ?? null;
@@ -274,16 +266,24 @@ export function SpendingChart({
           ))}
         </svg>
         <div
+          ref={dates}
           aria-hidden
-          className='@container absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] text-tick text-ink-quiet'
+          data-testid='chart-dates'
+          className='absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] text-tick text-ink-quiet'
         >
-          {dates.map(({index, className}, i) => (
+          {days.map(({date}, index) => (
             <span
-              key={i}
-              className={cn('absolute whitespace-nowrap', className)}
-              style={{left: left(index)}}
+              key={date}
+              className={cn(
+                'absolute whitespace-nowrap',
+                !shownDates.includes(index) && 'invisible',
+              )}
+              style={{
+                left: left(index),
+                translate: `${-100 * dateShift(index, count)}%`,
+              }}
             >
-              {dayLabel(days[index].date)}
+              {dayLabel(date)}
             </span>
           ))}
         </div>

@@ -15,6 +15,7 @@ import {useCurrentAccountId} from '@/hooks/use-current-account';
 import {errorCode} from '@/utils/api';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
+import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {useGetBankTransaction} from '../api/use-get-bank-transaction';
 import {resolveBankTransactionDisplayTitle} from '../utils/formatters';
@@ -38,8 +39,7 @@ type BankTransactionDetailsPanelProps = {
 };
 
 function pickedTransaction(event: MouseEvent<HTMLElement>) {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-    return null;
+  if (opensNewTab(event)) return null;
   const link = event.target instanceof Element && event.target.closest('a');
   return link ? new URL(link.href).searchParams.get('transactionId') : null;
 }

@@ -1,7 +1,9 @@
 import {Clock3} from 'lucide-react';
 
 import {Button, TextLink} from '@/components/core/button';
+import {HoldRoom} from '@/components/core/hold-room';
 import {cn} from '@/utils/cn';
+import {opensNewTab} from '@/utils/opens-new-tab';
 
 import {type ScopeNotes, canLeaveOut} from '../utils/scope-notes';
 import {dayLabel} from '../utils/spending-words';
@@ -14,9 +16,6 @@ type NotesProps = {
   onLeaveOut: (rest: string[]) => void;
   onShowAll: () => void;
 };
-
-const opensNewTab = (event: React.MouseEvent) =>
-  event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
 function Notes({notes, names, onLeaveOut, onShowAll, live}: NotesProps & {live: boolean}) {
   const {chosen, through, behind, others, outOfDate} = notes;
@@ -83,17 +82,12 @@ export function SpendingNotes({
   ...rest
 }: Omit<NotesProps, 'notes'> & {shown: ScopeNotes | undefined; reachable: ScopeNotes[]}) {
   return (
-    <div className='grid grid-cols-1 *:col-start-1 *:row-start-1'>
-      {shown && (
-        <div>
-          <Notes notes={shown} live {...rest} />
-        </div>
-      )}
-      {reachable.map((notes, i) => (
-        <div key={i} aria-hidden className='invisible'>
-          <Notes notes={notes} live={false} {...rest} />
-        </div>
+    <HoldRoom
+      room={reachable.map((notes, i) => (
+        <Notes key={i} notes={notes} live={false} {...rest} />
       ))}
-    </div>
+    >
+      {shown && <Notes notes={shown} live {...rest} />}
+    </HoldRoom>
   );
 }

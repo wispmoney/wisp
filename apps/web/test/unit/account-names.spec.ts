@@ -1,7 +1,7 @@
 import type {BankAccount} from '@wisp/contracts';
 import {expect, test} from 'vitest';
 
-import {accountNames} from '../../src/features/banking/utils/bank-account-name';
+import {accountNames, accountSubline} from '../../src/features/banking/utils/bank-account-name';
 
 type Named = Parameters<typeof accountNames>[0][number];
 
@@ -65,4 +65,12 @@ test('each account among several with one name gets only the details it needs', 
     'Current account',
     'Savings',
   ]);
+});
+
+test('the line below an account’s name gives its type and last digits, except those its name already shows', () => {
+  const daily = account('a', {alias: 'Daily'});
+  expect(accountSubline(daily)).toBe('Current account · ••4300');
+  expect(accountSubline(daily, 'Daily · Current account')).toBe('••4300');
+  expect(accountSubline(daily, 'Example Bank · Daily · ••4300')).toBe('Current account');
+  expect(accountSubline(account('b', {name: null}))).toBe('••4300');
 });

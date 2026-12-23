@@ -2,6 +2,7 @@ import {Link} from '@tanstack/react-router';
 import {differenceInCalendarDays, format} from 'date-fns';
 import {ChevronRight, CircleAlert} from 'lucide-react';
 
+import {Figure} from '@/components/core/figure';
 import {PageSection, SectionLink, SectionRows} from '@/components/shared/page-section';
 import {SECTION_ROW_LINK} from '@/components/shared/section-heading';
 import {SeriesTile} from '@/features/banking/components/recurring-series-tile';
@@ -59,21 +60,20 @@ export function ComingUp({
           <li key={id} className='-mx-bleed'>
             <Link to='/upcoming' search={{series: series.key}} className={SECTION_ROW_LINK}>
               <SeriesTile series={series} />
-              <span className='col-span-2 flex min-w-0 flex-wrap items-center gap-x-3'>
+              <span className='@container col-span-2 flex min-w-0 flex-wrap items-center gap-x-3'>
                 <span className='min-w-0 flex-[1_1_6rem]'>
                   <span className='block truncate text-body'>{series.name}</span>
                   <span className='block truncate text-body-small text-muted-foreground'>
                     {when(date, today)}
                   </span>
                 </span>
-                <span
-                  className={cn(
-                    'ml-auto numeric text-body whitespace-nowrap',
-                    series.direction === 'INCOME' && 'text-success',
-                  )}
+                <Figure
+                  size='body'
+                  longest={{text: signed(series, formatAmount(series))}}
+                  className={cn('ml-auto numeric', series.direction === 'INCOME' && 'text-success')}
                 >
                   {signed(series, formatAmount(series))}
-                </span>
+                </Figure>
               </span>
             </Link>
           </li>

@@ -50,7 +50,6 @@ const twMerge = extendTailwindMerge({
           'identity',
           'figure',
           'figure-wide',
-          'figure-small',
           'property',
           'property-value',
           'target',

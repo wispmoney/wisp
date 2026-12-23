@@ -5,6 +5,7 @@ import {
   HOME_NOW,
   OCTOBER_NOW,
   homeBankData,
+  inLargeForints,
   lateSavingsHome,
   toCategorize,
   waitingToCategorize,
@@ -12,7 +13,13 @@ import {
 import {API_URL, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {holdRequests} from '../../utils/api-mocks';
-import {atLargeText, expectLoaded, expectNoHorizontalOverflow} from '../../utils/layout';
+import {
+  atLargeText,
+  boxOf,
+  brokenAmounts,
+  expectLoaded,
+  expectNoHorizontalOverflow,
+} from '../../utils/layout';
 
 test('Home ignores connections that never finished authorizing', async ({page, bankData}) => {
   await bankData({status: 'PENDING_AUTHORIZATION', syncStatus: 'IDLE', accounts: [{}]});
@@ -131,7 +138,39 @@ test.describe('Home on a phone', () => {
       await atLargeText(page, check);
     });
 
-  test('fits the screen, and the balance leaves out a hidden account', async ({page, bankData}) => {
+  for (const width of [320, 390])
+    test(`at ${width}px, also at 150% text, nine-digit forint amounts are shown whole all over Home`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height: 844});
+      await page.clock.setFixedTime(OCTOBER_NOW);
+      for (const bank of lateSavingsHome()) await bankData(inLargeForints(bank));
+      await page.goto('/');
+      const {figure, phoneBalance, dailyFigures, dailyTable} = home(page);
+      await expect(figure).toHaveText(/^HUF\s\d{2},\d{3},\d{3}$/);
+      await expect(phoneBalance).toContainText(/HUF\s\d{3},\d{3},\d{3}/);
+      await expectLoaded(page);
+      const whole = async () => {
+        expect(await brokenAmounts(page)).toEqual([]);
+        await expectNoHorizontalOverflow(page);
+      };
+      const check = async () => {
+        await whole();
+        await dailyFigures.click();
+        await expect(dailyTable).toBeVisible();
+        await whole();
+        await page.keyboard.press('Escape');
+        await expect(dailyTable).toBeHidden();
+      };
+      await check();
+      await atLargeText(page, check);
+    });
+
+  test('fits the screen, and the balance leaves out a hidden account and keeps its date whole at 150% text', async ({
+    page,
+    bankData,
+  }) => {
     const data = homeBankData();
     data.accounts.push({name: 'Example Hidden Account', balance: '900.00', hidden: true});
     await bankData(data);
@@ -140,6 +179,17 @@ test.describe('Home on a phone', () => {
     await expect(home(page).balance).toContainText('1 account · 5 Nov€24,300');
     await expectLoaded(page.getByRole('main'));
     await expectNoHorizontalOverflow(page);
+    await page.setViewportSize({width: 250, height: 844});
+    await atLargeText(page, async () => {
+      const date = home(page)
+        .phoneBalance.getByText(/·\s5\sNov$/)
+        .last();
+      const [room, words] = await date.evaluate((el) => [el.clientWidth, el.scrollWidth]);
+      expect(words).toBeLessThanOrEqual(room);
+      const [dateBox, button] = [await boxOf(date), await boxOf(home(page).phoneBalance)];
+      expect(dateBox.x + dateBox.width).toBeLessThanOrEqual(button.x + button.width);
+      await expectNoHorizontalOverflow(page);
+    });
   });
 
   async function openWaitingHome(

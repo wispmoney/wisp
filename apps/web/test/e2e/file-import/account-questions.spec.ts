@@ -96,13 +96,17 @@ test.describe('which account a statement is', () => {
     expect(sent.uploads).toHaveLength(1);
   });
 
-  async function askWhichAccount(page: Page, bankData: BankData) {
+  async function askWhichAccount(
+    page: Page,
+    bankData: BankData,
+    savingsName: TestBankAccountInput = {alias: 'Rainy day'},
+  ) {
     await bankData({
       bankName: 'Example Bank',
       bankCountry: 'NL',
       accounts: [
         {
-          alias: 'Rainy day',
+          ...savingsName,
           cashAccountType: 'SVGS',
           maskedIdentifier: 'NL** **** **** 1234',
         },
@@ -169,6 +173,19 @@ test.describe('which account a statement is', () => {
     await expect(importedTile.locator('svg.lucide-landmark')).toBeVisible();
     const continueButton = files.sheet.getByRole('button', {name: 'Continue'});
     await expect(continueButton).toBeDisabled();
+  });
+
+  test('two accounts with one name are told apart in the question, and the line below repeats nothing', async ({
+    page,
+    bankData,
+  }) => {
+    const {question} = await askWhichAccount(page, bankData, {name: 'Example Holder'});
+    await expect(question.getByRole('radio', {name: /Example Holder/})).toHaveCount(2);
+    for (const name of [
+      /^Rabobank · Example Holder\s*Current account · ••4300$/,
+      /^Example Bank · Example Holder\s*Savings · ••1234$/,
+    ])
+      await expect(question.getByRole('radio', {name})).toBeVisible();
   });
 
   test('an answer to which account a statement is sends the same file again with that account', async ({

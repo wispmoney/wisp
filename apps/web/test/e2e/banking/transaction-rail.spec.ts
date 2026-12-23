@@ -77,7 +77,7 @@ async function uncategorizedHistory(page: Page, bankData: BankData) {
   };
 }
 
-test('opens a row’s details beside the list in place of the totals, keeps them open over a reload, opens another, and Close brings the totals back', async ({
+test('opens a row’s details beside the list in place of the totals, keeps them open over a reload, opens another, and Close brings the totals back; beside a short list they sit at the same height', async ({
   page,
   bankData,
 }) => {
@@ -114,11 +114,17 @@ test('opens a row’s details beside the list in place of the totals, keeps them
   await expect(details.heading('Example Shop 3')).toBeVisible();
   await transactionRow(page, 'Example Shop 4').open.click();
   await expect(details.heading('Example Shop 4')).toBeVisible();
+  const besideLongList = (await boxOf(rail)).y;
   await details.close.click();
   await expect(page).not.toHaveURL(/transactionId/);
   await expect(rail).toHaveCount(0);
   await expect.poll(() => visibleText(list.totals)).toBe(HISTORY_TOTALS);
   expect((await boxOf(list.day('Tuesday 10 November'))).width).toBe(fullList.width);
+  await openList(page, '/transactions?search=Example%20Shop%2050');
+  await transactionRow(page, 'Example Shop 50').open.click();
+  await expect(details.heading('Example Shop 50')).toBeVisible();
+  await expect(list.rows).toHaveCount(1);
+  expect((await boxOf(rail)).y, 'the details beside a short list').toBe(besideLongList);
 });
 
 test('an older needsAttention link lists the uncategorized rows at their current address, and the Uncategorized chip removes the filter', async ({
