@@ -6,6 +6,35 @@ export function isCalendarDate(date: string): boolean {
 	return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === date;
 }
 
+export const MONTH_NUMBERS: Record<string, string> = {
+	jan: '01',
+	feb: '02',
+	mar: '03',
+	apr: '04',
+	may: '05',
+	jun: '06',
+	jul: '07',
+	aug: '08',
+	sep: '09',
+	sept: '09',
+	oct: '10',
+	nov: '11',
+	dec: '12',
+};
+
+export const DIGITS_OF_DATE = /^\d[\d./-]*$/;
+const DATE_WITH_MONTH_NAME = /^\d{1,2}[ -]([a-z]+)(?:[ -]\d*)?$/i;
+
+export function startsLikeDate(text: string, dateCharacters: string): boolean {
+	const separators = [...text.replace(/[a-z\d]/gi, '')];
+	if (!separators.every((separator) => dateCharacters.includes(separator))) return false;
+	const month = DATE_WITH_MONTH_NAME.exec(text)?.[1].toLowerCase();
+	return (
+		DIGITS_OF_DATE.test(text) ||
+		(month !== undefined && Object.keys(MONTH_NUMBERS).some((name) => name.startsWith(month)))
+	);
+}
+
 /** XLSX: day serials count from 1899-12-30, or from 1904-01-01 in a workbook saved with `date1904`. */
 export type DateSystem = '1900' | '1904';
 

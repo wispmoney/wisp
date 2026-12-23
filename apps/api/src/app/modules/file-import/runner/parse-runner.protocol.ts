@@ -11,7 +11,7 @@ export type ParseChildRequest =
 export type SampleChildOutput = {ok: true; sample: TableSample} | {ok: false; code: ParseRefusalCode};
 
 export type PreviewChildOutput =
-	| {ok: true; statements: NormalizedStatement[]; dateCheck: CsvLayoutRead['dateCheck']}
+	| ({ok: true; statements: NormalizedStatement[]} & Pick<CsvLayoutRead, 'dateCheck' | 'endsInAmount'>)
 	| {ok: false; code: ParseRefusalCode};
 
 export type ParseChildOutput = ParseRunnerOutput | SampleChildOutput | PreviewChildOutput;

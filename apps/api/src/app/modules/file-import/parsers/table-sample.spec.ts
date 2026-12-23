@@ -685,4 +685,84 @@ describe('sampleTable', () => {
 		expect(() => parseFile(unreadable)).toThrow(new ParseRefusal('parse_failed'));
 		expect(() => sampleTable(unreadable)).toThrow(new ParseRefusal('parse_failed'));
 	});
+
+	describe('for a file without a closing line, cut inside its last row', () => {
+		const outcomeOf = (text: string) => {
+			const sample = sampleTable(Buffer.from(text));
+			if (!sample || sample.rowsBelow > 0 || sample.endsInCutRow) return 'refused';
+			if (sample.skipAfter === 0) return 'row';
+			return sample.endsWithLineBreak ? 'unnoticed' : 'message';
+		};
+		const outcomes = (rows: readonly string[], lastRow: string) =>
+			Array.from(lastRow.slice(1), (_, index) => lastRow.slice(0, index + 1)).reduce<Record<string, string[]>>(
+				(found, cut) => {
+					const outcome = outcomeOf([...rows, cut].join('\n'));
+					return {...found, [outcome]: [...(found[outcome] ?? []), cut]};
+				},
+				{},
+			);
+
+		it('finds a cut row wherever the line left out holds a date or its start', () => {
+			const {row: _row, ...leftOut} = outcomes(
+				['Date;Text;Amount', '02/03/2026;Example Shop;-12.50', '03/03/2026;Example Cafe;-4.10'],
+				'04/03/2026;Example Market;-10.00',
+			);
+
+			expect(Object.keys(leftOut)).toEqual(['refused']);
+			expect(leftOut.refused).toEqual(expect.arrayContaining(['0', '04/03/', '04/03/2026', '04/03/2026;Exa']));
+		});
+
+		it('tells a line left out that ends before its date from a cut date, and that no line break follows it', () => {
+			const {row: _row, ...leftOut} = outcomes(
+				['Text;Date;Amount', 'Example Shop;02/03/2026;-12.50', 'Example Cafe;03/03/2026;-4.10'],
+				'Shop;04/03/2026;-10.00',
+			);
+
+			expect(leftOut).toEqual({
+				message: ['S', 'Sh', 'Sho', 'Shop', 'Shop;'],
+				refused: [
+					'0',
+					'04',
+					'04/',
+					'04/0',
+					'04/03',
+					'04/03/',
+					'04/03/2',
+					'04/03/20',
+					'04/03/202',
+					'04/03/2026',
+				].map((date) => `Shop;${date}`),
+			});
+		});
+
+		it.each([
+			{name: 'stops at the start of a date', closing: ['3']},
+			{
+				name: 'holds a date below another closing line',
+				closing: ['Total;-16.60', '31/03/2026;End of statement;'],
+			},
+		])('finds no cut row in a last line that $name once a line break follows it', ({closing}) => {
+			const text = ['Date;Text;Amount', '02/03/2026;Shop;-12.50', '03/03/2026;Cafe;-4.10', ...closing].join('\n');
+			const leftOut = {skipAfter: closing.length, rowsBelow: 0};
+
+			expect(sampleTable(Buffer.from(text))).toMatchObject({...leftOut, endsInCutRow: true});
+			expect(sampleTable(Buffer.from(`${text}\n`))).toMatchObject({...leftOut, endsInCutRow: false});
+		});
+
+		it('says whether a line break follows the last line of a text file, and nothing of a workbook', () => {
+			const table = 'Date;Text;Amount\n02/03/2026;Shop;-12.50\n03/03/2026;Cafe;-4.10\nTotal;;-16.60';
+			const workbook = createWorkbook([
+				['Date', 'Amount'],
+				['2026-10-02', -12.5],
+				['2026-10-05', -4.2],
+				['Total', -16.7],
+			]);
+
+			expect(sampleTable(Buffer.from(table))).toMatchObject({endsWithLineBreak: false, endsInCutRow: false});
+			for (const lineBreak of ['\n', '\r\n', '\r']) {
+				expect(sampleTable(Buffer.from(`${table}${lineBreak}`))).toMatchObject({endsWithLineBreak: true});
+			}
+			expect(sampleTable(workbook)).toMatchObject({skipAfter: 1, endsWithLineBreak: null, endsInCutRow: false});
+		});
+	});
 });

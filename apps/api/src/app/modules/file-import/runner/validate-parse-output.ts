@@ -240,6 +240,10 @@ export function validateSampleOutput(output: unknown): SampleChildOutput {
 		return cells;
 	};
 	if (typeof sample.textSpills !== 'boolean') throw new ParseRefusal('parse_failed');
+	if (sample.endsWithLineBreak !== null && typeof sample.endsWithLineBreak !== 'boolean') {
+		throw new ParseRefusal('parse_failed');
+	}
+	if (typeof sample.endsInCutRow !== 'boolean') throw new ParseRefusal('parse_failed');
 	const list = (value: unknown, max: number) => {
 		if (!Array.isArray(value) || value.length > max) throw new ParseRefusal('parse_failed');
 		return value as unknown[];
@@ -251,6 +255,8 @@ export function validateSampleOutput(output: unknown): SampleChildOutput {
 		rowsAbove: whole(sample.rowsAbove, 0, Number.MAX_SAFE_INTEGER),
 		skipAfter: whole(sample.skipAfter, 0, Number.MAX_SAFE_INTEGER),
 		rowsBelow: whole(sample.rowsBelow, 0, Number.MAX_SAFE_INTEGER),
+		endsWithLineBreak: sample.endsWithLineBreak,
+		endsInCutRow: sample.endsInCutRow,
 		header,
 		continuationColumn:
 			sample.continuationColumn === null ? null : whole(sample.continuationColumn, 0, columnCount - 1),
@@ -297,7 +303,8 @@ export function validatePreviewOutput(output: unknown, layout: CsvLayout): Previ
 		date: validDate(check.date) ?? '',
 	};
 	if (dateCheck && (!dateCheck.written || !dateCheck.date)) throw new ParseRefusal('parse_failed');
-	return {ok: true, statements, dateCheck};
+	if (typeof record.endsInAmount !== 'boolean') throw new ParseRefusal('parse_failed');
+	return {ok: true, statements, dateCheck, endsInAmount: record.endsInAmount};
 }
 
 function refusalOf(record: Record<string, unknown>): {ok: false; code: ParseRefusalCode} {

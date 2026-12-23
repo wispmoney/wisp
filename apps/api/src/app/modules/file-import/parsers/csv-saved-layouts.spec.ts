@@ -1,3 +1,4 @@
+import {propose} from '../../../../../test/fixtures/proposed-layout.fixture';
 import {
 	BALANCE,
 	DEBIT_CREDIT,
@@ -14,6 +15,8 @@ import {CsvLayout} from './csv-layout';
 import {readCsvLayout} from './csv-layout-reader';
 import {CSV_LAYOUTS} from './csv-layouts';
 import {parseFile} from './parse-file';
+import {ParseRefusal} from './parse-result';
+import {sampleTable} from './table-sample';
 import {readZipEntries} from './zip-reader';
 
 const WORKBOOK: CsvLayout = {
@@ -367,5 +370,192 @@ describe("an owner's saved layouts", () => {
 		});
 		expect(refusal(createWorkbook(WORKBOOK_ROWS))).toEqual({code: 'layout_unknown', layout: null});
 		expect(parseFile(createWorkbook(WORKBOOK_ROWS), [WORKBOOK]).layouts).toEqual(['learned-workbook']);
+	});
+});
+
+const DATE_FIRST = [
+	'Date;Text;Amount',
+	'02/03/2026;Example Shop;-12.50',
+	'03/03/2026;Example Cafe;-4.10',
+	'04/03/2026;Example Market;-10.00',
+];
+const TEXT_FIRST = [
+	'Text;Date;Amount',
+	'Example Shop;02/03/2026;-12.50',
+	'Example Cafe;03/03/2026;-4.10',
+	'Example Market;04/03/2026;-10.00',
+];
+const dateFirst = {bookingDate: 0, description: [1], amount: {kind: 'signed' as const, column: 2}};
+const textFirst = {bookingDate: 1, description: [0], amount: {kind: 'signed' as const, column: 2}};
+const statement = (rows: string[], closing: string) => [...rows, closing].join('\n');
+const withoutEnding = (layout: CsvLayout): CsvLayout => {
+	const {endsWithLineBreak: _endsWithLineBreak, ...earlier} = layout;
+	return earlier;
+};
+const read = (text: string, layout: CsvLayout) => {
+	try {
+		return parseFile(file(text), [layout]).statements.flatMap(({rows}) => rows).length;
+	} catch (error) {
+		if (error instanceof ParseRefusal) return error.code;
+		throw error;
+	}
+};
+const readCuts = (text: string, layout: CsvLayout) =>
+	Array.from(text, (_, end) => ({end, insideLine: text[end - 1] !== '\n', result: read(text.slice(0, end), layout)}));
+
+describe('a saved layout whose file has a closing line', () => {
+	it.each([
+		{order: 'date, text, amount', rows: DATE_FIRST, closing: 'Total;;-26.60', answer: dateFirst},
+		{order: 'text, date, amount', rows: TEXT_FIRST, closing: ';Total;-26.60', answer: textFirst},
+	])('refuses the file cut anywhere when it ended with a line break: $order', ({rows, closing, answer}) => {
+		const whole = `${statement(rows, closing)}\n`;
+		const {layout} = propose(whole, answer);
+
+		expect(read(whole, layout)).toBe(3);
+		const cuts = readCuts(whole, layout);
+		expect(cuts.filter(({result}) => typeof result === 'number')).toEqual([]);
+		const belowFirstRow = cuts.filter(({end, insideLine}) => insideLine && end > whole.indexOf(rows[2]));
+		expect(new Set(belowFirstRow.map(({result}) => result))).toEqual(new Set(['parse_failed']));
+	});
+
+	it('refuses a file cut inside its last row when the layout does not say how its file ended', () => {
+		const whole = `${statement(DATE_FIRST, 'Total;;-26.60')}\n`;
+		const layout = withoutEnding(propose(whole, dateFirst).layout);
+
+		const cuts = readCuts(whole, layout);
+
+		const [lastRow, closing] = [DATE_FIRST[3], 'Total'].map((line) => whole.indexOf(line));
+		const resultsOf = (inside: typeof cuts) => new Set(inside.map(({result}) => result));
+		expect(resultsOf(cuts.slice(lastRow + 1, closing))).toEqual(new Set(['parse_failed']));
+		expect(resultsOf(cuts.slice(closing + 1))).toEqual(new Set([3]));
+		expect(cuts.slice(0, lastRow).filter(({result}) => typeof result === 'number')).toEqual([]);
+	});
+
+	it.each([
+		{date: '4 Mar 2026', dateFormat: 'DD MMM YYYY' as const, cut: '4 Ma'},
+		{date: '04-Mar-26', dateFormat: 'DD MMM YY' as const, cut: '04-Mar-'},
+		{date: '2026.03.04.', dateFormat: 'YYYY.MM.DD' as const, cut: '2026.03.'},
+	])('takes "$cut" on the last line for the start of a date written $dateFormat', ({date, dateFormat, cut}) => {
+		const rows = ['Date;Text;Amount', `${date};Example Shop;-12.50`, `${date};Example Cafe;-4.10`];
+		const whole = `${statement(rows, 'Total;;-16.60')}\n`;
+		const layout = withoutEnding(propose(whole, {...dateFirst, dateFormat}).layout);
+
+		expect(read(whole, layout)).toBe(2);
+		expect(read(statement(rows, cut), layout)).toBe('parse_failed');
+		expect(read(statement(rows, 'May'), layout)).toBe(2);
+	});
+
+	it.each([
+		{closing: 'Total;;-26.60', withoutLineBreak: 3},
+		{closing: '3;transactions;', withoutLineBreak: 3},
+		{closing: '31/03/2026;End of statement;', withoutLineBreak: 'parse_failed'},
+	])('reads a whole file that closes with $closing', ({closing, withoutLineBreak}) => {
+		const {layout} = propose(`${statement(DATE_FIRST, 'Total;;-26.60')}\n`, dateFirst);
+		const unended = propose(statement(DATE_FIRST, 'Total;;-26.60'), dateFirst).layout;
+
+		for (const saved of [layout, unended, withoutEnding(layout)]) {
+			expect(read(`${statement(DATE_FIRST, closing)}\n`, saved)).toBe(3);
+		}
+		for (const saved of [unended, withoutEnding(layout)]) {
+			expect(read(statement(DATE_FIRST, closing), saved)).toBe(withoutLineBreak);
+		}
+	});
+
+	it('takes no amount below the date column for the start of a date written with other separators', () => {
+		const whole = statement(TEXT_FIRST, 'Total;26.60');
+		const {layout} = propose(whole, textFirst);
+
+		expect(sampleTable(file(whole))).toMatchObject({skipAfter: 1, endsInCutRow: false});
+		expect(read(whole, layout)).toBe(3);
+		expect(read(statement(TEXT_FIRST, 'Example Market;04/0'), layout)).toBe('parse_failed');
+	});
+
+	it('leaves a file it refuses for its ending to the other saved layouts', () => {
+		const whole = `${statement(DATE_FIRST, 'Total;;-26.60')}\n`;
+		const {layout} = propose(whole, dateFirst);
+		const unended: CsvLayout = {...layout, id: 'learned-unended', endsWithLineBreak: false};
+		const skipping: CsvLayout = {...layout, id: 'learned-skipping', skipAfter: 2};
+
+		expect(parseFile(file(whole.trimEnd()), [layout, unended]).layouts).toEqual(['learned-unended']);
+		expect(refusal(whole.trimEnd(), [skipping, layout])).toEqual({code: 'parse_failed', layout: null});
+	});
+});
+
+describe('a saved layout whose file ends in an amount', () => {
+	const wholeOf = (rows: string[]) => `${rows.join('\n')}\n`;
+	const cutsInside = (rows: string[], lastCell: string) => {
+		const text = rows.join('\n');
+		return Array.from(lastCell, (_, index) => text.slice(0, text.length - lastCell.length + index));
+	};
+	const BALANCE_LAST = ['Date;Text;Amount;Balance', '02/03/2026;Shop;-12.50;87.50', '03/03/2026;Cafe;-4.10;83.40'];
+
+	it.each([
+		{name: 'amount', rows: DATE_FIRST, lastCell: '-10.00', answer: dateFirst},
+		{
+			name: 'balance',
+			rows: BALANCE_LAST,
+			lastCell: '83.40',
+			answer: {...dateFirst, balance: {column: 3, when: 'after' as const}},
+		},
+		{
+			name: 'money in amount',
+			rows: ['Date;Text;Out;In', '02/03/2026;Shop;12.50;0.00', '03/03/2026;Salary;0.00;73.76'],
+			lastCell: '73.76',
+			answer: {
+				...dateFirst,
+				amount: {kind: 'debitCredit' as const, moneyOutColumn: 2, moneyInColumn: 3},
+			},
+		},
+	])('refuses the file cut inside its last $name when it ended with a line break', ({rows, lastCell, answer}) => {
+		const {layout} = propose(wholeOf(rows), answer);
+
+		expect(read(wholeOf(rows), layout)).toBe(rows.length - 1);
+		for (const cut of [...cutsInside(rows, lastCell), rows.join('\n')]) {
+			expect([cut, read(cut, layout)]).toEqual([cut, 'parse_failed']);
+		}
+	});
+
+	it('reads files without a final line break when its own had none, or when it does not say', () => {
+		const {layout} = propose(wholeOf(DATE_FIRST), dateFirst);
+		const unended = propose(DATE_FIRST.join('\n'), dateFirst).layout;
+
+		for (const saved of [unended, withoutEnding(layout)]) {
+			expect(read(wholeOf(DATE_FIRST), saved)).toBe(3);
+			expect(read(DATE_FIRST.join('\n'), saved)).toBe(3);
+		}
+	});
+
+	it('reads a file without a final line break whose last line ends in text, is not booked or carries on a row', () => {
+		const textLast = ['Amount;Date;Text', '-12.50;02/03/2026;Example Shop', '-4.10;03/03/2026;Example Cafe'];
+		const text = propose(wholeOf(textLast), {
+			bookingDate: 1,
+			description: [2],
+			amount: {kind: 'signed', column: 0},
+		}).layout;
+		expect(read(textLast.join('\n'), text)).toBe(2);
+
+		const {layout} = propose(wholeOf(DATE_FIRST), dateFirst);
+		const pending: CsvLayout = {...layout, pendingColumn: 1};
+		expect(read([...DATE_FIRST, '05/03/2026;Pending;-1'].join('\n'), pending)).toBe(3);
+		const continued: CsvLayout = {...layout, continuationColumn: 1};
+		expect(read([...DATE_FIRST, ';Ref 10;'].join('\n'), continued)).toBe(3);
+	});
+
+	it('leaves a file it refuses for its last amount to the other saved layouts', () => {
+		const {layout} = propose(wholeOf(DATE_FIRST), dateFirst);
+		const unended: CsvLayout = {...layout, id: 'learned-unended', endsWithLineBreak: false};
+		const cut = DATE_FIRST.join('\n').slice(0, -1);
+
+		expect(parseFile(file(cut), [layout, unended]).layouts).toEqual(['learned-unended']);
+	});
+
+	it('does not recognize a file cut inside its last amount when another row does not read either', () => {
+		const {layout} = propose(wholeOf(DATE_FIRST), dateFirst);
+		const cut = DATE_FIRST.join('\n').slice(0, -1);
+
+		expect(refusal(cut.replace('02/03/2026', '2026-03-02'), [layout])).toEqual({
+			code: 'layout_not_recognized',
+			layout: 'proposed',
+		});
 	});
 });
