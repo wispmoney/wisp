@@ -1,4 +1,4 @@
-export const AMOUNT_SCALE = 8;
+const AMOUNT_SCALE = 8;
 
 export type Decimal = {units: bigint; scale: number};
 
