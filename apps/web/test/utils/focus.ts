@@ -8,7 +8,7 @@ const focused = (page: Page) =>
     if (!element || element === document.body) return null;
     // WebKit: scrolls to a focused control in a later frame.
     let [last, still] = [NaN, 0];
-    while (still < 3) {
+    while (still < 2) {
       await new Promise(requestAnimationFrame);
       const {top} = element.getBoundingClientRect();
       still = top === last ? still + 1 : 0;

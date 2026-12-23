@@ -170,9 +170,17 @@ const SCREENS: Record<string, {least: number; open: (page: Page) => Promise<void
   },
 };
 
-for (const width of [320, 390, 834, 1440])
+const TEXT = {
+  usual: (_page: Page, check: () => Promise<void>) => check(),
+  '150%': atLargeText,
+};
+const SIZES = [320, 390, 834, 1440].flatMap((width) =>
+  Object.entries(TEXT).map(([text, at]) => ({width, text, at})),
+);
+
+for (const {width, text, at} of SIZES)
   for (const [screen, {least, open}] of Object.entries(SCREENS))
-    test(`at ${width}px, also at 150% text, every control on ${screen} shows its whole outline, at rest and after scrolling`, async ({
+    test(`at ${width}px and ${text} text, every control on ${screen} shows its whole outline, at rest and after scrolling`, async ({
       page,
       bankData,
     }) => {
@@ -180,17 +188,12 @@ for (const width of [320, 390, 834, 1440])
       await page.setViewportSize({width, height: 700});
       await page.clock.setFixedTime(OCTOBER_NOW);
       for (const bank of lateSavingsHome()) await bankData(bank);
-      const walk = async () => {
+      await open(page);
+      await expectLoaded(page);
+      await animationsSettled(page.locator('body'));
+      await at(page, async () => {
         const {seen, faults} = await hiddenOutlines(page, 40);
         expect(faults).toEqual([]);
         expect(seen).toBeGreaterThanOrEqual(least);
-      };
-      await open(page);
-      await expectLoaded(page);
-      await animationsSettled(page.locator('body'));
-      await walk();
-      await open(page);
-      await expectLoaded(page);
-      await animationsSettled(page.locator('body'));
-      await atLargeText(page, walk);
+      });
     });
