@@ -3,9 +3,8 @@
 The statement file import's screens, in the Add data sheet. The design rules they follow are in `DESIGN.md` (Alerts); the API behind them is `apps/api/docs/file-import.md`.
 
 Statement file import runs in the Add data sheet, on any signed-in page, and only while the
-deployment has it on: the import list answering is the switch, and until it does the app shows
-nothing of it (Add data then opens Connect a bank alone). Add data opens the sheet on its ways in,
-**Import a statement file** and **Connect a bank**; the first step of each goes back to them. An
+deployment has it on: until the import list answers, Add data opens Connect a bank alone. Add data
+opens the sheet on its ways in, **Import a statement file** and **Connect a bank**; the first step of each goes back to them. An
 account without bank sync has the import alone, so Add data opens it directly, and a bank's answer
 to a connection started before bank sync was taken away opens nothing.
 On Accounts, **Import a file** and **Import a newer file** (empty page, stale bank, account panel)
@@ -22,7 +21,8 @@ open the sheet at the import's first step. No copy calls import a fallback or as
   and sends no bank.
 - **Tell us your bank.** A file Wisp cannot read offers **Tell us your bank**
   (`src/features/file-import/components/tell-us-your-bank.tsx`); the file itself never goes with
-  the request.
+  the request. Not after a verified bank's PDF: its steps name a readable
+  file.
 - **Drop area.** Touch screens and phone-width windows (`useIsMobile`) get no drop area: an `Alert`
   says banking apps usually can't export a statement but the bank's website can, then **Choose the
   file**. The picker accepts any extension, since banks name their exports oddly. Files dragged
@@ -45,9 +45,9 @@ open the sheet at the import's first step. No copy calls import a fallback or as
   checked in `src/features/file-import/utils/refusal-copy.ts`) is refused the same way before
   uploading.
 - **Summary.** Rows on days bank sync is final for that the bank never sent sit under the counts as
-  one fold, never in the attention tone and never counted as a possible duplicate: nothing waits for the user.
-  It adds per row or per group, never every row at once. Only the summary shows rows a later sync removed; the list of imports
-  does not.
+  one fold, never in the attention tone or counted as a possible duplicate: nothing waits for the user.
+  It adds per row or per group, never every row at once. Only the summary, not the imports list, shows
+  rows a later sync removed.
 - **Account question.** Native radio rows, so arrow keys move between them.
 - **Possible duplicates** (`src/features/file-import/components/doubtful-rows-review.tsx`). Nothing is
   preselected, and a saved answer is final. When every row is on a synced account, a line says

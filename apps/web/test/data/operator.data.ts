@@ -76,6 +76,7 @@ export function createOperatorBanks(): OperatorBanks {
         countries: ['BE', 'NL'],
         requests: 3,
         accounts: 2,
+        pdfOnlyAccounts: 1,
       },
     ],
     layouts: [{bank: 'Example Bank', layouts: 2, accounts: 2}],

@@ -146,6 +146,8 @@ export type OperatorBankRequests = {
 	countries: string[];
 	requests: number;
 	accounts: number;
+	/** The accounts that named PDF as the bank's only file. */
+	pdfOnlyAccounts: number;
 };
 
 /** Mapper layouts owners confirmed for one picked bank. */

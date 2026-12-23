@@ -1,3 +1,5 @@
+import type {CreateBankRequest} from '@wisp/contracts';
+
 import {API_URL, expect, statementImport, test} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
 import {UNKNOWN_TABLE, camt053, rabobankExport, statementFile} from '../../utils/statement-files';
@@ -14,7 +16,7 @@ const APRIL = statementFile(
 
 test.describe('files an import refuses', () => {
   // Playwright: page.route misses requests a service worker answers.
-  test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam'});
+  test.use({serviceWorkers: 'block', timezoneId: 'Europe/Amsterdam', locale: 'en-NL'});
 
   test('a refusal names the refused file, says nothing was imported and lets other files be chosen', async ({
     page,
@@ -58,37 +60,58 @@ test.describe('files an import refuses', () => {
     expect(uploads).toBe(1);
   });
 
-  for (const {name, file, content, title, description} of [
-    {
-      name: 'an old Excel file',
-      file: 'statement.xls',
-      content: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0, 0, 0]),
-      title: "Old Excel files aren't supported",
-      description: 'Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead.',
-    },
-    {
-      name: 'a PDF statement',
-      file: 'statement.pdf',
-      content: '%PDF-1.4\n%Example statement\n',
-      title: "PDF statements can't be read yet",
-      description:
-        'Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file instead.',
-    },
-  ]) {
-    test(`${name} is refused with the formats to download instead`, async ({
-      page,
-      freshAccount: _account,
-    }) => {
-      await page.goto('/accounts');
-      const files = statementImport(page);
-      await files.open();
-      await files.fileInput.setInputFiles([statementFile(file, content)]);
+  test('an old Excel file is refused with the formats to download instead', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const title = "Old Excel files aren't supported";
+    await page.goto('/accounts');
+    const files = statementImport(page);
+    await files.open();
+    await files.fileInput.setInputFiles([
+      statementFile(
+        'statement.xls',
+        Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0, 0, 0]),
+      ),
+    ]);
 
-      await expect(files.alert.getByText(title)).toBeVisible();
-      await expect(files.alert).toContainText(`${description} Nothing was imported.`);
-      expect(await countAfterToasts(page, page.getByText(title))).toBe(1);
-    });
-  }
+    await expect(files.alert.getByText(title)).toBeVisible();
+    await expect(files.alert).toContainText(
+      'Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead. Nothing was imported.',
+    );
+    expect(await countAfterToasts(page, page.getByText(title))).toBe(1);
+  });
+
+  test('a PDF statement is refused with the formats to download instead, and a bank with nothing else can be named', async ({
+    page,
+    freshAccount: _account,
+  }) => {
+    const title = "PDF statements can't be read yet";
+    await page.goto('/accounts');
+    const files = statementImport(page);
+    await files.open();
+    await files.fileInput.setInputFiles([
+      statementFile('statement.pdf', '%PDF-1.4\n%Example statement\n'),
+    ]);
+
+    await expect(files.alert.getByText(title)).toBeVisible();
+    await expect(files.alert).toContainText(
+      'Download the statement from your bank as CSV, CAMT.053, MT940, OFX or an Excel .xlsx file instead. Nothing was imported.',
+    );
+    expect(await countAfterToasts(page, page.getByText(title))).toBe(1);
+
+    const sent = page.waitForRequest(`${API_URL}/bank-imports/bank-requests`);
+    await files.sheet.getByRole('button', {name: 'Tell us your bank'}).click();
+    await files.sheet.getByLabel('Bank name').fill('Example Paper Bank');
+    await files.sheet.getByRole('button', {name: 'PDF only'}).click();
+    await files.sheet.getByRole('button', {name: 'Send'}).click();
+    await expect(files.sheet.getByRole('status')).toContainText('We read every request');
+    expect((await sent).postDataJSON()).toEqual({
+      bankName: 'Example Paper Bank',
+      country: 'NL',
+      fileTypes: ['pdf'],
+    } satisfies CreateBankRequest);
+  });
 
   test("lists the supported files, and a file laid out like a bank's export that doesn't read as one names the bank", async ({
     page,
