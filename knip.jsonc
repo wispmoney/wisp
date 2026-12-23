@@ -1,5 +1,5 @@
 {
-  // docs/ci-and-images.md, "What each job covers": each entry without a comment here has its reason there.
+  // docs/ci-and-images.md, "What each job covers": entries are code loaded without an import, and the ignored packages without a comment have their reason there.
   "$schema": "./node_modules/knip/schema-jsonc.json",
   "workspaces": {
     ".": {
