@@ -540,13 +540,15 @@ describe('rewriteImportFile', () => {
 	});
 
 	it('writes an MT940 file whose information is plain lines or codes between slashes', () => {
-		const rules = {...MT940_RULES, keep: [...MT940_RULES.keep, 'ICD', 'Postbus', 'SHA', 'EUR']};
+		const rules = {...MT940_RULES, keep: [...MT940_RULES.keep, 'ICD', 'Postbus', 'SHA', 'EUR', 'BENB']};
+		const original = MT940_WITHOUT_SUBFIELDS.replace('EUR40,5', 'EUR40,5/BENB/NDEASESS');
 
-		const {bytes, statements} = rewriteImportFile(Buffer.from(MT940_WITHOUT_SUBFIELDS), 'mt940', rules);
+		const {bytes, statements} = rewriteImportFile(Buffer.from(original), 'mt940', rules);
 
 		const text = bytes.toString();
 		const informationLines = (file: string) => /:86:[^]*(?=:62F)/.exec(file)![0].replace(/^:61:.*/m, '');
-		expect(shape(informationLines(text))).toBe(shape(informationLines(MT940_WITHOUT_SUBFIELDS)));
+		expect(shape(informationLines(text))).toBe(shape(informationLines(original)));
+		expect(text).toMatch(/\/BENB\/(?!NDEASESS)[A-Z]{8}$/m);
 		expect(statementsWispReads(bytes)).toMatchObject(statements);
 		const [received, paid] = statements[0].rows;
 		expect(received.counterpartyName).toBeNull();
@@ -555,6 +557,7 @@ describe('rewriteImportFile', () => {
 			paid.description!,
 		)!;
 		expect(paid.counterpartyName).toBe(name);
+		expect(paid.counterpartyIban).toBe(iban);
 		expect(isValidIban(iban)).toBe(true);
 		expect(paid.amount).toBe(`-${decimal(amount)}`);
 	});

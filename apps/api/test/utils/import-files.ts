@@ -50,7 +50,7 @@ export type ExpectedStatement = Omit<NormalizedStatement, 'format' | 'bank' | 'l
 	servicerBic?: string;
 };
 
-export type ExpectedRead = {format: StatementFormat; files?: number; statements: ExpectedStatement[]};
+type ExpectedRead = {format: StatementFormat; files?: number; statements: ExpectedStatement[]};
 
 export type ImportFile = {id: string; bytes: Buffer; source: SourceRecord; expected: ExpectedRead | null};
 

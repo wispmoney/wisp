@@ -29,6 +29,7 @@ const SLASH_KEYS = [
 	'CSID',
 	'CNTP',
 	'BENM',
+	'BENB',
 	'ORDP',
 	'NAME',
 	'ADDR',
@@ -51,6 +52,7 @@ const SLASH_KEYS = [
 ];
 const SLASH_KEY = new RegExp(`/(${SLASH_KEYS.join('|')})/`, 'g');
 const SLASH_START = new RegExp(`^/?(${SLASH_KEYS.join('|')})/`);
+const LAST_WORD = /[?\s]([^?\s]+)$/;
 const LEADING_ACCOUNT = /^([A-Z]{2}\d{2}[A-Z0-9]{11,30})(?:\s+(.*))?$/;
 /**
  * MT940: Polish keywords name the other party in free text, up to the next `;`: the payer of a credit (`OD:`,
@@ -68,8 +70,8 @@ const NOT_PROVIDED = 'NOTPROVIDED';
  * - German `?nn` subfields (DK): posting text in `?00`, purpose in `?20` to `?29` and `?60` to `?63` with SEPA
  *   keywords such as `EREF+` and `SVWZ+`, the account in `?31` and the name in `?32` and `?33`.
  * - SWIFT-style codes (`/EREF/`, `/CNTP/account/BIC/name/city/`, `/BENM//NAME/`, `/ORDP//NAME/`, `/REMI/`, and
- *   `/ORDP/name?city` on a credit or `/BENM/name?account` on a debit, `?` standing for a line break), written
- *   continuously, the first code's slash sometimes left out.
+ *   `/ORDP/name?city` on a credit or `/BENM/name?account` on a debit, `?` or a space standing for a line break),
+ *   written continuously, the first code's slash sometimes left out.
  * - Free text, in any shape; Polish banks name the other party by keywords (`PARTY_KEYWORDS`).
  */
 // apps/api/docs/file-import-formats.md, "Statement file formats": free text names the counterparty only by a leading
@@ -131,27 +133,34 @@ function slashFields(text: string, credit: boolean): InformationFields {
 	const values = splitOnKeys(text, SLASH_KEY, cleanValue);
 	// MT940: CNTP is account/BIC/name/city.
 	const counterparty = values.get('CNTP')?.split('/') ?? [];
-	// MT940: without a NAME code, the payer (credit) or payee (debit) code holds the name, then `?` and the city or
-	// account.
-	const party = values
-		.get(credit ? 'ORDP' : 'BENM')
-		?.split('?')[0]
-		.trim();
+	const party = partyFields(values.get(credit ? 'ORDP' : 'BENM') ?? '');
 	const reference = values.get('EREF');
 	const matches = [...text.matchAll(SLASH_KEY)];
 	const description = matches.map((match, index) => {
 		const value = cleanValue(text.slice(match.index + match[0].length, matches[index + 1]?.index ?? text.length));
-		if (value.toUpperCase() === NOT_PROVIDED) return null;
+		// MT940: BENB is the BIC of the payee's bank.
+		if (match[1] === 'BENB' || value.toUpperCase() === NOT_PROVIDED) return null;
 		if (match[1] === 'REMI') return remittance(value);
 		return match[1] === 'CNTP' ? value.split('/').join(' ') : value;
 	});
 	return {
-		counterpartyName: values.get('NAME') || counterparty[2]?.trim() || party || null,
-		counterpartyIban: normalizeIban(values.get('IBAN') ?? counterparty[0]),
+		counterpartyName: values.get('NAME') || counterparty[2]?.trim() || party.name,
+		counterpartyIban: normalizeIban(values.get('IBAN') || counterparty[0] || party.iban),
 		remittanceInformation: remittance(values.get('REMI')),
 		referenceNumber: reference && reference.toUpperCase() !== NOT_PROVIDED ? reference : null,
 		description: clean(description.filter(Boolean).join(' ')),
 	};
+}
+
+/**
+ * MT940: without a NAME code, the payer (credit) or payee (debit) code holds the name, then `?` or a space and the
+ * account, or `?` and the city.
+ */
+function partyFields(text: string): {name: string | null; iban: string | null} {
+	const last = LAST_WORD.exec(text);
+	const iban = normalizeIban(last?.[1]);
+	const name = last && iban ? text.slice(0, last.index) : text;
+	return {name: name.split('?')[0].trim() || null, iban};
 }
 
 /** MT940: `/REMI/` holds the text, or `USTD//text` (unstructured) or `STRD/issuer type/reference` (structured). */

@@ -49,7 +49,7 @@ export function isPendingStatus(status: string | null | undefined): boolean {
 	return status?.trim().toUpperCase() === PENDING_STATUS;
 }
 
-export function sqlPendingStatus(status: string): string {
+function sqlPendingStatus(status: string): string {
 	return `(UPPER(BTRIM(COALESCE(${status}, ''))) = '${PENDING_STATUS}')`;
 }
 

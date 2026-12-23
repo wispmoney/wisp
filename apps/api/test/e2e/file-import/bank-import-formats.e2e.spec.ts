@@ -28,7 +28,7 @@ import {
 	TXT_FILE,
 } from '../../utils/bank-import-files';
 import {bookedPayment, openDeliveringBank} from '../../utils/bank-sync-utils';
-import {statementFile} from '../../utils/import-files';
+import {loadImportFile, statementFile} from '../../utils/import-files';
 import {importFile, importFiles} from '../../utils/import-utils';
 import {createOwner} from '../../utils/owner';
 
@@ -310,6 +310,33 @@ describe('Bank import formats', () => {
 
 		expect(response.body).toMatchObject({format: 'revolutCsv', rowsAdded: 2});
 		expect(await listedValues(agent, 'amount')).toEqual(['-10.00000000', '10.00000000']);
+	});
+
+	it('stores the payment message a bank writes after its padding, and adds and asks nothing when the row is stored with the padding and without the message', async () => {
+		const {id: ownerId, agent} = await createOwner();
+		const {bytes, expected} = loadImportFile('be/ing-be/csv-rewritten');
+
+		const first = await importFile(agent, bytes);
+
+		expect(first.body).toMatchObject({layout: 'ing-be', rowsParsed: 1, rowsAdded: 1});
+		const [stored, ...others] = await ownerRows(ownerId);
+		expect(others).toEqual([]);
+		expect(stored.description).toBe(
+			'Virement européen Virement européen De: Lambert Luc Rue du Moulin-Fleuri 33B0005 5027 Beaumont-Bas ' +
+				'Belgique IBAN: BE96123990357205 Communication : cotisation club + stage de yoga ' +
+				'Info personnelle: 20171128CEC847550037-837175',
+		);
+
+		const paddedAndCut = expected!.statements[0].rows[0].description!.slice(0, 500);
+		expect(paddedAndCut).not.toContain('Communication');
+		await importTables().transactions.update({id: stored.id}, {description: paddedAndCut});
+
+		const again = await importFile(agent, bytes);
+
+		expect(again.body).toMatchObject({rowsParsed: 1, rowsAdded: 0, rowsAlreadyPresent: 1, rowsDoubtful: 0});
+		expect((await ownerRows(ownerId)).map(({id, description}) => [id, description])).toEqual([
+			[stored.id, paddedAndCut],
+		]);
 	});
 
 	it("imports a bank CSV export and an OFX statement, recording the format, the layout and the picked bank of each, and a miss for a verified bank's file another reader read", async () => {

@@ -145,10 +145,10 @@ function validateRow(value: unknown): NormalizedRow {
 		currency: validCurrency(row.currency),
 		balanceAfter: row.balanceAfter === null ? null : validAmount(row.balanceAfter),
 		bankReference: cleanText(row.bankReference, TEXT_LIMITS.bankReference),
-		counterpartyName: cleanText(row.counterpartyName, TEXT_LIMITS.counterpartyName),
+		counterpartyName: singleSpacedText(row.counterpartyName, TEXT_LIMITS.counterpartyName),
 		counterpartyIban,
-		remittanceInformation: cleanText(row.remittanceInformation, TEXT_LIMITS.remittanceInformation),
-		description: cleanText(row.description, TEXT_LIMITS.description),
+		remittanceInformation: singleSpacedText(row.remittanceInformation, TEXT_LIMITS.remittanceInformation),
+		description: singleSpacedText(row.description, TEXT_LIMITS.description),
 		bankTransactionCode: cleanText(row.bankTransactionCode, TEXT_LIMITS.bankTransactionCode),
 		bankTransactionSubCode: cleanText(row.bankTransactionSubCode, TEXT_LIMITS.bankTransactionSubCode),
 		referenceNumber: cleanText(row.referenceNumber, TEXT_LIMITS.referenceNumber),
@@ -202,6 +202,12 @@ function cleanText(value: unknown, maxLength: number, exact = false): string | n
 	if (text.length <= maxLength) return text;
 	if (exact) throw new ParseRefusal('parse_failed');
 	return text.slice(0, maxLength);
+}
+
+function singleSpacedText(value: unknown, maxLength: number): string | null {
+	return value === null
+		? null
+		: cleanText(asString(value).replace(CONTROL_CHARACTERS, ' ').replace(/\s+/g, ' '), maxLength);
 }
 
 function asRecord(value: unknown): Record<string, unknown> {

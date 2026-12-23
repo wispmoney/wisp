@@ -5,7 +5,7 @@ import type {NormalizedRow, StatementBalance} from '@modules/file-import/parsers
 import {amountOf, balanceAfter, balanceOf, dateOf, inventValues, oldestFirst} from './invent-values';
 import {Inventor} from './inventor';
 import {plainAmount} from './money';
-import {holdsText, leaksIn, personalValues} from './personal-values';
+import {holdsText, leaksIn, leaksInRules, personalValues} from './personal-values';
 import {readCamt053} from './readers/camt053';
 import {readCsv} from './readers/csv';
 import {readMt940} from './readers/mt940';
@@ -53,6 +53,8 @@ export function rewriteImportFile(
 	requireBalances(rewritten, rules, 'new file');
 	const leaks = leaksIn(rewritten, personal, rules);
 	if (leaks.length > 0) throw new Error(`The new file still holds:\n${leaks.join('\n')}`);
+	const [published] = leaksInRules(rules, file);
+	if (published) throw new Error(`rewrite.json publishes ${published}`);
 	return {bytes, statements: rewritten.statements.map((statement) => ownStatement(rewritten, statement, rules))};
 }
 

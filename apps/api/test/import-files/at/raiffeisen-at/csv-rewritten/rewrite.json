@@ -124,7 +124,7 @@
 			"match": "^\\p{L}.+(?= \\d\\d\\.\\d\\d\\.\\d\\d$)",
 			"with": [
 				"Umfrage Kontor GmbH Am-Hafen-Gasse 7 1999 Bergheim",
-				"Altstadt Grundstein Versicherungs-Aktiengesellschaft Lindenufer 101-105 1999 Bergheim"
+				"Altstadt Grundstein Versicherungs-Aktiengesellschaft Lindenufer 83-87 1999 Bergheim"
 			],
 			"each": "text"
 		},

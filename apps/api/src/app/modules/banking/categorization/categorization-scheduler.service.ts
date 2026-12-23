@@ -57,7 +57,7 @@ const FOLLOW_UP_JOB_OPTIONS = {
 const ENQUEUE_LOOKUP_CHUNK_SIZE = 1_000;
 // BullMQ: the queue connection retries forever while Redis is down.
 const ENQUEUE_TIMEOUT_MS = 2_000;
-export const CATEGORIZATION_RETRY_BACKOFF_TYPE = 'categorization-retry';
+const CATEGORIZATION_RETRY_BACKOFF_TYPE = 'categorization-retry';
 const UNAVAILABLE_RETRY_DELAYS_MS = [60_000, 120_000, 300_000, 600_000, 1_200_000] as const;
 const ORDINARY_RETRY_ATTEMPTS = 3;
 const ORDINARY_RETRY_BASE_DELAY_MS = 1_000;
