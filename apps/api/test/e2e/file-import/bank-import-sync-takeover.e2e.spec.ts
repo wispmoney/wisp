@@ -11,6 +11,7 @@ import {
 	doubtfulRowsOf,
 	editRow,
 	importTables,
+	listedImport,
 	removeImport,
 	resolveRow,
 } from '../../utils/bank-import-data';
@@ -242,7 +243,7 @@ describe('Bank sync over imported rows', () => {
 			]),
 		);
 		expect(await questions()).toHaveLength(3);
-		expect(await importTables().imports.findOneByOrFail({id: imported.body.id})).toMatchObject({rowsDoubtful: 3});
+		expect(await listedImport(agent, imported.body.id)).toMatchObject({rowsDoubtful: 3});
 
 		await finishAsCategorizationJob(held.id);
 		const pendingIndex = delivered.findIndex(
@@ -283,7 +284,7 @@ describe('Bank sync over imported rows', () => {
 			]),
 		);
 		expect(asked).toHaveLength(3);
-		expect(await importTables().imports.findOneByOrFail({id: imported.body.id})).toMatchObject({rowsDoubtful: 3});
+		expect(await listedImport(agent, imported.body.id)).toMatchObject({rowsDoubtful: 3});
 
 		const question = (importedTransactionId: string) =>
 			asked.find((item) => item.importedTransactionId === importedTransactionId)!;

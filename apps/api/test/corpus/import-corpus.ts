@@ -11,8 +11,8 @@ import {
 	matchDay,
 	matchFor,
 } from '@modules/banking/transactions/bank-transaction-matcher';
+import {groupByAccount} from '@modules/file-import/account-rows';
 import {buildLayout} from '@modules/file-import/bank-import-layout.service';
-import {groupByAccount, statementNumbering} from '@modules/file-import/bank-import.service';
 import {
 	LAYOUT_ANSWER_JSON_SCHEMA,
 	LAYOUT_MAPPER_INSTRUCTIONS,
@@ -31,6 +31,7 @@ import {
 } from '@modules/file-import/parsers/parse-result';
 import {sampleTable} from '@modules/file-import/parsers/table-sample';
 import {toMatchRow} from '@modules/file-import/statement-chain';
+import {statementNumbering} from '@modules/file-import/statement-numbering';
 
 export const CORPUS_ENV = 'WISP_IMPORT_CORPUS';
 export const MAPPER_ENV = 'WISP_IMPORT_CORPUS_MAPPER';

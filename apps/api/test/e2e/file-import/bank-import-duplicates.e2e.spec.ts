@@ -1,6 +1,7 @@
 import {
 	BANK_IMPORT_REQUEST_ERROR_MESSAGES,
 	type BankImportDecidedRow,
+	type BankImportList,
 	type BankImportNeverSentRow,
 	type BankImportSummary,
 	type TestBankAccountInput,
@@ -649,6 +650,47 @@ describe('Bank import duplicates', () => {
 		const [neverSent] = await neverSentRowsOf(agent, withBalance.body.id);
 		await addNeverSentRows(agent, withBalance.body.id, [neverSent.id]).expect(200);
 		expect(await balanceFields(account.id)).toMatchObject({currentBalanceAmount: '229.00000000'});
+	});
+
+	it('lists each import with the open rows it holds, fewer once the owner answers or adds one', async () => {
+		const {agent} = await createOwner();
+		await addBankAccount(agent, {
+			iban: EXAMPLE_IBAN,
+			syncCoveredFrom: '2026-03-24',
+			syncCoveredThrough: '2026-05-08',
+			transactions: [
+				{amount: '-11.00', bookingDate: '2026-03-01'},
+				{amount: '-11.00', bookingDate: '2026-03-03'},
+			],
+		});
+		const importEntries = async (entries: CamtEntry[]) =>
+			(await importFile(agent, Buffer.from(camt053([{entries}])))).body as BankImportSummary;
+		const settled = await importEntries([entry('5.00', '2026-02-01', 'R-1')]);
+		const mixed = await importEntries([
+			entry('11.00', '2026-03-02', 'R-2'),
+			entry('12.00', '2026-04-15', 'R-3'),
+			entry('13.00', '2026-04-16', 'R-4'),
+		]);
+		const doubtful = await importEntries([
+			entry('11.00', '2026-03-02', 'R-5'),
+			entry('11.00', '2026-03-02', 'R-6'),
+		]);
+		const listedImports = async () =>
+			((await agent.get('/bank-imports').expect(200)).body as BankImportList).imports;
+
+		expect(settled).toMatchObject({rowsAdded: 1, rowsDoubtful: 0, rowsNotInBank: 0, rowsRemovedBySync: 0});
+		expect(mixed).toMatchObject({rowsAdded: 0, rowsDoubtful: 1, rowsNotInBank: 2, rowsRemovedBySync: 0});
+		expect(doubtful).toMatchObject({rowsAdded: 0, rowsDoubtful: 2, rowsNotInBank: 0, rowsRemovedBySync: 0});
+		expect(await listedImports()).toEqual([doubtful, mixed, settled]);
+
+		const [question] = await doubtfulRowsOf(agent, mixed.id);
+		const answered = (await resolveRow(agent, mixed.id, question.id, {decision: 'new'}).expect(200))
+			.body as BankImportSummary;
+		expect(answered).toMatchObject({rowsAdded: 1, rowsDoubtful: 0, rowsNotInBank: 2});
+		const [neverSent] = await neverSentRowsOf(agent, mixed.id);
+		const added = (await addNeverSentRows(agent, mixed.id, [neverSent.id]).expect(200)).body as BankImportSummary;
+		expect(added).toMatchObject({rowsAdded: 2, rowsDoubtful: 0, rowsNotInBank: 1});
+		expect(await listedImports()).toEqual([doubtful, added, settled]);
 	});
 
 	it('keeps doubtful and never-sent rows and their decisions to the owner', async () => {
