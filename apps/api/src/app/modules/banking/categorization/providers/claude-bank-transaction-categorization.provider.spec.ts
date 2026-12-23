@@ -390,8 +390,8 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			.digest('hex')
 			.slice(0, 16);
 		expect({version: BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION, promptHash}).toEqual({
-			version: 'bank-transaction-categorization-v25',
-			promptHash: 'c57bc4298c1c6216',
+			version: 'bank-transaction-categorization-v26',
+			promptHash: '945b22c3f1ea47f6',
 		});
 	});
 

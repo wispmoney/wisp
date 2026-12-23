@@ -5,16 +5,20 @@ import {BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION} from '@modules/banking/c
 import {BANK_TRANSACTION_CATEGORIZATION_QUEUE} from '@modules/banking/categorization/categorization-queue.constants';
 import {CategorizationScheduler} from '@modules/banking/categorization/categorization-scheduler.service';
 
-import {enableAiCategorizationE2e, getApp} from '../../setup/e2e.setup';
-import {categorizeJob, withoutSending} from '../../utils/ai-categorization';
+import {OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
+import {enableAiCategorizationE2e, enableFileImportE2e, getApp} from '../../setup/e2e.setup';
+import {categorizeJob, listedRows, withoutSending} from '../../utils/ai-categorization';
+import {RABOBANK_CSV, debit, localAccountStatement, revolutStatement} from '../../utils/bank-import-files';
 import {bankRow, named} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
 import {mockModelAnswers} from '../../utils/categorization-model';
+import {importFile} from '../../utils/import-utils';
 import {runJob, waitForIdleQueue} from '../../utils/job-utils';
 import {storeNamedRows, storedRow} from '../../utils/named-rows';
 import {createOwner, storeBankData} from '../../utils/owner';
 
 enableAiCategorizationE2e();
+enableFileImportE2e();
 
 type Row = TestBankTransactionInput;
 
@@ -99,6 +103,52 @@ describe('Calls and payment history sent to the categorization model', () => {
 
 		const inOrder = sent(ids);
 		expect(calls().map(({rows}) => rows)).toEqual([inOrder.slice(0, 50), inOrder.slice(50)]);
+	});
+
+	it.each([
+		{
+			known: "the bank's name and the country of the account's IBAN",
+			file: RABOBANK_CSV,
+			ownerBank: {name: 'Rabobank', country: 'NL'},
+		},
+		{
+			known: "the bank's name alone",
+			file: revolutStatement([['2026-09-05', '-7.00', 'EUR']]),
+			ownerBank: {name: 'Revolut'},
+		},
+		{
+			known: "the country in the bank's BIC",
+			file: localAccountStatement('EXMPBEBB', [debit('7.00', '2026-09-05', 'Example Shop')]),
+			ownerBank: {country: 'BE'},
+		},
+		{
+			known: "an IBAN of another country than the bank's BIC",
+			file: Buffer.from(
+				camt053([
+					{
+						iban: OTHER_EXAMPLE_IBAN,
+						servicerBic: 'EXMPNL2A',
+						entries: [debit('7.00', '2026-09-05', 'Example Shop')],
+					},
+				]),
+			),
+			ownerBank: {country: 'DE'},
+		},
+		{
+			known: 'nothing about the bank',
+			file: localAccountStatement(null, [debit('7.00', '2026-09-05', 'Example Shop')]),
+			ownerBank: undefined,
+		},
+	])("sends an imported account's bank when the file gives $known", async ({file, ownerBank}) => {
+		const {agent} = await createOwner();
+		await withoutSending(() => importFile(agent, file));
+		const ids = (await listedRows(agent)).map(({id}) => id);
+
+		await runJob(categorizeJob(ids));
+
+		const inputs = [...model.inputs().values()];
+		expect(inputs.length).toBeGreaterThan(0);
+		for (const input of inputs) expect(input.ownerBank).toStrictEqual(ownerBank);
 	});
 
 	it("never applies the owner's manual category to another row; it is only a hint for the model", async () => {
