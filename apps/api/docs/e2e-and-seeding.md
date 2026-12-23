@@ -12,7 +12,7 @@
 
 - A `NODE_ENV=test` API drops the schema on boot, so anything seeded before it finishes booting is wiped. Seed a long-lived test API after it reports healthy. The symptom is every seeded login failing with 401 while the seed itself logged success.
 - For a long-lived API used by browser tests against a disposable database, seed first and then run the API in development mode with `DB_SYNCHRONIZE=true`; never point that at real data.
-- `npm run db:seed` truncates and recreates `public` before seeding; `db:schema` creates tables from entities without data. Production has no baseline migration, so a fresh production database needs `node dist/scripts/schema.js` first.
+- `npm run db:schema` creates tables from entities without data. Production has no baseline migration, so a fresh production database needs `node dist/scripts/schema.js` first.
 - Synchronize creates tables and indexes, not triggers, SQL functions or seeded rows. A migration installing anything else must be safe to rerun, return early while its tables do not exist (a fresh production database runs migrations before `dist/scripts/schema.js` synchronizes), and be listed in `SCHEMA_EXTRA_MIGRATIONS` (`src/app/core/database/synchronized-schema-extras.ts`, whose spec fails on a migration missing from it), which runs after every synchronize. Otherwise tests pass on a schema production does not have.
 
 ## Disposable stacks
@@ -23,7 +23,7 @@
 - `docker-compose.dev.yml` uses fixed container names. Web E2E (`apps/web/docker-compose.e2e.yml`) takes its project and host ports from `WISP_E2E_*` variables (`apps/web/docs/env-boundaries.md`).
 - For any other parallel stack (a host-run API for browser tests), use a unique project name and host ports through a temporary override file kept outside the repo (`ports: !override`). Override `REDIS_URL` as well as `REDIS_PORT`: the app and BullMQ read only `REDIS_URL` (`src/app/core/redis/redis.module.ts`, `src/app/core/queue/queue.module.ts`). The Mailpit helper derives its URL from `EMAIL_UI_PORT` (`test/utils/email-utils.ts`).
 - Host-run processes reach Compose services through `127.0.0.1` and the published ports; service names resolve only inside the Compose network. Set host-facing values after sourcing every env file, since a `.local` file can replace them.
-- Request limits count only inside `withRequestLimitsE2e` (`docs/request-limits.md`). Repeated auth setup leaves sessions behind; reset only the disposable Redis (`FLUSHDB` on that container) or wait for the TTL.
+- Testing a request limit: `docs/request-limits.md`, "Tests". Repeated auth setup leaves sessions behind; reset only the disposable Redis (`FLUSHDB` on that container) or wait for the TTL.
 - Before reporting a background API live, check the PID, the listener and `GET /health`, not a "started" log line.
 - Before tearing anything down, check `docker compose ls --all`; never run `down` on a project you did not start.
 

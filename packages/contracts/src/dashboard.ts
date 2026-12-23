@@ -396,7 +396,7 @@ export const DATA_COVERAGE_DAYS = 30;
 
 /**
  * `GET /bank-connections/coverage`: which of the last `DATA_COVERAGE_DAYS` days each account's data covers: from its
- * first transaction through its last covered day, the newer of its last complete transaction fetch and its newest
+ * first transaction through its last covered day, the newer of its last successful transaction fetch and its newest
  * import, without the gaps something recorded (between imported statements, before a reconnect).
  */
 export type DataCoverage = {

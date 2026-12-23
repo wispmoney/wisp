@@ -36,6 +36,8 @@ import {registeredRoutes} from '../../utils/registered-routes';
 import {waitFor} from '../../utils/wait-utils';
 import {CROSS_ACCOUNT_CALLS, CrossAccountCall, PUSH_KEYS, SeededOwner, layoutFile} from './cross-account-routes';
 
+const ROUTES_FILE = 'test/e2e/security/cross-account-routes.ts';
+
 enableFileImportMapperE2e();
 enableMerchantLogosE2e();
 enableWebPushE2e();
@@ -467,8 +469,10 @@ describe('Cross-account access', () => {
 		const listed = new Set(CROSS_ACCOUNT_CALLS.map(({route}) => route));
 
 		expect(registered.length).toBeGreaterThan(0);
-		expect(registered.filter((route) => !listed.has(route))).toEqual([]);
-		expect([...listed].filter((route) => !registered.includes(route))).toEqual([]);
+		expect({
+			[`add to ${ROUTES_FILE}`]: registered.filter((route) => !listed.has(route)),
+			[`remove from ${ROUTES_FILE}`]: [...listed].filter((route) => !registered.includes(route)),
+		}).toEqual({[`add to ${ROUTES_FILE}`]: [], [`remove from ${ROUTES_FILE}`]: []});
 	});
 
 	it('seeds the owner with rows in every table an account owns', async () => {
