@@ -2,6 +2,7 @@ import {spawnSync} from 'node:child_process';
 import {join} from 'node:path';
 import {createDeflateRaw} from 'node:zlib';
 
+import {xlsOfNumbers, xlsRepeatingOneText} from '../../../../../test/fixtures/old-excel.fixture';
 import {camt053, createWorkbook, createZip} from '../../../../../test/fixtures/statement-file.fixture';
 import {MAX_ARCHIVE_UNPACKED_BYTES, MAX_FILE_BYTES, MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
 import {CsvLayout} from '../parsers/tables/csv-layout';
@@ -42,6 +43,20 @@ describe('parseInChild', () => {
 			// ZIP: 1 GB of zeros deflates to about 1 MB.
 			name: 'a zip bomb',
 			file: () => zipBomb(1024 * 1024 * 1024),
+			code: 'archive_too_large',
+		},
+		{
+			name: 'an old Excel file at the upload limit packed with more cells than are read',
+			file: () => {
+				const file = xlsOfNumbers(8_500, 200);
+				expect(file.length).toBeGreaterThan(MAX_FILE_BYTES - 1024 * 1024);
+				return file;
+			},
+			code: 'archive_too_large',
+		},
+		{
+			name: 'an old Excel file repeating one text in more cells than its texts may fill',
+			file: () => xlsRepeatingOneText(20_000, 12),
 			code: 'archive_too_large',
 		},
 		{

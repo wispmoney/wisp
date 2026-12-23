@@ -14,7 +14,7 @@ const NO_BANK = 'any-bank';
 const text = z.string().trim().min(1);
 export const sourceRecord = z.strictObject({
 	bank: text.nullable(),
-	format: z.enum(['abnAmroTxt', 'camt053', 'csv', 'html', 'mt940', 'ofx', 'xlsx']),
+	format: z.enum(['abnAmroTxt', 'camt053', 'csv', 'html', 'mt940', 'ofx', 'xls', 'xlsx']),
 	exportYear: z
 		.string()
 		.regex(/\b\d{4}$/)

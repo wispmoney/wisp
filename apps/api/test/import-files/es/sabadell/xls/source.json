@@ -1,0 +1,18 @@
+{
+	"bank": "sabadell",
+	"format": "xls",
+	"exportYear": "2022",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/hansv/auto-sheet",
+			"commit": "29f862ed9952362f7e08c3aba303ce7011c882ca",
+			"path": "test-files/bank-1.xls"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Account lines above the table, dates as text, amounts and balances as numbers, newest row first, two equal payments on one day. Written by LibreOffice from invented rows."
+}

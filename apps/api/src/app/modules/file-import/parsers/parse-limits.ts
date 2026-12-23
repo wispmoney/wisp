@@ -6,3 +6,5 @@ export const MAX_ARCHIVE_UNPACKED_BYTES = 50 * 1024 * 1024;
 export const MAX_ARCHIVE_ENTRIES = 500;
 export const MAX_ROWS_PER_DROP = 20_000;
 export const MAX_LAYOUT_COLUMNS = 200;
+export const MAX_XLS_CELLS = 1_000_000;
+export const MAX_XLS_TEXT_CHARACTERS = 10_000_000;

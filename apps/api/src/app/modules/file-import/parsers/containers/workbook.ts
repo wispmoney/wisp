@@ -1,5 +1,7 @@
+import {isCompoundFile} from './compound-file';
 import {isWebPage, readWebPageTable} from './web-page-table';
 import {type WorkbookSheet} from './workbook-sheet';
+import {readXls} from './xls';
 import {isXlsx, readFirstSheet} from './xlsx';
 import {isZip} from './zip-reader';
 
@@ -7,6 +9,7 @@ type WorkbookReader = {opens: (bytes: Uint8Array) => boolean; read: (bytes: Uint
 
 const WORKBOOK_READERS: readonly WorkbookReader[] = [
 	{opens: (bytes) => isZip(bytes) && isXlsx(bytes), read: readFirstSheet},
+	{opens: isCompoundFile, read: readXls},
 	{opens: isWebPage, read: readWebPageTable},
 ];
 

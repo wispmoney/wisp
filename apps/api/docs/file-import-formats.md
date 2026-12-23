@@ -14,6 +14,7 @@ What the standard readers take from the text, by general rule and never per bank
 - **Direction.** CAMT and MT940 rows keep the credit or debit the file states. Other readers take it from the amount's sign, a zero amount being a credit; Revolut leaves zero rows out. A saved layout can state that positive is money out (SJ Prio).
 - **Balance chains.** Revolut names no account: one statement per currency. Per product and currency, each completed row after the first states the previous balance plus its amount less its fee. A row not completed is left out; one with a balance was edited. ABN AMRO's TXT chains per account and currency. A broken chain or edited row refuses the file; rows cut off at either end go unseen.
 - **Web page tables.** Some banks (Openbank) name a web page `.xls`. An HTML page holding one table without merged cells is read as a workbook of text cells, so its layouts have the workbook source; any other page is `unsupported_format`, as is one inside a ZIP. Banks leave cells unclosed, which an XML parser refuses. Text that isn't valid UTF-8 is read in the charset the page declares. A missing table end tag means the file was cut: `parse_failed`.
+- **Old Excel files.** One saved layout reads a bank's binary `.xls` and its `.xlsx`. A small `.xls` can repeat one long text in every cell, so cells and characters have limits, set by the parser child's memory.
 
 The built-in bank CSV layouts are in `src/app/modules/file-import/parsers/tables/layouts/`; where each shape comes from is recorded beside its test files (`import-test-files.md`).
 
@@ -36,6 +37,6 @@ Rules any layout follows (`src/app/modules/file-import/parsers/tables/csv-layout
 - A saved layout omits opening and closing balance lines without value dates (BancoPosta) at the table's ends if account, signs and sums match the rows, otherwise refusing the file: payments can be so named.
 - Rows marked not booked yet, by a status or date cell (`PENDING_WORDS`), a status outside the booked words (BNP Paribas Fortis) or, in any layout, a description ending (`PENDING_SUFFIXES`), are skipped and counted, never imported.
 
-Not read: QIF, PDF, old binary `.xls` (ABN AMRO's Excel download; its CAMT.053 and TXT are read). The built-in CSV layouts rest on public descriptions and samples; none has been checked against a current export.
+Not read: QIF, PDF. The built-in CSV layouts rest on public descriptions and samples; none has been checked against a current export.
 
 Adding a bank's CSV export is a new entry in its country's file (`src/app/modules/file-import/parsers/tables/layouts/`) and a rewritten real file (`import-test-files.md`), not a new parser; unit tests fail until both exist and `BANK_LIST` names the layout. Write a parser only where columns can't describe the file.

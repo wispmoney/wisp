@@ -2,7 +2,13 @@ import {BANK_LIST, type CreateBankRequest} from '@wisp/contracts';
 
 import {API_URL, expect, statementImport, test} from '../../fixtures';
 import {boxOf} from '../../utils/layout';
-import {UNKNOWN_TABLE, camt053, rabobankExport, statementFile} from '../../utils/statement-files';
+import {
+  OFFICE_FILE_WITHOUT_WORKBOOK,
+  UNKNOWN_TABLE,
+  camt053,
+  rabobankExport,
+  statementFile,
+} from '../../utils/statement-files';
 import {countAfterToasts} from '../../utils/toasts';
 
 const VERIFIED = BANK_LIST.find((bank) => bank.id === 'rabobank')!;
@@ -62,17 +68,18 @@ test.describe('files an import refuses', () => {
     expect(uploads).toBe(1);
   });
 
-  test('an old Excel file is refused with the formats to download instead, and its bank can be named unless it is verified', async ({
+  test('an Office file that holds no workbook is refused with the formats to download instead, and its bank can be named unless it is verified', async ({
     page,
     freshAccount: _account,
   }) => {
-    const title = "Old Excel files aren't supported";
-    const oldExcel = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0, 0, 0];
+    const title = "Can't open this file";
     await page.goto('/accounts');
     const files = statementImport(page);
     const tellUs = files.sheet.getByRole('button', {name: 'Tell us your bank'});
-    const chooseOldExcel = async () => {
-      await files.fileInput.setInputFiles([statementFile('statement.xls', Buffer.from(oldExcel))]);
+    const chooseFile = async () => {
+      await files.fileInput.setInputFiles([
+        statementFile('statement.xls', OFFICE_FILE_WITHOUT_WORKBOOK),
+      ]);
       await expect(files.alert.getByText(title)).toBeVisible();
     };
     const changeBankTo = async (name: string) => {
@@ -83,10 +90,12 @@ test.describe('files an import refuses', () => {
     };
 
     await expect(page.getByRole('heading', {name: 'No accounts yet'})).toBeVisible();
-    await files.drop(page.getByRole('main'), [{name: 'statement.xls', content: oldExcel}]);
+    await files.drop(page.getByRole('main'), [
+      {name: 'statement.xls', content: [...OFFICE_FILE_WITHOUT_WORKBOOK]},
+    ]);
     await expect(files.alert.getByText(title)).toBeVisible();
     await expect(files.alert).toContainText(
-      'Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead. Nothing was imported.',
+      "It is protected with a password, was made with a very old version of Excel or isn't an Excel file. Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead. Nothing was imported.",
     );
     expect(await countAfterToasts(page, page.getByText(title))).toBe(1);
 
@@ -104,15 +113,15 @@ test.describe('files an import refuses', () => {
     await files.done.click();
 
     await files.open();
-    await chooseOldExcel();
+    await chooseFile();
     await expect(tellUs).toBeVisible();
 
     await changeBankTo(UNVERIFIED.name);
-    await chooseOldExcel();
+    await chooseFile();
     await expect(tellUs).toBeVisible();
 
     await changeBankTo(VERIFIED.name);
-    await chooseOldExcel();
+    await chooseFile();
     await expect(tellUs).toHaveCount(0);
   });
 
