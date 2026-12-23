@@ -58,7 +58,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 **Accounts.** Accounts by bank. A hidden account leaves lists and totals but keeps its transactions. Removing an imported account says what goes and offers hiding instead. When a bank is approved, Wisp asks once whether imported accounts are the same. A join can be undone for an hour on the joined account, if nothing changed since.
 
-**Settings.** Includes expiring, revocable, read-only access for AI tools. It has no clean-up controls.
+**Settings.** Includes read-only, revocable access for AI tools, which expires unless people choose otherwise. It has no clean-up controls.
 
 ## Rules for figures
 
@@ -67,7 +67,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 - With too little history, spending shows without a comparison. A new account counts from its first day and is named in the comparison.
 - Words before percentages: "€40 more than usual".
 - Each figure appears once on a screen. Headline words match how the figure is computed.
-- Weekly comparisons use the median of earlier full weeks, because one week with rent distorts an average.
+- Weekly comparisons use the average of earlier full weeks.
 - A row left out of totals stays listed, muted and labelled. Balances still count it. A merchant counts its transactions not in totals, and with nothing in totals shows no amount.
 - The amount filter compares size in the main currency, whichever way the money went. A transaction without an exchange rate never matches.
 - Recurring payments keep who was paid apart from which series it is. No guessing by similar names, no rules for one merchant.
@@ -80,7 +80,7 @@ A figure belongs on the page whose question it answers, and needs a decision it 
 
 ## Messages Wisp sends
 
-Only for something the person must act on. Push covers reconnecting a bank and a sync that stopped. Email also covers import reminders people turn on. There are no spending, balance, budget or digest alerts.
+Only for something the person must act on. Email and push cover reconnecting a bank and a sync that stopped. Email also covers import reminders people turn on. There are no spending, balance, budget or digest alerts.
 
 ## Brand and claims
 
