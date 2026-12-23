@@ -1,13 +1,29 @@
 #!/usr/bin/env bash
 # macOS: ships Bash 3.2.
 set -euo pipefail
+# Git: sets GIT_DIR for a hook in a linked worktree, and every git command below, tests included, would use it.
+while read -r variable; do unset "$variable"; done < <(git rev-parse --local-env-vars)
 root=$(git rev-parse --show-toplevel)
 commit=$(git -C "$root" rev-parse --verify "${1:-HEAD}^{commit}")
 if [[ $commit != "$(git -C "$root" rev-parse HEAD)" ]]; then
 	echo "check-changed: ${1:-HEAD} is not checked out; check it out to check it" >&2
 	exit 1
 fi
-base=$(git -C "$root" merge-base HEAD origin/main)
+closest_origin_branch() {
+	local own closest=refs/remotes/origin/main fewest missing ref
+	local -a started_later=(--no-contains HEAD)
+	own=refs/remotes/origin/$(git -C "$root" symbolic-ref -q --short HEAD) || true
+	! git -C "$root" rev-parse -q --verify "$own" >/dev/null || started_later+=(--no-contains "$own")
+	fewest=$(git -C "$root" rev-list --count "$closest..HEAD")
+	while read -r _ missing ref; do
+		if ((missing < fewest)); then
+			closest=$ref
+			fewest=$missing
+		fi
+	done < <(git -C "$root" for-each-ref "${started_later[@]}" --format='%(ahead-behind:HEAD) %(refname)' refs/remotes/origin)
+	echo "$closest"
+}
+base=$(git -C "$root" merge-base HEAD "$(closest_origin_branch)")
 status=0
 refuse_uncommitted() {
 	[[ -n $(git -C "$root" status --porcelain "$@") ]] || return 0
@@ -62,11 +78,12 @@ check_repository() {
 		node .github/scripts/copy-lint.mjs apps/api/src/app/core/email/templates/*.hbs apps/api/src/app/core/email/templates/partials/*.hbs || rc=1
 		if [[ -d $bin ]]; then
 			node .github/scripts/check-comments.mjs || rc=1
+			git diff --quiet "$base" HEAD -- .github/scripts || node --test .github/scripts/*.test.mjs || rc=1
 			while IFS= read -r -d '' file; do markdown+=("$file"); done < <(git diff -z --name-only --diff-filter=d "$base" HEAD -- '*.md')
 			# Bash: 3.2 under `set -u` treats an empty array as unset.
 			((${#markdown[@]} == 0)) || "$bin/prettier" --check --no-config --embedded-language-formatting=off "${markdown[@]}" || rc=1
 		else
-			echo "check-changed: neither app has node_modules, so comments and Markdown formatting are left to CI" >&2
+			echo "check-changed: neither app has node_modules, so comments, the check scripts' tests and Markdown formatting are left to CI" >&2
 		fi
 		if command -v gitleaks >/dev/null; then
 			# gitleaks: `--redact` keeps a found key out of the output.
