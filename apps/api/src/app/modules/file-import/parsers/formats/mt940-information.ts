@@ -1,4 +1,4 @@
-import {normalizeIban} from '../../../banking/own-transfer/iban';
+import {normalizeIban} from '../../../banking/bank-text/iban';
 import {DescriptionFields, splitOnKeys} from '../values/description-fields';
 
 export type InformationFields = DescriptionFields & {description: string | null};

@@ -3,9 +3,9 @@ import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
+import {normalizeIban} from '../bank-text/iban';
 import {isPendingStatus} from '../bank-transaction-row-rules';
 import type {BankTransaction} from '../bank-transaction.entity';
-import {normalizeIban} from '../own-transfer/iban';
 import {applyBankTransactionFilters, createOwnerScopedQuery} from '../transactions/bank-transaction-filters';
 import {WISP_EXPORT_HEADER, guardFormula} from './wisp-export-header';
 

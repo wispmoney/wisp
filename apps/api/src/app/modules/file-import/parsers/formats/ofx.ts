@@ -1,4 +1,4 @@
-import {normalizeIban} from '../../../banking/own-transfer/iban';
+import {normalizeIban} from '../../../banking/bank-text/iban';
 import {SNIFF_BYTES, latin1HeadWithoutBom} from '../containers/sniff';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, StatementBalance} from '../parse-result';
 import {CURRENCY_CODE} from '../values/currency-codes';

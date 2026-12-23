@@ -10,7 +10,10 @@ import {accountBank, differentBanks, fileAccountBank, fileBankAccountId} from '@
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
 import {fileAccountProviderId, fileIdentificationHash} from '@modules/banking/connections/file-connection';
-import {isIbanIdentificationHash, verifyIbanAgainstIdentificationHash} from '@modules/banking/own-transfer/iban';
+import {
+	isIbanIdentificationHash,
+	verifyIbanAgainstIdentificationHash,
+} from '@modules/banking/sync/enable-banking-identification-hash';
 import type {
 	AccountHistoryWrite,
 	AccountHistoryWriteLocks,

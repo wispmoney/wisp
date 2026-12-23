@@ -1,5 +1,5 @@
 import {daysApart} from '../../../../core/time/days';
-import {normalizeIban} from '../../../banking/own-transfer/iban';
+import {normalizeIban} from '../../../banking/bank-text/iban';
 import {abnAmroMt940Entry, abnAmroMt940Iban, isAbnAmroMt940} from '../banks/abn-amro';
 import {latin1HeadWithoutBom} from '../containers/sniff';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, institutionBic} from '../parse-result';
