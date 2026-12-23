@@ -1,5 +1,6 @@
 import {readCsv} from '../containers/csv';
-import {type XlsxSheet, readFirstSheet} from '../containers/xlsx';
+import {type WorkbookSheet} from '../containers/workbook-sheet';
+import {readFirstSheet} from '../containers/xlsx';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, StatementFormat} from '../parse-result';
 import {CURRENCY_CODE} from '../values/currency-codes';
 import {checkedDate, serialDate} from '../values/dates';
@@ -71,7 +72,7 @@ export function parseRevolutCsv(bytes: Uint8Array): NormalizedStatement[] {
  * Revolut: the Excel statement has the CSV's columns on the first sheet, dates as day serials (with a time fraction)
  * and amounts as numbers.
  */
-export function parseRevolutXlsx(file: Uint8Array | XlsxSheet): NormalizedStatement[] {
+export function parseRevolutXlsx(file: Uint8Array | WorkbookSheet): NormalizedStatement[] {
 	const {
 		rows: [header, ...rows],
 		dateSystem,

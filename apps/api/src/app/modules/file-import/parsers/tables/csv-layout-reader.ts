@@ -1,8 +1,8 @@
 import {normalizeIban} from '../../../banking/bank-text/iban';
 import {unguardFormula} from '../../../banking/export/wisp-export-header';
 import {type CsvDialect, closesQuotes, endsWithLineBreak, readCsv} from '../containers/csv';
-import {type XlsxSheet, isXlsx, readFirstSheet} from '../containers/xlsx';
-import {isZip} from '../containers/zip-reader';
+import {readWorkbook} from '../containers/workbook';
+import {type WorkbookSheet} from '../containers/workbook-sheet';
 import {MAX_ACCOUNT_OTHER_ID_LENGTH, NormalizedRow, NormalizedStatement, ParseRefusal} from '../parse-result';
 import {CURRENCY_CODE} from '../values/currency-codes';
 import {DIGITS_OF_DATE, type DateSystem, MONTH_NUMBERS, isCalendarDate, serialDate} from '../values/dates';
@@ -264,7 +264,7 @@ export class TableSource {
 
 	constructor(
 		private readonly bytes: Uint8Array,
-		private sheet?: XlsxSheet | null,
+		private sheet?: WorkbookSheet | null,
 	) {}
 
 	head(layout: CsvLayout, rows: number): TableCell[][] | null {
@@ -302,10 +302,8 @@ export class TableSource {
 		return text === null ? null : endsWithLineBreak(text);
 	}
 
-	workbook(): XlsxSheet | null {
-		if (this.sheet === undefined) {
-			this.sheet = isZip(this.bytes) && isXlsx(this.bytes) ? readFirstSheet(this.bytes) : null;
-		}
+	workbook(): WorkbookSheet | null {
+		if (this.sheet === undefined) this.sheet = readWorkbook(this.bytes);
 		return this.sheet;
 	}
 
@@ -341,7 +339,7 @@ function firstRecords(text: string, dialect: CsvDialect, rows: number): TableCel
 	}
 }
 
-function workbookCells({rows, dateSystem}: XlsxSheet): TableCell[][] {
+function workbookCells({rows, dateSystem}: WorkbookSheet): TableCell[][] {
 	return rows.map((row) =>
 		trimRow(
 			row.map((cell): TableCell =>
