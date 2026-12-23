@@ -392,6 +392,9 @@ describe('Bank sync sweeps of imported rows', () => {
 		try {
 			const sync = syncBankB();
 			await waitForLocks(getApp().get(DataSource), 1);
+			await getApp()
+				.get(DataSource)
+				.query(`SELECT 1 FROM "bank_transactions" WHERE "id" = $1 FOR UPDATE NOWAIT`, [bakeryId]);
 			const removal = removeBankA();
 			await waitForLocks(getApp().get(DataSource), 2);
 			await releaseSweep();
@@ -430,5 +433,42 @@ describe('Bank sync sweeps of imported rows', () => {
 		expect(await importTables().imports.countBy({id: importId})).toBe(0);
 		for (const id of [shopId, bakeryId])
 			expect(await importTables().transactions.findOneByOrFail({id})).toMatchObject({importId: null});
+	});
+
+	it('keeps an imported row on a final day while the categorization job holds back its takeover', async () => {
+		const {agent} = await createOwner();
+		const account = await addBankAccount(agent, {iban: EXAMPLE_IBAN});
+		const {body: imported} = await importFile(
+			agent,
+			Buffer.from(
+				camt053([
+					{
+						entries: [
+							{amount: '25.00', bookingDate: '2026-03-15', info: 'Example Shop'},
+							{amount: '3.00', bookingDate: '2026-03-16', info: 'Example Bakery'},
+						],
+					},
+				]),
+			),
+		);
+		const importId: string = imported.id;
+		const [held, neverSent] = await importTables().transactions.find({
+			where: {importId},
+			order: {bookingDate: 'ASC'},
+		});
+		await importTables().transactions.update({id: held.id}, {categoryStatus: 'PROCESSING'});
+		const bank = await openDeliveringBank(account.connectionId);
+		bank.deliver(account.id, [
+			bookedPayment('provider-final-salary', '900.00', '2026-03-01', 'Example Employer', {
+				creditDebitIndicator: 'CRDT',
+			}),
+			bookedPayment('provider-final-shop', '25.00', '2026-03-15', 'Example Shop'),
+			bookedPayment('provider-final-pending', '7.00', '2026-03-26', 'Example Pending', {status: 'PDNG'}),
+		]);
+
+		expect(await bank.sync()).toMatchObject({status: 'SUCCEEDED'});
+
+		expect(await importTables().transactions.findOneBy({id: neverSent.id})).toBeNull();
+		expect(await importTables().transactions.findOneByOrFail({id: held.id})).toMatchObject({importId});
 	});
 });
