@@ -4,6 +4,10 @@ import {filesWispReads, importFileIds, loadImportFile} from '../../../../../test
 import {CSV_LAYOUTS} from './csv-layouts';
 import {WISP_EXPORT_LAYOUT} from './wisp-export-layout';
 
+const VERIFIED_WITHOUT_REWRITTEN_FILE = {
+	revolut: "read from the owner's own exports, which stay private; its hand-made files follow their shape",
+};
+
 describe('the bank list and the built-in readers', () => {
 	const layoutIds = CSV_LAYOUTS.map(({id}) => id);
 	const verified = BANK_LIST.filter(({status}) => status === 'verified');
@@ -45,6 +49,19 @@ describe('the bank list and the built-in readers', () => {
 	it('gives every built-in layout an import file it reads', () => {
 		const read = new Set(filesWispReads().flatMap(({expected}) => expected.statements.map(({layout}) => layout)));
 		expect(layoutIds.filter((id) => !read.has(id))).toEqual([]);
+	});
+
+	it('gives every verified bank a file rewritten from its real export, read by one of its readers', () => {
+		const rewritten = filesWispReads().filter(({source}) => source.origin === 'rewritten');
+		const proven = ({id, layouts, formats}: (typeof verified)[number]) =>
+			rewritten.some(
+				({source, expected}) =>
+					source.bank === id &&
+					(formats.some((format) => format === expected.format) ||
+						expected.statements.some(({layout}) => layout && layouts.includes(layout))),
+			);
+		const unproven = verified.filter((bank) => !proven(bank)).map(({id}) => id);
+		expect(unproven).toEqual(Object.keys(VERIFIED_WITHOUT_REWRITTEN_FILE));
 	});
 
 	it('names readers only for verified banks', () => {

@@ -1,0 +1,18 @@
+{
+	"bank": "easybank",
+	"format": "csv",
+	"exportYear": "2014 and 2015",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nblock/ofxstatement-austrian",
+			"commit": "5ab80683ff76d6627de3d14f83a14e76467bce13",
+			"path": "src/ofxstatement/plugins/tests/samples/easybank-giro.csv"
+		}
+	],
+	"licence": "GPL-3.0",
+	"originalSha256": "80a4e8d066a2a1ab08cdaf70cad988330476a564de3abc13dd1533f0495ce637",
+	"repair": "IBAN check digits recomputed",
+	"note": "No header, amounts with a sign, a thousands point, and texts padded with spaces to fixed places. The original names parties and purposes with placeholder words."
+}

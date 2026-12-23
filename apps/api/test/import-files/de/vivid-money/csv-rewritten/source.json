@@ -1,0 +1,18 @@
+{
+	"bank": "vivid-money",
+	"format": "csv",
+	"exportYear": "2026",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee",
+			"commit": "dab9f4745487f5769641bf54a82733c80221747b",
+			"path": "vorlagen/bank-csv/vivid.csv"
+		}
+	],
+	"licence": "AGPL-3.0",
+	"originalSha256": "878715d451d9135b2dd1842724b4dbb396906917496612e3617cd36e16aabfcd",
+	"repair": null,
+	"note": "Five rows. The original names every party with a placeholder."
+}

@@ -1,0 +1,365 @@
+{
+	"language": "de",
+	"keep": [
+		"Konto",
+		"Filial-/Kontonummer",
+		"IBAN",
+		"Währung",
+		"Letzter Kontostand",
+		"Kontostand",
+		"Buchungstag",
+		"Wert",
+		"Umsatzart",
+		"Begünstigter / Auftraggeber",
+		"Verwendungszweck",
+		"IBAN / Kontonummer",
+		"BIC",
+		"Kundenreferenz",
+		"Mandatsreferenz",
+		"Gläubiger ID",
+		"Fremde Gebühren",
+		"Betrag",
+		"Abweichender Empfänger",
+		"Anzahl der Aufträge",
+		"Anzahl der Schecks",
+		"Soll",
+		"Haben",
+		"Bargeldauszahlung (Geldautomat)",
+		"Kartenzahlung",
+		"Kontoabrechnung",
+		"SEPA Echtzeitüberweisung",
+		"SEPA Lastschrift",
+		"SEPA Lastschrift Retoure",
+		"SEPA Überweisung",
+		"Zinsen/Kosten/Auslagen",
+		"Umsätze",
+		"Postbank Giro direkt",
+		"Vorgemerkte und noch nicht gebuchte Umsätze sind nicht Bestandteil dieser Übersicht.",
+		"EUR",
+		"DE",
+		"T",
+		"Folgenr",
+		"Verfalld",
+		"NOTPROVIDED",
+		"Versicherungs-Gese llschaft aG",
+		"Apotheken Kunde",
+		"Apotheke",
+		"für",
+		"Lastschrift aus Kartenzahlung",
+		"SAGT DANKE",
+		"sagt DANKE",
+		"Stadt",
+		"AG",
+		"GmbH",
+		"GmbH + Co. OHG",
+		"GmbH + Co. KG",
+		"Service",
+		"e. V.",
+		"Bau- und Wohngesellsc haft mit beschränkter Haftung",
+		"Bau- und Wohngesellsc haft mit beschränkt",
+		"EU S.A R.L., NIEDERLASSUNG D EUTSCHLAND",
+		"(Europe) S.a r.l. et Cie, S. C.A.",
+		"(Europe) S.a r.l. et Cie, SCA",
+		"Tankstelle",
+		"E-Com",
+		"Energie Deutschland",
+		"Reiseversicherung",
+		"AUSZ.FRMD",
+		"Drogerie",
+		"DROGERIE",
+		"SOT",
+		"Commerzbank",
+		"KFZ-Vers.",
+		"SF",
+		"Beitrag per",
+		"LS",
+		"Faelligkeit",
+		"Saldo der Abschlussposten",
+		"QM - Support 04082 Leipzig",
+		"Kontoabschluss",
+		"0,00 SSaldo der Abschlussposten",
+		"Quartal",
+		"ZZZ",
+		"LU",
+		"10,79 % Sollzinsen",
+		"12,6 % Überziehungszinsen",
+		"S",
+		"Giro direkt (Kontoführung)",
+		"kostenfreie Posten",
+		"SEPA Echtzeitüberw.",
+		"0,00",
+		"SCH",
+		"Gebuehr fuer Kombi-Paket S (5G) fuer Ihr Prepaid-Konto",
+		"Pers Nr",
+		"Gehalt",
+		"wie besprochen",
+		"Vertragsnummer",
+		"Kd-Nr.",
+		"Rg-Nr.",
+		"Ihr Ratenplan",
+		"Ihre Tarifrechnung",
+		"RCUR",
+		"GS",
+		"Berechtigte Ablehnung einer autorisierten Überweisung / Lastschrift mangels Kontodeckung oder wegen fehlender / fehlerhaften Angaben.",
+		"SEPA Lastschrift-Rückgabe",
+		"Miete",
+		"Miet",
+		"Garage",
+		"E",
+		"Mobilschutz",
+		"Versicherungspraemie",
+		"Europe AG Niederlassung fuer Deutschl",
+		"Sonderzahlung siehe vereinbarung",
+		"Ihr Einkauf bei",
+		"PP",
+		"KG",
+		"FK",
+		"VSNR",
+		"Auszahlung",
+		"E+025",
+		"E+016",
+		"E+023"
+	],
+	"textDates": ["D.M.YYYY", "MM/YYYY"],
+	"sameAmounts": true,
+	"replace": [
+		{
+			"match": "^DE\\d{17}000$",
+			"with": ["DE37100100100482736100", "DE02120300000000202051"],
+			"each": "text"
+		},
+		{
+			"match": "^\\d{3} \\d{7} \\d\\d$",
+			"with": ["048 2736100 00"],
+			"each": "text"
+		},
+		{
+			"column": 3,
+			"match": "^(?!AUSZ\\.).+$",
+			"with": [
+				"Altbergheimische Versicherungs-Gese llschaft aG",
+				"Apotheken Kunde",
+				"Nordkorb Waren-Disco",
+				"Landesverwaltung für Leistung-Servi ce",
+				"Lastschrift aus Kartenzahlung",
+				"Udo Seifert",
+				"LINDE DROGERIE SAGT DANKE",
+				"STADTBOTE PAKET AG",
+				"Stadt Neudorf",
+				"F-Netz Service GmbH",
+				"Funkland Schutzbrief",
+				"HOFHILFE e. V.",
+				"Jonas Winkelmann",
+				"WBG Neudorfer Bau- und Wohngesellsc haft mit beschränkter Haftung",
+				"Henrike Lindner",
+				"Funkland Mobil GmbH + Co. OHG",
+				"Torsten Hartwig",
+				"WBG Neudorfer Bau- und Wohngesellsc haft mit beschränkt",
+				"ZAHLFIX AG",
+				"KORBIX EU S.A R.L., NIEDERLASSUNG D EUTSCHLAND",
+				"MODEHAUS27318",
+				"NK-ZF Terminal GmbH",
+				"TECHNIKHAUS SAGT DANKE.",
+				"KORB GmbH + Co. KG HAGEN",
+				"Zahlpause für Korbix",
+				"ZahlFix (Europe) S.a r.l. et Cie, S. C.A.",
+				"FRISCHEHOF VOSS, NEUDORF",
+				"HOFLAND",
+				"Tankstelle",
+				"Landesverwaltung für Eltern - Kinde rgeld",
+				"ZahlWerk E-Com GmbH",
+				"Jutta Behrens",
+				"N.OR Energie Deutschland GmbH",
+				"RINGSCHUTZ Reiseversicherung AG"
+			],
+			"each": "text"
+		},
+		{
+			"column": 3,
+			"match": "(?<=^AUSZ\\.FRMD )\\d{8}",
+			"with": ["{DDMMYYYY}"],
+			"each": "row"
+		},
+		{
+			"column": 4,
+			"match": "^.+(?=/DE \\d\\d-)",
+			"with": [
+				"Linden Apotheke//Neudorf",
+				"NORDKORB WAREN-DISCO/LINDENGASSE 12-14/NEUDORF",
+				"Restposten Hartwig//Neudorf (Altstadt",
+				"LD Drogerie/Hofgasse 5/Bergheim",
+				"NEUDORF 14/LINDENGASSE 27/NEUDORF",
+				"MODEHAUS27318//NEUDORF",
+				"SuppenHof ##### SOT//ALTSTADT",
+				"T127-TECHNIKHAUS/HAFENWEG 15/NEUDORF",
+				"KORB SAGT DANKE 27 041//Neudorf",
+				"FRISCHEHOF VOSS, NEUDORF//NEUDORF",
+				"Hofland Bergheim//Bergheim",
+				"nord Tankstelle//Neudorf - ND",
+				"Commerzbank 00######/Am-Alten-Hafen-Weg/Neudorf"
+			],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "(?<=Verfalld\\. )\\d{4}",
+			"with": ["0428"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "(?<=Folgenr\\. )\\d{2,3}",
+			"with": ["03", "003"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "\\d\\. Quartal \\d\\d",
+			"with": ["2. Quartal 25"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "\\d+,\\d\\d(?= S )",
+			"with": ["58,93", "0,66", "7,70", "0,00"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "\\d+,\\d\\d(?= EUR (?:\\d/|\\d{9}))",
+			"with": ["100,00", "49,29", "4,00"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "(?<=Gehalt )\\p{Lu}\\p{Ll}{2} \\d\\d$",
+			"with": ["Jul 25"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "(?<=^KG\\d{6}FK\\d{6} )\\d{4}",
+			"with": ["0725"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "(?<=Auszahlung )\\d+,\\d\\d(?= EUR)",
+			"with": ["50,00"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "(?<=Vers\\. )\\p{Lu}{1,3}(?= SF)",
+			"with": ["ND"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "\\p{Lu}\\p{Ll}+, \\p{Lu}\\p{Ll}+$",
+			"with": ["Pending, Sabine"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "(?<=\\. )\\p{Lu}\\p{Ll}+ \\p{Lu}\\p{Ll}+(?= sagt DANKE)",
+			"with": ["Korb Funk"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "49\\d{11}(?=-)",
+			"with": ["4915550######"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^\\p{Lu}\\p{Ll}+ \\p{Lu}\\p{Ll}{15,}$",
+			"with": ["Auslage Handwerkerrechnung"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^\\p{Lu}\\p{Ll}+(?= GS$)",
+			"with": ["Korbix"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "\\p{Lu}\\p{Ll}+ \\p{Lu}\\p{Ll}+(?= E Mobil)",
+			"with": ["Ringschutz Kasko"],
+			"each": "text"
+		},
+		{
+			"column": 12,
+			"match": "^\\p{Lu}\\p{Ll}+ \\p{Lu}\\p{Ll}+(?= Europe AG)",
+			"with": ["Ringschutz Kasko"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "\\p{Lu}\\p{Ll}+ \\p{Lu}\\p{Ll}+(?= \\p{Lu}{4}\\d{8}\\p{Lu}\\p{Ll})",
+			"with": ["Funkland Schutzbrief"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "\\p{Lu}{4}\\p{Lu}\\p{Ll}+(?= DE \\p{Lu})",
+			"with": ["KRBXPlus"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "\\p{Lu}\\p{Ll}+\\p{Lu}\\p{Ll}+(?= \\(Europe\\))",
+			"with": ["ZahlFix"],
+			"each": "text"
+		},
+		{
+			"column": 7,
+			"match": "(?<=PP )\\p{Lu}+$",
+			"with": ["ZAHLFIX"],
+			"each": "text"
+		},
+		{
+			"match": "\\p{Lu}\\p{Ll}+-N(?= GmbH)",
+			"with": ["Hofkost-N"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^\\p{Lu}\\p{Ll}+ - \\p{Lu}\\p{Ll}+$",
+			"with": ["Hofkost - Vorratspaket"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 8,
+		"lastRow": 63,
+		"dateFormat": "D.M.YYYY",
+		"bookingDate": 0,
+		"valueDate": 1,
+		"amount": 11,
+		"amountCopies": [15, 16],
+		"decimal": ",",
+		"currency": "EUR",
+		"accountLine": 2,
+		"counterpartyName": {
+			"moneyIn": 3,
+			"moneyOut": 3
+		},
+		"counterpartyIban": {
+			"moneyIn": 5,
+			"moneyOut": 5
+		},
+		"description": [4],
+		"openingBalance": {
+			"line": 5,
+			"column": 4
+		},
+		"closingBalance": {
+			"line": 64,
+			"column": 4
+		}
+	}
+}

@@ -1,0 +1,18 @@
+{
+	"bank": "belfius",
+	"format": "csv",
+	"exportYear": "2019",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/wimverstuyf/php-belgianbankstatement-parser",
+			"commit": "122187a6bad7f00165eb9830164175a308c07d53",
+			"path": "tests/Samples/sample7_belfius.csv"
+		}
+	],
+	"licence": "GPL-2.0",
+	"originalSha256": "0baa6da9cb385809014245a389795828d14a3587302969ac4531bced8041dcb5",
+	"repair": "The check digits of the anonymised IBANs were recomputed.",
+	"note": "Search filters and the last balance above the table, an empty line after each line, account numbers in blocks of four."
+}

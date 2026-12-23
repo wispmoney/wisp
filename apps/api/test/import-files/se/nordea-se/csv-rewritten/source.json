@@ -1,0 +1,18 @@
+{
+	"bank": "nordea-se",
+	"format": "csv",
+	"exportYear": "2024",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/albinrydberg/ynab-converter",
+			"commit": "494e0c99dd4847b7bcf33a13f888c590feee1521",
+			"path": "testfiles/nordea-input-2024.csv"
+		}
+	],
+	"licence": null,
+	"originalSha256": "14d89bf4dca9475dd650a9599c402881590c14ae3f632d4e5959f7438f17fbb1",
+	"repair": null,
+	"note": "UTF-8 with a byte order mark; the second and last row has no line end, so a damaged middle row can not be shown."
+}

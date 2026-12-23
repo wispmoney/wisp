@@ -1,0 +1,166 @@
+OFXHEADER:100
+DATA:OFXSGML
+VERSION:102
+SECURITY:NONE
+ENCODING:USASCII
+CHARSET:1252
+COMPRESSION:NONE
+OLDFILEUID:NONE
+NEWFILEUID:NONE
+
+<OFX>
+  <SIGNONMSGSRSV1>
+    <SONRS>
+      <STATUS>
+        <CODE>0
+        <SEVERITY>INFO
+      </STATUS>
+      <DTSERVER>20060406152838
+      <LANGUAGE>FRA
+    </SONRS>
+  </SIGNONMSGSRSV1>
+  <BANKMSGSRSV1>
+    <STMTTRNRS>
+      <TRNUID>D9048209-2LUC-7LEA-9K0A-3NU7K11733G
+      <STATUS>
+        <CODE>0
+        <SEVERITY>INFO
+      </STATUS>
+      <CLTCOOKIE>8
+      <STMTRS>
+        <CURDEF>EUR
+        <BANKACCTFROM>
+          <BANKID>20041
+          <BRANCHID>08097
+          <ACCTID>440401739495258
+          <ACCTTYPE>CHECKING
+          <ACCTKEY>2
+        </BANKACCTFROM>
+        <BANKTRANLIST>
+          <DTSTART>20060406
+          <DTEND>20060406
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060405
+            <TRNAMT>-3.16
+            <FITID>id_mvt1
+            <NAME>ACHAT CB VELOCE                         04.04.06
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060404
+            <TRNAMT>-50.52
+            <FITID>id_mvt2
+            <NAME>ACHAT CB HYPER P LUNAIR 03.04.06
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060403
+            <TRNAMT>-85.00
+            <FITID>id_mvt3
+            <NAME>ACHAT CB VAL JOLI MARCH 31.03.06
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060403
+            <TRNAMT>-19.00
+            <FITID>id_mvt4
+            <NAME>ACHAT CB DR VETO DU LAC 31.03.06
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060403
+            <TRNAMT>-23.10
+            <FITID>id_mvt5
+            <NAME>ACHAT CB SAS PHARE                  31.03.06
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060403
+            <TRNAMT>-69.14
+            <FITID>id_mvt6
+            <NAME>ACHAT CB VAL JOLI MARCH 31.03.06
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060331
+            <TRNAMT>-10.34
+            <FITID>id_mvt7
+            <NAME>ACHAT CB LE ZINC BAR            30.03.06
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060330
+            <TRNAMT>333.74
+            <FITID>id_mvt8
+            <NAME>REMISE DE CHEQUES DU 29/03/2006
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060330
+            <TRNAMT>-51.72
+            <FITID>id_mvt9
+            <NAME>CARTE MASTERCA 29/03/06 A 17H42
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060330
+            <TRNAMT>-13.09
+            <FITID>id_mvt10
+            <NAME>CHEQUE N. 9296290
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060328
+            <TRNAMT>-17.25
+            <FITID>id_mvt11
+            <NAME>CHEQUE N. 4244339
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060328
+            <TRNAMT>-74.63
+            <FITID>id_mvt12
+            <NAME>CHEQUE N. 9471000
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060327
+            <TRNAMT>-19.36
+            <FITID>id_mvt13
+            <NAME>ACHAT CB EPICERIE DU MA 26.03.06
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060327
+            <TRNAMT>-74.78
+            <FITID>id_mvt14
+            <NAME>ACHAT CB LAMBERT ET CIE 26.03.06
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060327
+            <TRNAMT>-36.82
+            <FITID>id_mvt15
+            <NAME>ACHAT CB VAL JOLI MARCH 24.03.06
+          </STMTTRN>
+          <STMTTRN>
+            <TRNTYPE>CHECK
+            <DTPOSTED>20060327
+            <TRNAMT>-24.19
+            <FITID>id_mvt16
+            <NAME>ACHAT CB HYPER P LUNAIR 25.03.06
+          </STMTTRN>
+        </BANKTRANLIST>
+        <LEDGERBAL>
+          <BALAMT>57724.97
+          <DTASOF>20060406
+        </LEDGERBAL>
+        <AVAILBAL>
+          <BALAMT>57724.97
+          <DTASOF>20060406
+        </AVAILBAL>
+      </STMTRS>
+    </STMTTRNRS>
+  </BANKMSGSRSV1>
+</OFX>

@@ -334,65 +334,6 @@ jobs:
             - name: Run unit tests
               run: npm run test
 
-    # GitHub Actions: pull requests from forks and Dependabot get no secrets.
-    api-corpus-check:
-        name: API real-file corpus
-        runs-on: ubuntu-latest
-        needs: [changes]
-        if: needs.changes.outputs.api == 'true'
-        env:
-            HAS_KEY: ${{ secrets.CORPUS_DEPLOY_KEY != '' }}
-            NO_SECRETS: ${{ github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.actor == 'dependabot[bot]') }}
-        defaults:
-            run:
-                working-directory: apps/api
-        steps:
-            - name: Report a fork or Dependabot run
-              if: env.HAS_KEY != 'true' && env.NO_SECRETS == 'true'
-              working-directory: .
-              run: |
-                  echo "::notice::Real-file corpus check skipped: fork and Dependabot PRs get no CORPUS_DEPLOY_KEY."
-
-            - name: Require the corpus key
-              if: env.HAS_KEY != 'true' && env.NO_SECRETS != 'true'
-              working-directory: .
-              run: |
-                  echo "::error::The secret CORPUS_DEPLOY_KEY is missing, so the real-file corpus cannot be read."
-                  exit 1
-
-            - name: Checkout repository
-              if: env.HAS_KEY == 'true'
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-              with:
-                  persist-credentials: false
-
-            - name: Checkout corpus
-              if: env.HAS_KEY == 'true'
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-              with:
-                  repository: wispmoney/wisp-import-corpus
-                  ssh-key: ${{ secrets.CORPUS_DEPLOY_KEY }}
-                  persist-credentials: false
-                  path: corpus
-
-            - name: Setup Node.js 26.x
-              if: env.HAS_KEY == 'true'
-              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-              with:
-                  node-version: 26.x
-                  cache: 'npm'
-                  cache-dependency-path: apps/api/package-lock.json
-
-            - name: Install dependencies
-              if: env.HAS_KEY == 'true'
-              run: npm ci
-
-            - name: Run the corpus check
-              if: env.HAS_KEY == 'true'
-              env:
-                  WISP_IMPORT_CORPUS: ${{ github.workspace }}/corpus
-              run: npm run test:corpus
-
     api-e2e-test:
         name: API E2E tests ${{ matrix.shard }}/${{ matrix.total }}
         timeout-minutes: 30
@@ -935,7 +876,7 @@ jobs:
         name: CI
         runs-on: ubuntu-latest
         needs:
-            [changes, docs, unused-code, secret-scan, ops, api-lint-format, api-build, api-unit-test, api-corpus-check, api-e2e-test, api-image, web-lint-format, web-build, web-e2e-shards, web-e2e-test, lighthouse, web-image]
+            [changes, docs, unused-code, secret-scan, ops, api-lint-format, api-build, api-unit-test, api-e2e-test, api-image, web-lint-format, web-build, web-e2e-shards, web-e2e-test, lighthouse, web-image]
         if: ${{ always() }}
         steps:
             - name: Require every needed job to pass or be skipped

@@ -1,0 +1,64 @@
+{
+	"language": "nl",
+	"keep": [
+		"Datum",
+		"Naam / Omschrijving",
+		"Rekening",
+		"Tegenrekening",
+		"Code",
+		"Af Bij",
+		"Bedrag (EUR)",
+		"MutatieSoort",
+		"Mededelingen",
+		"Kosten OranjePakket met korting",
+		"Kosten OranjePakket",
+		"Kwijtschelding",
+		"DV",
+		"VZ",
+		"OV",
+		"Af",
+		"Bij",
+		"Diversen",
+		"Verzamelbetaling",
+		"Overschrijving",
+		"ING BANK N.V.",
+		"Valutadatum:",
+		"Naam:",
+		"Omschrijving:",
+		"Kosten rekening",
+		"IBAN:",
+		"t/m"
+	],
+	"replace": [
+		{
+			"match": "\\p{Lu}{4,}(?: \\p{Lu}){4}",
+			"with": ["HOFSTRA P J M A"],
+			"each": "text"
+		},
+		{
+			"match": "\\d+ \\p{L}{3} t/m \\d+ \\p{L}{3} \\d{4}",
+			"with": ["1 sep t/m 30 sep 2019", "25 jul t/m 31 jul 2019"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"firstRow": 1,
+		"dateFormat": "YYYYMMDD",
+		"bookingDate": 0,
+		"accountColumn": 2,
+		"amount": {
+			"column": 6,
+			"direction": 5,
+			"moneyIn": "Bij",
+			"moneyOut": "Af"
+		},
+		"decimal": ",",
+		"currency": "EUR",
+		"counterpartyName": {
+			"moneyIn": 1,
+			"moneyOut": 1
+		},
+		"counterpartyIban": 3,
+		"description": [8]
+	}
+}

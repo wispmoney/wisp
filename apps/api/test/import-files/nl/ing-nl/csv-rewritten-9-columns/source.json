@@ -1,0 +1,18 @@
+{
+	"bank": "ing-nl",
+	"format": "csv",
+	"exportYear": "2020",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/gpaulissen/ofxstatement-dutch",
+			"commit": "1f4d6877d8033362df9e7160424c38449aead460",
+			"path": "tests/samples/ing_ok.csv"
+		}
+	],
+	"licence": "GPL-3.0",
+	"originalSha256": "b857b57e3b2542b7f3d0bea38b2322802c4f6df6d940b1e646aa4c30e17180d9",
+	"repair": "The check digits of the anonymised IBANs were recomputed.",
+	"note": "Costs, a waiver, an amount of zero and two rows with the same text."
+}

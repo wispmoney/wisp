@@ -1,0 +1,18 @@
+{
+	"bank": "kbc",
+	"format": "csv",
+	"exportYear": "2020",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "test/test-data/export_KBC-Mastercard Business Essential_20200204_1604.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": "0e3d0f2dcdcc7378d78f51adf84334462337ed75ea6f6b8aad3d9c3df4bfbdf3",
+	"repair": null,
+	"note": "A business credit card: the repayment row names no card, and the last row has one delimiter and no line end."
+}

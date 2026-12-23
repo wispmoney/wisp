@@ -44,7 +44,7 @@
         "config": [
           "package.json",
           "test/jest-e2e.json",
-          "test/jest-corpus.json",
+          "test/jest-mapper-rerun.json",
         ],
         "entry": ["src/**/*.spec.ts", "test/**/*.spec.ts"],
       },

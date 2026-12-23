@@ -1,0 +1,169 @@
+{
+	"language": "de",
+	"keep": [
+		"50880050",
+		"0399",
+		"9800",
+		"914",
+		"903",
+		"901",
+		"PBNKDEFF100",
+		"PBNKDEFF250",
+		"NIKACH22XXX",
+		"UBSWCHZH80A",
+		"DRESDEFF508",
+		"SOGEFRPPXXX",
+		"NONREF",
+		"RETOURE",
+		"SAMMLER/STORNO",
+		"SAMMLER",
+		"GUTSCHRIFT",
+		"SEPA-UEBERW/STORNO",
+		"SEPA-UEBERW",
+		"ONLINE-UEBW.",
+		"MTLG:Grund nicht spezifiziert Reject aus SEPA-Ueberweisungsauftrag",
+		"MTLG:Konto gesperrt Rueckueberweisung aus SEPA-Ueberweisungsauftrag",
+		"MTLG:IBAN ungueltig Rueckueberweisung aus SEPA-Ueberweisungsauftrag",
+		"MTLG:SEPA-Ueberweisungseingang Auftraggeber:",
+		"MTLG:SEPA-Ueberweisungsauftrag Datei mit",
+		"Zahlungen",
+		"MTLG:Ggf.Meldevorschriften beachten",
+		"MTLG:Ggf.Meldevorschriften",
+		"beachten",
+		"MTLG:SBI-SEPA-SAMMELUEB.Anz",
+		"MTLG:SBI-SEPA-UEB.DE",
+		"MTLG:SBI-SEPA-UEB.FR",
+		"Referenz:",
+		"Erfassung mit",
+		"Ggf.",
+		"DE",
+		"und",
+		"KREF"
+	],
+	"replace": [
+		{
+			"match": "TO \\d\\d TFNr \\d+ Eingangskanal Mint (?:[. ]+\\.|Unstrukturierter Verwendungszweck 140 Zeichen Beginn Fuellzeichen x[x ]*)",
+			"with": [
+				"Anzahlung Gartenmoebel laut Angebot ####, Rest nach Lieferung; bitte vorher anrufen, Zufahrt nur ueber den Hof. Vielen Dank und viele Gruesse aus Neudorf / Familie Lindemann, Haus ##, Hinterhaus rechts, Klingel oben links",
+				"Kursgebuehr Herbst, Teilnehmer ######, zwei Personen; Saldo der letzten Rechnung ist damit ausgeglichen, bitte Beleg per Post senden an die bekannte Adresse in Bergheim, danke und bis zum naechsten Termin im neuen Jahr",
+				"Miete und Nebenkosten fuer Wohnung ## im Vorderhaus einschliesslich Stellplatz ###, Hausmeister und Treppenreinigung / ohne Heizkosten, diese folgen mit getrennter Ueberweisung nach der Abrechnung durch die Verwaltung"
+			],
+			"each": "row"
+		},
+		{
+			"match": "(?:Keine Buchung zu: )?TO13 TF\\d+ MINT(?: \\d+ \\d{4}-\\d\\d\\.\\d\\d)?",
+			"with": [
+				"Miete Garage Stellplatz ## im Hof Neudorf",
+				"Vereinsbeitrag ##, Saldo vom Vorjahr offen",
+				"Kursgebuehr #####, Abendschule Bergheim",
+				"Honorar Nr. ###, Konzert im Hof am Neumarkt",
+				"Reparatur Fahrrad ####, Abholung ab Montag"
+			],
+			"each": "row"
+		},
+		{
+			"match": "Unstrukturierter Verwendungszweck mit 140 Stellen .* TFNr \\d+/(?= \\d)",
+			"with": [
+				"Rechnung RE-####/## Lieferung frei Haus; Kundennummer ######, Position 1-4: Regale, Schrauben und Montage / abzueglich Gutschrift laut Schreiben, Saldo bezahlt"
+			],
+			"each": "row"
+		},
+		{
+			"match": "Unstrukturiert Verwendungs/zweck mit 140 Stellen .* TFNr \\d\\d \\d+/\\d+",
+			"with": [
+				"Jahresabo Zeitschrift, Lieferung ab Heft ## fuer Kunde ######/## in Frankreich; Preis einschliesslich Porto-/Versandkosten, Gutschein ist abgezogen"
+			],
+			"each": "text"
+		},
+		{
+			"match": "Strukturierter Verwendungszweck",
+			"with": ["Rechnung laut Auftrag und Liste"],
+			"each": "text"
+		},
+		{
+			"match": "Empfaenger \\d mit 70 Zeichen Empfaenger \\d mit 70 Zeiche",
+			"with": [
+				"Librairie Beaumont, Papeterie et Presse du Vieux Marche",
+				"Menuiserie Gauthier/Moreau et Fils, Atelier de la Gare",
+				"Solde & Total, Conseil en Gestion Rousselle Associes SA",
+				"Garage du Moulin; Location de Vehicules Fournier Freres",
+				"Boulangerie-Patisserie Au Bon Four Chaud Lambert et Cie",
+				"Maison Delattre - Jardin, Fleurs et Decoration du Nord",
+				"Pressing Chevalier (Nettoyage, Retouches) Centre Ville X"
+			],
+			"each": "text"
+		},
+		{
+			"match": "Empfaenger bei DRESDE mit 70 Zeichen Empfaenger bei DR",
+			"with": ["Gemeinschaftspraxis Hartwig/Seifert, Verrechnungsstelle"],
+			"each": "text"
+		},
+		{
+			"match": "Empfaenger bei DRESDE",
+			"with": ["Praxis Hartwig/Seifert"],
+			"each": "text"
+		},
+		{
+			"match": "70 Zeichen Beginn Fuellzeichen x+",
+			"with": [
+				"Hausverwaltung und Immobilien GmbH, Zweigstelle Nord",
+				"Elektro- und Gebaeudetechnik GmbH & Co. KG Saldo",
+				"Steuerberatung/Wirtschaftspruefung Umsatz & Partner",
+				"Gaertnerei Landschaftsbau, Inhaber Pending e.K. Ost",
+				"Buchhandlung am Markt; Schreibwaren und Spiele oHG",
+				"Baeckerei-Konditorei, Kaffeehaus und Catering GbR X",
+				"Fahrradwerkstatt am Neudorfer Hof, Verleih + Verkauf",
+				"Druckerei und Verlag Zwischensumme GmbH, Abteilung 4",
+				"Kindertagesstaette Regenbogen Foerderverein e.V. West",
+				"Moebelhaus Altstadt, Kuechen & Betten Vertriebs GmbH"
+			],
+			"each": "text"
+		},
+		{
+			"match": "Verwend(?= CTSc)",
+			"with": ["Auftrag"],
+			"each": "text"
+		},
+		{
+			"match": "Verw(?= CTSc)",
+			"with": ["Kauf"],
+			"each": "text"
+		},
+		{
+			"match": "CTSc-?\\d\\d",
+			"with": ["Lager-#", "Fil###", "Halle-#"],
+			"each": "text"
+		},
+		{
+			"match": "TFN[Rr]",
+			"with": ["KDNR", "KdNr"],
+			"each": "text"
+		},
+		{
+			"match": "EndToEndId",
+			"with": ["Auftragsnr"],
+			"each": "text"
+		},
+		{
+			"match": "Instruction Id",
+			"with": ["Auftragsposten"],
+			"each": "text"
+		},
+		{
+			"match": "PayId",
+			"with": ["Order"],
+			"each": "text"
+		},
+		{
+			"match": "MSGID",
+			"with": ["ORDNR"],
+			"each": "text"
+		},
+		{
+			"match": "Mint",
+			"with": ["Nord"],
+			"each": "text"
+		}
+	],
+	"rowOrder": "oldest-first"
+}

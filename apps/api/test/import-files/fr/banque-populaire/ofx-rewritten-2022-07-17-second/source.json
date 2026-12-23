@@ -1,0 +1,18 @@
+{
+	"bank": "banque-populaire",
+	"format": "ofx",
+	"exportYear": "2022",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/gpaulissen/ofxstatement-french",
+			"commit": "d2e51710e5e7e73e1cd275904badac295526ab37",
+			"path": "tests/samples/BPACA_OP_20220717-2.ofx"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": "684908c39e11e6fe7cf987a5168e7da8968c30e335ca90122f6c1331c904e5d2",
+	"repair": null,
+	"note": "Another download of the same day: a card paid through a payment terminal service and in dollars, a cheque deposit without a memo, one row out of date order."
+}

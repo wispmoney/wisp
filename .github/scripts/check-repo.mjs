@@ -10,7 +10,7 @@ const posix = path.posix;
 const API_JEST_CONFIGS = [
   {file: 'apps/api/package.json', key: 'jest'},
   {file: 'apps/api/test/jest-e2e.json'},
-  {file: 'apps/api/test/jest-corpus.json'},
+  {file: 'apps/api/test/jest-mapper-rerun.json'},
 ];
 const API_SPEC = /^apps\/api\/.*[.-]spec\.ts$/;
 const CONTRACTS_PACKAGE = 'packages/contracts/package.json';
@@ -60,7 +60,7 @@ export function checkRepo({tracked, read}) {
     if (!matchers.some((matches) => matches(spec))) {
       report(
         spec,
-        'no API Jest config (unit, E2E or corpus) runs this spec: rename it or extend a config',
+        'no API Jest config (unit, E2E or mapper rerun) runs this spec: rename it or extend a config',
       );
     }
   }

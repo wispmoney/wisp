@@ -1,0 +1,18 @@
+{
+	"bank": "triodos-nl",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/BananaAccounting/Netherlands/issues/11",
+			"commit": null,
+			"path": null
+		}
+	],
+	"licence": "NOASSERTION (file headers Apache-2.0)",
+	"originalSha256": "7291edbee39f7c8c0f582bdafdf67630986811a9dfbfec8582ad5d8c0f4f7e19",
+	"repair": "The anonymised own account was given Triodos Bank's bank code and valid check digits, the balances after the first were recomputed from the amounts, and placeholders in the column for the other party's account were emptied.",
+	"note": "No header, an empty line after each row, a balance after each row. The original has placeholder texts and no account of the other party."
+}

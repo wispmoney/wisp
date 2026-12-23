@@ -5,13 +5,13 @@ import {checkRepo} from './check-repo.mjs';
 
 const synthetic = {
   'apps/api/test/jest-e2e.json': JSON.stringify({rootDir: '..', testRegex: '.e2e.spec.ts$'}),
-  'apps/api/test/jest-corpus.json': JSON.stringify({
+  'apps/api/test/jest-mapper-rerun.json': JSON.stringify({
     rootDir: '..',
-    testMatch: ['<rootDir>/test/corpus/*.spec.ts'],
+    testMatch: ['<rootDir>/test/mapper-rerun/*.spec.ts'],
   }),
   'apps/api/src/app/example.service.spec.ts': '',
   'apps/api/test/e2e/example.e2e.spec.ts': '',
-  'apps/api/test/corpus/example-corpus.spec.ts': '',
+  'apps/api/test/mapper-rerun/example.spec.ts': '',
   'packages/contracts/package.json': JSON.stringify({
     name: '@example/contracts',
     private: true,
@@ -39,14 +39,14 @@ function run(changes = {}) {
   );
 }
 
-const NOT_RUN = 'no API Jest config (unit, E2E or corpus) runs this spec: rename it or extend a config';
+const NOT_RUN = 'no API Jest config (unit, E2E or mapper rerun) runs this spec: rename it or extend a config';
 
 test('accepts specs that a Jest config runs by test pattern or test regex', () => {
   assert.deepEqual(
     run({
       'apps/api/src/app/core/other.spec.ts': '',
       'apps/api/test/e2e/auth/other.e2e.spec.ts': '',
-      'apps/api/test/corpus/other.spec.ts': '',
+      'apps/api/test/mapper-rerun/other.spec.ts': '',
       'apps/api/src/app/core/inspect-upload.ts': '',
     }),
     [],

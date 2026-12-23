@@ -1,0 +1,18 @@
+{
+	"bank": "caisse-epargne",
+	"format": "ofx",
+	"exportYear": "2020",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/Crocmagnon/ofx-processor",
+			"commit": "b731c2d0",
+			"path": "tests/samples/ce.ofx"
+		}
+	],
+	"licence": "Unlicense",
+	"originalSha256": "0b70d5e0b28ba93a4b27b5f950392af1710e2dcff339549e3ed4c3b9c03c53af",
+	"repair": null,
+	"note": "Amounts with a decimal comma, an underscore for an empty memo, and dates without a time; no available balance. Five of the original's six rows share one placeholder reference."
+}

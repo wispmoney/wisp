@@ -1,0 +1,18 @@
+{
+	"bank": "sparkasse",
+	"format": "csv",
+	"exportYear": "2018",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "test/test-data/umsatz-1234________1234-20180227.CSV"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": "59448d463a04310a592cccc033c4bfdc18dfd8cc301ea4b1c9fc820fa3ab1509",
+	"repair": null,
+	"note": "One card payment, the file ending without a line break. The first column is the card, not an account."
+}

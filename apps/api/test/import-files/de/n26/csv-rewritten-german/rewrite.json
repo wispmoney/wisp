@@ -1,0 +1,42 @@
+{
+	"language": "de",
+	"keep": [
+		"Datum",
+		"Empfänger",
+		"Kontonummer",
+		"Transaktionstyp",
+		"Verwendungszweck",
+		"Kategorie",
+		"Betrag (EUR)",
+		"Betrag (Fremdwährung)",
+		"Fremdwährung",
+		"Wechselkurs",
+		"MasterCard Zahlung",
+		"Medien & Elektronik",
+		"EUR",
+		"1.0"
+	],
+	"replace": [
+		{
+			"match": "^\\p{Lu}+ OF \\p{Lu}+$",
+			"with": ["PENDING GAMES BERLIN"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ",",
+		"firstRow": 1,
+		"dateFormat": "YYYY-MM-DD",
+		"bookingDate": 0,
+		"amount": 6,
+		"amountCopies": [7],
+		"decimal": ".",
+		"currency": "EUR",
+		"counterpartyName": {
+			"moneyIn": 1,
+			"moneyOut": 1
+		},
+		"counterpartyIban": 2,
+		"description": [4]
+	}
+}

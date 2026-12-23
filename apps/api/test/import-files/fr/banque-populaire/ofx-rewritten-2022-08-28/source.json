@@ -1,0 +1,18 @@
+{
+	"bank": "banque-populaire",
+	"format": "ofx",
+	"exportYear": "2022",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/gpaulissen/ofxstatement-french",
+			"commit": "d2e51710e5e7e73e1cd275904badac295526ab37",
+			"path": "tests/samples/BPACA_OP_20220828.ofx"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": "d752fa7fda0b0cbc4113c61a55df20272919f76d8d0edf7d5060f6785ffbfc8a",
+	"repair": null,
+	"note": "A month of the current account, and a savings account without rows."
+}

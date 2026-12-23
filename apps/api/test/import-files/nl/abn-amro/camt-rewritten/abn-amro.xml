@@ -1,0 +1,1909 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Dagafschrift CAMT.053 met de volgende transacties:
+- Inkomende domestic overboeking
+- Inkomende SCT
+- Inkomende SCT Acceptgiro ongecomprimeerd
+- Inkomende SCT Acceptgiro gecomprimeerd
+- Inkomende SCT iDeal
+- uitgaande losse SCT
+- Uitgaande SCT batch
+- Uitgaande SCT salarisbatch
+- Inkomende SDD (debet)
+- Uitgaande SDD batch algemeen met details
+- Uitgaande SDD batch algemeen zonder details
+- Inkomende SDD Reject
+- Inkomende SDD Return
+-->
+<Document xmlns='urn:iso:std:iso:20022:tech:xsd:camt.053.001.02' xmlns:xsi='http://www.w3.org/2001/XMLSchema-instance'>
+  <BkToCstmrStmt>
+    <GrpHdr>
+      <MsgId>0140867090.2012-09-25</MsgId>
+      <CreDtTm>2012-10-05T16:00:10.66+02:00</CreDtTm>
+      <MsgPgntn>
+        <PgNb>1</PgNb>
+        <LastPgInd>true</LastPgInd>
+      </MsgPgntn>
+    </GrpHdr>
+    <Stmt>
+      <Id>0140867090.2012-09-25</Id>
+      <ElctrncSeqNb>0070</ElctrncSeqNb>
+      <CreDtTm>2012-10-05T16:00:10.66+02:00</CreDtTm>
+      <Acct>
+        <Id>
+          <IBAN>NL74ABNA0140867090</IBAN>
+        </Id>
+        <Ccy>EUR</Ccy>
+        <Svcr>
+          <FinInstnId>
+            <BIC>ABNANL2A</BIC>
+          </FinInstnId>
+        </Svcr>
+      </Acct>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>PRCD</Cd>
+          </CdOrPrtry>
+        </Tp>
+        <Amt Ccy='EUR'>9249.41</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2012-09-20</Dt>
+        </Dt>
+      </Bal>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>CLBD</Cd>
+          </CdOrPrtry>
+        </Tp>
+        <Amt Ccy='EUR'>9042.91</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2012-09-25</Dt>
+        </Dt>
+      </Bal>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>CLAV</Cd>
+          </CdOrPrtry>
+        </Tp>
+        <Amt Ccy='EUR'>9042.91</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2012-09-25</Dt>
+        </Dt>
+      </Bal>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>FWAV</Cd>
+          </CdOrPrtry>
+        </Tp>
+        <Amt Ccy='EUR'>9042.91</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2011-09-27</Dt>
+        </Dt>
+      </Bal>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>FWAV</Cd>
+          </CdOrPrtry>
+        </Tp>
+        <Amt Ccy='EUR'>9042.91</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2011-09-28</Dt>
+        </Dt>
+      </Bal>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>FWAV</Cd>
+          </CdOrPrtry>
+        </Tp>
+        <Amt Ccy='EUR'>9042.91</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2011-09-29</Dt>
+        </Dt>
+      </Bal>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>FWAV</Cd>
+          </CdOrPrtry>
+        </Tp>
+        <Amt Ccy='EUR'>9042.91</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2011-10-02</Dt>
+        </Dt>
+      </Bal>
+      <Bal>
+        <Tp>
+          <CdOrPrtry>
+            <Cd>FWAV</Cd>
+          </CdOrPrtry>
+        </Tp>
+        <Amt Ccy='EUR'>9042.91</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt>
+          <Dt>2011-10-03</Dt>
+        </Dt>
+      </Bal>
+
+<!--
+Inkomende domestic overboeking
+-->
+      <Ntry>
+        <Amt Ccy='EUR'>9.45</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt>
+          <Dt>2012-09-25</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2012-09-25</Dt>
+        </ValDt>
+        <AcctSvcrRef>6434777039328624625</AcctSvcrRef>
+        <BkTxCd>
+          <Domn>
+            <Cd>PMNT</Cd>
+            <Fmly>
+              <Cd>RCDT</Cd>
+                <SubFmlyCd>NTAV</SubFmlyCd>
+           </Fmly>
+          </Domn>
+          <Prtry>
+            <Cd>N196</Cd>
+            <Issr>ABNAMRO</Issr>
+          </Prtry>
+        </BkTxCd>
+        <AddtlNtryInf>12.74.098.402 Bakkerij Saldo Molenweg 8 4595 Zonneveld</AddtlNtryInf>
+      </Ntry>
+
+<!--
+Inkomende SCT
+-->
+      <Ntry>
+        <Amt Ccy='EUR'>7.03</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt>
+          <Dt>2012-09-25</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2012-09-25</Dt>
+        </ValDt>
+        <AcctSvcrRef>3920W1040284015S0WE</AcctSvcrRef>
+        <BkTxCd>
+          <Domn>
+            <Cd>PMNT</Cd>
+            <Fmly>
+              <Cd>RCDT</Cd>
+                <SubFmlyCd>ESCT</SubFmlyCd>
+           </Fmly>
+          </Domn>
+          <Prtry>
+            <Cd>N654</Cd>
+            <Issr>ABNAMRO</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>3920W1040284015S0WE</AcctSvcrRef>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>7.03</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Prtry>
+                <Cd>N654</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>H. VAN DER PENDING</Nm>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL78ABNA0354878409</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Ustrd>Huur en servicekosten</Ustrd>
+            </RmtInf>
+          </TxDtls>
+        </NtryDtls>
+        <AddtlNtryInf>/TRTP/SEPA OVERBOEKING/IBAN/NL78ABNA0354878409/BIC/ABNANL2A/NAME/H. VAN DER PENDING/REMI/Huur en servicekosten/EREF/NOTPROVIDED</AddtlNtryInf>
+      </Ntry>
+
+<!--
+Inkomende SCT Acceptgiro ongecomprimeerd
+-->
+      <Ntry>
+        <Amt Ccy='EUR'>6.90</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt>
+          <Dt>2012-09-25</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2012-09-25</Dt>
+        </ValDt>
+        <AcctSvcrRef>3920W2522876148S0WE</AcctSvcrRef>
+        <BkTxCd>
+          <Domn>
+            <Cd>PMNT</Cd>
+            <Fmly>
+              <Cd>RCDT</Cd>
+                <SubFmlyCd>ESCT</SubFmlyCd>
+           </Fmly>
+          </Domn>
+          <Prtry>
+            <Cd>N946</Cd>
+            <Issr>ABNAMRO</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>3920W2522876148S0WE</AcctSvcrRef>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>6.90</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Prtry>
+                <Cd>N946</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>H. VAN DER PENDING</Nm>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL78ABNA0354878409</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Strd>
+                <CdtrRefInf>
+                  <Tp>
+                    <CdOrPrtry>
+                      <Cd>SCOR</Cd>
+                    </CdOrPrtry>
+                    <Issr>CUR</Issr>
+                  </Tp>
+                  <Ref>7974349696853943</Ref>
+                </CdtrRefInf>
+              </Strd>
+            </RmtInf>
+          </TxDtls>
+        </NtryDtls>
+        <AddtlNtryInf>/TRTP/SEPA ACCEPTGIRO/IBAN/NL78ABNA0354878409/BIC/ABNANL2A/NAME/H. VAN DER PENDING/REMI//REMI/Issuer: CUR Ref: 7974349696853943/EREF/NOTPROVIDED</AddtlNtryInf>
+      </Ntry>
+
+<!--
+Inkomende SCT Acceptgiro gecomprimeerd
+-->
+      <Ntry>
+        <Amt Ccy='EUR'>39.49</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt>
+          <Dt>2012-09-25</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2012-09-25</Dt>
+        </ValDt>
+        <AcctSvcrRef>3920W2522876148S0WE</AcctSvcrRef>
+        <BkTxCd>
+          <Domn>
+            <Cd>PMNT</Cd>
+            <Fmly>
+              <Cd>RCDT</Cd>
+                <SubFmlyCd>ESCT</SubFmlyCd>
+           </Fmly>
+          </Domn>
+          <Prtry>
+            <Cd>N946</Cd>
+            <Issr>ABNAMRO</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <Btch>
+            <MsgId>2517T5167110609D0DO</MsgId>
+            <NbOfTxs>10</NbOfTxs>
+            <TtlAmt Ccy='EUR'>39.49</TtlAmt>
+            <CdtDbtInd>CRDT</CdtDbtInd>
+          </Btch>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>3920W2522876148S0WE</AcctSvcrRef>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>2.65</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>RCDT</Cd>
+                    <SubFmlyCd>ESCT</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N946</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>H. VAN DER PENDING</Nm>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL78ABNA0354878409</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Strd>
+                <CdtrRefInf>
+                  <Tp>
+                    <CdOrPrtry>
+                      <Cd>SCOR</Cd>
+                    </CdOrPrtry>
+                    <Issr>CUR</Issr>
+                  </Tp>
+                  <Ref>7974349696853943</Ref>
+                </CdtrRefInf>
+              </Strd>
+            </RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>3920W2522876148S0WE</AcctSvcrRef>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>3.10</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>RCDT</Cd>
+                    <SubFmlyCd>ESCT</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N946</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>H. VAN DER PENDING</Nm>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL78ABNA0354878409</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Strd>
+                <CdtrRefInf>
+                  <Tp>
+                    <CdOrPrtry>
+                      <Cd>SCOR</Cd>
+                    </CdOrPrtry>
+                    <Issr>CUR</Issr>
+                  </Tp>
+                  <Ref>7974349696853943</Ref>
+                </CdtrRefInf>
+              </Strd>
+            </RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>3920W2522876148S0WE</AcctSvcrRef>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>4.57</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>RCDT</Cd>
+                    <SubFmlyCd>ESCT</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N946</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>H. VAN DER PENDING</Nm>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL15ABNA0101146264</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Strd>
+                <CdtrRefInf>
+                  <Tp>
+                    <CdOrPrtry>
+                      <Cd>SCOR</Cd>
+                    </CdOrPrtry>
+                    <Issr>CUR</Issr>
+                  </Tp>
+                  <Ref>7974349696853943</Ref>
+                </CdtrRefInf>
+              </Strd>
+            </RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>3920W2522876148S0WE</AcctSvcrRef>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>9.29</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>RCDT</Cd>
+                    <SubFmlyCd>ESCT</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N946</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>H. VAN DER PENDING</Nm>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL15ABNA0101146264</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Strd>
+                <CdtrRefInf>
+                  <Tp>
+                    <CdOrPrtry>
+                      <Cd>SCOR</Cd>
+                    </CdOrPrtry>
+                    <Issr>CUR</Issr>
+                  </Tp>
+                  <Ref>7974349696853943</Ref>
+                </CdtrRefInf>
+              </Strd>
+            </RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>3920W2522876148S0WE</AcctSvcrRef>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>6.72</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>RCDT</Cd>
+                    <SubFmlyCd>ESCT</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N946</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>H. VAN DER PENDING</Nm>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL15ABNA0101146264</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Strd>
+                <CdtrRefInf>
+                  <Tp>
+                    <CdOrPrtry>
+                      <Cd>SCOR</Cd>
+                    </CdOrPrtry>
+                    <Issr>CUR</Issr>
+                  </Tp>
+                  <Ref>7974349696853943</Ref>
+                </CdtrRefInf>
+              </Strd>
+            </RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>3920W2522876148S0WE</AcctSvcrRef>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>2.55</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>RCDT</Cd>
+                    <SubFmlyCd>ESCT</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N946</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>H. VAN DER PENDING</Nm>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL15ABNA0101146264</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Strd>
+                <CdtrRefInf>
+                  <Tp>
+                    <CdOrPrtry>
+                      <Cd>SCOR</Cd>
+                    </CdOrPrtry>
+                    <Issr>CUR</Issr>
+                  </Tp>
+                  <Ref>7974349696853943</Ref>
+                </CdtrRefInf>
+              </Strd>
+            </RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>3920W2522876148S0WE</AcctSvcrRef>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>2.31</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>RCDT</Cd>
+                    <SubFmlyCd>ESCT</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N946</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>H. VAN DER PENDING</Nm>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL15ABNA0101146264</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Strd>
+                <CdtrRefInf>
+                  <Tp>
+                    <CdOrPrtry>
+                      <Cd>SCOR</Cd>
+                    </CdOrPrtry>
+                    <Issr>CUR</Issr>
+                  </Tp>
+                  <Ref>7974349696853943</Ref>
+                </CdtrRefInf>
+              </Strd>
+            </RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>3920W2522876148S0WE</AcctSvcrRef>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>5.16</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>RCDT</Cd>
+                    <SubFmlyCd>ESCT</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N946</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>H. VAN DER PENDING</Nm>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL15ABNA0101146264</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Strd>
+                <CdtrRefInf>
+                  <Tp>
+                    <CdOrPrtry>
+                      <Cd>SCOR</Cd>
+                    </CdOrPrtry>
+                    <Issr>CUR</Issr>
+                  </Tp>
+                  <Ref>7974349696853943</Ref>
+                </CdtrRefInf>
+              </Strd>
+            </RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>3920W2522876148S0WE</AcctSvcrRef>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>1.79</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>RCDT</Cd>
+                    <SubFmlyCd>ESCT</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N946</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>H. VAN DER PENDING</Nm>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL15ABNA0101146264</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Strd>
+                <CdtrRefInf>
+                  <Tp>
+                    <CdOrPrtry>
+                      <Cd>SCOR</Cd>
+                    </CdOrPrtry>
+                    <Issr>CUR</Issr>
+                  </Tp>
+                  <Ref>7974349696853943</Ref>
+                </CdtrRefInf>
+              </Strd>
+            </RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>3920W2522876148S0WE</AcctSvcrRef>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>1.35</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>RCDT</Cd>
+                    <SubFmlyCd>ESCT</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N946</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>H. VAN DER PENDING</Nm>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL15ABNA0101146264</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Strd>
+                <CdtrRefInf>
+                  <Tp>
+                    <CdOrPrtry>
+                      <Cd>SCOR</Cd>
+                    </CdOrPrtry>
+                    <Issr>CUR</Issr>
+                  </Tp>
+                  <Ref>7974349696853943</Ref>
+                </CdtrRefInf>
+              </Strd>
+            </RmtInf>
+          </TxDtls>
+        </NtryDtls>
+        <AddtlNtryInf>/TRTP/SEPA ACCEPTGIRO BATCH/PREF/3920W2522876148S0WE/NRTX/10</AddtlNtryInf>
+      </Ntry>
+<!--
+Inkomende SCT iDeal
+-->
+      <Ntry>
+        <Amt Ccy='EUR'>7.40</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt>
+          <Dt>2012-09-25</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2012-09-25</Dt>
+        </ValDt>
+        <AcctSvcrRef>1950065JAN2M1BAS0NA</AcctSvcrRef>
+        <BkTxCd>
+          <Domn>
+            <Cd>PMNT</Cd>
+            <Fmly>
+              <Cd>RCDT</Cd>
+                <SubFmlyCd>ESCT</SubFmlyCd>
+            </Fmly>
+          </Domn>
+          <Prtry>
+            <Cd>N944</Cd>
+            <Issr>ABNAMRO</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <MsgId>LO016885657</MsgId>
+              <AcctSvcrRef>1950065JAN2M1BAS0NA</AcctSvcrRef>
+              <EndToEndId>24-09-2012 10:25 0043657078576874</EndToEndId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>7.40</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Prtry>
+                <Cd>N944</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>ING Bank</Nm>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL31INGB0000727156</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>INGBNL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Ustrd>7299733705 0043657078576874 eva7299733705r Vik Hofstra Vik Hofstra</Ustrd>
+            </RmtInf>
+          </TxDtls>
+        </NtryDtls>
+        <AddtlNtryInf>/TRTP/SEPA OVERBOEKING/IBAN/NL31INGB0000727156/BIC/INGBNL2A/NAME/ING Bank/REMI/7299733705 0043657078576874 eva7299733705r/EREF/24-09-2012 10:25 0043657078576874</AddtlNtryInf>
+      </Ntry>
+<!--
+uitgaande losse SCT
+-->
+      <Ntry>
+        <Amt Ccy='EUR'>06.39</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt>
+          <Dt>2012-09-25</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2012-09-25</Dt>
+        </ValDt>
+        <AcctSvcrRef>6531T0274923478S0RE</AcctSvcrRef>
+        <BkTxCd>
+          <Domn>
+            <Cd>PMNT</Cd>
+            <Fmly>
+              <Cd>ICDT</Cd>
+                <SubFmlyCd>ESCT</SubFmlyCd>
+            </Fmly>
+          </Domn>
+          <Prtry>
+            <Cd>N658</Cd>
+            <Issr>ABNAMRO</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <MsgId>GA088331096</MsgId>
+              <AcctSvcrRef>6531T0274923478S0RE</AcctSvcrRef>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>6.39</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>ICDT</Cd>
+                    <SubFmlyCd>ESCT</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N658</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Cdtr>
+                <Nm>Fietsen &amp; Zo Dekker</Nm>
+                <PstlAdr>
+                  <Ctry>NL</Ctry>
+                </PstlAdr>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <IBAN>NL80SNSB0235911739</IBAN>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <CdtrAgt>
+                <FinInstnId>
+                  <BIC>SNSBNL2A</BIC>
+                </FinInstnId>
+              </CdtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Ustrd>7355-79</Ustrd>
+            </RmtInf>
+          </TxDtls>
+        </NtryDtls>
+        <AddtlNtryInf>/TRTP/SEPA OVERBOEKING/IBAN/NL80SNSB0235911739/BIC/SNSBNL2A/NAME/Fietsen &amp; Zo Dekker/REMI/7355-79/EREF/NOTPROVIDED</AddtlNtryInf>
+      </Ntry>
+<!--
+Uitgaande SCT batch
+-->
+      <Ntry>
+        <Amt Ccy='EUR'>7.48</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt>
+          <Dt>2012-09-25</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2012-09-25</Dt>
+        </ValDt>
+        <AcctSvcrRef>6531T0274923478S0RE</AcctSvcrRef>
+        <BkTxCd>
+          <Domn>
+            <Cd>PMNT</Cd>
+            <Fmly>
+              <Cd>ICDT</Cd>
+                <SubFmlyCd>ESCT</SubFmlyCd>
+            </Fmly>
+          </Domn>
+          <Prtry>
+            <Cd>N655</Cd>
+            <Issr>ABNAMRO</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <Btch>
+            <MsgId>2517T7621820254D0DO</MsgId>
+            <NbOfTxs>2</NbOfTxs>
+            <TtlAmt Ccy='EUR'>7.48</TtlAmt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+          </Btch>
+          <TxDtls>
+            <Refs>
+              <MsgId>2517T7621820254D0DO</MsgId>
+              <AcctSvcrRef>6531T0274923478S0RE</AcctSvcrRef>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>3.76</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>ICDT</Cd>
+                    <SubFmlyCd>ESCT</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N655</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Cdtr>
+                <Nm>Fietsen &amp; Zo Dekker</Nm>
+                <PstlAdr>
+                  <Ctry>NL</Ctry>
+                </PstlAdr>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <IBAN>NL80SNSB0235911739</IBAN>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <CdtrAgt>
+                <FinInstnId>
+                  <BIC>SNSBNL2A</BIC>
+                </FinInstnId>
+              </CdtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Ustrd>7355-79</Ustrd>
+            </RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs>
+              <MsgId>2517T7621820254D0DO</MsgId>
+              <AcctSvcrRef>6531T0274923478S0RE</AcctSvcrRef>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>3.72</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>ICDT</Cd>
+                    <SubFmlyCd>ESCT</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N655</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Cdtr>
+                <Nm>Fietsen &amp; Zo Dekker</Nm>
+                <PstlAdr>
+                  <Ctry>NL</Ctry>
+                </PstlAdr>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <IBAN>NL80SNSB0235911739</IBAN>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <CdtrAgt>
+                <FinInstnId>
+                  <BIC>SNSBNL2A</BIC>
+                </FinInstnId>
+              </CdtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Ustrd>7355-79</Ustrd>
+            </RmtInf>
+          </TxDtls>
+        </NtryDtls>
+        <AddtlNtryInf>/TRTP/SEPA BATCH/PREF/2517T7621820254D0DO/NRTX/2</AddtlNtryInf>
+      </Ntry>
+<!--
+Uitgaande SCT batch salaris
+-->
+      <Ntry>
+        <Amt Ccy='EUR'>4.15</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt>
+          <Dt>2012-09-25</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2012-09-25</Dt>
+        </ValDt>
+        <AcctSvcrRef>6531T0692532710S0RE</AcctSvcrRef>
+        <BkTxCd>
+          <Domn>
+            <Cd>PMNT</Cd>
+            <Fmly>
+              <Cd>ICDT</Cd>
+                <SubFmlyCd>SALA</SubFmlyCd>
+            </Fmly>
+          </Domn>
+          <Prtry>
+            <Cd>N652</Cd>
+            <Issr>ABNAMRO</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <Btch>
+            <MsgId>4142T7621820254D0DO</MsgId>
+            <NbOfTxs>2</NbOfTxs>
+            <TtlAmt Ccy='EUR'>4.15</TtlAmt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+          </Btch>
+        </NtryDtls>
+        <AddtlNtryInf>/TRTP/SEPA BATCH SALARIS/PREF/4142T7621820254D0DO/NRTX/2</AddtlNtryInf>
+      </Ntry>
+<!--
+Inkomende SDD (debet)
+-->
+      <Ntry>
+        <Amt Ccy='EUR'>7.95</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt>
+          <Dt>2012-09-25</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2012-09-25</Dt>
+        </ValDt>
+        <AcctSvcrRef>8468M8475191513S0ME</AcctSvcrRef>
+        <BkTxCd>
+          <Domn>
+            <Cd>PMNT</Cd>
+            <Fmly>
+              <Cd>RDDT</Cd>
+                <SubFmlyCd>ESDD</SubFmlyCd>
+            </Fmly>
+          </Domn>
+          <Prtry>
+            <Cd>N248</Cd>
+            <Issr>ABNAMRO</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <MsgId>VELD73574656586840594</MsgId>
+              <AcctSvcrRef>8468M8475191513S0ME</AcctSvcrRef>
+              <EndToEndId>985033818721</EndToEndId>
+              <MndtId>D000005105036</MndtId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>7.95</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>RDDT</Cd>
+                    <SubFmlyCd>ESDD</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N248</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Cdtr>
+                <Nm>Fietsen &amp; Zo Dekker/WO</Nm>
+                <PstlAdr>
+                  <Ctry>BE</Ctry>
+                  <AdrLine>Havenweg 62</AdrLine>
+                  <AdrLine>8202 Nieuwveld</AdrLine>
+                </PstlAdr>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <IBAN>BE27319395641873</IBAN>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <CdtrAgt>
+                <FinInstnId>
+                  <BIC>BBRUBEBB</BIC>
+                </FinInstnId>
+              </CdtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Ustrd>REF 5104327863/ 368310829617/ 5632077996</Ustrd>
+            </RmtInf>
+          </TxDtls>
+        </NtryDtls>
+        <AddtlNtryInf>/TRTP/SEPA Incasso algemeen doorlopend/CSID/MA60LA00768935966/NAME/Fietsen &amp; Zo Dekker/WO/MARF/D000005105036/REMI/REF 5104327863/ 368310829617/ 5632077996/IBAN/BE27319395641873/BIC/BBRUBEBB/EREF/985033818721</AddtlNtryInf>
+      </Ntry>
+
+<!--
+Uitgaande SDD batch algemeen met details
+-->
+      <Ntry>
+        <Amt Ccy='EUR'>37.56</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt>
+          <Dt>2011-09-26</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2011-09-26</Dt>
+        </ValDt>
+        <AcctSvcrRef>1387T5167110609D0DO</AcctSvcrRef>
+        <BkTxCd>
+          <Domn>
+            <Cd>PMNT</Cd>
+            <Fmly>
+              <Cd>IDDT</Cd>
+                <SubFmlyCd>ESDD</SubFmlyCd>
+            </Fmly>
+          </Domn>
+          <Prtry>
+            <Cd>N247</Cd>
+            <Issr>ABNAMRO</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <Btch>
+            <MsgId>1387T5167110609D0DO</MsgId>
+            <NbOfTxs>7</NbOfTxs>
+            <TtlAmt Ccy='EUR'>37.56</TtlAmt>
+            <CdtDbtInd>CRDT</CdtDbtInd>
+          </Btch>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>1387T5167110609D0DO</AcctSvcrRef>
+              <PmtInfId>INCASSO8968</PmtInfId>
+              <EndToEndId>Contributie 074-7</EndToEndId>
+              <MndtId>Machtiging25-4</MndtId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>6.47</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>IDDT</Cd>
+                  <SubFmlyCd>ESDD</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N247</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>Verhoeven e/o Bloemen</Nm>
+                <PstlAdr>
+                  <Ctry>NL</Ctry>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                </PstlAdr>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL57ABNA0335586457</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Ustrd>Contributie sportclub De Molen, seizoen 2011-2012: kleding, wedstrijdshirt en bijdrage kantine; vragen? Mail de penningmeester / kascommissie</Ustrd>
+            </RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>2517T5167110609D0B0</AcctSvcrRef>
+              <PmtInfId>INCASSO8968</PmtInfId>
+              <EndToEndId>Contributie 019-2</EndToEndId>
+              <MndtId>Machtiging63-0</MndtId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>6.24</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>IDDT</Cd>
+                  <SubFmlyCd>ESDD</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N247</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>Verhoeven e/o Bloemen</Nm>
+                <PstlAdr>
+                  <Ctry>NL</Ctry>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                </PstlAdr>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL57ABNA0335586457</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Ustrd>Contributie sportclub De Molen, seizoen 2011-2012: kleding, wedstrijdshirt en bijdrage kantine; vragen? Mail de penningmeester / kascommissie</Ustrd>
+            </RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>1387T5167110609D0DO</AcctSvcrRef>
+              <PmtInfId>INCASSO8968</PmtInfId>
+              <EndToEndId>Contributie 074-8</EndToEndId>
+              <MndtId>Machtiging41-1</MndtId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>7.45</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>IDDT</Cd>
+                  <SubFmlyCd>ESDD</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N247</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>Verhoeven e/o Bloemen</Nm>
+                <PstlAdr>
+                  <Ctry>NL</Ctry>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                </PstlAdr>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL57ABNA0335586457</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Ustrd>Contributie sportclub De Molen, seizoen 2011-2012: kleding, wedstrijdshirt en bijdrage kantine; vragen? Mail de penningmeester / kascommissie</Ustrd>
+            </RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>1387T5167110609D0DO</AcctSvcrRef>
+              <PmtInfId>INCASSO8968</PmtInfId>
+              <EndToEndId>Contributie 018-5</EndToEndId>
+              <MndtId>Machtiging48-0</MndtId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>2.80</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>IDDT</Cd>
+                  <SubFmlyCd>ESDD</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N247</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>Verhoeven e/o Bloemen</Nm>
+                <PstlAdr>
+                  <Ctry>NL</Ctry>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                </PstlAdr>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL57ABNA0335586457</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Ustrd>Contributie sportclub De Molen, seizoen 2011-2012: kleding, wedstrijdshirt en bijdrage kantine; vragen? Mail de penningmeester / kascommissie</Ustrd>
+            </RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>1387T5167110609D0DO</AcctSvcrRef>
+              <PmtInfId>INCASSO8968</PmtInfId>
+              <EndToEndId>Contributie 041-4</EndToEndId>
+              <MndtId>Machtiging98-4</MndtId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>2.93</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>IDDT</Cd>
+                  <SubFmlyCd>ESDD</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N247</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>Verhoeven e/o Bloemen</Nm>
+                <PstlAdr>
+                  <Ctry>NL</Ctry>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                </PstlAdr>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL57ABNA0335586457</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Ustrd>Contributie sportclub De Molen, seizoen 2011-2012: kleding, wedstrijdshirt en bijdrage kantine; vragen? Mail de penningmeester / kascommissie</Ustrd>
+            </RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>1387T5167110609D0DO</AcctSvcrRef>
+              <PmtInfId>INCASSO8968</PmtInfId>
+              <EndToEndId>Contributie 045-9</EndToEndId>
+              <MndtId>Machtiging80-3</MndtId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>5.44</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>IDDT</Cd>
+                  <SubFmlyCd>ESDD</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N247</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>Verhoeven e/o Bloemen</Nm>
+                <PstlAdr>
+                  <Ctry>NL</Ctry>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                </PstlAdr>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL57ABNA0335586457</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Ustrd>Contributie sportclub De Molen, seizoen 2011-2012: kleding, wedstrijdshirt en bijdrage kantine; vragen? Mail de penningmeester / kascommissie</Ustrd>
+            </RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>1387T5167110609D0DO</AcctSvcrRef>
+              <PmtInfId>INCASSO8968</PmtInfId>
+              <EndToEndId>Contributie 040-7</EndToEndId>
+              <MndtId>Machtiging93-7</MndtId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>6.23</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>IDDT</Cd>
+                  <SubFmlyCd>ESDD</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N247</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Dbtr>
+                <Nm>Verhoeven e/o Bloemen</Nm>
+                <PstlAdr>
+                  <Ctry>NL</Ctry>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                </PstlAdr>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <IBAN>NL57ABNA0335586457</IBAN>
+                </Id>
+              </DbtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <DbtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </DbtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Ustrd>Contributie sportclub De Molen, seizoen 2011-2012: kleding, wedstrijdshirt en bijdrage kantine; vragen? Mail de penningmeester / kascommissie</Ustrd>
+            </RmtInf>
+          </TxDtls>
+        </NtryDtls>
+        <AddtlNtryInf>/TRTP/SEPA Incasso batch/PREF/INCASSO8968/NRTX/7/PIND/BRUTO</AddtlNtryInf>
+      </Ntry>
+
+<!--
+SEPA Incasso batch zonder details
+-->
+      <Ntry>
+        <Amt Ccy='EUR'>4.27</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt>
+          <Dt>2011-09-26</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2011-09-26</Dt>
+        </ValDt>
+        <AcctSvcrRef>1387T5167110609D0DO</AcctSvcrRef>
+        <BkTxCd>
+          <Domn>
+            <Cd>PMNT</Cd>
+            <Fmly>
+              <Cd>IDDT</Cd>
+                <SubFmlyCd>ESDD</SubFmlyCd>
+            </Fmly>
+          </Domn>
+          <Prtry>
+            <Cd>N247</Cd>
+            <Issr>ABNAMRO</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <Btch>
+            <MsgId>1387T5167110609D0DO</MsgId>
+            <NbOfTxs>7</NbOfTxs>
+            <TtlAmt Ccy='EUR'>4.27</TtlAmt>
+            <CdtDbtInd>CRDT</CdtDbtInd>
+          </Btch>
+        </NtryDtls>
+        <AddtlNtryInf>/TRTP/SEPA Incasso batch/PREF/INCASSO8968/NRTX/7/PIND/BRUTO</AddtlNtryInf>
+      </Ntry>
+
+<!--
+Inkomende SDD Reject
+-->
+      <Ntry>
+        <Amt Ccy='EUR'>7.34</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <RvslInd>true</RvslInd>
+        <Sts>BOOK</Sts>
+        <BookgDt>
+          <Dt>2011-09-26</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2011-09-26</Dt>
+        </ValDt>
+        <AcctSvcrRef>DO043290550102914DO</AcctSvcrRef>
+        <BkTxCd>
+          <Domn>
+            <Cd>PMNT</Cd>
+            <Fmly>
+              <Cd>IDDT</Cd>
+              <SubFmlyCd>UPDD</SubFmlyCd>
+            </Fmly>
+          </Domn>
+          <Prtry>
+            <Cd>N246</Cd>
+            <Issr>ABNAMRO</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>DO043290550102914DO</AcctSvcrRef>
+              <PmtInfId>STORNERING006</PmtInfId>
+              <EndToEndId>3307711T746824834</EndToEndId>
+              <MndtId>691560180XXmandaat</MndtId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>7.34</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>IDDT</Cd>
+                  <SubFmlyCd>UPDD</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N246</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Cdtr>
+                <Nm>Hoekstra-Dijkstra, Annelies</Nm>
+                <PstlAdr>
+                  <Ctry>NL</Ctry>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                </PstlAdr>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <IBAN>NL57ABNA0335586457</IBAN>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <CdtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </CdtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Ustrd>Levering maand mei, zie nota 4583029. Uw klantnummer 611484121</Ustrd>
+            </RmtInf>
+            <RtrInf>
+              <Rsn>
+                <Cd>MS03</Cd>
+              </Rsn>
+            </RtrInf>
+          </TxDtls>
+        </NtryDtls>
+        <AddtlNtryInf>/RTYP/SEPA Incasso niet uitgevoerd/MARF/691560180XXmandaat/RTRN/MS03/IBAN/NL41ABNA0317961845/NAME/Hoekstra-Dijkstra, Annelies/REMI/Levering maand mei, zie nota 4583029. Uw klantnummer 611484121/EREF/3307711T746824834</AddtlNtryInf>
+      </Ntry>
+
+<!--
+Inkomende SDD Return
+-->
+      <Ntry>
+        <Amt Ccy='EUR'>285.29</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <RvslInd>true</RvslInd>
+        <Sts>BOOK</Sts>
+        <BookgDt>
+          <Dt>2011-09-26</Dt>
+        </BookgDt>
+        <ValDt>
+          <Dt>2011-09-26</Dt>
+        </ValDt>
+        <AcctSvcrRef>DO038329550359942DO</AcctSvcrRef>
+        <BkTxCd>
+          <Domn>
+            <Cd>PMNT</Cd>
+            <Fmly>
+              <Cd>IDDT</Cd>
+              <SubFmlyCd>UPDD</SubFmlyCd>
+            </Fmly>
+          </Domn>
+          <Prtry>
+            <Cd>N245</Cd>
+            <Issr>ABNAMRO</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <AcctSvcrRef>DO038329550359942DO</AcctSvcrRef>
+              <PmtInfId>STORNERING006</PmtInfId>
+              <EndToEndId>3307711T695578816</EndToEndId>
+              <MndtId>179990833XXmandaat</MndtId>
+            </Refs>
+            <AmtDtls>
+              <TxAmt>
+                <Amt Ccy='EUR'>285.29</Amt>
+              </TxAmt>
+            </AmtDtls>
+            <BkTxCd>
+              <Domn>
+                <Cd>PMNT</Cd>
+                <Fmly>
+                  <Cd>IDDT</Cd>
+                  <SubFmlyCd>UPDD</SubFmlyCd>
+                </Fmly>
+              </Domn>
+              <Prtry>
+                <Cd>N245</Cd>
+                <Issr>ABNAMRO</Issr>
+              </Prtry>
+            </BkTxCd>
+            <RltdPties>
+              <Cdtr>
+                <Nm>Hoekstra-Dijkstra, Annelies</Nm>
+                <PstlAdr>
+                  <Ctry>NL</Ctry>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                  <AdrLine>Verhoeven e/o Bloemen</AdrLine>
+                </PstlAdr>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <IBAN>NL05ABNA0417752989</IBAN>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RltdAgts>
+              <CdtrAgt>
+                <FinInstnId>
+                  <BIC>ABNANL2A</BIC>
+                </FinInstnId>
+              </CdtrAgt>
+            </RltdAgts>
+            <RmtInf>
+              <Ustrd>Levering maand mei, zie nota 4002670. Uw klantnummer 611484121</Ustrd>
+            </RmtInf>
+            <RtrInf>
+              <Rsn>
+                <Cd>MS03</Cd>
+              </Rsn>
+            </RtrInf>
+          </TxDtls>
+        </NtryDtls>
+        <AddtlNtryInf>/RTYP/SEPA Incasso terugboeking bank/MARF/179990833XXmandaat/RTRN/MS03/IBAN/NL05ABNA0417752989/NAME/Hoekstra-Dijkstra, Annelies/REMI/Levering maand mei, zie nota 4002670. Uw klantnummer 611484121/EREF/3307711T695578816</AddtlNtryInf>
+      </Ntry>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>
+

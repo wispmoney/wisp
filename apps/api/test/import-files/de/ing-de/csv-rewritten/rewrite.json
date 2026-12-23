@@ -1,0 +1,133 @@
+{
+	"language": "de",
+	"keep": [
+		"Umsatzanzeige",
+		"Datei erstellt am",
+		"IBAN",
+		"Kontoname",
+		"Girokonto",
+		"Bank",
+		"ING",
+		"Kunde",
+		"Zeitraum",
+		"EUR",
+		"Sortierung",
+		"Datum absteigend",
+		"In der CSV-Datei finden Sie alle bereits gebuchten Umsätze. Die vorgemerkten Umsätze werden nicht aufgenommen, auch wenn sie in Ihrem Internetbanking angezeigt werden.",
+		"Buchung",
+		"Wertstellungsdatum",
+		"Auftraggeber/Empfänger",
+		"Buchungstext",
+		"Verwendungszweck",
+		"Betrag",
+		"Währung",
+		"Lastschrift",
+		"Dauerauftrag / Terminueberweisung",
+		"Gehalt/Rente",
+		"VISA",
+		"NR XXXX",
+		"DE",
+		"KAUFUMSATZ",
+		"BARGELDAUSZAHLUNG",
+		"ARN",
+		"Bargeldauszahlung VISA Card COMMERZBANK ATM",
+		"Nebenkosten",
+		"Stellplatzmiete",
+		"RV-RENTE",
+		"PENSION",
+		"PID",
+		"OB",
+		"BEITRAG",
+		"OHG",
+		"BAD"
+	],
+	"textDates": ["DD.MM", "MM.YYYY"],
+	"textTimes": ["HHMMSS"],
+	"replace": [
+		{
+			"match": "Max Mustermann",
+			"with": ["Sabine Kontostand"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^VISA )Firma.*",
+			"with": [
+				"Markt Neudorf",
+				"Baumarkt Hartwig",
+				"Markt Neudorf",
+				"Moebelhaus Total",
+				"Krueger OHG",
+				"Cafe Altstadt",
+				"Apotheke 8",
+				"Buchladen am Hof",
+				"Markt Neudorf",
+				"Schuhhaus Brandt",
+				"Gasthof Saldo",
+				"Gasthof Saldo",
+				"Fahrrad Lindner"
+			],
+			"each": "row"
+		},
+		{
+			"match": "^Firma$",
+			"with": ["Hausverwaltung Seifert"],
+			"each": "row"
+		},
+		{
+			"match": "(?<=^Nebenkosten )\\p{Lu}\\p{Ll}+$",
+			"with": ["Annelie"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^Stellplatzmiete )\\p{Lu}\\p{Ll}+$",
+			"with": ["Brandt"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}+ \\p{Lu}\\p{Ll}+$",
+			"with": ["Annelie Petersen"],
+			"each": "row"
+		},
+		{
+			"match": "^Rente$",
+			"with": ["Pensionsfonds Nord"],
+			"each": "row"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}{5}$",
+			"with": ["Versorgungswerk Bergheim"],
+			"each": "row"
+		},
+		{
+			"match": "^(?!EUR)\\p{Lu}{3}$",
+			"with": ["Klinikum Neudorf", "Krankenkasse Altstadt"],
+			"each": "row"
+		},
+		{
+			"match": "(?<=NR XXXX \\d{4} )[\\p{Lu}. ]+(?= DE )",
+			"with": ["NEUDORF", "ALTHAUSEN", "WINKELMANNS", "BAD SONNENF", "M.NCHBERG"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=BEITRAG )\\d{4} - \\d{4}",
+			"with": ["0625 - 0625"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 13,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 0,
+		"valueDate": 1,
+		"amount": 5,
+		"decimal": ",",
+		"currency": "EUR",
+		"accountLine": 2,
+		"counterpartyName": {
+			"moneyIn": 2,
+			"moneyOut": 2
+		},
+		"description": [3, 4]
+	}
+}

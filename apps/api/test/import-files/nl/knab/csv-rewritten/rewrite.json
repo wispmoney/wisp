@@ -1,0 +1,96 @@
+{
+	"language": "nl",
+	"keep": [
+		"KNAB EXPORT",
+		"Rekeningnummer",
+		"Transactiedatum",
+		"Valutacode",
+		"CreditDebet",
+		"Bedrag",
+		"Tegenrekeningnummer",
+		"Tegenrekeninghouder",
+		"Valutadatum",
+		"Betaalwijze",
+		"Omschrijving",
+		"Type betaling",
+		"Machtigingsnummer",
+		"Incassant ID",
+		"Adres",
+		"Referentie",
+		"Boekdatum",
+		"EUR",
+		"D",
+		"C",
+		"Overboeking",
+		"Ontvangen betaling",
+		"Rente",
+		"Knab",
+		"M",
+		"(FR)"
+	],
+	"replace": [
+		{
+			"match": "^FR469{23}$",
+			"with": ["FR7630004008230001042973128"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}+ \\p{Lu}\\p{Ll}+(?= \\(FR\\)$|$)",
+			"with": ["Joris Dekker"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}{4,}(?: \\p{Lu}){4}$",
+			"with": ["DEKKER J P M A"],
+			"each": "text"
+		},
+		{
+			"match": "^M \\p{Lu}+$",
+			"with": ["M DEKKER"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\. \\p{Lu}\\p{Ll}+$",
+			"with": ["J. Dekker"],
+			"each": "text"
+		},
+		{
+			"match": "^[Tt]resorie$",
+			"with": ["Epargne", "epargne"],
+			"each": "text"
+		},
+		{
+			"match": "^Piscine$",
+			"with": ["Toiture"],
+			"each": "text"
+		},
+		{
+			"match": "^Zwembad$",
+			"with": ["Saldo tuinhuis"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 2,
+		"dateFormat": "DD-MM-YYYY",
+		"transactionDate": 1,
+		"bookingDate": 15,
+		"valueDate": 7,
+		"accountColumn": 0,
+		"amount": {
+			"column": 4,
+			"direction": 3,
+			"moneyIn": "C",
+			"moneyOut": "D"
+		},
+		"decimal": ",",
+		"currency": "EUR",
+		"counterpartyName": {
+			"moneyIn": 6,
+			"moneyOut": 6
+		},
+		"counterpartyIban": 5,
+		"description": [9]
+	}
+}

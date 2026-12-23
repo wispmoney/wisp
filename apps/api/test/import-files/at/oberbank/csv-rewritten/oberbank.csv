@@ -1,0 +1,6 @@
+Buchungsdatum;Wertstellung;Betrag;Währung;Auftraggebername;Auftraggeber IBAN/Kto.Nr.;Auftraggeber BIC/BLZ;Empfängername;Empfänger IBAN/Kto.Nr.;Empfänger BIC/BLZ;Text;Verwendungszweck
+09.11.2016;09.11.2016;-58,64;EUR;;;;;;;RF80268279, Elektro Winkelmann, Lindengasse 4, 8160 Neudorf;
+09.11.2016;09.11.2016;-49,34;EUR;;;;;;;608, Gärtnerei Saldo, Hofweg 52, 1966 Altstadt, Rechnung 2017/658, Lieferung Pflanzen, laut Angebot, 14 Tage netto;
+09.11.2016;09.11.2016;-2,22;EUR;;;;;;;NOTPROVIDED, Tischlerei Hartwig, Am Markt 2, 7050 Bergheim;
+09.11.2016;09.11.2016;36,66;EUR;Henrike Seifert;AT892050304892464851;PBNKDEFF;Verein Neue Gärten;AT912050305258279169;PBNKDEFG;Verein Neue Gärten, SCOR, RF4048290317;SCOR RF4048290317
+09.11.2016;09.11.2016;33,84;EUR;Udo & Jan Petersen OG;AT892050304892464851;PBNKDEFF;Verein Neue Gärten Hofweg 12;AT912050305258279169;PBNKDEFG;Verein Neue Gärten, SCOR, RF4048290317;SCOR RF4048290317

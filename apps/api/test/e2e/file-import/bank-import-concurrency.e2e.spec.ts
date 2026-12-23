@@ -1,5 +1,6 @@
 import type {BankImportSummary} from '@wisp/contracts';
 import Redis from 'ioredis';
+import TestAgent from 'supertest/lib/agent';
 import {DataSource} from 'typeorm';
 
 import {REDIS} from '@core/redis/redis.constants';
@@ -7,16 +8,20 @@ import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {addDays} from '@modules/banking/banking.utils';
 import {BankingConnectionLockService} from '@modules/banking/sync/banking-connection-lock.service';
 
-import {EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
+import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
+import {requestJoin, rowsOf, saveNeverSentRow} from '../../utils/account-join';
 import {stopListening} from '../../utils/auth-utils';
 import {
+	accountReply,
 	addBankAccount,
 	addNeverSentRows,
 	balanceFields,
+	doubtfulRowsOf,
 	fileConnection,
 	importTables,
 	moveToConnection,
+	removeImport,
 	resolveRow,
 	setBalance,
 } from '../../utils/bank-import-data';
@@ -127,8 +132,8 @@ describe('Bank imports alongside other writes', () => {
 	});
 
 	// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": BankingFixtures and direct writes store only what the route can't: here a removal by a sync that ran before the account was kept from a removed bank.
-	async function recordRemovedBySync(importId: string, likeRowId: string): Promise<string> {
-		const {doubtfulRows, imports} = importTables();
+	async function recordRemovedBySync(likeRowId: string): Promise<string> {
+		const {doubtfulRows} = importTables();
 		const {id: _id, ...asked} = await doubtfulRows.findOneByOrFail({id: likeRowId});
 		const {id} = await doubtfulRows.save(
 			doubtfulRows.create({
@@ -139,7 +144,6 @@ describe('Bank imports alongside other writes', () => {
 				resolvedTransactionId: null,
 			}),
 		);
-		await imports.update({id: importId}, {rowsRemovedBySync: 1});
 		return id;
 	}
 
@@ -168,7 +172,7 @@ describe('Bank imports alongside other writes', () => {
 		]).expect(201);
 		expect(mixed.body).toMatchObject({rowsDoubtful: 1});
 		const [row] = (await agent.get(`/bank-imports/${mixed.body.id}/doubtful-rows`).expect(200)).body;
-		const removedId = await recordRemovedBySync(mixed.body.id, row.id);
+		const removedId = await recordRemovedBySync(row.id);
 		return {
 			agent,
 			synced,
@@ -268,6 +272,173 @@ describe('Bank imports alongside other writes', () => {
 		expect(await importTables().transactions.countBy({importId})).toBe(1);
 		expect(await importTables().doubtfulRows.findOneByOrFail({id: doubtfulId})).toMatchObject({resolution: null});
 	});
+
+	const removeFiles = (agent: TestAgent, fileConnectionId: string) =>
+		agent.delete(`/bank-connections/${fileConnectionId}`).send({confirmation: 'DELETE'}).expect(204);
+
+	it.each(['answer', 'add'] as const)(
+		'says the row is not found when the imported files are removed while the %s waits for its locks, its account by then back at its bank',
+		async (action) => {
+			const {agent, synced, fileAccountId, fileConnectionId, importId, doubtfulId, removedId, addBack} =
+				await keptAccountWithRemovedRow();
+			const filesRemoved = watchLeaseAttempts(synced.connectionId, async () => {
+				await moveToConnection(fileAccountId, synced.connectionId);
+				await removeFiles(agent, fileConnectionId);
+			});
+			try {
+				const reply =
+					action === 'add'
+						? await addBack()
+						: await resolveRow(agent, importId, doubtfulId, {decision: 'new'});
+				expect(reply.body).toMatchObject({code: 'row_not_found'});
+				expect(reply.status).toBe(404);
+			} finally {
+				filesRemoved.stop();
+			}
+			const kept = await importTables().doubtfulRows.findOneByOrFail({
+				id: action === 'add' ? removedId : doubtfulId,
+			});
+			expect(kept).toMatchObject({resolution: null});
+			expect(await importTables().transactions.countBy({bankAccountId: fileAccountId})).toBe(2);
+		},
+	);
+
+	it('removes the rows an import added to a synced account when the imported files are removed while the removal waits for its locks', async () => {
+		const {agent, synced, fileConnectionId, importId} = await keptAccountWithRemovedRow();
+		expect(await importTables().transactions.countBy({bankAccountId: synced.id})).toBe(1);
+		const filesRemoved = watchLeaseAttempts(synced.connectionId, () => removeFiles(agent, fileConnectionId));
+		try {
+			await removeImport(agent, importId);
+		} finally {
+			filesRemoved.stop();
+		}
+		expect(await importTables().imports.findOneBy({id: importId})).toBeNull();
+		expect(await importTables().transactions.countBy({bankAccountId: synced.id})).toBe(0);
+	});
+
+	async function joinableAccountWithOpenRows() {
+		const {agent} = await createOwner();
+		const lookAlikes = await importFiles(agent, [
+			Buffer.from(
+				camt053([
+					ofOtherAccount([
+						{amount: '-11.00', bookingDate: '2026-03-14'},
+						{amount: '-11.00', bookingDate: '2026-03-16'},
+					]),
+				]),
+			),
+		]).expect(201);
+		const importedId = (lookAlikes.body as BankImportSummary).accounts[0].id;
+		const asking = await importFiles(agent, [
+			Buffer.from(
+				camt053([
+					{
+						...ofOtherAccount([
+							{amount: '-11.00', bookingDate: '2026-03-15'},
+							{amount: '-5.00', bookingDate: '2026-03-18'},
+						]),
+						sequence: '2',
+					},
+				]),
+			),
+		]).expect(201);
+		expect(asking.body).toMatchObject({rowsAdded: 1, rowsDoubtful: 1});
+		const importId: string = asking.body.id;
+		const [question] = await doubtfulRowsOf(agent, importId);
+		const neverSent = await saveNeverSentRow(importId, importedId, '2026-03-20', '-12.00');
+		const synced = await addBankAccount(agent, {iban: OTHER_EXAMPLE_IBAN});
+		return {
+			agent,
+			importId,
+			importedId,
+			synced,
+			openRowIds: [question.id, neverSent.id],
+			join: () => requestJoin(agent, {join: [{importedAccountId: importedId, syncedAccountId: synced.id}]}),
+			act: {
+				add: () => addNeverSentRows(agent, importId, [neverSent.id]),
+				'answer "different"': () => resolveRow(agent, importId, question.id, {decision: 'new'}),
+				'answer "same"': () =>
+					resolveRow(agent, importId, question.id, {
+						decision: 'duplicate',
+						transactionId: question.candidates[0].id,
+					}),
+				remove: () => agent.delete(`/bank-imports/${importId}`).set('Origin', ORIGIN),
+			},
+		};
+	}
+
+	type Joinable = Awaited<ReturnType<typeof joinableAccountWithOpenRows>>;
+	type ImportAction = keyof Joinable['act'];
+
+	async function actDuringJoin({importedId, join, act}: Joinable, action: ImportAction) {
+		const release = await hold('bank_accounts', importedId);
+		try {
+			const joining = join().then((reply) => reply);
+			await waitForLocks(getApp().get(DataSource), 1);
+			const acting = act[action]().then((reply) => reply);
+			await waitForLocks(getApp().get(DataSource), 2);
+			await release();
+			expect((await joining).status).toBe(204);
+			return await acting;
+		} finally {
+			await release();
+		}
+	}
+
+	async function actDuringJoinUndo({agent, synced, join, act}: Joinable, action: ImportAction) {
+		await join().expect(204);
+		const {undoId} = (await accountReply(agent, synced.id))!.joinUndo!;
+		const undone = watchLeaseAttempts(synced.connectionId, () =>
+			agent.post(`/bank-connections/join/undo/${undoId}`).expect(204),
+		);
+		try {
+			return await act[action]();
+		} finally {
+			undone.stop();
+		}
+	}
+
+	it.each<{change: 'join' | 'join undo'; action: ImportAction; retry: number; amounts: string[]}>([
+		{change: 'join', action: 'add', retry: 200, amounts: ['-11', '-11', '-5', '-12']},
+		{change: 'join', action: 'answer "different"', retry: 200, amounts: ['-11', '-11', '-11', '-5']},
+		{change: 'join', action: 'answer "same"', retry: 200, amounts: ['-11', '-11', '-5']},
+		{change: 'join', action: 'remove', retry: 204, amounts: ['-11', '-11']},
+		{change: 'join undo', action: 'add', retry: 200, amounts: ['-11', '-11', '-5', '-12']},
+		{change: 'join undo', action: 'answer "different"', retry: 200, amounts: ['-11', '-11', '-11', '-5']},
+		{change: 'join undo', action: 'answer "same"', retry: 200, amounts: ['-11', '-11', '-5']},
+		{change: 'join undo', action: 'remove', retry: 204, amounts: ['-11', '-11']},
+	])(
+		'refuses a change to an import ($action) when a $change moves its rows to another account while the change waits for its locks, writes nothing, and changes the account now holding them when asked again',
+		async ({change, action, retry, amounts}) => {
+			const joinable = await joinableAccountWithOpenRows();
+			const {importId, importedId, synced, openRowIds, act} = joinable;
+			const [holderId, otherId] = change === 'join' ? [synced.id, importedId] : [importedId, synced.id];
+			const amountsOf = async (bankAccountId: string) =>
+				(await rowsOf(bankAccountId)).map(({amount}) => String(Number(amount)));
+
+			const busy = await (change === 'join' ? actDuringJoin : actDuringJoinUndo)(joinable, action);
+
+			expect(busy.body).toMatchObject({code: 'account_busy'});
+			expect(busy.status).toBe(409);
+			expect(await importTables().imports.findOneByOrFail({id: importId})).toMatchObject({
+				bankAccountIds: [holderId],
+				rowsAdded: 1,
+				rowsAlreadyPresent: 0,
+			});
+			for (const id of openRowIds) {
+				expect(await importTables().doubtfulRows.findOneByOrFail({id})).toMatchObject({
+					bankAccountId: holderId,
+					resolution: null,
+				});
+			}
+			expect(await amountsOf(holderId)).toEqual(['-11', '-11', '-5']);
+			expect(await amountsOf(otherId)).toEqual([]);
+
+			expect((await act[action]()).status).toBe(retry);
+			expect(await amountsOf(holderId)).toEqual(amounts);
+			expect(await amountsOf(otherId)).toEqual([]);
+		},
+	);
 
 	it('waits for a running sync of the account and refuses an import or its removal while it keeps running', async () => {
 		const {id: ownerId, agent} = await createOwner();

@@ -1,0 +1,18 @@
+{
+	"bank": "volksbanken-raiffeisenbanken",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee",
+			"commit": "dab9f4745487f5769641bf54a82733c80221747b",
+			"path": "vorlagen/bank-csv/gls-bank.csv"
+		}
+	],
+	"licence": "AGPL-3.0",
+	"originalSha256": "4d138289ad3ddc7676cdc95c026268d2c96bd01d54948e704740ce0e3d100250",
+	"repair": null,
+	"note": "Newest first, with a balance on every row and amounts without trailing zeros. The original gives every row the same placeholder name, IBAN and one-word purpose; the IBAN stays the account's own on every row, as there."
+}

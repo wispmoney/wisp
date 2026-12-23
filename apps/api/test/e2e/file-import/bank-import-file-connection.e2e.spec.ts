@@ -184,7 +184,6 @@ describe('The imported-files connection', () => {
 			createdBankAccountIds: [],
 			closingBalances: sharedBefore.closingBalances.filter(({bankAccountId}) => bankAccountId === keptId),
 			statementGaps: [],
-			rowsDoubtful: 1,
 		});
 		expect(
 			(await importTables().doubtfulRows.findBy({importId: shared.body.id})).map(
@@ -196,6 +195,7 @@ describe('The imported-files connection', () => {
 		});
 		const listing = (await agent.get('/bank-imports').expect(200)).body as BankImportList;
 		expect(listing.imports.map(({id}) => id).sort()).toEqual([archive.body.id, shared.body.id].sort());
+		expect(listing.imports.find(({id}) => id === shared.body.id)).toMatchObject({rowsDoubtful: 1});
 		expect(await keptRows()).toEqual(keptBefore);
 		expect(await importTables().bankAccounts.findOneBy({id: keptId})).not.toBeNull();
 		expect(await importTables().transactions.findBy({bankAccountId: othersAccountId})).toEqual(othersRows);

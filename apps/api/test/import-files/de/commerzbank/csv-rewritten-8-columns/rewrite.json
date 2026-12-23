@@ -1,0 +1,91 @@
+{
+	"language": "de",
+	"keep": [
+		"Buchungstag",
+		"Wertstellung",
+		"Umsatzart",
+		"Buchungstext",
+		"Betrag",
+		"Währung",
+		"IBAN Kontoinhaber",
+		"Kategorie",
+		"Zinsen/Entgelte",
+		"Lastschrift",
+		"EUR",
+		"Kontoführung Konto",
+		"EUR BLZ",
+		"500 400 00",
+		"vom",
+		"bis",
+		"Grundpreis",
+		"EUR Auszug",
+		"Rechnungsabschluss Konto",
+		"Saldo nach Abschluss",
+		"EUR w/ Genehmigung des Abschlusses",
+		"End-to-End-Ref.:",
+		"Mandatsref:",
+		"Gläubiger-ID: DE",
+		"SEPA-BASISLASTSCHRIFT wiederholend",
+		"ZZZ",
+		"KD-Nr.",
+		"R G-Nr.",
+		"Praemie",
+		"Vers.-Nr.",
+		"SPENDE",
+		"GmbH",
+		"AG",
+		"e.V.",
+		"E. V.",
+		"für",
+		"und",
+		"Zum",
+		"ändern wir unsere allgemeinen und produktbezogenen Geschäftsbedingungen, damit diese den neuen Vorgaben im europäischen Zahlungsrecht entsprechen. Was ändert sich? Die Bedingungen für den Zahlungs- verkehr werden um Regelungen zur Ausführung von SEPA-Echtzeit- überweisungen ergänzt. Weiter werden Regelungen zur Empfängerüberprüfung bei SEPA- Überweisung und SEPA-Echtzeit- überweisung aufgenommen. Detaillierte Informationen finden Sie unter www.commerzbank.de/agb Ihre Zustimmung zu den Änderungen der Bedingungen gilt als erteilt, wenn Sie uns Ihre Ablehnung nicht vor dem",
+		"mitteilen. Sie können auch den mit uns bestehenden Kontovertrag kostenfrei kündigen."
+	],
+	"textDates": ["D.M.YY", "MM/YYYY", "MM.YYYY"],
+	"sameAmounts": true,
+	"replace": [
+		{
+			"match": "^1x1 .+?(?= / KD-Nr\\.)",
+			"with": ["Hof & Garten Verlag GmbH HGV / GARTEN.EXAMPLE"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{L}+ \\p{L}+ \\p{L}+ AG .+?(?=, Praemie)",
+			"with": ["Altstadt Brillen Versicherung AG Schutzbrief Umsatz Lindner"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=, )\\p{Lu}\\p{Ll}+ \\p{Lu}\\p{Ll}+(?= End-to-End)",
+			"with": ["Saldo Henrike"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{L}+ für .+? e\\.V\\.(?= )",
+			"with": ["Verein für Baeche und Auen im Neud orfer Land e.V."],
+			"each": "text"
+		},
+		{
+			"match": "(?<=SPENDE )\\p{Lu}+(?= -)",
+			"with": ["AUEN"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=\\d{4}  )\\p{Lu}+ \\p{Lu}+ \\p{Lu}+(?= E\\. V\\.)",
+			"with": ["HENRIKE SALDO AUEN"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 1,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 0,
+		"valueDate": 1,
+		"amount": 4,
+		"decimal": ",",
+		"currency": "EUR",
+		"accountColumn": 6,
+		"description": [3]
+	}
+}

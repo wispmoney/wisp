@@ -1,0 +1,18 @@
+{
+	"bank": "sparkasse",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee",
+			"commit": "dab9f4745487f5769641bf54a82733c80221747b",
+			"path": "vorlagen/bank-csv/sparkasse-lzo-camt-v8.csv"
+		}
+	],
+	"licence": "AGPL-3.0",
+	"originalSha256": "9ebc4e188c8cd09dc7ddac04ee6dacd594b515bf67ff9e914d0f15f403b56580",
+	"repair": "IBAN check digits recomputed",
+	"note": "CSV-CAMT V8: the same columns as V2, one booking text written in full. The original names shops and purposes with placeholder words."
+}

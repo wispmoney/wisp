@@ -1,0 +1,24 @@
+{
+	"language": "fr",
+	"keep": [
+		"OFXHEADER:100",
+		"DATA:OFXSGML",
+		"VERSION:102",
+		"SECURITY:NONE",
+		"ENCODING:USASCII",
+		"CHARSET:1252",
+		"COMPRESSION:NONE",
+		"OLDFILEUID:NONE",
+		"NEWFILEUID:NONE",
+		"30002",
+		"VIR INST",
+		"CB"
+	],
+	"replace": [
+		{
+			"match": "M     PAYEE 1",
+			"with": ["MME CLAIRE FOURNIER"],
+			"each": "text"
+		}
+	]
+}

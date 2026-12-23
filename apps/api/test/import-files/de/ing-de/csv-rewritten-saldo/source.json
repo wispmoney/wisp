@@ -1,0 +1,18 @@
+{
+	"bank": "ing-de",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee",
+			"commit": "dab9f4745487f5769641bf54a82733c80221747b",
+			"path": "vorlagen/bank-csv/ing-mit-saldo.csv"
+		}
+	],
+	"licence": "AGPL-3.0",
+	"originalSha256": "23208973bbb98367b84123884314bb5fce8e9b93ad8f7c3e2116d151ace2ec8f",
+	"repair": "One row had lost its Buchungstext cell when it was made public: an empty cell inserted.",
+	"note": "The same export with a `Saldo` line above the table."
+}

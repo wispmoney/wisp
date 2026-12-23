@@ -1,0 +1,18 @@
+{
+	"bank": "n26",
+	"format": "csv",
+	"exportYear": "2020",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/reubano/csv2ofx",
+			"commit": "ee5b8c0834dc37f649f95fec37f2ee2773de9c69",
+			"path": "data/test/n26-fr.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": "c9f625685a8a45af6b19c394ab93c873398f2b6b3ec0838c48af49e7edb90e09",
+	"repair": "IBAN check digits recomputed",
+	"note": "English headers over a French account: money moved to a savings space and back on one day, without a value date or a reference. The original masks the IBAN with zeros."
+}

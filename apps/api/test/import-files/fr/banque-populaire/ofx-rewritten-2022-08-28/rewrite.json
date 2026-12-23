@@ -1,0 +1,193 @@
+{
+	"language": "fr",
+	"keep": [
+		"OFXHEADER:100",
+		"DATA:OFXSGML",
+		"VERSION:102",
+		"SECURITY:NONE",
+		"ENCODING:USASCII",
+		"CHARSET:1252",
+		"COMPRESSION:NONE",
+		"OLDFILEUID:NONE",
+		"NEWFILEUID:NONE",
+		"10907",
+		"BD27",
+		"CB",
+		"PRLV SEPA",
+		"VIR INST",
+		"VIR",
+		"EVI",
+		"M",
+		"MME",
+		"E",
+		"CHEQUE",
+		"TS1",
+		"ARC",
+		"FRAIS ENVOI CHEQUIER",
+		"XCCCD050",
+		"PLI SIMPLE",
+		"COTIS FAMILLE CONFORT",
+		"XCCNV066",
+		"CONTRAT CNV",
+		"Virement de",
+		"VIREMENT DE",
+		"epargne",
+		"BPCE IARD",
+		"Cotisation Assurance",
+		"BP AQUITAINE -",
+		"frais kilometrique",
+		"VOTRE DON",
+		"Contrat Electricite CO",
+		"SAS",
+		"SARL",
+		"de",
+		"du",
+		"la",
+		"COM",
+		"C.P.A.M.",
+		"ZTL",
+		"EURL",
+		"SUR",
+		"EN",
+		"DES",
+		"DR",
+		"LE",
+		"LA",
+		"DU",
+		"DE",
+		"AU",
+		"ET",
+		"ST",
+		"Assurance",
+		"LOCATION",
+		"1 EURO = 1,",
+		"EUR",
+		"BIPT",
+		"IARD",
+		"US",
+		"FR",
+		"NL",
+		"VIR M",
+		"ENTR."
+	],
+	"textDates": ["DDMMYY", "DDMMYYYY", "MM/YYYY", "MMYYYY", "YYYY-MM"],
+	"replace": [
+		{
+			"match": "(?<=^(?:PRLV SEPA|EVI) )(?!BP)\\p{L}{2}.*$",
+			"with": [
+				"AQUALUNES",
+				"LEAZ LOCATION",
+				"Peages de l'Ou",
+				"SALVIA MUTUELLE COMP",
+				"LEAZ",
+				"MUTULUC ASSUR",
+				"CAISSE DE RETRAITE",
+				"LIGUE ANIMALES",
+				"Lumelia Energi"
+			],
+			"each": "text"
+		},
+		{
+			"match": "^(?!\\d{4}|XC)(?=.{15}(?:\\d\\d\\p{Lu}|\\p{Lu}{2} \\p{L})).{15}",
+			"with": [
+				"LUNETTES DU POR",
+				"LE PETIT PRIMEU",
+				"DR LAMBERT     ",
+				"Panier Malin Fr",
+				"L'ATELIER      ",
+				"MAISON SALDO   ",
+				"CABINET DENTAIR",
+				"LE VRAC        ",
+				"FOURNIL LAMBERT",
+				"APOTHICAIRE ATL",
+				"L'HEURE DU PAIN",
+				"le pain clair  ",
+				"CARINO MARKET  ",
+				"CREPERIE LUC   ",
+				"MARCHAND DE CID",
+				"LE 5 SEPT      ",
+				"ZTL*LE BAZAR DE",
+				"LUC MOREAU     ",
+				"SOPHIE DURAND  ",
+				"EURL PENDING   ",
+				"EPICERIE DU POR",
+				"EPICERIE DU MAR",
+				"DR FOURNIER LEA",
+				"PISCINE ET JARD",
+				"GARAGE DU PONT ",
+				"EPICERIE DU CEN",
+				"TRAIN REGIONAL ",
+				"CAVE DES AMIS  ",
+				"SARL TOTAL FLEU"
+			],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^\\d\\d)(?:\\p{Lu}{5}|(?!.{5}$)\\p{Lu}{2}.*)$",
+			"with": [
+				"NANTES",
+				"ORVAULT",
+				"REZE",
+				"ST SEBASTIEN",
+				"BOULOGNE-SUR-",
+				"ST MALO",
+				"CANCALE",
+				"DINARD",
+				"ST4087112000/",
+				"LYON 03",
+				"PLOUER SUR R"
+			],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^\\p{Lu}{2} )\\p{L}{3,}(?= \\d+,\\d\\d\\p{Lu}{3})",
+			"with": ["Bruxelles", "ST MALO"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}+ Assurance(?= \\d{9})",
+			"with": ["Gerance Assurance", "Cotisation Assurance"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{L}+(?= Contrat Electricite CO)",
+			"with": ["Lumelia"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^VOTRE DON )\\p{Lu}+",
+			"with": ["LPA"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}+ ex\\p{Lu}+(?=-\\d)",
+			"with": ["AQUALUNES exPLOMB"],
+			"each": "text"
+		},
+		{
+			"match": "\\p{Lu}+(?= ENTR\\.)",
+			"with": ["SALVIA"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=\\d{11})E\\p{Lu}+(?= )",
+			"with": ["ELEAZLOC", "ELEAZ"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^EVI (?:\\p{Lu}\\.){4} )\\p{Lu}+$",
+			"with": ["NANTES"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^VIR SAS )\\p{Lu}+$",
+			"with": ["OUVRAGEBOIS"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Ll}+ \\d\\p{Ll}+ \\p{Ll}+ \\p{Lu}.*$",
+			"with": ["lot 2eme rang Doublette Le Havre"],
+			"each": "text"
+		}
+	]
+}

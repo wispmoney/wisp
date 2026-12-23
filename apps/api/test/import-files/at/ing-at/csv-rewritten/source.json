@@ -1,0 +1,18 @@
+{
+	"bank": "ing-at",
+	"format": "csv",
+	"exportYear": "2013",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nblock/ofxstatement-austrian",
+			"commit": "5ab80683ff76d6627de3d14f83a14e76467bce13",
+			"path": "src/ofxstatement/plugins/tests/samples/ing-diba.csv"
+		}
+	],
+	"licence": "GPL-3.0",
+	"originalSha256": "d99b339d4d758685da019622f4755571ef2a7fcd1c1067939b2e934eb7408a74",
+	"repair": null,
+	"note": "An account number instead of an IBAN, and `0,00` in the column that holds no money. The original replaces names with placeholders."
+}

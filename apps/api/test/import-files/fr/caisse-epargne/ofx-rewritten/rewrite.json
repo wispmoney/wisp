@@ -1,0 +1,50 @@
+{
+	"language": "fr",
+	"keep": [
+		"OFXHEADER:100",
+		"DATA:OFXSGML",
+		"VERSION:102",
+		"SECURITY:NONE",
+		"ENCODING:USASCII",
+		"CHARSET:1252",
+		"COMPRESSION:NONE",
+		"OLDFILEUID:NONE",
+		"NEWFILEUID:NONE",
+		"CB",
+		"FACT",
+		"PRLV",
+		"VIR SEPA",
+		"Prlvt SEPA",
+		"Ref",
+		"LE",
+		"DU"
+	],
+	"textDates": ["DDMMYY"],
+	"replace": [
+		{
+			"match": "(?<=^CB ).{16}(?=FACT )",
+			"with": ["LE CAFE DU PORT ", "2817 EPICERIE   ", "SALDO FLEURS    "],
+			"each": "text"
+		},
+		{
+			"match": "(?<= \\d\\d-)\\d\\p{Lu}{6}(?=-\\d\\d )",
+			"with": ["4KTRBVM"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^PRLV )COMPANY$",
+			"with": ["LUMELIA"],
+			"each": "text"
+		},
+		{
+			"match": "^Company(?= Ref)",
+			"with": ["Lumelia"],
+			"each": "text"
+		},
+		{
+			"match": "PERSON \\d$",
+			"with": ["MME CLAIRE MOREAU", "M PAUL DURAND"],
+			"each": "text"
+		}
+	]
+}

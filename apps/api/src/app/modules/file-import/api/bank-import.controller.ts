@@ -42,9 +42,11 @@ import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 
 import {BankImportLayoutService} from '../bank-import-layout.service';
 import {BankImportRefusalError} from '../bank-import-refusal.error';
-import {ACCOUNT_CHOICE_NEW, AccountChoices, BankImportRequest, BankImportService} from '../bank-import.service';
+import {BankImportRequest, BankImportService} from '../bank-import.service';
 import {BankRequestService} from '../bank-request.service';
+import {ExistingImportActionsService} from '../existing-import-actions.service';
 import {BANK_IMPORT_MAPPING_FIELD, parseLayoutCorrection} from '../layout-correction';
+import {ACCOUNT_CHOICE_NEW, AccountChoices} from '../statement-placement.service';
 import {
 	BANK_IMPORT_ACCOUNT_CHOICES_FIELD,
 	BANK_IMPORT_ACCOUNT_FIELD,
@@ -70,6 +72,7 @@ const isUuid = (value: unknown): value is string =>
 export class BankImportController {
 	constructor(
 		private readonly bankImportService: BankImportService,
+		private readonly existingImports: ExistingImportActionsService,
 		private readonly layoutService: BankImportLayoutService,
 		private readonly bankRequestService: BankRequestService,
 	) {}
@@ -221,7 +224,7 @@ export class BankImportController {
 		body: ResolveBankImportDoubtfulRowRequest,
 		@CurrentAccount() account: Account,
 	): Promise<BankImportSummary> {
-		return this.bankImportService.resolveDoubtfulRow(account.id, importId, rowId, body);
+		return this.existingImports.resolveDoubtfulRow(account.id, importId, rowId, body);
 	}
 
 	@Get(':importId/never-sent-rows')
@@ -240,13 +243,13 @@ export class BankImportController {
 		body: AddBankImportNeverSentRowsRequest,
 		@CurrentAccount() account: Account,
 	): Promise<BankImportSummary> {
-		return this.bankImportService.addNeverSentRows(account.id, importId, body.rowIds);
+		return this.existingImports.addNeverSentRows(account.id, importId, body.rowIds);
 	}
 
 	@Delete(':importId')
 	@HttpCode(204)
 	async remove(@Param('importId', UUID_PIPE) importId: string, @CurrentAccount() account: Account): Promise<void> {
-		await this.bankImportService.remove(account.id, importId);
+		await this.existingImports.remove(account.id, importId);
 	}
 }
 

@@ -1,0 +1,18 @@
+{
+	"bank": "finecobank",
+	"format": "csv",
+	"exportYear": "2021",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/BananaAccounting/Italia",
+			"commit": "ff4c44ca1ba7a9e1f27b84076308b16aa076baed",
+			"path": "ImportExtensions/finecobank/test/testcases/ch.banana.filter.import.finecobank#example_02.csv"
+		}
+	],
+	"licence": "Apache-2.0 (file headers; facts only)",
+	"originalSha256": "91ddfe576a970308381ae51f2e8e3140d80712fcc57ee762a1123083e87c82fb",
+	"repair": null,
+	"note": "Tab-separated, with a value date and amounts without a sign in two columns. The original has asterisks for its account number and one payer."
+}
