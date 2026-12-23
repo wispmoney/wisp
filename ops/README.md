@@ -29,13 +29,15 @@ Use this when a release started healthy but is broken. The app is briefly down w
 
 The database is not rolled back: the older API runs on the schema and data the newer release left. Nothing people saved is lost. But the older API fails wherever a newer migration dropped or renamed something it reads, and the health checks may not notice, so don't skip step 2.
 
-1. Find the commits to go back to, on the production server as the deploy user. Each `deploying` line names the API's commit and the web app's. The last pair followed by `deployed and healthy` is the one running, unless someone deployed by hand since. Take the healthy pair before it.
+1. Find the commits to go back to, on the production server as the deploy user. Each `deploying` line names the API's commit and the web app's. The last pair followed by `deployed and healthy` is the one running, unless someone deployed by hand since. Take the healthy pair before it, and note both commits somewhere off the server: if the server is lost, rebuilding it needs them.
 
    ```bash
    journalctl -u wisp-deploy-production.service | grep -E 'deploying API|deployed and healthy|rolled back'
    ```
 
-2. In a checkout, list the migrations the older API doesn't have, and read them:
+2. If the release damaged the data, so that a backup has to be restored, stop here and follow Restoring by hand in [`docs/backups.md`](../docs/backups.md). It starts the older pair on the restored database.
+
+   Otherwise, in a checkout, list the migrations the older API doesn't have, and read them:
 
    ```bash
    git fetch
@@ -74,7 +76,7 @@ Until the timer is back on, nothing else is deployed, updates of the pinned imag
 
 ## Restore the database
 
-A restore replaces the whole database, so everything written since the backup is lost. The steps are in [`docs/backups.md`](../docs/backups.md): Restoring by hand, or Rebuilding the server from Helsinki when the server itself is gone.
+A restore replaces the whole database, so everything written since the backup is lost. The steps are in [`docs/backups.md`](../docs/backups.md): Restoring by hand, or Rebuilding the server from Helsinki when the server itself is gone. If a release damaged the data, Restoring by hand also puts the earlier release back; don't go back separately first.
 
 Besides the off-site backups, the server keeps the three newest dumps taken before API deploys, in `/var/lib/wisp-deploy/pre-deploy-backups`.
 

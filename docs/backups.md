@@ -23,7 +23,7 @@ sudo systemctl start wisp-backup.service && restic snapshots
 
 ## Restoring by hand
 
-To put production back to a snapshot, as the deploy user (`restic snapshots --host wisp-production` lists them; `latest` is the newest). Run the commands one at a time and stop at the first error:
+To put production back to a snapshot, as the deploy user (`restic snapshots --host wisp-production` lists them; `latest` is the newest). If a release damaged the data, pick a backup from before that release was deployed, and first find the release to go back to (Go back to an earlier release in [`ops/README.md`](../ops/README.md), step 1). Run the commands one at a time and stop at the first error:
 
 ```bash
 set -a; . /etc/wisp/backup.env; set +a
@@ -34,17 +34,32 @@ systemctl is-active wisp-sync-pins.service wisp-deploy-production.service   # re
 docker stop wisp-production-web-1 wisp-production-api-1
 docker exec wisp-production-postgres-1 pg_dump --format=custom -U wisp wisp >~/backups/wisp/wisp-pre-restore-"$(date +%Y%m%d-%H%M%S)".dump
 docker exec -i wisp-production-postgres-1 pg_restore --clean --if-exists --create --no-owner --exit-on-error -U wisp -d postgres <~/backups/wisp/restore.dump
-docker start wisp-production-api-1 wisp-production-web-1
 rm ~/backups/wisp/restore.dump
 ```
 
-Then turn the deploy timer back on, unless production is on an earlier release (Go back to an earlier release in [`ops/README.md`](../ops/README.md)). In that case `:release` is still the broken one, and the timer would deploy it onto the restored database. Leave the timer off until the last step there, when the fixed release is out.
+Then start the app in one of two ways.
+
+**The release that was running is fine.** Start it again and turn the deploy timer back on. If production was already on an earlier release, skip the second command: `:release` is still the broken one, and the timer would deploy it.
 
 ```bash
+docker start wisp-production-api-1 wisp-production-web-1
 sudo systemctl enable --now wisp-deploy-production.timer
 ```
 
-- If the running release damaged the data, go back to an earlier release before restoring. Otherwise the same release starts on the restored database.
+**A release damaged the data.** Don't start it again: its migrations run at start and would damage the restored data too. Start the earlier release in its place, and leave the timer off:
+
+```bash
+rm /var/lib/wisp-deploy/deployed.env
+/usr/local/lib/wisp-deploy/deploy.sh production --api sha-<API commit> --web sha-<web commit>
+```
+
+- Don't skip the `rm`. Without that file, `ops/deploy.sh` starts both apps from scratch. If the file is there, an unhealthy earlier release is rolled back to the broken one, and an API whose image is the same in both releases stays stopped.
+- If the earlier release is unhealthy, run the second command again with an older pair.
+- Go on with step 5 of Go back to an earlier release. The fixed release must not contain the harmful migration as it was, because it would run again on the restored database.
+
+About the restore:
+
+- The server's own dump from just before the release loses the least. If it is still in `/var/lib/wisp-deploy/pre-deploy-backups`, copy it to `~/backups/wisp/restore.dump` instead of running the first two commands.
 - Disable the timer, don't only stop it: a stopped timer starts again when the server restarts, and a deploy would then start the app in the middle of the restore.
 - A deploy that had already started goes on after the timer is disabled, and it waits for `wisp-sync-pins.service` first, so check both. `inactive` and `failed` mean a unit has ended. `is-active` then exits with an error status, which is expected here.
 - `--clean --create` drops the whole database and creates it again from the dump, so tables that migrations added since the snapshot go too. The dump holds the extensions and `wisp_readonly`'s grants. The role itself stays on the server.
@@ -81,7 +96,7 @@ When the server is lost, a new one is rebuilt from the newest snapshot, losing a
    rm ~/backups/wisp/restore.dump
    ```
 
-5. Start the app on the `:release` images, then hand it to the deploy timer. If production was on an earlier release when the server was lost and the fixed one isn't out yet, `:release` is still the broken one: use the earlier release's `:sha-<commit>` tags in its place, and leave `wisp-deploy-production.timer` out of the last command until the fixed release is out.
+5. Start the app on the `:release` images, then hand it to the deploy timer. If production was on an earlier release when the server was lost and the fixed one isn't out yet, `:release` is still the broken one: use the earlier release's `:sha-<commit>` tags in its place, with the commits noted when going back (Go back to an earlier release in `ops/README.md`, step 1), and leave `wisp-deploy-production.timer` out of the last command until the fixed release is out.
 
    ```bash
    sudo mkdir -p /var/lib/wisp-deploy && sudo chown "$USER" /var/lib/wisp-deploy

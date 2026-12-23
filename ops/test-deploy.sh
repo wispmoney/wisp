@@ -149,6 +149,7 @@ case $1 in
                     image=$(image_for "$service")
                     event "compose up $service $image"
                     echo "$image" >"$FAKE/containers/$project-$service-1"
+                    rm -f -- "$FAKE/stopped-$service"
                     if grep -qxF "$image" "$FAKE/unhealthy"; then
                         echo "container $project-$service-1 is unhealthy" >&2
                         status=1
@@ -165,6 +166,7 @@ EOF
     cat >"$SB/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 echo "health ${*: -1}" >>"$FAKE/../events.log"
+[[ ! -e $FAKE/stopped-api && ! -e $FAKE/stopped-web ]] || exit 22
 ! grep -qxF "$(cat "$FAKE/containers/wisp-test-web-1")" "$FAKE/unreachable" || exit 22
 EOF
     cat >"$SB/bin/sleep" <<'EOF'
@@ -377,6 +379,30 @@ test_failed_first_deploy_is_tried_again_from_scratch() {
     expect_equal "$(cat "$SB/state/deployed.env")" "$(printf 'OTHER_SETTING=kept\nWISP_API_IMAGE=%s\nWISP_WEB_IMAGE=%s' "$(api_ref 1)" "$(web_ref 1)")" 'deployed.env'
     expect_equal "$(container api)" "$(api_ref 1)" 'running api image'
     expect_equal "$(container web)" "$(web_ref 1)" 'running web image'
+}
+
+test_older_pair_replaces_a_stopped_release_and_never_starts_it() {
+    publish web 1 sha-older-web
+    publish api 1 sha-older-api
+    publish api 2
+    deploy
+    expect_deployed "$(api_ref 2)" "$(web_ref 1)"
+    touch "$SB/fake/stopped-api" "$SB/fake/stopped-web"
+    rm -- "$SB/state/deployed.env"
+
+    api_ref 1 >"$SB/fake/unhealthy"
+    deploy --api sha-older-api --web sha-older-web
+    expect_status 1
+    expect_output 'first start failed'
+    expect_no_event "$(api_ref 2)"
+
+    : >"$SB/fake/unhealthy"
+    touch "$SB/fake/stopped-api" "$SB/fake/stopped-web"
+    deploy --api sha-older-api --web sha-older-web
+    expect_status 0
+    expect_events_in_order "compose up api $(api_ref 1)" "compose up web $(web_ref 1)" 'health http://wisp.example.test/api/health'
+    expect_no_event "$(api_ref 2)"
+    expect_deployed "$(api_ref 1)" "$(web_ref 1)"
 }
 
 run_tests deploy.sh
