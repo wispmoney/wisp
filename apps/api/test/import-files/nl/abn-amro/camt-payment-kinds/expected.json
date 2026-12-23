@@ -113,8 +113,8 @@
 					"bankReference": "1234567890123404",
 					"counterpartyName": "Energie Voorbeeld",
 					"counterpartyIban": "NL93RABO0987654321",
-					"remittanceInformation": "Termijn februari",
-					"description": "/TRTP/SEPA Incasso algemeen doorlopend/CSID/NL00ZZZ000000000000  /NAME/Energie Voorbeeld/MARF/TEST-MANDATE-2    /REMI/Termijn februari/IBAN/NL93RABO0987654321/BIC/RABONL2U/EREF/E2E-TEST-0012 J. Example",
+					"remittanceInformation": "Termijn februari 26",
+					"description": "/TRTP/SEPA Incasso algemeen doorlopend/CSID/NL00ZZZ000000000000  /NAME/Energie Voorbeeld/MARF/TEST-MANDATE-2    /REMI/Termijn februari 26/IBAN/NL93RABO0987654321/BIC/RABONL2U/EREF/E2E-TEST-0012 J. Example",
 					"bankTransactionCode": "RDDT",
 					"bankTransactionSubCode": "ESDD",
 					"referenceNumber": "E2E-TEST-0012"
@@ -130,8 +130,8 @@
 					"bankReference": "1234567890123403",
 					"counterpartyName": "Fietsenwinkel Voorbeeld",
 					"counterpartyIban": "NL20INGB0001234567",
-					"remittanceInformation": "Winkelmand 2002 example.test",
-					"description": "/TRTP/iDEAL/WERO/IBAN/NL20INGB0001234567/BIC/INGBNL2A/NAME/Fietsenwinkel Voorbeeld via Betaaldienst/REMI/Winkelmand 2002 example.test/EREF/09-02-2026 09:05 1234567890123402",
+					"remittanceInformation": "Bestelkenmerk:2002",
+					"description": "/TRTP/iDEAL/WERO/IBAN/NL20INGB0001234567/BIC/INGBNL2A/NAME/Fietsenwinkel Voorbeeld via Betaaldienst/REMI/Bestelkenmerk:2002/EREF/09-02-2026 09:05 1234567890123402",
 					"bankTransactionCode": "NTAV",
 					"bankTransactionSubCode": "NTAV",
 					"referenceNumber": "09-02-2026 09:05 1234567890123402"

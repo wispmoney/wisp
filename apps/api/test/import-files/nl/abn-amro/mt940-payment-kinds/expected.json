@@ -62,8 +62,8 @@
 					"bankReference": null,
 					"counterpartyName": "FIETSENWINKEL VOORBEELD VIA BETAALDIENST",
 					"counterpartyIban": "NL20INGB0001234567",
-					"remittanceInformation": "WINKELMAND 2002 EXAMPLE.TEST",
-					"description": "SEPA IDEAL/WERO                  IBAN: NL20INGB0001234567        BIC: INGBNL2A                    NAAM: FIETSENWINKEL VOORBEELD VIA BETAALDIENST                   OMSCHRIJVING: WINKELMAND 2002 EXAMPLE.TEST                       KENMERK: 09-02-2026 09:05 1234567890123402",
+					"remittanceInformation": "BESTELKENMERK:2002",
+					"description": "SEPA IDEAL/WERO                  IBAN: NL20INGB0001234567        BIC: INGBNL2A                    NAAM: FIETSENWINKEL VOORBEELD VIA BETAALDIENST                   OMSCHRIJVING: BESTELKENMERK:2002KENMERK: 09-02-2026 09:05 1234567890123402",
 					"bankTransactionCode": null,
 					"bankTransactionSubCode": null,
 					"referenceNumber": null
@@ -79,8 +79,8 @@
 					"bankReference": null,
 					"counterpartyName": "ENERGIE VOORBEELD",
 					"counterpartyIban": "NL93RABO0987654321",
-					"remittanceInformation": "TERMIJN FEBRUARI",
-					"description": "SEPA INCASSO ALGEMEEN DOORLOPEND INCASSANT: NL00ZZZ000000000000  NAAM: ENERGIE VOORBEELD          MACHTIGING: TEST-MANDATE-2      OMSCHRIJVING: TERMIJN FEBRUARI   IBAN: NL93RABO0987654321        KENMERK: E2E-TEST-0012           VOOR: J. EXAMPLE",
+					"remittanceInformation": "TERMIJN FEBRUARI 26",
+					"description": "SEPA INCASSO ALGEMEEN DOORLOPEND INCASSANT: NL00ZZZ000000000000  NAAM: ENERGIE VOORBEELD          MACHTIGING: TEST-MANDATE-2      OMSCHRIJVING: TERMIJN FEBRUARI 26IBAN: NL93RABO0987654321        KENMERK: E2E-TEST-0012           VOOR: J. EXAMPLE",
 					"bankTransactionCode": null,
 					"bankTransactionSubCode": null,
 					"referenceNumber": null

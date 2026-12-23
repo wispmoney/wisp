@@ -55,8 +55,8 @@
 					"bankReference": null,
 					"counterpartyName": "Fietsenwinkel Voorbeeld via Betaaldienst",
 					"counterpartyIban": "NL20INGB0001234567",
-					"remittanceInformation": "Winkelmand 2002 example.test",
-					"description": "SEPA iDEAL/WERO                  IBAN: NL20INGB0001234567        BIC: INGBNL2A                    Naam: Fietsenwinkel Voorbeeld via Betaaldienst                   Omschrijving: Winkelmand 2002 example.test                       Kenmerk: 09-02-2026 09:05 1234567890123402",
+					"remittanceInformation": "Bestelkenmerk:2002",
+					"description": "SEPA iDEAL/WERO                  IBAN: NL20INGB0001234567        BIC: INGBNL2A                    Naam: Fietsenwinkel Voorbeeld via Betaaldienst                   Omschrijving: Bestelkenmerk:2002Kenmerk: 09-02-2026 09:05 1234567890123402",
 					"bankTransactionCode": null,
 					"bankTransactionSubCode": null,
 					"referenceNumber": null
@@ -72,8 +72,8 @@
 					"bankReference": null,
 					"counterpartyName": "Energie Voorbeeld",
 					"counterpartyIban": "NL93RABO0987654321",
-					"remittanceInformation": "Termijn februari",
-					"description": "SEPA Incasso algemeen doorlopend Incassant: NL00ZZZ000000000000  Naam: Energie Voorbeeld          Machtiging: TEST-MANDATE-2      Omschrijving: Termijn februari   IBAN: NL93RABO0987654321        Kenmerk: E2E-TEST-0012           Voor: J. Example",
+					"remittanceInformation": "Termijn februari 26",
+					"description": "SEPA Incasso algemeen doorlopend Incassant: NL00ZZZ000000000000  Naam: Energie Voorbeeld          Machtiging: TEST-MANDATE-2      Omschrijving: Termijn februari 26IBAN: NL93RABO0987654321        Kenmerk: E2E-TEST-0012           Voor: J. Example",
 					"bankTransactionCode": null,
 					"bankTransactionSubCode": null,
 					"referenceNumber": null
