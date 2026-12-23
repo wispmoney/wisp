@@ -7,7 +7,7 @@ import {selectionHaptic} from '@/utils/haptics';
 import {CHOICE, ChoiceLabel, Tick} from './choice';
 import {SearchField} from './field';
 
-export type SearchItem = {value: string; label: string; mark?: ReactNode};
+export type SearchItem = {value: string; label: string; keywords?: string; mark?: ReactNode};
 
 type Shared = {
   label: string;
@@ -48,7 +48,9 @@ export function SearchList(props: SearchListProps) {
       multiple={multiple}
       value={multiple ? selected : (selected[0] ?? null)}
       onValueChange={change}
-      itemToStringLabel={(item: SearchItem) => item.label}
+      itemToStringLabel={({label, keywords}: SearchItem) =>
+        keywords ? `${label} ${keywords}` : label
+      }
       isItemEqualToValue={(item: SearchItem, value: SearchItem) => item.value === value.value}
       highlightItemOnHover={false}
     >
@@ -61,7 +63,7 @@ export function SearchList(props: SearchListProps) {
           pointerType.current = '';
         }}
       >
-        <div className='sticky top-0 z-10 bg-paper pb-1.5'>
+        <div className='sticky top-0 z-10 bg-paper pb-1.5 [--spacing-focus-offset:var(--spacing-focus-inset)]'>
           <SearchField label={label} input={<Combobox.Input />} />
         </div>
         {instead || (

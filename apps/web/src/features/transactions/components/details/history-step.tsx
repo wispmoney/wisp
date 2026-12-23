@@ -5,6 +5,7 @@ import {Row} from '@/components/core/row';
 import {RowBones} from '@/components/core/row-bones';
 import {describeFailure} from '@/components/shared/load-failure';
 import {LoadErrorState} from '@/components/shared/state-message';
+import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import {
   formatBankTransactionCategory,
   resolveBankTransactionDisplayTitle,
@@ -43,6 +44,7 @@ export function HistoryStep({
 }) {
   const merchantGroupId = transaction.merchantGroupId!;
   const {merchant} = useGetMerchant(merchantGroupId);
+  const {rowAccount} = useActiveBankAccounts();
   const pages = useGetMerchantTransactions(merchantGroupId);
   const rows = pages.data?.pages.flatMap((page) => page.transactions) ?? [];
   const total = pages.data?.pages[pages.data.pages.length - 1]?.total ?? merchant?.count ?? 0;
@@ -75,7 +77,9 @@ export function HistoryStep({
               selected={row.id === transaction.id}
               leading={<Leading transaction={row} size='row' />}
               title={shortDate(row.date, true)}
-              detail={[formatBankTransactionCategory(row.category), row.bankName].join(' · ')}
+              detail={[formatBankTransactionCategory(row.category), rowAccount(row)]
+                .filter(Boolean)
+                .join(' · ')}
               value={signedAmount(Number(row.amount), row.currency)}
               onClick={() => onOpen(row.id)}
             />

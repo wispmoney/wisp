@@ -51,7 +51,7 @@ export function MetaSummary({
   };
   const money = figure();
   return (
-    <span data-testid='bank-transactions-summary-strip' className='min-w-0'>
+    <span data-testid='bank-transactions-summary-strip' className='min-w-0 py-2'>
       {countLabel(totals.count)}
       {money && (
         <>

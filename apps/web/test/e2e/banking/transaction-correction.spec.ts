@@ -15,7 +15,14 @@ import {
   rateLimited,
 } from '../../utils/api-mocks';
 import {tabTo} from '../../utils/keyboard';
-import {animationsSettled, boxOf, layoutShifts, scrollUnderFinger} from '../../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  boxOf,
+  expectNoHorizontalOverflow,
+  layoutShifts,
+  scrollUnderFinger,
+} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {
   BAKERY,
@@ -139,6 +146,33 @@ test('an unfinished correction survives crossing 1000 px both ways and turning t
   expect(await stored(page, ids.slice(0, 3))).toEqual([MANUAL, UNCATEGORIZED, FOLLOWED]);
 });
 
+for (const width of [250, 320, 390])
+  test(`at 150% text on a ${width}px phone, the review shows the date, the categories and the similar transactions whole`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    const {details} = await openFirst(page, bankData);
+    await chooseCategory(page, 'Groceries');
+    await expect(details.similar).toBeVisible();
+    await expect(details.effect).toContainText('Groceries€0.00 becomes €12.40');
+    await atLargeText(page, async () => {
+      const texts = details.root.getByText(/^(Uncategorized|Groceries|.*\d+ Dec\w* 2026.*)$/);
+      expect(await texts.count()).toBeGreaterThan(4);
+      const cut = await texts.evaluateAll((parts) =>
+        parts
+          .filter(
+            (part) =>
+              part.scrollWidth > part.clientWidth + 1 &&
+              getComputedStyle(part).display !== 'inline',
+          )
+          .map((part) => part.textContent),
+      );
+      expect(cut).toEqual([]);
+      await expectNoHorizontalOverflow(page);
+    });
+  });
+
 test('a category chosen while offline says a connection is needed to save, and can be saved once Wisp is back online', async ({
   page,
   context,
@@ -152,6 +186,10 @@ test('a category chosen while offline says a connection is needed to save, and c
     "You're offline. Connect to the internet to save this change.",
   );
   await expect(details.similar).toBeHidden();
+  await expect(
+    details.root.getByText("You're offline, so the effect on this month's spending isn't shown."),
+  ).toBeVisible();
+  await expect(details.button('Try again')).toHaveCount(0);
   expect(writes).toEqual([]);
 
   await context.setOffline(false);

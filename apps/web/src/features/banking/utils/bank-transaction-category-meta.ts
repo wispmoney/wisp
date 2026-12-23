@@ -5,7 +5,7 @@ import {
   ArrowUpRight,
   Banknote,
   CarFront,
-  CircleAlert,
+  CircleHelp,
   Clapperboard,
   Gift,
   GraduationCap,
@@ -188,11 +188,17 @@ export const BANK_TRANSACTION_CATEGORY_META: Record<
   ),
   NEEDS_REVIEW: createCategoryMeta(
     'NEEDS_REVIEW',
-    CircleAlert,
+    CircleHelp,
     'border-muted-foreground/30 bg-muted text-muted-foreground',
     'var(--color-muted-foreground)',
   ),
 };
+
+export function categoryMark(category: BankTransactionCategory | null) {
+  const {icon, color} = BANK_TRANSACTION_CATEGORY_META[category ?? 'NEEDS_REVIEW'];
+  const isGrey = !category || category === 'NEEDS_REVIEW';
+  return {icon, tone: isGrey ? undefined : (color as `var(--color-${string})`)};
+}
 
 export const PICKABLE_CATEGORIES = BANK_TRANSACTION_CATEGORIES.filter(
   (category) => category !== 'NEEDS_REVIEW',

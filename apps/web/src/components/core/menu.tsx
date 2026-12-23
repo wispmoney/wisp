@@ -29,6 +29,7 @@ const OPTION = cn(
   '[&>svg:first-child]:size-option-glyph',
 );
 const CHECKED = 'text-action';
+const EXPLAINED = 'py-1.5 text-ink-quiet disabled:opacity-100 data-disabled:opacity-100';
 const CHECK = <Check aria-hidden className='ml-auto size-check' />;
 
 type MenuProps = {
@@ -87,7 +88,7 @@ export function Menu({title, trigger, open: shown, onOpenChange, children}: Menu
               decorative
               onClose={() => setOpen(false)}
             />
-            <div className='-mx-3 min-h-0 flex-1 overflow-auto overscroll-contain px-3 pb-2'>
+            <div className='-mx-bleed min-h-0 flex-1 overflow-auto overscroll-contain px-bleed pb-2'>
               {children}
             </div>
           </BaseMenu.Popup>
@@ -101,38 +102,50 @@ type MenuItemProps = {
   icon?: ReactNode;
   onSelect: () => void;
   disabled?: boolean;
+  reason?: string;
   children: ReactNode;
 };
 
-export function MenuItem({icon, onSelect, disabled, children}: MenuItemProps) {
+export function MenuItem({icon, onSelect, disabled = false, reason, children}: MenuItemProps) {
   const sheet = use(SheetMenu);
+  const content = (
+    <>
+      {icon}
+      {reason ? (
+        <span className='min-w-0'>
+          <span className='block'>{children}</span>
+          <span className='block text-detail'>{reason}</span>
+        </span>
+      ) : (
+        children
+      )}
+    </>
+  );
   if (sheet)
     return (
       <button
         type='button'
-        disabled={disabled}
+        disabled={disabled || reason !== undefined}
         data-option
-        className={OPTION}
+        className={cn(OPTION, reason && EXPLAINED)}
         onClick={() => {
           sheet.close();
           onSelect();
         }}
       >
-        {icon}
-        {children}
+        {content}
       </button>
     );
   return (
     <BaseMenu.Item
       render={<button type='button' />}
       nativeButton
-      disabled={disabled}
+      disabled={disabled || reason !== undefined}
       data-option
-      className={OPTION}
+      className={cn(OPTION, reason && EXPLAINED)}
       onClick={onSelect}
     >
-      {icon}
-      {children}
+      {content}
     </BaseMenu.Item>
   );
 }

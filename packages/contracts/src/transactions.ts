@@ -121,6 +121,7 @@ export const BANK_TRANSACTION_SEARCH_MAX_LENGTH = 1000;
 /** The other leg of an own transfer or currency exchange. */
 export type BankTransactionCounterpart = {
 	id: string;
+	bankAccountId: string;
 	bankName: string;
 	bankAccountName: string | null;
 	bankAccountAlias: string | null;

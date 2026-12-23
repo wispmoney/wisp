@@ -7,7 +7,6 @@ import {
   CalendarDays,
   ChevronDown,
   ChevronRight,
-  Clock3,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
@@ -24,6 +23,7 @@ import {cn} from '@/utils/cn';
 
 import type {HomeSearch} from '../utils/home-search';
 import {monthName, ownerMonthStarts} from '../utils/owner-months';
+import {type ScopeNotes, shownNotes} from '../utils/scope-notes';
 import {
   type SpendingDay,
   type SpendingDays,
@@ -35,6 +35,7 @@ import {centsMoney, dayLabel, longDayLabel, rangeLabel} from '../utils/spending-
 import {DailyFigures} from './daily-figures';
 import {type Failure, LoadFailed} from './load-failed';
 import {SpendingChart} from './spending-chart';
+import {SpendingNotes, TEXT_ROW} from './spending-notes';
 
 type Names = (id: string) => string;
 
@@ -54,26 +55,36 @@ type SpendingPanelProps = {
   search: HomeSearch;
   pace: ScopedSpendingPace | undefined;
   shown: ScopedSpendingPace | undefined;
+  unscoped: ScopedSpendingPace | undefined;
+  reachable: ScopeNotes[];
   failure: Failure | undefined;
   names: Names;
 };
 
-const TEXT_ROW = 'flex flex-wrap items-center gap-x-4 font-text';
-
-export function SpendingPanel({today, search, pace, shown, failure, names}: SpendingPanelProps) {
+export function SpendingPanel({
+  today,
+  search,
+  pace,
+  shown,
+  unscoped,
+  reachable,
+  failure,
+  names,
+}: SpendingPanelProps) {
   const reading = pace && spendingDays(pace);
   const section = useRef<HTMLElement>(null);
   useFocusOpener(section, search);
   const scopeTo = useScopeTo();
   return (
     <section ref={section} aria-label='Spending' data-testid='spending' className='@container'>
-      {search.accounts && (
-        <ScopeBand accounts={search.accounts} names={names} onShowAll={scopeTo} />
-      )}
       <TitleRow today={today} pace={pace} />
-      {shown && (
-        <Notes pace={shown} accounts={search.accounts} names={names} onLeaveOut={scopeTo} />
-      )}
+      <SpendingNotes
+        shown={shown && shownNotes(shown.scope, shown.lastCoveredDay, search.accounts)}
+        reachable={reachable}
+        names={names}
+        onLeaveOut={(rest) => scopeTo(rest, 'leave-out', 'show-all')}
+        onShowAll={() => scopeTo(undefined, 'show-all', 'leave-out')}
+      />
       {!pace && failure ? (
         <LoadFailed
           title="Couldn't load this month's spending"
@@ -84,6 +95,7 @@ export function SpendingPanel({today, search, pace, shown, failure, names}: Spen
         <Reading
           key={search.accounts?.join() ?? 'all'}
           pace={pace}
+          unscoped={unscoped}
           reading={reading}
           search={search}
           names={names}
@@ -112,37 +124,6 @@ function useScopeTo(): ScopeTo {
     );
 }
 
-function ScopeBand({
-  accounts,
-  names,
-  onShowAll,
-}: {
-  accounts: string[];
-  names: Names;
-  onShowAll: ScopeTo;
-}) {
-  return (
-    <p
-      data-testid='scope-band'
-      className={cn(TEXT_ROW, 'min-h-control text-control text-ink-soft')}
-    >
-      <span className='min-w-0'>{accounts.map(names).join(', ')}</span>{' '}
-      <TextLink
-        to='/'
-        search={(previous) => ({period: previous.period})}
-        data-home-focus='show-all'
-        onClick={(event) => {
-          if (newTab(event)) return;
-          event.preventDefault();
-          onShowAll(undefined, 'show-all', 'leave-out');
-        }}
-      >
-        Show all accounts
-      </TextLink>
-    </p>
-  );
-}
-
 function TitleRow({today, pace}: {today: string; pace: ScopedSpendingPace | undefined}) {
   const wide = useWide();
   const navigate = useNavigate({from: '/'});
@@ -150,10 +131,8 @@ function TitleRow({today, pace}: {today: string; pace: ScopedSpendingPace | unde
   const starts = ownerMonthStarts(today, startDay);
   const label = pace ? rangeLabel(pace.start, pace.scope.through ?? pace.end) : 'This month';
   return (
-    <div className='flex min-h-context items-center justify-between gap-3'>
-      <h2 className='min-w-0 truncate font-text text-context text-ink wide:text-ink-soft'>
-        Spending
-      </h2>
+    <div className='flex min-h-context flex-wrap items-center justify-between gap-x-3'>
+      <h2 className='font-text text-context text-ink wide:text-ink-soft'>Spending</h2>
       <Menu
         title='Month'
         trigger={
@@ -187,11 +166,13 @@ function TitleRow({today, pace}: {today: string; pace: ScopedSpendingPace | unde
 
 function Reading({
   pace,
+  unscoped,
   reading,
   search,
   names,
 }: {
   pace: ScopedSpendingPace | undefined;
+  unscoped: ScopedSpendingPace | undefined;
   reading: SpendingDays | undefined;
   search: HomeSearch;
   names: Names;
@@ -232,10 +213,18 @@ function Reading({
         onOpen={(to, event) => day && open('figure', day.date, to, event)}
         onReset={() => setPicked(null)}
       />
-      <Delta pace={pace} reading={reading} day={day} currency={currency} names={names} />
+      <Delta
+        pace={pace}
+        unscoped={unscoped}
+        reading={reading}
+        day={day}
+        currency={currency}
+        names={names}
+      />
       {pace && currency && days.length > 0 ? (
         <SpendingChart
           days={days}
+          roomFor={unscoped && spendingDays(unscoped).days}
           at={at}
           currency={currency}
           label='Spending through day'
@@ -396,12 +385,14 @@ const DELTA =
 
 function Delta({
   pace,
+  unscoped,
   reading,
   day,
   currency,
   names,
 }: {
   pace: ScopedSpendingPace | undefined;
+  unscoped: ScopedSpendingPace | undefined;
   reading: SpendingDays | undefined;
   day: SpendingDay | undefined;
   currency: string | null;
@@ -414,37 +405,50 @@ function Delta({
   );
   if (!pace || !reading) return line(<span className='h-[1lh] w-48 rounded-focus bg-bone' />);
   if (!day) return line(`No data for ${monthName(pace.start, pace.end)} yet`);
-  if (!day.known)
-    return (
-      <div className='grid grid-cols-1 *:col-start-1 *:row-start-1'>
-        {reading.counted && (
-          <div aria-hidden className={cn(DELTA, 'invisible')}>
-            <Comparison
-              pace={pace}
-              reading={reading}
-              day={reading.counted}
-              currency={currency}
-              names={names}
-            />
-          </div>
-        )}
-        {line(`No data for ${longDayLabel(day.date)}`)}
-      </div>
-    );
-  return line(
-    <Comparison pace={pace} reading={reading} day={day} currency={currency} names={names} />,
+  const comparison = (of: ScopedSpendingPace, {comparison}: SpendingDays, day: SpendingDay) => (
+    <Comparison pace={of} comparison={comparison} day={day} currency={currency} names={names} />
   );
+  const roomOf = (of: ScopedSpendingPace, days: SpendingDays) => [
+    days.comparison === 'usual' && comparison(of, days, widestDay(of, days.days, day)),
+    days.counted && comparison(of, days, days.counted),
+  ];
+  const room = [
+    ...roomOf(pace, reading),
+    ...(unscoped ? roomOf(unscoped, spendingDays(unscoped)) : []),
+  ];
+  return (
+    <div className='grid grid-cols-1 *:col-start-1 *:row-start-1'>
+      {room.map((children, i) => (
+        <div key={i} aria-hidden className={cn(DELTA, 'invisible')}>
+          {children}
+        </div>
+      ))}
+      {line(day.known ? comparison(pace, reading, day) : `No data for ${longDayLabel(day.date)}`)}
+    </div>
+  );
+}
+
+const SMALLEST_ROOM_CENTS = 999_999;
+
+function widestDay(pace: ScopedSpendingPace, days: SpendingDay[], day: SpendingDay): SpendingDay {
+  const largest = Math.max(
+    SMALLEST_ROOM_CENTS,
+    ...days.map(({through}) => Math.abs(through ?? 0)),
+    ...(pace.usual?.daily ?? []).map(({average}) => Math.abs(toCents(average))),
+  );
+  const nines = 10 ** String(largest).length - 1;
+  return {...day, usual: nines, through: 2 * nines};
 }
 
 function Comparison({
   pace,
-  reading,
+  comparison,
   day,
   currency,
   names,
 }: {
   pace: ScopedSpendingPace;
-  reading: SpendingDays;
+  comparison: SpendingDays['comparison'];
   day: SpendingDay;
   currency: string | null;
   names: Names;
@@ -459,7 +463,7 @@ function Comparison({
   const joined = newAccounts.length > 0 && (
     <span className='basis-full'>{newAccounts.join('. ')}</span>
   );
-  if (reading.comparison === 'missing-days') {
+  if (comparison === 'missing-days') {
     const missing = pace.scope.missingDays
       .map((run) => `${names(run.bankAccountId)} has no data for ${rangeLabel(run.from, run.to)}`)
       .join('. ');
@@ -469,7 +473,7 @@ function Comparison({
       </>
     );
   }
-  if (reading.comparison !== 'usual' || day.usual === null || day.through === null || !currency)
+  if (comparison !== 'usual' || day.usual === null || day.through === null || !currency)
     return (
       <>
         <span>Not enough history to compare with usual</span> {joined}
@@ -499,63 +503,6 @@ function Comparison({
         Usual {centsMoney(day.usual, currency)}
       </span>{' '}
       {joined}
-    </>
-  );
-}
-
-function Notes({
-  pace,
-  accounts,
-  names,
-  onLeaveOut,
-}: {
-  pace: ScopedSpendingPace;
-  accounts: string[] | undefined;
-  names: Names;
-  onLeaveOut: ScopeTo;
-}) {
-  const {heldBackBy, bankAccountIds} = pace.scope;
-  const outOfDate = pace.scope.outOfDate.filter(
-    ({bankAccountId}) => !accounts || accounts.includes(bankAccountId),
-  );
-  const behind = new Set(heldBackBy.map(({bankAccountId}) => bankAccountId));
-  const rest = bankAccountIds.filter((id) => !behind.has(id));
-  const scoped = !accounts || bankAccountIds.every((id) => accounts.includes(id));
-  const ahead = rest.filter((id) => !outOfDate.some(({bankAccountId}) => bankAccountId === id));
-  const behindNames = heldBackBy.map(({bankAccountId}) => names(bankAccountId)).join(' and ');
-  const through = pace.scope.through ?? pace.lastCoveredDay;
-  return (
-    <>
-      {scoped && ahead.length > 0 && heldBackBy.length > 0 && (
-        <p
-          data-testid='held-back'
-          className={cn(TEXT_ROW, 'min-h-control text-control text-negative')}
-        >
-          <span className='inline-flex items-center gap-1.5'>
-            <Clock3 aria-hidden className='size-3.75 shrink-0 icon-stroke' />
-            {behindNames} {heldBackBy.length > 1 ? 'have' : 'has'} no data after{' '}
-            {through ? dayLabel(through) : 'this month started'}
-          </span>{' '}
-          <Button
-            variant='text'
-            data-home-focus='leave-out'
-            onClick={() => onLeaveOut(rest, 'leave-out', 'show-all')}
-          >
-            Leave out {behindNames}
-          </Button>
-        </p>
-      )}
-      {outOfDate.map(({bankAccountId, coveredThrough}) => (
-        <p
-          key={bankAccountId}
-          data-testid='out-of-date'
-          className='min-h-control content-center font-text text-control text-ink-quiet'
-        >
-          {coveredThrough
-            ? `${names(bankAccountId)} has no data after ${dayLabel(coveredThrough)}. Its transactions still count.`
-            : `${names(bankAccountId)} has no data yet.`}
-        </p>
-      ))}
     </>
   );
 }

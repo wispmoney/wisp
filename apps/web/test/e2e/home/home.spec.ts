@@ -12,7 +12,7 @@ import {
 import {API_URL, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {holdRequests} from '../../utils/api-mocks';
-import {expectLoaded, expectNoHorizontalOverflow} from '../../utils/layout';
+import {atLargeText, expectLoaded, expectNoHorizontalOverflow} from '../../utils/layout';
 
 test('Home ignores connections that never finished authorizing', async ({page, bankData}) => {
   await bankData({status: 'PENDING_AUTHORIZATION', syncStatus: 'IDLE', accounts: [{}]});
@@ -100,6 +100,36 @@ test.describe('Home on a phone', () => {
   test.beforeEach(async ({page}) => {
     await page.clock.setFixedTime(HOME_NOW);
   });
+
+  for (const width of [320, 390, 1440])
+    test(`at ${width}px, also at 150% text, a balance in the millions is shown whole, with smaller cents`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height: 844});
+      await bankData({accounts: [{balance: '-12345678.90'}]});
+      await page.goto('/');
+      const balance = home(page).balance;
+      await expect(balance).toContainText('-€12,345,678.90');
+      const check = async () => {
+        const cents = balance.getByText('.90', {exact: true});
+        const [size, small] = await cents.evaluate((part) =>
+          [part.parentElement!, part].map((text) => parseFloat(getComputedStyle(text).fontSize)),
+        );
+        expect(small).toBeLessThan(size);
+        const [figure, whole] = await cents.evaluate((part) => {
+          const text = document.createRange();
+          text.selectNodeContents(part.parentElement!);
+          const holder = part.closest('a')!.getBoundingClientRect();
+          return [text.getBoundingClientRect(), holder].map(({left, right}) => ({left, right}));
+        });
+        expect(figure.left).toBeGreaterThanOrEqual(whole.left - 1);
+        expect(figure.right).toBeLessThanOrEqual(whole.right + 1);
+        await expectNoHorizontalOverflow(page);
+      };
+      await check();
+      await atLargeText(page, check);
+    });
 
   test('fits the screen, and the balance leaves out a hidden account', async ({page, bankData}) => {
     const data = homeBankData();

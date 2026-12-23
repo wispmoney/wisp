@@ -40,7 +40,7 @@ export function ComingUp({
     >
       <SectionRows>
         {late > 0 && (
-          <li className='-mx-3'>
+          <li className='-mx-bleed'>
             <Link to='/upcoming' className={SECTION_ROW_LINK}>
               <span
                 aria-hidden='true'
@@ -56,7 +56,7 @@ export function ComingUp({
           </li>
         )}
         {shown.map(({id, series, date}) => (
-          <li key={id} className='-mx-3'>
+          <li key={id} className='-mx-bleed'>
             <Link to='/upcoming' search={{series: series.key}} className={SECTION_ROW_LINK}>
               <SeriesTile series={series} />
               <span className='col-span-2 flex min-w-0 flex-wrap items-center gap-x-3'>

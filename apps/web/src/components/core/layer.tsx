@@ -140,7 +140,7 @@ export function LayerHeader({
 
 function Footer({children}: {children: ReactNode}) {
   return (
-    <footer className='flex shrink-0 items-center gap-5 border-t border-rule pt-3'>
+    <footer className='flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-t border-rule pt-3'>
       {children}
     </footer>
   );

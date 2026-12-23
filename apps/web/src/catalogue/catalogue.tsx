@@ -62,7 +62,10 @@ function SampleBar({
   selected,
   children,
   ...props
-}: Pick<ComponentProps<typeof SelectionBar>, 'instead' | 'isCancelDisabled' | 'children'> & {
+}: Pick<
+  ComponentProps<typeof SelectionBar>,
+  'instead' | 'reason' | 'isCancelDisabled' | 'children'
+> & {
   sample: string;
   selected: number;
 }) {
@@ -966,6 +969,7 @@ export function Catalogue() {
           <Specimen state='Dated row'>
             <Row
               data-sample='row-dated'
+              className='[--lead-width:var(--spacing-date)]'
               lead='18 Jun'
               leading={<Mark icon={<ShoppingBasket />} />}
               title='Example Shop'
@@ -1016,6 +1020,8 @@ export function Catalogue() {
           </Specimen>
           <Specimen state='Dated row, long text'>
             <Row
+              data-sample='row-dated-long'
+              className='[--lead-width:var(--spacing-date-year)]'
               lead='18 Jun 2025'
               leading={<Mark icon={<ShoppingBasket />} />}
               title={LONG_NAME}
@@ -1123,6 +1129,11 @@ export function Catalogue() {
               <BarAction icon={<Shapes />} data-sample='bar-disabled' disabled>
                 Category
               </BarAction>
+            </SampleBar>
+          </Specimen>
+          <Specimen state='Rows picked while offline'>
+            <SampleBar sample='bar-reason' selected={3} reason={'Offline\u00a0· Connect to save'}>
+              {null}
             </SampleBar>
           </Specimen>
           <Specimen state='Saving, when Cancel is off'>

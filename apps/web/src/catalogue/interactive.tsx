@@ -290,10 +290,14 @@ function MenuDemo() {
       <MenuItem icon={<SquareCheck />} onSelect={() => undefined}>
         Select transactions
       </MenuItem>
-      <MenuItem icon={<Download />} onSelect={() => undefined}>
+      <MenuItem icon={<Download />} onSelect={() => undefined} disabled>
         Export 1,769 transactions
       </MenuItem>
-      <MenuItem icon={<RotateCcw />} onSelect={() => undefined} disabled>
+      <MenuItem
+        icon={<RotateCcw />}
+        onSelect={() => undefined}
+        reason={'Offline\u00a0· Connect to undo'}
+      >
         Undo last bulk edit
       </MenuItem>
       <MenuGroup label='Sort by'>

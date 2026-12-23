@@ -3,7 +3,6 @@ import {parseISO} from 'date-fns';
 
 import {GroupHeading} from '@/components/core/group-heading';
 import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
-import {transactionAccountName} from '@/features/banking/utils/bank-account-name';
 import {cn} from '@/utils/cn';
 
 import {dayName, dayTitle, signedAmount} from '../utils/lines';
@@ -45,15 +44,9 @@ export function TransactionList({
   picking,
   onOpen,
 }: TransactionListProps) {
-  const {accounts, needsAccountName} = useActiveBankAccounts();
+  const {rowAccount} = useActiveBankAccounts();
   const now = parseISO(today);
   const clearOfDock = picking?.active && 'pb-bar-room [&_button]:scroll-mb-bar-room';
-  const account = (transaction: BankTransaction) => {
-    if (accounts.length < 2) return null;
-    return needsAccountName(transaction.bankAccountId)
-      ? transactionAccountName(transaction)
-      : transaction.bankName;
-  };
   const withYear = transactions.some(
     ({date}) => date !== null && date.slice(0, 4) !== today.slice(0, 4),
   );
@@ -61,7 +54,7 @@ export function TransactionList({
     <TransactionRow
       key={transaction.id}
       transaction={transaction}
-      account={account(transaction)}
+      account={rowAccount(transaction)}
       dated={byDay ? false : {withYear}}
       open={transaction.id === openId}
       picking={picking}
@@ -73,7 +66,12 @@ export function TransactionList({
     return (
       <div
         data-testid='bank-transaction-ledger'
-        className={cn(withYear ? '[--lead-width:6.3em]' : '[--lead-width:3.65em]', clearOfDock)}
+        className={cn(
+          withYear
+            ? '[--lead-width:var(--spacing-date-year)]'
+            : '[--lead-width:var(--spacing-date)]',
+          clearOfDock,
+        )}
       >
         <ColumnHeads />
         <ul aria-label='Transactions' className={LIST}>

@@ -1,6 +1,5 @@
 import type {BankConnection, ImportReminder} from '@wisp/contracts';
 
-import {accountName} from '@/features/banking/utils/bank-account-name';
 import {importReminderAccounts} from '@/features/notifications/utils/import-reminder-accounts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -9,20 +8,20 @@ export function reminderToDos(
   reminders: ImportReminder[],
   connections: BankConnection[],
   now: number,
+  names: ReadonlyMap<string, string>,
 ) {
   const accounts = importReminderAccounts(reminders, connections);
   return {
-    outOfDate: accounts.flatMap(
-      ({reminder: {bankAccountId, outOfDate, lastImportedAt}, account}) =>
-        outOfDate && lastImportedAt
-          ? [
-              {
-                bankAccountId,
-                name: accountName(account),
-                days: Math.floor((now - Date.parse(lastImportedAt)) / DAY_MS),
-              },
-            ]
-          : [],
+    outOfDate: accounts.flatMap(({reminder: {bankAccountId, outOfDate, lastImportedAt}}) =>
+      outOfDate && lastImportedAt
+        ? [
+            {
+              bankAccountId,
+              name: names.get(bankAccountId)!,
+              days: Math.floor((now - Date.parse(lastImportedAt)) / DAY_MS),
+            },
+          ]
+        : [],
     ),
     reminderSet:
       accounts.length === 0 ? undefined : accounts.some(({reminder}) => reminder.day !== null),

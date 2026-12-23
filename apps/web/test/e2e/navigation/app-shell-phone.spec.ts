@@ -4,6 +4,7 @@ import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 import {addDataSheet, expect, home, sidebar, test, transactionList} from '../../fixtures';
 import {addHistory} from '../../utils/app-shell';
 import {
+  atLargeText,
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
@@ -91,6 +92,36 @@ for (const {width, side, below} of [
     await expectNoHorizontalOverflow(page);
   });
 }
+
+for (const width of [250, 320, 390])
+  test(`at 150% text on a ${width}px phone, the dock shows each page's whole name, apart from the next`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    await addHistory(page, bankData);
+    await page.goto('/upcoming');
+    await expect(page.getByRole('heading', {name: 'Upcoming', level: 1})).toBeVisible();
+    await atLargeText(page, async () => {
+      const {navigation} = sidebar(page);
+      const names = await Promise.all(
+        ['Home', 'Transactions', 'Trends', 'Upcoming'].map((name) =>
+          navigation.getByText(name, {exact: true}).evaluate((label) => {
+            const text = document.createRange();
+            text.selectNodeContents(label);
+            const {left, right} = text.getBoundingClientRect();
+            return {left, right, isWhole: label.scrollWidth <= label.clientWidth + 1};
+          }),
+        ),
+      );
+      const dock = await boxOf(navigation);
+      expect(names.map(({isWhole}) => isWhole)).toEqual([true, true, true, true]);
+      expect(names[0].left).toBeGreaterThanOrEqual(dock.x);
+      expect(names[3].right).toBeLessThanOrEqual(dock.x + dock.width);
+      for (const [index, {left}] of names.slice(1).entries())
+        expect(left).toBeGreaterThan(names[index].right + 1);
+    });
+  });
 
 test.describe('on a touch phone', () => {
   test.use({hasTouch: true, isMobile: true, viewport: {width: 390, height: 844}});
@@ -258,12 +289,11 @@ test.describe('on a touch phone', () => {
   }) => {
     const {scroller} = await phoneTransactions(page, bankData);
     await context.setOffline(true);
-    const offline = page.getByTestId('app-phone-header').getByRole('status');
-    const saved = offline.getByText(/updated \d\d:\d\d$/).last();
-    await expect(offline).toHaveText(/^Offline · updated /);
+    const offline = page.getByRole('status').filter({hasText: /^Offline/, visible: true});
+    await expect(offline).toHaveText(/^Offline · updated \d\d:\d\d$/);
     await expect(offline).toBeInViewport({ratio: 1});
-    expect((await boxOf(saved)).width).toBeGreaterThan(60);
-    expect((await boxOf(scroller)).y).toBeGreaterThanOrEqual((await boxOf(offline)).y);
+    const {y, height} = await boxOf(offline);
+    expect((await boxOf(scroller)).y).toBeGreaterThanOrEqual(y + height);
     await context.setOffline(false);
   });
 
@@ -292,7 +322,10 @@ test.describe('on a touch phone', () => {
     await expect(header).toBeHidden();
     expect((await boxOf(pageScroller(page))).y).toBe(0);
     await context.setOffline(true);
-    await expect(header.getByRole('status')).toBeInViewport({ratio: 1});
+    await expect(
+      page.getByRole('status').filter({hasText: /^Offline/, visible: true}),
+    ).toBeInViewport({ratio: 1});
+    await expect(header).toBeHidden();
     await context.setOffline(false);
   });
 });

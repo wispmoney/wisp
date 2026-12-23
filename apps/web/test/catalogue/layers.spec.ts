@@ -29,6 +29,9 @@ async function expectPressableAcross44px(page: Page) {
         const box = control.getBoundingClientRect();
         const middle = {x: box.left + box.width / 2, y: box.top + box.height / 2};
         if (!control.contains(document.elementFromPoint(middle.x, middle.y))) return [];
+        const footer = control.closest('[data-layer]')?.querySelector('footer');
+        const isCut = box.bottom > (footer?.getBoundingClientRect().top ?? Infinity);
+        if (isCut && !footer!.contains(control)) return [];
         const edges = [
           [middle.x - 21, middle.y],
           [middle.x + 21, middle.y],

@@ -15,6 +15,47 @@ export function accountName(
   );
 }
 
+type NamedAccount = Pick<
+  BankAccount,
+  | 'id'
+  | 'alias'
+  | 'details'
+  | 'name'
+  | 'cashAccountType'
+  | 'bankName'
+  | 'currency'
+  | 'maskedIdentifier'
+>;
+
+const bankOf = ({bankName}: NamedAccount) => bankName?.trim();
+const typeOf = (account: Omit<NamedAccount, 'id' | 'bankName' | 'currency'>) => {
+  const type = formatAccountType(account.cashAccountType);
+  return type === accountName(account) ? null : type;
+};
+const DETAILS = [bankOf, ({currency}: NamedAccount) => currency, typeOf, lastDigits];
+const nameKey = (account: NamedAccount) => accountName(account).trim().toLowerCase();
+
+export function accountNames(accounts: readonly NamedAccount[]) {
+  const tellApart = (account: NamedAccount) => {
+    let alike = accounts.filter((other) => nameKey(other) === nameKey(account));
+    const needed = DETAILS.filter((detail) => {
+      const same = alike.filter((other) => detail(other) === detail(account));
+      const differs = same.length < alike.length;
+      alike = same;
+      return differs;
+    });
+    const shown = (detail: (typeof DETAILS)[number]) => needed.includes(detail) && detail(account);
+    return [
+      shown(bankOf),
+      accountName(account).trim(),
+      ...DETAILS.filter((detail) => detail !== bankOf).map(shown),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  };
+  return new Map(accounts.map((account) => [account.id, tellApart(account)]));
+}
+
 export function transactionAccountName(
   transaction: Pick<
     BankTransaction,
@@ -32,11 +73,12 @@ export function transactionAccountName(
 export function accountSubline(
   account: Pick<BankAccount, 'alias' | 'details' | 'name' | 'cashAccountType' | 'maskedIdentifier'>,
 ) {
-  const type = formatAccountType(account.cashAccountType);
-  const digits = account.maskedIdentifier?.replace(/[^0-9A-Za-z]/g, '').slice(-4);
-  return [type !== accountName(account) && type, digits && `••${digits}`]
-    .filter(Boolean)
-    .join(' · ');
+  return [typeOf(account), lastDigits(account)].filter(Boolean).join(' · ');
+}
+
+function lastDigits({maskedIdentifier}: Pick<BankAccount, 'maskedIdentifier'>) {
+  const digits = maskedIdentifier?.replace(/[^0-9A-Za-z]/g, '').slice(-4);
+  return digits ? `••${digits}` : null;
 }
 
 export function formatAccountType(value: string | null) {

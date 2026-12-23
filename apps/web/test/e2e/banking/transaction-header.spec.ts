@@ -401,14 +401,14 @@ async function expectFilterRowsFit(page: Page, width: number, {minHeight = 0} = 
   await expectNoHorizontalOverflow(page);
 }
 
-const LONG_BANK = 'Raiffeisenlandesbankgenossenschaftsverbandexample';
+const LONG_NAME = 'Householdexpensesandsharedsubscriptionsexample';
 
 async function expectAccountsFitAtLargeText(page: Page, width: number) {
   const {open} = filterPanel(page);
   const layer = await open('Account');
   await atLargeText(page, async () => {
     const accounts = layer.locator('[aria-pressed]');
-    await expect(accounts.filter({hasText: LONG_BANK})).toHaveCount(1);
+    await expect(accounts.filter({hasText: LONG_NAME})).toHaveCount(1);
     const layerBox = await boxOf(layer);
     for (const account of await accounts.all()) {
       const box = await boxOf(account);
@@ -420,12 +420,12 @@ async function expectAccountsFitAtLargeText(page: Page, width: number) {
   });
 }
 
-test('a long bank name fits on its row in the Account filter at 150% text, at 1440 and 320px', async ({
+test('a long account name fits on its row in the Account filter at 150% text, at 1440 and 320px', async ({
   page,
   bankData,
 }) => {
   await bankData({accounts: [{transactions: history()}]});
-  await bankData({statementFiles: true, accounts: [{name: 'Example Card', bankName: LONG_BANK}]});
+  await bankData({statementFiles: true, accounts: [{name: LONG_NAME}]});
   await page.clock.setFixedTime(TODAY);
   for (const width of [1440, 320]) {
     await page.setViewportSize({width, height: 900});

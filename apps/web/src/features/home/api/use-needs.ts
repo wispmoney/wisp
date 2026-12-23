@@ -1,6 +1,7 @@
 import type {BankConnection} from '@wisp/contracts';
 import {useMemo} from 'react';
 
+import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useWaitingNoteDismissed} from '@/features/banking/use-waiting-note-dismissed';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
@@ -25,6 +26,7 @@ export function useNeeds({
 }) {
   const {reviewCounts, isError, error, refetch} = useGetBankTransactionReviewCounts();
   const imports = useBankImports();
+  const names = useAccountNames();
   const reminders = useImportReminders({enabled: imports.state === 'on'});
   const bankSync = useBankSync();
   const reminderStep = useImportReminderStep();
@@ -43,7 +45,7 @@ export function useNeeds({
     return needsOf({
       connections: bankSync ? banks : [],
       now,
-      reminders: list ? reminderToDos(list, banks, now) : NO_REMINDERS,
+      reminders: list ? reminderToDos(list, banks, now, names) : NO_REMINDERS,
       counts: reviewCounts,
       waitingClosed,
       reminderStep,
@@ -56,6 +58,7 @@ export function useNeeds({
     list,
     noReminders,
     bankSync,
+    names,
     now,
     waitingClosed,
     reminderStep,

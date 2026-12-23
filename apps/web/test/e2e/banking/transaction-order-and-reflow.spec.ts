@@ -97,6 +97,29 @@ test('on a phone, the header and search controls are touch targets inside the sc
   await expectNoHorizontalOverflow(page);
 });
 
+for (const width of [250, 320])
+  test(`at 150% text and ${width}px, nothing on Transactions scrolls sideways, and the count keeps its distance from the search field`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 844});
+    await bankData({accounts: [{transactions: history()}]});
+    await page.goto('/transactions?search=shop');
+    const {rows, search, summary} = transactionList(page);
+    await expect(rows.first()).toBeVisible();
+    await expect(summary).toBeVisible();
+    await atLargeText(page, async () => {
+      await expectNoHorizontalOverflow(page);
+      const field = await boxOf(search.locator('xpath=ancestor::label'));
+      const words = await summary.evaluate((line) => {
+        const text = document.createRange();
+        text.selectNodeContents(line);
+        return text.getBoundingClientRect().top;
+      });
+      expect(words - (field.y + field.height)).toBeGreaterThanOrEqual(10);
+    });
+  });
+
 test('on a phone, Enter opens a row’s details, and closing them returns focus to the row', async ({
   page,
   bankData,

@@ -1,18 +1,20 @@
+import type {BankTransaction} from '@wisp/contracts';
 import {useMemo, useState} from 'react';
 
-import {accountBankName} from '@/features/accounts/utils/account-labels';
 import {savedDataStatus} from '@/utils/query-status';
 
-import {bankAccountLabelKey, findAmbiguousBankAccountKeys} from '../utils/bank-account-label';
-import {accountName} from '../utils/bank-account-name';
+import {transactionAccountName} from '../utils/bank-account-name';
+import {useAccountNames} from './use-account-names';
 import {useGetAllBankConnections} from './use-get-all-bank-connections';
 
 export type ActiveBankAccount = {
   id: string;
   name: string;
-  bankName: string;
-  currency: string;
+  bankName: string | null;
 };
+
+type NamedByAccount = Pick<BankTransaction, 'bankAccountId'> &
+  Parameters<typeof transactionAccountName>[0];
 
 export const useActiveBankAccounts = () => {
   const {bankConnections, ...query} = useGetAllBankConnections();
@@ -25,46 +27,27 @@ export const useActiveBankAccounts = () => {
   const isError = status.isError || (!bankConnections && held !== null);
   const isPending = status.isPending && !isError;
 
-  const accountsById = useMemo(
-    () =>
-      new Map(
-        bankConnections?.flatMap((connection) =>
-          connection.bankAccounts.map((account) => [
-            account.id,
-            {
-              id: account.id,
-              name: accountName(account),
-              bankName: accountBankName(account),
-              currency: account.currency,
-              isActive: account.isActive,
-            },
-          ]),
-        ),
-      ),
-    [bankConnections],
-  );
+  const names = useAccountNames();
   const accounts = useMemo<ActiveBankAccount[]>(
     () =>
-      [...accountsById.values()]
-        .filter((account) => account.isActive)
-        .map(({id, name, bankName, currency}) => ({id, name, bankName, currency})),
-    [accountsById],
+      (bankConnections ?? [])
+        .flatMap(({bankAccounts}) => bankAccounts)
+        .filter(({isActive}) => isActive)
+        .map(({id, bankName}) => ({id, name: names.get(id)!, bankName})),
+    [bankConnections, names],
   );
-  const ambiguousKeys = useMemo(() => findAmbiguousBankAccountKeys(accounts), [accounts]);
-  const activeKeys = useMemo(() => new Set(accounts.map(bankAccountLabelKey)), [accounts]);
 
-  const needsAccountName = (accountId: string) => {
-    const account = accountsById.get(accountId);
-    if (!account) return false;
-    const key = bankAccountLabelKey(account);
-    return account.isActive ? ambiguousKeys.has(key) : activeKeys.has(key);
-  };
+  const accountNameOf = (transaction: NamedByAccount) =>
+    names.get(transaction.bankAccountId) ?? transactionAccountName(transaction);
+  const rowAccount = (transaction: NamedByAccount) =>
+    accounts.length < 2 ? null : accountNameOf(transaction);
 
   const showsAccountFilter = isPending || isError || accounts.length > 1;
 
   return {
     accounts,
-    needsAccountName,
+    accountNameOf,
+    rowAccount,
     showsAccountFilter,
     isPending,
     isError,

@@ -7,7 +7,7 @@ import {WidestLabel} from '@/components/core/widest-label';
 import {useIsOnline} from '@/hooks/use-connection';
 
 import type {BulkSave} from '../../hooks/use-bulk-edit';
-import {correctionFailure} from '../../utils/details';
+import {correctionFailure, offlineReason} from '../../utils/details';
 import {type BulkDraft, type BulkPicks, type BulkStep, allLeftOut, newDraft} from './bulk-draft';
 import {BulkSheet} from './bulk-sheet';
 
@@ -32,7 +32,7 @@ function SaveState({
   const label = () => {
     if (save.phase === 'checking') return 'Checking…';
     if (busy) return 'Saving…';
-    return online ? "Couldn't confirm\u00a0· Check\u00a0again" : 'Offline\u00a0· Connect to check';
+    return online ? "Couldn't confirm\u00a0· Check\u00a0again" : offlineReason('check');
   };
   return (
     <>
@@ -108,7 +108,7 @@ export function BulkEditing({
   const changeSheet = (visit: number, change: (now: BulkSheetState) => Partial<BulkSheetState>) =>
     onSheet((now) => (now?.visit === visit ? {...now, ...change(now)} : now));
   const shown = draft && (isSheetOpen || isLocked) ? draft : picks;
-  const disabled = picks.selected === 0 || !online;
+  const disabled = picks.selected === 0;
   const countAgain = allLeftOut(picks);
   const action = (step: BulkStep) => ({
     disabled,
@@ -132,6 +132,7 @@ export function BulkEditing({
             save.giveUp();
             onEnd();
           }}
+          reason={online ? undefined : offlineReason('save')}
           instead={isLocked && <SaveState ref={saveState} save={save} isSheetOpen={isSheetOpen} />}
         >
           <BarAction icon={<Shapes aria-hidden />} {...action('category')}>

@@ -33,16 +33,16 @@ export function OfflineStatus() {
     <p
       role='status'
       title="Can't reach Wisp. Changes can't be saved until the connection returns."
-      className='ml-auto flex shrink-0 items-center gap-1.5 text-body-small whitespace-nowrap text-muted-foreground'
+      className='ml-auto flex items-center gap-1.5 text-body-small text-muted-foreground'
     >
-      <CloudOff className='size-3.5' aria-hidden />
-      <span className='group-has-data-offline-icon/header:sr-only group-has-data-sub-page-bar/header:max-[374px]:sr-only group-has-data-wraps/header:max-[374px]:sr-only'>
+      <CloudOff className='size-3.5 shrink-0' aria-hidden />
+      <span>
         Offline
         {updatedAt > 0 && (
-          <span className='max-md:group-has-[[data-frame-slot]:not(:empty)]/header:sr-only'>
+          <>
             {' · '}
             updated {format(updatedAt, isToday(updatedAt) ? 'HH:mm' : 'd MMM, HH:mm')}
-          </span>
+          </>
         )}
       </span>
     </p>

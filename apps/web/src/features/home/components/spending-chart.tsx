@@ -9,11 +9,13 @@ import {axisMoney, dayLabel} from '../utils/spending-words';
 
 const HOLD_MS = 250;
 const MOVE_PX = 8;
+const SMALLEST_AXIS_CENTS = 150_000;
 
 type Gesture = {id: number; x: number; y: number; active: boolean; timer: number};
 
 type SpendingChartProps = {
   days: SpendingDay[];
+  roomFor?: SpendingDay[];
   at: number;
   currency: string;
   label: string;
@@ -24,6 +26,7 @@ type SpendingChartProps = {
 
 export function SpendingChart({
   days,
+  roomFor = [],
   at,
   currency,
   label,
@@ -123,25 +126,29 @@ export function SpendingChart({
       .map((entry, offset) => ({index: run.from + offset, cents: value(entry) ?? 0}));
   const usualRuns = runsOf(days, (entry) => entry.usual !== null);
   const step = count <= 1 ? PLOT_WIDTH : PLOT_WIDTH / (count - 1);
-  const labelCount = Math.min(count, wide ? 6 : 4);
-  const labelled = Array.from({length: labelCount}, (_, i) =>
-    labelCount === 1 ? 0 : Math.round((i * (count - 1)) / (labelCount - 1)),
-  );
-  const edge = (i: number) => {
-    if (i === 0 && labelCount > 1) return '';
-    return i === labelCount - 1 ? '-translate-x-full' : '-translate-x-1/2';
-  };
+  const last = count - 1;
+  const spread = (gaps: number, className: string) =>
+    Array.from({length: Math.min(gaps, last) - 1}, (_, i) => ({
+      index: Math.round(((i + 1) * last) / Math.min(gaps, last)),
+      className: cn('-translate-x-1/2', className),
+    }));
+  const dates = [
+    {index: 0, className: last === 0 ? '-translate-x-full' : ''},
+    ...spread(wide ? 5 : 3, '@max-chart-dates:hidden'),
+    ...(wide ? [] : spread(2, 'hidden @min-chart-middle:@max-chart-dates:inline')),
+    ...(last > 0 ? [{index: last, className: '-translate-x-full'}] : []),
+  ];
   const left = (index: number) => `${(x(index) / PLOT_WIDTH) * 100}%`;
   const top = (cents: number) => `${(y(cents) / PLOT_HEIGHT) * 100}%`;
   const reading = day?.through ?? null;
-  const widest = ticks
-    .map((tick) => axisMoney(tick, currency, wide))
-    .reduce((a, b) => (b.length > a.length ? b : a), '');
+  const axisRoom = [...ticks, ...chartScale(roomFor).ticks, SMALLEST_AXIS_CENTS];
 
   return (
     <div className='mb-chart-after grid h-chart grid-cols-[auto_minmax(0,1fr)] gap-chart-gap pr-chart-gap font-text'>
       <div aria-hidden className='relative text-axis text-ink-quiet tabular-nums'>
-        <span className='invisible block h-0 overflow-hidden whitespace-nowrap'>{widest}</span>
+        <span className='invisible block h-0 overflow-hidden whitespace-pre-line'>
+          {axisRoom.map((tick) => axisMoney(tick, currency, wide)).join('\n')}
+        </span>
         {ticks.map((tick) => (
           <span
             key={tick}
@@ -268,12 +275,12 @@ export function SpendingChart({
         </svg>
         <div
           aria-hidden
-          className='absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] text-tick text-ink-quiet'
+          className='@container absolute inset-x-0 top-[calc(100%+var(--spacing-tick-gap))] text-tick text-ink-quiet'
         >
-          {labelled.map((index, i) => (
+          {dates.map(({index, className}, i) => (
             <span
-              key={index}
-              className={cn('absolute whitespace-nowrap', edge(i))}
+              key={i}
+              className={cn('absolute whitespace-nowrap', className)}
               style={{left: left(index)}}
             >
               {dayLabel(days[index].date)}

@@ -69,6 +69,7 @@ import {useBulkEdit} from '../hooks/use-bulk-edit';
 import {useExportView} from '../hooks/use-export-view';
 import {UNDO_LAST_BULK_EDIT, useMenuUndo} from '../hooks/use-undo-bulk-edit';
 import {type Chip, chipsOf} from '../utils/chips';
+import {offlineReason} from '../utils/details';
 import type {Facet} from '../utils/facets';
 import type {BulkPicks} from './bulk/bulk-draft';
 import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
@@ -363,7 +364,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <h1
         tabIndex={-1}
         data-details-fallback
-        className='pt-display-top font-display text-title text-ink outline-none'
+        className='pt-display-top font-display text-title text-[length:var(--text-title-fit)] text-ink outline-none'
       >
         Transactions
       </h1>
@@ -648,7 +649,8 @@ function MoreMenu({
       {lastBulkEdit && (
         <MenuItem
           icon={<Undo2 />}
-          disabled={!online || lastBulkEdit.isUndoing}
+          disabled={lastBulkEdit.isUndoing}
+          reason={online ? undefined : offlineReason('undo')}
           onSelect={lastBulkEdit.undo}
         >
           {UNDO_LAST_BULK_EDIT}

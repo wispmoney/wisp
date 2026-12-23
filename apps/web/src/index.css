@@ -220,6 +220,9 @@
 }
 
 @theme static {
+  --breakpoint-phone: 20rem;
+  --container-chart-dates: 11rem;
+  --container-chart-middle: 7.3rem;
   --breakpoint-wide: 1000px;
   --breakpoint-roomy: 1211px;
 
@@ -253,6 +256,7 @@
   --color-handle: color-mix(in srgb, var(--color-ink-quiet) 32%, transparent);
   --color-inverse-hover: color-mix(in srgb, var(--color-paper) 12%, var(--color-ink));
   --color-thumb: #ffffff;
+  --color-forced-edge: CanvasText;
   --color-glass: #fffdfdeb;
   --color-glass-rule: color-mix(in srgb, var(--color-ink) 9%, transparent);
   --color-bar-rule: color-mix(in srgb, var(--color-ink) 13%, transparent);
@@ -264,6 +268,7 @@
   --text-total--font-weight: 485;
   --text-total-fit: min(var(--text-total), 16.5cqi);
   --text-title: 1.94rem;
+  --text-title-fit: min(var(--text-title), (100vw - 2 * var(--spacing-edge)) / 5.4);
   --text-title--line-height: 1.23;
   --text-title--letter-spacing: -0.042em;
   --text-title--font-weight: 485;
@@ -351,6 +356,11 @@
   --text-field-label--font-weight: 400;
 
   --text-tab: 0.72rem;
+  --text-tab-fit: min(
+    var(--text-tab),
+    (100vw - 2 * (var(--spacing-dock-side) + var(--spacing-dock-inset) + var(--spacing-hairline))) /
+      17.5
+  );
   --text-tab--line-height: 1.15;
   --text-tab--letter-spacing: -0.015em;
   --text-tab--font-weight: 530;
@@ -367,6 +377,8 @@
   --text-context--letter-spacing: -0.022em;
   --text-context--font-weight: 580;
   --text-portfolio: 1.125rem;
+  --text-portfolio-fit: min(var(--text-portfolio), 17cqi);
+  --text-portfolio-long-fit: min(var(--text-portfolio), 10.5cqi);
   --text-portfolio--line-height: 1.2;
   --text-portfolio--letter-spacing: -0.035em;
   --text-portfolio--font-weight: 620;
@@ -404,6 +416,7 @@
   --text-chip--letter-spacing: -0.015em;
   --text-chip--font-weight: 520;
   --text-group-title: 1.39rem;
+  --text-group-title-fit: min(var(--text-group-title), 10vw);
   --text-group-title--line-height: 1.1;
   --text-group-title--letter-spacing: -0.04em;
   --text-group-title--font-weight: 500;
@@ -517,6 +530,7 @@
   --font-weight-current: 640;
 
   --spacing-edge: clamp(16px, 5.13vw, 26px);
+  --spacing-bleed: min(0.75rem, var(--spacing-edge));
   --spacing-control: 44px;
   --spacing-link: 44px;
   --spacing-input: 48px;
@@ -531,6 +545,7 @@
   --spacing-glyph: 21px;
   --spacing-soft-glyph: 14px;
   --spacing-focus-offset: 2px;
+  --spacing-focus-inset: calc(var(--focus-width) * -1);
   --spacing-touch: 44px;
   --spacing-hairline: 1px;
   --spacing-bone-strip: 42px;
@@ -561,6 +576,8 @@
   --spacing-group-head: 46px;
   --spacing-meta: 47px;
   --spacing-dated-row: 58px;
+  --spacing-date: 3.65em;
+  --spacing-date-year: 6.3em;
   --spacing-column-head: 34px;
   --spacing-cell-mark: 23px;
   --spacing-identity-mark: 53px;
@@ -576,7 +593,7 @@
   --spacing-columns: clamp(24px, 3vw, 54px);
   --spacing-side: 338px;
   --spacing-side-height: calc(100dvh - var(--spacing-chrome) - 48px);
-  --spacing-page: 1536px;
+  --spacing-page: 680px;
   --spacing-switch-width: 44px;
   --spacing-switch-height: 26px;
   --spacing-thumb: 20px;
@@ -623,9 +640,7 @@
   --spacing-pin-edge: 48px;
   --spacing-pin-lift: 12px;
   --spacing-tick-gap: 9px;
-  --spacing-home-gap: 2.4rem;
   --spacing-portfolio-mark: 36px;
-  --spacing-split-side: 338px;
   --spacing-mast-gap: 14px;
   --spacing-wordmark: 35px;
   --spacing-nav-start: clamp(14px, 3vw, 55px);
@@ -772,8 +787,9 @@
     bottom: calc(var(--spacing-dock-gap) + env(safe-area-inset-bottom));
     display: grid;
     grid-template-columns:
-      calc(25% - var(--spacing-tab-extra)) calc(25% + 2 * var(--spacing-tab-extra))
-      calc(25% - var(--spacing-tab-extra)) 25%;
+      minmax(max-content, calc(25% - var(--spacing-tab-extra)))
+      minmax(max-content, calc(25% + 2 * var(--spacing-tab-extra)))
+      minmax(max-content, calc(25% - var(--spacing-tab-extra))) minmax(max-content, 25%);
     width: min(100% - 2 * var(--spacing-dock-side), var(--spacing-dock-max));
     margin-inline: auto;
     padding: var(--spacing-dock-inset);
@@ -871,7 +887,7 @@
   }
   &:focus-visible::before {
     outline: var(--focus-width) solid var(--color-action);
-    outline-offset: var(--spacing-focus-offset);
+    outline-offset: var(--spacing-focus-inset);
   }
   &:is([aria-current='true'], [data-picked]) {
     --row-fill: var(--color-row-selected);
@@ -881,7 +897,7 @@
   }
   [data-search-list]:has(input:focus-visible) &[data-highlighted]::before {
     outline: var(--focus-width) solid var(--color-action);
-    outline-offset: var(--spacing-focus-offset);
+    outline-offset: var(--spacing-focus-inset);
   }
   @media (hover: hover) and (pointer: fine) {
     &:hover:enabled {
@@ -1818,6 +1834,7 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
       --text-avatar: 0.85rem;
       --text-avatar--letter-spacing: -0.019em;
       --spacing-avatar: 34px;
+      --spacing-page: 1536px;
       --spacing-chrome: calc(var(--spacing-mast) + var(--spacing-hairline));
       --spacing-toast-bottom: 24px;
       --icon-stroke-current: 2.2;

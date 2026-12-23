@@ -45,7 +45,7 @@ export function StandsOut({standsOut, now}: {standsOut: StandsOutResponse; now: 
         {items.map((item) => {
           const {title, detail} = standsOutWords(item, baseCurrency, now);
           return (
-            <li key={keyOf(item)} className='-mx-3'>
+            <li key={keyOf(item)} className='-mx-bleed'>
               <ItemLink item={item}>
                 <NoteLine
                   tile={<Tile item={item} />}

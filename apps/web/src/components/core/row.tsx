@@ -3,15 +3,13 @@ import type {ComponentProps, ReactNode} from 'react';
 import {cn} from '@/utils/cn';
 
 type RowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {
-  leading?: ReactNode;
   title: ReactNode;
-  detail?: ReactNode;
   value?: ReactNode;
   incoming?: boolean;
   selected?: boolean;
   lead?: ReactNode;
   cells?: [ReactNode, ReactNode];
-};
+} & ({leading: ReactNode; detail?: ReactNode} | {leading?: undefined; detail?: undefined});
 
 const GRID = {
   plain: 'grid-cols-[minmax(0,1fr)_max-content]',
@@ -34,15 +32,13 @@ const LAYOUTS = [
 ] as const;
 
 const NARROW = {
-  row: 'max-[20rem]:content-center max-[20rem]:gap-y-0',
-  marked: 'max-[20rem]:grid-cols-[max-content_minmax(0,1fr)_max-content]',
-  unmarked: 'max-[20rem]:grid-cols-[minmax(0,1fr)_max-content]',
-  text: 'max-[20rem]:contents',
-  mark: 'max-[20rem]:*:first:row-span-2 max-[20rem]:*:first:grid',
-  title: 'max-[20rem]:col-start-[-3] max-[20rem]:row-start-1',
-  value: 'max-[20rem]:col-start-[-2] max-[20rem]:row-start-1',
-  second: 'max-[20rem]:col-[-3/-1] max-[20rem]:row-start-2 max-[20rem]:self-baseline',
-  afterLead: 'max-[20rem]:ml-soft-gap max-[20rem]:pl-(--lead-width,6.3em)',
+  row: 'max-phone:grid-cols-[max-content_minmax(0,1fr)_max-content] max-phone:content-center max-phone:gap-y-0',
+  text: 'max-phone:contents',
+  mark: 'max-phone:*:first:row-span-2 max-phone:*:first:grid',
+  title: 'max-phone:col-start-[-3] max-phone:row-start-1',
+  value: 'max-phone:col-start-[-2] max-phone:row-start-1',
+  second: 'max-phone:col-[-3/-1] max-phone:row-start-2 max-phone:self-baseline',
+  afterLead: 'max-phone:ml-soft-gap max-phone:pl-(--lead-width)',
 };
 
 const LINE =
@@ -70,7 +66,7 @@ export function RowLine({
 }
 
 const CELL =
-  'hidden min-w-0 items-center gap-1.75 text-cell text-ink-soft wide:flex [&>span]:min-w-0 [&>span]:truncate';
+  'hidden min-w-0 items-center gap-1.75 text-cell text-ink-soft wide:flex [&>span]:min-w-0';
 
 export function Row({
   leading,
@@ -93,7 +89,7 @@ export function Row({
       className={cn(
         LINE,
         GRID[layout],
-        detail && [NARROW.row, leading ? NARROW.marked : NARROW.unmarked],
+        detail && NARROW.row,
         lead !== undefined && 'min-h-dated-row',
         'group/row row-surface cursor-pointer text-left disabled:cursor-default disabled:opacity-50',
         className,
@@ -110,12 +106,7 @@ export function Row({
           {lead}
         </span>
       )}
-      <span
-        className={cn(
-          'flex min-w-0 items-center gap-3',
-          detail && [NARROW.text, leading && NARROW.mark],
-        )}
-      >
+      <span className={cn('flex min-w-0 items-center gap-3', detail && [NARROW.text, NARROW.mark])}>
         {leading}
         <span className={cn('min-w-0', detail && NARROW.text)}>
           <span className={cn('relative block truncate', detail && NARROW.title)}>{title}</span>
@@ -135,8 +126,15 @@ export function Row({
       </span>
       {cells && (
         <>
-          <span className={CELL}>{cells[0]}</span>
-          <span className={cn(CELL, 'wide:hidden roomy:flex')}>{cells[1]}</span>
+          <span className={cn(CELL, '[&>span]:truncate')}>{cells[0]}</span>
+          <span
+            className={cn(
+              CELL,
+              'wide:hidden roomy:flex [&>span]:line-clamp-2 [&>span]:wrap-anywhere',
+            )}
+          >
+            {cells[1]}
+          </span>
         </>
       )}
       {value !== undefined && (

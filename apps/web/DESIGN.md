@@ -37,7 +37,8 @@ Components use the named roles only. A missing role is added there first, for bo
 - Corners are rounder on phones and tighter on desktop.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
-- Layout changes once, at 1000 px. On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. Only option rows and fields grow.
+- Layout changes once, at 1000 px. Only a transaction row, the fullest line, changes twice more: under 320 px (`phone`) its date and detail take a second line, because beside the amount they no longer fit, and from 1211 px (`roomy`) its account gets a column.
+- On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. Only option rows and fields grow.
 
 ## Finding your way
 
@@ -88,7 +89,7 @@ Every component and screen has a design for loading, refreshing, empty, no match
 - **Empty** says what will be here and offers the one next step. No matches names the search or filters and how to clear them.
 - **Failed** says what failed and what to do, where it happened, and keeps what the person typed. A retry appears on the control that failed, in the same place and size.
 - **Unclear** (the connection dropped during a save) finds out what happened before it offers to try again.
-- **Offline** shows saved data with its date and switches off changes, with the reason.
+- **Offline** shows saved data with its date, on a line of its own under a phone's header, and switches off changes, with the reason in words.
 
 ## Motion, vibration and sound
 

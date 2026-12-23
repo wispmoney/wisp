@@ -136,7 +136,22 @@ test('pressing the chart or moving along it with the keys reads a day and the us
   await expect(reset).toHaveCount(0);
 });
 
+const visibleDates = (chart: Locator) =>
+  chart
+    .getByText(/^\d+ Oct$/)
+    .filter({visible: true})
+    .evaluateAll((labels) =>
+      labels
+        .filter((label) => !label.closest('[data-chart-pin]'))
+        .map((label) => {
+          const {left, right} = label.getBoundingClientRect();
+          return {text: label.textContent, left, right};
+        })
+        .sort((a, b) => a.left - b.left),
+    );
+
 for (const {width, height} of [
+  {width: 250, height: 844},
   {width: 320, height: 844},
   {width: 390, height: 844},
   {width: 1000, height: 900},
@@ -165,6 +180,12 @@ for (const {width, height} of [
     await atLargeText(page, async () => {
       const top = (await boxOf(chart)).y;
       expect(await splitFigures(page.getByRole('main'))).toEqual([]);
+      const dates = await visibleDates(chart);
+      expect(dates.length).toBeGreaterThan(1);
+      expect(dates[0].text).toBe('1 Oct');
+      expect(dates[dates.length - 1].text).toBe('19 Oct');
+      for (const [index, date] of dates.slice(1).entries())
+        expect(date.left, date.text).toBeGreaterThan(dates[index].right + 2);
       await chart.focus();
       await page.keyboard.press('ArrowRight');
       await expect(delta).toHaveText('No data for 15 October');

@@ -5,11 +5,11 @@ import {type ReactNode, useEffect, useId, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {LoadErrorState, StateMessage} from '@/components/shared/state-message';
+import {useActiveBankAccounts} from '@/features/banking/api/use-active-bank-accounts';
 import type {useCategoryCorrection} from '@/features/banking/api/use-category-correction';
 import {useGetBankTransactionRecurring} from '@/features/banking/api/use-get-bank-transaction-recurring';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
-import {transactionAccountName} from '@/features/banking/utils/bank-account-name';
 import {
   formatBankTransactionDate,
   formatBankTransactionExchangeRate,
@@ -173,7 +173,7 @@ export function DetailsStep({
   const movement = isMovement(transaction);
   const exchange = transaction.financialEventType === 'CURRENCY_EXCHANGE';
   const title = resolveBankTransactionDisplayTitle(transaction);
-  const account = transactionAccountName(transaction);
+  const account = useActiveBankAccounts().accountNameOf(transaction);
   const amount = signedAmount(Number(transaction.amount), transaction.currency);
   const announced = correctionAnnouncement(correction.undo);
   const flash = useFlash(correctionFlash(correction.undo));
@@ -295,6 +295,7 @@ function OtherSide({
   transaction: BankTransaction;
   onOpen: (id: string) => void;
 }) {
+  const {accountNameOf} = useActiveBankAccounts();
   const counterpart =
     transaction.financialEventType === 'CURRENCY_EXCHANGE'
       ? transaction.currencyExchangeCounterpart
@@ -315,9 +316,9 @@ function OtherSide({
       label='Other side'
       testId='movement-counterpart'
       value={
-        <span className='truncate'>
+        <span className='text-right wrap-anywhere'>
           {[
-            counterpart.bankName,
+            accountNameOf(counterpart),
             signedAmount(Number(counterpart.amount), counterpart.currency),
           ].join(' · ')}
         </span>
@@ -384,6 +385,7 @@ function BankDetails({
   transaction: BankTransaction;
   onTransfer: () => void;
 }) {
+  const {accountNameOf} = useActiveBankAccounts();
   const exchangeRate = formatBankTransactionExchangeRate(transaction);
   const money = (amount: string | null, currency: string | null) =>
     amount && currency ? `${Number(amount).toFixed(2)} ${currency}` : null;
@@ -399,7 +401,7 @@ function BankDetails({
     ['Value date', transaction.valueDate && formatBankTransactionDate(transaction.valueDate)],
     ['Other party', transaction.counterpartyName],
     ['Transaction type', formatBankTransactionType(transaction.transactionType)],
-    ['Account', transactionAccountName(transaction)],
+    ['Account', accountNameOf(transaction)],
     ['Bank', [transaction.bankName, transaction.bankCountry].filter(Boolean).join(' · ')],
     ['Merchant category code', transaction.merchantCategoryCode],
     ['Provider classification', transaction.providerTransactionDescription],

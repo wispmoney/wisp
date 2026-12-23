@@ -1,0 +1,73 @@
+import {type DataCoverageAccount, MAX_DAYS_BEHIND, type ReportScope} from '@wisp/contracts';
+import {format, parseISO, subDays} from 'date-fns';
+
+export type ScopeNotes = {
+  chosen: string[] | undefined;
+  through: string | null;
+  behind: string[];
+  others: string[];
+  outOfDate: ReportScope['outOfDate'];
+};
+
+const idsOf = (accounts: readonly {bankAccountId: string}[]) =>
+  accounts.map(({bankAccountId}) => bankAccountId);
+
+export function canLeaveOut({behind, others, outOfDate}: ScopeNotes) {
+  const old = idsOf(outOfDate);
+  return behind.length > 0 && others.some((id) => !old.includes(id));
+}
+
+export function shownNotes(
+  {bankAccountIds, heldBackBy, outOfDate, through}: ReportScope,
+  lastCoveredDay: string | null,
+  chosen: string[] | undefined,
+): ScopeNotes {
+  const isRead = !chosen || bankAccountIds.every((id) => chosen.includes(id));
+  const behind = isRead ? idsOf(heldBackBy) : [];
+  return {
+    chosen,
+    through: through ?? lastCoveredDay,
+    behind,
+    others: bankAccountIds.filter((id) => !behind.includes(id)),
+    outOfDate: outOfDate.filter(({bankAccountId}) => !chosen || chosen.includes(bankAccountId)),
+  };
+}
+
+function notesOf(
+  covered: readonly DataCoverageAccount[],
+  chosen: string[] | undefined,
+  today: string,
+): ScopeNotes {
+  const oldest = format(subDays(parseISO(today), MAX_DAYS_BEHIND), 'yyyy-MM-dd');
+  const counted = covered.filter(({bankAccountId}) => !chosen || chosen.includes(bankAccountId));
+  const isCurrent = ({coveredThrough}: DataCoverageAccount) =>
+    coveredThrough !== null && coveredThrough >= oldest;
+  const current = counted.filter(isCurrent);
+  const through = current.map(({coveredThrough}) => coveredThrough!).sort()[0] ?? null;
+  const isBehind = ({coveredThrough}: DataCoverageAccount) =>
+    coveredThrough === through && through !== null && through < today;
+  const behind = idsOf(current.filter(isBehind));
+  return {
+    chosen,
+    through,
+    behind,
+    others: idsOf(counted).filter((id) => !behind.includes(id)),
+    outOfDate: counted.filter((account) => !isCurrent(account)),
+  };
+}
+
+export function reachableNotes(
+  covered: readonly DataCoverageAccount[],
+  chosen: string[] | undefined,
+  today: string,
+) {
+  const reachable: ScopeNotes[] = [];
+  const follow = (from: string[] | undefined) => {
+    const notes = notesOf(covered, from, today);
+    reachable.push(notes);
+    if (canLeaveOut(notes)) follow(notes.others);
+  };
+  follow(undefined);
+  if (chosen) follow(chosen);
+  return reachable;
+}

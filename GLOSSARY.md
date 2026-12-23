@@ -8,6 +8,10 @@ Wisp shows people their spending and income across the bank accounts they connec
 The one way a write to an owner's transaction history (a **sync**, an import, a doubtful or never-sent row, a removed import, a correction or its **undo**) starts: it takes the write's locks in one fixed order before any row is touched. Inside it, recording a bank fetch for an account, or adding file rows to an account, runs that account's steps in one fixed order too.
 _Avoid_: import transaction, sync transaction, lock helper
 
+**Account name**:
+What Wisp calls an account wherever it appears: the owner's own name for it, else the bank's description of it, else the holder's name, else its type. Accounts of one owner that share a name are told apart by as little as needed, in a fixed order: the bank before the name, then the currency, the type and the last digits after it. A bank never stands in for the name of its account.
+_Avoid_: bank account label, bank name (for an account)
+
 **Activated account**:
 An account that has completed a file import. Its activation day is the day of that first import, stored on the account and kept when the import or the account is removed. The account counts measure returning from it.
 _Avoid_: active user, onboarded

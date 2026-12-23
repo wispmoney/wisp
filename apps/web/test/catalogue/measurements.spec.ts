@@ -7,6 +7,7 @@ import {
   COMPONENTS,
   type Expectation,
   type Measured,
+  NARROW_ROW,
   type Painted,
   RING_TRACES_FILL,
   ROW_FILL,
@@ -213,6 +214,61 @@ for (const theme of THEMES) {
   });
 }
 
+for (const [sample, widths] of Object.entries(NARROW_ROW))
+  for (const [width, expected] of Object.entries(widths))
+    test(`${sample} at ${width}px: title and amount on the first line, date and detail on the second`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width: Number(width), height: 900});
+      await openCatalogue(page);
+      const parts = await page.locator(located(sample)).evaluate((row) => {
+        const left = row.getBoundingClientRect().left;
+        const [date, main, amount] = row.children;
+        const [mark, text] = main.children;
+        const [title, detail] = text.children;
+        return Object.fromEntries(
+          Object.entries({row, mark, title, amount, date, detail}).map(([name, part]) => {
+            const box = part.getBoundingClientRect();
+            const top = box.top - row.getBoundingClientRect().top;
+            return [name, [box.left - left, top, box.width, box.height].map(Math.round)];
+          }),
+        );
+      });
+      expect(parts).toEqual(expected);
+    });
+
+test('an icon whose label is hidden sits in the middle of its button', async ({page}) => {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({width, height: 900});
+    await openCatalogue(page);
+    const offCentre = await page.locator('button, a').evaluateAll((controls) => {
+      const alone = controls.filter(
+        (control) =>
+          control.querySelectorAll('svg').length === 1 &&
+          (control as HTMLElement).checkVisibility() &&
+          [...control.querySelectorAll('*'), control]
+            .filter((element) => !element.closest('svg'))
+            .every(
+              (element) =>
+                element.getBoundingClientRect().width <= 1 ||
+                ![...element.childNodes].some((node) => node.nodeType === 3),
+            ),
+      );
+      return {
+        checked: alone.length,
+        off: alone.flatMap((control) => {
+          const box = control.getBoundingClientRect();
+          const icon = control.querySelector('svg')!.getBoundingClientRect();
+          const gap = icon.left + icon.width / 2 - (box.left + box.width / 2);
+          return Math.abs(gap) > 0.6 ? [`${control.outerHTML.slice(0, 80)} by ${gap}px`] : [];
+        }),
+      };
+    });
+    expect(offCentre.checked).toBeGreaterThan(5);
+    expect(offCentre.off).toEqual([]);
+  }
+});
+
 test('a waiting button keeps focus, says it is busy and ignores presses', async ({page}) => {
   await page.goto('/catalogue.html');
   await page.evaluate(() => {
@@ -278,7 +334,11 @@ async function hitAreas(page: Page) {
     .filter({visible: true})
     .evaluateAll((controls) =>
       controls
-        .filter((control) => control.getClientRects().length > 0)
+        .filter(
+          (control) =>
+            control.getClientRects().length > 0 &&
+            getComputedStyle(control).pointerEvents !== 'none',
+        )
         .map((control): Hit => {
           control.scrollIntoView({block: 'center'});
           const box = control.getBoundingClientRect();

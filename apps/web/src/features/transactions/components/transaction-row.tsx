@@ -1,11 +1,11 @@
 import type {BankTransaction} from '@wisp/contracts';
-import {ArrowLeftRight, Circle, CircleCheck, CircleHelp, StickyNote} from 'lucide-react';
+import {ArrowLeftRight, Circle, CircleCheck, StickyNote} from 'lucide-react';
 import {Fragment, type KeyboardEvent, type MouseEvent} from 'react';
 
 import {Mark} from '@/components/core/mark';
 import {Row} from '@/components/core/row';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
-import {BANK_TRANSACTION_CATEGORY_META} from '@/features/banking/utils/bank-transaction-category-meta';
+import {categoryMark} from '@/features/banking/utils/bank-transaction-category-meta';
 import {
   isPendingBankTransaction,
   resolveBankTransactionDisplayTitle,
@@ -52,18 +52,12 @@ export function CategoryMark({
   testId?: string;
   className?: string;
 }) {
-  const internal = transaction.cashFlowTreatment === 'INTERNAL';
-  const category = internal ? null : toBankTransactionCategory(transaction.category);
-  const meta = category ? BANK_TRANSACTION_CATEGORY_META[category] : null;
-  const Icon = internal ? ArrowLeftRight : (meta?.icon ?? CircleHelp);
+  const {icon: Icon, tone} =
+    transaction.cashFlowTreatment === 'INTERNAL'
+      ? {icon: ArrowLeftRight, tone: undefined}
+      : categoryMark(toBankTransactionCategory(transaction.category));
   return (
-    <Mark
-      icon={<Icon />}
-      tone={meta ? (meta.color as `var(--color-${string})`) : undefined}
-      size={size}
-      data-testid={testId}
-      className={className}
-    />
+    <Mark icon={<Icon />} tone={tone} size={size} data-testid={testId} className={className} />
   );
 }
 
@@ -207,7 +201,7 @@ export function TransactionRow({
         <span
           className={cn(
             'pointer-events-none absolute top-1/2 left-0 grid -translate-y-1/2',
-            dated && 'text-date min-[20rem]:left-[calc(var(--lead-width)+var(--spacing-row-gap))]',
+            dated && 'text-date phone:left-[calc(var(--lead-width)+var(--spacing-row-gap))]',
             MARK_SIZE[dated ? 'dated' : 'row'],
           )}
         >

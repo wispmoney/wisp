@@ -11,7 +11,7 @@ export function GroupHeading({title, value}: GroupHeadingProps) {
       data-group-heading
       className='sticky top-(--group-top,0) z-10 flex h-group-head items-center justify-between gap-3 border-t border-rule bg-paper font-text'
     >
-      <h2 className='min-w-0 truncate pt-display-top font-display text-group-title text-ink'>
+      <h2 className='min-w-0 truncate pt-display-top font-display text-group-title text-[length:var(--text-group-title-fit)] text-ink'>
         {title}
       </h2>
       {value && (

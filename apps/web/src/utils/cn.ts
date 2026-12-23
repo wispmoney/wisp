@@ -12,6 +12,7 @@ const twMerge = extendTailwindMerge({
         'identity-mark-wide',
         'effect-mark',
         'preview-mark',
+        'bleed',
       ],
       text: [
         ...['page-title', 'section-title', 'card-title', 'body', 'body-small', 'label', 'caption'],

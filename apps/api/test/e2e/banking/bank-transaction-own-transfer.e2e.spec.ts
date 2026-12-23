@@ -115,6 +115,7 @@ describe('Own transfers in the transaction list', () => {
 			evidence: 'NAME',
 			counterpart: {
 				id: incoming,
+				bankAccountId: revolut.bankAccountId,
 				bankName: 'Revolut',
 				bankAccountName: HOLDER,
 				bankAccountAlias: 'Travel',

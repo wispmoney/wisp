@@ -4,6 +4,8 @@ import {Button} from '@/components/core/button';
 import {useIsOnline} from '@/hooks/use-connection';
 import {cn} from '@/utils/cn';
 
+import {offlineReason} from '../../utils/details';
+
 export function CommitButton({
   children,
   action = 'save',
@@ -41,7 +43,7 @@ export function CommitButton({
         disabled={disabled || offline}
         onClick={onClick}
       >
-        {offline ? `Offline · Connect to ${action}` : children}
+        {offline ? offlineReason(action) : children}
       </Button>
       <p role='status' className='sr-only'>
         {offline ? "You're offline. Connect to the internet to save this change." : status}

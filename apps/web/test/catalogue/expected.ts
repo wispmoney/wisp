@@ -334,6 +334,11 @@ const FOCUS = {
   wide: {outlineOffset: 1},
   ...paint('outlineColor', ACTION),
 };
+const FOCUS_INSIDE = {
+  ...FOCUS,
+  both: {...FOCUS.both, outlineOffset: -2},
+  wide: {outlineOffset: -2},
+};
 const OWN_CORNER = {both: {borderRadius: '999px'}, wide: {borderRadius: '8px'}};
 const PRESS = {both: {scale: '0.97', opacity: '1'}, wide: {scale: '1', opacity: '0.8'}};
 
@@ -653,7 +658,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       wide: {height: 37.89},
     },
     {sample: 'row-press', part: '::before', ...paint('backgroundColor', ROW_SELECTED)},
-    {sample: 'row-focus', part: '::before', ...FOCUS, both: {...FOCUS.both, borderRadius: '11px'}},
+    {
+      sample: 'row-focus',
+      part: '::before',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '11px'},
+    },
     {sample: 'row-disabled', both: {opacity: '0.5'}},
     {
       sample: 'row-disabled',
@@ -824,8 +834,16 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: SHEET,
       opener: 'menu-open',
-      part: '[data-option]:is(:disabled, [data-disabled])',
+      part: '[data-option]:is(:disabled, [data-disabled]):not(:has(> span))',
       both: {opacity: '0.5'},
+    },
+    {
+      sample: SHEET,
+      opener: 'menu-open',
+      part: '[data-option]:is(:disabled, [data-disabled]):has(> span)',
+      both: {height: 53, opacity: '1'},
+      wide: {height: 50.88},
+      ...paint('color', INK_QUIET),
     },
   ],
   'Choice list': [
@@ -836,6 +854,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paints(paint('color', INK), paint('backgroundColor', TRANSPARENT)),
     },
     {sample: 'choice-checked', part: ':scope > span', ...paint('color', ACTION)},
+    {
+      sample: 'choice-focus',
+      part: '::before',
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '9px'},
+    },
     {sample: 'choice-hover', part: '::before', ...paint('backgroundColor', ROW_HOVER)},
     {
       sample: 'choice-many',
@@ -915,8 +939,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'switch-focus',
       part: '::before',
-      ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '11px'},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '11px'},
     },
     {sample: 'switch-disabled', both: {opacity: '0.5'}},
   ],
@@ -1041,6 +1065,13 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', INK_QUIET),
     },
     {sample: 'bar-saving', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
+    {
+      sample: 'bar-reason',
+      part: '[role=group] p',
+      both: {height: 44, fontSize: 14.08, columnGap: 7},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'bar-reason', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
   ],
   'Failed read': [
     {
@@ -1161,8 +1192,8 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'checkbox-focus',
       part: '::before',
-      ...FOCUS,
-      both: {...FOCUS.both, borderRadius: '9px'},
+      ...FOCUS_INSIDE,
+      both: {...FOCUS_INSIDE.both, borderRadius: '9px'},
     },
     {sample: 'checkbox-disabled', both: {opacity: '0.5'}},
   ],
@@ -1279,7 +1310,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {
       sample: 'row-dated',
       part: ':scope > span:first-child',
-      both: {width: 37.28, fontSize: 12.08, fontWeight: '430'},
+      both: {width: 44.09, fontSize: 12.08, fontWeight: '430'},
       ...paint('color', INK_QUIET),
     },
     {sample: 'row-cells', both: {height: 64, columnGap: 12}, wide: {height: 51, columnGap: 11}},
@@ -1329,3 +1360,19 @@ export const RING_TRACES_FILL: [fill: string, ring: string][] = [
   ['primary', 'primary-focus'],
   ['soft', 'soft-focus'],
 ];
+
+export type Placed = [left: number, top: number, width: number, height: number];
+
+const narrowRow = (width: number, amount: number): Record<string, Placed> => ({
+  row: [0, 0, width, 64],
+  mark: [0, 13, 39, 39],
+  title: [47, 13, width - amount - 55, 18],
+  amount: [width - amount, 13, amount, 19],
+  date: [47, 36, width - 47, 15],
+  detail: [53, 35, width - 53, 16],
+});
+
+export const NARROW_ROW = {
+  'row-dated': {250: narrowRow(218, 59), 300: narrowRow(268, 59)},
+  'row-dated-long': {250: narrowRow(218, 113), 300: narrowRow(268, 113)},
+};

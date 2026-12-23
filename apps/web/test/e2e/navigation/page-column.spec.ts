@@ -31,6 +31,8 @@ const column = async (page: Page) => {
   return {shellX, contentX: content.x, contentWidth: content.width, top: content.y};
 };
 
+const SCROLLBAR = 15;
+
 const title = (page: Page) =>
   page.locator('main h1').evaluate((heading) => ({
     x: heading.getBoundingClientRect().x,
@@ -71,7 +73,7 @@ for (const width of [1440, 1280]) {
     await page.goto('/');
     await expect(homeParts(page).figure).toBeVisible();
     expect(await scrolls(page)).toBe(true);
-    const home = await column(page);
+    const {shellX, top} = await column(page);
 
     await page
       .getByRole('navigation', {name: 'Primary'})
@@ -81,20 +83,21 @@ for (const width of [1440, 1280]) {
       page.getByRole('heading', {name: 'Accounts', exact: true, level: 1}),
     ).toBeVisible();
     expect(await scrolls(page)).toBe(false);
-    expect(await column(page)).toEqual(home);
+    const accounts = await column(page);
+    expect(accounts).toMatchObject({shellX, top});
     const connections = await title(page);
-    expect(connections).toMatchObject({x: home.contentX + 24, y: home.top});
+    expect(connections).toMatchObject({x: accounts.contentX + 24, y: top});
 
     await sidebar(page).addData.click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    expect(await column(page)).toEqual(home);
+    expect(await column(page)).toEqual(accounts);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
   });
 }
 
 for (const width of [320, 390]) {
-  test(`starts every page title where Home's balance starts on a ${width}px phone`, async ({
+  test(`draws every page title at the height of Home's balance on a ${width}px phone`, async ({
     page,
     bankData,
   }) => {
@@ -103,12 +106,11 @@ for (const width of [320, 390]) {
     await page.goto('/');
     await expect(homeParts(page).figure).toBeVisible();
     const placeOf = async (locator: Locator) => {
-      const {x, y, height} = await boxOf(locator);
-      return {x, centre: Math.round(y + height / 2)};
+      const {y, height} = await boxOf(locator);
+      return Math.round(y + height / 2);
     };
     const place = () => placeOf(page.locator('main h1'));
     const home = await placeOf(homeParts(page).phoneBalance);
-    expect(home.x).toBe(16);
     for (const [path, name, ready] of [
       ['/accounts', 'Accounts', page.getByText('Across all accounts', {exact: true})],
       ['/trends', 'Trends', page.getByRole('region', {name: 'By category'})],
@@ -131,6 +133,35 @@ for (const width of [320, 390]) {
   });
 }
 
+for (const {width, left, column} of [
+  {width: 320, left: 16.4, column: 287.2},
+  {width: 390, left: 20, column: 350},
+  {width: 834, left: 103, column: 628},
+  {width: 999, left: 185.5, column: 628},
+  {width: 1000, left: 27, column: 570},
+  {width: 1440, left: 72, column: 787.7},
+])
+  test(`at ${width}px, Home and Transactions start at the same left edge and share one column`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height: 900});
+    await addHistory(page, bankData);
+    await page.goto('/');
+    await expect(homeParts(page).figure).toBeVisible();
+    const spending = await boxOf(homeParts(page).spending);
+    await page.goto('/transactions');
+    const heading = page.getByRole('heading', {name: 'Transactions', level: 1});
+    await expect(heading).toBeVisible();
+    const line = await boxOf(heading.locator('xpath=..'));
+    for (const box of [spending, line]) {
+      expect(box.x).toBeCloseTo(left, 0);
+      expect(Math.abs(box.width - column)).toBeLessThanOrEqual(SCROLLBAR);
+    }
+    expect(spending.x).toBeCloseTo(line.x, 1);
+    expect(spending.width).toBeCloseTo(line.width, 1);
+  });
+
 for (const [name, path] of [
   ['Trends', '/trends'],
   ['a category', '/trends/categories/GROCERIES'],
@@ -147,7 +178,9 @@ for (const [name, path] of [
     await expectLoaded(page);
     const before = await boxOf(header);
     await page.context().setOffline(true);
-    await expect(header.getByRole('status')).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({hasText: /^Offline/, visible: true}),
+    ).toBeVisible();
     expect(layoutShifts(before, await boxOf(header))).toEqual([]);
   });
 
