@@ -656,6 +656,8 @@ export class RecurringSeriesService {
 		return detection;
 	}
 
+	// apps/api/docs/recurring-detection.md, "Which payments count": only booked payments that a total counts, and no
+	// refund.
 	private candidateRows(accountId: Account['id'], repository: Repository<BankTransaction>) {
 		return createOwnerScopedQuery(repository, accountId)
 			.andWhere('transaction.merchantKey IS NOT NULL')
