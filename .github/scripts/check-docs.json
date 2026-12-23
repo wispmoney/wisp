@@ -35,7 +35,7 @@
     },
     {
       "pattern": "apps/api/AGENTS.md",
-      "words": 790
+      "words": 805
     },
     {
       "pattern": "apps/web/AGENTS.md",
@@ -139,7 +139,7 @@
     },
     {
       "pattern": "apps/api/docs/file-import.md",
-      "words": 2475
+      "words": 2626
     },
     {
       "pattern": "packages/contracts/README.md",

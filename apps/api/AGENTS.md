@@ -45,3 +45,4 @@ Paths are relative to `apps/api` unless they start at the repository root.
 - Data access goes through a repository or the query builder. Raw SQL appears only where a Postgres feature needs it, in the files `eslint.config.js` allows, read through the typed query helper.
 - Every account-owned query includes the user's account id, through the owner helpers (`createOwnerScopedQuery`, `ownedBankAccountSql`, `ownedTransactionSql`, and `ownedImportSql` for rows owned through their import).
 - Queue changes touch the feature's `*-queue.constants.ts` file and its processor/service together; `src/app/core/queue/` holds the shared connection and the email queue's constants. Jobs carry ids, never financial payloads.
+- Code for one bank goes in a file named after the bank, and a general file never holds a bank's rule. Where file import's files go: `docs/file-import.md`, "Folders".
