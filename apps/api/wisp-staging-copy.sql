@@ -68,6 +68,8 @@ BEGIN
         -- docs/staging-feed.md, "The filter": rules run in list order, and four shared tables keep no rows.
         ('bank_history_changes', 'owned', 't."accountId" = $1'),
         ('merchant_logos', 'shared', 'EXISTS (SELECT 1 FROM merchants m WHERE m."logoId" = t."id")'),
+        ('bank_logos', 'shared',
+            'EXISTS (SELECT 1 FROM bank_connections c WHERE c."aspspCountry" = t."country" AND c."aspspName" = t."name")'),
         ('account_tallies', 'shared', 'false'),
         ('web_vital_samples', 'shared', 'false'),
         ('brave_search_months', 'shared', 'false'),

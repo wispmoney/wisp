@@ -13,7 +13,7 @@ The job refuses a key file that holds a secret key, so nothing on the server can
 `apps/api/wisp-staging-copy.sql` lists every table with one rule. It ships in the API image, so a rule reaches the server with the release that adds its table:
 
 - `owned`: each row belongs to one account; rows that are not the owner's are deleted. A row owned through a parent (a bank account through its connection) is checked through that parent.
-- `shared`: no account owns the row; only rows the owner's rows use are kept. Merchant logos, keyed by domain, are kept only when one of the owner's merchants uses them.
+- `shared`: no account owns the row; only rows the owner's rows use are kept. Merchant logos, keyed by domain, are kept only when one of the owner's merchants uses them, and bank logos only for the banks the owner is connected to.
 - `global`: reference data no account owns, kept whole, such as FX rates and the migration history.
 
 Rules run in list order, so a rule may rely on tables cut before it; `bank_history_changes` comes after `bank_transactions` because triggers on bank transactions write it. Four shared tables keep no rows: `account_tallies` holds deleted accounts' anonymous counts, none of them the owner's; `web_vital_samples` links to no account, so no sample can be told to be the owner's; `brave_search_months` counts merchant searches across all accounts, and staging counts its own; `pending_provider_deletes` holds production's provider references still to delete, which staging must never send.
