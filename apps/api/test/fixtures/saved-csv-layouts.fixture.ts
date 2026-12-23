@@ -1,7 +1,7 @@
-import type {CsvLayout, CsvTextTable} from '@modules/file-import/parsers/csv-layout';
-import {readCsvLayout} from '@modules/file-import/parsers/csv-layout-reader';
 import {parseFile} from '@modules/file-import/parsers/parse-file';
 import {ParseRefusal} from '@modules/file-import/parsers/parse-result';
+import type {CsvLayout, CsvTextTable} from '@modules/file-import/parsers/tables/csv-layout';
+import {readCsvLayout} from '@modules/file-import/parsers/tables/csv-layout-reader';
 
 import {statementFile} from '../utils/import-files';
 

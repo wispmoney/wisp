@@ -6,11 +6,29 @@ How `src/app/modules/file-import/` brings a bank's export files into the same ta
 
 `FILE_IMPORT_ENABLED` turns the `/bank-imports` routes on; `FILE_IMPORT_MAPPER_ENABLED` lets one model call work out the columns of a table in no known layout. Known formats never call a model. With the mapper off, failing or out of credit, an unknown table is refused as not supported yet.
 
+## Folders
+
+`src/app/modules/file-import/parsers/` is sorted by job:
+
+```text
+values/        dates, decimals, currencies, running balances, description fields
+containers/    CSV, XLSX, ZIP and XML reading
+banks/         code for one bank, in a file named after it
+formats/       the standard formats
+tables/        CSV and Excel tables read by layout
+  layouts/     the built-in layouts, one file per country
+```
+
+- A folder imports only from those above it, and formats and tables never from each other; lint refuses the rest. A standard format may ask a bank's file about that bank. What two folders need goes in the earlier one.
+- A file is matched against the built-in layouts in order, so `src/app/modules/file-import/parsers/tables/csv-layouts.ts` lists the countries in a fixed order.
+- Words banks write (pending, debit, balance lines, date headings) go under their language in `src/app/modules/file-import/parsers/tables/bank-words.ts`.
+- A rule any saved layout uses stays in the layout reader, even when it was first seen at one bank.
+
 ## Upload and parsing
 
 - Limits are in `src/app/modules/file-import/parsers/parse-limits.ts` (its spec pins the web's copy equal). The route counts the body as it streams, whatever `Content-Length` says. Files are held in memory only, never stored, so an API process takes only a few uploads at once; later ones wait with their body unread, then get `import_busy`.
 - Files are parsed in a short-lived child process (`src/app/modules/file-import/runner/`), not a sandbox: it starts with an empty environment and piped stdio under V8 old-space and time limits, and keeps the API user's filesystem and network access. A slow parse holds an upload slot until it ends or times out, delaying other users' uploads. The child loads only the parsers and their limits; the parent validates its whole answer first. Names, payment texts and descriptions get single spaces before being cut to length; references keep theirs, since matching compares them exactly.
-- Parsers decide the format from the content, never the name. A statement stating both balances must reconcile, and a running balance follow its rows (`src/app/modules/file-import/parsers/statement-balance.ts`): else `parse_failed`, or `layout_not_recognized`/`layout_unknown` for CSV.
+- Parsers decide the format from the content, never the name. A statement stating both balances must reconcile, and a running balance follow its rows (`src/app/modules/file-import/parsers/values/statement-balance.ts`): else `parse_failed`, or `layout_not_recognized`/`layout_unknown` for CSV.
 - Each account's statements per format are joined in sequence-number then date order, as if dropped in turn (`src/app/modules/file-import/statement-chain.ts`). One that opens at the previous closing balance is taken whole; otherwise its rows the matching ladder pairs with earlier statements' rows of the same day count as already present. A statement that neither follows on nor repeats a row is a gap: imported, with its days and amount in `statementGaps`; on a synced account only days outside sync coverage count, which may split it in two.
 
 ## Which account
@@ -68,7 +86,7 @@ Before any call, a table with lines above or below it that look like rows (cells
 
 Before that check, a text file with no final line break is refused with `parse_failed` when a line below its table has a date, or its start, by the saved layouts' rule (`file-import-formats.md`). Otherwise `endCheck` tells the owner that the last line is left out or that the last amount may be cut, worked out again after a correction.
 
-`src/app/modules/file-import/parsers/table-mask.ts` decides everything the model may learn: masked headers, a few masked rows and per-column masked shapes, with only currency codes and direction or status words sent as written. No other row value is, because in a short export a repeated name looks like a direction column. A header naming a date over a date column is sent as written, except its cells holding a numeral (an account number in a title line); any other header is masked like a row, because a holder's details line above a headerless table can pass for a header. Masking that costs no accuracy stays; showing more needs a measured gain on synthetic exports. AI features send what they need to work well, nothing more.
+`src/app/modules/file-import/parsers/tables/table-mask.ts` decides everything the model may learn: masked headers, a few masked rows and per-column masked shapes, with only currency codes and direction or status words sent as written. No other row value is, because in a short export a repeated name looks like a direction column. A header naming a date over a date column is sent as written, except its cells holding a numeral (an account number in a title line); any other header is masked like a row, because a holder's details line above a headerless table can pass for a header. Masking that costs no accuracy stays; showing more needs a measured gain on synthetic exports. AI features send what they need to work well, nothing more.
 
 A correction (`src/app/modules/file-import/layout-correction.ts`) resends the unstored file and must read every row like a proposal. It replaces the proposal's layout with no model call, daily proposal or new expiry, and its amount kind replaces the proposed one, never flipping it twice.
 

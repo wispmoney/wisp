@@ -1,8 +1,8 @@
 import {addDays, daysBetween} from '@core/time/days';
 import {isValidIban} from '@modules/banking/own-transfer/iban';
-import {readCsv} from '@modules/file-import/parsers/csv';
+import {readCsv} from '@modules/file-import/parsers/containers/csv';
+import {readZipEntries} from '@modules/file-import/parsers/containers/zip-reader';
 import {parseFile} from '@modules/file-import/parsers/parse-file';
-import {readZipEntries} from '@modules/file-import/parsers/zip-reader';
 
 import {createZip} from '../fixtures/statement-file.fixture';
 import {AWKWARD_WORDS, NAME_WORDS} from './name-words';

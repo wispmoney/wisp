@@ -1,6 +1,5 @@
 import {BankIdentity, bicBankIdentity, namedBank} from '@modules/banking/bank-identity';
 
-import {CSV_LAYOUTS} from './parsers/csv-layouts';
 import {
 	FORMAT_BANKS,
 	NormalizedRow,
@@ -8,6 +7,7 @@ import {
 	StatementBalance,
 	StatementFormat,
 } from './parsers/parse-result';
+import {CSV_LAYOUTS} from './parsers/tables/csv-layouts';
 import {RepeatedRows, StatementGap, joinStatements, sum} from './statement-chain';
 
 export type BankEvidence = {identity: BankIdentity; name: string | null; file: number};
@@ -34,15 +34,15 @@ export type AccountRows = {
 
 // apps/api/docs/file-import.md, "Matching": each format's rows meet the rows earlier formats added, so a payment
 // exported twice imports once.
-const FORMAT_MATCH_ORDER: readonly StatementFormat[] = [
-	'camt053',
-	'mt940',
-	'abnAmroTxt',
-	'revolutCsv',
-	'revolutXlsx',
-	'csv',
-	'ofx',
-];
+const FORMAT_MATCH_ORDER: Record<StatementFormat, number> = {
+	camt053: 0,
+	mt940: 1,
+	abnAmroTxt: 2,
+	revolutCsv: 3,
+	revolutXlsx: 4,
+	csv: 5,
+	ofx: 6,
+};
 
 function accountIdentifier(statement: NormalizedStatement): [kind: 'iban' | 'other' | 'bank', identifier: string] {
 	if (statement.accountIban) return ['iban', statement.accountIban];
@@ -100,7 +100,7 @@ export function groupByAccount(
 	return [...groups.values()].map(({parts, ...account}) => {
 		parts.sort(
 			(left, right) =>
-				FORMAT_MATCH_ORDER.indexOf(left.format) - FORMAT_MATCH_ORDER.indexOf(right.format) ||
+				FORMAT_MATCH_ORDER[left.format] - FORMAT_MATCH_ORDER[right.format] ||
 				(left.layout ?? '').localeCompare(right.layout ?? ''),
 		);
 		const joined = parts.map(({statements: partStatements}) => joinStatements(partStatements));

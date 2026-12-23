@@ -1,16 +1,16 @@
-import {looksLikeAbnAmroTxt, parseAbnAmroTxt} from './abn-amro-txt';
-import {looksLikeCamt053, parseCamt053} from './camt053';
-import {CsvLayout} from './csv-layout';
-import {TableSource, readCsvLayout} from './csv-layout-reader';
-import {CSV_LAYOUTS} from './csv-layouts';
-import {looksLikeMt940, parseMt940} from './mt940';
-import {looksLikeOfx, parseOfx} from './ofx';
+import {looksLikeAbnAmroTxt, parseAbnAmroTxt} from './banks/abn-amro-txt';
+import {looksLikeRevolutCsv, parseRevolutCsv, parseRevolutXlsx} from './banks/revolut';
+import {isXlsx, readFirstSheet} from './containers/xlsx';
+import {isZip, readZipEntries} from './containers/zip-reader';
+import {looksLikeCamt053, parseCamt053} from './formats/camt053';
+import {looksLikeMt940, parseMt940} from './formats/mt940';
+import {looksLikeOfx, parseOfx} from './formats/ofx';
 import {MAX_ROWS_PER_DROP} from './parse-limits';
 import {NormalizedStatement, ParseRefusal, ParseResult, StatementFormat} from './parse-result';
-import {looksLikeRevolutCsv, parseRevolutCsv, parseRevolutXlsx} from './revolut';
-import {holdsTable} from './table-sample';
-import {isXlsx, readFirstSheet} from './xlsx';
-import {isZip, readZipEntries} from './zip-reader';
+import {CsvLayout} from './tables/csv-layout';
+import {TableSource, readCsvLayout} from './tables/csv-layout-reader';
+import {CSV_LAYOUTS} from './tables/csv-layouts';
+import {holdsTable} from './tables/table-sample';
 
 /** XLS: `.xls` workbooks are old binary Office files (OLE2 compound documents) with this signature. */
 const LEGACY_XLS_SIGNATURE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);

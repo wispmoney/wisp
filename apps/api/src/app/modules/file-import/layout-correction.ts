@@ -9,7 +9,13 @@ import {invalidRequest} from '@core/errors/wisp.error';
 import {invalidSchemaRequest} from '@core/validation/zod-validation.pipe';
 
 import {BankImportLayoutRefusalError} from './bank-import-layout-refusal.error';
-import {CSV_DATE_FORMATS, CsvAmount, CsvByDirection, CsvLayout, csvLayoutColumnCount} from './parsers/csv-layout';
+import {
+	CSV_DATE_FORMATS,
+	CsvAmount,
+	CsvByDirection,
+	CsvLayout,
+	csvLayoutColumnCount,
+} from './parsers/tables/csv-layout';
 
 const refuse = (code: BankImportLayoutErrorCode, details: {column?: number} = {}) =>
 	new BankImportLayoutRefusalError(400, code, details);

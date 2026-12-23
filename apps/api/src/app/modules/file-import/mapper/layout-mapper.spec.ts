@@ -7,7 +7,7 @@ import {ConfigurationService} from '@core/config/config.service';
 
 import {createWorkbook} from '../../../../../test/fixtures/statement-file.fixture';
 import {statementFile} from '../../../../../test/utils/import-files';
-import {sampleTable} from '../parsers/table-sample';
+import {sampleTable} from '../parsers/tables/table-sample';
 import {LAYOUT_MAPPER_TIMEOUT_MS, LayoutMapper, LayoutMapperError} from './layout-mapper';
 import {
 	LAYOUT_ANSWER_JSON_SCHEMA,

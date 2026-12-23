@@ -1,7 +1,7 @@
-import type {CsvLayout} from '../parsers/csv-layout';
-import type {CsvLayoutRead} from '../parsers/csv-layout-reader';
 import type {NormalizedStatement, ParseRefusalCode, ParseRunnerOutput} from '../parsers/parse-result';
-import type {TableSample} from '../parsers/table-sample';
+import type {CsvLayout} from '../parsers/tables/csv-layout';
+import type {CsvLayoutRead} from '../parsers/tables/csv-layout-reader';
+import type {TableSample} from '../parsers/tables/table-sample';
 
 export const MAX_REQUEST_BYTES = 1024 * 1024;
 

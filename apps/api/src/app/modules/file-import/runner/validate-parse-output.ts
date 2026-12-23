@@ -1,9 +1,6 @@
 import {normalizeIban} from '@modules/banking/own-transfer/iban';
 
-import {CSV_DELIMITERS, CSV_TEXT_ENCODINGS, CsvLayout, MAX_LAYOUT_COLUMNS, isCsvLayoutId} from '../parsers/csv-layout';
-import {CSV_LAYOUTS, namesNoAccount} from '../parsers/csv-layouts';
-import {CURRENCY_CODE, ISO_CURRENCY_CODES} from '../parsers/currency-codes';
-import {MAX_ARCHIVE_ENTRIES, MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
+import {MAX_ARCHIVE_ENTRIES, MAX_LAYOUT_COLUMNS, MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
 import {
 	INSTITUTION_BIC,
 	MAX_ACCOUNT_OTHER_ID_LENGTH,
@@ -18,8 +15,16 @@ import {
 	StatementBalance,
 	StatementFormat,
 } from '../parsers/parse-result';
-import {MAX_COLUMN_SHAPES, MAX_HEADER_CELL_LENGTH, MAX_MASKED_CELL_LENGTH, isPlainWord} from '../parsers/table-mask';
-import {TableSample, TableShape} from '../parsers/table-sample';
+import {CSV_DELIMITERS, CSV_TEXT_ENCODINGS, CsvLayout, isCsvLayoutId} from '../parsers/tables/csv-layout';
+import {CSV_LAYOUTS, namesNoAccount} from '../parsers/tables/csv-layouts';
+import {
+	MAX_COLUMN_SHAPES,
+	MAX_HEADER_CELL_LENGTH,
+	MAX_MASKED_CELL_LENGTH,
+	isPlainWord,
+} from '../parsers/tables/table-mask';
+import {TableSample, TableShape} from '../parsers/tables/table-sample';
+import {CURRENCY_CODE, ISO_CURRENCY_CODES} from '../parsers/values/currency-codes';
 import {PreviewChildOutput, SampleChildOutput} from './parse-runner.protocol';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

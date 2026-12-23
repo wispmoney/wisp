@@ -3,7 +3,7 @@ import {createWorkbook} from '../../../../test/fixtures/statement-file.fixture';
 import {statementFile} from '../../../../test/utils/import-files';
 import {LayoutAnswer} from './mapper/layout-mapper.contract';
 import {parseFile} from './parsers/parse-file';
-import {sampleTable} from './parsers/table-sample';
+import {sampleTable} from './parsers/tables/table-sample';
 
 describe('buildLayout', () => {
 	describe('with a card statement workbook: day numbers for dates, positive purchases and a total row', () => {

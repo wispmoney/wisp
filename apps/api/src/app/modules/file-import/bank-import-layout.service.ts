@@ -37,6 +37,7 @@ import {correctLayout} from './layout-correction';
 import {recordLayoutMisses} from './layout-misses';
 import {LayoutMapper, LayoutMapperError} from './mapper/layout-mapper';
 import {LayoutAnswer, MAX_MAPPER_INPUT_BYTES, toMapperInput} from './mapper/layout-mapper.contract';
+import {FORMAT_BANKS, NormalizedRow, NormalizedStatement, STATEMENT_BANKS} from './parsers/parse-result';
 import {
 	CsvByDirection,
 	CsvLayout,
@@ -44,13 +45,12 @@ import {
 	MAX_SKIP_BEFORE,
 	fitsLayoutHeader,
 	validateCsvLayout,
-} from './parsers/csv-layout';
-import {CSV_LAYOUTS, NO_ACCOUNT_LAYOUT_BANKS, namesNoAccount} from './parsers/csv-layouts';
-import {ISO_CURRENCY_CODES} from './parsers/currency-codes';
-import {amountScale, formatUnits, parseDecimal} from './parsers/decimal';
-import {FORMAT_BANKS, NormalizedRow, NormalizedStatement, STATEMENT_BANKS} from './parsers/parse-result';
-import {MaskedTable} from './parsers/table-mask';
-import {TableSample} from './parsers/table-sample';
+} from './parsers/tables/csv-layout';
+import {CSV_LAYOUTS, NO_ACCOUNT_LAYOUT_BANKS, namesNoAccount} from './parsers/tables/csv-layouts';
+import {MaskedTable} from './parsers/tables/table-mask';
+import {TableSample} from './parsers/tables/table-sample';
+import {ISO_CURRENCY_CODES} from './parsers/values/currency-codes';
+import {amountScale, formatUnits, parseDecimal} from './parsers/values/decimal';
 import {PreviewOutcome} from './runner/parse-runner';
 import {ParseRunnerService} from './runner/parse-runner.service';
 

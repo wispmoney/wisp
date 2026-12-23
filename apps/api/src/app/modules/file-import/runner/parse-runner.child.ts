@@ -1,9 +1,9 @@
-import {CsvLayout, validateCsvLayout} from '../parsers/csv-layout';
-import {readCsvLayout} from '../parsers/csv-layout-reader';
 import {isPdf, parseFile} from '../parsers/parse-file';
 import {MAX_FILE_BYTES, MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
 import {ParseRefusal} from '../parsers/parse-result';
-import {sampleTable} from '../parsers/table-sample';
+import {CsvLayout, validateCsvLayout} from '../parsers/tables/csv-layout';
+import {readCsvLayout} from '../parsers/tables/csv-layout-reader';
+import {sampleTable} from '../parsers/tables/table-sample';
 import {MAX_REQUEST_BYTES, ParseChildOutput, ParseChildRequest} from './parse-runner.protocol';
 
 export async function runParseChild(input: AsyncIterable<Buffer>): Promise<ParseChildOutput> {

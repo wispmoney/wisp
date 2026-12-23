@@ -1,8 +1,8 @@
 import {BANK_LIST} from '@wisp/contracts';
 import {MigrationInterface, QueryRunner} from 'typeorm';
 
-import {CSV_LAYOUTS} from '@modules/file-import/parsers/csv-layouts';
 import {FORMAT_BANKS} from '@modules/file-import/parsers/parse-result';
+import {CSV_LAYOUTS} from '@modules/file-import/parsers/tables/csv-layouts';
 
 export class AddBankNamesAndJoins20261213090000 implements MigrationInterface {
 	name = 'AddBankNamesAndJoins20261213090000';
