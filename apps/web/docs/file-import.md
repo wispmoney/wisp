@@ -21,7 +21,7 @@ open the sheet at the import's first step. No copy calls import a fallback or as
   and sends no bank.
 - **Tell us your bank.** A file Wisp cannot read offers **Tell us your bank**
   (`src/features/file-import/components/tell-us-your-bank.tsx`); the file itself never goes with
-  the request. Not after a verified bank's PDF: its steps name a readable
+  the request. Not after a verified bank's PDF or old Excel (`.xls`) file: its steps name a readable
   file.
 - **Drop area.** Touch screens and phone-width windows (`useIsMobile`) get no drop area: an `Alert`
   says banking apps usually can't export a statement but the bank's website can, then **Choose the
