@@ -66,7 +66,7 @@ export const ANSWER: Record<
 		counterpartyName: null,
 		counterpartyAccount: null,
 		description: [2],
-		account: null,
+		account: {line: 1},
 	},
 	settlement: {
 		bankName: null,

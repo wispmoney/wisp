@@ -144,6 +144,7 @@ describe('Bank import with saved layouts', () => {
 		];
 		expect(await stored()).toEqual(rows);
 		expect(await importTables().bankAccounts.findOneByOrFail({id: imported.body.accounts[0].id})).toMatchObject({
+			iban: 'ES9121000418450200051332',
 			currency: 'EUR',
 			currentBalanceAmount: '934.30000000',
 		});

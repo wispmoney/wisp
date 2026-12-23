@@ -585,15 +585,10 @@ function unpiped(line: readonly TableCell[]): TableCell[] {
 }
 
 function ibanOnLine(line: readonly TableCell[] | undefined): string {
-	const text = (line ?? [])
-		.map(({text}) => text)
-		.join(' ')
-		.toUpperCase();
 	const ibans = new Set(
-		[...text.matchAll(IBAN_IN_TEXT)].flatMap(([match]) => {
-			const iban = normalizeIban(match);
-			return iban ? [iban] : [];
-		}),
+		(line ?? []).flatMap(({text}) =>
+			[...text.toUpperCase().matchAll(IBAN_IN_TEXT)].flatMap(([match]) => normalizeIban(match) ?? []),
+		),
 	);
 	if (ibans.size !== 1) throw new RowProblem();
 	return [...ibans][0];
