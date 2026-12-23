@@ -386,7 +386,7 @@ function SpendingFigure({
             onClick={(event) => onOpen(href, event)}
             aria-label={`Spending through ${longDayLabel(day.date)}, ${centsMoney(day.through!, currency)}. Show these transactions`}
             data-testid='spending-figure'
-            className='group hit-area inline-flex max-w-full items-center gap-2.5 rounded-focus align-top'
+            className='group hit-area inline-flex min-h-control max-w-full items-center gap-2.5 rounded-focus align-top'
           >
             {total}
             <ChevronRight

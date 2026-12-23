@@ -275,11 +275,10 @@ export const brokenAmounts = (scope: Page | Locator) =>
         .filter((element) => {
           const range = document.createRange();
           range.selectNodeContents(element);
-          // Browsers: text on more than one line has client rects at more than one height.
-          const lines = new Set(
-            Array.from(range.getClientRects()).map((rect) => Math.round(rect.bottom)),
-          );
-          if (lines.size > 1) return true;
+          // Browsers: text on more than one line has client rects one below the other.
+          const parts = Array.from(range.getClientRects()).filter((rect) => rect.width > 0);
+          const lowest = Math.max(...parts.map((rect) => rect.top));
+          if (parts.some((rect) => rect.bottom <= lowest + 1)) return true;
           const text = range.getBoundingClientRect();
           const outside = wholePage ? null : root.parentElement;
           for (let box: HTMLElement | null = element; box !== outside; box = box.parentElement) {

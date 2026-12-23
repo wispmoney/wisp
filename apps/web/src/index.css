@@ -707,7 +707,8 @@
 }
 
 @utility figure {
-  --figure-ems: calc(
+  --figure-ems: max(
+    1,
     (
         var(--figure-length) - var(--figure-marks) - var(--figure-letters) - var(--figure-cents) *
           (1 - var(--cents-scale))
