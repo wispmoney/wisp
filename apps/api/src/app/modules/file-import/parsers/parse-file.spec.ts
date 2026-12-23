@@ -1,8 +1,10 @@
+import {propose} from '../../../../../test/fixtures/proposed-layout.fixture';
 import {camt053, createZip} from '../../../../../test/fixtures/statement-file.fixture';
 import {Damage, damagedCopies, statementShowingDamage} from '../../../../../test/utils/damaged-copies';
 import {filesWispReads, importFileIds, loadImportFile, statementFile} from '../../../../../test/utils/import-files';
+import {ANSWER, WEB_PAGE_TABLE} from '../../../../../test/utils/layout-answers';
 import {parseFile} from './parse-file';
-import {MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_UNPACKED_BYTES} from './parse-limits';
+import {MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_UNPACKED_BYTES, MAX_LAYOUT_COLUMNS} from './parse-limits';
 import {ParseRefusal} from './parse-result';
 import {readCsvLayout} from './tables/csv-layout-reader';
 import {CSV_LAYOUTS} from './tables/csv-layouts';
@@ -326,5 +328,81 @@ describe('parseFile', () => {
 		},
 	])('refuses $name with $code', ({file, code}) => {
 		expect(() => parseFile(file())).toThrow(new ParseRefusal(code as ParseRefusal['code']));
+	});
+
+	describe('with the table of a web page and its saved layout', () => {
+		const savedLayout = () => propose(WEB_PAGE_TABLE, ANSWER.webPageTable).layout;
+		const page = WEB_PAGE_TABLE.toString('latin1');
+		const changed = (from: string, to: string) => {
+			expect(page).toContain(from);
+			return Buffer.from(page.replace(from, to), 'latin1');
+		};
+
+		it.each([
+			{name: 'as the bank writes it', file: () => WEB_PAGE_TABLE},
+			{name: 'in UTF-8, whatever charset it declares', file: () => Buffer.from(page, 'utf8')},
+			{name: 'with a line break inside a cell', file: () => changed('Alquiler Piso', 'Alquiler<br>Piso')},
+		])('reads every row $name', ({file}) => {
+			const [{rows}] = parseFile(file(), [savedLayout()]).statements;
+
+			expect(rows.map(({description, amount, balanceAfter}) => [description, amount, balanceAfter])).toEqual([
+				['Nómina Empresa Ejemplo', '2000.00', '3500.00'],
+				['Alquiler Piso Ejemplo', '-1234.56', '2265.44'],
+				['Compra en Cafetería Ejemplo', '-4.50', '2260.94'],
+				['Compra en Cafetería Ejemplo', '-4.50', '2256.44'],
+				['Recibo Compañía Ejemplo & Hijos', '-62.10', '2194.34'],
+				['Devolución Tienda Ejemplo', '25.00', '2219.34'],
+			]);
+		});
+
+		it.each([
+			{
+				name: 'without a table',
+				file: () => Buffer.from(page.replace(/<table>.*<\/table>/s, '<p>1,00</p>'), 'latin1'),
+				code: 'unsupported_format',
+			},
+			{
+				name: 'with a second table',
+				file: () => changed('</table>', '</table><table><tr><td>Example</td></tr></table>'),
+				code: 'unsupported_format',
+			},
+			{
+				name: 'with a table inside a cell',
+				file: () => changed('Cuenta Ejemplo', '<table><tr><td>Cuenta Ejemplo</td></tr></table>'),
+				code: 'unsupported_format',
+			},
+			{
+				name: 'with a cell over two columns',
+				file: () => changed('<td class="line"><font class="line"><b>Lista', '<td colspan="2"><font><b>Lista'),
+				code: 'unsupported_format',
+			},
+			{
+				name: 'with a cell over two rows',
+				file: () => changed('<td class="line"><font class="line"><b>Lista', '<td rowspan="2"><font><b>Lista'),
+				code: 'unsupported_format',
+			},
+			{
+				name: 'inside an archive',
+				file: () => createZip([{name: 'a.xls', content: WEB_PAGE_TABLE}]),
+				code: 'unsupported_format',
+			},
+			{
+				name: 'cut between two rows',
+				file: () => WEB_PAGE_TABLE.subarray(0, page.lastIndexOf('<tr>', page.indexOf('02/11/2026'))),
+				code: 'parse_failed',
+			},
+			{
+				name: 'with bytes its declared charset does not have',
+				file: () => changed('charset=iso-8859-1', 'charset=utf-8'),
+				code: 'parse_failed',
+			},
+			{
+				name: 'with a value past the last column a layout reads',
+				file: () => changed('<tr>', `<tr>${'<td>'.repeat(MAX_LAYOUT_COLUMNS)}<td>Example`),
+				code: 'parse_failed',
+			},
+		])('refuses a web page $name with $code', ({file, code}) => {
+			expect(() => parseFile(file(), [savedLayout()])).toThrow(new ParseRefusal(code as ParseRefusal['code']));
+		});
 	});
 });

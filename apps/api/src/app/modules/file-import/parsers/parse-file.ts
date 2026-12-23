@@ -1,6 +1,6 @@
 import {looksLikeAbnAmroTxt, parseAbnAmroTxt} from './banks/abn-amro-txt';
 import {looksLikeRevolutCsv, parseRevolutCsv, parseRevolutXlsx} from './banks/revolut';
-import {readWorkbook} from './containers/workbook';
+import {isWorkbook, readWorkbook} from './containers/workbook';
 import {type WorkbookSheet} from './containers/workbook-sheet';
 import {isZip, readZipEntries} from './containers/zip-reader';
 import {looksLikeCamt053, parseCamt053} from './formats/camt053';
@@ -69,7 +69,7 @@ function parseWorkbook(bytes: Uint8Array, sheet: WorkbookSheet, owned: readonly 
 function parseDocument(bytes: Uint8Array, owned: readonly CsvLayout[]): Document {
 	if (startsWith(bytes, LEGACY_XLS_SIGNATURE)) throw new ParseRefusal('legacy_xls_not_supported');
 	if (isPdf(bytes)) throw new ParseRefusal('pdf_not_supported');
-	if (isZip(bytes)) throw new ParseRefusal('unsupported_format');
+	if (isZip(bytes) || isWorkbook(bytes)) throw new ParseRefusal('unsupported_format');
 	if (looksLikeCamt053(bytes)) return {format: 'camt053', statements: parseCamt053(bytes)};
 	if (looksLikeRevolutCsv(bytes)) return {format: 'revolutCsv', statements: parseRevolutCsv(bytes)};
 	if (looksLikeMt940(bytes)) return {format: 'mt940', statements: parseMt940(bytes)};

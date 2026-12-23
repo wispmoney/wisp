@@ -5,8 +5,8 @@ import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
 import {addBankAccount, importTables, ownerRows} from '../../utils/bank-import-data';
 import {debit, localAccountStatement} from '../../utils/bank-import-files';
 import {importFile, importFiles} from '../../utils/import-utils';
-import {ANSWER, BALANCE_CSV, HEADERLESS_CSV, WORKBOOK} from '../../utils/layout-answers';
-import {confirm, mapLayout, propose, saveLayout} from '../../utils/layout-proposal-utils';
+import {ANSWER, BALANCE_CSV, HEADERLESS_CSV, WEB_PAGE_TABLE, WORKBOOK} from '../../utils/layout-answers';
+import {confirm, layoutTables, mapLayout, propose, saveLayout} from '../../utils/layout-proposal-utils';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner, storeBankData} from '../../utils/owner';
 
@@ -121,6 +121,46 @@ describe('Bank import with saved layouts', () => {
 			dateTo: '2026-03-03',
 			accounts: [{name: 'Example Workbook Bank EUR', created: true}],
 		});
+	});
+
+	it('sends the table of a web page to the column mapper, then imports every row with the layout its owner confirmed, once', async () => {
+		const {id: ownerId, agent} = await createOwner();
+		expect((await importFiles(agent, [WEB_PAGE_TABLE]).expect(422)).body).toMatchObject({code: 'layout_unknown'});
+		const {id: layoutId} = await saveLayout(agent, WEB_PAGE_TABLE, ANSWER.webPageTable, {
+			bankName: 'Openbank',
+			currency: 'EUR',
+		});
+		const stored = async () => ({
+			balances: (await importTables().bankAccounts.findBy({bankConnection: {accountId: ownerId}})).map(
+				({currentBalanceAmount}) => Number(currentBalanceAmount),
+			),
+			rows: (await ownerRows(ownerId))
+				.map((row) => [
+					row.bookingDate,
+					row.valueDate,
+					row.description,
+					Number(row.amount),
+					Number(row.balanceAfterAmount),
+				])
+				.sort((left, right) => String(left).localeCompare(String(right))),
+		});
+		const asWritten = {
+			balances: [2219.34],
+			rows: [
+				['2026-11-02', '2026-11-01', 'Nómina Empresa Ejemplo', 2000, 3500],
+				['2026-11-05', '2026-11-05', 'Alquiler Piso Ejemplo', -1234.56, 2265.44],
+				['2026-11-05', '2026-11-05', 'Compra en Cafetería Ejemplo', -4.5, 2256.44],
+				['2026-11-05', '2026-11-05', 'Compra en Cafetería Ejemplo', -4.5, 2260.94],
+				['2026-11-09', '2026-11-10', 'Recibo Compañía Ejemplo & Hijos', -62.1, 2194.34],
+				['2026-11-12', '2026-11-12', 'Devolución Tienda Ejemplo', 25, 2219.34],
+			],
+		};
+
+		expect((await importFile(agent, WEB_PAGE_TABLE)).body).toMatchObject({rowsParsed: 6, rowsAdded: 6});
+		expect(await stored()).toEqual(asWritten);
+		expect((await importFile(agent, WEB_PAGE_TABLE)).body).toMatchObject({rowsAdded: 0, rowsAlreadyPresent: 6});
+		expect(await stored()).toEqual(asWritten);
+		expect((await layoutTables().layouts.findOneByOrFail({id: layoutId})).layout).toMatchObject({source: 'xlsx'});
 	});
 
 	it('reads a file without a header that names its account with the layout its owner confirmed, unasked', async () => {

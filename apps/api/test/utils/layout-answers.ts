@@ -12,6 +12,7 @@ export const WORKBOOK = createWorkbook([
 	[46083, 'Example Shop', -12.5],
 	[46084, 'Example Employer', 2500],
 ]);
+export const WEB_PAGE_TABLE = statementFile('es/openbank/html-table');
 export const CARD_CSV = Buffer.from(
 	[
 		'Date,Merchant,Details,Amount',
@@ -47,7 +48,7 @@ export function accountNamesFile(names: readonly string[]): Buffer {
 }
 
 export const ANSWER: Record<
-	'debitCredit' | 'balance' | 'headerless' | 'workbook' | 'accountNames' | 'card' | 'settlement',
+	'debitCredit' | 'balance' | 'headerless' | 'workbook' | 'webPageTable' | 'accountNames' | 'card' | 'settlement',
 	LayoutAnswer
 > = {
 	settlement: {
@@ -167,6 +168,23 @@ export const ANSWER: Record<
 		counterpartyName: null,
 		counterpartyAccount: null,
 		description: [1],
+		account: null,
+	},
+	webPageTable: {
+		bankName: 'Openbank',
+		dateFormat: 'DD/MM/YYYY',
+		bookingDate: 1,
+		valueDate: 3,
+		transactionDate: null,
+		pending: null,
+		amount: {kind: 'signed', column: 7},
+		decimalMark: ',',
+		thousandsSeparator: '.',
+		currency: null,
+		balance: {column: 9, when: 'after'},
+		counterpartyName: null,
+		counterpartyAccount: null,
+		description: [5],
 		account: null,
 	},
 };
