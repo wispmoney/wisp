@@ -83,11 +83,11 @@ export function HomeSections({
     () => (coverage.data ? reachableNotes(coverage.data.accounts, search.accounts, today) : []),
     [coverage.data, search.accounts, today],
   );
-  const lately = useMemo(
+  const startedAccounts = useMemo(
     () => (coverage.data ? startedInWindow(coverage.data) : []),
     [coverage.data],
   );
-  const currency = reading.shown?.baseCurrency ?? settings?.currency ?? 'EUR';
+  const fallbackCurrency = reading.shown?.baseCurrency ?? settings?.currency ?? 'EUR';
   const hasRoom = [all, coverage].every(({isPending, isPaused}) => !isPending || isPaused);
   const pace =
     known && hasRoom && reading.pace && accepted(reading.pace.baseCurrency)
@@ -186,8 +186,8 @@ export function HomeSections({
               shown={known ? reading.shown : undefined}
               unscoped={search.accounts && all.pace}
               reachable={reachable}
-              lately={lately}
-              currency={currency}
+              startedAccounts={startedAccounts}
+              fallbackCurrency={fallbackCurrency}
               failure={spendingFailure}
               names={names}
             />

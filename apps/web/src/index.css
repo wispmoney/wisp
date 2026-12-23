@@ -636,6 +636,8 @@
   --spacing-chart: clamp(150px, 21dvh, 202px);
   --spacing-context: 48px;
   --spacing-reading: 67px;
+  --spacing-press-gap: max(0px, var(--spacing-touch) - 1lh);
+  --spacing-stat-line: calc(var(--text-stat) * var(--text-stat--line-height));
   --spacing-day-line: max(var(--spacing-link), 2 * 1.5 * var(--text-link));
   --spacing-total: calc(var(--text-total) * (var(--text-total--line-height) + 0.12));
   --spacing-reading-gap: 10px;

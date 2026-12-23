@@ -6,7 +6,7 @@ Why Wisp looks and behaves as it does, for anyone who changes a screen. It holds
 - **Components** live in `src/components/core`, each shown in every state on the catalogue page (`catalogue.html`), which only the development server serves.
 - **Expected measurements** (`test/catalogue`) are browser tests that compare both with what the browser draws, at phone and desktop width in both themes.
 
-Until a value or a component named here exists in code, follow this doc and add it with the first change that needs it. A screen that isn't built from these yet keeps its old components until it is rebuilt.
+If a value or component named here isn't in code yet, add it with the first change that needs it. Screens keep their old components until they are rebuilt.
 
 ## The idea
 
@@ -37,7 +37,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Corners are rounder on phones and tighter on desktop.
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
-- Layout changes once, at 1000 px. Only a transaction row changes twice more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as does an amount too long for its line; from 1211 px (`roomy`) its account gets a column.
+- Layout changes once, at 1000 px. Only a transaction row changes twice more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as does an amount too long for its line; from 1211 px (`roomy`) its account gets a column. Two controls on one line may wrap or stack to fit.
 - From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works, reads and stays on screen; small flaws are fine.
 - On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. Only option rows and fields grow.
 

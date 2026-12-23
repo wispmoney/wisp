@@ -66,8 +66,8 @@ type SpendingPanelProps = {
   shown: ScopedSpendingPace | undefined;
   unscoped: ScopedSpendingPace | undefined;
   reachable: ScopeNotes[];
-  lately: NewAccounts;
-  currency: string;
+  startedAccounts: NewAccounts;
+  fallbackCurrency: string;
   failure: Failure | undefined;
   names: Names;
 };
@@ -79,8 +79,8 @@ export function SpendingPanel({
   shown,
   unscoped,
   reachable,
-  lately,
-  currency,
+  startedAccounts,
+  fallbackCurrency,
   failure,
   names,
 }: SpendingPanelProps) {
@@ -110,8 +110,8 @@ export function SpendingPanel({
           pace={pace}
           shown={shown}
           unscoped={unscoped}
-          lately={lately}
-          expected={currency}
+          startedAccounts={startedAccounts}
+          fallbackCurrency={fallbackCurrency}
           reading={reading}
           search={search}
           names={names}
@@ -192,8 +192,8 @@ function Reading({
   pace,
   shown,
   unscoped,
-  lately,
-  expected,
+  startedAccounts,
+  fallbackCurrency,
   reading,
   search,
   names,
@@ -201,8 +201,8 @@ function Reading({
   pace: ScopedSpendingPace | undefined;
   shown: ScopedSpendingPace | undefined;
   unscoped: ScopedSpendingPace | undefined;
-  lately: NewAccounts;
-  expected: string;
+  startedAccounts: NewAccounts;
+  fallbackCurrency: string;
   reading: SpendingDays | undefined;
   search: HomeSearch;
   names: Names;
@@ -221,6 +221,7 @@ function Reading({
   const day: SpendingDay | undefined = days[at];
   const currency = pace?.baseCurrency ?? null;
   const links = pace && day && spendingLinks(pace, day.date);
+  const room = [pace ?? shown, unscoped].filter((of) => of !== undefined);
 
   const open = (opener: Opener, date: string, to: TransactionsSearch, event?: MouseEvent) => {
     if (event && opensNewTab(event)) return;
@@ -249,11 +250,11 @@ function Reading({
       />
       <Delta
         pace={pace}
-        room={[pace ?? shown, unscoped].filter((of) => of !== undefined)}
-        lately={lately}
+        room={room}
+        startedAccounts={startedAccounts}
         reading={reading}
         day={day}
-        currency={currency ?? expected}
+        currency={currency ?? fallbackCurrency}
         names={names}
       />
       {pace && currency && days.length > 0 ? (
@@ -281,11 +282,12 @@ function Reading({
               data-testid='only-day-link'
             >
               <span>
-                <MoneyWords size='link'>
-                  {`Only ${dayLabel(day.date)}, ${centsMoney(day.only, currency)}`}
-                </MoneyWords>
+                Only {dayLabel(day.date)},{' '}
+                <span className='whitespace-nowrap'>
+                  <MoneyWords size='link'>{centsMoney(day.only, currency)}</MoneyWords>
+                  <ChevronRight aria-hidden className='ml-link-gap inline align-[-0.19em]' />
+                </span>
               </span>
-              <ChevronRight aria-hidden />
             </TextLink>
           )}
         </div>
@@ -310,7 +312,7 @@ function Reading({
           <ArrowRight aria-hidden />
         </TextLink>
       </div>
-      <Stats pace={pace} expected={expected} />
+      <Stats pace={pace} room={room} fallbackCurrency={fallbackCurrency} />
       {pace && currency && (
         <DailyFigures
           open={tableOpen}
@@ -448,7 +450,7 @@ const DELTA =
 function Delta({
   pace,
   room,
-  lately,
+  startedAccounts,
   reading,
   day,
   currency,
@@ -456,14 +458,14 @@ function Delta({
 }: {
   pace: ScopedSpendingPace | undefined;
   room: ScopedSpendingPace[];
-  lately: NewAccounts;
+  startedAccounts: NewAccounts;
   reading: SpendingDays | undefined;
   day: SpendingDay | undefined;
   currency: string;
   names: Names;
 }) {
-  const newAccounts = distinct([...lately, ...room.flatMap(newAccountsOf)]);
-  const nines = widestCents(room);
+  const newAccounts = distinct([...startedAccounts, ...room.flatMap(newAccountsOf)]);
+  const nines = ninesOver(comparedCents(room));
   const counted = room.flatMap((of) => {
     const {counted, comparison} = spendingDays(of);
     return counted ? [{comparison, ...counted, missingDays: of.scope.missingDays}] : [];
@@ -517,16 +519,14 @@ const distinct = (accounts: NewAccounts) => [
 
 const SMALLEST_ROOM_CENTS = 999_999_999;
 
-function widestCents(paces: ScopedSpendingPace[]) {
-  const largest = Math.max(
-    SMALLEST_ROOM_CENTS,
-    ...paces.flatMap((pace) => [
-      ...pace.daily.map(({cumulative}) => Math.abs(toCents(cumulative))),
-      ...(pace.usual?.daily ?? []).map(({average}) => Math.abs(toCents(average))),
-    ]),
-  );
-  return 10 ** String(largest).length - 1;
-}
+const comparedCents = (paces: ScopedSpendingPace[]) =>
+  paces.flatMap((pace) => [
+    ...pace.daily.map(({cumulative}) => toCents(cumulative)),
+    ...(pace.usual?.daily ?? []).map(({average}) => toCents(average)),
+  ]);
+
+const ninesOver = (cents: number[]) =>
+  10 ** String(Math.max(SMALLEST_ROOM_CENTS, ...cents.map(Math.abs))).length - 1;
 
 type Compared = Pick<SpendingDays, 'comparison'> &
   Pick<SpendingDay, 'usual' | 'through'> &
@@ -624,7 +624,7 @@ function Stat({label, icon, value, longest, widest, search}: StatProps) {
         {icon}
         {label}
       </span>
-      <Figure size='stat' longest={longest} className='mt-1.5 text-ink wide:mt-0'>
+      <Figure size='stat' longest={longest} className='mt-1.5 leading-stat-line text-ink wide:mt-0'>
         {value ?? <span className='invisible'>0</span>}
       </Figure>
     </>
@@ -654,20 +654,31 @@ function Stat({label, icon, value, longest, widest, search}: StatProps) {
   );
 }
 
-function Stats({pace, expected}: {pace: ScopedSpendingPace | undefined; expected: string}) {
+function flowsOf({income, spending}: ScopedSpendingPace) {
+  if (income === null || spending === null) return [];
+  const received = toCents(income);
+  return [received, received - toCents(spending)];
+}
+
+function Stats({
+  pace,
+  room,
+  fallbackCurrency,
+}: {
+  pace: ScopedSpendingPace | undefined;
+  room: ScopedSpendingPace[];
+  fallbackCurrency: string;
+}) {
   const currency = pace?.baseCurrency;
   const through = pace?.scope.through;
-  const known = pace && currency && pace.income !== null && pace.spending !== null && through;
-  const income = known ? toCents(pace.income!) : null;
-  const net = known ? income! - toCents(pace.spending!) : null;
+  const known = pace && currency && through;
+  const [income = null, net = null] = known ? flowsOf(pace) : [];
   const rule = pace && {bankAccountIds: pace.scope.bankAccountIds};
-  const flow = known && flowDrill('INCOME', pace.start, through, true);
+  const flow = income !== null && pace && through && flowDrill('INCOME', pace.start, through, true);
   const money = (cents: number | null) => (cents === null ? null : centsMoney(cents, currency!));
   const longest = longestOf([income, net].map((cents) => ({text: money(cents) ?? ''})));
-  const widest = longestOf([
-    longest,
-    {text: centsMoney(-SMALLEST_ROOM_CENTS, currency ?? expected)},
-  ]);
+  const nines = ninesOver([...comparedCents(room), ...room.flatMap(flowsOf)]);
+  const widest = longestOf([longest, {text: centsMoney(-nines, currency ?? fallbackCurrency)}]);
   return (
     <FigureRoom
       as='pair'

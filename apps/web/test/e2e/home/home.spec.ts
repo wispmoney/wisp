@@ -22,6 +22,7 @@ import {
   brokenAmounts,
   expectLoaded,
   expectNoHorizontalOverflow,
+  layoutShifts,
 } from '../../utils/layout';
 
 test('Home ignores connections that never finished authorizing', async ({page, bankData}) => {
@@ -114,7 +115,6 @@ const sizesPerRow = async (table: Locator) => {
   return [...new Set(sizes)];
 };
 
-const AMOUNTS_TIMES: Record<string, number> = {EUR: 1, SEK: 1100};
 const SPENDING_PACE = '**/bank-transactions/spending-pace?**';
 
 async function underTheMonth(page: Page) {
@@ -128,7 +128,7 @@ async function underTheMonth(page: Page) {
       next,
     ].map(boxOf),
   );
-  return after.map(({y}) => Math.round(y - title.y));
+  return after.map(({y}) => y - title.y);
 }
 
 async function chooseMonth(page: Page, month: string) {
@@ -229,34 +229,37 @@ test.describe('Home on a phone', () => {
       await bankData(data);
       const {spending, figure, chart} = home(page);
       const place = async () =>
-        Math.round((await boxOf(chart)).y - (await boxOf(spending.getByRole('heading').first())).y);
-      const places = {usual: new Set<number>(), large: new Set<number>()};
+        (await boxOf(chart)).y - (await boxOf(spending.getByRole('heading').first())).y;
       for (const width of [320, 390]) {
         await page.setViewportSize({width, height: 844});
-        for (const seen of Object.values(places)) seen.clear();
+        const places = {usual: [] as number[], large: [] as number[]};
         for (const month of Object.keys(spent)) {
           await page.goto(`/?period=${month}-01`);
           await expect(figure).toBeVisible();
           await expectLoaded(page);
-          places.usual.add(await place());
+          places.usual.push(await place());
           await atLargeText(page, async () => {
-            places.large.add(await place());
+            places.large.push(await place());
           });
         }
-        expect([...places.usual], `${width}px`).toHaveLength(1);
-        expect([...places.large], `${width}px at 150% text`).toHaveLength(1);
+        for (const [text, all] of Object.entries(places))
+          for (const [i, place] of all.entries())
+            expect(layoutShifts(all[0], place), `${width}px, ${text} text, month ${i + 1}`).toEqual(
+              [],
+            );
       }
     });
 
-  for (const {currency, width, at, text} of [
+  for (const {currency, times, width, at, text} of [
     ...[320, 390, 1000].flatMap((width) => [
-      {currency: 'EUR', width, at: atLargeText, text: '150%'},
-      {currency: 'SEK', width, at: atLargeText, text: '150%'},
+      {currency: 'EUR', times: 1, width, at: atLargeText, text: '150%'},
+      {currency: 'SEK', times: 1100, width, at: atLargeText, text: '150%'},
+      {currency: 'SEK', times: 200_000, width, at: atLargeText, text: '150%'},
     ]),
-    {currency: 'EUR', width: 320, at: atUsualText, text: 'usual'},
-    {currency: 'SEK', width: 320, at: atUsualText, text: 'usual'},
+    {currency: 'EUR', times: 1, width: 320, at: atUsualText, text: 'usual'},
+    {currency: 'SEK', times: 1100, width: 320, at: atUsualText, text: 'usual'},
   ])
-    test(`in ${currency} at ${width}px with ${text} text, the chart and what follows it keep their place while another month loads and once it is there`, async ({
+    test(`in ${currency} times ${times} at ${width}px with ${text} text, the chart and what follows it keep their place while another month loads and once it is there`, async ({
       page,
       bankData,
     }) => {
@@ -266,7 +269,7 @@ test.describe('Home on a phone', () => {
         account.currency = currency;
         for (const row of account.transactions!) {
           row.currency = currency;
-          row.amount = (Number(row.amount) * AMOUNTS_TIMES[currency]).toFixed(2);
+          row.amount = (Number(row.amount) * times).toFixed(2);
         }
       }
       await bankData(data);
@@ -283,13 +286,17 @@ test.describe('Home on a phone', () => {
             await chooseMonth(page, month);
             await expect(dailyFigures).toBeHidden();
             await animationsSettled(page.locator('body'));
-            expect(await underTheMonth(page), `while ${month} loads`).toEqual(before);
+            expect(layoutShifts(before, await underTheMonth(page)), `while ${month} loads`).toEqual(
+              [],
+            );
           } finally {
             release();
           }
           await expect(dailyFigures).toBeVisible();
           await expectLoaded(page);
-          expect(await underTheMonth(page), `once ${month} is there`).toEqual(before);
+          expect(layoutShifts(before, await underTheMonth(page)), `once ${month} is there`).toEqual(
+            [],
+          );
         }
       });
     });
@@ -310,20 +317,24 @@ test.describe('Home on a phone', () => {
       });
       await bankData(current);
       const release = await holdRequests(page, SPENDING_PACE);
-      const coverage = page.waitForResponse(/\/bank-connections\/coverage/);
-      await page.goto('/');
-      await coverage;
       const {dailyFigures, delta, section} = home(page);
-      await expect(section('Needs you')).toBeVisible();
-      await at(page, async () => {
-        const loading = await underTheMonth(page);
-        await expect(dailyFigures).toBeHidden();
+      try {
+        const coverage = page.waitForResponse(/\/bank-connections\/coverage/);
+        await page.goto('/');
+        await coverage;
+        await expect(section('Needs you')).toBeVisible();
+        await at(page, async () => {
+          const loading = await underTheMonth(page);
+          await expect(dailyFigures).toBeHidden();
+          release();
+          await expect(dailyFigures).toBeVisible();
+          await expect(delta).toContainText('Rent and Utilities counts from 13 Oct');
+          await expectLoaded(page);
+          expect(layoutShifts(loading, await underTheMonth(page))).toEqual([]);
+        });
+      } finally {
         release();
-        await expect(dailyFigures).toBeVisible();
-        await expect(delta).toContainText('Rent and Utilities counts from 13 Oct');
-        await expectLoaded(page);
-        expect(await underTheMonth(page)).toEqual(loading);
-      });
+      }
     });
 
   test('fits the screen, and the balance leaves out a hidden account and keeps its date whole at 150% text', async ({

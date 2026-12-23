@@ -10,6 +10,7 @@ import {
 } from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
 import {
+  animationsSettled,
   atLargeText,
   atUsualText,
   boxOf,
@@ -38,10 +39,10 @@ const splitFigures = (scope: Locator) =>
     return split;
   });
 
-const touchingFigures = (table: Locator) =>
+const touchingCells = (table: Locator) =>
   table.getByRole('row').evaluateAll((rows) =>
     rows.flatMap((row) => {
-      const cells = [...row.querySelectorAll('td')].map((cell) => {
+      const cells = [...row.querySelectorAll('td, th[scope=col]')].map((cell) => {
         const range = document.createRange();
         range.selectNodeContents(cell);
         return {text: cell.textContent, box: range.getBoundingClientRect()};
@@ -55,6 +56,26 @@ const touchingFigures = (table: Locator) =>
         .map(({text}) => text);
     }),
   );
+
+const missedPresses = (area: Locator) =>
+  area.getByRole('link').evaluateAll((links) =>
+    links.flatMap((link) => {
+      link.scrollIntoView({block: 'center'});
+      const {left, top, width, height} = link.getBoundingClientRect();
+      return [0.2, 0.5, 0.8]
+        .filter((part) => {
+          const pressed = document.elementFromPoint(left + width / 2, top + height * part);
+          return !link.contains(pressed);
+        })
+        .map((part) => `${link.textContent} at ${part}`);
+    }),
+  );
+
+const gapBeforeArrow = (link: Locator) =>
+  link.evaluate((line) => {
+    const amount = line.querySelector('.figure')!.getBoundingClientRect();
+    return line.querySelector('svg')!.getBoundingClientRect().left - amount.right;
+  });
 
 test.use({timezoneId: 'Europe/Amsterdam', viewport: {width: 1440, height: 1000}});
 
@@ -166,7 +187,7 @@ for (const {width, height, at, text} of [
   {width: 390, height: 844, at: atLargeText, text: '150%'},
   {width: 1000, height: 900, at: atLargeText, text: '150%'},
 ])
-  test(`at ${text} text and ${width}px, reading a day without data keeps the chart still, and every figure stays on one line`, async ({
+  test(`at ${text} text and ${width}px, reading a day without data keeps the chart still, every figure stays on one line, and nothing in Daily figures touches`, async ({
     page,
     bankData,
   }) => {
@@ -182,7 +203,7 @@ for (const {width, height, at, text} of [
     await bankData(savings);
     await page.clock.setFixedTime(OCTOBER_NOW);
     await page.goto('/');
-    const {chart, delta, dailyFigures, dailyTable, heldBack, scopeBand} = home(page);
+    const {chart, delta, dailyFigures, dailyTable, heldBack, onlyDay, scopeBand} = home(page);
     await heldBack.getByRole('button', {name: 'Leave out Savings'}).click();
     await expect(scopeBand).toBeVisible();
     await expect(delta).toContainText('Rent and Utilities counts from 13 Oct');
@@ -191,6 +212,9 @@ for (const {width, height, at, text} of [
       await chart.focus();
       const top = (await boxOf(chart)).y;
       expect(await splitFigures(page.getByRole('main'))).toEqual([]);
+      const gap = await gapBeforeArrow(onlyDay);
+      expect(gap).toBeGreaterThan(2);
+      expect(gap).toBeLessThan(8);
       const dates = await visibleDates(chart);
       expect(dates.length).toBeGreaterThan(1);
       expect(dates[0].text).toBe('1 Oct');
@@ -203,12 +227,36 @@ for (const {width, height, at, text} of [
       await dailyFigures.click();
       await expect(dailyTable).toBeVisible();
       expect(await splitFigures(dailyTable)).toEqual([]);
-      expect(await touchingFigures(dailyTable)).toEqual([]);
+      expect(await touchingCells(dailyTable)).toEqual([]);
     });
   });
 
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true});
+
+  for (const {width, at, text} of [
+    {width: 250, at: atUsualText, text: 'usual'},
+    {width: 320, at: atLargeText, text: '150%'},
+    {width: 390, at: atLargeText, text: '150%'},
+    {width: 1000, at: atLargeText, text: '150%'},
+  ])
+    test(`at ${width}px with ${text} text, the headings and short amounts in Daily figures stay apart, and a press anywhere on an amount reaches its own link`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.setViewportSize({width, height: 844});
+      await page.clock.setFixedTime(OCTOBER_NOW);
+      for (const bank of lateSavingsHome()) await bankData(bank);
+      await page.goto('/');
+      const {dailyFigures, dailyTable} = home(page);
+      await dailyFigures.click();
+      await expect(dailyTable.getByRole('link').first()).toBeVisible();
+      await animationsSettled(page.locator('body'));
+      await at(page, async () => {
+        expect(await touchingCells(dailyTable)).toEqual([]);
+        expect(await missedPresses(dailyTable)).toEqual([]);
+      });
+    });
 
   test('tapping the chart reads that day until Reset goes back to the latest day', async ({
     page,
