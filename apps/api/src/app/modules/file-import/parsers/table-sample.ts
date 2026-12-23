@@ -1,4 +1,4 @@
-import {readCsv} from './csv';
+import {endsWithLineBreak, readCsv} from './csv';
 import {
 	CSV_DELIMITERS,
 	CsvDelimiter,
@@ -8,6 +8,7 @@ import {
 	detectEncoding,
 	isPendingWord,
 } from './csv-layout';
+import {startsLikeDate} from './dates';
 import {MaskedTable, maskTable} from './table-mask';
 import {type XlsxSheet, isXlsx, readFirstSheet} from './xlsx';
 import {isZip} from './zip-reader';
@@ -22,6 +23,8 @@ export type TableSample = {
 	rowsAbove: number;
 	skipAfter: number;
 	rowsBelow: number;
+	endsWithLineBreak: boolean | null;
+	endsInCutRow: boolean;
 	header: string[] | null;
 	continuationColumn: number | null;
 	textSpills: boolean;
@@ -95,6 +98,8 @@ function measureTable(table: FoundTable): (Omit<TableSample, 'masked'> & {mask: 
 		rowsAbove: records.slice(0, start).filter(hasHeader ? outside.above : outside.below).length,
 		skipAfter: records.length - end,
 		rowsBelow: records.slice(end).filter(outside.below).length + (mayCarryOn ? 1 : 0),
+		endsWithLineBreak: table.endsWithLineBreak,
+		endsInCutRow: table.endsWithLineBreak === false && end < records.length && outside.cutRow(records.at(-1)!),
 		header,
 		continuationColumn,
 		textSpills: table.textSpills,
@@ -181,6 +186,7 @@ export function rowsOfTable(
 	above: (cells: readonly string[]) => boolean;
 	below: (cells: readonly string[]) => boolean;
 	fitsDateColumns: (cells: readonly string[]) => boolean;
+	cutRow: (cells: readonly string[]) => boolean;
 } {
 	const isDate = (cell: string, column: number) =>
 		DATE_SHAPE.test(cell) || (SERIAL_DATE.test(cell) && namesDate(workbookHeader?.[column] ?? ''));
@@ -215,7 +221,14 @@ export function rowsOfTable(
 		);
 	const below = (cells: readonly string[]) =>
 		(looksLikeRow(cells) || cutShort(cells)) && !paddedLine(cells, columnCount) && fitsDateColumns(cells);
-	return {above: (cells) => cells.length >= columnCount && below(cells), below, fitsDateColumns};
+	const cutRow = (cells: readonly string[]) =>
+		hasDateInDateColumn(cells) ||
+		dateColumns.some((column) => endsInDate(cells, column, rows.map((row) => row[column] ?? '').join('')));
+	return {above: (cells) => cells.length >= columnCount && below(cells), below, fitsDateColumns, cutRow};
+}
+
+export function endsInDate(cells: readonly string[], dateColumn: number, separators: string): boolean {
+	return dateColumn === cells.length - 1 && startsLikeDate(cells[dateColumn].trim(), separators);
 }
 
 const DATE_SHAPE =
@@ -233,7 +246,14 @@ function looksLikeHeader(row: readonly string[]): boolean {
 	return row.some((cell) => LETTER.test(cell.replace(/\ufeff/g, ''))) && !row.some(looksLikeValue);
 }
 
-type FoundTable = {shape: TableShape; records: string[][]; start: number; end: number; textSpills: boolean};
+type FoundTable = {
+	shape: TableShape;
+	records: string[][];
+	start: number;
+	end: number;
+	textSpills: boolean;
+	endsWithLineBreak: boolean | null;
+};
 
 function findTable(bytes: Uint8Array): FoundTable | null {
 	if (!isZip(bytes)) return textTable(bytes);
@@ -269,6 +289,7 @@ function textTable(bytes: Uint8Array): FoundTable | null {
 					length,
 					columns,
 					textSpills: spilled !== null,
+					endsWithLineBreak: endsWithLineBreak(text),
 				};
 			}
 		}
@@ -280,6 +301,7 @@ function textTable(bytes: Uint8Array): FoundTable | null {
 			start: best.start,
 			end: best.end,
 			textSpills: best.textSpills,
+			endsWithLineBreak: best.endsWithLineBreak,
 		}
 	);
 }
@@ -357,5 +379,5 @@ function workbookTable({rows}: XlsxSheet): FoundTable | null {
 	let end = start + 1;
 	while (end < records.length && records[end].length >= 2) end++;
 	if (end - start < 2) return null;
-	return {shape: {source: 'xlsx'}, records, start, end, textSpills: false};
+	return {shape: {source: 'xlsx'}, records, start, end, textSpills: false, endsWithLineBreak: null};
 }

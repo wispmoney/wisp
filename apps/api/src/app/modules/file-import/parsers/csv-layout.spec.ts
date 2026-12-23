@@ -98,6 +98,11 @@ describe('validateCsvLayout', () => {
 	it.each([
 		{name: 'spilling text', layout: SPILLING},
 		{name: 'settlement dates without a year', layout: {...OWNED, yearlessSettlementDate: 1}},
+		{name: 'a file that ended without a line break', layout: {...OWNED, endsWithLineBreak: false}},
+		{
+			name: 'a file ending and no line skipped below',
+			layout: {...OWNED, skipAfter: undefined, endsWithLineBreak: true},
+		},
 	])("accepts an owner's layout with $name", ({layout}) => {
 		expect(validateCsvLayout(layout)).toEqual({ok: true, layout});
 	});
@@ -113,6 +118,16 @@ describe('validateCsvLayout', () => {
 		{name: 'an unknown delimiter', value: {...OWNED, delimiter: ':'}, error: 'delimiter'},
 		{name: 'too many lines skipped above', value: {...OWNED, skipBefore: 51}, error: 'skipBefore'},
 		{name: 'a negative skip above', value: {...OWNED, skipBefore: -1}, error: 'skipBefore'},
+		{
+			name: 'a file ending that is no yes or no',
+			value: {...OWNED, endsWithLineBreak: 'yes'},
+			error: 'endsWithLineBreak',
+		},
+		{
+			name: 'a workbook with a file ending',
+			value: {...workbook, source: 'xlsx', endsWithLineBreak: true},
+			error: 'endsWithLineBreak',
+		},
 		{name: 'too many lines skipped below', value: {...OWNED, skipAfter: 11}, error: 'skipAfter'},
 		{
 			name: 'skipped lines next to a preamble',

@@ -17,6 +17,7 @@ type CsvLayoutColumns = {
 	recognize: CsvHeaderRecognition | CsvHeaderlessRecognition;
 	skipBefore?: number;
 	skipAfter?: number;
+	endsWithLineBreak?: boolean;
 	decimalMark: ',' | '.';
 	amountStyle?: {thousandsSeparator: CsvThousandsSeparator | null};
 	dateFormat: CsvDateFormat;
@@ -234,6 +235,7 @@ function layoutOf(value: unknown): CsvLayout {
 			'source',
 			'skipBefore',
 			'skipAfter',
+			'endsWithLineBreak',
 			'amountStyle',
 			'accountIban',
 			'accountIbanMayBeBlank',
@@ -276,6 +278,10 @@ function layoutOf(value: unknown): CsvLayout {
 	const skipBefore = count(layout.skipBefore, MAX_SKIP_BEFORE, 'skipBefore');
 	if ('preamble' in recognize && skipBefore !== undefined) throw new LayoutProblem('skipBefore');
 	const skipAfter = count(layout.skipAfter, MAX_SKIP_AFTER, 'skipAfter');
+	const {endsWithLineBreak} = layout;
+	if (endsWithLineBreak !== undefined && (typeof endsWithLineBreak !== 'boolean' || workbook)) {
+		throw new LayoutProblem('endsWithLineBreak');
+	}
 
 	const currencyValue = record(layout.currency, 'currency', {required: [], optional: ['column', 'fixed']});
 	const readCurrency = () => {
@@ -363,6 +369,7 @@ function layoutOf(value: unknown): CsvLayout {
 				}),
 		...defined('skipBefore', skipBefore),
 		...defined('skipAfter', skipAfter),
+		...defined('endsWithLineBreak', endsWithLineBreak),
 		decimalMark,
 		...(amountStyleValue ? {amountStyle: {thousandsSeparator}} : {}),
 		dateFormat: oneOf(layout.dateFormat, CSV_DATE_FORMATS, 'dateFormat'),

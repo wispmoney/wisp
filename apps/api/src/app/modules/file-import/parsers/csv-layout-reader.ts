@@ -1,6 +1,6 @@
 import {unguardFormula} from '../../banking/export/wisp-export-header';
 import {normalizeIban} from '../../banking/own-transfer/iban';
-import {type CsvDialect, closesQuotes, readCsv} from './csv';
+import {type CsvDialect, closesQuotes, endsWithLineBreak, readCsv} from './csv';
 import {
 	BalanceLine,
 	CsvByDirection,
@@ -14,11 +14,11 @@ import {
 } from './csv-layout';
 import {CSV_LAYOUTS} from './csv-layouts';
 import {CURRENCY_CODE} from './currency-codes';
-import {type DateSystem, isCalendarDate, serialDate} from './dates';
+import {DIGITS_OF_DATE, type DateSystem, MONTH_NUMBERS, isCalendarDate, serialDate} from './dates';
 import {Decimal, amountScale, formatUnits, parseDecimal, parseWorkbookNumber} from './decimal';
 import {MAX_ACCOUNT_OTHER_ID_LENGTH, NormalizedRow, NormalizedStatement, ParseRefusal} from './parse-result';
 import {balancesAfter, runningBalanceHolds} from './statement-balance';
-import {joinSpilled, looksLikeRow, onlyFilledColumn, rowsOfTable, withoutEmptyLines} from './table-sample';
+import {endsInDate, joinSpilled, looksLikeRow, onlyFilledColumn, rowsOfTable, withoutEmptyLines} from './table-sample';
 import {type XlsxSheet, isXlsx, readFirstSheet} from './xlsx';
 import {isZip} from './zip-reader';
 
@@ -26,6 +26,7 @@ export type CsvLayoutRead = {
 	layout: CsvLayout;
 	statements: NormalizedStatement[];
 	dateCheck: {written: string; date: string} | null;
+	endsInAmount: boolean;
 };
 
 export type TableCell = {text: string; number: false} | {text: string; number: true; dateSystem: DateSystem};
@@ -39,21 +40,6 @@ const BYTE_ORDER_MARK = /\ufeff/g;
 const TIME_OF_DAY = String.raw`(?:[ T]\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:\s?[AaPp][Mm])?(?:\s?(?:Z|[+-]\d{2}:?\d{2}))?)?`;
 type DatePattern = {pattern: RegExp; order: [year: number, month: number, day: number]; shortYear?: true};
 const MONTH = String.raw`(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)`;
-const MONTH_NUMBERS: Record<string, string> = {
-	jan: '01',
-	feb: '02',
-	mar: '03',
-	apr: '04',
-	may: '05',
-	jun: '06',
-	jul: '07',
-	aug: '08',
-	sep: '09',
-	sept: '09',
-	oct: '10',
-	nov: '11',
-	dec: '12',
-};
 const datePattern = (source: string, order: DatePattern['order'], shortYear?: true): DatePattern => ({
 	pattern: new RegExp(`^${source}${TIME_OF_DAY}$`, 'i'),
 	order,
@@ -96,13 +82,15 @@ class RowProblem extends Error {}
 class SeveralAccounts extends Error {}
 
 type ReadRow = NormalizedRow & {iban: string | null; otherId: string | null; units: bigint; balance: Decimal | null};
-type Attempt = {read: CsvLayoutRead} | {nearMiss: string} | {skipsRows: true} | {severalAccounts: true} | null;
+type Attempt =
+	{read: CsvLayoutRead} | {nearMiss: string} | {skipsRows: true} | {severalAccounts: true} | {lostEnd: true} | null;
 
 type ReadPolicy = {
 	refusal: 'atOnce' | 'afterEveryLayout';
 	headerlessSeveralAccounts: 'unclaimed' | 'refused';
 	skippedRows: 'unclaimedWithoutHeader' | 'refused';
-	rowAsClosingLine: 'refused' | 'unchecked';
+	closingLineDates: 'refused' | 'refusedWithoutLineBreak';
+	lineBreakExpected: boolean;
 	namedBalanceRows: boolean;
 	plausibleOn: string | null;
 	dateCheck: boolean;
@@ -112,7 +100,8 @@ const BUILT_IN_POLICY: ReadPolicy = {
 	refusal: 'atOnce',
 	headerlessSeveralAccounts: 'unclaimed',
 	skippedRows: 'unclaimedWithoutHeader',
-	rowAsClosingLine: 'refused',
+	closingLineDates: 'refused',
+	lineBreakExpected: true,
 	namedBalanceRows: false,
 	plausibleOn: null,
 	dateCheck: false,
@@ -124,7 +113,8 @@ function readPolicy({owned, today}: CsvLayoutReadOptions): ReadPolicy {
 		refusal: 'afterEveryLayout',
 		headerlessSeveralAccounts: 'refused',
 		skippedRows: 'refused',
-		rowAsClosingLine: 'unchecked',
+		closingLineDates: 'refusedWithoutLineBreak',
+		lineBreakExpected: false,
 		namedBalanceRows: true,
 		plausibleOn: today ?? new Date().toISOString().slice(0, 10),
 		dateCheck: true,
@@ -145,12 +135,18 @@ export function readCsvLayout(
 	let nearMiss: string | null = null;
 	let skipsRows = false;
 	let severalAccounts = false;
+	let lostEnd = false;
 	for (const layout of ordered) {
 		const attempt = attemptLayout(source, layout, policy);
 		if (!attempt) continue;
 		if ('read' in attempt) return attempt.read;
 		if ('skipsRows' in attempt) {
 			skipsRows = true;
+			continue;
+		}
+		if ('lostEnd' in attempt) {
+			if (policy.refusal === 'atOnce') throw new ParseRefusal('parse_failed');
+			lostEnd = true;
 			continue;
 		}
 		if ('severalAccounts' in attempt) {
@@ -161,6 +157,7 @@ export function readCsvLayout(
 		if (policy.refusal === 'atOnce') throw new ParseRefusal('layout_not_recognized', attempt.nearMiss);
 		nearMiss ??= attempt.nearMiss;
 	}
+	if (lostEnd) throw new ParseRefusal('parse_failed');
 	if (skipsRows) throw new ParseRefusal('layout_not_mappable');
 	if (severalAccounts) throw new ParseRefusal('several_accounts');
 	if (nearMiss) throw new ParseRefusal('layout_not_recognized', nearMiss);
@@ -203,6 +200,7 @@ function attemptLayout(source: TableSource, layout: CsvLayout, policy: ReadPolic
 		if (policy.skippedRows === 'refused' && records && skipped(records, start)) return {skipsRows: true};
 		const read = records && readTable(records, start, layout, policy);
 		if (read === 'severalAccounts') return {severalAccounts: true};
+		if (records && lostItsEnd(source, records, start, layout, policy, read)) return {lostEnd: true};
 		return read ? {read} : {nearMiss: layout.id};
 	}
 	const first = (workbook ? source.workbookRows() : source.head(layout, skipBefore + 1))?.[skipBefore];
@@ -216,6 +214,7 @@ function attemptLayout(source: TableSource, layout: CsvLayout, policy: ReadPolic
 	const read = readTable(records, skipBefore, layout, policy);
 	if (read === 'severalAccounts')
 		return policy.headerlessSeveralAccounts === 'refused' ? {severalAccounts: true} : null;
+	if (lostItsEnd(source, records, skipBefore, layout, policy, read)) return {lostEnd: true};
 	return read ? {read} : null;
 }
 
@@ -294,6 +293,11 @@ export class TableSource {
 			this.parsed.set(key, records);
 		}
 		return this.parsed.get(key)!;
+	}
+
+	endsWithLineBreak(layout: CsvLayout): boolean | null {
+		const text = layout.source === 'xlsx' ? null : this.text(layout.encoding);
+		return text === null ? null : endsWithLineBreak(text);
 	}
 
 	workbook(): XlsxSheet | null {
@@ -392,9 +396,6 @@ function readTable(
 	if (!balances) return null;
 	const statements = readRows(body, balances, records.slice(0, layout.skipBefore ?? 0), layout, width);
 	if (!statements || statements === 'severalAccounts') return statements;
-	if (policy.rowAsClosingLine === 'refused' && records.slice(end).some((line) => startsLikeRow(line, layout))) {
-		throw new ParseRefusal('parse_failed');
-	}
 	if (policy.plausibleOn !== null && !plausible(statements, policy.plausibleOn)) return null;
 	if (statements.length > 0) statements[0].entriesSkipped = groups.length - entries.length;
 	return {
@@ -406,7 +407,16 @@ function readTable(
 					layout,
 				)
 			: null,
+		endsInAmount:
+			end === records.length &&
+			groups.at(-1)?.length === 1 &&
+			body.at(-1) === groups.at(-1) &&
+			endsInMoneyColumn(records.at(-1), layout),
 	};
+}
+
+function endsInMoneyColumn(line: readonly TableCell[] | undefined, layout: CsvLayout): boolean {
+	return line !== undefined && moneyColumns(layout).includes(line.length - 1);
 }
 
 function withContinuations(lines: readonly TableCell[][], layout: CsvLayout): TableCell[][][] {
@@ -806,10 +816,47 @@ function dateOf(cell: TableCell, layout: CsvLayout): string | null {
 		: tryParseDate(cell.text.trim(), layout.dateFormat);
 }
 
-const DATE_OR_ITS_START = /^\d[\d./-]*$/;
+function lostItsEnd(
+	source: TableSource,
+	records: readonly TableCell[][],
+	start: number,
+	layout: CsvLayout,
+	policy: ReadPolicy,
+	read: CsvLayoutRead | null,
+): boolean {
+	const lineBreakMissing = source.endsWithLineBreak(layout) === false;
+	const lineBreakExpected = policy.lineBreakExpected || layout.endsWithLineBreak === true;
+	if (lineBreakMissing && lineBreakExpected && !layout.skipAfter) {
+		return read ? read.endsInAmount : onlyLastAmountUnread(records, start, layout, policy);
+	}
+	const closingLines = records.slice(records.length - (layout.skipAfter ?? 0));
+	const lastLine = closingLines.at(-1);
+	if (!read || !lastLine) return false;
+	if (policy.closingLineDates === 'refused') {
+		return closingLines.some((line) => DIGITS_OF_DATE.test(line[layout.bookingDate]?.text.trim() ?? ''));
+	}
+	return lineBreakMissing && (lineBreakExpected || holdsDateOrItsStart(lastLine, layout));
+}
 
-function startsLikeRow(cells: readonly TableCell[], layout: CsvLayout): boolean {
-	return DATE_OR_ITS_START.test(cells[layout.bookingDate]?.text.trim() ?? '');
+function onlyLastAmountUnread(
+	records: readonly TableCell[][],
+	start: number,
+	layout: CsvLayout,
+	policy: ReadPolicy,
+): boolean {
+	const read = endsInMoneyColumn(records.at(-1), layout) && readTable(records.slice(0, -1), start, layout, policy);
+	return typeof read === 'object' && read !== null;
+}
+
+function holdsDateOrItsStart(line: readonly TableCell[], layout: CsvLayout): boolean {
+	return (
+		hasBookingDate(line, layout) ||
+		endsInDate(
+			line.map(({text}) => text),
+			layout.bookingDate,
+			layout.dateFormat.includes('MMM') ? ' -' : layout.dateFormat,
+		)
+	);
 }
 
 function hasBookingDate(cells: readonly TableCell[], layout: CsvLayout): boolean {

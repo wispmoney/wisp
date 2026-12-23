@@ -121,6 +121,29 @@ describe('parseFile', () => {
 		},
 	);
 
+	it.each([
+		{id: 'at/ing-at/csv'},
+		{id: 'at/ing-at/csv-rewritten'},
+		{id: 'de/deutsche-bank/csv-finanzplaner'},
+		{id: 'de/deutsche-bank/csv-rewritten-finanzplaner'},
+	])('refuses $id cut anywhere inside its last amount', ({id}) => {
+		const bytes = statementFile(id);
+		const amount = bytes.lastIndexOf(';') + 1;
+		const cuts = Array.from({length: bytes.length - amount}, (_, index) => bytes.subarray(0, amount + index));
+
+		const codes = cuts.map((cut) => {
+			try {
+				return parseFile(cut).statements.length;
+			} catch (error) {
+				if (error instanceof ParseRefusal) return error.code;
+				throw error;
+			}
+		});
+
+		expect(cuts.length).toBeGreaterThan(4);
+		expect(new Set(codes)).toEqual(new Set(['parse_failed']));
+	});
+
 	it('reads an archive holding statements in several formats', () => {
 		const archive = createZip([
 			{name: 'a', content: statementFile('nl/abn-amro/mt940')},

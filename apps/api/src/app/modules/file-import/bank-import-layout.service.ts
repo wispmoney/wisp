@@ -207,6 +207,7 @@ export class BankImportLayoutService {
 		) {
 			throw this.refuse('layout_not_mappable');
 		}
+		if (sample.endsInCutRow) throw this.refuse('parse_failed');
 		const input = toMapperInput(sample);
 		if (
 			(sample.header &&
@@ -442,8 +443,15 @@ function proposalView(
 		defaultCurrency,
 		mapping: mappingOf(layout, header),
 		dateCheck: preview.dateCheck,
+		endCheck: endCheckOf(layout, preview.endsInAmount),
 		preview: previewOf(preview.statements),
 	};
+}
+
+function endCheckOf(layout: CsvLayout, endsInAmount: boolean): BankImportLayoutProposalResponse['endCheck'] {
+	if (layout.endsWithLineBreak !== false) return null;
+	if (layout.skipAfter) return 'lastLine';
+	return endsInAmount ? 'lastAmount' : null;
 }
 
 function hashFile(file: Buffer): string {
@@ -586,6 +594,7 @@ export function buildLayout(
 				: {delimiter: shape.delimiter, quote: shape.quote, encoding: shape.encoding}),
 			...(sample.skipBefore > 0 ? {skipBefore: sample.skipBefore} : {}),
 			...(sample.skipAfter > 0 ? {skipAfter: sample.skipAfter} : {}),
+			...(sample.endsWithLineBreak === null ? {} : {endsWithLineBreak: sample.endsWithLineBreak}),
 			decimalMark: answer.decimalMark,
 			amountStyle: {thousandsSeparator: answer.thousandsSeparator},
 			dateFormat: answer.dateFormat,
