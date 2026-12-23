@@ -20,7 +20,15 @@ import {
 	isNotBooked,
 } from './csv-layout';
 import {CSV_LAYOUTS} from './csv-layouts';
-import {endsInDate, joinSpilled, looksLikeRow, onlyFilledColumn, rowsOfTable, withoutEmptyLines} from './table-sample';
+import {
+	endsInDate,
+	joinSpilled,
+	looksLikeRow,
+	onlyFilledColumn,
+	rowsOfTable,
+	withoutEmptyLines,
+	withoutPendingTable,
+} from './table-sample';
 
 export type CsvLayoutRead = {
 	layout: CsvLayout;
@@ -172,6 +180,10 @@ function attemptLayout(source: TableSource, layout: CsvLayout, policy: ReadPolic
 	const skipAfter = layout.skipAfter ?? 0;
 	const refuseSkipped = (records: readonly TableCell[][]): Attempt =>
 		closingLineIsCut(source, records, layout, policy) ? {lostEnd: true} : {skipsRows: true};
+	const countPending = (read: CsvLayoutRead): CsvLayoutRead => {
+		if (read.statements.length > 0) read.statements[0].entriesSkipped += source.pendingRows(layout);
+		return read;
+	};
 	const skipped = (records: readonly TableCell[][], start: number) => {
 		const texts = records.map((cells) => cells.map(({text}) => text));
 		const end = texts.length - skipAfter;
@@ -196,7 +208,7 @@ function attemptLayout(source: TableSource, layout: CsvLayout, policy: ReadPolic
 	};
 	if ('header' in recognize) {
 		const expected = [...(recognize.preamble ?? []), recognize.header];
-		const head = workbook ? source.workbookRows() : source.head(layout, skipBefore + expected.length);
+		const head = workbook ? source.records(layout) : source.head(layout, skipBefore + expected.length);
 		if (!head || !expected.every((row, index) => sameCells(head[skipBefore + index], row, workbook))) return null;
 		const start = skipBefore + expected.length;
 		const records = workbook ? head : withSpilledText(source.records(layout), start, layout);
@@ -204,21 +216,21 @@ function attemptLayout(source: TableSource, layout: CsvLayout, policy: ReadPolic
 		const read = records && readTable(records, start, layout, policy);
 		if (read === 'severalAccounts') return {severalAccounts: true};
 		if (records && lostItsEnd(source, records, start, layout, policy, read)) return {lostEnd: true};
-		return read ? {read} : {nearMiss: layout.id};
+		return read ? {read: countPending(read)} : {nearMiss: layout.id};
 	}
-	const first = (workbook ? source.workbookRows() : source.head(layout, skipBefore + 1))?.[skipBefore];
+	const first = (workbook ? source.records(layout) : source.head(layout, skipBefore + 1))?.[skipBefore];
 	if (!first) return null;
 	// XLSX: a workbook does not store the empty cells at a row's end, so its first row may be narrower.
 	const width = rowWidth(first, workbook);
 	if (workbook ? width > recognize.columnCount : width !== recognize.columnCount) return null;
-	const records = workbook ? source.workbookRows() : source.records(layout);
+	const records = source.records(layout);
 	if (!records) return null;
 	if (skipped(records, skipBefore)) return policy.skippedRows === 'refused' ? refuseSkipped(records) : null;
 	const read = readTable(records, skipBefore, layout, policy);
 	if (read === 'severalAccounts')
 		return policy.headerlessSeveralAccounts === 'refused' ? {severalAccounts: true} : null;
 	if (lostItsEnd(source, records, skipBefore, layout, policy, read)) return {lostEnd: true};
-	return read ? {read} : null;
+	return read ? {read: countPending(read)} : null;
 }
 
 function withSpilledText(records: TableCell[][] | null, start: number, layout: CsvLayout): TableCell[][] | null {
@@ -256,12 +268,14 @@ function readsAsAmount(cell: TableCell, layout: CsvLayout): boolean {
 	}
 }
 
+type TableRecords = {records: TableCell[][]; pendingRows: number};
+
 export class TableSource {
 	private readonly texts = new Map<CsvTextEncoding, string | null>();
 	private replacedText?: string;
 	private readonly closed = new Map<string, boolean>();
-	private readonly parsed = new Map<string, TableCell[][] | null>();
-	private cells?: TableCell[][] | null;
+	private readonly parsed = new Map<string, TableRecords | null>();
+	private cells?: TableRecords | null;
 
 	constructor(
 		private readonly bytes: Uint8Array,
@@ -280,20 +294,32 @@ export class TableSource {
 	}
 
 	records(layout: CsvLayout): TableCell[][] | null {
-		if (layout.source === 'xlsx') return null;
+		return this.table(layout)?.records ?? null;
+	}
+
+	pendingRows(layout: CsvLayout): number {
+		return this.table(layout)?.pendingRows ?? 0;
+	}
+
+	private table(layout: CsvLayout): TableRecords | null {
+		if (layout.source === 'xlsx') return this.workbookTable();
 		const key = dialectKey(layout.encoding, layout);
 		if (!this.parsed.has(key)) {
 			const text = this.text(layout.encoding);
-			let records: TableCell[][] | null = null;
+			let table: TableRecords | null = null;
 			try {
-				records =
+				table =
 					text === null
 						? null
-						: withoutEmptyLines(toCells(readCsv(text, {delimiter: layout.delimiter, quote: layout.quote})));
+						: withoutPendingTable(
+								withoutEmptyLines(
+									toCells(readCsv(text, {delimiter: layout.delimiter, quote: layout.quote})),
+								),
+							);
 			} catch {
-				records = null;
+				table = null;
 			}
-			this.parsed.set(key, records);
+			this.parsed.set(key, table);
 		}
 		return this.parsed.get(key)!;
 	}
@@ -308,10 +334,10 @@ export class TableSource {
 		return this.sheet;
 	}
 
-	workbookRows(): TableCell[][] | null {
+	private workbookTable(): TableRecords | null {
 		if (this.cells === undefined) {
 			const sheet = this.workbook();
-			this.cells = sheet && workbookCells(sheet);
+			this.cells = sheet && withoutPendingTable(workbookCells(sheet));
 		}
 		return this.cells;
 	}

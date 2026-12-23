@@ -1,6 +1,7 @@
 type BankWords = {
 	pending?: readonly string[];
 	pendingEndings?: readonly string[];
+	pendingTableTitle?: readonly string[];
 	booked?: readonly string[];
 	direction?: readonly string[];
 	openingBalance?: readonly string[];
@@ -37,6 +38,7 @@ const WORDS_BY_LANGUAGE: Record<string, BankWords> = {
 	},
 	es: {
 		pending: ['pendiente'],
+		pendingTableTitle: ['movimientos pendientes'],
 		direction: ['cargo', 'abono'],
 		openingBalance: ['saldo inicial'],
 		closingBalance: ['saldo final'],
@@ -102,6 +104,7 @@ function wordsFor(kind: keyof BankWords): ReadonlySet<string> {
 
 export const PENDING_WORDS = wordsFor('pending');
 export const PENDING_SUFFIXES = [...wordsFor('pendingEndings')];
+export const PENDING_TABLE_TITLES = wordsFor('pendingTableTitle');
 export const BALANCE_LINE_TEXTS = {opening: wordsFor('openingBalance'), closing: wordsFor('closingBalance')};
 export const PLAIN_WORDS: ReadonlySet<string> = new Set([
 	...wordsFor('direction'),

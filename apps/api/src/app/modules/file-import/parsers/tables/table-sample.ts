@@ -5,7 +5,15 @@ import {isZip} from '../containers/zip-reader';
 import {MAX_LAYOUT_COLUMNS} from '../parse-limits';
 import {startsLikeDate} from '../values/dates';
 import {DATE_WORDS, DATE_WORD_ENDINGS} from './bank-words';
-import {CSV_DELIMITERS, CsvDelimiter, CsvTextEncoding, decodeTable, detectEncoding, isPendingWord} from './csv-layout';
+import {
+	CSV_DELIMITERS,
+	CsvDelimiter,
+	CsvTextEncoding,
+	decodeTable,
+	detectEncoding,
+	isPendingWord,
+	titlesPendingTable,
+} from './csv-layout';
 import {MaskedTable, maskTable} from './table-mask';
 
 export type TableShape =
@@ -258,7 +266,7 @@ function textTable(bytes: Uint8Array): FoundTable | null {
 		for (const delimiter of CSV_DELIMITERS) {
 			let records: string[][];
 			try {
-				records = withoutEmptyLines(readCsv(text, {delimiter, quote}));
+				records = withoutPendingTable(withoutEmptyLines(readCsv(text, {delimiter, quote}))).records;
 			} catch {
 				continue;
 			}
@@ -316,8 +324,47 @@ export function joinSpilled(cells: readonly string[]): string {
 		.join(' ');
 }
 
-export function withoutEmptyLines<T extends string | {text: string}>(records: T[][]): T[][] {
-	return records.filter((cells) => cells.some((cell) => (typeof cell === 'string' ? cell : cell.text).trim() !== ''));
+type Cell = string | {text: string};
+
+const textOf = (cell: Cell) => (typeof cell === 'string' ? cell : cell.text);
+
+export function withoutEmptyLines<T extends Cell>(records: T[][]): T[][] {
+	return records.filter((cells) => cells.some((cell) => textOf(cell).trim() !== ''));
+}
+
+// apps/api/docs/file-import-formats.md, "Statement file formats": a table the bank titles as pending, under the header
+// of the table above it and at the end of the file, is left out.
+export function withoutPendingTable<T extends Cell>(records: T[][]): {records: T[][]; pendingRows: number} {
+	const lineAt = (index: number) => (records[index] ?? []).map(textOf);
+	const title = records.findIndex((cells, index) => {
+		const line = cells.map(textOf);
+		const column = onlyFilledColumn(line);
+		return column !== null && titlesPendingTable(line[column]) && repeatsHeader(records, index + 1);
+	});
+	if (title === -1) return {records, pendingRows: 0};
+	const firstRow = title + 2;
+	let end = firstRow;
+	while (looksLikeRow(lineAt(end))) end++;
+	const pendingRows = end - firstRow;
+	if (looksLikeTotal(lineAt(end))) end++;
+	return end === records.length ? {records: records.slice(0, title), pendingRows} : {records, pendingRows: 0};
+}
+
+function repeatsHeader(records: readonly (readonly Cell[])[], index: number): boolean {
+	const folded = (cells: readonly Cell[]) =>
+		cells
+			.slice(0, filledWidth(cells.map(textOf)))
+			.map((cell) => textOf(cell).trim().toLowerCase())
+			.join('\n');
+	const line = (records[index] ?? []).map(textOf);
+	if (!looksLikeHeader(line) || onlyFilledColumn(line) !== null) return false;
+	const header = folded(line);
+	return records.slice(0, index).some((cells) => folded(cells) === header);
+}
+
+function looksLikeTotal(cells: readonly string[]): boolean {
+	const [, ...afterLabel] = cells.filter((cell) => cell.trim() !== '');
+	return afterLabel.some(looksLikeValue);
 }
 
 function joinsQuotedCells(records: readonly string[][], delimiter: string, quote: '"' | "'"): boolean {
@@ -356,11 +403,13 @@ function longestRun(records: readonly string[][]): {start: number; end: number} 
 }
 
 function workbookTable({rows}: WorkbookSheet): FoundTable | null {
-	const records = rows.map((row) => {
-		const cells = row.map((cell) => cell?.value ?? '');
-		while (cells.length > 0 && cells[cells.length - 1].trim() === '') cells.pop();
-		return cells;
-	});
+	const {records} = withoutPendingTable(
+		rows.map((row) => {
+			const cells = row.map((cell) => cell?.value ?? '');
+			while (cells.length > 0 && cells[cells.length - 1].trim() === '') cells.pop();
+			return cells;
+		}),
+	);
 	const width = Math.max(0, ...records.map((row) => row.length));
 	if (width < 2) return null;
 	const start = records.findIndex((row) => row.length === width);
