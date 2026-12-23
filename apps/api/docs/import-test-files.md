@@ -10,6 +10,15 @@ Each file, hand-made or rewritten from a real export, has its own folder under `
 
 Every verified bank in `BANK_LIST` needs a rewritten file read by one of its readers (`src/app/modules/file-import/parsers/tables/bank-list.spec.ts`, which names the exceptions).
 
+## Checking a hand-made file
+
+A file modelled on a real or public export must share none of its values. Keep that export outside the repo and run `npm run import-file:check-copied -- <original> <new file>` in `apps/api`. It names each value both files hold by its first place and its size, never the value, in two lists:
+
+- Values: amounts, account numbers and references. The command fails while there is one: invent another value, even when the match is a coincidence.
+- To read in the new file: words, codes, and numbers that may be something else, such as a whole amount in a text file, a number that can also be a date, or two numbers that share only some digits. Keep only the bank's own headings, labels and codes, and ordinary payment words.
+
+It doesn't look at dates written with separators, zero, whole amounts under 100 written as text, words of one or two letters, tags of an XML or OFX file, or any sheet of a workbook after the first, and it can't see a reworded text. It refuses an archive: compare each file in it.
+
 ## Rewriting a real file
 
 A real export shows quirks nobody would invent, but holds someone's bank data, so only its shape comes into the repo. `test/rewrite-import-file/` keeps every byte that isn't a value (encoding, separators, quotes, line ends, spacing, codes) and invents the rest: names, texts, references, accounts, dates and amounts, with balances that add up. A name gets the same new name throughout a file; some are awkward on purpose, such as "Saldo". The same original and rules always give the same file.
