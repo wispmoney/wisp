@@ -2,7 +2,7 @@ import {INestApplicationContext} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {Repository} from 'typeorm';
 
-import {BankImport} from '@modules/file-import/bank-import.entity';
+import {BankImport} from '@modules/file-import/importing/bank-import.entity';
 
 import {BankingFixtures, bookedRow} from './banking-fixtures';
 import {confirmSeededEuroAccount} from './seed-accounts';

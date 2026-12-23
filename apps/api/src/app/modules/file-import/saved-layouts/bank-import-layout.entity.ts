@@ -2,7 +2,7 @@ import {Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryG
 
 import {Account} from '@modules/account/account.entity';
 
-import type {CsvLayout} from './parsers/tables/csv-layout';
+import type {CsvLayout} from '../parsers/tables/csv-layout';
 
 @Entity('bank_import_layouts')
 @Index('idx_bank_import_layouts_account_created', ['accountId', 'createdAt'])

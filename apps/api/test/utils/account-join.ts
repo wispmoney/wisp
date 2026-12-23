@@ -9,7 +9,7 @@ import {DataSource, In} from 'typeorm';
 
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {BankImportDoubtfulRow} from '@modules/file-import/bank-import-doubtful-row.entity';
+import {BankImportDoubtfulRow} from '@modules/file-import/importing/bank-import-doubtful-row.entity';
 
 import {type CamtEntry, type CamtStatement, camt053} from '../fixtures/statement-file.fixture';
 import {getApp} from '../setup/e2e.setup';

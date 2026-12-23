@@ -1,5 +1,5 @@
+import type {StatementBalance} from '../parsers/parse-result';
 import type {BankImportAccountLastDay, BankImportClosingBalance} from './bank-import.entity';
-import type {StatementBalance} from './parsers/parse-result';
 
 export type GroupAccount = {
 	bankAccountId: string;

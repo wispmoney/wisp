@@ -1,7 +1,7 @@
 import type {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import type {BankTransactionInput} from '@modules/banking/transactions/bank-transaction-persistence.service';
 
-import type {NormalizedRow} from './parsers/parse-result';
+import type {NormalizedRow} from '../parsers/parse-result';
 
 export function toImportedRowSnapshot(transaction: BankTransaction): NormalizedRow {
 	const decimal = (value: string | null) => value?.replace(/^(-?\d+\.\d{2}\d*?)0+$/, '$1') ?? null;

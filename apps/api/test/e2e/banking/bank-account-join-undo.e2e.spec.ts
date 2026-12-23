@@ -16,7 +16,7 @@ import {
 import {RecurringSeriesHide} from '@modules/banking/recurring/recurring-series-hide.entity';
 import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
-import {BankImport} from '@modules/file-import/bank-import.entity';
+import {BankImport} from '@modules/file-import/importing/bank-import.entity';
 
 import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';

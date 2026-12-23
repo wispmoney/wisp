@@ -11,7 +11,7 @@ import {
 
 import {Account} from '@modules/account/account.entity';
 
-import type {CsvLayout} from './parsers/tables/csv-layout';
+import type {CsvLayout} from '../parsers/tables/csv-layout';
 
 export type LayoutProposalStatus = 'proposed' | 'confirmed' | 'rejected' | 'failed';
 

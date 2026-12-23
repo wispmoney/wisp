@@ -11,7 +11,7 @@ import {
 	storedMatchCandidate,
 } from '@modules/banking/transactions/bank-transaction-matcher';
 
-import {NormalizedRow} from './parsers/parse-result';
+import {NormalizedRow} from '../parsers/parse-result';
 
 export type StoredMatchRow = Pick<
 	BankTransaction,

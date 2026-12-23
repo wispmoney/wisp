@@ -2,21 +2,12 @@ import {Injectable, Logger} from '@nestjs/common';
 import type {
 	BankImportBanks,
 	BankImportCorrectedLayoutProposal,
-	BankImportLayoutColumn,
-	BankImportLayoutMapping,
-	BankImportLayoutPreview,
-	BankImportLayoutPreviewRow,
 	BankImportLayoutProposal as BankImportLayoutProposalResponse,
 	BankImportLayout as BankImportLayoutResponse,
 	ConfirmBankImportLayoutProposalRequest,
 	CorrectBankImportLayoutProposalRequest,
 } from '@wisp/contracts';
-import {
-	BANK_IMPORT_CURRENCIES,
-	BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY,
-	bankNameKey,
-	bankNameSpelling,
-} from '@wisp/contracts';
+import {BANK_IMPORT_MAX_LAYOUT_PROPOSALS_PER_DAY, bankNameSpelling} from '@wisp/contracts';
 import {createHash, randomUUID} from 'node:crypto';
 import {DataSource, EntityManager, In, Not} from 'typeorm';
 
@@ -28,43 +19,33 @@ import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {identityBankName, nameBankIdentity, namedBankIdentities} from '@modules/banking/bank-identity';
 import {BANK_CONNECTION_PROVIDERS, DESTRUCTIVE_CONNECTION_STATUSES} from '@modules/banking/banking-sync.constants';
 
-import {BankImportLayoutProposal, LayoutProposalStatus} from './bank-import-layout-proposal.entity';
-import {BankImportLayoutRefusalError} from './bank-import-layout-refusal.error';
-import {BankImportLayout, savedLayoutId} from './bank-import-layout.entity';
-import {BankImportRefusalError} from './bank-import-refusal.error';
-import {dailyLimitRetryAt, lockOwner} from './daily-limit';
-import {correctLayout} from './layout-correction';
-import {recordLayoutMisses} from './layout-misses';
-import {LayoutMapper, LayoutMapperError} from './mapper/layout-mapper';
-import {LayoutAnswer, MAX_MAPPER_INPUT_BYTES, toMapperInput} from './mapper/layout-mapper.contract';
-import {FORMAT_BANKS, NormalizedRow, NormalizedStatement, STATEMENT_BANKS} from './parsers/parse-result';
+import {BankImportRefusalError} from '../bank-import-refusal.error';
+import {dailyLimitRetryAt, lockOwner} from '../daily-limit';
+import {FORMAT_BANKS} from '../parsers/parse-result';
 import {
-	CsvByDirection,
 	CsvLayout,
 	MAX_SKIP_AFTER,
 	MAX_SKIP_BEFORE,
 	fitsLayoutHeader,
 	validateCsvLayout,
-} from './parsers/tables/csv-layout';
-import {CSV_LAYOUTS, NO_ACCOUNT_LAYOUT_BANKS, namesNoAccount} from './parsers/tables/csv-layouts';
-import {MaskedTable} from './parsers/tables/table-mask';
-import {TableSample} from './parsers/tables/table-sample';
-import {ISO_CURRENCY_CODES} from './parsers/values/currency-codes';
-import {amountScale, formatUnits, parseDecimal} from './parsers/values/decimal';
-import {PreviewOutcome} from './runner/parse-runner';
-import {ParseRunnerService} from './runner/parse-runner.service';
-
-const IMPORT_CURRENCY_CODES: ReadonlySet<string> = new Set([...ISO_CURRENCY_CODES, ...BANK_IMPORT_CURRENCIES]);
+} from '../parsers/tables/csv-layout';
+import {CSV_LAYOUTS} from '../parsers/tables/csv-layouts';
+import {TableSample} from '../parsers/tables/table-sample';
+import {ParseRunnerService} from '../runner/parse-runner.service';
+import {BankImportLayoutProposal, LayoutProposalStatus} from './bank-import-layout-proposal.entity';
+import {BankImportLayoutRefusalError} from './bank-import-layout-refusal.error';
+import {BankImportLayout, savedLayoutId} from './bank-import-layout.entity';
+import {bankNameOf, layoutBankName, reservedBank, reservedLayoutBank} from './bank-names';
+import {correctLayout} from './layout-correction';
+import {IMPORT_CURRENCY_CODES, buildLayout} from './layout-from-answer';
+import {recordLayoutMisses} from './layout-misses';
+import {proposalView} from './layout-preview';
+import {LayoutMapper, LayoutMapperError} from './mapper/layout-mapper';
+import {LayoutAnswer, MAX_MAPPER_INPUT_BYTES, toMapperInput} from './mapper/layout-mapper.contract';
 
 const PROPOSAL_LIFETIME_MS = 60 * 60 * 1000;
 export const MAX_SAVED_LAYOUTS = 50;
 export const MAX_SAVED_LAYOUT_BYTES = 16 * 1024;
-const MAX_BANK_NAME_LENGTH = 60;
-const PREVIEW_FIRST_ROWS = 5;
-const PREVIEW_LAST_ROWS = 2;
-const PROPOSED_LAYOUT_ID = 'proposed';
-const PROPOSED_BANK = 'Proposed';
-const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]+/g;
 
 function assertOpenProposal(
 	proposal: BankImportLayoutProposal,
@@ -428,308 +409,10 @@ function openProposal(proposal: BankImportLayoutProposal | null): BankImportLayo
 	return proposal;
 }
 
-function proposalView(
-	proposal: BankImportLayoutProposal,
-	layout: CsvLayout,
-	header: string[] | null,
-	currencyNeeded: boolean,
-	defaultCurrency: string,
-	preview: Extract<PreviewOutcome, {ok: true}>,
-): BankImportCorrectedLayoutProposal {
-	return {
-		id: proposal.id,
-		expiresAt: proposal.expiresAt.toISOString(),
-		currencyNeeded,
-		defaultCurrency,
-		mapping: mappingOf(layout, header),
-		dateCheck: preview.dateCheck,
-		endCheck: endCheckOf(layout, preview.endsInAmount),
-		preview: previewOf(preview.statements),
-	};
-}
-
-function endCheckOf(layout: CsvLayout, endsInAmount: boolean): BankImportLayoutProposalResponse['endCheck'] {
-	if (layout.endsWithLineBreak !== false) return null;
-	if (layout.skipAfter) return 'lastLine';
-	return endsInAmount ? 'lastAmount' : null;
-}
-
 function hashFile(file: Buffer): string {
 	return createHash('sha256').update(file).digest('hex');
 }
 
 function toLayoutResponse(row: BankImportLayout): BankImportLayoutResponse {
 	return {id: row.id, bankName: row.bankName, createdAt: row.createdAt.toISOString()};
-}
-
-function layoutBankName(name: string): string | null {
-	const written = name.replace(CONTROL_CHARACTERS, ' ').trim();
-	return written && written.length <= MAX_BANK_NAME_LENGTH ? bankNameSpelling(written) : null;
-}
-
-function reservedBank(name: string): string | undefined {
-	return STATEMENT_BANKS.find((bank) => reservationKey(bank) === reservationKey(name));
-}
-
-function reservationKey(name: string): string {
-	return bankNameKey(name.normalize('NFKC'));
-}
-
-function reservedLayoutBank(bankName: string, layout: CsvLayout): string | undefined {
-	return (
-		reservedBank(bankName) ??
-		(namesNoAccount(layout)
-			? NO_ACCOUNT_LAYOUT_BANKS.find((bank) => reservationKey(bank) === reservationKey(bankName))
-			: undefined)
-	);
-}
-
-function bankNameOf(value: string | null): string | null {
-	const name = value?.replace(CONTROL_CHARACTERS, ' ').trim().slice(0, MAX_BANK_NAME_LENGTH).trim();
-	return name || null;
-}
-
-/** IBAN: two letters, two digits and 11 to 30 letters or digits, compact or in blocks of four. */
-const MASKED_IBAN = /^[Aa]{2}99[Aa9]{11,30}$/;
-const MASKED_IBAN_IN_TEXT = /(?<![Aa9])[Aa]{2}99(?:(?: [Aa9]{4}){2,7}(?: [Aa9]{1,4})?|[Aa9]{11,30})(?![Aa9])/;
-const MASKED_ACCOUNT_NUMBER = /^9+$/;
-const MASKED_BIC_AND_IBAN = /^[A9]{8}(?:[A9]{3})? [Aa]{2}99[Aa9]{11,30}$/;
-const MASKED_DATE_WITHOUT_YEAR = /^9{1,2}[./-]9{1,2}\.?$/;
-
-function withReadableAccounts(answer: LayoutAnswer, sample: TableSample): LayoutAnswer {
-	const holds = (columns: number | {moneyIn: number; moneyOut: number}, fits: (shape: string) => boolean) =>
-		(typeof columns === 'number' ? [columns] : [columns.moneyIn, columns.moneyOut]).every((column) =>
-			(sample.masked.columns[column]?.shapes ?? []).every((shape) => shape === '' || fits(shape)),
-		);
-	const iban = (shape: string) => MASKED_IBAN.test(shape.replace(/ /g, ''));
-	const {account, counterpartyAccount, balance} = answer;
-	const accountReadable =
-		account === null ||
-		('column' in account
-			? holds(account.column, iban)
-			: !!sample.masked.linesAbove
-					.find(({line}) => line === account.line)
-					?.cells.some((cell) => MASKED_IBAN_IN_TEXT.test(cell)));
-	const counterpartyReadable =
-		counterpartyAccount === null ||
-		holds(
-			counterpartyAccount,
-			(shape) =>
-				iban(shape) || MASKED_ACCOUNT_NUMBER.test(shape.replace(/ /g, '')) || MASKED_BIC_AND_IBAN.test(shape),
-		);
-	return {
-		...answer,
-		account: accountReadable ? account : null,
-		counterpartyAccount: counterpartyReadable ? counterpartyAccount : null,
-		balance: balance && sample.masked.columns[balance.column]?.sameValue ? null : balance,
-	};
-}
-
-const SINGLE_CURRENCY_SYMBOLS: ReadonlyMap<string, string> = new Map([
-	['€', 'EUR'],
-	['£', 'GBP'],
-	['zł', 'PLN'],
-	['Kč', 'CZK'],
-	['Ft', 'HUF'],
-	['₹', 'INR'],
-	['₺', 'TRY'],
-	['₽', 'RUB'],
-	['₴', 'UAH'],
-	['₪', 'ILS'],
-	['₦', 'NGN'],
-	['₫', 'VND'],
-	['฿', 'THB'],
-	['₸', 'KZT'],
-	['₾', 'GEL'],
-	['₼', 'AZN'],
-]);
-
-function currencyShown(code: string, masked: MaskedTable): boolean {
-	const sent = [
-		...(masked.header ?? []),
-		...masked.linesAbove.flatMap(({cells}) => cells),
-		...masked.rows.flat(),
-		...masked.linesBelow.flat(),
-		...masked.columns.flatMap(({shapes}) => shapes),
-	];
-	const tokens = [
-		code,
-		...[...SINGLE_CURRENCY_SYMBOLS].filter(([, symbolCode]) => symbolCode === code).map(([symbol]) => symbol),
-	];
-	return tokens.some((token) => {
-		const word = new RegExp(`(?<!\\p{L})${token}(?!\\p{L})`, 'u');
-		return sent.some((cell) => word.test(cell));
-	});
-}
-
-export function buildLayout(
-	proposed: LayoutAnswer,
-	sample: TableSample,
-	defaultCurrency: string,
-): {layout: unknown; currencyNeeded: boolean} | null {
-	const {shape} = sample;
-	const answer = withReadableAccounts(proposed, sample);
-	if (answer.currency && 'code' in answer.currency && !IMPORT_CURRENCY_CODES.has(answer.currency.code)) return null;
-	if (answer.currency && 'code' in answer.currency && !currencyShown(answer.currency.code, sample.masked)) {
-		answer.currency = null;
-	}
-	const datesWithoutYear = sample.masked.columns[answer.bookingDate]?.shapes.some((dateShape) =>
-		MASKED_DATE_WITHOUT_YEAR.test(dateShape),
-	);
-	const dates =
-		datesWithoutYear && answer.transactionDate !== null
-			? {bookingDate: answer.transactionDate, yearlessSettlementDate: answer.bookingDate}
-			: {
-					bookingDate: answer.bookingDate,
-					...(answer.transactionDate === null ? {} : {transactionDate: answer.transactionDate}),
-				};
-	return {
-		currencyNeeded: answer.currency === null,
-		layout: {
-			id: PROPOSED_LAYOUT_ID,
-			bank: PROPOSED_BANK,
-			recognize: sample.header ? {header: sample.header} : {columnCount: sample.columnCount},
-			...(shape.source === 'xlsx'
-				? {source: 'xlsx'}
-				: {delimiter: shape.delimiter, quote: shape.quote, encoding: shape.encoding}),
-			...(sample.skipBefore > 0 ? {skipBefore: sample.skipBefore} : {}),
-			...(sample.skipAfter > 0 ? {skipAfter: sample.skipAfter} : {}),
-			...(sample.endsWithLineBreak === null ? {} : {endsWithLineBreak: sample.endsWithLineBreak}),
-			decimalMark: answer.decimalMark,
-			amountStyle: {thousandsSeparator: answer.thousandsSeparator},
-			dateFormat: answer.dateFormat,
-			...(answer.account && 'column' in answer.account ? {accountIban: answer.account.column} : {}),
-			...(answer.account && 'line' in answer.account ? {accountIbanLine: answer.account.line} : {}),
-			...(!answer.account && proposed.account && 'column' in proposed.account
-				? {oneAccountColumn: proposed.account.column}
-				: {}),
-			currency: layoutCurrency(answer.currency, defaultCurrency),
-			...dates,
-			...(answer.valueDate === null ? {} : {valueDate: answer.valueDate}),
-			amount: layoutAmount(answer.amount),
-			...(answer.balance ? {balance: answer.balance} : {}),
-			...(answer.counterpartyName === null ? {} : {counterpartyName: answer.counterpartyName}),
-			...(answer.counterpartyAccount === null ? {} : {counterpartyIban: answer.counterpartyAccount}),
-			...(answer.pending === null ? {} : {pendingColumn: answer.pending}),
-			description: answer.description,
-			...(sample.textSpills &&
-			answer.amount.kind !== 'debitCredit' &&
-			answer.description.includes(sample.columnCount - 1)
-				? {textSpills: true}
-				: {}),
-			...(sample.continuationColumn === null ? {} : {continuationColumn: sample.continuationColumn}),
-		},
-	};
-}
-
-function layoutCurrency(currency: LayoutAnswer['currency'], defaultCurrency: string) {
-	if (currency === null) return {fixed: defaultCurrency};
-	if ('code' in currency) return {fixed: currency.code};
-	return {column: currency.column};
-}
-
-function layoutAmount(amount: LayoutAnswer['amount']) {
-	if (amount.kind === 'signed' || amount.kind === 'positiveOut') return amount;
-	if (amount.kind === 'direction') {
-		return {
-			kind: 'direction',
-			column: amount.column,
-			directionColumn: amount.directionColumn,
-			debit: amount.moneyOut,
-			credit: amount.moneyIn,
-		};
-	}
-	return {kind: 'debitCredit', debitColumn: amount.moneyOutColumn, creditColumn: amount.moneyInColumn};
-}
-
-export function mappingOf(layout: CsvLayout, header: readonly string[] | null): BankImportLayoutMapping {
-	const columns: BankImportLayoutColumn[] = [];
-	const add = (field: BankImportLayoutColumn['field'], column: number | undefined) => {
-		if (column !== undefined) columns.push({field, column: column + 1, header: header?.[column] || null});
-	};
-	const addByDirection = (field: BankImportLayoutColumn['field'], column: number | CsvByDirection | undefined) => {
-		if (typeof column !== 'object') return add(field, column);
-		for (const onlyFor of ['moneyIn', 'moneyOut'] as const) {
-			columns.push({field, column: column[onlyFor] + 1, header: header?.[column[onlyFor]] || null, onlyFor});
-		}
-	};
-	add('date', layout.bookingDate);
-	add('transactionDate', layout.transactionDate);
-	add('valueDate', layout.valueDate);
-	add('settlementDate', layout.yearlessSettlementDate);
-	const {amount} = layout;
-	if (amount.kind === 'debitCredit') {
-		add('moneyOut', amount.debitColumn);
-		add('moneyIn', amount.creditColumn);
-	} else {
-		add('amount', amount.column);
-		if (amount.kind === 'direction') add('direction', amount.directionColumn);
-	}
-	add('balance', layout.balance?.column);
-	if ('column' in layout.currency) add('currency', layout.currency.column);
-	add('account', layout.accountIban);
-	addByDirection('counterparty', layout.counterpartyName);
-	addByDirection('counterpartyAccount', layout.counterpartyIban);
-	for (const column of layout.description) add('description', column);
-	add('pending', layout.pendingColumn);
-	return {
-		columns,
-		amount: amount.kind,
-		direction: amount.kind === 'direction' ? {moneyOut: amount.debit, moneyIn: amount.credit} : null,
-		balance: layout.balance?.when ?? null,
-		accountLine: layout.accountIbanLine === undefined ? null : layout.accountIbanLine + 1,
-		dateFormat: layout.dateFormat,
-	};
-}
-
-function previewOf(statements: readonly NormalizedStatement[]): BankImportLayoutPreview {
-	return previewOfRows(
-		statements.flatMap((statement) => statement.rows),
-		[...new Set(statements.flatMap(({accountIban}) => (accountIban ? [accountIban] : [])))],
-	);
-}
-
-export function previewOfRows(rows: readonly NormalizedRow[], accounts: string[]): BankImportLayoutPreview {
-	const dates = rows.flatMap((row) => {
-		const date = dayOf(row);
-		return date ? [date] : [];
-	});
-	dates.sort();
-	const totals = new Map<string, {moneyIn: bigint; moneyOut: bigint; scale: number}>();
-	for (const row of rows) {
-		const amount = parseDecimal(row.amount, '.')!;
-		const total = totals.get(row.currency) ?? {moneyIn: 0n, moneyOut: 0n, scale: 2};
-		if (amount.units < 0n) total.moneyOut -= amount.units;
-		else total.moneyIn += amount.units;
-		total.scale = amountScale({units: 0n, scale: total.scale}, amount);
-		totals.set(row.currency, total);
-	}
-	return {
-		rowCount: rows.length,
-		dateFrom: dates[0] ?? null,
-		dateTo: dates.at(-1) ?? null,
-		firstRows: rows.slice(0, PREVIEW_FIRST_ROWS).map(previewRow),
-		lastRows: rows.slice(Math.max(PREVIEW_FIRST_ROWS, rows.length - PREVIEW_LAST_ROWS)).map(previewRow),
-		totals: [...totals.entries()].map(([currency, {moneyIn, moneyOut, scale}]) => ({
-			currency,
-			moneyIn: formatUnits(moneyIn, scale),
-			moneyOut: formatUnits(moneyOut, scale),
-		})),
-		accounts,
-	};
-}
-
-function dayOf(row: NormalizedRow): string | null {
-	return row.bookingDate ?? row.valueDate ?? row.transactionDate;
-}
-
-export function previewRow(row: NormalizedRow): BankImportLayoutPreviewRow {
-	return {
-		date: dayOf(row),
-		amount: row.amount,
-		currency: row.currency,
-		counterparty: row.counterpartyName,
-		description: row.description,
-		balanceAfter: row.balanceAfter,
-	};
 }

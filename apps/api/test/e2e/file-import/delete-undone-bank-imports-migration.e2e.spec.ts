@@ -1,8 +1,8 @@
 import {DataSource} from 'typeorm';
 
 import {DeleteUndoneBankImports20261210090000} from '@core/database/migrations/20261210090000-delete-undone-bank-imports';
-import {BankImportDoubtfulRow} from '@modules/file-import/bank-import-doubtful-row.entity';
-import {BankImport} from '@modules/file-import/bank-import.entity';
+import {BankImportDoubtfulRow} from '@modules/file-import/importing/bank-import-doubtful-row.entity';
+import {BankImport} from '@modules/file-import/importing/bank-import.entity';
 
 import {getApp} from '../../setup/e2e.setup';
 import {createOwner} from '../../utils/owner';

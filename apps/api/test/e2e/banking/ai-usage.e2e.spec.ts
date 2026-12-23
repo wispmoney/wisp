@@ -18,8 +18,8 @@ import {
 import {MerchantLogo} from '@modules/banking/merchant-logos/merchant-logo.entity';
 import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site-fetcher';
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
-import {LayoutMapper} from '@modules/file-import/mapper/layout-mapper';
-import {LayoutAnswer} from '@modules/file-import/mapper/layout-mapper.contract';
+import {LayoutMapper} from '@modules/file-import/saved-layouts/mapper/layout-mapper';
+import {LayoutAnswer} from '@modules/file-import/saved-layouts/mapper/layout-mapper.contract';
 
 import {camt053} from '../../fixtures/statement-file.fixture';
 import {

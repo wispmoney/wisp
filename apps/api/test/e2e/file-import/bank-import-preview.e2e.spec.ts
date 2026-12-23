@@ -2,7 +2,7 @@ import type {BankImportPreview, BankImportSummary} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 import {In} from 'typeorm';
 
-import {LayoutAnswer} from '@modules/file-import/mapper/layout-mapper.contract';
+import {LayoutAnswer} from '@modules/file-import/saved-layouts/mapper/layout-mapper.contract';
 
 import {CamtEntry, EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportMapperE2e} from '../../setup/e2e.setup';

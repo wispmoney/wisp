@@ -16,10 +16,10 @@ import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site
 import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 import {RecurringContinuationUnlink} from '@modules/banking/recurring/recurring-continuation-unlink.entity';
 import {EnableBankingClient} from '@modules/banking/sync/enable-banking.client';
-import {BankImportDoubtfulRow} from '@modules/file-import/bank-import-doubtful-row.entity';
-import {BankImportLayoutMiss} from '@modules/file-import/bank-import-layout-miss.entity';
-import {LayoutMapper} from '@modules/file-import/mapper/layout-mapper';
-import {LayoutAnswer} from '@modules/file-import/mapper/layout-mapper.contract';
+import {BankImportDoubtfulRow} from '@modules/file-import/importing/bank-import-doubtful-row.entity';
+import {BankImportLayoutMiss} from '@modules/file-import/saved-layouts/bank-import-layout-miss.entity';
+import {LayoutMapper} from '@modules/file-import/saved-layouts/mapper/layout-mapper';
+import {LayoutAnswer} from '@modules/file-import/saved-layouts/mapper/layout-mapper.contract';
 import {WebPushSender} from '@modules/notifications/web-push.sender';
 
 import {camt053} from '../../fixtures/statement-file.fixture';

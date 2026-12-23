@@ -1,8 +1,8 @@
 import {addDays, earlierDate, laterDate} from '@core/time/days';
 import {matchDay, matchText, matchTransactions} from '@modules/banking/transactions/bank-transaction-matcher';
 
-import {NormalizedRow, NormalizedStatement, StatementBalance, StatementFormat} from './parsers/parse-result';
-import {amountScale, formatUnits, parseDecimal} from './parsers/values/decimal';
+import {NormalizedRow, NormalizedStatement, StatementBalance, StatementFormat} from '../parsers/parse-result';
+import {amountScale, formatUnits, parseDecimal} from '../parsers/values/decimal';
 
 export type StatementGap = {from: string; to: string; amount: string};
 

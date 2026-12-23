@@ -1,12 +1,13 @@
-import {ANSWER, lines, propose} from '../../../../test/fixtures/proposed-layout.fixture';
-import {statementFile} from '../../../../test/utils/import-files';
-import {MAX_SAVED_LAYOUTS, MAX_SAVED_LAYOUT_BYTES, buildLayout} from './bank-import-layout.service';
+import {ANSWER, lines, propose} from '../../../../../test/fixtures/proposed-layout.fixture';
+import {statementFile} from '../../../../../test/utils/import-files';
+import {parseFile} from '../parsers/parse-file';
+import {validateCsvLayout} from '../parsers/tables/csv-layout';
+import {readCsvLayout} from '../parsers/tables/csv-layout-reader';
+import {sampleTable} from '../parsers/tables/table-sample';
+import {MAX_REQUEST_BYTES} from '../runner/parse-runner.protocol';
+import {MAX_SAVED_LAYOUTS, MAX_SAVED_LAYOUT_BYTES} from './bank-import-layout.service';
+import {buildLayout} from './layout-from-answer';
 import {LayoutAnswer, layoutAnswerSchema} from './mapper/layout-mapper.contract';
-import {parseFile} from './parsers/parse-file';
-import {validateCsvLayout} from './parsers/tables/csv-layout';
-import {readCsvLayout} from './parsers/tables/csv-layout-reader';
-import {sampleTable} from './parsers/tables/table-sample';
-import {MAX_REQUEST_BYTES} from './runner/parse-runner.protocol';
 
 const rowsOf = (proposed: ReturnType<typeof propose>) =>
 	proposed.rows?.map(({bookingDate, amount, description}) => [bookingDate, amount, description]);
