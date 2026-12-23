@@ -1,4 +1,6 @@
 import {jest} from '@jest/globals';
+import {Logger} from '@nestjs/common';
+import {getEventListeners} from 'node:events';
 
 import {BankingSyncService} from '@modules/banking/sync/banking-sync.service';
 import type {EnableBankingTransactionsResult} from '@modules/banking/sync/enable-banking.types';
@@ -11,13 +13,16 @@ import {
 	sampleBalances,
 	sampleTransactions,
 	synchronizeDue,
+	synchronizeFromBrowser,
 } from '../../utils/bank-provider';
 import {BankingRepositories, bankingRepositories} from '../../utils/banking-repositories';
 import {fetchedTransactions} from '../../utils/banking-utils';
+import {failRedisWrites} from '../../utils/redis-hold';
 import {withSyncLeaseRenewals} from '../../utils/sync-lease';
 import {holdRow, waitFor, waitForLocks} from '../../utils/wait-utils';
 
 const OTHER_OWNER = 'another-sync';
+const RENEWAL_FAILED = 'Bank connection mutation lock renewal failed; operation canceled.';
 const LOST_LEASE = {status: 503, code: 'wisp_busy'};
 
 describe('The lease of a running bank sync', () => {
@@ -86,6 +91,11 @@ describe('The lease of a running bank sync', () => {
 			}
 			expect(await sync).toMatchObject({status: 'SUCCEEDED'});
 			expect(await lease.owner()).toBeNull();
+			const warn = jest.spyOn(Logger.prototype, 'warn');
+			lease.renew();
+			await lease.owner();
+			await lease.owner();
+			expect(warn).not.toHaveBeenCalled();
 		});
 
 		expect(await transactionRows.countBy({bankAccountId: bankAccount.id})).toBe(5);
@@ -110,6 +120,117 @@ describe('The lease of a running bank sync', () => {
 		});
 
 		await expectNothingStored(connection.id, bankAccount.id);
+	});
+
+	it.each(['session check', 'balances'] as const)(
+		'asks the bank nothing more once a manual refresh loses it during the %s',
+		async (request) => {
+			const {owner, connection, bankAccount} = await connectBank(provider);
+			const warn = jest.spyOn(Logger.prototype, 'warn');
+
+			await withSyncLeaseRenewals(connection.id, async (lease) => {
+				const loseLease = async (signal?: AbortSignal) => {
+					await lease.giveTo(OTHER_OWNER);
+					lease.renew();
+					await aborted(signal!);
+				};
+				if (request === 'session check') {
+					provider.getSessionAccounts.mockImplementationOnce(async (_sessionId, signal) => {
+						await loseLease(signal);
+						return {status: 'AUTHORIZED', accountIds: [bankAccount.providerAccountId]};
+					});
+				} else {
+					provider.getAccountBalances.mockImplementationOnce(async (_accountId, signal) => {
+						await loseLease(signal);
+						return sampleBalances();
+					});
+				}
+
+				await expect(
+					synchronizeFromBrowser(owner.id, connection.id, new AbortController().signal),
+				).rejects.toMatchObject(LOST_LEASE);
+				expect(await lease.owner()).toBe(OTHER_OWNER);
+			});
+
+			expect(provider.getAccountBalances).toHaveBeenCalledTimes(request === 'session check' ? 0 : 1);
+			expect(provider.getAccountTransactions).not.toHaveBeenCalled();
+			await expectNothingStored(connection.id, bankAccount.id);
+			expect(warn.mock.calls.map(([message]) => String(message)).join('\n')).not.toContain('could not finish');
+		},
+	);
+
+	it('makes no request when a retry of one failed call loses it before the first', async () => {
+		const {connection, bankAccount} = await connectBank(provider);
+		await connectionRows.update(connection.id, {
+			syncRetryCalls: [{kind: 'balances', bankAccountId: bankAccount.id}],
+		});
+		const warn = jest.spyOn(Logger.prototype, 'warn');
+		const saveRun = syncRuns.save.bind(syncRuns);
+
+		await withSyncLeaseRenewals(connection.id, async (lease) => {
+			jest.spyOn(syncRuns, 'save').mockImplementationOnce(async (run) => {
+				const saved = await saveRun(run);
+				await lease.giveTo(OTHER_OWNER);
+				lease.renew();
+				await waitFor(
+					async () => warn.mock.calls.some(([message]) => message === RENEWAL_FAILED),
+					(lost) => lost,
+				);
+				return saved as never;
+			});
+
+			await expect(synchronizeDue(connection.id)).rejects.toMatchObject(LOST_LEASE);
+		});
+
+		expect(provider.getSessionAccounts).not.toHaveBeenCalled();
+		expect(provider.getAccountBalances).not.toHaveBeenCalled();
+		await expectNothingStored(connection.id, bankAccount.id);
+	});
+
+	it('stops being renewed once the client of a manual refresh disconnects, and is released when the bank answers', async () => {
+		const {owner, connection, bankAccount} = await connectBank(provider);
+		const fetching = holdTransactions(async () => fetchedTransactions(sampleTransactions('disconnected'), 1));
+		const client = new AbortController();
+
+		await withSyncLeaseRenewals(connection.id, async (lease) => {
+			const refresh = synchronizeFromBrowser(owner.id, connection.id, client.signal).catch(
+				(error: unknown) => error,
+			);
+			try {
+				await fetching.reached;
+				client.abort();
+				await lease.expireIn(60);
+				lease.renew();
+				expect(await lease.remainingSeconds()).toBeLessThanOrEqual(60);
+			} finally {
+				fetching.release();
+			}
+			expect(await refresh).toMatchObject({status: 408, code: 'sync_failed'});
+			expect(await lease.owner()).toBeNull();
+		});
+
+		expect(await transactionRows.countBy({bankAccountId: bankAccount.id})).toBe(0);
+		expect((await syncRuns.findOneByOrFail({bankConnection: {id: connection.id}})).failures).toEqual([
+			expect.objectContaining({kind: 'cancelled', code: 'request_aborted'}),
+		]);
+	});
+
+	it('reports the finished run and logs a warning when it cannot be released', async () => {
+		const {owner, connection} = await connectBank(provider);
+		const client = new AbortController();
+		const warn = jest.spyOn(Logger.prototype, 'warn');
+
+		await withSyncLeaseRenewals(connection.id, async (lease) => {
+			failRedisWrites((written) => written.includes("'del'") && written.includes(connection.id));
+
+			expect(await synchronizeFromBrowser(owner.id, connection.id, client.signal)).toMatchObject({
+				status: 'SUCCEEDED',
+			});
+			expect(await lease.owner()).not.toBeNull();
+		});
+
+		expect(warn).toHaveBeenCalledWith('Bank synchronization lock release failed.');
+		expect(getEventListeners(client.signal, 'abort')).toEqual([]);
 	});
 
 	it('stores nothing when a sync loses it while the run writes', async () => {

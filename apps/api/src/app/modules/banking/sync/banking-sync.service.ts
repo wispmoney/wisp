@@ -67,6 +67,49 @@ import {
 	unsavedRunConnectionUpdate,
 } from './sync-run-outcome';
 
+type SyncLock = {
+	lease: BankingConnectionLock;
+	cancellableLease: BankingConnectionLock;
+	release: () => Promise<void>;
+};
+
+type PreparedSync = {
+	accountId: Account['id'];
+	connection: BankConnection;
+	providerSessionId: string;
+	psu?: EnableBankingPsuContext;
+	requestSignal?: AbortSignal;
+	lock: SyncLock;
+};
+
+type ClaimedRun = {
+	reached: 'claimed';
+	syncStartedAt: Date;
+	evidence: SyncRunEvidence & {calls: SyncCall[]};
+};
+
+type StartedRun = Omit<ClaimedRun, 'reached'> & {reached: 'started'; run: BankSyncRun};
+
+type SyncProgress = {reached: 'prepared'} | ClaimedRun | StartedRun | {reached: 'saved'; run: BankSyncRun};
+
+type UnsavedProgress = Exclude<SyncProgress, {reached: 'saved'}>;
+
+type SyncPlan = {
+	bankAccounts: BankAccount[];
+	requestedFrom: string | null;
+	requestedTo: string;
+	retryCalls: BankSyncRetryCall[] | null;
+	pendingStarts: ReadonlyMap<string, string>;
+};
+
+type AccountFetchRequest = Pick<SyncPlan, 'bankAccounts' | 'requestedTo' | 'pendingStarts' | 'retryCalls'> & {
+	connectionId: BankConnection['id'];
+	providerSessionId: string;
+	lockLease: BankingConnectionLock;
+	calls: SyncCall[];
+	psu?: EnableBankingPsuContext;
+};
+
 type AccountFetchResult = {
 	bankAccount: BankAccount;
 	balances: EnableBankingBalance[];
@@ -88,6 +131,8 @@ type PersistSyncResult = {
 	transactionsAdded: number;
 	change: RecordedBankFetch['change'];
 };
+
+type SavedRun = PersistSyncResult & {outcome: SyncRunOutcome};
 
 @Injectable()
 export class BankingSyncService {
@@ -151,175 +196,233 @@ export class BankingSyncService {
 		psu?: EnableBankingPsuContext,
 		requestSignal?: AbortSignal,
 	): Promise<BankSyncRunResponse | null> {
+		const lock = await this.takeLock(connectionId, requestSignal);
+		try {
+			const sync = await this.prepareSync(accountId, connectionId, lock, psu, requestSignal);
+			if (!sync) return null;
+			return await this.runPreparedSync(sync);
+		} finally {
+			await lock.release();
+		}
+	}
+
+	private async runPreparedSync(sync: PreparedSync): Promise<BankSyncRunResponse> {
+		const {accountId, connection} = sync;
+		let progress: SyncProgress = {reached: 'prepared'};
+		try {
+			const claimed = (progress = await this.claimConnection(sync));
+			await this.finishInterruptedRuns(connection.id, claimed.syncStartedAt);
+			const plan = await this.planFetch(sync);
+			const started = (progress = await this.startRun(sync, claimed, plan));
+			const fetchResult = await this.fetchFromBank(sync, started, plan);
+			const saved = await this.saveRun(sync, started, plan, fetchResult);
+			progress = {reached: 'saved', run: started.run};
+			this.logFailures(started.run.id, connection.id, saved.outcome.run.status, saved.outcome.run.failures);
+			await this.derivedDataRefresh.refresh(accountId, saved.change);
+			return await this.reportRun(started.run, saved);
+		} catch (error) {
+			await this.recordFailure(sync, progress, error);
+			if (error instanceof WispError) throw error;
+			throw connectionError(500, 'sync_not_saved');
+		}
+	}
+
+	private async takeLock(connectionId: BankConnection['id'], requestSignal?: AbortSignal): Promise<SyncLock> {
 		const lease = await this.connectionLockService.acquire(connectionId);
 		const stopRenewal = () => lease.stop();
 		requestSignal?.addEventListener('abort', stopRenewal, {once: true});
-		const lockLease: BankingConnectionLock = {
-			...lease,
-			signal: requestSignal ? AbortSignal.any([lease.signal, requestSignal]) : lease.signal,
-			assertHealthy: () => {
-				lease.assertHealthy();
-				if (requestSignal?.aborted) throw connectionError(408, 'sync_failed');
+		return {
+			lease,
+			cancellableLease: {
+				...lease,
+				signal: requestSignal ? AbortSignal.any([lease.signal, requestSignal]) : lease.signal,
+				assertHealthy: () => {
+					lease.assertHealthy();
+					if (requestSignal?.aborted) throw connectionError(408, 'sync_failed');
+				},
+			},
+			release: async () => {
+				requestSignal?.removeEventListener('abort', stopRenewal);
+				lease.stop();
+				try {
+					await lease.release();
+				} catch {
+					this.logger.warn('Bank synchronization lock release failed.');
+				}
 			},
 		};
+	}
 
+	private async prepareSync(
+		accountId: Account['id'],
+		connectionId: BankConnection['id'],
+		lock: SyncLock,
+		psu?: EnableBankingPsuContext,
+		requestSignal?: AbortSignal,
+	): Promise<PreparedSync | null> {
+		const {cancellableLease} = lock;
+		cancellableLease.assertHealthy();
+		const connection = await findOwnedConnection(this.bankConnectionRepository, accountId, connectionId);
+		if (!psu && !this.isAutomaticSyncEligible(connection)) return null;
+		const providerSessionId = await this.validateConnection(connection, cancellableLease);
+		const prepared = {accountId, connection, providerSessionId, requestSignal, lock};
+		if (!psu) return prepared;
+
+		const now = Date.now();
+		this.refuseDuringCooldown(connection, now);
+		if (this.syncedRecently(connection, now)) return null;
+		return {...prepared, psu: await this.resolveManualPsuContext(connection, psu, cancellableLease.signal)};
+	}
+
+	private refuseDuringCooldown({syncStatus, nextSyncAt}: BankConnection, now: number): void {
+		if (syncStatus === BANK_SYNC_STATUSES.RATE_LIMITED && nextSyncAt && nextSyncAt.getTime() > now) {
+			throw bankingSyncCooldown(Math.ceil((nextSyncAt.getTime() - now) / 1000));
+		}
+	}
+
+	private syncedRecently({lastSyncedAt}: BankConnection, now: number): boolean {
+		return lastSyncedAt !== null && now - lastSyncedAt.getTime() < BANKING_FOREGROUND_REFRESH_MIN_INTERVAL_MS;
+	}
+
+	private async claimConnection({connection, lock}: PreparedSync): Promise<ClaimedRun> {
+		lock.cancellableLease.assertHealthy();
+		const syncStartedAt = new Date();
+		const claimResult = await this.bankConnectionRepository.update(
+			{
+				id: connection.id,
+				status: BANK_CONNECTION_STATUSES.AUTHORIZED,
+				providerSessionId: connection.providerSessionId as string,
+			},
+			{syncStatus: BANK_SYNC_STATUSES.RUNNING, syncStartedAt},
+		);
+		if (claimResult.affected === 0) throw new BankingSyncOwnershipLostError();
+		return {reached: 'claimed', syncStartedAt, evidence: {calls: []}};
+	}
+
+	private async planFetch({accountId, connection, psu, lock}: PreparedSync): Promise<SyncPlan> {
+		lock.cancellableLease.assertHealthy();
+		const bankAccounts = await this.bankAccountRepository.find({
+			where: {bankConnection: {id: connection.id}},
+			order: {createdAt: 'ASC', id: 'ASC'},
+		});
+		const requestedTo = dateInAppTimeZone(new Date());
+		const retryCalls = psu ? null : connection.syncRetryCalls;
+		const pendingStarts = await this.bankTransactionPersistenceService.findPendingTransactionStarts(
+			this.dataSource.getRepository(BankTransaction),
+			accountId,
+			bankAccounts.map(({id}) => id),
+		);
+		const requestedFrom = this.getRequestedFrom(bankAccounts, retryCalls, requestedTo, pendingStarts);
+		return {bankAccounts, requestedFrom, requestedTo, retryCalls, pendingStarts};
+	}
+
+	private async startRun(
+		{connection}: PreparedSync,
+		claimed: ClaimedRun,
+		{requestedFrom, requestedTo}: SyncPlan,
+	): Promise<StartedRun> {
+		const run = await this.bankSyncRunRepository.save(
+			this.bankSyncRunRepository.create({
+				bankConnection: {id: connection.id},
+				status: BANK_SYNC_STATUSES.RUNNING,
+				requestedFrom,
+				requestedTo,
+			}),
+		);
+		return {...claimed, reached: 'started', run};
+	}
+
+	private async fetchFromBank(
+		{connection, providerSessionId, psu, lock}: PreparedSync,
+		{run, evidence}: StartedRun,
+		{bankAccounts, requestedTo, pendingStarts, retryCalls}: SyncPlan,
+	): Promise<SyncFetchResult> {
+		const lockLease = lock.cancellableLease;
 		try {
+			return await this.fetchAccounts({
+				connectionId: connection.id,
+				bankAccounts,
+				providerSessionId,
+				requestedTo,
+				pendingStarts,
+				retryCalls,
+				lockLease,
+				calls: evidence.calls,
+				psu,
+			});
+		} catch (error) {
 			lockLease.assertHealthy();
-			const connection = await findOwnedConnection(this.bankConnectionRepository, accountId, connectionId);
-			if (!psu && !this.isAutomaticSyncEligible(connection)) return null;
-			const providerSessionId = await this.validateConnection(connection, lockLease);
-			if (psu) {
-				const now = Date.now();
-				if (
-					connection.syncStatus === BANK_SYNC_STATUSES.RATE_LIMITED &&
-					connection.nextSyncAt &&
-					connection.nextSyncAt.getTime() > now
-				) {
-					throw bankingSyncCooldown(Math.ceil((connection.nextSyncAt.getTime() - now) / 1000));
-				}
-				if (
-					connection.lastSyncedAt &&
-					now - connection.lastSyncedAt.getTime() < BANKING_FOREGROUND_REFRESH_MIN_INTERVAL_MS
-				) {
-					return null;
-				}
-				psu = await this.resolveManualPsuContext(connection, psu, lockLease.signal);
+			this.logger.warn(`Bank synchronization run ${run.id} failed unexpectedly: ${safeErrorStack(error)}`);
+			evidence.fetchError = error;
+			return {
+				accounts: [],
+				knownAccounts: bankAccounts,
+				authoritativeAccountIds: null,
+				fetchedThrough: requestedTo,
+			};
+		}
+	}
+
+	private async saveRun(
+		{accountId, connection, lock}: PreparedSync,
+		{run, evidence, syncStartedAt}: StartedRun,
+		{retryCalls}: SyncPlan,
+		fetchResult: SyncFetchResult,
+	): Promise<SavedRun> {
+		lock.cancellableLease.assertHealthy();
+		const finishedAt = new Date();
+		const outcome = decideSyncRunOutcome(evidence, retryCalls !== null, connection, {
+			finishedAt,
+			backgroundIntervalMs: this.getBackgroundIntervalMs(),
+		});
+		try {
+			const persisted = await this.persistSync(
+				connection,
+				lock.lease,
+				run,
+				fetchResult,
+				outcome,
+				finishedAt,
+				syncStartedAt,
+			);
+			return {...persisted, outcome};
+		} catch (error) {
+			await this.derivedDataRefresh.refresh(accountId, {kind: 'failed-sync-write'});
+			throw error;
+		}
+	}
+
+	private async reportRun(run: BankSyncRun, {transactionsAdded, outcome}: SavedRun): Promise<BankSyncRunResponse> {
+		const completedRun = await this.bankSyncRunRepository.findOneBy({id: run.id});
+		if (!completedRun) throw new BankingSyncOwnershipLostError();
+		return this.toSyncRunResponse(completedRun, transactionsAdded, outcome.rateLimit);
+	}
+
+	private async recordFailure(
+		{connection, requestSignal}: PreparedSync,
+		progress: SyncProgress,
+		error: unknown,
+	): Promise<void> {
+		if (progress.reached === 'saved') {
+			this.logger.warn(
+				`Bank synchronization run ${progress.run.id} could not be reported: ${safeErrorStack(error)}`,
+			);
+			return;
+		}
+		const cancelled = requestSignal?.aborted === true;
+		if (!cancelled && !(error instanceof WispError)) {
+			this.logger.warn(
+				`Bank synchronization${progress.reached === 'started' ? ` run ${progress.run.id}` : ''} for connection ${connection.id} could not finish: ${safeErrorStack(error)}`,
+			);
+		}
+		try {
+			if (cancelled) {
+				await this.markCancelledRefresh(connection, progress);
+			} else {
+				await this.markUnsavedRun(connection.id, progress, error);
 			}
-			let run: BankSyncRun | undefined;
-			let syncStartedAt: Date | undefined;
-			const evidence: SyncRunEvidence & {calls: SyncCall[]} = {calls: []};
-			let committed = false;
-
-			try {
-				lockLease.assertHealthy();
-				const startedAt = new Date();
-				const claimResult = await this.bankConnectionRepository.update(
-					{
-						id: connection.id,
-						status: BANK_CONNECTION_STATUSES.AUTHORIZED,
-						providerSessionId: connection.providerSessionId as string,
-					},
-					{syncStatus: BANK_SYNC_STATUSES.RUNNING, syncStartedAt: startedAt},
-				);
-				if (claimResult.affected === 0) throw new BankingSyncOwnershipLostError();
-				syncStartedAt = startedAt;
-				await this.finishInterruptedRuns(connection.id, startedAt);
-				lockLease.assertHealthy();
-
-				const bankAccounts = await this.bankAccountRepository.find({
-					where: {bankConnection: {id: connection.id}},
-					order: {createdAt: 'ASC', id: 'ASC'},
-				});
-				const requestedTo = dateInAppTimeZone(new Date());
-				const retryCalls = psu ? null : connection.syncRetryCalls;
-				const pendingStarts = await this.bankTransactionPersistenceService.findPendingTransactionStarts(
-					this.dataSource.getRepository(BankTransaction),
-					accountId,
-					bankAccounts.map(({id}) => id),
-				);
-				const requestedFrom = this.getRequestedFrom(bankAccounts, retryCalls, requestedTo, pendingStarts);
-
-				run = await this.bankSyncRunRepository.save(
-					this.bankSyncRunRepository.create({
-						bankConnection: {id: connection.id},
-						status: BANK_SYNC_STATUSES.RUNNING,
-						requestedFrom,
-						requestedTo,
-					}),
-				);
-
-				let fetchResult: SyncFetchResult;
-				try {
-					fetchResult = await this.fetchAccounts(
-						connection.id,
-						bankAccounts,
-						providerSessionId,
-						requestedTo,
-						pendingStarts,
-						retryCalls,
-						lockLease,
-						evidence.calls,
-						psu,
-					);
-				} catch (error) {
-					lockLease.assertHealthy();
-					this.logger.warn(
-						`Bank synchronization run ${run.id} failed unexpectedly: ${safeErrorStack(error)}`,
-					);
-					evidence.fetchError = error;
-					fetchResult = {
-						accounts: [],
-						knownAccounts: bankAccounts,
-						authoritativeAccountIds: null,
-						fetchedThrough: requestedTo,
-					};
-				}
-				lockLease.assertHealthy();
-
-				const finishedAt = new Date();
-				const outcome = decideSyncRunOutcome(evidence, retryCalls !== null, connection, {
-					finishedAt,
-					backgroundIntervalMs: this.getBackgroundIntervalMs(),
-				});
-				let persistenceResult: PersistSyncResult;
-				try {
-					persistenceResult = await this.persistSync(
-						connection,
-						lease,
-						run,
-						fetchResult,
-						outcome,
-						finishedAt,
-						syncStartedAt,
-					);
-				} catch (error) {
-					await this.derivedDataRefresh.refresh(accountId, {kind: 'failed-sync-write'});
-					throw error;
-				}
-				committed = true;
-				this.logFailures(run.id, connection.id, outcome.run.status, outcome.run.failures);
-				await this.derivedDataRefresh.refresh(accountId, persistenceResult.change);
-
-				const completedRun = await this.bankSyncRunRepository.findOneBy({id: run.id});
-				if (!completedRun) throw new BankingSyncOwnershipLostError();
-
-				return this.toSyncRunResponse(completedRun, persistenceResult.transactionsAdded, outcome.rateLimit);
-			} catch (error) {
-				if (committed) {
-					this.logger.warn(
-						`Bank synchronization run ${run?.id} could not be reported: ${safeErrorStack(error)}`,
-					);
-				} else {
-					const cancelled = requestSignal?.aborted === true;
-					if (!cancelled && !(error instanceof WispError)) {
-						this.logger.warn(
-							`Bank synchronization${run ? ` run ${run.id}` : ''} for connection ${connection.id} could not finish: ${safeErrorStack(error)}`,
-						);
-					}
-					try {
-						if (cancelled) {
-							await this.markCancelledRefresh(connection, evidence, run?.id, syncStartedAt);
-						} else {
-							await this.markUnsavedRun(connection.id, evidence, error, run?.id, syncStartedAt);
-						}
-					} catch (failureError) {
-						this.logger.warn(
-							`Bank synchronization failure could not be recorded: ${safeErrorName(failureError)}`,
-						);
-					}
-				}
-
-				if (error instanceof WispError) throw error;
-				throw connectionError(500, 'sync_not_saved');
-			}
-		} finally {
-			requestSignal?.removeEventListener('abort', stopRenewal);
-			lockLease.stop();
-			try {
-				await lockLease.release();
-			} catch {
-				this.logger.warn('Bank synchronization lock release failed.');
-			}
+		} catch (failureError) {
+			this.logger.warn(`Bank synchronization failure could not be recorded: ${safeErrorName(failureError)}`);
 		}
 	}
 
@@ -430,17 +533,17 @@ export class BankingSyncService {
 		return (starts as string[]).sort()[0];
 	}
 
-	private async fetchAccounts(
-		connectionId: BankConnection['id'],
-		bankAccounts: BankAccount[],
-		providerSessionId: string,
-		today: string,
-		pendingStarts: ReadonlyMap<string, string>,
-		retryCalls: BankSyncRetryCall[] | null,
-		lockLease: BankingConnectionLock,
-		calls: SyncCall[],
-		psu?: EnableBankingPsuContext,
-	): Promise<SyncFetchResult> {
+	private async fetchAccounts({
+		connectionId,
+		bankAccounts,
+		providerSessionId,
+		requestedTo,
+		pendingStarts,
+		retryCalls,
+		lockLease,
+		calls,
+		psu,
+	}: AccountFetchRequest): Promise<SyncFetchResult> {
 		const accounts: AccountFetchResult[] = [];
 		let authoritativeAccountIds: Set<string> | null = null;
 		const stopped = () => syncRunStopped(calls);
@@ -497,7 +600,11 @@ export class BankingSyncService {
 			let balancesSucceeded = false;
 			let transactionsSucceeded = false;
 			let transactionsComplete = false;
-			const fetchOptions = this.getTransactionFetchOptions(bankAccount, today, pendingStarts.get(bankAccount.id));
+			const fetchOptions = this.getTransactionFetchOptions(
+				bankAccount,
+				requestedTo,
+				pendingStarts.get(bankAccount.id),
+			);
 
 			if (fetchBalances) {
 				try {
@@ -559,7 +666,7 @@ export class BankingSyncService {
 			lockLease.assertHealthy();
 		}
 
-		return {accounts, knownAccounts: bankAccounts, authoritativeAccountIds, fetchedThrough: today};
+		return {accounts, knownAccounts: bankAccounts, authoritativeAccountIds, fetchedThrough: requestedTo};
 	}
 
 	private async persistSync(
@@ -702,34 +809,31 @@ export class BankingSyncService {
 		}
 	}
 
-	private async markCancelledRefresh(
-		connection: BankConnection,
-		evidence: SyncRunEvidence,
-		runId?: string,
-		syncStartedAt?: Date,
-	): Promise<void> {
-		const outcome = decideCancelledRunOutcome(evidence, connection, {
+	private async markCancelledRefresh(connection: BankConnection, progress: UnsavedProgress): Promise<void> {
+		if (progress.reached === 'prepared') return;
+		const outcome = decideCancelledRunOutcome(progress.evidence, connection, {
 			finishedAt: new Date(),
 			backgroundIntervalMs: this.getBackgroundIntervalMs(),
 		});
-		await this.recordUnfinishedRun(connection.id, outcome.run, runId);
-		if (!syncStartedAt) return;
+		if (progress.reached === 'started') {
+			await this.recordUnfinishedRun(connection.id, outcome.run, progress.run.id);
+		}
 		await this.bankConnectionRepository.update(
-			{id: connection.id, syncStatus: BANK_SYNC_STATUSES.RUNNING, syncStartedAt},
+			{id: connection.id, syncStatus: BANK_SYNC_STATUSES.RUNNING, syncStartedAt: progress.syncStartedAt},
 			outcome.connection,
 		);
 	}
 
-	private async markUnsavedRun(
-		connectionId: string,
-		evidence: SyncRunEvidence,
-		error: unknown,
-		runId?: string,
-		syncStartedAt?: Date,
-	): Promise<void> {
-		await this.recordUnfinishedRun(connectionId, decideUnsavedRun(evidence, error), runId);
-		if (!syncStartedAt) return;
-		const connectionCriteria = {id: connectionId, syncStatus: BANK_SYNC_STATUSES.RUNNING, syncStartedAt};
+	private async markUnsavedRun(connectionId: string, progress: UnsavedProgress, error: unknown): Promise<void> {
+		if (progress.reached === 'prepared') return;
+		if (progress.reached === 'started') {
+			await this.recordUnfinishedRun(connectionId, decideUnsavedRun(progress.evidence, error), progress.run.id);
+		}
+		const connectionCriteria = {
+			id: connectionId,
+			syncStatus: BANK_SYNC_STATUSES.RUNNING,
+			syncStartedAt: progress.syncStartedAt,
+		};
 		const connection = await this.bankConnectionRepository.findOne({where: connectionCriteria});
 		if (!connection) return;
 		await this.bankConnectionRepository.update(
@@ -741,8 +845,7 @@ export class BankingSyncService {
 		);
 	}
 
-	private async recordUnfinishedRun(connectionId: string, run: SyncRunUpdate, runId?: string): Promise<void> {
-		if (!runId) return;
+	private async recordUnfinishedRun(connectionId: string, run: SyncRunUpdate, runId: string): Promise<void> {
 		this.logFailures(runId, connectionId, run.status, run.failures);
 		await this.bankSyncRunRepository.update(
 			{id: runId, status: BANK_SYNC_STATUSES.RUNNING},
