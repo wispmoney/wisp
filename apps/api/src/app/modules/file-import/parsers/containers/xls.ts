@@ -124,8 +124,8 @@ function readCells(type: number, data: Buffer, texts: readonly string[]): Workbo
 			return [numberCell(shortNumber(data, 6))];
 		case SHORT_NUMBERS:
 			return shortNumbers(data).map(numberCell);
-		// apps/api/docs/file-import-formats.md, "Statement file formats": a workbook cell that is neither text nor a
-		// number refuses the file.
+		// apps/api/docs/file-import-tables.md, "Workbooks and web page tables": a workbook cell that is neither text
+		// nor a number refuses the file.
 		case FORMULA:
 		case TRUTH_OR_ERROR:
 		case FORMATTED_TEXT:

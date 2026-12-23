@@ -161,8 +161,8 @@ function parseStatement(statement: RawStatement): NormalizedStatement {
 	};
 }
 
-// apps/api/docs/file-import-formats.md, "Statement file formats": the BIC comes only from a SWIFT header or a BIC line
-// over `940`, since a bank's name can look like a BIC.
+// apps/api/docs/file-import-formats.md, "MT940": the BIC comes only from a SWIFT header or a BIC line over `940`, since
+// a bank's name can look like a BIC.
 function headerBic(header: readonly string[]): string | null {
 	const text = header.join('');
 	const swift = OUTPUT_HEADER.exec(text)?.[1] ?? BASIC_HEADER.exec(text)?.[1];

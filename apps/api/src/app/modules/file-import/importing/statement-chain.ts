@@ -57,7 +57,7 @@ export function joinStatements(statements: readonly NormalizedStatement[]): Join
 	return {rows, newestFirst: newestFirstByStatement.flat(), repeated, gaps, closingBalance};
 }
 
-// apps/api/docs/file-import-formats.md, "Statement file formats": rows of these formats are read oldest first.
+// apps/api/docs/file-import-formats.md, "Row order and direction": rows of these formats are read oldest first.
 const OLDEST_FIRST_FORMATS: ReadonlySet<StatementFormat> = new Set([
 	'revolutCsv',
 	'revolutXlsx',

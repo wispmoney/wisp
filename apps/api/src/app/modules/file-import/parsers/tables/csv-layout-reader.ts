@@ -82,8 +82,8 @@ const STYLED_AMOUNT =
 /** IBAN: statements print one above the table grouped in blocks of four, or compact. */
 const IBAN_IN_TEXT = /\b[A-Z]{2}\d{2}(?:(?: [A-Z0-9]{4}){2,7}(?: [A-Z0-9]{1,4})?|[A-Z0-9]{11,30})\b/g;
 
-// apps/api/docs/file-import-formats.md, "Statement file formats": a counterparty cell holding a BIC, a space and an
-// IBAN is read as that IBAN.
+// apps/api/docs/file-import-tables.md, "Columns and cells": a counterparty cell holding a BIC, a space and an IBAN is
+// read as that IBAN.
 const BIC_AND_IBAN = /^[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?\s+([A-Z]{2}\d{2}[A-Z0-9]{11,30})$/;
 
 class RowProblem extends Error {}

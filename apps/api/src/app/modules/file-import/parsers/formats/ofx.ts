@@ -80,8 +80,7 @@ function decode(bytes: Uint8Array): string {
  * (SGML leaves have none). An end tag closes the element it names and every element opened after it; aggregates
  * always have an end tag.
  */
-// apps/api/docs/file-import-formats.md, "Statement file formats": the statement's end tag closes an unclosed
-// `BANKTRANLIST`.
+// apps/api/docs/file-import-formats.md, "OFX": the statement's end tag closes an unclosed `BANKTRANLIST`.
 function parseOfxTree(text: string): OfxElement {
 	const start = /<OFX\s*>/i.exec(text);
 	if (!start) throw new ParseRefusal('unsupported_format');
