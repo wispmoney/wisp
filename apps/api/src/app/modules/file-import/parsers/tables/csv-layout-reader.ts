@@ -180,7 +180,7 @@ function attemptLayout(source: TableSource, layout: CsvLayout, policy: ReadPolic
 	const skipAfter = layout.skipAfter ?? 0;
 	const refuseSkipped = (records: readonly TableCell[][]): Attempt =>
 		closingLineIsCut(source, records, layout, policy) ? {lostEnd: true} : {skipsRows: true};
-	const countPending = (read: CsvLayoutRead): CsvLayoutRead => {
+	const withPendingCounted = (read: CsvLayoutRead): CsvLayoutRead => {
 		if (read.statements.length > 0) read.statements[0].entriesSkipped += source.pendingRows(layout);
 		return read;
 	};
@@ -216,7 +216,7 @@ function attemptLayout(source: TableSource, layout: CsvLayout, policy: ReadPolic
 		const read = records && readTable(records, start, layout, policy);
 		if (read === 'severalAccounts') return {severalAccounts: true};
 		if (records && lostItsEnd(source, records, start, layout, policy, read)) return {lostEnd: true};
-		return read ? {read: countPending(read)} : {nearMiss: layout.id};
+		return read ? {read: withPendingCounted(read)} : {nearMiss: layout.id};
 	}
 	const first = (workbook ? source.records(layout) : source.head(layout, skipBefore + 1))?.[skipBefore];
 	if (!first) return null;
@@ -230,7 +230,7 @@ function attemptLayout(source: TableSource, layout: CsvLayout, policy: ReadPolic
 	if (read === 'severalAccounts')
 		return policy.headerlessSeveralAccounts === 'refused' ? {severalAccounts: true} : null;
 	if (lostItsEnd(source, records, skipBefore, layout, policy, read)) return {lostEnd: true};
-	return read ? {read: countPending(read)} : null;
+	return read ? {read: withPendingCounted(read)} : null;
 }
 
 function withSpilledText(records: TableCell[][] | null, start: number, layout: CsvLayout): TableCell[][] | null {

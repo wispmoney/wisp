@@ -647,7 +647,11 @@ describe('parseFile', () => {
 		];
 		const LISTS = [
 			{pending: 'no list', rows: BOOKED, skipped: 0},
-			{pending: 'an empty list', rows: list(), skipped: 0},
+			{
+				pending: 'an empty list',
+				rows: [...list().slice(0, -1), ['Total Movimientos Espera', null, 0]],
+				skipped: 0,
+			},
 			{pending: 'one payment', rows: list(PENDING[0]), skipped: 1},
 			{pending: 'several payments and no total', rows: list(...PENDING).slice(0, -1), skipped: 3},
 			{pending: 'several payments', rows: list(...PENDING), skipped: 3},
@@ -685,6 +689,26 @@ describe('parseFile', () => {
 				);
 			},
 		);
+
+		it('finds the delimiter of a file with decimal commas whose list is longer than its table', () => {
+			const pending = Array.from({length: 9}, (_, day) => `${day + 14}/11/2026;BAR;-${day + 1},50`);
+			const lines = [
+				'FECHA;COMERCIO/CAJERO;IMPORTE',
+				'02/11/2026;TIENDA EJEMPLO;-27,45',
+				'05/11/2026;CAFETERÍA EJEMPLO;-4,50',
+				'MOVIMIENTOS PENDIENTES',
+				'FECHA;COMERCIO/CAJERO;IMPORTE',
+				...pending,
+				'Total Movimientos Espera;;-49,50',
+				'',
+			];
+
+			expect(sampleTable(Buffer.from(lines.join('\n')))).toMatchObject({
+				shape: {delimiter: ';'},
+				rowCount: 2,
+				skipAfter: 0,
+			});
+		});
 
 		it.each([
 			{name: 'has no title', rows: [...BOOKED, HEADER, ...PENDING, TOTAL]},

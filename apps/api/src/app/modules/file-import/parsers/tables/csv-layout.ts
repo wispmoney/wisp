@@ -54,7 +54,7 @@ export type CsvByDirection = {moneyIn: number; moneyOut: number};
 
 export type BalanceLine = keyof typeof BALANCE_LINE_TEXTS;
 
-function wordsOf(value: string): string {
+function foldedText(value: string): string {
 	return value
 		.replace(/[^\p{L}\p{N}]+/gu, ' ')
 		.trim()
@@ -62,13 +62,13 @@ function wordsOf(value: string): string {
 }
 
 export function balanceLineOf(value: string): BalanceLine | null {
-	const text = wordsOf(value);
+	const text = foldedText(value);
 	const lines: readonly BalanceLine[] = ['opening', 'closing'];
 	return lines.find((line) => BALANCE_LINE_TEXTS[line].has(text)) ?? null;
 }
 
 export function titlesPendingTable(value: string): boolean {
-	return PENDING_TABLE_TITLES.has(wordsOf(value));
+	return PENDING_TABLE_TITLES.has(foldedText(value));
 }
 
 export function isPendingWord(value: string): boolean {

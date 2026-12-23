@@ -264,19 +264,21 @@ function textTable(bytes: Uint8Array): FoundTable | null {
 	let best: (FoundTable & {length: number; columns: number}) | null = null;
 	for (const quote of ['"', "'"] as const) {
 		for (const delimiter of CSV_DELIMITERS) {
-			let records: string[][];
+			let lines: string[][];
 			try {
-				records = withoutPendingTable(withoutEmptyLines(readCsv(text, {delimiter, quote}))).records;
+				lines = withoutEmptyLines(readCsv(text, {delimiter, quote}));
 			} catch {
 				continue;
 			}
-			if (splitsQuotedCells(records, delimiter, quote) || joinsQuotedCells(records, delimiter, quote)) continue;
+			if (splitsQuotedCells(lines, delimiter, quote) || joinsQuotedCells(lines, delimiter, quote)) continue;
+			let {records} = withoutPendingTable(lines);
+			const pendingLines = lines.length - records.length;
 			const spilled = delimiter === ',' ? null : withSpilledText(records);
 			if (spilled) records = spilled;
 			const run = longestRun(records);
 			if (!run) continue;
 			const columns = records[run.start].length;
-			const length = run.end - run.start;
+			const length = run.end - run.start + pendingLines;
 			if (!best || length > best.length || (length === best.length && columns > best.columns)) {
 				best = {
 					shape: {source: 'text', delimiter, quote, encoding},
