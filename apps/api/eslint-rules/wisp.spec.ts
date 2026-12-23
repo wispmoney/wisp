@@ -28,12 +28,15 @@ ruleTester.run('wisp/module-boundaries', wisp.rules['module-boundaries'], {
 	valid: [
 		{
 			code: "import {normalizeIban} from '@modules/banking/own-transfer/iban';",
-			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
+			filename: inApi('src/app/modules/file-import/parsers/formats/ofx.ts'),
 		},
-		{code: "import {checkedDate} from './dates';", filename: inApi('src/app/modules/file-import/parsers/ofx.ts')},
 		{
-			code: "import {normalizeIban} from '../../banking/own-transfer/iban';",
-			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
+			code: "import {checkedDate} from '../values/dates';",
+			filename: inApi('src/app/modules/file-import/parsers/formats/ofx.ts'),
+		},
+		{
+			code: "import {normalizeIban} from '../../../banking/own-transfer/iban';",
+			filename: inApi('src/app/modules/file-import/parsers/formats/ofx.ts'),
 			options: [{allow: ['src/app/modules/banking/own-transfer/iban']}],
 		},
 		{
@@ -47,13 +50,13 @@ ruleTester.run('wisp/module-boundaries', wisp.rules['module-boundaries'], {
 	],
 	invalid: [
 		{
-			code: "import {normalizeIban} from '../../banking/own-transfer/iban';",
-			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
+			code: "import {normalizeIban} from '../../../banking/own-transfer/iban';",
+			filename: inApi('src/app/modules/file-import/parsers/formats/ofx.ts'),
 			errors: [{messageId: 'alias', data: {module: 'banking'}}],
 		},
 		{
-			code: "import {BankAccount} from '../../banking/bank-account.entity';",
-			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
+			code: "import {BankAccount} from '../../../banking/bank-account.entity';",
+			filename: inApi('src/app/modules/file-import/parsers/formats/ofx.ts'),
 			options: [{allow: ['src/app/modules/banking/own-transfer/iban']}],
 			errors: [{messageId: 'alias', data: {module: 'banking'}}],
 		},

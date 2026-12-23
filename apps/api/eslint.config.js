@@ -89,6 +89,14 @@ const SILENT_LIMIT_FILES = {
 		`${MODULES}/auth/services/email-verifier.service.ts`,
 	],
 };
+const PARSERS = `${FILE_IMPORT}/parsers`;
+const LATER_PARSER_FOLDERS = {
+	values: ['containers', 'banks', 'formats', 'tables'],
+	containers: ['banks', 'formats', 'tables'],
+	banks: ['formats', 'tables'],
+	formats: ['tables'],
+	tables: ['formats'],
+};
 const SPECS = ['src/**/*.spec.ts', 'test/**/*.spec.ts', 'eslint-rules/**/*.spec.ts'];
 const SPY_SEAMS = {
 	'outside providers': [
@@ -131,6 +139,26 @@ function namesTables(pattern, owner) {
 		{selector: `Literal[value=/${pattern}/]`, message},
 		{selector: `TemplateElement[value.raw=/${pattern}/]`, message},
 	];
+}
+
+function parserFolder([folder, later]) {
+	return {
+		files: [`${PARSERS}/${folder}/**/*.ts`],
+		ignores: ['**/*.spec.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							regex: `/(?:(?:${later.join('|')})/|parse-file$)`,
+							message: `Code that \`${folder}/\` needs belongs in \`${folder}/\` or a folder before it, never a later one (apps/api/docs/file-import.md, "Folders").`,
+						},
+					],
+				},
+			],
+		},
+	};
 }
 
 module.exports = [
@@ -220,7 +248,7 @@ module.exports = [
 	},
 	{
 		// ts-node: starts the file parsers' parse child in a source checkout without the path aliases.
-		files: ['src/app/modules/file-import/parsers/**/*.ts'],
+		files: [`${PARSERS}/**/*.ts`],
 		rules: {
 			'wisp/module-boundaries': [
 				'error',
@@ -233,6 +261,7 @@ module.exports = [
 			],
 		},
 	},
+	...Object.entries(LATER_PARSER_FOLDERS).map(parserFolder),
 	{
 		files: ['src/**/*.service.ts'],
 		rules: {'wisp/service-errors': 'error'},
