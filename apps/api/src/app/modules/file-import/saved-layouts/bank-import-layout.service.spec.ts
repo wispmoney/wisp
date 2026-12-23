@@ -5,7 +5,8 @@ import {validateCsvLayout} from '../parsers/tables/csv-layout';
 import {readCsvLayout} from '../parsers/tables/csv-layout-reader';
 import {sampleTable} from '../parsers/tables/table-sample';
 import {MAX_REQUEST_BYTES} from '../runner/parse-runner.protocol';
-import {MAX_SAVED_LAYOUTS, MAX_SAVED_LAYOUT_BYTES, buildLayout} from './bank-import-layout.service';
+import {MAX_SAVED_LAYOUTS, MAX_SAVED_LAYOUT_BYTES} from './bank-import-layout.service';
+import {buildLayout} from './layout-from-answer';
 import {LayoutAnswer, layoutAnswerSchema} from './mapper/layout-mapper.contract';
 
 const rowsOf = (proposed: ReturnType<typeof propose>) =>

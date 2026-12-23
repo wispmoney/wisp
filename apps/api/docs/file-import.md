@@ -8,7 +8,21 @@ How `src/app/modules/file-import/` brings a bank's export files into the same ta
 
 ## Folders
 
-`src/app/modules/file-import/parsers/` is sorted by job:
+`src/app/modules/file-import/` is sorted by job:
+
+```text
+api/             the routes and the upload queue
+importing/       imports: account choice, matching, writing, later changes
+saved-layouts/   layout proposals, previews, saved layouts, misses
+  mapper/        the column mapper
+bank-requests/   bank requests, the bank coverage digest
+runner/          the parse child process
+parsers/         reading files
+```
+
+The root keeps the module file and the errors and limits several folders share. `scripts/runtime-image-smoke.js` names the runner's built path.
+
+`src/app/modules/file-import/parsers/` is sorted the same way:
 
 ```text
 values/        dates, decimals, currencies, running balances, description fields

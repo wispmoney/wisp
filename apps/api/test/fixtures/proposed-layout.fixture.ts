@@ -1,7 +1,8 @@
 import {validateCsvLayout} from '@modules/file-import/parsers/tables/csv-layout';
 import {readCsvLayout} from '@modules/file-import/parsers/tables/csv-layout-reader';
 import {sampleTable} from '@modules/file-import/parsers/tables/table-sample';
-import {buildLayout, mappingOf} from '@modules/file-import/saved-layouts/bank-import-layout.service';
+import {buildLayout} from '@modules/file-import/saved-layouts/layout-from-answer';
+import {mappingOf} from '@modules/file-import/saved-layouts/layout-preview';
 import {LayoutAnswer, layoutAnswerSchema} from '@modules/file-import/saved-layouts/mapper/layout-mapper.contract';
 
 export const ANSWER: LayoutAnswer = {

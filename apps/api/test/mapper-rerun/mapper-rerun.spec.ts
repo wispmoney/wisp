@@ -5,7 +5,7 @@ import type {NormalizedRow, NormalizedStatement} from '@modules/file-import/pars
 import {validateCsvLayout} from '@modules/file-import/parsers/tables/csv-layout';
 import {readCsvLayout} from '@modules/file-import/parsers/tables/csv-layout-reader';
 import {TableSample, sampleTable} from '@modules/file-import/parsers/tables/table-sample';
-import {buildLayout} from '@modules/file-import/saved-layouts/bank-import-layout.service';
+import {buildLayout} from '@modules/file-import/saved-layouts/layout-from-answer';
 import {
 	LAYOUT_ANSWER_JSON_SCHEMA,
 	LAYOUT_MAPPER_INSTRUCTIONS,

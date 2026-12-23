@@ -21,7 +21,7 @@ import {MatchSituation, matchDay, matchFor} from '@modules/banking/transactions/
 import {BankImportRefusalError} from '../bank-import-refusal.error';
 import {importRequestError} from '../bank-import-request.error';
 import {NormalizedRow, NormalizedStatement} from '../parsers/parse-result';
-import {previewOfRows, previewRow} from '../saved-layouts/bank-import-layout.service';
+import {previewOfRows, previewRow} from '../saved-layouts/layout-preview';
 import {AccountRows, BankEvidence, groupByAccount} from './account-rows';
 import {findMatchCandidates} from './match-candidates';
 import {findOwnedAccounts, isFileAccount} from './owned-records';

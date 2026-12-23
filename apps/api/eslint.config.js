@@ -38,10 +38,10 @@ const ACCOUNT_BANK_EXCEPTIONS = {
 	],
 	'CSV and sort': [`${BANKING}/export/transactions-csv.ts`, `${BANKING}/transactions/bank-transaction.service.ts`],
 	'layouts, bank requests and synced accounts in file import': [
-		`${FILE_IMPORT}/api/create-bank-request.dto.ts`,
 		`${FILE_IMPORT}/bank-requests/bank-coverage-digest.service.ts`,
 		`${FILE_IMPORT}/importing/statement-placement.service.ts`,
 		`${FILE_IMPORT}/saved-layouts/bank-import-layout.service.ts`,
+		`${FILE_IMPORT}/saved-layouts/bank-names.ts`,
 	],
 	'operator names': ['src/app/modules/operator/operator-panels.service.ts'],
 };
