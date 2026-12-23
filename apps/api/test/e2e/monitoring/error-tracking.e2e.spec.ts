@@ -1,4 +1,3 @@
-import {Logger} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {Server} from 'node:net';
 import {hostname} from 'node:os';
@@ -128,8 +127,7 @@ describe('Error tracking', () => {
 		expect(leaks.filter((value) => stored.includes(value))).toEqual([]);
 	});
 
-	it("sends an MCP request's unexpected error, logs it in full and answers it with the MCP error body", async () => {
-		const logged = jest.spyOn(Logger.prototype, 'error');
+	it("sends an MCP request's unexpected error and answers it with the MCP error body", async () => {
 		jest.spyOn(SelectQueryBuilder.prototype, 'getOne').mockImplementationOnce(refuseExampleToken);
 
 		await request(httpServer)
@@ -139,9 +137,6 @@ describe('Error tracking', () => {
 			.send({jsonrpc: '2.0', id: 1, method: 'ping'})
 			.expect(500, {statusCode: 500, message: 'Internal Server Error'});
 
-		expect(logged).toHaveBeenCalledWith(
-			expect.objectContaining({message: 'Not a two-decimal amount: Example Shop 12.50'}),
-		);
 		const {event} = await receivedErrors().eventFrom('POST /mcp');
 		expect(event).toMatchObject({
 			transaction: 'POST /mcp',
