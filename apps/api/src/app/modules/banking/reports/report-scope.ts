@@ -6,7 +6,8 @@ import {
 	type ReportScope,
 } from '@wisp/contracts';
 
-import {addDays} from '../banking.utils';
+import {addDays} from '@core/time/days';
+
 import {periodEnd} from './bank-transaction-summary';
 import {CALENDAR_MONTHS, type Calendar, type PeriodGrid, monthStart, periodEndIn} from './calendar';
 import {mergeRanges, withoutGaps} from './date-ranges';

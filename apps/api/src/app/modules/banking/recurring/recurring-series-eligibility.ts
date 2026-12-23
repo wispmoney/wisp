@@ -12,6 +12,8 @@ export function isOrdinaryRetailCategory(category: string | null): boolean {
 	return category !== null && ORDINARY_RETAIL_CATEGORIES.has(category);
 }
 
+// apps/api/docs/recurring-detection.md, "What is found but not listed": spending that is all ordinary retail is listed
+// only among the series the owner had hidden.
 export function isOrdinaryRetailExpense(
 	series: Pick<DetectedRecurringSeries, 'direction' | 'transactionIds'>,
 	candidatesById: ReadonlyMap<string, RecurringCandidate>,

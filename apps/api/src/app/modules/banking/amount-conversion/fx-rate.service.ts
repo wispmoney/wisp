@@ -3,8 +3,9 @@ import {InjectRepository} from '@nestjs/typeorm';
 import {Repository} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
+import {safeErrorName} from '@core/errors/safe-error-name';
+import {addDays} from '@core/time/days';
 
-import {addDays, safeErrorName} from '../banking.utils';
 import {FX_RATE_MAX_AGE_DAYS, normalizeCurrency, toWeekday} from './bank-transaction-amount-conversion.utils';
 import {BankTransactionFxRate} from './bank-transaction-fx-rate.entity';
 

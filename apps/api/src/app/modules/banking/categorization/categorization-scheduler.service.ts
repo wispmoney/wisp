@@ -6,12 +6,13 @@ import {createHash} from 'node:crypto';
 import {In, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
 
 import {BankTransaction} from '../bank-transaction.entity';
-import {chunkArray, safeErrorName} from '../banking.utils';
+import {chunkArray} from '../banking.utils';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {BankTransactionCategorizationUnavailableError} from './bank-transaction-categorization.provider';
 import {CLAIMABLE_CATEGORIZATION_STATUSES} from './bank-transaction-categorization.types';

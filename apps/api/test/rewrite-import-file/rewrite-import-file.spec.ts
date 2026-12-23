@@ -1,3 +1,4 @@
+import {addDays, daysBetween} from '@core/time/days';
 import {isValidIban} from '@modules/banking/own-transfer/iban';
 import {readCsv} from '@modules/file-import/parsers/containers/csv';
 import {readZipEntries} from '@modules/file-import/parsers/containers/zip-reader';
@@ -318,7 +319,6 @@ const shape = (text: string) =>
 const cellsOf = (text: string) => readCsv(text, {delimiter: ';', quote: '"'});
 const isoDate = (written: string) => written.split('.').reverse().join('-');
 const decimal = (written: string) => Number(written.replace('.', '').replace(',', '.')).toFixed(2);
-const daysBetween = (left: string, right: string) => (Date.parse(left) - Date.parse(right)) / 86_400_000;
 
 describe('rewriteImportFile', () => {
 	it('writes a CSV file of the same shape with invented values, and the statement they make, oldest row first', () => {
@@ -351,8 +351,8 @@ describe('rewriteImportFile', () => {
 		]);
 		expect(accountIban.endsWith(rows[2][2])).toBe(true);
 		const [newest, older] = rows.map(([date]) => isoDate(date));
-		expect([daysBetween(newest, older), daysBetween('2026-03-06', newest) % 7]).toEqual([1, 0]);
-		expect(daysBetween(newest, isoDate(/vom (\S+)/.exec(rows[0][2])![1]))).toBe(4);
+		expect([daysBetween(older, newest), daysBetween(newest, '2026-03-06') % 7]).toEqual([1, 0]);
+		expect(daysBetween(isoDate(/vom (\S+)/.exec(rows[0][2])![1]), newest)).toBe(4);
 		expect(statements).toEqual([
 			{
 				accountIban,
@@ -404,11 +404,11 @@ describe('rewriteImportFile', () => {
 			return `${year}-${month.padStart(2, '0')}-${date.padStart(2, '0')}`;
 		};
 		const days = rest.map(([date]) => day(date));
-		expect([daysBetween(days[0], days[1]), daysBetween(days[2], days[0])]).toEqual([6, 3]);
-		expect(daysBetween(days[1], `${refund[3]}-${refund[2]}-${refund[1]}`)).toBe(1);
-		expect(period[1].split(' - ').map((date) => daysBetween(day(date), days[1]))).toEqual([-2, 9]);
+		expect([daysBetween(days[1], days[0]), daysBetween(days[0], days[2])]).toEqual([6, 3]);
+		expect(daysBetween(`${refund[3]}-${refund[2]}-${refund[1]}`, days[1])).toBe(1);
+		expect(period[1].split(' - ').map((date) => daysBetween(days[1], day(date)))).toEqual([-2, 9]);
 		const purchase = /^KAUFUMSATZ (\d\d)\.(\d\d) (\S+) ([01]\d|2[0-3])[0-5]\d[0-5]\d$/.exec(rest[0][6])!;
-		expect(daysBetween(days[0], `${days[0].slice(0, 4)}-${purchase[2]}-${purchase[1]}`)).toBe(2);
+		expect(daysBetween(`${days[0].slice(0, 4)}-${purchase[2]}-${purchase[1]}`, days[0])).toBe(2);
 		expect(purchase[3]).toBe(twoDecimals(rest[0][8]));
 		expect(rest[2][6].replace('.', '')).toMatch(
 			new RegExp(`^${twoDecimals(rest[2][8]).replace('.', ',')} EUR CRED\\+(DE\\d\\dZZZ0{10}\\d)SVWZ\\+\\1$`),
@@ -674,19 +674,19 @@ describe('rewriteImportFile', () => {
 		expect(text).toContain('<BALAMT>0,0<');
 		const [payment, cardStatement] = account.rows;
 		expect([payment, cardStatement].map(({transactionDate}) => transactionDate)).toEqual([
-			new Date(Date.parse(payment.bookingDate!) - 86_400_000).toISOString().slice(0, 10),
+			addDays(payment.bookingDate!, -1),
 			null,
 		]);
 		const [, purchase, paid] = /^(\d{6}) CB \w{7} (\S+)$/.exec(payment.counterpartyName!)!;
 		const [day, month, year] = purchase.match(/\d\d/g)!;
-		expect(daysBetween(payment.bookingDate!, `20${year}-${month}-${day}`)).toBe(2);
+		expect(daysBetween(`20${year}-${month}-${day}`, payment.bookingDate!)).toBe(2);
 		expect(`-${decimal(paid)}`).toBe(payment.amount);
 		const [, cardNumber] = /^RELEVE CARTE (\d{8})$/.exec(cardStatement.counterpartyName!)!;
 		expect(card.accountOtherId!.endsWith(cardNumber)).toBe(true);
 		const [withdrawal] = card.rows;
 		const [, withdrawn, monthDay] = /^RETRAIT DAB (\d\d)(\d\d) /.exec(withdrawal.counterpartyName!)!;
 		expect(
-			daysBetween(withdrawal.bookingDate!, `${withdrawal.bookingDate!.slice(0, 4)}-${monthDay}-${withdrawn}`),
+			daysBetween(`${withdrawal.bookingDate!.slice(0, 4)}-${monthDay}-${withdrawn}`, withdrawal.bookingDate!),
 		).toBe(1);
 		expect(`-${decimal(withdrawal.counterpartyName!.split(' ')[3])}`).toBe(withdrawal.amount);
 	});

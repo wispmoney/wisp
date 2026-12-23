@@ -1,8 +1,8 @@
 import {Injectable, Logger} from '@nestjs/common';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {safeErrorName} from '@core/errors/safe-error-name';
 
-import {safeErrorName} from '../banking.utils';
 import {SVG_RENDER_SIZE} from './merchant-svg';
 
 const API_URL = 'https://api.logo.dev/v2/brands/logo';

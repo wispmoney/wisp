@@ -463,6 +463,11 @@ describe('parseMt940', () => {
 			},
 		},
 		{
+			name: 'an entry date in January after a value date in December',
+			entry: ':61:2512310102D10,00NTRFNONREF',
+			expected: {valueDate: '2025-12-31', bookingDate: '2026-01-02'},
+		},
+		{
 			name: 'spaces where the entry date goes',
 			entry: ':61:261005    D10,00NOVBNONREF',
 			expected: {valueDate: '2026-10-05', bookingDate: '2026-10-05'},

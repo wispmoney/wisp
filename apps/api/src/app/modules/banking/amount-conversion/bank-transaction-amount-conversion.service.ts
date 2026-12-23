@@ -2,11 +2,11 @@ import {Injectable, Logger} from '@nestjs/common';
 import {DataSource, IsNull, Not} from 'typeorm';
 
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 
 import {BankAccount} from '../bank-account.entity';
 import {BankTransaction} from '../bank-transaction.entity';
-import {addDays} from '../banking.utils';
 import {DerivedDataRefreshService} from '../derived-data-refresh.service';
 import {FX_RATE_MAX_AGE_DAYS, latestExpectedEcbRateDate} from './bank-transaction-amount-conversion.utils';
 import {CONVERSION_RATE_DATE_SQL, convertOwnerAmounts, needsConversionRatesSql} from './converted-amounts';

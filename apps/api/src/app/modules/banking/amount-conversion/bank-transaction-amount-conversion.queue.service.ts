@@ -3,9 +3,9 @@ import {Injectable, Logger, OnModuleInit} from '@nestjs/common';
 import {Queue} from 'bullmq';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
 
-import {safeErrorName} from '../banking.utils';
 import {
 	BACKFILL_BANK_TRANSACTION_AMOUNTS_JOB,
 	BANK_TRANSACTION_AMOUNT_CONVERSION_JOB,

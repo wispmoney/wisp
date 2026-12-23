@@ -5,8 +5,10 @@ import {isIP} from 'node:net';
 import {DataSource, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {WispError} from '@core/errors/wisp.error';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 
 import {BankAccount} from '../bank-account.entity';
@@ -20,7 +22,6 @@ import {
 	BANK_SYNC_STATUSES,
 	resolveDurationMs,
 } from '../banking-sync.constants';
-import {addDays, safeErrorName} from '../banking.utils';
 import {AspspCatalogService} from '../connections/aspsp-catalog.service';
 import {isBankingIntegrationEnabled} from '../connections/bank-connection.utils';
 import {BankingEncryptionService} from '../connections/banking-encryption.service';

@@ -21,7 +21,7 @@ export class LocalLogInGuard extends AuthGuard('local') implements CanActivate {
 		super();
 	}
 
-	async canActivate(context: ExecutionContext) {
+	override async canActivate(context: ExecutionContext) {
 		const request = context.switchToHttp().getRequest<Request>();
 		const credentials = logInRequestSchema.safeParse(request.body ?? {});
 		const email = credentials.success ? credentials.data.email : undefined;

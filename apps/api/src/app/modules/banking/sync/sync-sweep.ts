@@ -1,6 +1,8 @@
+import {daysApart} from '@core/time/days';
+
 import {normalizeBankCode} from '../banking.utils';
 import {normalizeIdentityAmount} from '../transactions/bank-transaction-identity';
-import {MATCH_WINDOW_DAYS, matchDay} from '../transactions/bank-transaction-matcher';
+import {MATCH_WINDOW_DAYS, matchDay, textSimilarity} from '../transactions/bank-transaction-matcher';
 
 export type CarryRow = {
 	id: string;
@@ -31,7 +33,7 @@ export function pickCarryTargets(
 				if (!otherDay || taken.has(other.id) || amountKey(other) !== amountKey(row)) return [];
 				const apart = daysApart(day, otherDay);
 				return apart <= MATCH_WINDOW_DAYS
-					? [{row: row.id, order, target: other.id, apart, score: similarity(row.text, other.text)}]
+					? [{row: row.id, order, target: other.id, apart, score: textSimilarity(row.text, other.text)}]
 					: [];
 			}),
 		);
@@ -53,23 +55,4 @@ export function pickCarryTargets(
 
 function amountKey({amount, currency}: CarryRow): string {
 	return `${normalizeIdentityAmount(amount)}|${normalizeBankCode(currency)}`;
-}
-
-function daysApart(left: string, right: string): number {
-	return Math.abs(Date.parse(`${left}T00:00:00Z`) - Date.parse(`${right}T00:00:00Z`)) / 86_400_000;
-}
-
-function similarity(left: string | null, right: string | null): number {
-	const [a, b] = [words(left), words(right)];
-	const shared = [...a].filter((word) => b.has(word)).length;
-	return shared / (a.size + b.size - shared || 1);
-}
-
-function words(text: string | null): Set<string> {
-	return new Set(
-		(text ?? '')
-			.toLowerCase()
-			.split(/[^\p{L}\p{N}]+/u)
-			.filter(Boolean),
-	);
 }

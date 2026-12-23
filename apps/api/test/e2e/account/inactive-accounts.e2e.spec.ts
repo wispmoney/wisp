@@ -10,10 +10,10 @@ import {DataSource, EntityManager, Repository} from 'typeorm';
 import {PersonalAccessToken} from '@core/personal-access-token/personal-access-token.entity';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
+import {addDays} from '@core/time/days';
 import {ACCOUNT_CLEANUP_QUEUE, CLEAN_UP_INACTIVE_ACCOUNTS_JOB} from '@modules/account/account-cleanup-queue.constants';
 import {Account} from '@modules/account/account.entity';
 import {ACCOUNT_STILL_IN_USE_SUBJECT} from '@modules/account/inactive-account.service';
-import {addDays} from '@modules/banking/banking.utils';
 
 import {
 	OPERATOR_ALERT_E2E_EMAIL,

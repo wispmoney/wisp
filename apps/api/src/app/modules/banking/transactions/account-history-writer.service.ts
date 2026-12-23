@@ -2,6 +2,7 @@ import {Injectable, Logger} from '@nestjs/common';
 import {DataSource, EntityManager} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {WispError} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
 
@@ -11,7 +12,7 @@ import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {accountBank} from '../bank-identity';
 import {BankTransaction} from '../bank-transaction.entity';
-import {normalizeBankCode, safeErrorName, selectPreferredBalance, toDateOnly, truncate} from '../banking.utils';
+import {normalizeBankCode, selectPreferredBalance, toDateOnly, truncate} from '../banking.utils';
 import {FileAccountBalance, FileAccountBalanceService} from '../connections/file-account-balance.service';
 import {lockExistingFileConnection, lockFileConnection} from '../connections/file-connection';
 import type {DerivedDataChange} from '../derived-data-refresh.service';

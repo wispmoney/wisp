@@ -10,6 +10,7 @@ Paths are relative to `apps/api` unless they start at the repository root.
 - `src/app/modules/banking/categorization/`: `docs/categorization.md`.
 - `src/app/modules/banking/bank-logos/`: `docs/bank-logos.md`.
 - `src/app/modules/banking/merchant-logos/`: `docs/merchant-logos.md`. Logos are for display and merchant spending totals only: categories, merchant keys and recurring payments never read them. Recurring detection reads only the merchant's identified `kind`.
+- `src/app/modules/banking/recurring/`: `docs/recurring-detection.md`.
 - `src/app/modules/auth/`, `src/app/core/session/` and `src/app/core/personal-access-token/`: `docs/auth-and-sessions.md`.
 - Anything calling Enable Banking or Claude, or tests that mock them: `docs/provider-testing.md`.
 - E2E setup, test helpers, seeds, Compose stacks, `NODE_ENV`, image consumers: `docs/e2e-and-seeding.md`.
@@ -41,6 +42,7 @@ Paths are relative to `apps/api` unless they start at the repository root.
 - When a service moves into `core`, move the smallest shared contract (response type, error code, message constant) down with it, and type-check the test files too: the Nest build (`tsconfig.build.json`) excludes them.
 - HTTP request and response shapes come from `@wisp/contracts` (root `packages/contracts`). Controllers declare return types with them. Request bodies and queries are checked by the contract's zod schema through the API's validation pipe. Neither request nor response shapes are redefined in the API. Rerun `npm run contracts:build` after editing the package. Type-check only with `npm run typecheck`: it rebuilds the contracts first and includes the test files, while a bare `tsc` reads the contracts' last build and reports errors that aren't there.
 - Services throw typed Wisp errors with a contract error code, and the global exception filter turns them into the one error body. HTTP exceptions belong only in controllers, guards and pipes.
+- Before writing a date, text or error helper, look in `src/app/core` and `banking.utils.ts`. One name has one meaning everywhere.
 - Use Nest's own mechanism before writing one. A request limit is a named `@Throttle` window. `sliding-window-limiter.ts` is only for a limit that must stay silent inside a flow.
 - Data access goes through a repository or the query builder. Raw SQL appears only where a Postgres feature needs it, in the files `eslint.config.js` allows, read through the typed query helper.
 - Every account-owned query includes the user's account id, through the owner helpers (`createOwnerScopedQuery`, `ownedBankAccountSql`, `ownedTransactionSql`, and `ownedImportSql` for rows owned through their import).
