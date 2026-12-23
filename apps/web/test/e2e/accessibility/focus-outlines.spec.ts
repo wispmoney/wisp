@@ -1,7 +1,8 @@
-import type {Locator} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
 import {OCTOBER_NOW, lateSavingsHome} from '../../data/home-bank-data.data';
 import {
+  bulkEditing,
   expect,
   filterPanel,
   home,
@@ -11,7 +12,13 @@ import {
   transactionRow,
 } from '../../fixtures';
 import {hiddenOutlines} from '../../utils/focus';
-import {atLargeText, expectLoaded, expectTheme, storeTheme} from '../../utils/layout';
+import {
+  animationsSettled,
+  atLargeText,
+  expectLoaded,
+  expectTheme,
+  storeTheme,
+} from '../../utils/layout';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -90,58 +97,100 @@ for (const width of [1440, 390]) {
   }
 }
 
+const listed = async (page: Page, path = '/transactions') => {
+  await page.goto(path);
+  await expect(transactionList(page).rows.first()).toBeVisible();
+};
+const detailsOf = async (page: Page) => {
+  await listed(page);
+  await transactionRow(page, 'Example Bookshop').open.click();
+  return transactionDetails(page);
+};
+
+const SCREENS: Record<string, {least: number; open: (page: Page) => Promise<void>}> = {
+  Home: {
+    least: 12,
+    open: async (page) => {
+      await page.goto('/');
+      await expect(home(page).figure).toBeVisible();
+    },
+  },
+  Transactions: {least: 12, open: (page) => listed(page)},
+  'the search results': {least: 8, open: (page) => listed(page, '/transactions?search=Example')},
+  'the Amount filter': {
+    least: 4,
+    open: async (page) => {
+      await listed(page);
+      await filterPanel(page).trigger.click();
+      await filterPanel(page).open('Amount');
+    },
+  },
+  'the details': {
+    least: 5,
+    open: async (page) => {
+      const {bankDetails} = await detailsOf(page);
+      await expect(bankDetails).toBeVisible();
+    },
+  },
+  'the category step': {
+    least: 3,
+    open: async (page) => {
+      const {category, findCategory} = await detailsOf(page);
+      await category.click();
+      await expect(findCategory).toBeVisible();
+    },
+  },
+  'the note step': {
+    least: 3,
+    open: async (page) => {
+      const {note, noteText} = await detailsOf(page);
+      await note.click();
+      await expect(noteText).toBeVisible();
+    },
+  },
+  'the list while selecting': {
+    least: 8,
+    open: async (page) => {
+      await listed(page);
+      await bulkEditing(page).start.click();
+      await transactionRow(page, 'Example Bookshop').open.click();
+      await expect(bulkEditing(page).category).toBeVisible();
+    },
+  },
+  'the category layer of a bulk edit': {
+    least: 3,
+    open: async (page) => {
+      await listed(page);
+      const {start, category} = bulkEditing(page);
+      await start.click();
+      await transactionRow(page, 'Example Bookshop').open.click();
+      await category.click();
+      await expect(page.getByRole('combobox', {name: 'Find category'})).toBeVisible();
+    },
+  },
+};
+
 for (const width of [320, 390, 834, 1440])
-  test(`at ${width}px, also at 150% text, every control on Home and Transactions shows its whole outline, at rest and after scrolling`, async ({
-    page,
-    bankData,
-  }) => {
-    test.slow();
-    await page.setViewportSize({width, height: 700});
-    await page.clock.setFixedTime(OCTOBER_NOW);
-    for (const bank of lateSavingsHome()) await bankData(bank);
-    const walk = async (stops: number) => {
-      const {seen, faults} = await hiddenOutlines(page, stops);
-      expect(faults).toEqual([]);
-      return seen;
-    };
-    const {rows} = transactionList(page);
-    const listed = async (path = '/transactions') => {
-      await page.goto(path);
-      await expect(rows.first()).toBeVisible();
-    };
-    const open = {
-      home: async () => {
-        await page.goto('/');
-        await expect(home(page).figure).toBeVisible();
-      },
-      list: () => listed(),
-      search: () => listed('/transactions?search=Example'),
-      filters: async () => {
-        await listed();
-        await filterPanel(page).trigger.click();
-        await filterPanel(page).open('Amount');
-      },
-      note: async () => {
-        await listed();
-        await transactionRow(page, 'Example Bookshop').open.click();
-        await transactionDetails(page).note.click();
-        await expect(transactionDetails(page).noteText).toBeVisible();
-      },
-    };
-    for (const [show, least] of [
-      [open.home, 12],
-      [open.list, 12],
-      [open.search, 8],
-      [open.filters, 4],
-      [open.note, 3],
-    ] as const) {
-      await show();
+  for (const [screen, {least, open}] of Object.entries(SCREENS))
+    test(`at ${width}px, also at 150% text, every control on ${screen} shows its whole outline, at rest and after scrolling`, async ({
+      page,
+      bankData,
+    }) => {
+      test.slow();
+      await page.setViewportSize({width, height: 700});
+      await page.clock.setFixedTime(OCTOBER_NOW);
+      for (const bank of lateSavingsHome()) await bankData(bank);
+      const walk = async () => {
+        const {seen, faults} = await hiddenOutlines(page, 40);
+        expect(faults).toEqual([]);
+        expect(seen).toBeGreaterThanOrEqual(least);
+      };
+      await open(page);
       await expectLoaded(page);
-      expect(await walk(40)).toBeGreaterThanOrEqual(least);
-      await show();
+      await animationsSettled(page.locator('body'));
+      await walk();
+      await open(page);
       await expectLoaded(page);
-      await atLargeText(page, async () => {
-        await walk(40);
-      });
-    }
-  });
+      await animationsSettled(page.locator('body'));
+      await atLargeText(page, walk);
+    });

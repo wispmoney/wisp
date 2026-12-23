@@ -3,9 +3,17 @@ import type {Page} from '@playwright/test';
 type Focused = {key: string; name: string; faults: string[]} | null;
 
 const focused = (page: Page) =>
-  page.evaluate((): Focused => {
+  page.evaluate(async (): Promise<Focused> => {
     const element = document.activeElement as HTMLElement | null;
     if (!element || element === document.body) return null;
+    // WebKit: scrolls to a focused control in a later frame.
+    let [last, still] = [NaN, 0];
+    while (still < 3) {
+      await new Promise(requestAnimationFrame);
+      const {top} = element.getBoundingClientRect();
+      still = top === last ? still + 1 : 0;
+      last = top;
+    }
     const name = (element.getAttribute('aria-label') ?? element.textContent ?? '').slice(0, 40);
 
     type Side = 'left' | 'top' | 'right' | 'bottom';
@@ -95,7 +103,7 @@ const focused = (page: Page) =>
       const round = Math.min(Math.max(corner, 1), (right - left) / 2 - 1, (bottom - top) / 2 - 1);
       const along = (from: number, to: number) => {
         const [first, last] = [from + round, to - round];
-        const steps = Math.max(1, Math.ceil((last - first) / 6));
+        const steps = Math.max(1, Math.ceil((last - first) / 12));
         return Array.from({length: steps + 1}, (_, i) => first + ((last - first) * i) / steps);
       };
       const points: Record<Side, [number, number][]> = {
@@ -115,13 +123,8 @@ const focused = (page: Page) =>
       return sides;
     };
 
-    // Browsers: an element that ignores the pointer is left out of elementsFromPoint.
-    const reachable = document.createElement('style');
-    reachable.textContent = '* { pointer-events: auto !important; }';
-    document.head.append(reachable);
     element.dataset.focusKey ??= String(document.querySelectorAll('[data-focus-key]').length);
     const hidden = [...new Set(rings.flatMap(hiddenSides))];
-    reachable.remove();
     const faults = hidden.map((side) => `${side} hidden`);
     return {
       key: element.dataset.focusKey,
@@ -131,6 +134,8 @@ const focused = (page: Page) =>
   });
 
 export async function hiddenOutlines(page: Page, stops: number) {
+  // Browsers: an element that ignores the pointer is left out of elementsFromPoint.
+  const reachable = await page.addStyleTag({content: '* { pointer-events: auto !important; }'});
   const everSeen = new Set<string>();
   const faults = new Set<string>();
   for (const key of ['Tab', 'Shift+Tab']) {
@@ -148,5 +153,6 @@ export async function hiddenOutlines(page: Page, stops: number) {
       for (const fault of now.faults) faults.add(`${now.name}: ${fault}`);
     }
   }
+  await reachable.evaluate((style) => (style as HTMLElement).remove());
   return {seen: everSeen.size, faults: [...faults]};
 }

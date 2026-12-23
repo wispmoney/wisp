@@ -472,7 +472,7 @@ function Delta({
   );
 }
 
-const SMALLEST_ROOM_CENTS = 999_999;
+const SMALLEST_ROOM_CENTS = 999_999_999;
 
 function widestDay(pace: ScopedSpendingPace, days: SpendingDay[], day: SpendingDay): SpendingDay {
   const largest = Math.max(
