@@ -602,6 +602,9 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const currencies = page.getByRole('dialog', {name: 'Currency'});
     const search = currencies.getByRole('searchbox', {name: 'Search currencies'});
 
+    await expect(currencies.getByRole('button', {name: 'EUR Euro'})).toBeInViewport();
+    await search.fill('dollar');
+    await expect(currencies.getByRole('button', {name: 'AUD Australian Dollar'})).toBeInViewport();
     await search.fill('dirham');
     await expect(currencies.getByRole('listitem')).toHaveText([/^AED/, /^MAD/]);
     // ECB: no longer publishes some currencies old statements are in, such as HRK.

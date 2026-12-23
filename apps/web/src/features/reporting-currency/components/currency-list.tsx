@@ -1,6 +1,6 @@
 import type {ReportingCurrency} from '@wisp/contracts';
 import {Check} from 'lucide-react';
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 
 import {SearchInput} from '@/components/shared/search-input';
 import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
@@ -29,6 +29,10 @@ export function CurrencyList({
   searchClassName,
 }: CurrencyListProps) {
   const [query, setQuery] = useState('');
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({block: 'center'});
+  }, []);
   const own = settings.options.filter((code) => settings.connectedCurrencies.includes(code));
   const other = settings.options.filter((code) => !own.includes(code));
   const groups = [
@@ -93,8 +97,10 @@ export function CurrencyList({
         wrapperClassName={cn('mb-2', searchClassName)}
         data-testid='currency-search'
       />
-      <ScrollArea type='auto' className='-mx-2 min-h-0 flex-1'>
-        <div className='pr-5 pl-2'>{choices}</div>
+      <ScrollArea key={query} type='auto' className='-mx-2 min-h-0 flex-1'>
+        <div ref={list} className='pr-5 pl-2'>
+          {choices}
+        </div>
       </ScrollArea>
     </div>
   );
