@@ -1,9 +1,9 @@
 {
+  // docs/ci-and-images.md, "What each job covers": each entry without a comment here has its reason there.
   "$schema": "./node_modules/knip/schema-jsonc.json",
   "workspaces": {
     ".": {
-      // ESLint: each app loads copy-lint.mjs as a rule with its own ESLint.
-      "ignoreDependencies": ["eslint"]
+      "ignoreDependencies": ["eslint"],
     },
     "apps/web": {
       "entry": [
@@ -15,13 +15,12 @@
         "lighthouse/sign-in.cjs",
         // TypeScript: reads a .d.ts in place of the .js file beside it.
         "eslint.config.d.ts",
-        "eslint-rules/*.d.ts"
+        "eslint-rules/*.d.ts",
       ],
-      // Docker: wisp-web-security-headers-test.sh mounts the API's file at this path.
       "paths": {
         "/bank-logo-reference.ts": [
-          "../api/src/app/modules/banking/bank-logos/bank-logo-reference.ts"
-        ]
+          "../api/src/app/modules/banking/bank-logos/bank-logo-reference.ts",
+        ],
       },
       "ignoreDependencies": [
         // ESLint: FlatCompat loads the names in `extends`.
@@ -30,34 +29,31 @@
         "eslint-plugin-react-hooks",
         // Vite: import.meta.glob takes the package's folder in `base`.
         "flag-icons",
-        // Docker: Dockerfile.production runs it with npx.
-        "sentry"
-      ]
+        "sentry",
+      ],
     },
     "apps/api": {
       "entry": [
         "src/main.ts",
         "src/app/core/database/migrations/*.ts",
         "src/app/modules/file-import/runner/parse-runner.child.ts",
-        "scripts/runtime-image-smoke.js"
+        "scripts/runtime-image-smoke.js",
       ],
-      // npm: the installed package's entry is its build, which may be missing or old.
       "paths": { "@wisp/contracts": ["../../packages/contracts/src/index.ts"] },
       "jest": {
         "config": [
           "package.json",
           "test/jest-e2e.json",
-          "test/jest-corpus.json"
+          "test/jest-corpus.json",
         ],
-        "entry": ["src/**/*.spec.ts", "test/**/*.spec.ts"]
-      }
+        "entry": ["src/**/*.spec.ts", "test/**/*.spec.ts"],
+      },
     },
     "packages/contracts": {
       // Knip: skips the exports of an entry that only Jest's moduleNameMapper names.
       "entry": ["src/index.ts"],
       "includeEntryExports": true,
-      // ESLint: eslint.config.js runs with the API's packages.
-      "project": ["src/**/*.ts"]
-    }
-  }
+      "project": ["src/**/*.ts"],
+    },
+  },
 }
