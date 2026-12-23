@@ -42,10 +42,17 @@ const event: ErrorEvent = {
     values: [
       {
         type: 'TypeError',
-        value: 'Cannot read properties of undefined',
+        value:
+          'Cannot use "in" operator to search for "total" in Example Shop\n at Example Street\n Example Shop https://shop.example.test:443',
         mechanism: {type: 'onerror', handled: false, data: {element: 'Example Shop'}},
         stacktrace: {
           frames: [
+            {
+              filename: `https://app.example.test/accounts/${ACCOUNT_ID}?search=Example%20Shop`,
+              function: 'onclick',
+              lineno: 3,
+              colno: 9,
+            },
             {
               filename: 'https://app.example.test/assets/index-abc.js?v=1#frame',
               abs_path: 'https://app.example.test/assets/index-abc.js?v=1#frame',
@@ -57,11 +64,12 @@ const event: ErrorEvent = {
               pre_context: ['const shop = "Example Shop";'],
               context_line: 'shop.total.amount',
             },
+            {filename: 'Example Street', function: '?', in_app: true},
             {
-              filename: `https://app.example.test/accounts/${ACCOUNT_ID}?search=Example%20Shop`,
-              function: 'onclick',
-              lineno: 3,
-              colno: 9,
+              filename: 'https://shop.example.test',
+              function: 'Example Shop ',
+              lineno: 443,
+              in_app: true,
             },
           ],
         },
@@ -84,8 +92,9 @@ const event: ErrorEvent = {
   ],
 };
 
-test('an error event keeps the error, its code location, route templates and release, and nothing else', () => {
-  expect(scrubErrorEvent(event)).toEqual({
+test("an error event keeps the error's type, code, code location, route templates and release, and nothing else", () => {
+  const thrown = Object.assign(new TypeError('Example Shop'), {code: 'example_refused'});
+  expect(scrubErrorEvent(event, {originalException: thrown})).toEqual({
     type: undefined,
     event_id: 'a'.repeat(32),
     timestamp: 1796233297.672,
@@ -101,7 +110,7 @@ test('an error event keeps the error, its code location, route templates and rel
       values: [
         {
           type: 'TypeError',
-          value: 'Cannot read properties of undefined',
+          value: 'example_refused on /accounts/$id',
           mechanism: {
             type: 'onerror',
             handled: false,
@@ -112,20 +121,20 @@ test('an error event keeps the error, its code location, route templates and rel
           stacktrace: {
             frames: [
               {
-                filename: 'https://app.example.test/assets/index-abc.js',
-                abs_path: 'https://app.example.test/assets/index-abc.js',
-                function: 'render',
-                lineno: 1,
-                colno: 2048,
-                in_app: true,
-              },
-              {
                 filename: 'https://app.example.test/accounts/$id',
                 abs_path: undefined,
                 function: 'onclick',
                 lineno: 3,
                 colno: 9,
                 in_app: undefined,
+              },
+              {
+                filename: 'https://app.example.test/assets/index-abc.js',
+                abs_path: 'https://app.example.test/assets/index-abc.js',
+                function: 'render',
+                lineno: 1,
+                colno: 2048,
+                in_app: true,
               },
             ],
           },
@@ -136,6 +145,29 @@ test('an error event keeps the error, its code location, route templates and rel
       {category: 'navigation', timestamp: 1, data: {from: '/transactions', to: '/accounts/$id'}},
     ],
   });
+});
+
+test("a free-text code is left out, and a cause doesn't take the code of the error it caused", () => {
+  const values = (code: string) =>
+    scrubErrorEvent(
+      {
+        type: undefined,
+        exception: {
+          values: [
+            {
+              type: 'SyntaxError',
+              value: 'Example Shop',
+              mechanism: {type: 'chained', parent_id: 0},
+            },
+            {type: 'Error', value: 'Example Shop', mechanism: {type: 'generic', exception_id: 0}},
+          ],
+        },
+      },
+      {originalException: Object.assign(new Error('Example Shop'), {code})},
+    ).exception?.values?.map(({value}) => value);
+
+  expect(values('example_refused')).toEqual([undefined, 'example_refused']);
+  expect(values('Refused for Example Shop')).toEqual([undefined, undefined]);
 });
 
 test('only navigation breadcrumbs are kept, as route templates', () => {

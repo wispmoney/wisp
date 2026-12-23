@@ -25,6 +25,18 @@ export function routeTemplate(path: string): string {
 	return `/${segments.join('/')}`;
 }
 
+const ERROR_CODE_SHAPE = /^\w{1,64}$/;
+
+/**
+ * How an error event names an error: its `code` when that is one word, then its place. Never its message, which can
+ * quote bank data (`apps/api/docs/errors.md`, "Error reports").
+ */
+export function errorEventTitle(error: unknown, place?: string): string | undefined {
+	const code = error instanceof Error && 'code' in error ? error.code : undefined;
+	const word = typeof code === 'string' && ERROR_CODE_SHAPE.test(code) ? code : undefined;
+	return [word, place].filter(Boolean).join(' ') || undefined;
+}
+
 /** Largest value a speed sample may carry. */
 export const WEB_VITAL_VALUE_MAX = 600_000;
 

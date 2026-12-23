@@ -40,7 +40,8 @@ export function startErrorTracking(dsn: string): (error: unknown) => void {
     },
     sendClientReports: false,
     beforeBreadcrumb: scrubBreadcrumb,
-    beforeSend: (event) => scrubErrorEvent({...event, transaction: currentRouteTemplate()}),
+    beforeSend: (event, hint) =>
+      scrubErrorEvent({...event, transaction: currentRouteTemplate()}, hint),
   });
 
   let route = currentRouteTemplate();
