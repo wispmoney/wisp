@@ -457,7 +457,7 @@ export function Catalogue() {
             </div>
           </Specimen>
           <Specimen state='Column as wide as its longest amount'>
-            <div className='w-80'>
+            <div className='max-w-80'>
               <FigureColumn sample='figure-column' text='€12.50' />
               <FigureColumn sample='figure-column-wide' text={LONG_FIGURE} />
             </div>
