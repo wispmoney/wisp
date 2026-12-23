@@ -1,4 +1,4 @@
-import {LayoutAnswer} from '@modules/file-import/mapper/layout-mapper.contract';
+import {LayoutAnswer} from '@modules/file-import/saved-layouts/mapper/layout-mapper.contract';
 
 import {createWorkbook} from '../fixtures/statement-file.fixture';
 import {statementFile} from './import-files';

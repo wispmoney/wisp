@@ -1,7 +1,7 @@
 import type {BankImportLayoutProposal} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
-import {LayoutMapperError} from '@modules/file-import/mapper/layout-mapper';
+import {LayoutMapperError} from '@modules/file-import/saved-layouts/mapper/layout-mapper';
 
 import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
 import {addBankAccount, importTables, missesOf} from '../../utils/bank-import-data';

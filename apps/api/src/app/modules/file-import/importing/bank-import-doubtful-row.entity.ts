@@ -14,8 +14,8 @@ import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import type {OwnerEdits} from '@modules/banking/transactions/bank-transaction-persistence.service';
 
+import {NormalizedRow} from '../parsers/parse-result';
 import {BankImport} from './bank-import.entity';
-import {NormalizedRow} from './parsers/parse-result';
 
 export type BankImportRowKind = 'doubtful' | BankImportNeverSentKind;
 

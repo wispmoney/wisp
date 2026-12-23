@@ -1,7 +1,7 @@
 import {createWorkbook, createZip} from '../../../../../../test/fixtures/statement-file.fixture';
 import {statementFile} from '../../../../../../test/utils/import-files';
-import {toMapperInput} from '../../mapper/layout-mapper.contract';
 import {validateSampleOutput} from '../../runner/validate-parse-output';
+import {toMapperInput} from '../../saved-layouts/mapper/layout-mapper.contract';
 import {readZipEntries} from '../containers/zip-reader';
 import {parseFile} from '../parse-file';
 import {ParseRefusal} from '../parse-result';

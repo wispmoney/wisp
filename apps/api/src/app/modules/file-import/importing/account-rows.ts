@@ -6,8 +6,8 @@ import {
 	NormalizedStatement,
 	StatementBalance,
 	StatementFormat,
-} from './parsers/parse-result';
-import {CSV_LAYOUTS} from './parsers/tables/csv-layouts';
+} from '../parsers/parse-result';
+import {CSV_LAYOUTS} from '../parsers/tables/csv-layouts';
 import {RepeatedRows, StatementGap, joinStatements, sum} from './statement-chain';
 
 export type BankEvidence = {identity: BankIdentity; name: string | null; file: number};

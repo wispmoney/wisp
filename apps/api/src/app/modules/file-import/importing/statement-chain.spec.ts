@@ -1,6 +1,6 @@
-import {statementFile} from '../../../../test/utils/import-files';
-import {parseFile} from './parsers/parse-file';
-import {NormalizedRow, NormalizedStatement, StatementBalance, StatementFormat} from './parsers/parse-result';
+import {statementFile} from '../../../../../test/utils/import-files';
+import {parseFile} from '../parsers/parse-file';
+import {NormalizedRow, NormalizedStatement, StatementBalance, StatementFormat} from '../parsers/parse-result';
 import {gapsOutsideCoverage, joinStatements, listsOldestFirst} from './statement-chain';
 
 const row = (bookingDate: string, amount: string, bankReference: string | null = null): NormalizedRow => ({

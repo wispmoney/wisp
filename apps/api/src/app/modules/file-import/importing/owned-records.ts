@@ -4,7 +4,7 @@ import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
 
-import {importRequestError} from './bank-import-request.error';
+import {importRequestError} from '../bank-import-request.error';
 import {BankImport} from './bank-import.entity';
 
 export async function findOwnedImport(

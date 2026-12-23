@@ -5,8 +5,8 @@ import {DataSource} from 'typeorm';
 import {WispError} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
 
+import {dailyLimitRetryAt} from '../daily-limit';
 import {BankRequest} from './bank-request.entity';
-import {dailyLimitRetryAt} from './daily-limit';
 
 @Injectable()
 export class BankRequestService {

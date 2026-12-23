@@ -7,10 +7,10 @@ import {
 import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
-import {BankImportLayoutProposal as StoredProposal} from '@modules/file-import/bank-import-layout-proposal.entity';
-import {BankImportLayout} from '@modules/file-import/bank-import-layout.entity';
-import {LayoutMapper} from '@modules/file-import/mapper/layout-mapper';
-import {LayoutAnswer} from '@modules/file-import/mapper/layout-mapper.contract';
+import {BankImportLayoutProposal as StoredProposal} from '@modules/file-import/saved-layouts/bank-import-layout-proposal.entity';
+import {BankImportLayout} from '@modules/file-import/saved-layouts/bank-import-layout.entity';
+import {LayoutMapper} from '@modules/file-import/saved-layouts/mapper/layout-mapper';
+import {LayoutAnswer} from '@modules/file-import/saved-layouts/mapper/layout-mapper.contract';
 
 import {getApp} from '../setup/e2e.setup';
 import {sendFiles} from './import-utils';

@@ -20,8 +20,8 @@ import {
 	StatementClosingBalance,
 } from '@modules/banking/transactions/imported-row-records';
 
+import {importRequestError} from '../bank-import-request.error';
 import {BankImportDoubtfulRow} from './bank-import-doubtful-row.entity';
-import {importRequestError} from './bank-import-request.error';
 import {BankImport} from './bank-import.entity';
 import {ownedImportSql} from './owned-import-sql';
 import {toImportedRowSnapshot} from './row-conversion';

@@ -18,13 +18,13 @@ import type {
 import {createOwnerScopedQuery} from '@modules/banking/transactions/bank-transaction-filters';
 import {MatchSituation, matchDay, matchFor} from '@modules/banking/transactions/bank-transaction-matcher';
 
+import {BankImportRefusalError} from '../bank-import-refusal.error';
+import {importRequestError} from '../bank-import-request.error';
+import {NormalizedRow, NormalizedStatement} from '../parsers/parse-result';
+import {previewOfRows, previewRow} from '../saved-layouts/bank-import-layout.service';
 import {AccountRows, BankEvidence, groupByAccount} from './account-rows';
-import {previewOfRows, previewRow} from './bank-import-layout.service';
-import {BankImportRefusalError} from './bank-import-refusal.error';
-import {importRequestError} from './bank-import-request.error';
 import {findMatchCandidates} from './match-candidates';
 import {findOwnedAccounts, isFileAccount} from './owned-records';
-import {NormalizedRow, NormalizedStatement} from './parsers/parse-result';
 import {toMatchRow} from './statement-chain';
 
 const PREVIEW_ROWS_PER_FILE = 2;

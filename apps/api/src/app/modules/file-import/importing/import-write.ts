@@ -6,7 +6,7 @@ import type {
 	AccountHistoryWriterService,
 } from '@modules/banking/transactions/account-history-writer.service';
 
-import {BankImportRefusalError} from './bank-import-refusal.error';
+import {BankImportRefusalError} from '../bank-import-refusal.error';
 
 export async function writeImport<T>(
 	accountHistoryWriter: AccountHistoryWriterService,

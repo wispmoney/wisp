@@ -24,9 +24,9 @@ import {
 	findTagIds,
 } from '@modules/banking/transactions/bank-transaction-persistence.service';
 
+import {BankImportRefusalError} from '../bank-import-refusal.error';
+import {importRequestError} from '../bank-import-request.error';
 import {BankImportDoubtfulRow, BankImportRowKind} from './bank-import-doubtful-row.entity';
-import {BankImportRefusalError} from './bank-import-refusal.error';
-import {importRequestError} from './bank-import-request.error';
 import {BankImport} from './bank-import.entity';
 import {findCandidateIds} from './doubtful-candidates';
 import {findRemovedWithImports, summarizeImports} from './import-summary';

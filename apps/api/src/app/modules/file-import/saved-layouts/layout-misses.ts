@@ -4,8 +4,8 @@ import {EntityManager} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 
+import type {StatementFormat} from '../parsers/parse-result';
 import {BankImportLayoutMiss, LayoutMissOutcome} from './bank-import-layout-miss.entity';
-import type {StatementFormat} from './parsers/parse-result';
 
 type LayoutMiss = {outcome: LayoutMissOutcome; refusalCode: BankImportErrorCode | null};
 

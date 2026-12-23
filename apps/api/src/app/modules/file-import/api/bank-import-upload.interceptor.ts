@@ -9,8 +9,8 @@ import {invalidRequest} from '@core/errors/wisp.error';
 
 import {BankImportRefusalError} from '../bank-import-refusal.error';
 import {importRequestError} from '../bank-import-request.error';
-import {BANK_IMPORT_MAPPING_FIELD} from '../layout-correction';
 import {MAX_DROP_BYTES, MAX_FILES_PER_DROP, MAX_FILE_BYTES, MULTIPART_ALLOWANCE_BYTES} from '../parsers/parse-limits';
+import {BANK_IMPORT_MAPPING_FIELD} from '../saved-layouts/layout-correction';
 import {BankImportUploadQueue, ReleaseUploadSlot, UploadWaitEnded} from './bank-import-upload-queue';
 
 const BANK_IMPORT_FILES_FIELD = 'files';

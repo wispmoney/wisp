@@ -9,9 +9,9 @@ import {DataSource, MoreThan} from 'typeorm';
 import {
 	BANK_COVERAGE_DIGEST_QUEUE,
 	SEND_BANK_COVERAGE_DIGEST_JOB,
-} from '@modules/file-import/bank-coverage-digest-queue.constants';
-import {BankCoverageDigestService} from '@modules/file-import/bank-coverage-digest.service';
-import {BankRequest} from '@modules/file-import/bank-request.entity';
+} from '@modules/file-import/bank-requests/bank-coverage-digest-queue.constants';
+import {BankCoverageDigestService} from '@modules/file-import/bank-requests/bank-coverage-digest.service';
+import {BankRequest} from '@modules/file-import/bank-requests/bank-request.entity';
 
 import {OPERATOR_ALERT_E2E_EMAIL, enableFileImportE2e, enableOperatorAlertsE2e, getApp} from '../../setup/e2e.setup';
 import {expectInvalidField} from '../../utils/auth-utils';
