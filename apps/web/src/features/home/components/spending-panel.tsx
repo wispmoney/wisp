@@ -146,7 +146,7 @@ function TitleRow({today, pace}: {today: string; pace: ScopedSpendingPace | unde
     <div className='flex min-h-context flex-wrap items-center justify-between gap-x-3'>
       <h2 className='font-text text-context text-ink wide:text-ink-soft'>Spending</h2>
       <div className='ml-auto grid justify-items-end *:col-start-1 *:row-start-1'>
-        <Button {...button} aria-hidden className='invisible'>
+        <Button {...button} disabled aria-hidden className='invisible'>
           {longestRange(starts)}
         </Button>
         <Menu

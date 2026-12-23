@@ -486,7 +486,7 @@ for (const width of [320, 390, 1280]) {
               name: control.textContent?.trim().slice(0, 20) || control.getAttribute('aria-label'),
               grows,
               across: `${box.left} ${box.width}`,
-              height: box.height,
+              height: Number(box.height.toFixed(2)),
             };
           }),
         );

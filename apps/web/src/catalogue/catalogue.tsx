@@ -333,7 +333,7 @@ function FigureSizes() {
         ['', '€12.50', 'w-60'],
         ['-fitted', LONG_FIGURE, 'w-28'],
       ].map(([state, text, width]) => (
-        <div key={state} className={cn('@container', width)}>
+        <div key={state} className={cn('@container font-text', width)}>
           <Figure
             data-sample={`figure-${size}${state}`}
             size={size as keyof typeof FIGURE_SIZES}
@@ -365,10 +365,10 @@ function FigureColumn({sample, text}: {sample: string; text: string}) {
     <FigureRoom as='column' longest={{text}}>
       <div
         data-sample={sample}
-        className='grid grid-cols-[minmax(0,1fr)_max(var(--spacing-amount-narrow),var(--figure-column))]'
+        className='grid grid-cols-[minmax(0,1fr)_max(var(--spacing-amount-narrow),var(--figure-column))] font-text'
       >
         <span>Merchant</span>
-        <span className='text-right font-text text-amount'>{text}</span>
+        <span className='text-right text-amount'>{text}</span>
       </div>
     </FigureRoom>
   );
