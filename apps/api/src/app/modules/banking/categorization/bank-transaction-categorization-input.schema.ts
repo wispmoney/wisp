@@ -125,8 +125,6 @@ export type BankTransactionCategorizationInput = z.infer<typeof categorizationIn
 export type MerchantSearchResult = z.infer<typeof merchantSearchResultSchema>;
 export type MerchantSearch = z.infer<typeof merchantSearchSchema>;
 export type PreviousManualCategory = z.infer<typeof previousManualCategorySchema>;
-export type SameAmountPayment = z.infer<typeof sameAmountPaymentSchema>;
-export type OwnerBank = z.infer<typeof ownerBankSchema>;
 export type RelatedMerchant = z.infer<typeof relatedMerchantSchema>;
 export type CounterpartyHistoryEntry = z.infer<typeof counterpartyHistoryEntrySchema>;
 

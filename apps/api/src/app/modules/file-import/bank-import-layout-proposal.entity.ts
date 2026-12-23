@@ -13,8 +13,7 @@ import {Account} from '@modules/account/account.entity';
 
 import type {CsvLayout} from './parsers/csv-layout';
 
-export const LAYOUT_PROPOSAL_STATUSES = ['proposed', 'confirmed', 'rejected', 'failed'] as const;
-export type LayoutProposalStatus = (typeof LAYOUT_PROPOSAL_STATUSES)[number];
+export type LayoutProposalStatus = 'proposed' | 'confirmed' | 'rejected' | 'failed';
 
 @Entity('bank_import_layout_proposals')
 @Index('idx_bank_import_layout_proposals_account_created', ['accountId', 'createdAt'])

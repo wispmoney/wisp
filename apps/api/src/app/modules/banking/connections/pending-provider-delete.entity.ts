@@ -1,7 +1,6 @@
 import {Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn} from 'typeorm';
 
-export const PROVIDER_DELETE_KINDS = ['session', 'connection', 'user'] as const;
-export type ProviderDeleteKind = (typeof PROVIDER_DELETE_KINDS)[number];
+export type ProviderDeleteKind = 'session' | 'connection' | 'user';
 
 @Entity('pending_provider_deletes')
 @Index('idx_pending_provider_deletes_due', ['nextTryAt'], {where: '"givenUpAt" IS NULL'})

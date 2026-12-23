@@ -9,7 +9,7 @@ export type CsvTextTable = {
 	encoding: CsvTextEncoding;
 };
 
-export type CsvWorkbookTable = {source: 'xlsx'};
+type CsvWorkbookTable = {source: 'xlsx'};
 
 type CsvLayoutColumns = {
 	id: string;
@@ -147,14 +147,14 @@ export function detectEncoding(bytes: Uint8Array): CsvTextEncoding {
 export const CSV_DELIMITERS = [',', ';', '\t', '|'] as const;
 export type CsvDelimiter = (typeof CSV_DELIMITERS)[number];
 export const CSV_THOUSANDS_SEPARATORS = ['.', ',', ' ', "'"] as const;
-export type CsvThousandsSeparator = (typeof CSV_THOUSANDS_SEPARATORS)[number];
+type CsvThousandsSeparator = (typeof CSV_THOUSANDS_SEPARATORS)[number];
 
-export type CsvHeaderRecognition = {
+type CsvHeaderRecognition = {
 	preamble?: string[][];
 	header: string[];
 };
 
-export type CsvHeaderlessRecognition = {columnCount: number; accountBankCodes?: string[]};
+type CsvHeaderlessRecognition = {columnCount: number; accountBankCodes?: string[]};
 
 export const CSV_DATE_FORMATS = [
 	'YYYY-MM-DD',

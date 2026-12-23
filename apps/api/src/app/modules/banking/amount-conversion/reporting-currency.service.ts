@@ -17,7 +17,7 @@ import {BankTransactionAmountConversionQueueService} from './bank-transaction-am
 import {convertAgainForChange} from './converted-amounts';
 import {lockReportingCurrencyForChange} from './reporting-currency';
 
-export const SUGGESTION_WINDOW_DAYS = 90;
+const SUGGESTION_WINDOW_DAYS = 90;
 
 const SUPPORTED: ReadonlySet<string> = new Set(REPORTING_CURRENCIES);
 

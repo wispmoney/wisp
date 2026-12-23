@@ -3,7 +3,7 @@ import {normalizeIdentityAmount} from './bank-transaction-identity';
 // apps/api/docs/file-import.md, "Matching": a reference matches only within 3 days, because monthly and weekly payments reuse theirs.
 export const MATCH_WINDOW_DAYS = 3;
 
-export type MatchStep = 'reference' | 'balance' | 'sameDay' | 'nearby' | 'sameDayGroup';
+type MatchStep = 'reference' | 'balance' | 'sameDay' | 'nearby' | 'sameDayGroup';
 
 export type MatchIncomingRow = {
 	text?: string | null;
