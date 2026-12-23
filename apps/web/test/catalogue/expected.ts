@@ -1095,7 +1095,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       sample: 'panel-focus',
       part: '[role=tabpanel]',
       ...FOCUS_INSIDE,
-      both: {...FOCUS_INSIDE.both, borderRadius: '8px'},
+      both: {...FOCUS_INSIDE.both, borderRadius: '8px', paddingLeft: 6, marginLeft: -6},
       wide: {...FOCUS_INSIDE.wide, borderRadius: '6px'},
     },
     {sample: 'tab-press', ...PRESS},
