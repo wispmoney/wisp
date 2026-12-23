@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import {checkDocs, countWords} from './check-docs.mjs';
 
 const baseConfig = {
-  docs: ['**/README.md', '**/docs/**/*.md'],
+  docs: ['**/README.md', '**/AGENTS.md', '**/docs/**/*.md'],
   extensions: ['.ts', '.json', '.md', '.sh'],
   budgets: [{pattern: 'README.md', words: 20}],
   defaultBudget: 50,
@@ -78,17 +78,25 @@ test('reports a backticked function call that no code file names', () => {
 test('reports a doc over its word budget, counted like wc -w', () => {
   assert.equal(countWords('  one\ttwo\n\nthree-four `five`  '), 4);
   const long = `${'word '.repeat(21)}\n`;
-  assert.deepEqual(run({'README.md': long, 'apps/demo/docs/guide.md': `${'word '.repeat(51)}\n`}), [
-    'README.md:1: 21 words is over its 20-word budget',
-    'apps/demo/docs/guide.md:1: 51 words is over its 50-word budget',
-  ]);
+  assert.deepEqual(
+    run({
+      'README.md': long,
+      'apps/demo/docs/guide.md': `${'word '.repeat(51)}\n`,
+      'apps/demo/AGENTS.md': `${'word '.repeat(51)}\n`,
+    }),
+    [
+      'README.md:1: 21 words is over its 20-word budget: shorten it, or raise that number to a multiple of 250 with 100 words to spare',
+      'apps/demo/AGENTS.md:1: 51 words is over its 50-word budget',
+      'apps/demo/docs/guide.md:1: 51 words is over its 50-word budget: shorten it, or raise that number to a multiple of 250 with 100 words to spare',
+    ],
+  );
 });
 
 test('lets a doc exceed its budget only up to an override with a reason', () => {
   const config = {...baseConfig, overrides: {'README.md': {words: 30, reason: 'synthetic reason'}}};
   assert.deepEqual(run({'README.md': `${'word '.repeat(25)}\n`}, config), []);
   assert.deepEqual(run({'README.md': `${'word '.repeat(31)}\n`}, config), [
-    'README.md:1: 31 words is over its 30-word override',
+    'README.md:1: 31 words is over its 30-word override: shorten it, or raise that number to a multiple of 250 with 100 words to spare',
   ]);
   assert.deepEqual(run({}, config), [
     'README.md:1: 5 words is within the 20-word budget: remove its override',

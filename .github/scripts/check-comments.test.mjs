@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import {execFileSync, spawnSync} from 'node:child_process';
+import {copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
 import {test} from 'node:test';
 
-import {checkComments} from './check-comments.mjs';
+import {checkComments, typeScriptPath} from './check-comments.mjs';
 
 const synthetic = {
   '.github/scripts/comment-names.json': JSON.stringify(['Safari', 'Example Bank'], null, 2),
@@ -294,4 +298,38 @@ test('a whole-tree run reports each listed name that opens no comment', () => {
     '.github/scripts/comment-names.json:3: `Example Bank` opens no comment: remove it from the list',
   ]);
   assert.deepEqual(run(unused, ['src/']), []);
+});
+
+const typescript = path.resolve(typeScriptPath(), '../..');
+
+function runWithPackagesIn(t, app) {
+  const root = mkdtempSync(path.join(tmpdir(), 'check-comments-'));
+  t.after(() => rmSync(root, {recursive: true, force: true}));
+  const scripts = path.join(root, '.github/scripts');
+  mkdirSync(scripts, {recursive: true});
+  for (const name of ['check-comments.mjs', 'check-docs.mjs', 'checker.mjs']) {
+    copyFileSync(new URL(name, import.meta.url), path.join(scripts, name));
+  }
+  writeFileSync(path.join(scripts, 'comment-names.json'), '[]');
+  writeFileSync(path.join(root, 'example.ts'), '// Adds one.\nexport const a = 1;\n');
+  if (app) {
+    mkdirSync(path.join(root, 'apps', app, 'node_modules'), {recursive: true});
+    symlinkSync(typescript, path.join(root, 'apps', app, 'node_modules/typescript'));
+  }
+  execFileSync('git', ['init', '-q'], {cwd: root});
+  execFileSync('git', ['add', 'example.ts'], {cwd: root});
+  return spawnSync(process.execPath, ['.github/scripts/check-comments.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+    env: {...process.env, GITHUB_ACTIONS: ''},
+  });
+}
+
+test('parses with the TypeScript of whichever app is installed', (t) => {
+  for (const app of ['web', 'api']) {
+    assert.match(runWithPackagesIn(t, app).stderr, /^example\.ts:1: /, app);
+  }
+  const neither = runWithPackagesIn(t, null);
+  assert.equal(neither.status, 1);
+  assert.match(neither.stderr, /run npm ci in apps\/web or apps\/api/);
 });
