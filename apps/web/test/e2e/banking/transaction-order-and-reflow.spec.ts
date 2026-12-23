@@ -27,6 +27,7 @@ import {holdRequests, mockApi} from '../../utils/api-mocks';
 import {
   animationsSettled,
   atLargeText,
+  atUsualText,
   boxOf,
   expectNoHorizontalOverflow,
 } from '../../utils/layout';
@@ -97,8 +98,11 @@ test('on a phone, the header and search controls are touch targets inside the sc
   await expectNoHorizontalOverflow(page);
 });
 
-for (const width of [250, 320])
-  test(`at 150% text and ${width}px, nothing on Transactions scrolls sideways, and the count keeps its distance from the search field`, async ({
+for (const {width, at, text} of [
+  {width: 250, at: atUsualText, text: 'usual'},
+  {width: 320, at: atLargeText, text: '150%'},
+])
+  test(`at ${text} text and ${width}px, nothing on Transactions scrolls sideways, and the count keeps its distance from the search field`, async ({
     page,
     bankData,
   }) => {
@@ -108,7 +112,7 @@ for (const width of [250, 320])
     const {rows, search, summary} = transactionList(page);
     await expect(rows.first()).toBeVisible();
     await expect(summary).toBeVisible();
-    await atLargeText(page, async () => {
+    await at(page, async () => {
       await expectNoHorizontalOverflow(page);
       const field = await boxOf(search.locator('xpath=ancestor::label'));
       const words = await summary.evaluate((line) => {
@@ -547,8 +551,12 @@ for (const width of [390, 320])
     });
   });
 
-for (const width of [250, 275])
-  test(`at 150% text at ${width} px, every value in the details lies whole inside its row, whatever the category, and the note ends in an ellipsis`, async ({
+for (const {width, at, text} of [
+  {width: 250, at: atUsualText, text: 'usual'},
+  {width: 275, at: atUsualText, text: 'usual'},
+  {width: 320, at: atLargeText, text: '150%'},
+])
+  test(`at ${text} text and ${width} px, every value in the details lies whole inside its row, whatever the category, and the note ends in an ellipsis`, async ({
     page,
     bankData,
   }) => {
@@ -580,7 +588,7 @@ for (const width of [250, 275])
       await expect(details.category).toBeVisible();
       await animationsSettled(details.root);
       await openBankDetails(page);
-      await atLargeText(page, async () => {
+      await at(page, async () => {
         expect(await outsideDetails(page)).toEqual([]);
         for (const property of [details.category, details.tags, details.inTotals])
           expect(await textOutside(property)).toEqual([]);

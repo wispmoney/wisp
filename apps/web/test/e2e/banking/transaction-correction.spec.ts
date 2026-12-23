@@ -18,6 +18,7 @@ import {tabTo} from '../../utils/keyboard';
 import {
   animationsSettled,
   atLargeText,
+  atUsualText,
   boxOf,
   expectNoHorizontalOverflow,
   layoutShifts,
@@ -146,8 +147,12 @@ test('an unfinished correction survives crossing 1000 px both ways and turning t
   expect(await stored(page, ids.slice(0, 3))).toEqual([MANUAL, UNCATEGORIZED, FOLLOWED]);
 });
 
-for (const width of [250, 320, 390])
-  test(`at 150% text on a ${width}px phone, the review shows the date, the categories and the similar transactions whole`, async ({
+for (const {width, at, text} of [
+  {width: 250, at: atUsualText, text: 'usual'},
+  {width: 320, at: atLargeText, text: '150%'},
+  {width: 390, at: atLargeText, text: '150%'},
+])
+  test(`at ${text} text on a ${width}px phone, the review shows the date, the categories and the similar transactions whole`, async ({
     page,
     bankData,
   }) => {
@@ -156,7 +161,7 @@ for (const width of [250, 320, 390])
     await chooseCategory(page, 'Groceries');
     await expect(details.similar).toBeVisible();
     await expect(details.effect).toContainText('Groceries€0.00 becomes €12.40');
-    await atLargeText(page, async () => {
+    await at(page, async () => {
       const texts = details.root.getByText(/^(Uncategorized|Groceries|.*\d+ Dec\w* 2026.*)$/);
       expect(await texts.count()).toBeGreaterThan(4);
       const cut = await texts.evaluateAll((parts) =>

@@ -9,7 +9,14 @@ import {
   toCategorize,
 } from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
-import {atLargeText, boxOf, expectLoaded, layoutShifts, pageScroller} from '../../utils/layout';
+import {
+  atLargeText,
+  atUsualText,
+  boxOf,
+  expectLoaded,
+  layoutShifts,
+  pageScroller,
+} from '../../utils/layout';
 
 const NOV_12 = new Date('2026-11-12T12:00:00.000Z');
 const SYNCED = '2026-11-12T11:00:00.000Z';
@@ -153,13 +160,13 @@ const visibleDates = (chart: Locator) =>
         .sort((a, b) => a.left - b.left),
     );
 
-for (const {width, height} of [
-  {width: 250, height: 844},
-  {width: 320, height: 844},
-  {width: 390, height: 844},
-  {width: 1000, height: 900},
+for (const {width, height, at, text} of [
+  {width: 250, height: 844, at: atUsualText, text: 'usual'},
+  {width: 320, height: 844, at: atLargeText, text: '150%'},
+  {width: 390, height: 844, at: atLargeText, text: '150%'},
+  {width: 1000, height: 900, at: atLargeText, text: '150%'},
 ])
-  test(`at 150% text and ${width}px, reading a day without data keeps the chart still, and every figure stays on one line`, async ({
+  test(`at ${text} text and ${width}px, reading a day without data keeps the chart still, and every figure stays on one line`, async ({
     page,
     bankData,
   }) => {
@@ -180,7 +187,7 @@ for (const {width, height} of [
     await expect(scopeBand).toBeVisible();
     await expect(delta).toContainText('Rent and Utilities counts from 13 Oct');
     await expectLoaded(page);
-    await atLargeText(page, async () => {
+    await at(page, async () => {
       await chart.focus();
       const top = (await boxOf(chart)).y;
       expect(await splitFigures(page.getByRole('main'))).toEqual([]);

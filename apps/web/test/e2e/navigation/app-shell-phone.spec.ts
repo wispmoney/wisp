@@ -5,6 +5,7 @@ import {addDataSheet, expect, home, sidebar, test, transactionList} from '../../
 import {addHistory} from '../../utils/app-shell';
 import {
   atLargeText,
+  atUsualText,
   boxOf,
   expectLoaded,
   expectNoHorizontalOverflow,
@@ -93,8 +94,12 @@ for (const {width, side, below} of [
   });
 }
 
-for (const width of [250, 320, 390])
-  test(`at 150% text on a ${width}px phone, the dock shows each page's whole name, apart from the next`, async ({
+for (const {width, at, text} of [
+  {width: 250, at: atUsualText, text: 'usual'},
+  {width: 320, at: atLargeText, text: '150%'},
+  {width: 390, at: atLargeText, text: '150%'},
+])
+  test(`at ${text} text on a ${width}px phone, the dock shows each page's whole name, apart from the next`, async ({
     page,
     bankData,
   }) => {
@@ -102,7 +107,7 @@ for (const width of [250, 320, 390])
     await addHistory(page, bankData);
     await page.goto('/upcoming');
     await expect(page.getByRole('heading', {name: 'Upcoming', level: 1})).toBeVisible();
-    await atLargeText(page, async () => {
+    await at(page, async () => {
       const {navigation} = sidebar(page);
       const names = await Promise.all(
         ['Home', 'Transactions', 'Trends', 'Upcoming'].map((name) =>

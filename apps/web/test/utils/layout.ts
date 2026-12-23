@@ -335,6 +335,8 @@ export async function atLargeText(page: Page, check: () => Promise<void>) {
   await page.addStyleTag({content: 'html { font-size: 100%; }'});
 }
 
+export const atUsualText = (_page: Page, check: () => Promise<void>) => check();
+
 /** Chromium: sets the default font size only through DevTools. */
 export async function atLargeDefaultFont(page: Page, check: () => Promise<void>) {
   const cdp = await page.context().newCDPSession(page);

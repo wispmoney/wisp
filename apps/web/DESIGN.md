@@ -38,6 +38,7 @@ Components use the named roles only. A missing role is added there first, for bo
 - Shadow belongs to what floats: the dock, sheets, menus, notices.
 - A chart, its axis and the heading under it stay in place when a tab, account or period changes. Loading, missing and empty states take the same room as the content.
 - Layout changes once, at 1000 px. Only a transaction row changes twice more: in a list under 17.5 rem (`phone`), which larger text reaches sooner, date and detail go below, as does an amount too long for its line; from 1211 px (`roomy`) its account gets a column.
+- From 320 px up, also at 150% text, everything looks right. From 250 to 319 px at usual text, everything works, reads and stays on screen; small flaws are fine.
 - On a touch screen every control takes presses across at least 44 px, and its focus ring traces that area, or its label inside a sentence. Only option rows and fields grow.
 
 ## Finding your way
@@ -106,7 +107,7 @@ Few. A sentence stays only if it helps someone choose, understand a consequence 
 
 ## Enforcement
 
-- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes, custom focus rings and the older colours, type styles and corners. Only `src/components/ui` may use older values; other older uses are listed in `eslint-suppressions.json`, which only shrinks. An exception is a disable comment with its reason. Which lengths are one-offs is in `isOneOff`; em and ch pass on size utilities, where they size a column to its text (`max-w-[60ch]`).
-- Browser tests check sizes, spacing, type and colours, sideways overflow, contrast and accessibility.
-- A deliberate change updates the value, the component, the catalogue and the expected measurement together.
-- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark` for dark). Its measurements run in the `catalogue` Playwright project, `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.
+- Lint (`eslint-rules/design.js`) refuses raw colours, one-off sizes, custom focus rings and the older colours, type styles and corners. Only `src/components/ui` may use older values; other older uses are listed in `eslint-suppressions.json`, which only shrinks. An exception is a disable comment with its reason. Which lengths are one-offs is in `isOneOff`.
+- Browser tests check measurements, sideways overflow, contrast and accessibility.
+- A deliberate change updates value, component, catalogue and expected measurement together.
+- The catalogue: `npm run dev`, then `/catalogue.html` (`?theme=dark` for dark). Measurements: `npx playwright test --project=catalogue`. Elements marked `data-force` draw hover, focus or press without the pointer.

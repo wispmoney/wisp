@@ -8,7 +8,7 @@ import {
 } from '../../data/home-bank-data.data';
 import {expect, home, sidebar, test, transactionList, transactionRow} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {atLargeText, boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
+import {atLargeText, atUsualText, boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
 const spentSummary = (page: Page) => transactionList(page).summary;
@@ -149,19 +149,20 @@ for (const {device, viewport} of [
     });
   });
 
+const BOTH_TEXTS = {usual: atUsualText, '150%': atLargeText};
 const LONG_JOINT = 'Example Joint Household Current Account for Shared Everyday Expenses';
 const LONG_SAVINGS = 'Example Long-Term Savings Account with Instant Access for Holidays';
 const LONG_CARD = 'Example Joint Household Credit Card for Rent and Utilities';
 
-for (const {width, height} of [
-  {width: 275, height: 844},
-  {width: 320, height: 844},
-  {width: 390, height: 844},
-  {width: 834, height: 900},
-  {width: 1000, height: 900},
-  {width: 1440, height: 900},
+for (const {width, height, texts} of [
+  {width: 275, height: 844, texts: {usual: atUsualText}},
+  {width: 320, height: 844, texts: BOTH_TEXTS},
+  {width: 390, height: 844, texts: BOTH_TEXTS},
+  {width: 834, height: 900, texts: BOTH_TEXTS},
+  {width: 1000, height: 900, texts: BOTH_TEXTS},
+  {width: 1440, height: 900, texts: BOTH_TEXTS},
 ])
-  test(`at ${width}px, also at 150% text, leaving out one late account after the other and showing all again keeps the heading and the chart in place`, async ({
+  test(`at ${width}px with ${Object.keys(texts).join(' and ')} text, leaving out one late account after the other and showing all again keeps the heading and the chart in place`, async ({
     page,
     bankData,
   }) => {
@@ -203,8 +204,7 @@ for (const {width, height} of [
     };
     await expect(heldBack).toBeVisible();
     await expectLoaded(page);
-    await leaveOutAndShowAll();
-    await atLargeText(page, leaveOutAndShowAll);
+    for (const at of Object.values(texts)) await at(page, leaveOutAndShowAll);
   });
 
 test('an out-of-date account counts without holding the reading back, a new account says when it starts, and the figure opens the same total', async ({

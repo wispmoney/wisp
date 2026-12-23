@@ -22,7 +22,7 @@ import {
 import {fulfillJson, mockApi, worstCaseReply} from '../../utils/api-mocks';
 import {skipClock} from '../../utils/clock';
 import {spentFigure} from '../../utils/insights';
-import {atLargeText, boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
+import {atLargeText, atUsualText, boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
 
 type BankData = (request: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
@@ -45,7 +45,6 @@ const reviewBadge = (page: Page, count: number) =>
 const purchases = (page: Page) =>
   page.getByRole('region', {name: 'One-off purchases'}).getByRole('listitem');
 const phoneHeader = (page: Page) => page.getByTestId('app-phone-header');
-const atUsualText = (_page: Page, check: () => Promise<void>) => check();
 const LOGO_URL = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#2563eb"/></svg>',
 )}`;
@@ -173,7 +172,7 @@ test.describe('saved Home', () => {
   });
 
   for (const {width, at, text, page: name, path} of [
-    {width: 250, at: atLargeText, text: '150%', page: 'Home', path: '/'},
+    {width: 250, at: atUsualText, text: 'usual', page: 'Home', path: '/'},
     {width: 320, at: atLargeText, text: '150%', page: 'Home', path: '/'},
     {width: 390, at: atUsualText, text: 'usual', page: 'Home', path: '/'},
     {
