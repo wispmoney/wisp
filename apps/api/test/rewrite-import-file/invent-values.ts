@@ -250,7 +250,8 @@ function inventedText(
 					return inventor[part.kind](part.text);
 				case 'word':
 					return inventor.word(part.text, field);
-				default:
+				case 'kept':
+				case 'other':
 					return part.text;
 			}
 		})
