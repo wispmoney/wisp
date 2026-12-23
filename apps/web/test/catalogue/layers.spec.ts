@@ -69,6 +69,8 @@ async function swipeUntilNearTop(page: Page, last: Locator, from: {x: number; y:
     await dragFingerDown(page, from, -400);
 }
 
+const noticeWidths: Record<string, number[]> = {phone: [PHONE.width, 320], wide: [WIDE.width]};
+
 for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
   test.describe(`on a ${name} screen`, () => {
     test.use({viewport});
@@ -241,17 +243,25 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await expect(confirm).toBeInViewport({ratio: 1});
     });
 
-    test('a notice stands aside while a sheet or popover is open', async ({page}) => {
-      await openCatalogue(page);
-      await page.locator('[data-sample="notice-open"]').click();
-      const notice = page.locator('[data-notice]');
-      await expect(notice).toBeVisible();
-      await page.locator('[data-sample="filters-open"]').click();
-      await expect(layer(page)).toBeVisible();
-      await expect(notice).toBeHidden();
-      await page.keyboard.press('Escape');
-      await expect(layer(page)).toHaveCount(0);
-      await expect(notice).toBeVisible();
+    test('a notice stands aside while a sheet or popover is open, so every action in it can be pressed', async ({
+      page,
+    }) => {
+      for (const width of noticeWidths[name]) {
+        await page.setViewportSize({...viewport, width});
+        await openCatalogue(page);
+        await page.locator('[data-sample="notice-open"]').click();
+        const notice = page.locator('[data-notice]');
+        await expect(notice).toBeVisible();
+        await page.locator('[data-sample="filters-open"]').click();
+        await expect(layer(page)).toBeVisible();
+        await expect(notice).toBeHidden();
+        await animationsSettled(layer(page));
+        await expect(layer(page).locator('footer button').last()).toBeInViewport({ratio: 1});
+        await layer(page).locator('footer button').last().click({trial: true});
+        await page.keyboard.press('Escape');
+        await expect(layer(page)).toHaveCount(0);
+        await expect(notice).toBeVisible();
+      }
     });
 
     test('every layer and notice draws its text in its own font', async ({page}) => {

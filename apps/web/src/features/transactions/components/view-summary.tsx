@@ -51,12 +51,12 @@ export function MetaSummary({
   };
   const money = figure();
   return (
-    <span data-testid='bank-transactions-summary-strip' className='min-w-0 truncate'>
+    <span data-testid='bank-transactions-summary-strip' className='min-w-0'>
       {countLabel(totals.count)}
       {money && (
         <>
           {' · '}
-          <b className='font-semibold text-ink'>{money}</b>
+          <b className='inline-block font-semibold whitespace-nowrap text-ink'>{money}</b>
         </>
       )}
     </span>

@@ -39,7 +39,7 @@ export function AppShell({children}: {children: ReactNode}) {
       </header>
       <main className='relative flex min-h-0 min-w-0 flex-1 flex-col transition-[margin] duration-change ease-settle motion-reduce:transition-none max-wide:pb-dock-band md:has-data-details-rail:mr-84 xl:has-data-details-rail:mr-108'>
         <AppPhoneHeader />
-        <div className='absolute top-2 right-4 z-10 max-md:hidden wide:hidden'>
+        <div className='flex shrink-0 px-edge pt-2 not-has-[[role=status]]:hidden max-md:hidden wide:hidden'>
           <OfflineStatus />
         </div>
         <ScrollArea

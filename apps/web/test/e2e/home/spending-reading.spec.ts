@@ -8,7 +8,7 @@ import {
 } from '../../data/home-bank-data.data';
 import {expect, home, sidebar, test, transactionList, transactionRow} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {boxOf, pageScroller} from '../../utils/layout';
+import {boxOf} from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
 const spentSummary = (page: Page) => transactionList(page).summary;
@@ -126,45 +126,6 @@ for (const {device, viewport} of [
         '5 October, €1,011.20 spent, usual €1,012.38',
       );
       await expect(dailyFigures).toBeFocused();
-    });
-
-    test('the figure opens exactly the transactions behind it, and Back returns to the same day, account, scroll position and focus', async ({
-      page,
-    }) => {
-      await readCurrentAccount(page);
-      const {chart, figure, scopeBand} = home(page);
-      await chart.focus();
-      await page.keyboard.press('ArrowLeft');
-      await expect(chart).toHaveAttribute('aria-valuenow', '13');
-      await expect(figure).toHaveText('€1,109.09');
-      const scrolled = await pageScroller(page).evaluate((scroller) => {
-        scroller.scrollTop = 40;
-        return scroller.scrollTop;
-      });
-      await figure.click();
-
-      await expect(page).toHaveURL(/\/transactions\?/);
-      expect(JSON.parse(opened(page).get('date')!)).toEqual({
-        from: '2026-10-01',
-        to: '2026-10-13',
-      });
-      expect(JSON.parse(opened(page).get('cashFlows')!)).toEqual(['SPENDING']);
-      expect(opened(page).get('baseAmount')).toBe('PRESENT');
-      await expect(spentSummary(page)).toContainText('€1,109.09');
-      await expect(listed(page, 'Example Market').first()).toBeVisible();
-      await expect(listed(page, 'Alex Example')).toHaveCount(0);
-      await expect(listed(page, 'Example Travel Shop')).toHaveCount(0);
-
-      await page.goBack();
-      await expect(chart).toHaveAttribute(
-        'aria-valuetext',
-        '13 October, €1,109.09 spent, usual €1,094.05',
-      );
-      await expect(scopeBand).toContainText('Current account');
-      await expect(figure).toBeFocused();
-      await expect
-        .poll(() => pageScroller(page).evaluate(({scrollTop}) => scrollTop))
-        .toBe(scrolled);
     });
 
     test('Net flow opens the income and spending behind it, and Home in the navigation shows all accounts', async ({

@@ -1,4 +1,4 @@
-import type {Locator, Page} from '@playwright/test';
+import type {Page} from '@playwright/test';
 import type {
   BankTransactionCategoryImpact,
   BankTransactionsResponse,
@@ -14,6 +14,7 @@ import {
   holdRequests,
   rateLimited,
 } from '../../utils/api-mocks';
+import {tabTo} from '../../utils/keyboard';
 import {animationsSettled, boxOf, layoutShifts, scrollUnderFinger} from '../../utils/layout';
 import {countAfterToasts, toasts} from '../../utils/toasts';
 import {
@@ -39,13 +40,6 @@ import {chooseCategory} from '../../utils/transaction-details';
 
 // Playwright: page.route misses requests a service worker answers.
 test.use({serviceWorkers: 'block', viewport: {width: 1280, height: 900}});
-
-async function tabTo(target: Locator, limit = 30) {
-  for (let step = 0; step < limit; step++) {
-    if (await target.evaluate((element) => element === document.activeElement)) return;
-    await target.page().keyboard.press('Tab');
-  }
-}
 
 for (const {name, viewport} of [
   {name: 'phone', viewport: {width: 390, height: 844}},
@@ -143,6 +137,28 @@ test('an unfinished correction survives crossing 1000 px both ways and turning t
   await details.button('Update 2 transactions').click();
   await expect(details.undo).toBeVisible();
   expect(await stored(page, ids.slice(0, 3))).toEqual([MANUAL, UNCATEGORIZED, FOLLOWED]);
+});
+
+test('a category chosen while offline says a connection is needed to save, and can be saved once Wisp is back online', async ({
+  page,
+  context,
+  bankData,
+}) => {
+  const {ids, writes, details} = await openFirst(page, bankData);
+  await context.setOffline(true);
+  await chooseCategory(page, 'Groceries');
+  await expect(details.button('Offline · Connect to save')).toBeDisabled();
+  await expect(details.root.getByRole('status')).toHaveText(
+    "You're offline. Connect to the internet to save this change.",
+  );
+  await expect(details.similar).toBeHidden();
+  expect(writes).toEqual([]);
+
+  await context.setOffline(false);
+  await expect(details.similar).toHaveAccessibleName('2 similar transactions');
+  await details.button('Update 1 transaction').click();
+  await expect(details.undo).toBeVisible();
+  expect(await stored(page, ids.slice(0, 3))).toEqual([MANUAL, UNCATEGORIZED, UNCATEGORIZED]);
 });
 
 test('a correction works by keyboard alone, and closing it gives focus back to its row', async ({

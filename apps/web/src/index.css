@@ -371,6 +371,7 @@
   --text-portfolio--letter-spacing: -0.035em;
   --text-portfolio--font-weight: 620;
   --text-side-total: 2.52rem;
+  --text-side-total-fit: min(var(--text-side-total), 17cqi);
   --text-side-total--line-height: 1.1;
   --text-side-total--letter-spacing: -0.05em;
   --text-side-total--font-weight: 400;
@@ -391,6 +392,7 @@
   --text-pin--letter-spacing: -0.02em;
   --text-pin--font-weight: 600;
   --text-stat: 1.32rem;
+  --text-stat-fit: min(var(--text-stat), 7.6cqi);
   --text-stat--line-height: 1.2;
   --text-stat--letter-spacing: -0.045em;
   --text-stat--font-weight: 620;

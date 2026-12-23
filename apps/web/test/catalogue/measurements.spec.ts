@@ -498,3 +498,24 @@ for (const [input, device] of Object.entries(INPUTS)) {
     }
   }
 }
+
+test('with forced colours, an unticked box and a switch keep a visible edge', async ({page}) => {
+  await page.emulateMedia({forcedColors: 'active'});
+  await page.goto('/catalogue.html');
+  for (const control of [
+    page.locator('[data-sample="choice-many-off"] [data-tick]'),
+    page.locator('[data-sample="switch"] [data-switch-track]'),
+  ]) {
+    await expect(control).toBeVisible();
+    const edge = await control.evaluate((element) => {
+      const {borderTopWidth, borderTopColor, outlineWidth, outlineStyle, outlineColor} =
+        getComputedStyle(element);
+      const paper = getComputedStyle(document.body).backgroundColor;
+      const bordered = parseFloat(borderTopWidth) > 0 && borderTopColor !== paper;
+      const outlined =
+        outlineStyle !== 'none' && parseFloat(outlineWidth) > 0 && outlineColor !== paper;
+      return bordered || outlined;
+    });
+    expect(edge).toBe(true);
+  }
+});

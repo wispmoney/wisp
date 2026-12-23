@@ -15,7 +15,7 @@ export function Tick({checked}: {checked: boolean}) {
       aria-hidden
       data-tick
       className={cn(
-        'ml-auto grid size-check shrink-0 place-items-center rounded-check transition-colors duration-press',
+        'ml-auto grid size-check shrink-0 place-items-center rounded-check transition-colors duration-press forced-colors:border forced-colors:border-[CanvasText]',
         checked ? 'bg-action text-on-action' : 'inset-ring inset-ring-ink-quiet',
         '[&_svg]:size-check-glyph [&_svg]:icon-stroke',
       )}

@@ -66,7 +66,7 @@ export function SpendingPanel({today, search, pace, shown, failure, names}: Spen
   useFocusOpener(section, search);
   const scopeTo = useScopeTo();
   return (
-    <section ref={section} aria-label='Spending' data-testid='spending'>
+    <section ref={section} aria-label='Spending' data-testid='spending' className='@container'>
       {search.accounts && (
         <ScopeBand accounts={search.accounts} names={names} onShowAll={scopeTo} />
       )}
@@ -407,7 +407,7 @@ function Delta({
   const line = (children: ReactNode) => (
     <p
       data-testid='spending-delta'
-      className='-mt-1 flex min-h-control flex-wrap items-center justify-between gap-x-4 font-text text-delta text-ink-quiet tabular-nums wide:-mt-2 wide:justify-start'
+      className='-mt-1 flex min-h-control flex-wrap items-center justify-between gap-x-4 font-text text-delta text-ink-quiet tabular-nums wide:-mt-2 wide:justify-start @max-[17rem]:min-h-[2lh]'
     >
       {children}
     </p>
@@ -535,7 +535,7 @@ type StatProps = {
 };
 
 const STAT =
-  'flex min-h-stat min-w-0 flex-1 flex-col justify-center rounded-focus font-text wide:flex-row wide:items-center wide:justify-start wide:gap-3.5';
+  'flex min-h-stat min-w-0 flex-1 flex-col justify-center rounded-focus font-text wide:flex-row wide:flex-wrap wide:items-center wide:justify-start wide:gap-x-3.5';
 
 function Stat({label, icon, value, search, className}: StatProps) {
   const content = (
@@ -544,7 +544,7 @@ function Stat({label, icon, value, search, className}: StatProps) {
         {icon}
         {label}
       </span>
-      <b className='mt-1.5 text-stat wrap-anywhere text-ink tabular-nums wide:mt-0'>
+      <b className='mt-1.5 text-stat text-[length:var(--text-stat-fit)] wrap-anywhere text-ink tabular-nums wide:mt-0'>
         {value ?? <span className='invisible'>0</span>}
       </b>
     </>
@@ -583,7 +583,7 @@ function Stats({pace}: {pace: ScopedSpendingPace | undefined}) {
         icon={<ArrowUpRight aria-hidden className='size-4 icon-stroke' />}
         value={net === null ? null : centsMoney(net, currency!)}
         search={flow ? {...flow, cashFlows: ['INCOME', 'SPENDING'], ...rule} : undefined}
-        className='border-l border-rule pl-[7%]'
+        className='rounded-l-none border-l border-rule pl-[7%]'
       />
     </div>
   );

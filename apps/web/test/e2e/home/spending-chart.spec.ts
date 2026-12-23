@@ -1,3 +1,5 @@
+import type {Locator} from '@playwright/test';
+
 import {
   HOME_NOW,
   OCTOBER_NOW,
@@ -6,10 +8,42 @@ import {
   paid,
 } from '../../data/home-bank-data.data';
 import {expect, home, test} from '../../fixtures';
-import {boxOf, pageScroller} from '../../utils/layout';
+import {atLargeText, boxOf, expectLoaded, layoutShifts, pageScroller} from '../../utils/layout';
 
 const NOV_12 = new Date('2026-11-12T12:00:00.000Z');
 const SYNCED = '2026-11-12T11:00:00.000Z';
+
+const splitFigures = (scope: Locator) =>
+  scope.evaluate((root) => {
+    const figures = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, (text) =>
+      /^[-+]?€[\d,]+(\.\d\d)?$/.test(text.textContent!)
+        ? NodeFilter.FILTER_ACCEPT
+        : NodeFilter.FILTER_SKIP,
+    );
+    const split: string[] = [];
+    while (figures.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(figures.currentNode);
+      if (new Set([...range.getClientRects()].map(({bottom}) => Math.round(bottom))).size > 1)
+        split.push(figures.currentNode.textContent!);
+    }
+    return split;
+  });
+
+const touchingFigures = (table: Locator) =>
+  table.getByRole('row').evaluateAll((rows) =>
+    rows.flatMap((row) => {
+      const cells = [...row.querySelectorAll('td')].map((cell) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        return {text: cell.textContent, box: range.getBoundingClientRect()};
+      });
+      return cells
+        .slice(1)
+        .filter(({box}, index) => box.left - cells[index].box.right < 4)
+        .map(({text}) => text);
+    }),
+  );
 
 test.use({timezoneId: 'Europe/Amsterdam', viewport: {width: 1440, height: 1000}});
 
@@ -100,6 +134,38 @@ test('pressing the chart or moving along it with the keys reads a day and the us
   await expect(chart).toHaveAttribute('aria-valuenow', '12');
   await expect(reset).toHaveCount(0);
 });
+
+for (const {width, height} of [
+  {width: 320, height: 844},
+  {width: 390, height: 844},
+  {width: 1000, height: 900},
+])
+  test(`at 150% text and ${width}px, reading a day without data keeps the chart still, and every figure stays on one line`, async ({
+    page,
+    bankData,
+  }) => {
+    await page.setViewportSize({width, height});
+    for (const bank of lateSavingsHome()) await bankData(bank);
+    await page.clock.setFixedTime(OCTOBER_NOW);
+    await page.goto('/');
+    const {chart, delta, dailyFigures, dailyTable, heldBack, scopeBand} = home(page);
+    await heldBack.getByRole('button', {name: 'Leave out Savings'}).click();
+    await expect(scopeBand).toBeVisible();
+    await expect(delta).toContainText('than usual');
+    await expectLoaded(page);
+    await atLargeText(page, async () => {
+      const top = (await boxOf(chart)).y;
+      expect(await splitFigures(page.getByRole('main'))).toEqual([]);
+      await chart.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(delta).toHaveText('No data for 15 October');
+      expect(layoutShifts(top, (await boxOf(chart)).y)).toEqual([]);
+      await dailyFigures.click();
+      await expect(dailyTable).toBeVisible();
+      expect(await splitFigures(dailyTable)).toEqual([]);
+      expect(await touchingFigures(dailyTable)).toEqual([]);
+    });
+  });
 
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true});

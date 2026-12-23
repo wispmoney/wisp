@@ -39,7 +39,7 @@ export function OfflineStatus() {
       <span className='group-has-data-offline-icon/header:sr-only group-has-data-sub-page-bar/header:max-[374px]:sr-only group-has-data-wraps/header:max-[374px]:sr-only'>
         Offline
         {updatedAt > 0 && (
-          <span className='max-md:sr-only'>
+          <span className='max-md:group-has-[[data-frame-slot]:not(:empty)]/header:sr-only'>
             {' · '}
             updated {format(updatedAt, isToday(updatedAt) ? 'HH:mm' : 'd MMM, HH:mm')}
           </span>

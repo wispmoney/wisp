@@ -79,12 +79,15 @@ function BalanceDetail({balance, now}: {balance: ReturnType<typeof useBalance>; 
   return (
     <>
       <div className='flex items-start gap-3'>
-        <Link to='/accounts' className='group hit-area block min-w-0 flex-1 rounded-focus'>
+        <Link
+          to='/accounts'
+          className='group @container hit-area block min-w-0 flex-1 rounded-focus'
+        >
           <h2 className='flex min-h-control items-center gap-1 font-text text-context text-ink-soft group-hover:text-action'>
             Total balance
             <ChevronRight aria-hidden className='size-4 icon-stroke' />
           </h2>
-          <p className='font-display text-side-total wrap-anywhere text-ink tabular-nums'>
+          <p className='font-display text-side-total text-[length:var(--text-side-total-fit)] wrap-anywhere text-ink tabular-nums'>
             {totalOf(balance, formatMoney)}
           </p>
         </Link>

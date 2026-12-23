@@ -27,6 +27,7 @@ import {
 import {holdRequests} from '../../utils/api-mocks';
 import {
   animationsSettled,
+  atLargeText,
   boxOf,
   brokenAmounts,
   expectNoHorizontalOverflow,
@@ -34,7 +35,7 @@ import {
   storeTheme,
   visibleText,
 } from '../../utils/layout';
-import {overWaitingLimit, seedWorstCase} from '../../utils/worst-case';
+import {categoryWhole, overWaitingLimit, seedWorstCase} from '../../utils/worst-case';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -150,6 +151,7 @@ test('fits the waiting note and keeps a row’s Waiting label inside its row at 
   test.slow();
   const {closeOffShow} = await openWaitingNote(page, bankData, 320);
   expect(closeOffShow, 'Close beside Show').toBeLessThanOrEqual(1);
+  await expectNoHorizontalOverflow(page);
 });
 
 async function expectColumnsAligned(page: Page, accounts: string) {
@@ -237,16 +239,15 @@ async function openWorstCase(
   return list;
 }
 
-const categoryWhole = (line: Locator, category: string) =>
-  line.evaluate((element, text) => {
-    const words = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!;
-    if (!words.textContent!.startsWith(text)) return false;
-    const range = document.createRange();
-    range.setStart(words, 0);
-    range.setEnd(words, text.length);
-    const cut = element.closest('.truncate')!.getBoundingClientRect();
-    return range.getBoundingClientRect().right <= cut.right + 0.5;
-  }, category);
+const cutOff = (totals: Element[]) =>
+  totals
+    .filter((total) => {
+      const box = total.getBoundingClientRect();
+      const heading = total.closest('[data-group-heading]')!.getBoundingClientRect();
+      const title = total.closest('[data-group-heading]')!.querySelector('h2')!;
+      return box.right > heading.right + 0.5 || box.left < title.getBoundingClientRect().right;
+    })
+    .map((total) => total.textContent);
 
 const totalsText = async ({totals}: ReturnType<typeof transactionList>) =>
   (await totals.count()) ? visibleText(totals) : '';
@@ -387,3 +388,19 @@ for (const theme of ['light', 'dark'] as const) {
     });
   }
 }
+
+for (const width of [390, 320])
+  test(`at ${width}px and 150% text the worst-case rows, their amounts and the day totals stay whole`, async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    const list = await openWorstCase(page, bankData, {width, theme: 'light'});
+    await expect(list.dayTotals).toHaveText(['Day total +€86,419,753.20', 'Day total €0.00']);
+    await atLargeText(page, async () => {
+      await expectNoHorizontalOverflow(page);
+      expect(await list.dayTotals.evaluateAll(cutOff)).toEqual([]);
+      for (const {fits, amountWhole} of await rowSizes(page))
+        expect({fits, amountWhole}).toEqual({fits: true, amountWhole: true});
+    });
+  });

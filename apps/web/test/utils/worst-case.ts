@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import {
   type BankTransactionReviewCounts,
   type TestBankDataRequest,
@@ -60,3 +60,14 @@ export async function overWaitingLimit(page: Page) {
     );
   });
 }
+
+export const categoryWhole = (line: Locator, category: string) =>
+  line.evaluate((element, text) => {
+    const words = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!;
+    if (!words.textContent!.startsWith(text)) return false;
+    const range = document.createRange();
+    range.setStart(words, 0);
+    range.setEnd(words, text.length);
+    const cut = element.closest('.truncate')!.getBoundingClientRect();
+    return range.getBoundingClientRect().right <= cut.right + 0.5;
+  }, category);

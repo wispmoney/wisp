@@ -205,9 +205,9 @@ export function TransactionRow({
       />
       {picking && (
         <span
-          style={dated ? {left: 'calc(var(--lead-width) + var(--spacing-row-gap))'} : undefined}
           className={cn(
             'pointer-events-none absolute top-1/2 left-0 grid -translate-y-1/2',
+            dated && 'min-[20rem]:left-[calc(var(--lead-width)+var(--spacing-row-gap))]',
             MARK_SIZE[dated ? 'dated' : 'row'],
           )}
         >

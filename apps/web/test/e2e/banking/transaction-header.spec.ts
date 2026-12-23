@@ -6,7 +6,15 @@ import type {
 } from '@wisp/contracts';
 
 import {TODAY, history} from '../../data/test-bank-data.data';
-import {expect, filterPanel, test, transactionDetails, transactionList} from '../../fixtures';
+import {worstCaseBank, worstRows} from '../../data/transaction-worst-case.data';
+import {
+  expect,
+  filterPanel,
+  test,
+  transactionDetails,
+  transactionList,
+  transactionRow,
+} from '../../fixtures';
 import {fulfillJson, worstCaseReply} from '../../utils/api-mocks';
 import {
   animationsSettled,
@@ -22,6 +30,7 @@ import {
   wheelPage,
 } from '../../utils/layout';
 import {transactionsUncategorized} from '../../utils/transaction-filters';
+import {categoryWhole, seedWorstCase} from '../../utils/worst-case';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
@@ -52,6 +61,22 @@ async function overUncategorized(page: Page, uncategorized: number) {
   });
 }
 
+function everyFilter(bankAccounts: TestBankDataResponse['bankAccounts']) {
+  return new URLSearchParams({
+    date: JSON.stringify({from: '2025-01-03', to: '2026-10-28'}),
+    bankAccountIds: JSON.stringify(bankAccounts.map(({id}) => id)),
+    categories: JSON.stringify(['HOUSING_AND_UTILITIES', 'TAXES_AND_GOVERNMENT']),
+    cashFlows: JSON.stringify(['SPENDING', 'INCOME']),
+    categorySources: JSON.stringify(['AI', 'MANUAL']),
+    baseAmount: 'PRESENT',
+    categoryStatuses: JSON.stringify(['FAILED', 'CATEGORIZING']),
+    recurringSeriesKey: '0123456789abcdef0123456789abcdef',
+    merchantGroup: 'b_0123456789abcdef0123456789abcdef',
+    incomeSource: 'Bartholomew Fitzgerald Northwind Industries Holdings',
+    search: 'Aleksandra Wiśniewska-Kowalczyk Interior Design',
+  });
+}
+
 async function everyFilterInForce(page: Page, bankData: BankData, {uncategorized = 6} = {}) {
   const {bankAccounts} = await bankData({
     accounts: [
@@ -68,19 +93,7 @@ async function everyFilterInForce(page: Page, bankData: BankData, {uncategorized
   });
   await matchEveryRowInDateRange(page);
   await page.clock.setFixedTime(TODAY);
-  const search = new URLSearchParams({
-    date: JSON.stringify({from: '2025-01-03', to: '2026-10-28'}),
-    bankAccountIds: JSON.stringify(bankAccounts.map(({id}) => id)),
-    categories: JSON.stringify(['HOUSING_AND_UTILITIES', 'TAXES_AND_GOVERNMENT']),
-    cashFlows: JSON.stringify(['SPENDING', 'INCOME']),
-    categorySources: JSON.stringify(['AI', 'MANUAL']),
-    baseAmount: 'PRESENT',
-    categoryStatuses: JSON.stringify(['FAILED', 'CATEGORIZING']),
-    recurringSeriesKey: '0123456789abcdef0123456789abcdef',
-    merchantGroup: 'b_0123456789abcdef0123456789abcdef',
-    incomeSource: 'Bartholomew Fitzgerald Northwind Industries Holdings',
-    search: 'Aleksandra Wiśniewska-Kowalczyk Interior Design',
-  });
+  const search = everyFilter(bankAccounts);
   const uncategorizedSearch = new URLSearchParams(search);
   for (const key of ['date', 'categories', 'baseAmount']) uncategorizedSearch.delete(key);
   uncategorizedSearch.set('uncategorized', 'true');
@@ -282,6 +295,72 @@ for (const width of [1440, 1000]) {
     await expectSearchLineBesideDetails(page);
   });
 }
+
+test('worst-case rows with every filter in force fit narrow phones and large text, with every header control and the total whole', async ({
+  page,
+  bankData,
+}) => {
+  test.slow();
+  const atm = {
+    ...worstRows.studio,
+    amount: '-1234.56',
+    counterpartyName: 'Example ATM',
+    category: 'CASH_WITHDRAWAL' as const,
+    categoryStatus: 'COMPLETED' as const,
+    categoryWaitingUntil: undefined,
+  };
+  const {bankAccounts} = await seedWorstCase(
+    page,
+    bankData,
+    worstCaseBank({current: [worstRows.studio, worstRows.unconverted, atm]}),
+  );
+  await matchEveryRowInDateRange(page);
+  await page.clock.setFixedTime(TODAY);
+  const search = everyFilter(bankAccounts);
+  search.set('date', JSON.stringify({from: '2025-01-03'}));
+  const {rows, chips, summary} = transactionList(page);
+  const openAt = async (width: number) => {
+    await page.setViewportSize({width, height: 900});
+    await page.goto(`/transactions?${search}`);
+    await expect(rows).toHaveCount(5);
+    await expect(chips).toHaveCount(9);
+  };
+  const cutOff = () =>
+    page
+      .getByRole('main')
+      .locator('button, input')
+      .or(summary)
+      .evaluateAll((parts) =>
+        parts
+          .filter((part) => {
+            const box = part.getBoundingClientRect();
+            const {paddingLeft, paddingRight} = getComputedStyle(part);
+            return (
+              box.width > 0 &&
+              (box.left + parseFloat(paddingLeft) < 0 ||
+                box.right - parseFloat(paddingRight) > window.innerWidth ||
+                (part.tagName === 'SPAN' && part.scrollWidth > part.clientWidth))
+            );
+          })
+          .map((part) => part.getAttribute('aria-label') ?? part.textContent),
+      );
+  for (const width of [250, 275, 320, 390]) {
+    await openAt(width);
+    await expectNoHorizontalOverflow(page);
+    expect(await cutOff(), `${width}px`).toEqual([]);
+  }
+  for (const width of [320, 390]) {
+    await openAt(width);
+    await atLargeText(page, async () => {
+      await expectNoHorizontalOverflow(page);
+      expect(await cutOff(), `${width}px at 150% text`).toEqual([]);
+    });
+  }
+  await openAt(275);
+  expect(await categoryWhole(transactionRow(page, 'Example ATM').line, 'Cash withdrawal')).toBe(
+    true,
+  );
+});
 
 for (const width of [390, 320]) {
   test(`keeps the search line pinned over the scrolled rows on a phone, with every filter in force at ${width}px`, async ({

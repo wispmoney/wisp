@@ -33,6 +33,18 @@ const LAYOUTS = [
   ['lead', 'leadCells'],
 ] as const;
 
+const NARROW = {
+  row: 'max-[20rem]:content-center max-[20rem]:gap-y-0',
+  marked: 'max-[20rem]:grid-cols-[max-content_minmax(0,1fr)_max-content]',
+  unmarked: 'max-[20rem]:grid-cols-[minmax(0,1fr)_max-content]',
+  text: 'max-[20rem]:contents',
+  mark: 'max-[20rem]:*:first:row-span-2 max-[20rem]:*:first:grid',
+  title: 'max-[20rem]:col-start-[-3] max-[20rem]:row-start-1',
+  value: 'max-[20rem]:col-start-[-2] max-[20rem]:row-start-1',
+  second: 'max-[20rem]:col-[-3/-1] max-[20rem]:row-start-2 max-[20rem]:self-baseline',
+  afterLead: 'max-[20rem]:ml-soft-gap max-[20rem]:pl-(--lead-width,6.3em)',
+};
+
 const LINE =
   'grid min-h-row w-full items-center gap-row-gap font-text text-row text-ink tabular-nums';
 const VALUE = 'text-right text-amount whitespace-nowrap';
@@ -81,6 +93,7 @@ export function Row({
       className={cn(
         LINE,
         GRID[layout],
+        detail && [NARROW.row, leading ? NARROW.marked : NARROW.unmarked],
         lead !== undefined && 'min-h-dated-row',
         'group/row row-surface cursor-pointer text-left disabled:cursor-default disabled:opacity-50',
         className,
@@ -88,18 +101,30 @@ export function Row({
       {...props}
     >
       {lead !== undefined && (
-        <span className='min-w-(--lead-width,auto) text-date whitespace-nowrap text-ink-quiet'>
+        <span
+          className={cn(
+            'min-w-(--lead-width,auto) text-date whitespace-nowrap text-ink-quiet',
+            detail && NARROW.second,
+          )}
+        >
           {lead}
         </span>
       )}
-      <span className='flex min-w-0 items-center gap-3'>
+      <span
+        className={cn(
+          'flex min-w-0 items-center gap-3',
+          detail && [NARROW.text, leading && NARROW.mark],
+        )}
+      >
         {leading}
-        <span className='min-w-0'>
-          <span className='relative block truncate'>{title}</span>
+        <span className={cn('min-w-0', detail && NARROW.text)}>
+          <span className={cn('relative block truncate', detail && NARROW.title)}>{title}</span>
           {detail && (
             <span
               className={cn(
                 'mt-0.75 block truncate text-detail text-ink-quiet group-[[aria-current=true]:active:enabled]/row:text-ink-soft',
+                NARROW.second,
+                lead !== undefined && NARROW.afterLead,
                 cells && 'wide:hidden',
               )}
             >
@@ -115,7 +140,11 @@ export function Row({
         </>
       )}
       {value !== undefined && (
-        <span className={cn(VALUE, incoming ? 'text-positive' : 'text-ink')}>{value}</span>
+        <span
+          className={cn(VALUE, detail && NARROW.value, incoming ? 'text-positive' : 'text-ink')}
+        >
+          {value}
+        </span>
       )}
     </button>
   );

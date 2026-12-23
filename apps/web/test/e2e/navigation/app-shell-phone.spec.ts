@@ -251,7 +251,7 @@ test.describe('on a touch phone', () => {
     await expect.poll(scrollTop).toBe(0);
   });
 
-  test('offline, the phone list shows an Offline label at the top of the screen, clear of the page', async ({
+  test('offline, the phone list says at the top of the screen, clear of the page, that Wisp is offline and when its data was saved', async ({
     page,
     bankData,
     context,
@@ -259,8 +259,10 @@ test.describe('on a touch phone', () => {
     const {scroller} = await phoneTransactions(page, bankData);
     await context.setOffline(true);
     const offline = page.getByTestId('app-phone-header').getByRole('status');
-    await expect(offline).toHaveText(/^Offline/);
+    const saved = offline.getByText(/updated \d\d:\d\d$/).last();
+    await expect(offline).toHaveText(/^Offline · updated /);
     await expect(offline).toBeInViewport({ratio: 1});
+    expect((await boxOf(saved)).width).toBeGreaterThan(60);
     expect((await boxOf(scroller)).y).toBeGreaterThanOrEqual((await boxOf(offline)).y);
     await context.setOffline(false);
   });
@@ -294,6 +296,56 @@ test.describe('on a touch phone', () => {
     await context.setOffline(false);
   });
 });
+
+const statusPlace = (status: Locator) =>
+  status.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const middle = box.y + box.height / 2;
+    const scroller = document.querySelector('[data-page-scroller]')!.getBoundingClientRect();
+    const covers = [...document.querySelectorAll('a, button, input')].filter((control) => {
+      const own = control.getBoundingClientRect();
+      const inPage = control.closest('[data-page-scroller]');
+      const top = inPage ? Math.max(own.top, scroller.top) : own.top;
+      return (
+        own.left < box.right && own.right > box.left && top < box.bottom && own.bottom > box.top
+      );
+    });
+    return {
+      readable: [box.left + 2, (box.left + box.right) / 2, box.right - 2].every((x) =>
+        element.contains(document.elementFromPoint(x, middle)),
+      ),
+      covers: covers.map((control) => control.getAttribute('aria-label') ?? control.textContent),
+    };
+  });
+
+for (const width of [768, 999])
+  test(`offline at ${width}px, the status and its time are readable on Home and over a scrolled Transactions list, and cover no control`, async ({
+    page,
+    bankData,
+    context,
+  }) => {
+    await page.setViewportSize({width, height: 800});
+    await addHistory(page, bankData);
+    await page.goto('/');
+    await expect(home(page).figure).toBeVisible();
+    await expectLoaded(page);
+    const status = page
+      .getByRole('status')
+      .filter({hasText: /^Offline · updated \d\d:\d\d$/, visible: true});
+    await context.setOffline(true);
+    await expect(status).toBeVisible();
+    expect(await statusPlace(status)).toEqual({readable: true, covers: []});
+    await expectNoHorizontalOverflow(page);
+
+    await context.setOffline(false);
+    await sidebar(page).item('Transactions').click();
+    await expect(transactionList(page).rows.first()).toBeVisible();
+    await expectLoaded(page);
+    await context.setOffline(true);
+    await pageScroller(page).evaluate((element) => element.scrollTo(0, 300));
+    await expect(status).toBeVisible();
+    expect(await statusPlace(status)).toEqual({readable: true, covers: []});
+  });
 
 for (const width of [320, 390, 1000, 1440]) {
   test(`with 150% text at ${width}px the navigation keeps every label inside its item and nothing scrolls sideways`, async ({

@@ -17,7 +17,7 @@ type DailyFiguresProps = {
   onOpen: (date: string, to: TransactionsSearch, event: MouseEvent) => void;
 };
 
-const CELL = 'py-2 text-right tabular-nums';
+const CELL = 'py-2 pl-1.5 text-right tabular-nums';
 const LINK = 'rounded-focus text-action hit-area hover:underline';
 
 export function DailyFigures({

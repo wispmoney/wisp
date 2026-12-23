@@ -63,7 +63,7 @@ export function ReviewStep({
         category={category}
         others={impact.data?.action === 'APPLY' ? rows.filter(({id}) => ticked.includes(id)) : []}
       />
-      {impact.isPending && <RowBones count={2} />}
+      {impact.isPending && !impact.isPaused && <RowBones count={2} />}
       {impact.isError && (
         <LoadErrorState
           size='section'
