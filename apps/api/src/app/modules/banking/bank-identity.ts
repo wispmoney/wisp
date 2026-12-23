@@ -35,6 +35,11 @@ export function identityBankName(identity: BankIdentity | null): string | null {
 	return identity && isNameIdentity(identity) ? identity.slice(NAME_PREFIX.length) : null;
 }
 
+// ISO 9362: the country is the fifth and sixth characters.
+function identityBicCountry(identity: BankIdentity | null): string | null {
+	return identity?.startsWith(BIC_PREFIX) ? identity.slice(BIC_PREFIX.length).slice(4, 6) : null;
+}
+
 export function namedBankIdentities(): FindOperator<BankIdentity> {
 	return Like(`${NAME_PREFIX}%` as BankIdentity);
 }
@@ -77,6 +82,15 @@ export function accountBank(
 	}
 	const createdUnder = fileAccountBank(account);
 	return account.bankName ?? (createdUnder === null ? null : bankNameSpelling(createdUnder));
+}
+
+export function accountBankCountry(
+	account: Pick<BankAccount, 'bankIdentity' | 'iban'> & {
+		bankConnection: Pick<BankConnection, 'provider' | 'aspspCountry'>;
+	},
+): string | null {
+	if (account.bankConnection.provider !== BANK_CONNECTION_PROVIDERS.FILE) return account.bankConnection.aspspCountry;
+	return account.iban?.slice(0, 2).toUpperCase() ?? identityBicCountry(account.bankIdentity);
 }
 
 export type AccountBankColumns = {

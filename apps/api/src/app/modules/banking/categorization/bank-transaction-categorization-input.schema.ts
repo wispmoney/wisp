@@ -58,7 +58,7 @@ const sameAmountPaymentSchema = z
 	.object({date: nullableText, category, source: z.enum(['MANUAL', 'AI']), text: nullableText})
 	.strict();
 
-const ownerBankSchema = z.object({name: text, country: text}).strict();
+const ownerBankSchema = z.object({name: text.optional(), country: text.optional()}).strict();
 
 const counterpartyHistoryEntrySchema = z
 	.object({date: text, amount: text, currency: text, direction, category})

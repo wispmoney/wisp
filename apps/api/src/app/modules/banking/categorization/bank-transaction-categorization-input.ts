@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 
-import {transactionBank} from '../bank-identity';
+import {accountBank, accountBankCountry, transactionBank} from '../bank-identity';
 import {extractCardLocation} from '../bank-text/abn-amro';
 import {extractProcessorCollectedBusinessName} from '../bank-text/dutch-sepa';
 import {toBankTransactionDirection} from '../bank-transaction-direction';
@@ -210,6 +210,14 @@ export function createBankTransactionCategorizationInputHash(
 	}
 
 	return createHash('sha256').update(JSON.stringify(hashInput)).digest('hex');
+}
+
+export function toOwnerBank(
+	account: Parameters<typeof accountBank>[0] & Parameters<typeof accountBankCountry>[0],
+): BankTransactionCategorizationInput['ownerBank'] {
+	const name = sanitizeCategorizationText(accountBank(account));
+	const country = accountBankCountry(account);
+	return name || country ? {...(name && {name}), ...(country && {country})} : undefined;
 }
 
 export function toHistoryNote(transaction: {

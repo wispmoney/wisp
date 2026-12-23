@@ -3,7 +3,7 @@ import {BANK_TRANSACTION_CATEGORY_DEFINITIONS} from '@wisp/contracts';
 
 import {ConfigurationService} from '@core/config/config.service';
 
-import {toCategorizationSearch} from './bank-transaction-categorization-input';
+import {toCategorizationSearch, toOwnerBank} from './bank-transaction-categorization-input';
 import {BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION} from './bank-transaction-categorization.constants';
 import {
 	BANK_TRANSACTION_CATEGORIZATION_PROVIDER,
@@ -92,13 +92,13 @@ export class CategorizationPipeline {
 		);
 		const batch = claimedBatch.map((claimed): ClaimedTransaction => {
 			const relatedMerchant = relatedMerchants.get(claimed.transaction.id);
-			const connection = claimed.transaction.bankAccount?.bankConnection;
+			const ownerBank = toOwnerBank(claimed.transaction.bankAccount);
 			const previousManualCategories = manualHistory.get(claimed.transaction.id);
 			return {
 				...claimed,
 				input: {
 					...claimed.input,
-					...(connection && {ownerBank: {name: connection.aspspName, country: connection.aspspCountry}}),
+					...(ownerBank && {ownerBank}),
 					...(previousManualCategories && {previousManualCategories}),
 					...paymentHistory.get(claimed.transaction.id),
 					...(relatedMerchant && {relatedMerchant}),
