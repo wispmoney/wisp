@@ -1,0 +1,96 @@
+{
+	"language": "fr",
+	"keep": [
+		"OFXHEADER:100",
+		"DATA:OFXSGML",
+		"VERSION:102",
+		"SECURITY:NONE",
+		"ENCODING:USASCII",
+		"CHARSET:1252",
+		"COMPRESSION:NONE",
+		"OLDFILEUID:NONE",
+		"NEWFILEUID:NONE",
+		"10907",
+		"BD27",
+		"CB",
+		"PRLV SEPA",
+		"VIR",
+		"M",
+		"MME",
+		"E",
+		"CHEQUE",
+		"CHEQUE(",
+		"FRAIS ACHAT ETRANGER DI",
+		"COMMISSION CB",
+		"XCPCB200",
+		"REM CHQ  DE",
+		"epargne",
+		"contribution mensuelle",
+		"cotisation retraite",
+		"euros",
+		"remboursement trop percu",
+		"SAS",
+		"de",
+		"la",
+		"COM",
+		"salaire",
+		"SUMUP",
+		"EN",
+		"LE",
+		"LA",
+		"DE",
+		"AU",
+		"ET",
+		"ST",
+		"1 EURO = 1,",
+		"EUR",
+		"USD",
+		"US",
+		"FR",
+		"NL",
+		"VIR M"
+	],
+	"textDates": ["DDMMYY", "DDMMYYYY", "MM/YYYY", "MMYYYY", "YYYY-MM"],
+	"replace": [
+		{
+			"match": "(?<=^(?:PRLV SEPA|EVI) )(?!BP)\\p{L}{2}.*$",
+			"with": ["GERANCE EPARGN", "GERANCE PREVOY"],
+			"each": "text"
+		},
+		{
+			"match": "^(?!\\d{4}|XC)(?=.{15}(?:\\d\\d\\p{Lu}|\\p{Lu}{2} \\p{L})).{15}",
+			"with": ["SUMUP  *LE FOUR", "ECHECSWEB.COM  ", "APOTHICAIRE ATL", "TAVERNE DU PORT"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^\\p{Lu}{2} )\\p{L}{3,}(?= \\d+,\\d\\d\\p{Lu}{3})",
+			"with": ["NANTES", "HTTPSECHECSW"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^XCPCB\\d{3} \\d+ COMMISSION CB {3}\\d{6} ).+$",
+			"with": ["ECHECSWEB"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^VIR )\\p{Ll}+ \\p{Ll}+$",
+			"with": ["caisse d'aides"],
+			"each": "text"
+		},
+		{
+			"match": "^salaire .+$",
+			"with": ["salaire decembre 2021"],
+			"each": "text"
+		},
+		{
+			"match": "(?<= )\\d{3}\\p{Lu}[\\p{Lu}\\d]{5}(?= )",
+			"with": ["###SKTBMA", "###S#RTKD"],
+			"each": "text"
+		},
+		{
+			"match": "(?<= )\\p{Lu}{5}(?=\\d{7}$)",
+			"with": ["KBRTV"],
+			"each": "text"
+		}
+	]
+}

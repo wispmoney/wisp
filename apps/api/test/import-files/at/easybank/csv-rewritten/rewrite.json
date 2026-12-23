@@ -1,0 +1,114 @@
+{
+	"language": "de",
+	"keep": [
+		"Einbehaltene KESt",
+		"Zinsen HABEN",
+		"BG",
+		"FE",
+		"OG",
+		"MC",
+		"VD",
+		"MB",
+		"Abbuchung Einzugsermächtigung",
+		"CustomerNo:",
+		"OrderNr:",
+		"Auszahlung Maestro",
+		"AUTOMAT",
+		"K1",
+		"UM",
+		"INVOICE",
+		"AT",
+		"DEBIT   POS",
+		"Gutschrift Überweisung",
+		"INV",
+		"EUR",
+		"EU",
+		"AG"
+	],
+	"textDates": ["D.M.YYYY", "DD.MM."],
+	"textTimes": ["HH.MM"],
+	"replace": [
+		{
+			"match": "(?<=^Auszahlung Maestro {13})\\d\\d\\.\\d\\d",
+			"with": ["20.09"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=POS )\\d\\d\\.\\d {4}\\d\\.\\d\\d",
+			"with": ["29.1    0.13"],
+			"each": "text"
+		},
+		{
+			"match": "AT27\\d{16}",
+			"with": ["AT062011128471936502"],
+			"each": "text"
+		},
+		{
+			"match": "Usage, specific reason",
+			"with": ["Miete Top 7 Stiege 2  "],
+			"each": "text"
+		},
+		{
+			"match": "Payment receiver(?=   ;|   $)",
+			"with": ["Hausverwaltung Hof"],
+			"each": "text"
+		},
+		{
+			"match": "Payment receiver",
+			"with": ["Hausverwaltung Hof"],
+			"each": "text"
+		},
+		{
+			"match": "\\p{L}+ \\*\\p{L}+(?= EU-AT)",
+			"with": ["Hofmark *Mktpl"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=CustomerNo: )X+",
+			"with": ["48213"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=OrderNr: )Y+",
+			"with": ["70391562"],
+			"each": "text"
+		},
+		{
+			"match": "XYZ(?= INVOICE)",
+			"with": ["ABO"],
+			"each": "text"
+		},
+		{
+			"match": "Foobar XZY service AG",
+			"with": ["Neudorf Telekom AG"],
+			"each": "text"
+		},
+		{
+			"match": "Somebody someony somewhere",
+			"with": ["Baeckerei Winkelmann Graz"],
+			"each": "text"
+		},
+		{
+			"match": "Some person",
+			"with": ["Udo Saldo"],
+			"each": "text"
+		},
+		{
+			"match": "Some company",
+			"with": ["Druck Kontor"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 0,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 2,
+		"valueDate": 3,
+		"amount": 4,
+		"decimal": ",",
+		"currency": "EUR",
+		"accountColumn": 0,
+		"description": [1]
+	}
+}

@@ -1,0 +1,69 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "intesa-sanpaolo-it",
+			"bank": "Intesa Sanpaolo",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2024-02-01",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "854.47",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Bonifico Bonifico Da Marini Elena Quota Affitto",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2024-01-30",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-37.37",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Pagamento F24 Web Delega Unificata",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2024-01-26",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-395.62",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Bonifico Bonifico Disposto A Favore Di Officina Greco Srl",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

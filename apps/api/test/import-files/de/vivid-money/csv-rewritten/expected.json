@@ -1,0 +1,103 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "vivid",
+			"bank": "Vivid Money",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-01-11",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "6786.93",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Druckwerk Neudorf GmbH",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Gehalt Januar 2026",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-01-13",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-271.78",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Behrens Hausverwaltung",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Miete Büro",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-01-15",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-20.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Total Markt 24",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Einkauf",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-01-18",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "730.63",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Jonas Petersen",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Rückzahlung",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-01-20",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-95.71",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Altstadt Schutz AG",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Betriebshaftpflicht",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

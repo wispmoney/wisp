@@ -1,0 +1,18 @@
+{
+	"bank": "ing-de",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee",
+			"commit": "dab9f4745487f5769641bf54a82733c80221747b",
+			"path": "vorlagen/bank-csv/ing.csv"
+		}
+	],
+	"licence": "AGPL-3.0",
+	"originalSha256": "b874bdfbb0eb594dfe3339a35c0c2bd796331f2251ab3ddf23a8b37cbeedee66",
+	"repair": "One row had lost its Buchungstext cell when it was made public: an empty cell inserted.",
+	"note": "Card payments with the purchase day, amount and time in the text, and one city cut off, one with a lost umlaut."
+}

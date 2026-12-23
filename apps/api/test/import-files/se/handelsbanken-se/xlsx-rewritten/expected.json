@@ -1,0 +1,52 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "handelsbanken-se",
+			"bank": "Handelsbanken",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "SEK",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2024-11-14",
+					"valueDate": null,
+					"transactionDate": "2024-11-14",
+					"amount": "-119.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "SEK",
+					"balanceAfter": "7963.90",
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Autogiro Hyra 7854",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2024-11-14",
+					"valueDate": null,
+					"transactionDate": "2024-11-14",
+					"amount": "-186.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "SEK",
+					"balanceAfter": "7777.90",
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Kiosk Torget, Saldo & Söner",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

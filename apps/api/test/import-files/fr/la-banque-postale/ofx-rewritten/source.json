@@ -1,0 +1,18 @@
+{
+	"bank": "la-banque-postale",
+	"format": "ofx",
+	"exportYear": "2006",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/MarcGuiot/budgetview",
+			"commit": "6d66cdb2",
+			"path": "budgetview/bv_desktop/dev/samples/laposte.ofx"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": "f16d7404503285954a484be5deabc103cbf6a18e6962ce32b0ac16eff169dc98",
+	"repair": null,
+	"note": "Names filled with blanks up to the date, references numbered within the file, a time written as 17H42, and fields other banks leave out (CLTCOOKIE, ACCTKEY)."
+}

@@ -1,0 +1,121 @@
+{
+	"format": "ofx",
+	"statements": [
+		{
+			"accountIban": null,
+			"accountOtherId": "54355 54355 31968945041",
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": {
+				"date": "2016-02-24",
+				"amount": "88384.50"
+			},
+			"rows": [
+				{
+					"bookingDate": "2015-12-04",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-22.25",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "401321040351BD27",
+					"counterpartyName": "021215 CB****6207",
+					"counterpartyIban": null,
+					"remittanceInformation": "BRASSERIE SALDO25BESANCON",
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2015-12-03",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-1.11",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "536688113956BD27",
+					"counterpartyName": "011215 CB****6207",
+					"counterpartyIban": null,
+					"remittanceInformation": "FOURNIL MOREAU 25BESANCON",
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2015-12-02",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-2.85",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "229534334718BD27",
+					"counterpartyName": "301115 CB****6207",
+					"counterpartyIban": null,
+					"remittanceInformation": "LE PETIT COMPTO21DIJON",
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2015-12-01",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-4.87",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "273272495369BD27",
+					"counterpartyName": "281115 CB****6207",
+					"counterpartyIban": null,
+					"remittanceInformation": "BUVETTE DU LAC 39DOUCIER",
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2015-11-27",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-67.82",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "543918095773BD27",
+					"counterpartyName": "251115 CB****6207",
+					"counterpartyIban": null,
+					"remittanceInformation": "PARKING CENTRE 21DIJON",
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2015-11-27",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-4.49",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "497648837356BD27",
+					"counterpartyName": "251115 CB****6207",
+					"counterpartyIban": null,
+					"remittanceInformation": "LIBRAIRIE DU MO90BELFORT",
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

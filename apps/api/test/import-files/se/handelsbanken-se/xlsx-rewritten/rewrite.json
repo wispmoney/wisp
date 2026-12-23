@@ -1,0 +1,34 @@
+{
+	"language": "sv",
+	"keep": [
+		"Handelsbanken",
+		"transactionaccount",
+		"Kontoform: Allkonto",
+		"Period",
+		"Reskontradatum",
+		"Transaktionsdatum",
+		"Text",
+		"Belopp",
+		"Saldo",
+		"&C&\"Helvetica Neue,Regular\"&12&K000000&P"
+	],
+	"replace": [
+		{
+			"match": "^bl[iu]pp$",
+			"with": ["Kiosk Torget, Saldo & Söner", "Autogiro Hyra ####"],
+			"each": "text"
+		}
+	],
+	"rowOrder": "newest-first",
+	"columns": {
+		"firstRow": 9,
+		"dateFormat": "YYYY-MM-DD",
+		"bookingDate": 0,
+		"transactionDate": 1,
+		"description": [2],
+		"amount": 3,
+		"balance": 4,
+		"decimal": ".",
+		"currency": "SEK"
+	}
+}

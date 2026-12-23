@@ -1,0 +1,18 @@
+{
+	"bank": "oberbank",
+	"format": "csv",
+	"exportYear": "2020",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nblock/ofxstatement-austrian",
+			"commit": "5ab80683ff76d6627de3d14f83a14e76467bce13",
+			"path": "src/ofxstatement/plugins/tests/samples/oberbank.csv"
+		}
+	],
+	"licence": "GPL-3.0",
+	"originalSha256": "d9d6c1c1ff86cb016cabcb7623b85f4f00b93b948ec50abcf5e2be6f7fe05e9d",
+	"repair": "IBAN check digits recomputed",
+	"note": "Five rows made public with every text replaced by the name of its field; money out has no payer or payee cells."
+}

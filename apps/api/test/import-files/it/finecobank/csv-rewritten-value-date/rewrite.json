@@ -1,0 +1,85 @@
+{
+	"language": "it",
+	"keep": [
+		"Conto Corrente:",
+		"Intestazione Conto Corrente:",
+		"Periodo Dal:",
+		"Al:",
+		"Risultati Ricerca",
+		"Data",
+		"Data Operazione",
+		"Data Valuta",
+		"Entrate",
+		"Uscite",
+		"Descrizione",
+		"Descrizione Completa",
+		"Pagamento MAV-RAV",
+		"Addebito MAV nr.",
+		"SEPA Direct Debit",
+		"Bonifico SEPA Italia",
+		"Ben:",
+		"Ord:",
+		"CONDOMINIO",
+		"Prelievo Bancomat",
+		"Prelevamento Carta N°",
+		"Data operazione:",
+		"Ora:",
+		"Addebito SDD fattura a Vs carico",
+		"Utilizzo carta di credito",
+		"ESTRATTO CONTO AL",
+		"CARTA DI CREDITO",
+		"S P A"
+	],
+	"rowOrder": "newest-first",
+	"replace": [
+		{
+			"match": "(?<=^Intestazione Conto Corrente:  )\\p{Lu}+$",
+			"with": ["TOMMASO"],
+			"each": "text"
+		},
+		{
+			"column": 5,
+			"match": "^\\p{Lu}{8} \\p{Lu}{9} \\p{Lu}{9}(?= Addebito)",
+			"with": ["LUCE E CALORE DEL BORGO SRL"],
+			"each": "text"
+		},
+		{
+			"column": 5,
+			"match": "^\\p{Lu}\\p{Ll}+-\\p{Lu}\\p{Ll}+(?= Addebito)",
+			"with": ["Voce-Lib"],
+			"each": "text"
+		},
+		{
+			"column": 5,
+			"match": "(?<=^Ord: )\\p{Lu}+$",
+			"with": ["ELENA"],
+			"each": "text"
+		},
+		{
+			"column": 5,
+			"match": "(?<=^Ord: )\\p{Lu}+(?= S P A)",
+			"with": ["LUME"],
+			"each": "text"
+		},
+		{
+			"column": 5,
+			"match": "(?<= Ben: )\\p{Lu}+",
+			"with": ["GIULIANA", "MATTEO"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": "\t",
+		"firstRow": 6,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 0,
+		"valueDate": 1,
+		"amount": {
+			"moneyIn": 2,
+			"moneyOut": 3
+		},
+		"decimal": ",",
+		"currency": "EUR",
+		"description": [4, 5]
+	}
+}

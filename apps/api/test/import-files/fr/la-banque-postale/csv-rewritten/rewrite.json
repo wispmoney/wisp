@@ -1,0 +1,143 @@
+{
+	"language": "fr",
+	"keep": [
+		"Numéro Compte",
+		"Type",
+		"CCP",
+		"Compte tenu en",
+		"euros",
+		"Date",
+		"Solde (EUROS)",
+		"Solde (FRANCS)",
+		"Libellé",
+		"Montant(EUROS)",
+		"Montant(FRANCS)",
+		"ACHAT CB",
+		"CARTE",
+		"RETRAIT DAB",
+		"CHEQUE N",
+		"PRELEVEMENT DE",
+		"REMISE DE CHEQUE N",
+		"REMISE DE CHEQUES DU",
+		"TIP DE",
+		"VIREMENT DE",
+		"MR",
+		"DE",
+		"LA",
+		"DU"
+	],
+	"rowOrder": "newest-first",
+	"replace": [
+		{
+			"match": "(?<=^ACHAT CB ).{12}$",
+			"with": [
+				"BOULANGERIE ",
+				"BOULE ET CIE",
+				"CAFE LUNE   ",
+				"DELICE      ",
+				"EPICERIE    ",
+				"FROMAGERIE  ",
+				"GALERIE     ",
+				"HERBORISTE  ",
+				"JARDINERIE  ",
+				"LIBRAIRIE   ",
+				"MERCERIE    ",
+				"PAPETERIE   ",
+				"PATISSERIE  ",
+				"PIZZERIA    ",
+				"PRESSING    ",
+				"QUINCAILLERI",
+				"LE SALDO    ",
+				"SALON DE THE",
+				"TOTAL       ",
+				"TRAITEUR    ",
+				"VELOS LUC   ",
+				"LE VRAC     ",
+				"TOUR DE CHAU",
+				"ZINC        ",
+				"OPTIQUE     ",
+				"MAISON LEA  ",
+				"FLEURISTE   ",
+				"DROGUERIE   ",
+				"CORDONNERIE ",
+				"CAVE DU PORT",
+				"BRICOLAGE   ",
+				"BOUCHERIE   ",
+				"ATELIER EVA ",
+				"LAVERIE     ",
+				"PISCINE     ",
+				"THEATRE     ",
+				"PHOTOS      ",
+				"POISSONNERIE",
+				"JOUETS      ",
+				"MUSEE       "
+			],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^PRELEVEMENT DE ).{6}$",
+			"with": [
+				"LUMELI",
+				"MUTUEL",
+				"EAUX  ",
+				"ASSUNA",
+				"LOYER ",
+				"CANTIN",
+				"CREDIT",
+				"SYNDIC",
+				"TELEPH",
+				"IMPOTS",
+				"CRECHE",
+				"PRESSE",
+				"SALLE ",
+				"ALARME",
+				"EPARGN",
+				"CLUB  "
+			],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^TIP DE ).{14}$",
+			"with": ["LUMELIA ENERGI"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^VIREMENT DE )(?!MR ).{9}$",
+			"with": [
+				"ATELIER S",
+				"MOREAU P ",
+				"CAISSE A ",
+				"EDITIONS ",
+				"FOURNIER ",
+				"LAMBERT C",
+				"LEA D    ",
+				"MUTUELLE ",
+				"REMY G   ",
+				"SOPHIE B ",
+				"PENDING  ",
+				"VALENTINE"
+			],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^VIREMENT DE MR ).{6}$",
+			"with": ["MOREAU", "LUC   "],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 8,
+		"accountLine": 0,
+		"dateFormat": "DD/MM/YYYY",
+		"bookingDate": 0,
+		"amount": 2,
+		"decimal": ",",
+		"currency": "EUR",
+		"closingBalance": {
+			"line": 4,
+			"column": 1
+		},
+		"description": [1]
+	}
+}

@@ -1,0 +1,18 @@
+{
+	"bank": "commerzbank",
+	"format": "csv",
+	"exportYear": "2018",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "test/test-data/Umsaetze_KtoNr538917600_EUR_02-03-2018_1503.CSV"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": "1a407ace28e357bd0466e818002977f286c6deed6ed4b5304f1da80124501555",
+	"repair": null,
+	"note": "One card payment; its Auftraggeberkonto columns name the file's own account."
+}

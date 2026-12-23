@@ -1,0 +1,32 @@
+{
+	"language": "it",
+	"keep": ["Rapporto", "LA", "Data", "Descrizione", "EUR", "Caus.", "Operaz.", "Valuta", "XXXXXXXXXXXXXXXXXX"],
+	"rowOrder": "oldest-first",
+	"replace": [
+		{
+			"match": "(?<=^Rapporto X{18} - ).+$",
+			"with": ["LA CASA DEI FIORI SRL"],
+			"each": "text"
+		},
+		{
+			"match": "^DESCRIZIONE$",
+			"with": [
+				"IMPRENDO ONE CANONE SETTEMBRE 2023",
+				"DISPOSIZIONE DI BONIFICO BONIFICO SEPA A: FERRAMENTA GRECO SRL PER: SALDO FATTURA 418 DEL 31/08/2023",
+				"DISPOSIZIONE DI BONIFICO BONIFICO SEPA A: OFFICINA MARINI SNC PER: SALDO FATTURA 77 DEL 11/09/2023"
+			],
+			"each": "row"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 4,
+		"dateFormat": "DD/MM/YYYY",
+		"bookingDate": 0,
+		"valueDate": 1,
+		"amount": 3,
+		"decimal": ",",
+		"currency": "EUR",
+		"description": [2]
+	}
+}

@@ -1,0 +1,105 @@
+{
+	"language": "de",
+	"keep": [
+		"Datum",
+		"Auftraggeber / Empfänger",
+		"Verwendungszweck",
+		"Kategorie",
+		"IBAN / Kontonummer",
+		"Bank",
+		"Produkt",
+		"Betrag",
+		"Unkategorisiert",
+		"Deutsche Bank",
+		"Persönliches Konto"
+	],
+	"replace": [
+		{
+			"column": 1,
+			"match": "^.+$",
+			"with": [
+				"Salon Henrike",
+				"Deutsche Bank",
+				"Kreditkarte",
+				"VBG Dr. Petersen",
+				"Hofmark Muellrode",
+				"Hofmark Muellrode",
+				"Baeckerei Seifert",
+				"Apotheke zur Linde",
+				"Hofmark Muellrode",
+				"Uhren Hartwig",
+				"N-Elektro",
+				"Cafe Roter Mohn",
+				"Bergbahn Technik AG",
+				"Seewind Energie AG",
+				"Fahrrad Saldo",
+				"Hafen Logistik AG",
+				"Baeckerei Seifert",
+				"N-Elektro",
+				"Biohof Neudorf",
+				"Henrike Winkelmann",
+				"Baeckerei Seifert",
+				"Drogerie Hof",
+				"Biohof Neudorf"
+			],
+			"each": "row"
+		},
+		{
+			"column": 2,
+			"match": "^.+$",
+			"with": [
+				"Salon Henrike//Neudorf/DE {DD-MM-YYYY}T{HH:MM:SS} Folgenr. 002 Verfalld. 0427",
+				"Saldo der Abschlussposten",
+				"Abrechnung {MM/YYYY}",
+				"Beitrag #####-####",
+				"214 HOFMARK MUELLRODE//MUELLRODE/DE {DD-MM-YYYY}T{HH:MM:SS} Folgenr. 002 Verfalld. 0427",
+				"214 HOFMARK MUELLRODE//MUELLRODE/DE {DD-MM-YYYY}T{HH:MM:SS} Folgenr. 002 Verfalld. 0427",
+				"BAECKEREI H. U. SEIFERT//NEUDORF/DE {DD-MM-YYYY}T{HH:MM:SS} Folgenr. 002 Verfalld. 0427",
+				"APOTHEKE ZUR LINDE//SEEBRUCH/DE {DD-MM-YYYY}T{HH:MM:SS} Folgenr. 002 Verfalld. 0427",
+				"214 HOFMARK MUELLRODE//MUELLRODE/DE {DD-MM-YYYY}T{HH:MM:SS} Folgenr. 002 Verfalld. 0427",
+				"UHREN HARTWIG//Neudorf/DE {DD-MM-YYYY}T{HH:MM:SS} Folgenr. 002 Verfalld. 0427",
+				"N-ELEKTRO//SEEBRUCH/DE {DD-MM-YYYY}T{HH:MM:SS} Folgenr. 002 Verfalld. 0427",
+				"CAFE ROTER MOHN//Neudorf/DE {DD-MM-YYYY}T{HH:MM:SS} Folgenr. 002 Verfalld. 0427",
+				"ZINSEN/DIVIDENDEN/ERTRAEGE DEP/POS: ###",
+				"ZINSEN/DIVIDENDEN/ERTRAEGE DEP/POS: ###",
+				"FAHRRAD SALDO//SEEBRUCH/DE {DD-MM-YYYY}T{HH:MM:SS} Folgenr. 002 Verfalld. 0427",
+				"ZINSEN/DIVIDENDEN/ERTRAEGE DEP/POS: ###",
+				"BAECKEREI H. U. SEIFERT//NEUDORF/DE {DD-MM-YYYY}T{HH:MM:SS} Folgenr. 002 Verfalld. 0427",
+				"N-ELEKTRO//SEEBRUCH/DE {DD-MM-YYYY}T{HH:MM:SS} Folgenr. 002 Verfalld. 0427",
+				"BIOHOF-NEUDORF//Neudorf/DE {DD-MM-YYYY}T{HH:MM:SS} Folgenr. 002 Verfalld. 0427",
+				"Anteil Ferienhaus",
+				"BAECKEREI H. U. SEIFERT//NEUDORF/DE {DD-MM-YYYY}T{HH:MM:SS} Folgenr. 002 Verfalld. 0427",
+				"DROGERIE HOF//Neudorf/DE {DD-MM-YYYY}T{HH:MM:SS} Folgenr. 002 Verfalld. 0427",
+				"BIOHOF-NEUDORF//Neudorf/DE {DD-MM-YYYY}T{HH:MM:SS} Folgenr. 002 Verfalld. 0427"
+			],
+			"each": "row"
+		},
+		{
+			"column": 4,
+			"match": "^.+$",
+			"with": ["DE45100700240391856040"],
+			"each": "text"
+		},
+		{
+			"column": 6,
+			"match": "^.+$",
+			"with": ["Persönliches Konto"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 1,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 0,
+		"amount": 7,
+		"decimal": ",",
+		"currency": "EUR",
+		"accountColumn": 4,
+		"counterpartyName": {
+			"moneyIn": 1,
+			"moneyOut": 1
+		},
+		"description": [2]
+	}
+}

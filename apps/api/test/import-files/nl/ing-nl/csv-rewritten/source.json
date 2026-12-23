@@ -1,0 +1,18 @@
+{
+	"bank": "ing-nl",
+	"format": "csv",
+	"exportYear": "2023",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/RSHKwee/ing2ofx",
+			"commit": "8e6bc38cd0554bfaa7537a9f88d21005f412660d",
+			"path": "src/test/resources/Alle_rekeningen.csv"
+		}
+	],
+	"licence": "GPL-3.0",
+	"originalSha256": "971dbcf1150ee4cb398b0d2706e269c2ba0b87ea1c13b4b9441fcf775b5a4912",
+	"repair": null,
+	"note": "Three accounts, balances after each row, the newest row first. Its publisher had already replaced many names and labels by numbered placeholders, which are written here as ordinary texts."
+}

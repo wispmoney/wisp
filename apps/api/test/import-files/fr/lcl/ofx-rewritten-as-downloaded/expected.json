@@ -1,0 +1,67 @@
+{
+	"format": "ofx",
+	"statements": [
+		{
+			"accountIban": null,
+			"accountOtherId": "30002 09199 013133R",
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2019-10-17",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "2040.33",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "203 171019  204033",
+					"counterpartyName": "VIR INST M     PAUL DURAND",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": null,
+					"bankTransactionCode": "SRVCHG",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2020-02-24",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-582.97",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "203 240220 -58297",
+					"counterpartyName": "CB  REMY             21/02/20",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2020-02-25",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-96.88",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "006 5696459",
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": null,
+					"bankTransactionCode": "CHECK",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

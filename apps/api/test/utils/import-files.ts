@@ -6,19 +6,20 @@ import {z} from 'zod';
 import {NormalizedStatement, PARSE_REFUSAL_CODES, StatementFormat} from '@modules/file-import/parsers/parse-result';
 
 const ROOT = join(__dirname, '../import-files');
-const SOURCE = 'source.json';
-const EXPECTED = 'expected.json';
+export const SOURCE = 'source.json';
+export const EXPECTED = 'expected.json';
+export const REWRITE = 'rewrite.json';
 const NO_BANK = 'any-bank';
 
 const text = z.string().trim().min(1);
-const sourceRecord = z.strictObject({
+export const sourceRecord = z.strictObject({
 	bank: text.nullable(),
 	format: z.enum(['abnAmroTxt', 'camt053', 'csv', 'mt940', 'ofx', 'xlsx']),
 	exportYear: z
 		.string()
 		.regex(/\b\d{4}$/)
 		.nullable(),
-	origin: z.literal('hand-made'),
+	origin: z.enum(['hand-made', 'rewritten']),
 	read: z.union([z.enum(['built-in', 'saved-mapping']), z.strictObject({refused: z.enum(PARSE_REFUSAL_CODES)})]),
 	publicSources: z
 		.array(
@@ -63,11 +64,16 @@ export function importFileIds(): string[] {
 export function loadImportFile(id: string): ImportFile {
 	const names = readdirSync(join(ROOT, id));
 	const read = (name: string) => readFileSync(join(ROOT, id, name));
-	const [file, ...others] = names.filter((name) => name !== SOURCE && name !== EXPECTED);
+	const [file, ...others] = names.filter((name) => ![SOURCE, EXPECTED, REWRITE].includes(name));
 	if (!file || others.length > 0) throw new Error(`${id} holds ${others.length + (file ? 1 : 0)} files, not one`);
 	if (!names.includes(SOURCE)) throw new Error(`${id} has no ${SOURCE}`);
 	const source = sourceRecord.safeParse(JSON.parse(read(SOURCE).toString('utf8')));
 	if (!source.success) throw new Error(`${id}/${SOURCE}: ${z.prettifyError(source.error)}`);
+	const isRewritten = source.data.origin === 'rewritten';
+	if (isRewritten !== names.includes(REWRITE) || (isRewritten && !source.data.originalSha256))
+		throw new Error(
+			`${id} needs a ${REWRITE} and an originalSha256 when it is rewritten, and no other file has a ${REWRITE}`,
+		);
 	if (!isFolderOf(source.data.bank, id)) throw new Error(`${id} is not a folder of bank ${source.data.bank}`);
 	if ((source.data.read === 'built-in') !== names.includes(EXPECTED))
 		throw new Error(`${id} needs an ${EXPECTED} exactly when a built-in reader reads it`);

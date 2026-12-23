@@ -1,0 +1,18 @@
+{
+	"bank": "deutsche-bank",
+	"format": "csv",
+	"exportYear": "2024",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/BananaAccounting/Germany",
+			"commit": "ff42561a7dbe2a70a7791bb9aba993eebdb48b98",
+			"path": "importApps/deutschebank_import_bank_statement_csv/test/testcases/csv_deutschebank_example_format4_20240207.csv"
+		}
+	],
+	"licence": "Apache-2.0 (file headers)",
+	"originalSha256": "ed37e69e3b423860870aaf799f7f5391e95b192d60b5e56e70578074bf3ca0c7",
+	"repair": "IBAN check digits recomputed; the header's umlauts written as the bank writes them",
+	"note": "The export of the financial planner, with a column for the account. The original writes the same placeholder in every description and nearly every name."
+}

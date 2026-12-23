@@ -1,0 +1,218 @@
+{
+	"language": "de",
+	"keep": [
+		"POS",
+		"AT",
+		"at",
+		"K",
+		"K1",
+		"K2",
+		"DANKT",
+		"BANKOMAT",
+		"INTERNET-Überweisung",
+		"Überweisung",
+		"Entgelt Kontoführung",
+		"Buchungsentgelt",
+		"Kapitalertragsteuer",
+		"p.a. Habenzinsen",
+		"ab",
+		"GmbH",
+		"AG",
+		"SE",
+		"VISA-RECHNUNG",
+		"USt",
+		"Br",
+		"Versicherung",
+		"Versicherungen",
+		"Versicherungs",
+		"Aktiengesellschaft",
+		"Stadtgemeinde",
+		"Finanzamt",
+		"Raiffeisen Bausparkasse RBSK",
+		"TRX",
+		"Team",
+		"c/o",
+		"Strom",
+		"EUR"
+	],
+	"textDates": ["DD.MM.YY", "DD.MM.", "D.M.YYYY"],
+	"replace": [
+		{
+			"match": "^P\\p{Lu}S(?= {5})",
+			"with": ["POS", "POS"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}+(?= DANKT)",
+			"with": ["BAUER", "KORB", "ADLER"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}{4}(?= \\d{4} {4}\\d{4}  K)",
+			"with": ["HOLZ"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}{2}(?= {4}\\d{4}  K)",
+			"with": ["KF"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}{6}(?= {7}\\d{4}  K)",
+			"with": ["SEIFEN"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=\\d\\d:\\d\\d ).+$",
+			"with": [
+				"HOFMARK DANKT 4### NEUDORF 2###",
+				"Werkmarkt Seifert GmbH Altstadt 2###",
+				"GROSSKAUF DANKT 4### NEUDORF 2###",
+				"PETROL 8###/ NEUDO NEUDORF 2###",
+				"LOTUS NEUDORF 2###",
+				"BOGEN NEUDORF 2###",
+				"HOFMARK DANKT 4### NEUDORF 2###"
+			],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}+ AG \\p{Lu}+ \\p{Lu}\\p{Ll}+ {26}.+?(?=\\d\\d\\.\\d\\d\\.\\d\\d \\d\\d%)",
+			"with": [
+				"NWS AG NWS Werft                          Bad Bergheim Neudorf,Hofweg 25 Strom",
+				"NWS AG NWS Werft                          Bad Bergheim Neudorf,Strom "
+			],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^INTERNET-Überweisung )\\S.*$",
+			"with": [
+				"Jutta Winkelmann Flohmarkt",
+				"kursraum GmbH",
+				"Turnverein Neudorf",
+				"Henrike Saldo Flohmarkt",
+				"Musikverein",
+				"Lindner-Seifert"
+			],
+			"each": "text"
+		},
+		{
+			"match": "^.+(?= VISA-RECHNUNG)",
+			"with": ["Kartendienst Kontor AG Hafengasse 3 1999 Bergheim"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}{8} \\p{Lu}\\p{Ll}+$",
+			"with": ["TECHNIK Neudorf"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}{8}(?= \\d|$)",
+			"with": ["TECHNIK"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}{7}(?= GmbH$)",
+			"with": ["PROJEKT"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}{7}$",
+			"with": ["PENDING"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{L}.+(?= \\d\\d\\.\\d\\d\\.\\d\\d$)",
+			"with": [
+				"Umfrage Kontor GmbH Am-Hafen-Gasse 7 1999 Bergheim",
+				"Altstadt Grundstein Versicherungs-Aktiengesellschaft Lindenufer 101-105 1999 Bergheim"
+			],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}+(?= \\d+,\\d\\d$)",
+			"with": ["LGKK"],
+			"each": "text"
+		},
+		{
+			"match": "^.+ - Team .+$",
+			"with": ["NORDWALL Versicherungen AG - Team Bergheim Versicherung ALTE HAFENGASSE 21 1999 BERGHEIM "],
+			"each": "text"
+		},
+		{
+			"match": "^.+ c/o .+$",
+			"with": ["Wohnkredit Nord c/o Nord-Kontor AT 1999 Ber"],
+			"each": "text"
+		},
+		{
+			"match": "^.+ AG \\p{L}.+ \\d{4} \\p{L}+ $",
+			"with": ["Alte Ringschutz Versicherung AG Marktring 30 1999 Bergheim "],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}+(?= SE $)",
+			"with": ["RECHT"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^Stadtgemeinde )\\p{L}+$",
+			"with": ["Neudorf"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}{2}-.+(?= GmbH$)",
+			"with": ["NW-Handel", "NW-Handel"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{L}+(?= Versicherungs- )",
+			"with": ["Bergheimer"],
+			"each": "text"
+		},
+		{
+			"match": "^.+ GmbH .+ \\d{4} \\p{L}+$",
+			"with": ["Funknetz Nord GmbH LINDENGASSE 52 1999 Bergheim"],
+			"each": "text"
+		},
+		{
+			"match": "^.+(?= TRX-\\d$)",
+			"with": ["Udo Jan Hartwig"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Ll}+(?=\\.at)",
+			"with": ["stromkontor"],
+			"each": "text"
+		},
+		{
+			"match": "(?<= \\d{4})\\p{Lu}\\p{Ll}+$",
+			"with": ["Neudorf"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{L}+werk .+$",
+			"with": ["Sozialdienst Nord"],
+			"each": "text"
+		},
+		{
+			"match": "^.+ AG .+ \\d{5} .+ $",
+			"with": ["Funkland Netz AG Werner Weg 140 53999 Altstadt Funkland-Mobil "],
+			"each": "text"
+		},
+		{
+			"match": "(?<= )\\d\\d%(?=USt)",
+			"with": ["20%"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 0,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 0,
+		"valueDate": 2,
+		"amount": 3,
+		"decimal": ",",
+		"currency": "EUR",
+		"description": [1]
+	}
+}

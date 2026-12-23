@@ -1,0 +1,77 @@
+{
+	"language": "fr",
+	"keep": [
+		"13006",
+		"Prel",
+		"Telecom",
+		"Interets Debiteurs",
+		"De",
+		"Remise",
+		"Cheque",
+		"Vir. Permanent",
+		"Sarl",
+		"Rbt Adi",
+		"/prets Contrat D",
+		"Retrait",
+		"*cotis Csca Pro Non Soumis A Tva",
+		"Reglem Echeance Pret",
+		"pr",
+		"Capital",
+		"Hautdebit",
+		"Tip",
+		"Reg Releve Carte Bancaire"
+	],
+	"textDates": ["DD/MM", "MM-YYYY"],
+	"replace": [
+		{
+			"match": "^\\d{6} Capital.*$",
+			"with": ["012006 Capital            418,", "122005 Capital            417,"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=Bancaire )\\d{5}$",
+			"with": ["93705"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=/\\d\\d )\\d{3}$",
+			"with": ["705"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^De )\\p{Lu}.+$",
+			"with": ["Decembre 2005", "Novembre 2005"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^Prel \\d{6} )\\p{L}+",
+			"with": ["Lune"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{L}+ \\p{L}+(?= \\d{8}$)",
+			"with": ["Lune Hautdebit"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^Sarl )\\d .+$",
+			"with": ["3 Lm Conseil"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^Retrait )\\p{L}+ \\p{L}+",
+			"with": ["Dijon Liberte"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^Tip )\\D+",
+			"with": ["Reseau Telecom Clermontf"],
+			"each": "text"
+		},
+		{
+			"match": "^(?!Remise|Cheque|Interets)\\p{Lu}\\p{Ll}+$",
+			"with": ["Pixelbox", "Lyon", "Railweb", "Nantes"],
+			"each": "text"
+		}
+	]
+}

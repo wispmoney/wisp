@@ -1,0 +1,32 @@
+{
+	"language": "de",
+	"keep": ["EUR", "GBP"],
+	"replace": [
+		{
+			"match": "^Some vendor/info",
+			"with": ["LINDNER BUECHER/WIEN"],
+			"each": "text"
+		},
+		{
+			"match": "^Another vendor",
+			"with": ["WERKSTATT SEIFERT"],
+			"each": "text"
+		},
+		{
+			"match": "^Someone",
+			"with": ["PENDING MUSIC"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 0,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 2,
+		"valueDate": 3,
+		"amount": 4,
+		"decimal": ",",
+		"currency": "EUR",
+		"description": [1]
+	}
+}

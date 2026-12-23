@@ -1,0 +1,102 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "rabobank-en",
+			"accountIban": "NL31RABO9840829238",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2020-01-15",
+					"valueDate": "2020-01-15",
+					"transactionDate": null,
+					"amount": "734.80",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": "3050.54",
+					"bankReference": null,
+					"counterpartyName": "Kaashuis De Molen B.V.",
+					"counterpartyIban": "NL31RABO9840829238",
+					"remittanceInformation": null,
+					"description": "Salaris periode 07, personeelsnummer 6466, inclusief reiskosten en toeslag weekend.",
+					"bankTransactionCode": "cb",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2020-01-15",
+					"valueDate": "2020-01-15",
+					"transactionDate": null,
+					"amount": "-46.19",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "3004.35",
+					"bankReference": null,
+					"counterpartyName": "Verhuur Zonneveld & Zn",
+					"counterpartyIban": "NL31RABO9840829238",
+					"remittanceInformation": null,
+					"description": "Huur garagebox 47 aan de Havenweg, inclusief stroom",
+					"bankTransactionCode": "bg",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2020-01-15",
+					"valueDate": "2020-01-15",
+					"transactionDate": null,
+					"amount": "-730.39",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "2273.96",
+					"bankReference": null,
+					"counterpartyName": "J. Dekker e/o S. Visser",
+					"counterpartyIban": "NL31RABO9840829238",
+					"remittanceInformation": null,
+					"description": "Boodschappen",
+					"bankTransactionCode": "bg",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2020-01-15",
+					"valueDate": "2020-01-15",
+					"transactionDate": null,
+					"amount": "-20.34",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "2253.62",
+					"bankReference": null,
+					"counterpartyName": "Pending Energie N.V.",
+					"counterpartyIban": "NL86INGB9060937252",
+					"remittanceInformation": null,
+					"description": "Termijnbedrag stroom en gas, klantnummer 6354859.",
+					"bankTransactionCode": "ei",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2020-01-15",
+					"valueDate": "2020-01-15",
+					"transactionDate": null,
+					"amount": "-103.70",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "2149.92",
+					"bankReference": null,
+					"counterpartyName": "Zorgverzekeraar Saldo Onderlinge U.A.",
+					"counterpartyIban": "NL86INGB9060937252",
+					"remittanceInformation": null,
+					"description": "Premie voor twee verzekerden, polis 422827542. Het eigen risico wordt apart in rekening gebracht. Vragen? Kijk in uw eigen omgeving.",
+					"bankTransactionCode": "ei",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

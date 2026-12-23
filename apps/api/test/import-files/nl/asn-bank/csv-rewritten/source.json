@@ -1,0 +1,18 @@
+{
+	"bank": "asn-bank",
+	"format": "csv",
+	"exportYear": "2022",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/gpaulissen/ofxstatement-dutch",
+			"commit": "1f4d6877d8033362df9e7160424c38449aead460",
+			"path": "tests/samples/transactie-historie_NL00ASNB9999999999_20220717204133.csv"
+		}
+	],
+	"licence": "GPL-3.0",
+	"originalSha256": "1160997dde1e7036d8e497dcd947cbc08dd8bd8818147b2d9a4e3dd3b59de69c",
+	"repair": "The check digits of the anonymised IBANs were recomputed.",
+	"note": "No header; the balance before each row; one row booked a day after its payment; rows without a description."
+}

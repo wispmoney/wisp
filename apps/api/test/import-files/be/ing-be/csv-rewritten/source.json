@@ -1,0 +1,18 @@
+{
+	"bank": "ing-be",
+	"format": "csv",
+	"exportYear": "2018",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/Neutrinet/accounting",
+			"commit": "9924f14d6ea74159dbcb5afc32054c53e0f71676",
+			"path": "spec/fixtures/movements/ing_vpn.csv"
+		}
+	],
+	"licence": null,
+	"originalSha256": "b2358437ad5b7ef6a7d98456ea66bdbbf10b79dcecd5ec0122c216e621221af8",
+	"repair": null,
+	"note": "One row in UTF-8, an old-style account number, a description of lines padded to a fixed width."
+}

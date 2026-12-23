@@ -1,0 +1,61 @@
+{
+	"language": "nl",
+	"keep": ["Debet", "Credit", "KN", "ET"],
+	"replace": [
+		{
+			"match": "^NL56TRIO0{10}$",
+			"with": ["NL41TRIO0788120905"],
+			"each": "text"
+		},
+		{
+			"match": "^CounterPart XXX$",
+			"with": [
+				"Woningbeheer De Molen",
+				"Saldo Advies B.V.",
+				"Hoekstra e/o Visser",
+				"Verhoeven Bouw",
+				"Hoekstra e/o Visser",
+				"Pending Media V.O.F.",
+				"Hoekstra e/o Visser"
+			],
+			"each": "row"
+		},
+		{
+			"match": "^Description XXX$",
+			"with": [
+				"Kosten zakelijk betaalpakket",
+				"Huur werkruimte, borg eerste termijn",
+				"Kosten extra betaalpas",
+				"Factuur 25-0## ontwerp en advies, eerste deel",
+				"Termijn ## lening",
+				"Factuur 25-0## nabestelling; dank voor de opdracht",
+				"Termijn ## lening",
+				"Fact.nr. 25-0## drukwerk/folders",
+				"Termijn ## lening"
+			],
+			"each": "row"
+		}
+	],
+	"rowOrder": "oldest-first",
+	"columns": {
+		"firstRow": 0,
+		"dateFormat": "DD-MM-YYYY",
+		"bookingDate": 0,
+		"accountColumn": 1,
+		"amount": {
+			"column": 2,
+			"direction": 3,
+			"moneyIn": "Credit",
+			"moneyOut": "Debet"
+		},
+		"decimal": ",",
+		"currency": "EUR",
+		"balance": 8,
+		"counterpartyName": {
+			"moneyIn": 4,
+			"moneyOut": 4
+		},
+		"counterpartyIban": 5,
+		"description": [7]
+	}
+}

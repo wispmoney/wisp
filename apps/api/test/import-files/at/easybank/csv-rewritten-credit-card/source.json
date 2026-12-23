@@ -1,0 +1,18 @@
+{
+	"bank": "easybank",
+	"format": "csv",
+	"exportYear": "2013",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nblock/ofxstatement-austrian",
+			"commit": "5ab80683ff76d6627de3d14f83a14e76467bce13",
+			"path": "src/ofxstatement/plugins/tests/samples/easybank-creditcard.csv"
+		}
+	],
+	"licence": "GPL-3.0",
+	"originalSha256": "04c08d2f1098db6121be3745ef5ea79a019383d49b4360e0ba1349f14381ce0e",
+	"repair": null,
+	"note": "No header, the card number first, `|` inside the text, and a purchase in another currency. The original names the shops with placeholder words."
+}
