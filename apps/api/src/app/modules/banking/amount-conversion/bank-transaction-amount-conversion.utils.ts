@@ -4,20 +4,19 @@ import {normalizeBankCode} from '../banking.utils';
 
 export const FX_RATE_MAX_AGE_DAYS = 7;
 
-// ECB: rates are quoted per euro, so EUR's own rate is 1.
-export function ecbRateSql(currency: string, rate: string): string {
+export function perEuroRateSql(currency: string, rate: string): string {
 	return `CASE WHEN ${currency} = 'EUR' THEN 1 ELSE ${rate} END`;
 }
 
-export function convertEcbAmountSql(amount: string, sourceRate: string, baseRate: string): string {
+export function convertAmountSql(amount: string, sourceRate: string, baseRate: string): string {
 	return `ROUND(${amount} / ${sourceRate} * ${baseRate}, 2)`;
 }
 
-export function newestEcbRatePairSql(currency: string, base: string, onOrBefore: string): string {
+export function newestRatePairSql(currency: string, base: string, onOrBefore: string): string {
 	return `
 		SELECT dates."rateDate",
-			${ecbRateSql(currency, 'source."rateToEur"')} AS "source",
-			${ecbRateSql(base, 'base."rateToEur"')} AS "base"
+			${perEuroRateSql(currency, 'source."rateToEur"')} AS "source",
+			${perEuroRateSql(base, 'base."rateToEur"')} AS "base"
 		FROM "bank_transaction_fx_rates" dates
 		LEFT JOIN "bank_transaction_fx_rates" source
 			ON source."currency" = ${currency} AND source."rateDate" = dates."rateDate"
@@ -60,7 +59,7 @@ export function toWeekday(date: string, direction: 1 | -1): string {
 	return candidate;
 }
 
-function isBusinessDay(date: string): boolean {
+export function isBusinessDay(date: string): boolean {
 	const weekday = new Date(`${date}T00:00:00.000Z`).getUTCDay();
 	return weekday >= 1 && weekday <= 5;
 }

@@ -11,7 +11,12 @@ export function fxRates() {
 // apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the route stores no exchange rates, so the ones an earlier run fetched are set here.
 export async function haveRates(currency: string, rates: Record<string, string>): Promise<void> {
 	await fxRates().upsert(
-		Object.entries(rates).map(([rateDate, rateToEur]) => ({currency, rateDate, rateToEur, provider: 'ECB'})),
+		Object.entries(rates).map(([rateDate, rateToEur]) => ({
+			currency,
+			rateDate,
+			rateToEur,
+			provider: 'ECB' as const,
+		})),
 		['currency', 'rateDate'],
 	);
 }

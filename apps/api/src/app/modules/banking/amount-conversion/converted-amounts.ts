@@ -8,7 +8,7 @@ import {BankTransaction} from '../bank-transaction.entity';
 import {BATCH_WRITE_CHUNK_SIZE, buildPostgresValuesList, chunkArray} from '../banking.utils';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {createOwnerScopedQuery} from '../transactions/bank-transaction-filters';
-import {FX_RATE_MAX_AGE_DAYS, convertEcbAmountSql, ecbRateSql} from './bank-transaction-amount-conversion.utils';
+import {FX_RATE_MAX_AGE_DAYS, convertAmountSql, perEuroRateSql} from './bank-transaction-amount-conversion.utils';
 
 const CONVERSION_INPUT_COLUMNS = [
 	['amount', 'numeric'],
@@ -117,7 +117,7 @@ const BUSINESS_DATE_SQL = `${CONVERSION_RATE_DATE_SQL} - CASE EXTRACT(ISODOW FRO
 
 const rateLateral = (alias: string, currency: string) => `
 	LEFT JOIN LATERAL (
-		SELECT rate."rateToEur", rate."rateDate"
+		SELECT rate."rateToEur", rate."rateDate", rate."provider"
 		FROM "bank_transaction_fx_rates" rate
 		WHERE rate."currency" = ${currency}
 			AND rate."rateDate" BETWEEN candidate."rateDate" - $3::integer AND candidate."rateDate"
@@ -133,8 +133,9 @@ const rateLateral = (alias: string, currency: string) => `
 		LIMIT 1
 	) ${alias} ON TRUE`;
 
+const atDailyRateSql = (alias: string) => `${alias}."baseAmountMethod" IN ('ECB', 'FRANKFURTER')`;
 const correctableSql = (base: string) => `(
-	t."baseAmountMethod" = 'ECB' AND EXISTS (
+	${atDailyRateSql('t')} AND EXISTS (
 		SELECT 1 FROM "bank_transaction_fx_rates" newer
 		WHERE newer."currency" IN (t."currency", ${base})
 			AND newer."rateDate" > t."baseAmountRateDate"
@@ -143,7 +144,7 @@ const correctableSql = (base: string) => `(
 )`;
 const TO_CONVERT_SQL = (base: string) => `(${PENDING_SQL} OR ${correctableSql(base)})`;
 const unresolvedSql = (base: string) => `(
-	t."baseAmountMethod" = 'ECB'
+	${atDailyRateSql('t')}
 	AND t."baseAmountRateDate" < ${BUSINESS_DATE_SQL}
 	AND EXISTS (
 		SELECT 1 FROM (VALUES (t."currency"), (${base})) needed("currency")
@@ -174,9 +175,11 @@ const CONVERT_OWNER_SQL = `
 	priced AS (
 		SELECT
 			candidate.*,
-			${ecbRateSql('candidate."currency"', 'source."rateToEur"')} AS "sourceRate",
-			${ecbRateSql('$2', 'base."rateToEur"')} AS "baseRate",
-			LEAST(source."rateDate", base."rateDate") AS "usedRateDate"
+			${perEuroRateSql('candidate."currency"', 'source."rateToEur"')} AS "sourceRate",
+			${perEuroRateSql('$2', 'base."rateToEur"')} AS "baseRate",
+			LEAST(source."rateDate", base."rateDate") AS "usedRateDate",
+			CASE WHEN 'FRANKFURTER' IN (source."provider", base."provider") THEN 'FRANKFURTER' ELSE 'ECB' END
+				AS "rateMethod"
 		FROM candidate
 		${rateLateral('source', 'candidate."currency"')}
 		${rateLateral('base', '$2')}
@@ -187,7 +190,7 @@ const CONVERT_OWNER_SQL = `
 			CASE
 				WHEN ${inReportingCurrencySql('priced', '$2')} THEN 'SAME'
 				WHEN priced."instructedCurrency" = $2 AND priced."instructedAmount" IS NOT NULL THEN 'INSTRUCTED'
-				WHEN priced."sourceRate" > 0 AND priced."baseRate" > 0 THEN 'ECB'
+				WHEN priced."sourceRate" > 0 AND priced."baseRate" > 0 THEN priced."rateMethod"
 			END AS "baseAmountMethod"
 		FROM priced
 	),
@@ -196,12 +199,14 @@ const CONVERT_OWNER_SQL = `
 			method."id",
 			method."inputs",
 			method."baseAmountMethod",
-			CASE method."baseAmountMethod"
-				WHEN 'SAME' THEN ${sameCurrencyAmountSql('method')}
-				WHEN 'INSTRUCTED' THEN ROUND(SIGN(method."amount") * ABS(method."instructedAmount"), 2)
-				WHEN 'ECB' THEN ${convertEcbAmountSql('method."amount"', 'method."sourceRate"', 'method."baseRate"')}
+			CASE
+				WHEN method."baseAmountMethod" = 'SAME' THEN ${sameCurrencyAmountSql('method')}
+				WHEN method."baseAmountMethod" = 'INSTRUCTED'
+					THEN ROUND(SIGN(method."amount") * ABS(method."instructedAmount"), 2)
+				WHEN ${atDailyRateSql('method')}
+					THEN ${convertAmountSql('method."amount"', 'method."sourceRate"', 'method."baseRate"')}
 			END AS "amountInBaseCurrency",
-			CASE WHEN method."baseAmountMethod" = 'ECB' THEN method."usedRateDate" END AS "baseAmountRateDate"
+			CASE WHEN ${atDailyRateSql('method')} THEN method."usedRateDate" END AS "baseAmountRateDate"
 		FROM method
 	),
 	updated AS (

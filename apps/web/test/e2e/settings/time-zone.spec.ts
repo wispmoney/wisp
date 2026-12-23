@@ -88,11 +88,17 @@ test.describe('Account Settings: Time zone', () => {
       expect(await rowTint(current)).toBe('selection');
     });
 
-    test('a search with no match says so, and Escape clears the search, then closes the list with the zone as it was', async ({
+    test('a search shows its results from the top, one with no match says so, and Escape clears the search, then closes the list with the zone as it was', async ({
       page,
     }) => {
       await profileSettings(page).timeZone.click();
       const list = timeZoneList(page);
+      await page
+        .getByRole('dialog', {name: 'Time zone'})
+        .getByRole('searchbox', {name: 'Search time zones'})
+        .fill('america');
+      await expect(list.getByRole('listitem').first()).toBeInViewport();
+      await expect(list.getByRole('listitem').first()).toContainText('America/');
       await page
         .getByRole('dialog', {name: 'Time zone'})
         .getByRole('searchbox', {name: 'Search time zones'})

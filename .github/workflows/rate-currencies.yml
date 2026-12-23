@@ -1,4 +1,4 @@
-name: ECB currencies
+name: Exchange rate currencies
 
 # GitHub Actions: events made with a workflow's own GITHUB_TOKEN start no other workflow.
 on:
@@ -9,14 +9,14 @@ on:
 permissions:
     contents: read
 
-concurrency: ecb-currencies
+concurrency: rate-currencies
 
 jobs:
     table:
-        name: ECB currencies
+        name: Exchange rate currencies
         runs-on: ubuntu-latest
         env:
-            BRANCH: chore/ecb-currencies
+            BRANCH: chore/rate-currencies
         steps:
             - name: Get the app's token
               id: app
@@ -37,10 +37,12 @@ jobs:
               with:
                   node-version: 26.x
 
-            - name: Compare with the ECB
+            - name: Compare with the ECB and Frankfurter
               id: table
               run: |
-                  changes=$(node .github/scripts/ecb-currencies.mjs)
+                  ecb=$(node .github/scripts/ecb-currencies.mjs)
+                  frankfurter=$(node .github/scripts/frankfurter-currencies.mjs)
+                  changes=$(sed '/^$/d; s/^/ECB, /' <<<"$ecb"; sed '/^$/d; s/^/Frankfurter, /' <<<"$frankfurter")
                   {
                       echo 'changes<<END_OF_CHANGES'
                       echo "$changes"
@@ -58,19 +60,19 @@ jobs:
                   git config user.name "${APP_SLUG}[bot]"
                   git config user.email "$bot_id+${APP_SLUG}[bot]@users.noreply.github.com"
                   git switch -c "$BRANCH"
-                  git commit -qam 'chore(contracts): update the ECB currency table'
+                  git commit -qam 'chore(contracts): update the currencies with exchange rates'
                   git push --force origin "$BRANCH"
                   body=$(
-                      echo 'The ECB changed the currencies it publishes euro reference rates for:'
+                      echo 'The currencies the ECB or Frankfurter has exchange rates for changed:'
                       echo
                       # shellcheck disable=SC2001 # sed prefixes every line of the list
                       sed 's/^/- /' <<<"$CHANGES"
                       echo
-                      echo 'This updates the table the reporting-currency choices and the currencies offered for an imported file come from.'
+                      echo 'This updates the lists the main currency choices and the currencies offered for an imported file come from.'
                   )
                   pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
                   if [[ -n "$pr" ]]; then
                       gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$pr" -f body="$body" >/dev/null
                   else
-                      gh pr create --base main --head "$BRANCH" --title 'chore(contracts): update the ECB currency table' --body "$body"
+                      gh pr create --base main --head "$BRANCH" --title 'chore(contracts): update the currencies with exchange rates' --body "$body"
                   fi

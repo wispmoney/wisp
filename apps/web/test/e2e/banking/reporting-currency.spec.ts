@@ -230,7 +230,7 @@ test.describe('choosing the main currency', () => {
     await connectIn(bankData, 'Example Bank', 'EUR');
     const saved: string[] = [];
     let state: ReportingCurrency = {
-      currency: 'RUB',
+      currency: 'BGN',
       confirmed: false,
       setupRequired: true,
       currencyUnavailable: true,
@@ -258,13 +258,13 @@ test.describe('choosing the main currency', () => {
 
     const setup = page.getByRole('region', {name: QUESTION});
     await expect(setup).toContainText(
-      "Can't convert amounts into RUB, because the European Central Bank doesn't publish its exchange rates.",
+      "Can't convert amounts into BGN, because there are no current exchange rates for it.",
     );
     await expect(currencyPicker(setup)).toHaveText('EUR · Euro');
     await expect(setup.getByText('Suggested from your recent transactions.')).toBeVisible();
 
     await page.goto('/settings/profile');
-    await expect(mainCurrency(page)).toHaveText('RUB');
+    await expect(mainCurrency(page)).toHaveText('BGN');
     await mainCurrency(page).click();
     const list = currencyList(page);
     await expect(list.getByRole('button', {name: 'EUR Euro'})).toBeVisible();
