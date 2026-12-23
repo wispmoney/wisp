@@ -15,19 +15,26 @@ The app opens at http://localhost:5173. [`docs/env-boundaries.md`](docs/env-boun
 
 ## Commands
 
-| Command                  | What it does                                                                                 |
-| ------------------------ | -------------------------------------------------------------------------------------------- |
-| `npm run build`          | Type-checks and builds the production bundle                                                 |
-| `npm run lint:check`     | Lints. `npm run lint` also rewrites files                                                    |
-| `npm run format:check`   | Checks formatting. `npm run format` rewrites files                                           |
-| `npm run test:unit`      | Unit tests of modules without a screen, in Vitest. They need no browser and no Docker        |
-| `npm run test:e2e:local` | Deletes and recreates the E2E stack and its database, seeds it, then runs every browser test |
+| Command                  | What it does                                                                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run build`          | Type-checks and builds the production bundle                                                                                       |
+| `npm run typecheck`      | Type-checks the app and its tests                                                                                                  |
+| `npm run lint:check`     | Lints. `npm run lint` also rewrites files                                                                                          |
+| `npm run format:check`   | Checks formatting. `npm run format` rewrites files                                                                                 |
+| `npm run test:unit`      | Unit tests of modules without a screen, in Vitest. They need no browser and no Docker. For one file: `npm run test:unit -- <file>` |
+| `npm run test:e2e:local` | Deletes and recreates the E2E stack and its database, seeds it, then runs every browser test                                       |
 
 ## E2E tests
 
 The Playwright tests run against PostgreSQL, Redis, Mailpit and the API in Docker. Playwright builds and serves the app itself. More about running them: [`docs/browser-and-e2e-testing.md`](docs/browser-and-e2e-testing.md).
 
-Locally the API is the newest image from `main`, `ghcr.io/wispmoney/api:main`. To test against an API change that isn't merged, set `WISP_API_E2E_IMAGE` to an image that has it, such as a pull request's `ghcr.io/wispmoney/api:pr-<n>`.
+Locally the API is the image `ghcr.io/wispmoney/api:main`. Docker keeps using the copy it already has, so fetch the newest one before you start the stack. On a stack that is already running, read [API image](docs/env-boundaries.md#api-image) first:
+
+```bash
+scripts/e2e-compose.sh pull api
+```
+
+To test against an API change that isn't merged, set `WISP_API_E2E_IMAGE` to an image that has it, such as a pull request's `ghcr.io/wispmoney/api:pr-<n>`.
 
 CI runs the tests on every pull request that changes an app, and on `main`:
 

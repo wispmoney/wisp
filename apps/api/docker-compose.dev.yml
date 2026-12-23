@@ -5,19 +5,19 @@ services:
     image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     container_name: mailpit
     ports:
-      - target: ${EMAIL_PORT}
+      - target: 1025
         published: "${EMAIL_PORT}"
         host_ip: 127.0.0.1
         protocol: tcp
-      - target: ${EMAIL_PORT}
+      - target: 1025
         published: "${EMAIL_PORT}"
         host_ip: "::1"
         protocol: tcp
-      - target: ${EMAIL_UI_PORT}
+      - target: 8025
         published: "${EMAIL_UI_PORT}"
         host_ip: 127.0.0.1
         protocol: tcp
-      - target: ${EMAIL_UI_PORT}
+      - target: 8025
         published: "${EMAIL_UI_PORT}"
         host_ip: "::1"
         protocol: tcp
@@ -26,11 +26,11 @@ services:
     image: redis:7.4.12@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
     container_name: redis
     ports:
-      - target: ${REDIS_PORT}
+      - target: 6379
         published: "${REDIS_PORT}"
         host_ip: 127.0.0.1
         protocol: tcp
-      - target: ${REDIS_PORT}
+      - target: 6379
         published: "${REDIS_PORT}"
         host_ip: "::1"
         protocol: tcp
@@ -44,11 +44,11 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME}
     ports:
-      - target: ${DB_PORT}
+      - target: 5432
         published: "${DB_PORT}"
         host_ip: 127.0.0.1
         protocol: tcp
-      - target: ${DB_PORT}
+      - target: 5432
         published: "${DB_PORT}"
         host_ip: "::1"
         protocol: tcp

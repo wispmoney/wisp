@@ -27,7 +27,7 @@ It is for people at any bank, in any country that [Enable Banking](https://enabl
 
 ## Run it locally
 
-You need Node.js 26 and Docker with Compose. Ports 1025, 3000, 5173, 5432, 6379 and 8025 must be free.
+You need Node.js 26 and Docker with Compose. Ports 1025, 3000, 5173, 5432, 6379 and 8025 must be free. If one is taken, [use another](apps/api/README.md#ports).
 
 Start the API. This also starts PostgreSQL, Redis and a local mailbox in Docker:
 
@@ -46,6 +46,12 @@ VITE_API_URL=http://localhost:3000 npm --prefix apps/web run dev
 ```
 
 Open http://localhost:5173 and sign up with a made-up address such as `user@example.com`. The code to confirm it arrives in the local mailbox at http://localhost:8025. The local setup contacts no bank and no AI model, so add data by importing a statement file.
+
+Ctrl+C stops each app. PostgreSQL, Redis and the mailbox keep running until you stop them; your data stays:
+
+```bash
+npm --prefix apps/api run docker:dev:stop
+```
 
 ## What is where
 
