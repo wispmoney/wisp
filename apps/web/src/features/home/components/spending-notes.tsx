@@ -8,7 +8,7 @@ import {opensNewTab} from '@/utils/opens-new-tab';
 import {type ScopeNotes, canLeaveOut} from '../utils/scope-notes';
 import {dayLabel} from '../utils/spending-words';
 
-export const TEXT_ROW = 'flex flex-wrap items-center gap-x-4 font-text';
+const TEXT_ROW = 'flex flex-wrap items-center gap-x-4 font-text';
 
 type NotesProps = {
   notes: ScopeNotes;

@@ -3,11 +3,11 @@ import {type KeyboardEvent, type PointerEvent, useId, useLayoutEffect, useRef} f
 import {useWide} from '@/components/core/use-wide';
 import {cn} from '@/utils/cn';
 
-import {useChartDates} from '../hooks/use-chart-dates';
 import {dateShift} from '../utils/chart-dates';
 import {PLOT_HEIGHT, PLOT_WIDTH, chartScale, runsOf, smoothPath} from '../utils/chart-scale';
 import type {SpendingDay} from '../utils/spending-days';
 import {axisMoney, dayLabel} from '../utils/spending-words';
+import {useChartDates} from './use-chart-dates';
 
 const HOLD_MS = 250;
 const MOVE_PX = 8;
@@ -136,7 +136,10 @@ export function SpendingChart({
   const axisRoom = [...ticks, ...chartScale(roomFor).ticks, SMALLEST_AXIS_CENTS];
 
   return (
-    <div className='mb-chart-after grid h-chart grid-cols-[auto_minmax(0,1fr)] gap-chart-gap pr-chart-gap font-text'>
+    <div
+      data-testid='chart-room'
+      className='mb-chart-after grid h-chart grid-cols-[auto_minmax(0,1fr)] gap-chart-gap pr-chart-gap font-text'
+    >
       <div aria-hidden className='relative text-axis text-ink-quiet tabular-nums'>
         <span className='invisible block h-0 overflow-hidden whitespace-pre-line'>
           {axisRoom.map((tick) => axisMoney(tick, currency, wide)).join('\n')}
@@ -162,7 +165,7 @@ export function SpendingChart({
         aria-valuetext={valueText}
         data-testid='spending-chart'
         data-home-focus='chart'
-        className='relative cursor-crosshair touch-pan-y touch-pinch-zoom rounded-focus select-none [-webkit-touch-callout:none] focus-visible:outline-(length:--focus-width) focus-visible:outline-offset-3 focus-visible:outline-action'
+        className='relative cursor-crosshair touch-pan-y touch-pinch-zoom rounded-focus focus-ring select-none [-webkit-touch-callout:none] focus-inside'
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

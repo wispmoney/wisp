@@ -1,4 +1,9 @@
-import {type DataCoverageAccount, MAX_DAYS_BEHIND, type ReportScope} from '@wisp/contracts';
+import {
+  type DataCoverage,
+  type DataCoverageAccount,
+  MAX_DAYS_BEHIND,
+  type ReportScope,
+} from '@wisp/contracts';
 import {format, parseISO, subDays} from 'date-fns';
 
 export type ScopeNotes = {
@@ -71,3 +76,10 @@ export function reachableNotes(
   if (chosen) follow(chosen);
   return reachable;
 }
+
+export const startedInWindow = ({from, accounts}: DataCoverage): ReportScope['newAccounts'] =>
+  accounts.flatMap(({bankAccountId, ranges}) =>
+    ranges.length > 0 && ranges[0].from > from
+      ? [{bankAccountId, coveredFrom: ranges[0].from}]
+      : [],
+  );

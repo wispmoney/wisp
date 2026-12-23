@@ -8,7 +8,10 @@ import {PageSection, SectionSkeleton} from '@/components/shared/page-section';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {useAccountNames} from '@/features/banking/api/use-account-names';
 import {useGetRecurringSeries} from '@/features/banking/api/use-get-recurring-series';
-import {useFiguresCurrencyAccepted} from '@/features/reporting-currency/api/use-reporting-currency';
+import {
+  useFiguresCurrencyAccepted,
+  useReportingCurrency,
+} from '@/features/reporting-currency/api/use-reporting-currency';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useNow} from '@/hooks/use-now';
 
@@ -23,7 +26,7 @@ import {useNeeds} from '../api/use-needs';
 import {useSpendingReading} from '../api/use-spending-reading';
 import {dueRowCount, dueSoon} from '../utils/due-soon';
 import type {HomeSearch} from '../utils/home-search';
-import {reachableNotes} from '../utils/scope-notes';
+import {reachableNotes, startedInWindow} from '../utils/scope-notes';
 import {latestRows, readSectionCounts, rememberSectionCounts} from '../utils/section-counts';
 import {type HomeSectionKey, useSectionLayout} from '../utils/section-layout';
 import {ArrangeHome} from './arrange-home';
@@ -52,6 +55,7 @@ export function HomeSections({
   const [layout, setLayout] = useSectionLayout();
   const now = useNow();
   const [counts] = useState(readSectionCounts);
+  const {data: settings} = useReportingCurrency();
   const accepted = useFiguresCurrencyAccepted();
 
   const reading = useSpendingReading(today, {accounts: search.accounts, period: search.period});
@@ -79,6 +83,11 @@ export function HomeSections({
     () => (coverage.data ? reachableNotes(coverage.data.accounts, search.accounts, today) : []),
     [coverage.data, search.accounts, today],
   );
+  const lately = useMemo(
+    () => (coverage.data ? startedInWindow(coverage.data) : []),
+    [coverage.data],
+  );
+  const currency = reading.shown?.baseCurrency ?? settings?.currency ?? 'EUR';
   const hasRoom = [all, coverage].every(({isPending, isPaused}) => !isPending || isPaused);
   const pace =
     known && hasRoom && reading.pace && accepted(reading.pace.baseCurrency)
@@ -177,6 +186,8 @@ export function HomeSections({
               shown={known ? reading.shown : undefined}
               unscoped={search.accounts && all.pace}
               reachable={reachable}
+              lately={lately}
+              currency={currency}
               failure={spendingFailure}
               names={names}
             />

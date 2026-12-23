@@ -15,7 +15,9 @@ import {API_URL, expect, home, sidebar, test} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
 import {holdRequests} from '../../utils/api-mocks';
 import {
+  animationsSettled,
   atLargeText,
+  atUsualText,
   boxOf,
   brokenAmounts,
   expectLoaded,
@@ -111,6 +113,28 @@ const sizesPerRow = async (table: Locator) => {
     );
   return [...new Set(sizes)];
 };
+
+const AMOUNTS_TIMES: Record<string, number> = {EUR: 1, SEK: 1100};
+const SPENDING_PACE = '**/bank-transactions/spending-pace?**';
+
+async function underTheMonth(page: Page) {
+  const {spending, whatChanged} = home(page);
+  const next = spending.locator('xpath=following::h2[1]');
+  const [title, ...after] = await Promise.all(
+    [
+      spending.getByRole('heading', {name: 'Spending'}),
+      spending.getByTestId('chart-room'),
+      whatChanged,
+      next,
+    ].map(boxOf),
+  );
+  return after.map(({y}) => Math.round(y - title.y));
+}
+
+async function chooseMonth(page: Page, month: string) {
+  await home(page).monthButton.click();
+  await page.getByRole('dialog').or(page.getByRole('menu')).getByText(month).click();
+}
 
 const MONTHS: Record<string, Record<string, number>> = {
   EUR: {'2026-07': 980.25, '2026-08': 1234567.89, '2026-09': 12345.67, '2026-10': 9900.4},
@@ -224,6 +248,84 @@ test.describe('Home on a phone', () => {
       }
     });
 
+  for (const {currency, width, at, text} of [
+    ...[320, 390, 1000].flatMap((width) => [
+      {currency: 'EUR', width, at: atLargeText, text: '150%'},
+      {currency: 'SEK', width, at: atLargeText, text: '150%'},
+    ]),
+    {currency: 'EUR', width: 320, at: atUsualText, text: 'usual'},
+    {currency: 'SEK', width: 320, at: atUsualText, text: 'usual'},
+  ])
+    test(`in ${currency} at ${width}px with ${text} text, the chart and what follows it keep their place while another month loads and once it is there`, async ({
+      page,
+      bankData,
+    }) => {
+      test.slow();
+      const data = cashFlowBankData({firstMonth: '2026-06'});
+      for (const account of data.accounts) {
+        account.currency = currency;
+        for (const row of account.transactions!) {
+          row.currency = currency;
+          row.amount = (Number(row.amount) * AMOUNTS_TIMES[currency]).toFixed(2);
+        }
+      }
+      await bankData(data);
+      await page.setViewportSize({width, height: 844});
+      await page.goto('/');
+      const {dailyFigures} = home(page);
+      await expect(dailyFigures).toBeVisible();
+      await expectLoaded(page);
+      await at(page, async () => {
+        const before = await underTheMonth(page);
+        for (const month of ['October', 'August']) {
+          const release = await holdRequests(page, SPENDING_PACE);
+          try {
+            await chooseMonth(page, month);
+            await expect(dailyFigures).toBeHidden();
+            await animationsSettled(page.locator('body'));
+            expect(await underTheMonth(page), `while ${month} loads`).toEqual(before);
+          } finally {
+            release();
+          }
+          await expect(dailyFigures).toBeVisible();
+          await expectLoaded(page);
+          expect(await underTheMonth(page), `once ${month} is there`).toEqual(before);
+        }
+      });
+    });
+
+  for (const [text, at] of Object.entries({usual: atUsualText, '150%': atLargeText}))
+    test(`at 320px with ${text} text, a new account with a long name leaves the chart and what follows it in place as Home loads`, async ({
+      page,
+      bankData,
+    }) => {
+      await page.clock.setFixedTime(OCTOBER_NOW);
+      await page.setViewportSize({width: 320, height: 844});
+      const [current] = lateSavingsHome();
+      current.accounts.push({
+        name: 'A. Example',
+        details: 'Example Joint Household Current Account for Rent and Utilities',
+        transactionsFetchedThrough: current.accounts[0].transactionsFetchedThrough,
+        transactions: [toCategorize('2026-10-13', '-3.00', 'Example Kiosk')],
+      });
+      await bankData(current);
+      const release = await holdRequests(page, SPENDING_PACE);
+      const coverage = page.waitForResponse(/\/bank-connections\/coverage/);
+      await page.goto('/');
+      await coverage;
+      const {dailyFigures, delta, section} = home(page);
+      await expect(section('Needs you')).toBeVisible();
+      await at(page, async () => {
+        const loading = await underTheMonth(page);
+        await expect(dailyFigures).toBeHidden();
+        release();
+        await expect(dailyFigures).toBeVisible();
+        await expect(delta).toContainText('Rent and Utilities counts from 13 Oct');
+        await expectLoaded(page);
+        expect(await underTheMonth(page)).toEqual(loading);
+      });
+    });
+
   test('fits the screen, and the balance leaves out a hidden account and keeps its date whole at 150% text', async ({
     page,
     bankData,
@@ -236,7 +338,7 @@ test.describe('Home on a phone', () => {
     await expect(home(page).balance).toContainText('1 account · 5 Nov€24,300');
     await expectLoaded(page.getByRole('main'));
     await expectNoHorizontalOverflow(page);
-    await page.setViewportSize({width: 250, height: 844});
+    await page.setViewportSize({width: 320, height: 844});
     await atLargeText(page, async () => {
       const date = home(page)
         .phoneBalance.getByText(/·\s5\sNov$/)

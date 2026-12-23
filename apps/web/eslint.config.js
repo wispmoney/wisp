@@ -139,6 +139,7 @@ const TEST_ID_REASONS = {
   ],
   'a layout box a layout check measures, which has no role': [
     'app-phone-header',
+    'chart-room',
     'page-content',
     'page-title-row',
   ],

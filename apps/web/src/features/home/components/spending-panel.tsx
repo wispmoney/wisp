@@ -1,5 +1,5 @@
 import {Link, useLocation, useNavigate} from '@tanstack/react-router';
-import type {ScopedSpendingPace} from '@wisp/contracts';
+import type {ReportScope, ScopedSpendingPace} from '@wisp/contracts';
 import {
   ArrowDownLeft,
   ArrowRight,
@@ -45,7 +45,7 @@ import {
 import {DailyFigures} from './daily-figures';
 import {type Failure, LoadFailed} from './load-failed';
 import {SpendingChart} from './spending-chart';
-import {SpendingNotes, TEXT_ROW} from './spending-notes';
+import {SpendingNotes} from './spending-notes';
 
 type Names = (id: string) => string;
 
@@ -57,6 +57,8 @@ declare module '@tanstack/react-router' {
   }
 }
 
+type NewAccounts = ReportScope['newAccounts'];
+
 type SpendingPanelProps = {
   today: string;
   search: HomeSearch;
@@ -64,6 +66,8 @@ type SpendingPanelProps = {
   shown: ScopedSpendingPace | undefined;
   unscoped: ScopedSpendingPace | undefined;
   reachable: ScopeNotes[];
+  lately: NewAccounts;
+  currency: string;
   failure: Failure | undefined;
   names: Names;
 };
@@ -75,6 +79,8 @@ export function SpendingPanel({
   shown,
   unscoped,
   reachable,
+  lately,
+  currency,
   failure,
   names,
 }: SpendingPanelProps) {
@@ -102,7 +108,10 @@ export function SpendingPanel({
         <Reading
           key={search.accounts?.join() ?? 'all'}
           pace={pace}
+          shown={shown}
           unscoped={unscoped}
+          lately={lately}
+          expected={currency}
           reading={reading}
           search={search}
           names={names}
@@ -145,10 +154,14 @@ function TitleRow({today, pace}: {today: string; pace: ScopedSpendingPace | unde
   return (
     <div className='flex min-h-context flex-wrap items-center justify-between gap-x-3'>
       <h2 className='font-text text-context text-ink wide:text-ink-soft'>Spending</h2>
-      <div className='ml-auto grid justify-items-end *:col-start-1 *:row-start-1'>
-        <Button {...button} disabled aria-hidden className='invisible'>
-          {longestRange(starts)}
-        </Button>
+      <HoldRoom
+        align='end'
+        room={[
+          <Button key='longest' {...button} disabled>
+            {longestRange(starts)}
+          </Button>,
+        ]}
+      >
         <Menu
           title='Month'
           trigger={
@@ -170,20 +183,26 @@ function TitleRow({today, pace}: {today: string; pace: ScopedSpendingPace | unde
             ))}
           </MenuRadioGroup>
         </Menu>
-      </div>
+      </HoldRoom>
     </div>
   );
 }
 
 function Reading({
   pace,
+  shown,
   unscoped,
+  lately,
+  expected,
   reading,
   search,
   names,
 }: {
   pace: ScopedSpendingPace | undefined;
+  shown: ScopedSpendingPace | undefined;
   unscoped: ScopedSpendingPace | undefined;
+  lately: NewAccounts;
+  expected: string;
   reading: SpendingDays | undefined;
   search: HomeSearch;
   names: Names;
@@ -230,10 +249,11 @@ function Reading({
       />
       <Delta
         pace={pace}
-        unscoped={unscoped}
+        room={[pace ?? shown, unscoped].filter((of) => of !== undefined)}
+        lately={lately}
         reading={reading}
         day={day}
-        currency={currency}
+        currency={currency ?? expected}
         names={names}
       />
       {pace && currency && days.length > 0 ? (
@@ -248,29 +268,29 @@ function Reading({
           onOpen={() => day?.known && links && open('chart', day.date, links.through)}
         />
       ) : (
-        <div aria-hidden className='mb-chart-after h-chart' />
+        <div data-testid='chart-room' className='mb-chart-after h-chart' />
       )}
-      <div className={cn(TEXT_ROW, 'min-h-link justify-between gap-y-1')}>
-        {pace && day && links && currency && (
-          <>
-            {day.known && day.only !== null ? (
-              <TextLink
-                to='/transactions'
-                search={links.only}
-                onClick={(event) => open('only', day.date, links.only, event)}
-                data-home-focus='only'
-                data-testid='only-day-link'
-              >
-                <span>
-                  <MoneyWords size='link'>
-                    {`Only ${dayLabel(day.date)}, ${centsMoney(day.only, currency)}`}
-                  </MoneyWords>
-                </span>
-                <ChevronRight aria-hidden />
-              </TextLink>
-            ) : (
-              <span className='min-h-link' />
-            )}
+      <div className='flex justify-between gap-x-4 gap-y-1 font-text @max-day-line:flex-col @max-day-line:items-start'>
+        <div className='@container flex min-h-day-line w-full min-w-0 flex-1 items-center [--figure-beside:--spacing(5)]'>
+          {links && currency && day?.known && day.only !== null && (
+            <TextLink
+              to='/transactions'
+              search={links.only}
+              onClick={(event) => open('only', day.date, links.only, event)}
+              data-home-focus='only'
+              data-testid='only-day-link'
+            >
+              <span>
+                <MoneyWords size='link'>
+                  {`Only ${dayLabel(day.date)}, ${centsMoney(day.only, currency)}`}
+                </MoneyWords>
+              </span>
+              <ChevronRight aria-hidden />
+            </TextLink>
+          )}
+        </div>
+        <div className='flex min-h-link shrink-0 items-center'>
+          {day && currency && (
             <Button
               variant='text'
               data-home-focus='daily'
@@ -281,8 +301,8 @@ function Reading({
             >
               Daily figures
             </Button>
-          </>
-        )}
+          )}
+        </div>
       </div>
       <div className='flex justify-center'>
         <TextLink to='/trends'>
@@ -290,7 +310,7 @@ function Reading({
           <ArrowRight aria-hidden />
         </TextLink>
       </div>
-      <Stats pace={pace} />
+      <Stats pace={pace} expected={expected} />
       {pace && currency && (
         <DailyFigures
           open={tableOpen}
@@ -393,7 +413,7 @@ function SpendingFigure({
               onClick={(event) => onOpen(href, event)}
               aria-label={`Spending through ${longDayLabel(day.date)}, ${centsMoney(day.through!, currency)}. Show these transactions`}
               data-testid='spending-figure'
-              className='group hit-area inline-flex min-h-control max-w-full items-center gap-2.5 rounded-focus align-top'
+              className='group hit-area inline-flex min-h-control max-w-full items-center gap-2.5 rounded-focus align-top focus-inside hit-side'
             >
               {total}
               <ChevronRight
@@ -427,88 +447,116 @@ const DELTA =
 
 function Delta({
   pace,
-  unscoped,
+  room,
+  lately,
   reading,
   day,
   currency,
   names,
 }: {
   pace: ScopedSpendingPace | undefined;
-  unscoped: ScopedSpendingPace | undefined;
+  room: ScopedSpendingPace[];
+  lately: NewAccounts;
   reading: SpendingDays | undefined;
   day: SpendingDay | undefined;
-  currency: string | null;
+  currency: string;
   names: Names;
 }) {
-  const line = (children: ReactNode) => (
-    <p data-testid='spending-delta' className={DELTA}>
-      {children}
-    </p>
-  );
-  if (!pace || !reading) return line(<span className='h-[1lh] w-48 rounded-focus bg-bone' />);
-  if (!day) return line(`No data for ${monthName(pace.start, pace.end)} yet`);
-  const comparison = (of: ScopedSpendingPace, {comparison}: SpendingDays, day: SpendingDay) => (
-    <Comparison pace={of} comparison={comparison} day={day} currency={currency} names={names} />
-  );
-  const roomOf = (of: ScopedSpendingPace, days: SpendingDays) => [
-    comparison(of, {...days, comparison: 'usual'}, widestDay(of, days.days, day)),
-    comparison(of, {...days, comparison: 'too-little-history'}, day),
-    days.counted && comparison(of, days, days.counted),
+  const newAccounts = distinct([...lately, ...room.flatMap(newAccountsOf)]);
+  const nines = widestCents(room);
+  const counted = room.flatMap((of) => {
+    const {counted, comparison} = spendingDays(of);
+    return counted ? [{comparison, ...counted, missingDays: of.scope.missingDays}] : [];
+  });
+  const widest: Compared[] = [
+    {comparison: 'usual', usual: nines, through: 2 * nines, missingDays: []},
+    {comparison: 'too-little-history', usual: null, through: null, missingDays: []},
+    ...counted,
   ];
-  const room = [
-    ...roomOf(pace, reading),
-    ...(unscoped ? roomOf(unscoped, spendingDays(unscoped)) : []),
-  ];
+  const words = () => {
+    if (!pace || !reading) return <span className='h-[1lh] w-48 rounded-focus bg-bone' />;
+    if (!day) return `No data for ${monthName(pace.start, pace.end)} yet`;
+    if (!day.known) return `No data for ${longDayLabel(day.date)}`;
+    return (
+      <Comparison
+        comparison={reading.comparison}
+        usual={day.usual}
+        through={day.through}
+        missingDays={pace.scope.missingDays}
+        newAccounts={newAccountsOf(pace)}
+        currency={pace.baseCurrency}
+        names={names}
+      />
+    );
+  };
   return (
     <HoldRoom
-      room={room.map((children, i) => (
+      room={widest.map(({comparison, usual, through, missingDays}, i) => (
         <div key={i} className={DELTA}>
-          {children}
+          <Comparison
+            {...{comparison, usual, through, missingDays, newAccounts, currency, names}}
+          />
         </div>
       ))}
     >
-      {line(day.known ? comparison(pace, reading, day) : `No data for ${longDayLabel(day.date)}`)}
+      <p data-testid='spending-delta' className={DELTA}>
+        {words()}
+      </p>
     </HoldRoom>
   );
 }
 
-const SMALLEST_ROOM_CENTS = 999_999_999;
-
-function widestDay(pace: ScopedSpendingPace, days: SpendingDay[], day: SpendingDay): SpendingDay {
-  const largest = Math.max(
-    SMALLEST_ROOM_CENTS,
-    ...days.map(({through}) => Math.abs(through ?? 0)),
-    ...(pace.usual?.daily ?? []).map(({average}) => Math.abs(toCents(average))),
-  );
-  const nines = 10 ** String(largest).length - 1;
-  return {...day, usual: nines, through: 2 * nines};
+function newAccountsOf({start, usual, scope}: ScopedSpendingPace) {
+  const compareFrom = [start, ...(usual?.periods ?? [])].sort()[0];
+  return scope.newAccounts.filter(({coveredFrom}) => coveredFrom >= compareFrom);
 }
 
+const distinct = (accounts: NewAccounts) => [
+  ...new Map(accounts.map((account) => [account.bankAccountId, account])).values(),
+];
+
+const SMALLEST_ROOM_CENTS = 999_999_999;
+
+function widestCents(paces: ScopedSpendingPace[]) {
+  const largest = Math.max(
+    SMALLEST_ROOM_CENTS,
+    ...paces.flatMap((pace) => [
+      ...pace.daily.map(({cumulative}) => Math.abs(toCents(cumulative))),
+      ...(pace.usual?.daily ?? []).map(({average}) => Math.abs(toCents(average))),
+    ]),
+  );
+  return 10 ** String(largest).length - 1;
+}
+
+type Compared = Pick<SpendingDays, 'comparison'> &
+  Pick<SpendingDay, 'usual' | 'through'> &
+  Pick<ReportScope, 'missingDays'>;
+
 function Comparison({
-  pace,
   comparison,
-  day,
+  usual,
+  through,
+  missingDays,
+  newAccounts,
   currency,
   names,
-}: {
-  pace: ScopedSpendingPace;
-  comparison: SpendingDays['comparison'];
-  day: SpendingDay;
+}: Compared & {
+  newAccounts: NewAccounts;
   currency: string | null;
   names: Names;
 }) {
-  const compareFrom = [pace.start, ...(pace.usual?.periods ?? [])].sort()[0];
-  const newAccounts = pace.scope.newAccounts
-    .filter(({coveredFrom}) => coveredFrom >= compareFrom)
-    .map(
-      ({bankAccountId, coveredFrom}) =>
-        `${names(bankAccountId)} counts from ${dayLabel(coveredFrom)}`,
-    );
   const joined = newAccounts.length > 0 && (
-    <span className='basis-full'>{newAccounts.join('. ')}</span>
+    <span className='basis-full'>
+      {newAccounts
+        .map(
+          ({bankAccountId, coveredFrom}) =>
+            `${names(bankAccountId)} counts from ${dayLabel(coveredFrom)}`,
+        )
+        .join('. ')}
+    </span>
   );
   if (comparison === 'missing-days') {
-    const missing = pace.scope.missingDays
+    const missing = missingDays
       .map((run) => `${names(run.bankAccountId)} has no data for ${rangeLabel(run.from, run.to)}`)
       .join('. ');
     return (
@@ -517,13 +565,13 @@ function Comparison({
       </>
     );
   }
-  if (comparison !== 'usual' || day.usual === null || day.through === null || !currency)
+  if (comparison !== 'usual' || usual === null || through === null || !currency)
     return (
       <>
         <span>Not enough history to compare with usual</span> {joined}
       </>
     );
-  const difference = day.through - day.usual;
+  const difference = through - usual;
   const more = difference > 0;
   const Trend = more ? TrendingUp : TrendingDown;
   return (
@@ -549,7 +597,7 @@ function Comparison({
       <span className='inline-flex items-center gap-1.5'>
         <i aria-hidden className='w-4.25 border-t-2 border-dashed border-usual' />
         <span>
-          <MoneyWords size='delta'>{`Usual ${centsMoney(day.usual, currency)}`}</MoneyWords>
+          <MoneyWords size='delta'>{`Usual ${centsMoney(usual, currency)}`}</MoneyWords>
         </span>
       </span>{' '}
       {joined}
@@ -562,14 +610,15 @@ type StatProps = {
   icon: ReactNode;
   value: string | null;
   longest: FigureText;
+  widest: FigureText;
   search: TransactionsSearch | undefined;
 };
 
 const STAT =
   'flex min-h-stat flex-col justify-center rounded-focus font-text wide:flex-row wide:flex-wrap wide:items-center wide:justify-start wide:gap-x-3.5';
 
-function Stat({label, icon, value, longest, search}: StatProps) {
-  const content = (
+function Stat({label, icon, value, longest, widest, search}: StatProps) {
+  const content = (value: string | null, longest: FigureText) => (
     <>
       <span className='inline-flex items-center gap-1.5 text-control text-ink-quiet'>
         {icon}
@@ -582,18 +631,30 @@ function Stat({label, icon, value, longest, search}: StatProps) {
   );
   return (
     <div>
-      {search && value !== null ? (
-        <Link to='/transactions' search={search} className={cn(STAT, 'hit-area hover:text-action')}>
-          {content}
-        </Link>
-      ) : (
-        <span className={STAT}>{content}</span>
-      )}
+      <HoldRoom
+        room={[widest, {text: '0'}].map((figure) => (
+          <span key={figure.text} className={STAT}>
+            {content(figure.text, figure)}
+          </span>
+        ))}
+      >
+        {search && value !== null ? (
+          <Link
+            to='/transactions'
+            search={search}
+            className={cn(STAT, 'hit-area focus-inside hit-side hover:text-action')}
+          >
+            {content(value, longest)}
+          </Link>
+        ) : (
+          <span className={STAT}>{content(value, longest)}</span>
+        )}
+      </HoldRoom>
     </div>
   );
 }
 
-function Stats({pace}: {pace: ScopedSpendingPace | undefined}) {
+function Stats({pace, expected}: {pace: ScopedSpendingPace | undefined; expected: string}) {
   const currency = pace?.baseCurrency;
   const through = pace?.scope.through;
   const known = pace && currency && pace.income !== null && pace.spending !== null && through;
@@ -603,10 +664,14 @@ function Stats({pace}: {pace: ScopedSpendingPace | undefined}) {
   const flow = known && flowDrill('INCOME', pace.start, through, true);
   const money = (cents: number | null) => (cents === null ? null : centsMoney(cents, currency!));
   const longest = longestOf([income, net].map((cents) => ({text: money(cents) ?? ''})));
+  const widest = longestOf([
+    longest,
+    {text: centsMoney(-SMALLEST_ROOM_CENTS, currency ?? expected)},
+  ]);
   return (
     <FigureRoom
       as='pair'
-      longest={longest}
+      longest={widest}
       className='mt-1.5 border-b border-rule pt-1.75 pb-4.5'
       data-testid='spending-stats'
     >
@@ -615,6 +680,7 @@ function Stats({pace}: {pace: ScopedSpendingPace | undefined}) {
         icon={<ArrowDownLeft aria-hidden className='size-4 icon-stroke text-positive' />}
         value={money(income)}
         longest={longest}
+        widest={widest}
         search={flow ? {...flow, ...rule} : undefined}
       />
       <Stat
@@ -622,6 +688,7 @@ function Stats({pace}: {pace: ScopedSpendingPace | undefined}) {
         icon={<ArrowUpRight aria-hidden className='size-4 icon-stroke' />}
         value={money(net)}
         longest={longest}
+        widest={widest}
         search={flow ? {...flow, cashFlows: ['INCOME', 'SPENDING'], ...rule} : undefined}
       />
     </FigureRoom>

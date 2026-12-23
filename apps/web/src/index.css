@@ -222,6 +222,7 @@
 @theme static {
   --container-phone: 17.5rem;
   --container-reading: 11rem;
+  --container-day-line: 13.5rem;
   --breakpoint-wide: 1000px;
   --breakpoint-roomy: 1211px;
 
@@ -542,7 +543,9 @@
   --spacing-inline-action: 22px;
   --spacing-glyph: 21px;
   --spacing-soft-glyph: 14px;
-  --spacing-focus-offset: 2px;
+  --spacing-focus-outset: 2px;
+  --spacing-focus-offset: var(--spacing-focus-outset);
+  --spacing-hit-side: 0.375rem;
   --spacing-focus-inset: calc(var(--focus-width) * -1);
   --spacing-touch: 44px;
   --spacing-hairline: 1px;
@@ -626,12 +629,14 @@
   --spacing-preview-row: 56px;
   --spacing-preview-mark: 33px;
   --spacing-target-mark: 37px;
+  --spacing-group-room: max(var(--spacing-group-head), 3.6rem);
   --spacing-search-room: calc(var(--spacing-field) + --spacing(1.5));
   --spacing-tag-list: calc(var(--spacing-field) + --spacing(1.5) + 3 * var(--spacing-choice));
   --spacing-mast: 74px;
   --spacing-chart: clamp(150px, 21dvh, 202px);
   --spacing-context: 48px;
   --spacing-reading: 67px;
+  --spacing-day-line: max(var(--spacing-link), 2 * 1.5 * var(--text-link));
   --spacing-total: calc(var(--text-total) * (var(--text-total--line-height) + 0.12));
   --spacing-reading-gap: 10px;
   --spacing-stat: 48px;
@@ -786,7 +791,8 @@
   &::after {
     content: '';
     position: absolute;
-    inset: calc(var(--hit-border, 0px) * -1);
+    inset: calc(var(--hit-border, 0px) * -1)
+      calc((var(--hit-border, 0px) + var(--hit-side, 0px)) * -1);
     z-index: -1;
     border-radius: inherit;
     background-color: var(--hit-fill, transparent);
@@ -794,7 +800,8 @@
   }
   @media (pointer: coarse) {
     &::after {
-      inset: min(var(--hit-border, 0px) * -1, (100% - var(--spacing-touch)) / 2);
+      inset: min(var(--hit-border, 0px) * -1, (100% - var(--spacing-touch)) / 2)
+        min((var(--hit-border, 0px) + var(--hit-side, 0px)) * -1, (100% - var(--spacing-touch)) / 2);
     }
   }
   &:focus-visible:not([data-variant='inline']) {
@@ -804,6 +811,10 @@
     outline: var(--focus-width) solid var(--color-action);
     outline-offset: var(--spacing-focus-offset);
   }
+}
+
+@utility hit-side {
+  --hit-side: var(--spacing-hit-side);
 }
 
 @utility hover-fill {
@@ -1002,8 +1013,12 @@
   --spacing-focus-offset: var(--spacing-focus-inset);
 }
 
+@utility focus-outside {
+  --spacing-focus-offset: var(--spacing-focus-outset);
+}
+
 @utility scroll-below-group {
-  scroll-margin-top: calc(var(--group-top, 0px) + max(var(--spacing-group-head), 3.6rem));
+  scroll-margin-top: calc(var(--group-top, 0px) + var(--spacing-group-room));
 }
 
 @utility scroll-ring {
@@ -1872,6 +1887,7 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
       --spacing-edge: clamp(30px, 5vw, 86px);
       --spacing-control: 36px;
       --spacing-link: 34px;
+      --spacing-day-line: var(--spacing-link);
       --spacing-input: 40px;
       --spacing-row: 51px;
       --spacing-mark: 32px;
@@ -1881,7 +1897,7 @@ body:has([data-side-sheet][data-state='open']) [data-sonner-toaster][data-x-posi
       --spacing-link-gap: 6px;
       --spacing-glyph: 18px;
       --spacing-soft-glyph: 15px;
-      --spacing-focus-offset: 1px;
+      --spacing-focus-outset: 1px;
       --spacing-layer-glyph: 17px;
       --spacing-option: 42px;
       --spacing-choice: 44px;
