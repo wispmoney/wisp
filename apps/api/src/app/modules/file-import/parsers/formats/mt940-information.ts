@@ -74,8 +74,8 @@ const NOT_PROVIDED = 'NOTPROVIDED';
  *   written continuously, the first code's slash sometimes left out.
  * - Free text, in any shape; Polish banks name the other party by keywords (`PARTY_KEYWORDS`).
  */
-// apps/api/docs/file-import-formats.md, "Statement file formats": free text names the counterparty only by a leading
-// IBAN or a Polish keyword.
+// apps/api/docs/file-import-formats.md, "MT940": free text names the counterparty only by a leading IBAN or a Polish
+// keyword.
 export function informationFields(lines: readonly string[], credit: boolean): InformationFields {
 	const joined = lines.join('');
 	const separator = GERMAN_LAYOUT.exec(joined)?.[1];

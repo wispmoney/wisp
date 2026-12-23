@@ -107,8 +107,8 @@ function cellValue(cell: Element, sharedStrings: readonly string[]): WorkbookCel
 	}
 	if (type === 'str') return {type: 'string', value};
 	if (type === 'n') return {type: 'number', value};
-	// apps/api/docs/file-import-formats.md, "Statement file formats": a workbook cell that is neither text nor a number
-	// refuses the file.
+	// apps/api/docs/file-import-tables.md, "Workbooks and web page tables": a workbook cell that is neither text nor a
+	// number refuses the file.
 	throw new ParseRefusal('parse_failed');
 }
 

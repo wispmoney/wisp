@@ -85,7 +85,7 @@ Removing an import deletes the rows it inserted (never-sent rows the user added 
 
 ## Formats
 
-Formats, readers and built-in CSV layouts: `file-import-formats.md`.
+Standard formats and the readers of single banks: `file-import-formats.md`. CSV files, workbooks and their layouts: `file-import-tables.md`.
 
 Test files, rewritten from real exports or hand-made: `import-test-files.md`.
 
@@ -97,9 +97,9 @@ An imported-files account's balance is an anchor plus the rows booked after the 
 
 For a table no reader claims, one Anthropic API call with no tools and a fixed answer schema proposes a layout (`src/app/modules/file-import/saved-layouts/mapper/layout-mapper.ts`). `MAX_MAPPER_INPUT_BYTES` leaves room over measured requests: the largest synthetic export sends under 3 KB, a 26-column table of longest masked cells about 15 KB. A proposal that does not validate or read the whole file is never offered. A failed call logs its HTTP status and error type, or the kind of connection failure, never the reply's text. Every billed reply writes a usage record under the uploader's account, as categorization's calls do (`docs/categorization.md` § Calls and failure handling).
 
-Before any call, a table with lines above or below it that look like rows (cells like values, or a last row cut short) is refused with `layout_not_mappable`: a layout skipping them would silently drop rows. A table titled as pending is left out first (`file-import-formats.md`). A line with a word where rows hold dates (a total) is none, unless it means pending or replaces a workbook's day number beside another date. Reading a workbook also refuses skipped lines with booking dates. Saved layouts that would skip rows are passed over.
+Before any call, a table with lines above or below it that look like rows (cells like values, or a last row cut short) is refused with `layout_not_mappable`: a layout skipping them would silently drop rows. A table titled as pending is left out first (`file-import-tables.md`, "Rows left out"). A line with a word where rows hold dates (a total) is none, unless it means pending or replaces a workbook's day number beside another date. Reading a workbook also refuses skipped lines with booking dates. Saved layouts that would skip rows are passed over.
 
-Before that check, a text file with no final line break is refused with `parse_failed` when a line below its table has a date, or its start, by the saved layouts' rule (`file-import-formats.md`). Otherwise `endCheck` tells the owner that the last line is left out or that the last amount may be cut, worked out again after a correction.
+Before that check, a text file with no final line break is refused with `parse_failed` when a line below its table has a date, or its start, by the saved layouts' rule (`file-import-tables.md`, "Where a file ends"). Otherwise `endCheck` tells the owner that the last line is left out or that the last amount may be cut, worked out again after a correction.
 
 `src/app/modules/file-import/parsers/tables/table-mask.ts` decides everything the model may learn: masked headers, a few masked rows and per-column masked shapes, with only currency codes and direction or status words sent as written. No other row value is, because in a short export a repeated name looks like a direction column. A header naming a date over a date column is sent as written, except its cells holding a numeral (an account number in a title line); any other header is masked like a row, because a holder's details line above a headerless table can pass for a header. Masking that costs no accuracy stays; showing more needs a measured gain on synthetic exports. AI features send what they need to work well, nothing more.
 

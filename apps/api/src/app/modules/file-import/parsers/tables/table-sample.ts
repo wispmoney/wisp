@@ -334,8 +334,8 @@ export function withoutEmptyLines<T extends Cell>(records: T[][]): T[][] {
 	return records.filter((cells) => cells.some((cell) => textOf(cell).trim() !== ''));
 }
 
-// apps/api/docs/file-import-formats.md, "Statement file formats": a table the bank titles as pending, under the header
-// of the table above it and at the end of the file, is left out.
+// apps/api/docs/file-import-tables.md, "Rows left out": a table the bank titles as pending, under the header of the
+// table above it and at the end of the file, is left out.
 export function withoutPendingTable<T extends Cell>(records: T[][]): {records: T[][]; pendingRows: number} {
 	const lineAt = (index: number) => (records[index] ?? []).map(textOf);
 	const title = records.findIndex((cells, index) => {

@@ -1,43 +1,31 @@
 # Statement file formats
 
-The readers in `src/app/modules/file-import/parsers/`, for the import described in `file-import.md`. `src/app/modules/file-import/parsers/parse-file.ts` picks one by content; the user's own saved layouts learned by the mapper come after the built-in ones.
+The readers in `src/app/modules/file-import/parsers/`, for the import described in `file-import.md`. `src/app/modules/file-import/parsers/parse-file.ts` picks one by content; the user's own saved layouts learned by the mapper come after the built-in ones. CSV files, workbooks and web page tables read by layout: `file-import-tables.md`.
 
-What the standard readers take from the text, by general rule and never per bank:
+Not read: QIF, PDF.
 
-- **MT940 `:86:`.** `src/app/modules/file-import/parsers/formats/mt940-information.ts` lists the subfields, codes and keywords. A full 27-character German `?nn` subfield (DK) runs on into the next without a space. SWIFT-style codes (`/BENM/`) are written continuously, so wrapped lines join without a space; without a `NAME` code the payer's `/ORDP/` names a credit's counterparty and the payee's `/BENM/` a debit's. A valid IBAN ending either, after `?` or a space, is the account; other text after `?` is dropped from the name, but a number after a space stays. The description omits `/BENB/`, the payee's bank. A field may leave out the first code's slash. Free text names the counterparty only when its first line leads with an IBAN, or by the Polish keywords; any other free text stays in the description, since banks' narrative takes any shape. Several `:86:` fields after one entry (mBank) are read as one. ABN AMRO keeps its own reader (`src/app/modules/file-import/parsers/banks/abn-amro.ts`).
-- **MT940 encoding.** MT940 names no character set. UTF-8 when the file decodes as such; otherwise the first `:25:` IBAN's country decides between the Central European code pages and Windows-1252 (`src/app/modules/file-import/parsers/formats/mt940.ts`).
-- **MT940 header.** A statement ends at `-`, or `-}` closing a SWIFT message, so each message keeps its own header; statements with none share the one above. The bank's BIC comes only from a SWIFT output message's sender, the basic header's address, or a BIC line over a `940` line (as ABN AMRO writes it), kept without its branch. Any other header line gives none, since a bank's name can look like a BIC.
-- **MT940 `:61:` and balances.** Banks pad fields with spaces where the standard has none, and may leave out the entry date: the entry is then booked on its value date (ABN AMRO: on the statement's date). A date of the 29th to 31st in a shorter month (30/360 interest entries, such as 30 February) is that month's last day. A statement whose entries do not add up to its closing balance is refused, and so is a file whose `:64:` available balance does not read as a balance (a file cut inside it).
-- **CAMT.** Amounts are `xs:decimal`, so `.21` reads as 0.21, and a `Dt` may end with a time zone, which is dropped: the date is read as written. The remittance text is the unstructured lines, then structured text and creditor references (Belgian structured communication, RF, Swiss QR) as written. The ultimate creditor or debtor is the counterparty when no direct one is named. A camt.052 report is read like a statement: pending entries are skipped, and balances come only from the booked opening and closing balances, never an interim one.
-- **OFX.** HTTP-style header lines above the OFX header are skipped. A file that decodes as UTF-8 is read so, as banks declare one `CHARSET` and write another. Only `DTPOSTED` books a transaction. OFX states no opening balance, so nothing shows that rows no longer add up to the ledger balance: an altered amount still imports. The statement's end tag closes an unclosed `BANKTRANLIST`. A bank account without an IBAN is named by `BANKID`, `BRANCHID` and `ACCTID` together, since an account number is unique only at its bank; a card by its `ACCTID`.
+The standard readers (MT940, CAMT, OFX) take fields from the text by general rule, never per bank.
+
+## MT940
+
+- **`:86:`.** `src/app/modules/file-import/parsers/formats/mt940-information.ts` lists the subfields, codes and keywords. A full 27-character German `?nn` subfield (DK) runs on into the next without a space. SWIFT-style codes (`/BENM/`) are written continuously, so wrapped lines join without a space; without a `NAME` code the payer's `/ORDP/` names a credit's counterparty and the payee's `/BENM/` a debit's. A valid IBAN ending either, after `?` or a space, is the account; other text after `?` is dropped from the name, but a number after a space stays. The description omits `/BENB/`, the payee's bank. A field may leave out the first code's slash. Free text names the counterparty only when its first line leads with an IBAN, or by the Polish keywords; any other free text stays in the description, since banks' narrative takes any shape. Several `:86:` fields after one entry (mBank) are read as one. ABN AMRO keeps its own reader (`src/app/modules/file-import/parsers/banks/abn-amro.ts`).
+- **Encoding.** MT940 names no character set. UTF-8 when the file decodes as such; otherwise the first `:25:` IBAN's country decides between the Central European code pages and Windows-1252 (`src/app/modules/file-import/parsers/formats/mt940.ts`).
+- **Header.** A statement ends at `-`, or `-}` closing a SWIFT message, so each message keeps its own header; statements with none share the one above. The bank's BIC comes only from a SWIFT output message's sender, the basic header's address, or a BIC line over a `940` line (as ABN AMRO writes it), kept without its branch. Any other header line gives none, since a bank's name can look like a BIC.
+- **`:61:` and balances.** Banks pad fields with spaces where the standard has none, and may leave out the entry date: the entry is then booked on its value date (ABN AMRO: on the statement's date). A date of the 29th to 31st in a shorter month (30/360 interest entries, such as 30 February) is that month's last day. A statement whose entries do not add up to its closing balance is refused, and so is a file whose `:64:` available balance does not read as a balance (a file cut inside it).
+
+## CAMT
+
+Amounts are `xs:decimal`, so `.21` reads as 0.21, and a `Dt` may end with a time zone, which is dropped: the date is read as written. The remittance text is the unstructured lines, then structured text and creditor references (Belgian structured communication, RF, Swiss QR) as written. The ultimate creditor or debtor is the counterparty when no direct one is named. A camt.052 report is read like a statement: pending entries are skipped, and balances come only from the booked opening and closing balances, never an interim one.
+
+## OFX
+
+HTTP-style header lines above the OFX header are skipped. A file that decodes as UTF-8 is read so, as banks declare one `CHARSET` and write another. Only `DTPOSTED` books a transaction. OFX states no opening balance, so nothing shows that rows no longer add up to the ledger balance: an altered amount still imports. The statement's end tag closes an unclosed `BANKTRANLIST`. A bank account without an IBAN is named by `BANKID`, `BRANCHID` and `ACCTID` together, since an account number is unique only at its bank; a card by its `ACCTID`.
+
+## Revolut and ABN AMRO TXT
+
+Revolut names no account: one statement per currency. Per product and currency, each completed row after the first states the previous balance plus its amount less its fee. A row not completed is left out; one with a balance was edited. ABN AMRO's TXT chains per account and currency. A broken chain or edited row refuses the file; rows cut off at either end go unseen.
+
+## Row order and direction
+
 - **Row order.** Revolut, ABN AMRO's TXT export and nearly all MT940 statements list rows oldest first and are read so; CAMT, OFX and bank CSV files come in either order.
 - **Direction.** CAMT and MT940 rows keep the credit or debit the file states. Other readers take it from the amount's sign, a zero amount being a credit; Revolut leaves zero rows out. A saved layout can state that positive is money out (SJ Prio).
-- **Balance chains.** Revolut names no account: one statement per currency. Per product and currency, each completed row after the first states the previous balance plus its amount less its fee. A row not completed is left out; one with a balance was edited. ABN AMRO's TXT chains per account and currency. A broken chain or edited row refuses the file; rows cut off at either end go unseen.
-- **Web page tables.** Some banks (Openbank) name a web page `.xls`. An HTML page holding one table without merged cells is read as a workbook of text cells, so its layouts have the workbook source; any other page is `unsupported_format`, as is one inside a ZIP. Banks leave cells unclosed, which an XML parser refuses. Text that isn't valid UTF-8 is read in the charset the page declares. A missing table end tag means the file was cut: `parse_failed`.
-- **Old Excel files.** One saved layout reads a bank's binary `.xls` and its `.xlsx`. A small `.xls` can repeat one long text in every cell, so cells and characters have limits, set by the parser child's memory.
-
-The built-in bank CSV layouts are in `src/app/modules/file-import/parsers/tables/layouts/`; where each shape comes from is recorded beside its test files (`import-test-files.md`).
-
-Wisp's own transactions CSV, from "Export all data" and "Export this view", is a built-in layout too (`src/app/modules/file-import/parsers/tables/layouts/wisp-export.ts`), so an export imports into any account. Rows of an account without an IBAN go by the bank name `Wisp` and currency. Text cells a spreadsheet would run as formulas start with an apostrophe, which importing removes.
-
-Rules any layout follows (`src/app/modules/file-import/parsers/tables/csv-layout.ts`):
-
-- A counterparty cell holding a BIC, a space and an IBAN (Triodos) is read as that IBAN. On a card export the settlement date is the booking date and the purchase date the transaction date. A mapper layout with yearless settlement dates (SJ Prio) books on purchase dates, refusing blank settlements.
-- A layout can take the other party from payer and payee columns by direction (DKB, Oberbank, Intesa): the holder fills the other side.
-- A `YYYY.MM.DD` date may end in a dot (`2026.10.05.`), as Hungarian banks write it.
-- A workbook cell that is neither text nor a number (a boolean, an error or an ISO date) refuses the file, since statement exports write none.
-- An amount or balance that writes a currency code (`-12,50 PLN`) must write the row's currency, or the layout does not read the file.
-- A transaction written over several lines (Société Générale) is one row: a line filling only the description column carries on the row above. The layout must come from a file with such a line between two rows: one below the last row could be a closing line.
-- Cells past the header join the last column, a description, when most rows have some, in varying numbers (livebank); never in comma separated files or beside two amount columns, where stray delimiters mislead. Saved layouts always join, refusing rows that may hide balances or amounts.
-- A built-in layout's closing line has a word in the booking date column. A date there, even cut, means the file lost its end: `parse_failed`, without the mapper.
-- A text file without a final line break may have lost its end. A saved layout keeps whether its own file had one (`endsWithLineBreak`); the model is neither asked nor told. A lost end is `parse_failed`, without the mapper, once every other saved layout was tried:
-  - Last amount: the last line is a transaction, or the only line that doesn't read, and its last cell, filled or empty, is in an amount or balance column. Built-in layouts refuse this, and saved ones whose file had the line break.
-  - Closing line: a saved layout whose file had the line break refuses this. Another refuses it only when the last line holds a date in the booking date column or stops there at the start of one, so `3;transactions;` closes a table and a closing line that starts with a date doesn't.
-  - Unseen: a cut between two lines, in a last description, before the date where no line break is recorded, or in a last booking status (Sparkasse CSV-MT940).
-- A saved layout omits opening and closing balance lines without value dates (BancoPosta) at the table's ends if account, signs and sums match the rows, otherwise refusing the file: payments can be so named.
-- Rows marked not booked yet, by a status or date cell (`PENDING_WORDS`), a status outside the booked words (BNP Paribas Fortis) or, in any layout, a description ending (`PENDING_SUFFIXES`), are skipped and counted, never imported.
-- A table the bank titles as pending (`PENDING_TABLE_TITLES`: "Movimientos pendientes" on Bankinter's card export), under the header of the table above it and at the end of the file, is left out with its total, and its rows count as skipped. Mapping and reading drop it before anything else, so one saved layout reads the export with or without it. Any other second table is refused: a title such as "pendientes de liquidar" names booked payments not billed yet.
-
-Not read: QIF, PDF. The built-in CSV layouts rest on public descriptions and samples; none has been checked against a current export.
-
-Adding a bank's CSV export is a new entry in its country's file (`src/app/modules/file-import/parsers/tables/layouts/`) and a rewritten real file (`import-test-files.md`), not a new parser; unit tests fail until both exist and `BANK_LIST` names the layout. Write a parser only where columns can't describe the file.

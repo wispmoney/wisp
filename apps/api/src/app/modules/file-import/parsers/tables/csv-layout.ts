@@ -161,7 +161,7 @@ export const CSV_DATE_FORMATS = [
 	'DD.MM.YY',
 	'DD MMM YYYY',
 	'DD MMM YY',
-	// apps/api/docs/file-import-formats.md, "Statement file formats": `YYYY.MM.DD` takes a trailing dot (`2026.10.05.`).
+	// apps/api/docs/file-import-tables.md, "Columns and cells": `YYYY.MM.DD` takes a trailing dot (`2026.10.05.`).
 	'YYYY.MM.DD',
 ] as const;
 export type CsvDateFormat = (typeof CSV_DATE_FORMATS)[number];

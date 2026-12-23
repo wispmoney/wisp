@@ -273,7 +273,7 @@ function signedDecimal(amount: string, indicator: 'CRDT' | 'DBIT'): Decimal {
 }
 
 /** CAMT.053: a date is `Dt`, which may end with a time zone, or `DtTm`. */
-// apps/api/docs/file-import-formats.md, "Statement file formats": the date is read as written, its time zone dropped.
+// apps/api/docs/file-import-formats.md, "CAMT": the date is read as written, its time zone dropped.
 function dateOf(container: Element | null): string | null {
 	const value =
 		text(child(container, 'Dt'))?.replace(DATE_ZONE, '') ?? text(child(container, 'DtTm'))?.slice(0, 10) ?? null;

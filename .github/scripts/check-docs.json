@@ -107,7 +107,11 @@
     },
     {
       "pattern": "apps/api/docs/file-import-formats.md",
-      "words": 1750
+      "words": 1000
+    },
+    {
+      "pattern": "apps/api/docs/file-import-tables.md",
+      "words": 1250
     },
     {
       "pattern": "apps/api/docs/mcp.md",
