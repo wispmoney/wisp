@@ -5,7 +5,8 @@ import {DescriptionFields, splitOnKeys} from '../values/description-fields';
 /** ABN AMRO: writes this BIC as the header of each MT940 statement. */
 const ABN_AMRO_BIC = 'ABNANL2A';
 const ABN_AMRO_BANK_CODE = 'ABNA';
-const MT940_LINE_WIDTH = 65;
+const DESCRIPTION_LINE_WIDTH = 65;
+const DESCRIPTION_SECOND_COLUMN = 33;
 
 /**
  * ABN AMRO: its own exports write an account number (no IBAN, up to 10 digits), whose IBAN is `NL`, the check digits,
@@ -27,14 +28,17 @@ const NO_FIELDS: DescriptionFields = {
 const SLASH_KEYS = ['TRTP', 'IBAN', 'BIC', 'NAME', 'REMI', 'EREF', 'CSID', 'MARF', 'ORDP', 'BENM', 'ISDT', 'PREF'];
 const SLASH_KEY = new RegExp(`/(${SLASH_KEYS.join('|')})/`, 'g');
 const SLASH_START = new RegExp(`^/(${SLASH_KEYS.join('|')})/`);
-const SEPA_LABEL = /(?<=^|\s)(IBAN|BIC|Naam|Omschrijving|Kenmerk|Machtiging|Incassant):/gi;
+const SEPA_LABELS = ['IBAN', 'BIC', 'Naam', 'Omschrijving', 'Kenmerk', 'Machtiging', 'Incassant'];
+const COLUMN_START = `^(?:.{${DESCRIPTION_LINE_WIDTH}})*(?:.{${DESCRIPTION_SECOND_COLUMN}})?`;
+const SEPA_LABEL = new RegExp(`(?<=${COLUMN_START}|\\s)(${SEPA_LABELS.join('|')}):`, 'gi');
 const NOT_PROVIDED = 'NOTPROVIDED';
 
 /**
  * ABN AMRO: writes the counterparty into the description of its MT940 and TXT exports, in one of two shapes:
  * `/TRTP/…/IBAN/…/NAME/…/REMI/…/EREF/…`, whose values may hold `/`, or
- * `SEPA …  IBAN: …  Naam: …  Omschrijving: …`, with labels in any case and values padded with runs of spaces. Other
- * text (card payments, bank fees) names no counterparty.
+ * `SEPA …  IBAN: …  Naam: …  Omschrijving: …`, with labels in any case, each starting one of the two columns of a
+ * 65-character line. Spaces pad a value to its column, so the next label follows a value that fills it without a space.
+ * Other text (card payments, bank fees) names no counterparty.
  */
 export function abnAmroDescriptionFields(text: string): DescriptionFields {
 	if (SLASH_START.test(text)) {
@@ -97,7 +101,7 @@ export function abnAmroMt940Entry(information: readonly string[][], statementDat
 function mt940Description(lines: readonly string[]): string | null {
 	return (
 		lines
-			.map((line, index) => (index < lines.length - 1 ? line.padEnd(MT940_LINE_WIDTH) : line))
+			.map((line, index) => (index < lines.length - 1 ? line.padEnd(DESCRIPTION_LINE_WIDTH) : line))
 			.join('')
 			.trimEnd() || null
 	);
