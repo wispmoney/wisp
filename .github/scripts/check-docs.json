@@ -43,7 +43,7 @@
     },
     {
       "pattern": "apps/web/DESIGN.md",
-      "words": 1519
+      "words": 1525
     },
     {
       "pattern": "**/PRODUCT.md",
@@ -51,7 +51,7 @@
     },
     {
       "pattern": "apps/web/docs/frontend-conventions.md",
-      "words": 2413
+      "words": 2778
     },
     {
       "pattern": "apps/web/docs/file-import.md",
@@ -143,7 +143,7 @@
     },
     {
       "pattern": "docs/ci-and-images.md",
-      "words": 1654
+      "words": 1713
     },
     {
       "pattern": "docs/new-host.md",

@@ -2,10 +2,10 @@ import {Link, createFileRoute} from '@tanstack/react-router';
 import {IMPORT_REMINDER_ERROR_COPY, INVALID_REQUEST_CODE, errorMessage} from '@wisp/contracts';
 import {useEffect, useRef, useState} from 'react';
 
+import {TEXT_LINK} from '@/components/shared/text-link';
 import {Button} from '@/components/ui/button';
 import {AuthLayout} from '@/features/auth/components/auth-layout';
 import {useTurnOffReminderByLink} from '@/features/notifications/api/use-import-reminders';
-import {TEXT_LINK} from '@/features/support/constants';
 import {errorCode} from '@/utils/api';
 import {pageHead} from '@/utils/page-title';
 

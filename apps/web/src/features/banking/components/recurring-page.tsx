@@ -18,7 +18,6 @@ import {
 } from '@/components/ui/responsive-dialog';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group';
-import {ReadoutCategoryIcon} from '@/features/dashboard/components/category-name';
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
@@ -50,6 +49,7 @@ import {
   pastSeries,
 } from '../utils/recurring-month';
 import {BankTransactionDetailsPanel} from './bank-transaction-details-panel';
+import {ReadoutCategoryIcon} from './category-name';
 import {type BarSegment, RecurringBar} from './recurring-bar';
 import {RecurringSeriesDetail} from './recurring-series-detail';
 import {SeriesTile} from './recurring-series-tile';

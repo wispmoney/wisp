@@ -1,10 +1,10 @@
 import {useQueries} from '@tanstack/react-query';
 import type {BankTransaction, BankTransactionsResponse} from '@wisp/contracts';
 
-import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
 import {api} from '@/utils/api';
 
 import {groupTotal, nearbyPayments} from '../utils/nearby-payments';
+import {merchantQueryKeys} from './merchant-query-keys';
 import {recurringQueryKeys} from './recurring-query-keys';
 
 export type NearbyScope = {seriesKey: string} | {merchantGroupId: string};

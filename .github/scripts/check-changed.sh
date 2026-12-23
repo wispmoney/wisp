@@ -58,6 +58,7 @@ check_repository() {
 		rc=0
 		node .github/scripts/check-docs.mjs || rc=1
 		node .github/scripts/check-repo.mjs || rc=1
+		node .github/scripts/check-suppressions.mjs || rc=1
 		node .github/scripts/copy-lint.mjs apps/api/src/app/core/email/templates/*.hbs apps/api/src/app/core/email/templates/partials/*.hbs || rc=1
 		if [[ -d $root/apps/web/node_modules ]]; then
 			node .github/scripts/check-comments.mjs || rc=1

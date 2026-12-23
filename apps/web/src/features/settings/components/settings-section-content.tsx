@@ -1,6 +1,7 @@
 import {useId} from 'react';
 
 import {GroupHeading, PropertyList} from '@/components/shared/property-list';
+import {useAddData} from '@/features/add-data/use-add-data';
 import {ImportsSettings} from '@/features/file-import/components/imports-settings';
 import {InstallSetting} from '@/features/install/components/install-setting';
 import {NotificationSettings} from '@/features/notifications/components/notification-settings';
@@ -79,12 +80,16 @@ function SecuritySettings() {
 }
 
 function DataSettings() {
+  const addData = useAddData();
   return (
     <>
       <PinnedSettings>
         <DataExportSettings />
       </PinnedSettings>
-      <ImportsSettings />
+      <ImportsSettings
+        onImport={(event) => addData.openImport(event)}
+        onOpen={(summary, event) => addData.showImport({kind: 'summary', summary}, event)}
+      />
       <PinnedSettings place='bottom'>
         <AccountDelete />
       </PinnedSettings>

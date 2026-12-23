@@ -1,13 +1,14 @@
 import type {StandsOutItem} from '@wisp/contracts';
 
 import {shortDate} from '@/features/accounts/utils/account-freshness';
+import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {resolveBankTransactionDisplayTitle} from '@/features/banking/utils/formatters';
 import {
   formatAmount,
   newSeriesTitle,
   priceChangeTitle,
 } from '@/features/banking/utils/recurring-format';
-import {categoryLabel, wholeCents} from '@/features/dashboard/utils/format';
+import {wholeCents} from '@/features/dashboard/utils/format';
 import {formatMoney, toCents} from '@/features/dashboard/utils/money';
 
 export function standsOutWords(

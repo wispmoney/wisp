@@ -3,9 +3,9 @@ import type {ReportingCurrency} from '@wisp/contracts';
 import {useEffect} from 'react';
 
 import {dashboardQueryKeys} from '@/features/banking/api/aggregate-query-keys';
+import {merchantQueryKeys} from '@/features/banking/api/merchant-query-keys';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
 import {recurringQueryKeys} from '@/features/banking/api/recurring-query-keys';
-import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
 import {api} from '@/utils/api';
 
 const MONEY_QUERY_ROOTS = [

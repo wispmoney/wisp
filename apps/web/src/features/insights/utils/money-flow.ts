@@ -1,6 +1,6 @@
 import type {BankTransactionBreakdownPart} from '@wisp/contracts';
 
-import {categoryLabel} from '@/features/dashboard/utils/format';
+import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 import {toCents} from '@/features/dashboard/utils/money';
 
 const SMALL_SHARE = 0.05;

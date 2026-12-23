@@ -16,7 +16,7 @@ import {SECTION_ROW_LINK} from '@/components/shared/section-heading';
 import {BankTransactionCategoryIcon} from '@/features/banking/components/bank-transaction-category-icon';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {SeriesTile} from '@/features/banking/components/recurring-series-tile';
-import {categoryLabel} from '@/features/dashboard/utils/format';
+import {categoryLabel} from '@/features/banking/utils/bank-transaction-category-meta';
 
 import {rememberSectionCounts} from '../utils/section-counts';
 import {standsOutWords} from '../utils/stands-out';

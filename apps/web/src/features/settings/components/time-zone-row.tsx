@@ -8,9 +8,9 @@ import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
+import {formatTimeZone, matchesTimeZone, timeZoneOptions} from '@/utils/time-zones';
 
 import {TIME_ZONE_SAVE_FAILED, useUpdateTimeZone} from '../api/use-patch-account';
-import {formatTimeZone, matchesTimeZone, timeZoneOptions} from '../utils/time-zones';
 import {SettingsPickerRow} from './settings-picker-row';
 
 const ROW = cn(CHOICE_ROW, 'grid grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-3');

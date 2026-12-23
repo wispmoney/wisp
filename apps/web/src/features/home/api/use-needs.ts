@@ -1,11 +1,11 @@
 import type {BankConnection} from '@wisp/contracts';
 import {useMemo} from 'react';
 
+import {useImportReminders} from '@/features/banking/api/import-reminders';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useWaitingNoteDismissed} from '@/features/banking/use-waiting-note-dismissed';
 import {useBankImports} from '@/features/file-import/api/use-bank-imports';
 import {useInstallCard} from '@/features/install/use-install';
-import {useImportReminders} from '@/features/notifications/api/use-import-reminders';
 import {useBankSync, useImportReminderStep} from '@/hooks/use-current-account';
 import {useIsMobile} from '@/hooks/use-is-mobile';
 

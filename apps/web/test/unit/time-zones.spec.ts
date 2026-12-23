@@ -1,6 +1,6 @@
 import {expect, test} from 'vitest';
 
-import {matchesTimeZone, timeZoneOptions} from '../../src/features/settings/utils/time-zones';
+import {matchesTimeZone, timeZoneOptions} from '../../src/utils/time-zones';
 
 test('lists each time zone once, under the saved name when the browser knows the zone by another, and finds a zone by its old or current name', () => {
   const listedIndiaNames = (current: string) =>

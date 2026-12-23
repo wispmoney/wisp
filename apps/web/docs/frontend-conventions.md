@@ -2,6 +2,32 @@
 
 How frontend code is written: rules the code follows but does not state. What screens show is in `PRODUCT.md`, how they look and behave in `DESIGN.md`. Formatting, lint and type settings live in `.prettierrc`, `eslint.config.js` and `tsconfig.app.json`.
 
+## Layers
+
+Code imports only from its own folder and from lower layers.
+
+| Layer        | Holds                                                                                                                                              |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Shared    | Components, charts, hooks and utilities that know no feature                                                                                       |
+| 2. `banking` | Bank data every screen needs: requests, saved-data keys and refreshing, account and category names, logos                                          |
+| 3. Parts     | What several screens use: `transactions`, `merchants`, `file-import`, `add-data`, `reporting-currency`, `notifications`, `support`, `install`      |
+| 4. Screens   | `home`, `trends`, `upcoming`, `accounts`, `settings`, `auth`, `operator`, each named after what the screen is called. They don't import each other |
+| 5. App       | Navigation (`src/components/shell`) and routes                                                                                                     |
+
+- `eslint-rules/layers.js` places every folder, including files whose folder doesn't match their layer yet. New code goes in the folders of this table. The catalogue may import anything.
+- A part imports another part only as `PART_IMPORTS` in `eslint.config.js` lists, one way and without loops. Move what both need to a lower layer before adding a pair.
+- Inside a feature: `components`, `api`, `utils` and `types`, each only when it has something to hold. No barrel files: import from the file that defines the thing.
+- A route file holds the address, its search schema and its guards, and renders one feature page.
+- `eslint-suppressions.json` lists the violations that existed before these rules. It only shrinks: fix what you touch, then `npm run lint` drops the fixed entries. When a listed file moves, rename its entry. Never add one.
+- Copy the structure of `src/features/home`, apart from what the list names in it.
+
+## Writing code
+
+- Before writing a helper, look for the one that owns the job: a short date, a count with its noun, an account's name.
+- Split a component when it has a second responsibility, not at a length.
+- An effect only keeps React in step with something outside it. Work out values while rendering, and handle a user's action in its handler.
+- A new component takes `ref` as a prop.
+
 ## Components
 
 - Wisp owns every component and there is one per job. A screen that needs something new extends the component or adds a variant in its file, never a one-off override at the place of use.
@@ -88,6 +114,7 @@ Every text a person reads follows `docs/wording.md` at the repository root.
 
 ## Query caches
 
+- A request's options are defined once with `queryOptions`, in its feature's `api` folder, or in `src/features/banking/api` when several features read it. Refreshing goes by key group (`bankQueryKeys`, `merchantQueryKeys`).
 - `invalidateBankDerivedData` (`src/features/banking/api/invalidate-bank-derived-data.ts`) lists every cache derived from bank transactions; a new derived query goes under one of its roots.
 - A finished sync marks that data stale only when a connection leaves its in-progress status or its `lastSyncedAt` advances (`hasSyncAdvanced` in `src/features/banking/api/use-get-all-bank-connections.ts`), never on a first read or an unchanged poll. Ingestion finishing does not mean categorization, conversion or matching has.
 - Home's figures poll on `HOME_REFRESH_INTERVAL_MS`, since categorization and currency conversion finish with no signal the browser can watch.

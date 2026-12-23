@@ -1,13 +1,13 @@
 import {BANK_TRANSACTION_UNCATEGORIZED} from '@wisp/contracts';
 
 import {LoadErrorState} from '@/components/shared/state-message';
+import {CategoryName} from '@/features/banking/components/category-name';
 import {
   CATEGORY_GROUP_LABEL,
   PICKABLE_CATEGORIES,
   groupCategories,
 } from '@/features/banking/utils/bank-transaction-category-meta';
 import {useGetBankTransactionBreakdown} from '@/features/dashboard/api/use-get-bank-transaction-breakdown';
-import {CategoryName} from '@/features/dashboard/components/category-name';
 import {TextBone} from '@/features/dashboard/components/loading';
 import {historyFrom} from '@/features/dashboard/utils/history';
 import {useLocalDate} from '@/hooks/use-local-date';

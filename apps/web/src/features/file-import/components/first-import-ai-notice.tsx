@@ -1,8 +1,8 @@
 import {useQuery} from '@tanstack/react-query';
 import {Sparkles} from 'lucide-react';
 
+import {TEXT_LINK} from '@/components/shared/text-link';
 import {Alert, AlertDescription, AlertTitle} from '@/components/ui/alert';
-import {TEXT_LINK} from '@/features/support/constants';
 import {useCurrentAccount} from '@/hooks/use-current-account';
 
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
