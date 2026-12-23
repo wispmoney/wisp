@@ -321,6 +321,7 @@ function runWithPackagesIn(t, app) {
   return spawnSync(process.execPath, ['.github/scripts/check-comments.mjs'], {
     cwd: root,
     encoding: 'utf8',
+    env: {...process.env, GITHUB_ACTIONS: ''},
   });
 }
 
