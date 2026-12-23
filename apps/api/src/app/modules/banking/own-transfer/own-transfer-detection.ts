@@ -40,7 +40,7 @@ export type OwnTransferTransaction = {
 	transactionType: string | null;
 	financialEventType: string | null;
 	counterpartyIban: string | null;
-	// apps/api/docs/banking-invariants.md, "Provider field normalization": the counterparty is the party the direction names.
+	// apps/api/docs/bank-transactions.md, "Provider field normalization": the counterparty is the party the direction names.
 	counterpartyName: string | null;
 	description: string | null;
 	override: string | null;

@@ -41,7 +41,7 @@ By kind of text:
 - **Labels, buttons and table headings** are words, not sentences, and have no full stop.
 - **Titles** of empty and failed states say what is missing or failed, without a full stop. The line under it gives the cause and the next step.
 - **Emails** start with what happened, and name the bank or account when it is about one. One link, one thing to do.
-- **Push notifications** say what happened without naming a bank, account or amount (`apps/api/docs/banking-invariants.md`).
+- **Push notifications** say what happened without naming a bank, account or amount (`apps/api/docs/bank-sync-and-alerts.md`).
 - **AI tool descriptions** say what the tool returns and its limits, in whole sentences.
 
 ## Names

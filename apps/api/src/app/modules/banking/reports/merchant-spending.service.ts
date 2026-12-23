@@ -401,7 +401,7 @@ export class MerchantSpendingService {
 		const filters = {date: range, categories: category ? [category] : undefined};
 		applyBankTransactionFilters(variants, filters);
 		if (shownAccountsOnly) variants.andWhere(`NOT ${SQL_HIDDEN_ACCOUNT}`);
-		// apps/api/docs/banking-invariants.md, "Totals and financial events": a display name that isn't the whole description is a payee the bank put in the text.
+		// apps/api/docs/totals-and-reports.md, "Totals and financial events": a display name that isn't the whole description is a payee the bank put in the text.
 		const displayName = `NULLIF("transaction"."displayDescription", btrim(regexp_replace(COALESCE("transaction"."description", ''), '${JS_WHITESPACE}+', ' ', 'g')))`;
 		const payees = createOwnerScopedQuery(this.bankTransactionRepository, accountId, bankAccountIds)
 			.select(`${SQL_MERCHANT_KEY_NAME} COLLATE "C"`, 'key')

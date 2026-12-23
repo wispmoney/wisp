@@ -449,7 +449,7 @@ describe('Bank transaction categorization', () => {
 		const provider = await mockBankProvider();
 		const {connection, bankAccount} = await connectBank(provider);
 		const {transactionRows} = bankingRepositories();
-		// apps/api/docs/banking-invariants.md, "Totals and financial events": only text with an exchange marker replaces a row the worker holds.
+		// apps/api/docs/totals-and-reports.md, "Totals and financial events": only text with an exchange marker replaces a row the worker holds.
 		const sync = (description: string) =>
 			synchronizeQueued(provider, connection.id, [
 				{...SYNCED_PURCHASE, providerTransactionId: 'example-changing-purchase', description},

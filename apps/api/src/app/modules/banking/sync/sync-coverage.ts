@@ -5,14 +5,14 @@ import type {EnableBankingTransaction, EnableBankingTransactionFetchOptions} fro
 
 export const INCREMENTAL_OVERLAP_DAYS = 7;
 
-// apps/api/docs/banking-invariants.md, "Background and foreground sync": add a provider only once its fetch time, re-read window and partial syncs are known.
+// apps/api/docs/bank-sync-and-alerts.md, "Background and foreground sync": add a provider only once its fetch time, re-read window and partial syncs are known.
 const SYNC_COVERAGE_PROVIDERS: ReadonlySet<string> = new Set([BANK_CONNECTION_PROVIDERS.ENABLE_BANKING]);
 
 export function recordsSyncCoverage(provider: string): boolean {
 	return SYNC_COVERAGE_PROVIDERS.has(provider);
 }
 
-// apps/api/docs/banking-invariants.md, "Background and foreground sync": one day past the re-read keeps a payment a file dates by purchase day and sync by booking day on one side of the edge.
+// apps/api/docs/bank-sync-and-alerts.md, "Background and foreground sync": one day past the re-read keeps a payment a file dates by purchase day and sync by booking day on one side of the edge.
 export const SYNC_FINAL_MARGIN_DAYS = INCREMENTAL_OVERLAP_DAYS + 1;
 
 export type FinalSyncDays = {from: string; through: string};

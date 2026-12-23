@@ -547,7 +547,7 @@ export class BankingSyncService {
 		const accounts: AccountFetchResult[] = [];
 		let authoritativeAccountIds: Set<string> | null = null;
 		const stopped = () => syncRunStopped(calls);
-		// apps/api/docs/banking-invariants.md, "Background and foreground sync": banks allow few unattended calls per account per day, so a failed run is retried narrowly.
+		// apps/api/docs/bank-sync-and-alerts.md, "Background and foreground sync": banks allow few unattended calls per account per day, so a failed run is retried narrowly.
 		const wanted = (kind: BankSyncRetryCall['kind'], bankAccountId: string | null) =>
 			!retryCalls || retryCalls.some((call) => call.kind === kind && call.bankAccountId === bankAccountId);
 		const psuArgs = psu ? [psu] : [];
