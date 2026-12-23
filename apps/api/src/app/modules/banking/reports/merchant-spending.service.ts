@@ -26,8 +26,7 @@ import {Repository} from 'typeorm';
 import {type ReportingOwner, totalsCurrency} from '../amount-conversion/reporting-currency';
 import {CARD_PREFIX_PATTERN} from '../bank-text/abn-amro';
 import {BankTransaction} from '../bank-transaction.entity';
-import {normalizeBankTransactionText} from '../banking.utils';
-import {addDays} from '../banking.utils';
+import {addDays, normalizeBankTransactionText} from '../banking.utils';
 import {
 	getBankTransactionMerchantKey,
 	getMerchantKeyName,

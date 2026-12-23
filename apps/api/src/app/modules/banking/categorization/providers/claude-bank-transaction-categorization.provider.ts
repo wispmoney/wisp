@@ -18,8 +18,7 @@ import {formatClaudeUsage} from '@core/anthropic/claude-usage';
 import {ConfigurationService} from '@core/config/config.service';
 
 import {BANK_TRANSACTION_TYPES} from '../../bank-transaction-type';
-import {normalizeBankTransactionText} from '../../banking.utils';
-import {isHostname, safeErrorName} from '../../banking.utils';
+import {isHostname, normalizeBankTransactionText, safeErrorName} from '../../banking.utils';
 import {type MerchantSearch, toCategorizationRequestTransaction} from '../bank-transaction-categorization-input.schema';
 import {
 	BANK_TRANSACTION_CATEGORIZATION_MAX_SEARCH_TRACE_ITEMS,

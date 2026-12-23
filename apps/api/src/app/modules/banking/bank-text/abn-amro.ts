@@ -16,6 +16,17 @@ export function extractCardMerchantName(description: string): string | null {
 	);
 }
 
+const CARD_LOCATION_PATTERN = /,\s*\d{2}[./]\d{2}[./]\d{2}\/\d{2}:\d{2}\s+(.+)$/i;
+const COUNTRY_LABEL_PATTERN = /(?:^|[,\s])Land\s*:\s*/i;
+
+// ABN AMRO: a card line ends in the place; abroad, `Land: <alpha-3>`, the amount, the rate and fees follow it.
+export function extractCardLocation(description: string | null): {place: string; countryCode: string | null} | null {
+	const location = normalizeBankTransactionText(description)?.match(CARD_LOCATION_PATTERN)?.[1];
+	if (!location) return null;
+	const [place, afterLabel] = location.split(COUNTRY_LABEL_PATTERN);
+	return {place, countryCode: afterLabel?.match(/^[A-Z]{3}\b/i)?.[0] ?? null};
+}
+
 // Enable Banking: numeric mutation codes are each bank's own.
 export const ABN_AMRO_CODE_TYPES: Record<string, BankTransactionType> = {
 	'426': 'CARD_PAYMENT',

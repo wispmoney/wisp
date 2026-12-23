@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 
 import {transactionBank} from '../bank-identity';
+import {extractCardLocation} from '../bank-text/abn-amro';
 import {extractProcessorCollectedBusinessName} from '../bank-text/dutch-sepa';
 import {toBankTransactionDirection} from '../bank-transaction-direction';
 import {getBankTransactionDisplayDescription} from '../bank-transaction-display';
@@ -51,9 +52,7 @@ const BARE_IDENTIFIER_PATTERN = /^(?=\S*\d)(?=\S*[A-Z])[A-Z0-9]{16,}$/;
 const LONG_NUMERIC_IDENTIFIER_PATTERN = /\b\d{6,}\b/g;
 const REDACTED_IDENTIFIER_LABEL_PATTERN =
 	/\b(?:iban|bic|swift|account|acct|rekening|reference|ref|order|invoice|mandate|identifier|id|pas|nr|card|phone|telephone|mobile|tel|fax)\b(?:\s+(?:no\.?|number|num|nr\.?))?\s*[:#=_-]?\s*\[REDACTED\]/gi;
-const CARD_LOCATION_PATTERN = /,\s*\d{2}[./]\d{2}[./]\d{2}\/\d{2}:\d{2}\s+(.+)$/i;
 // apps/api/docs/categorization.md, "Input privacy": a card payment abroad reads place, `Land: <alpha-3>`, amount, rate and fees.
-const COUNTRY_LABEL_PATTERN = /(?:^|[,\s])Land\s*:\s*/i;
 const COUNTRY_TAIL_PATTERN =
 	/(?:^|[,\s])Land\s*:\s*[A-Z]{3}(?:\s*$|\s+(?:[A-Z]{3}\s?)?[-+−]?[.,]?(?:\d[\d.,]*(?![\d.,\p{L}])|\[REDACTED\]).*$)/iu;
 const EXCHANGE_RATE_TAIL_PATTERN = /\b\d+\s?[A-Z]{3}\s?=.*$/;
@@ -185,13 +184,12 @@ function getWebSearchMerchantDetails(input: BankTransactionCategorizationInput):
 	const merchantName = fullName && stripTillCode(fullName, input);
 	const providerLocation = formatBankTransactionLocation(input.merchantLocation);
 	if (providerLocation) return {merchantName, merchantLocation: providerLocation, merchantCountry: null};
-	const [place, afterLabel] =
-		description?.replace(/\s+/g, ' ').match(CARD_LOCATION_PATTERN)?.[1]?.split(COUNTRY_LABEL_PATTERN) ?? [];
+	const cardLocation = extractCardLocation(description);
 
 	return {
 		merchantName,
-		merchantLocation: normalizeNullableText(place),
-		merchantCountry: countryNameFromAlpha3(afterLabel?.match(/^[A-Z]{3}\b/i)?.[0] ?? ''),
+		merchantLocation: normalizeNullableText(cardLocation?.place),
+		merchantCountry: countryNameFromAlpha3(cardLocation?.countryCode ?? ''),
 	};
 }
 
