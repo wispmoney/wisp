@@ -34,6 +34,8 @@ type PayeeNode = {
 	transferPerson: boolean;
 };
 
+// apps/api/docs/recurring-detection.md, "When two names are one merchant": only the bank's own evidence links two
+// names.
 export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): RecurringCandidate[] {
 	const nodes = new Map<string, PayeeNode>();
 	for (const row of rows) {
