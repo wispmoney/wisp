@@ -248,12 +248,8 @@ export class ExistingImportActionsService {
 	): Promise<T> {
 		const {manager: reader} = this.dataSource;
 		const read = await findOwnedImport(reader, ownerId, importId);
-		const readRows = rows === 'all' ? [] : await findRows(reader, read, rows);
-		const accounts = await findOwnedAccounts(
-			reader,
-			ownerId,
-			rows === 'all' ? read.bankAccountIds : readRows.map(({bankAccountId}) => bankAccountId),
-		);
+		const {found: readRows, accountIds: readAccountIds} = await findOpenedRows(reader, read, rows);
+		const accounts = await findOwnedAccounts(reader, ownerId, readAccountIds);
 		if (readRows.some(({bankAccountId}) => !accounts.has(bankAccountId))) {
 			throw importRequestError(404, 'row_not_found');
 		}
@@ -273,6 +269,8 @@ export class ExistingImportActionsService {
 				throw importRequestError(404, 'row_not_found');
 			}
 			await refuseAccountsMovedSinceRead(manager, ownerId, accounts);
+			const {accountIds: currentAccountIds} = await findOpenedRows(manager, record, rows);
+			refuseAccountsNotRead(readAccountIds, currentAccountIds);
 			return work({record, accounts, write: {...write, fileConnection}});
 		});
 	}
@@ -340,17 +338,19 @@ export class ExistingImportActionsService {
 	}
 }
 
-async function findRows(
+async function findOpenedRows(
 	manager: EntityManager,
-	{id: importId}: BankImport,
-	{ids, kinds}: OpenedRows,
-): Promise<BankImportDoubtfulRow[]> {
+	{id: importId, bankAccountIds}: BankImport,
+	rows: Opening['rows'],
+): Promise<{found: BankImportDoubtfulRow[]; accountIds: BankAccount['id'][]}> {
+	if (rows === 'all') return {found: [], accountIds: bankAccountIds};
+	const {ids, kinds} = rows;
 	const found = await manager.getRepository(BankImportDoubtfulRow).find({
 		select: {id: true, bankAccountId: true, importedTransactionId: true},
 		where: {id: In([...ids]), importId, kind: In([...kinds])},
 	});
 	if (found.length !== ids.length) throw importRequestError(404, 'row_not_found');
-	return found;
+	return {found, accountIds: found.map(({bankAccountId}) => bankAccountId)};
 }
 
 function existingImportLocks(
@@ -403,4 +403,8 @@ async function refuseAccountsMovedSinceRead(
 		})),
 	});
 	if (moved > 0) throw new BankImportRefusalError('account_busy');
+}
+
+function refuseAccountsNotRead(readIds: readonly BankAccount['id'][], currentIds: readonly BankAccount['id'][]): void {
+	if (currentIds.some((id) => !readIds.includes(id))) throw new BankImportRefusalError('account_busy');
 }
