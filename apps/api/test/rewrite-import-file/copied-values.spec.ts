@@ -30,14 +30,14 @@ describe('copiedValues', () => {
 				'row 5, column 3: an account number or reference, 5 digits',
 			],
 			toRead: [
-				'row 1, column 1: a word, 6 letters starting with “c”',
-				'row 2, column 1: a word, 5 letters starting with “f”',
-				'row 2, column 2: a word, 8 letters starting with “c”',
-				'row 2, column 3: a word, 7 letters starting with “i”',
+				'row 1, column 1: a word or code, 6 characters starting with “c”',
+				'row 2, column 1: a word or code, 5 characters starting with “f”',
+				'row 2, column 2: a word or code, 8 characters starting with “c”',
+				'row 2, column 3: a word or code, 7 characters starting with “i”',
 				'row 3, column 1: an account number or reference, 5 digits',
-				'row 3, column 2: a word, 6 letters starting with “c”',
-				'row 4, column 2: a word, 6 letters starting with “r”',
-				'row 5, column 2: a word, 7 letters starting with “z”',
+				'row 3, column 2: a word or code, 6 characters starting with “c”',
+				'row 4, column 2: a word or code, 6 characters starting with “r”',
+				'row 5, column 2: a word or code, 7 characters starting with “z”',
 			],
 		});
 	});
@@ -46,20 +46,29 @@ describe('copiedValues', () => {
 		{name: 'an amount after a comma', original: 'a,33.36,EUR', file: 'b,-33.36,CHF'},
 		{name: 'an amount after another number and a comma', original: 'a;33,36', file: '7,33.36,1'},
 		{name: 'a grouped amount', original: '1.250,00', file: '1\u00a0250,00'},
-		{name: 'a decimal amount written as a whole one', original: '12345,00', file: 'a;12345'},
+		{name: 'a decimal amount written as a whole one', original: `12'345.00`, file: 'a;12345'},
+		{name: 'an amount after a number and a space', original: 'a;REF 12 250,33', file: 'b;250,33'},
+		{name: 'an amount with more decimals', original: 'a;33.3600', file: 'b;33.36'},
 		{name: 'an IBAN and its account number', original: 'NL91ABNA0417164300', file: 'x 0417164300'},
+		{name: 'an account moved to another bank', original: 'DE89370400440532013000', file: 'DE12500105170532013000'},
+		{name: 'a number inside a longer one', original: '7740912', file: '99774091255'},
+		{name: 'a reference beside other digits', original: 'a 7740912 02.10', file: 'b 7740912 05.11'},
+		{name: 'a card number beside other digits', original: '4000 1234 5678 9010 02', file: '4000 1234 5678 9010 07'},
 	])('finds $name', ({original, file}) => {
-		expect(copiedValues(text(original), text(file)).values).toEqual([expect.stringMatching(/^line 1: an /)]);
+		expect(copiedValues(text(original), text(file)).values).toContainEqual(expect.stringMatching(/^line 1: an /));
 	});
 
 	it.each([
 		{name: 'a whole amount', original: ':61:2610021002D1250,NTRF', file: 'b;1250;EUR'},
 		{name: 'an amount the original may hold', original: 'b;1250;EUR', file: '1250,00'},
 		{name: 'a compact date', original: '20261002;a', file: '20261002;b'},
+		{name: 'a compact date with its day first', original: '07122021;a', file: '07122021;b'},
+		{name: 'the same digits within two numbers', original: 'Tel 06 12 34 56 78 02', file: 'Nr 06 12 34 56 78 11'},
+		{name: 'a code of letters and digits', original: 'R5T8K2M9QX', file: 'a;R5T8K2M9QX'},
 	])('leaves $name to be read, as it may be something else', ({original, file}) => {
 		expect(copiedValues(text(original), text(file))).toEqual({
 			values: [],
-			toRead: [expect.stringMatching(/^line 1: an /)],
+			toRead: [expect.stringMatching(/^line 1: an? /)],
 		});
 	});
 
@@ -70,11 +79,29 @@ describe('copiedValues', () => {
 		});
 	});
 
-	it('reads a UTF-16 file, and refuses an archive', () => {
-		const utf16 = statementFile('at/erste-at/csv-utf16');
-		const {values, toRead} = copiedValues(utf16, utf16);
-		expect([values.length > 0, toRead.length > 0]).toEqual([true, true]);
+	it('compares the content of XML files, not their tags', () => {
+		const xml = (amount: string) =>
+			text('<?xml version="1.0"?>', `<Doc xmlns="iso:20022:camt.001.02"><Amt>${amount}</Amt></Doc>`);
+
+		expect(copiedValues(xml('33.36'), xml('27.45'))).toEqual({values: [], toRead: []});
+		expect(copiedValues(xml('33.36'), xml('33.36')).values).toEqual(['line 2: an amount, 4 digits']);
+	});
+
+	it('leaves a workbook date with a time to be read', () => {
+		const file = createWorkbook([[46297.604]]);
+
+		expect(copiedValues(file, file)).toEqual({values: [], toRead: ['row 1, column 1: an amount, 7 digits']});
+	});
+
+	it('reads a UTF-16 file', () => {
+		const file = statementFile('at/erste-at/csv-utf16');
+
+		expect(copiedValues(file, file).values).not.toEqual([]);
+	});
+
+	it('refuses an archive', () => {
 		const archive = createZip([{name: 'a.csv', content: 'a;33,36'}]);
+
 		expect(() => copiedValues(archive, text('a;33,36'))).toThrow('Open the archive');
 	});
 

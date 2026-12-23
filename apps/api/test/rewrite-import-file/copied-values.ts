@@ -1,16 +1,24 @@
 import {readWorkbook} from '@modules/file-import/parsers/containers/workbook';
 import {isZip} from '@modules/file-import/parsers/containers/zip-reader';
 import {decodeTable, detectEncoding} from '@modules/file-import/parsers/tables/csv-layout';
-import {isCalendarDate, serialDate} from '@modules/file-import/parsers/values/dates';
+import {serialDate} from '@modules/file-import/parsers/values/dates';
 
+import {readDate} from './dates';
 import {digitsOf, fold, isLong} from './personal-values';
 import {TextPart, textParts} from './text-parts';
 
 const MIN_WORD_LETTERS = 3;
 const MIN_WHOLE_AMOUNT_DIGITS = 3;
 const GROUPED = String.raw`\d{1,3}(?:[.,' \u00a0\u202f]\d{3})+|\d+`;
-const AMOUNT = new RegExp(String.raw`(?<!\d)(${GROUPED})(?:[.,](\d{1,2}))?(?!\d)`, 'g');
-const COMPACT_DATE = /^(?:(\d{4})|(\d{2}))(\d{2})(\d{2})(?:\d{4}|\d{6})?$/;
+const AMOUNT = new RegExp(String.raw`(?<!\d)(${GROUPED})(?:[.,](\d{1,2})0*)?(?!\d)`, 'g');
+const COMPACT_DATES = [
+	{format: 'YYYYMMDD', lengths: [8, 12, 14]},
+	{format: 'DDMMYYYY', lengths: [8]},
+	{format: 'YYMMDD', lengths: [6, 10]},
+];
+const MIN_CODE_CHARACTERS = 5;
+const MIN_COMMON_DIGITS = 7;
+const MIN_CERTAIN_COMMON_DIGITS = 12;
 const NO_RULES = {keep: [], textDates: [], textTimes: []};
 
 type Kind = 'amount' | 'number' | 'word';
@@ -21,17 +29,20 @@ export type CopiedValues = {values: string[]; toRead: string[]};
 
 export function copiedValues(original: Buffer, file: Buffer): CopiedValues {
 	const originals = valuesIn(original);
-	const found: CopiedValues = {values: [], toRead: []};
+	const copies = valuesIn(file).flatMap((value) => {
+		const matches = originals.map((other) => matchOf(value, other));
+		return matches.some(Boolean) ? [{value, isCertain: matches.includes('certain')}] : [];
+	});
 	const seen = new Set<string>();
-	const values = valuesIn(file);
-	for (const value of [...values.filter(({isCertain}) => isCertain), ...values.filter(({isCertain}) => !isCertain)]) {
-		const matches = originals.filter((other) => isSame(value, other));
-		if (matches.length === 0 || seen.has(`${value.kind} ${value.key}`)) continue;
-		seen.add(`${value.kind} ${value.key}`);
-		const isCertain = value.isCertain && matches.some((match) => match.isCertain);
-		found[isCertain ? 'values' : 'toRead'].push(describe(value));
-	}
-	return found;
+	const [values, toRead] = [true, false].map((isCertain) =>
+		copies.flatMap(({value, isCertain: certain}) => {
+			const id = `${value.kind} ${value.key}`;
+			if (certain !== isCertain || seen.has(id)) return [];
+			seen.add(id);
+			return [describe(value)];
+		}),
+	);
+	return {values, toRead};
 }
 
 function valuesIn(bytes: Buffer): Value[] {
@@ -56,39 +67,47 @@ function placesIn(bytes: Buffer): Place[] {
 			}),
 		);
 	if (isZip(bytes)) throw new Error('Open the archive and compare each file in it');
-	return decodeTable(bytes, detectEncoding(bytes))!
+	return withoutTags(decodeTable(bytes, detectEncoding(bytes))!)
 		.split(/\r\n|\r|\n/)
 		.map((text, line) => ({place: `line ${line + 1}`, text}));
+}
+
+function withoutTags(text: string): string {
+	if (!/^\s*(?:<|OFXHEADER)/.test(text)) return text;
+	return text.replace(/<[^>]*>/g, (tag) => tag.replace(/[^\r\n]/g, '|'));
 }
 
 function numberCell(place: string, {value, isDate}: {value: number; isDate: boolean}): Value[] {
 	const cents = Math.round(Math.abs(value) * 100);
 	if (cents === 0) return [];
-	if (cents % 100 !== 0) return [{kind: 'amount', key: String(cents), place, isCertain: true}];
+	if (cents % 100 !== 0) return [{kind: 'amount', key: String(cents), place, isCertain: !isDate}];
 	const digits = String(cents / 100);
 	return [whole(digits, place, !isDate && digits.length >= MIN_WHOLE_AMOUNT_DIGITS)];
 }
 
 function textValues({place, text}: Place): Value[] {
 	const parts = textParts(text, NO_RULES);
-	const words = parts.flatMap(({kind, text: word}): Value[] =>
-		kind === 'word' && word.length >= MIN_WORD_LETTERS
-			? [{kind: 'word', key: fold(word), place, isCertain: false}]
-			: [],
+	const words = parts.flatMap(({kind, text: word}) =>
+		kind === 'word' && word.length >= MIN_WORD_LETTERS ? [word] : [],
 	);
+	const codes = (text.match(/[\p{L}\d]+/gu) ?? []).filter(
+		(code) => code.length >= MIN_CODE_CHARACTERS && /\d/.test(code) && /\p{L}/u.test(code),
+	);
+	const texts = [...words, ...codes].map((word): Value => ({kind: 'word', key: fold(word), place, isCertain: false}));
 	const amounts = amountsIn(parts.map(({kind, text: part}) => (isSetApart(kind) ? '|' : part)).join(''), place);
 	const numbers = parts
-		.filter(({kind, text: part}) => (kind === 'number' || kind === 'iban') && isLong(digitsOf(part)))
-		.map(({text: part}) => whole(digitsOf(part), place, true))
+		.filter(({kind}) => kind === 'number' || kind === 'iban')
+		.flatMap(({text: part}) => [part, ...part.match(/\d+/g)!].map(digitsOf).filter(isLong))
+		.map((digits) => whole(digits, place, true))
 		.filter(({key}) => !amounts.some((amount) => amount.kind === 'amount' && amount.key === key));
-	return [...amounts, ...numbers, ...words];
+	return [...amounts, ...numbers, ...texts];
 }
 
 const isSetApart = (kind: TextPart['kind']) => kind === 'date' || kind === 'time' || kind === 'iban';
 
-// CSV: a comma separates fields in one file and decimals in another, so each amount is read both ways.
+// CSV: a comma or a space separates values in one file and belongs to an amount in another, so each is read both ways.
 function amountsIn(text: string, place: string): Value[] {
-	return [text, text.replaceAll(',', '|')].flatMap((reading) =>
+	return [text, text.replaceAll(',', '|'), text.replace(/\s/g, '|')].flatMap((reading) =>
 		[...reading.matchAll(AMOUNT)].flatMap(([, written, decimals]): Value[] => {
 			const digits = digitsOf(written);
 			if (!decimals)
@@ -105,19 +124,32 @@ function whole(digits: string, place: string, isCertain: boolean): Value {
 }
 
 function isCompactDate(digits: string): boolean {
-	const [, year, shortYear, month, day] = COMPACT_DATE.exec(digits) ?? [];
-	return month !== undefined && isCalendarDate(`${year ?? `20${shortYear}`}-${month}-${day}`);
+	return COMPACT_DATES.some(
+		({format, lengths}) =>
+			lengths.includes(digits.length) && readDate(digits.slice(0, format.length), format) !== null,
+	);
 }
 
-function isSame(value: Value, other: Value): boolean {
-	if (value.kind === 'number' && other.kind === 'number')
-		return value.key.includes(other.key) || other.key.includes(value.key);
-	if (value.kind === other.kind) return value.key === other.key;
+function matchOf(value: Value, other: Value): 'certain' | 'possible' | null {
+	const same = value.isCertain && other.isCertain ? 'certain' : 'possible';
+	if (value.kind === 'number' && other.kind === 'number') return numberMatch(value.key, other.key, same);
+	if (value.kind === other.kind) return value.key === other.key ? same : null;
 	const [amount, number] = value.kind === 'amount' ? [value, other] : [other, value];
-	return amount.kind === 'amount' && number.kind === 'number' && amount.key === `${number.key}00`;
+	return amount.kind === 'amount' && number.kind === 'number' && amount.key === `${number.key}00` ? same : null;
+}
+
+function numberMatch(digits: string, other: string, same: 'certain' | 'possible'): 'certain' | 'possible' | null {
+	if (digits.includes(other) || other.includes(digits)) return same;
+	const share = (length: number) =>
+		Array.from({length: Math.max(0, digits.length - length + 1)}, (_, from) =>
+			digits.slice(from, from + length),
+		).some((run) => isLong(run) && other.includes(run));
+	const end = digits.slice(-MIN_COMMON_DIGITS);
+	if (share(MIN_CERTAIN_COMMON_DIGITS) || (isLong(end) && other.endsWith(end))) return same;
+	return share(MIN_COMMON_DIGITS) ? 'possible' : null;
 }
 
 function describe({kind, key, place}: Value): string {
-	if (kind === 'word') return `${place}: a word, ${key.length} letters starting with “${key[0]}”`;
+	if (kind === 'word') return `${place}: a word or code, ${key.length} characters starting with “${key[0]}”`;
 	return `${place}: ${kind === 'amount' ? 'an amount' : 'an account number or reference'}, ${key.length} digits`;
 }
