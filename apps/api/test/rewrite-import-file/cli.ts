@@ -42,7 +42,7 @@ const expected = {
 		};
 	}),
 };
-writeFileSync(join(folder, `${source.bank}-rewritten${extname(original).toLowerCase()}`), bytes);
+writeFileSync(join(folder, `${source.bank}${extname(original).toLowerCase()}`), bytes);
 writeFileSync(join(folder, EXPECTED), `${JSON.stringify(expected, null, '\t')}\n`);
 
 type Compared = Partial<OwnStatement> | OwnStatement['rows'][number];
