@@ -199,6 +199,8 @@ describe('Own transfers and currency exchanges in a bank sync', () => {
 			bankName: 'Synthetic Bank',
 			bankAccountName: expect.any(String),
 			bankAccountAlias: null,
+			bankAccountDetails: null,
+			bankAccountType: null,
 			amount: '8.50000000',
 			currency: 'GBP',
 			bookingDate: '2026-08-20',

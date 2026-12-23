@@ -251,7 +251,7 @@ export function AccountPane({filters, onChange}: PaneProps) {
   if (isPending)
     return <p className='py-3 font-text text-detail text-ink-quiet'>Loading accounts…</p>;
   const label = (account: (typeof accounts)[number]) =>
-    needsAccountName(account.id) ? account.label : `${account.bankName} · ${account.name}`;
+    needsAccountName(account.id) ? account.name : `${account.bankName} · ${account.name}`;
   if (accounts.length > SEARCHED_ACCOUNTS)
     return (
       <SearchList

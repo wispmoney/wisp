@@ -126,6 +126,8 @@ export type BankTransactionCounterpart = {
 	bankName: string;
 	bankAccountName: string | null;
 	bankAccountAlias: string | null;
+	bankAccountDetails: string | null;
+	bankAccountType: string | null;
 	amount: string;
 	currency: string;
 	bookingDate: string | null;
@@ -211,6 +213,9 @@ export type BankTransaction = {
 	bankCountry: string;
 	bankAccountName: string | null;
 	bankAccountAlias: string | null;
+	bankAccountDetails: string | null;
+	/** `cashAccountType` in `GET /bank-connections`. */
+	bankAccountType: string | null;
 	/** The row's account is hidden: the row stays in the list and counts in no total. */
 	bankAccountHidden: boolean;
 };

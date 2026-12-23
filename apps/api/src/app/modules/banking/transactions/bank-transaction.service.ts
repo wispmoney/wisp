@@ -458,8 +458,7 @@ export class BankTransactionService {
 			bankAccountId: transaction.bankAccount.id,
 			bankName: transactionBank(transaction) ?? UNKNOWN_BANK,
 			bankCountry: transaction.bankAccount.bankConnection.aspspCountry,
-			bankAccountName: transaction.bankAccount.name,
-			bankAccountAlias: transaction.bankAccount.alias,
+			...toAccountNameFields(transaction.bankAccount),
 			bankAccountHidden: transaction.bankAccount.isHidden,
 			ownTransfer: this.toOwnTransferResponse(transaction),
 			ownTransferOverride: transaction.ownTransferOverride ?? null,
@@ -482,8 +481,7 @@ export class BankTransactionService {
 		return {
 			id: counterpart.id,
 			bankName: transactionBank(counterpart) ?? UNKNOWN_BANK,
-			bankAccountName: counterpart.bankAccount.name,
-			bankAccountAlias: counterpart.bankAccount.alias,
+			...toAccountNameFields(counterpart.bankAccount),
 			amount: counterpart.amount,
 			currency: counterpart.currency,
 			bookingDate: datesFromBank(counterpart).bookingDate,
@@ -514,6 +512,15 @@ export class BankTransactionService {
 			remittanceInformation: transaction.remittanceInformation,
 		};
 	}
+}
+
+function toAccountNameFields(bankAccount: BankAccount) {
+	return {
+		bankAccountName: bankAccount.name,
+		bankAccountAlias: bankAccount.alias,
+		bankAccountDetails: bankAccount.details,
+		bankAccountType: bankAccount.cashAccountType,
+	};
 }
 
 function datesFromBank(

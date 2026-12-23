@@ -15,6 +15,7 @@ import {errorReply, failLaterPages, holdRequests} from '../../utils/api-mocks';
 import {boxOf, visibleText, wheelPage} from '../../utils/layout';
 import {recordQueries} from '../../utils/requests';
 import {countAfterToasts} from '../../utils/toasts';
+import {openBankDetails} from '../../utils/transaction-details';
 import {datesButton, filterChip} from '../../utils/transaction-filters';
 
 const SAVINGS_IBAN = 'NL91ABNA0417164300';
@@ -77,6 +78,8 @@ async function groupedHistory(page: Page, bankData: BankData) {
   await bankData({
     accounts: [
       {
+        name: 'A. Example',
+        details: 'Joint savings',
         transactions: [
           ...rows.slice(0, 2),
           {
@@ -213,16 +216,24 @@ test('scrolling loads fifty more at a time down to the oldest day, with a pendin
   ).toBeVisible();
 });
 
-test('a row from a later page opens its details', async ({page, bankData}) => {
+test('a row from a later page opens its details, and both name its account by the bank’s detail', async ({
+  page,
+  bankData,
+}) => {
   const {list, row} = await groupedHistory(page, bankData);
   await list.loadRows(120);
+  await expect(row(110).account).toHaveText('Joint savings');
+  const details = transactionDetails(page);
   const release = await holdRequests(page, /\/bank-transactions\/[\da-f-]{36}$/);
   try {
     await row(110).open.click();
-    await expect(transactionDetails(page).heading('Example Shop 111')).toBeVisible();
+    await expect(details.heading('Example Shop 111')).toBeVisible();
+    await expect(details.facts).toHaveText(/ · Joint savings$/);
   } finally {
     release();
   }
+  await openBankDetails(page);
+  await expect(details.bankFact('Account')).toHaveText('Joint savings');
 });
 
 test('Largest in first sorts a fully loaded list without day headings, from its first fifty rows', async ({

@@ -325,11 +325,11 @@ async function createProviderAccounts(
 	accounts: readonly TestBankAccountInput[],
 ): Promise<BankAccount[]> {
 	const created: BankAccount[] = [];
-	for (const {name, currency, cashAccountType, iban, maskedIdentifier, isActive} of accounts)
+	for (const {name, details, currency, cashAccountType, iban, maskedIdentifier, isActive} of accounts)
 		created.push(
 			await fixtures.createBankAccount(
 				connection,
-				definedValues({name, currency, cashAccountType, iban, maskedIdentifier, isActive}),
+				definedValues({name, details, currency, cashAccountType, iban, maskedIdentifier, isActive}),
 			),
 		);
 	return created;

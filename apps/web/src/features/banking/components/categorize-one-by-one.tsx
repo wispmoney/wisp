@@ -24,9 +24,9 @@ import {api, wasToasted} from '@/utils/api';
 
 import {useFreshBankTransactionCategoryPreview} from '../api/use-fresh-bank-transaction-category-preview';
 import {useUpdateBankTransactionCategory} from '../api/use-update-bank-transaction-category';
+import {transactionAccountName} from '../utils/bank-account-name';
 import {
   formatBankTransactionCompactDate,
-  resolveBankTransactionAccountLabel,
   resolveBankTransactionDisplayTitle,
 } from '../utils/formatters';
 import {BankTransactionCategoryChoices} from './bank-transaction-category-choices';
@@ -358,7 +358,7 @@ function CheckCard({
             </h2>
             <p className='truncate text-body-small text-muted-foreground'>
               {formatBankTransactionCompactDate(transaction.date)} ·{' '}
-              {resolveBankTransactionAccountLabel(transaction)}
+              {transactionAccountName(transaction)}
             </p>
           </div>
           <span className='text-body'>
