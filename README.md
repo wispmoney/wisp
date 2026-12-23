@@ -6,11 +6,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/wispmoney/wisp/actions" target="_blank">
-    <img src="https://github.com/wispmoney/wisp/actions/workflows/ci.yml/badge.svg" alt="Build Status" />
-  </a>
-  <a href="https://nodejs.org/" target="_blank">
-    <img src="https://img.shields.io/badge/node.js-26%2B-brightgreen" alt="Node.js Version" />
+  <a href="https://github.com/wispmoney/wisp/actions/workflows/ci.yml?query=branch%3Amain" target="_blank">
+    <img src="https://github.com/wispmoney/wisp/actions/workflows/ci.yml/badge.svg?branch=main" alt="Build Status" />
   </a>
 </p>
 
