@@ -6,13 +6,26 @@ import path from 'node:path';
 import {codeSegments} from './check-docs.mjs';
 import {runChecker} from './checker.mjs';
 
-const ts = createRequire(new URL('../../apps/web/package.json', import.meta.url))('typescript');
+const ts = createRequire(import.meta.url)(typeScriptPath());
 
 const NAMES_FILE = '.github/scripts/comment-names.json';
 const FORMS =
   `open with an outside name from ${NAMES_FILE} ("Safari: …"), ` +
   'link a doc heading by its repo-root path (`docs/example.md, "Heading": <the rule>`), ' +
   'or delete the comment';
+
+export function typeScriptPath() {
+  for (const app of ['web', 'api']) {
+    try {
+      return createRequire(new URL(`../../apps/${app}/package.json`, import.meta.url)).resolve(
+        'typescript',
+      );
+    } catch (error) {
+      if (error.code !== 'MODULE_NOT_FOUND') throw error;
+    }
+  }
+  throw new Error('check-comments needs TypeScript: run npm ci in apps/web or apps/api');
+}
 
 function scriptKind(file) {
   if (file.endsWith('.tsx')) return ts.ScriptKind.TSX;
