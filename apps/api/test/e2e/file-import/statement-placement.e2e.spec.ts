@@ -1,7 +1,8 @@
 import {INestApplication} from '@nestjs/common';
 import type {BankImportAccountQuestion, TestBankAccountInput} from '@wisp/contracts';
+import TestAgent from 'supertest/lib/agent';
 
-import {bicBankIdentity, nameBankIdentity} from '@modules/banking/bank-identity';
+import {bicBankIdentity} from '@modules/banking/bank-identity';
 import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
 import {BankImportRefusalError} from '@modules/file-import/bank-import-refusal.error';
 import {NormalizedRow, NormalizedStatement} from '@modules/file-import/parsers/parse-result';
@@ -16,6 +17,7 @@ import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, exampleNlIban} from '../../fixtures/st
 import {getApp} from '../../setup/e2e.setup';
 import {addBankAccount, importTables, setProviderFields} from '../../utils/bank-import-data';
 import {EXAMPLE_IBAN_HASH} from '../../utils/bank-import-files';
+import {ORIGIN} from '../../utils/origin';
 import {createOwner} from '../../utils/owner';
 
 // IBAN: FR1420041010050500013M02606 is a published example: bank 20041, branch 01005, account 0500013M026, key 06.
@@ -161,6 +163,18 @@ describe('StatementPlacementService', () => {
 		return imported;
 	}
 
+	async function nameBankOf(agent: TestAgent, bankAccountId: string, bankName: string): Promise<void> {
+		const {bankConnection} = await importTables().bankAccounts.findOneOrFail({
+			where: {id: bankAccountId},
+			relations: {bankConnection: true},
+		});
+		await agent
+			.patch(`/bank-connections/${bankConnection.id}/accounts/${bankAccountId}`)
+			.set('Origin', ORIGIN)
+			.send({bankName})
+			.expect(200);
+	}
+
 	const importedAccounts = (ownerId: string) =>
 		importTables().bankAccounts.find({
 			where: {bankConnection: {accountId: ownerId, provider: 'file'}},
@@ -241,14 +255,8 @@ describe('StatementPlacementService', () => {
 			accounts: [{id: first.id}],
 		});
 
-		await importTables().bankAccounts.update(
-			{id: first.id},
-			{bankIdentity: nameBankIdentity('Another Bank'), bankName: 'Another Bank'},
-		);
-		await importTables().bankAccounts.update(
-			{id: bankless.id},
-			{bankIdentity: nameBankIdentity('Example Bank'), bankName: 'Example Bank'},
-		);
+		await nameBankOf(agent, first.id, 'Another Bank');
+		await nameBankOf(agent, bankless.id, 'Example Bank');
 		expect(await placeForPreviewAndImport(ownerId, spelled('Example Bank'))).toMatchObject({
 			accounts: [{id: bankless.id}],
 		});
@@ -315,10 +323,7 @@ describe('StatementPlacementService', () => {
 		await addBankAccount(agent, {isActive: false}, {bankName: 'Example Bank FR'});
 		await placeForPreviewAndImport(ownerId, [local(null)]);
 		const [importedFr] = await importedAccounts(ownerId);
-		await importTables().bankAccounts.update(
-			{id: importedFr.id},
-			{bankIdentity: nameBankIdentity('Example Bank FR'), bankName: 'Example Bank FR'},
-		);
+		await nameBankOf(agent, importedFr.id, 'Example Bank FR');
 		const ofFrench = (rows: readonly Row[]) => [
 			statement({format: 'ofx', accountOtherId: FR_BANK_CODE_ACCOUNT, rows}),
 		];
@@ -431,7 +436,7 @@ describe('StatementPlacementService', () => {
 		return {ownerId, accountIds};
 	}
 
-	it('refuses a statement two synced accounts fit, and places it in the one the request names', async () => {
+	it('refuses a statement two synced accounts fit, and places it in the one the request names, whatever the case of its id', async () => {
 		const {ownerId, accountIds} = await ownerOfNamedAccounts();
 		const named = [statement({accountIban: EXAMPLE_IBAN})];
 
@@ -444,6 +449,13 @@ describe('StatementPlacementService', () => {
 			accounts: [{id: accountIds.connected}],
 			matching: ['confirmedStatement'],
 		});
+		const upperCase = accountIds.connected.toUpperCase();
+		for (const request of [{bankAccountId: upperCase}, choose({'Revolut:EUR': upperCase})]) {
+			const placed = 'bankAccountId' in request ? named : [revolut()];
+			expect(await placeForPreviewAndImport(ownerId, placed, request)).toMatchObject({
+				accounts: [{id: accountIds.connected}],
+			});
+		}
 		const importedIban = [statement({accountIban: exampleNlIban(1)})];
 		expect(await placeForPreviewAndImport(ownerId, importedIban, {bankAccountId: accountIds.imported})).toEqual({
 			accounts: [{id: accountIds.imported}],

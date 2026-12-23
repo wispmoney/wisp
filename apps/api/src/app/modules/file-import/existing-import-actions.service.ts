@@ -66,7 +66,7 @@ export class ExistingImportActionsService {
 			{rows: 'all', withoutReadFileConnection: 'continue'},
 			async ({record, accounts, write: {manager, fileConnection}}) => {
 				const removedWith = await findRemovedWithImports(manager, ownerId, [record.id]);
-				const removedAccountIds = record.bankAccountIds.filter((id) => removedWith.has(`${record.id}:${id}`));
+				const removedAccountIds = [...(removedWith.get(record.id) ?? [])];
 				await manager
 					.createQueryBuilder()
 					.delete()
@@ -107,7 +107,10 @@ export class ExistingImportActionsService {
 				const {manager} = write;
 				const [account] = accounts.values();
 				const rows = manager.getRepository(BankImportDoubtfulRow);
-				const current = await rows.findOne({where: {id: rowId}, lock: {mode: 'pessimistic_write'}});
+				const current = await rows.findOne({
+					where: {id: rowId, importId: record.id},
+					lock: {mode: 'pessimistic_write'},
+				});
 				if (!current) throw importRequestError(404, 'row_not_found');
 				if (current.resolution) throw importRequestError(409, 'row_answered');
 
@@ -148,7 +151,10 @@ export class ExistingImportActionsService {
 					resolvedTransactionId = added.result[0];
 					record.rowsAdded += 1;
 				}
-				await rows.update({id: current.id}, {resolution: request.decision, resolvedTransactionId});
+				await rows.update(
+					{id: current.id, importId: record.id},
+					{resolution: request.decision, resolvedTransactionId},
+				);
 				await manager.getRepository(BankImport).update(
 					{id: record.id, accountId: ownerId},
 					{
@@ -316,7 +322,7 @@ export class ExistingImportActionsService {
 			record.rowsAlreadyPresent += 1;
 		}
 		await manager.getRepository(BankImportDoubtfulRow).update(
-			{id: question.id},
+			{id: question.id, importId: record.id},
 			{
 				resolution: request.decision,
 				resolvedTransactionId,

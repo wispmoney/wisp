@@ -44,7 +44,7 @@ import {writeImport} from './import-write';
 import {readerMisses, recordLayoutMisses} from './layout-misses';
 import {StoredMatchRow, findMatchCandidates, matchWindow, toMatchCandidate} from './match-candidates';
 import {ImportOutcome, decideOnFinalDays} from './never-sent-rows';
-import {findOwnedImport} from './owned-records';
+import {findOwnedImport, isFileAccount} from './owned-records';
 import type {CsvLayout} from './parsers/csv-layout';
 import {MAX_ROWS_PER_DROP} from './parsers/parse-limits';
 import {NormalizedRow, NormalizedStatement, StatementFormat} from './parsers/parse-result';
@@ -270,7 +270,7 @@ export class BankImportService {
 						.at(-1) ?? null;
 				continue;
 			}
-			const synced = !!account && account.bankConnection.provider !== BANK_CONNECTION_PROVIDERS.FILE;
+			const synced = !!account && !isFileAccount(account);
 			const previewed: BankImportPreviewAccount = {
 				id: account?.id ?? null,
 				name: account ? account.name : newAccount.name,

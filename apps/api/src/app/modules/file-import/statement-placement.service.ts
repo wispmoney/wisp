@@ -289,7 +289,7 @@ export class StatementPlacementService {
 		bank: string,
 	): Promise<PlannedStatement> {
 		if (choice === ACCOUNT_CHOICE_NEW) return inFileAccount(rows, null, newAccountRows(rows, bank));
-		const account = (await findOwnedAccounts(this.dataSource.manager, ownerId, [choice])).get(choice);
+		const [account] = (await findOwnedAccounts(this.dataSource.manager, ownerId, [choice])).values();
 		if (!account || account.currency !== rows.currency) {
 			throw new BankImportRefusalError('target_account_mismatch');
 		}
@@ -301,7 +301,7 @@ export class StatementPlacementService {
 		bankAccountId: BankAccount['id'],
 		accountRows: readonly AccountRows[],
 	): Promise<PlannedStatement> {
-		const account = (await findOwnedAccounts(this.dataSource.manager, ownerId, [bankAccountId])).get(bankAccountId);
+		const [account] = (await findOwnedAccounts(this.dataSource.manager, ownerId, [bankAccountId])).values();
 		const [rows] = accountRows;
 		if (!account || accountRows.length !== 1 || rows.currency !== account.currency) {
 			throw new BankImportRefusalError('target_account_mismatch');
@@ -639,7 +639,7 @@ function toAccountCandidate(account: BankAccount): BankImportAccountCandidate {
 		maskedIdentifier: account.maskedIdentifier,
 		currency: account.currency,
 		bankName: accountBank(account) ?? UNKNOWN_BANK,
-		imported: account.bankConnection.provider === BANK_CONNECTION_PROVIDERS.FILE,
+		imported: isFileAccount(account),
 	};
 }
 

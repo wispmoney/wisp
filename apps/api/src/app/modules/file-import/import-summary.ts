@@ -27,15 +27,18 @@ export async function summarizeImports(
 	const importIds = records.map(({id}) => id);
 	const removedWith = await findRemovedWithImports(manager, ownerId, importIds);
 	const openRows = await countOpenRows(manager, ownerId, importIds);
-	return records.map((record) => toSummary(record, openRows.get(record.id)!, accounts, removedWith));
+	return records.map((record) =>
+		toSummary(record, openRows.get(record.id)!, accounts, removedWith.get(record.id) ?? new Set()),
+	);
 }
 
 export async function findRemovedWithImports(
 	manager: EntityManager,
 	ownerId: Account['id'],
 	importIds: readonly BankImport['id'][],
-): Promise<Set<string>> {
-	if (importIds.length === 0) return new Set();
+): Promise<Map<BankImport['id'], Set<BankAccount['id']>>> {
+	const removedWith = new Map<BankImport['id'], Set<BankAccount['id']>>();
+	if (importIds.length === 0) return removedWith;
 	const {rows} = await rawQuery<{importId: string; bankAccountId: string}>(
 		manager,
 		`SELECT DISTINCT bank_import."id" AS "importId", bank_account."id" AS "bankAccountId"
@@ -57,14 +60,17 @@ export async function findRemovedWithImports(
 			)`,
 		[ownerId, importIds, BANK_CONNECTION_PROVIDERS.FILE],
 	);
-	return new Set(rows.map(({importId, bankAccountId}) => `${importId}:${bankAccountId}`));
+	for (const {importId, bankAccountId} of rows) {
+		removedWith.set(importId, (removedWith.get(importId) ?? new Set()).add(bankAccountId));
+	}
+	return removedWith;
 }
 
 function toSummary(
 	record: BankImport,
 	openRows: OpenRowCounts,
 	accounts: ReadonlyMap<BankAccount['id'], BankAccount>,
-	removedWith: ReadonlySet<string>,
+	removedWith: ReadonlySet<BankAccount['id']>,
 ): BankImportSummary {
 	const accountIds = [...new Set(record.bankAccountIds)];
 	return {
@@ -91,7 +97,7 @@ function toSummary(
 					name: account.name,
 					currency: account.currency,
 					created: record.createdBankAccountIds.includes(id),
-					removedWithImport: removedWith.has(`${record.id}:${id}`),
+					removedWithImport: removedWith.has(id),
 				},
 			];
 		}),
