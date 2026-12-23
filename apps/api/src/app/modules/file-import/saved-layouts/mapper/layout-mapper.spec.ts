@@ -73,6 +73,14 @@ function setup(apiKey?: string | null) {
 	return {mapper: new LayoutMapper(mapperConfig(apiKey), usage(), {messages: {create}} as never), create};
 }
 
+const apiError = (status: number, type: string) =>
+	Anthropic.APIError.generate(
+		status,
+		{type: 'error', error: {type, message: 'synthetic upstream message'}},
+		undefined,
+		new Headers(),
+	);
+
 const input = () => toMapperInput(sampleTable(FIXTURE)!);
 const ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1';
 const usage = () => ({record: jest.fn()}) as unknown as AiUsageRecorder;
@@ -211,15 +219,20 @@ describe('LayoutMapper', () => {
 	});
 
 	it.each([
-		{name: 'a timeout', error: new Anthropic.APIConnectionTimeoutError()},
-		{name: 'no credit', error: Object.assign(new Error('Your credit balance is too low.'), {status: 400})},
-		{name: 'an overload', error: Object.assign(new Error('Overloaded.'), {status: 529})},
-	])('is unavailable on $name, without a second call', async ({error}) => {
+		{name: 'a timeout', error: new Anthropic.APIConnectionTimeoutError(), reason: 'APIConnectionTimeoutError'},
+		{name: 'a rejected key', error: apiError(401, 'authentication_error'), reason: '401 authentication_error'},
+		{name: 'no credit', error: apiError(400, 'invalid_request_error'), reason: '400 invalid_request_error'},
+		{name: 'an overload', error: apiError(529, 'overloaded_error'), reason: '529 overloaded_error'},
+	])('is unavailable on $name, without a second call, and logs only the kind of failure', async ({error, reason}) => {
 		const {mapper, create} = setup();
+		const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 		create.mockRejectedValue(error);
 
 		await expect(mapper.mapLayout(input(), ACCOUNT_ID)).rejects.toEqual(new LayoutMapperError('unavailable'));
+		const warnings = warn.mock.calls;
+		warn.mockRestore();
 		expect(create).toHaveBeenCalledTimes(1);
+		expect(warnings).toEqual([[`Claude layout mapping call failed: ${reason}`]]);
 	});
 
 	it('is unavailable without an API key, and asks nothing', async () => {
