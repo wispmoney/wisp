@@ -1,8 +1,12 @@
-import type {Breadcrumb, ErrorEvent, Exception, StackFrame} from '@sentry/browser';
-import {routeTemplate} from '@wisp/contracts';
+import type {Breadcrumb, ErrorEvent, EventHint, Exception, StackFrame} from '@sentry/browser';
+import {errorEventTitle, routeTemplate} from '@wisp/contracts';
+
+const SCRIPT_ADDRESS = /^[a-z-]+:\/\//;
 
 // apps/web/docs/env-boundaries.md, "Production image": error reports keep only route templates.
-export function scrubErrorEvent(event: ErrorEvent): ErrorEvent {
+export function scrubErrorEvent(event: ErrorEvent, {originalException}: EventHint): ErrorEvent {
+  const route = event.transaction && routeTemplate(event.transaction);
+  const title = errorEventTitle(originalException, route && `on ${route}`);
   const breadcrumbs = event.breadcrumbs?.flatMap((breadcrumb) => scrubBreadcrumb(breadcrumb) ?? []);
   return {
     type: event.type,
@@ -13,11 +17,13 @@ export function scrubErrorEvent(event: ErrorEvent): ErrorEvent {
     release: event.release,
     environment: event.environment,
     sdk: event.sdk,
-    ...(event.transaction && {transaction: routeTemplate(event.transaction)}),
+    ...(route && {transaction: route}),
     fingerprint: event.fingerprint,
     debug_meta: event.debug_meta,
     ...(event.exception?.values && {
-      exception: {values: event.exception.values.map(scrubException)},
+      exception: {
+        values: event.exception.values.map((exception) => scrubException(exception, title)),
+      },
     }),
     ...(breadcrumbs?.length && {breadcrumbs}),
   };
@@ -29,10 +35,14 @@ export function scrubBreadcrumb({category, timestamp, data}: Breadcrumb): Breadc
   return {category, timestamp, data: {from: path(data?.from), to: path(data?.to)}};
 }
 
-function scrubException({type, value, mechanism, stacktrace}: Exception): Exception {
+function scrubException(
+  {type, value: message, mechanism, stacktrace}: Exception,
+  title?: string,
+): Exception {
+  const isCause = mechanism?.parent_id !== undefined;
   return {
     type,
-    value,
+    value: isCause ? undefined : title,
     ...(mechanism && {
       mechanism: {
         type: mechanism.type,
@@ -42,8 +52,17 @@ function scrubException({type, value, mechanism, stacktrace}: Exception): Except
         parent_id: mechanism.parent_id,
       },
     }),
-    ...(stacktrace?.frames && {stacktrace: {frames: stacktrace.frames.map(scrubFrame)}}),
+    ...(stacktrace?.frames && {
+      stacktrace: {
+        frames: stacktrace.frames.filter((frame) => isCodeFrame(frame, message)).map(scrubFrame),
+      },
+    }),
   };
+}
+
+// Sentry: reads the later lines of a message that spans several as stack frames.
+function isCodeFrame({filename = '', lineno}: StackFrame, message = ''): boolean {
+  return lineno !== undefined && SCRIPT_ADDRESS.test(filename) && !message.includes(filename);
 }
 
 function scrubFrame({
