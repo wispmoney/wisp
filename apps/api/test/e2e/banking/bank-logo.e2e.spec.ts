@@ -77,36 +77,50 @@ describe('bank logo delivery', () => {
 
 	it('checks a stored logo once a day in the background, keeps it when the check fails, and takes over a changed one', async () => {
 		const {agent} = await createOwner();
+		const source = SOURCE + 'daily';
+		let artwork: Buffer | null = await logoPng('#00145a');
+		const otherSources = fetchImage.getMockImplementation() as (url: string) => Promise<unknown>;
+		fetchImage.mockImplementation(async (url: string) => {
+			if (url !== source) return otherSources(url);
+			if (!artwork) throw new Error('image host down');
+			return {bytes: artwork, url};
+		});
+		const checks = () => fetchImage.mock.calls.filter(([url]) => url === source).length;
 		getAspsps.mockResolvedValue([
-			{name: 'Daily Bank', country: 'XX', logoUrl: SOURCE + 'daily', maximumConsentValiditySeconds: 86400},
+			{name: 'Daily Bank', country: 'XX', logoUrl: source, maximumConsentValiditySeconds: 86400},
 		]);
 		const metadataUrl = `/bank-connections/aspsps/logos/XX/${Buffer.from('Daily Bank').toString('base64url')}`;
 		const logoUrl = async () => (await agent.get(metadataUrl).expect(200)).body.url as string;
-		await forgetCachedLogos();
-		const first = await logoUrl();
 		const pixels = async (url: string) => {
 			const {body} = await agent.get(url).expect(200);
 			return [...(await sharp(body).raw().toBuffer()).subarray(0, 3)];
 		};
-
-		fetchImage.mockClear();
-		fetchImage.mockRejectedValueOnce(new Error('image host down'));
+		const letADayPass = async () => {
+			await forgetCachedLogos();
+			await app
+				.get(DataSource)
+				.query(`UPDATE "bank_logos" SET "checkedAt" = now() - interval '25 hours' WHERE "name" = 'Daily Bank'`);
+		};
 		await forgetCachedLogos();
-		await ageStoredLogo('Daily Bank');
+		const first = await logoUrl();
+
+		artwork = null;
+		await letADayPass();
 		expect(await logoUrl()).toBe(first);
 		await waitFor(
-			async () => fetchImage.mock.calls.length,
-			(calls) => calls === 1,
+			async () => checks(),
+			(count) => count === 2,
 		);
 		expect(await logoUrl()).toBe(first);
 		expect(await pixels(first)).toEqual([0, 20, 90]);
-		expect(fetchImage).toHaveBeenCalledTimes(1);
+		expect(checks()).toBe(2);
 
-		fetchImage.mockResolvedValueOnce({bytes: await logoPng('#7a0014'), url: SOURCE});
-		await ageStoredLogo('Daily Bank');
+		artwork = await logoPng('#7a0014');
+		await letADayPass();
 		expect(await logoUrl()).toBe(first);
 		const changed = await waitFor(logoUrl, (url) => url !== first);
 		expect(await pixels(changed)).toEqual([122, 0, 20]);
+		expect(await pixels(first)).toEqual([0, 20, 90]);
 	});
 
 	it('refuses missing or undecodable logos without immutable error caching', async () => {
@@ -132,11 +146,5 @@ describe('bank logo delivery', () => {
 		const redis = app.get<Redis>(REDIS);
 		const keys = [...(await redis.keys('bank-logo:*')), 'banking:aspsp-catalog:XX'];
 		await redis.del(...keys);
-	}
-
-	async function ageStoredLogo(name: string): Promise<void> {
-		await app
-			.get(DataSource)
-			.query(`UPDATE "bank_logos" SET "checkedAt" = now() - interval '25 hours' WHERE "name" = $1`, [name]);
 	}
 });

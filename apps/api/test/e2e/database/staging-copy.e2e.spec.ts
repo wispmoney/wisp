@@ -57,7 +57,7 @@ describe('Staging copy filter', () => {
 		await copy.query(
 			`INSERT INTO "bank_logos" ("country", "name", "image", "converter", "sourceHash", "checkedAt")
 			SELECT "country", "name", '\\x01', 'colour-v2', repeat('a', 64), '2026-01-02T00:00:00Z'
-			FROM (VALUES ('NL', 'Example Bank'), ('BE', 'Example Bank'), ('NL', 'Unused Bank')) bank ("country", "name")`,
+			FROM (VALUES ('NL', 'owner bank'), ('BE', 'owner bank'), ('NL', 'other bank')) bank ("country", "name")`,
 		);
 		ownerId = await seedAccount(copy, 'owner');
 		ownerRows = await snapshot(copy);
@@ -108,7 +108,7 @@ describe('Staging copy filter', () => {
 		}>;
 		expect(logos.map(({domain}) => domain)).toEqual(['owner-shop.example', 'shared-shop.example']);
 		expect(await copy.query(`SELECT "country", "name" FROM "bank_logos"`)).toEqual([
-			{country: 'NL', name: 'Example Bank'},
+			{country: 'NL', name: 'owner bank'},
 		]);
 	});
 
@@ -180,8 +180,8 @@ async function seedAccount(dataSource: DataSource, label: string): Promise<strin
 		[accountId, `${label}-token-hash`],
 	);
 	const connectionId = await one(
-		`INSERT INTO "bank_connections" ("accountId", "aspspName", "aspspCountry", "providerSessionId") VALUES ($1, 'Example Bank', 'NL', $2) RETURNING "id"`,
-		[accountId, `${label}-session`],
+		`INSERT INTO "bank_connections" ("accountId", "aspspName", "aspspCountry", "providerSessionId") VALUES ($1, $3, 'NL', $2) RETURNING "id"`,
+		[accountId, `${label}-session`, `${label} bank`],
 	);
 	const bankAccountId = await one(
 		`INSERT INTO "bank_accounts" ("bankConnectionId", "providerAccountId", "identificationHash", "currency", "iban") VALUES ($1, $2, $3, 'EUR', 'NL91ABNA0417164300') RETURNING "id"`,

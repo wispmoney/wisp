@@ -18,7 +18,8 @@ import {LogoCache, shareInFlight} from './logo-cache';
 import {StoredBankLogo} from './stored-bank-logo.entity';
 
 const DAY = 86400;
-const PREFIX = `bank-logo:${BANK_LOGO_VERSION}:`;
+const cachePrefix = (converter: string) => `bank-logo:${converter}:`;
+const PREFIX = cachePrefix(BANK_LOGO_VERSION);
 const bankLogoNotFound = () => bankLogoError(404, 'bank_logo_not_found');
 
 const MAX_CONCURRENT_LOGO_LOADS = 4;
@@ -47,12 +48,12 @@ export class BankLogoService {
 	}
 
 	async getImage(country: string, name: string, algorithm: string, hash: string): Promise<Buffer> {
-		if (!/^[0-9a-f]{64}$/.test(hash)) throw bankLogoNotFound();
+		if (!/^[a-z0-9-]{1,16}$/.test(algorithm) || !/^[0-9a-f]{64}$/.test(hash)) throw bankLogoNotFound();
+		const cached = await this.cache.get(cachePrefix(algorithm), hash);
+		if (cached) return cached;
 		const logo = await this.getLogo(country, name);
-		if (logo.converter === algorithm && logo.sourceHash === hash) return logo.image;
-		const replaced = algorithm === BANK_LOGO_VERSION ? await this.cache.get(PREFIX, hash) : null;
-		if (!replaced) throw bankLogoNotFound();
-		return replaced;
+		if (logo.converter !== algorithm || logo.sourceHash !== hash) throw bankLogoNotFound();
+		return logo.image;
 	}
 
 	private async getLogo(country: string, name: string): Promise<StoredBankLogo> {
@@ -63,12 +64,15 @@ export class BankLogoService {
 		return stored;
 	}
 
-	private async refreshDaily({country, name, checkedAt}: StoredBankLogo): Promise<void> {
+	private async refreshDaily(stored: StoredBankLogo): Promise<void> {
+		const {country, name, image, converter, sourceHash, checkedAt} = stored;
 		const due = new Date(Date.now() - DAY * 1000);
 		if (checkedAt >= due) return;
 		try {
 			const claimed = await this.logos.update({country, name, checkedAt: LessThan(due)}, {checkedAt: new Date()});
-			if (claimed.affected) await this.loadLogo(country, name);
+			if (!claimed.affected) return;
+			await this.cache.getOrCreate(cachePrefix(converter), sourceHash, () => Promise.resolve(image));
+			await this.loadLogo(country, name);
 		} catch (error) {
 			this.logger.warn(`Bank logo refresh failed: ${safeErrorName(error)}`);
 		}

@@ -32,6 +32,9 @@ describe('AddBankLogos migration', () => {
 			);
 			await migration!.up(runner);
 			expect(await runner.query(`SELECT "name" FROM "bank_logos" WHERE "name" = 'Example Bank'`)).toHaveLength(1);
+
+			await migration!.down(runner);
+			expect(await runner.hasTable('bank_logos')).toBe(false);
 		} finally {
 			await runner.rollbackTransaction();
 			await runner.release();
