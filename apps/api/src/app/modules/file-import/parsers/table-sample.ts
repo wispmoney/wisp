@@ -227,8 +227,8 @@ export function rowsOfTable(
 	return {above: (cells) => cells.length >= columnCount && below(cells), below, fitsDateColumns, cutRow};
 }
 
-export function endsInDate(cells: readonly string[], dateColumn: number, writtenDates: string): boolean {
-	return dateColumn === cells.length - 1 && startsLikeDate(cells[dateColumn].trim(), writtenDates);
+export function endsInDate(cells: readonly string[], dateColumn: number, dateCharacters: string): boolean {
+	return dateColumn === cells.length - 1 && startsLikeDate(cells[dateColumn].trim(), dateCharacters);
 }
 
 const DATE_SHAPE =
