@@ -26,7 +26,7 @@ The root keeps the module file and the errors and limits several folders share. 
 
 ```text
 values/        dates, decimals, currencies, running balances, description fields
-containers/    CSV, XLSX, ZIP and XML reading
+containers/    CSV, workbook (XLSX, web page table), ZIP and XML reading
 banks/         code for one bank, in a file named after it
 formats/       the standard formats
 tables/        CSV and Excel tables read by layout
@@ -34,6 +34,7 @@ tables/        CSV and Excel tables read by layout
 ```
 
 - A parser folder imports only from those above it, and formats and tables never from each other; lint refuses the rest. A standard format may ask a bank's file about that bank. What two folders need goes in the earlier one.
+- `src/app/modules/file-import/parsers/containers/workbook.ts` picks the reader that opens a workbook, by content; each returns the same kind of sheet.
 - A file is matched against the built-in layouts in order, so `src/app/modules/file-import/parsers/tables/csv-layouts.ts` lists the countries in a fixed order.
 - Words banks write (pending, debit, balance lines, date headings) go under their language in `src/app/modules/file-import/parsers/tables/bank-words.ts`.
 - A rule any saved layout uses stays in the layout reader, even when it was first seen at one bank.

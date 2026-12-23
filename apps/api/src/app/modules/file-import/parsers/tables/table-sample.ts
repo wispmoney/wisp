@@ -1,5 +1,6 @@
 import {endsWithLineBreak, readCsv} from '../containers/csv';
-import {type XlsxSheet, isXlsx, readFirstSheet} from '../containers/xlsx';
+import {readWorkbook} from '../containers/workbook';
+import {type WorkbookSheet} from '../containers/workbook-sheet';
 import {isZip} from '../containers/zip-reader';
 import {MAX_LAYOUT_COLUMNS} from '../parse-limits';
 import {startsLikeDate} from '../values/dates';
@@ -38,7 +39,7 @@ export function sampleTable(bytes: Uint8Array): TableSample | null {
 	return {...sample, masked: mask()};
 }
 
-export function holdsTable(bytes: Uint8Array, sheet: XlsxSheet | null): boolean {
+export function holdsTable(bytes: Uint8Array, sheet: WorkbookSheet | null): boolean {
 	const table = sheet ? workbookTable(sheet) : findTable(bytes);
 	return table !== null && measureTable(table) !== null;
 }
@@ -243,9 +244,9 @@ type FoundTable = {
 };
 
 function findTable(bytes: Uint8Array): FoundTable | null {
-	if (!isZip(bytes)) return textTable(bytes);
-	if (!isXlsx(bytes)) return null;
-	return workbookTable(readFirstSheet(bytes));
+	const sheet = readWorkbook(bytes);
+	if (sheet) return workbookTable(sheet);
+	return isZip(bytes) ? null : textTable(bytes);
 }
 
 function textTable(bytes: Uint8Array): FoundTable | null {
@@ -354,7 +355,7 @@ function longestRun(records: readonly string[][]): {start: number; end: number} 
 	return best;
 }
 
-function workbookTable({rows}: XlsxSheet): FoundTable | null {
+function workbookTable({rows}: WorkbookSheet): FoundTable | null {
 	const records = rows.map((row) => {
 		const cells = row.map((cell) => cell?.value ?? '');
 		while (cells.length > 0 && cells[cells.length - 1].trim() === '') cells.pop();

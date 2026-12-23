@@ -666,6 +666,33 @@ describe('sampleTable', () => {
 		});
 	});
 
+	it('finds the table of a web page below its account lines, with every account detail masked', () => {
+		const sample = sampleTable(statementFile('es/openbank/html-table'))!;
+
+		expect(sample).toMatchObject({
+			shape: {source: 'xlsx'},
+			columnCount: 10,
+			skipBefore: 7,
+			rowsAbove: 0,
+			skipAfter: 0,
+			rowsBelow: 0,
+			header: ['', 'Fecha Operación', '', 'Fecha Valor', '', 'Concepto', '', 'Importe', '', 'Saldo'],
+			rowCount: 6,
+		});
+		expect(sample.masked.linesAbove.map(({cells}) => cells)).toEqual([
+			['', 'Aaaaaaaa - Aaaaaaaaaaa'],
+			['', '', '', '', '', '', '', '', '', 'Aaaaa aa aaaaaaa'],
+			['', 'Aaaaaa aa aaaaaa', '', '9999 9999 99 9999999999'],
+			['', 'Aaaaaaaaaaa:', '', 'Aaaaaa Aaaaaaa'],
+			['', 'Aaaaaaa:', '', 'Aaaaaaa Aaaaaaa'],
+			['', 'Aaaaa:', '', '9.999,99 AAA'],
+			['', 'Aaaaa aa aaaaaaaaaaa'],
+		]);
+		expect(sample.masked.rows[0].join('|')).toBe(
+			'|99/99/9999||99/99/9999||Aaaaaaaaaa Aaaaaa Aaaaaaa||99,99||9.999,99',
+		);
+	});
+
 	it.each([
 		{name: 'one line', file: Buffer.from('Date,Amount\n')},
 		{name: 'text without columns', file: Buffer.from('Example notes\nmore notes\n')},

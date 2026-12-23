@@ -1,0 +1,23 @@
+{
+	"bank": "openbank",
+	"format": "html",
+	"exportYear": null,
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/aplaza90/facturator",
+			"commit": "d5a0b1976f54bc2cca2ec3099f3018fc64b51161",
+			"path": "tests/data/movs_feb.xls"
+		},
+		{
+			"link": "https://github.com/ErmoGarcia/expense_toolkit",
+			"commit": "1d0eb8cb320631880b128a3d0146c8df6918af50",
+			"path": "examples/openbank.xls"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "A web page named .xls: ISO-8859-1, one table of ten cells per row, every other one an empty spacer, most empty cells never closed, account lines above the header; two equal payments on one day."
+}

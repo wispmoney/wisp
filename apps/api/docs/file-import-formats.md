@@ -13,6 +13,7 @@ What the standard readers take from the text, by general rule and never per bank
 - **Row order.** Revolut, ABN AMRO's TXT export and nearly all MT940 statements list rows oldest first and are read so; CAMT, OFX and bank CSV files come in either order.
 - **Direction.** CAMT and MT940 rows keep the credit or debit the file states. Other readers take it from the amount's sign, a zero amount being a credit; Revolut leaves zero rows out. A saved layout can state that positive is money out (SJ Prio).
 - **Balance chains.** Revolut names no account: one statement per currency. Per product and currency, each completed row after the first states the previous balance plus its amount less its fee. A row not completed is left out; one with a balance was edited. ABN AMRO's TXT chains per account and currency. A broken chain or edited row refuses the file; rows cut off at either end go unseen.
+- **Web page tables.** Some banks (Openbank) name a web page `.xls`. An HTML page holding one table without merged cells is read as a workbook of text cells, so its layouts have the workbook source; any other page is `unsupported_format`, as is one inside a ZIP. Banks leave cells unclosed, which an XML parser refuses. Text that isn't valid UTF-8 is read in the charset the page declares. A missing table end tag means the file was cut: `parse_failed`.
 
 The built-in bank CSV layouts are in `src/app/modules/file-import/parsers/tables/layouts/`; where each shape comes from is recorded beside its test files (`import-test-files.md`).
 

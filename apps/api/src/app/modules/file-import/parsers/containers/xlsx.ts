@@ -2,7 +2,7 @@ import {type Element} from '@xmldom/xmldom';
 
 import {MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_UNPACKED_BYTES, MAX_LAYOUT_COLUMNS} from '../parse-limits';
 import {ParseRefusal} from '../parse-result';
-import {type DateSystem} from '../values/dates';
+import {type WorkbookCell, type WorkbookSheet} from './workbook-sheet';
 import {child, children, parseXml} from './xml';
 import {readZipEntries, zipEntryNames} from './zip-reader';
 
@@ -15,15 +15,11 @@ const SHEET_DATA_START = /<((?:[^\s<>/:]+:)?)sheetData\s*>/;
 const TEXT_SECTION_START = /<!|.<\?/s;
 const WORKSHEET_ROWS_PER_PARSE = 1000;
 
-type XlsxCell = {type: 'string' | 'number'; value: string};
-
-export type XlsxSheet = {rows: (XlsxCell | null)[][]; dateSystem: DateSystem};
-
 export function isXlsx(bytes: Uint8Array): boolean {
 	return zipEntryNames(bytes).includes(WORKBOOK);
 }
 
-export function readFirstSheet(bytes: Uint8Array): XlsxSheet {
+export function readFirstSheet(bytes: Uint8Array): WorkbookSheet {
 	let budget = MAX_ARCHIVE_UNPACKED_BYTES;
 	const read = (names: readonly string[]) => {
 		const entries = readZipEntries(bytes, {maxEntries: MAX_ARCHIVE_ENTRIES, maxUnpackedBytes: budget}, (name) =>
@@ -55,14 +51,14 @@ export function readFirstSheet(bytes: Uint8Array): XlsxSheet {
 	};
 }
 
-function readWorksheetRows(xml: string, sharedStrings: readonly string[]): (XlsxCell | null)[][] {
+function readWorksheetRows(xml: string, sharedStrings: readonly string[]): (WorkbookCell | null)[][] {
 	const open = SHEET_DATA_START.exec(xml);
 	const close = open ? xml.lastIndexOf(`</${open[1]}sheetData>`) : -1;
 	if (!open || close < open.index || TEXT_SECTION_START.test(xml)) return readRows(readPart(xml), sharedStrings);
 	const head = xml.slice(0, open.index + open[0].length);
 	const tail = xml.slice(close);
 	const rowEnd = `</${open[1]}row>`;
-	const rows: (XlsxCell | null)[][] = [];
+	const rows: (WorkbookCell | null)[][] = [];
 	let start = head.length;
 	do {
 		let end = start;
@@ -76,10 +72,10 @@ function readWorksheetRows(xml: string, sharedStrings: readonly string[]): (Xlsx
 	return rows;
 }
 
-function readRows(worksheet: Element, sharedStrings: readonly string[]): (XlsxCell | null)[][] {
-	const rows: (XlsxCell | null)[][] = [];
+function readRows(worksheet: Element, sharedStrings: readonly string[]): (WorkbookCell | null)[][] {
+	const rows: (WorkbookCell | null)[][] = [];
 	for (const row of children(child(worksheet, 'sheetData'), 'row')) {
-		const cells: (XlsxCell | null)[] = [];
+		const cells: (WorkbookCell | null)[] = [];
 		for (const cell of children(row, 'c')) {
 			if (child(cell, 'f')) throw new ParseRefusal('parse_failed');
 			const reference = CELL_REFERENCE.exec(cell.getAttribute('r') ?? '');
@@ -99,7 +95,7 @@ function readRows(worksheet: Element, sharedStrings: readonly string[]): (XlsxCe
 	return rows;
 }
 
-function cellValue(cell: Element, sharedStrings: readonly string[]): XlsxCell | null {
+function cellValue(cell: Element, sharedStrings: readonly string[]): WorkbookCell | null {
 	const type = cell.getAttribute('t') || 'n';
 	if (type === 'inlineStr') return {type: 'string', value: richText(child(cell, 'is'))};
 	const value = child(cell, 'v')?.textContent ?? null;
