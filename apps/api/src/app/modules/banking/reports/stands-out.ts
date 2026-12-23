@@ -9,7 +9,8 @@ import {
 	type StandsOutItem,
 } from '@wisp/contracts';
 
-import {addDays} from '../banking.utils';
+import {addDays} from '@core/time/days';
+
 import type {PriceChangeWithin} from '../recurring/recurring-changes';
 import type {PriceRun} from '../recurring/recurring-series-detection';
 import {averageCents, formatCents, parseCents, sumCents} from './bank-transaction-summary';

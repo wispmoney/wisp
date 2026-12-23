@@ -3,10 +3,10 @@ import {InjectRepository} from '@nestjs/typeorm';
 import {Job} from 'bullmq';
 import {Repository} from 'typeorm';
 
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {OperatorAlertService} from '@core/operator-alert/operator-alert.service';
 
 import {BankConnection} from '../bank-connection.entity';
-import {safeErrorName} from '../banking.utils';
 import {
 	BANK_CONNECTION_SYNC_QUEUE,
 	DISPATCH_BANK_CONNECTION_SYNCS_JOB,

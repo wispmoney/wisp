@@ -36,6 +36,7 @@ import {Repository, SelectQueryBuilder} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import {invalidRequest} from '@core/errors/wisp.error';
+import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 
 import {convertEcbAmountSql, newestEcbRatePairSql} from '../amount-conversion/bank-transaction-amount-conversion.utils';
@@ -43,7 +44,6 @@ import {type ReportingOwner, totalsCurrency} from '../amount-conversion/reportin
 import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS, BANK_CONNECTION_STATUSES} from '../banking-sync.constants';
-import {addDays} from '../banking.utils';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import {

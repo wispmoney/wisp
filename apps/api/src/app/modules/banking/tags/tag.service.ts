@@ -16,11 +16,11 @@ import {EntityManager, In, Repository, SelectQueryBuilder} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import {invalidRequest} from '@core/errors/wisp.error';
+import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 
 import {type ReportingOwner, totalsCurrency} from '../amount-conversion/reporting-currency';
 import {BankTransaction} from '../bank-transaction.entity';
-import {addDays} from '../banking.utils';
 import {leaveEditedRowsOutOfUndo, lockOwnerCorrections} from '../corrections/correction-records';
 import {tagError} from '../errors/banking.error';
 import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';

@@ -7,12 +7,13 @@ import {Brackets, DataSource, In, IsNull, LessThanOrEqual, Or, Repository} from 
 
 import {ConfigurationService} from '@core/config/config.service';
 import {rawQuery} from '@core/database/raw-query';
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
 
 import {BankConnection} from '../bank-connection.entity';
 import {isInternalMovement, sqlInternalMovement} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
-import {chunkArray, safeErrorName} from '../banking.utils';
+import {chunkArray} from '../banking.utils';
 import {
 	toBankTransactionCategorizationInput,
 	toCategorizationSearch,

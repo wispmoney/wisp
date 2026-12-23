@@ -3,10 +3,10 @@ import type {BankConnectionAspsp} from '@wisp/contracts';
 import Redis from 'ioredis';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {REDIS} from '@core/redis/redis.constants';
 
 import {bankLogoReference} from '../bank-logos/bank-logo-reference';
-import {safeErrorName} from '../banking.utils';
 import {connectionError} from '../errors/banking.error';
 import {providerErrorCode} from '../sync/bank-sync-failure';
 import {EnableBankingClient, EnableBankingClientError} from '../sync/enable-banking.client';

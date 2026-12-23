@@ -1,9 +1,9 @@
 import {Between, EntityManager, FindOperator} from 'typeorm';
 
+import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {addDays} from '@modules/banking/banking.utils';
 import {
 	MATCH_WINDOW_DAYS,
 	MatchExistingRow,

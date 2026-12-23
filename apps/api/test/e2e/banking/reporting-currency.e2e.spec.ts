@@ -11,8 +11,8 @@ import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
-import {addDays} from '@modules/banking/banking.utils';
 import {McpReaderService} from '@modules/banking/mcp/mcp-reader.service';
 
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';

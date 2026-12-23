@@ -11,14 +11,14 @@ import {
 	USUAL_PERIODS,
 } from '@wisp/contracts';
 
-import {addDays} from '../banking.utils';
+import {addDays, daysBetween} from '@core/time/days';
+
 import {addTo, averageCents, formatCents} from './bank-transaction-summary';
 import {
 	type PeriodGrid,
 	addMonths,
 	dateOfDay,
 	dayOfMonth,
-	daysBetween,
 	lastDayOfCalendarMonth,
 	monthLength,
 	monthOf,

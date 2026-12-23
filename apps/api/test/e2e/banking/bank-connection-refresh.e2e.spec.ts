@@ -3,8 +3,8 @@ import {BANK_CONNECTION_ERROR_MESSAGES, TOO_MANY_REQUESTS_CODE, type TooManyRequ
 import {randomUUID} from 'node:crypto';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {addDays} from '@core/time/days';
 import {resolveDurationMs} from '@modules/banking/banking-sync.constants';
-import {addDays} from '@modules/banking/banking.utils';
 import {
 	BANK_CONNECTION_SYNC_QUEUE,
 	DISPATCH_BANK_CONNECTION_SYNCS_JOB,
