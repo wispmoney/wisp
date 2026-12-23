@@ -20,7 +20,6 @@ const compat = new FlatCompat({
   recommendedConfig: js.configs.recommended,
 });
 
-// apps/web/docs/frontend-conventions.md, "Layers": a part imports another part only as listed here, never in a loop.
 export const PART_IMPORTS = {
   transactions: ['merchants', 'reporting-currency', 'add-data'],
   merchants: ['reporting-currency'],
