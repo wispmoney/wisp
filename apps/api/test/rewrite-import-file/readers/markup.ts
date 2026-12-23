@@ -2,7 +2,7 @@ import type {Field, StatementFile} from '../statement-file';
 
 export type Element = {name: string; attributes: string; children: Element[]; leaf?: Field};
 
-const TOKEN = /<!--([^]*?)--!?>|<\?[^>]*\?>|<(\/?)(?:\w+:)?([\w.]+)([^>]*)>|[^<]+/g;
+const TOKEN = /<!--([^]*?)--!?>|<\?[^>]*\?>|<(\/?)(?:\w+:)?([\w.]+)((?:[^>"']|"[^"]*"|'[^']*')*)>|[^<]+/g;
 const ENTITIES: Record<string, string> = {'&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'", '&amp;': '&'};
 
 export const markupText: Pick<StatementFile, 'fixedWidth' | 'unescape' | 'escape'> = {

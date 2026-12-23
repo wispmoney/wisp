@@ -11,7 +11,7 @@ export type PersonalValues = {words: Set<string>; numbers: Set<string>; accounts
 export const fold = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 export const digitsOf = (text: string): string => text.replace(/\D/g, '');
 const compact = (text: string) => text.replace(/[^\p{L}\d]/gu, '').toUpperCase();
-const isLong = (digits: string) => digits.replace(/^0+/, '').length >= MIN_NUMBER_DIGITS;
+export const isLong = (digits: string) => digits.replace(/^0+/, '').length >= MIN_NUMBER_DIGITS;
 
 export function personalValues(file: StatementFile, rules: TextRules): PersonalValues {
 	const found: PersonalValues = {words: new Set(), numbers: new Set(), accounts: new Set(), money: new Set()};

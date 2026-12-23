@@ -305,7 +305,7 @@ const WORKBOOK = createZip([
 	{
 		name: 'xl/workbook.xml',
 		content:
-			'<workbook><x15ac:absPath url="C:\\Users\\Ylva Kvist\\"/><sheets><sheet name="Kvist 7740912" sheetId="1"/></sheets><note>&quot;Saldo&quot;</note></workbook>',
+			'<workbook><x15ac:absPath url="C:\\Users\\Ylva Kvist\\"/><sheets><sheet name="Kvist 7740912" sheetId="1"/><sheet name="8840913" sheetId="2"/></sheets><hyperlink display="Torb"/><note>&quot;Saldo&quot;</note></workbook>',
 	},
 ]);
 
@@ -701,7 +701,9 @@ describe('rewriteImportFile', () => {
 		expect(sheetName).toBe(texts[4]);
 		expect(sheetNumber).not.toBe('7740912');
 		expect(workbook).toMatch(/absPath url="\w:\\\w{5}\\\w{4} \w{5}\\"/);
-		expect(workbook).not.toMatch(/Ylva|Kvist/);
+		expect(workbook).toMatch(/<sheet name="\d{7}" sheetId="2"\/>/);
+		expect(workbook).toMatch(/<hyperlink display="\w{4}"\/>/);
+		expect(workbook).not.toMatch(/Ylva|Kvist|Torb|8840913/);
 		expect(workbook).toContain('<note>&quot;Saldo&quot;</note>');
 		expect(shape(texts.join('\n'))).toBe('Xxxxxx\nXxxxx\n9999-99-99\nXxxx &xxx; Xxxx\nXxxxx');
 		expect(statements).toEqual([
@@ -764,6 +766,15 @@ describe('rewriteImportFile', () => {
 		[
 			'an ampersand that starts no entity',
 			() => rewriteImportFile(Buffer.from(OFX.replace('<NAME>', '<NAME>B&W ')), 'ofx', OFX_RULES),
+			'Line',
+		],
+		[
+			'a bracket inside a workbook setting',
+			() => {
+				const [strings, sheet] = readZipEntries(WORKBOOK);
+				const workbook = {name: 'xl/workbook.xml', content: '<workbook><sheet name="Ylva > Torb"/></workbook>'};
+				return rewriteImportFile(createZip([strings, sheet, workbook]), 'xlsx', WORKBOOK_RULES);
+			},
 			'Line',
 		],
 	])('refuses a file with %s, which it would write another way', (_, rewrite, line) => {

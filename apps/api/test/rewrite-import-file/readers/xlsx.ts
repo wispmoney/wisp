@@ -1,6 +1,7 @@
 import {readZipEntries} from '@modules/file-import/parsers/zip-reader';
 
 import {createZip} from '../../fixtures/statement-file.fixture';
+import {digitsOf, isLong} from '../personal-values';
 import type {RewriteRules} from '../rules';
 import {type Field, type StatementFile, valueOf} from '../statement-file';
 import {childrenAt, leavesOf, markupText, readMarkup} from './markup';
@@ -33,20 +34,31 @@ const FORMAT_ATTRIBUTES = [
 	'Type',
 	'activeCell',
 	'appName',
+	'bottom',
 	'cellComments',
+	'defaultColWidth',
+	'footer',
+	'header',
+	'left',
+	'max',
 	'orientation',
 	'pageOrder',
 	'pane',
 	'r',
 	'r:id',
 	'ref',
+	'right',
 	'showObjects',
 	'sqref',
 	'state',
 	'stringRefSyntax',
 	't',
+	'top',
 	'uri',
 	'view',
+	'width',
+	'windowHeight',
+	'windowWidth',
 	'xml:space',
 	'xsi:type',
 ];
@@ -111,12 +123,12 @@ export function readXlsx(bytes: Buffer, {columns}: RewriteRules): StatementFile 
 }
 
 function attributeTexts(part: string): Field[] {
-	return [...part.matchAll(/<\w[^>]*>/g)].flatMap(({0: tag, index: tagStart}) =>
+	return [...part.matchAll(/<\w(?:[^>"']|"[^"]*"|'[^']*')*>/g)].flatMap(({0: tag, index: tagStart}) =>
 		[...tag.matchAll(/([\w:]+)=(["'])(.*?)\2/g)].flatMap(({0: attribute, 1: name, 3: value, index}): Field[] => {
 			const isFormat =
 				/^xmlns\b/.test(name) || FORMAT_ATTRIBUTES.includes(name) || /^(?:true|false)$/.test(value);
 			const end = tagStart + index + attribute.length - 1;
-			return !isFormat && /\p{L}{2}/u.test(value)
+			return !isFormat && (/\p{L}{2}/u.test(value) || isLong(digitsOf(value)))
 				? [{pieces: [{start: end - value.length, end}], role: 'text'}]
 				: [];
 		}),
