@@ -7,10 +7,10 @@ import {Account} from '@modules/account/account.entity';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {accountBank, differentBanks, fileAccountBank, fileBankAccountId} from '@modules/banking/bank-identity';
+import {isIbanIdentificationHash, verifyIbanAgainstIdentificationHash} from '@modules/banking/bank-text/iban';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
 import {fileAccountProviderId, fileIdentificationHash} from '@modules/banking/connections/file-connection';
-import {isIbanIdentificationHash, verifyIbanAgainstIdentificationHash} from '@modules/banking/own-transfer/iban';
 import type {
 	AccountHistoryWrite,
 	AccountHistoryWriteLocks,

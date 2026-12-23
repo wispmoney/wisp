@@ -4,9 +4,9 @@ import {readFileSync} from 'node:fs';
 
 import {ConfigurationService} from '@core/config/config.service';
 
+import {normalizeIban, parseSepaDescriptionIban} from '../bank-text/iban';
 import {isCreditDebitIndicator} from '../bank-transaction-direction';
 import {normalizeBankTransactionLocation} from '../bank-transaction-location';
-import {normalizeIban, parseSepaDescriptionIban} from '../own-transfer/iban';
 import {
 	EnableBankingAccount,
 	EnableBankingAspsp,

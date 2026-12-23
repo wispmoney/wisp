@@ -1,5 +1,5 @@
+import {normalizeIban} from '../../../banking/bank-text/iban';
 import {unguardFormula} from '../../../banking/export/wisp-export-header';
-import {normalizeIban} from '../../../banking/own-transfer/iban';
 import {type CsvDialect, closesQuotes, endsWithLineBreak, readCsv} from '../containers/csv';
 import {type XlsxSheet, isXlsx, readFirstSheet} from '../containers/xlsx';
 import {isZip} from '../containers/zip-reader';

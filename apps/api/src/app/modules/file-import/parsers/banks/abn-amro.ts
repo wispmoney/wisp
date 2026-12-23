@@ -1,4 +1,4 @@
-import {ibanRemainder, isValidIban, normalizeIban} from '../../../banking/own-transfer/iban';
+import {ibanRemainder, isValidIban, normalizeIban} from '../../../banking/bank-text/iban';
 import {ParseRefusal} from '../parse-result';
 import {DescriptionFields, splitOnKeys} from '../values/description-fields';
 

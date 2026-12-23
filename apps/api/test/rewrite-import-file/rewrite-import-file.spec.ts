@@ -1,4 +1,4 @@
-import {isValidIban} from '@modules/banking/own-transfer/iban';
+import {isValidIban} from '@modules/banking/bank-text/iban';
 import {readCsv} from '@modules/file-import/parsers/containers/csv';
 import {readZipEntries} from '@modules/file-import/parsers/containers/zip-reader';
 import {parseFile} from '@modules/file-import/parsers/parse-file';

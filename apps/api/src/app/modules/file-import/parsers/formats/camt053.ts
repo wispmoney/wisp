@@ -1,6 +1,6 @@
 import {type Element} from '@xmldom/xmldom';
 
-import {normalizeIban} from '../../../banking/own-transfer/iban';
+import {normalizeIban} from '../../../banking/bank-text/iban';
 import {listsCamt053NewestFirst} from '../banks/abn-amro';
 import {latin1HeadWithoutBom} from '../containers/sniff';
 import {child, children, parseXml} from '../containers/xml';
