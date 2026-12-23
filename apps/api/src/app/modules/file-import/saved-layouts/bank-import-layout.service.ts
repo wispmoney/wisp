@@ -293,7 +293,7 @@ export class BankImportLayoutService {
 				if (request.currency === undefined) throw new BankImportLayoutRefusalError(400, 'currency_needed');
 				if (!IMPORT_CURRENCY_CODES.has(request.currency))
 					throw invalidRequest([
-						{field: 'currency', rule: 'Must be a currency in use, or one the ECB has rates for.'},
+						{field: 'currency', rule: 'Must be a currency in use, or one with exchange rates.'},
 					]);
 			} else if (request.currency !== undefined) {
 				throw invalidRequest([

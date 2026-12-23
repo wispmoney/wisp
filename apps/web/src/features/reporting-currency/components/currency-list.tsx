@@ -33,7 +33,10 @@ export function CurrencyList({
   const other = settings.options.filter((code) => !own.includes(code));
   const groups = [
     {label: 'Your accounts', codes: own.filter((code) => matchesCurrency(code, query))},
-    {label: 'Other currencies', codes: other.filter((code) => matchesCurrency(code, query))},
+    {
+      label: own.length > 0 ? 'Other currencies' : 'All currencies',
+      codes: other.filter((code) => matchesCurrency(code, query)),
+    },
   ].filter((group) => group.codes.length > 0);
 
   const choices =

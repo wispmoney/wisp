@@ -1,5 +1,7 @@
 import {Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn} from 'typeorm';
 
+export type FxRateProvider = 'ECB' | 'FRANKFURTER';
+
 @Entity('bank_transaction_fx_rates')
 @Index('idx_bank_transaction_fx_rates_currency_date', ['currency', 'rateDate'], {unique: true})
 export class BankTransactionFxRate {
@@ -16,7 +18,7 @@ export class BankTransactionFxRate {
 	rateToEur: string;
 
 	@Column({type: 'varchar', length: 32})
-	provider: string;
+	provider: FxRateProvider;
 
 	@CreateDateColumn({type: 'timestamptz'})
 	createdAt: Date;
