@@ -155,7 +155,7 @@ const NEXT_PAGES: NextPages = {
 const COLOUR_VALUES = COLOURS.map((name) => `color-${name}`);
 
 const TEXT_STYLES = [
-  ['total', 'font-display text-total', '€1,879'],
+  ['total', 'font-figure text-total', '€1,879'],
   ['title', 'font-display text-title', 'Transactions'],
   ['heading', 'font-display text-heading', 'Recent transactions'],
   ['subheading', 'font-display text-subheading', 'No matches'],

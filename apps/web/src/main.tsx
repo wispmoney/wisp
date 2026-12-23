@@ -13,6 +13,7 @@ import {CURRENT_ACCOUNT_KEY, currentAccountQuery} from '@/hooks/use-current-acco
 import {ThemeProvider} from '@/providers/theme.provider';
 
 import {App} from './app';
+import './assets/fonts/fonts.css';
 import './index.css';
 import {queryClient, signOutHere} from './query-client';
 import {router} from './router';
@@ -20,7 +21,7 @@ import {HttpError, completePendingLogout, keepRestoredPageForLogout, leavePage} 
 import {drawUnderAndroidGestureBar} from './utils/edge-to-edge';
 import {keepInstallPrompt} from './utils/installed-app';
 import {createOfflinePersistence, hasSavedAccount} from './utils/offline-storage';
-import {registerOfflineShell} from './utils/register-offline-shell';
+import {registerOfflineShellOnceLoaded} from './utils/register-offline-shell';
 import './utils/zod-messages';
 
 let leaveAttempt: BeforeUnloadEvent | undefined;
@@ -58,6 +59,9 @@ window.addEventListener('pageshow', (event) => {
 
 drawUnderAndroidGestureBar();
 
+const REDESIGNED_PAGES = ['/', '/transactions'];
+const startOlderPagesFont = () => void document.fonts.load('1em "Inter Variable"').catch(() => {});
+
 const rootElement = document.getElementById('root');
 if (!rootElement) throw new Error('No root element found');
 const root = ReactDOM.createRoot(rootElement, {
@@ -76,7 +80,6 @@ if (!('locks' in navigator)) {
   );
 } else {
   const persistOptions = createOfflinePersistence(queryClient, signOutHere);
-  registerOfflineShell();
   keepInstallPrompt();
   void import('./utils/monitoring').then(({startMonitoring}) => startMonitoring());
 
@@ -85,7 +88,9 @@ if (!('locks' in navigator)) {
       <App />
     </PersistQueryClientProvider>
   );
-  const [initialRoutes] = router.getMatchedRoutes(router.state.location.pathname);
+  const {pathname} = router.state.location;
+  if (!REDESIGNED_PAGES.includes(pathname)) startOlderPagesFont();
+  const [initialRoutes] = router.getMatchedRoutes(pathname);
   const loadInitialPage = () =>
     // TanStack Router: loads a failed chunk again, and reloads the page if it is gone.
     Promise.all([
@@ -96,6 +101,7 @@ if (!('locks' in navigator)) {
     queryClient.removeQueries({queryKey: CURRENT_ACCOUNT_KEY, exact: true});
     await loadInitialPage();
   };
+  const isSignedOut = (error: unknown) => error instanceof HttpError && error.status === 401;
   // apps/web/docs/frontend-conventions.md, "Routing and URL state": start-up without a saved account checks the
   // session.
   const ready =
@@ -103,12 +109,11 @@ if (!('locks' in navigator)) {
       ? loadInitialPage()
       : queryClient
           .fetchQuery({...currentAccountQuery, meta: {background: true}})
-          .then(loadInitialPageAndCheckSessionAgain, (error: unknown) =>
-            error instanceof HttpError && error.status === 401
-              ? undefined
-              : loadInitialPageAndCheckSessionAgain(),
+          .then(loadInitialPage, (error: unknown) =>
+            isSignedOut(error) ? startOlderPagesFont() : loadInitialPageAndCheckSessionAgain(),
           );
-  void ready.then(() =>
-    root.render(import.meta.env.DEV ? <React.StrictMode>{appRoot}</React.StrictMode> : appRoot),
-  );
+  void ready.then(() => {
+    root.render(import.meta.env.DEV ? <React.StrictMode>{appRoot}</React.StrictMode> : appRoot);
+    registerOfflineShellOnceLoaded(queryClient);
+  });
 }

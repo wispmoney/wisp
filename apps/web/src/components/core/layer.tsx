@@ -7,6 +7,7 @@ import {createPortal} from 'react-dom';
 import {cn} from '@/utils/cn';
 
 import {IconButton} from './icon-button';
+import {marksLayerOpen} from './page-marks';
 import {POPOVER_FRAME, POPUP_GAP, SCREEN_EDGE_GAP} from './popup';
 import {ScrollArea} from './scroll-area';
 import {useWide} from './use-wide';
@@ -226,6 +227,7 @@ export function Layer({
                   finalFocus={returnFocus}
                   aria-labelledby={undefined}
                   aria-label={title}
+                  ref={marksLayerOpen}
                   data-layer='sheet'
                   className={cn(
                     'relative flex w-full max-w-sheet flex-col overflow-clip rounded-t-sheet bg-paper font-text text-ink shadow-float outline-none',
@@ -259,6 +261,7 @@ export function Layer({
                 initialFocus={titleRef}
                 finalFocus={returnFocus}
                 aria-label={title}
+                ref={marksLayerOpen}
                 data-layer='popover'
                 className={POPOVER_FRAME}
               >

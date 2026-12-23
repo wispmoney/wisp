@@ -1,0 +1,30 @@
+@font-face {
+  font-family: 'Newsreader Figures';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url(./newsreader-figures.woff2) format('woff2-variations');
+  unicode-range:
+    U+0020, U+0024, U+0027, U+002B-002E, U+0030-0039, U+00A0, U+00A2-00A3, U+00A5, U+2019, U+202F,
+    U+20AC, U+2212;
+}
+
+@font-face {
+  font-family: 'Inter Greek';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(@fontsource-variable/inter/files/inter-greek-ext-wght-normal.woff2)
+    format('woff2-variations');
+  unicode-range: U+1F00-1FFF;
+}
+
+@font-face {
+  font-family: 'Inter Greek';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(@fontsource-variable/inter/files/inter-greek-wght-normal.woff2)
+    format('woff2-variations');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}

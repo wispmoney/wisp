@@ -1,8 +1,17 @@
 import type {Locator, Page} from '@playwright/test';
 import type {TestBankDataRequest, TestBankDataResponse} from '@wisp/contracts';
 
-import {addDataSheet, expect, home, sidebar, test, transactionList} from '../../fixtures';
+import {
+  addDataSheet,
+  bulkEditing,
+  expect,
+  home,
+  sidebar,
+  test,
+  transactionList,
+} from '../../fixtures';
 import {addHistory} from '../../utils/app-shell';
+import {coveredStops} from '../../utils/keyboard';
 import {
   atLargeText,
   atUsualText,
@@ -243,6 +252,15 @@ test.describe('on a touch phone', () => {
     await expect(navigation).toBeHidden();
     await search.blur();
     await expect(navigation).toBeVisible();
+
+    await navigation.getByRole('link', {name: 'Home', exact: true}).tap();
+    await expect(home(page).figure).toBeVisible();
+    await page.goBack();
+    await search.tap();
+    await expect(navigation).toBeHidden();
+    await page.goForward();
+    await expect(home(page).figure).toBeVisible();
+    await expect(navigation).toBeVisible();
   });
 
   async function phoneTransactions(page: Page, bankData: BankData) {
@@ -419,19 +437,23 @@ for (const width of [320, 390, 1000, 1440]) {
   });
 }
 
-test.describe('at 200% zoom', () => {
+const EVERY_BAR = ['dock', 'search', 'day', 'bar'] as const;
+
+test.describe('zoomed in', () => {
   test.use({deviceScaleFactor: 2});
 
-  for (const {width, height} of [
-    {width: 720, height: 450},
-    {width: 640, height: 400},
-    {width: 500, height: 450},
+  for (const {zoom, width, height, side, scrollsAway} of [
+    {zoom: 2, width: 720, height: 450, side: 16, scrollsAway: []},
+    {zoom: 2, width: 640, height: 400, side: 16, scrollsAway: []},
+    {zoom: 2, width: 500, height: 450, side: 16, scrollsAway: []},
+    {zoom: 4, width: 320, height: 256, side: 11, scrollsAway: EVERY_BAR},
+    {zoom: 4, width: 320, height: 180, side: 11, scrollsAway: EVERY_BAR},
   ]) {
-    test(`at 200% zoom of a ${width * 2}px window nothing scrolls sideways and the dock fits`, async ({
+    test(`at ${zoom * 100}% zoom of a ${width * zoom} by ${height * zoom} window nothing scrolls sideways, the dock fits, and no control the keyboard reaches is covered, also while rows are picked${scrollsAway.length > 0 ? ', since everything scrolls with the page' : ''}`, async ({
       page,
       bankData,
     }) => {
-      test.setTimeout(30_000);
+      test.setTimeout(60_000);
       await page.setViewportSize({width, height});
       await addHistory(page, bankData);
       for (const [path, heading] of PAGES) {
@@ -439,7 +461,32 @@ test.describe('at 200% zoom', () => {
         await expect(page.getByRole('heading', {level: 1, name: heading})).toBeVisible();
         await expectLoaded(page);
         await expectNoHorizontalOverflow(page);
-        expect((await dockPlace(page)).x).toBeGreaterThanOrEqual(16);
+        expect((await dockPlace(page)).x).toBeGreaterThanOrEqual(side);
+      }
+
+      await page.goto('/transactions');
+      await expect(transactionList(page).rows.first()).toBeVisible();
+      expect(await coveredStops(page)).toEqual([]);
+      const bulk = bulkEditing(page);
+      await bulk.start.focus();
+      await page.keyboard.press('Enter');
+      await expect(bulk.cancel).toBeFocused();
+      await expect(bulk.cancel).toBeInViewport({ratio: 1});
+      expect(await coveredStops(page)).toEqual([]);
+
+      const parts = {
+        dock: sidebar(page).navigation,
+        search: transactionList(page).search,
+        day: page.locator('[data-group-heading]').first(),
+        bar: bulk.bar,
+      };
+      for (const name of scrollsAway) {
+        const part = parts[name];
+        await pageScroller(page).evaluate(
+          (scroller, past) => scroller.scrollBy(0, past),
+          (await boxOf(part)).y + 20,
+        );
+        expect((await boxOf(part)).y, `the ${name} scrolls with the page`).toBeCloseTo(-20, 0);
       }
     });
   }

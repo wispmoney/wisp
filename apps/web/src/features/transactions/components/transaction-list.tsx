@@ -28,7 +28,7 @@ function ColumnHeads({hasAccounts}: {hasAccounts: boolean}) {
     <div
       aria-hidden
       className={cn(
-        'sticky top-(--group-top,0) z-10 hidden min-h-column-head items-center gap-row-gap border-b border-rule bg-paper font-text text-column text-ink-quiet wide:grid',
+        'sticky top-(--group-top,0) z-10 hidden min-h-column-head items-center gap-row-gap border-b border-rule bg-paper font-text text-column text-ink-quiet wide:grid short:static',
         LEAD_COLUMNS.cells,
       )}
     >
@@ -52,7 +52,10 @@ export function TransactionList({
 }: TransactionListProps) {
   const {accounts, rowAccount} = useActiveBankAccounts();
   const now = parseISO(today);
-  const clearOfDock = picking?.active && 'pb-bar-room [&_button]:scroll-mb-bar-room';
+  const clearOfBar = cn(
+    'bar-room',
+    picking?.active && 'pb-(--bar-room) [&_button]:scroll-mb-(--bar-room)',
+  );
   const withYear = transactions.some(
     ({date}) => date !== null && date.slice(0, 4) !== today.slice(0, 4),
   );
@@ -81,7 +84,7 @@ export function TransactionList({
           withYear
             ? '[--lead-width:var(--spacing-date-year)]'
             : '[--lead-width:var(--spacing-date)]',
-          clearOfDock,
+          clearOfBar,
         )}
       >
         <ColumnHeads hasAccounts={accounts.length > 1} />
@@ -102,7 +105,7 @@ export function TransactionList({
       as='column'
       longest={longest}
       data-testid='bank-transaction-ledger'
-      className={cn('flex flex-col gap-2.75', clearOfDock)}
+      className={cn('flex flex-col gap-2.75', clearOfBar)}
     >
       {[...days].map(([day, rows]) => {
         const title = dayTitle(day, now);

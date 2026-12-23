@@ -4,6 +4,7 @@ import type {ReactNode} from 'react';
 import {cn} from '@/utils/cn';
 
 import {Button} from './button';
+import {marksLayerOpen} from './page-marks';
 import {ScrollArea} from './scroll-area';
 
 type DialogProps = {
@@ -32,6 +33,7 @@ export function Dialog({
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className='shade z-40 transition-opacity duration-enter ease-settle data-ending-style:opacity-0 data-starting-style:opacity-0' />
         <AlertDialog.Popup
+          ref={marksLayerOpen}
           data-layer='dialog'
           className={cn(
             'fixed z-40 sheet-height grid grid-rows-[minmax(0,1fr)] bg-paper font-text text-ink shadow-float outline-none',

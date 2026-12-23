@@ -1,6 +1,7 @@
 import type {TestBankTransactionInput} from '@wisp/contracts';
 
 import {
+  API_URL,
   createUnverifiedAccount,
   createVerifiedAccount,
   expect,
@@ -97,12 +98,17 @@ test.describe('Login', () => {
       await expect(loginForm(loginTab).email).toBeVisible();
       await loginTab.close();
       await holdRequests(page, '**/*.js', {when: (request) => !loginScripts.has(request.url())});
+      let sessionChecks = 0;
+      page.on('request', (request) => {
+        if (request.url() === `${API_URL}/accounts/me`) sessionChecks++;
+      });
 
       await page.goto('/');
 
       await expect(page).toHaveURL('/login');
 
       await expect(loginForm(page).email).toBeVisible();
+      expect(sessionChecks).toBe(1);
     });
   });
 

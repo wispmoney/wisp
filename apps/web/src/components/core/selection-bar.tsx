@@ -3,6 +3,7 @@ import {type ComponentProps, type ReactNode, type Ref, createContext, use, useId
 
 import {cn} from '@/utils/cn';
 
+import {marksSelecting} from './page-marks';
 import {WidestLabel} from './widest-label';
 
 const BAR_BUTTON = cn(
@@ -81,15 +82,23 @@ export function BarState({
   );
 }
 
-function shareHeight(bar: HTMLDivElement) {
-  const {style} = document.body;
-  const observer = new ResizeObserver(() =>
-    style.setProperty('--spacing-bar-height', `${bar.offsetHeight}px`),
-  );
+const HEIGHT = '--spacing-bar-height';
+
+function takeDockPlace(bar: HTMLDivElement) {
+  const {body, documentElement} = document;
+  const unmark = marksSelecting();
+  const shareHeight = () => {
+    const height = `${bar.offsetHeight}px`;
+    const isUsual = getComputedStyle(documentElement).getPropertyValue(HEIGHT) === height;
+    if (isUsual) body.style.removeProperty(HEIGHT);
+    else body.style.setProperty(HEIGHT, height);
+  };
+  const observer = new ResizeObserver(shareHeight);
   observer.observe(bar);
   return () => {
+    unmark();
     observer.disconnect();
-    style.removeProperty('--spacing-bar-height');
+    body.style.removeProperty(HEIGHT);
   };
 }
 
@@ -130,8 +139,7 @@ export function SelectionBar({
   const all = `All ${matching.toLocaleString()}`;
   return (
     <div
-      ref={isFloating ? shareHeight : undefined}
-      data-selection-bar={isFloating ? '' : undefined}
+      ref={isFloating ? takeDockPlace : undefined}
       role='group'
       aria-label={label}
       className={cn('selection-bar z-20 font-text text-ink', !isFloating && 'static!')}

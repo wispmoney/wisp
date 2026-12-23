@@ -237,6 +237,43 @@ for (const [sample, widths] of Object.entries(NARROW_ROW))
       expect(parts).toEqual(expected);
     });
 
+test('a total drawn from the figures file looks the same as from the whole typeface', async ({
+  page,
+}) => {
+  await page.goto('/catalogue.html');
+  for (const sample of ['total', 'figure-pair']) {
+    const figures = page.locator(located(sample));
+    await expect(figures).toBeVisible();
+    const drawnFrom = (family: string) =>
+      figures.evaluate(async (element, family) => {
+        for (const figure of element.querySelectorAll<HTMLElement>('.font-figure'))
+          figure.style.fontFamily = `"${family}"`;
+        const faces = await document.fonts.load(`1em "${family}"`, '0');
+        return faces.map(({status}) => status);
+      }, family);
+    expect(await drawnFrom('Newsreader Variable')).toEqual(['loaded']);
+    const whole = await figures.screenshot();
+    expect(await drawnFrom('Newsreader Figures')).toEqual(['loaded']);
+    expect((await figures.screenshot()).equals(whole), sample).toBe(true);
+  }
+});
+
+test('Greek text is drawn with letters that load once it appears', async ({page}) => {
+  await page.goto('/catalogue.html');
+  const name = page.locator(located('text-row'));
+  const greek = () =>
+    page.evaluate(async () => {
+      await document.fonts.ready;
+      return [...document.fonts].flatMap(({family, status}) =>
+        /Inter Greek/.test(family) && status !== 'unloaded' ? [status] : [],
+      );
+    });
+  await expect(name).toBeVisible();
+  expect(await greek()).toEqual([]);
+  await name.evaluate((element) => (element.textContent = 'Παράδειγμα'));
+  await expect.poll(greek).toEqual(['loaded']);
+});
+
 test('an amount that does not fit beside its label goes whole on the next line', async ({page}) => {
   await openCatalogue(page);
   for (const sample of ['row-line-wrapped', 'group-heading-wrapped']) {

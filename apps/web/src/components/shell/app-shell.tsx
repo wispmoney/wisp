@@ -10,6 +10,7 @@ import {PAGE_END_INSET} from '@/utils/page-scroller';
 
 import {AppNav, ProfileButton} from './app-nav';
 import {PAGE_LINK} from './nav-look';
+import {useNavInPage} from './use-nav-in-page';
 
 function Wordmark() {
   return (
@@ -27,11 +28,12 @@ function Wordmark() {
 }
 
 export function AppShell({children}: {children: ReactNode}) {
+  const navInPage = useNavInPage();
   return (
     <div data-app-shell='' className='flex h-dvh flex-col bg-paper'>
       <header className='max-wide:contents wide:flex wide:h-chrome wide:shrink-0 wide:items-center wide:gap-mast-gap wide:border-b wide:border-rule wide:bg-paper wide:px-edge'>
         <Wordmark />
-        <AppNav />
+        {!navInPage && <AppNav />}
         <div className='ml-auto flex items-center gap-mast-gap max-wide:hidden'>
           <OfflineStatus />
           <ProfileButton />
@@ -56,6 +58,7 @@ export function AppShell({children}: {children: ReactNode}) {
             },
           }}
         >
+          {navInPage && <AppNav />}
           {children}
         </ScrollArea>
       </main>

@@ -159,7 +159,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     pickingFrom.current = from;
     flushSync(selection.selectNone);
     const cancel = cancelPicking.current!;
-    cancel.focus({preventScroll: true});
+    cancel.focus();
     if (transactionId) closeTransaction(false, cancel);
   };
   const sayTooMany = () =>
@@ -330,7 +330,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       data-testid='transactions-toolbar'
       inert={picking || undefined}
       className={cn(
-        'sticky top-0 z-20 -mx-edge bg-paper px-edge pt-2 pb-1 wide:mx-0 wide:px-0',
+        'sticky top-0 z-20 -mx-edge bg-paper px-edge pt-2 pb-1 wide:mx-0 wide:px-0 short:static',
         picking && '*:opacity-80',
       )}
     >
@@ -626,7 +626,14 @@ function GroupTop({
     observer.observe(line);
     return () => observer.disconnect();
   }, [of]);
-  return <div style={{'--group-top': `${top}px`} as React.CSSProperties}>{children}</div>;
+  return (
+    <div
+      className='[--group-top:var(--toolbar-height)] short:[--group-top:0px]'
+      style={{'--toolbar-height': `${top}px`} as React.CSSProperties}
+    >
+      {children}
+    </div>
+  );
 }
 
 function MoreMenu({
