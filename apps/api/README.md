@@ -1,69 +1,43 @@
-## Wisp
+# Wisp API
 
-Wisp API is a backend service built with [NestJS](https://nestjs.com) for personal finances. It synchronizes real bank data through [Enable Banking](https://enablebanking.com) and serves accounts, balances, and transactions to the [web client](../web/README.md).
+The backend of [Wisp](../../README.md), built with [NestJS](https://nestjs.com) on PostgreSQL and Redis. It imports statement files, syncs banks through [Enable Banking](https://enablebanking.com), and serves accounts, balances and transactions to the [web app](../web/README.md) and, read-only, to AI tools over [MCP](docs/mcp.md).
 
-## Prerequisites
+## Setup
 
-- [Node.js](https://nodejs.org/) (v26+)
-- [Docker Engine](https://docs.docker.com/engine/) (v28.0.0 or later)
-
-## Installation
+You need [Node.js](https://nodejs.org/) 26 and [Docker Engine](https://docs.docker.com/engine/) 28 or later.
 
 ```bash
-$ npm ci
+npm ci
+npm run start:dev
 ```
 
-## Env setup
+`start:dev` starts PostgreSQL, Redis and Mailpit in Docker, then the API on port 3000, and restarts it when a file changes. Mailpit shows every email the API sends at http://localhost:8025.
 
-The development environment uses variables from `.env.development`. To override these locally (for API keys or secrets), define them in a `.env.development.local` file, which takes precedence.
+## Settings
 
-Optional features, all off by default (`src/app/core/config/config.schema.ts`): AI categorization and merchant search (`docs/categorization.md`), merchant logos (`docs/merchant-logos.md`), statement file import and its column mapper (`docs/file-import.md`). Each AI feature needs `ANTHROPIC_API_KEY`, except merchant logos with `MERCHANT_LOGOS_CACHED_ONLY=true`; merchant search also needs `BRAVE_SEARCH_API_KEY`.
+Development settings are in `.env.development`. To change one on your machine, or to add a key, put it in `.env.development.local`, which Git ignores and which wins over the first file. `src/app/core/config/config.schema.ts` lists every setting with its default.
 
-Every email comes from `EMAIL_FROM`, `"Wisp" <no-reply@localhost>` when unset, and carries `EMAIL_REPLY_TO` as its Reply-To; unset or empty, emails have no Reply-To. Production sets both: the sender in its env file, the Reply-To in `ops/production.compose.yml`. The shared layout's header image is `apps/web/public/email-header.png`, linked by absolute URL from `WEB_BASE_URL`, and its footer links `/help#official-addresses` there. `apps/web/public/bimi-logo.svg` (the flat square app icon in SVG Tiny PS) is the sender logo for BIMI, which a `default._bimi` DNS record on the sending domain names by its production web address. Mail clients that accept BIMI without a certificate can show it beside the sender; Gmail and Apple Mail also require a VMC or CMC certificate, which Wisp has none of. The web image probe checks that the file is served in that format.
+These features are off by default:
 
-`OPERATOR_ALERT_EMAIL` is the address operator alerts go to (`src/app/core/operator-alert/`); unset or empty, none are sent. A scheduled bank sync run whose dispatch job throws sends one, at most once a day per error name, naming the error but never its message, and so does a dispatcher that can't be installed at start-up; one connection's failure sends none, since its owner gets that connection's own alerts. The email job's id (kind and date) keeps the daily limit across restarts and API instances.
+| Feature                                 | Needs                                                              | Doc                                                |
+| --------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------- |
+| AI categorization                       | `ANTHROPIC_API_KEY`                                                | [`docs/categorization.md`](docs/categorization.md) |
+| Merchant search, for categorization     | `BRAVE_SEARCH_API_KEY`                                             | [`docs/categorization.md`](docs/categorization.md) |
+| Merchant logos                          | `ANTHROPIC_API_KEY`, unless `MERCHANT_LOGOS_CACHED_ONLY` is `true` | [`docs/merchant-logos.md`](docs/merchant-logos.md) |
+| Statement file import                   | nothing; `.env.development` turns it on                            | [`docs/file-import.md`](docs/file-import.md)       |
+| Column mapper, for unknown file layouts | `ANTHROPIC_API_KEY`                                                | [`docs/file-import.md`](docs/file-import.md)       |
 
-## Development
+The sender, the sender logo and operator alerts are described with production's settings in [`ops/README.md`](../../ops/README.md) (Email, Operator alerts).
 
-```bash
-$ npm run start:dev
-```
+## Commands
 
-This script starts the necessary Docker services, cleans any previous build output and starts the server in watch mode.
+| Command             | What it does                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| `npm run test`      | Unit tests                                                                              |
+| `npm run test:e2e`  | E2E tests against their own PostgreSQL, Redis and Mailpit in Docker, removed afterwards |
+| `npm run typecheck` | Type-checks the API and its tests                                                       |
+| `npm run lint`      | Lints, and rewrites files. `npm run lint:check` only reports                            |
+| `npm run format`    | Formats, and rewrites files. `npm run format:check` only reports                        |
+| `npm run db:seed`   | Deletes everything in the development database, then fills it with made-up data         |
 
-## Statement file import
-
-How statement files become transactions, the formats read, the limits and the column mapper are described in [docs/file-import.md](docs/file-import.md).
-
-## MCP
-
-The API serves read-only banking tools over a hosted [Streamable HTTP MCP endpoint](docs/mcp.md) at `/api/mcp`. Clients authenticate with a Wisp personal access token, not a browser session.
-
-## Test
-
-### Unit tests
-
-```bash
-$ npm run test
-
-# generate coverage report
-$ npm run test:cov
-```
-
-### E2E tests
-
-```bash
-$ npm run test:e2e
-
-# generate coverage report
-$ npm run test:e2e:cov
-
-```
-
-### Database seeding
-
-```bash
-$ npm run db:seed
-```
-
-Destructive: see `AGENTS.md` before running it.
+Testing in detail: [`docs/e2e-and-seeding.md`](docs/e2e-and-seeding.md).

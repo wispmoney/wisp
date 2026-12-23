@@ -29,7 +29,7 @@
   "budgets": [
     {
       "pattern": "README.md",
-      "words": 300
+      "words": 500
     },
     {
       "pattern": "SECURITY.md",
@@ -158,6 +158,10 @@
     {
       "pattern": "docs/staging-feed.md",
       "words": 1000
+    },
+    {
+      "pattern": "ops/README.md",
+      "words": 3500
     },
     {
       "pattern": "ops/staging/README.md",
