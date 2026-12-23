@@ -5,6 +5,7 @@ import {Injectable, Logger, Optional} from '@nestjs/common';
 import {AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
 import {formatClaudeUsage} from '@core/anthropic/claude-usage';
 import {ConfigurationService} from '@core/config/config.service';
+import {safeErrorName} from '@core/errors/safe-error-name';
 
 import {
 	LAYOUT_ANSWER_JSON_SCHEMA,
@@ -66,7 +67,8 @@ export class LayoutMapper {
 		const startedAt = Date.now();
 		try {
 			message = await client.messages.create(request, {timeout: LAYOUT_MAPPER_TIMEOUT_MS, maxRetries: 0});
-		} catch {
+		} catch (error) {
+			this.logger.warn(`Claude layout mapping call failed: ${failureKind(error)}`);
 			throw new LayoutMapperError('unavailable');
 		}
 		this.logger.log(
@@ -95,4 +97,10 @@ export class LayoutMapper {
 		if (!answer.success) throw new LayoutMapperError('invalid');
 		return answer.data;
 	}
+}
+
+function failureKind(error: unknown): string {
+	if (error instanceof Anthropic.APIError && error.status)
+		return [error.status, error.type].filter(Boolean).join(' ');
+	return safeErrorName(error);
 }
