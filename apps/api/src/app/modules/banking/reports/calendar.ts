@@ -1,6 +1,6 @@
 import type {CashFlowInterval, PeriodInterval} from '@wisp/contracts';
 
-import {addDays} from '../banking.utils';
+import {addDays, daysBetween} from '@core/time/days';
 
 export type Calendar = {monthStartDay: number};
 
@@ -106,10 +106,6 @@ export function dateOfDay(month: string, day: number, calendar: Calendar): strin
 
 export function monthLength(month: string, calendar: Calendar): number {
 	return daysBetween(monthStart(month, calendar), monthStart(monthAt(monthIndex(month) + 1), calendar));
-}
-
-export function daysBetween(from: string, to: string): number {
-	return Math.round((toDate(to).getTime() - toDate(from).getTime()) / 86_400_000);
 }
 
 const MONTHS_IN = {month: 1, quarter: 3, year: 12} as const;

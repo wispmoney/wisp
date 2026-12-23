@@ -1,4 +1,4 @@
-import {addDays} from '@modules/banking/banking.utils';
+import {addDays, earlierDate, laterDate} from '@core/time/days';
 import {matchDay, matchText, matchTransactions} from '@modules/banking/transactions/bank-transaction-matcher';
 
 import {NormalizedRow, NormalizedStatement, StatementBalance, StatementFormat} from './parsers/parse-result';
@@ -103,18 +103,10 @@ export function gapsOutsideCoverage(
 	if (!coverage) return [...gaps];
 	return gaps.flatMap((gap) => {
 		const parts: StatementGap[] = [];
-		if (gap.from < coverage.from) parts.push({...gap, to: earlier(gap.to, addDays(coverage.from, -1))});
-		if (gap.to > coverage.through) parts.push({...gap, from: later(gap.from, addDays(coverage.through, 1))});
+		if (gap.from < coverage.from) parts.push({...gap, to: earlierDate(gap.to, addDays(coverage.from, -1))});
+		if (gap.to > coverage.through) parts.push({...gap, from: laterDate(gap.from, addDays(coverage.through, 1))});
 		return parts;
 	});
-}
-
-function earlier(left: string, right: string): string {
-	return left < right ? left : right;
-}
-
-function later(left: string, right: string): string {
-	return left > right ? left : right;
 }
 
 function withoutRepeated(

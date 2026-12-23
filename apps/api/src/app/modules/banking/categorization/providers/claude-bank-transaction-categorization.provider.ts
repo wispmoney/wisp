@@ -16,9 +16,10 @@ import {z} from 'zod';
 import {AiUsageCall, AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
 import {formatClaudeUsage} from '@core/anthropic/claude-usage';
 import {ConfigurationService} from '@core/config/config.service';
+import {safeErrorName} from '@core/errors/safe-error-name';
 
 import {BANK_TRANSACTION_TYPES} from '../../bank-transaction-type';
-import {isHostname, normalizeBankTransactionText, safeErrorName} from '../../banking.utils';
+import {isHostname, normalizeBankTransactionText} from '../../banking.utils';
 import {type MerchantSearch, toCategorizationRequestTransaction} from '../bank-transaction-categorization-input.schema';
 import {
 	BANK_TRANSACTION_CATEGORIZATION_MAX_SEARCH_TRACE_ITEMS,

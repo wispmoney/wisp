@@ -1,4 +1,6 @@
-import {dateLength, readDate, shiftDate, writeDate} from './dates';
+import {addDays} from '@core/time/days';
+
+import {dateLength, readDate, writeDate} from './dates';
 import type {Inventor} from './inventor';
 import {MoneyStyle, moneyStyle, plainAmount, readMoney, writeMoney} from './money';
 import {digitsOf, holdsText} from './personal-values';
@@ -32,7 +34,7 @@ function shiftedDate(file: StatementFile, field: Field, days: number): string {
 	const {format} = field.date!;
 	const text = written(file, field);
 	const from = text.search(/\S/);
-	const date = writeDate(shiftDate(dateOf(file, field), days), format);
+	const date = writeDate(addDays(dateOf(file, field), days), format);
 	return text.slice(0, from) + date + text.slice(from + dateLength(text.slice(from), format));
 }
 
@@ -175,7 +177,7 @@ function inventTexts(file: StatementFile, rules: RewriteRules, inventor: Invento
 		const fixed = file.fixedWidth || field.pieces.length > 1;
 		const bookingDate = field.row === undefined ? undefined : rows.get(field.row)?.bookingDate;
 		const near = bookingDate && dateOf(file, bookingDate);
-		const newBookingDate = near && shiftDate(near, inventor.dayShift);
+		const newBookingDate = near && addDays(near, inventor.dayShift);
 		let segments: Segment[] = [{at: 0, text: value, done: false}];
 		for (const replacement of replacements) {
 			if (!replacement.isFor(field)) continue;
@@ -208,7 +210,7 @@ function mentionsOf(file: StatementFile, {amount, bookingDate}: Row, values: New
 		const before = dateOf(file, bookingDate);
 		mentions.push({
 			pattern: aloneIn(writeDate(before, 'DDMMYY')),
-			text: writeDate(shiftDate(before, dayShift), 'DDMMYY'),
+			text: writeDate(addDays(before, dayShift), 'DDMMYY'),
 		});
 	}
 	return mentions;
@@ -241,7 +243,7 @@ function inventedText(
 		.map((part) => {
 			switch (part.kind) {
 				case 'date':
-					return writeDate(shiftDate(part.date, inventor.dayShift), part.format);
+					return writeDate(addDays(part.date, inventor.dayShift), part.format);
 				case 'time':
 				case 'iban':
 				case 'number':
@@ -318,7 +320,7 @@ class Replacement {
 			.replaceAll('{HH:MM:SS}', () => this.inventor.newTime('00:00:00'))
 			.replace(/\{([DMY./-]+)\}/g, (_, format: string) => {
 				if (!bookingDate) throw new Error(`“${text}” needs a row with a booking date`);
-				return writeDate(shiftDate(bookingDate, -1), format);
+				return writeDate(addDays(bookingDate, -1), format);
 			});
 	}
 }

@@ -11,7 +11,7 @@ export function queryDecoded<T extends z.ZodObject>(schema: T) {
 	const lists = new Set<string>();
 	const flags = new Set<string>();
 	for (const [key, field] of Object.entries(schema.shape)) {
-		const value = field instanceof z.ZodOptional ? field.unwrap() : field;
+		const value: unknown = field instanceof z.ZodOptional ? field.unwrap() : field;
 		if (value instanceof z.ZodArray) lists.add(key);
 		if (value instanceof z.ZodLiteral && value.values.has(true)) flags.add(key);
 	}

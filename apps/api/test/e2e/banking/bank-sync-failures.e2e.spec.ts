@@ -2,7 +2,7 @@ import {jest} from '@jest/globals';
 import {Logger} from '@nestjs/common';
 import {In} from 'typeorm';
 
-import {addDays} from '@modules/banking/banking.utils';
+import {addDays} from '@core/time/days';
 import {BankSyncCapabilityService} from '@modules/banking/connections/bank-sync-capability.service';
 import {BankingSyncService} from '@modules/banking/sync/banking-sync.service';
 import {EnableBankingClientError} from '@modules/banking/sync/enable-banking.client';

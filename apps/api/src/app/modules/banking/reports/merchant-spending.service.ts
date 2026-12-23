@@ -23,10 +23,12 @@ import {
 } from '@wisp/contracts';
 import {Repository} from 'typeorm';
 
+import {addDays} from '@core/time/days';
+
 import {type ReportingOwner, totalsCurrency} from '../amount-conversion/reporting-currency';
 import {CARD_PREFIX_PATTERN} from '../bank-text/abn-amro';
 import {BankTransaction} from '../bank-transaction.entity';
-import {addDays, normalizeBankTransactionText} from '../banking.utils';
+import {normalizeBankTransactionText} from '../banking.utils';
 import {
 	getBankTransactionMerchantKey,
 	getMerchantKeyName,

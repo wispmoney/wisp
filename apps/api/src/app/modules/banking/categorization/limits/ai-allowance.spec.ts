@@ -9,6 +9,7 @@ describe('allowanceOn', () => {
 		['the day it was used it has what was left', {balance: 120, updatedOn: '2026-12-04'}, FREE, '2026-12-04', 120],
 		['each day adds the daily refill', {balance: 120, updatedOn: '2026-12-04'}, FREE, '2026-12-07', 270],
 		['the refill stops at the maximum', {balance: 9_980, updatedOn: '2026-12-04'}, FREE, '2026-12-05', 10_000],
+		['a day before its last use adds nothing', {balance: 120, updatedOn: '2026-12-04'}, FREE, '2026-12-03', 120],
 		['a month boundary counts its days', {balance: 0, updatedOn: '2027-01-30'}, FREE, '2027-02-02', 150],
 		['February ends after its 28 days', {balance: 0, updatedOn: '2027-02-28'}, FREE, '2027-03-01', 50],
 		['a year boundary counts its days', {balance: 0, updatedOn: '2026-12-31'}, SUBSCRIBER, '2027-01-01', 100],

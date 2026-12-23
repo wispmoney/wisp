@@ -6,9 +6,9 @@ import {Repository} from 'typeorm';
 
 import {REDIS} from '@core/redis/redis.constants';
 import {dateInAppTimeZone, dateInTimeZone} from '@core/time/app-time-zone';
+import {addDays} from '@core/time/days';
 import {nameBankIdentity} from '@modules/banking/bank-identity';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
-import {addDays} from '@modules/banking/banking.utils';
 import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 
 import {type CamtStatement, EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';

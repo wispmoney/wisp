@@ -35,7 +35,7 @@
     },
     {
       "pattern": "apps/api/AGENTS.md",
-      "words": 808
+      "words": 828
     },
     {
       "pattern": "apps/web/AGENTS.md",
@@ -178,6 +178,15 @@
         "apps/api/AGENTS.md"
       ],
       "reason": "the approved request-limit rule names the file by its name; it is src/app/core/rate-limit/sliding-window-limiter.ts"
+    },
+    {
+      "paths": [
+        "banking.utils.ts"
+      ],
+      "docs": [
+        "apps/api/AGENTS.md"
+      ],
+      "reason": "the approved shared-helper rule names the file by its name; it is src/app/modules/banking/banking.utils.ts"
     },
     {
       "paths": [

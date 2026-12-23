@@ -5,6 +5,7 @@ import {Queue} from 'bullmq';
 import {LessThanOrEqual, Not, Repository} from 'typeorm';
 
 import {ConfigurationService} from '@core/config/config.service';
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {OperatorAlertService} from '@core/operator-alert/operator-alert.service';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
 
@@ -15,7 +16,6 @@ import {
 	BANK_SYNC_STATUSES,
 	resolveDurationMs,
 } from '../banking-sync.constants';
-import {safeErrorName} from '../banking.utils';
 import {isBankingIntegrationEnabled} from '../connections/bank-connection.utils';
 import {BankingConnectionLockService} from './banking-connection-lock.service';
 import {

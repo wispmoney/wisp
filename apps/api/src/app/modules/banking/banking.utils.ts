@@ -96,16 +96,6 @@ export function truncate(value: string | null | undefined, length: number): stri
 	return value ? value.slice(0, length) : null;
 }
 
-export function safeErrorName(error: unknown): string {
-	return error instanceof Error && error.name.length > 0 ? error.name : 'UnknownError';
-}
-
-export function addDays(date: string, days: number): string {
-	const value = new Date(`${date}T00:00:00.000Z`);
-	value.setUTCDate(value.getUTCDate() + days);
-	return value.toISOString().slice(0, 10);
-}
-
 export function toDateOnly(value: Date | string | undefined): string | null {
 	if (!value) return null;
 	if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
