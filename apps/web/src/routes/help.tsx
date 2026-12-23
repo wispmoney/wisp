@@ -127,7 +127,7 @@ const ANSWERS: Answer[] = [
     answer: (
       <>
         Choose <Name>Delete account</Name> in <Name>Your data</Name>. This ends your bank
-        connections and deletes your data. The backups that still hold it are deleted within 30
+        connections and deletes your data. The backups that still hold it are deleted within 45
         days.
       </>
     ),
