@@ -1,0 +1,14 @@
+{
+  "name": "wisp-repository",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "knip": "knip"
+  },
+  "devDependencies": {
+    "knip": "6.57.0"
+  }
+}

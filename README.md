@@ -18,4 +18,4 @@ Wisp is a personal-finance app. It synchronizes real bank data through [Enable B
 | [`ops`](ops/README.md)           | Deployment: deploy, install and backup scripts, host units, production and staging Compose files   |
 | [`docs`](docs/ci-and-images.md)  | CI and images for both apps, decision records (`docs/adr/`), agent-skill settings (`docs/agents/`) |
 
-Each app has its own `package.json`, lockfile and tooling; run npm commands inside its directory (`cd apps/api && npm ci`). Both need Node.js 26.x and Docker.
+Each app has its own `package.json`, lockfile and tooling; run npm commands inside its directory (`cd apps/api && npm ci`). The root `package.json` holds only Knip, the unused code report (`docs/ci-and-images.md`). Both apps need Node.js 26.x and Docker.

@@ -1,8 +1,5 @@
 export const SUPPORT_EMAIL = 'support@wispmoney.com';
 
-export const TEXT_LINK =
-  'text-foreground underline decoration-muted underline-offset-4 hover:decoration-foreground';
-
 export const CONTROLLER_KVK_NUMBER = '42233518';
 export const CONTROLLER_VAT_NUMBER = 'NL005604665B28';
 

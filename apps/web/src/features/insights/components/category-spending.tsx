@@ -7,8 +7,10 @@ import {
 import {useEffect, useState} from 'react';
 
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
-import {BANK_TRANSACTION_CATEGORY_META} from '@/features/banking/utils/bank-transaction-category-meta';
-import {categoryLabel} from '@/features/dashboard/utils/format';
+import {
+  BANK_TRANSACTION_CATEGORY_META,
+  categoryLabel,
+} from '@/features/banking/utils/bank-transaction-category-meta';
 import {toCents} from '@/features/dashboard/utils/money';
 
 import type {InsightsSubPageSearch} from '../types/insights-search';

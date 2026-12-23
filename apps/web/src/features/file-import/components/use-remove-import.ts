@@ -1,7 +1,7 @@
 import {BANK_IMPORT_REQUEST_ERROR_COPY, type BankImportSummary} from '@wisp/contracts';
 import {toast} from 'sonner';
 
-import {useImportReminders} from '@/features/notifications/api/use-import-reminders';
+import {useImportReminders} from '@/features/banking/api/import-reminders';
 import {errorCode, wasToasted} from '@/utils/api';
 
 import {useRemoveBankImport} from '../api/use-remove-bank-import';

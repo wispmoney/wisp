@@ -7,6 +7,7 @@ import type {
 } from '@wisp/contracts';
 import {toast} from 'sonner';
 
+import {api, wasToasted} from '@/utils/api';
 import {
   NotificationPermissionError,
   getDeviceSubscription,
@@ -14,8 +15,7 @@ import {
   subscribeDevice,
   toRegistration,
   unsubscribeDevice,
-} from '@/features/notifications/utils/push-device';
-import {api, wasToasted} from '@/utils/api';
+} from '@/utils/push-device';
 
 const SETTINGS_KEY = ['notifications'] as const;
 export const DEVICE_KEY = ['notifications', 'device'] as const;

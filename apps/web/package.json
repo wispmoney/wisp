@@ -24,7 +24,7 @@
     "build": "tsr generate && tsc -b && vite build",
     "format": "prettier --write \"{src,test}/**/*.{js,jsx,ts,tsx}\"",
     "format:check": "prettier --check \"{src,test}/**/*.{js,jsx,ts,tsx}\"",
-    "lint": "eslint \"{src,test}/**/*.{ts,tsx}\" public/browser-check.js --report-unused-disable-directives --max-warnings 0 --fix",
+    "lint": "eslint \"{src,test}/**/*.{ts,tsx}\" public/browser-check.js --report-unused-disable-directives --max-warnings 0 --fix --prune-suppressions",
     "lint:check": "eslint \"{src,test}/**/*.{ts,tsx}\" public/browser-check.js --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview --port 5173",
     "postinstall": "patch-package",

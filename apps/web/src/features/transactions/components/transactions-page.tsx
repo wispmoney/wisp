@@ -31,6 +31,7 @@ import {useNotice} from '@/components/core/use-notice';
 import {useWide} from '@/components/core/use-wide';
 import {describeFailure} from '@/components/shared/load-failure';
 import {LoadingBar} from '@/components/shared/loading-bar';
+import {TEXT_LINK} from '@/components/shared/text-link';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
@@ -51,7 +52,6 @@ import {isDefaultSort, sortLabel} from '@/features/banking/utils/bank-transactio
 import {countActiveFilters, isFilterSet} from '@/features/banking/utils/drill-filters';
 import {formatWaitingMeanwhile, formatWaitingNote} from '@/features/banking/utils/formatters';
 import {useSettingsView} from '@/features/settings/utils/settings-address';
-import {TEXT_LINK} from '@/features/support/constants';
 import {
   dateLabel,
   useBankTransactionFilterLabels,

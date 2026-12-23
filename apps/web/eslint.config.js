@@ -10,13 +10,22 @@ import {fileURLToPath} from 'node:url';
 import apiErrorText from './eslint-rules/api-error-text.js';
 import copy from './eslint-rules/copy.js';
 import design from './eslint-rules/design.js';
+import layers from './eslint-rules/layers.js';
 import playwright, {SEED_IMPORTS, SPEC_LINES} from './eslint-rules/playwright.js';
+import queries from './eslint-rules/queries.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const compat = new FlatCompat({
   baseDirectory: __dirname,
   recommendedConfig: js.configs.recommended,
 });
+
+export const PART_IMPORTS = {
+  transactions: ['merchants', 'reporting-currency', 'add-data'],
+  merchants: ['reporting-currency'],
+  'add-data': ['file-import'],
+  notifications: ['file-import', 'install'],
+};
 
 const NO_TOAST_PROMISE = {
   object: 'toast',
@@ -217,13 +226,19 @@ export default [
     },
   },
   {
-    files: [
-      'src/components/core/**/*.{ts,tsx}',
-      'src/components/shell/**/*.{ts,tsx}',
-      'src/catalogue/**/*.{ts,tsx}',
-    ],
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/routeTree.gen.ts', 'src/components/ui/**'],
     plugins: {design},
     rules: {'design/values': 'error'},
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/routeTree.gen.ts'],
+    plugins: {layers, queries},
+    rules: {
+      'layers/imports': ['error', {partImports: PART_IMPORTS}],
+      'queries/shared-options': 'error',
+    },
   },
   {
     files: ['src/**/*.{ts,tsx}'],

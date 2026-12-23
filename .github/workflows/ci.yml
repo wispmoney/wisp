@@ -143,6 +143,44 @@ jobs:
                   tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
                   "$RUNNER_TEMP/actionlint"
 
+    unused-code:
+        name: Unused code
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+
+            - name: Setup Node.js 26.x
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+              with:
+                  node-version: 26.x
+                  cache: 'npm'
+                  cache-dependency-path: |
+                      package-lock.json
+                      apps/api/package-lock.json
+                      apps/web/package-lock.json
+
+            - name: Install Knip
+              run: npm ci --ignore-scripts
+
+            - name: Install the API's packages
+              working-directory: apps/api
+              run: npm ci --ignore-scripts
+
+            - name: Install the web app's packages
+              working-directory: apps/web
+              run: npm ci --ignore-scripts
+
+            - name: Generate routes
+              working-directory: apps/web
+              run: npm run generate-routes
+
+            # Knip: `--no-exit-code` passes when it finds unused code and still fails on a broken config or a crash.
+            - name: Report unused code
+              run: npm run knip -- --no-exit-code
+
     # gitleaks: `--redact` keeps a found key out of the log.
     secret-scan:
         name: Secret scan
@@ -425,6 +463,7 @@ jobs:
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
               with:
                   persist-credentials: false
+                  fetch-depth: 2
 
             - name: Setup Node.js 26.x
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -441,6 +480,14 @@ jobs:
 
             - name: Run lint check
               run: npm run lint:check
+
+            - name: Test the check of listed violations
+              working-directory: .
+              run: node --test .github/scripts/check-suppressions.test.mjs
+
+            - name: Check that the list of violations only shrinks
+              working-directory: .
+              run: node .github/scripts/check-suppressions.mjs HEAD^1
 
             - name: Run format check
               run: npm run format:check
@@ -829,7 +876,7 @@ jobs:
         name: CI
         runs-on: ubuntu-latest
         needs:
-            [changes, docs, secret-scan, ops, api-lint-format, api-build, api-unit-test, api-e2e-test, api-image, web-lint-format, web-build, web-e2e-shards, web-e2e-test, lighthouse, web-image]
+            [changes, docs, unused-code, secret-scan, ops, api-lint-format, api-build, api-unit-test, api-e2e-test, api-image, web-lint-format, web-build, web-e2e-shards, web-e2e-test, lighthouse, web-image]
         if: ${{ always() }}
         steps:
             - name: Require every needed job to pass or be skipped

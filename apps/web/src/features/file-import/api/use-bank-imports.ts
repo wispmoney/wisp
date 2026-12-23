@@ -1,9 +1,9 @@
 import {type QueryClient, queryOptions, useQuery} from '@tanstack/react-query';
 import type {BankImportList, BankImportSummary} from '@wisp/contracts';
 
+import {IMPORT_REMINDERS_KEY} from '@/features/banking/api/import-reminders';
 import {invalidateBankDerivedData} from '@/features/banking/api/invalidate-bank-derived-data';
 import {bankQueryKeys} from '@/features/banking/api/query-keys';
-import {IMPORT_REMINDERS_KEY} from '@/features/notifications/api/use-import-reminders';
 import {HttpError, NetworkError, SessionChangedError, api, isAuthError} from '@/utils/api';
 
 import {isApiServerError} from '../utils/import-availability';

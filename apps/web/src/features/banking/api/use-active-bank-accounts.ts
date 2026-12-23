@@ -1,8 +1,8 @@
 import {useMemo, useState} from 'react';
 
-import {accountBankName} from '@/features/accounts/utils/account-labels';
 import {savedDataStatus} from '@/utils/query-status';
 
+import {accountBankName} from '../utils/account-bank-name';
 import {bankAccountLabelKey, findAmbiguousBankAccountKeys} from '../utils/bank-account-label';
 import {accountName} from '../utils/bank-account-name';
 import {useGetAllBankConnections} from './use-get-all-bank-connections';

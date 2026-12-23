@@ -11,6 +11,7 @@ import {LoadErrorState} from '@/components/shared/state-message';
 import {SwitchRow} from '@/components/shared/switch-row';
 import {useBankArtwork} from '@/features/accounts/api/use-bank-artwork';
 import {BankMark} from '@/features/accounts/components/bank-mark';
+import {useImportReminders} from '@/features/banking/api/import-reminders';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {accountName} from '@/features/banking/utils/bank-account-name';
 import {Bone, TextBone} from '@/features/dashboard/components/loading';
@@ -18,7 +19,7 @@ import {ActionBone, ListBones} from '@/features/settings/components/list-bones';
 import {ScrollingGroup} from '@/features/settings/components/pinned-settings';
 import {useKnownSize} from '@/hooks/use-known-size';
 
-import {useImportReminders, useUpdateImportReminders} from '../api/use-import-reminders';
+import {useUpdateImportReminders} from '../api/use-import-reminders';
 import {
   type ImportReminderAccount,
   importReminderAccounts,

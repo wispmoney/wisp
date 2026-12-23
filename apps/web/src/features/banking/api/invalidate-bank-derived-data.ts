@@ -1,8 +1,7 @@
 import type {Query, QueryClient} from '@tanstack/react-query';
 
-import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
-
 import {dashboardQueryKeys} from './aggregate-query-keys';
+import {merchantQueryKeys} from './merchant-query-keys';
 import {bankQueryKeys} from './query-keys';
 import {recurringQueryKeys} from './recurring-query-keys';
 

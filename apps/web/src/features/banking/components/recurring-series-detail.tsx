@@ -22,7 +22,6 @@ import {
   PanelChartTitle,
 } from '@/features/dashboard/components/panel-bar-chart';
 import {parseCalendarDate} from '@/features/dashboard/utils/drill-links';
-import {categoryLabel} from '@/features/dashboard/utils/format';
 import {formatMoney, formatWholeMoney, toCents} from '@/features/dashboard/utils/money';
 import {PANEL_CHART_HEIGHTS} from '@/features/dashboard/utils/panel-chart-heights';
 import {MerchantPanelButtons} from '@/features/merchants/components/merchant-detail';
@@ -32,6 +31,7 @@ import {useGetRecurringPayments} from '../api/use-get-recurring-payments';
 import {useListedTransactions} from '../api/use-listed-transactions';
 import {useUpdateRecurringSeries} from '../api/use-update-recurring-series';
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';
+import {categoryLabel} from '../utils/bank-transaction-category-meta';
 import {formatBankTransactionCompactDate, formatBankTransactionDate} from '../utils/formatters';
 import {
   chartMonth,

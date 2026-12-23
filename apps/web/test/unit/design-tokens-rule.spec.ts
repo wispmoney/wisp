@@ -227,7 +227,12 @@ ruleTester.run('design/values', design.rules.values, {
     {
       name: 'an older colour role',
       code: `const a = <p className="text-muted-foreground" />;`,
-      errors: [{messageId: 'older', data: {value: 'text-muted-foreground'}}],
+      errors: [
+        {
+          message:
+            '\'text-muted-foreground\' is an older value: use a design value from `@theme static` in src/index.css (apps/web/DESIGN.md, "Enforcement"). Deleting the feature or disabling this rule is not a fix.',
+        },
+      ],
     },
     {
       name: 'older values behind variants',
@@ -316,6 +321,15 @@ describe('the app lint config', () => {
     );
     return messages.map((message) => message.ruleId);
   }
+
+  test('all source uses design values, except the older component kit', async () => {
+    const severity = async (filePath: string) => {
+      const config = (await eslint.calculateConfigForFile(filePath)) as {rules: Linter.RulesRecord};
+      return config.rules['design/values'];
+    };
+    expect(await severity('src/features/settings/components/settings-nav.tsx')).toEqual([2]);
+    expect(await severity('src/components/ui/button.tsx')).toBeUndefined();
+  });
 
   test('only the toast-request helper calls toast.promise', async () => {
     const code = `import {toast} from 'sonner';\nexport const a = toast.promise;\n`;
