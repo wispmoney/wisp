@@ -48,19 +48,27 @@ Payments go together at a fixed amount when each is within `AMOUNT_TOLERANCE_PER
 
 If two of them compete for the same cycle, the one on time stays and the one that came early is set apart.
 
+## How one merchant's payments become series
+
+Detection reads the payments it compares in up to three ways (`recognizePartition`):
+
+1. **Together.** All of them are one series if they keep one rhythm at prices that follow each other (`latestPricePeriod`), or at a varying amount when prices that keep the rhythm themselves cover less than `MIN_REGULAR_GAP_SHARE` of them.
+2. **By price.** Otherwise each price is read alone, and prices that follow each other are joined (`successivePriceChains`).
+3. **By run.** The longest run on one rhythm is looked for, whatever its amounts, and the payments outside it are left out or form a second series (`rhythmStreams`). Payments under several linked names skip this reading.
+
+A single run replaces the result of the first two readings unless they found a fixed series with more payments. When both cover the same payments, the amount is fixed if either reading says so. Two runs replace the earlier result when they cover more payments.
+
 ## When a price change stays one series
 
-9.99 for a year and then 12.99 is one series with a fixed amount and a price change. Larger steps join (`latestPricePeriod`) when:
+9.99 for a year and then 12.99 is one series with a fixed amount and a price change. For a larger step it depends on the reading:
 
-- each price holds for at least `minCount` payments, and such prices cover `MIN_REGULAR_GAP_SHARE` of all payments;
-- no two payments are closer together than the rhythm allows: that is two bills, not one. A stray extra payment is only left out (`rhythmStream`, next section);
-- the prices don't take turns, and none keeps a different rhythm.
+- **Together:** each price holds for at least `minCount` payments, and such prices cover `MIN_REGULAR_GAP_SHARE` of all payments. No two payments are closer together than the rhythm allows, the prices don't take turns, and none keeps a different rhythm. A skipped payment between two prices doesn't matter.
+- **By price:** the same, and the new price starts one cycle after the old one ends. Only one older and one newer price may fit each other.
+- **By run:** the payments only have to pass the checks for a run in the next section. A skipped payment doesn't matter, and a price that has just started joins from its first payment.
 
-A payment or two skipped between the prices doesn't matter, unless the merchant's other payments are a second plan at a fixed price. Then prices are matched one by one (`successivePriceChains`): the new price must start one cycle after the old one ends, and only one older and one newer price may fit each other.
+So 10.00 for a year, a skipped month and 15.00 for a year are one series. With a second plan of 25.00 beside them, they are two.
 
-A price that has only just started joins from its first payment, as long as the payments still read as one run (next section): after a year of 9.99, one payment of 12.99 is already part of the series.
-
-A single payment at another amount can fill a cycle its series would otherwise miss. Beside a second plan, a series that changed price takes it only when no other series could and no second payment competes for the cycle (`retainIsolatedPayments`). A longer run on a rhythm can still take it in (next section): with 60.00 every month except July, and 120.00 on 1 July and 200.00 on 3 July, the 120.00 joins.
+A single payment at another amount can fill a cycle its series would otherwise miss. Read by price, only a series that changed price takes it, and only when no other series could and no second payment competes for the cycle (`retainIsolatedPayments`). Read by run, the payment closest to the rhythm is taken: with 60.00 every month except July, and 120.00 on 1 July and 200.00 on 3 July, the 120.00 joins.
 
 Payments before a four-weekly price starts, such as a sign-up charge, are dropped unless they are a series by themselves (`qualifiedBillingHistory`).
 

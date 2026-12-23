@@ -322,10 +322,12 @@ function qualifiedBillingHistory(rows: RecurringCandidate[], person: boolean): R
 	return earlierSupported ? rows : rows.slice(priceStart);
 }
 
-// apps/api/docs/recurring-detection.md, "When yearly payments count": two payments are yearly only at the same amount,
-// and never for a person.
+// apps/api/docs/recurring-detection.md, "How one merchant's payments become series": a run replaces the earlier result
+// unless a fixed series has more payments.
 function recognizePartition(rows: RecurringCandidate[], person: boolean): RecognizedPartition[] {
 	rows.sort(byDateThenId);
+	// apps/api/docs/recurring-detection.md, "When yearly payments count": two payments are yearly only at the same
+	// amount, and never for a person.
 	const cadenceOf = (chain: readonly RecurringCandidate[]) => {
 		const rule = matchCadence(chain);
 		if (rule?.cadence !== 'YEARLY') return rule;
@@ -637,8 +639,8 @@ function chainByAmount(rows: readonly RecurringCandidate[]): RecurringCandidate[
 	return chains;
 }
 
-// apps/api/docs/recurring-detection.md, "When a price change stays one series": beside a second plan, a new price joins
-// only the one price it follows by a cycle.
+// apps/api/docs/recurring-detection.md, "When a price change stays one series": read by price, a new price joins only
+// the one price it follows by a cycle.
 function successivePriceChains(
 	chains: readonly RecurringCandidate[][],
 	cadenceOf: (rows: readonly RecurringCandidate[]) => CadenceRule | null,
