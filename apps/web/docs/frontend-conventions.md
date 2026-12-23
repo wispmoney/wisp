@@ -18,7 +18,7 @@ Code imports only from its own folder and from lower layers.
 - A part imports another part only as `PART_IMPORTS` in `eslint.config.js` lists, one way and without loops. Move what both need to a lower layer before adding a pair.
 - Inside a feature: `components`, `api`, `utils` and `types`, each only when it has something to hold. No barrel files: import from the file that defines the thing.
 - A route file holds the address, its search schema and its guards, and renders one feature page.
-- `eslint-suppressions.json` lists the violations that existed before these rules. It only shrinks: fix what you touch, then `npm run lint` drops the fixed entries. When a listed file moves, rename its entry. Never add one.
+- `eslint-suppressions.json` lists the known violations. It only shrinks: fix what you touch, then `npm run lint` drops the fixed entries. When a listed file moves, rename its entry before running lint. Never add one.
 - Copy the structure of `src/features/home`, apart from what the list names in it.
 
 ## Writing code

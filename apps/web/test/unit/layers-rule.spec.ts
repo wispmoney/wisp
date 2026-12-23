@@ -170,7 +170,7 @@ ruleTester.run('layers/imports', layers.rules.imports, {
       name: 'a feature folder without a layer',
       filename: inSrc('features/budgets/components/budgets-page.tsx'),
       code: `export const a = 1;`,
-      errors: [{messageId: 'unplaced', data: {feature: 'budgets'}}],
+      errors: [{message: /`src\/features\/budgets` has no layer.*"Layers".*not a fix/s}],
     },
   ],
 });

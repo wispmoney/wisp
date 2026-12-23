@@ -92,7 +92,7 @@ const imports = {
       up: `This file is in {{from}}, and imports from {{to}}, a higher layer. What it needs belongs in {{home}}: move it there, or have the higher layer pass it in (${DOC}). ${NOT_A_FIX}`,
       screens: `Screens don't import each other: \`{{from}}\` imports from \`{{to}}\`. What both need belongs in a part they share, in ${HOME_BELOW_PARTS} (${DOC}). ${NOT_A_FIX}`,
       parts: `\`{{from}}\` may not import from \`{{to}}\`: PART_IMPORTS in eslint.config.js lists which parts import which. What both need belongs in ${HOME_BELOW_PARTS} (${DOC}). ${NOT_A_FIX}`,
-      unplaced: `\`src/features/{{feature}}\` has no layer. Use the folder of the screen or part this code belongs to, or place a new one in eslint-rules/layers.js (${DOC}).`,
+      unplaced: `\`src/features/{{feature}}\` has no layer. Use the folder of the screen or part this code belongs to, or place a new one in eslint-rules/layers.js (${DOC}). ${NOT_A_FIX}`,
     },
   },
   create(context) {
