@@ -12,7 +12,12 @@ Every verified bank in `BANK_LIST` needs a rewritten file read by one of its rea
 
 ## Checking a hand-made file
 
-A file modelled on a real or public export must share none of its values. Keep that export outside the repo and run `npm run import-file:check-copied -- <original> <new file>` in `apps/api`. It names the place and size of each account number, amount and longer number that both files hold, never the value, and fails while there is one: invent another value. It also lists the words both hold: read each in the new file, and keep only the bank's own headings, labels and ordinary payment words. It ignores dates and zero amounts, and it can't see a reworded text.
+A file modelled on a real or public export must share none of its values. Keep that export outside the repo and run `npm run import-file:check-copied -- <original> <new file>` in `apps/api`. It names the place and size of what both files hold, never the value, in two lists:
+
+- Values: amounts, account numbers and references. The command fails while there is one: invent another value, even when the match is a coincidence.
+- To read in the new file: words, and numbers that may be something else, such as a whole amount in a text file or a number that can also be a date. Keep only the bank's own headings, labels and codes, and ordinary payment words.
+
+It says nothing about dates written with separators, zero, whole amounts under 100 in a text file, or a reworded text. It refuses an archive: compare each file in it.
 
 ## Rewriting a real file
 
