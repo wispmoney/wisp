@@ -245,7 +245,11 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 				}),
 			);
 		try {
-			await provider.categorize([input()], BANK_TRANSACTION_CATEGORY_DEFINITIONS, {accountId: ACCOUNT_ID});
+			await provider.categorize(
+				[{...input(), ownerBank: {country: 'BE'}}],
+				BANK_TRANSACTION_CATEGORY_DEFINITIONS,
+				{accountId: ACCOUNT_ID},
+			);
 			await provider.categorize(
 				[{...input('transaction-2'), amount: '-99.00', ownerBank: {name: 'Example Bank', country: 'BE'}}],
 				BANK_TRANSACTION_CATEGORY_DEFINITIONS,
@@ -254,6 +258,7 @@ describe('ClaudeBankTransactionCategorizationProvider', () => {
 			const [[first], [second]] = create.mock.calls;
 			expect(JSON.stringify([second.tools, second.system])).toBe(JSON.stringify([first.tools, first.system]));
 			expect(second.messages).not.toEqual(first.messages);
+			expect(JSON.parse(first.messages[0].content).transactions[0].ownerBank).toEqual({country: 'BE'});
 			const lines = log.mock.calls.map(([message]) => String(message));
 			expect(lines).toEqual([
 				expect.stringMatching(

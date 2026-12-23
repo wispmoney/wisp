@@ -3,9 +3,7 @@ import {BANK_TRANSACTION_CATEGORY_DEFINITIONS} from '@wisp/contracts';
 
 import {ConfigurationService} from '@core/config/config.service';
 
-import {BankAccount} from '../bank-account.entity';
-import {accountBank, accountBankCountry} from '../bank-identity';
-import {toCategorizationSearch} from './bank-transaction-categorization-input';
+import {toCategorizationSearch, toOwnerBank} from './bank-transaction-categorization-input';
 import {BANK_TRANSACTION_CATEGORIZATION_PROMPT_VERSION} from './bank-transaction-categorization.constants';
 import {
 	BANK_TRANSACTION_CATEGORIZATION_PROVIDER,
@@ -14,7 +12,6 @@ import {
 	BankTransactionCategorizationUnavailableError,
 } from './bank-transaction-categorization.provider';
 import {
-	BankTransactionCategorizationInput,
 	BankTransactionCategorizationResult,
 	CLAIMABLE_CATEGORIZATION_STATUSES,
 } from './bank-transaction-categorization.types';
@@ -197,10 +194,4 @@ export class CategorizationPipeline {
 		}
 		return [...groups.values()];
 	}
-}
-
-function toOwnerBank(account: BankAccount): BankTransactionCategorizationInput['ownerBank'] {
-	const name = accountBank(account);
-	const country = accountBankCountry(account);
-	return name || country ? {...(name && {name}), ...(country && {country})} : undefined;
 }
