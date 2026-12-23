@@ -1356,7 +1356,7 @@ function byDateThenId(a: RecurringCandidate, b: RecurringCandidate): number {
 	return a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
 }
 
-export function toDayNumber(date: string): number {
+function toDayNumber(date: string): number {
 	return Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / DAY_MS;
 }
 
