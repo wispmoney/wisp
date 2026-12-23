@@ -29,6 +29,7 @@ Standing rules for what Wisp's screens show and how they behave, for new and cha
 - Insights applies one month or year to every figure, kept in the address with the tab and comparison. A running period compares to the same day of earlier ones, never pro-rated. Whether a change shows depends on totals, never a fixed amount. The Tag ring counts each transaction once.
 - Absolute views over relative ones: even round ticks, bars from zero with headroom; a balance line fits its range unless near or below zero.
 - Every incomplete period (the running one, and one cut short by where history starts) is marked apart from complete ones and labelled "so far". Averages count complete periods only.
+- Left over is headlined only for a period that has ended: income that comes late in a running one would make it look like a shortfall, so there the headline is spending, and only the chart's reading names what is left over so far. The usual left over is the average of the newest complete months before the last month shown, and unknown with too few of them (`usualLeftOver` limits in `apps/web/src/features/insights/utils/cash-flow-months.ts`).
 - Weekly comparisons use the median of earlier full weeks, since one rent week inflates the mean.
 - Hide an average while fewer than two full periods exist.
 - Summary cards lead with figures that compare month to month ("Monthly bills", "Monthly income"), not countdowns that shrink to zero. Income is green with a +, costs stay neutral, and amber is only for problems.

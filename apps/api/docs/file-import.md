@@ -48,7 +48,7 @@ tables/        CSV and Excel tables read by layout
 
 ## Which account
 
-`src/app/modules/file-import/importing/statement-placement.service.ts` decides for the preview and, again under its locks, the import: a chosen account gone by then is `import_not_saved`; a bank connected meanwhile waits for the join offer. Two banks on one account are refused before passing `BANK_IMPORT_MAX_IMPORTED_ACCOUNTS` accounts (a file can name many).
+`src/app/modules/file-import/importing/statement-placement.service.ts` decides for the preview and, again under its locks, the import: a chosen account gone by then is `import_not_saved`; a bank connected meanwhile waits for the join offer. Two banks on one account are refused before passing `BANK_IMPORT_MAX_IMPORTED_ACCOUNTS` accounts (a file can name many). A statement whose account number is no IBAN is refused (`account_bank_conflict`) when it gives another bank than its imported account records.
 
 A statement goes, in this order, to the account the user chose, else the synced account with the file's IBAN and currency (or the one whose IBAN holds the statement's bank code and account number), else an "Imported files" account of that bank and currency, created when needed. A file that names no account goes by bank (any spelling) and currency, to an active account when one fits, including one without an IBAN whose bank is known: the user's, else the first import's that named one. Wisp's own export names an account without an IBAN in its Account column, so each such account imports as its own; its formula-guard apostrophes are taken off as it is read.
 
@@ -82,6 +82,16 @@ Removing an import deletes the rows it inserted (never-sent rows the user added 
 - `ImportedRowRecordsService` registers itself as it is constructed, before any lifecycle hook starts the queue workers whose syncs use it.
 - **Takeover.** On an account holding imported rows, booked sync rows first run the ladder against them, roles swapped, so the synced copy replaces the imported one. Two indistinguishable rows of one day may swap; nothing is added or lost. A booked row continuing a stored pending payment takes over nothing: an imported look-alike gets a question instead (`adoptImportedTwins`). Only on a day outside sync coverage does an unmatched imported look-alike get a question on its import (Check in the web): the same payment deletes the imported row after moving the owner's edits (`OwnerEdits`) to the synced row, where that row has none of its own; different payments keep both. Inside coverage nothing is asked: the day becomes final and the sweep settles it.
 - **Sweep** (`sweepImportedRows`). An imported row sync proves absent on a final day is removed, but its snapshot and the user's edits stay on its import as `removed_by_sync`, so it can be added back; the edits also move to the closest synced look-alike that has none of its own (`pickCarryTargets`). Never removed: rows this write took over, and a row the user added as a payment of its own, from a question or the never-sent list (the `resolvedTransactionId` of a `new` resolution). An existing row a question was answered as a duplicate of is not protected.
+
+## Import reminders
+
+`src/app/modules/import-reminders/` emails the owner of an imported account once a month to import a newer statement, only while `FILE_IMPORT_ENABLED` is on. The limits are in `packages/contracts/src/notifications.ts` and `src/app/modules/import-reminders/import-reminder.service.ts`.
+
+- A reminder is off until the owner turns it on. The API stores a day of the month per account; the web app sets one day for all of them. Hidden accounts get none.
+- A reminder day soon after an import into that account (`RECENT_IMPORT_DAYS`) sends nothing and doesn't count as unanswered.
+- Reminders for an account stop after `IMPORT_REMINDERS_UNANSWERED_LIMIT` in a row with no import into it. Its next import starts them again, and so does turning them off and on.
+- The link in each email turns off that account's reminder without a login.
+- Home asks only owners whose account was made after reminders existed to set one (`accounts.importReminderStep`). Whether or not a reminder is on, it lists an imported account whose newest import is older than `STATEMENT_OUT_OF_DATE_DAYS`.
 
 ## Formats
 

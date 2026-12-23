@@ -21,6 +21,10 @@ What sign-up, its confirmation and the address checks rely on: `docs/sign-up.md`
 - `confirmIdentity` is the re-ask: the password, plus the code when two-factor authentication is on, in the same request. Every risky action calls it before its first write and gets a row in the re-ask table of `test/e2e/auth/two-factor.e2e.spec.ts`.
 - Security notices (`SecurityEmailService`) are always sent. Like the "email was changed" notice, each is queued after its change is committed, and a queue failure is logged without failing the change.
 
+## Exporting all data
+
+An export (`src/app/modules/data-export/`) holds an owner's whole history, so asking for one is a risky action with the re-ask. It is built in the background, and an email says when it is ready. Only its signed-in owner can download it, for `DATA_EXPORT_VALID_HOURS`; then it is deleted. The CSV imports again (`docs/file-import-tables.md`). The JSON holds what `src/app/modules/data-export/data-export-contents.ts` lists, not everything stored: access tokens, sessions, pairs of accounts kept apart, open questions about imported rows and AI usage are not in it.
+
 ## Origin checks
 
 - Every session-authenticated request other than GET, HEAD and OPTIONS must carry the exact origin of `WEB_BASE_URL`; `AuthGuard` refuses it with 403 otherwise. `SameSite=Strict` alone does not stop sibling hosts of the same site: every host under one registrable domain shares a site (`app.example.com` and `other.example.com`, or every device on one tailnet under `ts.net`, which is on the Public Suffix List).
