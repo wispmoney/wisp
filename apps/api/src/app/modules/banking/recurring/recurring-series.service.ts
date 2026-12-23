@@ -27,7 +27,7 @@ import {type EntityManager, Repository, type SelectQueryBuilder} from 'typeorm';
 import {rawQuery} from '@core/database/raw-query';
 import {safeErrorName} from '@core/errors/safe-error-name';
 import {invalidRequest} from '@core/errors/wisp.error';
-import {addDays} from '@core/time/days';
+import {addDays, daysBetween} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 
 import {type ReportingOwner, totalsCurrency} from '../amount-conversion/reporting-currency';
@@ -60,7 +60,6 @@ import {
 	expectedDatesThrough,
 	paymentMonth,
 	seriesFrom,
-	toDayNumber,
 } from './recurring-series-detection';
 import {isOrdinaryRetailExpense} from './recurring-series-eligibility';
 import {RecurringSeriesHide} from './recurring-series-hide.entity';
@@ -193,7 +192,7 @@ export class RecurringSeriesService {
 		query: RecurringExpectedQuery,
 		scope?: ReportScopeQuery,
 	): Promise<ScopedRecurringExpectedPayments> {
-		const days = toDayNumber(query.to) - toDayNumber(query.from) + 1;
+		const days = daysBetween(query.from, query.to) + 1;
 		if (days < 1) throw invalidRequest([{field: 'to', rule: RANGE_BACKWARDS}]);
 		if (days > RECURRING_EXPECTED_MAX_DAYS)
 			throw invalidRequest([
@@ -354,7 +353,7 @@ export class RecurringSeriesService {
 				.filter(({status}) => status === 'ACTIVE')
 				.map(({transactionIds, lastDate, nextExpectedDate}) => ({
 					latestTransactionId: transactionIds.at(-1)!,
-					from: addDays(lastDate, Math.ceil((toDayNumber(nextExpectedDate) - toDayNumber(lastDate)) / 2)),
+					from: addDays(lastDate, Math.ceil(daysBetween(lastDate, nextExpectedDate) / 2)),
 				})),
 			shown,
 			activeInAccounts: shown.filter(({key, status}) => status === 'ACTIVE' && chosenKeys.has(key)),
