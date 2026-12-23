@@ -9,8 +9,9 @@ import type {
 import TestAgent from 'supertest/lib/agent';
 
 import {bankRow} from '../../utils/bank-rows';
-import {deadlockOnce, rowLock} from '../../utils/deadlock';
+import {deadlockOnce} from '../../utils/deadlock';
 import {createOwner} from '../../utils/owner';
+import {rowLock} from '../../utils/wait-utils';
 
 describe('Notes and tags', () => {
 	async function seed() {

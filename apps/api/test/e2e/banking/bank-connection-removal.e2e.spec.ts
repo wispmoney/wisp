@@ -31,11 +31,12 @@ import {
 import {bankRow} from '../../utils/bank-rows';
 import {BankingRepositories, bankingRepositories} from '../../utils/banking-repositories';
 import {fetchedTransactions, pendingProviderDeletes, sweepPendingProviderDeletes} from '../../utils/banking-utils';
-import {deadlockOnce, rowLock} from '../../utils/deadlock';
+import {deadlockOnce} from '../../utils/deadlock';
 import {importFile} from '../../utils/import-utils';
 import {createOwner, storeBankData} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 import {holdSyncLease, syncLeaseHeld} from '../../utils/sync-lease';
+import {rowLock} from '../../utils/wait-utils';
 
 enableFileImportE2e();
 enableBankProviderHttpE2e();

@@ -1,14 +1,7 @@
 import {DataSource} from 'typeorm';
 
 import {getApp} from '../setup/e2e.setup';
-import {waitForLocks} from './wait-utils';
-
-type Lock = readonly [sql: string, key: string];
-
-export const rowLock = (table: string, id: string): Lock => [
-	`SELECT 1 FROM "${table}" WHERE "id" = $1 FOR NO KEY UPDATE`,
-	id,
-];
+import {type Lock, waitForLocks} from './wait-utils';
 
 export async function deadlockOnce<T>(
 	{held, wanted}: {held: Lock; wanted: Lock},

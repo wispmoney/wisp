@@ -30,11 +30,12 @@ import {Merchant} from '@modules/banking/merchant-logos/merchant.entity';
 
 import {BankingFixtures} from '../../../scripts/seed-data/banking-fixtures';
 import {enableAiCategorizationE2e, enableMerchantLogosE2e, getApp} from '../../setup/e2e.setup';
-import {deadlockOnce, rowLock} from '../../utils/deadlock';
+import {deadlockOnce} from '../../utils/deadlock';
 import {runJob} from '../../utils/job-utils';
 import {createOwner} from '../../utils/owner';
 import {aroundQuery} from '../../utils/query-utils';
 import {failRedisWrites} from '../../utils/redis-hold';
+import {rowLock} from '../../utils/wait-utils';
 
 enableAiCategorizationE2e();
 enableMerchantLogosE2e();
@@ -421,6 +422,21 @@ describe('DerivedDataRefreshService', () => {
 			ownTransferLeg(transferCredit),
 			ownTransferLeg(transferDebit),
 		]);
+	});
+
+	it('settles the reporting currency after Postgres cancelled the change once for a deadlock', async () => {
+		const owner = await createOwner();
+		await fixtures.createBankAccounts(await fixtures.createConnection(owner), [{currency: 'EUR'}]);
+
+		await deadlockOnce(
+			{
+				held: rowLock('accounts', owner.id),
+				wanted: [`SELECT pg_advisory_xact_lock(hashtext('reporting-currency:' || $1))`, owner.id],
+			},
+			() => service.refresh(owner.id, {kind: 'authorization'}),
+		);
+
+		expect(await accounts.findOneByOrFail({id: owner.id})).toMatchObject({baseCurrency: 'EUR'});
 	});
 
 	it.each(['currency-exchange', 'own-transfer'] as const)(

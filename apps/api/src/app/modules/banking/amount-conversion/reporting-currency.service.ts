@@ -3,6 +3,7 @@ import {REPORTING_CURRENCIES, type ReportingCurrency} from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
 
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {transactionWithDeadlockRetry} from '@core/database/transaction-with-deadlock-retry';
 import {safeErrorName} from '@core/errors/safe-error-name';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {addDays} from '@core/time/days';
@@ -67,7 +68,7 @@ export class ReportingCurrencyService {
 	}
 
 	async choose(ownerId: Account['id'], currency: string): Promise<ReportingCurrency> {
-		const revision = await this.dataSource.transaction(async (manager) => {
+		const revision = await transactionWithDeadlockRetry(this.dataSource, async (manager) => {
 			await lockReportingCurrencyForChange(manager, ownerId);
 			const account = await manager
 				.getRepository(Account)
@@ -85,7 +86,7 @@ export class ReportingCurrencyService {
 
 	async reconcileSafely(ownerId: Account['id'], {historySettled}: {historySettled: boolean}): Promise<void> {
 		try {
-			const revision = await this.dataSource.transaction(async (manager) => {
+			const revision = await transactionWithDeadlockRetry(this.dataSource, async (manager) => {
 				await lockReportingCurrencyForChange(manager, ownerId);
 				const account = await manager
 					.getRepository(Account)

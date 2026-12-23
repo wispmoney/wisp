@@ -4,10 +4,11 @@ import TestAgent from 'supertest/lib/agent';
 import {EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
 import {HOLDER, bankRow} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
-import {deadlockOnce, rowLock} from '../../utils/deadlock';
+import {deadlockOnce} from '../../utils/deadlock';
 import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 import {LIST} from '../../utils/report-utils';
+import {rowLock} from '../../utils/wait-utils';
 
 const OUTGOING = {
 	description: `SEPA Overboeking Naam: ${HOLDER} Omschrijving: Travel`,

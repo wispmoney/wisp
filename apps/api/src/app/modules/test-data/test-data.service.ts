@@ -96,12 +96,12 @@ export class TestDataService {
 		const run = await createSyncRun(fixtures, connection, syncedAt, request.accounts);
 		const bankAccounts = await createProviderAccounts(fixtures, connection, request.accounts);
 
-		const writtenIds: string[] = [];
-		const formerCounterpartIds: string[] = [];
-		const accounts = await this.historyWriter.write(
+		const {accounts, change} = await this.historyWriter.write(
 			ownerId,
 			{syncedConnectionIds: [connection.id]},
 			async (write) => {
+				const writtenIds: string[] = [];
+				const formerCounterpartIds: string[] = [];
 				const created: CreatedAccount[] = [];
 				for (const [index, input] of request.accounts.entries()) {
 					const bankAccount = bankAccounts[index];
@@ -127,10 +127,10 @@ export class TestDataService {
 						transactionIds: await listedOrder(write, ownerId, recorded.change.writtenIds, rows.length),
 					});
 				}
-				return created;
+				const change: DerivedDataChange = {kind: 'sync-write', writtenIds, formerCounterpartIds};
+				return {accounts: created, change};
 			},
 		);
-		const change: DerivedDataChange = {kind: 'sync-write', writtenIds, formerCounterpartIds};
 		return {connection, accounts, change};
 	}
 
@@ -146,40 +146,44 @@ export class TestDataService {
 			throw invalidRequest([{field: 'statementFiles', rule: 'The caller cannot import statement files.'}]);
 		const bankAccounts = await createProviderAccounts(fixtures, connection, request.accounts);
 
-		const writtenIds: string[] = [];
-		const accounts = await this.historyWriter.write(ownerId, {fileConnection: 'existing'}, async (write) => {
-			const created: CreatedAccount[] = [];
-			for (const [index, input] of request.accounts.entries()) {
-				const bankAccount = bankAccounts[index];
-				const rows = input.transactions ?? [];
-				const statement = statementOf(input, request.syncedAt);
-				if (!statement) {
-					created.push({bankAccount, input, transactionIds: []});
-					continue;
+		const {accounts, change} = await this.historyWriter.write(
+			ownerId,
+			{fileConnection: 'existing'},
+			async (write) => {
+				const writtenIds: string[] = [];
+				const created: CreatedAccount[] = [];
+				for (const [index, input] of request.accounts.entries()) {
+					const bankAccount = bankAccounts[index];
+					const rows = input.transactions ?? [];
+					const statement = statementOf(input, request.syncedAt);
+					if (!statement) {
+						created.push({bankAccount, input, transactionIds: []});
+						continue;
+					}
+					const importId = await recordStatementImport(write, connection, bankAccount, input, statement);
+					const added = await this.historyWriter.addFileRows(
+						write,
+						{account: bankAccount, connection, importId},
+						({insert}) =>
+							insert(
+								rows.map((row) => fetchedTransaction(row, bankAccount.currency)),
+								{statementNumbering: null},
+							),
+					);
+					if (added.result.length !== rows.length)
+						throw invalidRequest([
+							{
+								field: `accounts.${index}.transactions`,
+								rule: 'Statement file import left out rows on days bank sync covers.',
+							},
+						]);
+					writtenIds.push(...added.result);
+					created.push({bankAccount, input, transactionIds: added.result});
 				}
-				const importId = await recordStatementImport(write, connection, bankAccount, input, statement);
-				const added = await this.historyWriter.addFileRows(
-					write,
-					{account: bankAccount, connection, importId},
-					({insert}) =>
-						insert(
-							rows.map((row) => fetchedTransaction(row, bankAccount.currency)),
-							{statementNumbering: null},
-						),
-				);
-				if (added.result.length !== rows.length)
-					throw invalidRequest([
-						{
-							field: `accounts.${index}.transactions`,
-							rule: 'Statement file import left out rows on days bank sync covers.',
-						},
-					]);
-				writtenIds.push(...added.result);
-				created.push({bankAccount, input, transactionIds: added.result});
-			}
-			return created;
-		});
-		const change: DerivedDataChange = {kind: 'file-write', writtenIds};
+				const change: DerivedDataChange = {kind: 'file-write', writtenIds};
+				return {accounts: created, change};
+			},
+		);
 		return {connection, accounts, change};
 	}
 

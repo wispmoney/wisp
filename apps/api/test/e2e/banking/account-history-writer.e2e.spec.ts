@@ -19,10 +19,10 @@ import {saveImportRecord, storedBankAccount} from '../../utils/account-history';
 import {connectBank, mockBankProvider, synchronizeDue} from '../../utils/bank-provider';
 import {bookedPayment} from '../../utils/bank-sync-utils';
 import {fetchedTransactions} from '../../utils/banking-utils';
-import {deadlockOnce, rowLock} from '../../utils/deadlock';
+import {deadlockOnce} from '../../utils/deadlock';
 import {createOwner} from '../../utils/owner';
 import {holdSyncLease, syncLeaseRequested} from '../../utils/sync-lease';
-import {lockWaits, waitFor} from '../../utils/wait-utils';
+import {lockWaits, rowLock, waitFor} from '../../utils/wait-utils';
 
 const row = (entryReference: string, amount: string): BankTransactionInput => ({
 	entryReference,
