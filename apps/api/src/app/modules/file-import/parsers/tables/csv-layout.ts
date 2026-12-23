@@ -1,5 +1,6 @@
 import {MAX_LAYOUT_COLUMNS} from '../parse-limits';
 import {CURRENCY_CODE} from '../values/currency-codes';
+import {BALANCE_LINE_TEXTS, PENDING_SUFFIXES, PENDING_WORDS} from './bank-words';
 
 export type CsvLayout = CsvLayoutColumns & (CsvTextTable | CsvWorkbookTable);
 
@@ -51,26 +52,6 @@ type CsvLayoutColumns = {
  */
 export type CsvByDirection = {moneyIn: number; moneyOut: number};
 
-export const PENDING_WORDS: ReadonlySet<string> = new Set([
-	'pending',
-	'vorgemerkt',
-	'umsatz vorgemerkt',
-	'offen',
-	'nicht gebucht',
-	'in bearbeitung',
-	'en attente',
-	'in sospeso',
-	'autorizzato',
-	'pendiente',
-]);
-
-const PENDING_SUFFIXES: readonly string[] = ['transakcja nierozliczona'];
-
-const BALANCE_LINE_TEXTS = {
-	opening: ['saldo iniziale', 'saldo inicial', 'solde initial', 'opening balance', 'anfangssaldo', 'beginsaldo'],
-	closing: ['saldo finale', 'saldo final', 'solde final', 'closing balance', 'endsaldo', 'eindsaldo'],
-} as const;
-
 export type BalanceLine = keyof typeof BALANCE_LINE_TEXTS;
 
 export function balanceLineOf(value: string): BalanceLine | null {
@@ -79,7 +60,7 @@ export function balanceLineOf(value: string): BalanceLine | null {
 		.trim()
 		.toLowerCase();
 	const lines: readonly BalanceLine[] = ['opening', 'closing'];
-	return lines.find((line) => (BALANCE_LINE_TEXTS[line] as readonly string[]).includes(text)) ?? null;
+	return lines.find((line) => BALANCE_LINE_TEXTS[line].has(text)) ?? null;
 }
 
 export function isPendingWord(value: string): boolean {

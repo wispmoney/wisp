@@ -1,6 +1,6 @@
 import {MAX_LAYOUT_COLUMNS} from '../parse-limits';
 import {ISO_CURRENCY_CODES} from '../values/currency-codes';
-import {PENDING_WORDS} from './csv-layout';
+import {PLAIN_WORDS} from './bank-words';
 
 export type FoundTableParts = {
 	header: readonly string[] | null;
@@ -95,14 +95,6 @@ function maskText(text: string): string {
 		})
 		.join('');
 }
-
-const PLAIN_WORDS: ReadonlySet<string> = new Set([
-	...['+', '-', 'd', 'c', 'dr', 'cr', 'db', 'dbit', 'crdt', 'debit', 'credit', 'in', 'out'],
-	...['af', 'bij', 'debet', 'uit', 's', 'h', 'soll', 'haben', 'eingang', 'ausgang', 'débit', 'crédit'],
-	...['dare', 'avere', 'addebito', 'accredito', 'cargo', 'abono', 'wn', 'ma', 'uznanie', 'obciążenie'],
-	...['booked', 'gebucht', 'geboekt', 'contabilizzato'],
-	...PENDING_WORDS,
-]);
 
 export function isPlainWord(value: string): boolean {
 	return PLAIN_WORDS.has(value.trim().toLowerCase());

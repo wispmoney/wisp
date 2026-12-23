@@ -3,6 +3,7 @@ import {type XlsxSheet, isXlsx, readFirstSheet} from '../containers/xlsx';
 import {isZip} from '../containers/zip-reader';
 import {MAX_LAYOUT_COLUMNS} from '../parse-limits';
 import {startsLikeDate} from '../values/dates';
+import {DATE_WORDS, DATE_WORD_ENDINGS} from './bank-words';
 import {CSV_DELIMITERS, CsvDelimiter, CsvTextEncoding, decodeTable, detectEncoding, isPendingWord} from './csv-layout';
 import {MaskedTable, maskTable} from './table-mask';
 
@@ -125,13 +126,6 @@ function headerNamesDate(
 }
 
 const SERIAL_DATE = /^[2-7]\d{4}(?:\.\d+)?$/;
-
-const DATE_WORDS: ReadonlySet<string> = new Set([
-	...['date', 'datum', 'data', 'dato', 'datums', 'fecha', 'dátum', 'dátuma'],
-	...['created', 'posted', 'completed', 'booking', 'buchung', 'boeking', 'wertstellung', 'valuta', 'valor', 'valeur'],
-	...['operaz', 'operazione', 'registrazione', 'contabile', 'bokfört', 'bokført', 'kuupäev', 'päivämäärä', 'tarih'],
-]);
-const DATE_WORD_ENDINGS = ['datum', 'dato', 'date', 'stag', 'sdag', 'päivä'];
 
 function namesDate(cell: string): boolean {
 	return cell
