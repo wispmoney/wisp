@@ -1,5 +1,6 @@
+import {MAX_LAYOUT_COLUMNS} from '../parse-limits';
 import {ISO_CURRENCY_CODES} from '../values/currency-codes';
-import {MAX_LAYOUT_COLUMNS, PENDING_WORDS} from './csv-layout';
+import {PENDING_WORDS} from './csv-layout';
 
 export type FoundTableParts = {
 	header: readonly string[] | null;

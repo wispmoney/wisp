@@ -1,16 +1,9 @@
 import {endsWithLineBreak, readCsv} from '../containers/csv';
 import {type XlsxSheet, isXlsx, readFirstSheet} from '../containers/xlsx';
 import {isZip} from '../containers/zip-reader';
+import {MAX_LAYOUT_COLUMNS} from '../parse-limits';
 import {startsLikeDate} from '../values/dates';
-import {
-	CSV_DELIMITERS,
-	CsvDelimiter,
-	CsvTextEncoding,
-	MAX_LAYOUT_COLUMNS,
-	decodeTable,
-	detectEncoding,
-	isPendingWord,
-} from './csv-layout';
+import {CSV_DELIMITERS, CsvDelimiter, CsvTextEncoding, decodeTable, detectEncoding, isPendingWord} from './csv-layout';
 import {MaskedTable, maskTable} from './table-mask';
 
 export type TableShape =

@@ -1,6 +1,6 @@
 import {file, fixture, refusal} from '../../../../../../test/fixtures/saved-csv-layouts.fixture';
 import {parseFile} from '../parse-file';
-import {MAX_LAYOUT_COLUMNS} from './csv-layout';
+import {MAX_LAYOUT_COLUMNS} from '../parse-limits';
 
 const summary = (text: string) =>
 	parseFile(file(text)).statements.map(({accountIban, rows}) => ({

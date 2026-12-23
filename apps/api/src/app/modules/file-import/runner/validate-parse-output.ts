@@ -1,6 +1,6 @@
 import {normalizeIban} from '@modules/banking/own-transfer/iban';
 
-import {MAX_ARCHIVE_ENTRIES, MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
+import {MAX_ARCHIVE_ENTRIES, MAX_LAYOUT_COLUMNS, MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
 import {
 	INSTITUTION_BIC,
 	MAX_ACCOUNT_OTHER_ID_LENGTH,
@@ -15,13 +15,7 @@ import {
 	StatementBalance,
 	StatementFormat,
 } from '../parsers/parse-result';
-import {
-	CSV_DELIMITERS,
-	CSV_TEXT_ENCODINGS,
-	CsvLayout,
-	MAX_LAYOUT_COLUMNS,
-	isCsvLayoutId,
-} from '../parsers/tables/csv-layout';
+import {CSV_DELIMITERS, CSV_TEXT_ENCODINGS, CsvLayout, isCsvLayoutId} from '../parsers/tables/csv-layout';
 import {CSV_LAYOUTS, namesNoAccount} from '../parsers/tables/csv-layouts';
 import {
 	MAX_COLUMN_SHAPES,

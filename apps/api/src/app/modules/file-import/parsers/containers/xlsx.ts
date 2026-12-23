@@ -1,8 +1,7 @@
 import {type Element} from '@xmldom/xmldom';
 
-import {MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_UNPACKED_BYTES} from '../parse-limits';
+import {MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_UNPACKED_BYTES, MAX_LAYOUT_COLUMNS} from '../parse-limits';
 import {ParseRefusal} from '../parse-result';
-import {MAX_LAYOUT_COLUMNS} from '../tables/csv-layout';
 import {type DateSystem} from '../values/dates';
 import {child, children, parseXml} from './xml';
 import {readZipEntries, zipEntryNames} from './zip-reader';

@@ -1,6 +1,6 @@
 import {createWorkbook, createZip} from '../../../../../../test/fixtures/statement-file.fixture';
+import {MAX_LAYOUT_COLUMNS} from '../parse-limits';
 import {ParseRefusal} from '../parse-result';
-import {MAX_LAYOUT_COLUMNS} from '../tables/csv-layout';
 import {isXlsx, readFirstSheet} from './xlsx';
 
 const MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';

@@ -1,3 +1,4 @@
+import {MAX_LAYOUT_COLUMNS} from '../parse-limits';
 import {CURRENCY_CODE} from '../values/currency-codes';
 
 export type CsvLayout = CsvLayoutColumns & (CsvTextTable | CsvWorkbookTable);
@@ -188,7 +189,6 @@ export type CsvLayoutValidation = {ok: true; layout: CsvLayout} | {ok: false; er
 const LAYOUT_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const MAX_LAYOUT_ID_LENGTH = 64;
 const BANK_CODE = /^[A-Z0-9]{4}$/;
-export const MAX_LAYOUT_COLUMNS = 200;
 const MAX_TEXT = 200;
 export const MAX_SKIP_BEFORE = 50;
 export const MAX_SKIP_AFTER = 10;
