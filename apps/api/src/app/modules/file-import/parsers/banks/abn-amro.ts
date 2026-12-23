@@ -59,7 +59,8 @@ export function abnAmroDescriptionFields(text: string): DescriptionFields {
 	return NO_FIELDS;
 }
 
-export function isAbnAmroBic(bic: string | null): boolean {
+/** ABN AMRO: lists CAMT.053 entries newest first. */
+export function listsCamt053NewestFirst(bic: string | null): boolean {
 	return bic?.startsWith(ABN_AMRO_BANK_CODE) ?? false;
 }
 

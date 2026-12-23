@@ -1,7 +1,7 @@
 import {type Element} from '@xmldom/xmldom';
 
 import {normalizeIban} from '../../../banking/own-transfer/iban';
-import {isAbnAmroBic} from '../banks/abn-amro';
+import {listsCamt053NewestFirst} from '../banks/abn-amro';
 import {latin1HeadWithoutBom} from '../containers/sniff';
 import {child, children, parseXml} from '../containers/xml';
 import {NormalizedRow, NormalizedStatement, ParseRefusal, StatementBalance, institutionBic} from '../parse-result';
@@ -209,9 +209,7 @@ type EntryOrder = 'newest_first';
  * the sum equals closing in any order).
  */
 function entryOrder(bic: string | null): EntryOrder | null {
-	// ABN AMRO: lists CAMT.053 entries newest first.
-	if (isAbnAmroBic(bic)) return 'newest_first';
-	return null;
+	return listsCamt053NewestFirst(bic) ? 'newest_first' : null;
 }
 
 function reconcileBalances(
