@@ -1,8 +1,9 @@
+import {Logger} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
 import {Server} from 'node:net';
 import {hostname} from 'node:os';
 import request from 'supertest';
-import {Repository, SelectQueryBuilder} from 'typeorm';
+import {QueryFailedError, Repository, SelectQueryBuilder} from 'typeorm';
 
 import {WebVitalSample} from '@modules/web-vitals/web-vital-sample.entity';
 
@@ -19,6 +20,32 @@ import {createOwner} from '../../utils/owner';
 
 enableErrorTrackingE2e();
 
+function thrownBy(action: () => unknown): Error {
+	try {
+		action();
+	} catch (error) {
+		return error as Error;
+	}
+	throw new Error('The action threw nothing.');
+}
+
+async function refuseExampleSamples(): Promise<never> {
+	const unreadable = thrownBy(() => JSON.parse('{\n"note": Paid at Example Shop}'));
+	const refused = Object.assign(
+		new Error(
+			'invalid input syntax for type numeric: Example Shop 12.50\nat Example Street (/Example Town 12:30:45)',
+		),
+		{
+			code: '22P02',
+		},
+	);
+	throw Object.assign(new QueryFailedError('INSERT', [], refused), {cause: unreadable});
+}
+
+async function refuseExampleToken(): Promise<never> {
+	throw new Error('Not a two-decimal amount: Example Shop 12.50');
+}
+
 describe('Error tracking', () => {
 	let httpServer: Server;
 
@@ -34,7 +61,7 @@ describe('Error tracking', () => {
 		await request(httpServer).get('/error-tracking').expect(200, {dsn: WEB_ERROR_TRACKING_E2E_DSN});
 	});
 
-	it("sends a request's unexpected error with its route template and release, and nothing from the request or account", async () => {
+	it("sends a request's unexpected error with its type, code, place, route template and release, and nothing from its message, the request or account", async () => {
 		const {id, credentials} = await createOwner();
 		const login = await request(httpServer)
 			.post('/auth/login')
@@ -42,11 +69,10 @@ describe('Error tracking', () => {
 			.send(credentials)
 			.expect(200);
 		const sessionCookie = getSessionCookie(login)!.split(';')[0];
-		const marker = 'Example failure while saving speed samples';
 		jest.spyOn(
 			getApp().get<Repository<WebVitalSample>>(getRepositoryToken(WebVitalSample)),
 			'insert',
-		).mockRejectedValueOnce(new Error(marker));
+		).mockImplementationOnce(refuseExampleSamples);
 
 		await request(httpServer)
 			.post('/web-vitals?email=query-user%40example.test&note=query-secret-value')
@@ -57,14 +83,22 @@ describe('Error tracking', () => {
 			.send({route: '/accounts/body-secret-value', samples: [{metric: 'LCP', value: 1200}]})
 			.expect(500);
 
-		const {raw, event} = await receivedErrors().eventWith(marker);
+		const {raw, event} = await receivedErrors().eventFrom('POST /web-vitals');
 		// Sentry: an envelope's first line addresses the tracker; what follows is what it stores.
 		const stored = raw.slice(raw.indexOf('\n'));
 		expect(event).toMatchObject({
 			transaction: 'POST /web-vitals',
 			release: IMAGE_REVISION_E2E,
 			server_name: 'api',
-			exception: {values: [expect.objectContaining({type: 'Error', value: marker})]},
+			exception: {
+				values: [
+					expect.objectContaining({type: 'SyntaxError'}),
+					expect.objectContaining({
+						type: 'QueryFailedError',
+						value: '22P02 at Repository.refuseExampleSamples (error-tracking.e2e.spec.ts)',
+					}),
+				],
+			},
 		});
 		expect(event).not.toHaveProperty('request');
 		expect(event).not.toHaveProperty('user');
@@ -72,6 +106,12 @@ describe('Error tracking', () => {
 		expect(event).not.toHaveProperty('extra');
 		expect(event).not.toHaveProperty('tags');
 		const leaks = [
+			'Example Shop',
+			'12.50',
+			'Paid at',
+			'Example Street',
+			'Example Town',
+			'is not valid JSON',
 			'query-user',
 			'query-secret-value',
 			'header-secret-value',
@@ -88,9 +128,9 @@ describe('Error tracking', () => {
 		expect(leaks.filter((value) => stored.includes(value))).toEqual([]);
 	});
 
-	it("sends an MCP request's unexpected error and answers it with the MCP error body", async () => {
-		const marker = 'Example failure while reading a token';
-		jest.spyOn(SelectQueryBuilder.prototype, 'getOne').mockRejectedValueOnce(new Error(marker));
+	it("sends an MCP request's unexpected error, logs it in full and answers it with the MCP error body", async () => {
+		const logged = jest.spyOn(Logger.prototype, 'error');
+		jest.spyOn(SelectQueryBuilder.prototype, 'getOne').mockImplementationOnce(refuseExampleToken);
 
 		await request(httpServer)
 			.post('/mcp')
@@ -99,10 +139,20 @@ describe('Error tracking', () => {
 			.send({jsonrpc: '2.0', id: 1, method: 'ping'})
 			.expect(500, {statusCode: 500, message: 'Internal Server Error'});
 
-		const {event} = await receivedErrors().eventWith(marker);
+		expect(logged).toHaveBeenCalledWith(
+			expect.objectContaining({message: 'Not a two-decimal amount: Example Shop 12.50'}),
+		);
+		const {event} = await receivedErrors().eventFrom('POST /mcp');
 		expect(event).toMatchObject({
 			transaction: 'POST /mcp',
-			exception: {values: [expect.objectContaining({type: 'Error', value: marker})]},
+			exception: {
+				values: [
+					expect.objectContaining({
+						type: 'Error',
+						value: 'at SelectQueryBuilder.refuseExampleToken (error-tracking.e2e.spec.ts)',
+					}),
+				],
+			},
 		});
 	});
 });

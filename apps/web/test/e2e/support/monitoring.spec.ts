@@ -13,7 +13,6 @@ import {mockApi, outsideService} from '../../utils/api-mocks';
 test.use({viewport: {width: 1280, height: 900}});
 
 const TRACKER = 'https://errors.example.test';
-const MARKER = 'Example failure thrown by the monitoring spec';
 
 async function openShopOnAccount(
   page: Page,
@@ -50,7 +49,7 @@ async function hidePage(page: Page) {
   });
 }
 
-test('an error goes to the tracker named by the server, with route templates and nothing from the address, cookies or account', async ({
+test('an error goes to the tracker named by the server, with its code, route templates and nothing from its message, the address, cookies or account', async ({
   page,
   freshAccount,
   bankData,
@@ -69,40 +68,45 @@ test('an error goes to the tracker named by the server, with route templates and
       {name: 'example_cookie', value: 'cookie-secret-value', url: APP_ORIGIN_HEADERS.Origin},
     ]);
 
-  async function throwUntilSent(message: string) {
+  async function throwUntilSent(transaction: string) {
     const envelopes = () =>
-      sent.map((request) => request.postData() ?? '').filter((body) => body.includes(message));
+      sent
+        .map((request) => request.postData() ?? '')
+        .map((envelope) => ({
+          envelope,
+          event: JSON.parse(envelope.split('\n')[2]) as Record<string, unknown>,
+        }))
+        .filter(({event}) => event.transaction === transaction);
     await expect
       .poll(async () => {
+        // Sentry: drops an error identical to the last one it sent.
         await page.evaluate(
           (text) =>
             setTimeout(() => {
-              throw new Error(text);
+              throw Object.assign(new Error(text), {code: 'example_refused'});
             }),
-          message,
+          `Not a two-decimal amount: Example Shop 12.50 on ${transaction}`,
         );
         return envelopes().length;
       })
       .toBeGreaterThan(0);
-    const envelope = envelopes()[0];
-    return {envelope, event: JSON.parse(envelope.split('\n')[2]) as Record<string, unknown>};
+    return envelopes()[0];
   }
 
   const account = (await (await page.request.get(`${API_URL}/accounts/me`)).json()) as Account;
   const bankAccountId = await openShopOnAccount(page, bankData);
-  const first = await throwUntilSent(`${MARKER} on the account page`);
-  expect(first.event).toMatchObject({transaction: '/accounts'});
+  await throwUntilSent('/accounts');
   await page
     .getByRole('navigation', {name: 'Primary'})
     .getByRole('link', {name: 'Recurring'})
     .click();
   await expect(page).toHaveURL(/\/recurring/);
 
-  const {envelope, event} = await throwUntilSent(`${MARKER} on Recurring`);
+  const {envelope, event} = await throwUntilSent('/recurring');
   expect(event).toMatchObject({
     transaction: '/recurring',
     exception: {
-      values: [expect.objectContaining({type: 'Error', value: `${MARKER} on Recurring`})],
+      values: [expect.objectContaining({type: 'Error', value: 'example_refused on /recurring'})],
     },
     breadcrumbs: [
       expect.objectContaining({
@@ -121,6 +125,7 @@ test('an error goes to the tracker named by the server, with route templates and
       bankAccountId,
       'Example Shop',
       'Example%20Shop',
+      '12.50',
       'cookie-secret-value',
       freshAccount.email,
       freshAccount.name,

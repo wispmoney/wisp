@@ -56,7 +56,7 @@ The API calls the Anthropic API with `ANTHROPIC_API_KEY` from the production env
 
 ### Error tracking
 
-`BUGSINK_DSN` and `BUGSINK_WEB_DSN` (the `api` and `web` projects' DSNs) in `/etc/wisp/production.env` send unexpected errors from the API and the web app to Bugsink, without request or account data; unset, nothing is sent. CI's `Web image` job uploads the web app's source maps with the repository secret `BUGSINK_AUTH_TOKEN`, a Bugsink token limited to creating releases and uploading files.
+`BUGSINK_DSN` and `BUGSINK_WEB_DSN` (the `api` and `web` projects' DSNs) in `/etc/wisp/production.env` send unexpected errors from the API and the web app to Bugsink, without request or account data or the error's message (`apps/api/docs/errors.md`, "Error reports"); unset, nothing is sent. CI's `Web image` job uploads the web app's source maps with the repository secret `BUGSINK_AUTH_TOKEN`, a Bugsink token limited to creating releases and uploading files.
 
 ### Backups
 

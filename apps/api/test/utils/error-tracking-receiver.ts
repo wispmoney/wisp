@@ -24,9 +24,9 @@ export async function startErrorTrackingReceiver() {
 	return {
 		dsn: `http://e2e0public0key@127.0.0.1:${port}/1`,
 		envelopes,
-		async eventWith(marker: string): Promise<ReceivedEnvelope> {
+		async eventFrom(transaction: string): Promise<ReceivedEnvelope> {
 			const found = await waitFor(
-				async () => envelopes.find(({event}) => JSON.stringify(event?.exception ?? '').includes(marker)),
+				async () => envelopes.find(({event}) => event?.transaction === transaction),
 				(envelope) => envelope !== undefined,
 			);
 			return found!;
