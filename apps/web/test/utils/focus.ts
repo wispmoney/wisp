@@ -67,12 +67,15 @@ const focused = (page: Page) =>
 
     const probe = document.createElement('span');
     document.body.append(probe);
-    const wispOutline = (colour: string) => {
-      probe.style.outline = `var(--focus-width) solid var(${colour})`;
+    const wispOutline = (width: string, colour: string) => {
+      probe.style.outline = `${width} solid var(${colour})`;
       const {outlineStyle, outlineWidth, outlineColor} = getComputedStyle(probe);
       return `${outlineStyle} ${outlineWidth} ${outlineColor}`;
     };
-    const outlines = {part: wispOutline('--color-action'), olderPart: wispOutline('--color-ring')};
+    const outlines = {
+      part: wispOutline('var(--focus-width)', '--color-action'),
+      olderPart: wispOutline('2px', '--color-ring'),
+    };
     probe.remove();
     const isWisps = ({owner, drawn}: Ring) =>
       drawn === outlines[owner.matches('.focus-visible\\:outline-ring') ? 'olderPart' : 'part'];

@@ -198,7 +198,7 @@ for (const {device, use} of [
         await expect(action).toBeDisabled();
         await expect(action).toHaveAccessibleDescription('Offline · Connect to save');
       }
-      expect(await boxOf(bulk.bar)).toEqual(online);
+      expect(layoutShifts(online, await boxOf(bulk.bar))).toEqual([]);
       await bulk.cancel.click();
       await menu.open();
       await expect(menu.undo).toBeDisabled();

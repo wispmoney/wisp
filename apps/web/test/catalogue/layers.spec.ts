@@ -1,6 +1,7 @@
 import {type Locator, type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
+import {tabTo} from '../utils/keyboard';
 import {
   animationsSettled,
   atLargeText,
@@ -65,12 +66,6 @@ async function expectPanelFitsAtLargeText(page: Page, width: number) {
     expect(sideways, 'nothing in the panel scrolls sideways').toBe(false);
   });
   await page.keyboard.press('Escape');
-}
-
-async function tabTo(page: Page, control: Locator) {
-  const isFocused = () => control.evaluate((element) => element === document.activeElement);
-  for (let i = 0; i < 6 && !(await isFocused()); i++) await page.keyboard.press('Tab');
-  await expect(control).toBeFocused();
 }
 
 async function swipeUntilNearTop(page: Page, last: Locator, from: {x: number; y: number}) {
@@ -554,7 +549,7 @@ test.describe('on a touch phone', () => {
     const dialog = page.getByRole('alertdialog', {name: 'Delete this account?'});
     const confirm = dialog.getByRole('button', {name: 'Delete account'});
     await animationsSettled(dialog);
-    await tabTo(page, confirm);
+    await tabTo(confirm);
     const outline = await confirm.evaluate((button) => {
       const {outlineStyle, outlineOffset} = getComputedStyle(button, '::after');
       return {outlineStyle, outlineOffset};

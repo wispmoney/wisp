@@ -20,6 +20,7 @@ import {
   animationsSettled,
   boxOf,
   expectNoHorizontalOverflow,
+  layoutShifts,
   pageScroller,
   visibleText,
 } from '../../utils/layout';
@@ -124,7 +125,10 @@ test('opens a row’s details beside the list in place of the totals, keeps them
   await transactionRow(page, 'Example Shop 50').open.click();
   await expect(details.heading('Example Shop 50')).toBeVisible();
   await expect(list.rows).toHaveCount(1);
-  expect((await boxOf(rail)).y, 'the details beside a short list').toBe(besideLongList);
+  expect(
+    layoutShifts(besideLongList, (await boxOf(rail)).y),
+    'the details beside a short list',
+  ).toEqual([]);
 });
 
 test('an older needsAttention link lists the uncategorized rows at their current address, and the Uncategorized chip removes the filter', async ({

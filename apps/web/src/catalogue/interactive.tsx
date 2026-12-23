@@ -39,7 +39,7 @@ import {Tooltip} from '@/components/core/tooltip';
 import {useNotice} from '@/components/core/use-notice';
 import {PAGE_LOADED_AT} from '@/utils/saved-data';
 
-import {Chapter, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
+import {Chapter, FocusedWithin, LONG_NAME, Specimen, Specimens, UNBROKEN} from './parts';
 
 const TONES = [
   'var(--color-spending)',
@@ -551,6 +551,20 @@ function TabsDemo() {
             </TabPanel>
           </Tabs>
         </div>
+      </Specimen>
+      <Specimen state='Focus on a panel'>
+        <FocusedWithin data-sample='panel-focus' parts='[role=tabpanel]'>
+          <Tabs
+            label='Figure in a focused panel'
+            value='spending'
+            onValueChange={() => undefined}
+            items={[{value: 'spending', label: 'Spending'}]}
+          >
+            <TabPanel value='spending'>
+              <p className='py-3 font-text text-copy text-ink-soft'>Spending through 18 June.</p>
+            </TabPanel>
+          </Tabs>
+        </FocusedWithin>
       </Specimen>
       <Specimen state='Four, long labels'>
         <Tabs

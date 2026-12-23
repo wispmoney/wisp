@@ -3,7 +3,7 @@ import type {Page, Request} from '@playwright/test';
 import {HOME_NOW, standingOutHome, waitingToCategorize} from '../../data/home-bank-data.data';
 import {expect, home, sidebar, test} from '../../fixtures';
 import {type MockMatch, holdRequests, rateLimited} from '../../utils/api-mocks';
-import {expectLoaded} from '../../utils/layout';
+import {expectLoaded, visibleText} from '../../utils/layout';
 import {countAfterToasts} from '../../utils/toasts';
 
 test.use({timezoneId: 'Europe/Amsterdam'});
@@ -134,7 +134,7 @@ for (const width of [1440, 390]) {
     try {
       await expect(home(page).section('Latest transactions')).toBeVisible();
       await expect(home(page).spending).toBeVisible();
-      await expect(home(page).spending).not.toContainText('€');
+      await expect.poll(() => visibleText(home(page).spending)).not.toContain('€');
     } finally {
       staggered.release();
     }

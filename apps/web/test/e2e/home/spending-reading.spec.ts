@@ -8,7 +8,14 @@ import {
 } from '../../data/home-bank-data.data';
 import {expect, home, sidebar, test, transactionList, transactionRow} from '../../fixtures';
 import {expectAccessible} from '../../utils/accessibility';
-import {atLargeText, atUsualText, boxOf, expectLoaded, layoutShifts} from '../../utils/layout';
+import {
+  atLargeText,
+  atUsualText,
+  boxOf,
+  expectLoaded,
+  layoutShifts,
+  visibleText,
+} from '../../utils/layout';
 import {camt053, importStatements, statementFile} from '../../utils/statement-files';
 
 const spentSummary = (page: Page) => transactionList(page).summary;
@@ -55,7 +62,7 @@ for (const {device, viewport} of [
       const before = await places();
       await leaveOutSavings(page).click();
       await expect(scopeBand).toHaveText('Current account Show all accounts');
-      expect(await places()).toEqual(before);
+      expect(layoutShifts(before, await places())).toEqual([]);
       await expect(showAll).toBeFocused();
       await page.goBack();
       await expect(leaveOutSavings(page)).toBeFocused();
@@ -88,7 +95,7 @@ for (const {device, viewport} of [
 
       await page.keyboard.press('End');
       await expect(chart).toHaveAttribute('aria-valuetext', '19 October, no data');
-      await expect(pickedReading).not.toContainText('€');
+      await expect.poll(() => visibleText(pickedReading)).not.toContain('€');
       await expect(delta).toHaveText('No data for 19 October');
 
       for (let day = 19; day > 12; day--) await page.keyboard.press('ArrowLeft');
@@ -316,5 +323,5 @@ test('leaving out an account that spent hundreds of thousands keeps the chart in
   await heldBack.getByRole('button', {name: 'Leave out Savings'}).click();
   await expect(figure).toHaveText('€1,109.09');
   await expect(largest).toHaveCount(0);
-  expect(await boxOf(chart)).toEqual(before);
+  expect(layoutShifts(before, await boxOf(chart))).toEqual([]);
 });
