@@ -1,25 +1,26 @@
 import {Logger} from '@nestjs/common';
 
+import type {ConfigurationService} from '@core/config/config.service';
+
+import {configurationWith} from '../../../../../test/fixtures/configuration.fixture';
 import {EnableBankingClientError} from '../sync/enable-banking.client';
 import {AspspCatalogService} from './aspsp-catalog.service';
 
 const CATALOG = [{name: 'Example Bank', country: 'XX', maximumConsentValiditySeconds: 86_400}];
 
 function createAspspCatalogService({
-	configurationService = {get: jest.fn(() => true)},
+	configurationService = configurationWith({BANKING_INTEGRATION_ENABLED: true}),
 	enableBankingClient = {getAspsps: jest.fn().mockResolvedValue(CATALOG)},
 	redis = {get: jest.fn().mockResolvedValue(null), set: jest.fn().mockResolvedValue('OK')},
-}: Partial<Record<'configurationService' | 'enableBankingClient' | 'redis', unknown>> = {}) {
-	return new AspspCatalogService(configurationService as never, enableBankingClient as never, redis as never);
+}: {configurationService?: ConfigurationService; enableBankingClient?: unknown; redis?: unknown} = {}) {
+	return new AspspCatalogService(configurationService, enableBankingClient as never, redis as never);
 }
 
 describe('AspspCatalogService', () => {
 	it('refuses the bank list without contacting the provider when the integration is disabled', async () => {
 		const enableBankingClient = {getAspsps: jest.fn()};
 		const service = createAspspCatalogService({
-			configurationService: {
-				get: jest.fn((key: string) => (key === 'BANKING_INTEGRATION_ENABLED' ? false : undefined)),
-			},
+			configurationService: configurationWith({BANKING_INTEGRATION_ENABLED: false}),
 			enableBankingClient,
 		});
 

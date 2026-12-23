@@ -1,8 +1,7 @@
 import {Logger} from '@nestjs/common';
 
-import {ConfigurationService} from '@core/config/config.service';
-
 import {createBankTransaction} from '../../../../../../test/fixtures/bank-transaction.fixture';
+import {configurationWith} from '../../../../../../test/fixtures/configuration.fixture';
 import {toBankTransactionCategorizationInput, toCategorizationSearch} from '../bank-transaction-categorization-input';
 import {
 	BraveWebSearchClient,
@@ -12,8 +11,7 @@ import {
 } from './brave-web-search.client';
 
 function client(key: string | null = 'synthetic-brave-key') {
-	const config = {get: (name: string) => (name === 'BRAVE_SEARCH_API_KEY' ? (key ?? undefined) : undefined)};
-	return new BraveWebSearchClient(config as unknown as ConfigurationService);
+	return new BraveWebSearchClient(configurationWith({BRAVE_SEARCH_API_KEY: key ?? undefined}));
 }
 
 describe('BraveWebSearchClient', () => {

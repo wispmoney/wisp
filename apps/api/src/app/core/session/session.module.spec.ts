@@ -2,8 +2,7 @@ import {MiddlewareConsumer} from '@nestjs/common';
 import {RedisStore} from 'connect-redis';
 import Redis from 'ioredis';
 
-import {ConfigurationService} from '@core/config/config.service';
-
+import {configurationWith} from '../../../../test/fixtures/configuration.fixture';
 import {SessionMiddleware} from './session.middleware';
 import {SessionModule} from './session.module';
 import {SessionService} from './session.service';
@@ -22,15 +21,12 @@ describe('SessionModule', () => {
 
 	it('uses the configured Redis prefix for session storage', async () => {
 		const redisClient = {} as Redis;
-		const configValues = {
+		const config = configurationWith({
 			NODE_ENV: 'test',
 			SESSION_SECRET: 'test-secret',
 			SESSION_EXPIRATION: '7d',
 			SESSION_REDIS_KEY: 'wisp:session',
-		};
-		const config = {
-			get: jest.fn((key: keyof typeof configValues) => configValues[key]),
-		} as unknown as ConfigurationService;
+		});
 		const forRoutes = jest.fn();
 		const consumer = {
 			apply: jest.fn().mockReturnValue({forRoutes}),

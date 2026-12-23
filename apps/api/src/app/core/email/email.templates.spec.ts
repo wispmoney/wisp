@@ -1,11 +1,8 @@
-import {ConfigurationService} from '@core/config/config.service';
-
+import {configurationWith} from '../../../../test/fixtures/configuration.fixture';
 import {createMailerOptions} from './email.module';
 
 const WEB_BASE_URL = 'https://app.example.test';
-const mailerOptions = createMailerOptions({
-	get: (key: string) => (key === 'WEB_BASE_URL' ? WEB_BASE_URL : undefined),
-} as unknown as ConfigurationService);
+const mailerOptions = createMailerOptions(configurationWith({WEB_BASE_URL}));
 const FOOTER = 'Wisp sent this email about your account. Questions? Email support@wispmoney.com.';
 const resetPasswordContext = {
 	name: 'Example User',

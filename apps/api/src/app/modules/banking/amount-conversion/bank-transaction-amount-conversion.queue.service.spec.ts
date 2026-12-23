@@ -1,3 +1,4 @@
+import {configurationWith} from '../../../../../test/fixtures/configuration.fixture';
 import {
 	BANK_TRANSACTION_AMOUNT_CONVERSION_SCHEDULER_ID,
 	OWN_TRANSFER_RECOMPUTE_SCHEDULER_ID,
@@ -6,11 +7,7 @@ import {
 import {BankTransactionAmountConversionQueueService} from './bank-transaction-amount-conversion.queue.service';
 
 describe('BankTransactionAmountConversionQueueService', () => {
-	const configurationService = {get: jest.fn().mockReturnValue('production')};
-
-	afterEach(() => {
-		configurationService.get.mockReset().mockReturnValue('production');
-	});
+	const configurationService = configurationWith({NODE_ENV: 'production', BANKING_INTEGRATION_ENABLED: true});
 
 	it('re-enqueues a failed one-time backfill and keeps the scheduler idempotent', async () => {
 		const remove = jest.fn();
@@ -20,10 +17,7 @@ describe('BankTransactionAmountConversionQueueService', () => {
 			upsertJobScheduler: jest.fn(),
 		};
 
-		await new BankTransactionAmountConversionQueueService(
-			queue as never,
-			configurationService as never,
-		).onModuleInit();
+		await new BankTransactionAmountConversionQueueService(queue as never, configurationService).onModuleInit();
 
 		expect(remove).toHaveBeenCalledTimes(1);
 		expect(queue.add).toHaveBeenCalledTimes(1);
@@ -36,7 +30,11 @@ describe('BankTransactionAmountConversionQueueService', () => {
 	});
 
 	it('does not enqueue conversion work when banking integration is disabled', async () => {
-		configurationService.get.mockImplementation((key: string) => (key === 'NODE_ENV' ? 'production' : false));
+		const bankingOff = configurationWith({
+			NODE_ENV: 'production',
+			BANKING_INTEGRATION_ENABLED: false,
+			FILE_IMPORT_ENABLED: false,
+		});
 		const queue = {
 			getJob: jest.fn(),
 			add: jest.fn(),
@@ -44,10 +42,7 @@ describe('BankTransactionAmountConversionQueueService', () => {
 			removeJobScheduler: jest.fn().mockResolvedValue(false),
 		};
 
-		await new BankTransactionAmountConversionQueueService(
-			queue as never,
-			configurationService as never,
-		).onModuleInit();
+		await new BankTransactionAmountConversionQueueService(queue as never, bankingOff).onModuleInit();
 
 		expect(queue.getJob).not.toHaveBeenCalled();
 		expect(queue.add).not.toHaveBeenCalled();
@@ -64,10 +59,7 @@ describe('BankTransactionAmountConversionQueueService', () => {
 		};
 
 		await expect(
-			new BankTransactionAmountConversionQueueService(
-				queue as never,
-				configurationService as never,
-			).onModuleInit(),
+			new BankTransactionAmountConversionQueueService(queue as never, configurationService).onModuleInit(),
 		).resolves.toBeUndefined();
 
 		expect(queue.upsertJobScheduler).toHaveBeenCalledTimes(2);
@@ -83,10 +75,7 @@ describe('BankTransactionAmountConversionQueueService', () => {
 			upsertJobScheduler: jest.fn(),
 		};
 
-		await new BankTransactionAmountConversionQueueService(
-			queue as never,
-			configurationService as never,
-		).onModuleInit();
+		await new BankTransactionAmountConversionQueueService(queue as never, configurationService).onModuleInit();
 
 		expect(queue.add).not.toHaveBeenCalled();
 		expect(queue.upsertJobScheduler).toHaveBeenCalledTimes(2);
