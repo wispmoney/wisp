@@ -21,7 +21,7 @@ export type Correction =
 
 export const REFERENCE_KEPT_MS = 24 * 60 * 60 * 1000;
 
-export function undoWindowEnd(createdAt: Date): Date {
+function undoWindowEnd(createdAt: Date): Date {
 	return new Date(createdAt.getTime() + BANK_TRANSACTION_UNDO_WINDOW_MS);
 }
 
