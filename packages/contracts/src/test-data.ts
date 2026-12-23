@@ -121,6 +121,8 @@ export type TestBankTransactionInput = z.output<typeof testBankTransactionInputS
 
 export const testBankAccountInputSchema = z.object({
 	name: optionalText(255),
+	/** The bank's own description of the account, such as `Joint savings`. */
+	details: optionalText(255),
 	currency: pattern(CURRENCY),
 	/** The ISO 20022 account type the bank reports, such as `CACC` or `SVGS`. */
 	cashAccountType: pattern(/^[A-Z]{4}$/),

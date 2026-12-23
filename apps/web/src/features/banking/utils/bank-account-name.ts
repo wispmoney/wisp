@@ -1,4 +1,4 @@
-import type {BankAccount} from '@wisp/contracts';
+import type {BankAccount, BankTransaction} from '@wisp/contracts';
 
 import {formatBankingWords} from './formatters';
 
@@ -13,6 +13,20 @@ export function accountName(
     formatAccountType(account.cashAccountType) ||
     'Bank account'
   );
+}
+
+export function transactionAccountName(
+  transaction: Pick<
+    BankTransaction,
+    'bankAccountAlias' | 'bankAccountDetails' | 'bankAccountName' | 'bankAccountType'
+  >,
+) {
+  return accountName({
+    alias: transaction.bankAccountAlias,
+    details: transaction.bankAccountDetails,
+    name: transaction.bankAccountName,
+    cashAccountType: transaction.bankAccountType,
+  });
 }
 
 export function accountSubline(

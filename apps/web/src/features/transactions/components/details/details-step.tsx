@@ -9,12 +9,12 @@ import type {useCategoryCorrection} from '@/features/banking/api/use-category-co
 import {useGetBankTransactionRecurring} from '@/features/banking/api/use-get-bank-transaction-recurring';
 import {MerchantLogoTile} from '@/features/banking/components/merchant-logo-tile';
 import {RECURRING_CADENCE_LABELS} from '@/features/banking/types/recurring-series';
+import {transactionAccountName} from '@/features/banking/utils/bank-account-name';
 import {
   formatBankTransactionDate,
   formatBankTransactionExchangeRate,
   formatBankTransactionType,
   formatOwnTransferEvidence,
-  resolveBankTransactionAccountLabel,
   resolveBankTransactionDisplayTitle,
 } from '@/features/banking/utils/formatters';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
@@ -173,7 +173,7 @@ export function DetailsStep({
   const movement = isMovement(transaction);
   const exchange = transaction.financialEventType === 'CURRENCY_EXCHANGE';
   const title = resolveBankTransactionDisplayTitle(transaction);
-  const account = resolveBankTransactionAccountLabel(transaction);
+  const account = transactionAccountName(transaction);
   const amount = signedAmount(Number(transaction.amount), transaction.currency);
   const announced = correctionAnnouncement(correction.undo);
   const flash = useFlash(correctionFlash(correction.undo));
@@ -399,7 +399,7 @@ function BankDetails({
     ['Value date', transaction.valueDate && formatBankTransactionDate(transaction.valueDate)],
     ['Other party', transaction.counterpartyName],
     ['Transaction type', formatBankTransactionType(transaction.transactionType)],
-    ['Account', resolveBankTransactionAccountLabel(transaction)],
+    ['Account', transactionAccountName(transaction)],
     ['Bank', [transaction.bankName, transaction.bankCountry].filter(Boolean).join(' · ')],
     ['Merchant category code', transaction.merchantCategoryCode],
     ['Provider classification', transaction.providerTransactionDescription],
