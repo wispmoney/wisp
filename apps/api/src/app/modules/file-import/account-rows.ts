@@ -1,6 +1,5 @@
 import {BankIdentity, bicBankIdentity, namedBank} from '@modules/banking/bank-identity';
 
-import {CSV_LAYOUTS} from './parsers/csv-layouts';
 import {
 	FORMAT_BANKS,
 	NormalizedRow,
@@ -8,6 +7,7 @@ import {
 	StatementBalance,
 	StatementFormat,
 } from './parsers/parse-result';
+import {CSV_LAYOUTS} from './parsers/tables/csv-layouts';
 import {RepeatedRows, StatementGap, joinStatements, sum} from './statement-chain';
 
 export type BankEvidence = {identity: BankIdentity; name: string | null; file: number};

@@ -1,11 +1,11 @@
 import {camt053, createZip} from '../../../../../test/fixtures/statement-file.fixture';
 import {Damage, damagedCopies, statementShowingDamage} from '../../../../../test/utils/damaged-copies';
 import {filesWispReads, importFileIds, loadImportFile, statementFile} from '../../../../../test/utils/import-files';
-import {readCsvLayout} from './csv-layout-reader';
-import {CSV_LAYOUTS} from './csv-layouts';
 import {parseFile} from './parse-file';
 import {MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_UNPACKED_BYTES} from './parse-limits';
 import {ParseRefusal} from './parse-result';
+import {readCsvLayout} from './tables/csv-layout-reader';
+import {CSV_LAYOUTS} from './tables/csv-layouts';
 
 const FILES = filesWispReads().map((file) => [file.id, file] as const);
 const FILES_SHOWING_DAMAGE = filesWispReads().filter(statementShowingDamage);

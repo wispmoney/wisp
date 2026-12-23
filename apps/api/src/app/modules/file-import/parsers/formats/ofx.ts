@@ -1,0 +1,258 @@
+import {normalizeIban} from '../../../banking/own-transfer/iban';
+import {SNIFF_BYTES, latin1HeadWithoutBom} from '../containers/sniff';
+import {NormalizedRow, NormalizedStatement, ParseRefusal, StatementBalance} from '../parse-result';
+import {CURRENCY_CODE} from '../values/currency-codes';
+import {checkedDate} from '../values/dates';
+import {amountScale, formatUnits, parseDecimal} from '../values/decimal';
+
+/** OFX: a date is `YYYYMMDD`, then optionally `HHMMSS[.XXX]` and a `[offset:zone]`. */
+const OFX_DATE =
+	/^(\d{4})(\d{2})(\d{2})(?:\d{4}(?:\d{2}(?:\.\d{1,3})?)?)?(?:\s*\[[+-]?\d{1,2}(?:\.\d{1,2})?(?::[A-Za-z]{1,8})?\])?$/;
+const TAG_NAME = /^[A-Za-z][A-Za-z0-9._]*$/;
+const OFX_PROLOGUE = /^(?:OFXHEADER\s*:|(?:<\?xml\b[^>]*\?>\s*)?<\?OFX\b|<OFX\s*>)/i;
+/** OFX: a download can keep HTTP-style header lines above the OFX header (`Content-Type: application/x-ofx`). */
+const DOWNLOAD_HEADER_LINES = /^(?:\s*(?!OFXHEADER\s*:)[A-Za-z][A-Za-z0-9-]*:[^\r\n]*\r?\n){1,5}/i;
+const MAX_DEPTH = 256;
+/** OFX: only a document type definition tells an aggregate from an SGML leaf left empty. */
+const AGGREGATES_CLOSED_BY_OWN_END_TAG = new Set([
+	'BANKMSGSRSV1',
+	'STMTTRNRS',
+	'STMTRS',
+	'BANKACCTFROM',
+	'CREDITCARDMSGSRSV1',
+	'CCSTMTTRNRS',
+	'CCSTMTRS',
+	'CCACCTFROM',
+	'BANKTRANLIST',
+	'STMTTRN',
+	'PAYEE',
+]);
+const ENTITIES: Record<string, string> = {lt: '<', gt: '>', amp: '&', quot: '"', apos: "'"};
+const CDATA_START = '<![CDATA[';
+const CDATA_END = ']]>';
+const STATEMENTS = new Set(['STMTRS', 'CCSTMTRS']);
+const TRANSACTION_LIST = 'BANKTRANLIST';
+const TRANSACTION_LIST_MEMBERS = new Set(['DTSTART', 'DTEND', 'STMTTRN']);
+
+type OfxElement = {name: string; children: OfxElement[]; value: string | null};
+
+/** QFX: files are OFX files with extra vendor elements. */
+export function looksLikeOfx(bytes: Uint8Array): boolean {
+	const head = latin1HeadWithoutBom(bytes);
+	return OFX_PROLOGUE.test(head.replace(DOWNLOAD_HEADER_LINES, '').trimStart());
+}
+
+export function parseOfx(bytes: Uint8Array): NormalizedStatement[] {
+	const root = parseOfxTree(decode(bytes));
+	const statements = [
+		...descendants(root, ['BANKMSGSRSV1', 'STMTTRNRS', 'STMTRS']).map((statement) =>
+			parseStatement(statement, 'BANKACCTFROM'),
+		),
+		...descendants(root, ['CREDITCARDMSGSRSV1', 'CCSTMTTRNRS', 'CCSTMTRS']).map((statement) =>
+			parseStatement(statement, 'CCACCTFROM'),
+		),
+	];
+	if (statements.length === 0) throw new ParseRefusal('unsupported_format');
+	return statements;
+}
+
+/**
+ * OFX: 2.x files declare UTF-8, which ASCII is part of, and some exports declare another charset and write UTF-8. A 1.x
+ * header may declare `CHARSET:1252` or `CHARSET:8859-1` (both Windows-1252, which the latter is a subset of).
+ */
+function decode(bytes: Uint8Array): string {
+	try {
+		return new TextDecoder('utf-8', {fatal: true}).decode(bytes);
+	} catch {
+		const head = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.byteLength, SNIFF_BYTES)).toString(
+			'latin1',
+		);
+		const encoding = /^\s*ENCODING\s*:\s*(\S+)/im.exec(head)?.[1].toUpperCase();
+		const charset = /^\s*CHARSET\s*:\s*(\S+)/im.exec(head)?.[1].toUpperCase();
+		if (encoding === 'UTF-8' || (charset !== '1252' && charset !== '8859-1'))
+			throw new ParseRefusal('parse_failed');
+		return new TextDecoder('windows-1252').decode(bytes);
+	}
+}
+
+/**
+ * OFX: text right after an element's tag makes it a leaf, which the next tag ends whether or not it is an end tag
+ * (SGML leaves have none). An end tag closes the element it names and every element opened after it; aggregates
+ * always have an end tag.
+ */
+// apps/api/docs/file-import-formats.md, "Statement file formats": the statement's end tag closes an unclosed
+// `BANKTRANLIST`.
+function parseOfxTree(text: string): OfxElement {
+	const start = /<OFX\s*>/i.exec(text);
+	if (!start) throw new ParseRefusal('unsupported_format');
+	if (/<!/.test(text.slice(0, start.index))) throw new ParseRefusal('parse_failed');
+	const root: OfxElement = {name: 'OFX', children: [], value: null};
+	const open: OfxElement[] = [root];
+	let index = start.index + start[0].length;
+	let pending = '';
+	while (open.length > 0) {
+		const tagStart = text.indexOf('<', index);
+		if (tagStart === -1) throw new ParseRefusal('parse_failed');
+		pending += decodeReferences(text.slice(index, tagStart));
+		if (text.startsWith(CDATA_START, tagStart)) {
+			const cdataEnd = text.indexOf(CDATA_END, tagStart + CDATA_START.length);
+			if (cdataEnd === -1) throw new ParseRefusal('parse_failed');
+			pending += text.slice(tagStart + CDATA_START.length, cdataEnd);
+			index = cdataEnd + CDATA_END.length;
+			continue;
+		}
+		if (text.startsWith('<!', tagStart)) throw new ParseRefusal('parse_failed');
+		const content = pending.trim();
+		pending = '';
+		const tagEnd = text.indexOf('>', tagStart);
+		if (tagEnd === -1) throw new ParseRefusal('parse_failed');
+		const tag = text.slice(tagStart + 1, tagEnd).trim();
+		index = tagEnd + 1;
+		const current = open.at(-1)!;
+		if (content) {
+			// OFX: text belongs to the element just opened, which makes it a leaf.
+			if (current === root || current.children.length > 0 || current.value !== null) {
+				throw new ParseRefusal('parse_failed');
+			}
+			current.value = content;
+		}
+		if (tag.startsWith('?')) continue;
+		if (tag.startsWith('/')) {
+			const name = tag.slice(1).trim().toUpperCase();
+			const position = open.findLastIndex((element) => element.name === name);
+			if (position === -1) throw new ParseRefusal('parse_failed');
+			for (let inner = open.length - 1; inner > position; inner--) {
+				const element = open[inner];
+				const parent = open[inner - 1].children;
+				if (element.name === TRANSACTION_LIST && STATEMENTS.has(name)) {
+					const after = element.children.filter((member) => !TRANSACTION_LIST_MEMBERS.has(member.name));
+					element.children = element.children.filter((member) => TRANSACTION_LIST_MEMBERS.has(member.name));
+					parent.splice(parent.indexOf(element) + 1, 0, ...after);
+					continue;
+				}
+				if (AGGREGATES_CLOSED_BY_OWN_END_TAG.has(element.name)) throw new ParseRefusal('parse_failed');
+				parent.splice(parent.indexOf(element) + 1, 0, ...element.children.splice(0));
+			}
+			open.length = position;
+			continue;
+		}
+		const selfClosing = tag.endsWith('/');
+		const name = (selfClosing ? tag.slice(0, -1) : tag).trim();
+		if (!TAG_NAME.test(name)) throw new ParseRefusal('parse_failed');
+		// OFX: a leaf with text has ended at this tag.
+		if (current.value !== null) open.pop();
+		const element: OfxElement = {name: name.toUpperCase(), children: [], value: null};
+		open.at(-1)!.children.push(element);
+		if (!selfClosing) open.push(element);
+		if (open.length > MAX_DEPTH) throw new ParseRefusal('parse_failed');
+	}
+	if (text.slice(index).trim()) throw new ParseRefusal('parse_failed');
+	return root;
+}
+
+function decodeReferences(value: string): string {
+	return value.replace(/&(#\d{1,7}|#x[0-9a-f]{1,6}|[a-z]+);/gi, (reference, name: string) => {
+		if (!name.startsWith('#')) return ENTITIES[name.toLowerCase()] ?? reference;
+		const code = name[1] === 'x' || name[1] === 'X' ? Number.parseInt(name.slice(2), 16) : Number(name.slice(1));
+		return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff)
+			? String.fromCodePoint(code)
+			: reference;
+	});
+}
+
+function parseStatement(statement: OfxElement, accountElement: 'BANKACCTFROM' | 'CCACCTFROM'): NormalizedStatement {
+	const accountCurrency = value(statement, 'CURDEF')?.toUpperCase() ?? null;
+	if (!accountCurrency || !CURRENCY_CODE.test(accountCurrency)) throw new ParseRefusal('parse_failed');
+	const account = child(statement, accountElement);
+	const accountId = value(account, 'ACCTID');
+	if (!accountId) throw new ParseRefusal('parse_failed');
+	const iban = normalizeIban(accountId);
+	const rows = children(child(statement, 'BANKTRANLIST'), 'STMTTRN').map((transaction) =>
+		parseTransaction(transaction, accountCurrency),
+	);
+	// OFX: an account number is unique only at its bank (and branch): UK sort codes, French bank and branch codes.
+	const otherId = [value(account, 'BANKID'), value(account, 'BRANCHID'), accountId].filter(Boolean).join(' ');
+	return {
+		format: 'ofx',
+		layout: null,
+		accountIban: iban,
+		accountOtherId: iban ? null : otherId,
+		bank: null,
+		servicerBic: null,
+		accountCurrency,
+		sequenceNumber: null,
+		entriesSkipped: 0,
+		openingBalance: null,
+		closingBalance: ledgerBalance(child(statement, 'LEDGERBAL'), rows),
+		rows,
+	};
+}
+
+function ledgerBalance(ledger: OfxElement | null, rows: readonly NormalizedRow[]): StatementBalance | null {
+	const amountText = value(ledger, 'BALAMT');
+	const asOf = date(value(ledger, 'DTASOF'));
+	if (!amountText || !asOf) return null;
+	const amount = parseDecimal(amountText, '.') ?? parseDecimal(amountText, ',');
+	if (!amount || rows.some(({bookingDate}) => bookingDate !== null && bookingDate > asOf)) return null;
+	return {date: asOf, amount: formatUnits(amount.units, amountScale(amount))};
+}
+
+function parseTransaction(transaction: OfxElement, currency: string): NormalizedRow {
+	const amountText = value(transaction, 'TRNAMT') ?? '';
+	// OFX: some banks write a decimal comma.
+	const amount = parseDecimal(amountText, '.') ?? parseDecimal(amountText, ',');
+	const bookingDate = date(value(transaction, 'DTPOSTED'));
+	if (!amount || !bookingDate) throw new ParseRefusal('parse_failed');
+	return {
+		bookingDate,
+		valueDate: null,
+		// OFX: only the posting date (`DTPOSTED`) books the transaction.
+		transactionDate: optionalDate(value(transaction, 'DTUSER')),
+		amount: formatUnits(amount.units, amountScale(amount)),
+		creditDebitIndicator: amount.units < 0n ? 'DBIT' : 'CRDT',
+		currency,
+		balanceAfter: null,
+		bankReference: value(transaction, 'FITID'),
+		counterpartyName: value(transaction, 'NAME') ?? value(child(transaction, 'PAYEE'), 'NAME'),
+		counterpartyIban: null,
+		remittanceInformation: value(transaction, 'MEMO'),
+		description: null,
+		bankTransactionCode: value(transaction, 'TRNTYPE'),
+		bankTransactionSubCode: null,
+		referenceNumber: null,
+	};
+}
+
+function date(text: string | null): string | null {
+	if (text === null) return null;
+	const parts = OFX_DATE.exec(text);
+	if (!parts) throw new ParseRefusal('parse_failed');
+	return checkedDate(`${parts[1]}-${parts[2]}-${parts[3]}`);
+}
+
+function optionalDate(text: string | null): string | null {
+	try {
+		return date(text);
+	} catch {
+		return null;
+	}
+}
+
+function descendants(root: OfxElement, path: readonly string[]): OfxElement[] {
+	return path.reduce<OfxElement[]>(
+		(elements, name) => elements.flatMap((element) => children(element, name)),
+		[root],
+	);
+}
+
+function children(parent: OfxElement | null, name: string): OfxElement[] {
+	return parent?.children.filter((element) => element.name === name) ?? [];
+}
+
+function child(parent: OfxElement | null, name: string): OfxElement | null {
+	return children(parent, name)[0] ?? null;
+}
+
+function value(parent: OfxElement | null, name: string): string | null {
+	return child(parent, name)?.value?.trim() || null;
+}

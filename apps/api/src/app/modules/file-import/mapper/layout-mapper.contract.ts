@@ -1,8 +1,8 @@
 import {z} from 'zod';
 
-import {CSV_DATE_FORMATS, CSV_THOUSANDS_SEPARATORS} from '../parsers/csv-layout';
-import type {ColumnHint} from '../parsers/table-mask';
-import type {TableSample} from '../parsers/table-sample';
+import {CSV_DATE_FORMATS, CSV_THOUSANDS_SEPARATORS} from '../parsers/tables/csv-layout';
+import type {ColumnHint} from '../parsers/tables/table-mask';
+import type {TableSample} from '../parsers/tables/table-sample';
 
 export const LAYOUT_MAPPER_INSTRUCTIONS = [
 	'You work out which column of a bank statement table holds what, so that an app can read the file.',

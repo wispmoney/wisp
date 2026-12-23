@@ -8,10 +8,10 @@ import {
 	layoutAnswerSchema,
 	toMapperInput,
 } from '@modules/file-import/mapper/layout-mapper.contract';
-import {validateCsvLayout} from '@modules/file-import/parsers/csv-layout';
-import {readCsvLayout} from '@modules/file-import/parsers/csv-layout-reader';
 import type {NormalizedRow, NormalizedStatement} from '@modules/file-import/parsers/parse-result';
-import {TableSample, sampleTable} from '@modules/file-import/parsers/table-sample';
+import {validateCsvLayout} from '@modules/file-import/parsers/tables/csv-layout';
+import {readCsvLayout} from '@modules/file-import/parsers/tables/csv-layout-reader';
+import {TableSample, sampleTable} from '@modules/file-import/parsers/tables/table-sample';
 
 import {filesWispReads} from '../utils/import-files';
 

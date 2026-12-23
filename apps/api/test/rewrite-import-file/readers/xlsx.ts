@@ -1,4 +1,4 @@
-import {readZipEntries} from '@modules/file-import/parsers/zip-reader';
+import {readZipEntries} from '@modules/file-import/parsers/containers/zip-reader';
 
 import {createZip} from '../../fixtures/statement-file.fixture';
 import {digitsOf, isLong} from '../personal-values';

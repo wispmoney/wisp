@@ -1,7 +1,7 @@
 import {EXAMPLE_IBAN} from '../../../../../test/fixtures/statement-file.fixture';
-import {CsvLayout} from '../parsers/csv-layout';
 import {MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
 import {ParseRefusal} from '../parsers/parse-result';
+import {CsvLayout} from '../parsers/tables/csv-layout';
 import {validateParseOutput, validatePreviewOutput, validateSampleOutput} from './validate-parse-output';
 
 const row = (overrides: Record<string, unknown> = {}) => ({

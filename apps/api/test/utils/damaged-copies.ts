@@ -1,4 +1,4 @@
-import {isZip, readZipEntries} from '@modules/file-import/parsers/zip-reader';
+import {isZip, readZipEntries} from '@modules/file-import/parsers/containers/zip-reader';
 
 import {createZip} from '../fixtures/statement-file.fixture';
 import {ExpectedStatement, ReadImportFile} from './import-files';

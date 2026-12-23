@@ -1,6 +1,6 @@
 import {Injectable} from '@nestjs/common';
 
-import {CsvLayout} from '../parsers/csv-layout';
+import {CsvLayout} from '../parsers/tables/csv-layout';
 import {
 	ParseOutcome,
 	PreviewOutcome,

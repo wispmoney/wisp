@@ -3,8 +3,8 @@ import {join} from 'node:path';
 import {createDeflateRaw} from 'node:zlib';
 
 import {camt053, createWorkbook, createZip} from '../../../../../test/fixtures/statement-file.fixture';
-import {CsvLayout} from '../parsers/csv-layout';
 import {MAX_ARCHIVE_UNPACKED_BYTES, MAX_FILE_BYTES, MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
+import {CsvLayout} from '../parsers/tables/csv-layout';
 import {PARSE_MEMORY_LIMIT_MB, parseChildArgs, parseInChild} from './parse-runner';
 
 jest.setTimeout(30_000);

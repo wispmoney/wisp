@@ -2,10 +2,10 @@ import {ANSWER, lines, propose} from '../../../../test/fixtures/proposed-layout.
 import {statementFile} from '../../../../test/utils/import-files';
 import {MAX_SAVED_LAYOUTS, MAX_SAVED_LAYOUT_BYTES, buildLayout} from './bank-import-layout.service';
 import {LayoutAnswer, layoutAnswerSchema} from './mapper/layout-mapper.contract';
-import {validateCsvLayout} from './parsers/csv-layout';
-import {readCsvLayout} from './parsers/csv-layout-reader';
 import {parseFile} from './parsers/parse-file';
-import {sampleTable} from './parsers/table-sample';
+import {validateCsvLayout} from './parsers/tables/csv-layout';
+import {readCsvLayout} from './parsers/tables/csv-layout-reader';
+import {sampleTable} from './parsers/tables/table-sample';
 import {MAX_REQUEST_BYTES} from './runner/parse-runner.protocol';
 
 const rowsOf = (proposed: ReturnType<typeof propose>) =>
