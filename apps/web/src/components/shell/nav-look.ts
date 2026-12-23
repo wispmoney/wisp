@@ -12,8 +12,8 @@ export const NAV_ITEM = cn(
   'transition-[color,scale,opacity] duration-press hit-area press hover:text-action',
   'max-wide:h-tab max-wide:flex-col max-wide:gap-0.5 max-wide:rounded-tab max-wide:text-tab max-wide:[--text-tab:var(--text-tab-fit)] max-wide:focus-visible:z-10 max-wide:focus-visible:after:z-10',
   'wide:h-full wide:focus-inside wide:hit-side wide:gap-2 wide:rounded-focus wide:text-nav wide:text-ink-soft',
-  'aria-[current=page]:text-action max-wide:aria-[current=page]:bg-tab-current max-wide:aria-[current=page]:font-current',
-  'wide:aria-[current=page]:before:absolute wide:aria-[current=page]:before:inset-x-0 wide:aria-[current=page]:before:-bottom-px wide:aria-[current=page]:before:h-0.5 wide:aria-[current=page]:before:rounded-xs wide:aria-[current=page]:before:bg-action wide:forced-colors:aria-[current=page]:before:bg-forced-edge',
+  'aria-[current=page]:text-action max-wide:aria-[current=page]:bg-tab-current max-wide:aria-[current=page]:font-current max-wide:forced-colors:aria-[current=page]:border max-wide:forced-colors:aria-[current=page]:border-forced-edge',
+  'wide:aria-[current=page]:before:absolute wide:aria-[current=page]:before:inset-x-0 wide:aria-[current=page]:before:-bottom-px wide:aria-[current=page]:before:h-0.5 wide:aria-[current=page]:before:rounded-xs wide:aria-[current=page]:before:bg-action wide:forced-colors:aria-[current=page]:before:h-1 wide:forced-colors:aria-[current=page]:before:bg-forced-edge',
 );
 
 export const PROFILE = cn(
@@ -23,4 +23,4 @@ export const PROFILE = cn(
 );
 
 export const PROFILE_MARK =
-  'absolute inset-x-0 -bottom-[calc((var(--spacing-mast)-var(--spacing-avatar))/2+1px)] hidden h-0.5 rounded-xs bg-action wide:in-aria-[current=page]:block forced-colors:bg-forced-edge';
+  'absolute inset-x-0 -bottom-[calc((var(--spacing-mast)-var(--spacing-avatar))/2+1px)] hidden h-0.5 rounded-xs bg-action wide:in-aria-[current=page]:block forced-colors:h-1 forced-colors:bg-forced-edge';

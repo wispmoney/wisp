@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 import type {BankTransactionOwnTransferUpdate} from '@wisp/contracts';
 
 import {API_URL, APP_ORIGIN_HEADERS, expect, test} from '../../fixtures';
+import {recordAnnouncements} from '../../utils/accessibility';
 import {errorReply, holdRequests, rateLimited} from '../../utils/api-mocks';
 import {tabTo} from '../../utils/keyboard';
 import {
@@ -126,9 +127,11 @@ for (const {outcome, prepare, text, afterRefresh, category} of [
     await details.button('Update 2 transactions').click();
     await expect(details.message).toHaveText("Saved. Couldn't refresh the rest.");
     await prepare(page, ids[1]);
+    const announced = await recordAnnouncements(details.root.getByRole('status'));
     await details.undo.click();
     const both = `${text} Couldn't refresh the rest.`;
     await expect(details.message).toHaveText(both);
+    expect((await announced())[0]).toBe('Undoing…');
     await expect(details.root.getByRole('status')).toHaveText(both);
     await expect(details.undo).toBeHidden();
     await atLargeText(page, async () =>

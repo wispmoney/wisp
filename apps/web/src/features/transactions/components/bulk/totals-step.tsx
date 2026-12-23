@@ -54,7 +54,7 @@ export function BulkTotalsStep({
   const {rowAccount} = useActiveBankAccounts();
   const canGoEitherWay = mayDifferInTotals(draft);
   const hasMovements = rows.some(({cashFlowTreatment}) => cashFlowTreatment === 'INTERNAL');
-  const change = (
+  const preview = (
     <>
       <div className='grid *:col-start-1 *:row-start-1'>
         {[true, false]
@@ -88,19 +88,19 @@ export function BulkTotalsStep({
       )}
     </>
   );
-  if (!canGoEitherWay) return change;
-  const way = leaveOut ? 'out' : 'in';
+  if (!canGoEitherWay) return preview;
+  const chosen = leaveOut ? 'out' : 'in';
   return (
     <Tabs
       label='In totals'
-      value={way}
+      value={chosen}
       onValueChange={(value) => onChange(value === 'out')}
       items={[
         {value: 'out', label: 'Leave out'},
         {value: 'in', label: 'Count again'},
       ]}
     >
-      <TabPanel value={way}>{change}</TabPanel>
+      <TabPanel value={chosen}>{preview}</TabPanel>
     </Tabs>
   );
 }

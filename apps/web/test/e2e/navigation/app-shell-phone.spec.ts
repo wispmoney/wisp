@@ -138,7 +138,7 @@ for (const {width, at, text} of [
 test.describe('on a touch phone', () => {
   test.use({hasTouch: true, isMobile: true, viewport: {width: 390, height: 844}});
 
-  test('the dock names four pages with the uncategorized count, and sets off the open one', async ({
+  test('the dock names four pages with the uncategorized count, and sets off the open one, also where the browser forces colours', async ({
     page,
     bankData,
   }) => {
@@ -176,6 +176,13 @@ test.describe('on a touch phone', () => {
       fill: 'rgba(0, 0, 0, 0)',
       stroke: '1.85px',
     });
+
+    await page.emulateMedia({forcedColors: 'active'});
+    await expect(item('Home')).toHaveCSS(
+      'border',
+      `1px solid ${await themeColour(page, 'forced-edge')}`,
+    );
+    await expect(item('Trends')).toHaveCSS('border-width', '0px');
   });
 
   for (const {label, url, from} of [

@@ -21,7 +21,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import {type ComponentProps, Fragment, useLayoutEffect, useRef, useState} from 'react';
+import {type ComponentProps, Fragment, useLayoutEffect, useState} from 'react';
 
 import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
@@ -110,10 +110,8 @@ function chartDays({missing = [] as number[], through = 14, usual = true} = {}):
 }
 
 function ChartSpecimen({days, at}: {days: SpendingDay[]; at: number}) {
-  const ref = useRef<HTMLDivElement>(null);
   return (
     <SpendingChart
-      ref={ref}
       days={days}
       at={at}
       currency='EUR'

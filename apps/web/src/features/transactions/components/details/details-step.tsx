@@ -182,10 +182,11 @@ export function DetailsStep({
   const announced = correctionAnnouncement(correction.undo);
   const flash = useFlash(correctionFlash(correction.undo));
   const message = detailsMessage({...correction, online: useIsOnline(), hint});
+  const undoing = correction.undo.kind === 'undoing';
   return (
     <>
       <p role='status' className='sr-only'>
-        {message ? messageText(message) : announced}
+        {message && !undoing ? messageText(message) : announced}
       </p>
       {message && (
         <PinnedMessage

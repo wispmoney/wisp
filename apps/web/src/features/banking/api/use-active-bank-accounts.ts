@@ -11,6 +11,7 @@ export type ActiveBankAccount = {
   id: string;
   name: string;
   bankName: string | null;
+  currency: string;
 };
 
 type NamedByAccount = Pick<BankTransaction, 'bankAccountId'> &
@@ -33,7 +34,7 @@ export const useActiveBankAccounts = () => {
       (bankConnections ?? [])
         .flatMap(({bankAccounts}) => bankAccounts)
         .filter(({isActive}) => isActive)
-        .map(({id, bankName}) => ({id, name: names.get(id)!, bankName})),
+        .map(({id, bankName, currency}) => ({id, name: names.get(id)!, bankName, currency})),
     [bankConnections, names],
   );
 

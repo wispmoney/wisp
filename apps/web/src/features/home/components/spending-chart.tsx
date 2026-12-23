@@ -23,7 +23,7 @@ const SMALLEST_AXIS_CENTS = 150_000;
 type Gesture = {id: number; x: number; y: number; active: boolean; timer: number};
 
 type SpendingChartProps = {
-  ref: RefObject<HTMLDivElement | null>;
+  ref?: RefObject<HTMLDivElement | null>;
   days: SpendingDay[];
   roomFor?: SpendingDay[];
   at: number;
@@ -35,7 +35,7 @@ type SpendingChartProps = {
 };
 
 export function SpendingChart({
-  ref: plot,
+  ref,
   days,
   roomFor = [],
   at,
@@ -47,6 +47,8 @@ export function SpendingChart({
 }: SpendingChartProps) {
   const wide = useWide();
   const ids = useId();
+  const ownPlot = useRef<HTMLDivElement>(null);
+  const plot = ref ?? ownPlot;
   const gesture = useRef<Gesture | null>(null);
   const latest = useRef(onPick);
   useLayoutEffect(() => {
