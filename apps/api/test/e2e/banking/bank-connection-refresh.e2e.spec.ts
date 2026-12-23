@@ -1,4 +1,5 @@
 import {jest} from '@jest/globals';
+import {Logger} from '@nestjs/common';
 import {BANK_CONNECTION_ERROR_MESSAGES, TOO_MANY_REQUESTS_CODE, type TooManyRequestsError} from '@wisp/contracts';
 import {randomUUID} from 'node:crypto';
 
@@ -16,6 +17,7 @@ import {EnableBankingClientError} from '@modules/banking/sync/enable-banking.cli
 import {enableQueuedJobsE2e, getApp} from '../../setup/e2e.setup';
 import {
 	BankProvider,
+	PROVIDER_BANK,
 	answerTransactionPages,
 	connectBank,
 	enableBankProviderHttpE2e,
@@ -25,6 +27,7 @@ import {
 	sampleBalances,
 	sampleTransactions,
 	synchronizeDue,
+	synchronizeFromBrowser,
 } from '../../utils/bank-provider';
 import {BankingRepositories, bankingRepositories} from '../../utils/banking-repositories';
 import {fetchedTransactions} from '../../utils/banking-utils';
@@ -33,7 +36,7 @@ import {runJob} from '../../utils/job-utils';
 import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 import {holdSyncLease, syncLeaseHeld} from '../../utils/sync-lease';
-import {waitFor} from '../../utils/wait-utils';
+import {holdRow, waitFor, waitForLocks} from '../../utils/wait-utils';
 
 enableBankProviderHttpE2e();
 enableQueuedJobsE2e();
@@ -183,6 +186,7 @@ describe('Refreshing a bank connection', () => {
 		expect(await syncRuns.countBy({bankConnection: {id: connection.id}})).toBe(runsBefore);
 		await connectionRows.update(connection.id, {
 			lastSyncedAt: new Date(Date.now() - 5 * 60 * 1000 - 1000),
+			syncRetryCalls: [{kind: 'balances', bankAccountId: bankAccount.id}],
 		});
 		const second = await agent
 			.post(`/bank-connections/${connection.id}/refresh`)
@@ -353,6 +357,96 @@ describe('Refreshing a bank connection', () => {
 		}
 	});
 
+	it('starts no run for a manual refresh whose client disconnects before the run is claimed', async () => {
+		const {owner, connection, crashedRunId} = await crashedSync();
+		const before = await connectionRows.findOneByOrFail({id: connection.id});
+
+		await expect(synchronizeFromBrowser(owner.id, connection.id, AbortSignal.abort())).rejects.toMatchObject({
+			status: 408,
+			code: 'sync_failed',
+		});
+		expect(provider.getAspsps).not.toHaveBeenCalled();
+
+		const client = new AbortController();
+		provider.getAspsps.mockImplementationOnce(async () => {
+			client.abort();
+			return [{...PROVIDER_BANK, maximumConsentValiditySeconds: 86_400}];
+		});
+		await expect(synchronizeFromBrowser(owner.id, connection.id, client.signal)).rejects.toMatchObject({
+			status: 408,
+			code: 'sync_failed',
+		});
+
+		expect(client.signal.aborted).toBe(true);
+		expect(await connectionRows.findOneByOrFail({id: connection.id})).toEqual(before);
+		expect(await syncRuns.findBy({bankConnection: {id: connection.id}})).toEqual([
+			expect.objectContaining({id: crashedRunId, status: 'RUNNING'}),
+		]);
+		expect(provider.getSessionAccounts).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		{failure: null, refused: {status: 408, code: 'sync_failed'}},
+		{failure: new Error('database read failed'), refused: {status: 500, code: 'sync_not_saved'}},
+	])(
+		'restores the schedule without asking the bank when the client disconnects as the run is claimed (then: $failure)',
+		async ({failure, refused}) => {
+			const {owner, connection} = await connectBank(provider);
+			const nextSyncAt = new Date(Date.now() + 6 * 60 * 60 * 1000);
+			await connectionRows.update(connection.id, {nextSyncAt, syncStatus: 'SUCCEEDED'});
+			const client = new AbortController();
+			if (failure) {
+				jest.spyOn(accountRows, 'find').mockImplementationOnce(async () => {
+					client.abort();
+					throw failure;
+				});
+			} else {
+				const update = connectionRows.update.bind(connectionRows);
+				jest.spyOn(connectionRows, 'update').mockImplementationOnce(async (...claim) => {
+					const claimed = await update(...claim);
+					client.abort();
+					return claimed;
+				});
+			}
+			const warn = jest.spyOn(Logger.prototype, 'warn');
+
+			await expect(synchronizeFromBrowser(owner.id, connection.id, client.signal)).rejects.toMatchObject(refused);
+
+			expect(await connectionRows.findOneByOrFail({id: connection.id})).toMatchObject({
+				nextSyncAt,
+				syncStatus: 'SUCCEEDED',
+				syncStartedAt: null,
+				syncFailureCount: 0,
+			});
+			expect(await syncRuns.countBy({bankConnection: {id: connection.id}})).toBe(0);
+			expect(provider.getSessionAccounts).not.toHaveBeenCalled();
+			expect(warn).not.toHaveBeenCalled();
+		},
+	);
+
+	it('saves a manual refresh whose client disconnects while the run is written', async () => {
+		const {owner, connection, bankAccount} = await connectBank(provider);
+		const dataSource = connectionRows.manager.connection;
+		const client = new AbortController();
+		let releaseConnection = async () => {};
+		provider.getAccountTransactions.mockImplementationOnce(async () => {
+			releaseConnection = await holdRow(dataSource, 'bank_connections', connection.id);
+			return fetchedTransactions(sampleTransactions('disconnected-late'));
+		});
+
+		const refresh = synchronizeFromBrowser(owner.id, connection.id, client.signal).catch((error: unknown) => error);
+		try {
+			await waitForLocks(dataSource, 1);
+			client.abort();
+		} finally {
+			await releaseConnection();
+		}
+
+		expect(await refresh).toMatchObject({status: 'SUCCEEDED', transactionsAdded: 5});
+		expect(await transactionRows.countBy({bankAccountId: bankAccount.id})).toBe(5);
+		expect(await connectionRows.findOneByOrFail({id: connection.id})).toMatchObject({syncStatus: 'SUCCEEDED'});
+	});
+
 	it('returns provider cooldown metadata and refuses manual refresh during Retry-After', async () => {
 		const {agent, connection} = await connectBank(provider);
 		provider.getAccountBalances.mockResolvedValue(sampleBalances());
@@ -447,6 +541,9 @@ describe('Refreshing a bank connection', () => {
 				await agent.delete(`/bank-connections/${connection.id}`).send({confirmation: 'DELETE'}).expect(409);
 				expect(provider.getAccountTransactions).toHaveBeenCalledTimes(1);
 				expect(provider.getAccountTransactions.mock.calls[0]).toHaveLength(providerArguments);
+				expect(await syncRuns.findBy({bankConnection: {id: connection.id}})).toEqual([
+					expect.objectContaining({status: 'RUNNING', finishedAt: null}),
+				]);
 				releaseProvider();
 				expect(await active).toMatchObject({status: 'SUCCEEDED', finishedAt: expect.anything()});
 				expect(await syncRuns.countBy({bankConnection: {id: connection.id}})).toBe(1);
