@@ -146,7 +146,7 @@ describe('Own transfers in the transaction list', () => {
 			ownTransferOverride: 'UNMARKED',
 			cashFlowTreatment: 'EXPENSE',
 			category: null,
-			categoryStatus: 'PENDING',
+			categoryStatus: 'SKIPPED',
 			categorySource: null,
 		});
 		expect((await read(agent, incoming)).ownTransfer).toEqual({evidence: 'NAME', counterpart: null});

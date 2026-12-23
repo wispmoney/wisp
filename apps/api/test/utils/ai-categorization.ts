@@ -13,7 +13,7 @@ import {CategorizationScheduler} from '@modules/banking/categorization/categoriz
 import {BankSyncCapabilityService} from '@modules/banking/connections/bank-sync-capability.service';
 
 import {type CamtEntry, camt053} from '../fixtures/statement-file.fixture';
-import {getApp} from '../setup/e2e.setup';
+import {enableAiCategorizationE2e, getApp} from '../setup/e2e.setup';
 import {importFile} from './import-utils';
 import type {JobRef} from './job-utils';
 
@@ -28,6 +28,11 @@ export function categorizeJob(transactionIds: readonly string[]): JobRef {
 		job: CATEGORIZE_BANK_TRANSACTIONS_JOB,
 		data: {transactionIds},
 	};
+}
+
+export function holdAiCategorizationE2e(): void {
+	enableAiCategorizationE2e();
+	beforeAll(() => getApp().get<Queue>(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE)).pause());
 }
 
 export async function withoutSending<T>(

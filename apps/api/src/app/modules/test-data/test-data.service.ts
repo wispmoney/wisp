@@ -69,6 +69,8 @@ export class TestDataService {
 			await this.storeMerchantIdentification(ownerId, transactionIds, rows);
 		}
 		await this.derivedDataRefresh.refresh(ownerId, change);
+		for (const {input, transactionIds} of accounts)
+			await this.restoreUnfinishedCategorization(ownerId, transactionIds, input.transactions ?? []);
 		for (const created of accounts) await this.applyOwnerActions(ownerId, connection, created);
 		await this.amountConversion.convertOwner(ownerId);
 
@@ -191,23 +193,20 @@ export class TestDataService {
 		ownerId: Account['id'],
 		rows: Array<{id: string; row: TestBankTransactionInput}>,
 	): Promise<void> {
-		const groups = new Map<string, {values: CategoryFieldsUpdate; ids: string[]}>();
-		for (const {id, row} of rows) {
-			if (row.categorySource === 'MANUAL') continue;
-			const values: CategoryFieldsUpdate = definedValues({
-				category: row.category,
-				categoryStatus: row.categoryStatus,
-				categorySource: row.categorySource,
-				categorySuggestions: row.categorySuggestions,
-				categoryWaitingUntil: row.categoryWaitingUntil,
-			});
-			if (Object.keys(values).length === 0) continue;
-			const key = JSON.stringify(values);
-			const group = groups.get(key) ?? {values, ids: []};
-			group.ids.push(id);
-			groups.set(key, group);
-		}
-		for (const {values, ids} of groups.values()) {
+		const results = rows.map(({id, row}) => ({
+			id,
+			values:
+				row.categorySource === 'MANUAL'
+					? {}
+					: definedValues({
+							category: row.category,
+							categoryStatus: row.categoryStatus,
+							categorySource: row.categorySource,
+							categorySuggestions: row.categorySuggestions,
+							categoryWaitingUntil: row.categoryWaitingUntil,
+						}),
+		}));
+		for (const {values, ids} of groupedByValues(results.filter(({values}) => Object.keys(values).length > 0))) {
 			await this.dataSource
 				.createQueryBuilder()
 				.update(BankTransaction)
@@ -221,6 +220,27 @@ export class TestDataService {
 				.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
 				.execute();
 		}
+	}
+
+	// apps/api/docs/e2e-and-seeding.md, "Web E2E against this API": a row keeps the unfinished state its test asked for.
+	private async restoreUnfinishedCategorization(
+		ownerId: Account['id'],
+		transactionIds: readonly string[],
+		rows: readonly TestBankTransactionInput[],
+	): Promise<void> {
+		const requested = rows.map(({categoryStatus = 'PENDING', categoryWaitingUntil = null}, index) => ({
+			id: transactionIds[index],
+			values: {categoryStatus, categoryWaitingUntil},
+		}));
+		for (const {values, ids} of groupedByValues(requested))
+			await this.dataSource
+				.createQueryBuilder()
+				.update(BankTransaction)
+				.set(values)
+				.whereInIds(ids)
+				.andWhere('"categoryStatus" = :skippedStatus', {skippedStatus: 'SKIPPED'})
+				.andWhere(ownedBankAccountSql(':ownerId'), {ownerId})
+				.execute();
 	}
 
 	private async storeMerchantIdentification(
@@ -310,6 +330,19 @@ export class TestDataService {
 			}
 		}
 	}
+}
+
+function groupedByValues(
+	rows: ReadonlyArray<{id: string; values: CategoryFieldsUpdate}>,
+): Array<{values: CategoryFieldsUpdate; ids: string[]}> {
+	const groups = new Map<string, {values: CategoryFieldsUpdate; ids: string[]}>();
+	for (const {id, values} of rows) {
+		const key = JSON.stringify(values);
+		const group = groups.get(key) ?? {values, ids: []};
+		group.ids.push(id);
+		groups.set(key, group);
+	}
+	return [...groups.values()];
 }
 
 function createSyncRun(

@@ -13,6 +13,7 @@ import type {EnableBankingTransaction} from '@modules/banking/sync/enable-bankin
 
 import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e} from '../../setup/e2e.setup';
+import {holdAiCategorizationE2e} from '../../utils/ai-categorization';
 import {BankProvider, connectBank, mockBankProvider, synchronizeDue} from '../../utils/bank-provider';
 import {bankRow, rowVersions} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
@@ -22,6 +23,7 @@ import {runJob} from '../../utils/job-utils';
 import {createOwner, storeBankData} from '../../utils/owner';
 
 enableFileImportE2e();
+holdAiCategorizationE2e();
 
 type Row = Partial<TestBankTransactionInput>;
 

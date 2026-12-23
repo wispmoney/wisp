@@ -117,7 +117,7 @@ describe('Test-mode bank data', () => {
 		});
 	});
 
-	it('stores the same accounts, balances, rows, own transfers and coverage as a bank sync of the same fetch', async () => {
+	it('stores the same accounts, balances, rows, own transfers and coverage as a bank sync of the same fetch, with rows still waiting for a category', async () => {
 		const today = new Date().toISOString().slice(0, 10);
 		const current = '2026-08-24';
 		const caller = await createVerifiedAccount(app.getHttpServer(), MAILPIT_API_URL);
@@ -265,10 +265,19 @@ describe('Test-mode bank data', () => {
 			const {transactions} = (await agent.get('/bank-transactions').expect(200)).body as BankTransactionsResponse;
 			const coverage = (await agent.get(`/bank-connections/coverage?asOf=${today}`).expect(200))
 				.body as DataCoverage;
-			return withoutIdsAndTimes({bankAccounts: bankAccounts as BankAccount[], transactions, coverage});
+			const stillWaiting = transactions.map((row) =>
+				row.categoryStatus === 'SKIPPED' ? {...row, categoryStatus: 'PENDING'} : row,
+			);
+			return withoutIdsAndTimes({
+				bankAccounts: bankAccounts as BankAccount[],
+				transactions: stillWaiting,
+				coverage,
+			});
 		};
 		const fromRoute = await stored(caller);
 		expect(fromRoute).toEqual(await stored(synced));
+		const {body: counts} = await caller.agent.get('/bank-transactions/review-counts').expect(200);
+		expect(counts).toMatchObject({categorizing: 2, uncategorized: 0});
 		expect(fromRoute).toMatchObject({
 			bankAccounts: [expect.objectContaining({currentBalanceAmount: '250.00000000'}), expect.anything()],
 			transactions: expect.arrayContaining([
