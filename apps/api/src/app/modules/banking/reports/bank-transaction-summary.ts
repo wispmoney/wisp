@@ -103,7 +103,7 @@ function periodStart(value: string, interval: BalanceTrendInterval, calendar: Ca
 	return interval === 'day' ? value : calendarGrid(interval, calendar).startOf(value);
 }
 
-function nextPeriodStart(start: string, interval: BalanceTrendInterval, calendar: Calendar = CALENDAR_MONTHS): string {
+function nextPeriodStart(start: string, interval: BalanceTrendInterval, calendar: Calendar): string {
 	return interval === 'day' ? addDays(start, 1) : calendarGrid(interval, calendar).next(start);
 }
 
