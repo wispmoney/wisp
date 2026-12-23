@@ -110,10 +110,10 @@
 					"currency": "EUR",
 					"balanceAfter": "281209.30",
 					"bankReference": "G006892",
-					"counterpartyName": "KIOSKTORGET AB SE7630000000048678546251",
-					"counterpartyIban": null,
+					"counterpartyName": "KIOSKTORGET AB",
+					"counterpartyIban": "SE7630000000048678546251",
 					"remittanceInformation": "6682 4822",
-					"description": "6682 4822 KIOSKTORGET AB SE7630000000048678546251 SHA EUR3936,//BENB/NDEASESS",
+					"description": "6682 4822 KIOSKTORGET AB SE7630000000048678546251 SHA EUR3936,",
 					"bankTransactionCode": null,
 					"bankTransactionSubCode": null,
 					"referenceNumber": "PU86358758488081"

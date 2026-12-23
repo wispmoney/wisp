@@ -188,6 +188,62 @@ describe('parseMt940', () => {
 			},
 		},
 		{
+			name: 'SWIFT /BENM/name?IBAN on a debit, the IBAN wrapped at the line end',
+			debit: true,
+			information: [
+				':86:/REMI/INVOICE 117777/BENM/EXAMPLE AB?SE45500000000583',
+				'98257466/CHGS/SHA/OCMT/EUR10,/BENB/NDEASESS',
+			],
+			expected: {
+				counterpartyName: 'EXAMPLE AB',
+				counterpartyIban: 'SE4550000000058398257466',
+				description: 'INVOICE 117777 EXAMPLE AB?SE4550000000058398257466 SHA EUR10,',
+			},
+		},
+		{
+			name: 'SWIFT /BENM/name IBAN on a debit, a space standing for the line break',
+			debit: true,
+			information: [
+				':86:/REMI/INVOICE 117777',
+				'/BENM/EXAMPLE AB SE4550000000058398257466',
+				'/BENB/NDEASESS',
+				'/CHGS/SHA',
+			],
+			expected: {
+				counterpartyName: 'EXAMPLE AB',
+				counterpartyIban: 'SE4550000000058398257466',
+				description: 'INVOICE 117777 EXAMPLE AB SE4550000000058398257466 SHA',
+			},
+		},
+		{
+			name: 'SWIFT /ORDP/name?IBAN on a credit',
+			information: [':86:/ORDP/EXAMPLE AB?SE4550000000058398257466/BENM/56785678'],
+			expected: {counterpartyName: 'EXAMPLE AB', counterpartyIban: 'SE4550000000058398257466'},
+		},
+		{
+			name: 'SWIFT /ORDP/name IBAN on a credit',
+			information: [':86:/ORDP/EXAMPLE AB SE4550000000058398257466/BENM/56785678'],
+			expected: {counterpartyName: 'EXAMPLE AB', counterpartyIban: 'SE4550000000058398257466'},
+		},
+		{
+			name: 'SWIFT /BENM/name number, where a number that is no IBAN stays in the name',
+			debit: true,
+			information: [':86:/REMI/INVOICE 117777/BENM/EXAMPLE AB 617855619'],
+			expected: {counterpartyName: 'EXAMPLE AB 617855619', counterpartyIban: null},
+		},
+		{
+			name: 'SWIFT /IBAN/ and /NAME/ codes before a name and IBAN in /ORDP/',
+			information: [':86:/ORDP/EXAMPLE AB?SE4550000000058398257466/IBAN/NL20INGB0001234567/NAME/Example Sender'],
+			expected: {counterpartyName: 'Example Sender', counterpartyIban: 'NL20INGB0001234567'},
+		},
+		{
+			name: 'a SWIFT /CNTP/ code before a name and IBAN in /ORDP/',
+			information: [
+				':86:/ORDP/EXAMPLE AB?SE4550000000058398257466/CNTP/NL20INGB0001234567/INGBNL2A/Example Sender/',
+			],
+			expected: {counterpartyName: 'Example Sender', counterpartyIban: 'NL20INGB0001234567'},
+		},
+		{
 			name: 'two :86: fields, the second with ~nn subfields',
 			information: [':86:303', ':86:303~00B303PRZELEW WEWNETRZNY~20ZASILENIE RACHUNKU~32EXAMPLE PAYEE'],
 			expected: {

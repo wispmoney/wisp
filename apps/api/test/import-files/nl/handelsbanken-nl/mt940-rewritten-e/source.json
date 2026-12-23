@@ -14,5 +14,5 @@
 	"licence": null,
 	"originalSha256": "a59c2c956d657293fc6f661ea0f6d14c35ace7ef04c40d8f974e56129bb0d491",
 	"repair": null,
-	"note": "The bank's own MT940E example, with its placeholder names: plain lines on credits, codes between slashes on debits, `?` for a line break. Wisp leaves the code `/BENB/` in the description of row 6."
+	"note": "The bank's own MT940E example, with its placeholder names: plain lines on credits, codes between slashes on debits, `?` for a line break. Row 6 names the payee's bank by the code `/BENB/`."
 }
