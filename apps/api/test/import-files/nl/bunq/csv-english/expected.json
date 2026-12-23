@@ -1,0 +1,51 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "bunq-en",
+			"accountIban": "NL86BUNQ2000000001",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-03-05",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-8.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Service",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "EXAMPLE SERVICE 10.00 USD, 1 USD = 0.80000 EUR",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-05",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "8.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Service",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Refund: EXAMPLE SERVICE 1 USD = 0.80000 EUR",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

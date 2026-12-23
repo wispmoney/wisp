@@ -1,0 +1,18 @@
+{
+	"bank": "aib",
+	"format": "csv",
+	"exportYear": "2025 and 2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/jasperfordesq-ai/accounts",
+			"commit": "5900b9fbe21d497d325bf0685e3c170570968b55",
+			"path": "backend/Accounts.Tests/Fixtures/aib-internet-banking-fy2026-anonymised.csv"
+		}
+	],
+	"licence": "AGPL-3.0 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "A header with spaces after its commas, Debit and Credit Amount, a balance after each row; sort code and account from the published example `IE29AIBK93115212345678`."
+}

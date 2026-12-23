@@ -1,0 +1,20 @@
+{
+	"bank": null,
+	"format": "mt940",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": {
+		"refused": "parse_failed"
+	},
+	"publicSources": [
+		{
+			"link": "https://www.handelsbanken.com/tron/xgpu/info/contents/v1/document/",
+			"commit": null,
+			"path": "72-111418 to 72-111449"
+		}
+	],
+	"licence": "own; none stated (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Written for Wisp: a statement complete up to `:62F:` whose file ends inside the `:64:` closing available balance, as a cut copy of an MT940 export can end; only the `:64:` field's layout comes from a real source, Handelsbanken's MT940 examples; the account is the published example `DE89370400440532013000`."
+}

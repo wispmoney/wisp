@@ -1,16 +1,11 @@
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-
 import {EXAMPLE_IBAN, camt053} from '../../../../../test/fixtures/statement-file.fixture';
+import {statementFile} from '../../../../../test/utils/import-files';
 import {parseCamt053} from './camt053';
 import {parseFile} from './parse-file';
 import {NormalizedRow, ParseRefusal} from './parse-result';
 
 const parse = (xml: string) => parseCamt053(Buffer.from(xml));
-const SWISS_FILE = readFileSync(
-	join(__dirname, '../../../../../test/fixtures/file-import/swiss-zone-dates-camt-synthetic.xml'),
-	'utf8',
-);
+const SWISS_FILE = statementFile('any-bank/camt-zone-dates').toString('utf8');
 
 const counterpartyDetails = (party: 'Cdtr' | 'Dbtr', name: string, iban: string, extra = '') =>
 	`<TxDtls><Refs><EndToEndId>E2E-EXAMPLE</EndToEndId></Refs><RltdPties><${party}><Nm>${name}</Nm></${party}>` +

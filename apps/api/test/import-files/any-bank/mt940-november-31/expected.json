@@ -1,0 +1,39 @@
+{
+	"format": "mt940",
+	"statements": [
+		{
+			"accountIban": "DE89370400440532013000",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": "7",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-11-30",
+				"amount": "100.00"
+			},
+			"closingBalance": {
+				"date": "2026-11-30",
+				"amount": "105.00"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-11-30",
+					"valueDate": "2026-11-30",
+					"transactionDate": null,
+					"amount": "5.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": "105.00",
+					"bankReference": "INT-2026-11",
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Interest November 2026",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

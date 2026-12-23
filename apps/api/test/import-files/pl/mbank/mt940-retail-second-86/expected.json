@@ -1,0 +1,39 @@
+{
+	"format": "mt940",
+	"statements": [
+		{
+			"accountIban": "PL61109010140000071219812874",
+			"accountOtherId": null,
+			"accountCurrency": "PLN",
+			"sequenceNumber": "6",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-11-02",
+				"amount": "100.00"
+			},
+			"closingBalance": {
+				"date": "2026-11-02",
+				"amount": "90.00"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-11-02",
+					"valueDate": "2026-11-02",
+					"transactionDate": null,
+					"amount": "-10.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "PLN",
+					"balanceAfter": "90.00",
+					"bankReference": null,
+					"counterpartyName": "EXAMPLE PAYEE NAME",
+					"counterpartyIban": null,
+					"remittanceInformation": "ZASILENIE RACHUNKU",
+					"description": "303 B303PRZELEW WEWNETRZNY WYCH ZASILENIE RACHUNKU",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": "00000000001"
+				}
+			]
+		}
+	]
+}

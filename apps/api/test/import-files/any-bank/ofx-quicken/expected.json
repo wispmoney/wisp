@@ -1,0 +1,80 @@
+{
+	"format": "ofx",
+	"statements": [
+		{
+			"layout": null,
+			"accountIban": null,
+			"accountOtherId": "000000000 00000 00-00001",
+			"accountCurrency": "CAD",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-03-09",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-1.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "CAD",
+					"balanceAfter": null,
+					"bankReference": "EX-QFX-0001",
+					"counterpartyName": "000000000000000",
+					"counterpartyIban": null,
+					"remittanceInformation": "PREAUTHORIZED DEBIT;EXAMPLE POWER & LIGHT;Electronic Funds Transfer",
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-01",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-2.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "CAD",
+					"balanceAfter": null,
+					"bankReference": "EX-QFX-0002",
+					"counterpartyName": "EXAMPLE &lt;PAYMENT&gt;",
+					"counterpartyIban": null,
+					"remittanceInformation": "PREAUTHORIZED DEBIT",
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		},
+		{
+			"layout": null,
+			"accountIban": null,
+			"accountOtherId": "000000000 00000 00-00002",
+			"accountCurrency": "CAD",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-03-31",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "0.42",
+					"creditDebitIndicator": "CRDT",
+					"currency": "CAD",
+					"balanceAfter": null,
+					"bankReference": "EX-QFX-0003",
+					"counterpartyName": "INTEREST",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": null,
+					"bankTransactionCode": "INT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

@@ -18,12 +18,7 @@ export const ONE_OFF_PURCHASES_DEFAULT_LIMIT = 3;
 export const ONE_OFF_PURCHASES_MAX_LIMIT = 50;
 
 /** `GET /bank-transactions/one-off-purchases` query. */
-export type OneOffPurchasesQuery = {
-	interval: PeriodInterval;
-	/** Any day in the period; the first day of a custom range. */
-	period: string;
-	/** The last day of a custom range, on or after `period`; only with `custom`. */
-	to?: string;
+export type OneOffPurchasesQuery = ReportPeriodQuery & {
 	/** The client's local date; a running period counts through this day. */
 	asOf: string;
 	limit?: number;

@@ -1,0 +1,23 @@
+{
+	"bank": "ing-de",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee",
+			"commit": "dab9f4745487f5769641bf54a82733c80221747b",
+			"path": "vorlagen/bank-csv/ing.csv"
+		},
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee",
+			"commit": "dab9f4745487f5769641bf54a82733c80221747b",
+			"path": "vorlagen/bank-csv/ing-mit-saldo.csv"
+		}
+	],
+	"licence": "AGPL-3.0 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "ING Umsatzanzeige: the account's IBAN among the lines above the table, with or without a `Saldo` line; the account is the published example `DE89370400440532013000`."
+}

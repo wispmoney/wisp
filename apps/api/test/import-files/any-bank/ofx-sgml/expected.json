@@ -1,0 +1,71 @@
+{
+	"format": "ofx",
+	"statements": [
+		{
+			"layout": null,
+			"accountIban": "NL91ABNA0417164300",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": {
+				"date": "2026-03-05",
+				"amount": "1234.56"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": null,
+					"transactionDate": "2026-03-01",
+					"amount": "-12.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "EX-OFX-0001",
+					"counterpartyName": "Café Voorbeeld",
+					"counterpartyIban": null,
+					"remittanceInformation": "Koffie & gebak",
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-03",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "150.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "EX-OFX-0002",
+					"counterpartyName": "Test Persoon",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": null,
+					"bankTransactionCode": "CREDIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-04",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-3.77000",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": "EX-OFX-0003",
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": "Example Shop 1001",
+					"description": null,
+					"bankTransactionCode": "DEBIT",
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

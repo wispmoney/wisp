@@ -1,0 +1,12 @@
+{
+	"bank": "revolut",
+	"format": "csv",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": null,
+	"licence": "none (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Revolut account statement CSV, the shape of the csv case beside it: one statement of a single day whose two rows (an exchange in, a payment out of the same amount) cancel out, listed oldest first as Revolut lists every statement."
+}

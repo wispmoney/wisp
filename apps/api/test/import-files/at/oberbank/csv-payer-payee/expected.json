@@ -1,0 +1,69 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "oberbank-at",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"bank": "Oberbank",
+			"rows": [
+				{
+					"bookingDate": "2026-10-01",
+					"valueDate": "2026-10-01",
+					"transactionDate": null,
+					"amount": "2100.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Employer GmbH",
+					"counterpartyIban": "GB33BUKB20201555555555",
+					"remittanceInformation": null,
+					"description": "Gehalt Example salary",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-03",
+					"valueDate": "2026-10-03",
+					"transactionDate": null,
+					"amount": "-850.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Landlord",
+					"counterpartyIban": "NL91ABNA0417164300",
+					"remittanceInformation": null,
+					"description": "Dauerauftrag Example rent",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-12",
+					"valueDate": "2026-10-12",
+					"transactionDate": null,
+					"amount": "-41.25",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Bezahlung Karte Example Market 1234",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

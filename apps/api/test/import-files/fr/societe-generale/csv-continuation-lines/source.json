@@ -1,0 +1,18 @@
+{
+	"bank": "societe-generale",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/BananaAccounting/Europe",
+			"commit": "5849197a799bd260979f2e845e2340e250c97103",
+			"path": "France/ImportApps/sg_laydernier_import_bank_statement_csv/test/testcases/csv_sg_laydernier_example_format1_20250825.csv"
+		}
+	],
+	"licence": "Apache-2.0 (file headers; facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Account lines above the header, a payment's further text on lines that fill the text column only, the last payment's too; the account is the published example `FR1420041010050500013M02606`."
+}

@@ -1,0 +1,18 @@
+{
+	"bank": "sj-prio",
+	"format": "xlsx",
+	"exportYear": "2024",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/gurkodil/ofxstatement-sjprio",
+			"commit": "e31827dd5c0ffb5ffc58be7f0a7a823f0ebc79ca",
+			"path": "tests/Transaktioner_Mitt SJ Prio Mastercard.xlsx"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Three lines above the header, dates as day numbers, purchases as positive numbers, a total row below the table; the refund is invented."
+}

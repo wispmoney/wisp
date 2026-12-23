@@ -1,0 +1,18 @@
+{
+	"bank": "comdirect",
+	"format": "csv",
+	"exportYear": "2023",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/sercxanto/go-homebank-csv",
+			"commit": "2e7bb27f75b726252425085f92dfa1eebd7b4d76",
+			"path": "pkg/parser/testfiles/comdirect/umsaetze_1234567890_20231006_1804.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "A card payment not booked yet dated `offen` with value date `--`, windows-1252."
+}

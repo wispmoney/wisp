@@ -1,5 +1,6 @@
-import {fixture, lines, propose} from '../../../../test/fixtures/proposed-layout.fixture';
+import {lines, propose} from '../../../../test/fixtures/proposed-layout.fixture';
 import {createWorkbook} from '../../../../test/fixtures/statement-file.fixture';
+import {statementFile} from '../../../../test/utils/import-files';
 import {LayoutAnswer} from './mapper/layout-mapper.contract';
 import {parseFile} from './parsers/parse-file';
 import {sampleTable} from './parsers/table-sample';
@@ -30,7 +31,7 @@ describe('buildLayout', () => {
 		});
 
 		it('reads every field of the rows above the total, a purchase as money out and a refund as money in', () => {
-			const file = fixture('sj-prio-total-row-synthetic.xlsx');
+			const file = statementFile('se/sj-prio/xlsx-total-row');
 			const proposed = propose(file, {...answer, bookingDate: 1, transactionDate: 0});
 			const rows = [
 				row('2026-10-02', '-125.50', 'Example Grocer'),
@@ -101,7 +102,7 @@ describe('buildLayout', () => {
 			{name: 'written whole', last: [46300, '10-06', 'Example Cafe', 'Exampleville', null, 0, 48.3]},
 			{name: 'cut short', last: [46300, null, 'Example Cafe']},
 		])('refuses a file through its saved layout when it ends in a transaction $name, not a total', ({last}) => {
-			const {layout} = propose(fixture('sj-prio-total-row-synthetic.xlsx'), answer);
+			const {layout} = propose(statementFile('se/sj-prio/xlsx-total-row'), answer);
 			const file = createWorkbook([
 				...Array.from({length: layout.skipBefore!}, () => ['Example']),
 				HEADER,
@@ -250,7 +251,7 @@ describe('buildLayout', () => {
 			currency: {column: 6},
 			description: [8, 9],
 		};
-		const file = fixture('livebank-spilling-text-synthetic.csv');
+		const file = statementFile('at/livebank/csv-spilling-text');
 
 		it('reads every field of its rows, the spilled text joined, when proposing the layout and through the saved one', () => {
 			const row = (bookingDate: string, valueDate: string, amount: string, description: string) => ({
@@ -405,7 +406,7 @@ describe('buildLayout', () => {
 			currency: {code: 'EUR'},
 			description: [4],
 		};
-		const file = fixture('bancoposta-balance-lines-synthetic.csv');
+		const file = statementFile('it/bancoposta/csv-balance-lines');
 
 		it('proposes the rows between them', () => {
 			const proposed = propose(file, answer);

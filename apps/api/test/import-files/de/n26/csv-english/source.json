@@ -1,0 +1,23 @@
+{
+	"bank": "n26",
+	"format": "csv",
+	"exportYear": "2017 and 2024",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "test/test-data/20171001-20171106.csv"
+		},
+		{
+			"link": "https://github.com/reubano/csv2ofx",
+			"commit": "ee5b8c0834dc37f649f95fec37f2ee2773de9c69",
+			"path": "data/test/n26-fr.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "English headers. The sources and years are those of the German and the English case together: bank2ynab's file has the German headers, csv2ofx's the English ones."
+}

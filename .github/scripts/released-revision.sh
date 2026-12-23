@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 repo=$1 tag=$2
-token=$(curl -fsS -m 30 "https://ghcr.io/token?scope=repository:$repo:pull" | jq -r .token)
-get() { curl -fsSL -m 30 -H "Authorization: Bearer $token" -H "Accept: $2" "https://ghcr.io/v2/$repo/$1"; }
-accept='application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'
-code=$(curl -sS -m 30 -o /dev/null -w '%{http_code}' -I -H "Authorization: Bearer $token" -H "Accept: $accept" "https://ghcr.io/v2/$repo/manifests/$tag")
+# shellcheck source=.github/scripts/ghcr.sh
+source "$(dirname -- "$0")/ghcr.sh"
+ghcr_login "$repo"
+code=$(ghcr_manifest "$tag" -sS -o /dev/null -w '%{http_code}' -I)
 if [[ $code == 404 ]]; then
     echo "$repo:$tag does not exist" >&2
     exit 3
 fi
-manifest=$(get "manifests/$tag" "$accept")
+manifest=$(ghcr_manifest "$tag" -fsSL)
 if jq -e '.manifests' <<<"$manifest" >/dev/null; then
     digest=$(jq -r '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64")][0].digest' <<<"$manifest")
-    manifest=$(get "manifests/$digest" "$accept")
+    manifest=$(ghcr_manifest "$digest" -fsSL)
 fi
-get "blobs/$(jq -r .config.digest <<<"$manifest")" 'application/json' | jq -r '.config.Labels["org.opencontainers.image.revision"] // empty'
+ghcr_get "blobs/$(jq -r .config.digest <<<"$manifest")" 'application/json' -fsSL | jq -r '.config.Labels["org.opencontainers.image.revision"] // empty'

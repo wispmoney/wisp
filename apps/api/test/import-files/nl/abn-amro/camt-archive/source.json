@@ -1,0 +1,12 @@
+{
+	"bank": "abn-amro",
+	"format": "camt053",
+	"exportYear": null,
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": null,
+	"licence": null,
+	"originalSha256": null,
+	"repair": null,
+	"note": "A ZIP archive of the CAMT.053 files of 2, 3 and 4 March 2026, byte for byte."
+}

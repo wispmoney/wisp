@@ -1,13 +1,8 @@
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-
 import {buildLayout, mappingOf} from '@modules/file-import/bank-import-layout.service';
 import {LayoutAnswer, layoutAnswerSchema} from '@modules/file-import/mapper/layout-mapper.contract';
 import {validateCsvLayout} from '@modules/file-import/parsers/csv-layout';
 import {readCsvLayout} from '@modules/file-import/parsers/csv-layout-reader';
 import {sampleTable} from '@modules/file-import/parsers/table-sample';
-
-export const fixture = (name: string) => readFileSync(join(__dirname, 'file-import', name));
 
 export const ANSWER: LayoutAnswer = {
 	bankName: null,

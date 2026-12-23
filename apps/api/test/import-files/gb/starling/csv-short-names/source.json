@@ -1,0 +1,18 @@
+{
+	"bank": "starling",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/sanichi/mio",
+			"commit": "f94d37bd2f12fe5dea2a83601e14ecff793d09d1",
+			"path": "spec/files/starling.csv"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "A week of short repeated names."
+}

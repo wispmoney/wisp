@@ -1,0 +1,18 @@
+{
+	"bank": "bnp-paribas-fortis",
+	"format": "csv",
+	"exportYear": "2022",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/jhon287/BNPPF",
+			"commit": "f8514c6bd5ec2f3eab694a6abb50a431172be51c",
+			"path": "tests/csv/BE05123456789012-2022-1.csv"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The French header, UTF-8, amounts with a decimal point and no thousands separator, `Accepté` in `Statut`, an empty `Contrepartie` on a card payment; the refused row (`Refusé`, with a reason) is invented; the account is the published example `BE68539007547034`."
+}

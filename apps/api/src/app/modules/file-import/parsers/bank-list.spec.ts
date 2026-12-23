@@ -1,11 +1,8 @@
 import {BANK_IMPORT_FORMATS, BANK_LIST, OTHER_BANK_EXPORT_TEXT} from '@wisp/contracts';
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
 
+import {filesWispReads, importFileIds, loadImportFile} from '../../../../../test/utils/import-files';
 import {CSV_LAYOUTS} from './csv-layouts';
 import {WISP_EXPORT_LAYOUT} from './wisp-export-layout';
-
-const FIXTURES = join(__dirname, '../../../../../test/fixtures/file-import');
 
 describe('the bank list and the built-in readers', () => {
 	const layoutIds = CSV_LAYOUTS.map(({id}) => id);
@@ -33,24 +30,21 @@ describe('the bank list and the built-in readers', () => {
 		expect(layoutIds.filter((id) => !listed.has(id))).toEqual([WISP_EXPORT_LAYOUT.id]);
 	});
 
-	it('gives every built-in layout a CSV fixture in expected.json, and every CSV fixture a row in SOURCES.md', () => {
-		const expected = JSON.parse(readFileSync(join(FIXTURES, 'expected.json'), 'utf8')) as Record<
-			string,
-			{format: string; statements: {layout?: string | null}[]}
-		>;
-		const sourced = new Set(
-			readFileSync(join(FIXTURES, 'SOURCES.md'), 'utf8')
-				.split('\n')
-				.filter((line) => line.startsWith('| `'))
-				.flatMap((line) => [...line.split('|')[1].matchAll(/`([^`]+)`/g)].map(([, name]) => name)),
-		);
-		const csvFixtures = Object.entries(expected).filter(([, {format}]) => format === 'csv');
+	it('gives every import file a source record that names its bank and how it is read', () => {
+		const problems = importFileIds().flatMap((id) => {
+			try {
+				loadImportFile(id);
+				return [];
+			} catch (error) {
+				return [(error as Error).message];
+			}
+		});
+		expect(problems).toEqual([]);
+	});
 
-		const withoutFixture = layoutIds.filter(
-			(id) => !csvFixtures.some(([, {statements}]) => statements.some(({layout}) => layout === id)),
-		);
-		const unsourced = csvFixtures.map(([name]) => name).filter((name) => !sourced.has(name));
-		expect({withoutFixture, unsourced}).toEqual({withoutFixture: [], unsourced: []});
+	it('gives every built-in layout an import file it reads', () => {
+		const read = new Set(filesWispReads().flatMap(({expected}) => expected.statements.map(({layout}) => layout)));
+		expect(layoutIds.filter((id) => !read.has(id))).toEqual([]);
 	});
 
 	it('names readers only for verified banks', () => {

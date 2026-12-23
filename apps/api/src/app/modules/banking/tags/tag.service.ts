@@ -25,16 +25,8 @@ import {leaveEditedRowsOutOfUndo, lockOwnerCorrections} from '../corrections/cor
 import {tagError} from '../errors/banking.error';
 import {ownedBankAccountSql, ownedTransactionSql} from '../owned-rows-sql';
 import {formatCents} from '../reports/bank-transaction-summary';
-import {periodGrid} from '../reports/calendar';
-import {type Report, compareReportPeriod} from '../reports/report-scope';
-import {
-	type PeriodKeys,
-	type ReportOwner,
-	ReportScopeService,
-	askedPeriod,
-	futurePeriodRefusal,
-	reportCalendar,
-} from '../reports/report-scope.service';
+import type {Report} from '../reports/report-scope';
+import {type PeriodKeys, type ReportOwner, ReportScopeService} from '../reports/report-scope.service';
 import {type ComparedPeriod, addUpSpending, compareSpending} from '../reports/spending-comparison';
 import {
 	SQL_BASE_AMOUNT_CENTS,
@@ -59,26 +51,20 @@ export class TagService {
 
 	async getSpending(
 		owner: ReportingOwner & ReportOwner,
-		{scope, ...own}: PeriodScopable<PeriodSpendingQuery, PeriodKeys>,
+		query: PeriodScopable<PeriodSpendingQuery, PeriodKeys>,
 	): Promise<ScopedTagSpending> {
-		const query = askedPeriod(own, scope);
-		const {period, asOf} = query;
-		const grid = periodGrid(query, reportCalendar(owner, scope));
-		if (grid.startOf(period) > asOf) throw futurePeriodRefusal(scope);
-		const report = await this.reportScopeService.scoped(owner, scope, asOf);
-		const {known, ...compared} = await compareReportPeriod(report, {grid, period, asOf}, (periods) =>
-			this.reportScopeService.findStoredPeriods(owner.id, report, periods),
-		);
-		const {spending, tags, current, earlier} = await this.addUp(owner, compared, report.bankAccountIds);
+		const period = await this.reportScopeService.askedPeriod(owner, query);
+		const compared = await period.compare();
+		const {spending, tags, current, earlier} = await this.addUp(owner, compared, period.bankAccountIds);
 		return {
 			...spending,
-			tagged: known ? spending.tagged : null,
+			tagged: compared.through && spending.tagged,
 			unspentTags: tags.flatMap((tag) => {
 				const byPeriod = earlier.get(tag.id);
 				if (current.get(tag.id) || ![...(byPeriod?.values() ?? [])].some((cents) => cents > 0n)) return [];
 				return [{...toResponse(tag), ...compareSpending(0n, compared.periods, byPeriod)}];
 			}),
-			scope: report.describe({start: compared.start, end: compared.end}, compared.from),
+			scope: period.describe(compared.from),
 		};
 	}
 

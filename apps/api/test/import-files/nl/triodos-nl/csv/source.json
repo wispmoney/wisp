@@ -1,0 +1,28 @@
+{
+	"bank": "triodos-nl",
+	"format": "csv",
+	"exportYear": "2019 to 2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/BananaAccounting/Netherlands/issues/11",
+			"commit": null,
+			"path": null
+		},
+		{
+			"link": "https://github.com/firefly-iii/firefly-iii/issues/4958",
+			"commit": null,
+			"path": null
+		},
+		{
+			"link": "https://github.com/cwverhey/HomeBankCSV",
+			"commit": null,
+			"path": null
+		}
+	],
+	"licence": "none (issues, facts only); MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The headerless test file in BananaAccounting/Netherlands#11; BIC and IBAN in one cell in firefly-iii#4958; the Triodos reader of cwverhey/HomeBankCSV. Not a current export of the bank."
+}

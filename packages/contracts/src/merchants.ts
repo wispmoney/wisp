@@ -6,6 +6,7 @@ import {
 	type BankTransactionCategoryFilterValue,
 } from './categories.js';
 import {
+	type BankTransactionCashFlowQuery,
 	type CashFlowInterval,
 	type ComparedSpending,
 	type PeriodInterval,
@@ -127,12 +128,7 @@ export type MerchantGroup = MerchantGroupListItem & {
 };
 
 /** `GET /merchants/:id/periods` query; the same window rules as cash flow. */
-export type MerchantGroupPeriodsQuery = {
-	interval: CashFlowInterval;
-	from: string;
-	to: string;
-	asOf: string;
-};
+export type MerchantGroupPeriodsQuery = BankTransactionCashFlowQuery;
 
 export type MerchantGroupPeriod = {
 	start: string;
@@ -164,12 +160,7 @@ export type ScopedMerchantGroupPeriod = Omit<MerchantGroupPeriod, 'spent' | 'rec
 	Unknown<Pick<MerchantGroupPeriod, 'spent' | 'received'>>;
 
 /** `GET /merchants/ranking` query. */
-export type MerchantRankingQuery = {
-	interval: PeriodInterval;
-	/** Any day in the ranked period; the first day of a custom range. */
-	period: string;
-	/** The last day of a custom range, on or after `period`; only with `custom`. */
-	to?: string;
+export type MerchantRankingQuery = ReportPeriodQuery & {
 	/** The client's local date, on or after the period's first day. */
 	asOf: string;
 	/** At most this many groups, the most spent at first. */

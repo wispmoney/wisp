@@ -73,7 +73,7 @@ export async function compareReportPeriod(
 	report: Report,
 	{grid, period, asOf}: {grid: PeriodGrid; period: string; asOf: string},
 	findStored: FindStoredPeriods,
-): Promise<ComparedPeriod & {known: boolean}> {
+): Promise<ComparedPeriod> {
 	const start = grid.startOf(period);
 	const end = periodEndIn(grid, start);
 	const counted = report.count({start, end});
@@ -111,8 +111,18 @@ export async function compareReportPeriod(
 		ended: known && through === end && end < asOf,
 		periods,
 		from: earliestStart(start, periods),
-		known,
 	};
+}
+
+export async function lastCountedDay(
+	report: Report,
+	period: {start: string; end: string},
+	findStored: FindStoredPeriods,
+): Promise<string | null> {
+	const counted = report.count(period);
+	const {through, covered} = counted;
+	const stored = through && !covered ? await findStored([{from: period.start, to: through}]) : new Set<string>();
+	return isKnown(counted, stored.has(period.start)) ? through : null;
 }
 
 export async function usualPeriodStarts(
