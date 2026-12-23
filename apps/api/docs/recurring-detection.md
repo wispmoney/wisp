@@ -53,14 +53,14 @@ If two of them compete for the same cycle, the one on time stays and the one tha
 9.99 for a year and then 12.99 is one series with a fixed amount and a price change. Larger steps join (`latestPricePeriod`) when:
 
 - each price holds for at least `minCount` payments, and such prices cover `MIN_REGULAR_GAP_SHARE` of all payments;
-- no two payments are closer together than the rhythm allows: that is two bills, not one;
+- no two payments are closer together than the rhythm allows: that is two bills, not one. A stray extra payment is only left out (`rhythmStream`, next section);
 - the prices don't take turns, and none keeps a different rhythm.
 
-A skipped payment between the two prices doesn't matter, unless the merchant has other payments beside them, such as a second plan. Then prices are matched one by one (`successivePriceChains`): the new price must start one cycle after the old one ends, and only one older and one newer price may fit each other.
+A payment or two skipped between the prices doesn't matter, unless the merchant's other payments are a second plan at a fixed price. Then prices are matched one by one (`successivePriceChains`): the new price must start one cycle after the old one ends, and only one older and one newer price may fit each other.
 
 A price that has only just started joins from its first payment, as long as the payments still read as one run (next section): after a year of 9.99, one payment of 12.99 is already part of the series.
 
-A single payment at another amount can fill a cycle its series would otherwise miss. Beside other payments, a series that changed price takes it only when no other series could and no second payment competes for the cycle (`retainIsolatedPayments`). A longer run on a rhythm can still take it in (next section): with 60.00 every month except July, and 120.00 on 1 July and 200.00 on 3 July, the 120.00 joins.
+A single payment at another amount can fill a cycle its series would otherwise miss. Beside a second plan, a series that changed price takes it only when no other series could and no second payment competes for the cycle (`retainIsolatedPayments`). A longer run on a rhythm can still take it in (next section): with 60.00 every month except July, and 120.00 on 1 July and 200.00 on 3 July, the 120.00 joins.
 
 Payments before a four-weekly price starts, such as a sign-up charge, are dropped unless they are a series by themselves (`qualifiedBillingHistory`).
 

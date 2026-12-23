@@ -637,7 +637,7 @@ function chainByAmount(rows: readonly RecurringCandidate[]): RecurringCandidate[
 	return chains;
 }
 
-// apps/api/docs/recurring-detection.md, "When a price change stays one series": beside other payments, a new price joins
+// apps/api/docs/recurring-detection.md, "When a price change stays one series": beside a second plan, a new price joins
 // only the one price it follows by a cycle.
 function successivePriceChains(
 	chains: readonly RecurringCandidate[][],
