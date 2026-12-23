@@ -868,6 +868,8 @@ export function monthTransactions(
       bankCountry: 'NL',
       bankAccountName: 'Main account',
       bankAccountAlias: null,
+      bankAccountDetails: null,
+      bankAccountType: null,
       bankAccountId: HOME_ACCOUNT_ID,
     } as unknown as BankTransaction;
   });

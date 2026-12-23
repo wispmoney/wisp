@@ -196,7 +196,8 @@ test('filters by bank account and by a booking day typed as its first and last d
         ],
       },
       {
-        alias: 'Secondary spending',
+        name: 'A. Example',
+        details: 'Joint savings',
         transactions: [{amount: '-8.00', bookingDate: '2026-08-24', description: 'Other purchase'}],
       },
     ],
@@ -204,6 +205,15 @@ test('filters by bank account and by a booking day typed as its first and last d
   await page.goto('/transactions');
 
   await filterPanel(page).open('Account');
+  const joint = filterPanel(page).choice('Joint savings');
+  await joint.click();
+  await filterPanel(page).close();
+  await expect(filterChip(page, 'Joint savings')).toBeVisible();
+  await expect(transactionRow(page, COFFEE).root).toBeHidden();
+  await expect(transactionRow(page, 'Other purchase').root).toBeVisible();
+
+  await filterPanel(page).open('Account');
+  await joint.click();
   const daily = filterPanel(page).root.getByRole('button', {name: /Daily spending/});
   await daily.click();
   await expect(daily).toHaveAttribute('aria-pressed', 'true');

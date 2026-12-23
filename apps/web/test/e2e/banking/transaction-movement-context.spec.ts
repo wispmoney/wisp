@@ -22,6 +22,7 @@ type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 const ALPHA = 'Example Alpha Bank';
 const BETA = 'Example Beta Bank';
 const BETA_IBAN = 'NL91ABNA0417164300';
+const SAVINGS = 'Example Owner Savings';
 const ALIAS = 'Example international household spending account';
 const RATE = {
   exchangeRate: '1.149876543210000000',
@@ -54,7 +55,8 @@ async function createExchange(bankData: BankData) {
         transactions: [movement('-80.00', {description: 'Exchanged to USD', ...RATE})],
       },
       {
-        name: 'Example Owner Savings',
+        name: 'Example Owner',
+        details: SAVINGS,
         currency: 'USD',
         transactions: [
           movement('91.99', {description: 'Exchanged to USD', currency: 'USD', ...RATE}),
@@ -86,11 +88,11 @@ async function createOwnTransfer(
     bankCountry: 'NL',
     accounts: [
       {
-        name: 'Example Owner Savings',
+        name: 'Example Owner',
+        details: SAVINGS,
         iban,
         transactions: [movement('80.00', {bookingDate: rows.bookingDate ?? '2026-10-14'})],
       },
-      {name: 'Example Owner Everyday'},
     ],
   });
   return {
@@ -140,14 +142,15 @@ for (const width of [1440, 768, 390, 320]) {
       await expect(logoImage(to)).toHaveJSProperty('naturalWidth', 40);
       await expect(from).toHaveAccessibleName(`From: ${ALIAS}`);
       await expect(from.getByText(`From · ${ALPHA} · EUR`, {exact: true})).toBeVisible();
-      await expect(to.getByText(ALPHA, {exact: true})).toBeVisible();
-      await expect(to.getByText('To · USD', {exact: true})).toBeVisible();
+      const toDetails = to.getByText(`To · ${ALPHA} · USD`, {exact: true});
+      await expect(to.getByText(SAVINGS, {exact: true})).toBeVisible();
+      await expect(toDetails).toBeVisible();
       await expectAligned([
-        [from.getByText(ALIAS, {exact: true}), to.getByText(ALPHA, {exact: true})],
-        [from.getByText(`From · ${ALPHA} · EUR`), to.getByText('To · USD', {exact: true})],
+        [from.getByText(ALIAS, {exact: true}), to.getByText(SAVINGS, {exact: true})],
+        [from.getByText(`From · ${ALPHA} · EUR`), toDetails],
       ]);
       await expect(from.getByText('-€80.00', {exact: true})).toBeVisible();
-      await expect(to).toHaveAccessibleName(`Open the other side: ${ALPHA}, $91.99`);
+      await expect(to).toHaveAccessibleName(`Open the other side: ${SAVINGS}, $91.99`);
       await expect(to).toContainText('$91.99');
       await expectNoHorizontalOverflow(page);
       await to.click();
@@ -183,15 +186,15 @@ for (const width of [1440, 768, 390, 320]) {
       await expect(logoImage(to)).toHaveAttribute('src', logos[BETA]);
       await expect(from).toHaveAccessibleName(`From: ${ALIAS}`);
       await expect(from.getByText(`From · ${ALPHA} · EUR`, {exact: true})).toBeVisible();
-      await expect(to.getByText(BETA, {exact: true})).toBeVisible();
-      const toDetails = to.getByText('To · Example Owner Savings · EUR', {exact: true});
+      await expect(to.getByText(SAVINGS, {exact: true})).toBeVisible();
+      const toDetails = to.getByText(`To · ${BETA} · EUR`, {exact: true});
       await expect(toDetails).toBeVisible();
       await expectAligned([
-        [from.getByText(ALIAS, {exact: true}), to.getByText(BETA, {exact: true})],
+        [from.getByText(ALIAS, {exact: true}), to.getByText(SAVINGS, {exact: true})],
         [from.getByText(`From · ${ALPHA} · EUR`), toDetails],
       ]);
       await expect(panel.getByText(/€80\.00$/)).toHaveCount(0);
-      await expect(to).toHaveAccessibleName(`Open the other side: ${BETA}, €80.00`);
+      await expect(to).toHaveAccessibleName(`Open the other side: ${SAVINGS}, €80.00`);
       await expectNoHorizontalOverflow(page);
       await to.click();
       await expect(page).toHaveURL(new RegExp(`payment=${ids.in}`));
