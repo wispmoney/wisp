@@ -12,6 +12,7 @@ export type Measured = Partial<{
   paddingTop: number;
   paddingLeft: number;
   paddingBottom: number;
+  marginLeft: number;
   marginRight: number;
   backgroundSize: string;
   borderTopWidth: number;
@@ -365,6 +366,11 @@ const figureSizes = FIGURE_SIZES.flatMap(([size, {rest, wide, fitted}]): Expecta
     wide: {fontSize: Math.min(wide, fitted)},
   },
 ]);
+const statLines = ['figure-stat', 'figure-stat-fitted'].map((sample) => ({
+  sample,
+  both: {lineHeight: 25.34},
+  wide: {lineHeight: 22.27},
+}));
 
 export const COMPONENTS: Record<string, Expectation[]> = {
   'Primary button': [
@@ -444,6 +450,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       ...paint('color', ACTION),
     },
     {sample: 'link-text', part: 'svg', both: {width: 16, height: 16}},
+    {
+      sample: 'link-text-wrapped',
+      part: 'svg',
+      both: {width: 16, height: 16, marginLeft: 4},
+      wide: {marginLeft: 6},
+    },
     {sample: 'link-text-hover', both: {textDecorationLine: 'underline'}},
     {
       sample: 'link-text-focus',
@@ -776,6 +788,7 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {width: 176, paddingLeft: 0},
     },
     ...figureSizes,
+    ...statLines,
     {sample: 'figure-line', part: '.figure', both: {width: 148}},
     {sample: 'figure-line-wrapped', part: '.figure', both: {width: 176}},
     {sample: 'figure-column', part: ':scope > :last-child', both: {width: 88}},

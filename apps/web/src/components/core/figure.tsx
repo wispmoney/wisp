@@ -9,7 +9,7 @@ const LOOK = {
   figure:
     'figure-display-even font-display text-figure fit-figure tabular-nums wide:text-figure-wide wide:fit-figure-wide',
   portfolio: 'font-text text-portfolio fit-portfolio tabular-nums',
-  stat: 'font-text text-stat fit-stat tabular-nums',
+  stat: 'font-text text-stat fit-stat leading-stat-line tabular-nums',
   amount: 'font-text text-amount fit-amount tabular-nums',
   meta: 'font-text fit-meta tabular-nums',
   control: 'font-text fit-control tabular-nums',

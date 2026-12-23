@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import {type MouseEvent, type ReactNode, type RefObject, useEffect, useRef, useState} from 'react';
 
-import {Button, TextLink} from '@/components/core/button';
+import {Button, LinkEnd, TextLink} from '@/components/core/button';
 import {Figure, FigureRoom, MoneyWords} from '@/components/core/figure';
 import {HoldRoom} from '@/components/core/hold-room';
 import {Menu, MenuRadioGroup, MenuRadioItem} from '@/components/core/menu';
@@ -283,10 +283,9 @@ function Reading({
             >
               <span>
                 Only {dayLabel(day.date)},{' '}
-                <span className='whitespace-nowrap'>
+                <LinkEnd icon={<ChevronRight aria-hidden />}>
                   <MoneyWords size='link'>{centsMoney(day.only, currency)}</MoneyWords>
-                  <ChevronRight aria-hidden className='ml-link-gap inline align-[-0.19em]' />
-                </span>
+                </LinkEnd>
               </span>
             </TextLink>
           )}
@@ -624,7 +623,7 @@ function Stat({label, icon, value, longest, widest, search}: StatProps) {
         {icon}
         {label}
       </span>
-      <Figure size='stat' longest={longest} className='mt-1.5 leading-stat-line text-ink wide:mt-0'>
+      <Figure size='stat' longest={longest} className='mt-1.5 text-ink wide:mt-0'>
         {value ?? <span className='invisible'>0</span>}
       </Figure>
     </>

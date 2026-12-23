@@ -30,8 +30,7 @@ const DAY = 'absolute top-(--day-space) left-0 text-left font-normal';
 const HEAD = 'text-right font-normal';
 const FIRST_HEAD = cn(HEAD, 'w-max max-w-[calc(100%+(--spacing(7)))] justify-self-end');
 const CELL = '@container text-right font-normal';
-const LINK =
-  'hit-area [--hit-side:--spacing(0.75)] rounded-focus text-action focus-inside hover:underline';
+const LINK = 'hit-area hit-side-tight rounded-focus text-action focus-inside hover:underline';
 
 export function DailyFigures({
   open,

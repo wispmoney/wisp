@@ -35,7 +35,10 @@ export function Tabs({label, value, onValueChange, items, children}: TabsProps) 
 
 export function TabPanel({value, children}: {value: string; children: ReactNode}) {
   return (
-    <BaseTabs.Panel value={value} className='rounded-focus focus-ring focus-inside'>
+    <BaseTabs.Panel
+      value={value}
+      className='-mx-hit-side rounded-focus px-hit-side focus-ring focus-inside'
+    >
       {children}
     </BaseTabs.Panel>
   );

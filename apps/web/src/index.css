@@ -546,6 +546,7 @@
   --spacing-focus-outset: 2px;
   --spacing-focus-offset: var(--spacing-focus-outset);
   --spacing-hit-side: 0.375rem;
+  --spacing-hit-side-tight: 0.1875rem;
   --spacing-focus-inset: calc(var(--focus-width) * -1);
   --spacing-touch: 44px;
   --spacing-hairline: 1px;
@@ -817,6 +818,10 @@
 
 @utility hit-side {
   --hit-side: var(--spacing-hit-side);
+}
+
+@utility hit-side-tight {
+  --hit-side: var(--spacing-hit-side-tight);
 }
 
 @utility hover-fill {

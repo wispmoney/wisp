@@ -26,7 +26,7 @@ import {type ComponentProps, Fragment, useLayoutEffect, useState} from 'react';
 import wordmarkDark from '@/assets/brand/wisp-dark.svg';
 import wordmarkLight from '@/assets/brand/wisp-light.svg';
 import {Badge} from '@/components/core/badge';
-import {Button, TextLink} from '@/components/core/button';
+import {Button, LinkEnd, TextLink} from '@/components/core/button';
 import {Card} from '@/components/core/card';
 import {EmptyState} from '@/components/core/empty-state';
 import {FailedRead} from '@/components/core/failed-read';
@@ -670,6 +670,15 @@ export function Catalogue() {
             <TextLink data-force='press' to='/'>
               What changed?
             </TextLink>
+          </Specimen>
+          <Specimen state='On two lines, its arrow after the last word'>
+            <div className='w-28'>
+              <TextLink data-sample='link-text-wrapped' to='/'>
+                <span>
+                  Only 18 June, <LinkEnd icon={<ArrowRight aria-hidden />}>€1,109.09</LinkEnd>
+                </span>
+              </TextLink>
+            </div>
           </Specimen>
         </Specimens>
 

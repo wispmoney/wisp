@@ -62,6 +62,15 @@ export function TextLink({className, ...props}: LinkComponentProps<'a'>) {
   );
 }
 
+export function LinkEnd({icon, children}: {icon: ReactNode; children: ReactNode}) {
+  return (
+    <span className='whitespace-nowrap [&_svg]:ml-link-gap [&_svg]:inline [&_svg]:align-[-0.19em]'>
+      {children}
+      {icon}
+    </span>
+  );
+}
+
 export type ButtonVariant = keyof typeof VARIANTS;
 
 type ButtonProps = Omit<ComponentProps<'button'>, 'children'> & {
