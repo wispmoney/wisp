@@ -105,8 +105,9 @@ export function useBankTransactionInspector() {
     });
   };
 
-  const closeTransaction = (open: boolean) => {
+  const closeTransaction = (open: boolean, returnTo?: HTMLElement) => {
     if (open || pendingCloseRef.current) return;
+    if (returnTo) transactionTriggerRef.current = returnTo;
 
     const trigger = detailsOpener();
     const {state} = router.history.location;

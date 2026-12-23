@@ -9,17 +9,15 @@ import {SectionHeading} from '@/components/core/section-heading';
 import type {BankTransactionFilterParams} from '@/features/banking/types/bank-transaction';
 import {formatMoney, toCents} from '@/features/dashboard/utils/money';
 import {missingAmountsLabel} from '@/features/reporting-currency/utils/currency-names';
+import {cn} from '@/utils/cn';
 
 import {useExportView} from '../hooks/use-export-view';
-import {signedAmount} from '../utils/lines';
+import {countLabel, signedAmount} from '../utils/lines';
 
 type Totals = Pick<
   BankTransactionTotals,
   'spending' | 'income' | 'net' | 'count' | 'baseCurrency' | 'excluded'
 >;
-
-const countLabel = (count: number) =>
-  `${count.toLocaleString()} ${count === 1 ? 'transaction' : 'transactions'}`;
 
 export function MissingAmounts({totals}: {totals: Totals}) {
   const missing = totals.excluded.missingBaseAmount;
@@ -77,6 +75,7 @@ export function ViewTotals({
   sortLabel,
   onSort,
   onFlow,
+  inactive = false,
 }: {
   totals: Totals | undefined;
   settling: boolean;
@@ -84,12 +83,18 @@ export function ViewTotals({
   sortLabel: string;
   onSort: (opener: HTMLElement) => void;
   onFlow: (cashFlow: 'SPENDING' | 'INCOME') => void;
+  inactive?: boolean;
 }) {
   const exportView = useExportView();
+  const dimmed = inactive && 'opacity-50';
   const currency = totals?.baseCurrency ?? null;
   const money = (value: string) => (currency ? formatMoney(value, currency) : '');
   return (
-    <section aria-labelledby='view-totals-heading' className='flex flex-col'>
+    <section
+      aria-labelledby='view-totals-heading'
+      inert={inactive || undefined}
+      className='flex flex-col'
+    >
       <SectionHeading
         id='view-totals-heading'
         title='In this view'
@@ -97,12 +102,12 @@ export function ViewTotals({
           <IconButton
             label='Export this view'
             icon={<Download />}
-            disabled={exportView.isPending}
+            disabled={inactive || exportView.isPending}
             onClick={() => exportView.mutate(filters)}
           />
         }
       />
-      <ul className='flex flex-col'>
+      <ul className={cn('flex flex-col', dimmed)}>
         {FLOWS.map(({cashFlow, label}) => (
           <li key={cashFlow}>
             <Row
@@ -121,7 +126,7 @@ export function ViewTotals({
         </li>
       </ul>
       {totals && (
-        <p className='pt-2 font-text text-meta text-ink-quiet'>
+        <p className={cn('pt-2 font-text text-meta text-ink-quiet', dimmed)}>
           {countLabel(totals.count)}
           {!settling &&
             filters.baseAmount !== 'MISSING' &&
@@ -135,7 +140,7 @@ export function ViewTotals({
       )}
       <Button
         variant='text'
-        className='mt-2 self-start'
+        className={cn('mt-2 self-start', dimmed)}
         aria-haspopup='dialog'
         icon={<ArrowDownUp />}
         trailingIcon={<ChevronDown aria-hidden />}

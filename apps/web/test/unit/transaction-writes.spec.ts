@@ -7,9 +7,16 @@ import type {TransactionWrite} from '../../src/features/banking/api/transaction-
 import {createHookHarness} from '../utils/hook-harness';
 
 class SessionChangedError extends Error {}
+class HttpError extends Error {}
+class NetworkError extends HttpError {}
 let session = new AbortController();
 const {client, load} = createHookHarness({
-  '@/utils/api': {SessionChangedError, getSessionSignal: () => session.signal},
+  '@/utils/api': {
+    HttpError,
+    NetworkError,
+    SessionChangedError,
+    getSessionSignal: () => session.signal,
+  },
 });
 const {writeTransactions} = load('src/features/banking/api/transaction-writes.ts') as {
   writeTransactions: <Result>(

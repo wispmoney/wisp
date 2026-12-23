@@ -47,7 +47,7 @@ export function TransactionList({
 }: TransactionListProps) {
   const {accounts, needsAccountName} = useActiveBankAccounts();
   const now = parseISO(today);
-  const clearOfDock = picking?.active && '[&_button]:scroll-mb-28';
+  const clearOfDock = picking?.active && 'pb-bar-room [&_button]:scroll-mb-bar-room';
   const account = (transaction: BankTransaction) => {
     if (accounts.length < 2) return null;
     return needsAccountName(transaction.bankAccountId)

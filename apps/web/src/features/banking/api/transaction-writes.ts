@@ -12,6 +12,7 @@ import {
 } from '@/utils/api';
 
 import {dashboardQueryKeys} from './aggregate-query-keys';
+import {forgetLastBulkEdit} from './last-bulk-edit';
 import {matchesBankTransactionFilters, replaceListedTransaction} from './listed-transactions';
 import {bankQueryKeys} from './query-keys';
 import {recurringQueryKeys} from './recurring-query-keys';
@@ -27,6 +28,7 @@ export type TransactionWrite<Result> = {
   send: () => Promise<Result>;
   stored?: (result: Result) => BankTransaction | undefined;
   refresh?: (result: Result) => unknown;
+  changedSomething?: (result: Result) => boolean;
 };
 
 function createRecord() {
@@ -85,7 +87,7 @@ async function dropReadsInFlight(queryClient: QueryClient, ids: WrittenIds) {
 
 export async function writeTransactions<Result>(
   queryClient: QueryClient,
-  {kind, ids, send, stored, refresh}: TransactionWrite<Result>,
+  {kind, ids, send, stored, refresh, changedSomething = () => true}: TransactionWrite<Result>,
 ): Promise<Result> {
   const record = recordOf(queryClient);
   const earlier = record.inFlight().filter((write) => overlap(write.ids, ids));
@@ -97,6 +99,7 @@ export async function writeTransactions<Result>(
     await Promise.all(earlier.map(({settled}) => settled));
     if (session.aborted) throw new SessionChangedError('Session changed');
     const result = await send();
+    if (kind !== 'undo' && changedSomething(result)) forgetLastBulkEdit(queryClient);
     const updated = stored?.(result);
     const dropped = await dropReadsInFlight(queryClient, ids);
     if (updated) {

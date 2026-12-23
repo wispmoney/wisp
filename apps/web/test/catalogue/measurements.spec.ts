@@ -1,6 +1,7 @@
 import {type Page, expect, test} from '@playwright/test';
 
 import {expectAccessible} from '../utils/accessibility';
+import {expectOwnFonts} from '../utils/layout';
 import {
   COLOURS,
   COMPONENTS,
@@ -136,6 +137,16 @@ async function expectDrawn(page: Page, expected: Expectation, width: Width, them
   }
 }
 
+test('every part draws its text in its own font, whatever the page around it uses', async ({
+  page,
+}) => {
+  for (const width of Object.values(WIDTHS)) {
+    await page.setViewportSize({width, height: 900});
+    await openCatalogue(page);
+    await expectOwnFonts(page.locator('body'));
+  }
+});
+
 for (const theme of THEMES) {
   for (const [width, pixels] of Object.entries(WIDTHS) as [Width, number][]) {
     test.describe(`catalogue, ${theme} theme at ${pixels}px`, () => {
@@ -262,77 +273,80 @@ type Hit = {
 
 // Chromium: clientWidth and clientHeight round to whole pixels, so the padding box comes from the fractional border box.
 async function hitAreas(page: Page) {
-  return page.locator('button, a').evaluateAll((controls) =>
-    controls
-      .filter((control) => control.getClientRects().length > 0)
-      .map((control): Hit => {
-        control.scrollIntoView({block: 'center'});
-        const box = control.getBoundingClientRect();
-        const hit = {left: box.left, right: box.right, top: box.top, bottom: box.bottom};
-        const border = getComputedStyle(control);
-        const padding = {
-          left: box.left + parseFloat(border.borderLeftWidth),
-          right: box.right - parseFloat(border.borderRightWidth),
-          top: box.top + parseFloat(border.borderTopWidth),
-          bottom: box.bottom - parseFloat(border.borderBottomWidth),
-        };
-        for (const pseudo of ['::before', '::after']) {
-          const style = getComputedStyle(control, pseudo);
-          if (style.content === 'none' || style.position !== 'absolute') continue;
-          hit.left = Math.min(hit.left, padding.left + parseFloat(style.left));
-          hit.right = Math.max(hit.right, padding.right - parseFloat(style.right));
-          hit.top = Math.min(hit.top, padding.top + parseFloat(style.top));
-          hit.bottom = Math.max(hit.bottom, padding.bottom - parseFloat(style.bottom));
-        }
-        let clippedBy: string | undefined;
-        if (hit.left < 0 || hit.right > document.documentElement.clientWidth)
-          clippedBy = 'the screen';
-        for (
-          let parent = control.parentElement;
-          parent && !clippedBy;
-          parent = parent.parentElement
-        ) {
-          const {overflowX, overflowY} = getComputedStyle(parent);
-          if (overflowX === 'visible' && overflowY === 'visible') continue;
-          const edge = parent.getBoundingClientRect();
-          if (
-            hit.left < edge.left ||
-            hit.right > edge.right ||
-            hit.top < edge.top ||
-            hit.bottom > edge.bottom
-          )
-            clippedBy = parent.tagName;
-        }
-        const shrunkByPress = control.matches('[data-force~="press"]');
-        const middle = {x: (hit.left + hit.right) / 2, y: (hit.top + hit.bottom) / 2};
-        const edges = {
-          top: [middle.x, hit.top + 1],
-          bottom: [middle.x, hit.bottom - 1],
-          left: [hit.left + 1, middle.y],
-          right: [hit.right - 1, middle.y],
-        };
-        const missedAt = shrunkByPress
-          ? []
-          : Object.entries(edges)
-              .filter(([, [x, y]]) => !control.contains(document.elementFromPoint(x, y)))
-              .map(([edge]) => edge);
-        const name =
-          control.dataset.sample ??
-          control.getAttribute('aria-label') ??
-          control.textContent?.trim().slice(0, 30) ??
-          '';
-        return {
-          name,
-          left: hit.left + scrollX,
-          right: hit.right + scrollX,
-          top: hit.top + scrollY,
-          bottom: hit.bottom + scrollY,
-          shrunkByPress,
-          clippedBy,
-          missedAt,
-        };
-      }),
-  );
+  return page
+    .locator('button, a')
+    .filter({visible: true})
+    .evaluateAll((controls) =>
+      controls
+        .filter((control) => control.getClientRects().length > 0)
+        .map((control): Hit => {
+          control.scrollIntoView({block: 'center'});
+          const box = control.getBoundingClientRect();
+          const hit = {left: box.left, right: box.right, top: box.top, bottom: box.bottom};
+          const border = getComputedStyle(control);
+          const padding = {
+            left: box.left + parseFloat(border.borderLeftWidth),
+            right: box.right - parseFloat(border.borderRightWidth),
+            top: box.top + parseFloat(border.borderTopWidth),
+            bottom: box.bottom - parseFloat(border.borderBottomWidth),
+          };
+          for (const pseudo of ['::before', '::after']) {
+            const style = getComputedStyle(control, pseudo);
+            if (style.content === 'none' || style.position !== 'absolute') continue;
+            hit.left = Math.min(hit.left, padding.left + parseFloat(style.left));
+            hit.right = Math.max(hit.right, padding.right - parseFloat(style.right));
+            hit.top = Math.min(hit.top, padding.top + parseFloat(style.top));
+            hit.bottom = Math.max(hit.bottom, padding.bottom - parseFloat(style.bottom));
+          }
+          let clippedBy: string | undefined;
+          if (hit.left < 0 || hit.right > document.documentElement.clientWidth)
+            clippedBy = 'the screen';
+          for (
+            let parent = control.parentElement;
+            parent && !clippedBy;
+            parent = parent.parentElement
+          ) {
+            const {overflowX, overflowY} = getComputedStyle(parent);
+            if (overflowX === 'visible' && overflowY === 'visible') continue;
+            const edge = parent.getBoundingClientRect();
+            if (
+              hit.left < edge.left ||
+              hit.right > edge.right ||
+              hit.top < edge.top ||
+              hit.bottom > edge.bottom
+            )
+              clippedBy = parent.tagName;
+          }
+          const shrunkByPress = control.matches('[data-force~="press"]');
+          const middle = {x: (hit.left + hit.right) / 2, y: (hit.top + hit.bottom) / 2};
+          const edges = {
+            top: [middle.x, hit.top + 1],
+            bottom: [middle.x, hit.bottom - 1],
+            left: [hit.left + 1, middle.y],
+            right: [hit.right - 1, middle.y],
+          };
+          const missedAt = shrunkByPress
+            ? []
+            : Object.entries(edges)
+                .filter(([, [x, y]]) => !control.contains(document.elementFromPoint(x, y)))
+                .map(([edge]) => edge);
+          const name =
+            control.dataset.sample ??
+            control.getAttribute('aria-label') ??
+            control.textContent?.trim().slice(0, 30) ??
+            '';
+          return {
+            name,
+            left: hit.left + scrollX,
+            right: hit.right + scrollX,
+            top: hit.top + scrollY,
+            bottom: hit.bottom + scrollY,
+            shrunkByPress,
+            clippedBy,
+            missedAt,
+          };
+        }),
+    );
 }
 
 async function openCatalogue(page: Page, theme: Theme = 'light') {
@@ -444,29 +458,37 @@ for (const [input, device] of Object.entries(INPUTS)) {
         }) => {
           await openCatalogue(page, theme);
           const unanswered = await page.locator('button, a').evaluateAll((controls, mouse) => {
-            const look = (control: Element, force: string) => {
-              control.setAttribute('data-force', force);
-              return [null, '::before', '::after']
-                .map((pseudo) => {
-                  const style = getComputedStyle(control, pseudo);
-                  return [style.scale, style.opacity, style.filter, style.backgroundColor].join(
-                    ' ',
-                  );
-                })
-                .join(' | ');
+            const own = controls.map((control) => control.getAttribute('data-force'));
+            const looks = (force: string) => {
+              for (const control of controls) control.setAttribute('data-force', force);
+              return controls.map((control) =>
+                [null, '::before', '::after']
+                  .map((pseudo) => {
+                    const style = getComputedStyle(control, pseudo);
+                    return [style.scale, style.opacity, style.filter, style.backgroundColor].join(
+                      ' ',
+                    );
+                  })
+                  .join(' | '),
+              );
             };
-            return controls.flatMap((control) => {
+            const atRest = looks('');
+            const hovered = mouse ? looks('hover') : atRest;
+            const pressed = looks(mouse ? 'hover press' : 'press');
+            for (const [index, control] of controls.entries()) {
+              const force = own[index];
+              if (force === null) control.removeAttribute('data-force');
+              else control.setAttribute('data-force', force);
+            }
+            return controls.flatMap((control, index) => {
               const name = (control as HTMLElement).dataset.sample ?? control.textContent?.trim();
-              const forced = control.getAttribute('data-force');
-              const inert = control.matches(':disabled, [aria-disabled="true"]');
-              const atRest = look(control, '');
-              const hovered = mouse ? look(control, 'hover') : atRest;
-              const pressed = look(control, mouse ? 'hover press' : 'press');
-              if (forced === null) control.removeAttribute('data-force');
-              else control.setAttribute('data-force', forced);
-              if (inert) return pressed !== atRest || hovered !== atRest ? [`${name} reacts`] : [];
-              if (pressed === atRest) return [`${name} shows no press`];
-              if (mouse && pressed === hovered) return [`${name} presses like it hovers`];
+              if (control.matches(':disabled, [aria-disabled="true"]'))
+                return pressed[index] !== atRest[index] || hovered[index] !== atRest[index]
+                  ? [`${name} reacts`]
+                  : [];
+              if (pressed[index] === atRest[index]) return [`${name} shows no press`];
+              if (mouse && pressed[index] === hovered[index])
+                return [`${name} presses like it hovers`];
               return [];
             });
           }, input === 'mouse');

@@ -42,7 +42,7 @@ export function Switch({label, detail, checked, onCheckedChange, disabled, ...pr
         data-switch-track
         className='h-switch-height w-switch-width shrink-0 rounded-full bg-ink-quiet p-0.75 transition-colors duration-change group-data-checked/switch:bg-action'
       >
-        <BaseSwitch.Thumb className='block size-thumb rounded-full bg-thumb transition-transform duration-change ease-settle data-checked:translate-x-4.5' />
+        <BaseSwitch.Thumb className='block size-thumb rounded-full bg-thumb transition-transform duration-change ease-settle data-checked:translate-x-[calc(var(--spacing-switch-width)-var(--spacing-thumb)-2*--spacing(0.75))]' />
       </span>
     </BaseSwitch.Root>
   );

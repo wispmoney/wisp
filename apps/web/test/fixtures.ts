@@ -152,7 +152,7 @@ export {merchantDetails, merchantPanel} from './parts/merchant-details';
 export {paymentDetails} from './parts/payment-details';
 export {profileSettings} from './parts/profile-settings';
 export {securitySettings} from './parts/security-settings';
-export {selectionDock} from './parts/selection-dock';
+export {bulkEditing, messages, notice, transactionsMenu} from './parts/bulk-editing';
 export {settingsDialog} from './parts/settings-dialog';
 export {sidebar} from './parts/sidebar';
 export {signupForm} from './parts/signup-form';

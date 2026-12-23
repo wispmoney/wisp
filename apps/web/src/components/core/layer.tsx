@@ -21,7 +21,9 @@ export type LayerProps = {
   onClose: () => void;
   onBack?: () => void;
   opener: Opener | (() => Opener);
+  returnTo?: () => Opener;
   panel?: HTMLElement | null;
+  above?: boolean;
   action?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
@@ -115,7 +117,9 @@ export function LayerHeader({
         tabIndex={-1}
         className={cn(
           'min-w-0 truncate font-text text-ink outline-none',
-          presentation === 'panel' ? 'flex-1 text-panel-title' : 'px-12 text-sheet-title',
+          presentation === 'panel'
+            ? 'flex-1 text-panel-title'
+            : 'px-[calc(var(--spacing-layer-button)+--spacing(1))] text-sheet-title',
         )}
       >
         {title}
@@ -148,7 +152,9 @@ export function Layer({
   onClose,
   onBack,
   opener,
+  returnTo,
   panel,
+  above = false,
   action,
   footer,
   children,
@@ -166,8 +172,16 @@ export function Layer({
   let presentation: Presentation = 'sheet';
   if (wide) presentation = panel === undefined ? 'popover' : 'panel';
   const returnFocus = () => {
-    const target = openerOf(opener);
+    const target = returnTo?.() ?? openerOf(opener);
     return target?.isConnected ? target : true;
+  };
+  const openerBox = useRef<DOMRect | undefined>(undefined);
+  const anchor = {
+    getBoundingClientRect: () => {
+      const target = openerOf(opener);
+      if (target?.isConnected) openerBox.current = target.getBoundingClientRect();
+      return openerBox.current ?? new DOMRect();
+    },
   };
   const change = (next: boolean, details: ChangeDetails) => {
     if (next) return;
@@ -233,9 +247,9 @@ export function Layer({
         <Popover.Root open={open} onOpenChange={change} onOpenChangeComplete={settled} modal>
           <Popover.Portal>
             <Popover.Positioner
-              anchor={openerOf(opener)}
-              side='bottom'
-              align='end'
+              anchor={above ? anchor : openerOf(opener)}
+              side={above ? 'top' : 'bottom'}
+              align={above ? 'center' : 'end'}
               sideOffset={POPUP_GAP}
               collisionPadding={SCREEN_EDGE_GAP}
               positionMethod='fixed'

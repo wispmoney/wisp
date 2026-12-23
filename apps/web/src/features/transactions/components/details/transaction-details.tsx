@@ -243,7 +243,7 @@ function DetailsSession({
       case 'category':
         return (
           <CategoryStep
-            transaction={transaction}
+            current={transaction.category}
             onChoose={(category) => {
               change({category, ticked: []});
               setStep('review');

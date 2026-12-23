@@ -51,6 +51,7 @@ const SHEET = '[data-layer]';
 const NEWSREADER = 'Newsreader Variable';
 
 const INK = {light: '#211b1f', dark: '#faf7f6', lightWide: '#221c1f', darkWide: '#faf6f7'};
+const INK_SOFT = {light: '#423a40', dark: '#ede6e8', lightWide: '#4c4248', darkWide: '#ded6db'};
 const INK_QUIET = {light: '#6c6167', dark: '#b9adb4', lightWide: '#70646a', darkWide: '#b3a9b0'};
 const ACTION = {light: '#98335a', dark: '#ffa7be', lightWide: '#97305a', darkWide: '#ffa7be'};
 const PAPER = {light: '#fffdfc', dark: '#0d0c0d', lightWide: '#fffefe', darkWide: '#121113'};
@@ -685,6 +686,11 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     {sample: 'row-incoming', part: ':scope > span:last-child', ...paint('color', COLOURS.positive)},
     {sample: 'row-long', both: {height: 64}, wide: {height: 51}},
     {
+      sample: 'mark-target',
+      both: {width: 37, height: 37},
+      wide: {width: 32, height: 32},
+    },
+    {
       sample: 'mark-tone',
       light: {backgroundColor: '#e1ebe8', color: '#0b5246'},
       dark: {backgroundColor: '#1a2522', color: '#9ee2ce'},
@@ -855,6 +861,12 @@ export const COMPONENTS: Record<string, Expectation[]> = {
     },
     {sample: 'search-list', part: 'input', both: {fontSize: 16}, wide: {fontSize: 14.72}},
     {sample: 'search-list', part: 'label svg', both: {width: 18, height: 18}},
+    {
+      sample: 'search-loading',
+      part: '[role=status] > span:last-child',
+      both: {height: 51},
+      wide: {height: 44},
+    },
   ],
   Fields: [
     {
@@ -952,6 +964,108 @@ export const COMPONENTS: Record<string, Expectation[]> = {
       both: {borderRadius: '22px', fontSize: 13.92, paddingLeft: 16, height: 50},
       wide: {borderRadius: '15px', height: 42},
       ...paints(paint('backgroundColor', INK), paint('color', PAPER)),
+    },
+  ],
+
+  'Selection bar': [
+    {
+      sample: 'bar',
+      part: '.selection-bar',
+      both: {
+        height: 107,
+        borderRadius: '26px',
+        borderTopWidth: 1,
+        paddingTop: 4,
+        paddingLeft: 10,
+        paddingBottom: 8,
+      },
+      wide: {
+        height: 60,
+        borderRadius: '38px',
+        paddingTop: 7,
+        paddingLeft: 7,
+        paddingBottom: 7,
+      },
+    },
+    {
+      sample: 'bar',
+      part: '[role=status]',
+      both: {fontFamily: GEIST, fontSize: 14.4, fontWeight: '555', lineHeight: 17.71},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'bar-action',
+      both: {
+        height: 44,
+        fontFamily: GEIST,
+        fontSize: 14.08,
+        fontWeight: '520',
+        columnGap: 7,
+        paddingLeft: 10,
+      },
+      wide: {paddingLeft: 13},
+      ...paint('color', INK),
+    },
+    {sample: 'bar-action', part: 'svg', both: {width: 19, height: 19}, ...paint('color', ACTION)},
+    {sample: 'bar-action', part: '::after', ...paint('backgroundColor', ROW_HOVER)},
+    {
+      sample: 'bar-focus',
+      part: '::after',
+      ...FOCUS,
+      both: {...FOCUS.both, outlineOffset: -2, borderRadius: '24px'},
+      wide: {outlineOffset: -2},
+    },
+    {
+      sample: 'bar',
+      part: 'button:nth-of-type(2)',
+      both: {height: 44, fontSize: 14.08, fontWeight: '550'},
+      ...paint('color', ACTION),
+    },
+    {sample: 'bar-disabled', ...paint('color', INK_QUIET)},
+    {sample: 'bar-unavailable', ...paint('color', INK_QUIET)},
+    {
+      sample: 'bar-saving',
+      part: 'button[aria-label="Cancel selection"]',
+      both: {width: 44, height: 44, opacity: '0.5'},
+    },
+    {
+      sample: 'bar-unconfirmed',
+      part: '[role=group] > div:last-child > div:last-child > button',
+      both: {height: 44, fontSize: 14.08},
+      ...paint('color', INK),
+    },
+    {
+      sample: 'bar-offline',
+      part: '[role=group] > div:last-child > div:last-child > button',
+      both: {height: 44, fontSize: 14.08},
+      ...paint('color', INK_QUIET),
+    },
+    {sample: 'bar-saving', part: '.selection-bar', both: {height: 107}, wide: {height: 60}},
+  ],
+  'Failed read': [
+    {
+      sample: 'failed-read',
+      part: 'p',
+      both: {fontFamily: GEIST, fontSize: 12.8, fontWeight: '420', paddingTop: 14},
+      ...paint('color', INK_SOFT),
+    },
+    {sample: 'failed-read', part: 'button', both: {height: 22}, ...paint('color', ACTION)},
+  ],
+  'Preview row': [
+    {sample: 'preview-row', part: 'div', both: {height: 56, columnGap: 10}},
+    {sample: 'preview-row', part: '[aria-hidden]', both: {width: 33, height: 33}},
+    {
+      sample: 'preview-row',
+      part: 'span:last-child',
+      both: {fontSize: 12.8, fontWeight: '420', lineHeight: 17.28},
+      ...paint('color', INK_QUIET),
+    },
+    {
+      sample: 'preview-row',
+      part: 'div > span:last-child',
+      both: {fontSize: 14.4, fontWeight: '535', lineHeight: 17.71},
+      wide: {fontSize: 13.44, lineHeight: 16.53},
+      ...paint('color', INK),
     },
   ],
 

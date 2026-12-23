@@ -6,6 +6,7 @@ import {
   atLargeText,
   boxOf,
   dragFingerDown,
+  expectOwnFonts,
   swipeDrawerDown,
 } from '../utils/layout';
 
@@ -251,6 +252,42 @@ for (const [name, viewport] of Object.entries({phone: PHONE, wide: WIDE})) {
       await page.keyboard.press('Escape');
       await expect(layer(page)).toHaveCount(0);
       await expect(notice).toBeVisible();
+    });
+
+    test('every layer and notice draws its text in its own font', async ({page}) => {
+      await openCatalogue(page);
+      for (const opener of ['filters-open', 'above-open', 'menu-open', 'select', 'dialog-open']) {
+        await page.locator(`[data-sample="${opener}"]`).click();
+        await expect(layer(page)).toBeVisible();
+        await expectOwnFonts(layer(page));
+        await page.keyboard.press('Escape');
+        await expect(layer(page)).toHaveCount(0);
+      }
+      await page.locator('[data-sample="notice-open"]').click();
+      await expectOwnFonts(page.locator('[data-notice]'));
+    });
+
+    test('a layer that opens above its button is centred over it from 1000 px, and a sheet below', async ({
+      page,
+    }) => {
+      await openCatalogue(page);
+      const opener = page.locator('[data-sample="above-open"]');
+      await opener.click();
+      await animationsSettled(layer(page));
+      const [button, popup] = await Promise.all([boxOf(opener), boxOf(layer(page))]);
+      const placed = {
+        gap: Math.round(button.y - popup.y - popup.height),
+        offCentre: Math.round(popup.x + popup.width / 2 - button.x - button.width / 2),
+        width: popup.width,
+        toBottom: Math.round(viewport.height - popup.y - popup.height),
+      };
+      const expected = {
+        phone: {offCentre: 0, width: 390, toBottom: 0},
+        wide: {gap: 10, offCentre: 0, width: 370},
+      };
+      expect(placed).toMatchObject(expected[name as keyof typeof expected]);
+      await page.keyboard.press('Escape');
+      await expect(opener).toBeFocused();
     });
 
     test('open layers fit at 150% text without scrolling sideways', async ({page}) => {

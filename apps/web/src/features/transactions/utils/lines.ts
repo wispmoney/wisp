@@ -8,6 +8,9 @@ import {
 } from '@/features/banking/utils/formatters';
 import {amountRoundsToZero, getCurrencyFormatter} from '@/utils/format-currency';
 
+export const countLabel = (count: number) =>
+  `${count.toLocaleString()} ${count === 1 ? 'transaction' : 'transactions'}`;
+
 export function dayTitle(day: string, today: Date) {
   if (!day) return 'No date';
   const date = parseISO(day);

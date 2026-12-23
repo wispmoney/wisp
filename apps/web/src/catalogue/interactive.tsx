@@ -13,6 +13,7 @@ import {
   ShoppingBasket,
   SlidersHorizontal,
   SquareCheck,
+  Tag,
   Trash2,
   Utensils,
 } from 'lucide-react';
@@ -20,9 +21,10 @@ import {type MouseEvent, useEffect, useState} from 'react';
 
 import {Button} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
-import {Choice} from '@/components/core/choice';
+import {Choice, ChoiceBones} from '@/components/core/choice';
 import {DateRange, type DateRangeValue} from '@/components/core/date-range';
 import {Dialog} from '@/components/core/dialog';
+import {FailedRead} from '@/components/core/failed-read';
 import {DateField, SearchField, TextField} from '@/components/core/field';
 import {IconButton} from '@/components/core/icon-button';
 import {Layer} from '@/components/core/layer';
@@ -175,6 +177,29 @@ function FiltersDemo() {
         <FiltersBody key={resets} step={depth === 2 ? 2 : 1} onCategory={push} />
       </Layer>
     </>
+  );
+}
+
+function AboveDemo() {
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className='flex justify-center wide:pt-60'>
+      <Button
+        data-sample='above-open'
+        variant='soft'
+        icon={<Tag />}
+        onClick={(event) => {
+          setOpener(event.currentTarget);
+          setOpen(true);
+        }}
+      >
+        Tag
+      </Button>
+      <Layer above open={open} title='Add a tag' opener={opener} onClose={() => setOpen(false)}>
+        <p className='text-copy text-ink-soft'>3 selected transactions</p>
+      </Layer>
+    </div>
   );
 }
 
@@ -338,7 +363,7 @@ function ListDemos() {
             onValueChange={setMany}
           />
         </div>
-        <p data-sample='search-list-chosen' className='pt-2 text-detail text-ink-quiet'>
+        <p data-sample='search-list-chosen' className='pt-2 font-text text-detail text-ink-quiet'>
           Chosen: {many.join(', ')}
         </p>
       </Specimen>
@@ -364,6 +389,33 @@ function ListDemos() {
             onValueChange={() => undefined}
           />
         </div>
+      </Specimen>
+      <Specimen state='Loading'>
+        <div data-sample='search-loading'>
+          <SearchList
+            label='Find or add a tag'
+            empty={NO_MATCHES}
+            instead={<ChoiceBones label='Loading your tags' count={3} />}
+            items={[]}
+            value={null}
+            onValueChange={() => undefined}
+          />
+        </div>
+      </Specimen>
+      <Specimen state='Failed to load'>
+        <SearchList
+          label='Find or add a tag'
+          empty={NO_MATCHES}
+          instead={
+            <FailedRead
+              text="Couldn't load your tags."
+              onRetry={() => new Promise((resolve) => setTimeout(resolve, 1000))}
+            />
+          }
+          items={[]}
+          value={null}
+          onValueChange={() => undefined}
+        />
       </Specimen>
     </Specimens>
   );
@@ -443,10 +495,10 @@ function TabsDemo() {
             ]}
           >
             <TabPanel value='spending'>
-              <p className='py-3 text-copy text-ink-soft'>Spending through 18 June.</p>
+              <p className='py-3 font-text text-copy text-ink-soft'>Spending through 18 June.</p>
             </TabPanel>
             <TabPanel value='income'>
-              <p className='py-3 text-copy text-ink-soft'>Income through 18 June.</p>
+              <p className='py-3 font-text text-copy text-ink-soft'>Income through 18 June.</p>
             </TabPanel>
           </Tabs>
         </div>
@@ -713,7 +765,10 @@ function NoticeDemo() {
         data-sample='notice-open'
         variant='soft'
         onClick={() =>
-          notice('12 transactions changed to Groceries', () => notice('Change undone'))
+          notice('12 transactions changed to Groceries', {
+            label: 'Undo',
+            run: () => notice('Change undone'),
+          })
         }
       >
         Show a notice with Undo
@@ -732,6 +787,9 @@ export function Interactive() {
         <Specimens>
           <Specimen state='Steps, fields and a long list'>
             <FiltersDemo />
+          </Specimen>
+          <Specimen state='Above its button on a wide screen'>
+            <AboveDemo />
           </Specimen>
           <Specimen state='Side panel on a wide screen'>
             <PanelDemo />

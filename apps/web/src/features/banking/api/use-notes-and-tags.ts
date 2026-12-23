@@ -7,8 +7,6 @@ import {
 } from '@tanstack/react-query';
 import {
   type BankTransaction,
-  type BankTransactionBulkTagResult,
-  type BankTransactionBulkTagUpdate,
   type BankTransactionNoteUpdate,
   type BankTransactionTagsUpdate,
   TAG_ERROR_MESSAGES,
@@ -26,7 +24,6 @@ import {dashboardQueryKeys} from './aggregate-query-keys';
 import {bankQueryKeys} from './query-keys';
 import {writeTransactions} from './transaction-writes';
 import {listTotalsQueryOptions} from './use-bank-transaction-ledger';
-import {type AttemptScreen, useBulkCorrection} from './use-correction-attempt';
 
 const tagQueryKeys = {all: ['tags'] as const};
 
@@ -63,7 +60,7 @@ const tagTotals = ({queryKey}: {queryKey: readonly unknown[]}) => queryKey[1] ==
 const searches = (filters: BankTransactionFilterParams) => !!filters.search?.trim();
 const filtersByTag = (filters: BankTransactionFilterParams) => !!filters.tagIds?.length;
 
-function refreshTagged(queryClient: QueryClient) {
+export function refreshTagged(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({queryKey: tagQueryKeys.all}),
     queryClient.invalidateQueries({queryKey: bankQueryKeys.transactionsRoot}),
@@ -129,12 +126,6 @@ export const useUpdateTransactionTags = () => {
   });
   return {updateTransactionTags: mutateAsync, isPending};
 };
-
-export const useBulkTag = (screen: AttemptScreen) =>
-  useBulkCorrection<BankTransactionBulkTagUpdate, BankTransactionBulkTagResult>(
-    {path: '/bank-transactions/bulk-tag', kind: 'tags', refresh: refreshTagged},
-    screen,
-  );
 
 export const tagNameTaken = (error: unknown) => errorCode(error, ['tag_name_taken']);
 

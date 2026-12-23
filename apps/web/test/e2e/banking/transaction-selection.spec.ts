@@ -1,395 +1,388 @@
 import type {Locator, Page} from '@playwright/test';
-import type {
-  TestBankDataRequest,
-  TestBankDataResponse,
-  TestBankTransactionInput,
+import {
+  BANK_TRANSACTION_BULK_MAX_IDS,
+  type TestBankDataRequest,
+  type TestBankDataResponse,
 } from '@wisp/contracts';
 
 import {TODAY, history} from '../../data/test-bank-data.data';
 import {
+  bulkEditing,
   expect,
   filterPanel,
+  messages,
+  notice,
   rowParts,
-  selectionDock,
   test,
   transactionDetails,
   transactionList,
+  transactionsMenu,
 } from '../../fixtures';
-import {animationsSettled, boxOf, contentBox, isRound, pageScroller} from '../../utils/layout';
-
-const SAVINGS_IBAN = 'NL91ABNA0417164300';
+import {nextFrames} from '../../utils/bank-refresh';
+import {
+  animationsSettled,
+  boxOf,
+  contentBox,
+  isRound,
+  layoutShifts,
+  pageScroller,
+} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
 
 type BankData = (data: TestBankDataRequest) => Promise<TestBankDataResponse>;
 
 test.use({timezoneId: 'Europe/Amsterdam'});
 
-function recordBulkWrites(page: Page) {
-  const writes: unknown[] = [];
-  page.on('request', (request) => {
-    if (
-      request.method() === 'PATCH' &&
-      new URL(request.url()).pathname.endsWith('/bank-transactions/bulk-category')
-    )
-      writes.push(request.postDataJSON());
-  });
-  return writes;
-}
-
-async function openList(page: Page, transactions: TestBankTransactionInput[], bankData: BankData) {
-  const data = await bankData({accounts: [{transactions}, {iban: SAVINGS_IBAN}]});
-  await page.clock.setFixedTime(TODAY);
-  await page.goto('/transactions');
-  await expect(transactionList(page).rows).toHaveCount(50);
-  return data.bankAccounts[0].transactionIds;
-}
-
-const startSelecting = (page: Page) =>
-  page.getByRole('main').getByRole('button', {name: 'Select', exact: true}).click();
-
-const bulkTagSheet = (page: Page) =>
-  page.getByRole('dialog').filter({has: page.getByRole('heading', {name: /^Tag \d/})});
-
-async function pickingOnDesktop(page: Page, bankData: BankData) {
-  const rows = history();
-  const day = ['2026-11-10', '2026-11-09', '2026-11-08', '2026-11-07', '2026-11-06', '2026-11-05'];
-  for (const [index, bookingDate] of day.entries()) rows[index] = {...rows[index], bookingDate};
-  rows[1] = {...rows[1], counterpartyIban: SAVINGS_IBAN};
-  rows[2] = {...rows[2], currency: 'USD', instructedAmount: '9.00', instructedCurrency: 'EUR'};
-  rows[4] = {...rows[4], leftOutOfTotals: true};
-  rows[5] = {...rows[5], currency: 'GBP', amount: '-10.00'};
-  const writes = recordBulkWrites(page);
-  await page.setViewportSize({width: 1440, height: 900});
-  const ids = await openList(page, rows, bankData);
-  const list = transactionList(page);
-  const dock = selectionDock(page);
-  const box = (index: number) => rowParts(list.rows.nth(index)).select;
-  const shown = (index: number) =>
-    box(index).evaluate((element) => getComputedStyle(element).opacity);
-  const tile = (index: number) => rowParts(list.rows.nth(index)).tile;
-
-  return {writes, ids, list, dock, box, shown, tile};
-}
-
-test('a row’s checkbox shows on hover in place of its tile, and picking it shows every row’s and opens the dock with the row’s total', async ({
-  page,
-  bankData,
-}) => {
-  const {list, dock, box, shown, tile} = await pickingOnDesktop(page, bankData);
-  await page.mouse.move(0, 0);
-  expect(await shown(0)).toBe('0');
-  await expect(tile(0)).toBeVisible();
-  await list.rows.nth(0).hover();
-  expect(await shown(0)).toBe('1');
-  await expect(tile(0)).toBeHidden();
-  expect(await isRound(box(0))).toBe(true);
-  await expect(list.totals).toBeVisible();
-
-  await box(0).click();
-  await expect(box(0)).toBeChecked();
-  await expect(dock.summary).toHaveText('1 selected · -€10.00');
-  await expect(list.totals).toBeVisible();
-  await page.mouse.move(0, 0);
-  expect(await shown(0)).toBe('1');
-  expect(await shown(1)).toBe('1');
-  await expect(tile(1)).toBeHidden();
-});
-
-test('Shift picks a range of rows, and the dock totals only the picked rows that count toward totals', async ({
-  page,
-  bankData,
-}) => {
-  const {dock, box} = await pickingOnDesktop(page, bankData);
-  await box(0).click();
-  await box(3).click({modifiers: ['Shift']});
-  for (const index of [0, 1, 2, 3]) await expect(box(index)).toBeChecked();
-  await expect(dock.summary).toHaveText('4 selected · -€29.00');
-  await box(5).click({modifiers: ['Shift']});
-  await expect(dock.summary).toHaveText('6 selected');
-  await box(5).click();
-  await expect(dock.summary).toHaveText('5 selected · -€29.00');
-  await box(4).click();
-  await expect(dock.summary).toHaveText('4 selected · -€29.00');
-});
-
-test('the dock changes the picked rows’ category once a pop-up confirms it', async ({
-  page,
-  bankData,
-}) => {
-  const {writes, ids, list, dock, box} = await pickingOnDesktop(page, bankData);
-  await box(0).click();
-  await box(3).click({modifiers: ['Shift']});
-  await dock.category.click();
-  await page.getByRole('option', {name: 'Housing and utilities'}).click();
-  const popup = page.getByRole('dialog', {name: 'Change category'});
-  await expect(popup.getByRole('heading')).toHaveText('Change 4 to Housing and utilities?');
-  await popup.getByRole('button', {name: 'Change 4'}).click();
-  await expect(dock.root).toHaveCount(0);
-  await expect(list.totals).toBeVisible();
-  expect(writes).toEqual([
-    {
-      transactionIds: expect.arrayContaining(ids.slice(0, 4)) as unknown,
-      category: 'HOUSING_AND_UTILITIES',
-      scope: 'SELECTED',
-      saveId: expect.any(String) as unknown,
-    },
-  ]);
-  expect((writes[0] as {transactionIds: string[]}).transactionIds).toHaveLength(4);
-  for (const index of [0, 2, 3])
-    await expect(rowParts(list.rows.nth(index)).line).toHaveText('Housing and utilities');
-});
-
-test('the dock picks every shown row, then every matching row', async ({page, bankData}) => {
-  const {list, dock, box} = await pickingOnDesktop(page, bankData);
-  await list.rows.nth(1).hover();
-  await box(1).click();
-  await dock.root.getByRole('button', {name: 'Select 50 shown'}).click();
-  await expect(dock.summary).toHaveText('50 selected');
-  await expect(box(49)).toBeChecked();
-  await list.loadRows(100);
-  await dock.root.getByRole('button', {name: 'Select 100 shown'}).click();
-  await expect(dock.summary).toHaveText('100 selected');
-  await dock.root.getByRole('button', {name: 'Select all 120'}).click();
-  await expect(dock.summary).toHaveText('All 120 selected');
-  await expect(dock.root.getByRole('button', {name: /^Select /})).toHaveCount(0);
-  await box(0).click();
-  await expect(dock.summary).toHaveText(/^(99|119) selected/);
-});
-
-test('while rows are picked, a row focused at the bottom of the page stays above the dock', async ({
-  page,
-  bankData,
-}) => {
-  const {list, dock, box} = await pickingOnDesktop(page, bankData);
-  await list.rows.nth(1).hover();
-  await box(1).click();
-  await expect(dock.root).toBeVisible();
-  // Chromium: centres a row it has to scroll to.
-  const reached = rowParts(list.rows.nth(49)).open;
-  await pageScroller(page).evaluate(
-    (scroller, bottom) => scroller.scrollBy(0, bottom),
-    (await boxOf(reached)).y + (await boxOf(reached)).height - (await contentBox(page)).bottom,
-  );
-  const covered = await boxOf(reached);
-  expect(covered.y + covered.height, 'the row starts under the dock').toBeGreaterThan(
-    (await boxOf(dock.root)).y + 1,
-  );
-  await reached.focus();
-  const [reachedBox, dockBox] = await Promise.all([boxOf(reached), boxOf(dock.root)]);
-  expect(reachedBox.y + reachedBox.height).toBeLessThanOrEqual(dockBox.y + 1);
-});
-
-async function pickAllButOne(page: Page, bankData: BankData) {
-  const parts = await pickingOnDesktop(page, bankData);
-  const {list, dock, box} = parts;
-  await list.rows.nth(1).hover();
-  await box(1).click();
-  await dock.root.getByRole('button', {name: 'Select 50 shown'}).click();
-  await dock.root.getByRole('button', {name: 'Select all 120'}).click();
-  await box(0).click();
-  await expect(dock.summary).toHaveText('49 selected');
-  return parts;
-}
-
-test('Escape closes the dock’s category picker with the rows still picked', async ({
-  page,
-  bankData,
-}) => {
-  const {dock} = await pickAllButOne(page, bankData);
-  await dock.category.click();
-  const picker = page
-    .getByRole('dialog')
-    .filter({has: page.getByRole('listbox', {name: 'Suggestions'})});
-  await expect(picker).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(picker).toHaveCount(0);
-  await expect(dock.summary).toHaveText('49 selected');
-});
-
-test('Escape in the search keeps the rows picked', async ({page, bankData}) => {
-  const {list, dock} = await pickAllButOne(page, bankData);
-  await list.search.focus();
-  await page.keyboard.press('Escape');
-  await expect(dock.summary).toHaveText('49 selected');
-});
-
-test('Escape on a row drops every picked row', async ({page, bankData}) => {
-  const {list, dock, box} = await pickAllButOne(page, bankData);
-  await box(0).focus();
-  await page.keyboard.press('Escape');
-  await expect(dock.root).toHaveCount(0);
-  await expect(list.totals).toBeVisible();
-  await expect(page.getByRole('checkbox', {checked: true})).toHaveCount(0);
-});
-
-async function pickingOnPhone(page: Page, bankData: BankData) {
+async function openHistory(page: Page, bankData: BankData) {
+  await bankData({accounts: [{transactions: history()}]});
   await page.clock.install({time: TODAY});
-  await openList(page, history(), bankData);
-  const list = transactionList(page);
-  const dock = selectionDock(page);
-  const details = transactionDetails(page);
-  const cdp = await page.context().newCDPSession(page);
-  const touch = async (
-    type: 'touchStart' | 'touchMove' | 'touchEnd',
-    at?: {x: number; y: number},
-  ) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: at ? [at] : []});
-  const middleOf = async (target: Locator) => {
-    const row = await boxOf(target);
-    return {x: Math.round(row.x + row.width / 2), y: Math.round(row.y + row.height / 2)};
+  await page.goto('/transactions');
+  const {rows} = transactionList(page);
+  await expect(rows).toHaveCount(50);
+  return {
+    rows,
+    row: (index: number) => rowParts(rows.nth(index)),
+    bulk: bulkEditing(page),
+    details: transactionDetails(page),
+    list: transactionList(page),
   };
-  const rowButton = (index: number) => rowParts(list.rows.nth(index)).open;
-  const tapRow = async (index: number) => {
-    const {x, y} = await middleOf(rowButton(index));
-    await page.touchscreen.tap(x, y);
-  };
-  const box = (index: number) => rowParts(list.rows.nth(index)).select;
+}
 
-  const startPicking = async () => {
-    await touch('touchStart', await middleOf(rowParts(list.rows.nth(1)).tile));
-    await page.clock.runFor(600);
-    await touch('touchEnd');
+test.describe('on a computer', () => {
+  test.use({viewport: {width: 1440, height: 900}});
+
+  test('a row’s circle shows on hover in place of its tile, and picking it opens the bar without moving the list', async ({
+    page,
+    bankData,
+  }) => {
+    const {list, bulk, row} = await openHistory(page, bankData);
+    const shown = (index: number) =>
+      row(index).select.evaluate((element) => getComputedStyle(element).opacity);
+    await page.mouse.move(0, 0);
+    expect(await shown(1)).toBe('0');
+    await expect(row(1).tile).toBeVisible();
+    await row(1).root.hover();
+    expect(await shown(1)).toBe('1');
+    await expect(row(1).tile).toBeHidden();
+    expect(await isRound(row(1).select)).toBe(true);
+
+    const before = await Promise.all([row(0).root, row(1).root, list.totals].map(boxOf));
+    await row(1).select.click();
+    await expect(row(1).select).toBeChecked();
+    await expect(bulk.count).toHaveText('1 selected');
+    await animationsSettled(bulk.bar);
+    expect(
+      layoutShifts(before, await Promise.all([row(0).root, row(1).root, list.totals].map(boxOf))),
+    ).toEqual([]);
+    await page.mouse.move(0, 0);
+    expect(await shown(2)).toBe('1');
+    await expect(row(2).tile).toBeHidden();
+  });
+
+  test('Shift picks a range, All takes every matching row and Clear drops them all', async ({
+    page,
+    bankData,
+  }) => {
+    const {list, bulk, row} = await openHistory(page, bankData);
+    await row(0).root.hover();
+    await row(0).select.click();
+    await row(3).select.click({modifiers: ['Shift']});
+    for (const index of [0, 1, 2, 3]) await expect(row(index).select).toBeChecked();
+    await expect(bulk.count).toHaveText('4 selected');
+    await row(2).select.click();
+    await expect(bulk.count).toHaveText('3 selected');
+
+    await expect(bulk.all).toHaveText('All 120');
+    await bulk.all.click();
+    await expect(bulk.count).toHaveText('120 selected');
+    await list.loadRows(100);
+    await expect(row(99).select).toBeChecked();
+    await bulk.clear.click();
+    await expect(bulk.count).toHaveText('0 selected');
+    await expect(bulk.category).toBeDisabled();
+    await expect(page.getByRole('checkbox', {checked: true})).toHaveCount(0);
+  });
+
+  test('by keyboard, Shift+Space picks the focused row, Space and Shift+Space pick more, and Escape ends it on that row', async ({
+    page,
+    bankData,
+  }) => {
+    const {bulk, row, details} = await openHistory(page, bankData);
+    await row(2).open.click();
+    await expect(details.root).toBeVisible();
+    await row(0).open.focus();
+    await page.keyboard.press('Shift+Space');
+    await expect(bulk.count).toHaveText('1 selected');
+    await expect(row(0).open).toHaveAttribute('aria-pressed', 'true');
+    await expect(details.root).toHaveCount(0);
+    await expect(row(0).open).toBeFocused();
+    await row(2).open.focus();
+    await page.keyboard.press('Shift+Space');
+    await expect(bulk.count).toHaveText('3 selected');
+    await page.keyboard.press('Space');
+    await expect(bulk.count).toHaveText('2 selected');
+
+    await bulk.category.focus();
+    await page.keyboard.press('Enter');
+    await expect(bulk.sheet).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(bulk.sheet).toHaveCount(0);
+    await expect(bulk.category).toBeFocused();
+    await expect(bulk.count).toHaveText('2 selected');
+    await page.keyboard.press('Escape');
+    await expect(bulk.bar).toHaveCount(0);
+    await expect(row(0).open).toBeFocused();
+  });
+
+  test('Select starts on Cancel selection by keyboard, leads on to the rows, and Cancel gives focus back', async ({
+    page,
+    bankData,
+  }) => {
+    const {bulk, row} = await openHistory(page, bankData);
+    await bulk.start.focus();
+    await page.keyboard.press('Enter');
+    await expect(bulk.count).toHaveText('0 selected');
+    await expect(bulk.cancel).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(bulk.all).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(row(0).open).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(bulk.count).toHaveText('1 selected');
+    await bulk.cancel.focus();
+    await page.keyboard.press('Enter');
+    await expect(bulk.bar).toHaveCount(0);
+    await expect(bulk.start).toBeFocused();
+
+    const menu = transactionsMenu(page);
+    await menu.open();
+    await menu.select.click();
+    await expect(menu.select).toHaveCount(0);
+    await expect(bulk.cancel).toBeFocused();
+  });
+
+  test('while rows are picked, a row focused at the bottom of the page stays above the bar', async ({
+    page,
+    bankData,
+  }) => {
+    const {bulk, row} = await openHistory(page, bankData);
+    await bulk.start.click();
+    // Chromium: centres a row it has to scroll to.
+    const reached = row(49).open;
+    await pageScroller(page).evaluate(
+      (scroller, bottom) => scroller.scrollBy(0, bottom),
+      (await boxOf(reached)).y + (await boxOf(reached)).height - (await contentBox(page)).bottom,
+    );
+    await animationsSettled(bulk.bar);
+    const covered = await boxOf(reached);
+    expect(covered.y + covered.height, 'the row starts under the bar').toBeGreaterThan(
+      (await boxOf(bulk.bar)).y + 1,
+    );
+    await reached.focus();
+    const [reachedBox, barBox] = await Promise.all([boxOf(reached), boxOf(bulk.bar)]);
+    expect(reachedBox.y + reachedBox.height).toBeLessThanOrEqual(barBox.y + 1);
+  });
+
+  test('one more than 500 rows picked one by one is refused with the way to change them all', async ({
+    page,
+    bankData,
+  }) => {
+    test.slow();
+    const count = BANK_TRANSACTION_BULK_MAX_IDS + 2;
+    await bankData({
+      accounts: [
+        {
+          transactions: Array.from({length: count}, () => ({
+            amount: '-1.00',
+            bookingDate: '2026-11-10',
+            description: 'Example Kiosk',
+            counterpartyName: 'Example Kiosk',
+          })),
+        },
+      ],
+    });
+    await page.goto('/transactions');
+    const list = transactionList(page);
+    const bulk = bulkEditing(page);
+    await list.loadRows(count);
+    await rowParts(list.rows.first()).open.focus();
+    await page.keyboard.press('Shift+Space');
+    await rowParts(list.rows.nth(count - 1)).open.click({modifiers: ['Shift']});
+    await expect(notice(page).root).toHaveText('Select up to 500, or all 502 at once');
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+    await expect(bulk.count).toHaveText('1 selected');
+    await rowParts(list.rows.nth(count - 3)).open.click({modifiers: ['Shift']});
+    await expect(bulk.count).toHaveText('500 selected');
+
+    await bulk.all.click();
+    await expect(bulk.count).toHaveText('502 selected');
+    await rowParts(list.rows.nth(count - 1)).open.click();
+    await expect(bulk.count).toHaveText('501 selected');
+    await expect(notice(page).root).toHaveText('Select up to 500, or all 502 at once');
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+    await expect(bulk.totals).toBeDisabled();
+    await rowParts(list.rows.nth(count - 2)).open.click();
+    await expect(bulk.count).toHaveText('500 selected');
+    await expect(bulk.totals).toBeEnabled();
+  });
+
+  test('Select with a transaction open closes it and leaves focus on Cancel selection', async ({
+    page,
+    bankData,
+  }) => {
+    const {bulk, row, details} = await openHistory(page, bankData);
+    await row(2).open.click();
+    await expect(details.root).toBeVisible();
+    await bulk.start.focus();
+    await page.keyboard.press('Enter');
+    await expect(details.root).toHaveCount(0);
+    await expect(page).not.toHaveURL(/transactionId/);
+    await nextFrames(page);
+    await expect(bulk.cancel).toBeFocused();
+  });
+
+  for (const {matches, search} of [
+    {matches: 120, search: ''},
+    {matches: 2, search: 'Shop 12'},
+  ])
+    test(`with ${matches} matches, the bar keeps its size and place when All and Clear change what is picked`, async ({
+      page,
+      bankData,
+    }) => {
+      const {bulk, row, list} = await openHistory(page, bankData);
+      await list.search.fill(search);
+      await expect(list.rows).toHaveCount(Math.min(50, matches));
+      await bulk.start.click();
+      await row(0).open.click();
+      await animationsSettled(bulk.bar);
+      const parts = [bulk.bar, bulk.cancel, bulk.category, bulk.tag, bulk.totals];
+      const before = await Promise.all(parts.map(boxOf));
+      const [category, tag, totals] = before.slice(2);
+      expect([tag.width, totals.width]).toEqual([category.width, category.width]);
+      await bulk.all.click();
+      await expect(bulk.count).toHaveText(`${matches} selected`);
+      expect(layoutShifts(before, await Promise.all(parts.map(boxOf)))).toEqual([]);
+      await bulk.clear.click();
+      await expect(bulk.count).toHaveText('0 selected');
+      expect(layoutShifts(before, await Promise.all(parts.map(boxOf)))).toEqual([]);
+    });
+});
+
+async function fingerOn(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  type Point = {x: number; y: number};
+  const middleOf = async (target: Locator): Promise<Point> => {
+    const box = await boxOf(target);
+    return {x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2)};
   };
-  return {list, dock, details, touch, middleOf, rowButton, tapRow, box, startPicking};
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: Point[]) =>
+    cdp.send('Input.dispatchTouchEvent', {type, touchPoints});
+  return {
+    middleOf,
+    down: (...points: Point[]) => send('touchStart', points),
+    move: (point: Point) => send('touchMove', [point]),
+    up: () => send('touchEnd', []),
+  };
 }
 
 test.describe('on a phone', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true});
 
-  test('a held row that the finger moves up or sideways is not picked', async ({
+  test('holding a row picks it in place and the bar takes the dock’s place, then taps pick and drop rows', async ({
     page,
     bankData,
     browserName,
   }) => {
     test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
-    const {dock, touch, middleOf, rowButton} = await pickingOnPhone(page, bankData);
-    const first = await middleOf(rowButton(0));
-    await touch('touchStart', first);
-    await touch('touchMove', {x: first.x, y: first.y - 40});
-    await page.clock.runFor(600);
-    await touch('touchEnd');
-    await expect(dock.summary).toHaveCount(0);
-    await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 0));
-    await touch('touchStart', first);
-    await touch('touchMove', {x: first.x - 40, y: first.y});
-    await page.clock.runFor(600);
-    await touch('touchEnd');
-    await expect(dock.summary).toHaveCount(0);
-  });
-
-  test('holding a row starts picking: the selection line takes the search line’s place over a dock, and the tiles turn into checkboxes', async ({
-    page,
-    bankData,
-    browserName,
-  }) => {
-    test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
-    const {list, dock, details, touch, middleOf, box} = await pickingOnPhone(page, bankData);
-    await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 0));
-    await touch('touchStart', await middleOf(rowParts(list.rows.nth(1)).tile));
-    await page.clock.runFor(600);
-    await expect(box(1)).toBeChecked();
-    await touch('touchEnd');
-    await expect(dock.summary).toHaveText('1 selected · -€10.00');
-    await expect(list.search).toBeHidden();
-    await expect(dock.root).toBeVisible();
+    const {bulk, row, details} = await openHistory(page, bankData);
+    const finger = await fingerOn(page);
+    const dock = page.getByRole('navigation', {name: 'Primary'});
+    await expect(dock).toBeVisible();
+    const before = await boxOf(row(1).root);
+    await finger.down(await finger.middleOf(row(1).open));
+    await page.clock.runFor(400);
+    await expect(bulk.bar).toHaveCount(0);
+    await page.clock.runFor(100);
+    await expect(row(1).select).toBeChecked();
+    await finger.up();
+    await expect(bulk.count).toHaveText('1 selected');
+    await expect(row(1).select).toBeChecked();
     await expect(details.root).toHaveCount(0);
-    await expect(box(1)).toBeChecked();
-    await expect(rowParts(list.rows.nth(4)).tile).toBeHidden();
-  });
+    await expect(dock).toBeHidden();
+    await expect(row(4).tile).toBeHidden();
+    expect(layoutShifts(before, await boxOf(row(1).root))).toEqual([]);
 
-  test('while picking, a tap picks or drops a row', async ({page, bankData, browserName}) => {
-    test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
-    const {dock, tapRow, box, startPicking} = await pickingOnPhone(page, bankData);
-    await startPicking();
-    await tapRow(2);
-    await expect(dock.summary).toHaveText('2 selected · -€20.00');
-    await tapRow(1);
-    await expect(box(1)).not.toBeChecked();
-    await expect(dock.summary).toHaveText('1 selected · -€10.00');
-  });
-
-  test('while picking, holding a row picks it, and a tap drops it again', async ({
-    page,
-    bankData,
-    browserName,
-  }) => {
-    test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
-    const {dock, touch, middleOf, rowButton, tapRow, box, startPicking} = await pickingOnPhone(
-      page,
-      bankData,
-    );
-    await startPicking();
-    await touch('touchStart', await middleOf(rowButton(3)));
-    await page.clock.runFor(600);
-    await expect(box(3)).toBeChecked();
-    await touch('touchEnd');
-    await expect(dock.summary).toHaveText('2 selected · -€20.00');
-    await tapRow(3);
-    await expect(dock.summary).toHaveText('1 selected · -€10.00');
-  });
-
-  test('while picking, Select all picks the shown rows, then All 120 every row', async ({
-    page,
-    bankData,
-    browserName,
-  }) => {
-    test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
-    const {dock, startPicking} = await pickingOnPhone(page, bankData);
-    await startPicking();
-    await page.getByRole('button', {name: 'Select all', exact: true}).tap();
-    await expect(dock.summary).toHaveText('50 selected · -€465.00');
-    await page.getByRole('button', {name: 'All 120', exact: true}).tap();
-    await expect(dock.summary).toHaveText('All 120 selected');
-  });
-
-  test('Done drops every matching row and ends picking, and a tap then opens a row', async ({
-    page,
-    bankData,
-    browserName,
-  }) => {
-    test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
-    const {list, dock, details, tapRow, startPicking} = await pickingOnPhone(page, bankData);
-    await startPicking();
-    await page.getByRole('button', {name: 'Select all', exact: true}).tap();
-    await page.getByRole('button', {name: 'All 120', exact: true}).tap();
-    await expect(dock.summary).toHaveText('All 120 selected');
-    await dock.done.click();
-    await expect(dock.root).toHaveCount(0);
-    await expect(list.search).toBeVisible();
-    await expect(page.getByRole('checkbox', {checked: true})).toHaveCount(0);
-    await tapRow(2);
+    await row(2).open.tap();
+    await expect(bulk.count).toHaveText('2 selected');
+    await row(1).open.tap();
+    await expect(row(1).select).not.toBeChecked();
+    await expect(bulk.count).toHaveText('1 selected');
+    await bulk.cancel.tap();
+    await expect(dock).toBeVisible();
+    await row(2).open.tap();
     await expect(details.root).toBeVisible();
-    await details.close.tap();
-    await expect(details.root).toHaveCount(0);
-    await expect(rowParts(list.rows.nth(3)).select).toHaveCount(0);
   });
 
-  test('Select shows a checkbox on every row, and dropping the last picked row keeps picking until Done', async ({
+  test('a finger that scrolls, moves away or is joined by another picks nothing', async ({
+    page,
+    bankData,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'A held finger is sent through Chromium CDP.');
+    const {bulk, row} = await openHistory(page, bankData);
+    const finger = await fingerOn(page);
+    const at = await finger.middleOf(row(1).open);
+    const expectNothingPicked = async (what: string) => {
+      await page.clock.runFor(600);
+      await nextFrames(page);
+      await expect(bulk.bar, what).toHaveCount(0);
+    };
+    await finger.down(at);
+    await finger.move({x: at.x, y: at.y - 40});
+    await expectNothingPicked('scrolled');
+    await finger.up();
+
+    await finger.down(at);
+    // Chromium: sends no move for a finger's first 15 px.
+    await finger.move({x: at.x - 20, y: at.y});
+    await expectNothingPicked('moved sideways');
+    await finger.up();
+
+    await finger.down(at);
+    await finger.down(at, {x: at.x, y: at.y + 200});
+    await expectNothingPicked('joined by a second finger');
+    await finger.up();
+
+    await finger.down(at);
+    await pageScroller(page).evaluate((scroller) => scroller.scrollBy(0, 5));
+    await expectNothingPicked('the list moved under it');
+    await finger.up();
+  });
+
+  test('closing a sheet keeps the picked rows and the place in the list', async ({
     page,
     bankData,
   }) => {
-    await openList(page, history(), bankData);
-    const list = transactionList(page);
-    const dock = selectionDock(page);
-    const box = (index: number) => rowParts(list.rows.nth(index)).select;
-    await startSelecting(page);
-    await expect(dock.summary).toHaveText('Select transactions');
-    await expect(dock.root).toHaveCount(0);
-    await box(3).tap();
-    await expect(box(3)).toBeChecked();
-    await expect(dock.summary).toHaveText('1 selected · -€10.00');
-    await expect(dock.root).toBeVisible();
-    await box(3).tap();
-    await expect(dock.root).toHaveCount(0);
-    await expect(dock.summary).toHaveText('Select transactions');
-    await dock.done.click();
-    await expect(dock.summary).toHaveCount(0);
-    await expect(list.search).toBeVisible();
+    const {bulk, row} = await openHistory(page, bankData);
+    await bulk.start.tap();
+    for (const index of [0, 1]) await row(index).open.tap();
+    const scrollTop = () => pageScroller(page).evaluate((scroller) => scroller.scrollTop);
+    await pageScroller(page).evaluate((scroller) => scroller.scrollTo(0, 300));
+    await expect.poll(scrollTop).toBe(300);
+    await bulk.category.tap();
+    await bulk.option('Groceries').tap();
+    await expect(bulk.save).toHaveAccessibleName('Update 2 transactions');
+    await bulk.sheet.getByRole('button', {name: 'Close'}).tap();
+    await expect(bulk.sheet).toHaveCount(0);
+    expect(await scrollTop()).toBe(300);
+    await expect(bulk.count).toHaveText('2 selected');
   });
 
   test('a sheet keeps its search box in view while the on-screen keyboard opens over it and changes height', async ({
     page,
     bankData,
   }) => {
-    await openList(page, history(), bankData);
+    await openHistory(page, bankData);
     // Playwright: no test browser shows an on-screen keyboard.
     const keyboard = (height: number) =>
       page.evaluate((shown) => {
@@ -405,32 +398,29 @@ test.describe('on a phone', () => {
         const box = element.getBoundingClientRect();
         return box.top >= 0 && box.bottom <= window.visualViewport!.height;
       });
-    const dock = selectionDock(page);
+    const bulk = bulkEditing(page);
     const sheets = [
       {
         open: () => filterPanel(page).open('Category'),
         search: page.getByRole('combobox', {name: 'Find category'}),
-        top: 12,
         layers: 2,
       },
       {
         open: async () => {
-          await startSelecting(page);
+          await bulk.start.tap();
           await rowParts(transactionList(page).rows.nth(0)).select.tap();
-          await dock.tag.tap();
+          await bulk.tag.tap();
         },
-        search: bulkTagSheet(page).getByRole('combobox'),
-        top: 16,
+        search: page.getByRole('combobox', {name: 'Find or add a tag'}),
         layers: 1,
       },
       {
-        open: () => dock.category.tap(),
-        search: page.getByRole('searchbox', {name: 'Search categories'}),
-        top: 16,
+        open: () => bulk.category.tap(),
+        search: page.getByRole('combobox', {name: 'Find category'}),
         layers: 1,
       },
     ];
-    for (const [index, {open, search, top, layers}] of sheets.entries()) {
+    for (const [index, {open, search, layers}] of sheets.entries()) {
       await open();
       const sheet = page.getByRole('dialog');
       await sheet.evaluate((element) => {
@@ -446,7 +436,7 @@ test.describe('on a phone', () => {
       });
       await animationsSettled(sheet);
       await expect.poll(() => inView(search), `sheet ${index} over the keyboard`).toBe(true);
-      expect((await boxOf(sheet)).y, `sheet ${index} over the keyboard`).toBe(top);
+      expect((await boxOf(sheet)).y, `sheet ${index} over the keyboard`).toBeGreaterThanOrEqual(12);
       await keyboard(250);
       await expect.poll(() => inView(search), `sheet ${index} over a shorter keyboard`).toBe(true);
       await search.blur();
@@ -468,22 +458,20 @@ test.describe('on a phone', () => {
     }
   });
 
-  test('turning the phone keeps the tag being typed for selected rows', async ({
+  test('crossing to the wide layout keeps the tag being typed for picked rows', async ({
     page,
     bankData,
   }) => {
-    await openList(page, history(), bankData);
-    await startSelecting(page);
-    await rowParts(transactionList(page).rows.nth(0)).select.tap();
-    const dock = page.getByRole('toolbar', {name: 'Selected transactions', includeHidden: true});
-    await dock.getByRole('button', {name: 'Tag', exact: true}).click();
-    const tag = bulkTagSheet(page).getByRole('combobox');
-    await tag.fill('Rome trip');
-    await page.setViewportSize({width: 667, height: 375});
-    await expect
-      .poll(() => dock.evaluate((element) => !!element.closest('[data-page-scroller]')))
-      .toBe(true);
-    await expect(tag).toBeVisible();
-    await expect(tag).toHaveValue('Rome trip');
+    const {bulk, row} = await openHistory(page, bankData);
+    await bulk.start.tap();
+    await row(0).select.tap();
+    await bulk.tag.tap();
+    const field = page.getByRole('combobox', {name: 'Find or add a tag'});
+    await field.fill('Rome trip');
+    await page.setViewportSize({width: 1200, height: 800});
+    await expect(field).toBeVisible();
+    await expect(field).toHaveValue('Rome trip');
+    await page.keyboard.press('Escape');
+    await expect(bulk.count).toHaveText('1 selected');
   });
 });

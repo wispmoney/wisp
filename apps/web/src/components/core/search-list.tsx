@@ -14,6 +14,7 @@ type Shared = {
   defaultQuery?: string;
   items: SearchItem[];
   empty: string;
+  instead?: ReactNode;
   onQueryChange?: (query: string) => void;
 };
 
@@ -24,7 +25,7 @@ type SearchListProps = Shared &
   );
 
 export function SearchList(props: SearchListProps) {
-  const {label, items, empty, defaultQuery, onQueryChange, multiple = false} = props;
+  const {label, items, empty, instead, defaultQuery, onQueryChange, multiple = false} = props;
   const single = props.multiple || props.value === null ? [] : [props.value];
   const chosen = new Set(props.multiple ? props.value : single);
   const selected = items.filter((item) => chosen.has(item.value));
@@ -63,12 +64,14 @@ export function SearchList(props: SearchListProps) {
         <div className='sticky top-0 z-10 bg-paper pb-1.5'>
           <SearchField label={label} input={<Combobox.Input />} />
         </div>
-        <Combobox.Empty
-          data-no-matches
-          className='py-4 font-text text-copy text-ink-quiet empty:hidden'
-        >
-          {empty}
-        </Combobox.Empty>
+        {instead || (
+          <Combobox.Empty
+            data-no-matches
+            className='py-4 font-text text-copy text-ink-quiet empty:hidden'
+          >
+            {empty}
+          </Combobox.Empty>
+        )}
         <Combobox.List aria-label={label} className='outline-none'>
           {(item: SearchItem) => {
             const checked = chosen.has(item.value);

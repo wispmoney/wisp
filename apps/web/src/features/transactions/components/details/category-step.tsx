@@ -1,5 +1,6 @@
-import type {BankTransaction, BankTransactionCategory} from '@wisp/contracts';
+import type {BankTransactionCategory} from '@wisp/contracts';
 import {CircleHelp} from 'lucide-react';
+import type {ReactNode} from 'react';
 
 import {Mark} from '@/components/core/mark';
 import {SearchList} from '@/components/core/search-list';
@@ -15,7 +16,7 @@ export function CategoryChoiceMark({
   className,
 }: {
   category: BankTransactionCategory | null;
-  size?: 'choice' | 'row' | 'effect';
+  size?: 'choice' | 'effect' | 'preview' | 'target';
   className?: string;
 }) {
   const meta = category ? BANK_TRANSACTION_CATEGORY_META[category] : null;
@@ -30,24 +31,45 @@ export function CategoryChoiceMark({
   );
 }
 
+export function ChosenCategory({
+  category,
+  children,
+}: {
+  category: BankTransactionCategory;
+  children: ReactNode;
+}) {
+  return (
+    <div className='flex items-center gap-2.5 pt-3'>
+      <CategoryChoiceMark category={category} size='target' />
+      <span className='min-w-0'>
+        <span className='block font-display text-target text-ink'>
+          {formatBankTransactionCategory(category)}
+        </span>
+        <span className='mt-0.5 block truncate text-detail text-ink-quiet'>{children}</span>
+      </span>
+    </div>
+  );
+}
+
+const CATEGORIES = PICKABLE_CATEGORIES.map((category) => ({
+  value: category,
+  label: formatBankTransactionCategory(category),
+  mark: <CategoryChoiceMark category={category} />,
+})).sort((a, b) => a.label.localeCompare(b.label));
+
 export function CategoryStep({
-  transaction,
+  current,
   onChoose,
 }: {
-  transaction: BankTransaction;
+  current: BankTransactionCategory | null;
   onChoose: (category: BankTransactionCategory) => void;
 }) {
-  const items = PICKABLE_CATEGORIES.map((category) => ({
-    value: category,
-    label: formatBankTransactionCategory(category),
-    mark: <CategoryChoiceMark category={category} />,
-  })).sort((a, b) => a.label.localeCompare(b.label));
   return (
     <SearchList
       label='Find category'
-      items={items}
+      items={CATEGORIES}
       empty='No matching category'
-      value={transaction.category === 'NEEDS_REVIEW' ? null : transaction.category}
+      value={current === 'NEEDS_REVIEW' ? null : current}
       onValueChange={(value) => onChoose(value as BankTransactionCategory)}
     />
   );

@@ -5,7 +5,14 @@ import {extendTailwindMerge} from 'tailwind-merge';
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
-      spacing: ['mark', 'dated-mark', 'identity-mark', 'identity-mark-wide', 'effect-mark'],
+      spacing: [
+        'mark',
+        'dated-mark',
+        'identity-mark',
+        'identity-mark-wide',
+        'effect-mark',
+        'preview-mark',
+      ],
       text: [
         ...['page-title', 'section-title', 'card-title', 'body', 'body-small', 'label', 'caption'],
         ...[
@@ -54,6 +61,13 @@ const twMerge = extendTailwindMerge({
           'effect-name',
           'effect-before',
           'effect-after',
+          'bar',
+          'bar-count',
+          'bar-more',
+          'question',
+          'selection',
+          'preview',
+          'preview-amount',
         ],
         ...['context', 'portfolio', 'side-total', 'delta', 'axis', 'tick', 'pin', 'stat'],
       ],

@@ -9,6 +9,7 @@ import {ArrowRight} from 'lucide-react';
 
 import {Button} from '@/components/core/button';
 import {Checkbox} from '@/components/core/checkbox';
+import {LineBone} from '@/components/core/line-bone';
 import {RowBones} from '@/components/core/row-bones';
 import {LoadErrorState} from '@/components/shared/state-message';
 import type {CorrectionPhase} from '@/features/banking/api/use-category-correction';
@@ -24,7 +25,7 @@ import {formatCurrency} from '@/utils/format-currency';
 
 import {correctionFailure} from '../../utils/details';
 import {shortDate, signedAmount} from '../../utils/lines';
-import {CategoryChoiceMark} from './category-step';
+import {CategoryChoiceMark, ChosenCategory} from './category-step';
 import {CommitButton} from './commit-button';
 import {useMonthSpending} from './use-month-spending';
 
@@ -53,18 +54,10 @@ export function ReviewStep({
     onTick(on ? [...ticked, id] : ticked.filter((other) => other !== id));
   return (
     <div className='flex flex-col gap-5' inert={busy || undefined}>
-      <div className='flex items-center gap-3 pt-1'>
-        <CategoryChoiceMark category={category} size='row' />
-        <span className='min-w-0'>
-          <span className='block font-display text-target text-ink'>
-            {formatBankTransactionCategory(category)}
-          </span>
-          <span className='mt-0.5 block truncate text-detail text-ink-quiet'>
-            {resolveBankTransactionDisplayTitle(transaction)} ·{' '}
-            {formatBankTransactionDate(transaction.date)}
-          </span>
-        </span>
-      </div>
+      <ChosenCategory category={category}>
+        {resolveBankTransactionDisplayTitle(transaction)} ·{' '}
+        {formatBankTransactionDate(transaction.date)}
+      </ChosenCategory>
       <EffectPreview
         transaction={transaction}
         category={category}
@@ -239,7 +232,7 @@ function EffectPreview({
                       </span>
                     </span>
                   ) : (
-                    <span className='h-3 w-28 shrink-0 rounded-full bg-surface motion-safe:animate-breathe' />
+                    <LineBone className='h-3 w-28' />
                   )}
                 </span>
                 <span

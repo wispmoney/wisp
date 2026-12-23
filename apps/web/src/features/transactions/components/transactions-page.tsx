@@ -1,11 +1,5 @@
 import {Link, useNavigate, useRouter} from '@tanstack/react-router';
-import {
-  BANK_TRANSACTION_BULK_MAX_IDS,
-  BANK_TRANSACTION_SEARCH_MAX_LENGTH,
-  type BankTransactionBulkSelection,
-  type BankTransactionCategory,
-  type Tag,
-} from '@wisp/contracts';
+import {BANK_TRANSACTION_BULK_MAX_IDS, BANK_TRANSACTION_SEARCH_MAX_LENGTH} from '@wisp/contracts';
 import {
   ChevronDown,
   CircleCheck,
@@ -17,10 +11,11 @@ import {
   ReceiptText,
   Search,
   SlidersHorizontal,
+  Undo2,
   X,
 } from 'lucide-react';
 import {type ReactNode, useEffect, useEffectEvent, useRef, useState} from 'react';
-import {toast} from 'sonner';
+import {flushSync} from 'react-dom';
 
 import {ACTION_LINK} from '@/components/core/action-link';
 import {Button} from '@/components/core/button';
@@ -32,36 +27,16 @@ import {ListEnd} from '@/components/core/list-end';
 import {Menu, MenuItem} from '@/components/core/menu';
 import {PageColumns} from '@/components/core/page-columns';
 import {RowBones} from '@/components/core/row-bones';
+import {useNotice} from '@/components/core/use-notice';
 import {useWide} from '@/components/core/use-wide';
-import {PhoneFrameBottom} from '@/components/shared/layout/phone-frame';
 import {describeFailure} from '@/components/shared/load-failure';
 import {LoadingBar} from '@/components/shared/loading-bar';
-import {SelectionDock, SelectionLine} from '@/components/shared/selection-dock';
-import {Drawer, DrawerContent, DrawerDescription, DrawerTitle} from '@/components/ui/drawer';
-import {TooltipProvider} from '@/components/ui/tooltip';
 import {useAddData} from '@/features/add-data/use-add-data';
 import {toBankTransactionFilter} from '@/features/banking/api/bank-transaction-filter-params';
 import {useBankTransactionLedger} from '@/features/banking/api/use-bank-transaction-ledger';
-import {usePreviewBulkCategory} from '@/features/banking/api/use-bulk-category';
-import {
-  NO_CHANGES,
-  toastSaveFailure,
-  useSettleOnReconnect,
-} from '@/features/banking/api/use-correction-attempt';
 import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {useGetBankTransactionReviewCounts} from '@/features/banking/api/use-get-bank-transaction-review-counts';
 import {useHasNoBankAccounts} from '@/features/banking/api/use-has-no-bank-accounts';
-import {useUpdateBulkLeftOutOfTotals} from '@/features/banking/api/use-left-out-of-totals';
-import {tagSaveFailure, useBulkTag, useCreateTag} from '@/features/banking/api/use-notes-and-tags';
-import {
-  BulkCategoryAction,
-  BulkLeftOutAction,
-  BulkTagAction,
-} from '@/features/banking/components/bank-transaction-bulk-actions';
-import {
-  type BulkCategoryDraft,
-  BulkCategoryStep,
-} from '@/features/banking/components/bank-transaction-bulk-category-step';
 import {CategorizeOneByOne} from '@/features/banking/components/categorize-one-by-one';
 import {
   BANK_TRANSACTION_FILTER_KEYS,
@@ -82,18 +57,21 @@ import {
   useBankTransactionFilterLabels,
 } from '@/hooks/use-bank-transaction-filter-labels';
 import {useBankTransactionInspector} from '@/hooks/use-bank-transaction-inspector';
+import {useIsOnline} from '@/hooks/use-connection';
 import {useDebouncedValue} from '@/hooks/use-debounced-value';
 import {useLocalDate} from '@/hooks/use-local-date';
 import {useRowSelection} from '@/hooks/use-row-selection';
 import {wasToasted} from '@/utils/api';
 import {cn} from '@/utils/cn';
-import {formatCurrency} from '@/utils/format-currency';
-import {pickedRowsTotal} from '@/utils/picked-rows-total';
 import {savedDataStatus} from '@/utils/query-status';
 
+import {useBulkEdit} from '../hooks/use-bulk-edit';
 import {useExportView} from '../hooks/use-export-view';
+import {UNDO_LAST_BULK_EDIT, useMenuUndo} from '../hooks/use-undo-bulk-edit';
 import {type Chip, chipsOf} from '../utils/chips';
 import type {Facet} from '../utils/facets';
+import type {BulkPicks} from './bulk/bulk-draft';
+import {BulkEditing, type BulkSheetState} from './bulk/bulk-editing';
 import {TransactionDetails} from './details/transaction-details';
 import {FilterChips} from './filter-chips';
 import {FiltersLayer} from './filters-layer';
@@ -150,151 +128,71 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   const selection = useRowSelection(
     rows.map(({id}) => id),
     JSON.stringify({filters, sort}),
+    BANK_TRANSACTION_BULK_MAX_IDS,
   );
-  const picked = selection.allMatching ? total : selection.selectedIds.length;
-  const tooMany = !selection.allMatching && picked > BANK_TRANSACTION_BULK_MAX_IDS;
-  const [selectMode, setSelectMode] = useState(false);
-  const picking = selectMode || picked > 0;
-  const [bulkDraft, setBulkDraft] = useState<(BulkCategoryDraft & {choice: string}) | null>(null);
-  const {previewBulkCategory, isPending: isCheckingBulk} = usePreviewBulkCategory();
-  const endSelection = () => {
-    selection.clear();
-    setSelectMode(false);
-    setBulkDraft(null);
+  const notice = useNotice();
+  const [bulkSheet, setBulkSheet] = useState<BulkSheetState | null>(null);
+  const pickingFrom = useRef<HTMLElement | null>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
+  const cancelPicking = useRef<HTMLButtonElement>(null);
+  const endPicking = () => {
+    setBulkSheet((sheet) => sheet && {...sheet, open: false});
+    selection.end();
   };
-  const latestChoice = useRef(selection.choice);
+  const bulk = useBulkEdit({isSheetOpen: bulkSheet?.open ?? false, onSaved: endPicking});
+  const isLocked = bulk.sent !== null;
+  const isListCurrent = !pages.isPlaceholderData;
+  const picking = selection.isActive || isLocked;
+  if (bulkSheet?.open && !picking) setBulkSheet({...bulkSheet, open: false});
+  const wasPicking = useRef(false);
   useEffect(() => {
-    latestChoice.current = selection.choice;
-  });
-  const endSavedSelection = () => {
-    if (latestChoice.current === selection.choice) endSelection();
+    if (wasPicking.current && !picking) {
+      const origin = pickingFrom.current;
+      const fallback = document.querySelector<HTMLElement>('main [data-details-fallback]');
+      const canReturn = origin?.isConnected && !origin.matches(':disabled');
+      (canReturn ? origin : fallback)?.focus({preventScroll: true});
+    }
+    wasPicking.current = picking;
+  }, [picking]);
+  const pickNone = (from: HTMLElement | null) => {
+    pickingFrom.current = from;
+    flushSync(selection.selectNone);
+    const cancel = cancelPicking.current!;
+    cancel.focus({preventScroll: true});
+    if (transactionId) closeTransaction(false, cancel);
+  };
+  const sayTooMany = () =>
+    notice(
+      `Select up to ${BANK_TRANSACTION_BULK_MAX_IDS}, or all ${total.toLocaleString()} at once`,
+    );
+  const pick = (id: string, {range, from}: {range?: boolean; from?: HTMLElement} = {}) => {
+    if (isLocked || !isListCurrent) return;
+    if (!picking) {
+      pickingFrom.current = from ?? null;
+      if (transactionId) closeTransaction(false, from);
+    }
+    if (selection.toggle(id, {range}) > BANK_TRANSACTION_BULK_MAX_IDS) sayTooMany();
   };
   const onEscape = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
-    if (!picking || transactionId) return;
-    if (
-      event.target instanceof Element &&
-      event.target.closest('input, textarea, [contenteditable]')
-    )
-      return;
-    endSelection();
+    if (!picking || isLocked || bulkSheet?.open || transactionId) return;
+    if (event.target instanceof Element && event.target.closest('[data-layer]')) return;
+    endPicking();
   });
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => onEscape(event);
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, []);
-  const selectedTotal = () => {
-    if (selection.allMatching || picked === 0) return null;
-    const sum = pickedRowsTotal(
-      rows.filter((row) => selection.isSelected(row.id)),
-      totals?.baseCurrency,
-    );
-    return sum && formatCurrency(sum.amount, sum.currency);
-  };
-  const selectMore = () => {
-    if (selection.allMatching) return null;
-    if (!selection.allSelected) {
-      const shown = rows.length;
-      const label = total > shown ? `Select ${shown} shown` : `Select all ${shown}`;
-      return {label: wide ? label : 'Select all', onSelect: selection.toggleAll};
-    }
-    if (total <= rows.length) return null;
-    return {
-      label: wide ? `Select all ${total}` : `All ${total}`,
-      onSelect: selection.selectAllMatching,
-    };
-  };
-  const activeDraft = bulkDraft?.choice === selection.choice ? bulkDraft : null;
-  const dockCount = activeDraft ? activeDraft.preview.selected : picked;
-  if (bulkDraft && !activeDraft) setBulkDraft(null);
-  const selectionSummary = {
-    label: summaryLabel(selection.allMatching, dockCount),
-    detail: tooMany ? `Up to ${BANK_TRANSACTION_BULK_MAX_IDS} at once` : selectedTotal(),
-    selectMore: selectMore(),
-  };
-  const bulkSelection = (): BankTransactionBulkSelection =>
-    selection.allMatching
+  const picks: BulkPicks = {
+    selection: selection.allMatching
       ? {filter: toBankTransactionFilter(filters)}
-      : {transactionIds: selection.selectedIds};
-  const pickBulkCategory = (category: BankTransactionCategory) => {
-    const picks = bulkSelection();
-    previewBulkCategory(
-      {...picks, category},
-      {
-        onSuccess: (preview) =>
-          setBulkDraft({selection: picks, category, preview, choice: selection.choice}),
-        onError: (error) => {
-          if (!wasToasted(error)) {
-            toast.error("Couldn't check the other transactions. Nothing was saved. Try again.");
-          }
-        },
-      },
-    );
+      : {transactionIds: selection.selectedIds},
+    selected: selection.allMatching ? total : selection.selectedIds.length,
+    matching: total,
+    filters: selection.allMatching ? filters : null,
+    rows: rows.filter(({id}) => selection.isSelected(id)),
   };
-  const attemptScreen = {
-    personsChoice: JSON.stringify([selection.choice, transactionId]),
-    rowsCoveredNow: picked,
-    isControlShown: picked > 0 && !transactionId,
-  };
-  const bulkLeftOut = useUpdateBulkLeftOutOfTotals(attemptScreen);
-  const leftOutIds = new Set(rows.filter((row) => row.leftOutOfTotals).map(({id}) => id));
-  const pickedAreLeftOut = selection.allMatching
-    ? rows.length > 0 && rows.every((row) => row.leftOutOfTotals)
-    : picked > 0 && selection.selectedIds.every((id) => leftOutIds.has(id));
-  const allLeftOut = bulkLeftOut.unconfirmed
-    ? !bulkLeftOut.unconfirmed.leftOutOfTotals
-    : pickedAreLeftOut;
-  const applyLeftOut = async (
-    leftOutOfTotals: boolean,
-    sent = bulkLeftOut.save({...bulkSelection(), leftOutOfTotals}),
-  ) => {
-    try {
-      const {updated} = await sent;
-      const outcome = leftOutOfTotals ? 'left out of totals' : 'counted in totals again';
-      toast.success(updated > 0 ? `${updated} ${outcome}` : NO_CHANGES);
-      endSavedSelection();
-    } catch (error) {
-      if (!wasToasted(error))
-        toastSaveFailure(error, "Couldn't change what counts in totals. Try again.");
-    }
-  };
-  useSettleOnReconnect(
-    bulkLeftOut.unconfirmed,
-    (attempt) => void applyLeftOut(attempt.leftOutOfTotals, bulkLeftOut.repeat(attempt)),
-  );
-  const bulkTag = useBulkTag(attemptScreen);
-  const sentTag = useRef<Tag>(null);
-  const {createTag, isPending: isCreatingTag} = useCreateTag();
-  const applyTag = async (tag: Tag, sent = bulkTag.save({...bulkSelection(), tagId: tag.id})) => {
-    sentTag.current = tag;
-    try {
-      const {updated} = await sent;
-      toast.success(updated > 0 ? `Tagged ${updated} with ${tag.name}` : NO_CHANGES);
-      endSavedSelection();
-    } catch (error) {
-      if (!wasToasted(error)) toastSaveFailure(error, "Couldn't add the tag. Try again.");
-    }
-  };
-  useSettleOnReconnect(
-    bulkTag.unconfirmed,
-    (attempt) => void applyTag(sentTag.current!, bulkTag.repeat(attempt)),
-  );
-  const createAndApplyTag = async (name: string) => {
-    try {
-      await applyTag(await createTag({name}));
-    } catch (error) {
-      const failure = tagSaveFailure(error, "Couldn't create the tag. Try again.");
-      if (failure) toast.error(failure);
-    }
-  };
-  const bulkStep = activeDraft && (
-    <BulkCategoryStep
-      draft={activeDraft}
-      onDone={endSavedSelection}
-      onCancel={() => setBulkDraft(null)}
-    />
-  );
 
   const [layer, setLayer] = useState<Layer>({open: false, run: 0, opener: null});
   const filtersButton = useRef<HTMLButtonElement>(null);
@@ -429,27 +327,27 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     <div
       ref={groupTop}
       data-testid='transactions-toolbar'
-      className='sticky top-0 z-20 -mx-edge bg-paper px-edge pt-2 pb-1 wide:mx-0 wide:px-0'
-    >
-      {!wide && picking ? (
-        <SelectionLine summary={selectionSummary} onDone={endSelection} />
-      ) : (
-        <div className='flex items-center gap-2.25'>
-          <LedgerSearch search={filters.search} />
-          <Button
-            ref={filtersButton}
-            variant='field'
-            aria-haspopup='dialog'
-            data-active={chips.length > 0 || filters.date ? '' : undefined}
-            icon={<SlidersHorizontal />}
-            onClick={(event) => openLayer(event.currentTarget)}
-          >
-            <span className='max-wide:sr-only'>
-              Filters{filterCount > 0 ? ` · ${filterCount}` : ''}
-            </span>
-          </Button>
-        </div>
+      inert={picking || undefined}
+      className={cn(
+        'sticky top-0 z-20 -mx-edge bg-paper px-edge pt-2 pb-1 wide:mx-0 wide:px-0',
+        picking && '*:opacity-80',
       )}
+    >
+      <div className='flex items-center gap-2.25'>
+        <LedgerSearch search={filters.search} />
+        <Button
+          ref={filtersButton}
+          variant='field'
+          aria-haspopup='dialog'
+          data-active={chips.length > 0 || filters.date ? '' : undefined}
+          icon={<SlidersHorizontal />}
+          onClick={(event) => openLayer(event.currentTarget)}
+        >
+          <span className='max-wide:sr-only'>
+            Filters{filterCount > 0 ? ` · ${filterCount}` : ''}
+          </span>
+        </Button>
+      </div>
       <FilterChips
         chips={chips}
         onEdit={(facet, opener) => openLayer(opener, facet)}
@@ -474,13 +372,20 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           type='button'
           aria-haspopup='dialog'
           aria-label={`Dates: ${scope}`}
+          disabled={picking}
           onClick={(event) => openLayer(event.currentTarget, 'date')}
-          className='hit-area -mx-1 inline-flex min-h-touch items-center gap-0.75 rounded-focus px-1 font-text text-scope text-ink-soft hover:text-action wide:min-h-control'
+          className='hit-area -mx-1 inline-flex min-h-touch items-center gap-0.75 rounded-focus px-1 font-text text-scope text-ink-soft enabled:hover:text-action disabled:opacity-50 wide:min-h-control'
         >
           {scope}
           <ChevronDown aria-hidden className='size-4 icon-stroke' />
         </button>
-        <MoreMenu filters={filters} onSelect={() => setSelectMode(true)} />
+        <MoreMenu
+          filters={filters}
+          isEmpty={rows.length === 0}
+          canSelect={isListCurrent}
+          disabled={picking}
+          onSelect={() => requestAnimationFrame(() => pickNone(startButton.current))}
+        />
       </div>
     </header>
   );
@@ -513,10 +418,8 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           picking={{
             active: picking,
             isPicked: selection.isSelected,
-            toggle: (id, options) => {
-              setSelectMode(true);
-              selection.toggle(id, options);
-            },
+            isLocked: isLocked || !isListCurrent,
+            toggle: pick,
           }}
           onOpen={openTransaction}
         />
@@ -538,12 +441,28 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
     );
   };
 
+  const bulkEditing = (
+    <BulkEditing
+      isPicking={picking}
+      picks={picks}
+      save={bulk}
+      sheet={bulkSheet}
+      onSheet={setBulkSheet}
+      onAll={selection.selectAllMatching}
+      onNone={selection.selectNone}
+      onEnd={endPicking}
+      onTooMany={sayTooMany}
+      cancelRef={cancelPicking}
+    />
+  );
+
   const main = () => {
     if (isError)
       return (
         <>
           {header}
           {searchLine}
+          {bulkEditing}
           <LoadFailed
             error={pages.error}
             onRetry={() => pages.refetch()}
@@ -562,7 +481,13 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
       <>
         {header}
         {searchLine}
-        <div className='flex min-h-meta flex-wrap items-center gap-x-3 font-text text-meta text-ink-quiet'>
+        <div
+          inert={picking || undefined}
+          className={cn(
+            'flex min-h-meta flex-wrap items-center gap-x-3 font-text text-meta text-ink-quiet',
+            picking && 'opacity-80',
+          )}
+        >
           {metaStart()}
           {isFiltered &&
             totals &&
@@ -570,12 +495,13 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
             filters.baseAmount !== 'MISSING' &&
             !wide && <MissingAmounts totals={totals} />}
           {categorize}
-          {!picking && rows.length > 0 && (
+          {rows.length > 0 && (
             <Button
               variant='text'
-              className='mr-0 ml-auto pr-0'
-              icon={<ListChecks />}
-              onClick={() => setSelectMode(true)}
+              className={cn('mr-0 ml-auto pr-0', picking && 'invisible')}
+              ref={startButton}
+              disabled={!isListCurrent}
+              onClick={(event) => pickNone(event.currentTarget)}
             >
               Select
             </Button>
@@ -612,48 +538,15 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
             }
           />
         )}
+        {bulkEditing}
         <GroupTop of={groupTop}>{list()}</GroupTop>
-        <PhoneFrameBottom>
-          {dockCount > 0 && (
-            <SelectionDock
-              aria-label='Selected transactions'
-              summary={selectionSummary}
-              onClear={endSelection}
-              className='z-20 md:sticky md:bottom-0'
-              data-testid='bank-transaction-bulk-bar'
-            >
-              <BulkCategoryAction
-                count={picked}
-                tooMany={tooMany}
-                sheet={!wide}
-                isChecking={isCheckingBulk}
-                onPick={pickBulkCategory}
-                step={wide ? bulkStep : undefined}
-                onStepClose={() => setBulkDraft(null)}
-              />
-              <BulkLeftOutAction
-                tooMany={tooMany}
-                allLeftOut={allLeftOut}
-                isSaving={bulkLeftOut.isPending}
-                onApply={(leftOutOfTotals) => void applyLeftOut(leftOutOfTotals)}
-              />
-              <BulkTagAction
-                count={picked}
-                tooMany={tooMany}
-                sheet={!wide}
-                isSaving={bulkTag.isPending || isCreatingTag}
-                onPick={(tag) => void applyTag(tag)}
-                onCreate={(name) => void createAndApplyTag(name)}
-              />
-            </SelectionDock>
-          )}
-        </PhoneFrameBottom>
       </>
     );
   };
 
   const totalsSide = !transactionId && !isEmpty && !isError && !noMatches && (
     <ViewTotals
+      inactive={picking}
       totals={totalsFailed ? undefined : totals}
       settling={totalsPlaceholder}
       filters={filters}
@@ -674,7 +567,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
   );
 
   return (
-    <TooltipProvider delayDuration={300}>
+    <>
       <LoadingBar isPending={pages.isPlaceholderData} />
       <PageColumns
         main={main()}
@@ -699,17 +592,6 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
         onClose={() => closeTransaction(false)}
         onOpenTransaction={(id) => openTransaction(id, null)}
       />
-      {!wide && (
-        <Drawer open={Boolean(bulkStep)} onOpenChange={(open) => !open && setBulkDraft(null)}>
-          <DrawerContent className='max-h-[90dvh] gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'>
-            <DrawerTitle className='sr-only'>Change category</DrawerTitle>
-            <DrawerDescription className='sr-only'>
-              Change only the selected transactions, or every transaction from their payees
-            </DrawerDescription>
-            {bulkStep}
-          </DrawerContent>
-        </Drawer>
-      )}
       {searchParams.oneByOne && (
         <CategorizeOneByOne
           list={categorizeList}
@@ -720,7 +602,7 @@ export function TransactionsPage({searchParams}: {searchParams: BankTransactionS
           }
         />
       )}
-    </TooltipProvider>
+    </>
   );
 }
 
@@ -744,20 +626,40 @@ function GroupTop({
 
 function MoreMenu({
   filters,
+  isEmpty,
+  canSelect,
+  disabled,
   onSelect,
 }: {
   filters: BankTransactionSearchParams;
+  isEmpty: boolean;
+  canSelect: boolean;
+  disabled: boolean;
   onSelect: () => void;
 }) {
   const exportView = useExportView();
+  const lastBulkEdit = useMenuUndo();
+  const online = useIsOnline();
   return (
-    <Menu title='Transactions' trigger={<IconButton label='More' icon={<Ellipsis />} />}>
-      <MenuItem icon={<ListChecks />} onSelect={onSelect}>
-        Select
+    <Menu
+      title='Transactions'
+      trigger={<IconButton label='More' icon={<Ellipsis />} disabled={disabled} />}
+    >
+      {lastBulkEdit && (
+        <MenuItem
+          icon={<Undo2 />}
+          disabled={!online || lastBulkEdit.isUndoing}
+          onSelect={lastBulkEdit.undo}
+        >
+          {UNDO_LAST_BULK_EDIT}
+        </MenuItem>
+      )}
+      <MenuItem icon={<ListChecks />} disabled={isEmpty || !canSelect} onSelect={onSelect}>
+        Select transactions
       </MenuItem>
       <MenuItem
         icon={<Download />}
-        disabled={exportView.isPending}
+        disabled={isEmpty || exportView.isPending}
         onSelect={() => exportView.mutate(filters)}
       >
         Export this view
@@ -848,11 +750,6 @@ function NoTransactionsYet() {
       action={action()}
     />
   );
-}
-
-function summaryLabel(allMatching: boolean, picked: number) {
-  if (picked === 0) return 'Select transactions';
-  return allMatching ? `All ${picked} selected` : `${picked} selected`;
 }
 
 function countOtherFilters(filters: BankTransactionSearchParams) {

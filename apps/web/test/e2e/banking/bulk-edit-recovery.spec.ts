@@ -1,0 +1,595 @@
+import type {Locator, Page} from '@playwright/test';
+import type {BankTransactionBulkLeftOutOfTotalsUpdate} from '@wisp/contracts';
+
+import {
+  API_URL,
+  APP_ORIGIN_HEADERS,
+  bulkEditing,
+  expect,
+  messages,
+  notice,
+  test,
+  transactionDetails,
+  transactionList,
+  transactionsMenu,
+} from '../../fixtures';
+import {
+  errorReply,
+  fulfillError,
+  holdRequests,
+  loseConnection,
+  loseReplies,
+} from '../../utils/api-mocks';
+import {nextFrames} from '../../utils/bank-refresh';
+import {animationsSettled, boxOf, layoutShifts} from '../../utils/layout';
+import {offlineStatus} from '../../utils/saved-data';
+import {countAfterToasts} from '../../utils/toasts';
+import {
+  type BankData,
+  REFUSED,
+  UNDO_URL,
+  bakery,
+  dropConnectionAfter,
+  row,
+} from '../../utils/transaction-correction';
+
+// Playwright: page.route misses requests a service worker answers.
+test.use({serviceWorkers: 'block'});
+
+const PHONE = {viewport: {width: 390, height: 844}, hasTouch: true};
+const DESKTOP = {viewport: {width: 1280, height: 900}, hasTouch: false};
+
+const CHECK_AGAIN = "Couldn't confirm · Check again";
+const UNCONFIRMED = "Can't reach Wisp to check whether the change was saved.";
+
+type Bulk = ReturnType<typeof bulkEditing>;
+
+const CATEGORY = {
+  change: 'category under Uncategorized',
+  address: '/transactions?uncategorized=true',
+  url: '**/bank-transactions/bulk-category',
+  choose: (bulk: Bulk) => bulk.chooseCategory('Groceries'),
+  saved: '2 transactions changed to Groceries',
+  staying: 2,
+};
+const TAG = {
+  change: 'tag',
+  address: '/transactions',
+  url: '**/bank-transactions/bulk-tag',
+  choose: (bulk: Bulk) => bulk.chooseTag('Example trip'),
+  saved: '2 transactions tagged with Example trip',
+  staying: 4,
+};
+const TOTALS = {
+  change: 'leaving out of totals under the Spending filter',
+  address: '/transactions?cashFlows=%5B%22SPENDING%22%5D',
+  url: '**/bank-transactions/bulk-left-out-of-totals',
+  choose: (bulk: Bulk) => bulk.totals.click(),
+  saved: '2 transactions left out of totals',
+  staying: 2,
+};
+const CHANGES = [CATEGORY, TAG, TOTALS];
+
+async function chooseForTwo(page: Page, bankData: BankData, {address, choose}: typeof CATEGORY) {
+  const ids = await bakery(page, bankData, {});
+  const created = await page.request.post(`${API_URL}/tags`, {
+    headers: APP_ORIGIN_HEADERS,
+    data: {name: 'Example trip'},
+  });
+  expect(created.ok()).toBe(true);
+  await page.goto(address);
+  const bulk = bulkEditing(page);
+  await bulk.start.click();
+  for (const amount of ['-€12.40', '-€8.10']) await row(page, amount).open.click();
+  await choose(bulk);
+  await expect(bulk.save).toBeEnabled();
+  return {...bulk, ids};
+}
+
+async function readListAgain(page: Page) {
+  const read = page.waitForResponse(/\/bank-transactions\?/);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', {bubbles: true})));
+  await read;
+  await nextFrames(page);
+}
+
+async function retryInPlace(page: Page, layer: Locator, url: string) {
+  const again = layer.getByRole('button', {name: 'Try again'});
+  const before = await boxOf(again);
+  const release = await holdRequests(page, url);
+  try {
+    await again.focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => release.held.length).toBe(1);
+    await expect(again).toHaveAttribute('aria-busy', 'true');
+    await expect(again).toBeFocused();
+    expect(layoutShifts([before], [await boxOf(again)])).toEqual([]);
+  } finally {
+    release();
+  }
+}
+
+async function addTrip(page: Page) {
+  const bulk = bulkEditing(page);
+  await bulk.start.click();
+  await row(page, '-€12.40').open.click();
+  await bulk.tag.click();
+  await page.getByRole('combobox', {name: 'Find or add a tag'}).fill('Example trip');
+  await bulk.sheet.getByRole('button', {name: 'Add "Example trip"'}).click();
+}
+
+for (const {device, use} of [
+  {device: 'a phone', use: PHONE},
+  {device: 'a computer', use: DESKTOP},
+])
+  test.describe(`on ${device}`, () => {
+    test.use(use);
+
+    for (const change of CHANGES)
+      test(`a bulk ${change.change} whose answers are lost while Wisp still answers keeps the bar as sent, also once the list is read again, and Check again finds it`, async ({
+        page,
+        bankData,
+      }) => {
+        const bulk = await chooseForTwo(page, bankData, change);
+        const lost = await loseReplies(page, change.url, {times: 2});
+        await bulk.save.click();
+        await expect(bulk.save).toHaveAccessibleName(CHECK_AGAIN);
+        await expect(messages(page)).toHaveText(UNCONFIRMED);
+        expect(await countAfterToasts(page, messages(page))).toBe(1);
+        await bulk.sheet.getByRole('button', {name: 'Close'}).click();
+        await expect(bulk.sheet).toHaveCount(0);
+
+        const before = await boxOf(bulk.bar);
+        await readListAgain(page);
+        await expect(transactionList(page).rows).toHaveCount(change.staying);
+        await expect(bulk.count).toHaveText('2 selected');
+        await expect(bulk.all).toHaveCount(0);
+        await expect(bulk.category).toHaveCount(0);
+        await expect(messages(page)).toHaveText(UNCONFIRMED);
+        expect(await countAfterToasts(page, messages(page))).toBe(1);
+
+        const release = await holdRequests(page, change.url);
+        try {
+          await bulk.checkAgain.click();
+          await expect(bulk.bar.getByRole('button', {name: 'Checking…'})).toBeVisible();
+          await expect(bulk.count).toHaveText('2 selected');
+          expect(layoutShifts(before, await boxOf(bulk.bar))).toEqual([]);
+          await expect.poll(() => release.held.length).toBe(1);
+          expect(release.held[0].postDataJSON()).toEqual(lost[0].postDataJSON());
+        } finally {
+          release();
+        }
+        await expect(notice(page).root).toContainText(change.saved);
+        expect(await countAfterToasts(page, messages(page))).toBe(1);
+        await expect(bulk.bar).toHaveCount(0);
+        await notice(page).undo.click();
+        await expect(notice(page).root).toHaveText('Change undone');
+      });
+  });
+
+test.describe('when the connection drops', () => {
+  test.use(DESKTOP);
+
+  for (const change of CHANGES)
+    test(`a bulk ${change.change} is found by itself when it returns, and says how many it changed`, async ({
+      page,
+      bankData,
+    }) => {
+      const bulk = await chooseForTwo(page, bankData, change);
+      const {lost, reconnect} = await dropConnectionAfter(page, change.url);
+      await bulk.save.click();
+      await expect(bulk.save).toHaveAccessibleName('Offline · Connect to check');
+      await expect(messages(page)).toHaveText(UNCONFIRMED);
+      expect(await countAfterToasts(page, messages(page))).toBe(1);
+      const release = await holdRequests(page, change.url);
+      try {
+        await reconnect();
+        await expect.poll(() => release.held.length).toBe(1);
+        expect(release.held[0].postDataJSON()).toEqual(lost[0].postDataJSON());
+        await expect(bulk.save).toHaveAccessibleName('Checking…');
+      } finally {
+        release();
+      }
+      await expect(notice(page).root).toContainText(change.saved);
+      expect(await countAfterToasts(page, messages(page))).toBe(1);
+      await expect(bulk.bar).toHaveCount(0);
+      expect(release.held).toHaveLength(1);
+    });
+
+  test('a resend by itself that fails too leaves one message and the way to try again', async ({
+    page,
+    bankData,
+  }) => {
+    const bulk = await chooseForTwo(page, bankData, TOTALS);
+    const {reconnect} = await dropConnectionAfter(page, TOTALS.url);
+    await bulk.save.click();
+    await expect(messages(page)).toHaveText(UNCONFIRMED);
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+    await page.keyboard.press('Escape');
+    await expect(bulk.sheet).toHaveCount(0);
+    const lostAgain = await loseReplies(page, TOTALS.url, {times: 2});
+    await reconnect();
+    await expect.poll(() => lostAgain.length).toBe(2);
+    await expect(bulk.checkAgain).toBeEnabled();
+    await expect(messages(page)).toHaveText(UNCONFIRMED);
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+    await bulk.checkAgain.click();
+    await expect(notice(page).root).toContainText(TOTALS.saved);
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+  });
+
+  test('while the person is already checking again, the change is sent and reported once', async ({
+    page,
+    bankData,
+  }) => {
+    const bulk = await chooseForTwo(page, bankData, TOTALS);
+    await loseReplies(page, TOTALS.url, {times: 2});
+    await bulk.save.click();
+    await expect(bulk.save).toHaveAccessibleName(CHECK_AGAIN);
+    const {reconnect} = await dropConnectionAfter(page, TOTALS.url);
+    await bulk.save.click();
+    await expect(bulk.save).toHaveAccessibleName('Offline · Connect to check');
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+    const sent: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/bulk-left-out-of-totals')) sent.push(request.url());
+    });
+    await reconnect();
+    await expect(notice(page).root).toContainText(TOTALS.saved);
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+    expect(sent).toHaveLength(1);
+  });
+
+  test('coming back while a check is under way sends nothing more', async ({page, bankData}) => {
+    const bulk = await chooseForTwo(page, bankData, TOTALS);
+    await loseReplies(page, TOTALS.url, {times: 2});
+    await bulk.save.click();
+    await expect(bulk.save).toHaveAccessibleName(CHECK_AGAIN);
+    const release = await holdRequests(page, TOTALS.url);
+    let unreachable = true;
+    await loseConnection(page, '**/health', {when: () => unreachable});
+    await loseConnection(page, /\/bank-transactions\?/, {when: () => unreachable});
+    try {
+      await bulk.save.click();
+      await expect.poll(() => release.held.length).toBe(1);
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event('visibilitychange', {bubbles: true})),
+      );
+      await expect(offlineStatus(page)).toBeVisible();
+      unreachable = false;
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await expect(offlineStatus(page)).toHaveCount(0);
+      await nextFrames(page);
+      expect(release.held).toHaveLength(1);
+    } finally {
+      release();
+    }
+    await expect(notice(page).root).toContainText(TOTALS.saved);
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+    expect(release.held).toHaveLength(1);
+  });
+});
+
+test.describe('failures', () => {
+  test.use(DESKTOP);
+
+  test('a refused bulk edit says so once on its button, which stays in place, and Try again saves it', async ({
+    page,
+    bankData,
+  }) => {
+    const bulk = await chooseForTwo(page, bankData, CATEGORY);
+    await errorReply(page, CATEGORY.url, {...REFUSED, times: 1});
+    const before = await boxOf(bulk.save);
+    await bulk.save.click();
+    await expect(bulk.save).toHaveAccessibleName("Couldn't save · Try again");
+    await expect(messages(page)).toHaveText("Couldn't save the change. Nothing was changed.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+    expect(layoutShifts(before, await boxOf(bulk.save))).toEqual([]);
+    await bulk.save.click();
+    await expect(notice(page).root).toContainText(CATEGORY.saved);
+  });
+
+  test('a bulk edit refused after its sheet was closed is reported once, and the rows stay selected', async ({
+    page,
+    bankData,
+  }) => {
+    const bulk = await chooseForTwo(page, bankData, TOTALS);
+    const release = await holdRequests(page, TOTALS.url, {
+      then: (route) => fulfillError(route, 422),
+    });
+    try {
+      await bulk.save.click();
+      await page.keyboard.press('Escape');
+      await expect(bulk.sheet).toHaveCount(0);
+      await expect(bulk.bar.getByRole('button', {name: 'Saving…'})).toBeVisible();
+      await expect(bulk.cancel).toBeDisabled();
+    } finally {
+      release();
+    }
+    await expect(messages(page)).toHaveText("Couldn't save the change. Nothing was changed.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+    await expect(bulk.count).toHaveText('2 selected');
+    await expect(bulk.totals).toBeEnabled();
+  });
+
+  test('a bulk edit whose answers are lost after its page was left says to check it', async ({
+    page,
+    bankData,
+  }) => {
+    const bulk = await chooseForTwo(page, bankData, TOTALS);
+    const release = await holdRequests(page, TOTALS.url, {then: (route) => route.abort()});
+    try {
+      await bulk.save.click();
+      await page.keyboard.press('Escape');
+      await expect(bulk.sheet).toHaveCount(0);
+      await page.getByRole('link', {name: 'Home', exact: true}).click();
+      await expect(transactionList(page).title).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await expect(messages(page)).toHaveText(
+      "Couldn't confirm whether the change was saved. Check it before you try again.",
+    );
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+  });
+
+  test('an Undo whose answer is lost can be tried again from its toast', async ({
+    page,
+    bankData,
+  }) => {
+    const bulk = await chooseForTwo(page, bankData, TAG);
+    const toast = notice(page);
+    await bulk.save.click();
+    await loseReplies(page, UNDO_URL, {times: 1});
+    await toast.undo.click();
+    await expect(toast.root).toContainText("Couldn't confirm the undo.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+    await toast.tryAgain.click();
+    await expect(toast.root).toHaveText('Change undone');
+  });
+
+  test('an Undo that a change on another device replaced says so, and leaves the menu', async ({
+    page,
+    bankData,
+  }) => {
+    const bulk = await chooseForTwo(page, bankData, TAG);
+    const toast = notice(page);
+    await bulk.save.click();
+    await expect(toast.undo).toBeVisible();
+    const elsewhere = await page.request.patch(
+      `${API_URL}/bank-transactions/bulk-left-out-of-totals`,
+      {
+        headers: APP_ORIGIN_HEADERS,
+        data: {
+          transactionIds: [bulk.ids[2]],
+          leftOutOfTotals: true,
+        } satisfies BankTransactionBulkLeftOutOfTotalsUpdate,
+      },
+    );
+    expect(elsewhere.ok()).toBe(true);
+    await toast.undo.click();
+    await expect(toast.root).toHaveText("This change can't be undone any more.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+    const menu = transactionsMenu(page);
+    await menu.open();
+    await expect(menu.select).toBeVisible();
+    await expect(menu.undo).toHaveCount(0);
+  });
+
+  test('leaving Transactions with an unconfirmed bulk edit says once to check it', async ({
+    page,
+    bankData,
+  }) => {
+    const bulk = await chooseForTwo(page, bankData, TOTALS);
+    await loseReplies(page, TOTALS.url, {times: 2});
+    await bulk.save.click();
+    await expect(bulk.save).toHaveAccessibleName(CHECK_AGAIN);
+    await bulk.closeSheet();
+    await page.getByRole('link', {name: 'Home', exact: true}).click();
+    await expect(transactionList(page).title).toHaveCount(0);
+    await expect(messages(page)).toHaveText(
+      "Couldn't confirm whether the change was saved. Check it before you try again.",
+    );
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+  });
+
+  test('similar transactions that can’t be found say so once in their place, and Try again waits there and finds them', async ({
+    page,
+    bankData,
+  }) => {
+    await bakery(page, bankData, {});
+    await page.goto('/transactions');
+    const bulk = bulkEditing(page);
+    await bulk.start.click();
+    await row(page, '-€12.40').open.click();
+    await errorReply(page, '**/bulk-category/preview', {times: 1});
+    await bulk.chooseCategory('Groceries');
+    await expect(messages(page)).toHaveText("Couldn't find similar transactions.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+    await expect(bulk.save).toBeEnabled();
+    const before = await boxOf(bulk.sheet);
+    await retryInPlace(page, bulk.sheet, '**/bulk-category/preview');
+    await expect(bulk.similar).toBeEnabled();
+    await expect(messages(page)).toHaveCount(0);
+    expect(layoutShifts(before, await boxOf(bulk.sheet))).toEqual([]);
+  });
+
+  test('similar transactions included before a second preview fails are neither shown nor changed', async ({
+    page,
+    bankData,
+  }) => {
+    await bakery(page, bankData, {category: 'SHOPPING', categoryStatus: 'COMPLETED'});
+    await page.goto('/transactions?uncategorized=true');
+    const bulk = bulkEditing(page);
+    await bulk.start.click();
+    await bulk.all.click();
+    await bulk.chooseCategory('Groceries');
+    await bulk.similar.click();
+    await expect(bulk.similarRows).toHaveCount(1);
+    await expect(bulk.save).toHaveAccessibleName('Update 4 transactions');
+    await errorReply(page, '**/bulk-category/preview', {times: 1});
+    await bankData({
+      accounts: [
+        {
+          transactions: [
+            {
+              amount: '-3.00',
+              bookingDate: '2026-08-01',
+              description: 'Example Kiosk',
+              counterpartyName: 'Example Kiosk',
+              category: null,
+              categoryStatus: 'FAILED',
+            },
+          ],
+        },
+      ],
+    });
+    await readListAgain(page);
+    await expect(messages(page)).toHaveText("Couldn't find similar transactions.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+    await expect(bulk.similarRows).toHaveCount(0);
+    await expect(bulk.save).toHaveAccessibleName('Update 4 transactions');
+    const saved = page.waitForRequest(
+      (request) => request.method() === 'PATCH' && request.url().endsWith('/bulk-category'),
+    );
+    await bulk.save.click();
+    expect((await saved).postDataJSON()).toMatchObject({scope: 'SELECTED'});
+    await expect(notice(page).root).toContainText('4 transactions changed to Groceries');
+  });
+
+  for (const {where, open} of [
+    {
+      where: 'a bulk edit',
+      open: async (page: Page) => {
+        const bulk = bulkEditing(page);
+        await bulk.start.click();
+        await row(page, '-€12.40').open.click();
+        await bulk.tag.click();
+        return bulk.sheet;
+      },
+    },
+    {
+      where: 'the details',
+      open: async (page: Page) => {
+        const details = transactionDetails(page);
+        await row(page, '-€12.40').open.click();
+        await details.tags.click();
+        return details.root;
+      },
+    },
+  ])
+    test(`in ${where}, tags that load slowly or can’t load keep their room, say so once, and Try again waits there`, async ({
+      page,
+      bankData,
+    }) => {
+      test.slow();
+      await bakery(page, bankData, {tags: [{name: 'Example trip', color: 'blue'}]});
+      let failing = true;
+      const answer = await holdRequests(page, '**/tags', {
+        method: 'GET',
+        then: (route) => (failing ? fulfillError(route, 422) : route.fallback()),
+      });
+      await page.setViewportSize(PHONE.viewport);
+      await page.goto('/transactions');
+      const layer = await open(page);
+      const search = layer.getByRole('combobox', {name: 'Find or add a tag'});
+      const footer = layer.getByRole('button', {name: /^(Choose a tag|Save tags)$/});
+      const places = async () => {
+        await animationsSettled(layer);
+        return Promise.all([layer, search, footer].map(boxOf));
+      };
+      await expect(layer.getByText('Loading your tags')).toBeAttached();
+      await expect(layer.getByText('No tags yet')).toHaveCount(0);
+      const loading = await places();
+      answer();
+      await expect(messages(page)).toHaveText("Couldn't load your tags.", {timeout: 9000});
+      expect(await countAfterToasts(page, messages(page))).toBe(1);
+      expect(layoutShifts(loading, await places())).toEqual([]);
+      failing = false;
+      await retryInPlace(page, layer, '**/tags');
+      await expect(layer.getByRole('option', {name: 'Example trip'})).toBeVisible();
+      expect(layoutShifts(loading, await places())).toEqual([]);
+    });
+
+  test('a new tag that can’t be made says so once on its button', async ({page, bankData}) => {
+    await bakery(page, bankData, {});
+    await page.goto('/transactions');
+    const bulk = bulkEditing(page);
+    await errorReply(page, '**/tags', {method: 'POST', times: 1});
+    await addTrip(page);
+    await expect(bulk.sheet.getByRole('button', {name: "Couldn't add · Try again"})).toBeVisible();
+    await expect(messages(page)).toHaveText("Couldn't create the tag. Try again.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+  });
+
+  test('a new tag that can’t be made says so once in a toast when the sheet is closed', async ({
+    page,
+    bankData,
+  }) => {
+    await bakery(page, bankData, {});
+    await page.goto('/transactions');
+    const bulk = bulkEditing(page);
+    const later = await holdRequests(page, '**/tags', {
+      method: 'POST',
+      then: (route) => fulfillError(route, 500),
+    });
+    try {
+      await addTrip(page);
+      await expect.poll(() => later.held.length).toBe(1);
+      await bulk.closeSheet();
+    } finally {
+      later();
+    }
+    await expect(messages(page)).toHaveText("Couldn't create the tag. Try again.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+  });
+});
+
+test.describe('keyboard focus when the sheet closes during a save', () => {
+  test.use(DESKTOP);
+
+  test('goes to the bar’s state while saving, stays there when it can’t be confirmed, also offline, and to the action after a refusal', async ({
+    page,
+    bankData,
+  }) => {
+    const bulk = await chooseForTwo(page, bankData, TOTALS);
+    const saving = await holdRequests(page, TOTALS.url, {
+      times: 2,
+      then: (route) => route.abort('internetdisconnected'),
+    });
+    let reachable = true;
+    await loseConnection(page, '**/health', {when: () => !reachable});
+    try {
+      await bulk.save.focus();
+      await page.keyboard.press('Enter');
+      await expect(bulk.save).toHaveAccessibleName('Saving…');
+      await page.keyboard.press('Escape');
+      await expect(bulk.sheet).toHaveCount(0);
+      await expect(bulk.state).toHaveAccessibleName('Saving…');
+      await expect(bulk.state).toBeFocused();
+      reachable = false;
+    } finally {
+      saving();
+    }
+    await expect(bulk.state).toHaveAccessibleName('Offline · Connect to check');
+    await expect(bulk.state).toBeFocused();
+    await errorReply(page, TOTALS.url, REFUSED);
+    reachable = true;
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(messages(page)).toHaveText("Couldn't save the change. Nothing was changed.");
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+    await expect(bulk.totals).toBeFocused();
+  });
+
+  test('goes to Check again when the unconfirmed sheet closes', async ({page, bankData}) => {
+    const bulk = await chooseForTwo(page, bankData, TOTALS);
+    await loseReplies(page, TOTALS.url, {times: 2});
+    await bulk.save.click();
+    await expect(bulk.save).toHaveAccessibleName(CHECK_AGAIN);
+    await page.keyboard.press('Escape');
+    await expect(bulk.sheet).toHaveCount(0);
+    await expect(bulk.checkAgain).toBeFocused();
+    await expect(messages(page)).toHaveText(UNCONFIRMED);
+    expect(await countAfterToasts(page, messages(page))).toBe(1);
+  });
+});

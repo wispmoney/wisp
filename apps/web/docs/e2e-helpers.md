@@ -11,7 +11,7 @@ Writing a spec under `test/e2e`, and its shared helpers. Running specs, mocks an
 - A part helper (`test/parts/`) takes a page or locator and returns locators and actions for one part of a screen, such as `transactionRow`. It never asserts. A helper one spec uses stays there.
 - Find elements by role, label or text. A test id is allowed only for a reason `TEST_ID_REASONS` in `eslint.config.js` lists, such as a chart mark or a hidden file input.
 - Mock only what a test can't make on its own account, through the helper in `test/utils/api-mocks.ts` named for that state: `errorReply`, `rateLimited`, `holdRequests`, `slowReplies`, `loseConnection`, `loseReplies`, `failChunkLoad`, `bankProvider`, `bankSync`, `removedByLaterSync`, `aiReply`, `worstCaseReply`, `stackSetting`, `outsideService`. A body goes through `mockApi<Type>(page, url, body)` or, in a handler, `fulfillJson<Type>(route, body)`, typed from `@wisp/contracts` (errors: `ErrorResponse<Code>`, or `fulfillError(route, status)`); `fulfillJson<Type>(route, body, response)` keeps a fetched reply's headers. Watch requests with `page.on('request')`, `recordQueries` (`test/utils/requests.ts`) or, for an upload's form, `watchImportPosts`: Chromium hides unrouted upload bodies.
-- Find toasts with `toasts(page)` (`test/utils/toasts.ts`).
+- Find toasts with `toasts(page)` (`test/utils/toasts.ts`) or `notice(page)`.
 - Split a spec over 800 lines along its flows.
 
 ESLint checks these rules, with Playwright's recommended set. Its `mock-helper` rule refuses a route in a spec; its `seeded-account` rule and the seed-import ban refuse an account the API seeds, which belongs to the API tests and Lighthouse.

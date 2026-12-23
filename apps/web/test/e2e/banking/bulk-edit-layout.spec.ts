@@ -1,0 +1,141 @@
+import type {Page} from '@playwright/test';
+
+import {
+  bulkEditing,
+  expect,
+  messages,
+  notice,
+  rowParts,
+  test,
+  transactionList,
+} from '../../fixtures';
+import {expectAccessible} from '../../utils/accessibility';
+import {loseReplies} from '../../utils/api-mocks';
+import {
+  animationsSettled,
+  atLargeText,
+  boxOf,
+  brokenAmounts,
+  expectNoHorizontalOverflow,
+  outside,
+  smallTargets,
+} from '../../utils/layout';
+import {countAfterToasts} from '../../utils/toasts';
+import {openWorstDays} from '../../utils/worst-case';
+
+// Playwright: page.route misses requests a service worker answers.
+test.use({timezoneId: 'Europe/Amsterdam', serviceWorkers: 'block'});
+
+const ROWS = 4;
+const HOUSING = 'Housing and utilities';
+
+async function expectBarFits(page: Page, width: number) {
+  const {bar} = bulkEditing(page);
+  await animationsSettled(bar);
+  const box = await boxOf(bar);
+  expect(box.x, `bar at ${width}px`).toBeGreaterThanOrEqual(12);
+  expect(box.x + box.width, `bar at ${width}px`).toBeLessThanOrEqual(width - 12);
+  expect(await outside(bar, 'button'), `bar controls at ${width}px`).toEqual([]);
+  await expectNoHorizontalOverflow(page);
+  return box;
+}
+
+async function expectSheetFits(page: Page, width: number) {
+  const {sheet} = bulkEditing(page);
+  await animationsSettled(sheet);
+  const box = await boxOf(sheet);
+  expect(box.x, `sheet at ${width}px`).toBeGreaterThanOrEqual(0);
+  expect(box.y, `sheet at ${width}px`).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, `sheet at ${width}px`).toBeLessThanOrEqual(width);
+  expect(await outside(sheet, 'button'), `sheet controls at ${width}px`).toEqual([]);
+  expect(await brokenAmounts(sheet), `sheet amounts at ${width}px`).toEqual([]);
+  return box;
+}
+
+async function throughEverySheet(page: Page, width: number, check: () => Promise<void>) {
+  const bulk = bulkEditing(page);
+  const close = async () => {
+    await bulk.sheet.getByRole('button', {name: 'Close'}).click();
+    await expect(bulk.sheet).toHaveCount(0);
+  };
+  await bulk.chooseCategory(HOUSING);
+  await expect(bulk.similar).toBeVisible();
+  await bulk.similar.click();
+  await expect(bulk.save).toHaveAccessibleName('Update 14 transactions');
+  await expectSheetFits(page, width);
+  await check();
+  await close();
+  await bulk.tag.click();
+  await expect(bulk.save).toBeVisible();
+  await expectSheetFits(page, width);
+  await check();
+  await close();
+  await bulk.totals.click();
+  await expect(bulk.sheet).toContainText('and 1 more');
+  await expectSheetFits(page, width);
+  await check();
+  await close();
+}
+
+for (const {width, hasTouch} of [
+  {width: 320, hasTouch: true},
+  {width: 390, hasTouch: true},
+  {width: 1000, hasTouch: false},
+  {width: 1440, hasTouch: false},
+])
+  test.describe(`at ${width}px`, () => {
+    test.use({hasTouch});
+
+    for (const theme of ['light', 'dark'] as const)
+      test(`the bar, its sheets and the toast fit worst-case rows in ${theme}, also at 150% text`, async ({
+        page,
+        bankData,
+      }) => {
+        test.slow();
+        await openWorstDays(page, bankData, width, theme);
+        const {rows} = transactionList(page);
+        await expect(rows).toHaveCount(ROWS);
+        const bulk = bulkEditing(page);
+        await bulk.start.click();
+        for (let index = 0; index < ROWS; index++) await rowParts(rows.nth(index)).open.click();
+        await expect(bulk.count).toHaveText(`${ROWS} selected`);
+        const bar = await expectBarFits(page, width);
+        expect(bar.height).toBe(width < 1000 ? 107 : 60);
+        expect(await smallTargets(bulk.bar)).toEqual([]);
+        await expectAccessible(page);
+        await throughEverySheet(page, width, () => expectAccessible(page));
+
+        await atLargeText(page, async () => {
+          await expectBarFits(page, width);
+          await throughEverySheet(page, width, async () => {});
+          await loseReplies(page, '**/bank-transactions/bulk-left-out-of-totals', {times: 2});
+          await bulk.totals.click();
+          await bulk.save.click();
+          await expect(bulk.save).toHaveAccessibleName("Couldn't confirm · Check again");
+          expect(await countAfterToasts(page, messages(page))).toBe(1);
+          await expectSheetFits(page, width);
+          await page.keyboard.press('Escape');
+          await expect(bulk.sheet).toHaveCount(0);
+          await expectBarFits(page, width);
+          await bulk.checkAgain.click();
+          const toast = notice(page).root;
+          await expect(toast).toContainText('transactions left out of totals');
+          await animationsSettled(toast);
+          const box = await boxOf(toast);
+          expect(box.x).toBeGreaterThanOrEqual(12);
+          expect(box.x + box.width).toBeLessThanOrEqual(width - 12);
+          await expectNoHorizontalOverflow(page);
+          await bulk.start.click();
+          await expectBarFits(page, width);
+          const [lifted, under] = await Promise.all([boxOf(toast), boxOf(bulk.bar)]);
+          expect(lifted.y + lifted.height, 'the toast is clear of the bar').toBeLessThan(under.y);
+          await rowParts(rows.first()).open.click();
+          await bulk.chooseCategory(HOUSING);
+          const title = bulk.sheet.getByRole('heading', {name: 'Review changes'});
+          expect(
+            await title.evaluate((heading) => heading.scrollWidth - heading.clientWidth),
+            'the whole title shows',
+          ).toBeLessThanOrEqual(0);
+        });
+      });
+  });
