@@ -9,7 +9,7 @@ How the API refuses a request, and what an error report from the API or the web 
 - A check that only a malformed call fails, such as a period that starts after `asOf` or a range too long, answers `invalidRequest` with the field and the rule, for whoever wrote the call. A situation a person can meet in the app gets its own code and plain wording (`docs/wording.md`, "API errors: two audiences").
 - A file that exists to define errors is named `*.error.ts`, and the error classes in it end in `Error`. An exception filter is named `*.filter.ts`.
 - Statuses are part of the contract: a code's doc comment in `packages/contracts` names its status, and changing a status changes what clients do. The web reads every 429 as the general rate limit (`docs/request-limits.md`, "The 429 body").
-- Every 5xx goes to error tracking (Error reports below). A `WispError` answers its code's fixed wording. Any other error is answered without a contract code: an unexpected one is a bare 500.
+- A 5xx error that reaches the exception filters goes to error tracking (Error reports below). A `WispError` answers its code's fixed wording. Any other error is answered without a contract code: an unexpected one is a bare 500.
 
 ## Error reports
 

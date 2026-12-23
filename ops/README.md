@@ -27,24 +27,29 @@ Deploying staging is under Staging below.
 
 Use this when a release started healthy but is broken. The app is briefly down while its containers restart.
 
-The database is not rolled back: the older API runs on the schema and data the newer release left. Nothing people saved is lost. But the older API fails wherever a newer migration dropped or renamed something it reads, and the health checks may not notice, so don't skip step 2.
+The database is not rolled back, so nothing people saved is lost. But the older API fails wherever a newer migration dropped or renamed something it reads, and the health checks may not notice, so don't skip step 2.
 
-1. Find the commits to go back to, on the production server as the deploy user. Each `deploying` line names the API's commit and the web app's. The last pair followed by `deployed and healthy` is the one running, unless someone deployed by hand since. Find the release that caused the problem. It can be older than the running one, or one that was rolled back, because its migrations had already run. Take the last healthy pair deployed before it, and note both commits somewhere off the server: if the server is lost, rebuilding it needs them.
+1. On the production server, as the deploy user, list the deploys and the two commits running now (API, then web):
 
    ```bash
    journalctl -u wisp-deploy-production.service | grep -E 'deploying API|deployed and healthy|rolled back'
+   docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' wisp-production-api-1 wisp-production-web-1
    ```
 
-2. If that release damaged the data, so that a backup has to be restored, stop here and follow Restoring by hand in [`docs/backups.md`](../docs/backups.md). It starts the older pair on the restored database.
+   Each `deploying` line names a release's API and web commits. Find the release that caused the problem. It may be older than the running one, or one that was rolled back, because its migrations stay. Pick the last `deployed and healthy` pair before it, and note both commits off the server, in case it has to be rebuilt.
 
-   Otherwise, in a checkout, list the migrations the older API doesn't have, from every release since, and read them:
+2. Check that going back helps:
 
-   ```bash
-   git fetch
-   git diff --name-only <older API commit> <running API commit> -- apps/api/src/app/core/database/migrations/
-   ```
+   - If that release damaged the data, stop here and follow Restoring by hand in [`docs/backups.md`](../docs/backups.md). It starts the pair you picked on a restored database.
+   - If the pair you picked is the one running, going back changes nothing. Go to step 6.
+   - Otherwise, read in a checkout every migration that ran after that pair. The newest API commit is on the last `deploying` line, even if that release was rolled back.
 
-   If one drops, renames or changes the meaning of something the older API uses, don't go back. Fix or revert the change on `main`, with a new migration if it needs one, and release it at once (Deploy above).
+     ```bash
+     git fetch
+     git log -p --oneline <picked API commit>..<newest API commit> -- apps/api/src/app/core/database/migrations/
+     ```
+
+     If one drops, renames or changes the meaning of something the older API uses, don't go back. Go to step 6.
 
 3. Turn the deploy timer off. While it is on, it deploys `:release` again within minutes. Stopping it isn't enough, because a stopped timer starts again when the server restarts.
 
@@ -55,7 +60,7 @@ The database is not rolled back: the older API runs on the schema and data the n
 
    A deploy run that had already started goes on, and could deploy `:release` again after step 4. Repeat the second command until neither line says `activating`.
 
-4. Deploy the older pair, each app with its own full commit id. An app you leave out gets `:release`.
+4. Deploy the pair you picked, each app with its own full commit id. An app you leave out gets `:release`.
 
    ```bash
    /usr/local/lib/wisp-deploy/deploy.sh production --api sha-<API commit> --web sha-<web commit>
@@ -64,7 +69,7 @@ The database is not rolled back: the older API runs on the schema and data the n
    When the API's image changes, this backs up the database first. If the older images are unhealthy, it puts the running ones back. Exit code 75 means another deploy is still running: try again when it ends.
 
 5. Open the app and check the part that was broken.
-6. Fix or revert the change on `main` and run the `Release` workflow. When it has finished, turn the timer back on. It deploys whatever `:release` is by then.
+6. Fix or revert the change on `main`, with a new migration if it needs one, and run the `Release` workflow (Deploy above). When it has finished, make sure the timer is on. It deploys whatever `:release` is by then.
 
    ```bash
    sudo systemctl enable --now wisp-deploy-production.timer

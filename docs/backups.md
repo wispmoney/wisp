@@ -60,7 +60,7 @@ rm /var/lib/wisp-deploy/deployed.env
 ```
 
 - Don't skip the `rm`. Without that file, `ops/deploy.sh` starts both apps from scratch. If the file is there, an unhealthy pair is rolled back to the release that was running, and an API whose image is the same as that release's stays stopped.
-- If the pair is unhealthy, run the second command again with the healthy pair before it. First read the migrations its API doesn't have, as in step 2 of Go back to an earlier release, with the unhealthy pair's API commit as the running one.
+- If the pair is unhealthy, run the second command again with the healthy pair before it. First read the migrations that API doesn't have, as in step 2 of Go back to an earlier release. The newest API commit is here the one on the last `deploying` line before the harmful release, because the restored database has no later migrations.
 - Go on with step 5 of Go back to an earlier release. The fixed release must not contain the harmful migration as it was, because it would run again on the restored database.
 
 About the restore:
