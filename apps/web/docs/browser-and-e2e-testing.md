@@ -16,7 +16,7 @@ A mocked spec is a UI integration test, not full-stack coverage: report it separ
 
 ## Parallel workers
 
-Tests sign up their own accounts and can run in parallel. CI runs one worker per shard, as two slowed tests without saving time. Tests share Mailpit, which `EmailUtils` reads by recipient and never empties, and the per-address API throttle. A test must not change stack-wide state (operator settings, the sign-up limit); mock it instead.
+Tests sign up their own accounts and can run in parallel. CI runs one worker per shard, as two slowed tests without saving time. Tests share Mailpit, which `EmailUtils` reads by recipient and never empties. A test must not change stack-wide state (operator settings, the sign-up limit); mock it instead.
 
 ## Choosing what to run locally
 
@@ -47,7 +47,7 @@ CI retries a failed test twice, so a test that fails and then passes leaves the 
 
 ## Fixtures and RED runs
 
-- Neither runner typechecks: a fixture field the client type lacks (`satisfies <Type>`) fails only `tsc -b`. Add the type field first.
+- Neither runner typechecks: a fixture field the client type lacks (`satisfies <Type>`) fails only `npm run typecheck`. Add the type field first.
 - `test/` is compiled with `tsconfig.app.json` (`lib: ES2020`). Test code must fit that `lib`, not just the installed Node.
 - Prove RED in a separate worktree checked out at origin/main, with only the new or changed spec copied in; a spec that passes there is not testing the change. Order assertions so the one specific to the change fails first.
 

@@ -17,6 +17,25 @@ npm run start:dev
 
 Development settings are in `.env.development`. To change one on your machine, or to add a key, put it in `.env.development.local`, which Git ignores and which wins over the first file. `src/app/core/config/config.schema.ts` lists every setting with its default.
 
+### Ports
+
+If a port is taken, choose a free one in `.env.development.local` and start again. For PostgreSQL, one line is enough:
+
+```sh
+DB_PORT=5433
+```
+
+| Port taken | Set                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------- |
+| 5432       | `DB_PORT`                                                                             |
+| 6379       | `REDIS_PORT`, and the same port in `REDIS_URL`                                        |
+| 1025       | `EMAIL_PORT`                                                                          |
+| 8025       | `EMAIL_UI_PORT`, the port you open the mailbox on                                     |
+| 3000       | `PORT` and `API_URL`; start the web app with the same address in `VITE_API_URL`       |
+| 5173       | `WEB_BASE_URL`; start the web app with `npm --prefix ../web run dev -- --port <port>` |
+
+### Optional features
+
 These features are off by default:
 
 | Feature                                 | Needs                                                              | Doc                                                |
@@ -31,13 +50,14 @@ The sender, the sender logo and operator alerts are described with production's 
 
 ## Commands
 
-| Command             | What it does                                                                            |
-| ------------------- | --------------------------------------------------------------------------------------- |
-| `npm run test`      | Unit tests                                                                              |
-| `npm run test:e2e`  | E2E tests against their own PostgreSQL, Redis and Mailpit in Docker, removed afterwards |
-| `npm run typecheck` | Type-checks the API and its tests                                                       |
-| `npm run lint`      | Lints, and rewrites files. `npm run lint:check` only reports                            |
-| `npm run format`    | Formats, and rewrites files. `npm run format:check` only reports                        |
-| `npm run db:seed`   | Deletes everything in the development database, then fills it with made-up data         |
+| Command                   | What it does                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| `npm run docker:dev:stop` | Stops PostgreSQL, Redis and Mailpit, and keeps the database                             |
+| `npm run test`            | Unit tests                                                                              |
+| `npm run test:e2e`        | E2E tests against their own PostgreSQL, Redis and Mailpit in Docker, removed afterwards |
+| `npm run typecheck`       | Type-checks the API and its tests                                                       |
+| `npm run lint`            | Lints, and rewrites files. `npm run lint:check` only reports                            |
+| `npm run format`          | Formats, and rewrites files. `npm run format:check` only reports                        |
+| `npm run db:seed`         | Deletes everything in the development database, then fills it with made-up data         |
 
 Testing in detail: [`docs/e2e-and-seeding.md`](docs/e2e-and-seeding.md).
