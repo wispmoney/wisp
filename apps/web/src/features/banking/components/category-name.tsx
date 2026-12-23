@@ -1,10 +1,10 @@
 import {isBankTransactionCategory} from '@wisp/contracts';
 
-import {BankTransactionCategoryIcon} from '@/features/banking/components/bank-transaction-category-icon';
+import {TruncatedText} from '@/features/dashboard/components/data-tip';
 import {cn} from '@/utils/cn';
 
-import {categoryLabel} from '../utils/format';
-import {TruncatedText} from './data-tip';
+import {categoryLabel} from '../utils/bank-transaction-category-meta';
+import {BankTransactionCategoryIcon} from './bank-transaction-category-icon';
 
 export function ReadoutCategoryIcon({category}: {category: string}) {
   return (

@@ -1,0 +1,1065 @@
+{
+  "src/app.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/components/shared/band-message.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/components/shared/bank-connection-line.tsx": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/components/shared/currency-amount.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/components/shared/details-rail.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/components/shared/field-save-state.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/components/shared/fills-in-list.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/components/shared/fold-button.tsx": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/components/shared/layout/logo-link.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/components/shared/layout/page-header.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/components/shared/layout/phone-frame.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/components/shared/layout/phone-sub-page-bar.tsx": {
+    "design/values": {
+      "count": 4
+    }
+  },
+  "src/components/shared/layout/pinned-list.ts": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/components/shared/layout/secure-connection-required.tsx": {
+    "design/values": {
+      "count": 4
+    }
+  },
+  "src/components/shared/layout/sub-page-back-link.tsx": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/components/shared/load-more.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/components/shared/loading-bar.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/components/shared/note-line.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/components/shared/offline-status.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/components/shared/page-section.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/components/shared/panel-corner-button.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/components/shared/pick-one-list.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/components/shared/picker-trigger.tsx": {
+    "design/values": {
+      "count": 9
+    }
+  },
+  "src/components/shared/property-list.tsx": {
+    "design/values": {
+      "count": 16
+    }
+  },
+  "src/components/shared/search-input.tsx": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/components/shared/section-heading.ts": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/components/shared/state-message.tsx": {
+    "design/values": {
+      "count": 11
+    }
+  },
+  "src/components/shared/switch-row.tsx": {
+    "design/values": {
+      "count": 4
+    }
+  },
+  "src/components/shared/text-action.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/components/shared/text-link.ts": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/components/shared/two-factor-code-field.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/features/accounts/components/account-bank-picker.tsx": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/features/accounts/components/account-charts.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/accounts/components/account-join-dialog.tsx": {
+    "design/values": {
+      "count": 17
+    }
+  },
+  "src/features/accounts/components/account-panel.tsx": {
+    "design/values": {
+      "count": 16
+    }
+  },
+  "src/features/accounts/components/accounts-list.tsx": {
+    "design/values": {
+      "count": 34
+    },
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/accounts/components/bank-line.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/accounts/components/bank-mark.tsx": {
+    "design/values": {
+      "count": 4
+    }
+  },
+  "src/features/accounts/components/remove-account-dialog.tsx": {
+    "design/values": {
+      "count": 6
+    }
+  },
+  "src/features/accounts/components/remove-connection-dialog.tsx": {
+    "design/values": {
+      "count": 10
+    }
+  },
+  "src/features/accounts/utils/balance-range.ts": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/add-data/components/add-data-provider.tsx": {
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/add-data/components/add-data-sheet.tsx": {
+    "design/values": {
+      "count": 6
+    },
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/add-data/components/add-first-data.tsx": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/features/auth/components/auth-layout.tsx": {
+    "design/values": {
+      "count": 11
+    }
+  },
+  "src/features/auth/components/login-form.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/auth/components/reset-password/reset-password-request.tsx": {
+    "design/values": {
+      "count": 15
+    }
+  },
+  "src/features/auth/components/reset-password/reset-password-verify.tsx": {
+    "design/values": {
+      "count": 13
+    }
+  },
+  "src/features/auth/components/verify-email/verify-email-form.tsx": {
+    "design/values": {
+      "count": 6
+    }
+  },
+  "src/features/banking/api/use-bank-logos.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/banking/api/use-bank-transaction-ledger.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/banking/api/use-bulk-category-preview.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/banking/api/use-get-bank-transaction-recurring.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/banking/api/use-get-bank-transaction-review-counts.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/banking/api/use-get-nearby-transactions.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/banking/api/use-get-recurring-series.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/banking/api/use-notes-and-tags.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/banking/api/use-transaction-pages.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/banking/components/account-tiles.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/features/banking/components/bank-logo.tsx": {
+    "design/values": {
+      "count": 5
+    },
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/banking/components/bank-transaction-category-choices.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/features/banking/components/bank-transaction-category-icon.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/banking/components/bank-transaction-category-impact.tsx": {
+    "design/values": {
+      "count": 29
+    }
+  },
+  "src/features/banking/components/bank-transaction-category-select.tsx": {
+    "design/values": {
+      "count": 7
+    }
+  },
+  "src/features/banking/components/bank-transaction-details-panel.tsx": {
+    "design/values": {
+      "count": 1
+    },
+    "layers/imports": {
+      "count": 2
+    }
+  },
+  "src/features/banking/components/bank-transaction-details.tsx": {
+    "design/values": {
+      "count": 28
+    }
+  },
+  "src/features/banking/components/bank-transaction-history.tsx": {
+    "design/values": {
+      "count": 18
+    },
+    "layers/imports": {
+      "count": 4
+    },
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/banking/components/bank-transaction-note-and-tags.tsx": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/features/banking/components/bank-wordmark.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/features/banking/components/categorize-one-by-one.tsx": {
+    "design/values": {
+      "count": 17
+    },
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/banking/components/category-name.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/features/banking/components/connect-bank-steps.tsx": {
+    "design/values": {
+      "count": 10
+    }
+  },
+  "src/features/banking/components/merchant-logo-tile.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/banking/components/picker-parts.tsx": {
+    "design/values": {
+      "count": 18
+    }
+  },
+  "src/features/banking/components/recurring-bar.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/features/banking/components/recurring-page.tsx": {
+    "design/values": {
+      "count": 34
+    }
+  },
+  "src/features/banking/components/recurring-series-detail.tsx": {
+    "design/values": {
+      "count": 17
+    }
+  },
+  "src/features/banking/components/tag-picker.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/features/banking/components/tag-pill.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/features/banking/components/transaction-list-row.tsx": {
+    "design/values": {
+      "count": 7
+    }
+  },
+  "src/features/banking/utils/bank-transaction-category-meta.ts": {
+    "design/values": {
+      "count": 71
+    }
+  },
+  "src/features/dashboard/api/use-get-bank-balance-trend.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/dashboard/api/use-get-bank-transaction-cash-flow.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/dashboard/components/balance-chart.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/features/dashboard/components/chart-slider.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/dashboard/components/data-tip.tsx": {
+    "design/values": {
+      "count": 8
+    }
+  },
+  "src/features/dashboard/components/loading.tsx": {
+    "design/values": {
+      "count": 6
+    }
+  },
+  "src/features/dashboard/components/panel-bar-chart.tsx": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/features/dashboard/components/use-label-width.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/dashboard/utils/drill-links.ts": {
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/file-import/api/use-bank-import-banks.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/file-import/api/use-bank-import-doubtful-rows.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/file-import/api/use-bank-import-never-sent-rows.ts": {
+    "queries/shared-options": {
+      "count": 2
+    }
+  },
+  "src/features/file-import/components/account-balance.tsx": {
+    "design/values": {
+      "count": 10
+    }
+  },
+  "src/features/file-import/components/account-questions.tsx": {
+    "design/values": {
+      "count": 14
+    }
+  },
+  "src/features/file-import/components/bank-picker.tsx": {
+    "design/values": {
+      "count": 19
+    }
+  },
+  "src/features/file-import/components/doubtful-rows-review.tsx": {
+    "design/values": {
+      "count": 24
+    }
+  },
+  "src/features/file-import/components/file-choice.tsx": {
+    "design/values": {
+      "count": 12
+    }
+  },
+  "src/features/file-import/components/file-import-steps.tsx": {
+    "design/values": {
+      "count": 7
+    }
+  },
+  "src/features/file-import/components/found-accounts.tsx": {
+    "design/values": {
+      "count": 7
+    }
+  },
+  "src/features/file-import/components/import-summary.tsx": {
+    "design/values": {
+      "count": 17
+    }
+  },
+  "src/features/file-import/components/imports-list.tsx": {
+    "design/values": {
+      "count": 11
+    },
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/file-import/components/imports-settings.tsx": {
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/file-import/components/layout-preview.tsx": {
+    "design/values": {
+      "count": 21
+    }
+  },
+  "src/features/file-import/components/never-sent-rows.tsx": {
+    "design/values": {
+      "count": 16
+    }
+  },
+  "src/features/file-import/components/page-file-drop.tsx": {
+    "design/values": {
+      "count": 4
+    }
+  },
+  "src/features/file-import/components/supported-files.tsx": {
+    "design/values": {
+      "count": 4
+    }
+  },
+  "src/features/file-import/components/tell-us-your-bank.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/features/file-import/components/use-file-import.ts": {
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/home/api/use-home-reads.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/home/api/use-spending-reading.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/home/components/balance-summary.tsx": {
+    "layers/imports": {
+      "count": 5
+    }
+  },
+  "src/features/home/components/coming-up.tsx": {
+    "design/values": {
+      "count": 9
+    },
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/home/components/home-page.tsx": {
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/home/components/needs-you.tsx": {
+    "design/values": {
+      "count": 7
+    },
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/home/components/stands-out.tsx": {
+    "design/values": {
+      "count": 5
+    },
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/home/utils/balance-day.ts": {
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/home/utils/needs.ts": {
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/home/utils/stands-out.ts": {
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/insights/components/balance-figure.tsx": {
+    "design/values": {
+      "count": 7
+    },
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/insights/components/category-bars.tsx": {
+    "design/values": {
+      "count": 18
+    }
+  },
+  "src/features/insights/components/category-page.tsx": {
+    "design/values": {
+      "count": 17
+    }
+  },
+  "src/features/insights/components/category-spending.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/insights/components/grouped-spending.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/insights/components/insights-gate.tsx": {
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/insights/components/insights-page.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/insights/components/left-over-bars.tsx": {
+    "design/values": {
+      "count": 17
+    }
+  },
+  "src/features/insights/components/left-over-months.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/features/insights/components/merchant-spending.tsx": {
+    "design/values": {
+      "count": 4
+    }
+  },
+  "src/features/insights/components/money-flow-diagram.tsx": {
+    "design/values": {
+      "count": 10
+    }
+  },
+  "src/features/insights/components/money-flow-lists.tsx": {
+    "design/values": {
+      "count": 7
+    }
+  },
+  "src/features/insights/components/money-flow-section.tsx": {
+    "design/values": {
+      "count": 4
+    }
+  },
+  "src/features/insights/components/money-flow.tsx": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/features/insights/components/period-controls.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/features/insights/components/period-figure.tsx": {
+    "design/values": {
+      "count": 6
+    }
+  },
+  "src/features/insights/components/period-picker.tsx": {
+    "design/values": {
+      "count": 8
+    }
+  },
+  "src/features/insights/components/recurring-changes.tsx": {
+    "design/values": {
+      "count": 3
+    },
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/insights/components/spending-change.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/insights/components/spending-donut.tsx": {
+    "design/values": {
+      "count": 10
+    }
+  },
+  "src/features/insights/components/spending-rows.tsx": {
+    "design/values": {
+      "count": 10
+    }
+  },
+  "src/features/insights/components/tag-ring.tsx": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/features/insights/components/tag-spending.tsx": {
+    "design/values": {
+      "count": 4
+    }
+  },
+  "src/features/insights/utils/spending-row-classes.ts": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/install/components/install-button.tsx": {
+    "design/values": {
+      "count": 6
+    }
+  },
+  "src/features/merchants/api/use-get-merchant-periods.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/merchants/api/use-get-merchant.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/merchants/api/use-get-merchants.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/merchants/api/use-merchant-options.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/merchants/components/merchant-detail.tsx": {
+    "design/values": {
+      "count": 13
+    }
+  },
+  "src/features/merchants/components/merchant-panel.tsx": {
+    "design/values": {
+      "count": 7
+    }
+  },
+  "src/features/merchants/components/merchant-row.tsx": {
+    "design/values": {
+      "count": 4
+    }
+  },
+  "src/features/notifications/api/use-notifications.ts": {
+    "queries/shared-options": {
+      "count": 2
+    }
+  },
+  "src/features/notifications/components/import-reminders.tsx": {
+    "design/values": {
+      "count": 3
+    },
+    "layers/imports": {
+      "count": 4
+    }
+  },
+  "src/features/notifications/components/notification-settings.tsx": {
+    "design/values": {
+      "count": 12
+    },
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/operator/components/operator-controls.tsx": {
+    "design/values": {
+      "count": 13
+    }
+  },
+  "src/features/operator/components/operator-panels.tsx": {
+    "design/values": {
+      "count": 24
+    }
+  },
+  "src/features/operator/components/stats-page.tsx": {
+    "design/values": {
+      "count": 10
+    }
+  },
+  "src/features/reporting-currency/components/currency-list.tsx": {
+    "design/values": {
+      "count": 6
+    }
+  },
+  "src/features/reporting-currency/components/reporting-currency-row.tsx": {
+    "design/values": {
+      "count": 3
+    },
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/features/reporting-currency/components/reporting-currency-setup.tsx": {
+    "design/values": {
+      "count": 9
+    }
+  },
+  "src/features/settings/api/use-ai-allowance.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/settings/api/use-data-export.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/settings/api/use-get-sessions.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/settings/api/use-personal-access-tokens.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/settings/components/access-tokens/access-token-card.tsx": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/features/settings/components/access-tokens/code-block.tsx": {
+    "design/values": {
+      "count": 7
+    }
+  },
+  "src/features/settings/components/access-tokens/copy-field.tsx": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/features/settings/components/access-tokens/create-token-form.tsx": {
+    "design/values": {
+      "count": 4
+    }
+  },
+  "src/features/settings/components/access-tokens/integrations-settings.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/settings/components/access-tokens/mcp-connection-settings.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/settings/components/category-counts.tsx": {
+    "design/values": {
+      "count": 8
+    }
+  },
+  "src/features/settings/components/data-export/data-export-settings.tsx": {
+    "design/values": {
+      "count": 13
+    }
+  },
+  "src/features/settings/components/detail-sheet.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/settings/components/email-change/email-change-form.tsx": {
+    "design/values": {
+      "count": 7
+    }
+  },
+  "src/features/settings/components/list-bones.tsx": {
+    "design/values": {
+      "count": 7
+    }
+  },
+  "src/features/settings/components/merchant-logo-style-switcher.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/features/settings/components/name-change-form.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/settings/components/session/session-card.tsx": {
+    "design/values": {
+      "count": 6
+    }
+  },
+  "src/features/settings/components/settings-dialog.tsx": {
+    "design/values": {
+      "count": 6
+    }
+  },
+  "src/features/settings/components/settings-nav.tsx": {
+    "design/values": {
+      "count": 13
+    }
+  },
+  "src/features/settings/components/settings-picker-row.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/settings/components/sign-in-settings.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/features/settings/components/steps.tsx": {
+    "design/values": {
+      "count": 8
+    }
+  },
+  "src/features/settings/components/tag-settings.tsx": {
+    "design/values": {
+      "count": 25
+    }
+  },
+  "src/features/settings/components/theme-switcher.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/features/settings/components/time-zone-row.tsx": {
+    "design/values": {
+      "count": 4
+    }
+  },
+  "src/features/settings/components/two-factor/two-factor-setup-form.tsx": {
+    "design/values": {
+      "count": 10
+    }
+  },
+  "src/features/support/api/use-support-banner.ts": {
+    "queries/shared-options": {
+      "count": 1
+    }
+  },
+  "src/features/support/components/document-layout.tsx": {
+    "design/values": {
+      "count": 25
+    }
+  },
+  "src/features/support/components/official-addresses.tsx": {
+    "design/values": {
+      "count": 5
+    }
+  },
+  "src/features/support/components/page-section.tsx": {
+    "design/values": {
+      "count": 2
+    }
+  },
+  "src/features/transactions/components/transactions-page.tsx": {
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/hooks/use-bank-transaction-filter-labels.ts": {
+    "layers/imports": {
+      "count": 9
+    }
+  },
+  "src/query-client.ts": {
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/routes/help.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/routes/login.tsx": {
+    "design/values": {
+      "count": 3
+    }
+  },
+  "src/routes/reminder-off.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/routes/signup.tsx": {
+    "design/values": {
+      "count": 7
+    }
+  },
+  "src/routes/stats/index.tsx": {
+    "design/values": {
+      "count": 1
+    }
+  },
+  "src/routes/verify-email.tsx": {
+    "design/values": {
+      "count": 8
+    }
+  },
+  "src/utils/error-tracking.ts": {
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/utils/monitoring.ts": {
+    "layers/imports": {
+      "count": 1
+    }
+  },
+  "src/utils/offline-storage.ts": {
+    "layers/imports": {
+      "count": 2
+    }
+  }
+}

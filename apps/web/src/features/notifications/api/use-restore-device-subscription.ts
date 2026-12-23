@@ -2,14 +2,14 @@ import {useQueryClient} from '@tanstack/react-query';
 import type {PushSubscriptionRegistration} from '@wisp/contracts';
 import {useEffect} from 'react';
 
+import {api, getSessionSignal} from '@/utils/api';
 import {
   getDeviceSubscription,
   getPushSupport,
   isDeviceTurnedOff,
   subscribeAllowedDevice,
   unsubscribeDevice,
-} from '@/features/notifications/utils/push-device';
-import {api, getSessionSignal} from '@/utils/api';
+} from '@/utils/push-device';
 
 import {
   DEVICE_KEY,

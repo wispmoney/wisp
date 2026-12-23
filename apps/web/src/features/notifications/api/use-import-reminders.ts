@@ -1,23 +1,13 @@
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {useMutation, useQueryClient} from '@tanstack/react-query';
 import type {
   ImportReminder,
-  ImportReminderList,
   ImportReminderUnsubscribe,
   ImportReminderUpdate,
 } from '@wisp/contracts';
 import {toast} from 'sonner';
 
+import {IMPORT_REMINDERS_KEY} from '@/features/banking/api/import-reminders';
 import {api, wasToasted} from '@/utils/api';
-
-export const IMPORT_REMINDERS_KEY = ['import-reminders'] as const;
-
-export function useImportReminders({enabled = true} = {}) {
-  return useQuery({
-    queryKey: IMPORT_REMINDERS_KEY,
-    queryFn: async () => (await api.get<ImportReminderList>('/import-reminders')).reminders,
-    enabled,
-  });
-}
 
 export function useUpdateImportReminders() {
   const queryClient = useQueryClient();

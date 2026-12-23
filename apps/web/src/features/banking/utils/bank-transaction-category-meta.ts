@@ -27,7 +27,10 @@ import type {LucideIcon} from 'lucide-react';
 
 import {MoneyBag} from '@/components/icons/money-bag';
 
-import {BANK_TRANSACTION_CATEGORY_LABELS} from '../types/bank-transaction';
+import {
+  BANK_TRANSACTION_CATEGORY_LABELS,
+  BANK_TRANSACTION_UNCATEGORIZED_LABEL,
+} from '../types/bank-transaction';
 
 export type BankTransactionCategoryMeta = {
   label: string;
@@ -198,6 +201,15 @@ export function categoryMark(category: BankTransactionCategory | null) {
   const {icon, color} = BANK_TRANSACTION_CATEGORY_META[category ?? 'NEEDS_REVIEW'];
   const isGrey = !category || category === 'NEEDS_REVIEW';
   return {icon, tone: isGrey ? undefined : (color as `var(--color-${string})`)};
+}
+
+type CategoryKey = keyof typeof BANK_TRANSACTION_CATEGORY_META;
+
+export function categoryLabel(key: string) {
+  return (
+    BANK_TRANSACTION_CATEGORY_META[key as CategoryKey]?.label ??
+    BANK_TRANSACTION_UNCATEGORIZED_LABEL
+  );
 }
 
 export const PICKABLE_CATEGORIES = BANK_TRANSACTION_CATEGORIES.filter(

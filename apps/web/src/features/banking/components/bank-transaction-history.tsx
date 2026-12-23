@@ -22,7 +22,6 @@ import {
 import {formatMonth} from '@/features/dashboard/utils/month';
 import {PANEL_CHART_HEIGHTS} from '@/features/dashboard/utils/panel-chart-heights';
 import {latestWindow} from '@/features/dashboard/utils/period-window';
-import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
 import {useGetMerchant} from '@/features/merchants/api/use-get-merchant';
 import {useGetMerchantPeriods} from '@/features/merchants/api/use-get-merchant-periods';
 import {
@@ -38,6 +37,7 @@ import {useLocalDate} from '@/hooks/use-local-date';
 import {cn} from '@/utils/cn';
 import {formatCurrency} from '@/utils/format-currency';
 
+import {merchantQueryKeys} from '../api/merchant-query-keys';
 import {useGetBankTransactionRecurring} from '../api/use-get-bank-transaction-recurring';
 import {type NearbyScope, useGetNearbyTransactions} from '../api/use-get-nearby-transactions';
 import {RECURRING_CADENCE_LABELS} from '../types/recurring-series';

@@ -1,16 +1,4 @@
-import {BANK_TRANSACTION_UNCATEGORIZED_LABEL} from '@/features/banking/types/bank-transaction';
-import {BANK_TRANSACTION_CATEGORY_META} from '@/features/banking/utils/bank-transaction-category-meta';
-
 import {formatWholeMoney} from './money';
-
-type CategoryKey = keyof typeof BANK_TRANSACTION_CATEGORY_META;
-
-export function categoryLabel(key: string) {
-  return (
-    BANK_TRANSACTION_CATEGORY_META[key as CategoryKey]?.label ??
-    BANK_TRANSACTION_UNCATEGORIZED_LABEL
-  );
-}
 
 export function signOf(value: number) {
   if (value > 0) return '+';

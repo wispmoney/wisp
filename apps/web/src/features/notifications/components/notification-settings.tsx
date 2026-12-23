@@ -10,6 +10,7 @@ import {InstallButton} from '@/features/install/components/install-button';
 import {useInstallWay} from '@/features/install/use-install';
 import {PinnedSettings} from '@/features/settings/components/pinned-settings';
 import {useBankSync} from '@/hooks/use-current-account';
+import {NotificationPermissionError, type PushSupport, getPushSupport} from '@/utils/push-device';
 
 import {
   useAllowNotifications,
@@ -17,7 +18,6 @@ import {
   useNotificationSettings,
   useTurnOffNotifications,
 } from '../api/use-notifications';
-import {NotificationPermissionError, type PushSupport, getPushSupport} from '../utils/push-device';
 import {ImportReminders} from './import-reminders';
 
 const UNSUPPORTED: Record<Exclude<PushSupport, 'supported'>, string> = {

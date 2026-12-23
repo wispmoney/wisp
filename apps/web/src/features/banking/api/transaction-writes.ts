@@ -2,7 +2,6 @@ import {type Query, type QueryClient, useQueryClient} from '@tanstack/react-quer
 import type {BankTransaction} from '@wisp/contracts';
 import {useSyncExternalStore} from 'react';
 
-import {merchantQueryKeys} from '@/features/merchants/api/merchant-query-keys';
 import {
   HttpError,
   NetworkError,
@@ -14,6 +13,7 @@ import {
 import {dashboardQueryKeys} from './aggregate-query-keys';
 import {forgetLastBulkEdit} from './last-bulk-edit';
 import {matchesBankTransactionFilters, replaceListedTransaction} from './listed-transactions';
+import {merchantQueryKeys} from './merchant-query-keys';
 import {bankQueryKeys} from './query-keys';
 import {recurringQueryKeys} from './recurring-query-keys';
 

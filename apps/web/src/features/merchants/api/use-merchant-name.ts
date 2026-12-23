@@ -1,7 +1,8 @@
 import {useQueryClient} from '@tanstack/react-query';
 import type {MerchantGroupsResponse} from '@wisp/contracts';
 
-import {merchantQueryKeys} from './merchant-query-keys';
+import {merchantQueryKeys} from '@/features/banking/api/merchant-query-keys';
+
 import {useGetMerchant} from './use-get-merchant';
 
 export const useMerchantName = (id: string | undefined) => {

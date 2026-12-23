@@ -5,8 +5,8 @@ import {Button} from '@/components/ui/button';
 import {AuthLayout} from '@/features/auth/components/auth-layout';
 import {FadeSwitch} from '@/features/auth/components/fade-switch';
 import {SignUpForm} from '@/features/auth/components/signup-form';
-import {sourceTagSearch} from '@/features/auth/types/source-tag';
 import {handleUnauthenticatedRedirect} from '@/utils/handle-redirect';
+import {sourceTagSearch} from '@/utils/source-tag';
 
 export const Route = createFileRoute('/signup')({
   component: SignUp,

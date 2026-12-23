@@ -5,8 +5,8 @@ import {Button} from '@/components/ui/button';
 import {AuthLayout} from '@/features/auth/components/auth-layout';
 import {FadeSwitch} from '@/features/auth/components/fade-switch';
 import {LogInForm} from '@/features/auth/components/login-form';
-import {sourceTagSearch} from '@/features/auth/types/source-tag';
 import {handleUnauthenticatedRedirect} from '@/utils/handle-redirect';
+import {sourceTagSearch} from '@/utils/source-tag';
 
 const SAME_ORIGIN_PATH = /^\/(?![/\\])/;
 

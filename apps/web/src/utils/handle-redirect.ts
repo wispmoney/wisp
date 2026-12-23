@@ -1,6 +1,6 @@
 import {redirect} from '@tanstack/react-router';
 
-import {sourceTagOf} from '@/features/auth/types/source-tag';
+import {sourceTagOf} from './source-tag';
 
 type Context = {
   isAuthenticated: boolean;

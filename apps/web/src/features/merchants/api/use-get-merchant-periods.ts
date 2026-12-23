@@ -5,9 +5,8 @@ import type {
   ScopedMerchantGroupPeriods,
 } from '@wisp/contracts';
 
+import {merchantQueryKeys} from '@/features/banking/api/merchant-query-keys';
 import {api} from '@/utils/api';
-
-import {merchantQueryKeys} from './merchant-query-keys';
 
 export const useGetMerchantPeriods = (
   id: string,

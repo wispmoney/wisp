@@ -1,0 +1,59 @@
+{
+  // docs/ci-and-images.md, "What each job covers": entries are code loaded without an import, and the ignored packages without a comment have their reason there.
+  "$schema": "./node_modules/knip/schema-jsonc.json",
+  "workspaces": {
+    ".": {
+      "ignoreDependencies": ["eslint"],
+    },
+    "apps/web": {
+      "entry": [
+        "catalogue.html",
+        // Knip: skips a file Git ignores unless it is listed here.
+        "src/routeTree.gen.ts",
+        "public/browser-check.js",
+        "scripts/mcp-proxy-server.mjs",
+        "lighthouse/sign-in.cjs",
+        // TypeScript: reads a .d.ts in place of the .js file beside it.
+        "eslint.config.d.ts",
+        "eslint-rules/*.d.ts",
+      ],
+      "paths": {
+        "/bank-logo-reference.ts": [
+          "../api/src/app/modules/banking/bank-logos/bank-logo-reference.ts",
+        ],
+      },
+      "ignoreDependencies": [
+        // ESLint: FlatCompat loads the names in `extends`.
+        "eslint-config-prettier",
+        "eslint-plugin-react",
+        "eslint-plugin-react-hooks",
+        // Vite: import.meta.glob takes the package's folder in `base`.
+        "flag-icons",
+        "sentry",
+      ],
+    },
+    "apps/api": {
+      "entry": [
+        "src/main.ts",
+        "src/app/core/database/migrations/*.ts",
+        "src/app/modules/file-import/runner/parse-runner.child.ts",
+        "scripts/runtime-image-smoke.js",
+      ],
+      "paths": { "@wisp/contracts": ["../../packages/contracts/src/index.ts"] },
+      "jest": {
+        "config": [
+          "package.json",
+          "test/jest-e2e.json",
+          "test/jest-mapper-rerun.json",
+        ],
+        "entry": ["src/**/*.spec.ts", "test/**/*.spec.ts"],
+      },
+    },
+    "packages/contracts": {
+      // Knip: skips the exports of an entry that only Jest's moduleNameMapper names.
+      "entry": ["src/index.ts"],
+      "includeEntryExports": true,
+      "project": ["src/**/*.ts"],
+    },
+  },
+}

@@ -15,7 +15,7 @@ const COVERED_BY_CHROME = new Set(['samsung']);
 
 export function browserTargets(): string[] {
   const oldest = new Map<string, number>();
-  for (const entry of browserslist()) {
+  for (const entry of browserslist(null, {path: import.meta.dirname})) {
     const [name, versions] = entry.split(' ');
     if (COVERED_BY_CHROME.has(name)) continue;
     const target = ESBUILD_NAMES[name];

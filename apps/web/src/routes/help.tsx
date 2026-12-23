@@ -1,5 +1,6 @@
 import {Link, type LinkProps, createFileRoute} from '@tanstack/react-router';
 
+import {TEXT_LINK} from '@/components/shared/text-link';
 import {DocumentLayout} from '@/features/support/components/document-layout';
 import {OfficialAddresses} from '@/features/support/components/official-addresses';
 import {PageSection} from '@/features/support/components/page-section';
@@ -8,7 +9,6 @@ import {
   OFFICIAL_ADDRESSES_ID,
   SUPPORTED_BROWSERS,
   SUPPORT_EMAIL,
-  TEXT_LINK,
 } from '@/features/support/constants';
 import {pageHead} from '@/utils/page-title';
 

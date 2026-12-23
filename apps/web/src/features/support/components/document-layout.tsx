@@ -3,9 +3,10 @@ import {ChevronDown} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 
 import Logo from '@/assets/logo';
+import {TEXT_LINK} from '@/components/shared/text-link';
 import {cn} from '@/utils/cn';
 
-import {SUPPORT_EMAIL, TEXT_LINK} from '../constants';
+import {SUPPORT_EMAIL} from '../constants';
 
 type DocumentPath = '/help' | '/privacy' | '/terms';
 

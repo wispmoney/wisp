@@ -195,11 +195,11 @@ function olderValue(utility) {
 const values = {
   meta: {
     type: 'problem',
-    docs: {description: 'Rebuilt components use only Wisp’s design values (DESIGN.md).'},
+    docs: {description: 'Screens and components use only Wisp’s design values (DESIGN.md).'},
     schema: [],
     messages: {
       older:
-        "'{{value}}' is an older value, kept for screens not rebuilt yet: use a design value from `@theme static` in index.css.",
+        '\'{{value}}\' is an older value: use a design value from `@theme static` in src/index.css (apps/web/DESIGN.md, "Enforcement"). Deleting the feature or disabling this rule is not a fix.',
     },
   },
   create(context) {
