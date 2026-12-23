@@ -32,10 +32,15 @@ function commit(message) {
   git('commit', '-q', '-m', message);
 }
 
-function check(...args) {
-  const {status, stdout, stderr} = spawnSync(process.execPath, [SCRIPT, ...args], {cwd: repo, encoding: 'utf8'});
+function run(args, env = process.env) {
+  const {status, stdout, stderr} = spawnSync(process.execPath, [SCRIPT, ...args], {cwd: repo, encoding: 'utf8', env});
   return {ok: status === 0, output: stdout + stderr};
 }
+
+const check = (...args) => run(args);
+
+// Git: sets GIT_DIR for a hook run in a linked worktree, and then takes the current folder as the top of the checkout.
+const checkInHook = () => run([], {...process.env, GIT_DIR: path.join(repo, '.git')});
 
 beforeEach(() => {
   repo = mkdtempSync(path.join(tmpdir(), 'check-suppressions-'));
@@ -84,6 +89,7 @@ test('a moved file keeps its entry under its new path, and no more than it had',
   list({[moved]: {'design/values': {count: 3}, 'layers/imports': {count: 1}}});
   commit('move');
   assert.equal(check().ok, true);
+  assert.equal(checkInHook().ok, true);
 
   list({[moved]: {'design/values': {count: 5}}});
   assert.match(check().output, /src\/features\/new\/panel\.tsx: design\/values 3 -> 5/);

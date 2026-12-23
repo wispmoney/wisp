@@ -37,7 +37,7 @@ function baseCommit(given) {
 
 function movedFiles(base) {
   // Git: `-l0` lifts the limit above which it stops looking for renames.
-  const fields = git('diff', '-z', '-M', '-l0', '--relative', '--diff-filter=R', '--name-status', base, '--', '.').split('\0');
+  const fields = git('diff', '-z', '-M', '-l0', `--relative=${WEB}`, '--diff-filter=R', '--name-status', base, '--', WEB).split('\0');
   const moved = new Map();
   for (let i = 0; i + 2 < fields.length; i += 3) moved.set(fields[i + 2], fields[i + 1]);
   return moved;
@@ -50,9 +50,8 @@ if (!existsSync(LIST)) {
 }
 const current = JSON.parse(readFileSync(LIST, 'utf8'));
 const base = baseCommit(process.argv[2]);
-process.chdir(WEB);
 
-const gone = Object.keys(current).filter((file) => !existsSync(file));
+const gone = Object.keys(current).filter((file) => !existsSync(path.join(WEB, file)));
 const grown = [];
 const comparable = succeeds('cat-file', '-e', `${base}:${LIST}`);
 if (comparable) {
