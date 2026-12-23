@@ -14,7 +14,7 @@ import {BankConnectionAlertService} from './bank-connection-alert.service';
 import type {BankConnectionAlert, PushAlertJob} from './bank-connection-alerts';
 
 const TITLE = 'Wisp';
-// apps/api/docs/banking-invariants.md, "Alerts": push text names no bank, account or amount.
+// apps/api/docs/bank-sync-and-alerts.md, "Alerts": push text names no bank, account or amount.
 const BODIES: Record<BankConnectionAlert, string> = {
 	CONSENT_EXPIRING: 'A bank needs reconnecting soon',
 	CONSENT_FINAL: 'Last day to reconnect a bank',

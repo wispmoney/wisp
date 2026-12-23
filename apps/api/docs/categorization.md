@@ -23,7 +23,7 @@ PostgreSQL is the record; BullMQ only schedules work.
 
 `merchantKey` and `displayDescription` are derived from retained bank text at sync. A bare payment processor does not identify the business it collects for. A structured SEPA direct debit can supply that identity when its remittance begins with one explicitly named legal entity, bounded before the locality/reference tail, and its declared counterparty is absent or a processor. Display and key derivation share this evidence extractor; arbitrary notes, narrative remittances, multiple entities and a declared nonprocessor counterparty do not qualify.
 
-The counterparty name comes only from the party the direction names, never from the opposite party, which may be the account holder (`banking-invariants.md`, provider field normalization). So debits without a named payee (fees, cash withdrawals) are keyed by their bank text, less a trailing legal form.
+The counterparty name is the stored one (`docs/bank-transactions.md`, "Provider field normalization"), so debits without a named payee (fees, cash withdrawals) are keyed by their bank text, less a trailing legal form.
 
 A change to the key's output needs a migration that backfills the stored keys of `bank_transactions` (reading `transactionType` too), `merchants` and `bank_account_join_undo_rows`, or one merchant's old and new rows split.
 
@@ -45,7 +45,7 @@ Own transfers and currency exchanges never reach the model, and `MANUAL` rows ar
 
 1. **Hints.** `ownerBank` is the name and country of the account's bank, never the holder's name. An imported account sends what its files or its owner gave: the name from `accountBank`, redacted because an owner can type it, and the country from the account's IBAN, else from the bank's BIC. An unknown part is left out, and so is the whole hint when both are unknown. The user's `MANUAL` picks for the same `merchantKey`, one-offs included, are `previousManualCategories`; AI rows never are. Outgoing payments also get `sameAmountPayments` (below). `counterpartyHistory` lists the owner's recent earlier `COMPLETED` payments with the same counterparty; an IBAN the owner's rows show under several merchant names is a processor's and does not match. A merchant without categorized history gets `relatedMerchant`: the categories, per bank account, of the merchant whose name starts its own, possibly a different business. A failed lookup drops only its own hints.
 2. **One call per row group** (`CategorizationPipeline.groupRows`), never across jobs. A group never mixes accounts, even in a sweep's batch, so every call's usage record has one account.
-3. **Merchant lookup.** For a business the model cannot identify with certainty, code may send the group's search query to the Brave Search API and give a second call the top results (gate and fallbacks in `src/app/modules/banking/categorization/providers/claude-bank-transaction-categorization.provider.ts`). A person's name never goes to the search API, so a group with a `TRANSFER_IN` or `TRANSFER_OUT` row is never searched. Monthly search budgets: "AI limits" below.
+3. **Merchant lookup.** For a business the model cannot identify with certainty, code may send the group's search query to the Brave Search API and give a second call the top results (gate and fallbacks in `src/app/modules/banking/categorization/providers/claude-bank-transaction-categorization.provider.ts`). A person's name never goes to the search API, so a group with a `TRANSFER_IN` or `TRANSFER_OUT` row is never searched. Monthly search budgets: `docs/ai-limits.md`, "Merchant lookups".
 
    `categorySearchTrace` records the query and result hostnames when results reached the second call. Snippets are never stored and nothing is cached across batches: Brave's Search plan grants no storage rights. A result that names only a payment processor, terminal provider or acquirer is not evidence of what was bought.
 
@@ -61,12 +61,7 @@ The merchant is the name in `merchantKey` without its direction, since a refund 
 
 ## AI limits
 
-Detail and the operator's re-run write: `docs/ai-limits.md`.
-
-- **Allowance** (`AI_ALLOWANCE_*`): rows per account, refilled daily up to a maximum, larger with bank sync. A unit is used when a model result lands, sync re-checks included; manual, rule and re-run categories use none.
-- **Waiting:** a row past a limit gets `categoryWaitingUntil`, the day it fits, for the hourly sweep.
-- **Free pool:** free accounts' model spend per credit period stops older history at `AI_FREE_POOL_HISTORY_STOP_USD` and all free rows at `AI_FREE_POOL_USD`, checked before each call; each account's newest `AI_FREE_POOL_NEWEST_ROWS` rows queue first.
-- **Brave:** free accounts share `BRAVE_SEARCH_FREE_MONTHLY_BUDGET` lookups a month, subscribers `BRAVE_SEARCH_SUBSCRIBER_MONTHLY_BUDGET`; past a budget the first answer stands.
+How many rows an account may send to the model, what free accounts may spend together, how many merchant searches run a month, and the operator's re-run write: `docs/ai-limits.md`.
 
 ## Calls and failure handling
 

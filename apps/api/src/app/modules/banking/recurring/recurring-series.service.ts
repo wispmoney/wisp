@@ -66,7 +66,7 @@ import {RecurringSeriesHide} from './recurring-series-hide.entity';
 import {RecurringSnapshot} from './recurring-snapshot.entity';
 
 const REFUND = 'REFUND' satisfies BankTransactionCategory;
-// apps/api/docs/banking-invariants.md, "Concurrency patterns used here": any change to detection output or `toPayload` raises this version.
+// apps/api/docs/recurring-detection.md, "When the stored result is reused": any change to detection output or `toPayload` raises this version.
 export const RECURRING_DETECTION_RULES_VERSION = '19';
 const UPCOMING_COUNT = 3;
 const CHANGE_NOTES_FOLDED_AFTER = 32;
@@ -170,7 +170,7 @@ export class RecurringSeriesService {
 		private readonly reportScopeService: ReportScopeService,
 	) {}
 
-	// apps/api/docs/banking-invariants.md, "Concurrency patterns used here": overlapping reads share one detection per history version.
+	// apps/api/docs/recurring-detection.md, "When the stored result is reused": overlapping reads share one detection per history version.
 	private readonly detecting = new Map<string, {readers: number; versions: Map<string, Promise<Detection>>}>();
 
 	async list(
@@ -543,7 +543,7 @@ export class RecurringSeriesService {
 		};
 	}
 
-	// apps/api/docs/banking-invariants.md, "Concurrency patterns used here": the leader computes and stores only after releasing its read connection.
+	// apps/api/docs/recurring-detection.md, "When the stored result is reused": the leader computes and stores only after releasing its read connection.
 	private async detect(accountId: Account['id']): Promise<Detection> {
 		const reads = this.detecting.get(accountId) ?? {readers: 0, versions: new Map<string, Promise<Detection>>()};
 		this.detecting.set(accountId, reads);
@@ -819,7 +819,7 @@ function isHiddenSeries(
 	return !entry.restartTransactionIds.some((id) => paidAfterLastHidden.has(id));
 }
 
-// apps/api/docs/banking-invariants.md, "Concurrency patterns used here": a recurring decision locks the owner's account row, re-reads its state and answers 409 when it changed.
+// apps/api/docs/recurring-detection.md, "When the owner decides on a series": a recurring decision locks the owner's account row, re-reads its state and answers 409 when it changed.
 async function lockOwner(manager: EntityManager, accountId: Account['id']): Promise<void> {
 	await rawQuery(manager, 'SELECT id FROM accounts WHERE id = $1 FOR UPDATE', [accountId]);
 }

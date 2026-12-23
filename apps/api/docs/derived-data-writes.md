@@ -1,6 +1,6 @@
 # Derived data writes
 
-Rules for code that writes values computed from bank transactions: categories, own transfers, currency exchanges, recurring series and merchant keys, whether from the worker, sync, a recompute, a rule or a migration. Identity, totals and concurrency are in `docs/banking-invariants.md`; the categorization lifecycle is in `docs/categorization.md`.
+Rules for code that writes values computed from bank transactions: categories, own transfers, currency exchanges, recurring series and merchant keys, whether from the worker, sync, a recompute, a rule or a migration. What makes an own transfer or an exchange, and which rows count, is in `docs/totals-and-reports.md`; the locks of a history write are in `docs/bank-connections.md`, "Connection removal and sync coordination"; the categorization lifecycle is in `docs/categorization.md`.
 
 ## User choices
 
@@ -21,15 +21,18 @@ Rules for code that writes values computed from bank transactions: categories, o
 - `src/app/modules/banking/categorization/category-fields.ts` is the one place a row's category, provenance, status and `categoryUpdatedAt` are written; only migrations, seed data and test fixtures write them directly. It also holds the one rule for which rows automation may categorize (not `MANUAL`, not an own transfer, not a financial event), as a code predicate and a SQL condition that `test/e2e/banking/category-fields.e2e.spec.ts` pins equal. The input fingerprint (`categoryInputHash`) is not among them: sync and the worker's hash refresh store it from `src/app/modules/banking/categorization/bank-transaction-categorization-input.ts`.
 - A rule-based bulk update is a single-table `UPDATE` with every guard (manual source, evidence, event type) on the target row and the new value as a `CASE` in `SET`. After a concurrent update, Postgres re-checks only the target row's own conditions, so a guard in a self-joined subquery lets a manual edit that committed first be overwritten. The own-transfer rule and `src/app/modules/banking/currency-exchange/currency-exchange-recompute.ts` follow this.
 - Add `IS DISTINCT FROM` on the new value, so a rerun writes 0 rows.
-- Test for pending rows with `isPendingStatus`, `sqlPending` or `notPendingCriteria` (`src/app/modules/banking/bank-transaction-row-rules.ts`); lint refuses a hand-written test outside migrations. A migration writes its own, and a plain `<> 'PDNG'` there also drops rows whose status is NULL.
+- Recomputes write their rows sorted by id, so concurrent writers lock shared rows in the same order.
+- Exclude pending rows with the shared test (`docs/totals-and-reports.md`, "Totals and financial events").
 - On a provider failure, keep a derived value that is still valid for the current input and mark the row failed for retry; blanking it lets an outage during a bulk recheck wipe every row.
 - A rule that moves rows out of its own result hands them back: the own-transfer rule returns rows it categorized that are no longer own transfers to `PENDING`, clears their category, and enqueues them after the transaction commits.
 
 ## Refresh after a write
 
-`src/app/modules/banking/derived-data-refresh.service.ts` runs after each committed change; the order of its steps is in `docs/banking-invariants.md`.
+`src/app/modules/banking/derived-data-refresh.service.ts` runs after each committed sync, import, authorization, removal or amount conversion: exchanges before own transfers (which skip exchange legs), then categorization and logo enqueues. Steps per change and their order are in that file and `test/e2e/banking/derived-data-refresh.e2e.spec.ts`.
 
+- Steps tolerate earlier failures. Recomputes serialize per user on a transaction advisory lock (`pg_advisory_xact_lock(hashtext('own-transfer:' || ownerId))`, `'currency-exchange:'`); one inside a writer's transaction takes it before touching rows, or recomputes deadlock.
+- A sync's own-transfer recompute is scoped to its written rows, rows whose exchange classification changed and the former counterparts of the pending rows it removed (their evidence may have come only through it). It reads only rows sharing their currency and amount (legs pair on nothing else; `idx_bank_transactions_account_amount`). A failed scoped or exchange recompute falls back to the whole history. A new writer of a field own-transfer detection reads must recompute the whole history after it.
 - A write whose changed rows are unknown refreshes the whole history: a sync write that threw, or an exchange recompute that threw, may still have committed. An authorization (also naming an imported-files account's bank) can change account IBANs, currencies or banks, and a removal or join can remove accounts or move their rows, so both recompute the whole history.
 - A sync or import of history settles the reporting currency, so the user can be asked to choose among several; an authorization or removal only sets a single currency.
 - A conversion pass that converted amounts or followed a currency change recomputes exchanges, since same-day legs match on converted amounts. Own-transfer detection reads no converted amount, only whether a row is an exchange leg, so it reruns only when a row was reclassified.
-- The daily run corrects what no refresh saw (a crash between a write's commit and its refresh, an unacknowledged commit, a failed recompute), then folds recurring change notes, so the recompute's own notes are folded too.
+- A daily run (`recompute-own-transfers`) repeats exchanges, own transfers and categorization per user. It corrects what no refresh saw (a crash between a write's commit and its refresh, an unacknowledged commit, a failed recompute), then folds recurring change notes, so the recompute's own notes are folded too.

@@ -146,7 +146,7 @@ const forwardRef = {
 	},
 };
 
-const ROW_RULES = 'apps/api/docs/banking-invariants.md, "Totals and financial events"';
+const ROW_RULES = 'apps/api/docs/totals-and-reports.md, "Totals and financial events"';
 const OWNER = 'bank-transaction-row-rules.ts';
 const PENDING = `A pending row is defined once: isPendingStatus, sqlPending or notPendingCriteria (${OWNER}; ${ROW_RULES}).`;
 const HIDDEN = `A hidden account is defined once: sqlHiddenAccount (${OWNER}; ${ROW_RULES}).`;
@@ -171,7 +171,7 @@ const rowRules = restrictedSyntax('Report row rules are read from their owner.',
 	[criteriaKey('/^(financialEventType|ownTransferEvidence)$/')]: INTERNAL,
 });
 
-const ACCOUNT_BANK = `An account's bank comes from accountBank or sqlAccountBankColumns (bank-identity.ts; apps/api/docs/banking-invariants.md, "An account's bank"): an imported account's connection is "Imported files".`;
+const ACCOUNT_BANK = `An account's bank comes from accountBank or sqlAccountBankColumns (bank-identity.ts; apps/api/docs/bank-connections.md, "An account's bank"): an imported account's connection is "Imported files".`;
 const accountBank = restrictedSyntax("An account's bank is read from its owner.", {
 	"MemberExpression[property.name='aspspName']": ACCOUNT_BANK,
 	"ObjectPattern > Property[key.name='aspspName']": ACCOUNT_BANK,

@@ -39,7 +39,7 @@ export type BankTransactionStableIdentityFields = {
 const BANK_TRANSACTION_IDENTITY_VERSION = 'enable-banking-transaction-v2';
 
 function createBankTransactionCoreFingerprint(transaction: BankTransactionIdentityInput): string[] {
-	// apps/api/docs/banking-invariants.md, "Transaction identity": the group hash uses the stored values as they are, so changing its normalization changes every stored key.
+	// apps/api/docs/bank-transactions.md, "Transaction identity": the group hash uses the stored values as they are, so changing its normalization changes every stored key.
 	return [
 		normalizeIdentityDate(transaction.transactionDate),
 		normalizeIdentityDate(transaction.bookingDate),
@@ -150,7 +150,7 @@ export function assignBankTransactionStableIdentityKeys<T extends BankTransactio
 	}
 
 	const assignments = new Map<number, BankTransactionStableIdentityFields>();
-	// apps/api/docs/banking-invariants.md, "Transaction identity": booking may set a pending row's missing or filled-in dates, so the candidate lookup leaves both out.
+	// apps/api/docs/bank-transactions.md, "Transaction identity": booking may set a pending row's missing or filled-in dates, so the candidate lookup leaves both out.
 	const transitionKey = (transaction: BankTransactionIdentityInput) =>
 		JSON.stringify([
 			transaction.bankAccountId,

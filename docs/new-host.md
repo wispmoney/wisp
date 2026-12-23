@@ -45,4 +45,4 @@ Production data comes back from Helsinki ([`backups.md`](backups.md), Rebuilding
 
 ## Changing the wizard
 
-Everything in `ops/wizard.sh` above the `docs/new-host.md, "Changing the wizard"` comment is the wizard library the `/wizard` skill generates: don't hand-edit it. Keep every stage inside `run_wizard` and the last line (`run_wizard "$@"; exit`) as they are: Bash then parses the whole wizard before the first prompt, so pulling a new version during a run can't break it.
+Everything in `ops/wizard.sh` above the `docs/new-host.md, "Changing the wizard"` comment is a generated library: don't hand-edit it. Keep every stage inside `run_wizard` and the last line (`run_wizard "$@"; exit`) as they are: Bash then parses the whole wizard before the first prompt, so pulling a new version during a run can't break it.

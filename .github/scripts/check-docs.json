@@ -84,16 +84,28 @@
       "words": 750
     },
     {
-      "pattern": "docs/agents/issue-tracker.md",
-      "words": 500
-    },
-    {
       "pattern": "apps/api/README.md",
       "words": 750
     },
     {
       "pattern": "apps/api/docs/auth-and-sessions.md",
       "words": 1000
+    },
+    {
+      "pattern": "apps/api/docs/bank-connections.md",
+      "words": 2000
+    },
+    {
+      "pattern": "apps/api/docs/bank-sync-and-alerts.md",
+      "words": 1500
+    },
+    {
+      "pattern": "apps/api/docs/bank-transactions.md",
+      "words": 1000
+    },
+    {
+      "pattern": "apps/api/docs/totals-and-reports.md",
+      "words": 2500
     },
     {
       "pattern": "apps/api/docs/bank-logos.md",
@@ -141,7 +153,7 @@
     },
     {
       "pattern": "apps/api/docs/file-import.md",
-      "words": 3000
+      "words": 3500
     },
     {
       "pattern": "packages/contracts/README.md",
@@ -170,21 +182,25 @@
   ],
   "defaultBudget": 2500,
   "glossaryEntryWords": 60,
-  "overrides": {
-    "apps/api/docs/banking-invariants.md": {
-      "words": 6750,
-      "reason": "every remaining line is a banking invariant that no test or other doc states"
-    }
-  },
+  "overrides": {},
   "allowMissing": [
     {
       "paths": [
-        "sliding-window-limiter.ts"
+        "limits"
       ],
       "docs": [
         "apps/api/AGENTS.md"
       ],
-      "reason": "the approved request-limit rule names the file by its name; it is src/app/core/rate-limit/sliding-window-limiter.ts"
+      "reason": "named beside its parent folder; it is src/app/modules/banking/categorization/limits/"
+    },
+    {
+      "paths": [
+        "docs/bank-sources.md"
+      ],
+      "docs": [
+        "apps/api/AGENTS.md"
+      ],
+      "reason": "named beside its package; it is packages/contracts/docs/bank-sources.md"
     },
     {
       "paths": [
