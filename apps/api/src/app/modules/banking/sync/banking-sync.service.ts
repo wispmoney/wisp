@@ -269,20 +269,19 @@ export class BankingSyncService {
 		if (!psu) return prepared;
 
 		const now = Date.now();
-		if (
-			connection.syncStatus === BANK_SYNC_STATUSES.RATE_LIMITED &&
-			connection.nextSyncAt &&
-			connection.nextSyncAt.getTime() > now
-		) {
-			throw bankingSyncCooldown(Math.ceil((connection.nextSyncAt.getTime() - now) / 1000));
-		}
-		if (
-			connection.lastSyncedAt &&
-			now - connection.lastSyncedAt.getTime() < BANKING_FOREGROUND_REFRESH_MIN_INTERVAL_MS
-		) {
-			return null;
-		}
+		this.refuseDuringCooldown(connection, now);
+		if (this.syncedRecently(connection, now)) return null;
 		return {...prepared, psu: await this.resolveManualPsuContext(connection, psu, cancellableLease.signal)};
+	}
+
+	private refuseDuringCooldown({syncStatus, nextSyncAt}: BankConnection, now: number): void {
+		if (syncStatus === BANK_SYNC_STATUSES.RATE_LIMITED && nextSyncAt && nextSyncAt.getTime() > now) {
+			throw bankingSyncCooldown(Math.ceil((nextSyncAt.getTime() - now) / 1000));
+		}
+	}
+
+	private syncedRecently({lastSyncedAt}: BankConnection, now: number): boolean {
+		return lastSyncedAt !== null && now - lastSyncedAt.getTime() < BANKING_FOREGROUND_REFRESH_MIN_INTERVAL_MS;
 	}
 
 	private async claimConnection({connection, lock}: PreparedSync): Promise<ClaimedRun> {

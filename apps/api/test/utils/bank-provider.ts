@@ -206,7 +206,7 @@ export async function synchronizeDue(connectionId: BankConnection['id']) {
 	return getApp().get(BankingSyncService).synchronizeAutomatically(connectionId);
 }
 
-export const EXAMPLE_BROWSER = {ipAddress: '192.0.2.42', userAgent: 'ExampleBrowser/1.0'};
+const EXAMPLE_BROWSER = {ipAddress: '192.0.2.42', userAgent: 'ExampleBrowser/1.0'};
 
 export function synchronizeFromBrowser(
 	accountId: Account['id'],
