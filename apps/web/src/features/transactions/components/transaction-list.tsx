@@ -50,7 +50,7 @@ export function TransactionList({
   picking,
   onOpen,
 }: TransactionListProps) {
-  const {rowAccount, showsAccountFilter} = useActiveBankAccounts();
+  const {accounts, rowAccount} = useActiveBankAccounts();
   const now = parseISO(today);
   const clearOfDock = picking?.active && 'pb-bar-room [&_button]:scroll-mb-bar-room';
   const withYear = transactions.some(
@@ -84,7 +84,7 @@ export function TransactionList({
           clearOfDock,
         )}
       >
-        <ColumnHeads hasAccounts={showsAccountFilter} />
+        <ColumnHeads hasAccounts={accounts.length > 1} />
         <ul aria-label='Transactions' className={LIST}>
           {transactions.map(row)}
         </ul>
