@@ -2,6 +2,7 @@ import {INestApplication} from '@nestjs/common';
 import {BANK_LOGO_ERROR_MESSAGES} from '@wisp/contracts';
 import Redis from 'ioredis';
 import sharp from 'sharp';
+import {DataSource} from 'typeorm';
 
 import {REDIS} from '@core/redis/redis.constants';
 import {MerchantSiteFetcher} from '@modules/banking/merchant-logos/merchant-site-fetcher';
@@ -9,9 +10,14 @@ import {EnableBankingClient} from '@modules/banking/sync/enable-banking.client';
 
 import {getApp} from '../../setup/e2e.setup';
 import {createOwner} from '../../utils/owner';
+import {waitFor} from '../../utils/wait-utils';
 
 const SOURCE = 'https://enablebanking.com/brands/XX/Example/';
 const METADATA = '/bank-connections/aspsps/logos/XX/RXhhbXBsZSBCYW5rIEEvUyAmIMOJcGFyZ25l';
+const logoPng = (background: string) =>
+	sharp({create: {width: 40, height: 20, channels: 4, background}})
+		.png()
+		.toBuffer();
 
 describe('bank logo delivery', () => {
 	let app: INestApplication;
@@ -19,9 +25,7 @@ describe('bank logo delivery', () => {
 	let getAspsps: jest.SpyInstance;
 	beforeAll(async () => {
 		app = getApp();
-		const png = await sharp({create: {width: 40, height: 20, channels: 4, background: '#00145a'}})
-			.png()
-			.toBuffer();
+		const png = await logoPng('#00145a');
 		fetchImage = jest.spyOn(MerchantSiteFetcher.prototype, 'fetch').mockResolvedValue({bytes: png, url: SOURCE});
 		getAspsps = jest.spyOn(app.get(EnableBankingClient), 'getAspsps').mockResolvedValue([
 			{
@@ -34,7 +38,7 @@ describe('bank logo delivery', () => {
 	});
 	afterAll(() => jest.restoreAllMocks());
 
-	it('lists a lazy metadata reference and serves versioned original-colour artwork with private caching', async () => {
+	it('lists a lazy metadata reference, serves versioned original-colour artwork with private caching, and keeps a shown logo without the provider', async () => {
 		const {agent, bankData} = await createOwner({
 			bankData: [{bankName: 'Example Bank A/S & Épargne', bankCountry: 'XX', accounts: [{}]}],
 		});
@@ -58,15 +62,51 @@ describe('bank logo delivery', () => {
 		expect([...(await sharp(image.body).raw().toBuffer()).subarray(0, 4)]).toEqual([0, 20, 90, 255]);
 		await agent.get(METADATA).expect(200);
 		expect(fetchImage).toHaveBeenCalledTimes(1);
-		const hash = metadata.body.url.split('/').at(-1);
-		await app.get<Redis>(REDIS).del(`bank-logo:colour-v2:${hash}`);
-		await agent.get(metadata.body.url).expect(200);
-		expect(fetchImage).toHaveBeenCalledTimes(2);
 		expect(getAspsps.mock.calls.map(([country]) => country)).toEqual([undefined, 'XX']);
+		await forgetCachedLogos();
+		getAspsps.mockRejectedValue(new Error('provider down'));
+		expect((await agent.get(METADATA).expect(200)).body).toEqual(metadata.body);
+		expect((await agent.get(metadata.body.url).expect(200)).body).toEqual(image.body);
+		expect(getAspsps).toHaveBeenCalledTimes(2);
+		expect(fetchImage).toHaveBeenCalledTimes(1);
 		const bad = await agent.get(metadata.body.url.replace(/[0-9a-f]{64}/, 'f'.repeat(64))).expect(404);
 		expect(bad.headers['cache-control']).toBeUndefined();
 		const unknown = await agent.get(metadata.body.url.replace('colour-v2', 'colour-v99')).expect(404);
 		expect(unknown.headers['cache-control']).toBeUndefined();
+	});
+
+	it('checks a stored logo once a day in the background, keeps it when the check fails, and takes over a changed one', async () => {
+		const {agent} = await createOwner();
+		getAspsps.mockResolvedValue([
+			{name: 'Daily Bank', country: 'XX', logoUrl: SOURCE + 'daily', maximumConsentValiditySeconds: 86400},
+		]);
+		const metadataUrl = `/bank-connections/aspsps/logos/XX/${Buffer.from('Daily Bank').toString('base64url')}`;
+		const logoUrl = async () => (await agent.get(metadataUrl).expect(200)).body.url as string;
+		await forgetCachedLogos();
+		const first = await logoUrl();
+		const pixels = async (url: string) => {
+			const {body} = await agent.get(url).expect(200);
+			return [...(await sharp(body).raw().toBuffer()).subarray(0, 3)];
+		};
+
+		fetchImage.mockClear();
+		fetchImage.mockRejectedValueOnce(new Error('image host down'));
+		await forgetCachedLogos();
+		await ageStoredLogo('Daily Bank');
+		expect(await logoUrl()).toBe(first);
+		await waitFor(
+			async () => fetchImage.mock.calls.length,
+			(calls) => calls === 1,
+		);
+		expect(await logoUrl()).toBe(first);
+		expect(await pixels(first)).toEqual([0, 20, 90]);
+		expect(fetchImage).toHaveBeenCalledTimes(1);
+
+		fetchImage.mockResolvedValueOnce({bytes: await logoPng('#7a0014'), url: SOURCE});
+		await ageStoredLogo('Daily Bank');
+		expect(await logoUrl()).toBe(first);
+		const changed = await waitFor(logoUrl, (url) => url !== first);
+		expect(await pixels(changed)).toEqual([122, 0, 20]);
 	});
 
 	it('refuses missing or undecodable logos without immutable error caching', async () => {
@@ -85,5 +125,18 @@ describe('bank logo delivery', () => {
 			code: 'bank_logo_not_found',
 			message: BANK_LOGO_ERROR_MESSAGES.bank_logo_not_found,
 		});
+		await agent.get('/bank-connections/aspsps/logos/XX/AA').expect(404);
 	});
+
+	async function forgetCachedLogos(): Promise<void> {
+		const redis = app.get<Redis>(REDIS);
+		const keys = [...(await redis.keys('bank-logo:*')), 'banking:aspsp-catalog:XX'];
+		await redis.del(...keys);
+	}
+
+	async function ageStoredLogo(name: string): Promise<void> {
+		await app
+			.get(DataSource)
+			.query(`UPDATE "bank_logos" SET "checkedAt" = now() - interval '25 hours' WHERE "name" = $1`, [name]);
+	}
 });

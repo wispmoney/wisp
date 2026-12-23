@@ -31,6 +31,7 @@ import {BankAccount} from './bank-account.entity';
 import {BankConnection} from './bank-connection.entity';
 import {BankLogoController} from './bank-logos/bank-logo.controller';
 import {BankLogoService} from './bank-logos/bank-logo.service';
+import {StoredBankLogo} from './bank-logos/stored-bank-logo.entity';
 import {BankTransaction} from './bank-transaction.entity';
 import {BankTransactionCategorizationModule} from './categorization/bank-transaction-categorization.module';
 import {AspspCatalogService} from './connections/aspsp-catalog.service';
@@ -100,6 +101,7 @@ import {BulkCategoryService} from './transactions/bulk-category.service';
 			CorrectionUndoRow,
 			BankAccountJoinUndo,
 			BankAccountJoinUndoRow,
+			StoredBankLogo,
 		]),
 		BullModule.registerQueue({name: BANK_CONNECTION_SYNC_QUEUE}),
 		BullModule.registerQueue({name: BANK_TRANSACTION_AMOUNT_CONVERSION_QUEUE}),
