@@ -101,7 +101,7 @@ describe('Bank imports', () => {
 		}
 	}
 
-	it('imports a statement archive into a new account, adds nothing on a second drop and reads the unzipped files the same way', async () => {
+	it('imports a statement archive into a new account, leaves its payments uncategorized with AI categorization off, adds nothing on a second drop and reads the unzipped files the same way', async () => {
 		const {id: ownerId, agent} = await createOwner();
 
 		const first = await importFile(agent, ARCHIVE);
@@ -189,6 +189,8 @@ describe('Bank imports', () => {
 			counterpartyName: null,
 			description: expect.stringContaining('Bakkerij Voorbeeld'),
 		});
+		const {body: reviewCounts} = await agent.get('/bank-transactions/review-counts').expect(200);
+		expect(reviewCounts).toMatchObject({categorizing: 0, uncategorized: 7});
 
 		const again = await importFile(agent, ARCHIVE);
 		expect(again.body).toMatchObject({

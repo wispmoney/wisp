@@ -135,19 +135,39 @@ describe('With AI categorization off for the app', () => {
 		queue = getApp().get(getQueueToken(BANK_TRANSACTION_CATEGORIZATION_QUEUE));
 	});
 
-	it('queues no waiting row when it is stored, at start or when asked to send it', async () => {
+	it('queues no waiting row at start or when asked to send it, and leaves it uncategorized or with the category it has', async () => {
 		await queue.pause();
 		try {
-			const {bankData} = await createOwner({
-				bankData: [{accounts: [{transactions: [{amount: '-4.20', bookingDate: '2026-09-10'}]}]}],
+			const waiting = {amount: '-4.20', bookingDate: '2026-09-10', categoryStatus: 'PENDING'} as const;
+			const {agent, bankData} = await createOwner({
+				bankData: [
+					{
+						accounts: [
+							{
+								transactions: [
+									waiting,
+									{...waiting, category: 'GROCERIES', categorySource: 'AI'},
+									waiting,
+								],
+							},
+						],
+					},
+				],
 			});
-			const [id] = bankData[0].bankAccounts[0].transactionIds;
+			const [atStart, categorized, asked] = bankData[0].bankAccounts[0].transactionIds;
+			const reviewCounts = async () =>
+				(await agent.get('/bank-transactions/review-counts').expect(200)).body as unknown;
+			expect(await reviewCounts()).toMatchObject({categorizing: 2, uncategorized: 0});
 
 			await runStartUpSweep();
-			await getApp().get(CategorizationScheduler).enqueueForTransactions([id]);
+			expect(await storedRow(atStart)).toMatchObject({category: null, categoryStatus: 'SKIPPED'});
+			expect(await storedRow(categorized)).toMatchObject({category: 'GROCERIES', categoryStatus: 'SKIPPED'});
+			await bankingRepositories().transactionRows.update(asked, {categoryStatus: 'PENDING'});
+			await getApp().get(CategorizationScheduler).enqueueForTransactions([asked]);
 
+			expect(await storedRow(asked)).toMatchObject({category: null, categoryStatus: 'SKIPPED'});
+			expect(await reviewCounts()).toMatchObject({categorizing: 0, uncategorized: 2});
 			expect(await queue.getJobs(['waiting', 'prioritized', 'delayed'])).toEqual([]);
-			expect(await storedRow(id)).toMatchObject({category: null, categoryStatus: 'PENDING'});
 		} finally {
 			await queue.resume();
 		}

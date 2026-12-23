@@ -6,6 +6,7 @@ import {addDays} from '@core/time/days';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
 import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 
+import {holdAiCategorizationE2e} from '../../utils/ai-categorization';
 import {
 	BankProvider,
 	connectBank,
@@ -22,6 +23,7 @@ import {fetchedTransactions} from '../../utils/banking-utils';
 import {storeBankData} from '../../utils/owner';
 
 enableBankProviderHttpE2e();
+holdAiCategorizationE2e();
 
 describe('Transactions a bank sync finds again', () => {
 	let provider: BankProvider;

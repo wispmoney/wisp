@@ -605,7 +605,7 @@ describe('Bank sync over imported rows', () => {
 		});
 
 		expect(await sync()).toEqual({status: 'PARTIAL', rowsAdded: 0});
-		const taken = {importId: null, statementNumbering: null, categoryStatus: 'PENDING'};
+		const taken = {importId: null, statementNumbering: null, categoryStatus: 'SKIPPED'};
 		expect(await importTables().transactions.findOneByOrFail({id: held.id})).toMatchObject({
 			...taken,
 			providerTransactionId: 'provider-held',
