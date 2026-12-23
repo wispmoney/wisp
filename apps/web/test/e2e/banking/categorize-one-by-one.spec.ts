@@ -374,7 +374,7 @@ test('on a phone, Categorize lists every category but Uncategorized, and a searc
   await expect(walk.categories.getByRole('listitem')).toHaveText(['Taxes and government']);
 });
 
-test('on a phone, Skip moves on to the next payment, shown with its date and account', async ({
+test('on a phone, Skip moves on to the next payment, shown with its account', async ({
   page,
   bankData,
 }) => {

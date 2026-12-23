@@ -93,7 +93,6 @@ async function createOwnTransfer(
         iban,
         transactions: [movement('80.00', {bookingDate: rows.bookingDate ?? '2026-10-14'})],
       },
-      {name: 'Example Owner Everyday'},
     ],
   });
   return {
