@@ -15,6 +15,7 @@ import {
 import {EntityManager, In, Repository, SelectQueryBuilder} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
+import {transactionWithDeadlockRetry} from '@core/database/transaction-with-deadlock-retry';
 import {invalidRequest} from '@core/errors/wisp.error';
 import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
@@ -189,7 +190,7 @@ export class TagService {
 	// apps/api/docs/corrections-and-undo.md, "Locks": a tag merge locks the rows carrying the merged tag before both tags.
 	async merge(accountId: Account['id'], id: Tag['id'], intoId: Tag['id']): Promise<TagWithCount> {
 		if (id === intoId) throw invalidRequest([{field: 'intoTagId', rule: "A tag can't be merged into itself."}]);
-		return this.tagRepository.manager.transaction(async (manager) => {
+		return transactionWithDeadlockRetry(this.tagRepository.manager.dataSource, async (manager) => {
 			await assertOwnedTags(manager, accountId, [id, intoId]);
 			await lockOwnerCorrections(manager, accountId);
 			const lockRowsWithTag = async () =>
@@ -236,7 +237,7 @@ export class TagService {
 
 	async delete(accountId: Account['id'], id: Tag['id']): Promise<void> {
 		await assertOwnedTags(this.tagRepository.manager, accountId, [id]);
-		await this.tagRepository.manager.transaction(async (manager) => {
+		await transactionWithDeadlockRetry(this.tagRepository.manager.dataSource, async (manager) => {
 			await lockOwnerCorrections(manager, accountId);
 			const tagged = await manager
 				.createQueryBuilder()

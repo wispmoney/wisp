@@ -2,6 +2,7 @@ import {Injectable, Logger} from '@nestjs/common';
 import {DataSource, EntityManager} from 'typeorm';
 
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
+import {transactionWithDeadlockRetry} from '@core/database/transaction-with-deadlock-retry';
 import {safeErrorName} from '@core/errors/safe-error-name';
 import {Account} from '@modules/account/account.entity';
 
@@ -28,7 +29,7 @@ export class OwnTransferService {
 		override: OwnTransferOverride | null,
 	): Promise<boolean> {
 		if (!(await findOwnedRow(this.dataSource.manager, ownerId, transactionId))) return false;
-		const requeuedIds = await this.dataSource.transaction(async (manager) => {
+		const requeuedIds = await transactionWithDeadlockRetry(this.dataSource, async (manager) => {
 			await lockOwnerCorrections(manager, ownerId);
 			await lockOwnTransfers(manager, ownerId);
 			if (!(await findOwnedRow(manager, ownerId, transactionId))) return null;

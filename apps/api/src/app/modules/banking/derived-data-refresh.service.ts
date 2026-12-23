@@ -1,6 +1,7 @@
 import {Injectable, Logger} from '@nestjs/common';
 import {DataSource} from 'typeorm';
 
+import {transactionWithDeadlockRetry} from '@core/database/transaction-with-deadlock-retry';
 import {safeErrorName} from '@core/errors/safe-error-name';
 import {Account} from '@modules/account/account.entity';
 
@@ -131,7 +132,9 @@ export class DerivedDataRefreshService {
 		ownerId: Account['id'],
 	): Promise<{reclassifiedIds: string[]; requeuedIds: string[]} | null> {
 		try {
-			const result = await this.dataSource.transaction((manager) => recomputeCurrencyExchanges(manager, ownerId));
+			const result = await transactionWithDeadlockRetry(this.dataSource, (manager) =>
+				recomputeCurrencyExchanges(manager, ownerId),
+			);
 			if (result.transactionsChanged > 0) {
 				this.logger.log(`Currency exchanges recomputed: ${result.transactionsChanged} transactions changed`);
 			}
@@ -160,7 +163,7 @@ export class DerivedDataRefreshService {
 	private async recomputeOwnTransfersOnce(ownerId: Account['id'], scope?: OwnTransferRecomputeScope): Promise<void> {
 		if (scope?.transactionIds.length === 0) return;
 		const startedAt = Date.now();
-		const {result, requeuedIds} = await this.dataSource.transaction((manager) =>
+		const {result, requeuedIds} = await transactionWithDeadlockRetry(this.dataSource, (manager) =>
 			recomputeOwnTransfersAndCategories(manager, ownerId, scope),
 		);
 		await this.enqueueCategorization(requeuedIds, 'Former own-transfer');

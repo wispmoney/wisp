@@ -4,6 +4,7 @@ import type {BankConnectionRemoveRequest} from '@wisp/contracts';
 import {DataSource, EntityManager, In, Repository} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
+import {transactionWithDeadlockRetry} from '@core/database/transaction-with-deadlock-retry';
 import {dateInTimeZone} from '@core/time/app-time-zone';
 import {Account} from '@modules/account/account.entity';
 
@@ -79,7 +80,7 @@ export class BankConnectionRemovalService {
 			const unconfirmed = await this.consentRevocationService.revokeSessions([connectionToRevoke]);
 			connectionLock.assertHealthy();
 
-			await this.dataSource.transaction(async (manager) => {
+			await transactionWithDeadlockRetry(this.dataSource, async (manager) => {
 				connectionLock.assertHealthy();
 				const connectionRepository = manager.getRepository(BankConnection);
 				const bankAccountRepository = manager.getRepository(BankAccount);

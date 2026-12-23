@@ -4,6 +4,7 @@ import TestAgent from 'supertest/lib/agent';
 import {EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
 import {HOLDER, bankRow} from '../../utils/bank-rows';
 import {bankingRepositories} from '../../utils/banking-repositories';
+import {deadlockOnce, rowLock} from '../../utils/deadlock';
 import {createOwner} from '../../utils/owner';
 import {refusal} from '../../utils/refusal';
 import {LIST} from '../../utils/report-utils';
@@ -15,7 +16,7 @@ const OUTGOING = {
 } as const;
 
 async function createTransferOwner(...more: TestBankTransactionInput[]) {
-	const {agent, bankData} = await createOwner({
+	const {id, agent, bankData} = await createOwner({
 		bankData: [
 			{
 				bankName: 'Revolut',
@@ -43,6 +44,7 @@ async function createTransferOwner(...more: TestBankTransactionInput[]) {
 	const [incoming, gift] = revolut.bankAccounts[0].transactionIds;
 	const [outgoing, ...others] = main.bankAccounts[0].transactionIds;
 	return {
+		id,
 		agent,
 		revolut: {connectionId: revolut.connectionId, bankAccountId: revolut.bankAccounts[0].id},
 		incoming,
@@ -170,6 +172,17 @@ describe('Own transfers in the transaction list', () => {
 			ownTransferOverride: null,
 			cashFlowTreatment: 'INCOME',
 		});
+	});
+
+	it('marks a transaction after Postgres cancelled the change once for a deadlock', async () => {
+		const {id, agent, gift} = await createTransferOwner();
+
+		const marked = await deadlockOnce(
+			{held: rowLock('bank_transactions', gift), wanted: rowLock('accounts', id)},
+			() => setOverride(agent, gift, 'MARKED'),
+		);
+
+		expect(marked).toMatchObject({ownTransferOverride: 'MARKED', category: 'TRANSFER_IN'});
 	});
 
 	it('pairs a transfer by IBAN over a payment with the holder’s name, again after the owner turns it off and on', async () => {
