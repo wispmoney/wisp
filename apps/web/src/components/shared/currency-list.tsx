@@ -6,8 +6,7 @@ import {SearchInput} from '@/components/shared/search-input';
 import {CHOICE_LIST, CHOICE_ROW} from '@/components/ui/choice-list';
 import {ScrollArea} from '@/components/ui/scroll-area';
 import {cn} from '@/utils/cn';
-
-import {currencyName, matchesCurrency} from '../utils/currency-names';
+import {currencyName, matchesCurrency} from '@/utils/currency-names';
 
 const ROW = cn(CHOICE_ROW, 'grid grid-cols-[1rem_auto_minmax(0,1fr)] items-center gap-3');
 

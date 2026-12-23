@@ -1,5 +1,6 @@
 import {toast} from 'sonner';
 
+import {CurrencyList} from '@/components/shared/currency-list';
 import {rateLimitDescription} from '@/components/shared/load-failure';
 import {PropertyRow} from '@/components/shared/property-list';
 import {Bone} from '@/features/dashboard/components/loading';
@@ -11,7 +12,6 @@ import {
   useChooseReportingCurrency,
 } from '../api/use-choose-reporting-currency';
 import {useReportingCurrency} from '../api/use-reporting-currency';
-import {CurrencyList} from './currency-list';
 
 export function ReportingCurrencyRow() {
   const {data: settings, isError, error} = useReportingCurrency();

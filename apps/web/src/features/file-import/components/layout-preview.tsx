@@ -8,6 +8,7 @@ import {CalendarCheck, FileText, FileWarning} from 'lucide-react';
 import {useId} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
+import {CurrencyList} from '@/components/shared/currency-list';
 import {PickerOverlay} from '@/components/shared/picker-overlay';
 import {PickerTrigger} from '@/components/shared/picker-trigger';
 import {ResponsiveSelect} from '@/components/shared/responsive-select';
@@ -16,10 +17,9 @@ import {Alert, AlertDescription} from '@/components/ui/alert';
 import {FieldError} from '@/components/ui/field-error';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
+import {useGetAllBankConnections} from '@/features/banking/api/use-get-all-bank-connections';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
-import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
-import {CurrencyList} from '@/features/reporting-currency/components/currency-list';
-import {currencyLabel} from '@/features/reporting-currency/utils/currency-names';
+import {currencyLabel} from '@/utils/currency-names';
 import {getCurrencyFormatter} from '@/utils/format-currency';
 
 import {formatCount, formatDateRange, plural} from '../utils/import-format';
@@ -64,7 +64,11 @@ export function LayoutPreview({
   const listed = typeof banks === 'string' || failed ? [] : (banks as readonly string[]);
   const currencyField = useId();
   const bankHint = useId();
-  const {data: settings} = useReportingCurrency();
+  const {bankConnections = []} = useGetAllBankConnections();
+  const connectedCurrencies = bankConnections
+    .flatMap(({bankAccounts}) => bankAccounts)
+    .filter(({isActive}) => isActive)
+    .map((account) => account.currency);
   let bankShown: string | undefined;
   if (banks === 'pending') bankShown = 'Loading your banks…';
   else if (!bankChoice) bankShown = 'Choose a bank';
@@ -174,7 +178,7 @@ export function LayoutPreview({
                   searchClassName='-mx-3'
                   settings={{
                     options: [...new Set([...BANK_IMPORT_CURRENCIES, proposal.defaultCurrency])],
-                    connectedCurrencies: settings?.connectedCurrencies ?? [],
+                    connectedCurrencies,
                   }}
                   value={currency}
                   onSelect={(code) => {

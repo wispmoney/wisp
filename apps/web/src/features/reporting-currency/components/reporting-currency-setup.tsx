@@ -3,6 +3,7 @@ import {ChevronDown, RefreshCw} from 'lucide-react';
 import {useEffect, useId, useState} from 'react';
 
 import {BandMessage} from '@/components/shared/band-message';
+import {CurrencyList} from '@/components/shared/currency-list';
 import {FailureAlert} from '@/components/shared/failure-alert';
 import {PendingLabel} from '@/components/shared/pending-label';
 import {StateMessage} from '@/components/shared/state-message';
@@ -17,14 +18,13 @@ import {
 } from '@/components/ui/responsive-dialog';
 import {useFailureReport} from '@/hooks/use-failure-report';
 import {cn} from '@/utils/cn';
+import {currencyLabel} from '@/utils/currency-names';
 
 import {
   CURRENCY_SAVE_FAILED,
   useChooseReportingCurrency,
 } from '../api/use-choose-reporting-currency';
 import {useReportingCurrency} from '../api/use-reporting-currency';
-import {currencyLabel} from '../utils/currency-names';
-import {CurrencyList} from './currency-list';
 
 const codeList = (codes: string[]) =>
   codes.length < 2
