@@ -4,6 +4,7 @@ import {DataSource} from 'typeorm';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
+import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS} from '@modules/banking/banking-sync.constants';
@@ -15,9 +16,13 @@ import {BankTransactionInput} from '@modules/banking/transactions/bank-transacti
 
 import {getApp} from '../../setup/e2e.setup';
 import {saveImportRecord, storedBankAccount} from '../../utils/account-history';
+import {connectBank, mockBankProvider, synchronizeDue} from '../../utils/bank-provider';
+import {bookedPayment} from '../../utils/bank-sync-utils';
+import {fetchedTransactions} from '../../utils/banking-utils';
+import {deadlockOnce} from '../../utils/deadlock';
 import {createOwner} from '../../utils/owner';
 import {holdSyncLease, syncLeaseRequested} from '../../utils/sync-lease';
-import {lockWaits, waitFor} from '../../utils/wait-utils';
+import {lockWaits, rowLock, waitFor} from '../../utils/wait-utils';
 
 const row = (entryReference: string, amount: string): BankTransactionInput => ({
 	entryReference,
@@ -158,6 +163,31 @@ describe('AccountHistoryWriterService', () => {
 		expect(await referencesOf(firstAccount)).toEqual(['FIRST']);
 		expect(await referencesOf(secondAccount)).toEqual(['SECOND']);
 	}, 30_000);
+
+	it('commits a sync that Postgres cancelled once for a deadlock, counting each added row once', async () => {
+		const provider = await mockBankProvider();
+		const {connection} = await connectBank(provider, {accounts: [{}, {}]});
+		const [first, second] = await dataSource
+			.getRepository(BankAccount)
+			.find({where: {bankConnection: {id: connection.id}}, order: {createdAt: 'ASC', id: 'ASC'}});
+		const day = addDays(dateInAppTimeZone(new Date()), -2);
+		const pay = (reference: string) => bookedPayment(reference, '10.00', day, `Example ${reference}`);
+		const bankAnswers = new Map([[second.providerAccountId, [pay('KNOWN')]]]);
+		provider.getAccountTransactions.mockImplementation(async (id) =>
+			fetchedTransactions(bankAnswers.get(id) ?? []),
+		);
+		await synchronizeDue(connection.id);
+		const known = await dataSource.getRepository(BankTransaction).findOneByOrFail({bankAccountId: second.id});
+
+		bankAnswers.set(first.providerAccountId, [pay('NEW')]);
+		const sync = await deadlockOnce(
+			{held: rowLock('bank_transactions', known.id), wanted: rowLock('bank_connections', connection.id)},
+			() => synchronizeDue(connection.id),
+		);
+
+		expect(sync).toMatchObject({status: 'SUCCEEDED', transactionsAdded: 1});
+		expect(await dataSource.getRepository(BankTransaction).countBy({bankAccountId: first.id})).toBe(1);
+	});
 
 	it('commits a write holding the imported-files connection and a removal that keeps the bank accounts', async () => {
 		const {id, agent, bankData} = await createOwner({

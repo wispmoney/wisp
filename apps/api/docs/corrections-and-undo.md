@@ -5,7 +5,7 @@ Constraints behind `src/app/modules/banking/corrections/` and the undo of a join
 ## Locks
 
 - Every correction, undo and owner edit of rows (note, tags, leaving out, own transfer, a tag merge or delete, a "same" answer or a join that moves an imported row's edits) locks the owner's account row before any transaction row, so they run one after another. A follow-up is planned under that lock: planned earlier, two overlapping saves would each miss the other's choice.
-- The lock is `FOR NO KEY UPDATE`: a sync inserting rows that reference the account holds a key share lock, which `FOR UPDATE` would wait for.
+- The lock is `FOR NO KEY UPDATE`: an import or a join storing records that reference the account holds a key share lock, which `FOR UPDATE` would wait for.
 - A tag merge locks the rows carrying the merged tag before both tags, the order a row's tag write takes them, then locks those rows again to hold any an import tagged while it waited. It also changes the tag in the edits saved with imported rows a sync removed (`replaceSavedTag`), so a row added back gets the kept one.
 - Undo takes the sync leases of the rows' banks, as a bulk category does, and answers 409 when a sync holds one too long. Undo checks the banks again once it has locked the rows: a retry may have recorded rows at another bank, or an account join moved one there, while it waited. It then starts again with that bank's lease too. The lock order stays leases, owner account row, transaction rows. The other corrections take none, so they don't wait for a running sync.
 
@@ -15,7 +15,7 @@ What can be undone is a category with the rows that followed it, and a tag or le
 
 Undo leaves alone a row the owner edited since, in any field, even back to the value the correction set, which the row alone can't show. So every owner write takes each row it changed out of the recorded correction in the same transaction, including rows a recompute changed with it (unmarking one leg of an own transfer changes the other), and a new one must do the same. Every category picked by hand is a correction itself and replaces the one before. Changes from the bank don't count: a row whose description a sync changed is still put back.
 
-Edits that move from an imported row to the bank's copy (a "same" answer, a join, a sync removing a row it never sent) count as edits of the copy, whoever moves them, even when the copy had them already: undoing its earlier change would otherwise take away what the owner also put on the row that is gone. A sync moves them without the owner's lock, which it would take after its connection, against the lock order: an undo waits for its lease, and it locks every receiving row before it takes any out of the correction, or it and a correction saved meanwhile could wait for each other.
+Edits that move from an imported row to the bank's copy (a "same" answer, a join, a sync removing a row it never sent) count as edits of the copy, whoever moves them, even when the copy had them already: undoing its earlier change would otherwise take away what the owner also put on the row that is gone. A sync moves them without the owner's lock, which it would take after its connection, against the lock order: an undo waits for its lease, and it locks every receiving row before it takes any out of the correction, or it and a correction saved meanwhile could wait for each other. That holds within one bank account; across a sync's accounts the retry in `docs/bank-connections.md`, "Connection removal and sync coordination", covers it.
 
 ## Retried follow-ups
 

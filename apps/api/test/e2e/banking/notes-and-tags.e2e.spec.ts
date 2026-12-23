@@ -9,11 +9,13 @@ import type {
 import TestAgent from 'supertest/lib/agent';
 
 import {bankRow} from '../../utils/bank-rows';
+import {deadlockOnce} from '../../utils/deadlock';
 import {createOwner} from '../../utils/owner';
+import {rowLock} from '../../utils/wait-utils';
 
 describe('Notes and tags', () => {
 	async function seed() {
-		const {agent, bankData} = await createOwner({
+		const {id, agent, bankData} = await createOwner({
 			bankData: [
 				{
 					accounts: [
@@ -36,7 +38,7 @@ describe('Notes and tags', () => {
 			],
 		});
 		const [hotel, train, museum, salary] = bankData[0].bankAccounts[0].transactionIds;
-		return {agent, hotel, train, museum, salary};
+		return {id, agent, hotel, train, museum, salary};
 	}
 
 	const listed = async (agent: TestAgent, query: Record<string, string | string[]> = {}) =>
@@ -301,6 +303,28 @@ describe('Notes and tags', () => {
 			]),
 		);
 		await agent.post(`/tags/${lisbon.id}/merge`).send({intoTagId: holiday.id}).expect(404);
+	});
+
+	it('merges and deletes a tag after Postgres cancelled each change once for a deadlock', async () => {
+		const {id, agent, hotel} = await seed();
+		const lisbon = (await agent.post('/tags').send({name: 'Lisbon'}).expect(201)).body as TagWithCount;
+		const holiday = (await agent.post('/tags').send({name: 'Holiday'}).expect(201)).body as TagWithCount;
+		await agent
+			.put(`/bank-transactions/${hotel}/tags`)
+			.send({tagIds: [lisbon.id]})
+			.expect(200);
+
+		const merged = await deadlockOnce(
+			{held: rowLock('bank_transactions', hotel), wanted: rowLock('accounts', id)},
+			() => agent.post(`/tags/${lisbon.id}/merge`).send({intoTagId: holiday.id}).expect(200),
+		);
+		expect(merged.body).toMatchObject({id: holiday.id, transactionCount: 1});
+		expect(await tags(agent)).toEqual([merged.body]);
+
+		await deadlockOnce({held: rowLock('tags', holiday.id), wanted: rowLock('accounts', id)}, () =>
+			agent.delete(`/tags/${holiday.id}`).expect(204),
+		);
+		expect(await tags(agent)).toEqual([]);
 	});
 
 	it('refuses to merge into another owner’s tag and changes nothing', async () => {

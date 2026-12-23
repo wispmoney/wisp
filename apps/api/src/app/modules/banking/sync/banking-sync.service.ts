@@ -678,11 +678,11 @@ export class BankingSyncService {
 		finishedAt: Date,
 		syncStartedAt: Date,
 	): Promise<PersistSyncResult> {
-		let transactionsAdded = 0;
-		const persistedTransactionIds: string[] = [];
-		const formerCounterpartIds: string[] = [];
-		await this.accountHistoryWriter.write(connection.accountId, {heldLeases: [lease]}, async (write) => {
+		return this.accountHistoryWriter.write(connection.accountId, {heldLeases: [lease]}, async (write) => {
 			const {manager} = write;
+			let transactionsAdded = 0;
+			const persistedTransactionIds: string[] = [];
+			const formerCounterpartIds: string[] = [];
 			const connectionRepository = manager.getRepository(BankConnection);
 			const runRepository = manager.getRepository(BankSyncRun);
 			const bankAccountRepository = manager.getRepository(BankAccount);
@@ -757,16 +757,16 @@ export class BankingSyncService {
 
 			const connectionUpdateResult = await connectionRepository.update(ownershipCriteria, outcome.connection);
 			if (connectionUpdateResult.affected === 0) throw new BankingSyncOwnershipLostError();
-		});
 
-		return {
-			transactionsAdded,
-			change: {
-				kind: 'sync-write',
-				writtenIds: [...new Set(persistedTransactionIds)],
-				formerCounterpartIds: [...new Set(formerCounterpartIds)],
-			},
-		};
+			return {
+				transactionsAdded,
+				change: {
+					kind: 'sync-write',
+					writtenIds: [...new Set(persistedTransactionIds)],
+					formerCounterpartIds: [...new Set(formerCounterpartIds)],
+				},
+			};
+		});
 	}
 
 	private getBackgroundIntervalMs(): number {

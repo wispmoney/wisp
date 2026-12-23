@@ -2,6 +2,7 @@ import {Injectable, Logger} from '@nestjs/common';
 import {DataSource, EntityManager} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
+import {transactionWithDeadlockRetry} from '@core/database/transaction-with-deadlock-retry';
 import {safeErrorName} from '@core/errors/safe-error-name';
 import {WispError} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
@@ -119,7 +120,7 @@ export class AccountHistoryWriterService {
 	): Promise<T> {
 		const leases = await this.takeLeases(syncedConnectionIds);
 		try {
-			return await this.dataSource.transaction(async (manager) => {
+			return await transactionWithDeadlockRetry(this.dataSource, async (manager) => {
 				await lockReportingCurrencyForAmountWrites(manager, ownerId);
 				const locked = fileConnection ? await FILE_CONNECTION_LOCKS[fileConnection](manager, ownerId) : null;
 				const result = await work({ownerId, manager, fileConnection: locked});
