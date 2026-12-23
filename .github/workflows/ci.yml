@@ -181,6 +181,9 @@ jobs:
             - name: Report unused code
               run: npm run knip -- --no-exit-code
 
+            - name: Refuse unused code in the API
+              run: npm run knip -- -W apps/api
+
     # gitleaks: `--redact` keeps a found key out of the log.
     secret-scan:
         name: Secret scan

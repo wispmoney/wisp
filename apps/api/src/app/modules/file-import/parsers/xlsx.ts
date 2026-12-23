@@ -16,7 +16,7 @@ const SHEET_DATA_START = /<((?:[^\s<>/:]+:)?)sheetData\s*>/;
 const TEXT_SECTION_START = /<!|.<\?/s;
 const WORKSHEET_ROWS_PER_PARSE = 1000;
 
-export type XlsxCell = {type: 'string' | 'number'; value: string};
+type XlsxCell = {type: 'string' | 'number'; value: string};
 
 export type XlsxSheet = {rows: (XlsxCell | null)[][]; dateSystem: DateSystem};
 

@@ -12,8 +12,7 @@ import {
 
 import {APP_TIME_ZONE} from '@core/time/app-time-zone';
 
-export const BASE_CURRENCY_STATES = ['AUTOMATIC', 'SETUP_PENDING', 'CONFIRMED'] as const;
-export type BaseCurrencyState = (typeof BASE_CURRENCY_STATES)[number];
+export type BaseCurrencyState = 'AUTOMATIC' | 'SETUP_PENDING' | 'CONFIRMED';
 
 @Entity('accounts')
 @Unique('index_accounts_unique_email', ['email'])

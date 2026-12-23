@@ -29,7 +29,7 @@ export const BANK_TRANSACTION_IDENTITY_ROW_V2_COLUMNS = `id, "bankAccountId", "s
 	to_char("valueDate", 'YYYY-MM-DD') AS "valueDate",
 	amount::text AS amount, "currency", "creditDebitIndicator"`;
 
-export function createBankTransactionStableIdentityGroupKeyV2(
+function createBankTransactionStableIdentityGroupKeyV2(
 	row: Pick<
 		BankTransactionIdentityRowV2,
 		| 'bankAccountId'
@@ -56,7 +56,7 @@ export function createBankTransactionStableIdentityGroupKeyV2(
 	return createHash('sha256').update(identity).digest('hex');
 }
 
-export function createBankTransactionStableIdentityKeyV2(groupKey: string, occurrence: number): string {
+function createBankTransactionStableIdentityKeyV2(groupKey: string, occurrence: number): string {
 	return createHash('sha256')
 		.update(JSON.stringify([IDENTITY_VERSION, groupKey, occurrence]))
 		.digest('hex');

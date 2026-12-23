@@ -21,7 +21,7 @@ export function findFileAnchor(rows: readonly StatedBalanceRow[]): FileAnchor | 
 	return null;
 }
 
-export function closingBalance(rows: readonly Pick<StatedBalanceRow, 'amount' | 'balanceAfter'>[]): bigint | null {
+function closingBalance(rows: readonly Pick<StatedBalanceRow, 'amount' | 'balanceAfter'>[]): bigint | null {
 	const left = new Map<bigint, number>();
 	for (const row of rows) {
 		const after = toUnits(row.balanceAfter);

@@ -57,7 +57,7 @@ export const FORMAT_BANKS: Partial<Record<StatementFormat, string>> = {
 
 export type StatementBalance = {date: string; amount: string};
 
-export const BIC = /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/;
+const BIC = /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/;
 export const INSTITUTION_BIC = /^[A-Z]{6}[A-Z0-9]{2}$/;
 
 export function institutionBic(bic: string | null): string | null {

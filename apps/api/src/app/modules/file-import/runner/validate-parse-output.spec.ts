@@ -76,6 +76,39 @@ describe('validateParseOutput', () => {
 		});
 	});
 
+	it("puts single spaces in a row's texts before cutting them to the column limits, and leaves its references as written", () => {
+		const padding = ' '.repeat(10_000);
+		const result = validateParseOutput(
+			output([
+				row({
+					counterpartyName: `Example${padding}Shop`,
+					remittanceInformation: `Order\u0000 \r\n 1234${padding}Thank\u00a0 you`,
+					description: `Example payment${padding}Message: example order`,
+					bankReference: 'EXAMPLE  1',
+					referenceNumber: 'ORDER  1234',
+				}),
+			]),
+		);
+
+		expect(result).toMatchObject({
+			result: {
+				statements: [
+					{
+						rows: [
+							{
+								counterpartyName: 'Example Shop',
+								remittanceInformation: 'Order 1234 Thank you',
+								description: 'Example payment Message: example order',
+								bankReference: 'EXAMPLE  1',
+								referenceNumber: 'ORDER  1234',
+							},
+						],
+					},
+				],
+			},
+		});
+	});
+
 	it('accepts a statement that names no account when it names a known bank', () => {
 		const result = validateParseOutput({
 			...output([], {format: 'revolutCsv', accountIban: null, bank: 'Revolut'}),

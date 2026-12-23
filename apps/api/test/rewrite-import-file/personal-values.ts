@@ -1,4 +1,5 @@
 import {accountPart} from './ibans';
+import type {RewriteRules} from './rules';
 import {Field, StatementFile, lineOf, valueOf} from './statement-file';
 import {TextRules, textParts} from './text-parts';
 
@@ -47,6 +48,35 @@ export function isPersonalWord(folded: string, {words}: PersonalValues): boolean
 
 export function holdsPersonalNumber(digits: string, {numbers}: PersonalValues): boolean {
 	return [...numbers].some((number) => digits.includes(number));
+}
+
+const NUMBER_OR_AMOUNT = /\d(?:[ .,/-]?\d)*/g;
+const SEPARATOR_PATTERN = /(?:\\[sDW]|\[[^\]\d]*\])[?*+]?/g;
+
+export function leaksInRules({keep, replace}: Pick<RewriteRules, 'keep' | 'replace'>, file: StatementFile): string[] {
+	const runsIn = (text: string) => text.match(NUMBER_OR_AMOUNT) ?? [];
+	const originals = [file.text, ...file.fields.map((field) => valueOf(file, field))].flatMap(runsIn);
+	const originalDigits = originals.map(digitsOf);
+	const originalNumbers = new Set(originals.flatMap(numbersWithin));
+	const keptDigits = keep.flatMap(runsIn).map(digitsOf);
+	const isOriginal = (run: string, number: string) =>
+		run.includes(',') ? originalNumbers.has(number) : originalDigits.some((digits) => digits.includes(number));
+	return replace.flatMap((rule, index) => {
+		const match = rule.match.replace(SEPARATOR_PATTERN, ' ').replace(/\\(\W)/g, '$1');
+		return [match, ...rule.with]
+			.flatMap(runsIn)
+			.flatMap((run) => numbersWithin(run).filter((number) => isOriginal(run, number)))
+			.filter((number) => !keptDigits.some((digits) => digits.includes(number)))
+			.map((number) => `a number of the original, ${number.length} digits, in replace rule ${index + 1}`);
+	});
+}
+
+function numbersWithin(run: string): string[] {
+	const groups = run.match(/\d+/g)!;
+	return groups
+		.flatMap((_, from) => groups.slice(from).map((__, more) => groups.slice(from, from + more + 1).join('')))
+		.filter(isLong)
+		.map((digits) => digits.replace(/^0+/, ''));
 }
 
 export function leaksIn(file: StatementFile, personal: PersonalValues, rules: TextRules): string[] {

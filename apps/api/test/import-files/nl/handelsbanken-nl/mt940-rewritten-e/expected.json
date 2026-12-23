@@ -111,9 +111,9 @@
 					"balanceAfter": "704877.68",
 					"bankReference": "G003100",
 					"counterpartyName": "KIOSKTORGET AB",
-					"counterpartyIban": null,
+					"counterpartyIban": "SE1130000000093114735428",
 					"remittanceInformation": "1502 8031",
-					"description": "1502 8031 KIOSKTORGET AB?SE1130000000093114735428 SHA EUR6954,/BENB/NDEASESS",
+					"description": "1502 8031 KIOSKTORGET AB?SE1130000000093114735428 SHA EUR6954,",
 					"bankTransactionCode": null,
 					"bankTransactionSubCode": null,
 					"referenceNumber": "PU36747931470293"
