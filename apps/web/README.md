@@ -28,7 +28,7 @@ The app opens at http://localhost:5173. [`docs/env-boundaries.md`](docs/env-boun
 
 The Playwright tests run against PostgreSQL, Redis, Mailpit and the API in Docker. Playwright builds and serves the app itself. More about running them: [`docs/browser-and-e2e-testing.md`](docs/browser-and-e2e-testing.md).
 
-Locally the API is the image `ghcr.io/wispmoney/api:main`. Docker keeps using the copy it already has, so fetch the newest one before you start the stack:
+Locally the API is the image `ghcr.io/wispmoney/api:main`. Docker keeps using the copy it already has, so fetch the newest one before you start the stack. On a stack that is already running, read [API image](docs/env-boundaries.md#api-image) first:
 
 ```bash
 scripts/e2e-compose.sh pull api
