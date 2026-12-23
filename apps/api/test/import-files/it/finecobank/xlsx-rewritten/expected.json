@@ -1,0 +1,35 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "fineco-it-xlsx",
+			"bank": "FinecoBank",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 1,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2024-07-30",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "906.04",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Bonifico SEPA Italia Ord: FABBRI MARTA Info-Cli: quota regalo Claudia",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

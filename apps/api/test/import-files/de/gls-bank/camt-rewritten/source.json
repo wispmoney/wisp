@@ -1,0 +1,18 @@
+{
+	"bank": "gls-bank",
+	"format": "camt053",
+	"exportYear": "2024",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://git.taler.net/libeufin.git",
+			"commit": "c327b3dd9588f4e6e5642843b1194d3cbf6ba31d",
+			"path": "libeufin-ebics/sample/platform/gls_camt053.xml"
+		}
+	],
+	"licence": "AGPL-3.0",
+	"originalSha256": "a5b645c946ffb38834f8070713c562290ee987ad992b10406155348ea4568097",
+	"repair": null,
+	"note": "A download over EBICS from a developer's own test account, made public by the account holder: small amounts, no balances and no statement number. The original's references and purposes are test words."
+}

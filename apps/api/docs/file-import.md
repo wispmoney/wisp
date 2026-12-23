@@ -54,7 +54,7 @@ Removing an import deletes the rows it inserted (never-sent rows the user added 
 
 Formats, readers and built-in CSV layouts: `file-import-formats.md`.
 
-Real exports of the verified banks are checked in CI: `real-file-corpus.md`.
+Test files, rewritten from real exports or hand-made: `import-test-files.md`.
 
 ## Balances
 

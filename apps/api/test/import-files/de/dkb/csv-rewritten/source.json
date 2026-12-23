@@ -1,0 +1,18 @@
+{
+	"bank": "dkb",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee",
+			"commit": "dab9f4745487f5769641bf54a82733c80221747b",
+			"path": "vorlagen/bank-csv/dkb.csv"
+		}
+	],
+	"licence": "AGPL-3.0",
+	"originalSha256": "9044ca072020ec328f5a2853a1dce1fea4801c076c821208c0f46700c163029b",
+	"repair": null,
+	"note": "One payee cell has lost its opening quote, as in the original."
+}

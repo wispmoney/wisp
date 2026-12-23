@@ -1,0 +1,79 @@
+{
+	"language": "de",
+	"keep": [
+		"Buchungsdatum",
+		"Wertstellung",
+		"Betrag",
+		"Währung",
+		"Auftraggebername",
+		"Auftraggeber IBAN/Kto.Nr.",
+		"Auftraggeber BIC/BLZ",
+		"Empfängername",
+		"Empfänger IBAN/Kto.Nr.",
+		"Empfänger BIC/BLZ",
+		"Text",
+		"Verwendungszweck",
+		"EUR",
+		"SCOR",
+		"PBNKDEFF",
+		"PBNKDEFG"
+	],
+	"replace": [
+		{
+			"match": "^Zahlungsreferenz, Empfängername, Adresszeile1, Adresszeile2$",
+			"with": ["RF########, Elektro Winkelmann, Lindengasse #, #### Neudorf"],
+			"each": "row"
+		},
+		{
+			"match": "^Verwendungszweck, Empfängername, .+ VerwendungszweckZeile4$",
+			"with": [
+				"###, Gärtnerei Saldo, Hofweg ##, #### Altstadt, Rechnung 2017/###, Lieferung Pflanzen, laut Angebot, 14 Tage netto"
+			],
+			"each": "row"
+		},
+		{
+			"match": "^End2EndID, Empfängername, Adresszeile1, Adresszeile2$",
+			"with": ["NOTPROVIDED, Tischlerei Hartwig, Am Markt #, #### Bergheim"],
+			"each": "row"
+		},
+		{
+			"match": "^Auftraggebername$",
+			"with": ["Henrike Seifert", "Udo & Jan Petersen OG"],
+			"each": "row"
+		},
+		{
+			"match": "^Empfängername(?: Empfängeradresse)?$",
+			"with": ["Verein Neue Gärten", "Verein Neue Gärten Hofweg 12"],
+			"each": "row"
+		},
+		{
+			"match": "^Empfängername, SCOR, Verwendungszweck$",
+			"with": ["Verein Neue Gärten, SCOR, RF4048290317"],
+			"each": "row"
+		},
+		{
+			"match": "(?<=^SCOR )Verwendungszweck$",
+			"with": ["RF4048290317"],
+			"each": "row"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 1,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 0,
+		"valueDate": 1,
+		"amount": 2,
+		"decimal": ",",
+		"currency": "EUR",
+		"counterpartyName": {
+			"moneyIn": 4,
+			"moneyOut": 7
+		},
+		"counterpartyIban": {
+			"moneyIn": 5,
+			"moneyOut": 8
+		},
+		"description": [10, 11]
+	}
+}

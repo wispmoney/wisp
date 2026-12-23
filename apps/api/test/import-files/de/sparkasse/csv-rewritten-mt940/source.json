@@ -1,0 +1,18 @@
+{
+	"bank": "sparkasse",
+	"format": "csv",
+	"exportYear": "2025",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee",
+			"commit": "dab9f4745487f5769641bf54a82733c80221747b",
+			"path": "vorlagen/bank-csv/sparkasse-lzo-mt940.csv"
+		}
+	],
+	"licence": "AGPL-3.0",
+	"originalSha256": "1104cc5614be26921cce86e2825809fed9a3b8b07e4315f48b3666e3b815c37d",
+	"repair": "IBAN check digits recomputed",
+	"note": "CSV-MT940: references run into the purpose without a space (`EREF+`, `MREF+`, `SVWZ+`), and three rows are not booked yet."
+}

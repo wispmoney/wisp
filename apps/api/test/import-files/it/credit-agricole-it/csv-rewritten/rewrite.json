@@ -1,0 +1,32 @@
+{
+	"language": "it",
+	"keep": [
+		"Data Op.",
+		"Data Val.",
+		"Causale",
+		"Descrizione",
+		"Importo",
+		"Divisa",
+		"EUR",
+		"PRELIEVO",
+		"PREL. CON CARTA",
+		"PAGAMENTO",
+		"ADDEBITO",
+		"GIROCONTO/BONIFICO",
+		"INTERESSI/COMPETENZE",
+		"CANONE MENSILE",
+		"PAG. PER UTILIZZO CARTE"
+	],
+	"rowOrder": "newest-first",
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 1,
+		"dateFormat": "DD/MM/YYYY",
+		"bookingDate": 0,
+		"valueDate": 1,
+		"amount": 4,
+		"decimal": ",",
+		"currency": "EUR",
+		"description": [2, 3]
+	}
+}

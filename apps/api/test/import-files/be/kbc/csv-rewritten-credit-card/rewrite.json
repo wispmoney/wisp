@@ -1,0 +1,61 @@
+{
+	"language": "nl",
+	"keep": [
+		"kredietkaart",
+		"kaarthouder",
+		"uitgavenstaat",
+		"datum verrichting",
+		"Datum verrekening",
+		"bedrag in EUR",
+		"bedrag",
+		"credit",
+		"debet",
+		"munt",
+		"koers",
+		"Kosten op verrichting",
+		"Handelaar",
+		"locatie",
+		"land",
+		"toelichting",
+		"EUR",
+		"1"
+	],
+	"replace": [
+		{
+			"match": "^\\p{Lu}{5} \\p{Lu}{4}$",
+			"with": ["VERHOEVEN SANNE"],
+			"each": "text"
+		},
+		{
+			"match": "^More info$",
+			"with": ["Tankstation Molenhoek", "SALDO KANTOORHANDEL 14"],
+			"each": "row"
+		},
+		{
+			"match": "^Payment from Checking account$",
+			"with": ["Betaling van zichtrekening"],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{L}+ 20\\d\\d$",
+			"with": ["september 2019"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 1,
+		"dateFormat": "DD/MM/YYYY",
+		"bookingDate": 4,
+		"transactionDate": 3,
+		"amount": 5,
+		"amountCopies": [6, 7, 10],
+		"decimal": ",",
+		"currency": "EUR",
+		"counterpartyName": {
+			"moneyIn": 12,
+			"moneyOut": 12
+		},
+		"description": [15]
+	}
+}

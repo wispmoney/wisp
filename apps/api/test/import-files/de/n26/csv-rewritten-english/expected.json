@@ -1,0 +1,52 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "n26-en",
+			"bank": "N26",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2019-10-26",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "365.20",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Compte courant",
+					"counterpartyIban": "DE02100110012345678901",
+					"remittanceInformation": null,
+					"description": null,
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2019-10-26",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-365.20",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Compte courant",
+					"counterpartyIban": "DE02100110012345678901",
+					"remittanceInformation": null,
+					"description": null,
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

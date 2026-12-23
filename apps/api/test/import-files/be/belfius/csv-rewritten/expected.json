@@ -1,0 +1,51 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "belfius-be",
+			"accountIban": "BE24154216957338",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2018-12-08",
+					"valueDate": "2018-12-08",
+					"transactionDate": null,
+					"amount": "3384.09",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "PENDING (BELGIUM) NV",
+					"counterpartyIban": "BE94321960345014",
+					"remittanceInformation": null,
+					"description": "STORTING VAN BE43 3212 9598 1001 PENDING (BELGIUM) NV /A/ Loon / wedde REF. : 00232343 NAAR                  BE50 1541 5434 1818 LOTTE VERMEER                   REF. : 866442350 VAL. 08-12 /A/ Loon / wedde",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2018-12-09",
+					"valueDate": "2018-12-09",
+					"transactionDate": null,
+					"amount": "-72.49",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "waterland",
+					"counterpartyIban": "BE38325074875372",
+					"remittanceInformation": null,
+					"description": "OVERSCHRIJVING BELFIUS DIRECT NET NAAR waterland -    +++602/2895/30909+++                                   REF. : 0576704471P932 VAL. 09-12 +++602/2895/30909+++",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

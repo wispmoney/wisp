@@ -1,0 +1,106 @@
+{
+	"language": "it",
+	"keep": [
+		"Conto Corrente:",
+		"Intestazione Conto Corrente:",
+		"Periodo Dal:",
+		"Al:",
+		"Risultati Ricerca",
+		"Data",
+		"Entrate",
+		"Uscite",
+		"Descrizione",
+		"Descrizione Completa",
+		"Stato",
+		"Moneymap",
+		"Contabilizzato",
+		"Autorizzato",
+		"Pagamento MAV-RAV",
+		"Addebito MAV nr.",
+		"SEPA Direct Debit",
+		"Bonifico SEPA Italia",
+		"Ben:",
+		"Ord:",
+		"girofondi",
+		"COM",
+		"CONDOMINIO",
+		"MULTIFUNZIONE CONTACTLESS CHIP",
+		"Prelievo Bancomat",
+		"Prelevamento Carta N°",
+		"Prelievo Contante",
+		"CC",
+		"ITA",
+		"Cli:"
+	],
+	"rowOrder": "newest-first",
+	"replace": [
+		{
+			"match": "(?<=^Intestazione Conto Corrente: )\\p{Lu}+$",
+			"with": ["TOMMASO"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^\\p{Lu}{8} \\p{Lu}{9} \\p{Lu}{9}$",
+			"with": ["LUCE E CALORE DEL BORGO SRL"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "(?<=^Ord:  ?)\\p{Lu}+(?=I|\\s*$)",
+			"with": ["MARTA", "ELENA"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^\\p{Lu}[\\p{Lu}.]+ {10,}\\p{Lu}\\p{Ll}+ +ITA$",
+			"with": ["LIBRIVO.COM            Dublin        ITA", "LIBRA                  Torino        ITA"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "(?<=^CC )\\p{Lu}{4} \\d{4}",
+			"with": ["LUNA 7120"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^\\d{9} \\p{Lu}+",
+			"with": ["208417735 MERCATONE"],
+			"each": "text"
+		},
+		{
+			"column": 4,
+			"match": "^(?!CC )\\p{Lu}[\\p{Lu}.]*(?: \\p{Lu}+)*(?= *$)",
+			"with": [
+				"APP",
+				"PANINO GRECO",
+				"SUPERBORGO",
+				"RAPIDO",
+				"SALDO MARKET",
+				"MERCATONE IN RETE",
+				"BOTT.VIA R",
+				"BELLA TANA GRANDE",
+				"FORNO DI RIVA"
+			],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": "\t",
+		"firstRow": 8,
+		"dateFormat": "DD/MM/YYYY",
+		"bookingDate": 0,
+		"amount": {
+			"moneyIn": 1,
+			"moneyOut": 2
+		},
+		"notBooked": {
+			"column": 5,
+			"text": "Autorizzato"
+		},
+		"decimal": ",",
+		"currency": "EUR",
+		"description": [3, 4]
+	}
+}

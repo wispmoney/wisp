@@ -1,0 +1,69 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "kbc-be-creditcard",
+			"bank": "KBC",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2019-11-11",
+					"valueDate": null,
+					"transactionDate": "2019-11-09",
+					"amount": "-10.60",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Tankstation Molenhoek",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": null,
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2019-11-01",
+					"valueDate": null,
+					"transactionDate": "2019-11-01",
+					"amount": "19.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Betaling van zichtrekening",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": null,
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2019-10-10",
+					"valueDate": null,
+					"transactionDate": "2019-10-09",
+					"amount": "-21.60",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "SALDO KANTOORHANDEL 14",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": null,
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

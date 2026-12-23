@@ -1,0 +1,35 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "ing-be",
+			"bank": "ING Belgium",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2017-11-28",
+					"valueDate": "2017-11-28",
+					"transactionDate": null,
+					"amount": "8.76",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Virement européen Virement européen                                                               De: Lambert Luc                                                                Rue du Moulin-Fleuri 33B0005                                                             5027 Beaumont-Bas                                                                                                                  Belgique                                                          IBAN: BE96123990357205                                                          Communication :                                                                  cotisation club + stage de yoga                                                                                         Info personnelle: 20171128CEC847550037-837175",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

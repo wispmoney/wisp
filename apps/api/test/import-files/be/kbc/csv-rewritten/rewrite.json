@@ -1,0 +1,59 @@
+{
+	"language": "nl",
+	"keep": [
+		"Rekeningnummer",
+		"Rubrieknaam",
+		"Naam",
+		"Munt",
+		"Afschriftnummer",
+		"Datum",
+		"Omschrijving",
+		"Valuta",
+		"Bedrag",
+		"Saldo",
+		"credit",
+		"debet",
+		"rekeningnummer tegenpartij",
+		"BIC tegenpartij",
+		"Naam tegenpartij",
+		"Adres tegenpartij",
+		"gestructureerde mededeling",
+		"Vrije mededeling",
+		"EUR",
+		"BIJDRAGE",
+		"KBC-PLUSREKENING"
+	],
+	"replace": [
+		{
+			"match": "^\\p{Lu}{5} \\p{Lu}{4}$",
+			"with": ["VERHOEVEN SANNE"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^ +)0\\d{7}$",
+			"with": ["02017###"],
+			"each": "text"
+		}
+	],
+	"textDates": ["DD-MM"],
+	"rowOrder": "newest-first",
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 1,
+		"dateFormat": "DD/MM/YYYY",
+		"bookingDate": 5,
+		"valueDate": 7,
+		"accountColumn": 0,
+		"amount": 8,
+		"amountCopies": [10, 11],
+		"decimal": ",",
+		"currency": "EUR",
+		"balance": 9,
+		"counterpartyName": {
+			"moneyIn": 14,
+			"moneyOut": 14
+		},
+		"counterpartyIban": 12,
+		"description": [6, 16, 17]
+	}
+}

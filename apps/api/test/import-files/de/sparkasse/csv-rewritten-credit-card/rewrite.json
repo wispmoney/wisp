@@ -1,0 +1,43 @@
+{
+	"language": "de",
+	"keep": [
+		"Umsatz getätigt von",
+		"Belegdatum",
+		"Buchungsdatum",
+		"Originalbetrag",
+		"Originalwährung",
+		"Umrechnungskurs",
+		"Buchungsbetrag",
+		"Buchungswährung",
+		"Transaktionsbeschreibung",
+		"Transaktionsbeschreibung Zusatz",
+		"Buchungsreferenz",
+		"Gebührenschlüssel",
+		"Länderkennzeichen",
+		"BAR-Entgelt+Buchungsreferenz",
+		"AEE+Buchungsreferenz",
+		"Abrechnungskennzeichen",
+		"EUR",
+		"DE",
+		"1,00"
+	],
+	"replace": [
+		{
+			"match": "^\\p{Lu}+ \\p{Lu}+(?= DE )",
+			"with": ["LINDNER KAFFEEBAR"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 1,
+		"dateFormat": "DD.MM.YY",
+		"bookingDate": 2,
+		"transactionDate": 1,
+		"amount": 6,
+		"amountCopies": [3],
+		"decimal": ",",
+		"currency": "EUR",
+		"description": [8, 9]
+	}
+}

@@ -134,10 +134,6 @@
       "words": 650
     },
     {
-      "pattern": "apps/api/docs/real-file-corpus.md",
-      "words": 600
-    },
-    {
       "pattern": "apps/api/docs/reporting-currency.md",
       "words": 922
     },

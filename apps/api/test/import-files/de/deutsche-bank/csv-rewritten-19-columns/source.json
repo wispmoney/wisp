@@ -1,0 +1,18 @@
+{
+	"bank": "deutsche-bank",
+	"format": "csv",
+	"exportYear": "2024",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/BananaAccounting/Germany",
+			"commit": "ff42561a7dbe2a70a7791bb9aba993eebdb48b98",
+			"path": "importApps/deutschebank_import_bank_statement_csv/test/testcases/csv_deutschebank_example_format3_20240131.csv"
+		}
+	],
+	"licence": "Apache-2.0 (file headers)",
+	"originalSha256": "f97a4b528ccd14ca131fa15536fb7078fbe0b11468e2dcf2c3298549bacfb0b6",
+	"repair": "IBAN check digits recomputed, and scrambled country codes given the country of their length; the header's umlauts written as the bank writes them",
+	"note": "Nineteen columns, money out and money in apart, three lines and the last balance above the table and the balance again below it. Banana scrambled the words of the original into Latin-looking ones and lost its umlauts; the new texts are written in the bank's own wording."
+}

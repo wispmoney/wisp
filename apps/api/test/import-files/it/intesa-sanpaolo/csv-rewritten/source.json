@@ -1,0 +1,18 @@
+{
+	"bank": "intesa-sanpaolo",
+	"format": "csv",
+	"exportYear": "2024",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/BananaAccounting/Italia",
+			"commit": "ff4c44ca1ba7a9e1f27b84076308b16aa076baed",
+			"path": "ImportExtensions/intesa_import_bank_statement_csv/test/testcases/csv_intesa_example_format1_20240527.csv"
+		}
+	],
+	"licence": "Apache-2.0 (file headers; facts only)",
+	"originalSha256": "3d01d82b9f7dc49fef164ca359a9fdfdf2cf94cce76a6c05fc92f46fdce15a95",
+	"repair": null,
+	"note": "Three rows below 17 filter lines, with empty lines after them. The original has placeholders for its account number and details."
+}

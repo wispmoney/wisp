@@ -1,0 +1,99 @@
+{
+	"language": "de",
+	"keep": [
+		"Girokonto",
+		"Kontostand vom",
+		"Buchungsdatum",
+		"Wertstellung",
+		"Status",
+		"Zahlungspflichtige*r",
+		"Zahlungsempfänger*in",
+		"Verwendungszweck",
+		"Umsatztyp",
+		"IBAN",
+		"Betrag",
+		"Gläubiger-ID",
+		"Mandatsreferenz",
+		"Kundenreferenz",
+		"Gebucht",
+		"Eingang",
+		"Ausgang",
+		"GMBH",
+		"KTO",
+		"KD-Nr.",
+		"RG-Nr.",
+		"KD.",
+		"Abschlag Strom",
+		"Rechnung",
+		"EUR faellig",
+		"ABS.",
+		"ML",
+		"V-L",
+		"Nebenkosten"
+	],
+	"replace": [
+		{
+			"match": "Mustermann, Max",
+			"with": ["Petersen, Udo; Heike"],
+			"each": "text"
+		},
+		{
+			"match": ", \\p{Lu}\\p{Ll}+$",
+			"with": [", Neustadt"],
+			"each": "text"
+		},
+		{
+			"match": " \\p{L}+str\\. \\d+",
+			"with": [" Lindenstr. ##"],
+			"each": "text"
+		},
+		{
+			"match": "\\p{Lu}\\p{Ll}+\\.(?=, Neustadt|$)",
+			"with": ["Ahornweg"],
+			"each": "text"
+		},
+		{
+			"match": "Max Mustermann",
+			"with": ["Heike Saldo"],
+			"each": "text"
+		},
+		{
+			"match": "^Firma",
+			"with": [
+				"Winkelmann, Behrens & Hartwig Hausverwaltungs- und Immobiliengesellschaft mbH",
+				"Stadtwerke Neudorf",
+				"Pending & Söhne",
+				"Lorenz; Druck/Technik",
+				"Stadtwerke Neudorf"
+			],
+			"each": "row"
+		},
+		{
+			"match": "(?<!\\p{L})x{3,}(?!\\p{L})",
+			"with": ["######"],
+			"each": "row"
+		},
+		{
+			"match": "(?<!\\p{L})y{3,}(?!\\p{L})",
+			"with": ["######"],
+			"each": "row"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 5,
+		"dateFormat": "DD.MM.YY",
+		"bookingDate": 0,
+		"valueDate": 1,
+		"amount": 8,
+		"decimal": ",",
+		"currency": "EUR",
+		"accountLine": 0,
+		"counterpartyName": {
+			"moneyIn": 3,
+			"moneyOut": 4
+		},
+		"counterpartyIban": 7,
+		"description": [5]
+	}
+}

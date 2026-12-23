@@ -1,0 +1,18 @@
+{
+	"bank": "postbank",
+	"format": "csv",
+	"exportYear": "2025 and 2026",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee",
+			"commit": "dab9f4745487f5769641bf54a82733c80221747b",
+			"path": "vorlagen/bank-csv/postbank.csv"
+		}
+	],
+	"licence": "AGPL-3.0",
+	"originalSha256": "ddfdc23090bf22d9f681b65b8a92f076795d4208afd795d9672ba86c94cf318d",
+	"repair": null,
+	"note": "Dates and amounts without leading or trailing zeros, a byte order mark, and long references a spreadsheet turned into scientific notation. The balance stands above the table and below it."
+}

@@ -1,0 +1,18 @@
+{
+	"bank": "unicredit-it",
+	"format": "csv",
+	"exportYear": "2026",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/BananaAccounting/Italia",
+			"commit": "ff4c44ca1ba7a9e1f27b84076308b16aa076baed",
+			"path": "ImportExtensions/unicredit_import_bank_statement/test/testcases/csv_unicredit_example_format3_20261102.csv"
+		}
+	],
+	"licence": "Apache-2.0 (file headers; facts only)",
+	"originalSha256": "86223f5caddc83de54af74627e01d2fea5d1113811ab56655ffc7374a92babb8",
+	"repair": null,
+	"note": "Two rows between the account's balances and a line with the time of the download. The balances have a decimal comma and the rows a decimal point. The original has a masked account number and one word as its descriptions."
+}

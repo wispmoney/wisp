@@ -1,0 +1,158 @@
+{
+	"language": "it",
+	"keep": [
+		"Data Registrazione",
+		"Data valuta",
+		"Descrizione",
+		"Importo (EUR)",
+		"ADDEBITO SEPA DD PER FATTURA A VOSTRO CARICO",
+		"ADDEBITO SEPA DD PER BOLLETTA TELEFONICA",
+		"ADDEBITO SU DISPOSIZIONE",
+		"PAGAMENTO PER UTILIZZO CARTE DI CREDITO",
+		"DISPOSIZIONE DI BONIFICO",
+		"BONIFICO A VOSTRO FAVORE",
+		"BONIFICO SEPA A:",
+		"BONIFICO SEPA DA:",
+		"COMPETENZE (INTERESSI/ONERI)",
+		"Incasso",
+		"SDD da",
+		"IT",
+		"mandato nr.",
+		"Per",
+		"PER:",
+		"COMM:",
+		"SPESE:",
+		"COMM SERV:",
+		"TRN:",
+		"ESTRATTO",
+		"CARTA",
+		"RAPPORTO",
+		"ABBONATO",
+		"Rata N.",
+		"FT N.",
+		"DEL",
+		"SALDO DOCUM.",
+		"S.P.A.",
+		"SPA",
+		"SRL",
+		"S.G",
+		"Spa",
+		"XXXXXXXXXXX"
+	],
+	"textDates": ["MM/YYYY", "DDMMYY"],
+	"rowOrder": "newest-first",
+	"replace": [
+		{
+			"column": 2,
+			"match": "(?<=SDD da [A-Z\\d]{23} {20}).{50}",
+			"with": [
+				"LUNAFONIA (RETE)                                  ",
+				"RETEVOCE SPA                                      ",
+				"NUBE                                              ",
+				"GUARDIE NOTTURNE S.G                              ",
+				"VIAPASO S.P.A.                                    ",
+				"Luce Spa - Luce Incassi Diretti                   ",
+				"SOLE S.P.A.                                       "
+			],
+			"each": "text"
+		},
+		{
+			"column": 2,
+			"match": "X{5}[^\\dX ]{3}(?=\\d)",
+			"with": ["#####TRK"],
+			"each": "text"
+		},
+		{
+			"column": 2,
+			"match": "(?<=Per )\\p{Lu}\\p{Ll}+ \\p{Lu}\\p{Ll}+$",
+			"with": ["Lunafonia Borgo"],
+			"each": "text"
+		},
+		{
+			"column": 2,
+			"match": "(?<=BONIFICO SEPA A: {34}).{50}PER: .{45}",
+			"with": [
+				"BEATRICE MARINI                                   PER: Anna Riva  10-2024                           ",
+				"FERROLUX SRL                                      PER: 08-2024 Greco Luca                           "
+			],
+			"each": "text"
+		},
+		{
+			"column": 2,
+			"match": "(?<=BONIFICO SEPA DA: {33})XX\\p{Lu}+ \\p{Lu}+",
+			"with": ["MARTA FABBRI  "],
+			"each": "text"
+		},
+		{
+			"column": 2,
+			"match": "(?<=PER: )XX\\p{Lu}+ - \\d\\d/\\d\\d/\\d{4} - XX\\p{Lu}+ +XX\\p{Lu}+ \\p{Lu}+",
+			"with": ["SILVIA - 14/03/2024 - FERRARA              LUCA SANTORO  "],
+			"each": "text"
+		},
+		{
+			"column": 2,
+			"match": "(?<=SDD da IT)X{6}",
+			"with": ["##ZZZ0"],
+			"each": "text"
+		},
+		{
+			"column": 2,
+			"match": "(?<!X)X{3}(?!X)",
+			"with": ["###"],
+			"each": "row"
+		},
+		{
+			"column": 2,
+			"match": "(?<!X)X{4}(?!X)",
+			"with": ["####"],
+			"each": "row"
+		},
+		{
+			"column": 2,
+			"match": "(?<!X)X{5}(?!X)",
+			"with": ["#####"],
+			"each": "row"
+		},
+		{
+			"column": 2,
+			"match": "(?<!X)X{6}(?!X)",
+			"with": ["######"],
+			"each": "row"
+		},
+		{
+			"column": 2,
+			"match": "(?<!X)X{7}(?!X)",
+			"with": ["#######"],
+			"each": "row"
+		},
+		{
+			"column": 2,
+			"match": "(?<!X)X{8}(?!X)",
+			"with": ["########"],
+			"each": "row"
+		},
+		{
+			"column": 2,
+			"match": "(?<!X)X{9}(?!X)",
+			"with": ["#########"],
+			"each": "row"
+		},
+		{
+			"column": 2,
+			"match": "(?<!X)X{10}(?!X)",
+			"with": ["##########"],
+			"each": "row"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 1,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 0,
+		"valueDate": 1,
+		"amount": 3,
+		"decimal": ",",
+		"currency": "EUR",
+		"description": [2]
+	}
+}

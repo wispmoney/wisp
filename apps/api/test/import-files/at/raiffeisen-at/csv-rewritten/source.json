@@ -1,0 +1,18 @@
+{
+	"bank": "raiffeisen-at",
+	"format": "csv",
+	"exportYear": "2017",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "test/test-data/test_raiffeisen_01.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": "a9bed5d71db628890094e61cb727f99a7aabbeebddccc5364f44276a084425c5",
+	"repair": "a test line bank2ynab added is left out",
+	"note": "No header and two empty cells at the end of every row. A few letters of the original are accented where German has no accent; the new texts leave that out."
+}

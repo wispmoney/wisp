@@ -1,0 +1,64 @@
+{
+	"language": "de",
+	"keep": [
+		"Completed date",
+		"Counterparty name",
+		"Reference",
+		"Payment amount",
+		"Payment currency",
+		"EUR",
+		"Gehalt",
+		"Miete Büro",
+		"Einkauf",
+		"Rückzahlung",
+		"Betriebshaftpflicht",
+		"GmbH",
+		"AG"
+	],
+	"replace": [
+		{
+			"match": "^Arbeitgeber(?= GmbH)",
+			"with": ["Druckwerk Neudorf"],
+			"each": "text"
+		},
+		{
+			"match": "^Vermieter Name$",
+			"with": ["Behrens Hausverwaltung"],
+			"each": "row"
+		},
+		{
+			"match": "^Supermarkt XY$",
+			"with": ["Total Markt 24"],
+			"each": "row"
+		},
+		{
+			"match": "^Max Mustermann$",
+			"with": ["Jonas Petersen"],
+			"each": "row"
+		},
+		{
+			"match": "^Versicherung(?= AG)",
+			"with": ["Altstadt Schutz"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^Gehalt )\\p{Lu}\\p{Ll}+ \\d{4}",
+			"with": ["Januar 2026"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ",",
+		"firstRow": 1,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 0,
+		"amount": 3,
+		"decimal": ".",
+		"currency": "EUR",
+		"counterpartyName": {
+			"moneyIn": 1,
+			"moneyOut": 1
+		},
+		"description": [2]
+	}
+}

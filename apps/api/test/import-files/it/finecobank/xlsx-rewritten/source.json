@@ -1,0 +1,18 @@
+{
+	"bank": "finecobank",
+	"format": "xlsx",
+	"exportYear": "2024",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/frankIT/ofxstatement-fineco",
+			"commit": "0b6bfcefb5008d2ed0cf89e32ade4cd94ee1a139",
+			"path": "tests/movements.xlsx"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": "2ed07411cf65d9c1ee5488ad944e5974df033fdc1b590654e5ac5c82050e2d31",
+	"repair": null,
+	"note": "One booked row and one marked `Autorizzato`, which share one date text in the workbook. The original has placeholders for its account number, name and descriptions, and was saved with LibreOffice."
+}

@@ -1,0 +1,159 @@
+{
+	"language": "de",
+	"keep": [
+		"Echtzeitüberweisung",
+		"Lastschrift",
+		"Kartenzahlung",
+		"Gutschrift",
+		"Entgelt Kontoführung",
+		"für",
+		"Kartennummer:",
+		"Bitte bei Rückfragen angeben",
+		"BANK",
+		"AG",
+		"A   G",
+		"e V",
+		"GmbH",
+		"gGmbH",
+		"DT",
+		"SERVICE",
+		"Visa BestCard Smart ABRECHNUNG VOM",
+		"Losnr",
+		"wuenscht viel Glueck",
+		"Leben",
+		"Forderung",
+		"Kd",
+		"Wir sagen Danke",
+		"RG-Nr",
+		"RG",
+		"EUR",
+		"EU S A R L",
+		"SB",
+		"NIEDERLASSUNG DEUTSCHLAND",
+		"DE",
+		"Viel Glueck mit Ihrem Los",
+		"RD",
+		"Naechste Ziehung:",
+		"Ihre",
+		"VK",
+		"RF Strom",
+		"XXXXXX",
+		"X",
+		"TRBKDEBBXXX",
+		"CCP"
+	],
+	"replace": [
+		{
+			"match": "^DE\\d{2}0{18}$",
+			"with": ["DE21300209004417520638"],
+			"each": "text"
+		},
+		{
+			"match": "DE\\d{2}0{18}",
+			"with": [
+				"DE72370400440719283640",
+				"DE03500105175402918377",
+				"DE17370400440263518490",
+				"DE03100110012684051937",
+				"DE79500105175418830926",
+				"DE25370400440830172655"
+			],
+			"each": "row"
+		},
+		{
+			"match": "(?<=^Echtzeitüberweisung   )\\p{Lu}+ \\p{Lu}+",
+			"with": ["HENRIKE VORGEMERKT"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^Lastschrift   )\\p{Lu}\\p{Ll}+(?= e V )",
+			"with": ["Hofhilfe"],
+			"each": "text"
+		},
+		{
+			"match": "\\p{Lu}\\p{Ll}+(?= wuenscht viel Glueck)",
+			"with": ["Hofhilfe"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^Lastschrift   )\\p{Lu}\\p{Ll}+(?= A   G)",
+			"with": ["Altstadt"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^Kartenzahlung   )[\\p{Lu}-]+",
+			"with": ["HARTWIG-SB-TANKEN"],
+			"each": "text"
+		},
+		{
+			"match": "\\p{Lu}+(?= \\d{8}   Kartennummer)",
+			"with": ["NEUDORF"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^Lastschrift   )\\p{Lu}+(?= GmbH)",
+			"with": ["DRUCKNETZ"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^Lastschrift   )\\p{Lu}+(?= EU S A R L)",
+			"with": ["VERSAND"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=-\\d{7} )\\p{L}+(?= DE )",
+			"with": ["VRSDPlus"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^Lastschrift   )\\p{Lu}\\p{Ll}+(?= DT gGmbH)",
+			"with": ["Losgut"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=Ihre )\\p{Lu}\\p{Ll}+(?=   )",
+			"with": ["Losgu"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^Gutschrift   )\\p{Lu}+",
+			"with": ["NEAG"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=/ \\d{5} )\\p{Lu}\\p{Ll}+",
+			"with": ["Neudorf"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=^Entgelt Kontoführung   für )\\p{Lu}\\p{Ll}+ \\d{4}",
+			"with": ["März 2025"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=Ziehung: )\\p{Lu}\\p{Ll}+ \\d{4}",
+			"with": ["Mai 2025"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=ABRECHNUNG VOM )\\d\\d \\d\\d \\d\\d(?= \\d{16})",
+			"with": ["07 04 25"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"quote": "'",
+		"firstRow": 0,
+		"dateFormat": "DD.MM.YYYY",
+		"bookingDate": 0,
+		"amount": {
+			"moneyOut": 2,
+			"moneyIn": 3
+		},
+		"decimal": ",",
+		"currency": "EUR",
+		"accountColumn": 6,
+		"description": [1]
+	}
+}

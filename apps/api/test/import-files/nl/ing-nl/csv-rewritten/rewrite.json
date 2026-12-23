@@ -1,0 +1,704 @@
+{
+	"language": "nl",
+	"keep": [
+		"Datum",
+		"Naam / Omschrijving",
+		"Rekening",
+		"Tegenrekening",
+		"Code",
+		"Af Bij",
+		"Bedrag (EUR)",
+		"Mutatiesoort",
+		"Mededelingen",
+		"Saldo na mutatie",
+		"Tag",
+		"Af",
+		"Bij",
+		"GT",
+		"VZ",
+		"IC",
+		"BA",
+		"DV",
+		"ID",
+		"GM",
+		"OV",
+		"Online bankieren",
+		"Verzamelbetaling",
+		"Incasso",
+		"Betaalautomaat",
+		"Geldautomaat",
+		"Diversen",
+		"Overschrijving",
+		"Naar",
+		"Van",
+		"Valutadatum:",
+		"Naam:",
+		"Omschrijving:",
+		"IBAN:",
+		"Kenmerk:",
+		"Machtiging ID:",
+		"Incassant ID:",
+		"Doorlopende incasso",
+		"Term:",
+		"Datum/Tijd:",
+		"Overige partij:",
+		"ING BANK N.V.",
+		"t/m",
+		"tm",
+		"apr",
+		"APR",
+		"mei",
+		"MEI",
+		"EUR",
+		"NL",
+		"ZZZ",
+		"Oranje spaarrekening",
+		"Omschrijving",
+		"PWJ",
+		"TAO",
+		"DK",
+		"EA-",
+		"MAAND",
+		"NR.",
+		"ID",
+		"Periode",
+		"periode",
+		"voor",
+		"kenmerk",
+		"Rel.nr.",
+		"incl.",
+		"BTW",
+		"PC",
+		"incasso maandelijkse termijn Termijn",
+		"van",
+		"Vervaldatum",
+		"Betaalkenmerk",
+		"Kenmerk",
+		"Heffingjaar",
+		"Huishoudgeld",
+		"Bankkosten",
+		"Inleg",
+		"INLEG PER",
+		"Gefeliciteerd, Gewonnen met",
+		"XL",
+		"Trekking",
+		"Betaling aan",
+		"restitutie",
+		"Verzamelfactuurnummer",
+		"Debnr",
+		"Facnr",
+		"Deb nr",
+		"ref",
+		"MEER INFO",
+		"WWW",
+		"Auto",
+		"nr",
+		"VN",
+		"E2E",
+		"PROL",
+		"iDEAL",
+		"Order",
+		"M-",
+		"B",
+		"K",
+		"COAXX",
+		"ARNL",
+		"SDD",
+		"FLITS",
+		"CT",
+		"ZF",
+		"en/of",
+		"Overboeking",
+		"Bank",
+		"LTT",
+		"STL",
+		"ppp",
+		"AM",
+		"AN",
+		"BR",
+		"BS",
+		"PB",
+		"Gift",
+		"INGB",
+		"ABNA",
+		"RABO",
+		"DEUT",
+		"BKMG",
+		"LPLN",
+		"ADYB",
+		"AEGO",
+		"COBA",
+		"b.v"
+	],
+	"replace": [
+		{
+			"match": "(?<=Gift )\\p{Lu}\\p{Ll}+",
+			"with": ["Lotte"],
+			"each": "text"
+		},
+		{
+			"match": "\\p{Lu}\\p{Ll}+\\p{Lu}\\p{Ll}+(?= Bank IBAN)",
+			"with": ["SaldoSpaar"],
+			"each": "text"
+		},
+		{
+			"match": "1 \\p{L}{3} t/m 30 \\p{L}{3} 20\\d\\d",
+			"with": ["1 feb t/m 28 feb 2023"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=Vervaldatum )\\d\\d \\p{L}{3} 20\\d\\d",
+			"with": ["31 mrt 2023"],
+			"each": "text"
+		},
+		{
+			"match": "(?<!\\p{L})mei 20\\d\\d",
+			"with": ["maart 2023"],
+			"each": "text"
+		},
+		{
+			"match": "juni 20\\d\\d",
+			"with": ["april 2023"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=MAAND )\\p{L}{3}",
+			"with": ["APR"],
+			"each": "text"
+		},
+		{
+			"match": "MEI - JUL",
+			"with": ["FEB - APR"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=(?:Heffingjaar|Tekst36) )20\\d\\d",
+			"with": ["2023", "2022"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=INLEG PER )\\d\\d-\\d\\d",
+			"with": ["03-23"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=[- ])20\\d{6}(?= Valutadatum)",
+			"with": ["20230307"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=-)20\\d{6}",
+			"with": ["20230317"],
+			"each": "text"
+		},
+		{
+			"match": "20\\d{6}(?=-)",
+			"with": ["20230320"],
+			"each": "text"
+		},
+		{
+			"match": "a Acchouder 1a(?!\\d)",
+			"with": ["Hr P Hoekstra"],
+			"each": "text"
+		},
+		{
+			"match": "a Acchouder 2(?!\\d)",
+			"with": ["Mw S Vermeer"],
+			"each": "text"
+		},
+		{
+			"match": "a Acchouder 7(?!\\d)",
+			"with": ["Hr J Hoekstra"],
+			"each": "text"
+		},
+		{
+			"match": "a Acchouder 16(?!\\d)",
+			"with": ["LOTERIJ DE MOLEN"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 7(?!\\d), a",
+			"with": ["Hoekstra, J"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 1a(?!\\d)",
+			"with": ["P Hoekstra"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 2(?!\\d)",
+			"with": ["S Vermeer"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 7(?!\\d)",
+			"with": ["J Hoekstra"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 5(?!\\d)",
+			"with": ["SLAGERIJ DORP"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 6(?!\\d)",
+			"with": ["L Vermeer"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 8(?!\\d)",
+			"with": ["UITKERINGSFONDS DE MOLEN"],
+			"each": "text"
+		},
+		{
+			"match": "WWW\\.Acchouder 9\\.NL",
+			"with": ["WWW.HEFFING.EXAMPLE"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 9(?!\\d)",
+			"with": ["HEFFINGSDIENST"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 10(?!\\d)",
+			"with": ["SALDO LEASE"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 11(?!\\d)",
+			"with": ["HOEKSTRA"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 13(?!\\d)",
+			"with": ["GEMEENTE HAVENVELD"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 14(?!\\d)",
+			"with": ["SALDO ZORGVERZEKERINGEN"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 15(?!\\d)",
+			"with": ["OUDERENBOND"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 17 b",
+			"with": ["TELEFONIE VELD B.V."],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 17 - mel",
+			"with": ["TELEFONIE VELD - mobiel"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 17(?=\\d{12})",
+			"with": ["ZZZ"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 18(?!\\d)",
+			"with": ["TANDARTSEN DE MOLEN"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 19 b",
+			"with": ["BETAALHUIS B.V."],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 20 b",
+			"with": ["ZONLOTERIJ B.V."],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 21(?!\\d)",
+			"with": ["Boekhandel Saldo"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 22(?!\\d)",
+			"with": ["Verhoeven Fietsen"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 23(?!\\d)",
+			"with": ["WATERHUIS N.V."],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 24a b",
+			"with": ["Drukkerij Veld B.V."],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 25(?!\\d)",
+			"with": ["LEVENSFONDS DORP"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 26(?!\\d)",
+			"with": ["HOEKSTRA P"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 27(?!\\d)",
+			"with": ["Zonneveld Techniek B.V."],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 28(?!\\d)",
+			"with": ["ZORGFONDS MOLEN"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 29(?!\\d)",
+			"with": ["VERENIGING HAVEN"],
+			"each": "text"
+		},
+		{
+			"match": "Acchouder 30(?!\\d)",
+			"with": ["Schoenen Dekker"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst1(?!\\d)",
+			"with": ["SLAGERIJ VERMEER"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst2(?!\\d)",
+			"with": ["KAASKRAAM VELD"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst3(?!\\d)",
+			"with": ["EETHUIS DE MOLEN"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst4(?!\\d)",
+			"with": ["DORPSPLEIN 12 HAVENVELD"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst5(?!\\d)",
+			"with": ["VISHANDEL DEKKER"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst6(?!\\d)",
+			"with": ["TUINCENTRUM ZONNEVELD"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst7(?!\\d)",
+			"with": ["KAPSALON LOTTE"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst8(?!\\d)",
+			"with": ["SUPERMARKT 4### HAVENVELD"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst9(?!\\d)",
+			"with": ["APOTHEEK HAVENVELD"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst10(?!\\d)",
+			"with": ["Kosten OranjePakket"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst11(?!\\d)",
+			"with": ["Kosten extra betaalpas"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst12(?!\\d)",
+			"with": ["Kosten extra rekeninghouder"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst13(?!\\d)",
+			"with": ["DROGIST DORP"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst14(?!\\d)",
+			"with": ["BAKKERIJ HOFSTRA"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst15(?!\\d)",
+			"with": ["GROENTEHAL VELD"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst16(?!\\d)",
+			"with": ["BLOEMEN DIJKSTRA"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst17(?!\\d)",
+			"with": ["KLEDING VERHOEVEN"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst18(?!\\d)",
+			"with": ["NOTENBAR SANNE"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst19(?!\\d)",
+			"with": ["PARKEREN CENTRUM"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst20(?!\\d)",
+			"with": ["LOTERIJ ZONNEVELD"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst21(?!\\d)",
+			"with": ["FILMZAAL VELD"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst22(?!\\d)",
+			"with": ["MUSEUM HAVENVELD"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst23(?!\\d)",
+			"with": ["BOUWMARKT DORP"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst24(?!\\d)",
+			"with": ["BENZINE HAVENWEG"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst25(?!\\d)",
+			"with": ["HAVENKRANT"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst26(?!\\d)",
+			"with": ["KAASHUIS HOFSTRA"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst27(?!\\d)",
+			"with": ["TANDZORG MOLEN"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst28(?!\\d)",
+			"with": ["OPTICIEN DORP"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst29(?!\\d)",
+			"with": ["via Saldo Pay"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst31(?!\\d)",
+			"with": ["Polis"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst32(?!\\d)",
+			"with": ["Reispolis"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst33(?!\\d)",
+			"with": ["Salaris"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst35(?!\\d)",
+			"with": ["declaratie"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst36(?!\\d)",
+			"with": ["INKOMSTENBELASTING"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst38(?!\\d)",
+			"with": ["VOORSCHOT"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst39(?!\\d)",
+			"with": ["Basispakket"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst41(?!\\d)",
+			"with": ["huishouden"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst42(?!\\d)",
+			"with": ["Contributie"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst43(?!\\d)",
+			"with": ["lidnr"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst44(?!\\d)",
+			"with": ["Zonloterij"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst45(?!\\d)",
+			"with": ["Veel geluk"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst46(?!\\d)",
+			"with": ["Volgende trekking"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst47(?!\\d)",
+			"with": ["klantnummer"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst49(?!\\d)",
+			"with": ["Bedankt"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst3948(?!\\d)",
+			"with": ["Factuur"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst3950(?!\\d)",
+			"with": ["SALDOSHOP"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst3951(?!\\d)",
+			"with": ["TERMIJN"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst3952(?!\\d)",
+			"with": ["KLANTNR"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst3953(?!\\d)",
+			"with": ["verbouwing"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst3954(?!\\d)",
+			"with": ["Boodschappen"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst3957(?!\\d)",
+			"with": ["Polis"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst3959(?!\\d)",
+			"with": ["Aanvullend"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst3960(?!\\d)",
+			"with": ["Bestelling"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst3961(?!\\d)",
+			"with": ["Veldshop"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst3958",
+			"with": ["4########"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst37-\\p{Lu}+",
+			"with": ["HOEKSTRA-VERMEE"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst37(?!\\d)",
+			"with": ["HOEKSTRA"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst30 b",
+			"with": ["WEEKBLAD MOLEN B.V."],
+			"each": "text"
+		},
+		{
+			"match": "Tekst156:",
+			"with": ["Transactie:"],
+			"each": "text"
+		},
+		{
+			"match": "Tekst3955:",
+			"with": ["Pasvolgnr:"],
+			"each": "text"
+		},
+		{
+			"match": "\\p{Ll}{3}\\.com/\\p{Ll}+",
+			"with": ["veld.example/factuur"],
+			"each": "text"
+		},
+		{
+			"match": "\\p{Ll}+\\.com",
+			"with": ["drukveld.example"],
+			"each": "text"
+		}
+	],
+	"textDates": ["DD-MM-YY", "D-M-YYYY"],
+	"rowOrder": "newest-first",
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 1,
+		"dateFormat": "YYYYMMDD",
+		"bookingDate": 0,
+		"accountColumn": 2,
+		"amount": {
+			"column": 6,
+			"direction": 5,
+			"moneyIn": "Bij",
+			"moneyOut": "Af"
+		},
+		"decimal": ",",
+		"currency": "EUR",
+		"balance": 9,
+		"counterpartyName": {
+			"moneyIn": 1,
+			"moneyOut": 1
+		},
+		"counterpartyIban": 3,
+		"description": [8]
+	}
+}

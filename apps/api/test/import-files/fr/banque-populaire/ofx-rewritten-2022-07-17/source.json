@@ -1,0 +1,18 @@
+{
+	"bank": "banque-populaire",
+	"format": "ofx",
+	"exportYear": "2022",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/gpaulissen/ofxstatement-french",
+			"commit": "d2e51710e5e7e73e1cd275904badac295526ab37",
+			"path": "tests/samples/BPACA_OP_20220717.ofx"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": "f22f48e4830d10097680be95adfdc756a7e7e8cd7c2c1931a1c6b94ff2daea73",
+	"repair": null,
+	"note": "A current and a savings account with one account number, told apart by their bank codes; end tags on the account's fields only, balances without the plus of the amounts, blank lines where a memo is missing."
+}

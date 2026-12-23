@@ -1,0 +1,18 @@
+{
+	"bank": "cic",
+	"format": "ofx",
+	"exportYear": "2006",
+	"origin": "rewritten",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/MarcGuiot/budgetview",
+			"commit": "6d66cdb2",
+			"path": "budgetview/bv_desktop/dev/samples/cic.ofx"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": "4659a8ea06c1748a1f2041f2da42787cc8f134b95f8de1c589858674c8f119fd",
+	"repair": null,
+	"note": "An account and two cards. A purchase date with a digit too many, a ledger balance with five decimals and others with one, card rows that repeat the name as their reference, names cut after 32 characters, and dates without a year in the text."
+}

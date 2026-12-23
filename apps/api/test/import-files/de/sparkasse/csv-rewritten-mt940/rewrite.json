@@ -1,0 +1,106 @@
+{
+	"language": "de",
+	"keep": [
+		"Bestellung",
+		"GmbH",
+		"AG",
+		"Auftragskonto",
+		"Buchungstag",
+		"Valutadatum",
+		"Buchungstext",
+		"Verwendungszweck",
+		"Beguenstigter/Zahlungspflichtiger",
+		"Kontonummer",
+		"BLZ",
+		"Betrag",
+		"Waehrung",
+		"Info",
+		"FOLGELASTSCHRIFT",
+		"ERSTLASTSCHRIFT",
+		"BUCHUNG",
+		"GUTSCHR. UEBERWEISUNG",
+		"ECHTZEIT-GUTSCHRIFT",
+		"Umsatz vorgemerkt",
+		"Umsatz gebucht",
+		"EUR",
+		"Sparkasse",
+		"KOSTEN KONTO QUARTAL",
+		"EREF",
+		"MREF",
+		"CRED",
+		"SVWZ",
+		"DE",
+		"ZZZ",
+		"KD",
+		"RE",
+		"RE-NR",
+		"REF",
+		"Lieferung",
+		"Rechnung",
+		"Beleg Nr.",
+		"Beleg",
+		"TUPDDEDD",
+		"COBADEFFXXX",
+		"GENODEM1XXX",
+		"GENODEM1GLS",
+		"GENODEF1XXX",
+		"HASPDEHXXXX",
+		"SLZODE2XXXX"
+	],
+	"replace": [
+		{
+			"match": "^(?:Online-Shop|\\p{L}+(?: \\p{L}+)?) (?:GmbH|AG)$",
+			"with": [
+				"Buecher Lindner GmbH",
+				"Druck + Papier GmbH",
+				"Netzwerk Nord GmbH",
+				"Werkstatt Behrens GmbH",
+				"Umsatz & Betrag Beratung GmbH",
+				"Cafe am Markt GmbH",
+				"Gaertnerei Altstadt AG"
+			],
+			"each": "text"
+		},
+		{
+			"match": "^\\p{Lu}\\p{Ll}+ \\p{Lu}\\p{Ll}+$",
+			"with": ["Henrike Lorenz", "Jan Vorgemerkt"],
+			"each": "row"
+		},
+		{
+			"match": "Online-Shop Bestellung",
+			"with": ["Bestellung Fachbuecher"],
+			"each": "text"
+		},
+		{
+			"match": "Domain-Provider",
+			"with": ["Webpaket M"],
+			"each": "text"
+		},
+		{
+			"match": "(?<=Lieferung )\\p{Lu}\\p{Ll}+$",
+			"with": ["Mai"],
+			"each": "text"
+		}
+	],
+	"columns": {
+		"delimiter": ";",
+		"firstRow": 1,
+		"dateFormat": "DD.MM.YY",
+		"bookingDate": 1,
+		"valueDate": 2,
+		"decimal": ",",
+		"currency": "EUR",
+		"accountColumn": 0,
+		"amount": 8,
+		"counterpartyName": {
+			"moneyIn": 5,
+			"moneyOut": 5
+		},
+		"counterpartyIban": 6,
+		"description": [3, 4],
+		"notBooked": {
+			"column": 10,
+			"text": "Umsatz vorgemerkt"
+		}
+	}
+}
