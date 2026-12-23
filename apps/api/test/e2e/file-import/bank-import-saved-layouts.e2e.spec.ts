@@ -1,5 +1,6 @@
 import TestAgent from 'supertest/lib/agent';
 
+import {createOldExcel} from '../../fixtures/old-excel.fixture';
 import {createWorkbook, createZip} from '../../fixtures/statement-file.fixture';
 import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
 import {addBankAccount, importTables, ownerRows} from '../../utils/bank-import-data';
@@ -19,6 +20,16 @@ import {ORIGIN} from '../../utils/origin';
 import {createOwner, storeBankData} from '../../utils/owner';
 
 enableFileImportMapperE2e();
+
+const CARD_ROWS = [
+	['Número de tarjeta: Tarjeta Ejemplo (....1111)'],
+	['Saldo disponible: 900,00'],
+	['Saldo dispuesto: 7,50'],
+	['FECHA', 'COMERCIO/CAJERO', 'IMPORTE'],
+	[46295, 'PANADERÍA EJEMPLO', -2.5],
+	[46296, 'FARMACIA EJEMPLO', -5],
+	['Total Crédito', null, -7.5],
+];
 
 describe('Bank import with saved layouts', () => {
 	jest.setTimeout(60_000);
@@ -220,15 +231,7 @@ describe('Bank import with saved layouts', () => {
 		{
 			name: "Bankinter's card export, with the layout saved from an .xlsx of the same columns",
 			file: OLD_EXCEL.bankinterCard,
-			layoutFile: createWorkbook([
-				['Número de tarjeta: Tarjeta Ejemplo (....1111)'],
-				['Saldo disponible: 900,00'],
-				['Saldo dispuesto: 7,50'],
-				['FECHA', 'COMERCIO/CAJERO', 'IMPORTE'],
-				[46295, 'PANADERÍA EJEMPLO', -2.5],
-				[46296, 'FARMACIA EJEMPLO', -5],
-				['Total Crédito', null, -7.5],
-			]),
+			layoutFile: createWorkbook(CARD_ROWS),
 			answer: ANSWER.bankinterCard,
 			balances: [null],
 			rows: [
@@ -237,6 +240,23 @@ describe('Bank import with saved layouts', () => {
 				['2026-11-05', null, 'CAFETERÍA EJEMPLO', -4.5, null],
 				['2026-11-09', null, 'LIBRERÍA EJEMPLO', -61.57, null],
 				['2026-11-12', null, 'DEVOLUCIÓN TIENDA EJEMPLO', 10.01, null],
+			],
+		},
+		{
+			name: "Bankinter's card export with a list of pending payments, with the layout saved from one without",
+			file: createOldExcel([
+				...CARD_ROWS,
+				['MOVIMIENTOS PENDIENTES'],
+				['FECHA', 'COMERCIO/CAJERO', 'IMPORTE'],
+				[46297, 'KIOSCO EJEMPLO', -3],
+				['Total Movimientos Espera', null, -3],
+			]),
+			layoutFile: createWorkbook(CARD_ROWS),
+			answer: ANSWER.bankinterCard,
+			balances: [null],
+			rows: [
+				['2026-09-30', null, 'PANADERÍA EJEMPLO', -2.5, null],
+				['2026-10-01', null, 'FARMACIA EJEMPLO', -5, null],
 			],
 		},
 	])(

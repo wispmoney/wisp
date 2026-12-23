@@ -1,6 +1,6 @@
 import {MAX_LAYOUT_COLUMNS} from '../parse-limits';
 import {CURRENCY_CODE} from '../values/currency-codes';
-import {BALANCE_LINE_TEXTS, PENDING_SUFFIXES, PENDING_WORDS} from './bank-words';
+import {BALANCE_LINE_TEXTS, PENDING_SUFFIXES, PENDING_TABLE_TITLES, PENDING_WORDS} from './bank-words';
 
 export type CsvLayout = CsvLayoutColumns & (CsvTextTable | CsvWorkbookTable);
 
@@ -54,13 +54,21 @@ export type CsvByDirection = {moneyIn: number; moneyOut: number};
 
 export type BalanceLine = keyof typeof BALANCE_LINE_TEXTS;
 
-export function balanceLineOf(value: string): BalanceLine | null {
-	const text = value
+function foldedText(value: string): string {
+	return value
 		.replace(/[^\p{L}\p{N}]+/gu, ' ')
 		.trim()
 		.toLowerCase();
+}
+
+export function balanceLineOf(value: string): BalanceLine | null {
+	const text = foldedText(value);
 	const lines: readonly BalanceLine[] = ['opening', 'closing'];
 	return lines.find((line) => BALANCE_LINE_TEXTS[line].has(text)) ?? null;
+}
+
+export function titlesPendingTable(value: string): boolean {
+	return PENDING_TABLE_TITLES.has(foldedText(value));
 }
 
 export function isPendingWord(value: string): boolean {

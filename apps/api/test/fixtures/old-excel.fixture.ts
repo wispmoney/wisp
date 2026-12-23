@@ -15,6 +15,7 @@ export function replaceBytes(file: Buffer, from: string, to: string): Buffer {
 export const PASSWORD_PROTECTED_XLS = replaceBytes(OLD_EXCEL.bankinterCard, 'e100 0200 b004', '2f00 0200 b004');
 
 const SECTOR = 512;
+const SMALLEST_STREAM = 4096;
 const END_OF_CHAIN = 0xfffffffe;
 const FAT_SECTOR = 0xfffffffd;
 const NONE = 0xffffffff;
@@ -36,8 +37,6 @@ export function xlsRepeatingOneText(rows: number, columns: number): Buffer {
 }
 
 function withCells(type: number, data: Buffer, rows: number, perRow: number): Buffer {
-	const card = OLD_EXCEL.bankinterCard;
-	const sheet = card.indexOf(WORKSHEET_START);
 	const size = 8 + data.length;
 	const cells = Buffer.alloc(rows * perRow * size);
 	for (let index = 0; index < rows * perRow; index++) {
@@ -47,14 +46,40 @@ function withCells(type: number, data: Buffer, rows: number, perRow: number): Bu
 		cells.writeUInt16LE(index % perRow, index * size + 6);
 		data.copy(cells, index * size + 8);
 	}
-	return compoundFile(
-		Buffer.concat([
-			card.subarray(card.indexOf(WORKBOOK_START), sheet),
-			card.subarray(sheet, sheet + 20),
-			cells,
-			RECORD_END,
-		]),
+	return withSheet(cells);
+}
+
+export function createOldExcel(rows: ReadonlyArray<ReadonlyArray<string | number | null>>): Buffer {
+	return withSheet(
+		Buffer.concat(
+			rows.flatMap((cells, row) =>
+				cells.flatMap((value, column) => {
+					if (value === null) return [];
+					const text = typeof value === 'string';
+					const start = Buffer.alloc(text ? 13 : 18);
+					start.writeUInt16LE(text ? 0x0204 : 0x0203, 0);
+					start.writeUInt16LE(row, 4);
+					start.writeUInt16LE(column, 6);
+					if (!text) {
+						start.writeUInt16LE(14, 2);
+						start.writeDoubleLE(value, 10);
+						return [start];
+					}
+					start.writeUInt16LE(9 + value.length * 2, 2);
+					start.writeUInt16LE(value.length, 10);
+					start[12] = 1;
+					return [start, Buffer.from(value, 'utf16le')];
+				}),
+			),
+		),
 	);
+}
+
+function withSheet(cells: Buffer): Buffer {
+	const card = OLD_EXCEL.bankinterCard;
+	const sheet = card.indexOf(WORKSHEET_START);
+	const workbook = Buffer.concat([card.subarray(card.indexOf(WORKBOOK_START), sheet + 20), cells, RECORD_END]);
+	return compoundFile(Buffer.concat([workbook, Buffer.alloc(Math.max(0, SMALLEST_STREAM - workbook.length))]));
 }
 
 /** XLS: the header names the first 109 FAT sectors; lists in sectors of their own name the rest. */
@@ -80,7 +105,7 @@ function compoundFile(stream: Buffer): Buffer {
 	header.writeUInt16LE(6, 32);
 	header.writeUInt32LE(fatSectors, 44);
 	header.writeUInt32LE(directoryAt, 48);
-	header.writeUInt32LE(4096, 56);
+	header.writeUInt32LE(SMALLEST_STREAM, 56);
 	header.writeUInt32LE(END_OF_CHAIN, 60);
 	header.writeUInt32LE(listSectors ? listsAt : END_OF_CHAIN, 68);
 	header.writeUInt32LE(listSectors, 72);

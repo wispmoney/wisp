@@ -1,6 +1,6 @@
-import {PASSWORD_PROTECTED_XLS, replaceBytes} from '../../../../../test/fixtures/old-excel.fixture';
+import {PASSWORD_PROTECTED_XLS, createOldExcel, replaceBytes} from '../../../../../test/fixtures/old-excel.fixture';
 import {propose} from '../../../../../test/fixtures/proposed-layout.fixture';
-import {camt053, createZip} from '../../../../../test/fixtures/statement-file.fixture';
+import {camt053, createWorkbook, createZip} from '../../../../../test/fixtures/statement-file.fixture';
 import {Damage, damagedCopies, statementShowingDamage} from '../../../../../test/utils/damaged-copies';
 import {filesWispReads, importFileIds, loadImportFile, statementFile} from '../../../../../test/utils/import-files';
 import {ANSWER, OLD_EXCEL, WEB_PAGE_TABLE} from '../../../../../test/utils/layout-answers';
@@ -9,6 +9,7 @@ import {MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_UNPACKED_BYTES, MAX_LAYOUT_COLUMNS} fro
 import {ParseRefusal} from './parse-result';
 import {readCsvLayout} from './tables/csv-layout-reader';
 import {CSV_LAYOUTS} from './tables/csv-layouts';
+import {sampleTable} from './tables/table-sample';
 
 const FILES = filesWispReads().map((file) => [file.id, file] as const);
 const FILES_SHOWING_DAMAGE = filesWispReads().filter(statementShowingDamage);
@@ -610,6 +611,136 @@ describe('parseFile', () => {
 			});
 
 			expect(new Set(codes)).toEqual(new Set(['parse_failed']));
+		});
+	});
+
+	describe('with a list of pending payments below the table', () => {
+		type Row = Array<string | number | null>;
+		const HEADER: Row = ['FECHA', 'COMERCIO/CAJERO', 'IMPORTE'];
+		const TITLE: Row = ['MOVIMIENTOS PENDIENTES'];
+		const TOTAL: Row = ['Total Movimientos Espera', null, -9.5];
+		const PENDING: Row[] = [
+			[46338, 'KIOSCO EJEMPLO', -2.5],
+			[46339, 'LIBRERÍA EJEMPLO', -4],
+			[46340, 'KIOSCO EJEMPLO', -3],
+		];
+		const BOOKED: Row[] = [
+			['Número de tarjeta: Tarjeta Ejemplo (....1111)'],
+			HEADER,
+			[46328, 'TIENDA EJEMPLO', -27.45],
+			[46331, 'CAFETERÍA EJEMPLO', -4.5],
+			['Total Crédito', null, -31.95],
+		];
+		const list = (...rows: Row[]) => [...BOOKED, TITLE, HEADER, ...rows, TOTAL];
+		const asCsv = (rows: Row[]) =>
+			Buffer.from(
+				rows
+					.map((row) => HEADER.map((_, column) => row[column] ?? '').join(';'))
+					.join('\n')
+					.replace(/463(\d\d)/g, (_, day: string) => `${String(Number(day) - 26).padStart(2, '0')}/11/2026`)
+					.concat('\n'),
+			);
+		const FORMATS = [
+			{format: '.xlsx', file: createWorkbook},
+			{format: '.xls', file: createOldExcel},
+			{format: 'CSV', file: asCsv},
+		];
+		const LISTS = [
+			{pending: 'no list', rows: BOOKED, skipped: 0},
+			{
+				pending: 'an empty list',
+				rows: [...list().slice(0, -1), ['Total Movimientos Espera', null, 0]],
+				skipped: 0,
+			},
+			{pending: 'one payment', rows: list(PENDING[0]), skipped: 1},
+			{pending: 'several payments and no total', rows: list(...PENDING).slice(0, -1), skipped: 3},
+			{pending: 'several payments', rows: list(...PENDING), skipped: 3},
+		];
+
+		it.each(FORMATS.flatMap((format) => LISTS.map((from) => ({...format, from}))))(
+			'reads every booked row of a $format file and counts the pending ones as skipped, with a layout saved from $from.pending',
+			({file, from}) => {
+				expect(sampleTable(file(from.rows))).toEqual(sampleTable(file(BOOKED)));
+				const {layout} = propose(file(from.rows), ANSWER.bankinterCard);
+
+				const read = LISTS.map(({rows}) => parseFile(file(rows), [layout]).statements);
+
+				expect(
+					read.map((statements) =>
+						statements.map(({rows, entriesSkipped}) => ({
+							rows: rows.map(({bookingDate, description, amount}) => [
+								bookingDate,
+								description,
+								Number(amount),
+							]),
+							entriesSkipped,
+						})),
+					),
+				).toEqual(
+					LISTS.map(({skipped}) => [
+						{
+							rows: [
+								['2026-11-02', 'TIENDA EJEMPLO', -27.45],
+								['2026-11-05', 'CAFETERÍA EJEMPLO', -4.5],
+							],
+							entriesSkipped: skipped,
+						},
+					]),
+				);
+			},
+		);
+
+		it('finds the delimiter of a file with decimal commas whose list is longer than its table', () => {
+			const pending = Array.from({length: 9}, (_, day) => `${day + 14}/11/2026;BAR;-${day + 1},50`);
+			const lines = [
+				'FECHA;COMERCIO/CAJERO;IMPORTE',
+				'02/11/2026;TIENDA EJEMPLO;-27,45',
+				'05/11/2026;CAFETERÍA EJEMPLO;-4,50',
+				'MOVIMIENTOS PENDIENTES',
+				'FECHA;COMERCIO/CAJERO;IMPORTE',
+				...pending,
+				'Total Movimientos Espera;;-49,50',
+				'',
+			];
+
+			expect(sampleTable(Buffer.from(lines.join('\n')))).toMatchObject({
+				shape: {delimiter: ';'},
+				rowCount: 2,
+				skipAfter: 0,
+			});
+		});
+
+		it.each([
+			{name: 'has no title', rows: [...BOOKED, HEADER, ...PENDING, TOTAL]},
+			{
+				name: 'has a title naming payments booked and not billed yet',
+				rows: [...BOOKED, ['MOVIMIENTOS PENDIENTES DE LIQUIDAR'], HEADER, ...PENDING, TOTAL],
+			},
+			{
+				name: 'has other columns',
+				rows: [...BOOKED, TITLE, ['FECHA', 'COMERCIO/CAJERO', 'SALDO'], ...PENDING, TOTAL],
+			},
+			{name: 'is followed by a row of its own', rows: [...list(...PENDING), [46341, 'TIENDA EJEMPLO', -8]]},
+			{
+				name: 'is followed by a row of its own, below a first table without a total',
+				rows: [...BOOKED.slice(0, -1), ...list(...PENDING).slice(BOOKED.length), [46341, 'TIENDA EJEMPLO', -8]],
+			},
+			{
+				name: 'is followed by a table with another title',
+				rows: [...list(...PENDING), ['OTRA TARJETA'], HEADER, [46341, 'TIENDA EJEMPLO', -8]],
+			},
+			{
+				name: 'ends in a row without its amount',
+				rows: [...BOOKED, TITLE, HEADER, ...PENDING, [46341, 'TIENDA EJEMPLO']],
+			},
+		])('refuses a file whose second table $name', ({rows}) => {
+			const {layout} = propose(createWorkbook(BOOKED), ANSWER.bankinterCard);
+
+			for (const {file} of FORMATS) {
+				const sample = sampleTable(file(rows));
+				expect(sample && sample.rowsAbove + sample.rowsBelow).not.toBe(0);
+				expect(() => parseFile(file(rows), [layout])).toThrow(ParseRefusal);
+			}
 		});
 	});
 });

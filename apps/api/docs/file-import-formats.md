@@ -36,6 +36,7 @@ Rules any layout follows (`src/app/modules/file-import/parsers/tables/csv-layout
   - Unseen: a cut between two lines, in a last description, before the date where no line break is recorded, or in a last booking status (Sparkasse CSV-MT940).
 - A saved layout omits opening and closing balance lines without value dates (BancoPosta) at the table's ends if account, signs and sums match the rows, otherwise refusing the file: payments can be so named.
 - Rows marked not booked yet, by a status or date cell (`PENDING_WORDS`), a status outside the booked words (BNP Paribas Fortis) or, in any layout, a description ending (`PENDING_SUFFIXES`), are skipped and counted, never imported.
+- A table the bank titles as pending (`PENDING_TABLE_TITLES`: "Movimientos pendientes" on Bankinter's card export), under the header of the table above it and at the end of the file, is left out with its total, and its rows count as skipped. Mapping and reading drop it before anything else, so one saved layout reads the export with or without it. Any other second table is refused: a title such as "pendientes de liquidar" names booked payments not billed yet.
 
 Not read: QIF, PDF. The built-in CSV layouts rest on public descriptions and samples; none has been checked against a current export.
 
