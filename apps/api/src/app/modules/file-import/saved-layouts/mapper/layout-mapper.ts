@@ -5,6 +5,7 @@ import {Injectable, Logger, Optional} from '@nestjs/common';
 import {AiUsageRecorder} from '@core/anthropic/ai-usage-recorder.service';
 import {formatClaudeUsage} from '@core/anthropic/claude-usage';
 import {ConfigurationService} from '@core/config/config.service';
+import {safeErrorName} from '@core/errors/safe-error-name';
 
 import {
 	LAYOUT_ANSWER_JSON_SCHEMA,
@@ -101,5 +102,5 @@ export class LayoutMapper {
 function failureKind(error: unknown): string {
 	if (error instanceof Anthropic.APIError && error.status)
 		return [error.status, error.type].filter(Boolean).join(' ');
-	return error instanceof Error ? error.constructor.name : 'UnknownError';
+	return safeErrorName(error);
 }
