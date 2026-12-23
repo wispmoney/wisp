@@ -1,23 +1,100 @@
 # Wisp operations
 
-CI builds an image of each app a commit changes and publishes `ghcr.io/wispmoney/{api,web}` tags for same-repo PRs and `main` (`docs/ci-and-images.md`). `ops/deploy.sh` deploys those images to both targets and restores the previous images if the new ones are unhealthy. Database migrations are not rolled back.
+How Wisp's servers are run. The first four sections are for when something needs doing now. The rest describes each part of production and staging.
 
-`ops/install.sh` copies these scripts, the Compose files and the `systemd/` units to the production server; `staging/` holds staging's.
+CI builds an image of each app a commit changes and publishes `ghcr.io/wispmoney/{api,web}` tags for same-repo PRs and `main` (`docs/ci-and-images.md`). `ops/deploy.sh` deploys those images to production and staging.
+
+## What is running
+
+On the production server, as the deploy user:
+
+```bash
+journalctl -u wisp-deploy-production.service -n 50    # what the last deploys did, with each app's commit
+cat /var/lib/wisp-deploy/deployed.env                 # the images deployed now
+docker ps                                             # the containers and their health
+curl -fsS http://127.0.0.1:8080/api/health            # the API, through the web container
+```
+
+## Deploy
+
+Production deploys itself. `:release` moves to the newest green `main` every night, and `wisp-deploy-production.timer` deploys it within minutes. To release `main` at once, run the `Release` workflow: Actions → Release → Run workflow on `main`, or `gh workflow run release.yml --ref main`.
+
+If the new images fail their health checks, `deploy.sh` puts the previous ones back. It never rolls back database migrations.
+
+Deploying staging is under Staging below.
+
+## Go back to an earlier release
+
+Use this when a release started healthy but is broken. The app is briefly down while its containers restart.
+
+The database is not rolled back: the older API runs on the schema and data the newer release left. Nothing people saved is lost. But the older API fails wherever a newer migration dropped or renamed something it reads, and the health checks may not notice, so don't skip step 2.
+
+1. Find the commits to go back to, on the production server as the deploy user. Each `deploying` line names the API's commit and the web app's. The last pair followed by `deployed and healthy` is the one running, unless someone deployed by hand since. Take the healthy pair before it.
+
+   ```bash
+   journalctl -u wisp-deploy-production.service | grep -E 'deploying API|deployed and healthy|rolled back'
+   ```
+
+2. In a checkout, list the migrations the older API doesn't have, and read them:
+
+   ```bash
+   git fetch
+   git diff --name-only <older API commit> <running API commit> -- apps/api/src/app/core/database/migrations/
+   ```
+
+   If one drops, renames or changes the meaning of something the older API uses, don't go back. Fix or revert the change on `main`, with a new migration if it needs one, and release it at once (Deploy above).
+
+3. Turn the deploy timer off. While it is on, it deploys `:release` again within minutes. Stopping it isn't enough, because a stopped timer starts again when the server restarts.
+
+   ```bash
+   sudo systemctl disable --now wisp-deploy-production.timer
+   systemctl is-active wisp-sync-pins.service wisp-deploy-production.service
+   ```
+
+   A deploy run that had already started goes on, and could deploy `:release` again after step 4. Repeat the second command until neither line says `activating`.
+
+4. Deploy the older pair, each app with its own full commit id. An app you leave out gets `:release`.
+
+   ```bash
+   /usr/local/lib/wisp-deploy/deploy.sh production --api sha-<API commit> --web sha-<web commit>
+   ```
+
+   When the API's image changes, this backs up the database first. If the older images are unhealthy, it puts the running ones back. Exit code 75 means another deploy is still running: try again when it ends.
+
+5. Open the app and check the part that was broken.
+6. Fix or revert the change on `main` and run the `Release` workflow. When it has finished, turn the timer back on. It deploys whatever `:release` is by then.
+
+   ```bash
+   sudo systemctl enable --now wisp-deploy-production.timer
+   ```
+
+Until the timer is back on, nothing else is deployed, updates of the pinned images included. The nightly staging copy can fail in that time (`docs/staging-feed.md`, The filter).
+
+`:release` itself can't be moved back, because `.github/scripts/move-tag.sh` only moves it forward. Images are kept for at least 30 days (`ops/ghcr-retention.sh`), so an older release may be gone.
+
+## Restore the database
+
+A restore replaces the whole database, so everything written since the backup is lost. The steps are in [`docs/backups.md`](../docs/backups.md): Restoring by hand, or Rebuilding the server from Helsinki when the server itself is gone.
+
+Besides the off-site backups, the server keeps the three newest dumps taken before API deploys, in `/var/lib/wisp-deploy/pre-deploy-backups`.
+
+## What gets installed
+
+`ops/install.sh production` and `ops/install.sh staging` copy what each machine runs from this repository; the script names every file. It doesn't do these, which are done by hand:
+
+- Env files, keys and tokens: New host below and [`docs/staging-feed.md`](../docs/staging-feed.md) for production, [`staging/README.md`](staging/README.md) (Setting up) for staging.
+- `wisp-staging-docker.service`, which belongs on the staging machine (Setting up there).
+- Enabling production's timers and services on a new server.
 
 ## Production
 
 The production host uses wisp names: Compose project `wisp-production`, database and database user `wisp`, units `wisp-*`, deploy tooling in `/usr/local/lib/wisp-deploy`, state in `/var/lib/wisp-deploy`, Compose files and secrets in `/etc/wisp`. Never run `sudo ops/install.sh production` on a host whose stack runs under another Compose project: the next deploy would start an empty stack beside the existing volumes.
 
-`wisp-deploy-production.timer` (`ops/systemd/`) deploys `:release` within minutes of it moving. Before any API image change it takes a validated database backup into `/var/lib/wisp-deploy/pre-deploy-backups` (`ops/targets/production.env`); a failed backup cancels the deploy. Images that fail to deploy are skipped until `:release` moves. Each unit's `TimeoutStartSec` covers its script's worst case: a deploy's pulls, backup and a failed rollout with its rollback (about 13 minutes of health waits, four times `WAIT_TIMEOUT` in `deploy.sh`), and about 140 seconds for `sync-pins.sh`.
+Before any API image change, a deploy takes a validated database backup into `/var/lib/wisp-deploy/pre-deploy-backups` (`ops/targets/production.env`); a failed backup cancels the deploy. Images that fail to deploy are skipped until `:release` moves. Each unit's `TimeoutStartSec` covers its script's worst case: a deploy's pulls, backup and a failed rollout with its rollback (about 13 minutes of health waits, four times `WAIT_TIMEOUT` in `deploy.sh`), and about 140 seconds for `sync-pins.sh`.
 
-`wisp-release-trigger.timer` starts the `Release` workflow on `main` nightly, as GitHub's own schedule is best-effort; the next deploy picks up the new `:release`, and releasing by hand is in `docs/ci-and-images.md` (Release). Its token, `RELEASE_TRIGGER_TOKEN` in `/etc/wisp/release-trigger.env`, can only start this repository's workflows; a refused request (an expired token) fails the unit and sends the failure email.
+`wisp-release-trigger.timer` starts the `Release` workflow on `main` nightly, as GitHub's own schedule is best-effort; the next deploy picks up the new `:release`. Its token, `RELEASE_TRIGGER_TOKEN` in `/etc/wisp/release-trigger.env`, can only start this repository's workflows; a refused request (an expired token) fails the unit and sends the failure email.
 
 PostgreSQL, Redis, Caddy, Mailpit and Tailscale (staging) are pinned by `tag@digest` in the Compose files, and Dependabot proposes weekly bumps (no PostgreSQL or Redis majors). Before every deploy run, `wisp-sync-pins.service` (root, `sync-pins.sh`) copies a merged bump from `main` into the installed Compose file when every changed line is a forward move of a pin within its major version and variant, to the digest Docker Hub serves; anything else needs `sudo ops/install.sh production`. Its `PIN` pattern decides what this root-run script copies, so its character ranges stay ASCII. The deploy run then recreates the services whose pin changed, taking the same backup first when PostgreSQL changes. No automatic rollback; after a failed pin update, deploys stop until a pin changes or the state directory's `failed-pins-*` file is removed.
-
-```bash
-journalctl -u wisp-deploy-production.service -n 50    # what happened
-cat /var/lib/wisp-deploy/deployed.env                 # what is deployed
-```
 
 After changing anything else in `ops/`, install from a clean `main` checkout:
 
@@ -28,11 +105,20 @@ sudo ops/install.sh production
 
 To see whether the server runs what a checkout holds, run `sudo ops/install.sh production --check` (`ops/install.sh staging --check` for staging). It writes nothing, prints a diff for each installed file that differs, and exits 1 if any does. The installed version it prints is informational: `main` moves on without ops changes.
 
-Production secrets live in `/etc/wisp/production.env` (mode 600), outside the repository. The API refuses to start without `TWO_FACTOR_ENCRYPTION_KEY_B64` (base64 of 32 random bytes, `openssl rand -base64 32`), which the owner sets there; changing it leaves every account with two-factor authentication on able to sign in only with backup codes. Its Redis key prefixes (`SESSION_REDIS_KEY`, `EMAIL_VERIFICATION_REDIS_KEY`, `PASSWORD_RESET_REDIS_KEY`) take `wisp-` values. Email goes through Scaleway Transactional Email, authenticated, with STARTTLS required.
+Production secrets live in `/etc/wisp/production.env` (mode 600), outside the repository. The API refuses to start without `TWO_FACTOR_ENCRYPTION_KEY_B64` (base64 of 32 random bytes, `openssl rand -base64 32`), which the owner sets there; changing it leaves every account with two-factor authentication on able to sign in only with backup codes. Its Redis key prefixes (`SESSION_REDIS_KEY`, `EMAIL_VERIFICATION_REDIS_KEY`, `PASSWORD_RESET_REDIS_KEY`) take `wisp-` values.
+
+### Email
+
+Email goes through Scaleway Transactional Email, authenticated, with STARTTLS required (`production.compose.yml`).
+
+- Every email comes from `EMAIL_FROM` in `/etc/wisp/production.env`. Unset, the sender is `"Wisp" <no-reply@localhost>`.
+- Replies go to `EMAIL_REPLY_TO`, set in `production.compose.yml`. Unset or empty, emails have no Reply-To.
+- The header image is `apps/web/public/email-header.png` and the footer links to `/help#official-addresses`, both at the address in `WEB_BASE_URL`.
+- `apps/web/public/bimi-logo.svg` is the sender logo (BIMI), the square app icon in the SVG Tiny PS format BIMI needs. A `default._bimi` DNS record on the sending domain names its address on the production web app. Mail apps that accept BIMI without a certificate can show it beside the sender. Gmail and Apple Mail also need a VMC or CMC certificate, which Wisp doesn't have. The web image probe checks the file's format.
 
 ### Claude categorization
 
-The API calls the Anthropic API with `ANTHROPIC_API_KEY` from the production env file, and, with `AI_CATEGORIZATION_WEB_SEARCH_ENABLED=true`, the Brave Search API with `BRAVE_SEARCH_API_KEY` (the API refuses to start without it). A failed or over-budget search gives the model no results. Brave's dashboard caps `BRAVE_SEARCH_SUBSCRIBER_MONTHLY_BUDGET` spending. When the Anthropic API refuses a call before running it (the unavailable statuses, a connection failure or no credit; `isUnavailable` in the Claude categorization provider), transactions stay pending and queue retries, then hourly reconciliation, retry them. Any other failure, such as a 500 after the request was accepted, uses up the job's bounded retries and leaves its rows `FAILED`; hourly reconciliation skips those, and the next API start retries them, so restart the API once such an outage clears.
+The API calls the Anthropic API with `ANTHROPIC_API_KEY` from the production env file, and, with `AI_CATEGORIZATION_WEB_SEARCH_ENABLED=true`, the Brave Search API with `BRAVE_SEARCH_API_KEY` (the API refuses to start without it). A failed or over-budget search gives the model no results. Brave's dashboard caps `BRAVE_SEARCH_SUBSCRIBER_MONTHLY_BUDGET` spending. When the Anthropic API refuses a call before running it (the unavailable statuses, a connection failure or no credit; `isUnavailable` in the Claude categorization provider), transactions stay pending and queue retries, then hourly reconciliation, retry them. Any other failure, such as a 500 after the request was accepted, uses up the job's bounded retries and leaves its rows `FAILED`; hourly reconciliation takes one of those only when an AI limit gave it a waiting date that has come, and the next API start retries them all, so restart the API once such an outage clears.
 
 ### Merchant logos
 
@@ -52,7 +138,15 @@ The API calls the Anthropic API with `ANTHROPIC_API_KEY` from the production env
 
 ### Operator alerts
 
-`OPERATOR_ALERT_EMAIL` in `/etc/wisp/production.env` is where the API emails failures no user sees through the app's SMTP settings, such as failed bank syncs or used accounts due for deletion, at most once a day per kind of failure. Unset, nothing is sent.
+`OPERATOR_ALERT_EMAIL` in `/etc/wisp/production.env` is where the API emails the operator about things no user sees. Unset or empty, nothing is sent. The sending is in `apps/api/src/app/core/operator-alert/`; the code that calls it decides when. It sends one when:
+
+- a scheduled bank sync run fails as a whole, or can't be scheduled when the API starts. The email about a failed run names the kind of error, never its message. A failure of one connection sends none, because its owner gets that connection's own alerts.
+- Wisp gives up closing a bank consent it no longer keeps.
+- an account that looks unused has a newer login.
+- sign-ups reach the daily limit.
+- people asked for banks Wisp can't read yet, or files from a known bank didn't match its layout.
+
+Each is sent at most once a day, and a failed run once a day per kind of error. The email job's id holds the kind and the date, so restarts and several API instances don't send it twice.
 
 ### Error tracking
 

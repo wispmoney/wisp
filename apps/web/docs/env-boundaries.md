@@ -18,6 +18,10 @@ How the build, the E2E stack and the API image fit together, and the traps at ea
 
 When the `webServer` build (route generation and `vite build` without the typecheck, then a preview on `VITE_APP_URL`'s port) fails, Playwright reports only "Process from config.webServer was not able to start". Run `npm run build` directly with the same environment to see the real error.
 
+## Supported browsers
+
+The `browserslist` list in `package.json` names a fixed minimum version per browser, and `config/browser-targets.ts` turns it into Vite's build target. A browser below it gets a message instead of the app from `public/browser-check.js`. When the list changes, change the features that script tests, the versions its message names, and `SUPPORTED_BROWSERS` in `src/features/support/constants.ts`, which Help and Terms show.
+
 ## `NODE_ENV` changes the build
 
 The build reads the ambient `NODE_ENV`. With `NODE_ENV=test` (or anything other than unset/`production`) during `vite build`:

@@ -184,7 +184,7 @@ echo backup >>"$FAKE/../events.log"
 EOF
 }
 
-deploy() { run_sandboxed bash "$SB/ops/deploy.sh" production; }
+deploy() { run_sandboxed bash "$SB/ops/deploy.sh" production "$@"; }
 
 expect_event() { grep -qxF -- "$1" "$SB/run.log" || fail "no event: $1"; }
 expect_events_in_order() {
@@ -225,6 +225,25 @@ test_healthy_deploy() {
     expect_no_event '^backup$'
     expect_no_event '^compose up api'
     expect_event "compose up web $(web_ref 2)"
+    expect_deployed "$(api_ref 2)" "$(web_ref 2)"
+}
+
+test_older_pair_by_tag_stays_until_a_run_without_tags() {
+    publish api 1 sha-older-api
+    publish web 1 sha-older-web
+    publish api 2
+    publish web 2
+    deploy
+    expect_deployed "$(api_ref 2)" "$(web_ref 2)"
+
+    deploy --api sha-older-api --web sha-older-web
+    expect_status 0
+    expect_events_in_order 'pull ghcr.io/wispmoney/api:sha-older-api' 'pull ghcr.io/wispmoney/web:sha-older-web' \
+        backup "compose up api $(api_ref 1)" "compose up web $(web_ref 1)"
+    expect_deployed "$(api_ref 1)" "$(web_ref 1)"
+
+    deploy
+    expect_status 0
     expect_deployed "$(api_ref 2)" "$(web_ref 2)"
 }
 

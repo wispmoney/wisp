@@ -1,61 +1,37 @@
-## Wisp
+# Wisp web app
 
-Wisp Web is the frontend of [Wisp](../../README.md): a personal-finance overview for connected bank accounts. Built with React 19, TypeScript, Vite, Tailwind CSS, and TanStack Router/Query; tested with Vitest and Playwright.
+The web app of [Wisp](../../README.md). It shows a person's accounts, transactions, spending and recurring payments. It is built with React 19, TypeScript, Vite, Tailwind CSS and TanStack Router and Query, and gets all its data from the [API](../api/README.md).
 
-## Prerequisites
+## Setup
 
-- [Node.js](https://nodejs.org/) (26.x)
-- [Docker](https://www.docker.com/) (for the E2E stack)
-
-## Installation
+You need [Node.js](https://nodejs.org/) 26, and [Docker](https://www.docker.com/) for the E2E tests. Start the [API](../api/README.md) first, then:
 
 ```bash
-$ npm ci
+npm ci
+VITE_API_URL=http://localhost:3000 npm run dev
 ```
 
-## Env setup
+The app opens at http://localhost:5173. [`docs/env-boundaries.md`](docs/env-boundaries.md) describes the other settings, how to pass them, and which browsers the build supports.
 
-Vite environment values are declared in `vite-env.d.ts`; what each does and how to pass them: `docs/env-boundaries.md`.
+## Commands
 
-## Development
+| Command                  | What it does                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------- |
+| `npm run build`          | Type-checks and builds the production bundle                                                 |
+| `npm run lint:check`     | Lints. `npm run lint` also rewrites files                                                    |
+| `npm run format:check`   | Checks formatting. `npm run format` rewrites files                                           |
+| `npm run test:unit`      | Unit tests of modules without a screen, in Vitest. They need no browser and no Docker        |
+| `npm run test:e2e:local` | Deletes and recreates the E2E stack and its database, seeds it, then runs every browser test |
 
-```bash
-$ npm run dev
-```
+## E2E tests
 
-Generates the TanStack route tree and starts Vite with hot reload.
+The Playwright tests run against PostgreSQL, Redis, Mailpit and the API in Docker. Playwright builds and serves the app itself. More about running them: [`docs/browser-and-e2e-testing.md`](docs/browser-and-e2e-testing.md).
 
-## Build
+Locally the API is the newest image from `main`, `ghcr.io/wispmoney/api:main`. To test against an API change that isn't merged, set `WISP_API_E2E_IMAGE` to an image that has it, such as a pull request's `ghcr.io/wispmoney/api:pr-<n>`.
 
-```bash
-$ npm run build
-```
+CI runs the tests on every pull request that changes an app, and on `main`:
 
-Generates routes, type-checks with `tsc -b`, and produces the production bundle for the supported browsers, the `browserslist` list in `package.json` (a fixed minimum version per browser): `config/browser-targets.ts` turns it into Vite's build target. Browsers below it get a message instead of the app from `public/browser-check.js`; when the list changes, change the features that script tests and `SUPPORTED_BROWSERS` in `src/features/support/constants.ts`. Lint and format checks mirror CI:
+- A change to the web app runs them in every browser `playwright.config.ts` names. If the API didn't change, they run against the API image already on `main`, or against a new build when that image is older than the last API change.
+- A change to the API alone runs them in Chromium only, against an API image built from that change.
 
-```bash
-$ npm run lint:check
-$ npm run format:check
-```
-
-## Test
-
-Pure-module tests in `test/unit` run in Vitest, with no browser or stack; CI runs them in `Web lint & format`:
-
-```bash
-$ npm run test:unit
-```
-
-End-to-end tests in `test/e2e` use Playwright against a disposable Docker stack (PostgreSQL, Redis, Mailpit, and the API). Playwright builds and previews the app itself.
-
-For a fully deterministic local run (reset services, fresh database and seed):
-
-```bash
-$ npm run test:e2e:local
-```
-
-This uses `ghcr.io/wispmoney/api:main`. To test against an unmerged API change, set `WISP_API_E2E_IMAGE` to an image built from `apps/api` or a PR image (`ghcr.io/wispmoney/api:pr-<n>`).
-
-CI runs the same suite on every pull request that changes either app and on `main`, against fresh services and the API image built from the same commit ([CI and images](../../docs/ci-and-images.md)).
-
-`docker:test:down` deletes the database; `test:e2e:local` recreates and seeds it.
+[CI and images](../../docs/ci-and-images.md) has the details.

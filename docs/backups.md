@@ -23,19 +23,33 @@ sudo systemctl start wisp-backup.service && restic snapshots
 
 ## Restoring by hand
 
-To put production back to a snapshot, as the deploy user (`restic snapshots --host wisp-production` lists them; `latest` is the newest):
+To put production back to a snapshot, as the deploy user (`restic snapshots --host wisp-production` lists them; `latest` is the newest). Run the commands one at a time and stop at the first error:
 
 ```bash
 set -a; . /etc/wisp/backup.env; set +a
 restic dump --host wisp-production --tag wisp-db <snapshot> /wisp.dump >~/backups/wisp/restore.dump
-docker exec wisp-production-postgres-1 pg_dump --format=custom -U wisp wisp >~/backups/wisp/wisp-pre-restore-"$(date +%Y%m%d-%H%M%S)".dump
-sudo systemctl stop wisp-deploy-production.timer
+docker exec -i wisp-production-postgres-1 pg_restore --list <~/backups/wisp/restore.dump >/dev/null
+sudo systemctl disable --now wisp-deploy-production.timer
+systemctl is-active wisp-sync-pins.service wisp-deploy-production.service   # repeat until neither line says activating
 docker stop wisp-production-web-1 wisp-production-api-1
-docker exec -i wisp-production-postgres-1 pg_restore --clean --if-exists --no-owner --exit-on-error -U wisp -d wisp <~/backups/wisp/restore.dump
+docker exec wisp-production-postgres-1 pg_dump --format=custom -U wisp wisp >~/backups/wisp/wisp-pre-restore-"$(date +%Y%m%d-%H%M%S)".dump
+docker exec -i wisp-production-postgres-1 pg_restore --clean --if-exists --create --no-owner --exit-on-error -U wisp -d postgres <~/backups/wisp/restore.dump
 docker start wisp-production-api-1 wisp-production-web-1
-sudo systemctl start wisp-deploy-production.timer
 rm ~/backups/wisp/restore.dump
 ```
+
+Then turn the deploy timer back on, unless production is on an earlier release (Go back to an earlier release in [`ops/README.md`](../ops/README.md)). In that case `:release` is still the broken one, and the timer would deploy it onto the restored database. Leave the timer off until the last step there, when the fixed release is out.
+
+```bash
+sudo systemctl enable --now wisp-deploy-production.timer
+```
+
+- If the running release damaged the data, go back to an earlier release before restoring. Otherwise the same release starts on the restored database.
+- Disable the timer, don't only stop it: a stopped timer starts again when the server restarts, and a deploy would then start the app in the middle of the restore.
+- A deploy that had already started goes on after the timer is disabled, and it waits for `wisp-sync-pins.service` first, so check both. `inactive` and `failed` mean a unit has ended. `is-active` then exits with an error status, which is expected here.
+- `--clean --create` drops the whole database and creates it again from the dump, so tables that migrations added since the snapshot go too. The dump holds the extensions and `wisp_readonly`'s grants. The role itself stays on the server.
+- If `pg_restore` says that other users are accessing the database, it has changed nothing. Wait for a running backup to end or close the open session, then run it again.
+- To undo the restore, or if it stops partway, run the same `pg_restore` command on the `wisp-pre-restore-*.dump` while the app is stopped.
 
 Everything written after the snapshot is lost; the `wisp-pre-restore-*.dump` holds it. Delete that file by hand within 30 days: the privacy notice promises that backups are gone within 45 days, and the Storage Box's own snapshots already add about 10 to restic's 30.
 
@@ -67,7 +81,7 @@ When the server is lost, a new one is rebuilt from the newest snapshot, losing a
    rm ~/backups/wisp/restore.dump
    ```
 
-5. Start the app on the `:release` images, then hand it to the deploy timer:
+5. Start the app on the `:release` images, then hand it to the deploy timer. If production was on an earlier release when the server was lost and the fixed one isn't out yet, `:release` is still the broken one: use the earlier release's `:sha-<commit>` tags in its place, and leave `wisp-deploy-production.timer` out of the last command until the fixed release is out.
 
    ```bash
    sudo mkdir -p /var/lib/wisp-deploy && sudo chown "$USER" /var/lib/wisp-deploy
