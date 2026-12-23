@@ -39,7 +39,7 @@ export async function runParseChild(input: AsyncIterable<Buffer>): Promise<Parse
 			if (read.statements.reduce((rows, statement) => rows + statement.rows.length, 0) > MAX_ROWS_PER_DROP) {
 				return {ok: false, code: 'too_many_rows'};
 			}
-			return {ok: true, statements: read.statements, dateCheck: read.dateCheck};
+			return {ok: true, statements: read.statements, dateCheck: read.dateCheck, endsInAmount: read.endsInAmount};
 		}
 		if (request?.mode === 'parse' && Array.isArray(request.layouts)) {
 			const owned = request.layouts.flatMap((value): CsvLayout[] => {

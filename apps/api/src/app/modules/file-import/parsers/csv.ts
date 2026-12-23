@@ -54,6 +54,10 @@ export function readCsv(text: string, {delimiter, quote}: CsvDialect, limit = Nu
 	return records;
 }
 
+export function endsWithLineBreak(text: string): boolean {
+	return /[\r\n]$/.test(text);
+}
+
 function unquotedEnd(text: string, start: number, delimiter: string): number {
 	let end = start + 1;
 	while (end < text.length) {

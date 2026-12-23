@@ -2,6 +2,7 @@ import {
   type BankImportLayoutField,
   type BankImportLayoutMapping,
   type BankImportLayoutPreviewRow,
+  type BankImportLayoutProposal,
   bankNameKey,
 } from '@wisp/contracts';
 
@@ -74,6 +75,13 @@ export function dateCheckCopy({written, date}: {written: string; date: string}) 
   }).format(new Date(`${date}T00:00:00Z`));
   return `${written} was read as ${read}`;
 }
+
+export const END_CHECK_COPY: Record<NonNullable<BankImportLayoutProposal['endCheck']>, string> = {
+  lastLine:
+    "The last line of this file isn't read as a transaction. If it should be one, download the file again.",
+  lastAmount:
+    'This file may stop partway through its last amount. Check that amount below, or download the file again.',
+};
 
 export const OTHER_BANK = '\u0000other';
 

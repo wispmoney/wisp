@@ -2,7 +2,7 @@ import {EXAMPLE_IBAN} from '../../../../../test/fixtures/statement-file.fixture'
 import {CsvLayout} from '../parsers/csv-layout';
 import {MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
 import {ParseRefusal} from '../parsers/parse-result';
-import {validateParseOutput, validateSampleOutput} from './validate-parse-output';
+import {validateParseOutput, validatePreviewOutput, validateSampleOutput} from './validate-parse-output';
 
 const row = (overrides: Record<string, unknown> = {}) => ({
 	bookingDate: '2026-03-02',
@@ -231,7 +231,7 @@ describe('validateParseOutput', () => {
 });
 
 describe('validateSampleOutput', () => {
-	const sample = (masked: Record<string, unknown> = {}) => ({
+	const sample = (masked: Record<string, unknown> = {}, fields: Record<string, unknown> = {}) => ({
 		ok: true,
 		sample: {
 			shape: {source: 'text', delimiter: ';', quote: '"', encoding: 'utf-8'},
@@ -240,10 +240,13 @@ describe('validateSampleOutput', () => {
 			rowsAbove: 0,
 			skipAfter: 0,
 			rowsBelow: 0,
+			endsWithLineBreak: true,
+			endsInCutRow: false,
 			header: ['Datum', 'Bedrag', 'Af Bij'],
 			continuationColumn: 2,
 			textSpills: true,
 			rowCount: 2,
+			...fields,
 			masked: {
 				header: ['Datum', 'Bedrag', 'Af Bij'],
 				linesAbove: [{line: 0, cells: ['Aaaaaaaa AA99AAAA9999999999', 'EUR']}],
@@ -262,6 +265,13 @@ describe('validateSampleOutput', () => {
 
 	it('passes a masked sample with its header, currency codes and direction words', () => {
 		expect(validateSampleOutput(sample())).toEqual(sample());
+	});
+
+	it.each([
+		{name: 'no answer on its last line break', fields: {endsWithLineBreak: undefined}},
+		{name: 'no answer on a cut last row', fields: {endsInCutRow: undefined}},
+	])('refuses a sample with $name', ({fields}) => {
+		expect(() => validateSampleOutput(sample({}, fields))).toThrow(new ParseRefusal('parse_failed'));
 	});
 
 	it.each([
@@ -297,5 +307,17 @@ describe('validateSampleOutput', () => {
 		{name: 'more rows than three', masked: {rows: Array.from({length: 4}, () => ['9', '9', 'Af'])}},
 	])('refuses a sample with $name', ({masked}) => {
 		expect(() => validateSampleOutput(sample(masked))).toThrow(new ParseRefusal('parse_failed'));
+	});
+});
+
+describe('validatePreviewOutput', () => {
+	it('passes whether the last line ends in an amount, and refuses a preview that does not say', () => {
+		const layout = {id: 'proposed', bank: 'Proposed'} as CsvLayout;
+		const preview = {ok: true, statements: [], dateCheck: null, endsInAmount: true};
+
+		expect(validatePreviewOutput(preview, layout)).toEqual(preview);
+		expect(() => validatePreviewOutput({...preview, endsInAmount: undefined}, layout)).toThrow(
+			new ParseRefusal('parse_failed'),
+		);
 	});
 });

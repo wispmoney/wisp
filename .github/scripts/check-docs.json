@@ -115,7 +115,7 @@
     },
     {
       "pattern": "apps/api/docs/file-import-formats.md",
-      "words": 1224
+      "words": 1395
     },
     {
       "pattern": "apps/api/docs/mcp.md",
@@ -139,7 +139,7 @@
     },
     {
       "pattern": "apps/api/docs/file-import.md",
-      "words": 2414
+      "words": 2475
     },
     {
       "pattern": "packages/contracts/README.md",

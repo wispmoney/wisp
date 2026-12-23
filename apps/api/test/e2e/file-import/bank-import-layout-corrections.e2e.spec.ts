@@ -51,6 +51,7 @@ describe('Bank import column corrections', () => {
 				dateFormat: 'DD/MM/YYYY',
 			},
 			dateCheck: {written: expect.any(String), date: expect.any(String)},
+			endCheck: null,
 			preview: {
 				rowCount: 3,
 				dateFrom: '2026-03-02',

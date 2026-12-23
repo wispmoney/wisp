@@ -28,6 +28,10 @@ Rules any layout follows (`src/app/modules/file-import/parsers/csv-layout.ts`):
 - A transaction written over several lines (Société Générale) is one row: a line filling only the description column carries on the row above. The layout must come from a file with such a line between two rows: one below the last row could be a closing line.
 - Cells past the header join the last column, a description, when most rows have some, in varying numbers (livebank); never in comma separated files or beside two amount columns, where stray delimiters mislead. Saved layouts always join, refusing rows that may hide balances or amounts.
 - A built-in layout's closing line has a word in the booking date column. A date there, even cut, means the file lost its end: `parse_failed`, without the mapper.
+- A text file without a final line break may have lost its end. A saved layout keeps whether its own file had one (`endsWithLineBreak`); the model is neither asked nor told. A lost end is `parse_failed`, without the mapper, once every other saved layout was tried:
+  - Last amount: the last line is a transaction, or the only line that doesn't read, and its last cell, filled or empty, is in an amount or balance column. Built-in layouts refuse this, and saved ones whose file had the line break.
+  - Closing line: a saved layout whose file had the line break refuses this. Another refuses it only when the last line holds a date in the booking date column or stops there at the start of one, so `3;transactions;` closes a table and a closing line that starts with a date doesn't.
+  - Unseen: a cut between two lines, in a last description, before the date where no line break is recorded, or in a last booking status (Sparkasse CSV-MT940).
 - A saved layout omits opening and closing balance lines without value dates (BancoPosta) at the table's ends if account, signs and sums match the rows, otherwise refusing the file: payments can be so named.
 - Rows marked not booked yet, by a status or date cell (`PENDING_WORDS`), a status outside the booked words (BNP Paribas Fortis) or, in any layout, a description ending (`PENDING_SUFFIXES`), are skipped and counted, never imported.
 

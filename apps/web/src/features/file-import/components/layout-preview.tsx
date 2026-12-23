@@ -4,7 +4,7 @@ import {
   type BankImportLayoutPreviewRow,
   type BankImportLayoutProposal,
 } from '@wisp/contracts';
-import {CalendarCheck, FileText} from 'lucide-react';
+import {CalendarCheck, FileText, FileWarning} from 'lucide-react';
 import {useId} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
@@ -19,7 +19,13 @@ import {getCurrencyFormatter} from '@/utils/format-currency';
 
 import {formatCount, formatDateRange, plural} from '../utils/import-format';
 import {IMPORT_TILE} from '../utils/import-tile';
-import {OTHER_BANK, dateCheckCopy, mappingInWords, previewRowTitle} from '../utils/layout-mapping';
+import {
+  END_CHECK_COPY,
+  OTHER_BANK,
+  dateCheckCopy,
+  mappingInWords,
+  previewRowTitle,
+} from '../utils/layout-mapping';
 
 const ROW = 'grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-2';
 
@@ -46,7 +52,7 @@ export function LayoutPreview({
   onCurrency: (value: string) => void;
   disabled: boolean;
 }) {
-  const {preview, mapping, dateCheck, currencyNeeded} = proposal;
+  const {preview, mapping, dateCheck, endCheck, currencyNeeded} = proposal;
   const bankField = useId();
   const otherBankField = useId();
   const failed = typeof banks !== 'string' && 'error' in banks ? banks : null;
@@ -73,6 +79,13 @@ export function LayoutPreview({
             {dateCheckCopy(dateCheck)}. Check this matches your bank&apos;s statement before you
             continue.
           </AlertDescription>
+        </Alert>
+      )}
+
+      {endCheck && (
+        <Alert variant='warning' role='note' aria-label='End of file check'>
+          <FileWarning aria-hidden='true' />
+          <AlertDescription>{END_CHECK_COPY[endCheck]}</AlertDescription>
         </Alert>
       )}
 

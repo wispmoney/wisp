@@ -53,6 +53,7 @@ function layoutProposal(fields: Partial<BankImportLayoutProposal> = {}): BankImp
       dateFormat: 'DD.MM.YYYY',
     },
     dateCheck: null,
+    endCheck: null,
     preview: {
       rowCount: 9,
       dateFrom: '2026-03-02',
@@ -174,7 +175,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     page,
   }) => {
     const {api, dialog, preview} = await workOutColumns(page);
-    await expect(preview.getByRole('note', {name: 'Date check'})).toHaveCount(0);
+    await expect(preview.getByRole('note')).toHaveCount(0);
     const bank = preview.getByLabel('Bank', {exact: true});
     await expect(bank).toHaveText('Example Bank');
     await expect(preview.getByLabel('Bank name')).toHaveCount(0);
@@ -231,7 +232,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     });
   }
 
-  test('a file whose dates read both ways asks for a check, and one that names no currency or bank asks for them', async ({
+  test('a file whose dates read both ways or whose last line is left out asks for a check, and one that names no currency or bank asks for them', async ({
     page,
   }) => {
     const api = await mockFileImport(page, {
@@ -246,6 +247,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
             bankName: null,
             currencyNeeded: true,
             dateCheck: {written: '03/04/2026', date: '2026-04-03'},
+            endCheck: 'lastLine',
             mapping: {
               ...layoutProposal().mapping,
               columns: [
@@ -282,6 +284,9 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     const preview = dialog.getByRole('group', {name: 'Preview'});
     await expect(preview.getByRole('note', {name: 'Date check'})).toContainText(
       '03/04/2026 was read as 3 April 2026',
+    );
+    await expect(preview.getByRole('note', {name: 'End of file check'})).toHaveText(
+      "The last line of this file isn't read as a transaction. If it should be one, download the file again.",
     );
     await expect(preview).toContainText('Amount: column 7, positive for money out');
     const confirm = dialog.getByRole('button', {name: 'Looks right'});
@@ -595,6 +600,7 @@ test.describe('working out the columns of an unknown file, against a mocked colu
       bankName: 'Example Bank With A Long Name For Statements Exported 2026'.slice(0, 60),
       currencyNeeded: true,
       dateCheck: {written: '03/04/2026', date: '2026-04-03'},
+      endCheck: 'lastAmount',
       mapping: {
         ...layoutProposal().mapping,
         columns: layoutProposal().mapping.columns.map((column) => ({...column, header: long})),
@@ -620,6 +626,9 @@ test.describe('working out the columns of an unknown file, against a mocked colu
     await dialog.getByTestId('bank-import-file-input').setInputFiles([statement(`${long}.csv`)]);
     await dialog.getByRole('button', {name: 'Work out the columns'}).click();
     await expect(dialog.getByRole('note', {name: 'Date check'})).toBeVisible();
+    await expect(dialog.getByRole('note', {name: 'End of file check'})).toHaveText(
+      'This file may stop partway through its last amount. Check that amount below, or download the file again.',
+    );
 
     const previewRow = dialog
       .getByRole('group', {name: 'Preview'})

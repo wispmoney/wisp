@@ -508,6 +508,12 @@ export type BankImportLayoutProposal = {
 	mapping: BankImportLayoutMapping;
 	/** When every date reads day first as well as month first: one date as written and as read, for the owner to check. */
 	dateCheck: {written: string; date: string} | null;
+	/**
+	 * When no line break follows the file's last line, which a file that lost its end shows too, what the owner should
+	 * check: `lastLine` when that line isn't read as a transaction, `lastAmount` when it is and ends in its amount or
+	 * balance. Null otherwise.
+	 */
+	endCheck: 'lastLine' | 'lastAmount' | null;
 	preview: BankImportLayoutPreview;
 };
 
