@@ -26,7 +26,7 @@ The root keeps the module file and the errors and limits several folders share. 
 
 ```text
 values/        dates, decimals, currencies, running balances, description fields
-containers/    CSV, workbook (XLSX, web page table), ZIP and XML reading
+containers/    CSV, workbook (Excel, web page table), ZIP and XML reading
 banks/         code for one bank, in a file named after it
 formats/       the standard formats
 tables/        CSV and Excel tables read by layout

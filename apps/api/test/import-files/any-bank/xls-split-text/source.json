@@ -1,0 +1,12 @@
+{
+	"bank": null,
+	"format": "xls",
+	"exportYear": null,
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [],
+	"licence": null,
+	"originalSha256": null,
+	"repair": null,
+	"note": "Texts long enough to be split over records: one between a text and its formatting, one inside a text of one-byte characters and one inside a text of two-byte characters. Its days count from 1904. Written by LibreOffice from invented rows."
+}

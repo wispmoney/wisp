@@ -1,8 +1,9 @@
+import {PASSWORD_PROTECTED_XLS, replaceBytes} from '../../../../../test/fixtures/old-excel.fixture';
 import {propose} from '../../../../../test/fixtures/proposed-layout.fixture';
 import {camt053, createZip} from '../../../../../test/fixtures/statement-file.fixture';
 import {Damage, damagedCopies, statementShowingDamage} from '../../../../../test/utils/damaged-copies';
 import {filesWispReads, importFileIds, loadImportFile, statementFile} from '../../../../../test/utils/import-files';
-import {ANSWER, WEB_PAGE_TABLE} from '../../../../../test/utils/layout-answers';
+import {ANSWER, OLD_EXCEL, WEB_PAGE_TABLE} from '../../../../../test/utils/layout-answers';
 import {parseFile} from './parse-file';
 import {MAX_ARCHIVE_ENTRIES, MAX_ARCHIVE_UNPACKED_BYTES, MAX_LAYOUT_COLUMNS} from './parse-limits';
 import {ParseRefusal} from './parse-result';
@@ -218,17 +219,9 @@ describe('parseFile', () => {
 			code: 'unsupported_format',
 		},
 		{
-			name: 'an old binary Excel file',
-			file: () => Buffer.concat([Buffer.from('d0cf11e0a1b11ae1', 'hex'), Buffer.alloc(504)]),
-			code: 'legacy_xls_not_supported',
-		},
-		{
-			name: 'an archive holding an old binary Excel file',
-			file: () =>
-				createZip([
-					{name: 'a', content: Buffer.concat([Buffer.from('d0cf11e0a1b11ae1', 'hex'), Buffer.alloc(8)])},
-				]),
-			code: 'legacy_xls_not_supported',
+			name: 'an archive holding an old Excel file',
+			file: () => createZip([{name: 'a.xls', content: OLD_EXCEL.bankinterCard}]),
+			code: 'unsupported_format',
 		},
 		{
 			name: 'a PDF whose text reads as a table',
@@ -403,6 +396,220 @@ describe('parseFile', () => {
 			},
 		])('refuses a web page $name with $code', ({file, code}) => {
 			expect(() => parseFile(file(), [savedLayout()])).toThrow(new ParseRefusal(code as ParseRefusal['code']));
+		});
+	});
+
+	describe('with an old Excel file and its saved layout', () => {
+		it('reads texts whole that the file splits over records, and days that count from 1904', () => {
+			const {layout} = propose(OLD_EXCEL.splitText, ANSWER.splitText);
+
+			const [{rows}] = parseFile(OLD_EXCEL.splitText, [layout]).statements;
+
+			const words = (row: number) => Array.from({length: 14}, (_, word) => `word${row}x${word}`).join(' ');
+			expect(rows.map(({description}) => description)).toEqual(
+				Array.from({length: 130}, (_, row) => `${row % 2 ? 'Zażółć' : 'Café'} ${row} ${words(row)}`),
+			);
+			expect([rows[0], rows[1], rows[129]].map(({bookingDate, amount}) => [bookingDate, amount])).toEqual([
+				['2026-06-01', '-0.25'],
+				['2026-06-02', '-1.25'],
+				['2026-10-08', '-129.25'],
+			]);
+		});
+
+		it('reads a text that changes its character size where a new record carries it on', () => {
+			const {layout} = propose(OLD_EXCEL.splitText, ANSWER.splitText);
+			const wide = (text: string) => Buffer.from(text, 'utf16le').toString('hex');
+			const start = 'Zażółć 113 word113x0 word113x1 word113x2 ';
+			const rest = Array.from({length: 11}, (_, word) => `word113x${word + 3}`).join(' ');
+			const beginning = (length: number) =>
+				`${Buffer.from(Uint16Array.of(length).buffer).toString('hex')} 09 0200 ${wide('Zażółć 113')}`;
+			const narrowRest = Buffer.from(rest + rest, 'latin1').toString('hex');
+			const file = [
+				[beginning(start.length + rest.length), beginning(start.length + rest.length * 2)],
+				[`01 ${wide(rest)}`, `00 ${narrowRest}`],
+			].reduce((changed, [from, to]) => replaceBytes(changed, from, to), OLD_EXCEL.splitText);
+
+			const [{rows}] = parseFile(file, [layout]).statements;
+
+			expect(rows[113].description).toBe(start + rest + rest);
+		});
+
+		const CARD = OLD_EXCEL.bankinterCard;
+		const cardLayout = () => propose(CARD, ANSWER.bankinterCard).layout;
+		const cardRows = (file: Buffer) =>
+			parseFile(file, [cardLayout()]).statements.flatMap(({rows}) =>
+				rows.map(({bookingDate, description, amount}) => [bookingDate, description, amount].join(' ')),
+			);
+		const CARD_ROWS = [
+			'2026-11-02 TIENDA EJEMPLO -27.45',
+			'2026-11-05 CAFETERÍA EJEMPLO -4.50',
+			'2026-11-05 CAFETERÍA EJEMPLO -4.50',
+			'2026-11-09 LIBRERÍA EJEMPLO -61.57',
+			'2026-11-12 DEVOLUCIÓN TIENDA EJEMPLO 10.01',
+		];
+		const LAST_AMOUNT = '7e02 0a00 0a00 0200';
+
+		it.each([
+			{
+				name: 'reads a text stored in its own cell',
+				file: () =>
+					replaceBytes(CARD, 'fd00 0a00 0600 0100 0f00 0600 0000', '0402 0a00 0600 0100 0f00 0100 0041'),
+				rows: CARD_ROWS.with(0, '2026-11-02 A -27.45'),
+			},
+			{
+				name: 'leaves out the figures of a chart on the sheet',
+				file: () =>
+					replaceBytes(
+						CARD,
+						'ec00 5000 0f00 02f0 4800 0000 1000 08f0 0800 0000 0100 0000 0004 0000 0f00 03f0 3000 0000 0f00 04f0 2800 0000 0100',
+						'0908 1000 0006 2000 bb0d cc07 0000 0000 0600 0000 0302 0e00 0c00 0000 0f00 0000 0000 40a0 e640 0a00 0000 ec00 2600',
+					),
+				rows: CARD_ROWS,
+			},
+		])('$name', ({file, rows}) => {
+			expect(cardRows(file())).toEqual(rows);
+		});
+
+		it.each([
+			{
+				name: 'protected with a password',
+				file: () => PASSWORD_PROTECTED_XLS,
+				code: 'legacy_xls_not_supported',
+			},
+			{
+				name: 'made by Excel 95',
+				file: () => {
+					const entry = (name: string) =>
+						Buffer.from(name, 'utf16le').toString('hex').padEnd(128, '0') +
+						(name.length * 2 + 2).toString(16).padStart(2, '0');
+					return replaceBytes(CARD, entry('Workbook'), entry('Book'));
+				},
+				code: 'legacy_xls_not_supported',
+			},
+			{
+				name: "whose workbook has an older version's number",
+				file: () => replaceBytes(CARD, '0908 1000 0006 0500', '0908 1000 0005 0500'),
+				code: 'legacy_xls_not_supported',
+			},
+			{
+				name: 'that is another Office file with a workbook inside it',
+				file: () => {
+					const folder = `${Buffer.from('\x01Ole', 'utf16le').toString('hex').padEnd(128, '0')} 0a00`;
+					const inFolder = replaceBytes(
+						CARD,
+						`${folder} 0200 ffff ffff ffff ffff ffff ffff`,
+						`${folder} 0100 ffff ffff ffff ffff 0100 0000`,
+					);
+					return replaceBytes(
+						inFolder,
+						'1600 0500 ffff ffff ffff ffff 0100 0000',
+						'1600 0500 ffff ffff ffff ffff 0300 0000',
+					);
+				},
+				code: 'legacy_xls_not_supported',
+			},
+			{
+				name: 'whose first sheet is a chart',
+				file: () => replaceBytes(CARD, '0908 1000 0006 1000', '0908 1000 0006 2000'),
+				code: 'parse_failed',
+			},
+			{
+				name: 'holding a formula',
+				file: () => replaceBytes(CARD, LAST_AMOUNT, '0600 0a00 0a00 0200'),
+				code: 'parse_failed',
+			},
+			{
+				name: 'holding a text with formats of its own',
+				file: () => replaceBytes(CARD, LAST_AMOUNT, 'd600 0a00 0a00 0200'),
+				code: 'parse_failed',
+			},
+			{
+				name: 'whose record of several numbers states fewer than it holds',
+				file: () =>
+					replaceBytes(
+						OLD_EXCEL.caixabankShort,
+						'0300 0000 1500 0ad4 0200 1500 0ad4 0200 0100',
+						'0300 0000 1500 0ad4 0200 1500 0ad4 0200 0000',
+					),
+				code: 'parse_failed',
+			},
+			{
+				name: 'holding a cell that is true or false',
+				file: () => replaceBytes(CARD, LAST_AMOUNT, '0502 0a00 0a00 0200'),
+				code: 'parse_failed',
+			},
+			{
+				name: 'with a value past the last column a layout reads',
+				file: () => replaceBytes(CARD, LAST_AMOUNT, '7e02 0a00 0a00 c800'),
+				code: 'parse_failed',
+			},
+			{
+				name: 'with two values in one cell',
+				file: () => replaceBytes(CARD, LAST_AMOUNT, '7e02 0a00 0a00 0100'),
+				code: 'parse_failed',
+			},
+			{
+				name: 'naming a text it does not hold',
+				file: () => replaceBytes(CARD, 'fd00 0a00 0a00 0100 0f00 0900', 'fd00 0a00 0a00 0100 0f00 6300'),
+				code: 'parse_failed',
+			},
+			{
+				name: 'whose workbook loops in its small sectors',
+				file: () => replaceBytes(CARD, '2500 0000 feff ffff', '2500 0000 0500 0000'),
+				code: 'parse_failed',
+			},
+			{
+				name: 'whose workbook loops in its sectors',
+				file: () => replaceBytes(OLD_EXCEL.splitText, '4d00 0000 feff ffff', '4d00 0000 0500 0000'),
+				code: 'parse_failed',
+			},
+			{
+				name: 'whose workbook leads outside the file',
+				file: () => replaceBytes(CARD, '2500 0000 feff ffff', '2500 0000 00ff 0000'),
+				code: 'parse_failed',
+			},
+			{
+				name: 'stating a longer workbook than it holds',
+				file: () => replaceBytes(CARD, '0000 0000 7209 0000', '0000 0000 8209 0000'),
+				code: 'parse_failed',
+			},
+			{
+				name: 'stating a workbook of 1 GB',
+				file: () => replaceBytes(CARD, '0000 0000 7209 0000', '0000 0000 0000 0040'),
+				code: 'parse_failed',
+			},
+			{
+				name: 'stating a workbook that ends between two rows',
+				file: () => replaceBytes(CARD, '0000 0000 7209 0000', '0000 0000 6608 0000'),
+				code: 'parse_failed',
+			},
+		])('refuses an old Excel file $name with $code', ({file, code}) => {
+			expect(() => parseFile(file(), [cardLayout()])).toThrow(new ParseRefusal(code as ParseRefusal['code']));
+		});
+
+		it.each([
+			{name: 'a short', file: CARD, layout: cardLayout},
+			{
+				name: 'a long',
+				file: OLD_EXCEL.splitText,
+				layout: () => propose(OLD_EXCEL.splitText, ANSWER.splitText).layout,
+			},
+		])('refuses $name old Excel file wherever it is cut', ({file, layout}) => {
+			const saved = layout();
+			const cuts = Array.from({length: Math.ceil((file.length - 8) / 100)}, (_, index) =>
+				file.subarray(0, 8 + index * 100),
+			);
+
+			const codes = cuts.map((cut) => {
+				try {
+					return parseFile(cut, [saved]).statements[0].rows.length;
+				} catch (error) {
+					if (error instanceof ParseRefusal) return error.code;
+					throw error;
+				}
+			});
+
+			expect(new Set(codes)).toEqual(new Set(['parse_failed']));
 		});
 	});
 });

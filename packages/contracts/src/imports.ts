@@ -34,7 +34,10 @@ export const BANK_IMPORT_ERROR_CODES = [
 	 * columns can be worked out (`POST /bank-imports/layout-proposals`) when `BankImportList.mapper` is on.
 	 */
 	'layout_unknown',
-	/** An old binary Excel (`.xls`) file: the owner picks another export of the same data. */
+	/**
+	 * An Office file Wisp can't open: protected with a password, older than Excel 97, or no workbook. The owner downloads
+	 * the same data as a file Wisp reads.
+	 */
 	'legacy_xls_not_supported',
 	/** A PDF statement: the owner downloads the same data as a file Wisp reads. */
 	'pdf_not_supported',
@@ -665,8 +668,9 @@ const REFUSAL_COPY: Record<Exclude<BankImportErrorCode, 'layout_not_recognized' 
 		description: "That's the most you can have. Remove accounts you no longer need on Accounts, then import again.",
 	},
 	legacy_xls_not_supported: {
-		title: "Old Excel files aren't supported",
-		description: 'Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead.',
+		title: "Can't open this file",
+		description:
+			"It is protected with a password, was made with a very old version of Excel or isn't an Excel file. Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead.",
 	},
 	pdf_not_supported: {
 		title: "PDF statements can't be read yet",

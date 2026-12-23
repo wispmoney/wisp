@@ -1,5 +1,6 @@
 import {looksLikeAbnAmroTxt, parseAbnAmroTxt} from './banks/abn-amro-txt';
 import {looksLikeRevolutCsv, parseRevolutCsv, parseRevolutXlsx} from './banks/revolut';
+import {startsWith} from './containers/sniff';
 import {isWorkbook, readWorkbook} from './containers/workbook';
 import {type WorkbookSheet} from './containers/workbook-sheet';
 import {isZip, readZipEntries} from './containers/zip-reader';
@@ -13,8 +14,6 @@ import {TableSource, readCsvLayout} from './tables/csv-layout-reader';
 import {CSV_LAYOUTS} from './tables/csv-layouts';
 import {holdsTable} from './tables/table-sample';
 
-/** XLS: `.xls` workbooks are old binary Office files (OLE2 compound documents) with this signature. */
-const LEGACY_XLS_SIGNATURE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
 const PDF_SIGNATURE = Buffer.from('%PDF-');
 
 const WORKBOOK_LAYOUTS = CSV_LAYOUTS.filter(({source}) => source === 'xlsx');
@@ -67,7 +66,6 @@ function parseWorkbook(bytes: Uint8Array, sheet: WorkbookSheet, owned: readonly 
 }
 
 function parseDocument(bytes: Uint8Array, owned: readonly CsvLayout[]): Document {
-	if (startsWith(bytes, LEGACY_XLS_SIGNATURE)) throw new ParseRefusal('legacy_xls_not_supported');
 	if (isPdf(bytes)) throw new ParseRefusal('pdf_not_supported');
 	if (isZip(bytes) || isWorkbook(bytes)) throw new ParseRefusal('unsupported_format');
 	if (looksLikeCamt053(bytes)) return {format: 'camt053', statements: parseCamt053(bytes)};
@@ -115,11 +113,4 @@ function readOwned(
 
 export function isPdf(bytes: Uint8Array): boolean {
 	return startsWith(bytes, PDF_SIGNATURE);
-}
-
-function startsWith(bytes: Uint8Array, signature: Buffer): boolean {
-	return (
-		bytes.byteLength >= signature.length &&
-		signature.equals(Buffer.from(bytes.buffer, bytes.byteOffset, signature.length))
-	);
 }
