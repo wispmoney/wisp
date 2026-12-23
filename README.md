@@ -1,4 +1,11 @@
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/images/wisp-dark.svg" />
+    <img src=".github/images/wisp-light.svg" alt="Wisp" width="280" />
+  </picture>
+</p>
+
+<p align="center">
   <a href="https://github.com/wispmoney/wisp/actions" target="_blank">
     <img src="https://github.com/wispmoney/wisp/actions/workflows/ci.yml/badge.svg" alt="Build Status" />
   </a>
