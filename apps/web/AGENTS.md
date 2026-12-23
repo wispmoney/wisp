@@ -29,5 +29,5 @@ Paths are relative to `apps/web` unless they start at the repository root.
 - DTO files in feature `types` directories define a Zod schema and infer the exported type from it.
 - API request and response types and the fixed value lists they use come from `@wisp/contracts` (root `packages/contracts`); pass them to `api.get<T>()` and check request bodies with `satisfies`. Labels and other UI copy for those values stay in the feature's `types` or `utils`.
 - JSON API hooks use the `api` wrapper in `src/utils/api.ts` with TanStack Query; it owns the shared auth/network toasts and redirects.
-- `npm run format` covers `src/**/*.{js,jsx,ts,tsx}`; edit `src/index.css` by hand. `npx prettier --write src` touches CSS too, so run it on changed paths and check `git status` for collateral files.
+- `npm run format` skips CSS; edit `src/index.css` by hand. `npx prettier --write src` touches it, so run it on changed paths and check `git status` for collateral files.
 - A new or changed data-driven card, row or list extends its layout spec's worst-case data (`docs/browser-and-e2e-testing.md`): long and unbreakable names, huge amounts, and labels that wrap at 150% text, at 320px and 1440px.
