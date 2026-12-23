@@ -199,6 +199,7 @@ export class BankImportLayoutService {
 		const sampled = await this.parseRunner.sample(file);
 		if (!sampled.ok) throw this.refuse(sampled.code);
 		const {sample} = sampled;
+		if (sample.endsInCutRow) throw this.refuse('parse_failed');
 		if (
 			sample.rowsAbove > 0 ||
 			sample.rowsBelow > 0 ||
@@ -207,7 +208,6 @@ export class BankImportLayoutService {
 		) {
 			throw this.refuse('layout_not_mappable');
 		}
-		if (sample.endsInCutRow) throw this.refuse('parse_failed');
 		const input = toMapperInput(sample);
 		if (
 			(sample.header &&

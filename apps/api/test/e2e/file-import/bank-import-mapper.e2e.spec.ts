@@ -485,6 +485,17 @@ describe('Bank import column mapper', () => {
 			ending: '',
 			lines: ['Date;Text;Amount', '02/03/2026;Example Shop;-12.50', '03/03/2026;Example Cafe;-4.10', '04/03/'],
 		},
+		{
+			name: 'last line, cut after its date, looks',
+			code: 'parse_failed',
+			ending: '',
+			lines: [
+				'Date;Text;Amount',
+				'02/03/2026;Example Shop;-12.50',
+				'03/03/2026;Example Cafe;-4.10',
+				'04/03/2026;Exa',
+			],
+		},
 	])(
 		'refuses to work out the columns of a file whose $name like rows, without a call',
 		async ({code, lines, ending = '\n'}) => {

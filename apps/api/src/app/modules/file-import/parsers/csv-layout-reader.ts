@@ -169,6 +169,8 @@ function attemptLayout(source: TableSource, layout: CsvLayout, policy: ReadPolic
 	const skipBefore = layout.skipBefore ?? 0;
 	const workbook = layout.source === 'xlsx';
 	const skipAfter = layout.skipAfter ?? 0;
+	const refuseSkipped = (records: readonly TableCell[][]): Attempt =>
+		closingLineIsCut(source, records, layout, policy) ? {lostEnd: true} : {skipsRows: true};
 	const skipped = (records: readonly TableCell[][], start: number) => {
 		const texts = records.map((cells) => cells.map(({text}) => text));
 		const end = texts.length - skipAfter;
@@ -197,7 +199,7 @@ function attemptLayout(source: TableSource, layout: CsvLayout, policy: ReadPolic
 		if (!head || !expected.every((row, index) => sameCells(head[skipBefore + index], row, workbook))) return null;
 		const start = skipBefore + expected.length;
 		const records = workbook ? head : withSpilledText(source.records(layout), start, layout);
-		if (policy.skippedRows === 'refused' && records && skipped(records, start)) return {skipsRows: true};
+		if (policy.skippedRows === 'refused' && records && skipped(records, start)) return refuseSkipped(records);
 		const read = records && readTable(records, start, layout, policy);
 		if (read === 'severalAccounts') return {severalAccounts: true};
 		if (records && lostItsEnd(source, records, start, layout, policy, read)) return {lostEnd: true};
@@ -210,7 +212,7 @@ function attemptLayout(source: TableSource, layout: CsvLayout, policy: ReadPolic
 	if (workbook ? width > recognize.columnCount : width !== recognize.columnCount) return null;
 	const records = workbook ? source.workbookRows() : source.records(layout);
 	if (!records) return null;
-	if (skipped(records, skipBefore)) return policy.skippedRows === 'refused' ? {skipsRows: true} : null;
+	if (skipped(records, skipBefore)) return policy.skippedRows === 'refused' ? refuseSkipped(records) : null;
 	const read = readTable(records, skipBefore, layout, policy);
 	if (read === 'severalAccounts')
 		return policy.headerlessSeveralAccounts === 'refused' ? {severalAccounts: true} : null;
@@ -824,18 +826,35 @@ function lostItsEnd(
 	policy: ReadPolicy,
 	read: CsvLayoutRead | null,
 ): boolean {
-	const lineBreakMissing = source.endsWithLineBreak(layout) === false;
-	const lineBreakExpected = policy.lineBreakExpected || layout.endsWithLineBreak === true;
-	if (lineBreakMissing && lineBreakExpected && !layout.skipAfter) {
+	if (!layout.skipAfter) {
+		if (source.endsWithLineBreak(layout) !== false || !lineBreakExpected(layout, policy)) return false;
 		return read ? read.endsInAmount : onlyLastAmountUnread(records, start, layout, policy);
 	}
-	const closingLines = records.slice(records.length - (layout.skipAfter ?? 0));
-	const lastLine = closingLines.at(-1);
-	if (!read || !lastLine) return false;
+	if (!read) return false;
 	if (policy.closingLineDates === 'refused') {
-		return closingLines.some((line) => DIGITS_OF_DATE.test(line[layout.bookingDate]?.text.trim() ?? ''));
+		return records
+			.slice(-layout.skipAfter)
+			.some((line) => DIGITS_OF_DATE.test(line[layout.bookingDate]?.text.trim() ?? ''));
 	}
-	return lineBreakMissing && (lineBreakExpected || holdsDateOrItsStart(lastLine, layout));
+	return closingLineIsCut(source, records, layout, policy);
+}
+
+function lineBreakExpected(layout: CsvLayout, policy: ReadPolicy): boolean {
+	return policy.lineBreakExpected || layout.endsWithLineBreak === true;
+}
+
+function closingLineIsCut(
+	source: TableSource,
+	records: readonly TableCell[][],
+	layout: CsvLayout,
+	policy: ReadPolicy,
+): boolean {
+	const lastLine = layout.skipAfter ? records.at(-1) : undefined;
+	return (
+		lastLine !== undefined &&
+		source.endsWithLineBreak(layout) === false &&
+		(lineBreakExpected(layout, policy) || holdsDateOrItsStart(lastLine, layout))
+	);
 }
 
 function onlyLastAmountUnread(

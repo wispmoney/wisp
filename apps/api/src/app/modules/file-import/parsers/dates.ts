@@ -25,8 +25,9 @@ export const MONTH_NUMBERS: Record<string, string> = {
 export const DIGITS_OF_DATE = /^\d[\d./-]*$/;
 const DATE_WITH_MONTH_NAME = /^\d{1,2}[ -]([a-z]+)(?:[ -]\d*)?$/i;
 
-export function startsLikeDate(text: string, separators: string): boolean {
-	if ([...text.replace(/[a-z\d]/gi, '')].some((character) => !separators.includes(character))) return false;
+export function startsLikeDate(text: string, writtenDates: string): boolean {
+	const separators = [...text.replace(/[a-z\d]/gi, '')];
+	if (!separators.every((separator) => writtenDates.includes(separator))) return false;
 	const month = DATE_WITH_MONTH_NAME.exec(text)?.[1].toLowerCase();
 	return (
 		DIGITS_OF_DATE.test(text) ||
