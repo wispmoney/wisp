@@ -1,3 +1,4 @@
+import {sourceRecord} from '../utils/import-files';
 import {rewriteImportFile} from './rewrite-import-file';
 import {rewriteRules} from './rules';
 
@@ -80,5 +81,38 @@ describe('the published rules of a rewritten file', () => {
 		const {bytes} = rewriteWith({match: '4417\\.\\d{4} am \\S+ BLZ 50010517', with: ['######## BLZ 50010517']});
 
 		expect(bytes.toString()).toMatch(/;Karte \d{8} BLZ 50010517 /);
+	});
+});
+
+describe('the source record of an import file', () => {
+	const PUBLIC_SOURCES = [{link: 'https://example.com/export.csv', commit: null, path: null}];
+	const HASH = 'a'.repeat(64);
+	const isAccepted = (
+		origin: 'hand-made' | 'rewritten',
+		originalSha256: string | null,
+		publicSources: typeof PUBLIC_SOURCES | null,
+	) => {
+		const {success, error} = sourceRecord.safeParse({
+			bank: null,
+			format: 'csv',
+			exportYear: null,
+			origin,
+			read: 'saved-mapping',
+			publicSources,
+			licence: null,
+			originalSha256,
+			repair: null,
+			note: null,
+		});
+		if (!success) expect(error.issues).toEqual([expect.objectContaining({path: ['publicSources']})]);
+		return success;
+	};
+
+	it('names a public source when the file is rewritten or the record holds a hash', () => {
+		expect(isAccepted('rewritten', HASH, PUBLIC_SOURCES)).toBe(true);
+		expect(isAccepted('hand-made', null, null)).toBe(true);
+		expect(isAccepted('rewritten', HASH, null)).toBe(false);
+		expect(isAccepted('rewritten', HASH, [])).toBe(false);
+		expect(isAccepted('hand-made', HASH, null)).toBe(false);
 	});
 });
