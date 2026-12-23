@@ -153,7 +153,8 @@ function Privacy() {
             counterparty name and payment reference, with the bank&apos;s name and country, the
             categories you chose before for the same merchant and earlier payments to the same
             payee. Email addresses, web addresses, IBANs, phone and card numbers are removed from
-            the text first. Your own name, email address and IBAN are never sent.
+            the text first. Wisp never adds your own name, email address or IBAN. If the text of a
+            payment contains your name, it is sent with that text.
           </li>
           <li>
             Finding merchants and their logos sends the merchant names and locations from your
@@ -221,10 +222,6 @@ function Privacy() {
           <li>Scaleway, France: sending Wisp&apos;s emails.</li>
           <li>Anthropic Ireland, with processing in the United States: the AI tasks above.</li>
           <li>
-            Enable Banking, Finland: bank connections, only for accounts with bank sync. Your bank
-            receives your IP address and browser when you refresh by hand.
-          </li>
-          <li>
             Bugsink, EU: error reports, with request contents, addresses, cookies and account
             details removed.
           </li>
@@ -234,6 +231,10 @@ function Privacy() {
             cookies. The app itself has no analytics.
           </li>
         </ul>
+        <p>
+          Accounts with bank sync connect to their bank through Enable Banking, Finland. Your bank
+          receives your IP address and browser when you refresh by hand.
+        </p>
         <p>
           Alerts go through your browser&apos;s push service as encrypted messages that name no bank
           or amount. To find a merchant&apos;s logo, Wisp sends only the merchant&apos;s web address
@@ -251,7 +252,9 @@ function Privacy() {
           Anthropic moves the data it processes for Wisp to the United States under the European
           Commission&apos;s standard contractual clauses, which are part of Anthropic&apos;s data
           processing agreement. Email {support} for a copy. Searches sent to Brave also go to the
-          United States. Everything else stays in the EU.
+          United States. Your browser&apos;s push service and the logo services may also be outside
+          the EU. Umami stores its visit counts in the EU, but may handle some of that data
+          elsewhere. Everything else stays in the EU.
         </p>
       </PageSection>
 
@@ -283,7 +286,8 @@ function Privacy() {
             first.
           </li>
           <li>An account whose email address is never confirmed is deleted after 7 days.</li>
-          <li>Encrypted backups are deleted within 30 days.</li>
+          <li>Backups are deleted within 45 days.</li>
+          <li>Emails you send to support are deleted after one year.</li>
           <li>A session ends 30 days after its last use.</li>
           <li>
             Server logs, with each request&apos;s IP address, page address and browser, are deleted
@@ -307,7 +311,7 @@ function Privacy() {
           <li>Every connection to Wisp is encrypted.</li>
           <li>
             Passwords, access tokens and backup codes are stored as one-way hashes. Bank access and
-            two-factor secrets are stored encrypted, and so are the backups.
+            two-factor secrets are stored encrypted, and so are the backups kept outside the server.
           </li>
           <li>
             Each account can reach only its own data. Automated tests check this on every change.
