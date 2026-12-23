@@ -57,7 +57,7 @@ WISP_E2E_MAIL_PORT=8026
 
 ## API image
 
-E2E runs the API image named in `docker-compose.e2e.yml`: `${WISP_API_E2E_IMAGE:-ghcr.io/wispmoney/api:main}`. A local run proves nothing about an unmerged API change unless `WISP_API_E2E_IMAGE` points at an image that contains it: build one from this checkout (`docker build -t wisp-api:local -f apps/api/Dockerfile .` at the repository root) or use a PR's `ghcr.io/wispmoney/api:pr-<n>`.
+E2E runs the API image named in `docker-compose.e2e.yml`: `${WISP_API_E2E_IMAGE:-ghcr.io/wispmoney/api:main}`. `docker:test:up` never downloads a newer one: run `scripts/e2e-compose.sh pull api` first, on a stack no other run is using, since the next `up` then replaces its API and empties its database. A local run proves nothing about an unmerged API change unless `WISP_API_E2E_IMAGE` points at an image that contains it: build one from this checkout (`docker build -t wisp-api:local -f apps/api/Dockerfile .` at the repository root) or use a PR's `ghcr.io/wispmoney/api:pr-<n>`.
 
 ## Seeded preview for manual review
 
