@@ -14,7 +14,7 @@ const NO_UNAMBIGUOUS_DAY = ['lt/revolut/csv-one-day-cancelling'];
 const inOrder = <T>(values: readonly T[]): T[] =>
 	[...values].sort((left, right) => (JSON.stringify(left) < JSON.stringify(right) ? -1 : 1));
 
-const twoDecimals = (stored: string | null) => stored && stored.replace(/(\.\d\d)0+$/, '$1');
+const withoutPadding = (stored: string | null) => stored && stored.replace(/(\.\d\d\d*?)0+$/, '$1');
 
 const oneLine = (text: string | null) => text && text.replace(/[\r\n]+/g, ' ');
 
@@ -22,7 +22,7 @@ const DESCRIPTION_LENGTH = 500;
 
 const asStored = (row: NormalizedRow): NormalizedRow => ({
 	...row,
-	amount: twoDecimals(row.amount)!,
+	amount: withoutPadding(row.amount)!,
 	description: oneLine(row.description)?.slice(0, DESCRIPTION_LENGTH) ?? null,
 	remittanceInformation: oneLine(row.remittanceInformation),
 });
@@ -68,7 +68,7 @@ async function storedAccounts(ownerId: string): Promise<StoredAccount[]> {
 		accounts.map(({id, iban, currency, currentBalanceAmount}) => ({
 			iban,
 			currency,
-			balance: twoDecimals(currentBalanceAmount),
+			balance: withoutPadding(currentBalanceAmount),
 			rows: inOrder(
 				rows
 					.filter(({bankAccountId}) => bankAccountId === id)
@@ -76,10 +76,10 @@ async function storedAccounts(ownerId: string): Promise<StoredAccount[]> {
 						bookingDate: row.bookingDate,
 						valueDate: row.valueDate,
 						transactionDate: row.transactionDate,
-						amount: twoDecimals(row.amount)!,
+						amount: withoutPadding(row.amount)!,
 						creditDebitIndicator: row.creditDebitIndicator as NormalizedRow['creditDebitIndicator'],
 						currency: row.currency,
-						balanceAfter: twoDecimals(row.balanceAfterAmount),
+						balanceAfter: withoutPadding(row.balanceAfterAmount),
 						bankReference: row.entryReference,
 						counterpartyName: row.counterpartyName,
 						counterpartyIban: row.counterpartyIban,
