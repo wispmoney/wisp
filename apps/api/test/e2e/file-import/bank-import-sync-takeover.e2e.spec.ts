@@ -530,6 +530,98 @@ describe('Bank sync over imported rows', () => {
 			await importTables().transactions.findOneByOrFail({providerTransactionId: 'provider-pending-equal'}),
 		).toMatchObject({transactionStatus: 'PDNG', importId: null});
 		expect(await importTables().transactions.countBy({bankAccountId: account.id})).toBe(3);
+
+		const storedPending = await importTables().transactions.findOneByOrFail({
+			providerTransactionId: 'provider-pending-equal',
+		});
+		await turnIntoIdenticalImportedRow(storedPending.id, imported.body.id);
+
+		expect(await bank.sync()).toEqual({status: 'SUCCEEDED', rowsAdded: 1});
+		for (const id of [stored.id, storedPending.id])
+			expect(await importTables().transactions.findOneByOrFail({id})).toMatchObject({
+				importId: imported.body.id,
+				transactionStatus: 'BOOK',
+				providerTransactionId: null,
+			});
+		expect(await importTables().transactions.countBy({bankAccountId: account.id})).toBe(4);
+	});
+
+	it('finishes a takeover the categorization job held back into the same imported row, keeps its question until then, and takes a look-alike imported meanwhile for another payment', async () => {
+		const {agent} = await createOwner();
+		const account = await addBankAccount(agent, {iban: EXAMPLE_IBAN, currency: 'USD'});
+		await agent.put('/reporting-currency').send({currency: 'EUR'}).expect(200);
+		const day = '2026-03-22';
+		const importEntries = (...entries: ReturnType<typeof debit>[]) =>
+			importStatement(agent, [{iban: EXAMPLE_IBAN, currency: 'USD', entries}]);
+		const {importId} = await importEntries(
+			debit('50.00', day, 'Example Garage', 'FILE-HELD-1'),
+			debit('80.00', day, 'Example Market', 'FILE-HELD-2'),
+		);
+		const [held, market] = await Promise.all(
+			['FILE-HELD-1', 'FILE-HELD-2'].map((entryReference) =>
+				importTables().transactions.findOneByOrFail({importId, entryReference}),
+			),
+		);
+		const payment = (id: string, description: string, transactionDate: string, entryReference?: string) =>
+			bookedPayment(id, '50.00', day, description, {currency: 'USD', transactionDate, entryReference});
+		const pending = {
+			...payment('provider-pending', 'Example Market', day, 'PROVIDER-PENDING'),
+			amount: '80.00',
+			status: 'PDNG',
+		};
+		const delivered = [pending, payment('provider-other', 'Example Florist', '2026-03-18', 'PROVIDER-OTHER')];
+		const bank = await openDeliveringBank(account.connectionId);
+		const sync = () => {
+			bank.deliver(account.id, delivered, {unparseableCount: 1});
+			return bank.sync();
+		};
+		expect(await sync()).toEqual({status: 'PARTIAL', rowsAdded: 2});
+		expect(await doubtfulRowsOf(agent, importId)).toHaveLength(1);
+
+		await holdAsCategorizationJob(held.id);
+		delivered.push(payment('provider-held', 'Example Car Wash Exampletown', '2026-03-21'));
+		expect(await sync()).toEqual({status: 'PARTIAL', rowsAdded: 0});
+		expect(await importTables().transactions.findOneByOrFail({id: held.id})).toMatchObject({
+			importId,
+			description: held.description,
+		});
+		expect(await doubtfulRowsOf(agent, importId)).toHaveLength(1);
+
+		const later = await importEntries(debit('50.00', day, 'Example Car Wash', 'FILE-HELD-3'));
+		const [question] = await doubtfulRowsOf(agent, later.importId);
+		await resolveRow(agent, later.importId, question.id, {decision: 'new'}).expect(200);
+		const lookAlike = await importTables().transactions.findOneByOrFail({importId: later.importId});
+		await finishAsCategorizationJob(held.id);
+		await finishAsCategorizationJob(lookAlike.id);
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the conversion job is off in tests, so its result is set here.
+		await importTables().transactions.update(
+			{id: lookAlike.id},
+			{amountInBaseCurrency: '-45.00', baseAmountMethod: 'ECB', baseAmountRateDate: day},
+		);
+		delivered[0] = {...pending, status: 'BOOK'};
+		delivered.push(payment('provider-look-alike', 'Example Garage Exampletown', '2026-03-20'), {
+			...payment('provider-market', 'Example Market', '2026-03-20'),
+			amount: '80.00',
+		});
+
+		expect(await sync()).toEqual({status: 'PARTIAL', rowsAdded: 0});
+		const taken = {importId: null, statementNumbering: null, categoryStatus: 'PENDING'};
+		expect(await importTables().transactions.findOneByOrFail({id: held.id})).toMatchObject({
+			...taken,
+			providerTransactionId: 'provider-held',
+		});
+		expect(await importTables().transactions.findOneByOrFail({id: lookAlike.id})).toMatchObject({
+			...taken,
+			providerTransactionId: 'provider-look-alike',
+			amountInBaseCurrency: null,
+			baseAmountMethod: null,
+		});
+		expect(await importTables().transactions.findOneByOrFail({id: market.id})).toMatchObject({
+			importId: null,
+			providerTransactionId: 'provider-market',
+		});
+		expect(await importTables().doubtfulRows.countBy({importId})).toBe(0);
+		expect(await doubtfulRowsOf(agent, later.importId)).toEqual([]);
 	});
 
 	it("lets a sync take over imported rows by date when the bank's references are never the file's", async () => {
