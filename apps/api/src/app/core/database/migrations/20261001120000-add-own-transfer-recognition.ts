@@ -1,6 +1,6 @@
 import {MigrationInterface, QueryRunner, TableColumn, TableForeignKey, TableIndex} from 'typeorm';
 
-import {parseSepaDescriptionIban} from '../../../modules/banking/own-transfer/iban';
+import {parseSepaDescriptionIban} from '../../../modules/banking/bank-text/dutch-sepa';
 import {recomputeOwnTransfers} from '../../../modules/banking/own-transfer/own-transfer-recompute';
 
 const ACCOUNTS_TABLE = 'bank_accounts';

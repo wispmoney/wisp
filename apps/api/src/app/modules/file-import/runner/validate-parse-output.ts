@@ -1,4 +1,4 @@
-import {normalizeIban} from '@modules/banking/own-transfer/iban';
+import {normalizeIban} from '@modules/banking/bank-text/iban';
 
 import {MAX_ARCHIVE_ENTRIES, MAX_LAYOUT_COLUMNS, MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
 import {

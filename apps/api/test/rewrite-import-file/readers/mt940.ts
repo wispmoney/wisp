@@ -1,4 +1,4 @@
-import {isValidIban} from '@modules/banking/own-transfer/iban';
+import {isValidIban} from '@modules/banking/bank-text/iban';
 
 import {Balance, Field, Piece, Row, Statement, StatementFile, decodeText, plain} from '../statement-file';
 

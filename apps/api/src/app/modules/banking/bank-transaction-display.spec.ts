@@ -1,9 +1,6 @@
-import {
-	extractCardMerchantName,
-	extractProcessorCollectedBusinessName,
-	extractStructuredCounterpartyName,
-	getBankTransactionDisplayDescription,
-} from './bank-transaction-display';
+import {extractCardMerchantName} from './bank-text/abn-amro';
+import {extractProcessorCollectedBusinessName, extractStructuredCounterpartyName} from './bank-text/dutch-sepa';
+import {getBankTransactionDisplayDescription} from './bank-transaction-display';
 
 describe('extractProcessorCollectedBusinessName', () => {
 	it.each([
