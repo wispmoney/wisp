@@ -24,7 +24,6 @@ Rules any layout follows (`src/app/modules/file-import/parsers/tables/csv-layout
 - A layout can take the other party from payer and payee columns by direction (DKB, Oberbank, Intesa): the holder fills the other side.
 - A `YYYY.MM.DD` date may end in a dot (`2026.10.05.`), as Hungarian banks write it.
 - A workbook cell that is neither text nor a number (a boolean, an error or an ISO date) refuses the file, since statement exports write none.
-- A typographic minus (`−`, U+2212) in a text amount or balance reads as `-`. A public importer reports it in Santander's `.xlsx`.
 - An amount or balance that writes a currency code (`-12,50 PLN`) must write the row's currency, or the layout does not read the file.
 - A transaction written over several lines (Société Générale) is one row: a line filling only the description column carries on the row above. The layout must come from a file with such a line between two rows: one below the last row could be a closing line.
 - Cells past the header join the last column, a description, when most rows have some, in varying numbers (livebank); never in comma separated files or beside two amount columns, where stray delimiters mislead. Saved layouts always join, refusing rows that may hide balances or amounts.
