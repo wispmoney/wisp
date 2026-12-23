@@ -23,7 +23,33 @@ const READ_PARTS = [
 	'xl/workbook.xml',
 	SHEET,
 ];
-const SHEET_NAME = /<(?:\w+:)?sheet [^>]*?\bname="([^"]*)/g;
+const PROGRAM_PARTS = ['xl/styles.xml', 'xl/theme/theme1.xml'];
+const FORMAT_ATTRIBUTES = [
+	'ContentType',
+	'Extension',
+	'Id',
+	'PartName',
+	'Target',
+	'Type',
+	'activeCell',
+	'appName',
+	'cellComments',
+	'orientation',
+	'pageOrder',
+	'pane',
+	'r',
+	'r:id',
+	'ref',
+	'showObjects',
+	'sqref',
+	'state',
+	'stringRefSyntax',
+	't',
+	'uri',
+	'view',
+	'xml:space',
+	'xsi:type',
+];
 
 export function readXlsx(bytes: Buffer, {columns}: RewriteRules): StatementFile {
 	if (!columns) throw new Error('rewrite.json needs the columns of a workbook');
@@ -45,10 +71,7 @@ export function readXlsx(bytes: Buffer, {columns}: RewriteRules): StatementFile 
 	for (const {name, content} of parts) {
 		const part = content.toString('utf8');
 		const markup = readMarkup(part, new Set());
-		for (const {0: tag, 1: sheetName, index} of part.matchAll(SHEET_NAME)) {
-			const end = index + tag.length;
-			markup.fields.push({pieces: [{start: end - sheetName.length, end}], role: 'text'});
-		}
+		if (!PROGRAM_PARTS.includes(name)) markup.fields.push(...attributeTexts(part));
 		for (const field of markup.fields) {
 			field.pieces = field.pieces.map(({start, end}) => ({start: start + offset, end: end + offset}));
 		}
@@ -85,6 +108,19 @@ export function readXlsx(bytes: Buffer, {columns}: RewriteRules): StatementFile 
 			(cell) => valueOf({text, ...markupText}, cell),
 		),
 	};
+}
+
+function attributeTexts(part: string): Field[] {
+	return [...part.matchAll(/<\w[^>]*>/g)].flatMap(({0: tag, index: tagStart}) =>
+		[...tag.matchAll(/([\w:]+)=(["'])(.*?)\2/g)].flatMap(({0: attribute, 1: name, 3: value, index}): Field[] => {
+			const isFormat =
+				/^xmlns\b/.test(name) || FORMAT_ATTRIBUTES.includes(name) || /^(?:true|false)$/.test(value);
+			const end = tagStart + index + attribute.length - 1;
+			return !isFormat && /\p{L}{2}/u.test(value)
+				? [{pieces: [{start: end - value.length, end}], role: 'text'}]
+				: [];
+		}),
+	);
 }
 
 function columnOf(attributes: string): number {

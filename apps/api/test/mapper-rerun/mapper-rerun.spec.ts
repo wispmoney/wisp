@@ -84,7 +84,7 @@ describe('The column mapper', () => {
 		'maps the columns of %s as its bank fills them',
 		(_, {bytes, expected}) => {
 			const inFile = {
-				hasAccounts: expected.statements.length > 1,
+				hasAccounts: expected.statements.some(({accountIban, accountOtherId}) => accountIban ?? accountOtherId),
 				hasValueDates: expected.statements.some(({rows}) => rows.some(({valueDate}) => valueDate)),
 			};
 			const rows = comparable(expected.statements, inFile);

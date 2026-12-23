@@ -305,7 +305,7 @@ const WORKBOOK = createZip([
 	{
 		name: 'xl/workbook.xml',
 		content:
-			'<workbook><sheets><sheet name="Kvist 7740912" sheetId="1"/></sheets><note>&quot;Saldo&quot;</note></workbook>',
+			'<workbook><x15ac:absPath url="C:\\Users\\Ylva Kvist\\"/><sheets><sheet name="Kvist 7740912" sheetId="1"/></sheets><note>&quot;Saldo&quot;</note></workbook>',
 	},
 ]);
 
@@ -700,6 +700,8 @@ describe('rewriteImportFile', () => {
 		const [, sheetName, sheetNumber] = /<sheet name="(\w+) (\d{7})" sheetId="1"\/>/.exec(workbook)!;
 		expect(sheetName).toBe(texts[4]);
 		expect(sheetNumber).not.toBe('7740912');
+		expect(workbook).toMatch(/absPath url="\w:\\\w{5}\\\w{4} \w{5}\\"/);
+		expect(workbook).not.toMatch(/Ylva|Kvist/);
 		expect(workbook).toContain('<note>&quot;Saldo&quot;</note>');
 		expect(shape(texts.join('\n'))).toBe('Xxxxxx\nXxxxx\n9999-99-99\nXxxx &xxx; Xxxx\nXxxxx');
 		expect(statements).toEqual([

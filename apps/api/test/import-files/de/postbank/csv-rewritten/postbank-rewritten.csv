@@ -1,6 +1,6 @@
 ﻿Umsätze;;;;;;;;;;;;;;;;;
 Konto;Filial-/Kontonummer;IBAN;Währung;;;;;;;;;;;;;;
-Postbank Giro direkt;048 2736100 00;DE59370400440754245778;EUR;;;;;;;;;;;;;;
+Postbank Giro direkt;048 2736100 00;DE37100100100482736100;EUR;;;;;;;;;;;;;;
 ;;;;;;;;;;;;;;;;;
 14.7.2025 - 15.8.2025;;;;;;;;;;;;;;;;;
 Letzter Kontostand;;;;-228,03;EUR;;;;;;;;;;;;
@@ -58,7 +58,7 @@ Buchungstag;Wert;Umsatzart;Begünstigter / Auftraggeber;Verwendungszweck;IBAN / 
 17.7.2025;17.7.2025;SEPA Überweisung;Landesverwaltung für Leistung-Servi ce;54799//0061906 / 54799 7/ 4,00 EUR 807812878949/9605802785630;DE04760000000054606088;;750421879938;;;;4;;;;;4;EUR
 15.7.2025;15.7.2025;SEPA Überweisung;Jutta Behrens;Hofkost - Vorratspaket;AT612011145085185070;;NOTPROVIDED;;;;41;;;;;41;EUR
 15.7.2025;15.7.2025;SEPA Lastschrift;WBG Neudorfer Bau- und Wohngesellsc haft mit beschränkt;47178/090/26/6817 52,50 Garage Miet;DE26550104000656556537;;NOTPROVIDED;2964;DE99ZZZ00000004963;;-52,5;;;;-52,5;;EUR
-14.7.2025;14.7.2025;SEPA Überweisung;N.OR Energie Deutschland GmbH;;DE08700700100804789462;;NOTPROVIDED;;;;-75;;;;-75;;EUR
+14.7.2025;14.7.2025;SEPA Überweisung;N.OR Energie Deutschland GmbH;;DE02120300000000202051;;NOTPROVIDED;;;;-75;;;;-75;;EUR
 14.7.2025;14.7.2025;SEPA Echtzeitüberweisung;RINGSCHUTZ Reiseversicherung AG;VSNR 190332908;DE62700800000342132101;;NOTPROVIDED;;;;-26;;;;-26;;EUR
 14.7.2025;14.7.2025;Kartenzahlung;Nordkorb Waren-Disco;NORDKORB WAREN-DISCO/LINDENGASSE 12-14/NEUDORF/DE 11-07-2025T08:11:56 Folgenr. 03 Verfalld. 0428 Auszahlung 50,00 EUR;DE18750200730008247273;;9,26910393593654E+025;270364;DE63ZZZ00000018541;;-809,77;;;;-809,77;;EUR
 14.7.2025;14.7.2025;SEPA Lastschrift;Altbergheimische Versicherungs-Gese llschaft aG;69-9656884 KFZ-Vers. ND SF 320 Beitrag per 07/25 76,44;DE73250500000250208340;;69-9656884-LS-Faelligkeit14.07.2025;69-9656884-LS006;DE59KI000000310653;;-76,44;;;;-76,44;;EUR
