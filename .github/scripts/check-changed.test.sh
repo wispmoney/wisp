@@ -76,6 +76,59 @@ test_a_branch_from_another_branch_leaves_out_that_branchs_files() {
     expect_not_linted src/parent.ts
 }
 
+test_a_branch_with_another_branch_stacked_on_it_checks_its_own_files() {
+    git -C "$SB/repo" checkout -q -b parent
+    commit apps/web/src/first.ts
+    on_origin parent
+    git -C "$SB/repo" checkout -q -b child
+    commit apps/web/src/child.ts
+    on_origin child
+    git -C "$SB/repo" checkout -q parent
+    commit apps/web/src/second.ts
+    check
+    expect_status 0
+    expect_linted src/first.ts
+    expect_linted src/second.ts
+}
+
+test_a_branch_already_on_origin_under_another_name_is_still_checked() {
+    git -C "$SB/repo" checkout -q -b local-name
+    commit apps/web/src/first.ts
+    on_origin other-name
+    check
+    expect_status 0
+    expect_linted src/first.ts
+}
+
+test_script_tests_run_from_a_worktrees_push_hook_leave_the_repository_alone() {
+    git -C "$SB/repo" worktree add -q -b feature "$SB/worktree"
+    mkdir -p "$SB/worktree/apps/web/node_modules/.bin"
+    cat >"$SB/worktree/.github/scripts/example.test.mjs" <<'JS'
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import test from 'node:test';
+test('example', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'check-changed-example-'));
+    writeFileSync(join(cwd, 'example.txt'), 'example');
+    execFileSync('git', ['init', '-q'], {cwd});
+    execFileSync('git', ['add', '-A'], {cwd});
+});
+JS
+    git -C "$SB/worktree" add -A
+    git -C "$SB/worktree" commit -q -m "change the scripts"
+    mkdir "$SB/hooks"
+    printf '#!/usr/bin/env bash\nexec bash .github/scripts/check-changed.sh\n' >"$SB/hooks/pre-push"
+    chmod +x "$SB/hooks/pre-push"
+    status=0
+    TMPDIR="$SB" PATH="$SB/bin:$PATH" git -C "$SB/worktree" -c core.hooksPath="$SB/hooks" hook run pre-push >"$SB/out" 2>&1 || status=$?
+    expect_status 0
+    git -C "$SB/worktree" status --porcelain >"$SB/out" 2>&1
+    [[ ! -s $SB/out ]] || fail "the worktree's index changed"
+    [[ $(git -C "$SB/repo" config core.bare) == false ]] || fail "the repository became bare"
+}
+
 test_a_failing_script_test_fails_a_change_to_the_scripts() {
     git -C "$SB/repo" checkout -q -b feature
     commit .github/scripts/example.test.mjs "import test from 'node:test'; test('example', () => { throw new Error('broken'); });"

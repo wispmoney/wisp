@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # macOS: ships Bash 3.2.
 set -euo pipefail
+# Git: sets GIT_DIR for a hook in a linked worktree, and every git command below, tests included, would use it.
+while read -r variable; do unset "$variable"; done < <(git rev-parse --local-env-vars)
 root=$(git rev-parse --show-toplevel)
 commit=$(git -C "$root" rev-parse --verify "${1:-HEAD}^{commit}")
 if [[ $commit != "$(git -C "$root" rev-parse HEAD)" ]]; then
@@ -9,14 +11,16 @@ if [[ $commit != "$(git -C "$root" rev-parse HEAD)" ]]; then
 fi
 closest_origin_branch() {
 	local own closest=refs/remotes/origin/main fewest missing ref
-	own=$(git -C "$root" symbolic-ref -q --short HEAD) || own=
+	local -a started_later=(--no-contains HEAD)
+	own=refs/remotes/origin/$(git -C "$root" symbolic-ref -q --short HEAD) || true
+	! git -C "$root" rev-parse -q --verify "$own" >/dev/null || started_later+=(--no-contains "$own")
 	fewest=$(git -C "$root" rev-list --count "$closest..HEAD")
 	while read -r _ missing ref; do
-		if [[ $ref != "refs/remotes/origin/$own" ]] && ((missing < fewest)); then
+		if ((missing < fewest)); then
 			closest=$ref
 			fewest=$missing
 		fi
-	done < <(git -C "$root" for-each-ref --format='%(ahead-behind:HEAD) %(refname)' refs/remotes/origin)
+	done < <(git -C "$root" for-each-ref "${started_later[@]}" --format='%(ahead-behind:HEAD) %(refname)' refs/remotes/origin)
 	echo "$closest"
 }
 base=$(git -C "$root" merge-base HEAD "$(closest_origin_branch)")
