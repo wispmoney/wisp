@@ -14,7 +14,7 @@ The built-in bank CSV layouts are in `src/app/modules/file-import/parsers/tables
 
 Wisp's own transactions CSV, from "Export all data" and "Export this view", is a built-in layout too (`src/app/modules/file-import/parsers/tables/layouts/wisp-export.ts`), so an export imports into any account. Rows of an account without an IBAN go by the bank name `Wisp` and currency. Text cells a spreadsheet would run as formulas start with an apostrophe, which importing removes.
 
-Adding a bank's CSV export is a new entry in its country's file (`src/app/modules/file-import/parsers/tables/layouts/`) and a rewritten real file (`import-test-files.md`), not a new parser; unit tests fail until both exist and `BANK_LIST` names the layout. Write a parser only where columns can't describe the file.
+Adding a bank's CSV export is a new entry in its country's file (`src/app/modules/file-import/parsers/tables/layouts/`) and a file rewritten from a public export (`import-test-files.md`), not a new parser; unit tests fail until both exist and `BANK_LIST` names the layout. Write a parser only where columns can't describe the file.
 
 ## Columns and cells
 
