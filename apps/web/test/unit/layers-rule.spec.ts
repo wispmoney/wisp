@@ -50,6 +50,16 @@ ruleTester.run('layers/imports', layers.rules.imports, {
       code: `import {signed} from '@/features/dashboard/utils/format';\nimport {useGetBankBalanceTrend} from '@/features/dashboard/api/use-get-bank-balance-trend';`,
     },
     {
+      name: 'a helper in dashboard is placed as shared code',
+      filename: inSrc('features/dashboard/utils/format.ts'),
+      code: `import {formatCurrency} from '@/utils/format-currency';`,
+    },
+    {
+      name: 'a file in insights is placed as trends',
+      filename: inSrc('features/insights/components/category-page.tsx'),
+      code: `import {TrendsPage} from '@/features/trends/components/trends-page';`,
+    },
+    {
       name: 'a trends file reads insights, which holds trends today',
       filename: inSrc('features/trends/components/trends-page.tsx'),
       code: `import {CategoryPage} from '@/features/insights/components/category-page';`,

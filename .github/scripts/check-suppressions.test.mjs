@@ -65,9 +65,11 @@ test('an added entry is refused', () => {
   assert.match(output, /src\/other\.ts: design\/values 0 -> 2/);
 });
 
-test('a raised count is refused', () => {
+test('a raised count is refused, also when later commits follow it', () => {
   list({[OLD]: {'design/values': {count: 4}, 'layers/imports': {count: 1}}});
   commit('raise');
+  write('src/later.ts', 'export const later = 1;\n');
+  commit('later');
   const {ok, output} = check();
   assert.equal(ok, false);
   assert.match(output, /design\/values 3 -> 4/);
@@ -106,7 +108,9 @@ test('an entry for a deleted file is refused', () => {
 
 test('a new list is accepted when the base has none, except for files that are gone', () => {
   git('update-ref', 'refs/remotes/origin/redesign', 'main');
-  assert.equal(check().ok, true);
+  const {ok, output} = check();
+  assert.equal(ok, true);
+  assert.match(output, /no list to compare with/);
   list({'src/gone.ts': {'design/values': {count: 1}}});
   assert.equal(check().ok, false);
 });

@@ -54,7 +54,8 @@ process.chdir(WEB);
 
 const gone = Object.keys(current).filter((file) => !existsSync(file));
 const grown = [];
-if (succeeds('cat-file', '-e', `${base}:${LIST}`)) {
+const comparable = succeeds('cat-file', '-e', `${base}:${LIST}`);
+if (comparable) {
   const before = JSON.parse(git('show', `${base}:${LIST}`));
   const moved = movedFiles(base);
   for (const [file, rules] of Object.entries(current)) {
@@ -77,4 +78,9 @@ if (gone.length)
     `${LIST} lists files that are gone. Remove a deleted file's entry, or rename a moved file's entry to its new path:${lines(gone)}`,
   );
 if (problems.length) fail(problems.join('\n'));
-console.log(`check-suppressions: ${Object.keys(current).length} listed files, none added since ${git('rev-parse', '--short', base).trim()}`);
+const compared = git('rev-parse', '--short', base).trim();
+console.log(
+  comparable
+    ? `check-suppressions: nothing added to the list since ${compared}`
+    : `check-suppressions: ${compared} has no list to compare with`,
+);
