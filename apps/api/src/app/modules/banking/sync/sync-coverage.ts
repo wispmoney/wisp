@@ -1,5 +1,6 @@
+import {addDays, earlierDate, laterDate} from '@core/time/days';
+
 import {BANK_CONNECTION_PROVIDERS} from '../banking-sync.constants';
-import {addDays} from '../banking.utils';
 import type {EnableBankingTransaction, EnableBankingTransactionFetchOptions} from './enable-banking.types';
 
 export const INCREMENTAL_OVERLAP_DAYS = 7;
@@ -49,11 +50,11 @@ type CompleteTransactionFetch = {
 
 // Enable Banking: serves a `default` fetch from the date asked for or refuses it, and never says how far back a `longest` fetch served.
 export function extendSyncCoverage(previous: SyncCoverage | null, fetch: CompleteTransactionFetch): SyncCoverage {
-	const fetchFrom = minDate(coveredFrom(fetch), fetch.fetchedOn);
+	const fetchFrom = earlierDate(coveredFrom(fetch), fetch.fetchedOn);
 	if (!previous || fetchFrom > addDays(previous.through, 1)) return {from: fetchFrom, through: fetch.fetchedOn};
 	return {
-		from: minDate(previous.from, fetchFrom),
-		through: previous.through > fetch.fetchedOn ? previous.through : fetch.fetchedOn,
+		from: earlierDate(previous.from, fetchFrom),
+		through: laterDate(previous.through, fetch.fetchedOn),
 	};
 }
 
@@ -65,8 +66,4 @@ function coveredFrom({options, transactions, fetchedOn}: CompleteTransactionFetc
 		.reduce<string | null>((earliest, date) => (earliest === null || date < earliest ? date : earliest), null);
 	const afterEarliestRow = earliestRow === null ? fetchedOn : addDays(earliestRow, 1);
 	return options.dateFrom && options.dateFrom > afterEarliestRow ? options.dateFrom : afterEarliestRow;
-}
-
-function minDate(left: string, right: string): string {
-	return left < right ? left : right;
 }

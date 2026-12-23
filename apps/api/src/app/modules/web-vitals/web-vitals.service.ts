@@ -15,7 +15,7 @@ import {ConfigurationService} from '@core/config/config.service';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
-import {addDays} from '@modules/banking/banking.utils';
+import {addDays} from '@core/time/days';
 
 import {WebVitalSample} from './web-vital-sample.entity';
 import {

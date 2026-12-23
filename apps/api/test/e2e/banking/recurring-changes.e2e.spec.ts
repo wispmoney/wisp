@@ -1,7 +1,7 @@
 import type {RecurringChanges, TestBankAccountInput} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
-import {addDays} from '@modules/banking/banking.utils';
+import {addDays} from '@core/time/days';
 
 import {bankRow, named} from '../../utils/bank-rows';
 import {createOwner} from '../../utils/owner';

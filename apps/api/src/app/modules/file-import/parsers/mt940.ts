@@ -1,3 +1,4 @@
+import {daysApart} from '../../../core/time/days';
 import {normalizeIban} from '../../banking/own-transfer/iban';
 import {abnAmroMt940Entry, abnAmroMt940Iban, isAbnAmroMt940} from './abn-amro';
 import {isCalendarDate} from './dates';
@@ -17,7 +18,6 @@ const ENTRY = /^(\d{6})(\d{4}| {4})?(RC|RD|C|D)([A-Z])?(\d{1,15},\d*) ?([A-Z])([
 const SNIFF_LINES = 5;
 const NO_REFERENCE = 'NONREF';
 const MAX_ENTRY_DATE_DISTANCE_DAYS = 180;
-const DAY_MS = 86_400_000;
 const FIRST_TWO_DIGIT_YEAR = 1980;
 const ACCOUNT_COUNTRY = /^:25:\/?([A-Z]{2})\d{2}/m;
 /**
@@ -303,7 +303,7 @@ function nearestDate(monthDay: string, valueDate: string): string {
 	for (const year of [valueYear, valueYear - 1, valueYear + 1]) {
 		const date = `${year}-${monthDay.slice(0, 2)}-${monthDay.slice(2, 4)}`;
 		if (!isCalendarDate(date)) continue;
-		const distance = Math.abs(Date.parse(`${date}T00:00:00Z`) - Date.parse(`${valueDate}T00:00:00Z`)) / DAY_MS;
+		const distance = daysApart(date, valueDate);
 		if (distance <= MAX_ENTRY_DATE_DISTANCE_DAYS) return date;
 	}
 	throw new ParseRefusal('parse_failed');

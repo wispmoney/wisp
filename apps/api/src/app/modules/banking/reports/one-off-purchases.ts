@@ -1,4 +1,4 @@
-import {addDays} from '../banking.utils';
+import {addDays} from '@core/time/days';
 
 export const ONE_OFF_PERCENTILE = 0.95;
 const MIN_PURCHASES_FOR_BAR = 60;

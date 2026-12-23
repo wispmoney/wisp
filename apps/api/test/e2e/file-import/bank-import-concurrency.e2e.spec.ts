@@ -5,7 +5,7 @@ import {DataSource} from 'typeorm';
 
 import {REDIS} from '@core/redis/redis.constants';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
-import {addDays} from '@modules/banking/banking.utils';
+import {addDays} from '@core/time/days';
 import {BankingConnectionLockService} from '@modules/banking/sync/banking-connection-lock.service';
 
 import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, camt053} from '../../fixtures/statement-file.fixture';

@@ -4,11 +4,11 @@ import {createHash} from 'node:crypto';
 import {DataSource, EntityManager, IsNull, LessThanOrEqual, Not} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {Clock} from '@core/time/clock';
 import type {Account} from '@modules/account/account.entity';
 
 import type {BankAccount} from '../bank-account.entity';
-import {safeErrorName} from '../banking.utils';
 import {BankAccountKeptApart} from '../connections/bank-account-kept-apart.entity';
 import {
 	REFERENCE_KEPT_MS,

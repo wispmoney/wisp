@@ -12,6 +12,8 @@ import type {
 } from '@wisp/contracts';
 import {createHash} from 'node:crypto';
 
+import {addDays, daysBetween} from '@core/time/days';
+
 import {BANK_TRANSACTION_DIRECTIONS, type BankTransactionDirection} from '../bank-transaction-direction';
 import {parseMerchantKey} from '../categorization/bank-transaction-merchant-key';
 import {divideRounded, formatCents, medianCents} from '../reports/bank-transaction-summary';
@@ -183,7 +185,7 @@ export function atDate(entry: UndatedRecurringSeries, today: string): DetectedRe
 
 export function earlierPaymentDay(entry: Pick<UndatedRecurringSeries, 'cadence' | 'firstDate'>): string {
 	const {nominalDays, toleranceDays} = cadenceRule(entry.cadence);
-	return addDays(entry.firstDate, -(nominalDays + toleranceDays));
+	return addDays(entry.firstDate, -Math.round(nominalDays + toleranceDays));
 }
 
 export function expectedDatesThrough(entry: UndatedRecurringSeries, until: string): string[] {
@@ -199,7 +201,7 @@ export function expectedDatesBetween(entry: UndatedRecurringSeries, from: string
 	const skipped =
 		rule.months > 0
 			? Math.floor(((fromYear - year) * 12 + fromMonth - month) / rule.months) - 1
-			: Math.floor((Date.parse(from) - Date.parse(entry.nextExpectedDate)) / DAY_MS / rule.nominalDays);
+			: Math.floor(daysBetween(entry.nextExpectedDate, from) / rule.nominalDays);
 	for (let cycles = Math.max(0, skipped); ; cycles++) {
 		const date =
 			rule.months > 0
@@ -1305,10 +1307,6 @@ function anchorDate(year: number, monthIndex: number, anchorDay: number): string
 
 function byDateThenId(a: RecurringCandidate, b: RecurringCandidate): number {
 	return a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
-}
-
-function addDays(date: string, days: number): string {
-	return new Date(toDayNumber(date) * DAY_MS + Math.round(days) * DAY_MS).toISOString().slice(0, 10);
 }
 
 export function toDayNumber(date: string): number {

@@ -2,8 +2,8 @@ import {jest} from '@jest/globals';
 import type {BankTransaction as BankTransactionResponse} from '@wisp/contracts';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {addDays} from '@core/time/days';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
-import {addDays} from '@modules/banking/banking.utils';
 import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 
 import {

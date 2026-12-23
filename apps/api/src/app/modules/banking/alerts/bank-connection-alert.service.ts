@@ -7,13 +7,13 @@ import {DataSource, EntityManager, QueryDeepPartialEntity} from 'typeorm';
 import {ConfigurationService} from '@core/config/config.service';
 import {createWebUrl} from '@core/config/web-url';
 import {EmailService} from '@core/email/email.service';
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
 import {Account} from '@modules/account/account.entity';
 import {PushNotificationService} from '@modules/notifications/push-notification.service';
 
 import {BankConnection} from '../bank-connection.entity';
 import {BANK_CONNECTION_PROVIDERS, BANK_CONNECTION_STATUSES, BANK_SYNC_STATUSES} from '../banking-sync.constants';
-import {safeErrorName} from '../banking.utils';
 import {BankSyncRun} from '../sync/bank-sync-run.entity';
 import {
 	BANK_CONNECTION_ALERT_QUEUE,

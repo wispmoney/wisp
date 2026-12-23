@@ -1,6 +1,6 @@
 import {DataSource} from 'typeorm';
 
-import {addDays} from '@modules/banking/banking.utils';
+import {addDays} from '@core/time/days';
 import {RecurringSeriesHide} from '@modules/banking/recurring/recurring-series-hide.entity';
 
 import {getApp} from '../../setup/e2e.setup';

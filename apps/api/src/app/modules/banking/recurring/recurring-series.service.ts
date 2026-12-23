@@ -25,13 +25,14 @@ import {
 import {type EntityManager, Repository, type SelectQueryBuilder} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {invalidRequest} from '@core/errors/wisp.error';
+import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 
 import {type ReportingOwner, totalsCurrency} from '../amount-conversion/reporting-currency';
 import {sqlHiddenAccount, sqlPending} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
-import {addDays, safeErrorName} from '../banking.utils';
 import type {MerchantKind} from '../categorization/bank-transaction-categorization.types';
 import {recurringError} from '../errors/banking.error';
 import {MerchantLogoService} from '../merchant-logos/merchant-logo.service';

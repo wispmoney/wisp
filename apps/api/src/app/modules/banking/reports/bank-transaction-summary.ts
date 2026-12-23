@@ -1,6 +1,7 @@
 import {type BalanceTrendInterval, MAX_RANGE_PERIODS} from '@wisp/contracts';
 
-import {addDays} from '../banking.utils';
+import {addDays} from '@core/time/days';
+
 import {CALENDAR_MONTHS, type Calendar, calendarGrid} from './calendar';
 
 const DECIMAL_PATTERN = /^(-)?(\d+)(?:\.(\d{1,2}))?$/;

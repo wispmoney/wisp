@@ -3,10 +3,11 @@ import {InjectRepository} from '@nestjs/typeorm';
 import {BANK_TRANSACTION_CATEGORIES, type BankTransactionCategory, REUSABLE_MANUAL_CATEGORIES} from '@wisp/contracts';
 import {EntityManager, Repository, SelectQueryBuilder} from 'typeorm';
 
+import {safeErrorName} from '@core/errors/safe-error-name';
+
 import {CreditDebitIndicator, toBankTransactionDirection} from '../bank-transaction-direction';
 import {isPendingStatus} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
-import {safeErrorName} from '../banking.utils';
 import {createOwnerScopedQuery} from '../transactions/bank-transaction-filters';
 import {toHistoryNote} from './bank-transaction-categorization-input';
 import {

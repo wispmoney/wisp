@@ -36,7 +36,7 @@ const PLAIN_TEXT_OPTIONS: HtmlToTextOptions = {
 type TemplatedMail = {data: {template?: string; context?: object; html?: string; text?: string}};
 
 class EmailTemplateAdapter extends HandlebarsAdapter {
-	compile(mail: TemplatedMail, callback: (error?: Error) => void, mailerOptions: MailerOptions) {
+	override compile(mail: TemplatedMail, callback: (error?: Error) => void, mailerOptions: MailerOptions) {
 		super.compile(
 			mail,
 			(error?: Error) => {
