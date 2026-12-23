@@ -40,13 +40,13 @@ import {ZodValidationPipe} from '@core/validation/zod-validation.pipe';
 import {Account} from '@modules/account/account.entity';
 import {CurrentAccount} from '@modules/auth/decorators/current-user.decorator';
 
-import {BankImportLayoutService} from '../bank-import-layout.service';
 import {BankImportRefusalError} from '../bank-import-refusal.error';
-import {BankImportRequest, BankImportService} from '../bank-import.service';
-import {BankRequestService} from '../bank-request.service';
-import {ExistingImportActionsService} from '../existing-import-actions.service';
-import {BANK_IMPORT_MAPPING_FIELD, parseLayoutCorrection} from '../layout-correction';
-import {ACCOUNT_CHOICE_NEW, AccountChoices} from '../statement-placement.service';
+import {BankRequestService} from '../bank-requests/bank-request.service';
+import {BankImportRequest, BankImportService} from '../importing/bank-import.service';
+import {ExistingImportActionsService} from '../importing/existing-import-actions.service';
+import {ACCOUNT_CHOICE_NEW, AccountChoices} from '../importing/statement-placement.service';
+import {BankImportLayoutService} from '../saved-layouts/bank-import-layout.service';
+import {BANK_IMPORT_MAPPING_FIELD, parseLayoutCorrection} from '../saved-layouts/layout-correction';
 import {
 	BANK_IMPORT_ACCOUNT_CHOICES_FIELD,
 	BANK_IMPORT_ACCOUNT_FIELD,

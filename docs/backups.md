@@ -37,7 +37,7 @@ sudo systemctl start wisp-deploy-production.timer
 rm ~/backups/wisp/restore.dump
 ```
 
-Everything written after the snapshot is lost; the `wisp-pre-restore-*.dump` holds it until it is deleted by hand.
+Everything written after the snapshot is lost; the `wisp-pre-restore-*.dump` holds it. Delete that file by hand within 30 days: the privacy notice promises that backups are gone within 45 days, and the Storage Box's own snapshots already add about 10 to restic's 30.
 
 ## Rebuilding the server from Helsinki
 

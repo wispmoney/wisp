@@ -3,8 +3,8 @@ import {getRepositoryToken} from '@nestjs/typeorm';
 import {Repository} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {addDays} from '@core/time/days';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {addDays} from '@modules/banking/banking.utils';
 import {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
 

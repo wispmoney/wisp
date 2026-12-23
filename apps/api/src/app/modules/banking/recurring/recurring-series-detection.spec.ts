@@ -1,5 +1,6 @@
+import {addDays} from '@core/time/days';
+
 import {MAY_TO_OCT, isoMonth, monthly, payment} from '../../../../../test/fixtures/recurring-candidate.fixture';
-import {addDays} from '../banking.utils';
 import {
 	type RecurringCandidate,
 	atDate,

@@ -27,14 +27,17 @@ ruleTester.run('wisp/disable-reason', wisp.rules['disable-reason'], {
 ruleTester.run('wisp/module-boundaries', wisp.rules['module-boundaries'], {
 	valid: [
 		{
-			code: "import {normalizeIban} from '@modules/banking/own-transfer/iban';",
-			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
+			code: "import {normalizeIban} from '@modules/banking/bank-text/iban';",
+			filename: inApi('src/app/modules/file-import/parsers/formats/ofx.ts'),
 		},
-		{code: "import {checkedDate} from './dates';", filename: inApi('src/app/modules/file-import/parsers/ofx.ts')},
 		{
-			code: "import {normalizeIban} from '../../banking/own-transfer/iban';",
-			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
-			options: [{allow: ['src/app/modules/banking/own-transfer/iban']}],
+			code: "import {checkedDate} from '../values/dates';",
+			filename: inApi('src/app/modules/file-import/parsers/formats/ofx.ts'),
+		},
+		{
+			code: "import {normalizeIban} from '../../../banking/bank-text/iban';",
+			filename: inApi('src/app/modules/file-import/parsers/formats/ofx.ts'),
+			options: [{allow: ['src/app/modules/banking/bank-text/iban']}],
 		},
 		{
 			code: "import {BankAccount} from '../bank-account.entity';",
@@ -47,14 +50,14 @@ ruleTester.run('wisp/module-boundaries', wisp.rules['module-boundaries'], {
 	],
 	invalid: [
 		{
-			code: "import {normalizeIban} from '../../banking/own-transfer/iban';",
-			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
+			code: "import {normalizeIban} from '../../../banking/bank-text/iban';",
+			filename: inApi('src/app/modules/file-import/parsers/formats/ofx.ts'),
 			errors: [{messageId: 'alias', data: {module: 'banking'}}],
 		},
 		{
-			code: "import {BankAccount} from '../../banking/bank-account.entity';",
-			filename: inApi('src/app/modules/file-import/parsers/ofx.ts'),
-			options: [{allow: ['src/app/modules/banking/own-transfer/iban']}],
+			code: "import {BankAccount} from '../../../banking/bank-account.entity';",
+			filename: inApi('src/app/modules/file-import/parsers/formats/ofx.ts'),
+			options: [{allow: ['src/app/modules/banking/bank-text/iban']}],
 			errors: [{messageId: 'alias', data: {module: 'banking'}}],
 		},
 		{

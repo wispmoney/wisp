@@ -8,7 +8,8 @@ import {
 	type UsualPace,
 } from '@wisp/contracts';
 
-import {addDays} from '../banking.utils';
+import {addDays} from '@core/time/days';
+
 import {averageCents, formatCents, sumCents} from './bank-transaction-summary';
 import {type PeriodGrid, type PeriodStart, comparedLength, dayOfPeriod, periodEndIn, periodLength} from './calendar';
 import type {ComparedStarts} from './report-scope';

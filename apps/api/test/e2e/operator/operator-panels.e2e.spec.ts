@@ -1,6 +1,6 @@
 import {INestApplication} from '@nestjs/common';
 import {getRepositoryToken} from '@nestjs/typeorm';
-import type {OperatorAiSpend, OperatorBanks} from '@wisp/contracts';
+import type {BankRequestFileType, OperatorAiSpend, OperatorBanks} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 import {DataSource, Repository} from 'typeorm';
 
@@ -75,16 +75,22 @@ describe('Operator panels', () => {
 		const first = await account();
 		const second = await account();
 		const notCounted = await account(true);
-		const request = (accountId: string, bankName: string, country: string, createdAt: string) =>
+		const request = (
+			accountId: string,
+			bankName: string,
+			country: string,
+			createdAt: string,
+			fileTypes: BankRequestFileType[] = ['csv'],
+		) =>
 			dataSource.query(
 				`INSERT INTO bank_requests ("accountId", "bankName", "country", "fileTypes", "createdAt")
-				VALUES ($1, $2, $3, '["csv"]', $4)`,
-				[accountId, bankName, country, createdAt],
+				VALUES ($1, $2, $3, $4, $5)`,
+				[accountId, bankName, country, JSON.stringify(fileTypes), createdAt],
 			);
-		await request(first, 'Example  Bank', 'NL', '2026-03-01T09:00:00Z');
+		await request(first, 'Example  Bank', 'NL', '2026-03-01T09:00:00Z', ['pdf']);
 		await request(second, 'example bank', 'DE', '2026-03-02T09:00:00Z');
-		await request(first, 'Example Bank', 'NL', '2026-03-03T09:00:00Z');
-		await request(second, 'Other Example Bank', 'BE', '2026-03-04T09:00:00Z');
+		await request(first, 'Example Bank', 'NL', '2026-03-03T09:00:00Z', ['pdf']);
+		await request(second, 'Other Example Bank', 'BE', '2026-03-04T09:00:00Z', ['csv', 'pdf']);
 		await request(notCounted, 'Other Example Bank', 'FR', '2026-03-05T09:00:00Z');
 
 		const layout = (accountId: string, bankId: string | null, bankName: string) =>
@@ -111,8 +117,8 @@ describe('Operator panels', () => {
 		const {body} = await operator.get('/operator/banks').expect(200);
 		expect(body as OperatorBanks).toEqual({
 			requests: [
-				{bank: 'Example Bank', countries: ['DE', 'NL'], requests: 3, accounts: 2},
-				{bank: 'Other Example Bank', countries: ['BE'], requests: 1, accounts: 1},
+				{bank: 'Example Bank', countries: ['DE', 'NL'], requests: 3, accounts: 2, pdfOnlyAccounts: 1},
+				{bank: 'Other Example Bank', countries: ['BE'], requests: 1, accounts: 1, pdfOnlyAccounts: 0},
 			],
 			layouts: [
 				{bank: 'BoursoBank', layouts: 2, accounts: 2},

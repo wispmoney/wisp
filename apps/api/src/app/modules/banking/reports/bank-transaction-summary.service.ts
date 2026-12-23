@@ -36,14 +36,14 @@ import {Repository, SelectQueryBuilder} from 'typeorm';
 
 import {rawQuery} from '@core/database/raw-query';
 import {invalidRequest} from '@core/errors/wisp.error';
+import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 
-import {convertEcbAmountSql, newestEcbRatePairSql} from '../amount-conversion/bank-transaction-amount-conversion.utils';
+import {convertAmountSql, newestRatePairSql} from '../amount-conversion/bank-transaction-amount-conversion.utils';
 import {type ReportingOwner, totalsCurrency} from '../amount-conversion/reporting-currency';
 import {sqlHiddenAccount} from '../bank-transaction-row-rules';
 import {BankTransaction} from '../bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS, BANK_CONNECTION_STATUSES} from '../banking-sync.constants';
-import {addDays} from '../banking.utils';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {RecurringSeriesService} from '../recurring/recurring-series.service';
 import {
@@ -612,11 +612,11 @@ export class BankTransactionSummaryService {
 				CASE
 					WHEN NOT n."included" THEN NULL
 					WHEN n."currency" = $4::varchar THEN ROUND(n."amount", 2)
-					ELSE ${convertEcbAmountSql('n."amount"', 'rate."source"', 'rate."base"')}
+					ELSE ${convertAmountSql('n."amount"', 'rate."source"', 'rate."base"')}
 				END::text AS "balance",
 				CASE WHEN n."included" THEN ROUND(n."amount", 2) END::text AS "ownBalance"
 			FROM native n
-			LEFT JOIN LATERAL (${newestEcbRatePairSql('n."currency"', '$4::varchar', 'n."end"')}) rate ON TRUE
+			LEFT JOIN LATERAL (${newestRatePairSql('n."currency"', '$4::varchar', 'n."end"')}) rate ON TRUE
 			ORDER BY n."id"`,
 			[
 				accountId,

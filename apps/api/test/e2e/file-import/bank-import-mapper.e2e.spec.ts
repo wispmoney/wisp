@@ -1,7 +1,7 @@
 import type {BankImportLayoutProposal} from '@wisp/contracts';
 import TestAgent from 'supertest/lib/agent';
 
-import {LayoutMapperError} from '@modules/file-import/mapper/layout-mapper';
+import {LayoutMapperError} from '@modules/file-import/saved-layouts/mapper/layout-mapper';
 
 import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
 import {addBankAccount, importTables, missesOf} from '../../utils/bank-import-data';
@@ -68,6 +68,7 @@ describe('Bank import column mapper', () => {
 				dateFormat: 'DD.MM.YYYY',
 			},
 			dateCheck: null,
+			endCheck: null,
 			preview: {
 				rowCount: 4,
 				dateFrom: '2026-03-02',
@@ -404,7 +405,66 @@ describe('Bank import column mapper', () => {
 
 	it.each([
 		{
+			name: 'the last line left out',
+			closing: ['Total;-26.60'],
+			ends: {asProposed: 'lastLine', netAmount: 'lastLine'},
+			cut: ['Example Mar'],
+		},
+		{
+			name: 'an amount on the last line',
+			closing: [],
+			ends: {asProposed: 'lastAmount', netAmount: null},
+			cut: ['Example Market;04/03/2026;-9.00;-1'],
+		},
+	])(
+		'asks to check $name when no line break follows it, again after each correction, and refuses a later file cut there without a call',
+		async ({closing, ends, cut}) => {
+			const {id: ownerId, agent} = await createOwner();
+			const header = 'Text;Date;Net;Amount';
+			const rows = ['Example Shop;02/03/2026;-11.00;-12.50', 'Example Cafe;03/03/2026;-4.00;-4.10'];
+			const lines = [header, ...rows, 'Example Market;04/03/2026;-9.00;-10.00', ...closing];
+			const answer = {
+				...ANSWER.balance,
+				bookingDate: 1,
+				amount: {kind: 'signed' as const, column: 3},
+				thousandsSeparator: null,
+				balance: null,
+				description: [0],
+			};
+			const unended = Buffer.from(lines.join('\n'));
+			mapLayout.mockResolvedValueOnce(answer);
+
+			const proposed = await propose(agent, unended).expect(201);
+
+			expect(proposed.body).toMatchObject({endCheck: ends.asProposed, preview: {rowCount: 3}});
+			const {mapping} = proposed.body as BankImportLayoutProposal;
+			const amountIn = (column: number) => ({
+				...mapping,
+				columns: mapping.columns.map((entry) => (entry.field === 'amount' ? {...entry, column} : entry)),
+			});
+			const net = await correct(agent, proposed.body.id, unended, amountIn(3)).expect(200);
+			expect(net.body).toMatchObject({endCheck: ends.netAmount, preview: {totals: [{moneyOut: '24.00'}]}});
+			const amount = await correct(agent, proposed.body.id, unended, amountIn(4)).expect(200);
+			expect(amount.body).toMatchObject({endCheck: ends.asProposed, preview: {totals: [{moneyOut: '26.60'}]}});
+
+			const whole = Buffer.from([...lines, ''].join('\n'));
+			mapLayout.mockResolvedValueOnce(answer);
+			const ended = await propose(agent, whole).expect(201);
+			expect(ended.body).toMatchObject({endCheck: null, preview: {rowCount: 3}});
+			await confirm(agent, ended.body.id, {bankName: 'Example Bank', currency: 'EUR'}).expect(201);
+			expect((await importFiles(agent, [whole]).expect(201)).body).toMatchObject({rowsAdded: 3});
+			const refused = await importFiles(agent, [Buffer.from([header, ...rows, ...cut].join('\n'))]).expect(422);
+
+			expect(refused.body).toMatchObject({code: 'parse_failed', file: 1});
+			expect(mapLayout).toHaveBeenCalledTimes(2);
+			expect(await layoutTables().proposals.countBy({accountId: ownerId})).toBe(2);
+		},
+	);
+
+	it.each([
+		{
 			name: 'lines above the table look',
+			code: 'layout_not_mappable',
 			lines: [
 				'Date,Amount,Account,Note',
 				'2026-03-02,-12.50,NL91ABNA0417164300,Example Shop, Examplestad',
@@ -416,19 +476,43 @@ describe('Bank import column mapper', () => {
 		},
 		{
 			name: 'last line, cut short, looks',
+			code: 'layout_not_mappable',
 			lines: statementFile('gb/starling/csv-cut-last-line').toString('utf8').trimEnd().split('\n'),
 		},
-	])('refuses to work out the columns of a file whose $name like rows, without a call', async ({lines}) => {
-		const {id: ownerId, agent} = await createOwner();
-		const file = Buffer.from([...lines, ''].join('\n'));
-		expect((await importFiles(agent, [file]).expect(422)).body).toMatchObject({code: 'layout_unknown', file: 1});
+		{
+			name: 'last line, cut inside its date, looks',
+			code: 'parse_failed',
+			ending: '',
+			lines: ['Date;Text;Amount', '02/03/2026;Example Shop;-12.50', '03/03/2026;Example Cafe;-4.10', '04/03/'],
+		},
+		{
+			name: 'last line, cut after its date, looks',
+			code: 'parse_failed',
+			ending: '',
+			lines: [
+				'Date;Text;Amount',
+				'02/03/2026;Example Shop;-12.50',
+				'03/03/2026;Example Cafe;-4.10',
+				'04/03/2026;Exa',
+			],
+		},
+	])(
+		'refuses to work out the columns of a file whose $name like rows, without a call',
+		async ({code, lines, ending = '\n'}) => {
+			const {id: ownerId, agent} = await createOwner();
+			const file = Buffer.from(lines.join('\n') + ending);
+			expect((await importFiles(agent, [file]).expect(422)).body).toMatchObject({
+				code: 'layout_unknown',
+				file: 1,
+			});
 
-		const refused = await propose(agent, file).expect(422);
+			const refused = await propose(agent, file).expect(422);
 
-		expect(refused.body).toMatchObject({code: 'layout_not_mappable', file: 1});
-		expect(mapLayout).not.toHaveBeenCalled();
-		expect(await layoutTables().proposals.countBy({accountId: ownerId})).toBe(0);
-	});
+			expect(refused.body).toMatchObject({code, file: 1});
+			expect(mapLayout).not.toHaveBeenCalled();
+			expect(await layoutTables().proposals.countBy({accountId: ownerId})).toBe(0);
+		},
+	);
 
 	it.each([
 		{

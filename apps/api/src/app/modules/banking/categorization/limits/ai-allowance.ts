@@ -1,4 +1,4 @@
-import {addDays} from '../../banking.utils';
+import {addDays, daysBetween} from '@core/time/days';
 
 export type AiPlan = 'FREE' | 'SUBSCRIBER';
 
@@ -18,8 +18,4 @@ export function allowanceOn(stored: StoredAllowance, size: AllowanceSize, today:
 
 export function refillDateFor(position: number, size: AllowanceSize, today: string): string {
 	return addDays(today, Math.floor(position / size.dailyRefill) + 1);
-}
-
-function daysBetween(from: string, to: string): number {
-	return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }

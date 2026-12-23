@@ -800,7 +800,23 @@ export const BANK_LIST: readonly Bank[] = [
 				'Filter with the magnifier ("lupa") for the period you want, up to two years back.',
 				'Click the vertical-arrow icon and download as Excel. In the app: "Posición Global" (global position) > the account > "Filtros" (filters) > "Descargar" (download).',
 			],
-			file: 'Excel (.xlsx; an old .xls file is not read)',
+			file: 'Excel (.xls or .xlsx)',
+		},
+	},
+	{
+		id: 'abanca',
+		name: 'Abanca',
+		country: 'ES',
+		status: 'unverified',
+		layouts: [],
+		formats: [],
+		exportSteps: {
+			steps: [
+				'On a computer, log in to your "banca electrónica" (online banking). The mobile app exports Excel instead.',
+				'Open "Cuentas" (accounts).',
+				'Choose the period, and "Microsoft Money OFX" as the format, then download.',
+			],
+			file: 'Microsoft Money OFX',
 		},
 	},
 	{
@@ -883,7 +899,7 @@ export const BANK_LIST: readonly Bank[] = [
 
 /** What to look for at a bank the list does not name. */
 export const OTHER_BANK_EXPORT_TEXT =
-	'Look first for a download named CAMT (camt.053), MT940 or OFX: those are read most reliably. If your bank offers only CSV or Excel, choose CSV, or Excel saved as .xlsx; old .xls files are not read. Never choose PDF. In the website or app, open your account, then its transaction list, set the widest date range the bank allows, and look for a Download or Export button, usually above the list. If you cannot find one, search the help section for "export" or "download transactions".';
+	'Look first for a download named CAMT (camt.053), MT940 or OFX: those are read most reliably. If your bank offers only CSV or Excel, choose CSV if there is one. Excel files (.xls or .xlsx) are read too. Never choose PDF. In the website or app, open your account, then its transaction list, set the widest date range the bank allows, and look for a Download or Export button, usually above the list. If you cannot find one, search the help section for "export" or "download transactions".';
 
 /** The pick for a bank the list does not name ("Another bank"); no bank in `BANK_LIST` takes this id. */
 export const OTHER_BANK_ID = 'other';
@@ -903,6 +919,11 @@ export function isPickableBankId(id: string): boolean {
 /** The kinds of file a bank may offer, as a "Tell us your bank" request names them. */
 export const BANK_REQUEST_FILE_TYPES = ['csv', 'excel', 'camt', 'mt940', 'ofx', 'qif', 'pdf', 'other'] as const;
 export type BankRequestFileType = (typeof BANK_REQUEST_FILE_TYPES)[number];
+
+/** Whether a request says PDF is the only file the bank offers. */
+export function isPdfOnly(fileTypes: readonly BankRequestFileType[]): boolean {
+	return fileTypes.length === 1 && fileTypes[0] === 'pdf';
+}
 
 /** The longest bank name a request may carry. */
 export const BANK_REQUEST_MAX_NAME_LENGTH = 60;

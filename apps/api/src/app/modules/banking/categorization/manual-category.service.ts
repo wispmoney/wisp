@@ -3,10 +3,10 @@ import {InjectRepository} from '@nestjs/typeorm';
 import {type BankTransactionCategory, MAX_MANUAL_CATEGORY_FOLLOW_UP_TRANSACTIONS} from '@wisp/contracts';
 import {EntityManager, Repository, SelectQueryBuilder, UpdateQueryBuilder} from 'typeorm';
 
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {Clock} from '@core/time/clock';
 
 import {BankTransaction} from '../bank-transaction.entity';
-import {safeErrorName} from '../banking.utils';
 import {
 	type CorrectedCategoryRow,
 	type CorrectionSave,

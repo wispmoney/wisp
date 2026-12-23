@@ -87,18 +87,13 @@ export function normalizeBankCode(value: string): string {
 	return value.trim().toUpperCase();
 }
 
+export function normalizeBankTransactionText(value: string | null | undefined): string | null {
+	const normalizedValue = value?.replace(/\s+/g, ' ').trim();
+	return normalizedValue || null;
+}
+
 export function truncate(value: string | null | undefined, length: number): string | null {
 	return value ? value.slice(0, length) : null;
-}
-
-export function safeErrorName(error: unknown): string {
-	return error instanceof Error && error.name.length > 0 ? error.name : 'UnknownError';
-}
-
-export function addDays(date: string, days: number): string {
-	const value = new Date(`${date}T00:00:00.000Z`);
-	value.setUTCDate(value.getUTCDate() + days);
-	return value.toISOString().slice(0, 10);
 }
 
 export function toDateOnly(value: Date | string | undefined): string | null {

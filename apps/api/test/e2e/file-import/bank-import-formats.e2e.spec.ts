@@ -43,7 +43,7 @@ describe('Bank import formats', () => {
 			format: 'camt053',
 			rowsAdded: 8,
 		});
-		// apps/api/docs/file-import-formats.md, "Statement file formats": an ABN AMRO MT940 entry without an entry date is booked on the statement's date.
+		// apps/api/docs/file-import-formats.md, "MT940": an ABN AMRO MT940 entry without an entry date is booked on the statement's date.
 		for (const [file, format, dateFrom] of [
 			[TXT_FILE, 'abnAmroTxt', '2026-03-01'],
 			[MT940_FILE, 'mt940', '2026-03-02'],

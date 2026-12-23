@@ -1,0 +1,23 @@
+{
+	"bank": "caixabank",
+	"format": "xls",
+	"exportYear": "2022",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/hansv/auto-sheet",
+			"commit": "29f862ed9952362f7e08c3aba303ce7011c882ca",
+			"path": "test-files/bank-2.xls"
+		},
+		{
+			"link": "https://github.com/gutisg/despeses",
+			"commit": "87594f0bc411f92ca414646bf392b071fddbc8bf",
+			"path": "backend/app/parsers/caixabank_xls.py"
+		}
+	],
+	"licence": "MIT; none stated for the second (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The short export: the account's IBAN in the title line, newest row first, dates as day numbers, two equal payments on one day. Written by LibreOffice from invented rows."
+}

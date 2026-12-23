@@ -7,7 +7,7 @@ import {
 	END_OF_CENTRAL_DIRECTORY,
 	LOCAL_FILE_HEADER,
 	UTF8_NAME_FLAG,
-} from '@modules/file-import/parsers/zip-format';
+} from '@modules/file-import/parsers/containers/zip-format';
 
 const deflate = promisify(deflateRaw);
 const VERSION = 20;

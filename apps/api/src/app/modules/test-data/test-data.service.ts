@@ -34,7 +34,7 @@ import {
 	AccountHistoryWriterService,
 } from '@modules/banking/transactions/account-history-writer.service';
 import {BankTransactionService} from '@modules/banking/transactions/bank-transaction.service';
-import {BankImport} from '@modules/file-import/bank-import.entity';
+import {BankImport} from '@modules/file-import/importing/bank-import.entity';
 
 import {BankingFixtures} from '../../../../scripts/seed-data/banking-fixtures';
 

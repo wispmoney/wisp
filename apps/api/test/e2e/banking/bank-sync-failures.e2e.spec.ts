@@ -2,7 +2,7 @@ import {jest} from '@jest/globals';
 import {Logger} from '@nestjs/common';
 import {In} from 'typeorm';
 
-import {addDays} from '@modules/banking/banking.utils';
+import {addDays} from '@core/time/days';
 import {BankSyncCapabilityService} from '@modules/banking/connections/bank-sync-capability.service';
 import {BankingSyncService} from '@modules/banking/sync/banking-sync.service';
 import {EnableBankingClientError} from '@modules/banking/sync/enable-banking.client';
@@ -22,7 +22,7 @@ import {
 import {BankingRepositories, bankingRepositories} from '../../utils/banking-repositories';
 import {fetchedTransactions} from '../../utils/banking-utils';
 import {storeBankData} from '../../utils/owner';
-import {onSyncLeaseRequest} from '../../utils/sync-lease';
+import {onSyncLeaseRequest, syncLeaseHeld} from '../../utils/sync-lease';
 
 enableBankProviderHttpE2e();
 
@@ -121,11 +121,17 @@ describe('Bank sync failures and retries', () => {
 	it('schedules a retry when the accounts cannot be loaded after the run is claimed', async () => {
 		const {connection} = await connectBank(provider);
 		jest.spyOn(accountRows, 'find').mockRejectedValueOnce(new Error('database read failed'));
+		const warn = jest.spyOn(Logger.prototype, 'warn');
 
 		await expect(synchronizeDue(connection.id)).rejects.toMatchObject({
 			status: 500,
 			message: "Couldn't save this sync.",
 		});
+		expect(warn).toHaveBeenCalledWith(
+			expect.stringMatching(
+				new RegExp(`^Bank synchronization for connection ${connection.id} could not finish: Error\\n`),
+			),
+		);
 
 		const saved = await connectionRows.findOneByOrFail({id: connection.id});
 		expect(saved).toMatchObject({
@@ -136,6 +142,20 @@ describe('Bank sync failures and retries', () => {
 		});
 		expect(saved.nextSyncAt!.getTime()).toBeGreaterThan(Date.now());
 		expect(provider.getSessionAccounts).not.toHaveBeenCalled();
+	});
+
+	it('answers with the sync error when the failure itself cannot be recorded', async () => {
+		const {connection} = await connectBank(provider);
+		jest.spyOn(accountRows, 'find').mockImplementationOnce(async () => {
+			jest.spyOn(connectionRows, 'findOne').mockRejectedValueOnce(new TypeError('database still down'));
+			throw new Error('database read failed');
+		});
+		const warn = jest.spyOn(Logger.prototype, 'warn');
+
+		await expect(synchronizeDue(connection.id)).rejects.toMatchObject({status: 500, code: 'sync_not_saved'});
+
+		expect(warn).toHaveBeenCalledWith('Bank synchronization failure could not be recorded: TypeError');
+		expect(await syncLeaseHeld(connection.id)).toBe(false);
 	});
 
 	it('waits out a rate limit on the session check without asking for any account', async () => {
@@ -527,6 +547,7 @@ describe('Bank sync failures and retries', () => {
 		const unlabelled = {ownTransferEvidence: null, ownTransferCounterpartId: null};
 		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the route labels what it stores, so the labels a refresh still owes are cleared here.
 		await transactionRows.update(legIds, unlabelled);
+		const warn = jest.spyOn(Logger.prototype, 'warn');
 
 		await expect(synchronizeDue(connection.id)).rejects.toMatchObject({
 			status: 500,
@@ -538,6 +559,14 @@ describe('Bank sync failures and retries', () => {
 		expect(await balanceRows.count({where: {bankAccountId: bankAccount.id}})).toBe(0);
 		expect(await transactionRows.count({where: {bankAccountId: bankAccount.id}})).toBe(0);
 		expect(await syncRuns.count({where: {bankConnection: {id: connection.id}}})).toBe(1);
+		const {id: runId} = await syncRuns.findOneByOrFail({bankConnection: {id: connection.id}});
+		expect(warn).toHaveBeenCalledWith(
+			expect.stringMatching(
+				new RegExp(
+					`^Bank synchronization run ${runId} for connection ${connection.id} could not finish: QueryFailedError\\n`,
+				),
+			),
+		);
 		expect(await syncRuns.findOne({where: {bankConnection: {id: connection.id}}})).toMatchObject({
 			status: 'FAILED',
 			failures: [

@@ -34,6 +34,7 @@ describe('matchTransactions', () => {
 			[
 				incoming({reference: 'REF-1', bookingDate: '2026-03-05', valueDate: null}),
 				incoming({reference: 'REF-2', bookingDate: '2026-04-02', valueDate: null}),
+				incoming({amount: '-20.00', reference: 'REF-3', bookingDate: '2026-03-02', valueDate: null}),
 			],
 			[
 				existing('same-day', {bookingDate: '2026-03-05'}),
@@ -41,10 +42,15 @@ describe('matchTransactions', () => {
 				existing('referenced', {reference: 'REF-1', bookingDate: '2026-03-02'}),
 				existing('a-month-earlier', {reference: 'REF-1', bookingDate: '2026-02-02', source: 'import-2'}),
 				existing('last-month', {reference: 'REF-2', bookingDate: '2026-03-02'}),
+				existing('next-month', {amount: '-20.00', reference: 'REF-3', bookingDate: '2026-04-02'}),
 			],
 		);
 
-		expect(outcomes).toEqual([{kind: 'matched', existingId: 'referenced', step: 'reference'}, {kind: 'new'}]);
+		expect(outcomes).toEqual([
+			{kind: 'matched', existingId: 'referenced', step: 'reference'},
+			{kind: 'new'},
+			{kind: 'new'},
+		]);
 	});
 
 	it('takes no identity from a placeholder reference or one that more than one row of its own source carries', () => {
@@ -178,13 +184,25 @@ describe('matchTransactions', () => {
 		expect(outcomes).toEqual([{kind: 'matched', existingId: 'booked', step: 'sameDay'}]);
 	});
 
-	it('matches the one candidate within three days, and nothing four days away', () => {
+	it('matches the one candidate within three days, and nothing four days before or after', () => {
 		const outcomes = matchTransactions(
-			[incoming({bookingDate: '2026-03-05'}), incoming({amount: '-7.00', bookingDate: '2026-03-06'})],
-			[existing('three-days', {}), existing('four-days', {amount: '-7.00'})],
+			[
+				incoming({bookingDate: '2026-03-05'}),
+				incoming({amount: '-7.00', bookingDate: '2026-03-06'}),
+				incoming({amount: '-8.00'}),
+			],
+			[
+				existing('three-days', {}),
+				existing('four-days-before', {amount: '-7.00'}),
+				existing('four-days-after', {amount: '-8.00', bookingDate: '2026-03-06'}),
+			],
 		);
 
-		expect(outcomes).toEqual([{kind: 'matched', existingId: 'three-days', step: 'nearby'}, {kind: 'new'}]);
+		expect(outcomes).toEqual([
+			{kind: 'matched', existingId: 'three-days', step: 'nearby'},
+			{kind: 'new'},
+			{kind: 'new'},
+		]);
 	});
 
 	it('holds a row with two candidates as doubtful, and a row whose only candidate another row shares', () => {

@@ -5,13 +5,13 @@ import TestAgent from 'supertest/lib/agent';
 import {bicBankIdentity} from '@modules/banking/bank-identity';
 import {AccountHistoryWriterService} from '@modules/banking/transactions/account-history-writer.service';
 import {BankImportRefusalError} from '@modules/file-import/bank-import-refusal.error';
-import {NormalizedRow, NormalizedStatement} from '@modules/file-import/parsers/parse-result';
 import {
 	ACCOUNT_CHOICE_NEW,
 	ParsedStatements,
 	PlacementRequest,
 	StatementPlacementService,
-} from '@modules/file-import/statement-placement.service';
+} from '@modules/file-import/importing/statement-placement.service';
+import {NormalizedRow, NormalizedStatement} from '@modules/file-import/parsers/parse-result';
 
 import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN, exampleNlIban} from '../../fixtures/statement-file.fixture';
 import {getApp} from '../../setup/e2e.setup';

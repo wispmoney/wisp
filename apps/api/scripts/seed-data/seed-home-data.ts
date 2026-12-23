@@ -4,7 +4,7 @@ import {Repository} from 'typeorm';
 
 import {Account} from '@modules/account/account.entity';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
-import {BankImport} from '@modules/file-import/bank-import.entity';
+import {BankImport} from '@modules/file-import/importing/bank-import.entity';
 
 import {BankingFixtures, bookedRow} from './banking-fixtures';
 import {confirmSeededEuroAccount} from './seed-accounts';

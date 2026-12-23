@@ -5,6 +5,7 @@ import {DataSource, EntitySubscriberInterface} from 'typeorm';
 
 import {BankAccount} from '@modules/banking/bank-account.entity';
 
+import {PASSWORD_PROTECTED_XLS} from '../../fixtures/old-excel.fixture';
 import {EXAMPLE_IBAN, camt053, createZip, exampleNlIban} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
 import {
@@ -480,12 +481,12 @@ describe('Bank imports', () => {
 			file: 2,
 		},
 		{
-			name: 'an old binary Excel file',
-			files: () => [Buffer.concat([Buffer.from('d0cf11e0a1b11ae1', 'hex'), Buffer.alloc(504)])],
+			name: 'an old Excel file protected with a password',
+			files: () => [PASSWORD_PROTECTED_XLS],
 			status: 415,
 			code: 'legacy_xls_not_supported',
 			message:
-				"Old Excel files aren't supported. Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead. Nothing was imported.",
+				"Can't open this file. It is protected with a password, was made with a very old version of Excel or isn't an Excel file. Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead. Nothing was imported.",
 			file: 1,
 		},
 		{

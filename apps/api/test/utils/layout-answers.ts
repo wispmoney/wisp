@@ -1,4 +1,4 @@
-import {LayoutAnswer} from '@modules/file-import/mapper/layout-mapper.contract';
+import {LayoutAnswer} from '@modules/file-import/saved-layouts/mapper/layout-mapper.contract';
 
 import {createWorkbook} from '../fixtures/statement-file.fixture';
 import {statementFile} from './import-files';
@@ -6,12 +6,21 @@ import {statementFile} from './import-files';
 export const DEBIT_CREDIT_CSV = statementFile('any-bank/csv-debit-credit');
 export const BALANCE_CSV = statementFile('any-bank/csv-balance-column');
 export const HEADERLESS_CSV = statementFile('any-bank/csv-headerless');
+export const TYPOGRAPHIC_MINUS_WORKBOOK = statementFile('es/santander-es/xlsx-typographic-minus');
 export const WORKBOOK = createWorkbook([
 	['Example statement'],
 	['Date', 'Details', 'Amount'],
 	[46083, 'Example Shop', -12.5],
 	[46084, 'Example Employer', 2500],
 ]);
+export const WEB_PAGE_TABLE = statementFile('es/openbank/html-table');
+export const OLD_EXCEL = {
+	caixabankShort: statementFile('es/caixabank/xls-short'),
+	caixabankDetailed: statementFile('es/caixabank/xls-detailed'),
+	sabadell: statementFile('es/sabadell/xls'),
+	bankinterCard: statementFile('es/bankinter/xls-card'),
+	splitText: statementFile('any-bank/xls-split-text'),
+};
 export const CARD_CSV = Buffer.from(
 	[
 		'Date,Merchant,Details,Amount',
@@ -47,9 +56,120 @@ export function accountNamesFile(names: readonly string[]): Buffer {
 }
 
 export const ANSWER: Record<
-	'debitCredit' | 'balance' | 'headerless' | 'workbook' | 'accountNames' | 'card' | 'settlement',
+	| 'debitCredit'
+	| 'balance'
+	| 'headerless'
+	| 'workbook'
+	| 'webPageTable'
+	| 'accountNames'
+	| 'card'
+	| 'settlement'
+	| 'typographicMinus'
+	| keyof typeof OLD_EXCEL,
 	LayoutAnswer
 > = {
+	caixabankShort: {
+		bankName: null,
+		dateFormat: 'DD/MM/YYYY',
+		bookingDate: 0,
+		valueDate: 1,
+		transactionDate: null,
+		pending: null,
+		amount: {kind: 'signed', column: 4},
+		decimalMark: '.',
+		thousandsSeparator: null,
+		currency: null,
+		balance: {column: 5, when: 'after'},
+		counterpartyName: null,
+		counterpartyAccount: null,
+		description: [2, 3],
+		account: {line: 0},
+	},
+	caixabankDetailed: {
+		bankName: null,
+		dateFormat: 'DD/MM/YYYY',
+		bookingDate: 3,
+		valueDate: 4,
+		transactionDate: null,
+		pending: null,
+		amount: {kind: 'debitCredit', moneyOutColumn: 6, moneyInColumn: 5},
+		decimalMark: '.',
+		thousandsSeparator: null,
+		currency: {column: 2},
+		balance: {column: 7, when: 'after'},
+		counterpartyName: null,
+		counterpartyAccount: null,
+		description: [13, 14, 15],
+		account: {column: 0},
+	},
+	sabadell: {
+		bankName: null,
+		dateFormat: 'DD/MM/YYYY',
+		bookingDate: 0,
+		valueDate: 2,
+		transactionDate: null,
+		pending: null,
+		amount: {kind: 'signed', column: 3},
+		decimalMark: '.',
+		thousandsSeparator: null,
+		currency: null,
+		balance: {column: 4, when: 'after'},
+		counterpartyName: null,
+		counterpartyAccount: null,
+		description: [1],
+		account: {line: 2},
+	},
+	bankinterCard: {
+		bankName: null,
+		dateFormat: 'DD/MM/YYYY',
+		bookingDate: 0,
+		valueDate: null,
+		transactionDate: null,
+		pending: null,
+		amount: {kind: 'signed', column: 2},
+		decimalMark: '.',
+		thousandsSeparator: null,
+		currency: null,
+		balance: null,
+		counterpartyName: null,
+		counterpartyAccount: null,
+		description: [1],
+		account: null,
+	},
+	splitText: {
+		bankName: null,
+		dateFormat: 'DD/MM/YYYY',
+		bookingDate: 0,
+		valueDate: null,
+		transactionDate: null,
+		pending: null,
+		amount: {kind: 'signed', column: 2},
+		decimalMark: '.',
+		thousandsSeparator: null,
+		currency: null,
+		balance: null,
+		counterpartyName: null,
+		counterpartyAccount: null,
+		description: [1],
+		account: null,
+	},
+	typographicMinus: {
+		bankName: null,
+		dateFormat: 'DD/MM/YYYY',
+		bookingDate: 0,
+		valueDate: 1,
+		transactionDate: null,
+		pending: null,
+		amount: {kind: 'signed', column: 3},
+		decimalMark: ',',
+		thousandsSeparator: '.',
+		currency: {column: 5},
+		balance: {column: 4, when: 'after'},
+		counterpartyName: null,
+		counterpartyAccount: null,
+		description: [2],
+		account: {line: 1},
+	},
 	settlement: {
 		bankName: null,
 		dateFormat: 'DD/MM/YYYY',
@@ -167,6 +287,23 @@ export const ANSWER: Record<
 		counterpartyName: null,
 		counterpartyAccount: null,
 		description: [1],
+		account: null,
+	},
+	webPageTable: {
+		bankName: 'Openbank',
+		dateFormat: 'DD/MM/YYYY',
+		bookingDate: 1,
+		valueDate: 3,
+		transactionDate: null,
+		pending: null,
+		amount: {kind: 'signed', column: 7},
+		decimalMark: ',',
+		thousandsSeparator: '.',
+		currency: null,
+		balance: {column: 9, when: 'after'},
+		counterpartyName: null,
+		counterpartyAccount: null,
+		description: [5],
 		account: null,
 	},
 };

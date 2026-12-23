@@ -1,9 +1,9 @@
-import {CsvLayout, validateCsvLayout} from '../parsers/csv-layout';
-import {readCsvLayout} from '../parsers/csv-layout-reader';
 import {isPdf, parseFile} from '../parsers/parse-file';
 import {MAX_FILE_BYTES, MAX_ROWS_PER_DROP} from '../parsers/parse-limits';
 import {ParseRefusal} from '../parsers/parse-result';
-import {sampleTable} from '../parsers/table-sample';
+import {CsvLayout, validateCsvLayout} from '../parsers/tables/csv-layout';
+import {readCsvLayout} from '../parsers/tables/csv-layout-reader';
+import {sampleTable} from '../parsers/tables/table-sample';
 import {MAX_REQUEST_BYTES, ParseChildOutput, ParseChildRequest} from './parse-runner.protocol';
 
 export async function runParseChild(input: AsyncIterable<Buffer>): Promise<ParseChildOutput> {
@@ -39,7 +39,7 @@ export async function runParseChild(input: AsyncIterable<Buffer>): Promise<Parse
 			if (read.statements.reduce((rows, statement) => rows + statement.rows.length, 0) > MAX_ROWS_PER_DROP) {
 				return {ok: false, code: 'too_many_rows'};
 			}
-			return {ok: true, statements: read.statements, dateCheck: read.dateCheck};
+			return {ok: true, statements: read.statements, dateCheck: read.dateCheck, endsInAmount: read.endsInAmount};
 		}
 		if (request?.mode === 'parse' && Array.isArray(request.layouts)) {
 			const owned = request.layouts.flatMap((value): CsvLayout[] => {

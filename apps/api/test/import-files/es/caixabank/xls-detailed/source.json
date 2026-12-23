@@ -1,0 +1,18 @@
+{
+	"bank": "caixabank",
+	"format": "xls",
+	"exportYear": null,
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/juanmaaf/Fullscope",
+			"commit": "52747c0259e4a1e9a4184c98a8bcf2053e33072c",
+			"path": "backend/fullscope/imports/caixabank.py"
+		}
+	],
+	"licence": "AGPL-3.0 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The detailed export as an importer's code describes it, not a file seen from the bank: 23 columns, the account on every row, dates as text, money in, money out and balances without a sign in columns of their own. Written by LibreOffice from invented rows."
+}

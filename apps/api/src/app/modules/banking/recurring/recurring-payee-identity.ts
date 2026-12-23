@@ -1,7 +1,9 @@
 import {createHash} from 'node:crypto';
 
+import {extractCardMerchantName} from '../bank-text/abn-amro';
+import {extractStructuredCounterpartyName, parseSepaDescriptionIban} from '../bank-text/dutch-sepa';
+import {normalizeIban} from '../bank-text/iban';
 import {BANK_TRANSACTION_DIRECTIONS, type BankTransactionDirection} from '../bank-transaction-direction';
-import {extractCardMerchantName, extractStructuredCounterpartyName} from '../bank-transaction-display';
 import {BANK_TRANSACTION_TYPES} from '../bank-transaction-type';
 import type {MerchantKind} from '../categorization/bank-transaction-categorization.types';
 import {
@@ -10,7 +12,6 @@ import {
 	isTransferDescriptionMerchantKey,
 	parseMerchantKey,
 } from '../categorization/bank-transaction-merchant-key';
-import {normalizeIban, parseSepaDescriptionIban} from '../own-transfer/iban';
 import {type RecurringCandidate, foldName, isPersonTransferCategory} from './recurring-series-detection';
 
 export type RecurringEvidence = RecurringCandidate & {
@@ -34,6 +35,8 @@ type PayeeNode = {
 	transferPerson: boolean;
 };
 
+// apps/api/docs/recurring-detection.md, "When two names are one merchant": only the bank's own evidence links two
+// names.
 export function inferRecurringIdentities(rows: readonly RecurringEvidence[]): RecurringCandidate[] {
 	const nodes = new Map<string, PayeeNode>();
 	for (const row of rows) {

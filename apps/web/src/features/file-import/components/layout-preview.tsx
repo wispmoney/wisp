@@ -4,10 +4,12 @@ import {
   type BankImportLayoutPreviewRow,
   type BankImportLayoutProposal,
 } from '@wisp/contracts';
-import {CalendarCheck, FileText} from 'lucide-react';
+import {CalendarCheck, FileText, FileWarning} from 'lucide-react';
 import {useId} from 'react';
 
 import {CurrencyAmount} from '@/components/shared/currency-amount';
+import {PickerOverlay} from '@/components/shared/picker-overlay';
+import {PickerTrigger} from '@/components/shared/picker-trigger';
 import {ResponsiveSelect} from '@/components/shared/responsive-select';
 import {LoadErrorState} from '@/components/shared/state-message';
 import {Alert, AlertDescription} from '@/components/ui/alert';
@@ -15,11 +17,20 @@ import {FieldError} from '@/components/ui/field-error';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
 import {formatBankTransactionCompactDate} from '@/features/banking/utils/formatters';
+import {useReportingCurrency} from '@/features/reporting-currency/api/use-reporting-currency';
+import {CurrencyList} from '@/features/reporting-currency/components/currency-list';
+import {currencyLabel} from '@/features/reporting-currency/utils/currency-names';
 import {getCurrencyFormatter} from '@/utils/format-currency';
 
 import {formatCount, formatDateRange, plural} from '../utils/import-format';
 import {IMPORT_TILE} from '../utils/import-tile';
-import {OTHER_BANK, dateCheckCopy, mappingInWords, previewRowTitle} from '../utils/layout-mapping';
+import {
+  END_CHECK_COPY,
+  OTHER_BANK,
+  dateCheckCopy,
+  mappingInWords,
+  previewRowTitle,
+} from '../utils/layout-mapping';
 
 const ROW = 'grid min-h-15 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-2';
 
@@ -46,13 +57,14 @@ export function LayoutPreview({
   onCurrency: (value: string) => void;
   disabled: boolean;
 }) {
-  const {preview, mapping, dateCheck, currencyNeeded} = proposal;
+  const {preview, mapping, dateCheck, endCheck, currencyNeeded} = proposal;
   const bankField = useId();
   const otherBankField = useId();
   const failed = typeof banks !== 'string' && 'error' in banks ? banks : null;
   const listed = typeof banks === 'string' || failed ? [] : (banks as readonly string[]);
   const currencyField = useId();
   const bankHint = useId();
+  const {data: settings} = useReportingCurrency();
   let bankShown: string | undefined;
   if (banks === 'pending') bankShown = 'Loading your banks…';
   else if (!bankChoice) bankShown = 'Choose a bank';
@@ -73,6 +85,13 @@ export function LayoutPreview({
             {dateCheckCopy(dateCheck)}. Check this matches your bank&apos;s statement before you
             continue.
           </AlertDescription>
+        </Alert>
+      )}
+
+      {endCheck && (
+        <Alert variant='warning' role='note' aria-label='End of file check'>
+          <FileWarning aria-hidden='true' />
+          <AlertDescription>{END_CHECK_COPY[endCheck]}</AlertDescription>
         </Alert>
       )}
 
@@ -136,17 +155,35 @@ export function LayoutPreview({
         {currencyNeeded && (
           <div className='grid gap-1.5'>
             <Label htmlFor={currencyField}>Currency</Label>
-            <ResponsiveSelect
-              id={currencyField}
+            <PickerOverlay
               title='Currency'
-              description='The currency of the amounts in this file'
-              value={currency}
-              options={[...new Set([...BANK_IMPORT_CURRENCIES, proposal.defaultCurrency])]
-                .sort()
-                .map((code) => ({value: code, label: code}))}
-              onValueChange={onCurrency}
-              disabled={disabled}
-            />
+              description='The currency of the amounts in this file.'
+              trigger={(open) => (
+                <PickerTrigger
+                  id={currencyField}
+                  variant='outline'
+                  aria-expanded={open}
+                  busy={disabled}
+                >
+                  <span className='min-w-0 truncate'>{currencyLabel(currency)}</span>
+                </PickerTrigger>
+              )}
+            >
+              {(close) => (
+                <CurrencyList
+                  searchClassName='-mx-3'
+                  settings={{
+                    options: [...new Set([...BANK_IMPORT_CURRENCIES, proposal.defaultCurrency])],
+                    connectedCurrencies: settings?.connectedCurrencies ?? [],
+                  }}
+                  value={currency}
+                  onSelect={(code) => {
+                    close();
+                    onCurrency(code);
+                  }}
+                />
+              )}
+            </PickerOverlay>
             <p className='text-body-small text-muted-foreground'>The file doesn&apos;t say.</p>
           </div>
         )}

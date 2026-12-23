@@ -11,9 +11,9 @@ import {AiUsageRecord} from '@core/anthropic/ai-usage-record.entity';
 import {ConfigurationService} from '@core/config/config.service';
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
 import {Clock} from '@core/time/clock';
+import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {addDays} from '@modules/banking/banking.utils';
 import {BankTransactionCategorizationProviderError} from '@modules/banking/categorization/bank-transaction-categorization.provider';
 import type {
 	BankTransactionCategorizationInput,

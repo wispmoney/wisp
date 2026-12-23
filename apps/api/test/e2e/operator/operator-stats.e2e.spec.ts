@@ -9,7 +9,7 @@ import {Repository} from 'typeorm';
 
 import {Clock} from '@core/time/clock';
 import {Account} from '@modules/account/account.entity';
-import {BankImport} from '@modules/file-import/bank-import.entity';
+import {BankImport} from '@modules/file-import/importing/bank-import.entity';
 
 import {camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp, loginAgent, webOrigin} from '../../setup/e2e.setup';

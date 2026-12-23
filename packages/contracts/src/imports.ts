@@ -1,6 +1,7 @@
 import {z} from 'zod';
 
 import {ECB_CURRENCIES} from './ecb-currencies.js';
+import {FRANKFURTER_CURRENCIES} from './frankfurter-currencies.js';
 import {type ErrorCopy, type ErrorResponse, errorMessage, errorMessages} from './errors.js';
 import {characterText} from './request-fields.js';
 
@@ -33,7 +34,10 @@ export const BANK_IMPORT_ERROR_CODES = [
 	 * columns can be worked out (`POST /bank-imports/layout-proposals`) when `BankImportList.mapper` is on.
 	 */
 	'layout_unknown',
-	/** An old binary Excel (`.xls`) file: the owner picks another export of the same data. */
+	/**
+	 * An Office file Wisp can't open: protected with a password, older than Excel 97, or no workbook. The owner downloads
+	 * the same data as a file Wisp reads.
+	 */
 	'legacy_xls_not_supported',
 	/** A PDF statement: the owner downloads the same data as a file Wisp reads. */
 	'pdf_not_supported',
@@ -508,6 +512,12 @@ export type BankImportLayoutProposal = {
 	mapping: BankImportLayoutMapping;
 	/** When every date reads day first as well as month first: one date as written and as read, for the owner to check. */
 	dateCheck: {written: string; date: string} | null;
+	/**
+	 * When no line break follows the file's last line, which a file that lost its end shows too, what the owner should
+	 * check: `lastLine` when that line isn't read as a transaction, `lastAmount` when it is and ends in its amount or
+	 * balance. Null otherwise.
+	 */
+	endCheck: 'lastLine' | 'lastAmount' | null;
 	preview: BankImportLayoutPreview;
 };
 
@@ -563,10 +573,13 @@ export const confirmBankImportLayoutProposalRequestSchema = z.object({
 export type ConfirmBankImportLayoutProposalRequest = z.output<typeof confirmBankImportLayoutProposalRequestSchema>;
 
 /**
- * The currencies offered for a file that states none: EUR plus every currency the ECB has published rates for, also
- * ones it no longer publishes, so an old statement's amounts convert for the days they were published.
+ * The currencies offered for a file that states none: EUR plus every currency with rates, from the ECB or from
+ * Frankfurter, also ones the ECB no longer publishes, so an old statement's amounts convert for the days they were
+ * published.
  */
-export const BANK_IMPORT_CURRENCIES: readonly string[] = ['EUR', ...Object.keys(ECB_CURRENCIES)].sort();
+export const BANK_IMPORT_CURRENCIES: readonly string[] = [
+	...new Set(['EUR', ...Object.keys(ECB_CURRENCIES), ...FRANKFURTER_CURRENCIES]),
+].sort();
 
 /**
  * A layout the owner confirmed: every later drop of theirs is tried with it after Wisp's own readers. Each item of
@@ -655,8 +668,9 @@ const REFUSAL_COPY: Record<Exclude<BankImportErrorCode, 'layout_not_recognized' 
 		description: "That's the most you can have. Remove accounts you no longer need on Accounts, then import again.",
 	},
 	legacy_xls_not_supported: {
-		title: "Old Excel files aren't supported",
-		description: 'Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead.',
+		title: "Can't open this file",
+		description:
+			"It is protected with a password, was made with a very old version of Excel or isn't an Excel file. Download the statement as CAMT.053, MT940, CSV or an Excel .xlsx file instead.",
 	},
 	pdf_not_supported: {
 		title: "PDF statements can't be read yet",

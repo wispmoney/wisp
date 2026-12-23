@@ -79,6 +79,18 @@ export const statementFile = (name: string, content: string | Buffer) => ({
   buffer: Buffer.isBuffer(content) ? content : Buffer.from(content),
 });
 
+/** XLS: an Office file of the kind old Excel wrote, whose directory names no workbook. */
+export const OFFICE_FILE_WITHOUT_WORKBOOK = (() => {
+  const file = Buffer.alloc(3 * 512);
+  Buffer.from('d0cf11e0a1b11ae1', 'hex').copy(file);
+  file.writeUInt16LE(9, 30);
+  file.writeUInt32LE(1, 44);
+  file.writeUInt32LE(1, 48);
+  file.writeUInt32LE(0xfffffffd, 512);
+  file.writeUInt32LE(0xfffffffe, 516);
+  return file;
+})();
+
 export async function importStatements(
   request: APIRequestContext,
   files: ReturnType<typeof statementFile>[],

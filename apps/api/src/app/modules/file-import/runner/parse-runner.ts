@@ -2,8 +2,8 @@ import {spawn} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 
-import {CsvLayout} from '../parsers/csv-layout';
 import {ParseRefusal, ParseRefusalCode, ParseResult} from '../parsers/parse-result';
+import {CsvLayout} from '../parsers/tables/csv-layout';
 import {ParseChildRequest, PreviewChildOutput, SampleChildOutput} from './parse-runner.protocol';
 import {validateParseOutput, validatePreviewOutput, validateSampleOutput} from './validate-parse-output';
 

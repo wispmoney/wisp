@@ -18,9 +18,9 @@ import {EntityTarget, In, ObjectLiteral, Repository} from 'typeorm';
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {BankAccount} from '@modules/banking/bank-account.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {BankImportDoubtfulRow} from '@modules/file-import/bank-import-doubtful-row.entity';
-import {BankImportLayoutMiss} from '@modules/file-import/bank-import-layout-miss.entity';
-import {BankImport} from '@modules/file-import/bank-import.entity';
+import {BankImportDoubtfulRow} from '@modules/file-import/importing/bank-import-doubtful-row.entity';
+import {BankImport} from '@modules/file-import/importing/bank-import.entity';
+import {BankImportLayoutMiss} from '@modules/file-import/saved-layouts/bank-import-layout-miss.entity';
 
 import {getApp} from '../setup/e2e.setup';
 import {bankingRepositories} from './banking-repositories';

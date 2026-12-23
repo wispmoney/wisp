@@ -9,7 +9,7 @@ import {Repository} from 'typeorm';
 
 import {EmailService} from '@core/email/email.service';
 import {Clock} from '@core/time/clock';
-import {BankImport} from '@modules/file-import/bank-import.entity';
+import {BankImport} from '@modules/file-import/importing/bank-import.entity';
 import {
 	IMPORT_REMINDER_QUEUE,
 	SEND_IMPORT_REMINDERS_JOB,

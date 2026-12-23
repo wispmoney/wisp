@@ -17,7 +17,7 @@ import {useBankImportBanks} from '../api/use-bank-import-banks';
 import {bankImportsQueryOptions} from '../api/use-bank-imports';
 import {plural, possibleDuplicates, summaryTitle} from '../utils/import-format';
 import {OTHER_BANK, guessedBankChoice} from '../utils/layout-mapping';
-import {PICKER_COUNTRY_OPTIONS, type PickedBankId} from '../utils/picked-bank';
+import {PICKER_COUNTRY_OPTIONS, type PickedBankId, pickedBank} from '../utils/picked-bank';
 import {type ImportFailure, accountQuestionKey} from '../utils/refusal-copy';
 import {scrollEndIntoScrollArea} from '../utils/scroll-area-scroll';
 import {AccountQuestions} from './account-questions';
@@ -273,7 +273,7 @@ function ChooseStep({
 }) {
   const {failure, files} = step;
   const mappable = failure?.kind === 'refused' && failure.mapFile !== null ? failure : null;
-  const tellUs = failure?.kind === 'refused' && cannotReadLayout(failure);
+  const tellUs = failure?.kind === 'refused' && cannotReadBank(failure, bankId);
   const footer = () => {
     if (mappable && files.length > 0)
       return <Button onClick={() => onMapColumns(mappable)}>Work out the columns</Button>;
@@ -305,9 +305,11 @@ function ChooseStep({
   );
 }
 
-const cannotReadLayout = (failure: Extract<ImportFailure, {kind: 'refused'}>) =>
+const cannotReadBank = (failure: Extract<ImportFailure, {kind: 'refused'}>, bankId: PickedBankId) =>
   failure.code === 'layout_not_mappable' ||
-  (failure.code === 'layout_unknown' && failure.mapFile === null);
+  (failure.code === 'layout_unknown' && failure.mapFile === null) ||
+  ((failure.code === 'pdf_not_supported' || failure.code === 'legacy_xls_not_supported') &&
+    pickedBank(bankId)?.status !== 'verified');
 
 const NO_BANKS: readonly string[] = [];
 

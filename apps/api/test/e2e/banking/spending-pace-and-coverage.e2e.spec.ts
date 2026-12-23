@@ -9,8 +9,8 @@ import TestAgent from 'supertest/lib/agent';
 import {DataSource, In} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {addDays} from '@core/time/days';
 import {BankAccount} from '@modules/banking/bank-account.entity';
-import {addDays} from '@modules/banking/banking.utils';
 import {addMonths, lastDayOfCalendarMonth} from '@modules/banking/reports/calendar';
 
 import {

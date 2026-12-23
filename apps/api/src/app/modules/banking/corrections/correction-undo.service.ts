@@ -7,13 +7,13 @@ import {DataSource, EntityManager, IsNull, LessThanOrEqual, Not} from 'typeorm';
 import {ConfigurationService} from '@core/config/config.service';
 import {KEEP_UPDATED_AT} from '@core/database/keep-updated-at';
 import {rawQuery} from '@core/database/raw-query';
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {bootstrapJobScheduler} from '@core/queue/job-scheduler';
 import {Clock} from '@core/time/clock';
 import type {Account} from '@modules/account/account.entity';
 
 import {BankTransaction} from '../bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS} from '../banking-sync.constants';
-import {safeErrorName} from '../banking.utils';
 import {createBankTransactionCategorizationInputHash} from '../categorization/bank-transaction-categorization-input';
 import {isManualCategorySource} from '../categorization/bank-transaction-categorization.types';
 import {CategorizationScheduler} from '../categorization/categorization-scheduler.service';

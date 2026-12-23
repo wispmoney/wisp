@@ -12,35 +12,44 @@ export const REWRITE = 'rewrite.json';
 const NO_BANK = 'any-bank';
 
 const text = z.string().trim().min(1);
-export const sourceRecord = z.strictObject({
-	bank: text.nullable(),
-	format: z.enum(['abnAmroTxt', 'camt053', 'csv', 'mt940', 'ofx', 'xlsx']),
-	exportYear: z
-		.string()
-		.regex(/\b\d{4}$/)
-		.nullable(),
-	origin: z.enum(['hand-made', 'rewritten']),
-	read: z.union([z.enum(['built-in', 'saved-mapping']), z.strictObject({refused: z.enum(PARSE_REFUSAL_CODES)})]),
-	publicSources: z
-		.array(
-			z.strictObject({
-				link: z.url(),
-				commit: z
-					.string()
-					.regex(/^[0-9a-f]{8,40}$/)
-					.nullable(),
-				path: text.nullable(),
-			}),
-		)
-		.nullable(),
-	licence: text.nullable(),
-	originalSha256: z
-		.string()
-		.regex(/^[0-9a-f]{64}$/)
-		.nullable(),
-	repair: text.nullable(),
-	note: text.nullable(),
-});
+export const sourceRecord = z
+	.strictObject({
+		bank: text.nullable(),
+		format: z.enum(['abnAmroTxt', 'camt053', 'csv', 'html', 'mt940', 'ofx', 'xls', 'xlsx']),
+		exportYear: z
+			.string()
+			.regex(/\b\d{4}$/)
+			.nullable(),
+		origin: z.enum(['hand-made', 'rewritten']),
+		read: z.union([z.enum(['built-in', 'saved-mapping']), z.strictObject({refused: z.enum(PARSE_REFUSAL_CODES)})]),
+		publicSources: z
+			.array(
+				z.strictObject({
+					link: z.url(),
+					commit: z
+						.string()
+						.regex(/^[0-9a-f]{8,40}$/)
+						.nullable(),
+					path: text.nullable(),
+				}),
+			)
+			.nullable(),
+		licence: text.nullable(),
+		originalSha256: z
+			.string()
+			.regex(/^[0-9a-f]{64}$/)
+			.nullable(),
+		repair: text.nullable(),
+		note: text.nullable(),
+	})
+	.refine(
+		({origin, originalSha256, publicSources}) =>
+			publicSources?.length || (origin === 'hand-made' && originalSha256 === null),
+		{
+			path: ['publicSources'],
+			error: 'A rewritten file or a hash needs a public source (apps/api/docs/import-test-files.md, "Rewriting a public file")',
+		},
+	);
 
 type SourceRecord = z.infer<typeof sourceRecord>;
 

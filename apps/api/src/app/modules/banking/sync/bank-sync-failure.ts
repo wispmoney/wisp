@@ -1,6 +1,6 @@
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {WispError} from '@core/errors/wisp.error';
 
-import {safeErrorName} from '../banking.utils';
 import {EnableBankingClientError} from './enable-banking.client';
 
 export type BankSyncFailure = {

@@ -1,16 +1,35 @@
 import TestAgent from 'supertest/lib/agent';
 
-import {createZip} from '../../fixtures/statement-file.fixture';
+import {createOldExcel} from '../../fixtures/old-excel.fixture';
+import {createWorkbook, createZip} from '../../fixtures/statement-file.fixture';
 import {enableFileImportMapperE2e} from '../../setup/e2e.setup';
 import {addBankAccount, importTables, ownerRows} from '../../utils/bank-import-data';
 import {debit, localAccountStatement} from '../../utils/bank-import-files';
 import {importFile, importFiles} from '../../utils/import-utils';
-import {ANSWER, BALANCE_CSV, HEADERLESS_CSV, WORKBOOK} from '../../utils/layout-answers';
-import {confirm, mapLayout, propose, saveLayout} from '../../utils/layout-proposal-utils';
+import {
+	ANSWER,
+	BALANCE_CSV,
+	HEADERLESS_CSV,
+	OLD_EXCEL,
+	TYPOGRAPHIC_MINUS_WORKBOOK,
+	WEB_PAGE_TABLE,
+	WORKBOOK,
+} from '../../utils/layout-answers';
+import {confirm, layoutTables, mapLayout, propose, saveLayout} from '../../utils/layout-proposal-utils';
 import {ORIGIN} from '../../utils/origin';
 import {createOwner, storeBankData} from '../../utils/owner';
 
 enableFileImportMapperE2e();
+
+const CARD_ROWS = [
+	['Número de tarjeta: Tarjeta Ejemplo (....1111)'],
+	['Saldo disponible: 900,00'],
+	['Saldo dispuesto: 7,50'],
+	['FECHA', 'COMERCIO/CAJERO', 'IMPORTE'],
+	[46295, 'PANADERÍA EJEMPLO', -2.5],
+	[46296, 'FARMACIA EJEMPLO', -5],
+	['Total Crédito', null, -7.5],
+];
 
 describe('Bank import with saved layouts', () => {
 	jest.setTimeout(60_000);
@@ -18,6 +37,23 @@ describe('Bank import with saved layouts', () => {
 	async function importAccountWithoutBank(agent: TestAgent): Promise<{id: string}> {
 		const statement = localAccountStatement(null, [debit('1.00', '2026-02-02', 'Example Shop')]);
 		return (await importFile(agent, statement)).body.accounts[0];
+	}
+
+	async function stored(ownerId: string) {
+		const amount = (value: string | null) => (value === null ? null : Number(value));
+		const accounts = await importTables().bankAccounts.findBy({bankConnection: {accountId: ownerId}});
+		return {
+			balances: accounts.map(({currentBalanceAmount}) => amount(currentBalanceAmount)),
+			rows: (await ownerRows(ownerId))
+				.map((row) => [
+					row.bookingDate,
+					row.valueDate,
+					row.description,
+					amount(row.amount),
+					amount(row.balanceAfterAmount),
+				])
+				.sort((left, right) => String(left).localeCompare(String(right))),
+		};
 	}
 
 	it("asks where a saved layout's file goes when the account its IBAN names holds none of its rows, and imports it where the owner chooses", async () => {
@@ -121,6 +157,164 @@ describe('Bank import with saved layouts', () => {
 			dateTo: '2026-03-03',
 			accounts: [{name: 'Example Workbook Bank EUR', created: true}],
 		});
+	});
+
+	it('sends the table of a web page to the column mapper, then imports every row with the layout its owner confirmed, once', async () => {
+		const {id: ownerId, agent} = await createOwner();
+		expect((await importFiles(agent, [WEB_PAGE_TABLE]).expect(422)).body).toMatchObject({code: 'layout_unknown'});
+		const {id: layoutId} = await saveLayout(agent, WEB_PAGE_TABLE, ANSWER.webPageTable, {
+			bankName: 'Openbank',
+			currency: 'EUR',
+		});
+		const asWritten = {
+			balances: [2219.34],
+			rows: [
+				['2026-11-02', '2026-11-01', 'Nómina Empresa Ejemplo', 2000, 3500],
+				['2026-11-05', '2026-11-05', 'Alquiler Piso Ejemplo', -1234.56, 2265.44],
+				['2026-11-05', '2026-11-05', 'Compra en Cafetería Ejemplo', -4.5, 2256.44],
+				['2026-11-05', '2026-11-05', 'Compra en Cafetería Ejemplo', -4.5, 2260.94],
+				['2026-11-09', '2026-11-10', 'Recibo Compañía Ejemplo & Hijos', -62.1, 2194.34],
+				['2026-11-12', '2026-11-12', 'Devolución Tienda Ejemplo', 25, 2219.34],
+			],
+		};
+
+		expect((await importFile(agent, WEB_PAGE_TABLE)).body).toMatchObject({rowsParsed: 6, rowsAdded: 6});
+		expect(await stored(ownerId)).toEqual(asWritten);
+		expect((await importFile(agent, WEB_PAGE_TABLE)).body).toMatchObject({rowsAdded: 0, rowsAlreadyPresent: 6});
+		expect(await stored(ownerId)).toEqual(asWritten);
+		expect((await layoutTables().layouts.findOneByOrFail({id: layoutId})).layout).toMatchObject({source: 'xlsx'});
+	});
+
+	it.each([
+		{
+			name: "CaixaBank's short export",
+			file: OLD_EXCEL.caixabankShort,
+			answer: ANSWER.caixabankShort,
+			balances: [2219.41],
+			rows: [
+				['2026-11-02', '2026-11-01', 'Nómina Empresa Ejemplo', 2000, 3500],
+				['2026-11-05', '2026-11-05', 'Compra en Cafetería Ejemplo', -4.5, 3428.9],
+				['2026-11-05', '2026-11-05', 'Compra en Cafetería Ejemplo', -4.5, 3433.4],
+				['2026-11-05', '2026-11-05', 'Recibo Compañía Ejemplo & Hijos Factura de octubre', -62.1, 3437.9],
+				['2026-11-09', '2026-11-10', 'Alquiler Piso Ejemplo Noviembre', -1234.56, 2194.34],
+				['2026-11-12', '2026-11-12', 'Devolución Tienda Ejemplo', 25.07, 2219.41],
+			],
+		},
+		{
+			name: "CaixaBank's detailed export",
+			file: OLD_EXCEL.caixabankDetailed,
+			answer: ANSWER.caixabankDetailed,
+			balances: [1219.41],
+			rows: [
+				['2026-11-02', '2026-11-01', 'NÓMINA Empresa Ejemplo', 2000, 2500],
+				['2026-11-05', '2026-11-05', 'COMPRA TARJETA Cafetería Ejemplo', -4.5, 2428.9],
+				['2026-11-05', '2026-11-05', 'COMPRA TARJETA Cafetería Ejemplo', -4.5, 2433.4],
+				['2026-11-05', '2026-11-05', 'RECIBO Compañía Ejemplo & Hijos Factura de octubre', -62.1, 2437.9],
+				['2026-11-09', '2026-11-10', 'TRANSFERENCIA Alquiler Piso Ejemplo', -1234.56, 1194.34],
+				['2026-11-12', '2026-11-12', 'DEVOLUCIÓN Tienda Ejemplo', 25.07, 1219.41],
+			],
+		},
+		{
+			name: "Sabadell's export",
+			file: OLD_EXCEL.sabadell,
+			answer: ANSWER.sabadell,
+			balances: [12345719.41],
+			rows: [
+				['2026-11-02', '2026-11-01', 'NÓMINA EMPRESA EJEMPLO', 2000, 12347000],
+				['2026-11-05', '2026-11-05', 'COMPRA CAFETERÍA EJEMPLO', -4.5, 12346928.9],
+				['2026-11-05', '2026-11-05', 'COMPRA CAFETERÍA EJEMPLO', -4.5, 12346933.4],
+				['2026-11-05', '2026-11-05', 'RECIBO COMPAÑÍA EJEMPLO', -62.1, 12346937.9],
+				['2026-11-09', '2026-11-10', 'ALQUILER PISO EJEMPLO', -1234.56, 12345694.34],
+				['2026-11-12', '2026-11-12', 'DEVOLUCIÓN TIENDA EJEMPLO', 25.07, 12345719.41],
+			],
+		},
+		{
+			name: "Bankinter's card export, with the layout saved from an .xlsx of the same columns",
+			file: OLD_EXCEL.bankinterCard,
+			layoutFile: createWorkbook(CARD_ROWS),
+			answer: ANSWER.bankinterCard,
+			balances: [null],
+			rows: [
+				['2026-11-02', null, 'TIENDA EJEMPLO', -27.45, null],
+				['2026-11-05', null, 'CAFETERÍA EJEMPLO', -4.5, null],
+				['2026-11-05', null, 'CAFETERÍA EJEMPLO', -4.5, null],
+				['2026-11-09', null, 'LIBRERÍA EJEMPLO', -61.57, null],
+				['2026-11-12', null, 'DEVOLUCIÓN TIENDA EJEMPLO', 10.01, null],
+			],
+		},
+		{
+			name: "Bankinter's card export with a list of pending payments, with the layout saved from one without",
+			file: createOldExcel([
+				...CARD_ROWS,
+				['MOVIMIENTOS PENDIENTES'],
+				['FECHA', 'COMERCIO/CAJERO', 'IMPORTE'],
+				[46297, 'KIOSCO EJEMPLO', -3],
+				['Total Movimientos Espera', null, -3],
+			]),
+			layoutFile: createWorkbook(CARD_ROWS),
+			answer: ANSWER.bankinterCard,
+			balances: [null],
+			rows: [
+				['2026-09-30', null, 'PANADERÍA EJEMPLO', -2.5, null],
+				['2026-10-01', null, 'FARMACIA EJEMPLO', -5, null],
+			],
+		},
+	])(
+		'imports every row of an old Excel file as written, once, with a layout its owner confirmed: $name',
+		async ({file, layoutFile = file, answer, balances, rows}) => {
+			const {id: ownerId, agent} = await createOwner();
+			await saveLayout(agent, layoutFile, answer, {
+				bankName: 'Example Old Excel Bank',
+				...(answer.currency === null ? {currency: 'EUR'} : {}),
+			});
+
+			expect((await importFile(agent, file)).body).toMatchObject({
+				rowsParsed: rows.length,
+				rowsAdded: rows.length,
+				rowsDoubtful: 0,
+			});
+			expect(await stored(ownerId)).toEqual({balances, rows});
+			expect((await importFile(agent, file)).body).toMatchObject({
+				rowsAdded: 0,
+				rowsAlreadyPresent: rows.length,
+				rowsDoubtful: 0,
+			});
+			expect(await stored(ownerId)).toEqual({balances, rows});
+		},
+	);
+
+	it('stores text amounts and balances with a typographic minus as money out once, however often the workbook is uploaded', async () => {
+		const {id: ownerId, agent} = await createOwner();
+		await saveLayout(agent, TYPOGRAPHIC_MINUS_WORKBOOK, ANSWER.typographicMinus, {bankName: 'Example Minus Bank'});
+
+		const imported = await importFile(agent, TYPOGRAPHIC_MINUS_WORKBOOK);
+
+		expect(imported.body).toMatchObject({rowsParsed: 4, rowsAdded: 4, rowsDoubtful: 0});
+		const stored = async () =>
+			(await ownerRows(ownerId))
+				.map(({bookingDate, amount, creditDebitIndicator, balanceAfterAmount}) =>
+					[bookingDate, amount, creditDebitIndicator, balanceAfterAmount].join(' '),
+				)
+				.sort();
+		const rows = [
+			'2026-03-02 -42.50000000 DBIT 57.50000000',
+			'2026-03-03 -1120.00000000 DBIT -1062.50000000',
+			'2026-03-04 2000.00000000 CRDT 937.50000000',
+			'2026-03-05 -3.20000000 DBIT 934.30000000',
+		];
+		expect(await stored()).toEqual(rows);
+		expect(await importTables().bankAccounts.findOneByOrFail({id: imported.body.accounts[0].id})).toMatchObject({
+			iban: 'ES9121000418450200051332',
+			currency: 'EUR',
+			currentBalanceAmount: '934.30000000',
+		});
+
+		expect((await importFile(agent, TYPOGRAPHIC_MINUS_WORKBOOK)).body).toMatchObject({
+			rowsAdded: 0,
+			rowsAlreadyPresent: 4,
+			rowsDoubtful: 0,
+		});
+		expect(await stored()).toEqual(rows);
 	});
 
 	it('reads a file without a header that names its account with the layout its owner confirmed, unasked', async () => {

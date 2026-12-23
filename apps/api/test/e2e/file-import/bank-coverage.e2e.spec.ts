@@ -1,5 +1,6 @@
 import {
 	BANK_REQUEST_MAX_PER_DAY,
+	type BankRequestFileType,
 	OTHER_BANK_ID,
 	TOO_MANY_REQUESTS_CODE,
 	type TooManyRequestsError,
@@ -9,9 +10,9 @@ import {DataSource, MoreThan} from 'typeorm';
 import {
 	BANK_COVERAGE_DIGEST_QUEUE,
 	SEND_BANK_COVERAGE_DIGEST_JOB,
-} from '@modules/file-import/bank-coverage-digest-queue.constants';
-import {BankCoverageDigestService} from '@modules/file-import/bank-coverage-digest.service';
-import {BankRequest} from '@modules/file-import/bank-request.entity';
+} from '@modules/file-import/bank-requests/bank-coverage-digest-queue.constants';
+import {BankCoverageDigestService} from '@modules/file-import/bank-requests/bank-coverage-digest.service';
+import {BankRequest} from '@modules/file-import/bank-requests/bank-request.entity';
 
 import {OPERATOR_ALERT_E2E_EMAIL, enableFileImportE2e, enableOperatorAlertsE2e, getApp} from '../../setup/e2e.setup';
 import {expectInvalidField} from '../../utils/auth-utils';
@@ -92,11 +93,14 @@ describe('Bank requests and coverage', () => {
 		const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 60 * 60 * 1000);
 		const first = await createOwner();
 		const second = await createOwner();
-		const asked = async ({agent}: TestOwner, bankName: string, country: string, createdAt: Date) => {
-			await agent
-				.post('/bank-imports/bank-requests')
-				.send({bankName, country, fileTypes: ['csv']})
-				.expect(204);
+		const asked = async (
+			{agent}: TestOwner,
+			bankName: string,
+			country: string,
+			createdAt: Date,
+			fileTypes: BankRequestFileType[] = ['csv'],
+		) => {
+			await agent.post('/bank-imports/bank-requests').send({bankName, country, fileTypes}).expect(204);
 			await bankRequests().update({bankName, createdAt: MoreThan(now)}, {createdAt});
 		};
 		const confirmed = ({id}: TestOwner, bankName: string, bankId: string | null, createdAt: Date) =>
@@ -131,6 +135,8 @@ describe('Bank requests and coverage', () => {
 		await confirmed(first, 'Example Bank Layout', 'boursobank', hoursAgo(12));
 		await confirmed(second, 'Example Picked Bank', null, hoursAgo(12));
 		await asked(second, 'rabobank', 'NL', hoursAgo(12));
+		await asked(first, 'Example Paper Bank', 'RO', hoursAgo(12), ['pdf']);
+		await asked(second, 'Example Paper Bank', 'RO', hoursAgo(11), ['pdf', 'csv']);
 		await importTables().misses.save([
 			{
 				accountId: first.id,
@@ -153,6 +159,9 @@ describe('Bank requests and coverage', () => {
 		const email = await EmailUtils.findEmailByRecipient(OPERATOR_ALERT_E2E_EMAIL, MAILPIT_API_URL);
 		expect(email).toMatchObject({Subject: 'Wisp: banks to add'});
 		expect(email?.Text).toContain('Example Digest Bank (DE): 2 accounts, a saved layout to build from');
+		expect(email?.Text).toContain(
+			'Example Paper Bank (RO): 2 accounts, 1 with only PDF statements, no saved layout yet',
+		);
 		expect(email?.Text).toContain('BoursoBank (FR): 1 account, a saved layout to build from');
 		expect(email?.Text).toContain('Example Picked Bank: 1 account, a saved layout to build from');
 		expect(email?.Text).toContain('Knab (knab): 2 misses from 2 accounts');

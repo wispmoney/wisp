@@ -49,8 +49,9 @@ check() {
 check web '^((src|test)/.*\.tsx?|public/browser-check\.js)$' '^(src|test)/.*\.(js|jsx|ts|tsx)$'
 check api '^((src|test|eslint-rules)|\.\./\.\./packages/contracts/src)/.*\.ts$' '^((src|test)/.*\.ts|eslint-rules/.*\.(js|ts)|\.\./\.\./packages/contracts/(src/.*\.ts|[^/]*\.json))$'
 check_repository() {
-	local web_bin=$root/apps/web/node_modules/.bin file
+	local bin=$root/apps/web/node_modules/.bin file
 	local -a markdown=()
+	[[ -d $bin ]] || bin=$root/apps/api/node_modules/.bin
 	[[ $base != "$(git -C "$root" rev-parse HEAD)" ]] || return 0
 	refuse_uncommitted --untracked-files=no || return 0
 	(
@@ -60,13 +61,13 @@ check_repository() {
 		node .github/scripts/check-repo.mjs || rc=1
 		node .github/scripts/check-suppressions.mjs || rc=1
 		node .github/scripts/copy-lint.mjs apps/api/src/app/core/email/templates/*.hbs apps/api/src/app/core/email/templates/partials/*.hbs || rc=1
-		if [[ -d $root/apps/web/node_modules ]]; then
+		if [[ -d $bin ]]; then
 			node .github/scripts/check-comments.mjs || rc=1
 			while IFS= read -r -d '' file; do markdown+=("$file"); done < <(git diff -z --name-only --diff-filter=d "$base" HEAD -- '*.md')
 			# Bash: 3.2 under `set -u` treats an empty array as unset.
-			((${#markdown[@]} == 0)) || "$web_bin/prettier" --check --no-config --embedded-language-formatting=off "${markdown[@]}" || rc=1
+			((${#markdown[@]} == 0)) || "$bin/prettier" --check --no-config --embedded-language-formatting=off "${markdown[@]}" || rc=1
 		else
-			echo "check-changed: apps/web has no node_modules, so comments and Markdown formatting are left to CI" >&2
+			echo "check-changed: neither app has node_modules, so comments and Markdown formatting are left to CI" >&2
 		fi
 		if command -v gitleaks >/dev/null; then
 			# gitleaks: `--redact` keeps a found key out of the output.

@@ -76,7 +76,11 @@ export type OwnTransferEvidence = (typeof OWN_TRANSFER_EVIDENCE)[number];
 export const OWN_TRANSFER_OVERRIDES = ['MARKED', 'UNMARKED'] as const;
 export type OwnTransferOverride = (typeof OWN_TRANSFER_OVERRIDES)[number];
 
-export const BANK_TRANSACTION_BASE_AMOUNT_METHODS = ['SAME', 'INSTRUCTED', 'ECB'] as const;
+/**
+ * `ECB` and `FRANKFURTER` are conversions at daily rates: `ECB` at the ECB's only, `FRANKFURTER` when at least one of
+ * the rates came from Frankfurter, for a currency the ECB never published or has stopped.
+ */
+export const BANK_TRANSACTION_BASE_AMOUNT_METHODS = ['SAME', 'INSTRUCTED', 'ECB', 'FRANKFURTER'] as const;
 export type BankTransactionBaseAmountMethod = (typeof BANK_TRANSACTION_BASE_AMOUNT_METHODS)[number];
 
 /** Filter-only value: transactions recognized as transfers between the owner's own accounts. */
@@ -202,7 +206,7 @@ export type BankTransaction = {
 	amountInBaseCurrency: string | null;
 	/** How the base-currency amount was derived; null while unconverted. */
 	baseAmountMethod: BankTransactionBaseAmountMethod | null;
-	/** The ECB reference rate date used when `baseAmountMethod` is `ECB`; the older one when two rates were combined. */
+	/** The day of the rate used when `baseAmountMethod` is `ECB` or `FRANKFURTER`; the older one when two were combined. */
 	baseAmountRateDate: string | null;
 	referenceNumber: string | null;
 	referenceNumberScheme: string | null;

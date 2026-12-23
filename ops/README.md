@@ -60,7 +60,7 @@ The API calls the Anthropic API with `ANTHROPIC_API_KEY` from the production env
 
 ### Backups
 
-`wisp-backup.timer` (`ops/systemd/`) schedules `backup.sh`. Each run takes a validated `pg_dump` into `~/backups/wisp` (manual `wisp-pre-*.dump` files are never pruned) and uploads it with restic over SFTP to the Hetzner Storage Box in Helsinki, encrypted; retention is in `backup.sh`. A failed dump, upload or prune fails the unit; a failed upload keeps the local dump. The Storage Box's automatic snapshots (Hetzner console) keep copies the server cannot delete.
+`wisp-backup.timer` (`ops/systemd/`) schedules `backup.sh`. Each run takes a validated `pg_dump` into `~/backups/wisp` (delete manual `wisp-pre-*.dump` files within 30 days) and uploads it with restic over SFTP to the Hetzner Storage Box in Helsinki, encrypted; retention is in `backup.sh`. A failed dump, upload or prune fails the unit; a failed upload keeps the local dump. The Storage Box's automatic snapshots (Hetzner console) keep copies the server cannot delete.
 
 Restic reads `RESTIC_REPOSITORY` (such as `sftp:u000000.your-storagebox.de:wisp`) and `RESTIC_PASSWORD` (letters and digits, typed by the owner, who keeps a copy off the server) from `/etc/wisp/backup.env` (mode 600, owned by the deploy user). Setting up the repository, restoring by hand and rebuilding a lost server from Helsinki are in [`docs/backups.md`](../docs/backups.md).
 

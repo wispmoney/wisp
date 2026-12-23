@@ -17,6 +17,7 @@ import {expect, test} from '../../fixtures';
 import {fulfillJson, mockApi, stackSetting} from '../../utils/api-mocks';
 import {
   atLargeText,
+  boxOf,
   brokenAmounts,
   expectNoHorizontalOverflow,
   expectTheme,
@@ -74,9 +75,14 @@ for (const width of [1440, 1280, 390, 320]) {
           'Categorizing812$18.90',
         );
         await expect(page.getByText('1 call used a model without a list price')).toBeVisible();
-        await expect(
-          page.getByRole('table', {name: 'Tell us your bank requests'}).getByRole('row').nth(1),
-        ).toHaveText('Example Cooperative Savings Bank of the Northern ProvincesBE, NL32');
+        const requested = page
+          .getByRole('table', {name: 'Tell us your bank requests'})
+          .getByRole('row')
+          .nth(1);
+        await expect(requested).toHaveText(
+          'Example Cooperative Savings Bank of the Northern ProvincesBE, NL321',
+        );
+        expect((await boxOf(requested.getByRole('cell').first())).width).toBeGreaterThan(120);
         await expect(page.getByRole('table', {name: 'Saved layouts'})).toContainText(
           'Example Bank22',
         );

@@ -7,19 +7,19 @@ import type {
 } from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
 
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {invalidRequest} from '@core/errors/wisp.error';
 import {Account} from '@modules/account/account.entity';
 
 import {BankAccount} from '../bank-account.entity';
 import {BankConnection} from '../bank-connection.entity';
 import {nameBankIdentity} from '../bank-identity';
+import {normalizeIban} from '../bank-text/iban';
 import {BankTransaction} from '../bank-transaction.entity';
 import {BANK_CONNECTION_PROVIDERS, DESTRUCTIVE_CONNECTION_STATUSES} from '../banking-sync.constants';
-import {safeErrorName} from '../banking.utils';
 import {DerivedDataRefreshService} from '../derived-data-refresh.service';
 import {bankAccountNotFound, connectionError} from '../errors/banking.error';
 import {BankAccountJoinUndoService} from '../join-undo/bank-account-join-undo.service';
-import {normalizeIban} from '../own-transfer/iban';
 import {AccountHistoryWriterService} from '../transactions/account-history-writer.service';
 import {createOwnerScopedQuery} from '../transactions/bank-transaction-filters';
 import {BankAccountKeptApart} from './bank-account-kept-apart.entity';

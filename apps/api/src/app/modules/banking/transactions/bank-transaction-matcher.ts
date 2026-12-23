@@ -1,3 +1,5 @@
+import {daysApart} from '@core/time/days';
+
 import {normalizeIdentityAmount} from './bank-transaction-identity';
 
 // apps/api/docs/file-import.md, "Matching": a reference matches only within 3 days, because monthly and weekly payments reuse theirs.
@@ -58,9 +60,7 @@ export function matchTransactions(
 		const candidates = unclaimed(amountKey(row)).filter((other) => {
 			const otherDay = matchDay(other);
 			return (
-				other.reference === row.reference &&
-				otherDay !== null &&
-				daysBetween(day, otherDay) <= MATCH_WINDOW_DAYS
+				other.reference === row.reference && otherDay !== null && daysApart(day, otherDay) <= MATCH_WINDOW_DAYS
 			);
 		});
 		if (candidates.length === 1) claim(index, candidates[0], 'reference');
@@ -102,7 +102,7 @@ export function matchTransactions(
 			const candidates = day
 				? unclaimed(amountKey(row)).filter((other) => {
 						const otherDay = matchDay(other);
-						return otherDay !== null && daysBetween(day, otherDay) <= MATCH_WINDOW_DAYS;
+						return otherDay !== null && daysApart(day, otherDay) <= MATCH_WINDOW_DAYS;
 					})
 				: [];
 			return [index, candidates] as const;
@@ -151,7 +151,7 @@ export function probeReferences(
 		if (storedReferences.has(reference)) rowsWithStoredReference += 1;
 		const day = matchDay(row);
 		const lookAlikes = referencedByAmount.get(amountKey(row)) ?? [];
-		if (day && lookAlikes.some((other) => daysBetween(day, matchDay(other)!) <= MATCH_WINDOW_DAYS)) probedRows += 1;
+		if (day && lookAlikes.some((other) => daysApart(day, matchDay(other)!) <= MATCH_WINDOW_DAYS)) probedRows += 1;
 	}
 	return {probedRows, rowsWithStoredReference};
 }
@@ -299,7 +299,7 @@ export function matchText(
 	return [counterpartyName, description].filter(Boolean).join(' ') || null;
 }
 
-function textSimilarity(left: string | null | undefined, right: string | null | undefined): number {
+export function textSimilarity(left: string | null | undefined, right: string | null | undefined): number {
 	const [leftWords, rightWords] = [words(left), words(right)];
 	const shared = [...leftWords].filter((word) => rightWords.has(word)).length;
 	return shared / (leftWords.size + rightWords.size - shared || 1);
@@ -357,10 +357,6 @@ function amountKey(row: Pick<MatchIncomingRow, 'amount' | 'currency'>): string {
 
 function dayKey(row: MatchIncomingRow): string {
 	return JSON.stringify([amountKey(row), matchDay(row)]);
-}
-
-function daysBetween(left: string, right: string): number {
-	return Math.abs(Date.parse(`${left}T00:00:00Z`) - Date.parse(`${right}T00:00:00Z`)) / 86_400_000;
 }
 
 function groupBy<T>(rows: readonly T[], key: (row: T) => string): Map<string, T[]> {

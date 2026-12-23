@@ -1,14 +1,18 @@
 import {z} from 'zod';
 
 import {ECB_CURRENCIES} from './ecb-currencies.js';
+import {FRANKFURTER_CURRENCIES} from './frankfurter-currencies.js';
 
 /**
- * The currencies an owner can choose for totals: EUR plus every currency the ECB still publishes a daily euro
- * reference rate for, since amounts are converted through those rates. Codes only; names come from the client's locale.
+ * The currencies an owner can choose for totals: EUR plus every currency with current daily rates, from the ECB or from
+ * Frankfurter. Codes only; names come from the client's locale.
  */
 export const REPORTING_CURRENCIES: readonly string[] = [
-	'EUR',
-	...Object.keys(ECB_CURRENCIES).filter((code) => ECB_CURRENCIES[code] === null),
+	...new Set([
+		'EUR',
+		...Object.keys(ECB_CURRENCIES).filter((code) => ECB_CURRENCIES[code] === null),
+		...FRANKFURTER_CURRENCIES,
+	]),
 ].sort();
 
 /** `GET /reporting-currency` and `PUT /reporting-currency`: the currency Wisp adds amounts up in. */

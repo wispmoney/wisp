@@ -11,8 +11,8 @@ import TestAgent from 'supertest/lib/agent';
 import {Repository} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {addDays} from '@core/time/days';
 import {Account} from '@modules/account/account.entity';
-import {addDays} from '@modules/banking/banking.utils';
 import {McpReaderService} from '@modules/banking/mcp/mcp-reader.service';
 
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';
@@ -196,22 +196,40 @@ describe('Reporting currency', () => {
 		expect(await stored(rowId)).toMatchObject(SAME_CURRENCY);
 	});
 
-	it('uses a currency the ECB does not publish while every account is in it, and asks once an account in another one appears', async () => {
+	it('offers a currency the ECB does not publish, and totals in it once chosen', async () => {
 		const {agent, rowId} = await ownerWithRow('AED');
+		await storeBankData(agent, {accounts: [{currency: 'EUR'}]});
 		expect(await read(agent)).toMatchObject({
 			currency: 'AED',
+			setupRequired: true,
+			currencyUnavailable: false,
+			options: optionsStartingWith('AED', 'EUR'),
+		});
+
+		expect((await agent.put(ROUTE).send({currency: 'AED'}).expect(200)).body).toMatchObject({
+			currency: 'AED',
+			confirmed: true,
+			setupRequired: false,
+		});
+		expect(await stored(rowId)).toMatchObject(SAME_CURRENCY);
+	});
+
+	it('uses a currency without exchange rates while every account is in it, and asks once an account in another one appears', async () => {
+		const {agent, rowId} = await ownerWithRow('BGN');
+		expect(await read(agent)).toMatchObject({
+			currency: 'BGN',
 			confirmed: false,
 			setupRequired: false,
 			currencyUnavailable: false,
 			suggestion: null,
-			connectedCurrencies: ['AED'],
+			connectedCurrencies: ['BGN'],
 		});
 		expect(await stored(rowId)).toMatchObject(SAME_CURRENCY);
 
 		await storeBankData(agent, {accounts: [{currency: 'EUR'}]});
 		const asked = await read(agent);
-		expect(asked).toMatchObject({currency: 'AED', setupRequired: true, currencyUnavailable: true});
-		expect(asked.options).not.toContain('AED');
+		expect(asked).toMatchObject({currency: 'BGN', setupRequired: true, currencyUnavailable: true});
+		expect(asked.options).not.toContain('BGN');
 	});
 
 	it('stops asking once accounts in one currency are left, and follows that currency until the owner chooses', async () => {
@@ -278,9 +296,9 @@ describe('Reporting currency', () => {
 		expect(await reader.listAccounts()).toEqual([expect.objectContaining({baseCurrency: null})]);
 	});
 
-	it('asks again for a chosen currency the ECB has stopped publishing, and refuses it', async () => {
+	it('asks again for a chosen currency without exchange rates, and refuses it', async () => {
 		const {id, agent} = await ownerWith({currency: 'EUR'}, {currency: 'USD', transactions: booked(3, 2)});
-		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": no request can choose a currency the ECB stopped publishing after the choice.
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": no request can choose a currency that loses its exchange rates after the choice.
 		await accounts().update({id}, {baseCurrency: 'BGN', baseCurrencyState: 'CONFIRMED'});
 
 		const asked = await read(agent);

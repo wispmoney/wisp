@@ -1,4 +1,3 @@
-const DAY_MS = 86_400_000;
 const PARTS: Record<string, string> = {
 	YYYY: '(?<year>\\d{4})',
 	YY: '(?<year>\\d{2})',
@@ -38,10 +37,6 @@ export function writeDate(date: string, format: string): string {
 }
 
 const unpadded = (part: string) => String(Number(part));
-
-export function shiftDate(date: string, days: number): string {
-	return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
-}
 
 function calendarDate(date: string): string | null {
 	const parsed = new Date(`${date}T00:00:00Z`);

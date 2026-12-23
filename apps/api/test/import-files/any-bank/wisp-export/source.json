@@ -8,5 +8,5 @@
 	"licence": "MIT",
 	"originalSha256": null,
 	"repair": null,
-	"note": "Wisp's own transactions export (`src/app/modules/file-import/parsers/wisp-export-layout.ts`)."
+	"note": "Wisp's own transactions export (`src/app/modules/file-import/parsers/tables/layouts/wisp-export.ts`)."
 }

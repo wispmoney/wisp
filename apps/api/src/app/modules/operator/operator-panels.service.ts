@@ -3,6 +3,7 @@ import {InjectDataSource} from '@nestjs/typeorm';
 import {
 	type AiCallKind,
 	BANK_LIST,
+	type BankRequestFileType,
 	type OperatorAiSpend,
 	type OperatorBankLayouts,
 	type OperatorBankRequests,
@@ -10,6 +11,7 @@ import {
 	type OperatorLayoutMisses,
 	bankNameKey,
 	bankNameSpelling,
+	isPdfOnly,
 } from '@wisp/contracts';
 import {DataSource} from 'typeorm';
 
@@ -62,12 +64,23 @@ export class OperatorPanelsService {
 
 	private async requests(): Promise<OperatorBankRequests[]> {
 		const rows = await this.counted('bank_requests')
-			.select(['t."bankName"', 't."country"', 't."accountId"'])
+			.select(['t."bankName"', 't."country"', 't."fileTypes"', 't."accountId"'])
 			.orderBy('t."createdAt"')
-			.getRawMany<{bankName: string; country: string; accountId: string}>();
+			.getRawMany<{
+				bankName: string;
+				country: string;
+				fileTypes: BankRequestFileType[];
+				accountId: string;
+			}>();
 		const banks = new Map<
 			string,
-			{bank: string; countries: Set<string>; requests: number; accounts: Set<string>}
+			{
+				bank: string;
+				countries: Set<string>;
+				requests: number;
+				accounts: Set<string>;
+				pdfOnlyAccounts: Set<string>;
+			}
 		>();
 		for (const row of rows) {
 			const key = bankNameKey(row.bankName);
@@ -76,18 +89,21 @@ export class OperatorPanelsService {
 				countries: new Set(),
 				requests: 0,
 				accounts: new Set(),
+				pdfOnlyAccounts: new Set(),
 			};
 			bank.countries.add(row.country);
 			bank.requests++;
 			bank.accounts.add(row.accountId);
+			if (isPdfOnly(row.fileTypes)) bank.pdfOnlyAccounts.add(row.accountId);
 			banks.set(key, bank);
 		}
 		return [...banks.values()]
-			.map(({bank, countries, requests, accounts}) => ({
+			.map(({bank, countries, requests, accounts, pdfOnlyAccounts}) => ({
 				bank,
 				countries: [...countries].sort(),
 				requests,
 				accounts: accounts.size,
+				pdfOnlyAccounts: pdfOnlyAccounts.size,
 			}))
 			.sort((a, b) => b.requests - a.requests || a.bank.localeCompare(b.bank));
 	}

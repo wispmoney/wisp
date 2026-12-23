@@ -11,9 +11,9 @@ import request from 'supertest';
 import {DataSource, SelectQueryBuilder} from 'typeorm';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {addDays} from '@core/time/days';
 import {BankConnection} from '@modules/banking/bank-connection.entity';
 import {BankTransaction} from '@modules/banking/bank-transaction.entity';
-import {addDays} from '@modules/banking/banking.utils';
 
 import {EXAMPLE_IBAN, OTHER_EXAMPLE_IBAN} from '../../fixtures/statement-file.fixture';
 import {getApp} from '../../setup/e2e.setup';

@@ -16,8 +16,8 @@ import {Clock} from '@core/time/clock';
 import {DATA_EXPORT_QUEUE, REMOVE_EXPIRED_DATA_EXPORTS_JOB} from '@modules/data-export/data-export-queue.constants';
 import {DataExport as DataExportRow} from '@modules/data-export/data-export.entity';
 import {DATA_EXPORT_READY_SUBJECT} from '@modules/data-export/data-export.service';
-import {END_OF_CENTRAL_DIRECTORY, LOCAL_FILE_HEADER} from '@modules/file-import/parsers/zip-format';
-import {readZipEntries} from '@modules/file-import/parsers/zip-reader';
+import {END_OF_CENTRAL_DIRECTORY, LOCAL_FILE_HEADER} from '@modules/file-import/parsers/containers/zip-format';
+import {readZipEntries} from '@modules/file-import/parsers/containers/zip-reader';
 
 import {camt053} from '../../fixtures/statement-file.fixture';
 import {enableFileImportE2e, getApp} from '../../setup/e2e.setup';

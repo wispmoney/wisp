@@ -1,11 +1,11 @@
 import {Injectable, Logger} from '@nestjs/common';
 import {DataSource} from 'typeorm';
 
+import {safeErrorName} from '@core/errors/safe-error-name';
 import {Account} from '@modules/account/account.entity';
 
 import {ReportingCurrencyService} from './amount-conversion/reporting-currency.service';
 import {BankConnection} from './bank-connection.entity';
-import {safeErrorName} from './banking.utils';
 import {CategorizationScheduler} from './categorization/categorization-scheduler.service';
 import {recomputeCurrencyExchanges} from './currency-exchange/currency-exchange-recompute';
 import {MerchantLogoService} from './merchant-logos/merchant-logo.service';

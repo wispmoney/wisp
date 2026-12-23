@@ -1,0 +1,18 @@
+{
+	"bank": "bankinter",
+	"format": "xls",
+	"exportYear": "2025",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/ErmoGarcia/expense_toolkit",
+			"commit": "1d0eb8cb320631880b128a3d0146c8df6918af50",
+			"path": "examples/bankinter_credit_card.xls"
+		}
+	],
+	"licence": "none stated (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "A card's export: three lines and an empty row above the header, an empty row below it, oldest row first, dates as day numbers, a total below the rows, no balances or account number. Written by LibreOffice from invented rows."
+}

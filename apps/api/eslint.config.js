@@ -38,10 +38,10 @@ const ACCOUNT_BANK_EXCEPTIONS = {
 	],
 	'CSV and sort': [`${BANKING}/export/transactions-csv.ts`, `${BANKING}/transactions/bank-transaction.service.ts`],
 	'layouts, bank requests and synced accounts in file import': [
-		`${FILE_IMPORT}/api/create-bank-request.dto.ts`,
-		`${FILE_IMPORT}/bank-coverage-digest.service.ts`,
-		`${FILE_IMPORT}/bank-import-layout.service.ts`,
-		`${FILE_IMPORT}/statement-placement.service.ts`,
+		`${FILE_IMPORT}/bank-requests/bank-coverage-digest.service.ts`,
+		`${FILE_IMPORT}/importing/statement-placement.service.ts`,
+		`${FILE_IMPORT}/saved-layouts/bank-import-layout.service.ts`,
+		`${FILE_IMPORT}/saved-layouts/bank-names.ts`,
 	],
 	'operator names': ['src/app/modules/operator/operator-panels.service.ts'],
 };
@@ -76,9 +76,9 @@ const RAW_SQL_FILES = {
 		`${BANKING}/transactions/account-history-writer.service.ts`,
 		`${BANKING}/transactions/bank-transaction-persistence.service.ts`,
 		`${FILE_IMPORT}/daily-limit.ts`,
-		`${FILE_IMPORT}/doubtful-candidates.ts`,
-		`${FILE_IMPORT}/import-summary.ts`,
-		`${FILE_IMPORT}/imported-row-records.service.ts`,
+		`${FILE_IMPORT}/importing/doubtful-candidates.ts`,
+		`${FILE_IMPORT}/importing/import-summary.ts`,
+		`${FILE_IMPORT}/importing/imported-row-records.service.ts`,
 		`${MODULES}/operator/operator-stats.service.ts`,
 		`${MODULES}/web-vitals/web-vitals.service.ts`,
 	],
@@ -88,6 +88,14 @@ const SILENT_LIMIT_FILES = {
 		`${MODULES}/auth/auth.module.ts`,
 		`${MODULES}/auth/services/email-verifier.service.ts`,
 	],
+};
+const PARSERS = `${FILE_IMPORT}/parsers`;
+const LATER_PARSER_FOLDERS = {
+	values: ['containers', 'banks', 'formats', 'tables'],
+	containers: ['banks', 'formats', 'tables'],
+	banks: ['formats', 'tables'],
+	formats: ['tables'],
+	tables: ['formats'],
 };
 const SPECS = ['src/**/*.spec.ts', 'test/**/*.spec.ts', 'eslint-rules/**/*.spec.ts'];
 const SPY_SEAMS = {
@@ -133,6 +141,26 @@ function namesTables(pattern, owner) {
 	];
 }
 
+function parserFolder([folder, later]) {
+	return {
+		files: [`${PARSERS}/${folder}/**/*.ts`],
+		ignores: ['**/*.spec.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							regex: `/(?:(?:${later.join('|')})/|parse-file$)`,
+							message: `Code that \`${folder}/\` needs belongs in \`${folder}/\` or a folder before it, never a later one (apps/api/docs/file-import.md, "Folders").`,
+						},
+					],
+				},
+			],
+		},
+	};
+}
+
 module.exports = [
 	{
 		ignores: ['dist/**', 'coverage/**', 'node_modules/**'],
@@ -154,7 +182,6 @@ module.exports = [
 		rules: {
 			'@typescript-eslint/explicit-function-return-type': 'off',
 			'@typescript-eslint/explicit-module-boundary-types': 'off',
-			'@typescript-eslint/no-explicit-any': 'off',
 			'@typescript-eslint/no-unused-vars': ['error', {argsIgnorePattern: '^_', ignoreRestSiblings: true}],
 			'no-console': 'off',
 			'no-nested-ternary': 'error',
@@ -220,19 +247,20 @@ module.exports = [
 	},
 	{
 		// ts-node: starts the file parsers' parse child in a source checkout without the path aliases.
-		files: ['src/app/modules/file-import/parsers/**/*.ts'],
+		files: [`${PARSERS}/**/*.ts`],
 		rules: {
 			'wisp/module-boundaries': [
 				'error',
 				{
 					allow: [
-						'src/app/modules/banking/own-transfer/iban',
+						'src/app/modules/banking/bank-text/iban',
 						'src/app/modules/banking/export/wisp-export-header',
 					],
 				},
 			],
 		},
 	},
+	...Object.entries(LATER_PARSER_FOLDERS).map(parserFolder),
 	{
 		files: ['src/**/*.service.ts'],
 		rules: {'wisp/service-errors': 'error'},

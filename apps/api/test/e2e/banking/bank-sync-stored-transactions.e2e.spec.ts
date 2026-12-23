@@ -2,8 +2,8 @@ import {jest} from '@jest/globals';
 import type {BankTransaction as BankTransactionResponse} from '@wisp/contracts';
 
 import {dateInAppTimeZone} from '@core/time/app-time-zone';
+import {addDays} from '@core/time/days';
 import {BANK_TRANSACTION_FINANCIAL_EVENT_TYPES} from '@modules/banking/bank-transaction-financial-event';
-import {addDays} from '@modules/banking/banking.utils';
 import type {EnableBankingTransaction} from '@modules/banking/sync/enable-banking.types';
 
 import {
@@ -182,6 +182,48 @@ describe('Transactions a bank sync finds again', () => {
 			categorySource: 'MANUAL',
 			categoryStatus: 'COMPLETED',
 		});
+	});
+
+	it('sends failed and not applicable rows with changed text, and a row without an input hash, back for a category on a re-sync, but not a row whose hash alone differs', async () => {
+		const {connection, bankAccount} = await connectBank(provider);
+		const payments = ['failed', 'not-applicable', 'no-hash', 'other-hash'].map((reference, index) => ({
+			...sampleTransactions('category-recheck')[0],
+			providerTransactionId: `provider-${reference}`,
+			entryReference: reference,
+			amount: `${index + 1}.00`,
+		}));
+		const [failed, notApplicable, noHash, otherHash] = payments;
+		await synchronizeQueued(provider, connection.id, payments);
+		const inAccount = ({entryReference}: EnableBankingTransaction) => ({
+			bankAccountId: bankAccount.id,
+			entryReference,
+		});
+		// apps/api/docs/e2e-and-seeding.md, "Reusing test setup": the categorization job is off in tests, so its results are set here.
+		await transactionRows.update(inAccount(failed), {categoryStatus: 'FAILED', categoryLastError: 'example_error'});
+		await transactionRows.update(inAccount(notApplicable), {categoryStatus: 'NOT_APPLICABLE'});
+		await transactionRows.update(inAccount(noHash), {categoryStatus: 'SKIPPED', categoryInputHash: null});
+		await transactionRows.update(inAccount(otherHash), {
+			categoryStatus: 'SKIPPED',
+			categoryInputHash: 'example-other-hash',
+		});
+
+		const described = (payment: EnableBankingTransaction) => ({...payment, description: 'Example Pharmacy'});
+		expect(
+			await synchronizeQueued(provider, connection.id, [
+				described(failed),
+				described(notApplicable),
+				noHash,
+				otherHash,
+			]),
+		).toMatchObject({status: 'SUCCEEDED', transactionsAdded: 0});
+
+		const stateOf = async (payment: EnableBankingTransaction) => {
+			const {categoryStatus, categoryLastError} = await transactionRows.findOneByOrFail(inAccount(payment));
+			return {categoryStatus, categoryLastError};
+		};
+		for (const payment of [failed, notApplicable, noHash])
+			expect(await stateOf(payment)).toEqual({categoryStatus: 'PENDING', categoryLastError: null});
+		expect(await stateOf(otherHash)).toEqual({categoryStatus: 'SKIPPED', categoryLastError: null});
 	});
 
 	it('leaves a row the categorization worker holds unchanged on re-sync unless it becomes a currency exchange', async () => {

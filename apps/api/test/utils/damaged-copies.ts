@@ -1,4 +1,4 @@
-import {isZip, readZipEntries} from '@modules/file-import/parsers/zip-reader';
+import {isZip, readZipEntries} from '@modules/file-import/parsers/containers/zip-reader';
 
 import {createZip} from '../fixtures/statement-file.fixture';
 import {ExpectedStatement, ReadImportFile} from './import-files';
@@ -62,5 +62,5 @@ function positionOf(row: string, value: string): number {
 	const digits = [...whole].join("[., ']?");
 	const decimals = fraction.replace(/0+$/, '');
 	const written = decimals ? `[.,]${decimals}0*(?!\\d)` : '(?:[.,]0+(?!\\d)|(?![.,]?\\d))';
-	return row.search(new RegExp(`(?<!\\d[.,]?)${digits}${written}`));
+	return row.search(new RegExp(`(?<!\\d[.,]?)0*${digits}${written}`));
 }
