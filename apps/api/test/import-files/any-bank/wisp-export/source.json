@@ -1,0 +1,12 @@
+{
+	"bank": null,
+	"format": "csv",
+	"exportYear": null,
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Wisp's own transactions export (`src/app/modules/file-import/parsers/wisp-export-layout.ts`)."
+}

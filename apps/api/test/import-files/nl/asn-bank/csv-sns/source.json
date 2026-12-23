@@ -1,0 +1,38 @@
+{
+	"bank": "asn-bank",
+	"format": "csv",
+	"exportYear": "2019 to 2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/gpaulissen/ofxstatement-dutch",
+			"commit": "1f4d6877d8033362df9e7160424c38449aead460",
+			"path": "tests/samples/transactie-historie_NL00ASNB9999999999_20220717204133.csv"
+		},
+		{
+			"link": "https://github.com/gpaulissen/ofxstatement-dutch",
+			"commit": "1f4d6877d8033362df9e7160424c38449aead460",
+			"path": "src/ofxstatement/plugins/nl/asn.py"
+		},
+		{
+			"link": "https://github.com/firefly-iii/import-configurations",
+			"commit": null,
+			"path": "nl/asnbank/default.json"
+		},
+		{
+			"link": "https://github.com/DanielHaitink/YNABGoingDutch/issues/10",
+			"commit": null,
+			"path": null
+		},
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab/issues/472",
+			"commit": null,
+			"path": null
+		}
+	],
+	"licence": "none (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The shape of the csv case beside it; YNABGoingDutch#10 (SNS, 19 headerless fields) and bank2ynab#472 (RegioBank); ASN Bank's PSD2 PIS implementation guidelines v2.1 on the SNSB and RBRB bank codes in use under ASN Bank. SNS and RegioBank accounts, now held by ASN Bank, keep their `SNSB` and `RBRB` IBANs and export in ASN Bank's layout."
+}

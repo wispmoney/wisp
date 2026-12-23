@@ -1,0 +1,18 @@
+{
+	"bank": "la-banque-postale",
+	"format": "csv",
+	"exportYear": "2003",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/Binnette/homebank-converter",
+			"commit": "fcbb1dd102490d1380b5fca6f8a12e25510cffbd",
+			"path": "data/tests/banquePostale.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Six account lines above the header, euro and franc amounts grouped with spaces."
+}

@@ -1,0 +1,69 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "mbank-pl",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "PLN",
+			"sequenceNumber": null,
+			"entriesSkipped": 1,
+			"openingBalance": null,
+			"closingBalance": null,
+			"bank": "mBank",
+			"rows": [
+				{
+					"bookingDate": "2026-10-09",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-62.10",
+					"creditDebitIndicator": "DBIT",
+					"currency": "PLN",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Example Energia Łódź",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-05",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "2500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "PLN",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Example Pracodawca Sp. z o.o.",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-02",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-12.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "PLN",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Żabka Example Wrocław  ZAKUP PRZY UŻYCIU KARTY W KRAJU",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

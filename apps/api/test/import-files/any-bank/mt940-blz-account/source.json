@@ -1,0 +1,23 @@
+{
+	"bank": null,
+	"format": "mt940",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/svenstaro/mt940-rs",
+			"commit": "f32ecbb8b6c338e51d475980ee1c0e513f2767a2",
+			"path": "tests/data/mt940/full/sparkasse"
+		},
+		{
+			"link": "https://github.com/svenstaro/mt940-rs",
+			"commit": "f32ecbb8b6c338e51d475980ee1c0e513f2767a2",
+			"path": "tests/data/mt940/full/betterplace"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "`:25:` as `BLZ/Kontonummer` and `NONREF` references in the German DK layout; the account is the published example `DE89370400440532013000`."
+}

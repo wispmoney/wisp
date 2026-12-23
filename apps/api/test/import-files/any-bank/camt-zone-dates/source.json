@@ -1,0 +1,23 @@
+{
+	"bank": null,
+	"format": "camt053",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/kedder/ofxstatement-iso20022",
+			"commit": "d808c42d57146eb4d499b7293ddd1c648baeceb9",
+			"path": "tests/samples/davider80.xml"
+		},
+		{
+			"link": "https://git.taler.net/libeufin.git",
+			"commit": "c327b3dd9588f4e6e5642843b1194d3cbf6ba31d",
+			"path": "libeufin-ebics/sample/platform"
+		}
+	],
+	"licence": "none stated (facts only); AGPL-3.0 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "camt.053 with `Dt` dates carrying a time zone (`2026-10-01+02:00`) and amounts without a leading zero (`.21`), as in Raiffeisen Schweiz's file and the Valiant and Maerki Baumann files; the account is the published example `CH9300762011623852957`."
+}

@@ -1,0 +1,69 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "n26-en",
+			"accountIban": null,
+			"accountOtherId": null,
+			"bank": "N26",
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-10-01",
+					"valueDate": "2026-10-01",
+					"transactionDate": null,
+					"amount": "2100.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Employer GmbH",
+					"counterpartyIban": "GB33BUKB20201555555555",
+					"remittanceInformation": null,
+					"description": "Example salary",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-02",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-3.80",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Cafe",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": null,
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-04",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-41.25",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Market",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": null,
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

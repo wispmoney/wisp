@@ -12,9 +12,9 @@ import {CsvLayout} from './csv-layout';
 import {readCsvLayout} from './csv-layout-reader';
 
 const FIXTURE_FILES = new Map([
-	[DEBIT_CREDIT, 'debit-credit-synthetic.csv'],
-	[BALANCE, 'balance-synthetic.csv'],
-	[HEADERLESS, 'headerless-synthetic.csv'],
+	[DEBIT_CREDIT, 'any-bank/csv-debit-credit'],
+	[BALANCE, 'any-bank/csv-balance-column'],
+	[HEADERLESS, 'any-bank/csv-headerless'],
 ]);
 
 describe("an owner's saved layouts", () => {
@@ -216,7 +216,7 @@ describe("an owner's saved layouts", () => {
 		};
 
 		expect(
-			readCsvLayout(file(fixture('oberbank-payer-payee-synthetic.csv')), [layout], {
+			readCsvLayout(file(fixture('at/oberbank/csv-payer-payee')), [layout], {
 				owned: true,
 				today: '2026-11-13',
 			})?.statements[0].rows.map(({amount, counterpartyName, counterpartyIban}) => [
@@ -264,7 +264,7 @@ describe("an owner's saved layouts", () => {
 			counterpartyIban: 3,
 			description: [5],
 		};
-		const text = fixture('n26-empty-value-date-synthetic.csv');
+		const text = fixture('de/n26/csv-empty-value-date');
 
 		expect(
 			readCsvLayout(file(text), [layout], {owned: true, today: '2026-11-13'})?.statements[0].rows.map(

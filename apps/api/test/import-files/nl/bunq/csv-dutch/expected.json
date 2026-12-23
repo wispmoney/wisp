@@ -1,0 +1,68 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "bunq-nl",
+			"accountIban": "NL86BUNQ2000000001",
+			"accountOtherId": null,
+			"accountCurrency": "EUR",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"rows": [
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-4.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Cafe",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Example Cafe Examplestad, NL",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-03",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "750.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Test Persoon",
+					"counterpartyIban": "NL91ABNA0417164300",
+					"remittanceInformation": null,
+					"description": "Naar bunq",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-04",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-12.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": null,
+					"bankReference": null,
+					"counterpartyName": "Example Shop",
+					"counterpartyIban": "DE89370400440532013000",
+					"remittanceInformation": null,
+					"description": "Bestelling 1001",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

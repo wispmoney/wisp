@@ -1,0 +1,28 @@
+{
+	"bank": null,
+	"format": "mt940",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://www.handelsbanken.com/tron/xgpu/info/contents/v1/document/",
+			"commit": null,
+			"path": "72-111418 to 72-111449"
+		},
+		{
+			"link": "https://www.handelsbanken.com/tron/xgpu/info/contents/v1/document/",
+			"commit": null,
+			"path": "72-111414"
+		},
+		{
+			"link": "https://github.com/svenstaro/mt940-rs",
+			"commit": "f32ecbb8b6c338e51d475980ee1c0e513f2767a2",
+			"path": "tests/data/mt940/full/danskebank"
+		}
+	],
+	"licence": "none stated (facts only); MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "A transaction-type code (`6091 BGINB`, `6000 IT-A06`) as the `:61:` bank reference, repeated within a file and on each month's payment, as in Handelsbanken's MT940 and MT940E example files (documents 72-111418 to 72-111449) and its MT940 guide (72-111414), and in Danske Bank's examples."
+}

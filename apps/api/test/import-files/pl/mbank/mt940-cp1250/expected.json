@@ -1,0 +1,56 @@
+{
+	"format": "mt940",
+	"statements": [
+		{
+			"accountIban": "PL61109010140000071219812874",
+			"accountOtherId": null,
+			"accountCurrency": "PLN",
+			"sequenceNumber": "5",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-10-07",
+				"amount": "500.00"
+			},
+			"closingBalance": {
+				"date": "2026-10-07",
+				"amount": "515.00"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-10-07",
+					"valueDate": "2026-10-07",
+					"transactionDate": null,
+					"amount": "-25.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "PLN",
+					"balanceAfter": "475.00",
+					"bankReference": "BR26100700000001",
+					"counterpartyName": "ŁÓDZKA SPÓŁKA PRZYKŁADOWA ŚWIĘTOKRZYSKA 1 00-001 ŹRÓDŁO",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "944 PRZELEW KRAJOWY; NA RACH.: 12100000000000000000001234; DLA: ŁÓDZKA SPÓŁKA PRZYKŁADOWA ŚWIĘTOKRZYSKA 1 00-001 ŹRÓDŁO; TYT.: OPŁATA ZA USŁUGĘ; TNR: 100000000000001.000001",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-07",
+					"valueDate": "2026-10-07",
+					"transactionDate": null,
+					"amount": "40.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "PLN",
+					"balanceAfter": "515.00",
+					"bankReference": "BR26100700000002",
+					"counterpartyName": "ŻANETA PRZYKŁAD UL. ŻÓŁTA 2 00-002 ŁĘCZYCA",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "943 PRZELEW KRAJOWY; OD: ŻANETA PRZYKŁAD UL. ŻÓŁTA 2 00-002 ŁĘCZYCA; TYT.: ZWROT ZALICZKI; TNR: 100000000000001.000002",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

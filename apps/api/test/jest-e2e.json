@@ -6,7 +6,9 @@
 	"transform": {
 		"^.+\\.(t|j)s$": ["ts-jest", {"tsconfig": "<rootDir>/tsconfig.jest.json"}]
 	},
-	"transformIgnorePatterns": ["/node_modules/(?!(parse5|entities)/)"],
+	"transformIgnorePatterns": [
+		"/node_modules/(?!(parse5|entities|domutils|domhandler|domelementtype|dom-serializer)/)"
+	],
 	"moduleNameMapper": {
 		"^@core/(.*)$": "<rootDir>/src/app/core/$1",
 		"^@modules/(.*)$": "<rootDir>/src/app/modules/$1",

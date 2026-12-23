@@ -1,0 +1,69 @@
+{
+	"format": "csv",
+	"statements": [
+		{
+			"layout": "nordea-se",
+			"accountIban": null,
+			"accountOtherId": null,
+			"accountCurrency": "SEK",
+			"sequenceNumber": null,
+			"entriesSkipped": 0,
+			"openingBalance": null,
+			"closingBalance": null,
+			"bank": "Nordea",
+			"rows": [
+				{
+					"bookingDate": "2026-10-01",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-50.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "SEK",
+					"balanceAfter": "-50.00",
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Kortköp 261001 EXEMPEL BAGERI",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-02",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "2500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "SEK",
+					"balanceAfter": "2450.00",
+					"bankReference": null,
+					"counterpartyName": "Exempel Arbetsgivare AB",
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Lön",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-10-06",
+					"valueDate": null,
+					"transactionDate": null,
+					"amount": "-1060.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "SEK",
+					"balanceAfter": "1390.00",
+					"bankReference": null,
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "Autogiro EXEMPEL ENERGI",
+					"bankTransactionCode": null,
+					"bankTransactionSubCode": null,
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

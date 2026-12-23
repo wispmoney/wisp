@@ -37,6 +37,7 @@ describe('Period spending', () => {
 			...HISTORY,
 			bankRow('2025-12-05', '-9.00', {category: 'ENTERTAINMENT'}),
 			bankRow('2026-10-02', '-50.00', {category: 'GROCERIES'}),
+			bankRow('2026-10-03', '-0.00', {category: 'SHOPPING'}),
 			bankRow('2026-10-04', '-5.00', {category: 'TRAVEL'}),
 			bankRow('2026-10-05', '-20.00', {category: 'HEALTH'}),
 			bankRow('2026-10-06', '3.00', {category: 'REFUND'}),

@@ -336,7 +336,9 @@ describe('bank transaction categorization input', () => {
 		const input = toBankTransactionCategorizationInput(
 			createTransaction({
 				counterpartyName: null,
-				description: 'BEA, Google Pay Example Coffee Shop,PAS999 NR:TEST12345, 12.03.26/20:53 Sampletown',
+				bankTransactionCode: null,
+				bankTransactionSubCode: null,
+				description: 'BEA, Google Pay Example Coffee Shop C21,PAS999 NR:TEST12345, 12.03.26/20:53 Sampletown',
 			}),
 		);
 
@@ -640,6 +642,24 @@ describe('bank transaction categorization input', () => {
 		);
 
 		expect(result?.merchantName).toBe(expected);
+	});
+
+	it.each([
+		['a card payment', 'CARD', 'Example Market 0018 C21', 'Example Market'],
+		['a card payment naming only a till code', 'CARD', 'C21', 'C21'],
+		['a transfer', 'ICDT', 'Example Market 0018 C21', 'Example Market C21'],
+	])('searches and identifies %s (%s) to %s as %s', (_case, bankTransactionSubCode, text, expected) => {
+		for (const counterpartyName of [text, null]) {
+			const input = toBankTransactionCategorizationInput(
+				createTransaction({bankTransactionSubCode, counterpartyName, description: text}),
+			);
+			expect(toCategorizationSearch(input)).toEqual({
+				merchantName: expected,
+				merchantLocation: null,
+				searchQuery: expected,
+			});
+			expect(toMerchantIdentificationName(input)).toBe(expected);
+		}
 	});
 
 	it('returns null when all merchant text is empty or redacted', () => {

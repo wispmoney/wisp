@@ -1,12 +1,15 @@
 import {DefaultTreeAdapterMap, parse} from 'parse5';
 import sharp from 'sharp';
 
+import type {MerchantSiteVerdict} from '../categorization/bank-transaction-categorization.types';
 import {SVG_RENDER_SIZE, isSvg, rasterizeSvg} from './merchant-svg';
 
 export const MERCHANT_LOGO_SIZE = 128;
 export const MIN_ICON_SIZE = 32;
 const MAX_INPUT_PIXELS = 4096 * 4096;
 const MAX_SITE_NAME_LENGTH = 200;
+const MAX_SITE_DESCRIPTION_LENGTH = 240;
+const MAX_LANGUAGE_LENGTH = 35;
 const MAX_ICON_CANDIDATES = 10;
 const ADVERT_MIN_ASPECT = 1.5;
 const ADVERT_MIN_COLOURS = 256;
@@ -22,18 +25,24 @@ export type Homepage = {
 	icons: SiteIcon[];
 	manifest: string | null;
 	parked: boolean;
-	textNamesDomain: boolean;
+	scriptRedirect: string | null;
+	description: string | null;
+	language: string | null;
 };
 export type MerchantLogoImage = {png: Buffer; size: number; monochrome: boolean};
 
 type Element = DefaultTreeAdapterMap['element'];
 
+const SCRIPT_REDIRECT =
+	/\blocation(?:\.href)?\s*=\s*(["'`])([^"'`]+)\1|\blocation\.(?:assign|replace)\(\s*(["'`])([^"'`]+)\3/;
 const UNREAD_ELEMENTS = new Set(['head', 'title', 'script', 'style', 'noscript', 'template']);
 
-export function parseHomepage(html: string, pageUrl: string, domain: string): Homepage {
+export function parseHomepage(html: string, pageUrl: string): Homepage {
 	const names: string[] = [];
 	const icons: SiteIcon[] = [];
 	let manifest: string | null = null;
+	let description: string | null = null;
+	let language: string | null = null;
 	let base = pageUrl;
 	const elements: {element: Element; attributes: Map<string, string>}[] = [];
 	const document = parse(html);
@@ -50,11 +59,14 @@ export function parseHomepage(html: string, pageUrl: string, domain: string): Ho
 	for (const {element, attributes} of elements) {
 		if (element.tagName === 'base' && attributes.get('href'))
 			base = resolveUrl(attributes.get('href')!, pageUrl) ?? base;
+		if (element.tagName === 'html') language = attributes.get('lang')?.slice(0, MAX_LANGUAGE_LENGTH) || null;
 		if (element.tagName === 'title') names.push(textOf(element));
 		if (element.tagName === 'meta') {
 			const key = (attributes.get('property') ?? attributes.get('name') ?? '').toLowerCase();
 			if (['og:site_name', 'application-name', 'apple-mobile-web-app-title'].includes(key))
 				names.push(attributes.get('content') ?? '');
+			if (['description', 'og:description'].includes(key))
+				description ||= shortDescription(attributes.get('content'));
 		}
 	}
 	for (const {element, attributes} of elements) {
@@ -90,29 +102,53 @@ export function parseHomepage(html: string, pageUrl: string, domain: string): Ho
 		parked: /\b(?:this domain (?:name )?(?:is|may be) for sale|buy this domain|domain (?:is )?parked|parked (?:free|domain))\b/i.test(
 			text,
 		),
-		textNamesDomain: spellsAny(tokens(pageText(document)), [firstLabel(domain)]),
+		scriptRedirect: cleanNames.length || hasReadableText(document) ? null : findScriptRedirect(elements, base),
+		description,
+		language,
 	};
 }
 
-function pageText(document: DefaultTreeAdapterMap['document']): string {
-	const words: string[] = [];
+function shortDescription(content = ''): string | null {
+	return content.replace(/\s+/g, ' ').slice(0, MAX_SITE_DESCRIPTION_LENGTH).trim() || null;
+}
+
+function hasReadableText(document: DefaultTreeAdapterMap['document']): boolean {
 	const nodes: DefaultTreeAdapterMap['node'][] = [document];
 	while (nodes.length) {
 		const node = nodes.pop()!;
 		if ('tagName' in node && UNREAD_ELEMENTS.has(node.tagName)) continue;
-		if ('childNodes' in node) nodes.push(...[...node.childNodes].reverse());
+		if ('childNodes' in node) nodes.push(...node.childNodes);
 		if (node.nodeName === '#text' && 'value' in node)
-			for (const word of node.value.split(/\s+/)) if (!isWebAddress(word)) words.push(word);
+			if (node.value.split(/\s+/).some((word) => word && !isWebAddress(word))) return true;
 	}
-	return words.join(' ');
+	return false;
+}
+
+function findScriptRedirect(elements: readonly {element: Element}[], base: string): string | null {
+	for (const {element} of elements) {
+		if (element.tagName !== 'script') continue;
+		const match = SCRIPT_REDIRECT.exec(textOf(element));
+		if (match)
+			return (
+				resolveUrl((match[2] ?? match[4]).replaceAll('\\/', '/'), base)?.replace(/^http:/i, 'https:') ?? null
+			);
+	}
+	return null;
+}
+
+export function isDomainSaleAddress(address: string, domain: string): boolean {
+	const {hostname, pathname, searchParams} = new URL(address);
+	if (hostname === domain || hostname.endsWith(`.${domain}`)) return false;
+	return (
+		/for-?sale/i.test(hostname + pathname) &&
+		[...pathname.split('/'), ...searchParams.values()].some(
+			(value) => value.toLowerCase().replace(/^www\./, '') === domain,
+		)
+	);
 }
 
 function isWebAddress(word: string): boolean {
 	return /[\p{L}\p{N}]\.\p{L}{2}|@/u.test(word);
-}
-
-function firstLabel(domain: string): string {
-	return domain.split('.')[0].replace(/-/g, '');
 }
 
 // Web App Manifest: monochrome icons are meant to be tinted.
@@ -194,35 +230,15 @@ export function isPlatformDefaultIcon(url: string): boolean {
 	return /\/wp-includes\/images\//i.test(new URL(url).pathname);
 }
 
-function namesFirstLabel(name: string, domain: string): boolean {
-	const label = firstLabel(domain);
-	if (label.length < 2) return false;
-	const words = tokens(name);
-	return (
-		spellsAny(words, [label]) ||
-		spellsAny(
-			words.map((word) => word[0]),
-			[label],
-		)
-	);
-}
-
 function brandSpellings(brand: string): string[] {
 	const compact = tokens(brand).join('');
 	if (!compact) return [];
 	return compact.length >= 6 ? [compact, compact.endsWith('s') ? compact.slice(0, -1) : `${compact}s`] : [compact];
 }
 
-export function siteMatchesBrand(brand: string, domain: string, siteNames: readonly string[]): boolean {
+export function siteMatchesBrand(brand: string, siteNames: readonly string[]): boolean {
 	const spellings = brandSpellings(brand);
-	if (!spellings.length) return false;
-	if (siteNames.length) return siteNames.some((name) => spellsAny(tokens(name), spellings));
-	const labels = domain.split('.').slice(0, -1);
-	const brandTokens = tokens(brand);
-	return (
-		labels.some((label) => label.replace(/-/g, '') === brandTokens.join('')) ||
-		(brandTokens.length > 1 && brandTokens.every((token) => labels.includes(token)))
-	);
+	return siteNames.some((name) => spellsAny(tokens(name), spellings));
 }
 
 export async function encodeMerchantLogo(bytes: Buffer): Promise<MerchantLogoImage> {
@@ -280,42 +296,34 @@ async function isMonochrome(png: Buffer): Promise<boolean> {
 	return coloured / (data.length / 3) < 0.01;
 }
 
-function isConfirmed(
-	brand: string,
-	domain: string,
-	domainConfident: boolean,
-	{
-		homepageLoaded,
-		siteNames,
-		textNamesDomain,
-	}: {homepageLoaded: boolean; siteNames: string[]; textNamesDomain: boolean},
-): boolean {
-	if (homepageLoaded && siteNames.length)
-		return (
-			siteMatchesBrand(brand, domain, siteNames) ||
-			(textNamesDomain && brandSpellings(brand).includes(firstLabel(domain))) ||
-			(domainConfident && siteNames.some((name) => namesFirstLabel(name, domain)))
-		);
-	return domainConfident || (homepageLoaded && siteMatchesBrand(brand, domain, []));
-}
-
 export type MerchantLogoCandidate = {
 	key: string;
 	brand: string | null;
 	company: string | null;
 	domain: string | null;
 	domainConfident: boolean;
+	siteVerdict: MerchantSiteVerdict | null;
 	logo: {
 		id: string;
 		status: string;
 		version: string | null;
 		siteNames: string[];
-		textNamesDomain: boolean;
-		homepageLoaded: boolean;
 		sourceSize: number | null;
 		monochrome: boolean;
 	} | null;
 };
+
+export function needsSiteCheck({
+	brand,
+	domainConfident,
+	logo,
+}: {
+	brand: string | null;
+	domainConfident: boolean;
+	logo: {siteNames: string[]} | null;
+}): boolean {
+	return !domainConfident || (!!logo?.siteNames.length && !siteMatchesBrand(brand ?? '', logo.siteNames));
+}
 
 export function chooseMerchantLogos(
 	merchants: readonly MerchantLogoCandidate[],
@@ -323,7 +331,7 @@ export function chooseMerchantLogos(
 	const usable = ({brand, domain, logo}: MerchantLogoCandidate) =>
 		!!brand && !!domain && logo?.status === 'READY' && !!logo.version;
 	const confirmed = (merchant: MerchantLogoCandidate) =>
-		usable(merchant) && isConfirmed(merchant.brand!, merchant.domain!, merchant.domainConfident, merchant.logo!);
+		usable(merchant) && (merchant.siteVerdict === 'SAME' || !needsSiteCheck(merchant));
 	const brandSite = (brand: string, logoId: string) => `${tokens(brand).join('')} ${logoId}`;
 	const confirmedSites = new Set(merchants.filter(confirmed).map(({brand, logo}) => brandSite(brand!, logo!.id)));
 	const trusted = (merchant: MerchantLogoCandidate) =>
@@ -342,7 +350,7 @@ export function chooseMerchantLogos(
 	}
 	const chosen = new Map<string, {id: string; version: string}>();
 	for (const merchant of merchants) {
-		if (!merchant.brand) continue;
+		if (!merchant.brand || (usable(merchant) && !trusted(merchant))) continue;
 		const brandBest = best.get(tokens(merchant.brand).join(''));
 		if (!brandBest) continue;
 		const {logo} = trusted(merchant) && rankOf(merchant) >= rankOf(brandBest) ? merchant : brandBest;

@@ -1,0 +1,23 @@
+{
+	"bank": "pko-bp",
+	"format": "csv",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "bank2ynab/data/bank2ynab.conf"
+		},
+		{
+			"link": "https://github.com/bartoszclapinski/Coffer",
+			"commit": "9ba4c1ae56b1797f55633d3165a06f0e34bdffb7",
+			"path": "tests/Coffer.Infrastructure.Tests/Parsing/Pko/Fixtures/pko-historia.golden.csv"
+		}
+	],
+	"licence": "MIT; none stated (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The `[PL PKO BP]` section of `bank2ynab/data/bank2ynab.conf`; windows-1250, amounts with a plus sign."
+}

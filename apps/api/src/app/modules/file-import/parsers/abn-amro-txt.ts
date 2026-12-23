@@ -26,6 +26,7 @@ export function looksLikeAbnAmroTxt(bytes: Uint8Array): boolean {
  */
 export function parseAbnAmroTxt(bytes: Uint8Array): NormalizedStatement[] {
 	const statements = new Map<string, NormalizedStatement>();
+	const lastBalances = new Map<string, bigint>();
 	for (const line of linesOf(bytes)) {
 		const [account, currency, bookingDay, before, after, valueDay, amount, text] = line.split('\t');
 		const iban = abnAmroIban(account);
@@ -35,11 +36,14 @@ export function parseAbnAmroTxt(bytes: Uint8Array): NormalizedStatement[] {
 		if (!iban || !CURRENCY_CODE.test(currency) || !balanceBefore || !balanceAfter || !change) {
 			throw new ParseRefusal('parse_failed');
 		}
-		if (!runningBalanceHolds([{units: change.units, balance: balanceAfter.units}], balanceBefore.units)) {
-			throw new ParseRefusal('parse_failed');
-		}
-
 		const key = JSON.stringify([iban, currency]);
+		const balances = [
+			{units: 0n, balance: balanceBefore.units},
+			{units: change.units, balance: balanceAfter.units},
+		];
+		if (!runningBalanceHolds(balances, lastBalances.get(key))) throw new ParseRefusal('parse_failed');
+		lastBalances.set(key, balanceAfter.units);
+
 		const statement: NormalizedStatement = statements.get(key) ?? {
 			format: 'abnAmroTxt',
 			layout: null,

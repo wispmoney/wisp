@@ -1,6 +1,4 @@
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-
+import {statementFile} from '../../../../test/utils/import-files';
 import {parseFile} from './parsers/parse-file';
 import {NormalizedRow, NormalizedStatement, StatementBalance, StatementFormat} from './parsers/parse-result';
 import {gapsOutsideCoverage, joinStatements, listsOldestFirst} from './statement-chain';
@@ -347,9 +345,7 @@ describe('joinStatements newest-first listing', () => {
 	);
 
 	it('lists a Revolut day of two rows that cancel out newest first', () => {
-		const file = readFileSync(
-			join(__dirname, '../../../../test/fixtures/file-import/revolut-one-day-cancelling-synthetic.csv'),
-		);
+		const file = statementFile('lt/revolut/csv-one-day-cancelling');
 		const [parsed] = parseFile(file).statements;
 		expect(parsed.format).toBe('revolutCsv');
 		expect(joinStatements([parsed]).newestFirst.map(({amount}) => amount)).toEqual(['-10.00', '10.00']);

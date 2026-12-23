@@ -1,0 +1,178 @@
+{
+	"format": "camt053",
+	"files": 3,
+	"statements": [
+		{
+			"accountIban": "NL91ABNA0417164300",
+			"accountOtherId": null,
+			"servicerBic": "ABNANL2A",
+			"accountCurrency": "EUR",
+			"sequenceNumber": "61",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-03-02",
+				"amount": "1000.00"
+			},
+			"closingBalance": {
+				"date": "2026-03-02",
+				"amount": "2637.50"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": "2026-03-02",
+					"transactionDate": null,
+					"amount": "2500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": "2637.50",
+					"bankReference": "6061000000000003",
+					"counterpartyName": "Werkgever Example NV",
+					"counterpartyIban": "NL39RABO0300065264",
+					"remittanceInformation": "Salaris februari & bonus",
+					"description": "/TRTP/SEPA OVERBOEKING/IBAN/NL39RABO0300065264/BIC/RABONL2U/NAME/Werkgever Example NV/REMI/Salaris februari & bonus/EREF/SAL-2026-02",
+					"bankTransactionCode": "RCDT",
+					"bankTransactionSubCode": "ESCT",
+					"referenceNumber": "SAL-2026-02"
+				},
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": "2026-03-02",
+					"transactionDate": null,
+					"amount": "-850.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "137.50",
+					"bankReference": "6061000000000002",
+					"counterpartyName": "Verhuurder Voorbeeld BV",
+					"counterpartyIban": "NL44RABO0123456789",
+					"remittanceInformation": "Huur maart",
+					"description": "/TRTP/SEPA OVERBOEKING/IBAN/NL44RABO0123456789/BIC/RABONL2U/NAME/Verhuurder Voorbeeld BV/REMI/Huur maart/EREF/NOTPROVIDED",
+					"bankTransactionCode": "ICDT",
+					"bankTransactionSubCode": "ESCT",
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": "2026-03-01",
+					"transactionDate": null,
+					"amount": "-12.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "987.50",
+					"bankReference": "6061000000000001",
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "BEA, Betaalpas                   Bakkerij Voorbeeld,PAS001        NR:TEST01, 01.03.26/09:14        EXAMPLESTAD",
+					"bankTransactionCode": "CCRD",
+					"bankTransactionSubCode": "POSD",
+					"referenceNumber": null
+				}
+			]
+		},
+		{
+			"accountIban": "NL91ABNA0417164300",
+			"accountOtherId": null,
+			"servicerBic": "ABNANL2A",
+			"accountCurrency": "EUR",
+			"sequenceNumber": "62",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-03-03",
+				"amount": "2637.50"
+			},
+			"closingBalance": {
+				"date": "2026-03-03",
+				"amount": "2637.50"
+			},
+			"rows": []
+		},
+		{
+			"accountIban": "NL91ABNA0417164300",
+			"accountOtherId": null,
+			"servicerBic": "ABNANL2A",
+			"accountCurrency": "EUR",
+			"sequenceNumber": "63",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-03-04",
+				"amount": "2637.50"
+			},
+			"closingBalance": {
+				"date": "2026-03-04",
+				"amount": "2570.56"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-03-04",
+					"valueDate": "2026-03-04",
+					"transactionDate": null,
+					"amount": "-1.95",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "2570.56",
+					"bankReference": "6063000000000004",
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "ABN AMRO Bank N.V.               Basic Package          1,95",
+					"bankTransactionCode": "NTAV",
+					"bankTransactionSubCode": "NTAV",
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-04",
+					"valueDate": "2026-03-04",
+					"transactionDate": null,
+					"amount": "-39.99",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "2572.51",
+					"bankReference": "6063000000000003",
+					"counterpartyName": "Sportschool Example",
+					"counterpartyIban": "NL93RABO0987654321",
+					"remittanceInformation": "Contributie maart",
+					"description": "/TRTP/SEPA Incasso algemeen doorlopend/CSID/NL00ZZZ000000000000/NAME/Sportschool Example/MARF/TEST-MANDATE-1/REMI/Contributie maart/IBAN/NL93RABO0987654321/BIC/RABONL2U/EREF/E2E-TEST-0003",
+					"bankTransactionCode": "RDDT",
+					"bankTransactionSubCode": "ESDD",
+					"referenceNumber": "E2E-TEST-0003"
+				},
+				{
+					"bookingDate": "2026-03-04",
+					"valueDate": "2026-03-03",
+					"transactionDate": null,
+					"amount": "-12.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "2612.50",
+					"bankReference": "6063000000000002",
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "BEA, Betaalpas                   Bakkerij Voorbeeld,PAS001        NR:TEST01, 03.03.26/09:20        EXAMPLESTAD",
+					"bankTransactionCode": "CCRD",
+					"bankTransactionSubCode": "POSD",
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-04",
+					"valueDate": "2026-03-03",
+					"transactionDate": null,
+					"amount": "-12.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "2625.00",
+					"bankReference": "6063000000000001",
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "BEA, Betaalpas                   Bakkerij Voorbeeld,PAS001        NR:TEST01, 03.03.26/09:20        EXAMPLESTAD",
+					"bankTransactionCode": "CCRD",
+					"bankTransactionSubCode": "POSD",
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

@@ -10,7 +10,10 @@ import {createBrotliDecompress, createGunzip, createInflate} from 'node:zlib';
 import {isHostname} from '../banking.utils';
 
 export class MerchantSiteError extends Error {
-	constructor(readonly code: 'unsafe_url' | 'unsafe_address' | 'fetch_failed' | 'limit') {
+	constructor(
+		readonly code: 'unsafe_url' | 'unsafe_address' | 'fetch_failed' | 'limit',
+		readonly url?: string,
+	) {
 		super(`Merchant site: ${code}`);
 		this.name = 'MerchantSiteError';
 	}
@@ -79,8 +82,8 @@ export class MerchantSiteFetcher {
 				url = toPublicHttpsUrl(upgradeToHttps(result.redirect, url.href), url.href);
 			}
 		} catch (error) {
-			if (controller.signal.aborted) throw new MerchantSiteError('limit');
-			throw error instanceof MerchantSiteError ? error : new MerchantSiteError('fetch_failed');
+			if (controller.signal.aborted) throw new MerchantSiteError('limit', url.href);
+			throw new MerchantSiteError(error instanceof MerchantSiteError ? error.code : 'fetch_failed', url.href);
 		} finally {
 			clearTimeout(timer);
 			options.signal?.removeEventListener('abort', abort);

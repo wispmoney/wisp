@@ -1,0 +1,23 @@
+{
+	"bank": "commerzbank",
+	"format": "csv",
+	"exportYear": "2018 and 2025",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/nicolettas-muggelbude/RechnungsFee",
+			"commit": "dab9f4745487f5769641bf54a82733c80221747b",
+			"path": "vorlagen/bank-csv/commerzbank.csv"
+		},
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": "9f3b3e89ea3d559d6c8e132d21d59659d45b7e82",
+			"path": "test/test-data/Umsaetze_KtoNr538917600_EUR_02-03-2018_1503.CSV"
+		}
+	],
+	"licence": "AGPL-3.0 (facts only); MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The sources and years are those of the two Commerzbank cases together: the holder's IBAN in `IBAN Kontoinhaber` or `IBAN Auftraggeberkonto`, amounts with one or no decimal."
+}

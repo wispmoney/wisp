@@ -1,0 +1,18 @@
+{
+	"bank": "rabobank",
+	"format": "csv",
+	"exportYear": "2020 and 2022",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/mvaerle/beancount-rabobank",
+			"commit": "82ffc104ac922e32c6a728517792af0ef94c31b1",
+			"path": "beancount_rabobank/test_files"
+		}
+	],
+	"licence": "none stated (facts only); MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The English column names in Rabobank's Format description CSV v1.2 (April 2022)."
+}

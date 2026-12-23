@@ -1,0 +1,18 @@
+{
+	"bank": "n26",
+	"format": "csv",
+	"exportYear": "2024",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/reubano/csv2ofx",
+			"commit": "ee5b8c0834dc37f649f95fec37f2ee2773de9c69",
+			"path": "data/test/n26-fr.csv"
+		}
+	],
+	"licence": "MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Card payments with an empty `Value Date`."
+}

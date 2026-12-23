@@ -1,0 +1,12 @@
+{
+	"bank": "revolut",
+	"format": "csv",
+	"exportYear": null,
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": null,
+	"licence": null,
+	"originalSha256": null,
+	"repair": null,
+	"note": "An account statement in two currencies with a savings product, a fee, a pending and a reverted row."
+}

@@ -154,7 +154,7 @@
 		],
 		"coverageDirectory": "./coverage",
 		"transformIgnorePatterns": [
-			"/node_modules/(?!(parse5|entities)/)"
+			"/node_modules/(?!(parse5|entities|domutils|domhandler|domelementtype|dom-serializer)/)"
 		],
 		"testEnvironment": "node"
 	},
@@ -164,6 +164,9 @@
 		},
 		"@nestjs/platform-express": {
 			"multer": "^2.5.0"
+		},
+		"html-to-text": {
+			"domutils": "^4.1.0"
 		},
 		"preview-email": {
 			"mailparser": "3.9.28",

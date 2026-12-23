@@ -1,0 +1,74 @@
+{
+	"format": "camt053",
+	"statements": [
+		{
+			"accountIban": "NL91ABNA0417164300",
+			"accountOtherId": null,
+			"servicerBic": "ABNANL2A",
+			"accountCurrency": "EUR",
+			"sequenceNumber": "61",
+			"entriesSkipped": 0,
+			"openingBalance": {
+				"date": "2026-03-02",
+				"amount": "1000.00"
+			},
+			"closingBalance": {
+				"date": "2026-03-02",
+				"amount": "2637.50"
+			},
+			"rows": [
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": "2026-03-02",
+					"transactionDate": null,
+					"amount": "2500.00",
+					"creditDebitIndicator": "CRDT",
+					"currency": "EUR",
+					"balanceAfter": "2637.50",
+					"bankReference": "6061000000000003",
+					"counterpartyName": "Werkgever Example NV",
+					"counterpartyIban": "NL39RABO0300065264",
+					"remittanceInformation": "Salaris februari & bonus",
+					"description": "/TRTP/SEPA OVERBOEKING/IBAN/NL39RABO0300065264/BIC/RABONL2U/NAME/Werkgever Example NV/REMI/Salaris februari & bonus/EREF/SAL-2026-02",
+					"bankTransactionCode": "RCDT",
+					"bankTransactionSubCode": "ESCT",
+					"referenceNumber": "SAL-2026-02"
+				},
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": "2026-03-02",
+					"transactionDate": null,
+					"amount": "-850.00",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "137.50",
+					"bankReference": "6061000000000002",
+					"counterpartyName": "Verhuurder Voorbeeld BV",
+					"counterpartyIban": "NL44RABO0123456789",
+					"remittanceInformation": "Huur maart",
+					"description": "/TRTP/SEPA OVERBOEKING/IBAN/NL44RABO0123456789/BIC/RABONL2U/NAME/Verhuurder Voorbeeld BV/REMI/Huur maart/EREF/NOTPROVIDED",
+					"bankTransactionCode": "ICDT",
+					"bankTransactionSubCode": "ESCT",
+					"referenceNumber": null
+				},
+				{
+					"bookingDate": "2026-03-02",
+					"valueDate": "2026-03-01",
+					"transactionDate": null,
+					"amount": "-12.50",
+					"creditDebitIndicator": "DBIT",
+					"currency": "EUR",
+					"balanceAfter": "987.50",
+					"bankReference": "6061000000000001",
+					"counterpartyName": null,
+					"counterpartyIban": null,
+					"remittanceInformation": null,
+					"description": "BEA, Betaalpas                   Bakkerij Voorbeeld,PAS001        NR:TEST01, 01.03.26/09:14        EXAMPLESTAD",
+					"bankTransactionCode": "CCRD",
+					"bankTransactionSubCode": "POSD",
+					"referenceNumber": null
+				}
+			]
+		}
+	]
+}

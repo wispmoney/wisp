@@ -1,0 +1,23 @@
+{
+	"bank": "knab",
+	"format": "csv",
+	"exportYear": "2025 and 2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab/issues/473",
+			"commit": null,
+			"path": null
+		},
+		{
+			"link": "https://github.com/shipdocs/boekhoudenvoorniks",
+			"commit": null,
+			"path": "tests/fixtures"
+		}
+	],
+	"licence": "none (issue, facts only); AGPL-3.0 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The Knab header in bank2ynab#473; the Knab fixtures in shipdocs/boekhoudenvoorniks `tests/fixtures`."
+}

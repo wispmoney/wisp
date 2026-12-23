@@ -1,0 +1,12 @@
+{
+	"bank": "abn-amro",
+	"format": "mt940",
+	"exportYear": null,
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": null,
+	"licence": null,
+	"originalSha256": null,
+	"repair": null,
+	"note": "The payments of the four-day CAMT.053 set in MT940, in three statements."
+}

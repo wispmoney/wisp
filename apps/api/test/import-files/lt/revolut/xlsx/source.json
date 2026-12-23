@@ -1,0 +1,12 @@
+{
+	"bank": "revolut",
+	"format": "xlsx",
+	"exportYear": null,
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": null,
+	"licence": null,
+	"originalSha256": null,
+	"repair": null,
+	"note": "The statement of the CSV case as a workbook."
+}

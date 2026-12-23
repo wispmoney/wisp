@@ -30,6 +30,7 @@ import {
 } from '../categorization/bank-transaction-categorization-input';
 import {isManualCategorySource} from '../categorization/bank-transaction-categorization.types';
 import {manualCategoryValues, modelCategorizableSql, syncRecheckValues} from '../categorization/category-fields';
+import {leaveEditedRowsOutOfUndo, lockOwnedTransactions} from '../corrections/correction-records';
 import type {OwnTransferOverride} from '../own-transfer/own-transfer-detection';
 import {ownedBankAccountSql} from '../owned-rows-sql';
 import {replaceHiddenSeriesPayments} from '../recurring/recurring-series-hides';
@@ -738,6 +739,11 @@ export class BankTransactionPersistenceService {
 			pool.filter(({id}) => !chosen.has(id)).map(toCarryRow),
 		))
 			targets.set(id, target);
+		await lockOwnedTransactions(
+			repository.manager,
+			ownerId,
+			withEdits.flatMap(({id}) => targets.get(id) ?? []),
+		);
 		const recomputeIds: string[] = [];
 		let moved = 0;
 		for (const row of withEdits) {
@@ -966,6 +972,7 @@ export class BankTransactionPersistenceService {
 			);
 			applied.tags = added.rows.length > 0;
 		}
+		if (hasOwnerEdits(edits)) await leaveEditedRowsOutOfUndo(repository.manager, ownerId, [transactionId]);
 		return applied;
 	}
 
@@ -1023,11 +1030,6 @@ export class BankTransactionPersistenceService {
 		const description = truncate(transaction.description, 500);
 		const counterpartyName = truncate(transaction.counterpartyName, 255);
 		const counterpartyIban = transaction.counterpartyIban ?? null;
-		const {displayDescription, merchantKey} = deriveBankTransactionTextColumns({
-			description,
-			counterpartyName,
-			creditDebitIndicator,
-		});
 		const remittanceInformation = truncate(transaction.remittanceInformation, 10_000);
 		const transactionDate = toDateOnly(transaction.transactionDate);
 		const bookingDate = toDateOnly(transaction.bookingDate);
@@ -1044,6 +1046,12 @@ export class BankTransactionPersistenceService {
 			code: bankTransactionCode ?? undefined,
 			subCode: bankTransactionSubCode ?? undefined,
 			aspspName: bankName,
+		});
+		const {displayDescription, merchantKey} = deriveBankTransactionTextColumns({
+			description,
+			counterpartyName,
+			transactionType,
+			creditDebitIndicator,
 		});
 		const merchantCategoryCode = truncate(transaction.merchantCategoryCode, 16);
 		const hasBalanceAfter = Boolean(transaction.balanceAfterAmount && transaction.balanceAfterCurrency);

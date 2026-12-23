@@ -18,8 +18,14 @@ export class MerchantLogo {
 	@Column({type: 'jsonb', default: () => "'[]'"})
 	siteNames: string[];
 
-	@Column({type: 'boolean', default: false})
-	textNamesDomain: boolean;
+	@Column({type: 'text', nullable: true})
+	siteDescription: string | null;
+
+	@Column({type: 'varchar', length: 35, nullable: true})
+	siteLanguage: string | null;
+
+	@Column({type: 'varchar', length: 64, nullable: true})
+	siteTextVersion: string | null;
 
 	@Column({type: 'bytea', nullable: true, select: false})
 	image: Buffer | null;

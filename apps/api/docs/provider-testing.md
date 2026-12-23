@@ -6,7 +6,7 @@ Enable Banking, Claude, the browsers' push services and the error tracker are pa
 
 - **Off by default** (`src/app/core/config/env-files.spec.ts` pins the env files). A spec that needs them opts in through `test/setup/e2e.setup.ts` (`enableAiCategorizationE2e()` at module scope, before the app boots), not through a second env file, Jest config, npm script or CI job.
 - **Synthetic credentials only.** Never read, forward or require a real key in development or tests.
-- **Mock only the provider boundary.** Keep schema, persistence, queue, worker, retries, routes, auth, DTOs and ownership real. Spy on every provider method the path uses (`categorize`, `identifyMerchants`, and `BraveWebSearchClient.search` for search) before bootstrap, so startup reconciliation cannot reach the network.
+- **Mock only the provider boundary.** Keep schema, persistence, queue, worker, retries, routes, auth, DTOs and ownership real. Spy on every provider method the path uses (`categorize`, `identifyMerchants`, `checkMerchantSites`, and `BraveWebSearchClient.search` for search) before bootstrap, so startup reconciliation cannot reach the network.
 - **Deterministic doubles.** Return schema-valid results keyed by the input correlation ids, with categories from the real catalog and bounded confidence.
 - **Both suites.** The default suite proves the feature is off and the provider is never called; the opted-in suite proves orchestration and persistence end to end.
 - **Adapter tests separately.** Test the concrete provider against a mocked transport or loopback server that matches the real schema: malformed, incomplete, duplicate and out-of-domain responses.

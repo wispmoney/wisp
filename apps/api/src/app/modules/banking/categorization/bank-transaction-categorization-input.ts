@@ -13,6 +13,7 @@ import {
 	MAX_HISTORY_NOTE_LENGTH,
 } from './bank-transaction-categorization-input.schema';
 import {BANK_TRANSACTION_CATEGORIZATION_MAX_WEB_SEARCH_QUERY_LENGTH} from './bank-transaction-categorization.constants';
+import {stripTillCode} from './bank-transaction-merchant-key';
 import {countryNameFromAlpha3} from './country-name';
 
 const MAX_REMITTANCE_INFORMATION_LENGTH = 2_000;
@@ -176,10 +177,11 @@ function getWebSearchMerchantDetails(input: BankTransactionCategorizationInput):
 } {
 	const counterpartyName = normalizeNullableText(input.counterpartyName);
 	const description = normalizeNullableText(input.description);
-	const merchantName =
+	const fullName =
 		counterpartyName ??
 		(description ? getBankTransactionDisplayDescription({description, counterpartyName: null}) : null) ??
 		normalizeNullableText(input.bankTransactionDescription);
+	const merchantName = fullName && stripTillCode(fullName, input);
 	const providerLocation = formatBankTransactionLocation(input.merchantLocation);
 	if (providerLocation) return {merchantName, merchantLocation: providerLocation, merchantCountry: null};
 	const [place, afterLabel] =

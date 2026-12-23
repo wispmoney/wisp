@@ -1,0 +1,23 @@
+{
+	"bank": "erste-at",
+	"format": "csv",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "saved-mapping",
+	"publicSources": [
+		{
+			"link": "https://github.com/firefly-iii/import-configurations",
+			"commit": "cea1aa12a6ff5332b5f69a51f409eba5cd4b5135",
+			"path": "at/erstebank/README.md"
+		},
+		{
+			"link": "https://github.com/firefly-iii/import-configurations",
+			"commit": "cea1aa12a6ff5332b5f69a51f409eba5cd4b5135",
+			"path": "at/erstebank/default.json"
+		}
+	],
+	"licence": "CC BY-SA 4.0 (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "Erste Bank and Sparkassen (AT) George: UTF-16LE with a byte order mark."
+}

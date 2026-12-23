@@ -1,0 +1,28 @@
+{
+	"bank": "knab",
+	"format": "csv",
+	"exportYear": "2019",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/gpaulissen/ofxstatement-dutch",
+			"commit": "1f4d6877d8033362df9e7160424c38449aead460",
+			"path": "tests/samples/Knab_transactieoverzicht_ok.csv"
+		},
+		{
+			"link": "https://github.com/gpaulissen/ofxstatement-dutch",
+			"commit": "1f4d6877d8033362df9e7160424c38449aead460",
+			"path": "src/ofxstatement/plugins/nl/knab.py"
+		},
+		{
+			"link": "https://github.com/bank2ynab/bank2ynab",
+			"commit": null,
+			"path": "bank2ynab/data/bank2ynab.conf"
+		}
+	],
+	"licence": "GPL-3.0 (facts only); MIT",
+	"originalSha256": null,
+	"repair": null,
+	"note": "The `[NL KNAB]` section of `bank2ynab.conf`."
+}

@@ -1,0 +1,18 @@
+{
+	"bank": null,
+	"format": "ofx",
+	"exportYear": "2026",
+	"origin": "hand-made",
+	"read": "built-in",
+	"publicSources": [
+		{
+			"link": "https://github.com/RahulOza/OFXConversion",
+			"commit": "6acc49ad",
+			"path": "tests/Dodl/Statement-XB52L7L.ofx"
+		}
+	],
+	"licence": "none (facts only)",
+	"originalSha256": null,
+	"repair": null,
+	"note": "OFX declaring `CHARSET:1252` whose body is UTF-8 (`£`, `É`), as in the Dodl export (converter output); sort code and account invented."
+}

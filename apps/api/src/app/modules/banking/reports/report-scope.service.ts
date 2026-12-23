@@ -3,7 +3,10 @@ import {
 	type BalanceTrendInterval,
 	type DateRange,
 	MAX_RANGE_PERIODS,
+	type PeriodInterval,
+	type PeriodScopable,
 	type ReportPeriodQuery,
+	type ReportScope,
 	type ReportScopeQuery,
 } from '@wisp/contracts';
 import {DataSource, EntityManager} from 'typeorm';
@@ -24,9 +27,12 @@ import {
 	type Report,
 	type ScopedReport,
 	commonDayReport,
+	compareReportPeriod,
 	comparedPeriodStarts,
+	lastCountedDay,
 	usualPeriodStarts,
 } from './report-scope';
+import type {ComparedPeriod} from './spending-comparison';
 
 export const RANGE_BACKWARDS = "The end date can't be before the start date.";
 const PERIOD_IN_FUTURE = "The period can't start after the given date.";
@@ -42,10 +48,6 @@ export function scopePeriod(scope: ReportScopeQuery | undefined): ReportPeriodQu
 	return {interval: scope.interval, period: scope.period, to: scope.to};
 }
 
-export function futurePeriodRefusal(scope: ReportScopeQuery | undefined, rule = PERIOD_IN_FUTURE) {
-	return invalidRequest([{field: scopePeriod(scope) ? 'scope.period' : 'period', rule}]);
-}
-
 export function rangeRefusal(
 	scope: ReportScopeQuery | undefined,
 	{interval, from, to, asOf}: {interval: BalanceTrendInterval; from: string; to: string; asOf: string},
@@ -58,13 +60,16 @@ export function rangeRefusal(
 
 export type PeriodKeys = keyof ReportPeriodQuery;
 
-export function askedPeriod<Query extends Partial<ReportPeriodQuery>>(
-	query: Query,
-	scope: ReportScopeQuery | undefined,
-): Query & ReportPeriodQuery {
-	const {interval, period, to} = scopePeriod(scope) ?? query;
-	return {...query, interval: interval!, period: period!, to};
-}
+export type AskedPeriod = {
+	interval: PeriodInterval;
+	start: string;
+	end: string;
+	bankAccountIds: readonly string[];
+	lastCoveredDay: string | null;
+	lastCountedDay(): Promise<string | null>;
+	compare(): Promise<ComparedPeriod>;
+	describe(oldestStart?: string): ReportScope;
+};
 
 export function reportPeriod(
 	scope: ReportScopeQuery | undefined,
@@ -95,6 +100,30 @@ export class ReportScopeService {
 		private readonly dataSource: DataSource,
 		private readonly dataCoverageService: DataCoverageService,
 	) {}
+
+	async askedPeriod(
+		owner: ReportOwner,
+		{scope, asOf, ...own}: PeriodScopable<ReportPeriodQuery & {asOf: string}, PeriodKeys>,
+		futureRule = PERIOD_IN_FUTURE,
+	): Promise<AskedPeriod> {
+		const inScope = scopePeriod(scope);
+		const asked = inScope ?? (own as ReportPeriodQuery);
+		const grid = periodGrid(asked, reportCalendar(owner, scope));
+		const start = grid.startOf(asked.period);
+		if (start > asOf) throw invalidRequest([{field: inScope ? 'scope.period' : 'period', rule: futureRule}]);
+		const period = {start, end: periodEndIn(grid, start)};
+		const report = await this.scoped(owner, scope, asOf);
+		const findStored = (periods: readonly DateRange[]) => this.findStoredPeriods(owner.id, report, periods);
+		return {
+			interval: grid.interval,
+			...period,
+			bankAccountIds: report.bankAccountIds,
+			lastCoveredDay: report.lastCoveredDay,
+			lastCountedDay: () => lastCountedDay(report, period, findStored),
+			compare: () => compareReportPeriod(report, {grid, period: asked.period, asOf}, findStored),
+			describe: (oldestStart) => report.describe(period, oldestStart),
+		};
+	}
 
 	async allShown(
 		owner: CoverageOwner,
